@@ -821,9 +821,22 @@ To do, in the order of `docs/STORY.md` section 10:
   blowing over The Green (beat 2), a carrier bag for the release. Today the words float over
   empty marks (`story-04-the-old-man`). Fixed when: `prop` takes these kinds and the lesson's
   shots show them.
-- [ ] **S7 Performance.** Heads turn to whoever speaks, a laugh, lips while a line plays, Ladjo's
-  own gestures (only the scene's other people have them), a lean pose that leans. Evidence: every
-  `talk` shot. Follows the skinned-character work (`docs/STORY.md` section 6, item 4).
+- [x] **S7 Performance.** Face rig (eyes, lids, brows, jaw, mouth corners) and finger bones in
+  every skinned file; heads and eyes turn to the speaker, blinks, breath and weight shift,
+  expressions (`face <e>`), speech from a take's loudness or the line's syllables, gestures and
+  hand poses for everyone including Ladjo, seats on a step, a bale, a bench; the named cast on
+  their own models (`core/src/face.rs`, `core/src/gesture.rs`, scenario `faces`). Still open:
+  S7b-S7e.
+- [ ] **S7b Lean.** `pose lean` still stands upright (no wall or gate to lean on); `gesture gate`
+  leans on nothing. Fixed when: a lean shot reads against a wall in `faces`.
+- [ ] **S7c Props in hands.** The mug, the cigarette (`gesture tab`), the reins in a scene are hand
+  shapes round nothing. Fixed when: `faces` shots `gesture-tab`, `hand-mug` hold the thing.
+- [ ] **S7d Faces close up** (`faces` shots 01-85): necks are long on everyone; Abraham's jaw tears
+  at the chin on a wide open mouth and his brows are flat white blobs; Mallone and the lieutenant
+  read alike from the front (pale, hair like a cap); Sophi's hair is a helmet from the front; the
+  women's older models (puffer, coat) are lumpy at the cheeks. Fixed when: each reads as the
+  person `docs/STORY.md` describes at `close` framing.
+- [ ] **S7e Lip shapes.** The mouth follows a take's loudness only, not its sounds (no visemes).
 - [ ] **S8 Beat 5 "Crossing over"** (`story/scenes/05-crossing-over.txt`, scenario
   `story-05-crossing-over`): Mallone's lads burn the trap or run the cob onto the main road; the
   first fight and the first chase. Needs: fighting (bare-knuckle, `docs/STORY.md` 6.7) so the
