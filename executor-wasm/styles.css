@@ -21,6 +21,10 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #hp > div { background:linear-gradient(90deg,#ff4d6d,#ff8fa3); }
 #ar > div { background:linear-gradient(90deg,#29b6f6,#8fe3ff); }
 #br { position:absolute; right:24px; bottom:22px; text-align:right; display:none; }
+#radio { position:absolute; right:24px; bottom:112px; text-align:right; opacity:0; transition:opacity .5s; font-style:italic; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+#radio.on { opacity:1; }
+#radio b { display:block; font-size:22px; font-weight:800; letter-spacing:.5px; }
+#radio span { display:block; font-size:13px; font-weight:600; letter-spacing:2px; text-transform:uppercase; opacity:.85; }
 #spd { font-size:56px; font-weight:800; font-style:italic; line-height:1; }
 #spd small { font-size:18px; font-weight:600; margin-left:4px; opacity:.85; }
 #carhp { margin-left:auto; }
@@ -115,4 +119,4 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #sbook li, #book li { font-size:16px; padding:2px 0; break-inside:avoid; }
 #sbook li b, #book li b { color:var(--gold); font-size:18px; margin-right:6px; }
 #sbook li.heard, #book li.heard { opacity:.55; }
-#hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #work, #hud.cine #toast, #hud.cine #banner { visibility:hidden; }
+#hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #banner { visibility:hidden; }

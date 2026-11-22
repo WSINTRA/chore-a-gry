@@ -514,7 +514,16 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap || null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state() } : null },
+  // the car radio: `tone [secs]` (stand-in tracks for a machine without the music), `next`, `off`, `on`,
+  // `key KeyR|KeyN` (the real key), `duck 1|0` (as a line of dialogue would)
+  radio(what, arg) {
+    if (what === 'tone') radio.useTone(arg)
+    else if (what === 'next') radio.next()
+    else if (what === 'off' || what === 'on') { if (radio.on !== (what === 'on')) radio.toggle() }
+    else if (what === 'key') dispatchEvent(new KeyboardEvent('keydown', { code: arg }))
+    else if (what === 'duck') radio.duck = arg === '1'
+  },
 }
 
 window.hw = {
@@ -579,6 +588,9 @@ window.hw = {
   story: (s) => { try { drawStory(JSON.parse(s)) } catch (e) { console.error('story json', e, s) } },
   voice: (take) => media.voice(take),
   music: (file) => media.music(file),
+  // the car radio: the station's files once at start-up, then every frame whether he is in a motor and how near a pub door
+  radioList: (json) => radio.setFiles(json),
+  radio: (motor, near) => radio.frame(motor, near),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
 }
 
@@ -602,6 +614,7 @@ function drawStory(j) {
   st.title.style.display = j.title ? 'block' : 'none'
   if (j.title) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
   st.sub.style.display = j.sub ? 'block' : 'none'
+  radio.duck = !!j.sub && !j.sub.narr
   if (j.sub) {
     st.sub.classList.toggle('narr', !!j.sub.narr)
     const b = st.sub.firstElementChild
@@ -655,6 +668,152 @@ const media = {
   },
 }
 media.init()
+
+// ---------------------------------------------------------------- the car radio
+// One station, Skel FM, playing the author's own tracks (assets/music, served as music/; the
+// game names the files: story/music.txt). It is broadcast: what is on is decided by the clock,
+// not by when you got in, so getting out of one motor and into another finds the same track
+// further on. Heard in anything with an engine (never on the horse and trap) and, muffled and
+// quiet, from the open door of a pub. R turns it off and on, N goes on to the next track (the
+// whole broadcast moves on). The ident is words on the screen only. Files that are not there are
+// left out; with none of them there is no radio and nothing is said about it.
+const RADIO = { name: 'SKEL FM', freq: '96.4', line: 'the sound of the Skel coast', gap: 5, car: 0.5, pub: 0.2 }
+const radio = {
+  files: [], list: [], ready: false, probing: false, tone: false,
+  on: true, skip: 0, motor: false, near: 0, duck: false,
+  a: null, node: null, cur: -1, vol: 0, last: 0, osc: null, seek: false,
+  shownTrack: -1, hud: '', hudT: 0, was: 0,
+  // the game's list of files (story/music.txt), in the order they are written there
+  setFiles(json) { try { this.files = JSON.parse(json) } catch (e) { this.files = [] } },
+  title(file) { return file.split('/').pop().replace(/\.[a-z0-9]+$/i, '').replace(/^\d+\s+/, '') },
+  // Finds out which files are there and how long each is; the running order is shuffled by the
+  // day. `music/index.json` (the harness's server makes one; a host may keep one) says which
+  // files exist, so that nothing missing is asked for; without it each file is tried. Only the
+  // tail of a file is fetched, where an Ogg stream says how long it is; a server that cannot
+  // send a part sends the lot, which is then kept and played from memory (so it can be joined
+  // part-way through).
+  async probe() {
+    if (this.probing || this.tone) return
+    this.probing = true
+    let files = this.files
+    try { const r = await fetch('music/index.json'); if (r.ok) { const have = await r.json(); files = files.filter((f) => have.includes(f)) } } catch (e) { /* no index: try them all */ }
+    const found = (await Promise.all(files.map(async (file, k) => {
+      const url = 'music/' + file.split('/').map(encodeURIComponent).join('/')
+      try {
+        const r = await fetch(url, { headers: { Range: 'bytes=-65536' } })
+        if (!r.ok) return null
+        const buf = new Uint8Array(await r.arrayBuffer())
+        const tr = { k, url, title: this.title(file), dur: this.oggSeconds(buf) || 210 }
+        if (r.status === 200) tr.url = URL.createObjectURL(new Blob([buf], { type: 'audio/ogg' }))
+        return tr
+      } catch (e) { return null }
+    }))).filter(Boolean)
+    let h = (Math.floor(Date.now() / 86400000) * 2654435761) >>> 0
+    for (let i = found.length - 1; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 3266489917) >>> 0; const j = h % (i + 1); [found[i], found[j]] = [found[j], found[i]] }
+    if (this.tone) return
+    this.list = found; this.ready = true
+  },
+  // the length of an Ogg Opus stream from its last page (48000 positions a second)
+  oggSeconds(b) {
+    for (let i = b.length - 27; i >= 0; i--) {
+      if (b[i] === 79 && b[i + 1] === 103 && b[i + 2] === 103 && b[i + 3] === 83) {
+        let g = 0
+        for (let k = 7; k >= 0; k--) g = g * 256 + b[i + 6 + k]
+        return g > 0 && g < 48000 * 7200 ? g / 48000 : 0
+      }
+    }
+    return 0
+  },
+  // for tests on a machine without the music: three tones stand in for tracks
+  useTone(secs) {
+    this.tone = true; this.probing = true; this.ready = true; this.cur = -1; this.skip = -Date.now() / 1000
+    this.list = ['Test Tone One', 'Test Tone Two', 'Test Tone Three'].map((title, k) => ({ k, url: '', title, dur: Number(secs) || 8, hz: 330 + k * 110 }))
+  },
+  // what the station is playing this second: the track and how far into it (pos < 0: between tracks)
+  now() {
+    const n = this.list.length
+    if (!n) return null
+    const total = this.list.reduce((s, t) => s + t.dur + RADIO.gap, 0)
+    let t = (((Date.now() / 1000 + this.skip) % total) + total) % total
+    for (let i = 0; i < n; i++) {
+      const d = this.list[i].dur
+      if (t < d + RADIO.gap) return { i, pos: t < d ? t : -1, left: d + RADIO.gap - t }
+      t -= d + RADIO.gap
+    }
+    return null
+  },
+  next() { const w = this.now(); if (w) { this.skip += w.left; this.shownTrack = -1; this.hudT = Math.min(this.hudT, 0.01) } },
+  toggle() { this.on = !this.on; this.show(this.on ? `${RADIO.freq} ${RADIO.name}` : 'RADIO OFF', this.on ? RADIO.line : '', 2.5); if (this.on) this.shownTrack = -1 },
+  show(a, b, secs) {
+    const e = $('radio'); if (!e) return
+    e.firstElementChild.textContent = a; e.lastElementChild.textContent = b
+    e.classList.add('on'); this.hud = b ? a + ' | ' + b : a; this.hudT = secs
+  },
+  hide() { const e = $('radio'); if (e) e.classList.remove('on'); this.hud = ''; this.hudT = 0 },
+  out() {
+    if (this.node || !sfx.ctx || !this.a) return this.node
+    try {
+      const c = sfx.ctx, src = c.createMediaElementSource(this.a)
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000
+      const g = c.createGain(); g.gain.value = 0
+      src.connect(lp); lp.connect(g); g.connect(c.destination)
+      this.node = { lp, g }; this.a.volume = 1
+    } catch (e) { this.node = null }
+    return this.node
+  },
+  silence() {
+    if (this.a && !this.a.paused) this.a.pause()
+    if (this.osc) { try { this.osc.stop() } catch (e) { /* already stopped */ } this.osc = null }
+  },
+  // every frame, from the game: in a motor? how near an open pub door (0..1)?
+  frame(motor, near) {
+    const t = performance.now() / 1000, dt = Math.min(0.2, Math.max(0, t - this.last)); this.last = t
+    this.motor = motor > 0; this.near = near
+    if (!this.probing && input.started) this.probe()
+    if (this.hudT > 0) { this.hudT -= dt; if (this.hudT <= 0) this.hide() }
+    const w = this.ready ? this.now() : null
+    const heard = !w ? 0 : this.motor && this.on ? 1 : !this.motor && near > 0.02 ? 2 : 0
+    // getting into a motor: the ident, then what is on
+    if (heard === 1 && this.was !== 1) { this.show(`${RADIO.freq} ${RADIO.name}`, RADIO.line, 3.5); this.shownTrack = -1 }
+    if (heard === 1 && w.pos >= 0 && this.shownTrack !== w.i && this.hudT <= 0) { this.shownTrack = w.i; this.show(this.list[w.i].title, `${RADIO.freq} ${RADIO.name}`, 6) }
+    if (heard !== 1 && this.was === 1 && this.on) this.hide()
+    this.was = heard
+    // under talk it drops; under the story's own music it is off
+    const storyMusic = media.track && !media.track.paused
+    const target = !heard || w.pos < 0 || storyMusic ? 0 : (heard === 1 ? RADIO.car : RADIO.pub * near) * (this.duck || media.cur ? 0.3 : 1)
+    this.vol += (target - this.vol) * Math.min(1, dt * 5)
+    if (Math.abs(target - this.vol) < 0.002) this.vol = target
+    if (!heard || w.pos < 0) { if (this.vol <= 0.004) { this.silence(); this.cur = -1 } }
+    else if (this.tone) {
+      if (sfx.ctx && (!this.osc || this.cur !== w.i)) {
+        this.silence()
+        const c = sfx.ctx, o = c.createOscillator(), g = c.createGain()
+        o.type = 'triangle'; o.frequency.value = this.list[w.i].hz; g.gain.value = 0
+        o.connect(g); g.connect(c.destination); o.start(); this.osc = o; this.oscG = g
+      }
+      this.cur = w.i
+      if (this.osc) this.oscG.gain.setTargetAtTime(this.vol * 0.2, sfx.ctx.currentTime, 0.05)
+    } else {
+      if (!this.a) { this.a = new Audio(); this.a.preload = 'auto' }
+      const a = this.a, tr = this.list[w.i]
+      if (this.cur !== w.i) { this.cur = w.i; a.src = tr.url; this.seek = true }
+      if (a.readyState >= 1 && (this.seek || Math.abs(a.currentTime - w.pos) > 2.5)) { try { a.currentTime = Math.min(w.pos, Math.max(0, (isFinite(a.duration) ? a.duration : tr.dur) - 0.5)) } catch (e) { /* not seekable yet */ } this.seek = false }
+      if (a.paused && a.readyState >= 1 && !this.seek) a.play().catch(() => {})
+      const n = this.out()
+      if (n) { n.g.gain.setTargetAtTime(this.vol, sfx.ctx.currentTime, 0.05); n.lp.frequency.setTargetAtTime(heard === 2 ? 650 : 9000, sfx.ctx.currentTime, 0.2) } else a.volume = Math.max(0, Math.min(1, this.vol))
+    }
+  },
+  // for the harness's snapshot
+  state() {
+    const w = this.ready ? this.now() : null
+    return { radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was, radio_track: w && w.pos >= 0 ? this.list[w.i].title : '', radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1, radio_vol: +this.vol.toFixed(3), radio_hud: this.hud, radio_duck: this.duck || !!media.cur, radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused }
+  },
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat || !input.started || !radio.motor || !radio.ready || !radio.list.length) return
+  if (e.code === 'KeyR') radio.toggle()
+  else if (e.code === 'KeyN' && radio.on) radio.next()
+}, true)
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()

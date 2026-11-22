@@ -32,9 +32,27 @@ function serve(port = 0) {
     if (p.startsWith('/__out/')) file = path.join(OUT, p.slice(7))
     else file = path.join(WEB, p === '/' ? 'index.html' : p)
     if (!file.startsWith(OUT) && !file.startsWith(WEB)) { res.writeHead(403); return res.end() }
+    // the car radio asks which of the author's tracks are here (assets/music is not in the repository)
+    if (p === '/music/index.json' && !fs.existsSync(file)) {
+      const list = []
+      const walk = (dir, rel) => { for (const f of fs.readdirSync(dir, { withFileTypes: true })) { if (f.isDirectory()) walk(path.join(dir, f.name), rel + f.name + '/'); else if (/\.(opus|ogg|mp3|m4a|flac|wav)$/i.test(f.name)) list.push(rel + f.name) } }
+      try { walk(path.join(WEB, 'music'), '') } catch (e) { /* no music on this machine */ }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(list))
+    }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); return res.end('not found') }
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
+      const head = { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' }
+      // parts of a file, so that audio can be joined part-way through
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
+      if (m && (m[1] || m[2]) && data.length) {
+        let a = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]))
+        let b = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1
+        if (a > b) { res.writeHead(416, { 'content-range': `bytes */${data.length}` }); return res.end() }
+        res.writeHead(206, { ...head, 'content-range': `bytes ${a}-${b}/${data.length}` })
+        return res.end(data.subarray(a, b + 1))
+      }
+      res.writeHead(200, head)
       res.end(data)
     })
   })
@@ -152,6 +170,7 @@ async function runScenario(browser, base, name, steps, size, client) {
           break
         }
         case 'cmd': await call('cmd', a.join(' ')); await page.waitForTimeout(80); break
+        case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break
         case 'map': await call('map', a[0] ?? 'small'); await page.waitForTimeout(250); break
         case 'hud': await page.evaluate((on) => { for (const id of ['hud']) document.getElementById(id).style.visibility = on ? 'visible' : 'hidden' }, a[0] !== 'off'); break
         case 'shot': await shot(a[0] || 'shot', a.length >= 5 ? { x: +a[1], y: +a[2], width: +a[3], height: +a[4] } : undefined); break

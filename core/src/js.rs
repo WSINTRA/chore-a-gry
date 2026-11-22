@@ -70,6 +70,13 @@ mod imp {
         /// STORY HOOK: play a music file from `assets/music/` ("" stops the music).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn music(file: &str);
+        /// The car radio's files (a JSON list of paths under `assets/music/`), once at start-up.
+        #[wasm_bindgen(js_namespace = hw, js_name = radioList)]
+        pub fn radio_list(json: &str);
+        /// The car radio, every frame: is he in a motor (1 or 0), and how near the open door of
+        /// a pub (0..1).
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn radio(motor: f32, near: f32);
     }
 }
 
@@ -118,6 +125,8 @@ mod imp {
     pub fn story(_s: &str) {}
     pub fn voice(_take: &str) {}
     pub fn music(_file: &str) {}
+    pub fn radio_list(_json: &str) {}
+    pub fn radio(_motor: f32, _near: f32) {}
 }
 
 pub use imp::*;
