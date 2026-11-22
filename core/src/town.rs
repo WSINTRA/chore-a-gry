@@ -12,26 +12,40 @@ use std::f32::consts::{PI, TAU};
 struct F {
     ox: f32,
     oz: f32,
+    /// 0..3: one of the four ways round a lattice block; 4: any angle, local +x along (`ex`, `ez`).
     rot: u8,
+    ex: f32,
+    ez: f32,
 }
 
-const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0 };
+const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0, ex: 1.0, ez: 0.0 };
 
 mod far;
+mod graph;
 mod places;
 pub use far::{far_cell, FarCell};
+pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph};
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).
     fn new(ox: f32, oz: f32, rot: u8) -> Self {
-        Self { ox, oz, rot }
+        Self { ox, oz, rot, ex: 1.0, ez: 0.0 }
+    }
+    /// A frame at any angle: local +x runs along the unit vector (`ex`, `ez`), local +z (into
+    /// the depth of the building) a quarter turn clockwise from it on the map.
+    fn free(ox: f32, oz: f32, ex: f32, ez: f32) -> Self {
+        Self { ox, oz, rot: 4, ex, ez }
+    }
+    fn is_free(&self) -> bool {
+        self.rot == 4
     }
     fn p(&self, x: f32, z: f32) -> (f32, f32) {
         match self.rot {
             0 => (self.ox + x, self.oz + z),
             1 => (self.ox - x, self.oz - z),
             2 => (self.ox + z, self.oz - x),
-            _ => (self.ox - z, self.oz + x),
+            3 => (self.ox - z, self.oz + x),
+            _ => (self.ox + x * self.ex - z * self.ez, self.oz + x * self.ez + z * self.ex),
         }
     }
     fn v(&self, x: f32, y: f32, z: f32) -> V3 {
@@ -40,7 +54,16 @@ impl F {
     }
     /// Heading of something facing out of the front.
     fn heading(&self) -> f32 {
+        if self.is_free() {
+            return self.ez.atan2(-self.ex);
+        }
         [PI, 0.0, -PI / 2.0, PI / 2.0][self.rot as usize]
+    }
+    /// The matrix that puts a box written in local coordinates (centre `x`, `y`, `z`) in the world.
+    fn mat(&self, x: f32, y: f32, z: f32) -> Matrix4<f32> {
+        let (wx, wz) = self.p(x, z);
+        let (ax, az) = (self.p(1.0, 0.0).0 - self.ox, self.p(1.0, 0.0).1 - self.oz);
+        tr(wx, y, wz) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), (-az).atan2(ax)).to_homogeneous()
     }
     fn aabb(&self, x0: f32, z0: f32, x1: f32, z1: f32) -> (f32, f32, f32, f32) {
         let (a, b) = self.p(x0, z0);
@@ -96,7 +119,7 @@ impl Gen {
         self.lift = gy;
         let n = (self.p.solid.v.len(), self.p.glow.v.len(), self.p.gloss.v.len(), self.p.lamp.v.len());
         let nt: Vec<(usize, usize)> = self.p.tex.iter().map(|t| (t.0, t.1.v.len())).collect();
-        let nc = self.c.colliders.len();
+        let (nc, no) = (self.c.colliders.len(), self.c.obbs.len());
         f(self);
         self.lift = old;
         if delta == 0.0 {
@@ -121,6 +144,9 @@ impl Gen {
             }
         }
         for c in &mut self.c.colliders[nc..] {
+            c.h += delta;
+        }
+        for c in &mut self.c.obbs[no..] {
             c.h += delta;
         }
     }
@@ -184,9 +210,27 @@ impl Gen {
     /// Ground surface draped over the terrain, `y` above it, with world-space UVs so it tiles
     /// across cells. Split on a fixed 8 m lattice so stacked layers never cut through each other.
     fn top(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
-        let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         let (tu, tv) = tile_m(t);
         let l = self.lift;
+        if f.is_free() {
+            // at an angle: a grid of its own, a few metres to the square
+            let (nx, nz) = ((((x1 - x0).abs() / 6.0).ceil() as usize).max(1), (((z1 - z0).abs() / 6.0).ceil() as usize).max(1));
+            let at = |i: usize, j: usize| {
+                let (wx, wz) = f.p(x0 + (x1 - x0) * i as f32 / nx as f32, z0 + (z1 - z0) * j as f32 / nz as f32);
+                (v3(wx, ground_y(wx, wz) + y - l, wz), (wx / tu, wz / tv))
+            };
+            let flip = (x1 - x0) * (z1 - z0) < 0.0;
+            let g = self.p.tex(t);
+            for i in 0..nx {
+                for j in 0..nz {
+                    let q = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)];
+                    let q = if flip { [q[3], q[2], q[1], q[0]] } else { q };
+                    g.quad(q.map(|k| k.0), q.map(|k| k.1));
+                }
+            }
+            return;
+        }
+        let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         const G: f32 = 8.0;
         let cuts = |lo: f32, hi: f32| {
             let mut v = vec![lo];
@@ -213,8 +257,14 @@ impl Gen {
 
     /// Level textured surface at a building's own height (flat roofs).
     fn slab(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
-        let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         let (tu, tv) = tile_m(t);
+        if f.is_free() {
+            let (xa, xb, za, zb) = (x0.min(x1), x0.max(x1), z0.min(z1), z0.max(z1));
+            let q = [(xa, zb), (xb, zb), (xb, za), (xa, za)].map(|k| f.p(k.0, k.1));
+            self.p.tex(t).quad(q.map(|k| v3(k.0, y, k.1)), q.map(|k| (k.0 / tu, k.1 / tv)));
+            return;
+        }
+        let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.p.tex(t).quad([v3(a, y, d), v3(c, y, d), v3(c, y, b), v3(a, y, b)], [(a / tu, d / tv), (c / tu, d / tv), (c / tu, b / tv), (a / tu, b / tv)]);
     }
 
@@ -225,16 +275,31 @@ impl Gen {
     }
 
     fn cbox(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
+        if f.is_free() {
+            let m = f.mat((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0);
+            self.p.col(hex).cuboid_m(&m, v3((x1 - x0).abs(), y1 - y0, (z1 - z0).abs()), (1.0, 1.0, 1.0));
+            return;
+        }
         let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.p.col(hex).cuboid(v3((a + c) / 2.0, (y0 + y1) / 2.0, (b + d) / 2.0), v3(c - a, y1 - y0, d - b));
     }
 
     fn gbox(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
+        if f.is_free() {
+            let m = f.mat((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0);
+            self.p.glow(hex).cuboid_m(&m, v3((x1 - x0).abs(), y1 - y0, (z1 - z0).abs()), (1.0, 1.0, 1.0));
+            return;
+        }
         let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.p.glow(hex).cuboid(v3((a + c) / 2.0, (y0 + y1) / 2.0, (b + d) / 2.0), v3(c - a, y1 - y0, d - b));
     }
 
     fn coll(&mut self, f: &F, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, los: bool) {
+        if f.is_free() {
+            let (cx, cz) = f.p((x0 + x1) / 2.0, (z0 + z1) / 2.0);
+            self.c.obbs.push(Obb { cx, cz, ax: f.ex, az: f.ez, hx: (x1 - x0).abs() / 2.0, hz: (z1 - z0).abs() / 2.0, h, los });
+            return;
+        }
         let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.c.colliders.push(Collider { min_x: a, max_x: c, min_z: b, max_z: d, h, los });
     }
@@ -918,6 +983,9 @@ impl Gen {
     /// Road markings owned by this cell: its west road, its north road (not on the sands, which
     /// have none) and the junction at its north-west corner, each marked as its class is.
     fn markings(&mut self, ci: i32, cj: i32, north_road: bool) {
+        if crate::roads::on() {
+            return;
+        }
         let (rx, rz) = node_pos(ci, cj);
         let (y, white, yellow) = (0.03, 0xdcdcd4, 0xd8b83a);
         for ew in [false, true] {
@@ -1841,9 +1909,16 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
     }
 }
 
+fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
+    Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![] }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
+}
+
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
+    if crate::roads::on() {
+        return graph::gen_tile(ci, cj);
+    }
     let kind = cell_kind(ci, cj);
-    let mut g = Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] };
+    let mut g = new_gen(ci, cj, kind);
     if kind == CellKind::Sea {
         return (g.c, g.p);
     }
@@ -1881,7 +1956,9 @@ pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
 
 fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     let z0 = road_z(cj);
-    g.top(&WORLD, T_TARMAC, 160.0, z0, 168.0, z0 + 80.0, 0.0);
+    if !crate::roads::on() {
+        g.top(&WORLD, T_TARMAC, 160.0, z0, 168.0, z0 + 80.0, 0.0);
+    }
     g.markings(ci, cj, false);
     // promenade
     g.gwall(&WORLD, T_CONCRETE, (BEACH0, z0 + 80.0), (BEACH0, z0), -0.3, PAVE_Y);

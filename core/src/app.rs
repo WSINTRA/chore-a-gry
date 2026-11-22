@@ -95,6 +95,10 @@ fn places_json() -> String {
 
 /// The plan landmark the player is at, if any: its block, or within 60 m of its middle.
 pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
+    if crate::roads::on() {
+        let lay = &crate::roads::net().layout;
+        return lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str());
+    }
     let p = crate::plan::plan();
     let (ci, cj) = world::cell_of(x, z);
     let here = p.landmarks.iter().find(|l| (l.ci, l.cj) == (ci.min(5), cj));
@@ -159,11 +163,15 @@ impl App {
             // `place <name>`: stand in front of a landmark of the plan (any part of its name)
             "place" => {
                 let want = line[name.len()..].trim().to_lowercase();
-                if let Some(l) = crate::plan::plan().landmarks.iter().find(|l| l.name.to_lowercase().contains(&want)) {
+                // (middle, the way its front looks, how far out the pavement in front of it is)
+                let found: Option<((f32, f32), (f32, f32), f32)> = if crate::roads::on() {
+                    crate::roads::net().layout.place(&want).map(|l| ((l.x, l.z), (l.face[0], l.face[1]), l.half.max(8.0) + 2.0))
+                } else {
+                    crate::plan::plan().landmarks.iter().find(|l| l.name.to_lowercase().contains(&want)).map(|l| (l.pos(), [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][l.rot as usize], 31.0))
+                };
+                if let Some(((cx, cz), (dx, dz), out)) = found {
                     // on the pavement in front of it, looking at it
-                    let (cx, cz) = l.pos();
-                    let (dx, dz) = [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][l.rot as usize];
-                    let (x, z) = (cx + dx * 31.0, cz + dz * 31.0);
+                    let (x, z) = (cx + dx * out, cz + dz * out);
                     if let Some(i) = s.player_car() {
                         s.cars[i].driver = Driver::None;
                         s.cars[i].hb = true;
@@ -506,6 +514,10 @@ impl App {
     /// Builds the world round the player's start. `sky_dome`: see `render::Render::new`.
     /// On the web, reads saved progress and the `?tp=` start override from the page.
     pub fn new(sky_dome: bool) -> Self {
+        // `?roads=new`: the town on the road graph instead of the lattice
+        if js::dbg(5) > 0.5 {
+            crate::roads::select(true);
+        }
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene, sky_dome);
         let mut sim = Sim::new(20261);
@@ -524,7 +536,7 @@ impl App {
                 lineup(&mut sim);
             }
         }
-        js::places(&places_json());
+        js::places(&if crate::roads::on() { crate::town::map_json() } else { places_json() });
         App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, last_cell: (i32::MAX, 0), hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0 }
     }
 

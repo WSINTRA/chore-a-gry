@@ -945,6 +945,10 @@ struct Far {
 fn far_ground(p: &mut Parts, ci: i32, cj: i32, inner: usize) {
     use crate::tex::T_TARMAC;
     use crate::world::{beck_depth, block_center, road_x, road_z, BECK_DEPTH, CELL};
+    if crate::roads::on() {
+        crate::town::far_ground_graph(p, ci, cj, FAR_SINK);
+        return;
+    }
     let (x0, z0) = (road_x(ci), road_z(cj));
     if ci >= 5 {
         // the sea road in front of the promenade; the sands beyond are the endless ground
@@ -1020,7 +1024,7 @@ impl Far {
             let (mut hard, mut soft) = (Geo::default(), Geo::default());
             let id = Matrix4::identity();
             for cj in mid.1 - FAR_R..mid.1 + FAR_R {
-                for ci in (mid.0 - FAR_R..mid.0 + FAR_R).filter(|ci| *ci <= 5) {
+                for ci in (mid.0 - FAR_R..mid.0 + FAR_R).filter(|ci| *ci <= 5 || crate::roads::on()) {
                     let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
                     far_ground(&mut ground, ci, cj, c.inner);
                     hard.append(&c.hard, &id);
@@ -1089,6 +1093,15 @@ impl Render {
         let (sand_m, water_m) = (tile_m(T_SAND).0, tile_m(T_WATER).0);
         for k in -7..7 {
             let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
+            if crate::roads::on() {
+                // the tiles bring their own sands; only the sea is endless, and it reaches in
+                // under the land so that the harbour and a curving coast are wet
+                for i in 0..16 {
+                    let x0 = -80.0 + i as f32 * t;
+                    flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
+                }
+                continue;
+            }
             flat(g.tex(T_SAND), sand_m, 168.0, 250.0, 0.0, 0.0, z0, z1);
             flat(g.tex(T_SAND), sand_m, 250.0, 266.0, 0.0, ground_y(266.0, 0.0), z0, z1);
             flat(g.tex(T_SAND), sand_m, 266.0, 400.0, ground_y(266.0, 0.0), ground_y(400.0, 0.0), z0, z1);

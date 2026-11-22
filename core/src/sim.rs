@@ -4,6 +4,8 @@ use crate::ragdoll::{CarSnap, Ragdoll};
 use crate::world::*;
 use std::f32::consts::PI;
 
+mod graph;
+
 // ---------------------------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------------------------
@@ -893,6 +895,9 @@ impl Sim {
     }
 
     fn spawn_traffic(&mut self, initial: bool) -> bool {
+        if crate::roads::on() {
+            return self.spawn_traffic_graph(initial);
+        }
         let (pi, pj) = nearest_node(self.player.x, self.player.z);
         for _ in 0..8 {
             let i = (pi + self.rng.idx(7) as i32 - 3).min(MAX_I);
@@ -943,6 +948,9 @@ impl Sim {
     }
 
     fn spawn_ped(&mut self, initial: bool) -> bool {
+        if crate::roads::on() {
+            return self.spawn_ped_graph(initial);
+        }
         let (pci, pcj) = cell_of(self.player.x, self.player.z);
         for _ in 0..8 {
             let beach = self.player.x > 40.0 && self.rng.chance(0.3);

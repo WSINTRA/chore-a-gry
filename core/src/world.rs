@@ -128,6 +128,9 @@ pub const BECK_WALL: f32 = 24.8;
 /// Height of the land: the plan inside the heartland, the procedural hills outside it, and a
 /// smooth mix of the two over the `plan::BLEND` metres inside the plan's edge.
 pub fn terrain(x: f32, z: f32) -> f32 {
+    if crate::roads::on() {
+        return crate::roads::ground::height(x, z);
+    }
     if x >= 150.0 {
         return 0.0;
     }
@@ -143,8 +146,26 @@ pub fn terrain(x: f32, z: f32) -> f32 {
     }
 }
 
+/// The land without the beck's channel or anything roads do to it: what `roads::ground` starts from.
+pub(crate) fn terrain_base(x: f32, z: f32) -> f32 {
+    if x >= 150.0 {
+        return 0.0;
+    }
+    let w = plan::weight(x, z);
+    if w <= 0.0 {
+        terrain_proc(x, z)
+    } else if w >= 1.0 {
+        terrain_plan(x, z)
+    } else {
+        terrain_plan(x, z) * w + terrain_proc(x, z) * (1.0 - w)
+    }
+}
+
 /// Ground height at a point: terrain inland, the beach falling into the sea to the east.
 pub fn ground_y(x: f32, z: f32) -> f32 {
+    if crate::roads::on() {
+        return crate::roads::ground::height(x, z);
+    }
     if x > 250.0 {
         -(x - 250.0) * 0.04
     } else {
@@ -182,6 +203,9 @@ pub const PIER_Y: f32 = 1.7;
 /// Height of the walkable surface: pavements, verges and the promenade sit a kerb above the
 /// road, and the pier's deck above the sands.
 pub fn surface_y(x: f32, z: f32) -> f32 {
+    if crate::roads::on() {
+        return crate::town::surface_y_graph(x, z);
+    }
     if x >= 196.0 {
         return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
     }
@@ -374,6 +398,9 @@ pub enum District {
 /// The variant names are historical: `Downtown` is a tower-block estate, `Midtown` the town centre,
 /// `Suburb` a council estate of semis and `OldTown` the Victorian terraces.
 pub fn district(ci: i32, cj: i32) -> District {
+    if crate::roads::on() {
+        return crate::town::district_graph(ci, cj);
+    }
     if let Some(d) = plan().district(ci, cj) {
         return d;
     }
@@ -404,6 +431,11 @@ pub const GREEN_BELT: i32 = 3;
 /// The name shown for where the player is: the plan's named area inside the heartland, an
 /// invented one outside it.
 pub fn district_name(ci: i32, cj: i32) -> String {
+    if crate::roads::on() {
+        if let Some(n) = crate::town::district_name_graph(ci, cj) {
+            return n;
+        }
+    }
     if let Some(n) = plan().area_name(ci, cj) {
         return n.to_string();
     }
@@ -439,6 +471,9 @@ pub enum CellKind {
 }
 
 pub fn cell_kind(ci: i32, cj: i32) -> CellKind {
+    if crate::roads::on() {
+        return if block_center(ci, cj).0 - 40.0 > crate::roads::net().layout.shore(block_center(ci, cj).1) + 30.0 { CellKind::Sea } else { CellKind::Built };
+    }
     if ci > 5 {
         return CellKind::Sea;
     }
@@ -478,6 +513,39 @@ pub struct Collider {
     /// Absolute height of the top.
     pub h: f32,
     pub los: bool,
+}
+
+/// Something solid standing at an angle to the map: a box of half-sizes `hx` by `hz` about
+/// (`cx`, `cz`), its local x axis along the unit vector (`ax`, `az`).
+#[derive(Clone, Copy)]
+pub struct Obb {
+    pub cx: f32,
+    pub cz: f32,
+    pub ax: f32,
+    pub az: f32,
+    pub hx: f32,
+    pub hz: f32,
+    /// Absolute height of the top.
+    pub h: f32,
+    pub los: bool,
+}
+
+impl Obb {
+    /// A point of the map in the box's own frame.
+    fn local(&self, x: f32, z: f32) -> (f32, f32) {
+        let (dx, dz) = (x - self.cx, z - self.cz);
+        (dx * self.ax + dz * self.az, -dx * self.az + dz * self.ax)
+    }
+    fn world_dir(&self, x: f32, z: f32) -> (f32, f32) {
+        (x * self.ax - z * self.az, x * self.az + z * self.ax)
+    }
+    /// The same box as a collider in its own frame.
+    fn as_local(&self) -> Collider {
+        Collider { min_x: -self.hx, max_x: self.hx, min_z: -self.hz, max_z: self.hz, h: self.h, los: self.los }
+    }
+    fn reach(&self) -> f32 {
+        self.hx.hypot(self.hz)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -572,6 +640,8 @@ pub struct Cell {
     pub parked: Vec<(f32, f32, f32)>,
     pub pickups: Vec<(f32, f32)>,
     pub kind: CellKind,
+    /// Solid things that stand at an angle (the houses along a curving street).
+    pub obbs: Vec<Obb>,
 }
 
 #[derive(Default)]
@@ -604,6 +674,9 @@ impl World {
                     if made >= budget {
                         return;
                     }
+                    if crate::roads::on() {
+                        crate::roads::ground::cache(k.0, k.1);
+                    }
                     let (cell, parts) = crate::town::gen_cell(k.0, k.1);
                     self.cells.insert(k, cell);
                     self.new_geo.push((k, parts));
@@ -616,6 +689,9 @@ impl World {
         for k in far {
             self.cells.remove(&k);
             self.dropped.push(k);
+            if crate::roads::on() {
+                crate::roads::ground::uncache(k.0, k.1);
+            }
         }
     }
 
@@ -625,8 +701,32 @@ impl World {
         (a.0..=b.0).flat_map(move |i| (a.1..=b.1).map(move |j| (i, j))).filter_map(move |k| self.cells.get(&k)).flat_map(|c| c.colliders.iter())
     }
 
+    fn near_obbs<'a>(&'a self, x0: f32, z0: f32, x1: f32, z1: f32) -> impl Iterator<Item = &'a Obb> + 'a {
+        let a = cell_of(x0.min(x1) - 1.0, z0.min(z1) - 1.0);
+        let b = cell_of(x0.max(x1) + 1.0, z0.max(z1) + 1.0);
+        (a.0..=b.0).flat_map(move |i| (a.1..=b.1).map(move |j| (i, j))).filter_map(move |k| self.cells.get(&k)).flat_map(|c| c.obbs.iter())
+    }
+
     /// Pushes circle out of static geometry. Returns the last contact normal.
     pub fn collide_circle(&self, x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
+        let mut hit = self.collide_circle_boxes(x, z, r);
+        let (sx, sz) = (*x, *z);
+        for o in self.near_obbs(sx - r, sz - r, sx + r, sz + r) {
+            if (*x - o.cx).abs() > o.reach() + r || (*z - o.cz).abs() > o.reach() + r {
+                continue;
+            }
+            let (mut lx, mut lz) = o.local(*x, *z);
+            if let Some((nx, nz)) = circle_vs_box(&o.as_local(), &mut lx, &mut lz, r) {
+                let (wx, wz) = o.world_dir(lx, lz);
+                *x = o.cx + wx;
+                *z = o.cz + wz;
+                hit = Some(o.world_dir(nx, nz));
+            }
+        }
+        hit
+    }
+
+    fn collide_circle_boxes(&self, x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
         let mut hit = None;
         let (sx, sz) = (*x, *z);
         for c in self.near(sx - r, sz - r, sx + r, sz + r) {
@@ -678,6 +778,12 @@ impl World {
     }
 
     pub fn los_blocked(&self, x1: f32, z1: f32, x2: f32, z2: f32) -> bool {
+        for o in self.near_obbs(x1, z1, x2, z2).filter(|o| o.los) {
+            let (a, b) = (o.local(x1, z1), o.local(x2, z2));
+            if seg_hits_box(&o.as_local(), a.0, a.1, b.0, b.1) {
+                return true;
+            }
+        }
         let (dx, dz) = (x2 - x1, z2 - z1);
         'outer: for c in self.near(x1, z1, x2, z2) {
             if !c.los {
@@ -714,6 +820,12 @@ impl World {
                 h = h.max(c.h);
             }
         }
+        for o in self.near_obbs(x - r, z - r, x + r, z + r) {
+            let (lx, lz) = o.local(x, z);
+            if lx.abs() < o.hx + r && lz.abs() < o.hz + r {
+                h = h.max(o.h);
+            }
+        }
         h
     }
 
@@ -722,6 +834,34 @@ impl World {
         let mut best = max_t;
         let mut found = false;
         let e = o + d * max_t;
+        for b in self.near_obbs(o.x, o.z, e.x, e.z) {
+            let (lo, ld) = (b.local(o.x, o.z), (d.x * b.ax + d.z * b.az, -d.x * b.az + d.z * b.ax));
+            let (mut t0, mut t1) = (0.0f32, best);
+            let mut miss = false;
+            for (o, d, mn, mx) in [(lo.0, ld.0, -b.hx, b.hx), (o.y, d.y, -1000.0, b.h), (lo.1, ld.1, -b.hz, b.hz)] {
+                if d.abs() < 1e-7 {
+                    if o < mn || o > mx {
+                        miss = true;
+                        break;
+                    }
+                } else {
+                    let (mut a, mut c) = ((mn - o) / d, (mx - o) / d);
+                    if a > c {
+                        std::mem::swap(&mut a, &mut c);
+                    }
+                    t0 = t0.max(a);
+                    t1 = t1.min(c);
+                    if t0 > t1 {
+                        miss = true;
+                        break;
+                    }
+                }
+            }
+            if !miss && t0 < best {
+                best = t0;
+                found = true;
+            }
+        }
         'outer: for c in self.near(o.x, o.z, e.x, e.z) {
             let (mut t0, mut t1) = (0.0f32, best);
             for (o, d, mn, mx) in [(o.x, d.x, c.min_x, c.max_x), (o.y, d.y, -1000.0, c.h), (o.z, d.z, c.min_z, c.max_z)] {
@@ -750,6 +890,65 @@ impl World {
     }
 }
 
+
+/// Pushes a circle out of one box; returns the contact normal.
+fn circle_vs_box(c: &Collider, x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
+    if *x < c.min_x - r || *x > c.max_x + r || *z < c.min_z - r || *z > c.max_z + r {
+        return None;
+    }
+    let (qx, qz) = (x.clamp(c.min_x, c.max_x), z.clamp(c.min_z, c.max_z));
+    let (dx, dz) = (*x - qx, *z - qz);
+    let d2 = dx * dx + dz * dz;
+    if d2 >= r * r {
+        return None;
+    }
+    let (nx, nz, pen);
+    if d2 > 1e-8 {
+        let d = d2.sqrt();
+        nx = dx / d;
+        nz = dz / d;
+        pen = r - d;
+    } else {
+        let (l, rr, t, b) = (*x - c.min_x, c.max_x - *x, *z - c.min_z, c.max_z - *z);
+        let m = l.min(rr).min(t).min(b);
+        if m == l {
+            (nx, nz, pen) = (-1.0, 0.0, l + r);
+        } else if m == rr {
+            (nx, nz, pen) = (1.0, 0.0, rr + r);
+        } else if m == t {
+            (nx, nz, pen) = (0.0, -1.0, t + r);
+        } else {
+            (nx, nz, pen) = (0.0, 1.0, b + r);
+        }
+    }
+    *x += nx * pen;
+    *z += nz * pen;
+    Some((nx, nz))
+}
+
+/// Does the segment pass through the box (in plan)?
+fn seg_hits_box(c: &Collider, x1: f32, z1: f32, x2: f32, z2: f32) -> bool {
+    let (dx, dz) = (x2 - x1, z2 - z1);
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for (o, d, mn, mx) in [(x1, dx, c.min_x, c.max_x), (z1, dz, c.min_z, c.max_z)] {
+        if d.abs() < 1e-6 {
+            if o < mn || o > mx {
+                return false;
+            }
+        } else {
+            let (mut a, mut b) = ((mn - o) / d, (mx - o) / d);
+            if a > b {
+                std::mem::swap(&mut a, &mut b);
+            }
+            t0 = t0.max(a);
+            t1 = t1.min(b);
+            if t0 > t1 {
+                return false;
+            }
+        }
+    }
+    true
+}
 
 #[cfg(test)]
 mod tests {

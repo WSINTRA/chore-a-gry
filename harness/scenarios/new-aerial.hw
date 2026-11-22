@@ -1,0 +1,71 @@
+# The town on the road graph from the air (runs with ?roads=new): the home estate and its green, terraces at their angles, the centre, the works and docks, a crescent estate, the bypass junction, the map
+time 13
+tp -40 -40 0
+wait 3
+aerial 230 280 315
+wait 1
+shot home-estate-looking-northwest
+aerial 120 140 0
+wait 1
+shot the-green-from-low
+tp -230 -420 0
+wait 3
+aerial 240 280 0
+wait 1
+shot staithe-bank-terraces-looking-north
+aerial 420 80 0
+wait 1
+shot terraces-from-straight-above
+tp -560 -600 0
+wait 3
+aerial 250 280 0
+wait 1
+shot town-centre-looking-north
+tp 120 -520 0
+wait 3
+aerial 190 260 270
+wait 1
+shot the-front-looking-inland
+tp -300 -1040 0
+wait 3
+aerial 260 300 0
+wait 1
+shot beck-and-works-looking-north
+tp 140 -980 0
+wait 3
+aerial 200 240 270
+wait 1
+shot harbour-and-docks
+tp -1080 -60 0
+wait 3
+aerial 300 300 45
+wait 1
+shot langrigg-estate
+tp -900 540 0
+wait 3
+aerial 260 300 0
+wait 1
+shot bypass-junction
+tp -660 440 0
+wait 3
+aerial 220 240 300
+wait 1
+shot closes-of-ings-park
+tp -1700 -560 0
+wait 3
+aerial 300 340 90
+wait 1
+shot moor-road-roundabout-and-the-town
+tp -500 -300 0
+wait 3
+aerial 900 500 0
+wait 2
+shot whole-town-from-very-high
+aerial off
+tp -72 14.5 0
+wait 1
+map big
+wait 1
+shot big-map
+map small
+expect fps > 20

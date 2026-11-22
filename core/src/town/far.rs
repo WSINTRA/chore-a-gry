@@ -117,7 +117,7 @@ fn sub(c: &F, x: f32, z: f32) -> F {
 }
 
 /// A tree as a blob on the ground: broadleaf (a flattened ball) or, `pine`, a cone.
-fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) {
+pub(super) fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) {
     let y = ground_y(x, z);
     let hex = if pine { [0x24402a, 0x1f3826, 0x2a4630][shade as usize % 3] } else { [0x35542b, 0x2f4a26, 0x3d5c2e, 0x2a4322][shade as usize % 4] };
     if pine {
@@ -129,6 +129,9 @@ fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) {
 
 /// The stand-in for a cell. Cheap: a few height samples and a handful of boxes.
 pub fn far_cell(ci: i32, cj: i32) -> FarCell {
+    if crate::roads::on() {
+        return super::graph::far_tile(ci, cj);
+    }
     let mut out = FarCell { inner: T_GRASS, verge: T_TARMAC, ..Default::default() };
     let kind = cell_kind(ci, cj);
     let (cx, cz) = block_center(ci, cj);

@@ -449,9 +449,34 @@ pub fn build(text: &str) -> Result<Net, String> {
         }
         if let Some((d, q, class)) = best {
             if d > 1.0 && d < 400.0 {
-                pl.face = unit(sub(q, p));
-                if pl.half > 0.0 && d < 160.0 {
-                    let c = add(q, mul(pl.face, -(class.corridor() + 0.5 + pl.half)));
+                let f = unit(sub(q, p));
+                if pl.half == 0.0 {
+                    pl.face = f;
+                    continue;
+                }
+                // a site is square to the map (the landmark builders are): its front looks the
+                // nearest of north, south, east and west to its road, and it stands back from
+                // the road until no part of the square is in it
+                pl.face = if f[0].abs() > f[1].abs() { [f[0].signum(), 0.0] } else { [0.0, f[1].signum()] };
+                if d < 160.0 {
+                    let mut c = add(q, mul(pl.face, -(class.corridor() + 0.5 + pl.half)));
+                    for _ in 0..40 {
+                        let h = pl.half;
+                        let clear = (0..20).all(|k| {
+                            let t = (k % 5) as f32 / 2.0 - 1.0;
+                            let o = match k / 5 {
+                                0 => [t * h, -h],
+                                1 => [t * h, h],
+                                2 => [-h, t * h],
+                                _ => [h, t * h],
+                            };
+                            ctx.near(add(c, o), 30.0) > 10.4
+                        });
+                        if clear {
+                            break;
+                        }
+                        c = add(c, mul(pl.face, -2.0));
+                    }
                     pl.x = c[0];
                     pl.z = c[1];
                 }

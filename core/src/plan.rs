@@ -181,6 +181,11 @@ const KINDS: [(&str, Kind); 29] = [
     ("place", Kind::Place),
 ];
 
+/// The kind a word of the plan files names.
+pub fn kind_of(key: &str) -> Option<Kind> {
+    KINDS.iter().find(|k| k.0 == key).map(|k| k.1)
+}
+
 impl Kind {
     pub fn key(self) -> &'static str {
         KINDS.iter().find(|k| k.1 == self).map_or("place", |k| k.0)

@@ -1,0 +1,68 @@
+# The town on the road graph at street level (runs with ?roads=new): the start, a terraced street and its back alley, a crescent, a close, the High Street, the docks, the bypass
+time 13
+tp -72 14.5 0
+wait 3
+orbit 180 9 3 1.4
+wait 1
+shot start-on-garth-road
+tp -40 -50 0
+orbit 200 16 5 1.5
+wait 1
+shot the-green
+tp -212 -404 0.55
+wait 3
+orbit 180 10 3.2 1.4
+wait 1
+shot terraced-street
+orbit 180 28 16 1.4
+wait 1
+shot terraced-street-from-roof-height
+tp -196 -423 0.55
+orbit 180 8 3 1.4
+wait 1
+shot back-alley
+tp -560 -562 1.571
+wait 3
+orbit 180 12 4 1.5
+wait 1
+shot high-street
+tp -300 -120 0
+wait 3
+orbit 150 14 5 1.5
+wait 1
+shot crescent-estate
+orbit 150 40 22 1.5
+wait 1
+shot crescent-estate-higher
+tp -700 440 0
+wait 3
+orbit 200 14 5 1.5
+wait 1
+shot private-close
+tp 90 -560 0
+wait 3
+orbit 180 30 12 1.5
+wait 1
+shot staithe-roundabout
+tp 130 -1000 0
+wait 3
+orbit 200 30 12 1.5
+wait 1
+shot docks
+tp -905 520 0
+wait 3
+orbit 180 26 9 1.5
+wait 1
+shot under-the-bypass
+tp -1400 85 0
+wait 3
+orbit 150 22 7 1.5
+wait 1
+shot on-the-bypass
+tp -848 -925 0
+wait 3
+orbit 120 30 10 1.5
+wait 1
+shot beck-bridge
+orbit off
+expect fps > 20

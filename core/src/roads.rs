@@ -9,12 +9,38 @@
 //! file and runs the generators, `roads/build.rs` cuts every road where it meets another and
 //! joins the pieces into the graph. `core/MAP.md` describes the file.
 pub mod build;
+pub mod ground;
 pub mod layout;
 pub mod patterns;
 pub mod picture;
 
 use std::f32::consts::{PI, TAU};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
+
+static WHICH: AtomicU8 = AtomicU8::new(0);
+
+/// Is the town built on this road graph (rather than on the old 80 m lattice)? Chosen once,
+/// before anything is generated: `select` (the page's `?roads=new`), or the environment
+/// variable `CAG_ROADS=new` for native tests and tools.
+pub fn on() -> bool {
+    match WHICH.load(Ordering::Relaxed) {
+        1 => false,
+        2 => true,
+        _ => {
+            #[cfg(not(target_arch = "wasm32"))]
+            let new = std::env::var("CAG_ROADS").map_or(false, |v| v == "new");
+            #[cfg(target_arch = "wasm32")]
+            let new = false;
+            WHICH.store(if new { 2 } else { 1 }, Ordering::Relaxed);
+            new
+        }
+    }
+}
+
+pub fn select(new: bool) {
+    WHICH.store(if new { 2 } else { 1 }, Ordering::Relaxed);
+}
 
 /// A point on the map: `[x, z]` in metres (x east, z south).
 pub type P = [f32; 2];
@@ -469,6 +495,31 @@ impl Net {
         })
     }
 
+    /// Calls `f(edge, segment)` for every edge segment that may come within `r` of a point.
+    pub fn segs_near(&self, x: f32, z: f32, r: f32, mut f: impl FnMut(u32, u16)) {
+        let (i0, j0) = self.cell(x - r, z - r);
+        let (i1, j1) = self.cell(x + r, z + r);
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                for &(e, k) in &self.seg[j * self.gw + i] {
+                    f(e, k);
+                }
+            }
+        }
+    }
+
+    pub fn nodes_near(&self, x: f32, z: f32, r: f32, mut f: impl FnMut(u32)) {
+        let (i0, j0) = self.cell(x - r, z - r);
+        let (i1, j1) = self.cell(x + r, z + r);
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                for &n in &self.nod[j * self.gw + i] {
+                    f(n);
+                }
+            }
+        }
+    }
+
     pub fn nearest(&self, x: f32, z: f32, max: f32) -> Option<Hit> {
         self.nearest_where(x, z, max, |_, _| true)
     }
@@ -710,3 +761,5 @@ pub fn net() -> &'static Net {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_graph;
