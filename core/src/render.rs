@@ -19,6 +19,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::f32::consts::PI;
 
+/// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
+mod moves;
+
 pub(crate) fn rot_y(a: f32) -> UnitQuaternion<f32> {
     UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
 }
@@ -1123,6 +1126,8 @@ pub struct Render {
     pub show: Option<(f32, f32)>,
     /// STORY HOOK: a cut scene or a conversation: Ladjo's hands are empty.
     pub story_unarmed: bool,
+    /// MOVES: what the moves' posing carries from frame to frame.
+    moves_gfx: moves::MovesGfx,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
@@ -1451,6 +1456,7 @@ impl Render {
             hour: crate::app::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
+            moves_gfx: Default::default(),
             sky,
             humans: HashMap::new(),
             cam: V3::zeros(),
@@ -2333,7 +2339,11 @@ impl Render {
                         gait.grip = [crate::gesture::H_OPEN; 2];
                         gait.perf.gesture = 0;
                     }
-                    pose_human(scene, &mut self.player, &gait, dt)
+                    pose_human(scene, &mut self.player, &gait, dt);
+                    // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
+                    if board.is_none() && !p.dead {
+                        moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
+                    }
                 }
             }
         }
