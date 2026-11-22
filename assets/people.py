@@ -625,9 +625,9 @@ def custodian_helmet():
     pk.custodian(hm, band, silver)
 
 
-def bobby_hivis():
+def bobby_hivis(H=None, name="bobby_hivis"):
     """Beat constable: custodian helmet, white shirt and black tie under a hi-vis yellow jacket."""
-    H = pk.Head("bloke", FAIR, H_BROWN, crop="short", stubble=0.2, iris=(0.14, 0.20, 0.26), blush=0.3, wrinkles=0.3)
+    H = H or pk.Head("bloke", FAIR, H_BROWN, crop="short", stubble=0.2, iris=(0.14, 0.20, 0.26), blush=0.3, wrinkles=0.3)
     B = pk.Body(H.skin, sh=1.02, waist=1.04, depth=1.03, belly=0.015, limb=1.02, neck=1.06)
     H.build(custodian_helmet)
     yellow = (0.72, 0.80, 0.03)
@@ -645,7 +645,7 @@ def bobby_hivis():
         sl = paint("sleeve%d" % s, yellow, [zband(0.90, 0.95, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(1.14, 1.19, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(0.82, 0.84, mulc(yellow, 0.4), a=0.8)], weave=0.08, period=0.003, wear=0.08, rough=0.6)
         B.arm(s, sl, off=0.012)
     police_legs(B)
-    return finish("bobby_hivis")
+    return finish(name)
 
 
 def bobby_jumper():
@@ -724,8 +724,239 @@ def armed():
     return finish("armed")
 
 
+# ---- the named cast (docs/STORY.md, story/cast.txt) ---------------------------------------------
+# Each has a face of their own (person_kit.HEADS) and clothes that say who they are. Written to
+# the representation rules of docs/STORY.md section 2: specific, ordinary, dignified people.
+OLIVE = (0.40, 0.235, 0.15)
+OLIVE_OLD = (0.37, 0.215, 0.14)
+H_WHITE = (0.58, 0.57, 0.55)
+H_SET = (0.46, 0.45, 0.44)
+
+
+def buttons(B, zs, a, off, col=(0.03, 0.025, 0.02), r=0.0055):
+    k = pk.k
+    k.set_part("body")
+    m = paint("btn", col, mottle=0.1, rough=0.35)
+    for z in zs:
+        k.lathe("button", [(0.0, 0.0022), (r, 0.0014), (r, 0.0)], B.pt(z, a, off), m, rot=(PI / 2, 0, 0), segs=8)
+
+
+def abraham():
+    """Abraham, the Puro: an old Romani man, a horse-dealer in his day. A soft felt hat, a brown
+    tweed jacket over a dark waistcoat and a collared shirt, a knotted neckerchief, dark
+    trousers, brown boots."""
+    H = pk.Head("abraham", OLIVE_OLD, H_WHITE, crop="receding", stubble=0.35, stubble_col=(0.55, 0.54, 0.52), iris=(0.10, 0.06, 0.03), blush=0.18, wrinkles=1.15,
+                brow=(0.34, 0.33, 0.31), brow_w=1.25, eye_open=0.86, lip_a=0.4, eye_shadow=0.5)
+    B = pk.Body(H.skin, sh=0.98, waist=1.02, hip=1.0, depth=1.0, belly=0.02, limb=0.97, neck=0.98)
+    felt = paint("felt", (0.045, 0.040, 0.034), weave=0.05, period=0.002, mottle=0.12, mottle_scale=60.0, wear=0.2, rough=0.85)
+    band = paint("hband", (0.012, 0.010, 0.009), weave=0.2, period=0.0015, rough=0.6)
+    H.build(lambda: pk.trilby(felt, band))
+    k = pk.k
+    brown = (0.13, 0.085, 0.05)
+    tw = k.mat_cloth("jtweed", brown, weave=0.40, period=0.0045, fleck=(0.26, 0.20, 0.12), fleck_amt=0.45, check=(0.06, 0.035, 0.02), check_period=0.06, check_amt=0.3, wear=0.2)
+    wc = paint("waistcoat", (0.030, 0.030, 0.034), weave=0.3, period=0.004, wear=0.15, rough=0.8)
+    shirt = paint("shirt", (0.55, 0.53, 0.47), stripes=[dict(axis="x", period=0.012, duty=0.12, col=(0.30, 0.32, 0.40), a=0.5)], weave=0.05, period=0.003, wear=0.1)
+    B.neck()
+    trous = (0.035, 0.033, 0.035)
+    B.pelvis(paint("seat", trous, weave=0.3, period=0.004, wear=0.18))
+    B.under(shirt, keep=lambda a, z: z > 1.30 and (abs(wrap(a)) < 0.9 or z > 1.42), off=0.002)
+    B.fold_collar(shirt, ztop=1.512, leaf=0.028, gap=0.22, off=0.007, edge_off=0.010, point=0.018)
+    vw = lambda z: 0.0 if z < 1.27 else 0.40 * ((z - 1.27) / 0.18) ** 1.1
+    B.garment("waistcoat", wc, 0.93, off=0.009, a0=vw, flare=0.004, yoke=0.0)
+    buttons(B, (1.00, 1.06, 1.12, 1.18, 1.24), 0.0, 0.012)
+    vj = lambda z: 0.30 + 0.05 * bump(z, 1.1, 0.2) + (0.32 * ((z - 1.30) / 0.15) ** 1.1 if z > 1.30 else 0.0)
+    B.garment("jacket", tw, 0.80, off=0.020, a0=vj, flare=0.016, yoke=0.026, hang=0.90,
+              wr=lambda a, z: 0.004 * math.sin(z * 40 + 2.0 * math.sin(a * 3)) * bump(z, 1.0, 0.12))
+    B.skirts(tw, z0=0.70, z1=0.84, off=0.021, flare=0.02, hang=0.90)
+    B.fold_collar(k.mat_cloth("jcollar", brown, weave=0.40, period=0.0045, fleck=(0.26, 0.20, 0.12), fleck_amt=0.45, wear=0.2), ztop=1.50, leaf=0.055, gap=0.55, off=0.021, edge_off=0.028, point=0.04)
+    # the neckerchief: a dark green silk knotted at the throat, the ends tucked in
+    k.set_part("body")
+    kf = paint("kerchief", (0.025, 0.11, 0.07), [{"c": (0, 0, 1.45), "r": (1, 1, 1), "col": (0.62, 0.56, 0.40), "a": 0.85, "soft": 1.0, "noise": 260.0, "thresh": 0.72, "width": 0.015}],
+               weave=0.12, period=0.003, mottle=0.12, mottle_scale=40.0, rough=0.5)
+    ring = [pk.fpt(B.NK, 1.488 - 0.010 * max(math.cos(a), 0.0), a, 0.007) for a in [i / 14 * 2 * PI for i in range(15)]]
+    k.tube("kerchief", ring, 0.0065, kf, segs=6)
+    kn = pk.fpt(B.NK, 1.476, 0.0, 0.013)
+    pk.hair_blob("knot", kf, [("e", tuple(kn), (0.013, 0.010, 0.011)), ("c", tuple(kn), tuple(kn + Vector((0.016, -0.004, -0.040))), 0.008, 0.005),
+                              ("c", tuple(kn), tuple(kn + Vector((-0.012, -0.006, -0.044))), 0.008, 0.005)], tris=200, voxel=0.0025, smooth=3)
+    for s in (1, -1):
+        sl = k.mat_cloth("sleeve%d" % s, brown, weave=0.40, period=0.0045, fleck=(0.26, 0.20, 0.12), fleck_amt=0.45, check=(0.06, 0.035, 0.02), check_period=0.06, check_amt=0.3, wear=0.2)
+        B.arm(s, sl, off=0.012)
+        B.leg(s, paint("leg%d" % s, trous, weave=0.3, period=0.004, wear=0.18), lw=1.06, crease=0.003)
+    boots(B, (0.20, 0.10, 0.045), top=0.17, toe_scuff=0.35)
+    return finish("abraham")
+
+
+def sophi():
+    """Sophi, Abraham's daughter, late twenties: dark hair drawn back from a side parting into a
+    low bun, a strand loose at the temple; a navy cotton work jacket open over a grey jumper,
+    jeans, short brown boots."""
+    H = pk.Head("sophi", OLIVE, H_BLACK, crop="full", crop_a=0.92, iris=(0.07, 0.04, 0.02), blush=0.30, lip=(0.42, 0.12, 0.13), lip_a=0.85, liner=0.45,
+                brow=(0.03, 0.02, 0.016), brow_w=0.5, brow_z=0.004, brow_arch=0.09, eye_shadow=-0.3)
+    B = pk.Body(H.skin, **FEMALE)
+    k = pk.k
+
+    def extras():
+        hm = hair_mat(mixc(H_BLACK, H_BROWN, 0.4), 0.45)
+        pk.hair_blob("hair", hm, [
+            ("e", (0, 0.030, 1.714), (0.084, 0.099, 0.080)),                     # over the crown, drawn back from the forehead
+            ("e", (0.012, -0.040, 1.748), (0.050, 0.040, 0.022), (0.2, 0, 0.2)), # lift at the parting
+            ("e", (0, 0.068, 1.660), (0.073, 0.050, 0.058)),                     # the back of the head
+            ("e", (0.066, 0.032, 1.680), (0.019, 0.052, 0.038)),                 # drawn back over the ears
+            ("e", (-0.066, 0.032, 1.680), (0.019, 0.052, 0.038)),
+            ("e", (0, 0.114, 1.642), (0.031, 0.027, 0.031)),                     # the bun at the nape
+            ("e", (0, 0.126, 1.642), (0.024, 0.016, 0.024)),
+        ], tris=560, voxel=0.0030, smooth=5)
+        k.lathe("tie", [(0.020 + 0.004 * math.cos(t), 0.004 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (0, 0.094, 1.640), paint("hairtie", (0.02, 0.02, 0.02)), rot=(-PI / 2, 0, 0), segs=10, closed=True)
+    H.build(extras)
+    navy = (0.025, 0.035, 0.07)
+    jk = paint("jacket", navy, [zband(0.90, 0.93, mulc(navy, 0.55), a=0.7, soft=0.2),
+                               {"c": (0.10, -0.2, 1.02), "r": (0.05, 0.2, 0.003), "col": mulc(navy, 0.4), "a": 0.8, "soft": 0.4},
+                               {"c": (-0.10, -0.2, 1.02), "r": (0.05, 0.2, 0.003), "col": mulc(navy, 0.4), "a": 0.8, "soft": 0.4}],
+               weave=0.25, period=0.0035, wear=0.22, rough=0.85)
+    jumper = paint("jumper", (0.22, 0.21, 0.20), stripes=[dict(axis="x", period=0.006, duty=0.4, col=(0.1, 0.1, 0.1), a=0.3)], weave=0.3, period=0.004, wear=0.1, rough=0.95)
+    B.neck()
+    B.pelvis(paint("seat", (0.05, 0.08, 0.16), weave=0.3, period=0.0035, wear=0.2))
+    B.under(jumper, z0=0.93, keep=lambda a, z: abs(wrap(a)) < 0.7 or z > 1.40, off=0.004)
+    B.stand_collar(jumper, top=1.52, gap=0.06, off=0.006, base_off=0.004, rim=0.004)
+    v = lambda z: 0.26 + 0.06 * bump(z, 1.15, 0.2) + (0.30 * ((z - 1.33) / 0.12) ** 1.2 if z > 1.33 else 0.0)
+    B.garment("jacket", jk, 0.90, off=0.016, a0=v, flare=0.006, ns=20,
+              wr=lambda a, z: 0.003 * math.sin(z * 50 + 2.0 * math.sin(a * 3)) * bump(z, 1.05, 0.10))
+    B.fold_collar(paint("jcollar", (0.10, 0.07, 0.04), weave=0.3, period=0.002, rough=0.7), ztop=1.50, leaf=0.045, gap=0.55, off=0.016, edge_off=0.022, point=0.03)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, navy, [zband(0.822, 0.85, mulc(navy, 0.55), a=0.7, soft=0.2)], weave=0.25, period=0.0035, wear=0.22, rough=0.85)
+        B.arm(s, sl, off=0.010)
+        B.leg(s, jeans_mat("jeans%d" % s, s * HIP_X, base=(0.05, 0.085, 0.17), fade=0.45), kind="slim", lw=1.04)
+    boots(B, (0.16, 0.08, 0.035), top=0.15, toe_scuff=0.3)
+    return finish("sophi")
+
+
+def maureen():
+    """Maureen, a neighbour on the Garth: sixties, grey hair set in soft curls, a lilac cardigan
+    over a print blouse, slate slacks, flat shoes."""
+    H = pk.Head("maureen", PALE, H_SET, crop="full", crop_a=0.9, iris=BLUE_EYE, blush=0.42, lip=(0.42, 0.12, 0.14), lip_a=0.6, wrinkles=0.9, brow=(0.28, 0.25, 0.22), brow_w=0.55,
+                brow_z=0.003, brow_arch=0.07, eye_shadow=-0.1, eye_open=0.92)
+    fm = dict(FEMALE)
+    fm.update(waist=1.0, hip=1.10, depth=0.98, limb=0.92, bust=0.03, belly=0.02, seat=0.01)
+    B = pk.Body(H.skin, **fm)
+    k = pk.k
+
+    def extras():
+        hm = hair_mat(H_SET, 0.2)
+        curls = [("e", (0, 0.020, 1.712), (0.087, 0.104, 0.080)), ("e", (0, 0.068, 1.660), (0.074, 0.046, 0.058)),
+                 ("e", (0.068, 0.012, 1.672), (0.024, 0.058, 0.048)), ("e", (-0.068, 0.012, 1.672), (0.024, 0.058, 0.048)),
+                 ("e", (0, -0.056, 1.728), (0.058, 0.026, 0.024), (0.2, 0, 0))]
+        for i in range(10):
+            a = i / 10 * 2 * PI
+            curls.append(("e", (0.072 * math.sin(a), 0.016 - 0.090 * math.cos(a), 1.712 + 0.006 * math.cos(a)), (0.020, 0.020, 0.018)))
+        pk.hair_blob("hair", hm, curls, tris=520, voxel=0.0035, smooth=4)
+    H.build(extras)
+    lilac = (0.30, 0.20, 0.36)
+    card = paint("cardigan", lilac, [zband(0.86, 0.90, mulc(lilac, 0.7), a=0.7, soft=0.1)], stripes=[dict(axis="x", period=0.006, duty=0.4, col=(0.0, 0.0, 0.0), a=0.3)],
+                 weave=0.3, period=0.004, wear=0.12, rough=0.95)
+    blouse = paint("blouse", (0.62, 0.60, 0.55), [{"c": (0, 0, 1.3), "r": (1, 1, 1), "col": (0.22, 0.30, 0.45), "a": 0.8, "soft": 1.0, "noise": 120.0, "thresh": 0.62, "width": 0.04}], weave=0.05)
+    B.neck()
+    slate = (0.07, 0.075, 0.085)
+    B.pelvis(paint("seat", slate, weave=0.25, period=0.004, wear=0.1))
+    B.under(blouse, keep=lambda a, z: z > 1.28 and (abs(wrap(a)) < 0.8 or z > 1.42), off=0.003)
+    B.fold_collar(blouse, ztop=1.505, leaf=0.034, gap=0.30, off=0.008, edge_off=0.012, point=0.03)
+    v = lambda z: 0.04 if z < 1.24 else 0.04 + 0.42 * ((z - 1.24) / 0.22) ** 1.0
+    B.garment("cardigan", card, 0.86, off=0.014, a0=v, flare=0.016, yoke=0.02,
+              wr=lambda a, z: 0.003 * math.sin(z * 45 + 2.0 * math.sin(a * 3)) * bump(z, 1.0, 0.12))
+    buttons(B, (0.92, 1.0, 1.08, 1.16, 1.22), 0.0, 0.017, col=(0.55, 0.50, 0.55), r=0.006)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, lilac, [zband(0.822, 0.86, mulc(lilac, 0.7), a=0.7, soft=0.1)], stripes=[dict(axis="y", period=0.006, duty=0.4, col=(0, 0, 0), a=0.3)], weave=0.3, period=0.004, rough=0.95)
+        B.arm(s, sl, off=0.010)
+        B.leg(s, paint("leg%d" % s, slate, weave=0.25, period=0.004, wear=0.1), lw=1.08, crease=0.003)
+    sm = paint("sole", (0.03, 0.025, 0.02), rough=0.7)
+    for s in (1, -1):
+        sh = paint("shoe%d" % s, (0.06, 0.035, 0.025), [zband(0.0, 0.02, (0.02, 0.015, 0.01), soft=0.2)], mottle=0.12, mottle_scale=50.0, rough=0.45)
+        B.shoe(s, sh, sm, top=0.10, sole=0.022, heel=0.012, bulk=0.95)
+    k.set_part("body")
+    return finish("maureen")
+
+
+def lieutenant():
+    """Mallone's man: late twenties, cropped hair, an olive flight jacket zipped half way over a
+    black polo shirt, black jeans, boots."""
+    H = pk.Head("lieutenant", PALE, H_BROWN, crop="short", crop_a=0.9, stubble=0.45, iris=(0.20, 0.24, 0.24), blush=0.25, brow=(0.06, 0.04, 0.025), brow_w=1.1, eye_shadow=0.5)
+    B = pk.Body(H.skin, sh=1.04, waist=1.0, depth=1.02, chest=0.006, limb=1.05, neck=1.12)
+    # a number-two crop: a thin shell over the painted scalp
+    H.build(lambda: pk.hair_cap(hair_mat(H_BROWN, 0.15), [(0.0, 1.722), (0.6, 1.716), (1.1, 1.690), (1.6, 1.676), (PI, 1.640)], c=(0, 0.016, 1.680), r=(0.0795, 0.0995, 0.0915), turn=0.003))
+    olive = (0.06, 0.07, 0.04)
+    kw = dict(mottle=0.10, mottle_scale=40.0, wear=0.12, rough=0.45)
+    jk = paint("bomber", olive, [{"c": (0, -0.2, 1.15), "r": (0.0035, 0.2, 0.25), "col": SILVER, "a": 0.9, "soft": 0.3},
+                                 {"c": (0.09, -0.2, 1.06), "r": (0.04, 0.2, 0.003), "rot": (0, 0.5, 0), "col": mulc(olive, 0.45), "a": 0.8, "soft": 0.4},
+                                 {"c": (-0.09, -0.2, 1.06), "r": (0.04, 0.2, 0.003), "rot": (0, -0.5, 0), "col": mulc(olive, 0.45), "a": 0.8, "soft": 0.4}], **kw)
+    rib = paint("rib", (0.02, 0.02, 0.018), stripes=[dict(axis="x", period=0.005, duty=0.4, col=(0, 0, 0), a=0.5)], weave=0.3, period=0.004, rough=0.9)
+    polo = paint("polo", (0.02, 0.02, 0.022), weave=0.2, period=0.003, wear=0.05)
+    B.neck()
+    blk = (0.02, 0.02, 0.024)
+    B.pelvis(paint("seat", blk, weave=0.25, period=0.0035, wear=0.2))
+    B.under(polo, keep=lambda a, z: z > 1.30, off=0.002)
+    B.fold_collar(polo, ztop=1.512, leaf=0.026, gap=0.12, off=0.007, edge_off=0.010, point=0.016)
+    v = lambda z: 0.0 if z < 1.30 else 0.40 * ((z - 1.30) / 0.15) ** 1.2
+    B.garment("bomber", jk, 0.93, off=0.022, a0=v, flare=0.0,
+              wr=lambda a, z: 0.005 * math.sin(z * 40 + 2.0 * math.sin(a * 3)) * bump(z, 1.05, 0.10) - 0.010 * bump(z, 0.94, 0.02) + 0.006 * bump(z, 0.99, 0.03))
+    B.garment("bomber_hem", rib, 0.90, z1=0.95, off=0.014, closed=True, yoke=0.0, ns=10, zs=[0.90, 0.925, 0.95])
+    B.stand_collar(rib, top=1.525, gap=0.40, off=0.022, base_off=0.020)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, olive, [zband(0.80, 0.86, (0.02, 0.02, 0.018), soft=0.06), {"c": (s * (SH_X + 0.04), -0.02, 1.25), "r": (0.02, 0.03, 0.03), "col": mulc(olive, 0.5), "a": 0.8, "soft": 0.3}], **kw)
+        B.arm(s, sl, off=0.016, wr_amt=1.3)
+        B.leg(s, jeans_mat("jeans%d" % s, s * HIP_X, base=blk, fade=0.1), lw=1.04)
+    boots(B, (0.018, 0.016, 0.016), top=0.20, toe_scuff=0.2)
+    return finish("lieutenant")
+
+
+def mallone():
+    """Skin and Bone Mallone: gaunt, pale, thinning fair hair combed back; a long charcoal
+    overcoat over a grey suit, white shirt and a dark tie; polished black shoes."""
+    H = pk.Head("mallone", (0.60, 0.42, 0.35), mixc(H_BLOND, H_GREY, 0.45), crop="receding", crop_a=0.72, stubble=0.0, iris=(0.24, 0.27, 0.25), blush=0.12, wrinkles=0.55,
+                brow=(0.30, 0.25, 0.18), brow_w=0.75, eye_open=0.88, lip=(0.45, 0.25, 0.23), lip_a=0.6, eye_shadow=0.62)
+    B = pk.Body(H.skin, sh=0.96, waist=0.88, hip=0.92, depth=0.88, limb=0.88, neck=0.88)
+
+    def extras():
+        # what is left of the hair, combed straight back
+        pk.hair_cap(hair_mat(mixc(H_BLOND, H_GREY, 0.45), 0.5), [(0.0, 1.758), (0.4, 1.745), (0.9, 1.700), (1.4, 1.672), (1.9, 1.650), (PI, 1.625)], c=(0, 0.018, 1.678), r=(0.0805, 0.1015, 0.093), turn=0.004)
+    H.build(extras)
+    k = pk.k
+    char = (0.030, 0.031, 0.034)
+    cm = paint("overcoat", char, [{"c": (0.105, -0.2, 0.92), "r": (0.045, 0.2, 0.003), "rot": (0, 0.1, 0), "col": mulc(char, 0.4), "a": 0.8, "soft": 0.4},
+                                  {"c": (-0.105, -0.2, 0.92), "r": (0.045, 0.2, 0.003), "rot": (0, -0.1, 0), "col": mulc(char, 0.4), "a": 0.8, "soft": 0.4}],
+               weave=0.3, period=0.004, wear=0.06, rough=0.9)
+    suit = paint("suit", (0.075, 0.078, 0.085), stripes=[dict(axis="x", period=0.012, duty=0.06, col=(0.2, 0.2, 0.22), a=0.4)], weave=0.2, period=0.003, wear=0.05)
+    B.neck()
+    B.pelvis(paint("seat", (0.075, 0.078, 0.085), weave=0.2, period=0.003))
+    shirt_and_tie(B, keep_z=1.20)
+    vs = lambda z: 0.0 if z < 1.20 else 0.36 * ((z - 1.20) / 0.25) ** 1.0
+    B.garment("suit", suit, 0.90, off=0.010, a0=vs, flare=0.006, yoke=0.0)
+    vc = lambda z: 0.10 if z < 1.18 else 0.10 + 0.42 * ((z - 1.18) / 0.27) ** 1.1
+    B.garment("overcoat", cm, 0.80, off=0.024, a0=vc, yoke=0.026, hang=0.90, flare=0.0, rim=0.003,
+              wr=lambda a, z: 0.003 * math.sin(a * 9 + z * 10) * ss((1.0 - z) / 0.1))
+    B.skirts(paint("coatskirt", char, weave=0.3, period=0.004, wear=0.06, rough=0.9), z0=0.40, z1=0.84, off=0.0235, flare=0.035, hang=0.90)
+    B.fold_collar(paint("ocollar", char, weave=0.3, period=0.004), ztop=1.51, leaf=0.065, gap=0.58, off=0.025, edge_off=0.034, point=0.055)
+    buttons(B, (0.86, 0.98, 1.10), 0.10, 0.026, col=(0.01, 0.01, 0.01), r=0.008)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, char, [zband(0.822, 0.83, mulc(char, 0.5), a=0.7)], weave=0.3, period=0.004, wear=0.06, rough=0.9)
+        B.arm(s, sl, off=0.013)
+        B.leg(s, paint("leg%d" % s, (0.075, 0.078, 0.085), weave=0.2, period=0.003), kind="slim", lw=1.02, crease=0.003)
+    sm = paint("sole", (0.012, 0.01, 0.01), rough=0.6)
+    for s in (1, -1):
+        sh = paint("shoe%d" % s, (0.008, 0.008, 0.009), [{"c": (s * HIP_X, -0.14, 0.05), "r": (0.04, 0.05, 0.03), "col": (0.12, 0.12, 0.13), "a": 0.4, "soft": 1.0}], mottle=0.05, rough=0.2)
+        B.shoe(s, sh, sm, top=0.11, sole=0.02, heel=0.022, bulk=0.92)
+    k.set_part("body")
+    return finish("mallone")
+
+
+def constable():
+    """The constable of the story: the beat uniform (as bobby_hivis) on a face of his own."""
+    H = pk.Head("constable", RUDDY, H_BROWN, crop="short", stubble=0.3, iris=(0.12, 0.10, 0.06), blush=0.4, wrinkles=0.45, brow=mixc(H_BROWN, H_DARK, 0.5), brow_w=1.1)
+    return bobby_hivis(H, "constable")
+
+
 PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": redwhite, "oldlad": oldlad, "puffer": puffer, "coat": coat, "workman": workman,
-          "hoodie": hoodie, "denim": denim, "bobby_hivis": bobby_hivis, "bobby_jumper": bobby_jumper, "armed": armed}
+          "hoodie": hoodie, "denim": denim, "bobby_hivis": bobby_hivis, "bobby_jumper": bobby_jumper, "armed": armed,
+          # the named cast
+          "abraham": abraham, "sophi": sophi, "maureen": maureen, "lieutenant": lieutenant, "mallone": mallone, "constable": constable}
 
 if ARGS.get("list"):
     result = {"names": list(PEOPLE)}

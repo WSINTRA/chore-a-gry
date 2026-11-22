@@ -464,6 +464,26 @@ HEADS = {
     "woman": dict(scale=1.06, fw=1.05, jaw=0.98, chin=0.86, chin_w=0.94, cheek=0.9, jowl=0.0, chin2=0.2, brow=0.15, nose=0.84, nose_w=1.0, nose_len=-0.005, jaw_z=0.005, nostril=0.35, lips=1.05, ear=0.9, neck=0.86, crease=0.5, bags=0.2, cheekbone=0.92, temple=0.15, socket=0.48, muzzle=0.98),
     # wiry man: long face, strong nose and cheekbones
     "wiry": dict(fw=0.96, jaw=0.98, chin=1.05, brow=1.0, nose=1.1, nose_len=0.003, neck=0.95, crease=1.2, cheekbone=1.1, lips=0.9),
+    # the named cast (docs/STORY.md): each its own face
+    # Abraham: an old man with a long, strong face: high cheekbones, a big straight nose, deep
+    # lines from nose to mouth, a little loose under the jaw, not heavy
+    "abraham": dict(fw=0.98, cw=1.0, jaw=1.0, chin=1.06, chin_w=0.95, cheek=0.15, jowl=0.45, chin2=0.25, brow=1.15, nose=1.2, nose_w=1.05, nose_len=0.005, lips=0.78, ear=1.14,
+                    neck=0.98, crease=1.9, bags=0.7, cheekbone=1.2, temple=1.2, socket=1.15),
+    # Sophi: his daughter: her father's nose and cheekbones on a young woman's face
+    "sophi": dict(scale=1.06, fw=0.97, cw=0.99, jaw=0.90, chin=0.80, chin_w=0.86, cheek=0.40, brow=0.1, nose=0.80, nose_w=0.97, nose_len=-0.006, lips=1.22, ear=0.85, neck=0.78, crease=0.0,
+                  cheekbone=1.0, jaw_z=0.007, nostril=0.3, temple=0.15, socket=0.45, muzzle=0.96),
+    # Maureen: a woman in her sixties: round, soft, a little jowl, smile lines
+    "maureen": dict(scale=1.06, fw=1.07, cw=1.02, jaw=1.0, chin=0.9, chin_w=0.98, cheek=1.0, jowl=0.45, chin2=0.45, brow=0.2, nose=0.9, nose_w=1.05, nose_len=-0.002, jaw_z=0.004,
+                    nostril=0.4, lips=0.9, ear=0.95, neck=0.88, crease=1.1, bags=0.6, cheekbone=0.88, temple=0.25, socket=0.6, muzzle=0.98),
+    # Mallone's man: square and hard-set, a heavy brow, a nose that has been broken
+    "lieutenant": dict(fw=1.03, jaw=1.12, chin=1.1, chin_w=1.1, cheek=0.35, brow=1.12, nose=1.08, nose_w=1.15, nose_len=-0.002, lips=0.88, neck=1.12, crease=0.8, cheekbone=1.0,
+                       socket=1.1, temple=0.9),
+    # Skin and Bone Mallone: gaunt, hollow under the cheekbones and at the temples, a long thin
+    # neck; a soft small mouth
+    "mallone": dict(fw=0.92, cw=0.98, jaw=0.93, chin=0.98, chin_w=0.88, cheek=0.0, brow=0.9, nose=1.04, nose_w=0.92, nose_len=0.002, lips=0.92, ear=1.02, neck=0.84,
+                    crease=1.1, bags=0.45, cheekbone=1.22, temple=1.6, socket=1.35, muzzle=0.98),
+    # the constable: an open, ordinary, middle-aged face
+    "constable": dict(fw=1.02, jaw=1.06, chin=1.12, chin_w=1.05, cheek=0.6, jowl=0.2, brow=1.0, nose=1.02, nose_w=1.05, lips=0.95, ear=1.05, neck=1.06, crease=0.9, cheekbone=0.9, bags=0.3),
 }
 
 
@@ -969,6 +989,36 @@ def custodian(mat, band_mat, silver):
     k.mesh("helmet_plate", vs, fs, silver, loc=(0, py - 0.003, 1.767), rot=(-0.20, 0, 0))
     k.lathe("helmet_plate_boss", [(0.0, 0.004), (0.007, 0.0025), (0.009, 0.0)], (0, py - 0.006, 1.767), band_mat, rot=(PI / 2 - 0.20, 0, 0), segs=8)
     k.lathe("helmet_boss", [(0.0, 0.014), (0.007, 0.011), (0.010, 0.004), (0.016, 0.0)], (0, c[1], 1.852), silver, segs=8)
+
+
+def trilby(mat, band_mat):
+    """A soft felt hat: a rounded crown with a band, a brim turned down at the front and up at
+    the back."""
+    c = (0, 0.012, 1.690)
+    r = (0.087, 0.107, 0.090)
+    dome("hat", c, r, mat, lambda th: 1.712, nth=20, nphi=6, power=0.32, turn=0.0)
+    dome("hat_band", c, (r[0] + 0.0015, r[1] + 0.0015, r[2] + 0.0015), band_mat, lambda th: 1.7125, z_top=1.731, nth=20, nphi=1, power=0.32, turn=0.0)
+    bm = bmesh.new()
+    nth = 20
+    rings = []
+    for f in (0.0, 0.5, 1.0, 1.0001):
+        ring = []
+        for j in range(nth):
+            th = j / nth * 2 * PI
+            cf, cb = max(math.cos(th), 0.0), max(-math.cos(th), 0.0)
+            out = (0.036 + 0.008 * cf) * f
+            dz = (-0.014 * cf ** 1.5 + 0.012 * cb ** 1.5 + 0.004 * abs(math.sin(th))) * f ** 1.4
+            if f > 1.0:
+                out -= 0.010
+                dz -= 0.004
+            ring.append(bm.verts.new((c[0] + (r[0] + out) * math.sin(th), c[1] - (r[1] + out) * math.cos(th), 1.713 + dz)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for j in range(nth):
+            bm.faces.new((rings[i][j], rings[i][(j + 1) % nth], rings[i + 1][(j + 1) % nth], rings[i + 1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    orient(bm, Vector(c))
+    k._add("hat_brim", bm, mat)
 
 
 def ballistic_helmet(mat, trim):

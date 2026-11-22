@@ -37,7 +37,6 @@ def want(s):
 
 scene = hwm.reset()
 k = hwm.Kit(scene)
-k.skeleton = hwm.HumanSkeleton()
 k.bevel_r = 0.0015       # small hard things: buttons, buckle, watch, boot welts
 k.debug = bool(ARGS.get("debug", 0))
 PI = math.pi
@@ -59,6 +58,8 @@ RED = (0.56, 0.17, 0.12)
 
 
 HEAD_S = 1.10
+# the face and finger bones are placed for a head this much enlarged (hwm.HumanSkeleton.fit)
+k.skeleton = hwm.HumanSkeleton(head=HEAD_S, hand=1.0)
 
 
 def hs(p):
@@ -104,6 +105,8 @@ skin_layers = (
     + [{"c": (0, -0.096, 1.5905), "r": (0.0235, 0.02, 0.0056), "col": (0.36, 0.15, 0.125), "a": 0.75, "soft": 0.6},
        {"c": (0, -0.095, 1.5785), "r": (0.019, 0.02, 0.0062), "col": (0.40, 0.17, 0.14), "a": 0.7, "soft": 0.6},
        {"c": (0, -0.093, 1.5846), "r": (0.0240, 0.02, 0.0012), "col": (0.10, 0.04, 0.035), "a": 0.9, "soft": 0.7}]
+    # the inside of the mouth (the cut made by `mouth`): dark, redder towards the lips
+    + [{"c": (0, -0.066, 1.5836), "r": (0.0235, 0.0170, 0.0135), "col": (0.060, 0.012, 0.012), "a": 1.0, "soft": 0.25}]
     # nostrils
     + sym({"c": (0.0062, -0.1035, 1.6105), "r": (0.0040, 0.0055, 0.0032), "col": (0.06, 0.025, 0.02), "a": 0.9, "soft": 0.6})
     # brows: heavy, fairly straight
@@ -428,6 +431,10 @@ def head_post(co, no):
 
 def eye(s):
     c = Vector((s * EYE_X, EYE_Y, EYE_Z))
+    t = "l" if s > 0 else "r"
+    # the ball turns on its own bone; each lid's edge follows a bone that turns about the middle
+    # of the eye (hwm.HumanSkeleton)
+    k.set_part("eye_" + t, c)
     k.lathe("eyeball", [(0.0, -EYE_R), (EYE_R * 0.5, -EYE_R * 0.866), (EYE_R * 0.866, -EYE_R * 0.5), (EYE_R, 0), (EYE_R * 0.866, EYE_R * 0.5), (EYE_R * 0.5, EYE_R * 0.866), (0.0, EYE_R)],
             c, eye_mat("eye_l" if s > 0 else "eye_r", s * EYE_X), rot=(PI / 2, 0, 0), segs=14)
     R = EYE_R + 0.0014
@@ -458,9 +465,68 @@ def eye(s):
         e = edge_up(u)
         return sph(u * LON, e + 0.075 * b - 0.02, R + 0.0005 + 0.0006 * (1 - b))
 
-    surface("lid_u", upper, 10, 4, skin, c, rim=0.0014)
-    surface("lid_l", lower, 10, 3, skin, c, rim=0.0014)
+    k.set_part("lidu_" + t, c)
+    surface("lid_u", upper, 10, 5, skin, c, rim=0.0014)
     surface("lash", lashes, 10, 1, lash, c)
+    k.set_part("lidd_" + t, c)
+    surface("lid_l", lower, 10, 3, skin, c, rim=0.0014)
+    k.set_part("head", NECK)
+
+
+CUTTERS = []
+
+
+def mouth(head):
+    """Parts the lips (as person_kit.Head.mouth): a slit along the line of the mouth opening into a
+    cavity behind the lips, with teeth in it; below the cut the face follows the jaw."""
+    zm, cx = hwm.HumanSkeleton.MOUTH_Z, hwm.HumanSkeleton.CORNER[0]
+    secs = [(-0.125, cx, 0.0007, 0.0007), (-0.0905, cx, 0.0007, 0.0007), (-0.0860, cx - 0.0010, 0.0035, 0.0040), (-0.0800, cx - 0.0020, 0.0080, 0.0095),
+            (-0.0680, cx - 0.0035, 0.0090, 0.0110), (-0.0540, cx - 0.0080, 0.0060, 0.0075)]
+    bm = bmesh.new()
+    N = 9
+    rings = []
+    for y, a, up, dn in secs:
+        ring = []
+        for i in range(2 * N):
+            if i < N:
+                x = -a + 2 * a * i / N
+                z = up * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+            else:
+                x = a - 2 * a * (i - N) / N
+                z = -dn * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+            ring.append(bm.verts.new((x, y, zm + z)))
+        rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(2 * N):
+            bm.faces.new((r0[i], r0[(i + 1) % (2 * N)], r1[(i + 1) % (2 * N)], r1[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    me = bpy.data.meshes.new("mouth_cut")
+    bm.to_mesh(me)
+    bm.free()
+    cut = bpy.data.objects.new("mouth_cut", me)
+    scene.collection.objects.link(cut)
+    cut.hide_render = True
+    cut.display_type = "WIRE"
+    CUTTERS.append(cut)
+    md = head.modifiers.new("mouth", "BOOLEAN")
+    md.operation = "DIFFERENCE"
+    md.object = cut
+    md.solver = "EXACT"
+    tooth = k.mat_paint("teeth", (0.62, 0.58, 0.47), [], rough=0.3, mottle=0.03, mottle_scale=300.0, surf="gloss")
+    ty = -0.0842
+
+    def arch(z0, z1, r):
+        def f(a, b, inset):
+            th = (a * 2 - 1) * 1.15
+            return Vector((r * math.sin(th), ty + 0.016 * (1 - math.cos(th)) + inset * 2.0, lerp(z0, z1, b)))
+        return f
+    k.set_part("head", NECK)
+    surface("teeth_u", arch(zm + 0.0004, zm + 0.0085, 0.0195), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
+    k.set_part("jaw", hwm.HumanSkeleton.JAW)
+    surface("teeth_d", arch(zm - 0.0075, zm - 0.0012, 0.0180), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
+    k.set_part("head", NECK)
 
 
 def cap():
@@ -531,7 +597,9 @@ def cap():
 if want("head"):
     k.set_part("head", NECK)
     n_before = len(k.objs)
-    blob("head", [(head_mass, 0.003, 26), (head_detail, 0.002, 5)], skin, tris=4600, post=head_post)
+    head_ob, _ = blob("head", [(head_mass, 0.003, 26), (head_detail, 0.002, 5)], skin, tris=4600, post=head_post)
+    k.face(head_ob)
+    mouth(head_ob)
     for s in (1, -1):
         eye(s)
     cap()
@@ -545,6 +613,10 @@ if want("head"):
         ob.update_tag()
         ob.location = (0, 0, 0)
         ob.rotation_euler = (0, 0, 0)
+    for ob in CUTTERS:
+        ob.data.transform(grow)
+        ob.data.update()
+        ob.update_tag()
 
 # ------------------------------------------------------------------------------------------------
 # torso
@@ -855,6 +927,57 @@ def hand_fist(bm, Gp):
         capsule(bm, tf(a), tf(b), r, r * 0.9)
 
 
+def hand_parts(s, mat, tris=1500):
+    """A hand hanging from the wrist, palm to the thigh, thumb forward, loosely open, as separate
+    pieces on their own bones (as person_kit.hand_parts): palm (hand_*), index (idx*_*), the other
+    three fingers (fng*_*), thumb (thumb_*). The game curls them into a fist round the pistol."""
+    t = "l" if s > 0 else "r"
+    cx = s * SH_X
+    W = (cx, 0, WRIST_Z)
+    K = hwm.HumanSkeleton
+
+    def tf(c):
+        return Vector((W[0] + s * c[0], W[1] + c[1], W[2] + c[2]))
+
+    def palm(bm):
+        ell(bm, tf((0, 0, 0.012)), (0.021, 0.030, 0.035))
+        ell(bm, tf((0.001, 0.0, -0.048)), (0.0135, 0.041, 0.048))
+        ell(bm, tf((-0.008, -0.024, -0.036)), (0.012, 0.017, 0.028))
+        ell(bm, tf((-0.006, 0.026, -0.042)), (0.010, 0.012, 0.030))
+
+    def finger(ly, L, r, curl):
+        def f(bm):
+            p = Vector((0.002, ly, K.KNUCKLE + 0.016))
+            q = Vector((0.002, ly, K.KNUCKLE))
+            capsule(bm, tf(p), tf(q), r * 1.02, r)
+            p = q
+            ang = 0.0
+            lean = ly * 2.2 + 0.015
+            for seg, (frac, bend) in enumerate(((0.46, 0.14), (0.30, 0.30), (0.24, 0.26))):
+                ang += bend * curl
+                d = Vector((-math.sin(ang), lean, -math.cos(ang))).normalized()
+                q = p + d * L * frac
+                capsule(bm, tf(p), tf(q), r * (1 - 0.06 * seg), r * (1 - 0.06 * (seg + 1)))
+                p = q
+        return f
+
+    def thumb(bm):
+        p = Vector(K.THUMB) + Vector((0.004, 0.006, 0.010))
+        for d, L, r0, r1 in (((-0.30, -0.42, -0.86), 0.046, 0.0125, 0.0100), ((-0.34, -0.22, -0.91), 0.028, 0.0098, 0.0088), ((-0.40, -0.10, -0.91), 0.023, 0.0088, 0.0074)):
+            q = p + Vector(d).normalized() * L
+            capsule(bm, tf(p), tf(q), r0, r1)
+            p = q
+    k.set_part("hand_" + t, (cx, 0, PALM_Z))
+    blob("palm_" + t, palm, mat, voxel=0.0014, smooth=2, tris=int(tris * 0.36))
+    fingers = ((-0.0290, 0.074, 0.0083, 0.85), (-0.0100, 0.084, 0.0085, 1.0), (0.0090, 0.078, 0.0080, 1.15), (0.0265, 0.061, 0.0071, 1.3))
+    for i, (ly, L, r, curl) in enumerate(fingers):
+        k.set_part(("idx_" if i == 0 else "fng_") + t, tf((0.002, ly, K.KNUCKLE)))
+        blob("finger%d_%s" % (i, t), finger(ly, L, r, curl), mat, voxel=0.0012, smooth=2, tris=int(tris * 0.13))
+    k.set_part("thumb_" + t, tf(K.THUMB))
+    blob("thumb_" + t, thumb, mat, voxel=0.0012, smooth=2, tris=int(tris * 0.14))
+    k.set_part("fore_" + t, (cx, 0, ELBOW_Z))
+
+
 def arm(s, tag):
     cx = s * SH_X
     # upper arm: shirt sleeve from a rounded shoulder to the roll above the elbow
@@ -875,16 +998,13 @@ def arm(s, tag):
     k.set_part("fore_" + tag, (cx, 0, ELBOW_Z))
     form("forearm", ARM, skin, SH_Z - 0.12, ELBOW_Z - 0.272, nseg=16, cx=cx, caps=(False, True),
          zs=[SH_Z - 0.12, SH_Z - 0.18, SH_Z - 0.23] + [ELBOW_Z + z for z in (0.055, 0.03, 0.01, -0.01, -0.03, -0.055, -0.08, -0.11, -0.145, -0.18, -0.21, -0.235, -0.255, -0.272)])
+    hand_parts(s, skin)
     if s > 0:
-        blob("hand_l", lambda bm: hand_open(bm, (cx, 0, WRIST_Z), s), skin, voxel=0.0014, smooth=2, tris=1600)
         # wristwatch on a leather strap
         WR = Curve([(0.80, 0.0245, 0.031, 0.030, 0), (0.85, 0.027, 0.033, 0.032, 0)])
         form("watch_strap", WR, belt_m, 0.812, 0.830, nz=1, nseg=14, cx=cx, off=0.0022, caps=(False, False))
         k.cyl("watch", 0.0135, 0.006, (cx + 0.029, 0, 0.821), gold, rot=(0, PI / 2, 0), segs=14)
         k.cyl("watch_face", 0.0108, 0.0066, (cx + 0.029, 0, 0.821), dial, rot=(0, PI / 2, 0), segs=12)
-    else:
-        k.set_part("hand_r", (cx, 0, PALM_Z))
-        blob("hand_r", lambda bm: hand_fist(bm, (cx, 0, PALM_Z)), skin, voxel=0.0017, smooth=3, tris=1500)
 
 
 if want("arms"):
@@ -915,9 +1035,10 @@ if QUICK:
     result = {"previews": k.previews("player_q", None, views, res=(int(ARGS.get("w", 600)), int(ARGS.get("h", 800))), ground=GREY, samples=24, sheet=int(ARGS.get("sheet", 3)))}
 else:
     result = k.finish("player", tex=2048, ao_strength=0.8, margin=0.004, bake_margin=16, previews=views, explode_ao=True,
-                      density={"head": 2.6, "fore_l": 1.3, "hand_r": 1.3, "thigh_l": 0.6, "thigh_r": 0.6, "shin_l": 0.75, "shin_r": 0.75, "upper_l": 0.8, "upper_r": 0.8}, sharp=65, res=(int(ARGS.get("w", 600)), int(ARGS.get("h", 800))), ground=GREY, sheet=int(ARGS.get("sheet", 5)),
+                      density={"head": 2.6, **{p + t: 2.6 for p in ("eye_", "lidu_", "lidd_") for t in "lr"}, "jaw": 1.0, **{p + t: 1.3 for p in ("hand_", "idx_", "fng_", "thumb_") for t in "lr"}, "fore_l": 1.3, "thigh_l": 0.6, "thigh_r": 0.6, "shin_l": 0.75, "shin_r": 0.75, "upper_l": 0.8, "upper_r": 0.8}, sharp=65, res=(int(ARGS.get("w", 600)), int(ARGS.get("h", 800))), ground=GREY, sheet=int(ARGS.get("sheet", 5)),
                       maps_view=[v for v in (("torso", (0.35, -1.5, 1.3), (0, 0, 1.2), 85), ("back", (-0.45, 1.5, 1.3), (0, 0, 1.2), 85), ("boots", (0.55, -0.95, 0.42), (0, -0.03, 0.09), 85),
                                              ("head", (0.58, -0.75, 1.68), (0, 0, 1.652), 85), ("full", (1.6, -4.6, 1.3), (0, 0, 0.92), 85)) if not ARGS.get("maps") or v[0] in str(ARGS.get("maps")).split(",")],
                       maps_res=(640, 800))
     if not ARGS.get("noskin"):
+        result["face_previews"] = hwm.face_preview("player")
         result["skin_previews"] = hwm.skin_preview("player", res=(2000, 800))
