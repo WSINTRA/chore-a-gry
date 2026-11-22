@@ -1,6 +1,6 @@
 VOICE: abraham (parts: Abraham)
 Made by the story pipeline. Do not edit.
-12 takes, 0 recorded.
+16 takes, 0 recorded.
 
 take     04-the-old-man.k1
 scene    04-the-old-man "The old man"
@@ -91,4 +91,35 @@ line     kushti.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     a smile in it
 file     voice/takes/04-the-old-man.t3.wav  (not recorded yet)
+
+take     06-the-horse-fair.f1
+scene    06-the-horse-fair "The horse fair"
+speaker  Abraham (abraham)
+line     That's your grasni in his shafts, Ladjo. I'd know her in the dark.
+romanes  grasni = GRASS-nee (mare)
+note     low, not to be overheard
+file     voice/takes/06-the-horse-fair.f1.wav  (not recorded yet)
+
+take     06-the-horse-fair.f5
+scene    06-the-horse-fair "The horse fair"
+speaker  Abraham (abraham)
+line     We'll not prove it. We'll settle it the old way.
+note     to the dealer, kindly, as if it were his idea
+file     voice/takes/06-the-horse-fair.f5.wav  (not recorded yet)
+
+take     06-the-horse-fair.a3
+scene    06-the-horse-fair "The horse fair"
+speaker  Abraham (abraham)
+line     Your dadus was a kóraméngro on this field. You box like him. You drop your right like him, an' all.
+romanes  dadus = DAD-us (father)
+romanes  kóraméngro = KOR-a-MENG-ro (fighter, boxer)
+note     pleased, and teasing
+file     voice/takes/06-the-horse-fair.a3.wav  (not recorded yet)
+
+take     06-the-horse-fair.a5
+scene    06-the-horse-fair "The horse fair"
+speaker  Abraham (abraham)
+line     Take her home. I'll walk.
+note     he will not
+file     voice/takes/06-the-horse-fair.a5.wav  (not recorded yet)
 

@@ -1265,6 +1265,40 @@ impl Sim {
         self.fx.push(Fx::Big(name.to_uppercase(), if purse > 0 { format!("A fair fight. Purse \u{a3}{}", purse) } else { "A fair fight".into() }));
     }
 
+    /// A fair fight with somebody already in the world (a story scene's man): he walks into the
+    /// ring at (x, z) and squares up; the story reads `boxing.result`. No purse of its own.
+    pub fn bout_with(&mut self, id: u32, x: f32, z: f32, place: &str, style: Style, name: &'static str) {
+        if self.human_index(id).is_none() {
+            return;
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        self.start_bout(x, z, place, style, name, 0, true);
+        // the man the bout made steps aside for the scene's own
+        let Some(b) = self.boxing.bout.as_mut() else { return };
+        let made = b.opp;
+        b.opp = id;
+        self.humans.retain(|h| h.id != made);
+        let Some(i) = self.human_index(id) else { return };
+        let (mut ux, mut uz) = (x - px, z - pz);
+        let l = ux.hypot(uz);
+        (ux, uz) = if l < 0.5 { (0.0, 1.0) } else { (ux / l, uz / l) };
+        let mut f = Fighter::hostile(style);
+        f.bout = true;
+        f.token = true;
+        f.name = name;
+        f.gang = true;
+        let h = &mut self.humans[i];
+        h.actor = false;
+        h.gesture = 0;
+        h.pose = 0;
+        h.rag = None;
+        h.x = x + ux * 1.4;
+        h.z = z + uz * 1.4;
+        h.y = ground_y(h.x, h.z);
+        h.heading = (-ux).atan2(-uz);
+        h.fight = Some(Box::new(f));
+    }
+
     /// Clears a fair fight away: the referee and the other man go back to being people.
     pub fn end_bout(&mut self) {
         let Some(b) = self.boxing.bout.take() else { return };

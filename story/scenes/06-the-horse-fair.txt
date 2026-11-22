@@ -1,0 +1,111 @@
+# Beat 6, "Tests, allies, enemies" (docs/STORY.md section 4): the horse fair. His mare, sold on by
+# Beckfoot lads while he was inside, is in a dealer's shafts on the Fair Field. Abraham will not
+# argue the point: it is settled the old way, a fair fight in a ring of onlookers with a count
+# (`bout`), and Ladjo drives her home. Words: grasni (and koramengro said back to him).
+#
+# DRAFT: every line here is a first draft for the author to revise. The dealer is a gorjer who
+# bought stolen stock without asking; he is not Mallone's, and he keeps his word.
+
+scene 06-the-horse-fair
+title "The horse fair"
+act 2
+beat 6
+draft
+needs 06-market-day
+time 15.0
+music north-wind-saviour
+start gate
+
+place fair  "Fair Field"
+place green "The Green"
+
+# the Fair Field from its middle: centre <east> <south>
+mark gate     fair front   0    3
+mark meet     fair centre  -2    6
+mark abraham  fair centre  -6    9
+mark dealer   fair centre  -9   11
+mark mare     fair centre   4   15
+mark ring     fair centre -16   14
+mark wide     fair centre   8    2
+# where the trap stood on The Green before it was burnt
+mark home     green centre -19.5 -9.0
+
+vehicle mare trap at mare face bearing 270 coat 1
+cast abraham at abraham face dealer gesture mug
+cast dealer at dealer face abraham gesture fold
+
+# ------------------------------------------------------------------ stages
+
+stage arrive go meet 4
+  text "The horse fair on the Fair Field: Abraham is there"
+
+stage seen cut seen
+
+stage bout bout dealer big ring
+  text "A fair fight for the {grasni|mare}. Stay on your feet"
+  then flag fair.won
+
+stage after cut after
+
+stage home ride mare home 8
+  text "Drive the {grasni|mare} home to The Green"
+
+done standing estate 2; standing abraham 1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue seen
+  say f1 abraham "That's your {grasni} in his shafts, Ladjo. I'd know her in the dark." note "low, not to be overheard"
+  say f2 dealer "Bought and paid for. Couple of lads off Beckfoot." note "he has said it before today"
+  say f3 ladjo "Lads off Beckfoot never owned a horse in their lives." then hear grasni
+  say f4 dealer "Prove it, then."
+  say f5 abraham "We'll not prove it. We'll settle it the old way." note "to the dealer, kindly, as if it were his idea"
+  say f6 dealer "A fair fight? For the mare?" note "looking at the size of Ladjo"
+  say f7 ladjo "For the mare."
+
+dialogue after
+  say a1 dealer "Fair's fair. She's yours." note "sat on the grass, getting his breath"
+  say a2 dealer "I never liked the look of them lads anyway."
+  say a3 abraham "Your {dadus} was a {koramengro} on this field. You box like him. You drop your right like him, an' all." note "pleased, and teasing"
+  say a4 ladjo "Come here, girl. Come on, my {grasni}." note "to the mare; nothing guarded about it" then learn grasni
+  say a5 abraham "Take her home. I'll walk." note "he will not"
+
+# ------------------------------------------------------------------ the mare in the dealer's shafts
+
+cut seen
+  0    shot 5 wide on mare from wide lens 28 height 2.0
+  0.2  face ladjo mare
+  5    shot 5 medium on abraham angle 20 lens 45
+  5.2  line f1
+  10   shot 4.5 mclose on dealer angle -15 lens 50
+  10.2 line f2
+  14.5 shot 4 close on ladjo angle 30 lens 85
+  14.6 face ladjo dealer
+  14.7 line f3
+  18.5 shot 3 mclose on dealer angle 0 lens 60
+  18.6 line f4
+  21.5 shot 5 full on abraham+dealer angle 70 lens 35
+  21.6 gesture abraham explain
+  21.7 line f5
+  26.5 shot 3.5 close on dealer angle 10 lens 85
+  26.6 line f6
+  30   shot 4 medium on ladjo angle 45 lens 50
+  30.2 line f7
+  34   end
+
+cut after
+  0    shot 4.5 medium on dealer angle 20 lens 45 height 1.4
+  0.2  line a1
+  4.5  shot 3.5 mclose on dealer angle -10 lens 60
+  4.6  line a2
+  8    shot 7 full on ladjo+abraham angle 0 lens 35
+  8.2  face abraham ladjo
+  8.3  gesture abraham point
+  8.4  line a3
+  15   shot 5 medium on ladjo+mare angle 140 lens 40 height 1.7
+  15.1 move ladjo to mare walk
+  15.3 line a4
+  15.4 do label grasni mare 6
+  20   shot 4 mclose on abraham angle 15 lens 60
+  20.2 line a5
+  24   end

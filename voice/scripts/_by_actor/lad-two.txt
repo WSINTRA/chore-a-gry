@@ -1,0 +1,11 @@
+VOICE: lad-two (parts: Mallone's other lad)
+Made by the story pipeline. Do not edit.
+1 takes, 0 recorded.
+
+take     05-crossing-over.b5
+scene    05-crossing-over "Crossing over"
+speaker  Mallone's other lad (lad-two)
+line     Next time it's the wagon. With you in it.
+note     brave because his mate is there
+file     voice/takes/05-crossing-over.b5.wav  (not recorded yet)
+

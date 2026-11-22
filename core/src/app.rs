@@ -557,8 +557,9 @@ impl App {
             s.heat.level,
             (s.heat.level > 0 && s.heat.unseen > 1.5) as u8,
             p.cash,
-            w.name,
-            p.ammo[p.weapon],
+            // (BOXING HOOK: his fists unless he has drawn a gun)
+            if s.boxing.fists { "Fists" } else { w.name },
+            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
             p.hp,
             p.armor,
             car.is_some() as u8,
@@ -571,7 +572,10 @@ impl App {
             p.heading,
         );
         for c in &s.cars {
-            if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
+            if c.gang == 1 && !c.wreck {
+                // GANG HOOK: one of Mallone's motors
+                let _ = write!(o, "g,{:.0},{:.0};", c.x, c.z);
+            } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
                 let _ = write!(o, "c,{:.0},{:.0};", c.x, c.z);
             } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
                 let _ = write!(o, "v,{:.0},{:.0};", c.x, c.z);
@@ -584,6 +588,12 @@ impl App {
         }
         if s.heli.active {
             let _ = write!(o, "h,{:.0},{:.0};", s.heli.x, s.heli.z);
+        }
+        // BOXING HOOK: the fair-fight rings near him
+        for v in crate::fight::venues() {
+            if (v.x - p.x).abs() < 400.0 && (v.z - p.z).abs() < 400.0 {
+                let _ = write!(o, "r,{:.0},{:.0};", v.x, v.z);
+            }
         }
         for k in &s.pickups {
             if k.kind != sim::PickKind::Cash && k.tag == 0 {

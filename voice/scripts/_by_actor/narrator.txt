@@ -1,6 +1,6 @@
 VOICE: narrator (parts: Narrator)
 Made by the story pipeline. Do not edit.
-7 takes, 0 recorded.
+10 takes, 0 recorded.
 
 take     01-out.n1
 scene    01-out "Out"
@@ -50,4 +50,25 @@ speaker  Narrator (narrator)
 line     Maureen said there was an old man up at the allotments who'd been asking after his family. Ladjo went, mostly to get off the Garth.
 note     light
 file     voice/takes/04-the-old-man.n1.wav  (not recorded yet)
+
+take     05-crossing-over.n1
+scene    05-crossing-over "Crossing over"
+speaker  Narrator (narrator)
+line     A week before the fair, Mallone stopped waiting for an answer.
+note     flat; the smell of it is in the line
+file     voice/takes/05-crossing-over.n1.wav  (not recorded yet)
+
+take     05-crossing-over.n2
+scene    05-crossing-over "Crossing over"
+speaker  Narrator (narrator)
+line     They followed him as far as the allotments, and then they didn't. Mallone's lads have never been up Pigeon Bank.
+note     a breath out
+file     voice/takes/05-crossing-over.n2.wav  (not recorded yet)
+
+take     05-crossing-over.n3
+scene    05-crossing-over "Crossing over"
+speaker  Narrator (narrator)
+line     He wasn't trash, he told himself. He was angry, and that was worse.
+romanes  trash = TRASH (fear, afraid)
+file     voice/takes/05-crossing-over.n3.wav  (not recorded yet)
 

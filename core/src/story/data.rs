@@ -194,6 +194,9 @@ pub enum Effect {
     Label(String, String, f32),
     /// Puts one of the scene's vehicles (and whoever is on it) on a mark, facing a bearing.
     Park(String, String, f32),
+    /// BOXING HOOK: sets something alight for some seconds: a vehicle (a trap is left with a
+    /// wheel off, a car a burnt-out wreck), a mark or a cast member's place.
+    Burn(String, f32),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -210,7 +213,15 @@ pub enum Verb {
     Deliver { item: String, mark: String },
     Follow { cast: String, mark: String },
     Escape,
-    Fight { cast: String },
+    /// BOXING HOOK: a street fight with some of the scene's people (`cast[:style]` each).
+    Fight { who: Vec<(String, String)> },
+    /// BOXING HOOK: a fair fight with one of them, in a ring on a mark, counted out.
+    Bout { cast: String, style: String, mark: String },
+    /// GANG HOOK: Mallone's motors come after him until he gets to a mark in a vehicle.
+    Chase { cars: u32, mark: String, r: f32 },
+    /// DRIVEN HOOK: one of the scene's people drives him in a scene vehicle to a mark, with an
+    /// optional dialogue played over the ride.
+    Passenger { vehicle: String, driver: String, mark: String, dialogue: Option<String> },
     Job { kind: String, seed: u32 },
     Work { n: u32 },
     Goto { stage: String },
@@ -233,6 +244,9 @@ impl Verb {
             Verb::Follow { .. } => "follow",
             Verb::Escape => "escape",
             Verb::Fight { .. } => "fight",
+            Verb::Bout { .. } => "bout",
+            Verb::Chase { .. } => "chase",
+            Verb::Passenger { .. } => "passenger",
             Verb::Job { .. } => "job",
             Verb::Work { .. } => "work",
             Verb::Goto { .. } => "goto",
@@ -720,8 +734,9 @@ pub fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "put" if g.len() == 3 => Effect::Put(a(1), a(2)),
             "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
             "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
+            "burn" if g.len() == 2 || g.len() == 3 => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0)),
             _ => {
-                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park: see docs/STORY_PIPELINE.md)", g.join(" ")));
+                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
                 continue;
             }
         };
@@ -790,14 +805,22 @@ fn parse_stage(t: &[String], p: &mut P, n: usize) -> Option<StageDef> {
         "deliver" if want(p, 5, "deliver <item> <mark>") => Verb::Deliver { item: a(3), mark: a(4) },
         "follow" if want(p, 5, "follow <cast> <mark>") => Verb::Follow { cast: a(3), mark: a(4) },
         "escape" => Verb::Escape,
-        "fight" if want(p, 4, "fight <cast>") => Verb::Fight { cast: a(3) },
+        "fight" if want(p, 4, "fight <cast>[:brawler|boxer|big|coward]...") => Verb::Fight {
+            who: t[3..].iter().map(|w| match w.split_once(':') {
+                Some((c, st)) => (c.to_string(), st.to_string()),
+                None => (w.clone(), "brawler".to_string()),
+            }).collect(),
+        },
+        "bout" if want(p, 6, "bout <cast> <brawler|boxer|big|coward> <mark>") => Verb::Bout { cast: a(3), style: a(4), mark: a(5) },
+        "chase" if want(p, 5, "chase <cars> <mark> [radius]") => Verb::Chase { cars: num(t.get(3)).unwrap_or(2), mark: a(4), r: num(t.get(5)).unwrap_or(10.0) },
+        "passenger" if want(p, 6, "passenger <vehicle> <driver> <mark> [dialogue]") => Verb::Passenger { vehicle: a(3), driver: a(4), mark: a(5), dialogue: t.get(6).cloned() },
         "job" if want(p, 4, "job <kind> [seed]") => Verb::Job { kind: a(3), seed: num(t.get(4)).unwrap_or(1) },
         "work" => Verb::Work { n: num(t.get(3)).unwrap_or(1) },
         "goto" if want(p, 4, "goto <stage>") => Verb::Goto { stage: a(3) },
         "end" => Verb::End,
-        "go" | "drive" | "ride" | "talk" | "say" | "narrate" | "cut" | "wait" | "fetch" | "deliver" | "follow" | "fight" | "job" | "goto" => return None,
+        "go" | "drive" | "ride" | "talk" | "say" | "narrate" | "cut" | "wait" | "fetch" | "deliver" | "follow" | "fight" | "bout" | "chase" | "passenger" | "job" | "goto" => return None,
         v => {
-            p.err(n, format!("unknown verb \"{}\" (go drive ride talk say narrate cut wait fetch deliver follow escape fight job work goto end)", v));
+            p.err(n, format!("unknown verb \"{}\" (go drive ride talk say narrate cut wait fetch deliver follow escape fight bout chase passenger job work goto end)", v));
             return None;
         }
     };
@@ -1080,6 +1103,9 @@ pub mod embedded {
         ("story/scenes/02-the-green.txt", include_str!("../../../story/scenes/02-the-green.txt")),
         ("story/scenes/03-graft.txt", include_str!("../../../story/scenes/03-graft.txt")),
         ("story/scenes/04-the-old-man.txt", include_str!("../../../story/scenes/04-the-old-man.txt")),
+        ("story/scenes/05-crossing-over.txt", include_str!("../../../story/scenes/05-crossing-over.txt")),
+        ("story/scenes/06-market-day.txt", include_str!("../../../story/scenes/06-market-day.txt")),
+        ("story/scenes/06-the-horse-fair.txt", include_str!("../../../story/scenes/06-the-horse-fair.txt")),
     ];
 }
 

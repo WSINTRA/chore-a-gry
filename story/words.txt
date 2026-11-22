@@ -36,3 +36,5 @@ koramengro   "kóraméngro"   "fighter, boxer"           "KOR-a-MENG-ro"        
 trash        "trash"        "fear, afraid"             "TRASH"                         feeling   "-"           docs
 pogger       "pogger"       "to break"                 "POG-er"                        doing     "-"           docs
 ladged       "ladged"       "ashamed, embarrassed"     "LADJD"                         feeling   "-"           docs
+grasni       "grasni"       "mare"                     "GRASS-nee"                     animals   "mare"        lav
+dadus        "dadus"        "father"                   "DAD-us"                        people    "-"           lav

@@ -1,0 +1,112 @@
+# Beat 5, "Crossing over" (docs/STORY.md section 4): the threshold. A week before the fair Mallone
+# stops waiting for an answer: two of his lads set the trap alight on The Green. Ladjo fights them
+# (bare-knuckle: the game's fists, `fight`), wins, and now it is war whether he wants it or not:
+# Mallone's motors come for him and he leads them off the Garth (`chase`). The cob is safe with
+# Maureen. Words: koramengro, pogger, trash.
+#
+# DRAFT: every line here is a first draft for the author to revise. The lads' names are the
+# author's to give (open question 3).
+
+scene 05-crossing-over
+title "Crossing over"
+act 2
+beat 5
+draft
+needs 04-the-old-man
+time 19.5
+start edge
+
+place green "The Green"
+place allot "Pigeon Bank Allotments"
+
+# The Green is laid out from its middle (as in 02-the-green): centre <east> <south> in metres
+mark edge     green front    0    3
+mark arrive   green centre  -9.5  -2.5
+mark trapspot green centre -19.5  -9.0
+mark lad1     green centre -15.0  -6.0
+mark lad2     green centre -21.5  -4.0
+mark watch    green centre  14.0 -19.0
+mark wide     green centre   4.0   6.0
+# the kerb of Garth Road in front of The Green, where a motor stands
+mark kerb     green front    7   -3.5
+# the allotment gate: off the Garth, and Mallone's lads have never been up there
+mark safe     allot front    0    3
+
+vehicle cart  trap  at trapspot face bearing 200 coat 0
+vehicle motor hatch at kerb face bearing 0 colour 3
+cast maureen at watch face arrive gesture fold
+cast lad-one at lad1 face cart gesture pockets
+cast lad-two at lad2 face cart gesture none
+
+# ------------------------------------------------------------------ stages
+
+stage smoke narrate smoke
+  start burn cart 150
+
+stage run go arrive 3
+  text "Smoke over The Green. Get to the {varder|wagon}"
+
+stage burning cut burning
+
+stage fight fight lad-one:brawler lad-two:coward
+  text "Mallone's lads. Put them on the grass"
+  then flag crossing.fought
+
+stage after talk maureen after
+  text "Maureen"
+
+stage chase chase 2 safe 12
+  text "Mallone's motors. Lead them off the Garth, up to Pigeon Bank"
+  start music the-boot
+  then music stop
+
+stage safe narrate safe
+
+done flag trap.burnt; standing mallone -2; standing estate 1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue smoke
+  say n1 narrator "A week before the fair, Mallone stopped waiting for an answer." note "flat; the smell of it is in the line"
+
+dialogue lines
+  say b1 lad-one "Evening, Ladjo. Mr Mallone's sorry about your trap." note "grinning, a can still in his hand"
+  say b3 ladjo "Where's the {gry}?" note "not looking at the fire"
+  say b4 maureen "I've got him! He's with my mare. They never got near him!" note "shouted across The Green"
+  say b5 lad-two "Next time it's the wagon. With you in it." note "brave because his mate is there"
+  say b6 ladjo "My {dadus} fought on this green. His {dadus} before him." note "quiet; taking his cap off"
+  say b7 lad-one "So they say." note "squaring up"
+
+dialogue after
+  say m1 maureen "Look at the state of you. Look at the state of them." note "half laughing, half shaking"
+  say l1 ladjo "They can {pogger} the trap. They'll not have the {gry}." then learn pogger
+  say m2 maureen "Your {dadus} was a {koramengro} an' all. Never went looking for it either." then learn koramengro
+  say m3 maureen "They'll be back with the motors. Take them off the Garth before they come down here."
+  say l2 ladjo "Keep the {gry} in with your mare." note "already walking"
+
+dialogue safe
+  say n2 narrator "They followed him as far as the allotments, and then they didn't. Mallone's lads have never been up Pigeon Bank." note "a breath out"
+  say n3 narrator "He wasn't {trash}, he told himself. He was angry, and that was worse." then learn trash
+
+# ------------------------------------------------------------------ the burning trap
+
+cut burning
+  0    shot 4.5 wide on cart from wide lens 28 height 2.2
+  0.2  face ladjo cart
+  0.2  face lad-one ladjo
+  0.2  face lad-two ladjo
+  4.5  shot 5.5 medium on lad-one angle 15 lens 45 height 1.7
+  4.8  gesture lad-one point
+  4.9  line b1
+  10   shot 4 close on ladjo angle 35 lens 85
+  10.2 line b3
+  14   shot 4.5 full on maureen angle 10 lens 50 height 1.6
+  14.2 line b4
+  18.5 shot 4.5 mclose on lad-two angle -20 lens 50
+  18.7 line b5
+  23   shot 5 close on ladjo angle 60 lens 85
+  23.2 line b6
+  28   shot 4 medium on ladjo+lad-one angle 100 lens 35 height 1.8
+  28.2 gesture lad-one none
+  28.3 line b7
+  32   end

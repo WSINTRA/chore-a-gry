@@ -25,5 +25,10 @@ maureen       "Maureen"                ped:16   maureen     #c8e6a0
 # Decide (open question 3): the lieutenants' names. A placeholder until then.
 mallones-man  "Mallone's man"          ped:9    lieutenant  #ff8a6a
 mallone       "Skin and Bone Mallone"  ped:2    mallone     #d6d6d6
+# Decide (open question 3): Mallone's lads have no names yet. Two of them set the trap alight (beat 5).
+lad-one       "Mallone's lad"          ped:8    lad-one     #ff9e7a
+lad-two       "Mallone's other lad"    ped:31   lad-two     #ffb38f
+# a horse-dealer at the fair, a gorjer who bought Ladjo's mare off Beckfoot lads (beat 6)
+dealer        "The dealer"             ped:47   dealer      #e0c89a
 # Decide (open question 3): whether there is a decent sergeant. This one is not him.
 constable     "The constable"          cop:0    constable   #a8c4ff

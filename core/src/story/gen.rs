@@ -166,6 +166,7 @@ pub fn default_path(sc: &Scene) -> (Vec<usize>, Vec<String>, Vec<String>) {
         eff(&st.start, &mut flags, &mut goto);
         let dlg = match &st.verb {
             Verb::Talk { dialogue, .. } | Verb::Say { dialogue } | Verb::Narrate { dialogue } => sc.dialogue(dialogue),
+            Verb::Passenger { dialogue: Some(dialogue), .. } => sc.dialogue(dialogue),
             _ => None,
         };
         if let Some(d) = dlg {
@@ -353,8 +354,64 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 let _ = writeln!(o, "shot {}-worked", label);
             }
             Verb::Fight { .. } => {
+                // he fights it out by himself (`box auto`), a little harder than a player would
+                let _ = writeln!(o, "box auto on");
+                let _ = writeln!(o, "box edge 2.5");
+                let _ = writeln!(o, "until box_lock == true 10");
+                let _ = writeln!(o, "wait 1.5");
+                let _ = writeln!(o, "shot {}-squared-up", label);
+                let _ = writeln!(o, "until box_landed >= 3 30");
                 let _ = writeln!(o, "shot {}-fight", label);
-                let _ = writeln!(o, "story skip");
+                let _ = writeln!(o, "until box_kos >= 1 60");
+                let _ = writeln!(o, "wait 0.6");
+                let _ = writeln!(o, "shot {}-down", label);
+                let _ = writeln!(o, "until story_n >= {} 120", k + 1);
+                let _ = writeln!(o, "box auto off");
+                let _ = writeln!(o, "box edge 1");
+                let _ = writeln!(o, "expect dead == false");
+            }
+            Verb::Bout { .. } => {
+                let _ = writeln!(o, "until bout ~ gather 10");
+                let _ = writeln!(o, "wait 1.5");
+                let _ = writeln!(o, "shot {}-ring", label);
+                let _ = writeln!(o, "box auto on");
+                let _ = writeln!(o, "box edge 2.5");
+                let _ = writeln!(o, "until bout == round 10");
+                let _ = writeln!(o, "wait 2.5");
+                let _ = writeln!(o, "shot {}-round", label);
+                let _ = writeln!(o, "until bout == count 90");
+                let _ = writeln!(o, "wait 1.5");
+                let _ = writeln!(o, "shot {}-count", label);
+                let _ = writeln!(o, "until bout_result == won 120");
+                let _ = writeln!(o, "wait 0.6");
+                let _ = writeln!(o, "shot {}-won", label);
+                let _ = writeln!(o, "box auto off");
+                let _ = writeln!(o, "box edge 1");
+            }
+            Verb::Chase { .. } => {
+                let _ = writeln!(o, "spawn hatch");
+                let _ = writeln!(o, "wait 0.3");
+                let _ = writeln!(o, "mount");
+                let _ = writeln!(o, "until in_car == true 4");
+                let _ = writeln!(o, "until gang_cars >= 1 15");
+                let _ = writeln!(o, "wait 0.5");
+                let _ = writeln!(o, "shot {}-chased", label);
+                let _ = writeln!(o, "story goto");
+                let _ = writeln!(o, "wait 1.5");
+                let _ = writeln!(o, "shot {}-there", label);
+                let _ = writeln!(o, "until gang_cars == 0 20");
+            }
+            Verb::Passenger { vehicle, .. } => {
+                let _ = writeln!(o, "until in_car == true 10");
+                let _ = writeln!(o, "wait 2.5");
+                let _ = writeln!(o, "shot {}-in-the-{}", label, slug(vehicle));
+                let _ = writeln!(o, "until car_kmh > 15 30");
+                let _ = writeln!(o, "wait 2");
+                let _ = writeln!(o, "shot {}-on-the-road", label);
+                let _ = writeln!(o, "story goto");
+                let _ = writeln!(o, "until in_car == false 30");
+                let _ = writeln!(o, "wait 1");
+                let _ = writeln!(o, "shot {}-there", label);
             }
             Verb::Wait { .. } | Verb::Escape | Verb::Goto { .. } | Verb::End => {}
         }
