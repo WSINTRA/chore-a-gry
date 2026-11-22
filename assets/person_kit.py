@@ -459,9 +459,9 @@ HEADS = {
     # old man: jowls, a bigger nose and ears, thin lips, bags under the eyes
     "old": dict(fw=1.03, jaw=1.06, chin=1.0, cheek=0.55, jowl=1.0, chin2=0.8, brow=1.05, nose=1.2, nose_w=1.15, nose_len=0.004, lips=0.7, ear=1.18, neck=1.05, crease=1.8, bags=1.0, cheekbone=0.8),
     # young woman: small jaw and chin, smooth brow, small nose, fuller lips, slim neck
-    "lass": dict(scale=1.06, cw=0.99, fw=0.97, jaw=0.84, chin=0.80, chin_w=0.78, cheek=0.42, brow=0.15, nose=0.84, nose_w=1.0, nose_len=-0.006, lips=1.0, ear=0.85, neck=0.78, crease=0.0, cheekbone=0.78, jaw_z=0.007, nostril=0.25, temple=0.3, socket=0.6, muzzle=0.86),
+    "lass": dict(scale=1.06, cw=1.0, fw=1.03, jaw=0.93, chin=0.82, chin_w=0.90, cheek=0.9, brow=0.1, nose=0.78, nose_w=1.0, nose_len=-0.006, lips=1.15, ear=0.85, neck=0.78, crease=0.0, cheekbone=0.9, jaw_z=0.007, nostril=0.25, temple=0.15, socket=0.42, muzzle=0.96),
     # woman in middle age: rounder, softer face
-    "woman": dict(scale=1.06, fw=1.02, jaw=0.92, chin=0.84, chin_w=0.86, cheek=0.5, jowl=0.0, chin2=0.2, brow=0.2, nose=0.88, nose_w=1.0, nose_len=-0.005, jaw_z=0.005, nostril=0.35, lips=0.95, ear=0.9, neck=0.86, crease=0.7, bags=0.3, cheekbone=0.85, temple=0.3, socket=0.65, muzzle=0.9),
+    "woman": dict(scale=1.06, fw=1.05, jaw=0.98, chin=0.86, chin_w=0.94, cheek=0.9, jowl=0.0, chin2=0.2, brow=0.15, nose=0.84, nose_w=1.0, nose_len=-0.005, jaw_z=0.005, nostril=0.35, lips=1.05, ear=0.9, neck=0.86, crease=0.5, bags=0.2, cheekbone=0.92, temple=0.15, socket=0.48, muzzle=0.98),
     # wiry man: long face, strong nose and cheekbones
     "wiry": dict(fw=0.96, jaw=0.98, chin=1.05, brow=1.0, nose=1.1, nose_len=0.003, neck=0.95, crease=1.2, cheekbone=1.1, lips=0.9),
 }

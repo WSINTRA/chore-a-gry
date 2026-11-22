@@ -1542,7 +1542,7 @@ class HumanSkeleton:
         self.bones = B
         self.ix = {b["name"]: i for i, b in enumerate(B)}
 
-    def weights(self, co, part, rigid=False):
+    def weights(self, co, part, rigid=False, each=False):
         """(n, bones) weights for the vertices `co` (n, 3) of a piece built for `part`."""
         I = self.ix
         n = len(co)
@@ -1550,8 +1550,8 @@ class HumanSkeleton:
         if rigid or part == "hand_r":
             W[:, I.get(part, 0)] = 1.0
             return W
-        if part != "head" and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
-            return np.repeat(self.weights(((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :] + np.zeros((2, 3)), part)[:1], n, axis=0)
+        if not each and part != "head" and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
+            return np.repeat(self.weights(((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :], part, each=True), n, axis=0)
         x, y, z = co[:, 0], co[:, 1], co[:, 2]
         limb = part.split("_")[0]
         if part == "head":

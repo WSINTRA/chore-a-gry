@@ -2,17 +2,20 @@
 
 Built by `assets/people.py` and `assets/props.py` with the shared module `assets/person_kit.py`
 (which repeats the building blocks of `assets/player.py` in lighter, parametrised form, and uses
-`assets/hwm.py` unchanged for unwrapping, baking and export). Nothing here is wired into the game
-yet: these are mesh + texture files for `meshgen.rs` to load the same way it loads the player.
+`assets/hwm.py` for unwrapping, baking and export). The people are **skinned**: each is one mesh
+weighted to the skeleton's joints ("HWM3", see "Skinned characters" in `assets/MAPS.md`); the props
+are rigid ("HWM2").
 
 ## Files and format
 
 Every model is these files in `game/assets/`:
 
-- `<name>.hwm`: "HWM2", exactly as written by `hwm.Kit.finish()` and read by `parse_hwm`: u32 mesh
+- `<name>.hwm`: as written by `hwm.Kit.finish()` and read by `parse_hwm`. Props are "HWM2": u32 mesh
   count, then per mesh a 16-byte name, u32 vertex count, u32 triangle count, 3 f32 pivot (game
-  space), vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices. Game space is
-  y-up: Blender (x, y, z) -> game (x, z, -y). People face game +z (Blender -y), +x is their left.
+  space), vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices. People are
+  "HWM3": the skeleton, then one mesh `skin` whose vertices also carry four bone indices and
+  weights (layout in `hwm.py`'s header). Game space is y-up: Blender (x, y, z) -> game (x, z, -y).
+  People face game +z (Blender -y), +x is their left.
 - `<name>.png`: one baked atlas (colour x ambient occlusion), opaque, no alpha. Baked at twice the
   shipped size and box-filtered down, so painted stripes, lettering and faces have clean edges.
 - `<name>_n.png`, `<name>_r.png`: tangent-space normal map and occlusion / roughness / metallic,
@@ -20,25 +23,30 @@ Every model is these files in `game/assets/`:
   in `assets/MAPS.md`. `person_kit.paint(..., surf=)` says what a material is made of; left out, it
   is guessed from the name, then cloth for people (nylon if it is smooth) and paint for props.
   `prop_beacon` has no maps.
-- `<name>.json`: part names and pivots (game space), for reference.
+- `<name>.json`: part names and pivots (game space), and for people the bones, for reference.
 
 People are `person_<name>`, props are `prop_<name>`.
 
-## People: parts and pivots
+## People: bones, and what is built for each
 
-The same eleven rigid parts and the same pivots as `player.hwm`, so `pose_human` drives them
-unchanged (pivots in game space, metres; they are the constants in `models.rs`):
+The same eleven joints as `player.hwm`, now as the bones of one skinned mesh, so `pose_human`
+drives them unchanged (pivots in game space, metres; they are the constants in `models.rs`). The
+part name a piece is built under (`k.set_part`) decides how it is weighted (`hwm.HumanSkeleton`):
 
-| part | pivot (x, y, z) | holds |
+| part / bone | pivot (x, y, z) | what is built under it, and how it moves |
 |---|---|---|
-| `body` | 0, 0, 0 | torso, pelvis, neck, collar, anything worn on the trunk (belt, radio, bag) |
-| `head` | 0, 1.545, -0.012 | head, eyes, hair, hat (hood included) |
-| `thigh_l` / `thigh_r` | +-0.1, 0.82, 0 (`HIP_Y`) | thigh; shorts; the coat's skirt halves; the armed officer's holster (right) |
-| `shin_l` / `shin_r` | +-0.1, 0.40, 0 (`HIP_Y - KNEE`) | shin and shoe; sole underside at y = 0 |
-| `upper_l` / `upper_r` | +-0.196, 1.385, 0 (`SHOULDER_X`, `SHOULDER_Y`) | upper arm |
-| `fore_l` | +0.196, 1.075, 0 (`SHOULDER_Y - ELBOW`) | forearm and the open left hand |
-| `fore_r` | -0.196, 1.075, 0 | forearm only |
-| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right hand: open and relaxed on everyone except `armed`, whose gloved hand is the player's pistol-grip fist |
+| `body` | 0, 0, 0 | torso, pelvis, collar, anything worn on the trunk (belt, radio, bag). Rigid, but the seat and any hem below the hip line follow the thighs, and the cloth round the shoulder joint follows the arm |
+| `head` | 0, 1.545, -0.012 | head, eyes, hair, hat (hood included): rigid. The neck is the lower end of the head's skin, running down inside the collar; it turns with the head at the top and stays with the shoulders at the foot |
+| `thigh_l` / `thigh_r` | +-0.1, 0.82, 0 (`HIP_Y`) | shorts; the coat's skirt halves; the armed officer's holster (right, rigid) |
+| `shin_l` / `shin_r` | +-0.1, 0.40, 0 (`HIP_Y - KNEE`) | **the whole leg**, one tube from inside the seat to the hem or ankle, weighted hip to knee to shin by height; and the shoe (sole underside at y = 0) |
+| `upper_l` / `upper_r` | +-0.196, 1.385, 0 (`SHOULDER_X`, `SHOULDER_Y`) | a short sleeve (football shirts) |
+| `fore_l` / `fore_r` | +-0.196, 1.075, 0 (`SHOULDER_Y - ELBOW`) | **the whole arm**, one tube from inside the shoulder to the cuff or wrist; on the left also the open hand |
+| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right hand, rigid: open and relaxed on everyone except `armed`, whose gloved hand is the player's pistol-grip fist |
+
+Besides these the file lists nine helper bones the game derives (`hip_l/r`, `knee_l/r`,
+`shoulder_l/r`, `elbow_l/r`, `neck`: each turned halfway between the two bones it joins), which
+keep a bent joint from pinching. Faces, hats, hair, hands, shoes and anything marked `k.rigid(...)`
+do not deform.
 
 Notes for wiring:
 
@@ -48,7 +56,8 @@ Notes for wiring:
   them a believable height without touching the animation.
 - Heads are enlarged about the neck pivot (men 1.09, women 1.06; the player uses 1.10).
 - `person_coat`: the long coat is the body down to the hips plus one half-skirt on each thigh, so the
-  skirt opens along the centre line when she walks instead of the legs poking through a rigid tube.
+  skirt opens along the centre line when she walks instead of the legs poking through a rigid tube;
+  skinned, the top of each half blends into the coat above it.
 - `person_hoodie`: the hood is part of `head` and turns with it; its neck roll is part of `body`.
 - No gun is modelled. `armed` has a closed fist (same construction as the player's) and an empty
   holster shape on the right thigh; the bobbies have open hands.

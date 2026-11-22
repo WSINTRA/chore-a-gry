@@ -8,7 +8,7 @@ next to the unchanged mesh file:
 | `<name>.png` | base colour, ambient occlusion multiplied in (as before) | **sRGB** | RGB, 8 bit, opaque |
 | `<name>_n.png` | tangent-space normal map | **linear data** | RGB = x, y, z as `n * 0.5 + 0.5`; unit length; z > 0 |
 | `<name>_r.png` | occlusion / roughness / metallic | **linear data** | R = ambient occlusion, G = roughness, B = metallic (the glTF packing) |
-| `<name>.hwm`, `<name>.json` | mesh and pivots: format, parts, pivots and UVs **unchanged** ("HWM2") | | |
+| `<name>.hwm`, `<name>.json` | mesh and pivots: "HWM2" (rigid parts, unchanged) or, for the player and the people, "HWM3" (one skinned mesh and its skeleton, see "Skinned characters") | | |
 
 Coat variants (`horse_bay.png`, `horse_skewbald.png`, `horse_grey.png`) are colour only: they share
 `horse_n.png` and `horse_r.png`, because only the colour differs. `trees.py` writes `trees_n.png`
@@ -18,6 +18,68 @@ same file names and conventions: `car_<kind>_n.png`, `car_<kind>_r.png`).
 
 Load `_n` and `_r` as **linear** (non-sRGB) textures, with mip-maps, repeat or clamp either way
 (UVs stay inside 0..1), and the same sampler as the colour.
+
+## Skinned characters ("HWM3")
+
+The player and the thirteen `person_*` models are exported as **one mesh weighted to bones**, not as
+eleven rigid parts. The bones are the old parts: the game already computes a transform for each of
+them every frame, so the animation, ragdoll, seated and aiming code is unchanged and now drives
+joint matrices. `hwm.py`'s header has the byte layout; in short, after `"HWM3"` and the mesh count
+come the bones (name, parent, pivot in game space, kind, a, b, bulge), and each mesh gains a flags
+word; when bit 0 is set every vertex is followed by four bone indices and four weights (bytes,
+summing to 255). Older files ("HWM1", "HWM2") read as before.
+
+| bone | pivot (game x, y, z) | kind |
+|---|---|---|
+| `body` | 0, 0, 0 | 0: the game's part of that name |
+| `head` | 0, 1.545, -0.012 | 0 |
+| `thigh_l` / `thigh_r` | +-0.1, 0.82, 0 | 0 |
+| `shin_l` / `shin_r` | +-0.1, 0.40, 0 | 0 |
+| `upper_l` / `upper_r` | +-0.196, 1.385, 0 | 0 |
+| `fore_l` / `fore_r` | +-0.196, 1.075, 0 | 0 |
+| `hand_r` | -0.196, 0.74, 0 | 0 |
+| `hip_l/r`, `knee_l/r`, `shoulder_l/r`, `elbow_l/r`, `neck` | the joint of bone `b` | 1: derived by the game |
+
+A kind 1 bone is a helper: it sits at bone `b`'s joint and is turned exactly halfway between bones
+`a` and `b` (body and thigh for a hip, thigh and shin for a knee, body and head for the neck).
+The band of vertices round a joint is weighted `a` -> helper -> `b`, so the ring at the joint itself
+turns by half the bend and keeps its girth: without the helper a knee bent to 120 degrees pinches to
+half its width; with it the worst loss is about an eighth. `bulge` (metres, zero in every file so
+far) lets a helper also move outwards as the joint closes.
+
+The skinned position is `sum(w_i * Bone_i * translate(-pivot_i) * position)`: positions are in the
+model's rest pose and every inverse bind matrix is just a translation. Normals and tangents are
+turned by the same blend (the clients do this), and the normal map stays valid because it is in
+tangent space.
+
+Weights come from `hwm.HumanSkeleton.weights`: a function of where a vertex is in the rest pose
+and of which limb its piece was built for (the part name given to `k.set_part`), not painted:
+
+- a leg (`thigh_*`, `shin_*`): by height. Body above the hip line, through `hip` to the thigh over
+  13 cm, thigh to shin through `knee` over a band that is 18 cm wide over the kneecap (a round
+  knee) and 8 cm behind it (a crease);
+- an arm (`upper_*`, `fore_*`): the same, through `shoulder` and `elbow` (the elbow's band is wide
+  behind, narrow in front);
+- `head`: rigid (face, eyes, hair, hat), except the neck column under the jaw, which runs down
+  inside the collar and blends through `neck` into the body;
+- `hand_r`, and anything marked `k.rigid(ob)` (bag, baton, holster): rigid to its part;
+- `body`: rigid, except that below the hip line it follows the thighs by the leg's own rule (the
+  seat, jacket hems, coat skirts) and close round the shoulder joint it follows the upper arm;
+- a piece less than 13 cm across (button, stud, pouch) takes one set of weights from its middle,
+  so it rides the cloth without bending.
+
+Because a leg and the seat it runs into use the same rule, the surfaces that pass through each
+other there move together, and the line where they meet does not slide. For this to read as one
+body the geometry is continuous across the joints: a leg is one tube from inside the seat to the
+hem, an arm one tube from inside the shoulder to the cuff, and the neck is the lower end of the
+head's own skin (so there is no step under the jaw). Only the junctions with the trunk (hip,
+shoulder) are still two surfaces passing through each other, moving together.
+
+`finish()` writes HWM3 when `k.skeleton` is set (`person_kit.begin()` and `player.py` do). The
+unwrap, the three maps and their conventions are unchanged. Afterwards `hwm.skin_preview(name)`
+reads the exported file back, deforms it in numpy exactly as the game will (same helper bones) and
+renders six poses side by side: `assets/out/<name>_skin_{front,3q,back,side}.png` (rest, walk,
+run, sit, aim, crouch). Judge weights there before building the game.
 
 ## Sizes
 
