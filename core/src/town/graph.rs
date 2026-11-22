@@ -1,5 +1,5 @@
-//! One 80 m tile of the town built on the road graph (`crate::roads`), for when that is switched
-//! on (`roads::on`). Tiles are only buckets for streaming: nothing in them follows their edges.
+//! One 80 m tile of the town, built on the road graph (`crate::roads`). Tiles are only buckets
+//! for streaming: nothing in them follows their edges.
 //! A tile holds the ground inside it (textured by what the land is), the stretches of road,
 //! junctions and railway whose middle falls in it, the buildings of the plots and named places
 //! whose middle does, the open spaces' furniture, and the fields, hedges and woods of the
@@ -874,6 +874,30 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
     }
 }
 
+/// Cobs tethered on the verges of the country lanes, here and there: where each stands and the
+/// way to the lane from it.
+pub fn verge_horses() -> &'static Vec<(P, P)> {
+    static V: std::sync::OnceLock<Vec<(P, P)>> = std::sync::OnceLock::new();
+    V.get_or_init(|| {
+        let n = roads::net();
+        let mut v = vec![];
+        for (e, ed) in n.edges.iter().enumerate() {
+            let h = hash(e as i32, 7, 65);
+            if ed.class != Class::Lane || ed.len < 120.0 || h % 6 != 0 {
+                continue;
+            }
+            let side = if (h >> 8) % 2 == 0 { 1.0 } else { -1.0 };
+            let sp = roads::spots::Spot { e: e as u32, s: ed.len * 0.5, side };
+            let p = n.out(sp, ed.class.half() + ed.class.verge().max(1.2) + 0.9);
+            if n.layout.land(p) != Use2::Country {
+                continue;
+            }
+            v.push((p, unit(sub(n.out(sp, 0.0), p))));
+        }
+        v
+    })
+}
+
 /// What an open space has in the part of it that is in this tile.
 fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
     let lay = &n.layout;
@@ -1128,6 +1152,11 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     for (k, pl) in n.layout.places.iter().enumerate() {
         if pl.half == 0.0 && inside(x0, z0, [pl.x, pl.z]) {
             build_spot(&mut g, n, k);
+        }
+    }
+    for (p, _) in verge_horses() {
+        if inside(x0, z0, *p) {
+            g.tethered(p[0], p[1]);
         }
     }
     keep_own(&mut g.c, x0, z0);

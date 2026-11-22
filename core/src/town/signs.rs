@@ -159,12 +159,6 @@ fn destinations() -> &'static Vec<(String, f32, f32)> {
     })
 }
 
-/// The firm on the board at a works gate, where the plan has not named the works.
-pub fn firm_name(ci: i32, cj: i32) -> &'static str {
-    const FIRMS: [&str; 12] = ["Dorman Wire Works", "Skelby Tar & Chemical", "Cargo Fleet Castings", "Tilery Engineering", "Mallone Skip Hire", "N.E. Cold Stores", "Beckfoot Foundry", "Zetland Haulage", "Pease & Son Timber", "Coble Marine Engines", "Saltwell Plant Hire", "Staithe Rope & Net"];
-    FIRMS[(hash(ci, cj, 95) % 12) as usize]
-}
-
 /// One road leaving a junction: its edge, the point where its own carriageway starts (the
 /// junction's mouth), the way it leaves (and a way further out, for where it goes), its class.
 struct Arm {

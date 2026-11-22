@@ -16,24 +16,7 @@ pub mod picture;
 pub mod spots;
 
 use std::f32::consts::{PI, TAU};
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
-
-static WHICH: AtomicU8 = AtomicU8::new(0);
-
-/// Is the town built on this road graph (rather than on the old 80 m lattice)? Chosen once,
-/// before anything is generated: `select` (the page's `?roads=new`), or the environment
-/// variable `CAG_ROADS=new` for native tests and tools.
-pub fn on() -> bool {
-    match WHICH.load(Ordering::Relaxed) {
-        1 => false,
-        _ => true,
-    }
-}
-
-pub fn select(new: bool) {
-    WHICH.store(if new { 2 } else { 1 }, Ordering::Relaxed);
-}
 
 /// A point on the map: `[x, z]` in metres (x east, z south).
 pub type P = [f32; 2];

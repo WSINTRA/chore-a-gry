@@ -9,7 +9,7 @@
 //! (`Sim::crowd_manage`); a pedestrian with a `Stay` does its act instead of wandering the
 //! pavements (`Sim::stay_update`), steps out of the way of a moving vehicle, and runs from
 //! gunfire like anyone else and then goes back.
-use crate::plan::{plan, Kind};
+use crate::plan::Kind;
 use crate::sim::{HKind, Human, Sim};
 use crate::world::*;
 use std::f32::consts::PI;

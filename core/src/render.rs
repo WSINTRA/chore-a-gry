@@ -8,8 +8,8 @@ use crate::meshgen::{self, v3, Bone, Geo, Model, Parts, PropModel, V3};
 use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_X, HIP_Y, KNEE, NECK, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
-use crate::tex::{sun_dir, tile_m, T_SAND, T_SKY, T_WATER};
-use crate::world::{ground_normal, ground_y, surface_y, PropKind};
+use crate::tex::{sun_dir, tile_m, T_SKY, T_WATER};
+use crate::world::{ground_y, surface_y, PropKind};
 use crate::gfx::{Mesh, Scene};
 pub(crate) use crate::gfx::{Surf, Surfs, H};
 use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
@@ -1078,72 +1078,8 @@ struct Far {
 
 /// The low-detail ground of one cell: the carriageways on its four sides and the block between
 /// them split in four, every corner at the true height less `FAR_SINK`.
-fn far_ground(p: &mut Parts, ci: i32, cj: i32, inner: usize) {
-    use crate::tex::T_TARMAC;
-    use crate::world::{beck_depth, block_center, road_x, road_z, BECK_DEPTH, CELL};
-    if crate::roads::on() {
-        crate::town::far_ground_graph(p, ci, cj, FAR_SINK);
-        return;
-    }
-    let (x0, z0) = (road_x(ci), road_z(cj));
-    if ci >= 5 {
-        // the sea road in front of the promenade; the sands beyond are the endless ground
-        if ci == 5 {
-            let g = p.tex(T_TARMAC);
-            let tm = tile_m(T_TARMAC).0;
-            g.quad([v3(x0, -FAR_SINK, z0 + CELL), v3(x0 + 8.0, -FAR_SINK, z0 + CELL), v3(x0 + 8.0, -FAR_SINK, z0), v3(x0, -FAR_SINK, z0)], [(x0 / tm, (z0 + CELL) / tm), ((x0 + 8.0) / tm, (z0 + CELL) / tm), ((x0 + 8.0) / tm, z0 / tm), (x0 / tm, z0 / tm)]);
-        }
-        return;
-    }
-    // (only a road for traffic shows as one from a distance)
-    let h = crate::town::sides(ci, cj).map(|c| if c.drivable() { c.half() } else { 0.0 });
-    let (cx, cz0) = block_center(ci, cj);
-    let beck = crate::plan::plan().land(ci, cj) == Some(crate::plan::Use::Beck);
-    // the beck winds: the trough is cut where the channel is at the middle of the block
-    let cz = if beck { cz0 + crate::world::beck_course(cx).0.clamp(-14.0, 14.0) } else { cz0 };
-    // the beck's cells get a trough along the middle, deeper than the real channel
-    let (xs, zs): (Vec<f32>, Vec<f32>) = if beck {
-        (vec![x0, x0 + h[0], cx - 26.5, cx, cx + 26.5, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz - 12.0, cz, cz + 12.0, z0 + CELL - h[3], z0 + CELL])
-    } else {
-        (vec![x0, x0 + h[0], cx, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz, z0 + CELL - h[3], z0 + CELL])
-    };
-    let (nx, nz) = (xs.len(), zs.len());
-    let ht: Vec<f32> = zs
-        .iter()
-        .flat_map(|z| xs.iter().map(move |x| (*x, *z)))
-        .map(|(x, z)| {
-            let trough = if beck && (z - cz).abs() < 0.1 && (x - cx).abs() < 27.0 { BECK_DEPTH + 0.6 - beck_depth(x, z) } else { 0.0 };
-            ground_y(x, z) - FAR_SINK - trough
-        })
-        .collect();
-    let at = |i: usize, j: usize| v3(xs[i], ht[j * nx + i], zs[j]);
-    // normals from the lattice itself: cheap, and smooth enough at this distance
-    let nm = |i: usize, j: usize| {
-        let (a, b) = (at(i.saturating_sub(1), j), at((i + 1).min(nx - 1), j));
-        let (c, d) = (at(i, j.saturating_sub(1)), at(i, (j + 1).min(nz - 1)));
-        v3(-(b.y - a.y) / (b.x - a.x).max(0.1), 1.0, -(d.y - c.y) / (d.z - c.z).max(0.1)).normalize()
-    };
-    for j in 0..nz - 1 {
-        for i in 0..nx - 1 {
-            let road = i == 0 || j == 0 || i == nx - 2 || j == nz - 2;
-            let t = if road { T_TARMAC } else { inner };
-            let (tu, tv) = tile_m(t);
-            let q = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)];
-            p.tex(t).quad_n(q.map(|k| at(k.0, k.1)), q.map(|k| (xs[k.0] / tu, zs[k.1] / tv)), q.map(|k| nm(k.0, k.1)));
-        }
-    }
-    if beck {
-        // the water, as a strip along the bottom of the trough
-        let (wu, wv) = tile_m(T_WATER);
-        let y = |x: f32| ground_y(x.clamp(cx - 22.0, cx + 22.0), cz) - FAR_SINK - 0.4;
-        if beck_depth(cx, cz) > 1.5 {
-            for (xa, xb) in [(cx - 24.0, cx), (cx, cx + 24.0)] {
-                if beck_depth(xa.max(cx - 22.0), cz) > 1.5 {
-                    p.tex(T_WATER).quad([v3(xa, y(xa), cz + 2.6), v3(xb, y(xb), cz + 2.6), v3(xb, y(xb), cz - 2.6), v3(xa, y(xa), cz - 2.6)], [(xa / wu, (cz + 2.6) / wv), (xb / wu, (cz + 2.6) / wv), (xb / wu, (cz - 2.6) / wv), (xa / wu, (cz - 2.6) / wv)]);
-                }
-            }
-        }
-    }
+fn far_ground(p: &mut Parts, ci: i32, cj: i32, _inner: usize) {
+    crate::town::far_ground_graph(p, ci, cj, FAR_SINK);
 }
 
 impl Far {
@@ -1163,7 +1099,7 @@ impl Far {
             let (mut hard, mut soft) = (Geo::default(), Geo::default());
             let id = Matrix4::identity();
             for cj in mid.1 - FAR_R..mid.1 + FAR_R {
-                for ci in (mid.0 - FAR_R..mid.0 + FAR_R).filter(|ci| *ci <= 5 || crate::roads::on()) {
+                for ci in mid.0 - FAR_R..mid.0 + FAR_R {
                     let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
                     far_ground(&mut ground, ci, cj, c.inner);
                     hard.append(&c.hard, &id);
@@ -1229,23 +1165,13 @@ impl Render {
         let flat = |g: &mut Geo, tm: f32, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32| {
             g.quad([v3(x0, y0, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y0, z0)], [(x0 / tm, z1 / tm), (x1 / tm, z1 / tm), (x1 / tm, z0 / tm), (x0 / tm, z0 / tm)]);
         };
-        let (sand_m, water_m) = (tile_m(T_SAND).0, tile_m(T_WATER).0);
+        let water_m = tile_m(T_WATER).0;
         for k in -7..7 {
             let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
-            if crate::roads::on() {
-                // the tiles bring their own sands; only the sea is endless, and it reaches in
-                // under the land so that the harbour and a curving coast are wet
-                for i in 0..16 {
-                    let x0 = -80.0 + i as f32 * t;
-                    flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
-                }
-                continue;
-            }
-            flat(g.tex(T_SAND), sand_m, 168.0, 250.0, 0.0, 0.0, z0, z1);
-            flat(g.tex(T_SAND), sand_m, 250.0, 266.0, 0.0, ground_y(266.0, 0.0), z0, z1);
-            flat(g.tex(T_SAND), sand_m, 266.0, 400.0, ground_y(266.0, 0.0), ground_y(400.0, 0.0), z0, z1);
-            for i in 0..12 {
-                let x0 = 256.0 + i as f32 * t;
+            // the tiles bring their own sands; only the sea is endless, and it reaches in under
+            // the land so that the harbour and a curving coast are wet
+            for i in 0..16 {
+                let x0 = -80.0 + i as f32 * t;
                 flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
             }
         }

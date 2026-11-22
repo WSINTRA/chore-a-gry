@@ -406,40 +406,27 @@ impl Sim {
         if what == "trap" {
             return self.cars.iter().filter(|c| c.is_trap() && c.driver == crate::sim::Driver::Ai).map(|c| (c.x, c.z, (c.x - px).hypot(c.z - pz))).min_by(|a, b| a.2.total_cmp(&b.2)).map(|c| (c.0 + 6.0, c.1 + 6.0, 0.0));
         }
-        let (pi, pj) = cell_of(px, pz);
-        let mut best: Option<(f32, f32, f32, f32)> = None;
-        for r in 0i32..40 {
-            for dj in -r..=r {
-                for di in -r..=r {
-                    if di.abs().max(dj.abs()) != r {
-                        continue;
-                    }
-                    let (ci, cj) = (pi + di, pj + dj);
-                    if ci > 3 {
-                        continue;
-                    }
-                    let (cx, cz) = block_center(ci, cj);
-                    let p = crate::town::pasture_of(ci, cj);
-                    let hit = match what {
-                        "course" => (p == Some(crate::town::Pasture::Coursing)).then_some((cx + 9.0, cz + 30.0, PI)),
-                        "loose" => (p == Some(crate::town::Pasture::Horses)).then_some((cx + 3.0, cz + 23.0, PI)),
-                        "green" => crate::town::green_horses(ci, cj).then_some((cx + 8.0, cz - 10.0, 1.2)),
-                        "verge" => crate::town::verge_horse(ci, cj).then_some((cx + (hash(ci, cj, 64) % 40) as f32 - 20.0 + 5.0, cz + 37.0, -PI * 0.75)),
-                        _ => None,
-                    };
-                    if let Some((x, z, h)) = hit {
-                        let d = (x - px).hypot(z - pz);
-                        if best.map_or(true, |b| d < b.3) {
-                            best = Some((x, z, h, d));
-                        }
-                    }
-                }
-            }
-            if best.is_some() {
-                break;
+        // where to stand, and the heading, for each candidate of the kind asked for
+        let n = crate::roads::net();
+        let mut v: Vec<(f32, f32, f32)> = vec![];
+        for (k, p) in n.layout.places.iter().enumerate() {
+            match (what, p.kind.as_str()) {
+                // a few steps from the men on the slip (the field is laid out from the place's point)
+                ("course", "coursing") => v.push((p.x + 9.0, p.z + 30.0, PI)),
+                // looking up the field at the loose cobs
+                ("loose", "horses") => v.push((p.x + 3.0, p.z + 23.0, PI)),
+                // beside the tethered cob on a green
+                ("green", "green") if hash(k as i32, 4, 93) % 2 == 0 => v.push((p.x + 8.0, p.z + 4.0, (-2.0f32).atan2(-8.0))),
+                _ => {}
             }
         }
-        best.map(|b| (b.0, b.1, b.2))
+        if what == "verge" {
+            for (q, to_lane) in crate::town::verge_horses() {
+                let s = [q[0] + to_lane[0] * 3.5 + to_lane[1] * 1.5, q[1] + to_lane[1] * 3.5 - to_lane[0] * 1.5];
+                v.push((s[0], s[1], (q[0] - s[0]).atan2(q[1] - s[1])));
+            }
+        }
+        v.into_iter().min_by(|a, b| (a.0 - px).hypot(a.1 - pz).total_cmp(&(b.0 - px).hypot(b.1 - pz)))
     }
 }
 
@@ -487,7 +474,7 @@ mod tests {
         for _ in 0..(60 * 120) {
             s.step(&Input::default(), 1.0 / 60.0);
             for h in s.horses.iter().filter(|h| h.cell == cell) {
-                assert!((h.x - cx).abs() < 29.0 && (h.z - cz).abs() < 29.0, "horse out of its field at {}, {}", h.x - cx, h.z - cz);
+                assert!((h.x - h.spot.x).hypot(h.z - h.spot.z) < h.spot.roam + 12.0, "horse out of its field at {}, {}", h.x - cx, h.z - cz);
                 top = top.max(h.speed);
             }
         }

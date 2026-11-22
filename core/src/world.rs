@@ -31,22 +31,16 @@ pub fn road_z(j: i32) -> f32 {
     -240.0 + CELL * j as f32
 }
 /// Where a junction is: a crossing of the lattice, or, on the road graph, node `i` of it.
-pub fn node_pos(i: i32, j: i32) -> (f32, f32) {
-    if crate::roads::on() {
-        let n = crate::roads::net();
-        let nd = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
-        return (nd.x, nd.z);
-    }
-    (road_x(i), road_z(j))
+pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
+    let n = crate::roads::net();
+    let nd = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
+    (nd.x, nd.z)
 }
 pub fn cell_of(x: f32, z: f32) -> (i32, i32) {
     (((x + 240.0) / CELL).floor() as i32, ((z + 240.0) / CELL).floor() as i32)
 }
 pub fn nearest_node(x: f32, z: f32) -> (i32, i32) {
-    if crate::roads::on() {
-        return (crate::roads::net().nearest_junction(x, z) as i32, 0);
-    }
-    ((((x + 240.0) / CELL).round() as i32).min(MAX_I), ((z + 240.0) / CELL).round() as i32)
+    (crate::roads::net().nearest_junction(x, z) as i32, 0)
 }
 pub fn block_center(bi: i32, bj: i32) -> (f32, f32) {
     (-200.0 + CELL * bi as f32, -200.0 + CELL * bj as f32)
@@ -113,77 +107,11 @@ fn terrain_plan(x: f32, z: f32) -> f32 {
     coast * (p.height(x, z).max(0.0) + roll)
 }
 
-/// The beck's course: how far north (-) or south (+) of the middle of its row of cells the
-/// channel runs at `x`, and how wide it is there against its usual width (pools and narrows).
-/// A function of x alone, so the meanders run on from cell to cell.
-pub fn beck_course(x: f32) -> (f32, f32) {
-    // it straightens for the walled channel through the Front
-    let t = ((90.0 - x) / 60.0).clamp(0.0, 1.0);
-    let straight = t * t * (3.0 - 2.0 * t);
-    let off = 8.0 * (x / 26.0).sin() + 4.0 * (x / 11.3 + 1.0).sin() + 1.5 * (x / 5.1).sin();
-    let wide = 1.0 + 0.42 * (x / 19.0 + 0.3).sin() * (x / 53.0).sin();
-    (off * straight, 1.0 + (wide - 1.0) * straight)
-}
-
-/// How far from the middle of a beck cell the channel is closed where something crosses it at
-/// the cell's edge on line `i`: a road on a causeway with a bridge face, a track or a path on a
-/// narrow stone bridge. `None` where nothing crosses and the channel runs straight through.
-pub fn beck_closed(i: i32, cj: i32) -> Option<f32> {
-    match road_ns(i, cj) {
-        Road::None => None,
-        Road::Path => Some(CELL / 2.0 - 1.3),
-        Road::Track => Some(CELL / 2.0 - 2.2),
-        _ => Some(BECK_WALL),
-    }
-}
-
-/// How far the beck has cut below the land at a point: a winding channel (`beck_course`)
-/// through each `Beck` cell of the plan, closed where a road, track or path crosses it at a
-/// cell's west or east edge (`town::beck` draws the bridges and the water).
-pub fn beck_depth(x: f32, z: f32) -> f32 {
-    let (ci, cj) = cell_of(x, z);
-    if plan().land(ci, cj) != Some(plan::Use::Beck) {
-        return 0.0;
-    }
-    let (lx, lz) = ((x + 240.0).rem_euclid(CELL) - 40.0, (z + 240.0).rem_euclid(CELL) - 40.0);
-    let s = |a: f32, b: f32, v: f32| {
-        let t = ((v - a) / (b - a)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    };
-    // the beck rises out of nothing at the west end of its run
-    let head = if plan().land(ci - 1, cj) == Some(plan::Use::Beck) { 1.0 } else { s(-20.0, 24.0, lx) };
-    let open = match beck_closed(if lx < 0.0 { ci } else { ci + 1 }, cj) {
-        Some(w) => 1.0 - s(w - 0.4, w + 0.4, lx.abs()),
-        None => 1.0,
-    };
-    let (off, wide) = beck_course(x);
-    // deeper in the gill under the viaduct and through the works, shallow across the fields
-    let deep = BECK_DEPTH * (0.72 + 0.28 * (x / 61.0).sin());
-    deep * (1.0 - s(2.0 * wide, 9.0 * wide, (lz - off).abs())) * open * head
-}
-pub const BECK_DEPTH: f32 = 3.2;
-/// Distance of a road bridge's faces from the middle of a beck cell.
-pub const BECK_WALL: f32 = 24.8;
 
 /// Height of the land: the plan inside the heartland, the procedural hills outside it, and a
 /// smooth mix of the two over the `plan::BLEND` metres inside the plan's edge.
 pub fn terrain(x: f32, z: f32) -> f32 {
-    if crate::roads::on() {
-        return crate::roads::ground::height(x, z);
-    }
-    if x >= 150.0 {
-        return 0.0;
-    }
-    let w = plan::weight(x, z);
-    if w <= 0.0 {
-        return terrain_proc(x, z);
-    }
-    let p = terrain_plan(x, z) - beck_depth(x, z);
-    if w >= 1.0 {
-        p
-    } else {
-        p * w + terrain_proc(x, z) * (1.0 - w)
-    }
+    crate::roads::ground::height(x, z)
 }
 
 /// The land without the beck's channel or anything roads do to it: what `roads::ground` starts from.
@@ -203,14 +131,7 @@ pub(crate) fn terrain_base(x: f32, z: f32) -> f32 {
 
 /// Ground height at a point: terrain inland, the beach falling into the sea to the east.
 pub fn ground_y(x: f32, z: f32) -> f32 {
-    if crate::roads::on() {
-        return crate::roads::ground::height(x, z);
-    }
-    if x > 250.0 {
-        -(x - 250.0) * 0.04
-    } else {
-        terrain(x, z)
-    }
+    crate::roads::ground::height(x, z)
 }
 
 /// Height of what a vehicle runs on: the deck of the bridge it is on when it is on the upper
@@ -276,305 +197,26 @@ pub const PIER_Y: f32 = 1.7;
 /// Height of the walkable surface: pavements, verges and the promenade sit a kerb above the
 /// road, and the pier's deck above the sands.
 pub fn surface_y(x: f32, z: f32) -> f32 {
-    if crate::roads::on() {
-        return crate::town::surface_y_graph(x, z);
-    }
-    if x >= 196.0 {
-        return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
-    }
-    if x >= 168.0 {
-        return PAVE_Y;
-    }
-    let (ci, cj) = cell_of(x, z);
-    if district(ci, cj) == District::Country {
-        return ground_y(x, z);
-    }
-    let (lx, lz) = ((x + 240.0).rem_euclid(CELL) - 40.0, (z + 240.0).rem_euclid(CELL) - 40.0);
-    // inside the block, or on the verge of a road narrower than the 16 m between blocks
-    let west = || road_ns(if lx < 0.0 { ci } else { ci + 1 }, cj).half();
-    let north = || road_ew(ci, if lz < 0.0 { cj } else { cj + 1 }).half();
-    let raised = match (lx.abs() < 32.0, lz.abs() < 32.0) {
-        (true, true) => true,
-        (false, true) => 40.0 - lx.abs() > west(),
-        (true, false) => 40.0 - lz.abs() > north(),
-        (false, false) => 40.0 - lx.abs() > west() && 40.0 - lz.abs() > north(),
-    };
-    ground_y(x, z) + if raised { PAVE_Y } else { 0.0 }
+    crate::town::surface_y_graph(x, z)
 }
 
-/// What sort of road a stretch of the grid is. The grid itself never changes (a road every
-/// 80 m, 16 m between blocks); the class sets how much of that width is carriageway, where the
-/// traffic keeps to in it, and how it is marked and dressed (`town::frame`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Road {
-    /// Wide main road through town: hatched middle, bus stops, no parking.
-    Main,
-    /// Town-centre or works street, kerb to kerb.
-    Street,
-    /// Estate road with grass verges.
-    Estate,
-    /// Narrow terraced street: wide flags, cars half on the pavement.
-    Terrace,
-    /// Main road out in the country: two lanes with a centre line.
-    Aroad,
-    /// Country lane.
-    Lane,
-    /// A farm track or private drive: two ruts of gravel. Nothing is routed down it.
-    Track,
-    /// A footpath, alley or ginnel: people only.
-    Path,
-    /// The plan has left the road out: the land runs straight across.
-    None,
-}
-
-impl Road {
-    /// Half the width of the carriageway, metres.
-    pub fn half(self) -> f32 {
-        match self {
-            Road::Main | Road::Street => 8.0,
-            Road::Estate => 6.4,
-            Road::Terrace => 5.2,
-            Road::Aroad => 4.6,
-            Road::Lane => 3.6,
-            Road::Track => 1.7,
-            Road::Path => 1.1,
-            Road::None => 0.0,
-        }
-    }
-    /// Does traffic use it? (Tracks and paths can be driven down, but nobody is sent that way.)
-    pub fn drivable(self) -> bool {
-        !matches!(self, Road::Track | Road::Path | Road::None)
-    }
-    /// Is anything there at all?
-    pub fn exists(self) -> bool {
-        self != Road::None
-    }
-    /// How far left of the middle the traffic drives.
-    pub fn lane(self) -> f32 {
-        match self {
-            Road::Main | Road::Street => LANE,
-            Road::Estate => 3.0,
-            Road::Terrace => 2.7,
-            Road::Aroad => 2.6,
-            Road::Lane => 2.2,
-            Road::Track | Road::Path | Road::None => 0.0,
-        }
-    }
-    /// Where cars are left at the kerb, from the middle of the road; `None` where nobody parks.
-    pub fn parking(self) -> Option<f32> {
-        match self {
-            Road::Street => Some(6.8),
-            Road::Estate => Some(5.4),
-            Road::Terrace => Some(5.0),
-            _ => None,
-        }
-    }
-    pub fn is_town(self) -> bool {
-        !matches!(self, Road::Aroad | Road::Lane | Road::Track | Road::Path | Road::None)
-    }
-}
-
-fn edge_class(set: Option<Road>, a: (i32, i32), b: (i32, i32), line: i32, country_main: bool) -> Road {
-    if let Some(c) = set {
-        if !c.drivable() {
-            return c;
-        }
-    }
-    let (da, db) = (district(a.0, a.1), district(b.0, b.1));
-    let country = da == District::Country && db == District::Country;
-    // outside the plan every fourth road is a main one in town, and every twelfth out of it
-    let planned = plan::inside(a.0, a.1) && plan::inside(b.0, b.1);
-    let main = match set {
-        Some(c) => c == Road::Main,
-        None => !planned && if country { country_main } else { line.rem_euclid(4) == 0 },
-    };
-    if main {
-        return if country { Road::Aroad } else { Road::Main };
-    }
-    if let Some(c) = set {
-        return c;
-    }
-    if country {
-        return Road::Lane;
-    }
-    let any = |f: &dyn Fn(District) -> bool| f(da) || f(db);
-    if any(&|d| matches!(d, District::Midtown | District::Industrial | District::Beach)) {
-        Road::Street
-    } else if any(&|d| d == District::OldTown) {
-        Road::Terrace
-    } else {
-        Road::Estate
-    }
-}
-
-/// Class of the north-south road on line `i` between cross roads `j` and `j + 1`: the west edge
-/// of cell (i, j).
-pub fn road_ns(i: i32, j: i32) -> Road {
-    edge_class(plan().road_ns(i, j), (i - 1, j), (i, j), i, i.rem_euclid(12) == 4)
-}
-
-/// Class of the east-west road on line `j` between `i` and `i + 1`: the north edge of cell (i, j).
-pub fn road_ew(i: i32, j: i32) -> Road {
-    edge_class(plan().road_ew(i, j), (i, j - 1), (i, j), j, j.rem_euclid(12) == 8)
-}
-
-/// The road between two neighbouring junctions.
-pub fn road_between(fi: i32, fj: i32, ti: i32, tj: i32) -> Road {
-    if (fi, fj) == (ti, tj) {
-        Road::Street
-    } else if fi == ti {
-        road_ns(fi, fj.min(tj))
-    } else {
-        road_ew(fi.min(ti), fj)
-    }
-}
-/// Is there a road for traffic between two neighbouring junctions?
-pub fn drivable(fi: i32, fj: i32, ti: i32, tj: i32) -> bool {
-    fi.max(ti) <= MAX_I && (fi, fj) != (ti, tj) && road_between(fi, fj, ti, tj).drivable()
-}
 
 /// The junctions traffic can reach from one: up to four, fewer where the plan has closed a
 /// road or left it a track or a path (a T-junction, a bend, a dead end, or nothing at all).
-pub fn neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
-    if crate::roads::on() {
-        return crate::roads::net().drive_neighbors(i);
-    }
-    let mut out = [(0, 0); 4];
-    let mut n = 0;
-    for k in [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)] {
-        if drivable(i, j, k.0, k.1) {
-            out[n] = k;
-            n += 1;
-        }
-    }
-    (out, n)
-}
-
-/// Junctions that are on the way to somewhere: what is left of the road network when every dead
-/// end has been trimmed back to the junction it leaves from (the graph's 2-core). Ordinary
-/// traffic keeps to these, so it never has to turn round in a lane. Outside the plan every
-/// junction is one.
-pub fn through_node(i: i32, j: i32) -> bool {
-    use std::sync::OnceLock;
-    static CORE: OnceLock<Vec<bool>> = OnceLock::new();
-    let (w, h) = (MAX_I - plan::I0 + 1, plan::H + 1);
-    let at = |i: i32, j: i32| (i >= plan::I0 && i <= MAX_I && j >= plan::J0 && j <= plan::J0 + plan::H).then(|| ((j - plan::J0) * w + (i - plan::I0)) as usize);
-    if i > MAX_I {
-        return false;
-    }
-    let Some(k) = at(i, j) else { return true };
-    CORE.get_or_init(|| {
-        let mut core = vec![true; (w * h) as usize];
-        loop {
-            let mut changed = false;
-            for j in plan::J0..=plan::J0 + plan::H {
-                for i in plan::I0..=MAX_I {
-                    let k = at(i, j).unwrap();
-                    if !core[k] {
-                        continue;
-                    }
-                    let (nb, n) = neighbors(i, j);
-                    let live = nb[..n].iter().filter(|q| at(q.0, q.1).map_or(true, |k| core[k])).count();
-                    if live < 2 {
-                        core[k] = false;
-                        changed = true;
-                    }
-                }
-            }
-            if !changed {
-                break core;
-            }
-        }
-    })[k]
+pub fn neighbors(i: i32, _j: i32) -> ([(i32, i32); 4], usize) {
+    crate::roads::net().drive_neighbors(i)
 }
 
 /// The junctions ordinary traffic may go on to from one: `neighbors` less the dead ends.
 pub fn through_neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
-    let (nb, n) = neighbors(i, j);
-    if crate::roads::on() {
-        return (nb, n);
-    }
-    let mut out = [(0, 0); 4];
-    let mut m = 0;
-    for k in &nb[..n] {
-        if through_node(k.0, k.1) {
-            out[m] = *k;
-            m += 1;
-        }
-    }
-    (out, m)
-}
-
-/// A side of a block that has a road traffic uses: `want` if it has one, else the next that has
-/// (`want` itself if none has). Sides are numbered as `town::gate_side`: 0 north, 1 south,
-/// 2 west, 3 east.
-pub fn road_side(ci: i32, cj: i32, want: usize) -> usize {
-    let class = |s: usize| match s {
-        0 => road_ew(ci, cj),
-        1 => road_ew(ci, cj + 1),
-        2 => road_ns(ci, cj),
-        _ => road_ns(ci + 1, cj),
-    };
-    (0..4).map(|k| (want + k) % 4).find(|s| class(*s).drivable()).or_else(|| (0..4).map(|k| (want + k) % 4).find(|s| class(*s).exists())).unwrap_or(want)
-}
-
-/// The nearest junction to a point that at least `min` roads meet at.
-pub fn nearest_road_node(x: f32, z: f32, min: usize) -> (i32, i32) {
-    let (ni, nj) = nearest_node(x, z);
-    let mut best = ((ni, nj), f32::MAX);
-    for r in 0..6i32 {
-        for di in -r..=r {
-            for dj in -r..=r {
-                if di.abs().max(dj.abs()) != r {
-                    continue;
-                }
-                let k = (ni + di, nj + dj);
-                if k.0 > MAX_I || neighbors(k.0, k.1).1 < min {
-                    continue;
-                }
-                let (nx, nz) = node_pos(k.0, k.1);
-                let d = (nx - x).hypot(nz - z);
-                if d < best.1 {
-                    best = (k, d);
-                }
-            }
-        }
-        if best.1 < f32::MAX && r as f32 * CELL > best.1 {
-            break;
-        }
-    }
-    best.0
+    neighbors(i, j)
 }
 
 /// The name of the street a point is on or beside: the nearest road line's segment, if it
 /// exists and the plan names it.
 pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
-    if crate::roads::on() {
-        let n = crate::roads::net();
-        return n.nearest_where(x, z, 26.0, |_, e| e.name != 0).map(|h| n.name(h.edge));
-    }
-    let (ci, cj) = cell_of(x, z);
-    let (lx, lz) = ((x + 240.0).rem_euclid(CELL), (z + 240.0).rem_euclid(CELL));
-    // distance to the four sides: west, north, east, south
-    let mut c = [(lx, 0), (lz, 1), (CELL - lx, 2), (CELL - lz, 3)];
-    c.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (d, side) in c {
-        if d > 26.0 {
-            break;
-        }
-        let (class, name) = match side {
-            0 => (road_ns(ci, cj), plan().street_ns(ci, cj)),
-            1 => (road_ew(ci, cj), plan().street_ew(ci, cj)),
-            2 => (road_ns(ci + 1, cj), plan().street_ns(ci + 1, cj)),
-            _ => (road_ew(ci, cj + 1), plan().street_ew(ci, cj + 1)),
-        };
-        if class.exists() {
-            if let Some(n) = name {
-                return Some(n);
-            }
-        }
-    }
-    None
+    let n = crate::roads::net();
+    n.nearest_where(x, z, 26.0, |_, e| e.name != 0).map(|h| n.name(h.edge))
 }
 
 pub fn wrap_angle(mut a: f32) -> f32 {
@@ -643,63 +285,25 @@ pub enum District {
 /// The variant names are historical: `Downtown` is a tower-block estate, `Midtown` the town centre,
 /// `Suburb` a council estate of semis and `OldTown` the Victorian terraces.
 pub fn district(ci: i32, cj: i32) -> District {
-    if crate::roads::on() {
-        return crate::town::district_graph(ci, cj);
-    }
-    if let Some(d) = plan().district(ci, cj) {
-        return d;
-    }
-    if ci >= 4 {
-        return District::Beach;
-    }
-    if plan::cells_outside(ci, cj) <= GREEN_BELT {
-        return District::Country;
-    }
-    let (ri, rj) = (ci.div_euclid(4), cj.div_euclid(4));
-    // the town thins out into countryside where the land gets rugged, and at random on the flat
-    let (rx, rz) = (-200.0 + CELL * (ri * 4) as f32 + 120.0, -200.0 + CELL * (rj * 4) as f32 + 120.0);
-    let rough = [(0.0, 0.0), (-170.0, -170.0), (170.0, -170.0), (-170.0, 170.0), (170.0, 170.0)].iter().fold(0.0f32, |m, o| m.max(ruggedness(rx + o.0, rz + o.1)));
-    if rough > 0.1 || hash(ri, rj, 19) % 100 < 34 {
-        return District::Country;
-    }
-    match hash(ri, rj, 7) % 100 {
-        0..=13 => District::Downtown,
-        14..=27 => District::Midtown,
-        28..=57 => District::Suburb,
-        58..=70 => District::Industrial,
-        _ => District::OldTown,
-    }
+    crate::town::district_graph(ci, cj)
 }
-/// Blocks of open country kept round the plan before procedural towns may begin.
-pub const GREEN_BELT: i32 = 3;
 
 /// The name shown for where the player is: the plan's named area inside the heartland, an
 /// invented one outside it.
 pub fn district_name(ci: i32, cj: i32) -> String {
-    if crate::roads::on() {
-        if let Some(n) = crate::town::district_name_graph(ci, cj) {
-            return n;
-        }
+    if let Some(n) = crate::town::district_name_graph(ci, cj) {
+        return n;
     }
     if let Some(n) = plan().area_name(ci, cj) {
         return n.to_string();
     }
     const A: [&str; 16] = ["Thorn", "Ash", "Brack", "Whin", "Marsh", "Lang", "Elder", "Coble", "Kelp", "Slag", "Iron", "Raby", "Harrow", "Stain", "Grange", "Wolvi"];
     const B: [&str; 4] = ["by", "ton", "thorpe", "wick"];
-    let d = district(ci, cj);
-    if d == District::Beach {
-        const S: [&str; 6] = ["Seafront", "Sands", "Promenade", "Esplanade", "Front", "Parade"];
-        let k = cj.div_euclid(6);
-        return format!("{}{} {}", A[(hash(99, k, 3) % 16) as usize], B[(hash(97, k, 5) % 4) as usize], S[(hash(98, k, 4) % 6) as usize]);
-    }
     let (ri, rj) = (ci.div_euclid(4), cj.div_euclid(4));
-    let suffix: &[&str] = match d {
-        District::Downtown => &["Towers", "Heights", "Court", "Flats"],
-        District::Midtown => &["Precinct", "High Street", "Market", "Centre"],
-        District::Suburb => &["Estate", "Garth", "Grange Estate", "Rise"],
-        District::Industrial => &["Works", "Trading Estate", "Sidings", "Wharf"],
+    let suffix: &[&str] = match district(ci, cj) {
+        District::Beach => &["Sands", "Front"],
         District::Country => &["Moor", "Fields", "Carrs", "Bank", "Woods", "Dale"],
-        _ => &["Terraces", "Rows", "Streets", "Bottoms"],
+        _ => &["Estate", "Garth", "Rise"],
     };
     format!("{}{} {}", A[(hash(ri, rj, 11) % 16) as usize], B[(hash(ri, rj, 13) % 4) as usize], suffix[(hash(ri, rj, 12) % suffix.len() as u32) as usize])
 }
@@ -716,34 +320,9 @@ pub enum CellKind {
 }
 
 pub fn cell_kind(ci: i32, cj: i32) -> CellKind {
-    if crate::roads::on() {
-        return if block_center(ci, cj).0 - 40.0 > crate::roads::net().layout.shore(block_center(ci, cj).1) + 30.0 { CellKind::Sea } else { CellKind::Built };
-    }
-    if ci > 5 {
-        return CellKind::Sea;
-    }
-    if ci == 5 {
-        return CellKind::Beach;
-    }
-    if let Some(u) = plan().land(ci, cj) {
-        if plan().landmark(ci, cj).map_or(false, |l| l.kind.takes_block()) {
-            return CellKind::Place;
-        }
-        return match u {
-            plan::Use::Green => CellKind::Park,
-            plan::Use::Lot => CellKind::Lot,
-            _ => CellKind::Built,
-        };
-    }
-    if district(ci, cj) == District::Country {
-        return CellKind::Built;
-    }
-    let h = hash(ci, cj, 21) % 100;
-    let ind = district(ci, cj) == District::Industrial;
-    if h < 7 && !ind {
-        CellKind::Park
-    } else if h < 13 {
-        CellKind::Lot
+    let (cx, cz) = block_center(ci, cj);
+    if cx - 40.0 > crate::roads::net().layout.shore(cz) + 30.0 {
+        CellKind::Sea
     } else {
         CellKind::Built
     }
@@ -919,9 +498,7 @@ impl World {
                     if made >= budget {
                         return;
                     }
-                    if crate::roads::on() {
-                        crate::roads::ground::cache(k.0, k.1);
-                    }
+                    crate::roads::ground::cache(k.0, k.1);
                     let (cell, parts) = crate::town::gen_cell(k.0, k.1);
                     self.cells.insert(k, cell);
                     self.new_geo.push((k, parts));
@@ -934,9 +511,7 @@ impl World {
         for k in far {
             self.cells.remove(&k);
             self.dropped.push(k);
-            if crate::roads::on() {
-                crate::roads::ground::uncache(k.0, k.1);
-            }
+            crate::roads::ground::uncache(k.0, k.1);
         }
     }
 

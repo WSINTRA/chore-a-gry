@@ -36,7 +36,6 @@ pub struct App {
     pub mdx: f32,
     pub mdy: f32,
     pub wheel: i32,
-    last_cell: (i32, i32),
     hud_t: f32,
     // harness controls (see harness/README.md)
     pub time_scale: f32,
@@ -67,8 +66,6 @@ enum Photo {
     Aerial(f32, f32, f32),
 }
 
-/// How many blocks each way the page's map is told about (`js::cells`).
-pub const MAP_R: i32 = 24;
 
 /// The named place the player is at, if any: the nearest within 60 m of its middle.
 pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
@@ -242,6 +239,10 @@ impl App {
                 }
             }
             "lineup" => lineup(s),
+            "spawn" if word == "bus" => {
+                let (x, z) = (s.player.x, s.player.z);
+                s.bus_before_stop(x, z);
+            }
             "spawn" => {
                 use sim::CarKind::*;
                 let kind = match word {
@@ -318,10 +319,7 @@ impl App {
                     _ => Photo::Off,
                 }
             }
-            "spawn" if word == "bus" => {
-                let (x, z) = (s.player.x, s.player.z);
-                s.bus_before_stop(x, z);
-            }
+
             "course" => {
                 if let Some(i) = s.nearest_course() {
                     match word {
@@ -528,53 +526,6 @@ impl App {
         js::hud(&o);
         js::job(&s.jobs_json());
 
-        let cell = world::cell_of(p.x, p.z);
-        if cell != self.last_cell {
-            self.last_cell = cell;
-            let mut m = String::with_capacity(((2 * MAP_R + 1) * (2 * MAP_R + 1)) as usize);
-            for dj in -MAP_R..=MAP_R {
-                for di in -MAP_R..=MAP_R {
-                    let (ci, cj) = (cell.0 + di, cell.1 + dj);
-                    let ch = match world::cell_kind(ci, cj) {
-                        world::CellKind::Sea => 'w',
-                        world::CellKind::Beach => 'b',
-                        world::CellKind::Park => 'p',
-                        world::CellKind::Lot => 'l',
-                        world::CellKind::Place => 'x',
-                        world::CellKind::Built => match world::district(ci, cj) {
-                            world::District::Downtown => 'D',
-                            world::District::Midtown => 'M',
-                            world::District::Suburb => 'S',
-                            world::District::Industrial => 'I',
-                            world::District::OldTown => 'O',
-                            world::District::Beach => 'B',
-                            world::District::Country => match crate::town::land_of(ci, cj) {
-                                crate::town::Land::Meadow => 'm',
-                                crate::town::Land::Crop => 'c',
-                                crate::town::Land::Wood => 'f',
-                                crate::town::Land::Pines => 'n',
-                                crate::town::Land::Moor => 'r',
-                                crate::town::Land::Farm => 'F',
-                                crate::town::Land::Beck => 'k',
-                                crate::town::Land::Pasture => 'C',
-                            },
-                        },
-                    };
-                    m.push(ch);
-                }
-            }
-            // then, for each block again, what its west and north sides are: a road (0), a
-            // track or a path (1) or nothing (2), as one digit west + 3 * north
-            for dj in -MAP_R..=MAP_R {
-                for di in -MAP_R..=MAP_R {
-                    let (ci, cj) = (cell.0 + di, cell.1 + dj);
-                    let code = |r: world::Road| if r.drivable() { 0u8 } else if r.exists() { 1 } else { 2 };
-                    let (w, n) = if ci > world::MAX_I { (0, 0) } else { (code(world::road_ns(ci, cj)), code(world::road_ew(ci, cj))) };
-                    m.push((b'0' + w + 3 * n) as char);
-                }
-            }
-            js::cells(cell.0, cell.1, &m);
-        }
     }
 
     fn audio(&mut self) {
@@ -627,7 +578,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, last_cell: (i32::MAX, 0), hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0 }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0 }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera

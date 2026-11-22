@@ -1,14 +1,10 @@
-//! Tests of the town built on the graph. Which town is built is chosen for the whole process,
-//! so these do nothing unless run with `CAG_ROADS=new`:
-//! `CAG_ROADS=new cargo test -p chore_core --release graph_ -- --nocapture`
+//! Tests of the town built on the graph:
+//! `cargo test -p chore_core --release graph_ -- --nocapture`
 use super::*;
 use std::collections::HashMap;
 
 #[test]
 fn graph_tiles_build() {
-    if !on() {
-        return;
-    }
     let n = net();
     let t = std::time::Instant::now();
     let (mut tiles, mut tris, mut solid, mut worst) = (0, 0usize, 0usize, 0.0f32);
@@ -38,9 +34,6 @@ fn graph_tiles_build() {
 
 #[test]
 fn graph_roads_are_level_across_and_not_too_steep() {
-    if !on() {
-        return;
-    }
     let (n, g) = (net(), ground::ground());
     let mut steepest: HashMap<Class, (f32, P)> = HashMap::new();
     for (i, e) in n.edges.iter().enumerate() {

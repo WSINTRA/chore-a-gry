@@ -724,10 +724,8 @@ impl Sim {
         s.absorb_fresh_cells();
         // a ride waiting at the curb
         // on the road graph Garth Road is narrower: the kerb, and the pavement he stands on, are further in
-        let kerb = if crate::roads::on() { -75.0 } else { -73.2 };
-        if crate::roads::on() {
-            s.player.x = -72.7;
-        }
+        let kerb = -75.0;
+        s.player.x = -72.7;
         let id = s.spawn_car(CarKind::Sports, kerb, 16.0, 0.0, 0xb01c1c);
         if let Some(c) = s.car_mut(id) {
             c.pristine = false;
@@ -908,92 +906,11 @@ impl Sim {
     }
 
     fn spawn_traffic(&mut self, initial: bool) -> bool {
-        if crate::roads::on() {
-            return self.spawn_traffic_graph(initial);
-        }
-        let (pi, pj) = nearest_node(self.player.x, self.player.z);
-        for _ in 0..8 {
-            let i = (pi + self.rng.idx(7) as i32 - 3).min(MAX_I);
-            let j = pj + self.rng.idx(7) as i32 - 3;
-            // only on roads that lead somewhere: both ends must be more than a dead end
-            let (nb, n) = through_neighbors(i, j);
-            if n == 0 || !through_node(i, j) {
-                continue;
-            }
-            let (ti, tj) = nb[self.rng.idx(n)];
-            let (ax, az) = node_pos(i, j);
-            let (bx, bz) = node_pos(ti, tj);
-            let (dx, dz) = ((bx - ax) / CELL, (bz - az) / CELL);
-            let t = self.rng.range(0.2, 0.8) * CELL;
-            let lane = road_between(i, j, ti, tj).lane();
-            let (x, z) = (ax + dx * t + dz * lane, az + dz * t - dx * lane);
-            let d = (x - self.player.x).hypot(z - self.player.z);
-            if d < if initial { 25.0 } else { 80.0 } || d > 230.0 {
-                continue;
-            }
-            if self.cars.iter().any(|c| (c.x - x).abs() < 12.0 && (c.z - z).abs() < 12.0) {
-                continue;
-            }
-            let r = self.rng.f();
-            // a horse and trap now and then: about one vehicle in fifteen in town (a bit more
-            // when there is none about at all), and a good few on the country lanes
-            let (ci, cj) = cell_of(x, z);
-            let lanes = district(ci, cj) == District::Country;
-            let none_about = !self.cars.iter().any(|c| c.is_trap() && c.driver == Driver::Ai);
-            let p_trap = if lanes { 0.32 } else if none_about { 0.16 } else { 0.067 };
-            let trap = self.rng.chance(p_trap) || self.force_trap;
-            let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
-            let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
-            let id = self.spawn_car(kind, x, z, dx.atan2(dz), col);
-            let next = self.pick_next(&Ai { fi: i, fj: j, ti, tj, ..Default::default() }, false);
-            let c = self.car_mut(id).unwrap();
-            c.driver = Driver::Ai;
-            c.hb = false;
-            c.pristine = false;
-            c.officers = if kind == CarKind::Police { 2 } else { 0 };
-            let v0 = if trap { 4.5 } else { 8.0 };
-            c.vx = dx * v0;
-            c.vz = dz * v0;
-            c.ai = Some(Ai { fi: i, fj: j, ti, tj, ni: next.0, nj: next.1, ..Default::default() });
-            return true;
-        }
-        false
+        self.spawn_traffic_graph(initial)
     }
 
     fn spawn_ped(&mut self, initial: bool) -> bool {
-        if crate::roads::on() {
-            return self.spawn_ped_graph(initial);
-        }
-        let (pci, pcj) = cell_of(self.player.x, self.player.z);
-        for _ in 0..8 {
-            let beach = self.player.x > 40.0 && self.rng.chance(0.3);
-            let (x, z, node);
-            if beach {
-                x = self.rng.range(172.0, 252.0);
-                z = self.player.z + self.rng.range(-190.0, 190.0);
-                node = None;
-            } else {
-                let bi = (pci + self.rng.idx(7) as i32 - 3).min(4);
-                let bj = pcj + self.rng.idx(7) as i32 - 3;
-                let (sx, sz) = (self.rng.sign() as i32, self.rng.sign() as i32);
-                if district(bi, bj) == District::Country && !self.rng.chance(0.15) {
-                    continue;
-                }
-                let (cx, cz) = block_center(bi, bj);
-                x = cx + sx as f32 * 30.0;
-                z = cz + sz as f32 * 30.0;
-                node = Some((bi, sx, bj, sz));
-            }
-            let d = (x - self.player.x).hypot(z - self.player.z);
-            if d < if initial { 12.0 } else { 55.0 } || d > 200.0 {
-                continue;
-            }
-            let i = self.spawn_human(HKind::Ped, x, z);
-            self.humans[i].node = node;
-            self.humans[i].beach = beach;
-            return true;
-        }
-        false
+        self.spawn_ped_graph(initial)
     }
 
     // ---------------- heat ----------------
@@ -1912,22 +1829,7 @@ impl Sim {
     // ---------------- cars ----------------
 
     fn lane_steer(car_x: f32, car_z: f32, car_h: f32, vf: f32, ai: &Ai) -> (f32, f32, f32) {
-        if crate::roads::on() {
-            return graph::lane_steer(car_x, car_z, car_h, vf, ai);
-        }
-        let (ax, az) = node_pos(ai.fi, ai.fj);
-        let (bx, bz) = node_pos(ai.ti, ai.tj);
-        let (mut dx, mut dz) = (bx - ax, bz - az);
-        let l = dx.hypot(dz).max(1.0);
-        dx /= l;
-        dz /= l;
-        let s = (car_x - ax) * dx + (car_z - az) * dz;
-        let look = 7.0 + vf.abs() * 0.35;
-        let sa = s.max(0.0) + look;
-        let lane = road_between(ai.fi, ai.fj, ai.ti, ai.tj).lane();
-        let (tx, tz) = (ax + dx * sa + dz * lane, az + dz * sa - dx * lane);
-        let err = wrap_angle((tx - car_x).atan2(tz - car_z) - car_h);
-        (err, s, l)
+        graph::lane_steer(car_x, car_z, car_h, vf, ai)
     }
 
     /// Where a driver heading for (ti, tj) goes after it. Only along roads that are there
@@ -2031,7 +1933,7 @@ impl Sim {
             } else {
                 if ai.direct {
                     ai.direct = false;
-                    let (ni, nj) = nearest_road_node(cx, cz, 1);
+                    let (ni, nj) = nearest_node(cx, cz);
                     ai.fi = ni;
                     ai.fj = nj;
                     ai.ti = ni;
@@ -2109,7 +2011,7 @@ impl Sim {
             } else {
                 11.0
             };
-            if crate::roads::on() && !panic && !trap {
+            if !panic && !trap {
                 tgt = graph::cruise(&ai);
             }
             if err.abs() > 0.35 {
@@ -2130,7 +2032,7 @@ impl Sim {
                     }
                 }
             }
-            let mut blocked = crate::roads::on() && !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
+            let mut blocked = !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
             if !panic && ai.ignore <= 0.0 {
                 let (fx, fz) = (ch.sin(), ch.cos());
                 let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 };
@@ -2157,7 +2059,7 @@ impl Sim {
                 if !blocked {
                     blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz));
                 }
-                blocked |= crate::roads::on() && self.gives_way(i, &ai);
+                blocked |= self.gives_way(i, &ai);
             }
             if blocked {
                 ai.blocked_t += dt;
@@ -2510,44 +2412,12 @@ impl Sim {
     }
 
     fn next_target(rng: &mut Rng, h: &mut Human) {
-        if crate::roads::on() && !h.beach {
-            return graph::next_target(rng, h);
-        }
-        if let Some((mut bi, mut sx, mut bj, mut sz)) = h.node {
-            match rng.idx(4) {
-                0 => sx = -sx,
-                1 => sz = -sz,
-                2 => {
-                    if bi + sx <= 4 {
-                        bi += sx;
-                        sx = -sx;
-                    } else {
-                        sz = -sz;
-                    }
-                }
-                _ => {
-                    bj += sz;
-                    sz = -sz;
-                }
-            }
-            h.node = Some((bi, sx, bj, sz));
-            let (cx, cz) = block_center(bi, bj);
-            h.tx = cx + sx as f32 * 30.0 + h.jx;
-            h.tz = cz + sz as f32 * 30.0 + h.jz;
-        } else if h.beach {
+        if h.beach {
             h.tx = rng.range(172.0, 254.0);
             h.tz = h.z + rng.range(-40.0, 40.0);
-        } else {
-            // adopt the nearest block corner
-            let (ci, cj) = cell_of(h.x, h.z);
-            let bi = ci.min(4);
-            let (cx, cz) = block_center(bi, cj);
-            let sx = if h.x > cx { 1 } else { -1 };
-            let sz = if h.z > cz { 1 } else { -1 };
-            h.node = Some((bi, sx, cj, sz));
-            h.tx = cx + sx as f32 * 30.0 + h.jx;
-            h.tz = cz + sz as f32 * 30.0 + h.jz;
+            return;
         }
+        graph::next_target(rng, h)
     }
 
     fn ped_update(&mut self, h: &mut Human, dt: f32) {
