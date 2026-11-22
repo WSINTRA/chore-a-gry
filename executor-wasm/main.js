@@ -185,6 +185,10 @@ class Sfx {
       case 'thud': this.tone(105, 40, 0.18, 0.6 * v); this.burst(0.12, 500, 0.35 * v); break
       case 'scream': this.scream(v); break
       case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
+      // the moves: a push off the ground, boots coming down, a shoulder going over on the flags
+      case 'jump': this.burst(0.06, 700, 0.3 * v, 'lowpass', 1.2); this.burst(0.22, 1800, 0.06 * v, 'bandpass', 0.6, 0.04); break
+      case 'land': this.burst(0.07, 380, 0.5 * v, 'lowpass', 1.4); this.tone(90, 45, 0.1, 0.25 * v); break
+      case 'roll': this.burst(0.32, 520, 0.22 * v, 'lowpass', 0.8); this.burst(0.05, 300, 0.25 * v, 'lowpass', 1.2, 0.18); break
       case 'pickup': this.tone(660, 1320, 0.14, 0.25, 'triangle'); break
       case 'discover': this.tone(523, 1046, 0.18, 0.22, 'triangle'); this.tone(784, 1568, 0.25, 0.2, 'triangle', 0.14); break
       case 'heat': this.tone(440, 880, 0.25, 0.22, 'triangle'); this.radio(); break
@@ -242,6 +246,8 @@ const KEYBITS = {
   KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8,
   ShiftLeft: 16, ShiftRight: 16, Space: 32, KeyF: 128, KeyE: 128, Enter: 128,
   Digit1: 256, Digit2: 512, Digit3: 1024, Digit4: 2048, KeyX: 4096,
+  // the moves (core/src/sim/moves.rs): roll left, right, forward
+  KeyQ: 8192, KeyR: 16384, KeyC: 32768,
 }
 const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
 let px = 0
@@ -276,7 +282,7 @@ document.addEventListener('pointerlockchange', () => {
 // ---------------------------------------------------------------- HUD
 const el = {
   hud: $('hud'), heat: $('heat'), cash: $('cash'), weapon: $('weapon'), hp: $('hp').firstElementChild, ar: $('ar').firstElementChild,
-  br: $('br'), spd: $('spd'), carhp: $('carhp').firstElementChild, prompt: $('prompt'), toast: $('toast'), big: $('big'), vig: $('vig'),
+  br: $('br'), spd: $('spd'), st: $('st'), carhp: $('carhp').firstElementChild, prompt: $('prompt'), toast: $('toast'), big: $('big'), vig: $('vig'),
   district: $('district'), street: $('street'), cross: $('cross'), map: $('map'),
   rep: $('rep').firstElementChild, repBar: $('rep').lastElementChild.firstElementChild,
   job: $('job'), jobTitle: $('job').querySelector('h3'), jobText: $('jobtext'), jobSub: $('jobsub'), jobTimer: $('jobtimer'), jobCond: $('jobcond'),
@@ -502,7 +508,7 @@ function drawMap(x, z, heading, blips) {
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
 window.hwTest = {
-  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096 },
+  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, q: 8192, r: 16384, c: 32768 },
   jobs() { return jobState },
   down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
   up(k) { test.keys &= ~(this.bits[k] || 0) },
@@ -541,6 +547,13 @@ window.hw = {
     if (last.w !== wtxt) { last.w = wtxt; el.weapon.innerHTML = f[3] + ' <b>' + (f[4] === '-1' ? '∞' : f[4]) + '</b>' }
     el.hp.style.width = Math.max(0, +f[5]) + '%'
     el.ar.style.width = Math.max(0, +f[6]) + '%'
+    // the moves: breath for sprinting, shown only while it is not full; red while he is blown
+    if (el.st && f[17] !== undefined) {
+      const st = +f[17], blown = f[18] === '1'
+      el.st.style.opacity = st < 0.995 ? 1 : 0
+      el.st.firstElementChild.style.width = Math.round(st * 100) + '%'
+      if (last.blown !== blown) { last.blown = blown; el.st.classList.toggle('blown', blown) }
+    }
     const inCar = f[7] === '1'
     if (last.inCar !== inCar) { last.inCar = inCar; el.br.style.display = inCar ? 'block' : 'none' }
     if (inCar) {

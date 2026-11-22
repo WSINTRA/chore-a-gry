@@ -921,6 +921,38 @@ mod tests {
         assert_eq!(s.player.moves.last_land, "rollout");
     }
 
+    /// Lists garden walls and hedges near the start, for scenarios: thin boxes 0.8-2 m high
+    /// with room to run at them. `cargo test -p chore_core --release moves_walls -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn moves_walls() {
+        let s = Sim::new(7);
+        // (distance from the start, middle, thickness, length, height, heading along it)
+        let mut found: Vec<(f32, f32, f32, f32, f32, f32, f32)> = vec![];
+        let mut take = |cx: f32, cz: f32, w: f32, l: f32, top: f32, along: f32| {
+            let h = top - ground_y(cx, cz);
+            let d = (cx + 72.0).hypot(cz - 16.0);
+            if w < 0.8 && l > 2.5 && (0.5..2.5).contains(&h) && d < 150.0 {
+                found.push((d, cx, cz, w, l, h, along));
+            }
+        };
+        for (_, c) in s.world.cells.iter() {
+            for b in &c.colliders {
+                let (sx, sz) = (b.max_x - b.min_x, b.max_z - b.min_z);
+                take((b.min_x + b.max_x) * 0.5, (b.min_z + b.max_z) * 0.5, sx.min(sz), sx.max(sz), b.h, if sx > sz { PI / 2.0 } else { 0.0 });
+            }
+            for o in &c.obbs {
+                let (dx, dz) = if o.hx > o.hz { (o.ax, o.az) } else { (-o.az, o.ax) };
+                take(o.cx, o.cz, o.hx.min(o.hz) * 2.0, o.hx.max(o.hz) * 2.0, o.h, dx.atan2(dz));
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        println!("{} walls", found.len());
+        for f in found.iter().take(30) {
+            println!("wall at ({:.1}, {:.1}) thick {:.2} long {:.1} high {:.2} runs along heading {:.3}", f.1, f.2, f.3, f.4, f.5, f.6);
+        }
+    }
+
     #[test]
     fn sprinting_runs_out_of_breath_and_gets_it_back() {
         let (x, z) = open_spot();

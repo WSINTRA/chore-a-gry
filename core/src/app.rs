@@ -364,6 +364,20 @@ impl App {
                 s.player.vy = g(2, 3.0);
                 s.knock_player(1.5);
             }
+            // MOVES: `rush <dist> <speed> [kind]`: a driverless car `dist` m in front of the player,
+            // coming straight at him at `speed` m/s (for dodging it)
+            "rush" => {
+                let (h, x, z, d, v) = (s.player.heading, s.player.x, s.player.z, g(0, 18.0), g(1, 12.0));
+                let id = s.spawn_car(sim::CarKind::Hatch, x + h.sin() * d, z + h.cos() * d, h + std::f32::consts::PI, 0x1f6a6a);
+                if let Some(i) = s.car_index(id) {
+                    let c = &mut s.cars[i];
+                    c.hb = false;
+                    // a touch of throttle keeps it coming (nobody is at the wheel to lift off)
+                    c.throttle = 0.25;
+                    c.vx = -h.sin() * v;
+                    c.vz = -h.cos() * v;
+                }
+            }
             "hp" => s.player.hp = g(0, 100.0),
             "cash" => s.player.cash = g(0, 0.0) as i64,
             "weapon" => s.player.weapon = (g(0, 0.0) as usize).min(3),

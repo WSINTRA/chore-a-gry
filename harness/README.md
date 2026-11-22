@@ -112,7 +112,7 @@ scenario file is its description.
 | Step | Meaning |
 | --- | --- |
 | `wait <s>` | wait in real seconds |
-| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x` |
+| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x q r c` (`q r c`: roll left, right, forward) |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
 | `fire <s>` / `click` | hold fire / one shot |
@@ -162,6 +162,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
 | `heat <1-5>` | raise the police heat level |
 | `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
+| `rush <dist> <speed>` | a driverless hatchback `dist` m in front of the player coming straight at him at `speed` m/s, a touch of throttle on (for dodging it; scenario `moves`) |
 | `hp <n>`, `cash <n>`, `weapon <0-3>` | set player values |
 | `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
 | `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
@@ -203,6 +204,19 @@ The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it i
 the stop it is standing at, `""` when it is not).
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
+
+The moveset on foot (`core/src/sim/moves.rs`, posed by `core/src/render/moves.rs`; scenario
+`moves`): `move` (`ground crouch air land roll rollout`, `""` in a vehicle, getting in, or a
+ragdoll), `stamina` (0..1, breath for sprinting) and `blown` (ran it out: a slower sprint until a
+third is back), `air_h` (feet above the ground under him), `jump_peak` (the last jump's highest
+point above where he took off), `land` (how the last landing went: `land rollout fall`), `on`
+(`ground built vehicle`: what he stands on), `dodge` (in the part of a roll that shots tend to
+miss), `roll_dist` (metres the last roll covered), `roll_side` (`left right forward`), `fov` (the
+follow camera's field of view as a multiple of the usual). Keys: Shift sprint (8.6 m/s for 5.5 s of
+breath, back in 3.2 s; walking pace is 4.2), Space jump (2.2 m standing, 2.9 m from a sprint; onto
+a wall, a shed or a car he jumps at, and along it; a drop of 7.5 m or more still ends in the
+ragdoll), Q / R / C roll left / right / forward (or a double tap of A or D; 3.4 m in 0.62 s, a fifth
+of the usual chance of being shot for the first 0.45 s). Left and right are the camera's.
 
 Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
 and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
@@ -349,7 +363,7 @@ Shared by both clients (`core/src/`):
 - `crowd.rs` - people at places: who stands, browses, queues, sits or kicks a ball where, by the part of the day (`place_spots`), and how they behave (`Sim::stay_update`); `bus.rs` - the 12 Circular
 - `town.rs` - the builders: houses, shops, flats, sheds, gardens, street furniture; `town/graph.rs` - each 80 m tile of the town on the road graph (ground, roads, junctions, bridges, plots, places, fields, the far stand-ins, the page's map); `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/water.rs` - cobles and the outfall; `town/rail.rs` - rails on the viaduct; `town/signs.rs` - name plates, fingerposts, town signs, bus stop flags; `town/far.rs` - shared bits of the low-detail stand-ins; `town/dress.rs` - where light comes from after dark (`Parts::lights`), trees at three levels of detail, hedge sprays
 - `tex.rs` - procedural textures and facade atlases
-- `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`
+- `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`; `sim/moves.rs` - the player on foot: sprint and breath, the high jump and what he can stand on (`footing`, `world::top_under`, `world::collide_circle_at`), rolls, the fall that ends in a ragdoll; `render/moves.rs` - his body for them, over `pose_human`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
 - `app.rs` - the frame loop, harness commands, snapshot, HUD and audio feeds; `js.rs` - the `window.hw` bridge
 - `story.rs`, `story/*.rs` - the story pipeline (parse, check, voice scripts, scenarios) and the director that plays `story/` scenes
