@@ -362,7 +362,7 @@ pub fn site_corners(p: &Place) -> [P; 4] {
 /// Country lanes: a loose, wandering mesh over everything that is not town, moor too rough, or sea.
 fn lanes(ctx: &mut Ctx, layout: &Layout) {
     const SP: f32 = 560.0;
-    let (i0, i1, j0, j1) = (-8, 1, -6, 5);
+    let (i0, i1, j0, j1) = (-14, 1, -11, 10);
     let point = |gi: i32, gj: i32| -> Option<P> {
         let h = hash(gi, gj, 301);
         let p = [gi as f32 * SP + ((h % 420) as f32 - 210.0), gj as f32 * SP + (((h >> 10) % 420) as f32 - 210.0)];

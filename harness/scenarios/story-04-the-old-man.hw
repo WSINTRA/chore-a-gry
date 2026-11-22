@@ -11,7 +11,9 @@ until story_n >= 1 60
 wait 0.5
 shot 02-arrive-objective
 story goto
-wait 1.2
+until story_mode == cut 10
+story seek 0
+wait 0.9
 shot 02-arrive-there
 until story_n >= 2 60
 # stage lesson (cut 3)

@@ -558,6 +558,18 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     if !town_class && c != Class::A {
         return;
     }
+    // the illuminations along the Front: a post every 24 m on the sea side and a line of
+    // coloured bulbs sagging between them (they glow a little by day, as the lamps do)
+    if n.name(e) == "The Front" {
+        for q in front_posts(n, e, x0, z0) {
+            let y = ground_y(q[0], q[1]);
+            g.p.col(0x2e4a3a).prism(&tr(q[0], y, q[1]), 0.08, 0.06, 6.9, 6, false);
+        }
+        for (q, y, hex) in front_bulbs(n, e, x0, z0) {
+            g.p.col(0x202020).cuboid(v3(q[0], y + 0.2, q[1]), v3(0.03, 0.3, 0.03));
+            g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.22, 0.28, 0.22));
+        }
+    }
     // lamps, parked cars and bins: one place every few metres along, decided by hash
     let mut k = 0;
     let mut s = ed.ta + 5.0;
@@ -1513,27 +1525,68 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
     }
 }
 
-/// The far map's stand-in for a landmark: the cooling towers and the gas holder as drums, a little
-/// lower and smaller than the real thing, so that it does not pop in at 320 m.
-fn place_far(g: &mut crate::meshgen::Geo, pl: &roads::layout::Place) {
-    // (only the tall works show far enough off to need one: the low buildings of the other places
-    // are lost among the houses' stand-ins at that distance, and a box that does not sit exactly
-    // inside its building shows through it close to)
+/// A speck of light for the far map's night: a small box at a point, `w` wide.
+fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
+    far::col(g, hex).cuboid(c, v3(w, w, w));
+}
+
+/// A box in a site's frame from (x0, z0) to (x1, z1), `h` high, set on the ground at its middle
+/// and a little inside the real thing.
+fn site_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32, f32), h: f32, hex: u32) {
+    let (mx, mz) = f.p((x0 + x1) * 0.5, (z0 + z1) * 0.5);
+    let gy = ground_y(mx, mz);
+    g.uv_fix = Some(pal_uv(hex));
+    g.cuboid_m(&f.mat((x0 + x1) * 0.5, gy + h * 0.5 - 0.6, (z0 + z1) * 0.5), v3((x1 - x0 - 1.2).max(0.4), h, (z1 - z0 - 1.2).max(0.4)), (1.0, 1.0, 1.0));
+}
+
+/// The far map's stand-in for a landmark. The cooling towers and the gas holder are drums a
+/// little lower and smaller than the real thing (`hard`: they show from kilometres off); the
+/// lower buildings are boxes that are drawn only where the real tile is not (`soft`), so that
+/// they are there from a distance and never show through the real thing close to. After dark the
+/// stack and the towers carry red warning lights (`lit`).
+fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
+    let f = F::facing(pl.x, pl.z, pl.face);
+    const STONE: u32 = 0x8a857a;
+    const BRICK: u32 = 0x8a5a48;
+    const SLATE: u32 = 0x4a4e55;
     match pl.kind.as_str() {
         "power" => {
             for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
-                far::col(g, 0xb8b4aa).prism(&tr(x, ground_y(x, z), z), 9.0, 7.0, 34.0, 10, false);
+                let gy = ground_y(x, z);
+                far::col(&mut out.hard, 0xb8b4aa).prism(&tr(x, gy, z), 9.0, 7.0, 34.0, 10, false);
+                for a in [0.0f32, 2.1, 4.2] {
+                    speck(&mut out.lit, 0xff2a10, v3(x + 11.2 * a.cos(), gy + 38.3, z + 11.2 * a.sin()), 0.7);
+                }
+            }
+            let (x, z) = (pl.x + 18.0, pl.z + 16.0);
+            let gy = ground_y(x, z);
+            for y in [30.0, 55.4] {
+                speck(&mut out.lit, 0xff2a10, v3(x, gy + y, z), if y > 50.0 { 1.2 } else { 0.9 });
             }
         }
         "gasworks" => {
             let (x, z) = (pl.x - 6.0, pl.z - 4.0);
-            far::col(g, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
+            far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
         }
+        "church" => {
+            site_box(&mut out.soft, &f, (-8.0, -2.0, 16.0, 10.0), 11.0, STONE);
+            site_box(&mut out.soft, &f, (16.0, 0.5, 22.0, 7.5), 8.0, STONE);
+            site_box(&mut out.soft, &f, (-14.0, 1.0, -8.0, 7.0), 19.0, STONE);
+        }
+        "market" => site_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, BRICK),
+        "postoffice" | "chippy" => {
+            site_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, BRICK);
+            site_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, BRICK);
+        }
+        "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
+        "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
+        "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
         _ => {}
     }
 }
 
-/// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs.
+/// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs,
+/// and after dark its lit windows and street lamps as specks.
 pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     let n = roads::net();
     let (x0, z0) = (road_x(ci), road_z(cj));
@@ -1552,7 +1605,7 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),
             PlotKind::Flats => (24.0, 18.0, 8.0, 30.0, 0x9a9890, 0x55524c),
             PlotKind::Place => {
-                place_far(&mut out.hard, &n.layout.places[p.place as usize]);
+                place_far(&mut out, &n.layout.places[p.place as usize]);
                 continue;
             }
         };
@@ -1564,6 +1617,69 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         g.cuboid_m(&f.mat(w * 0.5, gy + h * 0.5 - 0.5, d * 0.5), v3(w - 1.0, h, d - 1.0), (1.0, 1.0, 1.0));
         g.uv_fix = Some(pal_uv(roof));
         g.cuboid_m(&f.mat(w * 0.5, gy + h + 0.4, d * 0.5), v3(w - 0.6, 1.6, d * 0.55), (1.0, 1.0, 1.0));
+        // lit windows, on the front of the box (which is half a metre behind the real front, so
+        // the specks are inside the real house once it is there): one in three or so, by hash;
+        // a shop's whole window, the works' floodlights over their doors
+        let (per, rows, glow): (f32, &[f32], u32) = match p.kind {
+            PlotKind::Terrace | PlotKind::Cottage | PlotKind::Guest => (4.8, &[1.6, 4.3], 0x7a6040),
+            PlotKind::Semi | PlotKind::Detached | PlotKind::Row => (6.0, &[1.5, 4.1], 0x7a6040),
+            PlotKind::Shop => (6.0, &[1.6], 0x8a7a5a),
+            PlotKind::Flats => (4.0, &[4.5, 9.0, 13.5, 18.0, 22.5, 27.0], 0x6a6050),
+            PlotKind::Shed => (12.0, &[6.4], 0xc08040),
+            _ => (0.0, &[], 0),
+        };
+        if per > 0.0 {
+            let k = ((w / per).round() as usize).max(1);
+            for (r, y) in rows.iter().enumerate() {
+                for b in 0..k {
+                    let hsh = hash(i as i32, (r * 16 + b) as i32, 611);
+                    if hsh % 100 >= if p.kind == PlotKind::Shed { 90 } else { 38 } {
+                        continue;
+                    }
+                    let x = (b as f32 + 0.5) * per;
+                    let tint = if hsh % 7 == 0 { 0x4a5a7a } else { glow };
+                    let m = f.mat(x, gy + y - 0.5, 0.48);
+                    let ww = if p.kind == PlotKind::Shop { 2.6 } else { 0.9 };
+                    out.lit.uv_fix = Some(pal_uv(tint));
+                    out.lit.cuboid_m(&m, v3(ww, 0.8, 0.05), (1.0, 1.0, 1.0));
+                }
+            }
+        }
+    }
+    // the street lamps, where the tile puts them (`edge_surface`: every fifth place of six metres
+    // along a town road, sides in turn), and coloured bulbs strung along the Front
+    for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
+        let ed = &n.edges[e as usize];
+        let c = ed.class;
+        let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace | Class::Dual);
+        if !town_class && c != Class::A {
+            continue;
+        }
+        let (half, verge) = (c.half(), c.verge());
+        let (mut k, mut s) = (0, ed.ta + 5.0);
+        while s < ed.len - ed.tb - 5.0 {
+            let (p, d) = ed.at(s);
+            k += 1;
+            s += 6.0;
+            if !inside(x0, z0, p) || k % 5 != 0 || !(in_town(n, p) || c == Class::Dual) {
+                continue;
+            }
+            let side = if (k / 5) % 2 == 0 { 1.0 } else { -1.0 };
+            let o = if c == Class::Dual { half + 1.2 } else { half + verge + 0.5 };
+            let q = add(p, mul(left(d), side * o));
+            let gy = ground_y(q[0], q[1]);
+            speck(&mut out.lit_soft, 0xffb45a, v3(q[0], gy + 7.93, q[1]), 1.1);
+            // and the pool of sodium light it throws on the road (seen from afar, the streets
+            // are lines of orange)
+            let r = 6.5;
+            out.lit_soft.uv_fix = Some(pal_uv(0x3a1c06));
+            out.lit_soft.quad_n([v3(p[0] - r, gy + 0.05, p[1] + r), v3(p[0] + r, gy + 0.05, p[1] + r), v3(p[0] + r, gy + 0.05, p[1] - r), v3(p[0] - r, gy + 0.05, p[1] - r)], [(0.0, 0.0); 4], [Vector3::y(); 4]);
+        }
+        if n.name(e) == "The Front" {
+            for (q, y, hex) in front_bulbs(n, e, x0, z0) {
+                speck(&mut out.lit_soft, hex, v3(q[0], y, q[1]), 0.4);
+            }
+        }
     }
     // woods
     let lay = &n.layout;
@@ -1576,6 +1692,56 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             far::blob(&mut out.soft, p[0], p[1], 10.0 + (h % 5) as f32, land == Land::Pines, h % 3);
         }
     });
+    out
+}
+
+/// The illuminations along the Front: coloured bulbs on a line strung from post to post on the
+/// sea side, sagging between them. Each is (where, its height, its colour); the posts are every
+/// 24 m, the bulbs a metre and a half apart. The same for the real tile and the far map.
+fn front_bulbs(n: &Net, e: u32, x0: f32, z0: f32) -> Vec<(P, f32, u32)> {
+    const COLS: [u32; 5] = [0xff3020, 0x30ff40, 0x3060ff, 0xffd020, 0xff40c0];
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let o = c.half() + c.verge() + c.pavement() - 0.4;
+    let mut out = vec![];
+    let (s0, s1) = (ed.ta + 2.0, ed.len - ed.tb - 2.0);
+    let mut s = s0;
+    let mut k = 0usize;
+    while s < s1 {
+        let (p, d) = ed.at(s);
+        let l = left(d);
+        // the sea is east: the side whose normal points that way
+        let side = if l[0] > 0.0 { 1.0 } else { -1.0 };
+        let q = add(p, mul(l, side * o));
+        let t = ((s - s0) % 24.0) / 24.0;
+        let sag = 1.4 * 4.0 * t * (1.0 - t);
+        if inside(x0, z0, q) {
+            out.push((q, ground_y(q[0], q[1]) + 6.6 - sag, COLS[k % 5]));
+        }
+        s += 1.5;
+        k += 1;
+    }
+    out
+}
+
+/// The posts of the illuminations along the Front (every 24 m on the sea side), for the tile.
+fn front_posts(n: &Net, e: u32, x0: f32, z0: f32) -> Vec<P> {
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let o = c.half() + c.verge() + c.pavement() - 0.4;
+    let (s0, s1) = (ed.ta + 2.0, ed.len - ed.tb - 2.0);
+    let mut out = vec![];
+    let mut s = s0;
+    while s < s1 {
+        let (p, d) = ed.at(s);
+        let l = left(d);
+        let side = if l[0] > 0.0 { 1.0 } else { -1.0 };
+        let q = add(p, mul(l, side * o));
+        if inside(x0, z0, q) {
+            out.push(q);
+        }
+        s += 24.0;
+    }
     out
 }
 

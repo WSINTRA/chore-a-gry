@@ -26,12 +26,14 @@ until story_n >= 1 60
 wait 0.5
 shot 02-tostop-objective
 story goto
-wait 1.2
+until story_mode == cut 10
+story seek 0
+wait 0.9
 shot 02-tostop-there
 until story_n >= 2 60
 # stage bus (cut 3)
 until story_mode == cut 10
-story seek 1.20
+story seek 0.20
 wait 0.9
 shot 03-bus-bus-01-medium-ladjo
 story seek 7.40
