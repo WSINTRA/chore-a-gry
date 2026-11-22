@@ -400,6 +400,12 @@ pub fn check(story: &Story) -> Report {
             if !GESTURES.contains(&p.gesture.as_str()) {
                 c.err(f, p.line, format!("unknown gesture \"{}\" ({})", p.gesture, GESTURES.join(" ")));
             }
+            if !HANDS.contains(&p.hand.as_str()) {
+                c.err(f, p.line, format!("unknown hand pose \"{}\" ({})", p.hand, HANDS.join(" ")));
+            }
+            if EXPRESSIONS.contains(&p.mark.as_str()) || EXPRESSIONS.contains(&p.cast.as_str()) {
+                c.err(f, p.line, format!("\"{}\" is the name of an expression: `face` could not tell it from one", p.mark));
+            }
             c.face(sc, p.line, &p.face);
             if let Some(v) = &p.on {
                 if p.cast != "ladjo" {
@@ -429,6 +435,12 @@ pub fn check(story: &Story) -> Report {
                         }
                         if !l.key.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
                             c.err(f, l.line, format!("line key \"{}\": letters, digits, - and _ only (it is part of a file name)", l.key));
+                        }
+                        if let Some(e) = l.expr.as_ref().filter(|e| !EXPRESSIONS.contains(&e.as_str())) {
+                            c.err(f, l.line, format!("unknown expression \"{}\" ({})", e, EXPRESSIONS.join(" ")));
+                        }
+                        if let Some(g) = l.gesture.as_ref().filter(|g| !GESTURES.contains(&g.as_str())) {
+                            c.err(f, l.line, format!("unknown gesture \"{}\" ({})", g, GESTURES.join(" ")));
                         }
                         match story.cast(&l.speaker) {
                             None => c.err(f, l.line, format!("unknown speaker \"{}\" (story/cast.txt)", l.speaker)),
@@ -501,6 +513,22 @@ pub fn check(story: &Story) -> Report {
                         c.face(sc, e.line, face);
                     }
                     Ev::Pose { cast, .. } => c.placed(sc, e.line, cast),
+                    Ev::Expr { cast, .. } => c.placed(sc, e.line, cast),
+                    Ev::Hand { cast, pose, side } => {
+                        c.placed(sc, e.line, cast);
+                        if !HANDS.contains(&pose.as_str()) {
+                            c.err(f, e.line, format!("unknown hand pose \"{}\" ({})", pose, HANDS.join(" ")));
+                        }
+                        if hand_sides(side).is_none() {
+                            c.err(f, e.line, format!("a hand line ends with left, right or nothing, not \"{}\"", side));
+                        }
+                    }
+                    Ev::Look { cast, at } => {
+                        c.placed(sc, e.line, cast);
+                        if at != "auto" && at != "ahead" {
+                            c.subject(sc, e.line, at);
+                        }
+                    }
                     Ev::Gesture { cast, gesture } => {
                         c.placed(sc, e.line, cast);
                         if !GESTURES.contains(&gesture.as_str()) {

@@ -99,6 +99,23 @@ struct Actor {
     face: Face,
     pose: Pose,
     gesture: u8,
+    /// Seconds since the gesture was asked for (a nod plays once from then).
+    gesture_t: f32,
+    /// The gesture they go back to when a line's own gesture is done (`cast`, timeline).
+    base: u8,
+    /// The gesture is a line's, held while they say it.
+    line_g: bool,
+    /// Expression (`data::EXPRESSIONS`) and hand poses (`data::HANDS`, left and right).
+    expr: u8,
+    hands: [u8; 2],
+    /// Whom or what they look at when the scene says (`look`); otherwise whoever is speaking.
+    look: Option<String>,
+}
+
+impl Actor {
+    fn new(cast: &str, id: u32, to: (f32, f32), face: Face) -> Actor {
+        Actor { cast: cast.into(), id, to, speed: 1.45, face, pose: Pose::Stand, gesture: 0, gesture_t: 0.0, base: 0, line_g: false, expr: 0, hands: [0; 2], look: None }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -155,6 +172,10 @@ struct Run {
     phase: Phase,
     marks: BTreeMap<String, (f32, f32, f32)>,
     actors: Vec<Actor>,
+    /// Ladjo's own performance (he is the player: only the acting fields are used).
+    ladjo: Actor,
+    /// Who spoke last, other than Ladjo: whom he answers.
+    spoke: Option<String>,
     vehicles: Vec<(String, u32)>,
     props: Vec<u32>,
     goto: Option<usize>,
@@ -193,11 +214,16 @@ pub struct Director {
     /// Problems running the story (a place that is not there ...): shown in the snapshot.
     pub errors: Vec<String>,
     time: f32,
+    /// How loud the take that is playing is just now, 0..1 as the page measures it; below zero
+    /// when none is playing (the mouth then follows the words of the line).
+    pub voice_level: f32,
+    /// A scene has set Ladjo's performance (it is cleared when the scene is over).
+    acted: bool,
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false }
     }
 }
 
@@ -224,6 +250,12 @@ pub const GAME_FOV: f32 = 58.0 * PI / 180.0;
 
 fn gesture_code(g: &str) -> u8 {
     GESTURES.iter().position(|x| *x == g).unwrap_or(0) as u8
+}
+fn expr_code(e: &str) -> u8 {
+    EXPRESSIONS.iter().position(|x| *x == e).unwrap_or(0) as u8
+}
+fn hand_code(h: &str) -> u8 {
+    HANDS.iter().position(|x| *x == h).unwrap_or(0) as u8
 }
 
 /// How long a line stays up when there is no recording: reading speed with a floor and a ceiling.
@@ -308,7 +340,7 @@ impl Director {
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], vehicles: vec![], props: vec![], goto: None };
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None };
         for v in &sc.vehicles {
             let Some(&(x, z, h)) = run.marks.get(&v.mark) else { continue };
             use CarKind::*;
@@ -359,6 +391,11 @@ impl Director {
         for p in &sc.cast {
             let Some(&(x, z, h)) = run.marks.get(&p.mark) else { continue };
             if p.cast == "ladjo" {
+                run.ladjo.pose = p.pose;
+                run.ladjo.gesture = gesture_code(&p.gesture);
+                run.ladjo.base = run.ladjo.gesture;
+                run.ladjo.expr = expr_code(&p.expr);
+                run.ladjo.hands = [hand_code(&p.hand); 2];
                 if let Some(vid) = p.on.as_ref().and_then(|v| run.vehicles.iter().find(|q| &q.0 == v)).map(|q| q.1) {
                     if let Some(c) = sim.cars.iter().find(|c| c.id == vid) {
                         let (cx, cz, ph) = (c.x, c.z, sim.player.heading);
@@ -384,13 +421,10 @@ impl Director {
             hm.actor = true;
             hm.heading = hd;
             hm.y = ground_y(x, z);
-            hm.pose = match p.pose {
-                Pose::Stand => 0,
-                Pose::Sit => 1,
-                Pose::Lean => 2,
-            };
+            hm.pose = p.pose.code();
             hm.gesture = gesture_code(&p.gesture);
-            run.actors.push(Actor { cast: p.cast.clone(), id: hm.id, to: (x, z), speed: 1.45, face: p.face.clone(), pose: p.pose, gesture: gesture_code(&p.gesture) });
+            // (a held gesture is already taken up when the scene opens)
+            run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, hm.id, (x, z), p.face.clone()) });
         }
         if let Some(m) = &sc.music {
             self.music(m);
@@ -660,6 +694,10 @@ impl Director {
                     self.start(sim, &id, true);
                 }
             }
+            // (once, when a scene has ended: the harness's `act` may set it otherwise)
+            if std::mem::take(&mut self.acted) {
+                sim.player.perf = Default::default();
+            }
             self.camera = None;
             self.control = false;
             self.labels.retain_mut(|l| {
@@ -685,6 +723,11 @@ impl Director {
             }
         }
         self.move_actors(sim, dt);
+        // (a cut scene held at a time by the harness holds its gestures there too)
+        if !matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(c)) if c.paused) {
+            self.gesture_clock(dt);
+        }
+        self.perform(sim);
         self.labels.retain_mut(|l| {
             l.t -= dt;
             l.t > 0.0
@@ -875,6 +918,7 @@ impl Director {
                     t.t = 0.0;
                     t.dur = line_secs(&l.text);
                     t.line = Some((l.speaker.clone(), l.key.clone()));
+                    self.line_acts(l);
                     t.choosing = None;
                     self.out.push(Out::Voice(sc.take_id(&l.key)));
                     return true;
@@ -1041,7 +1085,7 @@ impl Director {
                     if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
                         if cast == "ladjo" {
                             run.actors.retain(|a| a.cast != "ladjo");
-                            run.actors.push(Actor { cast: "ladjo".into(), id: 0, to: (x, z), speed: *speed, face: Face::Place, pose: Pose::Stand, gesture: 0 });
+                            run.actors.push(Actor { speed: *speed, ..Actor::new("ladjo", 0, (x, z), Face::Place) });
                         } else if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                             a.to = (x, z);
                             a.speed = *speed;
@@ -1060,13 +1104,35 @@ impl Director {
                     }
                 }
                 Ev::Pose { cast, pose } => {
-                    if let Some(a) = self.run.as_mut().and_then(|r| r.actors.iter_mut().find(|a| &a.cast == cast)) {
+                    if let Some(a) = self.act_mut(cast) {
                         a.pose = *pose;
                     }
                 }
                 Ev::Gesture { cast, gesture } => {
-                    if let Some(a) = self.run.as_mut().and_then(|r| r.actors.iter_mut().find(|a| &a.cast == cast)) {
+                    if let Some(a) = self.act_mut(cast) {
                         a.gesture = gesture_code(gesture);
+                        a.base = a.gesture;
+                        a.line_g = false;
+                        a.gesture_t = 0.0;
+                    }
+                }
+                Ev::Expr { cast, expr } => {
+                    if let Some(a) = self.act_mut(cast) {
+                        a.expr = expr_code(expr);
+                    }
+                }
+                Ev::Hand { cast, pose, side } => {
+                    if let (Some(a), Some(sides)) = (self.act_mut(cast), hand_sides(side)) {
+                        for k in 0..2 {
+                            if sides[k] {
+                                a.hands[k] = hand_code(pose);
+                            }
+                        }
+                    }
+                }
+                Ev::Look { cast, at } => {
+                    if let Some(a) = self.act_mut(cast) {
+                        a.look = (at != "auto").then(|| at.clone());
                     }
                 }
                 Ev::Line { key } => {
@@ -1080,6 +1146,7 @@ impl Director {
                             }
                         }
                         c.line = Some((l.speaker.clone(), key.clone(), e.t + line_secs(&l.text)));
+                        self.line_acts(l);
                         if live {
                             self.out.push(Out::Voice(sc.take_id(key)));
                         }
@@ -1174,6 +1241,164 @@ impl Director {
             self.move_actors(sim, d);
             left -= d;
         }
+        self.gesture_clock(secs);
+    }
+
+    // ------------------------------------------------------------------ performance
+
+    /// One of the scene's people by name, Ladjo among them, to change how they act.
+    fn act_mut(&mut self, cast: &str) -> Option<&mut Actor> {
+        let run = self.run.as_mut()?;
+        if cast == "ladjo" {
+            return Some(&mut run.ladjo);
+        }
+        run.actors.iter_mut().find(|a| a.cast == cast)
+    }
+
+    /// What a line of dialogue asks of its speaker (`say ... face <expression> gesture <g>`),
+    /// and who it is that the others now answer.
+    fn line_acts(&mut self, l: &Line) {
+        let (expr, gesture) = (l.expr.as_deref().map(expr_code), l.gesture.as_deref().map(gesture_code));
+        if let Some(a) = self.act_mut(&l.speaker) {
+            if let Some(e) = expr {
+                a.expr = e;
+            }
+            if let Some(g) = gesture {
+                a.gesture = g;
+                a.line_g = true;
+                a.gesture_t = 0.0;
+            }
+        }
+        if l.speaker != "ladjo" && l.speaker != "narrator" {
+            if let Some(run) = self.run.as_mut() {
+                run.spoke = Some(l.speaker.clone());
+            }
+        }
+    }
+
+    /// The gestures' clocks; a line's gesture lets go once the line is said (and a nod or a
+    /// shrug has played out), back to the gesture the scene gave them.
+    fn gesture_clock(&mut self, dt: f32) {
+        let speaker = self.speaking().map(|(l, _)| l.speaker.clone());
+        if let Some(run) = self.run.as_mut() {
+            for a in run.actors.iter_mut().chain(std::iter::once(&mut run.ladjo)) {
+                a.gesture_t += dt;
+                if a.line_g && speaker.as_deref() != Some(a.cast.as_str()) && crate::gesture::once(a.gesture).is_none_or(|d| a.gesture_t > d) {
+                    a.line_g = false;
+                    if a.gesture != a.base {
+                        a.gesture = a.base;
+                        a.gesture_t = 0.0;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Who is speaking: (speaker, the line, seconds into it).
+    fn speaking(&self) -> Option<(&'static Line, f32)> {
+        let run = self.run.as_ref()?;
+        let sc = &story().scenes[run.sc];
+        match &run.phase {
+            Phase::Talk(t) => {
+                let (_, key) = t.line.as_ref()?;
+                Some((sc.line_by_key(key)?, t.t))
+            }
+            Phase::Cut(c) => {
+                let (_, key, until) = c.line.as_ref()?;
+                if c.t >= *until {
+                    return None;
+                }
+                let from = sc.cuts[c.cut].events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
+                Some((sc.line_by_key(key)?, c.t - from))
+            }
+            _ => None,
+        }
+    }
+
+    /// Where somebody's eyes are, for the others to look at.
+    fn eyes(&self, sim: &Sim, cast: &str) -> Option<[f32; 3]> {
+        if cast == "ladjo" {
+            if let Some(i) = sim.player_car() {
+                let c = &sim.cars[i];
+                let s = crate::sim::seat_local(c.kind);
+                let (x, z) = c.local(s.0, s.1);
+                return Some([x, crate::world::road_y(c.x, c.z, c.upper) + s.2 + 0.74, z]);
+            }
+            return Some([sim.player.x, sim.player.y + 1.66, sim.player.z]);
+        }
+        let run = self.run.as_ref()?;
+        if let Some(a) = run.actors.iter().find(|a| a.cast == cast) {
+            let h = sim.humans.iter().find(|h| h.id == a.id)?;
+            let up = match crate::gesture::seat(if h.speed > 0.1 { 0 } else { a.pose.code() }) {
+                Some(s) => s.0 + 0.74,
+                None => 1.62,
+            };
+            return Some([h.x, h.y + up, h.z]);
+        }
+        // a vehicle or a mark: something at about chest height there
+        self.subject(sim, cast).map(|(x, z, _, up)| [x, ground_y(x, z) + up, z])
+    }
+
+    /// Every frame: where each of the scene's people looks, their expression, their mouth if
+    /// they are speaking, their hands. (How it is drawn: `face.rs`, `gesture.rs`.)
+    fn perform(&mut self, sim: &mut Sim) {
+        let Some(run) = self.run.as_ref() else { return };
+        let speak = self.speaking().filter(|(l, _)| l.speaker != "narrator");
+        let speaker = speak.map(|(l, _)| l.speaker.as_str());
+        let directed = self.control;
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let mouth = |cast: &str| match speak {
+            Some((l, t)) if l.speaker == cast => {
+                if self.voice_level >= 0.0 {
+                    crate::face::loudness(self.voice_level, self.time)
+                } else {
+                    crate::face::rhythm(&l.text, t, line_secs(&l.text))
+                }
+            }
+            _ => (0.0, 0.0),
+        };
+        // whom Ladjo is with: the last to speak, or whoever is nearest
+        let near = run.actors.iter().filter(|a| a.id != 0).filter_map(|a| sim.humans.iter().find(|h| h.id == a.id).map(|h| ((h.x - px).hypot(h.z - pz), a.cast.as_str()))).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, c)| c);
+        let company = run.spoke.as_deref().filter(|s| run.actors.iter().any(|a| &a.cast == s)).or(near);
+        let look = |a: &Actor| -> Option<[f32; 3]> {
+            let who = match (&a.look, speaker) {
+                (Some(at), _) if at == "ahead" => return None,
+                (Some(at), _) => at.as_str(),
+                (None, Some(s)) if s != a.cast => s,
+                // the speaker looks at whom he is speaking to; with nobody speaking they
+                // look at Ladjo when he is by, and he at them when the scene has him
+                (None, _) if a.cast != "ladjo" => "ladjo",
+                (None, Some(_)) => company?,
+                (None, None) if directed => company?,
+                _ => return None,
+            };
+            let at = self.eyes(sim, who)?;
+            let me = self.eyes(sim, &a.cast)?;
+            ((at[0] - me[0]).hypot(at[2] - me[2]) < 12.0).then_some(at)
+        };
+        let mut out: Vec<(u32, crate::gesture::Perform)> = Vec::new();
+        for a in run.actors.iter().filter(|a| a.id != 0).chain(std::iter::once(&run.ladjo)) {
+            let (talk, wide) = mouth(&a.cast);
+            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+        }
+        for (id, mut p) in out {
+            if id == 0 {
+                // his body is the player's except while the scene has him
+                if !directed {
+                    p.gesture = 0;
+                    p.pose = 0;
+                    p.hands = [0; 2];
+                }
+                sim.player.perf = p;
+                self.acted = true;
+            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
+                if h.speed > 0.0 {
+                    p.gesture = 0;
+                    p.pose = 0;
+                }
+                h.perf = p;
+            }
+        }
     }
 
     fn fast_forward_actors(&mut self, sim: &mut Sim) {
@@ -1230,15 +1455,7 @@ impl Director {
                 h.heading = nh;
                 h.speed = speed;
                 h.phase += speed * dt * gait_rate(speed.max(0.01));
-                h.pose = if speed > 0.0 {
-                    0
-                } else {
-                    match a.pose {
-                        Pose::Stand => 0,
-                        Pose::Sit => 1,
-                        Pose::Lean => 2,
-                    }
-                };
+                h.pose = if speed > 0.0 { 0 } else { a.pose.code() };
                 h.gesture = if speed > 0.0 { 0 } else { a.gesture };
                 h.panic = 0.0;
             }
@@ -1258,7 +1475,7 @@ impl Director {
             return Some((sim.player.x, sim.player.z, sim.player.heading, 1.0));
         }
         if let Some((x, z, h)) = self.actor_pos(sim, id) {
-            let sat = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| a.cast == id)).is_some_and(|a| a.pose == Pose::Sit);
+            let sat = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| a.cast == id)).is_some_and(|a| a.pose.sat());
             return Some((x, z, h, if sat { 0.75 } else { 1.0 }));
         }
         if let Some(vid) = self.vehicle(id) {

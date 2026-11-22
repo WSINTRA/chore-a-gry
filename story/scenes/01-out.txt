@@ -30,7 +30,7 @@ mark corner   shops   front -14   0
 mark copmark  shops   front -10   1.2
 mark home     green   centre -16 -10
 
-cast constable at copmark face corner gesture fold
+cast constable at copmark face corner gesture fold face wary
 
 # ------------------------------------------------------------------ stages
 
@@ -58,7 +58,7 @@ done flag out.home; flag cob.gone
 dialogue opening
   say n1 narrator "Gypsies and Travellers have a history as long as anybody's. Round here, most folk only know the bit in the paper." note "plain, unhurried; not a lecture"
   say n2 narrator "This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own." note "a fact, not a complaint"
-  say l1 ladjo "Nobody, then." note "to himself; dry, not sorry for himself"
+  say l1 ladjo "Nobody, then." note "to himself; dry, not sorry for himself" face wary
   say n3 narrator "Nobody came. He hadn't expected them to." note "let it sit"
 
 cut release
@@ -72,6 +72,7 @@ cut release
   15   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
   15.5 move ladjo to kerb stroll
   18.6 line l1
+  19.8 gesture ladjo tab
   21   shot 6 xwide on ladjo angle 160 height 7 lens 24 rise 3
   21.4 line n3
   25   fade out 2
@@ -95,17 +96,17 @@ cut bus
 # ------------------------------------------------------------------ stop and search
 
 dialogue search
-  say c1 constable "Hang on, pal. Where are you off to?" note "bored, not friendly"
-  say l2 ladjo "Home." note "flat"
-  say c2 constable "Home being?"
-  say l3 ladjo "The Green. Same as the last time you asked."
-  say c3 constable "Turn your pockets out for me."
+  say c1 constable "Hang on, pal. Where are you off to?" note "bored, not friendly" gesture point
+  say l2 ladjo "Home." note "flat" face wary gesture pockets
+  say c2 constable "Home being?" gesture fold
+  say l3 ladjo "The Green. Same as the last time you asked." gesture nod
+  say c3 constable "Turn your pockets out for me." face angry gesture point
   choose turnout
     option pockets "Turn your pockets out"
     option why "Ask him what for" then standing muskra -1; clock 0.5
-  say l4 ladjo "Discharge papers. Bus ticket. Fourteen pound." if search.pockets note "laying each thing down, slowly"
-  say c4 constable "Right. Keep your nose clean." if search.pockets
-  say l5 ladjo "What for?" if search.why note "quiet; he knows the answer"
-  say c5 constable "Because I'm asking. Arms out." if search.why
-  say c6 constable "Go on, then."
+  say l4 ladjo "Discharge papers. Bus ticket. Fourteen pound." if search.pockets note "laying each thing down, slowly" gesture search
+  say c4 constable "Right. Keep your nose clean." if search.pockets face wary gesture fold
+  say l5 ladjo "What for?" if search.why note "quiet; he knows the answer" face angry
+  say c5 constable "Because I'm asking. Arms out." if search.why gesture explain
+  say c6 constable "Go on, then." face neutral gesture fold
   say n5 narrator "Three hours out. It was the first time that day. It wasn't the last." note "no comment needed"
