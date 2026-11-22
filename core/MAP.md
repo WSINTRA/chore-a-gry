@@ -205,3 +205,96 @@ jobs at places, and the bus, whose route is a list of junctions in one function
 (`bus::route`). The parts that go by block or by line number, and will need a new source, are
 `crowd::spots`, `signs::cell_signs`, `signs::street`, `signs::fingerpost_arms`,
 `signs::town_sign_at`, `world::street_at` and the `streets.txt` numbering itself.
+
+## The road network (the town off the lattice: `?roads=new`)
+
+Everything above describes the town on its 80 m lattice, which is still what the game builds by
+default. `core/map/network.txt` is a second design of the same town in which roads go where they
+are drawn: A-roads in long curves with roundabouts, a dual-carriageway bypass with slip roads,
+old main roads that bend and meet at angles, terraces in small grids each at its own angle,
+council estates of loops and banjos, private closes, a beck that meanders, a coast that curves.
+`core/src/roads.rs` and `core/src/roads/*.rs` turn it into a graph (junctions and curved edges
+with a class each), `core/src/town/graph.rs` builds the world on it tile by tile, and
+`core/src/sim/graph.rs` runs traffic and people on it. Open the game with `?roads=new` (harness:
+`--roads new`, or any scenario named `new-*`) to see it; native tools and tests take
+`CAG_ROADS=new` in the environment.
+
+    CAG_SLOT=<yours> harness/roads-picture.sh      # the map as PNGs -> harness/out/roads/
+    cargo test -p chore_core --release roads::                       # the graph's own tests
+    CAG_ROADS=new cargo test -p chore_core --release graph_          # the town built on it
+
+Look at `harness/out/roads/town.png` (and `overview.png`, `close-*.png` at 2 px to the metre)
+after every change to the file: the picture is how the layout is judged.
+
+### `network.txt`
+
+Coordinates are metres, `x,z` with x east and z south (the game's own). One thing per line; a
+line that starts with white space continues the one before; `#` starts a comment.
+
+| Line | Meaning |
+| --- | --- |
+| `road <class> "<name>" [oneway] [straight] : x,z x,z ...` | a road as a smooth curve through the points (`straight`: a polyline). Classes: `dual a main street estate terrace alley lane track path` (widths, pavements, speeds and parking are `roads::Class`) |
+| `junction roundabout\|mini\|signals x,z [radius]` | the kind of the junction nearest the point (others are plain give-ways) |
+| `bridge x,z` | the roads that cross here do not meet |
+| `water <width> "<name>" : points` | a beck; 6 m and wider stops generated streets |
+| `rail "<name>" : points` | railway: nothing generated crosses it; authored roads cross on the level |
+| `coast : points` | the shore, north to south |
+| `district <pattern> "<name>" [key=value ...] : outline` | local streets are generated inside the outline. Draw it along the roads that bound it |
+| `area <kind> "<name>" : outline` | open space or one big site, no streets or plots: `park green field pasture fair docks quay prison basin` |
+| `place <kind> "<name>" x,z` | a landmark. Kinds with a builder (`church market pub school ...` as in `landmarks.txt`, and `supermarket power gasworks warehouse station`) take a 64 m site beside the nearest authored road; `farm camp mast trig hide ...` stand at the point |
+
+Roads need no junction list: wherever two cross, or one ends on another (within 9 m), there is
+a junction, and junctions within 13 m of each other are one. End a road exactly on a point of
+another's list to be sure of it. A stretch under 14 m that leads nowhere is dropped as an
+overshoot. `cargo test roads::` fails with the place if roads cross without meeting, a bend is
+tighter than its class allows (`Class::min_radius`), a named place has no road, or the network
+is in more than one piece.
+
+District patterns (`roads/patterns.rs`), all seeded by the district's name so the result is the
+same every time:
+
+| Pattern | What it lays out | Options |
+| --- | --- | --- |
+| `terraces` | streets 47 m apart with a back alley between each pair, cross streets every 100-140 m, at `angle` degrees | `angle row block margin` |
+| `centre` `works` `front` `avenues` | the same grid, wider and without alleys: shopping streets, yard roads, the streets between the coast road and the front, straight estate avenues | `angle row block margin` |
+| `estate` | loop roads that follow the outline two plot-depths in and from each other, short links between them, a few ways in, and culs-de-sac with turning heads into whatever is left | `first spacing rings gates infill` |
+| `closes` | one way in, a wandering spine, closes branching to turning heads | `gate` |
+| `towers` | one access loop | `first` |
+| `village` | nothing: a village is its authored lanes and the cottages along them | |
+
+Beyond the districts, lanes are a loose mesh between jittered points 560 m apart (`layout::lanes`),
+cut where they would enter a district, cross the railway or the bypass; each farm gets a track
+to the nearest road. Street names come from `streets.txt` (those ending as that kind of street
+does), then from word lists.
+
+Plots are laid along both sides of every edge by its district's kind (`layout::plots`): terraced
+houses, pairs of semis, shops on main roads and in the centre, guest houses on the front, works
+units, flats; anything that would stand in a road, water, an open space or another plot is left
+out, so houses follow the curve of their street and stop for junctions.
+
+### How the world is built on it
+
+- **Ground** (`roads/ground.rs`): the plan's heights (`height.txt`, moved with the coast) with
+  the becks cut in, graded level across every road and for a few metres beyond, on a 4 m lattice.
+  `world::ground_y`, `terrain` and `surface_y` answer from it when the graph is on.
+- **Tiles** (`town/graph.rs`): 80 m tiles are still the unit of streaming, but only as buckets.
+  A tile draws the ground in it, the stretches of road and the junctions whose middle is in it
+  (carriageway, kerbs, pavements, verges, centre lines, give-way lines, zebras, bus stops,
+  roundabout islands, turning heads, lamps every 30 m, parked cars), the buildings of the plots
+  and sites whose middle is in it, the open spaces' railings and trees, and the fields: fields
+  are the cells of a jittered lattice of seeds (no two the same shape) with hedges or walls
+  between them, taking their crop from `landuse.txt` at the seed.
+- **Buildings**: the lattice town's own builders (`terrace_row`, `semi_pair`, `parade`, `shed`,
+  `tower` ...) given a frame at any angle (`F::free`); what they make solid is an oriented box
+  (`world::Obb`). Landmarks keep their square 64 m sites, turned to the nearest of N, S, E, W.
+- **Traffic and people** (`sim/graph.rs`): the AI's three junctions are node numbers; a car
+  steers for a point ahead on the left-hand lane of its edge (`Net::lane`), follows the turn
+  path through a junction (`Net::turn`, clockwise round a roundabout), and waits at the mouth
+  when it is on the lesser road or entering a roundabout and something is moving through.
+  People walk the pavements edge by edge and cross at junctions.
+- **The page's map** gets every road as a line with its class and name (`town::map_json`).
+
+Not yet on the graph (they still do lattice arithmetic, so the lattice town stays the default):
+the jobs and their boards, the bus, street signs and fingerposts, the people of ordinary blocks,
+the viaduct's approach, and the bypass bridge over Langrigg Road, which the graph has (no
+junction, slip roads, two roundabouts) but the ground does not: both roads are at one height.

@@ -264,6 +264,18 @@ pub fn place_spots(kind: Kind, cx: f32, cz: f32, rot: u8, key: (i32, i32)) -> Ve
 /// block the kids, walkers and bench-sitters its kind has, and the queue at its bus stop. The
 /// same every time. (This and `Sim::crowd_manage` are the only parts that go by block.)
 pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
+    if crate::roads::on() {
+        // on the road graph: the people of the named places whose site is in this tile
+        let (x0, z0) = (road_x(ci), road_z(cj));
+        let mut v = vec![];
+        for p in crate::roads::net().layout.places.iter().filter(|p| p.half > 0.0 && p.x >= x0 && p.x < x0 + CELL && p.z >= z0 && p.z < z0 + CELL) {
+            if let Some(kind) = crate::plan::kind_of(&p.kind) {
+                let rot = if p.face[1] < -0.5 { 0 } else if p.face[1] > 0.5 { 1 } else if p.face[0] < 0.0 { 2 } else { 3 };
+                v.extend(place_spots(kind, p.x, p.z, rot, (ci, cj)));
+            }
+        }
+        return v;
+    }
     if ci > MAX_I || !crate::plan::inside(ci, cj) {
         return vec![];
     }

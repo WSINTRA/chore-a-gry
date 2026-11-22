@@ -1,0 +1,721 @@
+//! Reads `core/map/network.txt` (the authored main roads, district outlines, open spaces, water,
+//! railway, coast and named places: format in `core/MAP.md`), runs the district generators and
+//! the country lanes over it, and lays building plots along the frontages.
+use super::build::{planarize, Ctx, Raw, STEP};
+use super::patterns::{self, GridOpt, RingOpt, Theme};
+use super::*;
+use crate::world::hash;
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pattern {
+    /// Victorian terraces: a tight grid with back alleys, at the district's own angle.
+    Terraces,
+    /// The old town centre: short shopping streets.
+    Centre,
+    /// Council estate: loop roads, crescents, a green.
+    Estate,
+    /// Private estate of closes off one spine.
+    Closes,
+    /// Works yards on a coarse grid.
+    Works,
+    /// Tower blocks in open ground with one access loop.
+    Towers,
+    /// A village: a back lane behind the main street.
+    Village,
+    /// Guest houses between the coast road and the front.
+    Front,
+    /// Straight estate avenues of semis (a council estate too narrow for loops).
+    Avenues,
+}
+
+const PATTERNS: [(&str, Pattern); 9] = [("avenues", Pattern::Avenues), ("terraces", Pattern::Terraces), ("centre", Pattern::Centre), ("estate", Pattern::Estate), ("closes", Pattern::Closes), ("works", Pattern::Works), ("towers", Pattern::Towers), ("village", Pattern::Village), ("front", Pattern::Front)];
+
+pub struct District {
+    pub pattern: Pattern,
+    pub name: String,
+    pub poly: Vec<P>,
+    pub bb: (f32, f32, f32, f32),
+    pub params: Vec<(String, f32)>,
+    pub seed: u32,
+}
+
+impl District {
+    pub fn param(&self, k: &str) -> Option<f32> {
+        self.params.iter().find(|p| p.0 == k).map(|p| p.1)
+    }
+    pub fn contains(&self, p: P) -> bool {
+        p[0] >= self.bb.0 && p[0] <= self.bb.2 && p[1] >= self.bb.1 && p[1] <= self.bb.3 && poly_contains(&self.poly, p)
+    }
+}
+
+/// An open space or a large site with an outline of its own: no streets or plots inside.
+pub struct Area {
+    /// `park green cemetery school field allotments wood works prison fair pasture basin docks
+    /// market lot rec` ... (what fills it is decided by this word).
+    pub kind: String,
+    pub name: String,
+    pub poly: Vec<P>,
+    pub bb: (f32, f32, f32, f32),
+}
+
+/// A named place: a landmark on a site of its own beside a road, or just a name on the map.
+pub struct Place {
+    /// A `plan::Kind` key (`church`, `pub`, `farm` ...) or one of the new ones: `prison`,
+    /// `warehouse`, `station`, `hide` (the camp in the hills).
+    pub kind: String,
+    pub name: String,
+    pub x: f32,
+    pub z: f32,
+    /// Which way its front looks (unit vector), towards the road it stands on.
+    pub face: P,
+    /// Half the side of the square site it takes; 0 for a name only.
+    pub half: f32,
+}
+
+pub struct Water {
+    pub name: String,
+    pub width: f32,
+    pub pts: Vec<P>,
+}
+
+pub struct Rail {
+    pub name: String,
+    pub pts: Vec<P>,
+}
+
+#[derive(Default)]
+pub struct Layout {
+    pub districts: Vec<District>,
+    pub areas: Vec<Area>,
+    pub places: Vec<Place>,
+    pub water: Vec<Water>,
+    pub rail: Vec<Rail>,
+    /// The shore from north to south.
+    pub coast: Vec<P>,
+    /// Where two roads cross without meeting.
+    pub bridges: Vec<P>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Land {
+    Country,
+    District(u16),
+    Area(u16),
+    Sea,
+}
+
+impl Layout {
+    /// x of the shore at a given z.
+    pub fn shore(&self, z: f32) -> f32 {
+        let c = &self.coast;
+        if c.is_empty() {
+            return crate::world::SHORE;
+        }
+        if z <= c[0][1] {
+            return c[0][0];
+        }
+        for w in c.windows(2) {
+            if z <= w[1][1] {
+                let t = (z - w[0][1]) / (w[1][1] - w[0][1]).max(1e-3);
+                // smooth between the drawn points
+                let t = t * t * (3.0 - 2.0 * t);
+                return w[0][0] + (w[1][0] - w[0][0]) * t;
+            }
+        }
+        c[c.len() - 1][0]
+    }
+    pub fn district_at(&self, p: P) -> Option<usize> {
+        self.districts.iter().position(|d| d.contains(p))
+    }
+    pub fn area_at(&self, p: P) -> Option<usize> {
+        self.areas.iter().position(|a| p[0] >= a.bb.0 && p[0] <= a.bb.2 && p[1] >= a.bb.1 && p[1] <= a.bb.3 && poly_contains(&a.poly, p))
+    }
+    pub fn land(&self, p: P) -> Land {
+        if p[0] > self.shore(p[1]) {
+            Land::Sea
+        } else if let Some(a) = self.area_at(p) {
+            Land::Area(a as u16)
+        } else if let Some(d) = self.district_at(p) {
+            Land::District(d as u16)
+        } else {
+            Land::Country
+        }
+    }
+    pub fn place(&self, part: &str) -> Option<&Place> {
+        let part = part.to_lowercase();
+        self.places.iter().find(|p| p.name.to_lowercase().contains(&part))
+    }
+}
+
+/// What stands on a plot.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PlotKind {
+    Terrace,
+    /// A pair of council semis.
+    Semi,
+    /// A private house of the eighties.
+    Detached,
+    /// A shop with a flat over it.
+    Shop,
+    /// A seafront guest house.
+    Guest,
+    /// A works unit.
+    Shed,
+    /// A village cottage.
+    Cottage,
+    /// A tower block or slab of flats in its own ground.
+    Flats,
+    /// The site of a named place.
+    Place,
+}
+
+impl PlotKind {
+    /// Frontage, depth, and the gap left before the next.
+    pub fn size(self) -> (f32, f32, f32) {
+        match self {
+            PlotKind::Terrace => (4.8, 14.4, 0.0),
+            PlotKind::Semi => (12.0, 27.0, 4.0),
+            PlotKind::Detached => (10.0, 24.0, 3.0),
+            PlotKind::Shop => (6.0, 15.0, 0.0),
+            PlotKind::Guest => (7.2, 20.0, 0.0),
+            PlotKind::Shed => (24.0, 30.0, 8.0),
+            PlotKind::Cottage => (6.0, 16.0, 0.0),
+            PlotKind::Flats => (30.0, 34.0, 26.0),
+            PlotKind::Place => (64.0, 64.0, 0.0),
+        }
+    }
+}
+
+fn pt(tok: &str) -> Option<P> {
+    let (a, b) = tok.split_once(',')?;
+    Some([a.trim().parse().ok()?, b.trim().parse().ok()?])
+}
+
+/// Splits a line into words, keeping a "quoted name" as one.
+fn words(l: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quoted = false;
+    for ch in l.chars() {
+        match ch {
+            '"' => {
+                quoted = !quoted;
+                if !quoted {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+            c if c.is_whitespace() && !quoted => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+            c => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// The site sizes of the kinds of place that take one (half the side of the square).
+fn site_half(kind: &str) -> f32 {
+    match kind {
+        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" => 0.0,
+        _ => 32.0,
+    }
+}
+
+struct Parsed {
+    layout: Layout,
+    roads: Vec<Raw>,
+    tags: Vec<(P, NodeKind, f32)>,
+}
+
+fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
+    // join continuation lines (those that start with white space) to the line before
+    let mut lines: Vec<(usize, String)> = vec![];
+    for (n, raw) in text.lines().enumerate() {
+        let l = raw.split('#').next().unwrap();
+        if l.trim().is_empty() {
+            continue;
+        }
+        if l.starts_with(char::is_whitespace) && !lines.is_empty() {
+            let last = lines.last_mut().unwrap();
+            last.1.push(' ');
+            last.1.push_str(l.trim());
+        } else {
+            lines.push((n + 1, l.trim().to_string()));
+        }
+    }
+    let mut out = Parsed { layout: Layout::default(), roads: vec![], tags: vec![] };
+    for (n, l) in lines {
+        let err = |what: &str| format!("network.txt line {}: {}", n, what);
+        let (head, tail) = match l.split_once(':') {
+            Some((h, t)) => (h.to_string(), t.to_string()),
+            None => (l.clone(), String::new()),
+        };
+        let w = words(&head);
+        let pts: Result<Vec<P>, String> = tail.split_whitespace().map(|t| pt(t).ok_or_else(|| err(&format!("bad point '{}'", t)))).collect();
+        let pts = pts?;
+        let need = |k: usize| -> Result<(), String> { if pts.len() < k { Err(err(&format!("needs at least {} points after the colon", k))) } else { Ok(()) } };
+        match w[0].as_str() {
+            "road" => {
+                need(2)?;
+                let class = Class::from_key(w.get(1).map_or("", |s| s)).ok_or_else(|| err("unknown class of road"))?;
+                let name = w.get(2).ok_or_else(|| err("a road needs a name (\"\" for none)"))?;
+                let oneway = w.iter().skip(3).any(|x| x == "oneway");
+                let straight = w.iter().skip(3).any(|x| x == "straight");
+                let line = if straight { resample(&pts, STEP) } else { spline(&pts, STEP) };
+                out.roads.push(Raw { pts: line, class, name: ctx.name(name), oneway, gen: false, head: false });
+            }
+            "junction" => {
+                let kind = match w.get(1).map_or("", |s| s) {
+                    "roundabout" => NodeKind::Roundabout,
+                    "mini" => NodeKind::Mini,
+                    "signals" => NodeKind::Signals,
+                    _ => return Err(err("junction is roundabout, mini or signals")),
+                };
+                let p = w.get(2).and_then(|t| pt(t)).ok_or_else(|| err("junction needs a point"))?;
+                let r = w.get(3).and_then(|t| t.parse().ok()).unwrap_or(if kind == NodeKind::Roundabout { 16.0 } else { 0.0 });
+                out.tags.push((p, kind, r));
+            }
+            "bridge" => out.layout.bridges.push(w.get(1).and_then(|t| pt(t)).ok_or_else(|| err("bridge needs a point"))?),
+            "rail" => {
+                need(2)?;
+                out.layout.rail.push(Rail { name: w.get(1).cloned().unwrap_or_default(), pts: spline(&pts, STEP) });
+            }
+            "water" => {
+                need(2)?;
+                let width = w.get(1).and_then(|t| t.parse().ok()).ok_or_else(|| err("water needs a width"))?;
+                out.layout.water.push(Water { name: w.get(2).cloned().unwrap_or_default(), width, pts: spline(&pts, STEP) });
+            }
+            "coast" => {
+                need(2)?;
+                if pts.windows(2).any(|p| p[1][1] <= p[0][1]) {
+                    return Err(err("the coast runs from north to south (z rising)"));
+                }
+                out.layout.coast = pts;
+            }
+            "district" => {
+                need(3)?;
+                let pattern = PATTERNS.iter().find(|p| Some(p.0) == w.get(1).map(|s| s.as_str())).ok_or_else(|| err("unknown district pattern"))?.1;
+                let name = w.get(2).ok_or_else(|| err("a district needs a name"))?.clone();
+                let mut params = vec![];
+                for kv in w.iter().skip(3) {
+                    let (k, v) = kv.split_once('=').ok_or_else(|| err("district options are key=value"))?;
+                    params.push((k.to_string(), v.parse().map_err(|_| err("district option values are numbers"))?));
+                }
+                let seed = name.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619));
+                out.layout.districts.push(District { pattern, bb: bbox(&pts), name, poly: pts, params, seed });
+            }
+            "area" => {
+                need(3)?;
+                out.layout.areas.push(Area { kind: w.get(1).ok_or_else(|| err("an area needs a kind"))?.clone(), name: w.get(2).cloned().unwrap_or_default(), bb: bbox(&pts), poly: pts });
+            }
+            "place" => {
+                let kind = w.get(1).ok_or_else(|| err("a place needs a kind"))?.clone();
+                let name = w.get(2).ok_or_else(|| err("a place needs a name"))?.clone();
+                let p = w.get(3).and_then(|t| pt(t)).ok_or_else(|| err("a place needs a point"))?;
+                out.layout.places.push(Place { half: site_half(&kind), kind, name, x: p[0], z: p[1], face: [0.0, 1.0] });
+            }
+            k => return Err(err(&format!("unknown keyword '{}'", k))),
+        }
+    }
+    if out.roads.is_empty() {
+        return Err("network.txt: no roads".into());
+    }
+    Ok(out)
+}
+
+/// The corners of a place's square site.
+pub fn site_corners(p: &Place) -> [P; 4] {
+    let (f, t) = (p.face, [-p.face[1], p.face[0]]);
+    let c = [p.x, p.z];
+    let h = p.half;
+    [add(add(c, mul(f, h)), mul(t, -h)), add(add(c, mul(f, h)), mul(t, h)), add(add(c, mul(f, -h)), mul(t, h)), add(add(c, mul(f, -h)), mul(t, -h))]
+}
+
+/// Country lanes: a loose, wandering mesh over everything that is not town, moor too rough, or sea.
+fn lanes(ctx: &mut Ctx, layout: &Layout) {
+    const SP: f32 = 560.0;
+    let (i0, i1, j0, j1) = (-8, 1, -6, 5);
+    let point = |gi: i32, gj: i32| -> Option<P> {
+        let h = hash(gi, gj, 301);
+        let p = [gi as f32 * SP + ((h % 420) as f32 - 210.0), gj as f32 * SP + (((h >> 10) % 420) as f32 - 210.0)];
+        if p[0] > layout.shore(p[1]) - 140.0 {
+            return None;
+        }
+        if layout.districts.iter().any(|d| d.contains(p) || (p[0] > d.bb.0 - 60.0 && p[0] < d.bb.2 + 60.0 && p[1] > d.bb.1 - 60.0 && p[1] < d.bb.3 + 60.0 && poly_dist(&d.poly, p) < 60.0)) || layout.area_at(p).is_some() {
+            return None;
+        }
+        if crate::world::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
+            return None;
+        }
+        Some(p)
+    };
+    let mut k = 0u32;
+    for gj in j0..=j1 {
+        for gi in i0..=i1 {
+            let Some(p) = point(gi, gj) else { continue };
+            for (di, dj) in [(1, 0), (0, 1)] {
+                let Some(q) = point(gi + di, gj + dj) else { continue };
+                let h = hash(gi * 2 + di, gj * 2 + dj, 302);
+                if h % 100 >= 80 {
+                    continue;
+                }
+                let d = dist(p, q);
+                let perp = left(unit(sub(q, p)));
+                let off = |s: u32| ((h >> s) % 200) as f32 / 100.0 - 1.0;
+                let ctrl = [p, add(lerp(p, q, 0.3), mul(perp, off(8) * 0.13 * d)), add(lerp(p, q, 0.68), mul(perp, off(16) * 0.13 * d)), q];
+                let line = spline(&ctrl, STEP);
+                let mid = lerp(p, q, 0.5);
+                let class = if crate::world::ruggedness(mid[0], mid[1]) > 0.45 { Class::Track } else { Class::Lane };
+                k += 1;
+                let name = patterns::street_name(ctx, Theme::Country, 9000 + k * 7);
+                // the parts outside the town, each run on into it where it was cut off
+                let mut run: Vec<P> = vec![];
+                let n = line.len();
+                for (i, pp) in line.iter().enumerate() {
+                    let inside = layout.district_at(*pp).is_some();
+                    if !inside {
+                        run.push(*pp);
+                    }
+                    if inside || i + 1 == n {
+                        if run.len() > 12 {
+                            ctx.add_gen(Raw { pts: std::mem::take(&mut run), class, name, oneway: false, gen: true, head: false }, 70.0, 80.0);
+                        }
+                        run.clear();
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A track from each farm (and the like) to the nearest road.
+fn tracks(ctx: &mut Ctx, layout: &Layout) {
+    for (k, pl) in layout.places.iter().enumerate() {
+        if !matches!(pl.kind.as_str(), "farm" | "enginehouse" | "mast") {
+            continue;
+        }
+        let p = [pl.x, pl.z];
+        let mut best: Option<(f32, P)> = None;
+        for r in &ctx.raws {
+            if matches!(r.class, Class::Dual | Class::Alley | Class::Path) {
+                continue;
+            }
+            for q in r.pts.iter().step_by(2) {
+                let d = dist(*q, p);
+                if best.map_or(true, |b| d < b.0) {
+                    best = Some((d, *q));
+                }
+            }
+        }
+        let Some((d, q)) = best else { continue };
+        if d < 26.0 || d > 900.0 {
+            continue;
+        }
+        let h = hash(k as i32, 7, 303);
+        let perp = left(unit(sub(q, p)));
+        let start = add(p, mul(unit(sub(q, p)), 14.0));
+        let ctrl = [start, add(lerp(start, q, 0.5), mul(perp, ((h % 200) as f32 / 100.0 - 1.0) * 0.12 * d)), q];
+        ctx.add_gen(Raw { pts: spline(&ctrl, STEP), class: Class::Track, name: 0, oneway: false, gen: true, head: false }, 16.0, 0.0);
+    }
+}
+
+/// Builds the whole network from the text of `network.txt`.
+pub fn build(text: &str) -> Result<Net, String> {
+    let mut ctx = Ctx::new();
+    let Parsed { mut layout, roads, tags } = parse(text, &mut ctx)?;
+    for r in &roads {
+        ctx.add(r.clone());
+    }
+    // every place with a site faces the nearest authored road, and is moved to stand at its edge
+    for pl in layout.places.iter_mut() {
+        let p = [pl.x, pl.z];
+        let mut best: Option<(f32, P, Class)> = None;
+        for r in &roads {
+            if matches!(r.class, Class::Dual) {
+                continue;
+            }
+            for w in r.pts.windows(2) {
+                let (d, t) = seg_dist(p, w[0], w[1]);
+                if best.map_or(true, |b| d < b.0) {
+                    best = Some((d, lerp(w[0], w[1], t), r.class));
+                }
+            }
+        }
+        if let Some((d, q, class)) = best {
+            if d > 1.0 && d < 400.0 {
+                let f = unit(sub(q, p));
+                if pl.half == 0.0 {
+                    pl.face = f;
+                    continue;
+                }
+                // a site is square to the map (the landmark builders are): its front looks the
+                // nearest of north, south, east and west to its road, and it stands back from
+                // the road until no part of the square is in it
+                pl.face = if f[0].abs() > f[1].abs() { [f[0].signum(), 0.0] } else { [0.0, f[1].signum()] };
+                if d < 160.0 {
+                    let mut c = add(q, mul(pl.face, -(class.corridor() + 0.5 + pl.half)));
+                    for _ in 0..40 {
+                        let h = pl.half;
+                        let clear = (0..20).all(|k| {
+                            let t = (k % 5) as f32 / 2.0 - 1.0;
+                            let o = match k / 5 {
+                                0 => [t * h, -h],
+                                1 => [t * h, h],
+                                2 => [-h, t * h],
+                                _ => [h, t * h],
+                            };
+                            ctx.near(add(c, o), 30.0) > 10.4
+                        });
+                        if clear {
+                            break;
+                        }
+                        c = add(c, mul(pl.face, -2.0));
+                    }
+                    pl.x = c[0];
+                    pl.z = c[1];
+                }
+            }
+        }
+    }
+    // what generated roads may not cross or enter
+    for r in &layout.rail {
+        ctx.barrier(&r.pts, 15.0);
+    }
+    for w in &layout.water {
+        if w.width >= 6.0 {
+            ctx.barrier(&w.pts, w.width * 0.5 + 8.0);
+        }
+    }
+    for r in roads.iter().filter(|r| r.class == Class::Dual) {
+        ctx.barrier(&r.pts, 30.0);
+    }
+    for a in &layout.areas {
+        ctx.keep_out.push((a.poly.clone(), a.bb));
+    }
+    for pl in layout.places.iter().filter(|p| p.half > 0.0) {
+        let grown = Place { half: pl.half + 3.0, kind: String::new(), name: String::new(), ..*pl };
+        let c = site_corners(&grown).to_vec();
+        ctx.keep_out.push((c.clone(), bbox(&c)));
+    }
+    if !layout.coast.is_empty() {
+        let mut sea: Vec<P> = vec![];
+        let (zn, zs) = (layout.coast[0][1] - 4000.0, layout.coast[layout.coast.len() - 1][1] + 4000.0);
+        let mut z = zn;
+        while z <= zs {
+            sea.push([layout.shore(z) - 70.0, z]);
+            z += 40.0;
+        }
+        sea.push([9000.0, zs]);
+        sea.push([9000.0, zn]);
+        let b = bbox(&sea);
+        ctx.keep_out.push((sea, b));
+    }
+    for d in &layout.districts {
+        let deg = |k: &str, def: f32| d.param(k).unwrap_or(def).to_radians();
+        let auto_angle = (hash(d.seed as i32, 0, 4) % 90) as f32 - 45.0;
+        match d.pattern {
+            Pattern::Terraces => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(47.0), block: d.param("block").unwrap_or(104.0 + (hash(d.seed as i32, 1, 4) % 40) as f32), alleys: true, long: Class::Terrace, cross: Class::Terrace, margin: d.param("margin").unwrap_or(30.0), reach: 62.0, theme: Theme::Victorian }),
+            Pattern::Centre => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(78.0), block: d.param("block").unwrap_or(112.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(34.0), reach: 66.0, theme: Theme::Victorian }),
+            Pattern::Works => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(124.0), block: d.param("block").unwrap_or(176.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(44.0), reach: 80.0, theme: Theme::Works }),
+            Pattern::Front => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", 90.0), row: d.param("row").unwrap_or(500.0), block: d.param("block").unwrap_or(96.0), alleys: false, long: Class::Street, cross: Class::Street, margin: d.param("margin").unwrap_or(11.0), reach: 50.0, theme: Theme::Victorian }),
+            Pattern::Avenues => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(74.0), block: d.param("block").unwrap_or(400.0), alleys: false, long: Class::Estate, cross: Class::Estate, margin: d.param("margin").unwrap_or(34.0), reach: 62.0, theme: Theme::Council }),
+            Pattern::Estate => {
+                let per = *cumlen(&d.poly).last().unwrap() + dist(d.poly[0], d.poly[d.poly.len() - 1]);
+                patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(64.0), spacing: d.param("spacing").unwrap_or(74.0), class: Class::Estate, theme: Theme::Council, max: d.param("rings").unwrap_or(5.0) as usize, gates: d.param("gates").unwrap_or((per / 330.0).round().clamp(2.0, 6.0)) as usize, edge: 26.0, infill: d.param("infill").unwrap_or(52.0) })
+            }
+            Pattern::Towers => patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(48.0), spacing: 140.0, class: Class::Estate, theme: Theme::Council, max: 1, gates: 2, edge: 20.0, infill: 0.0 }),
+            // a village is its authored lanes and the cottages along them
+            Pattern::Village => {}
+            Pattern::Closes => patterns::closes(&mut ctx, d, Theme::Private),
+        }
+    }
+    lanes(&mut ctx, &layout);
+    tracks(&mut ctx, &layout);
+    let (nodes, edges) = planarize(&ctx.raws, &layout.bridges, &tags);
+    let names = std::mem::take(&mut ctx.names);
+    let mut net = Net::new(nodes, edges, names, layout);
+    plots(&mut net, &ctx);
+    net.index_plots();
+    net.blocks = blocks(&net);
+    Ok(net)
+}
+
+fn overlap(a: &[P; 4], b: &[P; 4]) -> bool {
+    // separating axes of two rectangles
+    for q in [a, b] {
+        for k in 0..2 {
+            let ax = unit(sub(q[k + 1], q[k]));
+            let pr = |r: &[P; 4]| r.iter().fold((f32::MAX, f32::MIN), |m, p| (m.0.min(dot(*p, ax)), m.1.max(dot(*p, ax))));
+            let (pa, pb) = (pr(a), pr(b));
+            if pa.1 <= pb.0 + 0.25 || pb.1 <= pa.0 + 0.25 {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// What a district builds on a frontage of a given class of road.
+fn plot_kind(pattern: Pattern, class: Class) -> Option<PlotKind> {
+    Some(match (pattern, class) {
+        (_, Class::Alley | Class::Path | Class::Track | Class::Dual) => return None,
+        (Pattern::Centre, _) => PlotKind::Shop,
+        (Pattern::Terraces, Class::Main) => PlotKind::Shop,
+        (Pattern::Terraces, _) => PlotKind::Terrace,
+        (Pattern::Estate | Pattern::Avenues, _) => PlotKind::Semi,
+        (Pattern::Closes, _) => PlotKind::Detached,
+        (Pattern::Works, _) => PlotKind::Shed,
+        (Pattern::Towers, Class::Estate) => PlotKind::Flats,
+        (Pattern::Towers, _) => return None,
+        (Pattern::Village, _) => PlotKind::Cottage,
+        (Pattern::Front, _) => PlotKind::Guest,
+    })
+}
+
+fn plots(net: &mut Net, ctx: &Ctx) {
+    const C: f32 = 24.0;
+    let mut placed: Vec<Plot> = vec![];
+    let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+    let cell = |p: P| ((p[0] / C).floor() as i32, (p[1] / C).floor() as i32);
+    let free = |placed: &Vec<Plot>, grid: &HashMap<(i32, i32), Vec<u32>>, c: &[P; 4]| -> bool {
+        let b = bbox(c);
+        let (a, d) = (cell([b.0 - 66.0, b.1 - 66.0]), cell([b.2 + 66.0, b.3 + 66.0]));
+        for j in a.1..=d.1 {
+            for i in a.0..=d.0 {
+                if let Some(v) = grid.get(&(i, j)) {
+                    if v.iter().any(|k| overlap(c, &placed[*k as usize].corners())) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    };
+    // the sites of the named places come first
+    for (k, pl) in net.layout.places.iter().enumerate().filter(|p| p.1.half > 0.0) {
+        let front = add([pl.x, pl.z], mul(pl.face, pl.half));
+        let p = Plot { x: front[0], z: front[1], nx: -pl.face[0], nz: -pl.face[1], w: pl.half * 2.0, d: pl.half * 2.0, kind: PlotKind::Place, edge: u32::MAX, run: 0, district: u16::MAX, place: k as u16 };
+        grid.entry(cell(p.centre())).or_default().push(placed.len() as u32);
+        placed.push(p);
+    }
+    let mut order: Vec<u32> = (0..net.edges.len() as u32).collect();
+    order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), *e));
+    for e in order {
+        let ed = &net.edges[e as usize];
+        if matches!(ed.class, Class::Alley | Class::Path | Class::Track | Class::Dual) {
+            continue;
+        }
+        let corridor = ed.class.corridor() + 0.4;
+        for side in [1.0f32, -1.0] {
+            let mut s = ed.ta + 1.0;
+            let mut run = 0u16;
+            let end = ed.len - ed.tb - 1.0;
+            while s < end {
+                let (p0, d0) = ed.at(s);
+                let n0 = mul(left(d0), side);
+                let probe = add(p0, mul(n0, corridor + 8.0));
+                let Land::District(di) = net.layout.land(probe) else {
+                    s += 6.0;
+                    run = 0;
+                    continue;
+                };
+                let Some(kind) = plot_kind(net.layout.districts[di as usize].pattern, ed.class) else {
+                    s += 12.0;
+                    run = 0;
+                    continue;
+                };
+                let (w, depth, gap) = kind.size();
+                if s + w > end {
+                    break;
+                }
+                let (p, d) = ed.at(s + w * 0.5);
+                let n = mul(left(d), side);
+                let front = add(p, mul(n, corridor));
+                let plot = Plot { x: front[0], z: front[1], nx: n[0], nz: n[1], w, d: depth, kind, edge: e, run, district: di, place: u16::MAX };
+                let c = plot.corners();
+                let back = lerp(c[2], c[3], 0.5);
+                let mid = plot.centre();
+                // clear of every road (its own included, on the inside of a bend), of water,
+                // rail and open spaces, inside the same district, and of the plots already there
+                let mut ok = true;
+                for (i, q) in [c[0], c[1], c[2], c[3], back, mid, lerp(c[0], c[3], 0.5), lerp(c[1], c[2], 0.5)].into_iter().enumerate() {
+                    if let Some(h) = net.nearest(q[0], q[1], 24.0) {
+                        let lim = net.edges[h.edge as usize].class.corridor() + if i < 2 && h.edge == e { -0.2 } else { 0.3 };
+                        if h.d < lim {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if i >= 2 && (!ctx.open(q) || net.layout.land(q) != Land::District(di)) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if ok {
+                    for nidx in net.nodes_in(mid[0] - 50.0, mid[1] - 50.0, mid[0] + 50.0, mid[1] + 50.0) {
+                        let nd = &net.nodes[nidx as usize];
+                        if nd.r > 0.0 && c.iter().chain([mid].iter()).any(|q| dist(*q, [nd.x, nd.z]) < nd.r + 5.0) {
+                            ok = false;
+                        }
+                    }
+                }
+                if ok && free(&placed, &grid, &c) {
+                    grid.entry(cell(mid)).or_default().push(placed.len() as u32);
+                    placed.push(plot);
+                    s += w + gap;
+                    run += 1;
+                } else {
+                    s += 2.0;
+                    run = 0;
+                }
+            }
+        }
+    }
+    net.plots = placed;
+}
+
+/// The faces of the graph: every closed walk keeping the road on the same hand. The one that
+/// goes round the outside of everything is left out.
+fn blocks(net: &Net) -> Vec<Vec<P>> {
+    let ne = net.edges.len();
+    let mut seen = vec![false; ne * 2];
+    let mut out = vec![];
+    for start in 0..ne * 2 {
+        if seen[start] {
+            continue;
+        }
+        let mut poly: Vec<P> = vec![];
+        let mut cur = start;
+        let mut steps = 0;
+        loop {
+            seen[cur] = true;
+            let (e, fwd) = (cur / 2, cur % 2 == 0);
+            let ed = &net.edges[e];
+            if fwd {
+                poly.extend(ed.pts.iter().step_by(2));
+            } else {
+                poly.extend(ed.pts.iter().rev().step_by(2));
+            }
+            let at = if fwd { ed.b } else { ed.a };
+            let node = &net.nodes[at as usize];
+            let i = node.out.iter().position(|o| o.0 as usize == e && o.1 == fwd).unwrap();
+            let (ne2, at_b) = node.out[(i + node.out.len() - 1) % node.out.len()];
+            cur = ne2 as usize * 2 + at_b as usize;
+            steps += 1;
+            if cur == start || steps > 4000 {
+                break;
+            }
+        }
+        let a = poly_area(&poly);
+        if a > 200.0 && a < 3.0e6 {
+            out.push(poly);
+        }
+    }
+    out
+}

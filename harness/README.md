@@ -50,6 +50,20 @@ a run shows what frames cost (`fps` in the report is then the real rate).
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
 cached (`--pkg` serves another build in place of the present one, to compare).
 
+## The town on the road graph
+
+`--roads new` (or `HW_ROADS=new`) opens the page with `?roads=new`: the town built on the
+free-form road network of `core/map/network.txt` instead of the lattice (`core/MAP.md`, "The
+road network"). Results go to `out/new/<scenario>/` or `out/new/webgpu/<scenario>/`, so the two
+towns can be laid side by side. Scenarios named `new-*` always run that way: `new-aerial` (the
+tour from the air and the big map), `new-streets` (the start, a terraced street and its back
+alley, the High Street, a crescent, a close, a roundabout, the docks, the bypass) and
+`new-drive` (driving, traffic at a roundabout and a junction, people on the pavements).
+Coordinates in the other scenarios are the lattice town's; most still land somewhere sensible.
+
+    CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
+    CAG_SLOT=<yours> harness/remote.sh sh 'CAG_ROADS=new cargo test -p chore_core --release graph_ -- --nocapture'
+
 ## Output (`out/<scenario>/`, or `out/webgpu/<scenario>/`)
 
 - `NN-label.png` - one file per `shot`

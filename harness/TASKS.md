@@ -637,8 +637,8 @@ Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landm
 Still wrong, roughly by how much it shows:
 
 - [ ] **M4 The grid shows.** Half done, and to be superseded: a free-form road network
-  (`core/src/roads.rs`, another branch) is to replace the lattice, so no more work should go
-  into closing segments. What was done on the lattice: `roads.txt` can leave a road out
+  (`core/src/roads.rs`, `core/map/network.txt`; see M14) is to replace the lattice, so no more
+  work should go into closing segments. What was done on the lattice: `roads.txt` can leave a road out
   (`none`), make it a `track` or a `path`, or `merge` a rectangle of blocks into one holding;
   about 840 stretches are left out, 260 are tracks and 210 paths (`tools/townplan.py` drafts
   them, seeded, checking that everything left can be reached). Traffic keeps to the roads that
@@ -718,5 +718,36 @@ Still wrong, roughly by how much it shows:
   it is a bus (a model with a destination blind), it stops at the shelters the streets
   already have rather than 24 m short of a junction, people get on and off, and the player
   can ride it (the story's first scene is a bus ride in).
+- [ ] **M14 The town on a road graph is built but not the default.** `new-aerial`, `new-streets`,
+  `new-drive` (they run with `?roads=new`), `harness/out/roads/town.png`. Done: the graph, the
+  authored network and the district generators with their tests and map picture; tiles built
+  on it (graded ground, road surfaces and junctions, houses at any angle with oriented
+  colliders, landmark sites, fields and hedges on no grid, far stand-ins, the page's map);
+  traffic following lanes and turn paths and giving way, people on pavements. To do before it
+  can be the default, roughly in order:
+  - **Jobs and boards** (`jobs.rs`) still find their places and targets by block: boards stand
+    at the lattice's coordinates and targets land in gardens. They need `Layout::places` and
+    points on edges (`Net::lane`, `Net::route` for distances).
+  - **The bypass bridge.** The graph has the grade separation at Langrigg Road (`bridge` in
+    `network.txt`, four slip roads, two roundabouts) but `ground_y` has one height per point,
+    so the two roads cross on the level without meeting. Needs a deck that vehicles on the
+    bypass are held to (a level flag on `Car`, set on the approaches).
+  - **Bus, signs, fingerposts, people of ordinary blocks** (`bus::route`, `signs::cell_signs`,
+    `signs::street`, `fingerpost_arms`, `town_sign_at`, `crowd::spots` for non-landmark blocks)
+    are off on the graph; `world::street_at` and the landmark crowds are on it.
+  - **Landmark sites are square to the map**, not to their street, and the landmark builders'
+    odd small parts (signs, some props) assume one of four rotations; sites pop in at 320 m
+    (no far stand-in). The viaduct stands where the lattice had it and the line is draped on
+    the ground either side; railway crossings are on the level.
+  - **Ground textures change on the 4 m lattice**, so district and field edges are stepped
+    from the air (`new-aerial` `terraces-from-straight-above`).
+  - **Junction corners are chamfered**, not radiused; no markings on roundabouts beyond the
+    give-way lines; AI traffic keeps one speed per class and does not signal or queue well.
+  - **The outskirts are finite**: lanes are generated to about 1.5 km beyond the plan
+    (`layout::lanes`) and the A-roads stop there. Beyond is open country with no roads.
+  - The lattice-only scenarios (`landmarks`, `job-*`, `bus`, `people-places` ...) need their
+    coordinates moved once the above is done, then `roads::on` can default to true and the
+    lattice code (`world::road_ns/ew`, `town::frame_town`, `markings`, `sim` spawn code,
+    `roads.txt`, `streets.txt` numbering) can go.
 - [ ] **M11 The plan files are edited as text.** A painter that shows the four layers together
   (and the height as shading) would make design faster than counting columns.

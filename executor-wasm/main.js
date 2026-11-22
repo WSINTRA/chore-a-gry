@@ -377,19 +377,78 @@ function setMap(big, scale) {
 
 function setText(node, key, value) { if (last[key] !== value) { last[key] = value; node.textContent = value } }
 
+// The town on its road graph (`?roads=new`): the game sends every road as a line with its class
+// and name, the district and open-space outlines, water, rail and coast (`net`, `names`, ... in
+// `places`), and the map draws those instead of 80 m blocks.
+const NET_W = [18, 10, 13, 12, 9, 7.2, 3.4, 5.6, 3.4, 2]
+const NET_COL = ['#e8604a', '#5fb878', '#f2c14e', '#f4f1e6', '#f4f1e6', '#f4f1e6', '#b9b4a8', '#f4f1e6', '#c9b890', '#c9b890']
+const NET_ORDER = [9, 8, 6, 7, 5, 4, 3, 2, 1, 0]
+const DISTRICT_COL = ['#d79c80', '#c7b5a3', '#a9cf92', '#b5d4a0', '#9a9a9a', '#8fa6bd', '#b9c49a', '#f3b0c6', '#a9cf92']
+const AREA_COL = { basin: '#1c9bb8', wood: '#3f6b3a', docks: '#8a8a8a', quay: '#9a958c', prison: '#7a7a80', pasture: '#86a862', fair: '#a3b566' }
+function prepNet() {
+  if (!places.net) return
+  for (const r of places.net) {
+    const p = r[2]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9
+    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]) }
+    r[3] = [x0, z0, x1, z1]
+  }
+  // where each name is written: the middle of its longest stretch
+  const best = {}
+  for (const r of places.net) {
+    if (!r[1] || r[0] > 4) continue
+    const p = r[2], b = r[3], len = Math.hypot(b[2] - b[0], b[3] - b[1])
+    if (!best[r[1]] || len > best[r[1]].len) { const m = (p.length >> 2) << 1; best[r[1]] = { len, x: p[m], z: p[m + 1], a: Math.atan2(p[Math.min(m + 3, p.length - 1)] - p[Math.max(m - 1, 1)], p[Math.min(m + 2, p.length - 2)] - p[Math.max(m - 2, 0)]), c: r[0] } }
+  }
+  places.labels = Object.entries(best).map(([k, v]) => ({ ...v, text: places.names[k] }))
+}
+function tracePts(g, p) { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]) }
+function drawNet(g, x, z, span, S) {
+  g.fillStyle = '#9dbb7c'; g.fillRect(x - span, z - span, 2 * span, 2 * span)
+  const c = places.coast
+  if (c && c.length) {
+    for (const [dx, col] of [[-62, '#ecd9a6'], [0, '#1c9bb8']]) {
+      g.beginPath(); g.moveTo(c[0] + dx, -99999)
+      for (let i = 0; i < c.length; i += 2) g.lineTo(c[i] + dx, c[i + 1])
+      g.lineTo(c[c.length - 2] + dx, 99999); g.lineTo(99999, 99999); g.lineTo(99999, -99999); g.closePath(); g.fillStyle = col; g.fill()
+    }
+  }
+  for (const d of places.districts || []) { tracePts(g, d[2]); g.closePath(); g.fillStyle = DISTRICT_COL[d[0]] || '#a9cf92'; g.fill() }
+  for (const a of places.areas || []) { tracePts(g, a[2]); g.closePath(); g.fillStyle = AREA_COL[a[0]] || '#57a84b'; g.fill() }
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  for (const w of places.water || []) { tracePts(g, w[1]); g.strokeStyle = '#1c9bb8'; g.lineWidth = Math.max(w[0], 2 / S); g.stroke() }
+  for (const r of places.rail || []) { tracePts(g, r); g.strokeStyle = '#2a2a2a'; g.lineWidth = Math.max(3, 1.6 / S); g.stroke() }
+  const seen = (b) => b[2] > x - span && b[0] < x + span && b[3] > z - span && b[1] < z + span
+  for (const pass of [0, 1]) for (const cls of NET_ORDER) {
+    if (S < 0.3 && cls >= 4 && cls !== 7) continue
+    g.strokeStyle = pass ? NET_COL[cls] : '#5d5a52'; g.lineWidth = Math.max(NET_W[cls], 1.4 / S) + (pass ? 0 : Math.max(2, 1.6 / S))
+    for (const r of places.net) { if (r[0] !== cls || !seen(r[3])) continue; tracePts(g, r[2]); g.stroke() }
+  }
+  g.lineCap = 'butt'
+  if (mapView.big || S > 0.9) for (const l of places.labels || []) {
+    if (Math.abs(l.x - x) > span || Math.abs(l.z - z) > span || (!mapView.big && l.c > 2)) continue
+    let a = l.a; if (a > Math.PI / 2 || a < -Math.PI / 2) a += Math.PI
+    g.save(); g.translate(l.x, l.z); g.rotate(a)
+    g.font = `${l.c <= 2 ? 'bold ' : ''}${(l.c <= 2 ? 12 : 9.5) / S}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.lineWidth = 2.5 / S; g.strokeStyle = 'rgba(255,255,255,.8)'; g.strokeText(l.text, 0, 0); g.fillStyle = '#222'; g.fillText(l.text, 0, 0); g.restore()
+  }
+}
+
 function drawMap(x, z, heading, blips) {
   const g = mapCtx, W = el.map.width, S = mapView.scale * W / 360 // px per metre
   const span = W / S / 2 + 60
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.fillStyle = '#2f3238'; g.fillRect(0, 0, W, W)
   g.translate(W / 2 - x * S, W / 2 - z * S); g.scale(S, S)
+  if (places.net) drawNet(g, x, z, span, S)
   // coast
-  g.fillStyle = '#d9cdbd'; g.fillRect(168, z - span, 28, 2 * span)
-  g.fillStyle = '#ecd9a6'; g.fillRect(196, z - span, 66, 2 * span)
-  g.fillStyle = '#1c9bb8'; g.fillRect(262, z - span, 8000, 2 * span)
+  if (!places.net) {
+    g.fillStyle = '#d9cdbd'; g.fillRect(168, z - span, 28, 2 * span)
+    g.fillStyle = '#ecd9a6'; g.fillRect(196, z - span, 66, 2 * span)
+    g.fillStyle = '#1c9bb8'; g.fillRect(262, z - span, 8000, 2 * span)
+  }
   // blocks: the gaps between them are the roads, lanes narrower than streets
   const N = 2 * MAP_R + 1
-  if (cellInfo.s.length >= N * N) {
+  if (!places.net && cellInfo.s.length >= N * N) {
     const reach = Math.min(MAP_R, Math.ceil(span / 80) + 1)
     // the second half of the string says which roads the plan has left out (2) or made a
     // track or a path (1), for each block's west and north sides
@@ -517,7 +576,7 @@ window.hwTest = {
 window.hw = {
   cmd: () => test.cmds.shift() || '',
   snapshot: (s) => { try { window.__hwSnap = JSON.parse(s) } catch (e) { window.__hwSnap = { error: String(e), raw: s } } },
-  dbg: (i) => { const d = (params.get('tp') || '').split(',').map(Number); return d.length >= 3 ? [1, d[0], d[1], d[2] || 0, d[3] || 0][i] : 0 },
+  dbg: (i) => { if (i === 5) return params.get('roads') === 'new' ? 1 : 0; const d = (params.get('tp') || '').split(',').map(Number); return d.length >= 3 ? [1, d[0], d[1], d[2] || 0, d[3] || 0][i] : 0 },
   keys: () => input.keys | autoKeys() | test.keys,
   pressed: () => { const p = input.pressed | autoPressed() | test.pressed; input.pressed = 0; test.pressed = 0; return p },
   mdx: () => { const v = input.mdx + autoMouse() + test.mdx; input.mdx = 0; test.mdx = 0; return v },
@@ -558,7 +617,7 @@ window.hw = {
     window.__hwState = f
   },
   cells: (ci, cj, s) => { cellInfo = { ci, cj, s } },
-  places: (s) => { try { places = JSON.parse(s) } catch (e) { console.error('places json', e) } },
+  places: (s) => { try { places = JSON.parse(s); prepNet() } catch (e) { console.error('places json', e) } },
   job: (s) => { try { drawJobs(JSON.parse(s)) } catch (e) { console.error('job json', e, s) } },
   save: (s) => { if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
   load: () => { try { return localStorage.getItem(SAVE_KEY) || '' } catch (e) { return '' } },

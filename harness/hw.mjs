@@ -91,8 +91,10 @@ function compare(actual, op, wanted) {
 }
 
 // ------------------------------------------------------------------ runner
-async function runScenario(browser, base, name, steps, size, client) {
-  const rel = client === 'webgpu' ? `webgpu/${name}` : name
+async function runScenario(browser, base, name, steps, size, client, roads) {
+  // the town on the road graph (`--roads new`, or any scenario called new-*) goes to out/new/...
+  roads = roads || (name.startsWith('new-') ? 'new' : '')
+  const rel = (roads ? 'new/' : '') + (client === 'webgpu' ? `webgpu/${name}` : name)
   const dir = path.join(OUT, rel)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -102,7 +104,7 @@ async function runScenario(browser, base, name, steps, size, client) {
   page.on('pageerror', (e) => report.console.push('PAGEERROR ' + String(e).slice(0, 600)))
 
   const t0 = Date.now()
-  await page.goto(`${base}/?auto=test&client=${client}${quality ? '&quality=' + quality : ''}`)
+  await page.goto(`${base}/?auto=test&client=${client}${quality ? '&quality=' + quality : ''}${roads ? '&roads=' + roads : ''}`)
   await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 120000 })
   report.loadSeconds = (Date.now() - t0) / 1000
   await page.waitForTimeout(600)
@@ -221,6 +223,7 @@ const argv = process.argv.slice(2)
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
 const client = flag('client', process.env.HW_CLIENT || 'webgl')
+const roads = flag('roads', process.env.HW_ROADS || '')
 if (!['webgl', 'webgpu', 'all'].includes(client)) { console.error('--client is webgl, webgpu or (for build) all'); process.exit(2) }
 // --quality low|high: the WebGPU client's quality setting (the page's ?quality=)
 const quality = flag('quality', process.env.HW_QUALITY || '')
@@ -252,7 +255,7 @@ if (command === 'build') {
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)
-    const r = await runScenario(browser, `http://127.0.0.1:${port}`, j.name, j.steps, { width: w, height: h }, client)
+    const r = await runScenario(browser, `http://127.0.0.1:${port}`, j.name, j.steps, { width: w, height: h }, client, roads)
     failed ||= r.failed
   }
   await browser.close()

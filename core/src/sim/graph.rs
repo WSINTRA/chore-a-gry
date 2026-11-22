@@ -1,0 +1,298 @@
+//! The simulation's use of the road graph (`crate::roads`), for when the town is built on it:
+//! where traffic and people appear and how they find their way. A child of `sim` so that it can
+//! reach the simulation's private state; `sim.rs` calls in here from the few places that used
+//! to do arithmetic on the 80 m lattice.
+//!
+//! The driving AI keeps its three junctions (from, to, next: `Ai::fi`, `ti`, `ni`), which are
+//! now node numbers of the graph (`fj`, `tj`, `nj` are unused). Between junctions a car steers
+//! for a point ahead on the left-hand lane of the edge; from the mouth of a junction it follows
+//! the turn path to its next edge (clockwise round a roundabout), and gives way at the mouth if
+//! it is on the lesser road or entering a roundabout. People walk the pavements edge by edge
+//! and cross at the junctions.
+use super::*;
+use crate::roads::{self, add, dist, left, mul, Class, NodeKind, P};
+
+fn path_len(p: &[P]) -> f32 {
+    p.windows(2).map(|w| dist(w[0], w[1])).sum()
+}
+
+/// The point `d` metres along a path, and how far along it the point nearest `q` is.
+fn path_at(p: &[P], d: f32) -> P {
+    let mut left_over = d.max(0.0);
+    for w in p.windows(2) {
+        let l = dist(w[0], w[1]);
+        if left_over <= l {
+            return roads::lerp(w[0], w[1], left_over / l.max(1e-3));
+        }
+        left_over -= l;
+    }
+    p[p.len() - 1]
+}
+
+fn path_progress(p: &[P], q: P) -> f32 {
+    let (mut best, mut at, mut run) = (f32::MAX, 0.0, 0.0);
+    for w in p.windows(2) {
+        let (d, t) = roads::seg_dist(q, w[0], w[1]);
+        let l = dist(w[0], w[1]);
+        if d < best {
+            best = d;
+            at = run + l * t;
+        }
+        run += l;
+    }
+    at
+}
+
+struct Leg {
+    e: u32,
+    fwd: bool,
+    /// Where the edge ends for this traffic (the mouth of the junction ahead), measured the way it travels.
+    end: f32,
+    /// The way through the junction ahead to the next edge, if there is one.
+    turn: Option<(Vec<P>, u32)>,
+}
+
+fn leg(ai: &Ai) -> Option<Leg> {
+    let n = roads::net();
+    let (f, t, nx) = (ai.fi as u32, ai.ti as u32, ai.ni as u32);
+    if f as usize >= n.nodes.len() || t as usize >= n.nodes.len() {
+        return None;
+    }
+    let e = n.edge_between(f, t)?;
+    let ed = &n.edges[e as usize];
+    let fwd = ed.a == f;
+    let end = ed.len - if fwd { ed.tb } else { ed.ta };
+    let turn = if (nx as usize) < n.nodes.len() { n.edge_between(t, nx).map(|e2| (n.turn(t, e, e2), e2)) } else { None };
+    Some(Leg { e, fwd, end, turn })
+}
+
+/// What `Sim::lane_steer` answers on the lattice, on the graph: the steering error towards a
+/// point ahead on the car's lane or turn, how far it has come, and (plus nine metres, which the
+/// caller takes off) where it moves on to its next edge.
+pub(super) fn lane_steer(x: f32, z: f32, h: f32, vf: f32, ai: &Ai) -> (f32, f32, f32) {
+    let n = roads::net();
+    let Some(lg) = leg(ai) else {
+        // not between two joined junctions (a pursuit car just back on the roads): make for the
+        // junction and have the caller choose again
+        let (tx, tz) = node_pos(ai.ti, 0);
+        return (wrap_angle((tx - x).atan2(tz - z) - h), 100.0, 100.0);
+    };
+    let ed = &n.edges[lg.e as usize];
+    let se = n.nearest_where(x, z, 120.0, |k, _| k == lg.e).map_or(0.0, |hit| if lg.fwd { hit.s } else { ed.len - hit.s });
+    let tlen = lg.turn.as_ref().map_or(0.0, |t| path_len(&t.0));
+    let s = match &lg.turn {
+        Some((p, _)) if se >= lg.end - 0.5 => lg.end + path_progress(p, [x, z]),
+        _ => se,
+    };
+    let look = 7.0 + vf.abs() * 0.35;
+    let st = s + look;
+    let on_edge = |d: f32| n.lane(lg.e, if lg.fwd { d } else { ed.len - d }, lg.fwd).0;
+    let target = if st <= lg.end {
+        on_edge(st)
+    } else {
+        match &lg.turn {
+            Some((p, e2)) if st - lg.end < tlen => {
+                let _ = e2;
+                path_at(p, st - lg.end)
+            }
+            Some((_, e2)) => {
+                // past the turn: along the next edge from its mouth
+                let nd = &n.edges[*e2 as usize];
+                let fwd2 = nd.a == ai.ti as u32;
+                let d = (if fwd2 { nd.ta } else { nd.tb }) + st - lg.end - tlen;
+                n.lane(*e2, if fwd2 { d } else { nd.len - d }, fwd2).0
+            }
+            None => on_edge(lg.end),
+        }
+    };
+    let err = wrap_angle((target[0] - x).atan2(target[1] - z) - h);
+    (err, s, lg.end + (tlen - 1.0).max(0.0) + 9.0)
+}
+
+/// What an untroubled driver does on the road the car is on, m/s.
+pub(super) fn cruise(ai: &Ai) -> f32 {
+    let n = roads::net();
+    n.edge_between(ai.fi.max(0) as u32, ai.ti.max(0) as u32).map_or(9.0, |e| n.edges[e as usize].class.speed().min(17.0))
+}
+
+impl Sim {
+    /// Should car `i` wait at the mouth of the junction ahead? It gives way when it is about
+    /// to enter a roundabout, or is on the lesser road of a junction, and something is moving
+    /// through.
+    pub(super) fn gives_way(&self, i: usize, ai: &Ai) -> bool {
+        let n = roads::net();
+        let Some(lg) = leg(ai) else { return false };
+        let c = &self.cars[i];
+        let ed = &n.edges[lg.e as usize];
+        let node = &n.nodes[ai.ti as usize];
+        if node.out.len() < 3 {
+            return false;
+        }
+        let best = node.out.iter().map(|o| n.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
+        if node.kind != NodeKind::Roundabout && ed.class.rank() <= best {
+            return false;
+        }
+        let Some(hit) = n.nearest_where(c.x, c.z, 30.0, |k, _| k == lg.e) else { return false };
+        let s = if lg.fwd { hit.s } else { ed.len - hit.s };
+        if s < lg.end - 9.0 || s > lg.end + 0.5 {
+            return false;
+        }
+        let r = if node.kind == NodeKind::Roundabout { node.r + 4.0 } else { (ed.len - lg.end) + 9.0 };
+        let mine = (c.x - node.x).hypot(c.z - node.z);
+        self.cars.iter().enumerate().any(|(k, o)| k != i && o.driver != Driver::None && o.vx.hypot(o.vz) > 1.5 && (o.x - node.x).hypot(o.z - node.z) < r.min(mine - 1.0))
+    }
+
+    pub(super) fn spawn_traffic_graph(&mut self, initial: bool) -> bool {
+        let n = roads::net();
+        let (px, pz) = (self.player.x, self.player.z);
+        let near = n.edges_in(px - 230.0, pz - 230.0, px + 230.0, pz + 230.0);
+        if near.is_empty() {
+            return false;
+        }
+        for _ in 0..8 {
+            let e = near[self.rng.idx(near.len())];
+            let ed = &n.edges[e as usize];
+            if !ed.class.traffic() || ed.len - ed.ta - ed.tb < 24.0 {
+                continue;
+            }
+            // more of the traffic on the bigger roads
+            if matches!(ed.class, Class::Terrace | Class::Estate) && self.rng.chance(0.6) {
+                continue;
+            }
+            let fwd = ed.oneway || self.rng.chance(0.5);
+            let s = self.rng.range(ed.ta + 8.0, ed.len - ed.tb - 8.0);
+            let (p, hd) = n.lane(e, s, fwd);
+            let d = (p[0] - px).hypot(p[1] - pz);
+            if d < if initial { 25.0 } else { 80.0 } || d > 230.0 {
+                continue;
+            }
+            if self.cars.iter().any(|c| (c.x - p[0]).abs() < 12.0 && (c.z - p[1]).abs() < 12.0) {
+                continue;
+            }
+            let r = self.rng.f();
+            let lanes = matches!(ed.class, Class::Lane);
+            let none_about = !self.cars.iter().any(|c| c.is_trap() && c.driver == Driver::Ai);
+            let p_trap = if ed.class == Class::Dual { 0.0 } else if lanes { 0.32 } else if none_about { 0.16 } else { 0.067 };
+            let trap = self.rng.chance(p_trap) || self.force_trap;
+            let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
+            let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
+            let id = self.spawn_car(kind, p[0], p[1], hd, col);
+            let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
+            let (nn, nc) = neighbors(to as i32, 0);
+            let mut next = nn[self.rng.idx(nc)];
+            if next.0 == from as i32 {
+                next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
+            }
+            let c = self.car_mut(id).unwrap();
+            c.driver = Driver::Ai;
+            c.hb = false;
+            c.pristine = false;
+            c.officers = if kind == CarKind::Police { 2 } else { 0 };
+            let v0 = if trap { 4.5 } else { 8.0 };
+            c.vx = hd.sin() * v0;
+            c.vz = hd.cos() * v0;
+            c.ai = Some(Ai { fi: from as i32, fj: 0, ti: to as i32, tj: 0, ni: next.0, nj: 0, ..Default::default() });
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn spawn_ped_graph(&mut self, initial: bool) -> bool {
+        let n = roads::net();
+        let (px, pz) = (self.player.x, self.player.z);
+        // the sands in front of the promenade keep their strollers
+        if px > 40.0 && self.rng.chance(0.25) && surface_y(180.0, pz) > 0.05 {
+            let (x, z) = (self.rng.range(172.0, 252.0), pz + self.rng.range(-190.0, 190.0));
+            if surface_y(180.0, z) > 0.05 && (x - px).hypot(z - pz) > if initial { 12.0 } else { 55.0 } {
+                let i = self.spawn_human(HKind::Ped, x, z);
+                self.humans[i].node = None;
+                self.humans[i].beach = true;
+                return true;
+            }
+        }
+        let near = n.edges_in(px - 190.0, pz - 190.0, px + 190.0, pz + 190.0);
+        if near.is_empty() {
+            return false;
+        }
+        for _ in 0..8 {
+            let e = near[self.rng.idx(near.len())];
+            let ed = &n.edges[e as usize];
+            if ed.class.pavement() <= 0.0 || ed.class == Class::A && !self.rng.chance(0.3) || ed.len - ed.ta - ed.tb < 12.0 {
+                continue;
+            }
+            let s = self.rng.range(ed.ta + 2.0, ed.len - ed.tb - 2.0);
+            let side = self.rng.sign() as i32;
+            let p = pavement(e, s, side);
+            if n.layout.district_at(p).is_none() && !self.rng.chance(0.15) {
+                continue;
+            }
+            let d = (p[0] - px).hypot(p[1] - pz);
+            if d < if initial { 12.0 } else { 55.0 } || d > 200.0 {
+                continue;
+            }
+            let i = self.spawn_human(HKind::Ped, p[0], p[1]);
+            let toward_b = self.rng.chance(0.5) as i32;
+            self.humans[i].node = Some((e as i32, side, toward_b, s as i32));
+            self.humans[i].beach = false;
+            return true;
+        }
+        false
+    }
+}
+
+/// A point on the pavement of an edge: `s` metres along it, on the left (`side` 1) or right (-1).
+fn pavement(e: u32, s: f32, side: i32) -> P {
+    let n = roads::net();
+    let ed = &n.edges[e as usize];
+    let (p, d) = ed.at(s);
+    let c = ed.class;
+    let off = if c.pavement() > 0.0 { c.half() + c.verge() + c.pavement() * 0.5 } else { c.half() + 0.8 };
+    add(p, mul(left(d), side as f32 * off))
+}
+
+/// Where a pedestrian walks to next: on along the pavement of their edge, and at its end onto
+/// a pavement of another road that meets it there (so they cross at the junction).
+/// `Human::node` is (edge, side, towards `b`?, metres along).
+pub(super) fn next_target(rng: &mut Rng, h: &mut Human) {
+    let n = roads::net();
+    let (mut e, mut side, mut toward_b, mut s) = match h.node {
+        Some((e, side, tb, s)) if (e as usize) < n.edges.len() => (e as u32, side, tb != 0, s as f32),
+        _ => {
+            // adopt the nearest road with a pavement
+            match n.nearest_where(h.x, h.z, 120.0, |_, ed| ed.class.pavement() > 0.0) {
+                Some(hit) => (hit.edge, if hit.off >= 0.0 { 1 } else { -1 }, rng.chance(0.5), hit.s),
+                None => {
+                    h.tx = h.x + rng.range(-20.0, 20.0);
+                    h.tz = h.z + rng.range(-20.0, 20.0);
+                    return;
+                }
+            }
+        }
+    };
+    let ed = &n.edges[e as usize];
+    let (lo, hi) = (ed.ta + 1.0, ed.len - ed.tb - 1.0);
+    let at_end = if toward_b { s >= hi - 1.5 } else { s <= lo + 1.5 };
+    if at_end {
+        // onto another road at this junction, or back the way they came
+        let node = &n.nodes[(if toward_b { ed.b } else { ed.a }) as usize];
+        let walk: Vec<&(u32, bool)> = node.out.iter().filter(|o| n.edges[o.0 as usize].class.pavement() > 0.0 && n.edges[o.0 as usize].class != Class::Dual).collect();
+        if let Some(&(e2, at_b)) = (!walk.is_empty()).then(|| walk[rng.idx(walk.len())]) {
+            let nd = &n.edges[e2 as usize];
+            e = e2;
+            toward_b = !at_b;
+            s = if at_b { nd.len - nd.tb - 1.0 } else { nd.ta + 1.0 };
+            if rng.chance(0.5) {
+                side = -side;
+            }
+        } else {
+            toward_b = !toward_b;
+        }
+    }
+    let ed = &n.edges[e as usize];
+    let (lo, hi) = (ed.ta + 1.0, (ed.len - ed.tb - 1.0).max(ed.ta + 1.0));
+    s = if toward_b { (s + 22.0).min(hi) } else { (s - 22.0).max(lo) };
+    h.node = Some((e as i32, side, toward_b as i32, s as i32));
+    let p = pavement(e, s, side);
+    h.tx = p[0] + h.jx * 0.3;
+    h.tz = p[1] + h.jz * 0.3;
+}

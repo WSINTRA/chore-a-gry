@@ -1,0 +1,36 @@
+# The town on the road graph, moving (runs with ?roads=new): the starter car down Garth Road, a drive along the Coast Road, traffic taking the Staithe roundabout and a junction on the High Street, people on the pavements
+time 13
+tp -72.7 16 0
+wait 2
+tap f
+until in_car == true 4
+hold w 3
+shot down-garth-road
+expect car_kmh > 15
+release
+cartp 88.5 -40 0
+hold w 4
+shot coast-road-heading-south
+expect car_kmh > 25
+release
+tp 110 -590 0
+wait 4
+photo 128 22 -592 95 0 -560
+wait 3
+burst staithe-roundabout-traffic 6 1.5
+tp -640 -540 0
+wait 4
+photo -618 16 -528 -640 0 -556
+wait 3
+burst high-street-junction 4 1.5
+photo off
+tp -212 -404 0.55
+wait 4
+orbit 180 14 5 1.4
+wait 2
+shot people-on-a-terraced-street
+orbit off
+state end
+expect cars > 20
+expect humans > 5
+expect fps > 20

@@ -1,0 +1,1278 @@
+//! One 80 m tile of the town built on the road graph (`crate::roads`), for when that is switched
+//! on (`roads::on`). Tiles are only buckets for streaming: nothing in them follows their edges.
+//! A tile holds the ground inside it (textured by what the land is), the stretches of road,
+//! junctions and railway whose middle falls in it, the buildings of the plots and named places
+//! whose middle does, the open spaces' furniture, and the fields, hedges and woods of the
+//! country. The houses, shops, sheds and landmarks are the same builders the lattice town uses,
+//! handed a frame at the plot's own angle.
+use super::*;
+use crate::plan::Landmark;
+use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
+use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, sub, unit, Class, Net, NodeKind, Surface, P};
+use std::fmt::Write;
+
+/// Height of a carriageway's skin above the graded ground under it, and of paint above that.
+const SKIN: f32 = 0.04;
+const PAINT: f32 = 0.075;
+const WHITE: u32 = 0xdcdcd4;
+const YELLOW: u32 = 0xd8b83a;
+
+fn inside(x0: f32, z0: f32, p: P) -> bool {
+    p[0] >= x0 && p[0] < x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL
+}
+
+// ---------------------------------------------------------------------------------------------
+// The country: fields
+// ---------------------------------------------------------------------------------------------
+
+const FIELD: f32 = 110.0;
+
+fn field_seed(i: i32, j: i32) -> P {
+    let h = hash(i, j, 411);
+    [(i as f32 + 0.15 + 0.7 * (h & 0xff) as f32 / 255.0) * FIELD, (j as f32 + 0.15 + 0.7 * ((h >> 8) & 0xff) as f32 / 255.0) * FIELD]
+}
+
+/// The field a point is in (fields are the cells of a jittered lattice of seeds, so no two are
+/// the same shape) and how far the point is from its nearest boundary.
+fn field_at(p: P) -> ((i32, i32), f32) {
+    let (ci, cj) = ((p[0] / FIELD).floor() as i32, (p[1] / FIELD).floor() as i32);
+    let mut best = ((0, 0), f32::MAX, [0.0, 0.0]);
+    let mut second = (f32::MAX, [0.0, 0.0]);
+    for j in cj - 2..=cj + 2 {
+        for i in ci - 2..=ci + 2 {
+            let s = field_seed(i, j);
+            let d = dist(s, p);
+            if d < best.1 {
+                second = (best.1, best.2);
+                best = ((i, j), d, s);
+            } else if d < second.0 {
+                second = (d, s);
+            }
+        }
+    }
+    let edge = (second.0 * second.0 - best.1 * best.1) / (2.0 * dist(best.2, second.1)).max(1.0);
+    (best.0, edge)
+}
+
+fn field_land(id: (i32, i32)) -> Land {
+    let s = field_seed(id.0, id.1);
+    let (ci, cj) = cell_of(s[0], s[1]);
+    match land_of(ci, cj) {
+        Land::Farm | Land::Beck => Land::Pasture,
+        l => l,
+    }
+}
+
+/// The outline of a field, each side tagged with the field beyond it.
+fn field_poly(id: (i32, i32)) -> Vec<(P, (i32, i32))> {
+    let s = field_seed(id.0, id.1);
+    let r = 2.2 * FIELD;
+    let mut poly: Vec<(P, (i32, i32))> = vec![([s[0] - r, s[1] - r], id), ([s[0] + r, s[1] - r], id), ([s[0] + r, s[1] + r], id), ([s[0] - r, s[1] + r], id)];
+    for j in id.1 - 2..=id.1 + 2 {
+        for i in id.0 - 2..=id.0 + 2 {
+            if (i, j) == id {
+                continue;
+            }
+            let o = field_seed(i, j);
+            // keep the side of the bisector nearer our seed
+            let n = unit(sub(o, s));
+            let c = dot(n, lerp(s, o, 0.5));
+            let m = poly.len();
+            let mut out = Vec::with_capacity(m + 2);
+            for k in 0..m {
+                let ((a, la), (b, _)) = (poly[k], poly[(k + 1) % m]);
+                let (da, db) = (dot(n, a) - c, dot(n, b) - c);
+                if da <= 0.0 {
+                    out.push((a, la));
+                }
+                if (da <= 0.0) != (db <= 0.0) {
+                    let x = lerp(a, b, da / (da - db));
+                    // leaving the kept side: the cut runs along this neighbour's bisector
+                    out.push((x, if da <= 0.0 { (i, j) } else { la }));
+                }
+            }
+            poly = out;
+            if poly.len() < 3 {
+                return vec![];
+            }
+        }
+    }
+    poly
+}
+
+/// What the ground is covered with at a point.
+fn ground_tex(n: &Net, p: P) -> usize {
+    let lay = &n.layout;
+    if p[0] > lay.shore(p[1]) - 62.0 {
+        return T_SAND;
+    }
+    match lay.land(p) {
+        Use2::Sea => T_SAND,
+        Use2::Area(a) => match lay.areas[a as usize].kind.as_str() {
+            "basin" => T_SAND,
+            "docks" | "quay" | "prison" | "works" | "lot" | "market" | "station" => T_CONCRETE,
+            _ => T_GRASS,
+        },
+        Use2::District(d) => match lay.districts[d as usize].pattern {
+            Pattern::Centre | Pattern::Front => T_PAVE,
+            Pattern::Terraces | Pattern::Works => T_CONCRETE,
+            _ => T_GRASS,
+        },
+        Use2::Country => match field_land(field_at(p).0) {
+            Land::Meadow => T_FIELD,
+            Land::Crop => T_CROP,
+            Land::Moor => T_MOOR,
+            _ => T_GRASS,
+        },
+    }
+}
+
+/// Points scattered evenly over the tile, the same whichever tile asks: one in each square of
+/// a lattice of `sp` metres, with a hash to decide what stands there.
+fn scatter(x0: f32, z0: f32, sp: f32, salt: u32, mut f: impl FnMut(P, u32)) {
+    let (i0, j0) = ((x0 / sp).floor() as i32, (z0 / sp).floor() as i32);
+    let (i1, j1) = (((x0 + CELL) / sp).floor() as i32, ((z0 + CELL) / sp).floor() as i32);
+    for j in j0..=j1 {
+        for i in i0..=i1 {
+            let h = hash(i, j, salt);
+            let p = [(i as f32 + 0.1 + 0.8 * (h & 0xff) as f32 / 255.0) * sp, (j as f32 + 0.1 + 0.8 * ((h >> 8) & 0xff) as f32 / 255.0) * sp];
+            if inside(x0, z0, p) {
+                f(p, h >> 16);
+            }
+        }
+    }
+}
+
+/// Is a point clear of every road by `m` metres beyond its pavement?
+fn off_road(n: &Net, p: P, m: f32) -> bool {
+    n.nearest(p[0], p[1], 26.0).map_or(true, |h| h.d > n.edges[h.edge as usize].class.corridor() + m) && !n.nodes_in(p[0] - 30.0, p[1] - 30.0, p[0] + 30.0, p[1] + 30.0).iter().any(|i| {
+        let nd = &n.nodes[*i as usize];
+        nd.r > 0.0 && dist([nd.x, nd.z], p) < nd.r + 3.0 + m
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Roads
+// ---------------------------------------------------------------------------------------------
+
+/// One cross-section of a road: where its centre line is, which way is left, how high.
+#[derive(Clone, Copy)]
+struct Sec {
+    p: P,
+    l: P,
+    y: f32,
+    s: f32,
+}
+
+impl Gen {
+    fn at(&self, s: &Sec, off: f32, dy: f32) -> V3 {
+        v3(s.p[0] + s.l[0] * off, s.y + dy - self.lift, s.p[1] + s.l[1] * off)
+    }
+
+    /// A strip of road surface between two cross-sections, from offset `o0` to `o1` left of the
+    /// centre line, `dy` above the road's profile.
+    fn ribbon(&mut self, t: usize, a: &Sec, b: &Sec, o0: f32, o1: f32, dy: f32) {
+        let (tu, tv) = tile_m(t);
+        let q = [self.at(a, o1, dy), self.at(a, o0, dy), self.at(b, o0, dy), self.at(b, o1, dy)];
+        self.p.tex(t).quad(q, q.map(|v| (v.x / tu, v.z / tv)));
+    }
+
+    /// The same in a flat colour (paint).
+    fn stripe(&mut self, hex: u32, a: &Sec, b: &Sec, o0: f32, o1: f32) {
+        let q = [self.at(a, o1, PAINT), self.at(a, o0, PAINT), self.at(b, o0, PAINT), self.at(b, o1, PAINT)];
+        self.p.col(hex).quad(q, [(0.0, 0.0); 4]);
+    }
+
+    /// Kerb face at offset `o`, from the carriageway's skin up to `top`.
+    fn kerb(&mut self, a: &Sec, b: &Sec, o: f32, top: f32) {
+        let q = [self.at(a, o, -0.05), self.at(b, o, -0.05), self.at(b, o, top), self.at(a, o, top)];
+        self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+    }
+
+    /// A flat fan of triangles round `c` through `rim` (in clockwise order on the map).
+    fn fan(&mut self, t: usize, c: P, rim: &[P], y: f32, closed: bool) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = |p: P| v3(p[0], y - l, p[1]);
+        let m = rim.len();
+        let g = self.p.tex(t);
+        for k in 0..if closed { m } else { m - 1 } {
+            let (a, b) = (rim[k], rim[(k + 1) % m]);
+            let q = [v(c), v(b), v(a), v(a)];
+            g.quad_n(q, q.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+        }
+    }
+
+    /// A flat four-sided patch (corners clockwise on the map).
+    fn patch(&mut self, t: usize, q: [P; 4], y: f32) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = [q[3], q[2], q[1], q[0]].map(|p| v3(p[0], y - l, p[1]));
+        self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+    }
+
+    fn disc_paint(&mut self, hex: u32, c: P, r: f32, y: f32) {
+        let l = self.lift;
+        let g = self.p.col(hex);
+        for k in 0..10 {
+            let (a, b) = (k as f32 * TAU / 10.0, (k + 1) as f32 * TAU / 10.0);
+            let q = [v3(c[0], y - l, c[1]), v3(c[0] + b.cos() * r, y - l, c[1] + b.sin() * r), v3(c[0] + a.cos() * r, y - l, c[1] + a.sin() * r), v3(c[0] + a.cos() * r, y - l, c[1] + a.sin() * r)];
+            g.quad_n(q, [(0.0, 0.0); 4], [Vector3::y(); 4]);
+        }
+    }
+}
+
+/// The cross-sections of an edge near a tile: its points from `ta` to `len - tb` that are within
+/// reach of the tile, with the two trimmed ends exact.
+fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -> Vec<Sec> {
+    let ed = &n.edges[e as usize];
+    let m = ed.pts.len();
+    let near = |p: P| p[0] > x0 - 12.0 && p[0] < x0 + CELL + 12.0 && p[1] > z0 - 12.0 && p[1] < z0 + CELL + 12.0;
+    let (Some(k0), Some(k1)) = ((0..m).find(|k| near(ed.pts[*k])), (0..m).rev().find(|k| near(ed.pts[*k]))) else { return vec![] };
+    let (lo, hi) = (ed.ta, ed.len - ed.tb);
+    let sec = |s: f32| {
+        let (p, d) = ed.at(s);
+        Sec { p, l: left(d), y: gr.profile(n, e, s), s }
+    };
+    let mut out = vec![];
+    for k in k0.saturating_sub(1)..=(k1 + 1).min(m - 1) {
+        let s = ed.cum[k];
+        if s <= lo + 0.05 || s >= hi - 0.05 {
+            continue;
+        }
+        if out.is_empty() && k > 0 && ed.cum[k - 1] <= lo + 0.05 {
+            out.push(sec(lo));
+        }
+        // the normal at a point is square to the line through its neighbours, so strips mitre
+        let d = unit(sub(ed.pts[(k + 1).min(m - 1)], ed.pts[k.saturating_sub(1)]));
+        out.push(Sec { p: ed.pts[k], l: left(d), y: gr.ys[e as usize][k], s });
+        if k + 1 < m && ed.cum[k + 1] >= hi - 0.05 {
+            out.push(sec(hi));
+        }
+    }
+    if out.is_empty() && hi > lo && k0 > 0 && ed.cum[k0 - 1] <= lo + 0.05 && ed.cum[(k0).min(m - 1)] >= hi - 0.05 {
+        out.push(sec(lo));
+        out.push(sec(hi));
+    }
+    out
+}
+
+fn in_town(n: &Net, p: P) -> bool {
+    n.layout.district_at(p).is_some()
+}
+
+/// The surface, kerbs, markings, lamps, parked cars and bins of the stretches of one edge whose
+/// middle is in the tile.
+fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) {
+    let ed = &n.edges[e as usize];
+    let secs = sections(n, gr, e, x0, z0);
+    let c = ed.class;
+    let (half, verge, pave, med) = (c.half(), c.verge(), c.pavement(), c.median());
+    let he = hash(e as i32, 9, 501);
+    for w in secs.windows(2) {
+        let (a, b) = (&w[0], &w[1]);
+        let mid = lerp(a.p, b.p, 0.5);
+        if !inside(x0, z0, mid) {
+            continue;
+        }
+        let town = in_town(n, mid);
+        let dash = |period: f32, on: f32| ((a.s + b.s) * 0.5).rem_euclid(period) < on;
+        match c {
+            Class::Dual => {
+                g.ribbon(T_GRASS, a, b, -med, med, 0.16);
+                for s in [-1.0f32, 1.0] {
+                    g.ribbon(T_TARMAC, a, b, (s * med).min(s * half), (s * med).max(s * half), SKIN);
+                    g.kerb(a, b, s * med, 0.16);
+                    g.ribbon(T_GRASS, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
+                    // edge lines and lane dashes
+                    for o in [med + 0.35, half - 0.35] {
+                        g.stripe(WHITE, a, b, s * o - 0.07, s * o + 0.07);
+                    }
+                    if dash(12.0, 4.0) {
+                        let o = s * (med + half) * 0.5;
+                        g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
+                    }
+                }
+            }
+            Class::Alley => g.ribbon(T_COBBLE, a, b, -half, half, SKIN),
+            Class::Track => g.ribbon(T_FIELD, a, b, -half, half, SKIN),
+            Class::Path => g.ribbon(T_PAVE, a, b, -half, half, SKIN),
+            _ => {
+                g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
+                let paved = pave > 0.0 && (town || !matches!(c, Class::A));
+                for s in [-1.0f32, 1.0] {
+                    let (k0, k1, k2) = (s * half, s * (half + verge), s * (half + verge + pave));
+                    if verge > 0.0 {
+                        // an estate's verge is kerbed; a lane's or an A-road's is just the bank
+                        let up = if c == Class::Estate { PAVE_Y + SKIN } else { 0.03 };
+                        g.ribbon(T_GRASS, a, b, k0.min(k1), k0.max(k1), up);
+                        if c == Class::Estate {
+                            g.kerb(a, b, k0, PAVE_Y + SKIN);
+                        }
+                    }
+                    if paved {
+                        g.ribbon(T_PAVE, a, b, k1.min(k2), k1.max(k2), PAVE_Y + SKIN);
+                        if verge == 0.0 {
+                            g.kerb(a, b, k0, PAVE_Y + SKIN);
+                        }
+                    }
+                }
+                match c {
+                    Class::A => {
+                        if dash(9.0, 6.0) {
+                            g.stripe(WHITE, a, b, -0.07, 0.07);
+                        }
+                        for o in [-(half - 0.25), half - 0.25] {
+                            g.stripe(WHITE, a, b, o - 0.05, o + 0.05);
+                        }
+                    }
+                    Class::Main => {
+                        // a hatched strip down the middle
+                        for o in [-0.8f32, 0.8] {
+                            g.stripe(WHITE, a, b, o - 0.06, o + 0.06);
+                        }
+                        if dash(8.0, 4.0) {
+                            g.stripe(WHITE, a, b, -0.74, 0.74);
+                        }
+                    }
+                    Class::Street | Class::Estate => {
+                        if dash(9.0, 3.0) {
+                            g.stripe(WHITE, a, b, -0.07, 0.07);
+                        }
+                    }
+                    _ => {}
+                }
+                // double yellows up to a junction on the streets that have a kerb to paint
+                if matches!(c, Class::Main | Class::Street) && (a.s - ed.ta < 14.0 || ed.len - ed.tb - b.s < 14.0) && ed.ta + ed.tb > 0.0 {
+                    for s in [-1.0f32, 1.0] {
+                        for o in [half - 0.7, half - 0.45] {
+                            g.stripe(YELLOW, a, b, s * o - 0.05, s * o + 0.05);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if secs.len() < 2 {
+        return;
+    }
+    let sec_at = |s: f32| {
+        let (p, d) = ed.at(s);
+        Sec { p, l: left(d), y: gr.profile(n, e, s), s }
+    };
+    // give-way lines where this road is the lesser one at a junction (or meets a roundabout)
+    for (at_b, node) in [(false, ed.a), (true, ed.b)] {
+        let nd = &n.nodes[node as usize];
+        let trim = if at_b { ed.tb } else { ed.ta };
+        if trim <= 0.0 || !c.traffic() || (ed.oneway && !at_b) {
+            continue;
+        }
+        let best = nd.out.iter().map(|o| n.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
+        if nd.kind != NodeKind::Roundabout && c.rank() <= best {
+            continue;
+        }
+        let s = if at_b { ed.len - ed.tb - 0.6 } else { ed.ta + 0.6 };
+        let (sa, sb) = (sec_at(s - 0.12), sec_at(s + 0.12));
+        if !inside(x0, z0, sa.p) {
+            continue;
+        }
+        // the approach lane is on the left of traffic arriving
+        let side = if at_b { 1.0 } else { -1.0 };
+        let mut o = 0.3;
+        while o < half - 0.5 {
+            g.stripe(WHITE, &sa, &sb, (side * o).min(side * (o + 0.6)), (side * o).max(side * (o + 0.6)));
+            o += 0.9;
+        }
+    }
+    let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) || c == Class::Dual;
+    let run = ed.len - ed.ta - ed.tb;
+    // a zebra crossing with its beacons on the longer streets, here and there
+    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0;
+    let zs = ed.ta + run * 0.5;
+    if zebra {
+        let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
+        if inside(x0, z0, sa.p) {
+            let mut o = -(half - 0.7);
+            while o < half - 0.9 {
+                g.stripe(0xeeeeea, &sa, &sb, o, o + 0.6);
+                o += 1.2;
+            }
+            for s in [-1.0f32, 1.0] {
+                let p = add(sa.p, mul(sa.l, s * (half + 0.7)));
+                g.belisha(p[0], p[1]);
+            }
+        }
+    }
+    // a bus stop on the main roads: the cage at the kerb and the shelter behind it
+    let bus = c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0;
+    let bs = ed.ta + run * 0.28;
+    if bus {
+        let (sa, sb) = (sec_at(bs - 8.0), sec_at(bs + 8.0));
+        if inside(x0, z0, sa.p) && in_town(n, sa.p) {
+            for o in [half - 2.7, half - 0.3] {
+                g.stripe(YELLOW, &sa, &sb, o - 0.06, o + 0.06);
+            }
+            let m = sec_at(bs);
+            let p = add(m.p, mul(m.l, half + 1.7));
+            // the shelter's open front (local -z) looks at the road
+            g.bus_shelter(&F::free(p[0], p[1], m.l[1], -m.l[0]), 0.0, 0.0);
+        }
+    }
+    if !town_class && c != Class::A {
+        return;
+    }
+    // lamps, parked cars and bins: one place every few metres along, decided by hash
+    let mut k = 0;
+    let mut s = ed.ta + 5.0;
+    while s < ed.len - ed.tb - 5.0 {
+        let m = sec_at(s);
+        let h = hash(e as i32, k, 502);
+        k += 1;
+        s += 6.0;
+        if !inside(x0, z0, m.p) {
+            continue;
+        }
+        let town = in_town(n, m.p);
+        if k % 5 == 0 && (town || c == Class::Dual) {
+            let side = if (k / 5) % 2 == 0 { 1.0 } else { -1.0 };
+            let o = if c == Class::Dual { half + 1.2 } else { half + verge + 0.5 };
+            let p = add(m.p, mul(m.l, side * o));
+            g.lamp(p[0], p[1]);
+        }
+        if !town || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
+            continue;
+        }
+        if let Some(off) = c.parking() {
+            let busy = match c {
+                Class::Terrace => 9,
+                Class::Estate => 7,
+                _ => 12,
+            };
+            if h % 100 < busy {
+                let side = if (h >> 8) % 2 == 0 { 1.0 } else { -1.0 };
+                let p = add(m.p, mul(m.l, side * off));
+                // facing the way the traffic on that side goes
+                let d = mul([-m.l[1], m.l[0]], side);
+                g.c.parked.push((p[0], p[1], d[0].atan2(d[1])));
+            }
+        }
+        if pave > 0.0 && (h >> 12) % 100 < 5 {
+            let side = if (h >> 20) % 2 == 0 { 1.0 } else { -1.0 };
+            let p = add(m.p, mul(m.l, side * (half + verge + pave - 0.5)));
+            let bins = [0x2f5a3a, 0x33363a, 0x5a4630, 0x2a4a7a];
+            if (h >> 24) % 9 == 0 {
+                g.prop(PropKind::Postbox, p[0], p[1], 0.0, 0xc01c1c);
+            } else {
+                g.prop(PropKind::Bin, p[0], p[1], 0.0, bins[((h >> 26) % 4) as usize]);
+            }
+        }
+    }
+}
+
+/// The surface of a junction: the carriageway between the ends of the roads that meet there and
+/// the pavement round its corners; a roundabout's ring and island; a cul-de-sac's turning head.
+fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
+    let nd = &n.nodes[ni as usize];
+    let c = [nd.x, nd.z];
+    let y = gr.node_y[ni as usize];
+    let town = in_town(n, c);
+    // each arm: where its trimmed end is, which way it leaves, its class
+    let arms: Vec<(P, P, Class)> = nd
+        .out
+        .iter()
+        .map(|&(e, at_b)| {
+            let ed = &n.edges[e as usize];
+            let (p, d) = ed.at(if at_b { ed.len - ed.tb } else { ed.ta });
+            (p, if at_b { mul(d, -1.0) } else { d }, ed.class)
+        })
+        .collect();
+    let ring = |r: f32, k: usize, steps: usize| -> P {
+        let a = k as f32 * TAU / steps as f32;
+        [c[0] + a.cos() * r, c[1] + a.sin() * r]
+    };
+    match nd.kind {
+        NodeKind::Roundabout => {
+            let (r, ri) = (nd.r + 0.4, (nd.r - 7.5).max(2.0));
+            let steps = 28;
+            for k in 0..steps {
+                g.patch(T_TARMAC, [ring(ri, k, steps), ring(r, k, steps), ring(r, k + 1, steps), ring(ri, k + 1, steps)], y + SKIN);
+                // the island: kerbed grass, a touch domed
+                let l = g.lift;
+                let (a, b) = (ring(ri, k, steps), ring(ri, k + 1, steps));
+                let (tu, tv) = tile_m(T_GRASS);
+                let q = [v3(c[0], y + 0.5 - l, c[1]), v3(b[0], y + 0.18 - l, b[1]), v3(a[0], y + 0.18 - l, a[1]), v3(a[0], y + 0.18 - l, a[1])];
+                g.p.tex(T_GRASS).quad(q, q.map(|p| (p.x / tu, p.z / tv)));
+                let q = [v3(a[0], y - l, a[1]), v3(b[0], y - l, b[1]), v3(b[0], y + 0.18 - l, b[1]), v3(a[0], y + 0.18 - l, a[1])];
+                g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                // a broken white line round the outside, and a pavement where no road joins
+                let m = ring(r - 0.5, k, steps * 2 + 1);
+                let _ = m;
+                let open = arms.iter().any(|(p, _, cl)| dist(*p, ring(r, k, steps)) < cl.corridor() + 2.5 || dist(*p, ring(r, k + 1, steps)) < cl.corridor() + 2.5);
+                if !open && town {
+                    g.patch(T_PAVE, [ring(r, k, steps), ring(r + 2.4, k, steps), ring(r + 2.4, k + 1, steps), ring(r, k + 1, steps)], y + PAVE_Y + SKIN);
+                }
+            }
+            // chevron board in the middle of the island would go here; a lamp does for now
+            g.lamp(c[0], c[1]);
+        }
+        NodeKind::Head => {
+            let steps = 16;
+            let rim: Vec<P> = (0..steps).map(|k| ring(nd.r, k, steps)).collect();
+            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            for k in 0..steps {
+                let open = arms.iter().any(|(p, d, cl)| {
+                    let m = ring(nd.r, k, steps * 2).map(|v| v);
+                    let _ = m;
+                    let mid = lerp(ring(nd.r, k, steps), ring(nd.r, k + 1, steps), 0.5);
+                    dot(sub(mid, *p), *d) > -2.0 && dot(sub(mid, c), *d) > 0.0 && (dot(sub(mid, c), left(*d))).abs() < cl.corridor() + 1.0
+                });
+                if !open {
+                    g.patch(T_PAVE, [ring(nd.r, k, steps), ring(nd.r + 1.8, k, steps), ring(nd.r + 1.8, k + 1, steps), ring(nd.r, k + 1, steps)], y + PAVE_Y + SKIN);
+                }
+            }
+        }
+        _ => {
+            if arms.len() < 3 {
+                return;
+            }
+            // clockwise round the junction: each arm's left kerb, then its right
+            let mut rim: Vec<P> = vec![];
+            for (p, d, cl) in &arms {
+                let l = left(*d);
+                rim.push(add(*p, mul(l, cl.half())));
+                rim.push(add(*p, mul(l, -cl.half())));
+            }
+            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            for k in 0..arms.len() {
+                let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
+                let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
+                if (wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)) {
+                    continue;
+                }
+                let (la, lb) = (left(da), left(db));
+                let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
+                let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
+                g.patch(T_PAVE, [ka, ba, bb, kb], y + PAVE_Y + SKIN);
+                let l = g.lift;
+                let q = [v3(ka[0], y - l, ka[1]), v3(kb[0], y - l, kb[1]), v3(kb[0], y + PAVE_Y + SKIN - l, kb[1]), v3(ka[0], y + PAVE_Y + SKIN - l, ka[1])];
+                g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+            }
+            match nd.kind {
+                NodeKind::Mini => {
+                    g.disc_paint(WHITE, c, 1.6, y + PAINT);
+                }
+                NodeKind::Signals => {
+                    // a signal head on a pole at the left of each approach
+                    for (p, d, cl) in &arms {
+                        let q = add(*p, mul(left(*d), -(cl.half() + 0.6)));
+                        on_ground(g, q[0], q[1], |g| {
+                            g.p.col(0x2c2f33).prism(&tr(q[0], 0.0, q[1]), 0.07, 0.07, 3.3, 6, false);
+                            g.p.col(0x15161a).cuboid(v3(q[0], 3.0, q[1]), v3(0.34, 0.95, 0.34));
+                            for (k, hex) in [0xd03020u32, 0xe0a020, 0x30b050].into_iter().enumerate() {
+                                g.p.glow(hex).cuboid(v3(q[0] + d[0] * 0.18, 3.3 - k as f32 * 0.3, q[1] + d[1] * 0.18), v3(0.16, 0.16, 0.16));
+                            }
+                            g.c.colliders.push(Collider { min_x: q[0] - 0.12, max_x: q[0] + 0.12, min_z: q[1] - 0.12, max_z: q[1] + 0.12, h: 3.4, los: false });
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Track of the railway through the tile: ballast, two rails.
+fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
+    if plan().landmark(g.ci, g.cj).map_or(false, |l| l.kind == Kind::Viaduct) {
+        return;
+    }
+    for r in &n.layout.rail {
+        for w in r.pts.windows(2) {
+            let mid = lerp(w[0], w[1], 0.5);
+            if !inside(x0, z0, mid) {
+                continue;
+            }
+            let l = left(unit(sub(w[1], w[0])));
+            let (a, b) = (Sec { p: w[0], l, y: ground_y(w[0][0], w[0][1]), s: 0.0 }, Sec { p: w[1], l, y: ground_y(w[1][0], w[1][1]), s: 0.0 });
+            let q = [g.at(&a, 1.9, 0.12), g.at(&a, -1.9, 0.12), g.at(&b, -1.9, 0.12), g.at(&b, 1.9, 0.12)];
+            g.p.col(0x6b6860).quad(q, [(0.0, 0.0); 4]);
+            for o in [-0.72f32, 0.72] {
+                let q = [g.at(&a, o + 0.06, 0.26), g.at(&a, o - 0.06, 0.26), g.at(&b, o - 0.06, 0.26), g.at(&b, o + 0.06, 0.26)];
+                g.p.col(0x3a3a3e).quad(q, [(0.0, 0.0); 4]);
+            }
+            let q = [g.at(&a, 1.25, 0.2), g.at(&a, -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.15), -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.15), 1.25, 0.2)];
+            g.p.col(0x4a3d30).quad(q, [(0.0, 0.0); 4]);
+            let q = [g.at(&lerp_sec(&a, &b, 0.5), 1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.5), -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.65), -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.65), 1.25, 0.2)];
+            g.p.col(0x4a3d30).quad(q, [(0.0, 0.0); 4]);
+        }
+    }
+}
+
+fn lerp_sec(a: &Sec, b: &Sec, t: f32) -> Sec {
+    Sec { p: lerp(a.p, b.p, t), l: a.l, y: a.y + (b.y - a.y) * t, s: 0.0 }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Buildings
+// ---------------------------------------------------------------------------------------------
+
+/// A seafront guest house, one bay of a row.
+fn guest_house(g: &mut Gen, f: &F, flip: bool, arcade: Option<usize>) {
+    let (w, d, h) = (6.0, 10.0, 8.4);
+    let base = g.level(f, 0.0, 0.0, w, d);
+    g.lifted(base, |g| {
+        match arcade {
+            Some(k) => {
+                let (slot, gh) = [(F_ARCADE, 4.2), (F_BINGO, 4.2), (F_SHOP_CHIPPY, 3.6), (F_KEBAB, 3.6)][k % 4];
+                g.fac(f, slot, (w, 0.0), (0.0, 0.0), 0.0, gh, false);
+                g.fac(f, F_SHOP_UP_A, (w, 0.0), (0.0, 0.0), gh, h, false);
+            }
+            None => g.fac(f, if flip { F_GUEST_A } else { F_GUEST_B }, (w, 0.0), (0.0, 0.0), 0.0, h, flip),
+        }
+        g.fac(f, F_SHOP_UP_B, (0.0, d), (w, d), 5.4, h, false);
+        g.wall(f, T_BRICK, (0.0, d), (w, d), 0.0, 5.4);
+        g.wall(f, T_BRICK, (0.0, 0.0), (0.0, d), 0.0, h);
+        g.wall(f, T_BRICK, (w, d), (w, 0.0), 0.0, h);
+        g.gable_roof(f, T_SLATE, T_BRICK, 0.0, 0.0, w, d, h, 3.0, 0.3);
+        if flip {
+            g.chimney(f, 0.8, 4.0, h + 2.0, h + 4.2, T_BRICK);
+        }
+        g.coll(f, 0.0, 0.0, w, d, h + 3.0, true);
+    });
+}
+
+fn build_plot(g: &mut Gen, n: &Net, i: u32) {
+    let p = &n.plots[i as usize];
+    g.rng = Rng(hash(i as i32, 77, 5));
+    let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
+    // the frame's origin at the left end of the frontage, `inset` metres back from the pavement
+    let frame = |inset: f32| F::free(p.x - ex.0 * p.w * 0.5 + ez.0 * inset, p.z - ex.1 * p.w * 0.5 + ez.1 * inset, ex.0, ex.1);
+    let he = hash(p.edge as i32, 3, 78);
+    match p.kind {
+        PlotKind::Terrace | PlotKind::Cottage => g.terrace_row(&frame(0.0), 1, 6.0),
+        PlotKind::Semi | PlotKind::Detached => {
+            let f = frame(5.3);
+            g.semi_pair(&f, 0.0, p.d - 5.3 - 7.5 - 0.6);
+            // a drive beside it, and as often as not a car on it
+            if p.kind == PlotKind::Semi {
+                g.top(&f, T_CONCRETE, 12.3, -5.3, 15.4, 7.4, 0.13);
+                if g.rng.chance(0.3) {
+                    let (px, pz) = f.p(13.9, 2.0);
+                    g.c.parked.push((px, pz, f.heading()));
+                }
+            }
+        }
+        PlotKind::Shop => g.parade(&frame(0.0), 1, 1 + (he % 2) as usize, None),
+        PlotKind::Guest => {
+            let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
+            guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
+        }
+        PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0),
+        PlotKind::Flats => {
+            if he % 5 < 3 {
+                g.tower(&frame(8.0).shift(3.0), 9 + (hash(i as i32, 1, 79) % 8) as usize);
+            } else {
+                g.deck_flats(&frame(10.0).shift(1.0), 4, 3 + (he % 2) as usize);
+            }
+        }
+        PlotKind::Place => build_site(g, n, p.place as usize),
+    }
+}
+
+impl F {
+    /// The same frame moved `dx` along its front.
+    fn shift(&self, dx: f32) -> F {
+        let (ox, oz) = self.p(dx, 0.0);
+        F { ox, oz, ..*self }
+    }
+}
+
+/// The landmark on a named place's site: the lattice town's builders, on a square of its own.
+fn build_site(g: &mut Gen, n: &Net, k: usize) {
+    let pl = &n.layout.places[k];
+    g.rng = Rng(hash(k as i32, 91, 6));
+    let (cx, cz) = (pl.x, pl.z);
+    let rot = if pl.face[1] < -0.5 {
+        0
+    } else if pl.face[1] > 0.5 {
+        1
+    } else if pl.face[0] < 0.0 {
+        2
+    } else {
+        3
+    };
+    // the paved square the builders expect a block to be, with its kerb
+    g.top(&WORLD, T_PAVE, cx - 32.0, cz - 32.0, cx + 32.0, cz + 32.0, PAVE_Y);
+    let f = F::new(cx, cz, 0);
+    for (a, b) in [((-32.0, -32.0), (-32.0, 32.0)), ((-32.0, 32.0), (32.0, 32.0)), ((32.0, 32.0), (32.0, -32.0)), ((32.0, -32.0), (-32.0, -32.0))] {
+        g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
+    }
+    match (pl.kind.as_str(), crate::plan::kind_of(&pl.kind)) {
+        ("supermarket", _) => supermarket(g, cx, cz),
+        ("power", _) => {
+            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
+            g.cooling_tower(cx - 13.0, cz - 8.0, 11.0, 38.0);
+            g.cooling_tower(cx + 12.0, cz - 12.0, 11.0, 38.0);
+            g.stack(cx + 18.0, cz + 16.0, 55.0);
+            g.shed(&F::new(cx - 24.0, cz + 8.0, 0), 2, 14.0);
+        }
+        ("gasworks", _) => {
+            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
+            g.gas_holder(cx - 6.0, cz - 4.0);
+            g.shed(&F::new(cx + 4.0, cz + 12.0, 0), 2, 12.0);
+        }
+        ("warehouse", _) => {
+            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
+            g.shed(&F::new(cx - 24.0, cz - 20.0, rot), 4, 26.0);
+            for (a, b) in [((-30.0, -30.0), (30.0, -30.0)), ((30.0, -30.0), (30.0, 30.0)), ((-30.0, 30.0), (-30.0, -30.0))] {
+                g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
+            }
+        }
+        ("station", _) => {
+            g.pub_house(&F::new(cx - 6.0, cz - 5.0, rot));
+            // the platform along the line
+            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
+        }
+        (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, cx, cz),
+        _ => {}
+    }
+}
+
+/// Things that stand at a named point without taking a site: the wagon on the green, the mast,
+/// the fair, horses, the coursing.
+fn build_spot(g: &mut Gen, n: &Net, k: usize) {
+    let pl = &n.layout.places[k];
+    g.rng = Rng(hash(k as i32, 92, 6));
+    let (x, z) = (pl.x, pl.z);
+    match pl.kind.as_str() {
+        "camp" => {
+            g.vardo(x - 20.0, z - 16.0);
+            g.horse(HorseSpot { x: x + 19.0, z: z - 20.0, yaw: 4.1, coat: 2, scale: 0.94, roam: 0.0, home: false });
+        }
+        "mast" => places::moor_top(g, Kind::Mast, x, z),
+        "trig" => places::moor_top(g, Kind::Trig, x, z),
+        "enginehouse" => places::moor_top(g, Kind::EngineHouse, x, z),
+        "fair" => places::fair(g, x, z),
+        "horses" => {
+            for k in 0..3 {
+                let a = k as f32 * 2.1 + 0.4;
+                g.loose_horse(x + a.cos() * 12.0, z + a.sin() * 12.0, 9.0);
+            }
+        }
+        "coursing" => {
+            g.c.coursing.push(CourseSpot { x, z: z + 24.0, yaw: PI, len: 54.0, half: 24.0 });
+            for (dx, dz) in crate::animals::COURSE_MEN {
+                let (mx, mz) = (x + dx, z + 24.0 + dz);
+                g.c.colliders.push(Collider { min_x: mx - 0.3, max_x: mx + 0.3, min_z: mz - 0.3, max_z: mz + 0.3, h: ground_y(mx, mz) + 1.8, los: false });
+            }
+        }
+        "green" => {
+            if hash(k as i32, 4, 93) % 2 == 0 {
+                g.tethered(x + 6.0, z - 4.0);
+            }
+        }
+        "farm" => {
+            // the house, a barn and the yard between, as the lattice's farm block has them
+            g.top(&WORLD, T_CONCRETE, x - 20.0, z - 22.0, x + 22.0, z + 6.0, 0.06);
+            g.terrace_row(&F::new(x - 18.0, z - 20.0, 1), 2, 0.0);
+            g.shed(&F::new(x - 2.0, z - 20.0, 0), 2, 14.0);
+            g.c.parked.push((x + 6.0, z + 2.0, PI / 2.0));
+        }
+        "hide" => {
+            // the atching-place: two wagons drawn up by a fire, horses loose on the grass
+            g.vardo(x - 6.0, z - 2.0);
+            g.loose_horse(x + 12.0, z + 8.0, 10.0);
+            g.loose_horse(x - 14.0, z + 12.0, 10.0);
+        }
+        "prison" => {
+            // the gate lodge on the road side of its wall
+            let f = F::new(x - 44.0, z - 16.0, 2);
+            g.boxw(&f, T_BRICK, 0.0, 0.0, 32.0, 8.0, 0.0, 7.0);
+            g.slab(&f, T_FELT, 0.0, 0.0, 32.0, 8.0, 7.0);
+            g.cbox(&f, 0x2c3a44, 13.0, -0.1, 19.0, 0.2, 0.0, 4.2);
+            g.gcoll(&f, 0.0, 0.0, 32.0, 8.0, 7.0, true);
+        }
+        _ => {}
+    }
+}
+
+/// What an open space has in the part of it that is in this tile.
+fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
+    let lay = &n.layout;
+    for (ai, a) in lay.areas.iter().enumerate() {
+        if a.bb.2 < x0 || a.bb.0 > x0 + CELL || a.bb.3 < z0 || a.bb.1 > z0 + CELL {
+            continue;
+        }
+        let kind = a.kind.as_str();
+        // the boundary: railings round a park, a wall round the prison, a hedge round a pasture
+        let m = a.poly.len();
+        for k in 0..m {
+            let (p, q) = (a.poly[k], a.poly[(k + 1) % m]);
+            let len = dist(p, q);
+            let d = unit(sub(q, p));
+            let pieces = (len / 8.0).ceil().max(1.0) as usize;
+            for i in 0..pieces {
+                let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
+                let mid = add(p, mul(d, (s0 + s1) * 0.5));
+                // a gap in the middle of each side
+                if !inside(x0, z0, mid) || (pieces > 2 && i == pieces / 2) || !off_road(n, mid, 0.4) {
+                    continue;
+                }
+                let o = add(p, mul(d, s0));
+                let f = F::free(o[0], o[1], d[0], d[1]);
+                match kind {
+                    "park" | "green" | "field" => g.railing(&f, (0.0, 0.0), (s1 - s0, 0.0), 1.1, true),
+                    "prison" => {
+                        g.gwall(&f, T_BRICK, (0.0, 0.0), (s1 - s0, 0.0), 0.0, 5.5);
+                        g.gwall(&f, T_BRICK, (s1 - s0, 0.3), (0.0, 0.3), 0.0, 5.5);
+                        g.gcoll(&f, 0.0, 0.0, s1 - s0, 0.3, 5.5, true);
+                    }
+                    "pasture" | "fair" => g.boundary(&f, 4, 0.0, 0.0, s1 - s0, 0.0, true),
+                    "docks" => g.railing(&f, (0.0, 0.0), (s1 - s0, 0.0), 2.2, true),
+                    _ => {}
+                }
+            }
+        }
+        let salt = 600 + ai as u32;
+        match kind {
+            "park" | "green" => scatter(x0, z0, 15.0, salt, |p, h| {
+                if lay.area_at(p) == Some(ai) && h % 100 < 34 && crate::roads::poly_dist(&a.poly, p) > 3.0 && !lay.places.iter().any(|pl| pl.kind == "camp" && (pl.x - p[0]).abs() < 34.0 && (pl.z - p[1]).abs() < 30.0) {
+                    g.tree(p[0], p[1], 7.0 + (h % 5) as f32);
+                } else if lay.area_at(p) == Some(ai) && h % 100 > 95 {
+                    g.prop(PropKind::Bench, p[0], p[1], (h % 6) as f32, 0x4a3a2a);
+                }
+            }),
+            "prison" => scatter(x0, z0, 40.0, salt, |p, h| {
+                if lay.area_at(p) == Some(ai) && crate::roads::poly_dist(&a.poly, p) > 22.0 {
+                    // cell blocks
+                    g.deck_flats(&F::new(p[0] - 14.0, p[1] - 4.0, (h % 2) as u8 * 2), 4, 4);
+                }
+            }),
+            "docks" => scatter(x0, z0, 22.0, salt, |p, h| {
+                if lay.area_at(p) == Some(ai) && crate::roads::poly_dist(&a.poly, p) > 6.0 && h % 100 < 55 {
+                    // containers, some stacked
+                    let cols = [0x7a2e22, 0x2b4a6a, 0x3d5a3a, 0x8a6a2a];
+                    on_ground(g, p[0], p[1], |g| {
+                        let n2 = 1 + (h >> 8) % 2;
+                        for k in 0..n2 {
+                            g.p.col(cols[((h >> (4 + k * 3)) % 4) as usize]).cuboid(v3(p[0], 1.3 + 2.6 * k as f32, p[1]), v3(12.0, 2.6, 2.5));
+                        }
+                        g.c.colliders.push(Collider { min_x: p[0] - 6.0, max_x: p[0] + 6.0, min_z: p[1] - 1.25, max_z: p[1] + 1.25, h: 2.6 * n2 as f32, los: true });
+                    });
+                }
+            }),
+            _ => {}
+        }
+    }
+}
+
+/// Hedges and walls between the fields, trees in the woods and hedgerows, sheep, bales, boulders.
+fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+    let lay = &n.layout;
+    let open = |p: P| lay.land(p) == Use2::Country && p[0] < lay.shore(p[1]) - 70.0;
+    let (fi0, fj0) = (((x0 - FIELD) / FIELD).floor() as i32, ((z0 - FIELD) / FIELD).floor() as i32);
+    let (fi1, fj1) = (((x0 + CELL + FIELD) / FIELD).floor() as i32, ((z0 + CELL + FIELD) / FIELD).floor() as i32);
+    for fj in fj0..=fj1 {
+        for fi in fi0..=fi1 {
+            let id = (fi, fj);
+            let poly = field_poly(id);
+            let me = field_land(id);
+            let m = poly.len();
+            for k in 0..m {
+                let ((p, nb), (q, _)) = (poly[k], poly[(k + 1) % m]);
+                // each boundary belongs to the field with the lower id
+                if nb <= id {
+                    continue;
+                }
+                let other = field_land(nb);
+                if me == Land::Moor && other == Land::Moor {
+                    continue;
+                }
+                let len = dist(p, q);
+                if len < 6.0 {
+                    continue;
+                }
+                let d = unit(sub(q, p));
+                let pieces = (len / 8.0).ceil() as usize;
+                let gate = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412) as usize % pieces;
+                for i in 0..pieces {
+                    let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
+                    let mid = add(p, mul(d, (s0 + s1) * 0.5));
+                    if !inside(x0, z0, mid) || i == gate || !open(mid) || !off_road(n, mid, 1.0) || gr.water(n, mid[0], mid[1]) > 0.2 {
+                        continue;
+                    }
+                    let rug = ruggedness(mid[0], mid[1]);
+                    let kind = if rug > 0.4 || me == Land::Moor || other == Land::Moor { 5 } else { 4 };
+                    let o = add(p, mul(d, s0));
+                    g.boundary(&F::free(o[0], o[1], d[0], d[1]), kind, 0.0, 0.0, s1 - s0, 0.0, true);
+                    let h = hash(mid[0] as i32, mid[1] as i32, 413);
+                    if kind == 4 && h % 100 < 22 {
+                        g.tree(mid[0], mid[1], 8.0 + (h >> 8) as f32 % 5.0);
+                    }
+                }
+            }
+        }
+    }
+    // woods: a tree in every ten-metre square of a wooded field
+    scatter(x0, z0, 10.0, 414, |p, h| {
+        if !open(p) {
+            return;
+        }
+        let (id, edge) = field_at(p);
+        let land = field_land(id);
+        if !matches!(land, Land::Wood | Land::Pines) || edge < 3.0 || !off_road(n, p, 3.0) || gr.water(n, p[0], p[1]) > 0.2 || h % 100 < 12 {
+            return;
+        }
+        if land == Land::Pines {
+            g.tree_kind(p[0], p[1], 11.0 + (h % 6) as f32, 3);
+        } else {
+            let kd = [0, 0, 1, 1, 2][(h % 5) as usize];
+            let hgt = 7.0 + ((h >> 4) % 8) as f32;
+            g.tree_kind(p[0], p[1], if kd == 2 { hgt * 0.45 } else { hgt }, kd);
+        }
+    });
+    // what is in the open fields
+    scatter(x0, z0, 26.0, 415, |p, h| {
+        if !open(p) || !off_road(n, p, 4.0) || gr.water(n, p[0], p[1]) > 0.1 {
+            return;
+        }
+        let (id, edge) = field_at(p);
+        if edge < 4.0 {
+            return;
+        }
+        match field_land(id) {
+            Land::Pasture if h % 100 < 40 => sheep(g, p[0], p[1]),
+            Land::Meadow if h % 100 < 30 => on_ground(g, p[0], p[1], |g| {
+                g.model0(PropModel::RoundBaleHay, p[0], p[1], (h % 7) as f32 * 0.4);
+                g.c.colliders.push(Collider { min_x: p[0] - 0.7, max_x: p[0] + 0.7, min_z: p[1] - 0.7, max_z: p[1] + 0.7, h: 1.25, los: false });
+            }),
+            Land::Moor if h % 100 < 45 => {
+                let s = 0.5 + (h % 11) as f32 * 0.1;
+                on_ground(g, p[0], p[1], |g| {
+                    g.p.solid.ball(v3(p[0], s * 0.25, p[1]), v3(s, s * 0.6, s * 0.8), 6, 4, pal_uv(0x6e6a60));
+                    g.c.colliders.push(Collider { min_x: p[0] - s * 0.7, max_x: p[0] + s * 0.7, min_z: p[1] - s * 0.6, max_z: p[1] + s * 0.6, h: s * 0.8, los: false });
+                });
+            }
+            _ => {}
+        }
+    });
+}
+
+// ---------------------------------------------------------------------------------------------
+// The tile
+// ---------------------------------------------------------------------------------------------
+
+/// The z range in which the old promenade, sands and pier are built along the Front.
+fn front_range() -> (f32, f32) {
+    static R: std::sync::OnceLock<(f32, f32)> = std::sync::OnceLock::new();
+    *R.get_or_init(|| roads::net().layout.districts.iter().filter(|d| d.pattern == Pattern::Front).fold((f32::MAX, f32::MIN), |r, d| (r.0.min(d.bb.1), r.1.max(d.bb.3))))
+}
+
+fn promenade(cj: i32) -> bool {
+    let (a, b) = front_range();
+    let z0 = road_z(cj);
+    z0 >= a - 20.0 && z0 + CELL <= b + 20.0
+}
+
+/// Colliders belong to the tile their middle is in.
+fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
+    c.colliders.retain(|k| inside(x0, z0, [(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5]));
+    c.obbs.retain(|k| inside(x0, z0, [k.cx, k.cz]));
+}
+
+pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
+    let n = roads::net();
+    let gr = ground::ground();
+    let (x0, z0) = (road_x(ci), road_z(cj));
+    let (cx, cz) = block_center(ci, cj);
+    let kind = cell_kind(ci, cj);
+    let mut g = new_gen(ci, cj, kind);
+    if kind == CellKind::Sea {
+        return (g.c, g.p);
+    }
+    // the ground, on the four-metre lattice the heights are defined on
+    const Q: usize = (CELL / ground::STEP) as usize;
+    let hgt: Vec<f32> = (0..(Q + 3) * (Q + 3)).map(|k| ground_y(x0 + ((k % (Q + 3)) as f32 - 1.0) * ground::STEP, z0 + ((k / (Q + 3)) as f32 - 1.0) * ground::STEP)).collect();
+    let h_at = |i: usize, j: usize| hgt[(j + 1) * (Q + 3) + i + 1];
+    let nm = |i: usize, j: usize| {
+        let at = |i: isize, j: isize| hgt[((j + 1) as usize) * (Q + 3) + (i + 1) as usize];
+        let (i, j) = (i as isize, j as isize);
+        v3(-(at(i + 1, j) - at(i - 1, j)) / (2.0 * ground::STEP), 1.0, -(at(i, j + 1) - at(i, j - 1)) / (2.0 * ground::STEP)).normalize()
+    };
+    let mut wet = false;
+    for j in 0..Q {
+        for i in 0..Q {
+            let c = [x0 + (i as f32 + 0.5) * ground::STEP, z0 + (j as f32 + 0.5) * ground::STEP];
+            let t = ground_tex(n, c);
+            let (tu, tv) = tile_m(t);
+            let q = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)];
+            let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, h_at(k.0, k.1), z0 + k.1 as f32 * ground::STEP));
+            g.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), q.map(|k| nm(k.0, k.1)));
+            if let Some(wy) = ground::water_y(c[0], c[1]) {
+                // the sea itself is the renderer's; becks and the harbour are ours
+                if c[0] < n.layout.shore(c[1]) {
+                    let (wu, wv) = tile_m(T_WATER);
+                    let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, wy, z0 + k.1 as f32 * ground::STEP));
+                    g.p.tex(T_WATER).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+                    wet = true;
+                }
+            }
+        }
+    }
+    let _ = wet;
+    // roads, junctions, railway
+    for e in n.edges_in(x0 - 14.0, z0 - 14.0, x0 + CELL + 14.0, z0 + CELL + 14.0) {
+        edge_surface(&mut g, n, gr, e, x0, z0);
+    }
+    for ni in n.nodes_in(x0, z0, x0 + CELL, z0 + CELL) {
+        if inside(x0, z0, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) {
+            node_surface(&mut g, n, gr, ni);
+        }
+    }
+    rails(&mut g, n, x0, z0);
+    // the old seafront along the Front: promenade, railings, sands, huts, the pier
+    if ci == 5 && promenade(cj) {
+        gen_beach(&mut g, ci, cj, cz);
+    }
+    if plan().landmark(ci, cj).map_or(false, |l| l.kind == Kind::Viaduct) {
+        places::viaduct(&mut g, ci, cj);
+    }
+    areas(&mut g, n, x0, z0);
+    country(&mut g, n, gr, x0, z0);
+    // buildings: this tile's plots and places; solid things are kept by the tile they stand in,
+    // so those of the neighbours' plots that reach over the edge are worked out here too
+    let own: Vec<u32> = n.plots_in(x0, z0, x0 + CELL, z0 + CELL);
+    for &i in &own {
+        build_plot(&mut g, n, i);
+    }
+    for (k, pl) in n.layout.places.iter().enumerate() {
+        if pl.half == 0.0 && inside(x0, z0, [pl.x, pl.z]) {
+            build_spot(&mut g, n, k);
+        }
+    }
+    keep_own(&mut g.c, x0, z0);
+    let mut scratch = new_gen(ci, cj, kind);
+    for i in n.plots_in(x0 - 48.0, z0 - 48.0, x0 + CELL + 48.0, z0 + CELL + 48.0) {
+        let p = &n.plots[i as usize];
+        let c = p.centre();
+        let reach = if p.kind == PlotKind::Place { 47.0 } else { 20.0 };
+        if own.contains(&i) || c[0] < x0 - reach || c[0] > x0 + CELL + reach || c[1] < z0 - reach || c[1] > z0 + CELL + reach {
+            continue;
+        }
+        build_plot(&mut scratch, n, i);
+        scratch.p = Parts::default();
+    }
+    keep_own(&mut scratch.c, x0, z0);
+    g.c.colliders.append(&mut scratch.c.colliders);
+    g.c.obbs.append(&mut scratch.c.obbs);
+    let _ = cx;
+    (g.c, g.p)
+}
+
+// ---------------------------------------------------------------------------------------------
+// What `world.rs`, the far map and the page ask
+// ---------------------------------------------------------------------------------------------
+
+/// Height of the walkable surface: pavements and kerbed verges a kerb above the road, the
+/// sites of the named places likewise, the promenade and the pier's deck as they were.
+pub fn surface_y_graph(x: f32, z: f32) -> f32 {
+    let (a, b) = front_range();
+    if x >= 168.0 && z > a && z < b {
+        if x >= 196.0 {
+            return pier_deck(x, z).unwrap_or_else(|| ground_y(x, z));
+        }
+        return PAVE_Y;
+    }
+    let n = roads::net();
+    let gy = ground_y(x, z);
+    match n.surface(x, z) {
+        (Surface::Pavement, _) => gy + PAVE_Y,
+        (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
+        (Surface::Median, _) => gy + 0.16,
+        (Surface::Off, _) => {
+            if n.layout.places.iter().any(|p| p.half > 0.0 && (p.x - x).abs() < p.half && (p.z - z).abs() < p.half) {
+                gy + PAVE_Y
+            } else {
+                gy
+            }
+        }
+        _ => gy,
+    }
+}
+
+/// The district of a tile, for the rules that still think in tiles (who spawns where).
+pub fn district_graph(ci: i32, cj: i32) -> District {
+    let n = roads::net();
+    let (cx, cz) = block_center(ci, cj);
+    match n.layout.land([cx, cz]) {
+        Use2::Sea => District::Beach,
+        Use2::District(d) => match n.layout.districts[d as usize].pattern {
+            Pattern::Terraces => District::OldTown,
+            Pattern::Centre => District::Midtown,
+            Pattern::Works => District::Industrial,
+            Pattern::Towers => District::Downtown,
+            Pattern::Front => District::Beach,
+            _ => District::Suburb,
+        },
+        Use2::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
+            "pasture" | "fair" | "wood" => District::Country,
+            "docks" | "quay" | "prison" => District::Industrial,
+            _ => District::Suburb,
+        },
+        Use2::Country => District::Country,
+    }
+}
+
+pub fn district_name_graph(ci: i32, cj: i32) -> Option<String> {
+    let n = roads::net();
+    let (cx, cz) = block_center(ci, cj);
+    match n.layout.land([cx, cz]) {
+        Use2::District(d) => Some(n.layout.districts[d as usize].name.clone()),
+        Use2::Area(a) if !n.layout.areas[a as usize].name.is_empty() => Some(n.layout.areas[a as usize].name.clone()),
+        _ => None,
+    }
+}
+
+/// The low-detail ground of a tile for the far map: the land in four squares, and the roads
+/// across it as plain strips. `sink`: how far below the true height it is drawn.
+pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
+    let n = roads::net();
+    let (x0, z0) = (road_x(ci), road_z(cj));
+    if x0 > n.layout.shore(z0 + 40.0) + 60.0 {
+        return;
+    }
+    const H: f32 = 40.0;
+    for j in 0..2 {
+        for i in 0..2 {
+            let (xa, za) = (x0 + i as f32 * H, z0 + j as f32 * H);
+            let t = ground_tex(n, [xa + H * 0.5, za + H * 0.5]);
+            let (tu, tv) = tile_m(t);
+            let v = [(xa, za + H), (xa + H, za + H), (xa + H, za), (xa, za)].map(|k| v3(k.0, ground_y(k.0, k.1) - sink, k.1));
+            p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+        }
+    }
+    let gr = ground::ground();
+    let (tu, tv) = tile_m(T_TARMAC);
+    for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
+        let ed = &n.edges[e as usize];
+        if matches!(ed.class, Class::Alley | Class::Path | Class::Track) {
+            continue;
+        }
+        let half = ed.class.half();
+        let m = ed.pts.len();
+        let mut k = 0;
+        while k + 1 < m {
+            let k2 = (k + 3).min(m - 1);
+            let (a, b) = (ed.pts[k], ed.pts[k2]);
+            if inside(x0, z0, lerp(a, b, 0.5)) {
+                let l = mul(left(unit(sub(b, a))), half);
+                let (ya, yb) = (gr.ys[e as usize][k] - sink + 0.25, gr.ys[e as usize][k2] - sink + 0.25);
+                let v = [v3(a[0] + l[0], ya, a[1] + l[1]), v3(a[0] - l[0], ya, a[1] - l[1]), v3(b[0] - l[0], yb, b[1] - l[1]), v3(b[0] + l[0], yb, b[1] + l[1])];
+                p.tex(T_TARMAC).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+            }
+            k = k2;
+        }
+    }
+}
+
+/// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs.
+pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
+    let n = roads::net();
+    let (x0, z0) = (road_x(ci), road_z(cj));
+    let mut out = FarCell { inner: T_GRASS, verge: T_GRASS, ..Default::default() };
+    for i in n.plots_in(x0, z0, x0 + CELL, z0 + CELL) {
+        let p = &n.plots[i as usize];
+        let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
+        // (frontage, depth, set back from the pavement, height, wall, roof)
+        let (w, d, back, h, wall, roof) = match p.kind {
+            PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55),
+            PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
+            PlotKind::Shop => (6.0, 10.0, 0.0, 6.6, 0x8a5a48, 0x55524c),
+            PlotKind::Guest => (6.0, 10.0, 0.0, 8.4, 0xb8a090, 0x4a4e55),
+            PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),
+            PlotKind::Flats => (24.0, 18.0, 8.0, 30.0, 0x9a9890, 0x55524c),
+            PlotKind::Place => continue,
+        };
+        let f = F::free(p.x - ex.0 * w * 0.5 + ez.0 * back, p.z - ex.1 * w * 0.5 + ez.1 * back, ex.0, ex.1);
+        let (mx, mz) = f.p(w * 0.5, d * 0.5);
+        let gy = ground_y(mx, mz);
+        let g = &mut out.hard;
+        g.uv_fix = Some(pal_uv(wall));
+        g.cuboid_m(&f.mat(w * 0.5, gy + h * 0.5 - 0.5, d * 0.5), v3(w - 1.0, h, d - 1.0), (1.0, 1.0, 1.0));
+        g.uv_fix = Some(pal_uv(roof));
+        g.cuboid_m(&f.mat(w * 0.5, gy + h + 0.4, d * 0.5), v3(w - 0.6, 1.6, d * 0.55), (1.0, 1.0, 1.0));
+    }
+    // woods
+    let lay = &n.layout;
+    scatter(x0, z0, 20.0, 414, |p, h| {
+        if lay.land(p) != Use2::Country || p[0] > lay.shore(p[1]) - 70.0 {
+            return;
+        }
+        let land = field_land(field_at(p).0);
+        if matches!(land, Land::Wood | Land::Pines) {
+            far::blob(&mut out.soft, p[0], p[1], 10.0 + (h % 5) as f32, land == Land::Pines, h % 3);
+        }
+    });
+    out
+}
+
+/// The road network and the rest of the layout as JSON for the page's map: places as before,
+/// and every road as a polyline with its class and name.
+pub fn map_json() -> String {
+    let n = roads::net();
+    let esc = |s: &str| s.replace('\\', "").replace('"', "'");
+    let line = |o: &mut String, pts: &[P], step: usize| {
+        o.push('[');
+        let m = pts.len();
+        let mut k = 0;
+        loop {
+            let _ = write!(o, "{}{:.0},{:.0}", if k == 0 { "" } else { "," }, pts[k][0], pts[k][1]);
+            if k == m - 1 {
+                break;
+            }
+            k = (k + step).min(m - 1);
+        }
+        o.push(']');
+    };
+    let mut o = String::from("{\"lm\":[");
+    for (k, p) in n.layout.places.iter().enumerate() {
+        let _ = write!(o, "{}[{:.0},{:.0},\"{}\",\"{}\"]", if k == 0 { "" } else { "," }, p.x, p.z, esc(&p.kind), esc(&p.name));
+    }
+    o.push_str("],\"roads\":[],\"net\":[");
+    for (k, e) in n.edges.iter().enumerate() {
+        let _ = write!(o, "{}[{},{},", if k == 0 { "" } else { "," }, e.class as u8, e.name);
+        line(&mut o, &e.pts, 3);
+        o.push(']');
+    }
+    o.push_str("],\"names\":[");
+    for (k, s) in n.names.iter().enumerate() {
+        let _ = write!(o, "{}\"{}\"", if k == 0 { "" } else { "," }, esc(s));
+    }
+    o.push_str("],\"water\":[");
+    for (k, w) in n.layout.water.iter().enumerate() {
+        let _ = write!(o, "{}[{:.0},", if k == 0 { "" } else { "," }, w.width);
+        line(&mut o, &w.pts, 4);
+        o.push(']');
+    }
+    o.push_str("],\"rail\":[");
+    for (k, r) in n.layout.rail.iter().enumerate() {
+        o.push_str(if k == 0 { "" } else { "," });
+        line(&mut o, &r.pts, 6);
+    }
+    o.push_str("],\"areas\":[");
+    for (k, a) in n.layout.areas.iter().enumerate() {
+        let _ = write!(o, "{}[\"{}\",\"{}\",", if k == 0 { "" } else { "," }, esc(&a.kind), esc(&a.name));
+        line(&mut o, &a.poly, 1);
+        o.push(']');
+    }
+    o.push_str("],\"districts\":[");
+    for (k, d) in n.layout.districts.iter().enumerate() {
+        let _ = write!(o, "{}[{},\"{}\",", if k == 0 { "" } else { "," }, d.pattern as u8, esc(&d.name));
+        line(&mut o, &d.poly, 1);
+        o.push(']');
+    }
+    o.push_str("],\"coast\":");
+    line(&mut o, &n.layout.coast, 1);
+    o.push('}');
+    o
+}

@@ -11,7 +11,7 @@ use crate::plan::Landmark;
 /// A frame at a point of another frame, facing the same way.
 pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
     let (a, b) = c.p(x, z);
-    F::new(a, b, c.rot)
+    F { ox: a, oz: b, ..*c }
 }
 
 /// 5 x 7 letters, digits and marks for sign-writing (the same letters `tex.rs` paints on shop fronts).

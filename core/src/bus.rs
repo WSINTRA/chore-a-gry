@@ -51,7 +51,8 @@ impl Sim {
     /// Puts the bus on its route somewhere near the player (but not on top of them) if it is
     /// not about. Called with the rest of the traffic spawning.
     pub(crate) fn bus_manage(&mut self) {
-        if self.bus().is_some() {
+        // (the route is a list of lattice junctions: on the road graph there is no bus yet)
+        if self.bus().is_some() || crate::roads::on() {
             return;
         }
         let r = route();
