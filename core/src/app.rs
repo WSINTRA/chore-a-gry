@@ -808,7 +808,7 @@ impl App {
             p.fought = st.flags.contains("crossing.fought");
             p.fair_won = st.flags.contains("fair.won");
             p.estate = st.standing.get("estate").copied().unwrap_or(0);
-            p.hold = self.story.control;
+            p.hold = self.story.active();
             if p.clock > 0.0 {
                 self.hour = (self.hour + p.clock).rem_euclid(24.0);
                 p.clock = 0.0;

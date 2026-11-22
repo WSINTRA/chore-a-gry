@@ -407,6 +407,10 @@ impl Director {
             hm.gesture = gesture_code(&p.gesture);
             run.actors.push(Actor { cast: p.cast.clone(), id: hm.id, to: (x, z), speed: 1.45, face: p.face.clone(), pose: p.pose, gesture: gesture_code(&p.gesture) });
         }
+        // townspeople who happen to be stood on the scene's own marks step off them (a camera
+        // close on a cast member should not find a stranger's back in front of it)
+        let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
+        sim.humans.retain(|h| h.actor || h.kind != HKind::Ped || h.fight.is_some() || !spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0));
         if let Some(m) = &sc.music {
             self.music(m);
         }
@@ -960,11 +964,9 @@ impl Director {
                     let Some(a) = self.take_actor(cast) else { continue };
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
                     sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
+                    // (a story's men are not the gang's own lot: off his ground they do not walk away)
                     if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                         h.actor = false;
-                        if let Some(f) = h.fight.as_mut() {
-                            crate::gang::mark_gang(f);
-                        }
                     }
                     men.push(a);
                 }

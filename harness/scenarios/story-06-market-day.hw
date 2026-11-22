@@ -44,16 +44,16 @@ until job == stall 6
 wait 0.6
 shot 03-pitch-job
 job goto
-wait 1.2
+until job_stage == 1 6
+until job_stage == 2 12
 job goto
-wait 1.2
+until job_stage >= 3 12
 job goto
-wait 1.2
+until job_stage >= 4 12
 job goto
-wait 1.2
+until job_stage >= 5 12
 job goto
-wait 1.2
-until job_last == done:stall 20
+until job_last == done:stall 40
 wait 0.8
 shot 03-pitch-done
 until story_n >= 3 60

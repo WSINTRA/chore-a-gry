@@ -1176,6 +1176,14 @@ impl Sim {
         if !self.world.cells.contains_key(&cell_of(v.x, v.z)) {
             return (v.x, v.z);
         }
+        let best = self.clear_ring(v.x, v.z);
+        self.boxing.spots.insert(k, best);
+        best
+    }
+
+    /// Clear ground for a ring near a point: nothing that stops a man, no road.
+    pub fn clear_ring(&self, x0: f32, z0: f32) -> (f32, f32) {
+        let v = Venue { name: String::new(), x: x0, z: z0, fair: false };
         let mut best = (v.x, v.z);
         'search: for ring in 0..9 {
             let n = if ring == 0 { 1 } else { 8 };
@@ -1192,7 +1200,6 @@ impl Sim {
                 }
             }
         }
-        self.boxing.spots.insert(k, best);
         best
     }
 
@@ -1263,7 +1270,12 @@ impl Sim {
         self.boxing.result = "";
         self.boxing.fists = true;
         self.boxing.bout = Some(Bout { x, z, place: place.to_string(), stage: BoutStage::Gather, t: 0.0, opp, referee, purse, style, name, count: 0.0, player_down: false, away: 0.0, story });
-        self.fx.push(Fx::Big(name.to_uppercase(), if purse > 0 { format!("A fair fight. Purse \u{a3}{}", purse) } else { "A fair fight".into() }));
+        if story {
+            // (a story's fight: the scene has said who he is)
+            self.fx.push(Fx::Toast(format!("A FAIR FIGHT: {}", name.to_uppercase())));
+        } else {
+            self.fx.push(Fx::Big(name.to_uppercase(), format!("A fair fight. Purse \u{a3}{}", purse)));
+        }
     }
 
     /// A fair fight with somebody already in the world (a story scene's man): he walks into the
@@ -1271,6 +1283,20 @@ impl Sim {
     pub fn bout_with(&mut self, id: u32, x: f32, z: f32, place: &str, style: Style, name: &'static str) {
         if self.human_index(id).is_none() {
             return;
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        let (x, z) = self.clear_ring(x, z);
+        // he steps into the ring from the side he came
+        let (mut vx, mut vz) = (x - px, z - pz);
+        let l = vx.hypot(vz);
+        (vx, vz) = if l < 0.5 { (0.0, 1.0) } else { (vx / l, vz / l) };
+        if self.player.car.is_none() {
+            let p = &mut self.player;
+            p.x = x - vx * 1.4;
+            p.z = z - vz * 1.4;
+            p.y = ground_y(p.x, p.z);
+            p.heading = vx.atan2(vz);
+            p.rag = None;
         }
         let (px, pz) = (self.player.x, self.player.z);
         self.start_bout(x, z, place, style, name, 0, true);
@@ -1287,7 +1313,6 @@ impl Sim {
         f.bout = true;
         f.token = true;
         f.name = name;
-        f.gang = true;
         let h = &mut self.humans[i];
         h.actor = false;
         h.gesture = 0;

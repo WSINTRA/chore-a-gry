@@ -331,13 +331,23 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                     let _ = writeln!(o, "until job_in_car == true 6");
                     let _ = writeln!(o, "until job_stage == 1 4");
                     let _ = writeln!(o, "job goto");
+                } else if kind == "stall" {
+                    // behind the stall, a sale (three seconds stood there), a box from the van, and so on
+                    let _ = writeln!(o, "job goto");
+                    let _ = writeln!(o, "until job_stage == 1 6");
+                    let _ = writeln!(o, "until job_stage == 2 12");
+                    for st in [3, 4, 5] {
+                        let _ = writeln!(o, "job goto");
+                        let _ = writeln!(o, "until job_stage >= {} 12", st);
+                    }
+                    let _ = writeln!(o, "job goto");
                 } else {
                     for _ in 0..5 {
                         let _ = writeln!(o, "job goto");
                         let _ = writeln!(o, "wait 1.2");
                     }
                 }
-                let _ = writeln!(o, "until job_last == done:{} 20", kind);
+                let _ = writeln!(o, "until job_last == done:{} {}", kind, if kind == "stall" { 40 } else { 20 });
                 let _ = writeln!(o, "wait 0.8");
                 let _ = writeln!(o, "shot {}-done", label);
             }
@@ -356,7 +366,7 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
             Verb::Fight { .. } => {
                 // he fights it out by himself (`box auto`), a little harder than a player would
                 let _ = writeln!(o, "box auto on");
-                let _ = writeln!(o, "box edge 2.5");
+                let _ = writeln!(o, "box edge 4");
                 let _ = writeln!(o, "until box_lock == true 10");
                 let _ = writeln!(o, "wait 1.5");
                 let _ = writeln!(o, "shot {}-squared-up", label);
@@ -375,7 +385,7 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 let _ = writeln!(o, "wait 1.5");
                 let _ = writeln!(o, "shot {}-ring", label);
                 let _ = writeln!(o, "box auto on");
-                let _ = writeln!(o, "box edge 2.5");
+                let _ = writeln!(o, "box edge 4");
                 let _ = writeln!(o, "until bout == round 10");
                 let _ = writeln!(o, "wait 2.5");
                 let _ = writeln!(o, "shot {}-round", label);

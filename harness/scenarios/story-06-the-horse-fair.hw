@@ -46,7 +46,7 @@ until bout ~ gather 10
 wait 1.5
 shot 03-bout-ring
 box auto on
-box edge 2.5
+box edge 4
 until bout == round 10
 wait 2.5
 shot 03-bout-round

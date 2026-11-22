@@ -551,7 +551,7 @@ impl Sim {
             let off = 6.5 + slot as f32 * 0.8;
             let (tx, tz) = (px - ux * off, pz - uz * off);
             let d = (tx - cx).hypot(tz - cz);
-            if d < 1.8 || sep < off - 0.5 {
+            if d < 3.5 || sep < 10.0 {
                 let stopped = vf.abs() < 1.0;
                 return (if vf > 0.5 { -1.0 } else { 0.0 }, 0.0, stopped, false);
             }
@@ -623,7 +623,7 @@ impl Sim {
             return;
         };
         let (px, pz) = (self.cars[pi].x, self.cars[pi].z);
-        let near: Vec<usize> = self.gang_cars().into_iter().filter(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) < 11.0).collect();
+        let near: Vec<usize> = self.gang_cars().into_iter().filter(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) < 15.0).collect();
         if self.cars[pi].speed() < 2.0 && !near.is_empty() {
             self.gang.boxed += dt;
         } else {
@@ -631,7 +631,7 @@ impl Sim {
         }
         if self.gang.boxed > 2.0 {
             for i in near {
-                if self.cars[i].officers > 0 && self.cars[i].speed() < 2.0 {
+                if self.cars[i].officers > 0 && self.cars[i].speed() < 3.0 {
                     self.gang_deploy(i);
                 }
             }

@@ -3357,7 +3357,9 @@ impl Sim {
         // prompts and discovery
         self.prompt = "";
         if !self.player.dead {
-            if let Some(i) = self.player_car().filter(|_| self.driven.is_none()) {
+            if self.driven.is_some() && self.player.car.is_some() {
+                // DRIVEN HOOK: a passenger: nothing to do with his hands
+            } else if let Some(i) = self.player_car() {
                 if self.player.speed < 2.0 {
                     self.prompt = if self.cars[i].is_trap() { "Get down" } else { "Exit vehicle" };
                 }

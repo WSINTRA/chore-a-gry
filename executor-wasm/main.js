@@ -440,8 +440,8 @@ function drawMap(x, z, heading, blips) {
     g.beginPath()
     for (let i = 0; i < pts.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, pts[i], pts[i + 1])
     g.closePath()
-    g.fillStyle = 'rgba(200,35,26,.16)'; g.fill()
-    g.setLineDash([6 / S, 4 / S]); g.strokeStyle = 'rgba(255,90,70,.7)'; g.lineWidth = 1.5 / S; g.stroke(); g.setLineDash([])
+    g.fillStyle = 'rgba(200,35,26,.32)'; g.fill()
+    g.setLineDash([6 / S, 4 / S]); g.strokeStyle = 'rgba(255,70,50,.95)'; g.lineWidth = 2.5 / S; g.stroke(); g.setLineDash([])
     if (mapView.big) { let cx = 0, cz = 0; for (let i = 0; i < pts.length; i += 2) { cx += pts[i]; cz += pts[i + 1] } cx /= pts.length / 2; cz /= pts.length / 2; g.font = `bold ${12 / S}px sans-serif`; g.textAlign = 'center'; g.fillStyle = '#ff9a8a'; g.fillText(name.toUpperCase(), cx, cz) }
   }
   for (const [fx0, fz0, name] of fightState.fronts) {

@@ -94,7 +94,10 @@ cut seen
   34   end
 
 cut after
+  # (the ring has broken up: everyone is back where they met)
+  0    do teleport meet; put abraham abraham; put dealer dealer
   0    shot 4.5 medium on dealer angle 20 lens 45 height 1.4
+  0.1  face ladjo abraham
   0.2  line a1
   4.5  shot 3.5 mclose on dealer angle -10 lens 60
   4.6  line a2
