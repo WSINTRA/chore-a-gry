@@ -449,7 +449,7 @@ impl Effects {
         let gy = ground_y(p.x, p.z);
         if p.y - gy < 2.5 && self.scars.len() < 24 {
             let rot = self.r() * 6.28;
-            self.scars.push(Scar { p: v3(p.x, gy, p.z), size: 2.2 * s, age: 0.0, rot });
+            self.scars.push(Scar { p: v3(p.x, crate::world::surface_y(p.x, p.z), p.z), size: 2.2 * s, age: 0.0, rot });
         }
     }
 
@@ -499,8 +499,8 @@ impl Effects {
             let burnt = if c.wreck { 1.0 + c.wreck_t } else if c.burn >= 0.0 { (FUSE - c.burn) * 0.3 } else { 0.0 };
             if burnt > 0.0 && self.native && d < 400.0 {
                 let sp = c.kind.spec();
-                let size = sp.len * 0.62 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
-                sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, ground_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash(c.id) * 0.6, age: 0.0, seed: hash(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
+                let size = sp.len * 0.85 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
+                sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash(c.id) * 0.6, age: 0.0, seed: hash(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
             }
             // emission
             for k in n0..self.fires.len() {
@@ -800,7 +800,8 @@ mod tests {
         let flames = count(&scene, SpriteKind::Flame);
         let smoke = count(&scene, SpriteKind::Smoke);
         assert!(flames > 12 && smoke > 100, "fully alight: {flames} flames, {smoke} puffs");
-        assert!(count(&scene, SpriteKind::Scorch) >= 1, "soot under the car");
+        let soot: Vec<_> = scene.sprites.iter().filter(|s| s.kind == SpriteKind::Scorch).map(|s| (s.pos, s.size, s.color[3])).collect();
+        assert!(soot.len() == 2, "soot under the car and where it went up: {soot:?}");
         assert!(fx.count() as f32 <= fx.tune.max);
         // long after: no flames, no light, a little smoke at most
         c.wreck_t = WRECK_SMOULDER - 20.0;

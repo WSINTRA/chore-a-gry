@@ -53,6 +53,8 @@ struct Out {
     @location(6) up: vec3<f32>,
     // x: half width (m), y: distance from the camera
     @location(7) size: vec2<f32>,
+    // soot: where it lies (xyz) and its half width
+    @location(8) @interpolate(flat) spot: vec4<f32>,
 }
 
 @vertex
@@ -80,9 +82,14 @@ fn vertex(v: In) -> Out {
     let cr = view.world_from_view[0].xyz;
     let cu = view.world_from_view[1].xyz;
     let ax = v.axis.xyz;
+    var centre = v.centre;
     if kind == SCORCH {
-        right = vec3<f32>(cos(rot), 0.0, sin(rot)) * size;
-        up = vec3<f32>(-sin(rot), 0.0, cos(rot)) * size;
+        // a lid over the spot, a little above it and wider: the soot itself is found on whatever
+        // the depth buffer has there (a projected decal), so it lies on the road however the
+        // ground is triangulated
+        right = vec3<f32>(cos(rot), 0.0, sin(rot)) * size * 1.3;
+        up = vec3<f32>(-sin(rot), 0.0, cos(rot)) * size * 1.3;
+        centre = v.centre + vec3<f32>(0.0, 0.6, 0.0);
     } else if dot(ax, ax) > 1e-8 {
         // stands along its axis, turned to face the camera as well as it can
         let dir = normalize(ax);
@@ -105,7 +112,12 @@ fn vertex(v: In) -> Out {
     if kind == SMOKE || kind == FIREBALL {
         fade *= clamp((dist - 0.4) / max(size * 1.2, 0.3), 0.0, 1.0);
     }
-    let world = v.centre + right * v.corner.x + up * v.corner.y;
+    // always wound to face the camera, whatever the pipeline culls
+    if dot(cross(right, up), cam - centre) < 0.0 {
+        right = -right;
+    }
+    let world = centre + right * v.corner.x + up * v.corner.y;
+    o.spot = vec4<f32>(v.centre, v.axis.w);
     o.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     let c = cos(rot);
     let s = sin(rot);
@@ -121,6 +133,10 @@ fn vertex(v: In) -> Out {
     o.right = normalize(right);
     o.up = normalize(up);
     o.size = vec2<f32>(size, dist);
+    if kind == SCORCH {
+        // (soot has no use for its width here: it carries its turn instead)
+        o.size.x = rot;
+    }
     return o;
 }
 
@@ -203,9 +219,29 @@ fn fragment(o: Out) -> @location(0) vec4<f32> {
     let room = depth_room(o.clip);
 
     if kind == SCORCH {
+        var ur = ur;
+        var r = r;
+@if(DEPTH_PREPASS) {
+        let vp = view_bindings::view.viewport;
+        let depth = textureLoad(view_bindings::depth_prepass_texture, vec2<i32>(o.clip.xy), 0);
+        let ndc = vec2<f32>((o.clip.x - vp.x) / vp.z * 2.0 - 1.0, 1.0 - (o.clip.y - vp.y) / vp.w * 2.0);
+        let wp = view_bindings::view.world_from_clip * vec4<f32>(ndc, depth, 1.0);
+        let at = wp.xyz / wp.w;
+        let d = (at.xz - o.spot.xz) / o.spot.w;
+        let rot = o.size.x;
+        let c = cos(-rot);
+        let sn = sin(-rot);
+        ur = vec2<f32>(d.x * c - d.y * sn, d.x * sn + d.y * c);
+        r = length(d);
+        // only on what lies at ground level there (not up the side of the car or a wall)
+        let dy = at.y - o.spot.y;
+        if dy > 0.4 || dy < -0.8 {
+            discard;
+        }
+}
         let n = noise(ur * 0.3 + vec2<f32>(seed * 7.0, seed * 3.0));
         let ragged = r + (n.r - 0.5) * 0.7 + (n.b - 0.5) * 0.25;
-        let a = o.tint.a * (1.0 - smoothstep(0.35, 1.0, ragged)) * (0.7 + 0.3 * n.g);
+        let a = o.tint.a * (1.0 - smoothstep(0.5, 1.0, ragged)) * (0.75 + 0.25 * n.g);
         return vec4<f32>(0.0, 0.0, 0.0, a);
     }
 
