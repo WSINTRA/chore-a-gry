@@ -23,7 +23,8 @@ ARGS = globals().get("ARGS", {})
 ONLY = [s for s in str(ARGS.get("only", "")).split(",") if s]
 QUICK = bool(ARGS.get("quick", 0))
 VIEWS = set(str(ARGS.get("views", "")).split(",")) - {""}
-TEX = int(ARGS.get("tex", 512))      # shipped atlas size
+TEX = int(ARGS.get("tex", 512))      # shipped atlas size (the named cast ask for more: CAST_TEX)
+HEAD_DENSITY = 2.6
 SS = int(ARGS.get("ss", 2))          # supersampling of the bake
 
 # skin tones and hair colours (linear)
@@ -155,13 +156,19 @@ def finish(name, density=None):
         return {"tris": n}
     if QUICK:
         return {"previews": pk.k.previews("person_%s_q" % name, None, views, res=res, ground=GREY, samples=16, sheet=4)[-1:]}
-    d = {"head": 2.3, "fore_l": 1.1, "hand_r": 1.1, "thigh_l": 0.75, "thigh_r": 0.75, "shin_l": 0.8, "shin_r": 0.8, "upper_l": 0.8, "upper_r": 0.8}
+    d = {"head": HEAD_DENSITY, "fore_l": 1.1, "thigh_l": 0.75, "thigh_r": 0.75, "shin_l": 0.8, "shin_r": 0.8, "upper_l": 0.8, "upper_r": 0.8}
+    # the face's own pieces as fine as the face; the hands a little finer than cloth
+    d.update({p + t: HEAD_DENSITY for p in ("eye_", "lidu_", "lidd_") for t in "lr"})
+    d.update({p + t: 1.2 for p in ("hand_", "idx_", "fng_", "thumb_") for t in "lr"})
+    d["jaw"] = 1.0
     d.update(density or {})
     # baked at SS times the shipped size and box-filtered down (clean stripe and lettering edges)
     r = pk.k.finish("person_" + name + str(ARGS.get("suffix", "")), tex=TEX * SS, ao_strength=0.8, margin=0.006, bake_margin=max(3, TEX * SS // 128), previews=views, explode_ao=True, density=d, sharp=65,
                     res=res, ground=GREY, sheet=4, maps_view=False)
     full = "person_" + name + str(ARGS.get("suffix", ""))
     pk.downsample_all(r, SS, full, MAPS_VIEW, res=(700, 900), ground=GREY)
+    if not ARGS.get("noskin"):
+        hwm.face_preview(full)
     skin = hwm.skin_preview(full, res=(2000, 800), views=None if not ARGS.get("skinviews") else [v for v in SKIN_VIEWS if v[0] in str(ARGS["skinviews"]).split(",")]) if not ARGS.get("noskin") else []
     return {"tris": r["total_tris"], "skin": r["parts"].get("skin"), "skin_previews": skin, "parts": {p: s["tris"] for p, s in r["parts"].items()}, "sheet": r["previews"][-1], "tex": TEX, "maps": r.get("maps_preview"), "bake_seconds": r["bake_seconds"],
             "pivots": {p: [round(c, 4) for c in v] for p, v in pk.k.pivots.items()}}
@@ -722,6 +729,10 @@ PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": re
 
 if ARGS.get("list"):
     result = {"names": list(PEOPLE)}
+elif ARGS.get("face"):
+    # the faces and hands of exported files in the poses of hwm.FACE_POSES and HAND_POSES (no bake): face=1 only=player,trackie
+    pk.begin()
+    result = {nm: hwm.face_preview(nm if nm == "player" else "person_" + nm) for nm in (ONLY or ["player"] + list(PEOPLE))}
 elif ARGS.get("skin"):
     # posed previews of exported, skinned files (no bake): skin=1 only=player,trackie [skinviews=knees,arms,neck] [poses=walk,sit]
     pk.begin()
