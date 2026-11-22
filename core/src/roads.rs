@@ -572,6 +572,24 @@ impl Net {
         best.map(|b| b.1)
     }
 
+    /// The nearest junction that traffic can drive away from, however far.
+    pub fn nearest_junction(&self, x: f32, z: f32) -> u32 {
+        let ok = |n: u32| self.nodes[n as usize].out.iter().any(|o| self.edges[o.0 as usize].class.traffic());
+        for r in [60.0f32, 160.0, 420.0, 1200.0] {
+            let mut best: Option<(f32, u32)> = None;
+            self.nodes_near(x, z, r, |n| {
+                let d = (self.nodes[n as usize].x - x).hypot(self.nodes[n as usize].z - z);
+                if d <= r && ok(n) && best.map_or(true, |b| d < b.0) {
+                    best = Some((d, n));
+                }
+            });
+            if let Some(b) = best {
+                return b.1;
+            }
+        }
+        (0..self.nodes.len() as u32).filter(|n| ok(*n)).min_by(|a, b| (self.nodes[*a as usize].x - x).hypot(self.nodes[*a as usize].z - z).total_cmp(&(self.nodes[*b as usize].x - x).hypot(self.nodes[*b as usize].z - z))).unwrap_or(0)
+    }
+
     /// The edge joining two nodes (there is never more than one).
     pub fn edge_between(&self, a: u32, b: u32) -> Option<u32> {
         self.nodes[a as usize].out.iter().map(|o| o.0).find(|e| self.edges[*e as usize].other(a) == b)

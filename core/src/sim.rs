@@ -605,6 +605,9 @@ enum Hit {
 }
 
 fn neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
+    if crate::roads::on() {
+        return graph::neighbors(i);
+    }
     let mut out = [(0, 0); 4];
     let mut n = 0;
     if i + 1 <= MAX_I {
@@ -718,7 +721,12 @@ impl Sim {
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
         // a ride waiting at the curb
-        let id = s.spawn_car(CarKind::Sports, -73.2, 16.0, 0.0, 0xb01c1c);
+        // on the road graph Garth Road is narrower: the kerb, and the pavement he stands on, are further in
+        let kerb = if crate::roads::on() { -75.0 } else { -73.2 };
+        if crate::roads::on() {
+            s.player.x = -72.7;
+        }
+        let id = s.spawn_car(CarKind::Sports, kerb, 16.0, 0.0, 0xb01c1c);
         if let Some(c) = s.car_mut(id) {
             c.pristine = false;
             c.own = 1;
@@ -817,7 +825,7 @@ impl Sim {
                     continue;
                 }
                 // keep the kerb ahead of the starter car clear so the first drive is not a crash
-                if (x + 73.2).abs() < 3.0 && (10.0..80.0).contains(&z) {
+                if (x + 74.0).abs() < 3.8 && (10.0..80.0).contains(&z) {
                     continue;
                 }
                 let r = self.rng.f();
@@ -1895,6 +1903,9 @@ impl Sim {
     // ---------------- cars ----------------
 
     fn lane_steer(car_x: f32, car_z: f32, car_h: f32, vf: f32, ai: &Ai) -> (f32, f32, f32) {
+        if crate::roads::on() {
+            return graph::lane_steer(car_x, car_z, car_h, vf, ai);
+        }
         let (ax, az) = node_pos(ai.fi, ai.fj);
         let (bx, bz) = node_pos(ai.ti, ai.tj);
         let (mut dx, mut dz) = (bx - ax, bz - az);
@@ -2058,13 +2069,16 @@ impl Sim {
             } else {
                 11.0
             };
+            if crate::roads::on() && !panic && !trap {
+                tgt = graph::cruise(&ai);
+            }
             if err.abs() > 0.35 {
                 tgt = tgt.min(if trap { 2.6 } else { 6.0 });
             }
             if s > l - 24.0 && !panic {
                 tgt = tgt.min(if trap { 3.4 } else { 7.5 });
             }
-            let mut blocked = false;
+            let mut blocked = crate::roads::on() && !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
             if !panic && ai.ignore <= 0.0 {
                 let (fx, fz) = (ch.sin(), ch.cos());
                 let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 };
@@ -2091,6 +2105,7 @@ impl Sim {
                 if !blocked {
                     blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz));
                 }
+                blocked |= crate::roads::on() && self.gives_way(i, &ai);
             }
             if blocked {
                 ai.blocked_t += dt;
@@ -2432,6 +2447,9 @@ impl Sim {
     }
 
     fn next_target(rng: &mut Rng, h: &mut Human) {
+        if crate::roads::on() && !h.beach {
+            return graph::next_target(rng, h);
+        }
         if let Some((mut bi, mut sx, mut bj, mut sz)) = h.node {
             match rng.idx(4) {
                 0 => sx = -sx,

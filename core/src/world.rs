@@ -30,13 +30,22 @@ pub fn road_x(i: i32) -> f32 {
 pub fn road_z(j: i32) -> f32 {
     -240.0 + CELL * j as f32
 }
+/// Where a junction is: a crossing of the lattice, or, on the road graph, node `i` of it.
 pub fn node_pos(i: i32, j: i32) -> (f32, f32) {
+    if crate::roads::on() {
+        let n = crate::roads::net();
+        let nd = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
+        return (nd.x, nd.z);
+    }
     (road_x(i), road_z(j))
 }
 pub fn cell_of(x: f32, z: f32) -> (i32, i32) {
     (((x + 240.0) / CELL).floor() as i32, ((z + 240.0) / CELL).floor() as i32)
 }
 pub fn nearest_node(x: f32, z: f32) -> (i32, i32) {
+    if crate::roads::on() {
+        return (crate::roads::net().nearest_junction(x, z) as i32, 0);
+    }
     ((((x + 240.0) / CELL).round() as i32).min(MAX_I), ((z + 240.0) / CELL).round() as i32)
 }
 pub fn block_center(bi: i32, bj: i32) -> (f32, f32) {
