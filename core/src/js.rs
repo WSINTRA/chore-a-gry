@@ -153,9 +153,14 @@ pub const K_FIRE: u32 = 64;
 pub const K_USE: u32 = 128;
 pub const K_1: u32 = 256;
 pub const K_CANCEL: u32 = 4096;
+/// MOVES: Z rolls (the way he is steering: A left, D right, else forward). `K_ROLL_L` and
+/// `K_ROLL_R` are a roll left or right outright (the harness; in play a double tap of A or D).
+pub const K_ROLL_L: u32 = 8192;
+pub const K_ROLL_R: u32 = 16384;
+pub const K_ROLL_F: u32 = 32768;
 // BOXING HOOK: the fighting keys
-pub const K_ALT: u32 = 8192;
-pub const K_LOCK: u32 = 16384;
-pub const K_SLIP: u32 = 32768;
-pub const K_SHOVE: u32 = 65536;
-pub const K_HOLSTER: u32 = 131072;
+pub const K_ALT: u32 = 262144;
+pub const K_LOCK: u32 = 524288;
+pub const K_SLIP: u32 = 1048576;
+pub const K_SHOVE: u32 = 2097152;
+pub const K_HOLSTER: u32 = 4194304;

@@ -7,32 +7,52 @@ wait 1.5
 wait 0.5
 shot 01-arrive-objective
 story goto
-wait 1.2
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
 shot 01-arrive-there
 until story_n >= 1 60
 # stage seen (cut 2)
 until story_mode == cut 10
 story seek 3.00
+wait 0.3
+story seek 3.00
 wait 0.9
 shot 02-seen-seen-01-wide-mare
+story seek 8.00
+wait 0.3
 story seek 8.00
 wait 0.9
 shot 02-seen-seen-02-medium-abraham
 story seek 12.70
+wait 0.3
+story seek 12.70
 wait 0.9
 shot 02-seen-seen-03-mclose-dealer
+story seek 16.90
+wait 0.3
 story seek 16.90
 wait 0.9
 shot 02-seen-seen-04-close-ladjo
 story seek 20.30
+wait 0.3
+story seek 20.30
 wait 0.9
 shot 02-seen-seen-05-mclose-dealer
+story seek 24.50
+wait 0.3
 story seek 24.50
 wait 0.9
 shot 02-seen-seen-06-full-abraham-dealer
 story seek 28.60
+wait 0.3
+story seek 28.60
 wait 0.9
 shot 02-seen-seen-07-close-dealer
+story seek 32.40
+wait 0.3
 story seek 32.40
 wait 0.9
 shot 02-seen-seen-08-medium-ladjo
@@ -62,17 +82,27 @@ until story_n >= 3 60
 # stage after (cut 4)
 until story_mode == cut 10
 story seek 2.70
+wait 0.3
+story seek 2.70
 wait 0.9
 shot 04-after-after-01-medium-dealer
+story seek 6.60
+wait 0.3
 story seek 6.60
 wait 0.9
 shot 04-after-after-02-mclose-dealer
 story seek 12.20
+wait 0.3
+story seek 12.20
 wait 0.9
 shot 04-after-after-03-full-ladjo-abraham
 story seek 18.00
+wait 0.3
+story seek 18.00
 wait 0.9
 shot 04-after-after-04-medium-ladjo-mare
+story seek 22.40
+wait 0.3
 story seek 22.40
 wait 0.9
 shot 04-after-after-05-mclose-abraham

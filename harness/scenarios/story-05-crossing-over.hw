@@ -11,29 +11,47 @@ until story_n >= 1 60
 wait 0.5
 shot 02-run-objective
 story goto
-wait 1.2
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
 shot 02-run-there
 until story_n >= 2 60
 # stage burning (cut 3)
 until story_mode == cut 10
 story seek 2.70
+wait 0.3
+story seek 2.70
 wait 0.9
 shot 03-burning-burning-01-wide-cart
+story seek 7.80
+wait 0.3
 story seek 7.80
 wait 0.9
 shot 03-burning-burning-02-medium-lad-one
 story seek 12.40
+wait 0.3
+story seek 12.40
 wait 0.9
 shot 03-burning-burning-03-close-ladjo
+story seek 16.70
+wait 0.3
 story seek 16.70
 wait 0.9
 shot 03-burning-burning-04-full-maureen
 story seek 21.20
+wait 0.3
+story seek 21.20
 wait 0.9
 shot 03-burning-burning-05-mclose-lad-two
 story seek 26.00
+wait 0.3
+story seek 26.00
 wait 0.9
 shot 03-burning-burning-06-close-ladjo
+story seek 30.40
+wait 0.3
 story seek 30.40
 wait 0.9
 shot 03-burning-burning-07-medium-ladjo-lad-one

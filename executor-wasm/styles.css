@@ -20,6 +20,9 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 .bar > div { height:100%; width:100%; border-radius:5px; transition:width .15s; }
 #hp > div { background:linear-gradient(90deg,#ff4d6d,#ff8fa3); }
 #ar > div { background:linear-gradient(90deg,#29b6f6,#8fe3ff); }
+#st { height:5px; opacity:0; transition:opacity .4s; }
+#st > div { background:linear-gradient(90deg,#e8e8e8,#ffffff); transition:none; }
+#st.blown > div { background:linear-gradient(90deg,#ff7a45,#ffb38f); }
 #br { position:absolute; right:24px; bottom:22px; text-align:right; display:none; }
 #radio { position:absolute; right:24px; bottom:112px; text-align:right; opacity:0; transition:opacity .5s; font-style:italic; text-shadow:0 1px 3px rgba(0,0,0,.8); }
 #radio.on { opacity:1; }
