@@ -771,7 +771,8 @@ impl Sim {
             let want = 3.0;
             if d < want - 0.4 {
                 (vx, vz) = (-ux * 1.4, -uz * 1.4);
-            } else if d > want + 1.2 && bout.is_none() && self.player.car.is_none() {
+            } else if d > want + 1.2 && bout.is_none() && (self.player.car.is_none() || f.gang) {
+                // (Mallone's lads walk up to the car he is sat in: they mean to have him out)
                 (vx, vz) = (ux * 1.6, uz * 1.6);
             }
         } else if !f.token {

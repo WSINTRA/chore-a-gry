@@ -187,11 +187,13 @@ pub struct Gang {
     pub last: String,
     /// The map needs telling again what is known.
     pub dirty: bool,
+    /// Seconds his motors have all been well off without getting nearer (lost in the streets).
+    lost_t: f32,
 }
 
 impl Default for Gang {
     fn default() -> Self {
-        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true }
+        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0 }
     }
 }
 
@@ -334,6 +336,21 @@ impl Sim {
             } else if self.gang.forced.is_none() && self.gang_lads() < want_lads && (self.gang.sent as usize) < want_lads + 2 && self.player.car.is_none() {
                 self.gang_send_lad(on, lvl);
             }
+        }
+        // a motor that has lost its way in the estates is called back and another sent
+        let cars = self.gang_cars();
+        let far = cars.iter().map(|i| (*i, (self.cars[*i].x - px).hypot(self.cars[*i].z - pz))).max_by(|a, b| a.1.total_cmp(&b.1));
+        if far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) > 50.0) {
+            self.gang.lost_t += dt;
+            if self.gang.lost_t > 12.0 {
+                self.gang.lost_t = 0.0;
+                if let Some((i, _)) = far {
+                    self.cars[i].dead = true;
+                    self.cars[i].gang = 2;
+                }
+            }
+        } else {
+            self.gang.lost_t = 0.0;
         }
         self.gang_boxed(dt);
     }
