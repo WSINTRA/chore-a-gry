@@ -770,6 +770,9 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(k as i32, 91, 6));
     let (cx, cz) = (pl.x, pl.z);
+    // the site's frame: its front, at local z = -32, looks along `face` (square to the map for
+    // the kinds whose builders want that, at any angle for the rest: `layout::free_site`)
+    let f = F::facing(cx, cz, pl.face);
     let rot = if pl.face[1] < -0.5 {
         0
     } else if pl.face[1] > 0.5 {
@@ -780,8 +783,7 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         3
     };
     // the paved square the builders expect a block to be, with its kerb
-    g.top(&WORLD, T_PAVE, cx - 32.0, cz - 32.0, cx + 32.0, cz + 32.0, PAVE_Y);
-    let f = F::new(cx, cz, 0);
+    g.top(&f, T_PAVE, -32.0, -32.0, 32.0, 32.0, PAVE_Y);
     for (a, b) in [((-32.0, -32.0), (-32.0, 32.0)), ((-32.0, 32.0), (32.0, 32.0)), ((32.0, 32.0), (32.0, -32.0)), ((32.0, -32.0), (-32.0, -32.0))] {
         g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
     }
@@ -811,7 +813,7 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
             // the platform along the line
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
         }
-        (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, cx, cz),
+        (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
     }
 }
@@ -1208,7 +1210,10 @@ pub fn surface_y_graph(x: f32, z: f32) -> f32 {
         (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
         (Surface::Median, _) => gy + 0.16,
         (Surface::Off, _) => {
-            if n.layout.places.iter().any(|p| p.half > 0.0 && (p.x - x).abs() < p.half && (p.z - z).abs() < p.half) {
+            if n.layout.places.iter().any(|p| {
+                let (dx, dz) = (x - p.x, z - p.z);
+                p.half > 0.0 && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
+            }) {
                 gy + PAVE_Y
             } else {
                 gy
@@ -1293,6 +1298,41 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
     }
 }
 
+/// The far map's stand-in for a landmark: its big shapes as plain boxes and drums, a little
+/// lower and smaller than the real thing, so that it does not pop in at 320 m.
+fn place_far(g: &mut crate::meshgen::Geo, pl: &roads::layout::Place) {
+    let f = F::facing(pl.x, pl.z, pl.face);
+    let gy = ground_y(pl.x, pl.z);
+    let boxes = |g: &mut crate::meshgen::Geo, list: &[(f32, f32, f32, f32, f32, u32)]| {
+        for &(x, z, w, d, h, hex) in list {
+            g.uv_fix = Some(pal_uv(hex));
+            g.cuboid_m(&f.mat(x, gy + h * 0.5 - 0.4, z), v3(w, h, d), (1.0, 1.0, 1.0));
+        }
+    };
+    let (brick, stone, sheet) = (0x8a5a48, 0x8a8478, 0x8d9aa0);
+    match pl.kind.as_str() {
+        "church" => boxes(g, &[(0.0, 4.0, 10.0, 24.0, 7.0, stone), (0.0, -12.0, 5.5, 5.5, 13.0, stone)]),
+        "busstation" => boxes(g, &[(0.0, -10.0, 40.0, 12.0, 4.5, 0x9a9890)]),
+        "pub" => boxes(g, &[(-21.0, -24.0, 11.0, 8.0, 6.0, brick)]),
+        "postoffice" | "chippy" => boxes(g, &[(0.0, -25.0, 56.0, 8.0, 6.0, brick)]),
+        "shops" => boxes(g, &[(-8.0, -25.0, 36.0, 8.0, 5.0, brick)]),
+        "school" => boxes(g, &[(0.0, -6.0, 40.0, 12.0, 6.5, 0xa08870)]),
+        "scrapyard" => boxes(g, &[(12.0, 18.0, 18.0, 10.0, 5.0, sheet)]),
+        "football" => boxes(g, &[(0.0, -24.0, 46.0, 5.0, 5.0, 0x7a7a80)]),
+        "warehouse" => boxes(g, &[(0.0, 0.0, 40.0, 24.0, 8.0, sheet)]),
+        "power" => {
+            for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
+                far::col(g, 0xb8b4aa).prism(&tr(x, ground_y(x, z), z), 9.0, 7.0, 34.0, 10, false);
+            }
+        }
+        "gasworks" => {
+            let (x, z) = (pl.x - 6.0, pl.z - 4.0);
+            far::col(g, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
+        }
+        _ => {}
+    }
+}
+
 /// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs.
 pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     let n = roads::net();
@@ -1311,7 +1351,10 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             PlotKind::Guest => (6.0, 10.0, 0.0, 8.4, 0xb8a090, 0x4a4e55),
             PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),
             PlotKind::Flats => (24.0, 18.0, 8.0, 30.0, 0x9a9890, 0x55524c),
-            PlotKind::Place => continue,
+            PlotKind::Place => {
+                place_far(&mut out.hard, &n.layout.places[p.place as usize]);
+                continue;
+            }
         };
         let f = F::free(p.x - ex.0 * w * 0.5 + ez.0 * back, p.z - ex.1 * w * 0.5 + ez.1 * back, ex.0, ex.1);
         let (mx, mz) = f.p(w * 0.5, d * 0.5);

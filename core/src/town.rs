@@ -53,6 +53,20 @@ impl F {
             F::new(self.ox, self.oz, [1u8, 0, 3, 2][self.rot as usize])
         }
     }
+    /// How far the frame's local x axis is turned from the world's (as `mat` turns things).
+    fn yaw(&self) -> f32 {
+        let (ax, az) = (self.p(1.0, 0.0).0 - self.ox, self.p(1.0, 0.0).1 - self.oz);
+        (-az).atan2(ax)
+    }
+    /// A frame at another origin turned a quarter: its x axis along this one's z.
+    fn quarter(&self, ox: f32, oz: f32) -> F {
+        if self.is_free() {
+            let (zx, zz) = (self.p(0.0, 1.0).0 - self.ox, self.p(0.0, 1.0).1 - self.oz);
+            F::free(ox, oz, zx, zz)
+        } else {
+            F::new(ox, oz, [3, 2, 0, 1][self.rot as usize])
+        }
+    }
     /// A frame whose front looks along the unit vector `f` (on the map), origin at `o`.
     fn facing(ox: f32, oz: f32, f: [f32; 2]) -> F {
         F::free(ox, oz, -f[1], f[0])

@@ -636,9 +636,9 @@ Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landm
 
 Still wrong, roughly by how much it shows:
 
-- [ ] **M4 The grid shows.** Half done, and to be superseded: a free-form road network
-  (`core/src/roads.rs`, `core/map/network.txt`; see M14) is to replace the lattice, so no more
-  work should go into closing segments. What was done on the lattice: `roads.txt` can leave a road out
+- [x] **M4 The grid shows.** Superseded by M14: the town is built on the road network of
+  `core/map/network.txt` and the lattice, `roads.txt` and `tools/townplan.py` are gone. What
+  follows is the history. What was done on the lattice: `roads.txt` can leave a road out
   (`none`), make it a `track` or a `path`, or `merge` a rectangle of blocks into one holding;
   about 840 stretches are left out, 260 are tracks and 210 paths (`tools/townplan.py` drafts
   them, seeded, checking that everything left can be reached). Traffic keeps to the roads that
@@ -688,16 +688,17 @@ Still wrong, roughly by how much it shows:
   (`world::CALM`) but still moor and pines, so the designed farmland ends in a ring of
   heather except to the west. Not a seam, but not chosen either. Fixed when: the procedural
   ruggedness is turned down near the plan as its height is, or the plan grows.
-- [x] **M10 No street names or signposts.** Every stretch of road, track and path has a name
-  (`core/map/streets.txt`, about 900 of them, drafted by `tools/townplan.py` in the register of
-  each district, with hand-kept overrides at the foot; test `every_street_of_the_plan_has_a_name`).
-  Name plates stand at each town junction, fingerposts with places and miles where a main road
-  meets other roads, "SKELBY welcomes careful drivers" on each main road in, flags with the
-  route at bus stops, boards at works gates and farms (`town/signs.rs`), and the screen shows
-  the street under the district. `names`. Still wrong: plates are on posts, never on a wall;
-  a fingerpost's arms for the same direction stack rather than fan; the map (`M`) names only
-  the main roads; the street on the screen is the nearest road line, so at a corner it can be
-  the side street; signs are not lit at night.
+- [x] **M10 No street names or signposts.** Every road in town has a name (the authored ones in
+  `network.txt`, the generated ones from `core/map/streets.txt`, a list of about 900, then word
+  lists; test `every_street_has_a_name_that_can_be_written`). On the road graph
+  (`town/signs.rs`): a name plate at the back of the pavement round each corner of a town
+  junction of three or more, facing across the street it names, and where a lane leaves a
+  bigger road (`plates_at`); a fingerpost where a main or A-road meets others, roundabouts
+  included, with arms at any angle (`fingerpost_at`); "SKELBY welcomes careful drivers" where
+  each A-road or main road comes into town (`town_signs`); flags with the route at bus stops.
+  `names`, `signs`. Still wrong: plates are on posts, never on a wall; at a junction with a
+  very short arm the plate can stand in the corner of the next one; the works gates and farms
+  lost their boards with the lattice; signs are not lit at night.
 - [ ] **M12 People at places are thin.** `people-places`. `core/src/crowd.rs` puts people where
   they would be by the part of the day: traders and browsers at the market, queues at the bus
   station and the stops, drinkers and smokers at the pubs, a queue and a crowd at Beck Lane of
@@ -713,12 +714,37 @@ Still wrong, roughly by how much it shows:
   speaks. Fixed when: props in hands, a ball, a leaning pose, a queue that moves when the bus
   comes, and barks in the town's voice (`docs/STORY.md`).
 - [ ] **M13 The bus is a green van.** `bus`. The 12 Circular (`core/src/bus.rs`) is the panel van
-  in a green livery, sent round a fixed loop of junctions (High Street, Staithe Bank, Coast
-  Road, Beck Lane, Langrigg Road) and held seven seconds at each of seven stops. Fixed when:
-  it is a bus (a model with a destination blind), it stops at the shelters the streets
-  already have rather than 24 m short of a junction, people get on and off, and the player
-  can ride it (the story's first scene is a bus ride in).
-- [ ] **M14 The town on a road graph is built but not the default.** `new-aerial`, `new-streets`,
+  in a green livery, sent round a loop of junctions made from a named sequence of roads (High
+  Street, Staithe Bank, Coast Road, Beckfoot Road, Beck Lane), pulling up beside the shelter of
+  each of its seven stops (a shelter, a cage on the road, a flag with the route and a queue,
+  placed on the route by name) and standing seven seconds. `spawn bus`, `watch bus` and the
+  snapshot's `bus_stop` follow it. Fixed when: it is a bus (a model with a destination blind),
+  people get on and off, and the player can ride it (the story's first scene is a bus ride in).
+- [x] **M14 The town on a road graph is the town.** Done (this pass): jobs and their boards are
+  placed from named places, plots and points beside the roads (`roads/spots.rs`,
+  `jobs::boards`, `build_job`); the bus runs a route of graph edges and stops at shelters it
+  puts up; name plates, fingerposts and town signs stand at the graph's junctions; every tile
+  has its queue at the bus stop, kids on the estates and walkers on the greens; traffic,
+  pedestrians, the police and the respawn come from the graph; the bypass goes over Langrigg
+  Road and the railway on bridges with embankments, abutments and a level for vehicles
+  (`bypass-bridge`); council estates have rows of four, garage courts and back gardens cut to
+  fit; landmark sites face their roads at any angle and have far stand-ins; the lattice,
+  `roads.txt`, the street numbering, `townplan.py` and `?roads=` are gone; every scenario was
+  moved to places, streets and lanes. Still wrong, roughly by how much it shows:
+  - **Ground textures change on the 4 m lattice**, so district and field edges are stepped
+    from the air (`new-aerial` `terraces-from-straight-above`).
+  - **Junction corners are chamfered**, not radiused; no markings on roundabouts beyond the
+    give-way lines; AI traffic keeps one speed per class and does not signal or queue well.
+  - **The outskirts are finite**: lanes are generated to about 1.5 km beyond the town and the
+    A-roads stop at 4 km. Beyond is open country with no roads.
+  - **The estates are still thinner than the real thing**: 17 to 22 houses to the hectare
+    against about 30 (`estate_density`); corners at junctions are left empty where the plots
+    of the crossing road reach, and the land between the loops of an estate is grass.
+  - **The viaduct and the pier** still stand where `landmarks.txt` put them on the lattice,
+    and the railway is draped on the ground either side of the viaduct.
+  - **The bridge's embankments** take the field or verge texture of whatever they rise out of
+    (striped crops up the bank), and a vehicle that leaves a deck sideways drops to the ground.
+  - Superseded notes from before the switch: `new-aerial`, `new-streets`,
   `new-drive` (they run with `?roads=new`), `harness/out/roads/town.png`. Done: the graph, the
   authored network and the district generators with their tests and map picture; tiles built
   on it (graded ground, road surfaces and junctions, houses at any angle with oriented
@@ -749,5 +775,6 @@ Still wrong, roughly by how much it shows:
     coordinates moved once the above is done, then `roads::on` can default to true and the
     lattice code (`world::road_ns/ew`, `town::frame_town`, `markings`, `sim` spawn code,
     `roads.txt`, `streets.txt` numbering) can go.
-- [ ] **M11 The plan files are edited as text.** A painter that shows the four layers together
-  (and the height as shading) would make design faster than counting columns.
+- [ ] **M11 The map files are edited as text.** A painter for `network.txt` (roads, districts,
+  places over the heights) would make design faster than editing points and redrawing the
+  picture.

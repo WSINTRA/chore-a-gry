@@ -235,6 +235,12 @@ fn words(l: &str) -> Vec<String> {
     out
 }
 
+/// Kinds of landmark whose builders work in any frame, so that their site can face its road at
+/// whatever angle the road runs.
+pub fn free_site(kind: &str) -> bool {
+    matches!(kind, "church" | "market" | "busstation" | "scrapyard" | "football" | "allotments" | "cemetery" | "school" | "field" | "pub" | "postoffice" | "chippy" | "shops")
+}
+
 /// The site sizes of the kinds of place that take one (half the side of the square).
 fn site_half(kind: &str) -> f32 {
     match kind {
@@ -470,23 +476,25 @@ pub fn build(text: &str) -> Result<Net, String> {
                     pl.face = f;
                     continue;
                 }
-                // a site is square to the map (the landmark builders are): its front looks the
-                // nearest of north, south, east and west to its road, and it stands back from
-                // the road until no part of the square is in it
-                pl.face = if f[0].abs() > f[1].abs() { [f[0].signum(), 0.0] } else { [0.0, f[1].signum()] };
+                // a landmark whose builder takes any frame faces its road square on; the others
+                // (the supermarkets, the works, the station) are square to the map, their front
+                // the nearest of north, south, east and west to the road. Either way the site
+                // stands back from the road until no part of it is in it
+                pl.face = if free_site(&pl.kind) { f } else if f[0].abs() > f[1].abs() { [f[0].signum(), 0.0] } else { [0.0, f[1].signum()] };
                 if d < 160.0 {
                     let mut c = add(q, mul(pl.face, -(class.corridor() + 0.5 + pl.half)));
+                    let (fa, ta) = (pl.face, [-pl.face[1], pl.face[0]]);
                     for _ in 0..40 {
                         let h = pl.half;
                         let clear = (0..20).all(|k| {
                             let t = (k % 5) as f32 / 2.0 - 1.0;
-                            let o = match k / 5 {
-                                0 => [t * h, -h],
-                                1 => [t * h, h],
-                                2 => [-h, t * h],
-                                _ => [h, t * h],
+                            let (a, b) = match k / 5 {
+                                0 => (t * h, -h),
+                                1 => (t * h, h),
+                                2 => (-h, t * h),
+                                _ => (h, t * h),
                             };
-                            ctx.near(add(c, o), 30.0) > 10.4
+                            ctx.near(add(c, add(mul(ta, a), mul(fa, b))), 30.0) > 10.4
                         });
                         if clear {
                             break;

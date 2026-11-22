@@ -138,8 +138,10 @@ impl Gen {
 }
 
 /// Builds the landmark that has taken a town block.
-pub(super) fn build(g: &mut Gen, lm: &Landmark, cx: f32, cz: f32) {
-    let c = F::new(cx, cz, lm.rot);
+/// Builds a landmark in its frame `c`: origin at the middle of its 64 m site, its front at local
+/// z = -32 (a lattice-square frame or one at any angle).
+pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
+    let c = *c;
     match lm.kind {
         Kind::Church => church(g, &c),
         Kind::Market => market(g, &c),
@@ -200,8 +202,7 @@ fn gravestone(g: &mut Gen, f: &F, x: f32, z: f32) {
     let col = [0x8a8780, 0x6f6c66, 0xa39a84, 0xc9c7c0, 0x2b2c2e, 0x7d7a70][g.rng.idx(6)];
     let (h, lean) = (g.rng.range(0.7, 1.25), g.rng.range(-0.07, 0.07));
     on_ground(g, wx, wz, |g| {
-        let along = f.rot >= 2;
-        let m = tr(wx, 0.0, wz) * UnitQuaternion::from_euler_angles(if along { 0.0 } else { lean }, if along { PI / 2.0 } else { 0.0 }, if along { lean } else { 0.0 }).to_homogeneous();
+        let m = tr(wx, 0.0, wz) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), f.yaw()).to_homogeneous() * UnitQuaternion::from_euler_angles(lean, 0.0, 0.0).to_homogeneous();
         match style {
             0 => {
                 // cross on a plinth
@@ -550,17 +551,18 @@ fn scrapyard(g: &mut Gen, c: &F) {
         let gy = ground_y(wx, wz) - g.lift;
         let mut y = gy + 0.1;
         // a shell lies along local z unless the stack is turned across
-        let along_world_z = (c.rot < 2) != across;
         for _ in 0..n {
             let (tex, geo, top) = &sh[g.rng.idx(sh.len())];
-            let yaw = if along_world_z { 0.0 } else { PI / 2.0 } + if g.rng.chance(0.5) { PI } else { 0.0 } + g.rng.range(-0.06, 0.06);
+            let yaw = c.yaw() + if across { PI / 2.0 } else { 0.0 } + if g.rng.chance(0.5) { PI } else { 0.0 } + g.rng.range(-0.06, 0.06);
             let squash = g.rng.range(0.62, 0.8);
             let m = tr(wx + g.rng.range(-0.15, 0.15), y, wz + g.rng.range(-0.15, 0.15)) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous() * Matrix4::new_nonuniform_scaling(&v3(1.0, squash, 1.0));
             g.p.tex(*tex).append(geo, &m);
             y += top * squash - 0.12;
         }
-        let (hx, hz) = if along_world_z { (1.0, 2.3) } else { (2.3, 1.0) };
-        g.c.colliders.push(Collider { min_x: wx - hx, max_x: wx + hx, min_z: wz - hz, max_z: wz + hz, h: y + g.lift - 0.0, los: true });
+        // (a shell lies along the frame's z unless the stack is turned across)
+        let (hx, hz) = if across { (2.3, 1.0) } else { (1.0, 2.3) };
+        let (ax, az) = (c.p(1.0, 0.0).0 - c.ox, c.p(1.0, 0.0).1 - c.oz);
+        g.c.obbs.push(Obb { cx: wx, cz: wz, ax, az, hx, hz, h: y + g.lift, los: true });
     }
     // heaps of light iron with white goods on them, and the crane that feeds them
     for (x, z, r) in [(-9.0f32, 8.0f32, 5.5f32), (9.0, 12.0, 4.5), (-12.0, -6.0, 3.6)] {
@@ -846,7 +848,7 @@ fn cemetery(g: &mut Gen, c: &F) {
         g.boxw(&k, T_STONE, 0.0, 0.0, 8.0, 12.0, 0.0, 4.6);
         // the ridge runs back from the door: build the roof in a frame turned a quarter
         let (ox, oz) = k.p(0.0, 12.0);
-        let q = F::new(ox, oz, [3, 2, 0, 1][k.rot as usize]);
+        let q = k.quarter(ox, oz);
         g.gable_roof(&q, T_SLATE, T_STONE, 0.0, 0.0, 12.0, 8.0, 4.6, 4.2, 0.25);
         g.cbox(&k, 0x3a2618, 3.1, -0.06, 4.9, 0.0, 0.0, 2.5);
         g.cbox(&k, 0x8f8a7c, 2.9, -0.05, 5.1, 0.02, 2.5, 2.75);
@@ -920,9 +922,10 @@ fn school(g: &mut Gen, c: &F) {
     }
     for s in [-1.0f32, 1.0] {
         let (wx, wz) = c.p(-14.0 + s * 10.4, 0.0);
+        let (rx, rz) = c.p(-14.0 + s * 10.1, 0.0);
         on_ground(g, wx, wz, |g| {
             g.p.col(0xe9e7df).prism(&tr(wx, 0.1, wz), 0.05, 0.05, 3.0, 6, false);
-            g.p.col(0xd8762a).prism(&(tr(wx, 3.0, wz) * tr(-s * 0.3 * if c.rot < 2 { 1.0 } else { 0.0 }, 0.0, 0.0)), 0.24, 0.24, 0.04, 8, false);
+            g.p.col(0xd8762a).prism(&tr(rx, 3.0, rz), 0.24, 0.24, 0.04, 8, false);
             g.c.colliders.push(Collider { min_x: wx - 0.1, max_x: wx + 0.1, min_z: wz - 0.1, max_z: wz + 0.1, h: 3.0, los: false });
         });
     }
@@ -1034,8 +1037,8 @@ fn pub_cell(g: &mut Gen, c: &F) {
     on_ground(g, x, z, |g| {
         // the sign on its post by the road
         g.p.col(0x1a1a1c).prism(&tr(x, 0.0, z), 0.07, 0.07, 4.2, 6, false);
-        g.p.col(0x14201a).cuboid(v3(x, 3.6, z), v3(if c.rot < 2 { 1.0 } else { 0.08 }, 1.2, if c.rot < 2 { 0.08 } else { 1.0 }));
-        g.p.col(0xd9b55a).cuboid(v3(x, 3.6, z), v3(if c.rot < 2 { 0.7 } else { 0.1 }, 0.8, if c.rot < 2 { 0.1 } else { 0.7 }));
+        g.p.col(0x14201a).cuboid_m(&c.mat(-11.0, 3.6, -29.0), v3(1.0, 1.2, 0.08), (1.0, 1.0, 1.0));
+        g.p.col(0xd9b55a).cuboid_m(&c.mat(-11.0, 3.6, -29.0), v3(0.7, 0.8, 0.1), (1.0, 1.0, 1.0));
         g.c.colliders.push(Collider { min_x: x - 0.12, max_x: x + 0.12, min_z: z - 0.12, max_z: z + 0.12, h: 4.0, los: false });
     });
     let (x, z) = c.p(-29.0, -29.5);

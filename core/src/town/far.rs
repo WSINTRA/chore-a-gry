@@ -19,7 +19,7 @@ pub struct FarCell {
     pub verge: usize,
 }
 
-fn col(g: &mut Geo, hex: u32) -> &mut Geo {
+pub(super) fn col(g: &mut Geo, hex: u32) -> &mut Geo {
     g.uv_fix = Some(pal_uv(hex));
     g
 }

@@ -50,20 +50,23 @@ a run shows what frames cost (`fps` in the report is then the real rate).
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
 cached (`--pkg` serves another build in place of the present one, to compare).
 
-## The town on the road graph
+## The town and where to stand in it
 
-`--roads new` (or `HW_ROADS=new`) opens the page with `?roads=new`: the town built on the
-free-form road network of `core/map/network.txt` instead of the lattice (`core/MAP.md`, "The
-road network"). Results go to `out/new/<scenario>/` or `out/new/webgpu/<scenario>/`, so the two
-towns can be laid side by side. Scenarios named `new-*` always run that way: `new-aerial` (the
-tour from the air and the big map), `new-streets` (the start, a terraced street and its back
-alley, the High Street, a crescent, a close, a roundabout, the docks, the bypass) and
-`new-drive` (driving, traffic at a roundabout and a junction, people on the pavements).
-Coordinates in the other scenarios are the lattice town's; most still land somewhere sensible.
+The town is built on the road network of `core/map/network.txt` (`core/MAP.md`), which moves
+when it is edited, so scenarios stand the player by name rather than by coordinates wherever
+they can: `place <name>` (in front of a named place), `street <name>` (on a named road),
+`placecam` (a camera on a place), `goto plate|fingerpost|stop|townsign|board` (the nearest such
+thing), `job board <name>`, `cartp lane` (onto a lane), `job approach` (short of a job's
+target), `spawn bus` and `watch bus`. Scenarios about the town itself: `new-aerial` (the tour
+from the air and the big map), `new-streets` (the start, a terraced street and its back alley,
+the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new-drive`
+(driving, traffic at a roundabout and a junction, people on the pavements), `bypass-bridge`
+(the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
+doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
+and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up).
 
     CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
-    CAG_SLOT=<yours> harness/remote.sh sh 'CAG_ROADS=new cargo test -p chore_core --release graph_ -- --nocapture'
-
+    CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_core --release graph_ -- --nocapture'
 ## Output (`out/<scenario>/`, or `out/webgpu/<scenario>/`)
 
 - `NN-label.png` - one file per `shot`
@@ -135,7 +138,9 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `orbit <deg> <dist> <cam height> <target height>` | camera on a circle round the player: 0 = facing them, 90 = their left side, 180 = behind. `orbit off` to stop |
 | `photo <x y z> <tx ty tz>` | fixed camera at a point looking at a point; each y is height above the ground there. `photo off` to stop |
 | `aerial <height> [back] [bearing]` | high camera over the player looking down at them: `height` m above the ground, `back` m behind (default 0.6 x height), looking along compass `bearing` (0 north, 90 east, the sea). Cells load round the player, so `tp` first. `aerial off` |
-| `place <name>` | stand on the pavement in front of a landmark of the plan, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
+| `place <name>` | stand on the pavement (or verge) of the road in front of a named place, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
+| `street <name>` | stand on the pavement half way along the longest stretch of a named road, looking along it (`street high street`, `street keld road`) |
+| `placecam <deg> <dist> <cam height> <target height> <name>` | stand in front of a named place and fix the camera on it: `deg` round from straight out of its front (anticlockwise on the map), `dist` from its middle, the heights above the ground. `photo off` to stop |
 | `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
 | `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). On both clients it decides who is about at the places (`core/src/crowd.rs`: morning 5-11, day 11-17, evening 17-22, night); on the WebGPU client the sun, sky, mist, exposure, lit windows and street lamps follow it too; sunset is about 20.5 |
 | `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac); weather: `wet` (0 dry .. 1 just rained on: darker, glossier ground with puddles; default 0.3), `puddles`, `rain` (0-1: streaks in the air, rings on the puddles), `ssr` (0 = wet ground and paint mirror the sky only), `ssr_steps`, `ssr_thick`, `ssr_reach`; air: `mist` (haze per km), `mist_h`, `mist_dawn`, `fog` (morning fog on the low ground, per km), `fog_h`; after dark: `lights` (0 = lamps glow but light nothing), `light_n` (multiple of the light budget), `lamp_lm`, `spill_lm`, `head_lm`, `tail_lm`, `blue_lm`, `head_shadow`, `contact`, `moon`, `ambient_night`; vegetation: `wind` (0 still, 1 a breeze), `leaf_glow`, `grass` (0 = no tufts) |
@@ -143,12 +148,15 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
 | `burn` | burn out the nearest vehicle that nobody is in (a wreck) |
 | `spawn hatch\|mini\|sedan\|sports\|jeep\|van\|police\|swat` | put a vehicle 5 m in front of the player |
+| `spawn bus` | put the bus on its route a leg or so short of the stop nearest the player (any other bus goes) |
 | `spawn trap [coat]` | a horse and trap 5 m in front of the player, standing square across him, heading to his left. Coat: 0 piebald, 1 bay, 2 skewbald, 3 grey. Stand within 4.4 m of its middle for F to work (`tp` closer after spawning) |
 | `mount` | sit the player on the nearest vehicle at once (no getting-in sequence) |
 | `traffic trap [n]` | put `n` NPC horse-and-traps on lanes near the player |
 | `watch trap [deg dist height]` | camera circles the nearest NPC trap: 0 = ahead of it, 90 = its left side, 180 = behind. `watch off` to stop |
+| `watch bus [deg dist height]` | the same round the bus |
 | `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
-| `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the map outwards, so the place need not be loaded yet |
+| `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the whole map, so the place need not be loaded yet |
+| `goto plate\|fingerpost\|stop\|townsign\|board` | stand 2.6 m in front of the nearest street name plate, fingerpost, 12 Circular bus stop flag, town sign or work board (within 2 km), facing it |
 | `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
 | `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
 | `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
@@ -158,12 +166,14 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
 | `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
 | `job cancel` | drop the current job |
-| `job board [camp]` | stand at the nearest work board (or the wagon's) |
+| `job board [camp\|<name>]` | stand at the nearest work board, the wagon's, or the board of a named place (`job board drovers`) |
+| `job approach [m]` | put the vehicle the player is in on the road `m` metres (130) short of the nearest target, in the lane that leads to it |
 | `job timer <s>` | set the current job's clock |
 | `rep <n>` | set the player's name (reputation points) |
 | `own van\|jeep\|springs\|tune` | give a vehicle or an upgrade |
 | `progress save\|reset` | write progress to localStorage now / wipe it |
 | `cartp <x> <z> [heading]` | move the vehicle the player is in (and stop it) |
+| `cartp lane <x> <z> <heading>` | the same, onto the middle of the nearest lane going the heading's way |
 | `carhp <n>` | set the health of the vehicle the player is in |
 
 ## Snapshot fields
@@ -171,7 +181,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 `t fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
 humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`nodes` =
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
-landmark the player is at, `""` if none; `street` the named street, lane or path he is on or beside, from `core/map/streets.txt`; `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
+landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
 
 Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
 (`owned` is a bit mask: 1 hot hatch, 2 van, 4 4x4; `upgrades`: 1 springs, 2 tune), `at_board` and
@@ -182,8 +192,11 @@ Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_
 `job_cond` (load / patience / stock / bodywork, -1 = none), `job_items`, `job_blocked` (police about:
 cannot hand over), `job_lent` (van on hire), `job_in_car` (sat in the job's vehicle), `job_place`.
 
-The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about) and
-`bus_wait` (seconds it has stood at the stop it is at, 0 when moving).
+The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
+`bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
+the stop it is standing at, `""` when it is not).
+
+Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
 
 Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
 and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
@@ -274,41 +287,45 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
 ## Coordinates
 
 The land has height: use `ground_y(x, z)` in code; `tp` and `photo` already follow the ground.
-`cargo test -p chore_core --release map_overview -- --ignored --nocapture` prints the map, every
-landmark with its coordinates, and the named roads. `core/MAP.md` describes the plan files.
+`cargo test -p chore_core --release map_overview -- --ignored --nocapture` prints every named
+place with its coordinates and where `place` stands you, and the named roads with their ends.
+`core/MAP.md` describes the map files.
 
-Roads are a grid every 80 m at x, z = -240 + 80n, but not every stretch of it is a road any
-more: `core/map/roads.txt` leaves many out (fields, woods, greens and yards run across), and
-makes others farm tracks or footpaths that no traffic uses. `map big` shows which; a scenario
-that drives by key should use a road the plan keeps (the main roads, Garth Road, Carr Lane /
-Whinney Garth Road along z = 0, Rigg Road along x = -1840, Blea Rigg Road along z = 720).
-Block centres are at -200 + 80n. The sea is east
-(x > 262). The designed heartland is x -2800..240, z -1680..1360; beyond it the land is procedural.
-The player starts at (-70.4, 14.5) on Garth Road beside a parked hot hatch at (-73.2, 16). The Green,
-with the wagon and horse, is the block centred (-40, -40). Horses: the player's cob (-52.5, -51.5)
-and a neighbour's skewbald mare (-21, -60) on The Green, a tethered cob on Back Green (-26, -136),
-loose cobs on Cob Close (-120, 440) and Lonnen Field (-1480, -440), five tethered at the Fair
-Field (-280, 440); coursing on Hare Ings (-1000, 200) (`goto loose`, `goto course`).
+x runs east (the sea is east of x = 262 or so; the coast curves), z south. Roads go where
+`core/map/network.txt` draws them, so a scenario that drives by key should put the car on a lane
+first (`cartp lane <x> <z> <heading>` snaps to the nearest one going that way) and keep to main
+roads: Moor Road and the High Street (west to east along z = -560 or so), Staithe Bank, the Coast
+Road (north to south along x = 50..100), Langrigg Road (north to south along x = -900), Garth
+Road (x = -80, the start), the Skelby Bypass (south-west of the town, over Langrigg Road on a
+bridge at (-905, 548)). The player starts at (-72.7, 16) on Garth Road beside a parked hot hatch
+at (-75, 16). The Green, with the wagon and horse, is round (-40, -40). Horses: the player's cob
+(-52.5, -51.5) and a neighbour's skewbald mare (-21, -60) on The Green, a tethered cob on some
+greens and lane verges, loose cobs on Cob Close (-110, 456) and Lonnen Field (-1480, -440), five
+tethered at the Fair Field (-290, 432); coursing on Hare Ings (-1000, 205) (`goto loose`,
+`goto green`, `goto verge`, `goto course`).
 
 | Place | x, z | | Place | x, z |
 | --- | --- | --- | --- | --- |
-| Skelby Market Place | -600, -600 | | Hartwell's Yard (scrap) | -280, -1000 |
-| Skelby Post Office | -520, -600 | | Skelby Power Station | -40, -1080 |
-| St Hilda's Church | -440, -680 | | Beckfoot Gas Works | -520, -1160 |
-| Skelby Bus Station | -680, -520 | | Beck Lane Ground (football) | -760, -1000 |
-| The Wagon and Horses | -600, -520 | | Skel Beck | winds about z = -920, x -2640..160 |
-| High Street | z = -560, x -880..-320 | | Skelby Viaduct | x = -1320, z -1120..-720 |
-| Staithe Bank terraces | -120, -600 | | Raven Howe Mast (Skelby Moor) | -1880, -1320 |
-| Staithe Fisheries (chippy) | -40, -440 | | Howe Top (trig point) | -1560, -1240 |
-| Coronation Amusements | 120, -520 | | Blea Rigg Mine (engine house) | -1640, 840 |
-| Skelby Pier | 196..300, -520 | | Langrigg School and field | -1000, -120 and -40 |
-| Whinney Garth Shops | -200, 40 | | The Heights (tower blocks) | -960, -640 |
-| Pigeon Bank Allotments | -120, 360 | | Howe Bank Estate and Parade | -760, -1240 |
-| Howe Hill Cemetery | -440, 360 | | Fair Field (horse fair) | -280, 440 |
-| Coble Landing (the beck's mouth) | 120, -920; outfall on the sands at 196..262 | | Skelby Station and the level crossing | -1320, -520; crossing at -1320, -560 |
-| Staithe Steps (path) | z = -640, x -240..80 | | Church Street | z = -640, x -720..-240 |
-| Beck Lane / Beckside | z = -960 / -880, x -880..160 | | bus route 12 Circular | High Street, Staithe Bank, Coast Road, Beck Lane, Langrigg Road |
-| The Drovers Arms | -600, -120 | | farms | Nab (-120, 600), Ings (-680, 680), Low Carr (-1640, -520) ... |
+| Skelby Market Place | -595, -606 | | Hartwell's Yard (scrap) | -276, -996 |
+| Skelby Post Office | -519, -610 | | Skelby Power Station | -39, -1092 |
+| St Hilda's Church | -509, -719 | | Beckfoot Gas Works | -523, -1148 |
+| Skelby Bus Station | -692, -509 | | Beck Lane Ground (football) | -780, -1034 |
+| The Wagon and Horses | -589, -501 | | Skel Beck | winds about z = -920, x -2900..70, into the harbour |
+| High Street | z = -555, x -880..-320 | | Skelby Viaduct | x = -1320, z -1120..-720 |
+| Staithe Bank terraces | -200, -650 | | Raven Howe Mast (Skelby Moor) | -1880, -1320 |
+| Staithe Fisheries (chippy) | -39, -504 | | Howe Top (trig point) | -1560, -1240 |
+| Coronation Amusements | 130, -500 | | Blea Rigg Mine (engine house) | -1640, 840 |
+| Skelby Pier | 196..300, -520 | | Langrigg School and field | -938, -145 and -1004, -132 |
+| Whinney Garth Shops | -125, 41 | | The Heights (tower blocks) | -980, -680 |
+| Pigeon Bank Allotments | -110, 343 | | Howe Bank Estate and Parade | -763, -1267 |
+| Howe Hill Cemetery | -424, 370 | | Fair Field (horse fair) | -290, 432 |
+| Coble Landing (the quay by the harbour) | 112, -880 | | Skelby Station and the level crossing | -1351, -513; Moor Road crosses the line at -1320, -548 |
+| Staithe Steps (path) | z = -650, x -392..84 | | Church Street | -400, -560 round the church to -652, -557 |
+| Beck Lane / Beckside | x = -850 / z = -866 | | bus route 12 Circular | High Street, Staithe Bank, Coast Road, Beckfoot Road, Beck Lane |
+| The Drovers Arms | -548, -116 | | farms | Nab (-120, 590), Ings (-680, 700), Low Carr (-1650, -500) ... |
+| The Ship Launch | -183, -611 | | The Miners Arms | -1018, -338 |
+| Savemore Supermarket | -433, -516 | | Kwik Valu | -1081, -512 |
+| Skelby Bypass bridge | -905, 548 | | HMP North Sands | 172, -2130 |
 
 In a plain `tp x z heading` shot the follow camera may not end up looking along the heading;
 `orbit 180 ...` after it always does.
@@ -321,9 +338,10 @@ Shared by both clients (`core/src/`):
 - `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
 - `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
 - `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
-- `plan.rs` + `core/map/*.txt` (`core/MAP.md`) - the designed heartland: land use, heights, named areas, landmarks, road classes and the roads left out, street names (`tools/townplan.py` drafts the last two)
+- `roads.rs`, `roads/*.rs` + `core/map/network.txt` (`core/MAP.md`) - the road network: the graph, its district generators and plots (`layout.rs`, `patterns.rs`), the ground graded to it and its bridges (`ground.rs`), points beside the roads for whatever needs somewhere to be (`spots.rs`), the map pictures (`picture.rs`)
+- `plan.rs` + the other `core/map/*.txt` - what lies under the network: heights, what grows in the fields, the country's names, where the viaduct and pier stand, the street names
 - `crowd.rs` - people at places: who stands, browses, queues, sits or kicks a ball where, by the part of the day (`place_spots`), and how they behave (`Sim::stay_update`); `bus.rs` - the 12 Circular
-- `town.rs` - buildings, gardens, street furniture, road classes and markings per cell; `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/water.rs` - the beck, the Coble Landing and the outfall; `town/rail.rs` - the branch line, level crossing and station; `town/lanes.rs` - boundaries on any line, the fields of a merged holding, what fills a closed street; `town/signs.rs` - name plates, fingerposts, town signs, bus stop flags; `town/far.rs` - each cell's low-detail stand-in for the distant map; `town/dress.rs` - where light comes from after dark (`Parts::lights`), trees at three levels of detail, hedge sprays
+- `town.rs` - the builders: houses, shops, flats, sheds, gardens, street furniture; `town/graph.rs` - each 80 m tile of the town on the road graph (ground, roads, junctions, bridges, plots, places, fields, the far stand-ins, the page's map); `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/water.rs` - cobles and the outfall; `town/rail.rs` - rails on the viaduct; `town/signs.rs` - name plates, fingerposts, town signs, bus stop flags; `town/far.rs` - shared bits of the low-detail stand-ins; `town/dress.rs` - where light comes from after dark (`Parts::lights`), trees at three levels of detail, hedge sprays
 - `tex.rs` - procedural textures and facade atlases
 - `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests

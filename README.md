@@ -10,29 +10,24 @@ clients draw it: [Fyrox](https://fyrox.rs) on WebGL2 (the default, and the refer
 shadows; see "The two clients" below). You play a Romanichal lad in a flat cap, waistcoat and red neckerchief whose wagon and
 piebald cob are on the green by the estate. (The crate and folder are still called `heatwave`.)
 
-The middle of the map is a designed place, about 3 km square: Skelby, with its Front, amusements
-and pier, terraces climbing Staithe Bank to the High Street, market place, church and bus station,
-Skel Beck and the works, scrapyard and football ground on the flat beyond it, council estates and
-tower blocks on the edges, and farms, woods, a viaduct and two moors round it. It is stored as
-text files in `core/map/` (land use, heights, named areas, landmarks, road classes and the roads
-that are left out, street names; the format is in `core/MAP.md`) and compiled in: edit a file,
-rebuild, and the map changes. `M` shows the map. Skel Beck winds down to the Coble Landing and
-out across the sands; a branch line comes over the viaduct to a small station; fields, woods and
-moor run across the roads the plan leaves out, and every street, lane and path has a name, on a
-plate at its corner, on the fingerposts and under the district on the screen. The places have
-their people: traders and browsers at the market, queues at the bus station and the stops, a
-crowd at Beck Lane on an afternoon, dealers at the fair, drinkers outside the pubs of an evening,
-anglers on the pier; and a green minibus, the 12 Circular, goes round the main roads.
-Beyond the plan the land is endless and procedural, as the whole map used to be: every 80 m block
-is derived from its coordinates, the same every time, and the two are blended over the plan's
-outer blocks. Land too far off to be loaded is drawn at low detail from the same plan and rules.
-
-A second design of the same town, off the lattice, is behind `?roads=new`: a road network drawn
-as curves in `core/map/network.txt` (A-roads and roundabouts, a bypass with slip roads, terraces
-in small grids at their own angles, estates of loops and closes, a meandering beck, a harbour)
-with the houses following their streets. It can be driven and walked, with traffic and people on
-it, but the jobs, the bus and the street signs are not on it yet, so it is not the default
-(`core/MAP.md`, "The road network").
+The map is a designed place: Skelby, a North East coast town of about 3 km with the country round
+it, with its Front, amusements and pier, terraces at their own angles climbing Staithe Bank to the
+High Street, market place, church and bus station, Skel Beck and the works, scrapyard and football
+ground on the flat beyond it, the harbour and its quay, council estates of loops and closes and
+tower blocks on the edges, a bypass on its embankment and bridge, and farms, woods, a viaduct and
+two moors round it. Its roads are drawn as curves in `core/map/network.txt` (A-roads and
+roundabouts, the bypass with its slip roads, old main roads that bend and meet at angles, estates
+and terraces laid out by generators inside drawn outlines) and the houses follow their streets;
+the lie of the land, the fields and the names of the country come from the other text files of
+`core/map/` (the format is in `core/MAP.md`). Edit a file, rebuild, and the map changes. `M`
+shows the map. Skel Beck winds down to the harbour; a branch line comes over the viaduct to a
+small station; every street, lane and path has a name, on a plate at its corner, on the
+fingerposts and under the district on the screen. The places have their people: traders and
+browsers at the market, queues at the bus station and the stops, a crowd at Beck Lane on an
+afternoon, dealers at the fair, drinkers outside the pubs of an evening, anglers on the pier; and
+a green minibus, the 12 Circular, goes round the main roads and stops at its shelters. Beyond the
+town the lanes run on a mile or so into open country. Land too far off to be loaded is drawn at
+low detail from the same network and rules.
 
 The town is generated in code at start-up: brick, pebbledash, slate, pantile and tarmac textures
 with normal maps, complete house and shop fronts with sign-writing, the sky. What moves about in it
@@ -111,11 +106,11 @@ file (`webgpu/src/mirror.rs`).
 ## Layout
 
 - `core/` - `chore_core`, everything that is not drawing (no engine types):
-  - `roads.rs`, `roads/*.rs`, `map/network.txt` - the free-form road network (`?roads=new`): the graph, its generators, the ground graded to it; `town/graph.rs` builds the tiles on it, `sim/graph.rs` drives and walks it
-  - `plan.rs`, `map/*.txt`, `MAP.md` - the designed heartland as editable text, and its reader (`tools/townplan.py` drafts the closed roads and the street names)
+  - `roads.rs`, `roads/*.rs`, `map/network.txt`, `MAP.md` - the road network: the graph, its generators and plots, the ground graded to it and its bridges, points beside the roads (`spots.rs`); `town/graph.rs` builds the tiles on it, `sim/graph.rs` drives and walks it
+  - `plan.rs`, the other `map/*.txt` - what lies under the network: heights, fields, the country's names, the street names
   - `crowd.rs` - the people at places and what they do there; `bus.rs` - the town bus and its route
-  - `world.rs` - the map: districts, heights, road classes (plan first, procedural outside it), cell bookkeeping, collision queries
-  - `town.rs` - builds each cell: houses, flats, shops, works, parks, seafront, roads by class; `town/places.rs` the plan's landmarks; `town/water.rs` the beck and the Coble Landing; `town/rail.rs` the branch line; `town/lanes.rs` boundaries and what fills a closed street; `town/signs.rs` name plates, fingerposts and signs; `town/far.rs` the low-detail stand-ins for distant cells
+  - `world.rs` - the map's queries: districts, heights, the level of a bridge's deck, cell bookkeeping, collision
+  - `town.rs` - the builders: houses, council blocks, flats, shops, works, garages, seafront; `town/graph.rs` each tile on the road graph; `town/places.rs` the landmarks; `town/water.rs` cobles; `town/rail.rs` the viaduct's rails; `town/signs.rs` name plates, fingerposts and signs; `town/far.rs` bits of the low-detail stand-ins
   - `tex.rs` - procedural textures: tiling surfaces, facade atlases, sign lettering, sky
   - `meshgen.rs` - mesh building, the HWM model loader and the list of shipped models (cars, people, props), the palette; `models.rs` - the skeleton the characters share and the weapons
   - `sim.rs` - the simulation (vehicles, people, police heat, weapons, props) and its tests
