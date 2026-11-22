@@ -181,11 +181,15 @@ pub fn pier_deck(x: f32, z: f32) -> Option<f32> {
     if !(BEACH0..=PIER_END).contains(&x) {
         return None;
     }
-    let (_, cj) = cell_of(x, z);
-    plan().landmark(5, cj).filter(|l| l.kind == plan::Kind::Pier)?;
-    let dz = (z - block_center(5, cj).1).abs();
+    let dz = (z - pier_z()?).abs();
     let half = if x > PIER_HEAD { PIER_HEAD_HALF } else { PIER_HALF };
     (dz < half).then(|| PAVE_Y + (PIER_Y - PAVE_Y) * ((x - BEACH0) / 16.0).clamp(0.0, 1.0))
+}
+/// Where along the Front the pier stands: the z of "Skelby Pier" (a `pier` place in
+/// `network.txt`).
+pub fn pier_z() -> Option<f32> {
+    static Z: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    *Z.get_or_init(|| crate::roads::net().layout.places.iter().find(|p| p.kind == "pier").map(|p| p.z))
 }
 pub const PIER_END: f32 = 300.0;
 /// Where the deck widens for the pavilion.

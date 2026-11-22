@@ -1233,10 +1233,23 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     g.gwall(&WORLD, T_CONCRETE, (168.0, z0), (168.0, z0 + 80.0), -0.05, PAVE_Y);
     g.top(&WORLD, T_PAVE, 168.0, z0, BEACH0, z0 + 80.0, PAVE_Y);
     // sea wall railings with gaps for the steps down to the sand
-    let pier = plan().landmark(ci, cj).map_or(false, |l| l.kind == Kind::Pier);
-    let runs: &[(f32, f32)] = if pier { &[(0.0, 17.0), (23.0, 33.0), (47.0, 57.0), (63.0, 80.0)] } else { &[(0.0, 17.0), (23.0, 57.0), (63.0, 80.0)] };
-    for (a, b) in runs {
-        g.railing(&WORLD, (BEACH0 - 0.3, z0 + a), (BEACH0 - 0.3, z0 + b), 1.1, true);
+    // (the pier stands where `network.txt` puts "Skelby Pier", on whichever tile of the Front
+    // that is; the railing opens for it)
+    let pz = crate::world::pier_z().filter(|z| *z >= z0 && *z < z0 + CELL);
+    let pier = pz.is_some();
+    let mut gaps: Vec<(f32, f32)> = vec![(17.0, 23.0), (57.0, 63.0)];
+    if let Some(z) = pz {
+        let (a, b) = (z - z0 - 7.0, z - z0 + 7.0);
+        gaps.retain(|g| g.1 < a || g.0 > b);
+        gaps.push((a, b));
+        gaps.sort_by(|x, y| x.0.total_cmp(&y.0));
+    }
+    let mut at = 0.0f32;
+    for (a, b) in gaps.iter().copied().chain(std::iter::once((80.0, 80.0))) {
+        if a > at + 0.5 {
+            g.railing(&WORLD, (BEACH0 - 0.3, z0 + at.max(0.0)), (BEACH0 - 0.3, z0 + a.min(80.0)), 1.1, true);
+        }
+        at = b;
     }
     for k in [10.0f32, 40.0, 70.0] {
         g.lamp(170.0, z0 + k);
@@ -1296,8 +1309,8 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     if hash(ci, cj, 32) % 2 == 0 {
         g.c.pickups.push((183.0, cz + 2.0));
     }
-    if pier {
-        places::pier(g, cz);
+    if let Some(z) = pz {
+        places::pier(g, z);
     }
     if water::outfall_at(cj) {
         water::outfall(g, cz);
