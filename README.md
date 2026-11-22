@@ -25,7 +25,10 @@ with normal maps, complete house and shop fronts with sign-writing, the sky. Wha
 is modelled in Blender by the scripts in `assets/` and shipped as baked meshes and atlases: the cars
 (supermini, city hatch, saloon, hot hatch, 4x4, panel van, panda car, police van: wheels that roll
 and steer, doors that open, an interior you can see the driver in), ten townspeople, two bobbies and
-an armed officer, the street furniture and the things the jobs are about. Traffic drives on the left.
+an armed officer, the street furniture and the things the jobs are about. The player and the people
+are skinned: each is one mesh weighted to the joints the animation already drives (`assets/MAPS.md`,
+"Skinned characters"), so knees, hips, elbows, shoulders and necks bend as one body in both clients.
+Traffic drives on the left.
 
 ## Play
 
