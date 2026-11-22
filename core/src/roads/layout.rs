@@ -551,7 +551,7 @@ pub fn build(text: &str) -> Result<Net, String> {
             Pattern::Avenues => patterns::grid(&mut ctx, d, GridOpt { angle: deg("angle", auto_angle), row: d.param("row").unwrap_or(74.0), block: d.param("block").unwrap_or(400.0), alleys: false, long: Class::Estate, cross: Class::Estate, margin: d.param("margin").unwrap_or(34.0), reach: 62.0, theme: Theme::Council }),
             Pattern::Estate => {
                 let per = *cumlen(&d.poly).last().unwrap() + dist(d.poly[0], d.poly[d.poly.len() - 1]);
-                patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(64.0), spacing: d.param("spacing").unwrap_or(74.0), class: Class::Estate, theme: Theme::Council, max: d.param("rings").unwrap_or(5.0) as usize, gates: d.param("gates").unwrap_or((per / 330.0).round().clamp(2.0, 6.0)) as usize, edge: 26.0, infill: d.param("infill").unwrap_or(52.0) })
+                patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(52.0), spacing: d.param("spacing").unwrap_or(60.0), class: Class::Estate, theme: Theme::Council, max: d.param("rings").unwrap_or(5.0) as usize, gates: d.param("gates").unwrap_or((per / 330.0).round().clamp(2.0, 6.0)) as usize, edge: 26.0, infill: d.param("infill").unwrap_or(50.0) })
             }
             Pattern::Towers => patterns::rings(&mut ctx, d, RingOpt { first: d.param("first").unwrap_or(48.0), spacing: 140.0, class: Class::Estate, theme: Theme::Council, max: 1, gates: 2, edge: 20.0, infill: 0.0 }),
             // a village is its authored lanes and the cottages along them
@@ -602,18 +602,105 @@ fn plot_kind(pattern: Pattern, class: Class) -> Option<PlotKind> {
     })
 }
 
+/// May a plot stand where it is drawn: clear of every road (its own included, on the inside of a
+/// bend), of water, rail and open spaces, inside its own district and off any roundabout or
+/// turning head? (`own`: the edge whose frontage it is on. Other plots are the caller's business.)
+fn plot_ok(net: &Net, ctx: &Ctx, plot: &Plot, own: u32) -> bool {
+    let c = plot.corners();
+    let back = lerp(c[2], c[3], 0.5);
+    let mid = plot.centre();
+    for (i, q) in [c[0], c[1], c[2], c[3], back, mid, lerp(c[0], c[3], 0.5), lerp(c[1], c[2], 0.5)].into_iter().enumerate() {
+        if let Some(h) = net.nearest(q[0], q[1], 24.0) {
+            // (the front corners may come a little onto the back of the pavement on the
+            // inside of a bend: it is only the garden wall)
+            let lim = net.edges[h.edge as usize].class.corridor() + if i < 2 && h.edge == own { -1.6 } else { 0.3 };
+            if h.d < lim {
+                return false;
+            }
+        }
+        if i >= 2 && (!ctx.open(q) || net.layout.land(q) != Land::District(plot.district)) {
+            return false;
+        }
+    }
+    for nidx in net.nodes_in(mid[0] - 50.0, mid[1] - 50.0, mid[0] + 50.0, mid[1] + 50.0) {
+        let nd = &net.nodes[nidx as usize];
+        if nd.r > 0.0 && c.iter().chain([mid].iter()).any(|q| dist(*q, [nd.x, nd.z]) < nd.r + 5.0) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The corners of a council estate's junctions: a pair of semis set across each, facing the
+/// junction over a small green, so that the street's two frontages turn the corner instead of
+/// leaving the flank of a back garden to it. Each is (the plot, the corner it stands at).
+fn corner_plots(net: &Net, ctx: &Ctx) -> Vec<Plot> {
+    let mut out = vec![];
+    for node in net.nodes.iter() {
+        let m = node.out.len();
+        if m < 3 || matches!(node.kind, NodeKind::Roundabout | NodeKind::Head) {
+            continue;
+        }
+        let c0 = [node.x, node.z];
+        for k in 0..m {
+            let ((ea, ab), (eb, bb)) = (node.out[k], node.out[(k + 1) % m]);
+            let (a, b) = (&net.edges[ea as usize], &net.edges[eb as usize]);
+            let fronted = |c: Class| matches!(c, Class::Estate | Class::Street | Class::Main | Class::A);
+            if !fronted(a.class) || !fronted(b.class) || (a.class != Class::Estate && b.class != Class::Estate) {
+                continue;
+            }
+            let dir = |e: &Edge, at_b: bool| {
+                let s = (e.len * 0.5).min(14.0);
+                if at_b { unit(sub(e.at(e.len - s).0, e.pts[e.pts.len() - 1])) } else { unit(sub(e.at(s).0, e.pts[0])) }
+            };
+            let (da, db) = (dir(a, ab), dir(b, bb));
+            // the corner between the two arms: between 60 and 135 degrees, or it is no corner
+            let cosine = dot(da, db);
+            if !(-0.7..=0.5).contains(&cosine) {
+                continue;
+            }
+            let bis = unit(add(da, db));
+            // the back of each road's pavement on the corner's side, and where the two lines meet
+            let side = |d: P| unit(sub(bis, mul(d, dot(bis, d))));
+            let (pa, pb) = (add(c0, mul(side(da), a.class.corridor() + 0.4)), add(c0, mul(side(db), b.class.corridor() + 0.4)));
+            let den = cross(da, db);
+            if den.abs() < 0.3 {
+                continue;
+            }
+            let t = cross(sub(pb, pa), db) / den;
+            let corner = add(pa, mul(da, t));
+            if dist(corner, c0) > 40.0 || dot(sub(corner, c0), bis) <= 0.0 {
+                continue;
+            }
+            let (w, _, _) = PlotKind::Semi.size();
+            // far enough up the bisector for the two front corners to clear both pavements
+            let half_angle = (0.5 * cosine.clamp(-1.0, 1.0).acos()).tan().max(0.3);
+            let front = add(corner, mul(bis, w * 0.5 / half_angle + 0.6));
+            let Land::District(di) = net.layout.land(add(front, mul(bis, 9.0))) else { continue };
+            if !matches!(net.layout.districts[di as usize].pattern, Pattern::Estate | Pattern::Avenues) {
+                continue;
+            }
+            let plot = Plot { x: front[0], z: front[1], nx: bis[0], nz: bis[1], w, d: PlotKind::Semi.min_depth(), kind: PlotKind::Semi, edge: ea, run: 0, district: di, place: u16::MAX };
+            if plot_ok(net, ctx, &plot, u32::MAX) && !out.iter().any(|o: &Plot| overlap(&plot.corners(), &o.corners())) {
+                out.push(plot);
+            }
+        }
+    }
+    out
+}
+
 fn plots(net: &mut Net, ctx: &Ctx) {
     const C: f32 = 24.0;
     let mut placed: Vec<Plot> = vec![];
     let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
     let cell = |p: P| ((p[0] / C).floor() as i32, (p[1] / C).floor() as i32);
-    let free = |placed: &Vec<Plot>, grid: &HashMap<(i32, i32), Vec<u32>>, c: &[P; 4]| -> bool {
+    let free_but = |placed: &Vec<Plot>, grid: &HashMap<(i32, i32), Vec<u32>>, c: &[P; 4], but: u32| -> bool {
         let b = bbox(c);
         let (a, d) = (cell([b.0 - 66.0, b.1 - 66.0]), cell([b.2 + 66.0, b.3 + 66.0]));
         for j in a.1..=d.1 {
             for i in a.0..=d.0 {
                 if let Some(v) = grid.get(&(i, j)) {
-                    if v.iter().any(|k| overlap(c, &placed[*k as usize].corners())) {
+                    if v.iter().any(|k| *k != but && overlap(c, &placed[*k as usize].corners())) {
                         return false;
                     }
                 }
@@ -621,12 +708,20 @@ fn plots(net: &mut Net, ctx: &Ctx) {
         }
         true
     };
+    let free = |placed: &Vec<Plot>, grid: &HashMap<(i32, i32), Vec<u32>>, c: &[P; 4]| free_but(placed, grid, c, u32::MAX);
     // the sites of the named places come first
     for (k, pl) in net.layout.places.iter().enumerate().filter(|p| p.1.half > 0.0) {
         let front = add([pl.x, pl.z], mul(pl.face, pl.half));
         let p = Plot { x: front[0], z: front[1], nx: -pl.face[0], nz: -pl.face[1], w: pl.half * 2.0, d: pl.half * 2.0, kind: PlotKind::Place, edge: u32::MAX, run: 0, district: u16::MAX, place: k as u16 };
         grid.entry(cell(p.centre())).or_default().push(placed.len() as u32);
         placed.push(p);
+    }
+    // then the pairs that turn the corners of the council estates
+    for p in corner_plots(net, ctx) {
+        if free(&placed, &grid, &p.corners()) {
+            grid.entry(cell(p.centre())).or_default().push(placed.len() as u32);
+            placed.push(p);
+        }
     }
     let mut order: Vec<u32> = (0..net.edges.len() as u32).collect();
     order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), *e));
@@ -657,16 +752,26 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                     continue;
                 };
                 if kind == PlotKind::Semi {
-                    // on a council estate a short terrace of four now and then, and here and
+                    // on a council estate a short terrace about every other time, and here and
                     // there a garage court (not on the main roads)
                     let h = hash(e as i32, (s * 0.25) as i32 + if side > 0.0 { 0 } else { 5000 }, 79);
-                    if h % 100 < 30 && s != no_row {
+                    if h % 100 < 55 && s != no_row {
                         kind = PlotKind::Row;
                     } else if h % 100 > 95 && ed.class == Class::Estate {
                         kind = PlotKind::Garages;
                     }
                 }
-                let (w, full, gap) = kind.size();
+                let (mut w, _, mut gap) = kind.size();
+                // (a pair keeps room for a drive between it and the next; a row has a passage)
+                gap = match kind {
+                    PlotKind::Semi => 2.2,
+                    PlotKind::Row => 1.8,
+                    _ => gap,
+                };
+                // and every other short terrace is of six
+                if kind == PlotKind::Row && hash(e as i32, (s * 0.25) as i32, 83) % 2 == 0 {
+                    w = 36.0;
+                }
                 if s + w > end {
                     if kind == PlotKind::Row {
                         // no room for four at the end of the street: a pair will do
@@ -678,46 +783,11 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                 let (p, d) = ed.at(s + w * 0.5);
                 let n = mul(left(d), side);
                 let front = add(p, mul(n, corridor));
-                // the deepest plot that fits, its back garden cut short against what is behind
-                let mut found: Option<Plot> = None;
-                let mut depth = full;
-                while depth >= kind.min_depth() - 0.01 {
-                    let plot = Plot { x: front[0], z: front[1], nx: n[0], nz: n[1], w, d: depth, kind, edge: e, run, district: di, place: u16::MAX };
-                    let c = plot.corners();
-                    let back = lerp(c[2], c[3], 0.5);
-                    let mid = plot.centre();
-                    // clear of every road (its own included, on the inside of a bend), of water,
-                    // rail and open spaces, inside the same district, and of the plots already there
-                    let mut ok = true;
-                    for (i, q) in [c[0], c[1], c[2], c[3], back, mid, lerp(c[0], c[3], 0.5), lerp(c[1], c[2], 0.5)].into_iter().enumerate() {
-                        if let Some(h) = net.nearest(q[0], q[1], 24.0) {
-                            // (the front corners may come a little onto the back of the pavement on the
-                            // inside of a bend: it is only the garden wall)
-                            let lim = net.edges[h.edge as usize].class.corridor() + if i < 2 && h.edge == e { -1.6 } else { 0.3 };
-                            if h.d < lim {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if i >= 2 && (!ctx.open(q) || net.layout.land(q) != Land::District(di)) {
-                            ok = false;
-                            break;
-                        }
-                    }
-                    if ok {
-                        for nidx in net.nodes_in(mid[0] - 50.0, mid[1] - 50.0, mid[0] + 50.0, mid[1] + 50.0) {
-                            let nd = &net.nodes[nidx as usize];
-                            if nd.r > 0.0 && c.iter().chain([mid].iter()).any(|q| dist(*q, [nd.x, nd.z]) < nd.r + 5.0) {
-                                ok = false;
-                            }
-                        }
-                    }
-                    if ok && free(&placed, &grid, &c) {
-                        found = Some(plot);
-                        break;
-                    }
-                    depth -= 3.0;
-                }
+                // every plot is first laid out at its shortest, so that the frontages of the
+                // roads behind and beside it get their houses too; the back gardens are let
+                // out afterwards into whatever land is left (below)
+                let plot = Plot { x: front[0], z: front[1], nx: n[0], nz: n[1], w, d: kind.min_depth(), kind, edge: e, run, district: di, place: u16::MAX };
+                let found = (plot_ok(net, ctx, &plot, e) && free(&placed, &grid, &plot.corners())).then_some(plot);
                 if found.is_none() && kind == PlotKind::Row {
                     no_row = s;
                     continue;
@@ -729,10 +799,30 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                     s += w + gap;
                     run += 1;
                 } else {
-                    s += 2.0;
+                    s += 1.0;
                     run = 0;
                 }
             }
+        }
+    }
+    // the back gardens: every plot in turn takes another three metres while there is land
+    // behind it that nothing else has, up to the full depth of its kind
+    for _ in 0..8 {
+        let mut grew = false;
+        for k in 0..placed.len() {
+            let p = placed[k];
+            let full = p.kind.size().1;
+            if p.kind == PlotKind::Place || p.d >= full - 0.01 {
+                continue;
+            }
+            let bigger = Plot { d: (p.d + 3.0).min(full), ..p };
+            if plot_ok(net, ctx, &bigger, if p.edge == u32::MAX { u32::MAX } else { p.edge }) && free_but(&placed, &grid, &bigger.corners(), k as u32) {
+                placed[k] = bigger;
+                grew = true;
+            }
+        }
+        if !grew {
+            break;
         }
     }
     net.plots = placed;

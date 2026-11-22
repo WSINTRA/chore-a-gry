@@ -308,9 +308,11 @@ pub fn rings(ctx: &mut Ctx, d: &District, o: RingOpt) {
             break;
         }
         for c in loops {
+            // smoothed, and smoothed again where it still turns tighter than the class allows
+            // (a contour can have a sharp corner where two of the outline's sides meet)
             let mut smooth = smooth_closed(&resample(&c, 8.0), 14);
             smooth.push(smooth[0]);
-            let pts = resample(&smooth, STEP);
+            let pts = ease_bends(resample(&smooth, STEP), o.class.min_radius() + 0.3);
             // rotate the start round the loop so that loops do not all close in the same place
             let cum = cumlen(&pts);
             let total = *cum.last().unwrap();
@@ -355,6 +357,48 @@ pub fn rings(ctx: &mut Ctx, d: &District, o: RingOpt) {
     if o.infill > 0.0 {
         infill(ctx, d, o.class, o.theme, o.infill, 60);
     }
+}
+
+/// The radius of the bend of a closed line at each of its points (points `STEP` apart, measured
+/// through the points two either side, as the network's test does).
+fn radii(p: &[P]) -> Vec<f32> {
+    let n = p.len();
+    (0..n)
+        .map(|k| {
+            let (a, b, c) = (p[(k + n - 2) % n], p[k], p[(k + 2) % n]);
+            let area = cross(sub(b, a), sub(c, a)).abs() * 0.5;
+            if area > 1e-3 { dist(a, b) * dist(b, c) * dist(c, a) / (4.0 * area) } else { f32::MAX }
+        })
+        .collect()
+}
+
+/// Eases the bends of a closed line (its last point on its first) that are tighter than `min`,
+/// smoothing only round them so that the rest of the loop stays where it was drawn.
+fn ease_bends(mut p: Vec<P>, min: f32) -> Vec<P> {
+    if p.len() > 1 && dist(p[0], p[p.len() - 1]) < 0.5 {
+        p.pop();
+    }
+    let n = p.len();
+    for _ in 0..3000 {
+        let r = radii(&p);
+        let mut near = vec![false; n];
+        for k in (0..n).filter(|k| r[*k] < min) {
+            for d in 0..=12 {
+                near[(k + d) % n] = true;
+                near[(k + n - d % n) % n] = true;
+            }
+        }
+        if !near.iter().any(|b| *b) {
+            break;
+        }
+        let q = p.clone();
+        for k in (0..n).filter(|k| near[*k]) {
+            let (a, b, c) = (q[(k + n - 1) % n], q[k], q[(k + 1) % n]);
+            p[k] = [(a[0] + 2.0 * b[0] + c[0]) * 0.25, (a[1] + 2.0 * b[1] + c[1]) * 0.25];
+        }
+    }
+    p.push(p[0]);
+    resample(&p, STEP)
 }
 
 /// Moves every point of a closed curve towards the middle of its neighbours, `iters` times.

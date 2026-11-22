@@ -79,6 +79,9 @@ tune! {
     /// flat fill light, as a fraction of white after exposure, by day and added after dark
     ambient: 0.012,
     ambient_night: 0.045,
+    /// the colour of that fill by day: 0 the cool blue of the open sky, 1 the grey of a sky
+    /// with cloud in it and of light bounced off brick and paving (after dark it is always cool)
+    fill_grey: 1.0,
     ssao: 1.0,
     taa: 1.0,
     /// car paint and glass: roughness, reflectance and clear coat
@@ -322,7 +325,9 @@ pub fn apply(
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black
-    *ambient = GlobalAmbientLight { color: Color::srgb(0.62, 0.72, 1.0), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev), ..default() };
+    let grey = tune.fill_grey * (1.0 - dark);
+    let fill = Vec3::new(0.62, 0.72, 1.0).lerp(Vec3::new(1.0, 0.97, 0.92), grey);
+    *ambient = GlobalAmbientLight { color: Color::srgb(fill.x, fill.y, fill.z), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev), ..default() };
 
     let mist = mist_at(hour, tune);
     if (mist.0 - sky.mist_applied.0).abs() > mist.0 * 0.02 || (mist.1 - sky.mist_applied.1).abs() > mist.1 * 0.02 + 1e-7 || tune_changed {
