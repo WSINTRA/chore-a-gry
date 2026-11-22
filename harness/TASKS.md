@@ -821,3 +821,9 @@ To do, in the order of `docs/STORY.md` section 10:
 - [ ] **S16 Prejudice as mechanics** (`docs/STORY.md` 6.5): a shop that will not serve him, the
   guard who follows him, boards that will not hire him. The slice has the docked pay (narrated,
   `03-graft`) and the stop-and-search (`01-out`) as scripted moments only.
+- [ ] **S17 Staging notes from the slice's contact sheets** (`harness/out/story/*.png`). The
+  offer's two-shot (`story-03-graft` shot 08) looks past the van's roof at a small man; the
+  release's first shot (`story-01-out` shot 01) has a fence, not a prison wall, because the
+  lattice town has no gate (S5); the lesson's wide (`story-04-the-old-man` shot 04) has a pale
+  shed filling its right edge; shots never cut while a line plays, so a long line holds one
+  framing. Fixed when: each reads as a scene on its own sheet.
