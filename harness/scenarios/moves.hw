@@ -79,15 +79,15 @@ key shift up
 key w up
 wait 1.2
 
-# --- up onto a garden wall (0.95 m, in front of the houses on Garth Road) and along it
+# --- up onto a garden wall (the nearest 0.95 m one, found by `goto wall`) and along it
 # (walking at it, Space close to it: he gets a foot on the top and is up)
-tp -73.6 27.1 1.571
-look 1.571 0.28
+tp -72.7 16 0
+goto wall 0.95 3.4
 wait 0.8
 orbit 50 4.6 2.0 1.3
 speed 0.12
 key w down
-until x > -71.3 10
+until ahead < 1.0 12
 key space down
 burst onto-wall 3 0.3
 until on == built 12
@@ -99,8 +99,8 @@ wait 0.6
 expect on == built
 orbit 100 4.6 2.2 1.4
 shot on-wall
-# along it, southwards
-look 0 0.28
+# along it: the follow camera turned a quarter round
+mouse -654 0 0.2
 orbit 90 4.2 2.0 1.6
 key w down
 speed 0.3
@@ -110,20 +110,18 @@ speed 1
 wait 0.4
 expect on == built
 
-# --- up onto the roof of a car
+# --- up onto the roof of a car (on open ground near The Green: walk at its side, jump close)
 tp -66 -34 1.571
-look 1.571 0.28
+goto open 8
 spawn hatch
-tp -63.4 -34 1.571
-look 1.571 0.28
 wait 0.8
 orbit 60 6 2.2 1.4
 speed 0.12
 key w down
+until ahead < 1.0 12
 key space down
-until move == air 6
-burst onto-car 5 0.35
-until move == land 12
+burst onto-car 3 0.3
+until on == vehicle 12
 key w up
 key space up
 burst onto-car-land 3 0.35

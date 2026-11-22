@@ -295,6 +295,24 @@ impl App {
                     s.cars[i].bolt = g(0, 3.0);
                 }
             }
+            // MOVES: `goto wall [height] [back]`: stand `back` m (3.4) out from the face of the
+            // nearest wall about `height` m (0.95, a garden wall) high, square to it, the follow
+            // camera behind him so that W walks at it
+            "goto" if word == "wall" => {
+                let (x, z) = (s.player.x, s.player.z);
+                if let Some((x, z, h)) = s.wall_stand(x, z, g(0, 0.95), g(1, 3.4)) {
+                    stand(s, x, z, h);
+                    s.cam.yaw = h;
+                }
+            }
+            // MOVES: `goto open [r]`: the nearest flat open ground, nothing within `r` m (8)
+            "goto" if word == "open" => {
+                let (x, z, h) = (s.player.x, s.player.z, s.player.heading);
+                if let Some((x, z)) = s.open_stand(x, z, g(0, 8.0)) {
+                    stand(s, x, z, h);
+                    s.cam.yaw = h;
+                }
+            }
             "goto" if matches!(word, "fingerpost" | "plate" | "stop" | "townsign" | "board") => {
                 if let Some((x, z, h)) = sign_stand(s.player.x, s.player.z, word) {
                     stand(s, x, z, h);
