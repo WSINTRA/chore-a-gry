@@ -608,6 +608,15 @@ impl App {
         let heli = if s.heli.active { (1.0 - (s.heli.x - p.x).hypot(s.heli.z - p.z) / 200.0).max(0.0) } else { 0.0 };
         let motor = car.filter(|c| !c.is_trap());
         js::audio(motor.is_some() as u8 as f32, motor.map_or(0.0, |c| c.fwd()), siren, heli, s.skid, s.heat.level as f32);
+        // the radio: on in anything with an engine; on foot (or on the trap) it is only what comes
+        // out of a pub's open door, from late morning to closing time
+        let near = if motor.is_none() && self.hour >= 11.0 && self.hour < 23.3 {
+            let n = crate::roads::net();
+            n.layout.places.iter().enumerate().filter(|(_, pl)| pl.kind == "pub").map(|(k, _)| n.place_front(k).0).map(|d| (1.0 - (d[0] - p.x).hypot(d[1] - p.z) / 24.0).max(0.0)).fold(0.0, f32::max)
+        } else {
+            0.0
+        };
+        js::radio(motor.is_some() as u8 as f32, near * near);
         // hooves and iron tyres: the trap being driven, or else the nearest one going by
         let trap = match car.filter(|c| c.is_trap()) {
             Some(c) => Some((c.fwd().abs(), 1.0)),
@@ -650,6 +659,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
+        js::radio_list(&radio_files());
         App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story, puppets: Default::default() }
     }
 
@@ -830,4 +840,15 @@ mod tests {
         assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
         assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
     }
+}
+
+/// The files the car radio plays, as a JSON list: every cue of `story/music.txt`, in its order.
+pub fn radio_files() -> String {
+    let files: Vec<String> = crate::story::data::embedded::MUSIC
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| l.split('"').nth(1))
+        .map(|f| format!("\"{}\"", f))
+        .collect();
+    format!("[{}]", files.join(","))
 }

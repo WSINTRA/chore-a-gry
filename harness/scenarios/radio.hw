@@ -1,0 +1,76 @@
+# The car radio, Skel FM: silent on foot, the ident then the track's title on getting into a motor, N for the next track, the same broadcast further on in a second motor, down under dialogue, R off and on, nothing on the horse and trap, and quietly from a pub's open door of an evening (test tones stand in for the author's tracks, which the build machine does not have)
+radio tone 40
+tp -71.6 16 0
+wait 1
+expect radio_ready == true
+expect radio_tracks == 3
+expect radio_heard == 0
+expect radio_vol == 0
+tap f
+until in_car == true 8
+until radio_heard == 1 3
+expect radio_hud ~ SKEL FM
+shot ident
+until radio_hud ~ Tone 8
+expect radio_track ~ One
+expect radio_playing == true
+until radio_vol > 0.45 4
+shot title
+# next: the whole broadcast moves on a track
+radio key KeyN
+until radio_track ~ Two 3
+until radio_hud ~ Two 4
+shot next
+# down under a line of dialogue, and back
+radio duck 1
+until radio_vol < 0.2 4
+expect radio_vol > 0.05
+radio duck 0
+until radio_vol > 0.45 4
+# out: silent; into another motor: the same track, further on
+tap f
+until in_car == false 6
+until radio_vol == 0 4
+expect radio_heard == 0
+state on-foot
+tp -71.6 30 0
+spawn sedan
+wait 0.5
+mount
+until in_car == true 6
+until radio_heard == 1 3
+expect radio_track ~ Two
+expect radio_pos > 3
+shot second-motor
+# off and on
+radio key KeyR
+until radio_on == false 2
+until radio_vol == 0 4
+expect radio_heard == 0
+shot off
+radio key KeyR
+until radio_on == true 2
+until radio_heard == 1 2
+# nothing on the horse and trap
+tap f
+until in_car == false 6
+tp -120 9.5 3.1416
+spawn trap 2
+tp -120.4 7.0 3.1416
+wait 0.5
+mount
+until on_trap == true 8
+wait 1
+expect radio_heard == 0
+expect radio_vol == 0
+shot on-the-trap
+# a pub's open door of an evening
+time 20
+place drovers
+wait 2
+until radio_heard == 2 4
+until radio_vol > 0.01 4
+expect radio_vol < 0.25
+state pub-door
+time 6.25
+expect fps > 20

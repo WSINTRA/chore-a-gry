@@ -360,8 +360,13 @@ pub(super) fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
 
 fn market(g: &mut Gen, c: &F) {
     g.top(c, T_COBBLE, -31.0, -31.0, 31.0, 21.0, 0.115);
-    // shops along the back of the square
+    // shops along the back of the square and down one side of it, so that it is one place
+    // closed in by shop fronts with flats over (the traders' vans stand down the other)
     g.parade(&sub(c, -24.0, 20.5), 8, 2, Some(F_SHOP_OFFY));
+    let (o, ux) = (c.p(0.0, 0.0), c.p(1.0, 0.0));
+    let ux = [ux.0 - o.0, ux.1 - o.1];
+    let (lx, lz) = c.p(-21.0, -24.0);
+    g.parade(&F::facing(lx, lz, ux), 7, 2, None);
     // the market cross
     let (mx, mz) = c.p(0.0, -4.0);
     on_ground(g, mx, mz, |g| {
@@ -393,7 +398,7 @@ fn market(g: &mut Gen, c: &F) {
             g.c.parked.push((x, z, c.heading()));
         }
     }
-    let (x, z) = c.p(-28.0, 14.0);
+    let (x, z) = c.p(-17.0, 14.0);
     g.phone_box(x, z);
     for (x, z) in [(-6.0f32, -4.0f32), (6.0, -4.0)] {
         let (wx, wz) = c.p(x, z);

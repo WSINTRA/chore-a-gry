@@ -52,11 +52,11 @@ Not at parity, or not right yet (each is small):
   is as dark as anywhere. Fixed when: lamps near the camera cast pools of light (point or spot
   lights for the nearest dozen, from the lamp positions `town.rs` already knows) and headlights
   light the road ahead of cars.
-- [ ] **G6 Night is only moonlight and a flat fill.** The fill is now small and the lamps do the
-  work (G20); still no stars, and the land beyond the loaded cells has no lights at all, so from
-  Howe Top the town at night is black (`views` `howe-top-lights-coming-on`): the far stand-ins
-  (`town/far.rs`) want emissive specks for lamps and windows. As it was: `dusk` (`semis-2230`): readable but flat, and
-  there are no stars. Goes with G5.
+- [x] **G6 Night is only moonlight and a flat fill.** Done: stars and a moon's disc on a shell
+  round the camera, fading in with the dark (`stars.rs`, `gfx stars`); the far map has lit
+  windows, street lamps with orange pools, the Front's illuminations and the power station's red
+  lights after dark (`town/far.rs` `lit`, `lit_soft`), so the town reads from Howe Top and from
+  the air (`night`, `views`). Still: no sky glow over the works, the moon has no phases.
 - [ ] **G7 The goalposts differ.** `player` (`left`, `back`): white on WebGPU, red-tinted on WebGL.
   White is what `town.rs` asks for; the WebGL tint looks like the Fyrox roughness quirk noted in
   `backend.rs`. Decide which is wanted.
@@ -195,9 +195,8 @@ Done since:
   - Strengths are in Bevy's lumens and were set by eye (`gfx lamp_lm` 1.4 M, `spill_lm`,
     `head_lm`, `tail_lm`, `blue_lm`): physical values came out about thirty times too dim at
     this exposure and that was not run to ground.
-  - Not done: lamps stand only at junctions (four a block corner, 80 m apart), so the middle of
-    an estate street is lit by windows alone: the town wants lamps every 30 m (`town.rs`
-    `streets`). Police lights were not seen sweeping walls in a shot (the `night` burst caught
+  - Lamps now stand every 30 m along every town road, sides in turn (`graph::edge_surface`);
+    with 86 of them lit as real lights on high quality the `night` scenario holds 60 fps. Police lights were not seen sweeping walls in a shot (the `night` burst caught
     a parked car). The helicopter's lamp is not a light.
 - [x] **G21 done: wet ground and reflections of the scene** (`webgpu/src/ground.wesl`,
   `surfaces.rs`, `paint.wesl`; scenario `wet`).
@@ -731,24 +730,40 @@ Still wrong, roughly by how much it shows:
   fit; landmark sites face their roads at any angle (the works have far stand-ins; the low landmarks pop in at 320 m among the houses' stand-ins); the lattice,
   `roads.txt`, the street numbering, `townplan.py` and `?roads=` are gone; every scenario was
   moved to places, streets and lanes. Still wrong, roughly by how much it shows:
-  - **Ground textures change on the 4 m lattice**, so district and field edges are stepped
-    from the air (`new-aerial` `terraces-from-straight-above`).
-  - **Junction corners are chamfered**, not radiused; no markings on roundabouts beyond the
-    give-way lines; AI traffic keeps one speed per class and does not signal or queue well.
-  - **The outskirts are finite**: lanes are generated to about 1.5 km beyond the town and the
-    A-roads stop at 4 km. Beyond is open country with no roads.
-  - **The estates are still thinner than the real thing**: 17 to 22 houses to the hectare
-    against about 30 (`estate_density`); corners at junctions are left empty where the plots
-    of the crossing road reach, and the land between the loops of an estate is grass.
-  - **The viaduct and the pier** still stand where `landmarks.txt` put them on the lattice,
-    and the railway is draped on the ground either side of the viaduct.
-  - **Paving in shade reads blue** (`boards` shot `chippy`; `before-switch/shade` against
-    `webgpu/shade`, the same shop parade at 13:00 and 18:00 in the old town and the new): the
-    old town's paving in shade is just as blue, so it is the WebGPU client's sky fill on the
-    light grey `T_PAVE`, not the new town's geometry or materials; left alone. Fixed when the
-    sky's diffuse light (`sky.rs`, `env`/`ambient`) is warmed or the paving's albedo is warmer.
-  - **The bridge's embankments** take the field or verge texture of whatever they rise out of
-    (striped crops up the bank), and a vehicle that leaves a deck sideways drops to the ground.
+  - [x] **Ground textures change on the 4 m lattice.** Done: a 4 m square whose corners lie on
+    different ground is cut along the true line between them (`graph::mixed_ground`).
+  - [x] **Junction corners are chamfered.** Done: kerbs curve round each corner with a radius by
+    class (`Class::kerb_radius`, the edges cut back by it; `Edge::ma/mb` is the mouth where the
+    give-way line goes); roundabouts have a line round the island, broken lines across the
+    mouths and a chevron board facing each road in (`new-streets` `staithe-roundabout`). Still:
+    AI traffic keeps one speed per class and does not signal or queue well.
+  - [x] **The outskirts are finite.** Lanes are now generated to about 6 km out (`layout::lanes`),
+    beyond which (and beyond the A-roads' ends at 4 km) there are still no roads: the network is
+    built once at start-up, so truly endless lanes would want it streamed.
+  - [x] **The estates are thinner than the real thing.** Done: 25 to 27 houses to the hectare on
+    every council estate (19 to 22 before; test `estate_density` fails under 24): pairs across
+    junction corners, loops 60 m apart, rows of four and six, plots laid short first and gardens
+    let out after, tight loop bends eased locally. The closes (Garth Park, Ings Park, Nab Rise)
+    are still 7 to 9 to the hectare, which is what most of `estate` `estate-from-the-air` shows.
+  - [ ] **The viaduct and the pier** are still placed by `landmarks.txt` cells; they happen to
+    stand on the railway (x = -1320) and off the Front (z = -520) as the network has them, but
+    moving either in `network.txt` does not move them, and the rail is draped on the ground
+    either side of the viaduct.
+  - [x] **Paving in shade reads blue.** Done on WebGPU (`sky.rs`): the day's white balance is
+    warmed along the daylight line (`wb`, `wb_g`), the darker parts keep less colour by day
+    (`shade_sat`) and the flat fill is grey by day (`fill_grey`); sunlit colour is unchanged.
+  - [x] **The bridge's embankments** take grass, not the crop of the field they rise from
+    (`graph::ground_cover`). Still: a vehicle that leaves a deck sideways drops to the ground.
+  - [x] **The distant town is black at night; low landmarks pop in at 320 m.** Done: lit
+    windows, street lamps with their pools, the Front's illuminations and the power station's
+    warning lights as specks on the far map after dark; boxes for the low landmarks where their
+    tile is not loaded; stars and a moon (WebGPU, `stars.rs`). Still: no glow in the sky over
+    the works (only their lamps), the specks are the same every night.
+  - [x] **Town centre and terraces.** Shops in the centre have two or three floors of flats over
+    them and walled yards behind (the bare paving inside the blocks is mostly yards now); one
+    terraced street end in three is a corner shop; the market place is closed in by shops down
+    one side as well as the back (the other side is where the traders' vans stand, which the
+    `stall` job uses).
   - Superseded notes from before the switch: `new-aerial`, `new-streets`,
   `new-drive` (they run with `?roads=new`), `harness/out/roads/town.png`. Done: the graph, the
   authored network and the district generators with their tests and map picture; tiles built
