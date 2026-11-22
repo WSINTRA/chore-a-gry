@@ -70,6 +70,10 @@ mod imp {
         /// STORY HOOK: play a music file from `assets/music/` ("" stops the music).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn music(file: &str);
+        /// BOXING HOOK: the fight panel, Mallone's threat and ground, the stop-and-search and the
+        /// Gazette's headline, as JSON (`Sim::fight_json`, `gang_json`, `prej_json`).
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn fight(s: &str);
     }
 }
 
@@ -118,6 +122,7 @@ mod imp {
     pub fn story(_s: &str) {}
     pub fn voice(_take: &str) {}
     pub fn music(_file: &str) {}
+    pub fn fight(_s: &str) {}
 }
 
 pub use imp::*;
@@ -132,3 +137,9 @@ pub const K_FIRE: u32 = 64;
 pub const K_USE: u32 = 128;
 pub const K_1: u32 = 256;
 pub const K_CANCEL: u32 = 4096;
+// BOXING HOOK: the fighting keys
+pub const K_ALT: u32 = 8192;
+pub const K_LOCK: u32 = 16384;
+pub const K_SLIP: u32 = 32768;
+pub const K_SHOVE: u32 = 65536;
+pub const K_HOLSTER: u32 = 131072;

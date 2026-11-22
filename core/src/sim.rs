@@ -24,6 +24,13 @@ pub struct Input {
     pub mdy: f32,
     /// Abandon the current job (X).
     pub cancel: bool,
+    // BOXING HOOK: the fighting keys (`fight.rs`): the rear hand (held), square up (Q), slip or
+    // duck (C), shove (V), put a gun away (G). The last four are presses.
+    pub alt: bool,
+    pub lock: bool,
+    pub slip: bool,
+    pub shove: bool,
+    pub holster: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -216,6 +223,8 @@ pub struct Car {
     pub pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
     pub stride: f32,
+    /// GANG HOOK: one of Mallone's motors (1 after the player, 2 called off: ordinary traffic).
+    pub gang: u8,
 }
 
 impl Car {
@@ -430,6 +439,10 @@ pub struct Human {
     pub actor: bool,
     /// STORY HOOK: what their hands are doing, an index into `story::data::GESTURES` (0 none).
     pub gesture: u8,
+    /// BOXING HOOK: squared up, or been hit, or fighting the player (`boxing.rs`, `fight.rs`).
+    pub fight: Option<Box<crate::boxing::Fighter>>,
+    /// GANG HOOK: 1 = on the phone (a lookout ringing ahead).
+    pub signal: u8,
 }
 
 pub struct Weapon {
@@ -616,6 +629,14 @@ pub struct Sim {
     /// whether in full.
     pub crowd: std::collections::HashMap<(i32, i32), (u8, bool)>,
     pub crowd_t: f32,
+    /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
+    pub boxing: crate::fight::Boxing,
+    /// GANG HOOK: Mallone's organisation (`gang.rs`).
+    pub gang: crate::gang::Gang,
+    /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
+    pub prej: crate::prejudice::Prejudice,
+    /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
+    pub driven: Option<crate::driven::Driven>,
 }
 
 enum Hit {
@@ -725,6 +746,10 @@ impl Sim {
             hour: 6.25,
             crowd: Default::default(),
             crowd_t: 0.0,
+            boxing: Default::default(),
+            gang: Default::default(),
+            prej: Default::default(),
+            driven: None,
         };
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
@@ -759,13 +784,13 @@ impl Sim {
     pub fn car_index(&self, id: u32) -> Option<usize> {
         self.cars.iter().position(|c| c.id == id)
     }
-    fn car_mut(&mut self, id: u32) -> Option<&mut Car> {
+    pub(crate) fn car_mut(&mut self, id: u32) -> Option<&mut Car> {
         self.cars.iter_mut().find(|c| c.id == id)
     }
     pub fn player_car(&self) -> Option<usize> {
         self.player.car.and_then(|id| self.car_index(id))
     }
-    fn snd(&mut self, name: &'static str, x: f32, z: f32, base: f32) {
+    pub(crate) fn snd(&mut self, name: &'static str, x: f32, z: f32, base: f32) {
         let d = (x - self.player.x).hypot(z - self.player.z);
         let vol = base * (1.0 - d / 140.0).max(0.0).powi(2);
         if vol > 0.02 {
@@ -925,6 +950,8 @@ impl Sim {
         if self.player.dead {
             return;
         }
+        // PREJUDICE HOOK: the same act counts for more when it is him
+        let pts = self.prej_heat(pts);
         self.heat.points += pts;
         const T: [f32; 6] = [0.0, 1.0, 40.0, 110.0, 220.0, 380.0];
         let mut lvl = 0u8;
@@ -969,7 +996,7 @@ impl Sim {
         }
     }
 
-    fn scare(&mut self, x: f32, z: f32, r: f32) {
+    pub(crate) fn scare(&mut self, x: f32, z: f32, r: f32) {
         let mut newly = false;
         for h in self.humans.iter_mut() {
             if h.kind == HKind::Ped && !h.dead && (h.x - x).abs() < r && (h.z - z).abs() < r {
@@ -1142,7 +1169,7 @@ impl Sim {
     }
 
     /// Knocks a living character off their feet for a moment.
-    fn knock_human(&mut self, i: usize, secs: f32) {
+    pub(crate) fn knock_human(&mut self, i: usize, secs: f32) {
         let h = &mut self.humans[i];
         if h.dead || h.rag.is_some() {
             return;
@@ -1553,7 +1580,7 @@ impl Sim {
 
     /// F in a vehicle: get out. Standing or rolling slowly he climbs out properly; at speed he
     /// throws himself out as before.
-    fn exit_car(&mut self) {
+    pub(crate) fn exit_car(&mut self) {
         let Some(i) = self.player_car() else { return };
         let c = &mut self.cars[i];
         let sp = c.speed();
@@ -1745,6 +1772,9 @@ impl Sim {
         if inp.wheel != 0 {
             p.weapon = (p.weapon as i32 + inp.wheel.signum()).rem_euclid(4) as usize;
         }
+        // BOXING HOOK: a gun only if he has one; the fire buttons are his fists otherwise
+        self.box_weapon_keys(inp);
+        let fists = self.box_input(inp, dt);
         if self.player.rag.is_some() {
             self.player.fire_latch = inp.fire;
             self.player.board = None;
@@ -1761,15 +1791,22 @@ impl Sim {
             self.player.fire_latch = inp.fire;
             return;
         }
+        // DRIVEN HOOK: somebody else has the wheel: his hands are in his lap
+        if self.driven.as_ref().is_some_and(|d| Some(d.car) == self.player.car) {
+            self.player.fire_latch = inp.fire;
+            return;
+        }
         if inp.use_pressed {
             if self.player.car.is_some() {
                 self.exit_car();
+            } else if self.box_use() || self.shop_use() {
+                // BOXING HOOK / PREJUDICE HOOK: F at a fair-fight venue or a shop door
             } else {
                 self.try_enter();
             }
         }
         let auto = WEAPONS[self.player.weapon].auto;
-        if inp.fire && self.player.cd <= 0.0 && (auto || !self.player.fire_latch) {
+        if !fists && inp.fire && self.player.cd <= 0.0 && (auto || !self.player.fire_latch) {
             self.fire();
         }
         self.player.fire_latch = inp.fire;
@@ -1785,13 +1822,18 @@ impl Sim {
             return;
         }
         // on foot
+        // BOXING HOOK: squared up to a man, forward is towards him and Space is the guard
+        let frame = self.box_frame();
+        let sp0 = if inp.sprint { 7.6 } else { 4.2 } * if self.player.x > SHORE { 0.55 } else { 1.0 };
+        let sp = self.box_speed(sp0, inp.sprint);
+        let jump_ok = frame.is_none();
         let p = &mut self.player;
-        let (sy, cy) = (self.cam.yaw.sin(), self.cam.yaw.cos());
+        let fy = frame.unwrap_or(self.cam.yaw);
+        let (sy, cy) = (fy.sin(), fy.cos());
         // forward = (sy, cy), right = (-cy, sy)
         let mut mx = sy * inp.fwd - cy * inp.strafe;
         let mut mz = cy * inp.fwd + sy * inp.strafe;
         let l = mx.hypot(mz);
-        let sp = if inp.sprint { 7.6 } else { 4.2 } * if p.x > SHORE { 0.55 } else { 1.0 };
         if l > 0.01 {
             mx *= sp / l;
             mz *= sp / l;
@@ -1805,7 +1847,7 @@ impl Sim {
         self.world.collide_circle(&mut p.x, &mut p.z, 0.38);
         p.x = p.x.min(MAX_X - 12.0);
         let gy = ground_y(p.x, p.z);
-        if inp.jump && p.y <= gy + 0.01 {
+        if inp.jump && jump_ok && p.y <= gy + 0.01 {
             p.vy = 5.2;
         }
         p.vy -= 18.0 * dt;
@@ -1817,7 +1859,10 @@ impl Sim {
         p.vx = (p.x - ox) / dt.max(1e-4);
         p.vz = (p.z - oz) / dt.max(1e-4);
         p.speed = if l > 0.01 { sp } else { 0.0 };
-        if p.aim_t > 0.0 {
+        if let Some(f) = frame {
+            // BOXING HOOK: he keeps his front to the man he is fighting
+            p.heading = lerp_angle(p.heading, f, 14.0 * dt);
+        } else if p.aim_t > 0.0 {
             p.heading = lerp_angle(p.heading, self.cam.yaw, 18.0 * dt);
         } else if l > 0.01 {
             p.heading = lerp_angle(p.heading, mx.atan2(mz), 12.0 * dt);
@@ -1841,7 +1886,7 @@ impl Sim {
     /// Where a driver heading for (ti, tj) goes after it. Only along roads that are there
     /// (`world::neighbors`); ordinary traffic keeps out of dead ends and turns back only when
     /// there is no other way on.
-    fn pick_next(&mut self, ai: &Ai, chase: bool) -> (i32, i32) {
+    pub(crate) fn pick_next(&mut self, ai: &Ai, chase: bool) -> (i32, i32) {
         let (nb, n) = neighbors(ai.ti, ai.tj);
         if n == 0 {
             return (ai.fi, ai.fj);
@@ -1907,7 +1952,10 @@ impl Sim {
         ai.panic -= dt;
         ai.ignore -= dt;
 
-        let chase = ai.chase && self.heat.level > 0 && !self.player.dead;
+        // GANG HOOK: one of Mallone's motors chases whatever the police heat
+        let gang = self.cars[i].gang == 1;
+        let mut gang_out = false;
+        let chase = ai.chase && (self.heat.level > 0 || gang) && !self.player.dead;
         if chase {
             let (dx, dz) = (px - cx, pz - cz);
             let d = dx.hypot(dz);
@@ -1916,11 +1964,16 @@ impl Sim {
                 ai.los_t = 0.25;
                 ai.see = d < 140.0 && !self.world.los_blocked(cx, cz, px, pz);
             }
-            if ai.see && d < 110.0 {
+            if ai.see && d < 110.0 && !gang {
                 self.heat.seen = true;
             }
             let ps = self.player.vx.hypot(self.player.vz);
-            if ai.see && d < 55.0 {
+            if gang && ai.see && d < 48.0 {
+                // GANG HOOK: close and in sight, it boxes him in rather than ramming him
+                ai.direct = true;
+                let (t, s, h, out) = self.gang_drive(i);
+                (throttle, steer, hb, gang_out) = (t, s, h, out);
+            } else if ai.see && d < 55.0 && !gang {
                 ai.direct = true;
                 let lead = (d / 40.0).min(1.0) * 0.6;
                 let (tx, tz) = (px + self.player.vx * lead, pz + self.player.vz * lead);
@@ -1979,7 +2032,7 @@ impl Sim {
                 }
                 throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
             }
-            if self.heat.level >= 3 && ai.see && d < 34.0 {
+            if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
                 ai.fire_cd -= dt;
                 if ai.fire_cd <= 0.0 {
                     ai.fire_cd = 0.7 + self.rng.range(0.0, 0.6);
@@ -2001,7 +2054,11 @@ impl Sim {
                         ai.wait = 0.0;
                         n
                     }
-                    None => self.pick_next(&ai, false),
+                    // DRIVEN HOOK: somebody taking the player somewhere goes the shortest way
+                    None => match self.driven_next(i, &ai) {
+                        Some(n) => n,
+                        None => self.pick_next(&ai, false),
+                    },
                 };
                 ai.ni = n.0;
                 ai.nj = n.1;
@@ -2067,6 +2124,10 @@ impl Sim {
                 }
                 blocked |= self.gives_way(i, &ai);
             }
+            // DRIVEN HOOK: there: it pulls up
+            if self.driven_halt(i) {
+                halt = true;
+            }
             if blocked {
                 ai.blocked_t += dt;
                 if ai.blocked_t > 6.0 {
@@ -2088,6 +2149,12 @@ impl Sim {
         if deploy {
             self.cars[i].ai = Some(ai);
             self.bail_out(i, false);
+            return;
+        }
+        if gang_out {
+            // GANG HOOK: pulled up by him: the lads get out
+            self.cars[i].ai = Some(ai);
+            self.gang_deploy(i);
             return;
         }
         let rs = self.rng.sign();
@@ -2925,7 +2992,10 @@ impl Sim {
                         p.ammo[1] += 150;
                         p.ammo[2] += 16;
                         p.ammo[3] += 4;
-                        Some("AMMO".to_string())
+                        // BOXING HOOK: a gun found is a gun carried (and drawn with the number keys)
+                        let first = !self.boxing.has_gun;
+                        self.boxing.has_gun = true;
+                        Some(if first { "A GUN. THE NUMBER KEYS DRAW IT, G PUTS IT AWAY".to_string() } else { "AMMO".to_string() })
                     }
                     PickKind::Cash => {
                         p.cash += pk.amount;
@@ -3143,6 +3213,8 @@ impl Sim {
                 pin.weapon = None;
                 pin.wheel = 0;
             }
+            // BOXING HOOK: tests and the harness can let him fight by himself (`box auto`)
+            let pin = self.box_auto(&pin);
             self.update_player(&pin, dt);
         }
 
@@ -3237,6 +3309,8 @@ impl Sim {
                 Self::move_human(&self.world, &mut h, 0.0, 0.0, dt);
             } else if h.actor {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
+            } else if h.fight.is_some() && self.fighter_update(&mut h, dt) {
+                // BOXING HOOK: squared up or fighting (fight.rs)
             } else if h.kind == HKind::Ped {
                 self.ped_update(&mut h, dt);
             } else {
@@ -3244,6 +3318,12 @@ impl Sim {
             }
             self.humans[i] = h;
         }
+        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK, DRIVEN HOOK: punches landing, turns, fair
+        // fights; Mallone's lookouts and lads; the constable and the shopkeeper; a ride
+        self.update_boxing(dt);
+        self.update_gang(dt);
+        self.update_prejudice(dt);
+        self.update_driven(dt);
         self.humans_vs_cars();
         self.separate_humans();
         self.update_props(dt);
@@ -3277,7 +3357,7 @@ impl Sim {
         // prompts and discovery
         self.prompt = "";
         if !self.player.dead {
-            if let Some(i) = self.player_car() {
+            if let Some(i) = self.player_car().filter(|_| self.driven.is_none()) {
                 if self.player.speed < 2.0 {
                     self.prompt = if self.cars[i].is_trap() { "Get down" } else { "Exit vehicle" };
                 }
@@ -3286,6 +3366,10 @@ impl Sim {
                 let near = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0).map(|c| ((c.x - px).hypot(c.z - pz), c.is_trap())).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, trap)) = near {
                     self.prompt = if trap { "Get on the trap" } else { "Enter vehicle" };
+                }
+                // BOXING HOOK / PREJUDICE HOOK: a fight to be had, a shop door
+                if let Some(p) = self.box_prompt().or_else(|| self.shop_prompt()) {
+                    self.prompt = p;
                 }
             }
         }
@@ -3304,6 +3388,8 @@ impl Sim {
         }
 
         self.update_camera(inp, dt);
+        // BOXING HOOK: squared up, the camera holds the two of them
+        self.box_camera(inp, dt);
     }
 }
 
@@ -3794,6 +3880,8 @@ mod tests {
     #[test]
     fn rampage_escalates_heat() {
         let mut s = Sim::new(11);
+        // (BOXING HOOK: he has a gun to draw)
+        s.boxing.has_gun = true;
         let mut inp = Input { fire: true, weapon: Some(3), ..Default::default() };
         let mut max_level = 0;
         for f in 0..(60 * 90) {

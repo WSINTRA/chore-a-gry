@@ -18,6 +18,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::f32::consts::PI;
 
+// BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the ring, Mallone's boards, the Gazette's billboards
+pub mod fightgfx;
+
 pub(crate) fn rot_y(a: f32) -> UnitQuaternion<f32> {
     UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
 }
@@ -559,12 +562,15 @@ struct Gait {
     /// When set, `x`, `y`, `z` and `heading` are in this frame (a vehicle's position and
     /// attitude) and not in the world.
     frame: Option<(V3, UnitQuaternion<f32>)>,
+    /// BOXING HOOK: a fighter's stance, punch, slip or hit (`boxing::pose`): lean, twist, crouch,
+    /// feet apart, head. The hands go through `hands`.
+    boxing: Option<crate::boxing::BoxPose>,
 }
 
 impl Gait {
     /// Standing or walking on the ground.
     fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, boxing: None }
     }
 }
 
@@ -734,6 +740,9 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let amp = walk * (0.28 + 0.035 * sp.min(4.2)) + run * 0.38;
     let knee_swing = walk * (0.70 + 0.08 * sp.min(4.2)) + run * 0.85;
     let ph = p.phase;
+    // BOXING HOOK: a fighter's knees give (thigh forward, knee bent twice as much: the hips drop
+    // straight down) and his feet are apart, the left leading
+    let (bx_crouch, bx_stance) = p.boxing.map_or((0.0, 0.0), |b| ((1.0 - b.crouch / 0.9).clamp(0.3, 1.0).acos(), b.stance));
 
     // legs: thigh angle forward of vertical, knee flexion; the lowest foot point sets the body height
     let mut low = f32::MAX;
@@ -746,6 +755,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         // sitting: thigh out in front, shin hanging from the knee, feet a little apart
         let s = p.sit[kx];
         let (th, kn) = (th + (1.36 + 0.12 * p.drive - th) * s, kn + (1.28 - 0.62 * p.drive - kn) * s);
+        let (th, kn) = (th + bx_crouch + bx_stance * if kx == 0 { 0.2 } else { -0.16 }, kn + bx_crouch * 2.0 + bx_stance * 0.08);
         legs[kx] = (th, kn);
         let (a, b) = (-th, -th + kn);
         for (fy, fz) in [(-FOOT, -0.08f32), (-FOOT, 0.19)] {
@@ -764,10 +774,11 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     scene.node(g.root).set_scale(v3(size, size, size));
 
     // torso: leans into the run, shoulders counter-rotate against the hips
-    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck;
-    let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim);
+    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + p.boxing.map_or(0.0, |b| b.lean);
+    let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim) + p.boxing.map_or(0.0, |b| b.twist);
     let hip = v3(0.0, HIP_Y, 0.0);
-    let qb = rot_x(lean) * rot_y(twist);
+    // (BOXING HOOK: a slip or a hit tips the chest to one side)
+    let qb = rot_x(lean) * rot_y(twist) * rot_z(p.boxing.map_or(0.0, |b| -b.side));
     set(scene, g.body, hip - qb * hip, qb);
 
     // aim: both hands meet on the pistol, pushed out along the line of fire
@@ -843,6 +854,11 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     // settles onto the sights when he aims.
     if let Some(h) = g.head {
         let (mut yaw, mut pitch) = p.look;
+        if let Some(b) = p.boxing {
+            // BOXING HOOK: chin down behind the guard, the head going with a punch taken
+            yaw += b.head.0;
+            pitch += b.head.1;
+        }
         yaw = yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85;
         // the camera looks down on him from behind; he looks at the horizon unless he is aiming
         pitch = (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5);
@@ -1027,6 +1043,8 @@ pub struct Render {
     pub show: Option<(f32, f32)>,
     /// STORY HOOK: a cut scene or a conversation: Ladjo's hands are empty.
     pub story_unarmed: bool,
+    /// BOXING HOOK: the ring, Mallone's boards, the Gazette's billboards (`render/fightgfx.rs`).
+    pub extra: fightgfx::Extra,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
@@ -1330,6 +1348,7 @@ impl Render {
             hour: crate::app::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
+            extra: Default::default(),
             sky,
             humans: HashMap::new(),
             player,
@@ -1894,6 +1913,8 @@ impl Render {
             scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
         }
         self.far.sync(scene, &self.mats, sim, moved);
+        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
+        self.extra.sync(scene, &self.mats, sim);
 
         // cars
         let mut seen: HashSet<u32> = HashSet::with_capacity(sim.cars.len());
@@ -1901,6 +1922,7 @@ impl Render {
         let mut seat: Option<(V3, f32, u32)> = None;
         // the car the player is sat in: its place, attitude, kind and steering
         let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
+        let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
         // lamps are on from dusk to dawn, on a client that has a dusk
         let lamps_on = self.time_of_day && !(5.2..20.2).contains(&self.hour);
         // doors that somebody is using: the player's, and a passenger's
@@ -1932,7 +1954,7 @@ impl Render {
             }
             let near = (c.x - cam.x).hypot(c.z - cam.z);
             let was = self.cars.get(&c.id).map(|g| g.detail);
-            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || c.driver == Driver::Player || open.iter().any(|o| o.0 == c.id);
+            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
             let rebuild = match self.cars.get(&c.id) {
                 Some(g) => g.wreck != c.wreck || g.detail != detail,
                 None => true,
@@ -1954,7 +1976,9 @@ impl Render {
             let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
             if want_driver != self.cars[&c.id].driver.is_some() {
                 let d = if want_driver {
-                    let (hs, size) = if c.kind.is_cop() { self.human_surf(if c.kind == CarKind::Swat { HKind::Swat } else { HKind::Cop }, c.id) } else { self.ped_surf(driver_look(c.id)) };
+                    // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
+                    let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
+                    let (hs, size) = if c.kind.is_cop() { self.human_surf(if c.kind == CarKind::Swat { HKind::Swat } else { HKind::Cop }, c.id) } else { self.ped_surf(look) };
                     Some(build_human(scene, &hs, size))
                 } else {
                     None
@@ -1969,6 +1993,9 @@ impl Render {
             set(scene, g.root, frame.0, frame.1);
             if c.driver == Driver::Player {
                 in_car = Some((frame, c.kind, g.steer));
+            } else if sim.player.car == Some(c.id) {
+                // DRIVEN HOOK: sat beside whoever is driving
+                passenger = Some((frame, c.kind));
             }
             if !g.wreck {
                 // wheels roll with the ground covered; the front pair steer
@@ -2071,6 +2098,11 @@ impl Render {
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
                     stay_pose(&mut gait, h);
+                    // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
+                    if let Some(b) = crate::fight::human_pose(h, gait.t).filter(|_| !h.dead) {
+                        gait.boxing = Some(b);
+                        gait.hands = Some((b.hands, b.w));
+                    }
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -2144,6 +2176,12 @@ impl Render {
             gait.hands = Some(hands);
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));
+        } else if let Some((frame, kind)) = passenger {
+            // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
+            let mut gait = seated_gait(kind, -seat_local(kind).0, None, frame, self.time);
+            let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
+            gait.look = (wrap_angle(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
             let mut gait = seated_gait(kind, seat_local(kind).0, Some(steer), frame, self.time);
@@ -2159,7 +2197,8 @@ impl Render {
                     let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
                     gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
                     gait.elev = elev;
-                    gait.armed = board.is_none() && !carrying && !self.story_unarmed;
+                    // (BOXING HOOK: nothing in his hands unless he has drawn a gun)
+                    gait.armed = board.is_none() && !carrying && !self.story_unarmed && !sim.boxing.fists;
                     gait.weapon = p.weapon;
                     gait.dead = p.dead;
                     gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);
@@ -2171,6 +2210,12 @@ impl Render {
                         // both arms round the bale against his chest
                         gait.hands = Some(([v3(0.33, 1.06, 0.36), v3(-0.33, 1.06, 0.36)], [1.0, 1.0]));
                         gait.duck = -0.06;
+                    } else if let Some(b) = crate::boxing::pose(&sim.boxing.me, self.time).filter(|_| board.is_none() && !p.dead && sim.boxing.fists) {
+                        // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
+                        gait.boxing = Some(b);
+                        gait.hands = Some((b.hands, b.w));
+                        gait.armed = false;
+                        gait.aiming = false;
                     }
                     pose_human(scene, &mut self.player, &gait, dt)
                 }

@@ -270,6 +270,11 @@ impl Director {
         inp.cancel = false;
         inp.weapon = None;
         inp.wheel = 0;
+        // (BOXING HOOK: and no fighting keys)
+        inp.alt = false;
+        inp.lock = false;
+        inp.slip = false;
+        inp.shove = false;
     }
 
     // ------------------------------------------------------------------ starting and ending

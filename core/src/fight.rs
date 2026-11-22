@@ -1,0 +1,1931 @@
+//! Hand-to-hand fighting in the simulation: the player's fists (the default: a gun is something
+//! he has to have found and drawn), squaring up to a man with a camera that holds the two of
+//! them, punches that land, are blocked, slipped or miss, opponents who read his guard, tire
+//! and take turns when there are several, knockdowns into the ragdoll and getting up, street
+//! fights that draw a crowd and then the police, and fair fights for a purse in a ring of
+//! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
+//! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
+use crate::boxing::{Fighter, Move, Style, REACT, RISE};
+use crate::crowd::{Act, Spot, Stay};
+use crate::meshgen::{v3, V3};
+use crate::sim::{lerp_angle, Fx, HKind, Human, Input, Sim};
+use crate::world::*;
+use std::f32::consts::PI;
+use std::fmt::Write as _;
+
+/// Somewhere a fair fight can be had: the Fair Field, the yard behind a pub.
+pub struct Venue {
+    pub name: String,
+    pub x: f32,
+    pub z: f32,
+    pub fair: bool,
+}
+
+/// Radius of the ring the onlookers make.
+pub const RING: f32 = 4.4;
+
+/// The fair-fight venues: the Fair Field and the back of every pub, from the road network's
+/// named places (nominal points: `Sim::venue_spot` finds clear ground near each when it is
+/// loaded).
+pub fn venues() -> &'static Vec<Venue> {
+    static V: std::sync::OnceLock<Vec<Venue>> = std::sync::OnceLock::new();
+    V.get_or_init(|| {
+        let n = crate::roads::net();
+        let mut v = vec![];
+        for (k, p) in n.layout.places.iter().enumerate() {
+            match p.kind.as_str() {
+                "fair" => v.push(Venue { name: p.name.clone(), x: p.x - 16.0, z: p.z + 14.0, fair: true }),
+                "pub" => {
+                    // out the back: away from the road its front looks at
+                    let (_, face) = n.place_front(k);
+                    v.push(Venue { name: format!("Behind {}", p.name), x: p.x - face[0] * 17.0, z: p.z - face[1] * 17.0, fair: false });
+                }
+                _ => {}
+            }
+        }
+        v
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BoutStage {
+    /// The crowd comes round, the two men face each other.
+    Gather,
+    Round,
+    /// A man is down and the referee is counting.
+    Count,
+    Won,
+    Lost,
+}
+
+impl BoutStage {
+    pub fn key(self) -> &'static str {
+        match self {
+            BoutStage::Gather => "gather",
+            BoutStage::Round => "round",
+            BoutStage::Count => "count",
+            BoutStage::Won => "won",
+            BoutStage::Lost => "lost",
+        }
+    }
+}
+
+pub struct Bout {
+    pub x: f32,
+    pub z: f32,
+    pub place: String,
+    pub stage: BoutStage,
+    pub t: f32,
+    pub opp: u32,
+    pub referee: u32,
+    pub purse: i64,
+    pub style: Style,
+    pub name: &'static str,
+    /// The count so far, in seconds, and whether it is the player on the floor.
+    pub count: f32,
+    pub player_down: bool,
+    /// Seconds the player has been out of the ring.
+    pub away: f32,
+    /// Set up by a story scene: no purse of its own, and the scene reads the result.
+    pub story: bool,
+}
+
+struct Watcher {
+    id: u32,
+    old: Option<Stay>,
+}
+
+/// The fighting state of the simulation (`Sim::boxing`).
+pub struct Boxing {
+    /// The player as a fighter.
+    pub me: Fighter,
+    /// Nothing in his hands: the fire button punches. False once he has drawn a gun.
+    pub fists: bool,
+    /// He has a gun on him (found one, or the harness gave it).
+    pub has_gun: bool,
+    /// Squared up to somebody, and to whom (`Human::id`).
+    pub lock: bool,
+    pub target: u32,
+    lock_lost: f32,
+    nolock: f32,
+    /// Seconds his hands stay up after a punch thrown at nobody in particular.
+    up_t: f32,
+    /// The player's nudge of the fight camera round the pair, radians.
+    pub orbit: f32,
+    cam_k: f32,
+    /// Harness and tests: the player fights by himself (advances, jabs and crosses, blocks).
+    pub auto: bool,
+    auto_n: u32,
+    auto_t: f32,
+    /// Harness: what the player's punches are worth, as a factor.
+    pub edge: f32,
+    /// Opponents' punches whose moment came this step: (who, what).
+    pub pending: Vec<(u32, Move)>,
+    pub bout: Option<Bout>,
+    /// How the last fair fight went: "won", "lost", "" (a story scene reads it).
+    pub result: &'static str,
+    pub wins: u32,
+    pub losses: u32,
+    /// Men the player has put on the floor, and punches landed and taken.
+    pub kos: u32,
+    pub landed: u32,
+    pub taken: u32,
+    /// What last happened, for the harness: "jab:clean", "cross:blocked", "hook:slipped", "ko".
+    pub last: String,
+    /// A street fight: how long it has gone on, and whether somebody has rung the police.
+    pub street_t: f32,
+    pub called: bool,
+    quiet: f32,
+    action: f32,
+    melted: bool,
+    watchers: Vec<Watcher>,
+    was_down: bool,
+    fire_was: bool,
+    alt_was: bool,
+    toast_cd: f32,
+    /// Clear ground found for each venue, once its cells are there.
+    spots: std::collections::HashMap<usize, (f32, f32)>,
+    /// Friends of a coward who have gone down: he sees it and loses heart.
+    pub fallen: u32,
+}
+
+impl Default for Boxing {
+    fn default() -> Self {
+        Boxing {
+            me: Fighter::new(Style::Ladjo),
+            fists: true,
+            has_gun: false,
+            lock: false,
+            target: 0,
+            lock_lost: 0.0,
+            nolock: 0.0,
+            up_t: 0.0,
+            orbit: 0.0,
+            cam_k: 0.0,
+            auto: false,
+            auto_n: 0,
+            auto_t: 0.0,
+            edge: 1.0,
+            pending: vec![],
+            bout: None,
+            result: "",
+            wins: 0,
+            losses: 0,
+            kos: 0,
+            landed: 0,
+            taken: 0,
+            last: String::new(),
+            street_t: 0.0,
+            called: false,
+            quiet: 0.0,
+            action: 9.0,
+            melted: false,
+            watchers: vec![],
+            was_down: false,
+            fire_was: false,
+            alt_was: false,
+            toast_cd: 0.0,
+            spots: Default::default(),
+            fallen: 0,
+        }
+    }
+}
+
+/// What became of a punch.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Outcome {
+    Slipped,
+    Blocked { broke: bool },
+    Clean { counter: bool, down: bool, daze: f32 },
+    Shoved,
+}
+
+/// One punch, thrown by `att`, arriving on `vic` (already known to be in reach): the rules of
+/// the fight in one place. A guard stops punches to the head and is worn down by them; a slip
+/// takes the head out of the way of a straight punch and a duck goes under a hook; the body
+/// shot goes under a high guard and takes the wind; a punch that catches a man mid-swing or
+/// just after he has missed counts for more.
+pub fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32) -> Outcome {
+    let sp = mv.spec();
+    let power = att.power() * extra;
+    if mv == Move::Shove {
+        vic.guard = (vic.guard - sp.guard).max(0.0);
+        let hard = (vic.mv.is_some() && !vic.mv_done) || vic.tired();
+        vic.mv = None;
+        vic.queue = None;
+        vic.follow = None;
+        vic.stagger = vic.stagger.max(if hard { 0.7 } else { 0.3 });
+        vic.react = REACT * 0.7;
+        vic.react_body = true;
+        vic.react_side = 0.0;
+        return Outcome::Shoved;
+    }
+    if vic.slipping() {
+        let evades = matches!((mv, vic.slip), (Move::Jab, _) | (Move::Cross, 1 | 2) | (Move::Hook, 3));
+        if evades {
+            att.whiff = 0.42;
+            return Outcome::Slipped;
+        }
+    }
+    let hurt = vic.style.spec().hurt;
+    if vic.block && vic.guard > 0.0 && vic.stagger <= 0.0 && sp.high {
+        vic.guard -= sp.guard * power;
+        vic.daze = (vic.daze + sp.daze * power * hurt * 0.1).min(0.95);
+        vic.react = REACT * 0.4;
+        vic.react_body = false;
+        vic.react_side = 0.0;
+        if vic.guard <= 0.0 {
+            vic.guard = 0.0;
+            vic.broken = 1.5;
+            vic.stagger = 0.9;
+            vic.block = false;
+            return Outcome::Blocked { broke: true };
+        }
+        return Outcome::Blocked { broke: false };
+    }
+    let counter = vic.whiff > 0.0 || (vic.mv.is_some() && !vic.mv_done);
+    let mut d = sp.daze * power * hurt;
+    if counter {
+        d *= 1.45;
+    }
+    if !sp.high && vic.block {
+        d *= 0.7;
+    }
+    if !sp.high && vic.slip == 3 {
+        d *= 1.4;
+    }
+    if vic.stagger > 0.0 {
+        d *= 1.2;
+    }
+    vic.daze += d;
+    vic.since_hit = 0.0;
+    if !sp.high {
+        vic.stamina = (vic.stamina - 0.12 * power).max(0.0);
+    }
+    vic.react = REACT;
+    vic.react_body = !sp.high;
+    vic.react_side = match mv {
+        Move::Hook => -1.0,
+        Move::Cross => 0.4,
+        Move::Jab => -0.15,
+        _ => 0.0,
+    };
+    if d >= 0.09 || counter {
+        if vic.mv.is_some() && !vic.mv_done {
+            vic.mv = None;
+        }
+        vic.queue = None;
+        vic.follow = None;
+    }
+    if d >= 0.14 {
+        vic.stagger = vic.stagger.max(0.28);
+    }
+    Outcome::Clean { counter, down: vic.daze >= 1.0, daze: d }
+}
+
+/// The men on the bill at a fair fight, easiest first: style, name, purse.
+const BILL: [(Style, &str, i64); 4] = [(Style::Coward, "Dobber", 15), (Style::Brawler, "Micky Raw", 30), (Style::Boxer, "The Clerk", 50), (Style::BigLad, "Big Eck", 80)];
+
+impl Sim {
+    // ------------------------------------------------------------------ the player's hands
+
+    fn on_foot(&self) -> bool {
+        self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead && self.player.board.is_none()
+    }
+
+    fn human_index(&self, id: u32) -> Option<usize> {
+        if id == 0 {
+            return None;
+        }
+        self.humans.iter().position(|h| h.id == id)
+    }
+
+    /// The man he is squared up to, if that still means anything: (index, x, z).
+    fn box_target(&self) -> Option<(usize, f32, f32)> {
+        if !self.boxing.lock {
+            return None;
+        }
+        let i = self.human_index(self.boxing.target)?;
+        let h = &self.humans[i];
+        Some((i, h.x, h.z))
+    }
+
+    /// BOXING HOOK (`update_player`): squared up, he moves in the frame of the man in front of
+    /// him (forward is towards him), not the camera's.
+    pub(crate) fn box_frame(&self) -> Option<f32> {
+        let (_, x, z) = self.box_target()?;
+        if !self.on_foot() {
+            return None;
+        }
+        Some((x - self.player.x).atan2(z - self.player.z))
+    }
+
+    /// BOXING HOOK: how fast he moves with his hands up (rocked or getting up: not at all).
+    pub(crate) fn box_speed(&self, sp: f32, sprint: bool) -> f32 {
+        let me = &self.boxing.me;
+        if me.stagger > 0.0 || me.rise > 0.3 {
+            return 0.0;
+        }
+        if me.mv.is_some() {
+            return sp.min(1.1);
+        }
+        if self.boxing.lock {
+            return if me.block { 1.5 } else if sprint { 3.3 } else { 2.5 };
+        }
+        sp
+    }
+
+    /// BOXING HOOK: the number keys and the wheel draw a gun only if he has one; G puts it away.
+    pub(crate) fn box_weapon_keys(&mut self, inp: &Input) {
+        if inp.holster {
+            self.boxing.fists = true;
+        }
+        if inp.weapon.is_some() || inp.wheel != 0 {
+            if self.boxing.has_gun {
+                self.boxing.fists = false;
+            } else if self.boxing.toast_cd <= 0.0 {
+                self.boxing.toast_cd = 4.0;
+                self.fx.push(Fx::Toast("NO GUN ON YOU. FISTS".into()));
+            }
+        }
+    }
+
+    /// BOXING HOOK: tests and the harness let the player fight by himself. He walks in on the
+    /// nearest man who is after him, throws jab, cross, jab, hook, body, and gets his guard up
+    /// for most of what he sees coming.
+    pub(crate) fn box_auto(&mut self, inp: &Input) -> Input {
+        let mut o = *inp;
+        if !self.boxing.auto || !self.on_foot() {
+            return o;
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), h.fight.as_ref().map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((id, d, (coming, _))) = near else { return o };
+        if !self.boxing.lock || self.boxing.target != id {
+            self.boxing.lock = true;
+            self.boxing.target = id;
+        }
+        let hold = self.boxing.bout.as_ref().is_some_and(|b| b.stage != BoutStage::Round);
+        o.fwd = if d > 1.18 { 1.0 } else if d < 0.9 { -1.0 } else { 0.0 };
+        o.strafe = 0.0;
+        o.sprint = false;
+        o.jump = false;
+        o.fire = false;
+        o.alt = false;
+        if hold {
+            o.fwd = 0.0;
+            return o;
+        }
+        self.boxing.auto_t += 1.0;
+        let guard = coming && d < 1.5 && (self.time * 7.0) as i32 % 4 != 0;
+        if guard {
+            o.jump = true;
+        } else if d < 1.3 && self.boxing.me.free() && self.boxing.me.stamina > 0.18 {
+            // a press is an edge: the latch in `box_input` sees it come and go
+            match self.boxing.auto_n % 5 {
+                0 | 2 => o.fire = true,
+                1 => o.alt = true,
+                3 => {
+                    o.fire = true;
+                    o.sprint = true;
+                }
+                _ => {
+                    o.alt = true;
+                    o.sprint = true;
+                }
+            }
+            self.boxing.fire_was = false;
+            self.boxing.alt_was = false;
+            self.boxing.auto_n += 1;
+        }
+        o
+    }
+
+    /// BOXING HOOK (`update_player`, on foot or not): what the keys ask of his hands. Returns
+    /// true when the fire button is his fists' and not a gun's.
+    pub(crate) fn box_input(&mut self, inp: &Input, _dt: f32) -> bool {
+        let fists = self.boxing.fists;
+        let (fire, alt) = (inp.fire && !self.boxing.fire_was, inp.alt && !self.boxing.alt_was);
+        self.boxing.fire_was = inp.fire;
+        self.boxing.alt_was = inp.alt;
+        if !self.on_foot() {
+            return fists;
+        }
+        // Q: square up to the nearest man in front, or stand down
+        if inp.lock {
+            if self.boxing.lock {
+                self.boxing.lock = false;
+                self.boxing.nolock = 3.0;
+            } else if let Some(id) = self.box_pick(9.0) {
+                self.boxing.lock = true;
+                self.boxing.target = id;
+                self.boxing.fists = true;
+                self.boxing.orbit = 0.0;
+            }
+        }
+        if !self.boxing.fists {
+            return false;
+        }
+        let me = &mut self.boxing.me;
+        me.block = inp.jump && self.boxing.lock && me.mv.is_none() && me.stagger <= 0.0 && me.broken <= 0.0;
+        let mut want = None;
+        if fire {
+            want = Some(if inp.sprint { Move::Hook } else { Move::Jab });
+        }
+        if alt {
+            want = Some(if inp.sprint { Move::Body } else { Move::Cross });
+        }
+        if inp.shove {
+            want = Some(Move::Shove);
+        }
+        if inp.slip && self.boxing.lock {
+            let kind = if inp.strafe < -0.5 { 1 } else if inp.strafe > 0.5 { 2 } else { 3 };
+            me.evade(kind);
+        }
+        if let Some(mv) = want {
+            if !me.throw(mv) {
+                // asked for while the last hand was still coming back: it follows on
+                if me.mv.is_some_and(|m| me.mv_t > m.spec().hit) {
+                    me.queue = Some(mv);
+                }
+            } else {
+                self.boxing.up_t = 2.2;
+                // a step in behind the punch
+                if mv != Move::Shove {
+                    let h = self.player.heading;
+                    self.player.kx += h.sin() * 1.3;
+                    self.player.kz += h.cos() * 1.3;
+                }
+            }
+        }
+        true
+    }
+
+    /// The man to square up to: the nearest who is after him, else the nearest in front.
+    fn box_pick(&self, r: f32) -> Option<u32> {
+        let (px, pz, ph) = (self.player.x, self.player.z, self.player.heading);
+        let mut best: Option<(u32, f32)> = None;
+        for h in &self.humans {
+            if h.dead || h.rag.is_some() {
+                continue;
+            }
+            let d = (h.x - px).hypot(h.z - pz);
+            if d > r {
+                continue;
+            }
+            let hostile = h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave);
+            let off = wrap_angle((h.x - px).atan2(h.z - pz) - ph).abs();
+            if !hostile && (off > 0.9 || d > 4.0) {
+                continue;
+            }
+            let score = d + off * 1.5 - if hostile { 6.0 } else { 0.0 };
+            if best.map_or(true, |b| score < b.1) {
+                best = Some((h.id, score));
+            }
+        }
+        best.map(|b| b.0)
+    }
+
+    // ------------------------------------------------------------------ punches landing
+
+    fn box_say(&mut self, mv: Move, what: &str) {
+        self.boxing.last = format!("{}:{}", mv.spec().name, what);
+    }
+
+    /// The player's punch has reached its moment: whoever is in front of it takes it.
+    fn player_punch_lands(&mut self, mv: Move) {
+        let sp = mv.spec();
+        let (px, pz, ph) = (self.player.x, self.player.z, self.player.heading);
+        let mut best: Option<(usize, f32)> = None;
+        for (i, h) in self.humans.iter().enumerate() {
+            if h.dead || h.rag.is_some() {
+                continue;
+            }
+            let d = (h.x - px).hypot(h.z - pz);
+            let off = wrap_angle((h.x - px).atan2(h.z - pz) - ph).abs();
+            if d > sp.reach + 0.05 || off > 1.0 {
+                continue;
+            }
+            let score = d + if self.boxing.lock && h.id == self.boxing.target { -2.0 } else { 0.0 };
+            if best.map_or(true, |b| score < b.1) {
+                best = Some((i, score));
+            }
+        }
+        let Some((i, _)) = best else {
+            self.boxing.me.whiff = 0.22;
+            self.box_say(mv, "miss");
+            return;
+        };
+        let (hx, hz, kind, id) = (self.humans[i].x, self.humans[i].z, self.humans[i].kind, self.humans[i].id);
+        let mut vf = self.humans[i].fight.take().unwrap_or_else(|| {
+            let mut f = Fighter::new(if kind == HKind::Ped { Style::Bystander } else { Style::Brawler });
+            f.calm = 0.0;
+            Box::new(f)
+        });
+        let innocent = !vf.hostile;
+        let out = resolve(&mut self.boxing.me, &mut vf, mv, self.boxing.edge);
+        let (dx, dz) = ((hx - px) / (hx - px).hypot(hz - pz).max(0.01), (hz - pz) / (hx - px).hypot(hz - pz).max(0.01));
+        self.boxing.action = 0.0;
+        let mut down = false;
+        match out {
+            Outcome::Slipped => self.box_say(mv, "slipped"),
+            Outcome::Blocked { broke } => {
+                self.snd("step", hx, hz, 0.9);
+                self.box_say(mv, if broke { "guard-broken" } else { "blocked" });
+                self.humans[i].kx += dx * 0.8;
+                self.humans[i].kz += dz * 0.8;
+            }
+            Outcome::Shoved => {
+                self.snd("step", hx, hz, 1.0);
+                self.box_say(mv, "shoved");
+                self.humans[i].kx += dx * 4.2;
+                self.humans[i].kz += dz * 4.2;
+            }
+            Outcome::Clean { counter, down: d, daze } => {
+                self.snd("thud", hx, hz, 0.5 + daze * 2.5);
+                self.box_say(mv, if d { "down" } else if counter { "counter" } else { "clean" });
+                self.boxing.landed += 1;
+                self.humans[i].kx += dx * (0.6 + daze * 9.0);
+                self.humans[i].kz += dz * (0.6 + daze * 9.0);
+                self.cam.shake = self.cam.shake.max(daze * 0.5);
+                down = d;
+                // a coward has had enough the first time he is properly hit; anybody who was
+                // never in it runs
+                if matches!(vf.style, Style::Coward) && vf.daze > 0.3 && !vf.bout || vf.style == Style::Bystander {
+                    vf.out = true;
+                    self.humans[i].panic = 9.0;
+                    self.humans[i].threat = (px, pz);
+                }
+            }
+        }
+        if innocent {
+            // hitting somebody who was doing nothing to him is a crime, and the town hears of it
+            match kind {
+                HKind::Ped => self.crime(6.0, 1),
+                _ => self.crime(18.0, 2),
+            }
+            self.prej.mayhem += 1;
+            self.scare(px, pz, 9.0);
+        }
+        self.humans[i].fight = Some(vf);
+        if down {
+            self.knock_down(i, dx, dz);
+        }
+        let _ = id;
+    }
+
+    /// An opponent's punch has reached its moment: it lands on the player if he is there.
+    fn npc_punch_lands(&mut self, id: u32, mv: Move) {
+        let Some(i) = self.human_index(id) else { return };
+        let sp = mv.spec();
+        let (hx, hz, hh) = (self.humans[i].x, self.humans[i].z, self.humans[i].heading);
+        let (px, pz) = (self.player.x, self.player.z);
+        let d = (px - hx).hypot(pz - hz);
+        let off = wrap_angle((px - hx).atan2(pz - hz) - hh).abs();
+        let Some(mut af) = self.humans[i].fight.take() else { return };
+        if !self.on_foot() || d > sp.reach + 0.05 || off > 1.0 {
+            af.whiff = 0.3;
+            self.humans[i].fight = Some(af);
+            return;
+        }
+        let out = resolve(&mut af, &mut self.boxing.me, mv, 1.0);
+        self.humans[i].fight = Some(af);
+        let (dx, dz) = ((px - hx) / d.max(0.01), (pz - hz) / d.max(0.01));
+        self.boxing.action = 0.0;
+        match out {
+            Outcome::Slipped => self.box_say(mv, "you-slipped"),
+            Outcome::Blocked { broke } => {
+                self.fx.push(Fx::Sound { name: "step", vol: 0.9 });
+                self.box_say(mv, if broke { "your-guard-broken" } else { "you-blocked" });
+                self.player.kx += dx * 0.8;
+                self.player.kz += dz * 0.8;
+                if broke {
+                    self.fx.push(Fx::Toast("GUARD BROKEN".into()));
+                }
+            }
+            Outcome::Shoved => {
+                self.fx.push(Fx::Sound { name: "step", vol: 1.0 });
+                self.box_say(mv, "you-shoved");
+                self.player.kx += dx * 4.2;
+                self.player.kz += dz * 4.2;
+            }
+            Outcome::Clean { down, daze, .. } => {
+                self.fx.push(Fx::Sound { name: "thud", vol: (0.5 + daze * 2.5).min(1.0) });
+                self.fx.push(Fx::Hurt);
+                self.box_say(mv, if down { "you-down" } else { "you-hit" });
+                self.boxing.taken += 1;
+                self.player.kx += dx * (0.6 + daze * 9.0);
+                self.player.kz += dz * (0.6 + daze * 9.0);
+                self.cam.shake = self.cam.shake.max(0.1 + daze * 0.9);
+                if down {
+                    self.player_down(dx, dz);
+                }
+            }
+        }
+    }
+
+    /// Puts a man on the floor: the ragdoll takes him, he stays there a while, and whether he
+    /// gets up to fight on depends on who he is and how often he has been down. He is not hurt
+    /// in his health: fists never kill.
+    pub(crate) fn knock_down(&mut self, i: usize, dx: f32, dz: f32) {
+        let Some(mut f) = self.humans[i].fight.take() else { return };
+        // in a fair fight a man gets up to box on as often as he has it in him (and once more);
+        // in the street most stay down the first time
+        let ups = if f.bout { f.style.spec().ups + 1 } else { f.style.spec().ups.saturating_sub(1) };
+        f.downs += 1;
+        f.daze = 0.5;
+        f.mv = None;
+        f.queue = None;
+        f.token = false;
+        f.block = false;
+        f.stagger = 0.0;
+        let stays = f.downs > ups;
+        let secs = if stays { self.rng.range(14.0, 22.0) } else { self.rng.range(5.2, 7.2) };
+        if stays {
+            f.out = true;
+        }
+        let (gang, hostile) = (f.gang, f.hostile);
+        self.humans[i].fight = Some(f);
+        let h = &mut self.humans[i];
+        h.kx = dx * 3.4;
+        h.kz = dz * 3.4;
+        h.vy = 1.7;
+        let (x, z) = (h.x, h.z);
+        self.knock_human(i, secs);
+        self.snd("thud", x, z, 1.0);
+        self.boxing.kos += 1;
+        self.boxing.last = "ko".into();
+        if hostile {
+            self.boxing.fallen += 1;
+        }
+        if gang && stays {
+            self.gang_lad_beaten(i);
+        }
+        if let Some(b) = self.boxing.bout.as_mut() {
+            if b.opp == self.humans[i].id && b.stage == BoutStage::Round {
+                b.stage = BoutStage::Count;
+                b.count = 0.0;
+                b.player_down = false;
+            }
+        }
+    }
+
+    /// The player goes down. In a fair fight he is counted over; in the street the lads have
+    /// their say and, the second time, leave him there and go through his pockets. He gets up.
+    fn player_down(&mut self, dx: f32, dz: f32) {
+        let b = &mut self.boxing;
+        b.me.downs += 1;
+        b.me.daze = 0.45;
+        b.me.mv = None;
+        b.me.queue = None;
+        b.me.block = false;
+        b.me.stagger = 0.0;
+        let downs = b.me.downs;
+        let mut secs = 3.8;
+        let mut robbed = false;
+        match b.bout.as_mut().filter(|q| q.stage == BoutStage::Round) {
+            Some(q) => {
+                q.stage = BoutStage::Count;
+                q.count = 0.0;
+                q.player_down = true;
+                secs = if downs >= 3 { 12.5 } else { 4.4 };
+            }
+            None => robbed = downs >= 2,
+        }
+        self.player.kx = dx * 3.2;
+        self.player.kz = dz * 3.2;
+        self.player.vy = 1.6;
+        self.knock_player(secs);
+        self.fx.push(Fx::Sound { name: "thud", vol: 1.0 });
+        if robbed {
+            let took = (self.player.cash / 10).clamp(0, 60);
+            self.player.cash -= took;
+            self.boxing.me.downs = 0;
+            for h in self.humans.iter_mut() {
+                if let Some(f) = h.fight.as_mut().filter(|f| f.hostile && !f.bout) {
+                    f.leave = true;
+                }
+            }
+            self.fx.push(Fx::Toast(if took > 0 { format!("THEY LEFT YOU ON THE FLOOR AND WENT THROUGH YOUR POCKETS: -\u{a3}{}", took) } else { "THEY LEFT YOU ON THE FLOOR".into() }));
+            self.gang.threat = (self.gang.threat - 2.0).max(0.0);
+        }
+    }
+
+    // ------------------------------------------------------------------ an opponent's head
+
+    /// BOXING HOOK (`step`, in place of a person's usual behaviour): one step of somebody with
+    /// a fighter's state. Returns false when he is not in a fight just now (hit and running,
+    /// beaten, the police): his ordinary behaviour carries on.
+    pub(crate) fn fighter_update(&mut self, h: &mut Human, dt: f32) -> bool {
+        let Some(mut f) = h.fight.take() else { return false };
+        if let Some(mv) = f.tick(dt) {
+            if f.hostile {
+                self.boxing.pending.push((h.id, mv));
+            }
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        let (dx, dz) = (px - h.x, pz - h.z);
+        let d = dx.hypot(dz).max(0.01);
+        if !f.hostile || f.out || f.leave {
+            f.up = false;
+            f.block = false;
+            f.token = false;
+            f.calm += dt;
+            let walk_off = f.leave && !f.out && f.hostile;
+            if walk_off {
+                // away from him, not running: it is over for now
+                h.panic = 0.0;
+                Sim::move_human(&self.world, h, -dx / d * 2.3, -dz / d * 2.3, dt);
+            }
+            if (f.calm > 25.0 && f.daze < 0.05) || d > 70.0 || (walk_off && d > 32.0) {
+                // back to being somebody in the street
+                h.node = None;
+                return walk_off;
+            }
+            h.fight = Some(f);
+            return walk_off;
+        }
+        h.panic = 0.0;
+        let face = dx.atan2(dz);
+        let st = f.style.spec();
+        let me = &self.boxing.me;
+        if me.block {
+            f.saw_block = 2.0;
+        }
+        if me.slip != 0 {
+            f.saw_slip = 3.0;
+        }
+        let bout = self.boxing.bout.as_ref().filter(|_| f.bout).map(|b| (b.x, b.z, b.stage));
+        let hold = self.player.rag.is_some() || self.player.dead || self.player.car.is_some() || bout.is_some_and(|b| b.2 != BoutStage::Round);
+        f.up = d < 14.0;
+        f.block_t = (f.block_t - dt).max(0.0);
+        let (mut vx, mut vz) = (0.0f32, 0.0f32);
+        let (ux, uz) = (dx / d, dz / d);
+        if f.stagger > 0.0 || f.rise > 0.25 {
+            f.block = false;
+        } else if hold {
+            // he waits: a step back from a man on the floor
+            f.block = false;
+            f.mv = None;
+            let want = 3.0;
+            if d < want - 0.4 {
+                (vx, vz) = (-ux * 1.4, -uz * 1.4);
+            } else if d > want + 1.2 && bout.is_none() && self.player.car.is_none() {
+                (vx, vz) = (ux * 1.6, uz * 1.6);
+            }
+        } else if !f.token {
+            // not his turn: he keeps his place in the circle, guard up when the player is near
+            f.block = d < 1.9;
+            f.angle += f.drift * dt;
+            let r = 3.1;
+            let (tx, tz) = (px + f.angle.sin() * r, pz + f.angle.cos() * r);
+            let (ex, ez) = (tx - h.x, tz - h.z);
+            let e = ex.hypot(ez);
+            if e > 0.3 {
+                let sp = if e > 5.0 { 3.7 } else { (st.speed * 0.85).min(e * 2.0) };
+                (vx, vz) = (ex / e * sp, ez / e * sp);
+            }
+        } else {
+            f.turn_t += dt;
+            if f.tired() {
+                f.resting = true;
+            } else if f.resting && f.stamina > 0.55 {
+                f.resting = false;
+            }
+            let want = if f.resting { 2.5 } else { st.range };
+            f.strafe_t -= dt;
+            if f.strafe_t <= 0.0 {
+                f.strafe = self.rng.sign();
+                f.strafe_t = self.rng.range(1.2, 2.8);
+            }
+            let fwd = if d > want + 0.1 {
+                if d > 4.5 { 3.7 } else { st.speed }
+            } else if d < want - 0.22 {
+                -st.speed * 0.8
+            } else {
+                0.0
+            };
+            let lat = if d < 2.3 && f.mv.is_none() { f.strafe * 0.7 } else { 0.0 };
+            (vx, vz) = (ux * fwd + uz * lat, uz * fwd - ux * lat);
+            if f.mv.is_some() {
+                vx *= 0.35;
+                vz *= 0.35;
+            }
+            f.block = f.block_t > 0.0 || (f.resting && d < 2.2);
+            f.think -= dt;
+            if f.think <= 0.0 {
+                f.think = st.think * self.rng.range(0.8, 1.3) * if f.tired() { 1.4 } else { 1.0 };
+                let coming = me.mv.filter(|m| !me.mv_done && d < m.spec().reach + 0.15);
+                let r = self.rng.f();
+                if let (Some(mv), true) = (coming, f.free()) {
+                    // he sees it coming: out of the way of it if he is that sort, or his hands up
+                    if r < st.slip && !f.tired() {
+                        let kind = match mv {
+                            Move::Hook => 3,
+                            Move::Body | Move::Shove => 0,
+                            _ => {
+                                if self.rng.chance(0.5) { 1 } else { 2 }
+                            }
+                        };
+                        if kind == 0 {
+                            f.block_t = 0.5;
+                        } else {
+                            f.evade(kind);
+                        }
+                    } else if r < st.slip + st.block {
+                        f.block_t = 0.6;
+                    }
+                } else if f.free() && !f.resting && f.block_t <= 0.0 {
+                    let open = me.whiff > 0.0 || me.stagger > 0.0 || me.broken > 0.0;
+                    let pick = if let Some(m) = f.follow.take() {
+                        m
+                    } else if open {
+                        if r < 0.6 { Move::Cross } else { Move::Hook }
+                    } else if me.block || f.saw_block > 1.2 {
+                        // he reads a high guard: under it, or push it about, or round the side
+                        if r < 0.5 { Move::Body } else if r < 0.75 { Move::Shove } else { Move::Hook }
+                    } else if f.saw_slip > 0.0 {
+                        if r < 0.5 { Move::Hook } else { Move::Body }
+                    } else {
+                        match f.style {
+                            Style::Boxer | Style::Ladjo => {
+                                if r < 0.55 {
+                                    if self.rng.chance(0.5) {
+                                        f.follow = Some(Move::Cross);
+                                    }
+                                    Move::Jab
+                                } else if r < 0.8 {
+                                    Move::Cross
+                                } else {
+                                    Move::Body
+                                }
+                            }
+                            Style::Brawler => {
+                                if r < 0.45 { Move::Hook } else if r < 0.8 { Move::Cross } else if r < 0.9 { Move::Jab } else { Move::Shove }
+                            }
+                            Style::BigLad => {
+                                if r < 0.4 { Move::Cross } else if r < 0.65 { Move::Hook } else if r < 0.9 { Move::Shove } else { Move::Body }
+                            }
+                            _ => {
+                                if r < 0.7 { Move::Jab } else { Move::Shove }
+                            }
+                        }
+                    };
+                    // the brawler swings from a shade too far off; the others wait for the range
+                    let slack = if f.style == Style::Brawler { 0.1 } else { -0.04 };
+                    if d <= pick.spec().reach + slack {
+                        f.throw(pick);
+                    } else if d <= Move::Jab.spec().reach - 0.04 && f.style != Style::BigLad {
+                        f.throw(Move::Jab);
+                    }
+                }
+            }
+            // a coward who sees the others go down, or has been caught, wants out
+            if f.style == Style::Coward && !f.bout && (f.daze > 0.3 || self.boxing.fallen > 0) {
+                f.out = true;
+                h.panic = 9.0;
+                h.threat = (px, pz);
+            }
+        }
+        let was = h.heading;
+        Sim::move_human(&self.world, h, vx, vz, dt);
+        h.heading = lerp_angle(was, face, (12.0 * dt).min(1.0));
+        if let Some((bx, bz, _)) = bout {
+            // the ring holds him
+            let (rx, rz) = (h.x - bx, h.z - bz);
+            let r = rx.hypot(rz);
+            if r > RING - 0.9 {
+                h.x = bx + rx / r * (RING - 0.9);
+                h.z = bz + rz / r * (RING - 0.9);
+            }
+        }
+        h.fight = Some(f);
+        true
+    }
+
+    // ------------------------------------------------------------------ the step
+
+    /// BOXING HOOK (`step`, after everybody has moved): the player's own clocks, the punches
+    /// that land this step, who he is squared up to, whose turn it is among several, the street
+    /// fight's crowd and the police, and the fair fight.
+    pub(crate) fn update_boxing(&mut self, dt: f32) {
+        self.boxing.toast_cd -= dt;
+        self.boxing.nolock -= dt;
+        self.boxing.up_t -= dt;
+        self.boxing.action += dt;
+        let on_foot = self.on_foot();
+        // a hand that was asked for while the last was coming back
+        if self.boxing.me.mv.is_none() {
+            if let Some(q) = self.boxing.me.queue.take() {
+                if on_foot {
+                    self.boxing.me.throw(q);
+                }
+            }
+        }
+        let land = self.boxing.me.tick(dt);
+        if !on_foot {
+            let me = &mut self.boxing.me;
+            me.mv = None;
+            me.block = false;
+            me.slip = 0;
+        }
+        if let (Some(mv), true) = (land, on_foot) {
+            self.player_punch_lands(mv);
+        }
+        for (id, mv) in std::mem::take(&mut self.boxing.pending) {
+            self.npc_punch_lands(id, mv);
+        }
+        // up off the floor
+        let down = self.player.rag.is_some();
+        if self.boxing.was_down && !down && !self.player.dead {
+            self.boxing.me.rise = RISE;
+        }
+        self.boxing.was_down = down;
+        for h in self.humans.iter_mut() {
+            if let Some(f) = h.fight.as_mut() {
+                let d = h.rag.is_some();
+                if f.was_down && !d && !h.dead {
+                    f.rise = RISE;
+                }
+                f.was_down = d;
+            }
+        }
+        self.box_lock(dt);
+        self.box_turns(dt);
+        self.box_street(dt);
+        self.update_bout(dt);
+        let b = &mut self.boxing;
+        b.me.up = on_foot && b.fists && (b.lock || b.up_t > 0.0 || b.me.mv.is_some());
+    }
+
+    /// Keeps the lock on a man who is still there to be fought, moves it to the next when he
+    /// goes down, and puts it on by itself when somebody comes for him.
+    fn box_lock(&mut self, dt: f32) {
+        let (px, pz) = (self.player.x, self.player.z);
+        if !self.on_foot() {
+            self.boxing.lock = false;
+            return;
+        }
+        let live = |h: &Human| !h.dead && h.rag.is_none();
+        let after = |h: &Human| live(h) && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave);
+        let nearest = self.humans.iter().filter(|h| after(h)).map(|h| (h.id, (h.x - px).hypot(h.z - pz))).min_by(|a, b| a.1.total_cmp(&b.1));
+        if self.boxing.lock {
+            let ok = self.human_index(self.boxing.target).map(|i| &self.humans[i]).is_some_and(|h| live(h) && (h.x - px).hypot(h.z - pz) < 15.0 && !h.fight.as_ref().is_some_and(|f| f.out || f.leave));
+            if ok {
+                self.boxing.lock_lost = 0.0;
+            } else if let Some((id, _)) = nearest.filter(|n| n.1 < 10.0) {
+                self.boxing.target = id;
+            } else {
+                self.boxing.lock_lost += dt;
+                if self.boxing.lock_lost > 0.9 {
+                    self.boxing.lock = false;
+                    self.boxing.lock_lost = 0.0;
+                }
+            }
+        } else if self.boxing.nolock <= 0.0 && self.boxing.fists {
+            if let Some((id, _)) = nearest.filter(|n| n.1 < 4.5) {
+                self.boxing.lock = true;
+                self.boxing.target = id;
+                self.boxing.orbit = 0.0;
+            }
+        }
+    }
+
+    /// Several men on one: they do not all come at once. One (two when there are four or more)
+    /// has the turn and comes in; the rest keep a circle, spread round it, and wait.
+    fn box_turns(&mut self, dt: f32) {
+        let (px, pz) = (self.player.x, self.player.z);
+        let mut ring: Vec<(usize, f32, f32)> = vec![];
+        for (i, h) in self.humans.iter().enumerate() {
+            if h.dead || h.rag.is_some() {
+                continue;
+            }
+            let Some(f) = h.fight.as_ref() else { continue };
+            if !f.hostile || f.out || f.leave {
+                continue;
+            }
+            let d = (h.x - px).hypot(h.z - pz);
+            if d < 16.0 {
+                ring.push((i, d, (h.x - px).atan2(h.z - pz)));
+            }
+        }
+        let n = ring.len();
+        let max = if n >= 4 { 2 } else { 1 };
+        let mut holders = 0;
+        for &(i, _, a) in &ring {
+            let f = self.humans[i].fight.as_mut().unwrap();
+            f.turn_cd = (f.turn_cd - dt).max(0.0);
+            if f.bout || n == 1 {
+                f.token = true;
+            } else if f.token && (f.turn_t > f.turn_len || (f.resting && f.turn_t > 1.5) || f.stagger > 0.5) {
+                f.token = false;
+                f.turn_cd = 2.5;
+                f.angle = a;
+            }
+            if f.token {
+                holders += 1;
+            }
+        }
+        while holders < max {
+            let next = ring.iter().filter(|q| self.humans[q.0].fight.as_ref().is_some_and(|f| !f.token && f.turn_cd <= 0.0 && f.stagger <= 0.0)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0);
+            let Some(i) = next else { break };
+            let len = self.rng.range(3.5, 6.5);
+            let f = self.humans[i].fight.as_mut().unwrap();
+            f.token = true;
+            f.turn_t = 0.0;
+            f.turn_len = len;
+            holders += 1;
+        }
+        // the waiting men spread themselves round him
+        for k in 0..n {
+            let (i, _, a) = ring[k];
+            if self.humans[i].fight.as_ref().is_some_and(|f| f.token) {
+                continue;
+            }
+            let mut near = (PI, 0.0f32);
+            for (j, q) in ring.iter().enumerate() {
+                if j != k {
+                    let da = wrap_angle(a - q.2);
+                    if da.abs() < near.0 {
+                        near = (da.abs(), da);
+                    }
+                }
+            }
+            let f = self.humans[i].fight.as_mut().unwrap();
+            if !f.placed {
+                f.placed = true;
+                f.angle = a;
+            }
+            f.drift = if near.0 < 1.1 { 0.7 * if near.1 >= 0.0 { 1.0 } else { -1.0 } } else { 0.12 * if f.drift >= 0.0 { 1.0 } else { -1.0 } };
+        }
+    }
+
+    /// A fight in the street: people near scatter or stop to watch, after a while somebody
+    /// rings the police, and when the police come the lads walk and it is the player they want.
+    fn box_street(&mut self, dt: f32) {
+        let (px, pz) = (self.player.x, self.player.z);
+        if self.boxing.bout.is_some() {
+            self.boxing.street_t = 0.0;
+            return;
+        }
+        let foes = self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 12.0 && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
+        if foes > 0 && self.boxing.action < 5.0 {
+            if self.boxing.street_t == 0.0 {
+                self.scare(px, pz, 5.5);
+                self.watchers_gather(px, pz, 7.5, 6, 0);
+            }
+            self.boxing.street_t += dt;
+            self.boxing.quiet = 0.0;
+            if self.boxing.street_t > 11.0 && !self.boxing.called {
+                self.boxing.called = true;
+                if self.heat.level == 0 {
+                    self.fx.push(Fx::Toast("SOMEBODY'S RUNG THE POLICE. IT'LL BE YOU THEY WANT".into()));
+                    self.crime(4.0, 1);
+                }
+            }
+        } else if self.boxing.street_t > 0.0 {
+            self.boxing.quiet += dt;
+            if self.boxing.quiet > 4.0 {
+                self.boxing.street_t = 0.0;
+                self.boxing.called = false;
+                self.boxing.melted = false;
+                self.boxing.me.downs = 0;
+                self.boxing.fallen = 0;
+                self.watchers_release();
+            }
+        }
+        // the police are here: whoever was fighting him walks away from it, unremarked
+        if self.heat.level > 0 && foes > 0 {
+            let law = self.cars.iter().any(|c| c.kind.is_cop() && c.driver != crate::sim::Driver::None && (c.x - px).hypot(c.z - pz) < 45.0) || self.humans.iter().any(|h| h.kind != HKind::Ped && !h.dead && (h.x - px).hypot(h.z - pz) < 45.0);
+            if law {
+                for h in self.humans.iter_mut() {
+                    if let Some(f) = h.fight.as_mut().filter(|f| f.hostile && !f.bout) {
+                        f.leave = true;
+                    }
+                }
+                if !self.boxing.melted {
+                    self.boxing.melted = true;
+                    self.fx.push(Fx::Toast("THE LADS WALK OFF. NOBODY STOPS THEM. THE POLICE WANT YOU".into()));
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ onlookers
+
+    /// People near come and stand round: those within 40 m are drawn from the street and the
+    /// places (the crowd system keeps them: they carry a `Stay` at their place on the ring, and
+    /// get their own back afterwards); if there are fewer than `least`, more walk up.
+    fn watchers_gather(&mut self, cx: f32, cz: f32, r: f32, most: usize, least: usize) {
+        let mut near: Vec<(usize, f32)> = self.humans.iter().enumerate().filter(|(_, h)| h.kind == HKind::Ped && !h.actor && !h.dead && h.rag.is_none() && h.fight.is_none() && h.panic <= 0.0 && !self.boxing.watchers.iter().any(|w| w.id == h.id)).map(|(i, h)| (i, (h.x - cx).hypot(h.z - cz))).filter(|q| q.1 < 40.0 && q.1 > 1.5).collect();
+        near.sort_by(|a, b| a.1.total_cmp(&b.1));
+        near.truncate(most);
+        let cell = cell_of(cx, cz);
+        let mut k = self.boxing.watchers.len();
+        let place = |k: usize, total: usize| {
+            let a = k as f32 / total.max(1) as f32 * 2.0 * PI + 0.4;
+            let rr = r + (k % 2) as f32 * 0.75;
+            (cx + a.sin() * rr, cz + a.cos() * rr, a + PI)
+        };
+        let total = near.len().max(least).max(most.min(8));
+        for (i, _) in near {
+            let (x, z, face) = place(k, total);
+            let h = &mut self.humans[i];
+            let old = h.stay.take();
+            h.stay = Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+            self.boxing.watchers.push(Watcher { id: h.id, old });
+            k += 1;
+        }
+        while k < least {
+            let (x, z, face) = place(k, total);
+            let a = self.rng.range(0.0, 2.0 * PI);
+            let (sx, sz) = (cx + a.sin() * 15.0, cz + a.cos() * 15.0);
+            let i = self.spawn_human(HKind::Ped, sx, sz);
+            let h = &mut self.humans[i];
+            h.y = ground_y(sx, sz);
+            h.stay = Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+            self.boxing.watchers.push(Watcher { id: h.id, old: None });
+            k += 1;
+        }
+    }
+
+    /// The crowd breaks up: everybody back to what they were doing.
+    fn watchers_release(&mut self) {
+        for w in std::mem::take(&mut self.boxing.watchers) {
+            if let Some(h) = self.humans.iter_mut().find(|h| h.id == w.id) {
+                h.stay = w.old;
+                h.node = None;
+                h.pose = 0;
+            }
+        }
+    }
+
+    pub fn watchers(&self) -> usize {
+        self.boxing.watchers.len()
+    }
+
+    // ------------------------------------------------------------------ fair fights
+
+    /// Clear ground for a venue's ring, near its nominal point (found once its cells exist).
+    pub fn venue_spot(&mut self, k: usize) -> (f32, f32) {
+        if let Some(p) = self.boxing.spots.get(&k) {
+            return *p;
+        }
+        let v = &venues()[k];
+        if !self.world.cells.contains_key(&cell_of(v.x, v.z)) {
+            return (v.x, v.z);
+        }
+        let mut best = (v.x, v.z);
+        'search: for ring in 0..9 {
+            let n = if ring == 0 { 1 } else { 8 };
+            for j in 0..n {
+                let a = j as f32 / n as f32 * 2.0 * PI + ring as f32 * 0.4;
+                let (x, z) = (v.x + a.sin() * ring as f32 * 3.0, v.z + a.cos() * ring as f32 * 3.0);
+                // clear if nothing pushes a ring-sized circle, or a man at its middle, anywhere
+                let (mut qx, mut qz) = (x, z);
+                self.world.collide_circle(&mut qx, &mut qz, RING + 0.4);
+                let on_road = crate::roads::net().nearest_where(x, z, RING + 6.0, |_, e| e.class.traffic()).is_some_and(|h| h.off.abs() < RING + e_half(h.edge));
+                if (qx - x).hypot(qz - z) < 0.05 && !on_road && x < SHORE - 8.0 {
+                    best = (x, z);
+                    break 'search;
+                }
+            }
+        }
+        self.boxing.spots.insert(k, best);
+        best
+    }
+
+    /// The venue the player is standing at, if a fight can be had there now.
+    pub fn bout_offer(&mut self) -> Option<usize> {
+        if self.boxing.bout.is_some() || !self.on_foot() || self.heat.level > 0 || self.boxing.street_t > 0.0 || self.jobs.active.is_some() {
+            return None;
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        let k = venues().iter().position(|v| (v.x - px).abs() < 40.0 && (v.z - pz).abs() < 40.0)?;
+        let (x, z) = self.venue_spot(k);
+        ((x - px).hypot(z - pz) < RING + 1.5).then_some(k)
+    }
+
+    /// Who is next on the bill, and for how much.
+    pub fn bill(&self) -> (Style, &'static str, i64) {
+        let (s, n, p) = BILL[(self.boxing.wins % 4) as usize];
+        (s, n, p + 10 * (self.boxing.wins / 4) as i64)
+    }
+
+    /// BOXING HOOK (`update_player`): F at a venue takes the fight on offer.
+    pub(crate) fn box_use(&mut self) -> bool {
+        let Some(k) = self.bout_offer() else { return false };
+        let (x, z) = self.venue_spot(k);
+        let (style, name, purse) = self.bill();
+        self.start_bout(x, z, &venues()[k].name.clone(), style, name, purse, false);
+        true
+    }
+
+    /// Makes a fair fight at a point: the other man steps out, a referee, the ring comes round.
+    pub fn start_bout(&mut self, x: f32, z: f32, place: &str, style: Style, name: &'static str, purse: i64, story: bool) {
+        self.end_bout();
+        let (px, pz) = (self.player.x, self.player.z);
+        // he stands across the middle of the ring from the player
+        let (mut ux, mut uz) = (x - px, z - pz);
+        let l = ux.hypot(uz);
+        if l < 0.5 {
+            (ux, uz) = (0.0, 1.0);
+        } else {
+            (ux, uz) = (ux / l, uz / l);
+        }
+        let (ox, oz) = (x + ux * 1.4, z + uz * 1.4);
+        let i = self.spawn_human(HKind::Ped, ox, oz);
+        let mut f = Fighter::hostile(style);
+        f.bout = true;
+        f.token = true;
+        f.name = name;
+        let h = &mut self.humans[i];
+        h.look = style.spec().look;
+        h.y = ground_y(ox, oz);
+        h.heading = (-ux).atan2(-uz);
+        h.fight = Some(Box::new(f));
+        let opp = h.id;
+        let (rx, rz) = (x - uz * (RING - 1.0), z + ux * (RING - 1.0));
+        let j = self.spawn_human(HKind::Ped, rx, rz);
+        let h = &mut self.humans[j];
+        h.look = 27;
+        h.actor = true;
+        h.y = ground_y(rx, rz);
+        h.heading = (x - rx).atan2(z - rz);
+        let referee = h.id;
+        self.watchers_release();
+        self.watchers_gather(x, z, RING, 10, 8);
+        self.boxing.me.downs = 0;
+        self.boxing.me.daze = 0.0;
+        self.boxing.me.stamina = 1.0;
+        self.boxing.me.guard = 1.0;
+        self.boxing.result = "";
+        self.boxing.fists = true;
+        self.boxing.bout = Some(Bout { x, z, place: place.to_string(), stage: BoutStage::Gather, t: 0.0, opp, referee, purse, style, name, count: 0.0, player_down: false, away: 0.0, story });
+        self.fx.push(Fx::Big(name.to_uppercase(), if purse > 0 { format!("A fair fight. Purse \u{a3}{}", purse) } else { "A fair fight".into() }));
+    }
+
+    /// Clears a fair fight away: the referee and the other man go back to being people.
+    pub fn end_bout(&mut self) {
+        let Some(b) = self.boxing.bout.take() else { return };
+        for h in self.humans.iter_mut() {
+            if h.id == b.referee {
+                h.actor = false;
+                h.gesture = 0;
+                h.node = None;
+            }
+            if h.id == b.opp {
+                if let Some(f) = h.fight.as_mut() {
+                    f.bout = false;
+                    f.out = true;
+                }
+            }
+        }
+        self.watchers_release();
+        self.fx.push(Fx::ClearBig);
+    }
+
+    fn update_bout(&mut self, dt: f32) {
+        let Some(mut b) = self.boxing.bout.take() else { return };
+        b.t += dt;
+        let (px, pz) = (self.player.x, self.player.z);
+        let opp = self.human_index(b.opp);
+        let Some(oi) = opp else {
+            // the other man has gone (tidied away): no fight
+            self.boxing.bout = Some(b);
+            self.end_bout();
+            return;
+        };
+        let (ox, oz, o_down) = (self.humans[oi].x, self.humans[oi].z, self.humans[oi].rag.is_some());
+        let p_down = self.player.rag.is_some();
+        // the referee keeps to the edge, looking at the men, and points when he counts
+        if let Some(ri) = self.human_index(b.referee) {
+            let r = &mut self.humans[ri];
+            let (mx, mz) = if b.stage == BoutStage::Count { if b.player_down { (px, pz) } else { (ox, oz) } } else { ((px + ox) * 0.5, (pz + oz) * 0.5) };
+            r.heading = lerp_angle(r.heading, (mx - r.x).atan2(mz - r.z), (5.0 * dt).min(1.0));
+            r.gesture = if matches!(b.stage, BoutStage::Count | BoutStage::Won | BoutStage::Lost) { 3 } else { 0 };
+            r.speed = 0.0;
+        }
+        match b.stage {
+            BoutStage::Gather => {
+                if b.t > 3.5 {
+                    b.stage = BoutStage::Round;
+                    b.t = 0.0;
+                    self.fx.push(Fx::ClearBig);
+                    self.fx.push(Fx::Toast("FIGHT".into()));
+                    self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+                }
+            }
+            BoutStage::Round => {
+                // walking out of the ring is giving it up
+                if (px - b.x).hypot(pz - b.z) > RING + 2.5 {
+                    b.away += dt;
+                    if b.away > 3.0 {
+                        b.stage = BoutStage::Lost;
+                        b.t = 0.0;
+                        self.fx.push(Fx::Toast("YOU WALKED OUT OF THE RING. NO PURSE".into()));
+                    }
+                } else {
+                    b.away = 0.0;
+                }
+            }
+            BoutStage::Count => {
+                b.count += dt;
+                let down = if b.player_down { p_down } else { o_down };
+                if !down && b.count > 0.5 {
+                    // up before ten: box on
+                    b.stage = BoutStage::Round;
+                    self.fx.push(Fx::Toast("BOX ON".into()));
+                } else if b.count >= 10.0 {
+                    b.stage = if b.player_down { BoutStage::Lost } else { BoutStage::Won };
+                    b.t = 0.0;
+                    if b.stage == BoutStage::Won {
+                        self.boxing.wins += 1;
+                        self.boxing.result = "won";
+                        if !b.story {
+                            self.player.cash += b.purse;
+                            self.jobs.rep += 3;
+                            self.jobs.dirty = true;
+                            self.prej.fair_wins += 1;
+                            self.fx.push(Fx::Big("OUT".into(), format!("The purse is yours: \u{a3}{}. Your name goes round", b.purse)));
+                            self.fx.push(Fx::Sound { name: "discover", vol: 1.0 });
+                        }
+                    } else {
+                        self.boxing.losses += 1;
+                        self.boxing.result = "lost";
+                        if !b.story {
+                            self.fx.push(Fx::Big("COUNTED OUT".into(), "No purse. He'll fight you again".into()));
+                        }
+                    }
+                }
+            }
+            BoutStage::Won | BoutStage::Lost => {
+                if self.boxing.result.is_empty() {
+                    self.boxing.result = if b.stage == BoutStage::Won { "won" } else { "lost" };
+                    if b.stage == BoutStage::Lost {
+                        self.boxing.losses += 1;
+                    }
+                }
+                if b.t > 5.0 {
+                    self.boxing.bout = Some(b);
+                    self.end_bout();
+                    self.boxing.me.downs = 0;
+                    return;
+                }
+            }
+        }
+        self.boxing.bout = Some(b);
+    }
+
+    // ------------------------------------------------------------------ camera, prompt, page
+
+    /// BOXING HOOK (`step`, after the usual camera): squared up, the camera stands off the
+    /// player's right shoulder and holds both men; the mouse swings it round them.
+    pub(crate) fn box_camera(&mut self, inp: &Input, dt: f32) {
+        let target = self.box_target().filter(|_| self.on_foot());
+        let k = &mut self.boxing.cam_k;
+        *k = (*k + if target.is_some() { 3.5 } else { -3.5 } * dt).clamp(0.0, 1.0);
+        let Some((_, tx, tz)) = target else { return };
+        let k = *k;
+        self.boxing.orbit = (self.boxing.orbit - inp.mdx * 0.0024).clamp(-1.5, 1.5);
+        let (px, pz) = (self.player.x, self.player.z);
+        let sep = (tx - px).hypot(tz - pz);
+        let base = (tx - px).atan2(tz - pz);
+        let crowd = self.humans.iter().filter(|h| h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 8.0).count();
+        let yaw = base + 0.62 + self.boxing.orbit;
+        let (mx, mz) = (px + (tx - px) * 0.45, pz + (tz - pz) * 0.45);
+        let gy = ground_y(mx, mz);
+        let look = v3(mx, gy + 1.22, mz);
+        let dist = 3.1 + sep.min(4.0) * 0.55 + if crowd > 1 { 1.3 } else { 0.0 };
+        let dir = v3(-yaw.sin(), 0.0, -yaw.cos());
+        let mut d = dist;
+        if let Some(t) = self.world.ray_boxes(look, dir, dist + 0.4) {
+            d = (t - 0.4).max(1.0);
+        }
+        let mut pos = look + dir * d;
+        pos.y = ground_y(pos.x, pos.z).max(gy) + 1.72 + if crowd > 1 { 0.7 } else { 0.0 };
+        let cam = &mut self.cam;
+        cam.yaw = lerp_angle(cam.yaw, yaw, (6.0 * dt).min(1.0));
+        cam.pitch += (0.2 - cam.pitch) * (4.0 * dt).min(1.0);
+        let e = k * k * (3.0 - 2.0 * k);
+        cam.pos += (pos - cam.pos) * e;
+        cam.target += (look - cam.target) * e;
+    }
+
+    /// BOXING HOOK (`step`): the prompt at a venue.
+    pub(crate) fn box_prompt(&mut self) -> Option<&'static str> {
+        self.bout_offer().map(|_| "Take the fight")
+    }
+
+    /// Where the ring is drawn on the ground, when one is near: the venue the player is at
+    /// or the fight going on.
+    pub fn ring_at(&mut self) -> Option<(f32, f32)> {
+        if let Some(b) = self.boxing.bout.as_ref() {
+            return Some((b.x, b.z));
+        }
+        let (px, pz) = (self.player.x, self.player.z);
+        let k = venues().iter().position(|v| (v.x - px).abs() < 90.0 && (v.z - pz).abs() < 90.0)?;
+        if !self.world.cells.contains_key(&cell_of(venues()[k].x, venues()[k].z)) {
+            return None;
+        }
+        Some(self.venue_spot(k))
+    }
+
+    /// The man the HUD shows opposite the player: (name, wind, guard, daze).
+    fn foe_view(&self) -> Option<(String, f32, f32, f32, f32, bool, &'static str)> {
+        let i = self.human_index(self.boxing.target).filter(|_| self.boxing.lock)?;
+        let h = &self.humans[i];
+        let f = h.fight.as_ref()?;
+        let name = if !f.name.is_empty() { f.name.to_string() } else if f.gang { "Mallone's lad".to_string() } else { f.style.spec().name.to_string() };
+        Some((name, f.stamina, f.guard, f.daze, (h.x - self.player.x).hypot(h.z - self.player.z), h.rag.is_some(), f.style.spec().name))
+    }
+
+    /// What the page shows of the fight (`hw.fight`): the player's wind, guard and head, the
+    /// man in front of him, the fair fight's stage and count, and the controls while his hands
+    /// are up. A JSON fragment (no braces).
+    pub fn fight_json(&mut self) -> String {
+        let mut o = String::new();
+        let b = &self.boxing;
+        let on = b.me.up || b.bout.is_some() || b.me.daze > 0.02;
+        let _ = write!(o, "\"on\":{},\"lock\":{},\"fists\":{},\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"block\":{}", on, b.lock, b.fists, b.me.stamina, b.me.guard, b.me.daze.min(1.0), b.me.block);
+        if let Some((name, st, gd, dz, _, down, _)) = self.foe_view() {
+            let _ = write!(o, ",\"foe\":{{\"name\":\"{}\",\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"down\":{}}}", name, st, gd, dz.min(1.0), down);
+        }
+        if let Some(q) = b.bout.as_ref() {
+            let count = if q.stage == BoutStage::Count { q.count.floor() as i32 + 1 } else { 0 };
+            let _ = write!(o, ",\"bout\":{{\"stage\":\"{}\",\"count\":{},\"purse\":{},\"name\":\"{}\",\"place\":\"{}\",\"you\":{}}}", q.stage.key(), count.min(10), q.purse, q.name, q.place.replace('"', "'"), q.player_down);
+        }
+        if let Some((x, z)) = self.ring_at() {
+            let (_, name, purse) = self.bill();
+            let _ = write!(o, ",\"venue\":[{:.0},{:.0},\"{}\",{}]", x, z, name, purse);
+        }
+        o
+    }
+
+    /// Snapshot fields for the harness (a JSON fragment starting with a comma).
+    pub fn boxing_snapshot(&self) -> String {
+        let b = &self.boxing;
+        let foes = self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
+        let turns = self.humans.iter().filter(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave && f.token)).count();
+        let foe = self.foe_view();
+        let (fs, fg, fd, fdist, fdown, fstyle) = foe.as_ref().map_or((0.0, 0.0, 0.0, -1.0, false, ""), |f| (f.1, f.2, f.3, f.4, f.5, f.6));
+        format!(
+            ",\"fists\":{},\"box_lock\":{},\"box_stance\":{:.2},\"box_stamina\":{:.2},\"box_guard\":{:.2},\"box_daze\":{:.2},\"box_move\":\"{}\",\"box_block\":{},\"box_last\":\"{}\",\"box_foes\":{},\"box_turns\":{},\"box_foe\":\"{}\",\"box_foe_stamina\":{:.2},\"box_foe_guard\":{:.2},\"box_foe_daze\":{:.2},\"box_foe_dist\":{:.1},\"box_foe_down\":{},\"box_kos\":{},\"box_landed\":{},\"box_taken\":{},\"box_wins\":{},\"box_losses\":{},\"box_street\":{:.1},\"bout\":\"{}\",\"bout_count\":{},\"bout_result\":\"{}\",\"onlookers\":{}",
+            b.fists,
+            b.lock,
+            b.me.stance,
+            b.me.stamina,
+            b.me.guard,
+            b.me.daze,
+            b.me.mv.map_or("", |m| m.spec().name),
+            b.me.block,
+            b.last,
+            foes,
+            turns,
+            fstyle,
+            fs,
+            fg,
+            fd,
+            fdist,
+            fdown,
+            b.kos,
+            b.landed,
+            b.taken,
+            b.wins,
+            b.losses,
+            b.street_t,
+            b.bout.as_ref().map_or("", |q| q.stage.key()),
+            b.bout.as_ref().filter(|q| q.stage == BoutStage::Count).map_or(0, |q| q.count.floor() as i32 + 1),
+            b.result,
+            b.watchers.len(),
+        )
+    }
+
+    // ------------------------------------------------------------------ making fights
+
+    /// Puts a man in front of the player who is after him. Returns his index.
+    pub fn spawn_fighter(&mut self, style: Style, x: f32, z: f32) -> usize {
+        let i = self.spawn_human(HKind::Ped, x, z);
+        let h = &mut self.humans[i];
+        h.look = style.spec().look + 10 * (h.id % 7);
+        h.y = ground_y(x, z);
+        h.node = None;
+        h.heading = (self.player.x - x).atan2(self.player.z - z);
+        h.fight = Some(Box::new(Fighter::hostile(style)));
+        i
+    }
+
+    /// Turns somebody already in the world (a story scene's man) into an opponent.
+    pub fn make_hostile(&mut self, id: u32, style: Style, name: &'static str) {
+        if let Some(h) = self.humans.iter_mut().find(|h| h.id == id) {
+            let mut f = Fighter::hostile(style);
+            f.name = name;
+            h.fight = Some(Box::new(f));
+            h.pose = 0;
+            h.gesture = 0;
+        }
+    }
+
+    /// Harness: `box spar <style> [n]`, `box bout [style]`, `box venue [name]`, `box auto on|off`,
+    /// `box edge <f>`, `box lock`, `box ko`, `box gun 0|1`, `box wind <f>`, `box foe wind|daze|guard <f>`.
+    pub fn box_command(&mut self, args: &[&str]) {
+        let a = |i: usize| args.get(i).copied().unwrap_or("");
+        let num = |i: usize, d: f32| a(i).parse::<f32>().unwrap_or(d);
+        match a(0) {
+            "spar" => {
+                let style = Style::from_key(a(1)).unwrap_or(Style::Brawler);
+                let n = (num(2, 1.0) as usize).clamp(1, 6);
+                let (h, x, z) = (self.player.heading, self.player.x, self.player.z);
+                for k in 0..n {
+                    let across = (k as f32 - (n - 1) as f32 * 0.5) * 1.5;
+                    let (sx, sz) = (x + h.sin() * 4.0 + h.cos() * across, z + h.cos() * 4.0 - h.sin() * across);
+                    let st = if a(1) == "mixed" { [Style::Brawler, Style::Boxer, Style::BigLad, Style::Coward][k % 4] } else { style };
+                    self.spawn_fighter(st, sx, sz);
+                }
+            }
+            "venue" | "bout" => {
+                let want = args[1..].iter().filter(|s| Style::from_key(s).is_none()).cloned().collect::<Vec<_>>().join(" ").to_lowercase();
+                let (px, pz) = (self.player.x, self.player.z);
+                let k = if want.is_empty() { (0..venues().len()).min_by(|a, b| (venues()[*a].x - px).hypot(venues()[*a].z - pz).total_cmp(&(venues()[*b].x - px).hypot(venues()[*b].z - pz))) } else { venues().iter().position(|v| v.name.to_lowercase().contains(&want)) };
+                let Some(k) = k else { return };
+                let v = &venues()[k];
+                self.world.ensure(v.x, v.z, 10_000);
+                self.absorb_fresh_cells();
+                let (x, z) = self.venue_spot(k);
+                if let Some(i) = self.player_car() {
+                    self.cars[i].driver = crate::sim::Driver::None;
+                    self.cars[i].hb = true;
+                }
+                let p = &mut self.player;
+                p.car = None;
+                p.rag = None;
+                p.board = None;
+                p.x = x;
+                p.z = z + 1.6;
+                p.y = ground_y(p.x, p.z);
+                p.heading = PI;
+                self.cam.yaw = PI;
+                if a(0) == "bout" {
+                    let (mut style, mut name, purse) = self.bill();
+                    if let Some(s) = args[1..].iter().find_map(|s| Style::from_key(s)) {
+                        style = s;
+                        name = BILL.iter().find(|b| b.0 == s).map_or("A lad", |b| b.1);
+                    }
+                    self.start_bout(x, z, &v.name.clone(), style, name, purse, false);
+                }
+            }
+            "auto" => self.boxing.auto = a(1) != "off",
+            "edge" => self.boxing.edge = num(1, 1.0),
+            "lock" => {
+                if let Some(id) = self.box_pick(12.0) {
+                    self.boxing.lock = true;
+                    self.boxing.target = id;
+                    self.boxing.fists = true;
+                }
+            }
+            "ko" => {
+                if let Some(i) = self.human_index(self.boxing.target) {
+                    if self.humans[i].fight.is_none() {
+                        self.humans[i].fight = Some(Box::new(Fighter::new(Style::Bystander)));
+                    }
+                    let (dx, dz) = (self.humans[i].x - self.player.x, self.humans[i].z - self.player.z);
+                    let d = dx.hypot(dz).max(0.01);
+                    self.knock_down(i, dx / d, dz / d);
+                }
+            }
+            "gun" => {
+                self.boxing.has_gun = a(1) != "0";
+                if !self.boxing.has_gun {
+                    self.boxing.fists = true;
+                }
+            }
+            "wind" => self.boxing.me.stamina = num(1, 1.0),
+            "daze" => self.boxing.me.daze = num(1, 0.0),
+            "foe" => {
+                if let Some(f) = self.human_index(self.boxing.target).and_then(|i| self.humans[i].fight.as_mut()) {
+                    match a(1) {
+                        "wind" => f.stamina = num(2, 1.0),
+                        "daze" => f.daze = num(2, 0.0),
+                        "guard" => f.guard = num(2, 1.0),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn e_half(e: u32) -> f32 {
+    crate::roads::net().edges[e as usize].class.half()
+}
+
+/// What the renderer needs to pose somebody who is fighting, or a lookout on his phone:
+/// `boxing::pose` of their state. BOXING HOOK (`render.rs`).
+pub fn human_pose(h: &Human, t: f32) -> Option<crate::boxing::BoxPose> {
+    if let Some(f) = h.fight.as_ref() {
+        if let Some(p) = crate::boxing::pose(f, t) {
+            return Some(p);
+        }
+    }
+    (h.signal == 1 && h.speed < 0.1).then(|| crate::boxing::phone_pose(t))
+}
+
+pub fn v3z() -> V3 {
+    v3(0.0, 0.0, 0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::boxing::TIRED;
+
+    fn sim() -> Sim {
+        let mut s = Sim::new(7);
+        // an open bit of The Green, nobody else about
+        s.humans.clear();
+        s.cars.clear();
+        s.player.x = -30.0;
+        s.player.z = -45.0;
+        s.player.y = ground_y(-30.0, -45.0);
+        s.player.heading = 0.0;
+        // (one step, so that the new patch's bonus is paid before anything is counted)
+        s.step(&Input::default(), 1.0 / 60.0);
+        s.humans.clear();
+        s.cars.clear();
+        s
+    }
+
+    fn run(s: &mut Sim, secs: f32, mut inp: impl FnMut(&Sim, u32) -> Input) {
+        for k in 0..(secs * 60.0) as u32 {
+            let i = inp(s, k);
+            s.step(&i, 1.0 / 60.0);
+            // (the population comes back by itself: keep the test to the men in it)
+            s.humans.retain(|h| h.fight.is_some() || h.stay.is_some() || h.actor);
+        }
+    }
+
+    #[test]
+    fn fists_never_kill() {
+        let mut s = sim();
+        let i = s.spawn_human(HKind::Ped, -30.0, -44.0);
+        let (id, hp) = (s.humans[i].id, s.humans[i].hp);
+        s.boxing.edge = 3.0;
+        // five hundred punches of every kind into a man who never asked for it
+        let mut thrown = 0;
+        // twenty seconds of jabs, crosses, hooks and body shots at him as he runs
+        for k in 0..(20 * 60) {
+            let mut i = Input::default();
+            i.fire = k % 30 < 3;
+            i.alt = k % 30 >= 15 && k % 30 < 18;
+            i.sprint = k % 60 < 30;
+            s.step(&i, 1.0 / 60.0);
+            // (keep the test to him and his fists: no police, nobody else)
+            s.heat = Default::default();
+            s.cars.clear();
+            s.humans.retain(|h| h.id == id);
+        }
+        // and to be sure of it: straight on to him, a few hundred times, wherever he is
+        for n in 0..4000 {
+            let Some(i) = s.humans.iter().position(|h| h.id == id) else { break };
+            if s.humans[i].rag.is_none() {
+                s.player.x = s.humans[i].x;
+                s.player.z = s.humans[i].z - 1.0;
+                s.player.heading = 0.0;
+                s.boxing.me.stamina = 1.0;
+                s.boxing.me.mv = None;
+                s.boxing.me.whiff = 0.0;
+                s.player_punch_lands([Move::Jab, Move::Cross, Move::Hook, Move::Body][n % 4]);
+                thrown += 1;
+            }
+            s.step(&Input::default(), 1.0 / 60.0);
+            s.heat = Default::default();
+            s.cars.clear();
+            s.humans.retain(|h| h.id == id);
+        }
+        assert!(thrown >= 5, "he was hit {thrown} times");
+        let h = s.humans.iter().find(|h| h.id == id).expect("he is still in the world");
+        assert!(!h.dead, "a man hit with fists is never dead");
+        assert_eq!(h.hp, hp, "fists do not touch his health");
+        assert!(s.boxing.kos >= 2, "he was put on the floor again and again: {}", s.boxing.kos);
+        assert!(!s.player.dead);
+    }
+
+    #[test]
+    fn a_man_knocked_out_stays_down_and_gets_up_later() {
+        let mut s = sim();
+        let i = s.spawn_fighter(Style::Brawler, -30.0, -43.9);
+        let id = s.humans[i].id;
+        s.humans[i].fight.as_mut().unwrap().daze = 0.99;
+        s.boxing.lock = true;
+        s.boxing.target = id;
+        s.player_punch_lands(Move::Cross);
+        assert!(s.humans[i].rag.is_some(), "the cross puts him down");
+        assert!(s.humans[i].fight.as_ref().unwrap().out, "a brawler in the street does not get up to fight on");
+        run(&mut s, 8.0, |_, _| Input::default());
+        let h = s.humans.iter().find(|h| h.id == id).unwrap();
+        assert!(h.rag.is_some() && !h.dead, "eight seconds on he is still down, and alive");
+        run(&mut s, 22.0, |_, _| Input::default());
+        let h = s.humans.iter().find(|h| h.id == id);
+        assert!(h.map_or(true, |h| h.rag.is_none() && !h.dead), "half a minute on he is up and away");
+    }
+
+    #[test]
+    fn a_guard_stops_punches_and_breaks_and_a_slip_makes_them_miss() {
+        let mut a = Fighter::hostile(Style::Boxer);
+        let mut v = Fighter::hostile(Style::Boxer);
+        v.block = true;
+        let d0 = v.daze;
+        let mut broke = false;
+        for _ in 0..12 {
+            match resolve(&mut a, &mut v, Move::Cross, 1.0) {
+                Outcome::Blocked { broke: b } => broke |= b,
+                Outcome::Clean { .. } => break,
+                o => panic!("a blocked cross came out as {o:?}"),
+            }
+            if broke {
+                break;
+            }
+        }
+        assert!(broke, "enough crosses on a guard break it");
+        assert!(v.stagger > 0.5 && v.broken > 0.0 && v.guard == 0.0);
+        assert!(v.daze - d0 < 0.15, "what gets through a guard is little: {}", v.daze - d0);
+        // the body shot goes under a guard that is up
+        let mut v = Fighter::hostile(Style::Boxer);
+        v.block = true;
+        let wind = v.stamina;
+        assert!(matches!(resolve(&mut a, &mut v, Move::Body, 1.0), Outcome::Clean { .. }));
+        assert!(v.stamina < wind, "and takes his wind");
+        // slips
+        let mut v = Fighter::hostile(Style::Boxer);
+        v.evade(1);
+        v.slip_t = 0.2;
+        assert_eq!(resolve(&mut a, &mut v, Move::Jab, 1.0), Outcome::Slipped);
+        assert!(a.whiff > 0.0, "the man who missed is open");
+        a.whiff = 0.0;
+        assert!(matches!(resolve(&mut a, &mut v, Move::Hook, 1.0), Outcome::Clean { .. }), "a hook finds a man who slips sideways");
+        v.slip = 3;
+        assert_eq!(resolve(&mut a, &mut v, Move::Hook, 1.0), Outcome::Slipped, "and goes over one who ducks");
+        // a counter counts for more
+        let (mut v1, mut v2) = (Fighter::hostile(Style::Boxer), Fighter::hostile(Style::Boxer));
+        v2.whiff = 0.3;
+        resolve(&mut a, &mut v1, Move::Cross, 1.0);
+        resolve(&mut a, &mut v2, Move::Cross, 1.0);
+        assert!(v2.daze > v1.daze * 1.3);
+    }
+
+    #[test]
+    fn stamina_and_guard_run_down_in_a_fight_and_come_back() {
+        let mut s = sim();
+        s.spawn_fighter(Style::BigLad, -30.0, -41.0);
+        // he holds his guard up and lets the big lad hit it
+        run(&mut s, 14.0, |s, _| {
+            let mut i = Input::default();
+            i.jump = s.boxing.lock;
+            i
+        });
+        assert!(s.boxing.lock, "a man coming for him squares him up without being asked");
+        assert!(s.boxing.me.guard < 0.95 || s.boxing.me.broken > 0.0 || s.boxing.taken > 0, "the guard has been worked on: {} (taken {})", s.boxing.me.guard, s.boxing.taken);
+        // now he throws everything he has
+        s.boxing.me.stamina = 1.0;
+        run(&mut s, 12.0, |_, k| {
+            let mut i = Input::default();
+            i.fire = k % 8 < 2;
+            i.sprint = true;
+            i
+        });
+        assert!(s.boxing.me.stamina < 0.5, "twelve seconds of hooks: {} of his wind left", s.boxing.me.stamina);
+        s.humans.clear();
+        run(&mut s, 12.0, |_, _| Input::default());
+        assert!(s.boxing.me.stamina > 0.9 && s.boxing.me.guard > 0.9, "left alone he gets it back");
+    }
+
+    #[test]
+    fn opponents_tire() {
+        let mut s = sim();
+        let i = s.spawn_fighter(Style::Brawler, -30.0, -42.0);
+        let id = s.humans[i].id;
+        let mut low = 1.0f32;
+        let mut rested = false;
+        // the player only covers up; the brawler punches himself out, backs off, comes again
+        run(&mut s, 40.0, |s, _| {
+            let mut i = Input::default();
+            i.jump = true;
+            i
+        });
+        let _ = (&mut low, &mut rested);
+        let mut s2 = sim();
+        let i = s2.spawn_fighter(Style::Brawler, -30.0, -42.0);
+        let id2 = s2.humans[i].id;
+        for _ in 0..(40 * 60) {
+            let mut inp = Input::default();
+            inp.jump = true;
+            s2.step(&inp, 1.0 / 60.0);
+            s2.boxing.me.daze = 0.0;
+            s2.boxing.me.guard = 1.0;
+            s2.boxing.me.broken = 0.0;
+            s2.boxing.me.stagger = 0.0;
+            s2.humans.retain(|h| h.fight.is_some());
+            if let Some(f) = s2.humans.iter().find(|h| h.id == id2).and_then(|h| h.fight.as_ref()) {
+                low = low.min(f.stamina);
+                rested |= f.resting;
+            }
+        }
+        let _ = id;
+        assert!(low < TIRED, "forty seconds of swinging at a guard and his wind got down to {low}");
+        assert!(rested, "tired, he backs off to get it back");
+    }
+
+    #[test]
+    fn several_men_take_turns() {
+        let mut s = sim();
+        for k in 0..3 {
+            s.spawn_fighter(Style::Brawler, -32.0 + k as f32 * 2.0, -40.0);
+        }
+        let mut most = 0;
+        let mut turns = std::collections::HashSet::new();
+        for _ in 0..(30 * 60) {
+            let mut inp = Input::default();
+            inp.jump = true;
+            s.step(&inp, 1.0 / 60.0);
+            s.boxing.me.daze = 0.0;
+            s.boxing.me.guard = 1.0;
+            s.boxing.me.broken = 0.0;
+            s.humans.retain(|h| h.fight.is_some());
+            let holders: Vec<u32> = s.humans.iter().filter(|h| h.fight.as_ref().is_some_and(|f| f.token && f.hostile && !f.out)).map(|h| h.id).collect();
+            most = most.max(holders.len());
+            turns.extend(holders);
+        }
+        assert_eq!(most, 1, "three men: one comes in at a time");
+        assert!(turns.len() >= 2, "and the turn goes round: {} of them had it", turns.len());
+        // the others stand off
+        let (px, pz) = (s.player.x, s.player.z);
+        let waiting: Vec<f32> = s.humans.iter().filter(|h| h.fight.as_ref().is_some_and(|f| !f.token)).map(|h| (h.x - px).hypot(h.z - pz)).collect();
+        assert!(waiting.iter().all(|d| *d > 1.9), "the waiting men keep their distance: {waiting:?}");
+    }
+
+    #[test]
+    fn a_fair_fight_is_counted_and_pays_a_purse() {
+        let mut s = sim();
+        s.hour = 14.0;
+        let (cash, rep) = (s.player.cash, s.jobs.rep);
+        s.start_bout(-30.0, -43.0, "The Green", Style::Coward, "Dobber", 15, false);
+        assert!(s.watchers() >= 8, "a ring of onlookers: {}", s.watchers());
+        s.boxing.auto = true;
+        s.boxing.edge = 2.5;
+        let mut counted = 0;
+        for _ in 0..(90 * 60) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            if let Some(b) = s.boxing.bout.as_ref() {
+                if b.stage == BoutStage::Count {
+                    counted = counted.max(b.count as i32);
+                }
+            }
+            if s.boxing.result == "won" {
+                break;
+            }
+        }
+        assert_eq!(s.boxing.result, "won", "the player's corner beats the first man on the bill (last: {})", s.boxing.last);
+        assert!(counted >= 9, "he was counted out: the count reached {counted}");
+        assert_eq!(s.player.cash, cash + 15);
+        assert!(s.jobs.rep > rep, "standing gained");
+        assert!(!s.humans.iter().any(|h| h.dead), "nobody died of it");
+        assert_eq!(s.heat.level, 0, "a fair fight is nobody's business but theirs");
+        // the ring breaks up
+        for _ in 0..(8 * 60) {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        assert!(s.boxing.bout.is_none() && s.watchers() == 0);
+    }
+
+    #[test]
+    fn a_street_fight_brings_the_police_and_the_lads_walk() {
+        let mut s = sim();
+        s.spawn_fighter(Style::BigLad, -30.0, -42.0);
+        s.spawn_fighter(Style::BigLad, -28.5, -42.0);
+        s.boxing.auto = true;
+        let mut called = false;
+        for _ in 0..(30 * 60) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            s.boxing.me.daze = 0.0;
+            called |= s.boxing.called;
+            if called {
+                break;
+            }
+        }
+        assert!(called && s.heat.level >= 1, "a fight in the street that goes on gets the police rung");
+        // a policeman turns up
+        s.spawn_human(HKind::Cop, -30.0, -30.0);
+        for _ in 0..120 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        assert!(s.humans.iter().filter(|h| h.fight.is_some()).all(|h| h.fight.as_ref().unwrap().leave || h.fight.as_ref().unwrap().out || h.rag.is_some()), "the lads back off when the police arrive");
+    }
+
+    #[test]
+    fn every_venue_is_a_place() {
+        let v = venues();
+        assert!(v.iter().any(|v| v.fair), "the Fair Field");
+        assert!(v.iter().filter(|v| !v.fair).count() >= 3, "behind the pubs");
+    }
+}
