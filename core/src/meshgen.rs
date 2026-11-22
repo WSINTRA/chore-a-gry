@@ -810,6 +810,12 @@ pub struct Parts {
     /// street lamps: lit like `glow`, but a client may bring them up at dusk
     pub lamp: Geo,
     pub tex: Vec<(usize, Geo)>,
+    /// where the light comes from after dark: street lamps, shop fronts, lit windows
+    pub lights: Vec<crate::gfx::Light>,
+    /// the trees of a map cell (texture `T_TREES`) at three levels of detail, nearest first.
+    /// Kept apart from `tex` so that the renderer can draw one of them by distance, or just
+    /// the middle one on a client without levels of detail.
+    pub trees: [Geo; 3],
 }
 
 impl Parts {

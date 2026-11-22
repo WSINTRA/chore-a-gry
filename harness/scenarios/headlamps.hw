@@ -1,0 +1,32 @@
+# WebGPU look: a car's headlamps on a dark country lane at 23:00, from behind, from the verge as it passes, and from in front; then the tail lamps on the road behind it (the WebGL client ignores `time`)
+hud off
+time 23
+tp -1604 -150 3.142
+wait 4
+spawn hatch
+wait 0.5
+mount
+until in_car == true 4
+wait 1
+look 3.142 0.12
+wait 1
+shot standing-beam
+hold w 3
+shot driving-beam
+release
+wait 2
+orbit 180 9 2.2 1.0
+wait 0.8
+shot from-behind
+orbit 90 10 1.6 0.8
+wait 0.8
+shot from-the-side
+orbit 20 12 1.5 0.8
+wait 0.8
+shot from-in-front
+orbit 180 4 5 0
+wait 0.8
+shot tail-lamps-on-the-road
+orbit off
+time 6.25
+expect fps > 20

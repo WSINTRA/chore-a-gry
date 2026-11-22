@@ -19,6 +19,7 @@ const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0 };
 
 mod far;
 mod places;
+mod dress;
 pub use far::{far_cell, FarCell};
 
 impl F {
@@ -92,10 +93,19 @@ impl Gen {
         let n = (self.p.solid.v.len(), self.p.glow.v.len(), self.p.gloss.v.len(), self.p.lamp.v.len());
         let nt: Vec<(usize, usize)> = self.p.tex.iter().map(|t| (t.0, t.1.v.len())).collect();
         let nc = self.c.colliders.len();
+        let (nl, ntr) = (self.p.lights.len(), [0, 1, 2].map(|k| self.p.trees[k].v.len()));
         f(self);
         self.lift = old;
         if delta == 0.0 {
             return;
+        }
+        for l in &mut self.p.lights[nl..] {
+            l.pos.y += delta;
+        }
+        for k in 0..3 {
+            for v in &mut self.p.trees[k].v[ntr[k]..] {
+                v.position.y += delta;
+            }
         }
         for v in &mut self.p.solid.v[n.0..] {
             v.position.y += delta;
@@ -150,6 +160,7 @@ impl Gen {
         let (t, u0, v0, u1, v1) = slot_uv(slot);
         let (ua, ub) = if flip { (u1, u0) } else { (u0, u1) };
         self.p.tex(t).quad([f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), f.v(b.0, y1, b.1), f.v(a.0, y1, a.1)], [(ua, v1), (ub, v1), (ub, v0), (ua, v0)]);
+        dress::front_light(&mut self.p, slot, f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), y1 - y0);
         self.plinth(f, a, b, y0);
     }
 
@@ -307,12 +318,13 @@ impl Gen {
     /// kind: 0 oak, 1 ash, 2 thorn, 3 pine.
     fn tree_kind(&mut self, x: f32, z: f32, h: f32, kind: usize) {
         let models = crate::meshgen::tree_models();
-        let m = &models[(kind * 2 + self.rng.idx(2)).min(models.len() - 1)];
+        let i = (kind * 2 + self.rng.idx(2)).min(models.len() - 1);
+        let m = &models[i];
         let s = h / m.height;
         let gy = ground_y(x, z) - self.lift;
         let yaw = self.rng.range(0.0, TAU);
         let mat = tr(x, gy - 0.1, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous() * Matrix4::new_nonuniform_scaling(&v3(s * self.rng.range(0.9, 1.1), s, s * self.rng.range(0.9, 1.1)));
-        self.p.tex(T_TREES).append(&m.geo, &mat);
+        dress::tree_lods(&mut self.p, i, &mat);
         self.c.colliders.push(Collider { min_x: x - 0.3, max_x: x + 0.3, min_z: z - 0.3, max_z: z + 0.3, h: gy + h, los: false });
     }
 
@@ -325,6 +337,7 @@ impl Gen {
         self.p.col(0x5a5f63).prism(&tr(x, 0.0, z), 0.12, 0.07, 8.0, 6, false);
         self.p.col(0x4a4f53).cuboid(v3(x, 8.02, z), v3(0.9, 0.12, 0.3));
         self.p.lamp(0xffb45a).cuboid(v3(x, 7.93, z), v3(0.7, 0.08, 0.24));
+        self.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, 7.8, z), dir: v3(0.0, -1.0, 0.0), color: 0xffa040, power: 1.0 });
         self.c.colliders.push(Collider { min_x: x - 0.18, max_x: x + 0.18, min_z: z - 0.18, max_z: z + 0.18, h: 8.0, los: false });
     }
 
@@ -407,6 +420,9 @@ impl Gen {
             };
             let p = q.map(|p| f.v(p.0, self.gy(f, p.0, p.1) + h - l, p.1));
             self.p.col(cap).quad(p, [(0.0, 0.0); 4]);
+        }
+        if t == T_HEDGE {
+            if along_x { self.hedge_fringe(f, x0, z0, x1, z0, w, h) } else { self.hedge_fringe(f, x0, z0, x0, z1, w, h) }
         }
         if solid {
             let (ax, az, bx, bz) = if along_x { (x0.min(x1), z0 - w, x0.max(x1), z0 + w) } else { (x0 - w, z0.min(z1), x0 + w, z0.max(z1)) };

@@ -15,117 +15,129 @@ use bevy::{
         light_consts::lux,
         Atmosphere, AtmosphereEnvironmentMapLight, CascadeShadowConfigBuilder, DirectionalLightShadowMap, GlobalAmbientLight, SunDisk,
     },
-    pbr::{AtmosphereSettings, ScreenSpaceAmbientOcclusion},
+    pbr::{AtmosphereSettings, ContactShadows, ScreenSpaceAmbientOcclusion},
     post_process::bloom::Bloom,
+    curve::{FunctionCurve, Interval},
     prelude::*,
 };
 
 /// Renderer settings. Defaults are the shipped look; `gfx <name> <value>` overrides one.
-#[derive(Resource, Clone, PartialEq)]
-pub struct Tune {
+macro_rules! tune {
+    ($($(#[$m:meta])* $name:ident: $val:expr,)*) => {
+        #[derive(Resource, Clone, PartialEq)]
+        pub struct Tune {
+            $($(#[$m])* pub $name: f32,)*
+            /// roughness multipliers for single generated textures: `gfx r<texture id> <value>`
+            pub rough: std::collections::HashMap<usize, f32>,
+        }
+        impl Default for Tune {
+            fn default() -> Self {
+                Tune { $($name: $val,)* rough: Default::default() }
+            }
+        }
+        impl Tune {
+            pub fn set(&mut self, name: &str, v: f32) {
+                match name {
+                    $(stringify!($name) => self.$name = v,)*
+                    _ if name.strip_prefix('r').is_some_and(|t| t.parse::<usize>().is_ok()) => {
+                        self.rough.insert(name[1..].parse().unwrap_or(0), v);
+                    }
+                    _ => warn!("gfx: no setting called {name}"),
+                }
+            }
+        }
+    };
+}
+
+tune! {
     /// added to the exposure the hour asks for (stops; higher is darker)
-    pub ev: f32,
-    /// ground mist: scattering per kilometre at noon; mornings and evenings are thicker
-    pub mist: f32,
-    /// height of the mist layer, metres
-    pub mist_h: f32,
-    pub bloom: f32,
+    ev: 0.0,
+    /// haze: scattering per kilometre of the air near the ground, and the height (m) over which
+    /// it thins to a third. This is the aerial perspective: what turns distance blue-grey.
+    mist: 0.3,
+    mist_h: 450.0,
+    /// how much thicker the haze is at dawn and dusk than at noon (1 = the same all day)
+    mist_dawn: 1.5,
+    /// valley fog: scattering per kilometre at sea level at dawn, lying in the bottom `fog_h`
+    /// metres (it thins with height, and burns off by mid-morning)
+    fog: 9.0,
+    fog_h: 45.0,
+    bloom: 0.16,
     /// emission of things that always glow (police lights, pickups, fire, tracers)
-    pub glow: f32,
+    glow: 0.9,
     /// emission of lit windows and signs by day and after dark
-    pub window_day: f32,
-    pub window_night: f32,
+    window_day: 0.7,
+    window_night: 6.0,
     /// emission of street lamps by day and after dark
-    pub lamp_day: f32,
-    pub lamp_night: f32,
+    lamp_day: 0.5,
+    lamp_night: 20.0,
     /// how far shadows reach, and where the first (sharpest) cascade ends, metres
-    pub shadow_far: f32,
-    pub shadow_near: f32,
+    shadow_far: 240.0,
+    shadow_near: 14.0,
     /// sky light on surfaces (1 = physical)
-    pub env: f32,
-    /// flat fill light, as a fraction of white after exposure
-    pub ambient: f32,
-    pub ssao: f32,
-    pub taa: f32,
+    env: 1.0,
+    /// flat fill light, as a fraction of white after exposure, by day and added after dark
+    ambient: 0.012,
+    ambient_night: 0.03,
+    ssao: 1.0,
+    taa: 1.0,
     /// car paint and glass: roughness, reflectance and clear coat
-    pub gloss_rough: f32,
-    pub gloss_refl: f32,
-    pub gloss_coat: f32,
+    gloss_rough: 0.42,
+    gloss_refl: 0.4,
+    gloss_coat: 0.0,
     /// moonlight, lux (far more than the real thing: this is film night)
-    pub moon: f32,
+    moon: 6.0,
     /// the Blender-built models' normal and roughness/metallic maps (0 = colour only, as before
     /// there were any), their red channel bound as ambient occlusion, and a green flip of the
     /// normal maps (`nflip`: the shipped ones, `nflip_gen`: the generated ones), for checking
-    pub maps: f32,
-    pub ao: f32,
-    pub nflip: f32,
-    pub nflip_gen: f32,
+    maps: 1.0,
+    ao: 0.0,
+    nflip: 0.0,
+    nflip_gen: 0.0,
     /// car paint: what the roughness map of the pigment is multiplied by, the lacquer's strength
     /// and roughness, and how far metallic flakes tilt
-    pub paint_rough: f32,
-    pub paint_coat: f32,
-    pub coat_rough: f32,
-    pub flake: f32,
+    paint_rough: 0.75,
+    paint_coat: 1.0,
+    coat_rough: 0.06,
+    flake: 0.1,
     /// how much of the paint's roughness-map variation shows under the lacquer, and how strongly
     /// lacquer and glass mirror a stand-in town below the skyline (0 = the sky alone)
-    pub paint_var: f32,
-    pub skyline: f32,
+    paint_var: 0.35,
+    skyline: 1.0,
     /// car windows: roughness, and how much of what is behind them the tint hides
-    pub glass_rough: f32,
-    pub glass_tint: f32,
+    glass_rough: 0.04,
+    glass_tint: 0.4,
     /// specular reflectance of the generated surfaces (0.5 = the 4% of most real materials)
-    pub ground_refl: f32,
-    /// roughness multipliers for single generated textures: `gfx r<texture id> <value>`
-    pub rough: std::collections::HashMap<usize, f32>,
+    ground_refl: 0.5,
+    /// light after dark (`lights.rs`): everything (0 = emissive lamps only, as it used to be),
+    /// how many of the nearest become lights (a multiple of the budget), and the strength of a
+    /// street lamp, a lit shop front, a pair of headlamps, tail lamps and a police roof light
+    /// (Bevy's lumens: chosen by eye against the night exposure, not from a catalogue)
+    lights: 1.0,
+    light_n: 1.0,
+    lamp_lm: 2200000.0,
+    spill_lm: 220000.0,
+    head_lm: 6000000.0,
+    tail_lm: 30000.0,
+    blue_lm: 700000.0,
+    /// the nearest headlamps cast shadows; near lamps cast screen-space contact shadows
+    head_shadow: 1.0,
+    contact: 1.0,
 }
 
-impl Default for Tune {
-    fn default() -> Self {
-        Tune { ev: 0.0, mist: 0.7, mist_h: 220.0, bloom: 0.16, glow: 0.9, window_day: 0.7, window_night: 6.0, lamp_day: 0.5, lamp_night: 20.0, shadow_far: 240.0, shadow_near: 14.0, env: 1.0, ambient: 0.012, ssao: 1.0, taa: 1.0, gloss_rough: 0.42, gloss_refl: 0.4, gloss_coat: 0.0, moon: 60.0, maps: 1.0, ao: 0.0, nflip: 0.0, nflip_gen: 0.0, paint_rough: 0.75, paint_coat: 1.0, coat_rough: 0.06, flake: 0.1, paint_var: 0.35, skyline: 1.0, glass_rough: 0.04, glass_tint: 0.4, ground_refl: 0.5, rough: Default::default() }
-    }
+pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
-impl Tune {
-    pub fn set(&mut self, name: &str, v: f32) {
-        match name {
-            "ev" => self.ev = v,
-            "mist" => self.mist = v,
-            "mist_h" => self.mist_h = v,
-            "bloom" => self.bloom = v,
-            "glow" => self.glow = v,
-            "window_day" => self.window_day = v,
-            "window_night" => self.window_night = v,
-            "lamp_day" => self.lamp_day = v,
-            "lamp_night" => self.lamp_night = v,
-            "shadow_far" => self.shadow_far = v,
-            "shadow_near" => self.shadow_near = v,
-            "env" => self.env = v,
-            "ambient" => self.ambient = v,
-            "ssao" => self.ssao = v,
-            "taa" => self.taa = v,
-            "gloss_rough" => self.gloss_rough = v,
-            "gloss_refl" => self.gloss_refl = v,
-            "gloss_coat" => self.gloss_coat = v,
-            "moon" => self.moon = v,
-            "maps" => self.maps = v,
-            "ao" => self.ao = v,
-            "nflip" => self.nflip = v,
-            "nflip_gen" => self.nflip_gen = v,
-            "paint_rough" => self.paint_rough = v,
-            "paint_coat" => self.paint_coat = v,
-            "coat_rough" => self.coat_rough = v,
-            "flake" => self.flake = v,
-            "paint_var" => self.paint_var = v,
-            "skyline" => self.skyline = v,
-            "glass_rough" => self.glass_rough = v,
-            "glass_tint" => self.glass_tint = v,
-            "ground_refl" => self.ground_refl = v,
-            _ if name.strip_prefix('r').is_some_and(|t| t.parse::<usize>().is_ok()) => {
-                self.rough.insert(name[1..].parse().unwrap_or(0), v);
-            }
-            _ => warn!("gfx: no setting called {name}"),
-        }
-    }
+/// Height of the sun over the horizon at an hour, degrees.
+pub fn sun_elevation(hour: f32) -> f32 {
+    chore_core::app::sun_at(hour)[1].clamp(-1.0, 1.0).asin().to_degrees()
+}
+
+/// How dark it is at an hour: 0 by day, 1 at night, in between through dusk and dawn.
+pub fn dark_at(hour: f32) -> f32 {
+    1.0 - smooth(sun_elevation(hour), -5.0, 9.0)
 }
 
 #[derive(Resource)]
@@ -133,7 +145,7 @@ pub struct Sky {
     medium: Handle<ScatteringMedium>,
     /// what the scene was last set up for, so assets are only touched when something changed
     applied: Option<(Tune, f32)>,
-    mist_applied: f32,
+    mist_applied: (f32, f32),
 }
 
 #[derive(Component)]
@@ -141,34 +153,54 @@ pub struct Sun;
 #[derive(Component)]
 pub struct Moon;
 
-fn smooth(x: f32, a: f32, b: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
+/// Depth of the atmosphere, metres (`Atmosphere::earth`): falloffs are fractions of it.
+const AIR: f32 = 100_000.0;
+/// Samples of the medium's density over that depth: 24 m apart, which is what lets a layer of
+/// fog a few tens of metres deep exist at all.
+const AIR_STEPS: u32 = 4096;
 
-/// Earth's air with a layer of mist on the ground: `beta` is its scattering per metre.
-fn medium(beta: f32, height: f32) -> ScatteringMedium {
-    let mut m = ScatteringMedium::earth(1024, 256);
+/// Earth's air with two things added near the ground, each given as scattering per metre at
+/// sea level. Haze thins slowly with height (to a third over `haze_h`) and scatters blue a
+/// little more than red: it is the aerial perspective, the veil that makes two kilometres look
+/// like two kilometres. Fog lies in the bottom `fog_h` metres and is white: the mist in the
+/// beck valley and on the sands at dawn, which hilltops stand clear of.
+fn medium(haze: f32, haze_h: f32, fog: f32, fog_h: f32) -> ScatteringMedium {
+    let mut m = ScatteringMedium::earth(AIR_STEPS, 256);
     m.terms.push(ScatteringTerm {
-        absorption: Vec3::splat(beta * 0.06),
-        scattering: Vec3::new(0.96, 0.98, 1.0) * beta,
-        // the atmosphere is 100 km deep; the falloff is a fraction of that
-        falloff: Falloff::Exponential { scale: height / 100_000.0 },
-        phase: PhaseFunction::Mie { asymmetry: 0.65 },
+        absorption: Vec3::splat(haze * 0.04),
+        scattering: Vec3::new(0.78, 0.89, 1.0) * haze,
+        falloff: Falloff::Exponential { scale: haze_h / AIR },
+        phase: PhaseFunction::Mie { asymmetry: 0.6 },
     });
+    if fog > 0.0 {
+        let top = fog_h.max(2.0 * AIR / AIR_STEPS as f32);
+        m.terms.push(ScatteringTerm {
+            absorption: Vec3::splat(fog * 0.03),
+            scattering: Vec3::new(0.95, 0.97, 1.0) * fog,
+            // (the falloff parameter is 1 on the ground and 0 at the top of the air)
+            falloff: Falloff::from_curve(FunctionCurve::new(Interval::UNIT, move |p: f32| {
+                let k = (1.0 - (1.0 - p) * AIR / top).max(0.0);
+                k * k
+            })),
+            phase: PhaseFunction::Mie { asymmetry: 0.7 },
+        });
+    }
     m
 }
 
-/// Mist per metre for an hour: thick at dawn, burnt off by noon, gathering again in the evening.
-fn mist_at(hour: f32, tune: &Tune) -> f32 {
+/// Haze and valley fog per metre for an hour. The haze is a little thicker at dawn and dusk;
+/// the fog gathers overnight, is at its thickest at first light and has burnt off by mid-morning.
+fn mist_at(hour: f32, tune: &Tune) -> (f32, f32) {
     let off_noon = ((hour - 13.0).abs() / 7.0).clamp(0.0, 1.0);
-    tune.mist * 1e-3 * (1.0 + 1.6 * off_noon * off_noon)
+    let haze = tune.mist * 1e-3 * (1.0 + (tune.mist_dawn - 1.0) * off_noon * off_noon);
+    let fog = if hour < 12.0 { 0.6 + 0.4 * smooth(hour, 3.0, 5.5) - smooth(hour, 6.3, 9.5) } else { 0.6 * smooth(hour, 20.5, 24.0) };
+    (haze, tune.fog * 1e-3 * fog.max(0.0))
 }
 
-pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium>>) {
+pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium>>, quality: Res<crate::Quality>) {
     let tune = Tune::default();
     let mist = mist_at(chore_core::app::DEFAULT_HOUR, &tune);
-    let handle = mediums.add(medium(mist, tune.mist_h));
+    let handle = mediums.add(medium(mist.0, tune.mist_h, mist.1, tune.fog_h));
     commands.spawn(Atmosphere::earth(handle.clone()));
     commands.insert_resource(Sky { medium: handle, applied: None, mist_applied: mist });
     commands.insert_resource(DirectionalLightShadowMap { size: 2048 });
@@ -187,7 +219,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         Transform::default().looking_to(Vec3::new(0.35, -0.8, -0.5), Vec3::Y),
         Moon,
     ));
-    commands.spawn((
+    let camera = commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection { fov: 58.0f32.to_radians(), near: 0.3, far: 2400.0, ..default() }),
         Transform::from_xyz(0.0, 30.0, 0.0),
@@ -200,7 +232,10 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         Msaa::Off,
         TemporalAntiAliasing::default(),
         ScreenSpaceAmbientOcclusion::default(),
-    ));
+    )).id();
+    if quality.high {
+        commands.entity(camera).insert(ContactShadows::default());
+    }
     commands.insert_resource(tune);
 }
 
@@ -227,7 +262,7 @@ pub fn apply(
     sky.applied = Some((tune.clone(), hour));
 
     let s = chore_core::app::sun_at(hour);
-    let el = s[1].clamp(-1.0, 1.0).asin().to_degrees();
+    let el = sun_elevation(hour);
     // once the sun is under the horizon nothing on the ground should catch it, and the afterglow goes
     let up = smooth(el, -7.0, -0.5);
     for mut m in moon.iter_mut() {
@@ -242,8 +277,8 @@ pub fn apply(
         }
     }
     // exposure follows the light the way an eye does: wide open at night, stopped down at noon
-    let ev = 4.5 + 3.3 * smooth(el, -14.0, -3.0) + 4.2 * smooth(el, -5.0, 5.0) + 0.6 * smooth(el, 5.0, 40.0) + tune.ev;
-    let dark = 1.0 - smooth(el, -5.0, 9.0);
+    let ev = 5.0 + 2.8 * smooth(el, -14.0, -3.0) + 4.2 * smooth(el, -5.0, 5.0) + 0.6 * smooth(el, 5.0, 40.0) + tune.ev;
+    let dark = dark_at(hour);
     for (e, mut x, mut bloom, mut env) in cam.iter_mut() {
         x.ev100 = ev;
         bloom.intensity = tune.bloom + 0.08 * dark;
@@ -255,13 +290,13 @@ pub fn apply(
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black
-    *ambient = GlobalAmbientLight { color: Color::srgb(0.62, 0.72, 1.0), brightness: (tune.ambient + 0.10 * dark) * 1.2 * 2f32.powf(ev), ..default() };
+    *ambient = GlobalAmbientLight { color: Color::srgb(0.62, 0.72, 1.0), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev), ..default() };
 
     let mist = mist_at(hour, tune);
-    if (mist - sky.mist_applied).abs() > mist * 0.02 || tune_changed {
+    if (mist.0 - sky.mist_applied.0).abs() > mist.0 * 0.02 || (mist.1 - sky.mist_applied.1).abs() > mist.1 * 0.02 + 1e-7 || tune_changed {
         sky.mist_applied = mist;
         if let Some(mut m) = mediums.get_mut(&sky.medium) {
-            *m = medium(mist, tune.mist_h);
+            *m = medium(mist.0, tune.mist_h, mist.1, tune.fog_h);
         }
     }
 

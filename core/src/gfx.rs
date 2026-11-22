@@ -62,6 +62,36 @@ impl Default for Mats {
     }
 }
 
+/// What a light source is, so a client can decide how to draw it (and which to drop first).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LightKind {
+    /// A street lamp: throws its light downwards from the lantern.
+    Lamp,
+    /// Light spilling out of a lit shop front, window or sign.
+    Spill,
+    /// A pair of headlamps, as one beam along `dir`.
+    Head,
+    /// Tail lamps: a red glow on the road behind a car.
+    Tail,
+    /// A police roof light, mid-flash.
+    Blue,
+}
+
+/// A source of light after dark. The core only says where the lamps are; a client that lights
+/// its scene by the hour picks the nearest and decides how bright they are.
+#[derive(Clone, Copy, Debug)]
+pub struct Light {
+    pub kind: LightKind,
+    pub pos: V3,
+    /// Unit direction the light is thrown in (downwards for a street lamp, out of the wall for a
+    /// shop front, forwards for headlamps).
+    pub dir: V3,
+    /// 0xRRGGBB
+    pub color: u32,
+    /// Relative strength within its kind (1 = an ordinary one).
+    pub power: f32,
+}
+
 pub type Surf = (Mesh, Mat);
 pub type Surfs = Vec<Surf>;
 
@@ -78,6 +108,10 @@ pub struct Node {
     pub parent: Option<H>,
     pub surfs: Surfs,
     pub shadows: bool,
+    /// Draw only while the camera is between these distances (metres) from the middle of the
+    /// node's geometry: levels of detail. Only set for a client that asked for them
+    /// (`Render::lod`); one that did not draws everything it is given.
+    pub range: Option<(f32, f32)>,
     children: Vec<H>,
     live: bool,
     dirty: bool,
@@ -125,6 +159,9 @@ pub struct Scene {
     /// slots freed since the last drain: not reused until the client has seen the removal
     freed: Vec<u32>,
     ch: Changes,
+    /// The light sources near the camera this frame (`render.rs` rebuilds the list every frame
+    /// on a client that lights by the hour; empty otherwise).
+    pub lights: Vec<Light>,
 }
 
 impl Scene {
@@ -133,7 +170,7 @@ impl Scene {
     }
 
     fn add(&mut self, surfs: Surfs, shadows: bool) -> H {
-        let node = Node { pos: V3::zeros(), rot: UnitQuaternion::identity(), scale: V3::new(1.0, 1.0, 1.0), visible: true, parent: None, surfs, shadows, children: vec![], live: true, dirty: false };
+        let node = Node { pos: V3::zeros(), rot: UnitQuaternion::identity(), scale: V3::new(1.0, 1.0, 1.0), visible: true, parent: None, surfs, shadows, range: None, children: vec![], live: true, dirty: false };
         let h = match self.free.pop() {
             Some(i) => {
                 self.nodes[i as usize] = node;

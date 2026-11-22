@@ -2,7 +2,7 @@
 //! engine. Everything that moves is posed here, so both clients animate identically.
 use crate::beasts::{animate_dog, animate_hare, animate_horse, build_horse, build_rig, harness_surfs, rig_surf, DogMood, HorseAnim, HorseGfx, HorsePoints, Rig, RigSurf};
 use crate::animals::CoursePhase;
-use crate::gfx::{Mat, Mats};
+use crate::gfx::{Light, LightKind, Mat, Mats};
 use crate::jobs::{LoadView, RiderState};
 use crate::meshgen::{self, v3, Geo, Model, Parts, PropModel, V3};
 use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
@@ -45,13 +45,20 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
     if !p.lamp.is_empty() {
         s.push((p.lamp.build(), mats.lamp.clone()));
     }
-    for (id, g) in p.tex {
+    let [_, mid, _] = p.trees;
+    for (id, g) in p.tex.into_iter().chain((!mid.is_empty()).then(|| (crate::tex::T_TREES, mid))) {
         if !g.is_empty() {
             s.push((g.build(), mats.tex[id].clone()));
         }
     }
     s
 }
+
+/// Out to here a map cell's trees are drawn in full, and from here in their far form (metres
+/// from the middle of the cell's trees; a cell is 80 m across).
+const TREE_LOD: [f32; 2] = [85.0, 200.0];
+/// Width of the cross-fade between two levels.
+const TREE_FADE: f32 = 10.0;
 
 fn parts_node(scene: &mut Scene, mats: &Mats, p: Parts, shadows: bool) -> H {
     let s = parts_surfaces(mats, p);
@@ -100,6 +107,8 @@ struct CarSurf {
     rack: Option<(Mesh, V3)>,
     /// head and tail lamps as glowing discs, in the car's own frame
     lamps: Option<Mesh>,
+    /// the middle of the headlamps and of the tail lamps, in the car's own frame
+    beams: Option<(V3, V3)>,
     wheel_r: f32,
     door_open: f32,
     /// height of the roof, for what is carried on it
@@ -178,6 +187,8 @@ fn car_surf(kind: CarKind) -> CarSurf {
         }
         g.build()
     });
+    let mean = |pts: &[V3]| pts.iter().fold(V3::zeros(), |a, p| a + p) / pts.len().max(1) as f32;
+    let beams = info.filter(|n| !n.headlamps.is_empty() && !n.taillamps.is_empty()).map(|n| (mean(&n.headlamps), mean(&n.taillamps)));
     let top = |name: &str| find(name).map(|m| m.geo.v.iter().fold(0.0f32, |a, v| a.max(v.position.y)) + m.pivot.y);
     let roof = info.map(|n| n.height).or_else(|| top("body_paint")).unwrap_or(1.4);
     CarSurf {
@@ -190,6 +201,7 @@ fn car_surf(kind: CarKind) -> CarSurf {
         lights,
         rack: whole("rack"),
         lamps,
+        beams,
         wheel_r: info.map_or(0.3, |n| n.wheel_radius),
         door_open: info.map_or(1.08, |n| n.door_open),
         roof,
@@ -229,6 +241,8 @@ struct CarGfx {
 const SEAT_SINK: f32 = 0.11;
 const SEAT_SCALE: f32 = 0.9;
 const SEAT_RECLINE: f32 = 0.42;
+/// Light sources further from the camera than this (along x or z) are not passed to the client.
+const LIGHT_VIEW: f32 = 260.0;
 /// NPC drivers are drawn within this distance of the camera.
 const DRIVER_VIEW: f32 = 45.0;
 /// Cars are built in full (wheels that roll and steer, doors that open) within this distance of
@@ -837,6 +851,8 @@ pub struct Render {
     /// unit box in dark leather: reins and slip leads
     line_surf: Mesh,
     cells: HashMap<(i32, i32), H>,
+    /// the light sources of the loaded cells (street lamps, shop fronts, windows)
+    cell_lights: HashMap<(i32, i32), Vec<Light>>,
     cars: HashMap<u32, CarGfx>,
     car_surf: HashMap<CarKind, Rc<CarSurf>>,
     /// by character model: 0.. the townspeople and police (`meshgen::person_models`)
@@ -1205,6 +1221,7 @@ impl Render {
             hare_surf: rig_surf(crate::meshgen::hare_models()),
             line_surf,
             cells: HashMap::new(),
+            cell_lights: HashMap::new(),
             cars: HashMap::new(),
             car_surf: HashMap::new(),
             human_surf: HashMap::new(),
@@ -1737,18 +1754,36 @@ impl Render {
         self.time += dt;
         // map cells
         let moved = !sim.world.new_geo.is_empty() || !sim.world.dropped.is_empty();
-        for (k, parts) in std::mem::take(&mut sim.world.new_geo) {
+        for (k, mut parts) in std::mem::take(&mut sim.world.new_geo) {
             if parts.is_empty() {
                 continue;
             }
+            self.cell_lights.insert(k, std::mem::take(&mut parts.lights));
+            // a client with levels of detail gets the cell's trees three times over, each drawn
+            // over its own range of distances; the other gets the middle form with the rest
+            let trees = if self.time_of_day { std::mem::take(&mut parts.trees) } else { Default::default() };
             let h = parts_node(scene, &self.mats, parts, true);
+            let ranges = [(0.0, TREE_LOD[0]), (TREE_LOD[0], TREE_LOD[1]), (TREE_LOD[1], f32::MAX)];
+            for (g, range) in trees.into_iter().zip(ranges).filter(|(g, _)| !g.is_empty()) {
+                let c = mesh_node(scene, vec![(g.build(), self.mats.tex[crate::tex::T_TREES])], true);
+                scene.node(c).range = Some(range);
+                scene.link(c, h);
+            }
             if let Some(old) = self.cells.insert(k, h) {
                 scene.remove(old);
             }
         }
         for k in std::mem::take(&mut sim.world.dropped) {
+            self.cell_lights.remove(&k);
             if let Some(h) = self.cells.remove(&k) {
                 scene.remove(h);
+            }
+        }
+        scene.lights.clear();
+        if self.time_of_day {
+            let cam = sim.cam.pos;
+            for l in self.cell_lights.values().flatten().filter(|l| (l.pos.x - cam.x).abs() < LIGHT_VIEW && (l.pos.z - cam.z).abs() < LIGHT_VIEW) {
+                scene.lights.push(*l);
             }
         }
         self.sync_animals(scene, sim, dt);
@@ -1869,10 +1904,20 @@ impl Render {
                         }
                     }
                 }
+                if !g.lights.is_empty() && self.time_of_day && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
+                    // the roof light that is lit this instant, as a light on the street
+                    let side = if flash { 0.45 } else { -0.45 };
+                    scene.lights.push(Light { kind: LightKind::Blue, pos: frame.0 + frame.1 * v3(side, g.roof + 0.35, 0.0), dir: v3(0.0, -1.0, 0.0), color: 0x2a6bff, power: 1.0 });
+                }
                 if let Some(h) = g.lamps {
                     let lit = lamps_on && c.driver != Driver::None;
                     if scene.get(h).is_some_and(|n| n.visible != lit) {
                         scene.node(h).set_visibility(lit);
+                    }
+                    if let (true, Some((head, tail))) = (lit && near < LIGHT_VIEW, self.car_surf.get(&c.kind).and_then(|s| s.beams)) {
+                        let ahead = frame.1 * v3(0.0, -0.07, 1.0).normalize();
+                        scene.lights.push(Light { kind: LightKind::Head, pos: frame.0 + frame.1 * (head + v3(0.0, 0.0, 0.12)), dir: ahead, color: 0xfff0cc, power: if c.driver == Driver::Player { 1.3 } else { 1.0 } });
+                        scene.lights.push(Light { kind: LightKind::Tail, pos: frame.0 + frame.1 * (tail + v3(0.0, 0.0, -0.3)), dir: -ahead, color: 0xff2a1a, power: 1.0 });
                     }
                 }
                 if let Some(d) = g.driver.as_mut() {

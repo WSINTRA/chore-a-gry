@@ -4,7 +4,7 @@
 use crate::mats::{MatHandle, Mats, Paint};
 use bevy::{
     asset::RenderAssetUsages,
-    camera::primitives::Aabb,
+    camera::{primitives::Aabb, visibility::VisibilityRange},
     light::NotShadowCaster,
     mesh::Indices,
     prelude::*,
@@ -98,6 +98,11 @@ impl Mirror {
             if n.surfs.len() == 1 {
                 let (mesh, aabb) = self.mesh(&n.surfs[0].0, meshes);
                 e.insert((Mesh3d(mesh), aabb));
+                if let Some((near, far)) = n.range {
+                    // a level of detail: cross-faded with its neighbours over the last few metres
+                    let fade = 10.0f32.min(near * 0.5);
+                    e.insert(VisibilityRange { start_margin: (near - fade).max(0.0)..near, end_margin: if far < 1e9 { (far - fade)..far } else { f32::MAX..f32::MAX }, use_aabb: true });
+                }
                 match mats.get(n.surfs[0].1, materials, paints) {
                     MatHandle::Std(h) => e.insert(MeshMaterial3d(h)),
                     MatHandle::Paint(h) => e.insert(MeshMaterial3d(h)),

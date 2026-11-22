@@ -24,6 +24,7 @@ bevy = { version = "0.20", default-features = false, features = [
     "bevy_winit",
     "bevy_camera",
     "bevy_color",
+    "bevy_curve",
     "bevy_image",
     "bevy_mesh",
     "bevy_shader",
@@ -47,7 +48,7 @@ wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 # unpacks the zlib-compressed meshes; already in the tree (the PNG decoder uses it)
 miniz_oxide = "0.8"
-web-sys = { version = "0.3", features = ["Window", "Response"] }
+web-sys = { version = "0.3", features = ["Window", "Response", "Location"] }
 
 [profile.release]
 opt-level = 3
