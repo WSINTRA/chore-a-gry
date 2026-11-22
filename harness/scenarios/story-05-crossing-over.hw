@@ -1,0 +1,120 @@
+# Story scene 05-crossing-over "Crossing over": played start to finish (made by the story pipeline from story/scenes/05-crossing-over.txt; do not edit)
+story reset
+story start 05-crossing-over
+until story_scene == 05-crossing-over 10
+wait 1.5
+# stage smoke (narrate 1)
+wait 1.0
+shot 01-smoke-narration
+until story_n >= 1 60
+# stage run (go 2)
+wait 0.5
+shot 02-run-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 02-run-there
+until story_n >= 2 60
+# stage burning (cut 3)
+until story_mode == cut 10
+story seek 2.70
+wait 0.3
+story seek 2.70
+wait 0.9
+shot 03-burning-burning-01-wide-cart
+story seek 7.80
+wait 0.3
+story seek 7.80
+wait 0.9
+shot 03-burning-burning-02-medium-lad-one
+story seek 12.40
+wait 0.3
+story seek 12.40
+wait 0.9
+shot 03-burning-burning-03-close-ladjo
+story seek 16.70
+wait 0.3
+story seek 16.70
+wait 0.9
+shot 03-burning-burning-04-full-maureen
+story seek 21.20
+wait 0.3
+story seek 21.20
+wait 0.9
+shot 03-burning-burning-05-mclose-lad-two
+story seek 26.00
+wait 0.3
+story seek 26.00
+wait 0.9
+shot 03-burning-burning-06-close-ladjo
+story seek 30.40
+wait 0.3
+story seek 30.40
+wait 0.9
+shot 03-burning-burning-07-medium-ladjo-lad-one
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 3 60
+# stage fight (fight 4)
+box auto on
+box edge 4
+until box_lock == true 10
+wait 1.5
+shot 04-fight-squared-up
+until box_landed >= 3 30
+shot 04-fight-fight
+until box_kos >= 1 60
+wait 0.6
+shot 04-fight-down
+until story_n >= 4 120
+box auto off
+box edge 1
+expect dead == false
+until story_n >= 4 60
+# stage after (talk 5)
+story goto
+until story_control == true 10
+wait 0.9
+shot 05-after-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 5 60
+# stage chase (chase 6)
+spawn hatch
+wait 0.3
+mount
+until in_car == true 4
+until gang_cars >= 1 15
+wait 0.5
+shot 06-chase-chased
+story goto
+wait 1.5
+shot 06-chase-there
+until gang_cars == 0 20
+until story_n >= 6 60
+# stage safe (narrate 7)
+wait 1.0
+shot 07-safe-narration
+# the scene is done and has left its mark
+until story_done ~ 05-crossing-over 20
+wait 1.0
+shot 08-end
+expect story_flags ~ crossing.fought
+expect story_flags ~ trap.burnt
+expect story_known ~ pogger
+expect story_known ~ koramengro
+expect story_known ~ trash
+expect story_errors == 0

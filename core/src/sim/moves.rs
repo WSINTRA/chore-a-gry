@@ -288,7 +288,10 @@ impl Sim {
                 *m = Moves { stamina, ..Moves::default() };
             }
         }
-        let (sy, cy) = (self.cam.yaw.sin(), self.cam.yaw.cos());
+        // BOXING HOOK: squared up to a man, forward is towards him (not the camera's way)
+        let box_frame = self.box_frame();
+        let fy = box_frame.unwrap_or(self.cam.yaw);
+        let (sy, cy) = (fy.sin(), fy.cos());
         // forward = (sy, cy), right = (-cy, sy)
         let mut mx = sy * inp.fwd - cy * inp.strafe;
         let mut mz = cy * inp.fwd + sy * inp.strafe;
@@ -323,8 +326,20 @@ impl Sim {
                 m.held[k] = down;
             }
         }
-        let jump_now = inp.jump && !self.player.moves.jump_latch;
+        let mut jump_now = inp.jump && !self.player.moves.jump_latch;
         self.player.moves.jump_latch = inp.jump;
+        // BOXING HOOK: squared up, Space is his guard and a roll (Z, or a double tap of A or D)
+        // is a slip that way, or a duck for one straight ahead
+        if box_frame.is_some() {
+            jump_now = false;
+            if roll != 0 {
+                let kind = if roll & 1 != 0 { 1 } else if roll & 2 != 0 { 2 } else { 3 };
+                self.boxing.me.evade(kind);
+                roll = 0;
+            }
+        }
+        // (and with his hands up he moves as a fighter does: no faster than his stance allows)
+        let box_top = self.box_speed(1.0e6, inp.sprint);
 
         let p = &mut self.player;
         let m = &mut p.moves;
@@ -349,6 +364,7 @@ impl Sim {
             m.blown = false;
         }
         let top = if m.sprinting { if m.blown { BLOWN } else { SPRINT } } else { WALK } * wade;
+        let top = top.min(box_top);
         let (wx, wz) = if moving { (mx * top, mz * top) } else { (0.0, 0.0) };
 
         // the state
@@ -620,7 +636,10 @@ impl Sim {
                 }
             }
             _ => {
-                if p.aim_t > 0.0 {
+                if let Some(f) = box_frame {
+                    // BOXING HOOK: he keeps his front to the man he is fighting
+                    p.heading = lerp_angle(p.heading, f, 14.0 * dt);
+                } else if p.aim_t > 0.0 {
                     p.heading = lerp_angle(p.heading, self.cam.yaw, 18.0 * dt);
                 } else if moving {
                     p.heading = lerp_angle(p.heading, mx.atan2(mz), 12.0 * dt);

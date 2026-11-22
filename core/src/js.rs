@@ -74,6 +74,10 @@ mod imp {
         /// STORY HOOK: play a music file from `assets/music/` ("" stops the music).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn music(file: &str);
+        /// BOXING HOOK: the fight panel, Mallone's threat and ground, the stop-and-search and the
+        /// Gazette's headline, as JSON (`Sim::fight_json`, `gang_json`, `prej_json`).
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn fight(s: &str);
         /// The car radio's files (a JSON list of paths under `assets/music/`), once at start-up.
         #[wasm_bindgen(js_namespace = hw, js_name = radioList)]
         pub fn radio_list(json: &str);
@@ -132,6 +136,7 @@ mod imp {
         -1.0
     }
     pub fn music(_file: &str) {}
+    pub fn fight(_s: &str) {}
     pub fn radio_list(_json: &str) {}
     pub fn radio(_motor: f32, _near: f32) {}
 }
@@ -153,3 +158,9 @@ pub const K_CANCEL: u32 = 4096;
 pub const K_ROLL_L: u32 = 8192;
 pub const K_ROLL_R: u32 = 16384;
 pub const K_ROLL_F: u32 = 32768;
+// BOXING HOOK: the fighting keys
+pub const K_ALT: u32 = 262144;
+pub const K_LOCK: u32 = 524288;
+pub const K_SLIP: u32 = 1048576;
+pub const K_SHOVE: u32 = 2097152;
+pub const K_HOLSTER: u32 = 4194304;

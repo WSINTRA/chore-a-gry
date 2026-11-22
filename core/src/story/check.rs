@@ -142,6 +142,7 @@ impl C<'_> {
                     }
                     self.subject(sc, line, on);
                 }
+                Effect::Burn(on, _) => self.subject(sc, line, on),
                 _ => {}
             }
         }
@@ -613,7 +614,32 @@ pub fn check(story: &Story) -> Report {
                     c.placed(sc, st.line, cast);
                     mark(&mut c, m);
                 }
-                Verb::Fight { cast } => c.placed(sc, st.line, cast),
+                Verb::Fight { who } => {
+                    for (cast, style) in who {
+                        c.placed(sc, st.line, cast);
+                        if crate::boxing::Style::from_key(style).is_none() {
+                            c.err(f, st.line, format!("fight: \"{}\" is not a way of fighting (brawler, boxer, big, coward)", style));
+                        }
+                    }
+                }
+                Verb::Bout { cast, style, mark: m } => {
+                    c.placed(sc, st.line, cast);
+                    mark(&mut c, m);
+                    if crate::boxing::Style::from_key(style).is_none() {
+                        c.err(f, st.line, format!("bout: \"{}\" is not a way of fighting (brawler, boxer, big, coward)", style));
+                    }
+                }
+                Verb::Chase { mark: m, .. } => mark(&mut c, m),
+                Verb::Passenger { vehicle, driver, mark: m, dialogue } => {
+                    mark(&mut c, m);
+                    c.placed(sc, st.line, driver);
+                    if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
+                        c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
+                    }
+                    if let Some(d) = dialogue {
+                        dlg(&mut c, d, &mut used_d);
+                    }
+                }
                 Verb::Job { kind, .. } if crate::jobs::JobKind::from_key(kind).is_none() => c.err(f, st.line, format!("unknown job kind \"{}\"", kind)),
                 Verb::Goto { stage } if sc.stage_index(stage).is_none() => c.err(f, st.line, format!("goto: no stage \"{}\"", stage)),
                 _ => {}

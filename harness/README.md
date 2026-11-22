@@ -67,6 +67,10 @@ the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new
 (the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
 doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up).
+Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
+knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
+behind a pub and on the Fair Field, the bill, the count, the purse), `gang` (a lookout ringing
+ahead, Mallone's ground on the map, his lads, his fronts, his motors boxing a car in, backing off).
 
     CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
     CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_core --release graph_ -- --nocapture'
@@ -115,7 +119,7 @@ scenario file is its description.
 | Step | Meaning |
 | --- | --- |
 | `wait <s>` | wait in real seconds |
-| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`) |
+| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`); for the fists `alt` (the right mouse button: the rear hand), `q` (square up / stand down), `c` or, squared up, `z` / a double tap of A or D (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away). The fight's keys belong to the fight only while his hands are up (squared up, a punch just thrown, or somebody coming for him): then Space is the guard (no jump), Q squares up, C slips and V shoves; otherwise Shift, Space, Q, C and V are free for moving about. The mouse buttons punch whenever no gun is drawn |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
 | `fire <s>` / `click` | hold fire / one shot |
@@ -185,6 +189,12 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `cartp lane <x> <z> <heading>` | the same, onto the middle of the nearest lane going the heading's way |
 | `story start\|reset\|stop\|skip\|seek <s>\|play\|next\|choose <n>\|goto\|mount <vehicle>\|flag <f> [0]\|learn <word>\|book on\|off` | the story director (`docs/STORY_PIPELINE.md`, "Harness"): jump to a scene, skip a stage, hold a cut scene at a time, answer, go where the stage wants |
 | `carhp <n>` | set the health of the vehicle the player is in |
+| `box spar <brawler\|boxer\|big\|coward\|mixed> [n]` | put `n` men 4 m in front of the player who are after him (fists; `core/src/fight.rs`) |
+| `box venue [name]` / `box bout [style] [name]` | stand in the ring of a fair-fight venue (the Fair Field, `behind <pub>`; the nearest without a name) / and start the fight on the bill there (or with a style) |
+| `box auto on\|off` / `box edge <f>` | the player fights by himself (walks in, jab, cross, hook, body, guard up for what he sees coming) / what his punches are worth, as a factor |
+| `box lock` / `box ko` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
+| `gang threat <0-5>` / `gang known all\|<turf>` / `gang goto <beckfoot\|docks\|howe\|carr\|skip\|club>` / `gang chase <cars>` / `gang lookout` / `gang off` | Mallone's organisation (`core/src/gang.rs`): set the threat (on his ground it is his turf's), show his ground on the map, stand on a turf or in front of a front, send his motors after the player wherever he is, put a lookout 14 m in front of the player, call it all off |
+| `prej search` / `prej shop <name>` / `prej board [n]` / `prej mayhem <n>` / `prej estate <n>` / `prej flag released\|fought\|fair 0\|1` | prejudice (`core/src/prejudice.rs`): a stop and search now, stand a few steps from a shop's door, stand in front of a Gazette billboard, set the ordinary people he has hurt, his standing with the estate, what the Gazette knows |
 
 ## Snapshot fields
 
@@ -213,6 +223,23 @@ the stop it is standing at, `""` when it is not).
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
 
+Fists (`Sim::boxing_snapshot`, `core/src/fight.rs`): `fists` (no gun drawn), `box_lock` (squared up),
+`box_stance box_stamina box_guard box_daze` (his, 0..1; at 1 of daze he goes down), `box_move` (the
+punch he is throwing), `box_block`, `box_last` (what became of the last punch: `jab:clean`,
+`cross:blocked`, `hook:slipped`, `body:counter`, `you-hit`, `ko` ...), `box_foes` (men after him and
+still in it), `box_turns` (of them, those whose turn it is), `box_foe box_foe_stamina box_foe_guard
+box_foe_daze box_foe_dist box_foe_down` (the man he is squared up to: style and state), `box_kos
+box_landed box_taken`, `box_wins box_losses` (fair fights), `box_street` (seconds of street fight),
+`bout` (`gather round count won lost`, `""` for none), `bout_count`, `bout_result`, `onlookers`.
+
+Mallone (`Sim::gang_snapshot`, `core/src/gang.rs`): `gang_threat` (0-5, its own, not police heat)
+and `gang_threat_f`, `gang_turf` (whose ground he is on: `beckfoot docks howe carr`), `gang_known`,
+`gang_cars gang_car_dist gang_lads gang_lookouts gang_seen` (a lookout has him and is on the phone),
+`gang_backing` (they are letting him go), `gang_calls`, `gang_last`, `gang_front` (the front he is at).
+
+Prejudice (`Sim::prej_snapshot`, `core/src/prejudice.rs`): `search` (`approach search leave`),
+`searches search_found heat_points heat_bias`, `shop shop_mode shop_standing shop_served
+shop_refused`, `mayhem`, `gazette` (the headline on the billboards), `has_gun`.
 The moveset on foot (`core/src/sim/moves.rs`, posed by `core/src/render/moves.rs`; scenario
 `moves`): `move` (`ground crouch air land roll rollout`, `""` in a vehicle, getting in, or a
 ragdoll), `stamina` (0..1, breath for sprinting) and `blown` (ran it out: a slower sprint until a
@@ -376,6 +403,7 @@ Shared by both clients (`core/src/`):
 - `tex.rs` - procedural textures and facade atlases
 - `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`; `sim/moves.rs` - the player on foot: sprint and breath, the high jump and what he can stand on (`footing`, `world::top_under`, `world::collide_circle_at`), rolls, the fall that ends in a ragdoll; `render/moves.rs` - his body for them, over `pose_human`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
+- `boxing.rs` (a fighter's state, the moves, the styles, the poses), `fight.rs` (punches landing, the guard and slips, opponents' heads, turns in a group, street fights and the police, fair fights and their venues, the fight camera, `box` commands), `gang.rs` (Mallone's turf, lookouts, threat, lads and motors, fronts, `gang` commands), `prejudice.rs` (stop and search, shopkeepers, the heat bias, the Gazette, `prej` commands), `driven.rs` (somebody else at the wheel), `render/fightgfx.rs` (the Gazette's billboards, the ring, Mallone's boards); hooks marked `BOXING HOOK`, `GANG HOOK`, `PREJUDICE HOOK`, `DRIVEN HOOK`
 - `app.rs` - the frame loop, harness commands, snapshot, HUD and audio feeds; `js.rs` - the `window.hw` bridge
 - `story.rs`, `story/*.rs` - the story pipeline (parse, check, voice scripts, scenarios) and the director that plays `story/` scenes
 

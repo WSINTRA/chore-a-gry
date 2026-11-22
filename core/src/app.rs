@@ -410,7 +410,21 @@ impl App {
             }
             "hp" => s.player.hp = g(0, 100.0),
             "cash" => s.player.cash = g(0, 0.0) as i64,
-            "weapon" => s.player.weapon = (g(0, 0.0) as usize).min(3),
+            "weapon" => {
+                s.player.weapon = (g(0, 0.0) as usize).min(3);
+                // BOXING HOOK: the harness hands him a gun and he draws it
+                s.boxing.has_gun = true;
+                s.boxing.fists = false;
+            }
+            // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: `box ...`, `gang ...`, `prej ...` (harness/README.md)
+            "box" | "gang" | "prej" => {
+                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+                match name {
+                    "box" => s.box_command(&args),
+                    "gang" => s.gang_command(&args),
+                    _ => s.prej_command(&args),
+                }
+            }
             // jobs and progression (see jobs.rs)
             "job" => {
                 let arg = it.next().unwrap_or("");
@@ -587,7 +601,8 @@ impl App {
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             s.jobs_snapshot(),
             s.animals_snapshot(),
-            self.story.snapshot(),
+            // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: their snapshot fields ride on the story's
+            format!("{}{}{}{}", self.story.snapshot(), s.boxing_snapshot(), s.gang_snapshot(), s.prej_snapshot()),
             s.moves_snapshot(),
         );
         js::snapshot(&o);
@@ -605,8 +620,9 @@ impl App {
             s.heat.level,
             (s.heat.level > 0 && s.heat.unseen > 1.5) as u8,
             p.cash,
-            w.name,
-            p.ammo[p.weapon],
+            // (BOXING HOOK: his fists unless he has drawn a gun)
+            if s.boxing.fists { "Fists" } else { w.name },
+            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
             p.hp,
             p.armor,
             car.is_some() as u8,
@@ -619,7 +635,10 @@ impl App {
             p.heading,
         );
         for c in &s.cars {
-            if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
+            if c.gang == 1 && !c.wreck {
+                // GANG HOOK: one of Mallone's motors
+                let _ = write!(o, "g,{:.0},{:.0};", c.x, c.z);
+            } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
                 let _ = write!(o, "c,{:.0},{:.0};", c.x, c.z);
             } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
                 let _ = write!(o, "v,{:.0},{:.0};", c.x, c.z);
@@ -633,6 +652,12 @@ impl App {
         if s.heli.active {
             let _ = write!(o, "h,{:.0},{:.0};", s.heli.x, s.heli.z);
         }
+        // BOXING HOOK: the fair-fight rings near him
+        for v in crate::fight::venues() {
+            if (v.x - p.x).abs() < 400.0 && (v.z - p.z).abs() < 400.0 {
+                let _ = write!(o, "r,{:.0},{:.0};", v.x, v.z);
+            }
+        }
         for k in &s.pickups {
             if k.kind != sim::PickKind::Cash && k.tag == 0 {
                 let _ = write!(o, "p,{:.0},{:.0};", k.x, k.z);
@@ -645,6 +670,11 @@ impl App {
         js::hud(&o);
         // STORY HOOK: the Romanes words the player knows take the place of the English ones
         js::job(&self.story.swap_hud(&s.jobs_json()));
+        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the fight panel, Mallone's threat and ground,
+        // the search, the Gazette (`hw.fight` in executor-wasm/main.js)
+        let s = &mut self.sim;
+        let f = format!("{{{},{}{},\"gazette\":\"{}\"}}", s.fight_json(), s.gang_json(), s.prej_json(), crate::prejudice::HEADLINES[s.prej.headline()]);
+        js::fight(&f);
 
     }
 
@@ -693,6 +723,7 @@ impl App {
         let mut sim = Sim::new(20261);
         let saved = js::load();
         sim.load_progress(&saved);
+        sim.extra_load(&saved);
         // STORY HOOK: the story's own part of the save; a fresh game opens on the first scene
         // when the page allows it (not under the harness), a reload starts the scene it was in again
         let mut story = crate::story::Director::new(&saved);
@@ -750,6 +781,12 @@ impl App {
             fire: has(js::K_FIRE),
             use_pressed: pressed & js::K_USE != 0,
             cancel: pressed & js::K_CANCEL != 0,
+            // BOXING HOOK: the rear hand (right mouse button), square up (Q), slip (C), shove (V), holster (G)
+            alt: has(js::K_ALT),
+            lock: pressed & js::K_LOCK != 0,
+            slip: pressed & js::K_SLIP != 0,
+            shove: pressed & js::K_SHOVE != 0,
+            holster: pressed & js::K_HOLSTER != 0,
             weapon: None,
             wheel: std::mem::take(&mut self.wheel) + js::wheel(),
             mdx: std::mem::take(&mut self.mdx) + js::mdx(),
@@ -775,6 +812,10 @@ impl App {
                 self.sim.step(&sub, dt / n as f32);
                 sub.use_pressed = false;
                 sub.cancel = false;
+                sub.lock = false;
+                sub.slip = false;
+                sub.shove = false;
+                sub.holster = false;
                 sub.weapon = None;
                 sub.wheel = 0;
                 sub.mdx = 0.0;
@@ -842,6 +883,20 @@ impl App {
             self.story.voice_level = js::voice_level();
             self.story.update(&mut self.sim, dt);
         }
+        // PREJUDICE HOOK: what the story says has happened, for the Gazette and the shopkeepers;
+        // a scene that has the player is left alone by the constable
+        {
+            let (st, p) = (&self.story.st, &mut self.sim.prej);
+            p.released = st.done.contains("01-out");
+            p.fought = st.flags.contains("crossing.fought");
+            p.fair_won = st.flags.contains("fair.won");
+            p.estate = st.standing.get("estate").copied().unwrap_or(0);
+            p.hold = self.story.active();
+            if p.clock > 0.0 {
+                self.hour = (self.hour + p.clock).rem_euclid(24.0);
+                p.clock = 0.0;
+            }
+        }
         for o in std::mem::take(&mut self.story.out) {
             use crate::story::director::Out;
             match o {
@@ -879,7 +934,8 @@ impl App {
         }
         if self.sim.jobs.dirty {
             self.sim.jobs.dirty = false;
-            js::save(&format!("{};{}", self.sim.save_string(), self.story.st.save()));
+            // (BOXING HOOK, GANG HOOK: the ground he knows, his fair-fight record)
+            js::save(&format!("{};{};{}", self.sim.save_string(), self.story.st.save(), self.sim.extra_save()));
         }
         self.hud_t -= real_dt;
         if self.hud_t <= 0.0 {

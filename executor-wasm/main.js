@@ -249,6 +249,8 @@ const KEYBITS = {
   // the moves (core/src/sim/moves.rs): Z rolls, left with A held, right with D, else forward
   // (A or D tapped twice quickly rolls too, in the game). Q C V G are the boxing's, R N the radio's.
   KeyZ: 32768,
+  // the fight (core/src/fight.rs): square up, slip, shove, put a gun away; the right button is the rear hand
+  KeyQ: 524288, KeyC: 1048576, KeyV: 2097152, KeyG: 4194304,
 }
 const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
 let px = 0
@@ -265,8 +267,8 @@ addEventListener('keyup', (e) => { const b = KEYBITS[e.code]; if (b) input.keys 
 addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && input.started) setMap(!mapView.big, mapView.big ? 1.15 : 0.115) }, true)
 addEventListener('blur', () => { input.keys = 0 })
 addEventListener('mousemove', (e) => { if (input.locked) { input.mdx += e.movementX; input.mdy += e.movementY } }, true)
-addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= 64 }, true)
-addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~64 }, true)
+addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= 64; if (input.locked && e.button === 2) input.keys |= 262144 }, true)
+addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~64; if (e.button === 2) input.keys &= ~262144 }, true)
 addEventListener('wheel', (e) => { if (input.locked) input.wheel += Math.sign(e.deltaY) }, { capture: true, passive: true })
 addEventListener('contextmenu', (e) => e.preventDefault())
 document.addEventListener('pointerlockchange', () => {
@@ -440,6 +442,20 @@ function drawMap(x, z, heading, blips) {
   g.fillStyle = '#2f3238'; g.fillRect(0, 0, W, W)
   g.translate(W / 2 - x * S, W / 2 - z * S); g.scale(S, S)
   if (places.net) drawNet(g, x, z, span, S)
+  // Mallone's ground, once he knows it is (core/src/gang.rs): a red wash and a dashed edge
+  for (const [name, pts] of fightState.turfs) {
+    g.beginPath()
+    for (let i = 0; i < pts.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, pts[i], pts[i + 1])
+    g.closePath()
+    g.fillStyle = 'rgba(200,35,26,.32)'; g.fill()
+    g.setLineDash([6 / S, 4 / S]); g.strokeStyle = 'rgba(255,70,50,.95)'; g.lineWidth = 2.5 / S; g.stroke(); g.setLineDash([])
+    if (mapView.big) { let cx = 0, cz = 0; for (let i = 0; i < pts.length; i += 2) { cx += pts[i]; cz += pts[i + 1] } cx /= pts.length / 2; cz /= pts.length / 2; g.font = `bold ${12 / S}px sans-serif`; g.textAlign = 'center'; g.fillStyle = '#ff9a8a'; g.fillText(name.toUpperCase(), cx, cz) }
+  }
+  for (const [fx0, fz0, name] of fightState.fronts) {
+    g.fillStyle = '#c8231a'; g.strokeStyle = '#fff'; g.lineWidth = 1 / S
+    g.fillRect(fx0 - 3.5 / S, fz0 - 3.5 / S, 7 / S, 7 / S); g.strokeRect(fx0 - 3.5 / S, fz0 - 3.5 / S, 7 / S, 7 / S)
+    if (mapView.big || Math.hypot(fx0 - x, fz0 - z) < 140) { g.font = `bold ${11 / S}px sans-serif`; g.textAlign = 'center'; g.fillStyle = '#ffb0a0'; g.fillText(name, fx0, fz0 - 6 / S) }
+  }
   // landmarks: a dot each, and the name of any that are near (all of them on the big map)
   const label = (lx, lz, text, size) => {
     g.font = `bold ${size / S}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'
@@ -463,6 +479,10 @@ function drawMap(x, z, heading, blips) {
     const [kind, bx, bz] = b
     if (kind === 'v') { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(bx - 2 * k, bz - 2 * k, 4 * k, 4 * k); continue }
     if (kind === 'p') { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(bx, bz, 3.2 * k, 0, 7); g.fill(); continue }
+    // one of Mallone's motors: dark red, no lights
+    if (kind === 'g') { g.fillStyle = '#7a0d0a'; g.strokeStyle = '#ff8a7a'; g.lineWidth = 1 * k; g.fillRect(bx - 3.2 * k, bz - 3.2 * k, 6.4 * k, 6.4 * k); g.strokeRect(bx - 3.2 * k, bz - 3.2 * k, 6.4 * k, 6.4 * k); continue }
+    // a ring where a fair fight can be had
+    if (kind === 'r') { g.strokeStyle = '#ffd23f'; g.lineWidth = 1.6 * k; g.beginPath(); g.arc(bx, bz, 4.5 * k, 0, 7); g.stroke(); continue }
     // police: clamp to the rim so far units still show
     let dx = bx - x, dz = bz - z
     const d = Math.hypot(dx, dz)
@@ -509,7 +529,7 @@ function drawMap(x, z, heading, blips) {
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
 window.hwTest = {
-  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384 },
+  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384, alt: 262144, q: 524288, c: 1048576, v: 2097152, g: 4194304 },
   jobs() { return jobState },
   down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
   up(k) { test.keys &= ~(this.bits[k] || 0) },
@@ -603,10 +623,55 @@ window.hw = {
   voice: (take) => media.voice(take),
   voiceLevel: () => media.level(),
   music: (file) => media.music(file),
+  // the fight panel, Mallone's threat and ground, the stop and search (core/src/fight.rs, gang.rs, prejudice.rs)
+  fight: (s) => { try { drawFight(JSON.parse(s)) } catch (e) { console.error('fight json', e, s) } },
   // the car radio: the station's files once at start-up, then every frame whether he is in a motor and how near a pub door
   radioList: (json) => radio.setFiles(json),
   radio: (motor, near) => radio.frame(motor, near),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
+}
+
+// ---------------------------------------------------------------- the fight, Mallone, the constable
+// `Sim::fight_json` + `gang_json` + `prej_json`: his wind, guard and head and the man in front of
+// him while his hands are up; a fair fight's stage and count; Mallone's threat (a level of its own,
+// red, under the police heat), whose ground this is, a lookout on the phone; the ground he knows
+// and Mallone's fronts for the map; the stop and search.
+const fx = { root: $('fight'), bout: $('fbout'), me: $('fme'), foe: $('ffoe'), gang: $('gang'), search: $('search') }
+const fbars = (n) => [...n.querySelectorAll('.bar div')]
+let fightState = { turfs: [], fronts: [], threat: 0 }
+function drawFight(j) {
+  fx.root.style.display = j.on && !el.hud.classList.contains('cine') ? 'block' : 'none'
+  if (j.on) {
+    const [w, g, d] = fbars(fx.me)
+    w.style.width = (j.st * 100) + '%'; g.style.width = (j.gd * 100) + '%'; d.style.width = (j.dz * 100) + '%'
+    fx.foe.style.display = j.foe ? 'inline-grid' : 'none'
+    if (j.foe) {
+      fx.foe.firstElementChild.textContent = j.foe.down ? j.foe.name.toUpperCase() + ' (DOWN)' : j.foe.name.toUpperCase()
+      const [fw, fg, fd] = fbars(fx.foe)
+      fw.style.width = (j.foe.st * 100) + '%'; fg.style.width = (j.foe.gd * 100) + '%'; fd.style.width = (j.foe.dz * 100) + '%'
+    }
+  }
+  let bout = ''
+  if (j.bout) {
+    const b = j.bout
+    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` : b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` : b.stage === 'won' ? 'OUT. THE PURSE IS YOURS' : b.stage === 'lost' ? 'COUNTED OUT' : (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
+    if (!j.on) fx.root.style.display = 'block'
+  }
+  fx.bout.textContent = bout
+  fx.bout.style.display = bout ? 'block' : 'none'
+  // Mallone's threat
+  fightState.threat = j.threat || 0
+  fx.gang.style.display = j.threat > 0 || j.turf ? 'flex' : 'none'
+  ;[...fx.gang.querySelectorAll('i')].forEach((n, i) => n.classList.toggle('on', i < j.threat))
+  fx.gang.querySelector('em').textContent = j.seen ? 'A LOOKOUT IS ON THE PHONE' : j.backing ? 'THEY LET YOU GO' : j.turf ? j.turf.toUpperCase() + ': HIS GROUND' : ''
+  fx.gang.classList.toggle('seen', !!j.seen)
+  if (j.turfs) fightState.turfs = j.turfs
+  if (j.fronts) fightState.fronts = j.fronts
+  fightState.venue = j.venue || null
+  // stop and search
+  fx.search.style.display = j.search ? 'block' : 'none'
+  if (j.search) { fx.search.firstElementChild.textContent = j.search[0]; fx.search.lastElementChild.firstElementChild.style.width = (j.search[1] * 100) + '%' }
+  window.__hwFight = j
 }
 
 // ---------------------------------------------------------------- the story

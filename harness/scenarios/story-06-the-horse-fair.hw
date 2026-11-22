@@ -1,0 +1,128 @@
+# Story scene 06-the-horse-fair "The horse fair": played start to finish (made by the story pipeline from story/scenes/06-the-horse-fair.txt; do not edit)
+story reset
+story start 06-the-horse-fair
+until story_scene == 06-the-horse-fair 10
+wait 1.5
+# stage arrive (go 1)
+wait 0.5
+shot 01-arrive-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 01-arrive-there
+until story_n >= 1 60
+# stage seen (cut 2)
+until story_mode == cut 10
+story seek 3.00
+wait 0.3
+story seek 3.00
+wait 0.9
+shot 02-seen-seen-01-wide-mare
+story seek 8.00
+wait 0.3
+story seek 8.00
+wait 0.9
+shot 02-seen-seen-02-medium-abraham
+story seek 12.70
+wait 0.3
+story seek 12.70
+wait 0.9
+shot 02-seen-seen-03-mclose-dealer
+story seek 16.90
+wait 0.3
+story seek 16.90
+wait 0.9
+shot 02-seen-seen-04-close-ladjo
+story seek 20.30
+wait 0.3
+story seek 20.30
+wait 0.9
+shot 02-seen-seen-05-mclose-dealer
+story seek 24.50
+wait 0.3
+story seek 24.50
+wait 0.9
+shot 02-seen-seen-06-full-abraham-dealer
+story seek 28.60
+wait 0.3
+story seek 28.60
+wait 0.9
+shot 02-seen-seen-07-close-dealer
+story seek 32.40
+wait 0.3
+story seek 32.40
+wait 0.9
+shot 02-seen-seen-08-medium-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 2 60
+# stage bout (bout 3)
+until bout ~ gather 10
+wait 1.5
+shot 03-bout-ring
+box auto on
+box edge 4
+until bout == round 10
+wait 2.5
+shot 03-bout-round
+until bout == count 90
+wait 1.5
+shot 03-bout-count
+until bout_result == won 120
+wait 0.6
+shot 03-bout-won
+box auto off
+box edge 1
+until story_n >= 3 60
+# stage after (cut 4)
+until story_mode == cut 10
+story seek 2.70
+wait 0.3
+story seek 2.70
+wait 0.9
+shot 04-after-after-01-medium-dealer
+story seek 6.60
+wait 0.3
+story seek 6.60
+wait 0.9
+shot 04-after-after-02-mclose-dealer
+story seek 12.20
+wait 0.3
+story seek 12.20
+wait 0.9
+shot 04-after-after-03-full-ladjo-abraham
+story seek 18.00
+wait 0.3
+story seek 18.00
+wait 0.9
+shot 04-after-after-04-medium-ladjo-mare
+story seek 22.40
+wait 0.3
+story seek 22.40
+wait 0.9
+shot 04-after-after-05-mclose-abraham
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 4 60
+# stage home (ride 5)
+story mount mare
+until in_car == true 4
+wait 0.6
+shot 05-home-on-the-mare
+story goto
+wait 1.5
+shot 05-home-there
+# the scene is done and has left its mark
+until story_done ~ 06-the-horse-fair 20
+wait 1.0
+shot 06-end
+expect story_flags ~ fair.won
+expect story_known ~ grasni
+expect story_errors == 0

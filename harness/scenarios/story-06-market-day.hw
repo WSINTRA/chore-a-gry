@@ -1,0 +1,81 @@
+# Story scene 06-market-day "Market day": played start to finish (made by the story pipeline from story/scenes/06-market-day.txt; do not edit)
+story reset
+story start 06-market-day
+until story_scene == 06-market-day 10
+wait 1.5
+# stage offer (talk 1)
+story goto
+until story_control == true 10
+wait 0.9
+shot 01-offer-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_mode == choose 60
+wait 0.5
+shot 01-offer-choice1
+tap 1
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 1 60
+# stage ride (passenger 2)
+until in_car == true 10
+wait 2.5
+shot 02-ride-in-the-van
+until car_kmh > 15 30
+wait 2
+shot 02-ride-on-the-road
+story goto
+until in_car == false 30
+wait 1
+shot 02-ride-there
+until story_n >= 2 60
+# stage pitch (job 3)
+until job == stall 6
+wait 0.6
+shot 03-pitch-job
+job goto
+until job_stage == 1 6
+until job_stage == 2 12
+job goto
+until job_stage >= 3 12
+job goto
+until job_stage >= 4 12
+job goto
+until job_stage >= 5 12
+job goto
+until job_last == done:stall 40
+wait 0.8
+shot 03-pitch-done
+until story_n >= 3 60
+# stage paid (talk 4)
+story goto
+until story_control == true 10
+wait 0.9
+shot 04-paid-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+# the scene is done and has left its mark
+until story_done ~ 06-market-day 20
+wait 1.0
+shot 05-end
+expect story_flags ~ offer.yes
+expect story_flags ~ market.work
+expect story_known ~ bickin
+expect story_known ~ kin
+expect story_errors == 0

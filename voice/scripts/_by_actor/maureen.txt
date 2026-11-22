@@ -1,6 +1,6 @@
 VOICE: maureen (parts: Maureen)
 Made by the story pipeline. Do not edit.
-8 takes, 0 recorded.
+12 takes, 0 recorded.
 
 take     02-the-green.m1
 scene    02-the-green "The Green"
@@ -51,4 +51,32 @@ scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     Somebody chored him, then.
 file     voice/takes/02-the-green.m8.wav  (not recorded yet)
+
+take     05-crossing-over.b4
+scene    05-crossing-over "Crossing over"
+speaker  Maureen (maureen)
+line     I've got him! He's with my mare. They never got near him!
+note     shouted across The Green
+file     voice/takes/05-crossing-over.b4.wav  (not recorded yet)
+
+take     05-crossing-over.m1
+scene    05-crossing-over "Crossing over"
+speaker  Maureen (maureen)
+line     Look at the state of you. Look at the state of them.
+note     half laughing, half shaking
+file     voice/takes/05-crossing-over.m1.wav  (not recorded yet)
+
+take     05-crossing-over.m2
+scene    05-crossing-over "Crossing over"
+speaker  Maureen (maureen)
+line     Your dadus was a kóraméngro an' all. Never went looking for it either.
+romanes  dadus = DAD-us (father)
+romanes  kóraméngro = KOR-a-MENG-ro (fighter, boxer)
+file     voice/takes/05-crossing-over.m2.wav  (not recorded yet)
+
+take     05-crossing-over.m3
+scene    05-crossing-over "Crossing over"
+speaker  Maureen (maureen)
+line     They'll be back with the motors. Take them off the Garth before they come down here.
+file     voice/takes/05-crossing-over.m3.wav  (not recorded yet)
 

@@ -1,6 +1,6 @@
 VOICE: ladjo (parts: Ladjo)
 Made by the story pipeline. Do not edit.
-22 takes, 0 recorded.
+34 takes, 0 recorded.
 
 take     01-out.l1
 scene    01-out "Out"
@@ -157,4 +157,87 @@ speaker  Ladjo (ladjo)
 line     I've got time.
 note     first time he has said it and meant it
 file     voice/takes/04-the-old-man.t2.wav  (not recorded yet)
+
+take     05-crossing-over.b3
+scene    05-crossing-over "Crossing over"
+speaker  Ladjo (ladjo)
+line     Where's the gry?
+romanes  gry = GRY, to rhyme with dry (horse)
+note     not looking at the fire
+file     voice/takes/05-crossing-over.b3.wav  (not recorded yet)
+
+take     05-crossing-over.b6
+scene    05-crossing-over "Crossing over"
+speaker  Ladjo (ladjo)
+line     My dadus fought on this green. His dadus before him.
+romanes  dadus = DAD-us (father)
+note     quiet; taking his cap off
+file     voice/takes/05-crossing-over.b6.wav  (not recorded yet)
+
+take     05-crossing-over.l1
+scene    05-crossing-over "Crossing over"
+speaker  Ladjo (ladjo)
+line     They can pogger the trap. They'll not have the gry.
+romanes  pogger = POG-er (to break)
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/05-crossing-over.l1.wav  (not recorded yet)
+
+take     05-crossing-over.l2
+scene    05-crossing-over "Crossing over"
+speaker  Ladjo (ladjo)
+line     Keep the gry in with your mare.
+romanes  gry = GRY, to rhyme with dry (horse)
+note     already walking
+file     voice/takes/05-crossing-over.l2.wav  (not recorded yet)
+
+take     06-market-day.l1
+scene    06-market-day "Market day"
+speaker  Ladjo (ladjo)
+line     He makes it strong.
+file     voice/takes/06-market-day.l1.wav  (not recorded yet)
+
+take     06-market-day.l2
+scene    06-market-day "Market day"
+speaker  Ladjo (ladjo)
+line     Why?
+only     on one branch of a choice
+file     voice/takes/06-market-day.l2.wav  (not recorded yet)
+
+take     06-market-day.r2
+scene    06-market-day "Market day"
+speaker  Ladjo (ladjo)
+line     I'm used to it.
+file     voice/takes/06-market-day.r2.wav  (not recorded yet)
+
+take     06-market-day.r5
+scene    06-market-day "Market day"
+speaker  Ladjo (ladjo)
+line     Only Mallone's.
+file     voice/takes/06-market-day.r5.wav  (not recorded yet)
+
+take     06-market-day.p2
+scene    06-market-day "Market day"
+speaker  Ladjo (ladjo)
+line     The lot. Watched me count it, mind.
+file     voice/takes/06-market-day.p2.wav  (not recorded yet)
+
+take     06-the-horse-fair.f3
+scene    06-the-horse-fair "The horse fair"
+speaker  Ladjo (ladjo)
+line     Lads off Beckfoot never owned a horse in their lives.
+file     voice/takes/06-the-horse-fair.f3.wav  (not recorded yet)
+
+take     06-the-horse-fair.f7
+scene    06-the-horse-fair "The horse fair"
+speaker  Ladjo (ladjo)
+line     For the mare.
+file     voice/takes/06-the-horse-fair.f7.wav  (not recorded yet)
+
+take     06-the-horse-fair.a4
+scene    06-the-horse-fair "The horse fair"
+speaker  Ladjo (ladjo)
+line     Come here, girl. Come on, my grasni.
+romanes  grasni = GRASS-nee (mare)
+note     to the mare; nothing guarded about it
+file     voice/takes/06-the-horse-fair.a4.wav  (not recorded yet)
 

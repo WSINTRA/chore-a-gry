@@ -1,0 +1,622 @@
+//! Bare-knuckle boxing, the part that is not the simulation: what a fighter is (stance, guard,
+//! stamina, how dazed he is, the punch he is throwing), the moves and what each costs and does,
+//! the styles of the men he meets, and the poses that drive the game's one skeleton from that
+//! state (`pose`: hand targets, lean, twist, crouch, a bladed stance; `render::pose_human` takes
+//! them through a few marked hooks). The fighting itself (who hits whom, opponents' heads, fair
+//! fights, the fight camera) is `fight.rs`.
+//!
+//! Fists never kill: a punch adds to a man's `daze` and never touches his health. A man whose
+//! daze reaches 1 goes down (the ragdoll), stays down a while, and gets up later.
+use crate::meshgen::{v3, V3};
+use std::f32::consts::PI;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Move {
+    /// The lead (left) hand, straight and quick.
+    Jab,
+    /// The rear hand, straight, with the shoulder behind it.
+    Cross,
+    /// The lead hand round the side of a guard.
+    Hook,
+    /// The rear hand under a high guard, to the ribs.
+    Body,
+    /// Both hands: makes room, breaks a rhythm.
+    Shove,
+}
+
+pub struct MoveSpec {
+    pub name: &'static str,
+    /// Seconds from starting it to the moment it lands, and until the hand is back.
+    pub hit: f32,
+    pub total: f32,
+    /// How far off (middle to middle) it still lands, metres.
+    pub reach: f32,
+    /// What it adds to the other man's daze when it lands clean.
+    pub daze: f32,
+    /// What it takes out of the man who throws it.
+    pub stamina: f32,
+    /// What it takes off a guard that blocks it.
+    pub guard: f32,
+    /// To the head (a guard stops it, a duck goes under it) or to the body.
+    pub high: bool,
+}
+
+impl Move {
+    pub fn spec(self) -> MoveSpec {
+        match self {
+            Move::Jab => MoveSpec { name: "jab", hit: 0.15, total: 0.38, reach: 1.32, daze: 0.07, stamina: 0.045, guard: 0.12, high: true },
+            Move::Cross => MoveSpec { name: "cross", hit: 0.24, total: 0.60, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
+            Move::Hook => MoveSpec { name: "hook", hit: 0.30, total: 0.72, reach: 1.14, daze: 0.21, stamina: 0.13, guard: 0.34, high: true },
+            Move::Body => MoveSpec { name: "body", hit: 0.26, total: 0.62, reach: 1.2, daze: 0.10, stamina: 0.09, guard: 0.0, high: false },
+            Move::Shove => MoveSpec { name: "shove", hit: 0.18, total: 0.50, reach: 1.25, daze: 0.0, stamina: 0.06, guard: 0.10, high: false },
+        }
+    }
+}
+
+/// How a man fights.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Style {
+    /// Comes forward swinging hooks and crosses, takes one to give one, tires quickly.
+    Brawler,
+    /// Jabs from range, slips, counters, goes to the body when the guard is high.
+    Boxer,
+    /// Slow, heavy, hard to hurt, shoves and leans on you.
+    BigLad,
+    /// Wants no part of it once he has been hit: backs off, covers up, runs.
+    Coward,
+    /// Somebody who was never in the fight: an ordinary person the player has hit.
+    Bystander,
+    /// The player: his people are fighters and he has had to be one.
+    Ladjo,
+}
+
+pub struct StyleSpec {
+    pub name: &'static str,
+    /// Walking speed in his stance, m/s.
+    pub speed: f32,
+    /// Seconds between decisions (his reactions).
+    pub think: f32,
+    /// How far off he likes to stand.
+    pub range: f32,
+    /// What a punch does to him, as a factor (the big lad takes them well).
+    pub hurt: f32,
+    /// What his punches do, and how long they take, as factors.
+    pub power: f32,
+    pub pace: f32,
+    /// What a punch costs him, as a factor (the brawler burns himself out).
+    pub cost: f32,
+    /// Chance he slips, or failing that blocks, a punch he sees coming.
+    pub slip: f32,
+    pub block: f32,
+    /// Knockdowns he gets up from in a fair fight before he stays down.
+    pub ups: u8,
+    /// The townsperson model he is (`render::ped_model`).
+    pub look: u32,
+}
+
+impl Style {
+    pub fn spec(self) -> StyleSpec {
+        match self {
+            Style::Brawler => StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: 8 },
+            Style::Boxer => StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: 3 },
+            Style::BigLad => StyleSpec { name: "big lad", speed: 1.7, think: 0.45, range: 1.05, hurt: 0.55, power: 1.45, pace: 1.28, cost: 1.1, slip: 0.0, block: 0.5, ups: 2, look: 77 },
+            Style::Coward => StyleSpec { name: "coward", speed: 2.6, think: 0.3, range: 1.5, hurt: 1.3, power: 0.8, pace: 1.0, cost: 1.0, slip: 0.1, block: 0.6, ups: 0, look: 0 },
+            Style::Ladjo => StyleSpec { name: "ladjo", speed: 2.5, think: 0.2, range: 1.15, hurt: 0.8, power: 1.1, pace: 0.95, cost: 0.9, slip: 0.3, block: 0.4, ups: 2, look: 0 },
+            Style::Bystander => StyleSpec { name: "bystander", speed: 2.0, think: 0.5, range: 2.0, hurt: 1.6, power: 0.6, pace: 1.1, cost: 1.0, slip: 0.0, block: 0.2, ups: 0, look: 0 },
+        }
+    }
+    pub fn from_key(s: &str) -> Option<Style> {
+        Some(match s {
+            "brawler" => Style::Brawler,
+            "boxer" => Style::Boxer,
+            "big" | "biglad" | "big-lad" => Style::BigLad,
+            "coward" => Style::Coward,
+            "bystander" => Style::Bystander,
+            _ => return None,
+        })
+    }
+}
+
+/// How long a slip or a duck lasts, and the part of it in which a punch misses.
+pub const SLIP: f32 = 0.44;
+pub const SLIP_SAFE: (f32, f32) = (0.04, 0.36);
+/// How long a hit shows in the body.
+pub const REACT: f32 = 0.42;
+/// How long getting up off the floor shows.
+pub const RISE: f32 = 0.9;
+/// Below this a man is tired: his punches are slower and softer, his hands drop.
+pub const TIRED: f32 = 0.22;
+
+/// A man's fighting state. The player has one always (`fight::Boxing::me`); anybody else gets
+/// one when he squares up or is hit (`sim::Human::fight`).
+#[derive(Clone, Debug)]
+pub struct Fighter {
+    pub style: Style,
+    /// He is fighting the player.
+    pub hostile: bool,
+    /// One of Mallone's (`gang.rs`).
+    pub gang: bool,
+    /// The name he goes by, if he has one (a lieutenant, a man on the fair's bill).
+    pub name: &'static str,
+    /// Hands up, 0..1 (eased).
+    pub stance: f32,
+    pub up: bool,
+    /// What his guard has left, 0..1: blocking a punch costs some, and at nothing it breaks.
+    pub guard: f32,
+    pub stamina: f32,
+    /// How near he is to going down, 0..1.
+    pub daze: f32,
+    /// The punch he is throwing, how far into it, whether it has had its moment.
+    pub mv: Option<Move>,
+    pub mv_t: f32,
+    pub mv_done: bool,
+    /// How much slower this punch is than the book (tired, or a slow man).
+    pub mv_slow: f32,
+    /// Asked for while the last was still on its way back.
+    pub queue: Option<Move>,
+    /// Guard held tight.
+    pub block: bool,
+    /// 0 none, 1 slipping to his left, 2 to his right, 3 ducking; and how far into it.
+    pub slip: u8,
+    pub slip_t: f32,
+    /// Seconds he cannot act: rocked, or his guard broken.
+    pub stagger: f32,
+    pub broken: f32,
+    /// A hit showing in his body: seconds left, which side it came from (-1 his right, 1 his
+    /// left, 0 straight on), and whether it was to the body.
+    pub react: f32,
+    pub react_side: f32,
+    pub react_body: bool,
+    /// He has just missed: open to a counter for this long.
+    pub whiff: f32,
+    pub downs: u8,
+    /// He has had enough and will not fight on.
+    pub out: bool,
+    /// Walking away from it (the police, the edge of the gang's ground).
+    pub leave: bool,
+    /// Getting up: seconds left of it.
+    pub rise: f32,
+    pub since_hit: f32,
+    // --- an opponent's head ---
+    pub think: f32,
+    /// It is his turn to come in (`fight.rs` hands the turns round).
+    pub token: bool,
+    pub turn_t: f32,
+    /// Where he stands in the circle round the player, and which way he drifts.
+    pub angle: f32,
+    pub drift: f32,
+    /// Backing off to get his wind.
+    pub resting: bool,
+    pub strafe: f32,
+    pub strafe_t: f32,
+    /// What he has seen the player do lately: hold a guard up, slip.
+    pub saw_block: f32,
+    pub saw_slip: f32,
+    /// The next punch of a combination.
+    pub follow: Option<Move>,
+    /// One of the two men of a fair fight.
+    pub bout: bool,
+    pub calm: f32,
+    /// Guard held up for this long (an opponent who saw a punch coming).
+    pub block_t: f32,
+    /// His turn: how long it lasts, and how long before he may have another.
+    pub turn_len: f32,
+    pub turn_cd: f32,
+    /// He has taken his place in the circle.
+    pub placed: bool,
+    /// On the floor last step (so that getting up is noticed).
+    pub was_down: bool,
+}
+
+impl Fighter {
+    pub fn new(style: Style) -> Fighter {
+        Fighter {
+            style,
+            hostile: false,
+            gang: false,
+            name: "",
+            stance: 0.0,
+            up: false,
+            guard: 1.0,
+            stamina: 1.0,
+            daze: 0.0,
+            mv: None,
+            mv_t: 0.0,
+            mv_done: false,
+            mv_slow: 1.0,
+            queue: None,
+            block: false,
+            slip: 0,
+            slip_t: 0.0,
+            stagger: 0.0,
+            broken: 0.0,
+            react: 0.0,
+            react_side: 0.0,
+            react_body: false,
+            whiff: 0.0,
+            downs: 0,
+            out: false,
+            leave: false,
+            rise: 0.0,
+            since_hit: 9.0,
+            think: 0.0,
+            token: false,
+            turn_t: 0.0,
+            angle: 0.0,
+            drift: 0.2,
+            resting: false,
+            strafe: 1.0,
+            strafe_t: 0.0,
+            saw_block: 0.0,
+            saw_slip: 0.0,
+            follow: None,
+            bout: false,
+            calm: 0.0,
+            block_t: 0.0,
+            turn_len: 5.0,
+            turn_cd: 0.0,
+            placed: false,
+            was_down: false,
+        }
+    }
+
+    pub fn hostile(style: Style) -> Fighter {
+        Fighter { hostile: true, up: true, ..Fighter::new(style) }
+    }
+
+    pub fn tired(&self) -> bool {
+        self.stamina < TIRED
+    }
+
+    /// Can he start something (a punch, a slip)?
+    pub fn free(&self) -> bool {
+        self.mv.is_none() && self.stagger <= 0.0 && self.rise <= 0.0 && self.slip == 0 && self.whiff <= 0.0
+    }
+
+    /// In the part of a slip or duck where a punch goes by.
+    pub fn slipping(&self) -> bool {
+        self.slip != 0 && self.slip_t >= SLIP_SAFE.0 && self.slip_t <= SLIP_SAFE.1
+    }
+
+    /// Starts a punch if he can and has the wind for it. A tired man's punch is slower.
+    pub fn throw(&mut self, mv: Move) -> bool {
+        let sp = mv.spec();
+        let st = self.style.spec();
+        if !self.free() || self.stamina < sp.stamina * st.cost * 0.5 {
+            return false;
+        }
+        self.stamina = (self.stamina - sp.stamina * st.cost).max(0.0);
+        self.mv = Some(mv);
+        self.mv_t = 0.0;
+        self.mv_done = false;
+        self.mv_slow = st.pace * if self.tired() { 1.4 } else { 1.0 };
+        self.block = false;
+        self.up = true;
+        true
+    }
+
+    /// Starts a slip (1 left, 2 right) or a duck (3).
+    pub fn evade(&mut self, kind: u8) -> bool {
+        if !self.free() || self.stamina < 0.03 {
+            return false;
+        }
+        self.stamina = (self.stamina - 0.035).max(0.0);
+        self.slip = kind;
+        self.slip_t = 0.0;
+        self.up = true;
+        true
+    }
+
+    /// What his punches are worth just now, as a factor.
+    pub fn power(&self) -> f32 {
+        self.style.spec().power * if self.tired() { 0.6 } else { 1.0 }
+    }
+
+    /// One step of the clocks every fighter runs on: the punch moves on, the slip ends, wind
+    /// and guard come back, the daze clears slowly. Returns the punch whose moment has come.
+    pub fn tick(&mut self, dt: f32) -> Option<Move> {
+        let mut land = None;
+        if let Some(mv) = self.mv {
+            let sp = mv.spec();
+            self.mv_t += dt / self.mv_slow;
+            if !self.mv_done && self.mv_t >= sp.hit {
+                self.mv_done = true;
+                land = Some(mv);
+            }
+            if self.mv_t >= sp.total {
+                self.mv = None;
+            }
+        }
+        if self.slip != 0 {
+            self.slip_t += dt;
+            if self.slip_t >= SLIP {
+                self.slip = 0;
+            }
+        }
+        self.stagger = (self.stagger - dt).max(0.0);
+        self.broken = (self.broken - dt).max(0.0);
+        self.react = (self.react - dt).max(0.0);
+        self.whiff = (self.whiff - dt).max(0.0);
+        self.rise = (self.rise - dt).max(0.0);
+        self.saw_block = (self.saw_block - dt).max(0.0);
+        self.saw_slip = (self.saw_slip - dt).max(0.0);
+        self.since_hit += dt;
+        // wind comes back when he is not throwing; quicker with the hands down and out of it
+        if self.mv.is_none() {
+            let rate = if self.block { 0.05 } else if self.up { 0.085 } else { 0.16 };
+            self.stamina = (self.stamina + rate * dt).min(1.0);
+        }
+        if self.broken <= 0.0 && !self.block {
+            self.guard = (self.guard + 0.16 * dt).min(1.0);
+        } else if self.broken <= 0.0 {
+            self.guard = (self.guard + 0.04 * dt).min(1.0);
+        }
+        // a clear head takes a while: nothing for two seconds after a punch, then slowly
+        if self.since_hit > 2.0 {
+            self.daze = (self.daze - 0.035 * dt).max(0.0);
+        }
+        let want = if self.up { 1.0 } else { 0.0 };
+        self.stance += (want - self.stance) * (dt * 9.0).min(1.0);
+        land
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Poses
+// ---------------------------------------------------------------------------------------------
+
+/// What a fighter's state asks of the skeleton this frame. Hand targets are in the figure's own
+/// space (feet at the origin, +x his left, +z ahead), as `render::Gait::hands`.
+#[derive(Clone, Copy, Debug)]
+pub struct BoxPose {
+    pub hands: [V3; 2],
+    pub w: [f32; 2],
+    /// Chest forward (radians), turned (positive: left shoulder back), leaned to his left.
+    pub lean: f32,
+    pub twist: f32,
+    pub side: f32,
+    /// Knees bent to drop the body, roughly metres.
+    pub crouch: f32,
+    /// Feet apart, the left leading, 0..1.
+    pub stance: f32,
+    /// Head turned (left positive) and tipped (up positive) on top of where he looks.
+    pub head: (f32, f32),
+}
+
+fn smooth(x: f32) -> f32 {
+    let t = x.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix(a: V3, b: V3, t: f32) -> V3 {
+    a + (b - a) * t
+}
+
+/// The pose of a fighter, or None when his hands are down and nothing is happening to him.
+/// `t` is a clock for the small movements of a man on his toes.
+pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
+    let s = f.stance;
+    if s < 0.02 && f.react <= 0.0 && f.rise <= 0.0 && f.stagger <= 0.0 {
+        return None;
+    }
+    // the guard: orthodox, the left hand leading and a little lower, the right by the chin;
+    // a tired man's hands drop and he breathes with his whole body
+    let tired = (1.0 - f.stamina / (TIRED * 2.0)).clamp(0.0, 1.0);
+    let bob = 0.012 * (t * 5.2).sin() + tired * 0.02 * (t * 3.1).sin();
+    let drop = 0.13 * tired;
+    let mut l = v3(0.13, 1.34 - drop + bob, 0.40);
+    let mut r = v3(-0.11, 1.41 - drop - bob * 0.5, 0.24);
+    let (mut lean, mut twist, mut side, mut crouch) = (0.07 + 0.06 * tired, -0.26, 0.0, 0.035 + 0.02 * tired);
+    let mut head = (0.2, -0.04);
+    let mut w = [1.0f32, 1.0];
+    if f.block {
+        // tight: both fists at the brow, elbows in, chin down
+        l = v3(0.075, 1.50, 0.25);
+        r = v3(-0.075, 1.50, 0.23);
+        lean += 0.07;
+        crouch += 0.03;
+        head.1 -= 0.14;
+    }
+    if let Some(mv) = f.mv {
+        let sp = mv.spec();
+        // a short draw back, the hand goes out fast, and comes back slower
+        let ext = if f.mv_t < sp.hit { smooth((f.mv_t / sp.hit - 0.2) / 0.8) } else { 1.0 - smooth((f.mv_t - sp.hit) / (sp.total - sp.hit)) };
+        let pre = if f.mv_t < sp.hit { (f.mv_t / sp.hit * PI).sin() * (1.0 - ext) } else { 0.0 };
+        match mv {
+            Move::Jab => {
+                l = mix(l, v3(0.03, 1.46, 0.98), ext) + v3(0.0, 0.0, -0.05) * pre;
+                twist -= 0.26 * ext;
+                lean += 0.05 * ext;
+            }
+            Move::Cross => {
+                r = mix(r, v3(0.0, 1.45, 1.02), ext) + v3(-0.03, 0.0, -0.08) * pre;
+                l = mix(l, v3(0.1, 1.45, 0.24), ext);
+                twist += 0.62 * ext - 0.1 * pre;
+                lean += 0.14 * ext;
+            }
+            Move::Hook => {
+                // out to the side with the elbow up, then round and through
+                let wind = v3(0.44, 1.42, 0.30);
+                let end = v3(-0.12, 1.46, 0.62);
+                l = if ext < 0.5 { mix(l, wind, smooth(ext * 2.0).max(pre)) } else { mix(wind, end, smooth(ext * 2.0 - 1.0)) };
+                twist += 0.22 * pre - 0.55 * ext;
+                lean += 0.05 * ext;
+                side -= 0.08 * ext;
+            }
+            Move::Body => {
+                r = mix(r, v3(-0.02, 1.02, 0.92), ext) + v3(-0.04, -0.05, -0.08) * pre;
+                l = mix(l, v3(0.1, 1.46, 0.26), ext);
+                crouch += 0.17 * ext.max(pre);
+                lean += 0.26 * ext;
+                twist += 0.45 * ext;
+            }
+            Move::Shove => {
+                l = mix(l, v3(0.15, 1.30, 0.84), ext) + v3(0.0, 0.0, -0.08) * pre;
+                r = mix(r, v3(-0.15, 1.30, 0.84), ext) + v3(0.0, 0.0, -0.08) * pre;
+                twist += 0.26 * ext;
+                lean += 0.2 * ext - 0.06 * pre;
+            }
+        }
+    }
+    if f.slip != 0 {
+        let k = (f.slip_t / SLIP * PI).sin().max(0.0);
+        match f.slip {
+            1 => {
+                side += 0.36 * k;
+                twist -= 0.18 * k;
+                crouch += 0.05 * k;
+            }
+            2 => {
+                side -= 0.36 * k;
+                twist += 0.18 * k;
+                crouch += 0.05 * k;
+            }
+            _ => {
+                crouch += 0.3 * k;
+                lean += 0.36 * k;
+                head.1 += 0.2 * k;
+            }
+        }
+    }
+    if f.broken > 0.0 {
+        // the guard knocked apart
+        let k = smooth(f.broken / 0.5);
+        l = mix(l, v3(0.44, 1.2, 0.2), k);
+        r = mix(r, v3(-0.44, 1.16, 0.18), k);
+    }
+    if f.stagger > 0.0 {
+        let k = smooth(f.stagger / 0.4);
+        lean += 0.1 * (t * 9.0).sin() * k - 0.05 * k;
+        side += 0.13 * (t * 6.3).sin() * k;
+        crouch += 0.06 * k;
+        l.y -= 0.14 * k;
+        r.y -= 0.14 * k;
+        head.1 -= 0.12 * k;
+    }
+    if f.react > 0.0 {
+        let e = (f.react / REACT).powf(1.6);
+        if f.react_body {
+            // folds over it, the hands come down to cover
+            lean += 0.4 * e;
+            crouch += 0.09 * e;
+            l.y -= 0.22 * e;
+            r.y -= 0.26 * e;
+            head.1 -= 0.3 * e;
+        } else {
+            // the head goes with the punch, the shoulders after it
+            head.0 -= f.react_side * 0.7 * e;
+            head.1 += 0.42 * e * (1.0 - f.react_side.abs() * 0.5);
+            lean -= 0.17 * e;
+            twist -= f.react_side * 0.34 * e;
+            side -= f.react_side * 0.12 * e;
+        }
+    }
+    let mut stance = s;
+    if f.rise > 0.0 {
+        // off the floor: up from a crouch, hands to the knees first
+        let k = smooth(f.rise / RISE);
+        crouch += 0.42 * k;
+        lean += 0.62 * k;
+        l = mix(l, v3(0.18, 0.78, 0.3), k);
+        r = mix(r, v3(-0.18, 0.78, 0.3), k);
+        w = [w[0].max(k), w[1].max(k)];
+        stance = stance.max(k * 0.6);
+        head.1 -= 0.3 * k;
+    }
+    let live = s.max(if f.react > 0.0 || f.stagger > 0.0 { 0.55 } else { 0.0 });
+    let k = live.max(smooth(f.rise / RISE));
+    w = [w[0] * k, w[1] * k];
+    Some(BoxPose { hands: [l, r], w, lean: lean * k, twist: twist * k, side: side * k, crouch: crouch * k, stance, head: (head.0 * k, head.1 * k) })
+}
+
+/// A lookout with a phone to his ear (`gang.rs`): the right hand up by the head, the other in
+/// a pocket, turned a little away.
+pub fn phone_pose(t: f32) -> BoxPose {
+    let nod = 0.02 * (t * 2.3).sin();
+    BoxPose { hands: [v3(0.2, 0.86, 0.06), v3(-0.19, 1.58 + nod, 0.08)], w: [0.8, 1.0], lean: 0.03, twist: 0.12, side: 0.0, crouch: 0.0, stance: 0.0, head: (-0.25, -0.05) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_punch_has_its_moment_once_and_costs_wind() {
+        let mut f = Fighter::hostile(Style::Boxer);
+        assert!(f.throw(Move::Cross));
+        assert!(f.stamina < 1.0);
+        let mut landed = 0;
+        for _ in 0..120 {
+            if f.tick(1.0 / 60.0).is_some() {
+                landed += 1;
+            }
+        }
+        assert_eq!(landed, 1);
+        assert!(f.mv.is_none(), "the hand comes back");
+    }
+
+    #[test]
+    fn a_man_who_keeps_punching_tires_and_gets_his_wind_back_resting() {
+        let mut f = Fighter::hostile(Style::Brawler);
+        let mut thrown = 0;
+        for _ in 0..(60 * 30) {
+            if f.throw(Move::Hook) {
+                thrown += 1;
+            }
+            f.tick(1.0 / 60.0);
+        }
+        assert!(thrown > 4, "he threw {thrown}");
+        assert!(f.tired(), "thirty seconds of hooks leaves him with {} of his wind", f.stamina);
+        // tired: slower
+        f.mv = None;
+        f.whiff = 0.0;
+        f.stamina = TIRED * 0.9;
+        assert!(f.throw(Move::Jab) && f.mv_slow > 1.3);
+        f.mv = None;
+        f.up = false;
+        for _ in 0..(60 * 8) {
+            f.tick(1.0 / 60.0);
+        }
+        assert!(f.stamina > 0.9, "eight seconds with his hands down: {}", f.stamina);
+    }
+
+    #[test]
+    fn every_state_poses_within_an_arms_reach_and_without_nonsense() {
+        let mut states = vec![];
+        for mv in [Move::Jab, Move::Cross, Move::Hook, Move::Body, Move::Shove] {
+            let mut f = Fighter::hostile(Style::Boxer);
+            f.stance = 1.0;
+            f.throw(mv);
+            for k in 0..12 {
+                let mut g = f.clone();
+                g.mv_t = mv.spec().total * k as f32 / 12.0;
+                states.push(g);
+            }
+        }
+        for slip in 1..=3 {
+            let mut f = Fighter::hostile(Style::Boxer);
+            f.stance = 1.0;
+            f.slip = slip;
+            f.slip_t = SLIP * 0.5;
+            states.push(f);
+        }
+        let mut f = Fighter::hostile(Style::Boxer);
+        f.stance = 1.0;
+        f.react = REACT;
+        f.react_side = 1.0;
+        states.push(f.clone());
+        f.react_body = true;
+        f.stagger = 0.5;
+        f.broken = 0.5;
+        f.rise = RISE;
+        states.push(f);
+        for f in &states {
+            let p = pose(f, 1.3).expect("a fighter with his hands up has a pose");
+            for h in p.hands {
+                assert!(h.x.is_finite() && h.y > 0.5 && h.y < 1.8 && h.z > -0.2 && h.z < 1.2, "hand at {h:?} in {f:?}");
+            }
+            assert!(p.lean.abs() < 1.2 && p.twist.abs() < 1.2 && p.side.abs() < 0.6 && (0.0..0.8).contains(&p.crouch));
+        }
+        assert!(pose(&Fighter::new(Style::Boxer), 0.0).is_none(), "hands down, nothing happening: no pose");
+    }
+}

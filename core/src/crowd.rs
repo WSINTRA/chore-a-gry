@@ -591,6 +591,9 @@ mod tests {
         s.player.x = cx;
         s.player.z = cz - 6.0;
         let fire = Input { fire: true, ..Default::default() };
+        // (BOXING HOOK: a gun drawn, not his fists)
+        s.boxing.has_gun = true;
+        s.boxing.fists = false;
         for _ in 0..20 {
             s.step(&fire, 1.0 / 30.0);
         }

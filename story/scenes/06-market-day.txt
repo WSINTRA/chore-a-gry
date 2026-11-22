@@ -1,0 +1,72 @@
+# Beat 6, "Tests, allies, enemies" (docs/STORY.md section 4): the first of its missions. Abraham's
+# daughter, Sophi, gets him a day's work on the market: she drives (`passenger`: her van, her
+# wheel), he sells, the stallholders watch him, and he is paid. Sophi is an ally before she is
+# anything else: sharp, practical, passing as gorjer when she has to and tired of it.
+# Words: bickin, kin (and dadus, from her).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene 06-market-day
+title "Market day"
+act 2
+beat 6
+draft
+needs 05-crossing-over
+time 8.0
+start pave
+
+place shops  "Whinney Garth Shops"
+place market "Skelby Market Place"
+
+mark pave    shops front   3    1.5
+mark van     shops front -13   -6.5
+mark vanside shops front -11   -4.4
+# the road in front of the market place, where she pulls in
+mark drop    market front  0   -5
+
+vehicle van van at van face bearing 90 colour 4
+cast sophi at vanside face pave gesture fold face wary
+
+# ------------------------------------------------------------------ stages
+
+stage offer talk sophi offer
+  text "Sophi, by her van at the shops"
+
+stage ride passenger van sophi drop ride
+  text "Sophi drives you down to the market"
+
+stage pitch job stall 1
+  text "A day on the pitch: {bickin|selling} for a man with a bad back"
+
+stage paid talk sophi paid
+  text "Sophi, at the market"
+
+done flag market.work; standing estate 1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue offer
+  say s1 sophi "You'll be Ladjo. My {dadus} says you've been up the allotments drinking all his tea." note "dry; she has decided to like him and not to show it" face amused
+  say l1 ladjo "He makes it strong."
+  say s2 sophi "There's a pitch going on the market. The bloke's put his back out. Pans and tea towels."
+  say s3 sophi "{bickin}. Selling. You'll hate it. It pays." gesture shrug then learn bickin
+  choose ans
+    option yes "Get in the van"
+    option ask "Ask why she is doing this"
+  say l2 ladjo "Why?" if offer.ask
+  say s4 sophi "Because he asked me to. And because nobody else on that market will give you the time of day." if offer.ask
+  say s5 sophi "Get in, then. I'm not waiting." gesture point
+
+dialogue ride
+  say r1 sophi "They'll watch you, the other stallholders. Let them." note "eyes on the road"
+  say r2 ladjo "I'm used to it."
+  say r3 sophi "I know. I pass, mostly. You don't. That's the whole difference."
+  say r4 sophi "And don't thump anybody. {dadus} says you thump people." note "a sideways look"
+  say r5 ladjo "Only Mallone's."
+  say r6 sophi "That's what worries him."
+
+dialogue paid
+  say p1 sophi "Well? Did he pay you?"
+  say p2 ladjo "The lot. Watched me count it, mind."
+  say p3 sophi "That's how you know it's been a good day." note "the first real smile" face warm
+  say p4 sophi "Go and {kin} yourself something hot. I'll tell {dadus} you behaved." then learn kin

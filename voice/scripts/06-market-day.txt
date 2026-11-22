@@ -1,0 +1,101 @@
+VOICE SCRIPT: 06-market-day "Market day" (act 2, beat 6)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/06-market-day.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+17 takes, 0 recorded.
+
+take     06-market-day.s1
+speaker  Sophi (sophi)
+line     You'll be Ladjo. My dadus says you've been up the allotments drinking all his tea.
+romanes  dadus = DAD-us (father)
+note     dry; she has decided to like him and not to show it
+file     voice/takes/06-market-day.s1.wav  (not recorded yet)
+
+take     06-market-day.l1
+speaker  Ladjo (ladjo)
+line     He makes it strong.
+file     voice/takes/06-market-day.l1.wav  (not recorded yet)
+
+take     06-market-day.s2
+speaker  Sophi (sophi)
+line     There's a pitch going on the market. The bloke's put his back out. Pans and tea towels.
+file     voice/takes/06-market-day.s2.wav  (not recorded yet)
+
+take     06-market-day.s3
+speaker  Sophi (sophi)
+line     bickin. Selling. You'll hate it. It pays.
+romanes  bickin = BIK-in (selling)
+file     voice/takes/06-market-day.s3.wav  (not recorded yet)
+
+take     06-market-day.l2
+speaker  Ladjo (ladjo)
+line     Why?
+only     on one branch of a choice
+file     voice/takes/06-market-day.l2.wav  (not recorded yet)
+
+take     06-market-day.s4
+speaker  Sophi (sophi)
+line     Because he asked me to. And because nobody else on that market will give you the time of day.
+only     on one branch of a choice
+file     voice/takes/06-market-day.s4.wav  (not recorded yet)
+
+take     06-market-day.s5
+speaker  Sophi (sophi)
+line     Get in, then. I'm not waiting.
+file     voice/takes/06-market-day.s5.wav  (not recorded yet)
+
+take     06-market-day.r1
+speaker  Sophi (sophi)
+line     They'll watch you, the other stallholders. Let them.
+note     eyes on the road
+file     voice/takes/06-market-day.r1.wav  (not recorded yet)
+
+take     06-market-day.r2
+speaker  Ladjo (ladjo)
+line     I'm used to it.
+file     voice/takes/06-market-day.r2.wav  (not recorded yet)
+
+take     06-market-day.r3
+speaker  Sophi (sophi)
+line     I know. I pass, mostly. You don't. That's the whole difference.
+file     voice/takes/06-market-day.r3.wav  (not recorded yet)
+
+take     06-market-day.r4
+speaker  Sophi (sophi)
+line     And don't thump anybody. dadus says you thump people.
+romanes  dadus = DAD-us (father)
+note     a sideways look
+file     voice/takes/06-market-day.r4.wav  (not recorded yet)
+
+take     06-market-day.r5
+speaker  Ladjo (ladjo)
+line     Only Mallone's.
+file     voice/takes/06-market-day.r5.wav  (not recorded yet)
+
+take     06-market-day.r6
+speaker  Sophi (sophi)
+line     That's what worries him.
+file     voice/takes/06-market-day.r6.wav  (not recorded yet)
+
+take     06-market-day.p1
+speaker  Sophi (sophi)
+line     Well? Did he pay you?
+file     voice/takes/06-market-day.p1.wav  (not recorded yet)
+
+take     06-market-day.p2
+speaker  Ladjo (ladjo)
+line     The lot. Watched me count it, mind.
+file     voice/takes/06-market-day.p2.wav  (not recorded yet)
+
+take     06-market-day.p3
+speaker  Sophi (sophi)
+line     That's how you know it's been a good day.
+note     the first real smile
+file     voice/takes/06-market-day.p3.wav  (not recorded yet)
+
+take     06-market-day.p4
+speaker  Sophi (sophi)
+line     Go and kin yourself something hot. I'll tell dadus you behaved.
+romanes  kin = KIN (to buy)
+romanes  dadus = DAD-us (father)
+file     voice/takes/06-market-day.p4.wav  (not recorded yet)
+
