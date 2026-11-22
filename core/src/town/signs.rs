@@ -2,6 +2,7 @@
 //! other roads, the town sign on each main road in, bus stop flags, and name boards for the
 //! places that have none of their own. All lettering is `Gen::sign` (the 5 x 7 font of `tex.rs`).
 use super::*;
+use crate::roads::{self, add, cross, dist, dot, left, mul, spots::Spot, sub, unit, Class, Net, P};
 
 /// Splits a name over two lines if it is long: (first, second or "").
 fn two_lines(text: &str, max: usize) -> (String, String) {
@@ -56,29 +57,26 @@ impl Gen {
     }
 
     /// A fingerpost at a world point: a white post with a finial and an arm for each
-    /// (direction, text): directions 0 north, 1 south, 2 west, 3 east. Each arm is lettered on
-    /// both faces.
-    pub(super) fn fingerpost(&mut self, x: f32, z: f32, arms: &[(usize, String)]) {
+    /// (the way it points, a unit vector on the map; its text). Arms pointing much the same way
+    /// stack down the post. Each arm is lettered on both faces.
+    pub(super) fn fingerpost(&mut self, x: f32, z: f32, arms: &[(P, String)]) {
         on_ground(self, x, z, |g| {
             g.p.col(0xf2f0e6).prism(&tr(x, 0.0, z), 0.075, 0.06, 3.1, 8, false);
             g.p.col(0x1c1c1e).prism(&tr(x, 0.0, z), 0.085, 0.085, 0.5, 8, false);
             g.p.solid.ball(v3(x, 3.18, z), v3(0.12, 0.12, 0.12), 6, 4, pal_uv(0x1c1c1e));
-            let mut level = [0usize; 4];
-            for (dir, text) in arms {
+            for (k, (u, text)) in arms.iter().enumerate() {
                 let px = 0.027;
                 let len = text.chars().count() as f32 * 6.0 * px + 0.3;
-                let y = 2.72 - level[*dir] as f32 * 0.3;
-                level[*dir] += 1;
+                let level = arms[..k].iter().filter(|a| dot(a.0, *u) > 0.8).count();
+                let y = 2.72 - level as f32 * 0.3;
                 // the arm runs out from the post along its direction; its two faces look
                 // across it
-                let (ux, uz) = [(0.0f32, -1.0f32), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][*dir];
-                let (ax, az, bx, bz) = (x + ux * 0.08, z + uz * 0.08, x + ux * (0.08 + len), z + uz * (0.08 + len));
                 let t = 0.022;
-                g.p.col(0xf2f0e6).cuboid(v3((ax + bx) / 2.0, y + 0.115, (az + bz) / 2.0), v3((bx - ax).abs().max(2.0 * t), 0.25, (bz - az).abs().max(2.0 * t)));
-                let (mx, mz) = ((ax + bx) / 2.0, (az + bz) / 2.0);
-                for rot in if *dir < 2 { [2u8, 3] } else { [0u8, 1] } {
-                    let f = F::new(mx, mz, rot);
-                    g.sign(&f, text, 0.0, y + 0.03, -t - 0.006, px, 0x141416);
+                let m = 0.08 + len * 0.5;
+                let f = F::free(x + u[0] * m, z + u[1] * m, u[0], u[1]);
+                g.cbox(&f, 0xf2f0e6, -len * 0.5, -t, len * 0.5, t, y, y + 0.25);
+                for b in [f, f.turned()] {
+                    g.sign(&b, text, 0.0, y + 0.03, -t - 0.006, px, 0x141416);
                 }
             }
         });
@@ -106,9 +104,9 @@ impl Gen {
         let (wx, wz) = f.p(0.0, 0.0);
         on_ground(self, wx, wz, |g| {
             g.cbox(f, 0x5a5f63, -0.035, -0.035, 0.035, 0.035, 0.0, 2.75);
-            for rot in [f.rot, [1u8, 0, 3, 2][f.rot as usize]] {
-                let b = F::new(f.ox, f.oz, rot);
-                let s = if rot == f.rot { 1.0 } else { -1.0 };
+            for back in [false, true] {
+                let b = if back { f.turned() } else { *f };
+                let s = if back { -1.0 } else { 1.0 };
                 g.cbox(&b, 0xd8b83a, s * 0.04 - 0.0 - if s > 0.0 { 0.0 } else { 0.62 }, -0.02, s * 0.04 + if s > 0.0 { 0.62 } else { 0.0 }, 0.0, 2.2, 2.7);
                 let xc = s * 0.35;
                 g.sign(&b, "BUS", xc, 2.5, -0.028, 0.026, 0x141416);
@@ -122,38 +120,38 @@ impl Gen {
     }
 }
 
-/// The plan's name for a road segment that exists: `ns` the north-south segment (i, j), else the
-/// east-west one.
-pub fn street(ns: bool, i: i32, j: i32) -> Option<&'static str> {
-    let (class, name) = if ns { (road_ns(i, j), plan().street_ns(i, j)) } else { (road_ew(i, j), plan().street_ew(i, j)) };
-    name.filter(|_| class.exists())
-}
-
 /// The places the fingerposts point to, most important first: (name on the arm, x, z).
 fn destinations() -> &'static Vec<(String, f32, f32)> {
     use std::sync::OnceLock;
     static D: OnceLock<Vec<(String, f32, f32)>> = OnceLock::new();
     D.get_or_init(|| {
-        let p = plan();
-        let mut v = vec![];
-        let short = |l: &crate::plan::Landmark| match l.kind {
-            Kind::Market => "Town Centre".to_string(),
-            Kind::Pier => "The Front".to_string(),
-            Kind::BusStation => "Bus Station".to_string(),
-            Kind::Football => "Football Ground".to_string(),
-            Kind::Power => "Beckfoot Works".to_string(),
-            Kind::Mast => "Skelby Moor".to_string(),
-            Kind::EngineHouse => "Blea Rigg".to_string(),
-            Kind::Station => "Station".to_string(),
-            Kind::Harbour => "Coble Landing".to_string(),
-            _ => l.name.clone(),
+        let lay = &roads::net().layout;
+        let mut v: Vec<(String, f32, f32)> = vec![];
+        let short = |kind: &str, name: &str| match kind {
+            "market" => "Town Centre".to_string(),
+            "pier" => "The Front".to_string(),
+            "busstation" => "Bus Station".to_string(),
+            "football" => "Football Ground".to_string(),
+            "power" => "Beckfoot Works".to_string(),
+            "mast" => "Skelby Moor".to_string(),
+            "enginehouse" => "Blea Rigg".to_string(),
+            "station" => "Station".to_string(),
+            "prison" => "HM Prison".to_string(),
+            _ => name.to_string(),
         };
-        use Kind::*;
-        for kinds in [&[Market][..], &[Pier], &[Station, BusStation], &[Power, Football, Harbour], &[Mast, EngineHouse], &[Fair, Cemetery, School, Scrapyard, Allotments], &[Farm]] {
-            for l in p.landmarks.iter().filter(|l| kinds.contains(&l.kind)) {
-                let s = short(l);
-                if !v.iter().any(|d: &(String, f32, f32)| d.0 == s) {
-                    v.push((s, l.pos().0, l.pos().1));
+        let groups: [&[&str]; 7] = [&["market"], &["pier"], &["station", "busstation"], &["power", "football"], &["mast", "enginehouse"], &["fair", "cemetery", "school", "scrapyard", "allotments"], &["farm"]];
+        for (k, kinds) in groups.iter().enumerate() {
+            for p in lay.places.iter().filter(|p| kinds.contains(&p.kind.as_str())) {
+                let s = short(&p.kind, &p.name);
+                if !v.iter().any(|d| d.0 == s) {
+                    v.push((s, p.x, p.z));
+                }
+            }
+            if k == 3 {
+                // the harbour has no landmark of its own: the middle of its basin
+                if let Some(a) = lay.areas.iter().find(|a| a.kind == "basin") {
+                    let c = roads::poly_centroid(&a.poly);
+                    v.push(("Coble Landing".to_string(), c[0], c[1]));
                 }
             }
         }
@@ -161,39 +159,64 @@ fn destinations() -> &'static Vec<(String, f32, f32)> {
     })
 }
 
-/// The arms of the fingerpost at a junction, if it has one: where a main road meets another
-/// road, and where three or more lanes meet out in the country. Up to two places each way.
-pub fn fingerpost_arms(i: i32, j: i32) -> Vec<(usize, String)> {
+/// The firm on the board at a works gate, where the plan has not named the works.
+pub fn firm_name(ci: i32, cj: i32) -> &'static str {
+    const FIRMS: [&str; 12] = ["Dorman Wire Works", "Skelby Tar & Chemical", "Cargo Fleet Castings", "Tilery Engineering", "Mallone Skip Hire", "N.E. Cold Stores", "Beckfoot Foundry", "Zetland Haulage", "Pease & Son Timber", "Coble Marine Engines", "Saltwell Plant Hire", "Staithe Rope & Net"];
+    FIRMS[(hash(ci, cj, 95) % 12) as usize]
+}
+
+/// One road leaving a junction: its edge, the point where its own carriageway starts (the
+/// junction's mouth), the way it leaves (and a way further out, for where it goes), its class.
+struct Arm {
+    e: u32,
+    p: P,
+    d: P,
+    far: P,
+    class: Class,
+}
+
+fn arms(n: &Net, ni: u32) -> Vec<Arm> {
+    let nd = &n.nodes[ni as usize];
+    nd.out
+        .iter()
+        .map(|&(e, at_b)| {
+            let ed = &n.edges[e as usize];
+            let (p, d) = ed.at(if at_b { ed.len - ed.tb } else { ed.ta });
+            let (q, _) = ed.at(if at_b { (ed.len - 60.0).max(0.0) } else { 60.0f32.min(ed.len) });
+            Arm { e, p, d: if at_b { mul(d, -1.0) } else { d }, far: unit(sub(q, [nd.x, nd.z])), class: ed.class }
+        })
+        .collect()
+}
+
+/// The arms of the fingerpost at a junction, if it has one: where a main road meets other
+/// roads (roundabouts included), and at some junctions of three or more lanes out in the
+/// country. Up to two places each way: (the way the arm points, its lettering).
+pub fn fingerpost_arms(ni: u32) -> Vec<(P, String)> {
+    let n = roads::net();
+    let nd = &n.nodes[ni as usize];
     let mut out = vec![];
-    if !crate::plan::inside(i, j) || !crate::plan::inside(i - 1, j - 1) || i > 4 {
+    let a = arms(n, ni);
+    let ways: Vec<&Arm> = a.iter().filter(|a| a.class.traffic() && !(n.edges[a.e as usize].oneway)).collect();
+    let main = a.iter().any(|a| matches!(a.class, Class::Main | Class::A | Class::Dual));
+    let country = n.layout.district_at([nd.x, nd.z]).is_none();
+    let lanes = country && ways.iter().all(|a| matches!(a.class, Class::Lane | Class::A | Class::Main)) && hash(ni as i32, 1, 91) % 2 == 0;
+    if a.iter().filter(|a| a.class.traffic()).count() < 3 || !(main || lanes) {
         return out;
     }
-    // the four roads out of the junction: north, south, west, east
-    let roads = [road_ns(i, j - 1), road_ns(i, j), road_ew(i - 1, j), road_ew(i, j)];
-    let n = roads.iter().filter(|r| r.drivable()).count();
-    let main = roads.iter().filter(|r| matches!(r, Road::Main | Road::Aroad)).count();
-    let country = [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)].iter().all(|c| district(c.0, c.1) == District::Country);
-    if n < 3 || !(main >= 1 || country) || (main == 0 && hash(i, j, 91) % 2 == 0) {
-        return out;
-    }
-    let (x, z) = node_pos(i, j);
     let mut used: Vec<&str> = vec![];
-    for (dir, r) in roads.iter().enumerate() {
-        if !r.drivable() {
-            continue;
-        }
-        let (ux, uz) = [(0.0f32, -1.0f32), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][dir];
+    for arm in ways {
+        let u = arm.far;
         let mut got = 0;
         for (name, dx, dz) in destinations() {
-            let (rx, rz) = (dx - x, dz - z);
-            let (along, across) = (rx * ux + rz * uz, (rx * uz - rz * ux).abs());
+            let r = [dx - nd.x, dz - nd.z];
+            let (along, across) = (dot(r, u), cross(u, r).abs());
             // farms only when they are close; everything else from anywhere ahead
             let farm = name.ends_with("Farm");
             if along < 150.0 || across > along * 0.8 || (farm && along + across > 900.0) || used.contains(&name.as_str()) {
                 continue;
             }
             used.push(name);
-            out.push((dir, format!("{} {}", name, miles(along + across))));
+            out.push((u, format!("{} {}", name, miles(along + across))));
             got += 1;
             if got == 2 {
                 break;
@@ -203,103 +226,93 @@ pub fn fingerpost_arms(i: i32, j: i32) -> Vec<(usize, String)> {
     out
 }
 
-/// Does the town sign stand beside this stretch of main road, and which way does it face
-/// (as a frame's `rot`)? It stands on the last stretch of open road before the houses.
-pub fn town_sign_at(ns: bool, i: i32, j: i32) -> Option<u8> {
-    let class = if ns { road_ns(i, j) } else { road_ew(i, j) };
-    if class != Road::Aroad {
-        return None;
-    }
-    let built = |a: i32, b: i32| {
-        let c = if ns { [(i - 1, b), (i, b)] } else { [(b, j - 1), (b, j)] };
-        let _ = a;
-        c.iter().any(|c| !matches!(district(c.0, c.1), District::Country) && crate::plan::inside(c.0, c.1))
-    };
-    let k = if ns { j } else { i };
-    // the town is one stretch further on, towards higher or lower numbers
-    if built(0, k + 1) {
-        Some(if ns { 0 } else { 2 })
-    } else if built(0, k - 1) {
-        Some(if ns { 1 } else { 3 })
-    } else {
-        None
-    }
-}
-
-/// The firm on the board at a works gate, where the plan has not named the works.
-pub fn firm_name(ci: i32, cj: i32) -> &'static str {
-    const FIRMS: [&str; 12] = ["Dorman Wire Works", "Skelby Tar & Chemical", "Cargo Fleet Castings", "Tilery Engineering", "Mallone Skip Hire", "N.E. Cold Stores", "Beckfoot Foundry", "Zetland Haulage", "Pease & Son Timber", "Coble Marine Engines", "Saltwell Plant Hire", "Staithe Rope & Net"];
-    FIRMS[(hash(ci, cj, 95) % 12) as usize]
-}
-
-/// The routes that call at a bus stop on a main road.
-pub fn bus_routes(ns: bool, line: i32) -> &'static str {
-    match (ns, line) {
-        (false, _) => "7 Moor Road - The Front",
-        (true, 4) => "12 Coast Road Circular",
-        _ => "9 Langrigg - Howe Bank",
-    }
-}
-
-/// Everything this cell owns in the way of signs: the plates and fingerpost at the junction on
-/// its north-west corner, a town sign on its west or north road, and its bus stops' flags.
-pub(super) fn cell_signs(g: &mut Gen, ci: i32, cj: i32) {
-    if crate::roads::on() {
-        return;
-    }
-    if !crate::plan::inside(ci, cj) || ci > 4 {
-        return;
-    }
-    let (rx, rz) = node_pos(ci, cj);
-    let (cx, cz) = block_center(ci, cj);
-    let town = district(ci, cj) != District::Country;
-    let (west, north) = (road_ns(ci, cj), road_ew(ci, cj));
-    // name plates: at the back of the pavement on this block's corner, one for each street
-    // that leaves the junction along the block
-    if town {
-        if let Some(n) = street(false, ci, cj) {
-            g.name_plate(&F::new(cx - 27.6, cz - 31.1, 0), n);
-        }
-        if let Some(n) = street(true, ci, cj) {
-            g.name_plate(&F::new(cx - 31.1, cz - 27.6, 2), n);
-        }
-    } else {
-        // in the country a lane has its name where it leaves a bigger road
-        if north.exists() && matches!(west, Road::Aroad | Road::Main) && !matches!(north, Road::Aroad | Road::Main) {
-            if let Some(n) = street(false, ci, cj) {
-                g.name_plate(&F::new(cx - 30.0, rz + north.half().max(2.0) + 1.3, 0), n);
+/// Where the town signs stand: on the verge of each main road coming into Skelby, on the left
+/// of the traffic coming in, facing it, a little before the first houses. (x, z, the way it
+/// faces.)
+pub fn town_signs() -> &'static Vec<(P, P)> {
+    use std::sync::OnceLock;
+    static T: OnceLock<Vec<(P, P)>> = OnceLock::new();
+    T.get_or_init(|| {
+        let n = roads::net();
+        let lay = &n.layout;
+        let town = |p: P| lay.district_at(p).is_some_and(|d| lay.districts[d].pattern != crate::roads::layout::Pattern::Village);
+        let mut v: Vec<(P, P)> = vec![];
+        for (e, ed) in n.edges.iter().enumerate() {
+            if !matches!(ed.class, Class::A | Class::Main) || ed.oneway {
+                continue;
+            }
+            let mut s = ed.ta + 4.0;
+            let mut was = town(ed.at(s).0);
+            while s < ed.len - ed.tb - 4.0 {
+                let now = town(ed.at(s).0);
+                if now != was {
+                    // coming in is the way from country to town: back out 35 m into the country
+                    let into = if now { 1.0 } else { -1.0 };
+                    let at = s - into * 35.0;
+                    if at > ed.ta + 2.0 && at < ed.len - ed.tb - 2.0 {
+                        let sp = Spot { e: e as u32, s: at, side: into };
+                        let p = n.out(sp, ed.class.half() + ed.class.verge().max(1.4) * 0.7 + 0.4);
+                        if !town(p) && !v.iter().any(|q| dist(q.0, p) < 300.0) {
+                            v.push((p, mul(n.lane_dir(sp), -1.0)));
+                        }
+                    }
+                    was = now;
+                }
+                s += 8.0;
             }
         }
-        if west.exists() && matches!(north, Road::Aroad | Road::Main) && !matches!(west, Road::Aroad | Road::Main) {
-            if let Some(n) = street(true, ci, cj) {
-                g.name_plate(&F::new(rx + west.half().max(2.0) + 1.3, cz - 30.0, 2), n);
+        v
+    })
+}
+
+/// Everything a tile owns in the way of signs: the name plates at its junctions' corners, a
+/// fingerpost at its main junctions, and the town signs standing in it. (The bus stops' flags
+/// go up with the stops, `graph::edge_surface`.)
+pub(super) fn tile_signs(g: &mut Gen, x0: f32, z0: f32) {
+    let n = roads::net();
+    let inside = |p: P| p[0] >= x0 && p[0] < x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL;
+    for ni in n.nodes_in(x0, z0, x0 + CELL, z0 + CELL) {
+        let nd = &n.nodes[ni as usize];
+        if !inside([nd.x, nd.z]) {
+            continue;
+        }
+        let a = arms(n, ni);
+        let town = n.layout.district_at([nd.x, nd.z]).is_some();
+        let big = a.iter().any(|a| matches!(a.class, Class::Main | Class::A | Class::Dual));
+        // name plates: in town at every junction of three or more, a plate for each named
+        // street at the back of the pavement just round its corner, facing across it; out of
+        // town a lane has its name where it leaves a bigger road
+        if a.len() >= 3 {
+            for arm in &a {
+                let name = n.name(arm.e);
+                let ed = &n.edges[arm.e as usize];
+                if name.is_empty() || ed.oneway || ed.len - ed.ta - ed.tb < 12.0 {
+                    continue;
+                }
+                let o = match arm.class {
+                    Class::Main | Class::Street | Class::Estate | Class::Terrace if town => arm.class.corridor() - 0.35,
+                    Class::Lane if big => arm.class.half() + arm.class.verge() + 0.6,
+                    _ => continue,
+                };
+                let l = left(arm.d);
+                let p = add(add(arm.p, mul(arm.d, 3.5)), mul(l, o));
+                g.name_plate(&F::facing(p[0], p[1], mul(l, -1.0)), name);
+            }
+        }
+        // the fingerpost: on the pavement or verge of the first road out, just past the corner
+        let fp = fingerpost_arms(ni);
+        if !fp.is_empty() {
+            if let Some(arm) = a.iter().find(|a| a.class.traffic() && !n.edges[a.e as usize].oneway) {
+                let c = arm.class;
+                let o = if c.pavement() > 0.0 && (town || c != Class::A) { c.corridor() - 1.0 } else { c.half() + c.verge().max(1.2) * 0.7 + 0.3 };
+                let p = add(add(arm.p, mul(arm.d, 6.0)), mul(left(arm.d), -o));
+                g.fingerpost(p[0], p[1], &fp);
             }
         }
     }
-    let arms = fingerpost_arms(ci, cj);
-    if !arms.is_empty() {
-        let o = if town { 9.0 } else { west.half().max(north.half()).max(2.0) + 1.6 };
-        g.fingerpost(rx + o, rz + o, &arms);
-    }
-    // the town sign faces the traffic coming in, on its left
-    if let Some(rot) = town_sign_at(true, ci, cj) {
-        let o = west.half() + 1.8;
-        // southbound traffic keeps to the east side of the road, northbound to the west
-        // (the next block's verge: it stands clear of every carriageway, so this block may build it)
-        let f = if rot == 0 { F::new(rx + o, rz + 52.0, 0) } else { F::new(rx - o, rz + 28.0, 1) };
-        g.town_sign(&f);
-    }
-    if let Some(rot) = town_sign_at(false, ci, cj) {
-        let o = north.half() + 1.8;
-        let f = if rot == 2 { F::new(rx + 52.0, rz - o, 2) } else { F::new(rx + 28.0, rz + o, 3) };
-        g.town_sign(&f);
-    }
-    for ew in [false, true] {
-        let class = if ew { north } else { west };
-        if class == Road::Main && bus_stop(ci, cj, ew) {
-            let hw = class.half();
-            let f = if ew { F::new(rx + 20.5, rz + hw + 0.7, 0) } else { F::new(rx + hw + 0.7, rz + 20.5, 2) };
-            g.bus_flag(&f, bus_routes(!ew, if ew { cj } else { ci }));
+    for (p, f) in town_signs() {
+        if inside(*p) {
+            g.town_sign(&F::facing(p[0], p[1], *f));
         }
     }
 }

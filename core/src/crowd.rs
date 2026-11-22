@@ -78,18 +78,14 @@ pub struct Stay {
     pub dodge_dir: (f32, f32),
 }
 
-/// A point of a landmark's own frame (front at local -z) in the world: `rot` as `plan::Landmark`.
-fn at(cx: f32, cz: f32, rot: u8, x: f32, z: f32) -> (f32, f32) {
-    match rot {
-        0 => (cx + x, cz + z),
-        1 => (cx - x, cz - z),
-        2 => (cx + z, cz - x),
-        _ => (cx - z, cz + x),
-    }
+/// A point of a landmark's own frame (front at local -z, x along it) in the world, for a
+/// landmark whose front looks along the unit vector `f` (as `roads::spots::local`).
+fn at(cx: f32, cz: f32, f: [f32; 2], x: f32, z: f32) -> (f32, f32) {
+    (cx - f[1] * x - f[0] * z, cz + f[0] * x - f[1] * z)
 }
 /// Heading of somebody looking out of a landmark's front.
-fn out(rot: u8) -> f32 {
-    [PI, 0.0, -PI / 2.0, PI / 2.0][rot as usize]
+fn out(f: [f32; 2]) -> f32 {
+    f[0].atan2(f[1])
 }
 
 /// Is the market stall in row `r`, place `k` put up? (`town::places::market` builds the same ones.)
@@ -98,11 +94,12 @@ pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
 }
 
 /// Who is to be found at a place of a given kind, and when: the place is its middle (`cx`,
-/// `cz`), the way its front faces (`rot`, as `plan::Landmark`) and a key that fixes its random
-/// choices. Nothing here knows about the street grid, so it holds for a place put anywhere.
-pub fn place_spots(kind: Kind, cx: f32, cz: f32, rot: u8, key: (i32, i32)) -> Vec<Spot> {
+/// `cz`), the way its front looks (`face`, a unit vector on the map) and a key that fixes its
+/// random choices. Nothing here knows about the roads, so it holds for a place put anywhere.
+pub fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i32, i32)) -> Vec<Spot> {
     let mut v: Vec<Spot> = vec![];
     let (ci, cj) = key;
+    let rot = face;
     let o = out(rot);
     let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
     // in the place's own frame
@@ -260,96 +257,78 @@ pub fn place_spots(kind: Kind, cx: f32, cz: f32, rot: u8, key: (i32, i32)) -> Ve
     v
 }
 
-/// The spots of a block of the street grid: its landmark's (`place_spots`), or for an ordinary
-/// block the kids, walkers and bench-sitters its kind has, and the queue at its bus stop. The
-/// same every time. (This and `Sim::crowd_manage` are the only parts that go by block.)
+/// The spots of an 80 m tile: the people of the named places that stand in it
+/// (`place_spots`), the queue at its bus stops, kids playing out on the estate pavements,
+/// somebody stood at a terrace door, bench-sitters and walkers on the greens and in the parks.
+/// The same every time. (This and `Sim::crowd_manage` are the only parts that go by tile.)
 pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
-    if crate::roads::on() {
-        // on the road graph: the people of the named places whose site is in this tile
-        let (x0, z0) = (road_x(ci), road_z(cj));
-        let mut v = vec![];
-        for p in crate::roads::net().layout.places.iter().filter(|p| p.half > 0.0 && p.x >= x0 && p.x < x0 + CELL && p.z >= z0 && p.z < z0 + CELL) {
-            if let Some(kind) = crate::plan::kind_of(&p.kind) {
-                let rot = if p.face[1] < -0.5 { 0 } else if p.face[1] > 0.5 { 1 } else if p.face[0] < 0.0 { 2 } else { 3 };
-                v.extend(place_spots(kind, p.x, p.z, rot, (ci, cj)));
-            }
+    use crate::roads::layout::PlotKind;
+    let n = crate::roads::net();
+    let (x0, z0) = (road_x(ci), road_z(cj));
+    let inside = |x: f32, z: f32| x >= x0 && x < x0 + CELL && z >= z0 && z < z0 + CELL;
+    let mut v = vec![];
+    for p in n.layout.places.iter().filter(|p| inside(p.x, p.z)) {
+        if let Some(kind) = crate::plan::kind_of(&p.kind) {
+            v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj)));
         }
-        return v;
     }
-    if ci > MAX_I || !crate::plan::inside(ci, cj) {
-        return vec![];
-    }
-    let (cx, cz) = block_center(ci, cj);
-    let lm = plan().landmark(ci, cj);
-    let mut v = lm.map_or(vec![], |l| place_spots(l.kind, cx, cz, l.rot, (ci, cj)));
     let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
-    let h = |s: u32| hash(ci, cj, 800 + s);
-    if lm.is_none() || lm.is_some_and(|l| !l.kind.takes_block()) {
-        match (cell_kind(ci, cj), district(ci, cj)) {
-            (CellKind::Park, _) => {
-                // a kick-about between the goals, somebody on a bench, a walker
-                let home = (ci, cj) == (2, 2);
-                if !home {
-                    for k in 0..4u32 {
-                        put(cx + 12.0 + k as f32 * 3.0, cz + 16.0, 0.0, Act::Kick, 8.0, if k < 3 { DAY | EVENING } else { EVENING });
-                    }
-                }
-                put(cx - 2.6, cz + 9.6, PI / 2.0, Act::Sit, 0.8, DAY | EVENING);
-                put(cx + 9.4, cz - 2.2, 0.0, Act::Sit, 0.8, if home { EVENING } else { MORNING | DAY });
-                if !home {
-                    put(cx, cz - 14.0, 0.0, Act::Walk, 12.0, MORNING | EVENING);
-                }
-            }
-            (CellKind::Beach, _) => {
-                // walkers along the promenade, more of them near the pier
-                if h(1) % 2 == 0 {
-                    put(181.0 + (h(2) % 8) as f32, cz + (h(3) % 40) as f32 - 20.0, 0.0, Act::Walk, 30.0, LIGHT);
-                }
-                if h(4) % 3 == 0 {
-                    put(192.4, cz + 28.0, PI / 2.0, Act::Sit, 0.8, DAY | EVENING);
-                }
-            }
-            (CellKind::Built, District::Suburb | District::Downtown) => {
-                // kids playing out on some corners, and one doing circuits of the pavement
-                if h(5) % 4 == 0 {
-                    for k in 0..2 + h(6) % 2 {
-                        put(cx - 24.0 + k as f32 * 2.5, cz - 30.6, 0.0, Act::Kick, 5.0, DAY | EVENING);
-                    }
-                }
-                if h(7) % 5 == 0 {
-                    put(cx + 30.6, cz, 0.0, Act::Walk, 26.0, MORNING | DAY | EVENING);
+    // the queue at a bus stop: along the pavement behind the flag, facing the way the bus comes
+    for b in crate::bus::stops() {
+        let q = n.out(b.spot, 0.0);
+        if !inside(q[0], q[1]) {
+            continue;
+        }
+        let c = n.edges[b.spot.e as usize].class;
+        let d = n.lane_dir(b.spot);
+        let k0 = hash(b.spot.e as i32, 1, 820);
+        for k in 0..1 + k0 % 3 {
+            let sp = crate::roads::spots::Spot { s: b.spot.s + b.spot.side * (5.0 + k as f32 * 0.9), ..b.spot };
+            let p = n.out(sp, c.half() + c.verge() + 0.9);
+            let when = if k == 0 { LIGHT | NIGHT } else { MORNING | EVENING };
+            put(p[0], p[1], (-d[0]).atan2(-d[1]), Act::Queue, 0.8, when);
+        }
+    }
+    // kids playing out on some estate pavements, somebody at a terrace door of an evening
+    for i in n.plots_in(x0, z0, x0 + CELL, z0 + CELL) {
+        let p = &n.plots[i as usize];
+        let h = hash(i as i32, 5, 830);
+        let (tx, tz) = (-p.nz, p.nx);
+        let out = (-p.nx).atan2(-p.nz);
+        match p.kind {
+            PlotKind::Semi | PlotKind::Flats if h % 23 == 0 => {
+                for k in 0..2 + (h >> 8) % 2 {
+                    let a = k as f32 * 2.5 - 2.5;
+                    put(p.x - p.nx * 1.4 + tx * a, p.z - p.nz * 1.4 + tz * a, out, Act::Kick, 5.0, DAY | EVENING);
                 }
             }
-            (CellKind::Built, District::OldTown) => {
-                if h(8) % 4 == 0 {
-                    put(cx - 20.0 + (h(9) % 30) as f32, cz - 30.3, PI, Act::Lean, 0.7, DAY | EVENING);
-                    put(cx - 18.8 + (h(9) % 30) as f32, cz - 30.9, 0.4, Act::Stand, 1.0, EVENING);
-                }
-            }
-            (CellKind::Lot, _) => {
-                put(cx - 8.0, cz + 9.0, PI / 2.0, Act::Walk, 14.0, MORNING | DAY);
-                put(cx + 4.0, cz + 4.6, PI, Act::Stand, 1.2, DAY);
+            PlotKind::Semi if h % 31 == 1 => put(p.x - p.nx * 1.2, p.z - p.nz * 1.2, (tx).atan2(tz), Act::Walk, 24.0, MORNING | DAY | EVENING),
+            PlotKind::Terrace if h % 19 == 0 => {
+                put(p.x - p.nx * 0.5, p.z - p.nz * 0.5, out, Act::Lean, 0.7, DAY | EVENING);
+                put(p.x - p.nx * 1.4 + tx * 1.1, p.z - p.nz * 1.4 + tz * 1.1, out + PI + 0.4, Act::Stand, 1.0, EVENING);
             }
             _ => {}
         }
     }
-    // the queue at a bus stop on this block's side of a main road
-    if district(ci, cj) != District::Country && ci <= 4 {
-        let (rx, rz) = node_pos(ci, cj);
-        for ew in [false, true] {
-            let class = if ew { road_ew(ci, cj) } else { road_ns(ci, cj) };
-            if class == Road::Main && crate::town::bus_stop(ci, cj, ew) {
-                let hw = class.half();
-                for k in 0..1 + hash(ci, cj, 820 + ew as u32) % 3 {
-                    let a = 24.6 + k as f32 * 0.9;
-                    let when = if k == 0 { LIGHT | NIGHT } else { MORNING | EVENING };
-                    if ew {
-                        put(rx + a, rz + hw + 0.9, PI, Act::Queue, 0.8, when);
-                    } else {
-                        put(rx + hw + 0.9, rz + a, -PI / 2.0, Act::Queue, 0.8, when);
-                    }
-                }
+    // the greens and parks: somebody on a bench, a walker, a kick-about on the bigger ones
+    for (ai, a) in n.layout.areas.iter().enumerate() {
+        if !matches!(a.kind.as_str(), "park" | "green") || a.bb.2 < x0 || a.bb.0 > x0 + CELL || a.bb.3 < z0 || a.bb.1 > z0 + CELL {
+            continue;
+        }
+        let home = n.layout.places.iter().any(|p| p.kind == "camp" && crate::roads::poly_contains(&a.poly, [p.x, p.z]));
+        let c = [x0 + CELL * 0.5, z0 + CELL * 0.5];
+        if !crate::roads::poly_contains(&a.poly, c) || crate::roads::poly_dist(&a.poly, c) < 8.0 {
+            continue;
+        }
+        let h = hash(ci, cj, 840 + ai as u32);
+        if !home && h % 2 == 0 && crate::roads::poly_dist(&a.poly, c) > 16.0 {
+            for k in 0..4u32 {
+                put(c[0] - 4.5 + k as f32 * 3.0, c[1] + 6.0, 0.0, Act::Kick, 8.0, if k < 3 { DAY | EVENING } else { EVENING });
             }
+        }
+        put(c[0] - 6.0, c[1] - 5.0, PI / 2.0, Act::Stand, 1.5, if home { EVENING } else { DAY | EVENING });
+        if !home {
+            put(c[0] + 4.0, c[1] - 9.0, 0.0, Act::Walk, 10.0, MORNING | EVENING);
         }
     }
     v
@@ -545,22 +524,33 @@ mod tests {
     use crate::sim::Input;
 
     #[test]
-    fn every_spot_is_in_its_block_and_on_open_ground() {
+    fn every_spot_is_near_its_tile_and_on_open_ground() {
         let mut n = 0;
-        for l in &plan().landmarks {
-            let (cx, cz) = block_center(l.ci, l.cj);
-            let (cell, _) = crate::town::gen_cell(l.ci, l.cj);
-            for s in spots(l.ci, l.cj) {
+        for l in &crate::roads::net().layout.places {
+            let (ci, cj) = cell_of(l.x, l.z);
+            let mut w = World::default();
+            for dj in -1..=1 {
+                for di in -1..=1 {
+                    w.cells.insert((ci + di, cj + dj), crate::town::gen_cell(ci + di, cj + dj).0);
+                }
+            }
+            for s in spots(ci, cj) {
                 n += 1;
-                // (the pier runs out over the sands of its block and beyond)
-                let reach = if l.kind == Kind::Pier { 110.0 } else { 40.0 };
-                assert!((s.x - cx).abs() <= reach && (s.z - cz).abs() <= 40.0, "{}: a spot at {:.0}, {:.0} is outside the block", l.name, s.x, s.z);
+                // (the pier runs out over the sands and beyond)
+                let reach = if l.kind == "pier" { 110.0 } else { 50.0 };
+                assert!((s.x - l.x).abs() <= reach + 40.0 && (s.z - l.z).abs() <= 90.0, "{}: a spot at {:.0}, {:.0} is far from its tile", l.name, s.x, s.z);
                 // nobody is asked to stand inside a building
-                let inside = cell.colliders.iter().any(|c| c.los && c.h > ground_y(s.x, s.z) + 2.5 && s.x > c.min_x + 0.3 && s.x < c.max_x - 0.3 && s.z > c.min_z + 0.3 && s.z < c.max_z - 0.3);
-                assert!(!inside, "{}: the spot at {:.1}, {:.1} ({:?}) is inside something", l.name, s.x, s.z, s.act);
+                let (mut x, mut z) = (s.x, s.z);
+                w.collide_circle(&mut x, &mut z, 0.25);
+                assert!((x - s.x).hypot(z - s.z) < 0.6, "{}: the spot at {:.1}, {:.1} ({:?}) is inside something", l.name, s.x, s.z, s.act);
             }
         }
-        assert!(n > 80, "{n} spots at the landmarks");
+        assert!(n > 80, "{n} spots at the places");
+    }
+
+    struct M {
+        ci: i32,
+        cj: i32,
     }
 
     fn people_at(s: &Sim, cell: (i32, i32)) -> Vec<&Human> {
@@ -571,8 +561,10 @@ mod tests {
     fn people_at_places_stay_at_their_place() {
         // the market in the morning: traders and browsers, who are still there, and still
         // within reach of their spots, two minutes later
-        let m = plan().find(Kind::Market).unwrap();
-        let (cx, cz) = block_center(m.ci, m.cj);
+        let m = crate::roads::net().layout.place("Market Place").unwrap();
+        let (cx, cz) = (m.x, m.z);
+        let m = cell_of(cx, cz);
+        let m = M { ci: m.0, cj: m.1 };
         let mut s = Sim::new(41);
         s.player.x = cx - 38.0;
         s.player.z = cz - 38.0;
@@ -615,8 +607,10 @@ mod tests {
 
     #[test]
     fn the_part_of_the_day_changes_who_is_about() {
-        let p = plan().landmarks.iter().find(|l| l.kind == Kind::Pub).unwrap();
-        let (cx, cz) = block_center(p.ci, p.cj);
+        let p = crate::roads::net().layout.places.iter().find(|l| l.kind == "pub").unwrap();
+        let (cx, cz) = (p.x, p.z);
+        let p = cell_of(cx, cz);
+        let p = M { ci: p.0, cj: p.1 };
         let mut s = Sim::new(43);
         s.player.x = cx + 20.0;
         s.player.z = cz - 38.0;

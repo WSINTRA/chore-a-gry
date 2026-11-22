@@ -31,7 +31,7 @@ mod water;
 pub use far::{far_cell, FarCell};
 pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph};
 pub use lanes::inner_lines;
-pub use signs::{fingerpost_arms, miles, street, town_sign_at};
+pub use signs::{fingerpost_arms, miles, town_signs};
 pub use water::{beck_trees, outfall_at, stepping_stones};
 
 impl F {
@@ -46,6 +46,18 @@ impl F {
     }
     fn is_free(&self) -> bool {
         self.rot == 4
+    }
+    /// The same origin facing the other way.
+    fn turned(&self) -> F {
+        if self.is_free() {
+            F::free(self.ox, self.oz, -self.ex, -self.ez)
+        } else {
+            F::new(self.ox, self.oz, [1u8, 0, 3, 2][self.rot as usize])
+        }
+    }
+    /// A frame whose front looks along the unit vector `f` (on the map), origin at `o`.
+    fn facing(ox: f32, oz: f32, f: [f32; 2]) -> F {
+        F::free(ox, oz, -f[1], f[0])
     }
     fn p(&self, x: f32, z: f32) -> (f32, f32) {
         match self.rot {
@@ -2051,46 +2063,7 @@ fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
 }
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
-    if crate::roads::on() {
-        return graph::gen_tile(ci, cj);
-    }
-    let kind = cell_kind(ci, cj);
-    let mut g = new_gen(ci, cj, kind);
-    if kind == CellKind::Sea {
-        return (g.c, g.p);
-    }
-    let (cx, cz) = block_center(ci, cj);
-    if kind == CellKind::Beach {
-        gen_beach(&mut g, ci, cj, cz);
-        return (g.c, g.p);
-    }
-    let d = district(ci, cj);
-    if d == District::Country {
-        country(&mut g, ci, cj, cx, cz);
-        signs::cell_signs(&mut g, ci, cj);
-        return (g.c, g.p);
-    }
-    frame_town(&mut g, ci, cj, d);
-    signs::cell_signs(&mut g, ci, cj);
-    match kind {
-        CellKind::Park => park(&mut g, ci, cj, cx, cz),
-        CellKind::Lot => supermarket(&mut g, cx, cz),
-        CellKind::Place => {
-            if let Some(lm) = plan().landmark(ci, cj) {
-                places::build(&mut g, lm, cx, cz);
-            }
-        }
-        _ => match d {
-            District::Suburb => semis(&mut g, cx, cz),
-            District::OldTown => terraces(&mut g, cx, cz),
-            District::Downtown => tower_estate(&mut g, cx, cz),
-            District::Midtown => town_centre(&mut g, cx, cz),
-            District::Industrial => industrial(&mut g, cx, cz),
-            District::Beach => seafront_block(&mut g, cx, cz),
-            District::Country => {}
-        },
-    }
-    (g.c, g.p)
+    graph::gen_tile(ci, cj)
 }
 
 fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {

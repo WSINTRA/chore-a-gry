@@ -403,20 +403,32 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             }
         }
     }
-    // a bus stop on the main roads: the cage at the kerb and the shelter behind it
-    let bus = c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0;
-    let bs = ed.ta + run * 0.28;
-    if bus {
-        let (sa, sb) = (sec_at(bs - 8.0), sec_at(bs + 8.0));
-        if inside(x0, z0, sa.p) && in_town(n, sa.p) {
-            for o in [half - 2.7, half - 0.3] {
-                g.stripe(YELLOW, &sa, &sb, o - 0.06, o + 0.06);
-            }
-            let m = sec_at(bs);
-            let p = add(m.p, mul(m.l, half + 1.7));
-            // the shelter's open front (local -z) looks at the road
-            g.bus_shelter(&F::free(p[0], p[1], m.l[1], -m.l[0]), 0.0, 0.0);
+    // bus stops: the 12 Circular's where its route puts them, and on the other main roads one
+    // here and there for the routes out of town; the cage at the kerb, the shelter behind it, the
+    // flag a little on, the way the bus goes
+    let mut stops: Vec<(f32, f32, &str)> = crate::bus::stops().filter(|b| b.spot.e == e).map(|b| (b.spot.s, b.spot.side, "12 Circular")).collect();
+    if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
+        stops.push((ed.ta + run * 0.28, 1.0, if (he >> 6) % 2 == 0 { "7 Moor Road - The Front" } else { "9 Langrigg - Howe Bank" }));
+    }
+    let bus = !stops.is_empty();
+    let bs = stops.first().map_or(0.0, |b| b.0);
+    for &(s0, side, routes) in &stops {
+        let (sa, sb) = (sec_at(s0 - 8.0), sec_at(s0 + 8.0));
+        let m = sec_at(s0);
+        if !inside(x0, z0, m.p) {
+            continue;
         }
+        for o in [half - 2.7, half - 0.3] {
+            g.stripe(YELLOW, &sa, &sb, side * o - 0.06, side * o + 0.06);
+        }
+        let pave = c.verge() + c.pavement();
+        let p = add(m.p, mul(m.l, side * (half + c.verge() + (pave - c.verge()).max(2.6) * 0.65)));
+        // the shelter's open front (local -z) looks at the road
+        let f = mul(m.l, -side);
+        g.bus_shelter(&F::free(p[0], p[1], -f[1], f[0]), 0.0, 0.0);
+        let q = sec_at(s0 + 3.6 * side);
+        let q = add(q.p, mul(q.l, side * (half + c.verge() + 0.5)));
+        g.bus_flag(&F::free(q[0], q[1], -f[1], f[0]), routes);
     }
     if !town_class && c != Class::A {
         return;
@@ -1030,6 +1042,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         }
     }
     rails(&mut g, n, x0, z0);
+    signs::tile_signs(&mut g, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
     if ci == 5 && promenade(cj) {
         gen_beach(&mut g, ci, cj, cz);
