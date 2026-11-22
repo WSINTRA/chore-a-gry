@@ -9,6 +9,7 @@ pub mod bus;
 pub mod crowd;
 pub mod face;
 pub mod gesture;
+pub mod fx;
 pub mod gfx;
 pub mod jobs;
 pub mod js;

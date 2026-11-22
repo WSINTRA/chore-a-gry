@@ -212,8 +212,9 @@ impl Mats {
                     .entry(t)
                     .or_insert_with(|| {
                         let mut m = materials.get(&tex[t]).cloned().unwrap_or_default();
-                        // soot: the relief stays, the finish does not
-                        m.base_color = Color::linear_rgb(0.085, 0.07, 0.06);
+                        // soot: the relief stays, the finish does not (FIRE: charred near black, a
+                        // little warm where the paint has burnt to rust)
+                        m.base_color = Color::linear_rgb(0.011, 0.009, 0.008);
                         m.metallic_roughness_texture = None;
                         m.metallic = 0.0;
                         m.perceptual_roughness = 0.96;
