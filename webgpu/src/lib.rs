@@ -5,6 +5,7 @@
 //! sky, light and post-processing (`sky`).
 #![cfg(target_arch = "wasm32")]
 mod assets;
+mod fire;
 mod grass;
 mod lights;
 mod mats;
@@ -46,6 +47,8 @@ pub struct Feed {
     /// seconds of game time, for things that move by themselves (wind, rain)
     pub time: f32,
     pub lights: Vec<chore_core::gfx::Light>,
+    /// fire, smoke and sparks this frame (`fire.rs`)
+    pub sprites: Vec<chore_core::gfx::Sprite>,
 }
 
 /// Set by the page when the player clicks to play (`main`).
@@ -246,6 +249,7 @@ fn frame(
     mut cam_fx: Query<(Entity, &mut bevy::camera::Exposure, &mut Bloom, &mut bevy::light::AtmosphereEnvironmentMapLight), With<Camera3d>>,
     mut feed: ResMut<Feed>,
     mut grass: ResMut<grass::Grass>,
+    mut fire_tune: ResMut<fire::FireTune>,
 ) {
     let c = &mut *c;
     let (meshes, materials, images, mediums, paints, binds) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4, &mut *assets.5);
@@ -264,7 +268,9 @@ fn frame(
     }
     game.frame(dt);
     for (name, v) in game.gfx.drain(..) {
-        tune.set(&name, v);
+        if !fire_tune.set(&name, v) {
+            tune.set(&name, v);
+        }
     }
     mats.retune(&tune, materials, paints);
     c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
@@ -289,6 +295,7 @@ fn frame(
     feed.time += dt * game.time_scale;
     feed.lights.clear();
     feed.lights.extend_from_slice(&game.scene.lights);
+    std::mem::swap(&mut feed.sprites, &mut game.scene.sprites);
     sky::apply(game.hour, &tune, &mut sky, &mats, &mut commands, materials, mediums, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
 }
 
@@ -306,13 +313,13 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin))
         .insert_non_send(Client::default())
         .insert_resource(Quality::from_page())
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
-        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup))
-        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update)).chain())
+        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, fire::setup))
+        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update, fire::update)).chain())
         .run();
 }
 

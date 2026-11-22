@@ -30,11 +30,13 @@ fn budget(kind: LightKind, q: &Quality) -> (usize, f32) {
         LightKind::Head => (8, 3, 150.0),
         LightKind::Tail => (6, 0, 60.0),
         LightKind::Blue => (4, 2, 160.0),
+        // burning cars and the flash of an explosion (`fire.rs`, `chore_core::fx`)
+        LightKind::Fire => (6, 3, 220.0),
     };
     (if q.high { high } else { low }, far)
 }
 
-const KINDS: [LightKind; 5] = [LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Tail, LightKind::Blue];
+const KINDS: [LightKind; 6] = [LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Tail, LightKind::Blue, LightKind::Fire];
 
 #[derive(Resource, Default)]
 pub struct Pool {
@@ -53,7 +55,7 @@ pub fn setup(mut commands: Commands, q: Res<Quality>) {
     for _ in 0..count(&[LightKind::Lamp, LightKind::Spill, LightKind::Head]) {
         pool.spots.push(commands.spawn((SpotLight { shadow_maps_enabled: false, ..default() }, Transform::default(), Visibility::Hidden, Pooled)).id());
     }
-    for _ in 0..count(&[LightKind::Tail, LightKind::Blue]) {
+    for _ in 0..count(&[LightKind::Tail, LightKind::Blue, LightKind::Fire]) {
         pool.points.push(commands.spawn((PointLight { shadow_maps_enabled: false, ..default() }, Transform::default(), Visibility::Hidden, Pooled)).id());
     }
     commands.insert_resource(pool);
@@ -67,6 +69,7 @@ fn color(rgb: u32) -> Color {
 pub fn apply(
     feed: Res<Feed>,
     tune: Res<Tune>,
+    fire: Res<crate::fire::FireTune>,
     q: Res<Quality>,
     mut pool: ResMut<Pool>,
     mut spots: Query<(&mut Transform, &mut SpotLight, &mut Visibility), (With<Pooled>, Without<PointLight>)>,
@@ -77,6 +80,7 @@ pub fn apply(
     let (mut ns, mut np) = (0usize, 0usize);
     let mut order: Vec<(f32, &Light)> = Vec::new();
     let mut shadow_given = false;
+    let mut fire_shadow_left = fire.light_shadow > 0.5;
     for kind in KINDS {
         let (n, far) = budget(kind, &q);
         let n = ((n as f32 * tune.light_n) as usize).min(n * 2);
@@ -87,6 +91,7 @@ pub fn apply(
             LightKind::Head => (tune.head_lm, 60.0),
             LightKind::Tail => (tune.tail_lm, 7.0),
             LightKind::Blue => (tune.blue_lm, 26.0),
+            LightKind::Fire => (fire.light_lm, 30.0),
         };
         if n == 0 || (fixed && on <= 0.0) || lumens <= 0.0 {
             continue;
@@ -139,11 +144,15 @@ pub fn apply(
                     };
                     *v = Visibility::Visible;
                 }
-                LightKind::Tail | LightKind::Blue => {
+                LightKind::Tail | LightKind::Blue | LightKind::Fire => {
                     let Some(Ok((mut t, mut p, mut v))) = pool.points.get(np).map(|e| points.get_mut(*e)) else { continue };
                     np += 1;
                     *t = Transform::from_translation(pos);
-                    *p = PointLight { color: color(l.color), intensity: lumens * k, range, radius: 0.1, shadow_maps_enabled: false, ..default() };
+                    let is_fire = kind == LightKind::Fire;
+                    // the nearest fire may throw shadows (`gfx fire_shadow 1`): people and cars against it
+                    let shadow = is_fire && q.high && fire_shadow_left && *d < 60.0;
+                    fire_shadow_left &= !shadow;
+                    *p = PointLight { color: color(l.color), intensity: lumens * k, range, radius: if is_fire { 0.6 } else { 0.1 }, shadow_maps_enabled: shadow, ..default() };
                     *v = Visibility::Visible;
                 }
             }

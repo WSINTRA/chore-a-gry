@@ -226,7 +226,12 @@ impl App {
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
             // renderer tuning, for the client to pick up (`gfx <name> <value>`; see webgpu/src/sky.rs)
-            "gfx" if !word.is_empty() => self.gfx.push((word.to_string(), g(0, 0.0))),
+            // (`fx_<name>` settings are the core's own: fire and smoke, `fx.rs`)
+            "gfx" if !word.is_empty() => {
+                if !self.render.fx.tune.set(word, g(0, 0.0)) {
+                    self.gfx.push((word.to_string(), g(0, 0.0)));
+                }
+            }
             "orbit" => self.photo = if word == "off" { Photo::Off } else { Photo::Orbit(g(0, 0.0).to_radians(), g(1, 3.0), g(2, 1.5), g(3, 1.1)) },
             "photo" => self.photo = if a.len() >= 6 { Photo::Fixed([a[0], a[1], a[2]], [a[3], a[4], a[5]]) } else { Photo::Off },
             // `placecam <deg> <dist> <cam height> <target height> <name>`: a fixed camera on a named
@@ -463,6 +468,17 @@ impl App {
                 if let Some(c) = s.cars.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap()).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
                     c.wreck = true;
                     c.hp = 0.0;
+                    // burnt out a good while ago: a last thread of smoke
+                    c.wreck_t = crate::fx::COLD_WRECK;
+                }
+            }
+            // FIRE: set the nearest vehicle that nobody is in alight (it burns, goes up, burns out
+            // and smoulders: fx.rs); `ignite <x> <z>` the one nearest that point
+            "ignite" => {
+                let (x, z) = if a.len() >= 2 { (a[0], a[1]) } else { (s.player.x, s.player.z) };
+                if let Some(c) = s.cars.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap() && !c.wreck && c.burn < 0.0).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
+                    c.hp = 0.0;
+                    c.burn = crate::fx::FUSE;
                 }
             }
             "carhp" => {

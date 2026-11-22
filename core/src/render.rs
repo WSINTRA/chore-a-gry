@@ -920,72 +920,6 @@ fn pose_ragdoll(scene: &mut Scene, g: &HumanGfx, rd: &Ragdoll, armed: bool) {
     }
 }
 
-struct Particle {
-    node: H,
-    life: f32,
-    max: f32,
-    v: V3,
-    s0: f32,
-    s1: f32,
-    grav: f32,
-}
-
-struct Pool {
-    items: Vec<Particle>,
-    next: usize,
-}
-
-impl Pool {
-    fn new(scene: &mut Scene, mats: &Mats, n: usize, color: u32, glow: bool) -> Self {
-        let mut g = Geo::default();
-        g.uv_fix = Some(crate::meshgen::pal_uv(color));
-        diamond(&mut g, 0.5);
-        let s = g.build();
-        let m = if glow { mats.glow.clone() } else { mats.solid.clone() };
-        let items = (0..n)
-            .map(|_| {
-                let node = mesh_node(scene, vec![(s.clone(), m.clone())], false);
-                scene.node(node).set_visibility(false);
-                Particle { node, life: 0.0, max: 1.0, v: v3(0.0, 0.0, 0.0), s0: 1.0, s1: 1.0, grav: 0.0 }
-            })
-            .collect();
-        Pool { items, next: 0 }
-    }
-    fn spawn(&mut self, scene: &mut Scene, p: V3, v: V3, life: f32, s0: f32, s1: f32, grav: f32) {
-        let n = self.items.len();
-        let it = &mut self.items[self.next];
-        self.next = (self.next + 1) % n;
-        it.life = life;
-        it.max = life;
-        it.v = v;
-        it.s0 = s0;
-        it.s1 = s1;
-        it.grav = grav;
-        let node = &mut scene.node(it.node);
-        node.set_visibility(true);
-        node.set_position(p).set_scale(v3(s0, s0, s0));
-    }
-    fn update(&mut self, scene: &mut Scene, dt: f32) {
-        for it in self.items.iter_mut() {
-            if it.life <= 0.0 {
-                continue;
-            }
-            it.life -= dt;
-            let node = &mut scene.node(it.node);
-            if it.life <= 0.0 {
-                node.set_visibility(false);
-                continue;
-            }
-            let k = 1.0 - it.life / it.max;
-            it.v.y -= it.grav * dt;
-            let p = node.pos + it.v * dt;
-            let s = (it.s0 + (it.s1 - it.s0) * k) * (1.0 - k * k * k);
-            let spin = rot_y(k * 3.0) * rot_x(k * 2.0);
-            node.set_position(p).set_scale(v3(s, s, s)).set_rotation(spin);
-        }
-    }
-}
-
 pub struct Render {
     mats: Mats,
     ground: H,
@@ -1034,7 +968,6 @@ pub struct Render {
     props: HashMap<u32, H>,
     prop_surf: HashMap<(PropKind, u32), Surfs>,
     load_surf: HashMap<PropKind, Surfs>,
-    water: Pool,
     pickups: HashMap<u32, H>,
     pick_surf: [Mesh; 4],
     rockets: HashMap<u32, H>,
@@ -1042,18 +975,12 @@ pub struct Render {
     heli: H,
     heli_rotor: H,
     heli_tail: H,
-    fire: Pool,
-    fire2: Pool,
-    smoke: Pool,
-    smoke_l: Pool,
-    debris: Pool,
-    spark: Pool,
-    blood: Pool,
+    /// fire, smoke, sparks and the rest (`fx.rs`); its settings are `gfx fx_<name>`
+    pub fx: crate::fx::Effects,
     tracers: Vec<(H, f32)>,
     tracers_cop: Vec<(H, f32)>,
     tr_next: usize,
     trc_next: usize,
-    rng: u32,
     time: f32,
 }
 
@@ -1293,15 +1220,6 @@ impl Render {
         let tracers = mk(scene, &tr_s, 36);
         let tracers_cop = mk(scene, &trc_s, 28);
 
-        let fire = Pool::new(scene, &mats, 60, 0xff7a1a, true);
-        let fire2 = Pool::new(scene, &mats, 50, 0xffc83d, true);
-        let smoke = Pool::new(scene, &mats, 90, 0x242424, false);
-        let smoke_l = Pool::new(scene, &mats, 50, 0xa4a4a4, false);
-        let debris = Pool::new(scene, &mats, 40, 0x332a22, false);
-        let spark = Pool::new(scene, &mats, 40, 0xffe9a8, true);
-        let blood = Pool::new(scene, &mats, 30, 0xb01020, false);
-        let water = Pool::new(scene, &mats, 60, 0xbfe6ff, false);
-
         Render {
             mats,
             ground,
@@ -1336,7 +1254,6 @@ impl Render {
             props: HashMap::new(),
             prop_surf: HashMap::new(),
             load_surf: HashMap::new(),
-            water,
             pickups: HashMap::new(),
             pick_surf,
             rockets: HashMap::new(),
@@ -1344,30 +1261,14 @@ impl Render {
             heli,
             heli_rotor,
             heli_tail,
-            fire,
-            fire2,
-            smoke,
-            smoke_l,
-            debris,
-            spark,
-            blood,
+            // the client with an atmosphere of its own (WebGPU) draws sprites and lights by the hour
+            fx: crate::fx::Effects::new(!sky_dome, !sky_dome),
             tracers,
             tracers_cop,
             tr_next: 0,
             trc_next: 0,
-            rng: 12345,
             time: 0.0,
         }
-    }
-
-    fn r(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng & 0xffff) as f32 / 65535.0
-    }
-    fn rs(&mut self) -> f32 {
-        self.r() * 2.0 - 1.0
     }
 
     fn build_car(&mut self, scene: &mut Scene, c: &Car, detail: bool) -> CarGfx {
@@ -1776,56 +1677,7 @@ impl Render {
 
     fn apply_fx(&mut self, scene: &mut Scene, fx: &Fx) {
         match fx {
-            Fx::Explosion { p, size } => {
-                let s = *size;
-                for i in 0..16 {
-                    let (a, e, sp) = (self.r() * 6.28, self.r() * 1.4, (4.0 + self.r() * 9.0) * s);
-                    let v = v3(a.cos() * e.cos() * sp, e.sin() * sp, a.sin() * e.cos() * sp);
-                    let life = 0.55 + self.r() * 0.3;
-                    let pool = if i % 2 == 0 { &mut self.fire } else { &mut self.fire2 };
-                    pool.spawn(scene, *p + v3(0.0, 0.5, 0.0), v, life, 1.4 * s, 4.6 * s, 0.0);
-                }
-                for _ in 0..12 {
-                    let (a, sp) = (self.r() * 6.28, 1.0 + self.r() * 4.0);
-                    let v = v3(a.cos() * sp, 2.0 + self.r() * 4.0, a.sin() * sp);
-                    let life = 2.2 + self.r();
-                    self.smoke.spawn(scene, *p + v3(0.0, 1.0, 0.0), v, life, 1.6 * s, 6.0 * s, 0.0);
-                }
-                for _ in 0..12 {
-                    let (a, sp) = (self.r() * 6.28, 6.0 + self.r() * 12.0);
-                    let v = v3(a.cos() * sp, 5.0 + self.r() * 9.0, a.sin() * sp);
-                    self.debris.spawn(scene, *p + v3(0.0, 0.5, 0.0), v, 1.3, 0.35, 0.2, 18.0);
-                }
-            }
-            Fx::Smoke { p, dark } => {
-                let v = v3(self.rs() * 0.4, 1.6 + self.r(), self.rs() * 0.4);
-                let pool = if *dark { &mut self.smoke } else { &mut self.smoke_l };
-                pool.spawn(scene, *p, v, 1.5, 0.45, 2.1, 0.0);
-            }
-            Fx::Fire { p } => {
-                let v = v3(self.rs() * 0.6, 2.0 + self.r() * 2.0, self.rs() * 0.6);
-                let o = v3(self.rs() * 0.6, 0.0, self.rs() * 0.6);
-                let pool = if self.r() < 0.5 { &mut self.fire } else { &mut self.fire2 };
-                pool.spawn(scene, *p + o, v, 0.5, 0.9, 0.3, 0.0);
-            }
-            Fx::Spark { p } => {
-                for _ in 0..3 {
-                    let v = v3(self.rs() * 3.0, self.r() * 4.0, self.rs() * 3.0);
-                    self.spark.spawn(scene, *p, v, 0.25, 0.16, 0.05, 12.0);
-                }
-            }
-            Fx::Water { p } => {
-                for _ in 0..2 {
-                    let v = v3(self.rs() * 1.6, 9.0 + self.r() * 4.0, self.rs() * 1.6);
-                    self.water.spawn(scene, *p, v, 1.3, 0.3, 0.5, 16.0);
-                }
-            }
-            Fx::Blood { p } => {
-                for _ in 0..4 {
-                    let v = v3(self.rs() * 1.8, self.r() * 3.0, self.rs() * 1.8);
-                    self.blood.spawn(scene, *p, v, 0.4, 0.18, 0.06, 12.0);
-                }
-            }
+            Fx::Explosion { .. } | Fx::Smoke { .. } | Fx::Fire { .. } | Fx::Spark { .. } | Fx::Water { .. } | Fx::Blood { .. } => self.fx.event(fx),
             Fx::Tracer { a, b, cop } => {
                 let (list, next) = if *cop { (&mut self.tracers_cop, &mut self.trc_next) } else { (&mut self.tracers, &mut self.tr_next) };
                 let n = list.len();
@@ -2295,9 +2147,8 @@ impl Render {
             self.apply_fx(scene, f);
         }
         sim.fx = fx;
-        for pool in [&mut self.fire, &mut self.fire2, &mut self.smoke, &mut self.smoke_l, &mut self.debris, &mut self.spark, &mut self.blood, &mut self.water] {
-            pool.update(scene, dt);
-        }
+        let cam = sim.cam.pos;
+        self.fx.update(scene, &sim.cars, cam, dt);
         for list in [&mut self.tracers, &mut self.tracers_cop] {
             for t in list.iter_mut() {
                 if t.1 > 0.0 {
