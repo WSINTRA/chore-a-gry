@@ -1,0 +1,107 @@
+# Bare-knuckle boxing: squaring up and the fight camera, the guard, jab, cross, hook, body shot, slip and duck, shove, a punch landing and a hit taken, a knockdown into the ragdoll and a man getting up; then three men who circle and take turns, people who stop to watch, and the police who come for him while the lads walk off
+time 13
+place the green
+wait 2.5
+hud on
+expect fists == true
+# one man, a brawler, comes for him: he squares up without being asked
+box spar brawler 1
+until box_lock == true 6
+wait 1.0
+shot squared-up
+state squared-up
+expect box_foes == 1
+# the moves, in slow motion (the brawler is held back while they are shown)
+speed 0.25
+box foe near 3
+key space down
+wait 0.8
+shot guard
+key space up
+box foe near 3
+hold fire 0.1
+wait 0.35
+shot jab
+wait 1.2
+box foe near 3
+hold alt 0.1
+wait 0.5
+shot cross
+wait 1.6
+box foe near 3
+hold shift+fire 0.1
+wait 0.5
+shot hook
+wait 1.6
+box foe near 3
+hold shift+alt 0.1
+wait 0.6
+shot body
+wait 1.6
+box foe near 3
+hold a+c 0.1
+wait 0.5
+shot slip-left
+wait 1.4
+box foe near 3
+tap c
+wait 0.5
+shot duck
+wait 1.4
+box foe near 3
+tap v
+wait 0.35
+shot shove
+wait 1.5
+state moves
+expect box_landed >= 1
+speed 1
+# he lets the brawler have a go, guard down, and takes one
+box foe wind 1
+until box_taken >= 1 20
+wait 0.15
+shot hit-taken
+# a cross to a dazed man: down, into the ragdoll; a street brawler stays down
+box foe daze 0.97
+box foe near 3
+speed 0.3
+hold alt 0.12
+until box_kos >= 1 6
+wait 0.6
+shot knockdown
+speed 1
+wait 2
+shot on-the-floor
+expect box_kos >= 1
+# a big lad gets up from the first one
+box spar big 1
+until box_lock == true 6
+box foe daze 0.97
+box foe near 2
+wait 0.2
+hold alt 0.12
+until box_kos >= 2 8
+until box_foes >= 1 15
+burst getting-up 4 0.25
+wait 2
+# three at once (a fresh fight: the street is quiet again): one comes in at a time, the others circle, the turn goes round
+box clear
+wait 1
+box spar mixed 3
+box auto on
+until box_foes >= 2 6
+wait 3
+shot three-circle
+state three
+expect box_turns <= 2
+expect onlookers >= 1
+wait 4
+shot three-turns
+# somebody rings the police; when they come the lads walk off, and it is him they want
+until heat >= 1 25
+ped cop
+wait 1.5
+shot police
+state police
+expect box_foes == 0
+box auto off

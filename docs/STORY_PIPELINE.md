@@ -131,7 +131,10 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 | `fetch <item> <mark>` / `deliver <item> <mark>` | goes there on foot and stays a second | job target, `Mode::Foot` |
 | `follow <cast> <mark>` | keeps up while they walk to the mark (they wait if he falls behind) | |
 | `escape` | gets the police heat to nothing | `Sim::heat` |
-| `fight <cast>` | knocks them down (no fighting system yet: see TASKS) | |
+| `fight <cast>[:<style>]...` | a street fight with those of the scene's people (styles `brawler boxer big coward`; brawler by default): they come at him with their fists, take turns, and it is done when every one has had enough; if they leave him on the floor they come again a few seconds later | `fight.rs`, `boxing.rs` |
+| `bout <cast> <style> <mark>` | a fair fight with one of them in a ring of onlookers on a mark, with a referee and a count; lost, it is fought again | `Sim::bout_with` |
+| `chase <cars> <mark> [radius]` | gets there in a vehicle with that many of Mallone's motors after him; they are called off when he arrives | `Sim::gang_chase`, a job target, `Mode::Drive` |
+| `passenger <vehicle> <driver> <mark> [dialogue]` | is driven there by one of them in the scene's vehicle (she takes the shortest way by road; his keys do nothing); the dialogue plays over the ride like narration; she gets down at her door when it pulls up | `driven.rs` |
 | `job <kind> [seed]` | does one of the game's jobs (`gry`, `hay`, ...) | `Sim::job_start` |
 | `work <n>` | does n jobs of his choosing from the boards | `Jobs::done` |
 | `goto <stage>` / `end` | jumps / ends the scene | |
@@ -183,7 +186,8 @@ Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <wor
 `standing <who> <+n>`, `item <name> <+n>`, `unlock <what>`, `cash <+n>`, `rep <+n>`,
 `music <cue>|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
 `put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
-*met*), `park <vehicle> <mark> <bearing>`.
+*met*), `park <vehicle> <mark> <bearing>`, `burn <subject> [secs]` (flames and smoke for that long
+over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck).
 
 A short example (beat 3's offer, abridged):
 
@@ -248,7 +252,7 @@ A short example (beat 3's offer, abridged):
   play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
 
 Not yet: performance beyond gestures (faces, lip movement, turning heads to a speaker), the
-narrator's voice over the title screen, a fight, stealth, props for scenes beyond the few loose
+narrator's voice over the title screen, stealth, props for scenes beyond the few loose
 things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
 cutting a conversation's camera between more than two people, lines that play while walking.
 See `harness/TASKS.md`, "Story".

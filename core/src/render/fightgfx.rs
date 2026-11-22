@@ -98,7 +98,7 @@ fn billboard(scene: &mut Scene, mats: &Mats, x: f32, z: f32, face: f32, headline
 fn front_board(scene: &mut Scene, mats: &Mats, f: &crate::gang::Front) -> H {
     let mut p = Parts::default();
     let face = f.face[0].atan2(f.face[1]);
-    let (x, z) = (f.x - f.face[0] * 1.2, f.z - f.face[1] * 1.2);
+    let (x, z) = (f.x - f.face[0] * 2.4, f.z - f.face[1] * 2.4);
     let y0 = ground_y(x, z);
     let n = v3(face.sin(), 0.0, face.cos());
     let r = v3(face.cos(), 0.0, -face.sin());

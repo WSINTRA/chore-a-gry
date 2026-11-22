@@ -1,0 +1,38 @@
+# Fair fights: the ring on the Fair Field with its stakes and the bill (who is next, for how much), F to take the fight, the onlookers coming round, the referee, the round, a knockdown and the count, the purse paid and the ring breaking up; and the ring behind a pub
+time 15
+box venue drovers
+wait 2.5
+shot behind-the-pub
+expect prompt ~ Take
+box venue fair
+cash 0
+wait 2.5
+hud on
+shot fair-field-ring
+expect prompt ~ Take
+tap f
+until bout == gather 5
+wait 2
+shot gather
+expect onlookers >= 8
+box auto on
+box edge 2.5
+until bout == round 8
+wait 2.5
+shot round
+state round
+until bout == count 90
+wait 1.8
+shot count
+until bout_result == won 60
+wait 0.5
+shot won
+state won
+expect cash >= 15
+expect heat == 0
+wait 7
+shot ring-breaks-up
+expect onlookers == 0
+box auto off
+box edge 1
+expect dead == false

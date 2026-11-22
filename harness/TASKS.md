@@ -592,6 +592,39 @@ saved in localStorage; the title screen has a reset.
   takes whatever lanes are left on the moor, a gate every second junction, so its gates can be
   round a corner from each other: the clock has not been re-tuned by play (G6).
 
+- [x] **G12 Bare-knuckle boxing** (`core/src/boxing.rs`, `fight.rs`; `docs/STORY.md` 6.7). Fists
+  are the default (a gun only once found: an ammo pickup, or `weapon`); left button jab, Shift+left
+  hook, right button cross, Shift+right body shot, Space a guard, C a slip (with A/D) or a duck, V
+  a shove, Q squares up (the fight camera holds both men; anyone coming for him squares him up by
+  himself). Stamina, a guard that wears down and breaks, daze that puts a man down into the
+  ragdoll and has him get up (a fair-fight man as often as his style allows, a street brawler
+  stays down), hits shown by side and to the body, counters. Styles: brawler, boxer, big lad,
+  coward (runs when hit or when a mate goes down); they read a held guard and slips and tire.
+  Several take turns and circle; onlookers come; after a while somebody rings the police and the
+  lads walk off. Fair fights at the Fair Field and behind every pub (F at the ring): a bill of
+  four, referee, count of ten, purse and name. Fists never kill (unit test). Scenarios `boxing`,
+  `fair-fight`. Still wanted: a real hit-reaction animation set (today a lean of the chest and
+  the head), feet that step with the punches, men in the bill with faces of their own, the purse
+  scaled by standing, sound beyond the thud.
+- [x] **G13 Mallone's organisation** (`core/src/gang.rs`; 6.6). Turf from the network (Beckfoot
+  Works, the Staithe and Fish Quay, Howe Bank Estate, Carr Lane Estate), shown red on the map once
+  a lookout has rung ahead; a threat of five of its own (red marks under the heat) that wears off
+  quickly off his ground and slowly on it unseen; lads on foot, a lieutenant at level 3 (names are
+  placeholders: open question 3), motors that follow on the road graph and box a car in without
+  ramming and let the lads out; they back off off his ground and when the police come. His fronts,
+  the skip hire and the boxing club, have boards. `gang threat`. Scenario `gang`. Still wanted:
+  the lieutenants as people in the story, the boxing club as a venue with its own bill, the
+  lookouts' phone as a prop, the threat spilling into what the estate's doors do (S14).
+- [x] **G14 Prejudice, first version** (`core/src/prejudice.rs`; 6.5): a stop and search by the
+  next panda in sight of him every few minutes (stand for it: twenty minutes gone, a gun found and
+  taken with fifty pounds; walk off: failing to stop); the shopkeepers of the estates' shops and
+  the supermarket come to the door and refuse him, watch him to the door, or serve him like
+  anybody by his standing (honest work and the estate up, hurting people down); everything he
+  does counts half as much again with the police (said on the HUD); the Gazette's billboards
+  carry a headline that follows the story and gets it wrong. Unit tests in `prejudice.rs`. Still
+  wanted: a scenario of its own (`prej search`, `prej shop`, `prej board`), docked pay and boards
+  that will not hire him (S16), being moved on from a verge, the phone-in radio.
+
 ## The map (user request)
 
 - [x] **M1 The first view must not change.** See S1: all 81 cells are made before the first
@@ -824,12 +857,17 @@ To do, in the order of `docs/STORY.md` section 10:
 - [ ] **S7 Performance.** Heads turn to whoever speaks, a laugh, lips while a line plays, Ladjo's
   own gestures (only the scene's other people have them), a lean pose that leans. Evidence: every
   `talk` shot. Follows the skinned-character work (`docs/STORY.md` section 6, item 4).
-- [ ] **S8 Beat 5 "Crossing over"** (`story/scenes/05-crossing-over.txt`, scenario
-  `story-05-crossing-over`): Mallone's lads burn the trap or run the cob onto the main road; the
-  first fight and the first chase. Needs: fighting (bare-knuckle, `docs/STORY.md` 6.7) so the
-  `fight` stage is more than "knock them down"; Mallone's cars (6.6); a burnt trap (`burn`
-  works for cars, not the trap). Words: koramengro, trash, pogger.
-- [ ] **S9 Beat 6 "Tests, allies, enemies"** (`06-*.txt`, one file per mission: the market with
+- [x] **S8 Beat 5 "Crossing over"** (`story/scenes/05-crossing-over.txt`, scenario
+  `story-05-crossing-over`): the trap set alight on The Green (`burn`), the cut scene by it, a
+  real street fight with two of Mallone's lads (`fight lad-one:brawler lad-two:coward`), Maureen,
+  the first chase by his motors (`chase 2 safe`) up to Pigeon Bank. Words koramengro, pogger,
+  trash. Draft lines. Still wanted: a burnt trap that looks burnt (today it sheds a wheel under the
+  flames), the cob on the main road as the other way it can go.
+- [ ] **S9 Beat 6 "Tests, allies, enemies"**: two of five done, draft lines: `06-market-day`
+  (Sophi drives him in her van, `passenger`, lines over the ride; the `stall` job; words bickin,
+  kin, dadus) and `06-the-horse-fair` (his mare in a dealer's shafts, a fair fight for her,
+  `bout dealer big ring`, driven home; word grasni). Still to write: the coursing meet, the wagon
+  past the police line, the Gazette reporter. (`06-*.txt`, one file per mission: the market with
   Sophi, the horse fair, the coursing meet, the wagon past the police line, the Gazette
   reporter; scenarios `story-06-*`). Needs: Sophi driving (an NPC driver for the player's
   vehicle), standing that changes what the estate does, the Puro's second story (section 9: the

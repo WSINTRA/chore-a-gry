@@ -544,6 +544,20 @@ impl Sim {
             return (if vf < tgt { 0.8 } else { -0.6 }, steer_to(tx, tz), false, false);
         };
         let ph = self.cars[pi].h;
+        if ps < 3.0 {
+            // he has stopped (or never got going): each pulls up across his car from where it
+            // came, six or seven metres off, and stays there in his way
+            let (ux, uz) = (sx / sep, sz / sep);
+            let off = 6.5 + slot as f32 * 0.8;
+            let (tx, tz) = (px - ux * off, pz - uz * off);
+            let d = (tx - cx).hypot(tz - cz);
+            if d < 1.8 || sep < off - 0.5 {
+                let stopped = vf.abs() < 1.0;
+                return (if vf > 0.5 { -1.0 } else { 0.0 }, 0.0, stopped, false);
+            }
+            let tgt = (d * 0.8).clamp(2.5, 13.0);
+            return (if vf < tgt { 0.85 } else { -0.7 }, steer_to(tx, tz), false, false);
+        }
         // the way he is going (the way he is pointing, at a standstill)
         let (fx, fz) = if ps > 2.0 { (pvx / ps, pvz / ps) } else { (ph.sin(), ph.cos()) };
         let (rx, rz) = (-fz, fx);
@@ -687,7 +701,7 @@ impl Sim {
             self.gang_lads(),
             g.lookouts.len(),
             g.seen,
-            g.backing,
+            g.backing && g.threat > 0.0,
             g.calls,
             g.last,
             front
@@ -695,7 +709,7 @@ impl Sim {
     }
 
     /// Harness: `gang threat <n>`, `gang known all|<turf>`, `gang goto <turf>|skip|club`,
-    /// `gang chase <cars>`, `gang off`.
+    /// `gang chase <cars>`, `gang off`, `gang lookout` (one in front of the player).
     pub fn gang_command(&mut self, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         match a(0) {
@@ -719,9 +733,23 @@ impl Sim {
                 self.gang.dirty = true;
             }
             "chase" => self.gang_chase(a(1).parse().unwrap_or(2)),
+            // a lookout on the pavement 14 m in front of the player, looking at him
+            "lookout" => {
+                let (px, pz, h) = (self.player.x, self.player.z, self.player.heading);
+                let (x, z) = (px + h.sin() * 14.0, pz + h.cos() * 14.0);
+                let turf = self.gang.on_turf.unwrap_or(0);
+                let i = self.spawn_human(HKind::Ped, x, z);
+                let hm = &mut self.humans[i];
+                hm.look = 8;
+                hm.y = ground_y(x, z);
+                hm.heading = (px - x).atan2(pz - z);
+                hm.stay = Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15 }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+                let id = hm.id;
+                self.gang.lookouts.push(Lookout { turf, corner: usize::MAX, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
+            }
             "off" => self.gang_call_off(),
             "goto" => {
-                let spot = fronts().iter().find(|f| f.key == a(1)).map(|f| (f.x + f.face[0] * 1.0, f.z + f.face[1] * 1.0, (-f.face[0]).atan2(-f.face[1]))).or_else(|| turfs().iter().find(|t| t.key == a(1)).map(|t| (t.centre().0, t.centre().1, 0.0)));
+                let spot = fronts().iter().find(|f| f.key == a(1)).map(|f| (f.x + f.face[0] * 7.5, f.z + f.face[1] * 7.5, (-f.face[0]).atan2(-f.face[1]))).or_else(|| turfs().iter().find(|t| t.key == a(1)).map(|t| (t.centre().0, t.centre().1, 0.0)));
                 if let Some((x, z, h)) = spot {
                     if let Some(i) = self.player_car() {
                         self.cars[i].driver = Driver::None;

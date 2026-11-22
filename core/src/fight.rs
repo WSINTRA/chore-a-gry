@@ -646,10 +646,11 @@ impl Sim {
         }
         let (gang, hostile) = (f.gang, f.hostile);
         self.humans[i].fight = Some(f);
+        // backwards off his feet, not up into the air
         let h = &mut self.humans[i];
-        h.kx = dx * 3.4;
-        h.kz = dz * 3.4;
-        h.vy = 1.7;
+        h.kx = dx * 2.2;
+        h.kz = dz * 2.2;
+        h.vy = 0.35;
         let (x, z) = (h.x, h.z);
         self.knock_human(i, secs);
         self.snd("thud", x, z, 1.0);
@@ -692,9 +693,9 @@ impl Sim {
             }
             None => robbed = downs >= 2,
         }
-        self.player.kx = dx * 3.2;
-        self.player.kz = dz * 3.2;
-        self.player.vy = 1.6;
+        self.player.kx = dx * 2.2;
+        self.player.kz = dz * 2.2;
+        self.player.vy = 0.35;
         self.knock_player(secs);
         self.fx.push(Fx::Sound { name: "thud", vol: 1.0 });
         if robbed {
@@ -1641,7 +1642,43 @@ impl Sim {
                         "wind" => f.stamina = num(2, 1.0),
                         "daze" => f.daze = num(2, 0.0),
                         "guard" => f.guard = num(2, 1.0),
+                        // he waits a moment, a step in front of the player (for looking at the moves)
+                        "near" => f.think = num(2, 2.0),
                         _ => {}
+                    }
+                }
+                if a(1) == "near" {
+                    if let Some(i) = self.human_index(self.boxing.target) {
+                        let (px, pz, ph) = (self.player.x, self.player.z, self.player.heading);
+                        let h = &mut self.humans[i];
+                        h.x = px + ph.sin() * 1.15;
+                        h.z = pz + ph.cos() * 1.15;
+                        h.heading = ph + PI;
+                        h.kx = 0.0;
+                        h.kz = 0.0;
+                    }
+                }
+            }
+            // everybody who was fighting goes back to being somebody in the street, and the police forget it
+            "clear" => {
+                for h in self.humans.iter_mut() {
+                    if h.fight.as_ref().is_some_and(|f| f.hostile) {
+                        h.remove = true;
+                    }
+                }
+                self.humans.retain(|h| !h.remove);
+                self.boxing.street_t = 0.0;
+                self.boxing.called = false;
+                self.boxing.melted = false;
+                self.boxing.fallen = 0;
+                self.boxing.me.downs = 0;
+                self.boxing.me.daze = 0.0;
+                self.boxing.lock = false;
+                self.watchers_release();
+                self.heat = Default::default();
+                for c in self.cars.iter_mut() {
+                    if let Some(ai) = c.ai.as_mut() {
+                        ai.chase = false;
                     }
                 }
             }

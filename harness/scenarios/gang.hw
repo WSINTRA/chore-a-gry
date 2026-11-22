@@ -1,0 +1,77 @@
+# Mallone's organisation: his ground (Howe Bank), a lookout on the phone who rings ahead, the threat (red, apart from police heat) and his ground on the map once known, his lads on foot, his fronts (the skip hire, the boxing club), his motors that box a car in without ramming it and the lads getting out, and how they back off off his ground and when the police come
+time 13
+gang goto howe
+wait 2.5
+hud on
+shot howe-bank
+expect gang_turf == howe
+expect gang_threat == 0
+# a lookout gets his phone out
+gang lookout
+until gang_seen == true 6
+wait 1.0
+orbit 200 6 2.2 1.4
+shot lookout-on-the-phone
+orbit off
+until gang_calls >= 1 10
+wait 0.5
+shot rung-ahead
+state rung
+expect gang_threat >= 1
+expect gang_known ~ howe
+map big
+wait 0.5
+shot map-his-ground
+map small
+# his lads come round the corner
+gang threat 3
+until gang_lads >= 1 20
+wait 2.5
+shot his-lads
+state lads
+# off his ground they let him go
+place the green
+until gang_backing == true 12
+wait 2
+shot backed-off
+expect gang_lads == 0
+# his fronts
+gang goto skip
+wait 2
+shot skip-hire
+expect gang_front ~ SKIP
+orbit 180 9 2.5 2.2
+wait 0.5
+shot skip-hire-board
+orbit off
+gang goto club
+wait 2
+shot boxing-club
+# his motors on a car: they get round it and box it in, and the lads get out
+gang goto howe
+spawn sedan
+wait 0.3
+mount
+until in_car == true 4
+gang chase 2
+until gang_cars >= 2 30
+until gang_car_dist < 25 40
+wait 3
+shot motors-boxing-in
+state motors
+expect car_hp > 80
+until in_car == false 30
+wait 1
+shot dragged-out
+gang off
+expect dead == false
+tap f
+until in_car == false 4
+# the police: his lads melt away and leave him to them
+gang threat 2
+until gang_lads >= 1 20
+heat 1
+ped cop
+until gang_backing == true 8
+wait 0.5
+shot police-come
