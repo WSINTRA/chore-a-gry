@@ -2,8 +2,13 @@
 # building blocks are those of assets/player.py (which is a script, not a module, so its helpers
 # are repeated here in parametrised, lighter form):
 #
-#   body (torso, pelvis, neck)   head (pivot at the top of the neck; hat, hair, eyes)
+#   body (torso, pelvis)   head (pivot at the top of the neck; hat, hair, eyes, and the neck itself)
 #   thigh_l/r  shin_l/r (with shoe)  upper_l/r  fore_l (with open hand)  fore_r  hand_r
+#
+# The characters are exported skinned (hwm.HumanSkeleton, "HWM3"): one mesh, weighted to those
+# parts as bones. A piece's part name now says which limb it belongs to. Each leg is one tube from
+# inside the seat to the hem and each arm one from inside the shoulder to the cuff (named for the
+# shin and the forearm), and the neck is part of the head's skin, running down inside the collar.
 #
 # People face -y; +x is their left; z is up; the ground is z = 0. Organic pieces (head, hands, hair)
 # are "blobs": overlapping ellipsoids fused by a voxel remesh and decimated. Cloth is lofted from
@@ -37,6 +42,7 @@ def begin():
     global scene, k
     scene = hwm.reset()
     k = hwm.Kit(scene)
+    k.skeleton = hwm.HumanSkeleton()
     k.bevel_r = 0.0015      # small things: buttons, buckles, shoe welts
     return k
 
@@ -338,10 +344,10 @@ def orient(bm, centre):
         bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
 
 
-def form(name, cur, mat, zs, nseg=14, off=0.0, p=2.0, cx=0.0, wr=None, caps=(True, True), keep=None, lip=(0.0, 0.0)):
+def form(name, cur, mat, zs, nseg=14, off=0.0, p=2.0, cx=0.0, wr=None, caps=(True, True), keep=None, lip=(0.0, 0.0), mat2=None):
     """Lofts a closed tube through the cross-sections of `cur` at the heights `zs`. `wr(a, z)` adds
     wrinkles; `keep(a, z)` can leave faces out; `lip` = (first, last) turns an open end inwards by
-    that much so it is not a see-through pipe."""
+    that much so it is not a see-through pipe. `mat2` = (material, z): faces below z wear it."""
     bm = bmesh.new()
     zs = list(zs)
     rows = [(z, 0.0) for z in zs]
@@ -370,7 +376,14 @@ def form(name, cur, mat, zs, nseg=14, off=0.0, p=2.0, cx=0.0, wr=None, caps=(Tru
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     orient(bm, Vector((cx, cur(zs[len(zs) // 2])[3], (zs[0] + zs[-1]) / 2)))
-    return k._add(name, bm, mat)
+    if mat2 is not None:
+        for f in bm.faces:
+            if f.calc_center_median().z < mat2[1]:
+                f.material_index = 1
+    ob = k._add(name, bm, mat)
+    if mat2 is not None:
+        ob.data.materials.append(mat2[0])
+    return ob
 
 
 def surface(name, fn, ns, nt, mat, centre, rim=None):
@@ -576,7 +589,10 @@ class Head:
         E((0, -0.072 + 0.004 * (1 - h["chin"]), 1.561 + jz + 0.004 * (1 - h["chin"])), (0.030 * h["chin_w"], 0.028 * h["chin"], 0.025 * h["chin"]))
         mz = h["muzzle"]
         E((0, -0.078 + 0.012 * (1 - mz), 1.590), (0.028 * mz, 0.022 * mz, 0.022 * mz))
-        capsule(bm, (0, 0.016, 1.505), (0, 0.010, 1.60), 0.047 * h["neck"], 0.050 * h["neck"])
+        # the neck: one skin with the jaw, running down inside the collar (it bends with the head
+        # at the top and stays with the shoulders at the foot: hwm.HumanSkeleton)
+        nr = self.h.get("neck_r", h["neck"])
+        capsule(bm, (0, 0.021, 1.452), (0, 0.011, 1.60), 0.0565 * nr, 0.0505 * h["neck"])
         for s in (-1, 1):
             E((s * 0.040 * h["jaw"], 0.000, 1.593 + jz), (0.017, 0.029, 0.026))
             E((s * 0.049 * h["fw"], -0.048, 1.634), (0.020 * h["cheekbone"], 0.028, 0.016 * h["cheekbone"]))
@@ -990,8 +1006,8 @@ class Body:
         form("pelvis", self.T, mat, [0.765, 0.80, 0.86, 0.92, z1], nseg=20, off=off, p=TP, caps=(True, False))
 
     def neck(self):
-        k.set_part("body")
-        form("neck", self.NK, self.skin, [1.44, 1.50, 1.565], nseg=12, caps=(False, True))
+        """Nothing now: the neck is the lower end of the head's skin (Head.mass), so there is no
+        step under the jaw and it turns with the head."""
 
     def under(self, mat, z0=0.975, z1=1.50, keep=None, off=0.0, nseg=22):
         """The layer next to the body (shirt, T-shirt); `keep(a, z)` leaves out what is hidden."""
@@ -1113,37 +1129,41 @@ class Body:
         L = self.limb
         slim = kind in ("slim", "shorts")
         tw = lw * L * (0.92 if slim else 1.0)
-        TH = Curve([(z + HIP_Z, w * tw, f * tw, b * tw, 0.0) for z, w, f, b in [
+        TH_ROWS = [(z + HIP_Z, w * tw, f * tw, b * tw, 0.0) for z, w, f, b in [
             (0.095, 0.030, 0.035, 0.035), (0.07, 0.066, 0.074, 0.076), (0.03, 0.084, 0.096, 0.102), (-0.02, 0.087, 0.101, 0.106), (-0.12, 0.086, 0.097, 0.098),
-            (-0.24, 0.079, 0.086, 0.084), (-0.34, 0.071, 0.076, 0.074), (-0.42, 0.066, 0.070, 0.070), (-0.455, 0.052, 0.056, 0.056), (-0.475, 0.028, 0.03, 0.03)]])
-        k.set_part("thigh_" + tag, (cx, 0, HIP_Z))
+            (-0.24, 0.079, 0.086, 0.084), (-0.34, 0.071, 0.076, 0.074)]]
+        TH_Z = [HIP_Z + z for z in (0.095, 0.07, 0.03, -0.02, -0.06, -0.12, -0.24, -0.32)]
+        KNEE_ZS = [KNEE_Z + z for z in (0.07, 0.04, 0.015, -0.015, -0.04, -0.07)]
 
         def cr(a):
             return crease * (bump(wrap(a), 0, 0.09) + 0.7 * bump(wrap(a - PI), 0, 0.09))
-        form("thigh", TH, mat, [HIP_Z + z for z in (0.095, 0.07, 0.03, -0.02, -0.12, -0.24, -0.34, -0.42, -0.455, -0.475)], nseg=nseg, cx=cx,
-             wr=None if slim else (lambda a, z: cr(a) * ss((HIP_Z - 0.06 - z) / 0.1) * ss((z - (KNEE_Z - 0.03)) / 0.04)
-                                   + 0.0028 * math.sin(z * 70 + 2.5 * math.sin(a + s)) * bump(z, KNEE_Z + 0.07, 0.06) * (0.4 + 0.6 * abs(math.sin(a)))))
+
+        def thigh_wr(a, z):
+            return cr(a) * ss((HIP_Z - 0.06 - z) / 0.1) * ss((z - (KNEE_Z - 0.03)) / 0.04) \
+                + 0.0028 * math.sin(z * 70 + 2.5 * math.sin(a + s)) * bump(z, KNEE_Z + 0.07, 0.06) * (0.4 + 0.6 * abs(math.sin(a)))
         if kind == "shorts":
+            k.set_part("thigh_" + tag, (cx, 0, HIP_Z))
             SH = Curve([(z + HIP_Z, w * lw * L, f * lw * L, b * lw * L, 0.0) for z, w, f, b in [
                 (0.095, 0.034, 0.040, 0.040), (0.07, 0.072, 0.080, 0.082), (0.03, 0.092, 0.104, 0.110), (-0.02, 0.097, 0.110, 0.114), (-0.12, 0.099, 0.110, 0.110), (-0.30, 0.100, 0.108, 0.106)]])
-            form("shorts", SH, short_mat, [HIP_Z + z for z in (0.095, 0.07, 0.03, -0.02, -0.10, -short_len)], nseg=nseg, cx=cx, caps=(True, False), lip=(0, 0.02),
+            form("shorts", SH, short_mat, [HIP_Z + z for z in (0.095, 0.07, 0.03, -0.02, -0.06, -0.10, -0.16, -short_len)], nseg=nseg, cx=cx, caps=(True, False), lip=(0, 0.02),
                  wr=lambda a, z: 0.003 * math.sin(a * 5 + z * 30 + s) * ss((HIP_Z - z) / 0.15))
+        # one tube from inside the seat to the hem or ankle (named for the shin, whose shoe it meets)
         k.set_part("shin_" + tag, (cx, 0, KNEE_Z))
         sm = shin_mat or mat
+        split = None if sm is mat else (sm, KNEE_Z + 0.03)
         if not slim:
-            SHN = Curve([(z + KNEE_Z, w * tw, f * tw, b * tw, yc) for z, w, f, b, yc in [
-                (0.055, 0.028, 0.03, 0.03, 0), (0.035, 0.052, 0.056, 0.056, 0), (0.0, 0.0655, 0.0695, 0.0695, 0), (-0.06, 0.064, 0.066, 0.072, 0.002), (-0.16, 0.062, 0.063, 0.072, 0.004),
+            LEG = Curve(TH_ROWS + [(z + KNEE_Z, w * tw, f * tw, b * tw, yc) for z, w, f, b, yc in [
+                (0.0, 0.0658, 0.0698, 0.0698, 0), (-0.06, 0.064, 0.066, 0.072, 0.002), (-0.16, 0.062, 0.063, 0.072, 0.004),
                 (-0.25, 0.061, 0.063, 0.070, 0.004), (-0.30, 0.062, 0.068, 0.073, 0.004), (-0.322, 0.063, 0.074, 0.075, 0.004)]])
             hz = hem_z - KNEE_Z
-            form("shin", SHN, sm, [KNEE_Z + z for z in (0.055, 0.035, 0.0, -0.06, -0.14, -0.22, -0.27, hz + 0.022, hz)], nseg=nseg, cx=cx, caps=(True, False), lip=(0, 0.02),
-                 wr=lambda a, z: cr(a) * ss((KNEE_Z - 0.02 - z) / 0.05)
+            form("leg", LEG, mat, TH_Z + KNEE_ZS + [KNEE_Z + z for z in (-0.14, -0.22, -0.27, hz + 0.022, hz)], nseg=nseg, cx=cx, caps=(True, False), lip=(0, 0.02), mat2=split,
+                 wr=lambda a, z: thigh_wr(a, z) if z > KNEE_Z else cr(a) * ss((KNEE_Z - 0.02 - z) / 0.05)
                  + 0.0045 * math.sin(z * 150 + 1.5 * math.sin(a * 2 + s)) * ss((0.20 - z) / 0.08) * (0.35 + 0.65 * max(math.cos(a), 0.0)))
         else:
-            q = tw
-            SHN = Curve([(z + KNEE_Z, w * q, f * q, b * q, yc) for z, w, f, b, yc in [
-                (0.055, 0.028, 0.03, 0.03, 0), (0.035, 0.052, 0.056, 0.056, 0), (0.0, 0.0625, 0.066, 0.066, 0), (-0.07, 0.060, 0.058, 0.074, 0.004), (-0.14, 0.057, 0.054, 0.074, 0.006),
+            LEG = Curve(TH_ROWS + [(z + KNEE_Z, w * tw, f * tw, b * tw, yc) for z, w, f, b, yc in [
+                (0.0, 0.064, 0.068, 0.068, 0), (-0.07, 0.060, 0.058, 0.074, 0.004), (-0.14, 0.057, 0.054, 0.074, 0.006),
                 (-0.22, 0.046, 0.046, 0.058, 0.006), (-0.28, 0.038, 0.040, 0.046, 0.006), (-0.33, 0.036, 0.040, 0.044, 0.008)]])
-            form("shin", SHN, sm, [KNEE_Z + z for z in (0.055, 0.035, 0.0, -0.07, -0.14, -0.22, -0.28, -0.33)], nseg=nseg, cx=cx, caps=(True, False))
+            form("leg", LEG, mat, TH_Z + KNEE_ZS + [KNEE_Z + z for z in (-0.14, -0.22, -0.28, -0.33)], nseg=nseg, cx=cx, caps=(True, False), mat2=split)
 
     def shoe(self, s, mat, sole_mat, top=0.15, sole=0.026, heel=0.0, NB=16, NH=5, bulk=1.0, tread=None):
         """Shoe on the shin part: an upper that rises from the sole outline to the ankle at `top`,
@@ -1202,36 +1222,41 @@ class Body:
         tag = "l" if s > 0 else "r"
         cx = s * SH_X
         L = self.limb
-        k.set_part("upper_" + tag, (cx, 0, SH_Z))
-        rows = [(0.040, 0.016, 0.020, 0.020), (0.031, 0.032, 0.038, 0.038), (0.010, 0.047, 0.055, 0.055), (-0.03, 0.055, 0.064, 0.063), (-0.10, 0.056, 0.063, 0.061),
-                (-0.18, 0.054, 0.061, 0.059), (-0.25, 0.052, 0.057, 0.056), (-0.30, 0.050, 0.054, 0.053), (-0.330, 0.036, 0.040, 0.040), (-0.345, 0.018, 0.02, 0.02)]
-        UP = Curve([(z + SH_Z, w * L, f * L, b * L, 0.0) for z, w, f, b in rows])
-        zs_up = [SH_Z + z for z in (0.040, 0.031, 0.010, -0.03, -0.10, -0.18, -0.25, -0.30, -0.330, -0.345)]
+        up = [(0.040, 0.016, 0.020, 0.020), (0.031, 0.032, 0.038, 0.038), (0.010, 0.047, 0.055, 0.055), (-0.03, 0.055, 0.064, 0.063), (-0.10, 0.056, 0.063, 0.061),
+              (-0.18, 0.054, 0.061, 0.059), (-0.25, 0.052, 0.057, 0.056)]
+        fo = [(0.0, 0.0495, 0.0535, 0.054, 0), (-0.05, 0.050, 0.057, 0.054, -0.002), (-0.11, 0.047, 0.053, 0.050, -0.002),
+              (-0.18, 0.038, 0.043, 0.042, 0), (-0.235, 0.028, 0.034, 0.033, 0), (-0.272, 0.0245, 0.031, 0.030, 0)]
+        UP_Z = [SH_Z + z for z in (0.040, 0.031, 0.010, -0.03, -0.065, -0.10, -0.18, -0.24)]
+        ELBOW_ZS = [ELBOW_Z + z for z in (0.055, 0.03, 0.01, -0.01, -0.03, -0.055)]
         pf0 = puff or (lambda a, z: 0.0)
         pf = lambda a, z: pf0(a, z) - off * ss((z - SH_Z + 0.02) / 0.05)     # no extra bulk on the point of the shoulder
-        if short:
-            form("arm", UP, self.skin, zs_up[4:], nseg=nseg, cx=cx, off=-0.004, caps=(False, True))
-            form("sleeve", UP, mat, [SH_Z + z for z in (0.040, 0.031, 0.010, -0.03, -0.10, -0.165)], nseg=nseg, cx=cx, off=off + 0.004, caps=(True, False), lip=(0, 0.012),
-                 wr=lambda a, z: 0.002 * math.sin(a * 5 + z * 30) * bump(z, SH_Z - 0.03, 0.06))
-        else:
-            form("sleeve", UP, mat, zs_up, nseg=nseg, cx=cx, off=off, caps=(True, True),
-                 wr=lambda a, z: pf(a, z) + wr_amt * (0.0035 * math.sin(z * 95 + 2.2 * math.sin(a * 2 + s)) * bump(z, SH_Z - 0.20, 0.07)
-                                                      + 0.002 * math.sin(a * 5 + z * 30) * bump(z, SH_Z - 0.03, 0.06)))
-        FO = Curve([(z + ELBOW_Z, w * L, f * L, b * L, yc) for z, w, f, b, yc in [
-            (0.046, 0.020, 0.022, 0.022, 0), (0.030, 0.040, 0.044, 0.044, 0), (0.0, 0.049, 0.053, 0.054, 0), (-0.05, 0.050, 0.057, 0.054, -0.002), (-0.11, 0.047, 0.053, 0.050, -0.002),
-            (-0.18, 0.038, 0.043, 0.042, 0), (-0.235, 0.028, 0.034, 0.033, 0), (-0.272, 0.0245, 0.031, 0.030, 0)]])
-        k.set_part("fore_" + tag, (cx, 0, ELBOW_Z))
         fm = fore_mat or mat
-        if short or fm is self.skin:
-            form("forearm", FO, self.skin, [ELBOW_Z + z for z in (0.046, 0.030, 0.0, -0.05, -0.11, -0.18, -0.235, -0.272)], nseg=nseg, cx=cx)
+        bare = short or fm is self.skin
+        # one tube from inside the shoulder to the cuff or wrist (named for the forearm, whose hand
+        # it meets); a short sleeve is a second, open tube over the bare arm
+        k.set_part("fore_" + tag, (cx, 0, ELBOW_Z))
+        if short:
+            ARM = Curve([(z + SH_Z, w * L - 0.004, f * L - 0.004, b * L - 0.004, 0.0) for z, w, f, b in up[3:]] + [(z + ELBOW_Z, w * L, f * L, b * L, yc) for z, w, f, b, yc in fo])
+            form("arm", ARM, self.skin, UP_Z[4:] + ELBOW_ZS + [ELBOW_Z + z for z in (-0.11, -0.18, -0.235, -0.272)], nseg=nseg, cx=cx, caps=(False, True))
+            k.set_part("upper_" + tag, (cx, 0, SH_Z))
+            UP = Curve([(z + SH_Z, w * L, f * L, b * L, 0.0) for z, w, f, b in up])
+            form("sleeve", UP, mat, [SH_Z + z for z in (0.040, 0.031, 0.010, -0.03, -0.065, -0.10, -0.165)], nseg=nseg, cx=cx, off=off + 0.004, caps=(True, False), lip=(0, 0.012),
+                 wr=lambda a, z: 0.002 * math.sin(a * 5 + z * 30) * bump(z, SH_Z - 0.03, 0.06))
+            k.set_part("fore_" + tag, (cx, 0, ELBOW_Z))
+        elif bare:
+            ARM = Curve([(z + SH_Z, w * L + off, f * L + off, b * L + off, 0.0) for z, w, f, b in up] + [(z + ELBOW_Z, w * L, f * L, b * L, yc) for z, w, f, b, yc in fo])
+            form("arm", ARM, mat, UP_Z + ELBOW_ZS + [ELBOW_Z + z for z in (-0.11, -0.18, -0.235, -0.272)], nseg=nseg, cx=cx, caps=(True, True), mat2=(self.skin, ELBOW_Z + 0.03), wr=pf)
         else:
             # sleeve to a cuff at the wrist: fuller than the arm, gathered at the end
             cz = cuff_z - ELBOW_Z
-            SL = Curve([(z + ELBOW_Z, w * L + off, f * L + off, b * L + off, 0.0) for z, w, f, b in [
-                (0.046, 0.020, 0.022, 0.022), (0.030, 0.042, 0.046, 0.046), (0.0, 0.052, 0.056, 0.057), (-0.06, 0.052, 0.058, 0.056), (-0.14, 0.048, 0.053, 0.051),
+            ARM = Curve([(z + SH_Z, w * L + off, f * L + off, b * L + off, 0.0) for z, w, f, b in up] + [(z + ELBOW_Z, w * L + off, f * L + off, b * L + off, 0.0) for z, w, f, b in [
+                (0.0, 0.0515, 0.0555, 0.0565), (-0.06, 0.052, 0.058, 0.056), (-0.14, 0.048, 0.053, 0.051),
                 (cz + 0.035, 0.042, 0.047, 0.046), (cz + 0.006, 0.039, 0.044, 0.043), (cz, 0.034, 0.039, 0.038)]])
-            form("forearm", SL, fm, [ELBOW_Z + z for z in (0.046, 0.030, 0.0, -0.06, -0.14, cz + 0.035, cz + 0.006, cz)], nseg=nseg, cx=cx, caps=(True, False), lip=(0, 0.012),
-                 wr=lambda a, z: pf(a, z) + wr_amt * 0.003 * math.sin(z * 110 + 2.0 * math.sin(a * 2 - s)) * bump(z, ELBOW_Z - 0.06, 0.07))
+            form("arm", ARM, mat, UP_Z + ELBOW_ZS + [ELBOW_Z + z for z in (-0.10, -0.14, cz + 0.035, cz + 0.006, cz)], nseg=nseg, cx=cx, caps=(True, False), lip=(0, 0.012),
+                 mat2=None if fm is mat else (fm, ELBOW_Z + 0.03),
+                 wr=lambda a, z: pf(a, z) + wr_amt * ((0.0035 * math.sin(z * 95 + 2.2 * math.sin(a * 2 + s)) * bump(z, SH_Z - 0.20, 0.07)
+                                                       + 0.002 * math.sin(a * 5 + z * 30) * bump(z, SH_Z - 0.03, 0.06)) if z > ELBOW_Z
+                                                      else 0.003 * math.sin(z * 110 + 2.0 * math.sin(a * 2 - s)) * bump(z, ELBOW_Z - 0.06, 0.07)))
         if not hand:
             return
         hm = glove or self.skin
@@ -1299,30 +1324,25 @@ WALK = {"thigh_l": -0.45, "shin_l": 0.25, "thigh_r": 0.40, "shin_r": 0.75, "uppe
 
 
 def read_hwm(path):
-    """[(part, pivot, verts (n, 8) in Blender space, tris)] from an HWM2 file."""
-    out = []
-    with open(path, "rb") as f:
-        d = f.read()
-    assert d[:4] == b"HWM2", path
-    n = struct.unpack_from("<I", d, 4)[0]
-    o = 8
-    for _ in range(n):
-        name = d[o:o + 16].split(b"\0")[0].decode()
-        nv, ntri = struct.unpack_from("<II", d, o + 16)
-        pv = struct.unpack_from("<3f", d, o + 24)
-        o += 36
-        v = np.frombuffer(d, dtype="<f4", count=nv * 8, offset=o).reshape(nv, 8)
-        o += nv * 32
-        t = np.frombuffer(d, dtype="<u4", count=ntri * 3, offset=o).reshape(ntri, 3)
-        o += ntri * 12
-        out.append((name, Vector((pv[0], -pv[2], pv[1])), v, t))
-    return out
+    """[(part, pivot (Blender space), verts (n, 8) in game space, tris)] from an HWM2 or HWM3 file."""
+    return [(name, Vector((pv[0], -pv[2], pv[1])), v, t) for name, pv, v, t in hwm.read_hwm(path)]
 
 
 def load_model(name, at=(0, 0, 0), pose=None, turn=0.0, scale=1.0):
     """Loads game/assets/<name>.{hwm,png} into the scene as parented objects (one per part) with
     the baked texture, optionally posed: pose = {part: rotation about x in radians}."""
     parts = read_hwm(os.path.join(hwm.GAME, name + ".hwm"))
+    _, bones, skins = hwm.read_hwm(os.path.join(hwm.GAME, name + ".hwm"), skin=True)
+    if bones:
+        # a skinned model: deform it as the game does, into one object
+        posed = []
+        for (part, pv, v, t), skin in zip(parts, skins):
+            if skin is not None:
+                P, N = hwm.skinned(v, bones, skin, {b: hwm._rx(a) for b, a in (pose or {}).items()})
+                v = v.copy()
+                v[:, 0:3], v[:, 3:6] = P, N
+            posed.append((part, Vector((0, 0, 0)), v, t))
+        parts, pose = posed, None
     mat = bpy.data.materials.new(name + "_baked")
     mat.use_nodes = True
     t = mat.node_tree.nodes.new("ShaderNodeTexImage")
