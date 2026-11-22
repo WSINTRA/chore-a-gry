@@ -1102,7 +1102,11 @@ mod tests {
         assert_eq!(road_ns(2, 3), Road::Street);
         assert_eq!(road_ns(1, 3), Road::Estate);
         assert_eq!(road_ew(1, -6), Road::Terrace);
-        assert_eq!(road_ns(-20, 5), Road::Lane);
+        assert_eq!(road_ew(-20, 3), Road::Lane);
+        // and the plan leaves roads out and makes paths of others
+        assert_eq!(road_ns(-14, -9), Road::None);
+        assert_eq!(road_ew(1, -5), Road::Path);
+        assert!(!drivable(1, -5, 2, -5) && drivable(-8, -4, -7, -4));
         for c in [Road::Main, Road::Street, Road::Estate, Road::Terrace, Road::Aroad, Road::Lane] {
             // traffic keeps inside the carriageway with room for a car's half width
             assert!(c.lane() + 0.95 <= c.half(), "{:?}", c);
@@ -1121,6 +1125,92 @@ mod tests {
         assert!(surface_y(cx, cz - 31.0) > ground_y(cx, cz - 31.0));
         assert!(surface_y(cx - 33.0, cz) > ground_y(cx - 33.0, cz), "an estate road's verge is raised");
         assert_eq!(surface_y(cx - 36.0, cz), ground_y(cx - 36.0, cz));
+    }
+
+    #[test]
+    fn the_roads_that_are_left_still_join_up() {
+        // with the roads the plan leaves out gone, every junction that still has a road can be
+        // driven to from the middle of the town, and the through network (what is left when
+        // the dead ends are trimmed back) is one piece that reaches every part of the map
+        let inside = |n: (i32, i32)| n.0 >= plan::I0 && n.0 <= MAX_I && n.1 >= plan::J0 && n.1 <= plan::J0 + plan::H;
+        let flood = |start: (i32, i32), next: &dyn Fn(i32, i32) -> ([(i32, i32); 4], usize)| {
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![start];
+            seen.insert(start);
+            while let Some(n) = todo.pop() {
+                let (nb, k) = next(n.0, n.1);
+                for m in &nb[..k] {
+                    if inside(*m) && seen.insert(*m) {
+                        todo.push(*m);
+                    }
+                }
+            }
+            seen
+        };
+        let start = (-5, -4);
+        assert!(through_node(start.0, start.1), "the High Street is a dead end");
+        let (all, through) = (flood(start, &neighbors), flood(start, &through_neighbors));
+        let (mut roads, mut closed, mut dead_ends) = (0, 0, 0);
+        for j in plan::J0..=plan::J0 + plan::H {
+            for i in plan::I0..=MAX_I {
+                let n = neighbors(i, j).1;
+                if n == 0 {
+                    closed += 1;
+                    continue;
+                }
+                roads += 1;
+                assert!(all.contains(&(i, j)), "the junction {i}, {j} has a road but cannot be reached");
+                if through_node(i, j) {
+                    assert!(through.contains(&(i, j)), "the through junction {i}, {j} is cut off from the rest");
+                    // and there is always a way on that is not the way back
+                    assert!(through_neighbors(i, j).1 >= 2, "traffic at {i}, {j} would have to turn round");
+                } else {
+                    dead_ends += 1;
+                }
+            }
+        }
+        assert!(closed > 60 && dead_ends > 20 && through.len() > 600, "{roads} junctions with roads, {closed} with none, {dead_ends} on dead ends, {} through", through.len());
+        // every block of the town, every farm and every landmark that work or a fare can send
+        // you to has a road on at least one side
+        for cj in plan::J0..plan::J0 + plan::H {
+            for ci in plan::I0..MAX_I {
+                let town = district(ci, cj) != District::Country;
+                let lm = plan().landmark(ci, cj).map(|l| l.kind);
+                let farm = plan().land(ci, cj) == Some(plan::Use::Farm);
+                if town || farm || lm.is_some_and(|k| k.has_board() || matches!(k, plan::Kind::Fair | plan::Kind::Station | plan::Kind::Harbour | plan::Kind::Horses | plan::Kind::Coursing)) {
+                    assert!(crate::town::sides(ci, cj).iter().any(|r| r.drivable()), "the block {ci}, {cj} has no road to it");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_street_of_the_plan_has_a_name() {
+        // every stretch of road, track or path the plan has is named in streets.txt, and the
+        // names read like names
+        let p = plan();
+        let mut n = 0;
+        for j in plan::J0..plan::J0 + plan::H {
+            for i in plan::I0..=MAX_I {
+                for ns in [true, false] {
+                    let (class, name) = if ns { (road_ns(i, j), p.street_ns(i, j)) } else { (road_ew(i, j), p.street_ew(i, j)) };
+                    if !class.exists() {
+                        continue;
+                    }
+                    n += 1;
+                    let name = name.unwrap_or_else(|| panic!("the {} street on line {} at {} has no name", if ns { "north-south" } else { "east-west" }, if ns { i } else { j }, if ns { j } else { i }));
+                    assert!(name.len() >= 4 && name.chars().next().unwrap().is_uppercase(), "{name:?}");
+                    assert!(name.chars().all(|c| crate::tex::glyph_rows(c).is_some() || c == ' '), "{name:?} cannot be written on a sign");
+                }
+            }
+        }
+        assert!(n > 1200 && p.streets.len() > 300, "{n} named stretches, {} names", p.streets.len());
+        // the names the rest of the game shows: the HUD's street, and the ones the docs promise
+        assert_eq!(street_at(-600.0, -562.0), Some("High Street"));
+        assert_eq!(street_at(-200.0, -200.0), None, "the middle of a block is on no street");
+        for want in ["Langrigg Road", "Coast Road", "Staithe Steps", "Beck Lane", "Station Road", "Garth Road"] {
+            assert!(p.streets.iter().any(|s| s == want), "{want} is not in streets.txt");
+        }
     }
 
     #[test]

@@ -357,10 +357,8 @@ fn market(g: &mut Gen, c: &F) {
     for r in 0..3 {
         for k in 0..6 {
             let (x, z) = (-25.0 + k as f32 * 10.0, -22.0 + r as f32 * 13.0);
-            if x.abs() < 6.0 && r == 1 {
-                continue;
-            }
-            if g.rng.chance(0.88) {
+            // (which stalls are up is by hash: the people at them are placed by the same rule)
+            if crate::crowd::market_stall(g.ci, g.cj, r, k) {
                 let col = cols[(r * 2 + k) % 5];
                 stall(g, c, x, z, col);
             }

@@ -5,7 +5,8 @@ use super::*;
 
 impl Gen {
     /// A boundary along a line of world points, following the ground: kinds as `boundary`
-    /// (0 low brick wall, 1 hedge, 2 low fence, 3 tall fence, 4 field hedge, 5 dry-stone wall).
+    /// (0 low brick wall, 1 hedge, 2 low fence, 3 tall fence, 4 field hedge, 5 dry-stone wall),
+    /// and 6 a yard wall of brick, head high.
     pub(super) fn bound_line(&mut self, kind: usize, pts: &[(f32, f32)], solid: bool) {
         let (t, h, w, cap) = match kind {
             0 => (T_BRICK, 0.95, 0.11, 0x6f6a61),
@@ -13,6 +14,7 @@ impl Gen {
             2 => (T_FENCE, 1.1, 0.04, 0x6b5236),
             3 => (T_FENCE, 1.9, 0.04, 0x6b5236),
             4 => (T_HEDGE, 1.9, 0.6, 0x2a4020),
+            6 => (T_BRICK, 1.9, 0.12, 0x6f6a61),
             _ => (T_STONE, 1.25, 0.28, 0x6e6a60),
         };
         let l = self.lift;
@@ -112,5 +114,92 @@ pub fn inner_lines(ci: i32, cj: i32) -> Vec<((f32, f32), (f32, f32))> {
 pub(super) fn inner_bounds(g: &mut Gen, ci: i32, cj: i32, kind: usize) {
     for (a, b) in inner_lines(ci, cj) {
         g.bound_line(kind, &[a, b], true);
+    }
+}
+
+/// What a town block makes of a side where the plan has left the road out or made it a path:
+/// not a strip of empty paving, but the things that fill such gaps in a town. In the terraces
+/// and the centre, back yards behind brick walls with their outhouses (a ginnel runs between
+/// two such walls); on the estates a strip of green with trees, hedged down the middle; in the
+/// works a fenced yard of skips and stacked stuff. The walls stop short of the block's corners,
+/// where the pavements run through.
+pub(super) fn infill(g: &mut Gen, ci: i32, cj: i32, d: District, r: [Road; 4]) {
+    let (cx, cz) = block_center(ci, cj);
+    let place = cell_kind(ci, cj) == CellKind::Place;
+    for (k, c) in r.iter().enumerate() {
+        if c.drivable() {
+            continue;
+        }
+        // a point `a` along the side from its middle and `o` out from the middle of the block
+        let at = |a: f32, o: f32| [(cx - o, cz + a), (cx + a, cz - o), (cx + o, cz + a), (cx + a, cz + o)][k];
+        // the west and north sides own what stands on the line between two blocks
+        let owner = k < 2;
+        let hk = |s: u32| hash(ci * 4 + k as i32, cj, 600 + s);
+        let edge = 40.0 - c.half();
+        match d {
+            District::OldTown | District::Midtown if !place => {
+                // the yard wall: on the line between the blocks, or along this side of the ginnel
+                if *c == Road::None {
+                    if owner {
+                        g.bound_line(6, &[at(-28.5, 40.0), at(28.5, 40.0)], true);
+                    }
+                } else {
+                    let w = edge - 0.15;
+                    for (a, b) in [(-28.5f32, -9.0f32), (-6.8, 11.0), (13.2, 28.5)] {
+                        g.bound_line(6, &[at(a, w), at(b, w)], true);
+                    }
+                }
+                // outhouses against it, and the odd tree that has got away
+                for q in 0..5u32 {
+                    let a = -24.0 + q as f32 * 11.5 + (hk(q) % 5) as f32;
+                    if hk(10 + q) % 3 == 0 || (*c != Road::None && [(-9.0, -6.8), (11.0, 13.2)].iter().any(|g: &(f32, f32)| a + 2.0 > g.0 && a - 2.0 < g.1)) {
+                        continue;
+                    }
+                    let o = edge - 1.6;
+                    let (x, z) = at(a, o);
+                    if hk(20 + q) % 5 == 0 {
+                        g.tree_kind(x, z, 5.0 + (hk(30 + q) % 4) as f32, 1);
+                        continue;
+                    }
+                    let (hx, hz) = if k % 2 == 0 { (1.2, 1.7) } else { (1.7, 1.2) };
+                    on_ground(g, x, z, |g| {
+                        g.p.tex(T_BRICK).cuboid_rep(v3(x, 1.1, z), v3(2.0 * hx, 2.2, 2.0 * hz), (2.0, 1.0, 2.0));
+                        g.p.col([0x3a3d40, 0x4a4640, 0x55524c][(hk(40 + q) % 3) as usize]).cuboid(v3(x, 2.26, z), v3(2.0 * hx + 0.2, 0.12, 2.0 * hz + 0.2));
+                        g.c.colliders.push(Collider { min_x: x - hx, max_x: x + hx, min_z: z - hz, max_z: z + hz, h: 2.3, los: false });
+                    });
+                }
+            }
+            District::Industrial => {
+                if owner && *c == Road::None {
+                    g.bound_line(3, &[at(-28.5, 40.0), at(28.5, 40.0)], true);
+                }
+                for q in 0..4u32 {
+                    if hk(q) % 3 == 0 {
+                        continue;
+                    }
+                    let (x, z) = at(-22.0 + q as f32 * 14.0 + (hk(10 + q) % 6) as f32, edge.min(38.5) - 2.6);
+                    let (hx, hz) = if k % 2 == 0 { (1.25, 3.0) } else { (3.0, 1.25) };
+                    let col = [0x2f5fa8, 0xb8322a, 0xd8a81e, 0x2a6a44, 0x8a8f94][(hk(20 + q) % 5) as usize];
+                    on_ground(g, x, z, |g| {
+                        g.p.col(col).cuboid(v3(x, 1.3, z), v3(2.0 * hx, 2.6, 2.0 * hz));
+                        g.c.colliders.push(Collider { min_x: x - hx, max_x: x + hx, min_z: z - hz, max_z: z + hz, h: 2.6, los: true });
+                    });
+                }
+            }
+            District::Suburb | District::Downtown | District::OldTown | District::Midtown => {
+                // a strip of green: trees, and a hedge down the middle where there is no path
+                if owner && *c == Road::None && d != District::Midtown && d != District::OldTown {
+                    g.bound_line(1, &[at(-28.5, 40.0), at(-3.0, 40.0)], true);
+                    g.bound_line(1, &[at(3.0, 40.0), at(28.5, 40.0)], true);
+                }
+                for q in 0..4u32 {
+                    if hk(q) % 2 == 0 {
+                        let (x, z) = at(-23.0 + q as f32 * 15.0 + (hk(10 + q) % 7) as f32, 34.2 + (hk(20 + q) % 3) as f32);
+                        g.tree_kind(x, z, 6.0 + (hk(30 + q) % 5) as f32, (hk(40 + q) % 2) as usize);
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 }

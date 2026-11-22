@@ -857,33 +857,35 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
             j.rep = 6;
         }
         JobKind::Moor => {
-            let start = find_cell(o, 1, 40, seed, &rugged)?;
-            let mut n = start;
-            let mut pts = vec![n];
-            let mut prev = (0, 0);
-            for leg in 0..4 {
-                let mut best: Option<(f32, (i32, i32), (i32, i32))> = None;
-                for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                    let m = (n.0 + d.0 * 2, n.1 + d.1 * 2);
-                    if d == (-prev.0, -prev.1) || m.0 > 3 || pts.contains(&m) {
-                        continue;
-                    }
-                    // only along lanes that are there
-                    let mid = (n.0 + d.0, n.1 + d.1);
-                    if !drivable(n.0, n.1, mid.0, mid.1) || !drivable(mid.0, mid.1, m.0, m.1) {
+            // a way over the tops along the lanes that are there: from a junction on the rough
+            // ground, eight stretches of lane without doubling back, a gate every second
+            // junction (so a gate may be round a corner from the last)
+            let cell = find_cell(o, 1, 40, seed, &|i, k| rugged(i, k) && through_node(i, k))?;
+            let start = nearest_road_node(road_x(cell.0), road_z(cell.1), 2);
+            let mut walk = vec![start];
+            for step in 0..8 {
+                let n = *walk.last().unwrap();
+                let (nb, k) = neighbors(n.0, n.1);
+                let mut best: Option<(f32, (i32, i32))> = None;
+                for m in &nb[..k] {
+                    if m.0 > 3 || walk.contains(m) {
                         continue;
                     }
                     let (x, z) = node_pos(m.0, m.1);
-                    // prefer the rough ground, and a corner over a second straight
-                    let s = ruggedness(x, z) + (hash(m.0 + leg, m.1, seed) % 100) as f32 / 300.0 - if d == prev { 0.3 } else { 0.0 };
+                    // prefer the rough ground, and a lane that leads on to one that does
+                    let s = ruggedness(x, z) + (hash(m.0 + step, m.1, seed) % 100) as f32 / 300.0 + if neighbors(m.0, m.1).1 >= 2 { 0.5 } else { 0.0 };
                     if best.map_or(true, |b| s > b.0) {
-                        best = Some((s, m, d));
+                        best = Some((s, *m));
                     }
                 }
-                let (_, m, d) = best?;
-                prev = d;
-                n = m;
-                pts.push(n);
+                match best {
+                    Some((_, m)) => walk.push(m),
+                    None => break,
+                }
+            }
+            let pts: Vec<(i32, i32)> = walk.iter().step_by(2).copied().collect();
+            if pts.len() < 3 {
+                return None;
             }
             let p0 = node_pos(pts[0].0, pts[0].1);
             j.place = place_name(start);

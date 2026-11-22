@@ -414,6 +414,10 @@ pub struct Human {
     pub aiming: bool,
     pub armed: bool,
     pub rag: Option<Box<Ragdoll>>,
+    /// Somebody at a place (`crowd.rs`): where they belong and what they do there.
+    pub stay: Option<crate::crowd::Stay>,
+    /// How they hold themselves when stood still at their place: 0 standing, 1 sat, 2 leaning.
+    pub pose: u8,
 }
 
 pub struct Weapon {
@@ -592,6 +596,12 @@ pub struct Sim {
     dispatch_t: f32,
     clean_t: f32,
     force_trap: bool,
+    /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
+    pub hour: f32,
+    /// Blocks whose people at places are there: the part of the day they were filled for, and
+    /// whether in full.
+    pub crowd: std::collections::HashMap<(i32, i32), (u8, bool)>,
+    pub crowd_t: f32,
 }
 
 enum Hit {
@@ -698,6 +708,9 @@ impl Sim {
             dispatch_t: 0.0,
             clean_t: 0.0,
             force_trap: false,
+            hour: 6.25,
+            crowd: Default::default(),
+            crowd_t: 0.0,
         };
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
@@ -2409,7 +2422,7 @@ impl Sim {
 
     // ---------------- humans ----------------
 
-    fn move_human(world: &World, h: &mut Human, vx: f32, vz: f32, dt: f32) {
+    pub(crate) fn move_human(world: &World, h: &mut Human, vx: f32, vz: f32, dt: f32) {
         h.x += (vx + h.kx) * dt;
         h.z += (vz + h.kz) * dt;
         let k = (-3.0 * dt).exp();
@@ -2471,6 +2484,9 @@ impl Sim {
     }
 
     fn ped_update(&mut self, h: &mut Human, dt: f32) {
+        if h.stay.is_some() && h.panic <= 0.0 {
+            return self.stay_update(h, dt);
+        }
         h.stuck_t += dt;
         let mut stuck = false;
         if h.stuck_t > 1.0 {
@@ -3048,6 +3064,7 @@ impl Sim {
     }
 
     fn manage(&mut self, dt: f32) {
+        self.crowd_manage(dt);
         self.spawn_t -= dt;
         if self.spawn_t <= 0.0 {
             self.spawn_t = 0.35;
@@ -3055,7 +3072,7 @@ impl Sim {
             if traffic < 16 {
                 self.spawn_traffic(false);
             }
-            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead).count();
+            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && h.stay.is_none()).count();
             if peds < 34 {
                 self.spawn_ped(false);
             }
@@ -3090,7 +3107,8 @@ impl Sim {
             }
             for h in self.humans.iter_mut() {
                 let d = (h.x - px).hypot(h.z - pz);
-                let lim = if h.kind == HKind::Ped { 230.0 } else { 130.0 };
+                // (people at places are kept and let go block by block: `crowd_manage`)
+                let lim = if h.stay.is_some() { 1.0e9 } else if h.kind == HKind::Ped { 230.0 } else { 130.0 };
                 if d > lim || (h.dead && h.dead_t > 25.0) || !self.world.cells.contains_key(&cell_of(h.x, h.z)) {
                     h.remove = true;
                 }
@@ -3449,6 +3467,9 @@ mod tests {
             if let Some(i) = s.player_car() {
                 s.cars[i].hp = 95.0;
             }
+            // (nothing else on the road: this is about the map, not the traffic)
+            let own = s.player.car;
+            s.cars.retain(|c| Some(c.id) == own);
         }
         finite(&s);
         assert!(s.player.x < -600.0, "player x {}", s.player.x);
@@ -3729,6 +3750,42 @@ mod tests {
         }
         assert!(closest > 4.2, "the car ran into the trap: {} m", closest);
         assert_eq!(car_hp, CarKind::Sedan.spec().hp);
+    }
+
+    #[test]
+    fn traffic_keeps_to_the_roads_that_are_there() {
+        // round the town and out in the lanes, where the plan has left roads out: no driver is
+        // ever sent along a road that is not there, into a dead end, or back the way they came
+        for (seed, x, z) in [(51u32, -70.0f32, 14.0f32), (52, -600.0, -560.0), (53, -1320.0, -540.0), (54, -1500.0, 300.0), (55, -300.0, -900.0), (56, -900.0, 500.0)] {
+            let mut s = Sim::new(seed);
+            s.player.x = x;
+            s.player.z = z;
+            let inp = Input::default();
+            let (mut seen, mut legs) = (0, 0);
+            let mut last: std::collections::HashMap<u32, (i32, i32, i32, i32)> = Default::default();
+            for f in 0..(50 * 30) {
+                s.step(&inp, 1.0 / 30.0);
+                if f % 5 != 0 {
+                    continue;
+                }
+                for c in s.cars.iter().filter(|c| c.driver == Driver::Ai && !c.wreck) {
+                    let Some(ai) = c.ai.as_ref() else { continue };
+                    if ai.chase {
+                        continue;
+                    }
+                    seen += 1;
+                    assert!(drivable(ai.fi, ai.fj, ai.ti, ai.tj), "a driver near {x}, {z} is on the stretch {},{} to {},{}, which is not a road", ai.fi, ai.fj, ai.ti, ai.tj);
+                    assert!(drivable(ai.ti, ai.tj, ai.ni, ai.nj), "a driver near {x}, {z} means to turn down {},{} to {},{}, which is not a road", ai.ti, ai.tj, ai.ni, ai.nj);
+                    assert!(through_node(ai.ti, ai.tj) && through_node(ai.ni, ai.nj), "a driver is heading into a dead end at {},{}", ai.ni, ai.nj);
+                    assert!((ai.ni, ai.nj) != (ai.fi, ai.fj), "a driver means to turn round at {},{}", ai.ti, ai.tj);
+                    if last.insert(c.id, (ai.fi, ai.fj, ai.ti, ai.tj)).is_some_and(|l| l != (ai.fi, ai.fj, ai.ti, ai.tj)) {
+                        legs += 1;
+                    }
+                }
+            }
+            assert!(seen > 200, "hardly any traffic near {x}, {z}: {seen} sightings");
+            assert!(legs >= 3, "the traffic near {x}, {z} is not getting anywhere: {legs} junctions passed");
+        }
     }
 
     #[test]

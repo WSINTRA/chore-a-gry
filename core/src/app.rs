@@ -641,6 +641,7 @@ impl App {
             }
         }
         self.render.hour = self.hour;
+        self.sim.hour = self.hour;
         self.render.sync(&mut self.scene, &mut self.sim, dt);
         for f in std::mem::take(&mut self.sim.fx) {
             match f {

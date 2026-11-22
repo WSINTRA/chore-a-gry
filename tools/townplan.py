@@ -296,23 +296,45 @@ for j in range(J0, J0 + H + 1):
             if s[0] and j >= J0 + H:
                 continue
             a, b = seg_cells(s)
-            if s not in fixed and s not in cls and town(*a) and town(*b):
+            if s not in fixed and s not in cls and town(*a) and town(*b) and a[0] < 4 and b[0] < 4:
                 cand.append(s)
 rnd.shuffle(cand)
 for s in cand:
     ua, ub = land(*seg_cells(s)[0]), land(*seg_cells(s)[1])
     r = rnd.random()
     if ua == 'I' and ub == 'I':
-        if r < 0.3:
+        if r < 0.45:
             attempt(s, 'none')
     elif ua in 'STpl' and ub in 'STpl':
-        if r < 0.12:
-            attempt(s, 'path')
-        elif r < 0.2:
-            attempt(s, 'none')
-    elif ua == 'O' and ub == 'O':
         if r < 0.16:
             attempt(s, 'path')
+        elif r < 0.42:
+            attempt(s, 'none')
+    elif ua == 'O' and ub == 'O':
+        if r < 0.3:
+            attempt(s, 'path')
+        elif r < 0.38:
+            attempt(s, 'none')
+    elif ua == 'M' or ub == 'M':
+        if r < 0.25:
+            attempt(s, 'path')
+# the edge of the town is not a ring road: a third of it is back gardens against the fields
+cand = []
+for j in range(J0, J0 + H + 1):
+    for i in range(I0, 4):
+        for s in ((True, i, j), (False, j, i)):
+            if s[0] and j >= J0 + H:
+                continue
+            a, b = seg_cells(s)
+            if s not in fixed and s not in cls and town(*a) != town(*b) and land(*a) != '=' and land(*b) != '=':
+                cand.append(s)
+rnd.shuffle(cand)
+for s in cand:
+    r = rnd.random()
+    if r < 0.3:
+        attempt(s, 'none')
+    elif r < 0.42:
+        attempt(s, 'path')
 assert valid()
 
 

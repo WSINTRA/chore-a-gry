@@ -1082,6 +1082,7 @@ fn frame_town(g: &mut Gen, ci: i32, cj: i32, d: District) {
             }
         }
     }
+    lanes::infill(g, ci, cj, d, r);
     // lamps at the corners, where there is a street to light
     for (a, b) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
         let (ns, ew) = (r[if a < 0.0 { 0 } else { 2 }], r[if b < 0.0 { 1 } else { 3 }]);

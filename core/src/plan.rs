@@ -440,6 +440,8 @@ impl Plan {
                 continue;
             }
             let class = match word {
+                // `road`: a road of whatever class its surroundings give it, kept and named
+                "road" => Road::Aroad,
                 "main" => Road::Main,
                 "street" => Road::Street,
                 "estate" => Road::Estate,
@@ -463,15 +465,16 @@ impl Plan {
                 return Err(err("from must be less than to"));
             }
             for k in from..to {
+                let set = (word != "road").then_some(class);
                 if north_south {
                     if at >= I0 && at <= I0 + W && k >= J0 && k < J0 + H {
-                        ns[((k - J0) * (W + 1) + (at - I0)) as usize] = Some(class);
+                        ns[((k - J0) * (W + 1) + (at - I0)) as usize] = set;
                     }
                 } else if at >= J0 && at <= J0 + H && k >= I0 && k < I0 + W {
-                    ew[((at - J0) * W + (k - I0)) as usize] = Some(class);
+                    ew[((at - J0) * W + (k - I0)) as usize] = set;
                 }
             }
-            if !name.is_empty() {
+            if !name.is_empty() && word != "road" {
                 named.push(NamedRoad { class, ns: north_south, at, from, to, name });
             }
         }

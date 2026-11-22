@@ -456,6 +456,16 @@ impl Gait {
     }
 }
 
+/// How somebody at a place holds themselves when they are still (`crowd.rs`, `Human::pose`):
+/// sat on a bench, legs folded and hips at seat height. (Leaning has no pose of its own yet:
+/// they stand with their back to the wall.)
+fn stay_pose(g: &mut Gait, h: &crate::sim::Human) {
+    if h.pose == 1 && h.speed < 0.1 && !h.dead {
+        g.sit = [1.0, 1.0];
+        g.seat = 0.47;
+    }
+}
+
 /// Hands in front of the body holding a pair of reins (or a wheel), for a seated figure.
 fn rein_hands(t: f32) -> ([V3; 2], [f32; 2]) {
     let give = 0.012 * (t * 2.1).sin();
@@ -1932,6 +1942,7 @@ impl Render {
                     gait.armed = h.armed && h.kind != HKind::Ped;
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
+                    stay_pose(&mut gait, h);
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -2225,7 +2236,8 @@ mod tests {
             let real = cell.colliders.iter().map(|c| c.h).fold(f32::MIN, f32::max);
             assert!(!far.hard.v.is_empty(), "nothing stands in for cell {ci}, {cj}");
             // (the church's spire stands on its tower: nothing solid goes that high)
-            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else { 0.5 };
+            // (and the viaduct's parapets on its deck: its colliders are the piers)
+            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else if (ci, cj) == (-14, -9) { 2.0 } else { 0.5 };
             assert!(top <= real + over, "the stand-in for cell {ci}, {cj} is {top} high, the real thing {real}");
             // and every corner of it is inside the footprint of something solid there (round
             // things, the towers and holders of the works and the mast, have square colliders
