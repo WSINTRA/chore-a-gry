@@ -69,25 +69,26 @@ Notes for wiring:
 
 Six head sculpts are shared across the set (`person_kit.HEADS`): `lad` (lean young man), `wiry`
 (long face, strong nose), `bloke` (broad jaw, full cheeks, thick neck), `old` (jowls, big nose and
-ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman). Skin tone, hair,
+ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman; both women's sculpts were filled out when the
+people were skinned: fuller cheeks, a wider jaw, shallower sockets, where they had been gaunt). Skin tone, hair,
 stubble, freckles, lines, lipstick and eye colour are painted per character.
 
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 6326 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 6110 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 6126 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 6694 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | 6524 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 6316 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 6668 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 6536 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 6122 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 6684 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 7072 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 7188 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 7308 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_trackie` | 6306 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 6090 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 6106 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 6770 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 6504 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 6296 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 6648 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 6516 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 6102 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 6664 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 7052 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 7168 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 7288 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the
@@ -147,12 +148,19 @@ A headless Blender with the bridge must be listening (`node harness/blender.mjs 
     node harness/blender.mjs run assets/people.py --port 9879 count=1                # triangle counts, no bake
     node harness/blender.mjs run assets/people.py --port 9879 lineup=1               # render the exported files together
     node harness/blender.mjs run assets/people.py --port 9879 lineup=1 pose=walk out=person_walk
+    node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=player,trackie      # posed previews of the skinned files, no bake
+    node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=coat skinviews=knees,arms,neck,crouch
     node harness/blender.mjs run assets/props.py  --port 9879 only=fridge
     node harness/blender.mjs run assets/props.py  --port 9879 lineup=1
 
 Bake people one per call (`for n in trackie shell ...; do ... only=$n; done`): a single call that
 bakes all of them runs past the bridge client's ten-minute timeout. Other arguments: `views=front,head_3q`
 (which previews), `tex=1024` (shipped atlas size), `ss=1` (no supersampling), `w=`, `h=` (preview size).
+
+A bake ends by reading the exported file back and rendering it in six poses (rest, walk, run, sit,
+aim, crouch), skinned in numpy exactly as the game skins it: `person_<name>_skin_{front,3q,back,side}.png`
+(`noskin=1` skips it; `skin=1` renders it again without baking, and with `skinviews=` the close views
+`person_<name>_skinc_{knees,arms,neck,crouch}.png`). Look at these before building the game.
 
 Previews land in `assets/out/`: `person_<name>_sheet.png` / `prop_<name>_sheet.png` (rendered inside
 the bake, so with the full-size texture), and the line-ups, which load the exported `.hwm` and

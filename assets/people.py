@@ -6,7 +6,9 @@
 #   node harness/blender.mjs run assets/people.py --port 9879 lineup=1                render the exported set
 #   for n in $(node harness/blender.mjs run assets/people.py --port 9879 list=1 | ...); do ...; done
 #
-# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1
+#   node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=player,trackie   posed previews of the skinned files
+#
+# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1  skin=1 (skinviews=knees,arms,neck poses=walk,sit)  noskin=1
 import sys, os, importlib, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -135,9 +137,10 @@ ALL = (
 
 # close views of the posed figures of hwm.skin_preview (they stand 1.05 m apart: rest, walk, run, sit, aim, crouch)
 SKIN_VIEWS = (
-    ("knees", (0.6, -3.2, 0.7), (0.55, 0, 0.55), 85),
-    ("arms", (1.2, -3.0, 1.5), (1.05, 0, 1.2), 85),
-    ("neck", (-1.3, -1.6, 1.6), (-1.6, 0, 1.5), 85),
+    ("knees", (-0.6, -4.2, 0.8), (0.0, 0, 0.55), 85),      # run and sit, hips to feet
+    ("arms", (1.5, -3.6, 1.5), (1.05, 0, 1.15), 85),         # sit and aim, shoulders and elbows
+    ("neck", (0.95, -1.7, 1.42), (0.525, 0, 1.27), 85),      # sat, head turned
+    ("crouch", (3.3, -3.0, 1.0), (2.625, 0, 0.55), 85),
 )
 MAPS_VIEW = ("maps", (0.75, -2.5, 1.35), (0, 0, 1.12), 85)      # head to knee, for <name>_maps.png
 
@@ -719,6 +722,18 @@ PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": re
 
 if ARGS.get("list"):
     result = {"names": list(PEOPLE)}
+elif ARGS.get("skin"):
+    # posed previews of exported, skinned files (no bake): skin=1 only=player,trackie [skinviews=knees,arms,neck] [poses=walk,sit]
+    pk.begin()
+    result = {}
+    for nm in (ONLY or ["player"] + list(PEOPLE)):
+        full = nm if nm == "player" else "person_" + nm
+        kw = {}
+        if ARGS.get("poses"):
+            kw["poses"] = tuple(str(ARGS["poses"]).split(","))
+        if ARGS.get("skinviews"):
+            kw.update(views=[v for v in SKIN_VIEWS if v[0] in str(ARGS["skinviews"]).split(",")], tag="skinc", res=(1400, 900))
+        result[nm] = hwm.skin_preview(full, **kw)
 elif ARGS.get("lineup"):
     names = [n if n == "player" else "person_" + n for n in (ONLY or ["player"] + list(PEOPLE)) if n == "player" or os.path.exists(os.path.join(hwm.GAME, "person_%s.hwm" % n))]
     pose = pk.WALK if ARGS.get("pose") == "walk" else None
