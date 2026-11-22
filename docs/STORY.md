@@ -251,7 +251,11 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
 
 ## 7. Sound and voice
 
-- **Voices.** Try text-to-speech first so every scene can be heard while it is being written.
+- **Voices.** The author will record voice-overs for the characters. When a scene's lines are
+  final, write a plain-text script per scene in `voice/scripts/` (one line per take: file name,
+  speaker, the line, a respelling for any Romanes word, a delivery note), say it is ready, and
+  the recordings come back into `voice/takes/`. Text-to-speech is only for hearing drafts.
+  Earlier plan, kept for drafts: try text-to-speech first so every scene can be heard while it is being written.
   Run it on the build machine as an asset step, like the Blender bakes: script in, audio files
   out, committed alongside the scene files. Models to evaluate (check each one's licence and
   whether its British voices are any good before relying on it): Piper, which has British
