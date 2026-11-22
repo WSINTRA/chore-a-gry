@@ -15,6 +15,7 @@ pub          1  -7  S  The Ship Launch
 green       -1  -6  N  Bank Top Gardens
 amusements   4  -4  E  Coronation Amusements
 pier         5  -4  E  Skelby Pier
+harbour      4  -9  E  Coble Landing
 
 # Whinney Garth, the home estate
 camp         2   2  N  The Green
@@ -51,6 +52,9 @@ viaduct    -14 -10  N  Skelby Viaduct
 viaduct    -14  -9  N  Skelby Viaduct
 viaduct    -14  -8  N  Skelby Viaduct
 viaduct    -14  -7  N  Skelby Viaduct
+rail       -14  -6  N  Skelby Branch
+rail       -14  -5  N  Skelby Branch
+station    -14  -4  E  Skelby Station
 horses     -16  -3  N  Lonnen Field
 mast       -21 -14  N  Raven Howe Mast
 trig       -17 -13  N  Howe Top

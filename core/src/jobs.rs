@@ -531,9 +531,14 @@ fn pull_up(l: &plan::Landmark, seed: u32) -> (f32, f32) {
         return (164.0, cz + t);
     }
     if district(l.ci, l.cj) == District::Country {
-        return (cx + t, cz + 37.6);
+        return match road_side(l.ci, l.cj, 1) {
+            0 => (cx + t, cz - 37.6),
+            1 => (cx + t, cz + 37.6),
+            2 => (cx - 37.6, cz + t),
+            _ => (cx + 37.6, cz + t),
+        };
     }
-    match l.rot {
+    match road_side(l.ci, l.cj, [0, 1, 2, 3][l.rot as usize]) {
         0 => (cx + t, cz - 36.0),
         1 => (cx + t, cz + 36.0),
         2 => (cx - 36.0, cz + t),
@@ -620,7 +625,7 @@ fn edge_spot(ci: i32, cj: i32, salt: u32, off: f32) -> (f32, f32) {
     let t = ((h >> 8) % 37) as f32 - 18.0;
     let (cx, cz) = block_center(ci, cj);
     // the seafront column has the promenade to its east, so keep to the other three sides there
-    match if ci >= 4 { h % 3 } else { h % 4 } {
+    match road_side(ci, cj, if ci >= 4 { h % 3 } else { h % 4 } as usize) {
         0 => (cx + t, cz - off),
         1 => (cx + t, cz + off),
         2 => (cx - off, cz + t),
@@ -772,7 +777,7 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
             let farm = find_cell(o, 1, 30, seed, &is_farm).or_else(|| find_cell(o, 1, 30, seed, &countryside))?;
             let (cx, cz) = block_center(farm.0, farm.1);
             // the gateway of the field (see `town::country`); bales wait on the verge beside it
-            let side = hash(farm.0, farm.1, 53) % 4;
+            let side = crate::town::gate_side(farm.0, farm.1);
             let (ux, uz, vx, vz) = match side {
                 0 => (0.0, -1.0, 1.0, 0.0),
                 1 => (0.0, 1.0, 1.0, 0.0),
@@ -861,6 +866,11 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
                 for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                     let m = (n.0 + d.0 * 2, n.1 + d.1 * 2);
                     if d == (-prev.0, -prev.1) || m.0 > 3 || pts.contains(&m) {
+                        continue;
+                    }
+                    // only along lanes that are there
+                    let mid = (n.0 + d.0, n.1 + d.1);
+                    if !drivable(n.0, n.1, mid.0, mid.1) || !drivable(mid.0, mid.1, m.0, m.1) {
                         continue;
                     }
                     let (x, z) = node_pos(m.0, m.1);

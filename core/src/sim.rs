@@ -602,20 +602,6 @@ enum Hit {
     World,
 }
 
-fn neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
-    let mut out = [(0, 0); 4];
-    let mut n = 0;
-    if i + 1 <= MAX_I {
-        out[n] = (i + 1, j);
-        n += 1;
-    }
-    for k in [(i - 1, j), (i, j + 1), (i, j - 1)] {
-        out[n] = k;
-        n += 1;
-    }
-    (out, n)
-}
-
 fn ray_sphere(o: V3, d: V3, c: V3, r: f32) -> Option<f32> {
     let oc = o - c;
     let b = oc.dot(&d);
@@ -897,7 +883,11 @@ impl Sim {
         for _ in 0..8 {
             let i = (pi + self.rng.idx(7) as i32 - 3).min(MAX_I);
             let j = pj + self.rng.idx(7) as i32 - 3;
-            let (nb, n) = neighbors(i, j);
+            // only on roads that lead somewhere: both ends must be more than a dead end
+            let (nb, n) = through_neighbors(i, j);
+            if n == 0 || !through_node(i, j) {
+                continue;
+            }
             let (ti, tj) = nb[self.rng.idx(n)];
             let (ax, az) = node_pos(i, j);
             let (bx, bz) = node_pos(ti, tj);
@@ -923,11 +913,7 @@ impl Sim {
             let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
             let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
             let id = self.spawn_car(kind, x, z, dx.atan2(dz), col);
-            let (nn, nc) = neighbors(ti, tj);
-            let mut next = nn[self.rng.idx(nc)];
-            if next == (i, j) {
-                next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
-            }
+            let next = self.pick_next(&Ai { fi: i, fj: j, ti, tj, ..Default::default() }, false);
             let c = self.car_mut(id).unwrap();
             c.driver = Driver::Ai;
             c.hb = false;
@@ -1112,7 +1098,8 @@ impl Sim {
         p.armor = 0.0;
         // a street corner one block away from where it ended
         let (ni, nj) = nearest_node(p.x, p.z);
-        let (nx, nz) = node_pos(ni, nj + if self.busted { 1 } else { -1 });
+        let (ni, nj) = nearest_road_node(node_pos(ni, nj).0, node_pos(ni, nj + if self.busted { 1 } else { -1 }).1, 1);
+        let (nx, nz) = node_pos(ni, nj);
         p.x = nx + 10.5;
         p.z = nz + 10.5;
         p.y = 0.0;
@@ -1902,8 +1889,14 @@ impl Sim {
         (err, s, l)
     }
 
+    /// Where a driver heading for (ti, tj) goes after it. Only along roads that are there
+    /// (`world::neighbors`); ordinary traffic keeps out of dead ends and turns back only when
+    /// there is no other way on.
     fn pick_next(&mut self, ai: &Ai, chase: bool) -> (i32, i32) {
         let (nb, n) = neighbors(ai.ti, ai.tj);
+        if n == 0 {
+            return (ai.fi, ai.fj);
+        }
         if chase {
             let mut best = nb[0];
             let mut bs = f32::MAX;
@@ -1920,14 +1913,30 @@ impl Sim {
             }
             best
         } else {
-            let mut k = nb[self.rng.idx(n)];
-            if k == (ai.fi, ai.fj) {
-                k = nb[(nb.iter().position(|q| *q == k).unwrap() + 1 + self.rng.idx(n - 1)) % n];
-                if k == (ai.fi, ai.fj) {
-                    k = nb[(nb.iter().position(|q| *q == k).unwrap() + 1) % n];
+            let from = (ai.fi, ai.fj);
+            let (th, tn) = through_neighbors(ai.ti, ai.tj);
+            let mut on = [(0, 0); 4];
+            let mut m = 0;
+            for k in &th[..tn] {
+                if *k != from {
+                    on[m] = *k;
+                    m += 1;
                 }
             }
-            k
+            if m == 0 {
+                // off the through network (it should not be): any way on, or back
+                for k in &nb[..n] {
+                    if *k != from {
+                        on[m] = *k;
+                        m += 1;
+                    }
+                }
+            }
+            if m == 0 {
+                from
+            } else {
+                on[self.rng.idx(m)]
+            }
         }
     }
 
@@ -1981,7 +1990,7 @@ impl Sim {
             } else {
                 if ai.direct {
                     ai.direct = false;
-                    let (ni, nj) = nearest_node(cx, cz);
+                    let (ni, nj) = nearest_road_node(cx, cz, 1);
                     ai.fi = ni;
                     ai.fj = nj;
                     ai.ti = ni;
@@ -2999,6 +3008,9 @@ impl Sim {
             let j = pj + self.rng.idx(7) as i32 - 3;
             let (x, z) = node_pos(i, j);
             let d = (x - px).hypot(z - pz);
+            if neighbors(i, j).1 == 0 {
+                continue;
+            }
             if !(90.0..=210.0).contains(&d) {
                 continue;
             }

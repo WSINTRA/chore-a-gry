@@ -165,31 +165,42 @@ pub fn far_cell(ci: i32, cj: i32) -> FarCell {
         if (land != Land::Moor || rug < 0.6) && lm.map_or(true, |l| !matches!(l.kind, Kind::Mast | Kind::EngineHouse)) {
             let (hex, top, w) = if wall { (0x6e6a60, 1.1, 0.5) } else { (0x2c4420, 1.8, 1.1) };
             let e = 31.5;
-            for (x0, z0, x1, z1) in [(-e, -e, e, -e), (-e, e, e, e), (-e, -e, -e, e), (e, -e, e, e)] {
-                if land == Land::Beck && x0 == x1 {
-                    continue;
-                }
+            // as `country`: no boundary on a side whose road the plan has left out, and the
+            // others run on to the block's edge there
+            let rd = sides(ci, cj);
+            let gone = [rd[1] == Road::None, rd[3] == Road::None, rd[0] == Road::None, rd[2] == Road::None];
+            let ext = |k: usize| if gone[k] { 40.0 } else { e };
+            let mut strip = |s: &mut Geo, ax: f32, az: f32, bx: f32, bz: f32| {
+                let len = (bx - ax).hypot(bz - az).max(0.01);
+                let n = v3(-(bz - az) / len * w / 2.0, 0.0, (bx - ax) / len * w / 2.0);
                 // two lengths, so the strip follows the ground
                 for k in 0..2 {
                     let (t0, t1) = (k as f32 / 2.0, (k + 1) as f32 / 2.0);
-                    let (ax, az, bx, bz) = (cx + x0 + (x1 - x0) * t0, cz + z0 + (z1 - z0) * t0, cx + x0 + (x1 - x0) * t1, cz + z0 + (z1 - z0) * t1);
-                    let (ya, yb) = (ground_y(ax, az), ground_y(bx, bz));
-                    let n = if x0 == x1 { v3(w / 2.0, 0.0, 0.0) } else { v3(0.0, 0.0, w / 2.0) };
-                    let (pa, pb) = (v3(ax, ya, az), v3(bx, yb, bz));
+                    let (px, pz, qx, qz) = (ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1);
+                    let (pa, pb) = (v3(px, ground_y(px, pz), pz), v3(qx, ground_y(qx, qz), qz));
                     let up = v3(0.0, top, 0.0);
                     let g = col(s, hex);
-                    g.quad([pa - n, pb - n, pb - n + up, pa - n + up], [(0.0, 0.0); 4]);
-                    g.quad([pb + n, pa + n, pa + n + up, pb + n + up], [(0.0, 0.0); 4]);
-                    g.quad([pa - n + up, pb - n + up, pb + n + up, pa + n + up], [(0.0, 0.0); 4]);
+                    g.quad2([pa - n, pb - n, pb - n + up, pa - n + up], [(0.0, 0.0); 4]);
+                    g.quad2([pb + n, pa + n, pa + n + up, pb + n + up], [(0.0, 0.0); 4]);
+                    g.quad2([pa - n + up, pb - n + up, pb + n + up, pa + n + up], [(0.0, 0.0); 4]);
                 }
+            };
+            for (side, (x0, z0, x1, z1)) in [(-ext(2), -e, ext(3), -e), (-ext(2), e, ext(3), e), (-e, -ext(0), -e, ext(1)), (e, -ext(0), e, ext(1))].into_iter().enumerate() {
+                if (land == Land::Beck && side >= 2) || gone[side] || lm.map_or(false, |l| matches!(l.kind, Kind::Harbour | Kind::Rail | Kind::Station)) {
+                    continue;
+                }
+                strip(s, cx + x0, cz + z0, cx + x1, cz + z1);
+            }
+            for (a, b) in lanes::inner_lines(ci, cj) {
+                strip(s, a.0, a.1, b.0, b.1);
             }
             if !wall {
-                // a hedgerow tree or two
-                for k in 0..(1 + hash(ci, cj, 54) % 3) {
-                    let hk = hash(ci, cj, 55 + k);
-                    let t = (hk % 50) as f32 - 25.0;
-                    let (x, z) = [(cx + t, cz - e), (cx + t, cz + e), (cx - e, cz + t), (cx + e, cz + t)][(hk >> 8) as usize % 4];
-                    blob(s, x, z, 9.0 + (hk >> 12) as f32 % 4.0, false, hk >> 4);
+                for (side, t, hgt) in hedge_trees(ci, cj) {
+                    if gone[side] {
+                        continue;
+                    }
+                    let (x, z) = [(cx + t, cz - e), (cx + t, cz + e), (cx - e, cz + t), (cx + e, cz + t)][side];
+                    blob(s, x, z, hgt, false, (t.abs() as u32) * 7);
                 }
             }
         }
@@ -202,11 +213,30 @@ pub fn far_cell(ci: i32, cj: i32) -> FarCell {
                     let (x, z) = (cx - 23.0 + gx * 15.0 + (hk % 9) as f32 - 4.0, cz - 23.0 + gz * 11.5 + ((hk >> 8) % 9) as f32 - 4.0);
                     blob(s, x.clamp(cx - 28.0, cx + 28.0), z.clamp(cz - 28.0, cz + 28.0), if pine { 14.5 } else { 11.5 } + (hk >> 16) as f32 % 3.0, pine, hk >> 4);
                 }
+                // and over the roads the plan has left out, as the cell has it
+                let rd = sides(ci, cj);
+                let gone = [rd[1] == Road::None, rd[3] == Road::None, rd[0] == Road::None, rd[2] == Road::None];
+                for (k, off) in [(0usize, (0.0f32, -35.5f32)), (1, (0.0, 35.5)), (2, (-35.5, 0.0)), (3, (35.5, 0.0))] {
+                    if !gone[k] {
+                        continue;
+                    }
+                    for q in 0..6 {
+                        let hk = hash(ci * 4 + k as i32, cj, 360 + q);
+                        let (t, o) = (-33.0 + q as f32 * 13.0 + (hk % 7) as f32, (hk >> 8) as f32 % 7.0 - 3.5);
+                        let (x, z) = if k < 2 { (cx + t, cz + off.1 + o) } else { (cx + off.0 + o, cz + t) };
+                        blob(s, x, z, 9.0 + (hk >> 16) as f32 % 6.0, pine, hk >> 4);
+                    }
+                }
             }
             Land::Beck => {
-                for k in 0..4 {
-                    let hk = hash(ci, cj, 320 + k);
-                    blob(s, cx - 18.0 + k as f32 * 12.0, cz + if hk % 2 == 0 { -12.5 } else { 12.5 }, 8.5, false, hk);
+                if lm.map_or(true, |l| l.kind != Kind::Harbour) {
+                    for (dx, side, t) in water::beck_trees(ci, cj) {
+                        let (off, wide) = beck_course(cx + dx);
+                        let z = cz + off + side * (9.0 * wide + 2.5);
+                        if (z - cz).abs() < 30.0 {
+                            blob(s, cx + dx, z, t, false, (dx.abs() as u32) * 5);
+                        }
+                    }
                 }
             }
             Land::Farm => {
@@ -237,6 +267,24 @@ pub fn far_cell(ci: i32, cj: i32) -> FarCell {
                         col(h, 0x6f463a).cuboid(v3(cx, deck + 0.55, cz), v3(2.0 * VIADUCT_HALF - 0.3, 1.2, 79.6));
                     }
                 }
+            }
+            Some(Kind::Harbour) => {
+                // the net sheds, the smoke house and the ice store
+                for k in 0..5 {
+                    let f = F::new(cx - 24.0 + k as f32 * 6.2, cz - 24.0, 1);
+                    block(h, &f, 0x1c1c1e, 0x9a5a3c, 0.0, 0.0, 5.0, 6.0, level(&f, 0.0, 0.0, 5.0, 6.0), 3.0, Roof::Gable(1.5));
+                }
+                let f = F::new(cx - 26.0, cz + 14.0, 0);
+                block(h, &f, 0x7a4a3a, 0x9a5a3c, 0.0, 0.0, 18.0, 9.0, level(&f, 0.0, 0.0, 18.0, 9.0), 4.2, Roof::Gable(2.6));
+                let f = F::new(cx + 6.0, cz + 16.0, 0);
+                block(h, &f, 0x7d8a8f, 0x7d8a8f, 0.0, 0.0, 12.0, 8.0, level(&f, 0.0, 0.0, 12.0, 8.0), 3.4, Roof::Flat);
+            }
+            Some(Kind::Station) => {
+                let f = F::new(cx, cz, 0);
+                let fl = level(&f, -3.0, -30.0, 12.0, 30.0);
+                block(h, &f, 0x7a4a3a, 0x4a4e55, 6.4, -9.0, 13.4, 9.0, fl, 4.9, Roof::Flat);
+                block(h, &f, 0x2a4a7a, 0x8a8f94, -1.4, -24.0, 1.4, 8.4, fl + 0.45, 3.6, Roof::Flat);
+                col(h, 0x9a978f).cuboid(v3(cx + 4.1, fl + 0.5, cz), v3(4.0, 1.0, 51.0));
             }
             Some(Kind::Mast) => {
                 let y = ground_y(cx, cz);
@@ -277,12 +325,8 @@ pub fn far_cell(ci: i32, cj: i32) -> FarCell {
     match kind {
         CellKind::Park => {
             let s = &mut out.soft;
-            for k in 0..7 {
-                let hk = hash(ci, cj, 340 + k);
-                let (x, z) = (cx + (hk % 50) as f32 - 25.0, cz + ((hk >> 8) % 50) as f32 - 25.0);
-                if (x - cx).abs() > 4.0 && (z - cz).abs() > 4.0 {
-                    blob(s, x, z, 9.0, false, hk >> 4);
-                }
+            for (x, z, t) in park_trees(ci, cj) {
+                blob(s, x, z, t, false, (x.abs() as u32) * 3);
             }
         }
         CellKind::Lot => {

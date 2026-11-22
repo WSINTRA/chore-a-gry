@@ -9,31 +9,31 @@ use super::*;
 use crate::plan::Landmark;
 
 /// A frame at a point of another frame, facing the same way.
-fn sub(c: &F, x: f32, z: f32) -> F {
+pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
     let (a, b) = c.p(x, z);
     F::new(a, b, c.rot)
 }
 
-/// 5 x 7 capitals for sign-writing (the same letters `tex.rs` paints on shop fronts).
+/// 5 x 7 letters, digits and marks for sign-writing (the same letters `tex.rs` paints on shop fronts).
 fn glyph(ch: char) -> Option<[u8; 7]> {
     crate::tex::glyph_rows(ch)
 }
 
 impl Gen {
     /// Pane of glass (or anything glossy) as a thin box, in the lifted frame.
-    fn glass(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
+    pub(super) fn glass(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
         let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.p.gloss(hex).cuboid(v3((a + c) / 2.0, (y0 + y1) / 2.0, (b + d) / 2.0), v3(c - a, y1 - y0, d - b));
     }
 
     /// Textured block: four walls and a top, in the lifted frame.
-    fn tblock(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
+    pub(super) fn tblock(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
         self.boxw(f, t, x0, z0, x1, z1, y0, y1);
         self.slab(f, t, x0, z0, x1, z1, y1);
     }
 
     /// Painted line on the ground from a to b (frame coordinates), `w` wide.
-    fn gline(&mut self, f: &F, hex: u32, a: (f32, f32), b: (f32, f32), w: f32, y: f32) {
+    pub(super) fn gline(&mut self, f: &F, hex: u32, a: (f32, f32), b: (f32, f32), w: f32, y: f32) {
         let (dx, dz) = (b.0 - a.0, b.1 - a.1);
         let l = dx.hypot(dz).max(1e-3);
         let (nx, nz) = (-dz / l * w * 0.5, dx / l * w * 0.5);
@@ -51,7 +51,7 @@ impl Gen {
     }
 
     /// Rectangle outline painted on the ground.
-    fn gbox_lines(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, y: f32) {
+    pub(super) fn gbox_lines(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, y: f32) {
         self.gline(f, hex, (x0, z0), (x1, z0), w, y);
         self.gline(f, hex, (x0, z1), (x1, z1), w, y);
         self.gline(f, hex, (x0, z0), (x0, z1), w, y);
@@ -59,7 +59,7 @@ impl Gen {
     }
 
     /// Fence or wall seen from both sides, following the ground, `h` high.
-    fn fence_run(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h: f32) {
+    pub(super) fn fence_run(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h: f32) {
         self.gwall(f, t, a, b, 0.0, h);
         self.gwall(f, t, b, a, 0.0, h);
         let w = 0.12;
@@ -68,13 +68,13 @@ impl Gen {
 
     /// Sign-writing: capitals `px` metres to the pixel, centred on local x = `xc`, on a plane at
     /// local z facing the front (-z), in the lifted frame.
-    fn sign(&mut self, f: &F, text: &str, xc: f32, y: f32, z: f32, px: f32, hex: u32) {
+    pub(super) fn sign(&mut self, f: &F, text: &str, xc: f32, y: f32, z: f32, px: f32, hex: u32) {
         let n = text.chars().count() as f32;
         let w = n * 6.0 * px - px;
         // a viewer in front reads from local +x to -x
         let mut x = xc + w / 2.0;
         for ch in text.chars() {
-            if let Some(rows) = glyph(ch.to_ascii_uppercase()) {
+            if let Some(rows) = glyph(ch) {
                 for (r, bits) in rows.iter().enumerate() {
                     let mut col = 0;
                     while col < 5 {
@@ -97,7 +97,7 @@ impl Gen {
     }
 
     /// A board with a name on it on two posts, standing on the ground at local (x, z) facing the front.
-    fn name_board(&mut self, f: &F, text: &str, x: f32, z: f32, back: u32, ink: u32) {
+    pub(super) fn name_board(&mut self, f: &F, text: &str, x: f32, z: f32, back: u32, ink: u32) {
         let px = 0.075;
         let w = (text.chars().count() as f32 * 6.0 * px + 0.5).max(1.6);
         let (wx, wz) = f.p(x, z);
@@ -112,7 +112,7 @@ impl Gen {
     }
 
     /// One of the shipped models as fixed scenery: every part appended at its pivot.
-    fn scenery(&mut self, tex: usize, parts: &[crate::meshgen::Model], x: f32, z: f32, yaw: f32) {
+    pub(super) fn scenery(&mut self, tex: usize, parts: &[crate::meshgen::Model], x: f32, z: f32, yaw: f32) {
         let gy = ground_y(x, z) - self.lift;
         let m = tr(x, gy, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
         for part in parts {
@@ -311,7 +311,7 @@ fn church(g: &mut Gen, c: &F) {
     g.name_board(c, "ST HILDAS", 6.0, -28.6, 0x1f3a2c, 0xe8d9a0);
 }
 
-fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
+pub(super) fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
     let (wx, wz) = c.p(x, z);
     let goods = [0xd8762a, 0x6aa84f, 0xc8281e, 0xf2d23c, 0x8a5a2b, 0xdedede, 0x2f5fa8];
     on_ground(g, wx, wz, |g| {
@@ -612,7 +612,7 @@ fn goal_f(g: &mut Gen, f: &F, x: f32, z: f32, back: f32) {
 }
 
 /// A football pitch marked out on the grass: long axis along local x, centred on (0, zc).
-fn pitch(g: &mut Gen, f: &F, zc: f32, hl: f32, hw: f32) {
+pub(super) fn pitch(g: &mut Gen, f: &F, zc: f32, hl: f32, hw: f32) {
     let (w, y, line) = (0.12, 0.15, 0xe9e9e2);
     g.gbox_lines(f, line, -hl, zc - hw, hl, zc + hw, w, y);
     g.gline(f, line, (0.0, zc - hw), (0.0, zc + hw), w, y);
@@ -707,7 +707,7 @@ fn football(g: &mut Gen, c: &F) {
     }
 }
 
-fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pigeon: bool) {
+pub(super) fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pigeon: bool) {
     let s = sub(f, x, z);
     let base = g.level(&s, 0.0, 0.0, w, d);
     g.lifted(base, |g| {
@@ -1245,6 +1245,7 @@ pub(super) fn viaduct(g: &mut Gen, ci: i32, cj: i32) {
             g.p.col(0x8a8578).cuboid(v3(x, deck + 1.36, cz), v3(0.6, 0.14, 80.0));
             g.p.col(0x8a8578).cuboid(v3(cx + s * (hw + 0.06), deck - 1.2, cz), v3(0.14, 0.3, 80.0));
         }
+        super::rail::rails(g, cx, z0, z1, 0.0, Some(deck + 0.02));
     }
 }
 

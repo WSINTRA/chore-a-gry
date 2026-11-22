@@ -955,9 +955,12 @@ fn far_ground(p: &mut Parts, ci: i32, cj: i32, inner: usize) {
         }
         return;
     }
-    let h = crate::town::sides(ci, cj).map(|c| c.half());
-    let (cx, cz) = block_center(ci, cj);
+    // (only a road for traffic shows as one from a distance)
+    let h = crate::town::sides(ci, cj).map(|c| if c.drivable() { c.half() } else { 0.0 });
+    let (cx, cz0) = block_center(ci, cj);
     let beck = crate::plan::plan().land(ci, cj) == Some(crate::plan::Use::Beck);
+    // the beck winds: the trough is cut where the channel is at the middle of the block
+    let cz = if beck { cz0 + crate::world::beck_course(cx).0.clamp(-14.0, 14.0) } else { cz0 };
     // the beck's cells get a trough along the middle, deeper than the real channel
     let (xs, zs): (Vec<f32>, Vec<f32>) = if beck {
         (vec![x0, x0 + h[0], cx - 26.5, cx, cx + 26.5, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz - 12.0, cz, cz + 12.0, z0 + CELL - h[3], z0 + CELL])
