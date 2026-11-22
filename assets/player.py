@@ -1,9 +1,12 @@
 # The player: a Northern English Romanichal man in a flat cap, white shirt with rolled sleeves, dark
-# waistcoat, red neckerchief, dark trousers and tan boots. Built as rigid parts that match the game's
-# skeleton (game/src/models.rs: HIP_Y, KNEE, FOOT, SHOULDER_X, SHOULDER_Y, ELBOW, HAND):
+# waistcoat, red neckerchief, dark trousers and tan boots. Exported as one skinned mesh
+# (hwm.HumanSkeleton, "HWM3") whose bones are the parts of the game's skeleton
+# (core/src/models.rs: HIP_Y, KNEE, FOOT, SHOULDER_X, SHOULDER_Y, ELBOW, HAND); a piece's part
+# name says which limb it belongs to, and so how it is weighted:
 #
-#   body (torso, pelvis, neck)   head (pivot at the top of the neck; cap, eyes, ears)
-#   thigh_l/r  shin_l/r (with boot)  upper_l/r  fore_l (with open hand)  fore_r  hand_r (gun fist)
+#   body (torso, pelvis)   head (pivot at the top of the neck; cap, eyes, ears, and the neck itself)
+#   thigh_l/r  shin_l/r (one trouser leg from seat to hem, with the boot)  upper_l/r (shirt sleeve)
+#   fore_l/r (the bare arm from inside the sleeve to the wrist; left with the open hand)  hand_r (gun fist)
 #
 #   node harness/blender.mjs run assets/player.py --port 9877
 #   node harness/blender.mjs run assets/player.py --port 9877 quick=1 only=head views=head_front,head_side
@@ -34,6 +37,7 @@ def want(s):
 
 scene = hwm.reset()
 k = hwm.Kit(scene)
+k.skeleton = hwm.HumanSkeleton()
 k.bevel_r = 0.0015       # small hard things: buttons, buckle, watch, boot welts
 k.debug = bool(ARGS.get("debug", 0))
 PI = math.pi
@@ -127,7 +131,7 @@ def eye_mat(name, x):
 
 
 lash = k.mat("lash", (0.02, 0.014, 0.012), rough=0.6)
-shirt = k.mat_cloth("shirt", (0.56, 0.545, 0.51), weave=0.05, period=0.003, wear=0.05, rough=0.8, fold=0.8)        # cotton
+shirt = k.mat_cloth("shirt", (0.40, 0.385, 0.345), weave=0.05, period=0.003, wear=0.05, rough=0.8, fold=0.8)        # cotton
 wool = k.mat_cloth("wool", (0.034, 0.035, 0.042), weave=0.35, period=0.0045, fleck=(0.10, 0.10, 0.115), fleck_amt=0.35, wear=0.15)
 satin = k.mat_cloth("satin", (0.060, 0.064, 0.085), weave=0.10, period=0.002, wear=0.10, rough=0.45)
 trouser = k.mat_cloth("trouser", (0.030, 0.029, 0.031), weave=0.30, period=0.004, wear=0.22, fold=1.0)
@@ -379,7 +383,9 @@ def head_mass(bm):
     E((0, -0.032, 1.590), (0.052, 0.062, 0.046))           # jaw
     E((0, -0.072, 1.561), (0.030, 0.028, 0.025))           # chin
     E((0, -0.078, 1.590), (0.028, 0.022, 0.022))           # mouth barrel
-    capsule(bm, (0, 0.016, 1.505), (0, 0.010, 1.60), 0.047, 0.050)        # neck stub
+    # the neck: one skin with the jaw, running down inside the collar (it turns with the head at the
+    # top and stays with the shoulders at the foot)
+    capsule(bm, (0, 0.021, 1.452), (0, 0.011, 1.60), 0.0545, 0.0505)
     for s in (-1, 1):
         E((s * 0.040, 0.000, 1.593), (0.017, 0.029, 0.026))                 # angle of the jaw
         E((s * 0.049, -0.048, 1.634), (0.020, 0.028, 0.016))                # cheekbone
@@ -597,7 +603,6 @@ if want("torso"):
         aa = abs(wrap(a))
         return not (1.03 < z < 1.25 and aa > max(0.14, a_front(z) + 0.10))
     form("shirt", TORSO, shirt, 0.975, 1.50, nz=26, nseg=32, p=TP, wr=torso_wr, caps=(False, True), keep=shirt_keep)
-    form("neck", NECKC, skin, 1.44, 1.565, nz=4, nseg=16, caps=(False, True))
 
     # waistcoat: two fronts and a satin back, each with a turned edge
     def front(s):
@@ -705,25 +710,26 @@ def crease(a):
 
 def leg(s, tag):
     cx = s * HIP_X
-    # thigh: domed top that turns inside the seat, down to a rounded knee
-    TH = Curve([(z + HIP_Z, w, f, b, 0.0) for z, w, f, b in [
+    # one trouser leg: a domed top that turns inside the seat, down over the knee to a break over
+    # the boot (named for the shin: it is weighted along its length, hip to knee to hem)
+    LEG = Curve([(z + HIP_Z, w, f, b, 0.0) for z, w, f, b in [
         (0.095, 0.030, 0.035, 0.035), (0.07, 0.066, 0.074, 0.076), (0.03, 0.084, 0.096, 0.102), (-0.02, 0.087, 0.101, 0.106), (-0.12, 0.086, 0.097, 0.098),
-        (-0.24, 0.079, 0.086, 0.084), (-0.34, 0.071, 0.076, 0.074), (-0.42, 0.066, 0.070, 0.070), (-0.455, 0.052, 0.056, 0.056), (-0.475, 0.028, 0.03, 0.03)]])
-    k.set_part("thigh_" + tag, (cx, 0, HIP_Z))
-    form("thigh", TH, trouser, HIP_Z + 0.095, HIP_Z - 0.475, nseg=22, cx=cx,
-         zs=[HIP_Z + z for z in (0.095, 0.07, 0.03, -0.02, -0.07, -0.12, -0.18, -0.24, -0.29, -0.34, -0.38, -0.42, -0.455, -0.475)],
-         wr=lambda a, z: crease(a) * ss((HIP_Z - 0.06 - z) / 0.1) * ss((z - (KNEE_Z - 0.03)) / 0.04)
-         + 0.0028 * math.sin(z * 70 + 2.5 * math.sin(a + s)) * bump(z, KNEE_Z + 0.07, 0.06) * (0.4 + 0.6 * abs(math.sin(a)))
-         + 0.0025 * math.sin(z * 45 + a * 2) * bump(z, HIP_Z - 0.04, 0.05))
-    # shin: trouser leg down to a break over the boot
-    SHN = Curve([(z + KNEE_Z, w, f, b, yc) for z, w, f, b, yc in [
-        (0.055, 0.028, 0.03, 0.03, 0), (0.035, 0.052, 0.056, 0.056, 0), (0.0, 0.0655, 0.0695, 0.0695, 0), (-0.06, 0.064, 0.066, 0.072, 0.002), (-0.16, 0.062, 0.063, 0.072, 0.004),
+        (-0.24, 0.079, 0.086, 0.084), (-0.34, 0.071, 0.076, 0.074)]] + [(z + KNEE_Z, w, f, b, yc) for z, w, f, b, yc in [
+        (0.0, 0.0658, 0.0698, 0.0698, 0), (-0.06, 0.064, 0.066, 0.072, 0.002), (-0.16, 0.062, 0.063, 0.072, 0.004),
         (-0.25, 0.061, 0.063, 0.070, 0.004), (-0.30, 0.062, 0.068, 0.073, 0.004), (-0.322, 0.063, 0.074, 0.075, 0.004)]])
+    SHN = LEG
     k.set_part("shin_" + tag, (cx, 0, KNEE_Z))
-    form("shin", SHN, trouser, KNEE_Z + 0.055, KNEE_Z - 0.322, nseg=22, cx=cx, caps=(True, False),
-         zs=[KNEE_Z + z for z in (0.055, 0.035, 0.0, -0.04, -0.09, -0.14, -0.19, -0.225, -0.25, -0.27, -0.285, -0.30, -0.312, -0.322)],
-         wr=lambda a, z: crease(a) * ss((KNEE_Z - 0.02 - z) / 0.05)
-         + 0.0045 * math.sin(z * 150 + 1.5 * math.sin(a * 2 + s)) * ss((0.20 - z) / 0.08) * (0.35 + 0.65 * max(math.cos(a), 0.0)))
+
+    def leg_wr(a, z):
+        if z > KNEE_Z:
+            return crease(a) * ss((HIP_Z - 0.06 - z) / 0.1) * ss((z - (KNEE_Z - 0.03)) / 0.04) \
+                + 0.0028 * math.sin(z * 70 + 2.5 * math.sin(a + s)) * bump(z, KNEE_Z + 0.07, 0.06) * (0.4 + 0.6 * abs(math.sin(a))) \
+                + 0.0025 * math.sin(z * 45 + a * 2) * bump(z, HIP_Z - 0.04, 0.05)
+        return crease(a) * ss((KNEE_Z - 0.02 - z) / 0.05) \
+            + 0.0045 * math.sin(z * 150 + 1.5 * math.sin(a * 2 + s)) * ss((0.20 - z) / 0.08) * (0.35 + 0.65 * max(math.cos(a), 0.0))
+    form("leg", LEG, trouser, HIP_Z + 0.095, KNEE_Z - 0.322, nseg=22, cx=cx, caps=(True, False), wr=leg_wr,
+         zs=[HIP_Z + z for z in (0.095, 0.07, 0.03, -0.02, -0.06, -0.10, -0.14, -0.19, -0.24, -0.29, -0.33)]
+         + [KNEE_Z + z for z in (0.07, 0.045, 0.02, 0.0, -0.02, -0.045, -0.07, -0.10, -0.14, -0.19, -0.225, -0.25, -0.27, -0.285, -0.30, -0.312, -0.322)])
     # hem turn-in so the leg is not an open pipe from below
     form("hem", SHN, trouser, KNEE_Z - 0.322, KNEE_Z - 0.3221, nz=1, nseg=22, cx=cx, caps=(True, False), off=-0.001)
 
@@ -861,12 +867,14 @@ def arm(s, tag):
          wr=lambda a, z: 0.0035 * math.sin(z * 95 + 2.2 * math.sin(a * 2 + s)) * bump(z, SH_Z - 0.17, 0.07)
          + 0.002 * math.sin(a * 5 + z * 30) * bump(z, SH_Z - 0.03, 0.06)
          + 0.0022 * math.sin((z - SH_Z) * 260) * ss((SH_Z - 0.236 - z) / 0.004) * ss((z - (SH_Z - 0.292)) / 0.004))
-    # forearm: bare, with a rounded elbow
-    FO = Curve([(z + ELBOW_Z, w, f, b, yc) for z, w, f, b, yc in [
-        (0.046, 0.020, 0.022, 0.022, 0), (0.030, 0.040, 0.044, 0.044, 0), (0.0, 0.049, 0.053, 0.054, 0), (-0.05, 0.050, 0.057, 0.054, -0.002), (-0.11, 0.047, 0.053, 0.050, -0.002),
-        (-0.18, 0.038, 0.043, 0.042, 0), (-0.235, 0.028, 0.034, 0.033, 0), (-0.272, 0.0245, 0.031, 0.030, 0)]])
+    # the bare arm: from inside the sleeve, over the elbow, to the wrist
+    ARM = Curve([(z + SH_Z, w - 0.005, f - 0.005, b - 0.005, 0.0) for z, w, f, b in [(-0.10, 0.057, 0.064, 0.062), (-0.18, 0.054, 0.061, 0.059), (-0.228, 0.053, 0.058, 0.057)]]
+                + [(z + ELBOW_Z, w, f, b, yc) for z, w, f, b, yc in [
+                    (0.0, 0.049, 0.053, 0.054, 0), (-0.05, 0.050, 0.057, 0.054, -0.002), (-0.11, 0.047, 0.053, 0.050, -0.002),
+                    (-0.18, 0.038, 0.043, 0.042, 0), (-0.235, 0.028, 0.034, 0.033, 0), (-0.272, 0.0245, 0.031, 0.030, 0)]])
     k.set_part("fore_" + tag, (cx, 0, ELBOW_Z))
-    form("forearm", FO, skin, ELBOW_Z + 0.046, ELBOW_Z - 0.272, nz=11, nseg=16, cx=cx)
+    form("forearm", ARM, skin, SH_Z - 0.12, ELBOW_Z - 0.272, nseg=16, cx=cx, caps=(False, True),
+         zs=[SH_Z - 0.12, SH_Z - 0.18, SH_Z - 0.23] + [ELBOW_Z + z for z in (0.055, 0.03, 0.01, -0.01, -0.03, -0.055, -0.08, -0.11, -0.145, -0.18, -0.21, -0.235, -0.255, -0.272)])
     if s > 0:
         blob("hand_l", lambda bm: hand_open(bm, (cx, 0, WRIST_Z), s), skin, voxel=0.0014, smooth=2, tris=1600)
         # wristwatch on a leather strap
@@ -911,3 +919,5 @@ else:
                       maps_view=[v for v in (("torso", (0.35, -1.5, 1.3), (0, 0, 1.2), 85), ("back", (-0.45, 1.5, 1.3), (0, 0, 1.2), 85), ("boots", (0.55, -0.95, 0.42), (0, -0.03, 0.09), 85),
                                              ("head", (0.58, -0.75, 1.68), (0, 0, 1.652), 85), ("full", (1.6, -4.6, 1.3), (0, 0, 0.92), 85)) if not ARGS.get("maps") or v[0] in str(ARGS.get("maps")).split(",")],
                       maps_res=(640, 800))
+    if not ARGS.get("noskin"):
+        result["skin_previews"] = hwm.skin_preview("player", res=(2000, 800))

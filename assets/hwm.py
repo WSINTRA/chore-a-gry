@@ -17,6 +17,23 @@
 # "HWM2": u32 mesh count, then per mesh: 16-byte name, u32 vertex count, u32 triangle count,
 # 3 f32 pivot, vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices.
 # ("HWM1", written by trees.py, is the same without the pivot.)
+#
+# "HWM3" (skinned characters: a kit with `k.skeleton` set, see HumanSkeleton below) adds a skeleton
+# and per-vertex bone weights. All little-endian:
+#   "HWM3", u32 mesh count, u32 bone count,
+#   per bone (56 bytes): 16-byte name, i32 parent (-1 none), 3 f32 pivot (game space: the joint the
+#       bone turns about in the rest pose), u32 kind, i32 a, i32 b, 3 f32 bulge
+#       kind 0: driven by the game's part of that name (body, head, thigh_l ... hand_r)
+#       kind 1: a helper the game derives: it sits at bone b's joint, turned exactly halfway between
+#               bones a and b (shortest way), and moved by bulge * sin(angle between them / 2)
+#               (metres, in its own turned frame). Vertices in the band round a joint are weighted
+#               a -> helper -> b, which keeps a bent knee or elbow from collapsing.
+#   per mesh: 16-byte name, u32 vertex count, u32 triangle count, 3 f32 pivot, u32 flags,
+#       vertices as 8 f32 (as HWM2) each followed, when flags & 1, by 4 u8 bone indices and 4 u8
+#       weights (sum 255; unused slots are bone 0, weight 0), then u32 indices.
+# A character is one mesh "skin" (flags 1, pivot 0, positions in the model's rest pose). The skinned
+# position is sum(w_i * Bone_i * translate(-pivot_i) * position): every inverse bind matrix is a
+# translation.
 import bpy, bmesh, math, os, struct, json, time, zlib
 from mathutils import Vector, Matrix, Euler
 import numpy as np
@@ -100,6 +117,15 @@ class Kit:
         self._count = 0
         self._relief = {}       # node tree -> [(socket, millimetres)] from painted layers
         self._gloss = {}        # node tree -> [(socket, roughness change)] from painted layers
+        # set to a HumanSkeleton to export one skinned mesh ("HWM3") instead of rigid parts; a
+        # piece's part name then says which limb it belongs to (which weights it gets)
+        self.skeleton = None
+
+    def rigid(self, ob):
+        """Marks a piece as moving wholly with its part's bone when the model is skinned (a bag, a
+        baton, a holster); returns it."""
+        ob["hwm_rigid"] = 1
+        return ob
 
     # ---- parts
     def set_part(self, name, pivot=(0, 0, 0)):
@@ -768,6 +794,7 @@ class Kit:
             me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
             self._lp(me)
             me.transform(ob.matrix_world)
+            me["hwm_rigid"] = int(ob.get("hwm_rigid", 0))
             out.append((me, part, [s.material for s in ob.material_slots]))
         return out
 
@@ -791,7 +818,13 @@ class Kit:
         layer = joined.faces.layers.int.new("part")
         lpl = joined.verts.layers.float_vector.new("lp")
         mats = []
+        skin_w, skin_parts = [], []     # per joined vertex: its bone weights (one row per bone) and its part, when skinned
         for me, part, slots in self._evaluated():
+            if self.skeleton is not None and len(me.vertices):
+                co = np.zeros(len(me.vertices) * 3, dtype=np.float64)
+                me.vertices.foreach_get("co", co)
+                skin_w.append(self.skeleton.weights(co.reshape(-1, 3), part, rigid=bool(me.get("hwm_rigid", 0))))
+                skin_parts += [part] * len(me.vertices)
             tmp = bmesh.new()
             tmp.from_mesh(me)
             bmesh.ops.triangulate(tmp, faces=list(tmp.faces))
@@ -816,6 +849,9 @@ class Kit:
                     mats.append(m)
                 f.material_index = mats.index(m)
             bpy.data.meshes.remove(me)
+        skin_rows = None
+        if self.skeleton is not None:
+            skin_rows = self._refine_joints(joined, np.concatenate(skin_w) if skin_w else np.zeros((0, len(self.skeleton.bones))), skin_parts)
         me = bpy.data.meshes.new(name)
         joined.to_mesh(me)
         joined.free()
@@ -981,23 +1017,34 @@ class Kit:
                     verts.append((co.x, co.z, -co.y, n.x, n.z, -n.y, u.x, 1.0 - u.y))
                 idx.append(i)
             tris.append(idx)
-        with open(os.path.join(GAME, name + ".hwm"), "wb") as f:
-            # "HWM2" adds each part's pivot (game space) after its counts
-            f.write(b"HWM2")
-            f.write(struct.pack("<I", len(parts)))
-            for p in parts:
-                _, verts, tris = buckets[p]
-                pv = self.pivots.get(p, Vector((0, 0, 0)))
-                f.write(p.encode("ascii")[:16].ljust(16, b"\0"))
-                f.write(struct.pack("<II", len(verts), len(tris)))
-                f.write(struct.pack("<3f", pv.x, pv.z, -pv.y))
-                for v in verts:
-                    f.write(struct.pack("<8f", *v))
-                for t in tris:
-                    f.write(struct.pack("<3I", *t))
+        skin_stats = None
+        if self.skeleton is not None:
+            wid = np.zeros(len(me.vertices), dtype=np.int32)
+            me.attributes["wid"].data.foreach_get("value", wid)
+            skin_stats = self._export_skin(name, me, skin_rows[wid])
+            skin_stats["joint_cuts"] = self._joint_cuts
+        else:
+            with open(os.path.join(GAME, name + ".hwm"), "wb") as f:
+                # "HWM2" adds each part's pivot (game space) after its counts
+                f.write(b"HWM2")
+                f.write(struct.pack("<I", len(parts)))
+                for p in parts:
+                    _, verts, tris = buckets[p]
+                    pv = self.pivots.get(p, Vector((0, 0, 0)))
+                    f.write(p.encode("ascii")[:16].ljust(16, b"\0"))
+                    f.write(struct.pack("<II", len(verts), len(tris)))
+                    f.write(struct.pack("<3f", pv.x, pv.z, -pv.y))
+                    for v in verts:
+                        f.write(struct.pack("<8f", *v))
+                    for t in tris:
+                        f.write(struct.pack("<3I", *t))
         pivots = {p: [self.pivots.get(p, Vector((0, 0, 0))).x, self.pivots.get(p, Vector((0, 0, 0))).z, -self.pivots.get(p, Vector((0, 0, 0))).y] for p in parts}
         with open(os.path.join(GAME, name + ".json"), "w") as f:
-            json.dump({"parts": parts, "pivots": pivots}, f, indent=1)
+            js = {"parts": parts, "pivots": pivots}
+            if self.skeleton is not None:
+                js["bones"] = [{"name": b["name"], "parent": b["parent"], "pivot": [b["pivot"][0], b["pivot"][2], -b["pivot"][1]], "kind": b["kind"], "a": b["a"], "b": b["b"]} for b in self.skeleton.bones]
+                js["skin"] = skin_stats
+            json.dump(js, f, indent=1)
 
         # 5. previews with the baked textures, as the game will see it
         baked = baked_material(name + "_baked", col_img, nrm_img if maps else None, orm_img if maps else None)
@@ -1007,7 +1054,9 @@ class Kit:
             p.material_index = 0
         shots = self.previews(name, ob, previews, res=res, ground=ground, sheet=sheet)
         stats = {p: {"verts": len(buckets[p][1]), "tris": len(buckets[p][2])} for p in parts}
-        result = {"png": col_img.filepath_raw, "variants": variant_pngs, "hwm": os.path.join(GAME, name + ".hwm"), "previews": shots, "parts": stats, "total_tris": sum(s["tris"] for s in stats.values()), "bake_seconds": times}
+        if skin_stats:
+            stats["skin"] = skin_stats
+        result = {"png": col_img.filepath_raw, "variants": variant_pngs, "hwm": os.path.join(GAME, name + ".hwm"), "previews": shots, "parts": stats, "total_tris": sum(len(buckets[p][2]) for p in parts), "bake_seconds": times}
         if debug:
             result["tilt_by_material"] = debug
         if maps:
@@ -1018,6 +1067,86 @@ class Kit:
             views = list(views) if views and isinstance(views[0], (tuple, list)) else [views]
             result["maps_preview"] = [maps_preview(name, v, res=maps_res, ground=ground, label=None if i == 0 else v[0]) for i, v in enumerate(views)]
         return result
+
+    def _refine_joints(self, bm, W, parts, limit=0.6, min_len=0.008, passes=3):
+        """Cuts every edge whose two ends are weighted very differently (it spans more than about
+        a third of a joint's band: the weights run body -> helper -> limb, so they change twice
+        as fast as the place in the band), so that no single triangle has to take a whole bend or twist: a
+        decimated neck or a long quad down a hem would otherwise fold into shards. New vertices
+        are weighted by the same rule as the piece they are on. Returns the weight rows; the
+        vertex layer "wid" says which row is each vertex's."""
+        wid = bm.verts.layers.int.new("wid")
+        bm.verts.ensure_lookup_table()
+        rows = [w for w in W]
+        parts = list(parts)
+        for i, v in enumerate(bm.verts):
+            v[wid] = i
+        self._joint_cuts = 0
+        for _ in range(passes):
+            cut = [e for e in bm.edges if e.calc_length() > min_len and 0.5 * float(np.abs(rows[e.verts[0][wid]] - rows[e.verts[1][wid]]).sum()) > limit]
+            if not cut:
+                break
+            self._joint_cuts += len(cut)
+            n0 = len(bm.verts)
+            bmesh.ops.subdivide_edges(bm, edges=cut, cuts=1)
+            bm.verts.index_update()
+            bm.verts.ensure_lookup_table()
+            for v in bm.verts[n0:]:      # the new ones: each lies between two old vertices of one piece
+                part = "body"
+                for e in v.link_edges:
+                    o = e.other_vert(v)
+                    if o.index < n0:
+                        part = parts[o[wid]]
+                        break
+                v[wid] = len(rows)
+                rows.append(self.skeleton.weights(np.array([v.co[:]], dtype=np.float64), part, each=True)[0])
+                parts.append(part)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+        return np.array(rows)
+
+    def _export_skin(self, name, me, W):
+        """Writes the whole unwrapped mesh as one skinned mesh ("HWM3", see the top of this file)."""
+        sk = self.skeleton
+        nb = len(sk.bones)
+        # the four strongest bones of every vertex, as bytes that sum to 255
+        order = np.argsort(-W, axis=1)[:, :4]
+        w4 = np.take_along_axis(W, order, axis=1)
+        w4 = w4 / np.maximum(w4.sum(axis=1, keepdims=True), 1e-9)
+        q = np.floor(w4 * 255.0 + 0.5).astype(np.int64)
+        q[:, 0] += 255 - q.sum(axis=1)
+        order = np.where(q > 0, order, 0)
+        uv = me.uv_layers.active.data
+        normals = me.corner_normals
+        lookup, verts, tris = {}, [], []
+        for tri in me.loop_triangles:
+            idx = []
+            for li in tri.loops:
+                vi = me.loops[li].vertex_index
+                co = me.vertices[vi].co
+                n = normals[li].vector
+                u = uv[li].uv
+                key = (vi, round(n.x, 2), round(n.y, 2), round(n.z, 2), round(u.x, 4), round(u.y, 4))
+                i = lookup.get(key)
+                if i is None:
+                    i = len(verts)
+                    lookup[key] = i
+                    verts.append(struct.pack("<8f4B4B", co.x, co.z, -co.y, n.x, n.z, -n.y, u.x, 1.0 - u.y, *[int(b) for b in order[vi]], *[int(b) for b in q[vi]]))
+                idx.append(i)
+            tris.append(idx)
+        with open(os.path.join(GAME, name + ".hwm"), "wb") as f:
+            f.write(b"HWM3")
+            f.write(struct.pack("<II", 1, nb))
+            for b in sk.bones:
+                pv, bl = b["pivot"], b["bulge"]
+                f.write(b["name"].encode("ascii")[:16].ljust(16, b"\0"))
+                f.write(struct.pack("<i3fIii3f", b["parent"], pv[0], pv[2], -pv[1], b["kind"], b["a"], b["b"], bl[0], bl[2], -bl[1]))
+            f.write(b"skin".ljust(16, b"\0"))
+            f.write(struct.pack("<II3fI", len(verts), len(tris), 0.0, 0.0, 0.0, 1))
+            f.write(b"".join(verts))
+            for t in tris:
+                f.write(struct.pack("<3I", *t))
+        used = (q > 0).sum(axis=1)
+        return {"verts": len(verts), "tris": len(tris), "bones": nb, "influences": [int((used == i).sum()) for i in range(1, 5)]}
 
     def bake_maps(self, me, name, normal_tex, orm_tex=None, margin=6):
         """Bakes the materials on the unwrapped mesh `me` (which must be the active, selected
@@ -1232,25 +1361,45 @@ def baked_material(name, col_img, nrm_img=None, orm_img=None, rough=0.8):
     return m
 
 
-def read_hwm(path):
-    """[(part, pivot, verts (n, 8) in game space, tris)] from an HWM2 file."""
-    out = []
+def read_hwm(path, skin=False):
+    """[(part, pivot, verts (n, 8) in game space, tris)] from an HWM2 or HWM3 file. With `skin`,
+    returns (that list, bones, [(bone indices (n, 4), weights (n, 4) as 0..1) or None per mesh])."""
+    out, bones, skins = [], [], []
     with open(path, "rb") as f:
         d = f.read()
-    assert d[:4] == b"HWM2", path
+    assert d[:4] in (b"HWM2", b"HWM3"), path
+    v3 = d[:4] == b"HWM3"
     n = struct.unpack_from("<I", d, 4)[0]
     o = 8
+    if v3:
+        nb = struct.unpack_from("<I", d, 8)[0]
+        o = 12
+        for _ in range(nb):
+            parent, px, py, pz, kind, a, b, bx, by, bz = struct.unpack_from("<i3fIii3f", d, o + 16)
+            bones.append({"name": d[o:o + 16].split(b"\0")[0].decode(), "parent": parent, "pivot": (px, py, pz), "kind": kind, "a": a, "b": b, "bulge": (bx, by, bz)})
+            o += 56
     for _ in range(n):
         part = d[o:o + 16].split(b"\0")[0].decode()
         nv, ntri = struct.unpack_from("<II", d, o + 16)
         pv = struct.unpack_from("<3f", d, o + 24)
         o += 36
-        v = np.frombuffer(d, dtype="<f4", count=nv * 8, offset=o).reshape(nv, 8)
-        o += nv * 32
+        flags = 0
+        if v3:
+            flags = struct.unpack_from("<I", d, o)[0]
+            o += 4
+        if flags & 1:
+            raw = np.frombuffer(d, dtype=np.dtype([("v", "<f4", 8), ("j", "u1", 4), ("w", "u1", 4)]), count=nv, offset=o)
+            v = raw["v"].copy()
+            skins.append((raw["j"].astype(np.int64), raw["w"].astype(np.float64) / 255.0))
+            o += nv * 40
+        else:
+            v = np.frombuffer(d, dtype="<f4", count=nv * 8, offset=o).reshape(nv, 8)
+            skins.append(None)
+            o += nv * 32
         t = np.frombuffer(d, dtype="<u4", count=ntri * 3, offset=o).reshape(ntri, 3)
         o += ntri * 12
         out.append((part, pv, v, t))
-    return out
+    return (out, bones, skins) if skin else out
 
 
 def load_shipped(scene, name, mat, at=(0, 0, 0)):
@@ -1376,3 +1525,272 @@ def maps_preview(name, view=None, res=(900, 700), ground=(0.13, 0.2, 0.07), samp
     bpy.data.images.remove(out)
     bpy.data.scenes.remove(scene)
     return path
+
+
+# ---- skinned characters: the skeleton, the weights, and a posed preview of the exported file
+def _ss(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _chain(s):
+    """`s` runs 0..1 through the band round a joint: weights for the bone before it, the helper
+    turned halfway, and the bone after it (piecewise linear through the helper)."""
+    return np.clip(1.0 - 2.0 * s, 0.0, 1.0), 1.0 - np.abs(2.0 * s - 1.0), np.clip(2.0 * s - 1.0, 0.0, 1.0)
+
+
+class HumanSkeleton:
+    """The joints every character shares (core/src/models.rs) as bones, the derived half-turn
+    helpers at hips, knees, shoulders, elbows and neck, and the rule that weights a vertex from
+    where it is in the rest pose and which limb its piece was built for (the piece's part name):
+
+      thigh_*/shin_*  one leg: body -> hip -> thigh -> knee -> shin, by height
+      upper_*/fore_*  one arm: body -> shoulder -> upper -> elbow -> fore, by height
+      head            rigid, except the neck column below the jaw, which blends into the body
+      hand_r          rigid
+      body (others)   rigid, except that it follows the thighs below the hip line (seat, hems,
+                      skirts) and the upper arm close round the shoulder joint
+
+    The same rule serves a leg and the seat it runs into, so surfaces that pass through each other
+    there move together. A piece smaller than `small` metres across (a button, a pouch, a stud) is
+    weighted as one, from its middle, so it rides the cloth without being bent. Blender space: z
+    up, facing -y, +x his left."""
+    HIP_X, HIP_Z, KNEE_Z = 0.1, 0.82, 0.40
+    SH_X, SH_Z, ELBOW_Z, PALM_Z = 0.196, 1.385, 1.075, 0.74
+    NECK = (0.0, 0.012, 1.545)
+
+    def __init__(self, neck_r=0.060, knee=0.065, elbow=0.050, hip=(0.07, 0.13), shoulder=(0.05, 0.11), small=0.13, bulge=None):
+        self.neck_r, self.knee, self.elbow, self.hip, self.shoulder, self.small = neck_r, knee, elbow, hip, shoulder, small
+        B = []
+
+        def bone(name, parent, pivot, kind=0, a=-1, b=-1):
+            B.append({"name": name, "parent": parent, "pivot": tuple(float(c) for c in pivot), "kind": kind, "a": a, "b": b, "bulge": tuple((bulge or {}).get(name, (0.0, 0.0, 0.0)))})
+        bone("body", -1, (0, 0, 0))
+        bone("head", 0, self.NECK)
+        for s in (1, -1):
+            bone("thigh_" + "lr"[s < 0], 0, (s * self.HIP_X, 0, self.HIP_Z))
+        for s in (1, -1):
+            bone("shin_" + "lr"[s < 0], 2 + (s < 0), (s * self.HIP_X, 0, self.KNEE_Z))
+        for s in (1, -1):
+            bone("upper_" + "lr"[s < 0], 0, (s * self.SH_X, 0, self.SH_Z))
+        for s in (1, -1):
+            bone("fore_" + "lr"[s < 0], 6 + (s < 0), (s * self.SH_X, 0, self.ELBOW_Z))
+        bone("hand_r", 9, (-self.SH_X, 0, self.PALM_Z))
+        ix = {b["name"]: i for i, b in enumerate(B)}
+        for name, a, b in (("hip", "body", "thigh"), ("knee", "thigh", "shin"), ("shoulder", "body", "upper"), ("elbow", "upper", "fore")):
+            for t in "lr":
+                ia, ib = ix[a if a == "body" else a + "_" + t], ix[b + "_" + t]
+                bone(name + "_" + t, ia, B[ib]["pivot"], 1, ia, ib)
+        bone("neck", 0, self.NECK, 1, 0, 1)
+        self.bones = B
+        self.ix = {b["name"]: i for i, b in enumerate(B)}
+
+    def weights(self, co, part, rigid=False, each=False):
+        """(n, bones) weights for the vertices `co` (n, 3) of a piece built for `part`."""
+        I = self.ix
+        n = len(co)
+        W = np.zeros((n, len(self.bones)))
+        if rigid or part == "hand_r":
+            W[:, I.get(part, 0)] = 1.0
+            return W
+        if not each and part != "head" and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
+            return np.repeat(self.weights(((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :], part, each=True), n, axis=0)
+        x, y, z = co[:, 0], co[:, 1], co[:, 2]
+        limb = part.split("_")[0]
+        if part == "head":
+            rho = np.hypot(x, y - 0.013)
+            s = np.maximum(_ss((z - 1.47) / 0.10), _ss((z - 1.530) / 0.012) * _ss((rho - self.neck_r) / 0.02))
+            W[:, I["body"]], W[:, I["neck"]], W[:, I["head"]] = _chain(s)
+        elif limb in ("thigh", "shin"):
+            t = part[-1]
+            a, h, b = _chain(_ss((self.HIP_Z + self.hip[0] - z) / self.hip[1]))
+            # the band is wide over the kneecap (a round knee) and narrow behind it (a crease)
+            hk = self.knee - 0.025 * np.clip(y / 0.05, -1.0, 1.0)
+            a2, h2, b2 = _chain(_ss((self.KNEE_Z + hk - z) / (2.0 * hk)))
+            W[:, I["body"]], W[:, I["hip_" + t]], W[:, I["thigh_" + t]], W[:, I["knee_" + t]], W[:, I["shin_" + t]] = a, h, b * a2, b * h2, b * b2
+        elif limb in ("upper", "fore"):
+            t = part[-1]
+            a, h, b = _chain(_ss((self.SH_Z + self.shoulder[0] - z) / self.shoulder[1]))
+            # the elbow folds forwards: wide behind (the point of the elbow), narrow in front
+            he = self.elbow + 0.02 * np.clip(y / 0.04, -1.0, 1.0)
+            a2, h2, b2 = _chain(_ss((self.ELBOW_Z + he - z) / (2.0 * he)))
+            W[:, I["body"]], W[:, I["shoulder_" + t]], W[:, I["upper_" + t]], W[:, I["elbow_" + t]], W[:, I["fore_" + t]] = a, h, b * a2, b * h2, b * b2
+        else:
+            a, h, b = _chain(_ss((self.HIP_Z + self.hip[0] - z) / self.hip[1]))
+            wl = _ss((x + 0.03) / 0.06)
+            W[:, I["body"]] = a
+            W[:, I["hip_l"]], W[:, I["hip_r"]], W[:, I["thigh_l"]], W[:, I["thigh_r"]] = h * wl, h * (1 - wl), b * wl, b * (1 - wl)
+            for s, t in ((1, "l"), (-1, "r")):
+                d = np.sqrt((x - s * self.SH_X) ** 2 + y ** 2 + (z - self.SH_Z) ** 2)
+                st = _ss((self.SH_Z + self.shoulder[0] - z) / self.shoulder[1]) * (1.0 - _ss((d - 0.05) / 0.06))
+                a, h, b = _chain(st)
+                W[:, I["shoulder_" + t]] += h * W[:, I["body"]]
+                W[:, I["upper_" + t]] += b * W[:, I["body"]]
+                W[:, I["body"]] *= a
+        return W
+
+
+def _rx(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]], dtype=np.float64)
+
+
+def _ry(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], dtype=np.float64)
+
+
+def _rz(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]], dtype=np.float64)
+
+
+# Poses for the preview, as the game turns the parts (game space: y up, +z ahead, +x his left; a
+# part's rotation is relative to the part it hangs from): {bone: 3x3 rotation}.
+SKIN_POSES = {
+    "rest": {},
+    "walk": {"thigh_l": _rx(-0.45), "shin_l": _rx(0.25), "thigh_r": _rx(0.40), "shin_r": _rx(0.85), "upper_l": _rx(0.45), "fore_l": _rx(-0.35), "upper_r": _rx(-0.40), "fore_r": _rx(-0.6), "head": _ry(0.5)},
+    "run": {"body": _rx(0.2), "thigh_l": _rx(-1.0), "shin_l": _rx(1.3), "thigh_r": _rx(0.5), "shin_r": _rx(0.5), "upper_l": _rx(0.7), "fore_l": _rx(-1.4), "upper_r": _rx(-0.7), "fore_r": _rx(-1.2), "head": _rx(-0.2)},
+    "sit": {"thigh_l": _rx(-1.36), "shin_l": _rx(1.28), "thigh_r": _rx(-1.36), "shin_r": _rx(1.28), "upper_l": _rx(-0.7), "fore_l": _rx(-0.9), "upper_r": _rx(-0.7), "fore_r": _rx(-0.9), "head": _ry(-0.8)},
+    "aim": {"upper_l": _ry(-0.5) @ _rx(-1.45), "fore_l": _rx(-0.25), "upper_r": _ry(0.15) @ _rx(-1.5), "fore_r": _rx(-0.1), "head": _ry(-0.2) @ _rz(-0.1), "thigh_l": _rx(-0.15), "thigh_r": _rx(0.15)},
+    "crouch": {"body": _rx(0.5), "thigh_l": _rx(-1.9), "shin_l": _rx(2.1), "thigh_r": _rx(-1.2), "shin_r": _rx(1.9), "upper_l": _rz(0.5) @ _rx(-0.4), "fore_l": _rx(-1.9), "upper_r": _rz(-0.9), "fore_r": _rx(-0.5), "head": _rx(-0.45)},
+}
+_FK_PARENT = {"head": "body", "thigh_l": "body", "thigh_r": "body", "upper_l": "body", "upper_r": "body", "shin_l": "thigh_l", "shin_r": "thigh_r", "fore_l": "upper_l", "fore_r": "upper_r", "hand_r": "fore_r"}
+
+
+def skin_pose(bones, pose):
+    """World rotation and position (game space) of every bone's joint for a pose, helpers derived
+    exactly as the game derives them: [(R 3x3, p 3)]."""
+    ix = {b["name"]: i for i, b in enumerate(bones)}
+    out = [None] * len(bones)
+
+    def solve(i):
+        if out[i] is None:
+            b = bones[i]
+            piv = np.array(b["pivot"], dtype=np.float64)
+            R = np.array(pose.get(b["name"], np.eye(3)), dtype=np.float64)
+            par = _FK_PARENT.get(b["name"])
+            if par is None:
+                out[i] = (R, piv.copy())
+            else:
+                Rp, pp = solve(ix[par])
+                out[i] = (Rp @ R, pp + Rp @ (piv - np.array(bones[ix[par]]["pivot"], dtype=np.float64)))
+        return out[i]
+    for i, b in enumerate(bones):
+        if b["kind"] == 0:
+            solve(i)
+    for i, b in enumerate(bones):
+        if b["kind"] == 1:
+            (Ra, _), (Rb, pb) = out[b["a"]], out[b["b"]]
+            qa, qb = Matrix(Ra.tolist()).to_quaternion(), Matrix(Rb.tolist()).to_quaternion()
+            if qa.dot(qb) < 0:
+                qb.negate()
+            qh = qa.slerp(qb, 0.5)
+            Rh = np.array(qh.to_matrix(), dtype=np.float64)
+            theta = 2.0 * math.acos(min(1.0, abs(qa.dot(qb))))
+            out[i] = (Rh, pb + Rh @ np.array(b["bulge"], dtype=np.float64) * math.sin(theta / 2.0))
+    return out
+
+
+def skinned(v, bones, skin, pose):
+    """Positions and normals (game space) of the exported vertices `v` (n, 8) in a pose: linear
+    blend skinning, as the clients do it."""
+    J, Wt = skin
+    tf = skin_pose(bones, pose)
+    P, N = np.zeros((len(v), 3)), np.zeros((len(v), 3))
+    p0, n0 = v[:, 0:3].astype(np.float64), v[:, 3:6].astype(np.float64)
+    for k in range(4):
+        for i, b in enumerate(bones):
+            sel = (J[:, k] == i) & (Wt[:, k] > 0)
+            if not sel.any():
+                continue
+            R, p = tf[i]
+            w = Wt[sel, k][:, None]
+            P[sel] += w * ((p0[sel] - np.array(b["pivot"])) @ R.T + p)
+            N[sel] += w * (n0[sel] @ R.T)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    return P, N
+
+
+def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch"), views=None, res=(2200, 900), spacing=1.05, ground=(0.22, 0.22, 0.23), samples=32, tag="skin"):
+    """Renders the exported, skinned model (game/assets/<name>.hwm and its maps, read back from
+    disk) in several poses side by side, deformed exactly as the game will deform it:
+    assets/out/<name>_<tag>_<view>.png. `views` = [(label, camera, target, lens)]; the figures stand
+    along x, `spacing` apart, in the order of `poses` (names in SKIN_POSES or pose dicts)."""
+    parts, bones, skins = read_hwm(os.path.join(GAME, name + ".hwm"), skin=True)
+    scene = bpy.data.scenes.new(name + "_skin")
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = False
+    scene.view_settings.view_transform = "Standard"
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = res[0], res[1], 100
+    scene.render.image_settings.file_format = "PNG"
+
+    def load(suffix, data):
+        path = os.path.join(GAME, name + suffix + ".png")
+        if not os.path.exists(path):
+            return None
+        img = bpy.data.images.load(path, check_existing=False)
+        if data:
+            img.colorspace_settings.name = "Non-Color"
+        return img
+    mat = baked_material(name + "_skinmat", load("", False), load("_n", True), load("_r", True))
+    n = len(poses)
+    for k, pose in enumerate(poses):
+        pose = SKIN_POSES[pose] if isinstance(pose, str) else pose
+        for (part, pv, v, t), skin in zip(parts, skins):
+            if skin is None:
+                continue
+            P, N = skinned(v, bones, skin, pose)
+            # feet on the ground whatever the legs do
+            P[:, 1] -= P[:, 1].min()
+            co = np.stack([P[:, 0] + (k - (n - 1) / 2) * spacing, -P[:, 2], P[:, 1]], axis=1)
+            no = np.stack([N[:, 0], -N[:, 2], N[:, 1]], axis=1)
+            me = bpy.data.meshes.new("%s_pose%d" % (name, k))
+            me.from_pydata(co.tolist(), [], t.tolist())
+            li = np.zeros(len(me.loops), dtype=np.int32)
+            me.loops.foreach_get("vertex_index", li)
+            uv = np.stack([v[:, 6], 1.0 - v[:, 7]], axis=1)
+            me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv[li].astype(np.float32).reshape(-1))
+            for p in me.polygons:
+                p.use_smooth = True
+            try:
+                cn = me.attributes.new("custom_normal", "FLOAT_VECTOR", "CORNER")
+                cn.data.foreach_set("vector", no[li].astype(np.float32).reshape(-1))
+            except Exception:
+                pass
+            me.materials.append(mat)
+            scene.collection.objects.link(bpy.data.objects.new(me.name, me))
+    gm = bpy.data.materials.new("ground")
+    gm.use_nodes = True
+    gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (ground[0], ground[1], ground[2], 1)
+    g = bpy.data.meshes.new("ground")
+    g.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
+    g.materials.append(gm)
+    scene.collection.objects.link(bpy.data.objects.new("ground", g))
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 4.0
+    sun.data.angle = 0.05
+    sun.rotation_euler = (math.radians(55), 0, math.radians(35))
+    scene.collection.objects.link(sun)
+    w = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.6, 0.72, 0.95, 1)
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.1
+    scene.world = w
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    half = (n - 1) / 2 * spacing
+    dist = (half + 0.75) / (18.0 / 85.0)
+    views = views or [("front", (0.0, -dist, 1.0), (0, 0, 0.88), 85), ("3q", (dist * 0.62, -dist * 0.78, 1.5), (0, 0, 0.85), 85), ("back", (-dist * 0.5, dist * 0.86, 1.3), (0, 0, 0.85), 85), ("side", (-dist, -0.4, 1.0), (0, 0, 0.85), 85)]
+    out = []
+    for label, pos, target, lens in views:
+        cam.location = pos
+        cam.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+        cam.data.lens = lens
+        scene.render.filepath = os.path.join(OUT, "%s_%s_%s.png" % (name, tag, label))
+        bpy.ops.render.render(write_still=True, scene=scene.name)
+        out.append(scene.render.filepath)
+    bpy.data.scenes.remove(scene)
+    return out

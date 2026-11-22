@@ -80,11 +80,36 @@ Not at parity, or not right yet (each is small):
 Next rendering tasks, in priority order:
 
 1. **G10 Normal and roughness maps on the Blender assets.** Done: see "G10 done" below.
-2. **G11 Skinned characters.** People and animals are rigid parts on pivots (`render.rs`,
-   `beasts.rs`), which shows at shoulders, hips and the horse's neck. Export a skeleton and skin
-   weights from Blender, keep driving the same joints from `pose_human` / `animate_horse` (they
-   already produce per-bone rotations), and skin on the GPU. The scene description needs a
-   "skinned mesh with joint nodes" surface; the Fyrox client can keep the rigid parts.
+2. **G11 Skinned characters.** Done for the player and the thirteen people (the animals are still
+   rigid parts: the horse's neck, the hound and the hare are what is left of this task). Each
+   character is one mesh weighted to the parts the core already poses, which are now bones
+   ("HWM3": `assets/hwm.py` header and `HumanSkeleton`, `assets/MAPS.md` "Skinned characters";
+   `meshgen::parse_hwm_file`, `gfx::Scene::skinned`, `render.rs` `build_human` / `pose_helpers`).
+   Nine half-turn helper bones (hips, knees, shoulders, elbows, neck) are derived by the core so
+   bent joints keep their girth. Legs run as one tube from seat to hem, arms from shoulder to cuff,
+   and the neck is the lower end of the head's skin. Both clients skin on the GPU (Bevy
+   `SkinnedMesh` with `DynamicSkinnedMeshBounds`; Fyrox `AnimatedVertex` and surface bones), so
+   the WebGL client did not need to keep rigid parts. Scenario `joints` (48 shots) is the close
+   look; before shots are in `out/before-skin/`. Pairs: `before-skin/walkcycle/13-run-side3` and
+   `webgpu/walkcycle/13-run-side3`; `.../21-aim-front` both; `webgpu/joints/07-run-legs-side2`,
+   `37-people-walking2`. Frame rate on WebGPU is unchanged: capped 59-61 fps before and after on
+   `people districts smoke traffic-traps`; uncapped (vsync off, build machine) 157-211 before and
+   148-225 after, inside run-to-run noise, so no far form was added. Character meshes download
+   2.43 -> 2.78 MB compressed; the WebGPU wasm grew 40 KB. Still wrong:
+   - hip and shoulder are still two surfaces passing through each other (the leg tube into the
+     seat, the sleeve into the yoke); they move together, but there is no single trouser or
+     jacket surface, and at a deep crouch the lap is a sharp fold (`assets/out/player_skin_3q.png`);
+   - the player's sleeve tops still stand proud of the waistcoat as round balls (`joints`
+     `15-neck-to-his-left`): geometry, as before skinning;
+   - wrists are rigid: the right hand turns at the palm and the cuff does not follow (`joints`
+     `41-aim-pistol-left`); fingers do not move;
+   - `bulge` (a helper moving outwards as a joint closes) is in the format and the core but zero
+     in every file: knees and elbows have no kneecap or elbow point when bent;
+   - a few vertices in each file have all-zero normals (mended at load in `meshgen.rs`); the
+     exporter should not write them;
+   - a ragdoll's limbs are placed joint to joint with fixed knee and elbow angles, as before;
+   - not looked at closely: the bale in his arms (`job-hay`), the passenger (`job-lift`), TAA on
+     fast limbs.
 3. **G12 Compressed, streamed assets.** Partly done by G10 (maps shipped at the sizes needed,
    normal maps held as two channels, meshes zlib-compressed). Still: every atlas is PNG decoded in
    wasm and held as RGBA8 with mips (the player's colour alone is 22 MB of GPU memory), the colour
@@ -284,8 +309,10 @@ Done since:
   the armed officer, on the player's parts and pivots, so `pose_human`, the ragdoll, the trap
   driver, the coursing men and getting in and out drive them unchanged. `vehicles` (`people*`),
   `people` (`crowd-*`, `four-close`, `police-*`). Still wrong: ten models is few in a crowd (two
-  the same turn up side by side; a tint or a second texture per model would help); rigid joints
-  show as on the player; a ragdoll is always full size, so a woman grows 7% as she falls.
+  the same turn up side by side; a tint or a second texture per model would help); the people
+  are skinned now (G11; `joints` `people-walking*`, `people` `four-close`) and the two women's faces
+  were filled out (they were gaunt), though they are still plain work at 1,400 triangles a head;
+  a ragdoll is always full size, so a woman grows 7% as she falls.
 - [ ] **C2 Ragdoll joints.** `ragdoll` (`fall*`): limbs are straight rods because the ragdoll has no
   knees or elbows. Fixed when: knees and elbows bend during the fall and the pose on the ground
   looks slumped, with the get-up not snapping.
@@ -388,8 +415,9 @@ Done since:
   `player_surf` swaps them in for the code-built parts and the same poses drive them. Head, hands,
   boots are voxel-fused blobs; cloth is lofted; detail is painted with model-space layers
   (`hwm.Kit.mat_paint`, `mat_cloth`). Still wrong, in rough order of how much it shows:
-  - rigid joints: a line shows at the knee, hip and elbow, and the shirt sleeve does not crease when
-    the arm bends (`walkcycle` `run-side*`, `aim-*`); skinning would fix it, the format has none;
+  - (fixed, G11) rigid joints: he is one skinned mesh now, about 24,400 triangles; the very
+    bright white shirt is an off-white cotton, and the step under the jaw is gone (the neck is
+    part of the head's skin): `player` `head-3q`, `walkcycle` `run-side*`, `aim-*`;
   - no normal map, so cloth weave and folds are only colour and baked occlusion; the game light is
     flat on the face when the sun is behind him (`player` `head-front`);
   - shoulders are a little puffed and square; the neckerchief knot reads as a small tie; the collar
