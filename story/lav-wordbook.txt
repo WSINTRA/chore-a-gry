@@ -1,0 +1,306 @@
+# The Lav wordbook (angloromani.com), read 2026-11-21: the project's reference word list.
+# theme | spelling(s), alternates after ' / ' | meaning
+# Spellings and meanings vary between families and regions. story/words.txt takes its words from here.
+
+## Everyday
+Kushi / Kusi | a little
+Paurdál / Pardál | across
+Sor | all
+Ta | and
+Nanti | don't
+Doosta | enough / plenty
+Dur | far
+Akai | here
+Adrey | into / within
+Duro | long
+Kek | no / not
+Wavver | other
+Nogo | own
+Adoi | there
+Ki | to
+Oprey / 'Prey | up / upon
+
+## Animals
+Drabsap | adder / viper
+Emets | ants
+Pishom | bee
+Chírilo / Chíriko | bird
+Meláno | canary
+Matchko / Matchiko | cat
+Rúppavo | chaffinch
+Dunnick / Groovni · Gurni | cow
+Heréngro | crab / lobster
+Júckal / Jook · Jog | dog
+Jinnik / Mailo · Moilo · Myla | donkey
+Retchko | drake
+Retchka | duck
+Weshjook / Mókadi jóok | fox
+Chíkchani | frog
+Papin | goose
+Morgan / Konéngri | hare
+Hotchi | hedgehog
+Gry | horse
+Kackarátchi | magpie
+Grasni | mare
+Púgurus | monkey
+Wéshimúlo | owl
+Grov / Gurno | ox / bull
+Bárripóari | peacock
+Bárrikánni | pheasant
+Grunter | pig
+Wiffler | pigeon
+Moolyin matchi | pike
+Shoshi / Drummer | rabbit
+Baúromátchi | salmon
+Bokro | sheep
+Bauri | snail
+Sap / Sarp | snake
+Dacker | toad
+Muréngimátchi / Orélla | trout
+
+## Family
+Beebi | aunt
+Chavo | boy
+Pral | brother
+Chav | child
+Siménsa | cousin
+Chikni | daughter
+Dad / Dadrus · Dadus | father
+Chavi / Rakli | girl
+Chai | girl / young woman
+Púrodad | grandfather
+Púridaia | grandmother
+Rom / Romer | husband / bridegroom
+Moosh / Mush | man
+Dai | mother
+Palésko | nephew
+Penyáki | niece
+Rom | Romany man
+Pen | sister
+Chikno | son
+Kako / Kokko | uncle
+Romni | wife / bride
+Monisha / Monishi | wife / girlfriend
+Mort / Joovi | woman
+
+## Food
+Pobble / Pobo · Povel | apple
+Balovas | bacon
+Lévinor / Gatta · Gadda | beer
+Muréngi | berry
+Brembelia | blackberry
+Morum / Moro · Panum | bread
+Kil | butter
+Shok | cabbage
+Kal | cheese
+Lalos | cherries
+Gurli | cherry
+Kanni | chicken
+Matchi | fish
+Hobben / Scran | food
+Ogrúsela | gooseberry
+Píshomgúdlo | honey
+Tatti | hot
+Bocklo | hunger / hungry
+Panish | hungry
+Póorami | leek
+Mas | meat
+Tood | milk
+Purum | onion
+Boobi | pea
+Ambrol | pear
+Póover | potato
+Smowrélias | raspberries
+Rosela | redcurrant
+Lon | salt
+Simmin | sauce / gravy / soup
+Slabérias | strawberries
+Goodlo | sugar / sweet
+Meski | tea
+Konáfni / Kraftni | turnip
+
+## Nature
+Giv / Grannum | corn
+Tem | countryside
+Givéngro | farmer
+Yog | fire / gun
+Rustler | flower
+Chitries | foliage / vegetables / greens
+Wesh / Besh · Bos | forest / woodland
+Kas | hay
+Grígatem | heath
+Griga | heather
+Haréef | ice
+Patrin | leaf
+Dood | moon / light
+Deriav | sea / ocean
+Eef | snow
+Ruk / Rukker | tree
+Pan / Pani · Pauni · Parni | water / rain
+Bavol / Baval | wind
+
+## Home
+Jarriger | apron
+Goona | bag / sack
+Kepsi / Kipsi | basket
+Woodrus | bed
+Kappar | blanket
+Valin | bottle
+Charo | bowl / plate
+Mumli | candle
+Togs | clothes
+Chuffa / Chukka | coat
+Koro | cup
+Wooder | door
+Fonga | fork
+Stiggerus | gate
+Kaydi | hat
+Ker | house
+Kaba / Kavvi · Kharvi | kettle
+Churi / Cheuri | knife
+Skóodalin | plate
+Cóokerell | pot
+Fauni | ring
+Gad | shirt
+Holofer | sock / stocking
+Rull | spoon
+Rákonis | trousers
+Varder | wagon
+Glaze / Glazey | window
+
+## People
+Wafti | bad
+Bori / Barri | big
+Kóraméngro | boxer
+Maséngro | butcher
+Dravméngro | doctor
+Tukali | friendly
+Weshéngro | gamekeeper
+Lacho | good
+Kushti | good / nice / fine
+Pókinyos | high-court judge
+Groiéngro | horse-dealer
+Násfalo | ill
+Bístering mush | judge / magistrate
+Holéno | landlord / publican
+Póokersaméngri | lawyer
+Bitti | little / small
+Odjus | lovely / beautiful
+Gorjer | non-Gypsy
+Geyro | non-Gypsy man / woman
+Puro / Pooro | old
+Konyo | peaceful / quiet
+Plaster mengra | police sergeant
+Muskra | policeman
+Chori | poor
+Rashái | priest / minister
+Dinlo / Dinili | silly / stupid
+Pútcherléngro | smith
+Gájikano | stranger
+Tarno / Tauno | young
+
+## Feelings
+Dindlo / Dindler | crazy
+Muller | death
+Moter / Motto | drunk
+Trash | fear
+Trashd | frightened / afraid
+Kushti bak | good luck
+Boktalo | happy
+Múladi | haunted
+Kom | love
+Kámmoben | love / friendship
+Bok | luck
+Bokalo | lucky
+Ruv | to cry / weep
+Kam | to love
+Narked | unpleasant
+Misto | well / all right
+
+## Actions
+Luller | to arrest
+Putch / Putcha | to ask / enquire
+Pooker | to ask / tell
+Pogger | to beat / break
+Mong | to beg
+Dan | to bite
+Kin | to buy
+Chin | to cut
+Peeve / Pee | to drink
+Haw / Hov | to eat
+Ketter | to gather / pick
+Del | to give
+Nash | to hang
+Wel | to happen
+Shóon | to hear
+Jin | to know / understand
+Dik | to look / see
+Kair / Kel | to make / do
+Fake | to make / mend
+Sim | to resemble
+Bickin | to sell
+Pander | to shut
+Chaunt / Chir | to sing
+Tuv | to smoke
+Pen | to speak
+Chor | to steal
+Lel | to take / catch
+Rokker | to talk
+Dukker | to tell fortunes
+
+## Body
+Berk | breast
+Bul | bum
+Yurr | ear
+Pirri | foot
+Bal | hair
+Vastre | hand
+Sherro | head
+Ozi | heart
+Arrow | leg
+Moy | mouth
+Nok | nose
+Pir | stomach
+Dandres | teeth
+Chib | tongue
+Dand | tooth
+
+## Movement
+Avree | away
+Av akai | come here
+Jal avree | go away
+Atchava | I stay / remain
+Avas | let us come
+Jass | run away
+Av / Jel | to come
+Jore / Shev | to go
+Tool | to hold
+Tarder | to pull
+Praster | to run
+Besh | to sit
+Atch | to stay
+Ding / Wooshter | to throw
+Ped | to walk
+
+## Numbers & Time
+Divvus | day
+Oito | eight
+Desh ta yek | eleven
+Pansh | five
+Stor | four
+Shel | hundred
+Poshes | money
+Moon | month
+Rarti | night
+Inneon | nine
+Yéckorus | once
+Yeck | one
+Efta | seven
+Shoav | six
+Sixmoon | six months
+Desh | ten
+Trindesh | thirty
+Déshshel | thousand
+Trin / Dwin | three
+Ora | time / clock / watch
+Dui | two
