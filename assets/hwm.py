@@ -818,12 +818,13 @@ class Kit:
         layer = joined.faces.layers.int.new("part")
         lpl = joined.verts.layers.float_vector.new("lp")
         mats = []
-        skin_w = []         # per joined vertex: its bone weights (one row per bone), when skinned
+        skin_w, skin_parts = [], []     # per joined vertex: its bone weights (one row per bone) and its part, when skinned
         for me, part, slots in self._evaluated():
             if self.skeleton is not None and len(me.vertices):
                 co = np.zeros(len(me.vertices) * 3, dtype=np.float64)
                 me.vertices.foreach_get("co", co)
                 skin_w.append(self.skeleton.weights(co.reshape(-1, 3), part, rigid=bool(me.get("hwm_rigid", 0))))
+                skin_parts += [part] * len(me.vertices)
             tmp = bmesh.new()
             tmp.from_mesh(me)
             bmesh.ops.triangulate(tmp, faces=list(tmp.faces))
@@ -848,6 +849,9 @@ class Kit:
                     mats.append(m)
                 f.material_index = mats.index(m)
             bpy.data.meshes.remove(me)
+        skin_rows = None
+        if self.skeleton is not None:
+            skin_rows = self._refine_joints(joined, np.concatenate(skin_w) if skin_w else np.zeros((0, len(self.skeleton.bones))), skin_parts)
         me = bpy.data.meshes.new(name)
         joined.to_mesh(me)
         joined.free()
@@ -1015,7 +1019,10 @@ class Kit:
             tris.append(idx)
         skin_stats = None
         if self.skeleton is not None:
-            skin_stats = self._export_skin(name, me, np.concatenate(skin_w) if skin_w else np.zeros((0, len(self.skeleton.bones))))
+            wid = np.zeros(len(me.vertices), dtype=np.int32)
+            me.attributes["wid"].data.foreach_get("value", wid)
+            skin_stats = self._export_skin(name, me, skin_rows[wid])
+            skin_stats["joint_cuts"] = self._joint_cuts
         else:
             with open(os.path.join(GAME, name + ".hwm"), "wb") as f:
                 # "HWM2" adds each part's pivot (game space) after its counts
@@ -1060,6 +1067,41 @@ class Kit:
             views = list(views) if views and isinstance(views[0], (tuple, list)) else [views]
             result["maps_preview"] = [maps_preview(name, v, res=maps_res, ground=ground, label=None if i == 0 else v[0]) for i, v in enumerate(views)]
         return result
+
+    def _refine_joints(self, bm, W, parts, limit=0.34, min_len=0.008, passes=3):
+        """Cuts every edge whose two ends are weighted very differently (it spans more than a third
+        of a joint's band), so that no single triangle has to take a whole bend or twist: a
+        decimated neck or a long quad down a hem would otherwise fold into shards. New vertices
+        are weighted by the same rule as the piece they are on. Returns the weight rows; the
+        vertex layer "wid" says which row is each vertex's."""
+        wid = bm.verts.layers.int.new("wid")
+        bm.verts.ensure_lookup_table()
+        rows = [w for w in W]
+        parts = list(parts)
+        for i, v in enumerate(bm.verts):
+            v[wid] = i
+        self._joint_cuts = 0
+        for _ in range(passes):
+            cut = [e for e in bm.edges if e.calc_length() > min_len and 0.5 * float(np.abs(rows[e.verts[0][wid]] - rows[e.verts[1][wid]]).sum()) > limit]
+            if not cut:
+                break
+            self._joint_cuts += len(cut)
+            n0 = len(bm.verts)
+            bmesh.ops.subdivide_edges(bm, edges=cut, cuts=1)
+            bm.verts.index_update()
+            bm.verts.ensure_lookup_table()
+            for v in bm.verts[n0:]:      # the new ones: each lies between two old vertices of one piece
+                part = "body"
+                for e in v.link_edges:
+                    o = e.other_vert(v)
+                    if o.index < n0:
+                        part = parts[o[wid]]
+                        break
+                v[wid] = len(rows)
+                rows.append(self.skeleton.weights(np.array([v.co[:]], dtype=np.float64), part, each=True)[0])
+                parts.append(part)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+        return np.array(rows)
 
     def _export_skin(self, name, me, W):
         """Writes the whole unwrapped mesh as one skinned mesh ("HWM3", see the top of this file)."""
