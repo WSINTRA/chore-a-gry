@@ -1,29 +1,31 @@
-# The walk from the market place to the front: along Church Street past St Hilda's, down Staithe Steps between the yard walls, out on Coast Road and along to the pier
+# The walk from the market place to the front: along Church Street past St Hilda's, down Staithe Steps through the terraces, out on Coast Road and along to the pier
 time 10
-tp -560 -640 1.571
+place market
 wait 3
 orbit 180 8 2.6 1.6
+wait 1
 shot leaving-the-market-place
-tp -440 -640 1.571
-wait 2
+street church street
+wait 3
 shot church-street
-tp -240 -640 1.571
-wait 2
-shot top-of-the-steps
-tp -120 -640 1.571
-wait 2
+place st hilda
+wait 3
+shot st-hildas
+street staithe steps
+wait 3
 expect street == Staithe Steps
 shot staithe-steps
-tp 0 -640 1.571
-wait 2
-shot staithe-steps-lower
-tp 76 -640 1.571
-wait 2
-shot out-on-coast-road
-tp 150 -530 1.571
-wait 2
+place ship launch
+wait 3
+shot the-ship-launch
+place staithe fisheries
+wait 3
+shot coast-road-and-the-chippy
+place coronation
+wait 3
 shot the-front
 aerial 150 190 90
 wait 1
 shot the-way-down-from-above
+orbit off
 expect fps > 20

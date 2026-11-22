@@ -60,7 +60,7 @@ function build(withTests, client) {
 }
 
 // ------------------------------------------------------------------ scenario parsing
-const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'street'])
+const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'street', 'placecam'])
 
 function parseSteps(text) {
   return text

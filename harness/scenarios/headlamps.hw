@@ -1,12 +1,13 @@
 # WebGPU look: a car's headlamps on a dark country lane at 23:00, from behind, from the verge as it passes, and from in front; then the tail lamps on the road behind it (the WebGL client ignores `time`)
 hud off
 time 23
-tp -1604 -150 3.142
+tp -1786 -760 3.142
 wait 4
 spawn hatch
 wait 0.5
 mount
 until in_car == true 4
+cartp lane -1786 -760 3.142
 wait 1
 look 3.142 0.12
 wait 1

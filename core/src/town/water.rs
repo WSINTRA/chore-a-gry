@@ -29,7 +29,7 @@ fn coble(g: &mut Gen, m: &Matrix4<f32>, sheer: u32, hull: u32) {
 
 /// A coble standing on the ground at a world point, heeled a little, with something solid to
 /// walk round.
-fn beached(g: &mut Gen, x: f32, z: f32, yaw: f32, heel: f32, sheer: u32, hull: u32) {
+pub(super) fn beached(g: &mut Gen, x: f32, z: f32, yaw: f32, heel: f32, sheer: u32, hull: u32) {
     let y = ground_y(x, z) - g.lift;
     let m = tr(x, y + 0.05, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous() * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), heel).to_homogeneous();
     coble(g, &m, sheer, hull);
@@ -42,7 +42,7 @@ const SHEERS: [u32; 5] = [0x2f5fa8, 0xb8322a, 0xf2efe2, 0x2a6a44, 0xd8b83a];
 const HULLS: [u32; 5] = [0xf2efe2, 0xf2efe2, 0x2f5fa8, 0xf2efe2, 0x1c2a44];
 
 /// A stack of lobster pots.
-fn pots(g: &mut Gen, x: f32, z: f32, n: usize) {
+pub(super) fn pots(g: &mut Gen, x: f32, z: f32, n: usize) {
     on_ground(g, x, z, |g| {
         for k in 0..n {
             let (px, pz, py) = (x + (k % 3) as f32 * 0.7, z + ((k / 3) % 2) as f32 * 0.55, (k / 6) as f32 * 0.42);

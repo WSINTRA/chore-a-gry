@@ -9,7 +9,7 @@ orbit 250 40 14 6
 wait 1
 shot moor-overview-sunward
 orbit off
-tp -1600 -160 3.14
+tp -1782 -760 3.14
 wait 3
 shot country-lane
 tp -70 14 2.4

@@ -14,7 +14,7 @@ orbit off
 tp -80 320 0
 wait 3
 shot town-edge-looking-south
-tp -1600 -160 3.14
+tp -1782 -760 3.14
 wait 3
 shot country-lane
 orbit 180 34 20 2

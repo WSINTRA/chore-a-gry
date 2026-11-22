@@ -82,6 +82,7 @@ road street "Gas Lane" : -410,-720 -418,-800 -420,-872
 road street "Bank Top" : -320,-552 -326,-400 -330,-240
 road street "Whinney Avenue" : -400,-248 -404,-100 -398,30 -385,140 -370,235
 road estate "The Green" : -80,-92 -20,-94 12,-80 17,-45 12,-10 -20,0 -80,0
+road path "Staithe Steps" : -392,-640 -330,-648 -250,-652 -160,-655 -60,-657 20,-656 84,-660
 
 # ---------------------------------------------------------------- lanes out of town
 road lane "Howe Lane" : -985,-1480 -1060,-1620 -1120,-1800 -1150,-2050 -1100,-2400 -1150,-2900
@@ -176,6 +177,7 @@ place shops "Howe Bank Parade" -760,-1285
 place green "Howe Bank Rec" -698,-1385
 place bridge "Beck Bridge" -848,-925
 place bridge "Beckfoot Bridge" 52,-925
+place harbour "Coble Landing" 112,-880
 place viaduct "Skelby Viaduct" -1320,-920
 place station "Skelby Station" -1270,-505
 place horses "Lonnen Field" -1480,-440

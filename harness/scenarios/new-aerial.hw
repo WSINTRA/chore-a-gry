@@ -1,4 +1,4 @@
-# The town on the road graph from the air (runs with ?roads=new): the home estate and its green, terraces at their angles, the centre, the works and docks, a crescent estate, the bypass junction, the map
+# The town on the road graph from the air: the home estate and its green, terraces at their angles, the centre, the works and docks, a crescent estate, the bypass junction, the map
 time 13
 tp -40 -40 0
 wait 3

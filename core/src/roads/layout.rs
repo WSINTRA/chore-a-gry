@@ -238,7 +238,7 @@ fn words(l: &str) -> Vec<String> {
 /// The site sizes of the kinds of place that take one (half the side of the square).
 fn site_half(kind: &str) -> f32 {
     match kind {
-        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" => 0.0,
+        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" => 0.0,
         _ => 32.0,
     }
 }

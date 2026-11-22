@@ -227,6 +227,21 @@ impl App {
             "gfx" if !word.is_empty() => self.gfx.push((word.to_string(), g(0, 0.0))),
             "orbit" => self.photo = if word == "off" { Photo::Off } else { Photo::Orbit(g(0, 0.0).to_radians(), g(1, 3.0), g(2, 1.5), g(3, 1.1)) },
             "photo" => self.photo = if a.len() >= 6 { Photo::Fixed([a[0], a[1], a[2]], [a[3], a[4], a[5]]) } else { Photo::Off },
+            // `placecam <deg> <dist> <cam height> <target height> <name>`: a fixed camera on a named
+            // place: `deg` round from straight out of its front (anticlockwise on the map, so 90
+            // is on your right as you face it), `dist` from its middle, looking at its middle;
+            // the player is stood in front of it so that it is loaded
+            "placecam" if a.len() >= 4 => {
+                let want = line.split_whitespace().skip(5).collect::<Vec<_>>().join(" ").to_lowercase();
+                let n = crate::roads::net();
+                if let (Some(k), Some((x, z, h))) = (n.place_index(&want), place_stand(&want)) {
+                    stand(s, x, z, h);
+                    let pl = &n.layout.places[k];
+                    let (f, t) = (a[0].to_radians(), pl.face);
+                    let d = [t[0] * f.cos() + t[1] * f.sin(), t[1] * f.cos() - t[0] * f.sin()];
+                    self.photo = Photo::Fixed([pl.x + d[0] * a[1], a[2], pl.z + d[1] * a[1]], [pl.x, a[3], pl.z]);
+                }
+            }
             // `aerial <height> [back] [bearing]`: a high camera over the player; `aerial off`
             "aerial" => self.photo = if word == "off" || a.is_empty() { Photo::Off } else { Photo::Aerial(a[0], g(1, a[0] * 0.6), g(2, 0.0)) },
             // `place <name>`: stand in front of a named place (any part of its name), facing it;
@@ -360,6 +375,7 @@ impl App {
                         }
                     }
                     "goto" => s.job_goto(),
+                    "approach" => s.job_approach(g(0, 130.0)),
                     "cancel" => s.job_cancel(),
                     // `job board`: the nearest board; `job board camp`: the wagon's; `job board
                     // <name>`: the board of the named place (any part of its name)
@@ -396,14 +412,30 @@ impl App {
                 "save" => s.jobs.dirty = true,
                 _ => {}
             },
+            // `cartp <x> <z> [heading]`; `cartp lane <x> <z> <heading>`: onto the middle of the
+            // lane nearest the point that goes the way of the heading
             "cartp" if a.len() >= 2 => {
+                let (mut x, mut z, mut h) = (a[0], a[1], a.get(2).copied());
+                if word == "lane" {
+                    let n = crate::roads::net();
+                    let want = g(2, 0.0);
+                    if let Some(hit) = n.nearest_where(x, z, 80.0, |_, e| e.class.traffic()) {
+                        let ed = &n.edges[hit.edge as usize];
+                        let d = ed.at(hit.s).1;
+                        let fwd = d[0] * want.sin() + d[1] * want.cos() >= 0.0;
+                        let fwd = if ed.oneway { true } else { fwd };
+                        let (p, hd) = n.lane(hit.edge, hit.s, fwd);
+                        (x, z, h) = (p[0], p[1], Some(hd));
+                    }
+                }
                 if let Some(i) = s.player_car() {
                     let c = &mut s.cars[i];
-                    c.x = a[0];
-                    c.z = a[1];
-                    c.h = g(2, c.h);
+                    c.x = x;
+                    c.z = z;
+                    c.h = h.unwrap_or(c.h);
                     c.vx = 0.0;
                     c.vz = 0.0;
+                    c.upper = false;
                     s.cam.yaw = c.h;
                 }
             }

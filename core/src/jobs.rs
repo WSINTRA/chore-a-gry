@@ -2152,6 +2152,25 @@ impl Sim {
         self.jobs.active = Some(job);
     }
 
+    /// Puts the vehicle the player is in on the road `back` metres short of the nearest target,
+    /// in the lane that leads to it, stopped (the harness's `job approach`).
+    pub fn job_approach(&mut self, back: f32) {
+        let Some(job) = self.jobs.active.as_ref() else { return };
+        let Some((_, x, z, _)) = self.job_nearest(job) else { return };
+        let n = net();
+        let Some(hit) = n.nearest_where(x, z, 40.0, |_, e| e.class.traffic() && !e.oneway) else { return };
+        let ed = &n.edges[hit.edge as usize];
+        let (lo, hi) = (ed.ta + 6.0, ed.len - ed.tb - 6.0);
+        let fwd = hit.off >= 0.0;
+        let s0 = if fwd { (hit.s - back).max(lo) } else { (hit.s + back).min(hi) };
+        let (p, h) = n.lane(hit.edge, s0, fwd);
+        if let Some(i) = self.player_car() {
+            let c = &mut self.cars[i];
+            (c.x, c.z, c.h, c.vx, c.vz) = (p[0], p[1], h, 0.0, 0.0);
+            self.cam.yaw = h;
+        }
+    }
+
     /// Where to stand at the nearest board to the player: (x, z).
     pub fn nearest_board(&self) -> (f32, f32) {
         let (px, pz) = (self.player.x, self.player.z);
