@@ -1,0 +1,1104 @@
+//! The story as data: the cast, the words, the rules, the music cues and the scenes, read from the
+//! text files of `story/` (the syntax is in `docs/STORY_PIPELINE.md`). Parsing never panics: every
+//! line it cannot read becomes an `Issue` with its file and line, and the rest is still read, so
+//! that one run of the checker lists every mistake at once.
+use std::fmt;
+
+/// A problem found in a story file, with where it is.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Issue {
+    pub file: String,
+    pub line: usize,
+    /// true: the pipeline fails; false: a warning, printed but not fatal.
+    pub error: bool,
+    pub msg: String,
+}
+
+impl fmt::Display for Issue {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}:{}: {}: {}", self.file, self.line, if self.error { "error" } else { "warning" }, self.msg)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The model
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Look {
+    /// The player's own model (Ladjo).
+    Player,
+    /// A townsperson model: `look % 10` is the model, the tens pick the height (see `render::ped_model`).
+    Ped(u32),
+    /// A police officer: 0 the hi-vis jacket, 1 the jumper.
+    Cop(u32),
+    /// Heard and not seen (the narrator).
+    None,
+}
+
+#[derive(Clone, Debug)]
+pub struct Cast {
+    pub id: String,
+    pub name: String,
+    pub look: Look,
+    /// Whose voice records this part (one script per voice in `voice/scripts/_by_actor/`).
+    pub voice: String,
+    /// Subtitle colour of the speaker's name, `#rrggbb`.
+    pub colour: String,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Word {
+    pub id: String,
+    /// As the wordbook spells it.
+    pub spelling: String,
+    pub meaning: String,
+    /// How to say it, for the voice scripts.
+    pub respell: String,
+    pub theme: String,
+    /// English words on the HUD this one replaces once it is known (lower case).
+    pub hud: Vec<String>,
+    /// Where the word comes from: `docs` (named in docs/STORY.md), `lav` (the Lav wordbook).
+    pub source: String,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Rules {
+    /// Words narration and HUD text must not contain.
+    pub ban_text: Vec<String>,
+    /// Words that draw a warning anywhere (mysticism, fortune-telling as plot machinery ...).
+    pub warn_all: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Cue {
+    pub id: String,
+    /// Path under `assets/music/`.
+    pub file: String,
+    pub line: usize,
+}
+
+/// A named place the scene uses, looked up at run time by name exactly as the harness's
+/// `place <name>` does, with a stand-in for places the map does not have yet.
+#[derive(Clone, Debug)]
+pub struct PlaceRef {
+    pub alias: String,
+    pub name: String,
+    pub fallback: Option<String>,
+    pub line: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Frame {
+    /// Metres right and forward of the pavement spot in front of the place, facing it.
+    Front,
+    /// Metres east and south of the place's middle (how the green's wagon and horses are laid out).
+    Centre,
+}
+
+#[derive(Clone, Debug)]
+pub struct Mark {
+    pub id: String,
+    pub place: String,
+    pub frame: Frame,
+    pub a: f32,
+    pub b: f32,
+    pub line: usize,
+}
+
+/// Which way somebody or something faces.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Face {
+    /// Towards the place the mark belongs to (the default).
+    Place,
+    /// Away from it.
+    Away,
+    /// Towards a mark, a cast member or a vehicle of the scene.
+    To(String),
+    /// A compass bearing in degrees (0 north, 90 east).
+    Bearing(f32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pose {
+    Stand,
+    Sit,
+    Lean,
+}
+
+pub const GESTURES: [&str; 9] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search"];
+
+#[derive(Clone, Debug)]
+pub struct Placement {
+    pub cast: String,
+    pub mark: String,
+    pub face: Face,
+    pub pose: Pose,
+    pub gesture: String,
+    /// Ladjo only: sat on this vehicle of the scene.
+    pub on: Option<String>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct VehicleDef {
+    pub id: String,
+    pub kind: String,
+    pub mark: String,
+    pub face: Face,
+    pub colour: u32,
+    pub line: usize,
+}
+
+/// A loose thing put down for a scene (a bale to sit on, a bench).
+#[derive(Clone, Debug)]
+pub struct PropDef {
+    pub id: String,
+    pub kind: String,
+    pub mark: String,
+    pub face: Face,
+    pub line: usize,
+}
+
+pub const PROP_KINDS: [&str; 10] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall"];
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cond {
+    Flag(String),
+    Not(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Effect {
+    Flag(String),
+    Unflag(String),
+    Learn(String),
+    Hear(String),
+    Standing(String, i32),
+    Item(String, i32),
+    Unlock(String),
+    Cash(i64),
+    Rep(i32),
+    Music(String),
+    Goto(String),
+    Toast(String),
+    /// Moves the clock on by hours.
+    Clock(f32),
+    /// Puts the player on a mark.
+    Teleport(String),
+    /// Puts a cast member on a mark at once.
+    Put(String, String),
+    /// Floats a word over a mark or a cast member for some seconds (the word "met" in the world).
+    Label(String, String, f32),
+    /// Puts one of the scene's vehicles (and whoever is on it) on a mark, facing a bearing.
+    Park(String, String, f32),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Verb {
+    Go { mark: String, r: f32 },
+    Drive { mark: String, r: f32 },
+    Ride { vehicle: String, mark: String, r: f32 },
+    Talk { cast: String, dialogue: String },
+    Say { dialogue: String },
+    Narrate { dialogue: String },
+    Cut { cut: String },
+    Wait { secs: f32 },
+    Fetch { item: String, mark: String },
+    Deliver { item: String, mark: String },
+    Follow { cast: String, mark: String },
+    Escape,
+    Fight { cast: String },
+    Job { kind: String, seed: u32 },
+    Work { n: u32 },
+    Goto { stage: String },
+    End,
+}
+
+impl Verb {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Verb::Go { .. } => "go",
+            Verb::Drive { .. } => "drive",
+            Verb::Ride { .. } => "ride",
+            Verb::Talk { .. } => "talk",
+            Verb::Say { .. } => "say",
+            Verb::Narrate { .. } => "narrate",
+            Verb::Cut { .. } => "cut",
+            Verb::Wait { .. } => "wait",
+            Verb::Fetch { .. } => "fetch",
+            Verb::Deliver { .. } => "deliver",
+            Verb::Follow { .. } => "follow",
+            Verb::Escape => "escape",
+            Verb::Fight { .. } => "fight",
+            Verb::Job { .. } => "job",
+            Verb::Work { .. } => "work",
+            Verb::Goto { .. } => "goto",
+            Verb::End => "end",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct StageDef {
+    pub id: String,
+    pub verb: Verb,
+    /// The objective shown on the HUD (may hold `{word}` markup).
+    pub text: String,
+    /// The line the `text` is on.
+    pub text_line: usize,
+    pub cond: Option<Cond>,
+    /// Effects when the stage starts and when it is done.
+    pub start: Vec<Effect>,
+    pub then: Vec<Effect>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub key: String,
+    pub speaker: String,
+    /// As written, with `{word}` markup.
+    pub text: String,
+    pub note: String,
+    pub cond: Option<Cond>,
+    pub then: Vec<Effect>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Opt {
+    pub key: String,
+    pub label: String,
+    pub then: Vec<Effect>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub enum DItem {
+    Line(Line),
+    /// The player picks one; picking sets the flag `<dialogue>.<option>` and runs its effects.
+    Choose { key: String, options: Vec<Opt>, line: usize },
+}
+
+#[derive(Clone, Debug)]
+pub struct Dialogue {
+    pub id: String,
+    pub items: Vec<DItem>,
+    pub line: usize,
+}
+
+pub const FRAMINGS: [(&str, f32); 7] = [("xclose", 0.32), ("close", 0.62), ("mclose", 0.95), ("medium", 1.35), ("full", 2.4), ("wide", 7.0), ("xwide", 26.0)];
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CamMove {
+    Still,
+    Push(f32),
+    Pull(f32),
+    Pan(f32),
+    Rise(f32),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shot {
+    pub dur: f32,
+    pub framing: String,
+    /// One subject, or two for a two-shot: cast members, marks or vehicles.
+    pub on: Vec<String>,
+    /// Camera at a mark (looking at the subject) instead of round the subject.
+    pub from: Option<String>,
+    /// Focal length in mm on a 35 mm frame (sets the field of view).
+    pub lens: f32,
+    /// Camera height above the ground, m (-1 = by the framing).
+    pub height: f32,
+    /// Degrees round the subject from in front of it (0 = facing it, 90 its left, 180 behind).
+    pub angle: f32,
+    pub mv: CamMove,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ev {
+    Shot(Shot),
+    Move { cast: String, mark: String, speed: f32 },
+    Face { cast: String, face: Face },
+    Pose { cast: String, pose: Pose },
+    Gesture { cast: String, gesture: String },
+    Line { key: String },
+    Sound { name: String },
+    Music { cue: String },
+    Fade { out: bool, secs: f32 },
+    Title { a: String, b: String, secs: f32 },
+    Do(Vec<Effect>),
+    End,
+}
+
+#[derive(Clone, Debug)]
+pub struct CutEv {
+    pub t: f32,
+    pub ev: Ev,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Cut {
+    pub id: String,
+    pub letterbox: bool,
+    pub events: Vec<CutEv>,
+    /// When the timeline ends (its `end` event).
+    pub end: f32,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Need {
+    Scene(String),
+    Flag(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Start {
+    /// Teleport to the mark only when the scene is jumped to (harness, menu); when it follows on
+    /// in play the player is wherever the last scene left him.
+    At(String),
+    /// Always put the player on the mark when the scene begins (a new chapter, a fade).
+    Teleport(String),
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Scene {
+    pub id: String,
+    pub file: String,
+    pub title: String,
+    pub title_line: usize,
+    pub act: u32,
+    pub beat: u32,
+    pub draft: bool,
+    pub needs: Vec<(Need, usize)>,
+    pub hour: Option<f32>,
+    pub music: Option<String>,
+    pub start: Option<Start>,
+    pub places: Vec<PlaceRef>,
+    pub marks: Vec<Mark>,
+    pub cast: Vec<Placement>,
+    pub vehicles: Vec<VehicleDef>,
+    pub props: Vec<PropDef>,
+    pub stages: Vec<StageDef>,
+    pub dialogues: Vec<Dialogue>,
+    pub cuts: Vec<Cut>,
+    pub done: Vec<Effect>,
+    pub line: usize,
+}
+
+impl Scene {
+    pub fn mark(&self, id: &str) -> Option<&Mark> {
+        self.marks.iter().find(|m| m.id == id)
+    }
+    pub fn place(&self, alias: &str) -> Option<&PlaceRef> {
+        self.places.iter().find(|p| p.alias == alias)
+    }
+    pub fn dialogue(&self, id: &str) -> Option<&Dialogue> {
+        self.dialogues.iter().find(|d| d.id == id)
+    }
+    pub fn cut(&self, id: &str) -> Option<&Cut> {
+        self.cuts.iter().find(|c| c.id == id)
+    }
+    pub fn stage_index(&self, id: &str) -> Option<usize> {
+        self.stages.iter().position(|s| s.id == id)
+    }
+    /// Every spoken line of the scene, in file order.
+    pub fn lines(&self) -> Vec<&Line> {
+        self.dialogues.iter().flat_map(|d| d.items.iter()).filter_map(|i| if let DItem::Line(l) = i { Some(l) } else { None }).collect()
+    }
+    pub fn line_by_key(&self, key: &str) -> Option<&Line> {
+        self.lines().into_iter().find(|l| l.key == key)
+    }
+    /// The take id of a line: the scene and the line's own key, never its position, so that
+    /// adding or moving lines does not renumber the others and recorded takes stay matched.
+    pub fn take_id(&self, key: &str) -> String {
+        format!("{}.{}", self.id, key)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Story {
+    pub cast: Vec<Cast>,
+    pub words: Vec<Word>,
+    pub rules: Rules,
+    pub music: Vec<Cue>,
+    pub scenes: Vec<Scene>,
+    /// What could not be read (the checker adds what is wrong with what could).
+    pub issues: Vec<Issue>,
+}
+
+impl Story {
+    pub fn cast(&self, id: &str) -> Option<&Cast> {
+        self.cast.iter().find(|c| c.id == id)
+    }
+    pub fn word(&self, id: &str) -> Option<&Word> {
+        self.words.iter().find(|w| w.id == id)
+    }
+    pub fn scene(&self, id: &str) -> Option<&Scene> {
+        self.scenes.iter().find(|s| s.id == id)
+    }
+    pub fn scene_index(&self, id: &str) -> Option<usize> {
+        self.scenes.iter().position(|s| s.id == id)
+    }
+    pub fn cue(&self, id: &str) -> Option<&Cue> {
+        self.music.iter().find(|c| c.id == id)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Text: words in braces
+// ---------------------------------------------------------------------------------------------
+
+/// A piece of a line of text: plain, or a Romanes word given by its id (`{gry}`) with an
+/// optional English stand-in (`{gry|cob}`) for where the word is not known yet.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Seg {
+    Text(String),
+    Word { id: String, english: Option<String> },
+}
+
+/// Splits `{word}` markup out of a line. An unclosed brace is kept as text.
+pub fn segments(s: &str) -> Vec<Seg> {
+    let mut out = vec![];
+    let mut rest = s;
+    while let Some(a) = rest.find('{') {
+        let Some(b) = rest[a..].find('}') else { break };
+        if a > 0 {
+            out.push(Seg::Text(rest[..a].to_string()));
+        }
+        let inner = &rest[a + 1..a + b];
+        let (id, english) = match inner.split_once('|') {
+            Some((i, e)) => (i.trim().to_string(), Some(e.trim().to_string())),
+            None => (inner.trim().to_string(), None),
+        };
+        out.push(Seg::Word { id, english });
+        rest = &rest[a + b + 1..];
+    }
+    if !rest.is_empty() {
+        out.push(Seg::Text(rest.to_string()));
+    }
+    out
+}
+
+/// The word ids a text uses, in order, each once.
+pub fn words_in(s: &str) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
+    for seg in segments(s) {
+        if let Seg::Word { id, .. } = seg {
+            if !v.contains(&id) {
+                v.push(id);
+            }
+        }
+    }
+    v
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tokens
+// ---------------------------------------------------------------------------------------------
+
+/// Splits a line into words; "double quotes" hold a word with spaces; `#` outside quotes starts
+/// a comment; `;` is a word of its own (it separates effects).
+pub fn tokens(line: &str) -> Result<Vec<String>, String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quoted = false;
+    let mut was_quoted = false;
+    let chars: Vec<char> = line.chars().collect();
+    for (i, &ch) in chars.iter().enumerate() {
+        // `#` starts a comment at the start of a line or when a space follows it (so a colour,
+        // `#e8c070`, is a word)
+        if !quoted && ch == '#' && cur.is_empty() && (out.is_empty() && !was_quoted || chars.get(i + 1).map_or(true, |c| c.is_whitespace())) {
+            break;
+        }
+        if quoted {
+            if ch == '"' {
+                quoted = false;
+            } else {
+                cur.push(ch);
+            }
+            continue;
+        }
+        match ch {
+            '"' => {
+                quoted = true;
+                was_quoted = true;
+            }
+            ';' => {
+                if !cur.is_empty() || was_quoted {
+                    out.push(std::mem::take(&mut cur));
+                }
+                was_quoted = false;
+                out.push(";".into());
+            }
+            c if c.is_whitespace() => {
+                if !cur.is_empty() || was_quoted {
+                    out.push(std::mem::take(&mut cur));
+                }
+                was_quoted = false;
+            }
+            c => cur.push(c),
+        }
+    }
+    if quoted {
+        return Err("a quote is not closed".into());
+    }
+    if !cur.is_empty() || was_quoted {
+        out.push(cur);
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parsing
+// ---------------------------------------------------------------------------------------------
+
+pub struct P<'a> {
+    file: &'a str,
+    issues: &'a mut Vec<Issue>,
+}
+
+impl P<'_> {
+    fn err(&mut self, line: usize, msg: impl Into<String>) {
+        self.issues.push(Issue { file: self.file.to_string(), line, error: true, msg: msg.into() });
+    }
+}
+
+/// Lines of a file that hold something: (line number, indented, tokens).
+fn lines<'a>(text: &'a str, p: &mut P) -> Vec<(usize, bool, Vec<String>)> {
+    let mut v = vec![];
+    for (i, raw) in text.lines().enumerate() {
+        match tokens(raw) {
+            Ok(t) if t.is_empty() => {}
+            Ok(t) => v.push((i + 1, raw.starts_with(' ') || raw.starts_with('\t'), t)),
+            Err(e) => p.err(i + 1, e),
+        }
+    }
+    v
+}
+
+fn num<T: std::str::FromStr>(s: Option<&String>) -> Option<T> {
+    s.and_then(|s| s.trim_start_matches('+').parse().ok())
+}
+
+pub fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> {
+    let mut p = P { file, issues };
+    let mut v = vec![];
+    for (n, _, t) in lines(text, &mut p) {
+        // id "Name" look voice colour
+        if t.len() < 5 {
+            p.err(n, "a cast line is: id \"Display name\" look voice #colour");
+            continue;
+        }
+        let look = match t[2].split_once(':') {
+            _ if t[2] == "player" => Look::Player,
+            _ if t[2] == "none" => Look::None,
+            Some(("ped", k)) => match k.parse() {
+                Ok(k) => Look::Ped(k),
+                Err(_) => {
+                    p.err(n, format!("look \"{}\": ped:<number>", t[2]));
+                    continue;
+                }
+            },
+            Some(("cop", k)) => Look::Cop(k.parse().unwrap_or(0)),
+            _ => {
+                p.err(n, format!("unknown look \"{}\" (player, none, ped:<n>, cop:<n>)", t[2]));
+                continue;
+            }
+        };
+        if v.iter().any(|c: &Cast| c.id == t[0]) {
+            p.err(n, format!("\"{}\" is in the cast twice", t[0]));
+        }
+        v.push(Cast { id: t[0].clone(), name: t[1].clone(), look, voice: t[3].clone(), colour: t[4].clone(), line: n });
+    }
+    v
+}
+
+pub fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word> {
+    let mut p = P { file, issues };
+    let mut v = vec![];
+    for (n, _, t) in lines(text, &mut p) {
+        // id "spelling" "meaning" "respelling" theme "hud,words" source
+        if t.len() < 7 {
+            p.err(n, "a word line is: id \"spelling\" \"meaning\" \"respelling\" theme \"hud words\" source");
+            continue;
+        }
+        if v.iter().any(|w: &Word| w.id == t[0]) {
+            p.err(n, format!("the word \"{}\" is listed twice", t[0]));
+        }
+        let hud = t[5].split(',').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty() && s != "-").collect();
+        v.push(Word { id: t[0].clone(), spelling: t[1].clone(), meaning: t[2].clone(), respell: t[3].clone(), theme: t[4].clone(), hud, source: t[6].clone(), line: n });
+    }
+    v
+}
+
+pub fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
+    let mut p = P { file, issues };
+    let mut r = Rules::default();
+    for (n, _, t) in lines(text, &mut p) {
+        let list: Vec<String> = t.iter().skip(1).map(|s| s.to_lowercase()).collect();
+        match t[0].as_str() {
+            "ban-in-narration-and-hud" => r.ban_text.extend(list),
+            "warn-anywhere" => r.warn_all.extend(list),
+            other => p.err(n, format!("unknown rule \"{}\" (ban-in-narration-and-hud, warn-anywhere)", other)),
+        }
+    }
+    r
+}
+
+pub fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
+    let mut p = P { file, issues };
+    let mut v = vec![];
+    for (n, _, t) in lines(text, &mut p) {
+        if t.len() < 2 {
+            p.err(n, "a music line is: cue \"file under assets/music\"");
+            continue;
+        }
+        v.push(Cue { id: t[0].clone(), file: t[1].clone(), line: n });
+    }
+    v
+}
+
+fn parse_face(t: &[String], i: usize) -> Option<Face> {
+    let w = t.get(i)?;
+    Some(match w.as_str() {
+        "place" => Face::Place,
+        "away" => Face::Away,
+        "bearing" => Face::Bearing(num(t.get(i + 1)).unwrap_or(0.0)),
+        _ => Face::To(w.clone()),
+    })
+}
+
+fn parse_pose(s: &str) -> Option<Pose> {
+    match s {
+        "stand" => Some(Pose::Stand),
+        "sit" => Some(Pose::Sit),
+        "lean" => Some(Pose::Lean),
+        _ => None,
+    }
+}
+
+fn parse_cond(t: &[String], p: &mut P, n: usize) -> Option<Cond> {
+    let Some(w) = t.first() else {
+        p.err(n, "`if` wants a flag (or !flag)");
+        return None;
+    };
+    Some(match w.strip_prefix('!') {
+        Some(f) => Cond::Not(f.to_string()),
+        None => Cond::Flag(w.clone()),
+    })
+}
+
+/// Effects separated by `;`.
+pub fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
+    let mut v = vec![];
+    for g in t.split(|w| w == ";") {
+        if g.is_empty() {
+            continue;
+        }
+        let a = |i: usize| g.get(i).cloned().unwrap_or_default();
+        let e = match g[0].as_str() {
+            "flag" if g.len() == 2 => Effect::Flag(a(1)),
+            "unflag" if g.len() == 2 => Effect::Unflag(a(1)),
+            "learn" if g.len() == 2 => Effect::Learn(a(1)),
+            "hear" if g.len() == 2 => Effect::Hear(a(1)),
+            "standing" if g.len() == 3 => Effect::Standing(a(1), num(g.get(2)).unwrap_or(0)),
+            "item" if g.len() == 3 => Effect::Item(a(1), num(g.get(2)).unwrap_or(0)),
+            "unlock" if g.len() == 2 => Effect::Unlock(a(1)),
+            "cash" if g.len() == 2 => Effect::Cash(num(g.get(1)).unwrap_or(0)),
+            "rep" if g.len() == 2 => Effect::Rep(num(g.get(1)).unwrap_or(0)),
+            "music" if g.len() == 2 => Effect::Music(a(1)),
+            "goto" if g.len() == 2 => Effect::Goto(a(1)),
+            "toast" if g.len() == 2 => Effect::Toast(a(1)),
+            "clock" if g.len() == 2 => Effect::Clock(num(g.get(1)).unwrap_or(0.0)),
+            "teleport" if g.len() == 2 => Effect::Teleport(a(1)),
+            "put" if g.len() == 3 => Effect::Put(a(1), a(2)),
+            "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
+            "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
+            _ => {
+                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park: see docs/STORY_PIPELINE.md)", g.join(" ")));
+                continue;
+            }
+        };
+        v.push(e);
+    }
+    v
+}
+
+/// Reads `key value` options off the end of a line: `note "..."`, `if flag`, `then a; b`.
+struct Tail {
+    note: String,
+    cond: Option<Cond>,
+    then: Vec<Effect>,
+}
+
+fn tail(t: &[String], p: &mut P, n: usize) -> Tail {
+    let mut out = Tail { note: String::new(), cond: None, then: vec![] };
+    let mut i = 0;
+    while i < t.len() {
+        match t[i].as_str() {
+            "note" => {
+                out.note = t.get(i + 1).cloned().unwrap_or_default();
+                i += 2;
+            }
+            "if" => {
+                out.cond = parse_cond(&t[i + 1..(i + 2).min(t.len())], p, n);
+                i += 2;
+            }
+            "then" => {
+                out.then = parse_effects(&t[i + 1..], p, n);
+                break;
+            }
+            w => {
+                p.err(n, format!("unexpected \"{}\" (a line can end with: note \"...\", if <flag>, then <effects>)", w));
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+fn parse_stage(t: &[String], p: &mut P, n: usize) -> Option<StageDef> {
+    if t.len() < 3 {
+        p.err(n, "a stage is: stage <id> <verb> [arguments]");
+        return None;
+    }
+    let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+    let want = |p: &mut P, k: usize, form: &str| {
+        if t.len() < k {
+            p.err(n, format!("`{}` is: stage <id> {}", t[2], form));
+            false
+        } else {
+            true
+        }
+    };
+    let verb = match t[2].as_str() {
+        "go" if want(p, 4, "go <mark> [radius]") => Verb::Go { mark: a(3), r: num(t.get(4)).unwrap_or(4.0) },
+        "drive" if want(p, 4, "drive <mark> [radius]") => Verb::Drive { mark: a(3), r: num(t.get(4)).unwrap_or(8.0) },
+        "ride" if want(p, 5, "ride <vehicle> <mark> [radius]") => Verb::Ride { vehicle: a(3), mark: a(4), r: num(t.get(5)).unwrap_or(8.0) },
+        "talk" if want(p, 5, "talk <cast> <dialogue>") => Verb::Talk { cast: a(3), dialogue: a(4) },
+        "say" if want(p, 4, "say <dialogue>") => Verb::Say { dialogue: a(3) },
+        "narrate" if want(p, 4, "narrate <dialogue>") => Verb::Narrate { dialogue: a(3) },
+        "cut" if want(p, 4, "cut <timeline>") => Verb::Cut { cut: a(3) },
+        "wait" if want(p, 4, "wait <seconds>") => Verb::Wait { secs: num(t.get(3)).unwrap_or(1.0) },
+        "fetch" if want(p, 5, "fetch <item> <mark>") => Verb::Fetch { item: a(3), mark: a(4) },
+        "deliver" if want(p, 5, "deliver <item> <mark>") => Verb::Deliver { item: a(3), mark: a(4) },
+        "follow" if want(p, 5, "follow <cast> <mark>") => Verb::Follow { cast: a(3), mark: a(4) },
+        "escape" => Verb::Escape,
+        "fight" if want(p, 4, "fight <cast>") => Verb::Fight { cast: a(3) },
+        "job" if want(p, 4, "job <kind> [seed]") => Verb::Job { kind: a(3), seed: num(t.get(4)).unwrap_or(1) },
+        "work" => Verb::Work { n: num(t.get(3)).unwrap_or(1) },
+        "goto" if want(p, 4, "goto <stage>") => Verb::Goto { stage: a(3) },
+        "end" => Verb::End,
+        "go" | "drive" | "ride" | "talk" | "say" | "narrate" | "cut" | "wait" | "fetch" | "deliver" | "follow" | "fight" | "job" | "goto" => return None,
+        v => {
+            p.err(n, format!("unknown verb \"{}\" (go drive ride talk say narrate cut wait fetch deliver follow escape fight job work goto end)", v));
+            return None;
+        }
+    };
+    Some(StageDef { id: t[1].clone(), verb, text: String::new(), text_line: n, cond: None, start: vec![], then: vec![], line: n })
+}
+
+fn parse_shot(t: &[String], p: &mut P, n: usize) -> Option<Shot> {
+    // shot <dur> <framing> on <a>[+<b>] [from <mark>] [lens mm] [height m] [angle deg] [push|pull|pan|rise x]
+    if t.len() < 4 || t[2] != "on" {
+        p.err(n, "a shot is: <t> shot <seconds> <framing> on <subject>[+<subject>] [from <mark>] [lens <mm>] [height <m>] [angle <deg>] [push|pull|pan|rise <amount>]");
+        return None;
+    }
+    let mut s = Shot { dur: num(t.first()).unwrap_or(0.0), framing: t[1].clone(), on: t[3].split('+').map(|s| s.to_string()).collect(), from: None, lens: 35.0, height: -1.0, angle: 0.0, mv: CamMove::Still };
+    if !FRAMINGS.iter().any(|f| f.0 == s.framing) {
+        p.err(n, format!("unknown framing \"{}\" ({})", s.framing, FRAMINGS.iter().map(|f| f.0).collect::<Vec<_>>().join(" ")));
+    }
+    let mut i = 4;
+    while i < t.len() {
+        let v = t.get(i + 1);
+        match t[i].as_str() {
+            "from" => s.from = v.cloned(),
+            "lens" => s.lens = num(v).unwrap_or(35.0),
+            "height" => s.height = num(v).unwrap_or(-1.0),
+            "angle" => s.angle = num(v).unwrap_or(0.0),
+            "push" => s.mv = CamMove::Push(num(v).unwrap_or(1.0)),
+            "pull" => s.mv = CamMove::Pull(num(v).unwrap_or(1.0)),
+            "pan" => s.mv = CamMove::Pan(num(v).unwrap_or(10.0)),
+            "rise" => s.mv = CamMove::Rise(num(v).unwrap_or(1.0)),
+            w => p.err(n, format!("unexpected \"{}\" in a shot", w)),
+        }
+        i += 2;
+    }
+    if s.dur <= 0.0 {
+        p.err(n, "a shot needs a length in seconds above 0");
+    }
+    Some(s)
+}
+
+fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
+    let Some(time) = t.first().and_then(|s| s.parse::<f32>().ok()) else {
+        p.err(n, "a timeline line starts with its time in seconds: `2.5 line gate1`");
+        return None;
+    };
+    let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+    let kw = a(1);
+    let ev = match kw.as_str() {
+        "shot" => Ev::Shot(parse_shot(&t[2..], p, n)?),
+        "move" if t.len() >= 5 && t[3] == "to" => {
+            let speed = match t.get(5).map(|s| s.as_str()) {
+                Some("run") => 4.6,
+                Some("stroll") => 1.0,
+                _ => 1.45,
+            };
+            Ev::Move { cast: a(2), mark: a(4), speed }
+        }
+        "face" if t.len() >= 4 => Ev::Face { cast: a(2), face: parse_face(t, 3)? },
+        "pose" if t.len() >= 4 => match parse_pose(&t[3]) {
+            Some(pose) => Ev::Pose { cast: a(2), pose },
+            None => {
+                p.err(n, "pose is stand, sit or lean");
+                return None;
+            }
+        },
+        "gesture" if t.len() >= 4 => Ev::Gesture { cast: a(2), gesture: a(3) },
+        "line" if t.len() >= 3 => Ev::Line { key: a(2) },
+        "sound" if t.len() >= 3 => Ev::Sound { name: a(2) },
+        "music" if t.len() >= 3 => Ev::Music { cue: a(2) },
+        "fade" if t.len() >= 4 && (t[2] == "in" || t[2] == "out") => Ev::Fade { out: t[2] == "out", secs: num(t.get(3)).unwrap_or(1.0) },
+        "title" if t.len() >= 4 => {
+            let (b, secs) = if t.len() >= 5 { (a(3), num(t.get(4)).unwrap_or(3.0)) } else { (String::new(), num(t.get(3)).unwrap_or(3.0)) };
+            Ev::Title { a: a(2), b, secs }
+        }
+        "do" => Ev::Do(parse_effects(&t[2..], p, n)),
+        "end" => Ev::End,
+        _ => {
+            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture line sound music fade title do end)", t[1..].join(" ")));
+            return None;
+        }
+    };
+    Some(CutEv { t: time, ev, line: n })
+}
+
+enum Block {
+    None,
+    Stage,
+    Dialogue,
+    Cut,
+}
+
+pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
+    let mut p = P { file, issues };
+    let mut s = Scene { file: file.to_string(), hour: None, ..Default::default() };
+    let mut block = Block::None;
+    for (n, indented, t) in lines(text, &mut p) {
+        let a = |i: usize| t.get(i).cloned().unwrap_or_default();
+        if indented {
+            match block {
+                Block::None => p.err(n, "an indented line belongs to a stage, dialogue or cut above it"),
+                Block::Stage => {
+                    let st = s.stages.last_mut().unwrap();
+                    match t[0].as_str() {
+                        "text" => {
+                            st.text = a(1);
+                            st.text_line = n;
+                        }
+                        "if" => st.cond = parse_cond(&t[1..], &mut p, n),
+                        "then" => st.then.extend(parse_effects(&t[1..], &mut p, n)),
+                        "start" => st.start.extend(parse_effects(&t[1..], &mut p, n)),
+                        w => p.err(n, format!("unknown stage line \"{}\" (text, if, start, then)", w)),
+                    }
+                }
+                Block::Dialogue => {
+                    let d = s.dialogues.last_mut().unwrap();
+                    match t[0].as_str() {
+                        "say" if t.len() >= 4 => {
+                            let tl = tail(&t[4..], &mut p, n);
+                            d.items.push(DItem::Line(Line { key: a(1), speaker: a(2), text: a(3), note: tl.note, cond: tl.cond, then: tl.then, line: n }));
+                        }
+                        "choose" if t.len() >= 2 => d.items.push(DItem::Choose { key: a(1), options: vec![], line: n }),
+                        "option" if t.len() >= 3 => {
+                            let tl = tail(&t[3..], &mut p, n);
+                            match d.items.last_mut() {
+                                Some(DItem::Choose { options, .. }) => options.push(Opt { key: a(1), label: a(2), then: tl.then, line: n }),
+                                _ => p.err(n, "an option belongs straight after a `choose` line (or another option)"),
+                            }
+                        }
+                        _ => p.err(n, "a dialogue line is: say <key> <speaker> \"text\" [note \"...\"] [if <flag>] [then <effects>], or choose <key> followed by option <key> \"label\" [then <effects>] lines"),
+                    }
+                }
+                Block::Cut => {
+                    let c = s.cuts.last_mut().unwrap();
+                    if t[0] == "letterbox" {
+                        c.letterbox = a(1) != "off";
+                    } else if let Some(e) = parse_event(&t, &mut p, n) {
+                        if e.ev == Ev::End {
+                            c.end = e.t;
+                        }
+                        c.events.push(e);
+                    }
+                }
+            }
+            continue;
+        }
+        block = Block::None;
+        match t[0].as_str() {
+            "scene" => {
+                s.id = a(1);
+                s.line = n;
+            }
+            "title" => {
+                s.title = a(1);
+                s.title_line = n;
+            }
+            "act" => s.act = num(t.get(1)).unwrap_or(0),
+            "beat" => s.beat = num(t.get(1)).unwrap_or(0),
+            "draft" => s.draft = true,
+            "needs" => {
+                for w in &t[1..] {
+                    let need = match w.strip_prefix("flag:") {
+                        Some(f) => Need::Flag(f.to_string()),
+                        None => Need::Scene(w.clone()),
+                    };
+                    s.needs.push((need, n));
+                }
+            }
+            "time" => s.hour = num(t.get(1)),
+            "music" => s.music = Some(a(1)),
+            "start" => {
+                s.start = Some(match t.get(2).map(|s| s.as_str()) {
+                    Some("teleport") => Start::Teleport(a(1)),
+                    _ => Start::At(a(1)),
+                })
+            }
+            "place" if t.len() >= 3 => {
+                let fallback = if a(3) == "fallback" { t.get(4).cloned() } else { None };
+                s.places.push(PlaceRef { alias: a(1), name: a(2), fallback, line: n });
+            }
+            "mark" if t.len() >= 6 => {
+                let frame = match t[3].as_str() {
+                    "front" => Frame::Front,
+                    "centre" | "center" => Frame::Centre,
+                    w => {
+                        p.err(n, format!("a mark's frame is front or centre, not \"{}\"", w));
+                        continue;
+                    }
+                };
+                s.marks.push(Mark { id: a(1), place: a(2), frame, a: num(t.get(4)).unwrap_or(0.0), b: num(t.get(5)).unwrap_or(0.0), line: n });
+            }
+            "cast" if t.len() >= 4 && t[2] == "at" => {
+                let mut pl = Placement { cast: a(1), mark: a(3), face: Face::Place, pose: Pose::Stand, gesture: "none".into(), on: None, line: n };
+                let mut i = 4;
+                while i < t.len() {
+                    match t[i].as_str() {
+                        "face" => {
+                            pl.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
+                            i += if matches!(pl.face, Face::Bearing(_)) { 3 } else { 2 };
+                        }
+                        "pose" => {
+                            match parse_pose(&a(i + 1)) {
+                                Some(q) => pl.pose = q,
+                                None => p.err(n, "pose is stand, sit or lean"),
+                            }
+                            i += 2;
+                        }
+                        "gesture" => {
+                            pl.gesture = a(i + 1);
+                            i += 2;
+                        }
+                        "on" => {
+                            pl.on = Some(a(i + 1));
+                            i += 2;
+                        }
+                        w => {
+                            p.err(n, format!("unexpected \"{}\" in a cast line (face, pose, gesture, on)", w));
+                            i += 1;
+                        }
+                    }
+                }
+                s.cast.push(pl);
+            }
+            "vehicle" if t.len() >= 5 && t[3] == "at" => {
+                let mut v = VehicleDef { id: a(1), kind: a(2), mark: a(4), face: Face::Place, colour: 0, line: n };
+                let mut i = 5;
+                while i < t.len() {
+                    match t[i].as_str() {
+                        "face" => {
+                            v.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
+                            i += if matches!(v.face, Face::Bearing(_)) { 3 } else { 2 };
+                        }
+                        "colour" | "coat" => {
+                            v.colour = num(t.get(i + 1)).unwrap_or(0);
+                            i += 2;
+                        }
+                        w => {
+                            p.err(n, format!("unexpected \"{}\" in a vehicle line (face, colour)", w));
+                            i += 1;
+                        }
+                    }
+                }
+                s.vehicles.push(v);
+            }
+            "prop" if t.len() >= 5 && t[3] == "at" => {
+                let face = if a(5) == "face" { parse_face(&t, 6).unwrap_or(Face::Place) } else { Face::Place };
+                s.props.push(PropDef { id: a(1), kind: a(2), mark: a(4), face, line: n });
+            }
+            "stage" => {
+                if let Some(st) = parse_stage(&t, &mut p, n) {
+                    s.stages.push(st);
+                    block = Block::Stage;
+                }
+            }
+            "dialogue" if t.len() >= 2 => {
+                s.dialogues.push(Dialogue { id: a(1), items: vec![], line: n });
+                block = Block::Dialogue;
+            }
+            "cut" if t.len() >= 2 => {
+                s.cuts.push(Cut { id: a(1), letterbox: true, events: vec![], end: -1.0, line: n });
+                block = Block::Cut;
+            }
+            "done" => s.done.extend(parse_effects(&t[1..], &mut p, n)),
+            w => p.err(n, format!("cannot read \"{}\" here (scene title act beat draft needs time music start place mark cast vehicle prop stage dialogue cut done)", w)),
+        }
+    }
+    if s.id.is_empty() {
+        p.err(1, "the file has no `scene <id>` line");
+    }
+    s
+}
+
+/// The story files as compiled into the game (a build picks up any edit to them).
+pub mod embedded {
+    pub const CAST: &str = include_str!("../../../story/cast.txt");
+    pub const WORDS: &str = include_str!("../../../story/words.txt");
+    pub const RULES: &str = include_str!("../../../story/rules.txt");
+    pub const MUSIC: &str = include_str!("../../../story/music.txt");
+    /// Every scene file, in the order they are played. A new scene file is added here (the
+    /// checker fails if a file in `story/scenes/` is missing from this list).
+    pub const SCENES: &[(&str, &str)] = &[
+        ("story/scenes/01-out.txt", include_str!("../../../story/scenes/01-out.txt")),
+        ("story/scenes/02-the-green.txt", include_str!("../../../story/scenes/02-the-green.txt")),
+        ("story/scenes/03-graft.txt", include_str!("../../../story/scenes/03-graft.txt")),
+        ("story/scenes/04-the-old-man.txt", include_str!("../../../story/scenes/04-the-old-man.txt")),
+    ];
+}
+
+/// Reads a whole story from file texts. `scenes` are (path, text) in playing order.
+pub fn parse_story(cast: &str, words: &str, rules: &str, music: &str, scenes: &[(&str, &str)]) -> Story {
+    let mut issues = vec![];
+    let cast = parse_cast("story/cast.txt", cast, &mut issues);
+    let words = parse_words("story/words.txt", words, &mut issues);
+    let rules = parse_rules("story/rules.txt", rules, &mut issues);
+    let music = parse_music("story/music.txt", music, &mut issues);
+    let scenes = scenes.iter().map(|(f, t)| parse_scene(f, t, &mut issues)).collect();
+    Story { cast, words, rules, music, scenes, issues }
+}
+
+/// The story compiled into this build, read once.
+pub fn story() -> &'static Story {
+    static S: std::sync::OnceLock<Story> = std::sync::OnceLock::new();
+    S.get_or_init(|| {
+        use embedded::*;
+        parse_story(CAST, WORDS, RULES, MUSIC, SCENES)
+    })
+}

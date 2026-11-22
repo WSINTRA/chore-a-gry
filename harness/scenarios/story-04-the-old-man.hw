@@ -1,0 +1,102 @@
+# Story scene 04-the-old-man "The old man": played start to finish (made by the story pipeline from story/scenes/04-the-old-man.txt; do not edit)
+story reset
+story start 04-the-old-man
+until story_scene == 04-the-old-man 10
+wait 1.5
+# stage rumour (narrate 1)
+wait 1.0
+shot 01-rumour-narration
+until story_n >= 1 60
+# stage arrive (go 2)
+wait 0.5
+shot 02-arrive-objective
+story goto
+wait 1.2
+shot 02-arrive-there
+until story_n >= 2 60
+# stage lesson (cut 3)
+until story_mode == cut 10
+story seek 3.00
+wait 0.9
+shot 03-lesson-lesson-01-wide-abraham
+story seek 8.00
+wait 0.9
+shot 03-lesson-lesson-02-full-ladjo-abraham
+story seek 12.40
+wait 0.9
+shot 03-lesson-lesson-03-mclose-ladjo
+story seek 17.90
+wait 0.9
+shot 03-lesson-lesson-04-close-abraham
+story seek 24.10
+wait 0.9
+shot 03-lesson-lesson-05-mclose-ladjo-abraham
+story seek 30.10
+wait 0.9
+shot 03-lesson-lesson-06-close-abraham
+story seek 34.60
+wait 0.9
+shot 03-lesson-lesson-07-close-ladjo
+story seek 42.00
+wait 0.9
+shot 03-lesson-lesson-08-medium-abraham
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 3 60
+# stage words (talk 4)
+story goto
+until story_control == true 10
+wait 0.9
+shot 04-words-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 4 60
+# stage water (fetch 5)
+wait 0.5
+shot 05-water-objective
+story goto
+wait 1.2
+shot 05-water-there
+until story_n >= 5 60
+# stage kettle (deliver 6)
+wait 0.5
+shot 06-kettle-objective
+story goto
+wait 1.2
+shot 06-kettle-there
+until story_n >= 6 60
+# stage tea (say 7)
+until story_control == true 10
+wait 0.9
+shot 07-tea-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+# the scene is done and has left its mark
+until story_done ~ 04-the-old-man 20
+wait 1.0
+shot 08-end
+expect story_flags ~ lesson.one
+expect story_flags ~ slice.done
+expect story_known ~ dik
+expect story_known ~ puro
+expect story_known ~ rokker
+expect story_known ~ jin
+expect story_errors == 0

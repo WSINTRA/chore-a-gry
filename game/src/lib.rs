@@ -123,6 +123,14 @@ impl Plugin for Game {
             let cam = &st.app.sim.cam;
             let q = UnitQuaternion::face_towards(&(cam.target - cam.pos), &Vector3::y());
             scene.graph[st.camera].local_transform_mut().set_position(cam.pos).set_rotation(q);
+            // a story shot's lens (core/src/story): the field of view follows `cam.fov`
+            if let Some(c) = scene.graph[st.camera].cast_mut::<fyrox::scene::camera::Camera>() {
+                if let fyrox::scene::camera::Projection::Perspective(p) = c.projection() {
+                    if (p.fov - cam.fov).abs() > 1e-4 {
+                        c.set_projection(fyrox::scene::camera::Projection::Perspective(fyrox::scene::camera::PerspectiveProjection { fov: cam.fov, z_near: 0.3, z_far: 2400.0 }));
+                    }
+                }
+            }
         }
         Ok(())
     }

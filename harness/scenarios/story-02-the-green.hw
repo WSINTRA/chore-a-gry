@@ -1,0 +1,105 @@
+# Story scene 02-the-green "The Green": played start to finish (made by the story pipeline from story/scenes/02-the-green.txt; do not edit)
+story reset
+story start 02-the-green
+until story_scene == 02-the-green 10
+wait 1.5
+# stage door (go 1)
+wait 0.5
+shot 01-door-objective
+story goto
+wait 1.2
+shot 01-door-there
+until story_n >= 1 60
+# stage tether (go 2)
+wait 0.5
+shot 02-tether-objective
+story goto
+wait 1.2
+shot 02-tether-there
+until story_n >= 2 60
+# stage neighbour (talk 3)
+story goto
+until story_control == true 10
+wait 0.9
+shot 03-neighbour-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 3 60
+# stage fire (go 4)
+wait 0.5
+shot 04-fire-objective
+story goto
+wait 1.2
+shot 04-fire-there
+until story_n >= 4 60
+# stage hay (fetch 5)
+wait 0.5
+shot 05-hay-objective
+story goto
+wait 1.2
+shot 05-hay-there
+until story_n >= 5 60
+# stage feed (deliver 6)
+wait 0.5
+shot 06-feed-objective
+story goto
+wait 1.2
+shot 06-feed-there
+until story_n >= 6 60
+# stage cob (job 7)
+until job == gry 6
+wait 0.6
+shot 07-cob-job
+job goto
+wait 1.0
+shot 07-cob-found
+tap f
+until job_in_car == true 6
+until job_stage == 1 4
+job goto
+until job_last == done:gry 20
+wait 0.8
+shot 07-cob-done
+until story_n >= 7 60
+# stage back (talk 8)
+story goto
+until story_control == true 10
+wait 0.9
+shot 08-back-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+# the scene is done and has left its mark
+until story_done ~ 02-the-green 20
+wait 1.0
+shot 09-end
+expect story_flags ~ green.home
+expect story_known ~ varder
+expect story_known ~ gry
+expect story_known ~ yog
+expect story_known ~ pani
+expect story_known ~ kushti
+expect story_errors == 0

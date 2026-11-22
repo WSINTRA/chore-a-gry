@@ -1,0 +1,18 @@
+# Music cues: a name the scenes use, and the file under assets/music/ (the author's two EPs,
+# kept out of git). Which track belongs to which moment is the author's call (docs/STORY.md,
+# open question 4); the slice's choices are guesses from the titles. A cue whose file is not on
+# the machine the pipeline ran on plays nothing (voice/manifest.json lists what is there).
+#
+#   cue   "file under assets/music"
+
+take-what-is-yours    "Tapes from the Trailer/01 Take What Is Yours.opus"
+north-wind-saviour    "Tapes from the Trailer/02 North Wind Saviour.opus"
+arc-angel             "Tapes from the Trailer/03 Arc Angel.opus"
+ugly-on-the-outside   "Tapes from the Trailer/04 Ugly on the Outside.opus"
+braindead-institution "Tapes from the Trailer/05 Braindead Institution.opus"
+gigatronic-message    "Tapes from the Trailer/06 Gigatronic Message.opus"
+only-your-self        "The Darkest Night/01 Only Your Self To Blame.opus"
+im-outside            "The Darkest Night/02 Im Outside.opus"
+darkest-night         "The Darkest Night/03 Darkest Night.opus"
+the-boot              "The Darkest Night/04 The Boot That Kicks In Your Face.opus"
+really-sorry          "The Darkest Night/05 Really Sorry.opus"

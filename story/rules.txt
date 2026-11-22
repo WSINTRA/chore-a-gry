@@ -1,0 +1,15 @@
+# Representation rules the checker can see for itself (docs/STORY.md, section 2). The rest is
+# for people: Romani readers and speakers review the script before release (rule 6).
+#
+# ban-in-narration-and-hud <words...>
+#     Words that may never appear in the narrator's lines or in anything the HUD shows (stage
+#     objectives, choice labels, titles, toasts). A word is caught at the start of any word
+#     ("pikeys" by "pikey"). Rule 2: slurs are heard in the world because the world uses them,
+#     sparingly, from characters the story does not excuse; the narration, menus and HUD never
+#     use them. They are listed here only so that the checker can find them.
+# warn-anywhere <words...>
+#     Words that draw a warning wherever they are: rule 1, no mysticism and no fortune-telling as
+#     plot machinery, no "noble outsider".
+
+ban-in-narration-and-hud gyppo gippo gyppie pikey pikie didicoy didicoi diddicoy didakai knacker tinker
+warn-anywhere fortune curse crystal tarot palmist clairvoyant mystic noble

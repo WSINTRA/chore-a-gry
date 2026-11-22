@@ -1,0 +1,99 @@
+VOICE SCRIPT: 01-out "Out" (act 1, beat 1)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/01-out.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+16 takes, 0 recorded.
+
+take     01-out.n1
+speaker  Narrator (narrator)
+line     Gypsies and Travellers have a history as long as anybody's. Round here, most folk only know the bit in the paper.
+note     plain, unhurried; not a lecture
+file     voice/takes/01-out.n1.wav  (not recorded yet)
+
+take     01-out.n2
+speaker  Narrator (narrator)
+line     This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own.
+note     a fact, not a complaint
+file     voice/takes/01-out.n2.wav  (not recorded yet)
+
+take     01-out.l1
+speaker  Ladjo (ladjo)
+line     Nobody, then.
+note     to himself; dry, not sorry for himself
+file     voice/takes/01-out.l1.wav  (not recorded yet)
+
+take     01-out.n3
+speaker  Narrator (narrator)
+line     Nobody came. He hadn't expected them to.
+note     let it sit
+file     voice/takes/01-out.n3.wav  (not recorded yet)
+
+take     01-out.n4
+speaker  Narrator (narrator)
+line     The twelve took him into town the long way round, past everything he'd missed and nothing that had missed him.
+note     a little wry
+file     voice/takes/01-out.n4.wav  (not recorded yet)
+
+take     01-out.c1
+speaker  The constable (constable)
+line     Hang on, pal. Where are you off to?
+note     bored, not friendly
+file     voice/takes/01-out.c1.wav  (not recorded yet)
+
+take     01-out.l2
+speaker  Ladjo (ladjo)
+line     Home.
+note     flat
+file     voice/takes/01-out.l2.wav  (not recorded yet)
+
+take     01-out.c2
+speaker  The constable (constable)
+line     Home being?
+file     voice/takes/01-out.c2.wav  (not recorded yet)
+
+take     01-out.l3
+speaker  Ladjo (ladjo)
+line     The Green. Same as the last time you asked.
+file     voice/takes/01-out.l3.wav  (not recorded yet)
+
+take     01-out.c3
+speaker  The constable (constable)
+line     Turn your pockets out for me.
+file     voice/takes/01-out.c3.wav  (not recorded yet)
+
+take     01-out.l4
+speaker  Ladjo (ladjo)
+line     Discharge papers. Bus ticket. Fourteen pound.
+note     laying each thing down, slowly
+only     on one branch of a choice
+file     voice/takes/01-out.l4.wav  (not recorded yet)
+
+take     01-out.c4
+speaker  The constable (constable)
+line     Right. Keep your nose clean.
+only     on one branch of a choice
+file     voice/takes/01-out.c4.wav  (not recorded yet)
+
+take     01-out.l5
+speaker  Ladjo (ladjo)
+line     What for?
+note     quiet; he knows the answer
+only     on one branch of a choice
+file     voice/takes/01-out.l5.wav  (not recorded yet)
+
+take     01-out.c5
+speaker  The constable (constable)
+line     Because I'm asking. Arms out.
+only     on one branch of a choice
+file     voice/takes/01-out.c5.wav  (not recorded yet)
+
+take     01-out.c6
+speaker  The constable (constable)
+line     Go on, then.
+file     voice/takes/01-out.c6.wav  (not recorded yet)
+
+take     01-out.n5
+speaker  Narrator (narrator)
+line     Three hours out. It was the first time that day. It wasn't the last.
+note     no comment needed
+file     voice/takes/01-out.n5.wav  (not recorded yet)
+

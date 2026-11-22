@@ -1,0 +1,82 @@
+VOICE SCRIPT: 02-the-green "The Green" (act 1, beat 2)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/02-the-green.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+14 takes, 0 recorded.
+
+take     02-the-green.m1
+speaker  Maureen (maureen)
+line     Ladjo. They let you out, then.
+note     glad, and trying not to show it
+file     voice/takes/02-the-green.m1.wav  (not recorded yet)
+
+take     02-the-green.l1
+speaker  Ladjo (ladjo)
+line     Where's the gry, Maureen?
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/02-the-green.l1.wav  (not recorded yet)
+
+take     02-the-green.m2
+speaker  Maureen (maureen)
+line     Gone a fortnight back. Trap and all. I rang the police.
+note     she did, and it did nothing
+file     voice/takes/02-the-green.m2.wav  (not recorded yet)
+
+take     02-the-green.m3
+speaker  Maureen (maureen)
+line     It was in the Gazette, your wagon. The mess they leave behind, it said.
+file     voice/takes/02-the-green.m3.wav  (not recorded yet)
+
+take     02-the-green.l2
+speaker  Ladjo (ladjo)
+line     There's no mess.
+file     voice/takes/02-the-green.l2.wav  (not recorded yet)
+
+take     02-the-green.m4
+speaker  Maureen (maureen)
+line     I know, love. I told them. They didn't print that bit.
+file     voice/takes/02-the-green.m4.wav  (not recorded yet)
+
+take     02-the-green.m5
+speaker  Maureen (maureen)
+line     And two lads in a white van have been asking after you. Not the sort that bring flowers.
+file     voice/takes/02-the-green.m5.wav  (not recorded yet)
+
+take     02-the-green.l3
+speaker  Ladjo (ladjo)
+line     How's your mare?
+note     changing the subject on purpose
+file     voice/takes/02-the-green.l3.wav  (not recorded yet)
+
+take     02-the-green.m6
+speaker  Maureen (maureen)
+line     Thin. I've not had the money for hay, not this month.
+file     voice/takes/02-the-green.m6.wav  (not recorded yet)
+
+take     02-the-green.m7
+speaker  Maureen (maureen)
+line     You found him, then.
+file     voice/takes/02-the-green.m7.wav  (not recorded yet)
+
+take     02-the-green.l4
+speaker  Ladjo (ladjo)
+line     Tied up behind the garages on the Garth, like he'd been left out for collecting.
+file     voice/takes/02-the-green.l4.wav  (not recorded yet)
+
+take     02-the-green.l5
+speaker  Ladjo (ladjo)
+line     He's sound, though. kushti lad.
+romanes  kushti = KUSH-tee, the u as in push (good)
+note     to the horse more than to her
+file     voice/takes/02-the-green.l5.wav  (not recorded yet)
+
+take     02-the-green.m8
+speaker  Maureen (maureen)
+line     Somebody chored him, then.
+file     voice/takes/02-the-green.m8.wav  (not recorded yet)
+
+take     02-the-green.l6
+speaker  Ladjo (ladjo)
+line     Somebody did.
+note     he knows who
+file     voice/takes/02-the-green.l6.wav  (not recorded yet)
+

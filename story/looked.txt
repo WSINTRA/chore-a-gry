@@ -1,0 +1,5 @@
+# scene client contact-sheet-hash: someone looked at this contact sheet (node harness/story.mjs looked <scene>)
+01-out webgpu 19e3eba4983c
+02-the-green webgpu 5ff7b3d93ca9
+03-graft webgpu e29a5697076e
+04-the-old-man webgpu 3fb7b1aa4f9d

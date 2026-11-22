@@ -17,6 +17,7 @@ pub mod ragdoll;
 pub mod render;
 pub mod roads;
 pub mod sim;
+pub mod story;
 pub mod tex;
 pub mod town;
 pub mod world;
