@@ -1374,10 +1374,13 @@ impl Director {
         let (dx, dz) = (b.0 - a.0, b.1 - a.1);
         let d = dx.hypot(dz).max(0.3);
         let (ux, uz) = (dx / d, dz / d);
-        // behind the listener's shoulder, a little to the side
-        let (px, pz) = (a.0 - ux * 1.5 - uz * 0.55, a.1 - uz * 1.5 + ux * 0.55);
-        let eye = if b.3 > 1.5 { b.3 + 0.2 } else { b.3 + 0.62 };
-        let cam_h = if a.3 > 1.5 { a.3 + 0.45 } else { 1.72 };
+        // behind the listener's shoulder, a little to the side (further back and higher when he
+        // is sat up on a trap, so that he does not fill the frame)
+        let up = a.3 > 1.2;
+        let (back, side) = if up { (2.3, 1.0) } else { (1.5, 0.55) };
+        let (px, pz) = (a.0 - ux * back - uz * side, a.1 - uz * back + ux * side);
+        let eye = if b.3 > 1.2 { b.3 + 0.45 } else { b.3 + 0.62 };
+        let cam_h = if up { a.3 + 1.05 } else { 1.72 };
         self.camera = Some(([px, ground_y(px, pz) + cam_h, pz], [b.0, ground_y(b.0, b.1) + eye, b.1], lens_fov(40.0)));
     }
 

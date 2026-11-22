@@ -81,7 +81,7 @@ cut offer
   7.6  line o1
   10   shot 6 close on ladjo angle 90 lens 85
   11.4 line o2
-  16   shot 4 mclose on ladjo+mallones-man angle 0 lens 40
+  16   shot 4 mclose on ladjo+mallones-man angle 180 lens 40 height 2.6
   17.6 line o3
   20   shot 7 close on mallones-man angle 10 lens 85
   20.2 line o4

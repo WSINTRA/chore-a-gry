@@ -87,11 +87,11 @@ shot 06-home-objective
 story goto
 wait 1.2
 shot 06-home-there
-until story_n >= 6 60
 # the scene is done and has left its mark
 until story_done ~ 01-out 20
 wait 1.0
 shot 07-end
 expect story_flags ~ search.pockets
 expect story_flags ~ out.home
+expect story_flags ~ cob.gone
 expect story_errors == 0

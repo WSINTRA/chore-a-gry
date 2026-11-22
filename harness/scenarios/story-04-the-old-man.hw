@@ -89,7 +89,6 @@ wait 0.7
 story next
 wait 0.7
 story next
-until story_n >= 7 60
 # the scene is done and has left its mark
 until story_done ~ 04-the-old-man 20
 wait 1.0
