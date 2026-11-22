@@ -728,7 +728,7 @@ Still wrong, roughly by how much it shows:
   pedestrians, the police and the respawn come from the graph; the bypass goes over Langrigg
   Road and the railway on bridges with embankments, abutments and a level for vehicles
   (`bypass-bridge`); council estates have rows of four, garage courts and back gardens cut to
-  fit; landmark sites face their roads at any angle and have far stand-ins; the lattice,
+  fit; landmark sites face their roads at any angle (the works have far stand-ins; the low landmarks pop in at 320 m among the houses' stand-ins); the lattice,
   `roads.txt`, the street numbering, `townplan.py` and `?roads=` are gone; every scenario was
   moved to places, streets and lanes. Still wrong, roughly by how much it shows:
   - **Ground textures change on the 4 m lattice**, so district and field edges are stepped

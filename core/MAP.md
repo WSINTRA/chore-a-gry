@@ -89,8 +89,8 @@ part of it is in a road. The church, market, bus station, scrapyard, football gr
 allotments, cemetery, school, playing field, pubs, post office, chippy and shops
 (`layout::free_site`) face their road square on at whatever angle it runs; the supermarkets,
 the power station, the gas works, the warehouse and the station are square to the map. Their
-builders are in `core/src/town/places.rs` (and `town.rs`, `town/graph.rs` `build_site`), each
-with a stand-in for the distant map (`graph::place_far`).
+builders are in `core/src/town/places.rs` (and `town.rs`, `town/graph.rs` `build_site`); the
+tall works also have a stand-in for the distant map (`graph::place_far`).
 
 | Kind | What is built |
 | --- | --- |
@@ -193,6 +193,6 @@ is still read for what the network does not say:
 
 `core/src/town/graph.rs`, `far_tile` and `far_ground_graph`, give for any tile a cheap stand-in
 for what will be built there: its ground textures, its roads as strips, its houses as boxes,
-its landmarks' big shapes (`place_far`), its woods as blobs. The renderer draws these out to
+the cooling towers and the gas holder (`place_far`), its woods as blobs. The renderer draws these out to
 1.9 km (`render.rs`, `Far`). A new kind of place wants a line in `place_far` as well as its
-builder, or it will pop in at 320 m.
+builder if it is tall enough to show from a distance, or it will pop in at 320 m.

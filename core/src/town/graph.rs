@@ -1310,28 +1310,13 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
     }
 }
 
-/// The far map's stand-in for a landmark: its big shapes as plain boxes and drums, a little
+/// The far map's stand-in for a landmark: the cooling towers and the gas holder as drums, a little
 /// lower and smaller than the real thing, so that it does not pop in at 320 m.
 fn place_far(g: &mut crate::meshgen::Geo, pl: &roads::layout::Place) {
-    let f = F::facing(pl.x, pl.z, pl.face);
-    let gy = ground_y(pl.x, pl.z);
-    let boxes = |g: &mut crate::meshgen::Geo, list: &[(f32, f32, f32, f32, f32, u32)]| {
-        for &(x, z, w, d, h, hex) in list {
-            g.uv_fix = Some(pal_uv(hex));
-            g.cuboid_m(&f.mat(x, gy + h * 0.5 - 0.4, z), v3(w, h, d), (1.0, 1.0, 1.0));
-        }
-    };
-    let (brick, stone, sheet) = (0x8a5a48, 0x8a8478, 0x8d9aa0);
+    // (only the tall works show far enough off to need one: the low buildings of the other places
+    // are lost among the houses' stand-ins at that distance, and a box that does not sit exactly
+    // inside its building shows through it close to)
     match pl.kind.as_str() {
-        "church" => boxes(g, &[(0.0, 4.0, 10.0, 24.0, 7.0, stone), (0.0, -12.0, 5.5, 5.5, 13.0, stone)]),
-        "busstation" => boxes(g, &[(0.0, -10.0, 40.0, 12.0, 4.5, 0x9a9890)]),
-        "pub" => boxes(g, &[(-21.0, -24.0, 11.0, 8.0, 6.0, brick)]),
-        "postoffice" | "chippy" => boxes(g, &[(0.0, -25.0, 56.0, 8.0, 6.0, brick)]),
-        "shops" => boxes(g, &[(-8.0, -25.0, 36.0, 8.0, 5.0, brick)]),
-        "school" => boxes(g, &[(0.0, -6.0, 40.0, 12.0, 6.5, 0xa08870)]),
-        "scrapyard" => boxes(g, &[(12.0, 18.0, 18.0, 10.0, 5.0, sheet)]),
-        "football" => boxes(g, &[(0.0, -24.0, 46.0, 5.0, 5.0, 0x7a7a80)]),
-        "warehouse" => boxes(g, &[(0.0, 0.0, 40.0, 24.0, 8.0, sheet)]),
         "power" => {
             for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
                 far::col(g, 0xb8b4aa).prism(&tr(x, ground_y(x, z), z), 9.0, 7.0, 34.0, 10, false);
