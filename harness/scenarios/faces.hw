@@ -1,0 +1,385 @@
+# Faces and hands close up: each of the story's named people (and Ladjo) looking about, blinking, with every expression, talking, and Ladjo's hand poses, gestures and seats (core/src/face.rs, core/src/gesture.rs; the `act` command)
+hud off
+time 10
+# abraham
+tp -40 -30 3.14
+wait 0.6
+ped cast abraham
+wait 0.4
+act ped look cam
+act ped cam 0 0.62 1.62
+wait 1.2
+shot abraham-neutral
+act ped cam 35 0.65 1.62
+wait 0.5
+shot abraham-3q
+act ped cam 0 0.62 1.62
+act ped eyes shut
+wait 0.4
+shot abraham-lids-shut
+act ped eyes open
+act ped look left
+wait 0.8
+shot abraham-look-left
+act ped look up
+wait 0.6
+shot abraham-look-up
+act ped look cam
+act ped face wary
+wait 0.7
+shot abraham-wary
+act ped face warm
+wait 0.7
+shot abraham-warm
+act ped face amused
+wait 0.7
+shot abraham-amused
+act ped face angry
+wait 0.7
+shot abraham-angry
+act ped face afraid
+wait 0.7
+shot abraham-afraid
+act ped face grief
+wait 0.7
+shot abraham-grief
+act ped face neutral
+act ped say "Ladjo. Like ladged. Ashamed. Somebody wanted you that way."
+burst abraham-talk 4 0.15
+act off
+# sophi
+tp -65 -30 3.14
+wait 0.6
+ped cast sophi
+wait 0.4
+act ped look cam
+act ped cam 0 0.62 1.62
+wait 1.2
+shot sophi-neutral
+act ped eyes shut
+wait 0.4
+shot sophi-lids-shut
+act ped eyes open
+act ped look left
+wait 0.8
+shot sophi-look-left
+act ped look up
+wait 0.6
+shot sophi-look-up
+act ped look cam
+act ped face wary
+wait 0.7
+shot sophi-wary
+act ped face warm
+wait 0.7
+shot sophi-warm
+act ped face amused
+wait 0.7
+shot sophi-amused
+act ped face angry
+wait 0.7
+shot sophi-angry
+act ped face afraid
+wait 0.7
+shot sophi-afraid
+act ped face grief
+wait 0.7
+shot sophi-grief
+act ped face neutral
+act ped say "You never could leave a thing alone, could you?"
+burst sophi-talk 4 0.15
+act off
+# maureen
+tp -90 -30 3.14
+wait 0.6
+ped cast maureen
+wait 0.4
+act ped look cam
+act ped cam 0 0.62 1.62
+wait 1.2
+shot maureen-neutral
+act ped eyes shut
+wait 0.4
+shot maureen-lids-shut
+act ped eyes open
+act ped look left
+wait 0.8
+shot maureen-look-left
+act ped look up
+wait 0.6
+shot maureen-look-up
+act ped look cam
+act ped face wary
+wait 0.7
+shot maureen-wary
+act ped face warm
+wait 0.7
+shot maureen-warm
+act ped face amused
+wait 0.7
+shot maureen-amused
+act ped face angry
+wait 0.7
+shot maureen-angry
+act ped face afraid
+wait 0.7
+shot maureen-afraid
+act ped face grief
+wait 0.7
+shot maureen-grief
+act ped face neutral
+act ped say "I know, love. I told them. They didn't print that bit."
+burst maureen-talk 4 0.15
+act off
+# lieutenant
+tp -115 -30 3.14
+wait 0.6
+ped cast lieutenant
+wait 0.4
+act ped look cam
+act ped cam 0 0.62 1.62
+wait 1.2
+shot lieutenant-neutral
+act ped eyes shut
+wait 0.4
+shot lieutenant-lids-shut
+act ped eyes open
+act ped look left
+wait 0.8
+shot lieutenant-look-left
+act ped look up
+wait 0.6
+shot lieutenant-look-up
+act ped look cam
+act ped face wary
+wait 0.7
+shot lieutenant-wary
+act ped face warm
+wait 0.7
+shot lieutenant-warm
+act ped face amused
+wait 0.7
+shot lieutenant-amused
+act ped face angry
+wait 0.7
+shot lieutenant-angry
+act ped face afraid
+wait 0.7
+shot lieutenant-afraid
+act ped face grief
+wait 0.7
+shot lieutenant-grief
+act ped face neutral
+act ped say "Mr Mallone sends his regards. He's got work for you."
+burst lieutenant-talk 4 0.15
+act off
+# mallone
+tp -140 -30 3.14
+wait 0.6
+ped cast mallone
+wait 0.4
+act ped look cam
+act ped cam 0 0.62 1.62
+wait 1.2
+shot mallone-neutral
+act ped eyes shut
+wait 0.4
+shot mallone-lids-shut
+act ped eyes open
+act ped look left
+wait 0.8
+shot mallone-look-left
+act ped look up
+wait 0.6
+shot mallone-look-up
+act ped look cam
+act ped face wary
+wait 0.7
+shot mallone-wary
+act ped face warm
+wait 0.7
+shot mallone-warm
+act ped face amused
+wait 0.7
+shot mallone-amused
+act ped face angry
+wait 0.7
+shot mallone-angry
+act ped face afraid
+wait 0.7
+shot mallone-afraid
+act ped face grief
+wait 0.7
+shot mallone-grief
+act ped face neutral
+act ped say "Sit down, Ladjo. Nobody's in a hurry here."
+burst mallone-talk 4 0.15
+act off
+# constable
+tp -165 -30 3.14
+wait 0.6
+ped cast constable
+wait 0.4
+act ped look cam
+act ped cam 0 0.62 1.62
+wait 1.2
+shot constable-neutral
+act ped eyes shut
+wait 0.4
+shot constable-lids-shut
+act ped eyes open
+act ped look left
+wait 0.8
+shot constable-look-left
+act ped look up
+wait 0.6
+shot constable-look-up
+act ped look cam
+act ped face wary
+wait 0.7
+shot constable-wary
+act ped face warm
+wait 0.7
+shot constable-warm
+act ped face amused
+wait 0.7
+shot constable-amused
+act ped face angry
+wait 0.7
+shot constable-angry
+act ped face afraid
+wait 0.7
+shot constable-afraid
+act ped face grief
+wait 0.7
+shot constable-grief
+act ped face neutral
+act ped say "Hang on, pal. Where are you off to?"
+burst constable-talk 4 0.15
+act off
+# Ladjo
+tp -190 -30 3.14
+weapon 0
+wait 0.6
+act player look cam
+act player cam 0 0.62 1.66
+wait 1.2
+shot ladjo-neutral
+burst ladjo-blink 12 0.1
+act player eyes shut
+wait 0.4
+shot ladjo-lids-shut
+act player eyes open
+act player look left
+wait 0.8
+shot ladjo-look-left
+act player look right
+wait 0.8
+shot ladjo-look-right
+act player look down
+wait 0.8
+shot ladjo-look-down
+act player look cam
+act player face wary
+wait 0.7
+shot ladjo-wary
+act player face warm
+wait 0.7
+shot ladjo-warm
+act player face amused
+wait 0.7
+shot ladjo-amused
+act player face angry
+wait 0.7
+shot ladjo-angry
+act player face afraid
+wait 0.7
+shot ladjo-afraid
+act player face grief
+wait 0.7
+shot ladjo-grief
+act player face neutral
+act player say "Take your hand off my trap."
+burst ladjo-talk 4 0.15
+# hands, close on the right hand held out
+act player gesture reach
+act player look ahead
+act player cam 40 0.75 1.05
+wait 1
+act player hand relaxed
+wait 0.6
+shot hand-relaxed
+act player hand fist
+wait 0.6
+shot hand-fist
+act player hand point
+wait 0.6
+shot hand-point
+act player hand open
+wait 0.6
+shot hand-open
+act player hand reins
+wait 0.6
+shot hand-reins
+act player hand mug
+wait 0.6
+shot hand-mug
+act player hand pockets
+wait 0.6
+shot hand-pockets
+act player hand auto
+# gestures, full length
+act player cam 25 2.6 1.15
+act player look cam
+act player gesture nod
+wait 0.5
+shot gesture-nod
+act player gesture shake
+wait 0.6
+shot gesture-shake
+act player gesture shrug
+wait 0.7
+shot gesture-shrug
+act player gesture point
+wait 1.0
+shot gesture-point
+act player gesture horse
+wait 1.0
+shot gesture-horse
+act player gesture gate
+wait 1.0
+shot gesture-gate
+act player gesture fold
+wait 1.0
+shot gesture-fold
+act player gesture pockets
+wait 1.0
+shot gesture-pockets
+act player gesture explain
+wait 1.0
+shot gesture-explain
+act player gesture tab
+wait 1.2
+shot gesture-tab
+act player gesture cap
+wait 0.6
+shot gesture-cap
+act player gesture wave
+wait 1.0
+shot gesture-wave
+act player gesture none
+# seats
+act player pose sit-step
+act player cam 70 2.4 0.9
+wait 1
+shot seat-sit-step
+act player pose sit-bale
+act player cam 70 2.4 0.9
+wait 1
+shot seat-sit-bale
+act player pose sit
+act player cam 70 2.4 0.9
+wait 1
+shot seat-sit
+act off
+expect fps > 20

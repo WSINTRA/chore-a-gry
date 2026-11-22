@@ -49,6 +49,8 @@ pub struct Perform {
     pub gesture_t: f32,
     /// How they hold themselves, an index into `POSES`.
     pub pose: u8,
+    /// Eyes shut (asleep, or a harness close-up of the lids).
+    pub shut: bool,
 }
 
 /// What a gesture asks of the body.
@@ -366,7 +368,7 @@ impl Puppets {
     /// `all` (every puppet so far) or `off` (let everybody go). `what`: `face <expression>`,
     /// `gesture <g>` (played again from its start), `hand <pose> [left|right]`, `pose <pose>`,
     /// `look <player|cam|ped|left|right|up|down|ahead|off>`, `say "<text>" [secs]`,
-    /// `open <0..1>` (the mouth held open), `shut` (stop talking), `cam <deg> <dist> [height]`
+    /// `open <0..1>` (the mouth held open), `shut` (stop talking), `eyes shut|open`, `cam <deg> <dist> [height]`
     /// (a camera on them, 0 in front, 90 their left; `cam off`).
     pub fn command(&mut self, sim: &mut crate::sim::Sim, line: &str) {
         let words: Vec<String> = {
@@ -444,6 +446,7 @@ impl Puppets {
                     p.open = None;
                 }
                 "open" => p.open = w(3).parse().ok(),
+                "eyes" => p.perf.shut = w(3) == "shut",
                 "cam" => {
                     p.cam = (w(3) != "off").then(|| (w(3).parse().unwrap_or(0.0), w(4).parse().unwrap_or(0.8), w(5).parse().unwrap_or(1.62)));
                 }
