@@ -1,0 +1,98 @@
+# Story scene 03-graft "Graft": played start to finish (made by the story pipeline from story/scenes/03-graft.txt; do not edit)
+story reset
+story start 03-graft
+until story_scene == 03-graft 10
+wait 1.5
+# stage work (work 1)
+until story_n >= 0 60
+job start chippy 1
+until job == chippy 4
+job goto
+wait 1.0
+job goto
+wait 1.0
+job goto
+wait 1.0
+job goto
+wait 1.0
+job goto
+wait 1.0
+until job_last == done:chippy 15
+shot 01-work-worked
+until story_n >= 1 60
+# stage docked (narrate 2)
+until story_n >= 1 60
+wait 1.0
+shot 02-docked-narration
+until story_n >= 2 60
+# stage shops (ride 3)
+until story_n >= 2 60
+story mount cart
+until in_car == true 4
+wait 0.6
+shot 03-shops-on-the-cart
+story goto
+wait 1.5
+shot 03-shops-there
+until story_n >= 3 60
+# stage offer (cut 4)
+until story_n >= 3 60
+until story_mode == cut 10
+story seek 3.00
+wait 0.9
+shot 04-offer-offer-01-wide-cart
+story seek 8.00
+wait 0.9
+shot 04-offer-offer-02-medium-mallones-man
+story seek 13.60
+wait 0.9
+shot 04-offer-offer-03-close-ladjo
+story seek 18.40
+wait 0.9
+shot 04-offer-offer-04-mclose-ladjo-mallones-man
+story seek 24.20
+wait 0.9
+shot 04-offer-offer-05-close-mallones-man
+story seek 30.60
+wait 0.9
+shot 04-offer-offer-06-close-ladjo
+story seek 37.50
+wait 0.9
+shot 04-offer-offer-07-mclose-mallones-man
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 4 60
+# stage answer (say 5)
+until story_n >= 4 60
+until story_control == true 10
+wait 0.9
+shot 05-answer-talk
+until story_mode == choose 60
+wait 0.5
+shot 05-answer-choice1
+tap 1
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 5 60
+# the scene is done and has left its mark
+until story_done ~ 03-graft 20
+wait 1.0
+shot 06-end
+expect story_flags ~ answer.quiet
+expect story_flags ~ graft.offer
+expect story_known ~ muskra
+expect story_known ~ poshes
+expect story_known ~ gorjer
+expect story_errors == 0

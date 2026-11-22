@@ -1,0 +1,38 @@
+# Romanes words: the only ones a scene may use (marked in a line as {id}). The project's word
+# list is the Lav wordbook (279 words in twelve themes, docs/STORY.md section 5). It is not in
+# this repository yet, so these are the words docs/STORY.md itself names, with the spellings it
+# gives. Rule 5: where we are unsure we ask rather than invent. Check every one against the Lav
+# wordbook (meaning, spelling variants, respelling) and add its words here as scenes need them.
+#
+#   id   "spelling"   "meaning"   "respelling (for the voice scripts)"   theme   "HUD words"   source
+#
+# HUD words: English words on the HUD this one takes the place of once the player knows it
+# ("Horse" becomes "Gry"), comma-separated, "-" for none. source: docs (named in docs/STORY.md),
+# lav (checked against the Lav wordbook).
+
+gry          "gry"          "horse"                    "GRY, to rhyme with dry"        animals   "horse,cob"   docs
+groiengro    "groiéngro"    "horse-dealer"             "GROY-ENG-ro"                   people    "-"           docs
+varder       "varder"       "wagon"                    "VAR-der"                       home      "wagon"       docs
+yog          "yog"          "fire; gun"                "YOG, to rhyme with dog"        home      "fire"        docs
+pani         "pani"         "water"                    "PAH-nee"                       home      "water"       docs
+kushti       "kushti"       "good"                     "KUSH-tee, the u as in push"    talk      "-"           docs
+kushti-bak   "kushti bak"   "good luck"                "KUSH-tee BAK"                  talk      "-"           docs
+gorjer       "gorjer"       "non-Gypsy, outsider"      "GOR-jer"                       people    "-"           docs
+muskra       "muskra"       "policeman"                "MUSK-ra"                       people    "police"      docs
+poshes       "poshes"       "money"                    "POSH-iz"                       money     "money"       docs
+bickin       "bickin"       "selling"                  "BIK-in"                        money     "-"           docs
+kin          "kin"          "to buy"                   "KIN"                           money     "-"           docs
+chor         "chor"         "to steal"                 "CHOR, as in chore"             doing     "-"           docs
+puro         "puro"         "old; the old man"         "POO-ro"                        people    "-"           docs
+tem          "tem"          "the countryside"          "TEM"                           nature    "-"           docs
+patrin       "patrin"       "leaf; a trail-sign"       "PAT-rin"                       nature    "-"           docs
+rokker       "rokker"       "to talk"                  "ROCK-er"                       doing     "-"           docs
+dik          "dik"          "to look, to see"          "DIK"                           doing     "-"           docs
+jin          "jin"          "to know"                  "JIN"                           doing     "-"           docs
+atch         "atch"         "to stay, to stop"         "ATCH, to rhyme with catch"     doing     "-"           docs
+diklo        "diklo"        "neckerchief"              "DIK-lo"                        things    "-"           docs
+churi        "churi"        "knife"                    "CHOO-ree"                      things    "-"           docs
+koramengro   "kóraméngro"   "fighter, boxer"           "KOR-a-MENG-ro"                 people    "-"           docs
+trash        "trash"        "fear, afraid"             "TRASH"                         feeling   "-"           docs
+pogger       "pogger"       "to break"                 "POG-er"                        doing     "-"           docs
+ladged       "ladged"       "ashamed, embarrassed"     "LADJD"                         feeling   "-"           docs

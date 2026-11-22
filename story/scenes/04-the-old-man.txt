@@ -1,0 +1,103 @@
+# Beat 4, "The old man" (docs/STORY.md section 4): meeting the mentor. At Pigeon Bank Allotments
+# an old man corrects Ladjo's one Romanes phrase and laughs at him, notices his name, and the
+# first lesson is a thing done together: naming what is in front of them, water for the kettle.
+# Cut scene: the first lesson ("two men and a kettle; the word over the thing").
+#
+# DRAFT: every line here is a first draft for the author to revise. The history Abraham tells
+# (the road out of India) is the next scene and needs the care of docs/STORY.md section 9.
+
+scene 04-the-old-man
+title "The old man"
+act 1
+beat 4
+draft
+needs 03-graft
+time 17.5
+start gate
+
+place allot "Pigeon Bank Allotments"
+
+# front <right> <forward>: metres from the allotment gate, looking in
+mark gate    allot front  0    3
+mark seat    allot front  3.4 12.2
+mark stand   allot front  1.5 10.3
+mark butt    allot front  6.5 14.5
+mark brazier allot front  4.6 10.4
+mark view    allot front -3.0  6.0
+
+prop bale bale at seat
+cast abraham at seat face stand pose sit gesture mug
+
+# ------------------------------------------------------------------ stages
+
+stage rumour narrate rumour
+
+stage arrive go gate 5
+  text "Pigeon Bank Allotments: an old man there has been asking after his family"
+
+stage lesson cut lesson
+
+stage words talk abraham words
+
+stage water fetch water butt
+  text "{pani|Water} from the butt, for the kettle"
+  then item water 1
+
+stage kettle deliver water brazier
+  text "Water on the {yog|fire}"
+  then item water -1; flag lesson.one
+
+stage tea say tea
+
+done flag slice.done
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue rumour
+  say n1 narrator "Maureen said there was an old man up at the allotments who'd been asking after his family. Ladjo went, mostly to get off the Garth." note "light"
+
+dialogue first
+  say k1 abraham "You'll be Ladjo. Sit down before you fall down." note "not getting up"
+  say k2 ladjo "{kushti-bak}, old man." note "trying it out; proud of it"
+  say k3 abraham "Good luck, is it? You say that to a man who's going, not one who's just sat down." note "laughing at him, not unkindly"
+  say k5 ladjo "Nobody taught me. My dad had a few words. He kept them to himself."
+  say k6 abraham "Ladjo. Like {ladged}. Ashamed. Somebody wanted you that way." note "the name, noticed; quiet"
+  say k7 ladjo "They got their wish."
+  say k8 abraham "We'll see. I'm Abraham. Up here they call me the {puro}. It means old, which I am."
+  say k9 abraham "The kettle's on the {yog}. Sit." note "end of the matter"
+
+cut lesson
+  0    shot 5 wide on abraham angle 30 lens 28 height 2.0
+  0.2  move ladjo to stand
+  5    shot 5 full on ladjo+abraham angle 0 lens 35
+  6.5  face ladjo abraham
+  6.8  line k1
+  10   shot 4 mclose on ladjo angle 20 lens 60
+  11.3 line k2
+  14   shot 6.5 close on abraham angle 10 lens 75
+  14.2 line k3
+  20.5 shot 6 mclose on ladjo+abraham angle 0 lens 40
+  20.6 line k5
+  26.5 shot 6 close on abraham angle 0 lens 85
+  26.7 line k6
+  32.5 shot 3.5 close on ladjo angle 30 lens 85
+  32.7 line k7
+  36   shot 10 medium on abraham angle -25 lens 40
+  36.2 line k8
+  37   do label yog brazier 8
+  42.2 line k9
+  46   end
+
+dialogue words
+  say w1 abraham "First lesson. {dik}. Look." note "pointing with his mug" then label dik view 5; learn dik
+  say w2 abraham "That's {pani} in the butt. That's {yog} under the kettle. And I'm the {puro}." then label pani butt 6; label puro abraham 6; learn puro
+  say w3 ladjo "{pani}. {yog}." note "testing them"
+  say w4 abraham "Now {rokker}. Talk. Say something with them in." then learn rokker
+  say w5 ladjo "The {yog}'s going out."
+  say w6 abraham "It is. Fetch us some {pani} for the kettle, then." note "pleased"
+  say w7 abraham "You'll not {jin} it all in a day. Nobody does." then learn jin
+
+dialogue tea
+  say t1 abraham "Now. While that boils I'll tell you where we come from. It's a long road, mind."
+  say t2 ladjo "I've got time." note "first time he has said it and meant it"
+  say t3 abraham "{kushti}." note "a smile in it"

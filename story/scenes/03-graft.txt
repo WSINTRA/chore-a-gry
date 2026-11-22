@@ -1,0 +1,92 @@
+# Beat 3, "Graft" (docs/STORY.md section 4): refusal of the call. He will not go near Mallone; he
+# tries to earn straight. The boards open, the pay is docked "for the risk", and outside the
+# shops Mallone's man leans on the trap and makes the offer. Ladjo never looks at him.
+# Cut scene: the offer. Choice: how he answers.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene 03-graft
+title "Graft"
+act 1
+beat 3
+draft
+needs 02-the-green
+time 13.0
+start edge
+
+place green "The Green"
+place shops "Whinney Garth Shops"
+
+mark edge      green centre -30  -6
+mark kerbgreen green centre -35  -3
+# the kerb in front of the shops, where the trap pulls up, and the van behind it
+mark shopfront shops front   0   -6
+mark van       shops front -13   -6.5
+mark vanside   shops front -11   -4.4
+mark lean      shops front  -0.4 -4.3
+
+vehicle cart trap at kerbgreen face bearing 0 coat 0
+vehicle van van at van face bearing 90 colour 1
+cast mallones-man at vanside face cart gesture pockets
+
+# ------------------------------------------------------------------ stages
+
+stage work work 1
+  text "A day's graft: the board at the {varder|wagon}, or any board in town"
+
+stage docked narrate docked
+
+stage shops ride cart shopfront 7
+  text "Take the trap down to Whinney Garth Shops"
+  then park cart shopfront 90
+
+stage offer cut offer
+
+stage answer say answer
+
+done flag graft.offer
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue docked
+  say n1 narrator "He did the work and they paid him short. For the risk, the man said. He never said what the risk was." note "even; the injustice is in the facts" then cash -4
+
+dialogue offer
+  say o1 mallones-man "Now then, Ladjo. Good to see you out." note "soft, friendly, a man leaning on someone else's property"
+  say o2 mallones-man "Mr Mallone sends his regards. He's got work for a lad who knows the Garth."
+  say o3 ladjo "I've got work." note "eyes on the road"
+  say o4 mallones-man "Hay and scrap. I'm talking proper money. Selling, for us, round the estate."
+  say o5 ladjo "The last time I said no to him, the {muskra}s came for me in the morning." then learn muskra
+  say o6 mallones-man "So you know how it goes. Sell for us, or get yourself and that wagon off the Garth."
+
+dialogue answer
+  choose reply
+    option quiet "Say nothing. Keep your eyes on the road." then standing estate 1
+    option hard "Tell him to take his hand off the trap" then standing mallone -1
+  say a1 ladjo "Take your hand off my trap." if answer.hard note "still not looking at him"
+  say a2 mallones-man "Easy. I'll tell him you're thinking about it." if answer.hard
+  say a3 mallones-man "Not a talker. He'll like that." if answer.quiet
+  say a4 ladjo "I'll earn my {poshes} straight. Same as I always did." then learn poshes
+  say a5 ladjo "And tell him I don't sell for {gorjer}s. Not his sort." then learn gorjer
+  say a6 mallones-man "Your choice, pal. You've got till the fair." note "pats the trap as he goes"
+
+# ------------------------------------------------------------------ the offer
+
+cut offer
+  0    shot 5 wide on cart angle -90 lens 35 height 1.7
+  0.3  move mallones-man to lean
+  0.3  face mallones-man cart
+  5    shot 5 medium on mallones-man angle 15 lens 50
+  7.6  gesture mallones-man reach
+  7.6  line o1
+  10   shot 6 close on ladjo angle 90 lens 85
+  11.4 line o2
+  16   shot 4 mclose on ladjo+mallones-man angle 0 lens 40
+  17.6 line o3
+  20   shot 7 close on mallones-man angle 10 lens 85
+  20.2 line o4
+  27   shot 6 close on ladjo angle 60 lens 85
+  27.2 line o5
+  33   shot 7.5 mclose on mallones-man angle -20 lens 50 push 0.4
+  33.3 line o6
+  40.5 end

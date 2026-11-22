@@ -102,6 +102,20 @@ case "$cmd" in
     "${RSYNC[@]}" "$HOST:$WORK/assets/out/" "$HERE/assets/out/" 2>/dev/null || true
     exit $code
     ;;
+  story)
+    # the story pipeline's check and generate steps (docs/STORY_PIPELINE.md): run there, and the
+    # files it writes (voice scripts, manifest, story scenarios, harness/out/story) come back
+    sync_up
+    set +e
+    remote "cargo test -p chore_core --release --lib story_pipeline -- --ignored --nocapture 2>&1 | grep -vE '^(running|test result|\s*Finished|\s*Running|\s*Compiling)' | grep -v '^$'; exit \${PIPESTATUS[0]}"
+    code=$?
+    set -e
+    "${RSYNC[@]}" --delete "$HOST:$WORK/voice/scripts/" "$HERE/voice/scripts/" 2>/dev/null || true
+    "${RSYNC[@]}" "$HOST:$WORK/voice/manifest.json" "$HERE/voice/manifest.json" 2>/dev/null || true
+    "${RSYNC[@]}" --include 'story-*.hw' --exclude '*' "$HOST:$WORK/harness/scenarios/" "$HERE/harness/scenarios/"
+    fetch_out
+    exit $code
+    ;;
   sh) sync_up; remote "$*" ;;
   *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

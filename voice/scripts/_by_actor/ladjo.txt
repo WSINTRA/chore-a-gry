@@ -1,0 +1,160 @@
+VOICE: ladjo (parts: Ladjo)
+Made by the story pipeline. Do not edit.
+22 takes, 0 recorded.
+
+take     01-out.l1
+scene    01-out "Out"
+speaker  Ladjo (ladjo)
+line     Nobody, then.
+note     to himself; dry, not sorry for himself
+file     voice/takes/01-out.l1.wav  (not recorded yet)
+
+take     01-out.l2
+scene    01-out "Out"
+speaker  Ladjo (ladjo)
+line     Home.
+note     flat
+file     voice/takes/01-out.l2.wav  (not recorded yet)
+
+take     01-out.l3
+scene    01-out "Out"
+speaker  Ladjo (ladjo)
+line     The Green. Same as the last time you asked.
+file     voice/takes/01-out.l3.wav  (not recorded yet)
+
+take     01-out.l4
+scene    01-out "Out"
+speaker  Ladjo (ladjo)
+line     Discharge papers. Bus ticket. Fourteen pound.
+note     laying each thing down, slowly
+only     on one branch of a choice
+file     voice/takes/01-out.l4.wav  (not recorded yet)
+
+take     01-out.l5
+scene    01-out "Out"
+speaker  Ladjo (ladjo)
+line     What for?
+note     quiet; he knows the answer
+only     on one branch of a choice
+file     voice/takes/01-out.l5.wav  (not recorded yet)
+
+take     02-the-green.l1
+scene    02-the-green "The Green"
+speaker  Ladjo (ladjo)
+line     Where's the gry, Maureen?
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/02-the-green.l1.wav  (not recorded yet)
+
+take     02-the-green.l2
+scene    02-the-green "The Green"
+speaker  Ladjo (ladjo)
+line     There's no mess.
+file     voice/takes/02-the-green.l2.wav  (not recorded yet)
+
+take     02-the-green.l3
+scene    02-the-green "The Green"
+speaker  Ladjo (ladjo)
+line     How's your mare?
+note     changing the subject on purpose
+file     voice/takes/02-the-green.l3.wav  (not recorded yet)
+
+take     02-the-green.l4
+scene    02-the-green "The Green"
+speaker  Ladjo (ladjo)
+line     Tied up behind the garages on the Garth, like he'd been left out for collecting.
+file     voice/takes/02-the-green.l4.wav  (not recorded yet)
+
+take     02-the-green.l5
+scene    02-the-green "The Green"
+speaker  Ladjo (ladjo)
+line     He's sound, though. kushti lad.
+romanes  kushti = KUSH-tee, the u as in push (good)
+note     to the horse more than to her
+file     voice/takes/02-the-green.l5.wav  (not recorded yet)
+
+take     02-the-green.l6
+scene    02-the-green "The Green"
+speaker  Ladjo (ladjo)
+line     Somebody did.
+note     he knows who
+file     voice/takes/02-the-green.l6.wav  (not recorded yet)
+
+take     03-graft.o3
+scene    03-graft "Graft"
+speaker  Ladjo (ladjo)
+line     I've got work.
+note     eyes on the road
+file     voice/takes/03-graft.o3.wav  (not recorded yet)
+
+take     03-graft.o5
+scene    03-graft "Graft"
+speaker  Ladjo (ladjo)
+line     The last time I said no to him, the muskras came for me in the morning.
+romanes  muskra = MUSK-ra (policeman)
+file     voice/takes/03-graft.o5.wav  (not recorded yet)
+
+take     03-graft.a1
+scene    03-graft "Graft"
+speaker  Ladjo (ladjo)
+line     Take your hand off my trap.
+note     still not looking at him
+only     on one branch of a choice
+file     voice/takes/03-graft.a1.wav  (not recorded yet)
+
+take     03-graft.a4
+scene    03-graft "Graft"
+speaker  Ladjo (ladjo)
+line     I'll earn my poshes straight. Same as I always did.
+romanes  poshes = POSH-iz (money)
+file     voice/takes/03-graft.a4.wav  (not recorded yet)
+
+take     03-graft.a5
+scene    03-graft "Graft"
+speaker  Ladjo (ladjo)
+line     And tell him I don't sell for gorjers. Not his sort.
+romanes  gorjer = GOR-jer (non-Gypsy, outsider)
+file     voice/takes/03-graft.a5.wav  (not recorded yet)
+
+take     04-the-old-man.k2
+scene    04-the-old-man "The old man"
+speaker  Ladjo (ladjo)
+line     kushti bak, old man.
+romanes  kushti bak = KUSH-tee BAK (good luck)
+note     trying it out; proud of it
+file     voice/takes/04-the-old-man.k2.wav  (not recorded yet)
+
+take     04-the-old-man.k5
+scene    04-the-old-man "The old man"
+speaker  Ladjo (ladjo)
+line     Nobody taught me. My dad had a few words. He kept them to himself.
+file     voice/takes/04-the-old-man.k5.wav  (not recorded yet)
+
+take     04-the-old-man.k7
+scene    04-the-old-man "The old man"
+speaker  Ladjo (ladjo)
+line     They got their wish.
+file     voice/takes/04-the-old-man.k7.wav  (not recorded yet)
+
+take     04-the-old-man.w3
+scene    04-the-old-man "The old man"
+speaker  Ladjo (ladjo)
+line     pani. yog.
+romanes  pani = PAH-nee (water)
+romanes  yog = YOG, to rhyme with dog (fire; gun)
+note     testing them
+file     voice/takes/04-the-old-man.w3.wav  (not recorded yet)
+
+take     04-the-old-man.w5
+scene    04-the-old-man "The old man"
+speaker  Ladjo (ladjo)
+line     The yog's going out.
+romanes  yog = YOG, to rhyme with dog (fire; gun)
+file     voice/takes/04-the-old-man.w5.wav  (not recorded yet)
+
+take     04-the-old-man.t2
+scene    04-the-old-man "The old man"
+speaker  Ladjo (ladjo)
+line     I've got time.
+note     first time he has said it and meant it
+file     voice/takes/04-the-old-man.t2.wav  (not recorded yet)
+

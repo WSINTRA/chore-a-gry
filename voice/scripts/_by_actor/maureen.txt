@@ -1,0 +1,54 @@
+VOICE: maureen (parts: Maureen)
+Made by the story pipeline. Do not edit.
+8 takes, 0 recorded.
+
+take     02-the-green.m1
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     Ladjo. They let you out, then.
+note     glad, and trying not to show it
+file     voice/takes/02-the-green.m1.wav  (not recorded yet)
+
+take     02-the-green.m2
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     Gone a fortnight back. Trap and all. I rang the police.
+note     she did, and it did nothing
+file     voice/takes/02-the-green.m2.wav  (not recorded yet)
+
+take     02-the-green.m3
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     It was in the Gazette, your wagon. The mess they leave behind, it said.
+file     voice/takes/02-the-green.m3.wav  (not recorded yet)
+
+take     02-the-green.m4
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     I know, love. I told them. They didn't print that bit.
+file     voice/takes/02-the-green.m4.wav  (not recorded yet)
+
+take     02-the-green.m5
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     And two lads in a white van have been asking after you. Not the sort that bring flowers.
+file     voice/takes/02-the-green.m5.wav  (not recorded yet)
+
+take     02-the-green.m6
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     Thin. I've not had the money for hay, not this month.
+file     voice/takes/02-the-green.m6.wav  (not recorded yet)
+
+take     02-the-green.m7
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     You found him, then.
+file     voice/takes/02-the-green.m7.wav  (not recorded yet)
+
+take     02-the-green.m8
+scene    02-the-green "The Green"
+speaker  Maureen (maureen)
+line     Somebody chored him, then.
+file     voice/takes/02-the-green.m8.wav  (not recorded yet)
+

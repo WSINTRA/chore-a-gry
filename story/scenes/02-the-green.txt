@@ -1,0 +1,85 @@
+# Beat 2, "The Green" (docs/STORY.md section 4): the call. His varder is where he left it, the
+# cob is gone, the neighbour's mare is thin, and she tells him who has been asking after him.
+# Put the camp right (the hearth, hay and water for the mare), then find the cob: the game's
+# own "Someone's chored the gry" job, as a stage of the story.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene 02-the-green
+title "The Green"
+act 1
+beat 2
+draft
+needs 01-out
+time 9.5
+start edge
+
+place green "The Green"
+
+# the wagon, its hearth and the horses on The Green are laid out from the green's middle
+# (town.rs and town/graph.rs put them there in both towns): centre <east> <south> in metres
+mark edge     green front   0   3
+mark door     green centre -16.0 -15.4
+mark hearth   green centre -13.4 -17.8
+mark tether   green centre -11.2  -9.4
+mark hay      green centre -22.6 -12.4
+mark mareside green centre  16.8 -18.0
+mark maureen  green centre  21.4 -23.2
+
+cast maureen at maureen face mareside gesture fold
+prop haybale bale at hay
+
+# ------------------------------------------------------------------ stages
+
+stage door go door 3
+  text "The {varder|wagon}, where he left it"
+  then learn varder
+
+stage tether go tether 3
+  text "The {gry|cob}'s tether"
+  then learn gry
+
+stage neighbour talk maureen gone
+  text "Maureen, next door"
+
+stage fire go hearth 2.5
+  text "Get a {yog|fire} going at the hearth"
+  then learn yog
+
+stage hay fetch hay hay
+  text "A bale for the mare, from behind the {varder|wagon}"
+  then item hay 1
+
+stage feed deliver hay mareside
+  text "Hay and {pani|water} for Maureen's mare"
+  then item hay -1; learn pani; standing estate 1
+
+stage cob job gry 1
+  text "Find the {gry|cob}"
+  start music take-what-is-yours
+  then music stop
+
+stage back talk maureen back
+  text "Tell Maureen"
+
+done flag green.home
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue gone
+  say m1 maureen "Ladjo. They let you out, then." note "glad, and trying not to show it"
+  say l1 ladjo "Where's the {gry}, Maureen?"
+  say m2 maureen "Gone a fortnight back. Trap and all. I rang the police." note "she did, and it did nothing"
+  say m3 maureen "It was in the Gazette, your wagon. The mess they leave behind, it said."
+  say l2 ladjo "There's no mess."
+  say m4 maureen "I know, love. I told them. They didn't print that bit."
+  say m5 maureen "And two lads in a white van have been asking after you. Not the sort that bring flowers."
+  say l3 ladjo "How's your mare?" note "changing the subject on purpose"
+  say m6 maureen "Thin. I've not had the money for hay, not this month."
+
+dialogue back
+  say m7 maureen "You found him, then."
+  say l4 ladjo "Tied up behind the garages on the Garth, like he'd been left out for collecting."
+  say l5 ladjo "He's sound, though. {kushti} lad." note "to the horse more than to her" then learn kushti
+  say m8 maureen "Somebody chored him, then."
+  say l6 ladjo "Somebody did." note "he knows who"
