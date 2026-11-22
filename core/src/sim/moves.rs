@@ -742,7 +742,7 @@ mod tests {
 
     fn run(s: &mut Sim, inp: Input, secs: f32) {
         for _ in 0..(secs * 120.0) as usize {
-            s.cars.retain(|c| c.driver == Driver::None && c.speed() < 0.1 || c.own > 0);
+            s.cars.retain(|c| c.driver == Driver::None || c.own > 0);
             s.humans.clear();
             s.step(&inp, 1.0 / 120.0);
         }
@@ -896,6 +896,31 @@ mod tests {
         run(&mut s, Input { roll: 2, ..Default::default() }, 1.0 / 120.0);
         run(&mut s, Input::default(), 0.8);
         assert!(s.player.z < z + 2.0 - 0.8, "rolled through a car: z {}", s.player.z);
+    }
+
+    /// A car coming straight at him: standing there he is knocked down, a roll takes him out of its way.
+    #[test]
+    fn a_roll_gets_him_out_of_the_way_of_a_car() {
+        let (x, z) = open_spot();
+        for roll in [false, true] {
+            let mut s = alone(x - 6.0, z);
+            run(&mut s, Input::default(), 0.2);
+            let id = s.spawn_car(CarKind::Hatch, x + 8.0, z, -PI / 2.0, 0xffffff);
+            let i = s.car_index(id).unwrap();
+            s.cars[i].hb = false;
+            s.cars[i].vx = -12.0;
+            s.cars[i].throttle = 0.25;
+            run(&mut s, Input::default(), 0.25);
+            if roll {
+                run(&mut s, Input { roll: 2, ..Default::default() }, 1.0 / 120.0);
+            }
+            let mut down = false;
+            for _ in 0..240 {
+                run(&mut s, Input::default(), 1.0 / 120.0);
+                down |= s.player.rag.is_some();
+            }
+            assert_eq!(down, !roll, "rolled: {roll}, knocked down: {down}");
+        }
     }
 
     #[test]

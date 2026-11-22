@@ -20,6 +20,12 @@ orbit off
 wait 0.25
 shot sprint-follow
 expect fov > 1.06
+# the breath bar under health and armour
+hud on
+wait 0.8
+shot sprint-hud
+hud off
+expect stamina < 0.8
 key shift up
 key w up
 wait 1.2
