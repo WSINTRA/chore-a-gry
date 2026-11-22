@@ -11,6 +11,7 @@ mod mats;
 mod mirror;
 mod rain;
 mod sky;
+mod stars;
 mod surfaces;
 
 use bevy::{asset::AssetMetaCheck, light::atmosphere::ScatteringMedium, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
@@ -311,8 +312,8 @@ pub fn boot() {
         .insert_resource(Quality::from_page())
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
-        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup))
-        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update)).chain())
+        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup))
+        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update, stars::update)).chain())
         .run();
 }
 

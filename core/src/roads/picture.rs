@@ -267,7 +267,7 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
         // the house itself: set back a little, at the front of its plot
         let (t, n) = ([-p.nz, p.nx], [p.nx, p.nz]);
         let setback = match p.kind {
-            PlotKind::Semi | PlotKind::Detached => 5.3,
+            PlotKind::Semi | PlotKind::Row | PlotKind::Detached => 5.3,
             PlotKind::Flats => 8.0,
             PlotKind::Shed => 6.0,
             _ => 0.0,

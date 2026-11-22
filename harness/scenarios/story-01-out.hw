@@ -6,14 +6,22 @@ wait 1.5
 # stage release (cut 1)
 until story_mode == cut 10
 story seek 5.40
+wait 0.3
+story seek 5.40
 wait 0.9
 shot 01-release-release-01-wide-ladjo
+story seek 12.60
+wait 0.3
 story seek 12.60
 wait 0.9
 shot 01-release-release-02-full-ladjo
 story seek 18.60
+wait 0.3
+story seek 18.60
 wait 0.9
 shot 01-release-release-03-mclose-ladjo
+story seek 24.60
+wait 0.3
 story seek 24.60
 wait 0.9
 shot 01-release-release-04-xwide-ladjo
@@ -26,14 +34,22 @@ until story_n >= 1 60
 wait 0.5
 shot 02-tostop-objective
 story goto
-wait 1.2
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
 shot 02-tostop-there
 until story_n >= 2 60
 # stage bus (cut 3)
 until story_mode == cut 10
-story seek 1.20
+story seek 0.20
+wait 0.3
+story seek 0.20
 wait 0.9
 shot 03-bus-bus-01-medium-ladjo
+story seek 7.40
+wait 0.3
 story seek 7.40
 wait 0.9
 shot 03-bus-bus-02-wide-ladjo

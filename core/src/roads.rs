@@ -264,6 +264,11 @@ impl Class {
     pub fn min_radius(self) -> f32 {
         [170.0, 60.0, 35.0, 16.0, 8.0, 10.0, 6.0, 10.0, 7.0, 3.0][self as usize]
     }
+    /// The radius of the kerb where a road of this class turns into another, metres (the
+    /// smaller of the two roads' decides a corner).
+    pub fn kerb_radius(self) -> f32 {
+        [10.0, 9.0, 7.0, 5.0, 5.0, 3.5, 1.5, 4.0, 2.0, 1.0][self as usize]
+    }
     /// Do motor vehicles on their way somewhere use it?
     pub fn traffic(self) -> bool {
         !matches!(self, Class::Alley | Class::Track | Class::Path)
@@ -320,6 +325,11 @@ pub struct Edge {
     /// meet there overlap): the lanes, kerbs and plots of this edge run from `ta` to `len - tb`.
     pub ta: f32,
     pub tb: f32,
+    /// Where the kerb line of the road it meets crosses each end (from `a`, and back from `b`):
+    /// the mouth of the junction, where a give-way line is painted. The stretch from there to
+    /// `ta` / `len - tb` is where the kerbs curve round the corners.
+    pub ma: f32,
+    pub mb: f32,
 }
 
 impl Edge {

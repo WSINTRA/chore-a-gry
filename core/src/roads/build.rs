@@ -528,7 +528,7 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
         let cum = cumlen(&t.pts);
         let len = *cum.last().unwrap();
         heads.push(r.head);
-        edges.push(Edge { a: remap[t.a as usize], b: remap[t.b as usize], class: r.class, name: r.name, oneway: r.oneway, gen: r.gen, pts: t.pts.clone(), cum, len, ta: 0.0, tb: 0.0 });
+        edges.push(Edge { a: remap[t.a as usize], b: remap[t.b as usize], class: r.class, name: r.name, oneway: r.oneway, gen: r.gen, pts: t.pts.clone(), cum, len, ta: 0.0, tb: 0.0, ma: 0.0, mb: 0.0 });
     }
     for (i, e) in edges.iter().enumerate() {
         nodes[e.a as usize].out.push((i as u32, false));
@@ -551,13 +551,16 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
         }
     }
     // how much of each edge end is inside its junction
-    let mut trims: Vec<(f32, f32)> = vec![(0.0, 0.0); edges.len()];
+    // (the end of an edge is cut back to where the other road's kerb crosses it, the mouth, and
+    // then by the radius of the kerb that turns the corner)
+    let mut trims: Vec<[f32; 4]> = vec![[0.0; 4]; edges.len()];
     for n in &nodes {
         for &(e, at_b) in &n.out {
             let ed = &edges[e as usize];
-            let mut t = 0.0f32;
+            let (mut t, mut mouth) = (0.0f32, 0.0f32);
             if n.kind == NodeKind::Roundabout {
                 t = n.r;
+                mouth = n.r;
             } else if n.out.len() >= 3 {
                 let d = leaving(ed, at_b);
                 for &(o, ob) in &n.out {
@@ -570,20 +573,27 @@ pub fn planarize(raws: &[Raw], bridges: &[P], tags: &[(P, NodeKind, f32)]) -> (V
                         continue;
                     }
                     let sin = (1.0 - c * c).max(0.0).sqrt().max(0.45);
-                    t = t.max((od.class.half() + ed.class.half() * c.abs()) / sin + 2.0);
+                    let m = (od.class.half() + ed.class.half() * c.abs()) / sin;
+                    mouth = mouth.max(m);
+                    t = t.max(m + ed.class.kerb_radius().min(od.class.kerb_radius()).max(2.0));
                 }
             }
             let t = t.min(ed.len * 0.45);
+            let mouth = mouth.min(t);
             if at_b {
-                trims[e as usize].1 = t;
+                trims[e as usize][1] = t;
+                trims[e as usize][3] = mouth;
             } else {
-                trims[e as usize].0 = t;
+                trims[e as usize][0] = t;
+                trims[e as usize][2] = mouth;
             }
         }
     }
     for (e, t) in edges.iter_mut().zip(trims) {
-        e.ta = t.0;
-        e.tb = t.1;
+        e.ta = t[0];
+        e.tb = t[1];
+        e.ma = t[2];
+        e.mb = t[3];
     }
     (nodes, edges)
 }

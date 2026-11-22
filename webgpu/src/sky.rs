@@ -16,6 +16,7 @@ use bevy::{
         Atmosphere, AtmosphereEnvironmentMapLight, CascadeShadowConfigBuilder, DirectionalLightShadowMap, GlobalAmbientLight, SunDisk,
     },
     pbr::{AtmosphereSettings, ContactShadows, ScreenSpaceAmbientOcclusion},
+    render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection},
     post_process::bloom::Bloom,
     curve::{FunctionCurve, Interval},
     prelude::*,
@@ -79,6 +80,17 @@ tune! {
     /// flat fill light, as a fraction of white after exposure, by day and added after dark
     ambient: 0.012,
     ambient_night: 0.045,
+    /// the colour of that fill by day: 0 the cool blue of the open sky, 1 the grey of a sky
+    /// with cloud in it and of light bounced off brick and paving (after dark it is always cool)
+    fill_grey: 1.0,
+    /// the camera's white balance by day (+ warmer: what is in shade is lit by the blue sky,
+    /// which a film camera's daylight balance leaves bluer than the eye sees it), and how much
+    /// colour the darker parts of the picture keep (1 = all; the sunlit parts always keep it)
+    wb: 0.04,
+    /// (the same, along the other axis: + greener, so that warming goes towards yellow along the
+    /// daylight line rather than towards magenta)
+    wb_g: 0.06,
+    shade_sat: 0.8,
     ssao: 1.0,
     taa: 1.0,
     /// car paint and glass: roughness, reflectance and clear coat
@@ -87,6 +99,8 @@ tune! {
     gloss_coat: 0.0,
     /// moonlight, lux (far more than the real thing: this is film night)
     moon: 6.0,
+    /// the stars and the moon's disc after dark (`stars.rs`; 0 = none)
+    stars: 1.0,
     /// the Blender-built models' normal and roughness/metallic maps (0 = colour only, as before
     /// there were any), their red channel bound as ambient occlusion, and a green flip of the
     /// normal maps (`nflip`: the shipped ones, `nflip_gen`: the generated ones), for checking
@@ -163,6 +177,8 @@ pub struct Sky {
     /// what the scene was last set up for, so assets are only touched when something changed
     applied: Option<(Tune, f32)>,
     mist_applied: (f32, f32),
+    /// the hour the colour grading was last set for
+    graded: f32,
 }
 
 #[derive(Component)]
@@ -232,7 +248,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
     let mist = mist_at(chore_core::app::DEFAULT_HOUR, &tune);
     let handle = mediums.add(medium(mist.0, tune.mist_h, mist.1, tune.fog_h));
     commands.spawn(Atmosphere { inner_radius: GROUND, outer_radius: GROUND + AIR, ..Atmosphere::earth(handle.clone()) });
-    commands.insert_resource(Sky { medium: handle, applied: None, mist_applied: mist });
+    commands.insert_resource(Sky { medium: handle, applied: None, mist_applied: mist, graded: -1.0 });
     commands.insert_resource(DirectionalLightShadowMap { size: 2048 });
     commands.insert_resource(ClearColor(Color::BLACK));
     commands.spawn((
@@ -315,6 +331,17 @@ pub fn apply(
         x.ev100 = ev;
         bloom.intensity = tune.bloom + 0.08 * dark;
         env.intensity = tune.env;
+        if tune_changed || (hour - sky.graded).abs() > 0.05 {
+            sky.graded = hour;
+            let day = 1.0 - dark;
+            let section = |k: f32| ColorGradingSection { saturation: 1.0 + (tune.shade_sat - 1.0) * k * day, ..default() };
+            commands.entity(e).insert(ColorGrading {
+                global: ColorGradingGlobal { temperature: tune.wb * day, tint: -tune.wb_g * day, ..default() },
+                shadows: section(1.0),
+                midtones: section(0.7),
+                highlights: section(0.0),
+            });
+        }
         if tune_changed && !fresh {
             let mut c = commands.entity(e);
             if tune.ssao > 0.5 { c.insert(ScreenSpaceAmbientOcclusion::default()); } else { c.remove::<ScreenSpaceAmbientOcclusion>(); }
@@ -322,7 +349,9 @@ pub fn apply(
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black
-    *ambient = GlobalAmbientLight { color: Color::srgb(0.62, 0.72, 1.0), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev), ..default() };
+    let grey = tune.fill_grey * (1.0 - dark);
+    let fill = Vec3::new(0.62, 0.72, 1.0).lerp(Vec3::new(1.0, 0.97, 0.92), grey);
+    *ambient = GlobalAmbientLight { color: Color::srgb(fill.x, fill.y, fill.z), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev), ..default() };
 
     let mist = mist_at(hour, tune);
     if (mist.0 - sky.mist_applied.0).abs() > mist.0 * 0.02 || (mist.1 - sky.mist_applied.1).abs() > mist.1 * 0.02 + 1e-7 || tune_changed {

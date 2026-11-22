@@ -1215,8 +1215,11 @@ const FAR_SINK: f32 = 1.6;
 #[derive(Default)]
 struct Far {
     tile: Option<(i32, i32)>,
-    /// Ground; buildings; distant trees and hedges; near trees and hedges.
-    nodes: [Option<H>; 4],
+    /// Ground; buildings; distant trees and hedges; near trees and hedges; after dark, the lit
+    /// windows, the distant lamps and the near lamps of cells that are not loaded.
+    nodes: [Option<H>; 7],
+    /// Are the night's specks shown?
+    lit: bool,
     cells: HashMap<(i32, i32), crate::town::FarCell>,
     /// Loaded cells changed since the near vegetation was last built.
     stale: bool,
@@ -1231,7 +1234,7 @@ fn far_ground(p: &mut Parts, ci: i32, cj: i32, _inner: usize) {
 impl Far {
     /// Brings the distant map up to date with where the player is and which cells are loaded.
     /// `moved`: cells were loaded or dropped this frame.
-    fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool) {
+    fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool, lamps_on: bool) {
         let pc = crate::world::cell_of(sim.player.x, sim.player.z);
         let tile = (pc.0.div_euclid(FAR_TILE), pc.1.div_euclid(FAR_TILE));
         let mid = (tile.0 * FAR_TILE + FAR_TILE / 2, tile.1 * FAR_TILE + FAR_TILE / 2);
@@ -1242,39 +1245,61 @@ impl Far {
             self.tile = Some(tile);
             self.cells.retain(|k, _| (k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE);
             let mut ground = Parts::default();
-            let (mut hard, mut soft) = (Geo::default(), Geo::default());
+            let (mut hard, mut soft, mut lit, mut lit_soft) = (Geo::default(), Geo::default(), Geo::default(), Geo::default());
             let id = Matrix4::identity();
             for cj in mid.1 - FAR_R..mid.1 + FAR_R {
                 for ci in mid.0 - FAR_R..mid.0 + FAR_R {
                     let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
                     far_ground(&mut ground, ci, cj, c.inner);
                     hard.append(&c.hard, &id);
+                    lit.append(&c.lit, &id);
                     if !near((ci, cj)) {
                         soft.append(&c.soft, &id);
+                        lit_soft.append(&c.lit_soft, &id);
                     }
                 }
             }
-            hard.uv_fix = None;
-            soft.uv_fix = None;
-            for (k, node) in [(0, parts_node(scene, mats, ground, false)), (1, mesh_node(scene, vec![(hard.build(), mats.solid.clone())], false)), (2, mesh_node(scene, vec![(soft.build(), mats.solid.clone())], false))] {
+            for g in [&mut hard, &mut soft, &mut lit, &mut lit_soft] {
+                g.uv_fix = None;
+            }
+            for (k, node) in [(0, parts_node(scene, mats, ground, false)), (1, mesh_node(scene, vec![(hard.build(), mats.solid.clone())], false)), (2, mesh_node(scene, vec![(soft.build(), mats.solid.clone())], false)), (4, mesh_node(scene, vec![(lit.build(), mats.lamp.clone())], false)), (5, mesh_node(scene, vec![(lit_soft.build(), mats.lamp.clone())], false))] {
                 if let Some(old) = self.nodes[k].replace(node) {
                     scene.remove(old);
+                }
+            }
+            for k in [4, 5] {
+                if let Some(h) = self.nodes[k] {
+                    scene.node(h).set_visibility(lamps_on);
                 }
             }
         }
         // trees and hedges close by: only where the real cell is not there to show its own
         if fresh || (self.stale && !moved) {
             self.stale = false;
-            let mut soft = Geo::default();
+            let (mut soft, mut lit_soft) = (Geo::default(), Geo::default());
             let id = Matrix4::identity();
-            for (k, c) in self.cells.iter().filter(|(k, _)| near(**k) && !sim.world.cells.contains_key(*k)) {
-                let _ = k;
+            for (_, c) in self.cells.iter().filter(|(k, _)| near(**k) && !sim.world.cells.contains_key(*k)) {
                 soft.append(&c.soft, &id);
+                lit_soft.append(&c.lit_soft, &id);
             }
             soft.uv_fix = None;
+            lit_soft.uv_fix = None;
             let node = (!soft.is_empty()).then(|| mesh_node(scene, vec![(soft.build(), mats.solid.clone())], false));
             if let Some(old) = std::mem::replace(&mut self.nodes[3], node) {
                 scene.remove(old);
+            }
+            let node = (!lit_soft.is_empty()).then(|| mesh_node(scene, vec![(lit_soft.build(), mats.lamp.clone())], false));
+            if let Some(h) = node {
+                scene.node(h).set_visibility(lamps_on);
+            }
+            if let Some(old) = std::mem::replace(&mut self.nodes[6], node) {
+                scene.remove(old);
+            }
+        }
+        if self.lit != lamps_on {
+            self.lit = lamps_on;
+            for h in [self.nodes[4], self.nodes[5], self.nodes[6]].into_iter().flatten() {
+                scene.node(h).set_visibility(lamps_on);
             }
         }
     }
@@ -2018,7 +2043,9 @@ impl Render {
         if let Some(sky) = self.sky {
             scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
         }
-        self.far.sync(scene, &self.mats, sim, moved);
+        // lamps are on from dusk to dawn, on a client that has a dusk
+        let lamps_on = self.time_of_day && !(5.2..20.2).contains(&self.hour);
+        self.far.sync(scene, &self.mats, sim, moved, lamps_on);
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
         self.extra.sync(scene, &self.mats, sim);
 
@@ -2029,8 +2056,6 @@ impl Render {
         // the car the player is sat in: its place, attitude, kind and steering
         let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
         let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
-        // lamps are on from dusk to dawn, on a client that has a dusk
-        let lamps_on = self.time_of_day && !(5.2..20.2).contains(&self.hour);
         // doors that somebody is using: the player's, and a passenger's
         let board = sim.board_view();
         let rider = sim.rider_view();

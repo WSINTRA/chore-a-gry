@@ -111,25 +111,25 @@ fn graph_the_bypass_goes_over_langrigg_road_on_a_bridge() {
     assert!(g.decks.iter().any(|d| n.layout.rail.iter().any(|r| r.pts.iter().any(|q| dist(*q, d.at) < 6.0))));
 }
 
-/// `cargo test -p chore_core --release estate_density -- --ignored --nocapture`: houses to the
-/// hectare in each district of houses, and how deep their plots are.
+/// Houses to the hectare in each district of houses, how deep their plots are and how much of
+/// the frontage is built on (`cargo test -p chore_core --release estate_density -- --nocapture`
+/// prints the table). The area is the district's own land: its outline less the open spaces and
+/// the sites of named places inside it (a school and its field are not housing land), roads
+/// included. A council estate between the wars was built at about 30 to the hectare; ours must
+/// reach 24.
 #[test]
-#[ignore]
 fn estate_density() {
-    use super::layout::PlotKind;
+    use super::layout::{Land, Pattern, PlotKind};
     let n = net();
+    let mut thin = String::new();
     for (di, d) in n.layout.districts.iter().enumerate() {
         let (mut houses, mut plots, mut depth) = (0usize, 0usize, 0.0f32);
         for p in n.plots.iter().filter(|p| p.district as usize == di) {
             let h = match p.kind {
                 PlotKind::Semi => 2,
-                PlotKind::Detached | PlotKind::Cottage => 1,
-                PlotKind::Terrace => 1,
-                PlotKind::Flats => 0,
-                _ => {
-                    let k = format!("{:?}", p.kind);
-                    if k == "Row" { 4 } else { 0 }
-                }
+                PlotKind::Row => (p.w / 6.0).round() as usize,
+                PlotKind::Detached | PlotKind::Cottage | PlotKind::Terrace => 1,
+                _ => 0,
             };
             if h > 0 {
                 houses += h;
@@ -137,7 +137,39 @@ fn estate_density() {
                 depth += p.d;
             }
         }
-        let ha = poly_area(&d.poly).abs() / 10_000.0;
-        println!("{:24} {:9?} {:6.1} ha {:5} houses {:5.1} to the hectare, plots {:4.1} m deep", d.name, d.pattern, ha, houses, houses as f32 / ha, depth / plots.max(1) as f32);
+        let gross = poly_area(&d.poly).abs() / 10_000.0;
+        // the district's own land, on a 4 m lattice
+        let mut cells = 0usize;
+        let (mut x, step) = (d.bb.0, 4.0f32);
+        while x < d.bb.2 {
+            let mut z = d.bb.1;
+            while z < d.bb.3 {
+                let p = [x + 2.0, z + 2.0];
+                if n.layout.land(p) == Land::District(di as u16) && !n.layout.places.iter().any(|pl| pl.half > 0.0 && poly_contains(&layout::site_corners(pl), p)) {
+                    cells += 1;
+                }
+                z += step;
+            }
+            x += step;
+        }
+        let ha = cells as f32 * step * step / 10_000.0;
+        // how much road the district has, and how much of its two frontages is built on
+        let (mut road, mut front) = (0.0f32, 0.0f32);
+        for e in n.edges.iter().filter(|e| !matches!(e.class, Class::Alley | Class::Path | Class::Track | Class::Dual)) {
+            for w in e.pts.windows(2) {
+                if d.contains(lerp(w[0], w[1], 0.5)) {
+                    road += dist(w[0], w[1]);
+                }
+            }
+        }
+        for p in n.plots.iter().filter(|p| p.district as usize == di) {
+            front += p.w;
+        }
+        let per = houses as f32 / ha.max(0.01);
+        println!("{:24} {:9?} {:5.1} ha ({:5.1} gross) {:5} houses {:5.1} to the hectare ({:4.1} gross), plots {:4.1} m deep; {:5.0} m of road ({:3.0} m/ha), {:2.0}% of its frontage built on", d.name, d.pattern, ha, gross, houses, per, houses as f32 / gross, depth / plots.max(1) as f32, road, road / ha.max(0.01), 100.0 * front / (2.0 * road).max(1.0));
+        if matches!(d.pattern, Pattern::Estate | Pattern::Avenues) && per < 24.0 {
+            thin += &format!("{} ({:?}, {:.1} ha) has {:.1} houses to the hectare; ", d.name, d.pattern, ha, per);
+        }
     }
+    assert!(thin.is_empty(), "council estates under 24 houses to the hectare: {thin}");
 }

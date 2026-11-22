@@ -127,6 +127,114 @@ fn ground_tex(n: &Net, p: P) -> usize {
     }
 }
 
+/// What covers the ground at a point of a built tile: `ground_tex`, but the banks of a road out
+/// in the country are grass whatever grows in the field beside it. That is the verge beyond the
+/// ribbon the road draws, and the whole of an embankment where the road has been lifted to a
+/// bridge (which used to carry the field's crop rows up its sides).
+fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
+    let t = ground_tex(n, p);
+    if !matches!(t, T_CROP | T_FIELD | T_MOOR) {
+        return t;
+    }
+    let Some(h) = n.nearest_where(p[0], p[1], 34.0, |_, e| !matches!(e.class, Class::Track | Class::Path | Class::Alley)) else { return t };
+    let c = n.edges[h.edge as usize].class;
+    let beyond = h.d - c.corridor();
+    // how far the road stands above the land it crosses here
+    let lifted = gr.profile(n, h.edge, h.s) - ground::base(p[0], p[1]);
+    let reach = if lifted > 1.2 { 13.0 + lifted * 1.2 } else { 2.6 };
+    if beyond < reach { T_GRASS } else { t }
+}
+
+/// One square of the ground whose corners are covered with different things (`kq`, in the order
+/// of the corners `v`): halved `depth` times, and then each small square is cut along the line
+/// where the cover changes, found by bisection along its sides. Every new corner lies on the
+/// square's own surface (heights and normals are interpolated across it as `ground::height`
+/// does), so nothing opens up between it and its neighbours.
+fn mixed_ground(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], nq: [V3; 4], kq: [usize; 4], depth: u32) {
+    // v is (x0, z1), (x1, z1), (x1, z0), (x0, z0): a point at (a, b), each 0..1 from v[3]
+    let at = |a: f32, b: f32| -> (V3, V3) {
+        let lerp3 = |q: &[V3; 4]| (q[3] * (1.0 - a) + q[2] * a) * (1.0 - b) + (q[0] * (1.0 - a) + q[1] * a) * b;
+        (lerp3(&v), lerp3(&nq).normalize())
+    };
+    let pos = |a: f32, b: f32| -> P {
+        let q = at(a, b).0;
+        [q.x, q.z]
+    };
+    let cells = 1usize << depth;
+    let step = 1.0 / cells as f32;
+    // the cover at every corner of the small squares (the outer four are known)
+    let m = cells + 1;
+    let mut k = vec![0usize; m * m];
+    for j in 0..m {
+        for i in 0..m {
+            k[j * m + i] = match (i, j) {
+                (0, 0) => kq[3],
+                (i, 0) if i == cells => kq[2],
+                (0, j) if j == cells => kq[0],
+                (i, j) if i == cells && j == cells => kq[1],
+                _ => cover(pos(i as f32 * step, j as f32 * step)),
+            };
+        }
+    }
+    let emit = |p: &mut Parts, t: usize, poly: &[(f32, f32)]| {
+        let (tu, tv) = tile_m(t);
+        let pts: Vec<(V3, V3)> = poly.iter().map(|q| at(q.0, q.1)).collect();
+        let g = p.tex(t);
+        for i in 1..pts.len() - 1 {
+            let (a, b, c) = (pts[0], pts[i], pts[i + 1]);
+            g.quad_n([a.0, b.0, c.0, c.0], [a.0, b.0, c.0, c.0].map(|q| (q.x / tu, q.z / tv)), [a.1, b.1, c.1, c.1]);
+        }
+    };
+    for j in 0..cells {
+        for i in 0..cells {
+            // corners in the same turn as `v`: (i, j+1), (i+1, j+1), (i+1, j), (i, j)
+            let cs = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)];
+            let ab = cs.map(|c| (c.0 as f32 * step, c.1 as f32 * step));
+            let ks = cs.map(|c| k[c.1 * m + c.0]);
+            if ks.iter().all(|q| *q == ks[0]) {
+                emit(p, ks[0], &ab);
+                continue;
+            }
+            let mut kinds: Vec<usize> = ks.to_vec();
+            kinds.sort_unstable();
+            kinds.dedup();
+            let changes = (0..4).filter(|e| ks[*e] != ks[(*e + 1) % 4]).count();
+            if kinds.len() != 2 || changes != 2 {
+                // three kinds meet here, or two cross: four small squares by their middles
+                for (da, db) in [(0.0, 0.0), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)] {
+                    let (a0, b0) = ((i as f32 + da) * step, (j as f32 + db) * step);
+                    let h = step * 0.5;
+                    emit(p, cover(pos(a0 + h * 0.5, b0 + h * 0.5)), &[(a0, b0 + h), (a0 + h, b0 + h), (a0 + h, b0), (a0, b0)]);
+                }
+                continue;
+            }
+            // round the square: each corner, and on each side where the cover changes the point
+            // at which it does
+            let mut ring: Vec<((f32, f32), Option<usize>)> = vec![];
+            for e in 0..4 {
+                let (p0, p1, k0, k1) = (ab[e], ab[(e + 1) % 4], ks[e], ks[(e + 1) % 4]);
+                ring.push((p0, Some(k0)));
+                if k0 != k1 {
+                    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+                    for _ in 0..6 {
+                        let mid = (lo + hi) * 0.5;
+                        let q = (p0.0 + (p1.0 - p0.0) * mid, p0.1 + (p1.1 - p0.1) * mid);
+                        if cover(pos(q.0, q.1)) == k0 { lo = mid } else { hi = mid }
+                    }
+                    let t = (lo + hi) * 0.5;
+                    ring.push(((p0.0 + (p1.0 - p0.0) * t, p0.1 + (p1.1 - p0.1) * t), None));
+                }
+            }
+            for kind in kinds {
+                let poly: Vec<(f32, f32)> = ring.iter().filter(|r| r.1.map_or(true, |q| q == kind)).map(|r| r.0).collect();
+                if poly.len() >= 3 {
+                    emit(p, kind, &poly);
+                }
+            }
+        }
+    }
+}
+
 /// Points scattered evenly over the tile, the same whichever tile asks: one in each square of
 /// a lattice of `sp` metres, with a hash to decide what stands there.
 fn scatter(x0: f32, z0: f32, sp: f32, salt: u32, mut f: impl FnMut(P, u32)) {
@@ -386,7 +494,9 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         if nd.kind != NodeKind::Roundabout && c.rank() <= best {
             continue;
         }
-        let s = if at_b { ed.len - ed.tb - 0.6 } else { ed.ta + 0.6 };
+        // across the mouth: a little back from the kerb line of the road it meets (the kerbs
+        // curve away either side of it; at a roundabout it is where the lane ends)
+        let s = if nd.kind == NodeKind::Roundabout { if at_b { ed.len - ed.tb - 0.6 } else { ed.ta + 0.6 } } else if at_b { ed.len - ed.mb - 0.9 } else { ed.ma + 0.9 };
         let (sa, sb) = (sec_at(s - 0.12), sec_at(s + 0.12));
         if !inside(x0, z0, sa.p) {
             continue;
@@ -447,6 +557,18 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     }
     if !town_class && c != Class::A {
         return;
+    }
+    // the illuminations along the Front: a post every 24 m on the sea side and a line of
+    // coloured bulbs sagging between them (they glow a little by day, as the lamps do)
+    if n.name(e) == "The Front" {
+        for q in front_posts(n, e, x0, z0) {
+            let y = ground_y(q[0], q[1]);
+            g.p.col(0x2e4a3a).prism(&tr(q[0], y, q[1]), 0.08, 0.06, 6.9, 6, false);
+        }
+        for (q, y, hex) in front_bulbs(n, e, x0, z0) {
+            g.p.col(0x202020).cuboid(v3(q[0], y + 0.2, q[1]), v3(0.03, 0.3, 0.03));
+            g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.15, 0.2, 0.15));
+        }
     }
     // lamps, parked cars and bins: one place every few metres along, decided by hash
     let mut k = 0;
@@ -539,7 +661,57 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                     g.patch(T_PAVE, [ring(r, k, steps), ring(r + 2.4, k, steps), ring(r + 2.4, k + 1, steps), ring(r, k + 1, steps)], y + PAVE_Y + SKIN);
                 }
             }
-            // chevron board in the middle of the island would go here; a lamp does for now
+            // paint: a white line round the island's kerb, and a broken one round the outside
+            // of the ring across each mouth (it carries on between them as the kerb)
+            let l = g.lift;
+            let paint = |g: &mut Gen, r0: f32, r1: f32, k: usize, steps: usize| {
+                let q = [ring(r0, k, steps), ring(r1, k, steps), ring(r1, k + 1, steps), ring(r0, k + 1, steps)];
+                let v = [q[3], q[2], q[1], q[0]].map(|p| v3(p[0], y + PAINT - l, p[1]));
+                g.p.col(WHITE).quad_n(v, [(0.0, 0.0); 4], [Vector3::y(); 4]);
+            };
+            let fine = 56;
+            for k in 0..fine {
+                paint(g, ri + 0.3, ri + 0.45, k, fine);
+                let mid = ring(nd.r - 0.2, 2 * k + 1, fine * 2);
+                let at_mouth = arms.iter().any(|(p, _, cl)| dist(*p, mid) < cl.half() + 1.0);
+                if at_mouth && k % 2 == 0 {
+                    paint(g, nd.r - 0.35, nd.r - 0.15, k, fine);
+                }
+            }
+            // on the island, facing each road in: a board of white chevrons on black, pointing
+            // the way the traffic goes round, and a lamp in the middle
+            if ri > 4.0 {
+                for (p, d, cl) in &arms {
+                    if !cl.traffic() {
+                        continue;
+                    }
+                    let u = unit(sub(*p, c));
+                    let _ = d;
+                    // to the left of a driver coming in
+                    let t = [-u[1], u[0]];
+                    let bc = add(c, mul(u, ri - 1.3));
+                    let at = |a: f32, h: f32, o: f32| v3(bc[0] + t[0] * a + u[0] * o, y + 0.2 + h - l, bc[1] + t[1] * a + u[1] * o);
+                    let nrm = v3(u[0], 0.0, u[1]);
+                    let (w, lo, hi) = (1.9, 0.75, 1.65);
+                    g.p.col(0x17181b).quad_n([at(w, lo, 0.0), at(-w, lo, 0.0), at(-w, hi, 0.0), at(w, hi, 0.0)], [(0.0, 0.0); 4], [nrm; 4]);
+                    g.p.col(0x4a4f53).quad_n([at(-w, lo, -0.04), at(w, lo, -0.04), at(w, hi, -0.04), at(-w, hi, -0.04)], [(0.0, 0.0); 4], [-nrm; 4]);
+                    for post in [-w + 0.3, w - 0.3] {
+                        let q = at(post, 0.0, -0.06);
+                        g.p.col(0x4a4f53).cuboid(v3(q.x, q.y + lo * 0.5 - 0.1, q.z), v3(0.08, lo + 0.2, 0.08));
+                    }
+                    let mid = (lo + hi) * 0.5;
+                    for k in 0..4 {
+                        let a0 = -w + 0.35 + k as f32 * 0.9;
+                        for sgn in [-1.0f32, 1.0] {
+                            // one arm of a chevron: from the outside edge in to its point
+                            let (y0, y1) = (mid + sgn * 0.36, mid);
+                            let q = [at(a0, y0, 0.02), at(a0 + 0.3, y0, 0.02), at(a0 + 0.66, y1, 0.02), at(a0 + 0.36, y1, 0.02)];
+                            g.p.col(0xe8e8e2).quad_n(q, [(0.0, 0.0); 4], [nrm; 4]);
+                            g.p.col(0xe8e8e2).quad_n([q[3], q[2], q[1], q[0]], [(0.0, 0.0); 4], [nrm; 4]);
+                        }
+                    }
+                }
+            }
             g.lamp(c[0], c[1]);
         }
         NodeKind::Head => {
@@ -562,27 +734,62 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             if arms.len() < 3 {
                 return;
             }
-            // clockwise round the junction: each arm's left kerb, then its right
+            // The kerb between each arm and the next is a curve: the two kerb lines run on from
+            // the arms' ends to the corner where they would meet, and the curve leaves each at
+            // the same distance from that corner (so its radius is what the arms were cut back
+            // by: `Class::kerb_radius`). Where the lines do not meet (arms that run on into each
+            // other) it is the straight line between the ends. Always the same number of points.
+            const ARC: usize = 7;
+            let fillet = |pa: P, da: P, pb: P, db: P| -> Vec<P> {
+                let den = roads::cross(da, db);
+                if den.abs() > 0.2 {
+                    let (t, u) = (roads::cross(sub(pb, pa), db) / den, roads::cross(sub(pb, pa), da) / den);
+                    if t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0 {
+                        let x = add(pa, mul(da, t));
+                        let len = (-t).min(-u);
+                        let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
+                        let mut v = vec![pa];
+                        for k in 0..=ARC {
+                            let s = k as f32 / ARC as f32;
+                            v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
+                        }
+                        v.push(pb);
+                        return v;
+                    }
+                }
+                (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect()
+            };
+            // clockwise round the junction: each arm's left kerb, its right, and the curve on to
+            // the next arm's left
             let mut rim: Vec<P> = vec![];
-            for (p, d, cl) in &arms {
-                let l = left(*d);
-                rim.push(add(*p, mul(l, cl.half())));
-                rim.push(add(*p, mul(l, -cl.half())));
-            }
-            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            let mut corners: Vec<(Vec<P>, Vec<P>, bool)> = vec![];
             for k in 0..arms.len() {
                 let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
-                let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
-                if (wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)) {
-                    continue;
-                }
                 let (la, lb) = (left(da), left(db));
                 let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
+                let kerb = fillet(ka, da, kb, db);
+                rim.push(add(pa, mul(la, ca.half())));
+                rim.extend(kerb.iter().copied());
+                let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
+                let paved = !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)));
                 let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
-                g.patch(T_PAVE, [ka, ba, bb, kb], y + PAVE_Y + SKIN);
+                corners.push((kerb, fillet(ba, da, bb, db), paved));
+            }
+            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            for (kerb, back, paved) in &corners {
+                if !*paved {
+                    continue;
+                }
                 let l = g.lift;
-                let q = [v3(ka[0], y - l, ka[1]), v3(kb[0], y - l, kb[1]), v3(kb[0], y + PAVE_Y + SKIN - l, kb[1]), v3(ka[0], y + PAVE_Y + SKIN - l, ka[1])];
-                g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                for i in 0..kerb.len() - 1 {
+                    let (ka, kb) = (kerb[i], kerb[i + 1]);
+                    if dist(ka, kb) < 0.02 {
+                        continue;
+                    }
+                    g.patch(T_PAVE, [ka, back[i], back[i + 1], kb], y + PAVE_Y + SKIN);
+                    let q = [v3(ka[0], y - l, ka[1]), v3(kb[0], y - l, kb[1]), v3(kb[0], y + PAVE_Y + SKIN - l, kb[1]), v3(ka[0], y + PAVE_Y + SKIN - l, ka[1])];
+                    g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                }
             }
             match nd.kind {
                 NodeKind::Mini => {
@@ -728,19 +935,36 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
         PlotKind::Terrace | PlotKind::Cottage => g.terrace_row(&frame(0.0), 1, 6.0),
         PlotKind::Semi | PlotKind::Detached | PlotKind::Row => {
             let f = frame(5.3);
-            let houses = if p.kind == PlotKind::Row { 4 } else { 2 };
+            let houses = if p.kind == PlotKind::Row { (p.w / 6.0).round() as usize } else { 2 };
             g.council_block(&f, 0.0, p.d - 5.3 - 7.5 - 0.6, houses);
             // a drive beside it, and as often as not a car on it
             if p.kind == PlotKind::Semi {
-                g.top(&f, T_CONCRETE, 12.15, -5.3, 14.45, 7.4, 0.13);
+                g.top(&f, T_CONCRETE, 12.1, -5.3, 14.2, 7.4, 0.13);
                 if g.rng.chance(0.3) {
-                    let (px, pz) = f.p(13.3, 2.0);
+                    let (px, pz) = f.p(13.15, 2.0);
                     g.c.parked.push((px, pz, f.heading()));
                 }
             }
         }
         PlotKind::Garages => g.garages(&frame(0.5), 6),
-        PlotKind::Shop => g.parade(&frame(0.0), 1, 1 + (he % 2) as usize, None),
+        PlotKind::Shop => {
+            // in the town centre two or three floors of flats over the shop, elsewhere one or
+            // two; behind it a yard walled in brick with a coal house at the bottom
+            let centre = n.layout.districts.get(p.district as usize).is_some_and(|d| d.pattern == Pattern::Centre);
+            let uppers = if centre { 2 + (hash(i as i32, 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
+            let f = frame(0.0);
+            g.parade(&f, 1, uppers, None);
+            if p.d > 13.0 {
+                g.top(&f, T_CONCRETE, 0.0, 10.0, 6.0, p.d - 0.2, 0.12);
+                g.boundary(&f, 6, 0.0, 10.0, 0.0, p.d - 0.2, true);
+                g.boundary(&f, 6, 0.0, p.d - 0.2, 6.0, p.d - 0.2, true);
+                let b = g.level(&f, 3.6, p.d - 2.6, 5.8, p.d - 0.4);
+                g.lifted(b, |g| {
+                    g.boxw(&f, T_BRICK, 3.6, p.d - 2.6, 5.8, p.d - 0.4, 0.0, 2.1);
+                    g.slab(&f, T_FELT, 3.5, p.d - 2.7, 5.9, p.d - 0.3, 2.1);
+                });
+            }
+        }
         PlotKind::Guest => {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
@@ -1124,27 +1348,35 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         let (i, j) = (i as isize, j as isize);
         v3(-(at(i + 1, j) - at(i - 1, j)) / (2.0 * ground::STEP), 1.0, -(at(i, j + 1) - at(i, j - 1)) / (2.0 * ground::STEP)).normalize()
     };
-    let mut wet = false;
+    // what covers the ground at each lattice point; a square whose corners agree is one quad, one
+    // whose corners differ is cut along the true line between the two kinds (`mixed_ground`), so
+    // that the edge of a field, a district or the sands is the line it was drawn as and not
+    // a staircase of four-metre squares
+    let kinds: Vec<usize> = (0..(Q + 1) * (Q + 1)).map(|k| ground_cover(n, gr, [x0 + (k % (Q + 1)) as f32 * ground::STEP, z0 + (k / (Q + 1)) as f32 * ground::STEP])).collect();
+    let k_at = |i: usize, j: usize| kinds[j * (Q + 1) + i];
     for j in 0..Q {
         for i in 0..Q {
             let c = [x0 + (i as f32 + 0.5) * ground::STEP, z0 + (j as f32 + 0.5) * ground::STEP];
-            let t = ground_tex(n, c);
-            let (tu, tv) = tile_m(t);
             let q = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)];
             let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, h_at(k.0, k.1), z0 + k.1 as f32 * ground::STEP));
-            g.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), q.map(|k| nm(k.0, k.1)));
+            let nq = q.map(|k| nm(k.0, k.1));
+            let kq = q.map(|k| k_at(k.0, k.1));
+            if kq.iter().all(|k| *k == kq[0]) {
+                let (tu, tv) = tile_m(kq[0]);
+                g.p.tex(kq[0]).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), nq);
+            } else {
+                mixed_ground(&mut g.p, &|p| ground_cover(n, gr, p), v, nq, kq, 2);
+            }
             if let Some(wy) = ground::water_y(c[0], c[1]) {
                 // the sea itself is the renderer's; becks and the harbour are ours
                 if c[0] < n.layout.shore(c[1]) {
                     let (wu, wv) = tile_m(T_WATER);
                     let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, wy, z0 + k.1 as f32 * ground::STEP));
                     g.p.tex(T_WATER).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
-                    wet = true;
                 }
             }
         }
     }
-    let _ = wet;
     // roads, junctions, railway
     for e in n.edges_in(x0 - 14.0, z0 - 14.0, x0 + CELL + 14.0, z0 + CELL + 14.0) {
         edge_surface(&mut g, n, gr, e, x0, z0);
@@ -1310,27 +1542,71 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
     }
 }
 
-/// The far map's stand-in for a landmark: the cooling towers and the gas holder as drums, a little
-/// lower and smaller than the real thing, so that it does not pop in at 320 m.
-fn place_far(g: &mut crate::meshgen::Geo, pl: &roads::layout::Place) {
-    // (only the tall works show far enough off to need one: the low buildings of the other places
-    // are lost among the houses' stand-ins at that distance, and a box that does not sit exactly
-    // inside its building shows through it close to)
+/// A speck of light for the far map's night: a small box at a point, `w` wide.
+fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
+    far::col(g, hex).cuboid(c, v3(w, w, w));
+}
+
+/// A box in a site's frame from (x0, z0) to (x1, z1), `h` high, set on the ground at its middle
+/// and a little inside the real thing.
+fn site_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32, f32), h: f32, hex: u32) {
+    let (mx, mz) = f.p((x0 + x1) * 0.5, (z0 + z1) * 0.5);
+    let gy = ground_y(mx, mz);
+    g.uv_fix = Some(pal_uv(hex));
+    g.cuboid_m(&f.mat((x0 + x1) * 0.5, gy + h * 0.5 - 0.6, (z0 + z1) * 0.5), v3((x1 - x0 - 1.2).max(0.4), h, (z1 - z0 - 1.2).max(0.4)), (1.0, 1.0, 1.0));
+}
+
+/// The far map's stand-in for a landmark. The cooling towers and the gas holder are drums a
+/// little lower and smaller than the real thing (`hard`: they show from kilometres off); the
+/// lower buildings are boxes that are drawn only where the real tile is not (`soft`), so that
+/// they are there from a distance and never show through the real thing close to. After dark the
+/// stack and the towers carry red warning lights (`lit`).
+fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
+    let f = F::facing(pl.x, pl.z, pl.face);
+    const STONE: u32 = 0x8a857a;
+    const BRICK: u32 = 0x8a5a48;
+    const SLATE: u32 = 0x4a4e55;
     match pl.kind.as_str() {
         "power" => {
             for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
-                far::col(g, 0xb8b4aa).prism(&tr(x, ground_y(x, z), z), 9.0, 7.0, 34.0, 10, false);
+                let gy = ground_y(x, z);
+                far::col(&mut out.hard, 0xb8b4aa).prism(&tr(x, gy, z), 9.0, 7.0, 34.0, 10, false);
+                for a in [0.0f32, 2.1, 4.2] {
+                    speck(&mut out.lit, 0xff2a10, v3(x + 11.2 * a.cos(), gy + 38.3, z + 11.2 * a.sin()), 0.7);
+                }
+            }
+            let (x, z) = (pl.x + 18.0, pl.z + 16.0);
+            let gy = ground_y(x, z);
+            for y in [30.0, 55.4] {
+                speck(&mut out.lit, 0xff2a10, v3(x, gy + y, z), if y > 50.0 { 1.2 } else { 0.9 });
             }
         }
         "gasworks" => {
             let (x, z) = (pl.x - 6.0, pl.z - 4.0);
-            far::col(g, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
+            far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
         }
+        "church" => {
+            site_box(&mut out.soft, &f, (-8.0, -2.0, 16.0, 10.0), 11.0, STONE);
+            site_box(&mut out.soft, &f, (16.0, 0.5, 22.0, 7.5), 8.0, STONE);
+            site_box(&mut out.soft, &f, (-14.0, 1.0, -8.0, 7.0), 19.0, STONE);
+        }
+        "market" => {
+            site_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, BRICK);
+            site_box(&mut out.soft, &f, (-31.0, -24.0, -21.0, 18.0), 9.6, BRICK);
+        }
+        "postoffice" | "chippy" => {
+            site_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, BRICK);
+            site_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, BRICK);
+        }
+        "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
+        "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
+        "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
         _ => {}
     }
 }
 
-/// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs.
+/// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs,
+/// and after dark its lit windows and street lamps as specks.
 pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     let n = roads::net();
     let (x0, z0) = (road_x(ci), road_z(cj));
@@ -1342,14 +1618,14 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         let (w, d, back, h, wall, roof) = match p.kind {
             PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55),
             PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
-            PlotKind::Row => (24.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
+            PlotKind::Row => (p.w, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
             PlotKind::Garages => (18.0, 6.0, 8.5, 2.4, 0x8a5a48, 0x3a3a3a),
             PlotKind::Shop => (6.0, 10.0, 0.0, 6.6, 0x8a5a48, 0x55524c),
             PlotKind::Guest => (6.0, 10.0, 0.0, 8.4, 0xb8a090, 0x4a4e55),
             PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),
             PlotKind::Flats => (24.0, 18.0, 8.0, 30.0, 0x9a9890, 0x55524c),
             PlotKind::Place => {
-                place_far(&mut out.hard, &n.layout.places[p.place as usize]);
+                place_far(&mut out, &n.layout.places[p.place as usize]);
                 continue;
             }
         };
@@ -1361,6 +1637,69 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         g.cuboid_m(&f.mat(w * 0.5, gy + h * 0.5 - 0.5, d * 0.5), v3(w - 1.0, h, d - 1.0), (1.0, 1.0, 1.0));
         g.uv_fix = Some(pal_uv(roof));
         g.cuboid_m(&f.mat(w * 0.5, gy + h + 0.4, d * 0.5), v3(w - 0.6, 1.6, d * 0.55), (1.0, 1.0, 1.0));
+        // lit windows, on the front of the box (which is half a metre behind the real front, so
+        // the specks are inside the real house once it is there): one in three or so, by hash;
+        // a shop's whole window, the works' floodlights over their doors
+        let (per, rows, glow): (f32, &[f32], u32) = match p.kind {
+            PlotKind::Terrace | PlotKind::Cottage | PlotKind::Guest => (4.8, &[1.6, 4.3], 0x7a6040),
+            PlotKind::Semi | PlotKind::Detached | PlotKind::Row => (6.0, &[1.5, 4.1], 0x7a6040),
+            PlotKind::Shop => (6.0, &[1.6], 0x8a7a5a),
+            PlotKind::Flats => (4.0, &[4.5, 9.0, 13.5, 18.0, 22.5, 27.0], 0x6a6050),
+            PlotKind::Shed => (12.0, &[6.4], 0xc08040),
+            _ => (0.0, &[], 0),
+        };
+        if per > 0.0 {
+            let k = ((w / per).round() as usize).max(1);
+            for (r, y) in rows.iter().enumerate() {
+                for b in 0..k {
+                    let hsh = hash(i as i32, (r * 16 + b) as i32, 611);
+                    if hsh % 100 >= if p.kind == PlotKind::Shed { 90 } else { 38 } {
+                        continue;
+                    }
+                    let x = (b as f32 + 0.5) * per;
+                    let tint = if hsh % 7 == 0 { 0x4a5a7a } else { glow };
+                    let m = f.mat(x, gy + y - 0.5, 0.48);
+                    let ww = if p.kind == PlotKind::Shop { 2.6 } else { 0.9 };
+                    out.lit.uv_fix = Some(pal_uv(tint));
+                    out.lit.cuboid_m(&m, v3(ww, 0.8, 0.05), (1.0, 1.0, 1.0));
+                }
+            }
+        }
+    }
+    // the street lamps, where the tile puts them (`edge_surface`: every fifth place of six metres
+    // along a town road, sides in turn), and coloured bulbs strung along the Front
+    for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
+        let ed = &n.edges[e as usize];
+        let c = ed.class;
+        let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace | Class::Dual);
+        if !town_class && c != Class::A {
+            continue;
+        }
+        let (half, verge) = (c.half(), c.verge());
+        let (mut k, mut s) = (0, ed.ta + 5.0);
+        while s < ed.len - ed.tb - 5.0 {
+            let (p, d) = ed.at(s);
+            k += 1;
+            s += 6.0;
+            if !inside(x0, z0, p) || k % 5 != 0 || !(in_town(n, p) || c == Class::Dual) {
+                continue;
+            }
+            let side = if (k / 5) % 2 == 0 { 1.0 } else { -1.0 };
+            let o = if c == Class::Dual { half + 1.2 } else { half + verge + 0.5 };
+            let q = add(p, mul(left(d), side * o));
+            let gy = ground_y(q[0], q[1]);
+            speck(&mut out.lit_soft, 0xffb45a, v3(q[0], gy + 7.93, q[1]), 1.1);
+            // and the pool of sodium light it throws on the road (seen from afar, the streets
+            // are lines of orange)
+            let r = 6.5;
+            out.lit_soft.uv_fix = Some(pal_uv(0x3a1c06));
+            out.lit_soft.quad_n([v3(p[0] - r, gy + 0.05, p[1] + r), v3(p[0] + r, gy + 0.05, p[1] + r), v3(p[0] + r, gy + 0.05, p[1] - r), v3(p[0] - r, gy + 0.05, p[1] - r)], [(0.0, 0.0); 4], [Vector3::y(); 4]);
+        }
+        if n.name(e) == "The Front" {
+            for (q, y, hex) in front_bulbs(n, e, x0, z0) {
+                speck(&mut out.lit_soft, hex, v3(q[0], y, q[1]), 0.4);
+            }
+        }
     }
     // woods
     let lay = &n.layout;
@@ -1373,6 +1712,56 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             far::blob(&mut out.soft, p[0], p[1], 10.0 + (h % 5) as f32, land == Land::Pines, h % 3);
         }
     });
+    out
+}
+
+/// The illuminations along the Front: coloured bulbs on a line strung from post to post on the
+/// sea side, sagging between them. Each is (where, its height, its colour); the posts are every
+/// 24 m, the bulbs a metre and a half apart. The same for the real tile and the far map.
+fn front_bulbs(n: &Net, e: u32, x0: f32, z0: f32) -> Vec<(P, f32, u32)> {
+    const COLS: [u32; 5] = [0xff3020, 0x30ff40, 0x3060ff, 0xffd020, 0xff40c0];
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let o = c.half() + c.verge() + c.pavement() - 0.4;
+    let mut out = vec![];
+    let (s0, s1) = (ed.ta + 2.0, ed.len - ed.tb - 2.0);
+    let mut s = s0;
+    let mut k = 0usize;
+    while s < s1 {
+        let (p, d) = ed.at(s);
+        let l = left(d);
+        // the sea is east: the side whose normal points that way
+        let side = if l[0] > 0.0 { 1.0 } else { -1.0 };
+        let q = add(p, mul(l, side * o));
+        let t = ((s - s0) % 24.0) / 24.0;
+        let sag = 1.4 * 4.0 * t * (1.0 - t);
+        if inside(x0, z0, q) {
+            out.push((q, ground_y(q[0], q[1]) + 6.6 - sag, COLS[k % 5]));
+        }
+        s += 1.5;
+        k += 1;
+    }
+    out
+}
+
+/// The posts of the illuminations along the Front (every 24 m on the sea side), for the tile.
+fn front_posts(n: &Net, e: u32, x0: f32, z0: f32) -> Vec<P> {
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let o = c.half() + c.verge() + c.pavement() - 0.4;
+    let (s0, s1) = (ed.ta + 2.0, ed.len - ed.tb - 2.0);
+    let mut out = vec![];
+    let mut s = s0;
+    while s < s1 {
+        let (p, d) = ed.at(s);
+        let l = left(d);
+        let side = if l[0] > 0.0 { 1.0 } else { -1.0 };
+        let q = add(p, mul(l, side * o));
+        if inside(x0, z0, q) {
+            out.push(q);
+        }
+        s += 24.0;
+    }
     out
 }
 

@@ -11,8 +11,17 @@ use crate::meshgen::Geo;
 pub struct FarCell {
     /// Buildings and structures (palette colours). Safe to draw under the real cell.
     pub hard: Geo,
-    /// Trees, woods, hedges and walls. Only for cells that are not loaded.
+    /// Trees, woods, hedges and walls, and the low landmarks (whose boxes cannot be made to sit
+    /// inside the real buildings). Only for cells that are not loaded.
     pub soft: Geo,
+    /// What is lit after dark, as specks in palette colours drawn with the street lamps'
+    /// material and shown only after dark: windows on the fronts of the houses' boxes and the
+    /// warning lights on the stacks (safe to draw over the real cell: a window is inside the
+    /// real house)...
+    pub lit: Geo,
+    /// ... and the street lamps and the illuminations along the Front (only where the real cell,
+    /// which has its own, is not loaded).
+    pub lit_soft: Geo,
     /// What the middle of the block is covered with (a tiling texture id).
     pub inner: usize,
     /// What lies between the block and the carriageway.
