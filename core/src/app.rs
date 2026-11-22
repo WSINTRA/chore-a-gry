@@ -701,7 +701,7 @@ impl App {
             wheel: std::mem::take(&mut self.wheel) + js::wheel(),
             mdx: std::mem::take(&mut self.mdx) + js::mdx(),
             mdy: std::mem::take(&mut self.mdy) + js::mdy(),
-            // MOVES: Q / R / C roll left, right, forward (sim/moves.rs)
+            // MOVES: R rolls (with A / D: left / right); the harness can ask for left or right outright (sim/moves.rs)
             roll: (pressed & js::K_ROLL_L != 0) as u8 | ((pressed & js::K_ROLL_R != 0) as u8) << 1 | ((pressed & js::K_ROLL_F != 0) as u8) << 2,
         };
         for i in 0..4 {

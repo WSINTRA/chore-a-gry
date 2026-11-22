@@ -4,8 +4,9 @@
 //! poses his body for it over the walk cycle. `Sim::update_player` hands him here once he is on
 //! foot and not getting into anything.
 //!
-//! Keys (`app.rs`, `executor-wasm/main.js`): Shift sprint, Space jump, Q roll left, R roll right
-//! (or a quick double tap of A / D), C roll forward. Left and right are the camera's.
+//! Keys (`app.rs`, `executor-wasm/main.js`): Shift sprint, Space jump, R roll: left with A held,
+//! right with D held, forward otherwise (or a quick double tap of A / D). Left and right are the
+//! camera's. (Q and C are the boxing's.)
 use super::*;
 
 /// Ground speeds, m/s: walking pace (the old run), a sprint while there is breath, and the
@@ -299,8 +300,12 @@ impl Sim {
         let moving = l > 0.01;
         let wade = if self.player.x > SHORE { 0.55 } else { 1.0 };
 
-        // which roll was asked for: Q / R / C, or a double tap of A or D
+        // which roll was asked for: R, which way he is steering (A left, D right, else ahead), or a
+        // double tap of A or D
         let mut roll = inp.roll;
+        if roll & 4 != 0 && roll & 3 == 0 {
+            roll = if inp.strafe < -0.5 { 1 } else if inp.strafe > 0.5 { 2 } else { 4 };
+        }
         {
             let m = &mut self.player.moves;
             for (k, down) in [inp.strafe < -0.5, inp.strafe > 0.5].into_iter().enumerate() {
@@ -878,6 +883,26 @@ mod tests {
         run(&mut s, Input { roll: 2, ..Default::default() }, 1.0 / 120.0);
         run(&mut s, Input::default(), 0.8);
         assert!(s.player.z > z + 2.5, "the right roll did not go right");
+
+        // R with A held rolls left; a quick double tap of D rolls right
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { roll: 4, strafe: -1.0, ..Default::default() }, 1.0 / 120.0);
+        assert_eq!(s.player.moves.state, Move::Roll);
+        assert!(s.player.moves.rdz < -0.9, "R with A held did not roll left");
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { strafe: 1.0, ..Default::default() }, 0.05);
+        run(&mut s, Input::default(), 0.08);
+        assert_ne!(s.player.moves.state, Move::Roll);
+        run(&mut s, Input { strafe: 1.0, ..Default::default() }, 1.0 / 120.0);
+        assert_eq!(s.player.moves.state, Move::Roll, "a double tap of D did not roll");
+        assert!(s.player.moves.rdz > 0.9);
+        // R alone rolls ahead
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { roll: 4, ..Default::default() }, 1.0 / 120.0);
+        assert_eq!(s.player.moves.side, 0.0);
 
         // a wall a metre to his right: he fetches up against it
         let mut s = alone(x, z);

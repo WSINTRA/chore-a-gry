@@ -139,7 +139,7 @@ look 1.571 0.28
 wait 0.8
 orbit 180 4.2 1.7 0.9
 speed 0.3
-tap q
+tap rollleft
 burst roll-left-behind 8 0.22
 speed 1
 wait 0.6
@@ -149,7 +149,7 @@ tp -64 -46 1.571
 look 1.571 0.28
 wait 0.6
 speed 0.3
-tap r
+tap rollright
 burst roll-right-behind 8 0.22
 speed 1
 wait 0.6
@@ -159,7 +159,7 @@ look 1.571 0.28
 wait 0.6
 orbit 90 4.6 1.4 0.8
 speed 0.3
-tap q
+tap rollleft
 burst roll-left-side 8 0.22
 speed 1
 wait 0.6
@@ -167,7 +167,7 @@ tp -64 -46 1.571
 look 1.571 0.28
 wait 0.6
 speed 0.3
-tap r
+tap rollright
 burst roll-right-side 8 0.22
 speed 1
 wait 0.6
@@ -178,7 +178,7 @@ wait 0.6
 key w down
 wait 0.5
 speed 0.3
-tap c
+tap r
 burst roll-forward-side 8 0.22
 key w up
 speed 1
@@ -192,8 +192,11 @@ wait 0.8
 rush 16 12
 orbit 140 7 3.2 1.0
 speed 0.3
-wait 1.3
+wait 1.2
+# R with D held: a roll to the right (the keys a player uses)
+key d down
 tap r
+key d up
 burst dodge-car 10 0.25
 speed 1
 wait 1.0

@@ -132,7 +132,8 @@ pub const K_FIRE: u32 = 64;
 pub const K_USE: u32 = 128;
 pub const K_1: u32 = 256;
 pub const K_CANCEL: u32 = 4096;
-/// MOVES: dodge rolls, left (Q), right (R) and forward (C).
+/// MOVES: R rolls (the way he is steering: A left, D right, else forward). `K_ROLL_L` and
+/// `K_ROLL_R` are a roll left or right outright (the harness; in play a double tap of A or D).
 pub const K_ROLL_L: u32 = 8192;
 pub const K_ROLL_R: u32 = 16384;
 pub const K_ROLL_F: u32 = 32768;
