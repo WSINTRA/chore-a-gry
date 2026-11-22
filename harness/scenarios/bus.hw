@@ -7,11 +7,11 @@ speed 3
 until bus_dist > 0 60
 until bus_dist < 26 200
 speed 1
-wait 1.2
+until bus_wait > 1 15
 shot the-bus-at-the-high-street-stop
 state at-the-stop
-expect bus_wait > 0
-wait 9
+expect bus_dist < 40
+wait 8
 shot pulling-away
 photo off
 expect fps > 20

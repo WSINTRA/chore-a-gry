@@ -15,7 +15,11 @@ job goto
 until job_stage == 2 10
 shot over-the-tops
 job goto
-until job_stage == 3 10
+wait 1.5
+job goto
+wait 1.5
+job goto
+wait 1.5
 job goto
 until job_last == done:moor 10
 shot made-it
