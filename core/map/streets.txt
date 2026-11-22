@@ -1026,3 +1026,8 @@ ew   20  -14   -5  Foss Lane
 ew   20   -5    4  Engine Lane
 ew   20    4    5  Ropery Yard
 # ---- kept by hand: lines below survive a re-run of tools/townplan.py ----
+ew   -3    0    5  Back Staithe Street
+ns    2   -8   -2  Alma Terrace
+ew   -7   -5    0  Beck View
+ew    2    0    4  Whinney Garth
+ew   -3   -6   -2  Horsemarket

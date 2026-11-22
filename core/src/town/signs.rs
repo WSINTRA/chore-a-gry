@@ -255,10 +255,10 @@ pub(super) fn cell_signs(g: &mut Gen, ci: i32, cj: i32) {
     // that leaves the junction along the block
     if town {
         if let Some(n) = street(false, ci, cj) {
-            g.name_plate(&F::new(cx - 24.0, cz - 31.1, 0), n);
+            g.name_plate(&F::new(cx - 27.6, cz - 31.1, 0), n);
         }
         if let Some(n) = street(true, ci, cj) {
-            g.name_plate(&F::new(cx - 31.1, cz - 24.0, 2), n);
+            g.name_plate(&F::new(cx - 31.1, cz - 27.6, 2), n);
         }
     } else {
         // in the country a lane has its name where it leaves a bigger road

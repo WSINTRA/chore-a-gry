@@ -1,4 +1,4 @@
-# Over the tops, driven: a timed run through four gates on the moor lanes (the car is re-aimed at each corner)
+# Over the tops: a timed run through gates along the moor lanes that the plan has kept (the car is put at each gate in turn; the lanes no longer make a grid, so the way is whatever the job found)
 rep 60
 job board camp
 job start moor 1
@@ -6,24 +6,18 @@ until job == moor 4
 tp -71.6 16 0
 tap f
 until in_car == true 4
-cartp -1140 962.2 -1.571
-wait 0.5
-shot lane-end
-key w down
+job goto
 until job_stage == 1 10
-expect job_timer > 40
-until job_stage == 2 15
+shot lane-end
+expect job_timer > 20
+state first-gate
+job goto
+until job_stage == 2 10
 shot over-the-tops
-cartp -1362.2 940 3.1416
-until job_stage == 3 15
-cartp -1380 802.2 -1.571
-until job_stage == 4 15
-shot last-gate
-# (the clock is topped up for the last leg: the re-aiming at each corner costs a second or two that a driver would not lose)
-job timer 25
-cartp -1517.8 820 0
-until job_last == done:moor 15
-key w up
+job goto
+until job_stage == 3 10
+job goto
+until job_last == done:moor 10
 shot made-it
 expect cash > 70
 expect rep == 69

@@ -1,7 +1,7 @@
 # The map plan
 
 The middle of the map, 38 by 38 blocks (3040 m) with the sea on its east side, is designed. It is
-five text files in `core/map/`, compiled into the core with `include_str!` and parsed once
+six text files in `core/map/`, compiled into the core with `include_str!` and parsed once
 (`core/src/plan.rs`). Edit a file, rebuild, and the map changes. A mistake stops the game with the
 file and line (`cargo test -p chore_core --release plan` checks it in a few seconds).
 
@@ -33,14 +33,20 @@ One character per block.
 | `M` | town centre: shop parades | `w` | broadleaf wood |
 | `I` | works | `f` | pine plantation |
 | `B` | guest houses facing the sea (column 4) | `^` | open moor |
-| `p` | a green or park | `F` | farmyard |
+| `p` | a green or park | `F` | farmyard (a `farm` label on it puts its name on a board at the gate) |
 | `l` | supermarket and car park | `=` | the beck (flows west to east through the block) |
 | `.` | promenade and sands (column 5, all of it) | `?` | left to the procedural rules |
 
 `p` and `l` take the district of the town blocks round them. A run of `=` along a row is the
-beck: each block gets a channel through its middle, and where the roads cross it at the block's
-west and east edges there is a stone bridge face. The outer two rings (not the sea side) are `?`
-so that the procedural country comes a little way in.
+beck. Its channel winds from side to side of the row and widens into pools
+(`world::beck_course`, a function of x alone, so it runs on from block to block); where
+`roads.txt` leaves a road across it there is a stone road bridge at the block's edge, a `path`
+or a `track` crosses on a narrow stone bridge, and where the road is left out (`none`) the water
+simply runs through. Some blocks have stepping stones. The row may run on into the sea-front
+column (one `=` in the `B` column): give that block a `harbour` landmark and it is the Coble
+Landing, with the beck in a walled channel, and the block of sands beyond it gets the outfall.
+The outer two rings (not the sea side) are `?` so that the procedural country comes a little
+way in.
 
 ## `height.txt`: the lie of the land
 
@@ -70,7 +76,9 @@ the map at the middle of its block (`M`, and the name shows on the round map whe
 | `amusements` | the sea-front block with arcades and bingo all along | `B` |
 | `power` `gasworks` | cooling towers and a stack; a gas holder | `I` |
 | `pier` | the pier | `.` |
-| `viaduct` | 80 m of the brick viaduct, running north-south through the block; its deck is level with the ground at the south end of the run | any country block |
+| `viaduct` | 80 m of the brick viaduct, running north-south through the block; its deck is level with the ground at the south end of the run, and carries the branch line's rails | any country block |
+| `rail` `station` | plain track of the branch line north-south through the block (a level crossing where a road is left across it at the block's north or south edge), and its terminus: platform, station house, a two-car unit standing in, the yard on the east side (`core/src/town/rail.rs`) | any country block but the beck |
+| `harbour` | the Coble Landing (`core/src/town/water.rs`) | `=` in the sea-front column |
 | `mast` `trig` `enginehouse` | on the middle of the block | `^` |
 | `fair` `coursing` `horses` | the horse-fair field; a coursing field; cobs turned out loose | `,` |
 | `farm` `green` `camp` `bridge` `place` | nothing: a name and a point on the map | anything |
@@ -78,9 +86,18 @@ the map at the middle of its block (`M`, and the name shows on the round map whe
 Work is posted (a noticeboard, a blue `W` on the map) at every `postoffice`, `pub`, `chippy`,
 `market`, `shops`, `scrapyard`, `busstation`, `amusements` and `fair`, and at the wagon. Jobs send
 you to landmarks by name: scrap is weighed in at the `scrapyard`, car-boot stock goes to the
-`market` or the `fair`, lifts go to the pier, the church, the bus station and so on.
+`market` or the `fair`, lifts go to the pier, the church, the bus station and so on; market day
+is worked on the `market`, a match-day fare goes to the `football` ground, and a cob is driven
+from the nearest `horses` field to the `fair`.
 
-## `roads.txt`: road classes
+A landmark also has its people (`core/src/crowd.rs`, `place_spots`): traders and browsers at
+the `market`'s stalls, queues at the `busstation`, drinkers at a `pub`, the crowd (afternoons)
+and a kick-about (evenings) at the `football` ground, dealers at the `fair`, holders on the
+`allotments`, anglers on the `pier`, and so on, by the part of the day. Its name is written up
+on it: a fascia on a `pub`, a board at the `market`, `shops`, `chippy`, the farms and the works
+gates, the running-in boards of the `station`.
+
+## `roads.txt`: road classes, and the roads that are not there
 
 A road's class is normally taken from what stands on either side of it: a street (16 m kerb to
 kerb, parking) beside the centre, the works or the sea front; a terraced street (10.4 m, wide
@@ -91,10 +108,65 @@ that for a stretch of one road line:
     class  ns|ew  line  from  to  Name
 
 `main ns -8 -18 20 Langrigg Road` makes the north-south road on line i = -8 a main road from
-cross line j = -18 to j = 20. Classes: `main` (hatched middle, bus stops, no parking; out of town
-it becomes a two-lane country road with a centre line), `street`, `estate`, `terrace`, `lane`.
-The grid itself never changes: only how much of the 16 m between blocks is carriageway, where
-the traffic keeps to in it (`world::Road::lane`), and how it is marked and dressed.
+cross line j = -18 to j = 20. Later lines win. Classes:
+
+| Class | What it is |
+| --- | --- |
+| `main` | hatched middle, bus stops, no parking; out of town a two-lane country road with a centre line |
+| `street` `estate` `terrace` `lane` | as above, chosen rather than left to the rule |
+| `road` | whatever the rule gives, but kept (the drafting tool will not close it) and named |
+| `track` | a farm track or drive: two ruts between the hedges. It can be driven, but no traffic is sent down it |
+| `path` | a footpath, a ginnel between yard walls in the old town, a snicket on an estate: people only |
+| `none` | no road at all: the fields, the wood, the green or the yards run straight across |
+
+    merge  ci0  cj0  ci1  cj1
+
+leaves out every road *between* the blocks of that rectangle, making one holding of them: a
+field of several blocks (cut by a hedge or two of its own on no grid, `town::inner_lines`), a
+wood, a stretch of open moor.
+
+What follows from a road being left out (`world::Road::drivable`, `exists`):
+
+- **Traffic** only ever uses roads that are there (`world::neighbors`), and ordinary traffic
+  keeps to the *through* network, what is left when every dead end is trimmed back to the
+  junction it leaves (`world::through_node`), so nobody has to turn round in a lane. The
+  police will follow you up a dead end. Tests: `the_roads_that_are_left_still_join_up`
+  (`world.rs`), `traffic_keeps_to_the_roads_that_are_there` (`sim.rs`).
+- **Pedestrians** still walk from block corner to block corner and so cross a missing road as
+  they would a real one; walls and hedges built across a closed gap stop 3.5 m short of the
+  corners to let them through.
+- **The ground**: fields lose the hedge on that side and run to the block's edge; a wood's
+  trees carry on; in the town the gap is back yards and outhouses behind a brick wall (the
+  terraces and the centre), a strip of green with trees and a hedge (the estates) or a fenced
+  yard of skips (the works) (`town/lanes.rs`, `infill`).
+- **Jobs** pull up on a side of a block that has a road (`world::road_side`).
+- **The map** (`M`) draws the land across a missing road and a dashed line for a track or path.
+
+The head of the file is written by hand (the main roads, the beck's bridges, the branch line,
+a few through lanes). Below the marker line it is a draft made by `tools/townplan.py`, which
+merges country blocks into holdings, turns some lanes into tracks and paths or leaves them out,
+and closes streets in the town, checking as it goes that every junction left with a road can
+still be reached and every block people are sent to keeps a road. It is seeded: run it again
+and it writes the same thing. Edit the head and re-run, or edit the draft and do not.
+
+## `streets.txt`: street names
+
+    ns|ew  line  from  to  Name
+
+Every stretch of road, track or path has a name (a test fails if one has not). The names in
+`roads.txt` are copied here; the rest are drafted by `tools/townplan.py` in the register of the
+place: *Alma Terrace* and *Balaclava Terrace* in the terraces, *Coble Row* and *Scaur Steps* by
+the front, *Whinney Garth* and *Westerdale Avenue* on the estates, *Rolling Mill Lane* in the works,
+*Intake Lane* and *Sandy Lonnen* in the country, *Kirkgate* and *Finkle Street* in the centre.
+To change one, add a line under the "kept by hand" marker at the foot of the file: it wins, and
+a re-run of the tool keeps it.
+
+The names show in the world: a name plate at each town junction for each street leaving it,
+and for a lane where it leaves a main road; a fingerpost wherever a main road meets other roads
+and at some country junctions, an arm for each road with one or two places and the miles to
+them (`town/signs.rs`, `fingerpost_arms`); "SKELBY welcomes careful drivers" on each main road
+in; the route on each bus stop's flag. The screen shows the street under the district
+(`world::street_at`).
 
 ## The edge
 
@@ -115,4 +187,21 @@ Outside the plan, and in its `?` blocks, the old procedural rules apply (`world.
 `core/src/town/far.rs` gives, for any block, a cheap stand-in for what will be built there from
 the same plan and rules: its ground texture, buildings as boxes, woods and hedges. The renderer
 draws these out to 1.9 km (`render.rs`, `Far`). A new landmark kind wants a few lines there as
-well as its builder in `town/places.rs`, or it will pop in at 320 m.
+well as its builder in `town/places.rs`, or it will pop in at 320 m. It follows the roads that
+are left out too: no carriageway, no hedge on that side, the holding's inner hedges
+(`inner_lines`), and the beck's trough where the channel winds. Things that are chosen at
+random and show from a distance are chosen by hash so that the two agree: hedgerow trees
+(`town::hedge_trees`), the trees on a green (`park_trees`) and the beck's banks (`beck_trees`),
+which market stalls are up (`crowd::market_stall`).
+
+## What is still on the grid
+
+Roads still only run along the 80 m lines and meet at its crossings: leaving roads out makes
+T-junctions, dead ends and big irregular holdings, but no road bends. A free-form road network
+is to replace the lattice. The parts written to survive that are the ones that work from "a
+place with a position and a facing" or "a named stretch of road": `crowd::place_spots`, the
+sign builders of `town/signs.rs` (`name_plate`, `fingerpost`, `town_sign`, `bus_flag`), the
+jobs at places, and the bus, whose route is a list of junctions in one function
+(`bus::route`). The parts that go by block or by line number, and will need a new source, are
+`crowd::spots`, `signs::cell_signs`, `signs::street`, `signs::fingerpost_arms`,
+`signs::town_sign_at`, `world::street_at` and the `streets.txt` numbering itself.

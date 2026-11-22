@@ -13,10 +13,10 @@ until job_in_car == true 6
 until job_stage == 1 4
 expect on_trap == true
 shot up-on-the-trap
-hold w 4
-expect gait > 0
+key w down
+until gait > 0 10
 shot walk-on
-release
+key w up
 job goto
 until job_last == done:fair 8
 orbit 160 16 5 1.5

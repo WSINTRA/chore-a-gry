@@ -154,6 +154,10 @@ pub struct Ai {
     pub direct: bool,
     pub fire_cd: f32,
     pub replan: f32,
+    /// The town bus (`bus.rs`): the place on its route of the junction it is heading for.
+    pub bus: Option<u8>,
+    /// How long it has stood at the stop it is at (0 when it is not at one).
+    pub wait: f32,
 }
 
 #[derive(Default)]
@@ -871,7 +875,9 @@ impl Sim {
         let near_horse = self.horses.iter().filter(|h| !h.away).map(|h| (h.x - px).hypot(h.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let c = self.nearest_course().map(|i| &self.courses[i]);
         format!(
-            ",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
+            self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
             trap.is_some(),
             trap.map_or(-1, |c| horse_gait(c.fwd()) as i32),
             trap.map_or(0.0, |c| c.wind),
@@ -2057,7 +2063,16 @@ impl Sim {
                 ai.fj = ai.tj;
                 ai.ti = ai.ni;
                 ai.tj = ai.nj;
-                let n = self.pick_next(&ai, false);
+                // the bus goes where its route goes; anyone else chooses a turning
+                let n = match ai.bus {
+                    Some(k) => {
+                        let (k2, n) = crate::bus::bus_next(k);
+                        ai.bus = Some(k2);
+                        ai.wait = 0.0;
+                        n
+                    }
+                    None => self.pick_next(&ai, false),
+                };
                 ai.ni = n.0;
                 ai.nj = n.1;
                 (err, s, l) = Self::lane_steer(cx, cz, ch, vf, &ai);
@@ -2077,6 +2092,18 @@ impl Sim {
             }
             if s > l - 24.0 && !panic {
                 tgt = tgt.min(if trap { 3.4 } else { 7.5 });
+            }
+            // the bus pulls up at its stop on the way in to a junction, and stands a while
+            let mut halt = false;
+            if let Some(k) = ai.bus.filter(|_| !panic) {
+                if crate::bus::bus_stop_at(k).is_some() && ai.wait < crate::bus::BUS_WAIT && s > l - 34.0 {
+                    if s > l - 24.0 {
+                        halt = true;
+                        ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
+                    } else {
+                        tgt = tgt.min(5.0);
+                    }
+                }
             }
             let mut blocked = false;
             if !panic && ai.ignore <= 0.0 {
@@ -2117,6 +2144,10 @@ impl Sim {
                 ai.blocked_t = 0.0;
                 throttle = if trap || vf < tgt { 0.7 } else if vf > tgt + 2.0 { -0.4 } else { 0.0 };
                 pace = tgt;
+                if halt {
+                    throttle = if vf > 0.4 { -1.0 } else { 0.0 };
+                    hb = vf.abs() < 0.6;
+                }
             }
         }
 
@@ -3072,6 +3103,7 @@ impl Sim {
             if traffic < 16 {
                 self.spawn_traffic(false);
             }
+            self.bus_manage();
             let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && h.stay.is_none()).count();
             if peds < 34 {
                 self.spawn_ped(false);
