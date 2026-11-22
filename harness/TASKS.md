@@ -893,6 +893,10 @@ To do, in the order of `docs/STORY.md` section 10:
   `03-graft`) and the stop-and-search (`01-out`) as scripted moments only.
 - [ ] **S17 Staging notes from the slice's contact sheets** (`harness/out/story/*.png`). The
   offer's two-shot (`story-03-graft` shot 08) looks past the van's roof at a small man; the
+  burning trap of `story-05-crossing-over` (04-05) has boxy orange flames and keeps its paint, and
+  its chase shot (15) shows no motor (they set off 45 m or more away); in
+  `story-06-the-horse-fair` the after cut's dealer shots (15, 16) have an onlooker's back in
+  front of them and the drive home (20) is shot over the stall tent's roof; the
   release's first shot (`story-01-out` shot 01) has a fence, not a prison wall, because the
   lattice town has no gate (S5); the lesson's wide (`story-04-the-old-man` shot 04) has a pale
   shed filling its right edge; shots never cut while a line plays, so a long line holds one
