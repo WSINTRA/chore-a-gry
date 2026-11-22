@@ -612,6 +612,7 @@ impl Director {
                 if let Some(vid) = self.vehicle(on) {
                     if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
                         if c.kind == CarKind::Trap {
+                            // (charred when the fire is out: `burn`)
                             c.hp = 0.0;
                             c.pristine = false;
                         } else {
@@ -636,16 +637,32 @@ impl Director {
         for f in fires.iter_mut() {
             f.1 -= dt;
             f.2 -= dt;
+            // a trap is charred once the flames have had it a while
+            if f.1 < 140.0 {
+                if let Some(c) = self.vehicle(&f.0).and_then(|v| sim.cars.iter_mut().find(|c| c.id == v && c.kind == CarKind::Trap)) {
+                    c.wreck = true;
+                }
+            }
             if f.2 > 0.0 {
                 continue;
             }
             f.2 = 0.09;
-            if let Some((x, z, _, _)) = self.subject(sim, &f.0) {
-                let k = (self.time * 7.3).sin();
+            // the cart burns, not the horse: the flames are behind the shafts
+            let at = self.vehicle(&f.0).and_then(|v| sim.cars.iter().find(|c| c.id == v && c.kind == CarKind::Trap)).map(|c| {
+                let (x, z) = c.local(0.0, -crate::sim::TRAP_AXLE_BACK);
+                (x, z, c.h, 0.0)
+            });
+            if let Some((x, z, _, _)) = at.or_else(|| self.subject(sim, &f.0)) {
+                // tongues of flame over the body (fx.rs makes them flames, and lights them), and
+                // black smoke off the top, thinning as it burns down
                 let y = ground_y(x, z);
-                sim.fx.push(Fx::Fire { p: crate::meshgen::v3(x + k * 0.6, y + 0.7 + (self.time * 3.1).cos().abs() * 0.4, z - k * 0.4) });
-                if (self.time * 3.0).fract() < 0.34 {
-                    sim.fx.push(Fx::Smoke { p: crate::meshgen::v3(x, y + 1.6, z), dark: true });
+                let left = (f.1 / 60.0).clamp(0.25, 1.0);
+                for n in 0..3 {
+                    let a = self.time * 7.3 + n as f32 * 2.1;
+                    sim.fx.push(Fx::Fire { p: crate::meshgen::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) });
+                }
+                if (self.time * 3.0).fract() < 0.5 {
+                    sim.fx.push(Fx::Smoke { p: crate::meshgen::v3(x, y + 1.4, z), dark: true });
                 }
             }
         }

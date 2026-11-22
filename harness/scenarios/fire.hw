@@ -1,0 +1,114 @@
+# A car set alight on The Green and filmed through its burn: the engine catching, the explosion, the wreck ablaze near, at 30 m and 80 m, toward and away from the low morning sun, smouldering a minute later; again at dusk; then three cars burning at night (light on the ground, the frame rate)
+hud off
+hp 9000
+time 6.25
+# ---- morning, the sun low in the east
+tp -45 -36 1.571
+spawn sedan
+wait 0.3
+tp -45 -62 0
+ignite -40 -36
+photo -33.5 1.6 -31 -40 1.1 -36
+burst day-catch 3 0.8
+burst day-explode 4 0.15
+wait 1.5
+shot day-near-ablaze
+photo -46 1.7 -30 -40 1.3 -36
+shot day-near-front
+# toward the sun (from the west) and away from it (from the east), 30 m
+photo -70 2.5 -36 -40 2.5 -36
+burst day-30m-tosun 2 0.8
+photo -10 2.5 -36 -40 2.5 -36
+burst day-30m-awaysun 2 0.8
+photo -40 8 -116 -40 4 -36
+shot day-80m
+photo -33.5 1.6 -31 -40 1.1 -36
+shot day-near-15s
+# a minute on: the flames are out, it smoulders
+speed 6
+wait 9
+speed 1
+shot day-smoulder
+photo -36 1.4 -32.5 -40 0.6 -36
+shot day-wreck-close
+# ---- noon, high sun
+time 13
+tp -45 -50 1.571
+spawn hatch
+wait 0.3
+tp -45 -75 0
+ignite -40 -50
+wait 6
+photo -33.5 1.8 -45 -40 1.4 -50
+shot noon-near
+photo -10 3 -50 -40 3 -50
+shot noon-30m
+# ---- dusk
+time 20.6
+tp -45 -64 1.571
+spawn van
+wait 0.3
+tp -45 -90 0
+ignite -40 -64
+photo -33.5 1.6 -59 -40 1.1 -64
+burst dusk-catch 2 1.2
+burst dusk-explode 3 0.2
+wait 2
+shot dusk-near
+photo -70 3 -64 -40 2.5 -64
+shot dusk-30m-west
+photo -40 9 -144 -40 4 -64
+shot dusk-80m
+# ---- night: three cars burning in view, frame rate
+time 22.5
+tp -52 -14 1.571
+spawn sedan
+tp -40 -18 1.571
+spawn mini
+tp -28 -14 1.571
+spawn sports
+wait 0.3
+tp -40 10 3.14
+ignite -47 -14
+ignite -35 -18
+ignite -23 -14
+photo -36 1.7 -32 -36 1.2 -16
+burst night-catch 2 1.0
+burst night-explode 3 0.25
+wait 2
+shot night-near
+state three-burning
+expect fps > 40
+photo -40 1.6 -6 -36 1.2 -16
+shot night-near-front
+photo -36 4 -46 -36 1.5 -16
+burst night-30m 2 0.8
+photo -36 10 -96 -36 3 -16
+shot night-80m
+wait 5
+state three-burning-later
+expect fps > 40
+photo -30 1.7 -6 -35 0.8 -18
+shot night-ablaze-15s
+# ---- Garth Road after dark: the fire on the house fronts, the road and the cars beside it; soot on the tarmac after
+time 22
+tp -72.7 16 0
+spawn sedan
+wait 0.3
+tp -72.7 60 0
+ignite -72.7 21
+photo -80 2.5 28 -72.7 1.2 21
+burst street-catch 2 1.5
+wait 2.5
+shot street-ablaze
+photo -88 3.5 33 -72 2 19
+shot street-houses
+speed 6
+wait 14
+speed 1
+# (by day, to see it)
+time 13
+wait 1
+photo -79 3 26 -72.7 0 21
+shot street-wreck-soot
+expect fps > 20

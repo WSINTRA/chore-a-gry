@@ -13,6 +13,7 @@ pub mod face;
 pub mod fight;
 pub mod gang;
 pub mod gesture;
+pub mod fx;
 pub mod gfx;
 pub mod jobs;
 pub mod js;

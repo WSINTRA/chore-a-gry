@@ -83,6 +83,9 @@ pub enum LightKind {
     Tail,
     /// A police roof light, mid-flash.
     Blue,
+    /// A fire (a burning car), or the flash of an explosion: all round, flickering, by day as
+    /// well as by night. `power` 1 is a car well alight.
+    Fire,
 }
 
 /// A source of light after dark. The core only says where the lamps are; a client that lights
@@ -98,6 +101,58 @@ pub struct Light {
     pub color: u32,
     /// Relative strength within its kind (1 = an ordinary one).
     pub power: f32,
+}
+
+/// What a sprite is (`Sprite`), so a client knows how to shade it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum SpriteKind {
+    /// A puff of smoke or steam: lit by the sky, the sun and the fires near it. `color` is its
+    /// albedo (linear) and opacity.
+    Smoke = 0,
+    /// A sheet of flame standing along `axis` (world up, or leaning with the wind): bright and
+    /// additive, animated by the client. `color.rgb` tints it, `color.a` is how fierce (0..1).
+    Flame = 1,
+    /// A glowing ember drifting in the hot air: a point of light, `color` its colour and strength.
+    Ember = 2,
+    /// A spark flying from a hit or a blast: a streak along `axis` (its velocity).
+    Spark = 3,
+    /// The ball of fire of an explosion: round, hot in its middle, turning to smoke as `age` goes.
+    Fireball = 4,
+    /// A bit of something thrown out: a small dark, matt chunk.
+    Debris = 5,
+    /// A drop of blood or water: matt, `color` its colour.
+    Drop = 6,
+    /// Soot on the ground under a burnt car: lies flat, `rot` turns it, `color.a` how black.
+    Scorch = 7,
+    /// Hot air over a fire: a client that can bends what is behind it, one that cannot leaves it out.
+    Heat = 8,
+}
+
+/// A camera-facing quad drawn by the client (`Scene::sprites`): fire, smoke, sparks and the like,
+/// listed afresh every frame by `fx.rs`. A client that cannot draw sprites never gets any (the
+/// core turns the effects into plain nodes for it instead).
+#[derive(Clone, Copy, Debug)]
+pub struct Sprite {
+    pub kind: SpriteKind,
+    /// The middle of it, in the world.
+    pub pos: V3,
+    /// Half its length along a direction in the world (a flame's height, a spark's streak). Zero:
+    /// it faces the camera square on and is `size` across in every direction.
+    pub axis: V3,
+    /// Half its width, metres.
+    pub size: f32,
+    /// Turned this far about the line of sight (radians).
+    pub rot: f32,
+    /// How far through its life it is, 0..1 (for a flame that never ends, a phase that runs on).
+    pub age: f32,
+    /// A random number of its own, 0..1, so that no two look alike.
+    pub seed: f32,
+    /// See `SpriteKind`.
+    pub color: [f32; 4],
+    /// Light from fires falling on it (linear rgb, in units of a flame's own brightness), and in
+    /// `a` how far it is in the shade of the smoke round it (0 open .. 1 deep in a column).
+    pub glow: [f32; 4],
 }
 
 pub type Surf = (Mesh, Mat);
@@ -186,6 +241,8 @@ pub struct Scene {
     /// The light sources near the camera this frame (`render.rs` rebuilds the list every frame
     /// on a client that lights by the hour; empty otherwise).
     pub lights: Vec<Light>,
+    /// Fire, smoke, sparks and the like this frame (`fx.rs`), for a client that draws sprites.
+    pub sprites: Vec<Sprite>,
 }
 
 impl Scene {

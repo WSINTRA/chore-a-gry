@@ -1247,7 +1247,7 @@ impl Sim {
                 return;
             }
             c.hp = 0.0;
-            c.burn = 3.2;
+            c.burn = crate::fx::FUSE;
             bail = c.driver == Driver::Ai;
         }
         if bail {
@@ -2271,29 +2271,19 @@ impl Sim {
                 c.vx = c.vx.min(0.0);
             }
 
-            c.fx_t -= dt;
+            // FIRE (fx.rs): the steam, smoke and flames of a damaged, burning or burnt-out car are
+            // made by `fx::Effects` from its state (hp, burn, wreck_t); here only the fuse runs and
+            // the wreck cools until it is cleared away.
             if c.burn >= 0.0 {
                 c.burn -= dt;
-                if c.fx_t <= 0.0 {
-                    c.fx_t = 0.05;
-                    self.fx.push(Fx::Fire { p: v3(c.x + sh * 1.2, ground_y(c.x, c.z) + 1.1, c.z + ch * 1.2) });
-                    self.fx.push(Fx::Smoke { p: v3(c.x + sh * 1.2, ground_y(c.x, c.z) + 1.6, c.z + ch * 1.2), dark: true });
-                }
                 if c.burn < 0.0 {
                     explode = true;
                 }
             } else if c.wreck {
                 c.wreck_t += dt;
-                if c.wreck_t < 14.0 && c.fx_t <= 0.0 {
-                    c.fx_t = 0.18;
-                    self.fx.push(Fx::Smoke { p: v3(c.x, ground_y(c.x, c.z) + 1.4, c.z), dark: true });
-                }
-                if c.wreck_t > 45.0 {
+                if c.wreck_t > crate::fx::WRECK_GONE {
                     c.dead = true;
                 }
-            } else if c.hp < 45.0 && c.fx_t <= 0.0 && !trap {
-                c.fx_t = 0.12;
-                self.fx.push(Fx::Smoke { p: v3(c.x + sh * 1.6, ground_y(c.x, c.z) + 1.0, c.z + ch * 1.6), dark: c.hp < 22.0 });
             }
         }
         if impact > 5.0 {
