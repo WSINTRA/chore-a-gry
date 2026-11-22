@@ -1,10 +1,10 @@
 //! Mirrors the core's scene description (`chore_core::gfx::Scene`) into Bevy entities: one entity
 //! per node, carrying the mesh itself when the node has a single surface and one child per
 //! surface otherwise.
-use crate::mats::{MatHandle, Mats, Paint};
+use crate::mats::{Mats, Paint};
 use bevy::{
     asset::RenderAssetUsages,
-    camera::primitives::Aabb,
+    camera::{primitives::Aabb, visibility::VisibilityRange},
     light::NotShadowCaster,
     mesh::Indices,
     prelude::*,
@@ -23,6 +23,8 @@ pub struct NodeTag;
 pub struct Mirror {
     ents: Vec<Option<Entity>>,
     meshes: HashMap<u64, (Weak<MeshData>, Handle<Mesh>, Aabb)>,
+    /// nodes made and removed, for whoever grows grass on the ground (`grass.rs`)
+    pub seen: crate::grass::Seen,
 }
 
 pub fn v3(v: &chore_core::meshgen::V3) -> Vec3 {
@@ -83,6 +85,7 @@ impl Mirror {
     pub fn apply(&mut self, scene: &mut gfx::Scene, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, commands: &mut Commands, meshes: &mut Assets<Mesh>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
         let Changes { removed, created, relinked, dirty } = scene.take_changes();
         for h in &removed {
+            self.seen.gone.push(h.0);
             if let Some(e) = self.ents.get_mut(h.0 as usize).and_then(Option::take) {
                 // a parent's despawn takes its children too, so a child may already be gone
                 commands.entity(e).try_despawn();
@@ -94,14 +97,19 @@ impl Mirror {
         }
         for h in &created {
             let Some(n) = scene.get(*h) else { continue };
+            if n.surfs.iter().any(|s| crate::grass::Seen::wanted(&s.1)) {
+                self.seen.made.push((h.0, n.surfs.iter().filter(|s| crate::grass::Seen::wanted(&s.1)).cloned().collect()));
+            }
             let mut e = commands.spawn((NodeTag, transform(n), visibility(n)));
             if n.surfs.len() == 1 {
                 let (mesh, aabb) = self.mesh(&n.surfs[0].0, meshes);
                 e.insert((Mesh3d(mesh), aabb));
-                match mats.get(n.surfs[0].1, materials, paints) {
-                    MatHandle::Std(h) => e.insert(MeshMaterial3d(h)),
-                    MatHandle::Paint(h) => e.insert(MeshMaterial3d(h)),
-                };
+                if let Some((near, far)) = n.range {
+                    // a level of detail: cross-faded with its neighbours over the last few metres
+                    let fade = 10.0f32.min(near * 0.5);
+                    e.insert(VisibilityRange { start_margin: (near - fade).max(0.0)..near, end_margin: if far < 1e9 { (far - fade)..far } else { f32::MAX..f32::MAX }, use_aabb: true });
+                }
+                mats.get(n.surfs[0].1, materials, paints).insert(&mut e);
                 if !n.shadows {
                     e.insert(NotShadowCaster);
                 }
@@ -111,10 +119,7 @@ impl Mirror {
                 for (m, mat) in &n.surfs {
                     let (mesh, aabb) = self.mesh(m, meshes);
                     let mut c = commands.spawn((Mesh3d(mesh), aabb, Transform::IDENTITY, ChildOf(id)));
-                    match mats.get(*mat, materials, paints) {
-                        MatHandle::Std(h) => c.insert(MeshMaterial3d(h)),
-                        MatHandle::Paint(h) => c.insert(MeshMaterial3d(h)),
-                    };
+                    mats.get(*mat, materials, paints).insert(&mut c);
                     if !n.shadows {
                         c.insert(NotShadowCaster);
                     }
