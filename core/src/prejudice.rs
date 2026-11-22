@@ -338,7 +338,7 @@ impl Sim {
     fn update_shop(&mut self, dt: f32) {
         let (px, pz) = (self.player.x, self.player.z);
         let on_foot = self.player.car.is_none() && !self.player.dead;
-        let near = shops().iter().position(|s| (s.x - px).hypot(s.z - pz) < 16.0).filter(|_| on_foot && !self.prej.hold);
+        let near = shops().iter().position(|s| (s.x - px).hypot(s.z - pz) < 11.0).filter(|_| on_foot && !self.prej.hold);
         if near != self.prej.shop {
             // whoever was at the last door goes back in
             let id = self.prej.keeper;
@@ -375,15 +375,8 @@ impl Sim {
             return;
         }
         let door_d = (px - s.x).hypot(pz - s.z);
-        // watched: the keeper comes out and keeps two paces behind him for as long as he is by the shop
-        let (tx, tz) = if mode == "watch" && door_d < 12.0 && door_d > 2.5 {
-            let (hx, hz) = (self.humans[hi].x, self.humans[hi].z);
-            let (dx, dz) = (px - hx, pz - hz);
-            let d = dx.hypot(dz).max(0.01);
-            (px - dx / d * 2.3, pz - dz / d * 2.3)
-        } else {
-            (s.x, s.z)
-        };
+        // the keeper stands in the door and watches him (arms folded) for as long as he is by the shop
+        let (tx, tz) = (s.x, s.z);
         let mut hm = std::mem::take(&mut self.humans[hi]);
         let (dx, dz) = (tx - hm.x, tz - hm.z);
         let d = dx.hypot(dz);
