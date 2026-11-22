@@ -3,6 +3,14 @@
 //! (`render.rs`, `beasts.rs`) poses every frame. It knows nothing about any engine: each client
 //! (Fyrox/WebGL2 in `game/`, Bevy/WebGPU in `webgpu/`) mirrors it into its own scene graph by
 //! draining `Scene::take_changes` once a frame.
+//!
+//! A node is one of three things: a pivot (a transform only), a mesh (rigid: its surfaces move
+//! with its transform), or a skinned mesh (`Scene::skinned`): surfaces whose vertices each follow
+//! up to four bones. The bones are ordinary nodes of the scene, usually pivots, so whatever poses
+//! them poses the skin and nothing is copied per frame: a vertex goes to the sum over its bones
+//! of weight x (the bone node's world transform x a move by minus the bone's bind pivot) x its
+//! rest position. The skinned node's own transform does NOT move the vertices; clients use it
+//! only to place the mesh's rest-pose bounds for culling, so keep it where the body is.
 use crate::meshgen::{MeshData, V3};
 use nalgebra::UnitQuaternion;
 use std::sync::Arc;
@@ -65,6 +73,16 @@ impl Default for Mats {
 pub type Surf = (Mesh, Mat);
 pub type Surfs = Vec<Surf>;
 
+/// The bones of a skinned mesh node, in the order the mesh's `Influence::bone` indices count them.
+#[derive(Clone, Debug)]
+pub struct Skin {
+    /// The nodes whose world transforms are the joint matrices.
+    pub bones: Vec<H>,
+    /// Each bone's bind pivot in the mesh's rest space: its inverse bind matrix is a move by
+    /// minus this.
+    pub bind: Vec<V3>,
+}
+
 /// Handle of a node in a `Scene`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct H(pub u32);
@@ -78,6 +96,12 @@ pub struct Node {
     pub parent: Option<H>,
     pub surfs: Surfs,
     pub shadows: bool,
+    /// Set on a skinned mesh node: the bones its `surfs` (meshes with `MeshData::w`) follow.
+    pub skin: Option<Skin>,
+    /// Set on a node that is a bone of a skinned mesh: its bind pivot, the place in the mesh's
+    /// rest space that it turns about (the same number as in `Skin::bind`). A client that must
+    /// know a bone when it makes the node reads it here.
+    pub bind: Option<V3>,
     children: Vec<H>,
     live: bool,
     dirty: bool,
@@ -133,7 +157,7 @@ impl Scene {
     }
 
     fn add(&mut self, surfs: Surfs, shadows: bool) -> H {
-        let node = Node { pos: V3::zeros(), rot: UnitQuaternion::identity(), scale: V3::new(1.0, 1.0, 1.0), visible: true, parent: None, surfs, shadows, children: vec![], live: true, dirty: false };
+        let node = Node { pos: V3::zeros(), rot: UnitQuaternion::identity(), scale: V3::new(1.0, 1.0, 1.0), visible: true, parent: None, surfs, shadows, skin: None, bind: None, children: vec![], live: true, dirty: false };
         let h = match self.free.pop() {
             Some(i) => {
                 self.nodes[i as usize] = node;
@@ -151,6 +175,23 @@ impl Scene {
     /// A node that draws meshes.
     pub fn mesh(&mut self, surfs: Surfs, shadows: bool) -> H {
         self.add(surfs, shadows)
+    }
+
+    /// A node that draws skinned meshes: every surface must carry bone influences
+    /// (`MeshData::w`) that index `bones`, and `bind[i]` is the bind pivot of `bones[i]`. The
+    /// bones must have been made since the last `take_changes` (make the bones, then the skin,
+    /// in one go), and a node can be a bone of one skeleton only. The node's own transform does
+    /// not move the vertices: see the module notes.
+    pub fn skinned(&mut self, surfs: Surfs, bones: Vec<H>, bind: Vec<V3>, shadows: bool) -> H {
+        assert_eq!(bones.len(), bind.len(), "one bind pivot per bone");
+        debug_assert!(surfs.iter().all(|s| s.0.w.len() == s.0.v.len() && s.0.w.iter().all(|w| w.bone.iter().zip(w.weight).all(|(b, wt)| wt == 0 || (*b as usize) < bones.len()))), "a skinned surface needs influences within its bones");
+        for (b, p) in bones.iter().zip(&bind) {
+            debug_assert!(self.ch.created.contains(b), "a bone must be made in the same frame as its skin");
+            self.nodes[b.0 as usize].bind = Some(*p);
+        }
+        let h = self.add(surfs, shadows);
+        self.nodes[h.0 as usize].skin = Some(Skin { bones, bind });
+        h
     }
 
     /// A node that only carries a transform for the nodes linked under it.
@@ -200,6 +241,7 @@ impl Scene {
         let n = &mut self.nodes[h.0 as usize];
         n.live = false;
         n.surfs = vec![];
+        n.skin = None;
         n.parent = None;
         self.freed.push(h.0);
         self.ch.removed.push(h);
@@ -251,5 +293,39 @@ mod tests {
         let d = s.pivot();
         assert!(d == a || d == b);
         assert_eq!(s.len(), 2);
+    }
+
+    #[test]
+    fn a_skinned_node_names_its_bones_and_marks_them() {
+        use crate::meshgen::{Geo, Influence, TriangleDefinition, Vertex};
+        let mut g = Geo::default();
+        for k in 0..3u8 {
+            g.v.push(Vertex { position: V3::new(k as f32, 0.0, 0.0), tex_coord: nalgebra::Vector2::zeros(), normal: V3::y(), tangent: nalgebra::Vector4::new(1.0, 0.0, 0.0, 1.0) });
+            g.w.push(Influence { bone: [k.min(1), 0, 0, 0], weight: [255, 0, 0, 0] });
+        }
+        g.t.push(TriangleDefinition([0, 1, 2]));
+        let mesh = g.build();
+        assert_eq!(mesh.w.len(), 3);
+        let mut s = Scene::new();
+        let root = s.pivot();
+        let (a, b) = (s.pivot(), s.pivot());
+        s.link(a, root);
+        s.link(b, a);
+        let skin = s.skinned(vec![(mesh, Mat::Solid)], vec![a, b], vec![V3::zeros(), V3::new(0.0, 1.0, 0.0)], true);
+        s.link(skin, root);
+        // the bones come before the skin in what a client is told, and carry their bind pivots
+        let ch = s.take_changes();
+        assert_eq!(ch.created, vec![root, a, b, skin]);
+        assert_eq!(s.get(b).unwrap().bind, Some(V3::new(0.0, 1.0, 0.0)));
+        assert!(s.get(root).unwrap().bind.is_none() && s.get(root).unwrap().skin.is_none());
+        let sk = s.get(skin).unwrap().skin.as_ref().unwrap();
+        assert_eq!((sk.bones.clone(), sk.bind.len()), (vec![a, b], 2));
+        // removing the figure takes skin and bones together
+        s.remove(root);
+        assert_eq!(s.take_changes().removed.len(), 4);
+        assert!(s.get(skin).is_none());
+        // a recycled slot is a plain node again
+        let p = s.pivot();
+        assert!(s.get(p).unwrap().bind.is_none() && s.get(p).unwrap().skin.is_none());
     }
 }

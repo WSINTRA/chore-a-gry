@@ -4,9 +4,12 @@
 use crate::mats::{MatHandle, Mats, Paint};
 use bevy::{
     asset::RenderAssetUsages,
-    camera::primitives::Aabb,
+    camera::{primitives::Aabb, visibility::DynamicSkinnedMeshBounds},
     light::NotShadowCaster,
-    mesh::Indices,
+    mesh::{
+        skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
+        Indices, VertexAttributeValues,
+    },
     prelude::*,
     render::render_resource::PrimitiveTopology,
 };
@@ -23,6 +26,9 @@ pub struct NodeTag;
 pub struct Mirror {
     ents: Vec<Option<Entity>>,
     meshes: HashMap<u64, (Weak<MeshData>, Handle<Mesh>, Aabb)>,
+    /// The inverse bind poses of each skinned mesh's skeleton, by mesh id: every figure that
+    /// shares the mesh shares them.
+    binds: HashMap<u64, Handle<SkinnedMeshInverseBindposes>>,
 }
 
 pub fn v3(v: &chore_core::meshgen::V3) -> Vec3 {
@@ -54,12 +60,23 @@ fn convert(m: &MeshData) -> (Mesh, Aabb) {
         tan.push([v.tangent.x, v.tangent.y, v.tangent.z, v.tangent.w]);
     }
     let idx: Vec<u32> = m.t.iter().flat_map(|t| t.0).collect();
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
+    // A skinned mesh (the characters) stays in the main world as well: Bevy works out its bounds
+    // every frame from the mesh's per-joint boxes and where the joints are
+    // (`DynamicSkinnedMeshBounds`), and reads those boxes from the asset.
+    let skinned = !m.w.is_empty();
+    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, if skinned { RenderAssetUsages::default() } else { RenderAssetUsages::RENDER_WORLD });
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nor);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
     mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tan);
     mesh.insert_indices(Indices::U32(idx));
+    if skinned {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_JOINT_INDEX, VertexAttributeValues::Uint16x4(m.w.iter().map(|w| w.bone.map(u16::from)).collect()));
+        mesh.insert_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT, m.w.iter().map(|w| w.weight.map(|x| x as f32 / 255.0)).collect::<Vec<[f32; 4]>>());
+        if let Err(e) = mesh.generate_skinned_mesh_bounds() {
+            warn!("skinned mesh without bounds: {e}");
+        }
+    }
     if m.v.is_empty() {
         (lo, hi) = (Vec3::ZERO, Vec3::ZERO);
     }
@@ -79,8 +96,19 @@ impl Mirror {
 
     /// Applies one frame's changes. Nodes made this frame are spawned with their present state;
     /// the rest are updated through `nodes`.
+    /// What makes a mesh entity a skinned one: the bone entities as its joints, and the inverse
+    /// bind poses (a move by minus each bone's bind pivot). Bevy then puts every vertex where its
+    /// joints take it whatever the entity's own transform is, turns normals and tangents with
+    /// them, and writes the previous frame's joints for motion vectors.
+    fn skin(&mut self, mesh: u64, skin: &gfx::Skin, binds: &mut Assets<SkinnedMeshInverseBindposes>) -> (SkinnedMesh, DynamicSkinnedMeshBounds) {
+        let inverse_bindposes = self.binds.entry(mesh).or_insert_with(|| binds.add(skin.bind.iter().map(|p| Mat4::from_translation(-v3(p))).collect::<Vec<_>>())).clone();
+        // a bone that is not there (it never should be) leaves its vertices in the rest pose
+        let joints = skin.bones.iter().map(|b| self.ents.get(b.0 as usize).copied().flatten().unwrap_or(Entity::PLACEHOLDER)).collect();
+        (SkinnedMesh { inverse_bindposes, joints }, DynamicSkinnedMeshBounds)
+    }
+
     #[allow(clippy::too_many_arguments)]
-    pub fn apply(&mut self, scene: &mut gfx::Scene, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, commands: &mut Commands, meshes: &mut Assets<Mesh>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
+    pub fn apply(&mut self, scene: &mut gfx::Scene, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, commands: &mut Commands, meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
         let Changes { removed, created, relinked, dirty } = scene.take_changes();
         for h in &removed {
             if let Some(e) = self.ents.get_mut(h.0 as usize).and_then(Option::take) {
@@ -91,13 +119,21 @@ impl Mirror {
         if !removed.is_empty() {
             // meshes nobody holds any more (dropped map cells, mostly) are freed with their handles
             self.meshes.retain(|_, (w, _, _)| w.strong_count() > 0);
+            let meshes = &self.meshes;
+            self.binds.retain(|id, _| meshes.contains_key(id));
         }
         for h in &created {
             let Some(n) = scene.get(*h) else { continue };
+            // (the bones of a skinned node were made before it, so their entities are known)
+            let skins: Vec<_> = n.skin.as_ref().map_or(vec![], |s| n.surfs.iter().map(|(m, _)| self.skin(m.id, s, binds)).collect());
+            let mut skins = skins.into_iter();
             let mut e = commands.spawn((NodeTag, transform(n), visibility(n)));
             if n.surfs.len() == 1 {
                 let (mesh, aabb) = self.mesh(&n.surfs[0].0, meshes);
                 e.insert((Mesh3d(mesh), aabb));
+                if let Some(s) = skins.next() {
+                    e.insert(s);
+                }
                 match mats.get(n.surfs[0].1, materials, paints) {
                     MatHandle::Std(h) => e.insert(MeshMaterial3d(h)),
                     MatHandle::Paint(h) => e.insert(MeshMaterial3d(h)),
@@ -111,6 +147,9 @@ impl Mirror {
                 for (m, mat) in &n.surfs {
                     let (mesh, aabb) = self.mesh(m, meshes);
                     let mut c = commands.spawn((Mesh3d(mesh), aabb, Transform::IDENTITY, ChildOf(id)));
+                    if let Some(s) = skins.next() {
+                        c.insert(s);
+                    }
                     match mats.get(*mat, materials, paints) {
                         MatHandle::Std(h) => c.insert(MeshMaterial3d(h)),
                         MatHandle::Paint(h) => c.insert(MeshMaterial3d(h)),

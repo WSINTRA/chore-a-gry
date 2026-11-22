@@ -205,7 +205,7 @@ fn frame(
     mut tune: ResMut<sky::Tune>,
     mut sky: ResMut<sky::Sky>,
     mut ambient: ResMut<GlobalAmbientLight>,
-    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>),
+    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>, ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>),
     mut nodes: Query<(&mut Transform, &mut Visibility), With<NodeTag>>,
     mut camera: Query<&mut Transform, (With<Camera3d>, Without<NodeTag>)>,
     mut sun: Query<(Entity, &mut Transform, &mut DirectionalLight), (With<sky::Sun>, Without<Camera3d>, Without<NodeTag>)>,
@@ -213,7 +213,7 @@ fn frame(
     mut cam_fx: Query<(Entity, &mut bevy::camera::Exposure, &mut Bloom, &mut bevy::light::AtmosphereEnvironmentMapLight), With<Camera3d>>,
 ) {
     let c = &mut *c;
-    let (meshes, materials, images, mediums, paints) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4);
+    let (meshes, materials, images, mediums, paints, binds) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4, &mut *assets.5);
     let Some(game) = c.game.as_mut() else {
         load_step(c, &mut mats, materials, images);
         return;
@@ -232,7 +232,7 @@ fn frame(
         tune.set(&name, v);
     }
     mats.retune(&tune, materials, paints);
-    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, &mut nodes);
+    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
     let cam = &game.sim.cam;
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
     if let Ok(mut t) = camera.single_mut() {

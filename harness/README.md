@@ -222,6 +222,22 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   `embed-models` and `embed-textures`, `meshgen::embedded_png`); the WebGPU client downloads
   `assets/<name>.png`, the cars' `.json`, and `assets-webgpu/<name>.hwm.z`, `_n.png`, `_r.png` at start-up (`webgpu/src/lib.rs`, `load_step`),
   so a new file must be in the `shipped!` list to be fetched.
+- Characters are either eleven rigid parts ("HWM2") or one skinned mesh ("HWM3": a mesh `skin`
+  whose vertices each follow up to four bones, and a list of bones; the format is written out at
+  `meshgen::parse_hwm_file`). The game tells them apart per file, so the two kinds can be mixed.
+  For a skinned one `render::build_human` makes the same part nodes as ever, without meshes, and
+  they are the bones (`body head thigh_l/r shin_l/r upper_l/r fore_l/r hand_r`, at the joints of
+  `models::rest_joints`); the file's helper bones (`hip_*`, `knee_*`, `shoulder_*`, `elbow_*`,
+  `neck`) are placed after every pose halfway between the two parts they join (`pose_helpers`).
+  Both clients skin on the graphics card: `gfx::Scene::skinned` is the node, Bevy's `SkinnedMesh`
+  and Fyrox's surface bones draw it. Scenario `joints` is for looking at every joint bent; the
+  tests `shipped_skinned_characters_fit_the_games_skeleton` and
+  `every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose` check a new file.
+- `remote.sh` sends this checkout's `game/assets-webgpu/` to the build machine and does not bring
+  it back, so after a bake make the WebGPU files there and fetch them before a WebGPU run:
+
+      CAG_SLOT=<yours> harness/remote.sh sh 'cargo run --release --manifest-path tools/maps/Cargo.toml'
+      rsync -az -e "ssh -p 2323 -o BatchMode=yes" ws@192.168.1.120:eggbox/cag-work/<yours>/game/assets-webgpu/ game/assets-webgpu/
 - How a client shades them is the material id on each surface (`gfx::Mat`): `Tex` (the atlas),
   `Tint` (atlas times a colour: car paint, bins), `Glass` (see-through on WebGPU, the painted pane
   on WebGL), `Burnt` (wrecks), `CarLamp` (head and tail lamps after dark), `Beam` (the light column
@@ -266,7 +282,7 @@ In a plain `tp x z heading` shot the follow camera may not end up looking along 
 Shared by both clients (`core/src/`):
 
 - `models.rs` - the joints every character shares, the four weapon shapes (`weapon_geo`), the windbreak
-- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `pose_human`: walk/aim/sit animation, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
+- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
 - `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
 - `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
 - `plan.rs` + `core/map/*.txt` (`core/MAP.md`) - the designed heartland: land use, heights, named areas, landmarks, road classes

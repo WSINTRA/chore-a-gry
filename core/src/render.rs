@@ -4,8 +4,8 @@ use crate::beasts::{animate_dog, animate_hare, animate_horse, build_horse, build
 use crate::animals::CoursePhase;
 use crate::gfx::{Mat, Mats};
 use crate::jobs::{LoadView, RiderState};
-use crate::meshgen::{self, v3, Geo, Model, Parts, PropModel, V3};
-use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
+use crate::meshgen::{self, v3, Bone, Geo, Model, Parts, PropModel, V3};
+use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_X, HIP_Y, KNEE, NECK, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
 use crate::tex::{sun_dir, tile_m, T_SAND, T_SKY, T_WATER};
@@ -15,6 +15,7 @@ pub(crate) use crate::gfx::{Surf, Surfs, H};
 use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::f32::consts::PI;
 
 pub(crate) fn rot_y(a: f32) -> UnitQuaternion<f32> {
@@ -318,6 +319,8 @@ struct HumanGfx {
     guns: Vec<(usize, H)>,
     head: Option<H>,
     hand: Option<H>,
+    /// When the model is one skinned mesh: the part nodes above are pivots, and bones of this.
+    skin: Option<SkinRig>,
     /// drawn this much larger or smaller than the skeleton
     scale: f32,
     /// smoothed speed and aim blend, so poses ease instead of snapping
@@ -327,32 +330,61 @@ struct HumanGfx {
     look: (f32, f32),
 }
 
-/// Shared mesh data for one model of character.
+/// The skinned mesh of a figure and the bones the game derives for it.
+struct SkinRig {
+    /// The skinned mesh node, linked under the root. Its transform moves no vertex (`gfx.rs`);
+    /// it is kept where the body is so that a client's bounds are about the figure.
+    node: H,
+    helpers: Vec<Helper>,
+}
+
+/// A bone that sits at a joint, turned halfway between the two parts that meet there, so that
+/// the skin round a bent knee or elbow keeps its girth (`meshgen::Bone`, kind 1).
+struct Helper {
+    node: H,
+    /// the part nodes it goes between; it sits at `b`'s joint
+    a: H,
+    b: H,
+    bulge: V3,
+}
+
+/// Shared mesh data for one model of character. A model is either rigid parts (the lists below
+/// each hold a mesh) or one skinned mesh (`skin`; the part lists are then empty and the parts are
+/// made as pivots).
 #[derive(Clone)]
 struct HumanSurf {
     body: Surfs,
-    thigh: [Surf; 2],
-    shin: [Surf; 2],
-    upper: [Surf; 2],
-    fore: [Surf; 2],
+    thigh: [Surfs; 2],
+    shin: [Surfs; 2],
+    upper: [Surfs; 2],
+    fore: [Surfs; 2],
     /// weapon shape and its mesh
     guns: Vec<(usize, Surf)>,
     /// head mesh and its pivot (the top of the neck) in body space
-    head: Option<(Surf, V3)>,
+    head: Option<(Surfs, V3)>,
     /// right hand, pivoting at the palm with the gun
-    hand: Option<Surf>,
+    hand: Option<Surfs>,
+    /// the skinned mesh and its bones
+    skin: Option<(Surf, Arc<Vec<Bone>>)>,
 }
 
-/// Every character is a Blender-built model of rigid parts whose pivots are the joints in
-/// `models.rs` (assets/player.py, assets/people.py), so the same poses drive them all.
-fn person_surf(models: &[Model], tex: Mat, guns: Vec<(usize, Surf)>) -> HumanSurf {
+/// Every character is a Blender-built model on the joints in `models.rs` (assets/player.py,
+/// assets/people.py), so the same poses drive them all: either rigid parts whose pivots are
+/// those joints, or one skinned mesh (a part with bone influences, `bones` being the file's
+/// skeleton) whose bones are the same parts by name plus helpers at the joints.
+fn person_surf(models: &[Model], bones: &[Bone], tex: Mat, guns: Vec<(usize, Surf)>) -> HumanSurf {
+    if let Some(m) = models.iter().find(|m| !m.geo.w.is_empty()) {
+        let neck = bones.iter().find(|b| b.name == "head").map_or(v3(NECK.0, NECK.1, NECK.2), |b| b.pivot);
+        let none = || [vec![], vec![]];
+        return HumanSurf { body: vec![], thigh: none(), shin: none(), upper: none(), fore: none(), guns, head: Some((vec![], neck)), hand: Some(vec![]), skin: Some(((m.geo.clone().build(), tex), Arc::new(bones.to_vec()))) };
+    }
     let get = |name: &str| {
         let model = models.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("a character model has no part {name}"));
-        ((model.geo.clone().build(), tex), model.pivot)
+        (vec![(model.geo.clone().build(), tex)], model.pivot)
     };
     let s = |name: &str| get(name).0;
     HumanSurf {
-        body: vec![s("body")],
+        body: s("body"),
         thigh: [s("thigh_l"), s("thigh_r")],
         shin: [s("shin_l"), s("shin_r")],
         upper: [s("upper_l"), s("upper_r")],
@@ -360,6 +392,7 @@ fn person_surf(models: &[Model], tex: Mat, guns: Vec<(usize, Surf)>) -> HumanSur
         guns,
         head: Some(get("head")),
         hand: Some(s("hand_r")),
+        skin: None,
     }
 }
 
@@ -376,8 +409,8 @@ fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
     scene.node(root).set_scale(v3(scale, scale, scale));
     let body = mesh_node(scene, hs.body.clone(), true);
     scene.link(body, root);
-    let part = |scene: &mut Scene, s: &Surf, parent: H, pos: V3| {
-        let h = mesh_node(scene, vec![s.clone()], true);
+    let part = |scene: &mut Scene, s: &Surfs, parent: H, pos: V3| {
+        let h = mesh_node(scene, s.clone(), true);
         scene.node(h).set_position(pos);
         scene.link(h, parent);
         h
@@ -397,17 +430,82 @@ fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
         .guns
         .iter()
         .map(|(w, s)| {
-            let h = part(scene, s, gun, v3(0.0, 0.0, 0.0));
+            let h = part(scene, &vec![s.clone()], gun, v3(0.0, 0.0, 0.0));
             scene.node(h).set_visibility(false);
             (*w, h)
         })
         .collect();
     let head = hs.head.as_ref().map(|(s, p)| part(scene, s, body, *p));
     let hand = hs.hand.as_ref().map(|s| part(scene, s, fore[1], v3(0.0, -HAND, 0.0)));
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0) }
+    // one skinned mesh over the parts: each bone the game drives is the part node of its name,
+    // each helper a pivot under the root that `pose_helpers` places after every pose
+    let skin = hs.skin.as_ref().map(|(surf, bones)| {
+        let mut nodes: Vec<H> = Vec::with_capacity(bones.len());
+        for (i, b) in bones.iter().enumerate() {
+            let named = match b.name.as_str() {
+                _ if b.kind != 0 => None,
+                "body" => Some(body),
+                "head" => head,
+                "thigh_l" => Some(leg[0]),
+                "thigh_r" => Some(leg[1]),
+                "shin_l" => Some(shin[0]),
+                "shin_r" => Some(shin[1]),
+                "upper_l" => Some(arm[0]),
+                "upper_r" => Some(arm[1]),
+                "fore_l" => Some(fore[0]),
+                "fore_r" => Some(fore[1]),
+                "hand_r" => hand,
+                _ => None,
+            };
+            nodes.push(named.unwrap_or_else(|| {
+                // a helper, or a bone the game has no part for: that one rides on its parent
+                let (to, at) = match usize::try_from(b.parent).ok().filter(|p| *p < i && b.kind == 0) {
+                    Some(p) => (nodes[p], b.pivot - bones[p].pivot),
+                    None => (root, b.pivot),
+                };
+                let h = pivot(scene);
+                scene.node(h).set_position(at);
+                scene.link(h, to);
+                h
+            }));
+        }
+        let at = |i: i32| usize::try_from(i).ok().and_then(|i| nodes.get(i).copied()).unwrap_or(body);
+        let helpers = bones.iter().zip(&nodes).filter(|(b, _)| b.kind != 0).map(|(b, n)| Helper { node: *n, a: at(b.a), b: at(b.b), bulge: b.bulge }).collect();
+        let node = scene.skinned(vec![surf.clone()], nodes, bones.iter().map(|b| b.pivot).collect(), true);
+        scene.link(node, root);
+        SkinRig { node, helpers }
+    });
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0) }
 }
 
-const HIP_X: f32 = 0.1;
+/// Where a node is and how it is turned in the space of `root`, some way above it. Nothing
+/// between the two may be scaled (only a figure's root is).
+fn under_root(scene: &Scene, h: H, root: H) -> (V3, UnitQuaternion<f32>) {
+    let Some(n) = scene.get(h) else { return (V3::zeros(), UnitQuaternion::identity()) };
+    let (mut p, mut q, mut up) = (n.pos, n.rot, n.parent);
+    while let Some(n) = up.filter(|u| *u != root).and_then(|u| scene.get(u)) {
+        p = n.pos + n.rot * p;
+        q = n.rot * q;
+        up = n.parent;
+    }
+    (p, q)
+}
+
+/// Places a skinned figure's helper bones from the parts as they have just been posed: each at
+/// its joint, turned exactly halfway (along the shorter arc) between the two parts that meet
+/// there, and pushed out by its bulge times the sine of half the angle between them. Positions
+/// are in the root's space, so the root's scale carries the bulge with the figure's size.
+fn pose_helpers(scene: &mut Scene, g: &HumanGfx) {
+    let Some(rig) = &g.skin else { return };
+    for h in &rig.helpers {
+        let ((_, qa), (pb, qb)) = (under_root(scene, h.a, g.root), under_root(scene, h.b, g.root));
+        let near = if qa.coords.dot(&qb.coords) < 0.0 { UnitQuaternion::new_unchecked(-qb.into_inner()) } else { qb };
+        // halfway, the normalised sum is the spherical mean exactly
+        let half = qa.nlerp(&near, 0.5);
+        let bend = qa.angle_to(&qb);
+        set(scene, h.node, pb + half * (h.bulge * (bend * 0.5).sin()), half);
+    }
+}
 
 /// Everything `pose_human` needs to know about a character this frame.
 struct Gait {
@@ -706,6 +804,13 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8) * rot_z(-0.10 * aim) * rot_y(-0.10 * aim);
         scene.node(h).set_rotation(q);
     }
+    if let Some(rig) = &g.skin {
+        // the skinned mesh's bounds are about the root (a ragdoll leaves it elsewhere)
+        if scene.get(rig.node).is_some_and(|n| n.pos != V3::zeros() || n.rot != id) {
+            set(scene, rig.node, V3::zeros(), id);
+        }
+        pose_helpers(scene, g);
+    }
 }
 
 /// Poses the character meshes from ragdoll points (all in world space; the root sits at the origin).
@@ -752,6 +857,11 @@ fn pose_ragdoll(scene: &mut Scene, g: &HumanGfx, rd: &Ragdoll, armed: bool) {
         // the head lolls the way the body is falling
         let v = rd.p[S_L] - rd.p[S_R];
         scene.node(h).set_rotation(rot_z((v.y * 1.2).clamp(-0.45, 0.45)) * rot_x(0.2));
+    }
+    if let Some(rig) = &g.skin {
+        // the root stays at the world's origin here: carry the skinned mesh's bounds with the body
+        set(scene, rig.node, hips - q * v3(0.0, HIP_Y, 0.0), q);
+        pose_helpers(scene, g);
     }
 }
 
@@ -1107,7 +1217,7 @@ impl Render {
             g.build()
         };
         let gun_surf: Vec<Mesh> = (0..WEAPON_SHAPES).map(|w| weapon_geo(w).build()).collect();
-        let ps = person_surf(meshgen::player_models(), mats.tex[crate::tex::T_PLAYER], gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).collect());
+        let ps = person_surf(meshgen::player_models(), meshgen::player_bones(), mats.tex[crate::tex::T_PLAYER], gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).collect());
         let player = build_human(scene, &ps, 1.0);
         let bale = mesh_node(scene, model_surfs(PropModel::Bale, 0), true);
         scene.node(bale).set_position(v3(0.0, 1.13, 0.37)).set_rotation(rot_x(0.12)).set_scale(v3(0.86, 0.86, 0.86)).set_visibility(false);
@@ -1332,7 +1442,7 @@ impl Render {
             .or_insert_with(|| {
                 // the bobbies carry a pistol, armed response an SMG
                 let held = if model == meshgen::PERSON_ARMED { vec![1] } else if model >= meshgen::PERSON_BOBBY { vec![0] } else { vec![] };
-                person_surf(meshgen::person_models(model), mats.tex[meshgen::person_tex(model)], held.into_iter().map(|w| (w, (guns[w].clone(), mats.solid))).collect())
+                person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().map(|w| (w, (guns[w].clone(), mats.solid))).collect())
             })
             .clone()
     }
@@ -2179,6 +2289,136 @@ mod tests {
             s.step(&Input::default(), 1.0 / 30.0);
             r.sync(scene, s, 1.0 / 30.0);
             scene.take_changes();
+        }
+    }
+
+    /// A node's transform in the world: every parent's, scale included.
+    fn world(scene: &Scene, h: H) -> Matrix4<f32> {
+        let n = scene.get(h).unwrap();
+        let m = Matrix4::new_translation(&n.pos) * n.rot.to_homogeneous() * Matrix4::new_nonuniform_scaling(&n.scale);
+        n.parent.map_or(m, |p| world(scene, p) * m)
+    }
+
+    /// What each bone of a skinned figure does to the rest pose: its node's world transform
+    /// after a move by minus its bind pivot.
+    fn skin_matrices(scene: &Scene, g: &HumanGfx) -> Vec<Matrix4<f32>> {
+        let skin = scene.get(g.skin.as_ref().unwrap().node).unwrap().skin.as_ref().unwrap();
+        skin.bones.iter().zip(&skin.bind).map(|(b, p)| world(scene, *b) * Matrix4::new_translation(&-p)).collect()
+    }
+
+    fn walking() -> Gait {
+        let mut gait = Gait::on_foot(3.0, 0.0, 4.0, 0.7, 1.1, 6.5);
+        gait.look = (0.6, 0.1);
+        gait
+    }
+
+    #[test]
+    fn a_skinned_figure_rests_on_its_bind_pose_and_its_helpers_go_halfway() {
+        let f = meshgen::parse_hwm_file(&meshgen::synthetic_hwm3());
+        let hs = person_surf(&f.models, &f.bones, Mat::Solid, vec![(0, (weapon_geo(0).build(), Mat::Solid))]);
+        assert!(hs.skin.is_some() && hs.body.is_empty() && hs.hand.as_ref().is_some_and(|h| h.is_empty()));
+        let mut scene = Scene::new();
+        let mut g = build_human(&mut scene, &hs, 1.0);
+        // the parts are pivots, the skin is the one mesh besides the gun, and every bone is a node
+        let rig = g.skin.as_ref().unwrap();
+        assert_eq!(rig.helpers.len(), 9);
+        let node = scene.get(rig.node).unwrap();
+        assert!(node.parent == Some(g.root) && node.surfs.len() == 1 && node.shadows);
+        let skin = node.skin.clone().unwrap();
+        assert_eq!(skin.bones.len(), f.bones.len());
+        assert!(skin.bones[..11] == [g.body, g.head.unwrap(), g.leg[0], g.leg[1], g.shin[0], g.shin[1], g.arm[0], g.arm[1], g.fore[0], g.fore[1], g.hand.unwrap()]);
+        for h in [g.body, g.leg[0], g.shin[1], g.arm[0], g.fore[1], g.head.unwrap(), g.hand.unwrap()] {
+            assert!(scene.get(h).unwrap().surfs.is_empty() && scene.get(h).unwrap().bind.is_some());
+        }
+        assert!(scene.get(g.gun).unwrap().bind.is_none() && scene.get(g.guns[0].1).unwrap().surfs.len() == 1);
+        // as built, and again once the helpers have been placed, nothing moves a vertex
+        for pass in 0..2 {
+            for (k, m) in skin_matrices(&scene, &g).iter().enumerate() {
+                assert!((m - Matrix4::identity()).norm() < 1e-5, "pass {pass}: bone {} is off its bind pose: {m}", f.bones[k].name);
+            }
+            pose_helpers(&mut scene, &g);
+        }
+        // a bent left knee: thigh forward 0.6, shin back 1.0 on it. The knee's helper turns half
+        // of the 1.0 and is pushed out along its own z by the bulge times sin(0.5)
+        scene.node(g.leg[0]).set_rotation(rot_x(-0.6));
+        scene.node(g.shin[0]).set_rotation(rot_x(1.0));
+        pose_helpers(&mut scene, &g);
+        let knee = scene.get(g.skin.as_ref().unwrap().helpers[2].node).unwrap();
+        assert!(knee.rot.angle_to(&rot_x(-0.1)) < 1e-4, "{:?}", knee.rot);
+        let joint = v3(HIP_X, HIP_Y, 0.0) + rot_x(-0.6) * v3(0.0, -KNEE, 0.0);
+        assert!((knee.pos - (joint + rot_x(-0.1) * v3(0.0, 0.0, 0.03) * 0.5f32.sin())).norm() < 1e-5, "{:?}", knee.pos);
+        // the hip's helper goes halfway between the body and the thigh, and stays on the hip
+        let hip = scene.get(g.skin.as_ref().unwrap().helpers[0].node).unwrap();
+        assert!(hip.rot.angle_to(&rot_x(-0.3)) < 1e-4 && (hip.pos - v3(HIP_X, HIP_Y, 0.0)).norm() < 1e-5);
+        // the right side has not moved
+        let m = skin_matrices(&scene, &g);
+        assert!((m[3] - Matrix4::identity()).norm() < 1e-5 && (m[12] - Matrix4::identity()).norm() < 1e-5);
+        // more than half a turn apart the shorter arc is taken: 3.5 forward is 2.78 back
+        scene.node(g.leg[0]).set_rotation(rot_x(3.0));
+        scene.node(g.shin[0]).set_rotation(rot_x(3.5));
+        pose_helpers(&mut scene, &g);
+        let knee = scene.get(g.skin.as_ref().unwrap().helpers[2].node).unwrap();
+        assert!(knee.rot.angle_to(&rot_x(3.0 - (2.0 * PI - 3.5) / 2.0)) < 1e-3, "{:?}", knee.rot);
+
+        // posed by the game: running, the joints hold together (each joint is where both of its
+        // bones put it), the skinned node sits at the root, and a smaller figure is all smaller
+        scene.node(g.root).set_scale(v3(0.9, 0.9, 0.9));
+        g.scale = 0.9;
+        for _ in 0..20 {
+            pose_human(&mut scene, &mut g, &walking(), 1.0 / 30.0);
+        }
+        let m = skin_matrices(&scene, &g);
+        let at = |k: usize, p: V3| m[k].transform_point(&nalgebra::Point3::from(p)).coords;
+        for (k, b) in f.bones.iter().enumerate() {
+            assert!((m[k].fixed_view::<3, 3>(0, 0).determinant() - 0.729).abs() < 1e-3, "{}", b.name);
+            if b.kind == 1 && b.bulge == V3::zeros() {
+                assert!((at(k, b.pivot) - at(b.b as usize, b.pivot)).norm() < 1e-4, "helper {} has left its joint", b.name);
+            }
+        }
+        for (child, parent) in [(4, 2), (5, 3), (8, 6), (9, 7), (10, 9)] {
+            assert!((at(child, f.bones[child].pivot) - at(parent, f.bones[child].pivot)).norm() < 1e-4, "{} has come off {}", f.bones[child].name, f.bones[parent].name);
+        }
+        assert!(at(4, f.bones[4].pivot).y > 0.2 && (at(0, V3::zeros()) - v3(3.0, 0.0, 4.0)).xz().norm() < 0.3);
+        let node = scene.get(g.skin.as_ref().unwrap().node).unwrap();
+        assert!(node.pos == V3::zeros() && node.rot == UnitQuaternion::identity());
+
+        // knocked down: the root goes to the world's origin and the skinned node to the body
+        let rd = Ragdoll::new(30.0, 2.0, -12.0, 0.4, v3(2.0, 3.0, 0.0), &mut crate::world::Rng(7));
+        pose_ragdoll(&mut scene, &g, &rd, false);
+        let (node, body) = (scene.get(g.skin.as_ref().unwrap().node).unwrap(), scene.get(g.body).unwrap());
+        assert!(node.pos == body.pos && node.rot == body.rot && (node.pos - rd.hips()).norm() < 1.0);
+        let m = skin_matrices(&scene, &g);
+        for (k, b) in f.bones.iter().enumerate() {
+            let p = m[k].transform_point(&nalgebra::Point3::from(b.pivot)).coords;
+            assert!((p - rd.hips()).norm() < 1.6 && (m[k].fixed_view::<3, 3>(0, 0).determinant() - 1.0).abs() < 1e-3, "{} at {p:?}", b.name);
+        }
+        // and back on his feet the node returns to the root
+        pose_human(&mut scene, &mut g, &walking(), 1.0 / 30.0);
+        assert!(scene.get(g.skin.as_ref().unwrap().node).unwrap().pos == V3::zeros());
+        scene.remove(g.root);
+        assert!(scene.is_empty());
+    }
+
+    /// Each shipped character, rigid or skinned, builds and poses; a skinned one starts exactly
+    /// on its bind pose (so the file's bones agree with the parts the game hangs them on).
+    #[test]
+    fn every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose() {
+        let mut all: Vec<(&[Model], &[Bone])> = vec![(meshgen::player_models(), meshgen::player_bones())];
+        all.extend((0..meshgen::PERSON_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
+        for (i, (models, bones)) in all.into_iter().enumerate() {
+            let hs = person_surf(models, bones, Mat::Solid, vec![]);
+            let mut scene = Scene::new();
+            let mut g = build_human(&mut scene, &hs, 1.0);
+            assert_eq!(g.skin.is_some(), !bones.is_empty(), "character {i}");
+            if g.skin.is_some() {
+                pose_helpers(&mut scene, &g);
+                for (k, m) in skin_matrices(&scene, &g).iter().enumerate() {
+                    assert!((m - Matrix4::identity()).norm() < 2e-3, "character {i}: bone {} is off its bind pose: {m}", bones[k].name);
+                }
+            } else {
+                assert!(!scene.get(g.body).unwrap().surfs.is_empty() && !scene.get(g.shin[0]).unwrap().surfs.is_empty());
+            }
+            pose_human(&mut scene, &mut g, &walking(), 1.0 / 30.0);
         }
     }
 
