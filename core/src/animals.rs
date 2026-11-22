@@ -336,6 +336,17 @@ impl Sim {
             h.x += h.h.sin() * h.speed * dt;
             h.z += h.h.cos() * h.speed * dt;
             h.stride += h.speed * dt / horse_stride(h.speed);
+            // round trees and posts, never through them
+            if let Some(c) = self.world.cells.get(&h.cell) {
+                for t in c.colliders.iter().filter(|t| t.max_x - t.min_x < 1.0 && t.max_z - t.min_z < 1.0) {
+                    let (dx, dz) = (h.x - (t.min_x + t.max_x) * 0.5, h.z - (t.min_z + t.max_z) * 0.5);
+                    let d = dx.hypot(dz);
+                    if d < 1.4 && d > 0.01 {
+                        h.x += dx / d * (1.4 - d);
+                        h.z += dz / d * (1.4 - d);
+                    }
+                }
+            }
         }
         // loose horses keep clear of each other
         for a in 0..self.horses.len() {

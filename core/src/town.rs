@@ -57,7 +57,12 @@ struct Gen {
     cj: i32,
     /// Absolute height that y = 0 of the geometry being emitted will end up at (see `lifted`).
     lift: f32,
+    /// Where this cell's trees stand, so animals are not put inside one.
+    trees: Vec<(f32, f32)>,
 }
+
+/// Trees and standing horses keep at least this far apart (metres, trunk to horse's middle).
+const TREE_CLEAR: f32 = 2.6;
 
 fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {
     Matrix4::new_translation(&v3(x, y, z))
@@ -312,6 +317,11 @@ impl Gen {
         let gy = ground_y(x, z) - self.lift;
         let yaw = self.rng.range(0.0, TAU);
         let mat = tr(x, gy - 0.1, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous() * Matrix4::new_nonuniform_scaling(&v3(s * self.rng.range(0.9, 1.1), s, s * self.rng.range(0.9, 1.1)));
+        // never grow a tree through a horse that is already standing here
+        if self.c.horses.iter().any(|s| (s.x - x).hypot(s.z - z) < TREE_CLEAR) {
+            return;
+        }
+        self.trees.push((x, z));
         self.p.tex(T_TREES).append(&m.geo, &mat);
         self.c.colliders.push(Collider { min_x: x - 0.3, max_x: x + 0.3, min_z: z - 0.3, max_z: z + 0.3, h: gy + h, los: false });
     }
@@ -823,7 +833,20 @@ impl Gen {
     }
     /// A tethered horse: the animal itself is an animated model drawn by the renderer; here it
     /// gets its place, something solid to bump into, and the tether peg.
-    fn horse(&mut self, spot: HorseSpot) {
+    /// Moves a spot out from under any tree already planted in this cell.
+    fn clear_of_trees(&self, mut x: f32, mut z: f32) -> (f32, f32) {
+        for _ in 0..4 {
+            let Some(&(tx, tz)) = self.trees.iter().find(|t| (t.0 - x).hypot(t.1 - z) < TREE_CLEAR) else { break };
+            let (dx, dz) = (x - tx, z - tz);
+            let d = dx.hypot(dz);
+            let (ux, uz) = if d > 0.05 { (dx / d, dz / d) } else { (1.0, 0.0) };
+            x = tx + ux * (TREE_CLEAR + 0.2);
+            z = tz + uz * (TREE_CLEAR + 0.2);
+        }
+        (x, z)
+    }
+    fn horse(&mut self, mut spot: HorseSpot) {
+        (spot.x, spot.z) = self.clear_of_trees(spot.x, spot.z);
         let (x, z) = (spot.x, spot.z);
         let base = ground_y(x, z);
         self.c.horses.push(spot);
@@ -835,6 +858,7 @@ impl Gen {
     /// A horse loose in a field: it wanders, so it has no fixed collider (animals.rs keeps people
     /// from walking through it).
     fn loose_horse(&mut self, x: f32, z: f32, roam: f32) {
+        let (x, z) = self.clear_of_trees(x, z);
         let coat = [0u8, 1, 2, 3, 1, 0, 2, 1][self.rng.idx(8)];
         let (yaw, scale) = (self.rng.range(0.0, TAU), self.rng.range(0.86, 1.08));
         self.c.horses.push(HorseSpot { x, z, yaw, coat, scale, roam, home: false });
@@ -1819,7 +1843,7 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
     let kind = cell_kind(ci, cj);
-    let mut g = Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0 };
+    let mut g = Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] };
     if kind == CellKind::Sea {
         return (g.c, g.p);
     }
@@ -1944,6 +1968,26 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
         }
         for s in [-1.0f32, 1.0] {
             g.p.col(0xf0f0ec).cuboid(v3(287.0, 1.55, z + s * 2.45), v3(50.0, 0.07, 0.07));
+        }
+    }
+}
+
+#[cfg(test)]
+mod horse_tree_tests {
+    use super::*;
+    /// No horse is placed inside a tree (trees are the 0.6 m square colliders with no sight block).
+    #[test]
+    fn horses_stand_clear_of_trees() {
+        for ci in -24..8 {
+            for cj in -22..18 {
+                let (c, _) = gen_cell(ci, cj);
+                for h in &c.horses {
+                    for t in c.colliders.iter().filter(|t| !t.los && (t.max_x - t.min_x - 0.6).abs() < 1e-3 && (t.max_z - t.min_z - 0.6).abs() < 1e-3) {
+                        let (tx, tz) = ((t.min_x + t.max_x) * 0.5, (t.min_z + t.max_z) * 0.5);
+                        assert!((h.x - tx).hypot(h.z - tz) > 2.0, "horse at {:.1},{:.1} in a tree in cell {ci},{cj}", h.x, h.z);
+                    }
+                }
+            }
         }
     }
 }

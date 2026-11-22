@@ -19,11 +19,11 @@ out of the way. Ladjo comes home to an estate where his name is dirt, his horses
 and Mallone's lads are waiting to see whether he has learned his lesson.
 
 He tries to get by in gorjer society by honest graft and wheeling and dealing. He meets an old
-Romani man, the **Puro**, who starts to teach him the language he was never given: Romanes. With
+Romani man, **Abraham**, the Puro, who starts to teach him the language he was never given: Romanes. With
 the words comes the history: where his people came from, the long road across Europe, what was
 done to them in the war and before it and since. For the first time Ladjo has somewhere to stand.
 
-Then Mallone takes the Puro's daughter to bring Ladjo to heel. Ladjo gives himself up in exchange
+Then Mallone takes his daughter, **Sophi**, to bring Ladjo to heel. Ladjo gives himself up in exchange
 for her, so that she and her father can get away to the secret atching-place the families keep in
 the hills. Held at Mallone's warehouse on the staithe, he has to find his own way out, fight and
 run back through the estates that made him, and get out of town for good. The game ends on the
@@ -60,23 +60,46 @@ moor road at first light, with the camp fire, the old man, his daughter, and his
 6. Before release, have Romani readers and speakers review the script, the voices and the
    history. Budget time for their changes.
 
+### The narrator
+
+A narrator's voice frames the game: over the opening, between acts, and over the ending. The
+narrator says plainly what the scenes show: that Gypsies and Travellers have a story, and that
+part of it is putting up with this from the papers and from a good portion of the public (not
+all of them, and the game shows the ones who are decent). The comment section under any
+newspaper story about Travellers is the model for the town's background noise: Gazette letters
+pages, phone-in radio, overheard remarks. The narrator carries the context so that characters do
+not have to make speeches, and so abuse heard in the world is never left standing unanswered.
+**Decide:** who the narrator is. Suggestion: Sophi, years later.
+
+### Mayhem
+
+The genre lets the player run riot, and the game keeps that freedom because the satire needs it:
+the player arrives expecting a rampage. But the world answers in character. Hurting ordinary
+people brings the muskra's down harder on him than on anyone else, puts "GYPSY THUG" on the
+Gazette's front page, shuts doors on the estate that would have hidden him in act three, and
+makes Abraham go quiet. Story scenes never require killing and Ladjo never kills in one; fists
+are the default, guns are rare and ruinous. A player who rampages can still finish the story,
+with a harder road back and a colder welcome.
+
 ## 3. People
 
 | Who | What they are | How they are played |
 | --- | --- | --- |
 | **Ladjo** | Protagonist. Romanichal, thirties, flat cap, waistcoat, red diklo. Horseman, bare-knuckle fighter, just out of prison. Dry, guarded, gentle with animals and old people. | The player. Speaks little at first, more as the game goes on; his Romanes starts at a handful of words. |
-| **The Puro** (name **Decide**) | An old Romani man living quietly in town: a horse-dealer in his day (a groiéngro), a widower. Teacher, conscience, the mentor of the journey. | Found at the allotments or Fair Field. Lessons are walks and jobs done together. |
-| **His daughter** (name **Decide**) | Works in town, passes as gorjer when she has to, tired of both worlds. Sharp, practical, not waiting to be rescued. | Ally before she is hostage: gives jobs, drives, argues with Ladjo. During the exchange and after it she acts (see 4, beat 9). |
+| **Abraham**, the Puro | An old Romani man living quietly in town: a horse-dealer in his day (a groiéngro), a widower. Teacher, conscience, the mentor of the journey. | Found at the allotments or Fair Field. Lessons are walks and jobs done together. |
+| **Sophi**, his daughter | Works in town, passes as gorjer when she has to, tired of both worlds. Sharp, practical, not waiting to be rescued. | Ally before she is hostage: gives jobs, drives, argues with Ladjo. During the exchange and after it she acts (see 4, beat 9). |
 | **Skin and Bone Mallone** | Runs Skelby's drugs from Beckfoot. Gaunt, soft-spoken, respectable front (scrap, skips, a boxing club). Framed Ladjo because Ladjo would not sell for him and beat one of his lads. | Rarely seen until the third act; present through his men, his vans, his name on skips. |
 | **Mallone's lads** | Two or three named lieutenants and a pool of henchmen. | Territory, pursuit cars, the warehouse. |
 | **The muskra's** | The police: mostly indifferent, some hostile, one decent sergeant (**Decide** whether he matters). | The existing heat system, plus stop-and-search and being moved on. |
 | **The estate** | Neighbours who know him: some loyal, some afraid, some who shopped him. | Job givers, gossip, doors that open or shut with his standing. |
 | **The cob and the mare** | His horse and the neighbour's. More horses come back to him through the story. | The trap, the Gry job, the end goal. |
 
-**Decide:** *Ladjo* as a name. In Angloromani "ladj" carries the sense of shame ("ladged",
-"ladgeful" are still said in the North East). If that is intended, it is a strong idea (the name
-the world gave him against the one he earns) and the Puro could give him another name late in the
-story. If it is not intended, check it with a speaker before it is fixed.
+**The name.** *Ladjo* echoes "ladged": embarrassed, shamed. It is the name the world hung on him.
+Abraham notices it at their first meeting, and what Ladjo is called by the end is part of the
+story (the author to decide whether Abraham gives him another name or he keeps it and owns it).
+
+**The charge.** He was sent down for stealing a horse: his own, which Mallone's people had taken.
+The title is the charge sheet.
 
 ## 4. The journey, beat by beat
 
@@ -154,9 +177,11 @@ spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
     - Play: the game's full chase vocabulary: on foot through ginnels and back lanes, a stolen
       car, the trap, hiding with neighbours who will or will not open the door depending on how
       he treated them in act two.
-    - Scene: Mallone on the viaduct, the last confrontation. **Decide:** whether Ladjo can kill
-      him, hand him to the decent sergeant with the evidence from the warehouse, or simply leave
-      him standing there; the ending's tone hangs on it.
+    - Scene: Mallone on the viaduct, the last confrontation. It is a bare-knuckle fight and Ladjo
+      wins it. He does not kill him. He leaves him on the road and goes home.
+    - Epilogue (after the credits begin, told by the narrator over a Gazette front page): Mallone
+      flies to his villa in Spain to let the bruises heal. When he flies home he is arrested at
+      the airport as a heroin distributor. For once the paper prints the right man's name.
 12. **Home.** *Return.* The moor road at first light. Patrin on the gatepost. The fire, the old man
     and his daughter, the horses on the hill.
     - Play: the last drive, unhurried; the HUD entirely in Romanes; then free roam from the camp,
@@ -239,10 +264,16 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
     one real speaker for one character is the best money the project could spend.
   - Until voices are good enough, ship scenes subtitled with a light non-verbal vocal (breath,
     a hum, a laugh) rather than bad speech.
-- **Music.** The author makes music: the score should be theirs. Needs: a theme for Ladjo (one
-  instrument, then fuller as he gathers his people), a cold motif for Mallone, a road tune for
-  the trap, fair-day music played in the world by people at the fair, and silence used on purpose.
-  Radio in cars with late-90s-sounding original tracks is a natural home for a satire.
+- **Music.** The score is the author's own. Two EPs are in `assets/music/` (kept out of git;
+  these are working copies, to be replaced by the original masters):
+  *Tapes from the Trailer* (Take What Is Yours, North Wind Saviour, Arc Angel, Ugly on the
+  Outside, Braindead Institution, Gigatronic Message) and *The Darkest Night* (Only Your Self To
+  Blame, Im Outside, Darkest Night, The Boot That Kicks In Your Face, Really Sorry).
+  First use: a car radio station that plays them in vehicles, then placing tracks against
+  scenes (the author to say which track belongs to which moment: titles alone suggest *Take What
+  Is Yours* for the cob job and *Im Outside* for the release, but that is a guess from the names).
+  Still needed: a road tune for the trap, fair-day music played in the world, and silence used
+  on purpose.
 - **The town.** Gulls and surf at the front, the works hum, hooves and iron tyres, estate dogs,
   kids, ice-cream van, pub doors, rain. Prejudice should be audible too: a conversation that
   stops when he walks in.
@@ -308,16 +339,14 @@ Each step becomes tasks in `harness/TASKS.md` with a scenario that plays the con
 
 ## 11. Open questions for the author
 
-1. Names: the Puro, his daughter, Mallone's lieutenants, the decent sergeant if there is one.
-2. *Ladjo*: is the echo of "shame" intended? (section 3)
-3. What exactly was he framed for? Suggestion: stealing a horse. It makes the title the charge
-   sheet, and he was only taking back his own.
-4. The daughter: how much of the third act is hers? Suggestion in beat 9; she could also be the
-   one who brings the evidence out.
-5. The ending for Mallone (beat 11), and whether Ladjo can kill at all in the story.
-6. How much of the open-world mayhem of the genre survives: can the player rampage, and what
-   does the story do about it if they do?
-7. Language on screen: how far the HUD goes into Romanes, and the slur policy (section 2).
-8. Music: which of the author's own tracks or new pieces, and whether Kushty Buck artists appear
-   on the in-game radio.
-9. Who reviews for the community, and when.
+1. Who the narrator is (suggestion: Sophi, years later).
+2. Whether Ladjo keeps his name at the end or is given another.
+3. Names for Mallone's lieutenants, and whether there is a decent sergeant.
+4. Which track goes with which scene.
+5. How far the HUD goes into Romanes.
+6. Who reviews for the community, and when.
+
+Settled: Abraham and Sophi; the charge was stealing back his own horse; "ladged" means
+embarrassed and the echo is meant; Mallone is beaten, flees to Spain and is arrested at the
+airport on his return; mayhem is allowed and answered by the world; a narrator frames the story;
+the music is the author's.
