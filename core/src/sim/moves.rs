@@ -557,10 +557,13 @@ impl Sim {
         }
         let p = &mut self.player;
         if let Some((qx, qz)) = mantle {
+            // climbing up takes what speed he had: he arrives on top, not across it
             p.x = qx;
             p.z = qz;
             y = foot.0;
             vy = vy.min(0.0);
+            p.moves.vx = 0.0;
+            p.moves.vz = 0.0;
         }
         let m = &mut p.moves;
         if state == Move::Air {
@@ -682,8 +685,117 @@ impl Sim {
         }
     }
 
+    /// The nearest wall (a garden wall, a hedge) about `height` m high to a point, within 150 m,
+    /// and a place `back` m out from its face to stand square to it with clear ground between:
+    /// (x, z, heading that faces it). For the harness (`goto wall`), so that scenarios find a
+    /// wall wherever the town has put one.
+    pub fn wall_stand(&self, x: f32, z: f32, height: f32, back: f32) -> Option<(f32, f32, f32)> {
+        // (middle, half thickness, half length, unit along it)
+        let mut walls: Vec<(f32, f32, f32, f32, (f32, f32))> = vec![];
+        for c in self.world.cells.values() {
+            for b in &c.colliders {
+                let (sx, sz) = (b.max_x - b.min_x, b.max_z - b.min_z);
+                let along = if sx > sz { (1.0, 0.0) } else { (0.0, 1.0) };
+                walls.push(((b.min_x + b.max_x) * 0.5, (b.min_z + b.max_z) * 0.5, sx.min(sz) * 0.5, sx.max(sz) * 0.5, along));
+                let top = b.h;
+                let w = walls.last_mut().unwrap();
+                if (top - ground_y(w.0, w.1) - height).abs() > 0.08 {
+                    walls.pop();
+                }
+            }
+            for o in &c.obbs {
+                let along = if o.hx > o.hz { (o.ax, o.az) } else { (-o.az, o.ax) };
+                if (o.h - ground_y(o.cx, o.cz) - height).abs() <= 0.08 {
+                    walls.push((o.cx, o.cz, o.hx.min(o.hz), o.hx.max(o.hz), along));
+                }
+            }
+        }
+        walls.retain(|w| w.2 < 0.25 && w.3 > 2.0 && (w.0 - x).hypot(w.1 - z) < 150.0);
+        walls.sort_by(|a, b| (a.0 - x).hypot(a.1 - z).total_cmp(&(b.0 - x).hypot(b.1 - z)));
+        let clear = |px: f32, pz: f32, feet: f32, r: f32| {
+            let (mut qx, mut qz) = (px, pz);
+            self.world.collide_circle_at(&mut qx, &mut qz, r, feet).is_none() && !self.cars.iter().any(|c| (c.x - px).hypot(c.z - pz) < 3.2)
+        };
+        for (cx, cz, ht, _, (ax, az)) in walls {
+            let gy = ground_y(cx, cz);
+            for s in [1.0f32, -1.0] {
+                let (nx, nz) = (-az * s, ax * s);
+                let out = ht + back;
+                let (px, pz) = (cx + nx * out, cz + nz * out);
+                let flat = (0..=4).all(|k| (ground_y(cx + nx * (ht + 0.4 + k as f32 * (back - 0.4) / 4.0), cz + nz * (ht + 0.4 + k as f32 * (back - 0.4) / 4.0)) - gy).abs() < 0.2);
+                // the ground from where he stands up to the wall is open (he only meets the wall)
+                let open = (0..=3).all(|k| {
+                    let d = ht + 0.45 + k as f32 * (back - 0.45) / 3.0;
+                    clear(cx + nx * d, cz + nz * d, ground_y(px, pz) - 1.0, 0.3)
+                }) && clear(px, pz, ground_y(px, pz) - 1.0, 0.6);
+                if flat && open {
+                    return Some((px, pz, (-nx).atan2(-nz)));
+                }
+            }
+        }
+        None
+    }
+
+    /// The nearest flat open ground to a point: nothing solid and no vehicle within `r` m, the
+    /// ground level to within 0.3 m across it (`goto open`).
+    pub fn open_stand(&self, x: f32, z: f32, r: f32) -> Option<(f32, f32)> {
+        for ring in 0..40 {
+            let n = (ring * 6).max(1);
+            for k in 0..n {
+                let a = k as f32 / n as f32 * 2.0 * PI;
+                let (px, pz) = (x + a.sin() * ring as f32 * 3.0, z + a.cos() * ring as f32 * 3.0);
+                let gy = ground_y(px, pz);
+                let flat = (0..8).all(|j| {
+                    let b = j as f32 * PI / 4.0;
+                    (ground_y(px + b.sin() * r, pz + b.cos() * r) - gy).abs() < 0.3
+                });
+                let (mut qx, mut qz) = (px, pz);
+                if flat && self.world.collide_circle(&mut qx, &mut qz, r).is_none() && !self.cars.iter().any(|c| (c.x - px).hypot(c.z - pz) < r + 3.0) {
+                    return Some((px, pz));
+                }
+            }
+        }
+        None
+    }
+
+    /// Metres to the nearest solid thing (built, or a vehicle) straight ahead of him at knee
+    /// height, up to `max`.
+    pub fn ahead(&self, max: f32) -> f32 {
+        let p = &self.player;
+        let (dx, dz) = (p.heading.sin(), p.heading.cos());
+        let mut best = self.world.ray_boxes(v3(p.x, p.y + 0.5, p.z), v3(dx, 0.0, dz), max).unwrap_or(max);
+        for c in &self.cars {
+            if (c.x - p.x).hypot(c.z - p.z) > max + 4.0 {
+                continue;
+            }
+            // the ray in the vehicle's frame against its footprint
+            let sp = c.kind.spec();
+            let (o_r, o_f) = c.to_local(p.x, p.z);
+            let (e_r, e_f) = c.to_local(p.x + dx, p.z + dz);
+            let (d_r, d_f) = (e_r - o_r, e_f - o_f);
+            let (mut t0, mut t1) = (0.0f32, best);
+            let mut hit = true;
+            for (o, d, h) in [(o_r, d_r, sp.w * 0.5), (o_f, d_f, sp.len * 0.5)] {
+                if d.abs() < 1e-6 {
+                    if o.abs() > h {
+                        hit = false;
+                    }
+                } else {
+                    let (a, b) = ((-h - o) / d, (h - o) / d);
+                    t0 = t0.max(a.min(b));
+                    t1 = t1.min(a.max(b));
+                }
+            }
+            if hit && t0 <= t1 {
+                best = best.min(t0);
+            }
+        }
+        best
+    }
+
     /// The moves' part of the snapshot (`App::snapshot`): `move stamina blown air_h jump_peak
-    /// land on dodge roll_dist roll_side fov`.
+    /// land on dodge roll_dist roll_side fov ahead` (`ahead`: metres to the nearest solid thing
+    /// straight in front of him at knee height, 10 when nothing is that close).
     pub fn moves_snapshot(&self) -> String {
         let p = &self.player;
         let m = &p.moves;
@@ -698,8 +810,9 @@ impl Sim {
             2 => "vehicle",
             _ => "ground",
         };
+        let ahead = self.ahead(10.0);
         format!(
-            ",\"move\":\"{}\",\"stamina\":{:.2},\"blown\":{},\"air_h\":{:.2},\"jump_peak\":{:.2},\"land\":\"{}\",\"on\":\"{}\",\"dodge\":{},\"roll_dist\":{:.2},\"roll_side\":\"{}\",\"fov\":{:.3}",
+            ",\"move\":\"{}\",\"stamina\":{:.2},\"blown\":{},\"air_h\":{:.2},\"jump_peak\":{:.2},\"land\":\"{}\",\"on\":\"{}\",\"dodge\":{},\"roll_dist\":{:.2},\"roll_side\":\"{}\",\"fov\":{:.3},\"ahead\":{:.2}",
             state,
             m.stamina,
             m.blown,
@@ -710,7 +823,8 @@ impl Sim {
             m.dodging(),
             m.roll_dist,
             side,
-            m.fov
+            m.fov,
+            ahead
         )
     }
 }
@@ -865,6 +979,31 @@ mod tests {
         assert!(s.player.z - z0 > 3.0, "did not run along the wall");
         let gy = ground_y(s.player.x, s.player.z);
         assert!((s.player.y - gy - 1.6).abs() < 0.12, "fell off the wall running along it");
+    }
+
+    /// What the `moves` scenario does: the nearest garden wall found by query, walked at, Space
+    /// when it is a metre ahead: he is up on it.
+    #[test]
+    fn a_garden_wall_found_by_query_can_be_got_onto() {
+        let mut s = Sim::new(7);
+        s.humans.clear();
+        let (x, z, h) = s.wall_stand(-72.7, 16.0, 0.95, 3.4).expect("no garden wall near the start");
+        s.cars.retain(|c| (c.x - x).hypot(c.z - z) > 6.0);
+        s.player.x = x;
+        s.player.z = z;
+        s.player.y = ground_y(x, z);
+        s.player.heading = h;
+        s.cam.yaw = h;
+        let w = Input { fwd: 1.0, ..Default::default() };
+        let mut n = 0;
+        while s.ahead(10.0) >= 1.0 && n < 240 {
+            run(&mut s, w, 1.0 / 120.0);
+            n += 1;
+        }
+        assert!(n < 240, "never got near the wall at ({x}, {z})");
+        jump_until_down(&mut s);
+        run(&mut s, Input::default(), 0.6);
+        assert_eq!(s.player.moves.on, 1, "not up on the wall: {} m up", s.player.y - ground_y(s.player.x, s.player.z));
     }
 
     #[test]
