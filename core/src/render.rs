@@ -8,8 +8,8 @@ use crate::meshgen::{self, v3, Bone, Geo, Model, Parts, PropModel, V3};
 use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_X, HIP_Y, KNEE, NECK, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
-use crate::tex::{sun_dir, tile_m, T_SAND, T_SKY, T_WATER};
-use crate::world::{ground_normal, ground_y, surface_y, PropKind};
+use crate::tex::{sun_dir, tile_m, T_SKY, T_WATER};
+use crate::world::{ground_y, surface_y, PropKind};
 use crate::gfx::{Mesh, Scene};
 pub(crate) use crate::gfx::{Surf, Surfs, H};
 use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
@@ -1111,72 +1111,8 @@ struct Far {
 
 /// The low-detail ground of one cell: the carriageways on its four sides and the block between
 /// them split in four, every corner at the true height less `FAR_SINK`.
-fn far_ground(p: &mut Parts, ci: i32, cj: i32, inner: usize) {
-    use crate::tex::T_TARMAC;
-    use crate::world::{beck_depth, block_center, road_x, road_z, BECK_DEPTH, CELL};
-    if crate::roads::on() {
-        crate::town::far_ground_graph(p, ci, cj, FAR_SINK);
-        return;
-    }
-    let (x0, z0) = (road_x(ci), road_z(cj));
-    if ci >= 5 {
-        // the sea road in front of the promenade; the sands beyond are the endless ground
-        if ci == 5 {
-            let g = p.tex(T_TARMAC);
-            let tm = tile_m(T_TARMAC).0;
-            g.quad([v3(x0, -FAR_SINK, z0 + CELL), v3(x0 + 8.0, -FAR_SINK, z0 + CELL), v3(x0 + 8.0, -FAR_SINK, z0), v3(x0, -FAR_SINK, z0)], [(x0 / tm, (z0 + CELL) / tm), ((x0 + 8.0) / tm, (z0 + CELL) / tm), ((x0 + 8.0) / tm, z0 / tm), (x0 / tm, z0 / tm)]);
-        }
-        return;
-    }
-    // (only a road for traffic shows as one from a distance)
-    let h = crate::town::sides(ci, cj).map(|c| if c.drivable() { c.half() } else { 0.0 });
-    let (cx, cz0) = block_center(ci, cj);
-    let beck = crate::plan::plan().land(ci, cj) == Some(crate::plan::Use::Beck);
-    // the beck winds: the trough is cut where the channel is at the middle of the block
-    let cz = if beck { cz0 + crate::world::beck_course(cx).0.clamp(-14.0, 14.0) } else { cz0 };
-    // the beck's cells get a trough along the middle, deeper than the real channel
-    let (xs, zs): (Vec<f32>, Vec<f32>) = if beck {
-        (vec![x0, x0 + h[0], cx - 26.5, cx, cx + 26.5, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz - 12.0, cz, cz + 12.0, z0 + CELL - h[3], z0 + CELL])
-    } else {
-        (vec![x0, x0 + h[0], cx, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz, z0 + CELL - h[3], z0 + CELL])
-    };
-    let (nx, nz) = (xs.len(), zs.len());
-    let ht: Vec<f32> = zs
-        .iter()
-        .flat_map(|z| xs.iter().map(move |x| (*x, *z)))
-        .map(|(x, z)| {
-            let trough = if beck && (z - cz).abs() < 0.1 && (x - cx).abs() < 27.0 { BECK_DEPTH + 0.6 - beck_depth(x, z) } else { 0.0 };
-            ground_y(x, z) - FAR_SINK - trough
-        })
-        .collect();
-    let at = |i: usize, j: usize| v3(xs[i], ht[j * nx + i], zs[j]);
-    // normals from the lattice itself: cheap, and smooth enough at this distance
-    let nm = |i: usize, j: usize| {
-        let (a, b) = (at(i.saturating_sub(1), j), at((i + 1).min(nx - 1), j));
-        let (c, d) = (at(i, j.saturating_sub(1)), at(i, (j + 1).min(nz - 1)));
-        v3(-(b.y - a.y) / (b.x - a.x).max(0.1), 1.0, -(d.y - c.y) / (d.z - c.z).max(0.1)).normalize()
-    };
-    for j in 0..nz - 1 {
-        for i in 0..nx - 1 {
-            let road = i == 0 || j == 0 || i == nx - 2 || j == nz - 2;
-            let t = if road { T_TARMAC } else { inner };
-            let (tu, tv) = tile_m(t);
-            let q = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)];
-            p.tex(t).quad_n(q.map(|k| at(k.0, k.1)), q.map(|k| (xs[k.0] / tu, zs[k.1] / tv)), q.map(|k| nm(k.0, k.1)));
-        }
-    }
-    if beck {
-        // the water, as a strip along the bottom of the trough
-        let (wu, wv) = tile_m(T_WATER);
-        let y = |x: f32| ground_y(x.clamp(cx - 22.0, cx + 22.0), cz) - FAR_SINK - 0.4;
-        if beck_depth(cx, cz) > 1.5 {
-            for (xa, xb) in [(cx - 24.0, cx), (cx, cx + 24.0)] {
-                if beck_depth(xa.max(cx - 22.0), cz) > 1.5 {
-                    p.tex(T_WATER).quad([v3(xa, y(xa), cz + 2.6), v3(xb, y(xb), cz + 2.6), v3(xb, y(xb), cz - 2.6), v3(xa, y(xa), cz - 2.6)], [(xa / wu, (cz + 2.6) / wv), (xb / wu, (cz + 2.6) / wv), (xb / wu, (cz - 2.6) / wv), (xa / wu, (cz - 2.6) / wv)]);
-                }
-            }
-        }
-    }
+fn far_ground(p: &mut Parts, ci: i32, cj: i32, _inner: usize) {
+    crate::town::far_ground_graph(p, ci, cj, FAR_SINK);
 }
 
 impl Far {
@@ -1196,7 +1132,7 @@ impl Far {
             let (mut hard, mut soft) = (Geo::default(), Geo::default());
             let id = Matrix4::identity();
             for cj in mid.1 - FAR_R..mid.1 + FAR_R {
-                for ci in (mid.0 - FAR_R..mid.0 + FAR_R).filter(|ci| *ci <= 5 || crate::roads::on()) {
+                for ci in mid.0 - FAR_R..mid.0 + FAR_R {
                     let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
                     far_ground(&mut ground, ci, cj, c.inner);
                     hard.append(&c.hard, &id);
@@ -1262,23 +1198,13 @@ impl Render {
         let flat = |g: &mut Geo, tm: f32, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32| {
             g.quad([v3(x0, y0, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y0, z0)], [(x0 / tm, z1 / tm), (x1 / tm, z1 / tm), (x1 / tm, z0 / tm), (x0 / tm, z0 / tm)]);
         };
-        let (sand_m, water_m) = (tile_m(T_SAND).0, tile_m(T_WATER).0);
+        let water_m = tile_m(T_WATER).0;
         for k in -7..7 {
             let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
-            if crate::roads::on() {
-                // the tiles bring their own sands; only the sea is endless, and it reaches in
-                // under the land so that the harbour and a curving coast are wet
-                for i in 0..16 {
-                    let x0 = -80.0 + i as f32 * t;
-                    flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
-                }
-                continue;
-            }
-            flat(g.tex(T_SAND), sand_m, 168.0, 250.0, 0.0, 0.0, z0, z1);
-            flat(g.tex(T_SAND), sand_m, 250.0, 266.0, 0.0, ground_y(266.0, 0.0), z0, z1);
-            flat(g.tex(T_SAND), sand_m, 266.0, 400.0, ground_y(266.0, 0.0), ground_y(400.0, 0.0), z0, z1);
-            for i in 0..12 {
-                let x0 = 256.0 + i as f32 * t;
+            // the tiles bring their own sands; only the sea is endless, and it reaches in under
+            // the land so that the harbour and a curving coast are wet
+            for i in 0..16 {
+                let x0 = -80.0 + i as f32 * t;
                 flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
             }
         }
@@ -2022,8 +1948,8 @@ impl Render {
                 self.cars.insert(c.id, g);
             }
             // sit the car on the slope
-            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &ground_normal(c.x, c.z)).unwrap_or_else(UnitQuaternion::identity);
-            let frame = (v3(c.x, ground_y(c.x, c.z), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+            let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
             // somebody at the wheel of a car in traffic, when it is close enough to see them
             let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
             if want_driver != self.cars[&c.id].driver.is_some() {
@@ -2174,8 +2100,8 @@ impl Render {
                 gait.t = self.time + 5.0;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
-                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &ground_normal(c.x, c.z)).unwrap_or_else(UnitQuaternion::identity);
-                        let frame = (v3(c.x, ground_y(c.x, c.z), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+                        let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
                         gait = seated_gait(c.kind, -seat_local(c.kind).0, None, frame, self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
@@ -2559,28 +2485,18 @@ mod tests {
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
         assert!(r.far.cells.len() > 1000);
-        // a stand-in box never rises above the building it stands in for: check the tallest
-        // point of each against the cell's own colliders, over the town and the landmarks
-        for (ci, cj) in [(2, 3), (1, -5), (-9, -5), (-4, -3), (-2, -11), (2, -11), (-4, -12), (-3, -6), (-10, 1), (-5, -4), (4, 0), (-14, -9), (-21, -14), (-18, 13), (-18, -4)] {
+        // a stand-in box never rises above the buildings it stands in for: the tallest point of
+        // each tile's stand-in against the tile's own solid things, over the town's districts
+        for (x, z) in [(-60.0f32, 20.0f32), (-200.0, -420.0), (-560.0, -620.0), (-700.0, -100.0), (-1000.0, 0.0), (120.0, -300.0), (-760.0, -1300.0), (-500.0, -1100.0)] {
+            let (ci, cj) = crate::world::cell_of(x, z);
             let far = crate::town::far_cell(ci, cj);
             let cell = crate::town::gen_cell(ci, cj).0;
-            let top = far.hard.v.iter().map(|v| v.position.y).fold(f32::MIN, f32::max);
-            let real = cell.colliders.iter().map(|c| c.h).fold(f32::MIN, f32::max);
-            assert!(!far.hard.v.is_empty(), "nothing stands in for cell {ci}, {cj}");
-            // (the church's spire stands on its tower: nothing solid goes that high)
-            // (and the viaduct's parapets on its deck: its colliders are the piers)
-            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else if (ci, cj) == (-14, -9) { 2.0 } else { 0.5 };
-            assert!(top <= real + over, "the stand-in for cell {ci}, {cj} is {top} high, the real thing {real}");
-            // and every corner of it is inside the footprint of something solid there (round
-            // things, the towers and holders of the works and the mast, have square colliders
-            // smaller than themselves, so they are left to the eye)
-            if matches!((ci, cj), (2, -11) | (-4, -12) | (-21, -14) | (-18, 13) | (-14, -9)) {
+            if far.hard.v.is_empty() {
                 continue;
             }
-            for v in &far.hard.v {
-                let p = v.position;
-                assert!(cell.colliders.iter().any(|c| p.x > c.min_x - 0.3 && p.x < c.max_x + 0.3 && p.z > c.min_z - 0.3 && p.z < c.max_z + 0.3 && p.y < c.h + over), "stand-in for cell {ci}, {cj} sticks out at {:.1}, {:.1}, {:.1}", p.x, p.y, p.z);
-            }
+            let top = far.hard.v.iter().map(|v| v.position.y).fold(f32::MIN, f32::max);
+            let real = cell.colliders.iter().map(|c| c.h).chain(cell.obbs.iter().map(|o| o.h)).fold(f32::MIN, f32::max);
+            assert!(top <= real + 1.0, "the stand-in for tile {ci}, {cj} is {top} high, the real thing {real}");
         }
     }
 

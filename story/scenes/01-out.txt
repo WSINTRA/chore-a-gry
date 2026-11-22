@@ -14,9 +14,8 @@ time 6.0
 music im-outside
 start gate teleport
 
-# the prison gate is a new landmark (Build); until the lattice town has it, the power station
-# on the north shore stands in for the wall
-place prison  "HMP North Sands"  fallback "Skelby Power Station"
+# the prison gate: HMP North Sands on the north shore (its gate lodge faces the coast road)
+place prison  "HMP North Sands"
 place station "Skelby Bus Station"
 place shops   "Whinney Garth Shops"
 place green   "The Green"

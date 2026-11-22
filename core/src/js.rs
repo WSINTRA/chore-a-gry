@@ -22,8 +22,6 @@ mod imp {
         #[wasm_bindgen(js_namespace = hw)]
         pub fn hud(s: &str);
         #[wasm_bindgen(js_namespace = hw)]
-        pub fn cells(ci: i32, cj: i32, s: &str);
-        #[wasm_bindgen(js_namespace = hw)]
         pub fn toast(s: &str);
         #[wasm_bindgen(js_namespace = hw)]
         pub fn big(a: &str, b: &str);
@@ -96,7 +94,6 @@ mod imp {
         true
     }
     pub fn hud(_s: &str) {}
-    pub fn cells(_ci: i32, _cj: i32, _s: &str) {}
     pub fn toast(_s: &str) {}
     pub fn big(_a: &str, _b: &str) {}
     pub fn hurt() {}

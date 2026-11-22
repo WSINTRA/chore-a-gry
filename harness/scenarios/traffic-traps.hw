@@ -15,7 +15,7 @@ burst town-from-above 3 2.0
 expect traps > 0
 state town
 # out on the lanes
-tp -1604 -156 0
+tp -1786 -760 0
 wait 2
 traffic trap 3
 until traps > 0 5

@@ -1,24 +1,24 @@
 # Across the edge of the plan and back: out west along Moor Road from the designed country into the procedural, an aerial look along the west and north edges, and the drive home; nothing should show where the plan stops (x = -2800, z = -1680)
 hud off
 time 13
-tp -2390 -552 -1.571
+tp -2390 -612 -1.571
 wait 2
 spawn sedan
 mount
-cartp -2400 -557.4 -1.571
+cartp lane -2400 -615 -1.571
 wait 0.5
 shot leaving-inside-the-plan
 key w down
 until x < -2600 30
-cartp -2600 -557.4 -1.571
+cartp lane -2600 -628 -1.571
 until x < -2720 20
 shot nearing-the-edge
 until x < -2800 20
 shot on-the-edge
-cartp -2800 -557.4 -1.571
+cartp lane -2800 -640 -1.571
 until x < -2900 20
 shot just-outside
-cartp -2900 -557.4 -1.571
+cartp lane -2900 -642 -1.571
 until x < -3100 30
 shot well-outside
 key w up
@@ -29,25 +29,25 @@ expect district != Skelby Carrs
 # a fresh motor for the way back, in case the first met something on the way out
 tap f
 until in_car == false 6
-tp -3160 -568 1.571
+tp -3160 -640 1.571
 wait 1
 spawn hatch
 mount
-cartp -3150 -562.6 1.571
+cartp lane -3150 -640 1.571
 wait 0.5
 key w down
 until x > -2950 30
-cartp -2950 -562.6 1.571
+cartp lane -2950 -642 1.571
 until x > -2830 20
 shot coming-back-to-the-edge
-cartp -2830 -562.6 1.571
+cartp lane -2830 -641 1.571
 until x > -2700 20
 shot back-inside
 key w up
 hold space 2
 tap f
 until in_car == false 6
-tp -2800 -560 0
+tp -2800 -640 0
 wait 3
 aerial 260 320 0
 wait 1

@@ -109,6 +109,23 @@ pub(super) fn lane_steer(x: f32, z: f32, h: f32, vf: f32, ai: &Ai) -> (f32, f32,
     (err, s, lg.end + (tlen - 1.0).max(0.0) + 9.0)
 }
 
+/// Where a vehicle setting off from junction `from` towards `to` starts: in its lane `d` metres
+/// out of the junction's mouth, and its heading.
+pub(crate) fn leave(from: u32, to: u32, d: f32) -> (P, f32) {
+    let n = roads::net();
+    let (a, b) = (&n.nodes[from as usize], &n.nodes[to as usize]);
+    match n.edge_between(from, to) {
+        Some(e) => {
+            let ed = &n.edges[e as usize];
+            let fwd = ed.a == from;
+            let room = (ed.len - ed.ta - ed.tb).max(0.0);
+            let s0 = if fwd { ed.ta } else { ed.tb } + d.min(room * 0.5);
+            n.lane(e, if fwd { s0 } else { ed.len - s0 }, fwd)
+        }
+        None => ([a.x, a.z], (b.x - a.x).atan2(b.z - a.z)),
+    }
+}
+
 /// What an untroubled driver does on the road the car is on, m/s.
 pub(super) fn cruise(ai: &Ai) -> f32 {
     let n = roads::net();

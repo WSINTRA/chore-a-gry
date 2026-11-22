@@ -13,34 +13,10 @@ pub mod ground;
 pub mod layout;
 pub mod patterns;
 pub mod picture;
+pub mod spots;
 
 use std::f32::consts::{PI, TAU};
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
-
-static WHICH: AtomicU8 = AtomicU8::new(0);
-
-/// Is the town built on this road graph (rather than on the old 80 m lattice)? Chosen once,
-/// before anything is generated: `select` (the page's `?roads=new`), or the environment
-/// variable `CAG_ROADS=new` for native tests and tools.
-pub fn on() -> bool {
-    match WHICH.load(Ordering::Relaxed) {
-        1 => false,
-        2 => true,
-        _ => {
-            #[cfg(not(target_arch = "wasm32"))]
-            let new = std::env::var("CAG_ROADS").map_or(false, |v| v == "new");
-            #[cfg(target_arch = "wasm32")]
-            let new = false;
-            WHICH.store(if new { 2 } else { 1 }, Ordering::Relaxed);
-            new
-        }
-    }
-}
-
-pub fn select(new: bool) {
-    WHICH.store(if new { 2 } else { 1 }, Ordering::Relaxed);
-}
 
 /// A point on the map: `[x, z]` in metres (x east, z south).
 pub type P = [f32; 2];
@@ -733,6 +709,11 @@ impl Net {
     /// The shortest way from one node to another over roads that carry traffic (respecting
     /// one-way edges): the nodes in order, or `None` if there is no way.
     pub fn route(&self, from: u32, to: u32) -> Option<Vec<u32>> {
+        self.route_where(from, to, |_| true)
+    }
+
+    /// The same, using only the edges `keep` allows.
+    pub fn route_where(&self, from: u32, to: u32, keep: impl Fn(u32) -> bool) -> Option<Vec<u32>> {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
         let n = self.nodes.len();
@@ -750,7 +731,7 @@ impl Net {
             }
             for &(e, at_b) in &self.nodes[u as usize].out {
                 let ed = &self.edges[e as usize];
-                if !ed.class.traffic() || (ed.oneway && at_b) {
+                if !ed.class.traffic() || (ed.oneway && at_b) || !keep(e) {
                     continue;
                 }
                 let v = ed.other(u);

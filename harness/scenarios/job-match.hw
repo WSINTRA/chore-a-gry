@@ -3,7 +3,7 @@ time 14
 tp -71.6 16 0
 tap f
 until in_car == true 4
-cartp -604 -164 1.571
+cartp lane -600 -116 3.1416
 wait 1
 job start match 2
 until job_stage == 1 8

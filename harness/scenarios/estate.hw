@@ -1,0 +1,30 @@
+# A council estate at its densest (Carr Lane Estate, round the Drovers Arms): semis and short terraces of four close together with front gardens, back gardens with fences, sheds and washing, a garage court; at street level, over the back fences, and from the air, for the frame rate as well as the look
+time 11
+place drovers
+wait 3
+aerial 140 170 20
+wait 1
+shot estate-from-the-air
+aerial 60 50 200
+wait 1
+shot back-gardens-from-above
+aerial off
+street keld road
+wait 3
+orbit 160 12 2.2 1.5
+wait 1
+shot estate-street
+orbit 120 22 8 1.5
+wait 1
+shot over-the-front-gardens
+orbit 200 30 14 1
+wait 1
+shot rooftops-and-back-gardens
+street gill head road
+wait 3
+orbit 150 12 2.2 1.5
+wait 1
+shot another-estate-street
+orbit off
+state end
+expect fps > 20

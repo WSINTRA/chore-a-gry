@@ -244,7 +244,8 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
         }
         let (col, house_d) = match p.kind {
             PlotKind::Terrace => (0xb08a78, 8.0),
-            PlotKind::Semi => (0xc09a80, 7.5),
+            PlotKind::Semi | PlotKind::Row => (0xc09a80, 7.5),
+            PlotKind::Garages => (0x9a8a80, 6.0),
             PlotKind::Detached => (0xc8a488, 8.0),
             PlotKind::Shop => (0xa87868, 10.0),
             PlotKind::Guest => (0xc0a090, 11.0),

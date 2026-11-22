@@ -1,5 +1,5 @@
-//! One 80 m tile of the town built on the road graph (`crate::roads`), for when that is switched
-//! on (`roads::on`). Tiles are only buckets for streaming: nothing in them follows their edges.
+//! One 80 m tile of the town, built on the road graph (`crate::roads`). Tiles are only buckets
+//! for streaming: nothing in them follows their edges.
 //! A tile holds the ground inside it (textured by what the land is), the stretches of road,
 //! junctions and railway whose middle falls in it, the buildings of the plots and named places
 //! whose middle does, the open spaces' furniture, and the fields, hedges and woods of the
@@ -211,6 +211,18 @@ impl Gen {
         self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
     }
 
+    /// An upright face from `a` to `b` on the map, its foot and head at the heights given at
+    /// each end; seen from both sides.
+    fn upright(&mut self, t: usize, a: P, b: P, foot: (f32, f32), head: (f32, f32)) {
+        let l = self.lift;
+        let (tu, tv) = tile_m(t);
+        let len = dist(a, b);
+        let q = [v3(a[0], foot.0 - l, a[1]), v3(b[0], foot.1 - l, b[1]), v3(b[0], head.1 - l, b[1]), v3(a[0], head.0 - l, a[1])];
+        let uv = [(0.0, (head.0 - foot.0) / tv), (len / tu, (head.1 - foot.1) / tv), (len / tu, 0.0), (0.0, 0.0)];
+        self.p.tex(t).quad2(q, uv);
+        self.p.tex(t).quad2([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+    }
+
     fn disc_paint(&mut self, hex: u32, c: P, r: f32, y: f32) {
         let l = self.lift;
         let g = self.p.col(hex);
@@ -279,11 +291,13 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         let dash = |period: f32, on: f32| ((a.s + b.s) * 0.5).rem_euclid(period) < on;
         match c {
             Class::Dual => {
-                g.ribbon(T_GRASS, a, b, -med, med, 0.16);
+                // (on a bridge the reservation and the verges are concrete)
+                let green = if gr.on_span(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                g.ribbon(green, a, b, -med, med, 0.16);
                 for s in [-1.0f32, 1.0] {
                     g.ribbon(T_TARMAC, a, b, (s * med).min(s * half), (s * med).max(s * half), SKIN);
                     g.kerb(a, b, s * med, 0.16);
-                    g.ribbon(T_GRASS, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
+                    g.ribbon(green, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
                     // edge lines and lane dashes
                     for o in [med + 0.35, half - 0.35] {
                         g.stripe(WHITE, a, b, s * o - 0.07, s * o + 0.07);
@@ -305,7 +319,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                     if verge > 0.0 {
                         // an estate's verge is kerbed; a lane's or an A-road's is just the bank
                         let up = if c == Class::Estate { PAVE_Y + SKIN } else { 0.03 };
-                        g.ribbon(T_GRASS, a, b, k0.min(k1), k0.max(k1), up);
+                        let green = if gr.on_span(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                        g.ribbon(green, a, b, k0.min(k1), k0.max(k1), up);
                         if c == Class::Estate {
                             g.kerb(a, b, k0, PAVE_Y + SKIN);
                         }
@@ -403,20 +418,32 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             }
         }
     }
-    // a bus stop on the main roads: the cage at the kerb and the shelter behind it
-    let bus = c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0;
-    let bs = ed.ta + run * 0.28;
-    if bus {
-        let (sa, sb) = (sec_at(bs - 8.0), sec_at(bs + 8.0));
-        if inside(x0, z0, sa.p) && in_town(n, sa.p) {
-            for o in [half - 2.7, half - 0.3] {
-                g.stripe(YELLOW, &sa, &sb, o - 0.06, o + 0.06);
-            }
-            let m = sec_at(bs);
-            let p = add(m.p, mul(m.l, half + 1.7));
-            // the shelter's open front (local -z) looks at the road
-            g.bus_shelter(&F::free(p[0], p[1], m.l[1], -m.l[0]), 0.0, 0.0);
+    // bus stops: the 12 Circular's where its route puts them, and on the other main roads one
+    // here and there for the routes out of town; the cage at the kerb, the shelter behind it, the
+    // flag a little on, the way the bus goes
+    let mut stops: Vec<(f32, f32, &str)> = crate::bus::stops().filter(|b| b.spot.e == e).map(|b| (b.spot.s, b.spot.side, "12 Circular")).collect();
+    if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
+        stops.push((ed.ta + run * 0.28, 1.0, if (he >> 6) % 2 == 0 { "7 Moor Road - The Front" } else { "9 Langrigg - Howe Bank" }));
+    }
+    let bus = !stops.is_empty();
+    let bs = stops.first().map_or(0.0, |b| b.0);
+    for &(s0, side, routes) in &stops {
+        let (sa, sb) = (sec_at(s0 - 8.0), sec_at(s0 + 8.0));
+        let m = sec_at(s0);
+        if !inside(x0, z0, m.p) {
+            continue;
         }
+        for o in [half - 2.7, half - 0.3] {
+            g.stripe(YELLOW, &sa, &sb, side * o - 0.06, side * o + 0.06);
+        }
+        let pave = c.verge() + c.pavement();
+        let p = add(m.p, mul(m.l, side * (half + c.verge() + (pave - c.verge()).max(2.6) * 0.65)));
+        // the shelter's open front (local -z) looks at the road
+        let f = mul(m.l, -side);
+        g.bus_shelter(&F::free(p[0], p[1], -f[1], f[0]), 0.0, 0.0);
+        let q = sec_at(s0 + 3.6 * side);
+        let q = add(q.p, mul(q.l, side * (half + c.verge() + 0.5)));
+        g.bus_flag(&F::free(q[0], q[1], -f[1], f[0]), routes);
     }
     if !town_class && c != Class::A {
         return;
@@ -608,6 +635,55 @@ fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
     }
 }
 
+/// The bridges whose crossing is in the tile: the deck's soffit and fascias under the road it
+/// carries, a parapet each side, and an abutment at each end of the span facing the road (or
+/// the railway) underneath, solid to whatever is down there.
+fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+    for d in &gr.decks {
+        if !inside(x0, z0, d.at) {
+            continue;
+        }
+        let ed = &n.edges[d.e as usize];
+        let c = ed.class;
+        let w = c.half() + c.verge();
+        let sec = |s: f32| {
+            let (p, dir) = ed.at(s);
+            Sec { p, l: left(dir), y: gr.profile(n, d.e, s), s }
+        };
+        let (s0, s1) = (d.s - d.half - 1.0, d.s + d.half + 1.0);
+        let steps = ((s1 - s0) / 3.0).ceil().max(2.0) as usize;
+        let secs: Vec<Sec> = (0..=steps).map(|k| sec(s0 + (s1 - s0) * k as f32 / steps as f32)).collect();
+        for p in secs.windows(2) {
+            let (a, b) = (&p[0], &p[1]);
+            // the soffit, seen from below
+            g.ribbon(T_CONCRETE, a, b, w, -w, -ground::DECK_DEPTH);
+            for side in [-1.0f32, 1.0] {
+                let (pa, pb) = (add(a.p, mul(a.l, side * w)), add(b.p, mul(b.l, side * w)));
+                // the fascia, and the parapet on it
+                g.upright(T_CONCRETE, pa, pb, (a.y - ground::DECK_DEPTH, b.y - ground::DECK_DEPTH), (a.y + 1.1, b.y + 1.1));
+                let (qa, qb) = (add(a.p, mul(a.l, side * (w - 0.3))), add(b.p, mul(b.l, side * (w - 0.3))));
+                g.upright(T_CONCRETE, qa, qb, (a.y, b.y), (a.y + 1.1, b.y + 1.1));
+                g.ribbon(T_CONCRETE, a, b, (side * w).min(side * (w - 0.3)), (side * w).max(side * (w - 0.3)), 1.1);
+            }
+        }
+        for end in [-1.0f32, 1.0] {
+            let m = sec(d.s + end * d.half);
+            let (a, b) = (add(m.p, mul(m.l, -(w + 1.5))), add(m.p, mul(m.l, w + 1.5)));
+            let foot = ground_y(a[0], a[1]).min(ground_y(b[0], b[1])).min(ground_y(m.p[0], m.p[1])).min(d.under_y) - 0.6;
+            g.upright(T_BRICK, a, b, (foot, foot), (m.y - ground::DECK_DEPTH + 0.05, m.y - ground::DECK_DEPTH + 0.05));
+            // a cap along its top, and its wing walls back into the embankment
+            let out = mul([-m.l[1], m.l[0]], end);
+            for side in [-1.0f32, 1.0] {
+                let p = add(m.p, mul(m.l, side * (w + 1.5)));
+                let q = add(p, mul(out, 9.0));
+                g.upright(T_BRICK, p, q, (foot, ground_y(q[0], q[1]) - 0.4), (m.y - ground::DECK_DEPTH + 0.05, ground_y(q[0], q[1]) + 0.6));
+            }
+            let cx = add(m.p, mul(out, 0.7));
+            g.c.obbs.push(Obb { cx: cx[0], cz: cx[1], ax: m.l[0], az: m.l[1], hx: w + 1.5, hz: 0.7, h: m.y, los: true });
+        }
+    }
+}
+
 fn lerp_sec(a: &Sec, b: &Sec, t: f32) -> Sec {
     Sec { p: lerp(a.p, b.p, t), l: a.l, y: a.y + (b.y - a.y) * t, s: 0.0 }
 }
@@ -650,18 +726,20 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
     let he = hash(p.edge as i32, 3, 78);
     match p.kind {
         PlotKind::Terrace | PlotKind::Cottage => g.terrace_row(&frame(0.0), 1, 6.0),
-        PlotKind::Semi | PlotKind::Detached => {
+        PlotKind::Semi | PlotKind::Detached | PlotKind::Row => {
             let f = frame(5.3);
-            g.semi_pair(&f, 0.0, p.d - 5.3 - 7.5 - 0.6);
+            let houses = if p.kind == PlotKind::Row { 4 } else { 2 };
+            g.council_block(&f, 0.0, p.d - 5.3 - 7.5 - 0.6, houses);
             // a drive beside it, and as often as not a car on it
             if p.kind == PlotKind::Semi {
-                g.top(&f, T_CONCRETE, 12.3, -5.3, 15.4, 7.4, 0.13);
+                g.top(&f, T_CONCRETE, 12.15, -5.3, 14.45, 7.4, 0.13);
                 if g.rng.chance(0.3) {
-                    let (px, pz) = f.p(13.9, 2.0);
+                    let (px, pz) = f.p(13.3, 2.0);
                     g.c.parked.push((px, pz, f.heading()));
                 }
             }
         }
+        PlotKind::Garages => g.garages(&frame(0.5), 6),
         PlotKind::Shop => g.parade(&frame(0.0), 1, 1 + (he % 2) as usize, None),
         PlotKind::Guest => {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
@@ -692,6 +770,9 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(k as i32, 91, 6));
     let (cx, cz) = (pl.x, pl.z);
+    // the site's frame: its front, at local z = -32, looks along `face` (square to the map for
+    // the kinds whose builders want that, at any angle for the rest: `layout::free_site`)
+    let f = F::facing(cx, cz, pl.face);
     let rot = if pl.face[1] < -0.5 {
         0
     } else if pl.face[1] > 0.5 {
@@ -702,8 +783,7 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         3
     };
     // the paved square the builders expect a block to be, with its kerb
-    g.top(&WORLD, T_PAVE, cx - 32.0, cz - 32.0, cx + 32.0, cz + 32.0, PAVE_Y);
-    let f = F::new(cx, cz, 0);
+    g.top(&f, T_PAVE, -32.0, -32.0, 32.0, 32.0, PAVE_Y);
     for (a, b) in [((-32.0, -32.0), (-32.0, 32.0)), ((-32.0, 32.0), (32.0, 32.0)), ((32.0, 32.0), (32.0, -32.0)), ((32.0, -32.0), (-32.0, -32.0))] {
         g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
     }
@@ -728,12 +808,24 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
                 g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
             }
         }
+        ("prison", _) => {
+            // the gate lodge in the wall: brick, a flat roof, the big gate and a wicket door
+            let base = g.level(&f, -16.0, -30.0, 16.0, -22.0);
+            g.lifted(base, |g| {
+                g.boxw(&f, T_BRICK, -16.0, -30.0, 16.0, -22.0, 0.0, 7.0);
+                g.slab(&f, T_FELT, -16.2, -30.2, 16.2, -21.8, 7.0);
+                g.cbox(&f, 0x2c3a44, -3.0, -30.1, 3.0, -30.0, 0.0, 4.2);
+                g.cbox(&f, 0x2c3a44, 5.0, -30.1, 6.2, -30.0, 0.0, 2.2);
+                g.sign(&f, "HM PRISON NORTH SANDS", 0.0, 5.2, -30.12, 0.05, 0xf2efe2);
+            });
+            g.coll(&f, -16.0, -30.0, 16.0, -22.0, 7.0, true);
+        }
         ("station", _) => {
             g.pub_house(&F::new(cx - 6.0, cz - 5.0, rot));
             // the platform along the line
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
         }
-        (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, cx, cz),
+        (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
     }
 }
@@ -778,6 +870,15 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
             g.shed(&F::new(x - 2.0, z - 20.0, 0), 2, 14.0);
             g.c.parked.push((x + 6.0, z + 2.0, PI / 2.0));
         }
+        "harbour" => {
+            // the cobles drawn up on the quay, keels on the setts, with their pots stacked by
+            for k in 0..3 {
+                let (cx, cz) = (x - 14.0 + k as f32 * 9.0, z + 4.0 + (k % 2) as f32 * 2.0);
+                let (sheer, hull) = [(0x2f6b8a, 0xd8d2c0), (0xb83a2a, 0x2f4f6a), (0x3a7a4a, 0xe0d8c4)][k];
+                water::beached(g, cx, cz, 1.2 + k as f32 * 0.15, 0.06, sheer, hull);
+                water::pots(g, cx + 3.0, cz - 3.5, 3 + k);
+            }
+        }
         "hide" => {
             // the atching-place: two wagons drawn up by a fire, horses loose on the grass
             g.vardo(x - 6.0, z - 2.0);
@@ -794,6 +895,30 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
         }
         _ => {}
     }
+}
+
+/// Cobs tethered on the verges of the country lanes, here and there: where each stands and the
+/// way to the lane from it.
+pub fn verge_horses() -> &'static Vec<(P, P)> {
+    static V: std::sync::OnceLock<Vec<(P, P)>> = std::sync::OnceLock::new();
+    V.get_or_init(|| {
+        let n = roads::net();
+        let mut v = vec![];
+        for (e, ed) in n.edges.iter().enumerate() {
+            let h = hash(e as i32, 7, 65);
+            if ed.class != Class::Lane || ed.len < 120.0 || h % 6 != 0 {
+                continue;
+            }
+            let side = if (h >> 8) % 2 == 0 { 1.0 } else { -1.0 };
+            let sp = roads::spots::Spot { e: e as u32, s: ed.len * 0.5, side };
+            let p = n.out(sp, ed.class.half() + ed.class.verge().max(1.2) + 0.9);
+            if n.layout.land(p) != Use2::Country {
+                continue;
+            }
+            v.push((p, unit(sub(n.out(sp, 0.0), p))));
+        }
+        v
+    })
 }
 
 /// What an open space has in the part of it that is in this tile.
@@ -1030,6 +1155,8 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         }
     }
     rails(&mut g, n, x0, z0);
+    bridges(&mut g, n, gr, x0, z0);
+    signs::tile_signs(&mut g, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
     if ci == 5 && promenade(cj) {
         gen_beach(&mut g, ci, cj, cz);
@@ -1048,6 +1175,11 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     for (k, pl) in n.layout.places.iter().enumerate() {
         if pl.half == 0.0 && inside(x0, z0, [pl.x, pl.z]) {
             build_spot(&mut g, n, k);
+        }
+    }
+    for (p, _) in verge_horses() {
+        if inside(x0, z0, *p) {
+            g.tethered(p[0], p[1]);
         }
     }
     keep_own(&mut g.c, x0, z0);
@@ -1090,7 +1222,10 @@ pub fn surface_y_graph(x: f32, z: f32) -> f32 {
         (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
         (Surface::Median, _) => gy + 0.16,
         (Surface::Off, _) => {
-            if n.layout.places.iter().any(|p| p.half > 0.0 && (p.x - x).abs() < p.half && (p.z - z).abs() < p.half) {
+            if n.layout.places.iter().any(|p| {
+                let (dx, dz) = (x - p.x, z - p.z);
+                p.half > 0.0 && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
+            }) {
                 gy + PAVE_Y
             } else {
                 gy
@@ -1175,6 +1310,26 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
     }
 }
 
+/// The far map's stand-in for a landmark: the cooling towers and the gas holder as drums, a little
+/// lower and smaller than the real thing, so that it does not pop in at 320 m.
+fn place_far(g: &mut crate::meshgen::Geo, pl: &roads::layout::Place) {
+    // (only the tall works show far enough off to need one: the low buildings of the other places
+    // are lost among the houses' stand-ins at that distance, and a box that does not sit exactly
+    // inside its building shows through it close to)
+    match pl.kind.as_str() {
+        "power" => {
+            for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
+                far::col(g, 0xb8b4aa).prism(&tr(x, ground_y(x, z), z), 9.0, 7.0, 34.0, 10, false);
+            }
+        }
+        "gasworks" => {
+            let (x, z) = (pl.x - 6.0, pl.z - 4.0);
+            far::col(g, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
+        }
+        _ => {}
+    }
+}
+
 /// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs.
 pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     let n = roads::net();
@@ -1187,11 +1342,16 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         let (w, d, back, h, wall, roof) = match p.kind {
             PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55),
             PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
+            PlotKind::Row => (24.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
+            PlotKind::Garages => (18.0, 6.0, 8.5, 2.4, 0x8a5a48, 0x3a3a3a),
             PlotKind::Shop => (6.0, 10.0, 0.0, 6.6, 0x8a5a48, 0x55524c),
             PlotKind::Guest => (6.0, 10.0, 0.0, 8.4, 0xb8a090, 0x4a4e55),
             PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),
             PlotKind::Flats => (24.0, 18.0, 8.0, 30.0, 0x9a9890, 0x55524c),
-            PlotKind::Place => continue,
+            PlotKind::Place => {
+                place_far(&mut out.hard, &n.layout.places[p.place as usize]);
+                continue;
+            }
         };
         let f = F::free(p.x - ex.0 * w * 0.5 + ez.0 * back, p.z - ex.1 * w * 0.5 + ez.1 * back, ex.0, ex.1);
         let (mx, mz) = f.p(w * 0.5, d * 0.5);

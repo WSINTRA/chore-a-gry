@@ -14,9 +14,12 @@ Where things live:
 
 - `core/` (`chore_core`): everything that is not drawing, with no engine types (vectors are
   `nalgebra`). The simulation (`sim.rs`, `jobs.rs`, `animals.rs`, `ragdoll.rs`), the map
-  (`world.rs`, `town.rs`, `town/places.rs`, `town/far.rs`; the middle 3 km of it is designed, in
-  the text files of `core/map/` read by `plan.rs`; `?roads=new` builds the same town on a free-form road graph instead, `roads.rs`, `roads/*.rs`, `town/graph.rs`, `sim/graph.rs` from `core/map/network.txt`, judged by the picture `harness/roads-picture.sh` draws: see `core/MAP.md` before changing either, and
-  give a new landmark kind a stand-in in `town/far.rs` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
+  (`world.rs`, `town.rs`, `town/graph.rs`, `town/places.rs`; the town is a road network drawn in
+  `core/map/network.txt` and turned into a graph by `roads.rs`, `roads/*.rs`, built tile by tile on
+  it by `town/graph.rs`, driven and walked by `sim/graph.rs`, on the heights and fields of the other
+  `core/map/` files read by `plan.rs`; it is judged by the picture `harness/roads-picture.sh` draws:
+  see `core/MAP.md` before changing either, and give a new kind of place a stand-in in
+  `graph::place_far` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
   data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
   of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
   shell both clients run (`app.rs`: harness commands, snapshot, HUD, audio; `js.rs`: the page bridge).

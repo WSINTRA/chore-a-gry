@@ -1,46 +1,41 @@
-# Skel Beck from the viaduct to the sea: the winding channel in the fields, a footbridge, a road bridge, the works reach, the walled channel at the Coble Landing and the outfall across the sands
+# Skel Beck from the viaduct to the sea: the winding channel in the fields, the Beck Bridge on Beck Lane, the works reach, the Beckfoot Bridge on the Coast Road, the harbour basin and the cobles drawn up on the quay at the Coble Landing
 hud off
 time 12
-tp -1320 -900 0
+place viaduct
 wait 3
 aerial 120 150 90
 wait 1
 shot from-the-viaduct-downstream
-tp -1120 -910 0
+tp -1120 -930 0
 wait 3
 aerial 60 70 80
 wait 1
 shot meanders-in-the-fields
 aerial off
-tp -1124 -905 1.571
-wait 2
-orbit 200 12 3 0.5
-shot footbridge
-tp -880 -905 1.571
+place beck bridge
 wait 3
-orbit 240 22 6 0
-shot langrigg-road-bridge
-tp -560 -900 0
+orbit 200 18 5 0
+wait 1
+shot beck-bridge
+orbit off
+tp -560 -930 0
 wait 3
 aerial 90 110 90
 wait 1
 shot through-the-works
-tp -120 -900 0
+place beckfoot bridge
 wait 3
 aerial 90 110 90
 wait 1
-shot down-to-the-front
+shot down-to-the-harbour
 aerial off
-place coble
+place coble landing
 wait 3
-orbit 180 40 18 2
+orbit 180 30 12 2
+wait 1
 shot coble-landing
-orbit 90 26 7 1.5
-shot coble-landing-side
-tp 200 -920 1.571
-wait 3
-orbit 250 30 10 1
-shot outfall-on-the-sands
-orbit 60 16 3 1
-shot cobles-on-the-sands
+placecam 200 22 5 1 coble landing
+wait 1
+shot cobles-on-the-quay
+photo off
 expect fps > 20

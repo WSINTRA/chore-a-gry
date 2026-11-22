@@ -1,8 +1,8 @@
-# A road that ends in a T-junction where the plan has left the road beyond it out: driven up to in the starter car with the traffic about, then seen from above with the map
+# A road that ends in a T-junction: Garth Road meeting Staithe Bank, driven up to in the starter car with the traffic about, then seen from above with the map
 tp -71.6 16 0
 tap f
 until in_car == true 4
-cartp -157 -330 0
+cartp lane -104 -455 3.1416
 wait 0.5
 shot the-road-ahead-ends
 hold w 2.2
@@ -21,7 +21,7 @@ shot traffic-at-the-t
 aerial off
 map big
 wait 0.5
-shot map-shows-the-gaps
+shot map-shows-the-junction
 map small
 expect car_hp > 10
 expect fps > 20

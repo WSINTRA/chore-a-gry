@@ -3,11 +3,9 @@
 use super::data::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Names of every place either town knows: the lattice plan's landmarks and the road
-/// network's places (`core/map/network.txt`).
+/// Names of every place the town knows: the road network's places (`core/map/network.txt`).
 pub fn known_places() -> Vec<String> {
-    let mut v: Vec<String> = crate::plan::plan().landmarks.iter().map(|l| l.name.clone()).collect();
-    v.extend(network_places());
+    let mut v: Vec<String> = network_places();
     v.sort();
     v.dedup();
     v
@@ -32,12 +30,6 @@ pub fn network_places() -> Vec<String> {
 pub fn place_known(name: &str, known: &[String]) -> bool {
     let want = name.to_lowercase();
     known.iter().any(|k| k.to_lowercase().contains(&want))
-}
-
-/// Is the place in the lattice town (the default today)?
-pub fn place_in_lattice(name: &str) -> bool {
-    let want = name.to_lowercase();
-    crate::plan::plan().landmarks.iter().any(|l| l.name.to_lowercase().contains(&want))
 }
 
 /// A place a scene needs that a town does not have yet, with what stands in for it.
@@ -359,13 +351,11 @@ pub fn check(story: &Story) -> Report {
             if !aliases.insert(p.alias.clone()) {
                 c.err(f, p.line, format!("the place alias \"{}\" is used twice", p.alias));
             }
-            let in_lattice = place_in_lattice(&p.name);
-            let in_net = place_known(&p.name, &net);
-            if !in_lattice || !in_net {
+            if !place_known(&p.name, &net) {
                 match &p.fallback {
-                    Some(fb) if place_known(fb, &known) => needed.push(Needed { scene: sc.id.clone(), name: p.name.clone(), fallback: fb.clone(), missing_in: if !in_lattice && !in_net { "both" } else if !in_lattice { "lattice" } else { "network" }.into() }),
+                    Some(fb) if place_known(fb, &known) => needed.push(Needed { scene: sc.id.clone(), name: p.name.clone(), fallback: fb.clone(), missing_in: "network".into() }),
                     Some(fb) => c.err(f, p.line, format!("the fallback place \"{}\" is not on the map either", fb)),
-                    None => c.err(f, p.line, format!("unknown place \"{}\" ({}): use a place name from core/map/ or give it a `fallback \"<place>\"`", p.name, if in_net { "only the road-network town has it" } else if in_lattice { "only the lattice town has it" } else { "neither town has it" })),
+                    None => c.err(f, p.line, format!("unknown place \"{}\": use a place name from core/map/network.txt or give it a `fallback \"<place>\"`", p.name)),
                 }
             }
         }

@@ -5,9 +5,11 @@ job timer 1.5
 until job_last == failed:chippy 6
 shot job-lost
 expect rep == 0
-cash 800
 job board camp
 until at_board == true 4
+# (the first visit to the green pays a new-patch bonus: set the money after it)
+wait 1
+cash 800
 expect offers ~ moor*
 tap 4
 wait 0.5

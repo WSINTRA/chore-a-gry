@@ -1,4 +1,4 @@
-# The town on the road graph at street level (runs with ?roads=new): the start, a terraced street and its back alley, a crescent, a close, the High Street, the docks, the bypass
+# The town on the road graph at street level: the start, a terraced street and its back alley, a crescent, a close, the High Street, the docks, the bypass
 time 13
 tp -72 14.5 0
 wait 3

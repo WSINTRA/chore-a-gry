@@ -28,18 +28,29 @@ impl Spot {
     }
 }
 
-/// Finds a place by any part of its name (any case), in whichever town is being played.
+/// Finds a place by any part of its name (any case), and a spot in front of it looking at it:
+/// for a landmark on a site of its own, just inside the front of the site; for anything else the
+/// pavement or verge of the road in front of it.
 pub fn find(name: &str) -> Option<Spot> {
     let want = name.trim().to_lowercase();
     if want.is_empty() {
         return None;
     }
-    // (middle, the way its front looks, how far out the pavement in front of it is)
-    let found: Option<((f32, f32), (f32, f32), f32)> = if crate::roads::on() {
-        crate::roads::net().layout.place(&want).map(|l| ((l.x, l.z), (l.face[0], l.face[1]), l.half.max(8.0) + 2.0))
+    let n = crate::roads::net();
+    let k = n.place_index(&want)?;
+    let pl = &n.layout.places[k];
+    let (front, face) = n.place_front(k);
+    // a site: just inside its front, on its own paving (where marks were measured from on the
+    // old town's blocks); anything else: the pavement or verge of the road in front of it
+    let p = if pl.half > 0.0 {
+        crate::roads::add([pl.x, pl.z], crate::roads::mul(face, pl.half - 1.0))
     } else {
-        crate::plan::plan().landmarks.iter().find(|l| l.name.to_lowercase().contains(&want)).map(|l| (l.pos(), [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][l.rot as usize], 31.0))
+        match n.place_spot(k) {
+            Some(sp) if crate::roads::dist(n.out(sp, 0.0), front) < 60.0 => n.pave(sp),
+            _ => crate::roads::add(front, crate::roads::mul(face, 2.0)),
+        }
     };
-    let ((cx, cz), (dx, dz), out) = found?;
-    Some(Spot { cx, cz, x: cx + dx * out, z: cz + dz * out, fx: -dx, fz: -dz })
+    let look = if pl.half > 0.0 { [pl.x, pl.z] } else { front };
+    let f = crate::roads::unit(crate::roads::sub(look, p));
+    Some(Spot { cx: pl.x, cz: pl.z, x: p[0], z: p[1], fx: f[0], fz: f[1] })
 }
