@@ -125,6 +125,7 @@ impl Gen {
         on_ground(self, x, z, |g| {
             g.p.col(0x6a6f74).prism(&tr(x, 0.0, z), 0.32, 0.16, h, 8, false);
             let m = tr(x, h, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), aim).to_homogeneous();
+            g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, h, z), dir: m.transform_vector(&v3(0.0, -1.0, 0.7)).normalize(), color: 0xf4f6ff, power: 2.5 });
             g.p.col(0x3c4044).cuboid_m(&(m * tr(0.0, 0.2, 0.0)), v3(3.4, 2.2, 0.25), (1.0, 1.0, 1.0));
             for r in 0..2 {
                 for k in 0..4 {
@@ -1326,6 +1327,7 @@ pub(super) fn pier(g: &mut Gen, cz: f32) {
         let z = cz + s * (half - 0.35);
         g.p.col(0x2c4a6a).prism(&tr(x, y, z), 0.07, 0.05, 3.2, 6, false);
         g.p.lamp.ball(v3(x, y + 3.35, z), v3(0.24, 0.24, 0.24), 8, 5, pal_uv(0xfff0c8));
+        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, y + 3.1, z), dir: v3(0.0, -1.0, 0.0), color: 0xfff0c8, power: 0.3 });
         g.p.col(0x6b5236).cuboid(v3(x + 3.0, y + 0.45, cz - s * (half - 0.5)), v3(1.8, 0.08, 0.45));
         g.p.col(0x6b5236).cuboid(v3(x + 3.0, y + 0.75, cz - s * (half - 0.3)), v3(1.8, 0.4, 0.06));
         g.p.col(0x2c2f33).cuboid(v3(x + 3.0, y + 0.22, cz - s * (half - 0.5)), v3(1.6, 0.44, 0.06));

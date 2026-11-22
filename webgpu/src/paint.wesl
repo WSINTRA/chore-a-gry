@@ -20,7 +20,10 @@ import bevy_pbr::render::{
     pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings as view_bindings,
+    view_transformations::position_world_to_ndc,
+    utils::interleaved_gradient_noise,
 };
+import bevy_pbr::ssr::raymarch;
 
 struct Lacquer {
     // x: how far the flakes tilt (0 = solid colour), y: flakes per unit of uv,
@@ -71,6 +74,30 @@ fn sky_on_ground() -> vec3<f32> {
     return textureSampleLevel(view_bindings::diffuse_environment_map, view_bindings::environment_map_sampler, up, 0.0).rgb
         * view_bindings::light_probes.intensity_for_view;
 }
+}
+
+/// What lies along `r` from the panel, as it was drawn last frame (see ground.wesl, which does
+/// the same for wet roads): the kerb, the road, the car alongside. Alpha 0 = nothing found.
+fn mirror_scene(world_pos: vec3<f32>, n: vec3<f32>, r: vec3<f32>, jitter: f32) -> vec4<f32> {
+@if(DEPTH_PREPASS && VIEW_TRANSMISSION_TEXTURE) {
+    let depth_size = vec2<f32>(textureDimensions(view_bindings::depth_prepass_texture));
+    var rm = raymarch::depth_ray_march_new_from_depth(depth_size);
+    raymarch::depth_ray_march_from_cs(&rm, position_world_to_ndc(world_pos + n * 0.03));
+    raymarch::depth_ray_march_to_ws(&rm, world_pos + r * 25.0);
+    rm.linear_steps = 16u;
+    rm.bisection_steps = 3u;
+    rm.use_secant = true;
+    rm.depth_thickness_linear_z = 0.8;
+    rm.jitter = jitter;
+    rm.march_behind_surfaces = false;
+    let res = raymarch::depth_ray_march_march(&rm);
+    if res.hit {
+        let c = textureSampleLevel(view_bindings::view_transmission_texture, view_bindings::view_transmission_sampler, res.hit_uv, 0.0).rgb;
+        let e = min(res.hit_uv, vec2<f32>(1.0) - res.hit_uv);
+        return vec4<f32>(c, smoothstep(0.0, 0.06, e.x) * smoothstep(0.0, 0.06, e.y) * (1.0 - smoothstep(0.8, 1.0, res.hit_t)));
+    }
+}
+    return vec4<f32>(0.0);
 }
 
 @fragment
@@ -125,10 +152,24 @@ fn fragment(
         out.color.a = alpha;
     }
 
-    // the town in the mirror layer, in place of the sky below the skyline
-    let scene = lacquer.more.z;
+    // the scene itself in the mirror layer, wherever the screen holds what the panel faces
+    let r_scene = reflect(-pbr_input.V, mesh_n);
+    let seen = mirror_scene(in.world_position.xyz, mesh_n, r_scene, interleaved_gradient_noise(in.position.xy, view_bindings::globals.frame_count));
+    if seen.a > 0.0 {
+        let n_dot_v = clamp(dot(mesh_n, pbr_input.V), 0.0, 1.0);
+        var strength = (0.04 + 0.96 * pow(1.0 - n_dot_v, 5.0)) * seen.a;
+        if !glass {
+            strength = strength * pbr_input.material.clearcoat;
+        }
+        let swap = (seen.rgb - sky_mirror(r_scene, lacquer.more.w) * view_bindings::view.exposure) * strength;
+        out.color = vec4<f32>(max(out.color.rgb + swap, vec3<f32>(0.0)), out.color.a);
+    }
+
+    // and where it does not (off the screen, behind the camera), the stand-in town in place of
+    // the sky below the skyline
+    let scene = lacquer.more.z * (1.0 - seen.a);
     if scene > 0.0 {
-        let r = reflect(-pbr_input.V, mesh_n);
+        let r = r_scene;
         let az = atan2(r.z, r.x);
         // roofs and tree tops: a ragged line a few degrees up
         let skyline = 0.045 + 0.022 * sin(az * 7.0) + 0.014 * sin(az * 23.0 + 1.3) + 0.008 * sin(az * 61.0);

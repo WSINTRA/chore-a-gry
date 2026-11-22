@@ -102,7 +102,7 @@ async function runScenario(browser, base, name, steps, size, client) {
   page.on('pageerror', (e) => report.console.push('PAGEERROR ' + String(e).slice(0, 600)))
 
   const t0 = Date.now()
-  await page.goto(`${base}/?auto=test&client=${client}`)
+  await page.goto(`${base}/?auto=test&client=${client}${quality ? '&quality=' + quality : ''}`)
   await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 120000 })
   report.loadSeconds = (Date.now() - t0) / 1000
   await page.waitForTimeout(600)
@@ -222,6 +222,10 @@ const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) r
 const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
 const client = flag('client', process.env.HW_CLIENT || 'webgl')
 if (!['webgl', 'webgpu', 'all'].includes(client)) { console.error('--client is webgl, webgpu or (for build) all'); process.exit(2) }
+// --quality low|high: the WebGPU client's quality setting (the page's ?quality=)
+const quality = flag('quality', process.env.HW_QUALITY || '')
+// --uncapped: let the browser draw as fast as it can, to measure what a frame costs
+const uncapped = has('uncapped')
 const [command, ...rest] = argv
 
 if (command === 'build') {
@@ -244,7 +248,7 @@ if (command === 'build') {
   const wasm = client === 'webgpu' ? path.join('pkg-webgpu', 'chore_client_bg.wasm') : path.join('pkg', 'executor_wasm_bg.wasm')
   if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build --client ${client}\` first`); process.exit(2) }
   const { server, port } = await serve()
-  const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : [])] })
+  const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : []), ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] })
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)

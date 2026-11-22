@@ -167,10 +167,15 @@ bark tiles). It now also writes:
   towards the card's own normal. Same convention as above. Texels outside the leaves are flat.
 - `trees_r.png`: G = 0.45 for leaves (0.6 for pine needles), 0.8-0.95 for bark; R = 1; B = 0.
 
-`trees.png` and `trees.hwm` come out byte-identical to before. Note for leaves: the cards are drawn
-double-sided; the map is right for the side that faces along the card's normal, so on back faces
-the renderer should negate the mapped normal (check what the engine does for double-sided
-materials before relying on it).
+`trees.hwm` holds 24 meshes: the eight trees (two each of oak, ash, thorn, pine) in full, then the
+same eight at a middle level of detail (`oak0_l1` ...), then as a few large cards (`oak0_l2` ...).
+The game indexes them `i`, `i + 8`, `i + 16` (`core/src/town/dress.rs` `tree_lods`): the WebGPU
+client cross-fades the three by distance, the WebGL client draws the middle one. Leaf UVs lie
+in the top half of the atlas (v < 0.5 as the game reads it) and bark in the bottom half, which is
+how the WebGPU foliage shader (`webgpu/src/leaf.wesl`) tells what moves in the wind; the thorn's
+spray tile is also what hedges are fringed with. Each card is emitted with both windings and one
+soft normal (out from the crown, out from its clump, and up), so both sides shade alike and the
+mapped normal is used as it is on either side.
 
 ## For script authors
 

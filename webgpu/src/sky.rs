@@ -60,7 +60,7 @@ tune! {
     mist_dawn: 1.5,
     /// morning fog on the low ground: scattering per kilometre at sea level at dawn, thinning to
     /// nothing `fog_h` metres up (hilltops stand clear of it), burnt off by mid-morning
-    fog: 2.0,
+    fog: 1.3,
     fog_h: 75.0,
     bloom: 0.16,
     /// emission of things that always glow (police lights, pickups, fire, tracers)
@@ -78,7 +78,7 @@ tune! {
     env: 1.0,
     /// flat fill light, as a fraction of white after exposure, by day and added after dark
     ambient: 0.012,
-    ambient_night: 0.03,
+    ambient_night: 0.045,
     ssao: 1.0,
     taa: 1.0,
     /// car paint and glass: roughness, reflectance and clear coat
@@ -307,7 +307,9 @@ pub fn apply(
         }
     }
     // exposure follows the light the way an eye does: wide open at night, stopped down at noon
-    let ev = 5.0 + 2.8 * smooth(el, -14.0, -3.0) + 4.2 * smooth(el, -5.0, 5.0) + 0.6 * smooth(el, 5.0, 40.0) + tune.ev;
+    // (chosen by eye through dusk with the lamps on: twilight is held open longer than the light
+    // falls, so the sky keeps its colour over streets that are already lamp-lit)
+    let ev = 4.6 + 1.2 * smooth(el, -16.0, -6.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
     let dark = dark_at(hour);
     for (e, mut x, mut bloom, mut env) in cam.iter_mut() {
         x.ev100 = ev;

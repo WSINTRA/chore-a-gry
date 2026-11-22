@@ -75,7 +75,9 @@ kept in the browser (localStorage); "Reset saved progress" on the title screen w
 | Browser | anything with WebGL2 | needs WebGPU: Chrome/Edge 113+, Safari 26+, Firefox 141+ (Windows; other platforms behind a flag). Without `navigator.gpu` the page falls back to the WebGL client |
 | Assets | compiled into the wasm (73 MB; colour atlases and meshes only) | colour atlases (32 MB) from `assets/`, normal and roughness/metallic maps (15 MB) and zlib-compressed meshes (9 MB) from `assets-webgpu/`, downloaded behind a progress bar on the title screen and cached by the browser, procedural textures generated behind the same bar; the wasm is 28 MB (7 MB gzipped) |
 | Cars and people | the same models, colour only; window glass is the painted pane, no lamps at night, no light column on job markers | the models' normal, roughness and metallic maps (cloth, leather, brass, iron, coat and chrome answer the light differently), lacquered paint with metallic flake on the silver, see-through glass that mirrors the sky with the driver visible behind it, head and tail lamps after dark, a column of light over job destinations |
-| Light | one fixed morning sun, painted sky | physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, ground mist, cascaded shadows, bloom, TAA, SSAO, windows and lamps that come up at dusk |
+| Light | one fixed morning sun, painted sky | physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, haze and morning fog on the low ground, cascaded shadows, bloom, TAA, SSAO; after dark street lamps, shop fronts, headlamps, tail lamps and police lights light the street |
+| Weather and green things | dry; trees at one level of detail | wet roads with puddles that mirror the scene (`gfx wet`), rain (`gfx rain`), trees at three levels of detail that move in the wind, hedges with sprays, grass tufts and flowers near the camera |
+| Quality | - | `?quality=low` drops reflections, puddles, wind, grass tufts, light shadows and most lights (see `harness/README.md`) |
 
 Both run the same simulation, animation, HUD, audio, input and saved progress: the page
 (`executor-wasm/index.html`, `main.js`, `styles.css`) is shared and only chooses which wasm to load.
@@ -106,7 +108,7 @@ file (`webgpu/src/mirror.rs`).
 - `game/` - the Fyrox client (`lib.rs` plugin, `backend.rs` materials and scene mirror); `game/assets/` - shipped models and atlases
 - `executor-wasm/` - Fyrox browser entry point, and the page both clients share: HUD, minimap, synthesized audio (`main.js`)
 - `executor/` - desktop executor (`cargo run -p executor --release`; no HUD or audio there)
-- `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `assets.rs`)
+- `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `lights.rs`, `surfaces.rs`, `ground.wesl`, `leaf.wesl`, `grass.rs`, `rain.rs`, `assets.rs`)
 - `tools/maps/` - makes `game/assets-webgpu/` from the delivered assets (run it after a Blender bake)
 - `harness/` - the play-test harness (`README.md` there), scenarios and the backlog (`TASKS.md`)
 

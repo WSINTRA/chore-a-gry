@@ -361,7 +361,8 @@ class Builder:
         return ((self.i + 0.02 + 0.96 * u) * TILE / ATLAS_W, (0.02 + 0.96 * v) * 0.5)
 
     def uv_leaf(self, u, v):
-        return ((self.i + u) * TILE / ATLAS_W, 0.5 + 0.5 * v)
+        # half a texel inside the tile, so a card's edge is never exactly on the leaf / bark line
+        return ((self.i + 0.001 + 0.998 * u) * TILE / ATLAS_W, 0.5 + 0.5 * (0.001 + 0.998 * v))
 
     def tube(self, pts, radii, sides, vmap=None, lobes=None):
         """Tapered tube through pts. v mirrors every segment (or follows vmap(ring, point), 0..1)

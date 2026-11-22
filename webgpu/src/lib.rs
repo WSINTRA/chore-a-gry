@@ -9,6 +9,7 @@ mod grass;
 mod lights;
 mod mats;
 mod mirror;
+mod rain;
 mod sky;
 mod surfaces;
 
@@ -304,8 +305,8 @@ pub fn boot() {
         .insert_resource(Quality::from_page())
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
-        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup))
-        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update)).chain())
+        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup))
+        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update)).chain())
         .run();
 }
 

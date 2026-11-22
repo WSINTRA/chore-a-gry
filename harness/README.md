@@ -33,7 +33,18 @@ Two things exist only on the WebGPU client: `time <0-24>` changes the light (the
 its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
 Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
-slate at morning, noon and dusk.
+slate at morning, noon and dusk. For the light, weather and vegetation: `night` (an estate
+street, the High Street, the Front and the pier at 22:00, police lights), `headlamps` (a car on
+a dark lane), `wet` (the High Street after rain at dusk, at night with rain falling, and dry,
+damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and dusk) and `veg`
+(Hagg Wood, a hedgerow lane and the grass of The Green at boot height, with bursts for the wind).
+
+The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
+default); `--quality low` runs a scenario with it. Low turns off: reflections of the scene in wet
+ground and car paint (wet roads only darken and gloss), puddles, wind in trees, hedges and
+grass, grass tufts and flowers, headlamp shadows and contact shadows, and all but the nearest 21
+of the lights after dark (high: 86). `--uncapped` lifts the browser's 60 frames a second so that
+a run shows what frames cost (`fps` in the report is then the real rate).
 
 `node load.mjs [--client webgpu|webgl] [--runs 3] [--pkg <folder>]` measures start-up: megabytes
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
@@ -113,7 +124,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `place <name>` | stand on the pavement in front of a landmark of the plan, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
 | `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
 | `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). WebGPU client only: sun, sky, mist, exposure, lit windows and street lamps follow it; sunset is about 20.5 |
-| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac) |
+| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac); weather: `wet` (0 dry .. 1 just rained on: darker, glossier ground with puddles; default 0.3), `puddles`, `rain` (0-1: streaks in the air, rings on the puddles), `ssr` (0 = wet ground and paint mirror the sky only), `ssr_steps`, `ssr_thick`, `ssr_reach`; air: `mist` (haze per km), `mist_h`, `mist_dawn`, `fog` (morning fog on the low ground, per km), `fog_h`; after dark: `lights` (0 = lamps glow but light nothing), `light_n` (multiple of the light budget), `lamp_lm`, `spill_lm`, `head_lm`, `tail_lm`, `blue_lm`, `head_shadow`, `contact`, `moon`, `ambient_night`; vegetation: `wind` (0 still, 1 a breeze), `leaf_glow`, `grass` (0 = no tufts) |
 | `lineup` | park one of every vehicle and a row of characters (the ten townspeople, two bobbies, an armed officer) beside the player |
 | `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
 | `burn` | burn out the nearest vehicle that nobody is in (a wreck) |
@@ -270,7 +281,7 @@ Shared by both clients (`core/src/`):
 - `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
 - `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
 - `plan.rs` + `core/map/*.txt` (`core/MAP.md`) - the designed heartland: land use, heights, named areas, landmarks, road classes
-- `town.rs` - buildings, gardens, street furniture, road classes and markings per cell; `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/far.rs` - each cell's low-detail stand-in for the distant map
+- `town.rs` - buildings, gardens, street furniture, road classes and markings per cell; `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/far.rs` - each cell's low-detail stand-in for the distant map; `town/dress.rs` - where light comes from after dark (`Parts::lights`), trees at three levels of detail, hedge sprays
 - `tex.rs` - procedural textures and facade atlases
 - `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
@@ -279,5 +290,5 @@ Shared by both clients (`core/src/`):
 Per client:
 
 - `game/src/lib.rs`, `backend.rs` - Fyrox plugin: camera, the one sun, materials, scene mirror
-- `webgpu/src/lib.rs` (boot, loading, frame), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, time of day, post-processing), `assets.rs`
+- `webgpu/src/lib.rs` (boot, loading, frame, the quality setting), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, haze and fog, time of day, post-processing, every `gfx` setting), `lights.rs` (street lamps, shop fronts, headlamps as real lights), `surfaces.rs` + `ground.wesl` (wet ground that mirrors the scene) + `leaf.wesl` (foliage in the wind), `grass.rs` (tufts near the camera), `rain.rs`, `paint.wesl`, `assets.rs`
 - `executor-wasm/main.js` - HUD, audio, input, choosing the client, the `window.hwTest` hooks this harness calls

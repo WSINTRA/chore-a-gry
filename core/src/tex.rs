@@ -1371,7 +1371,7 @@ fn hedge_tile() -> TexOut {
     let im = tile(256, |x, y, u, v| {
         let a = fbm(u, v, 16, 3, 111);
         let b = h2((x / 2.0) as i32, (y / 2.0) as i32, 112);
-        let c = mix(hx(0x1f3518), hx(0x55772e), (a * 0.7 + b * 0.5).clamp(0.0, 1.0));
+        let c = mix(hx(0x17280f), hx(0x3d5a24), (a * 0.7 + b * 0.5).clamp(0.0, 1.0));
         (c, a * 0.7 + b * 0.3)
     });
     out(&im, 5.0, true, 0.95)
