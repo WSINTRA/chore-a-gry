@@ -296,7 +296,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
         let (tx, tz) = (-p.nz, p.nx);
         let out = (-p.nx).atan2(-p.nz);
         match p.kind {
-            PlotKind::Semi | PlotKind::Flats if h % 23 == 0 => {
+            PlotKind::Semi | PlotKind::Row | PlotKind::Flats if h % 23 == 0 => {
                 for k in 0..2 + (h >> 8) % 2 {
                     let a = k as f32 * 2.5 - 2.5;
                     put(p.x - p.nx * 1.4 + tx * a, p.z - p.nz * 1.4 + tz * a, out, Act::Kick, 5.0, DAY | EVENING);

@@ -31,7 +31,7 @@ mod water;
 pub use far::{far_cell, FarCell};
 pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph};
 pub use lanes::inner_lines;
-pub use signs::{fingerpost_arms, miles, town_signs};
+pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::{beck_trees, outfall_at, stepping_stones};
 
 impl F {
@@ -609,17 +609,26 @@ impl Gen {
 
     /// A pair of council semis with front gardens, drive and fenced back gardens.
     fn semi_pair(&mut self, f: &F, x: f32, back: f32) {
-        let base = self.level(f, x, 0.0, x + 12.0, 7.5);
-        self.lifted(base, |g| g.semi_pair0(f, x, back));
+        self.council_block(f, x, back, 2);
     }
-    fn semi_pair0(&mut self, f: &F, x: f32, back: f32) {
+    /// A block of `n` council houses under one hipped roof: a pair of semis (2) or a short
+    /// terrace (4), 6 m a house, 7.5 m deep, the front at local z = 0, with their front
+    /// gardens, paths and gates, and back gardens `back` deep with fences, sheds and washing.
+    fn council_block(&mut self, f: &F, x: f32, back: f32, n: usize) {
+        let w = 6.0 * n as f32;
+        let base = self.level(f, x, 0.0, x + w, 7.5);
+        self.lifted(base, |g| g.council_block0(f, x, back, n));
+    }
+    fn council_block0(&mut self, f: &F, x: f32, back: f32, n: usize) {
         const D: f32 = 7.5;
         const H: f32 = 5.4;
+        let w = 6.0 * n as f32;
         let style = self.rng.idx(2);
         let slot = if style == 0 { F_SEMI_A } else { F_SEMI_B };
-        for k in 0..2 {
+        for k in 0..n {
             let (x0, x1) = (x + k as f32 * 6.0, x + (k + 1) as f32 * 6.0);
-            let flip = k == 0;
+            // doors in pairs, back to back where two houses meet
+            let flip = k % 2 == 0;
             self.fac(f, slot, (x1, 0.0), (x0, 0.0), 0.0, H, !flip);
             self.fac(f, F_SEMI_BACK, (x0, D), (x1, D), 0.0, H, flip);
             // door canopy and step
@@ -638,9 +647,9 @@ impl Gen {
             if self.rng.chance(0.35) {
                 self.dish(f, if flip { x0 + 0.5 } else { x1 - 0.5 }, H - 0.8, 0.0);
             }
-            // back garden bits
+            // back garden bits: a shed at the bottom, the washing out
             let gx = (x0 + x1) / 2.0;
-            if self.rng.chance(0.55) {
+            if self.rng.chance(0.55) && back > 4.5 {
                 let (sx, sz) = (if flip { x1 - 2.4 } else { x0 + 0.4 }, D + back - 2.4);
                 let sb = self.level(f, sx, sz, sx + 2.0, sz + 1.8);
                 self.lifted(sb, |g| {
@@ -648,24 +657,48 @@ impl Gen {
                     g.slab(f, T_FELT, sx - 0.1, sz - 0.1, sx + 2.1, sz + 1.9, 2.0);
                 });
             }
-            if self.rng.chance(0.6) {
+            if self.rng.chance(0.6) && back > 8.0 {
                 self.washing(f, (gx - 1.8, D + 4.0), (gx + 1.8, D + 6.5), 1.9);
             }
             self.top(f, T_PAVE, x0 + 0.6, D, x1 - 0.6, D + 2.4, 0.125);
+            if k > 0 {
+                // the fence between the front gardens, and between the back gardens
+                self.boundary(f, 2, x0, -5.3, x0, 0.0, true);
+                self.boundary(f, 3, x0, D + 2.4, x0, D + back, false);
+            }
         }
         let side = if style == 0 { T_BRICK } else { T_PEBBLE };
         self.wall(f, side, (x, 0.0), (x, D), 0.0, 2.65);
         self.wall(f, T_PEBBLE, (x, 0.0), (x, D), 2.65, H);
-        self.wall(f, side, (x + 12.0, D), (x + 12.0, 0.0), 0.0, 2.65);
-        self.wall(f, T_PEBBLE, (x + 12.0, D), (x + 12.0, 0.0), 2.65, H);
-        self.hip_roof(f, T_PANTILE, x, 0.0, x + 12.0, D, H, 2.5, 0.35);
-        self.chimney(f, x + 6.0, D * 0.5, H + 1.9, H + 3.5, T_BRICK);
-        self.boundary(f, 2, x + 6.0, -5.3, x + 6.0, 0.0, true);
-        // garden fences
+        self.wall(f, side, (x + w, D), (x + w, 0.0), 0.0, 2.65);
+        self.wall(f, T_PEBBLE, (x + w, D), (x + w, 0.0), 2.65, H);
+        self.hip_roof(f, T_PANTILE, x, 0.0, x + w, D, H, 2.5, 0.35);
+        for k in (2..=n).step_by(2) {
+            self.chimney(f, x + 6.0 * (k as f32 - 1.0), D * 0.5, H + 1.9, H + 3.5, T_BRICK);
+        }
+        // the outer garden fences, down to the bottom of the gardens
         self.boundary(f, 3, x, D, x, D + back, false);
-        self.boundary(f, 3, x + 6.0, D + 2.4, x + 6.0, D + back, false);
-        self.boundary(f, 3, x + 12.0, D, x + 12.0, D + back, false);
-        self.coll(f, x, 0.0, x + 12.0, D, H + 2.5, true);
+        self.boundary(f, 3, x + w, D, x + w, D + back, false);
+        self.coll(f, x, 0.0, x + w, D, H + 2.5, true);
+    }
+
+    /// A row of lock-up garages behind a concrete apron, the doors facing the road: the
+    /// council's garage court. `n` garages of 3 m.
+    fn garages(&mut self, f: &F, n: usize) {
+        let w = 3.0 * n as f32;
+        let base = self.level(f, 0.0, 0.0, w, 14.0);
+        self.lifted(base, |g| {
+            g.top(f, T_CONCRETE, -0.5, 0.0, w + 0.5, 8.0, 0.1);
+            g.boxw(f, T_BRICK, 0.0, 8.0, w, 14.0, 0.0, 2.4);
+            g.slab(f, T_FELT, -0.15, 7.85, w + 0.15, 14.15, 2.4);
+            let doors = [0x5a6a74, 0x7a4a3a, 0x4a5a3a, 0x8a8a80, 0x3a4a6a];
+            for k in 0..n {
+                let x0 = k as f32 * 3.0;
+                let hex = doors[g.rng.idx(doors.len())];
+                g.cbox(f, hex, x0 + 0.35, 7.92, x0 + 2.65, 8.0, 0.0, 2.1);
+            }
+            g.coll(f, 0.0, 8.0, w, 14.0, 2.6, true);
+        });
     }
 
     /// Point block of council flats.

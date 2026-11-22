@@ -265,9 +265,57 @@ pub fn town_signs() -> &'static Vec<(P, P)> {
     })
 }
 
-/// Everything a tile owns in the way of signs: the name plates at its junctions' corners, a
-/// fingerpost at its main junctions, and the town signs standing in it. (The bus stops' flags
-/// go up with the stops, `graph::edge_surface`.)
+/// The name plates at a junction: in town at every junction of three or more roads, a plate for
+/// each named street at the back of the pavement just round its corner, facing across it; out
+/// of town a lane has its name where it leaves a bigger road. (Where, the way it faces, the
+/// name.)
+pub fn plates_at(ni: u32) -> Vec<(P, P, &'static str)> {
+    let n = roads::net();
+    let nd = &n.nodes[ni as usize];
+    let a = arms(n, ni);
+    let mut out = vec![];
+    if a.len() < 3 {
+        return out;
+    }
+    let town = n.layout.district_at([nd.x, nd.z]).is_some();
+    let big = a.iter().any(|a| matches!(a.class, Class::Main | Class::A | Class::Dual));
+    for arm in &a {
+        let name = n.name(arm.e);
+        let ed = &n.edges[arm.e as usize];
+        if name.is_empty() || ed.oneway || ed.len - ed.ta - ed.tb < 12.0 {
+            continue;
+        }
+        let o = match arm.class {
+            Class::Main | Class::Street | Class::Estate | Class::Terrace if town => arm.class.corridor() - 0.35,
+            Class::Lane if big => arm.class.half() + arm.class.verge() + 0.6,
+            _ => continue,
+        };
+        let l = left(arm.d);
+        out.push((add(add(arm.p, mul(arm.d, 3.5)), mul(l, o)), mul(l, -1.0), name));
+    }
+    out
+}
+
+/// The fingerpost at a junction, if it has one: where it stands (on the pavement or verge of
+/// the first road out, just past the corner) and its arms.
+pub fn fingerpost_at(ni: u32) -> Option<(P, Vec<(P, String)>)> {
+    let n = roads::net();
+    let fp = fingerpost_arms(ni);
+    if fp.is_empty() {
+        return None;
+    }
+    let nd = &n.nodes[ni as usize];
+    let town = n.layout.district_at([nd.x, nd.z]).is_some();
+    let a = arms(n, ni);
+    let arm = a.iter().find(|a| a.class.traffic() && !n.edges[a.e as usize].oneway)?;
+    let c = arm.class;
+    let o = if c.pavement() > 0.0 && (town || c != Class::A) { c.corridor() - 1.0 } else { c.half() + c.verge().max(1.2) * 0.7 + 0.3 };
+    Some((add(add(arm.p, mul(arm.d, 6.0)), mul(left(arm.d), -o)), fp))
+}
+
+/// Everything a tile owns in the way of signs: the name plates and the fingerposts of the
+/// junctions in it, and the town signs standing in it. (The bus stops' flags go up with the
+/// stops, `graph::edge_surface`.)
 pub(super) fn tile_signs(g: &mut Gen, x0: f32, z0: f32) {
     let n = roads::net();
     let inside = |p: P| p[0] >= x0 && p[0] < x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL;
@@ -276,38 +324,11 @@ pub(super) fn tile_signs(g: &mut Gen, x0: f32, z0: f32) {
         if !inside([nd.x, nd.z]) {
             continue;
         }
-        let a = arms(n, ni);
-        let town = n.layout.district_at([nd.x, nd.z]).is_some();
-        let big = a.iter().any(|a| matches!(a.class, Class::Main | Class::A | Class::Dual));
-        // name plates: in town at every junction of three or more, a plate for each named
-        // street at the back of the pavement just round its corner, facing across it; out of
-        // town a lane has its name where it leaves a bigger road
-        if a.len() >= 3 {
-            for arm in &a {
-                let name = n.name(arm.e);
-                let ed = &n.edges[arm.e as usize];
-                if name.is_empty() || ed.oneway || ed.len - ed.ta - ed.tb < 12.0 {
-                    continue;
-                }
-                let o = match arm.class {
-                    Class::Main | Class::Street | Class::Estate | Class::Terrace if town => arm.class.corridor() - 0.35,
-                    Class::Lane if big => arm.class.half() + arm.class.verge() + 0.6,
-                    _ => continue,
-                };
-                let l = left(arm.d);
-                let p = add(add(arm.p, mul(arm.d, 3.5)), mul(l, o));
-                g.name_plate(&F::facing(p[0], p[1], mul(l, -1.0)), name);
-            }
+        for (p, f, name) in plates_at(ni) {
+            g.name_plate(&F::facing(p[0], p[1], f), name);
         }
-        // the fingerpost: on the pavement or verge of the first road out, just past the corner
-        let fp = fingerpost_arms(ni);
-        if !fp.is_empty() {
-            if let Some(arm) = a.iter().find(|a| a.class.traffic() && !n.edges[a.e as usize].oneway) {
-                let c = arm.class;
-                let o = if c.pavement() > 0.0 && (town || c != Class::A) { c.corridor() - 1.0 } else { c.half() + c.verge().max(1.2) * 0.7 + 0.3 };
-                let p = add(add(arm.p, mul(arm.d, 6.0)), mul(left(arm.d), -o));
-                g.fingerpost(p[0], p[1], &fp);
-            }
+        if let Some((p, arms)) = fingerpost_at(ni) {
+            g.fingerpost(p[0], p[1], &arms);
         }
     }
     for (p, f) in town_signs() {

@@ -1,0 +1,37 @@
+# Signs on the road network, close up: a street name plate at a junction corner, a fingerpost at a main junction, a town sign on an A-road coming in, a bus stop of the 12 Circular with its shelter and flag
+time 13
+place market
+wait 3
+goto plate
+wait 2
+orbit 145 3.4 1.3 1.0
+wait 1
+shot name-plate-close
+orbit 150 9 3 1.2
+wait 1
+shot name-plate-and-its-street
+goto fingerpost
+wait 3
+orbit 145 5 2.4 2.2
+wait 1
+shot fingerpost-close
+orbit 140 14 5 2
+wait 1
+shot fingerpost-and-junction
+tp -1700 -560 0
+wait 3
+goto townsign
+wait 3
+orbit 150 7 2 1.5
+wait 1
+shot town-sign
+place bus station
+wait 3
+goto stop
+wait 3
+orbit 180 9 3 1.6
+wait 1
+shot bus-stop-shelter-and-flag
+orbit off
+state end
+expect fps > 20

@@ -211,6 +211,18 @@ impl Gen {
         self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
     }
 
+    /// An upright face from `a` to `b` on the map, its foot and head at the heights given at
+    /// each end; seen from both sides.
+    fn upright(&mut self, t: usize, a: P, b: P, foot: (f32, f32), head: (f32, f32)) {
+        let l = self.lift;
+        let (tu, tv) = tile_m(t);
+        let len = dist(a, b);
+        let q = [v3(a[0], foot.0 - l, a[1]), v3(b[0], foot.1 - l, b[1]), v3(b[0], head.1 - l, b[1]), v3(a[0], head.0 - l, a[1])];
+        let uv = [(0.0, (head.0 - foot.0) / tv), (len / tu, (head.1 - foot.1) / tv), (len / tu, 0.0), (0.0, 0.0)];
+        self.p.tex(t).quad2(q, uv);
+        self.p.tex(t).quad2([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+    }
+
     fn disc_paint(&mut self, hex: u32, c: P, r: f32, y: f32) {
         let l = self.lift;
         let g = self.p.col(hex);
@@ -279,11 +291,13 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         let dash = |period: f32, on: f32| ((a.s + b.s) * 0.5).rem_euclid(period) < on;
         match c {
             Class::Dual => {
-                g.ribbon(T_GRASS, a, b, -med, med, 0.16);
+                // (on a bridge the reservation and the verges are concrete)
+                let green = if gr.on_span(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                g.ribbon(green, a, b, -med, med, 0.16);
                 for s in [-1.0f32, 1.0] {
                     g.ribbon(T_TARMAC, a, b, (s * med).min(s * half), (s * med).max(s * half), SKIN);
                     g.kerb(a, b, s * med, 0.16);
-                    g.ribbon(T_GRASS, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
+                    g.ribbon(green, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
                     // edge lines and lane dashes
                     for o in [med + 0.35, half - 0.35] {
                         g.stripe(WHITE, a, b, s * o - 0.07, s * o + 0.07);
@@ -305,7 +319,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                     if verge > 0.0 {
                         // an estate's verge is kerbed; a lane's or an A-road's is just the bank
                         let up = if c == Class::Estate { PAVE_Y + SKIN } else { 0.03 };
-                        g.ribbon(T_GRASS, a, b, k0.min(k1), k0.max(k1), up);
+                        let green = if gr.on_span(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                        g.ribbon(green, a, b, k0.min(k1), k0.max(k1), up);
                         if c == Class::Estate {
                             g.kerb(a, b, k0, PAVE_Y + SKIN);
                         }
@@ -620,6 +635,55 @@ fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
     }
 }
 
+/// The bridges whose crossing is in the tile: the deck's soffit and fascias under the road it
+/// carries, a parapet each side, and an abutment at each end of the span facing the road (or
+/// the railway) underneath, solid to whatever is down there.
+fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+    for d in &gr.decks {
+        if !inside(x0, z0, d.at) {
+            continue;
+        }
+        let ed = &n.edges[d.e as usize];
+        let c = ed.class;
+        let w = c.half() + c.verge();
+        let sec = |s: f32| {
+            let (p, dir) = ed.at(s);
+            Sec { p, l: left(dir), y: gr.profile(n, d.e, s), s }
+        };
+        let (s0, s1) = (d.s - d.half - 1.0, d.s + d.half + 1.0);
+        let steps = ((s1 - s0) / 3.0).ceil().max(2.0) as usize;
+        let secs: Vec<Sec> = (0..=steps).map(|k| sec(s0 + (s1 - s0) * k as f32 / steps as f32)).collect();
+        for p in secs.windows(2) {
+            let (a, b) = (&p[0], &p[1]);
+            // the soffit, seen from below
+            g.ribbon(T_CONCRETE, a, b, w, -w, -ground::DECK_DEPTH);
+            for side in [-1.0f32, 1.0] {
+                let (pa, pb) = (add(a.p, mul(a.l, side * w)), add(b.p, mul(b.l, side * w)));
+                // the fascia, and the parapet on it
+                g.upright(T_CONCRETE, pa, pb, (a.y - ground::DECK_DEPTH, b.y - ground::DECK_DEPTH), (a.y + 1.1, b.y + 1.1));
+                let (qa, qb) = (add(a.p, mul(a.l, side * (w - 0.3))), add(b.p, mul(b.l, side * (w - 0.3))));
+                g.upright(T_CONCRETE, qa, qb, (a.y, b.y), (a.y + 1.1, b.y + 1.1));
+                g.ribbon(T_CONCRETE, a, b, (side * w).min(side * (w - 0.3)), (side * w).max(side * (w - 0.3)), 1.1);
+            }
+        }
+        for end in [-1.0f32, 1.0] {
+            let m = sec(d.s + end * d.half);
+            let (a, b) = (add(m.p, mul(m.l, -(w + 1.5))), add(m.p, mul(m.l, w + 1.5)));
+            let foot = ground_y(a[0], a[1]).min(ground_y(b[0], b[1])).min(ground_y(m.p[0], m.p[1])).min(d.under_y) - 0.6;
+            g.upright(T_BRICK, a, b, (foot, foot), (m.y - ground::DECK_DEPTH + 0.05, m.y - ground::DECK_DEPTH + 0.05));
+            // a cap along its top, and its wing walls back into the embankment
+            let out = mul([-m.l[1], m.l[0]], end);
+            for side in [-1.0f32, 1.0] {
+                let p = add(m.p, mul(m.l, side * (w + 1.5)));
+                let q = add(p, mul(out, 9.0));
+                g.upright(T_BRICK, p, q, (foot, ground_y(q[0], q[1]) - 0.4), (m.y - ground::DECK_DEPTH + 0.05, ground_y(q[0], q[1]) + 0.6));
+            }
+            let cx = add(m.p, mul(out, 0.7));
+            g.c.obbs.push(Obb { cx: cx[0], cz: cx[1], ax: m.l[0], az: m.l[1], hx: w + 1.5, hz: 0.7, h: m.y, los: true });
+        }
+    }
+}
+
 fn lerp_sec(a: &Sec, b: &Sec, t: f32) -> Sec {
     Sec { p: lerp(a.p, b.p, t), l: a.l, y: a.y + (b.y - a.y) * t, s: 0.0 }
 }
@@ -662,18 +726,20 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
     let he = hash(p.edge as i32, 3, 78);
     match p.kind {
         PlotKind::Terrace | PlotKind::Cottage => g.terrace_row(&frame(0.0), 1, 6.0),
-        PlotKind::Semi | PlotKind::Detached => {
+        PlotKind::Semi | PlotKind::Detached | PlotKind::Row => {
             let f = frame(5.3);
-            g.semi_pair(&f, 0.0, p.d - 5.3 - 7.5 - 0.6);
+            let houses = if p.kind == PlotKind::Row { 4 } else { 2 };
+            g.council_block(&f, 0.0, p.d - 5.3 - 7.5 - 0.6, houses);
             // a drive beside it, and as often as not a car on it
             if p.kind == PlotKind::Semi {
-                g.top(&f, T_CONCRETE, 12.3, -5.3, 15.4, 7.4, 0.13);
+                g.top(&f, T_CONCRETE, 12.15, -5.3, 14.45, 7.4, 0.13);
                 if g.rng.chance(0.3) {
-                    let (px, pz) = f.p(13.9, 2.0);
+                    let (px, pz) = f.p(13.3, 2.0);
                     g.c.parked.push((px, pz, f.heading()));
                 }
             }
         }
+        PlotKind::Garages => g.garages(&frame(0.5), 6),
         PlotKind::Shop => g.parade(&frame(0.0), 1, 1 + (he % 2) as usize, None),
         PlotKind::Guest => {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
@@ -1042,6 +1108,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         }
     }
     rails(&mut g, n, x0, z0);
+    bridges(&mut g, n, gr, x0, z0);
     signs::tile_signs(&mut g, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
     if ci == 5 && promenade(cj) {
@@ -1200,6 +1267,8 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         let (w, d, back, h, wall, roof) = match p.kind {
             PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55),
             PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
+            PlotKind::Row => (24.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
+            PlotKind::Garages => (18.0, 6.0, 8.5, 2.4, 0x8a5a48, 0x3a3a3a),
             PlotKind::Shop => (6.0, 10.0, 0.0, 6.6, 0x8a5a48, 0x55524c),
             PlotKind::Guest => (6.0, 10.0, 0.0, 8.4, 0xb8a090, 0x4a4e55),
             PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),

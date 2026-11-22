@@ -154,6 +154,10 @@ pub enum PlotKind {
     Terrace,
     /// A pair of council semis.
     Semi,
+    /// A short council terrace: four houses under one roof.
+    Row,
+    /// A council garage court: a row of lock-ups behind a concrete apron.
+    Garages,
     /// A private house of the eighties.
     Detached,
     /// A shop with a flat over it.
@@ -171,18 +175,30 @@ pub enum PlotKind {
 }
 
 impl PlotKind {
-    /// Frontage, depth, and the gap left before the next.
+    /// Frontage, depth, and the gap left before the next. A council house is 6 m wide with
+    /// a 5.3 m front garden and a back garden of up to 21 m (a plot shortens its back garden,
+    /// down to `min_depth`, where it would run into the plots behind).
     pub fn size(self) -> (f32, f32, f32) {
         match self {
             PlotKind::Terrace => (4.8, 14.4, 0.0),
-            PlotKind::Semi => (12.0, 27.0, 4.0),
-            PlotKind::Detached => (10.0, 24.0, 3.0),
+            PlotKind::Semi => (12.0, 34.0, 2.6),
+            PlotKind::Row => (24.0, 34.0, 2.6),
+            PlotKind::Garages => (18.0, 15.0, 2.0),
+            PlotKind::Detached => (12.0, 30.0, 3.0),
             PlotKind::Shop => (6.0, 15.0, 0.0),
             PlotKind::Guest => (7.2, 20.0, 0.0),
             PlotKind::Shed => (24.0, 30.0, 8.0),
             PlotKind::Cottage => (6.0, 16.0, 0.0),
             PlotKind::Flats => (30.0, 34.0, 26.0),
             PlotKind::Place => (64.0, 64.0, 0.0),
+        }
+    }
+    /// The shortest a plot may be cut to fit (`size` gives the most it takes).
+    pub fn min_depth(self) -> f32 {
+        match self {
+            PlotKind::Semi | PlotKind::Row => 19.0,
+            PlotKind::Detached => 20.0,
+            k => k.size().1,
         }
     }
 }
@@ -616,6 +632,8 @@ fn plots(net: &mut Net, ctx: &Ctx) {
             let mut s = ed.ta + 1.0;
             let mut run = 0u16;
             let end = ed.len - ed.tb - 1.0;
+            // where a short terrace was tried and did not fit (a pair goes there instead)
+            let mut no_row = f32::NAN;
             while s < end {
                 let (p0, d0) = ed.at(s);
                 let n0 = mul(left(d0), side);
@@ -625,47 +643,79 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                     run = 0;
                     continue;
                 };
-                let Some(kind) = plot_kind(net.layout.districts[di as usize].pattern, ed.class) else {
+                let Some(mut kind) = plot_kind(net.layout.districts[di as usize].pattern, ed.class) else {
                     s += 12.0;
                     run = 0;
                     continue;
                 };
-                let (w, depth, gap) = kind.size();
+                if kind == PlotKind::Semi {
+                    // on a council estate a short terrace of four now and then, and here and
+                    // there a garage court (not on the main roads)
+                    let h = hash(e as i32, (s * 0.25) as i32 + if side > 0.0 { 0 } else { 5000 }, 79);
+                    if h % 100 < 30 && s != no_row {
+                        kind = PlotKind::Row;
+                    } else if h % 100 > 95 && ed.class == Class::Estate {
+                        kind = PlotKind::Garages;
+                    }
+                }
+                let (w, full, gap) = kind.size();
                 if s + w > end {
+                    if kind == PlotKind::Row {
+                        // no room for four at the end of the street: a pair will do
+                        no_row = s;
+                        continue;
+                    }
                     break;
                 }
                 let (p, d) = ed.at(s + w * 0.5);
                 let n = mul(left(d), side);
                 let front = add(p, mul(n, corridor));
-                let plot = Plot { x: front[0], z: front[1], nx: n[0], nz: n[1], w, d: depth, kind, edge: e, run, district: di, place: u16::MAX };
-                let c = plot.corners();
-                let back = lerp(c[2], c[3], 0.5);
-                let mid = plot.centre();
-                // clear of every road (its own included, on the inside of a bend), of water,
-                // rail and open spaces, inside the same district, and of the plots already there
-                let mut ok = true;
-                for (i, q) in [c[0], c[1], c[2], c[3], back, mid, lerp(c[0], c[3], 0.5), lerp(c[1], c[2], 0.5)].into_iter().enumerate() {
-                    if let Some(h) = net.nearest(q[0], q[1], 24.0) {
-                        let lim = net.edges[h.edge as usize].class.corridor() + if i < 2 && h.edge == e { -0.2 } else { 0.3 };
-                        if h.d < lim {
+                // the deepest plot that fits, its back garden cut short against what is behind
+                let mut found: Option<Plot> = None;
+                let mut depth = full;
+                while depth >= kind.min_depth() - 0.01 {
+                    let plot = Plot { x: front[0], z: front[1], nx: n[0], nz: n[1], w, d: depth, kind, edge: e, run, district: di, place: u16::MAX };
+                    let c = plot.corners();
+                    let back = lerp(c[2], c[3], 0.5);
+                    let mid = plot.centre();
+                    // clear of every road (its own included, on the inside of a bend), of water,
+                    // rail and open spaces, inside the same district, and of the plots already there
+                    let mut ok = true;
+                    for (i, q) in [c[0], c[1], c[2], c[3], back, mid, lerp(c[0], c[3], 0.5), lerp(c[1], c[2], 0.5)].into_iter().enumerate() {
+                        if let Some(h) = net.nearest(q[0], q[1], 24.0) {
+                            // (the front corners may come a little onto the back of the pavement on the
+                            // inside of a bend: it is only the garden wall)
+                            let lim = net.edges[h.edge as usize].class.corridor() + if i < 2 && h.edge == e { -1.6 } else { 0.3 };
+                            if h.d < lim {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if i >= 2 && (!ctx.open(q) || net.layout.land(q) != Land::District(di)) {
                             ok = false;
                             break;
                         }
                     }
-                    if i >= 2 && (!ctx.open(q) || net.layout.land(q) != Land::District(di)) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if ok {
-                    for nidx in net.nodes_in(mid[0] - 50.0, mid[1] - 50.0, mid[0] + 50.0, mid[1] + 50.0) {
-                        let nd = &net.nodes[nidx as usize];
-                        if nd.r > 0.0 && c.iter().chain([mid].iter()).any(|q| dist(*q, [nd.x, nd.z]) < nd.r + 5.0) {
-                            ok = false;
+                    if ok {
+                        for nidx in net.nodes_in(mid[0] - 50.0, mid[1] - 50.0, mid[0] + 50.0, mid[1] + 50.0) {
+                            let nd = &net.nodes[nidx as usize];
+                            if nd.r > 0.0 && c.iter().chain([mid].iter()).any(|q| dist(*q, [nd.x, nd.z]) < nd.r + 5.0) {
+                                ok = false;
+                            }
                         }
                     }
+                    if ok && free(&placed, &grid, &c) {
+                        found = Some(plot);
+                        break;
+                    }
+                    depth -= 3.0;
                 }
-                if ok && free(&placed, &grid, &c) {
+                if found.is_none() && kind == PlotKind::Row {
+                    no_row = s;
+                    continue;
+                }
+                if let Some(plot) = found {
+                    let mid = plot.centre();
                     grid.entry(cell(mid)).or_default().push(placed.len() as u32);
                     placed.push(plot);
                     s += w + gap;

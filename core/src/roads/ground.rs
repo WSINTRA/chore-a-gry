@@ -27,8 +27,32 @@ pub struct Ground {
     pub ys: Vec<Vec<f32>>,
     /// Height of each junction.
     pub node_y: Vec<f32>,
+    /// Where a road is carried over another road or the railway.
+    pub decks: Vec<Deck>,
     wgrid: HashMap<(i32, i32), Vec<(u16, u32)>>,
 }
+
+/// A bridge: the stretch of edge `e` within `half` metres of `s` is a deck over what crosses
+/// it there (another road, or the railway); either side of it the road climbs to it on an
+/// embankment, which the ground follows. The ground under the deck is graded to the road below
+/// as if the bridge were not there.
+pub struct Deck {
+    pub e: u32,
+    /// Metres along the edge from `a` to where the two cross.
+    pub s: f32,
+    /// Half the span along the edge: the abutments stand at `s - half` and `s + half`.
+    pub half: f32,
+    /// Where the two cross, and the way the road underneath runs there.
+    pub at: P,
+    pub under_dir: P,
+    /// Height of the road or rails underneath, at the crossing.
+    pub under_y: f32,
+}
+
+/// Headroom from the road (or rails) underneath to the deck's surface.
+pub const DECK_CLEAR: f32 = 6.6;
+/// Depth of the deck from its surface to its soffit.
+pub const DECK_DEPTH: f32 = 1.3;
 
 fn smooth01(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
@@ -102,7 +126,51 @@ impl Ground {
                 ys[i][k] += da * (1.0 - smooth01(sa / reach)) + db * (1.0 - smooth01(sb / reach));
             }
         }
-        Ground { ys, node_y, wgrid }
+        // the bridges: lift the road that goes over to clear what is under it, level across
+        // the span and down again on embankments either side
+        let decks = find_decks(net, &ys);
+        for d in &decks {
+            let e = &net.edges[d.e as usize];
+            let ys_e = &mut ys[d.e as usize];
+            let at = {
+                let n = ys_e.len();
+                let f = (d.s / e.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
+                let k = (f as usize).min(n - 2);
+                ys_e[k] + (ys_e[k + 1] - ys_e[k]) * (f - k as f32)
+            };
+            let lift = (d.under_y + DECK_CLEAR - at).max(0.0);
+            let ramp = if e.class == Class::Dual { 150.0f32 } else { 115.0 }.min(d.s - d.half - 8.0).min(e.len - d.s - d.half - 8.0).max(20.0);
+            for k in 0..ys_e.len() {
+                let ds = ((e.cum[k] - d.s).abs() - d.half).max(0.0);
+                if ds < ramp {
+                    ys_e[k] += lift * (0.5 + 0.5 * (std::f32::consts::PI * ds / ramp).cos());
+                }
+            }
+        }
+        Ground { ys, node_y, decks, wgrid }
+    }
+
+    /// The deck a point is on, if it is on the carriageway or verges of a bridge (or the few
+    /// metres of embankment either end): its height there.
+    pub fn deck_y(&self, net: &Net, x: f32, z: f32) -> Option<f32> {
+        for d in &self.decks {
+            if dist(d.at, [x, z]) > d.half + 40.0 {
+                continue;
+            }
+            let c = net.edges[d.e as usize].class;
+            if let Some(h) = net.nearest_where(x, z, c.half() + c.verge() + 1.0, |k, _| k == d.e) {
+                if (h.s - d.s).abs() < d.half + 8.0 {
+                    return Some(self.profile(net, d.e, h.s));
+                }
+            }
+        }
+        None
+    }
+
+    /// Is a stretch of an edge (`s` metres along it) the span of a bridge, where the ground
+    /// below does not follow it?
+    pub fn on_span(&self, e: u32, s: f32) -> bool {
+        self.decks.iter().any(|d| d.e == e && (s - d.s).abs() < d.half)
     }
 
     /// Height of an edge's centre line `s` metres along it.
@@ -171,6 +239,10 @@ impl Ground {
         });
         let (mut wmax, mut sum, mut wsum) = (0.0f32, 0.0f32, 0.0f32);
         for &(e, d, s) in &found[..nf] {
+            // (a bridge's deck: the ground goes on under it)
+            if self.on_span(e, s) {
+                continue;
+            }
             let c = net.edges[e as usize].class;
             let w = 1.0 - smooth01((d - c.corridor() - FLAT) / SHOULDER);
             if w <= 0.0 {
@@ -202,6 +274,111 @@ impl Ground {
         }
         land + (sum / wsum - land) * wmax
     }
+}
+
+/// Where one edge's centre line crosses a polyline: (metres along the edge, the point, the
+/// polyline's direction there).
+fn crossing(e: &Edge, pts: &[P]) -> Vec<(f32, P, P)> {
+    let mut out = vec![];
+    for k in 0..e.pts.len() - 1 {
+        for w in pts.windows(2) {
+            if let Some((t, _)) = seg_x(e.pts[k], e.pts[k + 1], w[0], w[1]) {
+                out.push((e.cum[k] + (e.cum[k + 1] - e.cum[k]) * t, lerp(e.pts[k], e.pts[k + 1], t), unit(sub(w[1], w[0]))));
+            }
+        }
+    }
+    out
+}
+
+/// The bridges of the network: at each `bridge` point of `network.txt` the more important road
+/// goes over the other; and a dual carriageway or an A-road goes over the railway wherever they
+/// cross (the lesser roads cross it on the level).
+fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
+    let profile = |e: u32, s: f32| {
+        let ed = &net.edges[e as usize];
+        let v = &ys[e as usize];
+        let n = v.len();
+        let f = (s / ed.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
+        let k = (f as usize).min(n - 2);
+        v[k] + (v[k + 1] - v[k]) * (f - k as f32)
+    };
+    let mut decks: Vec<Deck> = vec![];
+    for bp in &net.layout.bridges {
+        let mut near: Vec<u32> = vec![];
+        net.segs_near(bp[0], bp[1], 30.0, |e, k| {
+            let ed = &net.edges[e as usize];
+            if !near.contains(&e) && seg_dist(*bp, ed.pts[k as usize], ed.pts[k as usize + 1]).0 < 30.0 {
+                near.push(e);
+            }
+        });
+        near.sort_by_key(|e| (net.edges[*e as usize].class.rank(), *e));
+        let Some(&over) = near.first() else { continue };
+        let oe = &net.edges[over as usize];
+        for &under in &near[1..] {
+            let ue = &net.edges[under as usize];
+            for (s, at, dir) in crossing(oe, &ue.pts) {
+                if dist(at, *bp) > 40.0 || decks.iter().any(|d| d.e == over && (d.s - s).abs() < 60.0) {
+                    continue;
+                }
+                let us = net.nearest_where(at[0], at[1], 5.0, |k, _| k == under).map_or(0.0, |h| h.s);
+                let (_, od) = oe.at(s);
+                let half = (ue.class.corridor() + 2.5) / angle_between(dir, od).sin().abs().max(0.55);
+                decks.push(Deck { e: over, s, half, at, under_dir: dir, under_y: profile(under, us) });
+            }
+        }
+    }
+    for r in &net.layout.rail {
+        for (i, e) in net.edges.iter().enumerate() {
+            if !matches!(e.class, Class::Dual | Class::A) {
+                continue;
+            }
+            for (s, at, dir) in crossing(e, &r.pts) {
+                if decks.iter().any(|d| d.e == i as u32 && (d.s - s).abs() < 60.0) {
+                    continue;
+                }
+                let (_, od) = e.at(s);
+                let half = 6.5 / angle_between(dir, od).sin().abs().max(0.55);
+                decks.push(Deck { e: i as u32, s, half, at, under_dir: dir, under_y: base(at[0], at[1]) });
+            }
+        }
+    }
+    decks
+}
+
+/// Keeps a circle on a bridge's deck between its parapets: pushes it back inside and gives the
+/// normal of the parapet it touched (for vehicles on the upper level, `world::level`).
+pub fn deck_keep(x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
+    let (g, n) = (ground(), net());
+    for d in &g.decks {
+        if dist(d.at, [*x, *z]) > d.half + 40.0 {
+            continue;
+        }
+        let c = n.edges[d.e as usize].class;
+        let w = c.half() + c.verge();
+        let Some(h) = n.nearest_where(*x, *z, w + 4.0, |k, _| k == d.e) else { continue };
+        if (h.s - d.s).abs() > d.half + 8.0 {
+            continue;
+        }
+        let lim = w - 0.35 - r;
+        if h.off.abs() > lim {
+            let (_, dir) = n.edges[d.e as usize].at(h.s);
+            let l = mul(left(dir), h.off.signum());
+            let push = h.off.abs() - lim;
+            *x -= l[0] * push;
+            *z -= l[1] * push;
+            return Some((-l[0], -l[1]));
+        }
+    }
+    None
+}
+
+/// The deck under a point, if it is on a bridge: its height (see `Ground::deck_y`).
+pub fn deck_y(x: f32, z: f32) -> Option<f32> {
+    let g = ground();
+    if g.decks.is_empty() {
+        return None;
+    }
+    g.deck_y(net(), x, z)
 }
 
 pub fn ground() -> &'static Ground {

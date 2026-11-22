@@ -1,17 +1,27 @@
-# The 12 Circular: stood at the High Street stop until the green minibus comes along its route and pulls up
+# The 12 Circular doing two stops: put on its route short of the Bus Station stop on the High Street, it pulls up at the shelter (people queueing), stands, goes on along the High Street and pulls up again at the next stop
 time 9
-tp -500 -550 0
+place bus station
 wait 2
-photo -486 3.2 -553 -503 1.4 -563.5
-speed 3
-until bus_dist > 0 60
-until bus_dist < 26 200
-speed 1
-until bus_wait > 1 15
-shot the-bus-at-the-high-street-stop
-state at-the-stop
-expect bus_dist < 40
-wait 8
+goto stop
+wait 2
+spawn bus
+watch bus 220 15 5
+wait 2
+shot on-its-way
+until bus_stop ~ Bus 60
+wait 2
+shot at-the-bus-station-stop
+state first-stop
+watch bus 330 12 3
+wait 1
+shot the-queue-at-the-shelter
+watch bus 200 14 5
+until bus_wait == 0 40
+wait 3
 shot pulling-away
+until bus_stop ~ High 60
+wait 2
+shot at-the-high-street-stop
+state second-stop
 photo off
 expect fps > 20

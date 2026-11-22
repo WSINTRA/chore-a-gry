@@ -1,0 +1,88 @@
+# Every work board in the town: stood at each in turn (`job board <name>`), the list it offers read off the snapshot, and a shot over the shoulder
+time 13
+hud on
+job board camp
+wait 2
+expect at_board == true
+shot the-wagon
+job board post office
+wait 3
+expect at_board == true
+expect offers ~ lift
+orbit 200 5 2.2 1.4
+wait 1
+shot post-office
+job board wagon and horses
+wait 3
+expect offers ~ match
+orbit 200 5 2.2 1.4
+wait 1
+shot wagon-and-horses
+job board ship launch
+wait 3
+expect offers ~ match
+orbit 200 5 2.2 1.4
+wait 1
+shot ship-launch
+job board drovers
+wait 3
+expect offers ~ match
+orbit 200 5 2.2 1.4
+wait 1
+shot drovers-arms
+job board miners
+wait 3
+expect offers ~ match
+orbit 200 5 2.2 1.4
+wait 1
+shot miners-arms
+job board staithe fisheries
+wait 3
+expect at_board == true
+orbit 200 5 2.2 1.4
+wait 1
+shot chippy
+job board market place
+wait 3
+expect offers ~ stall
+orbit 200 5 2.2 1.4
+wait 1
+shot market
+job board whinney garth shops
+wait 3
+expect at_board == true
+orbit 200 5 2.2 1.4
+wait 1
+shot whinney-garth-shops
+job board howe bank parade
+wait 3
+expect at_board == true
+orbit 200 5 2.2 1.4
+wait 1
+shot howe-bank-parade
+job board hartwell
+wait 3
+expect offers ~ scrap
+orbit 200 5 2.2 1.4
+wait 1
+shot hartwells-yard
+job board bus station
+wait 3
+expect offers ~ lift
+orbit 200 5 2.2 1.4
+wait 1
+shot bus-station
+job board coronation
+wait 3
+expect at_board == true
+orbit 200 5 2.2 1.4
+wait 1
+shot amusements
+job board fair field
+wait 3
+expect offers ~ fair
+orbit 200 5 2.2 1.4
+wait 1
+shot fair-field
+orbit off
+expect fps > 20

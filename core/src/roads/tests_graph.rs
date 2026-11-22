@@ -86,3 +86,65 @@ fn graph_roads_are_level_across_and_not_too_steep() {
     assert!((crate::world::surface_y(q[0], q[1]) - crate::world::ground_y(q[0], q[1]) - crate::world::PAVE_Y).abs() < 1e-3);
     assert_eq!(crate::world::surface_y(p[0], p[1]), crate::world::ground_y(p[0], p[1]));
 }
+
+#[test]
+fn graph_the_bypass_goes_over_langrigg_road_on_a_bridge() {
+    let (n, g) = (net(), ground::ground());
+    for d in &g.decks {
+        println!("deck on {} at {:.0},{:.0}: span {:.0} m, {:.1} m over {:.1}", n.name(d.e), d.at[0], d.at[1], d.half * 2.0, g.profile(n, d.e, d.s), d.under_y);
+    }
+    let d = g.decks.iter().find(|d| dist(d.at, [-905.0, 545.0]) < 40.0).expect("no bridge where the bypass crosses Langrigg Road");
+    assert_eq!(n.edges[d.e as usize].class, Class::Dual);
+    let deck = g.profile(n, d.e, d.s);
+    for ds in [-170.0f32, -60.0, 0.0, 170.0] {
+        for fwd in [true, false] {
+            let (p, h) = n.lane(d.e, d.s + ds, fwd);
+            println!("bypass lane {fwd} at {ds}: {:.1},{:.1} heading {:.3}", p[0], p[1], h);
+        }
+    }
+    // the deck clears the road under it, which runs on at its own level
+    let below = crate::world::ground_y(d.at[0], d.at[1]);
+    assert!(deck - below > ground::DECK_CLEAR - 0.8, "deck {deck:.1} over road {below:.1}");
+    assert!((below - d.under_y).abs() < 1.0, "the road under is at {below:.1}, its profile {:.1}", d.under_y);
+    // a car on the deck is held to it; one under it stays on the road; the embankment either
+    // side leads up to the deck's height
+    assert!((crate::world::road_y(d.at[0], d.at[1], true) - deck).abs() < 0.3);
+    assert!((crate::world::road_y(d.at[0], d.at[1], false) - below).abs() < 0.01);
+    let (p, _) = n.edges[d.e as usize].at(d.s + d.half + 10.0);
+    assert!((crate::world::ground_y(p[0], p[1]) - g.profile(n, d.e, d.s + d.half + 10.0)).abs() < 0.8, "the embankment is not at the road's height");
+    assert!(crate::world::level(d.at[0], d.at[1], false, deck - 0.2));
+    assert!(!crate::world::level(d.at[0], d.at[1], false, below + 0.1));
+    // and the bypass goes over the railway too
+    assert!(g.decks.iter().any(|d| n.layout.rail.iter().any(|r| r.pts.iter().any(|q| dist(*q, d.at) < 6.0))));
+}
+
+/// `cargo test -p chore_core --release estate_density -- --ignored --nocapture`: houses to the
+/// hectare in each district of houses, and how deep their plots are.
+#[test]
+#[ignore]
+fn estate_density() {
+    use super::layout::PlotKind;
+    let n = net();
+    for (di, d) in n.layout.districts.iter().enumerate() {
+        let (mut houses, mut plots, mut depth) = (0usize, 0usize, 0.0f32);
+        for p in n.plots.iter().filter(|p| p.district as usize == di) {
+            let h = match p.kind {
+                PlotKind::Semi => 2,
+                PlotKind::Detached | PlotKind::Cottage => 1,
+                PlotKind::Terrace => 1,
+                PlotKind::Flats => 0,
+                _ => {
+                    let k = format!("{:?}", p.kind);
+                    if k == "Row" { 4 } else { 0 }
+                }
+            };
+            if h > 0 {
+                houses += h;
+                plots += 1;
+                depth += p.d;
+            }
+        }
+        let ha = poly_area(&d.poly).abs() / 10_000.0;
+        println!("{:24} {:9?} {:6.1} ha {:5} houses {:5.1} to the hectare, plots {:4.1} m deep", d.name, d.pattern, ha, houses, houses as f32 / ha, depth / plots.max(1) as f32);
+    }
+}

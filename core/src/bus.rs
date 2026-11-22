@@ -130,6 +130,34 @@ impl Sim {
     }
 }
 
+impl Sim {
+    /// Puts the bus (taking away any other) on its route a leg or so before the stop nearest a
+    /// point, heading for it (the harness's `spawn bus`).
+    pub fn bus_before_stop(&mut self, x: f32, z: f32) {
+        let n = roads::net();
+        let r = route();
+        let m = r.len();
+        let Some(k) = (0..m).filter(|k| r[*k].stop.is_some()).min_by(|a, b| {
+            let (p, q) = (n.out(r[*a].stop.as_ref().unwrap().spot, 0.0), n.out(r[*b].stop.as_ref().unwrap().spot, 0.0));
+            (p[0] - x).hypot(p[1] - z).total_cmp(&(q[0] - x).hypot(q[1] - z))
+        }) else {
+            return;
+        };
+        self.cars.retain(|c| !(c.driver == Driver::Ai && c.ai.as_ref().is_some_and(|a| a.bus.is_some())));
+        // start a leg further back when the stop is near the start of its own
+        let back = if r[k].stop.as_ref().unwrap().s < 60.0 { 2 } else { 1 };
+        let k0 = (k + m - back) % m;
+        let (a, b, c) = (r[k0].at, r[(k0 + 1) % m].at, r[(k0 + 2) % m].at);
+        let (p, hd) = crate::sim::graph::leave(a.0 as u32, b.0 as u32, 6.0);
+        let id = self.spawn_car(CarKind::Van, p[0], p[1], hd, BUS_COLOR);
+        let car = self.cars.iter_mut().find(|c| c.id == id).unwrap();
+        car.driver = Driver::Ai;
+        car.hb = false;
+        car.pristine = false;
+        car.ai = Some(Ai { fi: a.0, fj: a.1, ti: b.0, tj: b.1, ni: c.0, nj: c.1, bus: Some(((k0 + 1) % m) as u8), ..Default::default() });
+    }
+}
+
 /// The junction after the one a bus is heading for, and its new place on the route, when it
 /// reaches the junction at `k`.
 pub fn bus_next(k: u8) -> (u8, (i32, i32)) {

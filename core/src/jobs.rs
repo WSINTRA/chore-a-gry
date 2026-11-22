@@ -587,11 +587,11 @@ fn lot_ok(n: &Net, i: usize, want: Lot) -> bool {
         return false;
     }
     match want {
-        Lot::Home => matches!(p.kind, Terrace | Semi | Detached | Cottage | Flats),
+        Lot::Home => matches!(p.kind, Terrace | Semi | Row | Detached | Cottage | Flats),
         Lot::Shop => p.kind == Shop,
         Lot::Guest => p.kind == Guest,
         Lot::Works => p.kind == Shed,
-        Lot::Any => p.kind != Place,
+        Lot::Any => !matches!(p.kind, Place | Garages),
     }
 }
 

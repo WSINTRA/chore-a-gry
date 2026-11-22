@@ -61,6 +61,8 @@ enum Photo {
     Course(f32, f32),
     /// Orbit round the nearest NPC horse and trap: angle from its heading, distance, height.
     Trap(f32, f32, f32),
+    /// The same round the bus.
+    Bus(f32, f32, f32),
     /// High over the player looking down at them: height, how far back, compass bearing looked along (degrees).
     Aerial(f32, f32, f32),
 }
@@ -68,41 +70,111 @@ enum Photo {
 /// How many blocks each way the page's map is told about (`js::cells`).
 pub const MAP_R: i32 = 24;
 
-/// The landmarks and named roads of the plan as JSON, for the page's map.
-fn places_json() -> String {
-    let p = crate::plan::plan();
-    let esc = |s: &str| s.replace('\\', "").replace('"', "'");
-    let mut o = String::from("{\"lm\":[");
-    let mut seen: Vec<&str> = vec![];
-    for l in &p.landmarks {
-        if seen.contains(&l.name.as_str()) {
-            continue;
-        }
-        // a landmark of several blocks gets one point, in the middle of them
-        let same: Vec<(f32, f32)> = p.landmarks.iter().filter(|m| m.name == l.name).map(|m| m.pos()).collect();
-        let (x, z) = (same.iter().map(|q| q.0).sum::<f32>() / same.len() as f32, same.iter().map(|q| q.1).sum::<f32>() / same.len() as f32);
-        let _ = write!(o, "{}[{:.0},{:.0},\"{}\",\"{}\"]", if seen.is_empty() { "" } else { "," }, x, z, l.kind.key(), esc(&l.name));
-        seen.push(&l.name);
-    }
-    o.push_str("],\"roads\":[");
-    for (k, r) in p.roads.iter().filter(|r| r.class == world::Road::Main).enumerate() {
-        let (a, f, t) = (world::road_x(r.at), world::road_x(r.from), world::road_x(r.to));
-        let _ = write!(o, "{}[{},{:.0},{:.0},{:.0},\"{}\"]", if k == 0 { "" } else { "," }, r.ns as u8, a, f, t, esc(&r.name));
-    }
-    o.push_str("]}");
-    o
+/// The named place the player is at, if any: the nearest within 60 m of its middle.
+pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
+    let lay = &crate::roads::net().layout;
+    lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str())
 }
 
-/// The plan landmark the player is at, if any: its block, or within 60 m of its middle.
-pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
-    if crate::roads::on() {
-        let lay = &crate::roads::net().layout;
-        return lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str());
+/// Where to stand to look at a named place: on the pavement (or verge) of the road in front of
+/// it, and the heading that looks at it. (`place <name>`)
+pub fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
+    let n = crate::roads::net();
+    let k = n.place_index(want)?;
+    let pl = &n.layout.places[k];
+    let (front, face) = n.place_front(k);
+    let p = match n.place_spot(k) {
+        Some(sp) if crate::roads::dist(n.out(sp, 0.0), front) < 60.0 => n.pave(sp),
+        _ => crate::roads::add(front, crate::roads::mul(face, 2.0)),
+    };
+    let look = if pl.half > 0.0 { [pl.x, pl.z] } else { front };
+    Some((p[0], p[1], (look[0] - p[0]).atan2(look[1] - p[1])))
+}
+
+/// Where to stand on a named road: the pavement (or verge) half way along its longest
+/// stretch, looking along it. (`street <name>`)
+pub fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
+    let n = crate::roads::net();
+    let e = *n.named_edges(want).first()?;
+    let ed = &n.edges[e as usize];
+    let sp = crate::roads::spots::Spot { e, s: (ed.ta + ed.len - ed.tb) * 0.5, side: 1.0 };
+    let p = n.pave(sp);
+    let d = n.lane_dir(sp);
+    Some((p[0], p[1], d[0].atan2(d[1])))
+}
+
+/// Where to stand to look at the nearest thing of a kind the town puts up beside its roads,
+/// within 2 km: `fingerpost`, `plate` (a street name plate), `stop` (the 12 Circular's flag),
+/// `townsign`, `board` (a work board). (x, z, heading.)
+pub fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
+    use crate::roads::{add, dist, mul, sub, unit, P};
+    let n = crate::roads::net();
+    let mut cands: Vec<(P, P)> = vec![];
+    match what {
+        "fingerpost" | "plate" => {
+            let mut nodes = vec![];
+            n.nodes_near(x, z, 2000.0, |k| nodes.push(k));
+            nodes.sort_by(|a, b| dist([n.nodes[*a as usize].x, n.nodes[*a as usize].z], [x, z]).total_cmp(&dist([n.nodes[*b as usize].x, n.nodes[*b as usize].z], [x, z])));
+            for k in nodes {
+                let c = [n.nodes[k as usize].x, n.nodes[k as usize].z];
+                if cands.iter().any(|q| dist(c, [x, z]) > dist(q.0, [x, z]) + 40.0) {
+                    break;
+                }
+                if what == "plate" {
+                    for (p, f, _) in crate::town::plates_at(k) {
+                        cands.push((p, f));
+                    }
+                } else if let Some((p, _)) = crate::town::fingerpost_at(k) {
+                    cands.push((p, unit(sub(c, p))));
+                }
+            }
+        }
+        "stop" => {
+            for b in crate::bus::stops() {
+                let c = n.edges[b.spot.e as usize].class;
+                let p = n.out(crate::roads::spots::Spot { s: b.spot.s + 3.6 * b.spot.side, ..b.spot }, c.half() + c.verge() + 0.5);
+                cands.push((p, sub(n.out(b.spot, 0.0), n.out(b.spot, 1.0))));
+            }
+        }
+        "townsign" => {
+            for (p, f) in crate::town::town_signs() {
+                cands.push((*p, *f));
+            }
+        }
+        "board" => {
+            for b in jobs::boards() {
+                cands.push(([b.x, b.z], [-b.face.0, -b.face.1]));
+            }
+        }
+        _ => {}
     }
-    let p = crate::plan::plan();
-    let (ci, cj) = world::cell_of(x, z);
-    let here = p.landmarks.iter().find(|l| (l.ci, l.cj) == (ci.min(5), cj));
-    here.or_else(|| p.landmarks.iter().map(|l| (l, (l.pos().0 - x).hypot(l.pos().1 - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0)).map(|l| l.name.as_str())
+    let (p, f) = cands.into_iter().filter(|q| dist(q.0, [x, z]) < 2000.0).min_by(|a, b| dist(a.0, [x, z]).total_cmp(&dist(b.0, [x, z])))?;
+    let s = add(p, mul(unit(f), 2.6));
+    Some((s[0], s[1], (p[0] - s[0]).atan2(p[1] - s[1])))
+}
+
+struct Pos {
+    x: f32,
+    z: f32,
+}
+
+/// Stands the player at a point facing a heading, out of any vehicle, with the cells round him
+/// made at once (`place`, `street`, `goto`, `job board`).
+fn stand(s: &mut Sim, x: f32, z: f32, h: f32) {
+    if let Some(i) = s.player_car() {
+        s.cars[i].driver = Driver::None;
+        s.cars[i].hb = true;
+    }
+    s.player.car = None;
+    s.player.rag = None;
+    s.player.board = None;
+    s.player.x = x;
+    s.player.z = z;
+    s.player.y = world::ground_y(x, z);
+    s.player.heading = h;
+    s.cam.yaw = h + std::f32::consts::PI;
+    s.world.ensure(x, z, 10_000);
+    s.absorb_fresh_cells();
 }
 
 /// Parks one of every vehicle and a row of characters next to the player, for looking at models.
@@ -160,32 +232,13 @@ impl App {
             "photo" => self.photo = if a.len() >= 6 { Photo::Fixed([a[0], a[1], a[2]], [a[3], a[4], a[5]]) } else { Photo::Off },
             // `aerial <height> [back] [bearing]`: a high camera over the player; `aerial off`
             "aerial" => self.photo = if word == "off" || a.is_empty() { Photo::Off } else { Photo::Aerial(a[0], g(1, a[0] * 0.6), g(2, 0.0)) },
-            // `place <name>`: stand in front of a landmark of the plan (any part of its name)
-            "place" => {
+            // `place <name>`: stand in front of a named place (any part of its name), facing it;
+            // `street <name>`: on the pavement half way along a named road, looking along it
+            "place" | "street" => {
                 let want = line[name.len()..].trim().to_lowercase();
-                // (middle, the way its front looks, how far out the pavement in front of it is)
-                let found: Option<((f32, f32), (f32, f32), f32)> = if crate::roads::on() {
-                    crate::roads::net().layout.place(&want).map(|l| ((l.x, l.z), (l.face[0], l.face[1]), l.half.max(8.0) + 2.0))
-                } else {
-                    crate::plan::plan().landmarks.iter().find(|l| l.name.to_lowercase().contains(&want)).map(|l| (l.pos(), [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][l.rot as usize], 31.0))
-                };
-                if let Some(((cx, cz), (dx, dz), out)) = found {
-                    // on the pavement in front of it, looking at it
-                    let (x, z) = (cx + dx * out, cz + dz * out);
-                    if let Some(i) = s.player_car() {
-                        s.cars[i].driver = Driver::None;
-                        s.cars[i].hb = true;
-                    }
-                    s.player.car = None;
-                    s.player.rag = None;
-                    s.player.board = None;
-                    s.player.x = x;
-                    s.player.z = z;
-                    s.player.y = world::ground_y(x, z);
-                    s.player.heading = (-dx).atan2(-dz);
-                    s.cam.yaw = s.player.heading + std::f32::consts::PI;
-                    s.world.ensure(x, z, 10_000);
-                    s.absorb_fresh_cells();
+                let found = if name == "place" { place_stand(&want) } else { street_stand(&want) };
+                if let Some((x, z, h)) = found {
+                    stand(s, x, z, h);
                 }
             }
             "lineup" => lineup(s),
@@ -222,6 +275,11 @@ impl App {
                     s.cars[i].bolt = g(0, 3.0);
                 }
             }
+            "goto" if matches!(word, "fingerpost" | "plate" | "stop" | "townsign" | "board") => {
+                if let Some((x, z, h)) = sign_stand(s.player.x, s.player.z, word) {
+                    stand(s, x, z, h);
+                }
+            }
             "goto" => {
                 if let Some((x, z, h)) = s.find_place(word) {
                     if let Some(i) = s.player_car() {
@@ -253,7 +311,17 @@ impl App {
                     }
                 }
             }
-            "watch" => self.photo = if word == "trap" { Photo::Trap(g(0, 70.0).to_radians(), g(1, 8.0), g(2, 2.0)) } else { Photo::Off },
+            "watch" => {
+                self.photo = match word {
+                    "trap" => Photo::Trap(g(0, 70.0).to_radians(), g(1, 8.0), g(2, 2.0)),
+                    "bus" => Photo::Bus(g(0, 150.0).to_radians(), g(1, 12.0), g(2, 4.0)),
+                    _ => Photo::Off,
+                }
+            }
+            "spawn" if word == "bus" => {
+                let (x, z) = (s.player.x, s.player.z);
+                s.bus_before_stop(x, z);
+            }
             "course" => {
                 if let Some(i) = s.nearest_course() {
                     match word {
@@ -295,13 +363,25 @@ impl App {
                     }
                     "goto" => s.job_goto(),
                     "cancel" => s.job_cancel(),
+                    // `job board`: the nearest board; `job board camp`: the wagon's; `job board
+                    // <name>`: the board of the named place (any part of its name)
                     "board" => {
-                        let (x, z) = if arg == "camp" { (jobs::CAMP_BOARD.0, jobs::CAMP_BOARD.1 - 1.5) } else { s.nearest_board() };
-                        s.player.car = None;
-                        s.player.board = None;
-                        s.player.x = x;
-                        s.player.z = z;
-                        s.player.y = world::ground_y(x, z);
+                        let rest = line.splitn(3, ' ').nth(2).unwrap_or("").trim().to_lowercase();
+                        let named = (!rest.is_empty() && rest != "camp").then(|| jobs::boards().iter().find(|b| !b.camp && b.name.to_lowercase().contains(&rest))).flatten();
+                        let (x, z, f) = match named {
+                            Some(b) => (b.stand().0, b.stand().1, b.face),
+                            None if arg == "camp" => (jobs::CAMP_BOARD.0, jobs::CAMP_BOARD.1 - 1.5, (0.0, 1.0)),
+                            None => {
+                                let (x, z) = s.nearest_board();
+                                let b = jobs::boards().iter().find(|b| (b.stand().0 - x).abs() < 0.01 && (b.stand().1 - z).abs() < 0.01);
+                                (x, z, b.map_or((0.0, 1.0), |b| b.face))
+                            }
+                        };
+                        if let Some(i) = s.player_car() {
+                            s.cars[i].driver = Driver::None;
+                            s.cars[i].hb = true;
+                        }
+                        stand(s, x, z, f.0.atan2(f.1));
                     }
                     "timer" => {
                         if let Some(j) = s.jobs.active.as_mut() {
@@ -355,7 +435,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}}}",
+            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}}}",
             s.time,
             self.fps,
             p.x,
@@ -373,6 +453,7 @@ impl App {
             car.is_some(),
             car.map_or(0.0, |c| c.speed() * 3.6),
             car.map_or(0.0, |c| c.hp),
+            car.is_some_and(|c| c.upper),
             s.heat.level,
             s.cars.len(),
             s.humans.len(),
@@ -527,10 +608,6 @@ impl App {
     /// Builds the world round the player's start. `sky_dome`: see `render::Render::new`.
     /// On the web, reads saved progress and the `?tp=` start override from the page.
     pub fn new(sky_dome: bool) -> Self {
-        // `?roads=new`: the town on the road graph instead of the lattice
-        if js::dbg(5) > 0.5 {
-            crate::roads::select(true);
-        }
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene, sky_dome);
         let mut sim = Sim::new(20261);
@@ -549,7 +626,7 @@ impl App {
                 lineup(&mut sim);
             }
         }
-        js::places(&if crate::roads::on() { crate::town::map_json() } else { places_json() });
+        js::places(&crate::town::map_json());
         App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, last_cell: (i32::MAX, 0), hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0 }
     }
 
@@ -613,7 +690,9 @@ impl App {
             Photo::Orbit(ang, dist, h, th) => {
                 // angle 0 looks at the player's face; 90 at their left side; 180 from behind
                 let p = &self.sim.player;
-                let (base, a) = (Vector3::new(p.x, world::surface_y(p.x, p.z), p.z), p.heading + ang);
+                // (on a bridge's deck in a vehicle: the deck, not the ground under it)
+                let y = if p.car.is_some() { p.y } else { world::surface_y(p.x, p.z) };
+                let (base, a) = (Vector3::new(p.x, y, p.z), p.heading + ang);
                 self.sim.cam.target = base + Vector3::new(0.0, th, 0.0);
                 self.sim.cam.pos = base + Vector3::new(a.sin() * dist, h, a.cos() * dist);
             }
@@ -623,6 +702,14 @@ impl App {
                 if let Some(c) = near {
                     let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
                     self.sim.cam.target = Vector3::new(c.x, gy + 1.1, c.z);
+                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                }
+            }
+            Photo::Bus(ang, dist, h) => {
+                if let Some((cx, cz, ch)) = self.sim.bus().map(|c| (c.x, c.z, c.h)) {
+                    let c = Pos { x: cx, z: cz };
+                    let (a, gy) = (ch + ang, world::ground_y(c.x, c.z));
+                    self.sim.cam.target = Vector3::new(c.x, gy + 1.4, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
             }

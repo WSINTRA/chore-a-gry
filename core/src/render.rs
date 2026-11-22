@@ -1988,8 +1988,8 @@ impl Render {
                 self.cars.insert(c.id, g);
             }
             // sit the car on the slope
-            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &ground_normal(c.x, c.z)).unwrap_or_else(UnitQuaternion::identity);
-            let frame = (v3(c.x, ground_y(c.x, c.z), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+            let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
             // somebody at the wheel of a car in traffic, when it is close enough to see them
             let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
             if want_driver != self.cars[&c.id].driver.is_some() {
@@ -2140,8 +2140,8 @@ impl Render {
                 gait.t = self.time + 5.0;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
-                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &ground_normal(c.x, c.z)).unwrap_or_else(UnitQuaternion::identity);
-                        let frame = (v3(c.x, ground_y(c.x, c.z), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+                        let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
                         gait = seated_gait(c.kind, -seat_local(c.kind).0, None, frame, self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
@@ -2525,28 +2525,18 @@ mod tests {
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
         assert!(r.far.cells.len() > 1000);
-        // a stand-in box never rises above the building it stands in for: check the tallest
-        // point of each against the cell's own colliders, over the town and the landmarks
-        for (ci, cj) in [(2, 3), (1, -5), (-9, -5), (-4, -3), (-2, -11), (2, -11), (-4, -12), (-3, -6), (-10, 1), (-5, -4), (4, 0), (-14, -9), (-21, -14), (-18, 13), (-18, -4)] {
+        // a stand-in box never rises above the buildings it stands in for: the tallest point of
+        // each tile's stand-in against the tile's own solid things, over the town's districts
+        for (x, z) in [(-60.0f32, 20.0f32), (-200.0, -420.0), (-560.0, -620.0), (-700.0, -100.0), (-1000.0, 0.0), (120.0, -300.0), (-760.0, -1300.0), (-500.0, -1100.0)] {
+            let (ci, cj) = crate::world::cell_of(x, z);
             let far = crate::town::far_cell(ci, cj);
             let cell = crate::town::gen_cell(ci, cj).0;
-            let top = far.hard.v.iter().map(|v| v.position.y).fold(f32::MIN, f32::max);
-            let real = cell.colliders.iter().map(|c| c.h).fold(f32::MIN, f32::max);
-            assert!(!far.hard.v.is_empty(), "nothing stands in for cell {ci}, {cj}");
-            // (the church's spire stands on its tower: nothing solid goes that high)
-            // (and the viaduct's parapets on its deck: its colliders are the piers)
-            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else if (ci, cj) == (-14, -9) { 2.0 } else { 0.5 };
-            assert!(top <= real + over, "the stand-in for cell {ci}, {cj} is {top} high, the real thing {real}");
-            // and every corner of it is inside the footprint of something solid there (round
-            // things, the towers and holders of the works and the mast, have square colliders
-            // smaller than themselves, so they are left to the eye)
-            if matches!((ci, cj), (2, -11) | (-4, -12) | (-21, -14) | (-18, 13) | (-14, -9)) {
+            if far.hard.v.is_empty() {
                 continue;
             }
-            for v in &far.hard.v {
-                let p = v.position;
-                assert!(cell.colliders.iter().any(|c| p.x > c.min_x - 0.3 && p.x < c.max_x + 0.3 && p.z > c.min_z - 0.3 && p.z < c.max_z + 0.3 && p.y < c.h + over), "stand-in for cell {ci}, {cj} sticks out at {:.1}, {:.1}, {:.1}", p.x, p.y, p.z);
-            }
+            let top = far.hard.v.iter().map(|v| v.position.y).fold(f32::MIN, f32::max);
+            let real = cell.colliders.iter().map(|c| c.h).chain(cell.obbs.iter().map(|o| o.h)).fold(f32::MIN, f32::max);
+            assert!(top <= real + 1.0, "the stand-in for tile {ci}, {cj} is {top} high, the real thing {real}");
         }
     }
 

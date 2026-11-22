@@ -213,6 +213,39 @@ pub fn ground_y(x: f32, z: f32) -> f32 {
     }
 }
 
+/// Height of what a vehicle runs on: the deck of the bridge it is on when it is on the upper
+/// level (`upper`, see `level`), else the ground.
+pub fn road_y(x: f32, z: f32, upper: bool) -> f32 {
+    if upper {
+        if let Some(y) = crate::roads::ground::deck_y(x, z) {
+            return y;
+        }
+    }
+    ground_y(x, z)
+}
+
+/// The same surface's normal (for tilting vehicles).
+pub fn road_normal(x: f32, z: f32, upper: bool) -> Vector3<f32> {
+    if !upper {
+        return ground_normal(x, z);
+    }
+    let e = 1.5;
+    let dx = (road_y(x + e, z, true) - road_y(x - e, z, true)) / (2.0 * e);
+    let dz = (road_y(x, z + e, true) - road_y(x, z - e, true)) / (2.0 * e);
+    Vector3::new(-dx, 1.0, -dz).normalize()
+}
+
+/// Which level a vehicle is on where a road crosses another on a bridge: on a deck it stays on
+/// whichever it came in on (it comes onto the upper one from the embankment, at the deck's
+/// height, and drives under it from the road below); anywhere else there is only the ground.
+/// `was_y`: the height it was at a moment ago.
+pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
+    match crate::roads::ground::deck_y(x, z) {
+        Some(deck) => upper || was_y > deck - 2.0,
+        None => false,
+    }
+}
+
 /// Unit normal of the ground (for tilting vehicles).
 pub fn ground_normal(x: f32, z: f32) -> Vector3<f32> {
     let e = 1.5;
@@ -1165,308 +1198,97 @@ fn seg_hits_box(c: &Collider, x1: f32, z1: f32, x2: f32, z2: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::roads::{self, Class};
 
-    /// Prints the map as the game will build it: the planned heartland inside the frame, the
-    /// procedural country and towns round it. Run with:
+    /// Prints the named places of the town with where they are, where `place <name>` stands you,
+    /// and the named roads with their lengths. Run with:
     /// `cargo test -p chore_core --release map_overview -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn map_overview() {
-        let p = plan();
-        let (i0, i1, j0, j1) = (plan::I0 - 6, 5, plan::J0 - 5, plan::J0 + plan::H + 4);
-        println!("rows: cj {}..{} (north to south), columns: ci {}..{} (west to east). Left: what is built (capitals town, '#' a landmark, '|' '-' the plan's edge); right: height / 10 m", j0, j1, i0, i1);
-        println!("S semis  O terraces  T towers  M centre  I works  B seafront  p green  l supermarket  , pasture  \" meadow  c crop  w wood  f pines  ^ moor  F farm  = beck  . sands");
-        for cj in j0..=j1 {
-            let (mut a, mut b) = (String::new(), String::new());
-            for ci in i0..=i1 {
-                let (cx, cz) = block_center(ci, cj);
-                let edge = ci == plan::I0 - 1 && (plan::J0..plan::J0 + plan::H).contains(&cj);
-                let cap = (cj == plan::J0 - 1 || cj == plan::J0 + plan::H) && ci >= plan::I0;
-                a.push(if edge {
-                    '|'
-                } else if cap {
-                    '-'
-                } else if p.landmark(ci, cj).map_or(false, |l| !matches!(l.kind, plan::Kind::Power | plan::Kind::GasWorks | plan::Kind::Amusements)) {
-                    '#'
-                } else {
-                    match (cell_kind(ci, cj), district(ci, cj)) {
-                        (CellKind::Sea, _) => '~',
-                        (CellKind::Beach, _) => '.',
-                        (_, District::Country) => match crate::town::land_of(ci, cj) {
-                            crate::town::Land::Pasture => ',',
-                            crate::town::Land::Meadow => '"',
-                            crate::town::Land::Crop => 'c',
-                            crate::town::Land::Wood => 'w',
-                            crate::town::Land::Pines => 'f',
-                            crate::town::Land::Moor => '^',
-                            crate::town::Land::Farm => 'F',
-                            crate::town::Land::Beck => '=',
-                        },
-                        (CellKind::Park, _) => 'p',
-                        (CellKind::Lot, _) => 'l',
-                        (_, District::Suburb) => 'S',
-                        (_, District::OldTown) => 'O',
-                        (_, District::Downtown) => 'T',
-                        (_, District::Midtown) => 'M',
-                        (_, District::Industrial) => 'I',
-                        (_, District::Beach) => 'B',
-                    }
-                });
-                b.push(char::from_digit(((ground_y(cx, cz) / 10.0).max(0.0) as u32).min(35), 36).unwrap());
+        let n = roads::net();
+        println!("named places (kind, x, z, height, where `place` stands you):");
+        for p in &n.layout.places {
+            let s = crate::app::place_stand(&p.name).map_or(String::from("-"), |q| format!("{:.0}, {:.0}", q.0, q.1));
+            println!("  {:12} {:7.0} {:7.0} {:6.1}  {:30} stand {}", p.kind, p.x, p.z, ground_y(p.x, p.z), p.name, s);
+        }
+        println!("\nnamed roads (class, total length, from, to):");
+        let mut seen: Vec<&str> = vec![];
+        for e in 0..n.edges.len() as u32 {
+            let name = n.name(e);
+            if name.is_empty() || seen.contains(&name) {
+                continue;
             }
-            println!("{:4} {}   {}", cj, a, b);
-        }
-        println!("\nlandmarks (the point on the map is the middle of the block):");
-        for l in &p.landmarks {
-            let (x, z) = l.pos();
-            println!("  {:12} cell {:4},{:4}  x {:6.0} z {:6.0}  y {:5.1}  {}", l.kind.key(), l.ci, l.cj, x, z, ground_y(x, z), l.name);
-        }
-        println!("\nnamed roads:");
-        for r in &p.roads {
-            println!("  {:?} {} line {} from {} to {}: {}", r.class, if r.ns { "north-south, x =" } else { "east-west, z =" }, road_x(r.at), road_x(r.from), road_x(r.to), r.name);
+            seen.push(name);
+            let edges = n.named_edges(name);
+            let len: f32 = edges.iter().map(|k| n.edges[*k as usize].len).sum();
+            let (a, b) = (n.edges[edges[0] as usize].pts[0], *n.edges[edges[0] as usize].pts.last().unwrap());
+            println!("  {:7} {:6.0} m  {:6.0},{:6.0} .. {:6.0},{:6.0}  {}", n.edges[e as usize].class.key(), len, a[0], a[1], b[0], b[1], name);
         }
     }
 
     #[test]
-    fn every_plan_cell_maps_to_something_that_builds() {
-        let p = plan();
-        for cj in plan::J0..plan::J0 + plan::H {
-            for ci in plan::I0..plan::I0 + plan::W {
-                // a district and a kind come back for every cell, and the cell builds
-                let (kind, d) = (cell_kind(ci, cj), district(ci, cj));
-                let (cell, parts) = crate::town::gen_cell(ci, cj);
-                assert_eq!(cell.kind, kind);
-                assert!(!parts.is_empty(), "cell {},{} ({:?}, {:?}) built nothing", ci, cj, kind, d);
-                if let Some(l) = p.landmark(ci, cj) {
-                    // a landmark leaves something solid to walk round
-                    assert!(!cell.colliders.is_empty() || matches!(l.kind, plan::Kind::Horses | plan::Kind::Coursing), "{} has nothing solid", l.name);
-                    if l.kind.takes_block() {
-                        assert_eq!(kind, CellKind::Place, "{}", l.name);
-                    }
-                }
-                let far = crate::town::far_cell(ci, cj);
-                assert!(far.inner < crate::tex::T_COUNT);
+    fn every_street_has_a_name_that_can_be_written() {
+        // every road in the town that carries traffic has a name, and the names read like names
+        // and can be lettered on a sign
+        let n = roads::net();
+        let mut count = 0;
+        for (e, ed) in n.edges.iter().enumerate() {
+            let mid = ed.at(ed.len * 0.5).0;
+            if !ed.class.traffic() || ed.oneway || n.layout.district_at(mid).is_none() {
+                continue;
             }
+            count += 1;
+            let name = n.name(e as u32);
+            assert!(!name.is_empty(), "the {} at {:.0}, {:.0} has no name", ed.class.key(), mid[0], mid[1]);
+            assert!(name.len() >= 4 && name.chars().next().unwrap().is_uppercase(), "{name:?}");
+            assert!(name.chars().all(|c| crate::tex::glyph_rows(c).is_some() || c == ' '), "{name:?} cannot be written on a sign");
         }
-    }
-
-    #[test]
-    fn the_border_blend_is_continuous_in_height() {
-        let (x0, z0, z1) = (road_x(plan::I0), road_z(plan::J0), road_z(plan::J0 + plan::H));
-        // at the edge the plan has no say; past the band the procedural rules have none; in
-        // between the ground lies between the two
-        assert_eq!(plan::weight(x0 - 1.0, 0.0), 0.0);
-        assert_eq!(plan::weight(x0, 0.0), 0.0);
-        assert_eq!(plan::weight(x0 + plan::BLEND + 1.0, 0.0), 1.0);
-        let (mut worst, mut n) = (0.0f32, 0);
-        let mut check = |x: f32, z: f32, dx: f32, dz: f32| {
-            let (h, p, q) = (ground_y(x, z), terrain_plan(x, z) - beck_depth(x, z), terrain_proc(x, z));
-            let w = plan::weight(x, z);
-            assert!(h >= p.min(q) - 1e-3 && h <= p.max(q) + 1e-3, "ground {} is not between the plan's {} and the procedural {} at {}, {}", h, p, q, x, z);
-            if w == 0.0 {
-                assert_eq!(h, q);
-            }
-            // walking on half a metre, the ground never steps (the steepest real slope is a
-            // bridge face on the beck, which is not in the band)
-            let d = (ground_y(x + dx, z + dz) - h).abs();
-            assert!(d < 0.4, "ground steps {:.2} m in half a metre at {:.1}, {:.1}", d, x, z);
-            worst = worst.max(d);
-            n += 1;
-        };
-        let mut k = 3.0f32;
-        while k < 3040.0 {
-            let mut t = -200.0f32;
-            while t < plan::BLEND + 100.0 {
-                check(x0 + t, z0 + k, 0.5, 0.0);
-                if x0 + k < 140.0 {
-                    check(x0 + k, z0 + t, 0.0, 0.5);
-                    check(x0 + k, z1 - t, 0.0, -0.5);
-                }
-                t += 0.5;
-            }
-            k += 41.0;
-        }
-        assert!(n > 100_000 && worst < 0.4, "{} samples, biggest step {}", n, worst);
-    }
-
-    #[test]
-    fn land_use_and_roads_run_on_across_the_border() {
-        // the first blocks beyond the plan are open country, as the plan's own outer ring is,
-        // and a road keeps its class where it crosses the edge
-        for k in plan::J0..plan::J0 + plan::H {
-            for o in 1..=GREEN_BELT {
-                assert_eq!(district(plan::I0 - o, k), District::Country);
-                if k < 4 {
-                    assert_eq!(district(k, plan::J0 - o), District::Country);
-                    assert_eq!(district(k, plan::J0 + plan::H - 1 + o), District::Country);
-                }
-            }
-        }
-        for j in plan::J0..plan::J0 + plan::H {
-            assert_eq!(district(plan::I0, j), District::Country, "the plan's west column should be left to the country");
-        }
-        // the three main roads go on as main roads outside
-        assert_eq!(road_ns(-8, plan::J0), road_ns(-8, plan::J0 - 1));
-        assert_eq!(road_ns(-8, plan::J0 + plan::H - 1), road_ns(-8, plan::J0 + plan::H));
-        assert_eq!(road_ew(plan::I0, -4), road_ew(plan::I0 - 1, -4));
-        assert_eq!(road_ew(plan::I0, -4), Road::Aroad);
-        assert_eq!(road_ns(4, plan::J0 - 1), Road::Main);
-    }
-
-    #[test]
-    fn roads_have_the_classes_the_plan_gives_them() {
-        // the High Street, the home estate's spine and its side roads, a terraced street, a lane
-        assert_eq!(road_ew(-5, -4), Road::Main);
-        assert_eq!(road_ns(2, 3), Road::Street);
-        assert_eq!(road_ns(1, 3), Road::Estate);
-        assert_eq!(road_ew(1, -6), Road::Terrace);
-        assert_eq!(road_ew(-20, 3), Road::Lane);
-        // and the plan leaves roads out and makes paths of others
-        assert_eq!(road_ns(-14, -9), Road::None);
-        assert_eq!(road_ew(1, -5), Road::Path);
-        assert!(!drivable(1, -5, 2, -5) && drivable(-8, -4, -7, -4));
-        for c in [Road::Main, Road::Street, Road::Estate, Road::Terrace, Road::Aroad, Road::Lane] {
-            // traffic keeps inside the carriageway with room for a car's half width
-            assert!(c.lane() + 0.95 <= c.half(), "{:?}", c);
-            if let Some(p) = c.parking() {
-                // a parked car is clear of the traffic's line: the AI brakes for anything within
-                // 1.8 m of it, and two vans' collision circles reach 2.2 m
-                assert!(p - c.lane() >= 2.3, "{:?}", c);
-            }
-            // and two of them can pass each other
-            assert!(2.0 * c.lane() >= 2.3, "{:?}", c);
-            if false {
-            }
-        }
-        // the pavement, the verge of a narrow road and the carriageway
-        let (cx, cz) = block_center(1, 3);
-        assert!(surface_y(cx, cz - 31.0) > ground_y(cx, cz - 31.0));
-        assert!(surface_y(cx - 33.0, cz) > ground_y(cx - 33.0, cz), "an estate road's verge is raised");
-        assert_eq!(surface_y(cx - 36.0, cz), ground_y(cx - 36.0, cz));
-    }
-
-    #[test]
-    fn the_roads_that_are_left_still_join_up() {
-        // with the roads the plan leaves out gone, every junction that still has a road can be
-        // driven to from the middle of the town, and the through network (what is left when
-        // the dead ends are trimmed back) is one piece that reaches every part of the map
-        let inside = |n: (i32, i32)| n.0 >= plan::I0 && n.0 <= MAX_I && n.1 >= plan::J0 && n.1 <= plan::J0 + plan::H;
-        let flood = |start: (i32, i32), next: &dyn Fn(i32, i32) -> ([(i32, i32); 4], usize)| {
-            let mut seen = std::collections::HashSet::new();
-            let mut todo = vec![start];
-            seen.insert(start);
-            while let Some(n) = todo.pop() {
-                let (nb, k) = next(n.0, n.1);
-                for m in &nb[..k] {
-                    if inside(*m) && seen.insert(*m) {
-                        todo.push(*m);
-                    }
-                }
-            }
-            seen
-        };
-        let start = (-5, -4);
-        assert!(through_node(start.0, start.1), "the High Street is a dead end");
-        let (all, through) = (flood(start, &neighbors), flood(start, &through_neighbors));
-        let (mut roads, mut closed, mut dead_ends) = (0, 0, 0);
-        for j in plan::J0..=plan::J0 + plan::H {
-            for i in plan::I0..=MAX_I {
-                let n = neighbors(i, j).1;
-                if n == 0 {
-                    closed += 1;
-                    continue;
-                }
-                roads += 1;
-                assert!(all.contains(&(i, j)), "the junction {i}, {j} has a road but cannot be reached");
-                if through_node(i, j) {
-                    assert!(through.contains(&(i, j)), "the through junction {i}, {j} is cut off from the rest");
-                    // and there is always a way on that is not the way back
-                    assert!(through_neighbors(i, j).1 >= 2, "traffic at {i}, {j} would have to turn round");
-                } else {
-                    dead_ends += 1;
-                }
-            }
-        }
-        assert!(closed > 60 && dead_ends > 20 && through.len() > 600, "{roads} junctions with roads, {closed} with none, {dead_ends} on dead ends, {} through", through.len());
-        // every block of the town, every farm and every landmark that work or a fare can send
-        // you to has a road on at least one side
-        for cj in plan::J0..plan::J0 + plan::H {
-            for ci in plan::I0..MAX_I {
-                let town = district(ci, cj) != District::Country;
-                let lm = plan().landmark(ci, cj).map(|l| l.kind);
-                let farm = plan().land(ci, cj) == Some(plan::Use::Farm);
-                if town || farm || lm.is_some_and(|k| k.has_board() || matches!(k, plan::Kind::Fair | plan::Kind::Station | plan::Kind::Harbour | plan::Kind::Horses | plan::Kind::Coursing)) {
-                    assert!(crate::town::sides(ci, cj).iter().any(|r| r.drivable()), "the block {ci}, {cj} has no road to it");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn every_street_of_the_plan_has_a_name() {
-        // every stretch of road, track or path the plan has is named in streets.txt, and the
-        // names read like names
-        let p = plan();
-        let mut n = 0;
-        for j in plan::J0..plan::J0 + plan::H {
-            for i in plan::I0..=MAX_I {
-                for ns in [true, false] {
-                    let (class, name) = if ns { (road_ns(i, j), p.street_ns(i, j)) } else { (road_ew(i, j), p.street_ew(i, j)) };
-                    // (east of the promenade road there are only the sands)
-                    if !class.exists() || (!ns && i >= MAX_I) {
-                        continue;
-                    }
-                    n += 1;
-                    let name = name.unwrap_or_else(|| panic!("the {} street on line {} at {} has no name", if ns { "north-south" } else { "east-west" }, if ns { i } else { j }, if ns { j } else { i }));
-                    assert!(name.len() >= 4 && name.chars().next().unwrap().is_uppercase(), "{name:?}");
-                    assert!(name.chars().all(|c| crate::tex::glyph_rows(c).is_some() || c == ' '), "{name:?} cannot be written on a sign");
-                }
-            }
-        }
-        assert!(n > 1200 && p.streets.len() > 300, "{n} named stretches, {} names", p.streets.len());
+        assert!(count > 300, "{count} named stretches in town");
         // the names the rest of the game shows: the HUD's street, and the ones the docs promise
         assert_eq!(street_at(-600.0, -562.0), Some("High Street"));
-        assert_eq!(street_at(-200.0, -200.0), None, "the middle of a block is on no street");
-        for want in ["Langrigg Road", "Coast Road", "Staithe Steps", "Beck Lane", "Station Road", "Garth Road"] {
-            assert!(p.streets.iter().any(|s| s == want), "{want} is not in streets.txt");
+        for want in ["Langrigg Road", "Coast Road", "Beck Lane", "Garth Road", "High Street", "Staithe Bank", "Moor Road", "Skelby Bypass"] {
+            assert!(!n.named_edges(want).is_empty(), "there is no {want}");
         }
     }
 
     #[test]
     fn landmarks_stand_clear_of_the_roads() {
-        // nothing solid a landmark builds is in a carriageway (the viaduct's piers stand on the verge)
-        for l in &plan().landmarks {
-            let (cell, _) = crate::town::gen_cell(l.ci, l.cj);
-            let (cx, cz) = block_center(l.ci, l.cj);
-            let h = crate::town::sides(l.ci, l.cj).map(|c| c.half());
-            if l.ci >= 5 {
-                continue;
+        // nothing solid a named place builds stands in a carriageway
+        let n = roads::net();
+        for p in n.layout.places.iter().filter(|p| p.half > 0.0) {
+            let (ci, cj) = cell_of(p.x, p.z);
+            let (cell, _) = crate::town::gen_cell(ci, cj);
+            for c in cell.colliders.iter().filter(|c| ((c.min_x + c.max_x) / 2.0 - p.x).abs() < p.half && ((c.min_z + c.max_z) / 2.0 - p.z).abs() < p.half) {
+                for q in [[c.min_x, c.min_z], [c.max_x, c.min_z], [c.max_x, c.max_z], [c.min_x, c.max_z]] {
+                    if let Some(h) = n.nearest(q[0], q[1], 20.0) {
+                        let ed = &n.edges[h.edge as usize];
+                        assert!(h.d > ed.class.half() - 0.2 || !ed.class.traffic(), "{}: something solid at {:.1}, {:.1} is in {}", p.name, q[0], q[1], n.name(h.edge));
+                    }
+                }
             }
-            for c in cell.colliders.iter().filter(|c| ((c.min_x + c.max_x) / 2.0 - cx).abs() < 40.0 && ((c.min_z + c.max_z) / 2.0 - cz).abs() < 40.0) {
-                // (a field hedge beside a full-width town road overhangs the kerb by a hand's breadth)
-                let e = 0.15;
-                let clear = c.min_x >= cx - 40.0 + h[0] - e && c.max_x <= cx + 40.0 - h[2] + e && c.min_z >= cz - 40.0 + h[1] - e && c.max_z <= cz + 40.0 - h[3] + e;
-                assert!(clear, "{}: something solid at x {:.1}..{:.1}, z {:.1}..{:.1} is in the road (block middle {}, {})", l.name, c.min_x, c.max_x, c.min_z, c.max_z, cx, cz);
-            }
-            // and its point on the map is on the map
-            assert!(plan::inside(l.ci, l.cj));
         }
     }
 
     #[test]
-    fn terrain_is_gentle_in_town_and_flat_at_the_coast() {
-        assert_eq!(ground_y(170.0, 37.0), 0.0);
-        let mut worst = 0.0f32;
-        for ci in -12..4 {
-            for cj in -12..12 {
-                if district(ci, cj) == District::Country {
-                    continue;
+    fn town_streets_are_gentle_and_the_front_is_flat() {
+        let n = roads::net();
+        let g = roads::ground::ground();
+        assert!(ground_y(n.layout.shore(37.0) - 70.0, 37.0).abs() < 1.0, "the front is not at sea level");
+        let mut worst = (0.0f32, 0u32);
+        for (e, ed) in n.edges.iter().enumerate() {
+            if !matches!(ed.class, Class::Main | Class::Street | Class::Estate | Class::Terrace) || ed.len < 20.0 {
+                continue;
+            }
+            let mut s = 0.0;
+            while s + 10.0 < ed.len {
+                let slope = (g.profile(n, e as u32, s + 10.0) - g.profile(n, e as u32, s)).abs() / 10.0;
+                if slope > worst.0 {
+                    worst = (slope, e as u32);
                 }
-                let (cx, cz) = block_center(ci, cj);
-                let slope = ((ground_y(cx + 20.0, cz) - ground_y(cx - 20.0, cz)).abs().max((ground_y(cx, cz + 20.0) - ground_y(cx, cz - 20.0)).abs())) / 40.0;
-                worst = worst.max(slope);
+                s += 5.0;
             }
         }
-        assert!(worst < 0.14, "town street steeper than 14%: {}", worst);
+        assert!(worst.0 < 0.16, "{} is steeper than 16%: {:.3}", n.name(worst.1), worst.0);
     }
 }

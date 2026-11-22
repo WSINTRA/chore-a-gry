@@ -464,7 +464,8 @@ mod tests {
         let s = Sim::new(8);
         assert!(s.horses.iter().any(|h| h.spot.home));
         assert!(s.horses.iter().filter(|h| (h.x + 40.0).hypot(h.z + 40.0) < 45.0).count() >= 2);
-        assert!(crate::town::green_horses(2, 1));
+        // (and a cob tethered on one of the town's greens)
+        assert!(crate::roads::net().layout.places.iter().enumerate().any(|(k, p)| p.kind == "green" && crate::world::hash(k as i32, 4, 93) % 2 == 0));
         // more than one coat about
         let s = at("loose");
         let mut coats: Vec<u8> = s.horses.iter().map(|h| h.spot.coat).collect();

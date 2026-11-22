@@ -1,0 +1,48 @@
+# The bypass over Langrigg Road: the grade-separated junction from the air (the bypass on its embankment and bridge, the slip roads, a roundabout either side), Langrigg Road going under it, then driven: along the bypass over the bridge, and down Langrigg Road under it
+time 13
+tp -905 548 0
+wait 3
+aerial 160 190 300
+wait 1
+shot junction-from-the-air
+aerial 70 80 30
+wait 1
+shot bridge-from-the-air
+aerial off
+tp -893 505 0
+wait 2
+photo -896 1.8 498 -905 4.5 548
+wait 1
+shot langrigg-road-going-under
+photo -925 2.5 568 -905 3 548
+wait 1
+shot the-abutment-and-the-deck
+photo off
+spawn sedan
+mount
+until in_car == true 4
+cartp -1055.4 469.7 1.013
+orbit 180 11 4 1.5
+hold w 2.5
+wait 1
+shot driving-up-the-embankment
+cartp -959.1 521.3 1.151
+key w down
+until car_upper == true 15
+key w up
+orbit 120 12 3 1.5
+wait 0.5
+shot on-the-bridge
+state on-the-deck
+expect car_upper == true
+release
+cartp -899 488 0
+orbit 180 10 3.5 1.4
+hold w 3
+shot driving-under-the-bridge
+until z > 540 15
+state under-the-deck
+expect car_upper == false
+shot under-the-deck
+orbit off
+expect fps > 20
