@@ -43,22 +43,6 @@ fn path_progress(p: &[P], q: P) -> f32 {
     at
 }
 
-/// The junctions a vehicle may drive to from a junction (at most four, as the lattice had).
-pub(super) fn neighbors(i: i32) -> ([(i32, i32); 4], usize) {
-    let n = roads::net();
-    let mut out = [(i, 0); 4];
-    let mut k = 0;
-    let node = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
-    for &(e, at_b) in &node.out {
-        let ed = &n.edges[e as usize];
-        if k < 4 && ed.class.traffic() && !(ed.oneway && at_b) {
-            out[k] = (ed.other(i as u32) as i32, 0);
-            k += 1;
-        }
-    }
-    (out, k.max(1))
-}
-
 struct Leg {
     e: u32,
     fwd: bool,
@@ -194,7 +178,7 @@ impl Sim {
             let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
             let id = self.spawn_car(kind, p[0], p[1], hd, col);
             let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
-            let (nn, nc) = neighbors(to as i32);
+            let (nn, nc) = neighbors(to as i32, 0);
             let mut next = nn[self.rng.idx(nc)];
             if next.0 == from as i32 {
                 next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];

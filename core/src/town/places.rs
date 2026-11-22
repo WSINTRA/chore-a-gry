@@ -9,31 +9,31 @@ use super::*;
 use crate::plan::Landmark;
 
 /// A frame at a point of another frame, facing the same way.
-fn sub(c: &F, x: f32, z: f32) -> F {
+pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
     let (a, b) = c.p(x, z);
     F { ox: a, oz: b, ..*c }
 }
 
-/// 5 x 7 capitals for sign-writing (the same letters `tex.rs` paints on shop fronts).
+/// 5 x 7 letters, digits and marks for sign-writing (the same letters `tex.rs` paints on shop fronts).
 fn glyph(ch: char) -> Option<[u8; 7]> {
     crate::tex::glyph_rows(ch)
 }
 
 impl Gen {
     /// Pane of glass (or anything glossy) as a thin box, in the lifted frame.
-    fn glass(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
+    pub(super) fn glass(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
         let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.p.gloss(hex).cuboid(v3((a + c) / 2.0, (y0 + y1) / 2.0, (b + d) / 2.0), v3(c - a, y1 - y0, d - b));
     }
 
     /// Textured block: four walls and a top, in the lifted frame.
-    fn tblock(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
+    pub(super) fn tblock(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y0: f32, y1: f32) {
         self.boxw(f, t, x0, z0, x1, z1, y0, y1);
         self.slab(f, t, x0, z0, x1, z1, y1);
     }
 
     /// Painted line on the ground from a to b (frame coordinates), `w` wide.
-    fn gline(&mut self, f: &F, hex: u32, a: (f32, f32), b: (f32, f32), w: f32, y: f32) {
+    pub(super) fn gline(&mut self, f: &F, hex: u32, a: (f32, f32), b: (f32, f32), w: f32, y: f32) {
         let (dx, dz) = (b.0 - a.0, b.1 - a.1);
         let l = dx.hypot(dz).max(1e-3);
         let (nx, nz) = (-dz / l * w * 0.5, dx / l * w * 0.5);
@@ -51,7 +51,7 @@ impl Gen {
     }
 
     /// Rectangle outline painted on the ground.
-    fn gbox_lines(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, y: f32) {
+    pub(super) fn gbox_lines(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, y: f32) {
         self.gline(f, hex, (x0, z0), (x1, z0), w, y);
         self.gline(f, hex, (x0, z1), (x1, z1), w, y);
         self.gline(f, hex, (x0, z0), (x0, z1), w, y);
@@ -59,7 +59,7 @@ impl Gen {
     }
 
     /// Fence or wall seen from both sides, following the ground, `h` high.
-    fn fence_run(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h: f32) {
+    pub(super) fn fence_run(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h: f32) {
         self.gwall(f, t, a, b, 0.0, h);
         self.gwall(f, t, b, a, 0.0, h);
         let w = 0.12;
@@ -68,13 +68,13 @@ impl Gen {
 
     /// Sign-writing: capitals `px` metres to the pixel, centred on local x = `xc`, on a plane at
     /// local z facing the front (-z), in the lifted frame.
-    fn sign(&mut self, f: &F, text: &str, xc: f32, y: f32, z: f32, px: f32, hex: u32) {
+    pub(super) fn sign(&mut self, f: &F, text: &str, xc: f32, y: f32, z: f32, px: f32, hex: u32) {
         let n = text.chars().count() as f32;
         let w = n * 6.0 * px - px;
         // a viewer in front reads from local +x to -x
         let mut x = xc + w / 2.0;
         for ch in text.chars() {
-            if let Some(rows) = glyph(ch.to_ascii_uppercase()) {
+            if let Some(rows) = glyph(ch) {
                 for (r, bits) in rows.iter().enumerate() {
                     let mut col = 0;
                     while col < 5 {
@@ -97,7 +97,7 @@ impl Gen {
     }
 
     /// A board with a name on it on two posts, standing on the ground at local (x, z) facing the front.
-    fn name_board(&mut self, f: &F, text: &str, x: f32, z: f32, back: u32, ink: u32) {
+    pub(super) fn name_board(&mut self, f: &F, text: &str, x: f32, z: f32, back: u32, ink: u32) {
         let px = 0.075;
         let w = (text.chars().count() as f32 * 6.0 * px + 0.5).max(1.6);
         let (wx, wz) = f.p(x, z);
@@ -112,7 +112,7 @@ impl Gen {
     }
 
     /// One of the shipped models as fixed scenery: every part appended at its pivot.
-    fn scenery(&mut self, tex: usize, parts: &[crate::meshgen::Model], x: f32, z: f32, yaw: f32) {
+    pub(super) fn scenery(&mut self, tex: usize, parts: &[crate::meshgen::Model], x: f32, z: f32, yaw: f32) {
         let gy = ground_y(x, z) - self.lift;
         let m = tr(x, gy, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
         for part in parts {
@@ -125,6 +125,7 @@ impl Gen {
         on_ground(self, x, z, |g| {
             g.p.col(0x6a6f74).prism(&tr(x, 0.0, z), 0.32, 0.16, h, 8, false);
             let m = tr(x, h, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), aim).to_homogeneous();
+            g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, h, z), dir: m.transform_vector(&v3(0.0, -1.0, 0.7)).normalize(), color: 0xf4f6ff, power: 2.5 });
             g.p.col(0x3c4044).cuboid_m(&(m * tr(0.0, 0.2, 0.0)), v3(3.4, 2.2, 0.25), (1.0, 1.0, 1.0));
             for r in 0..2 {
                 for k in 0..4 {
@@ -165,6 +166,26 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, cx: f32, cz: f32) {
         }
         Kind::Chippy => centre_block(g, &c, Some(F_SHOP_CHIPPY)),
         Kind::Shops => shops(g, &c),
+        _ => {}
+    }
+    // its name, where the builder has not written it up itself
+    match lm.kind {
+        Kind::Pub => {
+            // the fascia over the door and windows of the house
+            let p = sub(&c, -27.0, -28.0);
+            let base = g.level(&p, 0.0, 0.0, 12.0, 10.0);
+            g.lifted(base, |g| {
+                g.cbox(&p, 0x14201a, 0.4, -0.07, 11.6, 0.0, 3.02, 3.56);
+                g.cbox(&p, 0xd9b55a, 0.4, -0.08, 11.6, -0.07, 3.02, 3.05);
+                g.cbox(&p, 0xd9b55a, 0.4, -0.08, 11.6, -0.07, 3.53, 3.56);
+                let px = (10.6 / (lm.name.chars().count() as f32 * 6.0)).min(0.062);
+                g.sign(&p, &lm.name, 6.0, 3.29 - 3.5 * px, -0.09, px, 0xd9b55a);
+            });
+        }
+        Kind::Market | Kind::Chippy | Kind::Shops => {
+            let x = if lm.kind == Kind::Market { 16.0 } else { -6.0 };
+            g.name_board(&c, &lm.name, x, -30.7, 0x1f3a2c, 0xe8d9a0);
+        }
         _ => {}
     }
 }
@@ -308,10 +329,10 @@ fn church(g: &mut Gen, c: &F) {
     g.tree_kind(wx, wz, 12.0, 0);
     let (bx, bz) = c.p(2.6, -15.0);
     g.prop(PropKind::Bench, bx, bz, c.heading() + PI / 2.0, 0x4a3a2a);
-    g.name_board(c, "ST HILDAS", 6.0, -28.6, 0x1f3a2c, 0xe8d9a0);
+    g.name_board(c, "St Hilda's Church", 6.0, -28.6, 0x1f3a2c, 0xe8d9a0);
 }
 
-fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
+pub(super) fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
     let (wx, wz) = c.p(x, z);
     let goods = [0xd8762a, 0x6aa84f, 0xc8281e, 0xf2d23c, 0x8a5a2b, 0xdedede, 0x2f5fa8];
     on_ground(g, wx, wz, |g| {
@@ -357,10 +378,8 @@ fn market(g: &mut Gen, c: &F) {
     for r in 0..3 {
         for k in 0..6 {
             let (x, z) = (-25.0 + k as f32 * 10.0, -22.0 + r as f32 * 13.0);
-            if x.abs() < 6.0 && r == 1 {
-                continue;
-            }
-            if g.rng.chance(0.88) {
+            // (which stalls are up is by hash: the people at them are placed by the same rule)
+            if crate::crowd::market_stall(g.ci, g.cj, r, k) {
                 let col = cols[(r * 2 + k) % 5];
                 stall(g, c, x, z, col);
             }
@@ -492,7 +511,7 @@ fn scrapyard(g: &mut Gen, c: &F) {
             g.cbox(c, 0x3a3d40, s * 5.0 - 0.15, -30.15, s * 5.0 + 0.15, -29.85, 0.0, 5.2);
         }
         g.cbox(c, 0x1d2a3a, -5.2, -30.1, 5.2, -29.9, 4.0, 5.3);
-        g.sign(c, "HARTWELLS", 0.0, 4.62, -30.12, 0.085, 0xf2d23c);
+        g.sign(c, "HARTWELL'S", 0.0, 4.62, -30.12, 0.085, 0xf2d23c);
         g.sign(c, "SCRAP METAL & SPARES", 0.0, 4.12, -30.12, 0.05, 0xf2efe2);
     });
     g.gcoll(c, -5.2, -30.2, -4.8, -29.8, 5.0, false);
@@ -612,7 +631,7 @@ fn goal_f(g: &mut Gen, f: &F, x: f32, z: f32, back: f32) {
 }
 
 /// A football pitch marked out on the grass: long axis along local x, centred on (0, zc).
-fn pitch(g: &mut Gen, f: &F, zc: f32, hl: f32, hw: f32) {
+pub(super) fn pitch(g: &mut Gen, f: &F, zc: f32, hl: f32, hw: f32) {
     let (w, y, line) = (0.12, 0.15, 0xe9e9e2);
     g.gbox_lines(f, line, -hl, zc - hw, hl, zc + hw, w, y);
     g.gline(f, line, (0.0, zc - hw), (0.0, zc + hw), w, y);
@@ -707,7 +726,7 @@ fn football(g: &mut Gen, c: &F) {
     }
 }
 
-fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pigeon: bool) {
+pub(super) fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pigeon: bool) {
     let s = sub(f, x, z);
     let base = g.level(&s, 0.0, 0.0, w, d);
     g.lifted(base, |g| {
@@ -797,7 +816,7 @@ fn allotments(g: &mut Gen, c: &F) {
     }
     let (x, z) = c.p(3.0, -27.5);
     g.c.parked.push((x, z, c.heading() + PI));
-    g.name_board(c, "PIGEON BANK ALLOTMENTS", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
+    g.name_board(c, "Pigeon Bank Allotments", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
 }
 
 fn cemetery(g: &mut Gen, c: &F) {
@@ -850,7 +869,7 @@ fn cemetery(g: &mut Gen, c: &F) {
     }
     let (bx, bz) = c.p(2.6, -12.0);
     g.prop(PropKind::Bench, bx, bz, c.heading() + PI / 2.0, 0x4a3a2a);
-    g.name_board(c, "HOWE HILL CEMETERY", 9.5, -30.6, 0x1c1c1e, 0xd9b55a);
+    g.name_board(c, "Howe Hill Cemetery", 9.5, -30.6, 0x1c1c1e, 0xd9b55a);
 }
 
 fn school(g: &mut Gen, c: &F) {
@@ -1245,6 +1264,7 @@ pub(super) fn viaduct(g: &mut Gen, ci: i32, cj: i32) {
             g.p.col(0x8a8578).cuboid(v3(x, deck + 1.36, cz), v3(0.6, 0.14, 80.0));
             g.p.col(0x8a8578).cuboid(v3(cx + s * (hw + 0.06), deck - 1.2, cz), v3(0.14, 0.3, 80.0));
         }
+        super::rail::rails(g, cx, z0, z1, 0.0, Some(deck + 0.02));
     }
 }
 
@@ -1326,6 +1346,7 @@ pub(super) fn pier(g: &mut Gen, cz: f32) {
         let z = cz + s * (half - 0.35);
         g.p.col(0x2c4a6a).prism(&tr(x, y, z), 0.07, 0.05, 3.2, 6, false);
         g.p.lamp.ball(v3(x, y + 3.35, z), v3(0.24, 0.24, 0.24), 8, 5, pal_uv(0xfff0c8));
+        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, y + 3.1, z), dir: v3(0.0, -1.0, 0.0), color: 0xfff0c8, power: 0.3 });
         g.p.col(0x6b5236).cuboid(v3(x + 3.0, y + 0.45, cz - s * (half - 0.5)), v3(1.8, 0.08, 0.45));
         g.p.col(0x6b5236).cuboid(v3(x + 3.0, y + 0.75, cz - s * (half - 0.3)), v3(1.8, 0.4, 0.06));
         g.p.col(0x2c2f33).cuboid(v3(x + 3.0, y + 0.22, cz - s * (half - 0.5)), v3(1.6, 0.44, 0.06));

@@ -6,7 +6,9 @@
 #   node harness/blender.mjs run assets/people.py --port 9879 lineup=1                render the exported set
 #   for n in $(node harness/blender.mjs run assets/people.py --port 9879 list=1 | ...); do ...; done
 #
-# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1
+#   node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=player,trackie   posed previews of the skinned files
+#
+# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1  skin=1 (skinviews=knees,arms,neck poses=walk,sit)  noskin=1
 import sys, os, importlib, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -133,6 +135,13 @@ ALL = (
 )
 
 
+# close views of the posed figures of hwm.skin_preview (they stand 1.05 m apart: rest, walk, run, sit, aim, crouch)
+SKIN_VIEWS = (
+    ("knees", (-0.6, -4.2, 0.8), (0.0, 0, 0.55), 85),      # run and sit, hips to feet
+    ("arms", (1.5, -3.6, 1.5), (1.05, 0, 1.15), 85),         # sit and aim, shoulders and elbows
+    ("neck", (0.95, -1.7, 1.42), (0.525, 0, 1.27), 85),      # sat, head turned
+    ("crouch", (3.3, -3.0, 1.0), (2.625, 0, 0.55), 85),
+)
 MAPS_VIEW = ("maps", (0.75, -2.5, 1.35), (0, 0, 1.12), 85)      # head to knee, for <name>_maps.png
 
 
@@ -153,7 +162,8 @@ def finish(name, density=None):
                     res=res, ground=GREY, sheet=4, maps_view=False)
     full = "person_" + name + str(ARGS.get("suffix", ""))
     pk.downsample_all(r, SS, full, MAPS_VIEW, res=(700, 900), ground=GREY)
-    return {"tris": r["total_tris"], "parts": {p: s["tris"] for p, s in r["parts"].items()}, "sheet": r["previews"][-1], "tex": TEX, "maps": r.get("maps_preview"), "bake_seconds": r["bake_seconds"],
+    skin = hwm.skin_preview(full, res=(2000, 800), views=None if not ARGS.get("skinviews") else [v for v in SKIN_VIEWS if v[0] in str(ARGS["skinviews"]).split(",")]) if not ARGS.get("noskin") else []
+    return {"tris": r["total_tris"], "skin": r["parts"].get("skin"), "skin_previews": skin, "parts": {p: s["tris"] for p, s in r["parts"].items()}, "sheet": r["previews"][-1], "tex": TEX, "maps": r.get("maps_preview"), "bake_seconds": r["bake_seconds"],
             "pivots": {p: [round(c, 4) for c in v] for p, v in pk.k.pivots.items()}}
 
 
@@ -402,9 +412,9 @@ def coat():
     # handbag on a long strap
     k.set_part("body")
     bag = paint("bag", (0.05, 0.02, 0.012), [zband(0.905, 0.91, (0.6, 0.45, 0.15), a=0.8, soft=0.5)], mottle=0.15, mottle_scale=50.0, rough=0.45)
-    k.box("bag", (0.05, 0.20, 0.15), (-0.258, 0.02, 0.84), bag, bevel=0.012)
+    k.rigid(k.box("bag", (0.05, 0.20, 0.15), (-0.258, 0.02, 0.84), bag, bevel=0.012))
     strap = [(-0.245, 0.02, 0.91)] + [tuple(B.pt(z, -1.35, 0.045 if z < 1.38 else 0.036)) for z in (1.0, 1.15, 1.30, 1.40)] + [(-0.15, 0.01, 1.468), (-0.12, 0.06, 1.44)] + [tuple(B.pt(z, -2.1, 0.04)) for z in (1.30, 1.15, 1.0)] + [(-0.245, 0.06, 0.91)]
-    k.sweep("strap", strap, [(-0.008, -0.002), (0.008, -0.002), (0.008, 0.002), (-0.008, 0.002)], bag, side=(0, 1, 0))
+    k.rigid(k.sweep("strap", strap, [(-0.008, -0.002), (0.008, -0.002), (0.008, 0.002), (-0.008, 0.002)], bag, side=(0, 1, 0)))
     return finish("coat")
 
 
@@ -557,8 +567,8 @@ def kit_belt(B, off, z=0.975):
         q = B.pt(z, a, off + size[1] / 2)
         k.box("pouch", size, (q.x, q.y, z - 0.012), leather, rot=(0, 0, math.atan2(q.x, -q.y) if abs(a) < 1.6 else math.atan2(-q.x, q.y)), bevel=0.006)
     q = B.pt(z, 1.62, off + 0.02)
-    k.cyl("baton", 0.014, 0.30, (q.x, q.y, z - 0.10), leather, segs=8)
-    k.cyl("baton_grip", 0.017, 0.05, (q.x, q.y, z + 0.06), leather, segs=8)
+    k.rigid(k.cyl("baton", 0.014, 0.30, (q.x, q.y, z - 0.10), leather, segs=8))
+    k.rigid(k.cyl("baton_grip", 0.017, 0.05, (q.x, q.y, z + 0.06), leather, segs=8))
 
 
 def radio(B, off, s=1):
@@ -701,8 +711,8 @@ def armed():
     # thigh holster on the right
     k.set_part("thigh_r", (-HIP_X, 0, HIP_Z))
     hol = paint("holster", (0.010, 0.010, 0.012), mottle=0.15, rough=0.5)
-    k.box("holster", (0.035, 0.085, 0.16), (-HIP_X - 0.105, 0.0, 0.66), hol, rot=(0.15, 0, 0), bevel=0.008)
-    k.box("holster_grip", (0.026, 0.045, 0.06), (-HIP_X - 0.105, 0.03, 0.765), hol, rot=(0.5, 0, 0), bevel=0.006)
+    k.rigid(k.box("holster", (0.035, 0.085, 0.16), (-HIP_X - 0.105, 0.0, 0.66), hol, rot=(0.15, 0, 0), bevel=0.008))
+    k.rigid(k.box("holster_grip", (0.026, 0.045, 0.06), (-HIP_X - 0.105, 0.03, 0.765), hol, rot=(0.5, 0, 0), bevel=0.006))
     boots(B, (0.014, 0.014, 0.016), top=0.24, toe_scuff=0.3)
     return finish("armed")
 
@@ -712,6 +722,18 @@ PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": re
 
 if ARGS.get("list"):
     result = {"names": list(PEOPLE)}
+elif ARGS.get("skin"):
+    # posed previews of exported, skinned files (no bake): skin=1 only=player,trackie [skinviews=knees,arms,neck] [poses=walk,sit]
+    pk.begin()
+    result = {}
+    for nm in (ONLY or ["player"] + list(PEOPLE)):
+        full = nm if nm == "player" else "person_" + nm
+        kw = {}
+        if ARGS.get("poses"):
+            kw["poses"] = tuple(str(ARGS["poses"]).split(","))
+        if ARGS.get("skinviews"):
+            kw.update(views=[v for v in SKIN_VIEWS if v[0] in str(ARGS["skinviews"]).split(",")], tag="skinc", res=(1400, 900))
+        result[nm] = hwm.skin_preview(full, **kw)
 elif ARGS.get("lineup"):
     names = [n if n == "player" else "person_" + n for n in (ONLY or ["player"] + list(PEOPLE)) if n == "player" or os.path.exists(os.path.join(hwm.GAME, "person_%s.hwm" % n))]
     pose = pk.WALK if ARGS.get("pose") == "walk" else None

@@ -113,9 +113,33 @@ fn terrain_plan(x: f32, z: f32) -> f32 {
     coast * (p.height(x, z).max(0.0) + roll)
 }
 
-/// How far the beck has cut below the land at a point: a channel through the middle of each
-/// `Beck` cell of the plan, closed at the cell's west and east edges, where the roads cross it
-/// on a causeway (`town::beck` draws the bridge faces and the water).
+/// The beck's course: how far north (-) or south (+) of the middle of its row of cells the
+/// channel runs at `x`, and how wide it is there against its usual width (pools and narrows).
+/// A function of x alone, so the meanders run on from cell to cell.
+pub fn beck_course(x: f32) -> (f32, f32) {
+    // it straightens for the walled channel through the Front
+    let t = ((90.0 - x) / 60.0).clamp(0.0, 1.0);
+    let straight = t * t * (3.0 - 2.0 * t);
+    let off = 8.0 * (x / 26.0).sin() + 4.0 * (x / 11.3 + 1.0).sin() + 1.5 * (x / 5.1).sin();
+    let wide = 1.0 + 0.42 * (x / 19.0 + 0.3).sin() * (x / 53.0).sin();
+    (off * straight, 1.0 + (wide - 1.0) * straight)
+}
+
+/// How far from the middle of a beck cell the channel is closed where something crosses it at
+/// the cell's edge on line `i`: a road on a causeway with a bridge face, a track or a path on a
+/// narrow stone bridge. `None` where nothing crosses and the channel runs straight through.
+pub fn beck_closed(i: i32, cj: i32) -> Option<f32> {
+    match road_ns(i, cj) {
+        Road::None => None,
+        Road::Path => Some(CELL / 2.0 - 1.3),
+        Road::Track => Some(CELL / 2.0 - 2.2),
+        _ => Some(BECK_WALL),
+    }
+}
+
+/// How far the beck has cut below the land at a point: a winding channel (`beck_course`)
+/// through each `Beck` cell of the plan, closed where a road, track or path crosses it at a
+/// cell's west or east edge (`town::beck` draws the bridges and the water).
 pub fn beck_depth(x: f32, z: f32) -> f32 {
     let (ci, cj) = cell_of(x, z);
     if plan().land(ci, cj) != Some(plan::Use::Beck) {
@@ -128,10 +152,17 @@ pub fn beck_depth(x: f32, z: f32) -> f32 {
     };
     // the beck rises out of nothing at the west end of its run
     let head = if plan().land(ci - 1, cj) == Some(plan::Use::Beck) { 1.0 } else { s(-20.0, 24.0, lx) };
-    BECK_DEPTH * (1.0 - s(2.0, 9.0, lz.abs())) * (1.0 - s(BECK_WALL - 0.4, BECK_WALL + 0.4, lx.abs())) * head
+    let open = match beck_closed(if lx < 0.0 { ci } else { ci + 1 }, cj) {
+        Some(w) => 1.0 - s(w - 0.4, w + 0.4, lx.abs()),
+        None => 1.0,
+    };
+    let (off, wide) = beck_course(x);
+    // deeper in the gill under the viaduct and through the works, shallow across the fields
+    let deep = BECK_DEPTH * (0.72 + 0.28 * (x / 61.0).sin());
+    deep * (1.0 - s(2.0 * wide, 9.0 * wide, (lz - off).abs())) * open * head
 }
 pub const BECK_DEPTH: f32 = 3.2;
-/// Distance of the bridge faces from the middle of a beck cell.
+/// Distance of a road bridge's faces from the middle of a beck cell.
 pub const BECK_WALL: f32 = 24.8;
 
 /// Height of the land: the plan inside the heartland, the procedural hills outside it, and a
@@ -255,6 +286,12 @@ pub enum Road {
     Aroad,
     /// Country lane.
     Lane,
+    /// A farm track or private drive: two ruts of gravel. Nothing is routed down it.
+    Track,
+    /// A footpath, alley or ginnel: people only.
+    Path,
+    /// The plan has left the road out: the land runs straight across.
+    None,
 }
 
 impl Road {
@@ -266,7 +303,18 @@ impl Road {
             Road::Terrace => 5.2,
             Road::Aroad => 4.6,
             Road::Lane => 3.6,
+            Road::Track => 1.7,
+            Road::Path => 1.1,
+            Road::None => 0.0,
         }
+    }
+    /// Does traffic use it? (Tracks and paths can be driven down, but nobody is sent that way.)
+    pub fn drivable(self) -> bool {
+        !matches!(self, Road::Track | Road::Path | Road::None)
+    }
+    /// Is anything there at all?
+    pub fn exists(self) -> bool {
+        self != Road::None
     }
     /// How far left of the middle the traffic drives.
     pub fn lane(self) -> f32 {
@@ -276,6 +324,7 @@ impl Road {
             Road::Terrace => 2.7,
             Road::Aroad => 2.6,
             Road::Lane => 2.2,
+            Road::Track | Road::Path | Road::None => 0.0,
         }
     }
     /// Where cars are left at the kerb, from the middle of the road; `None` where nobody parks.
@@ -288,11 +337,16 @@ impl Road {
         }
     }
     pub fn is_town(self) -> bool {
-        !matches!(self, Road::Aroad | Road::Lane)
+        !matches!(self, Road::Aroad | Road::Lane | Road::Track | Road::Path | Road::None)
     }
 }
 
 fn edge_class(set: Option<Road>, a: (i32, i32), b: (i32, i32), line: i32, country_main: bool) -> Road {
+    if let Some(c) = set {
+        if !c.drivable() {
+            return c;
+        }
+    }
     let (da, db) = (district(a.0, a.1), district(b.0, b.1));
     let country = da == District::Country && db == District::Country;
     // outside the plan every fourth road is a main one in town, and every twelfth out of it
@@ -341,6 +395,151 @@ pub fn road_between(fi: i32, fj: i32, ti: i32, tj: i32) -> Road {
         road_ew(fi.min(ti), fj)
     }
 }
+/// Is there a road for traffic between two neighbouring junctions?
+pub fn drivable(fi: i32, fj: i32, ti: i32, tj: i32) -> bool {
+    fi.max(ti) <= MAX_I && (fi, fj) != (ti, tj) && road_between(fi, fj, ti, tj).drivable()
+}
+
+/// The junctions traffic can reach from one: up to four, fewer where the plan has closed a
+/// road or left it a track or a path (a T-junction, a bend, a dead end, or nothing at all).
+pub fn neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
+    if crate::roads::on() {
+        return crate::roads::net().drive_neighbors(i);
+    }
+    let mut out = [(0, 0); 4];
+    let mut n = 0;
+    for k in [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)] {
+        if drivable(i, j, k.0, k.1) {
+            out[n] = k;
+            n += 1;
+        }
+    }
+    (out, n)
+}
+
+/// Junctions that are on the way to somewhere: what is left of the road network when every dead
+/// end has been trimmed back to the junction it leaves from (the graph's 2-core). Ordinary
+/// traffic keeps to these, so it never has to turn round in a lane. Outside the plan every
+/// junction is one.
+pub fn through_node(i: i32, j: i32) -> bool {
+    use std::sync::OnceLock;
+    static CORE: OnceLock<Vec<bool>> = OnceLock::new();
+    let (w, h) = (MAX_I - plan::I0 + 1, plan::H + 1);
+    let at = |i: i32, j: i32| (i >= plan::I0 && i <= MAX_I && j >= plan::J0 && j <= plan::J0 + plan::H).then(|| ((j - plan::J0) * w + (i - plan::I0)) as usize);
+    if i > MAX_I {
+        return false;
+    }
+    let Some(k) = at(i, j) else { return true };
+    CORE.get_or_init(|| {
+        let mut core = vec![true; (w * h) as usize];
+        loop {
+            let mut changed = false;
+            for j in plan::J0..=plan::J0 + plan::H {
+                for i in plan::I0..=MAX_I {
+                    let k = at(i, j).unwrap();
+                    if !core[k] {
+                        continue;
+                    }
+                    let (nb, n) = neighbors(i, j);
+                    let live = nb[..n].iter().filter(|q| at(q.0, q.1).map_or(true, |k| core[k])).count();
+                    if live < 2 {
+                        core[k] = false;
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break core;
+            }
+        }
+    })[k]
+}
+
+/// The junctions ordinary traffic may go on to from one: `neighbors` less the dead ends.
+pub fn through_neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
+    let (nb, n) = neighbors(i, j);
+    if crate::roads::on() {
+        return (nb, n);
+    }
+    let mut out = [(0, 0); 4];
+    let mut m = 0;
+    for k in &nb[..n] {
+        if through_node(k.0, k.1) {
+            out[m] = *k;
+            m += 1;
+        }
+    }
+    (out, m)
+}
+
+/// A side of a block that has a road traffic uses: `want` if it has one, else the next that has
+/// (`want` itself if none has). Sides are numbered as `town::gate_side`: 0 north, 1 south,
+/// 2 west, 3 east.
+pub fn road_side(ci: i32, cj: i32, want: usize) -> usize {
+    let class = |s: usize| match s {
+        0 => road_ew(ci, cj),
+        1 => road_ew(ci, cj + 1),
+        2 => road_ns(ci, cj),
+        _ => road_ns(ci + 1, cj),
+    };
+    (0..4).map(|k| (want + k) % 4).find(|s| class(*s).drivable()).or_else(|| (0..4).map(|k| (want + k) % 4).find(|s| class(*s).exists())).unwrap_or(want)
+}
+
+/// The nearest junction to a point that at least `min` roads meet at.
+pub fn nearest_road_node(x: f32, z: f32, min: usize) -> (i32, i32) {
+    let (ni, nj) = nearest_node(x, z);
+    let mut best = ((ni, nj), f32::MAX);
+    for r in 0..6i32 {
+        for di in -r..=r {
+            for dj in -r..=r {
+                if di.abs().max(dj.abs()) != r {
+                    continue;
+                }
+                let k = (ni + di, nj + dj);
+                if k.0 > MAX_I || neighbors(k.0, k.1).1 < min {
+                    continue;
+                }
+                let (nx, nz) = node_pos(k.0, k.1);
+                let d = (nx - x).hypot(nz - z);
+                if d < best.1 {
+                    best = (k, d);
+                }
+            }
+        }
+        if best.1 < f32::MAX && r as f32 * CELL > best.1 {
+            break;
+        }
+    }
+    best.0
+}
+
+/// The name of the street a point is on or beside: the nearest road line's segment, if it
+/// exists and the plan names it.
+pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
+    let (ci, cj) = cell_of(x, z);
+    let (lx, lz) = ((x + 240.0).rem_euclid(CELL), (z + 240.0).rem_euclid(CELL));
+    // distance to the four sides: west, north, east, south
+    let mut c = [(lx, 0), (lz, 1), (CELL - lx, 2), (CELL - lz, 3)];
+    c.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (d, side) in c {
+        if d > 26.0 {
+            break;
+        }
+        let (class, name) = match side {
+            0 => (road_ns(ci, cj), plan().street_ns(ci, cj)),
+            1 => (road_ew(ci, cj), plan().street_ew(ci, cj)),
+            2 => (road_ns(ci + 1, cj), plan().street_ns(ci + 1, cj)),
+            _ => (road_ew(ci, cj + 1), plan().street_ew(ci, cj + 1)),
+        };
+        if class.exists() {
+            if let Some(n) = name {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
 pub fn wrap_angle(mut a: f32) -> f32 {
     while a > PI {
         a -= TAU;
@@ -1117,7 +1316,11 @@ mod tests {
         assert_eq!(road_ns(2, 3), Road::Street);
         assert_eq!(road_ns(1, 3), Road::Estate);
         assert_eq!(road_ew(1, -6), Road::Terrace);
-        assert_eq!(road_ns(-20, 5), Road::Lane);
+        assert_eq!(road_ew(-20, 3), Road::Lane);
+        // and the plan leaves roads out and makes paths of others
+        assert_eq!(road_ns(-14, -9), Road::None);
+        assert_eq!(road_ew(1, -5), Road::Path);
+        assert!(!drivable(1, -5, 2, -5) && drivable(-8, -4, -7, -4));
         for c in [Road::Main, Road::Street, Road::Estate, Road::Terrace, Road::Aroad, Road::Lane] {
             // traffic keeps inside the carriageway with room for a car's half width
             assert!(c.lane() + 0.95 <= c.half(), "{:?}", c);
@@ -1136,6 +1339,93 @@ mod tests {
         assert!(surface_y(cx, cz - 31.0) > ground_y(cx, cz - 31.0));
         assert!(surface_y(cx - 33.0, cz) > ground_y(cx - 33.0, cz), "an estate road's verge is raised");
         assert_eq!(surface_y(cx - 36.0, cz), ground_y(cx - 36.0, cz));
+    }
+
+    #[test]
+    fn the_roads_that_are_left_still_join_up() {
+        // with the roads the plan leaves out gone, every junction that still has a road can be
+        // driven to from the middle of the town, and the through network (what is left when
+        // the dead ends are trimmed back) is one piece that reaches every part of the map
+        let inside = |n: (i32, i32)| n.0 >= plan::I0 && n.0 <= MAX_I && n.1 >= plan::J0 && n.1 <= plan::J0 + plan::H;
+        let flood = |start: (i32, i32), next: &dyn Fn(i32, i32) -> ([(i32, i32); 4], usize)| {
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![start];
+            seen.insert(start);
+            while let Some(n) = todo.pop() {
+                let (nb, k) = next(n.0, n.1);
+                for m in &nb[..k] {
+                    if inside(*m) && seen.insert(*m) {
+                        todo.push(*m);
+                    }
+                }
+            }
+            seen
+        };
+        let start = (-5, -4);
+        assert!(through_node(start.0, start.1), "the High Street is a dead end");
+        let (all, through) = (flood(start, &neighbors), flood(start, &through_neighbors));
+        let (mut roads, mut closed, mut dead_ends) = (0, 0, 0);
+        for j in plan::J0..=plan::J0 + plan::H {
+            for i in plan::I0..=MAX_I {
+                let n = neighbors(i, j).1;
+                if n == 0 {
+                    closed += 1;
+                    continue;
+                }
+                roads += 1;
+                assert!(all.contains(&(i, j)), "the junction {i}, {j} has a road but cannot be reached");
+                if through_node(i, j) {
+                    assert!(through.contains(&(i, j)), "the through junction {i}, {j} is cut off from the rest");
+                    // and there is always a way on that is not the way back
+                    assert!(through_neighbors(i, j).1 >= 2, "traffic at {i}, {j} would have to turn round");
+                } else {
+                    dead_ends += 1;
+                }
+            }
+        }
+        assert!(closed > 60 && dead_ends > 20 && through.len() > 600, "{roads} junctions with roads, {closed} with none, {dead_ends} on dead ends, {} through", through.len());
+        // every block of the town, every farm and every landmark that work or a fare can send
+        // you to has a road on at least one side
+        for cj in plan::J0..plan::J0 + plan::H {
+            for ci in plan::I0..MAX_I {
+                let town = district(ci, cj) != District::Country;
+                let lm = plan().landmark(ci, cj).map(|l| l.kind);
+                let farm = plan().land(ci, cj) == Some(plan::Use::Farm);
+                if town || farm || lm.is_some_and(|k| k.has_board() || matches!(k, plan::Kind::Fair | plan::Kind::Station | plan::Kind::Harbour | plan::Kind::Horses | plan::Kind::Coursing)) {
+                    assert!(crate::town::sides(ci, cj).iter().any(|r| r.drivable()), "the block {ci}, {cj} has no road to it");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_street_of_the_plan_has_a_name() {
+        // every stretch of road, track or path the plan has is named in streets.txt, and the
+        // names read like names
+        let p = plan();
+        let mut n = 0;
+        for j in plan::J0..plan::J0 + plan::H {
+            for i in plan::I0..=MAX_I {
+                for ns in [true, false] {
+                    let (class, name) = if ns { (road_ns(i, j), p.street_ns(i, j)) } else { (road_ew(i, j), p.street_ew(i, j)) };
+                    // (east of the promenade road there are only the sands)
+                    if !class.exists() || (!ns && i >= MAX_I) {
+                        continue;
+                    }
+                    n += 1;
+                    let name = name.unwrap_or_else(|| panic!("the {} street on line {} at {} has no name", if ns { "north-south" } else { "east-west" }, if ns { i } else { j }, if ns { j } else { i }));
+                    assert!(name.len() >= 4 && name.chars().next().unwrap().is_uppercase(), "{name:?}");
+                    assert!(name.chars().all(|c| crate::tex::glyph_rows(c).is_some() || c == ' '), "{name:?} cannot be written on a sign");
+                }
+            }
+        }
+        assert!(n > 1200 && p.streets.len() > 300, "{n} named stretches, {} names", p.streets.len());
+        // the names the rest of the game shows: the HUD's street, and the ones the docs promise
+        assert_eq!(street_at(-600.0, -562.0), Some("High Street"));
+        assert_eq!(street_at(-200.0, -200.0), None, "the middle of a block is on no street");
+        for want in ["Langrigg Road", "Coast Road", "Staithe Steps", "Beck Lane", "Station Road", "Garth Road"] {
+            assert!(p.streets.iter().any(|s| s == want), "{want} is not in streets.txt");
+        }
     }
 
     #[test]

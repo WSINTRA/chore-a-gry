@@ -572,6 +572,22 @@ impl Net {
         best.map(|b| b.1)
     }
 
+    /// The junctions a vehicle may drive to from junction `i` (at most four, as the lattice
+    /// had), each as (node, 0): the simulation's junction pairs with the second number unused.
+    pub fn drive_neighbors(&self, i: i32) -> ([(i32, i32); 4], usize) {
+        let mut out = [(i, 0); 4];
+        let mut k = 0;
+        let node = &self.nodes[(i.max(0) as usize).min(self.nodes.len() - 1)];
+        for &(e, at_b) in &node.out {
+            let ed = &self.edges[e as usize];
+            if k < 4 && ed.class.traffic() && !(ed.oneway && at_b) {
+                out[k] = (ed.other(i as u32) as i32, 0);
+                k += 1;
+            }
+        }
+        (out, k.max(1))
+    }
+
     /// The nearest junction that traffic can drive away from, however far.
     pub fn nearest_junction(&self, x: f32, z: f32) -> u32 {
         let ok = |n: u32| self.nodes[n as usize].out.iter().any(|o| self.edges[o.0 as usize].class.traffic());

@@ -2,17 +2,20 @@
 
 Built by `assets/people.py` and `assets/props.py` with the shared module `assets/person_kit.py`
 (which repeats the building blocks of `assets/player.py` in lighter, parametrised form, and uses
-`assets/hwm.py` unchanged for unwrapping, baking and export). Nothing here is wired into the game
-yet: these are mesh + texture files for `meshgen.rs` to load the same way it loads the player.
+`assets/hwm.py` for unwrapping, baking and export). The people are **skinned**: each is one mesh
+weighted to the skeleton's joints ("HWM3", see "Skinned characters" in `assets/MAPS.md`); the props
+are rigid ("HWM2").
 
 ## Files and format
 
 Every model is these files in `game/assets/`:
 
-- `<name>.hwm`: "HWM2", exactly as written by `hwm.Kit.finish()` and read by `parse_hwm`: u32 mesh
+- `<name>.hwm`: as written by `hwm.Kit.finish()` and read by `parse_hwm`. Props are "HWM2": u32 mesh
   count, then per mesh a 16-byte name, u32 vertex count, u32 triangle count, 3 f32 pivot (game
-  space), vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices. Game space is
-  y-up: Blender (x, y, z) -> game (x, z, -y). People face game +z (Blender -y), +x is their left.
+  space), vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices. People are
+  "HWM3": the skeleton, then one mesh `skin` whose vertices also carry four bone indices and
+  weights (layout in `hwm.py`'s header). Game space is y-up: Blender (x, y, z) -> game (x, z, -y).
+  People face game +z (Blender -y), +x is their left.
 - `<name>.png`: one baked atlas (colour x ambient occlusion), opaque, no alpha. Baked at twice the
   shipped size and box-filtered down, so painted stripes, lettering and faces have clean edges.
 - `<name>_n.png`, `<name>_r.png`: tangent-space normal map and occlusion / roughness / metallic,
@@ -20,25 +23,30 @@ Every model is these files in `game/assets/`:
   in `assets/MAPS.md`. `person_kit.paint(..., surf=)` says what a material is made of; left out, it
   is guessed from the name, then cloth for people (nylon if it is smooth) and paint for props.
   `prop_beacon` has no maps.
-- `<name>.json`: part names and pivots (game space), for reference.
+- `<name>.json`: part names and pivots (game space), and for people the bones, for reference.
 
 People are `person_<name>`, props are `prop_<name>`.
 
-## People: parts and pivots
+## People: bones, and what is built for each
 
-The same eleven rigid parts and the same pivots as `player.hwm`, so `pose_human` drives them
-unchanged (pivots in game space, metres; they are the constants in `models.rs`):
+The same eleven joints as `player.hwm`, now as the bones of one skinned mesh, so `pose_human`
+drives them unchanged (pivots in game space, metres; they are the constants in `models.rs`). The
+part name a piece is built under (`k.set_part`) decides how it is weighted (`hwm.HumanSkeleton`):
 
-| part | pivot (x, y, z) | holds |
+| part / bone | pivot (x, y, z) | what is built under it, and how it moves |
 |---|---|---|
-| `body` | 0, 0, 0 | torso, pelvis, neck, collar, anything worn on the trunk (belt, radio, bag) |
-| `head` | 0, 1.545, -0.012 | head, eyes, hair, hat (hood included) |
-| `thigh_l` / `thigh_r` | +-0.1, 0.82, 0 (`HIP_Y`) | thigh; shorts; the coat's skirt halves; the armed officer's holster (right) |
-| `shin_l` / `shin_r` | +-0.1, 0.40, 0 (`HIP_Y - KNEE`) | shin and shoe; sole underside at y = 0 |
-| `upper_l` / `upper_r` | +-0.196, 1.385, 0 (`SHOULDER_X`, `SHOULDER_Y`) | upper arm |
-| `fore_l` | +0.196, 1.075, 0 (`SHOULDER_Y - ELBOW`) | forearm and the open left hand |
-| `fore_r` | -0.196, 1.075, 0 | forearm only |
-| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right hand: open and relaxed on everyone except `armed`, whose gloved hand is the player's pistol-grip fist |
+| `body` | 0, 0, 0 | torso, pelvis, collar, anything worn on the trunk (belt, radio, bag). Rigid, but the seat and any hem below the hip line follow the thighs, and the cloth round the shoulder joint follows the arm |
+| `head` | 0, 1.545, -0.012 | head, eyes, hair, hat (hood included): rigid. The neck is the lower end of the head's skin, running down inside the collar; it turns with the head at the top and stays with the shoulders at the foot |
+| `thigh_l` / `thigh_r` | +-0.1, 0.82, 0 (`HIP_Y`) | shorts; the coat's skirt halves; the armed officer's holster (right, rigid) |
+| `shin_l` / `shin_r` | +-0.1, 0.40, 0 (`HIP_Y - KNEE`) | **the whole leg**, one tube from inside the seat to the hem or ankle, weighted hip to knee to shin by height; and the shoe (sole underside at y = 0) |
+| `upper_l` / `upper_r` | +-0.196, 1.385, 0 (`SHOULDER_X`, `SHOULDER_Y`) | a short sleeve (football shirts) |
+| `fore_l` / `fore_r` | +-0.196, 1.075, 0 (`SHOULDER_Y - ELBOW`) | **the whole arm**, one tube from inside the shoulder to the cuff or wrist; on the left also the open hand |
+| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right hand, rigid: open and relaxed on everyone except `armed`, whose gloved hand is the player's pistol-grip fist |
+
+Besides these the file lists nine helper bones the game derives (`hip_l/r`, `knee_l/r`,
+`shoulder_l/r`, `elbow_l/r`, `neck`: each turned halfway between the two bones it joins), which
+keep a bent joint from pinching. Faces, hats, hair, hands, shoes and anything marked `k.rigid(...)`
+do not deform.
 
 Notes for wiring:
 
@@ -48,7 +56,8 @@ Notes for wiring:
   them a believable height without touching the animation.
 - Heads are enlarged about the neck pivot (men 1.09, women 1.06; the player uses 1.10).
 - `person_coat`: the long coat is the body down to the hips plus one half-skirt on each thigh, so the
-  skirt opens along the centre line when she walks instead of the legs poking through a rigid tube.
+  skirt opens along the centre line when she walks instead of the legs poking through a rigid tube;
+  skinned, the top of each half blends into the coat above it.
 - `person_hoodie`: the hood is part of `head` and turns with it; its neck roll is part of `body`.
 - No gun is modelled. `armed` has a closed fist (same construction as the player's) and an empty
   holster shape on the right thigh; the bobbies have open hands.
@@ -60,25 +69,26 @@ Notes for wiring:
 
 Six head sculpts are shared across the set (`person_kit.HEADS`): `lad` (lean young man), `wiry`
 (long face, strong nose), `bloke` (broad jaw, full cheeks, thick neck), `old` (jowls, big nose and
-ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman). Skin tone, hair,
+ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman; both women's sculpts were filled out when the
+people were skinned: fuller cheeks, a wider jaw, shallower sockets, where they had been gaunt). Skin tone, hair,
 stubble, freckles, lines, lipstick and eye colour are painted per character.
 
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 6326 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 6110 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 6126 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 6694 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | 6524 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 6316 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 6668 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 6536 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 6122 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 6684 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 7072 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 7188 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 7308 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_trackie` | 7124 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 6908 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 6852 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 7550 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 7350 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 7000 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 7654 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 7426 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 6804 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 7456 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 7824 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 7952 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 8172 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the
@@ -138,12 +148,19 @@ A headless Blender with the bridge must be listening (`node harness/blender.mjs 
     node harness/blender.mjs run assets/people.py --port 9879 count=1                # triangle counts, no bake
     node harness/blender.mjs run assets/people.py --port 9879 lineup=1               # render the exported files together
     node harness/blender.mjs run assets/people.py --port 9879 lineup=1 pose=walk out=person_walk
+    node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=player,trackie      # posed previews of the skinned files, no bake
+    node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=coat skinviews=knees,arms,neck,crouch
     node harness/blender.mjs run assets/props.py  --port 9879 only=fridge
     node harness/blender.mjs run assets/props.py  --port 9879 lineup=1
 
 Bake people one per call (`for n in trackie shell ...; do ... only=$n; done`): a single call that
 bakes all of them runs past the bridge client's ten-minute timeout. Other arguments: `views=front,head_3q`
 (which previews), `tex=1024` (shipped atlas size), `ss=1` (no supersampling), `w=`, `h=` (preview size).
+
+A bake ends by reading the exported file back and rendering it in six poses (rest, walk, run, sit,
+aim, crouch), skinned in numpy exactly as the game skins it: `person_<name>_skin_{front,3q,back,side}.png`
+(`noskin=1` skips it; `skin=1` renders it again without baking, and with `skinviews=` the close views
+`person_<name>_skinc_{knees,arms,neck,crouch}.png`). Look at these before building the game.
 
 Previews land in `assets/out/`: `person_<name>_sheet.png` / `prop_<name>_sheet.png` (rendered inside
 the bake, so with the full-size texture), and the line-ups, which load the exported `.hwm` and

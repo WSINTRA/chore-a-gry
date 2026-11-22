@@ -156,6 +156,10 @@ pub struct Ai {
     pub direct: bool,
     pub fire_cd: f32,
     pub replan: f32,
+    /// The town bus (`bus.rs`): the place on its route of the junction it is heading for.
+    pub bus: Option<u8>,
+    /// How long it has stood at the stop it is at (0 when it is not at one).
+    pub wait: f32,
 }
 
 #[derive(Default)]
@@ -416,6 +420,10 @@ pub struct Human {
     pub aiming: bool,
     pub armed: bool,
     pub rag: Option<Box<Ragdoll>>,
+    /// Somebody at a place (`crowd.rs`): where they belong and what they do there.
+    pub stay: Option<crate::crowd::Stay>,
+    /// How they hold themselves when stood still at their place: 0 standing, 1 sat, 2 leaning.
+    pub pose: u8,
 }
 
 pub struct Weapon {
@@ -594,6 +602,12 @@ pub struct Sim {
     dispatch_t: f32,
     clean_t: f32,
     force_trap: bool,
+    /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
+    pub hour: f32,
+    /// Blocks whose people at places are there: the part of the day they were filled for, and
+    /// whether in full.
+    pub crowd: std::collections::HashMap<(i32, i32), (u8, bool)>,
+    pub crowd_t: f32,
 }
 
 enum Hit {
@@ -602,23 +616,6 @@ enum Hit {
     Car(usize),
     Heli,
     World,
-}
-
-fn neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
-    if crate::roads::on() {
-        return graph::neighbors(i);
-    }
-    let mut out = [(0, 0); 4];
-    let mut n = 0;
-    if i + 1 <= MAX_I {
-        out[n] = (i + 1, j);
-        n += 1;
-    }
-    for k in [(i - 1, j), (i, j + 1), (i, j - 1)] {
-        out[n] = k;
-        n += 1;
-    }
-    (out, n)
 }
 
 fn ray_sphere(o: V3, d: V3, c: V3, r: f32) -> Option<f32> {
@@ -717,6 +714,9 @@ impl Sim {
             dispatch_t: 0.0,
             clean_t: 0.0,
             force_trap: false,
+            hour: 6.25,
+            crowd: Default::default(),
+            crowd_t: 0.0,
         };
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
@@ -882,7 +882,9 @@ impl Sim {
         let near_horse = self.horses.iter().filter(|h| !h.away).map(|h| (h.x - px).hypot(h.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let c = self.nearest_course().map(|i| &self.courses[i]);
         format!(
-            ",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
+            self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
             trap.is_some(),
             trap.map_or(-1, |c| horse_gait(c.fwd()) as i32),
             trap.map_or(0.0, |c| c.wind),
@@ -910,7 +912,11 @@ impl Sim {
         for _ in 0..8 {
             let i = (pi + self.rng.idx(7) as i32 - 3).min(MAX_I);
             let j = pj + self.rng.idx(7) as i32 - 3;
-            let (nb, n) = neighbors(i, j);
+            // only on roads that lead somewhere: both ends must be more than a dead end
+            let (nb, n) = through_neighbors(i, j);
+            if n == 0 || !through_node(i, j) {
+                continue;
+            }
             let (ti, tj) = nb[self.rng.idx(n)];
             let (ax, az) = node_pos(i, j);
             let (bx, bz) = node_pos(ti, tj);
@@ -936,11 +942,7 @@ impl Sim {
             let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
             let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
             let id = self.spawn_car(kind, x, z, dx.atan2(dz), col);
-            let (nn, nc) = neighbors(ti, tj);
-            let mut next = nn[self.rng.idx(nc)];
-            if next == (i, j) {
-                next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
-            }
+            let next = self.pick_next(&Ai { fi: i, fj: j, ti, tj, ..Default::default() }, false);
             let c = self.car_mut(id).unwrap();
             c.driver = Driver::Ai;
             c.hb = false;
@@ -1128,7 +1130,8 @@ impl Sim {
         p.armor = 0.0;
         // a street corner one block away from where it ended
         let (ni, nj) = nearest_node(p.x, p.z);
-        let (nx, nz) = node_pos(ni, nj + if self.busted { 1 } else { -1 });
+        let (ni, nj) = nearest_road_node(node_pos(ni, nj).0, node_pos(ni, nj + if self.busted { 1 } else { -1 }).1, 1);
+        let (nx, nz) = node_pos(ni, nj);
         p.x = nx + 10.5;
         p.z = nz + 10.5;
         p.y = 0.0;
@@ -1921,8 +1924,14 @@ impl Sim {
         (err, s, l)
     }
 
+    /// Where a driver heading for (ti, tj) goes after it. Only along roads that are there
+    /// (`world::neighbors`); ordinary traffic keeps out of dead ends and turns back only when
+    /// there is no other way on.
     fn pick_next(&mut self, ai: &Ai, chase: bool) -> (i32, i32) {
         let (nb, n) = neighbors(ai.ti, ai.tj);
+        if n == 0 {
+            return (ai.fi, ai.fj);
+        }
         if chase {
             let mut best = nb[0];
             let mut bs = f32::MAX;
@@ -1939,14 +1948,30 @@ impl Sim {
             }
             best
         } else {
-            let mut k = nb[self.rng.idx(n)];
-            if k == (ai.fi, ai.fj) {
-                k = nb[(nb.iter().position(|q| *q == k).unwrap() + 1 + self.rng.idx(n - 1)) % n];
-                if k == (ai.fi, ai.fj) {
-                    k = nb[(nb.iter().position(|q| *q == k).unwrap() + 1) % n];
+            let from = (ai.fi, ai.fj);
+            let (th, tn) = through_neighbors(ai.ti, ai.tj);
+            let mut on = [(0, 0); 4];
+            let mut m = 0;
+            for k in &th[..tn] {
+                if *k != from {
+                    on[m] = *k;
+                    m += 1;
                 }
             }
-            k
+            if m == 0 {
+                // off the through network (it should not be): any way on, or back
+                for k in &nb[..n] {
+                    if *k != from {
+                        on[m] = *k;
+                        m += 1;
+                    }
+                }
+            }
+            if m == 0 {
+                from
+            } else {
+                on[self.rng.idx(m)]
+            }
         }
     }
 
@@ -2000,7 +2025,7 @@ impl Sim {
             } else {
                 if ai.direct {
                     ai.direct = false;
-                    let (ni, nj) = nearest_node(cx, cz);
+                    let (ni, nj) = nearest_road_node(cx, cz, 1);
                     ai.fi = ni;
                     ai.fj = nj;
                     ai.ti = ni;
@@ -2054,7 +2079,16 @@ impl Sim {
                 ai.fj = ai.tj;
                 ai.ti = ai.ni;
                 ai.tj = ai.nj;
-                let n = self.pick_next(&ai, false);
+                // the bus goes where its route goes; anyone else chooses a turning
+                let n = match ai.bus {
+                    Some(k) => {
+                        let (k2, n) = crate::bus::bus_next(k);
+                        ai.bus = Some(k2);
+                        ai.wait = 0.0;
+                        n
+                    }
+                    None => self.pick_next(&ai, false),
+                };
                 ai.ni = n.0;
                 ai.nj = n.1;
                 (err, s, l) = Self::lane_steer(cx, cz, ch, vf, &ai);
@@ -2077,6 +2111,18 @@ impl Sim {
             }
             if s > l - 24.0 && !panic {
                 tgt = tgt.min(if trap { 3.4 } else { 7.5 });
+            }
+            // the bus pulls up at its stop on the way in to a junction, and stands a while
+            let mut halt = false;
+            if let Some(k) = ai.bus.filter(|_| !panic) {
+                if crate::bus::bus_stop_at(k).is_some() && ai.wait < crate::bus::BUS_WAIT && s > l - 34.0 {
+                    if s > l - 24.0 {
+                        halt = true;
+                        ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
+                    } else {
+                        tgt = tgt.min(5.0);
+                    }
+                }
             }
             let mut blocked = crate::roads::on() && !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
             if !panic && ai.ignore <= 0.0 {
@@ -2118,6 +2164,10 @@ impl Sim {
                 ai.blocked_t = 0.0;
                 throttle = if trap || vf < tgt { 0.7 } else if vf > tgt + 2.0 { -0.4 } else { 0.0 };
                 pace = tgt;
+                if halt {
+                    throttle = if vf > 0.4 { -1.0 } else { 0.0 };
+                    hb = vf.abs() < 0.6;
+                }
             }
         }
 
@@ -2423,7 +2473,7 @@ impl Sim {
 
     // ---------------- humans ----------------
 
-    fn move_human(world: &World, h: &mut Human, vx: f32, vz: f32, dt: f32) {
+    pub(crate) fn move_human(world: &World, h: &mut Human, vx: f32, vz: f32, dt: f32) {
         h.x += (vx + h.kx) * dt;
         h.z += (vz + h.kz) * dt;
         let k = (-3.0 * dt).exp();
@@ -2488,6 +2538,9 @@ impl Sim {
     }
 
     fn ped_update(&mut self, h: &mut Human, dt: f32) {
+        if h.stay.is_some() && h.panic <= 0.0 {
+            return self.stay_update(h, dt);
+        }
         h.stuck_t += dt;
         let mut stuck = false;
         if h.stuck_t > 1.0 {
@@ -3025,6 +3078,9 @@ impl Sim {
             let j = pj + self.rng.idx(7) as i32 - 3;
             let (x, z) = node_pos(i, j);
             let d = (x - px).hypot(z - pz);
+            if neighbors(i, j).1 == 0 {
+                continue;
+            }
             if !(90.0..=210.0).contains(&d) {
                 continue;
             }
@@ -3062,6 +3118,7 @@ impl Sim {
     }
 
     fn manage(&mut self, dt: f32) {
+        self.crowd_manage(dt);
         self.spawn_t -= dt;
         if self.spawn_t <= 0.0 {
             self.spawn_t = 0.35;
@@ -3069,7 +3126,8 @@ impl Sim {
             if traffic < 16 {
                 self.spawn_traffic(false);
             }
-            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead).count();
+            self.bus_manage();
+            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && h.stay.is_none()).count();
             if peds < 34 {
                 self.spawn_ped(false);
             }
@@ -3104,7 +3162,8 @@ impl Sim {
             }
             for h in self.humans.iter_mut() {
                 let d = (h.x - px).hypot(h.z - pz);
-                let lim = if h.kind == HKind::Ped { 230.0 } else { 130.0 };
+                // (people at places are kept and let go block by block: `crowd_manage`)
+                let lim = if h.stay.is_some() { 1.0e9 } else if h.kind == HKind::Ped { 230.0 } else { 130.0 };
                 if d > lim || (h.dead && h.dead_t > 25.0) || !self.world.cells.contains_key(&cell_of(h.x, h.z)) {
                     h.remove = true;
                 }
@@ -3463,6 +3522,9 @@ mod tests {
             if let Some(i) = s.player_car() {
                 s.cars[i].hp = 95.0;
             }
+            // (nothing else on the road: this is about the map, not the traffic)
+            let own = s.player.car;
+            s.cars.retain(|c| Some(c.id) == own);
         }
         finite(&s);
         assert!(s.player.x < -600.0, "player x {}", s.player.x);
@@ -3743,6 +3805,42 @@ mod tests {
         }
         assert!(closest > 4.2, "the car ran into the trap: {} m", closest);
         assert_eq!(car_hp, CarKind::Sedan.spec().hp);
+    }
+
+    #[test]
+    fn traffic_keeps_to_the_roads_that_are_there() {
+        // round the town and out in the lanes, where the plan has left roads out: no driver is
+        // ever sent along a road that is not there, into a dead end, or back the way they came
+        for (seed, x, z) in [(51u32, -70.0f32, 14.0f32), (52, -600.0, -560.0), (53, -1320.0, -540.0), (54, -1500.0, 300.0), (55, -300.0, -900.0), (56, -900.0, 500.0)] {
+            let mut s = Sim::new(seed);
+            s.player.x = x;
+            s.player.z = z;
+            let inp = Input::default();
+            let (mut seen, mut legs) = (0, 0);
+            let mut last: std::collections::HashMap<u32, (i32, i32, i32, i32)> = Default::default();
+            for f in 0..(50 * 30) {
+                s.step(&inp, 1.0 / 30.0);
+                if f % 5 != 0 {
+                    continue;
+                }
+                for c in s.cars.iter().filter(|c| c.driver == Driver::Ai && !c.wreck) {
+                    let Some(ai) = c.ai.as_ref() else { continue };
+                    if ai.chase {
+                        continue;
+                    }
+                    seen += 1;
+                    assert!(drivable(ai.fi, ai.fj, ai.ti, ai.tj), "a driver near {x}, {z} is on the stretch {},{} to {},{}, which is not a road", ai.fi, ai.fj, ai.ti, ai.tj);
+                    assert!(drivable(ai.ti, ai.tj, ai.ni, ai.nj), "a driver near {x}, {z} means to turn down {},{} to {},{}, which is not a road", ai.ti, ai.tj, ai.ni, ai.nj);
+                    assert!(through_node(ai.ti, ai.tj) && through_node(ai.ni, ai.nj), "a driver is heading into a dead end at {},{}", ai.ni, ai.nj);
+                    assert!((ai.ni, ai.nj) != (ai.fi, ai.fj), "a driver means to turn round at {},{}", ai.ti, ai.tj);
+                    if last.insert(c.id, (ai.fi, ai.fj, ai.ti, ai.tj)).is_some_and(|l| l != (ai.fi, ai.fj, ai.ti, ai.tj)) {
+                        legs += 1;
+                    }
+                }
+            }
+            assert!(seen > 200, "hardly any traffic near {x}, {z}: {seen} sightings");
+            assert!(legs >= 3, "the traffic near {x}, {z} is not getting anywhere: {legs} junctions passed");
+        }
     }
 
     #[test]

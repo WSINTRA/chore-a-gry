@@ -47,12 +47,15 @@ Done:
 
 Not at parity, or not right yet (each is small):
 
-- [ ] **G5 Street lamps glow but do not light the street.** `dusk` (`semis-2230`,
+- [x] **G5 Street lamps glow but do not light the street.** Done: see "G20 done" below. As it was: `dusk` (`semis-2230`,
   `home-overview-night`): the lamp heads and windows are emissive only, so the road under a lamp
   is as dark as anywhere. Fixed when: lamps near the camera cast pools of light (point or spot
   lights for the nearest dozen, from the lamp positions `town.rs` already knows) and headlights
   light the road ahead of cars.
-- [ ] **G6 Night is only moonlight and a flat fill.** `dusk` (`semis-2230`): readable but flat, and
+- [ ] **G6 Night is only moonlight and a flat fill.** The fill is now small and the lamps do the
+  work (G20); still no stars, and the land beyond the loaded cells has no lights at all, so from
+  Howe Top the town at night is black (`views` `howe-top-lights-coming-on`): the far stand-ins
+  (`town/far.rs`) want emissive specks for lamps and windows. As it was: `dusk` (`semis-2230`): readable but flat, and
   there are no stars. Goes with G5.
 - [ ] **G7 The goalposts differ.** `player` (`left`, `back`): white on WebGPU, red-tinted on WebGL.
   White is what `town.rs` asks for; the WebGL tint looks like the Fyrox roughness quirk noted in
@@ -77,11 +80,36 @@ Not at parity, or not right yet (each is small):
 Next rendering tasks, in priority order:
 
 1. **G10 Normal and roughness maps on the Blender assets.** Done: see "G10 done" below.
-2. **G11 Skinned characters.** People and animals are rigid parts on pivots (`render.rs`,
-   `beasts.rs`), which shows at shoulders, hips and the horse's neck. Export a skeleton and skin
-   weights from Blender, keep driving the same joints from `pose_human` / `animate_horse` (they
-   already produce per-bone rotations), and skin on the GPU. The scene description needs a
-   "skinned mesh with joint nodes" surface; the Fyrox client can keep the rigid parts.
+2. **G11 Skinned characters.** Done for the player and the thirteen people (the animals are still
+   rigid parts: the horse's neck, the hound and the hare are what is left of this task). Each
+   character is one mesh weighted to the parts the core already poses, which are now bones
+   ("HWM3": `assets/hwm.py` header and `HumanSkeleton`, `assets/MAPS.md` "Skinned characters";
+   `meshgen::parse_hwm_file`, `gfx::Scene::skinned`, `render.rs` `build_human` / `pose_helpers`).
+   Nine half-turn helper bones (hips, knees, shoulders, elbows, neck) are derived by the core so
+   bent joints keep their girth. Legs run as one tube from seat to hem, arms from shoulder to cuff,
+   and the neck is the lower end of the head's skin. Both clients skin on the GPU (Bevy
+   `SkinnedMesh` with `DynamicSkinnedMeshBounds`; Fyrox `AnimatedVertex` and surface bones), so
+   the WebGL client did not need to keep rigid parts. Scenario `joints` (48 shots) is the close
+   look; before shots are in `out/before-skin/`. Pairs: `before-skin/walkcycle/13-run-side3` and
+   `webgpu/walkcycle/13-run-side3`; `.../21-aim-front` both; `webgpu/joints/07-run-legs-side2`,
+   `37-people-walking2`. Frame rate on WebGPU is unchanged: capped 59-61 fps before and after on
+   `people districts smoke traffic-traps`; uncapped (vsync off, build machine) 157-211 before and
+   148-225 after, inside run-to-run noise, so no far form was added. Character meshes download
+   2.43 -> 2.78 MB compressed; the WebGPU wasm grew 40 KB. Still wrong:
+   - hip and shoulder are still two surfaces passing through each other (the leg tube into the
+     seat, the sleeve into the yoke); they move together, but there is no single trouser or
+     jacket surface, and at a deep crouch the lap is a sharp fold (`assets/out/player_skin_3q.png`);
+   - the player's sleeve tops still stand proud of the waistcoat as round balls (`joints`
+     `15-neck-to-his-left`): geometry, as before skinning;
+   - wrists are rigid: the right hand turns at the palm and the cuff does not follow (`joints`
+     `41-aim-pistol-left`); fingers do not move;
+   - `bulge` (a helper moving outwards as a joint closes) is in the format and the core but zero
+     in every file: knees and elbows have no kneecap or elbow point when bent;
+   - a few vertices in each file have all-zero normals (mended at load in `meshgen.rs`); the
+     exporter should not write them;
+   - a ragdoll's limbs are placed joint to joint with fixed knee and elbow angles, as before;
+   - not looked at closely: the bale in his arms (`job-hay`), the passenger (`job-lift`), TAA on
+     fast limbs.
 3. **G12 Compressed, streamed assets.** Partly done by G10 (maps shipped at the sizes needed,
    normal maps held as two channels, meshes zlib-compressed). Still: every atlas is PNG decoded in
    wasm and held as RGBA8 with mips (the player's colour alone is 22 MB of GPU memory), the colour
@@ -93,7 +121,7 @@ Next rendering tasks, in priority order:
    of start-up work) could be generated in a worker.
 4. **G13 Building geometry.** T3 on this client: recessed windows and doors, sills, gutters, bays.
    With SSAO and crisp shadows the flat fronts are now the weakest thing in `districts`.
-5. **G14 Vegetation.** Trees are low-poly cards with hard alpha edges (`terrain`: `country-lane`,
+5. **G14 Vegetation.** Done: see "G23 done" below. As it was: Trees are low-poly cards with hard alpha edges (`terrain`: `country-lane`,
    `fields-overview`); grass is a texture. Wants alpha-to-coverage or dithered foliage, wind,
    translucent leaves (`diffuse_transmission`), and grass tufts near the camera.
 6. **G15 Level of detail.** Every cell is drawn at full detail out to 320 m and nothing beyond it
@@ -142,12 +170,81 @@ Done since:
     hundredth of a second of work per frame instead of one file per frame. 2048 against 1024
     normal maps could not be told apart in the close-ups (`out/webgpu/materials-full/`).
   - Frame rate, old build against new, alternating runs: on the build machine both sit at the 60 fps cap in `smoke`, `districts` and `vehicles` (59-61 mean over three alternating runs each, lowest shot 56-58 before and 56-61 after), so no cost shows there; on the development machine, with other work running, `smoke` gave 27-47 before and 28-36 after, too noisy to separate (one early pair was 59 against 51, before the roughness maps' anisotropy was cut from 8 to 2). The cost of each feature on its own was not measured.
-- [ ] **G17 Real reflections.** Paint, glass, chrome and wet road mirror the sky and a painted
+- [x] **G17 Real reflections.** Done for wet ground and car paint: see "G21 done" below. As it was: Paint, glass, chrome and wet road mirror the sky and a painted
   stand-in for the town, not the scene. Bevy's screen-space reflections need the deferred path,
   which the paint extension (forward only) and the frame budget were not tried against; a
   reflection probe is static. Fixed when: a wet road shows the houses and a car's flank the kerb.
   The stand-in skyline is a ragged line, which on a large flat panel (the van's side, close up)
   can read as a tide mark: `gfx skyline 0` turns it off.
+- [x] **G20 done: light after dark** (`webgpu/src/lights.rs`, `core/src/town/dress.rs`; scenarios
+  `night`, `headlamps`, `dusk`; before-shots in `out/before-light/`).
+  - The core lists light sources (`gfx::Scene::lights`, from `Parts::lights` per cell and the
+    cars in `render.rs`): every street lamp, pier lamp and floodlight, lit shop fronts (a colour
+    per kind of shop; the amusements' bays in four colours of bulb), a share of house windows,
+    headlamps (one beam a car), tail lamps, the police roof light that is lit this instant.
+  - The client makes the nearest into Bevy spot and point lights from a pool: 40 lamps, 28 shop
+    fronts and windows, 8 headlamp beams, 6 tail lamps, 4 police lights at high quality (10, 6,
+    3, 0, 2 at low). Every light has a short range (lamp 30 m, shop 11 m, beam 60 m), so the
+    clustered forward renderer charges a pixel for two or three; each fades out towards the
+    distance of the first one that missed the cut, so nothing pops; beyond that a lamp is its
+    emissive lantern. No street lamp casts a shadow (a wide downward cone needs a map each);
+    the nearest headlamps do (`gfx head_shadow`), and lamps and beams within 40 m get
+    screen-space contact shadows (`gfx contact`).
+  - Night is darker than it was (moon 6 lux, not 60; fill 0.045), and the exposure is held open
+    through twilight, so at 20:40-21:30 the sky still has colour over lamp-lit streets.
+  - Strengths are in Bevy's lumens and were set by eye (`gfx lamp_lm` 1.4 M, `spill_lm`,
+    `head_lm`, `tail_lm`, `blue_lm`): physical values came out about thirty times too dim at
+    this exposure and that was not run to ground.
+  - Not done: lamps stand only at junctions (four a block corner, 80 m apart), so the middle of
+    an estate street is lit by windows alone: the town wants lamps every 30 m (`town.rs`
+    `streets`). Police lights were not seen sweeping walls in a shot (the `night` burst caught
+    a parked car). The helicopter's lamp is not a light.
+- [x] **G21 done: wet ground and reflections of the scene** (`webgpu/src/ground.wesl`,
+  `surfaces.rs`, `paint.wesl`; scenario `wet`).
+  - `gfx wet <0-1>` (default 0.3): tarmac, paving, setts and concrete darken and gloss, and
+    puddles stand in the low spots of a noise over the map (more and larger the wetter; flat
+    mirrors whatever the surface). `gfx rain <0-1>` puts rings on them and streaks in the air
+    (`rain.rs`).
+  - Wet ground and car lacquer mirror the scene: the mirror direction is marched through the
+    depth prepass (Bevy's own `ssr::raymarch`) and, on a hit, the sky's reflection is exchanged
+    for the colour drawn there LAST frame, read from the copy Bevy keeps of the opaque pass for
+    refraction (`view_transmission_texture`; a speck of transmissive material in front of the
+    camera makes sure the copy is taken). That is what lets it run in the forward pass on
+    opaque surfaces that stay in the prepass; Bevy's own SSR needs the deferred path. Misses
+    (off screen, the sky) fall back to the sky's reflection, and on paint to the old stand-in
+    skyline, which is otherwise gone.
+  - G8's "damp patches read as dark blotches at noon" is fixed at the source: the tarmac
+    texture no longer has damp patches painted in (`tex.rs` `tarmac`); `wet` `noon-dry`.
+  - Limits: nothing off screen is mirrored (a building behind the camera, the top of a tower);
+    reflections are a frame late (not seen under TAA at a walk; not looked at in a fast turn);
+    puddles do not know the kerbs or the camber.
+- [x] **G22 done: the air** (`webgpu/src/sky.rs`; scenarios `views`, `far`, `haze`).
+  - Found: Bevy 0.20.1 builds the medium's scattering table with its axes confused unless the
+    table is square (`bevy_pbr/src/medium.rs`), and this client asked for 1024 x 256, so single
+    scattering was nonsense and the sky was lit by multiple scattering alone. That was most of
+    the milky white. It is 1024 x 1024 now (16 MB of table, rebuilt only when the hour or a
+    setting changes), over 40 km of air instead of 100 so that it is finer near the ground.
+  - Haze (`gfx mist` 0.22 per km, `mist_h`, `mist_dawn`) is thinner and a little blue; morning
+    fog (`gfx fog`, `fog_h`) lies on ground below about 60 m and is gone by half past nine, and
+    the moor tops stand clear of it. The table's steps are 39 m, so the fog cannot be a thin
+    sheet in the beck valley alone: it covers the town too.
+- [x] **G23 done: trees, hedges and grass** (`assets/trees.py`, `webgpu/src/leaf.wesl`,
+  `grass.rs`, `core/src/town/dress.rs`; scenario `veg`).
+  - Trees rebuilt in Blender at three levels of detail (3500 / 780 / 72 triangles for an oak),
+    drawn by distance from the middle of each cell's trees (to 85 m, to 200 m, beyond) with
+    Bevy's visibility ranges; the WebGL client draws the middle level. Wind in the vertex shader
+    (leaves, hedge sprays and grass; bark stands still, so crowns move a hand's width against
+    their boughs), the same in the depth and shadow passes; light through the leaves.
+  - Hedges carry sprays of leaves breaking out of their top and faces; they are still boxes
+    underneath (`veg` `hedge-close`).
+  - Grass tufts and flowers are grown by the client on every `T_GRASS` and `T_FIELD` triangle
+    within 40 m of the camera, in 8 m tiles, and sink into the ground over the last 14 m.
+  - Not judged in motion: the wind was only seen in bursts of stills, where it is slight.
+- [ ] **G24 Still to do for the look.** Lights on the far land (G6); lamps mid-street (G20);
+  hedges as volumes; trees' level of detail goes by cell, so a cell changes all at once (not
+  seen to pop in stills); puddles that follow kerbs; reflections of what is off screen (a
+  probe at the camera refreshed a face a frame would do); soft particles for rain splashes;
+  the moor wants heather tufts as the green has grass.
 - [ ] **G18 Not looked at closely with the maps on:** the washer's chrome door and the other
   white goods (`job-scrap` shows them small), the hound and hare, trees' leaf normals on back
   faces (the cards are two quads, so each side has its own normal), the helicopter.
@@ -212,8 +309,10 @@ Done since:
   the armed officer, on the player's parts and pivots, so `pose_human`, the ragdoll, the trap
   driver, the coursing men and getting in and out drive them unchanged. `vehicles` (`people*`),
   `people` (`crowd-*`, `four-close`, `police-*`). Still wrong: ten models is few in a crowd (two
-  the same turn up side by side; a tint or a second texture per model would help); rigid joints
-  show as on the player; a ragdoll is always full size, so a woman grows 7% as she falls.
+  the same turn up side by side; a tint or a second texture per model would help); the people
+  are skinned now (G11; `joints` `people-walking*`, `people` `four-close`) and the two women's faces
+  were filled out (they were gaunt), though they are still plain work at 1,400 triangles a head;
+  a ragdoll is always full size, so a woman grows 7% as she falls.
 - [ ] **C2 Ragdoll joints.** `ragdoll` (`fall*`): limbs are straight rods because the ragdoll has no
   knees or elbows. Fixed when: knees and elbows bend during the fall and the pose on the ground
   looks slumped, with the get-up not snapping.
@@ -255,8 +354,10 @@ Done since:
   estate roads 12.8 m with grass verges and the odd young tree, lanes 7.2 m with no markings,
   main roads keep 16 m with a hatched middle, bus-stop cages and shelters, and A-roads in the
   country have centre and edge lines; traffic keeps to a lane that suits each (`Road::lane`).
-  `districts` (`semis`, `terraces`), `border`. Still bare: no kerb drops, drains, road wear,
-  speed bumps, parked-car rhythm outside houses, street names; verges are plain strips.
+  `districts` (`semis`, `terraces`), `border`. Streets now have names and name plates (M10), and
+  give-way lines are only painted where three roads meet and not across a main road that
+  carries on. Still bare: no kerb drops, drains, road wear, speed bumps, parked-car rhythm
+  outside houses; verges are plain strips.
 - [ ] **T3 Houses are flat-fronted.** `districts` (`semis`, `terraces`): windows, doors and sills
   are paint on a plane. Fixed when: doors and windows are recessed, sills and lintels stand proud,
   semis have a bay or porch, gutters and downpipes are geometry.
@@ -314,8 +415,9 @@ Done since:
   `player_surf` swaps them in for the code-built parts and the same poses drive them. Head, hands,
   boots are voxel-fused blobs; cloth is lofted; detail is painted with model-space layers
   (`hwm.Kit.mat_paint`, `mat_cloth`). Still wrong, in rough order of how much it shows:
-  - rigid joints: a line shows at the knee, hip and elbow, and the shirt sleeve does not crease when
-    the arm bends (`walkcycle` `run-side*`, `aim-*`); skinning would fix it, the format has none;
+  - (fixed, G11) rigid joints: he is one skinned mesh now, about 24,400 triangles; the very
+    bright white shirt is an off-white cotton, and the step under the jaw is gone (the neck is
+    part of the head's skin): `player` `head-3q`, `walkcycle` `run-side*`, `aim-*`;
   - no normal map, so cloth weave and folds are only colour and baked occlusion; the game light is
     flat on the face when the sun is behind him (`player` `head-front`);
   - shoulders are a little puffed and square; the neckerchief knot reads as a small tie; the collar
@@ -476,6 +578,19 @@ saved in localStorage; the title screen has a reset.
   Hartwell's Yard, car-boot stock goes to Skelby Market Place or Fair Field, two lifts in three
   go to a landmark, hay comes from a named farm. Outside the plan boards are still hashed.
   Still thin: Langrigg Estate, Howe Bank and the works have one board or none within 300 m.
+- [x] **G11 Work that belongs to a place.** Three kinds tied to landmarks (`jobs.rs`; unit test
+  `the_jobs_at_places_are_at_their_places`, and all three in `the_other_kinds_play_through`):
+  **Market day** (`stall`, first offer at the market's board): a pitch by the market cross to
+  get behind, three to five sales against one clock (stand to the stall for three seconds; each
+  pays on the spot, more the more clock is left), a box fetched from the van between sales;
+  `job-stall`. **Match day** (`match`, first offer at every pub, second at the bus station): the
+  Lift job with a kick-off to make at Beck Lane; `job-match`. **To the fair** (`fair`, at the
+  Fair Field's board, from tier 1): a cob and trap got up on at Cob Close and driven to the
+  Fair Field with his nerves intact, where the dealer takes him; `job-fair`. Still thin: nobody
+  walks up to the stall to be served (the browsers of `crowd.rs` are not customers), the match
+  fare is one man not a carload, the fair has no haggling, and the moor run (`job-moor`) now
+  takes whatever lanes are left on the moor, a gate every second junction, so its gates can be
+  round a corner from each other: the clock has not been re-tuned by play (G6).
 
 ## The map (user request)
 
@@ -521,27 +636,48 @@ Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landm
 
 Still wrong, roughly by how much it shows:
 
-- [ ] **M4 The grid shows.** `map-aerial` (every shot): everything is on the 80 m lattice, so
-  the beck is a straight ditch, the viaduct runs due north, fields are all one size and no road
-  bends. Fixed when: some roads are closed or bent within the grid (lanes that stop at a farm,
-  fields of two or four blocks with the lanes between them left out and no traffic sent down
-  them), the beck meanders inside its blocks, and the coast is not a ruled line.
+- [ ] **M4 The grid shows.** Half done, and to be superseded: a free-form road network
+  (`core/src/roads.rs`, another branch) is to replace the lattice, so no more work should go
+  into closing segments. What was done on the lattice: `roads.txt` can leave a road out
+  (`none`), make it a `track` or a `path`, or `merge` a rectangle of blocks into one holding;
+  about 840 stretches are left out, 260 are tracks and 210 paths (`tools/townplan.py` drafts
+  them, seeded, checking that everything left can be reached). Traffic keeps to the roads that
+  are there and out of dead ends (`world::neighbors`, `through_node`; tests
+  `the_roads_that_are_left_still_join_up`, `traffic_keeps_to_the_roads_that_are_there`); fields
+  run across missing lanes and are cut by hedges on no grid, woods spill over, the town's
+  closed streets are back yards, greens and works yards; the map and the distant stand-ins
+  follow. `map-aerial` (`viaduct-low`, `skelby-moor-and-the-mast`, `fair-field-and-the-south-
+  edge-of-town` against `harness/out/before-town/`), `t-junction`. Still wrong, and not to be
+  fixed on the lattice: no road bends; the terraces and the centre are still islands of 64 m in
+  16 m of tarmac (`town-centre-looking-north`); every estate block is the same two rows of
+  semis (no closes or crescents); Staithe Steps is a level cobbled path with no steps; the
+  viaduct still runs due north; the coast is a ruled line; outside the plan the lattice is whole.
 - [ ] **M5 Landmarks are plain.** `landmarks`: the church has no buttresses or tracery and its
   windows are dark panes; the scrapyard's crane is a few yellow boxes and its heaps are brown
   blobs (`scrapyard-inside`); the bus station has no buses; the football stand has no seats or
   crowd; the market stalls have no traders (nobody stands at a landmark: pedestrians only walk
   the pavements); the fair has horses, wagons and traps but no people; the pub's lettering is
-  mirrored on its second bay (an old fault of `pub_house`). Signs are 5 x 7 capitals in
-  geometry (`Gen::sign`), with no apostrophes.
-- [ ] **M6 The beck is a ditch.** `landmarks` (`beck-bank`, `beck-from-the-works-road`): straight,
-  3 m deep, the same in town and country, flat blue water; where a road crosses there is a
-  stone wall with a dark rectangle for an arch and no parapet at the kerb. It stops dead at
-  Coast Road (a culvert under the Front would do, with an outfall on the sands).
+  mirrored on its second bay (an old fault of `pub_house`). Partly done: the sign font has lower
+  case, digits and the apostrophe ("HARTWELL'S", "St Hilda's Church"), every pub has its own
+  name on a fascia, and the places have people (M12). The rest stands.
+- [x] **M6 The beck is a ditch.** It winds and widens into pools (`world::beck_course`), runs
+  through the block edges where no road crosses, has eight road bridges, six narrow stone
+  footbridges on paths, stepping stones here and there, and trees that follow its banks; east
+  of Coast Road it runs walled through the Coble Landing (cobles hauled out on a cobbled hard,
+  net sheds, the kipper house) and out of an arch in the sea wall across the sands, with the
+  working cobles drawn up beside it (`town/water.rs`). `beck`. Still wrong: flat blue water with
+  no flow; the bridge arches are still dark rectangles; a footbridge is a causeway with a
+  painted arch, not a span; the stepping stones are decoration (he wades); nothing floats; the
+  channel is the same V in town as in the fields except at the Landing.
 - [ ] **M7 Nothing uses the viaduct or the pier.** The viaduct's deck cannot be reached or
   walked; the pier can be walked (`world::pier_deck`) but his feet are really on the sand
   below, so shots are fired from there and a jump looks odd, and the sands cannot be walked
   under it.
-- [ ] **M8 Stand-ins are guesses where the cell is random.** Park and hedgerow trees are at
+- [ ] **M8 Stand-ins are guesses where the cell is random.** Partly done: park and hedgerow
+  trees, the beck's trees and which market stalls are up are now chosen by hash and agree
+  (`park_trees`, `hedge_trees`, `beck_trees`, `crowd::market_stall`), and the stand-ins know
+  about missing roads, inner hedges, the station and the Landing. The rest stands. Original
+  note: Park and hedgerow trees are at
   different places in the stand-in and the cell, a town-centre block's second parade is always
   drawn short, and stacked scrap, market stalls, graves and allotment sheds have no stand-in, so
   those change as a cell loads at 320 m (`far` `town-from-a-kilometre-nearer` against
@@ -552,7 +688,35 @@ Still wrong, roughly by how much it shows:
   (`world::CALM`) but still moor and pines, so the designed farmland ends in a ring of
   heather except to the west. Not a seam, but not chosen either. Fixed when: the procedural
   ruggedness is turned down near the plan as its height is, or the plan grows.
-- [ ] **M10 No street names or signposts.** Roads have names in `roads.txt` that only the map
-  shows. Fixed when: main-road junctions have fingerposts and streets have name plates.
+- [x] **M10 No street names or signposts.** Every stretch of road, track and path has a name
+  (`core/map/streets.txt`, about 900 of them, drafted by `tools/townplan.py` in the register of
+  each district, with hand-kept overrides at the foot; test `every_street_of_the_plan_has_a_name`).
+  Name plates stand at each town junction, fingerposts with places and miles where a main road
+  meets other roads, "SKELBY welcomes careful drivers" on each main road in, flags with the
+  route at bus stops, boards at works gates and farms (`town/signs.rs`), and the screen shows
+  the street under the district. `names`. Still wrong: plates are on posts, never on a wall;
+  a fingerpost's arms for the same direction stack rather than fan; the map (`M`) names only
+  the main roads; the street on the screen is the nearest road line, so at a corner it can be
+  the side street; signs are not lit at night.
+- [ ] **M12 People at places are thin.** `people-places`. `core/src/crowd.rs` puts people where
+  they would be by the part of the day: traders and browsers at the market, queues at the bus
+  station and the stops, drinkers and smokers at the pubs, a queue and a crowd at Beck Lane of
+  an afternoon and a kick-about of an evening, dealers at the fair, allotment holders, anglers
+  on the pier, walkers on the front, kids on some estate corners, games on the school field.
+  They stand, browse, queue, sit, walk a line or run about; they step out of a vehicle's way,
+  run from gunfire and come back (four unit tests). Still wrong: a kick-about has no ball;
+  leaning has no pose (they stand by the wall), and sitting is the car-seat fold at bench
+  height (`render.rs` `stay_pose`, to be reconciled with the skinned characters); nobody has
+  anything in their hands (no rod, pint, lead or dog); queues do not shuffle forward and
+  nobody boards the bus; the football crowd stands on the grass in front of the stand, not on
+  the terracing; the same people are there all day until the part of the day changes; nobody
+  speaks. Fixed when: props in hands, a ball, a leaning pose, a queue that moves when the bus
+  comes, and barks in the town's voice (`docs/STORY.md`).
+- [ ] **M13 The bus is a green van.** `bus`. The 12 Circular (`core/src/bus.rs`) is the panel van
+  in a green livery, sent round a fixed loop of junctions (High Street, Staithe Bank, Coast
+  Road, Beck Lane, Langrigg Road) and held seven seconds at each of seven stops. Fixed when:
+  it is a bus (a model with a destination blind), it stops at the shelters the streets
+  already have rather than 24 m short of a junction, people get on and off, and the player
+  can ride it (the story's first scene is a bus ride in).
 - [ ] **M11 The plan files are edited as text.** A painter that shows the four layers together
   (and the height as shading) would make design faster than counting columns.

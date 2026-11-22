@@ -1,0 +1,62 @@
+# WebGPU look: the High Street after rain (`gfx wet 0.9`) at dusk, looking toward the low sun and away from it, low over a puddle, then under the lamps at night with rain falling, and the same road dry and wet at noon (the WebGL client ignores `time` and `gfx`)
+hud off
+gfx wet 0.9
+time 20
+tp -640 -560 -1.571
+wait 4
+orbit 180 7 1.9 1.3
+wait 1.5
+shot dusk-toward-the-sun
+orbit 180 5 0.5 0.9
+wait 1.5
+shot dusk-toward-the-sun-low
+orbit 0 7 1.9 1.3
+wait 1.5
+shot dusk-away-from-the-sun
+orbit 60 9 1.2 1.0
+wait 1.5
+shot dusk-shop-fronts-in-the-road
+orbit off
+tp -70 14 0
+wait 3
+lineup
+orbit 180 9 1.6 1.0
+wait 1.5
+shot dusk-cars-in-the-road
+orbit off
+time 22
+tp -640 -560 -1.571
+wait 4
+orbit 180 7 1.9 1.3
+wait 1.5
+shot night-high-street
+orbit 180 5 0.5 0.9
+wait 1.5
+shot night-high-street-low
+gfx rain 1
+wait 1.5
+shot night-rain
+orbit off
+place amusements
+wait 3
+orbit 180 16 2 2.5
+wait 1.5
+shot night-amusements-in-the-road
+gfx rain 0
+orbit off
+time 13
+tp -640 -560 -1.571
+wait 4
+orbit 180 7 1.9 1.3
+wait 1.5
+shot noon-wet
+gfx wet 0.3
+wait 1.5
+shot noon-damp
+gfx wet 0
+wait 1.5
+shot noon-dry
+orbit off
+gfx wet 0.3
+time 6.25
+expect fps > 20

@@ -5,9 +5,13 @@
 //! sky, light and post-processing (`sky`).
 #![cfg(target_arch = "wasm32")]
 mod assets;
+mod grass;
+mod lights;
 mod mats;
 mod mirror;
+mod rain;
 mod sky;
+mod surfaces;
 
 use bevy::{asset::AssetMetaCheck, light::atmosphere::ScatteringMedium, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
 use chore_core::{app::App as Game, js, meshgen, tex};
@@ -15,6 +19,34 @@ use mirror::NodeTag;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
+
+/// How much the renderer spends: `?quality=low` in the page's address drops the expensive
+/// things (see each feature for what it does without), `?quality=high` is the default.
+#[derive(Resource, Clone, Copy)]
+pub struct Quality {
+    pub high: bool,
+}
+
+impl Quality {
+    fn from_page() -> Self {
+        let search = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
+        Quality { high: !search.trim_start_matches('?').split('&').any(|kv| kv == "quality=low") }
+    }
+}
+
+/// What the systems that run after `frame` need to know about it: where the camera is, the
+/// hour, and the light sources the core listed.
+#[derive(Resource, Default)]
+pub struct Feed {
+    pub cam: Vec3,
+    pub fwd: Vec3,
+    pub hour: f32,
+    /// 0 by day, 1 at night
+    pub dark: f32,
+    /// seconds of game time, for things that move by themselves (wind, rain)
+    pub time: f32,
+    pub lights: Vec<chore_core::gfx::Light>,
+}
 
 /// Set by the page when the player clicks to play (`main`).
 static STARTED: AtomicBool = AtomicBool::new(false);
@@ -185,6 +217,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         }
         // this client has a sky of its own
         c.game = Some(Game::new(false));
+        mats.loaded = true;
         let t2 = js_sys::Date::now();
         info!("loaded in {:.0} ms: atlases {:.0}, generated textures {:.0}, maps {:.0}, unpacking {:.0}, world {:.0}", t2 - l.t_start, l.ms[0], l.ms[1], l.ms[2], l.ms[3], t2 - t1);
         js::loading(1.0);
@@ -205,15 +238,17 @@ fn frame(
     mut tune: ResMut<sky::Tune>,
     mut sky: ResMut<sky::Sky>,
     mut ambient: ResMut<GlobalAmbientLight>,
-    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>),
+    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>, ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>),
     mut nodes: Query<(&mut Transform, &mut Visibility), With<NodeTag>>,
     mut camera: Query<&mut Transform, (With<Camera3d>, Without<NodeTag>)>,
     mut sun: Query<(Entity, &mut Transform, &mut DirectionalLight), (With<sky::Sun>, Without<Camera3d>, Without<NodeTag>)>,
     mut moon: Query<&mut DirectionalLight, (With<sky::Moon>, Without<sky::Sun>)>,
     mut cam_fx: Query<(Entity, &mut bevy::camera::Exposure, &mut Bloom, &mut bevy::light::AtmosphereEnvironmentMapLight), With<Camera3d>>,
+    mut feed: ResMut<Feed>,
+    mut grass: ResMut<grass::Grass>,
 ) {
     let c = &mut *c;
-    let (meshes, materials, images, mediums, paints) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4);
+    let (meshes, materials, images, mediums, paints, binds) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4, &mut *assets.5);
     let Some(game) = c.game.as_mut() else {
         load_step(c, &mut mats, materials, images);
         return;
@@ -232,7 +267,8 @@ fn frame(
         tune.set(&name, v);
     }
     mats.retune(&tune, materials, paints);
-    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, &mut nodes);
+    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
+    grass.note(&mut c.mirror.seen);
     let cam = &game.sim.cam;
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
     if let Ok(mut t) = camera.single_mut() {
@@ -240,6 +276,13 @@ fn frame(
             *t = Transform::from_translation(pos).looking_at(target, Vec3::Y);
         }
     }
+    feed.cam = pos;
+    feed.fwd = (target - pos).normalize_or(Vec3::NEG_Z);
+    feed.hour = game.hour;
+    feed.dark = sky::dark_at(game.hour);
+    feed.time += dt * game.time_scale;
+    feed.lights.clear();
+    feed.lights.extend_from_slice(&game.scene.lights);
     sky::apply(game.hour, &tune, &mut sky, &mats, &mut commands, materials, mediums, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
 }
 
@@ -257,10 +300,13 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins(mats::plugin)
+        .add_plugins((mats::plugin, surfaces::plugin))
         .insert_non_send(Client::default())
-        .add_systems(Startup, sky::setup)
-        .add_systems(Update, frame)
+        .insert_resource(Quality::from_page())
+        .init_resource::<Feed>()
+        .init_resource::<grass::Grass>()
+        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup))
+        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update)).chain())
         .run();
 }
 

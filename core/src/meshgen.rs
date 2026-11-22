@@ -17,11 +17,22 @@ pub struct Vertex {
 #[derive(Clone, Copy, Debug)]
 pub struct TriangleDefinition(pub [u32; 3]);
 
+/// Which bones move a vertex of a skinned mesh, and how much: up to four, the weights adding up
+/// to 255 (an unused slot is bone 0 with weight 0). The bones are indices into the list a skinned
+/// scene node carries (`gfx::Skin::bones`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Influence {
+    pub bone: [u8; 4],
+    pub weight: [u8; 4],
+}
+
 /// A finished mesh. `id` is unique for the life of the program, so clients can cache by it.
 pub struct MeshData {
     pub id: u64,
     pub v: Vec<Vertex>,
     pub t: Vec<TriangleDefinition>,
+    /// One per vertex when the mesh is skinned, empty when it is not (nearly every mesh).
+    pub w: Vec<Influence>,
 }
 
 pub type V3 = Vector3<f32>;
@@ -36,6 +47,9 @@ pub struct Geo {
     pub t: Vec<TriangleDefinition>,
     /// When set, every vertex gets this UV (palette lookup).
     pub uv_fix: Option<(f32, f32)>,
+    /// Bone influences, one per vertex, of a skinned mesh read from a file; empty otherwise. The
+    /// shape-building functions here know nothing of it.
+    pub w: Vec<Influence>,
 }
 
 impl Geo {
@@ -242,7 +256,7 @@ impl Geo {
 
     pub fn build(self) -> crate::gfx::Mesh {
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        Arc::new(MeshData { id: NEXT.fetch_add(1, Ordering::Relaxed), v: self.v, t: self.t })
+        Arc::new(MeshData { id: NEXT.fetch_add(1, Ordering::Relaxed), v: self.v, t: self.t, w: self.w })
     }
 }
 
@@ -252,28 +266,92 @@ impl Geo {
 
 pub struct Model {
     pub name: String,
+    /// When the part is skinned (`geo.w` is not empty) the positions are in the model's space in
+    /// its rest pose and `pivot` is zero.
     pub geo: Geo,
     pub height: f32,
     /// Where the part hinges, in the model's space; vertices are stored relative to it.
     pub pivot: V3,
 }
 
+/// A bone of a skinned model ("HWM3"). A skinned vertex goes where its bones take it:
+/// the sum over its bones of weight x (the bone's present transform x a move by minus its
+/// `pivot`) x rest position.
+#[derive(Clone, Debug)]
+pub struct Bone {
+    pub name: String,
+    /// Index of the bone it hangs from, -1 for none.
+    pub parent: i32,
+    /// The joint it turns about, in the model's space in the rest pose.
+    pub pivot: V3,
+    /// 0: driven by the game's part of the same name. 1: a helper the game derives, which sits
+    /// at bone `b`'s joint turned exactly halfway between bones `a` and `b`, pushed out by
+    /// `bulge` (metres in its own frame) times the sine of half the angle between them.
+    pub kind: u32,
+    pub a: i32,
+    pub b: i32,
+    pub bulge: V3,
+}
+
+/// What a mesh file holds: its parts and, for a skinned one, its bones.
+pub struct Hwm {
+    pub models: Vec<Model>,
+    pub bones: Vec<Bone>,
+}
+
+/// The parts of a mesh file (see `parse_hwm_file`).
 pub fn parse_hwm(bytes: &[u8]) -> Vec<Model> {
+    parse_hwm_file(bytes).models
+}
+
+/// Reads a mesh file, little-endian throughout:
+///
+/// ```text
+/// "HWM1" | "HWM2" | "HWM3"
+/// u32 mesh_count
+/// HWM3: u32 bone_count, then per bone name[16], i32 parent, f32 pivot[3], u32 kind, i32 a,
+///       i32 b, f32 bulge[3]
+/// per mesh: name[16], u32 vertex_count, u32 triangle_count, (HWM2, HWM3) f32 pivot[3],
+///       (HWM3) u32 flags, the vertices, u32 indices[3 * triangle_count]
+/// vertex: f32 position[3] (relative to the pivot), normal[3], uv[2]; when flags & 1 (a skinned
+///       mesh) followed by u8 bone[4], u8 weight[4]
+/// ```
+pub fn parse_hwm_file(bytes: &[u8]) -> Hwm {
     let u32_at = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
     let f32_at = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
-    let v2 = &bytes[0..4] == b"HWM2";
-    assert!(v2 || &bytes[0..4] == b"HWM1", "bad mesh file");
+    let name_at = |o: usize| String::from_utf8_lossy(&bytes[o..o + 16]).trim_end_matches('\0').to_string();
+    let version = match &bytes[0..4] {
+        b"HWM1" => 1,
+        b"HWM2" => 2,
+        b"HWM3" => 3,
+        _ => panic!("bad mesh file"),
+    };
     let count = u32_at(4) as usize;
     let mut o = 8;
+    let mut bones = vec![];
+    if version >= 3 {
+        let n = u32_at(o) as usize;
+        o += 4;
+        for _ in 0..n {
+            let v = |k: usize| v3(f32_at(o + k), f32_at(o + k + 4), f32_at(o + k + 8));
+            bones.push(Bone { name: name_at(o), parent: u32_at(o + 16) as i32, pivot: v(20), kind: u32_at(o + 32), a: u32_at(o + 36) as i32, b: u32_at(o + 40) as i32, bulge: v(44) });
+            o += 56;
+        }
+    }
     let mut out = Vec::with_capacity(count);
     for _ in 0..count {
-        let name = String::from_utf8_lossy(&bytes[o..o + 16]).trim_end_matches('\0').to_string();
+        let name = name_at(o);
         let (nv, nt) = (u32_at(o + 16) as usize, u32_at(o + 20) as usize);
         o += 24;
         let mut pivot = v3(0.0, 0.0, 0.0);
-        if v2 {
+        if version >= 2 {
             pivot = v3(f32_at(o), f32_at(o + 4), f32_at(o + 8));
             o += 12;
+        }
+        let mut skinned = false;
+        if version >= 3 {
+            skinned = u32_at(o) & 1 != 0;
+            o += 4;
         }
         let mut geo = Geo::default();
         let mut height = 0.0f32;
@@ -282,15 +360,45 @@ pub fn parse_hwm(bytes: &[u8]) -> Vec<Model> {
             o += 32;
             height = height.max(f[1]);
             geo.v.push(Vertex { position: v3(f[0], f[1], f[2]), tex_coord: Vector2::new(f[6], f[7]), normal: v3(f[3], f[4], f[5]), tangent: Vector4::new(1.0, 0.0, 0.0, 1.0) });
+            if skinned {
+                geo.w.push(Influence { bone: [bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]], weight: [bytes[o + 4], bytes[o + 5], bytes[o + 6], bytes[o + 7]] });
+                o += 8;
+            }
         }
         for _ in 0..nt {
             geo.t.push(TriangleDefinition([u32_at(o), u32_at(o + 4), u32_at(o + 8)]));
             o += 12;
         }
+        mend_normals(&mut geo);
         hwm_tangents(&mut geo);
         out.push(Model { name, geo, height, pivot });
     }
-    out
+    Hwm { models: out, bones }
+}
+
+/// A few vertices of the delivered files carry no normal at all (0, 0, 0): give each the
+/// area-weighted normal of the triangles that use it. A renderer normalises what it is given, and
+/// nothing divided by nothing poisons the pixel (and, through bloom and TAA, its neighbours).
+fn mend_normals(geo: &mut Geo) {
+    let bad: Vec<usize> = geo.v.iter().enumerate().filter(|(_, v)| !((v.normal.norm() - 1.0).abs() < 0.05)).map(|(i, _)| i).collect();
+    if bad.is_empty() {
+        return;
+    }
+    let mut sum: std::collections::HashMap<usize, V3> = bad.iter().map(|i| (*i, V3::zeros())).collect();
+    for t in &geo.t {
+        let [a, b, c] = t.0.map(|i| i as usize);
+        if [a, b, c].iter().any(|i| sum.contains_key(i)) {
+            let n = (geo.v[b].position - geo.v[a].position).cross(&(geo.v[c].position - geo.v[a].position));
+            for i in [a, b, c] {
+                if let Some(s) = sum.get_mut(&i) {
+                    *s += n;
+                }
+            }
+        }
+    }
+    for (i, n) in sum {
+        geo.v[i].normal = n.try_normalize(1e-12).or_else(|| geo.v[i].normal.try_normalize(1e-6)).unwrap_or_else(Vector3::y);
+    }
 }
 
 /// Tangents for a Blender-built mesh, in the frame its normal map was baked in (assets/MAPS.md):
@@ -322,7 +430,9 @@ fn hwm_tangents(geo: &mut Geo) {
     for (i, v) in geo.v.iter_mut().enumerate() {
         let nrm = v.normal;
         let t = tan[i] - nrm * nrm.dot(&tan[i]);
-        let t = match t.try_normalize(1e-9) {
+        // (a sum that lies along the normal, as where two UV islands run opposite ways, is no
+        // direction at all: what is left of it after the subtraction is rounding)
+        let t = match t.try_normalize((tan[i].norm() * 1e-3).max(1e-9)) {
             Some(t) => t,
             // no usable UV gradient here: any direction in the surface will do
             None => {
@@ -347,7 +457,7 @@ macro_rules! shipped {
         /// The atlases as PNG files, for a client that compiles its assets in.
         #[cfg(feature = "embed-textures")]
         static EMBEDDED_PNG: [&[u8]; $n] = [$(include_bytes!(concat!("../../game/assets/", $name, ".png"))),*];
-        static MODELS: [std::sync::OnceLock<Vec<Model>>; $n] = [const { std::sync::OnceLock::new() }; $n];
+        static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
 shipped!(44;
@@ -396,15 +506,19 @@ pub enum PropModel {
 /// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
 pub fn provide_model(name: &str, bytes: &[u8]) {
     if let Some(i) = MODEL_FILES.iter().position(|n| *n == name) {
-        let _ = MODELS[i].set(parse_hwm(bytes));
+        let _ = MODELS[i].set(parse_hwm_file(bytes));
     }
 }
 
-fn model(i: usize) -> &'static [Model] {
+fn file(i: usize) -> &'static Hwm {
     #[cfg(feature = "embed-models")]
-    return MODELS[i].get_or_init(|| parse_hwm(EMBEDDED[i]));
+    return MODELS[i].get_or_init(|| parse_hwm_file(EMBEDDED[i]));
     #[cfg(not(feature = "embed-models"))]
     return MODELS[i].get().unwrap_or_else(|| panic!("model {}.hwm was not provided before use", MODEL_FILES[i]));
+}
+
+fn model(i: usize) -> &'static [Model] {
+    &file(i).models
 }
 
 /// A vehicle (assets/CARS.md): `body`, `body_paint`, `wheel_{fl,fr,rl,rr}`, `door_{fl,fr}` and
@@ -414,9 +528,15 @@ pub fn car_models(i: usize) -> &'static [Model] {
     model(M_CARS + i)
 }
 
-/// A townsperson or officer, on the player's parts and pivots (assets/PEOPLE.md).
+/// A townsperson or officer, on the player's parts and pivots (assets/PEOPLE.md): either the
+/// eleven rigid parts or one skinned mesh `skin` with the bones of `person_bones`.
 pub fn person_models(i: usize) -> &'static [Model] {
     model(M_PEOPLE + i)
+}
+
+/// The bones of a townsperson's skinned mesh; empty when the model is rigid parts.
+pub fn person_bones(i: usize) -> &'static [Bone] {
+    &file(M_PEOPLE + i).bones
 }
 
 pub fn prop_models(p: PropModel) -> &'static [Model] {
@@ -709,10 +829,16 @@ pub fn hare_models() -> &'static [Model] {
     model(4)
 }
 
-/// The player, as rigid parts with pivots at the joints (assets/player.py): body, head, thigh_l/r,
-/// shin_l/r, upper_l/r, fore_l/r and hand_r (the fist round the pistol grip).
+/// The player (assets/player.py): either rigid parts with pivots at the joints (body, head,
+/// thigh_l/r, shin_l/r, upper_l/r, fore_l/r and hand_r, the fist round the pistol grip), or one
+/// skinned mesh `skin` weighted to bones of those names (`player_bones`).
 pub fn player_models() -> &'static [Model] {
     model(5)
+}
+
+/// The bones of the player's skinned mesh; empty when the model is rigid parts.
+pub fn player_bones() -> &'static [Bone] {
+    &file(5).bones
 }
 
 /// Trees: two variants each of oak, ash, thorn and pine, in that order.
@@ -810,6 +936,12 @@ pub struct Parts {
     /// street lamps: lit like `glow`, but a client may bring them up at dusk
     pub lamp: Geo,
     pub tex: Vec<(usize, Geo)>,
+    /// where the light comes from after dark: street lamps, shop fronts, lit windows
+    pub lights: Vec<crate::gfx::Light>,
+    /// the trees of a map cell (texture `T_TREES`) at three levels of detail, nearest first.
+    /// Kept apart from `tex` so that the renderer can draw one of them by distance, or just
+    /// the middle one on a client without levels of detail.
+    pub trees: [Geo; 3],
 }
 
 impl Parts {
@@ -841,9 +973,186 @@ impl Parts {
     }
 }
 
+/// A made-up skinned figure in the "HWM3" format, for tests: the eleven bones the game drives at
+/// the joints of `models.rs`, a helper at every joint (the left knee's with a bulge), and a mesh
+/// `skin` that is a square tube down the left leg, weighted across the knee.
+#[cfg(test)]
+pub(crate) fn synthetic_hwm3() -> Vec<u8> {
+    let joints = crate::models::rest_joints();
+    let at = |n: &str| joints.iter().position(|j| j.0 == n).unwrap() as i32;
+    let mut out: Vec<u8> = b"HWM3".to_vec();
+    let name = |out: &mut Vec<u8>, n: &str| {
+        let mut b = [0u8; 16];
+        b[..n.len()].copy_from_slice(n.as_bytes());
+        out.extend_from_slice(&b);
+    };
+    let helpers = [("hip_l", "body", "thigh_l"), ("hip_r", "body", "thigh_r"), ("knee_l", "thigh_l", "shin_l"), ("knee_r", "thigh_r", "shin_r"), ("shoulder_l", "body", "upper_l"), ("shoulder_r", "body", "upper_r"), ("elbow_l", "upper_l", "fore_l"), ("elbow_r", "upper_r", "fore_r"), ("neck", "body", "head")];
+    out.extend_from_slice(&1u32.to_le_bytes());
+    out.extend_from_slice(&((joints.len() + helpers.len()) as u32).to_le_bytes());
+    let parents = [-1, at("body"), at("body"), at("body"), at("thigh_l"), at("thigh_r"), at("body"), at("body"), at("upper_l"), at("upper_r"), at("fore_r")];
+    for (k, (n, p)) in joints.iter().enumerate() {
+        name(&mut out, n);
+        out.extend_from_slice(&parents[k].to_le_bytes());
+        p.iter().for_each(|f| out.extend_from_slice(&f.to_le_bytes()));
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&(-1i32).to_le_bytes());
+        out.extend_from_slice(&(-1i32).to_le_bytes());
+        out.extend_from_slice(&[0u8; 12]);
+    }
+    for (n, a, b) in helpers {
+        name(&mut out, n);
+        out.extend_from_slice(&at(a).to_le_bytes());
+        joints[at(b) as usize].1.iter().for_each(|f| out.extend_from_slice(&f.to_le_bytes()));
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&at(a).to_le_bytes());
+        out.extend_from_slice(&at(b).to_le_bytes());
+        let bulge: [f32; 3] = if n == "knee_l" { [0.0, 0.0, 0.03] } else { [0.0; 3] };
+        bulge.iter().for_each(|f| out.extend_from_slice(&f.to_le_bytes()));
+    }
+    // the tube: five rings of four, the middle one on the knee
+    let (thigh, shin, knee) = (at("thigh_l") as u8, at("shin_l") as u8, (joints.len() + 2) as u8);
+    let ys = [0.0f32, 0.2, 0.4, 0.6, 0.8];
+    name(&mut out, "skin");
+    out.extend_from_slice(&((ys.len() * 4) as u32).to_le_bytes());
+    out.extend_from_slice(&(((ys.len() - 1) * 8) as u32).to_le_bytes());
+    out.extend_from_slice(&[0u8; 12]);
+    out.extend_from_slice(&1u32.to_le_bytes());
+    for (r, y) in ys.iter().enumerate() {
+        for k in 0..4 {
+            let a = (k as f32 + 0.5) * std::f32::consts::FRAC_PI_2;
+            let (nx, nz) = (a.sin(), a.cos());
+            for f in [0.1 + nx * 0.07, *y, nz * 0.07, nx, 0.0, nz, k as f32 / 4.0, 1.0 - y] {
+                out.extend_from_slice(&f.to_le_bytes());
+            }
+            let (bones, weights) = match r {
+                0 | 1 => ([shin, 0, 0, 0], [255, 0, 0, 0]),
+                2 => ([knee, thigh, shin, 0], [127, 64, 64, 0]),
+                _ => ([thigh, 0, 0, 0], [255, 0, 0, 0]),
+            };
+            out.extend_from_slice(&bones);
+            out.extend_from_slice(&weights);
+        }
+    }
+    for r in 0..ys.len() as u32 - 1 {
+        for k in 0..4u32 {
+            let (a, b, c, d) = (r * 4 + k, r * 4 + (k + 1) % 4, (r + 1) * 4 + (k + 1) % 4, (r + 1) * 4 + k);
+            for i in [a, b, c, a, c, d] {
+                out.extend_from_slice(&i.to_le_bytes());
+            }
+        }
+    }
+    out
+}
+
+/// The shipped characters that are skinned, by file name: the player and any townsperson whose
+/// file has bones.
+#[cfg(test)]
+pub(crate) fn shipped_skinned() -> Vec<(&'static str, &'static Hwm)> {
+    std::iter::once(5).chain(M_PEOPLE..M_PEOPLE + PERSON_COUNT).map(|i| (MODEL_FILES[i], file(i))).filter(|(_, f)| !f.bones.is_empty()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_skinned_file_is_read_with_its_bones_and_the_older_formats_still_are() {
+        let f = parse_hwm_file(&synthetic_hwm3());
+        assert_eq!((f.models.len(), f.bones.len()), (1, 20));
+        let joints = crate::models::rest_joints();
+        for (b, (n, p)) in f.bones.iter().zip(joints) {
+            assert!(b.name == n && b.kind == 0 && (b.pivot - v3(p[0], p[1], p[2])).norm() < 1e-6, "{b:?}");
+        }
+        assert_eq!((f.bones[0].parent, f.bones[4].parent, f.bones[10].parent), (-1, 2, 9));
+        let knee = &f.bones[13];
+        assert!(knee.name == "knee_l" && knee.kind == 1 && (knee.a, knee.b) == (2, 4) && knee.bulge == v3(0.0, 0.0, 0.03) && knee.pivot == f.bones[4].pivot, "{knee:?}");
+        let m = &f.models[0];
+        assert!(m.name == "skin" && m.pivot == V3::zeros() && m.geo.v.len() == 20 && m.geo.w.len() == 20 && m.geo.t.len() == 32);
+        assert_eq!(m.geo.w[8], Influence { bone: [13, 2, 4, 0], weight: [127, 64, 64, 0] });
+        assert!((m.geo.v[19].position.y - 0.8).abs() < 1e-6 && (m.height - 0.8).abs() < 1e-6);
+        for (v, w) in m.geo.v.iter().zip(&m.geo.w) {
+            let t = v3(v.tangent.x, v.tangent.y, v.tangent.z);
+            assert!((t.norm() - 1.0).abs() < 1e-3 && t.dot(&v.normal).abs() < 2e-2 && v.tangent.w.abs() == 1.0, "{v:?}");
+            assert_eq!(w.weight.iter().map(|x| *x as u32).sum::<u32>(), 255);
+        }
+        // the influences travel with the mesh a client is given
+        assert_eq!(m.geo.clone().build().w.len(), 20);
+        // one triangle in each of the older formats: no pivot, then a pivot, never any bones
+        for version in [1, 2] {
+            let mut b: Vec<u8> = format!("HWM{version}").into_bytes();
+            b.extend_from_slice(&1u32.to_le_bytes());
+            b.extend_from_slice(b"part\0\0\0\0\0\0\0\0\0\0\0\0");
+            b.extend_from_slice(&3u32.to_le_bytes());
+            b.extend_from_slice(&1u32.to_le_bytes());
+            if version == 2 {
+                [1.0f32, 2.0, 3.0].iter().for_each(|f| b.extend_from_slice(&f.to_le_bytes()));
+            }
+            for k in 0..3 {
+                for f in [k as f32, (k % 2) as f32, 0.0, 0.0, 0.0, if k == 0 { 0.0 } else { 1.0 }, k as f32, (k % 2) as f32] {
+                    b.extend_from_slice(&f.to_le_bytes());
+                }
+            }
+            [0u32, 1, 2].iter().for_each(|i| b.extend_from_slice(&i.to_le_bytes()));
+            let f = parse_hwm_file(&b);
+            let m = &f.models[0];
+            assert!(f.bones.is_empty() && m.name == "part" && m.geo.v.len() == 3 && m.geo.w.is_empty() && m.geo.t.len() == 1);
+            assert_eq!(m.pivot, if version == 2 { v3(1.0, 2.0, 3.0) } else { V3::zeros() });
+            assert_eq!(parse_hwm(&b).len(), 1);
+            // the vertex that came without a normal has its triangle's
+            assert!((m.geo.v[0].normal - v3(0.0, 0.0, -1.0)).norm() < 1e-6 && m.geo.v[1].normal == v3(0.0, 0.0, 1.0));
+        }
+    }
+
+    /// Converts nothing: checks each shipped character file that is skinned ("HWM3") against what
+    /// the game assumes of it. With no such file yet it passes without looking at anything.
+    #[test]
+    fn shipped_skinned_characters_fit_the_games_skeleton() {
+        let joints = crate::models::rest_joints();
+        for (name, f) in shipped_skinned() {
+            let skins: Vec<&Model> = f.models.iter().filter(|m| !m.geo.w.is_empty()).collect();
+            assert!(skins.len() == 1 && skins[0].name == "skin" && skins[0].pivot.norm() < 1e-6, "{name}: one skinned mesh called skin with no pivot");
+            assert!(f.bones.len() <= 64, "{name}: {} bones", f.bones.len());
+            for (j, p) in joints {
+                let b = f.bones.iter().find(|b| b.name == j).unwrap_or_else(|| panic!("{name} has no bone {j}"));
+                assert!(b.kind == 0 && (b.pivot - v3(p[0], p[1], p[2])).norm() < 1e-3, "{name}: bone {j} at {:?}, the game's joint is at {p:?}", b.pivot);
+            }
+            for b in &f.bones {
+                assert!(b.kind <= 1, "{name}: bone {} of kind {}", b.name, b.kind);
+                assert!(b.kind == 1 || joints.iter().any(|j| j.0 == b.name), "{name}: the game drives no part called {}", b.name);
+                if b.kind == 1 {
+                    let part = |i: i32| usize::try_from(i).ok().and_then(|i| f.bones.get(i)).filter(|p| p.kind == 0);
+                    let (Some(_), Some(at)) = (part(b.a), part(b.b)) else { panic!("{name}: helper {} must go between two of the game's parts", b.name) };
+                    assert!((b.pivot - at.pivot).norm() < 1e-3, "{name}: helper {} is not at the joint of {}", b.name, at.name);
+                    assert!(b.bulge.norm() < 0.2, "{name}: helper {} bulges {:?} m", b.name, b.bulge);
+                }
+            }
+            let g = &skins[0].geo;
+            assert_eq!(g.w.len(), g.v.len());
+            // which side of the figure each limb's own vertices are on
+            let mut side = vec![(0.0f32, 0.0f32); f.bones.len()];
+            for (k, (v, w)) in g.v.iter().zip(&g.w).enumerate() {
+                assert_eq!(w.weight.iter().map(|x| *x as u32).sum::<u32>(), 255, "{name}: weights of vertex {k}");
+                for (b, wt) in w.bone.iter().zip(w.weight) {
+                    assert!((*b as usize) < f.bones.len() && (wt > 0 || *b == 0), "{name}: vertex {k} bone {b} weight {wt}");
+                    if wt > 200 {
+                        side[*b as usize].0 += v.position.x;
+                        side[*b as usize].1 += 1.0;
+                    }
+                }
+                let t = v3(v.tangent.x, v.tangent.y, v.tangent.z);
+                assert!((v.normal.norm() - 1.0).abs() < 1e-2, "{name}: normal of vertex {k}");
+                assert!((t.norm() - 1.0).abs() < 1e-3 && t.dot(&v.normal).abs() < 2e-2 && v.tangent.w.abs() == 1.0, "{name}: tangent of vertex {k}");
+            }
+            for (b, (x, n)) in f.bones.iter().zip(side) {
+                let want = if b.name.ends_with("_l") { 1.0 } else if b.name.ends_with("_r") { -1.0 } else { continue };
+                assert!(b.kind != 0 || (n > 0.0 && x / n * want > 0.02), "{name}: the vertices of {} are at x {} (+x is the figure's left)", b.name, x / n.max(1.0));
+            }
+            for t in &g.t {
+                assert!(t.0.iter().all(|i| (*i as usize) < g.v.len()), "{name}: triangle index");
+            }
+            println!("{name}: {} bones, {} vertices, {} triangles", f.bones.len(), g.v.len(), g.t.len());
+        }
+    }
 
     #[test]
     fn every_car_has_its_parts_its_notes_and_glass_that_can_be_told_apart() {
@@ -903,6 +1212,11 @@ mod tests {
     fn people_and_props_are_all_there() {
         for i in 0..PERSON_COUNT {
             let m = person_models(i);
+            // one skinned mesh, or the eleven rigid parts
+            if m.iter().any(|p| !p.geo.w.is_empty()) {
+                assert!(!person_bones(i).is_empty());
+                continue;
+            }
             for n in ["body", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "upper_l", "upper_r", "fore_l", "fore_r", "hand_r"] {
                 assert!(m.iter().any(|p| p.name == n), "{} has no {n}", MODEL_FILES[M_PEOPLE + i]);
             }

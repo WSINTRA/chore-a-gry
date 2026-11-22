@@ -141,6 +141,12 @@ pub enum Kind {
     Coursing,
     /// A pasture with cobs turned out loose.
     Horses,
+    /// The beck's last block before the sea: the Coble Landing.
+    Harbour,
+    /// Plain track of the branch line, north to south through the block.
+    Rail,
+    /// The terminus of the branch line.
+    Station,
     /// Names only: they put a point on the map and change nothing on the ground.
     Farm,
     Green,
@@ -149,7 +155,7 @@ pub enum Kind {
     Place,
 }
 
-const KINDS: [(&str, Kind); 29] = [
+const KINDS: [(&str, Kind); 32] = [
     ("church", Kind::Church),
     ("market", Kind::Market),
     ("busstation", Kind::BusStation),
@@ -174,6 +180,9 @@ const KINDS: [(&str, Kind); 29] = [
     ("fair", Kind::Fair),
     ("coursing", Kind::Coursing),
     ("horses", Kind::Horses),
+    ("harbour", Kind::Harbour),
+    ("rail", Kind::Rail),
+    ("station", Kind::Station),
     ("farm", Kind::Farm),
     ("green", Kind::Green),
     ("camp", Kind::Camp),
@@ -237,6 +246,13 @@ pub struct Plan {
     ns: Vec<Option<Road>>,
     ew: Vec<Option<Road>>,
     pub roads: Vec<NamedRoad>,
+    /// Street names (`streets.txt`): an index into `streets` per segment, laid out as `ns` and `ew`.
+    ns_name: Vec<u16>,
+    ew_name: Vec<u16>,
+    pub streets: Vec<String>,
+    /// Blocks of cells with no road between them (`merge` lines of `roads.txt`), as
+    /// (ci0, cj0, ci1, cj1, name).
+    pub holdings: Vec<(i32, i32, i32, i32, String)>,
 }
 
 /// A line of `roads.txt`.
@@ -263,7 +279,7 @@ fn data_lines(text: &str) -> impl Iterator<Item = &str> {
 
 impl Plan {
     /// Parses the four plan files. Errors say which file and line is wrong.
-    pub fn parse(landuse: &str, areas: &str, height: &str, landmarks: &str, roads: &str) -> Result<Plan, String> {
+    pub fn parse(landuse: &str, areas: &str, height: &str, landmarks: &str, roads: &str, streets: &str) -> Result<Plan, String> {
         let n = (W * H) as usize;
         // land use: H rows of W characters
         let rows: Vec<&str> = data_lines(landuse).filter(|l| !l.is_empty()).collect();
@@ -383,6 +399,8 @@ impl Plan {
                     Kind::Amusements => u == Use::Front,
                     Kind::Power | Kind::GasWorks => u == Use::Works,
                     Kind::Viaduct => u.is_country(),
+                    Kind::Rail | Kind::Station => u.is_country() && u != Use::Beck,
+                    Kind::Harbour => u == Use::Beck,
                     Kind::Mast | Kind::Trig | Kind::EngineHouse => u == Use::Moor,
                     Kind::Fair | Kind::Coursing | Kind::Horses => u == Use::Pasture,
                     _ => !u.is_country() && !matches!(u, Use::Proc | Use::Sands | Use::Front),
@@ -397,6 +415,7 @@ impl Plan {
         // roads: class ns|ew at from to name
         let (mut ns, mut ew) = (vec![None; ((W + 1) * H) as usize], vec![None; (W * (H + 1)) as usize]);
         let mut named = vec![];
+        let mut holdings = vec![];
         for (ln, l) in roads.lines().enumerate() {
             let l = l.trim();
             if l.is_empty() || l.starts_with('#') {
@@ -404,12 +423,38 @@ impl Plan {
             }
             let err = |what: &str| format!("roads.txt line {}: {}", ln + 1, what);
             let mut it = l.split_whitespace();
-            let class = match it.next().unwrap() {
+            let word = it.next().unwrap();
+            if word == "merge" {
+                // merge ci0 cj0 ci1 cj1 [Name]: no road between the cells of the rectangle
+                let mut num = || -> Result<i32, String> { it.next().ok_or_else(|| err("four numbers: ci0 cj0 ci1 cj1"))?.parse().map_err(|_| err("bad number")) };
+                let (a, b, c, d) = (num()?, num()?, num()?, num()?);
+                if a > c || b > d || idx(a, b).is_none() || idx(c, d).is_none() {
+                    return Err(err("a merge is ci0 cj0 ci1 cj1 with ci0 <= ci1 and cj0 <= cj1, inside the plan"));
+                }
+                for cj in b..=d {
+                    for ci in a + 1..=c {
+                        ns[((cj - J0) * (W + 1) + (ci - I0)) as usize] = Some(Road::None);
+                    }
+                }
+                for cj in b + 1..=d {
+                    for ci in a..=c {
+                        ew[((cj - J0) * W + (ci - I0)) as usize] = Some(Road::None);
+                    }
+                }
+                holdings.push((a, b, c, d, it.collect::<Vec<_>>().join(" ")));
+                continue;
+            }
+            let class = match word {
+                // `road`: a road of whatever class its surroundings give it, kept and named
+                "road" => Road::Aroad,
                 "main" => Road::Main,
                 "street" => Road::Street,
                 "estate" => Road::Estate,
                 "terrace" => Road::Terrace,
                 "lane" => Road::Lane,
+                "track" => Road::Track,
+                "path" => Road::Path,
+                "none" => Road::None,
                 k => return Err(err(&format!("unknown class '{}'", k))),
             };
             let dir = it.next().ok_or_else(|| err("ns or ew?"))?;
@@ -425,17 +470,55 @@ impl Plan {
                 return Err(err("from must be less than to"));
             }
             for k in from..to {
+                let set = (word != "road").then_some(class);
                 if north_south {
                     if at >= I0 && at <= I0 + W && k >= J0 && k < J0 + H {
-                        ns[((k - J0) * (W + 1) + (at - I0)) as usize] = Some(class);
+                        ns[((k - J0) * (W + 1) + (at - I0)) as usize] = set;
                     }
                 } else if at >= J0 && at <= J0 + H && k >= I0 && k < I0 + W {
-                    ew[((at - J0) * W + (k - I0)) as usize] = Some(class);
+                    ew[((at - J0) * W + (k - I0)) as usize] = set;
                 }
             }
-            named.push(NamedRoad { class, ns: north_south, at, from, to, name });
+            if !name.is_empty() && word != "road" {
+                named.push(NamedRoad { class, ns: north_south, at, from, to, name });
+            }
         }
-        Ok(Plan { land, district, height: hts, area, names: keys.into_iter().map(|k| k.1).collect(), landmarks: lms, lm_at, ns, ew, roads: named })
+        // streets: ns|ew line from to Name; later lines override earlier ones
+        let (mut ns_name, mut ew_name) = (vec![NONE; ns.len()], vec![NONE; ew.len()]);
+        let mut street_names: Vec<String> = vec![];
+        for (ln, l) in streets.lines().enumerate() {
+            let l = l.trim();
+            if l.is_empty() || l.starts_with('#') {
+                continue;
+            }
+            let err = |what: &str| format!("streets.txt line {}: {}", ln + 1, what);
+            let mut it = l.split_whitespace();
+            let north_south = match it.next().unwrap() {
+                "ns" => true,
+                "ew" => false,
+                _ => return Err(err("a line starts ns or ew")),
+            };
+            let mut num = || -> Result<i32, String> { it.next().ok_or_else(|| err("three numbers: the road line, from, to"))?.parse().map_err(|_| err("bad number")) };
+            let (at, from, to) = (num()?, num()?, num()?);
+            let name = it.collect::<Vec<_>>().join(" ");
+            if name.is_empty() || from >= to {
+                return Err(err("want: ns|ew line from to Name, with from less than to"));
+            }
+            let k = street_names.iter().position(|n| *n == name).unwrap_or_else(|| {
+                street_names.push(name.clone());
+                street_names.len() - 1
+            }) as u16;
+            for q in from..to {
+                if north_south {
+                    if at >= I0 && at <= I0 + W && q >= J0 && q < J0 + H {
+                        ns_name[((q - J0) * (W + 1) + (at - I0)) as usize] = k;
+                    }
+                } else if at >= J0 && at <= J0 + H && q >= I0 && q < I0 + W {
+                    ew_name[((at - J0) * W + (q - I0)) as usize] = k;
+                }
+            }
+        }
+        Ok(Plan { land, district, height: hts, area, names: keys.into_iter().map(|k| k.1).collect(), landmarks: lms, lm_at, ns, ew, roads: named, ns_name, ew_name, streets: street_names, holdings })
     }
 
     /// Land use of a cell; `None` outside the plan and where it says `?`.
@@ -461,6 +544,14 @@ impl Plan {
     }
     pub fn road_ew(&self, i: i32, j: i32) -> Option<Road> {
         (j >= J0 && j <= J0 + H && i >= I0 && i < I0 + W).then(|| self.ew[((j - J0) * W + (i - I0)) as usize]).flatten()
+    }
+
+    /// The name of the street on a segment (`road_ns` / `road_ew` numbering), if the plan names it.
+    pub fn street_ns(&self, i: i32, j: i32) -> Option<&str> {
+        (i >= I0 && i <= I0 + W && j >= J0 && j < J0 + H).then(|| self.ns_name[((j - J0) * (W + 1) + (i - I0)) as usize]).and_then(|k| self.streets.get(k as usize)).map(|s| s.as_str())
+    }
+    pub fn street_ew(&self, i: i32, j: i32) -> Option<&str> {
+        (j >= J0 && j <= J0 + H && i >= I0 && i < I0 + W).then(|| self.ew_name[((j - J0) * W + (i - I0)) as usize]).and_then(|k| self.streets.get(k as usize)).map(|s| s.as_str())
     }
 
     fn h_at(&self, c: i32, r: i32) -> f32 {
@@ -498,7 +589,7 @@ impl Plan {
 pub fn plan() -> &'static Plan {
     static P: OnceLock<Plan> = OnceLock::new();
     P.get_or_init(|| {
-        Plan::parse(include_str!("../map/landuse.txt"), include_str!("../map/areas.txt"), include_str!("../map/height.txt"), include_str!("../map/landmarks.txt"), include_str!("../map/roads.txt")).unwrap_or_else(|e| panic!("the map plan in core/map does not load: {e}"))
+        Plan::parse(include_str!("../map/landuse.txt"), include_str!("../map/areas.txt"), include_str!("../map/height.txt"), include_str!("../map/landmarks.txt"), include_str!("../map/roads.txt"), include_str!("../map/streets.txt")).unwrap_or_else(|e| panic!("the map plan in core/map does not load: {e}"))
     })
 }
 
@@ -551,15 +642,15 @@ mod tests {
 
     #[test]
     fn bad_plans_are_refused_with_the_line() {
-        let ok = (include_str!("../map/landuse.txt"), include_str!("../map/areas.txt"), include_str!("../map/height.txt"), include_str!("../map/landmarks.txt"), include_str!("../map/roads.txt"));
-        assert!(Plan::parse(ok.0, ok.1, ok.2, ok.3, ok.4).is_ok());
-        let e = Plan::parse(&ok.0.replacen("SSSS", "SXSS", 1), ok.1, ok.2, ok.3, ok.4).err().unwrap();
+        let ok = (include_str!("../map/landuse.txt"), include_str!("../map/areas.txt"), include_str!("../map/height.txt"), include_str!("../map/landmarks.txt"), include_str!("../map/roads.txt"), include_str!("../map/streets.txt"));
+        assert!(Plan::parse(ok.0, ok.1, ok.2, ok.3, ok.4, ok.5).is_ok());
+        let e = Plan::parse(&ok.0.replacen("SSSS", "SXSS", 1), ok.1, ok.2, ok.3, ok.4, ok.5).err().unwrap();
         assert!(e.contains("landuse.txt row") && e.contains("'X'"), "{e}");
-        let e = Plan::parse(ok.0, ok.1, ok.2, "church 99 99 N Nowhere", ok.4).err().unwrap();
+        let e = Plan::parse(ok.0, ok.1, ok.2, "church 99 99 N Nowhere", ok.4, ok.5).err().unwrap();
         assert!(e.contains("outside the plan"), "{e}");
-        let e = Plan::parse(ok.0, ok.1, ok.2, "mast 2 3 N On A House", ok.4).err().unwrap();
+        let e = Plan::parse(ok.0, ok.1, ok.2, "mast 2 3 N On A House", ok.4, ok.5).err().unwrap();
         assert!(e.contains("cannot stand"), "{e}");
-        let e = Plan::parse(ok.0, ok.1, ok.2, ok.3, "motorway ns 0 0 4 M1").err().unwrap();
+        let e = Plan::parse(ok.0, ok.1, ok.2, ok.3, "motorway ns 0 0 4 M1", ok.5).err().unwrap();
         assert!(e.contains("unknown class"), "{e}");
     }
 

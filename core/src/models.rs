@@ -14,6 +14,8 @@ fn rx(a: f32) -> Matrix4<f32> {
 // The joints of the Blender-built figures (assets/player.py, assets/person_kit.py): every part's
 // pivot is one of these, so one set of poses drives them all.
 pub const HIP_Y: f32 = 0.82;
+/// Each hip joint is this far to its side of the middle.
+pub const HIP_X: f32 = 0.1;
 pub const KNEE: f32 = 0.42;
 /// Knee to the underside of the sole.
 pub const FOOT: f32 = 0.40;
@@ -22,6 +24,28 @@ pub const SHOULDER_X: f32 = 0.196;
 pub const ELBOW: f32 = 0.31;
 /// Elbow to the middle of the palm, where a pistol grip sits.
 pub const HAND: f32 = 0.335;
+
+/// Where the head turns on the neck (x, y, z), in the shipped figures.
+pub const NECK: (f32, f32, f32) = (0.0, 1.545, -0.012);
+
+/// The joints as a skinned figure's file names them (`meshgen::Bone`, kind 0): the bone of each
+/// part the game poses and where it turns in the rest pose (standing, arms down; +x is the
+/// figure's left). `render::build_human` hangs the parts at these, so a file must agree.
+pub fn rest_joints() -> [(&'static str, [f32; 3]); 11] {
+    [
+        ("body", [0.0, 0.0, 0.0]),
+        ("head", [NECK.0, NECK.1, NECK.2]),
+        ("thigh_l", [HIP_X, HIP_Y, 0.0]),
+        ("thigh_r", [-HIP_X, HIP_Y, 0.0]),
+        ("shin_l", [HIP_X, HIP_Y - KNEE, 0.0]),
+        ("shin_r", [-HIP_X, HIP_Y - KNEE, 0.0]),
+        ("upper_l", [SHOULDER_X, SHOULDER_Y, 0.0]),
+        ("upper_r", [-SHOULDER_X, SHOULDER_Y, 0.0]),
+        ("fore_l", [SHOULDER_X, SHOULDER_Y - ELBOW, 0.0]),
+        ("fore_r", [-SHOULDER_X, SHOULDER_Y - ELBOW, 0.0]),
+        ("hand_r", [-SHOULDER_X, SHOULDER_Y - ELBOW - HAND, 0.0]),
+    ]
+}
 
 /// How many weapons have a shape: `sim::WEAPONS` order (pistol, SMG, shotgun, launcher).
 pub const WEAPON_SHAPES: usize = 4;

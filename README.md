@@ -14,8 +14,15 @@ The middle of the map is a designed place, about 3 km square: Skelby, with its F
 and pier, terraces climbing Staithe Bank to the High Street, market place, church and bus station,
 Skel Beck and the works, scrapyard and football ground on the flat beyond it, council estates and
 tower blocks on the edges, and farms, woods, a viaduct and two moors round it. It is stored as
-text files in `core/map/` (land use, heights, named areas, landmarks, road classes; the format is
-in `core/MAP.md`) and compiled in: edit a file, rebuild, and the map changes. `M` shows the map.
+text files in `core/map/` (land use, heights, named areas, landmarks, road classes and the roads
+that are left out, street names; the format is in `core/MAP.md`) and compiled in: edit a file,
+rebuild, and the map changes. `M` shows the map. Skel Beck winds down to the Coble Landing and
+out across the sands; a branch line comes over the viaduct to a small station; fields, woods and
+moor run across the roads the plan leaves out, and every street, lane and path has a name, on a
+plate at its corner, on the fingerposts and under the district on the screen. The places have
+their people: traders and browsers at the market, queues at the bus station and the stops, a
+crowd at Beck Lane on an afternoon, dealers at the fair, drinkers outside the pubs of an evening,
+anglers on the pier; and a green minibus, the 12 Circular, goes round the main roads.
 Beyond the plan the land is endless and procedural, as the whole map used to be: every 80 m block
 is derived from its coordinates, the same every time, and the two are blended over the plan's
 outer blocks. Land too far off to be loaded is drawn at low detail from the same plan and rules.
@@ -25,7 +32,10 @@ with normal maps, complete house and shop fronts with sign-writing, the sky. Wha
 is modelled in Blender by the scripts in `assets/` and shipped as baked meshes and atlases: the cars
 (supermini, city hatch, saloon, hot hatch, 4x4, panel van, panda car, police van: wheels that roll
 and steer, doors that open, an interior you can see the driver in), ten townspeople, two bobbies and
-an armed officer, the street furniture and the things the jobs are about. Traffic drives on the left.
+an armed officer, the street furniture and the things the jobs are about. The player and the people
+are skinned: each is one mesh weighted to the joints the animation already drives (`assets/MAPS.md`,
+"Skinned characters"), so knees, hips, elbows, shoulders and necks bend as one body in both clients.
+Traffic drives on the left.
 
 ## Play
 
@@ -75,7 +85,9 @@ kept in the browser (localStorage); "Reset saved progress" on the title screen w
 | Browser | anything with WebGL2 | needs WebGPU: Chrome/Edge 113+, Safari 26+, Firefox 141+ (Windows; other platforms behind a flag). Without `navigator.gpu` the page falls back to the WebGL client |
 | Assets | compiled into the wasm (73 MB; colour atlases and meshes only) | colour atlases (32 MB) from `assets/`, normal and roughness/metallic maps (15 MB) and zlib-compressed meshes (9 MB) from `assets-webgpu/`, downloaded behind a progress bar on the title screen and cached by the browser, procedural textures generated behind the same bar; the wasm is 28 MB (7 MB gzipped) |
 | Cars and people | the same models, colour only; window glass is the painted pane, no lamps at night, no light column on job markers | the models' normal, roughness and metallic maps (cloth, leather, brass, iron, coat and chrome answer the light differently), lacquered paint with metallic flake on the silver, see-through glass that mirrors the sky with the driver visible behind it, head and tail lamps after dark, a column of light over job destinations |
-| Light | one fixed morning sun, painted sky | physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, ground mist, cascaded shadows, bloom, TAA, SSAO, windows and lamps that come up at dusk |
+| Light | one fixed morning sun, painted sky | physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, haze and morning fog on the low ground, cascaded shadows, bloom, TAA, SSAO; after dark street lamps, shop fronts, headlamps, tail lamps and police lights light the street |
+| Weather and green things | dry; trees at one level of detail | wet roads with puddles that mirror the scene (`gfx wet`), rain (`gfx rain`), trees at three levels of detail that move in the wind, hedges with sprays, grass tufts and flowers near the camera |
+| Quality | - | `?quality=low` drops reflections, puddles, wind, grass tufts, light shadows and most lights (see `harness/README.md`) |
 
 Both run the same simulation, animation, HUD, audio, input and saved progress: the page
 (`executor-wasm/index.html`, `main.js`, `styles.css`) is shared and only chooses which wasm to load.
@@ -92,13 +104,14 @@ file (`webgpu/src/mirror.rs`).
 ## Layout
 
 - `core/` - `chore_core`, everything that is not drawing (no engine types):
-  - `plan.rs`, `map/*.txt`, `MAP.md` - the designed heartland as editable text, and its reader
+  - `plan.rs`, `map/*.txt`, `MAP.md` - the designed heartland as editable text, and its reader (`tools/townplan.py` drafts the closed roads and the street names)
+  - `crowd.rs` - the people at places and what they do there; `bus.rs` - the town bus and its route
   - `world.rs` - the map: districts, heights, road classes (plan first, procedural outside it), cell bookkeeping, collision queries
-  - `town.rs` - builds each cell: houses, flats, shops, works, parks, seafront, roads by class; `town/places.rs` the plan's landmarks; `town/far.rs` the low-detail stand-ins for distant cells
+  - `town.rs` - builds each cell: houses, flats, shops, works, parks, seafront, roads by class; `town/places.rs` the plan's landmarks; `town/water.rs` the beck and the Coble Landing; `town/rail.rs` the branch line; `town/lanes.rs` boundaries and what fills a closed street; `town/signs.rs` name plates, fingerposts and signs; `town/far.rs` the low-detail stand-ins for distant cells
   - `tex.rs` - procedural textures: tiling surfaces, facade atlases, sign lettering, sky
   - `meshgen.rs` - mesh building, the HWM model loader and the list of shipped models (cars, people, props), the palette; `models.rs` - the skeleton the characters share and the weapons
   - `sim.rs` - the simulation (vehicles, people, police heat, weapons, props) and its tests
-  - `jobs.rs` - the work: job framework and nine job types, boards, reputation, owned vehicles, saved progress
+  - `jobs.rs` - the work: job framework and twelve job types (three tied to places: market day, match day, to the fair), boards, reputation, owned vehicles, saved progress
   - `animals.rs` - horses on greens and in fields, the coursing; `ragdoll.rs` - Verlet ragdoll
   - `gfx.rs` - the description of what must be drawn: a scene of nodes with meshes and material ids
   - `render.rs`, `beasts.rs` - pose that scene from the simulation every frame (all animation)
@@ -106,7 +119,7 @@ file (`webgpu/src/mirror.rs`).
 - `game/` - the Fyrox client (`lib.rs` plugin, `backend.rs` materials and scene mirror); `game/assets/` - shipped models and atlases
 - `executor-wasm/` - Fyrox browser entry point, and the page both clients share: HUD, minimap, synthesized audio (`main.js`)
 - `executor/` - desktop executor (`cargo run -p executor --release`; no HUD or audio there)
-- `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `assets.rs`)
+- `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `lights.rs`, `surfaces.rs`, `ground.wesl`, `leaf.wesl`, `grass.rs`, `rain.rs`, `assets.rs`)
 - `tools/maps/` - makes `game/assets-webgpu/` from the delivered assets (run it after a Blender bake)
 - `harness/` - the play-test harness (`README.md` there), scenarios and the backlog (`TASKS.md`)
 

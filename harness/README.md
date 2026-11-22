@@ -33,7 +33,18 @@ Two things exist only on the WebGPU client: `time <0-24>` changes the light (the
 its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
 Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
-slate at morning, noon and dusk.
+slate at morning, noon and dusk. For the light, weather and vegetation: `night` (an estate
+street, the High Street, the Front and the pier at 22:00, police lights), `headlamps` (a car on
+a dark lane), `wet` (the High Street after rain at dusk, at night with rain falling, and dry,
+damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and dusk) and `veg`
+(Hagg Wood, a hedgerow lane and the grass of The Green at boot height, with bursts for the wind).
+
+The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
+default); `--quality low` runs a scenario with it. Low turns off: reflections of the scene in wet
+ground and car paint (wet roads only darken and gloss), puddles, wind in trees, hedges and
+grass, grass tufts and flowers, headlamp shadows and contact shadows, and all but the nearest 21
+of the lights after dark (high: 86). `--uncapped` lifts the browser's 60 frames a second so that
+a run shows what frames cost (`fps` in the report is then the real rate).
 
 `node load.mjs [--client webgpu|webgl] [--runs 3] [--pkg <folder>]` measures start-up: megabytes
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
@@ -112,8 +123,8 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `aerial <height> [back] [bearing]` | high camera over the player looking down at them: `height` m above the ground, `back` m behind (default 0.6 x height), looking along compass `bearing` (0 north, 90 east, the sea). Cells load round the player, so `tp` first. `aerial off` |
 | `place <name>` | stand on the pavement in front of a landmark of the plan, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
 | `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
-| `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). WebGPU client only: sun, sky, mist, exposure, lit windows and street lamps follow it; sunset is about 20.5 |
-| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac) |
+| `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). On both clients it decides who is about at the places (`core/src/crowd.rs`: morning 5-11, day 11-17, evening 17-22, night); on the WebGPU client the sun, sky, mist, exposure, lit windows and street lamps follow it too; sunset is about 20.5 |
+| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac); weather: `wet` (0 dry .. 1 just rained on: darker, glossier ground with puddles; default 0.3), `puddles`, `rain` (0-1: streaks in the air, rings on the puddles), `ssr` (0 = wet ground and paint mirror the sky only), `ssr_steps`, `ssr_thick`, `ssr_reach`; air: `mist` (haze per km), `mist_h`, `mist_dawn`, `fog` (morning fog on the low ground, per km), `fog_h`; after dark: `lights` (0 = lamps glow but light nothing), `light_n` (multiple of the light budget), `lamp_lm`, `spill_lm`, `head_lm`, `tail_lm`, `blue_lm`, `head_shadow`, `contact`, `moon`, `ambient_night`; vegetation: `wind` (0 still, 1 a breeze), `leaf_glow`, `grass` (0 = no tufts) |
 | `lineup` | park one of every vehicle and a row of characters (the ten townspeople, two bobbies, an armed officer) beside the player |
 | `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
 | `burn` | burn out the nearest vehicle that nobody is in (a wreck) |
@@ -130,7 +141,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `heat <1-5>` | raise the police heat level |
 | `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
 | `hp <n>`, `cash <n>`, `weapon <0-3>` | set player values |
-| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry`. The seed picks the destinations |
+| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
 | `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
 | `job cancel` | drop the current job |
 | `job board [camp]` | stand at the nearest work board (or the wagon's) |
@@ -144,9 +155,9 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 ## Snapshot fields
 
 `t fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
-humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place` (`nodes` =
+humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`nodes` =
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
-landmark the player is at, `""` if none) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
+landmark the player is at, `""` if none; `street` the named street, lane or path he is on or beside, from `core/map/streets.txt`; `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
 
 Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
 (`owned` is a bit mask: 1 hot hatch, 2 van, 4 4x4; `upgrades`: 1 springs, 2 tune), `at_board` and
@@ -156,6 +167,9 @@ Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_
 (nearest target still to do), `job_left` (targets left in the stage), `job_timer` (-1 = no clock),
 `job_cond` (load / patience / stock / bodywork, -1 = none), `job_items`, `job_blocked` (police about:
 cannot hand over), `job_lent` (van on hire), `job_in_car` (sat in the job's vehicle), `job_place`.
+
+The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about) and
+`bus_wait` (seconds it has stood at the stop it is at, 0 when moving).
 
 Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
 and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
@@ -222,6 +236,22 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   `embed-models` and `embed-textures`, `meshgen::embedded_png`); the WebGPU client downloads
   `assets/<name>.png`, the cars' `.json`, and `assets-webgpu/<name>.hwm.z`, `_n.png`, `_r.png` at start-up (`webgpu/src/lib.rs`, `load_step`),
   so a new file must be in the `shipped!` list to be fetched.
+- Characters are either eleven rigid parts ("HWM2") or one skinned mesh ("HWM3": a mesh `skin`
+  whose vertices each follow up to four bones, and a list of bones; the format is written out at
+  `meshgen::parse_hwm_file`). The game tells them apart per file, so the two kinds can be mixed.
+  For a skinned one `render::build_human` makes the same part nodes as ever, without meshes, and
+  they are the bones (`body head thigh_l/r shin_l/r upper_l/r fore_l/r hand_r`, at the joints of
+  `models::rest_joints`); the file's helper bones (`hip_*`, `knee_*`, `shoulder_*`, `elbow_*`,
+  `neck`) are placed after every pose halfway between the two parts they join (`pose_helpers`).
+  Both clients skin on the graphics card: `gfx::Scene::skinned` is the node, Bevy's `SkinnedMesh`
+  and Fyrox's surface bones draw it. Scenario `joints` is for looking at every joint bent; the
+  tests `shipped_skinned_characters_fit_the_games_skeleton` and
+  `every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose` check a new file.
+- `remote.sh` sends this checkout's `game/assets-webgpu/` to the build machine and does not bring
+  it back, so after a bake make the WebGPU files there and fetch them before a WebGPU run:
+
+      CAG_SLOT=<yours> harness/remote.sh sh 'cargo run --release --manifest-path tools/maps/Cargo.toml'
+      rsync -az -e "ssh -p 2323 -o BatchMode=yes" ws@192.168.1.120:eggbox/cag-work/<yours>/game/assets-webgpu/ game/assets-webgpu/
 - How a client shades them is the material id on each surface (`gfx::Mat`): `Tex` (the atlas),
   `Tint` (atlas times a colour: car paint, bins), `Glass` (see-through on WebGPU, the painted pane
   on WebGL), `Burnt` (wrecks), `CarLamp` (head and tail lamps after dark), `Beam` (the light column
@@ -233,7 +263,12 @@ The land has height: use `ground_y(x, z)` in code; `tp` and `photo` already foll
 `cargo test -p chore_core --release map_overview -- --ignored --nocapture` prints the map, every
 landmark with its coordinates, and the named roads. `core/MAP.md` describes the plan files.
 
-Roads are a grid every 80 m at x, z = -240 + 80n. Block centres are at -200 + 80n. The sea is east
+Roads are a grid every 80 m at x, z = -240 + 80n, but not every stretch of it is a road any
+more: `core/map/roads.txt` leaves many out (fields, woods, greens and yards run across), and
+makes others farm tracks or footpaths that no traffic uses. `map big` shows which; a scenario
+that drives by key should use a road the plan keeps (the main roads, Garth Road, Carr Lane /
+Whinney Garth Road along z = 0, Rigg Road along x = -1840, Blea Rigg Road along z = 720).
+Block centres are at -200 + 80n. The sea is east
 (x > 262). The designed heartland is x -2800..240, z -1680..1360; beyond it the land is procedural.
 The player starts at (-70.4, 14.5) on Garth Road beside a parked hot hatch at (-73.2, 16). The Green,
 with the wagon and horse, is the block centred (-40, -40). Horses: the player's cob (-52.5, -51.5)
@@ -247,7 +282,7 @@ Field (-280, 440); coursing on Hare Ings (-1000, 200) (`goto loose`, `goto cours
 | Skelby Post Office | -520, -600 | | Skelby Power Station | -40, -1080 |
 | St Hilda's Church | -440, -680 | | Beckfoot Gas Works | -520, -1160 |
 | Skelby Bus Station | -680, -520 | | Beck Lane Ground (football) | -760, -1000 |
-| The Wagon and Horses | -600, -520 | | Skel Beck | z = -920, x -2640..80 |
+| The Wagon and Horses | -600, -520 | | Skel Beck | winds about z = -920, x -2640..160 |
 | High Street | z = -560, x -880..-320 | | Skelby Viaduct | x = -1320, z -1120..-720 |
 | Staithe Bank terraces | -120, -600 | | Raven Howe Mast (Skelby Moor) | -1880, -1320 |
 | Staithe Fisheries (chippy) | -40, -440 | | Howe Top (trig point) | -1560, -1240 |
@@ -256,6 +291,9 @@ Field (-280, 440); coursing on Hare Ings (-1000, 200) (`goto loose`, `goto cours
 | Whinney Garth Shops | -200, 40 | | The Heights (tower blocks) | -960, -640 |
 | Pigeon Bank Allotments | -120, 360 | | Howe Bank Estate and Parade | -760, -1240 |
 | Howe Hill Cemetery | -440, 360 | | Fair Field (horse fair) | -280, 440 |
+| Coble Landing (the beck's mouth) | 120, -920; outfall on the sands at 196..262 | | Skelby Station and the level crossing | -1320, -520; crossing at -1320, -560 |
+| Staithe Steps (path) | z = -640, x -240..80 | | Church Street | z = -640, x -720..-240 |
+| Beck Lane / Beckside | z = -960 / -880, x -880..160 | | bus route 12 Circular | High Street, Staithe Bank, Coast Road, Beck Lane, Langrigg Road |
 | The Drovers Arms | -600, -120 | | farms | Nab (-120, 600), Ings (-680, 680), Low Carr (-1640, -520) ... |
 
 In a plain `tp x z heading` shot the follow camera may not end up looking along the heading;
@@ -266,11 +304,12 @@ In a plain `tp x z heading` shot the follow camera may not end up looking along 
 Shared by both clients (`core/src/`):
 
 - `models.rs` - the joints every character shares, the four weapon shapes (`weapon_geo`), the windbreak
-- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `pose_human`: walk/aim/sit animation, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
+- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
 - `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
 - `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
-- `plan.rs` + `core/map/*.txt` (`core/MAP.md`) - the designed heartland: land use, heights, named areas, landmarks, road classes
-- `town.rs` - buildings, gardens, street furniture, road classes and markings per cell; `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/far.rs` - each cell's low-detail stand-in for the distant map
+- `plan.rs` + `core/map/*.txt` (`core/MAP.md`) - the designed heartland: land use, heights, named areas, landmarks, road classes and the roads left out, street names (`tools/townplan.py` drafts the last two)
+- `crowd.rs` - people at places: who stands, browses, queues, sits or kicks a ball where, by the part of the day (`place_spots`), and how they behave (`Sim::stay_update`); `bus.rs` - the 12 Circular
+- `town.rs` - buildings, gardens, street furniture, road classes and markings per cell; `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/water.rs` - the beck, the Coble Landing and the outfall; `town/rail.rs` - the branch line, level crossing and station; `town/lanes.rs` - boundaries on any line, the fields of a merged holding, what fills a closed street; `town/signs.rs` - name plates, fingerposts, town signs, bus stop flags; `town/far.rs` - each cell's low-detail stand-in for the distant map; `town/dress.rs` - where light comes from after dark (`Parts::lights`), trees at three levels of detail, hedge sprays
 - `tex.rs` - procedural textures and facade atlases
 - `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
@@ -279,5 +318,5 @@ Shared by both clients (`core/src/`):
 Per client:
 
 - `game/src/lib.rs`, `backend.rs` - Fyrox plugin: camera, the one sun, materials, scene mirror
-- `webgpu/src/lib.rs` (boot, loading, frame), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, time of day, post-processing), `assets.rs`
+- `webgpu/src/lib.rs` (boot, loading, frame, the quality setting), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, haze and fog, time of day, post-processing, every `gfx` setting), `lights.rs` (street lamps, shop fronts, headlamps as real lights), `surfaces.rs` + `ground.wesl` (wet ground that mirrors the scene) + `leaf.wesl` (foliage in the wind), `grass.rs` (tufts near the camera), `rain.rs`, `paint.wesl`, `assets.rs`
 - `executor-wasm/main.js` - HUD, audio, input, choosing the client, the `window.hwTest` hooks this harness calls

@@ -6,7 +6,7 @@ use chore_core::tex;
 use fyrox::graph::prelude::*;
 use fyrox::{
     asset::untyped::ResourceKind,
-    core::{algebra::Vector3, color::Color, math::TriangleDefinition, pool::Handle, uuid::Uuid},
+    core::{algebra::{Matrix4, Vector3}, color::Color, math::TriangleDefinition, pool::Handle, uuid::Uuid},
     material::{Material, MaterialResource},
     resource::texture::{
         TextureImportOptions, TextureKind, TextureMagnificationFilter, TextureMinificationFilter, TexturePixelKind, TextureResource,
@@ -17,7 +17,7 @@ use fyrox::{
         mesh::{
             buffer::{TriangleBuffer, VertexBuffer},
             surface::{SurfaceBuilder, SurfaceData, SurfaceResource},
-            vertex::StaticVertex,
+            vertex::{AnimatedVertex, StaticVertex},
             MeshBuilder,
         },
         node::Node,
@@ -205,9 +205,16 @@ impl Backend {
         if let Some((_, s)) = self.meshes.get(&m.id) {
             return s.clone();
         }
-        let v: Vec<StaticVertex> = m.v.iter().map(|v| StaticVertex { position: v.position, tex_coord: v.tex_coord, normal: v.normal, tangent: v.tangent }).collect();
         let t: Vec<TriangleDefinition> = m.t.iter().map(|t| TriangleDefinition(t.0)).collect();
-        let data = SurfaceData::new(VertexBuffer::new(v.len(), v).unwrap(), TriangleBuffer::new(t));
+        let buffer = if m.w.is_empty() {
+            let v: Vec<StaticVertex> = m.v.iter().map(|v| StaticVertex { position: v.position, tex_coord: v.tex_coord, normal: v.normal, tangent: v.tangent }).collect();
+            VertexBuffer::new(v.len(), v).unwrap()
+        } else {
+            // a skinned mesh: each vertex names up to four of its surface's bones
+            let v: Vec<AnimatedVertex> = m.v.iter().zip(&m.w).map(|(v, w)| AnimatedVertex { position: v.position, tex_coord: v.tex_coord, normal: v.normal, tangent: v.tangent, bone_weights: w.weight.map(|x| x as f32 / 255.0), bone_indices: w.bone }).collect();
+            VertexBuffer::new(v.len(), v).unwrap()
+        };
+        let data = SurfaceData::new(buffer, TriangleBuffer::new(t));
         let s = SurfaceResource::new_ok(Uuid::new_v4(), ResourceKind::Embedded, data);
         self.meshes.insert(m.id, (std::sync::Arc::downgrade(m), s.clone()));
         s
@@ -233,13 +240,24 @@ impl Backend {
         for h in &created {
             let Some(n) = core.get(*h) else { continue };
             // (a light column needs blending, which these materials do not do)
+            // A bone of a skinned mesh carries its inverse bind pose (a move by minus its bind
+            // pivot), which Fyrox only lets a node be given as it is built. A skinned surface is
+            // drawn where its bones (their world transforms times those) put each vertex,
+            // whatever its own node's transform; that one only places the rest-pose bounds the
+            // mesh is culled by.
+            let base = match n.bind {
+                Some(p) => BaseBuilder::new().with_inv_bind_pose_transform(Matrix4::new_translation(&-p)),
+                None => BaseBuilder::new(),
+            };
             let node = if n.surfs.iter().all(|s| s.1 == Mat::Beam) {
-                PivotBuilder::new(BaseBuilder::new()).build(&mut scene.graph).to_base()
+                PivotBuilder::new(base).build(&mut scene.graph).to_base()
             } else {
                 let surfs: Vec<_> = n.surfs.iter().filter(|s| s.1 != Mat::Beam).map(|(d, m)| (d.clone(), *m)).collect();
                 let shadows = n.shadows;
-                let s = surfs.into_iter().map(|(d, m)| SurfaceBuilder::new(self.surface(&d)).with_material(self.material(m)).build()).collect();
-                MeshBuilder::new(BaseBuilder::new().with_cast_shadows(shadows)).with_surfaces(s).build(&mut scene.graph).to_base()
+                // (the bones were made before the skinned node, so their handles are known)
+                let bones: Vec<Handle<Node>> = n.skin.as_ref().map_or(vec![], |s| s.bones.iter().map(|b| self.nodes.get(b.0 as usize).copied().unwrap_or(none)).collect());
+                let s = surfs.into_iter().map(|(d, m)| SurfaceBuilder::new(self.surface(&d)).with_material(self.material(m)).with_bones(bones.clone()).build()).collect();
+                MeshBuilder::new(base.with_cast_shadows(shadows)).with_surfaces(s).build(&mut scene.graph).to_base()
             };
             let i = h.0 as usize;
             if self.nodes.len() <= i {

@@ -1,0 +1,163 @@
+//! Light after dark: the core says where the lamps are (`gfx::Scene::lights`: street lamps, lit
+//! shop fronts and windows, headlamps, tail lamps, police roof lights) and this file turns the
+//! nearest of them into real lights.
+//!
+//! The budget. A town has hundreds of lamps in view and a forward renderer pays for every light
+//! that reaches a pixel, so:
+//! - lights are clustered (Bevy's froxel grid) and every one has a short range, so a pixel is
+//!   only ever charged for the two or three lamps whose pools it stands in;
+//! - only the nearest few of each kind are lights at all (`BUDGET`); each fades out towards the
+//!   distance of the first one that did not make the cut, so nothing pops as the camera moves.
+//!   Beyond that a lamp is what it always was: an emissive lantern with bloom round it;
+//! - none of the street lamps casts a shadow (a wide downward cone needs a shadow map each, and
+//!   at night the sun's cascades are the saving that pays for the lights); the nearest pair of
+//!   headlamps does, at high quality, because a beam with people and cars cutting it is the one
+//!   place a shadow is missed.
+//!
+//! Entities are pooled and rewritten every frame; which lamp a pooled light stands for does not
+//! matter, since none of them owns anything.
+use crate::sky::{smooth, Tune};
+use crate::{Feed, Quality};
+use bevy::prelude::*;
+use chore_core::gfx::{Light, LightKind};
+
+/// Per kind: how many become lights at high and low quality, and beyond what distance (metres
+/// from the camera) none do.
+fn budget(kind: LightKind, q: &Quality) -> (usize, f32) {
+    let (high, low, far) = match kind {
+        LightKind::Lamp => (40, 10, 190.0),
+        LightKind::Spill => (28, 6, 80.0),
+        LightKind::Head => (8, 3, 150.0),
+        LightKind::Tail => (6, 0, 60.0),
+        LightKind::Blue => (4, 2, 160.0),
+    };
+    (if q.high { high } else { low }, far)
+}
+
+const KINDS: [LightKind; 5] = [LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Tail, LightKind::Blue];
+
+#[derive(Resource, Default)]
+pub struct Pool {
+    spots: Vec<Entity>,
+    points: Vec<Entity>,
+    /// how many of each were in use last frame, to hide the rest only once
+    used: (usize, usize),
+}
+
+#[derive(Component)]
+pub struct Pooled;
+
+pub fn setup(mut commands: Commands, q: Res<Quality>) {
+    let mut pool = Pool::default();
+    let count = |kinds: &[LightKind]| kinds.iter().map(|k| budget(*k, &q).0).sum::<usize>();
+    for _ in 0..count(&[LightKind::Lamp, LightKind::Spill, LightKind::Head]) {
+        pool.spots.push(commands.spawn((SpotLight { shadow_maps_enabled: false, ..default() }, Transform::default(), Visibility::Hidden, Pooled)).id());
+    }
+    for _ in 0..count(&[LightKind::Tail, LightKind::Blue]) {
+        pool.points.push(commands.spawn((PointLight { shadow_maps_enabled: false, ..default() }, Transform::default(), Visibility::Hidden, Pooled)).id());
+    }
+    commands.insert_resource(pool);
+}
+
+fn color(rgb: u32) -> Color {
+    Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
+}
+
+#[allow(clippy::type_complexity)]
+pub fn apply(
+    feed: Res<Feed>,
+    tune: Res<Tune>,
+    q: Res<Quality>,
+    mut pool: ResMut<Pool>,
+    mut spots: Query<(&mut Transform, &mut SpotLight, &mut Visibility), (With<Pooled>, Without<PointLight>)>,
+    mut points: Query<(&mut Transform, &mut PointLight, &mut Visibility), (With<Pooled>, Without<SpotLight>)>,
+) {
+    // street lamps and shop fronts come on through dusk; car lamps are the core's business
+    let on = smooth(feed.dark, 0.25, 0.7) * tune.lights;
+    let (mut ns, mut np) = (0usize, 0usize);
+    let mut order: Vec<(f32, &Light)> = Vec::new();
+    let mut shadow_given = false;
+    for kind in KINDS {
+        let (n, far) = budget(kind, &q);
+        let n = ((n as f32 * tune.light_n) as usize).min(n * 2);
+        let fixed = matches!(kind, LightKind::Lamp | LightKind::Spill);
+        let (lumens, range) = match kind {
+            LightKind::Lamp => (tune.lamp_lm, 30.0),
+            LightKind::Spill => (tune.spill_lm, 11.0),
+            LightKind::Head => (tune.head_lm, 60.0),
+            LightKind::Tail => (tune.tail_lm, 7.0),
+            LightKind::Blue => (tune.blue_lm, 26.0),
+        };
+        if n == 0 || (fixed && on <= 0.0) || lumens <= 0.0 {
+            continue;
+        }
+        order.clear();
+        for l in feed.lights.iter().filter(|l| l.kind == kind) {
+            let to = crate::mirror::v3(&l.pos) - feed.cam;
+            let d = to.length();
+            // behind the camera and out of reach of anything in view
+            if d > far || to.dot(feed.fwd) < -range {
+                continue;
+            }
+            order.push((d, l));
+        }
+        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // fade to nothing at the distance of the first light left out
+        let limit = order.get(n).map_or(far, |o| o.0).min(far);
+        for (d, l) in order.iter().take(n) {
+            let fade = 1.0 - smooth(*d, limit * 0.7, limit);
+            let k = fade * l.power * if fixed { on } else { tune.lights.min(1.0) };
+            if k <= 0.001 {
+                continue;
+            }
+            let pos = crate::mirror::v3(&l.pos);
+            let dir = crate::mirror::v3(&l.dir);
+            let up = if dir.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
+            match kind {
+                LightKind::Lamp | LightKind::Spill | LightKind::Head => {
+                    let Some(Ok((mut t, mut s, mut v))) = pool.spots.get(ns).map(|e| spots.get_mut(*e)) else { continue };
+                    ns += 1;
+                    *t = Transform::from_translation(pos).looking_to(dir, up);
+                    let (inner, outer) = match kind {
+                        // a lantern throws most of its light down and out along the street
+                        LightKind::Lamp => (0.75, 1.38),
+                        LightKind::Spill => (0.6, 1.45),
+                        _ => (0.2, 0.55),
+                    };
+                    let shadow = kind == LightKind::Head && q.high && tune.head_shadow > 0.5 && !shadow_given;
+                    shadow_given |= shadow;
+                    *s = SpotLight {
+                        color: color(l.color),
+                        intensity: lumens * k,
+                        range,
+                        radius: 0.12,
+                        inner_angle: inner,
+                        outer_angle: outer,
+                        shadow_maps_enabled: shadow,
+                        contact_shadows_enabled: q.high && tune.contact > 0.5 && *d < 40.0 && kind != LightKind::Spill,
+                        ..default()
+                    };
+                    *v = Visibility::Visible;
+                }
+                LightKind::Tail | LightKind::Blue => {
+                    let Some(Ok((mut t, mut p, mut v))) = pool.points.get(np).map(|e| points.get_mut(*e)) else { continue };
+                    np += 1;
+                    *t = Transform::from_translation(pos);
+                    *p = PointLight { color: color(l.color), intensity: lumens * k, range, radius: 0.1, shadow_maps_enabled: false, ..default() };
+                    *v = Visibility::Visible;
+                }
+            }
+        }
+    }
+    for e in pool.spots.iter().take(pool.used.0).skip(ns) {
+        if let Ok((_, _, mut v)) = spots.get_mut(*e) {
+            *v = Visibility::Hidden;
+        }
+    }
+    for e in pool.points.iter().take(pool.used.1).skip(np) {
+        if let Ok((_, _, mut v)) = points.get_mut(*e) {
+            *v = Visibility::Hidden;
+        }
+    }
+    pool.used = (ns, np);
+}

@@ -22,9 +22,17 @@ const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0, ex: 1.0, ez: 0.0 };
 
 mod far;
 mod graph;
+mod lanes;
 mod places;
+mod dress;
+mod rail;
+mod signs;
+mod water;
 pub use far::{far_cell, FarCell};
 pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph};
+pub use lanes::inner_lines;
+pub use signs::{fingerpost_arms, miles, street, town_sign_at};
+pub use water::{beck_trees, outfall_at, stepping_stones};
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).
@@ -120,10 +128,19 @@ impl Gen {
         let n = (self.p.solid.v.len(), self.p.glow.v.len(), self.p.gloss.v.len(), self.p.lamp.v.len());
         let nt: Vec<(usize, usize)> = self.p.tex.iter().map(|t| (t.0, t.1.v.len())).collect();
         let (nc, no) = (self.c.colliders.len(), self.c.obbs.len());
+        let (nl, ntr) = (self.p.lights.len(), [0, 1, 2].map(|k| self.p.trees[k].v.len()));
         f(self);
         self.lift = old;
         if delta == 0.0 {
             return;
+        }
+        for l in &mut self.p.lights[nl..] {
+            l.pos.y += delta;
+        }
+        for k in 0..3 {
+            for v in &mut self.p.trees[k].v[ntr[k]..] {
+                v.position.y += delta;
+            }
         }
         for v in &mut self.p.solid.v[n.0..] {
             v.position.y += delta;
@@ -181,6 +198,7 @@ impl Gen {
         let (t, u0, v0, u1, v1) = slot_uv(slot);
         let (ua, ub) = if flip { (u1, u0) } else { (u0, u1) };
         self.p.tex(t).quad([f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), f.v(b.0, y1, b.1), f.v(a.0, y1, a.1)], [(ua, v1), (ub, v1), (ub, v0), (ua, v0)]);
+        dress::front_light(&mut self.p, slot, f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), y1 - y0);
         self.plinth(f, a, b, y0);
     }
 
@@ -377,7 +395,8 @@ impl Gen {
     /// kind: 0 oak, 1 ash, 2 thorn, 3 pine.
     fn tree_kind(&mut self, x: f32, z: f32, h: f32, kind: usize) {
         let models = crate::meshgen::tree_models();
-        let m = &models[(kind * 2 + self.rng.idx(2)).min(models.len() - 1)];
+        let i = (kind * 2 + self.rng.idx(2)).min(models.len() - 1);
+        let m = &models[i];
         let s = h / m.height;
         let gy = ground_y(x, z) - self.lift;
         let yaw = self.rng.range(0.0, TAU);
@@ -387,7 +406,7 @@ impl Gen {
             return;
         }
         self.trees.push((x, z));
-        self.p.tex(T_TREES).append(&m.geo, &mat);
+        dress::tree_lods(&mut self.p, i, &mat);
         self.c.colliders.push(Collider { min_x: x - 0.3, max_x: x + 0.3, min_z: z - 0.3, max_z: z + 0.3, h: gy + h, los: false });
     }
 
@@ -400,6 +419,7 @@ impl Gen {
         self.p.col(0x5a5f63).prism(&tr(x, 0.0, z), 0.12, 0.07, 8.0, 6, false);
         self.p.col(0x4a4f53).cuboid(v3(x, 8.02, z), v3(0.9, 0.12, 0.3));
         self.p.lamp(0xffb45a).cuboid(v3(x, 7.93, z), v3(0.7, 0.08, 0.24));
+        self.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, 7.8, z), dir: v3(0.0, -1.0, 0.0), color: 0xffa040, power: 1.0 });
         self.c.colliders.push(Collider { min_x: x - 0.18, max_x: x + 0.18, min_z: z - 0.18, max_z: z + 0.18, h: 8.0, los: false });
     }
 
@@ -482,6 +502,9 @@ impl Gen {
             };
             let p = q.map(|p| f.v(p.0, self.gy(f, p.0, p.1) + h - l, p.1));
             self.p.col(cap).quad(p, [(0.0, 0.0); 4]);
+        }
+        if t == T_HEDGE {
+            if along_x { self.hedge_fringe(f, x0, z0, x1, z0, w, h) } else { self.hedge_fringe(f, x0, z0, x0, z1, w, h) }
         }
         if solid {
             let (ax, az, bx, bz) = if along_x { (x0.min(x1), z0 - w, x0.max(x1), z0 + w) } else { (x0 - w, z0.min(z1), x0 + w, z0.max(z1)) };
@@ -1022,25 +1045,36 @@ impl Gen {
                         k += 3.0;
                     }
                 }
-                Road::Terrace | Road::Lane => {}
+                Road::Terrace | Road::Lane | Road::Track | Road::Path | Road::None => {}
             }
             if class == Road::Aroad {
                 for o in [-(hw - 0.25), hw - 0.25] {
                     put(self, white, 40.0, o, 31.0, 0.05);
                 }
             }
-            if class == Road::Lane {
+            if matches!(class, Road::Lane | Road::Track | Road::Path | Road::None) {
                 continue;
             }
-            // give-way lines on the approach lane at each end, set back from the road crossed
+            // give-way lines on the approach lane at each end, set back from the road crossed:
+            // only where three or more roads meet, and not on a main road that carries on
             let side = if ew { 1.0 } else { -1.0 };
             let cross = |n: i32| if ew { road_ns(ci + n, cj - 1).half().max(road_ns(ci + n, cj).half()) } else { road_ew(ci - 1, cj + n).half().max(road_ew(ci, cj + n).half()) };
             let (e0, e1) = (cross(0) + 0.8, 80.0 - cross(1) - 0.8);
+            let gives = |n: i32| {
+                let (ni, nj) = if ew { (ci + n, cj) } else { (ci, cj + n) };
+                let on = if ew { road_ew(ci + 2 * n - 1, cj) } else { road_ns(ci, cj + 2 * n - 1) };
+                neighbors(ni, nj).1 >= 3 && !(matches!(class, Road::Main | Road::Aroad) && matches!(on, Road::Main | Road::Aroad))
+            };
+            let (g0, g1) = (gives(0), gives(1));
             for d in 0..((hw - 0.5) / 0.9) as usize {
                 let o = 0.5 + d as f32 * 0.9;
                 for r in [0.0f32, 0.4] {
-                    put(self, white, e0 + r, side * o, 0.1, 0.3);
-                    put(self, white, e1 - r, -side * o, 0.1, 0.3);
+                    if g0 {
+                        put(self, white, e0 + r, side * o, 0.1, 0.3);
+                    }
+                    if g1 {
+                        put(self, white, e1 - r, -side * o, 0.1, 0.3);
+                    }
                 }
             }
             // double yellows near the junctions
@@ -1109,7 +1143,16 @@ fn frame_town(g: &mut Gen, ci: i32, cj: i32, d: District) {
     g.markings(ci, cj, true);
     let f = F::new(cx, cz, 0);
     let (xw, zn, xe, zs) = (-40.0 + h[0], -40.0 + h[1], 40.0 - h[2], 40.0 - h[3]);
-    let verge = |c: Road| if c == Road::Estate { T_GRASS } else { T_PAVE };
+    // what lies between the pavement and a carriageway narrower than the gap between blocks:
+    // grass beside an estate road, and where the plan has left the road out or made it a path
+    // or a drive, grass in the estates and flags or concrete elsewhere
+    let soft = matches!(d, District::Suburb | District::Downtown) || matches!(cell_kind(ci, cj), CellKind::Park);
+    let verge = |c: Road| match c {
+        Road::Estate => T_GRASS,
+        Road::None | Road::Path | Road::Track if soft => T_GRASS,
+        Road::None if d == District::Industrial => T_CONCRETE,
+        _ => T_PAVE,
+    };
     let kerb = |g: &mut Gen, a: (f32, f32), b: (f32, f32)| g.gwall(&f, T_CONCRETE, a, b, -0.05, PAVE_Y);
     // west and east verges run the whole side; north and south ones fill in between them
     if h[0] < 8.0 {
@@ -1137,8 +1180,21 @@ fn frame_town(g: &mut Gen, ci: i32, cj: i32, d: District) {
     }
     kerb(g, (-32.0, zs), (32.0, zs));
     g.top(&WORLD, T_PAVE, cx - 32.0, cz - 32.0, cx + 32.0, cz + 32.0, PAVE_Y);
-    for a in [-1.0f32, 1.0] {
-        for b in [-1.0f32, 1.0] {
+    // a path through the old town or the centre is a cobbled ginnel, not a strip of tarmac
+    if matches!(d, District::OldTown | District::Midtown) {
+        for (k, c) in r.iter().enumerate() {
+            if *c == Road::Path {
+                let w = c.half();
+                let (x0, z0, x1, z1) = [(-40.0, -40.0, -40.0 + w, 40.0), (-40.0, -40.0, 40.0, -40.0 + w), (40.0 - w, -40.0, 40.0, 40.0), (-40.0, 40.0 - w, 40.0, 40.0)][k];
+                g.top(&f, T_COBBLE, x0, z0, x1, z1, 0.02);
+            }
+        }
+    }
+    lanes::infill(g, ci, cj, d, r);
+    // lamps at the corners, where there is a street to light
+    for (a, b) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+        let (ns, ew) = (r[if a < 0.0 { 0 } else { 2 }], r[if b < 0.0 { 1 } else { 3 }]);
+        if ns.exists() || ew.exists() {
             g.lamp(cx + a * 31.5, cz + b * 31.5);
         }
     }
@@ -1200,15 +1256,36 @@ fn frame_town(g: &mut Gen, ci: i32, cj: i32, d: District) {
 /// land between them: `base` everywhere, to be covered by whatever the field is.
 fn frame_country(g: &mut Gen, ci: i32, cj: i32, base: usize) -> [f32; 4] {
     let (cx, cz) = block_center(ci, cj);
-    let h = sides(ci, cj).map(|c| c.half());
+    let r = sides(ci, cj);
+    // only a road for traffic is tarmac; a track is two ruts and a path a trodden line on the
+    // land, and where the plan has left the road out the land simply runs on
+    let h = r.map(|c| if c.drivable() { c.half() } else { 0.0 });
     let (xw, zn, xe, zs) = (cx - 40.0 + h[0], cz - 40.0 + h[1], cx + 40.0 - h[2], cz + 40.0 - h[3]);
     if plan().land(ci, cj) != Some(Use::Beck) {
         g.top(&WORLD, base, xw, zn, xe, zs, 0.0);
     }
-    g.top(&WORLD, T_TARMAC, cx - 40.0, cz - 40.0, xw, cz + 40.0, 0.0);
-    g.top(&WORLD, T_TARMAC, xe, cz - 40.0, cx + 40.0, cz + 40.0, 0.0);
-    g.top(&WORLD, T_TARMAC, xw, cz - 40.0, xe, zn, 0.0);
-    g.top(&WORLD, T_TARMAC, xw, zs, xe, cz + 40.0, 0.0);
+    if h[0] > 0.0 {
+        g.top(&WORLD, T_TARMAC, cx - 40.0, cz - 40.0, xw, cz + 40.0, 0.0);
+    }
+    if h[2] > 0.0 {
+        g.top(&WORLD, T_TARMAC, xe, cz - 40.0, cx + 40.0, cz + 40.0, 0.0);
+    }
+    if h[1] > 0.0 {
+        g.top(&WORLD, T_TARMAC, xw, cz - 40.0, xe, zn, 0.0);
+    }
+    if h[3] > 0.0 {
+        g.top(&WORLD, T_TARMAC, xw, zs, xe, cz + 40.0, 0.0);
+    }
+    for (k, c) in r.iter().enumerate() {
+        // this cell's half of the track or path: a strip `a`..`b` metres in from the edge
+        let (a, b) = match c {
+            Road::Track => (0.55, 1.35),
+            Road::Path => (0.0, 0.7),
+            _ => continue,
+        };
+        let (x0, z0, x1, z1) = [(cx - 40.0 + a, cz - 40.0, cx - 40.0 + b, cz + 40.0), (cx - 40.0, cz - 40.0 + a, cx + 40.0, cz - 40.0 + b), (cx + 40.0 - b, cz - 40.0, cx + 40.0 - a, cz + 40.0), (cx - 40.0, cz + 40.0 - b, cx + 40.0, cz + 40.0 - a)][k];
+        g.top(&WORLD, T_SAND, x0, z0, x1, z1, 0.045);
+    }
     g.markings(ci, cj, true);
     [xw, zn, xe, zs]
 }
@@ -1379,6 +1456,9 @@ fn industrial(g: &mut Gen, cx: f32, cz: f32) {
     for (a, b) in [((-28.5, -28.5), (28.5, -28.5)), ((28.5, -28.5), (28.5, 28.5)), ((-28.5, 28.5), (-28.5, -28.5)), ((-28.5, 28.5), (-6.0, 28.5)), ((6.0, 28.5), (28.5, 28.5))] {
         g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
     }
+    // the firm's board at the gate (the landmark's name where the works is one)
+    let firm = plan().landmark(g.ci, g.cj).map(|l| l.name.clone()).unwrap_or_else(|| signs::firm_name(g.ci, g.cj).to_string());
+    g.name_board(&F::new(cx, cz, 1), &firm, 15.0, -29.3, 0x23405c, 0xf2efe2);
     match works_kind(g.ci, g.cj) {
         0 => {
             g.shed(&F::new(cx - 24.0, cz - 26.0, 0), 4, 26.0);
@@ -1471,6 +1551,21 @@ fn seafront_block(g: &mut Gen, cx: f32, cz: f32) {
     }
 }
 
+/// The trees on a green: (x, z, height). By hash, so the distant stand-in has the same ones.
+pub fn park_trees(ci: i32, cj: i32) -> Vec<(f32, f32, f32)> {
+    let (cx, cz) = block_center(ci, cj);
+    let home = (ci, cj) == (2, 2);
+    (0..12u32)
+        .filter_map(|k| {
+            let hk = hash(ci, cj, 340 + k);
+            let (x, z) = (cx + (hk % 540) as f32 / 10.0 - 27.0, cz + ((hk >> 10) % 540) as f32 / 10.0 - 27.0);
+            // clear of the paths, the kick-about pitch and the playground (the wagon at home)
+            let clear = (x - cx).abs() >= 3.5 && (z - cz).abs() >= 3.5 && !(x - cx > 2.0 && z - cz > 2.0) && !(x - cx < -2.0 && z - cz < -2.0 && !home) && !(home && x - cx < -8.0 && z - cz < -6.0);
+            clear.then(|| (x, z, 7.0 + (hk >> 20) as f32 % 4.0))
+        })
+        .collect()
+}
+
 fn park(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
     g.top(&WORLD, T_GRASS, cx - 28.5, cz - 28.5, cx + 28.5, cz + 28.5, 0.12);
     g.top(&WORLD, T_PAVE, cx - 30.0, cz - 1.5, cx + 30.0, cz + 1.5, 0.13);
@@ -1483,12 +1578,7 @@ fn park(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
         }
     }
     let home = (ci, cj) == (2, 2);
-    for _ in 0..12 {
-        let (x, z) = (cx + g.rng.range(-27.0, 27.0), cz + g.rng.range(-27.0, 27.0));
-        if (x - cx).abs() < 3.5 || (z - cz).abs() < 3.5 || (x - cx > 2.0 && z - cz > 2.0) || (x - cx < -2.0 && z - cz < -2.0 && !home) {
-            continue;
-        }
-        let h = g.rng.range(7.0, 11.0);
+    for (x, z, h) in park_trees(ci, cj) {
         g.tree(x, z, h);
     }
     if home {
@@ -1706,15 +1796,24 @@ pub fn verge_horse(ci: i32, cj: i32) -> bool {
     ci <= 3 && district(ci, cj) == District::Country && hash(ci, cj, 63) % 100 < 16
 }
 
+/// The trees in a field's hedges: (side as the hedges are numbered, metres along it from the
+/// middle, height). By hash, so the cell and its distant stand-in agree.
+pub fn hedge_trees(ci: i32, cj: i32) -> Vec<(usize, f32, f32)> {
+    (0..2 + hash(ci, cj, 54) % 4)
+        .map(|k| {
+            let hk = hash(ci, cj, 55 + k);
+            let t = 6.0 + (hk % 22) as f32;
+            ((hk >> 8) as usize % 4, if (hk >> 11) % 2 == 0 { t } else { -t }, 8.0 + (hk >> 12) as f32 % 5.0)
+        })
+        .collect()
+}
+
 /// Which side of a field its gateway is on: 0 north, 1 south, 2 west, 3 east. The beck's fields
 /// open north or south only.
 pub fn gate_side(ci: i32, cj: i32) -> usize {
     let h = hash(ci, cj, 53);
-    if land_of(ci, cj) == Land::Beck {
-        (h % 2) as usize
-    } else {
-        (h % 4) as usize
-    }
+    let want = if land_of(ci, cj) == Land::Beck { (h % 2) as usize } else { (h % 4) as usize };
+    road_side(ci, cj, want)
 }
 
 fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
@@ -1731,13 +1830,18 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
     // the lanes round the block, and the land between them
     let lm = plan().landmark(ci, cj).map(|l| l.kind);
     let bounds = frame_country(g, ci, cj, if rug > 0.5 { T_MOOR } else { T_GRASS });
+    // where the plan has left out the road on a side, the field runs on into the next block:
+    // `gone` is by side as the hedges are numbered (0 north, 1 south, 2 west, 3 east)
+    let rd = sides(ci, cj);
+    let gone = [rd[1] == Road::None, rd[3] == Road::None, rd[0] == Road::None, rd[2] == Road::None];
+    let reach = |k: usize| if gone[k] { 40.0 } else { 31.0 };
     if land != Land::Beck {
-        g.top(&WORLD, ground, cx - 31.0, cz - 31.0, cx + 31.0, cz + 31.0, 0.03);
+        g.top(&WORLD, ground, cx - reach(2), cz - reach(0), cx + reach(3), cz + reach(1), 0.03);
     }
-    if hash(ci, cj, 52) % 3 != 0 {
+    if hash(ci, cj, 52) % 3 != 0 && rd[0].drivable() {
         telegraph_poles(g, bounds[0] + 1.6, bounds[1], bounds[3]);
     }
-    if verge_horse(ci, cj) {
+    if verge_horse(ci, cj) && rd[3].drivable() {
         // tethered on the wide verge of the lane along the south side
         let x = cx + (hash(ci, cj, 64) % 40) as f32 - 20.0;
         g.tethered(x, cz + 33.0);
@@ -1748,14 +1852,19 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
     let kind = if rug > 0.5 { 5 } else if rug > 0.3 && h % 2 == 0 { 5 } else { 4 };
     let e = 31.5;
     let gate_side = gate_side(ci, cj);
-    let open = matches!(lm, Some(Kind::Mast | Kind::EngineHouse));
+    let open = matches!(lm, Some(Kind::Mast | Kind::EngineHouse | Kind::Harbour | Kind::Rail | Kind::Station));
     if (land != Land::Moor || rug < 0.6) && !open {
         for side in 0..4 {
             // the beck runs out through the west and east sides
             if land == Land::Beck && side >= 2 {
                 continue;
             }
-            let runs: Vec<(f32, f32)> = if side == gate_side { vec![(-e, -3.0), (3.0, e)] } else { vec![(-e, e)] };
+            if gone[side] {
+                continue;
+            }
+            // a hedge runs on to the block's edge where the field does
+            let (lo, hi) = if side < 2 { (if gone[2] { -40.0 } else { -e }, if gone[3] { 40.0 } else { e }) } else { (if gone[0] { -40.0 } else { -e }, if gone[1] { 40.0 } else { e }) };
+            let runs: Vec<(f32, f32)> = if side == gate_side { vec![(lo, -3.0), (3.0, hi)] } else { vec![(lo, hi)] };
             for (a, b) in runs {
                 match side {
                     0 => g.boundary(&f, kind, a, -e, b, -e, true),
@@ -1765,32 +1874,32 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
                 }
             }
         }
-        match gate_side {
-            0 => gate(g, &f, -3.0, 3.0, -e),
-            1 => gate(g, &f, -3.0, 3.0, e),
-            2 => gate(g, &F::new(cx - e, cz + 3.0, 2), 0.0, 6.0, 0.0),
-            _ => gate(g, &F::new(cx + e, cz - 3.0, 3), 0.0, 6.0, 0.0),
-        }
-        // hedgerow trees
-        if kind == 4 {
-            for _ in 0..(2 + g.rng.idx(4)) {
-                let t = g.rng.range(-28.0, 28.0);
-                let (x, z) = match g.rng.idx(4) {
-                    0 => (cx + t, cz - e),
-                    1 => (cx + t, cz + e),
-                    2 => (cx - e, cz + t),
-                    _ => (cx + e, cz + t),
-                };
-                if t.abs() > 5.0 {
-                    let hgt = g.rng.range(8.0, 13.0);
-                    g.tree(x, z, hgt);
-                }
+        if !gone[gate_side] {
+            match gate_side {
+                0 => gate(g, &f, -3.0, 3.0, -e),
+                1 => gate(g, &f, -3.0, 3.0, e),
+                2 => gate(g, &F::new(cx - e, cz + 3.0, 2), 0.0, 6.0, 0.0),
+                _ => gate(g, &F::new(cx + e, cz - 3.0, 3), 0.0, 6.0, 0.0),
             }
         }
+        // hedgerow trees: where they stand is by hash, so the distant stand-in has them in
+        // the same places (`far.rs`)
+        if kind == 4 {
+            for (side, t, hgt) in hedge_trees(ci, cj) {
+                if gone[side] {
+                    continue;
+                }
+                let (x, z) = [(cx + t, cz - e), (cx + t, cz + e), (cx - e, cz + t), (cx + e, cz + t)][side];
+                g.tree(x, z, hgt);
+            }
+        }
+        // a field of several blocks is cut by a boundary or two of its own, on no grid
+        lanes::inner_bounds(g, ci, cj, kind);
     }
 
     match land {
-        Land::Beck => places::beck(g, ci, cj, bounds),
+        Land::Beck if lm == Some(Kind::Harbour) => water::landing(g, ci, cj),
+        Land::Beck => water::beck(g, ci, cj, bounds),
         Land::Pasture if lm == Some(Kind::Fair) => places::fair(g, cx, cz),
         Land::Pasture => match pasture_of(ci, cj).unwrap_or(Pasture::Sheep) {
             Pasture::Sheep => {
@@ -1857,6 +1966,19 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
                     g.tree_kind(x, z, if kd == 2 { hgt * 0.45 } else { hgt }, kd);
                 }
             }
+            // the wood runs on over a road the plan has left out
+            for (k, off) in [(0usize, (0.0f32, -35.5f32)), (1, (0.0, 35.5)), (2, (-35.5, 0.0)), (3, (35.5, 0.0))] {
+                if !gone[k] {
+                    continue;
+                }
+                for q in 0..6 {
+                    let hk = hash(ci * 4 + k as i32, cj, 360 + q);
+                    let (t, o) = (-33.0 + q as f32 * 13.0 + (hk % 7) as f32, (hk >> 8) as f32 % 7.0 - 3.5);
+                    let (x, z) = if k < 2 { (cx + t, cz + off.1 + o) } else { (cx + off.0 + o, cz + t) };
+                    let hgt = 9.0 + (hk >> 16) as f32 % 6.0;
+                    g.tree_kind(x, z, hgt, if land == Land::Pines { 3 } else { (hk >> 4) as usize % 2 });
+                }
+            }
             if g.rng.chance(0.4) {
                 g.c.pickups.push((cx + g.rng.range(-8.0, 8.0), cz + g.rng.range(-8.0, 8.0)));
             }
@@ -1904,8 +2026,23 @@ fn country(g: &mut Gen, ci: i32, cj: i32, cx: f32, cz: f32) {
             g.c.pickups.push((cx + 2.0, cz - 2.0));
         }
     }
-    if lm == Some(Kind::Viaduct) {
-        places::viaduct(g, ci, cj);
+    match lm {
+        Some(Kind::Viaduct) => places::viaduct(g, ci, cj),
+        Some(Kind::Rail) => rail::track_cell(g, ci, cj),
+        Some(Kind::Station) => rail::station(g, ci, cj, &plan().landmark(ci, cj).unwrap().name),
+        _ => {}
+    }
+    // the farm's name at its gate
+    if land == Land::Farm {
+        if let Some(l) = plan().landmarks.iter().find(|l| l.kind == Kind::Farm && (l.ci, l.cj) == (ci, cj)) {
+            let (f, x, z) = match gate_side {
+                0 => (F::new(cx, cz, 0), 7.0, -32.6),
+                1 => (F::new(cx, cz, 1), 7.0, -32.6),
+                2 => (F::new(cx, cz, 2), 7.0, -32.6),
+                _ => (F::new(cx, cz, 3), 7.0, -32.6),
+            };
+            g.name_board(&f, &l.name, x, z, 0xf2efe2, 0x1c1c1e);
+        }
     }
 }
 
@@ -1930,9 +2067,11 @@ pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
     let d = district(ci, cj);
     if d == District::Country {
         country(&mut g, ci, cj, cx, cz);
+        signs::cell_signs(&mut g, ci, cj);
         return (g.c, g.p);
     }
     frame_town(&mut g, ci, cj, d);
+    signs::cell_signs(&mut g, ci, cj);
     match kind {
         CellKind::Park => park(&mut g, ci, cj, cx, cz),
         CellKind::Lot => supermarket(&mut g, cx, cz),
@@ -2030,6 +2169,9 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
     }
     if pier {
         places::pier(g, cz);
+    }
+    if water::outfall_at(cj) {
+        water::outfall(g, cz);
     }
     // a pier every so often on the procedural coast
     if hash(ci, cj, 33) % 5 == 0 && !crate::plan::inside(ci, cj) {

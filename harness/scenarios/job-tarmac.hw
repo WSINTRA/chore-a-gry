@@ -8,7 +8,7 @@ wait 0.3
 tap f
 until job_in_car == true 4
 until job_stage == 1 3
-cartp -323 345 3.1416
+cartp -215 243 -1.571
 wait 0.3
 shot load-aboard
 key w down

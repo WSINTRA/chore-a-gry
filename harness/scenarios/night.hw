@@ -1,0 +1,67 @@
+# WebGPU look after dark (22:00): a walk down an estate street under the sodium lamps, the High Street and its shop fronts, the Front with the amusements and the pier, and the police arriving (the WebGL client ignores `time`)
+hud off
+time 22
+tp -70 14 0
+wait 4
+orbit 180 7 2.4 1.3
+wait 1
+shot estate-street
+orbit off
+hold w 2.5
+orbit 180 7 2.4 1.3
+wait 0.6
+shot estate-street-on
+orbit 35 9 1.7 1.2
+wait 0.6
+shot estate-under-a-lamp
+orbit 180 30 18 2
+wait 0.8
+shot estate-from-above
+orbit off
+tp -720 -560 1.571
+wait 4
+orbit 180 8 2.6 1.6
+wait 1
+shot high-street
+orbit 180 34 22 2
+wait 0.8
+shot high-street-from-above
+orbit off
+tp -560 -548 1.571
+wait 3
+orbit 140 7 1.8 1.4
+wait 0.8
+shot shop-fronts
+orbit off
+tp 176 -440 3.142
+wait 4
+orbit 180 9 2.6 1.8
+wait 1
+shot the-front
+orbit off
+place amusements
+wait 3
+orbit 180 16 3 3
+wait 1
+shot amusements
+orbit 180 60 30 4
+wait 0.8
+shot front-from-above
+orbit off
+tp 250 -520 1.571
+wait 3
+orbit 180 10 3 1.6
+wait 1
+shot on-the-pier
+orbit off
+tp -70 14 0
+wait 3
+spawn police
+heat 2
+wait 2.5
+orbit 200 12 3 1.2
+burst blue-lights 3 0.17
+orbit off
+time 6.25
+expect hour == 6.25
+expect fps > 20

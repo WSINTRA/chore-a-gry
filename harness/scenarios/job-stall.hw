@@ -1,0 +1,32 @@
+# Market day: taken at the market place's board, a pitch by the market cross is manned on foot: three sales against the clock with a box fetched from the van between each
+time 10
+place market
+wait 2
+job board
+wait 0.5
+state at-the-board
+expect offers ~ stall
+job start stall 1
+until job == stall 4
+shot the-pitch-is-yours
+job goto
+until job_stage == 1 6
+photo -588 3 -622 -594 1.2 -610
+shot behind-the-stall
+until job_stage == 2 12
+expect cash > 5
+shot first-sale
+job goto
+until job_stage == 3 6
+shot at-the-van
+job goto
+until job_stage == 4 12
+job goto
+until job_stage == 5 6
+job goto
+until job_last == done:stall 12
+shot sold-up
+photo off
+expect cash > 30
+expect rep == 5
+expect fps > 20
