@@ -1,0 +1,94 @@
+VOICE: abraham (parts: Abraham)
+Made by the story pipeline. Do not edit.
+12 takes, 0 recorded.
+
+take     04-the-old-man.k1
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     You'll be Ladjo. Sit down before you fall down.
+note     not getting up
+file     voice/takes/04-the-old-man.k1.wav  (not recorded yet)
+
+take     04-the-old-man.k3
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     Good luck, is it? You say that to a man who's going, not one who's just sat down.
+note     laughing at him, not unkindly
+file     voice/takes/04-the-old-man.k3.wav  (not recorded yet)
+
+take     04-the-old-man.k6
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     Ladjo. Like ladged. Ashamed. Somebody wanted you that way.
+romanes  ladged = LADJD (ashamed, embarrassed)
+note     the name, noticed; quiet
+file     voice/takes/04-the-old-man.k6.wav  (not recorded yet)
+
+take     04-the-old-man.k8
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     We'll see. I'm Abraham. Up here they call me the puro. It means old, which I am.
+romanes  puro = POO-ro (old; the old man)
+file     voice/takes/04-the-old-man.k8.wav  (not recorded yet)
+
+take     04-the-old-man.k9
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     The kettle's on the yog. Sit.
+romanes  yog = YOG, to rhyme with dog (fire; gun)
+note     end of the matter
+file     voice/takes/04-the-old-man.k9.wav  (not recorded yet)
+
+take     04-the-old-man.w1
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     First lesson. dik. Look.
+romanes  dik = DIK (to look, to see)
+note     pointing with his mug
+file     voice/takes/04-the-old-man.w1.wav  (not recorded yet)
+
+take     04-the-old-man.w2
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     That's pani in the butt. That's yog under the kettle. And I'm the puro.
+romanes  pani = PAH-nee (water)
+romanes  yog = YOG, to rhyme with dog (fire; gun)
+romanes  puro = POO-ro (old; the old man)
+file     voice/takes/04-the-old-man.w2.wav  (not recorded yet)
+
+take     04-the-old-man.w4
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     Now rokker. Talk. Say something with them in.
+romanes  rokker = ROCK-er (to talk)
+file     voice/takes/04-the-old-man.w4.wav  (not recorded yet)
+
+take     04-the-old-man.w6
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     It is. Fetch us some pani for the kettle, then.
+romanes  pani = PAH-nee (water)
+note     pleased
+file     voice/takes/04-the-old-man.w6.wav  (not recorded yet)
+
+take     04-the-old-man.w7
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     You'll not jin it all in a day. Nobody does.
+romanes  jin = JIN (to know)
+file     voice/takes/04-the-old-man.w7.wav  (not recorded yet)
+
+take     04-the-old-man.t1
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     Now. While that boils I'll tell you where we come from. It's a long road, mind.
+file     voice/takes/04-the-old-man.t1.wav  (not recorded yet)
+
+take     04-the-old-man.t3
+scene    04-the-old-man "The old man"
+speaker  Abraham (abraham)
+line     kushti.
+romanes  kushti = KUSH-tee, the u as in push (good)
+note     a smile in it
+file     voice/takes/04-the-old-man.t3.wav  (not recorded yet)
+

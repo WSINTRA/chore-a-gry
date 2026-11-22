@@ -5,7 +5,7 @@ wait 3
 shot semis
 street herring street
 wait 3
-orbit 160 9 2.6 1.4
+orbit 200 9 2.6 1.4
 wait 1
 shot terraces
 orbit off
@@ -22,7 +22,7 @@ wait 3
 shot flats-and-tower
 street high street
 wait 3
-orbit 160 12 3 1.5
+orbit 200 12 3 1.5
 wait 1
 shot shops
 orbit off

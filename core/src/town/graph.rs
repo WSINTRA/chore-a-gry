@@ -808,6 +808,18 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
                 g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
             }
         }
+        ("prison", _) => {
+            // the gate lodge in the wall: brick, a flat roof, the big gate and a wicket door
+            let base = g.level(&f, -16.0, -30.0, 16.0, -22.0);
+            g.lifted(base, |g| {
+                g.boxw(&f, T_BRICK, -16.0, -30.0, 16.0, -22.0, 0.0, 7.0);
+                g.slab(&f, T_FELT, -16.2, -30.2, 16.2, -21.8, 7.0);
+                g.cbox(&f, 0x2c3a44, -3.0, -30.1, 3.0, -30.0, 0.0, 4.2);
+                g.cbox(&f, 0x2c3a44, 5.0, -30.1, 6.2, -30.0, 0.0, 2.2);
+                g.sign(&f, "HM PRISON NORTH SANDS", 0.0, 5.2, -30.12, 0.05, 0xf2efe2);
+            });
+            g.coll(&f, -16.0, -30.0, 16.0, -22.0, 7.0, true);
+        }
         ("station", _) => {
             g.pub_house(&F::new(cx - 6.0, cz - 5.0, rot));
             // the platform along the line

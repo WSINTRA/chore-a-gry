@@ -778,3 +778,79 @@ Still wrong, roughly by how much it shows:
 - [ ] **M11 The map files are edited as text.** A painter for `network.txt` (roads, districts,
   places over the heights) would make design faster than editing points and redrawing the
   picture.
+
+## Story (`docs/STORY.md`, built with the story pipeline: `docs/STORY_PIPELINE.md`)
+
+Each beat is a scene file in `story/scenes/` and is played by the scenario the pipeline makes from
+it (`harness/scenarios/story-<scene>.hw`); `node harness/story.mjs <scene>` checks, builds, voices
+and plays it, and `harness/out/story/status.md` is the state of all of them. A scene is done when
+its scenario passes on WebGPU, its contact sheet has been looked at and reads as scenes, and the
+author has signed off its lines (no `draft`) and recorded them.
+
+Done:
+
+- [x] **S1 The pipeline.** Story files (`story/`), checker with file:line errors, compiled in,
+  voice scripts with stable take ids, a scenario per scene, the run, the status table; the
+  director in the core (stages on the jobs machinery, people on marks, cut scenes, dialogue and
+  choices, narration, takes and music, words on the HUD and in the wordbook, saves).
+- [x] **S2 The vertical slice, beats 1 to 4**: `01-out` (release cut scene with the narrator's
+  opening, the bus, a stop-and-search with a choice), `02-the-green` (the varder, Maureen, the
+  hearth and the mare, the cob found through the game's `gry` job), `03-graft` (a day's work, pay
+  docked, the offer cut scene, a choice), `04-the-old-man` (the first lesson cut scene, words over
+  things, water for the kettle). Twelve words learned. All lines are drafts.
+
+To do, in the order of `docs/STORY.md` section 10:
+
+- [ ] **S3 The author's pass on the slice.** Revise every `draft` line in `story/scenes/01-04`,
+  decide the narrator, the lieutenant's name and the music per scene (`story/music.txt`), record
+  `voice/scripts/01-out.txt` .. `04-the-old-man.txt`. Fixed when: no scene of the slice says
+  `draft` and status.md shows every take recorded.
+- [ ] **S4 The Lav wordbook in `story/words.txt`.** Only the words `docs/STORY.md` names are
+  there (source `docs`). Fixed when: every word is checked against the wordbook (`source lav`),
+  with its variants, and the rest of the 279 are in.
+- [ ] **S5 Places the slice stands in for.** The prison gate (`HMP North Sands`, only on the road
+  network; the lattice uses Skelby Power Station) and later the docks warehouse and the hidden
+  camp (also only on the network). Fixed when: `needed places` in status.md is empty for the
+  town that is the default; then re-check `story-01-out` shots 01-04.
+- [ ] **S6 Props for scenes.** A kettle and brazier at Abraham's plot, a Gazette front page
+  blowing over The Green (beat 2), a carrier bag for the release. Today the words float over
+  empty marks (`story-04-the-old-man`). Fixed when: `prop` takes these kinds and the lesson's
+  shots show them.
+- [ ] **S7 Performance.** Heads turn to whoever speaks, a laugh, lips while a line plays, Ladjo's
+  own gestures (only the scene's other people have them), a lean pose that leans. Evidence: every
+  `talk` shot. Follows the skinned-character work (`docs/STORY.md` section 6, item 4).
+- [ ] **S8 Beat 5 "Crossing over"** (`story/scenes/05-crossing-over.txt`, scenario
+  `story-05-crossing-over`): Mallone's lads burn the trap or run the cob onto the main road; the
+  first fight and the first chase. Needs: fighting (bare-knuckle, `docs/STORY.md` 6.7) so the
+  `fight` stage is more than "knock them down"; Mallone's cars (6.6); a burnt trap (`burn`
+  works for cars, not the trap). Words: koramengro, trash, pogger.
+- [ ] **S9 Beat 6 "Tests, allies, enemies"** (`06-*.txt`, one file per mission: the market with
+  Sophi, the horse fair, the coursing meet, the wagon past the police line, the Gazette
+  reporter; scenarios `story-06-*`). Needs: Sophi driving (an NPC driver for the player's
+  vehicle), standing that changes what the estate does, the Puro's second story (section 9: the
+  author and Romani reviewers on the words). Uses the `stall`, `fair`, coursing and `lift` jobs.
+- [ ] **S10 Beat 7 "The approach"** (`07-the-approach.txt`, `story-07-the-approach`): the long
+  drive over Skelby Moor and reading patrin. Needs: patrin props and their reading, the hidden
+  camp (`Raven Gill` on the network only).
+- [ ] **S11 Beat 8 "The ordeal"** (`08-the-ordeal.txt`, `story-08-the-ordeal`): the search, the
+  phone box, Mallone as a voice. Needs: a phone box place, a cut scene shot through glass, night
+  (`time 22`).
+- [ ] **S12 Beat 9 "The exchange"** (`09-the-exchange.txt`, `story-09-the-exchange`): the walk
+  into the warehouse. Needs: the docks and warehouse interior (`Staithe Warehouse` on the
+  network), Mallone's model, a stage that fails only on turning back.
+- [ ] **S13 Beat 10 "The warehouse"** (`10-the-warehouse.txt`, `story-10-the-warehouse`): the
+  escape. Needs: stealth (sight cones, noise, hiding, distractions, `docs/STORY.md` 6.8).
+- [ ] **S14 Beat 11 "The road back"** (`11-the-road-back.txt`, `story-11-the-road-back`): the chase
+  through the estates, neighbours' doors by standing, the viaduct fight, the epilogue over a
+  Gazette front page. Needs: doors that open by standing, the fight, the viaduct as a stage.
+- [ ] **S15 Beat 12 "Home"** (`12-home.txt`, `story-12-home`): the moor road at first light, the
+  HUD all in Romanes, free roam from the camp. Needs: every HUD word with a Romanes entry.
+- [ ] **S16 Prejudice as mechanics** (`docs/STORY.md` 6.5): a shop that will not serve him, the
+  guard who follows him, boards that will not hire him. The slice has the docked pay (narrated,
+  `03-graft`) and the stop-and-search (`01-out`) as scripted moments only.
+- [ ] **S17 Staging notes from the slice's contact sheets** (`harness/out/story/*.png`). The
+  offer's two-shot (`story-03-graft` shot 08) looks past the van's roof at a small man; the
+  release's first shot (`story-01-out` shot 01) has a fence, not a prison wall, because the
+  lattice town has no gate (S5); the lesson's wide (`story-04-the-old-man` shot 04) has a pale
+  shed filling its right edge; shots never cut while a line plays, so a long line holds one
+  framing. Fixed when: each reads as a scene on its own sheet.

@@ -1,0 +1,50 @@
+VOICE: lieutenant (parts: Mallone's man)
+Made by the story pipeline. Do not edit.
+7 takes, 0 recorded.
+
+take     03-graft.o1
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     Now then, Ladjo. Good to see you out.
+note     soft, friendly, a man leaning on someone else's property
+file     voice/takes/03-graft.o1.wav  (not recorded yet)
+
+take     03-graft.o2
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     Mr Mallone sends his regards. He's got work for a lad who knows the Garth.
+file     voice/takes/03-graft.o2.wav  (not recorded yet)
+
+take     03-graft.o4
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     Hay and scrap. I'm talking proper money. Selling, for us, round the estate.
+file     voice/takes/03-graft.o4.wav  (not recorded yet)
+
+take     03-graft.o6
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     So you know how it goes. Sell for us, or get yourself and that wagon off the Garth.
+file     voice/takes/03-graft.o6.wav  (not recorded yet)
+
+take     03-graft.a2
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     Easy. I'll tell him you're thinking about it.
+only     on one branch of a choice
+file     voice/takes/03-graft.a2.wav  (not recorded yet)
+
+take     03-graft.a3
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     Not a talker. He'll like that.
+only     on one branch of a choice
+file     voice/takes/03-graft.a3.wav  (not recorded yet)
+
+take     03-graft.a6
+scene    03-graft "Graft"
+speaker  Mallone's man (mallones-man)
+line     Your choice, pal. You've got till the fair.
+note     pats the trap as he goes
+file     voice/takes/03-graft.a6.wav  (not recorded yet)
+

@@ -63,6 +63,9 @@ pub enum JobKind {
     /// The horse fair: a cob and trap to be driven from the field where the cobs are turned
     /// out to the Fair Field and shown to a dealer, with his nerves intact (the Gry job's trap).
     Fair,
+    /// STORY HOOK: a stage of a story scene (`story::Director`): one place to reach, unpaid,
+    /// never offered on a board (not in `KINDS`).
+    Story,
 }
 
 pub const KINDS: [JobKind; 12] = [JobKind::Chippy, JobKind::Scrap, JobKind::Lift, JobKind::Hay, JobKind::Tarmac, JobKind::Boot, JobKind::Moor, JobKind::Fetch, JobKind::Gry, JobKind::Stall, JobKind::Match, JobKind::Fair];
@@ -85,6 +88,7 @@ impl JobKind {
             JobKind::Stall => "stall",
             JobKind::Match => "match",
             JobKind::Fair => "fair",
+            JobKind::Story => "story",
         }
     }
     pub fn from_key(s: &str) -> Option<JobKind> {
@@ -104,6 +108,7 @@ impl JobKind {
             JobKind::Stall => "Market day",
             JobKind::Match => "Match day",
             JobKind::Fair => "To the fair",
+            JobKind::Story => "Story",
         }
     }
     pub fn min_tier(self) -> usize {
@@ -111,6 +116,7 @@ impl JobKind {
             JobKind::Chippy | JobKind::Scrap | JobKind::Lift | JobKind::Hay | JobKind::Gry | JobKind::Stall | JobKind::Match => 0,
             JobKind::Tarmac | JobKind::Boot | JobKind::Fair => 1,
             JobKind::Moor | JobKind::Fetch => 2,
+            JobKind::Story => 0,
         }
     }
     fn needs_van(self) -> bool {
@@ -259,6 +265,8 @@ pub struct JobProp {
 #[derive(Clone, Debug)]
 pub struct Job {
     pub kind: JobKind,
+    /// STORY HOOK: the title shown for a story stage (the scene's); empty for the other kinds.
+    pub label: String,
     pub seed: u32,
     pub giver: String,
     pub place: String,
@@ -303,6 +311,7 @@ impl Job {
     fn new(kind: JobKind, seed: u32, origin: (f32, f32)) -> Job {
         Job {
             kind,
+            label: String::new(),
             seed,
             giver: String::new(),
             place: String::new(),
@@ -365,6 +374,14 @@ impl Job {
     pub fn cur(&self) -> Option<&Stage> {
         self.stages.get(self.stage)
     }
+    /// The title on the job panel.
+    pub fn title(&self) -> &str {
+        if self.label.is_empty() {
+            self.kind.title()
+        } else {
+            &self.label
+        }
+    }
 }
 
 pub struct Offer {
@@ -420,6 +437,8 @@ pub struct Jobs {
     pub boards: Vec<(f32, f32, bool)>,
     boards_cell: (i32, i32),
     hint_t: f32,
+    /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
+    pub cob_away: bool,
 }
 
 impl Default for Jobs {
@@ -451,6 +470,7 @@ impl Default for Jobs {
             boards: vec![],
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
+            cob_away: false,
         }
     }
 }
@@ -1065,6 +1085,8 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
             j.pay = ((30.0 + j.dist / 12.0) * bonus) as i64;
             j.rep = 9;
         }
+        // story stages are made by `Sim::job_story`, never from a board
+        JobKind::Story => return None,
     }
     Some(j)
 }
@@ -1112,7 +1134,7 @@ impl Sim {
     /// True while the player's own cob has been made off with (the Gry job): it is not on its
     /// tether by the wagon.
     pub fn gry_chored(&self) -> bool {
-        self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry)
+        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry)
     }
 
     fn toast(&mut self, s: impl Into<String>) {
@@ -1295,7 +1317,7 @@ impl Sim {
         let line = match (job.kind, job.lent) {
             (_, true) => format!("{}: {} lends the van for 30% of the take", job.kind.title().to_uppercase(), job.giver.to_uppercase()),
             (JobKind::Boot, _) => format!("{}: \u{a3}{} OF STOCK IN THE BACK", job.kind.title().to_uppercase(), job.stake),
-            _ => job.kind.title().to_uppercase(),
+            _ => job.title().to_uppercase(),
         };
         self.toast(line);
         self.jobs.active = Some(job);
@@ -1352,6 +1374,13 @@ impl Sim {
     }
 
     fn job_paid(&mut self, job: Job) {
+        if job.kind == JobKind::Story {
+            // STORY HOOK: a story stage reached: no pay, no count; the director moves the story on
+            self.jobs.last = "done:story".into();
+            self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+            self.job_cleanup(&job);
+            return;
+        }
         let c = job.cond.unwrap_or(100.0).clamp(0.0, 100.0) / 100.0;
         let mut notes: Vec<String> = vec![];
         let mut pay = match job.kind {
@@ -1372,7 +1401,7 @@ impl Sim {
                 job.pay + (left * 3.0) as i64
             }
             JobKind::Fetch | JobKind::Gry | JobKind::Fair => (job.pay as f32 * c) as i64,
-            JobKind::Hay => job.pay,
+            JobKind::Hay | JobKind::Story => job.pay,
         };
         if job.kind == JobKind::Fair {
             // the dealer takes the cob and the trap: he is stood down beside where he pulled up
@@ -1994,6 +2023,7 @@ impl Sim {
                     JobKind::Stall => format!("A pitch on {} for the day: {} sales against the clock, on foot", j.place, j.stages.len() / 2),
                     JobKind::Match => format!("{} has to be at {} for kick-off \u{b7} {}", j.giver, j.place, km),
                     JobKind::Fair => format!("{} wants a cob driven to {} and shown \u{b7} {}", j.giver, j.place, km),
+                    JobKind::Story => j.label.clone(),
                 };
                 let pay = if j.kind == JobKind::Boot { format!("{} \u{2192} {}", money(j.stake), money(j.estimate())) } else { format!("~{}", money(j.estimate())) };
                 let lock = if o.locked { format!("For a {}", TIERS[j.kind.min_tier()].0.to_lowercase()) } else { String::new() };
@@ -2118,6 +2148,21 @@ impl Sim {
         }
     }
 
+    /// STORY HOOK: starts a story stage as a job of one target (`story::Director`): the marker,
+    /// the panel and the map ring are the jobs' own. `car`: the vehicle to be in (Drive mode).
+    #[allow(clippy::too_many_arguments)]
+    pub fn job_story(&mut self, title: &str, text: &str, x: f32, z: f32, r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
+        let mut job = Job::new(JobKind::Story, 0, (x, z));
+        job.label = title.to_string();
+        job.giver = title.to_string();
+        job.car = car;
+        job.rep = 0;
+        let mut t = Target::at(x, z, r, mode).dwell(dwell);
+        t.stop = mode == Mode::Drive;
+        job.stages.push(Stage::new(text, vec![t]));
+        self.job_begin(job, None);
+    }
+
     // ---------------- harness helpers ----------------
 
     /// Moves the player (and the vehicle they are in) onto the nearest target still to do.
@@ -2227,7 +2272,7 @@ impl Sim {
                 text = "Get back in the van".into();
             }
             let sub = if n > 1 { format!("{}/{}", job.items.min(n as u32), n) } else { String::new() };
-            let _ = write!(o, ",\"job\":{{\"kind\":\"{}\",\"title\":\"{}\",\"text\":\"{}\",\"sub\":\"{}\",\"stage\":{},\"stages\":{}", job.kind.key(), job.kind.title(), esc(&text), sub, job.stage, job.stages.len());
+            let _ = write!(o, ",\"job\":{{\"kind\":\"{}\",\"title\":\"{}\",\"text\":\"{}\",\"sub\":\"{}\",\"stage\":{},\"stages\":{}", job.kind.key(), esc(job.title()), esc(&text), sub, job.stage, job.stages.len());
             if let Some(t) = job.timer {
                 let _ = write!(o, ",\"timer\":{:.1},\"tt\":{:.1}", t.max(0.0), job.timer_total);
             }

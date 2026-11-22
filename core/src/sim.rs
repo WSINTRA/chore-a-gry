@@ -426,6 +426,10 @@ pub struct Human {
     pub stay: Option<crate::crowd::Stay>,
     /// How they hold themselves when stood still at their place: 0 standing, 1 sat, 2 leaning.
     pub pose: u8,
+    /// STORY HOOK: one of a story scene's people (`story::Director` moves them; no AI of their own).
+    pub actor: bool,
+    /// STORY HOOK: what their hands are doing, an index into `story::data::GESTURES` (0 none).
+    pub gesture: u8,
 }
 
 pub struct Weapon {
@@ -493,6 +497,8 @@ pub struct Cam {
     pub dist: f32,
     pub idle: f32,
     pub shake: f32,
+    /// Vertical field of view, radians (the game's 58 degrees; a story shot's lens changes it).
+    pub fov: f32,
 }
 
 pub struct Rocket {
@@ -701,7 +707,7 @@ impl Sim {
             scream_cd: 0.0,
             heli: Heli::default(),
             heat: Heat::default(),
-            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0 },
+            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians() },
             fx: vec![],
             prompt: "",
             district: String::new(),
@@ -3014,7 +3020,7 @@ impl Sim {
                 self.spawn_traffic(false);
             }
             self.bus_manage();
-            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && h.stay.is_none()).count();
+            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && h.stay.is_none() && !h.actor).count();
             if peds < 34 {
                 self.spawn_ped(false);
             }
@@ -3050,8 +3056,8 @@ impl Sim {
             for h in self.humans.iter_mut() {
                 let d = (h.x - px).hypot(h.z - pz);
                 // (people at places are kept and let go block by block: `crowd_manage`)
-                let lim = if h.stay.is_some() { 1.0e9 } else if h.kind == HKind::Ped { 230.0 } else { 130.0 };
-                if d > lim || (h.dead && h.dead_t > 25.0) || !self.world.cells.contains_key(&cell_of(h.x, h.z)) {
+                let lim = if h.stay.is_some() || h.actor { 1.0e9 } else if h.kind == HKind::Ped { 230.0 } else { 130.0 };
+                if d > lim || (h.dead && h.dead_t > 25.0) || (!h.actor && !self.world.cells.contains_key(&cell_of(h.x, h.z))) {
                     h.remove = true;
                 }
             }
@@ -3229,6 +3235,8 @@ impl Sim {
             } else if h.dead {
                 h.dead_t += dt;
                 Self::move_human(&self.world, &mut h, 0.0, 0.0, dt);
+            } else if h.actor {
+                // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
             } else if h.kind == HKind::Ped {
                 self.ped_update(&mut h, dt);
             } else {

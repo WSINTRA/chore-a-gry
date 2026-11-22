@@ -1,0 +1,111 @@
+# Beat 1, "Out" (docs/STORY.md section 4): the ordinary world. He walks out of the gate with
+# nothing, nobody comes, the bus into town, the walk home and the first stop-and-search within
+# sight of it. Cut scenes: the release (with the narrator's opening) and the bus.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Syntax: docs/STORY_PIPELINE.md. Places are names, never coordinates.
+
+scene 01-out
+title "Out"
+act 1
+beat 1
+draft
+time 6.0
+music im-outside
+start gate teleport
+
+# the prison gate: HMP North Sands on the north shore (its gate lodge faces the coast road)
+place prison  "HMP North Sands"
+place station "Skelby Bus Station"
+place shops   "Whinney Garth Shops"
+place green   "The Green"
+
+# marks: front <right> <forward> is metres from the pavement in front of the place, facing it
+mark gate     prison  front   0   0
+mark kerb     prison  front   0  -5
+mark wallend  prison  front -38   1.5
+mark stop     prison  front  30  -5
+mark busdoor  station front   0   2
+mark corner   shops   front -14   0
+mark copmark  shops   front -10   1.2
+mark home     green   centre -16 -10
+
+cast constable at copmark face corner gesture fold
+
+# ------------------------------------------------------------------ stages
+
+stage release cut release
+
+stage tostop go stop 4
+  text "The bus stop, down the road"
+
+stage bus cut bus
+
+stage walk go corner 5
+  text "Walk home to Whinney Garth"
+
+stage search talk constable search
+  text "The constable wants a word"
+
+stage home go home 5
+  text "Home: The Green"
+
+# the cob has been gone a fortnight (scene 02 finds him)
+done flag out.home; flag cob.gone
+
+# ------------------------------------------------------------------ the release
+
+dialogue opening
+  say n1 narrator "Gypsies and Travellers have a history as long as anybody's. Round here, most folk only know the bit in the paper." note "plain, unhurried; not a lecture"
+  say n2 narrator "This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own." note "a fact, not a complaint"
+  say l1 ladjo "Nobody, then." note "to himself; dry, not sorry for himself"
+  say n3 narrator "Nobody came. He hadn't expected them to." note "let it sit"
+
+cut release
+  0    fade in 2.5
+  0    title "CHORE-A-GRY" "" 4.5
+  0    face ladjo stop
+  0    shot 9 wide on ladjo from wallend lens 135 height 1.5
+  0.8  line n1
+  9    shot 6 full on ladjo angle 0 lens 50
+  9.3  line n2
+  15   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
+  15.5 move ladjo to kerb stroll
+  18.6 line l1
+  21   shot 6 xwide on ladjo angle 160 height 7 lens 24 rise 3
+  21.4 line n3
+  25   fade out 2
+  27   end
+
+# ------------------------------------------------------------------ the bus into town
+
+dialogue busride
+  say n4 narrator "The twelve took him into town the long way round, past everything he'd missed and nothing that had missed him." note "a little wry"
+
+cut bus
+  0    shot 2 medium on ladjo angle 30 lens 40
+  0    fade out 1.5
+  1.8  do teleport busdoor; clock 2.5
+  2    shot 9 wide on ladjo angle 20 height 2.5 lens 28
+  2.2  fade in 1.5
+  2.2  title "SKELBY" "The bus station, half past eight" 4
+  2.6  line n4
+  11   end
+
+# ------------------------------------------------------------------ stop and search
+
+dialogue search
+  say c1 constable "Hang on, pal. Where are you off to?" note "bored, not friendly"
+  say l2 ladjo "Home." note "flat"
+  say c2 constable "Home being?"
+  say l3 ladjo "The Green. Same as the last time you asked."
+  say c3 constable "Turn your pockets out for me."
+  choose turnout
+    option pockets "Turn your pockets out"
+    option why "Ask him what for" then standing muskra -1; clock 0.5
+  say l4 ladjo "Discharge papers. Bus ticket. Fourteen pound." if search.pockets note "laying each thing down, slowly"
+  say c4 constable "Right. Keep your nose clean." if search.pockets
+  say l5 ladjo "What for?" if search.why note "quiet; he knows the answer"
+  say c5 constable "Because I'm asking. Arms out." if search.why
+  say c6 constable "Go on, then."
+  say n5 narrator "Three hours out. It was the first time that day. It wasn't the last." note "no comment needed"

@@ -5,6 +5,9 @@ player does at each beat, and what has to be built (missions, dialogue, cut scen
 sound) to make it land. It is a working document. Sections marked **Decide** need the author's
 call; sections marked **Build** are work for the backlog (`harness/TASKS.md`).
 
+The scenes themselves are written as text files in `story/` and built into the game by the
+story pipeline: `docs/STORY_PIPELINE.md` says how.
+
 ## 1. The story in one page
 
 **Ladjo** is a Romani man in his thirties from Skelby, a worn North East coastal town. He grew up

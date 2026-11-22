@@ -1,0 +1,97 @@
+# Story scene 01-out "Out": played start to finish (made by the story pipeline from story/scenes/01-out.txt; do not edit)
+story reset
+story start 01-out
+until story_scene == 01-out 10
+wait 1.5
+# stage release (cut 1)
+until story_mode == cut 10
+story seek 5.40
+wait 0.9
+shot 01-release-release-01-wide-ladjo
+story seek 12.60
+wait 0.9
+shot 01-release-release-02-full-ladjo
+story seek 18.60
+wait 0.9
+shot 01-release-release-03-mclose-ladjo
+story seek 24.60
+wait 0.9
+shot 01-release-release-04-xwide-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 1 60
+# stage tostop (go 2)
+wait 0.5
+shot 02-tostop-objective
+story goto
+wait 1.2
+shot 02-tostop-there
+until story_n >= 2 60
+# stage bus (cut 3)
+until story_mode == cut 10
+story seek 1.20
+wait 0.9
+shot 03-bus-bus-01-medium-ladjo
+story seek 7.40
+wait 0.9
+shot 03-bus-bus-02-wide-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 3 60
+# stage walk (go 4)
+wait 0.5
+shot 04-walk-objective
+story goto
+wait 1.2
+shot 04-walk-there
+until story_n >= 4 60
+# stage search (talk 5)
+story goto
+until story_control == true 10
+wait 0.9
+shot 05-search-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_mode == choose 60
+wait 0.5
+shot 05-search-choice1
+tap 1
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 5 60
+# stage home (go 6)
+wait 0.5
+shot 06-home-objective
+story goto
+wait 1.2
+shot 06-home-there
+# the scene is done and has left its mark
+until story_done ~ 01-out 20
+wait 1.0
+shot 07-end
+expect story_flags ~ search.pockets
+expect story_flags ~ out.home
+expect story_flags ~ cob.gone
+expect story_errors == 0

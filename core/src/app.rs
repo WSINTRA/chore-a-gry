@@ -49,6 +49,8 @@ pub struct App {
     snap_t: f32,
     frames: u32,
     pub fps: f32,
+    /// STORY HOOK: the story director (core/src/story/).
+    pub story: crate::story::Director,
 }
 
 #[derive(Clone, Copy)]
@@ -468,6 +470,11 @@ impl App {
                     s.cars[i].hp = g(0, 100.0);
                 }
             }
+            // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/README.md)
+            "story" => {
+                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+                crate::story::command(&mut self.story, s, &args);
+            }
             _ => {}
         }
     }
@@ -479,7 +486,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}}}",
+            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}}}",
             s.time,
             self.fps,
             p.x,
@@ -518,6 +525,7 @@ impl App {
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             s.jobs_snapshot(),
             s.animals_snapshot(),
+            self.story.snapshot(),
         );
         js::snapshot(&o);
     }
@@ -541,7 +549,7 @@ impl App {
             car.is_some() as u8,
             car.map_or(0.0, |c| c.speed() * 3.6),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            s.prompt,
+            self.story.swap_hud(s.prompt),
             s.district,
             p.x,
             p.z,
@@ -570,7 +578,8 @@ impl App {
         // the street he is on or beside, for the line under the district
         let _ = write!(o, "|{}", world::street_at(p.x, p.z).unwrap_or(""));
         js::hud(&o);
-        js::job(&s.jobs_json());
+        // STORY HOOK: the Romanes words the player knows take the place of the English ones
+        js::job(&self.story.swap_hud(&s.jobs_json()));
 
     }
 
@@ -608,7 +617,15 @@ impl App {
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene, sky_dome);
         let mut sim = Sim::new(20261);
-        sim.load_progress(&js::load());
+        let saved = js::load();
+        sim.load_progress(&saved);
+        // STORY HOOK: the story's own part of the save; a fresh game opens on the first scene
+        // when the page allows it (not under the harness), a reload starts the scene it was in again
+        let mut story = crate::story::Director::new(&saved);
+        story.autostart = saved.is_empty() && js::dbg(6) > 0.5;
+        if let Some(id) = story.st.scene.clone() {
+            story.start(&mut sim, &id, true);
+        }
         if js::dbg(0) > 0.5 {
             sim.player.x = js::dbg(1);
             sim.player.z = js::dbg(2);
@@ -624,7 +641,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0 }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -668,6 +685,8 @@ impl App {
                 inp.weapon = Some(i);
             }
         }
+        // STORY HOOK: a cut scene or a conversation takes the controls
+        self.story.input(&mut inp, pressed);
         if js::active() && dt > 0.0 {
             // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
             let n = ((dt * 75.0).ceil() as usize).clamp(1, 4);
@@ -736,13 +755,37 @@ impl App {
                 self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
             }
         }
+        // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
+        if js::active() {
+            self.story.update(&mut self.sim, dt);
+        }
+        for o in std::mem::take(&mut self.story.out) {
+            use crate::story::director::Out;
+            match o {
+                Out::Hour(h) => self.hour = h.rem_euclid(24.0),
+                Out::Clock(h) => self.hour = (self.hour + h).rem_euclid(24.0),
+                Out::Voice(id) => js::voice(&id),
+                Out::Music(f) => js::music(&f),
+                Out::Sound(n) => js::sfx(n, 0.8),
+            }
+        }
+        self.sim.cam.fov = crate::story::director::GAME_FOV;
+        if let (Some((p, t, fov)), Photo::Off) = (self.story.camera, self.photo) {
+            self.sim.cam.pos = Vector3::new(p[0], p[1], p[2]);
+            self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
+            self.sim.cam.fov = fov;
+        }
+        if let Some(u) = self.story.ui(&self.sim) {
+            js::story(&u);
+        }
+        self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
         self.render.sync(&mut self.scene, &mut self.sim, dt);
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
-                Fx::Toast(s) => js::toast(&s),
+                Fx::Toast(s) => js::toast(&self.story.swap_hud(&s)),
                 Fx::Big(a, b) => js::big(&a, &b),
                 Fx::ClearBig => js::big("", ""),
                 Fx::Hurt => js::hurt(),
@@ -752,7 +795,7 @@ impl App {
         }
         if self.sim.jobs.dirty {
             self.sim.jobs.dirty = false;
-            js::save(&self.sim.save_string());
+            js::save(&format!("{};{}", self.sim.save_string(), self.story.st.save()));
         }
         self.hud_t -= real_dt;
         if self.hud_t <= 0.0 {

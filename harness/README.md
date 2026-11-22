@@ -174,6 +174,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `progress save\|reset` | write progress to localStorage now / wipe it |
 | `cartp <x> <z> [heading]` | move the vehicle the player is in (and stop it) |
 | `cartp lane <x> <z> <heading>` | the same, onto the middle of the nearest lane going the heading's way |
+| `story start\|reset\|stop\|skip\|seek <s>\|play\|next\|choose <n>\|goto\|mount <vehicle>\|flag <f> [0]\|learn <word>\|book on\|off` | the story director (`docs/STORY_PIPELINE.md`, "Harness"): jump to a scene, skip a stage, hold a cut scene at a time, answer, go where the stage wants |
 | `carhp <n>` | set the health of the vehicle the player is in |
 
 ## Snapshot fields
@@ -191,6 +192,11 @@ Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_
 (nearest target still to do), `job_left` (targets left in the stage), `job_timer` (-1 = no clock),
 `job_cond` (load / patience / stock / bodywork, -1 = none), `job_items`, `job_blocked` (police about:
 cannot hand over), `job_lent` (van on hire), `job_in_car` (sat in the job's vehicle), `job_place`.
+
+The story (`core/src/story/director.rs`): `story_scene story_stage story_stage_id story_n story_mode
+story_cut story_shot story_line story_text story_flags story_known story_words story_done
+story_control story_errors` (see `docs/STORY_PIPELINE.md`). Scenarios `story-<scene>` are made by
+the story pipeline (`node harness/story.mjs`); edit the scene file, not the scenario.
 
 The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
 `bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
@@ -346,6 +352,7 @@ Shared by both clients (`core/src/`):
 - `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
 - `app.rs` - the frame loop, harness commands, snapshot, HUD and audio feeds; `js.rs` - the `window.hw` bridge
+- `story.rs`, `story/*.rs` - the story pipeline (parse, check, voice scripts, scenarios) and the director that plays `story/` scenes
 
 Per client:
 

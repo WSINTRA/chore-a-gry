@@ -520,7 +520,7 @@ window.hwTest = {
 window.hw = {
   cmd: () => test.cmds.shift() || '',
   snapshot: (s) => { try { window.__hwSnap = JSON.parse(s) } catch (e) { window.__hwSnap = { error: String(e), raw: s } } },
-  dbg: (i) => { const d = (params.get('tp') || '').split(',').map(Number); return d.length >= 3 ? [1, d[0], d[1], d[2] || 0, d[3] || 0][i] : 0 },
+  dbg: (i) => { if (i === 6) return !AUTO && params.get('story') !== '0' ? 1 : 0; const d = (params.get('tp') || '').split(',').map(Number); return d.length >= 3 ? [1, d[0], d[1], d[2] || 0, d[3] || 0][i] : 0 },
   keys: () => input.keys | autoKeys() | test.keys,
   pressed: () => { const p = input.pressed | autoPressed() | test.pressed; input.pressed = 0; test.pressed = 0; return p },
   mdx: () => { const v = input.mdx + autoMouse() + test.mdx; input.mdx = 0; test.mdx = 0; return v },
@@ -575,8 +575,86 @@ window.hw = {
   hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160) },
   sfx: (name, vol) => sfx.play(name, vol),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
+  // the story (core/src/story): what it shows, recorded takes, music
+  story: (s) => { try { drawStory(JSON.parse(s)) } catch (e) { console.error('story json', e, s) } },
+  voice: (take) => media.voice(take),
+  music: (file) => media.music(file),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
 }
+
+// ---------------------------------------------------------------- the story
+// What core/src/story/director.rs (`Director::ui`) says to show: letterbox, fade, titles,
+// subtitles (Romanes words as [[word|gloss]], highlighted, glossed until known), choices, the
+// objective of a stage that has no job panel, words floated over things, the wordbook.
+const st = {
+  root: $('story'), fade: $('sfade'), title: $('stitle'), sub: $('sub'), choices: $('choices'), hint: $('shint'),
+  obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'),
+}
+const romHtml = (t) => escHtml(t).replace(/\[\[([^|\]]*)\|([^\]]*)\]\]/g, (m, w, g) => `<span class="rom">${w}${g ? `<small>(${g})</small>` : ''}</span>`)
+function bookHtml(words) {
+  return words.map((w) => `<li class="${w[4] >= 3 ? '' : 'heard'}"><b>${escHtml(w[0])}</b>${escHtml(w[1])}${w[4] >= 3 ? '' : ' \u00b7 heard'}</li>`).join('')
+}
+function drawStory(j) {
+  st.root.style.display = j.on || j.book || (j.lab && j.lab.length) ? 'block' : 'none'
+  st.root.classList.toggle('lb', !!j.lb)
+  el.hud.classList.toggle('cine', !!j.lb || !!j.hint)
+  st.fade.style.opacity = j.fade || 0
+  st.title.style.display = j.title ? 'block' : 'none'
+  if (j.title) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
+  st.sub.style.display = j.sub ? 'block' : 'none'
+  if (j.sub) {
+    st.sub.classList.toggle('narr', !!j.sub.narr)
+    const b = st.sub.firstElementChild
+    b.textContent = j.sub.who; b.style.color = j.sub.col; b.style.display = j.sub.who ? 'block' : 'none'
+    st.sub.lastElementChild.innerHTML = romHtml(j.sub.text)
+  }
+  st.choices.style.display = j.ch ? 'block' : 'none'
+  if (j.ch) st.choices.innerHTML = j.ch.map((c, i) => `<li><kbd>${i + 1}</kbd>${escHtml(c)}</li>`).join('')
+  st.hint.textContent = j.hint || ''
+  st.obj.style.display = j.obj ? 'block' : 'none'
+  st.obj.textContent = j.obj || ''
+  // words over the things they name: camera-space points, projected as the job marker is
+  const W = innerWidth, H = innerHeight, tv = Math.tan((j.fov || (58 * Math.PI) / 180) / 2)
+  st.labels.innerHTML = (j.lab || []).filter((l) => l[4] > 0.5).map((l) => {
+    const x = ((l[2] / (l[4] * tv * (W / H)) + 1) / 2) * W, y = ((1 - l[3] / (l[4] * tv)) / 2) * H
+    return `<div style="left:${x}px;top:${y}px">${escHtml(l[0])}<small>${escHtml(l[1])}</small></div>`
+  }).join('')
+  st.sbook.style.display = j.book ? 'block' : 'none'
+  const words = j.words || []
+  const html = bookHtml(words)
+  st.sbook.lastElementChild.innerHTML = html
+  st.book.lastElementChild.innerHTML = html
+  st.book.classList.toggle('some', words.length > 0)
+}
+
+// Recorded takes (voice/takes, listed in voice/manifest.json by the story pipeline) and the
+// author's music (assets/music, served as music/). Only what the manifest lists is asked for.
+const media = {
+  manifest: { takes: {}, music: [] },
+  cur: null, track: null,
+  async init() { try { const r = await fetch('voice/manifest.json'); if (r.ok) this.manifest = await r.json() } catch (e) { /* no manifest: subtitles only */ } },
+  voice(take) {
+    const f = this.manifest.takes && this.manifest.takes[take]
+    if (this.cur) { this.cur.pause(); this.cur = null }
+    if (!f) return
+    const a = new Audio('voice/takes/' + encodeURIComponent(f))
+    // the game holds the subtitle up as long as the take lasts
+    a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) test.cmds.push(`story linedur ${take} ${a.duration.toFixed(2)}`) })
+    if (this.track) this.track.volume = 0.18
+    a.addEventListener('ended', () => { if (this.track) this.track.volume = 0.5 })
+    a.play().catch(() => {})
+    this.cur = a
+  },
+  music(file) {
+    if (this.track) { const t = this.track; this.track = null; let v = t.volume; const iv = setInterval(() => { v -= 0.05; if (v <= 0) { t.pause(); clearInterval(iv) } else t.volume = v }, 80) }
+    if (!file || !(this.manifest.music || []).includes(file)) return
+    const a = new Audio('music/' + file.split('/').map(encodeURIComponent).join('/'))
+    a.volume = 0.5
+    a.play().catch(() => {})
+    this.track = a
+  },
+}
+media.init()
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()
@@ -645,4 +723,6 @@ $('reset').addEventListener('click', (e) => {
   try { localStorage.removeItem(SAVE_KEY) } catch (err) { /* nothing saved */ }
   location.reload()
 })
+// ?story=<scene id> starts that scene once the game is running (for writers)
+if (params.get('story') && params.get('story') !== '0') test.cmds.push('story start ' + params.get('story'))
 if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main())

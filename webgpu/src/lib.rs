@@ -240,7 +240,7 @@ fn frame(
     mut ambient: ResMut<GlobalAmbientLight>,
     mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>, ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>),
     mut nodes: Query<(&mut Transform, &mut Visibility), With<NodeTag>>,
-    mut camera: Query<&mut Transform, (With<Camera3d>, Without<NodeTag>)>,
+    mut camera: Query<(&mut Transform, &mut Projection), (With<Camera3d>, Without<NodeTag>)>,
     mut sun: Query<(Entity, &mut Transform, &mut DirectionalLight), (With<sky::Sun>, Without<Camera3d>, Without<NodeTag>)>,
     mut moon: Query<&mut DirectionalLight, (With<sky::Moon>, Without<sky::Sun>)>,
     mut cam_fx: Query<(Entity, &mut bevy::camera::Exposure, &mut Bloom, &mut bevy::light::AtmosphereEnvironmentMapLight), With<Camera3d>>,
@@ -271,9 +271,15 @@ fn frame(
     grass.note(&mut c.mirror.seen);
     let cam = &game.sim.cam;
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
-    if let Ok(mut t) = camera.single_mut() {
+    if let Ok((mut t, mut proj)) = camera.single_mut() {
         if (target - pos).length_squared() > 1e-6 {
             *t = Transform::from_translation(pos).looking_at(target, Vec3::Y);
+        }
+        // a story shot's lens (core/src/story): the field of view follows `cam.fov`
+        if let Projection::Perspective(p) = &mut *proj {
+            if (p.fov - cam.fov).abs() > 1e-4 {
+                p.fov = cam.fov;
+            }
         }
     }
     feed.cam = pos;

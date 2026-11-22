@@ -53,4 +53,5 @@ shapes but carry no badges.
 
 `docs/STORY.md` is the story and the plan for turning it into play (missions, dialogue, cut scenes,
 Romanes learning, sound). Read it before writing any character, mission or line of dialogue, and
-follow its representation rules.
+follow its representation rules. Scenes are text files in `story/`, checked, compiled in, voiced and
+tested by the story pipeline (`node harness/story.mjs`; `docs/STORY_PIPELINE.md`).

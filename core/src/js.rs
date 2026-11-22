@@ -60,6 +60,16 @@ mod imp {
         /// Saved progress, or "" when there is none.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn load() -> String;
+        /// STORY HOOK: what the story shows (letterbox, subtitles, choices, titles, the wordbook)
+        /// as JSON (`story::Director::ui`).
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn story(s: &str);
+        /// STORY HOOK: play a recorded take by its id if `voice/manifest.json` lists it.
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn voice(take: &str);
+        /// STORY HOOK: play a music file from `assets/music/` ("" stops the music).
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn music(file: &str);
     }
 }
 
@@ -105,6 +115,9 @@ mod imp {
     pub fn load() -> String {
         String::new()
     }
+    pub fn story(_s: &str) {}
+    pub fn voice(_take: &str) {}
+    pub fn music(_file: &str) {}
 }
 
 pub use imp::*;

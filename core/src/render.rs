@@ -576,6 +576,37 @@ fn stay_pose(g: &mut Gait, h: &crate::sim::Human) {
         g.sit = [1.0, 1.0];
         g.seat = 0.47;
     }
+    // STORY HOOK: what a story scene's people do with their hands (`story::data::GESTURES`)
+    if h.gesture > 0 && h.speed < 0.1 && !h.dead {
+        g.hands = gesture_hands(h.gesture, g.t, h.pose == 1);
+    }
+}
+
+/// Hand targets (left, right) in the figure's own space for a story gesture, and how strongly.
+fn gesture_hands(gesture: u8, t: f32, sat: bool) -> Option<([V3; 2], [f32; 2])> {
+    // (the figure's space moves with the hips, sat or stood; sat, the hands rest a little further out over the thighs)
+    let (dy, dz) = if sat { (0.0, 0.1) } else { (0.0, 0.0) };
+    let p = |x: f32, y: f32, z: f32| v3(x, y + dy, z + dz);
+    let sway = 0.03 * (t * 1.7).sin();
+    Some(match gesture {
+        // hands in his pockets
+        1 => ([p(0.2, 0.84, 0.07), p(-0.2, 0.84, 0.07)], [0.85, 0.85]),
+        // arms folded
+        2 => ([p(-0.07, 1.16, 0.2), p(0.09, 1.13, 0.21)], [1.0, 1.0]),
+        // pointing ahead
+        3 => ([p(0.2, 0.86, 0.05), p(-0.14, 1.42, 0.62)], [0.0, 1.0]),
+        // a mug of tea held at the chest
+        4 => ([p(0.05, 1.08, 0.26), p(-0.05, 1.1, 0.28)], [0.6, 1.0]),
+        // a hand out to something in front at waist height (a trap's rail, a gate)
+        5 => ([p(0.2, 1.0, 0.5), p(-0.2, 1.02, 0.52)], [0.0, 1.0]),
+        // a wave
+        6 => ([p(0.2, 0.86, 0.05), p(-0.32, 1.78 + sway, 0.12)], [0.0, 1.0]),
+        // explaining: forearms out, palms up, moving with the words
+        7 => ([p(0.2, 1.04 + sway, 0.36), p(-0.2, 1.06 - sway, 0.36)], [0.85, 0.85]),
+        // a search: both hands out at chest height (a notebook, a pat down)
+        8 => ([p(0.1, 1.2, 0.34), p(-0.1, 1.24 + sway, 0.36)], [1.0, 1.0]),
+        _ => return None,
+    })
 }
 
 /// Hands in front of the body holding a pair of reins (or a wheel), for a seated figure.
@@ -994,6 +1025,8 @@ pub struct Render {
     /// Harness: hold every parked car's doors this far open (0..1) and its wheels at this lock
     /// (-1..1), for looking at them.
     pub show: Option<(f32, f32)>,
+    /// STORY HOOK: a cut scene or a conversation: Ladjo's hands are empty.
+    pub story_unarmed: bool,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
@@ -1296,6 +1329,7 @@ impl Render {
             time_of_day: !sky_dome,
             hour: crate::app::DEFAULT_HOUR,
             show: None,
+            story_unarmed: false,
             sky,
             humans: HashMap::new(),
             player,
@@ -2125,7 +2159,7 @@ impl Render {
                     let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
                     gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
                     gait.elev = elev;
-                    gait.armed = board.is_none() && !carrying;
+                    gait.armed = board.is_none() && !carrying && !self.story_unarmed;
                     gait.weapon = p.weapon;
                     gait.dead = p.dead;
                     gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);

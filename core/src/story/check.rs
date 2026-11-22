@@ -1,0 +1,630 @@
+//! Step (a) of the pipeline: everything that can be wrong with a story that a machine can see,
+//! each with its file and line. Errors stop the pipeline; warnings are printed.
+use super::data::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Names of every place the town knows: the road network's places (`core/map/network.txt`).
+pub fn known_places() -> Vec<String> {
+    let mut v: Vec<String> = network_places();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// The `place <kind> "<name>" x,z` lines of the road network file.
+pub fn network_places() -> Vec<String> {
+    let mut v = vec![];
+    for l in include_str!("../../map/network.txt").lines() {
+        if let Some(rest) = l.trim_start().strip_prefix("place ") {
+            if let Some(a) = rest.find('"') {
+                if let Some(b) = rest[a + 1..].find('"') {
+                    v.push(rest[a + 1..a + 1 + b].to_string());
+                }
+            }
+        }
+    }
+    v
+}
+
+/// Does a name find a place the way `place <name>` looks it up (any part of the name, any case)?
+pub fn place_known(name: &str, known: &[String]) -> bool {
+    let want = name.to_lowercase();
+    known.iter().any(|k| k.to_lowercase().contains(&want))
+}
+
+/// A place a scene needs that a town does not have yet, with what stands in for it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Needed {
+    pub scene: String,
+    pub name: String,
+    pub fallback: String,
+    /// Which town lacks it: "lattice", "network" or "both".
+    pub missing_in: String,
+}
+
+pub struct Report {
+    pub issues: Vec<Issue>,
+    pub needed: Vec<Needed>,
+}
+
+impl Report {
+    pub fn errors(&self) -> usize {
+        self.issues.iter().filter(|i| i.error).count()
+    }
+    pub fn errors_in(&self, file: &str) -> usize {
+        self.issues.iter().filter(|i| i.error && i.file == file).count()
+    }
+}
+
+struct C<'a> {
+    story: &'a Story,
+    issues: Vec<Issue>,
+}
+
+impl C<'_> {
+    fn err(&mut self, file: &str, line: usize, msg: impl Into<String>) {
+        self.issues.push(Issue { file: file.to_string(), line, error: true, msg: msg.into() });
+    }
+    fn warn(&mut self, file: &str, line: usize, msg: impl Into<String>) {
+        self.issues.push(Issue { file: file.to_string(), line, error: false, msg: msg.into() });
+    }
+
+    /// The lower-case words of a text, for the word lists.
+    fn plain_words(text: &str) -> Vec<String> {
+        text.to_lowercase().split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '-')).filter(|w| !w.is_empty()).map(|w| w.to_string()).collect()
+    }
+
+    /// Representation rules and Romanes markup for a text. `hud`: narration or HUD text, where
+    /// the banned list applies.
+    fn text(&mut self, file: &str, line: usize, text: &str, hud: bool) {
+        let words = Self::plain_words(text);
+        if hud {
+            for b in &self.story.rules.ban_text {
+                if words.iter().any(|w| w.starts_with(b.as_str())) {
+                    self.err(file, line, format!("\"{}\" may not be used in narration or HUD text (story/rules.txt; docs/STORY.md, representation rule 2)", b));
+                }
+            }
+        }
+        for b in &self.story.rules.warn_all {
+            if words.iter().any(|w| w.starts_with(b.as_str())) {
+                self.warn(file, line, format!("\"{}\": check this against the representation rules (no mysticism or fortune-telling as plot machinery)", b));
+            }
+        }
+        for seg in segments(text) {
+            match seg {
+                Seg::Word { id, .. } => {
+                    if self.story.word(&id).is_none() {
+                        self.err(file, line, format!("unknown word {{{}}}: Romanes only from story/words.txt", id));
+                    }
+                }
+                Seg::Text(t) => {
+                    let pw = Self::plain_words(&t);
+                    for w in &self.story.words {
+                        let sp = w.spelling.to_lowercase();
+                        if sp.contains(' ') {
+                            continue;
+                        }
+                        if pw.iter().any(|x| x == &sp || x.trim_end_matches("'s") == sp) && !ENGLISH_TOO.contains(&sp.as_str()) {
+                            self.warn(file, line, format!("\"{}\" looks like the Romanes word: mark it {{{}}} so it is highlighted, glossed and learned", w.spelling, w.id));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn effects(&mut self, sc: &Scene, line: usize, fx: &[Effect]) {
+        let f = sc.file.as_str();
+        for e in fx {
+            match e {
+                Effect::Learn(w) | Effect::Hear(w) if self.story.word(w).is_none() => self.err(f, line, format!("unknown word \"{}\"", w)),
+                Effect::Goto(s) if sc.stage_index(s).is_none() => self.err(f, line, format!("goto: no stage \"{}\" in this scene", s)),
+                Effect::Music(c) if c != "stop" && self.story.cue(c).is_none() => self.err(f, line, format!("unknown music cue \"{}\" (story/music.txt)", c)),
+                Effect::Toast(t) => self.text(f, line, t, true),
+                Effect::Teleport(m) if sc.mark(m).is_none() => self.err(f, line, format!("unknown mark \"{}\"", m)),
+                Effect::Put(c, m) => {
+                    self.placed(sc, line, c);
+                    if sc.mark(m).is_none() {
+                        self.err(f, line, format!("unknown mark \"{}\"", m));
+                    }
+                }
+                Effect::Park(v, m, _) => {
+                    if !sc.vehicles.iter().any(|x| &x.id == v) {
+                        self.err(f, line, format!("unknown vehicle \"{}\"", v));
+                    }
+                    if sc.mark(m).is_none() {
+                        self.err(f, line, format!("unknown mark \"{}\"", m));
+                    }
+                }
+                Effect::Label(w, on, _) => {
+                    if self.story.word(w).is_none() {
+                        self.err(f, line, format!("unknown word \"{}\"", w));
+                    }
+                    self.subject(sc, line, on);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// A cast member who must be in the scene (placed on a mark); Ladjo always is.
+    fn placed(&mut self, sc: &Scene, line: usize, id: &str) {
+        if id == "ladjo" {
+            return;
+        }
+        if self.story.cast(id).is_none() {
+            self.err(&sc.file, line, format!("unknown character \"{}\" (story/cast.txt)", id));
+        } else if !sc.cast.iter().any(|p| p.cast == id) {
+            self.err(&sc.file, line, format!("\"{}\" is not in this scene: add a `cast {} at <mark>` line", id, id));
+        }
+    }
+
+    /// Something a shot or a label can be on: a character in the scene, a mark or a vehicle.
+    fn subject(&mut self, sc: &Scene, line: usize, id: &str) {
+        let ok = id == "ladjo" || sc.cast.iter().any(|p| p.cast == id) || sc.mark(id).is_some() || sc.vehicles.iter().any(|v| v.id == id);
+        if !ok {
+            self.err(&sc.file, line, format!("\"{}\" is not a character in the scene, a mark or a vehicle", id));
+        }
+    }
+
+    fn face(&mut self, sc: &Scene, line: usize, f: &Face) {
+        if let Face::To(t) = f {
+            self.subject(sc, line, t);
+        }
+    }
+}
+
+/// Romanes spellings that are also everyday English words: no warning when they are unmarked.
+const ENGLISH_TOO: [&str; 4] = ["kin", "trash", "tem", "jin"];
+
+/// Flags any scene can set: `flag` effects and the `<dialogue>.<option>` flag of every choice.
+pub fn flags_set(story: &Story) -> BTreeSet<String> {
+    let mut v = BTreeSet::new();
+    let mut add = |fx: &[Effect]| {
+        for e in fx {
+            if let Effect::Flag(f) = e {
+                v.insert(f.clone());
+            }
+        }
+    };
+    for sc in &story.scenes {
+        add(&sc.done);
+        for st in &sc.stages {
+            add(&st.start);
+            add(&st.then);
+        }
+        for d in &sc.dialogues {
+            for it in &d.items {
+                match it {
+                    DItem::Line(l) => add(&l.then),
+                    DItem::Choose { options, .. } => {
+                        for o in options {
+                            add(&o.then);
+                        }
+                    }
+                }
+            }
+        }
+        for c in &sc.cuts {
+            for e in &c.events {
+                if let Ev::Do(fx) = &e.ev {
+                    add(fx);
+                }
+            }
+        }
+    }
+    for sc in &story.scenes {
+        for d in &sc.dialogues {
+            for it in &d.items {
+                if let DItem::Choose { options, .. } = it {
+                    for o in options {
+                        v.insert(format!("{}.{}", d.id, o.key));
+                    }
+                }
+            }
+        }
+    }
+    v
+}
+
+/// Which stages can be reached from the first: each leads to the next unless it is an
+/// unconditional `goto` or `end`; `goto` effects anywhere in the stage lead where they say.
+pub fn reachable(sc: &Scene) -> Vec<bool> {
+    let n = sc.stages.len();
+    let mut seen = vec![false; n];
+    let mut todo = if n > 0 { vec![0usize] } else { vec![] };
+    let gotos = |fx: &[Effect]| fx.iter().filter_map(|e| if let Effect::Goto(s) = e { sc.stage_index(s) } else { None }).collect::<Vec<_>>();
+    while let Some(i) = todo.pop() {
+        if seen[i] {
+            continue;
+        }
+        seen[i] = true;
+        let st = &sc.stages[i];
+        let mut next = vec![];
+        let falls = match &st.verb {
+            Verb::Goto { stage } => {
+                if let Some(j) = sc.stage_index(stage) {
+                    next.push(j);
+                }
+                st.cond.is_some()
+            }
+            Verb::End => st.cond.is_some(),
+            _ => true,
+        };
+        if falls && i + 1 < n {
+            next.push(i + 1);
+        }
+        next.extend(gotos(&st.start));
+        next.extend(gotos(&st.then));
+        // a dialogue or cut the stage plays may jump too
+        let dlg = match &st.verb {
+            Verb::Talk { dialogue, .. } | Verb::Say { dialogue } | Verb::Narrate { dialogue } => sc.dialogue(dialogue),
+            _ => None,
+        };
+        if let Some(d) = dlg {
+            for it in &d.items {
+                match it {
+                    DItem::Line(l) => next.extend(gotos(&l.then)),
+                    DItem::Choose { options, .. } => {
+                        for o in options {
+                            next.extend(gotos(&o.then));
+                        }
+                    }
+                }
+            }
+        }
+        if let Verb::Cut { cut } = &st.verb {
+            if let Some(c) = sc.cut(cut) {
+                for e in &c.events {
+                    if let Ev::Do(fx) = &e.ev {
+                        next.extend(gotos(fx));
+                    }
+                }
+            }
+        }
+        todo.extend(next.into_iter().filter(|j| !seen[*j]));
+    }
+    seen
+}
+
+pub fn check(story: &Story) -> Report {
+    let mut c = C { story, issues: story.issues.clone() };
+    let known = known_places();
+    let net = network_places();
+    let mut needed = vec![];
+    let flags = flags_set(story);
+
+    for w in &story.words {
+        if w.spelling.is_empty() || w.meaning.is_empty() || w.respell.is_empty() {
+            c.err("story/words.txt", w.line, format!("\"{}\" needs a spelling, a meaning and a respelling", w.id));
+        }
+    }
+    for k in &story.cast {
+        if !k.colour.starts_with('#') || k.colour.len() != 7 {
+            c.err("story/cast.txt", k.line, format!("colour \"{}\" is #rrggbb", k.colour));
+        }
+    }
+    if story.cast("ladjo").is_none() || story.cast("narrator").is_none() {
+        c.err("story/cast.txt", 1, "the cast must have `ladjo` (the player) and `narrator`");
+    }
+
+    let mut ids: BTreeMap<String, usize> = BTreeMap::new();
+    for (si, sc) in story.scenes.iter().enumerate() {
+        let f = sc.file.clone();
+        let f = f.as_str();
+        if let Some(prev) = ids.insert(sc.id.clone(), si) {
+            c.err(f, sc.line, format!("scene id \"{}\" is also used by {}", sc.id, story.scenes[prev].file));
+        }
+        let stem = f.rsplit('/').next().unwrap_or(f).trim_end_matches(".txt");
+        if stem != sc.id {
+            c.err(f, sc.line, format!("the scene id \"{}\" must match the file name \"{}\"", sc.id, stem));
+        }
+        if sc.title.is_empty() {
+            c.err(f, sc.line, "the scene has no title");
+        }
+        c.text(f, sc.title_line, &sc.title, true);
+        for (need, line) in &sc.needs {
+            match need {
+                Need::Scene(id) => match story.scene_index(id) {
+                    None => c.err(f, *line, format!("needs the scene \"{}\", which does not exist", id)),
+                    Some(j) if j >= si => c.err(f, *line, format!("needs \"{}\", which comes later in the story (or is this scene)", id)),
+                    _ => {}
+                },
+                Need::Flag(fl) if !flags.contains(fl) => c.err(f, *line, format!("needs the flag \"{}\", which no scene sets", fl)),
+                _ => {}
+            }
+        }
+        if let Some(m) = &sc.music {
+            if story.cue(m).is_none() {
+                c.err(f, sc.line, format!("unknown music cue \"{}\"", m));
+            }
+        }
+        match &sc.start {
+            Some(Start::At(m) | Start::Teleport(m)) if sc.mark(m).is_none() => c.err(f, sc.line, format!("start: unknown mark \"{}\"", m)),
+            None => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
+            _ => {}
+        }
+
+        // places and marks
+        let mut aliases = BTreeSet::new();
+        for p in &sc.places {
+            if !aliases.insert(p.alias.clone()) {
+                c.err(f, p.line, format!("the place alias \"{}\" is used twice", p.alias));
+            }
+            if !place_known(&p.name, &net) {
+                match &p.fallback {
+                    Some(fb) if place_known(fb, &known) => needed.push(Needed { scene: sc.id.clone(), name: p.name.clone(), fallback: fb.clone(), missing_in: "network".into() }),
+                    Some(fb) => c.err(f, p.line, format!("the fallback place \"{}\" is not on the map either", fb)),
+                    None => c.err(f, p.line, format!("unknown place \"{}\": use a place name from core/map/network.txt or give it a `fallback \"<place>\"`", p.name)),
+                }
+            }
+        }
+        let mut marks = BTreeSet::new();
+        for m in &sc.marks {
+            if !marks.insert(m.id.clone()) {
+                c.err(f, m.line, format!("the mark \"{}\" is defined twice", m.id));
+            }
+            if sc.place(&m.place).is_none() {
+                c.err(f, m.line, format!("the mark \"{}\" is on \"{}\", which is not a `place` of this scene", m.id, m.place));
+            }
+        }
+
+        // cast and vehicles
+        for v in &sc.vehicles {
+            if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap"].contains(&v.kind.as_str()) {
+                c.err(f, v.line, format!("unknown vehicle kind \"{}\"", v.kind));
+            }
+            if sc.mark(&v.mark).is_none() {
+                c.err(f, v.line, format!("unknown mark \"{}\"", v.mark));
+            }
+            c.face(sc, v.line, &v.face);
+        }
+        for pr in &sc.props {
+            if !PROP_KINDS.contains(&pr.kind.as_str()) {
+                c.err(f, pr.line, format!("unknown prop kind \"{}\" ({})", pr.kind, PROP_KINDS.join(" ")));
+            }
+            if sc.mark(&pr.mark).is_none() {
+                c.err(f, pr.line, format!("unknown mark \"{}\"", pr.mark));
+            }
+            c.face(sc, pr.line, &pr.face);
+        }
+        for p in &sc.cast {
+            match story.cast(&p.cast) {
+                None => c.err(f, p.line, format!("unknown character \"{}\" (story/cast.txt)", p.cast)),
+                Some(k) if k.look == Look::None => c.err(f, p.line, format!("\"{}\" is heard, not seen: it cannot stand on a mark", p.cast)),
+                _ => {}
+            }
+            if sc.mark(&p.mark).is_none() {
+                c.err(f, p.line, format!("unknown mark \"{}\"", p.mark));
+            }
+            if !GESTURES.contains(&p.gesture.as_str()) {
+                c.err(f, p.line, format!("unknown gesture \"{}\" ({})", p.gesture, GESTURES.join(" ")));
+            }
+            c.face(sc, p.line, &p.face);
+            if let Some(v) = &p.on {
+                if p.cast != "ladjo" {
+                    c.err(f, p.line, "only Ladjo can be sat on a vehicle (`on`)");
+                }
+                if !sc.vehicles.iter().any(|x| &x.id == v) {
+                    c.err(f, p.line, format!("unknown vehicle \"{}\"", v));
+                }
+            }
+        }
+
+        // dialogue
+        let mut keys: BTreeMap<String, usize> = BTreeMap::new();
+        let mut dids = BTreeSet::new();
+        for d in &sc.dialogues {
+            if !dids.insert(d.id.clone()) {
+                c.err(f, d.line, format!("the dialogue \"{}\" is defined twice", d.id));
+            }
+            if d.items.is_empty() {
+                c.err(f, d.line, format!("the dialogue \"{}\" has no lines", d.id));
+            }
+            for it in &d.items {
+                match it {
+                    DItem::Line(l) => {
+                        if let Some(prev) = keys.insert(l.key.clone(), l.line) {
+                            c.err(f, l.line, format!("the line key \"{}\" is also used on line {} (keys name the takes: they must be unique in a scene)", l.key, prev));
+                        }
+                        if !l.key.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
+                            c.err(f, l.line, format!("line key \"{}\": letters, digits, - and _ only (it is part of a file name)", l.key));
+                        }
+                        match story.cast(&l.speaker) {
+                            None => c.err(f, l.line, format!("unknown speaker \"{}\" (story/cast.txt)", l.speaker)),
+                            Some(k) if k.look != Look::None => c.placed(sc, l.line, &l.speaker),
+                            _ => {}
+                        }
+                        if l.text.trim().is_empty() {
+                            c.err(f, l.line, "an empty line");
+                        }
+                        let narr = story.cast(&l.speaker).is_some_and(|k| k.look == Look::None);
+                        c.text(f, l.line, &l.text, narr);
+                        if let Some(Cond::Flag(fl) | Cond::Not(fl)) = &l.cond {
+                            if !flags.contains(fl) {
+                                c.err(f, l.line, format!("if: no scene sets the flag \"{}\"", fl));
+                            }
+                        }
+                        c.effects(sc, l.line, &l.then);
+                    }
+                    DItem::Choose { options, line, .. } => {
+                        if options.len() < 2 {
+                            c.err(f, *line, "a choice needs at least two options");
+                        }
+                        if options.len() > 4 {
+                            c.err(f, *line, "a choice has at most four options (keys 1-4)");
+                        }
+                        for o in options {
+                            c.text(f, o.line, &o.label, true);
+                            c.effects(sc, o.line, &o.then);
+                        }
+                    }
+                }
+            }
+        }
+
+        // cut scenes
+        let mut used_lines = BTreeSet::new();
+        for cut in &sc.cuts {
+            if cut.end <= 0.0 {
+                c.err(f, cut.line, format!("the timeline \"{}\" has no `<t> end` line", cut.id));
+                continue;
+            }
+            let mut shots: Vec<(f32, f32, usize)> = vec![];
+            for e in &cut.events {
+                if e.t < 0.0 || e.t > cut.end + 1e-3 {
+                    c.err(f, e.line, format!("at {}s, outside the timeline (0 to {}s)", e.t, cut.end));
+                }
+                match &e.ev {
+                    Ev::Shot(s) => {
+                        shots.push((e.t, e.t + s.dur, e.line));
+                        for on in &s.on {
+                            c.subject(sc, e.line, on);
+                        }
+                        if let Some(m) = &s.from {
+                            if sc.mark(m).is_none() {
+                                c.err(f, e.line, format!("unknown mark \"{}\"", m));
+                            }
+                        }
+                        if !(8.0..=400.0).contains(&s.lens) {
+                            c.err(f, e.line, "lens is a focal length in mm, 8 to 400");
+                        }
+                    }
+                    Ev::Move { cast, mark, .. } => {
+                        c.placed(sc, e.line, cast);
+                        if sc.mark(mark).is_none() {
+                            c.err(f, e.line, format!("unknown mark \"{}\"", mark));
+                        }
+                    }
+                    Ev::Face { cast, face } => {
+                        c.placed(sc, e.line, cast);
+                        c.face(sc, e.line, face);
+                    }
+                    Ev::Pose { cast, .. } => c.placed(sc, e.line, cast),
+                    Ev::Gesture { cast, gesture } => {
+                        c.placed(sc, e.line, cast);
+                        if !GESTURES.contains(&gesture.as_str()) {
+                            c.err(f, e.line, format!("unknown gesture \"{}\" ({})", gesture, GESTURES.join(" ")));
+                        }
+                    }
+                    Ev::Line { key } => match sc.line_by_key(key) {
+                        None => c.err(f, e.line, format!("no line with the key \"{}\" in this scene's dialogues", key)),
+                        Some(_) => {
+                            used_lines.insert(key.clone());
+                        }
+                    },
+                    Ev::Music { cue } if cue != "stop" && story.cue(cue).is_none() => c.err(f, e.line, format!("unknown music cue \"{}\"", cue)),
+                    Ev::Title { a, b, .. } => {
+                        c.text(f, e.line, a, true);
+                        c.text(f, e.line, b, true);
+                    }
+                    Ev::Do(fx) => c.effects(sc, e.line, fx),
+                    _ => {}
+                }
+            }
+            // the camera has to be somewhere all the way through: shots end to end, no gaps
+            shots.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut at = 0.0f32;
+            for (a, b, line) in &shots {
+                if *a > at + 0.01 {
+                    c.err(f, *line, format!("timeline \"{}\": no shot from {:.2}s to {:.2}s", cut.id, at, a));
+                } else if *a < at - 0.01 {
+                    c.err(f, *line, format!("timeline \"{}\": this shot starts at {:.2}s, before the last one ends ({:.2}s)", cut.id, a, at));
+                }
+                at = at.max(*b);
+            }
+            if shots.is_empty() {
+                c.err(f, cut.line, format!("timeline \"{}\" has no shots", cut.id));
+            } else if (at - cut.end).abs() > 0.01 {
+                c.err(f, cut.line, format!("timeline \"{}\": the shots end at {:.2}s but the timeline ends at {:.2}s", cut.id, at, cut.end));
+            }
+        }
+
+        // stages
+        let mut sids = BTreeSet::new();
+        let mut used_d = BTreeSet::new();
+        let mut used_c = BTreeSet::new();
+        if sc.stages.is_empty() {
+            c.err(f, sc.line, "the scene has no stages");
+        }
+        for st in &sc.stages {
+            if !sids.insert(st.id.clone()) {
+                c.err(f, st.line, format!("the stage \"{}\" is defined twice", st.id));
+            }
+            let mark = |c: &mut C, m: &str| {
+                if sc.mark(m).is_none() {
+                    c.err(f, st.line, format!("unknown mark \"{}\"", m));
+                }
+            };
+            let dlg = |c: &mut C, d: &str, used: &mut BTreeSet<String>| {
+                if sc.dialogue(d).is_none() {
+                    c.err(f, st.line, format!("no dialogue \"{}\" in this scene", d));
+                }
+                used.insert(d.to_string());
+            };
+            match &st.verb {
+                Verb::Go { mark: m, .. } | Verb::Drive { mark: m, .. } | Verb::Fetch { mark: m, .. } | Verb::Deliver { mark: m, .. } => mark(&mut c, m),
+                Verb::Ride { vehicle, mark: m, .. } => {
+                    mark(&mut c, m);
+                    if !sc.vehicles.iter().any(|v| &v.id == vehicle) {
+                        c.err(f, st.line, format!("unknown vehicle \"{}\"", vehicle));
+                    }
+                }
+                Verb::Talk { cast, dialogue } => {
+                    c.placed(sc, st.line, cast);
+                    dlg(&mut c, dialogue, &mut used_d);
+                }
+                Verb::Say { dialogue } | Verb::Narrate { dialogue } => dlg(&mut c, dialogue, &mut used_d),
+                Verb::Cut { cut } => {
+                    if sc.cut(cut).is_none() {
+                        c.err(f, st.line, format!("no cut \"{}\" in this scene", cut));
+                    }
+                    used_c.insert(cut.clone());
+                }
+                Verb::Follow { cast, mark: m } => {
+                    c.placed(sc, st.line, cast);
+                    mark(&mut c, m);
+                }
+                Verb::Fight { cast } => c.placed(sc, st.line, cast),
+                Verb::Job { kind, .. } if crate::jobs::JobKind::from_key(kind).is_none() => c.err(f, st.line, format!("unknown job kind \"{}\"", kind)),
+                Verb::Goto { stage } if sc.stage_index(stage).is_none() => c.err(f, st.line, format!("goto: no stage \"{}\"", stage)),
+                _ => {}
+            }
+            let needs_text = !matches!(st.verb, Verb::Cut { .. } | Verb::Talk { .. } | Verb::Say { .. } | Verb::Narrate { .. } | Verb::Goto { .. } | Verb::End | Verb::Wait { .. });
+            if needs_text && st.text.is_empty() {
+                c.err(f, st.line, format!("the stage \"{}\" needs a `text` line: the objective the HUD shows", st.id));
+            }
+            c.text(f, st.text_line, &st.text, true);
+            if let Some(Cond::Flag(fl) | Cond::Not(fl)) = &st.cond {
+                if !flags.contains(fl) {
+                    c.err(f, st.line, format!("if: no scene sets the flag \"{}\"", fl));
+                }
+            }
+            c.effects(sc, st.line, &st.start);
+            c.effects(sc, st.line, &st.then);
+        }
+        for (i, ok) in reachable(sc).iter().enumerate() {
+            if !ok {
+                c.err(f, sc.stages[i].line, format!("the stage \"{}\" can never be reached", sc.stages[i].id));
+            }
+        }
+        for d in &sc.dialogues {
+            let in_cut = d.items.iter().all(|it| matches!(it, DItem::Line(l) if used_lines.contains(&l.key)));
+            if !used_d.contains(&d.id) && !in_cut {
+                c.warn(f, d.line, format!("the dialogue \"{}\" is not played by any stage or cut", d.id));
+            }
+        }
+        for cut in &sc.cuts {
+            if !used_c.contains(&cut.id) {
+                c.warn(f, cut.line, format!("the cut \"{}\" is not played by any stage", cut.id));
+            }
+        }
+        c.effects(sc, sc.line, &sc.done);
+    }
+    let mut issues = c.issues;
+    issues.sort();
+    issues.dedup();
+    needed.sort();
+    needed.dedup();
+    Report { issues, needed }
+}
