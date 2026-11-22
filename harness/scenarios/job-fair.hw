@@ -1,0 +1,28 @@
+# To the fair: a cob and trap fetched from Cob Close, driven by key along the lane, and shown to the dealers at the Fair Field
+time 9
+rep 30
+place fair field
+wait 2
+job start fair 1
+until job == fair 4
+job goto
+wait 1
+shot the-cob-to-sell
+tap f
+until job_in_car == true 6
+until job_stage == 1 4
+expect on_trap == true
+shot up-on-the-trap
+hold w 4
+expect gait > 0
+shot walk-on
+release
+job goto
+until job_last == done:fair 8
+orbit 160 16 5 1.5
+wait 1
+shot shown-at-the-fair
+expect on_trap == false
+expect cash > 40
+expect rep == 38
+expect fps > 20

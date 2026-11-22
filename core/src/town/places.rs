@@ -167,6 +167,26 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, cx: f32, cz: f32) {
         Kind::Shops => shops(g, &c),
         _ => {}
     }
+    // its name, where the builder has not written it up itself
+    match lm.kind {
+        Kind::Pub => {
+            // the fascia over the door and windows of the house
+            let p = sub(&c, -27.0, -28.0);
+            let base = g.level(&p, 0.0, 0.0, 12.0, 10.0);
+            g.lifted(base, |g| {
+                g.cbox(&p, 0x14201a, 0.4, -0.07, 11.6, 0.0, 3.02, 3.56);
+                g.cbox(&p, 0xd9b55a, 0.4, -0.08, 11.6, -0.07, 3.02, 3.05);
+                g.cbox(&p, 0xd9b55a, 0.4, -0.08, 11.6, -0.07, 3.53, 3.56);
+                let px = (10.6 / (lm.name.chars().count() as f32 * 6.0)).min(0.062);
+                g.sign(&p, &lm.name, 6.0, 3.29 - 3.5 * px, -0.09, px, 0xd9b55a);
+            });
+        }
+        Kind::Market | Kind::Chippy | Kind::Shops => {
+            let x = if lm.kind == Kind::Market { 16.0 } else { -6.0 };
+            g.name_board(&c, &lm.name, x, -30.7, 0x1f3a2c, 0xe8d9a0);
+        }
+        _ => {}
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -308,7 +328,7 @@ fn church(g: &mut Gen, c: &F) {
     g.tree_kind(wx, wz, 12.0, 0);
     let (bx, bz) = c.p(2.6, -15.0);
     g.prop(PropKind::Bench, bx, bz, c.heading() + PI / 2.0, 0x4a3a2a);
-    g.name_board(c, "ST HILDAS", 6.0, -28.6, 0x1f3a2c, 0xe8d9a0);
+    g.name_board(c, "St Hilda's Church", 6.0, -28.6, 0x1f3a2c, 0xe8d9a0);
 }
 
 pub(super) fn stall(g: &mut Gen, c: &F, x: f32, z: f32, col: u32) {
@@ -490,7 +510,7 @@ fn scrapyard(g: &mut Gen, c: &F) {
             g.cbox(c, 0x3a3d40, s * 5.0 - 0.15, -30.15, s * 5.0 + 0.15, -29.85, 0.0, 5.2);
         }
         g.cbox(c, 0x1d2a3a, -5.2, -30.1, 5.2, -29.9, 4.0, 5.3);
-        g.sign(c, "HARTWELLS", 0.0, 4.62, -30.12, 0.085, 0xf2d23c);
+        g.sign(c, "HARTWELL'S", 0.0, 4.62, -30.12, 0.085, 0xf2d23c);
         g.sign(c, "SCRAP METAL & SPARES", 0.0, 4.12, -30.12, 0.05, 0xf2efe2);
     });
     g.gcoll(c, -5.2, -30.2, -4.8, -29.8, 5.0, false);
@@ -795,7 +815,7 @@ fn allotments(g: &mut Gen, c: &F) {
     }
     let (x, z) = c.p(3.0, -27.5);
     g.c.parked.push((x, z, c.heading() + PI));
-    g.name_board(c, "PIGEON BANK ALLOTMENTS", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
+    g.name_board(c, "Pigeon Bank Allotments", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
 }
 
 fn cemetery(g: &mut Gen, c: &F) {
@@ -848,7 +868,7 @@ fn cemetery(g: &mut Gen, c: &F) {
     }
     let (bx, bz) = c.p(2.6, -12.0);
     g.prop(PropKind::Bench, bx, bz, c.heading() + PI / 2.0, 0x4a3a2a);
-    g.name_board(c, "HOWE HILL CEMETERY", 9.5, -30.6, 0x1c1c1e, 0xd9b55a);
+    g.name_board(c, "Howe Hill Cemetery", 9.5, -30.6, 0x1c1c1e, 0xd9b55a);
 }
 
 fn school(g: &mut Gen, c: &F) {

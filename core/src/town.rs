@@ -1348,6 +1348,9 @@ fn industrial(g: &mut Gen, cx: f32, cz: f32) {
     for (a, b) in [((-28.5, -28.5), (28.5, -28.5)), ((28.5, -28.5), (28.5, 28.5)), ((-28.5, 28.5), (-28.5, -28.5)), ((-28.5, 28.5), (-6.0, 28.5)), ((6.0, 28.5), (28.5, 28.5))] {
         g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
     }
+    // the firm's board at the gate (the landmark's name where the works is one)
+    let firm = plan().landmark(g.ci, g.cj).map(|l| l.name.clone()).unwrap_or_else(|| signs::firm_name(g.ci, g.cj).to_string());
+    g.name_board(&F::new(cx, cz, 1), &firm, 15.0, -29.3, 0x23405c, 0xf2efe2);
     match works_kind(g.ci, g.cj) {
         0 => {
             g.shed(&F::new(cx - 24.0, cz - 26.0, 0), 4, 26.0);

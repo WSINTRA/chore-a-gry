@@ -97,24 +97,21 @@ pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
     !((-25.0 + k as f32 * 10.0).abs() < 6.0 && r == 1) && hash(ci, cj, 700 + (r * 6 + k) as u32) % 100 < 88
 }
 
-/// The spots of a block: who is to be found there, and when. The same every time.
-pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
+/// Who is to be found at a place of a given kind, and when: the place is its middle (`cx`,
+/// `cz`), the way its front faces (`rot`, as `plan::Landmark`) and a key that fixes its random
+/// choices. Nothing here knows about the street grid, so it holds for a place put anywhere.
+pub fn place_spots(kind: Kind, cx: f32, cz: f32, rot: u8, key: (i32, i32)) -> Vec<Spot> {
     let mut v: Vec<Spot> = vec![];
-    if ci > MAX_I || !crate::plan::inside(ci, cj) {
-        return v;
-    }
-    let (cx, cz) = block_center(ci, cj);
-    let lm = plan().landmark(ci, cj);
-    let rot = lm.map_or(0, |l| l.rot);
+    let (ci, cj) = key;
     let o = out(rot);
     let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
-    // in the landmark's frame
+    // in the place's own frame
     let mut loc = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| {
         let (wx, wz) = at(cx, cz, rot, x, z);
         put(wx, wz, face, act, r, when)
     };
     let h = |s: u32| hash(ci, cj, 800 + s);
-    match lm.map(|l| l.kind) {
+    match Some(kind) {
         Some(Kind::Market) => {
             for r in 0..3 {
                 for k in 0..6 {
@@ -260,6 +257,21 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
         }
         _ => {}
     }
+    v
+}
+
+/// The spots of a block of the street grid: its landmark's (`place_spots`), or for an ordinary
+/// block the kids, walkers and bench-sitters its kind has, and the queue at its bus stop. The
+/// same every time. (This and `Sim::crowd_manage` are the only parts that go by block.)
+pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
+    if ci > MAX_I || !crate::plan::inside(ci, cj) {
+        return vec![];
+    }
+    let (cx, cz) = block_center(ci, cj);
+    let lm = plan().landmark(ci, cj);
+    let mut v = lm.map_or(vec![], |l| place_spots(l.kind, cx, cz, l.rot, (ci, cj)));
+    let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
+    let h = |s: u32| hash(ci, cj, 800 + s);
     if lm.is_none() || lm.is_some_and(|l| !l.kind.takes_block()) {
         match (cell_kind(ci, cj), district(ci, cj)) {
             (CellKind::Park, _) => {

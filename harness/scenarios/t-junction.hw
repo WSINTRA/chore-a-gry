@@ -1,0 +1,27 @@
+# A road that ends in a T-junction where the plan has left the road beyond it out: driven up to in the starter car with the traffic about, then seen from above with the map
+tp -71.6 16 0
+tap f
+until in_car == true 4
+cartp -157 -330 0
+wait 0.5
+shot the-road-ahead-ends
+hold w 2.2
+shot coming-to-the-t
+hold space 1.5
+release
+orbit 180 14 9 1
+wait 1
+shot stopped-at-the-t
+orbit off
+aerial 110 120 180
+wait 4
+shot the-t-from-above
+wait 6
+shot traffic-at-the-t
+aerial off
+map big
+wait 0.5
+shot map-shows-the-gaps
+map small
+expect car_hp > 10
+expect fps > 20

@@ -226,6 +226,12 @@ pub fn town_sign_at(ns: bool, i: i32, j: i32) -> Option<u8> {
     }
 }
 
+/// The firm on the board at a works gate, where the plan has not named the works.
+pub fn firm_name(ci: i32, cj: i32) -> &'static str {
+    const FIRMS: [&str; 12] = ["Dorman Wire Works", "Skelby Tar & Chemical", "Cargo Fleet Castings", "Tilery Engineering", "Mallone Skip Hire", "N.E. Cold Stores", "Beckfoot Foundry", "Zetland Haulage", "Pease & Son Timber", "Coble Marine Engines", "Saltwell Plant Hire", "Staithe Rope & Net"];
+    FIRMS[(hash(ci, cj, 95) % 12) as usize]
+}
+
 /// The routes that call at a bus stop on a main road.
 pub fn bus_routes(ns: bool, line: i32) -> &'static str {
     match (ns, line) {

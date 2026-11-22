@@ -1194,7 +1194,8 @@ mod tests {
             for i in plan::I0..=MAX_I {
                 for ns in [true, false] {
                     let (class, name) = if ns { (road_ns(i, j), p.street_ns(i, j)) } else { (road_ew(i, j), p.street_ew(i, j)) };
-                    if !class.exists() {
+                    // (east of the promenade road there are only the sands)
+                    if !class.exists() || (!ns && i >= MAX_I) {
                         continue;
                     }
                     n += 1;
