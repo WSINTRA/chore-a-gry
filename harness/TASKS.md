@@ -742,6 +742,11 @@ Still wrong, roughly by how much it shows:
     of the crossing road reach, and the land between the loops of an estate is grass.
   - **The viaduct and the pier** still stand where `landmarks.txt` put them on the lattice,
     and the railway is draped on the ground either side of the viaduct.
+  - **Paving in shade reads blue** (`boards` shot `chippy`; `before-switch/shade` against
+    `webgpu/shade`, the same shop parade at 13:00 and 18:00 in the old town and the new): the
+    old town's paving in shade is just as blue, so it is the WebGPU client's sky fill on the
+    light grey `T_PAVE`, not the new town's geometry or materials; left alone. Fixed when the
+    sky's diffuse light (`sky.rs`, `env`/`ambient`) is warmed or the paving's albedo is warmer.
   - **The bridge's embankments** take the field or verge texture of whatever they rise out of
     (striped crops up the bank), and a vehicle that leaves a deck sideways drops to the ground.
   - Superseded notes from before the switch: `new-aerial`, `new-streets`,
