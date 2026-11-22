@@ -567,7 +567,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         }
         for (q, y, hex) in front_bulbs(n, e, x0, z0) {
             g.p.col(0x202020).cuboid(v3(q[0], y + 0.2, q[1]), v3(0.03, 0.3, 0.03));
-            g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.22, 0.28, 0.22));
+            g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.15, 0.2, 0.15));
         }
     }
     // lamps, parked cars and bins: one place every few metres along, decided by hash
@@ -947,7 +947,24 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             }
         }
         PlotKind::Garages => g.garages(&frame(0.5), 6),
-        PlotKind::Shop => g.parade(&frame(0.0), 1, 1 + (he % 2) as usize, None),
+        PlotKind::Shop => {
+            // in the town centre two or three floors of flats over the shop, elsewhere one or
+            // two; behind it a yard walled in brick with a coal house at the bottom
+            let centre = n.layout.districts.get(p.district as usize).is_some_and(|d| d.pattern == Pattern::Centre);
+            let uppers = if centre { 2 + (hash(i as i32, 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
+            let f = frame(0.0);
+            g.parade(&f, 1, uppers, None);
+            if p.d > 13.0 {
+                g.top(&f, T_CONCRETE, 0.0, 10.0, 6.0, p.d - 0.2, 0.12);
+                g.boundary(&f, 6, 0.0, 10.0, 0.0, p.d - 0.2, true);
+                g.boundary(&f, 6, 0.0, p.d - 0.2, 6.0, p.d - 0.2, true);
+                let b = g.level(&f, 3.6, p.d - 2.6, 5.8, p.d - 0.4);
+                g.lifted(b, |g| {
+                    g.boxw(&f, T_BRICK, 3.6, p.d - 2.6, 5.8, p.d - 0.4, 0.0, 2.1);
+                    g.slab(&f, T_FELT, 3.5, p.d - 2.7, 5.9, p.d - 0.3, 2.1);
+                });
+            }
+        }
         PlotKind::Guest => {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
@@ -1573,7 +1590,10 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
             site_box(&mut out.soft, &f, (16.0, 0.5, 22.0, 7.5), 8.0, STONE);
             site_box(&mut out.soft, &f, (-14.0, 1.0, -8.0, 7.0), 19.0, STONE);
         }
-        "market" => site_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, BRICK),
+        "market" => {
+            site_box(&mut out.soft, &f, (-24.0, 20.5, 24.0, 30.5), 9.6, BRICK);
+            site_box(&mut out.soft, &f, (-31.0, -24.0, -21.0, 18.0), 9.6, BRICK);
+        }
         "postoffice" | "chippy" => {
             site_box(&mut out.soft, &f, (-24.0, -28.5, 24.0, -18.5), 7.5, BRICK);
             site_box(&mut out.soft, &f, (-24.0, 18.5, 24.0, 28.5), 6.6, BRICK);

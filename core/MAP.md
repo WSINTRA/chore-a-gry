@@ -15,7 +15,7 @@ checks them in seconds).
     cargo test -p chore_core --release map_overview -- --ignored --nocapture
     cargo test -p chore_core --release roads::                       # the graph's own tests
     cargo test -p chore_core --release graph_                        # the town built on it
-    cargo test -p chore_core --release estate_density -- --ignored --nocapture
+    cargo test -p chore_core --release estate_density -- --nocapture
 
 Look at `harness/out/roads/town.png` (and `overview.png`, `close-*.png` at 2 px to the metre)
 after every change to `network.txt`: the picture is how the layout is judged. `map_overview`
@@ -63,22 +63,27 @@ same every time:
 
 Beyond the districts, lanes are a loose mesh between jittered points 560 m apart (`layout::lanes`),
 cut where they would enter a district, cross the railway or the bypass; each farm gets a track
-to the nearest road. The outskirts are finite: lanes reach about 1.5 km beyond the town and the
-A-roads stop at 4 km. Street names come from `streets.txt` (a name that ends as that kind of
+to the nearest road. Lanes are generated out to about 6 km from the town (beyond that, and beyond
+the ends of the A-roads at 4 km, the country has no roads). Street names come from `streets.txt` (a name that ends as that kind of
 street does), then from word lists.
 
 ### Plots: what stands along the roads
 
 Plots are laid along both sides of every edge by its district's kind (`layout::plots`):
-terraced houses, shops on main roads and in the centre, guest houses on the front, works units,
-flats, village cottages, and on the council estates pairs of semis, short terraces of four
-(about one block in three) and now and then a garage court of six lock-ups. A council house is
-6 m wide behind a 5.3 m front garden, with a back garden of up to 21 m that is cut short (to
-6 m at the least) where it would run into the plots of the road behind; the private houses of
-the closes stand on 12 by 30 m plots. Anything that would stand in a road, water, an open space
-or another plot is left out, so houses follow the curve of their street and stop for junctions.
-`estate_density` prints houses to the hectare per district (the council estates are at 17 to
-22, the closes at 7 to 9, the terraces at 41 to 60).
+terraced houses (with a corner shop at one street end in three), shops on main roads and in the
+centre (flats over, two or three floors in the centre, a walled yard behind), guest houses on the
+front, works units, flats, village cottages, and on the council estates pairs of semis, short
+terraces of four or six (about every other block) and now and then a garage court of six
+lock-ups, with a pair set across each corner of an estate junction facing it. A council house is
+6 m wide behind a 5.3 m front garden. Every plot is first laid at its shortest (19 m for a
+council house) so that the frontages behind and beside it get their houses too, and the back
+gardens are then let out three metres at a time into whatever land is left, up to 34 m; the
+private houses of the closes stand on 12 by 30 m plots. Anything that would stand in a road,
+water, an open space or another plot is left out, so houses follow the curve of their street and
+stop for junctions. `estate_density` (a test) prints houses to the hectare per district, on the
+district's own land (less open spaces and named sites), and fails if a council estate is under
+24: they are at 25 to 27 (they were 19 to 22), the closes at 7 to 9, the terraces at 43 to 60.
+Estate loops are 52 m in from the edge and 60 m apart by default (`first`, `spacing`).
 
 ### Named places
 
@@ -193,6 +198,11 @@ is still read for what the network does not say:
 
 `core/src/town/graph.rs`, `far_tile` and `far_ground_graph`, give for any tile a cheap stand-in
 for what will be built there: its ground textures, its roads as strips, its houses as boxes,
-the cooling towers and the gas holder (`place_far`), its woods as blobs. The renderer draws these out to
-1.9 km (`render.rs`, `Far`). A new kind of place wants a line in `place_far` as well as its
-builder if it is tall enough to show from a distance, or it will pop in at 320 m.
+the cooling towers and the gas holder (`place_far`), its woods as blobs; the low landmarks
+(church, market, shops, pubs, post office, bus station) as boxes drawn only where their tile is
+not loaded, so they neither pop in at 320 m nor show through the real building; and after dark
+(`FarCell::lit`, `lit_soft`, shown only when the lamps are on) the lit windows on the houses'
+fronts, every street lamp with its pool of orange on the road, the illuminations along the
+Front and the red lights on the power station. The renderer draws these out to 1.9 km
+(`render.rs`, `Far`). A new kind of place wants a line in `place_far` as well as its builder, or
+it will pop in at 320 m.

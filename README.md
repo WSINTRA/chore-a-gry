@@ -26,7 +26,7 @@ fingerposts and under the district on the screen. The places have their people: 
 browsers at the market, queues at the bus station and the stops, a crowd at Beck Lane on an
 afternoon, dealers at the fair, drinkers outside the pubs of an evening, anglers on the pier; and
 a green minibus, the 12 Circular, goes round the main roads and stops at its shelters. Beyond the
-town the lanes run on a mile or so into open country. Land too far off to be loaded is drawn at
+town the lanes run on some miles into open country. Land too far off to be loaded is drawn at
 low detail from the same network and rules.
 
 The town is generated in code at start-up: brick, pebbledash, slate, pantile and tarmac textures
@@ -68,6 +68,7 @@ from; a host that does not follow links needs that folder copied there.
 | 1-4 at a work board | take a job, or buy at the wagon's yard (boards are blue squares on the map, the wagon gold) |
 | X twice | jack the current job in |
 | M | the map of Skelby, on and off |
+| R, N | in a motor: the radio off and on, the next track |
 | Esc | pause |
 
 Horse-and-traps share the roads with the cars (about one vehicle in fifteen in town, more on the
@@ -75,6 +76,13 @@ lanes) and can be taken like any motor. A trap cannot burn or blow up: knocked a
 a wheel and stops, and gunfire close by makes the horse bolt; the horse is never hurt. Cobs are
 tethered on greens and verges and turned out loose in some pastures, and on other pastures men
 course a hare with a running dog (she always gets away).
+
+In anything with an engine the radio is on: Skel FM, 96.4, playing the author's own tracks
+(`assets/music/`, kept out of git and served as `executor-wasm/music`; `story/music.txt` names
+them). It is broadcast, so what is on goes by the clock and a second motor finds the same track
+further on; the station ident and the track's title come up as words on the screen, the music
+drops under dialogue, and of an evening it can be heard, muffled, outside the pubs' doors. There
+is no radio on the horse and trap, and none at all when the music folder is missing.
 
 Work is found at the wagon on the green and at noticeboards round the town. Money and your name are
 kept in the browser (localStorage); "Reset saved progress" on the title screen wipes them.

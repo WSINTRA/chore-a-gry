@@ -494,6 +494,8 @@ impl Gen {
             2 => (T_FENCE, 1.1, 0.04, 0x6b5236),
             3 => (T_FENCE, 1.9, 0.04, 0x6b5236),
             4 => (T_HEDGE, 1.9, 0.6, 0x2a4020),
+            // the high brick wall of a back yard
+            6 => (T_BRICK, 1.9, 0.11, 0x6f6a61),
             _ => (T_STONE, 1.25, 0.28, 0x6e6a60),
         };
         let along_x = (x1 - x0).abs() > (z1 - z0).abs();

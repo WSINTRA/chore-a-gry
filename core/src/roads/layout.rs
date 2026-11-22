@@ -185,7 +185,7 @@ impl PlotKind {
             PlotKind::Row => (24.0, 34.0, 2.6),
             PlotKind::Garages => (18.0, 15.0, 2.0),
             PlotKind::Detached => (12.0, 30.0, 3.0),
-            PlotKind::Shop => (6.0, 15.0, 0.0),
+            PlotKind::Shop => (6.0, 24.0, 0.0),
             PlotKind::Guest => (7.2, 20.0, 0.0),
             PlotKind::Shed => (24.0, 30.0, 8.0),
             PlotKind::Cottage => (6.0, 16.0, 0.0),
@@ -198,6 +198,7 @@ impl PlotKind {
         match self {
             PlotKind::Semi | PlotKind::Row => 19.0,
             PlotKind::Detached => 20.0,
+            PlotKind::Shop => 15.0,
             k => k.size().1,
         }
     }
@@ -760,6 +761,11 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                     } else if h % 100 > 95 && ed.class == Class::Estate {
                         kind = PlotKind::Garages;
                     }
+                }
+                // a corner shop at the end of a terraced street where it meets another, one
+                // corner in three
+                if kind == PlotKind::Terrace && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(e as i32, side as i32, 87) % 3 == 0 {
+                    kind = PlotKind::Shop;
                 }
                 let (mut w, _, mut gap) = kind.size();
                 // (a pair keeps room for a drive between it and the next; a row has a passage)
