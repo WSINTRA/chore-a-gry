@@ -251,23 +251,11 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
 
 ## 7. Sound and voice
 
-- **Voices.** The author will record voice-overs for the characters. When a scene's lines are
-  final, write a plain-text script per scene in `voice/scripts/` (one line per take: file name,
-  speaker, the line, a respelling for any Romanes word, a delivery note), say it is ready, and
-  the recordings come back into `voice/takes/`. Text-to-speech is only for hearing drafts.
-  Earlier plan, kept for drafts: try text-to-speech first so every scene can be heard while it is being written.
-  Run it on the build machine as an asset step, like the Blender bakes: script in, audio files
-  out, committed alongside the scene files. Models to evaluate (check each one's licence and
-  whether its British voices are any good before relying on it): Piper, which has British
-  English voices including a Northern English male; Kokoro; and larger voice-cloning models,
-  which only make sense with a consenting speaker's recordings.
-  - What will go wrong: North East accents and Romanes pronunciation. Most models will give a
-    generic southern or "received" English and will mangle *muskra*, *groiéngro*, *kushti bak*.
-    Plan for a pronunciation table (respellings per word), and listen to every line.
-  - The Puro's Romanes carries the story. If synthetic speech cannot do it justice, record him:
-    one real speaker for one character is the best money the project could spend.
-  - Until voices are good enough, ship scenes subtitled with a light non-verbal vocal (breath,
-    a hum, a laugh) rather than bad speech.
+- **Voices.** The author records every voice; there is no text-to-speech step. When a scene's
+  lines are final, write a plain-text script per scene in `voice/scripts/` (one line per take:
+  file name, speaker, the line, a respelling for any Romanes word, a delivery note), say it is
+  ready, and the recordings come back into `voice/takes/`. Until a scene is recorded it plays
+  with subtitles only.
 - **Music.** The score is the author's own. Two EPs are in `assets/music/` (kept out of git;
   these are working copies, to be replaced by the original masters):
   *Tapes from the Trailer* (Take What Is Yours, North Wind Saviour, Arc Angel, Ugly on the
@@ -330,7 +318,7 @@ the people in his family who did not come back and says "in some places, nobody 
 
 1. **Vertical slice (beats 1 to 4).** Prison gate to the first lesson, about twenty minutes:
    story-mission chain, dialogue with subtitles, three cut scenes, ten words with HUD switching,
-   stop-and-search, one prejudiced shop, text-to-speech try-out for three characters.
+   stop-and-search, one prejudiced shop, a recording script for the slice's lines.
    It proves every new system once.
 2. **Act one complete,** with the offer scene and Mallone's first move.
 3. **Fighting and Mallone's organisation,** then act two missions one at a time.
