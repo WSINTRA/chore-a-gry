@@ -101,6 +101,10 @@ struct Actor {
     gesture: u8,
     /// Seconds since the gesture was asked for (a nod plays once from then).
     gesture_t: f32,
+    /// The gesture they go back to when a line's own gesture is done (`cast`, timeline).
+    base: u8,
+    /// The gesture is a line's, held while they say it.
+    line_g: bool,
     /// Expression (`data::EXPRESSIONS`) and hand poses (`data::HANDS`, left and right).
     expr: u8,
     hands: [u8; 2],
@@ -110,7 +114,7 @@ struct Actor {
 
 impl Actor {
     fn new(cast: &str, id: u32, to: (f32, f32), face: Face) -> Actor {
-        Actor { cast: cast.into(), id, to, speed: 1.45, face, pose: Pose::Stand, gesture: 0, gesture_t: 0.0, expr: 0, hands: [0; 2], look: None }
+        Actor { cast: cast.into(), id, to, speed: 1.45, face, pose: Pose::Stand, gesture: 0, gesture_t: 0.0, base: 0, line_g: false, expr: 0, hands: [0; 2], look: None }
     }
 }
 
@@ -387,6 +391,7 @@ impl Director {
             if p.cast == "ladjo" {
                 run.ladjo.pose = p.pose;
                 run.ladjo.gesture = gesture_code(&p.gesture);
+                run.ladjo.base = run.ladjo.gesture;
                 run.ladjo.expr = expr_code(&p.expr);
                 run.ladjo.hands = [hand_code(&p.hand); 2];
                 if let Some(vid) = p.on.as_ref().and_then(|v| run.vehicles.iter().find(|q| &q.0 == v)).map(|q| q.1) {
@@ -417,7 +422,7 @@ impl Director {
             hm.pose = p.pose.code();
             hm.gesture = gesture_code(&p.gesture);
             // (a held gesture is already taken up when the scene opens)
-            run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, hm.id, (x, z), p.face.clone()) });
+            run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, hm.id, (x, z), p.face.clone()) });
         }
         if let Some(m) = &sc.music {
             self.music(m);
@@ -1101,6 +1106,8 @@ impl Director {
                 Ev::Gesture { cast, gesture } => {
                     if let Some(a) = self.act_mut(cast) {
                         a.gesture = gesture_code(gesture);
+                        a.base = a.gesture;
+                        a.line_g = false;
                         a.gesture_t = 0.0;
                     }
                 }
@@ -1253,6 +1260,7 @@ impl Director {
             }
             if let Some(g) = gesture {
                 a.gesture = g;
+                a.line_g = true;
                 a.gesture_t = 0.0;
             }
         }
@@ -1263,11 +1271,20 @@ impl Director {
         }
     }
 
+    /// The gestures' clocks; a line's gesture lets go once the line is said (and a nod or a
+    /// shrug has played out), back to the gesture the scene gave them.
     fn gesture_clock(&mut self, dt: f32) {
+        let speaker = self.speaking().map(|(l, _)| l.speaker.clone());
         if let Some(run) = self.run.as_mut() {
-            run.ladjo.gesture_t += dt;
-            for a in &mut run.actors {
+            for a in run.actors.iter_mut().chain(std::iter::once(&mut run.ladjo)) {
                 a.gesture_t += dt;
+                if a.line_g && speaker.as_deref() != Some(a.cast.as_str()) && crate::gesture::once(a.gesture).is_none_or(|d| a.gesture_t > d) {
+                    a.line_g = false;
+                    if a.gesture != a.base {
+                        a.gesture = a.base;
+                        a.gesture_t = 0.0;
+                    }
+                }
             }
         }
     }
