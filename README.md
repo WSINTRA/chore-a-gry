@@ -27,6 +27,13 @@ Beyond the plan the land is endless and procedural, as the whole map used to be:
 is derived from its coordinates, the same every time, and the two are blended over the plan's
 outer blocks. Land too far off to be loaded is drawn at low detail from the same plan and rules.
 
+A second design of the same town, off the lattice, is behind `?roads=new`: a road network drawn
+as curves in `core/map/network.txt` (A-roads and roundabouts, a bypass with slip roads, terraces
+in small grids at their own angles, estates of loops and closes, a meandering beck, a harbour)
+with the houses following their streets. It can be driven and walked, with traffic and people on
+it, but the jobs, the bus and the street signs are not on it yet, so it is not the default
+(`core/MAP.md`, "The road network").
+
 The town is generated in code at start-up: brick, pebbledash, slate, pantile and tarmac textures
 with normal maps, complete house and shop fronts with sign-writing, the sky. What moves about in it
 is modelled in Blender by the scripts in `assets/` and shipped as baked meshes and atlases: the cars
@@ -104,6 +111,7 @@ file (`webgpu/src/mirror.rs`).
 ## Layout
 
 - `core/` - `chore_core`, everything that is not drawing (no engine types):
+  - `roads.rs`, `roads/*.rs`, `map/network.txt` - the free-form road network (`?roads=new`): the graph, its generators, the ground graded to it; `town/graph.rs` builds the tiles on it, `sim/graph.rs` drives and walks it
   - `plan.rs`, `map/*.txt`, `MAP.md` - the designed heartland as editable text, and its reader (`tools/townplan.py` drafts the closed roads and the street names)
   - `crowd.rs` - the people at places and what they do there; `bus.rs` - the town bus and its route
   - `world.rs` - the map: districts, heights, road classes (plan first, procedural outside it), cell bookkeeping, collision queries
