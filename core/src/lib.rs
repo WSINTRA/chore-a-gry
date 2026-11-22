@@ -13,6 +13,7 @@ pub mod models;
 pub mod plan;
 pub mod ragdoll;
 pub mod render;
+pub mod roads;
 pub mod sim;
 pub mod tex;
 pub mod town;

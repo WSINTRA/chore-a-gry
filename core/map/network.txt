@@ -1,0 +1,198 @@
+# Skelby's road network: the authored part. Format: core/MAP.md ("The road network").
+# x runs east, z south, in metres; north is up when z is drawn downwards. Points are "x,z".
+# A line that starts with white space continues the one before.
+#
+#   road <class> "<name>" [oneway] [straight] : points     a smooth curve through the points
+#   junction roundabout|mini|signals x,z [radius]          the kind of the junction nearest a point
+#   bridge x,z                                             roads crossing here do not meet
+#   rail "<name>" : points        water <width> "<name>" : points        coast : points (north to south)
+#   district <pattern> "<name>" [key=value ...] : outline  local streets are generated inside
+#   area <kind> "<name>" : outline                         open space or one big site: no streets or plots
+#   place <kind> "<name>" x,z                              a landmark (it is stood beside the nearest road)
+#
+# Classes: dual a main street estate terrace alley lane track path.
+# Patterns: terraces centre estate avenues closes works towers village front.
+
+coast : 330,-3300 300,-2700 250,-2200 225,-1800 245,-1400 262,-1050 262,300 280,600 330,900 400,1200 410,1500 370,1900 330,2400 300,3000
+
+# ---------------------------------------------------------------- water and rail
+water 9 "Skel Beck" : -2900,-960 -2640,-930 -2400,-900 -2200,-945 -2000,-905 -1800,-940 -1600,-900 -1450,-935 -1320,-920 -1180,-900
+  -1050,-945 -940,-905 -848,-925 -740,-950 -620,-905 -500,-940 -380,-900 -260,-945 -140,-905 -40,-935 52,-925 70,-928
+water 4 "Hagg Beck" : -1900,-1500 -1840,-1350 -1760,-1220 -1700,-1100 -1640,-1000 -1600,-905
+water 6 "Whinney Gill" : -760,-10 -680,30 -600,60 -480,40 -380,25 -300,70 -200,120 -92,145 0,165 90,150 165,142 270,140
+water 5 "Ings Beck" : -1500,720 -1250,760 -1000,770 -800,810 -500,780 -200,830 60,880 250,900 340,905
+
+rail "Skelby and Moors Line" : -1150,2900 -1180,2300 -1160,1700 -1230,1100 -1290,600 -1310,250 -1320,-100 -1320,-540 -1320,-720
+  -1320,-1120 -1310,-1300 -1240,-1480 -1080,-1620 -850,-1720 -500,-1790 -150,-1900 0,-2200 40,-2700 60,-3300
+rail "Beckfoot Branch" : -1318,-1180 -1250,-1215 -1100,-1205 -900,-1200 -700,-1225 -520,-1235 -300,-1200 -120,-1165 20,-1140 140,-1120 235,-1095
+
+# ---------------------------------------------------------------- A-roads and the bypass
+road a "Coast Road" : 150,-2900 130,-2500 105,-2100 72,-1750 48,-1500 42,-1250 47,-1050
+road a "Coast Road" : 47,-1050 52,-925 62,-790 84,-660 95,-560
+road a "Coast Road" : 95,-560 101,-420 92,-250 86,-60 90,120 80,300 55,480 30,640
+road a "South Road" : 30,640 -10,820 -70,1050 -110,1350 -100,1700 -60,2100 -40,2600 -30,2950
+road a "Moor Road" : -4400,-430 -3800,-560 -3300,-640 -2800,-640 -2400,-615 -2000,-590 -1760,-580 -1560,-545
+road dual "Skelby Bypass" : -1560,-545 -1575,-330 -1520,-110 -1420,90 -1290,275 -1130,425 -940,535 -720,590 -480,632 -218,668
+road dual "Skelby Bypass" : -218,668 -60,668 30,640
+junction roundabout -1560,-545 22
+junction roundabout 95,-560 15
+junction roundabout 30,640 20
+junction roundabout -218,668 20
+junction roundabout 47,-1050 14
+
+# the junction with Langrigg Road: the bypass goes over, a roundabout either side, four slip roads
+bridge -905,545
+junction roundabout -895,455 14
+junction roundabout -915,640 14
+road a "" oneway : -1110,440 -1010,462 -940,462 -895,455
+road a "" oneway : -895,455 -850,470 -770,535 -690,598
+road a "" oneway : -640,609 -730,640 -840,652 -915,640
+road a "" oneway : -915,640 -990,622 -1080,540 -1160,402
+
+# ---------------------------------------------------------------- the old main roads
+road main "Moor Road" : -1560,-545 -1440,-538 -1320,-548 -1100,-556 -880,-560
+road main "High Street" : -880,-560 -760,-552 -640,-556 -520,-566 -400,-560 -320,-552
+road main "Staithe Bank" : -320,-552 -230,-566 -130,-560 -40,-548 40,-556 95,-560
+road main "Pier Road" : 95,-560 130,-553 164,-545
+road main "Langrigg Road" : -915,640 -905,545 -895,455 -880,300 -868,120 -880,-60 -898,-240 -890,-420 -880,-560
+road main "Beck Lane" : -850,-554 -848,-700 -846,-830 -848,-925 -858,-1020 -880,-1110 -900,-1200 -930,-1330 -985,-1480
+road main "Carr Lane" : -640,-556 -628,-420 -612,-280 -600,-150 -575,20 -530,170 -500,300 -470,400 -390,470 -290,505 -204,515
+junction signals -880,-560
+junction signals -320,-552
+junction signals -640,-556
+junction mini -612,-280
+junction mini -898,-240
+
+# ---------------------------------------------------------------- streets that tie the town together
+road street "Garth Road" : -120,-559 -102,-420 -86,-280 -80,-150 -80,60 -92,190 -150,300 -190,420 -210,560 -218,668
+road street "Whinney Lane" : 92,-250 0,-262 -86,-270 -200,-252 -330,-240 -470,-262 -612,-280
+road street "Carrside" : -612,-280 -750,-262 -898,-240
+road street "School Lane" : -898,-240 -1000,-335 -1120,-380 -1210,-460 -1238,-551
+road street "Ings Road" : -92,190 -230,215 -370,235 -500,300
+road street "Ings Road" : -500,300 -640,290 -770,310 -880,300
+road street "The Front" : 62,-790 110,-798 148,-765 163,-690 164,-545
+road street "The Front" : 164,-545 165,-200 163,100 160,220 138,288 80,300
+road street "Church Street" : -400,-560 -392,-640 -410,-720 -470,-760 -560,-770 -648,-740 -660,-650 -652,-557
+road street "Beckfoot Road" : 47,-1050 -60,-1048 -180,-1040 -300,-1045 -420,-1085 -540,-1105 -660,-1075 -760,-1085 -868,-1065
+road street "Dock Road" : 47,-1050 120,-1046 200,-1036 245,-1030
+road street "Howe Bank Road" : -930,-1330 -800,-1310 -640,-1330 -480,-1360
+road street "Beckside" : -847,-860 -700,-868 -560,-864 -420,-872 -280,-866 -150,-872 -40,-866 58,-850
+road street "Bank Street" : -135,-560 -142,-700 -150,-872
+road street "Gas Lane" : -410,-720 -418,-800 -420,-872
+road street "Bank Top" : -320,-552 -326,-400 -330,-240
+road street "Whinney Avenue" : -400,-248 -404,-100 -398,30 -385,140 -370,235
+road estate "The Green" : -80,-92 -20,-94 12,-80 17,-45 12,-10 -20,0 -80,0
+
+# ---------------------------------------------------------------- lanes out of town
+road lane "Howe Lane" : -985,-1480 -1060,-1620 -1120,-1800 -1150,-2050 -1100,-2400 -1150,-2900
+road lane "North Lane" : -480,-1360 -300,-1400 -120,-1470 48,-1500
+road lane "Raven Howe Road" : -1760,-580 -1790,-760 -1760,-900 -1700,-1050 -1790,-1200 -1880,-1300
+road track "" : -1880,-1300 -2050,-1380 -2250,-1420 -2400,-1500 -2540,-1550
+road lane "Ings Lane" : -915,640 -905,800 -860,1000 -880,1300 -840,1700 -900,2300 -850,2900
+road lane "Mine Road" : -905,800 -1010,850 -1140,890 -1280,915 -1460,880 -1630,850
+road lane "Keld Lane" : -2000,-590 -2080,-300 -2240,0 -2400,300 -2460,560 -2380,900 -2300,1300
+# the villages' own lanes
+road lane "Chapel Lane" : -2400,-615 -2392,-700 -2340,-770 -2300,-860
+road lane "Back Lane" : -2500,-621 -2480,-560 -2400,-525 -2310,-545 -2280,-608
+road lane "Keld Green" : -2420,370 -2490,380 -2530,450 -2500,515 -2455,522
+road lane "Ings Green" : -78,1100 -10,1110 30,1170 10,1240 -100,1250
+road lane "Mill Lane" : -90,1180 -170,1175 -240,1140
+
+# ---------------------------------------------------------------- open spaces and big sites
+area green "The Green" : -70,-84 -18,-86 5,-74 9,-45 5,-17 -18,-9 -70,-9
+area green "Back Green" : -68,-205 0,-210 2,-108 -68,-104
+area park "Bank Top Gardens" : -310,-690 -250,-690 -245,-600 -305,-596
+area park "Carr Lane Rec" : -760,-90 -640,-95 -630,20 -750,30
+area park "Langrigg Rec" : -1130,-320 -1040,-300 -1030,-225 -1125,-215
+area field "Langrigg School Field" : -1045,-185 -964,-185 -964,-80 -1045,-80
+area pasture "Hare Ings" : -1060,150 -940,150 -940,260 -1060,260
+area fair "Fair Field" : -350,380 -235,385 -230,482 -340,488
+area pasture "Cob Close" : -160,412 -60,412 -60,500 -160,500
+area park "Howe Bank Rec" : -740,-1420 -660,-1425 -655,-1350 -735,-1345
+area park "Beckside" : -1290,-985 -1180,-960 -1050,-1000 -940,-965 -868,-975 -868,-870 -940,-850 -1050,-890 -1180,-845 -1290,-860
+area basin "Skelby Harbour" : 60,-940 120,-962 215,-975 275,-1000 275,-900 215,-900 120,-905 60,-915
+area docks "The Staithe" : 62,-1034 250,-1022 262,-1000 215,-980 120,-967 62,-948
+area quay "Fish Quay" : 70,-900 215,-895 262,-895 262,-850 160,-850 70,-868
+area prison "HMP North Sands" : 128,-2230 215,-2230 218,-2030 126,-2030
+
+# ---------------------------------------------------------------- districts
+district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
+district centre "Skelby Town Centre" angle=-6 : -625,-545 -325,-540 -335,-250 -470,-268 -606,-285
+district terraces "Kiln Garth" angle=-8 : -842,-565 -665,-562 -668,-740 -700,-860 -838,-870
+district terraces "Kiln Garth" angle=6 : -878,-548 -650,-545 -622,-290 -750,-272 -890,-250
+district terraces "Staithe Bank" angle=22 : -390,-570 -140,-570 -150,-870 -420,-870 -415,-725
+district terraces "Staithe Bank" angle=-14 : -140,-570 85,-570 60,-790 55,-880 -150,-870
+district terraces "Staithe Bank" angle=31 : -320,-540 -125,-548 -104,-420 -90,-275 -200,-258 -330,-248
+district terraces "Staithe Bank" angle=-4 : -112,-548 88,-548 100,-420 93,-262 -80,-275 -98,-420
+district terraces "Langrigg Rows" angle=14 : -895,-250 -888,-420 -882,-550 -1100,-548 -1230,-545 -1205,-462 -1118,-388 -1000,-345
+district towers "The Heights" : -1100,-565 -890,-570 -862,-700 -900,-800 -1080,-790
+district front "The Front" : 70,-778 150,-758 160,-690 160,-200 159,100 156,220 134,284 84,295 92,120 88,-60 95,-250 103,-420 98,-560 88,-660
+district avenues "Whinney Garth Estate" angle=3 : -80,-262 90,-250 86,-60 90,130 0,150 -86,132 -80,60
+district estate "Whinney Garth Estate" first=58 spacing=70 : -90,-268 -200,-252 -330,-240 -400,-250 -400,10 -300,55 -200,105 -92,130 -80,60 -80,-150
+district estate "Whinney Garth Estate" : -92,150 -200,135 -300,85 -400,40 -440,150 -370,225 -230,205 -92,180
+district estate "Carr Lane Estate" : -610,-270 -750,-255 -890,-232 -872,-60 -860,120 -872,290 -770,300 -640,282 -510,290 -535,170 -580,20 -604,-150
+district closes "Garth Park" : -604,-270 -470,-255 -400,-245 -400,10 -440,150 -380,230 -500,290 -530,170 -578,20 -600,-150
+district estate "Langrigg Estate" : -900,-225 -1000,-322 -1120,-368 -1212,-445 -1285,-430 -1295,-100 -1280,100 -1200,250 -1060,330 -890,290 -878,120 -890,-60
+district closes "Ings Park" : -850,325 -520,325 -500,430 -440,540 -520,590 -720,555 -850,470
+district closes "Nab Rise" : -50,330 68,320 44,480 22,600 -50,640
+district estate "Howe Bank Estate" : -915,-1260 -700,-1265 -480,-1275 -440,-1500 -700,-1570 -990,-1530 -940,-1340
+district works "Beckfoot Works" angle=-3 : -840,-1190 -700,-1205 -520,-1215 -300,-1180 -120,-1148 30,-1125 40,-960 -100,-955 -300,-960 -500,-955 -700,-960 -835,-950
+district village "Gill Head" : -2560,-780 -2230,-760 -2220,-450 -2560,-460
+district village "Low Ings" : -240,1000 70,1010 90,1300 -270,1310
+district village "Cold Keld" : -2590,290 -2290,280 -2280,590 -2610,600
+
+# ---------------------------------------------------------------- named places
+place market "Skelby Market Place" -600,-605
+place postoffice "Skelby Post Office" -520,-610
+place church "St Hilda's Church" -440,-700
+place busstation "Skelby Bus Station" -690,-505
+place pub "The Wagon and Horses" -590,-505
+place supermarket "Savemore Supermarket" -440,-470
+place chippy "Staithe Fisheries" -40,-500
+place pub "The Ship Launch" -150,-610
+place green "Bank Top Gardens" -278,-645
+place amusements "Coronation Amusements" 130,-500
+place pier "Skelby Pier" 230,-520
+place camp "The Green" -40,-40
+place green "Back Green" -34,-156
+place shops "Whinney Garth Shops" -125,40
+place allotments "Pigeon Bank Allotments" -120,360
+place cemetery "Howe Hill Cemetery" -420,350
+place horses "Cob Close" -110,456
+place fair "Fair Field" -290,432
+place pub "The Drovers Arms" -565,-120
+place green "Carr Lane Rec" -695,-35
+place school "Langrigg School" -1010,-130
+place place "Langrigg School Field" -1004,-132
+place green "Langrigg Rec" -1082,-266
+place supermarket "Kwik Valu" -1080,-505
+place pub "The Miners Arms" -930,-340
+place coursing "Hare Ings" -1000,205
+place football "Beck Lane Ground" -770,-1010
+place scrapyard "Hartwell's Yard" -280,-1005
+place power "Skelby Power Station" -40,-1090
+place gasworks "Beckfoot Gas Works" -520,-1160
+place shops "Howe Bank Parade" -760,-1285
+place green "Howe Bank Rec" -698,-1385
+place bridge "Beck Bridge" -848,-925
+place bridge "Beckfoot Bridge" 52,-925
+place viaduct "Skelby Viaduct" -1320,-920
+place station "Skelby Station" -1270,-505
+place horses "Lonnen Field" -1480,-440
+place mast "Raven Howe Mast" -1880,-1320
+place trig "Howe Top" -1560,-1240
+place enginehouse "Blea Rigg Mine" -1640,840
+place trig "Blea Rigg Top" -1500,780
+place farm "Howe Farm" -1090,-1500
+place farm "Gill Head Farm" -2200,-880
+place farm "Low Carr Farm" -1650,-500
+place farm "High Rigg Farm" -1960,40
+place farm "Cold Keld Farm" -2440,700
+place farm "Rigg Foot Farm" -1800,440
+place farm "Carr House Farm" -1050,720
+place farm "Nab Farm" -120,590
+place farm "Ings Farm" -680,700
+# what the story needs
+place prison "HMP North Sands" 172,-2130
+place warehouse "Staithe Warehouse" 150,-1090
+place hide "Raven Gill" -2560,-1560
