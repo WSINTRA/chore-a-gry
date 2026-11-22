@@ -242,13 +242,13 @@ fn car_fires(c: &Car, out: &mut Vec<Fire>) {
             let (f, s) = (if k < 2 { 1.0 } else { -1.0 }, if k % 2 == 0 { 1.0 } else { -1.0 });
             let d = hash(c.id * 4 + k) * 6.0;
             // the tyres catch late and burn long, then glow and smoke on their own
-            let i = 0.6 * hump(t, 3.0 + d, 10.0 + d, 34.0 + d, WRECK_FLAMES + 5.0 + d) + 0.12 * hump(t, 20.0, 30.0, WRECK_FLAMES + 10.0, WRECK_FLAMES + 30.0);
+            let i = 0.6 * hump(t, 3.0 + d, 10.0 + d, 34.0 + d, WRECK_FLAMES + 5.0 + d);
             push(4 + k, at(f * (hl - 0.85), s * (hw - 0.05), 0.32), 0.28, 0.8, i, 1.6, 1.0);
         }
         // smouldering: a thin grey thread from the shell, getting thinner
         let sm = smooth(t, WRECK_FLAMES - 15.0, WRECK_FLAMES) * (1.0 - smooth(t, WRECK_SMOULDER - 50.0, WRECK_SMOULDER));
         if sm > 0.01 {
-            out.push(Fire { at: at(-0.2, 0.0, roof - 0.6), spread: hw * 0.6, h: 0.0, i: sm, smoke: 1.6, dark: 0.35, slot: 8 });
+            out.push(Fire { at: at(-0.2, 0.0, roof - 0.6), spread: hw * 0.6, h: 0.0, i: sm, smoke: 1.6, dark: 0.15, slot: 8 });
         }
     } else if c.burn >= 0.0 {
         // under the bonnet, growing; it finds its way into the cabin before it goes up
@@ -414,7 +414,7 @@ impl Effects {
             let v = d * self.range(1.0, 4.5) * s + v3(0.0, self.range(2.0, 5.0), 0.0);
             let life = self.range(7.0, 11.0) * self.tune.smoke_life;
             let (s0, s1) = (1.2 * s, self.range(5.0, 7.5) * s * self.tune.smoke_size);
-            self.puff(p + d * 0.8 * s + v3(0.0, 0.8, 0.0), v, life, s0, s1, 1.0, 0.95);
+            self.puff(p + d * 0.8 * s + v3(0.0, 0.8, 0.0), v, life, s0, s1, 0.9, 0.8);
         }
         // a ring of dust thrown out along the ground
         for k in 0..12 {
@@ -422,7 +422,7 @@ impl Effects {
             let v = v3(a.cos(), 0.15, a.sin()) * self.range(7.0, 10.0) * s;
             let at = v3(p.x, ground_y(p.x, p.z) + 0.4, p.z);
             let life = self.range(2.0, 3.0);
-            self.puff(at, v, life, 0.8 * s, 3.2 * s, 0.25, 0.4);
+            self.puff(at, v, life, 0.6 * s, 2.4 * s, 0.6, 0.22);
         }
         for _ in 0..(60.0 * s) as usize {
             let v = self.dir(0.75) * self.range(6.0, 24.0) * s;
@@ -545,7 +545,7 @@ impl Effects {
                 }
                 // the standing sheets of flame: the body of the fire, licking and swaying
                 if f.h > 0.0 && self.native {
-                    let n = (1.0 + f.spread * 2.6).round().clamp(1.0, 4.0) as u32;
+                    let n = (1.5 + f.spread * 3.2).round().clamp(2.0, 5.0) as u32;
                     for j in 0..n {
                         let h1 = hash(seed * 8 + j);
                         let h2 = hash(seed * 8 + j + 101);
@@ -554,8 +554,8 @@ impl Effects {
                         let fwd = v3(c.h.sin(), 0.0, c.h.cos());
                         let side = v3(c.h.cos(), 0.0, -c.h.sin());
                         let o = side * (along * f.spread * 0.7 + wob) + fwd * ((h2 - 0.5) * f.spread * 0.6);
-                        let hgt = f.h * (0.55 + 0.45 * f.i) * f.i.sqrt() * (0.75 + 0.5 * h1) * self.tune.flame * (0.9 + 0.1 * flicker(t * 0.7, h2));
-                        let width = (0.22 + f.spread * 0.42) * (0.7 + 0.3 * f.i) * self.tune.flame;
+                        let hgt = f.h * (0.55 + 0.45 * f.i) * f.i.sqrt() * (0.55 + 0.7 * h1) * self.tune.flame * (0.9 + 0.1 * flicker(t * 0.7, h2));
+                        let width = (0.3 + f.spread * 0.55) * (0.7 + 0.3 * f.i) * self.tune.flame * (0.8 + 0.4 * h2);
                         // the wind leans the flames a little
                         let lean = self.wind_at(hgt) * 0.09;
                         let axis = (v3(0.0, 1.0, 0.0) + lean).normalize() * hgt * 0.5;
@@ -580,7 +580,8 @@ impl Effects {
         for &(p, age, s) in &self.flashes {
             let k = 1.0 - age / 0.45;
             let power = 7.0 * s * k * k * self.tune.light;
-            self.glows.push((p, power));
+            // (the smoke catches only some of the flash: most of it is the ground lighting up)
+            self.glows.push((p, power * 0.3));
             if self.lights {
                 scene.lights.push(Light { kind: LightKind::Fire, pos: p, dir: v3(0.0, -1.0, 0.0), color: 0xffcf96, power });
             }
@@ -673,10 +674,10 @@ impl Effects {
             if matches!(p.kind, SpriteKind::Smoke | SpriteKind::Debris | SpriteKind::Drop) {
                 for &(at, power) in &self.glows {
                     let d2 = (p.p - at).norm_squared();
-                    let g = power / (1.0 + d2 / 6.0);
+                    let g = power * 1.8 / (1.0 + d2 / 3.5);
                     glow[0] += g;
-                    glow[1] += g * 0.42;
-                    glow[2] += g * 0.13;
+                    glow[1] += g * 0.36;
+                    glow[2] += g * 0.08;
                 }
                 // a young puff is deep in the column, an old one out in the open air
                 glow[3] = (1.0 - k).powi(2) * 0.7;
@@ -740,7 +741,9 @@ impl Effects {
             let h = nodes[used[g]];
             used[g] += 1;
             let (w, l) = match s.kind {
-                SpriteKind::Smoke => (s.size * 1.1 * s.color[3].sqrt().max(0.3), s.size * 1.1 * s.color[3].sqrt().max(0.3)),
+                SpriteKind::Smoke => (s.size * 0.75 * s.color[3].sqrt().max(0.3), s.size * 0.75 * s.color[3].sqrt().max(0.3)),
+                // (a flat ball of fire would cover everything: shrink it as it cools)
+                SpriteKind::Fireball => (s.size * 0.9 * (1.0 - s.age), s.size * 0.9 * (1.0 - s.age)),
                 SpriteKind::Ember | SpriteKind::Spark => (0.12, 0.12 + s.axis.norm() * 2.0),
                 _ => (s.size * 2.0, (s.size * 2.0).max(s.axis.norm() * 2.0)),
             };

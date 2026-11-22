@@ -58,7 +58,7 @@ pub struct FireTune {
 
 impl Default for FireTune {
     fn default() -> Self {
-        FireTune { flame: 3.0, flame_night: 2.0, smoke_lit: 1.0, smoke_glow: 1.0, smoke_alpha: 1.0, soft: 0.7, heat: 1.0, ember: 1.5, light_lm: 900000.0, light_shadow: 0.0 }
+        FireTune { flame: 3.0, flame_night: 1.4, smoke_lit: 1.0, smoke_glow: 1.0, smoke_alpha: 1.0, soft: 0.7, heat: 1.0, ember: 1.5, light_lm: 180000.0, light_shadow: 0.0 }
     }
 }
 
@@ -202,6 +202,8 @@ pub struct FxState {
     heat_mat: Handle<HeatMat>,
     /// scratch: the order sprites are drawn in
     order: Vec<(f32, u32)>,
+    /// whether the meshes had anything in them last frame
+    shown: (bool, bool),
 }
 
 /// A tileable noise texture: four octave bands of smooth value noise, one per channel (r the
@@ -259,9 +261,10 @@ fn noise_image() -> Image {
 fn empty_mesh() -> Mesh {
     let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
     m.insert_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; 4]);
-    for a in [A_AXIS, A_CORNER, A_KIND, A_TINT, A_GLOW] {
+    for a in [A_AXIS, A_CORNER, A_TINT, A_GLOW] {
         m.insert_attribute(a, vec![[0.0f32; 4]; 4]);
     }
+    m.insert_attribute(A_KIND, vec![[-1.0f32, 0.0, 0.0, 0.0]; 4]);
     m.insert_indices(Indices::U32(vec![0, 1, 2, 0, 2, 3]));
     m
 }
@@ -274,7 +277,7 @@ pub fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut image
     let heat_mat = heats.add(HeatMat { a: Vec4::ZERO, b: Vec4::ZERO, c: Vec4::ZERO, noise });
     commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), Transform::IDENTITY, Visibility::Hidden, NotShadowCaster, NoFrustumCulling, FxMesh { heat: false }));
     commands.spawn((Mesh3d(heat_mesh.clone()), MeshMaterial3d(heat_mat.clone()), Transform::IDENTITY, Visibility::Hidden, NotShadowCaster, NoFrustumCulling, FxMesh { heat: true }));
-    commands.insert_resource(FxState { mesh, heat_mesh, mat, heat_mat, order: vec![] });
+    commands.insert_resource(FxState { mesh, heat_mesh, mat, heat_mat, order: vec![], shown: (false, false) });
 }
 
 /// Writes the sprites of a frame into a mesh, in the order given.
@@ -358,18 +361,27 @@ pub fn update(
             let _ = meshes.insert(&st.heat_mesh, build(sprites, &st.order));
         }
     }
+    // the meshes stay in the draw even when empty (a quad of no size), so that their pipelines
+    // are made while the game loads and not with a stutter when the first car catches fire
     for (m, mut v) in &mut ents {
-        let want = if (m.heat && any_heat) || (!m.heat && any) { Visibility::Visible } else { Visibility::Hidden };
+        if !any && !m.heat && st.shown.0 {
+            let _ = meshes.insert(&st.mesh, empty_mesh());
+        }
+        if !any_heat && m.heat && st.shown.1 {
+            let _ = meshes.insert(&st.heat_mesh, empty_mesh());
+        }
+        let want = if !m.heat || q.high { Visibility::Visible } else { Visibility::Hidden };
         if *v != want {
             *v = want;
         }
     }
+    st.shown = (any, any_heat);
     let flame = tune.flame + (tune.flame_night - tune.flame) * feed.dark;
     let wind = Vec3::new(chore_core::fx::WIND_DIR[0], 0.0, chore_core::fx::WIND_DIR[1]);
     let a = Vec4::new(feed.time, flame, tune.soft, tune.smoke_lit);
     let b = wind.extend(tune.smoke_glow);
     let c = Vec4::new(tune.smoke_alpha, tune.heat, tune.ember * flame, feed.dark);
-    if any {
+    if any || st.shown.0 {
         if let Some(mut m) = mats.get_mut(&st.mat) {
             m.a = a;
             m.b = b;

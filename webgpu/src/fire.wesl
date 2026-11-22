@@ -222,7 +222,7 @@ fn fragment(o: Out) -> @location(0) vec4<f32> {
         let n = n1 * 0.6 + n2 * 0.4;
         let x = uv.x + sway + (n2 - 0.5) * 0.45 * v;
         // a teardrop: full at the foot, narrowing to a point
-        let width = mix(0.95, 0.08, pow(v, 0.8));
+        let width = mix(1.0, 0.18, pow(v, 1.15));
         let body = (1.0 - abs(x) / width) * smoothstep(0.0, 0.12, v);
         let f = body - n * (0.35 + 0.85 * v) + 0.22 - 0.25 * v;
         let cover = smoothstep(0.0, 0.18, f);
@@ -262,9 +262,10 @@ fn fragment(o: Out) -> @location(0) vec4<f32> {
         if dens <= 0.001 {
             discard;
         }
-        let heat = clamp((1.0 - age * 1.25) * (1.15 - r * 0.6) * (0.55 + 0.7 * billow), 0.0, 1.0);
-        let fire = flame_colour(heat) * fx.a.y * (0.4 + 3.0 * heat * heat) * (1.0 - smoothstep(0.55, 0.95, age));
-        let soot = smoothstep(0.25, 0.85, age) * dens * 0.9;
+        // white-yellow at the burst, orange as it swells, then it chokes into black smoke
+        let heat = clamp((1.0 - age * 1.6) * (1.2 - r * 0.7) * (0.5 + 0.8 * billow), 0.0, 1.0);
+        let fire = flame_colour(heat) * fx.a.y * (0.3 + 3.5 * heat * heat) * (1.0 - smoothstep(0.3, 0.7, age + (billow - 0.5) * 0.4));
+        let soot = smoothstep(0.15, 0.6, age + (0.5 - billow) * 0.3) * dens * 0.9;
         let soft = clamp(room / max(fx.a.z, 1e-3), 0.0, 1.0) * fade;
         return vec4<f32>((fire * dens + vec3<f32>(0.012) * soot * exposure) * soft, soot * soft);
     }
@@ -308,11 +309,14 @@ fn fragment(o: Out) -> @location(0) vec4<f32> {
         light += sun * (wrap * albedo / 3.14159 + through * (albedo + 0.06));
     }
     // the sky: from above more than below
-    let sky = sky_light(nrm) * (1.0 - shade * 0.45) + view_bindings::lights.ambient_color.rgb;
+    // (half the sky's blue: smoke scatters back the light it is lit by much less selectively)
+    let sky_c = sky_light(nrm);
+    let sky = mix(sky_c, vec3<f32>(dot(sky_c, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.5) * (1.0 - shade * 0.45) + view_bindings::lights.ambient_color.rgb;
     light += sky * albedo;
     var rgb = light * exposure * fx.a.w;
     // fire light from below: strongest on the underside
     let under = 0.35 + 0.65 * clamp(0.5 - nrm.y * 0.5, 0.0, 1.0);
-    rgb += o.glow.rgb * fx.b.w * fx.a.y * 0.12 * under * (albedo + 0.08);
+    // (by day the sun drowns it)
+    rgb += o.glow.rgb * fx.b.w * fx.a.y * 0.9 * under * (albedo + 0.12) * mix(0.12, 1.0, fx.c.w);
     return vec4<f32>(rgb * alpha, alpha);
 }

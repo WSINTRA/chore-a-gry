@@ -71,9 +71,17 @@ Not at parity, or not right yet (each is small):
   `road-east-am`, `road-west-dusk`). Still to judge by eye over more places: at noon the damp
   patches read as dark blotches (`materials` `paint-row-noon`), and grass has a slight sheen
   towards a low sun (`home` `wagon-panels`).
-- [ ] **G9 Particles are still the tumbling diamonds** of the WebGL client (`effects` ad hoc run:
-  `weapon 3; fire`). Fixed when: fire, smoke, sparks and water are soft camera-facing sprites with
-  additive or alpha blending (TAA needs them drawn after it, or with motion vectors).
+- [x] **G9 Particles are still the tumbling diamonds** (fire work: `core/src/fx.rs` simulates every
+  effect and hands WebGPU sprites, drawn by `webgpu/src/fire.rs` + `fire.wesl`: noise-animated
+  flame sheets with an HDR core and sooty tips, lit soft smoke (sun through the atmosphere, sky,
+  fire light from below, depth-faded), embers and sparks kept a pixel wide, fireballs, debris,
+  drops, soot on the ground, heat shimmer at high quality; WebGL keeps diamonds driven by the
+  same simulation). A burning car burns by stage (engine bay, cabin, boot, spilt fuel, tyres),
+  lights its surroundings (`LightKind::Fire`), explodes with flash, sparks, debris and a dust
+  ring, burns as a wreck for about a minute, smoulders, and is cleared after about three minutes
+  (was 45 s). Scenario `fire`; before shots in `out/before-fire/`. Still wrong: TAA smears the
+  flames' flicker a little (sprites have no motion vectors); the scorch decal hides under grass
+  tufts; distant columns get no aerial haze (the atmosphere's haze is applied to opaque depth only).
 - [ ] **G9b The WebGL client ignores `time`.** By design (it is the fallback), but `dusk`/`haze`
   shots on it all show the same morning.
 

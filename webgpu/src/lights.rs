@@ -91,7 +91,7 @@ pub fn apply(
             LightKind::Head => (tune.head_lm, 60.0),
             LightKind::Tail => (tune.tail_lm, 7.0),
             LightKind::Blue => (tune.blue_lm, 26.0),
-            LightKind::Fire => (fire.light_lm, 30.0),
+            LightKind::Fire => (fire.light_lm, 22.0),
         };
         if n == 0 || (fixed && on <= 0.0) || lumens <= 0.0 {
             continue;
