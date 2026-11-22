@@ -41,12 +41,37 @@ part name a piece is built under (`k.set_part`) decides how it is weighted (`hwm
 | `shin_l` / `shin_r` | +-0.1, 0.40, 0 (`HIP_Y - KNEE`) | **the whole leg**, one tube from inside the seat to the hem or ankle, weighted hip to knee to shin by height; and the shoe (sole underside at y = 0) |
 | `upper_l` / `upper_r` | +-0.196, 1.385, 0 (`SHOULDER_X`, `SHOULDER_Y`) | a short sleeve (football shirts) |
 | `fore_l` / `fore_r` | +-0.196, 1.075, 0 (`SHOULDER_Y - ELBOW`) | **the whole arm**, one tube from inside the shoulder to the cuff or wrist; on the left also the open hand |
-| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right hand, rigid: open and relaxed on everyone except `armed`, whose gloved hand is the player's pistol-grip fist |
+| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right palm (`person_kit.hand_parts`); the fingers are their own bones (below), so the game closes it round a pistol |
 
 Besides these the file lists nine helper bones the game derives (`hip_l/r`, `knee_l/r`,
 `shoulder_l/r`, `elbow_l/r`, `neck`: each turned halfway between the two bones it joins), which
-keep a bent joint from pinching. Faces, hats, hair, hands, shoes and anything marked `k.rigid(...)`
-do not deform.
+keep a bent joint from pinching. Hats, hair, shoes and anything marked `k.rigid(...)` do not
+deform.
+
+After those twenty (whose order the game relies on) come the face and the hands
+(`hwm.HumanSkeleton`; a file from before has only the twenty, and still loads). Pivots are in
+Blender space at life size (x his left, y back, z up) and are moved with the head's enlargement
+about the neck and the hand's scale about the wrist (`HumanSkeleton.fit`):
+
+| bone | parent | pivot (life size) | what follows it |
+|---|---|---|---|
+| `hand_l` | `fore_l` | 0.196, 0, 0.74 | the left palm (the right is `hand_r`, above) |
+| `eye_l` / `eye_r` | `head` | +-0.032, -0.063, 1.655 (the eye's centre) | the eyeball, rigid. Turn it about its centre: y (game) to look left/right, x up/down |
+| `lidu_l/r`, `lidd_l/r` | `head` | the eye's centre | the upper and lower lid: the edge follows the bone, the root stays with the head. A turn about x (game) closes the upper lid (positive, about 0.52 rad shuts it) and raises the lower (negative) |
+| `brow_l/r` | `head` | +-0.031, -0.086, 1.678 | the skin over each brow; moved (not only turned) by the game |
+| `jaw` | `head` | 0, 0.010, 1.630 (the hinge) | everything of the face below the line of the mouth, and the lower teeth. Turn about x opens the mouth |
+| `lip_l/r` | `head` | +-0.0245, -0.088, 1.5846 (the corners) | the corners of the mouth; moved and turned |
+| `idx1_*`, `idx2_*` | `hand_*`, `idx1_*` | knuckle 0.086 below the wrist, second joint 0.120 | the index finger. Curl is a turn about z (game); his left hand curls with negative z, the right with positive |
+| `fng1_*`, `fng2_*` | `hand_*`, `fng1_*` | as above | the other three fingers together |
+| `thumb_*` | `hand_*` | under the palm, forward | the thumb |
+| `wrist_l/r` (helper) | | the hand's pivot | derived halfway between forearm and hand, so the cuff turns with the wrist |
+
+The head's own skin is built as a piece marked `k.face(ob)` and weighted as "face": to the jaw
+below a slit cut along the mouth (`Head.mouth`, which also puts in a dark cavity and teeth),
+to the corners and brows round them, to the head elsewhere. `hwm.face_preview(name)` renders the
+exported file in the poses of `hwm.FACE_POSES` (rest, blink, look left, look down, mouth open,
+smile, frown, brows up) and `HAND_POSES` (rest, fist, point, open, wrists turned):
+`assets/out/<name>_face_{front,3q}.png`, `<name>_hands_{l,r}.png`. Every bake ends with them.
 
 Notes for wiring:
 
@@ -59,36 +84,45 @@ Notes for wiring:
   skirt opens along the centre line when she walks instead of the legs poking through a rigid tube;
   skinned, the top of each half blends into the coat above it.
 - `person_hoodie`: the hood is part of `head` and turns with it; its neck roll is part of `body`.
-- No gun is modelled. `armed` has a closed fist (same construction as the player's) and an empty
-  holster shape on the right thigh; the bobbies have open hands.
+- No gun is modelled. Every hand (the player's too) is built open in pieces on the finger bones;
+  the game curls them (`armed`'s gloved right hand into a grip fist when he holds a gun). `armed`
+  has an empty holster shape on the right thigh.
 - Atlases are 512 x 512. `assets/out/person_tex_compare.png` shows the striped shirt at 512 baked directly
   (ragged stripe edges), 512 supersampled (what ships) and 1024: the supersampled 512 is clean and
   1024 adds very little. `tex=1024` rebuilds any of them larger (see "Rebuilding").
 
 ## People: who is who
 
-Six head sculpts are shared across the set (`person_kit.HEADS`): `lad` (lean young man), `wiry`
+Six head sculpts are shared across the townspeople (`person_kit.HEADS`): `lad` (lean young man), `wiry`
 (long face, strong nose), `bloke` (broad jaw, full cheeks, thick neck), `old` (jowls, big nose and
 ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman; both women's sculpts were filled out when the
 people were skinned: fuller cheeks, a wider jaw, shallower sockets, where they had been gaunt). Skin tone, hair,
-stubble, freckles, lines, lipstick and eye colour are painted per character.
+stubble, freckles, lines, lipstick and eye colour are painted per character. The named cast of the
+story (`abraham sophi maureen lieutenant mallone constable`, after `armed` in `people.PEOPLE`) each
+have a sculpt of their own, keyed by their name; `person_kit.trilby` is Abraham's hat.
 
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 7124 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 6908 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 6852 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 7550 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | 7350 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 7000 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 7654 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 7426 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 6804 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 7456 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 7824 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 7952 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 8172 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_trackie` | 9938 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 9716 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 9782 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 10444 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | ~10000 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 9904 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 10552 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 10276 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 9618 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 10264 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 10674 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 10760 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 11022 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_abraham` | 11834 | `abraham` | olive, weathered, deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
+| `person_sophi` | 10336 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | hair blob with the bun | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
+| `person_maureen` | 10406 | `maureen` | pale, rosy, lined; grey hair set in soft curls | set curls (hair blob) | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
+| `person_lieutenant` | 10168 | `lieutenant` | pale, stubbled; brown number-two crop | thin hair shell | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
+| `person_mallone` | 11598 | `mallone` | pale; thinning fair-grey hair combed back | hair shell, high hairline | thin | long charcoal overcoat (skirt halves on the thighs) over a grey pinstripe suit, white shirt, black tie; black shoes |
+| `person_constable` | 10604 | `constable` | ruddy; brown crop | custodian helmet | solid | as `person_bobby_hivis` |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the

@@ -26,7 +26,7 @@ mark brazier allot front  4.6 10.4
 mark view    allot front -3.0  6.0
 
 prop bale bale at seat
-cast abraham at seat face stand pose sit gesture mug
+cast abraham at seat face stand pose sit-bale gesture mug face warm
 
 # ------------------------------------------------------------------ stages
 
@@ -57,14 +57,14 @@ dialogue rumour
   say n1 narrator "Maureen said there was an old man up at the allotments who'd been asking after his family. Ladjo went, mostly to get off the Garth." note "light"
 
 dialogue first
-  say k1 abraham "You'll be Ladjo. Sit down before you fall down." note "not getting up"
-  say k2 ladjo "{kushti-bak}, old man." note "trying it out; proud of it"
-  say k3 abraham "Good luck, is it? You say that to a man who's going, not one who's just sat down." note "laughing at him, not unkindly"
-  say k5 ladjo "Nobody taught me. My dad had a few words. He kept them to himself."
-  say k6 abraham "Ladjo. Like {ladged}. Ashamed. Somebody wanted you that way." note "the name, noticed; quiet"
-  say k7 ladjo "They got their wish."
-  say k8 abraham "We'll see. I'm Abraham. Up here they call me the {puro}. It means old, which I am."
-  say k9 abraham "The kettle's on the {yog}. Sit." note "end of the matter"
+  say k1 abraham "You'll be Ladjo. Sit down before you fall down." note "not getting up" face amused
+  say k2 ladjo "{kushti-bak}, old man." note "trying it out; proud of it" face warm gesture cap
+  say k3 abraham "Good luck, is it? You say that to a man who's going, not one who's just sat down." note "laughing at him, not unkindly" face amused gesture explain
+  say k5 ladjo "Nobody taught me. My dad had a few words. He kept them to himself." face wary gesture pockets
+  say k6 abraham "Ladjo. Like {ladged}. Ashamed. Somebody wanted you that way." note "the name, noticed; quiet" face grief gesture mug
+  say k7 ladjo "They got their wish." face grief
+  say k8 abraham "We'll see. I'm Abraham. Up here they call me the {puro}. It means old, which I am." face warm gesture explain
+  say k9 abraham "The kettle's on the {yog}. Sit." note "end of the matter" face amused gesture point
 
 cut lesson
   0    shot 5 wide on abraham angle -35 lens 28 height 2.0
@@ -80,24 +80,26 @@ cut lesson
   20.6 line k5
   26.5 shot 6 close on abraham angle 0 lens 85
   26.7 line k6
+  32.4 look ladjo ahead
   32.5 shot 3.5 close on ladjo angle 30 lens 85
   32.7 line k7
   36   shot 10 medium on abraham angle -25 lens 40
+  36   look ladjo auto
   36.2 line k8
   37   do label yog brazier 8
   42.2 line k9
   46   end
 
 dialogue words
-  say w1 abraham "First lesson. {dik}. Look." note "pointing with his mug" then label dik view 5; learn dik
+  say w1 abraham "First lesson. {dik}. Look." note "pointing with his mug" gesture point then label dik view 5; learn dik
   say w2 abraham "That's {pani} in the butt. That's {yog} under the kettle. And I'm the {puro}." then label pani butt 6; label puro abraham 6; learn puro
-  say w3 ladjo "{pani}. {yog}." note "testing them"
+  say w3 ladjo "{pani}. {yog}." note "testing them" gesture nod
   say w4 abraham "Now {rokker}. Talk. Say something with them in." then learn rokker
-  say w5 ladjo "The {yog}'s going out."
-  say w6 abraham "It is. Fetch us some {pani} for the kettle, then." note "pleased"
-  say w7 abraham "You'll not {jin} it all in a day. Nobody does." then learn jin
+  say w5 ladjo "The {yog}'s going out." gesture point
+  say w6 abraham "It is. Fetch us some {pani} for the kettle, then." note "pleased" face amused gesture mug
+  say w7 abraham "You'll not {jin} it all in a day. Nobody does." face warm then learn jin
 
 dialogue tea
-  say t1 abraham "Now. While that boils I'll tell you where we come from. It's a long road, mind."
-  say t2 ladjo "I've got time." note "first time he has said it and meant it"
-  say t3 abraham "{kushti}." note "a smile in it"
+  say t1 abraham "Now. While that boils I'll tell you where we come from. It's a long road, mind." face warm gesture explain
+  say t2 ladjo "I've got time." note "first time he has said it and meant it" face warm gesture nod
+  say t3 abraham "{kushti}." note "a smile in it" face amused gesture mug

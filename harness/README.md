@@ -116,7 +116,7 @@ scenario file is its description.
 | Step | Meaning |
 | --- | --- |
 | `wait <s>` | wait in real seconds |
-| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x`, and for the fists `alt` (the right mouse button: the rear hand), `q` (square up), `c` (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away) |
+| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x`, and for the fists `alt` (the right mouse button: the rear hand), `q` (square up / stand down), `c` (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away). The fight's keys belong to the fight only while his hands are up (squared up, a punch just thrown, or somebody coming for him): then Space is the guard (no jump), Q squares up, C slips and V shoves; otherwise Shift, Space, Q, C and V are free for moving about. The mouse buttons punch whenever no gun is drawn |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
 | `fire <s>` / `click` | hold fire / one shot |
@@ -164,6 +164,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
 | `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
 | `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
+| `act <who> <what> ...` | make a figure perform, for close-ups (`core/src/gesture.rs`, `Puppets`). `who`: `player`, `ped` (the townsperson nearest the player, who then stands still), `all` (everyone made to act so far), `off` (let them all go). `what`: `face <expression>`, `gesture <g>` (again from its start), `hand <pose> [left\|right]`, `pose <pose>`, `look player\|cam\|ped\|left\|right\|up\|down\|ahead\|off`, `say "<text>" [secs]` (the mouth to the line's rhythm), `open <0-1>` / `shut` (the mouth), `eyes shut\|open`, `cam <deg> <dist> [height] [x z]` (a camera on them: 0 in front, 90 their left; height above their feet, 1.62 the eyes; `x z` moves what it looks at off their middle, x to their left and z ahead, for a hand; `cam off`). Names as in `docs/STORY_PIPELINE.md`, "Performance" |
 | `heat <1-5>` | raise the police heat level |
 | `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
 | `hp <n>`, `cash <n>`, `weapon <0-3>` | set player values |

@@ -34,9 +34,9 @@ mark safe     allot front    0    3
 
 vehicle cart  trap  at trapspot face bearing 200 coat 0
 vehicle motor hatch at kerb face bearing 0 colour 3
-cast maureen at watch face arrive gesture fold
-cast lad-one at lad1 face cart gesture pockets
-cast lad-two at lad2 face cart gesture none
+cast maureen at watch face arrive gesture fold face afraid
+cast lad-one at lad1 face cart gesture pockets face amused
+cast lad-two at lad2 face cart gesture none face wary
 
 # ------------------------------------------------------------------ stages
 
@@ -70,18 +70,18 @@ dialogue smoke
   say n1 narrator "A week before the fair, Mallone stopped waiting for an answer." note "flat; the smell of it is in the line"
 
 dialogue lines
-  say b1 lad-one "Evening, Ladjo. Mr Mallone's sorry about your trap." note "grinning, a can still in his hand"
-  say b3 ladjo "Where's the {gry}?" note "not looking at the fire"
-  say b4 maureen "I've got him! He's with my mare. They never got near him!" note "shouted across The Green"
-  say b5 lad-two "Next time it's the wagon. With you in it." note "brave because his mate is there"
-  say b6 ladjo "My {dadus} fought on this green. His {dadus} before him." note "quiet; taking his cap off"
-  say b7 lad-one "So they say." note "squaring up"
+  say b1 lad-one "Evening, Ladjo. Mr Mallone's sorry about your trap." note "grinning, a can still in his hand" face amused gesture shrug
+  say b3 ladjo "Where's the {gry}?" note "not looking at the fire" face angry
+  say b4 maureen "I've got him! He's with my mare. They never got near him!" note "shouted across The Green" face afraid gesture wave
+  say b5 lad-two "Next time it's the wagon. With you in it." note "brave because his mate is there" face angry gesture point
+  say b6 ladjo "My {dadus} fought on this green. His {dadus} before him." note "quiet; taking his cap off" face angry gesture cap
+  say b7 lad-one "So they say." note "squaring up" face angry
 
 dialogue after
-  say m1 maureen "Look at the state of you. Look at the state of them." note "half laughing, half shaking"
-  say l1 ladjo "They can {pogger} the trap. They'll not have the {gry}." then learn pogger
+  say m1 maureen "Look at the state of you. Look at the state of them." note "half laughing, half shaking" face warm
+  say l1 ladjo "They can {pogger} the trap. They'll not have the {gry}." face wary then learn pogger
   say m2 maureen "Your {dadus} was a {koramengro} an' all. Never went looking for it either." then learn koramengro
-  say m3 maureen "They'll be back with the motors. Take them off the Garth before they come down here."
+  say m3 maureen "They'll be back with the motors. Take them off the Garth before they come down here." face afraid gesture point
   say l2 ladjo "Keep the {gry} in with your mare." note "already walking"
 
 dialogue safe

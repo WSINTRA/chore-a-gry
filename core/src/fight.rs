@@ -411,8 +411,13 @@ impl Sim {
         if !self.on_foot() {
             return fists;
         }
+        // The fight keys are only the fight's while his hands are up (squared up, just thrown a
+        // punch, or somebody is coming for him): otherwise Q, V and Space are the moveset's.
+        let (px, pz) = (self.player.x, self.player.z);
+        let threatened = self.humans.iter().any(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0);
+        let hands_up = self.boxing.lock || self.boxing.me.up || threatened;
         // Q: square up to the nearest man in front, or stand down
-        if inp.lock {
+        if inp.lock && hands_up {
             if self.boxing.lock {
                 self.boxing.lock = false;
                 self.boxing.nolock = 3.0;
@@ -435,7 +440,7 @@ impl Sim {
         if alt {
             want = Some(if inp.sprint { Move::Body } else { Move::Cross });
         }
-        if inp.shove {
+        if inp.shove && hands_up {
             want = Some(Move::Shove);
         }
         if inp.slip && self.boxing.lock {
@@ -1318,6 +1323,7 @@ impl Sim {
         h.actor = false;
         h.gesture = 0;
         h.pose = 0;
+        h.perf = Default::default();
         h.rag = None;
         h.x = x + ux * 1.4;
         h.z = z + uz * 1.4;

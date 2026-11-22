@@ -31,8 +31,8 @@ mark wide     fair centre   8    2
 mark home     green centre -19.5 -9.0
 
 vehicle mare trap at mare face bearing 270 coat 1
-cast abraham at abraham face dealer gesture mug
-cast dealer at dealer face abraham gesture fold
+cast abraham at abraham face dealer gesture mug face warm
+cast dealer at dealer face abraham gesture fold face wary
 
 # ------------------------------------------------------------------ stages
 
@@ -57,18 +57,18 @@ done standing estate 2; standing abraham 1
 dialogue seen
   say f1 abraham "That's your {grasni} in his shafts, Ladjo. I'd know her in the dark." note "low, not to be overheard"
   say f2 dealer "Bought and paid for. Couple of lads off Beckfoot." note "he has said it before today"
-  say f3 ladjo "Lads off Beckfoot never owned a horse in their lives." then hear grasni
+  say f3 ladjo "Lads off Beckfoot never owned a horse in their lives." face angry then hear grasni
   say f4 dealer "Prove it, then."
-  say f5 abraham "We'll not prove it. We'll settle it the old way." note "to the dealer, kindly, as if it were his idea"
-  say f6 dealer "A fair fight? For the mare?" note "looking at the size of Ladjo"
+  say f5 abraham "We'll not prove it. We'll settle it the old way." note "to the dealer, kindly, as if it were his idea" face warm
+  say f6 dealer "A fair fight? For the mare?" note "looking at the size of Ladjo" face afraid
   say f7 ladjo "For the mare."
 
 dialogue after
-  say a1 dealer "Fair's fair. She's yours." note "sat on the grass, getting his breath"
+  say a1 dealer "Fair's fair. She's yours." note "sat on the grass, getting his breath" face neutral gesture shrug
   say a2 dealer "I never liked the look of them lads anyway."
-  say a3 abraham "Your {dadus} was a {koramengro} on this field. You box like him. You drop your right like him, an' all." note "pleased, and teasing"
-  say a4 ladjo "Come here, girl. Come on, my {grasni}." note "to the mare; nothing guarded about it" then learn grasni
-  say a5 abraham "Take her home. I'll walk." note "he will not"
+  say a3 abraham "Your {dadus} was a {koramengro} on this field. You box like him. You drop your right like him, an' all." note "pleased, and teasing" face amused
+  say a4 ladjo "Come here, girl. Come on, my {grasni}." note "to the mare; nothing guarded about it" face warm gesture horse then learn grasni
+  say a5 abraham "Take her home. I'll walk." note "he will not" face amused gesture wave
 
 # ------------------------------------------------------------------ the mare in the dealer's shafts
 

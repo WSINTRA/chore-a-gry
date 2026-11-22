@@ -128,6 +128,12 @@ class Kit:
         return ob
 
     # ---- parts
+    def face(self, ob):
+        """Marks a piece as the skin of the face: weighted to the jaw, lips and brows as well as
+        the head (HumanSkeleton, "face")."""
+        ob["hwm_face"] = 1
+        return ob
+
     def set_part(self, name, pivot=(0, 0, 0)):
         self.part = name
         self.pivots.setdefault(name, Vector(pivot))
@@ -795,6 +801,7 @@ class Kit:
             self._lp(me)
             me.transform(ob.matrix_world)
             me["hwm_rigid"] = int(ob.get("hwm_rigid", 0))
+            me["hwm_face"] = int(ob.get("hwm_face", 0))
             out.append((me, part, [s.material for s in ob.material_slots]))
         return out
 
@@ -823,8 +830,10 @@ class Kit:
             if self.skeleton is not None and len(me.vertices):
                 co = np.zeros(len(me.vertices) * 3, dtype=np.float64)
                 me.vertices.foreach_get("co", co)
-                skin_w.append(self.skeleton.weights(co.reshape(-1, 3), part, rigid=bool(me.get("hwm_rigid", 0))))
-                skin_parts += [part] * len(me.vertices)
+                # (the head's own skin is weighted as "face": see HumanSkeleton)
+                wpart = "face" if me.get("hwm_face", 0) else part
+                skin_w.append(self.skeleton.weights(co.reshape(-1, 3), wpart, rigid=bool(me.get("hwm_rigid", 0))))
+                skin_parts += [wpart] * len(me.vertices)
             tmp = bmesh.new()
             tmp.from_mesh(me)
             bmesh.ops.triangulate(tmp, faces=list(tmp.faces))
@@ -1541,30 +1550,73 @@ def _chain(s):
 
 class HumanSkeleton:
     """The joints every character shares (core/src/models.rs) as bones, the derived half-turn
-    helpers at hips, knees, shoulders, elbows and neck, and the rule that weights a vertex from
-    where it is in the rest pose and which limb its piece was built for (the piece's part name):
+    helpers at hips, knees, shoulders, elbows, neck and wrists, the bones of the face and the
+    fingers, and the rule that weights a vertex from where it is in the rest pose and which limb
+    its piece was built for (the piece's part name):
 
       thigh_*/shin_*  one leg: body -> hip -> thigh -> knee -> shin, by height
-      upper_*/fore_*  one arm: body -> shoulder -> upper -> elbow -> fore, by height
-      head            rigid, except the neck column below the jaw, which blends into the body
-      hand_r          rigid
+      upper_*/fore_*  one arm: body -> shoulder -> upper -> elbow -> fore -> wrist, by height
+      head            rigid (hats, hair), except the neck column below the jaw, which blends into
+                      the body
+      face            (a piece of the head marked `k.face(ob)`: the head's own skin) as `head`,
+                      and then: below the line of the mouth it follows `jaw` (a step across the
+                      mouth itself, a widening blend out over the cheeks), round each corner of
+                      the mouth `lip_l` / `lip_r`, over each eye `brow_l` / `brow_r`
+      eye_*, jaw      rigid on that bone (eyeballs; the lower teeth)
+      lidu_*, lidd_*  an upper or lower eyelid: its edge follows the lid bone (which turns about
+                      the middle of the eye), its root stays with the head
+      hand_*          the palm: wrist helper at the top, the hand below
+      idx_*, fng_*    the index finger, and the other three: hand -> first joint -> second joint
+      thumb_*         hand -> thumb
       body (others)   rigid, except that it follows the thighs below the hip line (seat, hems,
                       skirts) and the upper arm close round the shoulder joint
 
     The same rule serves a leg and the seat it runs into, so surfaces that pass through each other
     there move together. A piece smaller than `small` metres across (a button, a pouch, a stud) is
     weighted as one, from its middle, so it rides the cloth without being bent. Blender space: z
-    up, facing -y, +x his left."""
-    HIP_X, HIP_Z, KNEE_Z = 0.1, 0.82, 0.40
-    SH_X, SH_Z, ELBOW_Z, PALM_Z = 0.196, 1.385, 1.075, 0.74
-    NECK = (0.0, 0.012, 1.545)
+    up, facing -y, +x his left.
 
-    def __init__(self, neck_r=0.060, knee=0.065, elbow=0.050, hip=(0.07, 0.13), shoulder=(0.05, 0.11), small=0.13, bulge=None):
+    The head is modelled at life size and enlarged about the neck, and hands are scaled about the
+    wrist, by amounts that differ between characters: `fit(head=, hand=)` moves the face and
+    finger bones to suit, and must be called before anything is weighted."""
+    HIP_X, HIP_Z, KNEE_Z = 0.1, 0.82, 0.40
+    SH_X, SH_Z, ELBOW_Z, PALM_Z, WRIST_Z = 0.196, 1.385, 1.075, 0.74, 0.81
+    NECK = (0.0, 0.012, 1.545)
+    # the face at life size (person_kit.Head)
+    EYE = (0.032, -0.063, 1.655)
+    BROW = (0.031, -0.086, 1.678)
+    JAW = (0.0, 0.010, 1.630)
+    MOUTH_Z, CORNER = 1.5846, (0.0245, -0.088, 1.5846)
+    # the hand, from the wrist (person_kit.hand): knuckle line, second joints, the root of the thumb
+    KNUCKLE, JOINT2, THUMB, THUMB_DIR = -0.086, -0.120, (-0.006, -0.031, -0.024), (-0.30, -0.42, -0.86)
+    IDX_Y, FNG_Y = -0.029, 0.009
+    RIGID = ("eye_l", "eye_r", "jaw")
+    FLEX = ("head", "face", "lidu", "lidd", "hand", "idx", "fng", "thumb")
+
+    def __init__(self, neck_r=0.060, knee=0.065, elbow=0.050, hip=(0.07, 0.13), shoulder=(0.05, 0.11), small=0.13, bulge=None, head=1.0, hand=1.0):
         self.neck_r, self.knee, self.elbow, self.hip, self.shoulder, self.small = neck_r, knee, elbow, hip, shoulder, small
+        self._bulge = bulge or {}
+        self.fit(head, hand)
+
+    def hs(self, p):
+        """A life-size point of the head, as enlarged."""
+        return tuple(self.NECK[i] + (p[i] - self.NECK[i]) * self.head_s for i in range(3))
+
+    def hw(self, s, c):
+        """A point of the hand on side `s` (1 his left), given from the wrist at life size."""
+        return (s * (self.SH_X + c[0] * self.hand_s), c[1] * self.hand_s, self.WRIST_Z + c[2] * self.hand_s)
+
+    def fit(self, head=None, hand=None):
+        if head is not None:
+            self.head_s = float(head)
+        if hand is not None:
+            self.hand_s = float(hand)
         B = []
+        bulge = self._bulge
 
         def bone(name, parent, pivot, kind=0, a=-1, b=-1):
-            B.append({"name": name, "parent": parent, "pivot": tuple(float(c) for c in pivot), "kind": kind, "a": a, "b": b, "bulge": tuple((bulge or {}).get(name, (0.0, 0.0, 0.0)))})
+            B.append({"name": name, "parent": parent, "pivot": tuple(float(c) for c in pivot), "kind": kind, "a": a, "b": b, "bulge": tuple(bulge.get(name, (0.0, 0.0, 0.0)))})
+            return len(B) - 1
         bone("body", -1, (0, 0, 0))
         bone("head", 0, self.NECK)
         for s in (1, -1):
@@ -1582,25 +1634,77 @@ class HumanSkeleton:
                 ia, ib = ix[a if a == "body" else a + "_" + t], ix[b + "_" + t]
                 bone(name + "_" + t, ia, B[ib]["pivot"], 1, ia, ib)
         bone("neck", 0, self.NECK, 1, 0, 1)
+        # (everything above is the skeleton of the first skinned files, in their order)
+        hl = bone("hand_l", 8, (self.SH_X, 0, self.PALM_Z))
+        hands = {"l": hl, "r": 10}
+        for s in (1, -1):
+            t = "lr"[s < 0]
+            bone("eye_" + t, 1, self.hs((s * self.EYE[0], self.EYE[1], self.EYE[2])))
+        for nm in ("lidu_", "lidd_"):
+            for s in (1, -1):
+                bone(nm + "lr"[s < 0], 1, self.hs((s * self.EYE[0], self.EYE[1], self.EYE[2])))
+        for s in (1, -1):
+            bone("brow_" + "lr"[s < 0], 1, self.hs((s * self.BROW[0], self.BROW[1], self.BROW[2])))
+        bone("jaw", 1, self.hs(self.JAW))
+        for s in (1, -1):
+            bone("lip_" + "lr"[s < 0], 1, self.hs((s * self.CORNER[0], self.CORNER[1], self.CORNER[2])))
+        for s in (1, -1):
+            t = "lr"[s < 0]
+            for nm, y in (("idx", self.IDX_Y), ("fng", self.FNG_Y)):
+                a = bone(nm + "1_" + t, hands[t], self.hw(s, (0.002, y, self.KNUCKLE)))
+                bone(nm + "2_" + t, a, self.hw(s, (0.0, y, self.JOINT2)))
+            bone("thumb_" + t, hands[t], self.hw(s, self.THUMB))
+        for s in (1, -1):
+            t = "lr"[s < 0]
+            ia = ix["fore_" + t]
+            bone("wrist_" + t, ia, B[hands[t]]["pivot"], 1, ia, hands[t])
         self.bones = B
         self.ix = {b["name"]: i for i, b in enumerate(B)}
+        return self
 
     def weights(self, co, part, rigid=False, each=False):
         """(n, bones) weights for the vertices `co` (n, 3) of a piece built for `part`."""
         I = self.ix
         n = len(co)
         W = np.zeros((n, len(self.bones)))
-        if rigid or part == "hand_r":
-            W[:, I.get(part, 0)] = 1.0
+        limb = part.split("_")[0]
+        if rigid or part in self.RIGID:
+            W[:, I.get("head" if part == "face" else part, 0)] = 1.0
             return W
-        if not each and part != "head" and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
+        if not each and limb not in self.FLEX and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
             return np.repeat(self.weights(((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :], part, each=True), n, axis=0)
         x, y, z = co[:, 0], co[:, 1], co[:, 2]
-        limb = part.split("_")[0]
-        if part == "head":
+        if part in ("head", "face"):
             rho = np.hypot(x, y - 0.013)
             s = np.maximum(_ss((z - 1.47) / 0.10), _ss((z - 1.530) / 0.012) * _ss((rho - self.neck_r) / 0.02))
             W[:, I["body"]], W[:, I["neck"]], W[:, I["head"]] = _chain(s)
+            if part == "face":
+                # in life-size head coordinates
+                S = self.head_s
+                fx, fy, fz = x / S, self.NECK[1] + (y - self.NECK[1]) / S, self.NECK[2] + (z - self.NECK[2]) / S
+                head = W[:, I["head"]].copy()
+                # the jaw: everything in front of the ears below the line of the mouth. Across the
+                # mouth itself the change is a step (the lips part there); beyond its corners it
+                # widens into a blend over the cheek
+                front = _ss((-0.012 - fy) / 0.035)
+                d = np.maximum(np.abs(fx) - (self.CORNER[0] - 0.002), 0.0)
+                band = 0.0006 + 0.9 * d
+                jw = _ss(0.5 + (self.MOUTH_Z - fz) / (2.0 * band)) * front
+                lips = [0.85 * np.exp(-((fx - sd * self.CORNER[0]) ** 2 + 0.5 * (fy - self.CORNER[1]) ** 2 + (fz - self.CORNER[2]) ** 2) / 0.010 ** 2) for sd in (1, -1)]
+                brows = [0.9 * np.exp(-((fx - sd * self.BROW[0]) / 0.024) ** 2 - ((fz - self.BROW[2]) / 0.0105) ** 2) * _ss((-0.045 - fy) / 0.02) for sd in (1, -1)]
+                rest = head * (1.0 - lips[0] - lips[1])
+                W[:, I["lip_l"]], W[:, I["lip_r"]] = head * lips[0], head * lips[1]
+                W[:, I["jaw"]] = rest * jw
+                rest = rest * (1.0 - jw)
+                W[:, I["brow_l"]], W[:, I["brow_r"]] = rest * brows[0], rest * brows[1]
+                W[:, I["head"]] = rest * (1.0 - brows[0] - brows[1])
+        elif limb in ("lidu", "lidd"):
+            # an eyelid: by how far round the eye from its edge
+            c = np.array(self.bones[I[part]]["pivot"])
+            v = co - c
+            lat = np.arctan2(v[:, 2], np.hypot(v[:, 0], v[:, 1]))
+            w = 1.0 - _ss((lat - 0.30) / 0.85) if limb == "lidu" else 1.0 - _ss((-0.38 - lat) / 0.65)
+            W[:, I[part]], W[:, I["head"]] = w, 1.0 - w
         elif limb in ("thigh", "shin"):
             t = part[-1]
             a, h, b = _chain(_ss((self.HIP_Z + self.hip[0] - z) / self.hip[1]))
@@ -1614,7 +1718,26 @@ class HumanSkeleton:
             # the elbow folds forwards: wide behind (the point of the elbow), narrow in front
             he = self.elbow + 0.02 * np.clip(y / 0.04, -1.0, 1.0)
             a2, h2, b2 = _chain(_ss((self.ELBOW_Z + he - z) / (2.0 * he)))
-            W[:, I["body"]], W[:, I["shoulder_" + t]], W[:, I["upper_" + t]], W[:, I["elbow_" + t]], W[:, I["fore_" + t]] = a, h, b * a2, b * h2, b * b2
+            # towards the cuff the forearm follows the wrist helper (half the hand's turn)
+            sw = _ss((self.WRIST_Z + 0.10 - z) / 0.10)
+            W[:, I["body"]], W[:, I["shoulder_" + t]], W[:, I["upper_" + t]], W[:, I["elbow_" + t]], W[:, I["fore_" + t]], W[:, I["wrist_" + t]] = a, h, b * a2, b * h2, b * b2 * (1.0 - sw), b * b2 * sw
+        elif limb == "hand":
+            t = part[-1]
+            hnd = _ss((self.WRIST_Z + 0.005 - z) / 0.045)
+            W[:, I["wrist_" + t]], W[:, I["hand_" + t]] = 1.0 - hnd, hnd
+        elif limb in ("idx", "fng"):
+            t = part[-1]
+            H = self.hand_s
+            zk, z2 = self.WRIST_Z + self.KNUCKLE * H, self.WRIST_Z + self.JOINT2 * H
+            a, b = _ss((zk + 0.007 - z) / 0.014), _ss((z2 + 0.006 - z) / 0.012)
+            W[:, I["hand_" + t]], W[:, I[limb + "1_" + t]], W[:, I[limb + "2_" + t]] = 1.0 - a, a * (1.0 - b), a * b
+        elif limb == "thumb":
+            t = part[-1]
+            c = np.array(self.bones[I[part]]["pivot"])
+            dn = np.array(self.THUMB_DIR) * np.array([1.0 if t == "l" else -1.0, 1.0, 1.0])
+            dn = dn / np.linalg.norm(dn)
+            a = _ss(((co - c) @ dn + 0.008) / 0.016)
+            W[:, I["hand_" + t]], W[:, I[part]] = 1.0 - a, a
         else:
             a, h, b = _chain(_ss((self.HIP_Z + self.hip[0] - z) / self.hip[1]))
             wl = _ss((x + 0.03) / 0.06)
@@ -1655,6 +1778,35 @@ SKIN_POSES = {
     "aim": {"upper_l": _ry(-0.5) @ _rx(-1.45), "fore_l": _rx(-0.25), "upper_r": _ry(0.15) @ _rx(-1.5), "fore_r": _rx(-0.1), "head": _ry(-0.2) @ _rz(-0.1), "thigh_l": _rx(-0.15), "thigh_r": _rx(0.15)},
     "crouch": {"body": _rx(0.5), "thigh_l": _rx(-1.9), "shin_l": _rx(2.1), "thigh_r": _rx(-1.2), "shin_r": _rx(1.9), "upper_l": _rz(0.5) @ _rx(-0.4), "fore_l": _rx(-1.9), "upper_r": _rz(-0.9), "fore_r": _rx(-0.5), "head": _rx(-0.45)},
 }
+# The face and the hands (bones the first skinned files do not have: a pose that names one is
+# simply not applied to such a file). A value may be (rotation, move in metres) for the bones
+# that slide: brows and the corners of the mouth.
+def _hand(side, idx, fng, thumb=0.0, wrist=None):
+    """Finger curls (radians at each joint) for one hand: side 1 his left."""
+    t = "lr"[side < 0]
+    out = {"idx1_" + t: _rz(-side * idx), "idx2_" + t: _rz(-side * idx * 1.1), "fng1_" + t: _rz(-side * fng), "fng2_" + t: _rz(-side * fng * 1.1), "thumb_" + t: _ry(-side * thumb) @ _rz(-side * thumb * 0.6)}
+    if wrist is not None:
+        out["hand_" + t] = wrist
+    return out
+
+
+FACE_POSES = {
+    "rest": {},
+    "blink": {"lidu_l": _rx(0.52), "lidu_r": _rx(0.52), "lidd_l": _rx(-0.10), "lidd_r": _rx(-0.10)},
+    "left": {"eye_l": _ry(0.45), "eye_r": _ry(0.45), "head": _ry(0.3)},
+    "down": {"eye_l": _rx(0.35), "eye_r": _rx(0.35), "lidu_l": _rx(0.28), "lidu_r": _rx(0.28)},
+    "open": {"jaw": _rx(0.30), "lip_l": (_rx(0.15), (0.002, -0.006, -0.001)), "lip_r": (_rx(0.15), (-0.002, -0.006, -0.001))},
+    "smile": {"lip_l": (_rz(0.25), (0.006, 0.005, -0.003)), "lip_r": (_rz(-0.25), (-0.006, 0.005, -0.003)), "lidd_l": _rx(-0.08), "lidd_r": _rx(-0.08), "jaw": _rx(0.04)},
+    "frown": {"brow_l": (_rz(-0.22), (-0.002, -0.004, 0.0)), "brow_r": (_rz(0.22), (0.002, -0.004, 0.0)), "lip_l": (np.eye(3), (-0.002, -0.003, 0.0)), "lip_r": (np.eye(3), (0.002, -0.003, 0.0)), "lidu_l": _rx(0.12), "lidu_r": _rx(0.12)},
+    "raise": {"brow_l": (np.eye(3), (0.0, 0.007, 0.0)), "brow_r": (np.eye(3), (0.0, 0.007, 0.0)), "lidu_l": _rx(-0.12), "lidu_r": _rx(-0.12), "jaw": _rx(0.12)},
+}
+HAND_POSES = {
+    "rest": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9)},
+    "fist": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9), **_hand(1, 1.35, 1.35, 0.7), **_hand(-1, 1.35, 1.35, 0.7)},
+    "point": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9), **_hand(1, -0.15, 1.35, 0.7), **_hand(-1, -0.15, 1.35, 0.7)},
+    "open": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9), **_hand(1, -0.15, -0.12, -0.3, _ry(1.3)), **_hand(-1, -0.15, -0.12, -0.3, _ry(-1.3))},
+    "turn": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9), **_hand(1, 0.5, 0.6, 0.3, _rx(0.6)), **_hand(-1, 0.5, 0.6, 0.3, _rx(-0.6))},
+}
 _FK_PARENT = {"head": "body", "thigh_l": "body", "thigh_r": "body", "upper_l": "body", "upper_r": "body", "shin_l": "thigh_l", "shin_r": "thigh_r", "fore_l": "upper_l", "fore_r": "upper_r", "hand_r": "fore_r"}
 
 
@@ -1668,13 +1820,16 @@ def skin_pose(bones, pose):
         if out[i] is None:
             b = bones[i]
             piv = np.array(b["pivot"], dtype=np.float64)
-            R = np.array(pose.get(b["name"], np.eye(3)), dtype=np.float64)
-            par = _FK_PARENT.get(b["name"])
+            R = pose.get(b["name"], np.eye(3))
+            R, move = (R[0], np.array(R[1], dtype=np.float64)) if isinstance(R, tuple) else (R, np.zeros(3))
+            R = np.array(R, dtype=np.float64)
+            # (a bone the game has no part for hangs from the parent its file names)
+            par = _FK_PARENT.get(b["name"]) or (bones[b["parent"]]["name"] if b["name"] != "body" and b["parent"] >= 0 else None)
             if par is None:
-                out[i] = (R, piv.copy())
+                out[i] = (R, piv + move)
             else:
                 Rp, pp = solve(ix[par])
-                out[i] = (Rp @ R, pp + Rp @ (piv - np.array(bones[ix[par]]["pivot"], dtype=np.float64)))
+                out[i] = (Rp @ R, pp + Rp @ (piv - np.array(bones[ix[par]]["pivot"], dtype=np.float64) + move))
         return out[i]
     for i, b in enumerate(bones):
         if b["kind"] == 0:
@@ -1712,7 +1867,26 @@ def skinned(v, bones, skin, pose):
     return P, N
 
 
-def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch"), views=None, res=(2200, 900), spacing=1.05, ground=(0.22, 0.22, 0.23), samples=32, tag="skin"):
+def face_preview(name, res=(2400, 520), hands=True):
+    """The exported model's face in each pose of FACE_POSES, close up from the front and three
+    quarters (assets/out/<name>_face_{front,3q}.png), and its hands in each of HAND_POSES
+    (<name>_hands_{l,r}.png), deformed as the game will deform them."""
+    names = list(FACE_POSES)
+    n = len(names)
+    sp = 0.34
+    half = (n - 1) / 2 * sp
+    out = skin_preview(name, poses=[FACE_POSES[p] for p in names], spacing=sp, res=res, tag="face", lift=False, samples=24,
+                       views=[("front", (0.0, -(half + 0.2) / (18.0 / 85.0), 1.66), (0, 0, 1.655), 85), ("3q", (4.2, -(half + 0.2) / (18.0 / 85.0), 1.70), (0, 0, 1.655), 85)])
+    if hands:
+        names = list(HAND_POSES)
+        half = (len(names) - 1) / 2 * 0.8
+        d = (half + 0.45) / (18.0 / 85.0)
+        out += skin_preview(name, poses=[HAND_POSES[p] for p in names], spacing=0.8, res=(2400, 520), tag="hands", lift=False, samples=24,
+                            views=[("l", (2.2, -d, 1.5), (0.2, -0.3, 1.02), 85), ("r", (-2.2, -d, 1.5), (-0.2, -0.3, 1.02), 85)])
+    return out
+
+
+def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch"), views=None, res=(2200, 900), spacing=1.05, ground=(0.22, 0.22, 0.23), samples=32, tag="skin", lift=True):
     """Renders the exported, skinned model (game/assets/<name>.hwm and its maps, read back from
     disk) in several poses side by side, deformed exactly as the game will deform it:
     assets/out/<name>_<tag>_<view>.png. `views` = [(label, camera, target, lens)]; the figures stand
@@ -1743,7 +1917,8 @@ def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch"), vi
                 continue
             P, N = skinned(v, bones, skin, pose)
             # feet on the ground whatever the legs do
-            P[:, 1] -= P[:, 1].min()
+            if lift:
+                P[:, 1] -= P[:, 1].min()
             co = np.stack([P[:, 0] + (k - (n - 1) / 2) * spacing, -P[:, 2], P[:, 1]], axis=1)
             no = np.stack([N[:, 0], -N[:, 2], N[:, 1]], axis=1)
             me = bpy.data.meshes.new("%s_pose%d" % (name, k))

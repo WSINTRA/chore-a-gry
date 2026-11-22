@@ -464,6 +464,26 @@ HEADS = {
     "woman": dict(scale=1.06, fw=1.05, jaw=0.98, chin=0.86, chin_w=0.94, cheek=0.9, jowl=0.0, chin2=0.2, brow=0.15, nose=0.84, nose_w=1.0, nose_len=-0.005, jaw_z=0.005, nostril=0.35, lips=1.05, ear=0.9, neck=0.86, crease=0.5, bags=0.2, cheekbone=0.92, temple=0.15, socket=0.48, muzzle=0.98),
     # wiry man: long face, strong nose and cheekbones
     "wiry": dict(fw=0.96, jaw=0.98, chin=1.05, brow=1.0, nose=1.1, nose_len=0.003, neck=0.95, crease=1.2, cheekbone=1.1, lips=0.9),
+    # the named cast (docs/STORY.md): each its own face
+    # Abraham: an old man with a long, strong face: high cheekbones, a big straight nose, deep
+    # lines from nose to mouth, a little loose under the jaw, not heavy
+    "abraham": dict(fw=0.98, cw=1.0, jaw=1.0, chin=1.06, chin_w=0.95, cheek=0.15, jowl=0.45, chin2=0.25, brow=1.15, nose=1.2, nose_w=1.05, nose_len=0.005, lips=0.78, ear=1.14,
+                    neck=0.98, crease=1.9, bags=0.7, cheekbone=1.2, temple=1.2, socket=1.15),
+    # Sophi: his daughter: her father's nose and cheekbones on a young woman's face
+    "sophi": dict(scale=1.06, fw=0.97, cw=0.99, jaw=0.90, chin=0.80, chin_w=0.86, cheek=0.40, brow=0.1, nose=0.80, nose_w=0.97, nose_len=-0.006, lips=1.22, ear=0.85, neck=0.78, crease=0.0,
+                  cheekbone=1.0, jaw_z=0.007, nostril=0.3, temple=0.15, socket=0.45, muzzle=0.96),
+    # Maureen: a woman in her sixties: round, soft, a little jowl, smile lines
+    "maureen": dict(scale=1.06, fw=1.07, cw=1.02, jaw=1.0, chin=0.9, chin_w=0.98, cheek=1.0, jowl=0.45, chin2=0.45, brow=0.2, nose=0.9, nose_w=1.05, nose_len=-0.002, jaw_z=0.004,
+                    nostril=0.4, lips=0.9, ear=0.95, neck=0.88, crease=1.1, bags=0.6, cheekbone=0.88, temple=0.25, socket=0.6, muzzle=0.98),
+    # Mallone's man: square and hard-set, a heavy brow, a nose that has been broken
+    "lieutenant": dict(fw=1.03, jaw=1.12, chin=1.1, chin_w=1.1, cheek=0.35, brow=1.12, nose=1.08, nose_w=1.15, nose_len=-0.002, lips=0.88, neck=1.12, crease=0.8, cheekbone=1.0,
+                       socket=1.1, temple=0.9),
+    # Skin and Bone Mallone: gaunt, hollow under the cheekbones and at the temples, a long thin
+    # neck; a soft small mouth
+    "mallone": dict(fw=0.92, cw=0.98, jaw=0.93, chin=0.98, chin_w=0.88, cheek=0.0, brow=0.9, nose=1.04, nose_w=0.92, nose_len=0.002, lips=0.92, ear=1.02, neck=0.84,
+                    crease=1.1, bags=0.45, cheekbone=1.22, temple=1.6, socket=1.35, muzzle=0.98),
+    # the constable: an open, ordinary, middle-aged face
+    "constable": dict(fw=1.02, jaw=1.06, chin=1.12, chin_w=1.05, cheek=0.6, jowl=0.2, brow=1.0, nose=1.02, nose_w=1.05, lips=0.95, ear=1.05, neck=1.06, crease=0.9, cheekbone=0.9, bags=0.3),
 }
 
 
@@ -476,6 +496,8 @@ class Head:
         self.h.update(HEADS[sculpt])
         self.tone, self.hair, self.face = tone, hair, face
         self.S = self.h["scale"]
+        k.skeleton.fit(head=self.S)
+        self.cutters = []
         self.skin = paint("skin", tone, self.scaled(self.skin_layers()), rough=0.55, mottle=0.06, mottle_scale=180.0,
                           wear=0.0)
         self.lash = k.mat("lash", (0.02, 0.014, 0.012), rough=0.6)
@@ -548,6 +570,8 @@ class Head:
         Ls += [{"c": (0, -0.096, 1.5905), "r": (0.0235, 0.02, 0.0056 * lz), "col": lip, "a": lip_a, "soft": 0.6},
                {"c": (0, -0.095, 1.5785), "r": (0.019, 0.02, 0.0062 * lz), "col": mixc(lip, tone, 0.15), "a": lip_a * 0.93, "soft": 0.6},
                {"c": (0, -0.093, 1.5846), "r": (0.0240, 0.02, 0.0012), "col": mulc(lip, 0.3), "a": 0.9, "soft": 0.7}]
+        # the inside of the mouth (the cut made by `mouth`): dark, redder towards the lips
+        Ls += [{"c": (0, -0.066, 1.5836), "r": (0.0235, 0.0170, 0.0135), "col": (0.060, 0.012, 0.012), "a": 1.0, "soft": 0.25}]
         Ls += sym({"c": (0.0062 * self.h["nose_w"], -0.1035, 1.6105), "r": (0.0040, 0.0055, 0.0032), "col": dark, "a": 0.9 * (0.4 + 0.6 * self.h["nostril"]), "soft": 0.6})
         bw = f.get("brow_w", 1.0)
         Ls += sym({"c": (0.031, -0.086, 1.678 + f.get("brow_z", 0.0)), "r": (0.022, 0.024, 0.0066 * bw), "rot": (0, -0.10 - f.get("brow_arch", 0.0), 0), "col": brow, "a": 0.95, "soft": 0.4})
@@ -645,8 +669,12 @@ class Head:
 
     def eye(self, s):
         c = Vector((s * EYE_X, EYE_Y, EYE_Z))
-        k.lathe("eyeball", [(0.0, -EYE_R), (EYE_R * 0.6, -EYE_R * 0.8), (EYE_R, 0), (EYE_R * 0.6, EYE_R * 0.8), (0.0, EYE_R)],
-                c, self.eye_mat("eye_l" if s > 0 else "eye_r", s * EYE_X), rot=(PI / 2, 0, 0), segs=10)
+        t = "l" if s > 0 else "r"
+        # the ball turns on its own bone; each lid's edge follows a bone that turns about the
+        # middle of the eye (hwm.HumanSkeleton)
+        k.set_part("eye_" + t, c)
+        k.lathe("eyeball", [(EYE_R * math.sin(a), -EYE_R * math.cos(a)) for a in (0.0, 0.3, 0.6, 0.9, 1.25, 1.6, 2.1, 2.6, PI)],
+                c, self.eye_mat("eye_l" if s > 0 else "eye_r", s * EYE_X), rot=(PI / 2, 0, 0), segs=14)
         R = EYE_R + 0.0014
         LON = 1.22
         open_ = self.face.get("eye_open", 1.0)
@@ -671,11 +699,72 @@ class Head:
         def lashes(a, b, inset):
             u = a * 2 - 1
             return sph(u * LON, edge_up(u) + 0.075 * b - 0.02, R + 0.0005 + 0.0006 * (1 - b))
-        surface("lid_u", upper, 8, 3, self.skin, c, rim=0.0014)
-        surface("lid_l", lower, 8, 2, self.skin, c, rim=0.0014)
-        surface("lash", lashes, 8, 1, self.lash, c)
+        k.set_part("lidu_" + t, c)
+        surface("lid_u", upper, 10, 5, self.skin, c, rim=0.0014)
+        surface("lash", lashes, 10, 1, self.lash, c)
+        k.set_part("lidd_" + t, c)
+        surface("lid_l", lower, 10, 3, self.skin, c, rim=0.0014)
+        k.set_part("head", NECK)
 
-    def build(self, extras=None, tris=1400):
+    def mouth(self, head):
+        """Parts the lips: cuts a slit along the line of the mouth that opens into a cavity
+        behind the lips, and puts teeth in it. Everything below the cut follows the jaw
+        (hwm.HumanSkeleton, "face"), so the mouth opens when the jaw drops."""
+        zm, cx = hwm.HumanSkeleton.MOUTH_Z, hwm.HumanSkeleton.CORNER[0]
+        ly = 0.014 * (1 - self.h["muzzle"])
+        # sections from in front of the lips to the back of the mouth: (y, half width, up, down)
+        secs = [(-0.125, cx, 0.0007, 0.0007), (-0.0905 + ly, cx, 0.0007, 0.0007), (-0.0860 + ly, cx - 0.0010, 0.0035, 0.0040), (-0.0800 + ly, cx - 0.0020, 0.0080, 0.0095),
+                (-0.0680, cx - 0.0035, 0.0090, 0.0110), (-0.0540, cx - 0.0080, 0.0060, 0.0075)]
+        bm = bmesh.new()
+        N = 9
+        rings = []
+        for y, a, up, dn in secs:
+            ring = []
+            for i in range(2 * N):
+                # round the section: along the top from his right to his left, back along the bottom
+                u = i / N if i < N else 2.0 - (i - N) / N - 1.0 / N * 0
+                if i < N:
+                    x = -a + 2 * a * i / N
+                    z = up * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+                else:
+                    x = a - 2 * a * (i - N) / N
+                    z = -dn * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+                ring.append(bm.verts.new((x, y, zm + z)))
+            rings.append(ring)
+        for r0, r1 in zip(rings, rings[1:]):
+            for i in range(2 * N):
+                bm.faces.new((r0[i], r0[(i + 1) % (2 * N)], r1[(i + 1) % (2 * N)], r1[i]))
+        bm.faces.new(rings[0])
+        bm.faces.new(list(reversed(rings[-1])))
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        me = bpy.data.meshes.new("mouth_cut")
+        bm.to_mesh(me)
+        bm.free()
+        cut = bpy.data.objects.new("mouth_cut", me)
+        scene.collection.objects.link(cut)
+        cut.hide_render = True
+        cut.display_type = "WIRE"
+        self.cutters.append(cut)
+        md = head.modifiers.new("mouth", "BOOLEAN")
+        md.operation = "DIFFERENCE"
+        md.object = cut
+        md.solver = "EXACT"
+        # teeth: an arch above and one below, just behind the lips; the lower one is the jaw's
+        tooth = paint("teeth", (0.62, 0.58, 0.47), stripes=[dict(axis="x", period=0.0072 * self.S, duty=0.10, col=(0.20, 0.13, 0.10), a=0.8, phase=0.45)], mottle=0.03, rough=0.3, surf="gloss")
+        ty = -0.0842 + ly
+
+        def arch(z0, z1, r):
+            def f(a, b, inset):
+                th = (a * 2 - 1) * 1.15
+                return Vector((r * math.sin(th), ty + 0.016 * (1 - math.cos(th)) + inset * 2.0, lerp(z0, z1, b)))
+            return f
+        k.set_part("head", NECK)
+        surface("teeth_u", arch(zm + 0.0004, zm + 0.0085, 0.0195), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
+        k.set_part("jaw", hwm.HumanSkeleton.JAW)
+        surface("teeth_d", arch(zm - 0.0075, zm - 0.0012, 0.0180), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
+        k.set_part("head", NECK)
+
+    def build(self, extras=None, tris=2000):
         """Builds the head part; `extras()` adds hats and hair in life-size coordinates, which are
         then enlarged with the head."""
         k.set_part("head", NECK)
@@ -686,7 +775,9 @@ class Head:
             ear = np.clip((np.abs(co[:, 0]) - 0.060) / 0.008, 0.0, 1.0) * np.clip((1.695 - co[:, 2]) / 0.01, 0.0, 1.0) * np.clip((co[:, 2] - 1.60) / 0.01, 0.0, 1.0) \
                 * np.clip((co[:, 1] + 0.01) / 0.01, 0.0, 1.0) * np.clip((0.065 - co[:, 1]) / 0.01, 0.0, 1.0)
             return np.clip(np.maximum(f, ear), 0.0, 1.0)
-        blob("head", [(self.mass, 0.003, 26), (self.detail, 0.002, 5)], self.skin, tris=tris, post=self.post, keep=face)
+        head = blob("head", [(self.mass, 0.003, 26), (self.detail, 0.002, 5)], self.skin, tris=tris, post=self.post, keep=face)
+        k.face(head)
+        self.mouth(head)
         for s in (1, -1):
             self.eye(s)
         if extras:
@@ -699,6 +790,10 @@ class Head:
             ob.update_tag()
             ob.location = (0, 0, 0)
             ob.rotation_euler = (0, 0, 0)
+        for ob in self.cutters:
+            ob.data.transform(grow)
+            ob.data.update()
+            ob.update_tag()
 
 
 # ------------------------------------------------------------------------------------------------
@@ -896,6 +991,36 @@ def custodian(mat, band_mat, silver):
     k.lathe("helmet_boss", [(0.0, 0.014), (0.007, 0.011), (0.010, 0.004), (0.016, 0.0)], (0, c[1], 1.852), silver, segs=8)
 
 
+def trilby(mat, band_mat):
+    """A soft felt hat: a rounded crown with a band, a brim turned down at the front and up at
+    the back."""
+    c = (0, 0.012, 1.690)
+    r = (0.087, 0.107, 0.090)
+    dome("hat", c, r, mat, lambda th: 1.712, nth=20, nphi=6, power=0.32, turn=0.0)
+    dome("hat_band", c, (r[0] + 0.0015, r[1] + 0.0015, r[2] + 0.0015), band_mat, lambda th: 1.7125, z_top=1.731, nth=20, nphi=1, power=0.32, turn=0.0)
+    bm = bmesh.new()
+    nth = 20
+    rings = []
+    for f in (0.0, 0.5, 1.0, 1.0001):
+        ring = []
+        for j in range(nth):
+            th = j / nth * 2 * PI
+            cf, cb = max(math.cos(th), 0.0), max(-math.cos(th), 0.0)
+            out = (0.036 + 0.008 * cf) * f
+            dz = (-0.014 * cf ** 1.5 + 0.012 * cb ** 1.5 + 0.004 * abs(math.sin(th))) * f ** 1.4
+            if f > 1.0:
+                out -= 0.010
+                dz -= 0.004
+            ring.append(bm.verts.new((c[0] + (r[0] + out) * math.sin(th), c[1] - (r[1] + out) * math.cos(th), 1.713 + dz)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for j in range(nth):
+            bm.faces.new((rings[i][j], rings[i][(j + 1) % nth], rings[i + 1][(j + 1) % nth], rings[i + 1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    orient(bm, Vector(c))
+    k._add("hat_brim", bm, mat)
+
+
 def ballistic_helmet(mat, trim):
     c = (0, 0.016, 1.676)
     rim = lambda th: 1.700 - 0.058 * ss((1 - math.cos(th)) / 1.1) + 0.012 * ss((-math.cos(th) - 0.55) / 0.45)
@@ -981,6 +1106,7 @@ class Body:
     def __init__(self, skin, sh=1.0, waist=1.0, hip=1.0, depth=1.0, belly=0.0, bust=0.0, seat=0.0, limb=1.0, neck=1.0, chest=0.0, foot=1.0, hand=1.0):
         self.skin = skin
         self.limb, self.neck_s, self.foot, self.hand_s = limb, neck, foot, hand
+        k.skeleton.fit(hand=hand)
         rows = []
         for z, w, f, b, yc in TORSO_M:
             t_sh = ss((z - 1.14) / 0.12)
@@ -1259,16 +1385,60 @@ class Body:
                                                       else 0.003 * math.sin(z * 110 + 2.0 * math.sin(a * 2 - s)) * bump(z, ELBOW_Z - 0.06, 0.07)))
         if not hand:
             return
-        hm = glove or self.skin
-        H = self.hand_s
-        if s > 0:
-            blob("hand_l", lambda bm: hand_open(bm, (cx, 0, WRIST_Z), s, H), hm, voxel=0.0016, smooth=2, tris=hand_tris)
-        else:
-            k.set_part("hand_r", (cx, 0, PALM_Z))
-            if fist:
-                blob("hand_r", lambda bm: hand_fist(bm, (cx, 0, PALM_Z)), hm, voxel=0.0017, smooth=3, tris=hand_tris)
-            else:
-                blob("hand_r", lambda bm: hand_open(bm, (cx, 0, WRIST_Z), s, H), hm, voxel=0.0016, smooth=2, tris=hand_tris)
+        hand_parts(s, glove or self.skin, self.hand_s, hand_tris)
+
+
+def hand_parts(s, mat, H=1.0, tris=300):
+    """A hand hanging from the wrist, palm to the thigh, thumb forward, loosely open: the palm,
+    the index finger, the other three fingers and the thumb are separate pieces on their own
+    bones (hwm.HumanSkeleton: hand_*, idx*_*, fng*_*, thumb_*), so the game can close it into a
+    fist, point with it or open it flat. `tris` is the budget for the whole hand."""
+    t = "l" if s > 0 else "r"
+    cx = s * SH_X
+    W = (cx, 0, WRIST_Z)
+    K = hwm.HumanSkeleton
+
+    def tf(c):
+        return Vector((W[0] + s * c[0] * H, W[1] + c[1] * H, W[2] + c[2] * H))
+
+    def palm(bm):
+        E = lambda c, r: ell(bm, tf(c), tuple(v * H for v in r))
+        E((0, 0, 0.012), (0.021, 0.030, 0.035))
+        E((0.001, 0.0, -0.048), (0.0135, 0.041, 0.048))
+        E((-0.008, -0.024, -0.036), (0.012, 0.017, 0.028))
+        E((-0.006, 0.026, -0.042), (0.010, 0.012, 0.030))
+
+    def finger(ly, L, r, curl):
+        def f(bm):
+            p = Vector((0.002, ly, K.KNUCKLE + 0.016))
+            q = Vector((0.002, ly, K.KNUCKLE))
+            capsule(bm, tf(p), tf(q), r * H * 1.02, r * H)
+            p = q
+            ang = 0.0
+            lean = ly * 2.2 + 0.015
+            for seg, (frac, bend) in enumerate(((0.46, 0.14), (0.30, 0.30), (0.24, 0.26))):
+                ang += bend * curl
+                d = Vector((-math.sin(ang), lean, -math.cos(ang))).normalized()
+                q = p + d * L * frac
+                capsule(bm, tf(p), tf(q), r * H * (1 - 0.06 * seg), r * H * (1 - 0.06 * (seg + 1)))
+                p = q
+        return f
+
+    def thumb(bm):
+        p = Vector(K.THUMB) + Vector((0.004, 0.006, 0.010))
+        for d, L, r0, r1 in (((-0.30, -0.42, -0.86), 0.046, 0.0125, 0.0100), ((-0.34, -0.22, -0.91), 0.028, 0.0098, 0.0088), ((-0.40, -0.10, -0.91), 0.023, 0.0088, 0.0074)):
+            q = p + Vector(d).normalized() * L
+            capsule(bm, tf(p), tf(q), r0 * H, r1 * H)
+            p = q
+    k.set_part("hand_" + t, (cx, 0, PALM_Z))
+    blob("palm_" + t, palm, mat, voxel=0.0016, smooth=2, tris=int(tris * 0.36))
+    fingers = ((-0.0290, 0.074, 0.0083, 0.85), (-0.0100, 0.084, 0.0085, 1.0), (0.0090, 0.078, 0.0080, 1.15), (0.0265, 0.061, 0.0071, 1.3))
+    for i, (ly, L, r, curl) in enumerate(fingers):
+        k.set_part(("idx_" if i == 0 else "fng_") + t, tf((0.002, ly, K.KNUCKLE)))
+        blob("finger%d_%s" % (i, t), finger(ly, L, r, curl), mat, voxel=0.0014, smooth=2, tris=int(tris * 0.13))
+    k.set_part("thumb_" + t, tf(K.THUMB))
+    blob("thumb_" + t, thumb, mat, voxel=0.0014, smooth=2, tris=int(tris * 0.14))
+    k.set_part("fore_" + t, (cx, 0, ELBOW_Z))
 
 
 def hand_open(bm, W, s, H=1.0):

@@ -25,7 +25,7 @@ mark vanside shops front -11   -4.4
 mark drop    market front  0   -5
 
 vehicle van van at van face bearing 90 colour 4
-cast sophi at vanside face pave gesture fold
+cast sophi at vanside face pave gesture fold face wary
 
 # ------------------------------------------------------------------ stages
 
@@ -46,16 +46,16 @@ done flag market.work; standing estate 1
 # ------------------------------------------------------------------ dialogue
 
 dialogue offer
-  say s1 sophi "You'll be Ladjo. My {dadus} says you've been up the allotments drinking all his tea." note "dry; she has decided to like him and not to show it"
+  say s1 sophi "You'll be Ladjo. My {dadus} says you've been up the allotments drinking all his tea." note "dry; she has decided to like him and not to show it" face amused
   say l1 ladjo "He makes it strong."
   say s2 sophi "There's a pitch going on the market. The bloke's put his back out. Pans and tea towels."
-  say s3 sophi "{bickin}. Selling. You'll hate it. It pays." then learn bickin
+  say s3 sophi "{bickin}. Selling. You'll hate it. It pays." gesture shrug then learn bickin
   choose ans
     option yes "Get in the van"
     option ask "Ask why she is doing this"
   say l2 ladjo "Why?" if offer.ask
   say s4 sophi "Because he asked me to. And because nobody else on that market will give you the time of day." if offer.ask
-  say s5 sophi "Get in, then. I'm not waiting."
+  say s5 sophi "Get in, then. I'm not waiting." gesture point
 
 dialogue ride
   say r1 sophi "They'll watch you, the other stallholders. Let them." note "eyes on the road"
@@ -68,5 +68,5 @@ dialogue ride
 dialogue paid
   say p1 sophi "Well? Did he pay you?"
   say p2 ladjo "The lot. Watched me count it, mind."
-  say p3 sophi "That's how you know it's been a good day." note "the first real smile"
+  say p3 sophi "That's how you know it's been a good day." note "the first real smile" face warm
   say p4 sophi "Go and {kin} yourself something hot. I'll tell {dadus} you behaved." then learn kin

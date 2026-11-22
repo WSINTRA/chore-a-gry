@@ -51,6 +51,8 @@ pub struct App {
     pub fps: f32,
     /// STORY HOOK: the story director (core/src/story/).
     pub story: crate::story::Director,
+    /// Figures the harness is making act (`act ...`).
+    pub puppets: crate::gesture::Puppets,
 }
 
 #[derive(Clone, Copy)]
@@ -356,6 +358,11 @@ impl App {
                 let across = ((s.humans.len() % 7) as f32 - 3.0) * 0.85;
                 let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
                 s.humans[i].look = g(0, 0.0) as u32;
+                // `ped cast <name>`: one of the story's people with a model of their own
+                if word == "cast" {
+                    let name = line.split_whitespace().nth(2).unwrap_or("");
+                    s.humans[i].look = crate::sim::NAMED_LOOK | crate::meshgen::CAST_MODELS.iter().position(|n| *n == name).unwrap_or(0) as u32;
+                }
             }
             "heat" => s.crime(0.0, g(0, 1.0) as u8),
             "knock" => {
@@ -485,6 +492,8 @@ impl App {
                 }
             }
             // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/README.md)
+            // the face, gestures and hands of a figure, for close-ups (`gesture::Puppets`)
+            "act" => self.puppets.command(s, line),
             "story" => {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 crate::story::command(&mut self.story, s, &args);
@@ -672,7 +681,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story, puppets: Default::default() }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -796,8 +805,10 @@ impl App {
                 self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
             }
         }
+        self.puppets.update(&mut self.sim, dt);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
+            self.story.voice_level = js::voice_level();
             self.story.update(&mut self.sim, dt);
         }
         // PREJUDICE HOOK: what the story says has happened, for the Gazette and the shopkeepers;
