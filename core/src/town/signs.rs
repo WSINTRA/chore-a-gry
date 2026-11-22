@@ -244,6 +244,9 @@ pub fn bus_routes(ns: bool, line: i32) -> &'static str {
 /// Everything this cell owns in the way of signs: the plates and fingerpost at the junction on
 /// its north-west corner, a town sign on its west or north road, and its bus stops' flags.
 pub(super) fn cell_signs(g: &mut Gen, ci: i32, cj: i32) {
+    if crate::roads::on() {
+        return;
+    }
     if !crate::plan::inside(ci, cj) || ci > 4 {
         return;
     }

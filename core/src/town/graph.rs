@@ -433,8 +433,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             continue;
         }
         let town = in_town(n, m.p);
-        if k % 6 == 0 && (town || c == Class::Dual) {
-            let side = if (k / 6) % 2 == 0 { 1.0 } else { -1.0 };
+        if k % 5 == 0 && (town || c == Class::Dual) {
+            let side = if (k / 5) % 2 == 0 { 1.0 } else { -1.0 };
             let o = if c == Class::Dual { half + 1.2 } else { half + verge + 0.5 };
             let p = add(m.p, mul(m.l, side * o));
             g.lamp(p[0], p[1]);

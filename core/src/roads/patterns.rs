@@ -41,6 +41,17 @@ pub fn street_name(ctx: &mut Ctx, theme: Theme, seed: u32) -> u16 {
         Theme::Works => (&WORKS, &["Road", "Way"]),
         Theme::Country => (&COUNTRY_B, &["Lane", "Lane", "Road", "Bank", "Lonnen", "Gate"]),
     };
+    // the town's own street names first (`core/map/streets.txt`), those that end as this kind
+    // of street does
+    let all = &crate::plan::plan().streets;
+    if !all.is_empty() {
+        for k in 0..60u32 {
+            let name = &all[(hash(seed as i32, k as i32, 772) % all.len() as u32) as usize];
+            if suffix.iter().any(|s| name.ends_with(s)) && !ctx.names.iter().any(|n| n == name) {
+                return ctx.name(name);
+            }
+        }
+    }
     for k in 0..400u32 {
         let h = hash(seed as i32, k as i32, 771);
         let base = list[(h % list.len() as u32) as usize];

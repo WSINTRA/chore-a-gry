@@ -516,6 +516,10 @@ pub fn nearest_road_node(x: f32, z: f32, min: usize) -> (i32, i32) {
 /// The name of the street a point is on or beside: the nearest road line's segment, if it
 /// exists and the plan names it.
 pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
+    if crate::roads::on() {
+        let n = crate::roads::net();
+        return n.nearest_where(x, z, 26.0, |_, e| e.name != 0).map(|h| n.name(h.edge));
+    }
     let (ci, cj) = cell_of(x, z);
     let (lx, lz) = ((x + 240.0).rem_euclid(CELL), (z + 240.0).rem_euclid(CELL));
     // distance to the four sides: west, north, east, south
