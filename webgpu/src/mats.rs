@@ -31,6 +31,10 @@ pub struct Lacquer {
     /// z: 1 for glass, w: metallic of the paint under the lacquer
     #[uniform(100)]
     pub params: Vec4,
+    /// x: how much of the roughness map's variation the pigment keeps, y: the roughness it varies
+    /// about, z: strength of the reflected town, w: roughness of the mirror layer
+    #[uniform(100)]
+    pub more: Vec4,
 }
 
 impl MaterialExtension for Lacquer {
@@ -45,8 +49,10 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Mats>();
 }
 
-/// Where the models' normal and roughness maps are downloaded from, beside the page.
-pub const MAPS_DIR: &str = "assets";
+/// Where the models' normal and roughness maps and the compressed meshes are downloaded from,
+/// beside the page: the folder `tools/maps` writes (`game/assets-webgpu/`). The colour atlases
+/// come from `assets/` as delivered.
+pub const MAPS_DIR: &str = "assets-webgpu";
 
 /// What a surface is drawn with.
 #[derive(Clone)]
@@ -97,6 +103,10 @@ fn metallic_paint(rgb: u32) -> f32 {
     if hi - lo < 0.12 && hi > 0.3 && hi < 0.86 { 0.75 } else { 0.0 }
 }
 
+fn m_rough(tune: &Tune, metal: f32) -> f32 {
+    if metal > 0.0 { tune.paint_rough * 0.85 } else { tune.paint_rough }
+}
+
 fn paint_of(base: &StandardMaterial, t: usize, rgb: u32, tune: &Tune) -> Paint {
     let mut m = base.clone();
     // the paint is baked in a neutral grey that the colour multiplies
@@ -109,7 +119,14 @@ fn paint_of(base: &StandardMaterial, t: usize, rgb: u32, tune: &Tune) -> Paint {
     m.reflectance = 0.5;
     m.clearcoat = tune.paint_coat;
     m.clearcoat_perceptual_roughness = tune.coat_rough;
-    Paint { base: m, extension: Lacquer { params: Vec4::new(if metal > 0.0 { tune.flake } else { 0.0 }, 900.0, 0.0, metal) } }
+    Paint {
+        base: m,
+        extension: Lacquer {
+            params: Vec4::new(if metal > 0.0 { tune.flake } else { 0.0 }, 2600.0, 0.0, metal),
+            // the map gives paint 0.4
+            more: Vec4::new(tune.paint_var, 0.4 * m_rough(tune, metal), tune.skyline, tune.coat_rough),
+        },
+    }
 }
 
 fn glass_of(tune: &Tune) -> Paint {
@@ -124,7 +141,7 @@ fn glass_of(tune: &Tune) -> Paint {
             reflectance: 0.5,
             ..default()
         },
-        extension: Lacquer { params: Vec4::new(0.0, 0.0, 1.0, 0.0) },
+        extension: Lacquer { params: Vec4::new(0.0, 0.0, 1.0, 0.0), more: Vec4::new(1.0, 0.0, tune.skyline, tune.glass_rough) },
     }
 }
 
@@ -244,9 +261,15 @@ fn srgb_to_linear_lut() -> [f32; 256] {
     l
 }
 
-fn linear_to_srgb(v: f32) -> u8 {
-    let c = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
-    (c * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+/// The sRGB byte for a linear value, by table (4096 steps of linear light).
+fn linear_to_srgb_lut() -> Vec<u8> {
+    (0..4097)
+        .map(|i| {
+            let v = i as f32 / 4096.0;
+            let c = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+            (c * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+        })
+        .collect()
 }
 
 /// Indices of the (up to) four texels of a level that one texel of the next level covers.
@@ -260,7 +283,7 @@ fn quad(x: usize, y: usize, w: usize, h: usize) -> [usize; 4] {
 /// as light, not as stored bytes, so thin bright lines do not go dark in the distance; data and
 /// alpha are averaged as they are. Returns the data and the number of levels.
 fn mip_chain(w: u32, h: u32, mut data: Vec<u8>, srgb: bool) -> (Vec<u8>, u32) {
-    let lut = srgb_to_linear_lut();
+    let (lut, back) = (srgb_to_linear_lut(), linear_to_srgb_lut());
     let (mut w, mut h, mut start, mut levels) = (w as usize, h as usize, 0usize, 1u32);
     while w > 1 || h > 1 {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
@@ -274,7 +297,7 @@ fn mip_chain(w: u32, h: u32, mut data: Vec<u8>, srgb: bool) -> (Vec<u8>, u32) {
                 let o = (y * nw + x) * 4;
                 for k in 0..4 {
                     dst[o + k] = if srgb && k < 3 {
-                        linear_to_srgb(q.iter().map(|i| lut[src[i * 4 + k] as usize]).sum::<f32>() * 0.25)
+                        back[(q.iter().map(|i| lut[src[i * 4 + k] as usize]).sum::<f32>() * 1024.0 + 0.5) as usize]
                     } else {
                         ((q.iter().map(|i| src[i * 4 + k] as u32).sum::<u32>() + 2) / 4) as u8
                     };
@@ -289,7 +312,10 @@ fn mip_chain(w: u32, h: u32, mut data: Vec<u8>, srgb: bool) -> (Vec<u8>, u32) {
     (data, levels)
 }
 
-fn sampler(nearest: bool) -> ImageSampler {
+/// `aniso`: how many samples along a surface seen at a slant. Colour and normal maps need
+/// them to stay sharp on the road ahead; roughness is smooth and gets by on fewer, which is
+/// most of what a third texture on every surface would otherwise cost.
+fn sampler(nearest: bool, aniso: u16) -> ImageSampler {
     if nearest {
         return ImageSampler::nearest();
     }
@@ -299,16 +325,16 @@ fn sampler(nearest: bool) -> ImageSampler {
         mag_filter: ImageFilterMode::Linear,
         min_filter: ImageFilterMode::Linear,
         mipmap_filter: ImageFilterMode::Linear,
-        anisotropy_clamp: 8,
+        anisotropy_clamp: aniso,
         ..default()
     })
 }
 
-fn finish(w: u32, h: u32, format: TextureFormat, data: Vec<u8>, levels: u32, nearest: bool) -> Image {
+fn finish(w: u32, h: u32, format: TextureFormat, data: Vec<u8>, levels: u32, nearest: bool, aniso: u16) -> Image {
     let mut img = Image::new_uninit(Extent3d { width: w, height: h, depth_or_array_layers: 1 }, TextureDimension::D2, format, RenderAssetUsages::RENDER_WORLD);
     img.data = Some(data);
     img.texture_descriptor.mip_level_count = levels;
-    img.sampler = sampler(nearest);
+    img.sampler = sampler(nearest, aniso);
     img
 }
 
@@ -316,7 +342,7 @@ fn finish(w: u32, h: u32, format: TextureFormat, data: Vec<u8>, levels: u32, nea
 pub fn image(w: u32, h: u32, rgba: Vec<u8>, srgb: bool, nearest: bool) -> Image {
     let format = if srgb { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm };
     let (data, levels) = if nearest { (rgba, 1) } else { mip_chain(w, h, rgba, srgb) };
-    finish(w, h, format, data, levels, nearest)
+    finish(w, h, format, data, levels, nearest, 8)
 }
 
 /// How much the normals under each texel of each mip level of a normal map spread: per level
@@ -369,7 +395,7 @@ pub fn normal_image(w: u32, h: u32, rgba: &[u8]) -> (Image, Spread) {
         h = nh;
         levels += 1;
     }
-    (finish(w0 as u32, h0 as u32, TextureFormat::Rg8Unorm, data, levels, false), Spread(spread))
+    (finish(w0 as u32, h0 as u32, TextureFormat::Rg8Unorm, data, levels, false, 8), Spread(spread))
 }
 
 /// A roughness (green) / metallic (blue) map with mips, from RGBA8. The red channel (ambient
@@ -398,7 +424,7 @@ pub fn orm_image(w: u32, h: u32, rgba: Vec<u8>, spread: Option<&Spread>) -> Imag
             lh = (lh / 2).max(1);
         }
     }
-    finish(w, h, TextureFormat::Rgba8Unorm, data, levels, false)
+    finish(w, h, TextureFormat::Rgba8Unorm, data, levels, false, 2)
 }
 
 /// Does any texel cut through (alpha under a half)?

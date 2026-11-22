@@ -26,6 +26,13 @@ hold space 2
 state outside
 expect x < -3090
 expect district != Skelby Carrs
+# a fresh motor for the way back, in case the first met something on the way out
+tap f
+until in_car == false 6
+tp -3160 -568 1.571
+wait 1
+spawn hatch
+mount
 cartp -3150 -562.6 1.571
 wait 0.5
 key w down

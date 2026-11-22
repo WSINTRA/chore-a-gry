@@ -19,7 +19,8 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
-const WEB = path.join(ROOT, 'executor-wasm')
+// HW_WEB serves another copy of the page and builds (for timing an old build against a new one)
+const WEB = process.env.HW_WEB || path.join(ROOT, 'executor-wasm')
 const OUT = path.join(HERE, 'out')
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json', '.registry': 'application/json', '.hwm': 'application/octet-stream' }
 

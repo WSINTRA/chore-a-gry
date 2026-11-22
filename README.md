@@ -39,7 +39,10 @@ an armed officer, the street furniture and the things the jobs are about. Traffi
 or by hand: `wasm-pack build --target web --release` in `executor-wasm/` (WebGL) and
 `wasm-pack build --target web --release --out-dir ../executor-wasm/pkg-webgpu` in `webgpu/`, then
 serve the `executor-wasm/` folder with any static server (`python3 -m http.server 4173 --bind
-127.0.0.1`). `executor-wasm/assets` is a link to `game/assets`, which the WebGPU client downloads
+127.0.0.1`). `executor-wasm/assets` and `executor-wasm/assets-webgpu` are links to `game/assets`
+(the delivered models and colour atlases) and `game/assets-webgpu` (normal and roughness maps at
+the sizes shipped, and compressed meshes: made from the delivered files by `tools/maps`, see
+`harness/README.md`), which the WebGPU client downloads
 from; a host that does not follow links needs that folder copied there.
 
 | Input | Action |
@@ -70,8 +73,8 @@ kept in the browser (localStorage); "Reset saved progress" on the title screen w
 | --- | --- | --- |
 | Engine | Fyrox 1.0, `game/` + `executor-wasm/` | Bevy 0.20, `webgpu/` |
 | Browser | anything with WebGL2 | needs WebGPU: Chrome/Edge 113+, Safari 26+, Firefox 141+ (Windows; other platforms behind a flag). Without `navigator.gpu` the page falls back to the WebGL client |
-| Assets | compiled into the wasm (75 MB, 52 MB gzipped) | models and atlases (52 MB) downloaded from `assets/` behind a progress bar on the title screen and cached by the browser, procedural textures generated behind the same bar; the wasm is 28 MB (7 MB gzipped) |
-| Cars and people | the same models; window glass is the painted pane, no lamps at night, no light column on job markers | see-through glass with the driver visible, head and tail lamps after dark, a column of light over job destinations |
+| Assets | compiled into the wasm (73 MB; colour atlases and meshes only) | colour atlases (32 MB) from `assets/`, normal and roughness/metallic maps (15 MB) and zlib-compressed meshes (9 MB) from `assets-webgpu/`, downloaded behind a progress bar on the title screen and cached by the browser, procedural textures generated behind the same bar; the wasm is 28 MB (7 MB gzipped) |
+| Cars and people | the same models, colour only; window glass is the painted pane, no lamps at night, no light column on job markers | the models' normal, roughness and metallic maps (cloth, leather, brass, iron, coat and chrome answer the light differently), lacquered paint with metallic flake on the silver, see-through glass that mirrors the sky with the driver visible behind it, head and tail lamps after dark, a column of light over job destinations |
 | Light | one fixed morning sun, painted sky | physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, ground mist, cascaded shadows, bloom, TAA, SSAO, windows and lamps that come up at dusk |
 
 Both run the same simulation, animation, HUD, audio, input and saved progress: the page
@@ -103,7 +106,8 @@ file (`webgpu/src/mirror.rs`).
 - `game/` - the Fyrox client (`lib.rs` plugin, `backend.rs` materials and scene mirror); `game/assets/` - shipped models and atlases
 - `executor-wasm/` - Fyrox browser entry point, and the page both clients share: HUD, minimap, synthesized audio (`main.js`)
 - `executor/` - desktop executor (`cargo run -p executor --release`; no HUD or audio there)
-- `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `sky.rs`, `assets.rs`)
+- `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `assets.rs`)
+- `tools/maps/` - makes `game/assets-webgpu/` from the delivered assets (run it after a Blender bake)
 - `harness/` - the play-test harness (`README.md` there), scenarios and the backlog (`TASKS.md`)
 
 ## Tests

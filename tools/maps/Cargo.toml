@@ -1,0 +1,15 @@
+# Makes the set of files the WebGPU client downloads besides the delivered ones: see src/main.rs.
+#     cargo run --release --manifest-path tools/maps/Cargo.toml
+[workspace]
+
+[package]
+name = "maps"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+flate2 = "1"
+
+[profile.release]
+opt-level = 3

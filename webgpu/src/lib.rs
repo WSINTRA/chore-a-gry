@@ -47,6 +47,10 @@ struct Loading {
     total: usize,
     done: usize,
     failed: bool,
+    /// when the work began, and the milliseconds spent decoding atlases, generating textures,
+    /// decoding maps and unpacking meshes (logged once loading is done)
+    t_start: f64,
+    ms: [f64; 4],
 }
 
 fn fail(what: &str) {
@@ -84,7 +88,8 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
             }
         }
         for name in meshgen::MODEL_FILES {
-            assets::fetch(format!("assets/{name}.hwm"));
+            // (zlib-compressed by tools/maps: the meshes are plain floats and halve)
+            assets::fetch(format!("{}/{name}.hwm.z", mats::MAPS_DIR));
             l.waiting += 1;
         }
         // the vehicles' delivery notes: where the seat and the lamps are
@@ -98,6 +103,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         return;
     }
     for (file, r) in assets::arrived() {
+        let t_in = js_sys::Date::now();
         l.waiting -= 1;
         l.done += 1;
         match r {
@@ -105,10 +111,17 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
                 l.failed = true;
                 return fail(&format!("could not load {e}"));
             }
-            Ok(bytes) => match file.rsplit('/').next().unwrap_or("").strip_suffix(".hwm") {
-                Some(name) => {
-                    l.models.insert(name.to_string(), bytes);
-                }
+            Ok(bytes) => match file.rsplit('/').next().unwrap_or("").strip_suffix(".hwm.z") {
+                Some(name) => match miniz_oxide::inflate::decompress_to_vec_zlib(&bytes) {
+                    Ok(mesh) => {
+                        l.ms[3] += js_sys::Date::now() - t_in;
+                        l.models.insert(name.to_string(), mesh);
+                    }
+                    Err(e) => {
+                        l.failed = true;
+                        return fail(&format!("could not unpack {file}: {e}"));
+                    }
+                },
                 None if file.ends_with(".json") => {
                     meshgen::provide_car_json(file.rsplit('/').next().unwrap_or("").trim_end_matches(".json"), &String::from_utf8_lossy(&bytes));
                 }
@@ -124,7 +137,16 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
             },
         }
     }
-    // one heavy thing per frame, so the bar keeps moving
+    // heavy things for about a hundredth of a second a frame, so the bar keeps moving
+    let t0 = js_sys::Date::now();
+    if l.t_start == 0.0 {
+        l.t_start = t0;
+    }
+    loop {
+    let t1 = js_sys::Date::now();
+    if t1 - t0 > 10.0 {
+        break;
+    }
     if let Some((t, png)) = l.decode.pop() {
         match mats::make_shipped(t, &png, materials, images) {
             Ok(h) => mats.tex[t] = h,
@@ -134,11 +156,13 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
             }
         }
         l.done += 1;
+        l.ms[0] += js_sys::Date::now() - t1;
     } else if let Some(t) = l.generate.pop() {
         let (h, lit) = mats::make_generated(t, mats, materials, images);
         mats.tex[t] = h;
         mats.lit[t] = lit;
         l.done += 1;
+        l.ms[1] += js_sys::Date::now() - t1;
     } else if let Some(name) = l.maps.iter().find(|(n, m)| m[0].is_some() && m[1].is_some() && (0..tex::T_COUNT).filter(|t| mats::maps_name(*t) == Some(n.as_str())).all(|t| mats.tex[t] != Handle::default())).map(|(n, _)| n.clone()) {
         // a pair of maps whose atlas (or atlases) are already materials
         let [n, r] = l.maps.remove(&name).unwrap_or_default();
@@ -154,14 +178,20 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
             }
         }
         l.done += 1;
+        l.ms[2] += js_sys::Date::now() - t1;
     } else if l.waiting == 0 {
         for (name, bytes) in l.models.drain() {
             meshgen::provide_model(&name, &bytes);
         }
         // this client has a sky of its own
         c.game = Some(Game::new(false));
+        let t2 = js_sys::Date::now();
+        info!("loaded in {:.0} ms: atlases {:.0}, generated textures {:.0}, maps {:.0}, unpacking {:.0}, world {:.0}", t2 - l.t_start, l.ms[0], l.ms[1], l.ms[2], l.ms[3], t2 - t1);
         js::loading(1.0);
         return;
+    } else {
+        break;
+    }
     }
     js::loading((l.done as f32 / l.total as f32).min(0.99));
 }

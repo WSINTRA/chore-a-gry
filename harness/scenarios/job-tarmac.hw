@@ -1,4 +1,4 @@
-# Hot load, actually driven: the van is put 180 m short on the right road, then driven and braked by key
+# Hot load, actually driven: the van is put 130 m short on the right road, then driven and braked by key
 rep 20
 tp -70 -44 0
 job start tarmac 2
@@ -8,7 +8,7 @@ wait 0.3
 tap f
 until job_in_car == true 4
 until job_stage == 1 3
-cartp -322.6 395 3.1416
+cartp -323 345 3.1416
 wait 0.3
 shot load-aboard
 key w down

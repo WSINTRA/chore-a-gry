@@ -43,8 +43,7 @@ Done:
   burnt wrecks, lamps that come up with the dark, the beacon's light column. Models, atlases and
   the cars' `.json` are downloaded behind the same progress bar: 44 `.hwm`, 47 `.png`, 8 `.json`.
   Frame rate with thirty-odd detailed cars about is what it was (see V2 for the far form). The
-  other Blender agent's `<asset>_n.png` / `_r.png` maps are in `game/assets/` but nothing loads
-  them yet (G10).
+  models' `<asset>_n.png` / `_r.png` maps are loaded too (G10).
 
 Not at parity, or not right yet (each is small):
 
@@ -58,10 +57,17 @@ Not at parity, or not right yet (each is small):
 - [ ] **G7 The goalposts differ.** `player` (`left`, `back`): white on WebGPU, red-tinted on WebGL.
   White is what `town.rs` asks for; the WebGL tint looks like the Fyrox roughness quirk noted in
   `backend.rs`. Decide which is wanted.
-- [ ] **G8 Glare on the road looking into a low sun.** `trap` (`standing-front`, `trot-front3q*`),
-  `dusk` (`semis-1900`): rough tarmac still mirrors the sun at a grazing angle. It is physically
-  what happens, but a notch too strong. Fixed when: per-texture roughness maps (G10) or a lower
-  specular on ground textures tame it without flattening wet-looking roads.
+- [x] **G8 Glare on the road looking into a low sun.** Was one mirror-bright streak (`trap`
+  `standing-front`, `dusk` `semis-1900`; before-shots in `out/webgpu-before/`). The generated
+  textures now have a roughness map: the uniform value (retuned for this client in `mats.rs`
+  `roughness`: dry tarmac 0.9, paving 0.82, brick 0.9, slate 0.48, pantile 0.7), texels with their
+  own (`tex.rs` `Img::gloss`: window panes 0.07-0.12, damp patches in the tarmac down to 0.56), and
+  in every mip the spread of the normals it averages added to the roughness, so far tarmac no
+  longer turns mirror-smooth as its normal map flattens. Reflectance is the physical 0.5. Into
+  the sun the road is now a broad warm sheen with brighter damp patches (`materials`
+  `road-east-am`, `road-west-dusk`). Still to judge by eye over more places: at noon the damp
+  patches read as dark blotches (`materials` `paint-row-noon`), and grass has a slight sheen
+  towards a low sun (`home` `wagon-panels`).
 - [ ] **G9 Particles are still the tumbling diamonds** of the WebGL client (`effects` ad hoc run:
   `weapon 3; fire`). Fixed when: fire, smoke, sparks and water are soft camera-facing sprites with
   additive or alpha blending (TAA needs them drawn after it, or with motion vectors).
@@ -70,20 +76,21 @@ Not at parity, or not right yet (each is small):
 
 Next rendering tasks, in priority order:
 
-1. **G10 Normal and roughness maps on the Blender assets.** `assets/hwm.py` bakes colour and AO
-   only; the wagon, horse, player and trap are lit with one roughness and no surface detail
-   (`home`, `player`). Bake a tangent-space normal map and a roughness/metal map per asset
-   (`<name>_n.png`, `<name>_orm.png`), add tangents to HWM, and load them in `webgpu/src/mats.rs`
-   (`make_shipped`). Brass, paintwork, leather and coat should then read differently.
+1. **G10 Normal and roughness maps on the Blender assets.** Done: see "G10 done" below.
 2. **G11 Skinned characters.** People and animals are rigid parts on pivots (`render.rs`,
    `beasts.rs`), which shows at shoulders, hips and the horse's neck. Export a skeleton and skin
    weights from Blender, keep driving the same joints from `pose_human` / `animate_horse` (they
    already produce per-bone rotations), and skin on the GPU. The scene description needs a
    "skinned mesh with joint nodes" surface; the Fyrox client can keep the rigid parts.
-3. **G12 Compressed, streamed assets.** Atlases are PNG decoded in wasm and held as RGBA8 (the
-   player alone is 22 MB of GPU memory with mips). Ship KTX2 (BC7/ASTC via Basis), load mips
-   progressively and by distance through Bevy's asset server; nothing in `load_step` assumes PNG
-   beyond `make_shipped`. Procedural textures could be generated in a worker.
+3. **G12 Compressed, streamed assets.** Partly done by G10 (maps shipped at the sizes needed,
+   normal maps held as two channels, meshes zlib-compressed). Still: every atlas is PNG decoded in
+   wasm and held as RGBA8 with mips (the player's colour alone is 22 MB of GPU memory), the colour
+   atlases are 32 of the 57 MB of assets, and everything loads before play. Ship KTX2 (BC7 / BC5,
+   which Metal, D3D and Vulkan desktops all have; no encoder is installed here: `toktx`, `basisu`
+   and `astcenc` are absent, so it needs a Rust encoder crate added to `tools/maps`) or lossy
+   WebP for colour, and load the maps of models not in the first view after play starts
+   (`mats::add_maps` already patches a live material). Procedural textures (0.9 s of the 2.2 s
+   of start-up work) could be generated in a worker.
 4. **G13 Building geometry.** T3 on this client: recessed windows and doors, sills, gutters, bays.
    With SSAO and crisp shadows the flat fronts are now the weakest thing in `districts`.
 5. **G14 Vegetation.** Trees are low-poly cards with hard alpha edges (`terrain`: `country-lane`,
@@ -94,6 +101,59 @@ Next rendering tasks, in priority order:
    soften them), `VisibilityRange` on props and people, and shadow casters limited by distance.
 7. **G16 Water.** The sea is a flat glossy plane; it wants waves (see Bevy's `atmosphere` example,
    which animates normals in a material extension) and foam at the shore.
+
+Done since:
+
+- [x] **G10 done: the Blender models' maps drive the materials** (`webgpu/src/mats.rs`,
+  `paint.wesl`; judge with the `materials` scenario, before-shots in `out/webgpu-before/`).
+  - Every shipped atlas but `prop_beacon` (which has none) gets `<name>_n.png` as its normal map
+    and `<name>_r.png` as roughness (green) and metallic (blue); the horse's coats share the
+    piebald's pair. `gfx maps 0` shows the old look live.
+  - Convention: tangents are computed in `meshgen::parse_hwm` (`hwm_tangents`: T towards +u,
+    bitangent towards -v, area-weighted per vertex, unit-tested), which is the frame
+    `assets/MAPS.md` asks for, so no green flip. Checked three ways: the unit test; numerically,
+    at the bevelled hard edges of `prop_fridge`, `prop_bench` and `cart` the mapped normal leans
+    towards the neighbouring face on 81-87% of edge texels as delivered and 40-79% flipped; and by
+    eye with `gfx nflip 1` on the wagon. The generated textures were checked by eye on paving
+    joints at 07:00 and 15:30 (`gfx nflip_gen 1` lights the wrong wall of the joint): also right.
+    (`assets/MAPS.md` still says `parse_hwm` gives a placeholder tangent: out of date.)
+  - Mips: colour averaged as light; normal maps as `Rg8Unorm`, vectors averaged and made unit
+    again; roughness raised per mip by the spread of the normals under it.
+  - Ambient occlusion: rendered both ways (`gfx ao 1`, with maps from `tools/maps --full`).
+    Binding the red channel as occlusion on top of the colour, which already has the occlusion
+    multiplied in, changes nothing in sunlight and only deepens shade that is already dark (the
+    wagon's inside, the horse's belly). Kept colour-with-AO only, and the red channel is not
+    shipped.
+  - Car paint is a material extension (`Paint`): clear coat over the tinted pigment, metallic
+    flake under it on the silver (little colour, mid brightness: `metallic_paint`), and below a
+    skyline the coat mirrors a stand-in town (shaded roofs, then sunlit ground, lit from the
+    sky's light of the hour) in place of more sky, which is what puts a horizon line along a
+    flank. "Clear coat turns everything white" was a Bevy bug: with a normal prepass (SSAO needs
+    one) the stock shader never sets the coat's normal, so its Fresnel term is 1; the extension
+    sets it. Glass is the same extension: the mesh normal (the prepass normal behind a blended
+    pane belongs to the seats), a mirror of the sky at full strength, less see-through the more
+    it reflects. Chrome, alloy and lamp bowls are metallic through the map.
+  - Download (`node load.mjs`): before the maps 78.1 MB and 3.3 s to ready; with the maps as
+    delivered it would be 125 MB (the first cut that loaded them so took 7.5-8 s in the harness
+    against 4.2-4.9 s before, on a busy machine); shipped 84.9 MB and 3.2 s. How:
+    `tools/maps` writes `game/assets-webgpu/` (normal maps x/y only, 1024 for player, wagon,
+    horse and trees, 512 for cars; roughness maps without the occlusion channel at 512 / 256;
+    meshes zlib-compressed: maps 47.1 -> 14.7 MB, meshes 17.5 -> 9.2 MB), and loading does a
+    hundredth of a second of work per frame instead of one file per frame. 2048 against 1024
+    normal maps could not be told apart in the close-ups (`out/webgpu/materials-full/`).
+  - Frame rate, old build against new, alternating runs: on the build machine both sit at the 60 fps cap in `smoke`, `districts` and `vehicles` (59-61 mean over three alternating runs each, lowest shot 56-58 before and 56-61 after), so no cost shows there; on the development machine, with other work running, `smoke` gave 27-47 before and 28-36 after, too noisy to separate (one early pair was 59 against 51, before the roughness maps' anisotropy was cut from 8 to 2). The cost of each feature on its own was not measured.
+- [ ] **G17 Real reflections.** Paint, glass, chrome and wet road mirror the sky and a painted
+  stand-in for the town, not the scene. Bevy's screen-space reflections need the deferred path,
+  which the paint extension (forward only) and the frame budget were not tried against; a
+  reflection probe is static. Fixed when: a wet road shows the houses and a car's flank the kerb.
+  The stand-in skyline is a ragged line, which on a large flat panel (the van's side, close up)
+  can read as a tide mark: `gfx skyline 0` turns it off.
+- [ ] **G18 Not looked at closely with the maps on:** the washer's chrome door and the other
+  white goods (`job-scrap` shows them small), the hound and hare, trees' leaf normals on back
+  faces (the cards are two quads, so each side has its own normal), the helicopter.
+- [ ] **G19 The paint row.** `materials` (`paint-row-*`): metallic flake is fine enough that it
+  only shows within a few metres; the roughness map's wear is damped to 35% under the lacquer
+  (`gfx paint_var`). Tune against reference photos of 90s paint if the cars are to carry a scene.
 
 ## Player character (the user's top priority)
 

@@ -1,0 +1,139 @@
+//! Post-processes the delivered assets in `game/assets/` into what the WebGPU client downloads
+//! from `game/assets-webgpu/` (served as `assets-webgpu/` beside the page). Nothing in
+//! `game/assets/` is changed; the Blender bakes are not re-run.
+//!
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml            # only what is out of date
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --all   # everything
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --full  # maps at the delivered size, occlusion kept (for comparing)
+//!
+//! What it writes, per model `<name>`:
+//!
+//! - `<name>_n.png`: the normal map, x and y only (blue is set to 255: the client derives z, and
+//!   a constant channel costs nothing in a PNG), at the size in `normal_size`. Halving averages
+//!   the four vectors and makes the result unit length again.
+//! - `<name>_r.png`: roughness in green and metallic in blue as delivered; red (the ambient
+//!   occlusion bake) is set to 255, because the client does not bind it (the occlusion is already
+//!   multiplied into the colour, see assets/MAPS.md and harness/TASKS.md G10) and it is the
+//!   noisiest, worst-compressing channel of the three. At the size in `orm_size`.
+//! - `<name>.hwm.z`: the mesh file, zlib-compressed (the static server does not compress).
+//!
+//! The colour atlases are downloaded as delivered (`assets/<name>.png`).
+use image::{codecs::png::{CompressionType, FilterType, PngEncoder}, ExtendedColorType, ImageEncoder};
+use std::{fs, io::Write, path::{Path, PathBuf}, time::SystemTime};
+
+/// Longest side of the shipped normal map for a model, given the delivered one.
+fn normal_size(name: &str, delivered: u32) -> u32 {
+    match name {
+        // seen from a few metres in play; the close-up harness shots at 2048 and 1024 could not
+        // be told apart (harness/TASKS.md G10)
+        "player" | "vardo" | "horse" | "trees" => delivered.min(1024),
+        // bodywork is smooth: the map carries seat cloth, tyre and trim grain, rounded edges
+        _ if name.starts_with("car_") => delivered.min(512),
+        _ => delivered,
+    }
+}
+
+/// Longest side of the shipped roughness / metallic map.
+fn orm_size(name: &str, delivered: u32) -> u32 {
+    match name {
+        "player" | "vardo" | "horse" | "cart" | "trees" => delivered.min(512),
+        _ if name.starts_with("car_") => delivered.min(512),
+        _ => delivered.min(256),
+    }
+}
+
+fn newer(src: &Path, dst: &Path) -> bool {
+    let t = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+    !dst.exists() || t(src) > t(dst)
+}
+
+fn load(p: &Path) -> (u32, u32, Vec<u8>) {
+    let im = image::open(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())).to_rgb8();
+    (im.width(), im.height(), im.into_raw())
+}
+
+fn save(p: &Path, w: u32, h: u32, rgb: &[u8]) -> u64 {
+    let mut out = Vec::new();
+    PngEncoder::new_with_quality(&mut out, CompressionType::Best, FilterType::Adaptive).write_image(rgb, w, h, ExtendedColorType::Rgb8).expect("png");
+    fs::write(p, &out).expect("write");
+    out.len() as u64
+}
+
+/// Halves an RGB image. Normal maps average as vectors (z rebuilt from x and y) and are made
+/// unit length again; data averages as it is.
+fn halve(w: u32, h: u32, px: &[u8], normal: bool) -> (u32, u32, Vec<u8>) {
+    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+    let mut out = Vec::with_capacity((nw * nh * 3) as usize);
+    for y in 0..nh {
+        for x in 0..nw {
+            let at = |dx: u32, dy: u32| {
+                let i = (((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) * 3) as usize;
+                [px[i] as f32, px[i + 1] as f32, px[i + 2] as f32]
+            };
+            let q = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+            if normal {
+                let mut m = [0.0f32; 3];
+                for t in q {
+                    let (nx, ny) = (t[0] / 127.5 - 1.0, t[1] / 127.5 - 1.0);
+                    m[0] += nx;
+                    m[1] += ny;
+                    m[2] += (1.0 - nx * nx - ny * ny).max(0.0).sqrt();
+                }
+                let l = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt().max(1e-6);
+                out.extend_from_slice(&[(m[0] / l * 127.5 + 127.5).round() as u8, (m[1] / l * 127.5 + 127.5).round() as u8, 255]);
+            } else {
+                for k in 0..3 {
+                    out.push(((q[0][k] + q[1][k] + q[2][k] + q[3][k]) * 0.25).round() as u8);
+                }
+            }
+        }
+    }
+    (nw, nh, out)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (all, full) = (args.iter().any(|a| a == "--all" || a == "--full"), args.iter().any(|a| a == "--full"));
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (src, dst) = (root.join("game/assets"), root.join("game/assets-webgpu"));
+    fs::create_dir_all(&dst).expect("output folder");
+    let mut names: Vec<String> = fs::read_dir(&src).expect("game/assets").filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+    names.sort();
+    let (mut before, mut after, mut made) = ([0u64; 3], [0u64; 3], 0);
+    for file in &names {
+        let (from, size) = (src.join(file), fs::metadata(src.join(file)).map(|m| m.len()).unwrap_or(0));
+        let kind = if file.ends_with("_n.png") { 0 } else if file.ends_with("_r.png") { 1 } else if file.ends_with(".hwm") { 2 } else { continue };
+        let to = dst.join(if kind == 2 { format!("{file}.z") } else { file.clone() });
+        before[kind] += size;
+        if all || newer(&from, &to) {
+            made += 1;
+            if kind == 2 {
+                let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+                z.write_all(&fs::read(&from).expect("read")).expect("zlib");
+                fs::write(&to, z.finish().expect("zlib")).expect("write");
+            } else {
+                let name = &file[..file.len() - 6];
+                let (mut w, mut h, mut px) = load(&from);
+                let want = if full { u32::MAX } else if kind == 0 { normal_size(name, w.max(h)) } else { orm_size(name, w.max(h)) };
+                while w.max(h) > want {
+                    (w, h, px) = halve(w, h, &px, kind == 0);
+                }
+                // the channel the client does not read (kept by --full, so that `gfx ao 1` can
+                // still show the occlusion bound)
+                if !full || kind == 0 {
+                    for t in px.chunks_exact_mut(3) {
+                        t[if kind == 0 { 2 } else { 0 }] = 255;
+                    }
+                }
+                let bytes = save(&to, w, h, &px);
+                println!("{file:28} {w:>4} x {h:<4} {:>8} -> {bytes:>8} bytes", size);
+            }
+        }
+        after[kind] += fs::metadata(&to).map(|m| m.len()).unwrap_or(0);
+    }
+    let mb = |b: u64| b as f64 / 1e6;
+    println!("{made} files written to game/assets-webgpu/");
+    println!("normal maps      {:6.2} MB -> {:6.2} MB", mb(before[0]), mb(after[0]));
+    println!("roughness/metal  {:6.2} MB -> {:6.2} MB", mb(before[1]), mb(after[1]));
+    println!("meshes           {:6.2} MB -> {:6.2} MB", mb(before[2]), mb(after[2]));
+}

@@ -1233,7 +1233,7 @@ pub(super) fn viaduct(g: &mut Gen, ci: i32, cj: i32) {
         for s in [-1.0f32, 1.0] {
             let x = cx + s * (hw - 0.2);
             let (ua, ub) = (z0 / tu, z1 / tu);
-            for (xa, flip) in [(x - 0.22, s > 0.0), (x + 0.22, s < 0.0)] {
+            for (xa, flip) in [(x - 0.22, false), (x + 0.22, true)] {
                 let q = [v3(xa, deck - 0.1, z0), v3(xa, deck - 0.1, z1), v3(xa, deck + 1.3, z1), v3(xa, deck + 1.3, z0)];
                 let uv = [(ua, 1.4 / tv), (ub, 1.4 / tv), (ub, 0.0), (ua, 0.0)];
                 if flip {

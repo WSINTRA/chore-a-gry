@@ -66,20 +66,22 @@ pub struct Tune {
     pub paint_coat: f32,
     pub coat_rough: f32,
     pub flake: f32,
+    /// how much of the paint's roughness-map variation shows under the lacquer, and how strongly
+    /// lacquer and glass mirror a stand-in town below the skyline (0 = the sky alone)
+    pub paint_var: f32,
+    pub skyline: f32,
     /// car windows: roughness, and how much of what is behind them the tint hides
     pub glass_rough: f32,
     pub glass_tint: f32,
     /// specular reflectance of the generated surfaces (0.5 = the 4% of most real materials)
     pub ground_refl: f32,
-    /// screen-space reflections (0/1)
-    pub ssr: f32,
     /// roughness multipliers for single generated textures: `gfx r<texture id> <value>`
     pub rough: std::collections::HashMap<usize, f32>,
 }
 
 impl Default for Tune {
     fn default() -> Self {
-        Tune { ev: 0.0, mist: 0.7, mist_h: 220.0, bloom: 0.16, glow: 0.9, window_day: 0.7, window_night: 6.0, lamp_day: 0.5, lamp_night: 20.0, shadow_far: 240.0, shadow_near: 14.0, env: 1.0, ambient: 0.012, ssao: 1.0, taa: 1.0, gloss_rough: 0.42, gloss_refl: 0.4, gloss_coat: 0.0, moon: 60.0, maps: 1.0, ao: 0.0, nflip: 0.0, nflip_gen: 0.0, paint_rough: 0.75, paint_coat: 1.0, coat_rough: 0.06, flake: 0.25, glass_rough: 0.04, glass_tint: 0.4, ground_refl: 0.5, ssr: 0.0, rough: Default::default() }
+        Tune { ev: 0.0, mist: 0.7, mist_h: 220.0, bloom: 0.16, glow: 0.9, window_day: 0.7, window_night: 6.0, lamp_day: 0.5, lamp_night: 20.0, shadow_far: 240.0, shadow_near: 14.0, env: 1.0, ambient: 0.012, ssao: 1.0, taa: 1.0, gloss_rough: 0.42, gloss_refl: 0.4, gloss_coat: 0.0, moon: 60.0, maps: 1.0, ao: 0.0, nflip: 0.0, nflip_gen: 0.0, paint_rough: 0.75, paint_coat: 1.0, coat_rough: 0.06, flake: 0.1, paint_var: 0.35, skyline: 1.0, glass_rough: 0.04, glass_tint: 0.4, ground_refl: 0.5, rough: Default::default() }
     }
 }
 
@@ -113,10 +115,11 @@ impl Tune {
             "paint_coat" => self.paint_coat = v,
             "coat_rough" => self.coat_rough = v,
             "flake" => self.flake = v,
+            "paint_var" => self.paint_var = v,
+            "skyline" => self.skyline = v,
             "glass_rough" => self.glass_rough = v,
             "glass_tint" => self.glass_tint = v,
             "ground_refl" => self.ground_refl = v,
-            "ssr" => self.ssr = v,
             _ if name.strip_prefix('r').is_some_and(|t| t.parse::<usize>().is_ok()) => {
                 self.rough.insert(name[1..].parse().unwrap_or(0), v);
             }

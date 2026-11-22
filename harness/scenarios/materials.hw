@@ -1,13 +1,37 @@
-# Materials, judged close under raking light at morning, noon and dusk: wagon panels and brass, the horse's flank, the player's waistcoat, boots and face, tweed, nylon and hi-vis on townspeople, car paint, wheels, glass and chrome, the road towards and away from the sun, brick and slate; then a scrap lot (white goods)
+# Materials, judged close under raking light at morning, noon and dusk: wagon panels and brass, the horse's flank, the player's waistcoat, boots and face, tweed, nylon and hi-vis on townspeople, car paint, wheels, glass and chrome, a row of saloons in every paint, the road towards and away from the sun, brick and slate
 hud off
+# frozen, so the townspeople stay in their row
+speed 0
 tp -40 -30 3.14
 lineup
+# a row of saloons down the road west of the green, in every paint the game has
+tp -78.4 -57.0 3.14
+spawn sedan
+tp -78.4 -52.6 3.14
+spawn sedan
+tp -78.4 -48.2 3.14
+spawn sedan
+tp -78.4 -43.8 3.14
+spawn sedan
+tp -78.4 -39.4 3.14
+spawn sedan
+tp -78.4 -35.0 3.14
+spawn sedan
+tp -78.4 -30.6 3.14
+spawn sedan
+tp -78.4 -26.2 3.14
+spawn sedan
+tp -78.4 -21.8 3.14
+spawn sedan
+tp -78.4 -17.4 3.14
+spawn sedan
+tp -78.4 -13.0 3.14
+spawn sedan
+tp -78.4 -8.6 3.14
+spawn sedan
 tp -40 -22 1.571
 look 1.571 0.04
-wait 0.4
-# freeze, so the townspeople stay in their row
-speed 0
-wait 1
+wait 1.5
 time 6.25
 wait 1.5
 photo -59.3 1.75 -53.9 -58.3 1.45 -56.0
@@ -50,6 +74,10 @@ photo -20 1.6 0 -60 0.2 0
 shot road-west-am
 photo -78 1.7 30 -70 3 44
 shot semis-wall-roof-am
+photo -85.6 1.7 -60 -78.4 0.6 -50
+shot paint-row-am
+photo -84.5 1.3 -55.5 -78.4 0.7 -52.6
+shot paint-row-b-am
 time 13
 wait 1.5
 photo -59.3 1.75 -53.9 -58.3 1.45 -56.0
@@ -92,6 +120,10 @@ photo -20 1.6 0 -60 0.2 0
 shot road-west-noon
 photo -78 1.7 30 -70 3 44
 shot semis-wall-roof-noon
+photo -85.6 1.7 -60 -78.4 0.6 -50
+shot paint-row-noon
+photo -84.5 1.3 -55.5 -78.4 0.7 -52.6
+shot paint-row-b-noon
 time 19.6
 wait 1.5
 photo -59.3 1.75 -53.9 -58.3 1.45 -56.0
@@ -134,18 +166,11 @@ photo -20 1.6 0 -60 0.2 0
 shot road-west-dusk
 photo -78 1.7 30 -70 3 44
 shot semis-wall-roof-dusk
+photo -85.6 1.7 -60 -78.4 0.6 -50
+shot paint-row-dusk
+photo -84.5 1.3 -55.5 -78.4 0.7 -52.6
+shot paint-row-b-dusk
 time 6.25
 speed 1
 wait 0.5
-# white goods: the first lot of a scrap round
-photo off
-job start scrap 1
-job goto
-wait 0.5
-orbit 200 3.0 1.3 0.6
-shot scrap-lot
-orbit 20 3.0 1.3 0.6
-shot scrap-lot-2
-orbit off
-job cancel
 expect fps > 20
