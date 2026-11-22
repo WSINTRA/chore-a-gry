@@ -47,3 +47,7 @@ and how to tell it is fixed. Only one build at a time, and not while a scenario 
 
 Do not copy any existing game's characters, vehicles, art, names or maps; real car models may inspire
 shapes but carry no badges.
+
+`docs/STORY.md` is the story and the plan for turning it into play (missions, dialogue, cut scenes,
+Romanes learning, sound). Read it before writing any character, mission or line of dialogue, and
+follow its representation rules.
