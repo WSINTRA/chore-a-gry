@@ -47,12 +47,15 @@ Done:
 
 Not at parity, or not right yet (each is small):
 
-- [ ] **G5 Street lamps glow but do not light the street.** `dusk` (`semis-2230`,
+- [x] **G5 Street lamps glow but do not light the street.** Done: see "G20 done" below. As it was: `dusk` (`semis-2230`,
   `home-overview-night`): the lamp heads and windows are emissive only, so the road under a lamp
   is as dark as anywhere. Fixed when: lamps near the camera cast pools of light (point or spot
   lights for the nearest dozen, from the lamp positions `town.rs` already knows) and headlights
   light the road ahead of cars.
-- [ ] **G6 Night is only moonlight and a flat fill.** `dusk` (`semis-2230`): readable but flat, and
+- [ ] **G6 Night is only moonlight and a flat fill.** The fill is now small and the lamps do the
+  work (G20); still no stars, and the land beyond the loaded cells has no lights at all, so from
+  Howe Top the town at night is black (`views` `howe-top-lights-coming-on`): the far stand-ins
+  (`town/far.rs`) want emissive specks for lamps and windows. As it was: `dusk` (`semis-2230`): readable but flat, and
   there are no stars. Goes with G5.
 - [ ] **G7 The goalposts differ.** `player` (`left`, `back`): white on WebGPU, red-tinted on WebGL.
   White is what `town.rs` asks for; the WebGL tint looks like the Fyrox roughness quirk noted in
@@ -93,7 +96,7 @@ Next rendering tasks, in priority order:
    of start-up work) could be generated in a worker.
 4. **G13 Building geometry.** T3 on this client: recessed windows and doors, sills, gutters, bays.
    With SSAO and crisp shadows the flat fronts are now the weakest thing in `districts`.
-5. **G14 Vegetation.** Trees are low-poly cards with hard alpha edges (`terrain`: `country-lane`,
+5. **G14 Vegetation.** Done: see "G23 done" below. As it was: Trees are low-poly cards with hard alpha edges (`terrain`: `country-lane`,
    `fields-overview`); grass is a texture. Wants alpha-to-coverage or dithered foliage, wind,
    translucent leaves (`diffuse_transmission`), and grass tufts near the camera.
 6. **G15 Level of detail.** Every cell is drawn at full detail out to 320 m and nothing beyond it
@@ -142,12 +145,81 @@ Done since:
     hundredth of a second of work per frame instead of one file per frame. 2048 against 1024
     normal maps could not be told apart in the close-ups (`out/webgpu/materials-full/`).
   - Frame rate, old build against new, alternating runs: on the build machine both sit at the 60 fps cap in `smoke`, `districts` and `vehicles` (59-61 mean over three alternating runs each, lowest shot 56-58 before and 56-61 after), so no cost shows there; on the development machine, with other work running, `smoke` gave 27-47 before and 28-36 after, too noisy to separate (one early pair was 59 against 51, before the roughness maps' anisotropy was cut from 8 to 2). The cost of each feature on its own was not measured.
-- [ ] **G17 Real reflections.** Paint, glass, chrome and wet road mirror the sky and a painted
+- [x] **G17 Real reflections.** Done for wet ground and car paint: see "G21 done" below. As it was: Paint, glass, chrome and wet road mirror the sky and a painted
   stand-in for the town, not the scene. Bevy's screen-space reflections need the deferred path,
   which the paint extension (forward only) and the frame budget were not tried against; a
   reflection probe is static. Fixed when: a wet road shows the houses and a car's flank the kerb.
   The stand-in skyline is a ragged line, which on a large flat panel (the van's side, close up)
   can read as a tide mark: `gfx skyline 0` turns it off.
+- [x] **G20 done: light after dark** (`webgpu/src/lights.rs`, `core/src/town/dress.rs`; scenarios
+  `night`, `headlamps`, `dusk`; before-shots in `out/before-light/`).
+  - The core lists light sources (`gfx::Scene::lights`, from `Parts::lights` per cell and the
+    cars in `render.rs`): every street lamp, pier lamp and floodlight, lit shop fronts (a colour
+    per kind of shop; the amusements' bays in four colours of bulb), a share of house windows,
+    headlamps (one beam a car), tail lamps, the police roof light that is lit this instant.
+  - The client makes the nearest into Bevy spot and point lights from a pool: 40 lamps, 28 shop
+    fronts and windows, 8 headlamp beams, 6 tail lamps, 4 police lights at high quality (10, 6,
+    3, 0, 2 at low). Every light has a short range (lamp 30 m, shop 11 m, beam 60 m), so the
+    clustered forward renderer charges a pixel for two or three; each fades out towards the
+    distance of the first one that missed the cut, so nothing pops; beyond that a lamp is its
+    emissive lantern. No street lamp casts a shadow (a wide downward cone needs a map each);
+    the nearest headlamps do (`gfx head_shadow`), and lamps and beams within 40 m get
+    screen-space contact shadows (`gfx contact`).
+  - Night is darker than it was (moon 6 lux, not 60; fill 0.045), and the exposure is held open
+    through twilight, so at 20:40-21:30 the sky still has colour over lamp-lit streets.
+  - Strengths are in Bevy's lumens and were set by eye (`gfx lamp_lm` 1.4 M, `spill_lm`,
+    `head_lm`, `tail_lm`, `blue_lm`): physical values came out about thirty times too dim at
+    this exposure and that was not run to ground.
+  - Not done: lamps stand only at junctions (four a block corner, 80 m apart), so the middle of
+    an estate street is lit by windows alone: the town wants lamps every 30 m (`town.rs`
+    `streets`). Police lights were not seen sweeping walls in a shot (the `night` burst caught
+    a parked car). The helicopter's lamp is not a light.
+- [x] **G21 done: wet ground and reflections of the scene** (`webgpu/src/ground.wesl`,
+  `surfaces.rs`, `paint.wesl`; scenario `wet`).
+  - `gfx wet <0-1>` (default 0.3): tarmac, paving, setts and concrete darken and gloss, and
+    puddles stand in the low spots of a noise over the map (more and larger the wetter; flat
+    mirrors whatever the surface). `gfx rain <0-1>` puts rings on them and streaks in the air
+    (`rain.rs`).
+  - Wet ground and car lacquer mirror the scene: the mirror direction is marched through the
+    depth prepass (Bevy's own `ssr::raymarch`) and, on a hit, the sky's reflection is exchanged
+    for the colour drawn there LAST frame, read from the copy Bevy keeps of the opaque pass for
+    refraction (`view_transmission_texture`; a speck of transmissive material in front of the
+    camera makes sure the copy is taken). That is what lets it run in the forward pass on
+    opaque surfaces that stay in the prepass; Bevy's own SSR needs the deferred path. Misses
+    (off screen, the sky) fall back to the sky's reflection, and on paint to the old stand-in
+    skyline, which is otherwise gone.
+  - G8's "damp patches read as dark blotches at noon" is fixed at the source: the tarmac
+    texture no longer has damp patches painted in (`tex.rs` `tarmac`); `wet` `noon-dry`.
+  - Limits: nothing off screen is mirrored (a building behind the camera, the top of a tower);
+    reflections are a frame late (not seen under TAA at a walk; not looked at in a fast turn);
+    puddles do not know the kerbs or the camber.
+- [x] **G22 done: the air** (`webgpu/src/sky.rs`; scenarios `views`, `far`, `haze`).
+  - Found: Bevy 0.20.1 builds the medium's scattering table with its axes confused unless the
+    table is square (`bevy_pbr/src/medium.rs`), and this client asked for 1024 x 256, so single
+    scattering was nonsense and the sky was lit by multiple scattering alone. That was most of
+    the milky white. It is 1024 x 1024 now (16 MB of table, rebuilt only when the hour or a
+    setting changes), over 40 km of air instead of 100 so that it is finer near the ground.
+  - Haze (`gfx mist` 0.22 per km, `mist_h`, `mist_dawn`) is thinner and a little blue; morning
+    fog (`gfx fog`, `fog_h`) lies on ground below about 60 m and is gone by half past nine, and
+    the moor tops stand clear of it. The table's steps are 39 m, so the fog cannot be a thin
+    sheet in the beck valley alone: it covers the town too.
+- [x] **G23 done: trees, hedges and grass** (`assets/trees.py`, `webgpu/src/leaf.wesl`,
+  `grass.rs`, `core/src/town/dress.rs`; scenario `veg`).
+  - Trees rebuilt in Blender at three levels of detail (3500 / 780 / 72 triangles for an oak),
+    drawn by distance from the middle of each cell's trees (to 85 m, to 200 m, beyond) with
+    Bevy's visibility ranges; the WebGL client draws the middle level. Wind in the vertex shader
+    (leaves, hedge sprays and grass; bark stands still, so crowns move a hand's width against
+    their boughs), the same in the depth and shadow passes; light through the leaves.
+  - Hedges carry sprays of leaves breaking out of their top and faces; they are still boxes
+    underneath (`veg` `hedge-close`).
+  - Grass tufts and flowers are grown by the client on every `T_GRASS` and `T_FIELD` triangle
+    within 40 m of the camera, in 8 m tiles, and sink into the ground over the last 14 m.
+  - Not judged in motion: the wind was only seen in bursts of stills, where it is slight.
+- [ ] **G24 Still to do for the look.** Lights on the far land (G6); lamps mid-street (G20);
+  hedges as volumes; trees' level of detail goes by cell, so a cell changes all at once (not
+  seen to pop in stills); puddles that follow kerbs; reflections of what is off screen (a
+  probe at the camera refreshed a face a frame would do); soft particles for rain splashes;
+  the moor wants heather tufts as the green has grass.
 - [ ] **G18 Not looked at closely with the maps on:** the washer's chrome door and the other
   white goods (`job-scrap` shows them small), the hound and hare, trees' leaf normals on back
   faces (the cards are two quads, so each side has its own normal), the helicopter.
