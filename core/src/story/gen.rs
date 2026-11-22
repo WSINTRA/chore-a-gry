@@ -255,6 +255,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                                 if out { k } else { 1.0 - k }
                             });
                             let mid = [0.6f32, 0.5, 0.7, 0.4, 0.8, 0.3, 0.9, 0.2, 0.1].into_iter().map(|f| e.t + s.dur * f).min_by(|a, b| (level(*a).max(0.05)).total_cmp(&level(*b).max(0.05))).unwrap_or(e.t);
+                            // (sought twice: a cut scene that has only just begun can let the
+                            // first go by and play on into its fade)
+                            let _ = writeln!(o, "story seek {:.2}", mid);
+                            let _ = writeln!(o, "wait 0.3");
                             let _ = writeln!(o, "story seek {:.2}", mid);
                             let _ = writeln!(o, "wait 0.9");
                             let _ = writeln!(o, "shot {}-{}-{:02}-{}-{}", label, slug(cut), n, s.framing, slug(&s.on.join("-")));
@@ -306,6 +310,8 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 // first frame so that the shot shows the place and not the fade)
                 if path.get(k + 1).is_some_and(|n| matches!(sc.stages[*n].verb, Verb::Cut { .. })) {
                     let _ = writeln!(o, "until story_mode == cut 10");
+                    let _ = writeln!(o, "story seek 0");
+                    let _ = writeln!(o, "wait 0.3");
                     let _ = writeln!(o, "story seek 0");
                     let _ = writeln!(o, "wait 0.9");
                 } else {

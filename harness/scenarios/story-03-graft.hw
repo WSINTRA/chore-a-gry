@@ -35,23 +35,37 @@ until story_n >= 3 60
 # stage offer (cut 4)
 until story_mode == cut 10
 story seek 3.00
+wait 0.3
+story seek 3.00
 wait 0.9
 shot 04-offer-offer-01-wide-cart
+story seek 8.00
+wait 0.3
 story seek 8.00
 wait 0.9
 shot 04-offer-offer-02-medium-mallones-man
 story seek 13.60
+wait 0.3
+story seek 13.60
 wait 0.9
 shot 04-offer-offer-03-close-ladjo
+story seek 18.40
+wait 0.3
 story seek 18.40
 wait 0.9
 shot 04-offer-offer-04-mclose-ladjo-mallones-man
 story seek 24.20
+wait 0.3
+story seek 24.20
 wait 0.9
 shot 04-offer-offer-05-close-mallones-man
 story seek 30.60
+wait 0.3
+story seek 30.60
 wait 0.9
 shot 04-offer-offer-06-close-ladjo
+story seek 37.50
+wait 0.3
 story seek 37.50
 wait 0.9
 shot 04-offer-offer-07-mclose-mallones-man

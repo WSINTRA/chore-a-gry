@@ -13,32 +13,50 @@ shot 02-arrive-objective
 story goto
 until story_mode == cut 10
 story seek 0
+wait 0.3
+story seek 0
 wait 0.9
 shot 02-arrive-there
 until story_n >= 2 60
 # stage lesson (cut 3)
 until story_mode == cut 10
 story seek 3.00
+wait 0.3
+story seek 3.00
 wait 0.9
 shot 03-lesson-lesson-01-wide-abraham
+story seek 8.00
+wait 0.3
 story seek 8.00
 wait 0.9
 shot 03-lesson-lesson-02-full-ladjo-abraham
 story seek 12.40
+wait 0.3
+story seek 12.40
 wait 0.9
 shot 03-lesson-lesson-03-mclose-ladjo
+story seek 17.90
+wait 0.3
 story seek 17.90
 wait 0.9
 shot 03-lesson-lesson-04-close-abraham
 story seek 24.10
+wait 0.3
+story seek 24.10
 wait 0.9
 shot 03-lesson-lesson-05-mclose-ladjo-abraham
+story seek 30.10
+wait 0.3
 story seek 30.10
 wait 0.9
 shot 03-lesson-lesson-06-close-abraham
 story seek 34.60
+wait 0.3
+story seek 34.60
 wait 0.9
 shot 03-lesson-lesson-07-close-ladjo
+story seek 42.00
+wait 0.3
 story seek 42.00
 wait 0.9
 shot 03-lesson-lesson-08-medium-abraham
