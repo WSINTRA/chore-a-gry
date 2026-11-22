@@ -418,6 +418,11 @@ fn person_surf(models: &[Model], bones: &[Bone], tex: Mat, guns: Vec<(usize, Sur
 /// Which model a pedestrian look is, and how tall they stand. There are ten models; the look
 /// also picks one of eight heights so that two of the same do not match.
 fn ped_model(look: u32) -> (usize, f32) {
+    // one of the story's named people (`sim::NAMED_LOOK`): their own model, their own height
+    if look & crate::sim::NAMED_LOOK != 0 {
+        let m = meshgen::PERSON_CAST + (look & 0xff) as usize % meshgen::CAST_MODELS.len();
+        return (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 });
+    }
     let m = (look % 10) as usize;
     let vary = 0.965 + 0.01 * ((look / 10) % 8) as f32;
     (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 * vary } else { vary })
@@ -875,7 +880,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
             Some((y, pt)) => {
                 // a look far over the shoulder is given up rather than held at the limit
                 let k = 1.0 - smooth(y.abs(), 2.0, 2.6);
-                ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.45).clamp(-0.3, 0.25) * k)
+                ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.35).clamp(-0.22, 0.2) * k)
             }
             None => {
                 let (yaw, pitch) = p.look;
@@ -2278,7 +2283,8 @@ impl Render {
                     let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
                     gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
                     gait.elev = elev;
-                    gait.armed = board.is_none() && !carrying && !self.story_unarmed;
+                    // (a man in the middle of a gesture or sat down has put the gun away)
+                    gait.armed = board.is_none() && !carrying && !self.story_unarmed && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
                     gait.weapon = p.weapon;
                     gait.dead = p.dead;
                     gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);

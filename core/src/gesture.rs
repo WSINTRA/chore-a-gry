@@ -348,8 +348,8 @@ pub struct Puppet {
     /// A line being spoken (text, seconds into it, seconds it takes), or a held mouth opening.
     pub say: Option<(String, f32, f32)>,
     pub open: Option<f32>,
-    /// A camera on them: degrees round from in front (90 their left), metres off, and the
-    /// height above their feet it looks at and from.
+    /// A camera on them: its bearing from them (radians), metres off, and the height above
+    /// their feet it looks at and from.
     pub cam: Option<(f32, f32, f32)>,
 }
 
@@ -448,7 +448,10 @@ impl Puppets {
                 "open" => p.open = w(3).parse().ok(),
                 "eyes" => p.perf.shut = w(3) == "shut",
                 "cam" => {
-                    p.cam = (w(3) != "off").then(|| (w(3).parse().unwrap_or(0.0), w(4).parse().unwrap_or(0.8), w(5).parse().unwrap_or(1.62)));
+                    // (the bearing is fixed now, from the way they face: it does not swing round
+                    // after them if they turn)
+                    let facing = if id == 0 { sim.player.heading } else { sim.humans.iter().find(|h| h.id == id).map_or(0.0, |h| h.heading) };
+                    p.cam = (w(3) != "off").then(|| (facing + w(3).parse::<f32>().unwrap_or(0.0).to_radians(), w(4).parse().unwrap_or(0.8), w(5).parse().unwrap_or(1.62)));
                 }
                 "shut" => {
                     p.say = None;
@@ -475,8 +478,16 @@ impl Puppets {
             }
             let h = sim.humans.iter().find(|h| h.id == id)?;
             let up = seat(h.pose).map_or(1.62, |s| s.0 + 0.74);
-            Some([h.x, h.y + up, h.z])
+            Some([h.x, h.y.max(crate::world::surface_y(h.x, h.z)) + up, h.z])
         };
+        // the camera first, so that a look at it finds it where it will be drawn from
+        for p in &self.list {
+            if let Some((a, dist, up)) = p.cam {
+                let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(crate::world::surface_y(h.x, h.z)), h.z)) };
+                sim.cam.target = crate::meshgen::v3(x, y + up, z);
+                sim.cam.pos = crate::meshgen::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
+            }
+        }
         let mut out = vec![];
         for p in &mut self.list {
             p.perf.gesture_t += dt;
@@ -505,12 +516,6 @@ impl Puppets {
                 _ => None,
             };
             out.push((p.id, p.perf));
-            if let Some((deg, dist, up)) = p.cam {
-                let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y, h.z)) };
-                let a = heading + deg.to_radians();
-                sim.cam.target = crate::meshgen::v3(x, y + up, z);
-                sim.cam.pos = crate::meshgen::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
-            }
         }
         for (id, perf) in out {
             if id == 0 {

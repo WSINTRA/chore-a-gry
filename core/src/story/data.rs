@@ -654,8 +654,15 @@ pub fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> 
                 }
             },
             Some(("cop", k)) => Look::Cop(k.parse().unwrap_or(0)),
+            Some(("person", k)) => match crate::meshgen::CAST_MODELS.iter().position(|m| *m == k) {
+                Some(i) => Look::Ped(crate::sim::NAMED_LOOK | i as u32),
+                None => {
+                    p.err(n, format!("look \"{}\": person:<{}>", t[2], crate::meshgen::CAST_MODELS.join("|")));
+                    continue;
+                }
+            },
             _ => {
-                p.err(n, format!("unknown look \"{}\" (player, none, ped:<n>, cop:<n>)", t[2]));
+                p.err(n, format!("unknown look \"{}\" (player, none, ped:<n>, cop:<n>, person:<name>)", t[2]));
                 continue;
             }
         };

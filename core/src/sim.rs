@@ -384,6 +384,10 @@ pub enum HKind {
     Swat,
 }
 
+/// A `Human::look` with this bit set is one of the story's named people, by their index in
+/// `meshgen::CAST_MODELS` (`render::ped_model`).
+pub const NAMED_LOOK: u32 = 1 << 30;
+
 #[derive(Default)]
 pub struct Human {
     pub id: u32,

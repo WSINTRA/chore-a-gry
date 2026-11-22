@@ -8,6 +8,8 @@
 #                    (a woman), 6 long coat (a woman), 7 workman, 8 hoodie, 9 denim), the tens one
 #                    of eight heights (as `ped` in harness/README.md)
 #         cop:<n>    a police officer: 0 the hi-vis jacket, 1 the jumper
+#         person:<name>  a model of their own (assets/people.py): abraham sophi maureen lieutenant
+#                    mallone constable
 #         none       heard, not seen (the narrator)
 # voice:  the name the voice scripts are filed under (voice/scripts/_by_actor/<voice>.txt); the
 #         author records every part
@@ -18,12 +20,12 @@
 ladjo         "Ladjo"                  player   ladjo       #f2c46b
 # Decide (docs/STORY.md, open question 1): who the narrator is. Suggestion: Sophi, years later.
 narrator      "Narrator"               none     narrator    #e8e3d6
-abraham       "Abraham"                ped:4    abraham     #9fd0ff
-sophi         "Sophi"                  ped:5    sophi       #ffb3d1
+abraham       "Abraham"                person:abraham    abraham     #9fd0ff
+sophi         "Sophi"                  person:sophi      sophi       #ffb3d1
 # a neighbour on the Garth; the mare on The Green is hers
-maureen       "Maureen"                ped:16   maureen     #c8e6a0
+maureen       "Maureen"                person:maureen    maureen     #c8e6a0
 # Decide (open question 3): the lieutenants' names. A placeholder until then.
-mallones-man  "Mallone's man"          ped:9    lieutenant  #ff8a6a
-mallone       "Skin and Bone Mallone"  ped:2    mallone     #d6d6d6
+mallones-man  "Mallone's man"          person:lieutenant lieutenant  #ff8a6a
+mallone       "Skin and Bone Mallone"  person:mallone    mallone     #d6d6d6
 # Decide (open question 3): whether there is a decent sergeant. This one is not him.
-constable     "The constable"          cop:0    constable   #a8c4ff
+constable     "The constable"          person:constable  constable   #a8c4ff

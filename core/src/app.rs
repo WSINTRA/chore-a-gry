@@ -358,6 +358,11 @@ impl App {
                 let across = ((s.humans.len() % 7) as f32 - 3.0) * 0.85;
                 let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
                 s.humans[i].look = g(0, 0.0) as u32;
+                // `ped cast <name>`: one of the story's people with a model of their own
+                if word == "cast" {
+                    let name = line.split_whitespace().nth(2).unwrap_or("");
+                    s.humans[i].look = crate::sim::NAMED_LOOK | crate::meshgen::CAST_MODELS.iter().position(|n| *n == name).unwrap_or(0) as u32;
+                }
             }
             "heat" => s.crime(0.0, g(0, 1.0) as u8),
             "knock" => {

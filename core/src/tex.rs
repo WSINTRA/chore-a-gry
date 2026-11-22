@@ -1211,7 +1211,7 @@ pub const T_HARE: usize = 35;
 /// one texture id each, in the order of those lists.
 pub const T_CARS: usize = 36;
 pub const T_PEOPLE: usize = T_CARS + 8;
-pub const T_PROPS: usize = T_PEOPLE + 13;
+pub const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
 pub const T_COUNT: usize = T_PROPS + 16;
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.

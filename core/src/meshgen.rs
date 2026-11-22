@@ -460,27 +460,33 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(44;
+shipped!(50;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
     "person_workman", "person_hoodie", "person_denim", "person_bobby_hivis", "person_bobby_jumper", "person_armed",
+    "person_abraham", "person_sophi", "person_maureen", "person_lieutenant", "person_mallone", "person_constable",
     "prop_fridge", "prop_washer", "prop_cooker", "prop_bale", "prop_roundbale", "prop_roundbale_hay", "prop_stall", "prop_board",
     "prop_phonebox", "prop_postbox", "prop_wheelie", "prop_trolley", "prop_cone", "prop_bench", "prop_skip", "prop_beacon",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
-const M_PROPS: usize = M_PEOPLE + 13;
+const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
 pub const CAR_COUNT: usize = 8;
 /// The townspeople and police: the ten pedestrian looks in the order the game has always
-/// numbered them, then the two beat bobbies and the armed officer.
-pub const PERSON_COUNT: usize = 13;
+/// numbered them, then the two beat bobbies and the armed officer, then the story's named cast
+/// (`CAST_MODELS`).
+pub const PERSON_COUNT: usize = 19;
+/// The first of the named cast's own models, in the order of `CAST_MODELS`.
+pub const PERSON_CAST: usize = 13;
+/// The story's people who have a model of their own (`story/cast.txt`, look `person:<name>`).
+pub const CAST_MODELS: [&str; 6] = ["abraham", "sophi", "maureen", "lieutenant", "mallone", "constable"];
 pub const PERSON_BOBBY: usize = 10;
 pub const PERSON_ARMED: usize = 12;
 /// The two women (puffer jacket, long coat) are built on the men's joints: draw them smaller.
-pub const PERSON_WOMEN: [usize; 2] = [5, 6];
+pub const PERSON_WOMEN: [usize; 4] = [5, 6, 14, 15];
 
 /// Props, in the order of the files above.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

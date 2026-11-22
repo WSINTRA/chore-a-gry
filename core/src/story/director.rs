@@ -217,11 +217,13 @@ pub struct Director {
     /// How loud the take that is playing is just now, 0..1 as the page measures it; below zero
     /// when none is playing (the mouth then follows the words of the line).
     pub voice_level: f32,
+    /// A scene has set Ladjo's performance (it is cleared when the scene is over).
+    acted: bool,
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false }
     }
 }
 
@@ -692,7 +694,10 @@ impl Director {
                     self.start(sim, &id, true);
                 }
             }
-            sim.player.perf = Default::default();
+            // (once, when a scene has ended: the harness's `act` may set it otherwise)
+            if std::mem::take(&mut self.acted) {
+                sim.player.perf = Default::default();
+            }
             self.camera = None;
             self.control = false;
             self.labels.retain_mut(|l| {
@@ -1385,6 +1390,7 @@ impl Director {
                     p.hands = [0; 2];
                 }
                 sim.player.perf = p;
+                self.acted = true;
             } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
                 if h.speed > 0.0 {
                     p.gesture = 0;
