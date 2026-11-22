@@ -185,7 +185,8 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
         // tipping the cap: fingers to the peak, a small nod
         15 => {
             let k = pulse(t, 1.5, 0.35);
-            b.hands = Some(([side[0], p(-0.10, 1.725, 0.16)], [0.0, k]));
+            // (the target is the palm: the fingers reach on to the peak)
+            b.hands = Some(([side[0], p(-0.08, 1.64, 0.19)], [0.0, k]));
             b.hand = [H_RELAXED, H_MUG];
             b.wrist = [0.0, -0.9 * k];
             b.head.1 = -0.12 * pulse(t - 0.45, 0.8, 0.3);
@@ -351,6 +352,8 @@ pub struct Puppet {
     /// A camera on them: its bearing from them (radians), metres off, and the height above
     /// their feet it looks at and from.
     pub cam: Option<(f32, f32, f32)>,
+    /// What the camera looks at, from their feet in their own frame (x their left, z ahead).
+    pub cam_at: (f32, f32, f32),
 }
 
 /// Everybody the harness has made act.
@@ -452,6 +455,10 @@ impl Puppets {
                     // after them if they turn)
                     let facing = if id == 0 { sim.player.heading } else { sim.humans.iter().find(|h| h.id == id).map_or(0.0, |h| h.heading) };
                     p.cam = (w(3) != "off").then(|| (facing + w(3).parse::<f32>().unwrap_or(0.0).to_radians(), w(4).parse().unwrap_or(0.8), w(5).parse().unwrap_or(1.62)));
+                    // `cam <deg> <dist> <height> <x> <z>`: looking at a point beside them (a hand)
+                    let (s, c) = facing.sin_cos();
+                    let (ox, oz): (f32, f32) = (w(6).parse().unwrap_or(0.0), w(7).parse().unwrap_or(0.0));
+                    p.cam_at = (ox * c + oz * s, 0.0, -ox * s + oz * c);
                 }
                 "shut" => {
                     p.say = None;
@@ -484,6 +491,7 @@ impl Puppets {
         for p in &self.list {
             if let Some((a, dist, up)) = p.cam {
                 let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(crate::world::surface_y(h.x, h.z)), h.z)) };
+                let (x, z) = (x + p.cam_at.0, z + p.cam_at.2);
                 sim.cam.target = crate::meshgen::v3(x, y + up, z);
                 sim.cam.pos = crate::meshgen::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
             }

@@ -188,7 +188,7 @@ impl Rig {
         let (yaw, pitch) = self.gaze;
         // the upper lid rides the eye: up with a look up, well down with a look down
         let lid = (c[LID] * 0.26 - pitch * 0.75).clamp(-0.22, 0.45);
-        let up = lid + (0.56 - lid) * shut;
+        let up = lid + (0.72 - lid) * shut;
         let lo = c[LID_LO] * 0.13 + 0.10 * shut - pitch.min(0.0) * 0.25;
         let half = rot_x(jaw * 0.5);
         for k in 0..2 {
