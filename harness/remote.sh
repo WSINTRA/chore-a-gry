@@ -55,7 +55,7 @@ sync_up() {
   "${RSYNC[@]}" --delete \
     --exclude '/target' --exclude '/webgpu/target' --exclude '/harness/out' --exclude '/harness/node_modules' \
     --exclude '/assets/out' --exclude '/executor-wasm/pkg' --exclude '/executor-wasm/pkg-webgpu' --exclude '/webgpu/pkg' \
-    --exclude '.git' --exclude '__pycache__' --exclude '.DS_Store' \
+    --exclude '.git' --exclude '/.claude' --exclude '__pycache__' --exclude '.DS_Store' \
     "$HERE/" "$HOST:$WORK/"
   remote '[ -d harness/node_modules ] || (cd harness && npm install --no-audit --no-fund >/dev/null 2>&1)'
 }
