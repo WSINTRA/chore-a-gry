@@ -691,7 +691,7 @@ impl Sim {
                 }
             }
         }
-        walls.retain(|w| w.2 < 0.25 && w.3 > 1.6 && (w.0 - x).hypot(w.1 - z) < 150.0);
+        walls.retain(|w| w.2 < 0.25 && w.3 > 2.0 && (w.0 - x).hypot(w.1 - z) < 150.0);
         walls.sort_by(|a, b| (a.0 - x).hypot(a.1 - z).total_cmp(&(b.0 - x).hypot(b.1 - z)));
         let clear = |px: f32, pz: f32, feet: f32, r: f32| {
             let (mut qx, mut qz) = (px, pz);

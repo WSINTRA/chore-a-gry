@@ -103,8 +103,8 @@ shot on-wall
 mouse -654 0 0.2
 orbit 90 4.2 2.0 1.6
 key w down
-speed 0.3
-burst along-wall 4 0.3
+speed 0.2
+burst along-wall 3 0.3
 key w up
 speed 1
 wait 0.4
