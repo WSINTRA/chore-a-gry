@@ -78,8 +78,8 @@ shoulder) are still two surfaces passing through each other, moving together.
 No single triangle may take a whole bend: before the unwrap `finish()` cuts every edge whose two
 ends are weighted very differently (more than about a third of a joint's band apart; `_refine_joints`)
 and weights the new vertices by the same rule. That is what keeps a decimated neck from folding into
-dark shards when the head turns, and puts rings where a hem or a knee needs them; it adds about a
-fifth to the triangle count (the player went from 22,800 to 29,200). `assets/skin_check.py <file>`
+dark shards when the head turns, and puts rings where a hem or a knee needs them; it adds
+a few percent to the triangle count. `assets/skin_check.py <file>`
 turns the head of an exported file and counts folded triangles and over-long edges, without Blender.
 
 `finish()` writes HWM3 when `k.skeleton` is set (`person_kit.begin()` and `player.py` do). The

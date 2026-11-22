@@ -76,19 +76,19 @@ stubble, freckles, lines, lipstick and eye colour are painted per character.
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 6306 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 6090 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 6106 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 6770 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | 6504 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 6296 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 6648 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 6516 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 6102 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 6664 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 7052 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 7168 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 7288 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_trackie` | 7124 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 6908 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 6852 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 7550 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 7350 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 7000 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 7654 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 7426 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 6804 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 7456 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 7824 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 7952 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 8172 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the

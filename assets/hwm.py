@@ -1068,9 +1068,10 @@ class Kit:
             result["maps_preview"] = [maps_preview(name, v, res=maps_res, ground=ground, label=None if i == 0 else v[0]) for i, v in enumerate(views)]
         return result
 
-    def _refine_joints(self, bm, W, parts, limit=0.34, min_len=0.008, passes=3):
-        """Cuts every edge whose two ends are weighted very differently (it spans more than a third
-        of a joint's band), so that no single triangle has to take a whole bend or twist: a
+    def _refine_joints(self, bm, W, parts, limit=0.6, min_len=0.008, passes=3):
+        """Cuts every edge whose two ends are weighted very differently (it spans more than about
+        a third of a joint's band: the weights run body -> helper -> limb, so they change twice
+        as fast as the place in the band), so that no single triangle has to take a whole bend or twist: a
         decimated neck or a long quad down a hem would otherwise fold into shards. New vertices
         are weighted by the same rule as the piece they are on. Returns the weight rows; the
         vertex layer "wid" says which row is each vertex's."""
