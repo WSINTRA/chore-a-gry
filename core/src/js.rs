@@ -132,3 +132,7 @@ pub const K_FIRE: u32 = 64;
 pub const K_USE: u32 = 128;
 pub const K_1: u32 = 256;
 pub const K_CANCEL: u32 = 4096;
+/// MOVES: dodge rolls, left (Q), right (R) and forward (C).
+pub const K_ROLL_L: u32 = 8192;
+pub const K_ROLL_R: u32 = 16384;
+pub const K_ROLL_F: u32 = 32768;

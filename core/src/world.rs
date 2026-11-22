@@ -529,10 +529,20 @@ impl World {
 
     /// Pushes circle out of static geometry. Returns the last contact normal.
     pub fn collide_circle(&self, x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
-        let mut hit = self.collide_circle_boxes(x, z, r);
+        self.collide_circle_at(x, z, r, f32::NEG_INFINITY)
+    }
+
+    /// MOVES HOOK (`sim/moves.rs`): `collide_circle` for something whose feet are at height
+    /// `feet`: a box whose top is at or below them is under him, not in his way. (A box whose top
+    /// is not above the ground under it always stops him, as before.)
+    pub fn collide_circle_at(&self, x: &mut f32, z: &mut f32, r: f32, feet: f32) -> Option<(f32, f32)> {
+        let mut hit = self.collide_circle_boxes(x, z, r, feet);
         let (sx, sz) = (*x, *z);
         for o in self.near_obbs(sx - r, sz - r, sx + r, sz + r) {
             if (*x - o.cx).abs() > o.reach() + r || (*z - o.cz).abs() > o.reach() + r {
+                continue;
+            }
+            if o.h <= feet && o.h > ground_y(o.cx, o.cz) + 0.1 {
                 continue;
             }
             let (mut lx, mut lz) = o.local(*x, *z);
@@ -546,11 +556,14 @@ impl World {
         hit
     }
 
-    fn collide_circle_boxes(&self, x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
+    fn collide_circle_boxes(&self, x: &mut f32, z: &mut f32, r: f32, feet: f32) -> Option<(f32, f32)> {
         let mut hit = None;
         let (sx, sz) = (*x, *z);
         for c in self.near(sx - r, sz - r, sx + r, sz + r) {
             if *x < c.min_x - r || *x > c.max_x + r || *z < c.min_z - r || *z > c.max_z + r {
+                continue;
+            }
+            if c.h <= feet && c.h > ground_y((c.min_x + c.max_x) * 0.5, (c.min_z + c.max_z) * 0.5) + 0.1 {
                 continue;
             }
             let qx = x.clamp(c.min_x, c.max_x);
@@ -630,6 +643,24 @@ impl World {
             return true;
         }
         false
+    }
+
+    /// MOVES HOOK (`sim/moves.rs`): the highest top of a solid box within `r` of a point that is
+    /// no higher than `reach` and stands above the ground (a wall, a shed, a flat roof), if any.
+    pub fn top_under(&self, x: f32, z: f32, r: f32, reach: f32) -> Option<f32> {
+        let mut best: Option<f32> = None;
+        for c in self.near(x - r, z - r, x + r, z + r) {
+            if x > c.min_x - r && x < c.max_x + r && z > c.min_z - r && z < c.max_z + r && c.h <= reach && best.map_or(true, |b| c.h > b) && c.h > ground_y((c.min_x + c.max_x) * 0.5, (c.min_z + c.max_z) * 0.5) + 0.1 {
+                best = Some(c.h);
+            }
+        }
+        for o in self.near_obbs(x - r, z - r, x + r, z + r) {
+            let (lx, lz) = o.local(x, z);
+            if lx.abs() < o.hx + r && lz.abs() < o.hz + r && o.h <= reach && best.map_or(true, |b| o.h > b) && o.h > ground_y(o.cx, o.cz) + 0.1 {
+                best = Some(o.h);
+            }
+        }
+        best
     }
 
     /// Tallest collider within `r` of a point.

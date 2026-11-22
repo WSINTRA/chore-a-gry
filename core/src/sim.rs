@@ -5,6 +5,8 @@ use crate::world::*;
 use std::f32::consts::PI;
 
 pub(crate) mod graph;
+/// MOVES: sprint, high jump and dodge rolls on foot.
+pub mod moves;
 
 // ---------------------------------------------------------------------------------------------
 // Data
@@ -24,6 +26,8 @@ pub struct Input {
     pub mdy: f32,
     /// Abandon the current job (X).
     pub cancel: bool,
+    /// MOVES: a roll asked for this frame: 1 left (Q), 2 right (R), 4 forward (C).
+    pub roll: u8,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -477,6 +481,8 @@ pub struct Player {
     pub step_t: f32,
     /// Getting into or out of a vehicle.
     pub board: Option<Board>,
+    /// MOVES: sprint, jump and roll state (`sim/moves.rs`).
+    pub moves: moves::Moves,
 }
 
 #[derive(Default)]
@@ -696,6 +702,7 @@ impl Sim {
                 rag: None,
                 step_t: 0.0,
                 board: None,
+                moves: Default::default(),
             },
             cars: vec![],
             humans: vec![],
@@ -1440,7 +1447,8 @@ impl Sim {
     fn cop_shoot(&mut self, from: V3, dist: f32, acc: f32, dmg: f32) {
         let car = self.player_car();
         let ps = self.player.vx.hypot(self.player.vz);
-        let mut chance = (0.55 - dist / 110.0).clamp(0.08, 0.5) * acc;
+        // MOVES HOOK: a dodge roll throws their aim
+        let mut chance = (0.55 - dist / 110.0).clamp(0.08, 0.5) * acc * moves::hit_scale(&self.player.moves);
         chance *= if ps > 12.0 { 0.45 } else if ps > 5.0 { 0.7 } else { 1.0 };
         let target = v3(self.player.x, self.player.y + 1.1, self.player.z);
         self.snd("copshot", from.x, from.z, 0.7);
@@ -1784,52 +1792,8 @@ impl Sim {
             c.pace = 0.0;
             return;
         }
-        // on foot
-        let p = &mut self.player;
-        let (sy, cy) = (self.cam.yaw.sin(), self.cam.yaw.cos());
-        // forward = (sy, cy), right = (-cy, sy)
-        let mut mx = sy * inp.fwd - cy * inp.strafe;
-        let mut mz = cy * inp.fwd + sy * inp.strafe;
-        let l = mx.hypot(mz);
-        let sp = if inp.sprint { 7.6 } else { 4.2 } * if p.x > SHORE { 0.55 } else { 1.0 };
-        if l > 0.01 {
-            mx *= sp / l;
-            mz *= sp / l;
-        }
-        let (ox, oz) = (p.x, p.z);
-        p.x += (mx + p.kx) * dt;
-        p.z += (mz + p.kz) * dt;
-        let k = (-3.0 * dt).exp();
-        p.kx *= k;
-        p.kz *= k;
-        self.world.collide_circle(&mut p.x, &mut p.z, 0.38);
-        p.x = p.x.min(MAX_X - 12.0);
-        let gy = ground_y(p.x, p.z);
-        if inp.jump && p.y <= gy + 0.01 {
-            p.vy = 5.2;
-        }
-        p.vy -= 18.0 * dt;
-        p.y += p.vy * dt;
-        if p.y < gy {
-            p.y = gy;
-            p.vy = 0.0;
-        }
-        p.vx = (p.x - ox) / dt.max(1e-4);
-        p.vz = (p.z - oz) / dt.max(1e-4);
-        p.speed = if l > 0.01 { sp } else { 0.0 };
-        if p.aim_t > 0.0 {
-            p.heading = lerp_angle(p.heading, self.cam.yaw, 18.0 * dt);
-        } else if l > 0.01 {
-            p.heading = lerp_angle(p.heading, mx.atan2(mz), 12.0 * dt);
-        }
-        p.phase += p.speed * dt * gait_rate(p.speed);
-        if p.speed > 0.1 && p.y <= gy + 0.01 {
-            p.step_t -= dt * p.speed;
-            if p.step_t <= 0.0 {
-                p.step_t = 1.9;
-                self.fx.push(Fx::Sound { name: "step", vol: if inp.sprint { 0.5 } else { 0.3 } });
-            }
-        }
+        // MOVES HOOK: on foot he walks, sprints, jumps and rolls in sim/moves.rs
+        self.foot(inp, dt);
     }
 
     // ---------------- cars ----------------
@@ -2565,6 +2529,10 @@ impl Sim {
                     if hi == n && boarding == Some(c.id) {
                         continue;
                     }
+                    // MOVES HOOK: up on it or over it (sim/moves.rs keeps him out of its cabin)
+                    if hi == n && moves::over_car(self.player.y, c) {
+                        continue;
+                    }
                     (c.x, c.z, c.h.sin(), c.h.cos(), c.vx, c.vz, c.rad, c.off, c.driver == Driver::Player)
                 };
                 for s in [1.0f32, 0.0, -1.0] {
@@ -3081,7 +3049,8 @@ impl Sim {
         let mut want = 5.2;
         let mut target = match p.rag.as_ref() {
             Some(rd) => rd.hips() + v3(0.0, 0.7, 0.0),
-            None => v3(p.x, p.y + 1.65, p.z),
+            // MOVES HOOK: the camera dips with a roll or a hard landing and beats with a sprint
+            None => v3(p.x, p.y + 1.65 + moves::cam_dip(p), p.z),
         };
         if let Some(ci) = self.player.car.and_then(|id| self.cars.iter().position(|c| c.id == id)) {
             let c = &self.cars[ci];

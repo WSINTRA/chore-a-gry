@@ -1,0 +1,941 @@
+//! MOVES: the player's moveset on foot: a sprint that runs on stamina, a jump well above a
+//! person's (onto a garden wall, a car, a shed, and along them), and dodge rolls left, right and
+//! forward. This is the simulation (where he is, how fast, what he stands on); `render/moves.rs`
+//! poses his body for it over the walk cycle. `Sim::update_player` hands him here once he is on
+//! foot and not getting into anything.
+//!
+//! Keys (`app.rs`, `executor-wasm/main.js`): Shift sprint, Space jump, Q roll left, R roll right
+//! (or a quick double tap of A / D), C roll forward. Left and right are the camera's.
+use super::*;
+
+/// Ground speeds, m/s: walking pace (the old run), a sprint while there is breath, and the
+/// sprint once he is blown.
+pub const WALK: f32 = 4.2;
+pub const SPRINT: f32 = 8.6;
+pub const BLOWN: f32 = 6.0;
+/// Seconds of flat-out sprint on a full bar, and seconds to fill it again from empty.
+pub const STAMINA_S: f32 = 5.5;
+pub const RECOVER_S: f32 = 3.2;
+/// Below this he is blown until he has this much back.
+pub const UNBLOWN: f32 = 0.35;
+pub const GRAVITY: f32 = 18.0;
+/// Height of the feet above where he took off at the top of a jump, metres: from a stand and
+/// from a full sprint (in between by speed).
+pub const JUMP_STAND: f32 = 2.2;
+pub const JUMP_SPRINT: f32 = 2.9;
+/// The crouch before he leaves the ground.
+pub const CROUCH_T: f32 = 0.12;
+/// Horizontal pull he has in the air, m/s².
+pub const AIR_ACCEL: f32 = 5.0;
+/// A dodge roll: how long, how fast it starts (it slows to about half), and for how much of it
+/// he is hard to hit.
+pub const ROLL_T: f32 = 0.62;
+pub const ROLL_V: f32 = 7.6;
+pub const ROLL_DODGE_T: f32 = 0.45;
+/// Chance of a shot finding him while the dodge lasts, as a fraction of the usual.
+pub const ROLL_HIT: f32 = 0.2;
+/// Rolling out of a hard landing.
+pub const ROLLOUT_T: f32 = 0.6;
+/// Landing speeds, m/s: from this he rolls out of it (from this at a run), and from this he goes
+/// down in a heap (a drop of about 7.5 m).
+pub const ROLLOUT_IMPACT: f32 = 10.5;
+pub const ROLLOUT_IMPACT_RUN: f32 = 8.0;
+pub const FALL_RAGDOLL: f32 = 16.5;
+/// How high a top he steps up onto without jumping, and how far he steps down without falling.
+pub const STEP: f32 = 0.25;
+const SNAP_DOWN: f32 = 0.35;
+const RADIUS: f32 = 0.38;
+/// How far past the edge of a wall or roof his feet still find it.
+const FOOTING: f32 = 0.28;
+/// In the air against something whose top is up to this far above his feet, he gets up onto it.
+pub const MANTLE: f32 = 0.6;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Move {
+    #[default]
+    Ground,
+    /// The crouch before a jump.
+    Crouch,
+    Air,
+    /// Absorbing a landing.
+    Land,
+    /// A dodge roll (`Moves::side`: -1 his left, 1 his right, 0 forward).
+    Roll,
+    /// A forward roll out of a hard or fast landing.
+    RollOut,
+}
+
+impl Move {
+    pub fn name(self) -> &'static str {
+        match self {
+            Move::Ground => "ground",
+            Move::Crouch => "crouch",
+            Move::Air => "air",
+            Move::Land => "land",
+            Move::Roll => "roll",
+            Move::RollOut => "rollout",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Moves {
+    pub state: Move,
+    /// Seconds in the present state.
+    pub t: f32,
+    /// Ground velocity he is carrying, m/s.
+    pub vx: f32,
+    pub vz: f32,
+    /// Breath for sprinting, 0..1, and whether he has run it out.
+    pub stamina: f32,
+    pub blown: bool,
+    pub sprinting: bool,
+    rest: f32,
+    /// A roll: the world direction it goes, which way that is for him (-1 left, 1 right, 0
+    /// ahead), and the run-up velocity it carries on with.
+    pub rdx: f32,
+    pub rdz: f32,
+    pub side: f32,
+    carry: (f32, f32),
+    roll_from: (f32, f32),
+    /// Metres the last roll covered.
+    pub roll_dist: f32,
+    /// The jump: where he took off, the highest the feet got, and the last one's peak above
+    /// the take-off; whether it was from a sprint.
+    pub takeoff_y: f32,
+    pub peak_y: f32,
+    pub last_peak: f32,
+    /// How hard the last landing was, 0..1 (1 = a roll-out), and how it went.
+    pub impact: f32,
+    pub last_land: &'static str,
+    /// What he stands on: 0 the ground, 1 the top of something built (a wall, a shed), 2 a vehicle.
+    pub on: u8,
+    pub on_car: Option<u32>,
+    /// How much of a sprint he is in, 0..1, smoothed (for the camera and the body).
+    pub sprint_k: f32,
+    /// Field of view as a multiple of the usual, smoothed (the kick of a sprint).
+    pub fov: f32,
+    jump_latch: bool,
+    /// Double taps of A and D: seconds since each was last let go, and whether it is down.
+    tap: [f32; 2],
+    held: [bool; 2],
+    last_t: f32,
+    last_xz: (f32, f32),
+}
+
+impl Default for Moves {
+    fn default() -> Self {
+        Moves {
+            state: Move::Ground,
+            t: 0.0,
+            vx: 0.0,
+            vz: 0.0,
+            stamina: 1.0,
+            blown: false,
+            sprinting: false,
+            rest: 0.0,
+            rdx: 0.0,
+            rdz: 1.0,
+            side: 0.0,
+            carry: (0.0, 0.0),
+            roll_from: (0.0, 0.0),
+            roll_dist: 0.0,
+            takeoff_y: 0.0,
+            peak_y: 0.0,
+            last_peak: 0.0,
+            impact: 0.0,
+            last_land: "",
+            on: 0,
+            on_car: None,
+            sprint_k: 0.0,
+            fov: 1.0,
+            jump_latch: false,
+            tap: [9.0; 2],
+            held: [false; 2],
+            last_t: -1.0,
+            last_xz: (0.0, 0.0),
+        }
+    }
+}
+
+impl Moves {
+    /// In the part of a roll that shots tend to miss.
+    pub fn dodging(&self) -> bool {
+        self.state == Move::Roll && self.t < ROLL_DODGE_T
+    }
+}
+
+/// Peak height of a jump taken at a ground speed.
+pub fn jump_peak(speed: f32) -> f32 {
+    JUMP_STAND + (JUMP_SPRINT - JUMP_STAND) * (speed / SPRINT).clamp(0.0, 1.0)
+}
+
+/// Chance of a shot hitting him, as a fraction of the usual (`Sim::cop_shoot`).
+pub fn hit_scale(m: &Moves) -> f32 {
+    if m.dodging() {
+        ROLL_HIT
+    } else {
+        1.0
+    }
+}
+
+/// The parts of a vehicle one can stand on, in its own frame: (back, front, top above the road).
+/// The roof over the cabin and the lower bonnet ahead of it (a van and the carrier are nearly all
+/// cabin).
+fn car_tops(c: &Car) -> [(f32, f32, f32); 2] {
+    let sp = c.kind.spec();
+    let h = crate::meshgen::car_info(c.kind as usize).map_or(0.84 + sp.h, |i| i.height);
+    let half = sp.len * 0.5;
+    let (split, bonnet) = match c.kind {
+        CarKind::Van | CarKind::Swat => (0.36, 0.62),
+        CarKind::Jeep => (0.2, 0.62),
+        _ => (0.16, 0.68),
+    };
+    let at = sp.len * split;
+    [(-half, at, h), (at, half, h * bonnet)]
+}
+
+/// The player is up on a vehicle or over its lowest part, so the shove that keeps people out of
+/// vehicles leaves him to `keep_out_of_cars` (`Sim::humans_vs_cars`).
+pub fn over_car(feet: f32, c: &Car) -> bool {
+    if c.is_trap() {
+        return false;
+    }
+    let low = car_tops(c)[1].2;
+    feet >= road_y(c.x, c.z, c.upper) + low - 0.15
+}
+
+impl Sim {
+    /// The highest thing he can stand on at a point no higher than `reach`: the ground, the top
+    /// of a wall, shed or flat roof, or a vehicle. (height, what: 0 ground 1 built 2 vehicle, the vehicle)
+    pub(crate) fn footing(&self, x: f32, z: f32, reach: f32) -> (f32, u8, Option<u32>) {
+        let mut best = (ground_y(x, z), 0u8, None);
+        if let Some(t) = self.world.top_under(x, z, FOOTING, reach) {
+            if t > best.0 {
+                best = (t, 1, None);
+            }
+        }
+        for c in &self.cars {
+            if c.is_trap() || (c.x - x).abs() > 4.0 || (c.z - z).abs() > 4.0 {
+                continue;
+            }
+            let (r, f) = c.to_local(x, z);
+            let hw = c.kind.spec().w * 0.5 + FOOTING * 0.5;
+            if r.abs() > hw {
+                continue;
+            }
+            let base = road_y(c.x, c.z, c.upper);
+            for (f0, f1, top) in car_tops(c) {
+                let y = base + top;
+                if f > f0 - FOOTING * 0.5 && f < f1 + FOOTING * 0.5 && y <= reach && y > best.0 {
+                    best = (y, 2, Some(c.id));
+                }
+            }
+        }
+        best
+    }
+
+    /// Pushes him out of the parts of vehicles that stand above his feet (the cabin when he is on
+    /// a bonnet, the side of a car he jumps at). On the ground `humans_vs_cars` does this.
+    fn keep_out_of_cars(&mut self) {
+        let p = &mut self.player;
+        for c in &self.cars {
+            if c.is_trap() || (c.x - p.x).abs() > 5.0 || (c.z - p.z).abs() > 5.0 || !over_car(p.y, c) && p.y < ground_y(p.x, p.z) + 0.3 {
+                continue;
+            }
+            let base = road_y(c.x, c.z, c.upper);
+            let hw = c.kind.spec().w * 0.5;
+            for (f0, f1, top) in car_tops(c) {
+                if base + top <= p.y + STEP {
+                    continue;
+                }
+                let (r, f) = c.to_local(p.x, p.z);
+                let (qr, qf) = (r.clamp(-hw, hw), f.clamp(f0, f1));
+                let (dr, df) = (r - qr, f - qf);
+                let d = dr.hypot(df);
+                if d >= RADIUS {
+                    continue;
+                }
+                // inside: out the nearest face
+                let (nr, nf) = if d > 1e-4 {
+                    (qr + dr / d * RADIUS, qf + df / d * RADIUS)
+                } else {
+                    let pens = [(hw - r, 0), (r + hw, 1), (f1 - f, 2), (f - f0, 3)];
+                    let m = pens.iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
+                    match m {
+                        0 => (hw + RADIUS, f),
+                        1 => (-hw - RADIUS, f),
+                        2 => (r, f1 + RADIUS),
+                        _ => (r, f0 - RADIUS),
+                    }
+                };
+                let (wx, wz) = c.local(nr, nf);
+                p.x = wx;
+                p.z = wz;
+            }
+        }
+    }
+
+    /// One step of the player on foot (MOVES HOOK from `update_player`).
+    pub(crate) fn foot(&mut self, inp: &Input, dt: f32) {
+        // a gap in time or a jump in place (`tp`, out of a car, up from a ragdoll): start afresh
+        {
+            let (p, m) = (&self.player, &self.player.moves);
+            if self.time - m.last_t > 0.1 || (p.x - m.last_xz.0).hypot(p.z - m.last_xz.1) > 3.0 {
+                let stamina = m.stamina;
+                let m = &mut self.player.moves;
+                *m = Moves { stamina, ..Moves::default() };
+            }
+        }
+        let (sy, cy) = (self.cam.yaw.sin(), self.cam.yaw.cos());
+        // forward = (sy, cy), right = (-cy, sy)
+        let mut mx = sy * inp.fwd - cy * inp.strafe;
+        let mut mz = cy * inp.fwd + sy * inp.strafe;
+        let l = mx.hypot(mz);
+        if l > 0.01 {
+            mx /= l;
+            mz /= l;
+        }
+        let moving = l > 0.01;
+        let wade = if self.player.x > SHORE { 0.55 } else { 1.0 };
+
+        // which roll was asked for: Q / R / C, or a double tap of A or D
+        let mut roll = inp.roll;
+        {
+            let m = &mut self.player.moves;
+            for (k, down) in [inp.strafe < -0.5, inp.strafe > 0.5].into_iter().enumerate() {
+                if down && !m.held[k] {
+                    if m.tap[k] < 0.22 {
+                        roll |= if k == 0 { 1 } else { 2 };
+                        m.tap[k] = 9.0;
+                    }
+                } else if !down && m.held[k] {
+                    m.tap[k] = 0.0;
+                }
+                if !down {
+                    m.tap[k] += dt;
+                }
+                m.held[k] = down;
+            }
+        }
+        let jump_now = inp.jump && !self.player.moves.jump_latch;
+        self.player.moves.jump_latch = inp.jump;
+
+        let p = &mut self.player;
+        let m = &mut p.moves;
+        m.t += dt;
+        let hs = m.vx.hypot(m.vz);
+
+        // stamina
+        m.sprinting = inp.sprint && moving && matches!(m.state, Move::Ground | Move::Land | Move::Crouch) && inp.fwd >= 0.0 || inp.sprint && moving && m.state == Move::Air && m.sprinting;
+        if m.sprinting && hs > WALK + 0.5 {
+            m.stamina = (m.stamina - dt / STAMINA_S).max(0.0);
+            m.rest = 0.0;
+            if m.stamina <= 0.0 {
+                m.blown = true;
+            }
+        } else {
+            m.rest += dt;
+            if m.rest > 0.8 {
+                m.stamina = (m.stamina + dt / RECOVER_S).min(1.0);
+            }
+        }
+        if m.blown && m.stamina >= UNBLOWN {
+            m.blown = false;
+        }
+        let top = if m.sprinting { if m.blown { BLOWN } else { SPRINT } } else { WALK } * wade;
+        let (wx, wz) = if moving { (mx * top, mz * top) } else { (0.0, 0.0) };
+
+        // the state
+        let mut sound: Option<(&'static str, f32)> = None;
+        let mut fall: Option<f32> = None;
+        let grounded = matches!(m.state, Move::Ground | Move::Land);
+        if grounded && roll != 0 {
+            // left and right are the camera's; ahead is where he is going (or facing)
+            let (dx, dz, want_side) = if roll & 1 != 0 {
+                (cy, -sy, -1.0)
+            } else if roll & 2 != 0 {
+                (-cy, sy, 1.0)
+            } else if hs > 1.0 {
+                (m.vx / hs, m.vz / hs, 0.0)
+            } else {
+                (p.heading.sin(), p.heading.cos(), 0.0)
+            };
+            // across his heading it is a side roll; along it (he faces the camera, or runs
+            // towards it) he turns into it and rolls forward
+            let (hx, hz) = (p.heading.sin(), p.heading.cos());
+            let along = dx * hx + dz * hz;
+            let across = dx * hz - dz * hx; // > 0: to his left
+            let side = if want_side == 0.0 || along.abs() > 0.75 {
+                if along < -0.75 || want_side == 0.0 || along > 0.75 {
+                    p.heading = dx.atan2(dz);
+                }
+                0.0
+            } else if across > 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            // he keeps most of the way he was going along his heading
+            let (fx, fz) = (p.heading.sin(), p.heading.cos());
+            let fwd_v = (m.vx * fx + m.vz * fz).max(0.0) * if side == 0.0 { 0.0 } else { 0.7 };
+            m.carry = (fx * fwd_v, fz * fwd_v);
+            m.state = Move::Roll;
+            m.t = 0.0;
+            m.side = side;
+            m.rdx = dx;
+            m.rdz = dz;
+            m.roll_from = (p.x, p.z);
+            m.stamina = (m.stamina - 0.12).max(0.0);
+            sound = Some(("roll", 0.8));
+            if side == 0.0 {
+                // a forward roll goes at least as fast as he was running
+                m.carry = (0.0, 0.0);
+                let v = hs.max(ROLL_V);
+                m.rdx *= v / ROLL_V;
+                m.rdz *= v / ROLL_V;
+            }
+        } else if grounded && (jump_now || p.vy > 0.5) && (m.state == Move::Ground || m.t > 0.05 || p.vy > 0.5) {
+            if p.vy > 0.5 {
+                // thrown up (a blast): straight into the air
+                m.state = Move::Air;
+                m.takeoff_y = p.y;
+                m.peak_y = p.y;
+            } else {
+                m.state = Move::Crouch;
+            }
+            m.t = 0.0;
+        }
+
+        match m.state {
+            Move::Ground | Move::Land => {
+                // he gathers speed with some weight to it, and stops a little quicker
+                let land = if m.state == Move::Land { (m.t / (0.10 + 0.22 * m.impact)).min(1.0) } else { 1.0 };
+                let (tx, tz) = (wx * (0.35 + 0.65 * land), wz * (0.35 + 0.65 * land));
+                let speeding = tx.hypot(tz) > hs;
+                let a = if speeding { 20.0 + 10.0 * (1.0 - hs / SPRINT).max(0.0) } else { 26.0 };
+                let (dx, dz) = (tx - m.vx, tz - m.vz);
+                let d = dx.hypot(dz);
+                let k = (a * dt / d.max(1e-5)).min(1.0);
+                m.vx += dx * k;
+                m.vz += dz * k;
+                if m.state == Move::Land && land >= 1.0 {
+                    m.state = Move::Ground;
+                    m.t = 0.0;
+                }
+            }
+            Move::Crouch => {
+                // gathering himself: the run carries him on
+                let k = (-0.8 * dt).exp();
+                m.vx *= k;
+                m.vz *= k;
+                if m.t >= CROUCH_T {
+                    let peak = jump_peak(hs / wade);
+                    p.vy = (2.0 * GRAVITY * peak).sqrt() * wade.sqrt();
+                    m.state = Move::Air;
+                    m.t = 0.0;
+                    m.takeoff_y = p.y;
+                    m.peak_y = p.y;
+                    m.stamina = (m.stamina - 0.06).max(0.0);
+                    sound = Some(("jump", 0.9));
+                }
+            }
+            Move::Air => {
+                // a little steering, never more than he took off with (or a walk); letting go of
+                // the keys or of Shift does not slow him
+                let cap = hs.max(WALK);
+                let (wx, wz) = (mx * cap, mz * cap);
+                let (dx, dz) = (wx - m.vx, wz - m.vz);
+                let d = dx.hypot(dz);
+                if moving && d > 1e-4 {
+                    let k = (AIR_ACCEL * dt / d).min(1.0);
+                    m.vx += dx * k;
+                    m.vz += dz * k;
+                    let s = m.vx.hypot(m.vz);
+                    if s > cap {
+                        m.vx *= cap / s;
+                        m.vz *= cap / s;
+                    }
+                }
+            }
+            Move::Roll => {
+                let u = (m.t / ROLL_T).min(1.0);
+                let s = ROLL_V * (1.0 - 0.55 * u);
+                let carry = 1.0 - 0.5 * u;
+                m.vx = m.rdx * s + m.carry.0 * carry;
+                m.vz = m.rdz * s + m.carry.1 * carry;
+                if m.t >= ROLL_T {
+                    m.roll_dist = (p.x - m.roll_from.0).hypot(p.z - m.roll_from.1);
+                    m.state = Move::Ground;
+                    m.t = 0.0;
+                    // up and straight into a run if a direction is held
+                    if moving {
+                        let keep = m.vx.hypot(m.vz).max(WALK);
+                        m.vx = mx * keep;
+                        m.vz = mz * keep;
+                    }
+                }
+            }
+            Move::RollOut => {
+                let k = (-1.2 * dt).exp();
+                m.vx *= k;
+                m.vz *= k;
+                if m.t >= ROLLOUT_T {
+                    m.state = Move::Ground;
+                    m.t = 0.0;
+                }
+            }
+        }
+
+        // move, riding along on a vehicle he stands on
+        let (ox, oz) = (p.x, p.z);
+        let mut ride = (0.0, 0.0);
+        if m.on == 2 && matches!(m.state, Move::Ground | Move::Land | Move::Crouch | Move::Roll) {
+            if let Some(c) = m.on_car.and_then(|id| self.cars.iter().find(|c| c.id == id)) {
+                ride = (c.vx, c.vz);
+            }
+        }
+        p.x += (m.vx + p.kx + ride.0) * dt;
+        p.z += (m.vz + p.kz + ride.1) * dt;
+        let k = (-3.0 * dt).exp();
+        p.kx *= k;
+        p.kz *= k;
+        let reach = p.y + STEP;
+        let want = (p.x, p.z);
+        self.world.collide_circle_at(&mut p.x, &mut p.z, RADIUS, reach);
+        p.x = p.x.min(MAX_X - 12.0);
+        self.keep_out_of_cars();
+
+        // up and down
+        let p = &self.player;
+        let (x, z, y0) = (p.x, p.z, p.y);
+        let state = p.moves.state;
+        let mut vy = p.vy;
+        let mut y = y0;
+        let mut foot;
+        let mut mantle = None;
+        if state == Move::Air {
+            vy -= GRAVITY * dt;
+            y += vy * dt;
+            // what he can come down on: anything his feet were above a moment ago
+            foot = self.footing(x, z, y0.max(y) + 0.02);
+            // in the air against the face of something whose top is just above his feet (a
+            // wall, a car's side): he gets a foot on it and is up
+            let hs = p.moves.vx.hypot(p.moves.vz);
+            if (x - want.0).hypot(z - want.1) > 0.004 && hs > 0.5 {
+                let (ux, uz) = (p.moves.vx / hs, p.moves.vz / hs);
+                let (qx, qz) = (x + ux * (RADIUS + 0.12), z + uz * (RADIUS + 0.12));
+                let f = self.footing(qx, qz, y + MANTLE);
+                if f.1 != 0 && f.0 > y {
+                    mantle = Some((qx, qz));
+                    foot = f;
+                }
+            }
+        } else {
+            foot = self.footing(x, z, y0 + STEP);
+        }
+        let p = &mut self.player;
+        if let Some((qx, qz)) = mantle {
+            p.x = qx;
+            p.z = qz;
+            y = foot.0;
+            vy = vy.min(0.0);
+        }
+        let m = &mut p.moves;
+        if state == Move::Air {
+            m.peak_y = m.peak_y.max(y);
+            if y <= foot.0 && vy <= 0.0 {
+                let impact = -vy;
+                y = foot.0;
+                vy = 0.0;
+                m.last_peak = m.peak_y - m.takeoff_y;
+                let hs = m.vx.hypot(m.vz);
+                if impact >= FALL_RAGDOLL {
+                    fall = Some(impact);
+                    m.last_land = "fall";
+                } else if impact >= ROLLOUT_IMPACT || impact >= ROLLOUT_IMPACT_RUN && hs > 6.0 {
+                    m.state = Move::RollOut;
+                    m.t = 0.0;
+                    m.impact = 1.0;
+                    m.side = 0.0;
+                    m.last_land = "rollout";
+                    if hs > 1.0 {
+                        p.heading = m.vx.atan2(m.vz);
+                    } else {
+                        m.vx = p.heading.sin() * 3.5;
+                        m.vz = p.heading.cos() * 3.5;
+                    }
+                    m.vx *= 0.85;
+                    m.vz *= 0.85;
+                    sound = Some(("land", 1.0));
+                } else {
+                    m.impact = (impact / ROLLOUT_IMPACT).clamp(0.0, 1.0);
+                    let keep = 1.0 - 0.35 * m.impact;
+                    m.vx *= keep;
+                    m.vz *= keep;
+                    m.state = Move::Land;
+                    m.t = 0.0;
+                    m.last_land = "land";
+                    sound = Some(("land", 0.4 + 0.5 * m.impact));
+                }
+                m.on = foot.1;
+                m.on_car = foot.2;
+            }
+        } else if y - foot.0 <= SNAP_DOWN && foot.0 <= y + STEP {
+            y = foot.0;
+            vy = 0.0;
+            m.on = foot.1;
+            m.on_car = foot.2;
+        } else {
+            // walked or rolled off the edge of something
+            m.state = Move::Air;
+            m.t = 0.0;
+            m.takeoff_y = y;
+            m.peak_y = y;
+            vy = vy.min(0.0);
+            m.on = 0;
+            m.on_car = None;
+        }
+        p.y = y;
+        p.vy = vy;
+
+        p.vx = (p.x - ox) / dt.max(1e-4);
+        p.vz = (p.z - oz) / dt.max(1e-4);
+        let hs = m.vx.hypot(m.vz);
+        // the walk cycle runs on his speed over the ground
+        p.speed = if matches!(m.state, Move::Ground | Move::Land | Move::Crouch) { if hs > 0.25 { hs } else { 0.0 } } else { hs };
+        match m.state {
+            Move::Roll | Move::RollOut => {}
+            Move::Air => {
+                if hs > 1.0 && p.aim_t <= 0.0 {
+                    p.heading = lerp_angle(p.heading, m.vx.atan2(m.vz), 4.0 * dt);
+                }
+            }
+            _ => {
+                if p.aim_t > 0.0 {
+                    p.heading = lerp_angle(p.heading, self.cam.yaw, 18.0 * dt);
+                } else if moving {
+                    p.heading = lerp_angle(p.heading, mx.atan2(mz), 12.0 * dt);
+                }
+            }
+        }
+        if matches!(m.state, Move::Ground | Move::Land | Move::Crouch) {
+            p.phase += p.speed * dt * gait_rate(p.speed);
+        }
+        let sk = if matches!(m.state, Move::Ground | Move::Land | Move::Air | Move::Crouch) { ((hs - WALK) / (SPRINT - WALK)).clamp(0.0, 1.0) } else { 0.0 };
+        m.sprint_k += (sk - m.sprint_k) * (dt * 6.0).min(1.0);
+        let fov = 1.0 + 0.1 * m.sprint_k + if m.state == Move::Air { 0.03 } else { 0.0 };
+        m.fov += (fov - m.fov) * (dt * 4.0).min(1.0);
+        m.last_t = self.time;
+        m.last_xz = (p.x, p.z);
+        let state = m.state;
+        if p.speed > 0.1 && state == Move::Ground {
+            p.step_t -= dt * p.speed;
+            if p.step_t <= 0.0 {
+                p.step_t = 1.9;
+                self.fx.push(Fx::Sound { name: "step", vol: if m.sprinting { 0.5 } else { 0.3 } });
+            }
+        }
+        if let Some((name, vol)) = sound {
+            self.fx.push(Fx::Sound { name, vol });
+            if name == "land" && vol > 0.8 {
+                self.cam.shake = self.cam.shake.max(0.12);
+            }
+        }
+        if let Some(impact) = fall {
+            // from very high he goes down in a heap and it hurts
+            let p = &mut self.player;
+            p.kx = p.moves.vx * 0.6;
+            p.kz = p.moves.vz * 0.6;
+            p.vy = 1.0;
+            p.moves.state = Move::Ground;
+            p.moves.vx = 0.0;
+            p.moves.vz = 0.0;
+            self.fx.push(Fx::Sound { name: "thud", vol: 1.0 });
+            self.cam.shake = self.cam.shake.max(0.3);
+            self.knock_player(1.6);
+            self.hurt_player((impact - FALL_RAGDOLL + 3.0) * 6.0);
+        }
+    }
+
+    /// The moves' part of the snapshot (`App::snapshot`): `move stamina blown air_h jump_peak
+    /// land on dodge roll_dist roll_side fov`.
+    pub fn moves_snapshot(&self) -> String {
+        let p = &self.player;
+        let m = &p.moves;
+        let state = if p.car.is_some() || p.rag.is_some() || p.board.is_some() { "" } else { m.state.name() };
+        let side = match m.side as i32 {
+            -1 => "left",
+            1 => "right",
+            _ => "forward",
+        };
+        let on = match m.on {
+            1 => "built",
+            2 => "vehicle",
+            _ => "ground",
+        };
+        format!(
+            ",\"move\":\"{}\",\"stamina\":{:.2},\"blown\":{},\"air_h\":{:.2},\"jump_peak\":{:.2},\"land\":\"{}\",\"on\":\"{}\",\"dodge\":{},\"roll_dist\":{:.2},\"roll_side\":\"{}\",\"fov\":{:.3}",
+            state,
+            m.stamina,
+            m.blown,
+            p.y - ground_y(p.x, p.z),
+            m.last_peak,
+            m.last_land,
+            on,
+            m.dodging(),
+            m.roll_dist,
+            side,
+            m.fov
+        )
+    }
+}
+
+/// The follow camera's field of view as a multiple of the usual (`App::frame`).
+pub fn fov_scale(p: &Player) -> f32 {
+    if p.car.is_some() || p.rag.is_some() || p.board.is_some() {
+        1.0
+    } else {
+        p.moves.fov
+    }
+}
+
+/// How far the follow camera's target drops (and bobs) with what his body is doing: low in a
+/// roll, a dip on a hard landing, a beat of the stride in a sprint (`Sim::update_camera`).
+pub fn cam_dip(p: &Player) -> f32 {
+    let m = &p.moves;
+    if p.car.is_some() || p.rag.is_some() {
+        return 0.0;
+    }
+    match m.state {
+        Move::Roll => -0.55 * (m.t / ROLL_T * PI).sin(),
+        Move::RollOut => -0.6 * (m.t / ROLLOUT_T * PI).sin(),
+        Move::Land => -0.25 * m.impact * (1.0 - (m.t / (0.10 + 0.22 * m.impact)).min(1.0)),
+        Move::Crouch => -0.12 * (m.t / CROUCH_T).min(1.0),
+        _ => -0.045 * m.sprint_k * (p.phase * 2.0).sin().abs(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sim with nobody else about, the player on the flat at a point, facing +x with the
+    /// camera behind him.
+    fn alone(x: f32, z: f32) -> Sim {
+        let mut s = Sim::new(7);
+        s.cars.clear();
+        s.humans.clear();
+        s.props.clear();
+        s.player.x = x;
+        s.player.z = z;
+        s.player.y = ground_y(x, z);
+        s.player.heading = PI / 2.0;
+        s.cam.yaw = PI / 2.0;
+        s.world.ensure(x, z, 10_000);
+        s.absorb_fresh_cells();
+        s.cars.clear();
+        s.humans.clear();
+        s.props.clear();
+        s
+    }
+
+    fn run(s: &mut Sim, inp: Input, secs: f32) {
+        for _ in 0..(secs * 120.0) as usize {
+            s.cars.retain(|c| c.driver == Driver::None && c.speed() < 0.1 || c.own > 0);
+            s.humans.clear();
+            s.step(&inp, 1.0 / 120.0);
+        }
+    }
+
+    /// An open spot near the start: nothing solid within a few metres and the ground nearly flat.
+    fn open_spot() -> (f32, f32) {
+        let s = Sim::new(7);
+        for r in 0..900 {
+            let (x, z) = (-130.0 + (r % 30) as f32 * 4.0, -50.0 + (r / 30) as f32 * 4.0);
+            let flat = (0..8).all(|k| {
+                let a = k as f32 * PI / 4.0;
+                (ground_y(x + a.sin() * 12.0, z + a.cos() * 12.0) - ground_y(x, z)).abs() < 0.4
+            });
+            let (mut cx, mut cz) = (x, z);
+            if flat && s.world.collide_circle(&mut cx, &mut cz, 12.0).is_none() {
+                return (x, z);
+            }
+        }
+        panic!("no open spot");
+    }
+
+    #[test]
+    fn a_jump_goes_well_above_a_person_and_higher_from_a_sprint() {
+        let (x, z) = open_spot();
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.3);
+        run(&mut s, Input { jump: true, ..Default::default() }, 0.05);
+        let mut top = 0.0f32;
+        for _ in 0..240 {
+            run(&mut s, Input::default(), 1.0 / 120.0);
+            top = top.max(s.player.y - ground_y(s.player.x, s.player.z));
+        }
+        assert!((2.0..2.5).contains(&top), "standing jump peaked at {top} m");
+        assert_eq!(s.player.moves.state, Move::Ground);
+        assert!((s.player.moves.last_peak - top).abs() < 0.15);
+        assert!(s.player.rag.is_none(), "a jump on the flat knocked him down");
+
+        // from a sprint: run up, then jump
+        let mut s = alone(x - 11.0, z);
+        let sprint = Input { fwd: 1.0, sprint: true, ..Default::default() };
+        run(&mut s, sprint, 0.7);
+        let v = s.player.moves.vx.hypot(s.player.moves.vz);
+        assert!(v > SPRINT - 0.3, "sprinted at {v} m/s");
+        run(&mut s, Input { jump: true, ..sprint }, 0.05);
+        let y0 = s.player.y;
+        let mut top = 0.0f32;
+        for _ in 0..200 {
+            run(&mut s, Input { jump: true, ..sprint }, 1.0 / 120.0);
+            top = top.max(s.player.y - y0);
+        }
+        assert!((2.5..3.1).contains(&top), "sprint jump peaked at {top} m");
+        assert_eq!(s.player.moves.last_land, "rollout", "a sprint jump lands in a roll");
+    }
+
+    /// Space with W held, and W let go as soon as he is down again.
+    fn jump_until_down(s: &mut Sim) {
+        let go = Input { fwd: 1.0, jump: true, ..Default::default() };
+        let mut up = false;
+        for _ in 0..300 {
+            run(s, go, 1.0 / 120.0);
+            up |= s.player.moves.state == Move::Air;
+            if up && s.player.moves.state != Move::Air {
+                break;
+            }
+        }
+    }
+
+    /// A garden wall: a long thin box of the given height on the ground at `x`.
+    fn put_wall(s: &mut Sim, x: f32, z: f32, h: f32) {
+        let gy = ground_y(x, z);
+        let k = cell_of(x, z);
+        s.world.cells.get_mut(&k).unwrap().colliders.push(Collider { min_x: x - 0.11, max_x: x + 0.11, min_z: z - 8.0, max_z: z + 8.0, h: gy + h, los: false });
+    }
+
+    #[test]
+    fn he_lands_on_a_wall_top_and_runs_along_it() {
+        let (x, z) = open_spot();
+        let mut s = alone(x - 3.0, z);
+        put_wall(&mut s, x, z, 1.6);
+        // walking at it, the wall stops him
+        run(&mut s, Input { fwd: 1.0, ..Default::default() }, 1.5);
+        assert!(s.player.x < x - 0.2, "walked through a wall: {} vs {}", s.player.x, x);
+        // a jump at it from a step away: up and onto it
+        let mut s = alone(x - 1.3, z);
+        put_wall(&mut s, x, z, 1.6);
+        jump_until_down(&mut s);
+        run(&mut s, Input::default(), 0.6);
+        let gy = ground_y(s.player.x, s.player.z);
+        assert!((s.player.y - gy - 1.6).abs() < 0.12, "not on the wall top: {} m up at x {} (wall at {x})", s.player.y - gy, s.player.x);
+        assert_eq!(s.player.moves.on, 1);
+        // along the top of it
+        s.cam.yaw = 0.0;
+        let z0 = s.player.z;
+        run(&mut s, Input { fwd: 1.0, ..Default::default() }, 1.0);
+        assert!(s.player.z - z0 > 3.0, "did not run along the wall");
+        let gy = ground_y(s.player.x, s.player.z);
+        assert!((s.player.y - gy - 1.6).abs() < 0.12, "fell off the wall running along it");
+    }
+
+    #[test]
+    fn he_lands_on_a_car_roof() {
+        let (x, z) = open_spot();
+        let mut s = alone(x - 2.2, z);
+        let id = s.spawn_car(CarKind::Hatch, x, z, 0.0, 0xffffff);
+        // the car stands along z: its side is towards him
+        jump_until_down(&mut s);
+        run(&mut s, Input::default(), 0.6);
+        let c = s.cars.iter().find(|c| c.id == id).unwrap();
+        let roof = road_y(c.x, c.z, false) + car_tops(c)[0].2;
+        assert!((s.player.y - roof).abs() < 0.1, "not on the roof: feet {} roof {}", s.player.y, roof);
+        assert_eq!(s.player.moves.on, 2);
+    }
+
+    #[test]
+    fn rolls_go_left_and_right_and_walls_stop_them() {
+        let (x, z) = open_spot();
+        // camera behind him looking +x: his left is -z... (right = (-cy, sy) = (0, 1)) so left is -z
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { roll: 1, ..Default::default() }, 1.0 / 120.0);
+        assert_eq!(s.player.moves.state, Move::Roll);
+        assert_eq!(s.player.moves.side, -1.0);
+        assert!(s.player.moves.dodging());
+        run(&mut s, Input::default(), 0.8);
+        let d = s.player.moves.roll_dist;
+        assert!((2.8..4.2).contains(&d), "a roll went {d} m");
+        assert!(s.player.z < z - 2.5, "the left roll did not go left: dz {}", s.player.z - z);
+        assert!((s.player.x - x).abs() < 0.3);
+
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { roll: 2, ..Default::default() }, 1.0 / 120.0);
+        run(&mut s, Input::default(), 0.8);
+        assert!(s.player.z > z + 2.5, "the right roll did not go right");
+
+        // a wall a metre to his right: he fetches up against it
+        let mut s = alone(x, z);
+        let gy = ground_y(x, z);
+        let k = cell_of(x, z);
+        s.world.cells.get_mut(&k).unwrap().colliders.push(Collider { min_x: x - 5.0, max_x: x + 5.0, min_z: z + 1.0, max_z: z + 1.3, h: gy + 2.0, los: true });
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { roll: 2, ..Default::default() }, 1.0 / 120.0);
+        run(&mut s, Input::default(), 0.8);
+        assert!(s.player.z < z + 1.0 - 0.3, "rolled into the wall: z {} (wall at {})", s.player.z, z + 1.0);
+
+        // nor through a parked car
+        let mut s = alone(x, z);
+        s.spawn_car(CarKind::Sedan, x, z + 2.0, PI / 2.0, 0xffffff);
+        run(&mut s, Input::default(), 0.2);
+        run(&mut s, Input { roll: 2, ..Default::default() }, 1.0 / 120.0);
+        run(&mut s, Input::default(), 0.8);
+        assert!(s.player.z < z + 2.0 - 0.8, "rolled through a car: z {}", s.player.z);
+    }
+
+    #[test]
+    fn a_long_fall_still_ends_in_a_heap() {
+        let (x, z) = open_spot();
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        // dropped from 9 m
+        s.player.y += 9.0;
+        run(&mut s, Input::default(), 1.0 / 120.0);
+        assert_eq!(s.player.moves.state, Move::Air);
+        run(&mut s, Input::default(), 1.5);
+        assert_eq!(s.player.moves.last_land, "fall");
+        assert!(s.player.rag.is_some(), "a 9 m fall did not knock him down");
+        assert!(s.player.hp < 100.0);
+        // from 4 m he rolls out of it on his feet
+        let mut s = alone(x, z);
+        run(&mut s, Input::default(), 0.2);
+        s.player.y += 4.0;
+        run(&mut s, Input::default(), 1.0 / 120.0);
+        run(&mut s, Input::default(), 1.2);
+        assert!(s.player.rag.is_none());
+        assert_eq!(s.player.moves.last_land, "rollout");
+    }
+
+    #[test]
+    fn sprinting_runs_out_of_breath_and_gets_it_back() {
+        let (x, z) = open_spot();
+        let mut s = alone(x - 30.0, z);
+        // round and round in a circle so he stays in the open: turn the camera as he runs
+        let mut low = 1.0f32;
+        for _ in 0..(7.0 * 120.0) as usize {
+            s.cam.yaw += 1.0 / 120.0 * 1.2;
+            s.step(&Input { fwd: 1.0, sprint: true, ..Default::default() }, 1.0 / 120.0);
+            low = low.min(s.player.moves.stamina);
+        }
+        assert!(low < 0.05 && s.player.moves.blown, "never blown: {low}");
+        let v = s.player.moves.vx.hypot(s.player.moves.vz);
+        assert!(v < BLOWN + 0.3, "still sprinting flat out blown: {v}");
+        run(&mut s, Input::default(), 4.5);
+        assert!(s.player.moves.stamina > 0.95, "breath back to {}", s.player.moves.stamina);
+    }
+}

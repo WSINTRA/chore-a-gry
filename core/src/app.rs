@@ -479,6 +479,11 @@ impl App {
         }
     }
 
+    /// No harness camera is set (`orbit`, `photo` ...): the follow camera is in use.
+    fn photo_off(&self) -> bool {
+        matches!(self.photo, Photo::Off)
+    }
+
     fn snapshot(&self) {
         let s = &self.sim;
         let p = &s.player;
@@ -486,7 +491,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}}}",
+            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}{}}}",
             s.time,
             self.fps,
             p.x,
@@ -526,6 +531,7 @@ impl App {
             s.jobs_snapshot(),
             s.animals_snapshot(),
             self.story.snapshot(),
+            s.moves_snapshot(),
         );
         js::snapshot(&o);
     }
@@ -577,6 +583,8 @@ impl App {
         }
         // the street he is on or beside, for the line under the district
         let _ = write!(o, "|{}", world::street_at(p.x, p.z).unwrap_or(""));
+        // MOVES: breath for sprinting (shown when it is not full), and whether he is blown
+        let _ = write!(o, "|{:.3}|{}", if p.car.is_some() { 1.0 } else { p.moves.stamina }, p.moves.blown as u8);
         js::hud(&o);
         // STORY HOOK: the Romanes words the player knows take the place of the English ones
         js::job(&self.story.swap_hud(&s.jobs_json()));
@@ -679,6 +687,8 @@ impl App {
             wheel: std::mem::take(&mut self.wheel) + js::wheel(),
             mdx: std::mem::take(&mut self.mdx) + js::mdx(),
             mdy: std::mem::take(&mut self.mdy) + js::mdy(),
+            // MOVES: Q / R / C roll left, right, forward (sim/moves.rs)
+            roll: (pressed & js::K_ROLL_L != 0) as u8 | ((pressed & js::K_ROLL_R != 0) as u8) << 1 | ((pressed & js::K_ROLL_F != 0) as u8) << 2,
         };
         for i in 0..4 {
             if pressed & (js::K_1 << i) != 0 {
@@ -687,6 +697,9 @@ impl App {
         }
         // STORY HOOK: a cut scene or a conversation takes the controls
         self.story.input(&mut inp, pressed);
+        if self.story.control {
+            inp.roll = 0;
+        }
         if js::active() && dt > 0.0 {
             // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
             let n = ((dt * 75.0).ceil() as usize).clamp(1, 4);
@@ -699,6 +712,7 @@ impl App {
                 sub.wheel = 0;
                 sub.mdx = 0.0;
                 sub.mdy = 0.0;
+                sub.roll = 0;
             }
         }
         match self.photo {
@@ -769,7 +783,8 @@ impl App {
                 Out::Sound(n) => js::sfx(n, 0.8),
             }
         }
-        self.sim.cam.fov = crate::story::director::GAME_FOV;
+        // MOVES HOOK: the view widens a little in a sprint (sim/moves.rs)
+        self.sim.cam.fov = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(&self.sim.player) } else { 1.0 };
         if let (Some((p, t, fov)), Photo::Off) = (self.story.camera, self.photo) {
             self.sim.cam.pos = Vector3::new(p[0], p[1], p[2]);
             self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
