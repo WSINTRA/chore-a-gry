@@ -470,6 +470,16 @@ impl Gait {
     }
 }
 
+/// How somebody at a place holds themselves when they are still (`crowd.rs`, `Human::pose`):
+/// sat on a bench, legs folded and hips at seat height. (Leaning has no pose of its own yet:
+/// they stand with their back to the wall.)
+fn stay_pose(g: &mut Gait, h: &crate::sim::Human) {
+    if h.pose == 1 && h.speed < 0.1 && !h.dead {
+        g.sit = [1.0, 1.0];
+        g.seat = 0.47;
+    }
+}
+
 /// Hands in front of the body holding a pair of reins (or a wheel), for a seated figure.
 fn rein_hands(t: f32) -> ([V3; 2], [f32; 2]) {
     let give = 0.012 * (t * 2.1).sin();
@@ -971,9 +981,12 @@ fn far_ground(p: &mut Parts, ci: i32, cj: i32, inner: usize) {
         }
         return;
     }
-    let h = crate::town::sides(ci, cj).map(|c| c.half());
-    let (cx, cz) = block_center(ci, cj);
+    // (only a road for traffic shows as one from a distance)
+    let h = crate::town::sides(ci, cj).map(|c| if c.drivable() { c.half() } else { 0.0 });
+    let (cx, cz0) = block_center(ci, cj);
     let beck = crate::plan::plan().land(ci, cj) == Some(crate::plan::Use::Beck);
+    // the beck winds: the trough is cut where the channel is at the middle of the block
+    let cz = if beck { cz0 + crate::world::beck_course(cx).0.clamp(-14.0, 14.0) } else { cz0 };
     // the beck's cells get a trough along the middle, deeper than the real channel
     let (xs, zs): (Vec<f32>, Vec<f32>) = if beck {
         (vec![x0, x0 + h[0], cx - 26.5, cx, cx + 26.5, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz - 12.0, cz, cz + 12.0, z0 + CELL - h[3], z0 + CELL])
@@ -1974,6 +1987,7 @@ impl Render {
                     gait.armed = h.armed && h.kind != HKind::Ped;
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
+                    stay_pose(&mut gait, h);
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -2267,7 +2281,8 @@ mod tests {
             let real = cell.colliders.iter().map(|c| c.h).fold(f32::MIN, f32::max);
             assert!(!far.hard.v.is_empty(), "nothing stands in for cell {ci}, {cj}");
             // (the church's spire stands on its tower: nothing solid goes that high)
-            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else { 0.5 };
+            // (and the viaduct's parapets on its deck: its colliders are the piers)
+            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else if (ci, cj) == (-14, -9) { 2.0 } else { 0.5 };
             assert!(top <= real + over, "the stand-in for cell {ci}, {cj} is {top} high, the real thing {real}");
             // and every corner of it is inside the footprint of something solid there (round
             // things, the towers and holders of the works and the mast, have square colliders

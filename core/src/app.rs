@@ -347,7 +347,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\"{}{}}}",
+            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}}}",
             s.time,
             self.fps,
             p.x,
@@ -382,6 +382,7 @@ impl App {
             self.hour,
             self.scene.len(),
             place_at(p.x, p.z).unwrap_or("").replace('"', "'"),
+            world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             s.jobs_snapshot(),
             s.animals_snapshot(),
         );
@@ -433,6 +434,8 @@ impl App {
                 let _ = write!(o, "p,{:.0},{:.0};", k.x, k.z);
             }
         }
+        // the street he is on or beside, for the line under the district
+        let _ = write!(o, "|{}", world::street_at(p.x, p.z).unwrap_or(""));
         js::hud(&o);
         js::job(&s.jobs_json());
 
@@ -469,6 +472,16 @@ impl App {
                         },
                     };
                     m.push(ch);
+                }
+            }
+            // then, for each block again, what its west and north sides are: a road (0), a
+            // track or a path (1) or nothing (2), as one digit west + 3 * north
+            for dj in -MAP_R..=MAP_R {
+                for di in -MAP_R..=MAP_R {
+                    let (ci, cj) = (cell.0 + di, cell.1 + dj);
+                    let code = |r: world::Road| if r.drivable() { 0u8 } else if r.exists() { 1 } else { 2 };
+                    let (w, n) = if ci > world::MAX_I { (0, 0) } else { (code(world::road_ns(ci, cj)), code(world::road_ew(ci, cj))) };
+                    m.push((b'0' + w + 3 * n) as char);
                 }
             }
             js::cells(cell.0, cell.1, &m);
@@ -628,6 +641,7 @@ impl App {
             }
         }
         self.render.hour = self.hour;
+        self.sim.hour = self.hour;
         self.render.sync(&mut self.scene, &mut self.sim, dt);
         for f in std::mem::take(&mut self.sim.fx) {
             match f {

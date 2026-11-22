@@ -1,0 +1,46 @@
+# Skel Beck from the viaduct to the sea: the winding channel in the fields, a footbridge, a road bridge, the works reach, the walled channel at the Coble Landing and the outfall across the sands
+hud off
+time 12
+tp -1320 -900 0
+wait 3
+aerial 120 150 90
+wait 1
+shot from-the-viaduct-downstream
+tp -1120 -910 0
+wait 3
+aerial 60 70 80
+wait 1
+shot meanders-in-the-fields
+aerial off
+tp -1124 -905 1.571
+wait 2
+orbit 200 12 3 0.5
+shot footbridge
+tp -880 -905 1.571
+wait 3
+orbit 240 22 6 0
+shot langrigg-road-bridge
+tp -560 -900 0
+wait 3
+aerial 90 110 90
+wait 1
+shot through-the-works
+tp -120 -900 0
+wait 3
+aerial 90 110 90
+wait 1
+shot down-to-the-front
+aerial off
+place coble
+wait 3
+orbit 180 40 18 2
+shot coble-landing
+orbit 90 26 7 1.5
+shot coble-landing-side
+tp 200 -920 1.571
+wait 3
+orbit 250 30 10 1
+shot outfall-on-the-sands
+orbit 60 16 3 1
+shot cobles-on-the-sands
+expect fps > 20

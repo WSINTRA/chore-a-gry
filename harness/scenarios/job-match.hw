@@ -1,0 +1,22 @@
+# Match day: a fare from the Drovers Arms who has to be at Beck Lane for kick-off; he gets in, the clock runs, and he is put down at the ground among the crowd
+time 14
+tp -71.6 16 0
+tap f
+until in_car == true 4
+cartp -604 -164 1.571
+wait 1
+job start match 2
+until job_stage == 1 8
+expect job_timer > 40
+expect job_cond == 100
+shot fare-in-for-the-match
+job goto
+until job_last == done:match 6
+orbit 150 14 5 1.5
+wait 1
+shot at-the-ground
+state at-the-ground
+expect place ~ Beck Lane
+expect cash > 40
+expect rep == 6
+expect fps > 20

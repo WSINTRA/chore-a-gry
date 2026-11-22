@@ -1,0 +1,1033 @@
+# Street names: ns|ew  line  from  to  Name   (the same numbering as roads.txt; later lines win).
+# Drafted by tools/townplan.py from the land use; change a name by adding a line under the
+# "kept by hand" marker at the foot, which a re-run leaves alone. See core/MAP.md.
+ns   -8  -18   20  Langrigg Road
+ew   -4  -32   -8  Moor Road
+ew   -4   -8   -1  High Street
+ew   -4   -1    5  Staithe Bank
+ns    4  -18   20  Coast Road
+ns    2    0    7  Garth Road
+ns  -29   -9   -8  Gill Head Stepping Stones
+ns  -23   -9   -8  Hagg Wood Footbridge
+ns  -17   -9   -8  Low Carr Footbridge
+ns  -11   -9   -8  Miners Bridge
+ns   -6   -9   -8  Kiln Garth Footbridge
+ns    1   -9   -8  Ropery Footbridge
+ns  -26   -9   -8  Gill Head Bridge
+ns  -20   -9   -8  Low Carr Bridge
+ns  -13   -9   -8  Viaduct Lane
+ns   -4   -9   -8  Gasworks Bridge
+ns   -1   -9   -8  Hartwell's Bridge
+ns    3   -9   -8  Beckfoot Bridge
+ew   -9  -12   -8  Beck Lane
+ew   -9   -8    5  Beck Lane
+ew   -8  -24   -8  Beck Walk
+ew   -8   -8    5  Beckside
+ns  -13   -6   -3  Station Road
+ns   -4   -5   -4  Butter Cross
+ew   -5    0    4  Staithe Steps
+ew   -5   -6    0  Church Street
+ew    3  -32    5  Carr Lane
+ew    3   -8    5  Whinney Garth Road
+ns  -20  -18   -9  Raven Howe Road
+ns  -20   -8   20  Rigg Road
+ew   12  -32    4  Blea Rigg Road
+ew  -14  -32   -8  Howe Top Road
+ns  -32  -18   -9  Stripe Lane
+ns  -32   -9    0  Ironstone Lane
+ns  -32    0    9  Crag Road
+ns  -32    9   18  Stripe Loaning
+ns  -32   18   20  Howe Road
+ns  -31  -18  -17  Pump Drove
+ns  -31  -17  -16  High Road
+ns  -31  -16  -15  Dykes Path
+ns  -31  -15  -14  Tofts Lane
+ns  -31  -14  -12  Ling Green Lane
+ns  -31  -12  -11  Green Lane
+ns  -31   -7   -6  Waggonway Lane
+ns  -31   -4   -3  Bigg Road
+ns  -31   -1    0  Brickyard Road
+ns  -31    2    4  Alum Lane
+ns  -31    4    5  Wandales Drove
+ns  -31    5    6  Gill Head Balk
+ns  -31    6    8  Low Lane
+ns  -31   12   13  Engine Road
+ns  -31   16   17  Alum Loaning
+ns  -31   19   20  Jet Gate
+ns  -30  -15  -14  Dale End Lane
+ns  -30  -13  -10  Alum Road
+ns  -30   -8   -7  Stirk Balk
+ns  -30   -6   -3  Fell Lane
+ns  -30   -1    1  Dykes Track
+ns  -30    1    4  Flatts Loaning
+ns  -30    8    9  Kiln Gate
+ns  -30   11   12  Holme Lane
+ns  -30   12   13  Jet Track
+ns  -30   13   15  Swang Lane
+ns  -30   16   17  Tup Lane
+ns  -30   18   20  Cold Keld Lane
+ns  -29  -18  -17  Riggs Gate
+ns  -29  -17  -15  Gallows Drove
+ns  -29  -14  -13  Gallows Lane
+ns  -29  -11  -10  Thorn Lane
+ns  -29   -8   -7  Dykes Loaning
+ns  -29   -5   -4  Brickyard Trod
+ns  -29   -4   -2  Holme Lonnen
+ns  -29   -2   -1  Ironstone Lonnen
+ns  -29    1    2  Drift Lane
+ns  -29    2    3  Limekiln Lonnen
+ns  -29    9   10  Wath Lane
+ns  -29   10   11  Pump Trod
+ns  -29   17   18  Brickyard Lonnen
+ns  -29   18   19  Green Loaning
+ns  -28  -18  -17  High Path
+ns  -28  -17  -16  Ling Track
+ns  -28  -16  -15  Gill Head Lane
+ns  -28  -15  -13  Riggs Green Lane
+ns  -28  -13  -12  Old Pit Balk
+ns  -28  -12  -10  Rowan Lane
+ns  -28   -8   -6  Crag Lonnen
+ns  -28   -6   -5  Holme Drove
+ns  -28   -2   -1  Intake Lane
+ns  -28   -1    0  Eller Track
+ns  -28    0    1  Brock Lane
+ns  -28    1    2  Foss Track
+ns  -28    2    3  Back Gate
+ns  -28    3    4  Low Carr Track
+ns  -28    4   10  Whaup Lane
+ns  -28   11   12  Seave Balk
+ns  -28   14   20  Smithy Lane
+ns  -27  -18  -17  Kirk Lane
+ns  -27  -17  -15  Cold Keld Track
+ns  -27  -15  -14  Brickyard Lane
+ns  -27  -14  -13  Tod Green Lane
+ns  -27  -13  -12  Garths Lane
+ns  -27  -12  -11  Rowan Green Lane
+ns  -27  -11   -9  Ropery Road
+ns  -27   -7   -6  Sike Drove
+ns  -27   -5   -1  Bank Top Lane
+ns  -27    1    9  Whin Lane
+ns  -27   10   12  Crag Track
+ns  -27   12   14  Swang Gate
+ns  -27   19   20  Cross Road
+ns  -26  -16  -14  Thorn Gate
+ns  -26  -12  -11  Moss Drove
+ns  -26  -11   -9  Foss Lonnen
+ns  -26   -8   -1  Limekiln Lane
+ns  -26    2    3  Hollin Balk
+ns  -26    3    5  Pinfold Lane
+ns  -26    5    6  Seave Drove
+ns  -26    7   10  Mill Lane
+ns  -26   11   12  Keld Lonnen
+ns  -26   12   13  Kiln Road
+ns  -26   13   14  Pump Path
+ns  -26   14   16  Intake Road
+ns  -26   17   18  Stirk Lane
+ns  -25  -18  -17  Engine Lane
+ns  -25  -17  -16  Whin Lonnen
+ns  -25  -14  -13  Beacon Lane
+ns  -25  -13  -12  Riggs Lonnen
+ns  -25  -12  -10  Lang Loaning
+ns  -25   -8   -6  Ropery Gate
+ns  -25   -6   -5  Birk Green Lane
+ns  -25   -5   -4  Whin Trod
+ns  -25   -1    0  Nether Lane
+ns  -25    1    2  Nether Green Lane
+ns  -25    2    3  Nab Lane
+ns  -25    3    4  Swang Green Lane
+ns  -25    4    5  Dykes Road
+ns  -25    5    6  Ironstone Green Lane
+ns  -25    7    8  Waggonway Balk
+ns  -25    9   10  Skitter Lane
+ns  -25   12   13  Low Carr Road
+ns  -25   16   17  Dale End Green Lane
+ns  -25   17   19  Raven Lane
+ns  -24  -18  -16  Flatts Walk
+ns  -24  -11   -9  Rigg Lane
+ns  -24   -8   -7  Back Lane
+ns  -24   -6   -5  Leazes Loaning
+ns  -24   -5   -4  Pump Lonnen
+ns  -24   -4   -3  Wandales Walk
+ns  -24   -3   -1  Howe Lonnen
+ns  -24   -1    0  Quarry Green Lane
+ns  -24    0    1  Watch Lane
+ns  -24    1    2  Marl Trod
+ns  -24    2    4  Yowe Lane
+ns  -24    4    5  Holme Track
+ns  -24    6    7  Riggs Trod
+ns  -24    7    8  Reins Lane
+ns  -24    8    9  Laverock Track
+ns  -24   10   11  Gowk Lane
+ns  -24   15   19  Hagg Lane
+ns  -24   19   20  Flatts Drove
+ns  -23  -17  -16  Tannery Balk
+ns  -23  -16  -15  Sandy Lane
+ns  -23  -15  -14  Alum Trod
+ns  -23  -14  -13  Howe Loaning
+ns  -23  -13  -11  Alum Stile
+ns  -23  -11  -10  Raven Green Lane
+ns  -23   -7   -6  Bank Top Green Lane
+ns  -23   -6   -5  Stony Lonnen
+ns  -23   -4   -3  Rowan Stile
+ns  -23    0    2  Back Track
+ns  -23    2    3  Rowan Gate
+ns  -23    7    8  Bone Mill Walk
+ns  -23    9   10  Marl Lane
+ns  -23   10   11  Holme Green Lane
+ns  -23   11   13  Fell Lonnen
+ns  -23   15   16  Cross Path
+ns  -23   17   18  Rigg Track
+ns  -22  -18  -16  Old Pit Lane
+ns  -22  -16  -15  Nab Green Lane
+ns  -22  -15  -13  Tofts Lonnen
+ns  -22  -12  -10  Dale End Lonnen
+ns  -22   -8   -7  Smithy Loaning
+ns  -22   -7   -6  Riggs Track
+ns  -22   -6   -4  Bank Foot Road
+ns  -22   -4   -3  Holme Balk
+ns  -22   -1    0  Ling Loaning
+ns  -22    0    1  Green Track
+ns  -22    2    6  Wreck Lane
+ns  -22    7    9  Holme Road
+ns  -22    9   11  Chapel Drove
+ns  -22   11   13  Gowk Gate
+ns  -22   16   20  Crag Lane
+ns  -21  -18  -17  Carr Green Lane
+ns  -21  -15  -13  Low Carr Drove
+ns  -21  -12  -11  Hagg Lonnen
+ns  -21  -10   -9  Fell Loaning
+ns  -21   -7   -6  Hob Lonnen
+ns  -21   -6   -2  Far Lane
+ns  -21   -2   -1  Bank Foot Drove
+ns  -21   -1    4  Low Carr Lonnen
+ns  -21    4    5  Tofts Green Lane
+ns  -21    6    7  Whaup Track
+ns  -21    7   10  Ropery Lane
+ns  -21   12   13  Moor End Lonnen
+ns  -21   13   14  Dykes Lane
+ns  -21   14   15  Jet Drove
+ns  -21   15   16  Engine Stile
+ns  -21   16   18  Limekiln Loaning
+ns  -21   18   19  Hagg Track
+ns  -21   19   20  Keld Loaning
+ns  -19  -18  -14  Bank Foot Lane
+ns  -19  -11  -10  Kelp Drove
+ns  -19   -4   -3  Ling Lane
+ns  -19   -3   -2  Butts Trod
+ns  -19   -2   -1  Ling Road
+ns  -19   -1    0  Old Pit Lonnen
+ns  -19    2    3  Brock Road
+ns  -19    3    4  Haver Green Lane
+ns  -19    4    6  Hollin Lonnen
+ns  -19    6    7  Rush Drove
+ns  -19    7    8  Hollin Loaning
+ns  -19    8   10  Limekiln Green Lane
+ns  -19   17   18  Raven Lonnen
+ns  -19   18   20  Sandy Loaning
+ns  -18  -16  -14  Drift Loaning
+ns  -18  -11  -10  Butt Lane
+ns  -18   -8   -6  Drift Road
+ns  -18   -6   -5  Yowe Drove
+ns  -18   -5   -4  Nether Stile
+ns  -18   -4   -3  Ironstone Loaning
+ns  -18   -3   -2  Flatts Green Lane
+ns  -18   -2   -1  Marl Road
+ns  -18   -1    0  Riggs Stile
+ns  -18    0    1  Engine Drove
+ns  -18    1    2  High Gate
+ns  -18    2    3  Over Drove
+ns  -18    4    9  Skitter Gate
+ns  -18    9   11  Rowan Track
+ns  -18   11   14  Howe Gate
+ns  -17  -18  -16  Tod Gate
+ns  -17  -14  -13  Leazes Lane
+ns  -17  -13  -12  Butt Track
+ns  -17  -12  -10  Eller Lane
+ns  -17   -8   -6  Town End Lane
+ns  -17   -4   -3  Pinfold Road
+ns  -17   -3   -2  Limekiln Trod
+ns  -17    0    6  Low Carr Loaning
+ns  -17    8   11  Butts Lane
+ns  -17   11   12  Jet Stile
+ns  -17   12   17  Alum Lonnen
+ns  -17   17   18  Butts Green Lane
+ns  -17   18   20  Mill Lonnen
+ns  -16  -16  -11  Dale End Loaning
+ns  -16  -11  -10  Kirk Track
+ns  -16  -10   -9  Kelp Lane
+ns  -16   -7   -2  Jet Lane
+ns  -16   -1    0  Scar Lane
+ns  -16    0    2  Old Pit Track
+ns  -16    2    5  Hob Lane
+ns  -16    5    7  Kelp Lonnen
+ns  -16    7    8  Butts Lonnen
+ns  -16    8    9  Tofts Walk
+ns  -16   10   12  Skitter Loaning
+ns  -16   13   14  Bracken Lonnen
+ns  -16   14   18  Watch Lonnen
+ns  -15  -16  -15  Birk Drove
+ns  -15  -15  -14  Riggs Road
+ns  -15  -13  -12  Haver Track
+ns  -15  -12  -11  Peat Lonnen
+ns  -15  -11  -10  Sike Track
+ns  -15  -10   -9  Holme Loaning
+ns  -15   -8   -6  Haver Lane
+ns  -15   -4   -2  Howe Lane
+ns  -15    7    8  Crag Loaning
+ns  -15    9   10  Flatts Lane
+ns  -15   12   13  Bracken Lane
+ns  -15   17   18  Tannery Lane
+ns  -15   18   19  Mill Trod
+ns  -15   19   20  Keld Lane
+ns  -14  -18  -17  Tod Lane
+ns  -14  -16  -15  Butts Track
+ns  -14  -15  -12  Rigg Gate
+ns  -14  -12  -11  Seave Lonnen
+ns  -14  -10   -9  Town End Path
+ns  -14   -8   -7  Brickyard Green Lane
+ns  -14   -7   -6  Stripe Gate
+ns  -14   -6   -3  Kelp Track
+ns  -14   -3    2  Peat Lane
+ns  -14    2    3  Reins Drove
+ns  -14    6    8  Stirk Lonnen
+ns  -14    9   11  Chapel Loaning
+ns  -14   12   15  Gill Head Green Lane
+ns  -14   15   16  Foss Lane
+ns  -14   16   17  Marl Green Lane
+ns  -14   18   19  Rush Gate
+ns  -14   19   20  Ropery Track
+ns  -13  -18  -12  Cross Lane
+ns  -13  -11   -9  Nether Gate
+ns  -13   -8   -6  Moss Gate
+ns  -13   -3   -1  Orchard View
+ns  -13    0    1  Lilac Garth
+ns  -13    1    2  Hawthorn Walk
+ns  -13    2    3  Southfield Close
+ns  -13    4    6  Smithy Lonnen
+ns  -13    6    7  Nether Drove
+ns  -13    7    8  Leazes Gate
+ns  -13    8    9  Holme Walk
+ns  -13    9   10  Butt Lonnen
+ns  -13   11   15  Kiln Lane
+ns  -13   15   16  Stripe Track
+ns  -13   16   19  Riggs Lane
+ns  -13   19   20  Drift Balk
+ns  -12  -18  -17  Peat Track
+ns  -12  -14  -12  Jet Lonnen
+ns  -12  -12  -10  Gallows Lonnen
+ns  -12  -10   -9  Wandales Road
+ns  -12   -8   -7  Brickyard Gate
+ns  -12   -7   -5  Bracken Drove
+ns  -12   -5    0  Thicket Way
+ns  -12    0    1  Kildale Walk
+ns  -12    1    3  Eston Avenue
+ns  -12    4    6  Yowe Loaning
+ns  -12    8    9  Brock Gate
+ns  -12   10   11  Cold Keld Stile
+ns  -12   11   13  Stony Lane
+ns  -12   16   18  Hollin Gate
+ns  -11  -17  -15  Eller Road
+ns  -11  -15  -14  Gowk Stile
+ns  -11  -12   -9  Tup Loaning
+ns  -11   -7   -5  Tup Gate
+ns  -11   -5   -4  Pasture Path
+ns  -11   -4   -1  Danby Avenue
+ns  -11   -1    0  Warren Way
+ns  -11    0    2  Lawson Avenue
+ns  -11    7    8  Bigg Lane
+ns  -11    9   10  Moor End Trod
+ns  -11   10   11  Waggonway Drove
+ns  -11   11   13  Low Gate
+ns  -11   13   14  Sike Balk
+ns  -11   14   16  Bigg Drove
+ns  -11   16   17  Bone Mill Lane
+ns  -11   17   18  Ropery Lonnen
+ns  -11   18   20  Low Carr Gate
+ns  -10  -15  -13  Gill Head Gate
+ns  -10  -11   -9  Hagg Gate
+ns  -10   -8   -7  Tannery Loaning
+ns  -10   -7   -6  Gallows Walk
+ns  -10   -4   -2  Maple View
+ns  -10   -2   -1  Bilsdale Way
+ns  -10   -1    2  Bevan Close
+ns  -10    3    4  Blea Lane
+ns  -10    5    6  Lang Track
+ns  -10    6    7  Riggs Loaning
+ns  -10    7    8  Rigg Green Lane
+ns  -10    9   10  Stirk Gate
+ns  -10   10   11  Howe Balk
+ns  -10   11   12  Keld Track
+ns  -10   12   14  Nab Loaning
+ns  -10   14   15  Tannery Drove
+ns  -10   15   16  Quarry Gate
+ns  -10   16   17  Hollin Drove
+ns   -9  -18  -16  Skitter Lonnen
+ns   -9  -14  -13  Keir Hardie Crescent
+ns   -9  -12   -9  Lang Gate
+ns   -9   -8   -6  High Lane
+ns   -9   -6    0  Hazel Way
+ns   -9    0    2  Bevan Avenue
+ns   -9    2    3  Bransdale Cut
+ns   -9    5    6  Ings Lonnen
+ns   -9    6    7  Kirk Green Lane
+ns   -9    7    9  Ings Loaning
+ns   -9   14   16  Jet Road
+ns   -9   16   17  Kirk Stile
+ns   -9   17   19  Crag Gate
+ns   -7  -17  -15  Nab Lonnen
+ns   -7  -15  -14  Beck Drive
+ns   -7  -14  -13  Langrigg Way
+ns   -7  -13  -12  Hazel Garth
+ns   -7  -10   -9  Clover Crescent
+ns   -7   -8   -6  Unity Street
+ns   -7   -5   -4  Victoria Ghaut
+ns   -7   -4    0  Marske Terrace
+ns   -7    0    1  Willow Cut
+ns   -7    1    4  Danby Road
+ns   -7    4    5  Morrison Walk
+ns   -7    5    6  Wilkinson Drive
+ns   -7    6    7  Laverock Lane
+ns   -7    8   10  Butt Gate
+ns   -7   10   11  Reins Track
+ns   -7   11   12  Butts Loaning
+ns   -7   12   13  Nether Balk
+ns   -7   14   15  Keld Trod
+ns   -6  -15  -13  Langrigg Cut
+ns   -6  -10   -9  Siding Way
+ns   -6   -8   -6  Regent Terrace
+ns   -6   -6   -5  Finkle Street
+ns   -6   -5   -4  Unity Wynd
+ns   -6   -4   -2  Kirkgate
+ns   -6   -2   -1  Jet Steps
+ns   -6   -1    0  Victoria Row
+ns   -6    0    3  Spinney Avenue
+ns   -6    4    6  Beck Crescent
+ns   -6    6   11  Over Gate
+ns   -6   12   13  Cold Keld Green Lane
+ns   -6   13   15  Intake Lonnen
+ns   -6   15   16  Wreck Path
+ns   -6   16   17  Blea Lonnen
+ns   -6   19   20  Whin Road
+ns   -5  -18  -17  Flatts Path
+ns   -5  -17  -16  Eller Gate
+ns   -5  -15  -13  Broom Way
+ns   -5  -13  -12  Attlee Walk
+ns   -5  -12  -11  Cargo Fleet Lane
+ns   -5  -10   -9  Tar Works Lane
+ns   -5   -8   -6  Dorman Street
+ns   -5   -6   -2  Baxtergate
+ns   -5   -2    0  Garibaldi Terrace
+ns   -5    2    3  Willow Avenue
+ns   -5    5    6  Elmdale View
+ns   -5    6    7  Hollin Road
+ns   -5    7    9  Far Drove
+ns   -5   10   11  Stirk Loaning
+ns   -5   11   12  Keld Green Lane
+ns   -5   12   13  Bracken Loaning
+ns   -5   15   16  Wath Loaning
+ns   -5   16   18  Gowk Balk
+ns   -5   19   20  Sike Gate
+ns   -4  -18  -17  Carr Road
+ns   -4  -14  -13  Linden Avenue
+ns   -4  -11  -10  Rolling Mill Way
+ns   -4   -8   -6  Garibaldi Street
+ns   -4   -6   -5  Marske Chare
+ns   -4   -4   -2  Flowergate
+ns   -4   -2   -1  Albion Ghaut
+ns   -4    0    6  Kildale Way
+ns   -4    6    8  Kiln Loaning
+ns   -4    8    9  Kiln Track
+ns   -4   10   13  Ings Lane
+ns   -4   13   14  Gowk Track
+ns   -4   14   15  Town End Stile
+ns   -4   15   16  Pump Loaning
+ns   -4   17   18  Quarry Loaning
+ns   -4   19   20  Moor End Stile
+ns   -3  -17  -15  Lang Lane
+ns   -3  -15  -14  Eskdale Snicket
+ns   -3  -14  -12  Gorse Avenue
+ns   -3  -11   -9  Siding Street
+ns   -3   -8   -7  Britannia Passage
+ns   -3   -7   -6  Amber Terrace
+ns   -3   -6   -4  Skinnergate
+ns   -3   -4   -3  Lifeboat Chare
+ns   -3   -3   -2  Bondgate
+ns   -3   -2   -1  Station Ginnel
+ns   -3   -1    0  Pease Terrace
+ns   -3    0    3  Thicket Crescent
+ns   -3    3    4  Fryup Cut
+ns   -3    4    5  Hawthorn Drive
+ns   -3    6    7  Ling Trod
+ns   -3    7    8  Bracken Crescent
+ns   -3    8    9  Waggonway Lonnen
+ns   -3    9   10  Leazes Path
+ns   -3   11   12  Low Green Lane
+ns   -3   13   16  Kirk Road
+ns   -3   18   20  Intake Loaning
+ns   -2  -17  -15  Pump Lane
+ns   -2  -12  -10  Crane Road
+ns   -2   -8   -6  Pearl Terrace
+ns   -2   -6   -3  Silver Street
+ns   -2   -3   -1  Princess Row
+ns   -2   -1    0  Hope Ghaut
+ns   -2    0    6  Larch Road
+ns   -2    6    8  Oakdale View
+ns   -2    8    9  Wandales Lane
+ns   -2    9   10  Wreck Green Lane
+ns   -2   10   11  Crag Path
+ns   -2   11   12  Moss Lonnen
+ns   -2   12   15  High Green Lane
+ns   -2   18   20  Quarry Lonnen
+ns   -1  -17  -16  Moss Lane
+ns   -1  -16  -15  Brickyard Track
+ns   -1  -15  -14  Town End Lonnen
+ns   -1  -13  -12  Ings Gate
+ns   -1   -8   -7  Pearl Street
+ns   -1   -6   -4  Princess Place
+ns   -1   -4   -1  Gurney Passage
+ns   -1   -1    0  Marske Street
+ns   -1    0    1  Sycamore Road
+ns   -1    2    3  Westerdale Way
+ns   -1    3    4  Lawson Snicket
+ns   -1    6    7  Gorse Snicket
+ns   -1    8    9  Whaup Loaning
+ns   -1    9   10  Reins Lonnen
+ns   -1   11   13  Rowan Lonnen
+ns   -1   14   17  Garths Lonnen
+ns   -1   17   18  Laverock Walk
+ns    0  -18  -15  Chapel Lonnen
+ns    0  -14  -13  Marl Gate
+ns    0  -13  -12  Hollin Green Lane
+ns    0  -12   -9  Forge Street
+ns    0   -8   -5  King Street
+ns    0   -5   -3  Trafalgar Ginnel
+ns    0   -3   -2  Amber Terrace
+ns    0   -1    0  Lowther Street
+ns    0    0    1  Bracken Cut
+ns    0    2    6  Maple Way
+ns    0    6    7  Danby Close
+ns    0    7    8  Ironstone Balk
+ns    0    8   10  Kiln Lonnen
+ns    0   10   12  Wandales Loaning
+ns    0   12   13  Beacon Green Lane
+ns    0   13   14  Sike Lane
+ns    0   14   15  Yowe Green Lane
+ns    0   15   18  Sandy Gate
+ns    0   19   20  Stony Gate
+ns    1  -18  -17  Ling Gate
+ns    1  -17  -15  Raven Drove
+ns    1  -15  -14  Bone Mill Lonnen
+ns    1  -12   -9  Boiler Road
+ns    1   -8   -7  Unity Terrace
+ns    1   -7   -6  Zetland Steps
+ns    1   -6    0  Pearl Street
+ns    1    1    4  Lawson Garth
+ns    1    6    8  Howe Drive
+ns    1    8   12  Pinfold Gate
+ns    1   12   13  Back Green Lane
+ns    1   13   14  Birk Gate
+ns    1   15   16  Butt Loaning
+ns    1   19   20  Rigg Lonnen
+ns    2  -17  -16  Laverock Loaning
+ns    2  -15  -12  Leazes Lonnen
+ns    2  -11  -10  Slag Street
+ns    2   -8   -2  Regent Terrace
+ns    2   -2   -1  School Passage
+ns    2   -1    0  School Street
+ns    2    7    8  Clover Close
+ns    2    8   11  Swang Road
+ns    2   12   15  Limekiln Road
+ns    2   16   18  Chapel Lane
+ns    2   18   19  Seave Green Lane
+ns    2   19   20  Bank Top Loaning
+ns    3  -13  -12  Haver Road
+ns    3   -8   -7  Herring Street
+ns    3   -7   -5  Scaur Steps
+ns    3   -5    0  Bait Garth
+ns    3    0    1  Coppice Garth
+ns    3    1    2  Elmdale Path
+ns    3    2    4  Shinwell Road
+ns    3    5    6  Warren Walk
+ns    3    6    7  Lilac Road
+ns    3   10   13  Watch Road
+ns    3   13   14  Marl Track
+ns    3   14   16  Green Lonnen
+ns    5  -18   20  The Promenade
+ew  -18  -32  -23  Marl Loaning
+ew  -18  -23  -14  Gowk Loaning
+ew  -18  -14   -5  Swang Loaning
+ew  -18   -5    4  Low Carr Lane
+ew  -18    4    5  Wyke Lane
+ew  -17  -29  -28  Dale End Gate
+ew  -17  -25  -24  Howe Stile
+ew  -17  -24  -22  Peat Road
+ew  -17  -17  -16  Thorn Road
+ew  -17  -16  -15  Tofts Drove
+ew  -17  -15  -14  Seave Loaning
+ew  -17  -13  -12  Hob Loaning
+ew  -17   -9   -7  Hob Gate
+ew  -17   -7   -5  Cross Trod
+ew  -17   -5   -4  Blea Gate
+ew  -17   -4   -2  Alum Green Lane
+ew  -17   -2    0  Stripe Road
+ew  -17    2    4  Stony Loaning
+ew  -17    4    5  Lighthouse Row
+ew  -16  -32  -31  Old Pit Gate
+ew  -16  -28  -25  Thorn Loaning
+ew  -16  -24  -20  Tannery Gate
+ew  -16  -20  -19  Brock Trod
+ew  -16  -19  -18  Eller Loaning
+ew  -16  -18  -17  Alum Drove
+ew  -16  -17  -15  Yowe Gate
+ew  -16  -15  -14  Pump Balk
+ew  -16  -14  -13  Stripe Drove
+ew  -16  -11  -10  Ropery Drove
+ew  -16   -8   -7  Hob Road
+ew  -16   -1    2  Foss Gate
+ew  -16    3    4  Blea Road
+ew  -16    4    5  Anchor Garth
+ew  -15  -31  -29  Scar Road
+ew  -15  -29  -28  Wath Track
+ew  -15  -27  -26  Wreck Loaning
+ew  -15  -15  -11  Haver Loaning
+ew  -15   -9   -8  Bevan View
+ew  -15   -7   -5  Westerdale Drive
+ew  -15   -4   -2  Carr Close
+ew  -15   -2   -1  Marl Lonnen
+ew  -15    1    2  Brock Green Lane
+ew  -15    3    4  Fell Path
+ew  -15    4    5  Cliff Street
+ew  -14   -7   -5  Fern Way
+ew  -14   -5   -4  Rowan View
+ew  -14   -3   -2  Gorse Grove
+ew  -14   -1    0  Laverock Path
+ew  -14    0    2  Foss Road
+ew  -14    4    5  Mariners Row
+ew  -13  -31  -30  Hagg Road
+ew  -13  -30  -29  Low Carr Green Lane
+ew  -13  -29  -28  Bank Foot Gate
+ew  -13  -25  -24  Bigg Lonnen
+ew  -13  -24  -23  Blea Balk
+ew  -13  -21  -20  Whin Track
+ew  -13  -17  -16  Scar Lonnen
+ew  -13  -16  -15  Hagg Loaning
+ew  -13  -11  -10  Carr Lonnen
+ew  -13  -10   -9  Nab Road
+ew  -13   -8   -6  Maple Avenue
+ew  -13   -5   -3  Bevan Road
+ew  -13   -2   -1  Butt Green Lane
+ew  -13   -1    1  Pump Road
+ew  -13    2    4  Stirk Road
+ew  -13    4    5  Net Street
+ew  -12  -32  -31  Tofts Road
+ew  -12  -28  -25  Back Lonnen
+ew  -12  -23  -22  Hob Drove
+ew  -12  -22  -21  Engine Loaning
+ew  -12  -17  -16  Wreck Lonnen
+ew  -12  -15  -14  Far Green Lane
+ew  -12  -13  -12  Blea Track
+ew  -12   -9   -8  Rosedale Cut
+ew  -12   -8   -6  Pasture View
+ew  -12   -6   -2  Forge Road
+ew  -12   -2    0  Furnace Cut
+ew  -12    0    1  Wagon Road
+ew  -12    2    4  Wire Works Road
+ew  -12    4    5  Crab Lane
+ew  -11  -32  -29  Gill Head Road
+ew  -11  -29  -28  Dykes Green Lane
+ew  -11  -27  -26  Dykes Lonnen
+ew  -11  -26  -25  Gallows Track
+ew  -11  -25  -23  Town End Loaning
+ew  -11  -20  -18  Moss Green Lane
+ew  -11  -18  -13  Cold Keld Gate
+ew  -11  -13  -12  Tup Trod
+ew  -11  -12  -11  Garths Gate
+ew  -11  -11  -10  Intake Balk
+ew  -11   -9   -8  Lang Road
+ew  -11   -6   -2  Wagon Road
+ew  -11   -1    1  Gasworks Road
+ew  -11    2    4  Rolling Mill Lane
+ew  -11    4    5  Mariners Garth
+ew  -10  -26  -25  Flatts Gate
+ew  -10  -25  -24  Scar Green Lane
+ew  -10  -24  -20  Bone Mill Road
+ew  -10  -20  -17  Green Green Lane
+ew  -10  -17  -15  Intake Gate
+ew  -10  -14  -13  Kirk Gate
+ew  -10  -12  -10  Carr Gate
+ew  -10   -8   -7  Peat Gate
+ew  -10   -5   -4  Crane Lane
+ew  -10   -2   -1  Forge Lane
+ew  -10    0    2  Boiler Way
+ew  -10    4    5  Crab Garth
+ew   -8  -30  -24  Reins Gate
+ew   -7  -32  -30  High Lonnen
+ew   -7  -30  -29  Stripe Balk
+ew   -7  -29  -26  Bone Mill Gate
+ew   -7  -25  -24  Laverock Green Lane
+ew   -7  -24  -22  Birk Lonnen
+ew   -7  -22  -20  Chapel Green Lane
+ew   -7  -17  -15  Wreck Track
+ew   -7  -14  -12  Engine Lonnen
+ew   -7  -12  -11  Sike Trod
+ew   -7  -11  -10  Green Road
+ew   -7  -10   -9  Wath Drove
+ew   -7   -9   -8  Low Walk
+ew   -7   -8   -6  Milbank Street
+ew   -7   -6   -5  Cleveland Yard
+ew   -7   -5    0  Balaclava Terrace
+ew   -7    0    2  Bolckow Wynd
+ew   -7    2    5  Coble Row
+ew   -6  -32  -28  Smithy Gate
+ew   -6  -28  -27  Tup Drove
+ew   -6  -27  -25  Garths Road
+ew   -6  -22  -21  Low Loaning
+ew   -6  -20  -19  Gill Head Track
+ew   -6  -19  -16  Tannery Road
+ew   -6  -15  -14  Far Road
+ew   -6  -10   -8  Fryup Way
+ew   -6   -8   -6  Stephenson Street
+ew   -6   -6   -4  Stephenson Street
+ew   -6   -4   -2  Diamond Ghaut
+ew   -6   -2   -1  Jubilee Passage
+ew   -6   -1    2  Chapel Street
+ew   -6    2    5  Tide Row
+ew   -5  -30  -24  Tod Lonnen
+ew   -5  -24  -23  Low Stile
+ew   -5  -23  -22  Pinfold Lonnen
+ew   -5  -21  -20  Keld Gate
+ew   -5  -12   -8  Glaisdale Garth
+ew   -5   -8   -6  Bell Passage
+ew   -5    4    5  Wyke Row
+ew   -3  -32  -31  Whaup Green Lane
+ew   -3  -31  -30  Cross Stile
+ew   -3  -30  -29  Low Road
+ew   -3  -27  -22  Waggonway Road
+ew   -3  -21  -20  Sandy Road
+ew   -3  -19  -18  Mill Path
+ew   -3  -18  -15  Holme Gate
+ew   -3  -13  -11  Wilkinson Garth
+ew   -3  -10   -9  Captain Cook Snicket
+ew   -3   -9   -8  Wilkinson View
+ew   -3   -8   -7  Garibaldi Street
+ew   -3   -7   -6  Dundas Chare
+ew   -3   -6   -2  Market Place
+ew   -3   -2    0  Queen Wynd
+ew   -3    0    2  King Street
+ew   -3    2    3  Tarry Wynd
+ew   -3    3    5  Mariners Street
+ew   -2  -29  -27  Tup Lonnen
+ew   -2  -26  -24  Scar Drove
+ew   -2  -20  -17  Limekiln Gate
+ew   -2  -17  -16  Tod Track
+ew   -2  -16  -13  Haver Lonnen
+ew   -2  -13  -12  Howe Snicket
+ew   -2  -12  -10  Kildale View
+ew   -2  -10   -9  Coppice Path
+ew   -2   -8   -6  Inkerman Place
+ew   -2   -6   -3  Cattle Market
+ew   -2   -3   -2  Garnet Street
+ew   -2   -2   -1  Station Wynd
+ew   -2   -1    2  Dorman Street
+ew   -2    2    5  Capstan Lane
+ew   -1  -31  -25  Bone Mill Loaning
+ew   -1  -25  -24  Tup Green Lane
+ew   -1  -24  -23  Mill Loaning
+ew   -1  -22  -20  Beacon Lonnen
+ew   -1  -13  -12  Orchard Drive
+ew   -1  -11  -10  Meadow Snicket
+ew   -1  -10   -8  Larch Grove
+ew   -1   -8   -7  Backhouse Street
+ew   -1   -7   -4  Co-operative Wynd
+ew   -1   -4   -3  Milbank Street
+ew   -1   -3   -2  Pease Yard
+ew   -1   -2   -1  Milbank Terrace
+ew   -1   -1    0  Lowther Ginnel
+ew   -1    0    1  Ruby Terrace
+ew   -1    1    2  Unity Yard
+ew   -1    2    3  Lobster Street
+ew   -1    3    4  Ropery Passage
+ew   -1    4    5  Ropery Garth
+ew    0  -31  -30  Whin Loaning
+ew    0  -24  -22  Cross Gate
+ew    0  -20  -18  Wreck Gate
+ew    0  -18  -17  Laverock Stile
+ew    0  -17  -16  Chapel Gate
+ew    0  -16  -15  Ironstone Track
+ew    0  -14  -13  Keld Road
+ew    0  -13  -12  Elder Path
+ew    0  -11   -9  Briar Grove
+ew    0   -9   -8  Clover Cut
+ew    0   -8   -2  Princess Place
+ew    0   -2    2  Chapel Terrace
+ew    0    2    5  Gull Street
+ew    1  -30  -29  Skitter Road
+ew    1  -28  -25  Butts Gate
+ew    1  -25  -24  Fell Track
+ew    1  -22  -21  Laverock Lonnen
+ew    1  -18  -17  Reins Road
+ew    1  -14  -13  Bank Top Road
+ew    1  -12  -11  Spinney Walk
+ew    1  -10   -7  Elmdale Drive
+ew    1   -7   -6  Captain Cook Walk
+ew    1   -5   -4  Bevan Grove
+ew    1   -3    2  Carr Way
+ew    1    4    5  Nab End Street
+ew    2  -32  -31  Bank Foot Lonnen
+ew    2  -31  -30  Sandy Green Lane
+ew    2  -30  -29  Carr Loaning
+ew    2  -28  -25  Cross Lonnen
+ew    2  -25  -24  Seave Walk
+ew    2  -24  -23  Stony Road
+ew    2  -23  -22  Limekiln Track
+ew    2  -20  -19  Watch Track
+ew    2  -19  -18  Sandy Lonnen
+ew    2  -17  -16  Butts Drove
+ew    2  -16  -14  Bigg Gate
+ew    2  -12  -10  Commondale Garth
+ew    2   -9   -7  Pasture Avenue
+ew    2   -6   -5  Westerdale Avenue
+ew    2   -5   -4  Fryup Path
+ew    2   -4   -3  Elder Crescent
+ew    2    1    3  Wilkinson Close
+ew    2    3    4  Willow Walk
+ew    2    4    5  Pilot Yard
+ew    4  -32  -31  Cross Drove
+ew    4  -27  -26  Bank Foot Lane
+ew    4  -23  -22  Crag Lane
+ew    4  -20  -19  Whaup Loaning
+ew    4  -19  -18  Intake Drove
+ew    4  -18  -17  Lang Loaning
+ew    4  -13  -12  Far Gate
+ew    4   -8   -7  Larch Walk
+ew    4   -6   -3  Spinney Close
+ew    4   -3    0  Langrigg Snicket
+ew    4    0    3  Burnhope Grove
+ew    4    3    4  Kildale Snicket
+ew    4    4    5  Cliff Lane
+ew    5  -26  -25  Blea Lane
+ew    5  -22  -21  Garths Road
+ew    5  -21  -20  Nab Track
+ew    5  -18  -17  Riggs Loaning
+ew    5  -13   -8  Crag Gate
+ew    5   -8   -7  Rowan Garth
+ew    5   -7   -6  Morrison Path
+ew    5   -6   -5  Thicket View
+ew    5   -4   -3  Bondfield View
+ew    5   -3   -2  Kildale Cut
+ew    5   -1    2  Fairfield Drive
+ew    5    2    3  Bevan Path
+ew    5    3    4  Paddock Drive
+ew    5    4    5  Pilot Lane
+ew    6  -32  -30  Rowan Lane
+ew    6  -30  -29  Nether Track
+ew    6  -29  -25  Intake Gate
+ew    6  -24  -22  Moss Lane
+ew    6  -22  -21  Wreck Walk
+ew    6  -20  -19  Jet Gate
+ew    6  -19  -18  Laverock Drove
+ew    6  -18  -17  Thorn Trod
+ew    6  -17  -15  Tod Drove
+ew    6  -14  -13  Ings Lonnen
+ew    6  -11   -9  Garths Lane
+ew    6   -7   -5  Coppice Grove
+ew    6   -4   -3  Bransdale Grove
+ew    6   -2    1  Laburnum Garth
+ew    6    1    2  Hazel Cut
+ew    6    2    3  Howe Close
+ew    6    4    5  Tide Row
+ew    7  -31  -30  Dykes Drove
+ew    7  -30  -28  Brock Lane
+ew    7  -27  -25  Eller Lane
+ew    7  -25  -24  Leazes Balk
+ew    7  -24  -21  Flatts Lane
+ew    7  -16  -14  Thorn Green Lane
+ew    7  -14  -11  Dykes Lane
+ew    7  -10   -7  Hollin Track
+ew    7   -7   -4  Kelp Loaning
+ew    7   -4   -3  Old Pit Drove
+ew    7   -3    0  Pasture Way
+ew    7    1    3  Whinney Crescent
+ew    7    4    5  Wyke Row
+ew    8  -32  -30  Over Lane
+ew    8  -29  -28  Tannery Lane
+ew    8  -28  -27  Stony Track
+ew    8  -27  -26  Gill Head Lane
+ew    8  -25  -22  Scar Lane
+ew    8  -20  -19  Eller Gate
+ew    8  -18  -17  Tofts Track
+ew    8  -17  -13  Howe Lane
+ew    8  -13  -12  Ling Drove
+ew    8  -12  -11  Moor End Lane
+ew    8   -9   -8  Low Lane
+ew    8   -8   -7  Mill Drove
+ew    8   -7   -6  Hagg Stile
+ew    8   -3   -2  Bransdale Crescent
+ew    8   -2   -1  Carr Drove
+ew    8    1    2  Lawson Crescent
+ew    8    2    3  Gill Head Lane
+ew    8    4    5  Lifeboat Row
+ew    9  -32  -31  Scar Track
+ew    9  -31  -29  Thorn Lonnen
+ew    9  -28  -27  Over Green Lane
+ew    9  -26  -24  Gill Head Lane
+ew    9  -24  -23  Leazes Green Lane
+ew    9  -22  -21  Chapel Road
+ew    9  -21  -20  Kelp Green Lane
+ew    9  -19  -18  Quarry Lonnen
+ew    9  -17  -16  Tod Lane
+ew    9  -16  -15  Old Pit Stile
+ew    9  -15  -14  Wath Gate
+ew    9  -12  -11  Stripe Gate
+ew    9  -11  -10  Hob Stile
+ew    9  -10   -9  Engine Lonnen
+ew    9   -9   -8  Skitter Track
+ew    9   -7   -6  Kirk Lane
+ew    9   -6   -5  Rigg Drove
+ew    9   -4   -3  Howe Green Lane
+ew    9   -3    2  Nab Loaning
+ew    9    4    5  Sailmaker Lane
+ew   10  -27  -26  Limekiln Lane
+ew   10  -26  -25  Cross Green Lane
+ew   10  -25  -23  Watch Lane
+ew   10  -23  -21  Engine Green Lane
+ew   10  -21  -18  Butts Lane
+ew   10  -18  -17  Eller Path
+ew   10  -16  -15  Ling Road
+ew   10  -14  -13  Bigg Loaning
+ew   10  -13  -12  Pump Track
+ew   10  -12  -10  Bone Mill Gate
+ew   10   -8   -7  Gowk Loaning
+ew   10   -6   -3  Intake Lane
+ew   10   -3   -2  Gowk Path
+ew   10   -2    0  Marl Lane
+ew   10    0    1  Over Track
+ew   10    2    3  Kiln Drove
+ew   10    3    4  Intake Lonnen
+ew   10    4    5  Pilot Row
+ew   11  -32  -30  High Gate
+ew   11  -30  -29  Ings Green Lane
+ew   11  -29  -24  Tannery Lane
+ew   11  -24  -23  Bone Mill Green Lane
+ew   11  -23  -22  Ling Lane
+ew   11  -13  -12  Skitter Walk
+ew   11  -12  -10  Raven Gate
+ew   11   -7   -6  Rush Lane
+ew   11   -4   -3  Bigg Green Lane
+ew   11   -3   -1  Crag Lane
+ew   11   -1    0  Crag Green Lane
+ew   11    1    2  Peat Lane
+ew   11    3    4  Birk Track
+ew   11    4    5  Tide Street
+ew   12    4    5  Cliff Yard
+ew   13  -32  -30  Waggonway Lane
+ew   13  -27  -26  Blea Lane
+ew   13  -26  -25  Keld Drove
+ew   13  -23  -22  Laverock Trod
+ew   13  -22  -21  Sandy Track
+ew   13  -21  -20  Birk Lane
+ew   13  -18  -15  Gowk Walk
+ew   13  -15  -14  Rush Track
+ew   13  -14  -13  Brock Walk
+ew   13  -10   -9  Kelp Stile
+ew   13   -9   -7  Garths Lane
+ew   13   -7   -6  Jet Green Lane
+ew   13   -6   -5  Bigg Road
+ew   13   -5   -4  Engine Track
+ew   13   -4   -1  Over Lane
+ew   13   -1    0  Smithy Track
+ew   13    1    2  Tannery Green Lane
+ew   13    4    5  Coble Lane
+ew   14  -30  -29  Waggonway Loaning
+ew   14  -28  -27  Stripe Road
+ew   14  -27  -26  Garths Green Lane
+ew   14  -20  -19  Hagg Green Lane
+ew   14  -18  -17  Bone Mill Gate
+ew   14  -11  -10  Dale End Loaning
+ew   14   -9   -5  Howe Lane
+ew   14   -2    0  Cold Keld Loaning
+ew   14    0    1  Eller Drove
+ew   14    1    2  Bank Foot Gate
+ew   14    3    4  Waggonway Track
+ew   14    4    5  Scaur Garth
+ew   15  -30  -29  Bank Top Track
+ew   15  -29  -28  Laverock Balk
+ew   15  -26  -23  Wandales Lane
+ew   15  -21  -20  Tup Lane
+ew   15  -17  -16  Brock Lane
+ew   15  -15  -13  Wandales Lonnen
+ew   15  -11  -10  Low Drove
+ew   15   -9   -8  Wandales Lonnen
+ew   15   -7   -6  Old Pit Lane
+ew   15   -6   -5  Nab Drove
+ew   15   -5   -2  Eller Lane
+ew   15   -2   -1  Cold Keld Trod
+ew   15   -1    0  Whin Lane
+ew   15    2    3  Mill Green Lane
+ew   15    4    5  Gull Garth
+ew   16  -31  -30  Chapel Loaning
+ew   16  -28  -25  Moss Road
+ew   16  -25  -24  Thorn Drove
+ew   16  -24  -22  Seave Lane
+ew   16  -22  -21  Flatts Track
+ew   16  -13  -12  High Drove
+ew   16  -12  -11  Stirk Trod
+ew   16  -11   -9  Moss Lane
+ew   16   -6   -5  Pump Lonnen
+ew   16   -4   -3  High Lane
+ew   16   -3   -1  Drift Green Lane
+ew   16   -1    4  Nether Lane
+ew   16    4    5  Coble Yard
+ew   17  -32  -29  Waggonway Road
+ew   17  -29  -28  Pinfold Drove
+ew   17  -25  -24  Low Lane
+ew   17  -24  -23  Town End Drove
+ew   17  -23  -21  Birk Gate
+ew   17  -20  -19  Bank Foot Lane
+ew   17  -18  -17  Blea Gate
+ew   17  -17  -16  Limekiln Drove
+ew   17  -16  -15  Beacon Lonnen
+ew   17  -14  -13  Whaup Lane
+ew   17  -12  -11  Quarry Loaning
+ew   17  -11  -10  Kirk Drove
+ew   17  -10   -5  Chapel Lonnen
+ew   17   -5   -4  Tannery Track
+ew   17    2    3  Watch Lane
+ew   17    3    4  Dale End Track
+ew   17    4    5  Net Garth
+ew   18  -28  -25  Quarry Lane
+ew   18  -24  -23  Cross Lane
+ew   18  -23  -22  Kelp Trod
+ew   18  -22  -20  Riggs Gate
+ew   18  -20  -18  Stripe Stile
+ew   18  -18  -16  Scar Gate
+ew   18  -16  -14  Haver Trod
+ew   18  -14  -11  Beacon Lane
+ew   18   -5   -3  Nether Lane
+ew   18   -2   -1  Butt Drove
+ew   18   -1    0  Alum Gate
+ew   18    0    1  Skitter Drove
+ew   18    1    2  Stripe Gate
+ew   18    4    5  Ropery Row
+ew   19  -32  -31  Moor End Walk
+ew   19  -31  -29  Swang Lane
+ew   19  -29  -28  Howe Drove
+ew   19  -28  -24  Bank Foot Lane
+ew   19  -11  -10  Wath Lane
+ew   19  -10   -9  Stripe Green Lane
+ew   19   -8   -7  Riggs Lane
+ew   19   -7   -5  Foss Drove
+ew   19   -5   -3  Intake Lane
+ew   19    0    2  Smithy Lane
+ew   19    4    5  Capstan Row
+ew   20  -32  -23  Carr Lane
+ew   20  -23  -14  Stirk Loaning
+ew   20  -14   -5  Foss Lane
+ew   20   -5    4  Engine Lane
+ew   20    4    5  Ropery Yard
+# ---- kept by hand: lines below survive a re-run of tools/townplan.py ----
+ew   -3    0    5  Back Staithe Street
+ns    2   -8   -2  Alma Terrace
+ew   -7   -5    0  Beck View
+ew    2    0    4  Whinney Garth
+ew   -3   -6   -2  Horsemarket

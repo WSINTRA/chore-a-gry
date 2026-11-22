@@ -1,0 +1,17 @@
+# The 12 Circular: stood at the High Street stop until the green minibus comes along its route and pulls up
+time 9
+tp -500 -550 0
+wait 2
+photo -486 3.2 -553 -503 1.4 -563.5
+speed 3
+until bus_dist > 0 60
+until bus_dist < 26 200
+speed 1
+until bus_wait > 1 15
+shot the-bus-at-the-high-street-stop
+state at-the-stop
+expect bus_dist < 40
+wait 8
+shot pulling-away
+photo off
+expect fps > 20

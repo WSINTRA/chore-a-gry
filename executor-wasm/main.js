@@ -277,7 +277,7 @@ document.addEventListener('pointerlockchange', () => {
 const el = {
   hud: $('hud'), heat: $('heat'), cash: $('cash'), weapon: $('weapon'), hp: $('hp').firstElementChild, ar: $('ar').firstElementChild,
   br: $('br'), spd: $('spd'), carhp: $('carhp').firstElementChild, prompt: $('prompt'), toast: $('toast'), big: $('big'), vig: $('vig'),
-  district: $('district'), cross: $('cross'), map: $('map'),
+  district: $('district'), street: $('street'), cross: $('cross'), map: $('map'),
   rep: $('rep').firstElementChild, repBar: $('rep').lastElementChild.firstElementChild,
   job: $('job'), jobTitle: $('job').querySelector('h3'), jobText: $('jobtext'), jobSub: $('jobsub'), jobTimer: $('jobtimer'), jobCond: $('jobcond'),
   jobCondLabel: $('jobcond').firstElementChild, jobCondBar: $('jobcond').lastElementChild.firstElementChild, jobLoad: $('jobload'), jobDist: $('jobdist'),
@@ -389,16 +389,34 @@ function drawMap(x, z, heading, blips) {
   g.fillStyle = '#1c9bb8'; g.fillRect(262, z - span, 8000, 2 * span)
   // blocks: the gaps between them are the roads, lanes narrower than streets
   const N = 2 * MAP_R + 1
-  if (cellInfo.s.length === N * N) {
+  if (cellInfo.s.length >= N * N) {
     const reach = Math.min(MAP_R, Math.ceil(span / 80) + 1)
+    // the second half of the string says which roads the plan has left out (2) or made a
+    // track or a path (1), for each block's west and north sides
+    const sides = cellInfo.s.length === 2 * N * N
+    const paths = []
     for (let dj = -reach; dj <= reach; dj++) for (let di = -reach; di <= reach; di++) {
-      const ch = cellInfo.s[(dj + MAP_R) * N + di + MAP_R]
+      const k = (dj + MAP_R) * N + di + MAP_R
+      const ch = cellInfo.s[k]
       const col = CELL_COLORS[ch]
       if (!col) continue
       const cx = -200 + 80 * (cellInfo.ci + di), cz = -200 + 80 * (cellInfo.cj + dj)
       const h = COUNTRY.includes(ch) ? 36.5 : 32
       g.fillStyle = col; g.fillRect(cx - h, cz - h, 2 * h, 2 * h)
+      if (!sides) continue
+      const code = cellInfo.s.charCodeAt(N * N + k) - 48, w = code % 3, n = (code / 3) | 0
+      // no road: the land runs across the gap (and over the corner where neither is there)
+      if (w) g.fillRect(cx - 48.5, cz - h, 48.5 - h + 0.5, 2 * h)
+      if (n) g.fillRect(cx - h, cz - 48.5, 2 * h, 48.5 - h + 0.5)
+      if (w && n) g.fillRect(cx - 48.5, cz - 48.5, 48.5 - h + 0.5, 48.5 - h + 0.5)
+      if (w === 1) paths.push([cx - 40, cz - 40, cx - 40, cz + 40])
+      if (n === 1) paths.push([cx - 40, cz - 40, cx + 40, cz - 40])
     }
+    // tracks and paths: a thin pale dashed line
+    g.strokeStyle = 'rgba(244,238,220,.8)'; g.lineWidth = Math.max(1.6, 1.2 / S); g.setLineDash([7, 5])
+    g.beginPath()
+    for (const q of paths) { g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]) }
+    g.stroke(); g.setLineDash([])
   }
   // main roads of the plan, a shade lighter
   g.strokeStyle = '#6d6a62'; g.lineWidth = 9
@@ -533,6 +551,7 @@ window.hw = {
       el.prompt.innerHTML = '<kbd>F</kbd>' + f[10]
     }
     setText(el.district, 'district', f[11])
+    if (el.street) setText(el.street, 'street', f[16] || '')
     px = +f[12]
     const blips = f[15] ? f[15].split(';').filter(Boolean).map((b) => { const q = b.split(','); return [q[0], +q[1], +q[2]] }) : []
     drawMap(px, +f[13], +f[14], blips)

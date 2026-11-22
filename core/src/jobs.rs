@@ -55,9 +55,17 @@ pub enum JobKind {
     /// Somebody has chored the gry: the player's own cob has been had away, trap and all. Find
     /// him in a search area and drive him home to the green without frightening him.
     Gry,
+    /// Market day: a pitch on Skelby Market Place to be manned, selling against the clock and
+    /// fetching more stock from the van between sales. On foot.
+    Stall,
+    /// Match day: a fare (the Lift job) who has to be at the football ground for kick-off.
+    Match,
+    /// The horse fair: a cob and trap to be driven from the field where the cobs are turned
+    /// out to the Fair Field and shown to a dealer, with his nerves intact (the Gry job's trap).
+    Fair,
 }
 
-pub const KINDS: [JobKind; 9] = [JobKind::Chippy, JobKind::Scrap, JobKind::Lift, JobKind::Hay, JobKind::Tarmac, JobKind::Boot, JobKind::Moor, JobKind::Fetch, JobKind::Gry];
+pub const KINDS: [JobKind; 12] = [JobKind::Chippy, JobKind::Scrap, JobKind::Lift, JobKind::Hay, JobKind::Tarmac, JobKind::Boot, JobKind::Moor, JobKind::Fetch, JobKind::Gry, JobKind::Stall, JobKind::Match, JobKind::Fair];
 
 /// Where the cob is brought home to: the kerb beside the wagon.
 pub const GRY_HOME: (f32, f32) = (-73.2, -46.0);
@@ -74,6 +82,9 @@ impl JobKind {
             JobKind::Moor => "moor",
             JobKind::Fetch => "fetch",
             JobKind::Gry => "gry",
+            JobKind::Stall => "stall",
+            JobKind::Match => "match",
+            JobKind::Fair => "fair",
         }
     }
     pub fn from_key(s: &str) -> Option<JobKind> {
@@ -90,12 +101,15 @@ impl JobKind {
             JobKind::Moor => "Over the tops",
             JobKind::Fetch => "Chore it back",
             JobKind::Gry => "Someone's chored the gry",
+            JobKind::Stall => "Market day",
+            JobKind::Match => "Match day",
+            JobKind::Fair => "To the fair",
         }
     }
     pub fn min_tier(self) -> usize {
         match self {
-            JobKind::Chippy | JobKind::Scrap | JobKind::Lift | JobKind::Hay | JobKind::Gry => 0,
-            JobKind::Tarmac | JobKind::Boot => 1,
+            JobKind::Chippy | JobKind::Scrap | JobKind::Lift | JobKind::Hay | JobKind::Gry | JobKind::Stall | JobKind::Match => 0,
+            JobKind::Tarmac | JobKind::Boot | JobKind::Fair => 1,
             JobKind::Moor | JobKind::Fetch => 2,
         }
     }
@@ -338,6 +352,7 @@ impl Job {
     pub fn estimate(&self) -> i64 {
         match self.kind {
             JobKind::Chippy => self.stages[0].targets.len() as i64 * (self.pay + self.pay / 2),
+            JobKind::Stall => self.stages.iter().map(|s| s.targets.iter().filter(|t| t.act == Act::Drop).count()).sum::<usize>() as i64 * (self.pay + self.pay / 2),
             JobKind::Scrap => self.stages.iter().map(|s| s.targets.iter().filter(|t| t.act == Act::Item).count()).sum::<usize>() as i64 * self.pay,
             JobKind::Boot => (self.stake as f32 * self.margin()) as i64,
             JobKind::Moor => self.pay + 30,
@@ -531,9 +546,14 @@ fn pull_up(l: &plan::Landmark, seed: u32) -> (f32, f32) {
         return (164.0, cz + t);
     }
     if district(l.ci, l.cj) == District::Country {
-        return (cx + t, cz + 37.6);
+        return match road_side(l.ci, l.cj, 1) {
+            0 => (cx + t, cz - 37.6),
+            1 => (cx + t, cz + 37.6),
+            2 => (cx - 37.6, cz + t),
+            _ => (cx + 37.6, cz + t),
+        };
     }
-    match l.rot {
+    match road_side(l.ci, l.cj, [0, 1, 2, 3][l.rot as usize]) {
         0 => (cx + t, cz - 36.0),
         1 => (cx + t, cz + 36.0),
         2 => (cx - 36.0, cz + t),
@@ -620,7 +640,7 @@ fn edge_spot(ci: i32, cj: i32, salt: u32, off: f32) -> (f32, f32) {
     let t = ((h >> 8) % 37) as f32 - 18.0;
     let (cx, cz) = block_center(ci, cj);
     // the seafront column has the promenade to its east, so keep to the other three sides there
-    match if ci >= 4 { h % 3 } else { h % 4 } {
+    match road_side(ci, cj, if ci >= 4 { h % 3 } else { h % 4 } as usize) {
         0 => (cx + t, cz - off),
         1 => (cx + t, cz + off),
         2 => (cx - off, cz + t),
@@ -772,7 +792,7 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
             let farm = find_cell(o, 1, 30, seed, &is_farm).or_else(|| find_cell(o, 1, 30, seed, &countryside))?;
             let (cx, cz) = block_center(farm.0, farm.1);
             // the gateway of the field (see `town::country`); bales wait on the verge beside it
-            let side = hash(farm.0, farm.1, 53) % 4;
+            let side = crate::town::gate_side(farm.0, farm.1);
             let (ux, uz, vx, vz) = match side {
                 0 => (0.0, -1.0, 1.0, 0.0),
                 1 => (0.0, 1.0, 1.0, 0.0),
@@ -852,28 +872,35 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
             j.rep = 6;
         }
         JobKind::Moor => {
-            let start = find_cell(o, 1, 40, seed, &rugged)?;
-            let mut n = start;
-            let mut pts = vec![n];
-            let mut prev = (0, 0);
-            for leg in 0..4 {
-                let mut best: Option<(f32, (i32, i32), (i32, i32))> = None;
-                for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                    let m = (n.0 + d.0 * 2, n.1 + d.1 * 2);
-                    if d == (-prev.0, -prev.1) || m.0 > 3 || pts.contains(&m) {
+            // a way over the tops along the lanes that are there: from a junction on the rough
+            // ground, eight stretches of lane without doubling back, a gate every second
+            // junction (so a gate may be round a corner from the last)
+            let cell = find_cell(o, 1, 40, seed, &|i, k| rugged(i, k) && through_node(i, k))?;
+            let start = nearest_road_node(road_x(cell.0), road_z(cell.1), 2);
+            let mut walk = vec![start];
+            for step in 0..8 {
+                let n = *walk.last().unwrap();
+                let (nb, k) = neighbors(n.0, n.1);
+                let mut best: Option<(f32, (i32, i32))> = None;
+                for m in &nb[..k] {
+                    if m.0 > 3 || walk.contains(m) {
                         continue;
                     }
                     let (x, z) = node_pos(m.0, m.1);
-                    // prefer the rough ground, and a corner over a second straight
-                    let s = ruggedness(x, z) + (hash(m.0 + leg, m.1, seed) % 100) as f32 / 300.0 - if d == prev { 0.3 } else { 0.0 };
+                    // prefer the rough ground, and a lane that leads on to one that does
+                    let s = ruggedness(x, z) + (hash(m.0 + step, m.1, seed) % 100) as f32 / 300.0 + if neighbors(m.0, m.1).1 >= 2 { 0.5 } else { 0.0 };
                     if best.map_or(true, |b| s > b.0) {
-                        best = Some((s, m, d));
+                        best = Some((s, *m));
                     }
                 }
-                let (_, m, d) = best?;
-                prev = d;
-                n = m;
-                pts.push(n);
+                match best {
+                    Some((_, m)) => walk.push(m),
+                    None => break,
+                }
+            }
+            let pts: Vec<(i32, i32)> = walk.iter().step_by(2).copied().collect();
+            if pts.len() < 3 {
+                return None;
             }
             let p0 = node_pos(pts[0].0, pts[0].1);
             j.place = place_name(start);
@@ -912,6 +939,81 @@ pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> O
             j.cond_min = 25.0;
             j.cond_from = 1;
             j.pay = ((55.0 + j.dist / 9.0) * bonus) as i64;
+            j.rep = 8;
+        }
+        JobKind::Stall => {
+            // a pitch on the market place: get behind it, then sell, fetching another box from
+            // the van between sales, until the stock or the clock runs out
+            let l = plan::plan().find(plan::Kind::Market)?;
+            let (cx, cz) = l.pos();
+            let at = |x: f32, z: f32| match l.rot {
+                0 => (cx + x, cz + z),
+                1 => (cx - x, cz - z),
+                2 => (cx + z, cz - x),
+                _ => (cx - z, cz + x),
+            };
+            // (the gap in the middle row beside the market cross: `town::places::market`)
+            let (sx, sz) = at(5.5, -11.5);
+            let (bx, bz) = at(5.5, -10.2);
+            let (fx, fz) = at(5.5, -14.0);
+            let (vx, vz) = at(24.6, -9.0);
+            j.prop_facing(PropKind::Stall, sx, sz, fx, fz);
+            j.place = l.name.clone();
+            j.dist = manhattan(origin, (bx, bz));
+            j.stages.push(Stage::new(format!("{} has a pitch for you on {}: get behind the stall", j.giver, j.place), vec![Target::at(bx, bz, 1.6, Mode::Foot)]));
+            let sales = 3 + tier.min(2);
+            for k in 0..sales {
+                let mut st = Stage::new(if k == 0 { "Sell: stand to the stall while they make their minds up".to_string() } else { format!("Sell: sale {} of {}", k + 1, sales) }, vec![Target::at(bx, bz, 1.6, Mode::Foot).dwell(3.0).act(Act::Drop)]);
+                if k == 0 {
+                    st.timer = Some(22.0 + 17.0 * sales as f32);
+                }
+                j.stages.push(st);
+                if k + 1 < sales {
+                    j.stages.push(Stage::new("Another box of stock from the van", vec![Target::at(vx, vz, 2.4, Mode::Foot).dwell(0.6)]));
+                }
+            }
+            j.pay = (8.0 * bonus) as i64;
+            j.rep = 5;
+        }
+        JobKind::Match => {
+            // the Lift job, for the football ground, against the kick-off
+            let l = plan::plan().find(plan::Kind::Football)?;
+            let (x, z) = pull_up(l, seed);
+            j.place = l.name.clone();
+            j.dist = manhattan(origin, (x, z));
+            j.stages.push(Stage::new(format!("Pull up in a motor for {}: he has a ticket for the match", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
+            let mut st = Stage::new(format!("Get {} to {} for kick-off, and mind the bumps", j.giver, j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.0)]);
+            st.timer = Some(30.0 + j.dist / 8.0);
+            j.stages.push(st);
+            j.cond = Some(100.0);
+            j.cond_label = "Patience";
+            j.cond_rate = 3.0;
+            j.cond_from = 1;
+            j.heat_drain = 7.0;
+            j.rider = Some(Rider { x: origin.0, z: origin.1, heading: 0.0, phase: 0.0, speed: 0.0, look: [2, 3, 2, 3, 0, 8][(hash(seed as i32, 9, 31) % 6) as usize], state: RiderState::Wait, t: 0.0 });
+            j.pay = ((20.0 + j.dist / 10.0) * bonus) as i64;
+            j.rep = 6;
+        }
+        JobKind::Fair => {
+            // the Gry job's trap, the other way about: fetched from where the cobs are turned
+            // out and driven to the fair to be shown
+            let fair = plan::plan().find(plan::Kind::Fair)?;
+            let from = plan::plan().landmarks.iter().filter(|l| l.kind == plan::Kind::Horses).min_by_key(|l| (l.ci - fair.ci).abs() + (l.cj - fair.cj).abs())?;
+            let (x, z) = pull_up(from, seed);
+            let (fx, fz) = pull_up(fair, seed + 1);
+            j.fetch = (CarKind::Trap, 0);
+            j.place = fair.name.clone();
+            j.giver = NAMES[(hash(o.0, o.1, 89 + seed) % 12) as usize].to_string();
+            j.dist = manhattan(origin, (x, z)) + manhattan((x, z), (fx, fz));
+            j.stages.push(Stage::new(format!("{} has a cob to sell: he is in the trap at {}", j.giver, from.name), vec![Target::at(x, z, 0.0, Mode::Enter)]));
+            j.stages.push(Stage::new(format!("Drive him to {} and show him off: steady, a dealer will not buy a cob in a lather", j.place), vec![Target::at(fx, fz, 10.0, Mode::Drive).dwell(1.5)]));
+            j.cond = Some(100.0);
+            j.cond_label = "Cob's nerves";
+            j.cond_rate = 3.0;
+            j.cond_min = 20.0;
+            j.cond_from = 1;
+            j.heat_drain = 4.0;
+            j.pay = ((45.0 + j.dist / 14.0) * bonus) as i64;
             j.rep = 8;
         }
         JobKind::Gry => {
@@ -955,12 +1057,12 @@ fn board_kinds(cell: (i32, i32), done: u32) -> [JobKind; 3] {
         use plan::Kind as K;
         return match l.kind {
             K::PostOffice => [Lift, Fetch, Boot],
-            K::Pub => [Lift, Fetch, Tarmac],
-            K::Market => [Boot, Chippy, Scrap],
+            K::Pub => [Match, Fetch, Tarmac],
+            K::Market => [Stall, Boot, Chippy],
             K::Shops => [Chippy, Lift, Scrap],
             K::Scrapyard => [Scrap, Tarmac, Fetch],
-            K::BusStation => [Lift, Fetch, Chippy],
-            K::Fair => [Hay, Scrap, Moor],
+            K::BusStation => [Lift, Match, Chippy],
+            K::Fair => [Hay, Fair, Moor],
             _ => [Chippy, Lift, Boot],
         };
     }
@@ -1234,10 +1336,10 @@ impl Sim {
         let c = job.cond.unwrap_or(100.0).clamp(0.0, 100.0) / 100.0;
         let mut notes: Vec<String> = vec![];
         let mut pay = match job.kind {
-            JobKind::Chippy => job.pay,
+            JobKind::Chippy | JobKind::Stall => job.pay,
             JobKind::Scrap => job.items as i64 * job.pay,
             JobKind::Tarmac => (job.pay as f32 * c) as i64,
-            JobKind::Lift => {
+            JobKind::Lift | JobKind::Match => {
                 let tip = if c >= 0.9 { job.pay / 4 } else { 0 };
                 if tip > 0 {
                     notes.push(format!("\u{a3}{} tip for a smooth ride", tip));
@@ -1250,9 +1352,22 @@ impl Sim {
                 notes.push(format!("{:.1}s in hand", left));
                 job.pay + (left * 3.0) as i64
             }
-            JobKind::Fetch | JobKind::Gry => (job.pay as f32 * c) as i64,
+            JobKind::Fetch | JobKind::Gry | JobKind::Fair => (job.pay as f32 * c) as i64,
             JobKind::Hay => job.pay,
         };
+        if job.kind == JobKind::Fair {
+            // the dealer takes the cob and the trap: he is stood down beside where he pulled up
+            if let Some(id) = job.car {
+                if self.player.car == Some(id) {
+                    let (x, z) = self.cars.iter().find(|c| c.id == id).map_or((self.player.x, self.player.z), |c| (c.x, c.z));
+                    self.player.car = None;
+                    self.player.board = None;
+                    self.player.x = x;
+                    self.player.z = z;
+                }
+                self.cars.retain(|c| c.id != id);
+            }
+        }
         if job.kind == JobKind::Gry {
             // the trap is put away and the cob goes back on his tether (animals.rs)
             if let Some(id) = job.car {
@@ -1328,7 +1443,8 @@ impl Sim {
                 return Tick::Fail(match job.kind {
                     JobKind::Chippy => "The suppers went cold",
                     JobKind::Tarmac => "The load went off in the van",
-                    JobKind::Boot => "The market had packed up",
+                    JobKind::Boot | JobKind::Stall => "The market had packed up",
+                    JobKind::Match => "They had kicked off without him",
                     _ => "Too slow",
                 }
                 .into());
@@ -1368,7 +1484,8 @@ impl Sim {
                 }
                 if *c <= job.cond_min {
                     return Tick::Fail(match job.kind {
-                        JobKind::Lift => format!("{} got out and walked", job.giver),
+                        JobKind::Lift | JobKind::Match => format!("{} got out and walked", job.giver),
+                        JobKind::Fair => "No dealer will look at a cob in that state".into(),
                         JobKind::Tarmac => "Half the load is on the road".into(),
                         JobKind::Boot => "The stock is smashed to bits".into(),
                         _ => "You have wrecked it".into(),
@@ -1400,7 +1517,7 @@ impl Sim {
         let clean = job.stages[job.stage].clean;
         let mut hit = None;
         // a lift: the stage is not done until whoever it is has walked over and got in
-        let pickup_stage = job.kind == JobKind::Lift && job.stage == 0;
+        let pickup_stage = matches!(job.kind, JobKind::Lift | JobKind::Match) && job.stage == 0;
         let aboard = job.rider.as_ref().map_or(true, |r| r.state == RiderState::Seated);
         let mut pulled_up = false;
         for (ti, t) in job.stages[job.stage].targets.iter().enumerate() {
@@ -1457,7 +1574,9 @@ impl Sim {
                         self.cars[c].job = true;
                     }
                 }
-                (JobKind::Lift, 0) => self.toast(format!("{} IS IN", job.giver.to_uppercase())),
+                (JobKind::Lift | JobKind::Match, 0) => self.toast(format!("{} IS IN", job.giver.to_uppercase())),
+                (JobKind::Fair, 0) => self.toast("WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
+                (JobKind::Stall, 0) => self.toast("YOUR PITCH. STAND TO IT AND THEY WILL COME"),
                 (JobKind::Fetch, 0) => self.toast("GOT IT. NOW TAKE IT HOME"),
                 (JobKind::Gry, 0) => self.toast("THERE'S THE LAD. WALK ON: W TROTS, SPACE HOLDS HIM TO A WALK"),
                 _ => {}
@@ -1622,7 +1741,12 @@ impl Sim {
                 self.player.cash += job.pay + tip;
                 job.earned += job.pay + tip;
                 job.items += 1;
-                self.toast(if tip > 0 { format!("STILL HOT  +\u{a3}{} AND \u{a3}{} TIP", job.pay, tip) } else { format!("SUPPER DELIVERED  +\u{a3}{}", job.pay) });
+                self.toast(match (job.kind, tip > 0) {
+                    (JobKind::Stall, true) => format!("SOLD  +\u{a3}{} AND \u{a3}{} OVER THE ODDS", job.pay, tip),
+                    (JobKind::Stall, false) => format!("SOLD  +\u{a3}{}", job.pay),
+                    (_, true) => format!("STILL HOT  +\u{a3}{} AND \u{a3}{} TIP", job.pay, tip),
+                    _ => format!("SUPPER DELIVERED  +\u{a3}{}", job.pay),
+                });
                 self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
             }
             Act::Bale => {
@@ -1658,7 +1782,7 @@ impl Sim {
             self.props.push(Prop { id, kind: jp.kind, color: jp.color, x: jp.x, y: ground_y(jp.x, jp.z), z: jp.z, yaw: jp.yaw, ..Default::default() });
             job.props[k].id = id;
         }
-        if matches!(job.kind, JobKind::Fetch | JobKind::Gry) && job.car.is_none() {
+        if matches!(job.kind, JobKind::Fetch | JobKind::Gry | JobKind::Fair) && job.car.is_none() {
             let t = &job.stages[0].targets[0];
             let (x, z) = (t.x, t.z);
             if (x - px).hypot(z - pz) < 250.0 && self.world.cells.contains_key(&cell_of(x, z)) {
@@ -1851,6 +1975,9 @@ impl Sim {
                     JobKind::Moor => format!("The vet's parcel over {} against the clock", j.place),
                     JobKind::Fetch => format!("{}'s {} was chored and dumped round {}", j.giver, car_word(j.fetch.0), j.place),
                     JobKind::Gry => format!("The cob's gone off his tether, trap and all. Seen round {} \u{b7} {}", j.place, km),
+                    JobKind::Stall => format!("A pitch on {} for the day: {} sales against the clock, on foot", j.place, j.stages.len() / 2),
+                    JobKind::Match => format!("{} has to be at {} for kick-off \u{b7} {}", j.giver, j.place, km),
+                    JobKind::Fair => format!("{} wants a cob driven to {} and shown \u{b7} {}", j.giver, j.place, km),
                 };
                 let pay = if j.kind == JobKind::Boot { format!("{} \u{2192} {}", money(j.stake), money(j.estimate())) } else { format!("~{}", money(j.estimate())) };
                 let lock = if o.locked { format!("For a {}", TIERS[j.kind.min_tier()].0.to_lowercase()) } else { String::new() };
@@ -2244,6 +2371,43 @@ mod tests {
     }
 
     #[test]
+    fn the_jobs_at_places_are_at_their_places() {
+        use plan::Kind as K;
+        let p = plan::plan();
+        let (market, ground, fair) = (p.find(K::Market).unwrap(), p.find(K::Football).unwrap(), p.find(K::Fair).unwrap());
+        // market day: every target is on the market place, on foot, and each sale pays
+        let j = build_job(JobKind::Stall, 1, CAMP_BOARD, 0).unwrap();
+        assert_eq!(j.place, market.name);
+        for t in j.stages.iter().flat_map(|s| s.targets.iter()) {
+            assert!((t.x - market.pos().0).abs() < 32.0 && (t.z - market.pos().1).abs() < 32.0 && t.mode == Mode::Foot);
+        }
+        assert_eq!(j.stages.iter().filter(|s| s.targets[0].act == Act::Drop).count(), 3);
+        assert!(j.estimate() >= 30 && j.stages[1].timer.is_some());
+        // match day: the fare is for the ground, on a clock that a steady drive beats
+        let j = build_job(JobKind::Match, 2, (-600.0, -150.0), 0).unwrap();
+        let t = &j.stages[1].targets[0];
+        assert_eq!(j.place, ground.name);
+        assert!((t.x - ground.pos().0).abs() < 40.0 && (t.z - ground.pos().1).abs() < 40.0);
+        assert!(j.stages[1].timer.unwrap() > j.dist / 11.0 + 15.0, "{} s for {} m", j.stages[1].timer.unwrap(), j.dist);
+        assert!(j.rider.is_some());
+        // the fair: a trap from where the cobs are turned out to the Fair Field
+        let j = build_job(JobKind::Fair, 1, CAMP_BOARD, 1).unwrap();
+        let (a, b) = (&j.stages[0].targets[0], &j.stages[1].targets[0]);
+        assert_eq!((j.fetch.0, a.mode, b.mode), (CarKind::Trap, Mode::Enter, Mode::Drive));
+        assert!((b.x - fair.pos().0).abs() < 40.0 && (b.z - fair.pos().1).abs() < 40.0, "{} {}", b.x, b.z);
+        assert!(p.landmarks.iter().any(|l| l.kind == K::Horses && (a.x - l.pos().0).abs() < 40.0 && (a.z - l.pos().1).abs() < 40.0));
+        // and they are offered where they belong
+        assert_eq!(board_kinds((market.ci, market.cj), 0)[0], JobKind::Stall);
+        assert_eq!(board_kinds((fair.ci, fair.cj), 0)[1], JobKind::Fair);
+        assert!(p.landmarks.iter().filter(|l| l.kind == K::Pub).all(|l| board_kinds((l.ci, l.cj), 0)[0] == JobKind::Match));
+        // the player's own cob stays on his tether while somebody else's is driven to the fair
+        let mut s = Sim::new(31);
+        s.jobs.rep = 100;
+        assert!(s.job_start(JobKind::Fair, 1, None));
+        assert!(!s.gry_chored());
+    }
+
+    #[test]
     fn every_kind_builds_from_home_and_from_far_away() {
         for origin in [CAMP_BOARD, (-70.0, 14.0), (-600.0, 300.0), (100.0, 900.0), (-1500.0, -200.0)] {
             for kind in KINDS {
@@ -2512,11 +2676,11 @@ mod tests {
 
     #[test]
     fn the_other_kinds_play_through() {
-        for (kind, seed) in [(JobKind::Lift, 1u32), (JobKind::Hay, 1), (JobKind::Tarmac, 1), (JobKind::Boot, 1), (JobKind::Moor, 1), (JobKind::Fetch, 1), (JobKind::Gry, 1)] {
+        for (kind, seed) in [(JobKind::Lift, 1u32), (JobKind::Hay, 1), (JobKind::Tarmac, 1), (JobKind::Boot, 1), (JobKind::Moor, 1), (JobKind::Fetch, 1), (JobKind::Gry, 1), (JobKind::Stall, 1), (JobKind::Match, 1), (JobKind::Fair, 1)] {
             let mut s = Sim::new(30 + seed);
             s.jobs.rep = 100;
             s.player.cash = 500;
-            if !kind.needs_van() && !matches!(kind, JobKind::Fetch | JobKind::Gry) {
+            if !kind.needs_van() && !matches!(kind, JobKind::Fetch | JobKind::Gry | JobKind::Stall | JobKind::Fair) {
                 seat(&mut s, CarKind::Sedan);
             }
             assert!(s.job_start(kind, seed, None), "{:?} did not start", kind);

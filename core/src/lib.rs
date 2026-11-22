@@ -5,6 +5,8 @@
 pub mod animals;
 pub mod app;
 mod beasts;
+pub mod bus;
+pub mod crowd;
 pub mod gfx;
 pub mod jobs;
 pub mod js;
