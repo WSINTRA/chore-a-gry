@@ -105,7 +105,7 @@ Header lines:
 | `place <alias> "<name>" [fallback "<name>"]` | a named place, found at run time exactly as `place <name>` finds it (any part of the name). Never coordinates. A place the map lacks needs a fallback and is listed in the status table |
 | `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it |
 | `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
-| `cast <id> at <mark> [face <target>] [pose stand\|sit\|lean] [gesture <g>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face`: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle. Gestures: `none pockets fold point mug reach wave explain search`. `on`: Ladjo only, sat on a scene vehicle |
+| `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (below) it is the face they pull. `pose`, `gesture`, `hand`: see "Performance" below. `on`: Ladjo only, sat on a scene vehicle |
 | `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap` |
 | `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
 | `done <effects>` | when the last stage is done |
@@ -142,11 +142,12 @@ point.
 Dialogue:
 
     dialogue <id>
-      say <key> <speaker> "<text>" [note "<delivery>"] [if <flag>] [then <effects>]
+      say <key> <speaker> "<text>" [note "<delivery>"] [face <expression>] [gesture <g>] [if <flag>] [then <effects>]
       choose <key>
         option <key> "<label>" [then <effects>]
 
-`<key>` names the take (`<scene>.<key>`): letters, digits, `-`, `_`, unique in the scene. Romanes
+`face` and `gesture` on a line are what the speaker does from that line on (the expression
+stays until another changes it; a held gesture stays, a nod or a shrug plays once). `<key>` names the take (`<scene>.<key>`): letters, digits, `-`, `_`, unique in the scene. Romanes
 is marked `{id}` (`{gry}s` for a plural); the subtitle shows it highlighted, with its meaning
 until the player knows it; the line marks the word *heard*. Picking an option sets the flag
 `<dialogue>.<option>` and runs its effects; later lines can be shown only on one branch with
@@ -160,9 +161,12 @@ Cut scenes are timelines. Every line starts with its time in seconds:
       0.8  line n1
       6    shot 4 close on abraham angle 20 lens 85 push 0.5
       6.2  move ladjo to stand [walk|stroll|run]
-      7    face ladjo abraham
-      7    pose abraham sit
+      7    face ladjo abraham               # turn to face someone or something
+      7    face abraham warm                # an expression (see Performance)
+      7    pose abraham sit-bale
       7    gesture abraham explain
+      7    hand abraham mug left            # a hand pose: left, right or (no word) both
+      7    look ladjo ahead                 # whom they look at: a cast member, mark or vehicle, ahead, or auto
       8    sound creak
       8    music <cue>|stop
       9    fade out 1.5    /    fade in 1.5
@@ -178,6 +182,28 @@ far off as the framing needs), `angle <deg>` round the subject from in front of 
 180 behind), `height <m>` above the ground, `from <mark>` (the camera stands on a mark and looks
 at the subject), and one move over the shot: `push <m>`, `pull <m>`, `pan <deg>`, `rise <m>`.
 `line <key>` shows a line of any dialogue of the scene and plays its take.
+
+### Performance
+
+Everybody in a scene, Ladjo included, acts on their own without being told: their head and eyes
+turn to whoever is speaking (the speaker to whom he speaks to, Ladjo to the last to speak), within
+what a neck allows and easing there, the eyes leading and the lids following them; they blink;
+stood still they breathe and shift their weight; the speaker's jaw and lips move, with the
+loudness of the take as it plays (measured on the page) or, with no recording, to the rhythm of
+the line's syllables. A scene says the rest:
+
+| Word | Values | Where |
+| --- | --- | --- |
+| expression | `neutral wary warm amused angry afraid grief` (blended over a third of a second) | `cast ... face <e>`, `say ... face <e>`, timeline `face <cast> <e>` |
+| gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins`; played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
+| hand pose | `auto` (what the gesture or what he holds wants) `relaxed fist point open reins mug pockets` | `cast ... hand <h>`, timeline `hand <cast> <h> [left\|right]` |
+| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
+| look | a cast member, mark or vehicle; `ahead` (looks nowhere in particular); `auto` (back to the speaker) | timeline `look <cast> <at>` |
+
+Ladjo's gestures, hands and poses apply only while the scene has control of him (cut scenes,
+conversations); his face and his look apply whenever he is in a scene. A cast member cannot be
+called by the name of an expression. All of this is drawn near the camera only: beyond 25 m the
+face rests and the fingers hold still (`core/src/face.rs`, `core/src/gesture.rs`).
 
 Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <word>`,
 `standing <who> <+n>`, `item <name> <+n>`, `unlock <what>`, `cash <+n>`, `rep <+n>`,
@@ -231,9 +257,11 @@ A short example (beat 3's offer, abridged):
 - **Stages** on the jobs machinery: a place to reach is a job (`JobKind::Story`, made by
   `Sim::job_story`) with the jobs' own marker, panel, map ring and failure handling; a `job`
   stage is one of the game's jobs as it is.
-- **People on marks**: the scene's characters are townspeople models placed on their marks,
-  walking to new marks, facing, sitting, with gestures (`render.rs`, `gesture_hands`); the
-  simulation leaves them alone (`Human::actor`).
+- **People on marks**: the scene's characters are their own models (or townspeople models)
+  placed on their marks, walking to new marks, facing, sitting, with gestures; the simulation
+  leaves them alone (`Human::actor`).
+- **Performance**: look, blink, breath, expressions, speech, gestures and hand poses
+  (`Director::perform` decides, `face.rs` and `gesture.rs` draw, `render.rs` hooks them in).
 - **Cut scenes**: the camera (position, target, field of view from the lens: both clients follow
   `Cam::fov`), moves, poses, gestures, subtitles, sounds, music, fades, titles and letterbox,
   played in the world itself. Space skips (everything still to happen happens at once).
@@ -247,7 +275,8 @@ A short example (beat 3's offer, abridged):
   under it, and the subtitle stays up as long as the take); otherwise subtitles only. Music cues
   play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
 
-Not yet: performance beyond gestures (faces, lip movement, turning heads to a speaker), the
+Not yet: lip shapes from the sounds of a take (the mouth follows its loudness only), props in
+hands (the mug, the cigarette and the reins are hand poses round nothing), the
 narrator's voice over the title screen, a fight, stealth, props for scenes beyond the few loose
 things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
 cutting a conversation's camera between more than two people, lines that play while walking.
@@ -259,7 +288,9 @@ Commands (`story ...` in a scenario or `do`): `start <scene>` (jump to it), `res
 story), `stop`, `flag <f> [0]`, `learn <word>`, `skip` (finish the stage, or play out a cut),
 `seek <secs>` (the cut scene from its start to that time, held there), `play` (let it run on),
 `next` (the next line), `choose <n>`, `goto` (to what the stage wants), `mount <vehicle>` (onto a
-scene vehicle), `book on|off` (the wordbook in the game), `linedur <take> <secs>`.
+scene vehicle), `book on|off` (the wordbook in the game), `linedur <take> <secs>`. Outside a scene
+the game command `act` makes anybody perform for a close-up (`harness/README.md`; scenario
+`faces`).
 
 Snapshot fields: `story_scene story_stage story_stage_id story_n` (stages done in this scene)
 `story_mode` (`none play job approach talk narrate choose cut`) `story_cut story_shot story_line
@@ -273,9 +304,10 @@ story_text story_flags story_known story_words story_done story_control story_er
   saves); `story/data.rs` the files read; `story/check.rs` step (a); `story/gen.rs` steps (c) and
   (d); `story/places.rs` places by name; `story/director.rs` the runtime.
 - Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, commands, snapshot, HUD
-  words, the save), `sim.rs` (`Human::actor`, `Human::gesture`, `Cam::fov`), `jobs.rs`
-  (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (gestures), `js.rs` and
-  `executor-wasm/main.js` (`hw.story`, `hw.voice`, `hw.music`, the overlay, the wordbook),
+  words, the save, the take's loudness), `sim.rs` (`Human::actor`, `Human::gesture`,
+  `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
+  (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
+  `executor-wasm/main.js` (`hw.story`, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
   `game/src/lib.rs` and `webgpu/src/lib.rs` (the field of view).
 - `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build
   machine.

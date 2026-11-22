@@ -875,7 +875,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
             Some((y, pt)) => {
                 // a look far over the shoulder is given up rather than held at the limit
                 let k = 1.0 - smooth(y.abs(), 2.0, 2.6);
-                ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.6).clamp(-0.4, 0.3) * k)
+                ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.45).clamp(-0.3, 0.25) * k)
             }
             None => {
                 let (yaw, pitch) = p.look;

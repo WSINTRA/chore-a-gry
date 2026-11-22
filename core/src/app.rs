@@ -51,6 +51,8 @@ pub struct App {
     pub fps: f32,
     /// STORY HOOK: the story director (core/src/story/).
     pub story: crate::story::Director,
+    /// Figures the harness is making act (`act ...`).
+    pub puppets: crate::gesture::Puppets,
 }
 
 #[derive(Clone, Copy)]
@@ -471,6 +473,8 @@ impl App {
                 }
             }
             // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/README.md)
+            // the face, gestures and hands of a figure, for close-ups (`gesture::Puppets`)
+            "act" => self.puppets.command(s, line),
             "story" => {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 crate::story::command(&mut self.story, s, &args);
@@ -641,7 +645,7 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story, puppets: Default::default() }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -755,6 +759,7 @@ impl App {
                 self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
             }
         }
+        self.puppets.update(&mut self.sim, dt);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
             self.story.voice_level = js::voice_level();

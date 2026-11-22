@@ -31,13 +31,13 @@ const N: usize = 8;
 fn shape(expr: u8) -> [f32; N] {
     match expr {
         // wary: brows a little down, eyes narrowed, mouth shut tight
-        1 => [0.0, 0.45, 0.45, 0.55, 0.0, 0.7, 0.15, 0.0],
+        1 => [0.0, 0.55, 0.30, 0.60, 0.0, 0.7, 0.15, 0.0],
         // warm: a small smile that reaches the eyes
         2 => [0.25, 0.0, 0.10, 0.45, 0.55, 0.0, 0.0, 0.0],
         // amused: a broad one, mouth a little open
         3 => [0.45, 0.0, 0.15, 0.85, 1.0, 0.0, 0.0, 0.16],
         // angry: a hard frown, lids down on the eyes, mouth pressed and turned down
-        4 => [0.0, 1.0, 0.35, 0.6, 0.0, 0.8, 0.6, 0.0],
+        4 => [0.0, 1.0, 0.12, 0.75, 0.0, 0.9, 0.6, 0.0],
         // afraid: brows up and drawn together at the middle, eyes wide, mouth open
         5 => [0.9, -0.6, -0.9, 0.0, 0.0, 0.3, 0.45, 0.42],
         // grief: inner brows up, lids heavy, mouth down
@@ -197,13 +197,13 @@ impl Rig {
             scene.node(self.lidu[k]).set_rotation(rot_x(up));
             scene.node(self.lidd[k]).set_rotation(rot_x(-lo));
             let frown = c[BROW_IN];
-            let b = v3(-s * 0.0022 * frown.abs(), 0.0075 * c[BROW_UP] - 0.0035 * frown.max(0.0) + 0.002 * (-frown).max(0.0), 0.0);
-            scene.node(self.brow[k]).set_position(self.brow0[k] + b).set_rotation(rot_z(s * 0.24 * frown));
+            let b = v3(-s * 0.0032 * frown.abs(), 0.0105 * c[BROW_UP] - 0.0060 * frown.max(0.0) + 0.0030 * (-frown).max(0.0), 0.0);
+            scene.node(self.brow[k]).set_position(self.brow0[k] + b).set_rotation(rot_z(s * 0.36 * frown));
             // a corner of the mouth goes half way with the jaw, so the mouth opens as a mouth
             // and not as a hinge; a smile takes it up and out, speech spreads or purses it
             let drop = half * self.from_jaw[k] - self.from_jaw[k];
-            let out = 0.0055 * c[SMILE] - 0.0035 * c[TIGHT] + 0.0030 * self.wide * self.open.min(0.6) / 0.6;
-            let m = v3(s * out, 0.0050 * c[SMILE] - 0.0045 * c[DOWN], -0.0030 * c[SMILE] - 0.002 * out.max(0.0) / 0.0055);
+            let out = 0.0060 * c[SMILE] - 0.0035 * c[TIGHT] + 0.0030 * self.wide * self.open.min(0.6) / 0.6;
+            let m = v3(s * out, 0.0065 * c[SMILE] - 0.0055 * c[DOWN], -0.0030 * c[SMILE] - 0.002 * out.max(0.0) / 0.0060);
             scene.node(self.lip[k]).set_position(self.lip0[k] + drop + m).set_rotation(half * rot_z(s * (0.22 * c[SMILE] - 0.2 * c[DOWN])));
         }
         scene.node(self.jaw).set_rotation(rot_x(jaw));

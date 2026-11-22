@@ -331,6 +331,195 @@ pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wr
     }
 }
 
+// ------------------------------------------------------------------ the harness's `act` command
+
+/// Somebody the harness is making act (`act ...`, harness/README.md): the face, gestures and
+/// hands of any figure, for close-ups without a story scene.
+#[derive(Clone, Debug, Default)]
+pub struct Puppet {
+    /// Whom: 0 the player, otherwise a `Human::id`.
+    pub id: u32,
+    pub perf: Perform,
+    /// What they look at: `player`, `cam`, `ped` (the newest of the others), `left`, `right`,
+    /// `up`, `down`, `ahead`; empty for whatever the game does.
+    pub look: String,
+    /// A line being spoken (text, seconds into it, seconds it takes), or a held mouth opening.
+    pub say: Option<(String, f32, f32)>,
+    pub open: Option<f32>,
+    /// A camera on them: degrees round from in front (90 their left), metres off, and the
+    /// height above their feet it looks at and from.
+    pub cam: Option<(f32, f32, f32)>,
+}
+
+/// Everybody the harness has made act.
+#[derive(Clone, Debug, Default)]
+pub struct Puppets {
+    pub list: Vec<Puppet>,
+}
+
+fn index<const N: usize>(names: &[&str; N], w: &str) -> Option<u8> {
+    names.iter().position(|n| *n == w).map(|i| i as u8)
+}
+
+impl Puppets {
+    /// `act <who> <what> ...`: `who` is `player`, `ped` (the townsperson nearest the player),
+    /// `all` (every puppet so far) or `off` (let everybody go). `what`: `face <expression>`,
+    /// `gesture <g>` (played again from its start), `hand <pose> [left|right]`, `pose <pose>`,
+    /// `look <player|cam|ped|left|right|up|down|ahead|off>`, `say "<text>" [secs]`,
+    /// `open <0..1>` (the mouth held open), `shut` (stop talking), `cam <deg> <dist> [height]`
+    /// (a camera on them, 0 in front, 90 their left; `cam off`).
+    pub fn command(&mut self, sim: &mut crate::sim::Sim, line: &str) {
+        let words: Vec<String> = {
+            // words, and "a quoted string" as one
+            let mut out = vec![];
+            let mut cur = String::new();
+            let mut quoted = false;
+            for ch in line.chars() {
+                match ch {
+                    '"' => {
+                        if quoted {
+                            out.push(std::mem::take(&mut cur));
+                        }
+                        quoted = !quoted;
+                    }
+                    c if c.is_whitespace() && !quoted => {
+                        if !cur.is_empty() {
+                            out.push(std::mem::take(&mut cur));
+                        }
+                    }
+                    c => cur.push(c),
+                }
+            }
+            if !cur.is_empty() {
+                out.push(cur);
+            }
+            out
+        };
+        let w = |i: usize| words.get(i).map_or("", |s| s.as_str());
+        let ids: Vec<u32> = match w(1) {
+            "off" => {
+                for p in self.list.drain(..) {
+                    if p.id == 0 {
+                        sim.player.perf = Perform::default();
+                    } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == p.id) {
+                        h.perf = Perform::default();
+                        h.actor = false;
+                        h.pose = 0;
+                    }
+                }
+                return;
+            }
+            "player" => vec![0],
+            "all" => self.list.iter().map(|p| p.id).collect(),
+            "ped" => {
+                let (x, z) = (sim.player.x, sim.player.z);
+                sim.humans.iter().filter(|h| !h.dead).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))).map(|h| h.id).into_iter().collect()
+            }
+            _ => vec![],
+        };
+        for id in ids {
+            if !self.list.iter().any(|p| p.id == id) {
+                self.list.push(Puppet { id, ..Default::default() });
+            }
+            let p = self.list.iter_mut().find(|p| p.id == id).unwrap();
+            match w(2) {
+                "face" => p.perf.face = index(&crate::face::EXPRESSIONS, w(3)).unwrap_or(0),
+                "gesture" => {
+                    p.perf.gesture = index(&GESTURES, w(3)).unwrap_or(0);
+                    p.perf.gesture_t = 0.0;
+                }
+                "hand" => {
+                    let pose = index(&HANDS, w(3)).unwrap_or(0);
+                    for k in 0..2 {
+                        if w(4).is_empty() || (w(4) == "left") == (k == 0) {
+                            p.perf.hands[k] = pose;
+                        }
+                    }
+                }
+                "pose" => p.perf.pose = index(&POSES, w(3)).unwrap_or(0),
+                "look" => p.look = if w(3) == "off" { String::new() } else { w(3).to_string() },
+                "say" => {
+                    let secs = w(4).parse().unwrap_or_else(|_| crate::story::director::line_secs(w(3)));
+                    p.say = Some((w(3).to_string(), 0.0, secs));
+                    p.open = None;
+                }
+                "open" => p.open = w(3).parse().ok(),
+                "cam" => {
+                    p.cam = (w(3) != "off").then(|| (w(3).parse().unwrap_or(0.0), w(4).parse().unwrap_or(0.8), w(5).parse().unwrap_or(1.62)));
+                }
+                "shut" => {
+                    p.say = None;
+                    p.open = None;
+                }
+                _ => {}
+            }
+            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
+                // the game leaves them where they are
+                h.actor = true;
+                h.speed = 0.0;
+                h.pose = p.perf.pose;
+                h.gesture = p.perf.gesture;
+            }
+        }
+    }
+
+    /// Every frame: the clocks, the mouths, where they look.
+    pub fn update(&mut self, sim: &mut crate::sim::Sim, dt: f32) {
+        let newest = self.list.iter().rev().find(|p| p.id != 0).map(|p| p.id);
+        let eyes = |sim: &crate::sim::Sim, id: u32| -> Option<[f32; 3]> {
+            if id == 0 {
+                return Some([sim.player.x, sim.player.y + 1.66, sim.player.z]);
+            }
+            let h = sim.humans.iter().find(|h| h.id == id)?;
+            let up = seat(h.pose).map_or(1.62, |s| s.0 + 0.74);
+            Some([h.x, h.y + up, h.z])
+        };
+        let mut out = vec![];
+        for p in &mut self.list {
+            p.perf.gesture_t += dt;
+            let (talk, wide) = match (&mut p.say, p.open) {
+                (_, Some(o)) => (o, 0.0),
+                (Some((text, t, dur)), _) => {
+                    *t += dt;
+                    crate::face::rhythm(text, *t, *dur)
+                }
+                _ => (0.0, 0.0),
+            };
+            p.perf.talk = talk;
+            p.perf.wide = wide;
+            let Some(me) = eyes(sim, p.id) else { continue };
+            let heading = if p.id == 0 { sim.player.heading } else { sim.humans.iter().find(|h| h.id == p.id).map_or(0.0, |h| h.heading) };
+            let ahead = |yaw: f32, pitch: f32| Some([me[0] + (heading + yaw).sin() * 3.0, me[1] + pitch * 3.0, me[2] + (heading + yaw).cos() * 3.0]);
+            p.perf.look = match p.look.as_str() {
+                "player" => eyes(sim, 0),
+                "ped" => newest.filter(|n| *n != p.id).and_then(|n| eyes(sim, n)),
+                "cam" => Some([sim.cam.pos.x, sim.cam.pos.y, sim.cam.pos.z]),
+                "left" => ahead(0.9, 0.0),
+                "right" => ahead(-0.9, 0.0),
+                "up" => ahead(0.0, 0.5),
+                "down" => ahead(0.0, -0.6),
+                "ahead" => ahead(0.0, 0.0),
+                _ => None,
+            };
+            out.push((p.id, p.perf));
+            if let Some((deg, dist, up)) = p.cam {
+                let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y, h.z)) };
+                let a = heading + deg.to_radians();
+                sim.cam.target = crate::meshgen::v3(x, y + up, z);
+                sim.cam.pos = crate::meshgen::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
+            }
+        }
+        for (id, perf) in out {
+            if id == 0 {
+                sim.player.perf = perf;
+            } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
+                h.perf = perf;
+                h.speed = 0.0;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
