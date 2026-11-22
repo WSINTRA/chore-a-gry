@@ -430,6 +430,8 @@ pub struct Human {
     pub actor: bool,
     /// STORY HOOK: what their hands are doing, an index into `story::data::GESTURES` (0 none).
     pub gesture: u8,
+    /// STORY HOOK: how a story scene has them act: look, face, speech, hands (`gesture.rs`).
+    pub perf: crate::gesture::Perform,
 }
 
 pub struct Weapon {
@@ -477,6 +479,8 @@ pub struct Player {
     pub step_t: f32,
     /// Getting into or out of a vehicle.
     pub board: Option<Board>,
+    /// STORY HOOK: Ladjo's acting in a story scene: look, face, speech, hands (`gesture.rs`).
+    pub perf: crate::gesture::Perform,
 }
 
 #[derive(Default)]
@@ -696,6 +700,7 @@ impl Sim {
                 rag: None,
                 step_t: 0.0,
                 board: None,
+                perf: Default::default(),
             },
             cars: vec![],
             humans: vec![],

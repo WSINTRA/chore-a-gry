@@ -7,6 +7,8 @@ pub mod app;
 mod beasts;
 pub mod bus;
 pub mod crowd;
+pub mod face;
+pub mod gesture;
 pub mod gfx;
 pub mod jobs;
 pub mod js;

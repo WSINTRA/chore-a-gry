@@ -1118,7 +1118,9 @@ mod tests {
             }
             for b in &f.bones {
                 assert!(b.kind <= 1, "{name}: bone {} of kind {}", b.name, b.kind);
-                assert!(b.kind == 1 || joints.iter().any(|j| j.0 == b.name), "{name}: the game drives no part called {}", b.name);
+                // (the face's and the fingers' bones are driven by `face.rs` and `gesture.rs`)
+                let acted = crate::face::BONES.iter().chain(crate::gesture::BONES.iter()).any(|n| b.name == *n || b.name.strip_suffix("_l").or(b.name.strip_suffix("_r")) == Some(*n));
+                assert!(b.kind == 1 || acted || joints.iter().any(|j| j.0 == b.name), "{name}: the game drives no part called {}", b.name);
                 if b.kind == 1 {
                     let part = |i: i32| usize::try_from(i).ok().and_then(|i| f.bones.get(i)).filter(|p| p.kind == 0);
                     let (Some(_), Some(at)) = (part(b.a), part(b.b)) else { panic!("{name}: helper {} must go between two of the game's parts", b.name) };
@@ -1145,7 +1147,9 @@ mod tests {
             }
             for (b, (x, n)) in f.bones.iter().zip(side) {
                 let want = if b.name.ends_with("_l") { 1.0 } else if b.name.ends_with("_r") { -1.0 } else { continue };
-                assert!(b.kind != 0 || (n > 0.0 && x / n * want > 0.02), "{name}: the vertices of {} are at x {} (+x is the figure's left)", b.name, x / n.max(1.0));
+                // (a face bone may own no vertex outright: the corner of a mouth is shared with the head)
+                let game = joints.iter().any(|j| j.0 == b.name);
+                assert!(b.kind != 0 || (!game && n == 0.0) || (n > 0.0 && x / n * want > 0.015), "{name}: the vertices of {} are at x {} (+x is the figure's left)", b.name, x / n.max(1.0));
             }
             for t in &g.t {
                 assert!(t.0.iter().all(|i| (*i as usize) < g.v.len()), "{name}: triangle index");

@@ -578,6 +578,7 @@ window.hw = {
   // the story (core/src/story): what it shows, recorded takes, music
   story: (s) => { try { drawStory(JSON.parse(s)) } catch (e) { console.error('story json', e, s) } },
   voice: (take) => media.voice(take),
+  voiceLevel: () => media.level(),
   music: (file) => media.music(file),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
 }
@@ -642,8 +643,33 @@ const media = {
     a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) test.cmds.push(`story linedur ${take} ${a.duration.toFixed(2)}`) })
     if (this.track) this.track.volume = 0.18
     a.addEventListener('ended', () => { if (this.track) this.track.volume = 0.5 })
+    // the speaker's mouth follows how loud the take is (hw.voiceLevel, read every frame)
+    try {
+      this.ctx = this.ctx || new AudioContext()
+      const src = this.ctx.createMediaElementSource(a)
+      this.an = this.ctx.createAnalyser()
+      this.an.fftSize = 512
+      src.connect(this.an)
+      this.an.connect(this.ctx.destination)
+      this.buf = new Float32Array(this.an.fftSize)
+    } catch (e) { this.an = null }
     a.play().catch(() => {})
     this.cur = a
+  },
+  // 0..1, or -1 when no take is playing: the level of the last few hundredths of a second,
+  // rising fast and falling a little slower, as a mouth does
+  env: 0,
+  level() {
+    const a = this.cur
+    if (!a || a.paused || a.ended) { this.env = 0; return -1 }
+    if (!this.an) return -1
+    this.an.getFloatTimeDomainData(this.buf)
+    let s = 0
+    for (let i = 0; i < this.buf.length; i++) s += this.buf[i] * this.buf[i]
+    const db = 20 * Math.log10(Math.sqrt(s / this.buf.length) + 1e-6)
+    const v = Math.max(0, Math.min(1, (db + 50) / 38))
+    this.env = v > this.env ? v : this.env * 0.82 + v * 0.18
+    return this.env
   },
   music(file) {
     if (this.track) { const t = this.track; this.track = null; let v = t.volume; const iv = setInterval(() => { v -= 0.05; if (v <= 0) { t.pause(); clearInterval(iv) } else t.volume = v }, 80) }

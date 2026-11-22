@@ -124,11 +124,46 @@ pub enum Face {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pose {
     Stand,
+    /// On a bench or a chair.
     Sit,
     Lean,
+    /// On a low step, on a bale of hay, up on a trap's seat.
+    SitStep,
+    SitBale,
+    SitSeat,
 }
 
-pub const GESTURES: [&str; 9] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search"];
+impl Pose {
+    /// `Human::pose`, an index into `gesture::POSES`.
+    pub fn code(self) -> u8 {
+        match self {
+            Pose::Stand => 0,
+            Pose::Sit => 1,
+            Pose::Lean => 2,
+            Pose::SitStep => 3,
+            Pose::SitBale => 4,
+            Pose::SitSeat => 5,
+        }
+    }
+    pub fn sat(self) -> bool {
+        !matches!(self, Pose::Stand | Pose::Lean)
+    }
+}
+
+/// The performance vocabulary: what the hands and upper body do (`gesture.rs`), the hand poses,
+/// the expressions of a face (`face.rs`).
+pub use crate::face::EXPRESSIONS;
+pub use crate::gesture::{GESTURES, HANDS};
+
+/// Which hands a `hand` line is about.
+pub fn hand_sides(s: &str) -> Option<[bool; 2]> {
+    match s {
+        "" | "both" => Some([true, true]),
+        "left" => Some([true, false]),
+        "right" => Some([false, true]),
+        _ => None,
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Placement {
@@ -137,6 +172,10 @@ pub struct Placement {
     pub face: Face,
     pub pose: Pose,
     pub gesture: String,
+    /// Expression (`face <name>`), one of `EXPRESSIONS`.
+    pub expr: String,
+    /// Hand pose (`hand <pose>`), one of `HANDS`.
+    pub hand: String,
     /// Ladjo only: sat on this vehicle of the scene.
     pub on: Option<String>,
     pub line: usize,
@@ -265,6 +304,9 @@ pub struct Line {
     pub note: String,
     pub cond: Option<Cond>,
     pub then: Vec<Effect>,
+    /// The speaker's expression and gesture from this line on (`face <name>`, `gesture <g>`).
+    pub expr: Option<String>,
+    pub gesture: Option<String>,
     pub line: usize,
 }
 
@@ -325,6 +367,12 @@ pub enum Ev {
     Face { cast: String, face: Face },
     Pose { cast: String, pose: Pose },
     Gesture { cast: String, gesture: String },
+    /// `face <cast> <expression>`
+    Expr { cast: String, expr: String },
+    /// `hand <cast> <pose> [left|right]`
+    Hand { cast: String, pose: String, side: String },
+    /// `look <cast> <subject|auto|ahead>`
+    Look { cast: String, at: String },
     Line { key: String },
     Sound { name: String },
     Music { cue: String },
@@ -677,8 +725,11 @@ fn parse_face(t: &[String], i: usize) -> Option<Face> {
 fn parse_pose(s: &str) -> Option<Pose> {
     match s {
         "stand" => Some(Pose::Stand),
-        "sit" => Some(Pose::Sit),
+        "sit" | "sit-bench" => Some(Pose::Sit),
         "lean" => Some(Pose::Lean),
+        "sit-step" => Some(Pose::SitStep),
+        "sit-bale" => Some(Pose::SitBale),
+        "sit-seat" => Some(Pose::SitSeat),
         _ => None,
     }
 }
@@ -735,10 +786,12 @@ struct Tail {
     note: String,
     cond: Option<Cond>,
     then: Vec<Effect>,
+    expr: Option<String>,
+    gesture: Option<String>,
 }
 
 fn tail(t: &[String], p: &mut P, n: usize) -> Tail {
-    let mut out = Tail { note: String::new(), cond: None, then: vec![] };
+    let mut out = Tail { note: String::new(), cond: None, then: vec![], expr: None, gesture: None };
     let mut i = 0;
     while i < t.len() {
         match t[i].as_str() {
@@ -750,12 +803,20 @@ fn tail(t: &[String], p: &mut P, n: usize) -> Tail {
                 out.cond = parse_cond(&t[i + 1..(i + 2).min(t.len())], p, n);
                 i += 2;
             }
+            "face" => {
+                out.expr = t.get(i + 1).cloned();
+                i += 2;
+            }
+            "gesture" => {
+                out.gesture = t.get(i + 1).cloned();
+                i += 2;
+            }
             "then" => {
                 out.then = parse_effects(&t[i + 1..], p, n);
                 break;
             }
             w => {
-                p.err(n, format!("unexpected \"{}\" (a line can end with: note \"...\", if <flag>, then <effects>)", w));
+                p.err(n, format!("unexpected \"{}\" (a line can end with: note \"...\", face <expression>, gesture <g>, if <flag>, then <effects>)", w));
                 i += 1;
             }
         }
@@ -853,11 +914,15 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
             };
             Ev::Move { cast: a(2), mark: a(4), speed }
         }
+        // an expression's name after `face` is the face he pulls, anything else where he turns to
+        "face" if t.len() >= 4 && EXPRESSIONS.contains(&t[3].as_str()) => Ev::Expr { cast: a(2), expr: a(3) },
         "face" if t.len() >= 4 => Ev::Face { cast: a(2), face: parse_face(t, 3)? },
+        "hand" if t.len() >= 4 => Ev::Hand { cast: a(2), pose: a(3), side: a(4) },
+        "look" if t.len() >= 4 => Ev::Look { cast: a(2), at: a(3) },
         "pose" if t.len() >= 4 => match parse_pose(&t[3]) {
             Some(pose) => Ev::Pose { cast: a(2), pose },
             None => {
-                p.err(n, "pose is stand, sit or lean");
+                p.err(n, "pose is stand, sit, lean, sit-step, sit-bale or sit-seat");
                 return None;
             }
         },
@@ -873,7 +938,7 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
         "do" => Ev::Do(parse_effects(&t[2..], p, n)),
         "end" => Ev::End,
         _ => {
-            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture line sound music fade title do end)", t[1..].join(" ")));
+            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title do end)", t[1..].join(" ")));
             return None;
         }
     };
@@ -914,7 +979,7 @@ pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
                     match t[0].as_str() {
                         "say" if t.len() >= 4 => {
                             let tl = tail(&t[4..], &mut p, n);
-                            d.items.push(DItem::Line(Line { key: a(1), speaker: a(2), text: a(3), note: tl.note, cond: tl.cond, then: tl.then, line: n }));
+                            d.items.push(DItem::Line(Line { key: a(1), speaker: a(2), text: a(3), note: tl.note, cond: tl.cond, then: tl.then, expr: tl.expr, gesture: tl.gesture, line: n }));
                         }
                         "choose" if t.len() >= 2 => d.items.push(DItem::Choose { key: a(1), options: vec![], line: n }),
                         "option" if t.len() >= 3 => {
@@ -987,18 +1052,26 @@ pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
                 s.marks.push(Mark { id: a(1), place: a(2), frame, a: num(t.get(4)).unwrap_or(0.0), b: num(t.get(5)).unwrap_or(0.0), line: n });
             }
             "cast" if t.len() >= 4 && t[2] == "at" => {
-                let mut pl = Placement { cast: a(1), mark: a(3), face: Face::Place, pose: Pose::Stand, gesture: "none".into(), on: None, line: n };
+                let mut pl = Placement { cast: a(1), mark: a(3), face: Face::Place, pose: Pose::Stand, gesture: "none".into(), expr: "neutral".into(), hand: "auto".into(), on: None, line: n };
                 let mut i = 4;
                 while i < t.len() {
                     match t[i].as_str() {
+                        "face" if EXPRESSIONS.contains(&a(i + 1).as_str()) => {
+                            pl.expr = a(i + 1);
+                            i += 2;
+                        }
                         "face" => {
                             pl.face = parse_face(&t, i + 1).unwrap_or(Face::Place);
                             i += if matches!(pl.face, Face::Bearing(_)) { 3 } else { 2 };
                         }
+                        "hand" => {
+                            pl.hand = a(i + 1);
+                            i += 2;
+                        }
                         "pose" => {
                             match parse_pose(&a(i + 1)) {
                                 Some(q) => pl.pose = q,
-                                None => p.err(n, "pose is stand, sit or lean"),
+                                None => p.err(n, "pose is stand, sit, lean, sit-step, sit-bale or sit-seat"),
                             }
                             i += 2;
                         }
@@ -1011,7 +1084,7 @@ pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
                             i += 2;
                         }
                         w => {
-                            p.err(n, format!("unexpected \"{}\" in a cast line (face, pose, gesture, on)", w));
+                            p.err(n, format!("unexpected \"{}\" in a cast line (face, pose, gesture, hand, on)", w));
                             i += 1;
                         }
                     }

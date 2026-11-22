@@ -757,6 +757,7 @@ impl App {
         }
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
+            self.story.voice_level = js::voice_level();
             self.story.update(&mut self.sim, dt);
         }
         for o in std::mem::take(&mut self.story.out) {

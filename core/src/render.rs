@@ -11,6 +11,7 @@ use crate::sim::*;
 use crate::tex::{sun_dir, tile_m, T_SKY, T_WATER};
 use crate::world::{ground_y, surface_y, PropKind};
 use crate::gfx::{Mesh, Scene};
+use crate::gesture::Perform;
 pub(crate) use crate::gfx::{Surf, Surfs, H};
 use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
 use std::collections::{HashMap, HashSet};
@@ -342,6 +343,10 @@ struct HumanGfx {
     aim: f32,
     /// smoothed head yaw and pitch relative to the chest
     look: (f32, f32),
+    /// The face and finger bones of a skinned file that has them (`face.rs`, `gesture.rs`):
+    /// posed only near the camera.
+    face: Option<crate::face::Rig>,
+    fingers: [Option<crate::gesture::HandRig>; 2],
 }
 
 /// The skinned mesh of a figure and the bones the game derives for it.
@@ -453,6 +458,8 @@ fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
     let hand = hs.hand.as_ref().map(|s| part(scene, s, fore[1], v3(0.0, -HAND, 0.0)));
     // one skinned mesh over the parts: each bone the game drives is the part node of its name,
     // each helper a pivot under the root that `pose_helpers` places after every pose
+    let mut face = None;
+    let mut fingers = [None, None];
     let skin = hs.skin.as_ref().map(|(surf, bones)| {
         let mut nodes: Vec<H> = Vec::with_capacity(bones.len());
         for (i, b) in bones.iter().enumerate() {
@@ -485,11 +492,13 @@ fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
         }
         let at = |i: i32| usize::try_from(i).ok().and_then(|i| nodes.get(i).copied()).unwrap_or(body);
         let helpers = bones.iter().zip(&nodes).filter(|(b, _)| b.kind != 0).map(|(b, n)| Helper { node: *n, a: at(b.a), b: at(b.b), bulge: b.bulge }).collect();
+        face = crate::face::rig(scene, bones, &nodes, root.0);
+        fingers = [crate::gesture::hand_rig(bones, &nodes, 0), crate::gesture::hand_rig(bones, &nodes, 1)];
         let node = scene.skinned(vec![surf.clone()], nodes, bones.iter().map(|b| b.pivot).collect(), true);
         scene.link(node, root);
         SkinRig { node, helpers }
     });
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0) }
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers }
 }
 
 /// Where a node is and how it is turned in the space of `root`, some way above it. Nothing
@@ -559,12 +568,20 @@ struct Gait {
     /// When set, `x`, `y`, `z` and `heading` are in this frame (a vehicle's position and
     /// attitude) and not in the world.
     frame: Option<(V3, UnitQuaternion<f32>)>,
+    /// Thigh angle and knee bend when fully seated (a bench by default; a step, a bale ...).
+    sit_legs: (f32, f32),
+    /// How they act (`gesture.rs`): where they look, face, speech, gesture, hand poses.
+    perf: crate::gesture::Perform,
+    /// What the hands hold when nothing else says (`gesture::HANDS`): reins, a wheel, a gun.
+    grip: [u8; 2],
+    /// Close enough to the camera for the face and fingers to be worth moving.
+    near: bool,
 }
 
 impl Gait {
     /// Standing or walking on the ground.
     fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false }
     }
 }
 
@@ -572,41 +589,30 @@ impl Gait {
 /// sat on a bench, legs folded and hips at seat height. (Leaning has no pose of its own yet:
 /// they stand with their back to the wall.)
 fn stay_pose(g: &mut Gait, h: &crate::sim::Human) {
-    if h.pose == 1 && h.speed < 0.1 && !h.dead {
-        g.sit = [1.0, 1.0];
-        g.seat = 0.47;
+    g.perf = h.perf;
+    // STORY HOOK: what a story scene's people do with their hands (`story::data::GESTURES`;
+    // `gesture.rs` turns it into hands, head and shoulders in `pose_human`)
+    if g.perf.gesture == 0 {
+        g.perf.gesture = h.gesture;
     }
-    // STORY HOOK: what a story scene's people do with their hands (`story::data::GESTURES`)
-    if h.gesture > 0 && h.speed < 0.1 && !h.dead {
-        g.hands = gesture_hands(h.gesture, g.t, h.pose == 1);
+    if h.speed < 0.1 && !h.dead {
+        seat_pose(g, h.pose);
+    } else {
+        g.perf.gesture = 0;
     }
 }
 
-/// Hand targets (left, right) in the figure's own space for a story gesture, and how strongly.
-fn gesture_hands(gesture: u8, t: f32, sat: bool) -> Option<([V3; 2], [f32; 2])> {
-    // (the figure's space moves with the hips, sat or stood; sat, the hands rest a little further out over the thighs)
-    let (dy, dz) = if sat { (0.0, 0.1) } else { (0.0, 0.0) };
-    let p = |x: f32, y: f32, z: f32| v3(x, y + dy, z + dz);
-    let sway = 0.03 * (t * 1.7).sin();
-    Some(match gesture {
-        // hands in his pockets
-        1 => ([p(0.2, 0.84, 0.07), p(-0.2, 0.84, 0.07)], [0.85, 0.85]),
-        // arms folded
-        2 => ([p(-0.07, 1.16, 0.2), p(0.09, 1.13, 0.21)], [1.0, 1.0]),
-        // pointing ahead
-        3 => ([p(0.2, 0.86, 0.05), p(-0.14, 1.42, 0.62)], [0.0, 1.0]),
-        // a mug of tea held at the chest
-        4 => ([p(0.05, 1.08, 0.26), p(-0.05, 1.1, 0.28)], [0.6, 1.0]),
-        // a hand out to something in front at waist height (a trap's rail, a gate)
-        5 => ([p(0.2, 1.0, 0.5), p(-0.2, 1.02, 0.52)], [0.0, 1.0]),
-        // a wave
-        6 => ([p(0.2, 0.86, 0.05), p(-0.32, 1.78 + sway, 0.12)], [0.0, 1.0]),
-        // explaining: forearms out, palms up, moving with the words
-        7 => ([p(0.2, 1.04 + sway, 0.36), p(-0.2, 1.06 - sway, 0.36)], [0.85, 0.85]),
-        // a search: both hands out at chest height (a notebook, a pat down)
-        8 => ([p(0.1, 1.2, 0.34), p(-0.1, 1.24 + sway, 0.36)], [1.0, 1.0]),
-        _ => return None,
-    })
+/// Sits a figure that is still in one of `gesture::POSES` (a bench, a step, a bale, a trap's seat).
+fn seat_pose(g: &mut Gait, pose: u8) {
+    if let Some((hip, legs, lean, hands)) = crate::gesture::seat(pose) {
+        g.sit = [1.0, 1.0];
+        g.seat = hip;
+        g.sit_legs = legs;
+        g.duck += lean;
+        if g.hands.is_none() {
+            g.hands = Some((hands, [0.75, 0.75]));
+        }
+    }
 }
 
 /// Hands in front of the body holding a pair of reins (or a wheel), for a seated figure.
@@ -745,7 +751,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         let kn = 0.05 + knee_swing * (f + 0.55).cos().max(0.0).powf(1.25) + 0.10 * walk * f.sin().max(0.0) + 0.25 * run * (f - 0.9).sin().max(0.0);
         // sitting: thigh out in front, shin hanging from the knee, feet a little apart
         let s = p.sit[kx];
-        let (th, kn) = (th + (1.36 + 0.12 * p.drive - th) * s, kn + (1.28 - 0.62 * p.drive - kn) * s);
+        let (th, kn) = (th + (p.sit_legs.0 + 0.12 * p.drive - th) * s, kn + (p.sit_legs.1 - 0.62 * p.drive - kn) * s);
         legs[kx] = (th, kn);
         let (a, b) = (-th, -th + kn);
         for (fy, fz) in [(-FOOT, -0.08f32), (-FOOT, 0.19)] {
@@ -763,11 +769,19 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     }
     scene.node(g.root).set_scale(v3(size, size, size));
 
+    // acting (`gesture.rs`): what a gesture asks of the hands, head and shoulders, and the small
+    // movement of somebody stood or sat still: breath, and the weight going from foot to foot
+    let still = (1.0 - walk) * (1.0 - aim) * if p.dead || p.frame.is_some() { 0.0 } else { 1.0 };
+    let act = (p.perf.gesture > 0 && still > 0.5).then(|| crate::gesture::body(p.perf.gesture, p.perf.gesture_t, p.t, sat > 0.5)).unwrap_or_default();
+    let (roll, breath, chest) = if p.near { crate::gesture::idle(p.t) } else { (0.0, 0.0, 0.0) };
+    let roll = roll * still * (1.0 - sat);
+    let hands_want = p.hands.or(act.hands);
+
     // torso: leans into the run, shoulders counter-rotate against the hips
-    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck;
+    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still;
     let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim);
     let hip = v3(0.0, HIP_Y, 0.0);
-    let qb = rot_x(lean) * rot_y(twist);
+    let qb = rot_x(lean) * rot_y(twist) * rot_z(roll);
     set(scene, g.body, hip - qb * hip, qb);
 
     // aim: both hands meet on the pistol, pushed out along the line of fire
@@ -784,6 +798,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let grip = hip + qb * v3(gx, SHOULDER_Y - HIP_Y + gy, gz) + dir * out;
     let fore_hand = weapon_fore_hand(held);
 
+    let mut wrist_q = [id; 2];
     for kx in 0..2 {
         let sx = if kx == 0 { 1.0 } else { -1.0 };
         let (th, kn) = legs[kx];
@@ -797,7 +812,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         let el = 0.14 + 0.16 * walk + 0.16 * walk * (1.0 - run) * sw.max(0.0) + run * (1.15 + 0.25 * sw);
         let ua_w = rot_y(twist) * rot_z(sx * (0.045 + 0.05 * run)) * rot_x(-sh_a);
         let fa_w = rot_y(-sx * 0.35 * run) * rot_x(-el);
-        let sh = hip + qb * v3(sx * SHOULDER_X, SHOULDER_Y - HIP_Y, 0.0);
+        let sh = hip + qb * v3(sx * SHOULDER_X, SHOULDER_Y - HIP_Y + act.shrug + breath * still, 0.0);
         let (mut ua, mut fa) = if aim > 0.001 {
             let target = if kx == 1 {
                 grip
@@ -812,7 +827,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         } else {
             (ua_w, fa_w)
         };
-        if let Some((targets, w)) = p.hands.as_ref() {
+        if let Some((targets, w)) = hands_want.as_ref() {
             if w[kx] > 0.001 {
                 let pole = v3(sx * 0.7, -1.0, -0.25);
                 let (qu, qf) = reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0));
@@ -822,14 +837,13 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         }
         scene.node(g.arm[kx]).set_position(sh).set_rotation(if p.dead { id } else { ua });
         scene.node(g.fore[kx]).set_rotation(if p.dead { id } else { fa });
+        // the wrist squares the pistol to the line of fire; otherwise a gesture or a hand pose
+        // may turn it about the forearm (`pose_fingers` below)
+        let gq = if kx == 1 && aim > 0.001 { blend(id, (ua * fa).inverse() * limb_frame(dir, up), aim) } else { id };
         if kx == 1 {
-            // the wrist squares the pistol to the line of fire
-            let gq = if aim > 0.001 { blend(id, (ua * fa).inverse() * limb_frame(dir, up), aim) } else { id };
             scene.node(g.gun).set_rotation(gq);
-            if let Some(h) = g.hand {
-                scene.node(h).set_rotation(gq);
-            }
         }
+        wrist_q[kx] = gq;
     }
     for (i, (_, h)) in g.guns.iter().enumerate() {
         let want = p.armed && !p.dead && i == p.weapon;
@@ -841,30 +855,104 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     // head: turns and tips to where he is looking, within what a neck allows; a look far over the
     // shoulder is given up rather than held at the limit. At rest it drifts a little, and it
     // settles onto the sights when he aims.
+    // where the eyes want to be, relative to the head, once it has turned
+    let mut gaze = (0.0, 0.0);
     if let Some(h) = g.head {
-        let (mut yaw, mut pitch) = p.look;
-        yaw = yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85;
-        // the camera looks down on him from behind; he looks at the horizon unless he is aiming
-        pitch = (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5);
-        let rest = (1.0 - walk) * (1.0 - aim);
-        yaw += rest * (0.10 * (p.t * 0.37).sin() + 0.05 * (p.t * 0.83 + 1.0).sin());
-        pitch += rest * 0.03 * (p.t * 0.51 + 2.0).sin() - 0.05 * run;
+        // a point to look at (somebody's face) turns the head most of the way there and the
+        // eyes the rest; otherwise the head goes where `look` says
+        let target = p.perf.look.filter(|_| !p.dead && aim < 0.5).map(|t| {
+            // the target in the figure's own space (it may sit in a vehicle's frame)
+            let eye = v3(p.x, p.y + lift + (NECK.1 + 0.11) * size, p.z);
+            let t = v3(t[0], t[1], t[2]);
+            let t = match p.frame {
+                Some((o, q)) => q.inverse() * (t - o),
+                None => t,
+            };
+            let d = rot_y(-p.heading) * (t - eye);
+            (d.x.atan2(d.z), d.y.atan2(d.x.hypot(d.z)))
+        });
+        let (mut yaw, mut pitch) = match target {
+            Some((y, pt)) => {
+                // a look far over the shoulder is given up rather than held at the limit
+                let k = 1.0 - smooth(y.abs(), 2.0, 2.6);
+                ((y * 0.75).clamp(-1.0, 1.0) * k, (pt * 0.6).clamp(-0.4, 0.3) * k)
+            }
+            None => {
+                let (yaw, pitch) = p.look;
+                // the camera looks down on him from behind; he looks at the horizon unless he is aiming
+                (yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85, (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5))
+            }
+        };
+        let rest = (1.0 - walk) * (1.0 - aim) * if target.is_some() { 0.3 } else { 1.0 };
+        yaw += rest * (0.10 * (p.t * 0.37).sin() + 0.05 * (p.t * 0.83 + 1.0).sin()) + act.head.0;
+        pitch += rest * 0.03 * (p.t * 0.51 + 2.0).sin() - 0.05 * run + act.head.1;
         if p.dead {
             (yaw, pitch) = (0.5, -0.1);
         }
-        let kh = (dt * 7.0).min(1.0);
+        let kh = (dt * if target.is_some() { 5.0 } else { 7.0 }).min(1.0);
         g.look.0 += (yaw - g.look.0) * kh;
         g.look.1 += (pitch - g.look.1) * kh;
+        gaze = match target {
+            Some((y, pt)) if y.abs() < 2.4 => (y - g.look.0, pt - g.look.1),
+            _ => ((p.look.0.clamp(-1.6, 1.6) * 0.85 - g.look.0) * 0.5, 0.0),
+        };
         // the chest already leans and twists; the head stays level and steady over it
-        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8) * rot_z(-0.10 * aim) * rot_y(-0.10 * aim);
+        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8) * rot_z(-0.10 * aim + act.head.2) * rot_y(-0.10 * aim);
         scene.node(h).set_rotation(q);
     }
+    pose_face(scene, g, p, gaze, &act, &wrist_q, dt);
     if let Some(rig) = &g.skin {
         // the skinned mesh's bounds are about the root (a ragdoll leaves it elsewhere)
         if scene.get(rig.node).is_some_and(|n| n.pos != V3::zeros() || n.rot != id) {
             set(scene, rig.node, V3::zeros(), id);
         }
         pose_helpers(scene, g);
+    }
+}
+
+/// Close enough to the camera for a face and fingers to be worth moving.
+fn near_cam(cam: V3, p: V3) -> bool {
+    (p.x - cam.x).hypot(p.z - cam.z) < crate::face::NEAR
+}
+
+/// The face and the fingers (`face.rs`, `gesture.rs`) of a figure near the camera; further off
+/// the face goes back to rest and the fingers stay as they were. `gaze` is where the eyes should
+/// turn in the head, `wrist` the turn each hand already has from the arm (a gun squared up).
+fn pose_face(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, gaze: (f32, f32), act: &crate::gesture::Body, wrist: &[UnitQuaternion<f32>; 2], dt: f32) {
+    use crate::gesture::*;
+    if let Some(f) = g.face.as_mut() {
+        if p.near {
+            let w = crate::face::Want { expr: p.perf.face, gaze, talk: p.perf.talk, wide: p.perf.wide, shut: p.dead };
+            f.pose(scene, &w, dt);
+        } else {
+            f.rest(scene);
+        }
+    }
+    for k in 0..2 {
+        let node = if k == 1 { g.hand } else { None };
+        match g.fingers[k].as_mut() {
+            Some(r) if p.near => {
+                let gestured = p.perf.gesture > 0 && act.hands.is_some_and(|h| h.1[k] > 0.05);
+                let pose = if p.perf.hands[k] > 0 {
+                    p.perf.hands[k]
+                } else if k == 1 && p.armed && !p.dead {
+                    H_FIST
+                } else if k == 0 && g.aim > 0.3 {
+                    H_MUG
+                } else if gestured {
+                    act.hand[k]
+                } else {
+                    p.grip[k]
+                };
+                let turn = if gestured { act.wrist[k] } else { 0.0 };
+                pose_hand(scene, r, k, pose, turn, node, wrist[k], dt);
+            }
+            _ => {
+                if let Some(h) = node {
+                    scene.node(h).set_rotation(wrist[k]);
+                }
+            }
+        }
     }
 }
 
@@ -915,6 +1003,7 @@ fn pose_ragdoll(scene: &mut Scene, g: &HumanGfx, rd: &Ragdoll, armed: bool) {
     }
     if let Some(rig) = &g.skin {
         // the root stays at the world's origin here: carry the skinned mesh's bounds with the body
+        // (the face shut, the hands loose)
         set(scene, rig.node, hips - q * v3(0.0, HIP_Y, 0.0), q);
         pose_helpers(scene, g);
     }
@@ -988,6 +1077,8 @@ impl Pool {
 
 pub struct Render {
     mats: Mats,
+    /// where the camera was this frame (faces near it are animated)
+    cam: V3,
     ground: H,
     /// The map beyond the loaded cells, at low detail (see `Far`).
     far: Far,
@@ -1332,6 +1423,7 @@ impl Render {
             story_unarmed: false,
             sky,
             humans: HashMap::new(),
+            cam: V3::zeros(),
             player,
             props: HashMap::new(),
             prop_surf: HashMap::new(),
@@ -1558,6 +1650,7 @@ impl Render {
                 scene.remove(old.root);
             }
         }
+        let cam = self.cam;
         let g = self.traps.get_mut(&c.id).unwrap();
         // the horse turns first and the cart follows it round
         let k = (dt * 6.0).min(1.0);
@@ -1600,6 +1693,8 @@ impl Render {
             gait.t = time;
             let h = rein_hands(time + c.id as f32);
             gait.hands = Some(h);
+            gait.grip = [crate::gesture::H_REINS; 2];
+            gait.near = near_cam(cam, hip);
             pose_human(scene, d, &gait, dt);
             hands = Some(hand_world(&gait, &h.0));
         }
@@ -1724,6 +1819,7 @@ impl Render {
                 let lead = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
                 self.courses.insert(c.id, CourseGfx { dog, hare, men, lead });
             }
+            let cam = self.cam;
             let g = self.courses.get_mut(&c.id).unwrap();
             let held = matches!(c.phase, CoursePhase::Wait | CoursePhase::Law);
             let mood = match c.phase {
@@ -1744,6 +1840,7 @@ impl Render {
                 let y = ground_y(m.0, m.1);
                 let mut gait = Gait::on_foot(m.0, y, m.1, m.2, 0.0, 0.0);
                 gait.t = self.time + k as f32 * 3.0;
+                gait.near = near_cam(cam, v3(m.0, y, m.1));
                 if k == 0 && held {
                     // the dog stands at his left knee
                     let q = rot_y(-m.2);
@@ -1846,8 +1943,13 @@ impl Render {
         }
     }
 
+    fn cam_near(&self, p: V3) -> bool {
+        near_cam(self.cam, p)
+    }
+
     pub fn sync(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         self.time += dt;
+        self.cam = sim.cam.pos;
         // map cells
         let moved = !sim.world.new_geo.is_empty() || !sim.world.dropped.is_empty();
         for (k, mut parts) in std::mem::take(&mut sim.world.new_geo) {
@@ -2019,6 +2121,8 @@ impl Render {
                 if let Some(d) = g.driver.as_mut() {
                     let mut gait = seated_gait(c.kind, seat_local(c.kind).0, Some(g.steer), frame, time + c.id as f32);
                     gait.look = (g.steer * 0.5, 0.0);
+                    gait.grip = [crate::gesture::H_REINS; 2];
+                    gait.near = near < crate::face::NEAR;
                     pose_human(scene, d, &gait, dt);
                 }
             }
@@ -2070,7 +2174,15 @@ impl Render {
                     gait.armed = h.armed && h.kind != HKind::Ped;
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
+                    gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
                     stay_pose(&mut gait, h);
+                    // somebody in the street looks at the player as he comes close
+                    if gait.near && gait.perf.look.is_none() && !h.actor && !h.dead && h.speed < 2.0 && sim.player.car.is_none() {
+                        let d = (sim.player.x - h.x).hypot(sim.player.z - h.z);
+                        if d < 4.5 && (h.id % 3 != 0 || d < 2.5) {
+                            gait.perf.look = Some([sim.player.x, sim.player.y + 1.62, sim.player.z]);
+                        }
+                    }
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -2098,6 +2210,7 @@ impl Render {
                 let g = &mut self.rider.as_mut().unwrap().1;
                 let mut gait = Gait::on_foot(r.x, surface_y(r.x, r.z), r.z, r.heading, r.phase, r.speed);
                 gait.t = self.time + 5.0;
+                gait.near = (r.x - cam.x).hypot(r.z - cam.z) < crate::face::NEAR;
                 match (r.state, car) {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
                         let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
@@ -2142,6 +2255,9 @@ impl Render {
             gait.look = (wrap_angle(sim.cam.yaw - h), 0.0);
             let hands = rein_hands(self.time);
             gait.hands = Some(hands);
+            gait.grip = [crate::gesture::H_REINS; 2];
+            gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
+            gait.near = self.cam_near(hip);
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));
         } else if let Some((frame, kind, steer)) = in_car {
@@ -2149,6 +2265,9 @@ impl Render {
             let mut gait = seated_gait(kind, seat_local(kind).0, Some(steer), frame, self.time);
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            gait.grip = [crate::gesture::H_REINS; 2];
+            gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
+            gait.near = self.cam_near(frame.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if p.car.is_none() {
             match p.rag.as_ref() {
@@ -2164,13 +2283,24 @@ impl Render {
                     gait.dead = p.dead;
                     gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);
                     gait.t = self.time;
+                    gait.near = self.cam_near(v3(p.x, p.y, p.z));
+                    // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
+                    gait.perf = p.perf;
+                    if board.is_none() && p.speed < 0.1 {
+                        seat_pose(&mut gait, p.perf.pose);
+                    } else {
+                        gait.perf.gesture = 0;
+                    }
                     if let Some(b) = board {
                         board_pose(&mut gait, &b);
+                        gait.grip = [crate::gesture::H_OPEN; 2];
                     }
                     if carrying {
                         // both arms round the bale against his chest
                         gait.hands = Some(([v3(0.33, 1.06, 0.36), v3(-0.33, 1.06, 0.36)], [1.0, 1.0]));
                         gait.duck = -0.06;
+                        gait.grip = [crate::gesture::H_OPEN; 2];
+                        gait.perf.gesture = 0;
                     }
                     pose_human(scene, &mut self.player, &gait, dt)
                 }
