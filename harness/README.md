@@ -31,7 +31,13 @@ its shots (also `fps` in `report.json`). `HW_CLIENT=webgpu` in the environment i
 
 Two things exist only on the WebGPU client: `time <0-24>` changes the light (the WebGL client keeps
 its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
-Scenarios `haze` and `dusk` show them off.
+Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
+under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
+slate at morning, noon and dusk.
+
+`node load.mjs [--client webgpu|webgl] [--runs 3] [--pkg <folder>]` measures start-up: megabytes
+downloaded by kind of file and seconds until the game is ready, on a local server with nothing
+cached (`--pkg` serves another build in place of the present one, to compare).
 
 ## Output (`out/<scenario>/`, or `out/webgpu/<scenario>/`)
 
@@ -50,6 +56,25 @@ Scenarios `haze` and `dusk` show them off.
 6. Update `TASKS.md`: mark the task done with one line on what changed, and add any new problems you saw.
 
 Do not run two builds in parallel, or a build during a scenario run you want frame rates from.
+
+## Using the build machine (Mac Studio)
+
+A faster machine on the local network does the heavy work; files are still edited, and
+screenshots still read, in this checkout. `harness/remote.sh` syncs the working tree there, runs
+the command, and brings the results back (`harness/out/`, the built clients, `game/assets/`):
+
+    harness/remote.sh status
+    CAG_SLOT=<yours> harness/remote.sh build --client webgpu --no-test    # about 3 min first time, much less after
+    CAG_SLOT=<yours> harness/remote.sh run smoke districts --client webgpu
+    CAG_SLOT=<yours> harness/remote.sh do "tp -40 -30 0; shot x" --name x --client webgpu
+    CAG_SLOT=<yours> harness/remote.sh test                                # core unit tests
+    CAG_SLOT=<yours> harness/remote.sh blender run assets/vardo.py         # bake there, assets come back
+
+Each slot is its own folder and build output on the remote machine, so agents working at the same
+time should each pick a slot name and keep to it: their builds then run in parallel and never see
+each other's half-built output. Always run scenarios through `remote.sh run` after a remote build
+(a local `node hw.mjs run` would use whichever client was fetched back last). Commands appear as
+windows in the `chore-a-gry` tmux session on that machine.
 
 ## Scenario steps
 
@@ -88,7 +113,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `place <name>` | stand on the pavement in front of a landmark of the plan, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
 | `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
 | `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). WebGPU client only: sun, sky, mist, exposure, lit windows and street lamps follow it; sunset is about 20.5 |
-| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1) |
+| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac) |
 | `lineup` | park one of every vehicle and a row of characters (the ten townspeople, two bobbies, an armed officer) beside the player |
 | `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
 | `burn` | burn out the nearest vehicle that nobody is in (a wreck) |
@@ -180,13 +205,22 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   unbaked previews in seconds (`assets/out/player_q_sheet.png`); a full bake takes about 4 minutes.
 - Loop: edit the script, run it, **look at `assets/out/<name>_*.png`**, repeat; only then rebuild the
   game and check it in a scenario (`home` shows the wagon and horse).
+- After a bake, run `cargo run --release --manifest-path tools/maps/Cargo.toml` (seconds; only
+  what changed is redone, `--all` forces). It writes `game/assets-webgpu/`, the files the WebGPU
+  client downloads besides the colour atlases: `<name>_n.png` (normal map, x and y only, at the
+  size shipped: 1024 for the player, wagon, horse and trees, 512 for cars, as delivered for the
+  rest), `<name>_r.png` (roughness and metallic, occlusion channel blanked, 512 or 256) and
+  `<name>.hwm.z` (the mesh, zlib). Sizes are in `normal_size` / `orm_size` in `tools/maps/src/main.rs`.
+  A model whose files are missing there fails the WebGPU client's loading with its name; a model
+  without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`. The WebGL
+  client compiles in the colour atlas and mesh only and never sees the maps.
 - Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list that becomes `MODEL_FILES`,
   `*_models()`, `shipped_png`, `car_info`, `split_glass`), a texture id in `core/src/tex.rs`
   (`T_VARDO`, `T_HORSE` and the other coats, `T_CART`, `T_HOUND`, `T_HARE`, `T_TREES`, `T_PLAYER`,
   and the ranges `T_CARS`, `T_PEOPLE`, `T_PROPS`), placement in `town.rs` (`Gen::model0` for fixed
   scenery), moving parts in `render.rs`. The WebGL client compiles the files in (core features
   `embed-models` and `embed-textures`, `meshgen::embedded_png`); the WebGPU client downloads
-  `assets/<name>.hwm`, `.png` and the cars' `.json` at start-up (`webgpu/src/lib.rs`, `load_step`),
+  `assets/<name>.png`, the cars' `.json`, and `assets-webgpu/<name>.hwm.z`, `_n.png`, `_r.png` at start-up (`webgpu/src/lib.rs`, `load_step`),
   so a new file must be in the `shipped!` list to be fetched.
 - How a client shades them is the material id on each surface (`gfx::Mat`): `Tex` (the atlas),
   `Tint` (atlas times a colour: car paint, bins), `Glass` (see-through on WebGPU, the painted pane
