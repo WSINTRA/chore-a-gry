@@ -1208,25 +1208,24 @@ fn tarmac() -> TexOut {
         if g > 0.93 {
             c = mix(c, hx(0x8a8882), 0.6);
         }
-        // darker repair patches and a damp sheen in the low spots
-        if patch > 0.62 {
-            c = mul(c, 0.8);
-        }
+        // repair patches: newer tarmac, a little darker (how wet the road is, and where the
+        // water stands, is for whoever draws it: see the WebGPU client's ground.wesl)
+        c = mul(c, 1.0 - 0.09 * ((patch - 0.58) * 25.0).clamp(0.0, 1.0));
         let crack = (fbm(u, v, 3, 4, 19) - 0.5).abs() < 0.0025 && fbm(u, v, 2, 2, 20) > 0.52;
         if crack {
             c = mul(c, 0.6);
         }
         (c, 0.5 + 0.25 * g * g2 - if crack { 0.15 } else { 0.0 })
     });
-    // worn smooth and damp in the wheel tracks and low spots, dry and open-textured elsewhere:
-    // the roughness wanders between the two, so a low sun glints in patches, not as one sheet
+    // worn smoother in the wheel tracks, open-textured elsewhere: the roughness wanders a
+    // little between the two, so a low sun glints unevenly, not as one sheet
     im.rg = vec![0; 512 * 512];
     for y in 0..512 {
         for x in 0..512 {
             let (u, v) = (x as f32 / 512.0, y as f32 / 512.0);
             let damp = ((fbm(u, v, 3, 3, 23) - 0.5) * 5.0).clamp(0.0, 1.0);
             let grit = h2(x, y, 11) * h2(x / 2, y / 2, 12);
-            im.rg[(y * 512 + x) as usize] = ((0.9 - 0.34 * damp * damp + 0.08 * grit).clamp(0.3, 1.0) * 255.0) as u8;
+            im.rg[(y * 512 + x) as usize] = ((0.9 - 0.12 * damp * damp + 0.08 * grit).clamp(0.3, 1.0) * 255.0) as u8;
         }
     }
     out(&im, 3.5, true, 0.5)

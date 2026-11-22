@@ -51,7 +51,7 @@ pub(super) fn front_light(p: &mut Parts, slot: usize, a: V3, b: V3, h: f32) {
     }
     let along = b - a;
     // out of the wall: the bay is wound anticlockwise seen from the front
-    let Some(out) = v3(-along.z, 0.0, along.x).try_normalize(1e-6).map(|n| -n) else { return };
+    let Some(out) = v3(-along.z, 0.0, along.x).try_normalize(1e-6) else { return };
     let pos = mid + out * 0.9 + v3(0.0, h.min(3.0) * 0.6, 0.0);
     p.lights.push(Light { kind: LightKind::Spill, pos, dir: (out + v3(0.0, -0.35, 0.0)).normalize(), color, power });
 }

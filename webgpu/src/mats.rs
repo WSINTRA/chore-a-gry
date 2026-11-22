@@ -10,6 +10,7 @@
 //! roughened by the spread of the normals it stands for, so that a surface seen from far away
 //! glints as broadly as its bumps would make it (no sparkle, no mirror-smooth far roads).
 use crate::sky::Tune;
+use crate::surfaces::{is_ground, Foliage, Ground};
 use bevy::{
     asset::{embedded_asset, RenderAssetUsages},
     image::{CompressedImageFormats, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor, ImageType},
@@ -59,6 +60,22 @@ pub const MAPS_DIR: &str = "assets-webgpu";
 pub enum MatHandle {
     Std(Handle<StandardMaterial>),
     Paint(Handle<Paint>),
+    /// roads and pavements that can be wet (`surfaces.rs`)
+    Ground(Handle<Ground>),
+    /// trees and hedge sprays in the wind (`surfaces.rs`)
+    Foliage(Handle<Foliage>),
+}
+
+impl MatHandle {
+    /// Gives an entity this material.
+    pub fn insert(self, e: &mut EntityCommands) {
+        match self {
+            MatHandle::Std(h) => e.insert(MeshMaterial3d(h)),
+            MatHandle::Paint(h) => e.insert(MeshMaterial3d(h)),
+            MatHandle::Ground(h) => e.insert(MeshMaterial3d(h)),
+            MatHandle::Foliage(h) => e.insert(MeshMaterial3d(h)),
+        };
+    }
 }
 
 /// The normal and roughness/metallic maps of a Blender-built atlas.
@@ -93,6 +110,14 @@ pub struct Mats {
     burnt: HashMap<usize, Handle<StandardMaterial>>,
     /// the renderer settings the materials were last set up for
     tuned: Option<Tune>,
+    /// everything is downloaded and made (set by the loader)
+    pub loaded: bool,
+    /// the extended materials that stand in for some textures at high quality (`surfaces.rs`):
+    /// wet ground by texture id, and the trees
+    pub ground: HashMap<usize, Handle<Ground>>,
+    pub trees: Option<Handle<Foliage>>,
+    /// low quality: wetness is only a darker, glossier road (no puddles, no reflections)
+    pub plain_wet: bool,
 }
 
 /// Is this paint colour one of the metallics (silver, gunmetal: little colour, not black or
@@ -155,7 +180,15 @@ impl Mats {
             Mat::Lamp => self.lamp.clone(),
             Mat::CarLamp => self.car_lamp.clone(),
             Mat::Beam => self.beam.clone(),
-            Mat::Tex(t) => self.tex[t].clone(),
+            Mat::Tex(t) => {
+                if let Some(h) = self.ground.get(&t) {
+                    return MatHandle::Ground(h.clone());
+                }
+                if let (tex::T_TREES, Some(h)) = (t, &self.trees) {
+                    return MatHandle::Foliage(h.clone());
+                }
+                self.tex[t].clone()
+            }
             Mat::Tint(t, rgb) => {
                 let tex = &self.tex;
                 return self
@@ -200,7 +233,7 @@ impl Mats {
         }
         let first = self.tuned.is_none();
         self.tuned = Some(tune.clone());
-        if first {
+        if first && !self.plain_wet {
             return;
         }
         for (t, h) in self.tex.iter().enumerate() {
@@ -208,7 +241,14 @@ impl Mats {
             match &self.maps[t] {
                 Some(maps) => apply_maps(&mut *m, Some(maps), t, tune),
                 None if chore_core::meshgen::shipped_png(t).is_none() => {
-                    let k = tune.rough.get(&t).copied().unwrap_or(1.0);
+                    let mut k = tune.rough.get(&t).copied().unwrap_or(1.0);
+                    if self.plain_wet && is_ground(t) {
+                        // damp all over: darker and glossier, and that is all
+                        let wet = tune.wet.clamp(0.0, 1.0);
+                        k *= 1.0 - 0.55 * wet;
+                        let c = 1.0 - 0.4 * wet;
+                        m.base_color = Color::linear_rgb(c, c, c);
+                    }
                     m.perceptual_roughness = if m.metallic_roughness_texture.is_some() { k } else { (self.rough0[t] * k).clamp(0.05, 1.0) };
                     m.reflectance = tune.ground_refl;
                     m.flip_normal_map_y = tune.nflip_gen > 0.5;
@@ -231,6 +271,8 @@ impl Mats {
                         *m = StandardMaterial { base_color: c, ..base };
                     }
                 }
+                // (tints are never these)
+                MatHandle::Ground(_) | MatHandle::Foliage(_) => {}
             }
         }
         for h in self.glass.values() {

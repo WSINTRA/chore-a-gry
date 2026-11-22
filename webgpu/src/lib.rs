@@ -5,10 +5,12 @@
 //! sky, light and post-processing (`sky`).
 #![cfg(target_arch = "wasm32")]
 mod assets;
+mod grass;
 mod lights;
 mod mats;
 mod mirror;
 mod sky;
+mod surfaces;
 
 use bevy::{asset::AssetMetaCheck, light::atmosphere::ScatteringMedium, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
 use chore_core::{app::App as Game, js, meshgen, tex};
@@ -214,6 +216,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         }
         // this client has a sky of its own
         c.game = Some(Game::new(false));
+        mats.loaded = true;
         let t2 = js_sys::Date::now();
         info!("loaded in {:.0} ms: atlases {:.0}, generated textures {:.0}, maps {:.0}, unpacking {:.0}, world {:.0}", t2 - l.t_start, l.ms[0], l.ms[1], l.ms[2], l.ms[3], t2 - t1);
         js::loading(1.0);
@@ -241,6 +244,7 @@ fn frame(
     mut moon: Query<&mut DirectionalLight, (With<sky::Moon>, Without<sky::Sun>)>,
     mut cam_fx: Query<(Entity, &mut bevy::camera::Exposure, &mut Bloom, &mut bevy::light::AtmosphereEnvironmentMapLight), With<Camera3d>>,
     mut feed: ResMut<Feed>,
+    mut grass: ResMut<grass::Grass>,
 ) {
     let c = &mut *c;
     let (meshes, materials, images, mediums, paints) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4);
@@ -263,6 +267,7 @@ fn frame(
     }
     mats.retune(&tune, materials, paints);
     c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, &mut nodes);
+    grass.note(&mut c.mirror.seen);
     let cam = &game.sim.cam;
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
     if let Ok(mut t) = camera.single_mut() {
@@ -294,12 +299,13 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins(mats::plugin)
+        .add_plugins((mats::plugin, surfaces::plugin))
         .insert_non_send(Client::default())
         .insert_resource(Quality::from_page())
         .init_resource::<Feed>()
-        .add_systems(Startup, (sky::setup, lights::setup))
-        .add_systems(Update, (frame, lights::apply).chain())
+        .init_resource::<grass::Grass>()
+        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup))
+        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update)).chain())
         .run();
 }
 
