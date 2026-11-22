@@ -246,9 +246,9 @@ const KEYBITS = {
   KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8,
   ShiftLeft: 16, ShiftRight: 16, Space: 32, KeyF: 128, KeyE: 128, Enter: 128,
   Digit1: 256, Digit2: 512, Digit3: 1024, Digit4: 2048, KeyX: 4096,
-  // the moves (core/src/sim/moves.rs): R rolls, left with A held, right with D, else forward
-  // (A or D tapped twice quickly rolls too, in the game). Q and C are the boxing's.
-  KeyR: 32768,
+  // the moves (core/src/sim/moves.rs): Z rolls, left with A held, right with D, else forward
+  // (A or D tapped twice quickly rolls too, in the game). Q C V G are the boxing's, R N the radio's.
+  KeyZ: 32768,
 }
 const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
 let px = 0
@@ -509,7 +509,7 @@ function drawMap(x, z, heading, blips) {
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
 window.hwTest = {
-  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, r: 32768, rollleft: 8192, rollright: 16384 },
+  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384 },
   jobs() { return jobState },
   down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
   up(k) { test.keys &= ~(this.bits[k] || 0) },

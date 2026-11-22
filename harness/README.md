@@ -112,7 +112,7 @@ scenario file is its description.
 | Step | Meaning |
 | --- | --- |
 | `wait <s>` | wait in real seconds |
-| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x r rollleft rollright` (`r` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`) |
+| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`) |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
 | `fire <s>` / `click` | hold fire / one shot |
@@ -215,7 +215,7 @@ miss), `roll_dist` (metres the last roll covered), `roll_side` (`left right forw
 follow camera's field of view as a multiple of the usual). Keys: Shift sprint (8.6 m/s for 5.5 s of
 breath, back in 3.2 s; walking pace is 4.2), Space jump (2.2 m standing, 2.9 m from a sprint; onto
 a wall, a shed or a car he jumps at, and along it; a drop of 7.5 m or more still ends in the
-ragdoll), R rolls: left with A held, right with D, forward otherwise (or a double tap of A or D; 3.4 m in 0.62 s, a fifth
+ragdoll), Z rolls: left with A held, right with D, forward otherwise (or a double tap of A or D; 3.4 m in 0.62 s, a fifth
 of the usual chance of being shot for the first 0.45 s). Left and right are the camera's.
 
 Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse

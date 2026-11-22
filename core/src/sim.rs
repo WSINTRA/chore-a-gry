@@ -26,7 +26,7 @@ pub struct Input {
     pub mdy: f32,
     /// Abandon the current job (X).
     pub cancel: bool,
-    /// MOVES: a roll asked for this frame: 1 left, 2 right, 4 the roll key R (left or right with A or D held, else forward).
+    /// MOVES: a roll asked for this frame: 1 left, 2 right, 4 the roll key Z (left or right with A or D held, else forward).
     pub roll: u8,
 }
 

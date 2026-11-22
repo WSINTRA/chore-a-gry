@@ -178,7 +178,7 @@ wait 0.6
 key w down
 wait 0.5
 speed 0.3
-tap r
+tap z
 burst roll-forward-side 8 0.22
 key w up
 speed 1
@@ -193,9 +193,9 @@ rush 16 12
 orbit 140 7 3.2 1.0
 speed 0.3
 wait 1.2
-# R with D held: a roll to the right (the keys a player uses)
+# Z with D held: a roll to the right (the keys a player uses)
 key d down
-tap r
+tap z
 key d up
 burst dodge-car 10 0.25
 speed 1
