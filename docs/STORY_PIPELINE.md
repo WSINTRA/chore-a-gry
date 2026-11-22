@@ -1,0 +1,281 @@
+# The story pipeline
+
+How the story of `docs/STORY.md` becomes playable scenes: text files a writer edits, fixed steps
+that check them and turn them into game content, voice scripts and test scenarios, and the
+director in the core that plays them. Read `docs/STORY.md` (above all its representation rules)
+before writing anything.
+
+## The steps
+
+One command runs them all, in order, from the repository root:
+
+    node harness/story.mjs                 # every scene, on the WebGPU client
+    node harness/story.mjs 03-graft        # the same, playing only that scene's scenario
+    node harness/story.mjs --client webgl  # play on the WebGL client
+    node harness/story.mjs --no-build      # story files unchanged since the last build
+    node harness/story.mjs status          # only the status table, from what is on disk
+    node harness/story.mjs looked 03-graft # you have looked at that scene's contact sheet
+
+The heavy work runs on the build machine (`harness/remote.sh`, slot `CAG_SLOT`, default
+`story`); `--local` runs it here instead.
+
+| Step | What it does | Where its output goes |
+| --- | --- | --- |
+| (a) check | Reads every file of `story/` and stops the pipeline with `file:line: error: ...` for anything wrong: unknown characters, places, marks, words, dialogue or cuts; a stage that can never be reached; a `needs` on a scene that does not exist or comes later, or on a flag nothing sets; dialogue spoken by someone who is not in the scene; a cut-scene timeline whose shots leave a gap or overlap or do not end with it; banned words in narration or HUD text (`story/rules.txt`); a scene file not compiled in. Warnings (not fatal): a Romanes spelling used without its `{word}` markup, words that suggest mysticism, dialogue or cuts nothing plays. | `harness/out/story/check.txt` |
+| (b) compile | Builds the game. The story files are compiled in with `include_str!` (`core/src/story/data.rs`, `embedded`), so a build always carries the files as they are. | `executor-wasm/pkg*`, `harness/out/story/build.json` |
+| (c) voice scripts | One script per scene, one block per line of dialogue: its take id and file name, speaker, the line as spoken, a respelling for each Romanes word, the delivery note, whether it is recorded. And one per voice across all scenes. Take ids are `<scene>.<line key>`: never a number from the order, so adding, cutting or moving lines leaves the other takes matched. Also `voice/manifest.json`, the list of recorded takes and music files the game may play. | `voice/scripts/<scene>.txt`, `voice/scripts/_by_actor/<voice>.txt`, `voice/manifest.json` |
+| (d) scenarios | One harness scenario per scene that plays it start to finish with scripted input (the first option of each choice), shoots every cut-scene shot and every stage, and checks that the scene is done, that its flags are set and its words learned, and that the director met no errors. | `harness/scenarios/story-<scene>.hw` |
+| (e) run | Plays the scenarios on the build machine. Each makes a contact sheet. | `harness/out/[webgpu/]story-<scene>/`, `harness/out/story/<scene>.png` |
+| (f) report | The status table: per scene, validated, compiled into which client, scenario passing, lines recorded, shots looked at; the places the story needs that the map lacks; the checker's output. | `harness/out/story/status.md` |
+
+(a), (c) and (d) are one program (`cargo test -p chore_core --release --lib story_pipeline --
+--ignored --nocapture`, which `harness/remote.sh story` runs and fetches back). It writes nothing
+unless the check is clean, and it always writes the same bytes for the same story files (and the
+same recorded takes): everything is generated in a fixed order from the files alone.
+
+"Shots looked at" counts only when the contact sheet you looked at is the one on disk now: run
+`node harness/story.mjs looked <scene>` after looking (it records the sheet's hash in
+`story/looked.txt`); a new run makes it stale.
+
+## Adding a scene
+
+1. Read `docs/STORY.md`: the beat, its Play / Scene / Words / Where, section 2's rules.
+2. Copy the nearest scene in `story/scenes/` to `NN-name.txt` (the id is the file name), and
+   add the file to `embedded::SCENES` in `core/src/story/data.rs` (the checker tells you if you
+   forget).
+3. Write `needs`, the places (by name, with a `fallback` for any the map lacks), the marks, the
+   cast, the stages, the dialogue and any cut scenes. Mark it `draft` until the author signs the
+   lines off. New characters go in `story/cast.txt`, new words in `story/words.txt` (from the
+   Lav wordbook only), new music cues in `story/music.txt`.
+4. `node harness/story.mjs <scene>`. Fix every error it names; read the warnings.
+5. Look at `harness/out/story/<scene>.png` (and single shots in
+   `harness/out/webgpu/story-<scene>/`). Change camera framing, marks and timings until the cut
+   scenes read as scenes; run again. Then `node harness/story.mjs looked <scene>`.
+6. Tell the author the scene's voice script is ready (`voice/scripts/<scene>.txt`). Recordings
+   come back as `voice/takes/<take>.wav` (or `.ogg .opus .mp3 .m4a .flac`); run the pipeline
+   again so the manifest lists them.
+7. Add or close the scene's task in `harness/TASKS.md` ("Story").
+
+## The files
+
+All of them are plain text, one thing per line. `#` at the start of a line, or followed by a
+space, starts a comment. Words are separated by spaces; "double quotes" hold a word with spaces
+(`""` is an empty one). An indented line belongs to the `stage`, `dialogue` or `cut` above it.
+
+### `story/cast.txt`
+
+    id   "Display name"   look   voice   #colour
+    abraham  "Abraham"  ped:4  abraham  #9fd0ff
+
+`look`: `player` (Ladjo), `ped:<n>` (townsperson model `n % 10`, height from the tens; see `ped`
+in `harness/README.md`), `cop:<n>`, `none` (heard, not seen: the narrator). `voice` names the
+by-actor script. `colour` is the speaker's name in subtitles. `ladjo` and `narrator` must exist.
+
+### `story/words.txt`
+
+    id   "spelling"   "meaning"   "respelling"   theme   "HUD words"   source
+    gry  "gry"  "horse"  "GRY, to rhyme with dry"  animals  "horse,cob"  docs
+
+The only Romanes a scene may use. `HUD words` are the English words on the HUD this one replaces
+once known ("Horse" becomes "Gry"), `-` for none. `source`: `docs` (named in `docs/STORY.md`) or
+`lav` (checked against the Lav wordbook).
+
+### `story/rules.txt`
+
+    ban-in-narration-and-hud <words...>   # never in narrator lines, objectives, choices, titles, toasts
+    warn-anywhere <words...>              # a warning wherever they appear
+
+### `story/music.txt`
+
+    cue   "file under assets/music"
+
+### `story/scenes/NN-name.txt`
+
+Header lines:
+
+| Line | Meaning |
+| --- | --- |
+| `scene <id>` | must match the file name |
+| `title "<text>"`, `act <n>`, `beat <n>` | as in `docs/STORY.md` |
+| `draft` | the lines are a first draft (the voice script says so) |
+| `needs <scene-id>... flag:<flag>...` | what must be done first; the scene starts on its own once it is |
+| `time <hour>` | the hour the scene begins at |
+| `music <cue>` | music when it begins |
+| `start <mark> [teleport]` | where the player is put when the scene is jumped to (harness, reload); with `teleport`, also when it follows on in play |
+| `place <alias> "<name>" [fallback "<name>"]` | a named place, found at run time exactly as `place <name>` finds it (any part of the name). Never coordinates. A place the map lacks needs a fallback and is listed in the status table |
+| `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it |
+| `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
+| `cast <id> at <mark> [face <target>] [pose stand\|sit\|lean] [gesture <g>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face`: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle. Gestures: `none pockets fold point mug reach wave explain search`. `on`: Ladjo only, sat on a scene vehicle |
+| `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap` |
+| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
+| `done <effects>` | when the last stage is done |
+
+Stages run one after another (a stage whose `if` does not hold is passed over):
+
+    stage <id> <verb> <arguments>
+      text "<objective>"        # what the HUD says; {word|english} shows the English until the word is known
+      if <flag> | if !<flag>
+      start <effects>           # when the stage begins
+      then <effects>            # when it is done
+
+| Verb | The player | Built on |
+| --- | --- | --- |
+| `go <mark> [radius]` | gets there, any way | a job target (`Mode::Any`): marker, panel, map ring |
+| `drive <mark> [radius]` | gets there in a vehicle and stops | job target, `Mode::Drive` |
+| `ride <vehicle> <mark> [radius]` | gets there on the scene's vehicle (the trap) and stops | job target with the job's vehicle |
+| `talk <cast> <dialogue>` | walks up to them (a job target that follows them), then the conversation | dialogue |
+| `say <dialogue>` | a conversation where he stands | dialogue |
+| `narrate <dialogue>` | plays on while the lines run (no control taken) | dialogue |
+| `cut <timeline>` | watches a cut scene (Space skips it) | the timeline |
+| `wait <secs>` | waits | |
+| `fetch <item> <mark>` / `deliver <item> <mark>` | goes there on foot and stays a second | job target, `Mode::Foot` |
+| `follow <cast> <mark>` | keeps up while they walk to the mark (they wait if he falls behind) | |
+| `escape` | gets the police heat to nothing | `Sim::heat` |
+| `fight <cast>` | knocks them down (no fighting system yet: see TASKS) | |
+| `job <kind> [seed]` | does one of the game's jobs (`gry`, `hay`, ...) | `Sim::job_start` |
+| `work <n>` | does n jobs of his choosing from the boards | `Jobs::done` |
+| `goto <stage>` / `end` | jumps / ends the scene | |
+
+A failed or abandoned job target is set up again after two seconds: every stage is its own retry
+point.
+
+Dialogue:
+
+    dialogue <id>
+      say <key> <speaker> "<text>" [note "<delivery>"] [if <flag>] [then <effects>]
+      choose <key>
+        option <key> "<label>" [then <effects>]
+
+`<key>` names the take (`<scene>.<key>`): letters, digits, `-`, `_`, unique in the scene. Romanes
+is marked `{id}` (`{gry}s` for a plural); the subtitle shows it highlighted, with its meaning
+until the player knows it; the line marks the word *heard*. Picking an option sets the flag
+`<dialogue>.<option>` and runs its effects; later lines can be shown only on one branch with
+`if <dialogue>.<option>`. F moves a conversation on; 1-4 answer.
+
+Cut scenes are timelines. Every line starts with its time in seconds:
+
+    cut <id>
+      letterbox off                     # (on by default)
+      0    shot 6 wide on ladjo from wallend lens 135 height 1.5
+      0.8  line n1
+      6    shot 4 close on abraham angle 20 lens 85 push 0.5
+      6.2  move ladjo to stand [walk|stroll|run]
+      7    face ladjo abraham
+      7    pose abraham sit
+      7    gesture abraham explain
+      8    sound creak
+      8    music <cue>|stop
+      9    fade out 1.5    /    fade in 1.5
+      9    title "<big>" "<small>" 4
+      9    do <effects>
+      10   end
+
+Shots must follow one another from 0 to `end` with no gap. `shot <secs> <framing> on <subject>`:
+framings `xclose close mclose medium full wide xwide` set how much of the subject fills the frame;
+the subject is a cast member, a mark or a vehicle, or two joined by `+` for a two-shot. Options:
+`lens <mm>` (35 mm-equivalent focal length: it sets the field of view, and the camera stands as
+far off as the framing needs), `angle <deg>` round the subject from in front of it (90 its left,
+180 behind), `height <m>` above the ground, `from <mark>` (the camera stands on a mark and looks
+at the subject), and one move over the shot: `push <m>`, `pull <m>`, `pan <deg>`, `rise <m>`.
+`line <key>` shows a line of any dialogue of the scene and plays its take.
+
+Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <word>`,
+`standing <who> <+n>`, `item <name> <+n>`, `unlock <what>`, `cash <+n>`, `rep <+n>`,
+`music <cue>|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
+`put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
+*met*), `park <vehicle> <mark> <bearing>`.
+
+A short example (beat 3's offer, abridged):
+
+    scene 03-graft
+    title "Graft"
+    needs 02-the-green
+    start edge
+    place green "The Green"
+    place shops "Whinney Garth Shops"
+    mark edge      green centre -30 -6
+    mark kerbgreen green centre -35 -3
+    mark shopfront shops front 0 -6
+    mark lean      shops front -0.4 -4.3
+    vehicle cart trap at kerbgreen face bearing 0
+    cast mallones-man at lean face cart gesture reach
+
+    stage shops ride cart shopfront 7
+      text "Take the trap down to Whinney Garth Shops"
+    stage offer cut offer
+    stage answer say answer
+
+    dialogue answer
+      choose reply
+        option quiet "Say nothing. Keep your eyes on the road." then standing estate 1
+        option hard "Tell him to take his hand off the trap" then standing mallone -1
+      say a1 ladjo "Take your hand off my trap." if answer.hard
+      say a4 ladjo "I'll earn my {poshes} straight." then learn poshes
+
+    cut offer
+      0    shot 5 wide on cart angle -90 lens 35
+      5    shot 5 close on ladjo angle 90 lens 85
+      5.2  line a4
+      10   end
+
+## In the game
+
+`core/src/story/director.rs` plays the scenes. What it does:
+
+- **Story state** (saved with the game's progress): scenes done, flags, words (heard, met,
+  known), standing with people, items, the scene under way. A reload starts that scene again
+  from its beginning (scenes are the checkpoints).
+- **Scenes in order**: a fresh game opens on the first scene (not under the harness, and not with
+  `?story=0`); each scene starts as soon as its `needs` are met. `?story=<scene>` in the page's
+  address jumps to one.
+- **Stages** on the jobs machinery: a place to reach is a job (`JobKind::Story`, made by
+  `Sim::job_story`) with the jobs' own marker, panel, map ring and failure handling; a `job`
+  stage is one of the game's jobs as it is.
+- **People on marks**: the scene's characters are townspeople models placed on their marks,
+  walking to new marks, facing, sitting, with gestures (`render.rs`, `gesture_hands`); the
+  simulation leaves them alone (`Human::actor`).
+- **Cut scenes**: the camera (position, target, field of view from the lens: both clients follow
+  `Cam::fov`), moves, poses, gestures, subtitles, sounds, music, fades, titles and letterbox,
+  played in the world itself. Space skips (everything still to happen happens at once).
+- **Conversations**: the player stops, the camera looks at whoever speaks over the other's
+  shoulder, subtitles carry the speaker's name and colour and highlight the Romanes, choices on
+  1-4. Narration plays over the game without taking it.
+- **Words**: known words replace their English on the HUD (prompts, the job panel, the board,
+  toasts); a word floated over a thing (`label`) is met; the pause menu has a wordbook page with
+  every word heard so far (`story book on` shows it in the game).
+- **Voice and music**: a line whose take is listed in `voice/manifest.json` plays it (music ducks
+  under it, and the subtitle stays up as long as the take); otherwise subtitles only. Music cues
+  play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
+
+Not yet: performance beyond gestures (faces, lip movement, turning heads to a speaker), the
+narrator's voice over the title screen, a fight, stealth, props for scenes beyond the few loose
+things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
+cutting a conversation's camera between more than two people, lines that play while walking.
+See `harness/TASKS.md`, "Story".
+
+## Harness
+
+Commands (`story ...` in a scenario or `do`): `start <scene>` (jump to it), `reset` (forget the
+story), `stop`, `flag <f> [0]`, `learn <word>`, `skip` (finish the stage, or play out a cut),
+`seek <secs>` (the cut scene from its start to that time, held there), `play` (let it run on),
+`next` (the next line), `choose <n>`, `goto` (to what the stage wants), `mount <vehicle>` (onto a
+scene vehicle), `book on|off` (the wordbook in the game), `linedur <take> <secs>`.
+
+Snapshot fields: `story_scene story_stage story_stage_id story_n` (stages done in this scene)
+`story_mode` (`none play job approach talk narrate choose cut`) `story_cut story_shot story_line
+story_text story_flags story_known story_words story_done story_control story_errors`.
+
+## Where the code is
+
+- `story/` the story; `voice/` scripts, takes and the manifest.
+- `core/src/story.rs` the module and its tests (parser, checker errors with lines, stable take
+  ids, the same output every time, the director playing scenes through their stages, HUD words,
+  saves); `story/data.rs` the files read; `story/check.rs` step (a); `story/gen.rs` steps (c) and
+  (d); `story/places.rs` places by name; `story/director.rs` the runtime.
+- Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, commands, snapshot, HUD
+  words, the save), `sim.rs` (`Human::actor`, `Human::gesture`, `Cam::fov`), `jobs.rs`
+  (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (gestures), `js.rs` and
+  `executor-wasm/main.js` (`hw.story`, `hw.voice`, `hw.music`, the overlay, the wordbook),
+  `game/src/lib.rs` and `webgpu/src/lib.rs` (the field of view).
+- `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build
+  machine.

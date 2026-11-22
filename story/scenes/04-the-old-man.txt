@@ -67,7 +67,7 @@ dialogue first
   say k9 abraham "The kettle's on the {yog}. Sit." note "end of the matter"
 
 cut lesson
-  0    shot 5 wide on abraham angle 30 lens 28 height 2.0
+  0    shot 5 wide on abraham angle -35 lens 28 height 2.0
   0.2  move ladjo to stand
   5    shot 5 full on ladjo+abraham angle 0 lens 35
   6.5  face ladjo abraham

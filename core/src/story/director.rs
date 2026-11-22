@@ -127,6 +127,8 @@ struct CutRun {
     line: Option<(String, String, f32)>,
     title: Option<(String, String, f32)>,
     fade: (f32, f32, f32, f32),
+    /// Events whose effects have happened (they happen once, however often it is sought through).
+    fx_done: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -648,6 +650,8 @@ impl Director {
     /// One frame of the story, after the simulation has stepped.
     pub fn update(&mut self, sim: &mut Sim, dt: f32) {
         self.time += dt;
+        // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
+        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
         if self.run.is_none() {
             if self.autostart {
                 self.autostart = false;
@@ -808,7 +812,7 @@ impl Director {
                     Some(ci) => {
                         let run = self.run.as_ref().unwrap();
                         let start = run.actors.iter().enumerate().filter_map(|(i, a)| sim.humans.iter().find(|h| h.id == a.id).map(|h| (i, h.x, h.z, h.heading))).collect();
-                        Phase::Cut(Box::new(CutRun { cut: ci, t: 0.0, paused: false, next: 0, shot: None, start, player0: (sim.player.x, sim.player.z, sim.player.heading), line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0) }))
+                        Phase::Cut(Box::new(CutRun { cut: ci, t: 0.0, paused: false, next: 0, shot: None, start, player0: (sim.player.x, sim.player.z, sim.player.heading), line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0 }))
                     }
                     None => Phase::Wait(0.0),
                 }
@@ -898,7 +902,6 @@ impl Director {
                 if !running {
                     let last = sim.jobs.last.clone();
                     if last == format!("done:{}", key) {
-                        sim.jobs.last.clear();
                         return (Phase::Job { kind, retry }, true);
                     }
                     // failed or dropped: set it up again after a moment
@@ -1029,7 +1032,9 @@ impl Director {
                 self.sim_actors(sim, gap);
             }
             c.t = c.t.max(e.t);
+            let first = c.next >= c.fx_done;
             c.next += 1;
+            c.fx_done = c.fx_done.max(c.next);
             match &e.ev {
                 Ev::Shot(s) => c.shot = Some((e.t, s.clone())),
                 Ev::Move { cast, mark, speed } => {
@@ -1069,9 +1074,10 @@ impl Director {
                         for w in words_in(&l.text) {
                             self.learn(sim, &w, HEARD);
                         }
-                        let then = l.then.clone();
-                        for fx in &then {
-                            self.apply(sim, fx);
+                        if first {
+                            for fx in l.then.clone() {
+                                self.apply(sim, &fx);
+                            }
                         }
                         c.line = Some((l.speaker.clone(), key.clone(), e.t + line_secs(&l.text)));
                         if live {
@@ -1097,8 +1103,11 @@ impl Director {
                 }
                 Ev::Title { a, b, secs } => c.title = Some((a.clone(), b.clone(), e.t + secs)),
                 Ev::Do(fx) => {
+                    // a teleport is where people stand, so it happens again when sought through
                     for f in fx.clone() {
-                        self.apply(sim, &f);
+                        if first || matches!(f, Effect::Teleport(_) | Effect::Put(..)) {
+                            self.apply(sim, &f);
+                        }
                     }
                 }
                 Ev::End => {}
@@ -1142,8 +1151,8 @@ impl Director {
             sim.player.z = c.player0.1;
             sim.player.heading = c.player0.2;
         }
-        let keep = (c.cut, c.start.clone(), c.player0);
-        *c = CutRun { cut: keep.0, t: 0.0, paused: true, next: 0, shot: None, start: keep.1, player0: keep.2, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0) };
+        let keep = (c.cut, c.start.clone(), c.player0, c.fx_done);
+        *c = CutRun { cut: keep.0, t: 0.0, paused: true, next: 0, shot: None, start: keep.1, player0: keep.2, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: keep.3 };
         self.cut_advance(sim, sc, &mut c, t.max(0.0), false);
         self.cut_camera(sim, &c);
         self.control = true;
@@ -1240,8 +1249,11 @@ impl Director {
     fn subject(&self, sim: &Sim, id: &str) -> Option<(f32, f32, f32, f32)> {
         if id == "ladjo" {
             if let Some(i) = sim.player_car() {
+                // where he sits
                 let c = &sim.cars[i];
-                return Some((c.x, c.z, c.h, if c.is_trap() { 1.9 } else { 1.2 }));
+                let s = crate::sim::seat_local(c.kind);
+                let (x, z) = c.local(s.0, s.1);
+                return Some((x, z, c.h, s.2 + 0.1));
             }
             return Some((sim.player.x, sim.player.z, sim.player.heading, 1.0));
         }

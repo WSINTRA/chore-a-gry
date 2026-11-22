@@ -51,7 +51,8 @@ stage search talk constable search
 stage home go home 5
   text "Home: The Green"
 
-done flag out.home
+# the cob has been gone a fortnight (scene 02 finds him)
+done flag out.home; flag cob.gone
 
 # ------------------------------------------------------------------ the release
 

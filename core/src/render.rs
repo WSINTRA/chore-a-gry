@@ -1025,6 +1025,8 @@ pub struct Render {
     /// Harness: hold every parked car's doors this far open (0..1) and its wheels at this lock
     /// (-1..1), for looking at them.
     pub show: Option<(f32, f32)>,
+    /// STORY HOOK: a cut scene or a conversation: Ladjo's hands are empty.
+    pub story_unarmed: bool,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
@@ -1401,6 +1403,7 @@ impl Render {
             time_of_day: !sky_dome,
             hour: crate::app::DEFAULT_HOUR,
             show: None,
+            story_unarmed: false,
             sky,
             humans: HashMap::new(),
             player,
@@ -2230,7 +2233,7 @@ impl Render {
                     let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
                     gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
                     gait.elev = elev;
-                    gait.armed = board.is_none() && !carrying;
+                    gait.armed = board.is_none() && !carrying && !self.story_unarmed;
                     gait.weapon = p.weapon;
                     gait.dead = p.dead;
                     gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);

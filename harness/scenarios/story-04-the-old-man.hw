@@ -4,12 +4,10 @@ story start 04-the-old-man
 until story_scene == 04-the-old-man 10
 wait 1.5
 # stage rumour (narrate 1)
-until story_n >= 0 60
 wait 1.0
 shot 01-rumour-narration
 until story_n >= 1 60
 # stage arrive (go 2)
-until story_n >= 1 60
 wait 0.5
 shot 02-arrive-objective
 story goto
@@ -17,7 +15,6 @@ wait 1.2
 shot 02-arrive-there
 until story_n >= 2 60
 # stage lesson (cut 3)
-until story_n >= 2 60
 until story_mode == cut 10
 story seek 3.00
 wait 0.9
@@ -49,7 +46,6 @@ tap space
 until story_mode != cut 5
 until story_n >= 3 60
 # stage words (talk 4)
-until story_n >= 3 60
 story goto
 until story_control == true 10
 wait 0.9
@@ -70,7 +66,6 @@ wait 0.7
 story next
 until story_n >= 4 60
 # stage water (fetch 5)
-until story_n >= 4 60
 wait 0.5
 shot 05-water-objective
 story goto
@@ -78,7 +73,6 @@ wait 1.2
 shot 05-water-there
 until story_n >= 5 60
 # stage kettle (deliver 6)
-until story_n >= 5 60
 wait 0.5
 shot 06-kettle-objective
 story goto
@@ -86,7 +80,6 @@ wait 1.2
 shot 06-kettle-there
 until story_n >= 6 60
 # stage tea (say 7)
-until story_n >= 6 60
 until story_control == true 10
 wait 0.9
 shot 07-tea-talk

@@ -4,7 +4,6 @@ story start 03-graft
 until story_scene == 03-graft 10
 wait 1.5
 # stage work (work 1)
-until story_n >= 0 60
 job start chippy 1
 until job == chippy 4
 job goto
@@ -21,12 +20,10 @@ until job_last == done:chippy 15
 shot 01-work-worked
 until story_n >= 1 60
 # stage docked (narrate 2)
-until story_n >= 1 60
 wait 1.0
 shot 02-docked-narration
 until story_n >= 2 60
 # stage shops (ride 3)
-until story_n >= 2 60
 story mount cart
 until in_car == true 4
 wait 0.6
@@ -36,7 +33,6 @@ wait 1.5
 shot 03-shops-there
 until story_n >= 3 60
 # stage offer (cut 4)
-until story_n >= 3 60
 until story_mode == cut 10
 story seek 3.00
 wait 0.9
@@ -65,7 +61,6 @@ tap space
 until story_mode != cut 5
 until story_n >= 4 60
 # stage answer (say 5)
-until story_n >= 4 60
 until story_control == true 10
 wait 0.9
 shot 05-answer-talk

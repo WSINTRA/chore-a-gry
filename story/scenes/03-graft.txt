@@ -76,7 +76,7 @@ cut offer
   0    shot 5 wide on cart angle -90 lens 35 height 1.7
   0.3  move mallones-man to lean
   0.3  face mallones-man cart
-  5    shot 5 medium on mallones-man angle 15 lens 50
+  5    shot 5 medium on mallones-man angle 15 lens 50 height 2.3
   7.6  gesture mallones-man reach
   7.6  line o1
   10   shot 6 close on ladjo angle 90 lens 85

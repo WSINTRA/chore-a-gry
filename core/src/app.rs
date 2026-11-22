@@ -689,6 +689,7 @@ impl App {
         if let Some(u) = self.story.ui(&self.sim) {
             js::story(&u);
         }
+        self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
         self.render.sync(&mut self.scene, &mut self.sim, dt);

@@ -23,6 +23,19 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
     let a = |i: usize| args.get(i).copied().unwrap_or("");
     match a(0) {
         "start" => {
+            // jumping to a scene: what it needs is taken as done
+            let mut todo = vec![a(1).to_string()];
+            while let Some(id) = todo.pop() {
+                if let Some(sc) = data::story().scene(&id) {
+                    for (n, _) in &sc.needs {
+                        if let data::Need::Scene(s) = n {
+                            if d.st.done.insert(s.clone()) {
+                                todo.push(s.clone());
+                            }
+                        }
+                    }
+                }
+            }
             d.start(sim, a(1), true);
         }
         "reset" => d.reset(sim),

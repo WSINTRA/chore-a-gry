@@ -358,7 +358,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
             }
             Verb::Wait { .. } | Verb::Escape | Verb::Goto { .. } | Verb::End => {}
         }
-        let _ = writeln!(o, "until story_n >= {} 60", k + 1);
+        // (after the last stage the scene is over and the next one may begin: `story_done` says so)
+        if k + 1 < path.len() {
+            let _ = writeln!(o, "until story_n >= {} 60", k + 1);
+        }
     }
     let _ = writeln!(o, "# the scene is done and has left its mark");
     let _ = writeln!(o, "until story_done ~ {} 20", sc.id);

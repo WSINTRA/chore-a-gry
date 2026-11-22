@@ -437,6 +437,8 @@ pub struct Jobs {
     pub boards: Vec<(f32, f32, bool)>,
     boards_cell: (i32, i32),
     hint_t: f32,
+    /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
+    pub cob_away: bool,
 }
 
 impl Default for Jobs {
@@ -468,6 +470,7 @@ impl Default for Jobs {
             boards: vec![],
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
+            cob_away: false,
         }
     }
 }
@@ -1117,7 +1120,7 @@ impl Sim {
     /// True while the player's own cob has been made off with (the Gry job): it is not on its
     /// tether by the wagon.
     pub fn gry_chored(&self) -> bool {
-        self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry)
+        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry)
     }
 
     fn toast(&mut self, s: impl Into<String>) {

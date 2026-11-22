@@ -4,7 +4,6 @@ story start 02-the-green
 until story_scene == 02-the-green 10
 wait 1.5
 # stage door (go 1)
-until story_n >= 0 60
 wait 0.5
 shot 01-door-objective
 story goto
@@ -12,7 +11,6 @@ wait 1.2
 shot 01-door-there
 until story_n >= 1 60
 # stage tether (go 2)
-until story_n >= 1 60
 wait 0.5
 shot 02-tether-objective
 story goto
@@ -20,7 +18,6 @@ wait 1.2
 shot 02-tether-there
 until story_n >= 2 60
 # stage neighbour (talk 3)
-until story_n >= 2 60
 story goto
 until story_control == true 10
 wait 0.9
@@ -45,7 +42,6 @@ wait 0.7
 story next
 until story_n >= 3 60
 # stage fire (go 4)
-until story_n >= 3 60
 wait 0.5
 shot 04-fire-objective
 story goto
@@ -53,7 +49,6 @@ wait 1.2
 shot 04-fire-there
 until story_n >= 4 60
 # stage hay (fetch 5)
-until story_n >= 4 60
 wait 0.5
 shot 05-hay-objective
 story goto
@@ -61,7 +56,6 @@ wait 1.2
 shot 05-hay-there
 until story_n >= 5 60
 # stage feed (deliver 6)
-until story_n >= 5 60
 wait 0.5
 shot 06-feed-objective
 story goto
@@ -69,7 +63,6 @@ wait 1.2
 shot 06-feed-there
 until story_n >= 6 60
 # stage cob (job 7)
-until story_n >= 6 60
 until job == gry 6
 wait 0.6
 shot 07-cob-job
@@ -85,7 +78,6 @@ wait 0.8
 shot 07-cob-done
 until story_n >= 7 60
 # stage back (talk 8)
-until story_n >= 7 60
 story goto
 until story_control == true 10
 wait 0.9

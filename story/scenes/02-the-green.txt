@@ -33,6 +33,7 @@ prop haybale bale at hay
 
 stage door go door 3
   text "The {varder|wagon}, where he left it"
+  start flag cob.gone
   then learn varder
 
 stage tether go tether 3
@@ -56,7 +57,7 @@ stage feed deliver hay mareside
 
 stage cob job gry 1
   text "Find the {gry|cob}"
-  start music take-what-is-yours
+  start music take-what-is-yours; unflag cob.gone
   then music stop
 
 stage back talk maureen back

@@ -4,7 +4,6 @@ story start 01-out
 until story_scene == 01-out 10
 wait 1.5
 # stage release (cut 1)
-until story_n >= 0 60
 until story_mode == cut 10
 story seek 5.40
 wait 0.9
@@ -24,7 +23,6 @@ tap space
 until story_mode != cut 5
 until story_n >= 1 60
 # stage tostop (go 2)
-until story_n >= 1 60
 wait 0.5
 shot 02-tostop-objective
 story goto
@@ -32,7 +30,6 @@ wait 1.2
 shot 02-tostop-there
 until story_n >= 2 60
 # stage bus (cut 3)
-until story_n >= 2 60
 until story_mode == cut 10
 story seek 1.20
 wait 0.9
@@ -46,7 +43,6 @@ tap space
 until story_mode != cut 5
 until story_n >= 3 60
 # stage walk (go 4)
-until story_n >= 3 60
 wait 0.5
 shot 04-walk-objective
 story goto
@@ -54,7 +50,6 @@ wait 1.2
 shot 04-walk-there
 until story_n >= 4 60
 # stage search (talk 5)
-until story_n >= 4 60
 story goto
 until story_control == true 10
 wait 0.9
@@ -87,7 +82,6 @@ wait 0.7
 story next
 until story_n >= 5 60
 # stage home (go 6)
-until story_n >= 5 60
 wait 0.5
 shot 06-home-objective
 story goto
