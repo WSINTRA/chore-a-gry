@@ -419,12 +419,26 @@ impl App {
                 if word == "lane" {
                     let n = crate::roads::net();
                     let want = g(2, 0.0);
-                    if let Some(hit) = n.nearest_where(x, z, 80.0, |_, e| e.class.traffic()) {
-                        let ed = &n.edges[hit.edge as usize];
-                        let d = ed.at(hit.s).1;
-                        let fwd = d[0] * want.sin() + d[1] * want.cos() >= 0.0;
-                        let fwd = if ed.oneway { true } else { fwd };
-                        let (p, hd) = n.lane(hit.edge, hit.s, fwd);
+                    // the nearest stretch of road running the heading's way (or against it)
+                    let (wx, wz) = (want.sin(), want.cos());
+                    let mut best: Option<(f32, u32, f32)> = None;
+                    n.segs_near(x, z, 80.0, |e, k| {
+                        let ed = &n.edges[e as usize];
+                        let (pa, pb) = (ed.pts[k as usize], ed.pts[k as usize + 1]);
+                        let d = crate::roads::unit(crate::roads::sub(pb, pa));
+                        if !ed.class.traffic() || (d[0] * wx + d[1] * wz).abs() < 0.6 {
+                            return;
+                        }
+                        let (dist, t) = crate::roads::seg_dist([x, z], pa, pb);
+                        if dist < 80.0 && best.map_or(true, |b| dist < b.0) {
+                            best = Some((dist, e, ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * t));
+                        }
+                    });
+                    if let Some((_, e, s0)) = best {
+                        let ed = &n.edges[e as usize];
+                        let d = ed.at(s0).1;
+                        let fwd = ed.oneway || d[0] * wx + d[1] * wz >= 0.0;
+                        let (p, hd) = n.lane(e, s0, fwd);
                         (x, z, h) = (p[0], p[1], Some(hd));
                     }
                 }

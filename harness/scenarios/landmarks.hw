@@ -23,11 +23,10 @@ placecam 30 60 16 6 st hilda
 wait 1
 shot church-and-yard
 photo off
-place bus station
+placecam 10 50 10 2 bus station
 wait 2.5
-orbit 180 22 8 3
-wait 1
 shot bus-station
+photo off
 place wagon and horses
 wait 2.5
 orbit 180 20 7 3
@@ -100,25 +99,22 @@ orbit 90 60 14 2
 wait 1
 shot pier-from-the-sands
 orbit off
-place coble landing
+placecam 160 26 7 1 coble landing
 wait 2.5
-orbit 180 24 8 1
-wait 1
 shot coble-landing
-place viaduct
+photo off
+placecam 60 90 10 10 viaduct
 wait 2.5
-orbit 180 30 8 8
-wait 1
 shot viaduct-from-the-lane
+photo off
 placecam 90 30 3 8 viaduct
 wait 1
 shot viaduct-arches
 photo off
-place station
+placecam 0 55 10 3 station
 wait 2.5
-orbit 180 20 7 3
-wait 1
 shot station
+photo off
 place raven howe
 wait 2.5
 orbit 180 30 6 20
@@ -153,7 +149,7 @@ wait 2.5
 orbit 180 26 8 8
 wait 1
 shot gas-works
-place prison
+place north sands
 wait 2.5
 orbit 180 30 9 4
 wait 1

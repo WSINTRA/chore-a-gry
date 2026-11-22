@@ -3767,6 +3767,23 @@ mod tests {
     }
 
     #[test]
+    fn the_police_come_when_called() {
+        // wanted at the start: police cars come from the junctions round about, and officers
+        // get out on foot, within half a minute
+        let mut s = Sim::new(12);
+        let inp = Input::default();
+        s.crime(0.0, 2);
+        let (mut cars, mut foot) = (0, 0);
+        for _ in 0..(30 * 30) {
+            s.step(&inp, 1.0 / 30.0);
+            cars = cars.max(s.cars.iter().filter(|c| c.kind.is_cop()).count());
+            foot = foot.max(s.humans.iter().filter(|h| h.kind != HKind::Ped).count());
+        }
+        assert!(cars > 0, "no police car came");
+        assert!(foot > 0, "{cars} police cars came but nobody got out");
+    }
+
+    #[test]
     fn rampage_escalates_heat() {
         let mut s = Sim::new(11);
         let mut inp = Input { fire: true, weapon: Some(3), ..Default::default() };
