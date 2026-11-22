@@ -1,0 +1,1378 @@
+# Shared helpers for building game assets in Blender and exporting them.
+#
+# An asset script builds named parts out of ordinary Blender objects, then calls `finish()`, which
+# unwraps everything into one atlas, bakes the materials into it, and writes
+#   game/assets/<name>.png     base colour (sRGB), ambient occlusion multiplied in
+#   game/assets/<name>_n.png   tangent-space normal map (linear data, OpenGL convention: +Y up)
+#   game/assets/<name>_r.png   linear data: R ambient occlusion, G roughness, B metallic (glTF packing)
+#   game/assets/<name>.hwm     the meshes, one per part, in the game's "HWM2" format
+#   assets/out/<name>_*.png    preview renders; <name>_maps.png compares colour-only with all maps
+# See assets/MAPS.md for the conventions. Every material made by the kit carries a "surface": a
+# procedural height (baked to the normal map) and roughness / metallic variation, chosen by `surf`
+# or guessed from the material's name (`guess_surf`).
+#
+# Parts matter when the game animates the asset: each part is a rigid piece with its own pivot.
+# Blender is z-up; the exporter converts to the game's y-up (x, y, z) -> (x, z, -y).
+#
+# "HWM2": u32 mesh count, then per mesh: 16-byte name, u32 vertex count, u32 triangle count,
+# 3 f32 pivot, vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices.
+# ("HWM1", written by trees.py, is the same without the pivot.)
+import bpy, bmesh, math, os, struct, json, time, zlib
+from mathutils import Vector, Matrix, Euler
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "out")
+GAME = os.path.join(HERE, "..", "game", "assets")
+os.makedirs(OUT, exist_ok=True)
+os.makedirs(GAME, exist_ok=True)
+
+
+def reset():
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
+    s = bpy.context.scene
+    s.render.engine = "CYCLES"
+    s.cycles.samples = 32
+    s.cycles.use_denoising = False
+    s.view_settings.view_transform = "Standard"
+    return s
+
+
+# Surface kinds, guessed from a material's name when the script does not say (first match wins).
+SURF_WORDS = (
+    ("glass", "glass"), ("lens", "glass"), ("glow", "glass"), ("bulb", "glass"), ("ember", "plain"), ("eye", "gloss"),
+    ("pearl", "gloss"), ("china", "gloss"), ("vase", "gloss"), ("dial", "gloss"),
+    ("chrome", "metal"), ("steel", "metal"), ("brass", "metal"), ("gold", "metal"), ("silver", "metal"), ("alu", "metal"),
+    ("galv", "metal"), ("burner", "metal"), ("bowl", "metal"), ("stud", "metal"), ("buckle", "metal"), ("zip", "metal"),
+    ("iron", "iron"), ("lug", "iron"), ("rust", "iron"),
+    ("rubber", "rubber"), ("tyre", "rubber"), ("sole", "rubber"), ("hose", "rubber"), ("gasket", "rubber"), ("liner", "rubber"),
+    ("leather", "leather"), ("belt", "leather"), ("boot", "leather"), ("shoe", "leather"), ("strap", "leather"), ("holster", "leather"),
+    ("canvas", "canvas"),
+    ("skin", "skin"), ("muzzle", "skin"), ("lip", "skin"),
+    ("hair", "hair"), ("mane", "hair"), ("lash", "hair"), ("brow", "hair"),
+    ("fur", "fur"), ("coat", "fur"), ("fawn", "fur"), ("belly", "fur"),
+    ("hoof", "horn"),
+    ("wood", "wood"), ("pine", "wood"), ("plank", "wood"), ("post", "wood"), ("timber", "wood"), ("slat", "wood"), ("hardboard", "wood"),
+    ("stone", "stone"), ("rubble", "stone"), ("brick", "stone"), ("concrete", "stone"), ("plaster", "stone"), ("ash", "stone"),
+    ("char", "stone"), ("cork", "stone"),
+    ("rope", "fibre"), ("twine", "fibre"), ("lace", "fibre"), ("straw", "fibre"), ("stalk", "fibre"), ("hay", "fibre"),
+    ("carpet", "cloth"), ("cloth", "cloth"), ("lining", "cloth"), ("linen", "cloth"), ("quilt", "cloth"), ("velvet", "cloth"),
+    ("cushion", "cloth"), ("shirt", "cloth"), ("wool", "cloth"), ("tweed", "cloth"), ("trouser", "cloth"), ("satin", "cloth"),
+    ("kerchief", "cloth"), ("tartan", "cloth"), ("jean", "cloth"), ("denim", "cloth"), ("sock", "cloth"), ("fleece", "cloth"),
+    ("card", "paper"), ("carton", "paper"), ("book", "paper"), ("sleeve", "paper"), ("sign", "paper"), ("header", "paper"),
+    ("plastic", "plastic"), ("trim", "plastic"), ("bumper", "plastic"), ("radio", "plastic"), ("knob", "plastic"), ("handle", "plastic"),
+    ("cone", "plastic"), ("wrap", "plastic"), ("toy", "plastic"), ("tape", "plastic"), ("shelf", "plastic"), ("black", "plastic"),
+    ("gapm", "plain"), ("ink", "plain"), ("stencil", "plain"),
+    ("enamel", "paint"), ("paint", "paint"),
+)
+HARD = ("paint", "paint_wood", "wood", "metal", "iron", "plastic", "stone", "horn", "gloss")
+
+
+def guess_surf(name, rough=0.6, metal=0.0, grain=0.0):
+    n = name.lower()
+    if metal >= 0.5:
+        return "iron" if "iron" in n else "metal"
+    for word, kind in SURF_WORDS:
+        if word in n:
+            if kind == "wood" or grain <= 0:
+                return kind
+    if grain > 0:
+        return "paint_wood"
+    return "paint" if rough < 0.7 else "plain"
+
+
+class Kit:
+    """Builds meshes with bmesh (no operators), so it works headless and inside the UI."""
+    # radius of the rounding baked into the normal map along the hard edges of wood, metal, paint,
+    # plastic and stone (metres; 0 turns it off). Scripts for small things set it lower.
+    bevel_r = 0.004
+    # scales every surface's relief
+    bump_gain = 1.0
+
+    def __init__(self, scene):
+        self.scene = scene
+        self.mats = {}
+        self.objs = []  # (object, part name)
+        self.part = "body"
+        self.pivots = {"body": Vector((0, 0, 0))}
+        # added to the position of everything built while it is set (moves a group of pieces)
+        self.origin = Vector((0, 0, 0))
+        self._count = 0
+        self._relief = {}       # node tree -> [(socket, millimetres)] from painted layers
+        self._gloss = {}        # node tree -> [(socket, roughness change)] from painted layers
+
+    # ---- parts
+    def set_part(self, name, pivot=(0, 0, 0)):
+        self.part = name
+        self.pivots.setdefault(name, Vector(pivot))
+
+    # ---- materials
+    def mat(self, name, color, rough=0.6, metal=0.0, grain=0.0, grain_scale=30.0, wear=0.0, surf=None, bump=1.0, **surf_kw):
+        """Principled material. `grain` adds wood-grain streaks to the colour (running along the
+        longest side of each piece), `wear` adds blotchy fading; both end up in the baked colour
+        and, through `surface()`, in the normal and roughness maps. `surf` names the kind of
+        surface (see `surface`); left out, it is guessed from the name."""
+        if name in self.mats:
+            return self.mats[name]
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        b.inputs["Roughness"].default_value = rough
+        b.inputs["Metallic"].default_value = metal
+        col = (color[0], color[1], color[2], 1.0)
+        base = nt.nodes.new("ShaderNodeRGB")
+        base.outputs[0].default_value = col
+        out = base.outputs[0]
+        if grain > 0:
+            nz = self._grain(nt, grain_scale)
+            mix = nt.nodes.new("ShaderNodeMixRGB")
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Fac"].default_value = grain
+            nt.links.new(out, mix.inputs["Color1"])
+            nt.links.new(nz, mix.inputs["Color2"])
+            out = mix.outputs["Color"]
+        if wear > 0:
+            out = self._scale(nt, out, self._range(nt, self._wear(nt), 0.35, 0.75, 1.0 - wear, 1.0 + wear * 0.4))
+        nt.links.new(out, b.inputs["Base Color"])
+        self.mats[name] = m
+        self.surface(m, surf or guess_surf(name, rough, metal, grain), bump=bump, wear=wear, grain=grain, grain_scale=grain_scale, **surf_kw)
+        return m
+
+    def _grain(self, nt, grain_scale):
+        """Streaky noise along each piece's own long axis (the "lp" attribute written by `_add`)."""
+        n = nt.nodes.get("grain")
+        if n:
+            return n.outputs["Fac"]
+        at = nt.nodes.new("ShaderNodeAttribute")
+        at.attribute_name = "lp"
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (grain_scale * 0.12, grain_scale, grain_scale)
+        nt.links.new(at.outputs["Vector"], mp.inputs["Vector"])
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.name = "grain"
+        nz.inputs["Scale"].default_value = 4.0
+        nz.inputs["Detail"].default_value = 6.0
+        nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
+        return nz.outputs["Fac"]
+
+    def _wear(self, nt):
+        """The broad blotchy noise that fades colour; the same blotches roughen the surface."""
+        n = nt.nodes.get("wear")
+        if n:
+            return n.outputs["Fac"]
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.name = "wear"
+        nz.inputs["Scale"].default_value = 3.0
+        nz.inputs["Detail"].default_value = 8.0
+        nt.links.new(self._pos(nt), nz.inputs["Vector"])
+        return nz.outputs["Fac"]
+
+    def mat_patches(self, name, a, b, scale=1.6, threshold=0.5, seed=0.0, rough=0.7, surf="fur", bump=1.0, **surf_kw):
+        """Two-colour coat with hard-edged patches (piebald)."""
+        if name in self.mats:
+            return self.mats[name]
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        bsdf.inputs["Roughness"].default_value = rough
+        coord = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Location"].default_value = (seed, seed * 0.7, seed * 1.3)
+        nt.links.new(self._pos(nt), mp.inputs["Vector"])
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = scale
+        nz.inputs["Detail"].default_value = 1.5
+        nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        ramp.color_ramp.elements[0].color = (a[0], a[1], a[2], 1)
+        ramp.color_ramp.elements[1].color = (b[0], b[1], b[2], 1)
+        ramp.color_ramp.elements[1].position = threshold
+        nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+        # a little coat variation on top
+        nz2 = nt.nodes.new("ShaderNodeTexNoise")
+        nz2.inputs["Scale"].default_value = 40.0
+        nt.links.new(self._pos(nt), nz2.inputs["Vector"])
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["To Min"].default_value = 0.82
+        mr.inputs["To Max"].default_value = 1.08
+        nt.links.new(nz2.outputs["Fac"], mr.inputs["Value"])
+        sc = nt.nodes.new("ShaderNodeVectorMath")
+        sc.operation = "SCALE"
+        nt.links.new(ramp.outputs["Color"], sc.inputs[0])
+        nt.links.new(mr.outputs["Result"], sc.inputs["Scale"])
+        nt.links.new(sc.outputs["Vector"], bsdf.inputs["Base Color"])
+        self.mats[name] = m
+        self.surface(m, surf, bump=bump, **surf_kw)
+        return m
+
+    def _pos(self, nt):
+        """Model-space position (parts are built where they sit). `finish()` moves parts apart for
+        some bakes and records the move in the attribute "hwm_shift", which is taken off here so
+        patterns stay put (a missing attribute reads as zero)."""
+        n = nt.nodes.get("pos")
+        if n:
+            return n.outputs[0]
+        g = nt.nodes.get("geo") or nt.nodes.new("ShaderNodeNewGeometry")
+        g.name = "geo"
+        at = nt.nodes.new("ShaderNodeAttribute")
+        at.attribute_name = "hwm_shift"
+        sub = nt.nodes.new("ShaderNodeVectorMath")
+        sub.operation = "SUBTRACT"
+        sub.name = "pos"
+        nt.links.new(g.outputs["Position"], sub.inputs[0])
+        nt.links.new(at.outputs["Vector"], sub.inputs[1])
+        return sub.outputs[0]
+
+    def _m(self, nt, op, a, b=None, c=None, clamp=False):
+        """Math node on sockets or numbers."""
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = clamp
+        for i, v in enumerate((a, b, c)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def _wave(self, nt, vec, direction, per, distortion=0.0):
+        w = nt.nodes.new("ShaderNodeTexWave")
+        w.wave_type = "BANDS"
+        w.bands_direction = direction
+        w.inputs["Scale"].default_value = (0.363 if direction == "DIAGONAL" else 0.314) / per
+        w.inputs["Distortion"].default_value = distortion
+        nt.links.new(vec, w.inputs["Vector"])
+        return w.outputs[0]
+
+    def _voronoi(self, nt, vec, scale, feature="F1"):
+        v = nt.nodes.new("ShaderNodeTexVoronoi")
+        v.feature = feature
+        v.inputs["Scale"].default_value = scale
+        nt.links.new(vec, v.inputs["Vector"])
+        return v.outputs["Distance"]
+
+    def _noise(self, nt, vec, scale, detail=2.0, stretch=None):
+        if stretch is not None:
+            mp = nt.nodes.new("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = stretch
+            nt.links.new(vec, mp.inputs["Vector"])
+            vec = mp.outputs["Vector"]
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = scale
+        nz.inputs["Detail"].default_value = detail
+        nt.links.new(vec, nz.inputs["Vector"])
+        return nz.outputs[0]
+
+    def _range(self, nt, val, a, b, c, d):
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value = a
+        mr.inputs["From Max"].default_value = b
+        mr.inputs["To Min"].default_value = c
+        mr.inputs["To Max"].default_value = d
+        nt.links.new(val, mr.inputs["Value"])
+        return mr.outputs["Result"]
+
+    def _mul(self, nt, a, b):
+        m = nt.nodes.new("ShaderNodeMath")
+        m.operation = "MULTIPLY"
+        nt.links.new(a, m.inputs[0])
+        nt.links.new(b, m.inputs[1])
+        return m.outputs[0]
+
+    def _scale(self, nt, col, val):
+        sc = nt.nodes.new("ShaderNodeVectorMath")
+        sc.operation = "SCALE"
+        nt.links.new(col, sc.inputs[0])
+        nt.links.new(val, sc.inputs["Scale"])
+        return sc.outputs["Vector"]
+
+    def _mix(self, nt, a, color, fac, blend="MIX"):
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = blend
+        nt.links.new(fac, mix.inputs["Fac"])
+        nt.links.new(a, mix.inputs["Color1"])
+        if isinstance(color, (tuple, list)):
+            mix.inputs["Color2"].default_value = (color[0], color[1], color[2], 1.0)
+        else:
+            nt.links.new(color, mix.inputs["Color2"])
+        return mix.outputs["Color"]
+
+    def _layers(self, nt, out, layers):
+        """Paints soft ellipsoids of colour, placed in model space, over `out`. Each layer is a
+        dict: c (centre), r (radii), col, and optionally a (strength), soft (edge softness 0-1),
+        rot (euler), noise (scale; breaks the layer into speckles), thresh, stretch, blend, and
+        h (millimetres of relief where the layer is: seams and stitching cut in, piping proud),
+        dr (change of roughness where the layer is: -0.3 for reflective tape)."""
+        P = self._pos(nt)
+        for L in layers:
+            mp = nt.nodes.new("ShaderNodeMapping")
+            mp.vector_type = "TEXTURE"
+            mp.inputs["Location"].default_value = L["c"]
+            mp.inputs["Rotation"].default_value = L.get("rot", (0, 0, 0))
+            mp.inputs["Scale"].default_value = L["r"]
+            nt.links.new(P, mp.inputs["Vector"])
+            ln = nt.nodes.new("ShaderNodeVectorMath")
+            ln.operation = "LENGTH"
+            nt.links.new(mp.outputs["Vector"], ln.inputs[0])
+            fac = self._range(nt, ln.outputs["Value"], 1.0, 1.0 - max(L.get("soft", 0.5), 1e-3), 0.0, L.get("a", 1.0))
+            if L.get("noise"):
+                th = L.get("thresh", 0.5)
+                w = L.get("width", 0.08)
+                n = self._noise(nt, P, L["noise"], 2.0, L.get("stretch"))
+                fac = self._mul(nt, fac, self._range(nt, n, th - w, th + w, 0.0, 1.0))
+            out = self._mix(nt, out, L["col"], fac, L.get("blend", "MIX"))
+            if L.get("h"):
+                # the layer is also relief: "h" millimetres proud (or, negative, cut in): seams, welts
+                self._relief.setdefault(nt.as_pointer(), []).append((fac, L["h"] / max(L.get("a", 1.0), 1e-3)))
+            if L.get("dr"):
+                # ... and is smoother or rougher than what it is painted on (reflective tape, scuffs)
+                self._gloss.setdefault(nt.as_pointer(), []).append((fac, L["dr"] / max(L.get("a", 1.0), 1e-3), "add"))
+        return out
+
+    def mat_paint(self, name, base, layers=(), rough=0.6, metal=0.0, mottle=0.05, mottle_scale=70.0, tint=None, tint_scale=9.0, surf=None, bump=1.0, **surf_kw):
+        """Flat colour with fine mottling, an optional broad `tint` (colour, amount) drifting
+        across it, and painted `layers` (see `_layers`): skin, leather, anything hand-coloured."""
+        if name in self.mats:
+            return self.mats[name]
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        b.inputs["Roughness"].default_value = rough
+        b.inputs["Metallic"].default_value = metal
+        P = self._pos(nt)
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (base[0], base[1], base[2], 1.0)
+        out = rgb.outputs[0]
+        if tint is not None:
+            out = self._mix(nt, out, tint[0], self._range(nt, self._noise(nt, P, tint_scale, 3.0), 0.35, 0.7, 0.0, tint[1]))
+        if mottle > 0:
+            out = self._scale(nt, out, self._range(nt, self._noise(nt, P, mottle_scale, 4.0), 0.3, 0.7, 1.0 - mottle, 1.0 + mottle))
+        out = self._layers(nt, out, layers)
+        nt.links.new(out, b.inputs["Base Color"])
+        self.mats[name] = m
+        self.surface(m, surf or guess_surf(name, rough, metal), bump=bump, **surf_kw)
+        return m
+
+    def mat_cloth(self, name, base, weave=0.25, period=0.004, fleck=None, fleck_amt=0.5, check=None, check_period=0.05, check_amt=0.35, wear=0.12, rough=0.9, layers=(), surf="cloth", bump=1.0, **surf_kw):
+        """Woven cloth: a fine twill of light and dark threads, optional coloured flecks (tweed),
+        an optional windowpane check, and broad fading. Patterns are in model space."""
+        if name in self.mats:
+            return self.mats[name]
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        b.inputs["Roughness"].default_value = rough
+        P = self._pos(nt)
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (base[0], base[1], base[2], 1.0)
+        out = rgb.outputs[0]
+
+        def wave(direction, per, distortion=0.0):
+            w = nt.nodes.new("ShaderNodeTexWave")
+            w.wave_type = "BANDS"
+            w.bands_direction = direction
+            w.inputs["Scale"].default_value = (0.363 if direction == "DIAGONAL" else 0.314) / per
+            w.inputs["Distortion"].default_value = distortion
+            nt.links.new(P, w.inputs["Vector"])
+            return w.outputs[0]
+        if weave > 0:
+            thread = self._noise(nt, P, 2.0 / period, 1.0)
+            twill = wave("DIAGONAL", period, 1.5)
+            add = nt.nodes.new("ShaderNodeMath")
+            add.operation = "MULTIPLY_ADD"
+            nt.links.new(twill, add.inputs[0])
+            add.inputs[1].default_value = 0.45
+            nt.links.new(thread, add.inputs[2])
+            out = self._scale(nt, out, self._range(nt, add.outputs[0], 0.35, 1.1, 1.0 - weave, 1.0 + weave))
+        if fleck is not None:
+            out = self._mix(nt, out, fleck, self._range(nt, self._noise(nt, P, 1.3 / period, 0.0), 0.60, 0.68, 0.0, fleck_amt))
+        if check is not None:
+            for d in ("X", "Y", "Z"):
+                out = self._mix(nt, out, check, self._range(nt, wave(d, check_period), 0.955, 0.985, 0.0, check_amt))
+        if wear > 0:
+            out = self._scale(nt, out, self._range(nt, self._noise(nt, P, 5.0, 4.0), 0.3, 0.75, 1.0 - wear, 1.0 + wear * 0.6))
+        out = self._layers(nt, out, layers)
+        nt.links.new(out, b.inputs["Base Color"])
+        self.mats[name] = m
+        self.surface(m, surf, bump=bump, weave=max(weave, 0.05), period=period, wear=wear, **surf_kw)
+        return m
+
+    # ---- surfaces: relief, roughness and metal
+    def surface(self, m, kind="plain", bump=1.0, wear=0.0, grain=0.0, grain_scale=20.0, weave=0.25, period=0.004,
+                flow_z=None, strand=160.0, bevel=None, edge=1.0, rough_var=1.0, metal=None, fold=0.0):
+        """Gives a material its relief (a height in millimetres through a Bump node, which the
+        normal bake turns into the normal map), its roughness variation and its metalness.
+        The base roughness is whatever the Principled BSDF already has. Kinds:
+          cloth (weave, period; fold = millimetres of soft creasing)  nylon (fold)  canvas  leather  skin  hair (strand)  fur (flow_z = (z0, z1): hair
+          hangs down below z0 and lies along x above z1)  horn  wood, paint_wood (grain)  paint
+          metal  iron  rubber  plastic  stone  fibre  paper  glass  gloss  plain
+        Hard kinds also get their edges rounded by `bevel` metres (default `self.bevel_r`) in the
+        normal map, and worn along those edges (`edge` scales it)."""
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        rough = b.inputs["Roughness"].default_value
+        m["surf"] = kind
+        P = self._pos(nt)
+        H, R = [], []          # (socket, millimetres); (socket, amount, "pm" about 0.5 | "add")
+        metal_s = None
+        if metal is None:
+            metal = 1.0 if kind == "metal" else b.inputs["Metallic"].default_value if kind != "iron" else 0.85
+
+        def N(scale, detail=2.0, stretch=None):
+            return self._noise(nt, P, scale, detail, stretch)
+        H += self._relief.pop(nt.as_pointer(), [])
+        R += self._gloss.pop(nt.as_pointer(), [])
+
+        if kind == "cloth":
+            w = max(0.25, min(weave / 0.25, 1.6))
+            satin = rough < 0.6
+            thread = N(2.0 / period, 1.0)
+            H += [(self._wave(nt, P, "DIAGONAL", period, 1.5), (0.06 if satin else 0.30) * w), (thread, (0.05 if satin else 0.25) * w),
+                  (N(26.0, 3.0), 1.4 if satin else 0.9)]
+            R += [(thread, 0.03 if satin else 0.05, "pm"), (N(7.0, 3.0), 0.06, "pm")]
+            if fold > 0:
+                H.append((N(11.0, 2.0, (0.5, 0.5, 1.0)), fold))
+        elif kind == "nylon":
+            # shell suits, puffers, waterproofs: no visible weave, crisp crinkles, a sheen that varies
+            cr = N(55.0, 2.0)
+            H += [(cr, 0.5), (N(16.0, 3.0, (0.5, 0.5, 1.0)), 1.6 + fold)]
+            R += [(N(12.0, 3.0), 0.09, "pm"), (cr, 0.04, "pm")]
+        elif kind == "canvas":
+            for d in ("X", "Y", "Z"):
+                H.append((self._wave(nt, P, d, 0.009), 0.4))
+            H += [(N(9.0, 3.0, (0.25, 1.0, 1.0)), 3.0), (N(60.0, 2.0), 0.4)]
+            R += [(N(5.0, 4.0), 0.06, "pm")]
+        elif kind == "leather":
+            crack = self._range(nt, self._voronoi(nt, P, 650.0, "DISTANCE_TO_EDGE"), 0.0, 0.25, 0.0, 1.0)
+            H += [(crack, 0.05), (N(28.0, 3.0), 0.3)]
+            R += [(N(10.0, 3.0), 0.09, "pm"), (crack, -0.03, "add")]
+        elif kind == "skin":
+            H += [(self._range(nt, self._voronoi(nt, P, 900.0), 0.0, 0.5, 0.0, 1.0), 0.07), (N(140.0, 3.0), 0.14), (N(30.0, 2.0), 0.25)]
+            R += [(N(40.0, 3.0), 0.07, "pm")]
+        elif kind == "hair":
+            st = N(strand, 3.0, (1.0, 1.0, 0.06))
+            H += [(st, 0.6), (N(30.0, 2.0, (1.0, 1.0, 0.2)), 0.9)]
+            R += [(st, 0.12, "pm")]
+        elif kind == "fur":
+            fx, cx = N(260.0, 2.0, (0.07, 1.0, 1.0)), N(35.0, 2.0, (0.2, 1.0, 1.0))
+            if flow_z is not None:
+                sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(P, sep.inputs[0])
+                t = self._range(nt, sep.outputs["Z"], flow_z[0], flow_z[1], 0.0, 1.0)
+                fz, cz = N(260.0, 2.0, (1.0, 1.0, 0.07)), N(35.0, 2.0, (1.0, 1.0, 0.2))
+                mixv = lambda a, c: self._m(nt, "ADD", self._m(nt, "MULTIPLY", a, t), self._m(nt, "MULTIPLY", c, self._m(nt, "SUBTRACT", 1.0, t)))
+                fx, cx = mixv(fx, fz), mixv(cx, cz)
+            H += [(fx, 0.45), (cx, 1.0)]
+            R += [(fx, 0.10, "pm"), (N(6.0, 3.0), 0.06, "pm")]
+        elif kind == "horn":
+            st = N(120.0, 2.0, (1.0, 1.0, 0.08))
+            H += [(st, 0.18)]
+            R += [(st, 0.10, "pm")]
+        elif kind in ("wood", "paint_wood"):
+            g = self._grain(nt, grain_scale)
+            bare = kind == "wood"
+            H += [(g, 0.9 if bare else 0.5), (N(40.0, 3.0), 0.12)]
+            R += [(g, 0.10 if bare else 0.05, "pm"), (N(9.0, 4.0), 0.05, "pm")]
+        elif kind == "paint":
+            chips = self._range(nt, N(90.0, 2.0), 0.68, 0.72, 0.0, 1.0)
+            H += [(N(55.0, 3.0), 0.07), (chips, -0.08)]
+            R += [(N(9.0, 4.0), 0.06, "pm"), (chips, 0.15, "add")]
+        elif kind == "metal":
+            H += [(N(180.0, 2.0, (0.1, 1.0, 1.0)), 0.035), (N(30.0, 3.0), 0.06)]
+            R += [(N(14.0, 4.0), 0.10, "pm"), (N(180.0, 2.0, (0.1, 1.0, 1.0)), 0.04, "pm")]
+        elif kind == "iron":
+            pits = self._range(nt, N(170.0, 2.0), 0.55, 0.75, 0.0, 1.0)
+            rust = self._range(nt, N(7.0, 5.0), 0.50, 0.68, 0.0, 1.0)
+            H += [(pits, -0.4), (N(25.0, 4.0), 0.35)]
+            R += [(rust, 0.30, "add"), (pits, 0.1, "add"), (N(20.0, 3.0), 0.06, "pm")]
+            metal_s = self._m(nt, "MULTIPLY_ADD", rust, -0.6 * metal, metal)
+        elif kind == "rubber":
+            H += [(N(300.0, 2.0), 0.06), (N(20.0, 3.0), 0.18)]
+            R += [(N(10.0, 3.0), 0.06, "pm")]
+        elif kind == "plastic":
+            H += [(N(400.0, 1.0), 0.03), (N(25.0, 3.0), 0.06)]
+            R += [(N(10.0, 3.0), 0.05, "pm")]
+        elif kind == "stone":
+            H += [(N(14.0, 6.0), 3.5), (N(110.0, 3.0), 0.7)]
+            R += [(N(20.0, 3.0), 0.06, "pm")]
+        elif kind == "fibre":
+            H += [(self._wave(nt, P, "DIAGONAL", 0.012, 2.0), 0.6), (N(200.0, 2.0, (1.0, 1.0, 0.1)), 0.35)]
+            R += [(N(30.0, 2.0), 0.05, "pm")]
+        elif kind == "paper":
+            H += [(N(120.0, 3.0), 0.05), (N(12.0, 3.0), 0.5)]
+            R += [(N(15.0, 3.0), 0.04, "pm")]
+        elif kind == "glass":
+            R += [(N(6.0, 3.0), 0.02, "pm")]
+        elif kind == "gloss":
+            pass
+        else:
+            H += [(N(70.0, 3.0), 0.08)]
+            R += [(N(9.0, 3.0), 0.04, "pm")]
+        if wear > 0 and kind not in ("glass", "gloss"):
+            # faded blotches are rougher (and tarnish on metal is duller)
+            R.append((self._range(nt, self._wear(nt), 0.35, 0.75, 0.0, 1.0), min(0.6 * wear + 0.04, 0.3), "add"))
+
+        # rounded, worn edges
+        normal = None
+        r = self.bevel_r if bevel is None else bevel
+        if kind in HARD and r > 0:
+            bev = nt.nodes.new("ShaderNodeBevel")
+            bev.samples = 6
+            bev.inputs["Radius"].default_value = r
+            normal = bev.outputs[0]
+            if edge > 0 and kind in ("paint", "paint_wood", "wood", "metal", "iron"):
+                g = nt.nodes["geo"]
+                dot = nt.nodes.new("ShaderNodeVectorMath")
+                dot.operation = "DOT_PRODUCT"
+                nt.links.new(bev.outputs[0], dot.inputs[0])
+                nt.links.new(g.outputs["Normal"], dot.inputs[1])
+                e = self._range(nt, dot.outputs["Value"], 0.98, 0.80, 0.0, 1.0)
+                e = self._m(nt, "MULTIPLY", e, self._range(nt, N(50.0, 2.0), 0.3, 0.6, 0.0, 1.0), clamp=True)
+                R.append((e, (-0.15 if kind in ("metal", "iron") else 0.14) * edge, "add"))
+                if kind != "metal":
+                    src = b.inputs["Base Color"]
+                    if src.links:
+                        cur = src.links[0].from_socket
+                    else:
+                        rgb = nt.nodes.new("ShaderNodeRGB")
+                        rgb.outputs[0].default_value = src.default_value[:]
+                        cur = rgb.outputs[0]
+                    pale = (0.34, 0.34, 0.35) if kind == "iron" else (0.50, 0.42, 0.32)
+                    nt.links.new(self._mix(nt, cur, pale, self._m(nt, "MULTIPLY", e, 0.4 * edge)), src)
+
+        gain = bump * self.bump_gain
+        if H and gain > 0:
+            h = None
+            for sock, mm in H:
+                h = self._m(nt, "MULTIPLY", sock, mm * gain) if h is None else self._m(nt, "MULTIPLY_ADD", sock, mm * gain, h)
+            bn = nt.nodes.new("ShaderNodeBump")
+            bn.name = "relief"
+            bn.inputs["Distance"].default_value = 0.001
+            bn.inputs["Strength"].default_value = 1.0
+            nt.links.new(h, bn.inputs["Height"])
+            if normal is not None:
+                nt.links.new(normal, bn.inputs["Normal"])
+            normal = bn.outputs[0]
+        if normal is not None:
+            nt.links.new(normal, b.inputs["Normal"])
+        if R and rough_var > 0:
+            rr = None
+            for sock, amt, mode in R:
+                amt *= rough_var
+                d = self._range(nt, sock, 0.25, 0.75, -amt, amt) if mode == "pm" else self._m(nt, "MULTIPLY", sock, amt)
+                rr = self._m(nt, "ADD", d, rough) if rr is None else self._m(nt, "ADD", d, rr)
+            rr = self._m(nt, "MAXIMUM", self._m(nt, "MINIMUM", rr, 1.0), 0.04)
+            nt.links.new(rr, b.inputs["Roughness"])
+        if metal_s is not None:
+            nt.links.new(metal_s, b.inputs["Metallic"])
+        else:
+            b.inputs["Metallic"].default_value = metal
+        return m
+
+    # ---- object plumbing
+    def _add(self, name, bm, mat, loc=(0, 0, 0), rot=(0, 0, 0), smooth=True):
+        me = bpy.data.meshes.new(name)
+        bm.normal_update()
+        bm.to_mesh(me)
+        bm.free()
+        if smooth:
+            for p in me.polygons:
+                p.use_smooth = True
+        self._lp(me)
+        ob = bpy.data.objects.new(name, me)
+        ob.location = Vector(loc) + self.origin
+        ob.rotation_euler = Euler(rot, "XYZ")
+        if mat is not None:
+            me.materials.append(mat)
+        self.scene.collection.objects.link(ob)
+        self.objs.append((ob, self.part))
+        return ob
+
+    def _lp(self, me):
+        """Writes the attribute "lp": each vertex's place in the piece's own frame with the longest
+        side first, and a different offset for every piece. Wood grain is drawn in it, so it
+        runs along each board and no two boards match."""
+        n = len(me.vertices)
+        if n == 0 or "lp" in me.attributes:
+            return
+        co = np.zeros(n * 3, dtype=np.float32)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(n, 3)
+        a = int(np.argmax(co.max(axis=0) - co.min(axis=0)))
+        order = [a] + [i for i in range(3) if i != a]
+        self._count += 1
+        c = self._count
+        lp = co[:, order] + np.array([(c * 0.731) % 7.0, (c * 0.377) % 5.0, (c * 0.573) % 3.0], dtype=np.float32)
+        at = me.attributes.new("lp", "FLOAT_VECTOR", "POINT")
+        at.data.foreach_set("vector", lp.reshape(-1))
+
+    # ---- primitives
+    def box(self, name, size, loc, mat, rot=(0, 0, 0), bevel=0.0, taper=None):
+        """Box of `size` centred at `loc`. `taper` = (sx, sy) scales the +z face."""
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts:
+            v.co.x *= size[0]
+            v.co.y *= size[1]
+            v.co.z *= size[2]
+            if taper and v.co.z > 0:
+                v.co.x *= taper[0]
+                v.co.y *= taper[1]
+        if bevel > 0:
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES")
+        return self._add(name, bm, mat, loc, rot, smooth=False)
+
+    def cyl(self, name, r, depth, loc, mat, rot=(0, 0, 0), segs=16, r2=None, caps=True):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=caps, cap_tris=False, segments=segs, radius1=r, radius2=r if r2 is None else r2, depth=depth)
+        ob = self._add(name, bm, mat, loc, rot)
+        self.sharp(ob, 50)
+        return ob
+
+    def lathe(self, name, profile, loc, mat, rot=(0, 0, 0), segs=20, closed=False):
+        """Turned shape: `profile` is a list of (radius, z) spun round z. `closed` joins the
+        profile's end to its start (rings, tyres) instead of capping the ends."""
+        bm = bmesh.new()
+        rings = []
+        if closed:
+            profile = list(profile) + [profile[0]]
+        for (r, z) in profile:
+            rings.append([bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for a in [k / segs * math.tau for k in range(segs)]])
+        for i in range(len(rings) - 1):
+            for k in range(segs):
+                a, b = rings[i][k], rings[i][(k + 1) % segs]
+                c, d = rings[i + 1][(k + 1) % segs], rings[i + 1][k]
+                bm.faces.new((a, b, c, d))
+        for ring, flip in ((rings[0], True), (rings[-1], False)):
+            if not closed and profile[0 if flip else -1][0] > 1e-4:
+                bm.faces.new(ring[::-1] if flip else ring)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        ob = self._add(name, bm, mat, loc, rot)
+        self.sharp(ob, 40)
+        return ob
+
+    def sweep(self, name, pts, section, mat, side=(1, 0, 0), closed=False, loc=(0, 0, 0), rot=(0, 0, 0), smooth=False, cap=True):
+        """Sweeps a 2D `section` [(across, out)...] along the polyline `pts`. `across` runs along
+        `side`; `out` is perpendicular to both the path and `side`."""
+        bm = bmesh.new()
+        side = Vector(side).normalized()
+        pts = [Vector(p) for p in pts]
+        n = len(pts)
+        rings = []
+        for i, p in enumerate(pts):
+            if closed:
+                t = (pts[(i + 1) % n] - pts[i - 1]).normalized()
+            else:
+                t = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+            out = side.cross(t)
+            if out.length < 1e-5:
+                out = Vector((0, 0, 1))
+            out.normalize()
+            rings.append([bm.verts.new(p + side * s[0] + out * s[1]) for s in section])
+        m = len(section)
+        last = n if closed else n - 1
+        for i in range(last):
+            for k in range(m):
+                a, b = rings[i][k], rings[i][(k + 1) % m]
+                c, d = rings[(i + 1) % n][(k + 1) % m], rings[(i + 1) % n][k]
+                bm.faces.new((a, d, c, b))
+        if cap and not closed:
+            bm.faces.new(rings[0])
+            bm.faces.new(rings[-1][::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        ob = self._add(name, bm, mat, loc, rot, smooth=smooth)
+        if smooth:
+            self.sharp(ob, 45)
+        return ob
+
+    def tube(self, name, pts, r, mat, segs=8, **kw):
+        sec = [(r * math.cos(k / segs * math.tau), r * math.sin(k / segs * math.tau)) for k in range(segs)]
+        return self.sweep(name, pts, sec, mat, smooth=True, **kw)
+
+    def grid(self, name, rows, mat, thickness=0.0, mat_inner=None, loc=(0, 0, 0), rot=(0, 0, 0)):
+        """Surface through a grid of points (rows of equal length), optionally given thickness."""
+        bm = bmesh.new()
+        vs = [[bm.verts.new(p) for p in row] for row in rows]
+        for i in range(len(vs) - 1):
+            for j in range(len(vs[0]) - 1):
+                bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        ob = self._add(name, bm, mat, loc, rot)
+        if thickness > 0:
+            if mat_inner is not None:
+                ob.data.materials.append(mat_inner)
+            md = ob.modifiers.new("solid", "SOLIDIFY")
+            md.thickness = thickness
+            md.offset = -1.0
+            md.material_offset = 1 if mat_inner is not None else 0
+            md.material_offset_rim = 0
+        self.sharp(ob, 60)
+        return ob
+
+    def mesh(self, name, verts, faces, mat, loc=(0, 0, 0), rot=(0, 0, 0), smooth=False):
+        bm = bmesh.new()
+        vs = [bm.verts.new(v) for v in verts]
+        for f in faces:
+            bm.faces.new([vs[i] for i in f])
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        return self._add(name, bm, mat, loc, rot, smooth=smooth)
+
+    def skin(self, name, nodes, edges, mat, subdiv=2, loc=(0, 0, 0), rot=(0, 0, 0)):
+        """Organic shape from a skeleton: nodes = [(x, y, z, rx, ry)], edges = [(i, j)].
+        Uses the Skin and Subdivision modifiers, which give smooth joined limbs."""
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([n[:3] for n in nodes], edges, [])
+        ob = bpy.data.objects.new(name, me)
+        ob.location = Vector(loc) + self.origin
+        ob.rotation_euler = Euler(rot, "XYZ")
+        me.materials.append(mat)
+        self.scene.collection.objects.link(ob)
+        ob.modifiers.new("skin", "SKIN")
+        sv = me.skin_vertices[0].data
+        for i, n in enumerate(nodes):
+            sv[i].radius = (n[3], n[4])
+            sv[i].use_root = i == 0
+        sd = ob.modifiers.new("sub", "SUBSURF")
+        sd.levels = subdiv
+        sd.render_levels = subdiv
+        for p in me.polygons:
+            p.use_smooth = True
+        self.objs.append((ob, self.part))
+        return ob
+
+    def sharp(self, ob, angle_deg):
+        """Smooth shading with hard edges above an angle."""
+        me = ob.data
+        for p in me.polygons:
+            p.use_smooth = True
+        try:
+            me.set_sharp_from_angle(angle=math.radians(angle_deg))
+        except Exception:
+            pass
+
+    # ---- finishing
+    def _evaluated(self):
+        """Applies modifiers and transforms; returns [(mesh, part)]."""
+        dg = bpy.context.evaluated_depsgraph_get()
+        out = []
+        for ob, part in self.objs:
+            ev = ob.evaluated_get(dg)
+            me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+            self._lp(me)
+            me.transform(ob.matrix_world)
+            out.append((me, part, [s.material for s in ob.material_slots]))
+        return out
+
+    def finish(self, name, tex=2048, ao_strength=0.75, margin=0.004, previews=(), explode_ao=False, density=None, sharp=42, res=(1400, 900), ground=(0.13, 0.2, 0.07), sheet=0, bake_margin=6, variants=None, variant_tex=None,
+               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700)):
+        """`explode_ao` moves the parts apart for the occlusion bake, so a part that moves in the
+        game is not shadowed by its neighbours' rest pose. `density` = {part: factor} gives a part
+        more (or less) than its share of the atlas. `variants` = {suffix: fn}: after the main bake
+        each fn() is called (it should change material colours) and the colour is baked again on
+        the same unwrap to `<name>_<suffix>.png` (at `variant_tex` pixels if given), so one mesh
+        can wear several textures (they share the normal and roughness maps).
+        `maps` also writes `<name>_n.png` (tangent-space normals, `normal_tex` pixels, default
+        `tex`) and `<name>_r.png` (occlusion, roughness, metallic in R, G, B; `orm_tex` pixels,
+        default `tex` up to 1024), and the comparison render assets/out/<name>_maps.png from
+        `maps_view` (label, camera, target, lens), or a list of them (the others go to
+        <name>_maps_<label>.png); default the first preview, or automatic; False skips it."""
+        scene = self.scene
+        # 1. one joined mesh, remembering which part every face belongs to
+        parts = sorted(set(p for _, p in self.objs), key=lambda p: (p != "body", p))
+        joined = bmesh.new()
+        layer = joined.faces.layers.int.new("part")
+        lpl = joined.verts.layers.float_vector.new("lp")
+        mats = []
+        for me, part, slots in self._evaluated():
+            tmp = bmesh.new()
+            tmp.from_mesh(me)
+            bmesh.ops.triangulate(tmp, faces=list(tmp.faces))
+            tmp.to_mesh(me)
+            tmp.free()
+            base = len(joined.verts)
+            lp = me.attributes.get("lp")
+            for v in me.vertices:
+                nv = joined.verts.new(v.co)
+                if lp is not None:
+                    nv[lpl] = lp.data[v.index].vector
+            joined.verts.ensure_lookup_table()
+            for p in me.polygons:
+                try:
+                    f = joined.faces.new([joined.verts[base + i] for i in p.vertices])
+                except ValueError:
+                    continue
+                f[layer] = parts.index(part)
+                f.smooth = p.use_smooth
+                m = slots[p.material_index] if slots else None
+                if m not in mats:
+                    mats.append(m)
+                f.material_index = mats.index(m)
+            bpy.data.meshes.remove(me)
+        me = bpy.data.meshes.new(name)
+        joined.to_mesh(me)
+        joined.free()
+        for m in mats:
+            me.materials.append(m)
+        for ob, _ in self.objs:
+            bpy.data.objects.remove(ob)
+        self.objs = []
+        ob = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(ob)
+        for o in scene.objects:
+            o.select_set(False)
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        try:
+            me.set_sharp_from_angle(angle=math.radians(sharp))
+        except Exception:
+            pass
+
+        # 2. unwrap into one atlas
+        me.uv_layers.new(name="UVMap")
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=margin)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        if density:
+            uvd = me.uv_layers.active.data
+            pa = me.attributes["part"].data
+            for p in me.polygons:
+                f = density.get(parts[pa[p.index].value], 1.0)
+                if f != 1.0:
+                    for li in p.loop_indices:
+                        uvd[li].uv = uvd[li].uv * f
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.select_all(action="SELECT")
+            bpy.ops.uv.pack_islands(rotate=True, margin=margin)
+            bpy.ops.object.mode_set(mode="OBJECT")
+
+        # 3. bake colour, ambient occlusion, normals, roughness and metal
+        times = {}
+        def bake(kind, label, size=tex, samples=4, data=False):
+            t0 = time.time()
+            r = bake_image(scene, me, name + "_" + label, kind, size, samples, max(1, int(round(bake_margin * size / tex))), data)
+            times[label] = round(time.time() - t0, 1)
+            return r
+        emit, sock = lambda fn: emit_swap(me, fn), feed
+
+        def bake_colour(label):
+            # emitted, not the diffuse pass: a metal's diffuse colour is black, and its base colour
+            # is what the game needs
+            restore = emit(lambda nt, bsdf: sock(nt, bsdf.inputs["Base Color"], True))
+            r = bake("EMIT", label)
+            restore()
+            return r
+
+        def save(img, a, path, size=None):
+            a[:, :, 3] = 1.0
+            img.pixels = a.reshape(-1)
+            if size and size != a.shape[0]:
+                img.scale(size, size)
+                a = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)
+            img.filepath_raw = path
+            img.file_format = "PNG"
+            write_png(path, a)
+            return path
+
+        col_img, col = bake_colour("col")
+        variant_cols = []
+        for suffix, fn in (variants or {}).items():
+            fn()
+            variant_cols.append((suffix,) + bake_colour(suffix))
+        shift = {}
+        if explode_ao:
+            pa = me.attributes["part"].data
+            for p in me.polygons:
+                for vi in p.vertices:
+                    shift[vi] = pa[p.index].value
+            sh = me.attributes.new("hwm_shift", "FLOAT_VECTOR", "POINT")
+            for vi, n in shift.items():
+                me.vertices[vi].co.x += 4.0 * n
+                sh.data[vi].vector = (4.0 * n, 0.0, 0.0)
+            me.update()
+        _, ao = bake("AO", "ao", samples=24)
+        # half the samples it used to take, and a light blur instead: less grain for half the time
+        for ax in (0, 1):
+            ao = (np.roll(ao, 1, axis=ax) + 2.0 * ao + np.roll(ao, -1, axis=ax)) / 4.0
+        nrm_img = orm = None
+        if maps:
+            nsize = normal_tex or tex
+            osize = orm_tex or min(tex, 1024)
+            t0 = time.time()
+            nrm, orm = self.bake_maps(me, name, nsize, osize, max(1, int(round(bake_margin * nsize / tex))))
+            times["maps"] = round(time.time() - t0, 1)
+        debug = {}
+        if maps and getattr(self, "debug", False):
+            # mean tilt of the baked normals per material, to find a surface that bakes wrongly
+            ids = {}
+            def mat_id(nt, bsdf):
+                n = nt.nodes.new("ShaderNodeValue")
+                n.outputs[0].default_value = (len(ids) + 1) / 255.0
+                ids[len(ids) + 1] = nt
+                return n.outputs[0]
+            restore = emit(mat_id)
+            _, idm = bake("EMIT", "id", size=nsize, samples=1, data=True)
+            restore()
+            names = {i + 1: m.name for i, m in enumerate(me.materials)}
+            idx = np.rint(idm[:, :, 0] * 255).astype(int)
+            tilt = np.hypot(nrm[:, :, 0] - 0.5, nrm[:, :, 1] - 0.5) * 2
+            for i, nm in names.items():
+                sel = (idx == i) & (idm[:, :, 3] > 0.5)
+                if sel.any():
+                    debug[nm] = [int(sel.sum()), round(float(tilt[sel].mean()), 3), round(float((tilt[sel] > 0.6).mean()), 3)]
+        if explode_ao:
+            for vi, n in shift.items():
+                me.vertices[vi].co.x -= 4.0 * n
+            me.attributes.remove(me.attributes["hwm_shift"])
+            me.update()
+        shade = 1.0 - ao_strength * (1.0 - ao[:, :, :1])
+        col[:, :, :3] *= shade
+        save(col_img, col, os.path.join(GAME, name + ".png"))
+        variant_pngs = []
+        for suffix, v_img, v_col in variant_cols:
+            v_col[:, :, :3] *= shade
+            variant_pngs.append(save(v_img, v_col, os.path.join(GAME, name + "_" + suffix + ".png"), variant_tex))
+        out_maps = {}
+        if maps:
+            f = tex // osize
+            if f >= 1 and f * osize == tex:
+                occ = ao[:, :, 0].reshape(osize, f, osize, f).mean(axis=(1, 3))
+            else:
+                ix = (np.arange(osize) * tex // osize)
+                occ = ao[ix][:, ix, 0]
+            orm[:, :, 0] = occ
+            flat = bpy.data.images.new(name + "_nrm", nsize, nsize, alpha=False)
+            flat.colorspace_settings.name = "Non-Color"
+            packed = bpy.data.images.new(name + "_orm", osize, osize, alpha=False)
+            packed.colorspace_settings.name = "Non-Color"
+            out_maps["normal"] = save(flat, nrm, os.path.join(GAME, name + "_n.png"))
+            out_maps["orm"] = save(packed, orm, os.path.join(GAME, name + "_r.png"))
+            nrm_img, orm_img = flat, packed
+
+        # 4. export the parts
+        me.calc_loop_triangles()
+        uv = me.uv_layers.active.data
+        normals = me.corner_normals
+        part_of = me.attributes["part"].data
+        buckets = {p: ({}, [], []) for p in parts}
+        for tri in me.loop_triangles:
+            p = parts[part_of[tri.polygon_index].value]
+            lookup, verts, tris = buckets[p]
+            pivot = self.pivots.get(p, Vector((0, 0, 0)))
+            idx = []
+            for li in tri.loops:
+                co = me.vertices[me.loops[li].vertex_index].co - pivot
+                n = normals[li].vector
+                u = uv[li].uv
+                key = (round(co.x, 4), round(co.y, 4), round(co.z, 4), round(n.x, 2), round(n.y, 2), round(n.z, 2), round(u.x, 4), round(u.y, 4))
+                i = lookup.get(key)
+                if i is None:
+                    i = len(verts)
+                    lookup[key] = i
+                    verts.append((co.x, co.z, -co.y, n.x, n.z, -n.y, u.x, 1.0 - u.y))
+                idx.append(i)
+            tris.append(idx)
+        with open(os.path.join(GAME, name + ".hwm"), "wb") as f:
+            # "HWM2" adds each part's pivot (game space) after its counts
+            f.write(b"HWM2")
+            f.write(struct.pack("<I", len(parts)))
+            for p in parts:
+                _, verts, tris = buckets[p]
+                pv = self.pivots.get(p, Vector((0, 0, 0)))
+                f.write(p.encode("ascii")[:16].ljust(16, b"\0"))
+                f.write(struct.pack("<II", len(verts), len(tris)))
+                f.write(struct.pack("<3f", pv.x, pv.z, -pv.y))
+                for v in verts:
+                    f.write(struct.pack("<8f", *v))
+                for t in tris:
+                    f.write(struct.pack("<3I", *t))
+        pivots = {p: [self.pivots.get(p, Vector((0, 0, 0))).x, self.pivots.get(p, Vector((0, 0, 0))).z, -self.pivots.get(p, Vector((0, 0, 0))).y] for p in parts}
+        with open(os.path.join(GAME, name + ".json"), "w") as f:
+            json.dump({"parts": parts, "pivots": pivots}, f, indent=1)
+
+        # 5. previews with the baked textures, as the game will see it
+        baked = baked_material(name + "_baked", col_img, nrm_img if maps else None, orm_img if maps else None)
+        me.materials.clear()
+        me.materials.append(baked)
+        for p in me.polygons:
+            p.material_index = 0
+        shots = self.previews(name, ob, previews, res=res, ground=ground, sheet=sheet)
+        stats = {p: {"verts": len(buckets[p][1]), "tris": len(buckets[p][2])} for p in parts}
+        result = {"png": col_img.filepath_raw, "variants": variant_pngs, "hwm": os.path.join(GAME, name + ".hwm"), "previews": shots, "parts": stats, "total_tris": sum(s["tris"] for s in stats.values()), "bake_seconds": times}
+        if debug:
+            result["tilt_by_material"] = debug
+        if maps:
+            result.update(out_maps)
+            if maps_view is False:      # the caller will render it (after resizing the maps, say)
+                return result
+            views = maps_view or (previews[0] if previews else None)
+            views = list(views) if views and isinstance(views[0], (tuple, list)) else [views]
+            result["maps_preview"] = [maps_preview(name, v, res=maps_res, ground=ground, label=None if i == 0 else v[0]) for i, v in enumerate(views)]
+        return result
+
+    def bake_maps(self, me, name, normal_tex, orm_tex=None, margin=6):
+        """Bakes the materials on the unwrapped mesh `me` (which must be the active, selected
+        object's mesh, still wearing the kit's materials) to a tangent-space normal map and to
+        roughness (G) and metallic (B). Returns the two pixel arrays (h, w, 4), rows from the
+        bottom; red of the second is 1.0 for the caller to fill with ambient occlusion. Any
+        finish() that does its own unwrap and colour bake (carkit.CarKit.finish) can call this
+        after the unwrap and write the arrays with write_png() to <name>_n.png and <name>_r.png."""
+        scene = self.scene
+        orm_tex = orm_tex or min(normal_tex, 1024)
+        # relief from the materials' Bump (and Bevel) nodes, in the tangent space of this unwrap
+        _, nrm = bake_image(scene, me, name + "_n", "NORMAL", normal_tex, 12, margin, True)
+
+        def rough_metal(nt, bsdf):
+            c = nt.nodes.new("ShaderNodeCombineXYZ")
+            c.inputs[0].default_value = 1.0
+            nt.links.new(feed(nt, bsdf.inputs["Roughness"]), c.inputs[1])
+            nt.links.new(feed(nt, bsdf.inputs["Metallic"]), c.inputs[2])
+            return c.outputs[0]
+        restore = emit_swap(me, rough_metal)
+        _, orm = bake_image(scene, me, name + "_r", "EMIT", orm_tex, 6, max(1, margin * orm_tex // normal_tex), True)
+        restore()
+        # unbaked texels: flat normal, and the average roughness (so mip-maps do not bleed black)
+        covered = orm[:, :, 3] > 0.5
+        if covered.any() and not covered.all():
+            orm[~covered, :3] = orm[covered, :3].mean(axis=0)
+        orm[:, :, 0] = 1.0
+        # normals: unit length, never pointing into the surface
+        v = nrm[:, :, :3] * 2.0 - 1.0
+        v[:, :, 2] = np.maximum(v[:, :, 2], 0.05)
+        v /= np.linalg.norm(v, axis=2, keepdims=True)
+        nrm[:, :, :3] = v * 0.5 + 0.5
+        nrm[:, :, 3] = orm[:, :, 3] = 1.0
+        return nrm, orm
+
+    def previews(self, name, ob, views, res=(1400, 900), ground=(0.13, 0.2, 0.07), samples=48, sheet=0):
+        scene = self.scene
+        scene.render.film_transparent = False
+        gm = bpy.data.materials.new("ground")
+        gm.use_nodes = True
+        gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (ground[0], ground[1], ground[2], 1)
+        g = bpy.data.meshes.new("ground")
+        g.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
+        go = bpy.data.objects.new("ground", g)
+        g.materials.append(gm)
+        scene.collection.objects.link(go)
+        sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+        sun.data.energy = 4.0
+        sun.data.angle = 0.05
+        sun.rotation_euler = (math.radians(55), 0, math.radians(35))
+        scene.collection.objects.link(sun)
+        w = bpy.data.worlds.new("w")
+        w.use_nodes = True
+        w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.6, 0.72, 0.95, 1)
+        w.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.1
+        scene.world = w
+        cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+        scene.collection.objects.link(cam)
+        scene.camera = cam
+        scene.cycles.samples = samples
+        scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = res[0], res[1], 100
+        scene.render.image_settings.file_format = "PNG"
+        out = []
+        for label, pos, target, lens in views:
+            cam.location = pos
+            d = Vector(target) - Vector(pos)
+            cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+            cam.data.lens = lens
+            path = os.path.join(OUT, "%s_%s.png" % (name, label))
+            scene.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            out.append(path)
+        if sheet and out:
+            # every view on one sheet (rows of `sheet`), for a quick look
+            tiles = []
+            for path in out:
+                img = bpy.data.images.load(path)
+                w, h = img.size
+                tiles.append(np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4))
+                bpy.data.images.remove(img)
+            h, w = tiles[0].shape[:2]
+            rows = []
+            for i in range(0, len(tiles), sheet):
+                row = tiles[i:i + sheet]
+                row += [np.zeros_like(tiles[0])] * (sheet - len(row))
+                rows.append(np.concatenate(row, axis=1))
+            big = np.concatenate(rows[::-1], axis=0)
+            big[:, :, 3] = 1.0
+            img = bpy.data.images.new(name + "_sheet", big.shape[1], big.shape[0], alpha=False)
+            img.pixels = big.reshape(-1)
+            img.filepath_raw = os.path.join(OUT, "%s_sheet.png" % name)
+            img.file_format = "PNG"
+            img.save()
+            out.append(img.filepath_raw)
+        return out
+
+
+def bake_image(scene, me, label, kind, size, samples=4, margin=6, data=False):
+    """One Cycles bake of the active object into a new image; returns (image, pixels (h, w, 4))."""
+    img = bpy.data.images.new(label, size, size, alpha=data)
+    if data:
+        img.colorspace_settings.name = "Non-Color"
+    for m in me.materials:
+        nt = m.node_tree
+        node = nt.nodes.get("bake_target") or nt.nodes.new("ShaderNodeTexImage")
+        node.name = "bake_target"
+        node.image = img
+        nt.nodes.active = node
+    scene.cycles.samples = samples
+    scene.render.bake.margin = margin
+    if kind == "NORMAL":
+        scene.render.bake.normal_space = "TANGENT"
+        scene.render.bake.normal_r, scene.render.bake.normal_g, scene.render.bake.normal_b = "POS_X", "POS_Y", "POS_Z"
+    bpy.ops.object.bake(type=kind)
+    return img, np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)
+
+
+def emit_swap(me, fn):
+    """Temporarily makes every material of `me` emit fn(node tree, bsdf) -> socket; returns the
+    function that puts the surfaces back."""
+    saved = []
+    for m in me.materials:
+        nt = m.node_tree
+        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        old = out.inputs["Surface"].links[0].from_socket
+        before = set(nt.nodes)
+        e = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(fn(nt, nt.nodes.get("Principled BSDF")), e.inputs["Color"])
+        nt.links.new(e.outputs[0], out.inputs["Surface"])
+        saved.append((nt, out, old, before))
+
+    def restore():
+        for nt, out, old, before in saved:
+            nt.links.new(old, out.inputs["Surface"])
+            for n in list(nt.nodes):
+                if n not in before and n.name != "bake_target":
+                    nt.nodes.remove(n)
+    return restore
+
+
+def feed(nt, inp, vec=False):
+    """What feeds a BSDF input, as a socket."""
+    if inp.links:
+        return inp.links[0].from_socket
+    if vec:
+        n = nt.nodes.new("ShaderNodeRGB")
+        n.outputs[0].default_value = inp.default_value[:]
+    else:
+        n = nt.nodes.new("ShaderNodeValue")
+        n.outputs[0].default_value = inp.default_value
+    return n.outputs[0]
+
+
+def write_png(path, a):
+    """Writes (h, w, 3+) floats in 0..1, rows from the bottom as Blender keeps them, as an 8-bit RGB
+    PNG, exactly as given (no colour management), with adaptive row filters and full deflate:
+    a good deal smaller than Blender's own PNG writer makes them."""
+    px = np.clip(np.rint(a[::-1, :, :3] * 255.0), 0, 255).astype(np.uint8)
+    h, w, c = px.shape
+    raw = px.reshape(h, w * c).astype(np.int16)
+    left = np.zeros_like(raw)
+    left[:, c:] = raw[:, :-c]
+    up = np.zeros_like(raw)
+    up[1:] = raw[:-1]
+    ul = np.zeros_like(raw)
+    ul[1:, c:] = raw[:-1, :-c]
+    pa, pb, pc = np.abs(up - ul), np.abs(left - ul), np.abs(left + up - 2 * ul)
+    paeth = np.where((pa <= pb) & (pa <= pc), left, np.where(pb <= pc, up, ul))
+    cands = [((x) & 255).astype(np.uint8) for x in (raw, raw - left, raw - up, raw - (left + up) // 2, raw - paeth)]
+    cost = np.stack([np.abs(x.astype(np.int8).astype(np.int32)).sum(axis=1) for x in cands])
+    best = cost.argmin(axis=0)
+    out = np.empty((h, 1 + w * c), np.uint8)
+    out[:, 0] = best
+    for f in range(5):
+        rows = best == f
+        out[rows, 1:] = cands[f][rows]
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(out.tobytes(), 9)) + chunk(b"IEND", b""))
+    return path
+
+
+# ---- the baked look: what the game gets
+def baked_material(name, col_img, nrm_img=None, orm_img=None, rough=0.8):
+    """Principled material from the shipped maps. Without the normal and roughness maps it is the
+    old look: colour only, one roughness everywhere, no metal."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = col_img
+    nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = rough
+    if orm_img is not None:
+        r = nt.nodes.new("ShaderNodeTexImage")
+        r.image = orm_img
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(r.outputs["Color"], sep.inputs[0])
+        nt.links.new(sep.outputs[1], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs[2], bsdf.inputs["Metallic"])
+    if nrm_img is not None:
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = nrm_img
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.space = "TANGENT"
+        nm.uv_map = "UVMap"
+        nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
+    return m
+
+
+def read_hwm(path):
+    """[(part, pivot, verts (n, 8) in game space, tris)] from an HWM2 file."""
+    out = []
+    with open(path, "rb") as f:
+        d = f.read()
+    assert d[:4] == b"HWM2", path
+    n = struct.unpack_from("<I", d, 4)[0]
+    o = 8
+    for _ in range(n):
+        part = d[o:o + 16].split(b"\0")[0].decode()
+        nv, ntri = struct.unpack_from("<II", d, o + 16)
+        pv = struct.unpack_from("<3f", d, o + 24)
+        o += 36
+        v = np.frombuffer(d, dtype="<f4", count=nv * 8, offset=o).reshape(nv, 8)
+        o += nv * 32
+        t = np.frombuffer(d, dtype="<u4", count=ntri * 3, offset=o).reshape(ntri, 3)
+        o += ntri * 12
+        out.append((part, pv, v, t))
+    return out
+
+
+def load_shipped(scene, name, mat, at=(0, 0, 0)):
+    """The exported model as one object: positions, normals and UVs exactly as in the .hwm."""
+    co, no, uv, tri = [], [], [], []
+    base = 0
+    for part, pv, v, t in read_hwm(os.path.join(GAME, name + ".hwm")):
+        p = v[:, 0:3] + np.array(pv, dtype=np.float32)
+        co.append(np.stack([p[:, 0], -p[:, 2], p[:, 1]], axis=1))
+        no.append(np.stack([v[:, 3], -v[:, 5], v[:, 4]], axis=1))
+        uv.append(np.stack([v[:, 6], 1.0 - v[:, 7]], axis=1))
+        tri.append(t.astype(np.int64) + base)
+        base += len(v)
+    co, no, uv, tri = np.concatenate(co), np.concatenate(no), np.concatenate(uv), np.concatenate(tri)
+    me = bpy.data.meshes.new(name + "_shipped")
+    me.from_pydata(co.tolist(), [], tri.tolist())
+    li = np.zeros(len(me.loops), dtype=np.int32)
+    me.loops.foreach_get("vertex_index", li)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv[li].astype(np.float32).reshape(-1))
+    for p in me.polygons:
+        p.use_smooth = True
+    try:
+        cn = me.attributes.new("custom_normal", "FLOAT_VECTOR", "CORNER")
+        cn.data.foreach_set("vector", no[li].astype(np.float32).reshape(-1))
+    except Exception:
+        me.set_sharp_from_angle(angle=math.radians(50))
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name + "_shipped", me)
+    ob.location = at
+    scene.collection.objects.link(ob)
+    return ob, co
+
+
+def maps_preview(name, view=None, res=(900, 700), ground=(0.13, 0.2, 0.07), samples=40, sun_elevation=20.0, sun_turn=None, label=None, colour=None):
+    """Renders the exported model (game/assets/<name>.hwm and its PNGs, read back from disk) under
+    a low sun and a sky, twice: left with the colour texture only (the look before the maps),
+    right with colour + normal + roughness / metallic. Writes assets/out/<name>_maps.png (or
+    <name>_maps_<label>.png). `view` = (label, camera, target, lens) or None for a three-quarter
+    view fitted to the model. `colour` picks another colour texture (a coat variant's file name)."""
+    scene = bpy.data.scenes.new(name + "_maps")
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = False
+    scene.view_settings.view_transform = "Standard"
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = res[0], res[1], 100
+    scene.render.image_settings.file_format = "PNG"
+
+    def load(suffix, data):
+        path = os.path.join(GAME, name + suffix + ".png")
+        if not os.path.exists(path):
+            return None
+        img = bpy.data.images.load(path, check_existing=False)
+        if data:
+            img.colorspace_settings.name = "Non-Color"
+        return img
+    col = bpy.data.images.load(os.path.join(GAME, colour), check_existing=False) if colour else load("", False)
+    old = baked_material(name + "_old", col)
+    new = baked_material(name + "_new", col, load("_n", True), load("_r", True))
+    ob, co = load_shipped(scene, name, old)
+    lo, hi = co.min(axis=0), co.max(axis=0)
+    c, r = (lo + hi) / 2, float(np.linalg.norm(hi - lo)) / 2
+    if view is None:
+        view = ("maps", tuple(c + np.array([0.62, -0.72, 0.30]) * r * 3.3), tuple(c), 50)
+    gm = bpy.data.materials.new("ground")
+    gm.use_nodes = True
+    gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (ground[0], ground[1], ground[2], 1)
+    gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    g = bpy.data.meshes.new("ground")
+    g.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)])
+    g.materials.append(gm)
+    scene.collection.objects.link(bpy.data.objects.new("ground", g))
+    # the sun low, on the camera's side and off to one side, so relief and gloss both show
+    d = Vector(view[2]) - Vector(view[1])
+    turn = math.atan2(d.y, d.x) + math.radians(180.0 - 55.0) if sun_turn is None else math.radians(sun_turn)
+    el = math.radians(sun_elevation)
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 4.5
+    sun.data.color = (1.0, 0.86, 0.68)
+    sun.data.angle = 0.03
+    to_sun = Vector((math.cos(turn) * math.cos(el), math.sin(turn) * math.cos(el), math.sin(el)))
+    sun.rotation_euler = to_sun.to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(sun)
+    w = bpy.data.worlds.new("sky")
+    w.use_nodes = True
+    bg = w.node_tree.nodes["Background"]
+    try:
+        sky = w.node_tree.nodes.new("ShaderNodeTexSky")
+        sky.sky_type = "HOSEK_WILKIE"
+        sky.sun_direction = to_sun
+        sky.turbidity = 3.0
+        w.node_tree.links.new(sky.outputs[0], bg.inputs["Color"])
+        bg.inputs["Strength"].default_value = 1.3
+    except Exception:
+        bg.inputs["Color"].default_value = (0.6, 0.72, 0.95, 1)
+        bg.inputs["Strength"].default_value = 1.0
+    scene.world = w
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    cam.location = view[1]
+    cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = view[3]
+    tiles = []
+    for tag, mat in (("old", old), ("new", new)):
+        ob.data.materials.clear()
+        ob.data.materials.append(mat)
+        path = os.path.join(OUT, "%s_maps_%s.png" % (name, tag))
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True, scene=scene.name)
+        img = bpy.data.images.load(path, check_existing=False)
+        tiles.append(np.array(img.pixels[:], dtype=np.float32).reshape(res[1], res[0], 4))
+        bpy.data.images.remove(img)
+        os.remove(path)
+    gap = np.ones((res[1], 6, 4), dtype=np.float32)
+    big = np.concatenate([tiles[0], gap, tiles[1]], axis=1)
+    big[:, :, 3] = 1.0
+    out = bpy.data.images.new(name + "_maps", big.shape[1], big.shape[0], alpha=False)
+    out.pixels = big.reshape(-1)
+    out.filepath_raw = os.path.join(OUT, "%s_maps%s.png" % (name, "_" + label if label else ""))
+    out.file_format = "PNG"
+    out.save()
+    path = out.filepath_raw
+    bpy.data.images.remove(out)
+    bpy.data.scenes.remove(scene)
+    return path

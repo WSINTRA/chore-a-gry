@@ -1,0 +1,13 @@
+# Knock the player down, watch the ragdoll tumble and check they get back up
+tp -40 -20 0
+hud off
+wait 0.5
+orbit 60 5.5 2.2 0.7
+speed 0.5
+knock 5 2 4
+burst fall 8 0.3
+speed 1
+until ragdoll == false 12
+wait 0.6
+shot back-up
+expect dead == false

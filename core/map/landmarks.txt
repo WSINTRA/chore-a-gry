@@ -1,0 +1,67 @@
+# Landmarks: kind, column (ci), row (cj), the way the front faces (N S E W), name.
+# One line per block. See core/MAP.md for the kinds and what each may stand on.
+
+# the town centre
+market      -5  -5  S  Skelby Market Place
+postoffice  -4  -5  S  Skelby Post Office
+church      -3  -6  S  St Hilda's Church
+busstation  -6  -4  N  Skelby Bus Station
+pub         -5  -4  N  The Wagon and Horses
+place       -3  -3  N  Savemore Supermarket
+
+# the old town and the front
+chippy       2  -3  E  Staithe Fisheries
+pub          1  -7  S  The Ship Launch
+green       -1  -6  N  Bank Top Gardens
+amusements   4  -4  E  Coronation Amusements
+pier         5  -4  E  Skelby Pier
+
+# Whinney Garth, the home estate
+camp         2   2  N  The Green
+green        2   1  N  Back Green
+shops        0   3  S  Whinney Garth Shops
+allotments   1   7  N  Pigeon Bank Allotments
+cemetery    -3   7  N  Howe Hill Cemetery
+horses       1   8  N  Cob Close
+fair        -1   8  N  Fair Field
+
+# Carr Lane and Langrigg estates
+pub         -5   1  N  The Drovers Arms
+green       -6   2  N  Carr Lane Rec
+school     -10   1  N  Langrigg School
+field      -10   2  N  Langrigg School Field
+green      -11  -1  N  Langrigg Rec
+place      -11  -4  N  Kwik Valu
+pub         -9  -2  E  The Miners Arms
+coursing   -10   5  N  Hare Ings
+
+# north of the beck
+football    -7 -10  S  Beck Lane Ground
+scrapyard   -1 -10  S  Hartwell's Yard
+power        2 -11  S  Skelby Power Station
+gasworks    -4 -12  S  Beckfoot Gas Works
+shops       -7 -13  S  Howe Bank Parade
+green       -6 -14  N  Howe Bank Rec
+bridge      -8  -9  N  Beck Bridge
+bridge       3  -9  N  Beckfoot Bridge
+
+# out of town
+viaduct    -14 -11  N  Skelby Viaduct
+viaduct    -14 -10  N  Skelby Viaduct
+viaduct    -14  -9  N  Skelby Viaduct
+viaduct    -14  -8  N  Skelby Viaduct
+viaduct    -14  -7  N  Skelby Viaduct
+horses     -16  -3  N  Lonnen Field
+mast       -21 -14  N  Raven Howe Mast
+trig       -17 -13  N  Howe Top
+enginehouse -18 13  N  Blea Rigg Mine
+trig       -14  12  N  Blea Rigg Top
+farm       -13 -15  N  Howe Farm
+farm       -25  -7  N  Gill Head Farm
+farm       -18  -4  N  Low Carr Farm
+farm       -22   3  N  High Rigg Farm
+farm       -28   8  N  Cold Keld Farm
+farm       -20   8  N  Rigg Foot Farm
+farm       -11   9  N  Carr House Farm
+farm         1  10  N  Nab Farm
+farm        -6  11  N  Ings Farm

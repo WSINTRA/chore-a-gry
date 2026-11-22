@@ -1,0 +1,36 @@
+# Progression: a failed job, buying the van at the wagon's yard, a better name unlocking work, and the save surviving a reload
+job start chippy 1
+until job == chippy 4
+job timer 1.5
+until job_last == failed:chippy 6
+shot job-lost
+expect rep == 0
+cash 800
+job board camp
+until at_board == true 4
+expect offers ~ moor*
+tap 4
+wait 0.5
+shot yard
+tap 1
+until owned == 3 4
+expect cash == 50
+rep 50
+wait 0.6
+expect tier == 2
+expect offers ~ moor
+shot grafter
+progress save
+wait 0.5
+reload
+expect cash == 50
+expect rep == 50
+expect owned == 3
+tp -66 -34 -1.571
+look -1.571 0.3
+wait 1
+shot van-kept-at-the-green
+progress reset
+wait 0.5
+expect owned == 1
+expect rep == 0

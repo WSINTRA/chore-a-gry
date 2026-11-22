@@ -1,0 +1,669 @@
+//! The game as both clients run it: the simulation, the renderer that poses the scene
+//! description, the bridge to the page (input, HUD, audio, saved progress) and the play-test
+//! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
+//! frame, then draws `scene` from the camera in `sim.cam`.
+use crate::gfx::Scene;
+use crate::sim::{self, Driver, Fx, HKind, Input, Sim, WEAPONS};
+use crate::{jobs, js, render, world};
+use nalgebra::Vector3;
+use std::fmt::Write as _;
+
+/// The hour the game opens at: early morning, the sun low over the sea (`tex::sun_dir`).
+pub const DEFAULT_HOUR: f32 = 6.25;
+
+/// Direction from the ground towards the sun at an hour of the day (0-24), for a midsummer day
+/// at Skelby's latitude. The map's compass is turned a little so that at `DEFAULT_HOUR` this is
+/// the direction the painted sky and the Fyrox client have always used. Below the horizon at
+/// night (y < 0).
+pub fn sun_at(hour: f32) -> [f32; 3] {
+    let (lat, decl) = (54.6f32.to_radians(), 23.4f32.to_radians());
+    let a = (hour - 12.0) / 24.0 * std::f32::consts::TAU;
+    let sin_el = lat.sin() * decl.sin() + lat.cos() * decl.cos() * a.cos();
+    let el = sin_el.clamp(-1.0, 1.0).asin();
+    // bearing from north, east positive
+    let az = (-decl.cos() * a.sin()).atan2(lat.cos() * decl.sin() - lat.sin() * decl.cos() * a.cos()) - 0.4715;
+    [az.sin() * el.cos(), el.sin(), -az.cos() * el.cos()]
+}
+
+pub struct App {
+    pub sim: Sim,
+    pub render: render::Render,
+    pub scene: Scene,
+    /// Input gathered by the client itself (the desktop executor's window events); the page's
+    /// input arrives through `js` and is added to it.
+    pub keys: u32,
+    pub pressed: u32,
+    pub mdx: f32,
+    pub mdy: f32,
+    pub wheel: i32,
+    last_cell: (i32, i32),
+    hud_t: f32,
+    // harness controls (see harness/README.md)
+    pub time_scale: f32,
+    /// Hour of the day, 0-24 (`time` command). Only the WebGPU client lights the world by it.
+    pub hour: f32,
+    /// `gfx <name> <value>` commands waiting for the client to take them.
+    pub gfx: Vec<(String, f32)>,
+    /// Camera override: Orbit(angle from the player's facing, distance, camera height, target height)
+    /// or Fixed(position, target).
+    photo: Photo,
+    snap_t: f32,
+    frames: u32,
+    pub fps: f32,
+}
+
+#[derive(Clone, Copy)]
+enum Photo {
+    Off,
+    Orbit(f32, f32, f32, f32),
+    Fixed([f32; 3], [f32; 3]),
+    /// Tracking shot of the nearest coursing field: beside the dog, looking at dog and hare.
+    Course(f32, f32),
+    /// Orbit round the nearest NPC horse and trap: angle from its heading, distance, height.
+    Trap(f32, f32, f32),
+    /// High over the player looking down at them: height, how far back, compass bearing looked along (degrees).
+    Aerial(f32, f32, f32),
+}
+
+/// How many blocks each way the page's map is told about (`js::cells`).
+pub const MAP_R: i32 = 24;
+
+/// The landmarks and named roads of the plan as JSON, for the page's map.
+fn places_json() -> String {
+    let p = crate::plan::plan();
+    let esc = |s: &str| s.replace('\\', "").replace('"', "'");
+    let mut o = String::from("{\"lm\":[");
+    let mut seen: Vec<&str> = vec![];
+    for l in &p.landmarks {
+        if seen.contains(&l.name.as_str()) {
+            continue;
+        }
+        // a landmark of several blocks gets one point, in the middle of them
+        let same: Vec<(f32, f32)> = p.landmarks.iter().filter(|m| m.name == l.name).map(|m| m.pos()).collect();
+        let (x, z) = (same.iter().map(|q| q.0).sum::<f32>() / same.len() as f32, same.iter().map(|q| q.1).sum::<f32>() / same.len() as f32);
+        let _ = write!(o, "{}[{:.0},{:.0},\"{}\",\"{}\"]", if seen.is_empty() { "" } else { "," }, x, z, l.kind.key(), esc(&l.name));
+        seen.push(&l.name);
+    }
+    o.push_str("],\"roads\":[");
+    for (k, r) in p.roads.iter().filter(|r| r.class == world::Road::Main).enumerate() {
+        let (a, f, t) = (world::road_x(r.at), world::road_x(r.from), world::road_x(r.to));
+        let _ = write!(o, "{}[{},{:.0},{:.0},{:.0},\"{}\"]", if k == 0 { "" } else { "," }, r.ns as u8, a, f, t, esc(&r.name));
+    }
+    o.push_str("]}");
+    o
+}
+
+/// The plan landmark the player is at, if any: its block, or within 60 m of its middle.
+pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
+    let p = crate::plan::plan();
+    let (ci, cj) = world::cell_of(x, z);
+    let here = p.landmarks.iter().find(|l| (l.ci, l.cj) == (ci.min(5), cj));
+    here.or_else(|| p.landmarks.iter().map(|l| (l, (l.pos().0 - x).hypot(l.pos().1 - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0)).map(|l| l.name.as_str())
+}
+
+/// Parks one of every vehicle and a row of characters next to the player, for looking at models.
+fn lineup(sim: &mut Sim) {
+    let (x, z) = (sim.player.x, sim.player.z);
+    use sim::CarKind::*;
+    for (k, kind) in [Hatch, Mini, Sedan, Sports, Jeep, Van, Police, Swat].into_iter().enumerate() {
+        sim.spawn_car(kind, x - 14.0 + k as f32 * 4.2, z - 9.0, 0.5, sim::CAR_COLORS[(k * 5 + 3) % 12]);
+    }
+    // the ten townspeople, the two bobbies and the armed officer
+    for k in 0..13 {
+        let kind = if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat };
+        let i = sim.spawn_human(kind, x - 6.6 + k as f32 * 1.1, z - 4.0);
+        sim.humans[i].look = k as u32;
+    }
+}
+
+impl App {
+    /// Runs one harness command. Unknown commands are ignored.
+    pub fn command(&mut self, line: &str) {
+        let mut it = line.split_whitespace();
+        let Some(name) = it.next() else { return };
+        let a: Vec<f32> = it.clone().filter_map(|v| v.parse().ok()).collect();
+        let word = it.next().unwrap_or("");
+        let g = |i: usize, d: f32| a.get(i).copied().unwrap_or(d);
+        let s = &mut self.sim;
+        match name {
+            "tp" if a.len() >= 2 => {
+                if let Some(i) = s.player_car() {
+                    s.cars[i].driver = Driver::None;
+                    s.cars[i].hb = true;
+                    s.cars[i].throttle = 0.0;
+                }
+                s.player.x = a[0];
+                s.player.z = a[1];
+                s.player.y = world::ground_y(a[0], a[1]);
+                s.player.car = None;
+                s.player.rag = None;
+                s.player.board = None;
+                if a.len() >= 3 {
+                    s.player.heading = a[2];
+                    s.cam.yaw = a[2] + std::f32::consts::PI;
+                }
+            }
+            "face" => s.player.heading = g(0, 0.0),
+            "look" => {
+                s.cam.yaw = g(0, s.cam.yaw);
+                s.cam.pitch = g(1, s.cam.pitch);
+            }
+            "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
+            "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
+            // renderer tuning, for the client to pick up (`gfx <name> <value>`; see webgpu/src/sky.rs)
+            "gfx" if !word.is_empty() => self.gfx.push((word.to_string(), g(0, 0.0))),
+            "orbit" => self.photo = if word == "off" { Photo::Off } else { Photo::Orbit(g(0, 0.0).to_radians(), g(1, 3.0), g(2, 1.5), g(3, 1.1)) },
+            "photo" => self.photo = if a.len() >= 6 { Photo::Fixed([a[0], a[1], a[2]], [a[3], a[4], a[5]]) } else { Photo::Off },
+            // `aerial <height> [back] [bearing]`: a high camera over the player; `aerial off`
+            "aerial" => self.photo = if word == "off" || a.is_empty() { Photo::Off } else { Photo::Aerial(a[0], g(1, a[0] * 0.6), g(2, 0.0)) },
+            // `place <name>`: stand in front of a landmark of the plan (any part of its name)
+            "place" => {
+                let want = line[name.len()..].trim().to_lowercase();
+                if let Some(l) = crate::plan::plan().landmarks.iter().find(|l| l.name.to_lowercase().contains(&want)) {
+                    // on the pavement in front of it, looking at it
+                    let (cx, cz) = l.pos();
+                    let (dx, dz) = [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)][l.rot as usize];
+                    let (x, z) = (cx + dx * 31.0, cz + dz * 31.0);
+                    if let Some(i) = s.player_car() {
+                        s.cars[i].driver = Driver::None;
+                        s.cars[i].hb = true;
+                    }
+                    s.player.car = None;
+                    s.player.rag = None;
+                    s.player.board = None;
+                    s.player.x = x;
+                    s.player.z = z;
+                    s.player.y = world::ground_y(x, z);
+                    s.player.heading = (-dx).atan2(-dz);
+                    s.cam.yaw = s.player.heading + std::f32::consts::PI;
+                    s.world.ensure(x, z, 10_000);
+                    s.absorb_fresh_cells();
+                }
+            }
+            "lineup" => lineup(s),
+            "spawn" => {
+                use sim::CarKind::*;
+                let kind = match word {
+                    "hatch" => Hatch,
+                    "mini" => Mini,
+                    "sedan" => Sedan,
+                    "sports" => Sports,
+                    "jeep" => Jeep,
+                    "van" => Van,
+                    "police" => Police,
+                    "swat" => Swat,
+                    "trap" => Trap,
+                    _ => return,
+                };
+                let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
+                // a trap takes a coat (0 piebald, 1 bay, 2 skewbald, 3 grey) and stands square across
+                let (col, yaw) = if kind == Trap { (g(0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2) } else { (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2) };
+                s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
+            }
+            // horses, traps and coursing (see harness/README.md)
+            "mount" => s.mount_nearest(),
+            "traffic" => {
+                if word == "trap" {
+                    for _ in 0..(g(0, 1.0) as usize).clamp(1, 6) {
+                        s.spawn_npc_trap();
+                    }
+                }
+            }
+            "bolt" => {
+                if let Some(i) = s.player_car() {
+                    s.cars[i].bolt = g(0, 3.0);
+                }
+            }
+            "goto" => {
+                if let Some((x, z, h)) = s.find_place(word) {
+                    if let Some(i) = s.player_car() {
+                        s.cars[i].driver = Driver::None;
+                        s.cars[i].hb = true;
+                    }
+                    s.player.car = None;
+                    s.player.rag = None;
+                    s.player.board = None;
+                    s.player.x = x;
+                    s.player.z = z;
+                    s.player.y = world::ground_y(x, z);
+                    s.player.heading = h;
+                    s.cam.yaw = h;
+                    s.world.ensure(x, z, 10_000);
+                    s.absorb_fresh_cells();
+                    if word == "course" {
+                        // now the field exists: stand a few steps off the men, facing them
+                        if let Some(i) = s.nearest_course() {
+                            let c = &s.courses[i];
+                            let (x, z) = c.world(-3.2, 4.2);
+                            let h = (c.spot.x - x).atan2(c.spot.z - z);
+                            s.player.x = x;
+                            s.player.z = z;
+                            s.player.y = world::ground_y(x, z);
+                            s.player.heading = h;
+                            s.cam.yaw = h;
+                        }
+                    }
+                }
+            }
+            "watch" => self.photo = if word == "trap" { Photo::Trap(g(0, 70.0).to_radians(), g(1, 8.0), g(2, 2.0)) } else { Photo::Off },
+            "course" => {
+                if let Some(i) = s.nearest_course() {
+                    match word {
+                        "cam" => self.photo = Photo::Course(g(0, 7.0), g(1, 1.3)),
+                        _ => s.courses[i].start(),
+                    }
+                }
+            }
+            "ped" => {
+                let kind = match word {
+                    "cop" => HKind::Cop,
+                    "swat" => HKind::Swat,
+                    _ => HKind::Ped,
+                };
+                let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
+                // side by side, so that several can be put down and looked at together
+                let across = ((s.humans.len() % 7) as f32 - 3.0) * 0.85;
+                let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
+                s.humans[i].look = g(0, 0.0) as u32;
+            }
+            "heat" => s.crime(0.0, g(0, 1.0) as u8),
+            "knock" => {
+                s.player.kx = g(0, 4.0);
+                s.player.kz = g(1, 0.0);
+                s.player.vy = g(2, 3.0);
+                s.knock_player(1.5);
+            }
+            "hp" => s.player.hp = g(0, 100.0),
+            "cash" => s.player.cash = g(0, 0.0) as i64,
+            "weapon" => s.player.weapon = (g(0, 0.0) as usize).min(3),
+            // jobs and progression (see jobs.rs)
+            "job" => {
+                let arg = it.next().unwrap_or("");
+                match word {
+                    "start" => {
+                        if let Some(kind) = jobs::JobKind::from_key(arg) {
+                            s.job_start(kind, g(0, 1.0) as u32, None);
+                        }
+                    }
+                    "goto" => s.job_goto(),
+                    "cancel" => s.job_cancel(),
+                    "board" => {
+                        let (x, z) = if arg == "camp" { (jobs::CAMP_BOARD.0, jobs::CAMP_BOARD.1 - 1.5) } else { s.nearest_board() };
+                        s.player.car = None;
+                        s.player.board = None;
+                        s.player.x = x;
+                        s.player.z = z;
+                        s.player.y = world::ground_y(x, z);
+                    }
+                    "timer" => {
+                        if let Some(j) = s.jobs.active.as_mut() {
+                            j.timer = Some(g(0, 5.0));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            "rep" => s.jobs.rep = g(0, 0.0) as i32,
+            "own" => s.grant(word),
+            "progress" => match word {
+                "reset" => s.reset_progress(),
+                "save" => s.jobs.dirty = true,
+                _ => {}
+            },
+            "cartp" if a.len() >= 2 => {
+                if let Some(i) = s.player_car() {
+                    let c = &mut s.cars[i];
+                    c.x = a[0];
+                    c.z = a[1];
+                    c.h = g(2, c.h);
+                    c.vx = 0.0;
+                    c.vz = 0.0;
+                    s.cam.yaw = c.h;
+                }
+            }
+            // hold parked cars' doors open and their wheels on lock, to look at them: `show 1 0.8`, `show off`
+            "show" => self.render.show = if word == "off" { None } else { Some((g(0, 1.0), g(1, 0.0))) },
+            // burn out the nearest vehicle that nobody is in
+            "burn" => {
+                let (x, z) = (s.player.x, s.player.z);
+                if let Some(c) = s.cars.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap()).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
+                    c.wreck = true;
+                    c.hp = 0.0;
+                }
+            }
+            "carhp" => {
+                if let Some(i) = s.player_car() {
+                    s.cars[i].hp = g(0, 100.0);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn snapshot(&self) {
+        let s = &self.sim;
+        let p = &s.player;
+        let car = s.player_car().map(|i| &s.cars[i]);
+        let mut o = String::with_capacity(512);
+        let _ = write!(
+            o,
+            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\"{}{}}}",
+            s.time,
+            self.fps,
+            p.x,
+            p.y,
+            p.z,
+            p.heading,
+            p.speed,
+            p.phase,
+            p.hp,
+            p.armor,
+            p.cash,
+            p.weapon,
+            p.dead,
+            p.rag.is_some(),
+            car.is_some(),
+            car.map_or(0.0, |c| c.speed() * 3.6),
+            car.map_or(0.0, |c| c.hp),
+            s.heat.level,
+            s.cars.len(),
+            s.humans.len(),
+            s.humans.iter().filter(|h| h.kind != HKind::Ped).count(),
+            s.props.len(),
+            s.world.cells.len(),
+            s.district,
+            s.prompt,
+            s.cam.pos.x,
+            s.cam.pos.y,
+            s.cam.pos.z,
+            s.cam.yaw,
+            s.cam.pitch,
+            self.time_scale,
+            self.hour,
+            self.scene.len(),
+            place_at(p.x, p.z).unwrap_or("").replace('"', "'"),
+            s.jobs_snapshot(),
+            s.animals_snapshot(),
+        );
+        js::snapshot(&o);
+    }
+
+    fn hud(&mut self) {
+        let s = &self.sim;
+        let p = &s.player;
+        let car = s.player_car().map(|i| &s.cars[i]);
+        let w = &WEAPONS[p.weapon];
+        let mut o = String::with_capacity(512);
+        let _ = write!(
+            o,
+            "{}|{}|{}|{}|{}|{:.0}|{:.0}|{}|{:.0}|{:.0}|{}|{}|{:.1}|{:.1}|{:.3}|",
+            s.heat.level,
+            (s.heat.level > 0 && s.heat.unseen > 1.5) as u8,
+            p.cash,
+            w.name,
+            p.ammo[p.weapon],
+            p.hp,
+            p.armor,
+            car.is_some() as u8,
+            car.map_or(0.0, |c| c.speed() * 3.6),
+            car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
+            s.prompt,
+            s.district,
+            p.x,
+            p.z,
+            p.heading,
+        );
+        for c in &s.cars {
+            if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
+                let _ = write!(o, "c,{:.0},{:.0};", c.x, c.z);
+            } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
+                let _ = write!(o, "v,{:.0},{:.0};", c.x, c.z);
+            }
+        }
+        for h in &s.humans {
+            if h.kind != HKind::Ped && !h.dead && s.heat.level > 0 {
+                let _ = write!(o, "o,{:.0},{:.0};", h.x, h.z);
+            }
+        }
+        if s.heli.active {
+            let _ = write!(o, "h,{:.0},{:.0};", s.heli.x, s.heli.z);
+        }
+        for k in &s.pickups {
+            if k.kind != sim::PickKind::Cash && k.tag == 0 {
+                let _ = write!(o, "p,{:.0},{:.0};", k.x, k.z);
+            }
+        }
+        js::hud(&o);
+        js::job(&s.jobs_json());
+
+        let cell = world::cell_of(p.x, p.z);
+        if cell != self.last_cell {
+            self.last_cell = cell;
+            let mut m = String::with_capacity(((2 * MAP_R + 1) * (2 * MAP_R + 1)) as usize);
+            for dj in -MAP_R..=MAP_R {
+                for di in -MAP_R..=MAP_R {
+                    let (ci, cj) = (cell.0 + di, cell.1 + dj);
+                    let ch = match world::cell_kind(ci, cj) {
+                        world::CellKind::Sea => 'w',
+                        world::CellKind::Beach => 'b',
+                        world::CellKind::Park => 'p',
+                        world::CellKind::Lot => 'l',
+                        world::CellKind::Place => 'x',
+                        world::CellKind::Built => match world::district(ci, cj) {
+                            world::District::Downtown => 'D',
+                            world::District::Midtown => 'M',
+                            world::District::Suburb => 'S',
+                            world::District::Industrial => 'I',
+                            world::District::OldTown => 'O',
+                            world::District::Beach => 'B',
+                            world::District::Country => match crate::town::land_of(ci, cj) {
+                                crate::town::Land::Meadow => 'm',
+                                crate::town::Land::Crop => 'c',
+                                crate::town::Land::Wood => 'f',
+                                crate::town::Land::Pines => 'n',
+                                crate::town::Land::Moor => 'r',
+                                crate::town::Land::Farm => 'F',
+                                crate::town::Land::Beck => 'k',
+                                crate::town::Land::Pasture => 'C',
+                            },
+                        },
+                    };
+                    m.push(ch);
+                }
+            }
+            js::cells(cell.0, cell.1, &m);
+        }
+    }
+
+    fn audio(&mut self) {
+        let s = &self.sim;
+        let p = &s.player;
+        let car = s.player_car().map(|i| &s.cars[i]);
+        let mut siren = 0.0f32;
+        if s.heat.level > 0 {
+            for c in &s.cars {
+                if c.kind.is_cop() && c.driver == Driver::Ai && !c.wreck {
+                    let d = (c.x - p.x).hypot(c.z - p.z);
+                    siren = siren.max((1.0 - d / 160.0).max(0.0));
+                }
+            }
+        }
+        let heli = if s.heli.active { (1.0 - (s.heli.x - p.x).hypot(s.heli.z - p.z) / 200.0).max(0.0) } else { 0.0 };
+        let motor = car.filter(|c| !c.is_trap());
+        js::audio(motor.is_some() as u8 as f32, motor.map_or(0.0, |c| c.fwd()), siren, heli, s.skid, s.heat.level as f32);
+        // hooves and iron tyres: the trap being driven, or else the nearest one going by
+        let trap = match car.filter(|c| c.is_trap()) {
+            Some(c) => Some((c.fwd().abs(), 1.0)),
+            None => s.cars.iter().filter(|c| c.is_trap()).map(|c| (c.fwd().abs(), (1.0 - (c.x - p.x).hypot(c.z - p.z) / 55.0).max(0.0).powi(2) * 0.8)).max_by(|a, b| (a.1 * a.0.min(1.0)).total_cmp(&(b.1 * b.0.min(1.0)))),
+        };
+        let (v, vol) = trap.unwrap_or((0.0, 0.0));
+        js::hooves(v, vol);
+    }
+}
+
+
+impl App {
+    /// Builds the world round the player's start. `sky_dome`: see `render::Render::new`.
+    /// On the web, reads saved progress and the `?tp=` start override from the page.
+    pub fn new(sky_dome: bool) -> Self {
+        let mut scene = Scene::new();
+        let render = render::Render::new(&mut scene, sky_dome);
+        let mut sim = Sim::new(20261);
+        sim.load_progress(&js::load());
+        if js::dbg(0) > 0.5 {
+            sim.player.x = js::dbg(1);
+            sim.player.z = js::dbg(2);
+            sim.player.y = world::ground_y(sim.player.x, sim.player.z);
+            sim.cam.yaw = js::dbg(3);
+            sim.player.heading = js::dbg(3) + std::f32::consts::PI;
+            // every cell round the new start is made now, as `Sim::new` does for the usual one,
+            // so the first frame drawn is complete and nothing arrives a few cells a frame after it
+            sim.world.ensure(sim.player.x, sim.player.z, 10_000);
+            sim.absorb_fresh_cells();
+            if js::dbg(4) > 0.5 {
+                lineup(&mut sim);
+            }
+        }
+        js::places(&places_json());
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, last_cell: (i32::MAX, 0), hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0 }
+    }
+
+    /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
+    /// overrides, posing the scene, and everything the page is told (sounds, HUD, snapshot).
+    pub fn frame(&mut self, real_dt: f32) {
+        loop {
+            let c = js::cmd();
+            if c.is_empty() {
+                break;
+            }
+            self.command(&c);
+        }
+        let real_dt = real_dt;
+        let dt = real_dt * self.time_scale;
+        self.frames += 1;
+        self.snap_t += real_dt;
+        if self.snap_t >= 0.25 {
+            self.fps = self.frames as f32 / self.snap_t;
+            self.frames = 0;
+            self.snap_t = 0.0;
+            self.snapshot();
+        }
+        let keys = self.keys | js::keys();
+        let pressed = std::mem::take(&mut self.pressed) | js::pressed();
+        let has = |b: u32| keys & b != 0;
+        let mut inp = Input {
+            fwd: has(js::K_W) as i32 as f32 - has(js::K_S) as i32 as f32,
+            strafe: has(js::K_D) as i32 as f32 - has(js::K_A) as i32 as f32,
+            sprint: has(js::K_SHIFT),
+            jump: has(js::K_SPACE),
+            fire: has(js::K_FIRE),
+            use_pressed: pressed & js::K_USE != 0,
+            cancel: pressed & js::K_CANCEL != 0,
+            weapon: None,
+            wheel: std::mem::take(&mut self.wheel) + js::wheel(),
+            mdx: std::mem::take(&mut self.mdx) + js::mdx(),
+            mdy: std::mem::take(&mut self.mdy) + js::mdy(),
+        };
+        for i in 0..4 {
+            if pressed & (js::K_1 << i) != 0 {
+                inp.weapon = Some(i);
+            }
+        }
+        if js::active() && dt > 0.0 {
+            // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
+            let n = ((dt * 75.0).ceil() as usize).clamp(1, 4);
+            let mut sub = inp;
+            for _ in 0..n {
+                self.sim.step(&sub, dt / n as f32);
+                sub.use_pressed = false;
+                sub.cancel = false;
+                sub.weapon = None;
+                sub.wheel = 0;
+                sub.mdx = 0.0;
+                sub.mdy = 0.0;
+            }
+        }
+        match self.photo {
+            Photo::Off => {}
+            Photo::Orbit(ang, dist, h, th) => {
+                // angle 0 looks at the player's face; 90 at their left side; 180 from behind
+                let p = &self.sim.player;
+                let (base, a) = (Vector3::new(p.x, world::surface_y(p.x, p.z), p.z), p.heading + ang);
+                self.sim.cam.target = base + Vector3::new(0.0, th, 0.0);
+                self.sim.cam.pos = base + Vector3::new(a.sin() * dist, h, a.cos() * dist);
+            }
+            Photo::Trap(ang, dist, h) => {
+                let (px, pz) = (self.sim.player.x, self.sim.player.z);
+                let near = self.sim.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
+                if let Some(c) = near {
+                    let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
+                    self.sim.cam.target = Vector3::new(c.x, gy + 1.1, c.z);
+                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                }
+            }
+            Photo::Course(side, height) => {
+                if let Some(i) = self.sim.nearest_course() {
+                    let c = &self.sim.courses[i];
+                    let (dog, hare) = (&c.dog, if c.hare_out { &c.hare } else { &c.dog });
+                    // beside the line of the run, a little behind the dog, looking at the pair
+                    let (ux, uz) = (c.spot.yaw.sin(), c.spot.yaw.cos());
+                    let (mx, mz) = ((dog.x * 0.6 + hare.x * 0.4), (dog.z * 0.6 + hare.z * 0.4));
+                    let (cx, cz) = (dog.x - uz * side - ux * 1.5, dog.z + ux * side - uz * 1.5);
+                    self.sim.cam.pos = Vector3::new(cx, world::ground_y(cx, cz) + height, cz);
+                    self.sim.cam.target = Vector3::new(mx, world::ground_y(mx, mz) + 0.45, mz);
+                }
+            }
+            Photo::Aerial(h, back, bearing) => {
+                let p = &self.sim.player;
+                let gy = world::ground_y(p.x, p.z);
+                // bearing 0 looks north (-z), 90 east
+                let b = bearing.to_radians();
+                self.sim.cam.target = Vector3::new(p.x, gy, p.z);
+                self.sim.cam.pos = Vector3::new(p.x - b.sin() * back, gy + h, p.z + b.cos() * back);
+            }
+            Photo::Fixed(p, t) => {
+                // heights are above the ground at each point, so shots keep working on hills
+                self.sim.cam.pos = Vector3::new(p[0], p[1] + world::ground_y(p[0], p[2]), p[2]);
+                self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
+            }
+        }
+        self.render.hour = self.hour;
+        self.render.sync(&mut self.scene, &mut self.sim, dt);
+        for f in std::mem::take(&mut self.sim.fx) {
+            match f {
+                Fx::Sound { name, vol } => js::sfx(name, vol),
+                Fx::Toast(s) => js::toast(&s),
+                Fx::Big(a, b) => js::big(&a, &b),
+                Fx::ClearBig => js::big("", ""),
+                Fx::Hurt => js::hurt(),
+                Fx::Explosion { .. } => {}
+                _ => {}
+            }
+        }
+        if self.sim.jobs.dirty {
+            self.sim.jobs.dirty = false;
+            js::save(&self.sim.save_string());
+        }
+        self.hud_t -= real_dt;
+        if self.hud_t <= 0.0 {
+            self.hud_t = 0.05;
+            self.hud();
+        }
+        self.audio();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_hour_puts_the_sun_where_the_painted_sky_has_it() {
+        let (a, b) = (sun_at(DEFAULT_HOUR), crate::tex::sun_dir());
+        let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        assert!(dot.acos().to_degrees() < 2.0, "sun {a:?} is {} degrees from {b:?}", dot.acos().to_degrees());
+        // up at noon, down at midnight, setting in the evening
+        assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
+        assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
+    }
+}

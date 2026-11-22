@@ -1,0 +1,19 @@
+# Drive the starter car round the estate; views of the car in motion and a handbrake turn
+tp -71.6 16 0
+tap f
+until in_car == true 4
+hold w 3
+shot chase-cam
+orbit 60 6 1.8 0.7
+hold w 1
+shot car-front-3q
+orbit 250 6 1.8 0.7
+hold w+a 1.2
+shot car-turning
+orbit off
+hold w 2
+hold w+d+space 1.0
+shot handbrake
+release
+expect car_hp > 10
+state end

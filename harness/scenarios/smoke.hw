@@ -1,0 +1,25 @@
+# Smoke test: walk, get in the starter car, drive, get out, shoot, attract the police
+# the whole loaded map is there on the first snapshot: nothing is still arriving (9 x 9 cells)
+expect cells == 81
+expect hp == 100
+expect fps > 20
+shot start
+hold w 2
+state after-walk
+tp -71.6 16 0
+tap f
+until in_car == true 4
+shot in-car
+hold w 4
+expect car_kmh > 15
+shot driving
+release
+wait 1.5
+tap f
+until in_car == false 4
+weapon 1
+fire 1.0
+heat 2
+until cops > 0 30
+shot police
+expect dead == false

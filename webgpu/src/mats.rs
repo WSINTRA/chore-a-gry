@@ -1,0 +1,581 @@
+//! Bevy materials for the ids in `chore_core::gfx::Mat`: the palette materials, one physically
+//! based material per texture in `chore_core::tex` (colour, normal map, roughness, emission, alpha
+//! cut-out) and per Blender-built atlas (colour, normal map, roughness and metallic from the
+//! maps described in `assets/MAPS.md`), lacquered car paint and glass (`paint.wesl`), with mip
+//! chains built here.
+//!
+//! Conventions, the same for both kinds of texture: normal maps are two-channel (`Rg8Unorm`, z is
+//! derived in the shader), linear, with mips made by averaging the vectors; roughness/metallic
+//! maps are linear with roughness in green and metallic in blue (glTF packing), and each mip is
+//! roughened by the spread of the normals it stands for, so that a surface seen from far away
+//! glints as broadly as its bumps would make it (no sparkle, no mirror-smooth far roads).
+use crate::sky::Tune;
+use bevy::{
+    asset::{embedded_asset, RenderAssetUsages},
+    image::{CompressedImageFormats, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor, ImageType},
+    pbr::{ExtendedMaterial, MaterialExtension},
+    prelude::*,
+    render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat},
+    shader::ShaderRef,
+};
+use chore_core::gfx::Mat;
+use chore_core::tex;
+use std::collections::HashMap;
+
+/// Car paint under lacquer, and window glass: see `paint.wesl`.
+pub type Paint = ExtendedMaterial<StandardMaterial, Lacquer>;
+
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub struct Lacquer {
+    /// x: how far the metallic flakes tilt (0 = solid colour), y: flakes per unit of uv,
+    /// z: 1 for glass, w: metallic of the paint under the lacquer
+    #[uniform(100)]
+    pub params: Vec4,
+}
+
+impl MaterialExtension for Lacquer {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://chore_client/paint.wesl".into()
+    }
+}
+
+pub fn plugin(app: &mut App) {
+    embedded_asset!(app, "paint.wesl");
+    app.add_plugins(MaterialPlugin::<Paint>::default());
+    app.init_resource::<Mats>();
+}
+
+/// Where the models' normal and roughness maps are downloaded from, beside the page.
+pub const MAPS_DIR: &str = "assets";
+
+/// What a surface is drawn with.
+#[derive(Clone)]
+pub enum MatHandle {
+    Std(Handle<StandardMaterial>),
+    Paint(Handle<Paint>),
+}
+
+/// The normal and roughness/metallic maps of a Blender-built atlas.
+#[derive(Clone)]
+pub struct Maps {
+    pub normal: Handle<Image>,
+    pub orm: Handle<Image>,
+}
+
+#[derive(Resource, Default)]
+pub struct Mats {
+    pub solid: Handle<StandardMaterial>,
+    pub gloss: Handle<StandardMaterial>,
+    pub glow: Handle<StandardMaterial>,
+    pub lamp: Handle<StandardMaterial>,
+    /// indexed by `tex::T_*`; all filled before the world is built
+    pub tex: Vec<Handle<StandardMaterial>>,
+    /// which of `tex` carry an emission map (lit windows, signs)
+    pub lit: Vec<bool>,
+    /// the maps of the shipped atlases, by texture id (none: `prop_beacon`, generated textures)
+    pub maps: Vec<Option<Maps>>,
+    /// uniform roughness of the generated textures as made, for live tuning
+    rough0: Vec<f32>,
+    /// head and tail lamps: palette colours that glow after dark (`sky::apply` sets how much)
+    pub car_lamp: Handle<StandardMaterial>,
+    /// the soft column of light over a job marker
+    pub beam: Handle<StandardMaterial>,
+    /// made when first asked for: a texture times a colour (car paint, bins), see-through
+    /// window glass, and a texture burnt black
+    tint: HashMap<(usize, u32), MatHandle>,
+    glass: HashMap<usize, Handle<Paint>>,
+    burnt: HashMap<usize, Handle<StandardMaterial>>,
+    /// the renderer settings the materials were last set up for
+    tuned: Option<Tune>,
+}
+
+/// Is this paint colour one of the metallics (silver, gunmetal: little colour, not black or
+/// white)? Returns how metallic.
+fn metallic_paint(rgb: u32) -> f32 {
+    let c = [(rgb >> 16) as u8 as f32 / 255.0, (rgb >> 8) as u8 as f32 / 255.0, rgb as u8 as f32 / 255.0];
+    let (hi, lo) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
+    if hi - lo < 0.12 && hi > 0.3 && hi < 0.86 { 0.75 } else { 0.0 }
+}
+
+fn paint_of(base: &StandardMaterial, t: usize, rgb: u32, tune: &Tune) -> Paint {
+    let mut m = base.clone();
+    // the paint is baked in a neutral grey that the colour multiplies
+    let c = Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8).to_linear() * tex::tint_gain(t);
+    m.base_color = Color::LinearRgba(LinearRgba { alpha: 1.0, ..c });
+    let metal = metallic_paint(rgb);
+    // under the lacquer: the pigment layer, duller than the coat (the map carries 0.4 and its
+    // wear); metallics are a little smoother so the flakes can flash
+    m.perceptual_roughness = if metal > 0.0 { tune.paint_rough * 0.85 } else { tune.paint_rough };
+    m.reflectance = 0.5;
+    m.clearcoat = tune.paint_coat;
+    m.clearcoat_perceptual_roughness = tune.coat_rough;
+    Paint { base: m, extension: Lacquer { params: Vec4::new(if metal > 0.0 { tune.flake } else { 0.0 }, 900.0, 0.0, metal) } }
+}
+
+fn glass_of(tune: &Tune) -> Paint {
+    Paint {
+        base: StandardMaterial {
+            // the pane's texture is a painting of what is behind it, for a renderer that cannot
+            // see through; here the real cabin shows through a plain dark tint, and the pane
+            // mirrors the sky on top of that
+            base_color: Color::srgba(0.05, 0.075, 0.09, tune.glass_tint),
+            alpha_mode: AlphaMode::Premultiplied,
+            perceptual_roughness: tune.glass_rough,
+            reflectance: 0.5,
+            ..default()
+        },
+        extension: Lacquer { params: Vec4::new(0.0, 0.0, 1.0, 0.0) },
+    }
+}
+
+impl Mats {
+    pub fn get(&mut self, m: Mat, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>) -> MatHandle {
+        let tune = self.tuned.clone().unwrap_or_default();
+        MatHandle::Std(match m {
+            Mat::Solid => self.solid.clone(),
+            Mat::Gloss => self.gloss.clone(),
+            Mat::Glow => self.glow.clone(),
+            Mat::Lamp => self.lamp.clone(),
+            Mat::CarLamp => self.car_lamp.clone(),
+            Mat::Beam => self.beam.clone(),
+            Mat::Tex(t) => self.tex[t].clone(),
+            Mat::Tint(t, rgb) => {
+                let tex = &self.tex;
+                return self
+                    .tint
+                    .entry((t, rgb))
+                    .or_insert_with(|| {
+                        let base = materials.get(&tex[t]).cloned().unwrap_or_default();
+                        if tex::is_car(t) {
+                            MatHandle::Paint(paints.add(paint_of(&base, t, rgb, &tune)))
+                        } else {
+                            let c = Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8).to_linear() * tex::tint_gain(t);
+                            MatHandle::Std(materials.add(StandardMaterial { base_color: Color::LinearRgba(LinearRgba { alpha: 1.0, ..c }), ..base }))
+                        }
+                    })
+                    .clone();
+            }
+            Mat::Glass(t) => return MatHandle::Paint(self.glass.entry(t).or_insert_with(|| paints.add(glass_of(&tune))).clone()),
+            Mat::Burnt(t) => {
+                let tex = &self.tex;
+                self.burnt
+                    .entry(t)
+                    .or_insert_with(|| {
+                        let mut m = materials.get(&tex[t]).cloned().unwrap_or_default();
+                        // soot: the relief stays, the finish does not
+                        m.base_color = Color::linear_rgb(0.085, 0.07, 0.06);
+                        m.metallic_roughness_texture = None;
+                        m.metallic = 0.0;
+                        m.perceptual_roughness = 0.96;
+                        m.reflectance = 0.2;
+                        materials.add(m)
+                    })
+                    .clone()
+            }
+        })
+    }
+
+    /// Brings every material into line with the renderer settings (`gfx <name> <value>`).
+    /// Cheap when nothing changed.
+    pub fn retune(&mut self, tune: &Tune, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>) {
+        if self.tuned.as_ref() == Some(tune) {
+            return;
+        }
+        let first = self.tuned.is_none();
+        self.tuned = Some(tune.clone());
+        if first {
+            return;
+        }
+        for (t, h) in self.tex.iter().enumerate() {
+            let Some(mut m) = materials.get_mut(h) else { continue };
+            match &self.maps[t] {
+                Some(maps) => apply_maps(&mut *m, Some(maps), t, tune),
+                None if chore_core::meshgen::shipped_png(t).is_none() => {
+                    let k = tune.rough.get(&t).copied().unwrap_or(1.0);
+                    m.perceptual_roughness = if m.metallic_roughness_texture.is_some() { k } else { (self.rough0[t] * k).clamp(0.05, 1.0) };
+                    m.reflectance = tune.ground_refl;
+                    m.flip_normal_map_y = tune.nflip_gen > 0.5;
+                }
+                None => {}
+            }
+        }
+        for ((t, rgb), h) in &self.tint {
+            match h {
+                MatHandle::Paint(h) => {
+                    let base = materials.get(&self.tex[*t]).cloned().unwrap_or_default();
+                    if let Some(mut m) = paints.get_mut(h) {
+                        *m = paint_of(&base, *t, *rgb, tune);
+                    }
+                }
+                MatHandle::Std(h) => {
+                    let base = materials.get(&self.tex[*t]).cloned().unwrap_or_default();
+                    if let Some(mut m) = materials.get_mut(h) {
+                        let c = m.base_color;
+                        *m = StandardMaterial { base_color: c, ..base };
+                    }
+                }
+            }
+        }
+        for h in self.glass.values() {
+            if let Some(mut m) = paints.get_mut(h) {
+                *m = glass_of(tune);
+            }
+        }
+    }
+
+    pub fn set_rough0(&mut self, t: usize, r: f32) {
+        if self.rough0.len() <= t {
+            self.rough0.resize(tex::T_COUNT, 1.0);
+        }
+        self.rough0[t] = r;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Images and mip chains
+// ---------------------------------------------------------------------------------------------
+
+fn srgb_to_linear_lut() -> [f32; 256] {
+    let mut l = [0.0; 256];
+    for (i, v) in l.iter_mut().enumerate() {
+        let c = i as f32 / 255.0;
+        *v = if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) };
+    }
+    l
+}
+
+fn linear_to_srgb(v: f32) -> u8 {
+    let c = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+    (c * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+}
+
+/// Indices of the (up to) four texels of a level that one texel of the next level covers.
+#[inline]
+fn quad(x: usize, y: usize, w: usize, h: usize) -> [usize; 4] {
+    let (x0, x1, y0, y1) = ((x * 2).min(w - 1), (x * 2 + 1).min(w - 1), (y * 2).min(h - 1), (y * 2 + 1).min(h - 1));
+    [y0 * w + x0, y0 * w + x1, y1 * w + x0, y1 * w + x1]
+}
+
+/// Appends a box-filtered mip chain to level 0 of an RGBA8 texture. Colour (`srgb`) is averaged
+/// as light, not as stored bytes, so thin bright lines do not go dark in the distance; data and
+/// alpha are averaged as they are. Returns the data and the number of levels.
+fn mip_chain(w: u32, h: u32, mut data: Vec<u8>, srgb: bool) -> (Vec<u8>, u32) {
+    let lut = srgb_to_linear_lut();
+    let (mut w, mut h, mut start, mut levels) = (w as usize, h as usize, 0usize, 1u32);
+    while w > 1 || h > 1 {
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let len = data.len();
+        data.resize(len + nw * nh * 4, 0);
+        let (src, dst) = data.split_at_mut(len);
+        let src = &src[start..];
+        for y in 0..nh {
+            for x in 0..nw {
+                let q = quad(x, y, w, h);
+                let o = (y * nw + x) * 4;
+                for k in 0..4 {
+                    dst[o + k] = if srgb && k < 3 {
+                        linear_to_srgb(q.iter().map(|i| lut[src[i * 4 + k] as usize]).sum::<f32>() * 0.25)
+                    } else {
+                        ((q.iter().map(|i| src[i * 4 + k] as u32).sum::<u32>() + 2) / 4) as u8
+                    };
+                }
+            }
+        }
+        start = len;
+        w = nw;
+        h = nh;
+        levels += 1;
+    }
+    (data, levels)
+}
+
+fn sampler(nearest: bool) -> ImageSampler {
+    if nearest {
+        return ImageSampler::nearest();
+    }
+    ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        mag_filter: ImageFilterMode::Linear,
+        min_filter: ImageFilterMode::Linear,
+        mipmap_filter: ImageFilterMode::Linear,
+        anisotropy_clamp: 8,
+        ..default()
+    })
+}
+
+fn finish(w: u32, h: u32, format: TextureFormat, data: Vec<u8>, levels: u32, nearest: bool) -> Image {
+    let mut img = Image::new_uninit(Extent3d { width: w, height: h, depth_or_array_layers: 1 }, TextureDimension::D2, format, RenderAssetUsages::RENDER_WORLD);
+    img.data = Some(data);
+    img.texture_descriptor.mip_level_count = levels;
+    img.sampler = sampler(nearest);
+    img
+}
+
+/// An RGBA8 texture with mips. `srgb` for colour and emission, not for data.
+pub fn image(w: u32, h: u32, rgba: Vec<u8>, srgb: bool, nearest: bool) -> Image {
+    let format = if srgb { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm };
+    let (data, levels) = if nearest { (rgba, 1) } else { mip_chain(w, h, rgba, srgb) };
+    finish(w, h, format, data, levels, nearest)
+}
+
+/// How much the normals under each texel of each mip level of a normal map spread: per level
+/// (from level 1 down) its size and, per texel, the variance of the normals it averages
+/// (`(1 - L) / L` for a mean vector of length L), stored x 400.
+pub struct Spread(Vec<(usize, usize, Vec<u8>)>);
+
+/// A two-channel normal map (x and y; the shader derives z) with mips, from RGBA8 (or any
+/// 4-byte-per-texel data whose first two channels are x and y as `n * 0.5 + 0.5`). Each mip is
+/// the mean of the unit vectors it covers, made unit again; how much shorter the mean was is
+/// returned for the roughness map (`orm_image`).
+pub fn normal_image(w: u32, h: u32, rgba: &[u8]) -> (Image, Spread) {
+    let (w0, h0) = (w as usize, h as usize);
+    let mut data = Vec::with_capacity(w0 * h0 * 8 / 3 + 16);
+    let dec = |p: &[u8]| {
+        let (x, y) = (p[0] as f32 / 127.5 - 1.0, p[1] as f32 / 127.5 - 1.0);
+        [x, y, (1.0 - x * x - y * y).max(0.0).sqrt()]
+    };
+    for p in rgba.chunks_exact(4) {
+        data.extend_from_slice(&[p[0], p[1]]);
+    }
+    let mut spread = Vec::new();
+    // un-normalised mean vectors of the level above (none yet: level 0 is read from the bytes)
+    let mut prev: Vec<[f32; 3]> = Vec::new();
+    let (mut w, mut h, mut levels) = (w0, h0, 1u32);
+    while w > 1 || h > 1 {
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut cur = Vec::with_capacity(nw * nh);
+        let mut var = Vec::with_capacity(nw * nh);
+        for y in 0..nh {
+            for x in 0..nw {
+                let q = quad(x, y, w, h);
+                let mut m = [0.0f32; 3];
+                for i in q {
+                    let v = if prev.is_empty() { dec(&rgba[i * 4..i * 4 + 2]) } else { prev[i] };
+                    for k in 0..3 {
+                        m[k] += v[k] * 0.25;
+                    }
+                }
+                let l = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt().max(1e-4);
+                data.push(((m[0] / l) * 127.5 + 128.0).clamp(0.0, 255.0) as u8);
+                data.push(((m[1] / l) * 127.5 + 128.0).clamp(0.0, 255.0) as u8);
+                var.push((((1.0 - l) / l).max(0.0) * 400.0).min(255.0) as u8);
+                cur.push(m);
+            }
+        }
+        spread.push((nw, nh, var));
+        prev = cur;
+        w = nw;
+        h = nh;
+        levels += 1;
+    }
+    (finish(w0 as u32, h0 as u32, TextureFormat::Rg8Unorm, data, levels, false), Spread(spread))
+}
+
+/// A roughness (green) / metallic (blue) map with mips, from RGBA8. The red channel (ambient
+/// occlusion in the delivered maps) is kept for `occlusion_texture`. Every level's roughness is
+/// raised by the spread of the normal map's normals over the same area, where the normal map has
+/// a level of that size.
+pub fn orm_image(w: u32, h: u32, rgba: Vec<u8>, spread: Option<&Spread>) -> Image {
+    let (mut data, levels) = mip_chain(w, h, rgba, false);
+    if let Some(Spread(sp)) = spread {
+        let (mut lw, mut lh, mut o) = (w as usize, h as usize, 0usize);
+        for _ in 0..levels {
+            if let Some((_, _, var)) = sp.iter().find(|(sw, sh, _)| *sw == lw && *sh == lh) {
+                for (i, v) in var.iter().enumerate() {
+                    if *v == 0 {
+                        continue;
+                    }
+                    let g = &mut data[o + i * 4 + 1];
+                    let r = *g as f32 / 255.0;
+                    // variance of the normals widens the highlight: alpha^2 + 2 sigma^2, capped
+                    let a2 = (r * r * r * r + (2.0 * *v as f32 / 400.0).min(0.35)).min(1.0);
+                    *g = (a2.sqrt().sqrt() * 255.0 + 0.5) as u8;
+                }
+            }
+            o += lw * lh * 4;
+            lw = (lw / 2).max(1);
+            lh = (lh / 2).max(1);
+        }
+    }
+    finish(w, h, TextureFormat::Rgba8Unorm, data, levels, false)
+}
+
+/// Does any texel cut through (alpha under a half)?
+fn has_cutout(rgba: &[u8]) -> bool {
+    rgba.chunks_exact(4).any(|p| p[3] < 128)
+}
+
+pub fn make_palette(mats: &mut Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
+    let (w, h, rgba) = chore_core::meshgen::palette_rgba();
+    let pal = images.add(image(w, h, rgba, true, true));
+    let base = StandardMaterial { base_color_texture: Some(pal.clone()), perceptual_roughness: 0.88, reflectance: 0.35, ..default() };
+    mats.solid = materials.add(base.clone());
+    // car paint and glass: smooth enough to carry the sky
+    mats.gloss = materials.add(StandardMaterial { perceptual_roughness: 0.42, reflectance: 0.4, clearcoat_perceptual_roughness: 0.15, ..base.clone() });
+    // emission ignores the camera's exposure, so lights read the same at noon and at night
+    let lit = StandardMaterial { emissive_texture: Some(pal), emissive: LinearRgba::WHITE, emissive_exposure_weight: 0.0, ..base };
+    mats.glow = materials.add(lit.clone());
+    mats.car_lamp = materials.add(lit.clone());
+    mats.lamp = materials.add(lit);
+    // light column: a strip of texture that is bright at the foot (v = 1) and gone by the top,
+    // added to what is behind it and seen from both sides
+    let rows = 64u32;
+    let mut px = Vec::with_capacity(rows as usize * 4);
+    for y in 0..rows {
+        let v = (y as f32 + 0.5) / rows as f32;
+        let k = (v * v * 255.0) as u8;
+        px.extend_from_slice(&[k, k, k, 255]);
+    }
+    let mut img = image(1, rows, px, false, true);
+    img.sampler = ImageSampler::linear();
+    mats.beam = materials.add(StandardMaterial {
+        base_color: Color::linear_rgb(0.3, 0.18, 0.04),
+        base_color_texture: Some(images.add(img)),
+        unlit: true,
+        alpha_mode: AlphaMode::Add,
+        double_sided: true,
+        cull_mode: None,
+        ..default()
+    });
+}
+
+/// Roughness of the generated surfaces where the physically based look wants something other
+/// than the uniform value the texture was made with (those were chosen for the other client,
+/// whose shading reads them differently): wet-looking things low, masonry and soil high.
+fn roughness(t: usize, rough: f32) -> f32 {
+    match t {
+        tex::T_WATER => 0.16,
+        // (the tarmac carries a map of its own: dry 0.9, damp patches down to 0.55)
+        tex::T_TARMAC => 0.9,
+        tex::T_PAVE => 0.82,
+        tex::T_COBBLE => 0.62,
+        tex::T_BRICK | tex::T_BRICK_BUFF => 0.9,
+        tex::T_PEBBLE => 0.95,
+        tex::T_CONCRETE => 0.88,
+        // slate has a sheen, clay pantiles a dull glaze, felt none
+        tex::T_SLATE => 0.48,
+        tex::T_PANTILE => 0.7,
+        tex::T_CORRUG => 0.5,
+        tex::T_SAND => 0.85,
+        // the house and shop fronts: masonry; their panes are in the roughness map
+        tex::T_ATLAS1 | tex::T_ATLAS2 => 0.88,
+        _ => rough.clamp(0.08, 1.0),
+    }
+}
+
+/// The material for a generated texture (`tex::generate`).
+pub fn make_generated(t: usize, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> (Handle<StandardMaterial>, bool) {
+    let o = tex::generate(t);
+    let cut = o.alpha && has_cutout(&o.rgba);
+    let rough = roughness(t, o.rough);
+    mats.set_rough0(t, rough);
+    let mut m = StandardMaterial {
+        perceptual_roughness: rough,
+        reflectance: 0.5,
+        alpha_mode: if cut { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque },
+        ..default()
+    };
+    if let Some(n) = &o.normal {
+        // the game's own quads carry tangents whose bitangent runs down the image (`Geo::quad_n`)
+        // and these maps are made to match, so no flip here either
+        let (img, spread) = normal_image(o.w, o.h, n);
+        m.normal_map_texture = Some(images.add(img));
+        // roughness: the uniform value, the texels that have their own (panes, damp tarmac), and
+        // the spread of the normals in the far mips
+        let mut px = Vec::with_capacity((o.w * o.h * 4) as usize);
+        let uniform = (rough * 255.0) as u8;
+        for i in 0..(o.w * o.h) as usize {
+            let r = match o.rough_map.as_ref().map(|r| r[i]) {
+                Some(r) if r > 0 => r,
+                _ => uniform,
+            };
+            px.extend_from_slice(&[255, r, 0, 255]);
+        }
+        m.metallic_roughness_texture = Some(images.add(orm_image(o.w, o.h, px, Some(&spread))));
+        m.perceptual_roughness = 1.0;
+    }
+    m.base_color_texture = Some(images.add(image(o.w, o.h, o.rgba, true, false)));
+    let lit = o.emission.is_some();
+    if let Some(e) = o.emission {
+        m.emissive_texture = Some(images.add(image(o.w, o.h, e, true, false)));
+        m.emissive = LinearRgba::WHITE;
+        m.emissive_exposure_weight = 0.0;
+    }
+    (materials.add(m), lit)
+}
+
+fn decode(png: &[u8], srgb: bool) -> Result<(u32, u32, Vec<u8>), String> {
+    let decoded = Image::from_buffer(png, ImageType::Extension("png"), CompressedImageFormats::NONE, srgb, ImageSampler::linear(), RenderAssetUsages::RENDER_WORLD).map_err(|e| format!("{e}"))?;
+    let (w, h) = (decoded.texture_descriptor.size.width, decoded.texture_descriptor.size.height);
+    let want = if srgb { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm };
+    if decoded.texture_descriptor.format != want {
+        return Err(format!("unexpected pixel format {:?}", decoded.texture_descriptor.format));
+    }
+    Ok((w, h, decoded.data.ok_or("no pixels")?))
+}
+
+/// Sets a shipped atlas's material up with its maps, or as it was drawn before there were any
+/// (`gfx maps 0`: one roughness, no relief).
+fn apply_maps(m: &mut StandardMaterial, maps: Option<&Maps>, t: usize, tune: &Tune) {
+    match maps.filter(|_| tune.maps > 0.5) {
+        Some(maps) => {
+            m.normal_map_texture = Some(maps.normal.clone());
+            m.flip_normal_map_y = tune.nflip > 0.5;
+            m.metallic_roughness_texture = Some(maps.orm.clone());
+            // the map's values are the material's: these only multiply them
+            m.perceptual_roughness = 1.0;
+            m.metallic = 1.0;
+            m.reflectance = 0.5;
+            // the red channel is the raw occlusion bake; the colour already has it multiplied in
+            m.occlusion_texture = (tune.ao > 0.5).then(|| maps.orm.clone());
+        }
+        None => {
+            m.normal_map_texture = None;
+            m.metallic_roughness_texture = None;
+            m.occlusion_texture = None;
+            m.perceptual_roughness = chore_core::meshgen::shipped_rough(t);
+            m.metallic = 0.0;
+            m.reflectance = 0.35;
+        }
+    }
+}
+
+/// The material for an atlas baked in Blender, from the bytes of its colour PNG. Its maps are
+/// added by `add_maps` when they have been decoded.
+pub fn make_shipped(t: usize, png: &[u8], materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> Result<Handle<StandardMaterial>, String> {
+    let (w, h, rgba) = decode(png, true)?;
+    let cut = has_cutout(&rgba);
+    let mut m = StandardMaterial { base_color_texture: Some(images.add(image(w, h, rgba, true, false))), alpha_mode: if cut { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque }, ..default() };
+    apply_maps(&mut m, None, t, &Tune::default());
+    Ok(materials.add(m))
+}
+
+/// Decodes the normal map and the occlusion / roughness / metallic map of a Blender-built atlas
+/// (`<name>_n.png`, `<name>_r.png`: linear data).
+pub fn make_maps(normal_png: &[u8], orm_png: &[u8], images: &mut Assets<Image>) -> Result<Maps, String> {
+    let (w, h, n) = decode(normal_png, false)?;
+    let (normal, spread) = normal_image(w, h, &n);
+    drop(n);
+    let (w, h, r) = decode(orm_png, false)?;
+    Ok(Maps { normal: images.add(normal), orm: images.add(orm_image(w, h, r, Some(&spread))) })
+}
+
+/// Gives the material of texture `t` its maps.
+pub fn add_maps(mats: &mut Mats, t: usize, maps: &Maps, materials: &mut Assets<StandardMaterial>) {
+    mats.maps[t] = Some(maps.clone());
+    if let Some(mut m) = materials.get_mut(&mats.tex[t]) {
+        apply_maps(&mut *m, Some(maps), t, &Tune::default());
+    }
+}
+
+/// The name (without `_n.png` / `_r.png`) of the maps that go with a shipped atlas: the coat
+/// variants of the horse share the piebald's, and the beacon has none.
+pub fn maps_name(t: usize) -> Option<&'static str> {
+    let file = chore_core::meshgen::shipped_png(t)?;
+    match file.strip_suffix(".png")? {
+        "prop_beacon" => None,
+        n if n.starts_with("horse_") => Some("horse"),
+        n => Some(n),
+    }
+}

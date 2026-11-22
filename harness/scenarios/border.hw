@@ -1,0 +1,64 @@
+# Across the edge of the plan and back: out west along Moor Road from the designed country into the procedural, an aerial look along the west and north edges, and the drive home; nothing should show where the plan stops (x = -2800, z = -1680)
+hud off
+time 13
+tp -2390 -552 -1.571
+wait 2
+spawn sedan
+mount
+cartp -2400 -557.4 -1.571
+wait 0.5
+shot leaving-inside-the-plan
+key w down
+until x < -2600 30
+cartp -2600 -557.4 -1.571
+until x < -2720 20
+shot nearing-the-edge
+until x < -2800 20
+shot on-the-edge
+cartp -2800 -557.4 -1.571
+until x < -2900 20
+shot just-outside
+cartp -2900 -557.4 -1.571
+until x < -3100 30
+shot well-outside
+key w up
+hold space 2
+state outside
+expect x < -3090
+expect district != Skelby Carrs
+cartp -3150 -562.6 1.571
+wait 0.5
+key w down
+until x > -2950 30
+cartp -2950 -562.6 1.571
+until x > -2830 20
+shot coming-back-to-the-edge
+cartp -2830 -562.6 1.571
+until x > -2700 20
+shot back-inside
+key w up
+hold space 2
+tap f
+until in_car == false 6
+tp -2800 -560 0
+wait 3
+aerial 260 320 0
+wait 1
+shot west-edge-from-the-air-looking-north
+aerial 260 320 270
+wait 1
+shot west-edge-from-the-air-looking-out
+tp -880 -1680 0
+wait 3
+aerial 260 320 0
+wait 1
+shot north-edge-from-the-air-looking-out
+aerial 260 320 90
+wait 1
+shot north-edge-from-the-air-looking-along
+tp -880 1360 0
+wait 3
+aerial 260 320 180
+wait 1
+shot south-edge-from-the-air-looking-out
+expect fps > 15

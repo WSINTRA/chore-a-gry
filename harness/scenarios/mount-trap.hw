@@ -1,0 +1,36 @@
+# Climbing onto the trap and down again in slow motion: hands to the rail, a foot on the step, up and round onto the box
+tp -120 9.5 3.1416
+spawn trap 2
+tp -120.4 7.0 3.1416
+hud off
+wait 0.8
+photo -117.2 1.5 8.6 -121.0 1.15 4.6
+shot before
+speed 0.2
+tap f
+burst climb 12 0.5
+until on_trap == true 10
+speed 1
+wait 0.5
+shot on-the-box
+photo -122.6 1.7 7.8 -121.0 1.5 4.4
+shot reins-close
+# he gets down on the driver's side (the right): seen from there
+photo -117.6 1.5 0.6 -120.8 1.1 4.4
+speed 0.2
+tap f
+burst get-down 9 0.45
+speed 1
+until in_car == false 4
+wait 1.0
+shot down
+# from the far side and from behind: round to a step
+tp -117 4.4 -1.571
+photo -116.0 2.6 9.5 -120.5 1.0 4.5
+speed 0.25
+tap f
+burst from-behind 8 0.5
+until on_trap == true 10
+speed 1
+expect on_trap == true
+expect gait == 0

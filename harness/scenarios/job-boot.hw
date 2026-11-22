@@ -1,0 +1,16 @@
+# Car boot run: your own money buys the stock, a market pitch elsewhere buys it for more
+rep 20
+cash 100
+tp -71.6 16 0
+tap f
+until in_car == true 4
+job start boot 1
+until job == boot 4
+expect cash == 20
+shot stock-bought
+job goto
+wait 0.4
+shot at-the-pitch
+until job_last == done:boot 6
+expect cash > 150
+shot sold

@@ -1,0 +1,65 @@
+# The WebGPU client (Bevy). Its own workspace on purpose: Bevy and Fyrox pull in different
+# versions of much of the same stack (winit, wgpu, glam/nalgebra, web-sys), so sharing a lock file
+# and a target directory would only make each client's build slower and couple their upgrades.
+# Build with `node harness/hw.mjs build --client webgpu` (wasm-pack, into executor-wasm/pkg-webgpu).
+[workspace]
+
+[package]
+name = "chore_client"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# models arrive over HTTP, so they are not compiled in (no `embed-models`)
+chore_core = { path = "../core", default-features = false }
+bevy = { version = "0.20", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+    "bevy_window",
+    "bevy_winit",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_material",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_light",
+    "bevy_pbr",
+    "bevy_anti_alias",
+    "bevy_post_process",
+    "hdr",
+    "png",
+    "ktx2",
+    "zstd_rust",
+    "tonemapping_luts",
+    "web",
+    "webgpu",
+] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Response"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# wasm-opt (as shipped with wasm-pack) rejects the bulk-memory operations rustc now emits and made
+# the build exit with an error after writing an unoptimised wasm anyway; skip it until it is given
+# `--enable-bulk-memory` and checked.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

@@ -1,0 +1,13 @@
+
+[package]
+name = "heatwave"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fyrox = {workspace = true}
+chore_core = { path = "../core", features = ["embed-textures"] }
+
+[features]
+default = ["fyrox/default"]
+dylib-engine = ["fyrox/dylib"]

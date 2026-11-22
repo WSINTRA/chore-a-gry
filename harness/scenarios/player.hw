@@ -1,0 +1,36 @@
+# Player model turnaround: 8 angles, then close-ups of head, torso, hands and boots
+tp -40 -30 1.3
+# aim the (hidden) follow camera along his heading so his head faces front for the turnaround
+look 1.3 0.04
+hud off
+wait 1
+orbit 0 3.2 1.3 1.0
+shot front
+orbit 45 3.2 1.3 1.0
+shot front-left
+orbit 90 3.2 1.3 1.0
+shot left
+orbit 135 3.2 1.3 1.0
+shot back-left
+orbit 180 3.2 1.3 1.0
+shot back
+orbit 270 3.2 1.3 1.0
+shot right
+orbit 0 0.55 1.68 1.64
+shot head-front
+orbit 50 0.55 1.7 1.64
+shot head-3q
+orbit 90 0.55 1.68 1.64
+shot head-side
+orbit 180 0.6 1.7 1.62
+shot head-back
+orbit 15 1.0 1.3 1.2
+shot torso
+orbit 180 1.0 1.3 1.2
+shot torso-back
+orbit 75 0.6 0.85 0.75
+shot hand
+orbit 285 0.6 0.85 0.75
+shot gun-hand
+orbit 40 0.7 0.35 0.12
+shot boots

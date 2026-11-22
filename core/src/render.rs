@@ -1,0 +1,2288 @@
+//! Maps simulation state onto the nodes of a `gfx::Scene`, which each client mirrors into its
+//! engine. Everything that moves is posed here, so both clients animate identically.
+use crate::beasts::{animate_dog, animate_hare, animate_horse, build_horse, build_rig, harness_surfs, rig_surf, DogMood, HorseAnim, HorseGfx, HorsePoints, Rig, RigSurf};
+use crate::animals::CoursePhase;
+use crate::gfx::{Mat, Mats};
+use crate::jobs::{LoadView, RiderState};
+use crate::meshgen::{self, v3, Geo, Model, Parts, PropModel, V3};
+use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
+use crate::ragdoll::{self, Ragdoll};
+use crate::sim::*;
+use crate::tex::{sun_dir, tile_m, T_SAND, T_SKY, T_WATER};
+use crate::world::{ground_normal, ground_y, surface_y, PropKind};
+use crate::gfx::{Mesh, Scene};
+pub(crate) use crate::gfx::{Surf, Surfs, H};
+use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::f32::consts::PI;
+
+pub(crate) fn rot_y(a: f32) -> UnitQuaternion<f32> {
+    UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
+}
+pub(crate) fn rot_x(a: f32) -> UnitQuaternion<f32> {
+    UnitQuaternion::from_axis_angle(&Vector3::x_axis(), a)
+}
+pub(crate) fn rot_z(a: f32) -> UnitQuaternion<f32> {
+    UnitQuaternion::from_axis_angle(&Vector3::z_axis(), a)
+}
+
+pub(crate) fn mesh_node(scene: &mut Scene, surfaces: Surfs, shadows: bool) -> H {
+    scene.mesh(surfaces, shadows)
+}
+
+pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
+    let mut s = vec![];
+    if !p.solid.is_empty() {
+        s.push((p.solid.build(), mats.solid.clone()));
+    }
+    if !p.gloss.is_empty() {
+        s.push((p.gloss.build(), mats.gloss.clone()));
+    }
+    if !p.glow.is_empty() {
+        s.push((p.glow.build(), mats.glow.clone()));
+    }
+    if !p.lamp.is_empty() {
+        s.push((p.lamp.build(), mats.lamp.clone()));
+    }
+    for (id, g) in p.tex {
+        if !g.is_empty() {
+            s.push((g.build(), mats.tex[id].clone()));
+        }
+    }
+    s
+}
+
+fn parts_node(scene: &mut Scene, mats: &Mats, p: Parts, shadows: bool) -> H {
+    let s = parts_surfaces(mats, p);
+    mesh_node(scene, s, shadows)
+}
+
+pub(crate) fn pivot(scene: &mut Scene) -> H {
+    scene.pivot()
+}
+
+pub(crate) fn set(scene: &mut Scene, h: H, pos: V3, rot: UnitQuaternion<f32>) {
+    scene.node(h).set_position(pos).set_rotation(rot);
+}
+
+fn diamond(g: &mut Geo, r: f32) {
+    g.prism(&Matrix4::new_translation(&v3(0.0, -r, 0.0)), 0.0, r, r, 6, false);
+    g.prism(&Matrix4::identity(), r, 0.0, r, 6, false);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scene objects
+// ---------------------------------------------------------------------------------------------
+
+/// One front door of a car: the panel with its trim, its paint and its glass, hinged at `pivot`.
+struct DoorSurf {
+    mesh: Mesh,
+    paint: Option<Mesh>,
+    glass: Option<Mesh>,
+    pivot: V3,
+}
+
+/// The meshes of one kind of car (assets/CARS.md), shared by every car of that kind. They are in
+/// the model's frame: +x ahead, +z the driver's side.
+struct CarSurf {
+    tex: usize,
+    body: Mesh,
+    paint: Option<Mesh>,
+    glass: Option<Mesh>,
+    /// [nearside, driver's]
+    doors: [Option<DoorSurf>; 2],
+    /// mesh, hub, and whether it steers
+    wheels: Vec<(Mesh, V3, bool)>,
+    /// roof-light lenses of the police kinds: the lens, the same lens lit, where it is
+    lights: Vec<(Mesh, Mesh, V3)>,
+    /// the van's roof rack
+    rack: Option<(Mesh, V3)>,
+    /// head and tail lamps as glowing discs, in the car's own frame
+    lamps: Option<Mesh>,
+    wheel_r: f32,
+    door_open: f32,
+    /// height of the roof, for what is carried on it
+    roof: f32,
+    /// The whole car as three coarsened meshes (everything unpainted, the paint, the glass) with
+    /// its doors shut and wheels straight: how it is drawn from a distance, where nothing on it
+    /// moves.
+    far: (Mesh, Option<Mesh>, Option<Mesh>),
+}
+
+fn car_surf(kind: CarKind) -> CarSurf {
+    let i = kind as usize;
+    let models = meshgen::car_models(i);
+    let find = |name: &str| models.iter().find(|m| m.name == name);
+    let whole = |name: &str| find(name).map(|m| (m.geo.clone().build(), m.pivot));
+    // the parts that have windows, each without its glass, and the glass
+    let panes: Vec<(&str, Geo, Geo)> = models
+        .iter()
+        .filter(|m| m.name == "body" || (m.name.starts_with("door_") && !m.name.ends_with("_paint")))
+        .map(|m| {
+            let (rest, glass) = meshgen::split_glass(&m.geo, m.pivot);
+            (m.name.as_str(), rest, glass)
+        })
+        .collect();
+    let split = |name: &str| {
+        let m = find(name)?;
+        let (_, rest, glass) = panes.iter().find(|p| p.0 == name)?;
+        Some((rest.clone().build(), (!glass.is_empty()).then(|| glass.clone().build()), m.pivot))
+    };
+    let (body, glass, _) = split("body").unwrap_or_else(|| panic!("{} has no body", meshgen::MODEL_FILES[7 + i]));
+    let far = {
+        let (mut plain, mut paint, mut pane) = (Geo::default(), Geo::default(), Geo::default());
+        for m in models.iter().filter(|m| m.name != "rack" && !m.name.starts_with("light_")) {
+            let at = Matrix4::new_translation(&m.pivot);
+            if m.name.ends_with("_paint") {
+                paint.append(&m.geo, &at);
+            } else if let Some((_, rest, glass)) = panes.iter().find(|p| p.0 == m.name) {
+                plain.append(rest, &at);
+                pane.append(glass, &at);
+            } else {
+                plain.append(&m.geo, &at);
+            }
+        }
+        // coarsened: at the distance this is drawn from, 11 cm is a pixel or two, and a street
+        // of cars is a quarter of the triangles
+        let mut place = HashMap::new();
+        let (plain, paint, pane) = (meshgen::coarse(&plain, FAR_CELL, 1.0 / 24.0, &mut place), meshgen::coarse(&paint, FAR_CELL, 1.0 / 8.0, &mut place), meshgen::coarse(&pane, FAR_CELL, 1.0, &mut place));
+        (plain.build(), (!paint.is_empty()).then(|| paint.build()), (!pane.is_empty()).then(|| pane.build()))
+    };
+    let door = |name: &str| split(name).map(|(mesh, glass, pivot)| DoorSurf { mesh, paint: whole(&format!("{name}_paint")).map(|p| p.0), glass, pivot });
+    let mut wheels = vec![];
+    for (name, front) in [("wheel_fl", true), ("wheel_fr", true), ("wheel_rl", false), ("wheel_rr", false)] {
+        if let Some((m, p)) = whole(name) {
+            wheels.push((m, p, front));
+        }
+    }
+    let mut lights = vec![];
+    for m in models.iter().filter(|m| m.name.starts_with("light_")) {
+        let mut lit = m.geo.clone();
+        let uv = meshgen::pal_uv(0x2f7bff);
+        for v in &mut lit.v {
+            v.tex_coord = nalgebra::Vector2::new(uv.0, uv.1);
+        }
+        lights.push((m.geo.clone().build(), lit.build(), m.pivot));
+    }
+    let info = meshgen::car_info(i);
+    let lamps = info.filter(|n| !n.headlamps.is_empty() || !n.taillamps.is_empty()).map(|n| {
+        let mut g = Geo::default();
+        for (pts, col, face) in [(&n.headlamps, 0xfff3d0, 1.0f32), (&n.taillamps, 0xff2a1a, -1.0)] {
+            g.uv_fix = Some(meshgen::pal_uv(col));
+            for p in pts.iter() {
+                // a disc just proud of the lens, facing out along the car
+                let m = Matrix4::new_translation(&v3(p.x, p.y, p.z + face * 0.012)) * rot_x(face * PI / 2.0).to_homogeneous();
+                g.prism(&m, 0.075, 0.075, 0.012, 10, true);
+            }
+        }
+        g.build()
+    });
+    let top = |name: &str| find(name).map(|m| m.geo.v.iter().fold(0.0f32, |a, v| a.max(v.position.y)) + m.pivot.y);
+    let roof = info.map(|n| n.height).or_else(|| top("body_paint")).unwrap_or(1.4);
+    CarSurf {
+        tex: meshgen::car_tex(i),
+        body,
+        paint: whole("body_paint").map(|p| p.0),
+        glass,
+        doors: [door("door_fl"), door("door_fr")],
+        wheels,
+        lights,
+        rack: whole("rack"),
+        lamps,
+        wheel_r: info.map_or(0.3, |n| n.wheel_radius),
+        door_open: info.map_or(1.08, |n| n.door_open),
+        roof,
+        far,
+    }
+}
+
+struct CarGfx {
+    root: H,
+    /// the model's frame under `root`: a quarter turn, and sunk on its tyres when burnt out
+    frame: H,
+    wheels: Vec<(H, bool)>,
+    /// [nearside, driver's], hinged at their front edges
+    doors: [Option<H>; 2],
+    /// the lit copies of the roof-light lenses
+    lights: Vec<H>,
+    lamps: Option<H>,
+    rack: Option<H>,
+    /// what a job has put on the roof
+    load: Vec<H>,
+    /// an NPC at the wheel, drawn only when the car is near the camera
+    driver: Option<HumanGfx>,
+    wreck: bool,
+    /// built in full, with wheels and doors that move; a car a long way off is three meshes
+    detail: bool,
+    wheel_r: f32,
+    door_open: f32,
+    roof: f32,
+    /// what the wheels and doors were last set to, so they are only touched when they move
+    steer: f32,
+    posed: (f32, f32),
+    door: [f32; 2],
+}
+
+/// Hips this far under the model's hip point: the figures are longer in the body than the cabins
+/// allow for, so they sit low, lean back and are drawn a little small.
+const SEAT_SINK: f32 = 0.11;
+const SEAT_SCALE: f32 = 0.9;
+const SEAT_RECLINE: f32 = 0.42;
+/// NPC drivers are drawn within this distance of the camera.
+const DRIVER_VIEW: f32 = 45.0;
+/// Cars are built in full (wheels that roll and steer, doors that open) within this distance of
+/// the camera, and go back to the simple form a little further out.
+const DETAIL_VIEW: f32 = 55.0;
+/// Size of the cubes the far form of a car is coarsened to (`meshgen::coarse`), metres.
+const FAR_CELL: f32 = 0.11;
+
+/// Somebody sat in a car seat, in the car's own frame (x to its left, z ahead): `right` is the
+/// seat's place across the car, `wheel` the steering angle when they have one to hold.
+fn seated_gait(kind: CarKind, right: f32, wheel: Option<f32>, frame: (V3, UnitQuaternion<f32>), t: f32) -> Gait {
+    let seat = seat_local(kind);
+    let mut g = Gait::on_foot(-right, 0.0, seat.1, 0.0, 0.0, 0.0);
+    g.frame = Some(frame);
+    g.sit = [1.0, 1.0];
+    g.seat = seat.2 - SEAT_SINK;
+    g.drive = 1.0;
+    g.duck = -SEAT_RECLINE;
+    g.shrink = SEAT_SCALE;
+    g.t = t;
+    g.hands = Some(match wheel {
+        // ten to two on the wheel, which turns under them
+        Some(a) => {
+            let (c, r) = (v3(0.0, HIP_Y + 0.27, 0.43), 0.165);
+            let at = |side: f32| c + v3(side * r * (a * 1.6).cos(), -side * r * (a * 1.6).sin() + 0.05, 0.0);
+            ([at(1.0), at(-1.0)], [1.0, 1.0])
+        }
+        // hands in the lap
+        None => ([v3(0.1, HIP_Y + 0.12, 0.2), v3(-0.1, HIP_Y + 0.12, 0.2)], [1.0, 1.0]),
+    });
+    g
+}
+
+/// A horse and trap: the cart and its wheels, the cob in the shafts, whoever is driving, and the
+/// reins from their hands through the terrets to the bit.
+struct TrapGfx {
+    root: H,
+    body: H,
+    wheels: [H; 2],
+    horse: HorseGfx,
+    driver: Option<HumanGfx>,
+    /// what a job has put behind the seat
+    load: Vec<H>,
+    reins: [H; 4],
+    /// the cart's own heading: it follows the horse round a corner a little late
+    cart_h: f32,
+    lead: f32,
+    horse_points: HorsePoints,
+}
+
+/// A coursing field: dog, hare, the three men and the slip lead.
+struct CourseGfx {
+    dog: Rig,
+    hare: Rig,
+    men: Vec<HumanGfx>,
+    lead: H,
+}
+
+/// Which townsperson drives a vehicle.
+fn driver_look(id: u32) -> u32 {
+    id.wrapping_mul(2654435761) >> 8
+}
+
+/// Stretches a unit box node from `a` to `b`, `w` thick.
+fn stretch(scene: &mut Scene, h: H, a: V3, b: V3, w: f32) {
+    let d = b - a;
+    let len = d.norm();
+    if len < 1e-3 {
+        return;
+    }
+    let up = if (d.y / len).abs() > 0.98 { Vector3::x() } else { Vector3::y() };
+    let q = UnitQuaternion::face_towards(&d, &up);
+    scene.node(h).set_position((a + b) * 0.5).set_rotation(q).set_scale(v3(w, w, len));
+}
+
+struct HumanGfx {
+    root: H,
+    body: H,
+    /// [left, right]
+    leg: [H; 2],
+    shin: [H; 2],
+    arm: [H; 2],
+    fore: [H; 2],
+    /// the right palm, which whatever he holds turns with
+    gun: H,
+    /// the weapons he can show: which shape (`models::weapon_geo`) and its node under `gun`
+    guns: Vec<(usize, H)>,
+    head: Option<H>,
+    hand: Option<H>,
+    /// drawn this much larger or smaller than the skeleton
+    scale: f32,
+    /// smoothed speed and aim blend, so poses ease instead of snapping
+    speed: f32,
+    aim: f32,
+    /// smoothed head yaw and pitch relative to the chest
+    look: (f32, f32),
+}
+
+/// Shared mesh data for one model of character.
+#[derive(Clone)]
+struct HumanSurf {
+    body: Surfs,
+    thigh: [Surf; 2],
+    shin: [Surf; 2],
+    upper: [Surf; 2],
+    fore: [Surf; 2],
+    /// weapon shape and its mesh
+    guns: Vec<(usize, Surf)>,
+    /// head mesh and its pivot (the top of the neck) in body space
+    head: Option<(Surf, V3)>,
+    /// right hand, pivoting at the palm with the gun
+    hand: Option<Surf>,
+}
+
+/// Every character is a Blender-built model of rigid parts whose pivots are the joints in
+/// `models.rs` (assets/player.py, assets/people.py), so the same poses drive them all.
+fn person_surf(models: &[Model], tex: Mat, guns: Vec<(usize, Surf)>) -> HumanSurf {
+    let get = |name: &str| {
+        let model = models.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("a character model has no part {name}"));
+        ((model.geo.clone().build(), tex), model.pivot)
+    };
+    let s = |name: &str| get(name).0;
+    HumanSurf {
+        body: vec![s("body")],
+        thigh: [s("thigh_l"), s("thigh_r")],
+        shin: [s("shin_l"), s("shin_r")],
+        upper: [s("upper_l"), s("upper_r")],
+        fore: [s("fore_l"), s("fore_r")],
+        guns,
+        head: Some(get("head")),
+        hand: Some(s("hand_r")),
+    }
+}
+
+/// Which model a pedestrian look is, and how tall they stand. There are ten models; the look
+/// also picks one of eight heights so that two of the same do not match.
+fn ped_model(look: u32) -> (usize, f32) {
+    let m = (look % 10) as usize;
+    let vary = 0.965 + 0.01 * ((look / 10) % 8) as f32;
+    (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 * vary } else { vary })
+}
+
+fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
+    let root = pivot(scene);
+    scene.node(root).set_scale(v3(scale, scale, scale));
+    let body = mesh_node(scene, hs.body.clone(), true);
+    scene.link(body, root);
+    let part = |scene: &mut Scene, s: &Surf, parent: H, pos: V3| {
+        let h = mesh_node(scene, vec![s.clone()], true);
+        scene.node(h).set_position(pos);
+        scene.link(h, parent);
+        h
+    };
+    let (mut leg, mut shin, mut arm, mut fore) = ([root; 2], [root; 2], [root; 2], [root; 2]);
+    for k in 0..2 {
+        let sx = if k == 0 { 1.0 } else { -1.0 };
+        leg[k] = part(scene, &hs.thigh[k], root, v3(sx * HIP_X, HIP_Y, 0.0));
+        shin[k] = part(scene, &hs.shin[k], leg[k], v3(0.0, -KNEE, 0.0));
+        arm[k] = part(scene, &hs.upper[k], root, v3(sx * SHOULDER_X, SHOULDER_Y, 0.0));
+        fore[k] = part(scene, &hs.fore[k], arm[k], v3(0.0, -ELBOW, 0.0));
+    }
+    let gun = pivot(scene);
+    scene.node(gun).set_position(v3(0.0, -HAND, 0.0));
+    scene.link(gun, fore[1]);
+    let guns = hs
+        .guns
+        .iter()
+        .map(|(w, s)| {
+            let h = part(scene, s, gun, v3(0.0, 0.0, 0.0));
+            scene.node(h).set_visibility(false);
+            (*w, h)
+        })
+        .collect();
+    let head = hs.head.as_ref().map(|(s, p)| part(scene, s, body, *p));
+    let hand = hs.hand.as_ref().map(|s| part(scene, s, fore[1], v3(0.0, -HAND, 0.0)));
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0) }
+}
+
+const HIP_X: f32 = 0.1;
+
+/// Everything `pose_human` needs to know about a character this frame.
+struct Gait {
+    x: f32,
+    y: f32,
+    z: f32,
+    heading: f32,
+    phase: f32,
+    /// ground speed, m/s
+    speed: f32,
+    aiming: bool,
+    /// aim elevation in radians, up positive
+    elev: f32,
+    armed: bool,
+    dead: bool,
+    /// where the eyes want to go: yaw relative to the heading (left positive) and pitch (up positive)
+    look: (f32, f32),
+    /// clock for idle movement
+    t: f32,
+    /// How far each leg (left, right) is folded into a sitting position, 0..1.
+    sit: [f32; 2],
+    /// Height of the hips above `y` when fully seated.
+    seat: f32,
+    /// Extra height of the whole figure (climbing a step).
+    rise: f32,
+    /// Extra forward lean of the chest (ducking under a door frame).
+    duck: f32,
+    /// Where the hands (left, right) should be, in the figure's own space with the feet at the
+    /// origin and +z ahead, and how strongly (0..1): reins, a door handle, a rail.
+    hands: Option<([V3; 2], [f32; 2])>,
+    /// Which of his weapons is in his hand (index into `HumanGfx::guns`).
+    weapon: usize,
+    /// Sat in a car seat rather than on a box: legs out in front towards the pedals, 0..1.
+    drive: f32,
+    /// Drawn this much smaller (a figure in a car seat), as a factor.
+    shrink: f32,
+    /// When set, `x`, `y`, `z` and `heading` are in this frame (a vehicle's position and
+    /// attitude) and not in the world.
+    frame: Option<(V3, UnitQuaternion<f32>)>,
+}
+
+impl Gait {
+    /// Standing or walking on the ground.
+    fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None }
+    }
+}
+
+/// Hands in front of the body holding a pair of reins (or a wheel), for a seated figure.
+fn rein_hands(t: f32) -> ([V3; 2], [f32; 2]) {
+    let give = 0.012 * (t * 2.1).sin();
+    ([v3(0.085, HIP_Y + 0.30 + give, 0.33), v3(-0.085, HIP_Y + 0.31 - give, 0.34)], [1.0, 1.0])
+}
+
+/// Rotation taking a limb's rest axes (hanging down -y, front +z) to point along `down` with its
+/// front as close to `front` as possible.
+fn limb_frame(down: V3, front: V3) -> UnitQuaternion<f32> {
+    let y = -down;
+    let mut z = front - y * front.dot(&y);
+    if z.norm() < 1e-4 {
+        z = v3(0.0, 0.0, 1.0) - y * y.z;
+        if z.norm() < 1e-4 {
+            z = v3(0.0, 1.0, 0.0);
+        }
+    }
+    let z = z.normalize();
+    let x = y.cross(&z);
+    UnitQuaternion::from_rotation_matrix(&Rotation3::from_matrix_unchecked(Matrix3::from_columns(&[x, y, z])))
+}
+
+/// Two-bone reach from shoulder `s` to `t`: returns the upper arm rotation and the forearm rotation
+/// (both in the character's space). `pole` says which way the elbow should point.
+fn reach(s: V3, t: V3, l1: f32, l2: f32, pole: V3, front: V3) -> (UnitQuaternion<f32>, UnitQuaternion<f32>) {
+    let d = t - s;
+    let dist = d.norm().clamp(0.05, l1 + l2 - 0.002);
+    let n = d.try_normalize(1e-5).unwrap_or_else(|| v3(0.0, 0.0, 1.0));
+    let a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist);
+    let h = (l1 * l1 - a * a).max(0.0).sqrt();
+    let pp = (pole - n * pole.dot(&n)).try_normalize(1e-5).unwrap_or_else(|| v3(0.0, -1.0, 0.0));
+    let e = s + n * a + pp * h;
+    let t = s + n * dist;
+    (limb_frame((e - s).normalize(), front), limb_frame((t - e).normalize(), front))
+}
+
+/// Where a seated figure's hand targets are in the world.
+fn hand_world(g: &Gait, targets: &[V3; 2]) -> [V3; 2] {
+    let q = rot_y(g.heading);
+    let base = v3(g.x, g.y + g.seat - HIP_Y + g.rise, g.z);
+    [base + q * targets[0], base + q * targets[1]]
+}
+
+fn wrap_angle(a: f32) -> f32 {
+    (a + PI).rem_euclid(2.0 * PI) - PI
+}
+
+pub(crate) fn blend(a: UnitQuaternion<f32>, b: UnitQuaternion<f32>, t: f32) -> UnitQuaternion<f32> {
+    if t <= 0.001 {
+        a
+    } else if t >= 0.999 {
+        b
+    } else {
+        a.try_slerp(&b, t, 1e-6).unwrap_or(b)
+    }
+}
+
+/// Shapes a figure for the stage of getting into or out of a vehicle that the simulation says he
+/// is at (`Sim::update_board` moves him; this is what his body does meanwhile). A car: a hand to
+/// the door handle, then he ducks, folds and slides across onto the seat; a trap: hands to the
+/// rail, a foot up on the step, up and round onto the box. Leaving is the same run backwards.
+fn board_pose(g: &mut Gait, b: &BoardView) {
+    let e = |x: f32| smooth(x, 0.0, 1.0);
+    // 0 = stood at the door, 1 = in the seat
+    let (reach, seated) = match b.stage {
+        BoardStage::Approach => (0.0, 0.0),
+        BoardStage::Reach => (e(b.k), 0.0),
+        BoardStage::In => (1.0 - e((b.k - 0.5) / 0.5), b.k),
+        BoardStage::Out => (e((b.k - 0.6) / 0.4) * 0.6, 1.0 - b.k),
+        BoardStage::Clear => (0.6 * (1.0 - e(b.k)), 0.0),
+    };
+    g.seat = if b.trap { b.seat_y } else { b.seat_y - SEAT_SINK };
+    // the hand on the vehicle's side: he faces across it, so that is the one nearer its front
+    // when stood at the right-hand door
+    let near = if b.side > 0.0 { 0 } else { 1 };
+    let sx = if near == 0 { 1.0 } else { -1.0 };
+    if b.trap {
+        // up: the leading foot goes to the step, the body rises on it, then he turns and sits
+        let foot_up = e(seated / 0.16);
+        let step = e((seated - 0.12) / 0.26);
+        let over = e((seated - 0.4) / 0.6);
+        g.rise = 0.50 * step * (1.0 - over);
+        let lead_leg = 0.8 * foot_up * (1.0 - step * 0.7) * (1.0 - over);
+        g.sit = [over, over];
+        g.sit[near] = g.sit[near].max(lead_leg);
+        g.duck = 0.3 * (seated * PI).sin() + 0.06 * over;
+        // both hands to the seat rail and the dash while he climbs: they stay where the trap is
+        // as he comes up past them
+        let w = reach.max((seated.min(0.999) * PI).sin().powf(0.6));
+        let hy = HIP_Y + 0.5 - g.rise * 0.8;
+        g.hands = Some(([v3(0.22, hy, 0.36), v3(-0.22, hy, 0.36)], [w, w]));
+    } else {
+        let fold = e((seated - 0.12) / 0.7);
+        g.sit = [fold, fold];
+        // he settles back into the seat as he arrives, and is drawn the size the cabin allows
+        let settle = e((seated - 0.45) / 0.55);
+        g.drive = settle;
+        g.shrink = 1.0 + (SEAT_SCALE - 1.0) * settle;
+        // the inside leg goes in first
+        g.sit[near] = e(seated / 0.6);
+        // head and shoulders under the roof rail on the way through
+        g.duck = 0.55 * (seated.min(1.0) * PI).sin().powf(0.8) - SEAT_RECLINE * settle;
+        let handle = v3(sx * 0.12, HIP_Y + 0.16, 0.40);
+        let mut w = [0.0, 0.0];
+        w[near] = reach;
+        g.hands = Some(([handle, handle], w));
+    }
+}
+
+fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
+    let id = UnitQuaternion::identity();
+    // ease in and out of walking and aiming so poses never snap
+    let k = (dt * 12.0).min(1.0);
+    g.speed += (p.speed - g.speed) * k;
+    g.aim += ((if p.aiming && !p.dead { 1.0 } else { 0.0 }) - g.aim) * (dt * 16.0).min(1.0);
+    let sp = if p.dead { 0.0 } else { g.speed };
+    let aim = g.aim;
+    let walk = (sp / 1.0).min(1.0);
+    let run = {
+        let t = ((sp - 4.7) / 2.2).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let amp = walk * (0.28 + 0.035 * sp.min(4.2)) + run * 0.38;
+    let knee_swing = walk * (0.70 + 0.08 * sp.min(4.2)) + run * 0.85;
+    let ph = p.phase;
+
+    // legs: thigh angle forward of vertical, knee flexion; the lowest foot point sets the body height
+    let mut low = f32::MAX;
+    let mut legs = [(0.0f32, 0.0f32); 2];
+    for kx in 0..2 {
+        let f = ph + if kx == 1 { PI } else { 0.0 };
+        let th = amp * f.sin() + 0.02 * walk + 0.20 * run;
+        // the knee folds while the leg swings through (cos > 0) and gives a little on landing
+        let kn = 0.05 + knee_swing * (f + 0.55).cos().max(0.0).powf(1.25) + 0.10 * walk * f.sin().max(0.0) + 0.25 * run * (f - 0.9).sin().max(0.0);
+        // sitting: thigh out in front, shin hanging from the knee, feet a little apart
+        let s = p.sit[kx];
+        let (th, kn) = (th + (1.36 + 0.12 * p.drive - th) * s, kn + (1.28 - 0.62 * p.drive - kn) * s);
+        legs[kx] = (th, kn);
+        let (a, b) = (-th, -th + kn);
+        for (fy, fz) in [(-FOOT, -0.08f32), (-FOOT, 0.19)] {
+            low = low.min(-KNEE * a.cos() + fy * b.cos() - fz * b.sin());
+        }
+    }
+    let size = g.scale * p.shrink;
+    let lift = (-(HIP_Y + low) + run * 0.07 * ph.sin().powi(2)) * size;
+    let sat = p.sit[0].min(p.sit[1]);
+    let lift = lift + (p.seat - HIP_Y * size - lift) * sat + p.rise;
+    let (at, turn) = if p.dead { (v3(p.x, p.y + 0.14, p.z), rot_y(p.heading) * rot_x(-PI / 2.0)) } else { (v3(p.x, p.y + lift, p.z), rot_y(p.heading)) };
+    match p.frame {
+        Some((o, q)) => set(scene, g.root, o + q * at, q * turn),
+        None => set(scene, g.root, at, turn),
+    }
+    scene.node(g.root).set_scale(v3(size, size, size));
+
+    // torso: leans into the run, shoulders counter-rotate against the hips
+    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck;
+    let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim);
+    let hip = v3(0.0, HIP_Y, 0.0);
+    let qb = rot_x(lean) * rot_y(twist);
+    set(scene, g.body, hip - qb * hip, qb);
+
+    // aim: both hands meet on the pistol, pushed out along the line of fire
+    let dir = v3(0.0, p.elev.sin(), p.elev.cos());
+    let up = v3(0.0, p.elev.cos(), -p.elev.sin());
+    // a pistol at arm's length in both hands; a long gun into the shoulder with the left hand
+    // forward on it; the launcher's tube on the shoulder
+    let held = g.guns.get(p.weapon).map_or(0, |w| w.0);
+    let (gx, gy, gz, out) = match held {
+        1 | 2 => (-0.15, -0.075, 0.06, 0.30),
+        3 => (-0.2, 0.0, 0.02, 0.24),
+        _ => (-0.07, 0.045, 0.06, 0.5),
+    };
+    let grip = hip + qb * v3(gx, SHOULDER_Y - HIP_Y + gy, gz) + dir * out;
+    let fore_hand = weapon_fore_hand(held);
+
+    for kx in 0..2 {
+        let sx = if kx == 0 { 1.0 } else { -1.0 };
+        let (th, kn) = legs[kx];
+        scene.node(g.leg[kx]).set_position(v3(sx * HIP_X, HIP_Y, 0.0)).set_rotation(rot_x(-th));
+        scene.node(g.shin[kx]).set_position(v3(0.0, -KNEE, 0.0)).set_rotation(rot_x(kn));
+
+        // arm swings against the leg on its own side, elbow relaxed and folding as it comes forward
+        let f = ph + if kx == 1 { PI } else { 0.0 };
+        let sw = -f.sin();
+        let sh_a = (0.60 * amp * (1.0 - run) + 0.62 * run) * sw - 0.12 * run + 0.03;
+        let el = 0.14 + 0.16 * walk + 0.16 * walk * (1.0 - run) * sw.max(0.0) + run * (1.15 + 0.25 * sw);
+        let ua_w = rot_y(twist) * rot_z(sx * (0.045 + 0.05 * run)) * rot_x(-sh_a);
+        let fa_w = rot_y(-sx * 0.35 * run) * rot_x(-el);
+        let sh = hip + qb * v3(sx * SHOULDER_X, SHOULDER_Y - HIP_Y, 0.0);
+        let (mut ua, mut fa) = if aim > 0.001 {
+            let target = if kx == 1 {
+                grip
+            } else if held == 0 {
+                grip + v3(0.03, -0.012, -0.004)
+            } else {
+                grip + dir * fore_hand.0 + up * fore_hand.1 + v3(0.02, 0.0, 0.0)
+            };
+            let pole = v3(sx * 0.55, -1.0, -0.1);
+            let (qu, qf) = reach(sh, target, ELBOW, HAND, pole, up);
+            (blend(ua_w, qu, aim), blend(fa_w, qu.inverse() * qf, aim))
+        } else {
+            (ua_w, fa_w)
+        };
+        if let Some((targets, w)) = p.hands.as_ref() {
+            if w[kx] > 0.001 {
+                let pole = v3(sx * 0.7, -1.0, -0.25);
+                let (qu, qf) = reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0));
+                ua = blend(ua, qu, w[kx]);
+                fa = blend(fa, qu.inverse() * qf, w[kx]);
+            }
+        }
+        scene.node(g.arm[kx]).set_position(sh).set_rotation(if p.dead { id } else { ua });
+        scene.node(g.fore[kx]).set_rotation(if p.dead { id } else { fa });
+        if kx == 1 {
+            // the wrist squares the pistol to the line of fire
+            let gq = if aim > 0.001 { blend(id, (ua * fa).inverse() * limb_frame(dir, up), aim) } else { id };
+            scene.node(g.gun).set_rotation(gq);
+            if let Some(h) = g.hand {
+                scene.node(h).set_rotation(gq);
+            }
+        }
+    }
+    for (i, (_, h)) in g.guns.iter().enumerate() {
+        let want = p.armed && !p.dead && i == p.weapon;
+        if scene.get(*h).is_some_and(|n| n.visible != want) {
+            scene.node(*h).set_visibility(want);
+        }
+    }
+
+    // head: turns and tips to where he is looking, within what a neck allows; a look far over the
+    // shoulder is given up rather than held at the limit. At rest it drifts a little, and it
+    // settles onto the sights when he aims.
+    if let Some(h) = g.head {
+        let (mut yaw, mut pitch) = p.look;
+        yaw = yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85;
+        // the camera looks down on him from behind; he looks at the horizon unless he is aiming
+        pitch = (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5);
+        let rest = (1.0 - walk) * (1.0 - aim);
+        yaw += rest * (0.10 * (p.t * 0.37).sin() + 0.05 * (p.t * 0.83 + 1.0).sin());
+        pitch += rest * 0.03 * (p.t * 0.51 + 2.0).sin() - 0.05 * run;
+        if p.dead {
+            (yaw, pitch) = (0.5, -0.1);
+        }
+        let kh = (dt * 7.0).min(1.0);
+        g.look.0 += (yaw - g.look.0) * kh;
+        g.look.1 += (pitch - g.look.1) * kh;
+        // the chest already leans and twists; the head stays level and steady over it
+        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8) * rot_z(-0.10 * aim) * rot_y(-0.10 * aim);
+        scene.node(h).set_rotation(q);
+    }
+}
+
+/// Poses the character meshes from ragdoll points (all in world space; the root sits at the origin).
+fn pose_ragdoll(scene: &mut Scene, g: &HumanGfx, rd: &Ragdoll, armed: bool) {
+    use ragdoll::*;
+    set(scene, g.root, v3(0.0, 0.0, 0.0), UnitQuaternion::identity());
+    // the parts are placed in the world, joint to joint, so the figure is its natural size here
+    scene.node(g.root).set_scale(v3(1.0, 1.0, 1.0));
+    let hips = rd.hips();
+    let up = (rd.chest() - hips).try_normalize(1e-5).unwrap_or_else(Vector3::y);
+    let mut left = rd.p[S_L] - rd.p[S_R];
+    left -= up * left.dot(&up);
+    let left = left.try_normalize(1e-5).unwrap_or_else(Vector3::x);
+    let fwd = left.cross(&up);
+    let m = Matrix3::from_columns(&[left, up, fwd]);
+    let q = UnitQuaternion::from_matrix(&m);
+    set(scene, g.body, hips - q * v3(0.0, HIP_Y, 0.0), q);
+    let down = v3(0.0, -1.0, 0.0);
+    let mut limb = |h: H, a: V3, b: V3| {
+        let d = (b - a).try_normalize(1e-5).unwrap_or(down);
+        let r = UnitQuaternion::rotation_between(&down, &d).unwrap_or_else(|| rot_x(PI));
+        set(scene, h, a, r);
+    };
+    // attach limbs to the drawn torso rather than the wider physics shoulders
+    let sh = |s: f32| hips + q * v3(s * SHOULDER_X, SHOULDER_Y - HIP_Y, 0.0);
+    limb(g.arm[0], sh(1.0), rd.p[HAND_L]);
+    limb(g.arm[1], sh(-1.0), rd.p[HAND_R]);
+    limb(g.leg[0], hips + q * v3(HIP_X, 0.0, 0.0), rd.p[FOOT_L]);
+    limb(g.leg[1], hips + q * v3(-HIP_X, 0.0, 0.0), rd.p[FOOT_R]);
+    for k in 0..2 {
+        scene.node(g.shin[k]).set_rotation(rot_x(0.12));
+        scene.node(g.fore[k]).set_rotation(rot_x(-0.25));
+    }
+    scene.node(g.gun).set_rotation(UnitQuaternion::identity());
+    if !armed {
+        for (_, h) in &g.guns {
+            scene.node(*h).set_visibility(false);
+        }
+    }
+    if let Some(h) = g.hand {
+        scene.node(h).set_rotation(UnitQuaternion::identity());
+    }
+    if let Some(h) = g.head {
+        // the head lolls the way the body is falling
+        let v = rd.p[S_L] - rd.p[S_R];
+        scene.node(h).set_rotation(rot_z((v.y * 1.2).clamp(-0.45, 0.45)) * rot_x(0.2));
+    }
+}
+
+struct Particle {
+    node: H,
+    life: f32,
+    max: f32,
+    v: V3,
+    s0: f32,
+    s1: f32,
+    grav: f32,
+}
+
+struct Pool {
+    items: Vec<Particle>,
+    next: usize,
+}
+
+impl Pool {
+    fn new(scene: &mut Scene, mats: &Mats, n: usize, color: u32, glow: bool) -> Self {
+        let mut g = Geo::default();
+        g.uv_fix = Some(crate::meshgen::pal_uv(color));
+        diamond(&mut g, 0.5);
+        let s = g.build();
+        let m = if glow { mats.glow.clone() } else { mats.solid.clone() };
+        let items = (0..n)
+            .map(|_| {
+                let node = mesh_node(scene, vec![(s.clone(), m.clone())], false);
+                scene.node(node).set_visibility(false);
+                Particle { node, life: 0.0, max: 1.0, v: v3(0.0, 0.0, 0.0), s0: 1.0, s1: 1.0, grav: 0.0 }
+            })
+            .collect();
+        Pool { items, next: 0 }
+    }
+    fn spawn(&mut self, scene: &mut Scene, p: V3, v: V3, life: f32, s0: f32, s1: f32, grav: f32) {
+        let n = self.items.len();
+        let it = &mut self.items[self.next];
+        self.next = (self.next + 1) % n;
+        it.life = life;
+        it.max = life;
+        it.v = v;
+        it.s0 = s0;
+        it.s1 = s1;
+        it.grav = grav;
+        let node = &mut scene.node(it.node);
+        node.set_visibility(true);
+        node.set_position(p).set_scale(v3(s0, s0, s0));
+    }
+    fn update(&mut self, scene: &mut Scene, dt: f32) {
+        for it in self.items.iter_mut() {
+            if it.life <= 0.0 {
+                continue;
+            }
+            it.life -= dt;
+            let node = &mut scene.node(it.node);
+            if it.life <= 0.0 {
+                node.set_visibility(false);
+                continue;
+            }
+            let k = 1.0 - it.life / it.max;
+            it.v.y -= it.grav * dt;
+            let p = node.pos + it.v * dt;
+            let s = (it.s0 + (it.s1 - it.s0) * k) * (1.0 - k * k * k);
+            let spin = rot_y(k * 3.0) * rot_x(k * 2.0);
+            node.set_position(p).set_scale(v3(s, s, s)).set_rotation(spin);
+        }
+    }
+}
+
+pub struct Render {
+    mats: Mats,
+    ground: H,
+    /// The map beyond the loaded cells, at low detail (see `Far`).
+    far: Far,
+    horses: HashMap<u32, HorseGfx>,
+    horse_surf: RigSurf,
+    harness_surf: Surfs,
+    traps: HashMap<u32, TrapGfx>,
+    cart_surf: RigSurf,
+    courses: HashMap<u32, CourseGfx>,
+    hound_surf: RigSurf,
+    hare_surf: RigSurf,
+    /// unit box in dark leather: reins and slip leads
+    line_surf: Mesh,
+    cells: HashMap<(i32, i32), H>,
+    cars: HashMap<u32, CarGfx>,
+    car_surf: HashMap<CarKind, Rc<CarSurf>>,
+    /// by character model: 0.. the townspeople and police (`meshgen::person_models`)
+    human_surf: HashMap<usize, HumanSurf>,
+    /// the weapons, by shape (`models::weapon_geo`)
+    gun_surf: Vec<Mesh>,
+    /// whoever is being given a lift
+    rider: Option<(u32, HumanGfx)>,
+    /// the bale in the player's arms
+    bale: H,
+    /// job markers: the whole thing and the beacon that turns in it
+    markers: HashMap<u32, (H, H)>,
+    beacon_surf: Mesh,
+    beam_surf: Mesh,
+    /// the client lights the world by the hour (`hour`), so lamps come on after dark
+    time_of_day: bool,
+    /// Hour of the day, 0-24: set by the app before `sync`.
+    pub hour: f32,
+    /// Harness: hold every parked car's doors this far open (0..1) and its wheels at this lock
+    /// (-1..1), for looking at them.
+    pub show: Option<(f32, f32)>,
+    /// The painted sky dome, for clients that have no sky of their own.
+    sky: Option<H>,
+    humans: HashMap<u32, HumanGfx>,
+    player: HumanGfx,
+    props: HashMap<u32, H>,
+    prop_surf: HashMap<(PropKind, u32), Surfs>,
+    load_surf: HashMap<PropKind, Surfs>,
+    water: Pool,
+    pickups: HashMap<u32, H>,
+    pick_surf: [Mesh; 4],
+    rockets: HashMap<u32, H>,
+    rocket_surf: Mesh,
+    heli: H,
+    heli_rotor: H,
+    heli_tail: H,
+    fire: Pool,
+    fire2: Pool,
+    smoke: Pool,
+    smoke_l: Pool,
+    debris: Pool,
+    spark: Pool,
+    blood: Pool,
+    tracers: Vec<(H, f32)>,
+    tracers_cop: Vec<(H, f32)>,
+    tr_next: usize,
+    trc_next: usize,
+    rng: u32,
+    time: f32,
+}
+
+/// The surfaces of one of the Blender-built props: its parts as they stand, the `_paint` part (the
+/// wheelie bin's tub) multiplied by `color`.
+fn model_surfs(m: PropModel, color: u32) -> Surfs {
+    let t = meshgen::prop_tex(m);
+    meshgen::prop_models(m)
+        .iter()
+        .map(|part| {
+            let mut g = Geo::default();
+            g.append(&part.geo, &Matrix4::new_translation(&part.pivot));
+            (g.build(), if part.name.ends_with("_paint") { Mat::Tint(t, color) } else { Mat::Tex(t) })
+        })
+        .collect()
+}
+
+fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
+    let mut g = Geo::default();
+    g.uv_fix = Some(crate::meshgen::pal_uv(color));
+    f(&mut g);
+    g.build()
+}
+
+pub(crate) fn smooth(x: f32, a: f32, b: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Horses further off than this are not drawn (they are heavy models).
+const HORSE_VIEW: f32 = 210.0;
+const HARE_SCALE: f32 = 1.3;
+
+/// The distant map is rebuilt when the player crosses into another tile of this many cells...
+const FAR_TILE: i32 = 4;
+/// ...and reaches this many cells each way from the middle of the tile (the camera sees 2.4 km).
+const FAR_R: i32 = 24;
+/// Cells this near the middle of the tile have their trees and hedges in a mesh of their own,
+/// rebuilt whenever cells load or drop, so that stand-ins never show among the real things.
+const FAR_NEAR: i32 = 8;
+/// How far under the true ground the distant land lies, so loaded cells always cover it.
+const FAR_SINK: f32 = 1.6;
+
+/// The map beyond the loaded cells, at low detail but from the same plan and rules: land in
+/// its own textures with the roads between the blocks, buildings as boxes, woods and hedges.
+#[derive(Default)]
+struct Far {
+    tile: Option<(i32, i32)>,
+    /// Ground; buildings; distant trees and hedges; near trees and hedges.
+    nodes: [Option<H>; 4],
+    cells: HashMap<(i32, i32), crate::town::FarCell>,
+    /// Loaded cells changed since the near vegetation was last built.
+    stale: bool,
+}
+
+/// The low-detail ground of one cell: the carriageways on its four sides and the block between
+/// them split in four, every corner at the true height less `FAR_SINK`.
+fn far_ground(p: &mut Parts, ci: i32, cj: i32, inner: usize) {
+    use crate::tex::T_TARMAC;
+    use crate::world::{beck_depth, block_center, road_x, road_z, BECK_DEPTH, CELL};
+    let (x0, z0) = (road_x(ci), road_z(cj));
+    if ci >= 5 {
+        // the sea road in front of the promenade; the sands beyond are the endless ground
+        if ci == 5 {
+            let g = p.tex(T_TARMAC);
+            let tm = tile_m(T_TARMAC).0;
+            g.quad([v3(x0, -FAR_SINK, z0 + CELL), v3(x0 + 8.0, -FAR_SINK, z0 + CELL), v3(x0 + 8.0, -FAR_SINK, z0), v3(x0, -FAR_SINK, z0)], [(x0 / tm, (z0 + CELL) / tm), ((x0 + 8.0) / tm, (z0 + CELL) / tm), ((x0 + 8.0) / tm, z0 / tm), (x0 / tm, z0 / tm)]);
+        }
+        return;
+    }
+    let h = crate::town::sides(ci, cj).map(|c| c.half());
+    let (cx, cz) = block_center(ci, cj);
+    let beck = crate::plan::plan().land(ci, cj) == Some(crate::plan::Use::Beck);
+    // the beck's cells get a trough along the middle, deeper than the real channel
+    let (xs, zs): (Vec<f32>, Vec<f32>) = if beck {
+        (vec![x0, x0 + h[0], cx - 26.5, cx, cx + 26.5, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz - 12.0, cz, cz + 12.0, z0 + CELL - h[3], z0 + CELL])
+    } else {
+        (vec![x0, x0 + h[0], cx, x0 + CELL - h[2], x0 + CELL], vec![z0, z0 + h[1], cz, z0 + CELL - h[3], z0 + CELL])
+    };
+    let (nx, nz) = (xs.len(), zs.len());
+    let ht: Vec<f32> = zs
+        .iter()
+        .flat_map(|z| xs.iter().map(move |x| (*x, *z)))
+        .map(|(x, z)| {
+            let trough = if beck && (z - cz).abs() < 0.1 && (x - cx).abs() < 27.0 { BECK_DEPTH + 0.6 - beck_depth(x, z) } else { 0.0 };
+            ground_y(x, z) - FAR_SINK - trough
+        })
+        .collect();
+    let at = |i: usize, j: usize| v3(xs[i], ht[j * nx + i], zs[j]);
+    // normals from the lattice itself: cheap, and smooth enough at this distance
+    let nm = |i: usize, j: usize| {
+        let (a, b) = (at(i.saturating_sub(1), j), at((i + 1).min(nx - 1), j));
+        let (c, d) = (at(i, j.saturating_sub(1)), at(i, (j + 1).min(nz - 1)));
+        v3(-(b.y - a.y) / (b.x - a.x).max(0.1), 1.0, -(d.y - c.y) / (d.z - c.z).max(0.1)).normalize()
+    };
+    for j in 0..nz - 1 {
+        for i in 0..nx - 1 {
+            let road = i == 0 || j == 0 || i == nx - 2 || j == nz - 2;
+            let t = if road { T_TARMAC } else { inner };
+            let (tu, tv) = tile_m(t);
+            let q = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)];
+            p.tex(t).quad_n(q.map(|k| at(k.0, k.1)), q.map(|k| (xs[k.0] / tu, zs[k.1] / tv)), q.map(|k| nm(k.0, k.1)));
+        }
+    }
+    if beck {
+        // the water, as a strip along the bottom of the trough
+        let (wu, wv) = tile_m(T_WATER);
+        let y = |x: f32| ground_y(x.clamp(cx - 22.0, cx + 22.0), cz) - FAR_SINK - 0.4;
+        if beck_depth(cx, cz) > 1.5 {
+            for (xa, xb) in [(cx - 24.0, cx), (cx, cx + 24.0)] {
+                if beck_depth(xa.max(cx - 22.0), cz) > 1.5 {
+                    p.tex(T_WATER).quad([v3(xa, y(xa), cz + 2.6), v3(xb, y(xb), cz + 2.6), v3(xb, y(xb), cz - 2.6), v3(xa, y(xa), cz - 2.6)], [(xa / wu, (cz + 2.6) / wv), (xb / wu, (cz + 2.6) / wv), (xb / wu, (cz - 2.6) / wv), (xa / wu, (cz - 2.6) / wv)]);
+                }
+            }
+        }
+    }
+}
+
+impl Far {
+    /// Brings the distant map up to date with where the player is and which cells are loaded.
+    /// `moved`: cells were loaded or dropped this frame.
+    fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool) {
+        let pc = crate::world::cell_of(sim.player.x, sim.player.z);
+        let tile = (pc.0.div_euclid(FAR_TILE), pc.1.div_euclid(FAR_TILE));
+        let mid = (tile.0 * FAR_TILE + FAR_TILE / 2, tile.1 * FAR_TILE + FAR_TILE / 2);
+        let near = |k: (i32, i32)| (k.0 - mid.0).abs() <= FAR_NEAR && (k.1 - mid.1).abs() <= FAR_NEAR;
+        self.stale |= moved;
+        let fresh = self.tile != Some(tile);
+        if fresh {
+            self.tile = Some(tile);
+            self.cells.retain(|k, _| (k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE);
+            let mut ground = Parts::default();
+            let (mut hard, mut soft) = (Geo::default(), Geo::default());
+            let id = Matrix4::identity();
+            for cj in mid.1 - FAR_R..mid.1 + FAR_R {
+                for ci in (mid.0 - FAR_R..mid.0 + FAR_R).filter(|ci| *ci <= 5) {
+                    let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
+                    far_ground(&mut ground, ci, cj, c.inner);
+                    hard.append(&c.hard, &id);
+                    if !near((ci, cj)) {
+                        soft.append(&c.soft, &id);
+                    }
+                }
+            }
+            hard.uv_fix = None;
+            soft.uv_fix = None;
+            for (k, node) in [(0, parts_node(scene, mats, ground, false)), (1, mesh_node(scene, vec![(hard.build(), mats.solid.clone())], false)), (2, mesh_node(scene, vec![(soft.build(), mats.solid.clone())], false))] {
+                if let Some(old) = self.nodes[k].replace(node) {
+                    scene.remove(old);
+                }
+            }
+        }
+        // trees and hedges close by: only where the real cell is not there to show its own
+        if fresh || (self.stale && !moved) {
+            self.stale = false;
+            let mut soft = Geo::default();
+            let id = Matrix4::identity();
+            for (k, c) in self.cells.iter().filter(|(k, _)| near(**k) && !sim.world.cells.contains_key(*k)) {
+                let _ = k;
+                soft.append(&c.soft, &id);
+            }
+            soft.uv_fix = None;
+            let node = (!soft.is_empty()).then(|| mesh_node(scene, vec![(soft.build(), mats.solid.clone())], false));
+            if let Some(old) = std::mem::replace(&mut self.nodes[3], node) {
+                scene.remove(old);
+            }
+        }
+    }
+}
+
+impl Render {
+    /// `sky_dome`: also build the painted sky (texture `T_SKY`) on a dome that follows the camera.
+    /// A client with a sky of its own (the WebGPU one has a physical atmosphere) passes false.
+    pub fn new(scene: &mut Scene, sky_dome: bool) -> Self {
+        let mats = Mats::new();
+        let sd = sun_dir();
+        let dir = -v3(sd[0], sd[1], sd[2]);
+
+        // sky dome: follows the camera
+        let mut sg = Geo::default();
+        let (seg, stacks, rad) = (40usize, 12usize, 2000.0f32);
+        let pt = |az: f32, el: f32| v3(az.sin() * el.cos(), el.sin(), az.cos() * el.cos()) * rad;
+        for j in 0..stacks {
+            let (v0, v1) = (j as f32 / stacks as f32, (j + 1) as f32 / stacks as f32);
+            let (e0, e1) = ((1.0 - v0 * 1.08) * PI / 2.0, (1.0 - v1 * 1.08) * PI / 2.0);
+            for i in 0..seg {
+                let (u0, u1) = (i as f32 / seg as f32, (i + 1) as f32 / seg as f32);
+                let (a0, a1) = (u0 * 2.0 * PI, u1 * 2.0 * PI);
+                // wound to face inwards; normals point away from the sun so the dome takes no direct light
+                sg.quad_n([pt(a1, e1), pt(a0, e1), pt(a0, e0), pt(a1, e0)], [(u1, v1), (u0, v1), (u0, v0), (u1, v0)], [dir; 4]);
+            }
+        }
+        let sky = sky_dome.then(|| mesh_node(scene, vec![(sg.build(), mats.tex[T_SKY].clone())], false));
+
+        // endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
+        // Tiled so no triangle is huge; it follows the player in whole tiles.
+        let mut g = Parts::default();
+        let t = 160.0;
+        let flat = |g: &mut Geo, tm: f32, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32| {
+            g.quad([v3(x0, y0, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y0, z0)], [(x0 / tm, z1 / tm), (x1 / tm, z1 / tm), (x1 / tm, z0 / tm), (x0 / tm, z0 / tm)]);
+        };
+        let (sand_m, water_m) = (tile_m(T_SAND).0, tile_m(T_WATER).0);
+        for k in -7..7 {
+            let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
+            flat(g.tex(T_SAND), sand_m, 168.0, 250.0, 0.0, 0.0, z0, z1);
+            flat(g.tex(T_SAND), sand_m, 250.0, 266.0, 0.0, ground_y(266.0, 0.0), z0, z1);
+            flat(g.tex(T_SAND), sand_m, 266.0, 400.0, ground_y(266.0, 0.0), ground_y(400.0, 0.0), z0, z1);
+            for i in 0..12 {
+                let x0 = 256.0 + i as f32 * t;
+                flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
+            }
+        }
+        let ground = parts_node(scene, &mats, g, false);
+
+        let harness_surf = harness_surfs(&mats);
+        let line_surf = {
+            let mut g = Geo::default();
+            g.uv_fix = Some(crate::meshgen::pal_uv(0x1c140d));
+            g.cuboid(v3(0.0, 0.0, 0.0), v3(1.0, 1.0, 1.0));
+            g.build()
+        };
+        let gun_surf: Vec<Mesh> = (0..WEAPON_SHAPES).map(|w| weapon_geo(w).build()).collect();
+        let ps = person_surf(meshgen::player_models(), mats.tex[crate::tex::T_PLAYER], gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).collect());
+        let player = build_human(scene, &ps, 1.0);
+        let bale = mesh_node(scene, model_surfs(PropModel::Bale, 0), true);
+        scene.node(bale).set_position(v3(0.0, 1.13, 0.37)).set_rotation(rot_x(0.12)).set_scale(v3(0.86, 0.86, 0.86)).set_visibility(false);
+        scene.link(bale, player.body);
+        // job markers: the beacon in one glowing colour, and a soft column of light over it
+        let beacon_surf = {
+            let mut g = Geo::default();
+            let uv = meshgen::pal_uv(0xffb020);
+            for m in meshgen::prop_models(PropModel::Beacon) {
+                g.append(&m.geo, &Matrix4::new_translation(&m.pivot));
+            }
+            for v in &mut g.v {
+                v.tex_coord = nalgebra::Vector2::new(uv.0, uv.1);
+            }
+            g.build()
+        };
+        let beam_surf = {
+            let mut g = Geo::default();
+            g.prism(&Matrix4::identity(), 0.7, 0.3, 46.0, 14, false);
+            g.build()
+        };
+
+        // helicopter
+        let mut hp = Parts::default();
+        hp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(1.9, 1.7, 3.6));
+        hp.col(0x1b2a38).cuboid(v3(0.0, 0.1, 1.9), v3(1.7, 1.0, 1.2));
+        hp.col(0xf0f0f0).cuboid(v3(0.0, -0.2, -0.2), v3(1.92, 0.5, 2.2));
+        hp.col(0x15181d).cuboid(v3(0.0, 0.4, -3.7), v3(0.4, 0.5, 4.2));
+        hp.col(0xf0f0f0).cuboid(v3(0.0, 1.0, -5.5), v3(0.12, 1.4, 0.7));
+        hp.col(0x15181d).cuboid(v3(0.0, 1.05, 0.0), v3(0.2, 0.4, 0.2));
+        for sx in [-0.9f32, 0.9] {
+            hp.col(0x15181d).cuboid(v3(sx, -1.3, 0.2), v3(0.1, 0.1, 3.2));
+            hp.col(0x15181d).cuboid(v3(sx, -1.05, 1.0), v3(0.08, 0.5, 0.08));
+            hp.col(0x15181d).cuboid(v3(sx, -1.05, -0.6), v3(0.08, 0.5, 0.08));
+        }
+        hp.glow(0xff1a1a).cuboid(v3(-0.5, -0.92, 1.2), v3(0.3, 0.14, 0.3));
+        hp.glow(0x1a4bff).cuboid(v3(0.5, -0.92, 1.2), v3(0.3, 0.14, 0.3));
+        hp.glow(0xfff7d6).cuboid(v3(0.0, -0.8, 1.9), v3(0.5, 0.3, 0.3));
+        let heli = parts_node(scene, &mats, hp, true);
+        let mut rp = Parts::default();
+        rp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(11.0, 0.05, 0.34));
+        rp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(0.34, 0.05, 11.0));
+        let heli_rotor = parts_node(scene, &mats, rp, false);
+        scene.node(heli_rotor).set_position(v3(0.0, 1.3, 0.0));
+        scene.link(heli_rotor, heli);
+        let mut tp = Parts::default();
+        tp.col(0x15181d).cuboid(v3(0.0, 0.0, 0.0), v3(0.04, 1.8, 0.16));
+        let heli_tail = parts_node(scene, &mats, tp, false);
+        scene.node(heli_tail).set_position(v3(0.25, 0.5, -5.5));
+        scene.link(heli_tail, heli);
+        scene.node(heli).set_visibility(false);
+
+        let pick_surf = [
+            glow_surface(0xff4d6d, |g| diamond(g, 0.6)),
+            glow_surface(0x29b6f6, |g| diamond(g, 0.6)),
+            glow_surface(0xffd23f, |g| diamond(g, 0.6)),
+            glow_surface(0x4dff88, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(0.5, 0.2, 0.3))),
+        ];
+        let rocket_surf = glow_surface(0xffc83d, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(0.16, 0.16, 0.9)));
+
+        let tr_s = glow_surface(0xfff1b0, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(1.0, 1.0, 1.0)));
+        let trc_s = glow_surface(0xff8a5c, |g| g.cuboid(v3(0.0, 0.0, 0.0), v3(1.0, 1.0, 1.0)));
+        let mut mk = |scene: &mut Scene, s: &Mesh, n: usize| -> Vec<(H, f32)> {
+            (0..n)
+                .map(|_| {
+                    let h = mesh_node(scene, vec![(s.clone(), mats.glow.clone())], false);
+                    scene.node(h).set_visibility(false);
+                    (h, 0.0)
+                })
+                .collect()
+        };
+        let tracers = mk(scene, &tr_s, 36);
+        let tracers_cop = mk(scene, &trc_s, 28);
+
+        let fire = Pool::new(scene, &mats, 60, 0xff7a1a, true);
+        let fire2 = Pool::new(scene, &mats, 50, 0xffc83d, true);
+        let smoke = Pool::new(scene, &mats, 90, 0x242424, false);
+        let smoke_l = Pool::new(scene, &mats, 50, 0xa4a4a4, false);
+        let debris = Pool::new(scene, &mats, 40, 0x332a22, false);
+        let spark = Pool::new(scene, &mats, 40, 0xffe9a8, true);
+        let blood = Pool::new(scene, &mats, 30, 0xb01020, false);
+        let water = Pool::new(scene, &mats, 60, 0xbfe6ff, false);
+
+        Render {
+            mats,
+            ground,
+            far: Far::default(),
+            horses: HashMap::new(),
+            horse_surf: rig_surf(crate::meshgen::horse_models()),
+            harness_surf,
+            traps: HashMap::new(),
+            cart_surf: rig_surf(crate::meshgen::cart_models()),
+            courses: HashMap::new(),
+            hound_surf: rig_surf(crate::meshgen::hound_models()),
+            hare_surf: rig_surf(crate::meshgen::hare_models()),
+            line_surf,
+            cells: HashMap::new(),
+            cars: HashMap::new(),
+            car_surf: HashMap::new(),
+            human_surf: HashMap::new(),
+            gun_surf,
+            rider: None,
+            bale,
+            markers: HashMap::new(),
+            beacon_surf,
+            beam_surf,
+            time_of_day: !sky_dome,
+            hour: crate::app::DEFAULT_HOUR,
+            show: None,
+            sky,
+            humans: HashMap::new(),
+            player,
+            props: HashMap::new(),
+            prop_surf: HashMap::new(),
+            load_surf: HashMap::new(),
+            water,
+            pickups: HashMap::new(),
+            pick_surf,
+            rockets: HashMap::new(),
+            rocket_surf,
+            heli,
+            heli_rotor,
+            heli_tail,
+            fire,
+            fire2,
+            smoke,
+            smoke_l,
+            debris,
+            spark,
+            blood,
+            tracers,
+            tracers_cop,
+            tr_next: 0,
+            trc_next: 0,
+            rng: 12345,
+            time: 0.0,
+        }
+    }
+
+    fn r(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        (self.rng & 0xffff) as f32 / 65535.0
+    }
+    fn rs(&mut self) -> f32 {
+        self.r() * 2.0 - 1.0
+    }
+
+    fn build_car(&mut self, scene: &mut Scene, c: &Car, detail: bool) -> CarGfx {
+        let s = self.car_surf.entry(c.kind).or_insert_with(|| Rc::new(car_surf(c.kind))).clone();
+        let t = s.tex;
+        // a wreck is burnt black all over, with no glass or lamps left in it
+        let (plain, paint) = if c.wreck { (Mat::Burnt(t), Mat::Burnt(t)) } else { (Mat::Tex(t), Mat::Tint(t, c.color)) };
+        let root = pivot(scene);
+        let frame = pivot(scene);
+        scene.link(frame, root);
+        let quarter = rot_y(-PI / 2.0);
+        if c.wreck {
+            // down on its flat tyres, and not quite level
+            let k = (c.id % 7) as f32 / 6.0 - 0.5;
+            scene.node(frame).set_position(v3(0.0, -0.3 * s.wheel_r, 0.0)).set_rotation(quarter * rot_x(0.05 * k) * rot_z(0.025 - 0.03 * k));
+        } else {
+            scene.node(frame).set_rotation(quarter);
+        }
+        let panel = |mesh: &Mesh, paint_mesh: &Option<Mesh>, glass: &Option<Mesh>| {
+            let mut surfs = vec![(mesh.clone(), plain)];
+            if let Some(p) = paint_mesh {
+                surfs.push((p.clone(), paint));
+            }
+            if let (Some(g), false) = (glass, c.wreck) {
+                surfs.push((g.clone(), Mat::Glass(t)));
+            }
+            surfs
+        };
+        let body = mesh_node(scene, if detail { panel(&s.body, &s.paint, &s.glass) } else { panel(&s.far.0, &s.far.1, &s.far.2) }, true);
+        scene.link(body, frame);
+        let child = |scene: &mut Scene, surfs: Surfs, at: V3| {
+            let h = mesh_node(scene, surfs, false);
+            scene.node(h).set_position(at);
+            scene.link(h, frame);
+            h
+        };
+        let wheels = if detail { s.wheels.iter().map(|(m, p, front)| (child(scene, vec![(m.clone(), plain)], *p), *front)).collect() } else { vec![] };
+        let mut doors = [None, None];
+        for (k, d) in s.doors.iter().enumerate() {
+            let (Some(d), true) = (d, detail) else { continue };
+            let h = child(scene, panel(&d.mesh, &d.paint, &d.glass), d.pivot);
+            if c.wreck && (c.id + k as u32) % 3 == 0 {
+                // left hanging open
+                scene.node(h).set_rotation(rot_y(if k == 1 { 0.5 } else { -0.35 }));
+            }
+            doors[k] = Some(h);
+        }
+        let mut lights = vec![];
+        if !c.wreck {
+            for (lens, lit, at) in &s.lights {
+                child(scene, vec![(lens.clone(), plain)], *at);
+                let h = child(scene, vec![(lit.clone(), Mat::Glow)], *at);
+                scene.node(h).set_scale(v3(1.04, 1.04, 1.04)).set_visibility(false);
+                lights.push(h);
+            }
+        }
+        let rack = s.rack.as_ref().map(|(m, at)| {
+            let h = child(scene, vec![(m.clone(), plain)], *at);
+            scene.node(h).set_visibility(c.id % 3 == 0);
+            h
+        });
+        let lamps = s.lamps.as_ref().filter(|_| !c.wreck).map(|m| {
+            let h = mesh_node(scene, vec![(m.clone(), Mat::CarLamp)], false);
+            scene.node(h).set_visibility(false);
+            scene.link(h, root);
+            h
+        });
+        CarGfx { root, frame, wheels, doors, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2] }
+    }
+
+    fn person(&mut self, model: usize) -> HumanSurf {
+        let (mats, guns) = (&self.mats, &self.gun_surf);
+        self.human_surf
+            .entry(model)
+            .or_insert_with(|| {
+                // the bobbies carry a pistol, armed response an SMG
+                let held = if model == meshgen::PERSON_ARMED { vec![1] } else if model >= meshgen::PERSON_BOBBY { vec![0] } else { vec![] };
+                person_surf(meshgen::person_models(model), mats.tex[meshgen::person_tex(model)], held.into_iter().map(|w| (w, (guns[w].clone(), mats.solid))).collect())
+            })
+            .clone()
+    }
+
+    /// The model and size of a pedestrian look.
+    fn ped_surf(&mut self, look: u32) -> (HumanSurf, f32) {
+        let (m, scale) = ped_model(look);
+        (self.person(m), scale)
+    }
+
+    /// The model and size of a character of the simulation.
+    fn human_surf(&mut self, kind: HKind, look: u32) -> (HumanSurf, f32) {
+        match kind {
+            HKind::Ped => self.ped_surf(look),
+            HKind::Cop => (self.person(meshgen::PERSON_BOBBY + (look % 2) as usize), 0.98 + 0.015 * ((look / 2) % 5) as f32),
+            HKind::Swat => (self.person(meshgen::PERSON_ARMED), 1.0 + 0.01 * (look % 5) as f32),
+        }
+    }
+
+    /// The surfaces of a knock-over prop.
+    fn prop_surfs(&mut self, kind: PropKind, color: u32) -> Surfs {
+        let mats = &self.mats;
+        self.prop_surf
+            .entry((kind, color))
+            .or_insert_with(|| match kind {
+                PropKind::Windbreak => parts_surfaces(mats, windbreak_parts(color)),
+                PropKind::Bin => model_surfs(PropModel::Wheelie, color),
+                PropKind::Postbox => model_surfs(PropModel::PostBox, 0),
+                PropKind::Cone => model_surfs(PropModel::Cone, 0),
+                PropKind::Bench => model_surfs(PropModel::Bench, 0),
+                PropKind::Trolley => model_surfs(PropModel::Trolley, 0),
+                PropKind::Fridge => model_surfs(PropModel::Fridge, 0),
+                PropKind::Washer => model_surfs(PropModel::Washer, 0),
+                PropKind::Cooker => model_surfs(PropModel::Cooker, 0),
+                PropKind::Bale => model_surfs(PropModel::Bale, 0),
+                PropKind::Stall => model_surfs(PropModel::Stall, 0),
+                PropKind::Board => model_surfs(PropModel::Board, 0),
+            })
+            .clone()
+    }
+
+    /// A job marker: the beacon on the ground, a ring round the place to stop in (lying on the
+    /// ground whatever its slope), a thin bright pole and a tall soft column of light that can be
+    /// seen down a street.
+    fn build_marker(&mut self, scene: &mut Scene, x: f32, z: f32, r: f32) -> (H, H) {
+        let root = pivot(scene);
+        let y0 = surface_y(x, z);
+        scene.node(root).set_position(v3(x, y0, z));
+        let beacon = mesh_node(scene, vec![(self.beacon_surf.clone(), Mat::Glow)], false);
+        scene.node(beacon).set_position(v3(0.0, 0.03, 0.0));
+        scene.link(beacon, root);
+        let mut g = Geo::default();
+        g.uv_fix = Some(meshgen::pal_uv(0xffb020));
+        if r > 2.0 {
+            let (n, w) = (72, 0.11);
+            let pt = |k: usize, rr: f32| {
+                let a = k as f32 / n as f32 * 2.0 * PI;
+                let (px, pz) = (a.sin() * rr, a.cos() * rr);
+                v3(px, surface_y(x + px, z + pz) - y0 + 0.07, pz)
+            };
+            for k in 0..n {
+                // every third piece is left out: a broken line reads as paint on the road
+                if k % 3 != 2 {
+                    g.quad([pt(k, r - w), pt(k + 1, r - w), pt(k + 1, r + w), pt(k, r + w)], [(0.0, 0.0); 4]);
+                }
+            }
+        }
+        g.prism(&Matrix4::identity(), 0.045, 0.02, 16.0, 6, false);
+        let ring = mesh_node(scene, vec![(g.build(), Mat::Glow)], false);
+        scene.link(ring, root);
+        let beam = mesh_node(scene, vec![(self.beam_surf.clone(), Mat::Beam)], false);
+        scene.link(beam, root);
+        (root, beacon)
+    }
+
+    fn build_trap(&mut self, scene: &mut Scene, c: &Car) -> TrapGfx {
+        let rig = build_rig(scene, &self.mats.tex[crate::tex::T_CART], &self.cart_surf, true);
+        let coat = crate::tex::HORSE_COATS[(c.color as usize).min(3)];
+        let horse = build_horse(scene, &self.mats.tex[coat], &self.horse_surf, 1.0, c.id as f32 * 3.7, Some(&self.harness_surf));
+        let mut rein = || {
+            let h = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
+            scene.node(h).set_visibility(false);
+            h
+        };
+        let reins = [rein(), rein(), rein(), rein()];
+        let z = v3(0.0, 0.0, 0.0);
+        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z] } }
+    }
+
+    /// Draws a horse and trap: the cart on its axle, the horse between the shafts a little ahead
+    /// of the cart into a turn, wheels turning with the ground covered, and the driver if it has
+    /// one of its own (the player on the seat is posed by the caller).
+    /// Returns where the driver's hip point is and the cart's heading.
+    fn sync_trap(&mut self, scene: &mut Scene, c: &Car, time: f32, dt: f32) -> (V3, f32) {
+        if !self.traps.contains_key(&c.id) {
+            let g = self.build_trap(scene, c);
+            self.traps.insert(c.id, g);
+        }
+        // an NPC driver appears and goes with the reins
+        let want_driver = c.driver == Driver::Ai;
+        if want_driver != self.traps[&c.id].driver.is_some() {
+            let d = if want_driver {
+                let (hs, size) = self.ped_surf(driver_look(c.id));
+                Some(build_human(scene, &hs, size))
+            } else {
+                None
+            };
+            let g = self.traps.get_mut(&c.id).unwrap();
+            if let Some(old) = std::mem::replace(&mut g.driver, d) {
+                scene.remove(old.root);
+            }
+        }
+        let g = self.traps.get_mut(&c.id).unwrap();
+        // the horse turns first and the cart follows it round
+        let k = (dt * 6.0).min(1.0);
+        g.lead += ((c.yaw_rate * 0.22).clamp(-0.2, 0.2) - g.lead) * k;
+        g.cart_h = c.h - g.lead * 0.55;
+        let horse_h = c.h + g.lead;
+        let (ax, az) = c.local(0.0, -TRAP_AXLE_BACK);
+        let (hx, hz) = (ax + g.cart_h.sin() * 2.05, az + g.cart_h.cos() * 2.05);
+        let (ay, hy) = (ground_y(ax, az), ground_y(hx, hz));
+        // shafts follow the lie of the land between axle and horse
+        let pitch = ((hy - ay) / 2.05).atan();
+        let broken = c.broken();
+        let cart_q = rot_y(g.cart_h - PI / 2.0) * rot_z(pitch) * rot_x(if broken { 0.17 } else { 0.0 });
+        set(scene, g.root, v3(ax, ay, az), cart_q);
+        let roll = -c.odo / 0.62;
+        for (i, w) in g.wheels.iter().enumerate() {
+            let side = if i == 0 { -1.0 } else { 1.0 };
+            if broken && i == 1 {
+                // the off wheel lies in the road beside it
+                scene.node(*w).set_position(v3(-0.5, 0.2, 1.35)).set_rotation(rot_x(PI / 2.0 - 0.12));
+            } else {
+                scene.node(*w).set_position(v3(0.0, 0.62, side * 0.78)).set_rotation(rot_z(roll - side * (c.h - g.cart_h) * 0.3));
+            }
+        }
+        let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate };
+        let pts = animate_horse(scene, &mut g.horse, &anim, dt);
+        g.horse_points = pts.clone();
+        // the seat, on the right of the box
+        let seat = seat_local(CarKind::Trap);
+        let (fs, fc) = (g.cart_h.sin(), g.cart_h.cos());
+        let sx = ax + fs * 0.08 - fc * seat.0;
+        let sz = az + fc * 0.08 + fs * seat.0;
+        let hip = v3(sx, ay, sz);
+        let mut hands: Option<[V3; 2]> = None;
+        if let Some(d) = g.driver.as_mut() {
+            let mut gait = Gait::on_foot(sx, ay, sz, g.cart_h, 0.0, 0.0);
+            gait.sit = [1.0, 1.0];
+            gait.seat = seat.2;
+            gait.duck = 0.06;
+            gait.t = time;
+            let h = rein_hands(time + c.id as f32);
+            gait.hands = Some(h);
+            pose_human(scene, d, &gait, dt);
+            hands = Some(hand_world(&gait, &h.0));
+        }
+        self.sync_reins(scene, c.id, hands, &pts);
+        (hip, self.traps[&c.id].cart_h)
+    }
+
+    /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
+    /// for it) or behind the seat of a trap, hay bales stacked the same way.
+    fn sync_load(&mut self, scene: &mut Scene, c: &Car, load: &LoadView) {
+        let items: &[PropKind] = if load.car == Some(c.id) && !c.wreck { &load.load } else { &[] };
+        let trap = c.kind == CarKind::Trap;
+        let (root, have) = match (trap, self.cars.get(&c.id), self.traps.get(&c.id)) {
+            (false, Some(g), _) => (g.frame, g.load.len()),
+            (true, _, Some(g)) => (g.root, g.load.len()),
+            _ => return,
+        };
+        if have == items.len() {
+            return;
+        }
+        let mut nodes = vec![];
+        // both frames have +x ahead and +z to the right; `deck` is what the load stands on
+        let (deck, back, wide) = if trap { (0.98, -0.55, 0.26) } else { (self.cars[&c.id].roof + if c.kind == CarKind::Van { 0.13 } else { 0.02 }, if c.kind == CarKind::Van { 0.55 } else { -0.1 }, 0.36) };
+        for (k, kind) in items.iter().enumerate() {
+            let model = match kind {
+                PropKind::Fridge => PropModel::Fridge,
+                PropKind::Cooker => PropModel::Cooker,
+                PropKind::Bale => PropModel::Bale,
+                _ => PropModel::Washer,
+            };
+            let surf = self.load_surf.entry(*kind).or_insert_with(|| model_surfs(model, 0)).clone();
+            let h = mesh_node(scene, surf, !trap);
+            // two abreast, row behind row, then a second layer
+            let (col, row, layer) = (k % 2, (k / 2) % 3, k / 6);
+            let side = if col == 0 { -1.0 } else { 1.0 };
+            let jig = ((c.id as usize + k * 7) % 5) as f32 * 0.05 - 0.1;
+            let (pos, rot) = match kind {
+                // bales lie across, tight together
+                PropKind::Bale => (v3(back - row as f32 * 0.56 * if trap { 0.0 } else { 1.0 }, deck + (layer + if trap { row } else { 0 }) as f32 * 0.42, side * wide * 0.75), rot_y(PI / 2.0 + jig * 0.3)),
+                // a fridge lies on its back along the roof; the others stand
+                PropKind::Fridge => (v3(back - row as f32 * 0.95 + 0.5, deck + 0.3 + layer as f32 * 0.6, side * wide), rot_z(-PI / 2.0) * rot_y(jig)),
+                _ => (v3(back - row as f32 * 0.95, deck + layer as f32 * 0.9, side * wide), rot_y(PI / 2.0 * side + jig)),
+            };
+            let scale = if trap { 0.8 } else { 1.0 };
+            scene.node(h).set_position(pos).set_rotation(rot).set_scale(v3(scale, scale, scale));
+            scene.link(h, root);
+            nodes.push(h);
+        }
+        let old = if trap {
+            std::mem::replace(&mut self.traps.get_mut(&c.id).unwrap().load, nodes)
+        } else {
+            let g = self.cars.get_mut(&c.id).unwrap();
+            if let Some(r) = g.rack {
+                scene.node(r).set_visibility(c.id % 3 == 0 || !items.is_empty());
+            }
+            std::mem::replace(&mut g.load, nodes)
+        };
+        for h in old {
+            scene.remove(h);
+        }
+    }
+
+    /// Reins: hand to the terret on the pad, terret to the bit, each side.
+    fn sync_reins(&mut self, scene: &mut Scene, id: u32, hands: Option<[V3; 2]>, pts: &HorsePoints) {
+        let Some(g) = self.traps.get(&id) else { return };
+        for r in g.reins {
+            scene.node(r).set_visibility(hands.is_some());
+        }
+        if let Some(h) = hands {
+            for k in 0..2 {
+                // hands are [left, right]; the horse's points are [left, right] too
+                stretch(scene, g.reins[k * 2], h[k], pts.terret[k], 0.014);
+                stretch(scene, g.reins[k * 2 + 1], pts.terret[k], pts.bit[k], 0.014);
+            }
+        }
+    }
+
+    /// Horses on greens and in fields, and the coursing: nodes come and go with the simulation's
+    /// lists, and anything a long way off is not drawn.
+    fn sync_animals(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
+        let (px, pz) = (sim.cam.pos.x, sim.cam.pos.z);
+        let mut seen: HashSet<u32> = HashSet::new();
+        for h in &sim.horses {
+            seen.insert(h.id);
+            let near = (h.x - px).hypot(h.z - pz) < HORSE_VIEW && !h.away;
+            if !near {
+                if let Some(g) = self.horses.get(&h.id) {
+                    scene.node(g.rig.root).set_visibility(false);
+                }
+                continue;
+            }
+            if !self.horses.contains_key(&h.id) {
+                let coat = crate::tex::HORSE_COATS[(h.spot.coat as usize).min(3)];
+                let g = build_horse(scene, &self.mats.tex[coat], &self.horse_surf, h.spot.scale, h.spot.x * 0.37 + h.spot.z * 0.11, None);
+                self.horses.insert(h.id, g);
+            }
+            let g = self.horses.get_mut(&h.id).unwrap();
+            scene.node(g.rig.root).set_visibility(true);
+            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0 };
+            animate_horse(scene, g, &anim, dt);
+        }
+        let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.horses.remove(&k) {
+                scene.remove(g.rig.root);
+            }
+        }
+
+        seen.clear();
+        for c in &sim.courses {
+            seen.insert(c.id);
+            if !self.courses.contains_key(&c.id) {
+                let dog = build_rig(scene, &self.mats.tex[crate::tex::T_HOUND], &self.hound_surf, true);
+                let hare = build_rig(scene, &self.mats.tex[crate::tex::T_HARE], &self.hare_surf, true);
+                let mut men = vec![];
+                for k in 0..3u32 {
+                    // men of the town: not the two women's models
+                    let look = [0u32, 1, 2, 3, 4, 7, 8, 9][((c.id.wrapping_mul(7919) + k * 13) >> 2) as usize % 8] + 10 * (c.id + k);
+                    let (hs, size) = self.ped_surf(look);
+                    men.push(build_human(scene, &hs, size));
+                }
+                let lead = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
+                self.courses.insert(c.id, CourseGfx { dog, hare, men, lead });
+            }
+            let g = self.courses.get_mut(&c.id).unwrap();
+            let held = matches!(c.phase, CoursePhase::Wait | CoursePhase::Law);
+            let mood = match c.phase {
+                CoursePhase::Wait => DogMood::Held,
+                CoursePhase::Law => DogMood::Straining,
+                CoursePhase::Check => DogMood::Casting,
+                _ => DogMood::Loose,
+            };
+            animate_dog(scene, &g.dog, c.dog.x, c.dog.z, c.dog.h, c.dog.speed, c.dog.stride, mood, self.time);
+            scene.node(g.hare.root).set_visibility(c.hare_out);
+            if c.hare_out {
+                animate_hare(scene, &g.hare, c.hare.x, c.hare.z, c.hare.h, c.hare.speed, c.hare.stride, HARE_SCALE);
+            }
+            // the men: one bends to the dog's collar while it is on the slip, the others watch
+            let men = c.men();
+            let mut hand = v3(0.0, 0.0, 0.0);
+            for (k, m) in men.iter().enumerate() {
+                let y = ground_y(m.0, m.1);
+                let mut gait = Gait::on_foot(m.0, y, m.1, m.2, 0.0, 0.0);
+                gait.t = self.time + k as f32 * 3.0;
+                if k == 0 && held {
+                    // the dog stands at his left knee
+                    let q = rot_y(-m.2);
+                    let collar = q * (v3(c.dog.x + c.dog.h.sin() * 0.45, y + 0.86, c.dog.z + c.dog.h.cos() * 0.45) - v3(m.0, y, m.1));
+                    let target = v3(collar.x.clamp(0.1, 0.6), collar.y.max(0.8), collar.z.clamp(-0.1, 0.5));
+                    gait.duck = 0.3;
+                    gait.hands = Some(([target, target], [1.0, 0.0]));
+                    hand = v3(m.0, y, m.1) + rot_y(m.2) * target;
+                }
+                pose_human(scene, &mut g.men[k], &gait, dt);
+            }
+            scene.node(g.lead).set_visibility(held);
+            if held {
+                let collar = v3(c.dog.x + c.dog.h.sin() * 0.47, ground_y(c.dog.x, c.dog.z) + 0.82, c.dog.z + c.dog.h.cos() * 0.47);
+                stretch(scene, g.lead, hand, collar, 0.02);
+            }
+        }
+        let gone: Vec<u32> = self.courses.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.courses.remove(&k) {
+                scene.remove(g.dog.root);
+                scene.remove(g.hare.root);
+                scene.remove(g.lead);
+                for m in g.men {
+                    scene.remove(m.root);
+                }
+            }
+        }
+    }
+
+    fn apply_fx(&mut self, scene: &mut Scene, fx: &Fx) {
+        match fx {
+            Fx::Explosion { p, size } => {
+                let s = *size;
+                for i in 0..16 {
+                    let (a, e, sp) = (self.r() * 6.28, self.r() * 1.4, (4.0 + self.r() * 9.0) * s);
+                    let v = v3(a.cos() * e.cos() * sp, e.sin() * sp, a.sin() * e.cos() * sp);
+                    let life = 0.55 + self.r() * 0.3;
+                    let pool = if i % 2 == 0 { &mut self.fire } else { &mut self.fire2 };
+                    pool.spawn(scene, *p + v3(0.0, 0.5, 0.0), v, life, 1.4 * s, 4.6 * s, 0.0);
+                }
+                for _ in 0..12 {
+                    let (a, sp) = (self.r() * 6.28, 1.0 + self.r() * 4.0);
+                    let v = v3(a.cos() * sp, 2.0 + self.r() * 4.0, a.sin() * sp);
+                    let life = 2.2 + self.r();
+                    self.smoke.spawn(scene, *p + v3(0.0, 1.0, 0.0), v, life, 1.6 * s, 6.0 * s, 0.0);
+                }
+                for _ in 0..12 {
+                    let (a, sp) = (self.r() * 6.28, 6.0 + self.r() * 12.0);
+                    let v = v3(a.cos() * sp, 5.0 + self.r() * 9.0, a.sin() * sp);
+                    self.debris.spawn(scene, *p + v3(0.0, 0.5, 0.0), v, 1.3, 0.35, 0.2, 18.0);
+                }
+            }
+            Fx::Smoke { p, dark } => {
+                let v = v3(self.rs() * 0.4, 1.6 + self.r(), self.rs() * 0.4);
+                let pool = if *dark { &mut self.smoke } else { &mut self.smoke_l };
+                pool.spawn(scene, *p, v, 1.5, 0.45, 2.1, 0.0);
+            }
+            Fx::Fire { p } => {
+                let v = v3(self.rs() * 0.6, 2.0 + self.r() * 2.0, self.rs() * 0.6);
+                let o = v3(self.rs() * 0.6, 0.0, self.rs() * 0.6);
+                let pool = if self.r() < 0.5 { &mut self.fire } else { &mut self.fire2 };
+                pool.spawn(scene, *p + o, v, 0.5, 0.9, 0.3, 0.0);
+            }
+            Fx::Spark { p } => {
+                for _ in 0..3 {
+                    let v = v3(self.rs() * 3.0, self.r() * 4.0, self.rs() * 3.0);
+                    self.spark.spawn(scene, *p, v, 0.25, 0.16, 0.05, 12.0);
+                }
+            }
+            Fx::Water { p } => {
+                for _ in 0..2 {
+                    let v = v3(self.rs() * 1.6, 9.0 + self.r() * 4.0, self.rs() * 1.6);
+                    self.water.spawn(scene, *p, v, 1.3, 0.3, 0.5, 16.0);
+                }
+            }
+            Fx::Blood { p } => {
+                for _ in 0..4 {
+                    let v = v3(self.rs() * 1.8, self.r() * 3.0, self.rs() * 1.8);
+                    self.blood.spawn(scene, *p, v, 0.4, 0.18, 0.06, 12.0);
+                }
+            }
+            Fx::Tracer { a, b, cop } => {
+                let (list, next) = if *cop { (&mut self.tracers_cop, &mut self.trc_next) } else { (&mut self.tracers, &mut self.tr_next) };
+                let n = list.len();
+                let d = b - a;
+                let len = d.norm();
+                if len > 0.05 {
+                    let it = &mut list[*next];
+                    *next = (*next + 1) % n;
+                    it.1 = 0.07;
+                    let up = if d.normalize().y.abs() > 0.98 { Vector3::x() } else { Vector3::y() };
+                    let q = UnitQuaternion::face_towards(&d, &up);
+                    let node = &mut scene.node(it.0);
+                    node.set_visibility(true);
+                    node.set_position((a + b) * 0.5).set_rotation(q).set_scale(v3(0.045, 0.045, len));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn sync(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
+        self.time += dt;
+        // map cells
+        let moved = !sim.world.new_geo.is_empty() || !sim.world.dropped.is_empty();
+        for (k, parts) in std::mem::take(&mut sim.world.new_geo) {
+            if parts.is_empty() {
+                continue;
+            }
+            let h = parts_node(scene, &self.mats, parts, true);
+            if let Some(old) = self.cells.insert(k, h) {
+                scene.remove(old);
+            }
+        }
+        for k in std::mem::take(&mut sim.world.dropped) {
+            if let Some(h) = self.cells.remove(&k) {
+                scene.remove(h);
+            }
+        }
+        self.sync_animals(scene, sim, dt);
+
+        // ground and sky follow the player and the camera (the client places its own camera
+        // from `sim.cam`)
+        let cam = &sim.cam;
+        let gz = (sim.player.z / 160.0).round() * 160.0;
+        let gx = ((sim.player.x + 900.0).min(0.0) / 160.0).round() * 160.0;
+        scene.node(self.ground).set_position(v3(gx, 0.0, gz));
+        if let Some(sky) = self.sky {
+            scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
+        }
+        self.far.sync(scene, &self.mats, sim, moved);
+
+        // cars
+        let mut seen: HashSet<u32> = HashSet::with_capacity(sim.cars.len());
+        let flash = (self.time * 6.0) as i32 % 2 == 0;
+        let mut seat: Option<(V3, f32, u32)> = None;
+        // the car the player is sat in: its place, attitude, kind and steering
+        let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
+        // lamps are on from dusk to dawn, on a client that has a dusk
+        let lamps_on = self.time_of_day && !(5.2..20.2).contains(&self.hour);
+        // doors that somebody is using: the player's, and a passenger's
+        let board = sim.board_view();
+        let rider = sim.rider_view();
+        let load = sim.load_view();
+        let mut open: Vec<(u32, usize, f32)> = vec![];
+        if let Some(b) = board.as_ref().filter(|b| !b.trap) {
+            open.push((b.car, if b.side > 0.0 { 1 } else { 0 }, sim.door_open(b.car)));
+        }
+        if let Some((car, r)) = rider.as_ref().and_then(|r| r.car.map(|c| (c, r))) {
+            let k = match r.state {
+                RiderState::Reach => smooth(r.k, 0.0, 1.0),
+                RiderState::In => 1.0 - smooth(r.k, 0.75, 1.0),
+                _ => 0.0,
+            };
+            open.push((car, 0, k));
+        }
+        let cam = sim.cam.pos;
+        for c in &sim.cars {
+            seen.insert(c.id);
+            if c.kind == CarKind::Trap {
+                let (hip, h) = self.sync_trap(scene, c, self.time, dt);
+                if c.driver == Driver::Player {
+                    seat = Some((hip, h, c.id));
+                }
+                self.sync_load(scene, c, &load);
+                continue;
+            }
+            let near = (c.x - cam.x).hypot(c.z - cam.z);
+            let was = self.cars.get(&c.id).map(|g| g.detail);
+            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || c.driver == Driver::Player || open.iter().any(|o| o.0 == c.id);
+            let rebuild = match self.cars.get(&c.id) {
+                Some(g) => g.wreck != c.wreck || g.detail != detail,
+                None => true,
+            };
+            if rebuild {
+                if let Some(old) = self.cars.remove(&c.id) {
+                    scene.remove(old.root);
+                    if let Some(d) = old.driver {
+                        scene.remove(d.root);
+                    }
+                }
+                let g = self.build_car(scene, c, detail);
+                self.cars.insert(c.id, g);
+            }
+            // sit the car on the slope
+            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &ground_normal(c.x, c.z)).unwrap_or_else(UnitQuaternion::identity);
+            let frame = (v3(c.x, ground_y(c.x, c.z), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+            // somebody at the wheel of a car in traffic, when it is close enough to see them
+            let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
+            if want_driver != self.cars[&c.id].driver.is_some() {
+                let d = if want_driver {
+                    let (hs, size) = if c.kind.is_cop() { self.human_surf(if c.kind == CarKind::Swat { HKind::Swat } else { HKind::Cop }, c.id) } else { self.ped_surf(driver_look(c.id)) };
+                    Some(build_human(scene, &hs, size))
+                } else {
+                    None
+                };
+                if let Some(old) = std::mem::replace(&mut self.cars.get_mut(&c.id).unwrap().driver, d) {
+                    scene.remove(old.root);
+                }
+            }
+            let show = self.show.filter(|_| c.driver == Driver::None);
+            let time = self.time;
+            let g = self.cars.get_mut(&c.id).unwrap();
+            set(scene, g.root, frame.0, frame.1);
+            if c.driver == Driver::Player {
+                in_car = Some((frame, c.kind, g.steer));
+            }
+            if !g.wreck {
+                // wheels roll with the ground covered; the front pair steer
+                let lock = show.map_or(c.steer, |s| s.1).clamp(-1.0, 1.0) * 0.52;
+                g.steer += (lock - g.steer) * (dt * 9.0).min(1.0);
+                if (g.steer - g.posed.1).abs() > 2e-3 || (c.odo - g.posed.0).abs() > 1e-4 {
+                    g.posed = (c.odo, g.steer);
+                    // (the model's wheels turn forward with a negative angle about their axle)
+                    let roll = rot_z(-(c.odo / g.wheel_r).rem_euclid(2.0 * PI));
+                    for (h, front) in &g.wheels {
+                        scene.node(*h).set_rotation(if *front { rot_y(g.steer) * roll } else { roll });
+                    }
+                }
+                for k in 0..2 {
+                    let Some(h) = g.doors[k] else { continue };
+                    let want = open.iter().find(|o| o.0 == c.id && o.1 == k).map(|o| o.2).or(show.map(|s| if k == 1 { s.0 } else { s.0 * 0.55 })).unwrap_or(0.0);
+                    if (want - g.door[k]).abs() > 1e-3 {
+                        g.door[k] = want;
+                        // the driver's door opens with a positive turn about the hinge, the nearside one negative
+                        scene.node(h).set_rotation(rot_y(if k == 1 { g.door_open } else { -g.door_open } * want));
+                    }
+                }
+                if !g.lights.is_empty() {
+                    let on = c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0);
+                    for (k, h) in g.lights.iter().enumerate() {
+                        let lit = on && (flash == (k % 2 == 0));
+                        if scene.get(*h).is_some_and(|n| n.visible != lit) {
+                            scene.node(*h).set_visibility(lit);
+                        }
+                    }
+                }
+                if let Some(h) = g.lamps {
+                    let lit = lamps_on && c.driver != Driver::None;
+                    if scene.get(h).is_some_and(|n| n.visible != lit) {
+                        scene.node(h).set_visibility(lit);
+                    }
+                }
+                if let Some(d) = g.driver.as_mut() {
+                    let mut gait = seated_gait(c.kind, seat_local(c.kind).0, Some(g.steer), frame, time + c.id as f32);
+                    gait.look = (g.steer * 0.5, 0.0);
+                    pose_human(scene, d, &gait, dt);
+                }
+            }
+            self.sync_load(scene, c, &load);
+        }
+        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.cars.remove(&k) {
+                scene.remove(g.root);
+                if let Some(d) = g.driver {
+                    scene.remove(d.root);
+                }
+            }
+        }        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.cars.remove(&k) {
+                scene.remove(g.root);
+            }
+        }
+        let gone: Vec<u32> = self.traps.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.traps.remove(&k) {
+                scene.remove(g.root);
+                scene.remove(g.horse.rig.root);
+                for r in g.reins {
+                    scene.remove(r);
+                }
+                if let Some(d) = g.driver {
+                    scene.remove(d.root);
+                }
+            }
+        }
+
+        // humans
+        seen.clear();
+        for h in &sim.humans {
+            seen.insert(h.id);
+            if !self.humans.contains_key(&h.id) {
+                let (hs, size) = self.human_surf(h.kind, h.look);
+                let g = build_human(scene, &hs, size);
+                self.humans.insert(h.id, g);
+            }
+            let g = self.humans.get_mut(&h.id).unwrap();
+            match h.rag.as_ref() {
+                Some(rd) => pose_ragdoll(scene, g, rd, false),
+                None => {
+                    let mut gait = Gait::on_foot(h.x, h.y.max(surface_y(h.x, h.z)), h.z, h.heading, h.phase, h.speed);
+                    gait.aiming = h.aiming;
+                    gait.armed = h.armed && h.kind != HKind::Ped;
+                    gait.t = self.time + h.id as f32;
+                    gait.dead = h.dead;
+                    pose_human(scene, g, &gait, dt)
+                }
+            }
+        }
+        let gone: Vec<u32> = self.humans.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.humans.remove(&k) {
+                scene.remove(g.root);
+            }
+        }
+
+        // whoever is being given a lift: waiting, walking round, getting in at the nearside door, sat
+        match rider {
+            Some(r) => {
+                if self.rider.as_ref().is_some_and(|g| g.0 != r.look) {
+                    if let Some((_, old)) = self.rider.take() {
+                        scene.remove(old.root);
+                    }
+                }
+                if self.rider.is_none() {
+                    let (hs, size) = self.ped_surf(r.look);
+                    self.rider = Some((r.look, build_human(scene, &hs, size)));
+                }
+                let car = r.car.and_then(|id| sim.cars.iter().find(|c| c.id == id));
+                let g = &mut self.rider.as_mut().unwrap().1;
+                let mut gait = Gait::on_foot(r.x, surface_y(r.x, r.z), r.z, r.heading, r.phase, r.speed);
+                gait.t = self.time + 5.0;
+                match (r.state, car) {
+                    (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
+                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &ground_normal(c.x, c.z)).unwrap_or_else(UnitQuaternion::identity);
+                        let frame = (v3(c.x, ground_y(c.x, c.z), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+                        gait = seated_gait(c.kind, -seat_local(c.kind).0, None, frame, self.time);
+                    }
+                    (RiderState::Seated, Some(c)) => {
+                        // on the box of a trap, beside the driver
+                        gait.sit = [1.0, 1.0];
+                        gait.seat = seat_local(c.kind).2;
+                        gait.hands = Some(([v3(0.1, HIP_Y + 0.12, 0.2), v3(-0.1, HIP_Y + 0.12, 0.2)], [1.0, 1.0]));
+                    }
+                    (RiderState::Reach | RiderState::In, Some(c)) => {
+                        let stage = if r.state == RiderState::Reach { BoardStage::Reach } else { BoardStage::In };
+                        board_pose(&mut gait, &BoardView { car: c.id, stage, k: r.k, trap: c.kind == CarKind::Trap, side: -1.0, seat_y: seat_local(c.kind).2 });
+                    }
+                    _ => {}
+                }
+                pose_human(scene, g, &gait, dt);
+            }
+            None => {
+                if let Some((_, old)) = self.rider.take() {
+                    scene.remove(old.root);
+                }
+            }
+        }
+
+        // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
+        let p = &sim.player;
+        let mut player_hands: Option<(u32, [V3; 2])> = None;
+        let carrying = load.carrying && p.car.is_none() && p.rag.is_none() && board.is_none();
+        if scene.get(self.bale).is_some_and(|n| n.visible != carrying) {
+            scene.node(self.bale).set_visibility(carrying);
+        }
+        if let Some((hip, h, id)) = seat {
+            // driving the trap: sat on the box with the reins, looking where the camera looks
+            let mut gait = Gait::on_foot(hip.x, hip.y, hip.z, h, 0.0, 0.0);
+            gait.sit = [1.0, 1.0];
+            gait.seat = seat_local(CarKind::Trap).2;
+            gait.duck = 0.06;
+            gait.t = self.time;
+            gait.look = (wrap_angle(sim.cam.yaw - h), 0.0);
+            let hands = rein_hands(self.time);
+            gait.hands = Some(hands);
+            pose_human(scene, &mut self.player, &gait, dt);
+            player_hands = Some((id, hand_world(&gait, &hands.0)));
+        } else if let Some((frame, kind, steer)) = in_car {
+            // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
+            let mut gait = seated_gait(kind, seat_local(kind).0, Some(steer), frame, self.time);
+            let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
+            gait.look = (wrap_angle(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            pose_human(scene, &mut self.player, &gait, dt);
+        } else if p.car.is_none() {
+            match p.rag.as_ref() {
+                Some(rd) => pose_ragdoll(scene, &self.player, rd, true),
+                None => {
+                    // the camera looks down on the player, so the line of fire drops by its pitch
+                    let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
+                    let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
+                    gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
+                    gait.elev = elev;
+                    gait.armed = board.is_none() && !carrying;
+                    gait.weapon = p.weapon;
+                    gait.dead = p.dead;
+                    gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);
+                    gait.t = self.time;
+                    if let Some(b) = board {
+                        board_pose(&mut gait, &b);
+                    }
+                    if carrying {
+                        // both arms round the bale against his chest
+                        gait.hands = Some(([v3(0.33, 1.06, 0.36), v3(-0.33, 1.06, 0.36)], [1.0, 1.0]));
+                        gait.duck = -0.06;
+                    }
+                    pose_human(scene, &mut self.player, &gait, dt)
+                }
+            }
+        }
+        if let Some((id, hands)) = player_hands {
+            // (the horse was posed with the trap above; its points are recomputed cheaply here)
+            if let Some(g) = self.traps.get(&id) {
+                let pts = g.horse_points.clone();
+                self.sync_reins(scene, id, Some(hands), &pts);
+            }
+        }
+
+        // street props (only the ones near the player get scene nodes)
+        seen.clear();
+        let (px, pz) = (p.x, p.z);
+        for pr in &sim.props {
+            let near = (pr.x - px).abs() < 150.0 && (pr.z - pz).abs() < 150.0;
+            if !near && !self.props.contains_key(&pr.id) {
+                continue;
+            }
+            if (pr.x - px).abs() > 175.0 || (pr.z - pz).abs() > 175.0 {
+                continue;
+            }
+            seen.insert(pr.id);
+            if !self.props.contains_key(&pr.id) {
+                let surf = self.prop_surfs(pr.kind, pr.color);
+                let h = mesh_node(scene, surf, true);
+                self.props.insert(pr.id, h);
+            }
+            let (r, _) = pr.kind.size();
+            let lift = if pr.state == 0 { 0.0 } else { -r * 0.6 + r * 0.6 * pr.tumble.sin().abs() + 0.02 };
+            let y = if pr.state == 0 { surface_y(pr.x, pr.z) } else { pr.y + lift };
+            set(scene, self.props[&pr.id], v3(pr.x, y, pr.z), rot_y(pr.yaw) * rot_x(pr.tumble));
+        }
+        let gone: Vec<u32> = self.props.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(h) = self.props.remove(&k) {
+                scene.remove(h);
+            }
+        }
+
+        // pickups, and the markers that are kept in the same list: job destinations (tag 1) and
+        // work boards (tag 2)
+        seen.clear();
+        for pk in &sim.pickups {
+            seen.insert(pk.id);
+            if pk.tag == 1 {
+                if !self.markers.contains_key(&pk.id) {
+                    let m = self.build_marker(scene, pk.x, pk.z, pk.amount as f32 / 10.0);
+                    self.markers.insert(pk.id, m);
+                }
+                let (root, beacon) = self.markers[&pk.id];
+                // (a marker over a vehicle moves with it)
+                scene.node(root).set_position(v3(pk.x, surface_y(pk.x, pk.z), pk.z));
+                let pulse = 1.0 + 0.07 * (self.time * 3.2).sin();
+                scene.node(beacon).set_rotation(rot_y(self.time * 0.6)).set_scale(v3(pulse, 1.0 + 0.5 * (pulse - 1.0), pulse));
+                continue;
+            }
+            if !self.pickups.contains_key(&pk.id) {
+                let i = match pk.kind {
+                    PickKind::Health => 0,
+                    PickKind::Armor => 1,
+                    PickKind::Ammo => 2,
+                    PickKind::Cash => 3,
+                };
+                let h = mesh_node(scene, vec![(self.pick_surf[i].clone(), self.mats.glow.clone())], false);
+                if pk.tag == 2 {
+                    scene.node(h).set_scale(v3(0.45, 0.45, 0.45));
+                }
+                self.pickups.insert(pk.id, h);
+            }
+            let bob = (self.time * 2.5 + pk.id as f32).sin() * 0.15;
+            // a board's marker floats over its little roof
+            let y = surface_y(pk.x, pk.z) + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
+            set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(self.time * 2.0 + pk.id as f32));
+        }
+        let gone: Vec<u32> = self.pickups.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(h) = self.pickups.remove(&k) {
+                scene.remove(h);
+            }
+        }
+        let gone: Vec<u32> = self.markers.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some((h, _)) = self.markers.remove(&k) {
+                scene.remove(h);
+            }
+        }
+
+        // rockets
+        seen.clear();
+        for r in &sim.rockets {
+            seen.insert(r.id);
+            if !self.rockets.contains_key(&r.id) {
+                let h = mesh_node(scene, vec![(self.rocket_surf.clone(), self.mats.glow.clone())], false);
+                self.rockets.insert(r.id, h);
+            }
+            let up = if r.d.y.abs() > 0.98 { Vector3::x() } else { Vector3::y() };
+            set(scene, self.rockets[&r.id], r.p, UnitQuaternion::face_towards(&r.d, &up));
+        }
+        let gone: Vec<u32> = self.rockets.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(h) = self.rockets.remove(&k) {
+                scene.remove(h);
+            }
+        }
+
+        // helicopter
+        let hl = &sim.heli;
+        scene.node(self.heli).set_visibility(hl.active);
+        if hl.active {
+            let tilt = if hl.down { 0.5 } else { 0.12 };
+            set(scene, self.heli, v3(hl.x, hl.y, hl.z), rot_y(hl.yaw) * rot_x(tilt));
+            scene.node(self.heli_rotor).set_rotation(rot_y(hl.spin));
+            scene.node(self.heli_tail).set_rotation(rot_x(hl.spin * 1.3));
+        }
+
+        // effects
+        let fx = std::mem::take(&mut sim.fx);
+        for f in &fx {
+            self.apply_fx(scene, f);
+        }
+        sim.fx = fx;
+        for pool in [&mut self.fire, &mut self.fire2, &mut self.smoke, &mut self.smoke_l, &mut self.debris, &mut self.spark, &mut self.blood, &mut self.water] {
+            pool.update(scene, dt);
+        }
+        for list in [&mut self.tracers, &mut self.tracers_cop] {
+            for t in list.iter_mut() {
+                if t.1 > 0.0 {
+                    t.1 -= dt;
+                    if t.1 <= 0.0 {
+                        scene.node(t.0).set_visibility(false);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jobs::JobKind;
+
+    fn run(s: &mut Sim, scene: &mut Scene, r: &mut Render, secs: f32) {
+        for _ in 0..(secs * 30.0) as usize {
+            s.step(&Input::default(), 1.0 / 30.0);
+            r.sync(scene, s, 1.0 / 30.0);
+            scene.take_changes();
+        }
+    }
+
+    /// A cell is a pure function of its coordinates: made twice, it is the same to the last vertex.
+    #[test]
+    fn a_cell_generated_twice_is_identical() {
+        let sum = |p: &Parts| {
+            let geos = [&p.solid, &p.glow, &p.gloss, &p.lamp].into_iter().chain(p.tex.iter().map(|t| &t.1));
+            geos.map(|g| (g.v.len(), g.t.len(), g.v.iter().map(|v| (v.position.x as f64 + 3.0 * v.position.y as f64 + 7.0 * v.position.z as f64 + 11.0 * v.tex_coord.x as f64).to_bits()).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)))).collect::<Vec<_>>()
+        };
+        // the whole planned heartland, and a few blocks of the procedural land round it
+        use crate::plan::{H as PH, I0, J0, W as PW};
+        for ci in I0 - 3..I0 + PW + 1 {
+            for cj in J0 - 3..J0 + PH + 3 {
+                let (a, b) = (crate::town::gen_cell(ci, cj), crate::town::gen_cell(ci, cj));
+                // the stand-in drawn from a distance is as fixed as the cell
+                let (fa, fb) = (crate::town::far_cell(ci, cj), crate::town::far_cell(ci, cj));
+                assert_eq!((fa.hard.v.len(), fa.soft.v.len(), fa.inner), (fb.hard.v.len(), fb.soft.v.len(), fb.inner));
+                assert_eq!(sum(&a.1), sum(&b.1), "cell ({ci}, {cj}) geometry differs between two generations");
+                assert_eq!((a.0.colliders.len(), a.0.props.len(), a.0.parked.len(), a.0.horses.len()), (b.0.colliders.len(), b.0.props.len(), b.0.parked.len(), b.0.horses.len()), "cell ({ci}, {cj}) contents differ");
+            }
+        }
+    }
+
+    /// The distant map: built on the first frame, its trees and hedges left out wherever the real
+    /// cell is loaded, and the stand-in buildings no bigger than the real ones they sit inside.
+    #[test]
+    fn the_distant_map_agrees_with_the_cells() {
+        let mut s = Sim::new(27);
+        let mut scene = Scene::new();
+        let mut r = Render::new(&mut scene, false);
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
+        assert!(r.far.cells.len() > 1000);
+        // a stand-in box never rises above the building it stands in for: check the tallest
+        // point of each against the cell's own colliders, over the town and the landmarks
+        for (ci, cj) in [(2, 3), (1, -5), (-9, -5), (-4, -3), (-2, -11), (2, -11), (-4, -12), (-3, -6), (-10, 1), (-5, -4), (4, 0), (-14, -9), (-21, -14), (-18, 13), (-18, -4)] {
+            let far = crate::town::far_cell(ci, cj);
+            let cell = crate::town::gen_cell(ci, cj).0;
+            let top = far.hard.v.iter().map(|v| v.position.y).fold(f32::MIN, f32::max);
+            let real = cell.colliders.iter().map(|c| c.h).fold(f32::MIN, f32::max);
+            assert!(!far.hard.v.is_empty(), "nothing stands in for cell {ci}, {cj}");
+            // (the church's spire stands on its tower: nothing solid goes that high)
+            let over = if matches!((ci, cj), (-3, -6) | (-21, -14)) { 11.0 } else { 0.5 };
+            assert!(top <= real + over, "the stand-in for cell {ci}, {cj} is {top} high, the real thing {real}");
+            // and every corner of it is inside the footprint of something solid there (round
+            // things, the towers and holders of the works and the mast, have square colliders
+            // smaller than themselves, so they are left to the eye)
+            if matches!((ci, cj), (2, -11) | (-4, -12) | (-21, -14) | (-18, 13) | (-14, -9)) {
+                continue;
+            }
+            for v in &far.hard.v {
+                let p = v.position;
+                assert!(cell.colliders.iter().any(|c| p.x > c.min_x - 0.3 && p.x < c.max_x + 0.3 && p.z > c.min_z - 0.3 && p.z < c.max_z + 0.3 && p.y < c.h + over), "stand-in for cell {ci}, {cj} sticks out at {:.1}, {:.1}, {:.1}", p.x, p.y, p.z);
+            }
+        }
+    }
+
+    /// Everything the renderer builds from the Blender models can be built and posed: every kind
+    /// of car whole and burnt out, the people, the props, a lift with its passenger, loads.
+    #[test]
+    fn the_scene_can_be_posed_through_cars_wrecks_people_and_jobs() {
+        let mut s = Sim::new(26);
+        let mut scene = Scene::new();
+        let mut r = Render::new(&mut scene, false);
+        r.hour = 22.0;
+        r.show = Some((1.0, 0.7));
+        let (x, z) = (s.player.x, s.player.z);
+        use CarKind::*;
+        for (k, kind) in [Hatch, Mini, Sedan, Sports, Jeep, Van, Police, Swat].into_iter().enumerate() {
+            s.spawn_car(kind, x - 14.0 + k as f32 * 4.2, z - 9.0, 0.5, CAR_COLORS[k]);
+        }
+        for k in 0..13 {
+            let i = s.spawn_human(if k < 10 { HKind::Ped } else if k < 12 { HKind::Cop } else { HKind::Swat }, x - 6.0 + k as f32, z - 4.0);
+            s.humans[i].look = k;
+        }
+        run(&mut s, &mut scene, &mut r, 0.5);
+        let n = scene.len();
+        for c in s.cars.iter_mut().filter(|c| !c.is_trap()) {
+            c.wreck = true;
+        }
+        run(&mut s, &mut scene, &mut r, 0.5);
+        assert!(scene.len() < n, "wrecks have no glass, lamps or lights");
+        // a lift: the passenger walks over and gets in
+        let id = s.spawn_car(Sedan, x + 3.0, z + 3.0, 0.0, 0xffffff);
+        let c = s.cars.iter_mut().find(|c| c.id == id).unwrap();
+        c.driver = Driver::Player;
+        s.player.car = Some(id);
+        assert!(s.job_start(JobKind::Lift, 3, None));
+        run(&mut s, &mut scene, &mut r, 9.0);
+        assert!(s.rider_view().is_some_and(|v| v.state == RiderState::Seated), "{:?}", s.rider_view());
+        s.job_cancel();
+        // scrap and hay put a load on the roof
+        for kind in [JobKind::Scrap, JobKind::Hay] {
+            if s.job_start(kind, 1, None) {
+                if let Some(j) = s.jobs.active.as_mut() {
+                    j.load = vec![PropKind::Fridge, PropKind::Washer, PropKind::Cooker, PropKind::Bale];
+                    j.car = Some(id);
+                    j.carrying = true;
+                }
+                run(&mut s, &mut scene, &mut r, 0.3);
+                s.job_cancel();
+                run(&mut s, &mut scene, &mut r, 0.1);
+            }
+        }
+    }
+}

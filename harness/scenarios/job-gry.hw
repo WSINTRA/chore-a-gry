@@ -1,0 +1,32 @@
+# Someone's chored the gry: the cob is gone from the green; find him (trap and all) in a search area and drive him home
+job board camp
+wait 0.5
+job start gry 1
+until job == gry 4
+hud off
+photo -49.0 1.5 -47.6 -52.5 1.0 -51.5
+wait 0.6
+shot empty-tether
+photo off
+hud on
+shot search-area
+job goto
+wait 1.0
+shot found-him
+tap f
+until job_in_car == true 5
+expect on_trap == true
+until job_stage == 1 3
+hold w 3
+shot driving-him-home
+release
+job goto
+until job_last == done:gry 8
+wait 0.8
+shot home
+hud off
+photo -49.0 1.5 -47.6 -52.5 1.0 -51.5
+wait 0.5
+shot back-on-his-tether
+expect cash > 20
+expect in_car == false

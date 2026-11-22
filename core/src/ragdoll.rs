@@ -1,0 +1,199 @@
+//! Verlet ragdoll: eight points (shoulders, hips, hands, feet) joined by distance constraints.
+//! Used when a character is knocked down or killed, so bodies tumble, slide off cars and settle
+//! against walls instead of playing a canned animation.
+use crate::meshgen::{v3, V3};
+use crate::world::{ground_y, Rng, World};
+
+pub const S_L: usize = 0;
+pub const S_R: usize = 1;
+pub const H_L: usize = 2;
+pub const H_R: usize = 3;
+pub const HAND_L: usize = 4;
+pub const HAND_R: usize = 5;
+pub const FOOT_L: usize = 6;
+pub const FOOT_R: usize = 7;
+
+/// Standing pose in model space (x = left, y = up, z = forward).
+const LOCAL: [[f32; 3]; 8] = [
+    [0.30, 1.45, 0.0],
+    [-0.30, 1.45, 0.0],
+    [0.13, 0.82, 0.0],
+    [-0.13, 0.82, 0.0],
+    [0.38, 0.80, 0.05],
+    [-0.38, 0.80, 0.05],
+    [0.13, 0.03, 0.0],
+    [-0.13, 0.03, 0.0],
+];
+const LINKS: [(usize, usize); 10] = [(0, 1), (2, 3), (0, 2), (1, 3), (0, 3), (1, 2), (0, 4), (1, 5), (2, 6), (3, 7)];
+/// Pairs that may not get closer than the given distance (keeps limbs from folding through the torso).
+const MINS: [(usize, usize, f32); 6] = [(6, 7, 0.22), (0, 6, 0.95), (1, 7, 0.95), (4, 2, 0.22), (5, 3, 0.22), (4, 5, 0.25)];
+const POINT_R: f32 = 0.1;
+
+/// What a ragdoll needs to know about a vehicle.
+#[derive(Clone, Copy)]
+pub struct CarSnap {
+    pub x: f32,
+    pub z: f32,
+    pub sh: f32,
+    pub ch: f32,
+    pub off: f32,
+    pub rad: f32,
+    pub vx: f32,
+    pub vz: f32,
+    pub top: f32,
+}
+
+pub struct Ragdoll {
+    pub p: [V3; 8],
+    prev: [V3; 8],
+    len: [f32; 10],
+    /// Minimum time left before the character may get back up.
+    pub t: f32,
+    /// How long the body has been lying still.
+    pub rest: f32,
+    pub frozen: bool,
+    ldt: f32,
+}
+
+impl Ragdoll {
+    pub fn new(x: f32, y: f32, z: f32, heading: f32, vel: V3, rng: &mut Rng) -> Self {
+        let (s, c) = (heading.sin(), heading.cos());
+        let mut p = [v3(0.0, 0.0, 0.0); 8];
+        for (i, l) in LOCAL.iter().enumerate() {
+            // model +x (left) maps to world (cos, 0, -sin); +z (forward) to (sin, 0, cos)
+            p[i] = v3(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c);
+        }
+        let mut len = [0.0; 10];
+        for (k, (a, b)) in LINKS.iter().enumerate() {
+            len[k] = (p[*a] - p[*b]).norm();
+        }
+        let dt = 1.0 / 60.0;
+        let mut prev = p;
+        let sp = vel.norm();
+        for i in 0..8 {
+            // upper body leads, feet drag: gives a tumble instead of a rigid slide
+            let k = match i {
+                S_L | S_R => 1.25,
+                HAND_L | HAND_R => 1.4,
+                H_L | H_R => 1.0,
+                _ => 0.65,
+            };
+            let jitter = v3(rng.range(-1.0, 1.0), rng.range(-0.3, 1.0), rng.range(-1.0, 1.0)) * (0.9 + sp * 0.12);
+            prev[i] = p[i] - (vel * k + jitter) * dt;
+        }
+        Self { p, prev, len, t: 0.0, rest: 0.0, frozen: false, ldt: dt }
+    }
+
+    pub fn hips(&self) -> V3 {
+        (self.p[H_L] + self.p[H_R]) * 0.5
+    }
+
+    pub fn chest(&self) -> V3 {
+        (self.p[S_L] + self.p[S_R]) * 0.5
+    }
+
+    /// Facing direction recovered from the torso, used when the character stands back up.
+    pub fn heading(&self) -> f32 {
+        let up = self.chest() - self.hips();
+        let left = self.p[S_L] - self.p[S_R];
+        let mut f = left.cross(&up);
+        if f.x.hypot(f.z) < 0.05 {
+            // lying flat: face where the head points
+            f = up;
+        }
+        f.x.atan2(f.z)
+    }
+
+    pub fn impulse(&mut self, v: V3) {
+        for i in 0..8 {
+            self.prev[i] -= v * self.ldt;
+        }
+        self.rest = 0.0;
+        self.frozen = false;
+    }
+
+    pub fn step(&mut self, world: &World, cars: &[CarSnap], dt: f32) {
+        let ratio = (dt / self.ldt).clamp(0.4, 2.5);
+        self.ldt = dt;
+        let g = v3(0.0, -19.0, 0.0) * dt * dt;
+        for i in 0..8 {
+            let v = (self.p[i] - self.prev[i]) * ratio * 0.992;
+            self.prev[i] = self.p[i];
+            self.p[i] += v + g;
+        }
+        for _ in 0..6 {
+            for (k, (a, b)) in LINKS.iter().enumerate() {
+                let d = self.p[*b] - self.p[*a];
+                let l = d.norm().max(1e-5);
+                let c = d * ((l - self.len[k]) / l * 0.5);
+                self.p[*a] += c;
+                self.p[*b] -= c;
+            }
+            for (a, b, m) in MINS.iter() {
+                let d = self.p[*b] - self.p[*a];
+                let l = d.norm().max(1e-5);
+                if l < *m {
+                    let c = d * ((l - *m) / l * 0.5);
+                    self.p[*a] += c;
+                    self.p[*b] -= c;
+                }
+            }
+            for i in 0..8 {
+                let gy = ground_y(self.p[i].x, self.p[i].z) + POINT_R;
+                if self.p[i].y < gy {
+                    self.p[i].y = gy;
+                }
+            }
+        }
+        let mut energy = 0.0;
+        for i in 0..8 {
+            let gy = ground_y(self.p[i].x, self.p[i].z) + POINT_R;
+            if self.p[i].y <= gy + 0.002 {
+                // ground friction and a little bounce loss
+                self.prev[i].x = self.p[i].x - (self.p[i].x - self.prev[i].x) * 0.82;
+                self.prev[i].z = self.p[i].z - (self.p[i].z - self.prev[i].z) * 0.82;
+                if self.prev[i].y > self.p[i].y {
+                    self.prev[i].y = self.p[i].y + (self.prev[i].y - self.p[i].y) * 0.25;
+                }
+            }
+            // walls, trees, lamp posts
+            let (mut x, mut z) = (self.p[i].x, self.p[i].z);
+            if world.collide_circle(&mut x, &mut z, POINT_R + 0.04).is_some() {
+                self.prev[i].x = x - (self.p[i].x - self.prev[i].x) * -0.2;
+                self.prev[i].z = z - (self.p[i].z - self.prev[i].z) * -0.2;
+                self.p[i].x = x;
+                self.p[i].z = z;
+            }
+            // vehicles shove the body along
+            for c in cars {
+                if self.p[i].y > c.top || (c.x - self.p[i].x).abs() > 5.0 || (c.z - self.p[i].z).abs() > 5.0 {
+                    continue;
+                }
+                for s in [1.0f32, 0.0, -1.0] {
+                    let (qx, qz) = (c.x + c.sh * c.off * s, c.z + c.ch * c.off * s);
+                    let (dx, dz) = (self.p[i].x - qx, self.p[i].z - qz);
+                    let d = dx.hypot(dz);
+                    let r = c.rad + POINT_R;
+                    if d < r && d > 1e-4 {
+                        self.p[i].x = qx + dx / d * r;
+                        self.p[i].z = qz + dz / d * r;
+                        let vn = c.vx * dx / d + c.vz * dz / d;
+                        if vn > 0.0 {
+                            self.prev[i].x = self.p[i].x - c.vx * dt * 1.02;
+                            self.prev[i].z = self.p[i].z - c.vz * dt * 1.02;
+                            if vn > 4.0 {
+                                self.prev[i].y = self.p[i].y - (1.5 + vn * 0.1) * dt;
+                            }
+                        }
+                    }
+                }
+            }
+            energy += (self.p[i] - self.prev[i]).norm();
+        }
+        if energy / dt.max(1e-4) < 2.4 {
+            self.rest += dt;
+        } else {
+            self.rest = 0.0;
+        }
+    }
+}

@@ -1,0 +1,142 @@
+{
+ "parts": [
+  "body",
+  "body_paint",
+  "door_fl",
+  "door_fl_paint",
+  "door_fr",
+  "door_fr_paint",
+  "rack",
+  "wheel_fl",
+  "wheel_fr",
+  "wheel_rl",
+  "wheel_rr"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "body_paint": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "door_fl": [
+   1.08,
+   0.6,
+   -0.9678
+  ],
+  "door_fl_paint": [
+   1.08,
+   0.6,
+   -0.9678
+  ],
+  "door_fr": [
+   1.08,
+   0.6,
+   0.9678
+  ],
+  "door_fr_paint": [
+   1.08,
+   0.6,
+   0.9678
+  ],
+  "rack": [
+   0.0,
+   1.96,
+   -0.0
+  ],
+  "wheel_fl": [
+   1.5,
+   0.33,
+   -0.865
+  ],
+  "wheel_fr": [
+   1.5,
+   0.33,
+   0.865
+  ],
+  "wheel_rl": [
+   -1.45,
+   0.33,
+   -0.865
+  ],
+  "wheel_rr": [
+   -1.45,
+   0.33,
+   0.865
+  ]
+ },
+ "tris": {
+  "body": 9330,
+  "body_paint": 4880,
+  "door_fl": 1236,
+  "door_fl_paint": 194,
+  "door_fr": 1236,
+  "door_fr_paint": 194,
+  "rack": 444,
+  "wheel_fl": 464,
+  "wheel_fr": 464,
+  "wheel_rl": 464,
+  "wheel_rr": 464
+ },
+ "total_tris": 19370,
+ "atlas": 1024,
+ "marks": {
+  "headlamps": [
+   [
+    2.299,
+    0.785,
+    -0.62
+   ],
+   [
+    2.299,
+    0.785,
+    0.62
+   ]
+  ],
+  "taillamps": [
+   [
+    -2.36,
+    0.8,
+    -0.842
+   ],
+   [
+    -2.36,
+    0.8,
+    0.842
+   ]
+  ],
+  "exhaust": [
+   [
+    -2.48,
+    0.35,
+    0.49
+   ]
+  ],
+  "driver_seat": [
+   [
+    0.62,
+    1.0,
+    0.36
+   ]
+  ]
+ },
+ "kind": "van",
+ "wheel_radius": 0.33,
+ "tyre_width": 0.185,
+ "half_track": 0.865,
+ "axle_front": 1.5,
+ "axle_rear": -1.45,
+ "door_open_deg": 62,
+ "tinted": true,
+ "size": {
+  "length": 4.818,
+  "width": 2.041,
+  "height": 1.96,
+  "front": 2.409,
+  "rear": -2.409
+ }
+}

@@ -1,0 +1,20 @@
+# Chippy run on foot: three suppers to three doors against the clock, paid on each door
+job start chippy 1
+until job == chippy 4
+expect job_left == 3
+look 3.9 0.3
+wait 0.6
+shot start-hud
+job goto
+until job_items == 1 5
+shot first-door
+expect cash > 8
+job goto
+until job_items == 2 5
+job goto
+until job_last == done:chippy 5
+shot paid
+expect rep == 4
+expect jobs_done == 1
+expect cash > 35
+expect fps > 20

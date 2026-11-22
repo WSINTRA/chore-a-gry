@@ -1,0 +1,11 @@
+# Roads whose class is chosen rather than taken from what stands beside them:
+#   class  ns|ew  line  from  to  name
+# "ns -8 -18 20" is the north-south road on line i = -8 (x = -240 + 80 i) from cross road j = -18 to j = 20;
+# "ew -4 -32 5" is the east-west road on line j = -4 (z = -240 + 80 j) from i = -32 to i = 5.
+# Classes: main street estate terrace lane. See core/MAP.md.
+main    ns  -8  -18  20  Langrigg Road
+main    ew  -4  -32  -8  Moor Road
+main    ew  -4   -8  -1  High Street
+main    ew  -4   -1   5  Staithe Bank
+main    ns   4  -18  20  Coast Road
+street  ns   2    0   7  Garth Road

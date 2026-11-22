@@ -1,0 +1,249 @@
+# Play-test harness
+
+Drives the real WebAssembly builds in headless Chromium (either client: the Fyrox/WebGL2 one, which
+is the default, or the Bevy/WebGPU one with `--client webgpu`): scripted keys and mouse, camera control,
+slow motion, screenshots, a contact sheet per run, and a JSON snapshot of the simulation to assert on.
+It exists so that changes can be judged by looking at the game, not by reading the code.
+
+    cd harness
+    npm install                      # once (Playwright)
+    node hw.mjs build                # cargo test (core) + wasm-pack build of the WebGL client (--no-test to skip the tests)
+    node hw.mjs build --client webgpu   # ... of the WebGPU client (about 4 minutes); --client all for both
+    node hw.mjs list                 # scenarios
+    node hw.mjs run player walkcycle # run scenarios -> out/<name>/
+    node hw.mjs do "tp -40 -30 0; orbit 0 2 1.6 1.5; shot face" --name face
+    node hw.mjs run smoke --client webgpu   # the same scenario on the WebGPU client -> out/webgpu/smoke/
+    node hw.mjs serve 4173           # play by hand at http://127.0.0.1:4173  (add ?client=webgpu)
+
+`run`/`do` start their own web server on a free port, so nothing else needs to be running. Exit code
+is 1 if an `expect`/`until` fails, a step fails, or the page logs an error.
+
+## Two clients, one set of scenarios
+
+Both clients run the same `chore_core::app::App` (simulation, animation, commands, snapshot), so every
+scenario, step, command and snapshot field works on either. `--client webgl` (default) runs the
+Fyrox build in `executor-wasm/pkg/` and writes to `out/<scenario>/`; `--client webgpu` runs the Bevy
+build in `executor-wasm/pkg-webgpu/` (the page is opened with `?client=webgpu`, Chromium gets
+`--enable-unsafe-webgpu --enable-features=WebGPU` on top of the Metal ANGLE flags) and writes to
+`out/webgpu/<scenario>/`, so the two can be laid side by side. `out/reference-webgl/` holds the WebGL
+shots taken before the WebGPU client existed. Each run prints the mean and lowest frame rate over
+its shots (also `fps` in `report.json`). `HW_CLIENT=webgpu` in the environment is the same as the flag.
+
+Two things exist only on the WebGPU client: `time <0-24>` changes the light (the WebGL client keeps
+its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
+Scenarios `haze` and `dusk` show them off.
+
+## Output (`out/<scenario>/`, or `out/webgpu/<scenario>/`)
+
+- `NN-label.png` - one file per `shot`
+- `contact.png`  - every shot of the run on one sheet; look at this first
+- `report.json`  - per-shot simulation snapshot, `state` records, check results, console errors
+
+## The loop
+
+1. Pick a task from `TASKS.md` (or write one: what is wrong, which shot shows it, how to tell it is fixed).
+2. Run the scenario named in the task and look at `contact.png`, then individual shots.
+3. Change the code (`core/src/*.rs` for what happens and how things move, `webgpu/src/*.rs` or
+   `game/src/backend.rs` for how a client draws it, `executor-wasm/main.js` for the page).
+4. `node hw.mjs build`, re-run the same scenario, compare the shots with what the task describes.
+5. Run `node hw.mjs run smoke` before finishing; it must pass.
+6. Update `TASKS.md`: mark the task done with one line on what changed, and add any new problems you saw.
+
+Do not run two builds in parallel, or a build during a scenario run you want frame rates from.
+
+## Scenario steps
+
+One step per line (or separated by `;` with `do`). `#` starts a comment; the first line of a
+scenario file is its description.
+
+| Step | Meaning |
+| --- | --- |
+| `wait <s>` | wait in real seconds |
+| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x` |
+| `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
+| `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
+| `fire <s>` / `click` | hold fire / one shot |
+| `mouse <dx> <dy> [s]` | move the mouse by pixels, spread over `s` seconds (turns the camera) |
+| `wheel <n>` | scroll the weapon wheel |
+| `release` | release every held key |
+| `reload` | reload the page in the same browser context: saved progress (localStorage) survives, everything else restarts |
+| `hud on\|off` | show or hide the HUD overlay in screenshots |
+| `map big\|small\|<px per m>` | the page's map: `big` is the whole-town map in the middle of the screen (the `M` key), `small` the round one, a number its scale (1.15 is the game's) |
+| `shot <label> [x y w h]` | screenshot, optionally clipped to a rectangle in pixels |
+| `burst <label> <count> <gap s> [x y w h]` | a series of shots, for looking at motion |
+| `state [label]` | record the snapshot in the report and print it |
+| `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains) |
+| `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s) |
+
+Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`):
+
+| Command | Meaning |
+| --- | --- |
+| `tp <x> <z> [heading]` | move the player (leaves any car, clears a ragdoll) |
+| `face <heading>` | turn the player. Heading 0 faces +z (south), 1.571 faces +x (east, the sea) |
+| `look <yaw> [pitch]` | aim the normal follow camera |
+| `orbit <deg> <dist> <cam height> <target height>` | camera on a circle round the player: 0 = facing them, 90 = their left side, 180 = behind. `orbit off` to stop |
+| `photo <x y z> <tx ty tz>` | fixed camera at a point looking at a point; each y is height above the ground there. `photo off` to stop |
+| `aerial <height> [back] [bearing]` | high camera over the player looking down at them: `height` m above the ground, `back` m behind (default 0.6 x height), looking along compass `bearing` (0 north, 90 east, the sea). Cells load round the player, so `tp` first. `aerial off` |
+| `place <name>` | stand on the pavement in front of a landmark of the plan, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
+| `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
+| `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). WebGPU client only: sun, sky, mist, exposure, lit windows and street lamps follow it; sunset is about 20.5 |
+| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1) |
+| `lineup` | park one of every vehicle and a row of characters (the ten townspeople, two bobbies, an armed officer) beside the player |
+| `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
+| `burn` | burn out the nearest vehicle that nobody is in (a wreck) |
+| `spawn hatch\|mini\|sedan\|sports\|jeep\|van\|police\|swat` | put a vehicle 5 m in front of the player |
+| `spawn trap [coat]` | a horse and trap 5 m in front of the player, standing square across him, heading to his left. Coat: 0 piebald, 1 bay, 2 skewbald, 3 grey. Stand within 4.4 m of its middle for F to work (`tp` closer after spawning) |
+| `mount` | sit the player on the nearest vehicle at once (no getting-in sequence) |
+| `traffic trap [n]` | put `n` NPC horse-and-traps on lanes near the player |
+| `watch trap [deg dist height]` | camera circles the nearest NPC trap: 0 = ahead of it, 90 = its left side, 180 = behind. `watch off` to stop |
+| `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
+| `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the map outwards, so the place need not be loaded yet |
+| `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
+| `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
+| `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
+| `heat <1-5>` | raise the police heat level |
+| `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
+| `hp <n>`, `cash <n>`, `weapon <0-3>` | set player values |
+| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry`. The seed picks the destinations |
+| `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
+| `job cancel` | drop the current job |
+| `job board [camp]` | stand at the nearest work board (or the wagon's) |
+| `job timer <s>` | set the current job's clock |
+| `rep <n>` | set the player's name (reputation points) |
+| `own van\|jeep\|springs\|tune` | give a vehicle or an upgrade |
+| `progress save\|reset` | write progress to localStorage now / wipe it |
+| `cartp <x> <z> [heading]` | move the vehicle the player is in (and stop it) |
+| `carhp <n>` | set the health of the vehicle the player is in |
+
+## Snapshot fields
+
+`t fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
+humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place` (`nodes` =
+scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
+landmark the player is at, `""` if none) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
+
+Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
+(`owned` is a bit mask: 1 hot hatch, 2 van, 4 4x4; `upgrades`: 1 springs, 2 tune), `at_board` and
+`offers` (the list at the board the player stands at, e.g. `hay,scrap,moor*`; `*` = locked),
+`job_last` (`done:scrap`, `failed:lift`, `cancelled:hay`) and `job_last_pay`. While a job is on:
+`job` (its kind, `""` when none), `job_stage` / `job_stages`, `job_text`, `job_tx job_tz job_dist`
+(nearest target still to do), `job_left` (targets left in the stage), `job_timer` (-1 = no clock),
+`job_cond` (load / patience / stock / bodywork, -1 = none), `job_items`, `job_blocked` (police about:
+cannot hand over), `job_lent` (van on hire), `job_in_car` (sat in the job's vehicle), `job_place`.
+
+Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
+and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
+horse has left for cantering), `bolting`, `car_broken` (the trap has shed a wheel), `boarding`
+(`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
+cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
+= none), `horses`, `horses_loose`, `horse_dist`, and for the nearest coursing field `course`
+(`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
+last course, metres), `hare_out`, `dog_kmh`.
+
+Getting into a vehicle takes about a second now (up to two when the player has to go round to the
+driver's door), and `in_car` only turns true once he is in the seat; `until in_car == true 4` still
+holds. Under `speed 0.2` allow five times as long.
+
+`cargo test -p chore_core --release jobs_overview -- --ignored --nocapture` prints the boards near home
+and what each kind of job from the wagon looks like (targets, distance, clock, pay). `tp` now also
+takes the player out of a vehicle properly; use `cartp` to move the vehicle with them.
+
+## Blender asset pipeline
+
+Detailed models are built in Blender by scripts in `assets/` and shipped as a mesh file plus a baked
+texture; the game never needs Blender at run time.
+
+    node harness/blender.mjs serve            # headless Blender with the bridge on port 9877
+    node harness/blender.mjs run assets/vardo.py --port 9877
+    node harness/blender.mjs status           # the Blender the user has open (port 9876)
+    node harness/blender.mjs exec "import bpy; result = {'objects': len(bpy.data.objects)}"
+
+`blender.mjs` talks to the Blender Lab "MCP" add-on's socket bridge. Use the headless one (9877) for
+builds and bakes; the user's own Blender (9876) only when they should see the result.
+
+- `assets/hwm.py` - the kit: bmesh primitives (box, lathe, sweep, tube, grid, skin), materials with
+  grain and wear, and `finish()`, which unwraps everything into one atlas, bakes colour and ambient
+  occlusion, exports `game/assets/<name>.{hwm,png}` and renders previews to `assets/out/`.
+- `assets/vardo.py` - the wagon and hearth (one static part). `assets/horse.py` - the cob, as 14
+  rigid parts with pivots, animated in `beasts.rs` (`animate_horse`); it bakes the piebald coat and
+  three more on the same unwrap (`finish(variants=...)` -> `horse_{bay,skewbald,grey}.png`).
+  `assets/cart.py` - the trap (body and two wheels). `assets/hound.py`, `assets/hare.py` - the
+  running dog and the hare. `assets/trees.py` - trees.
+- `assets/cars.py` (`assets/CARS.md`) - the eight vehicles: body, paint, four wheels, two front
+  doors, roof-light lenses, the van's rack. `assets/people.py`, `assets/props.py`
+  (`assets/PEOPLE.md`) - the townspeople and police on the player's parts and pivots, and the
+  street and job props. The game takes its part lists from the `.hwm` files and the seat, lamp and
+  wheel numbers from `car_<kind>.json`, so a re-export with the same part names needs no code change.
+- `assets/player.py` - the player, as 11 rigid parts on the game's skeleton (pivots must agree with
+  `models.rs` HIP_Y, KNEE, SHOULDER_*, ELBOW, HAND). `quick=1 only=head views=head_front` renders
+  unbaked previews in seconds (`assets/out/player_q_sheet.png`); a full bake takes about 4 minutes.
+- Loop: edit the script, run it, **look at `assets/out/<name>_*.png`**, repeat; only then rebuild the
+  game and check it in a scenario (`home` shows the wagon and horse).
+- Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list that becomes `MODEL_FILES`,
+  `*_models()`, `shipped_png`, `car_info`, `split_glass`), a texture id in `core/src/tex.rs`
+  (`T_VARDO`, `T_HORSE` and the other coats, `T_CART`, `T_HOUND`, `T_HARE`, `T_TREES`, `T_PLAYER`,
+  and the ranges `T_CARS`, `T_PEOPLE`, `T_PROPS`), placement in `town.rs` (`Gen::model0` for fixed
+  scenery), moving parts in `render.rs`. The WebGL client compiles the files in (core features
+  `embed-models` and `embed-textures`, `meshgen::embedded_png`); the WebGPU client downloads
+  `assets/<name>.hwm`, `.png` and the cars' `.json` at start-up (`webgpu/src/lib.rs`, `load_step`),
+  so a new file must be in the `shipped!` list to be fetched.
+- How a client shades them is the material id on each surface (`gfx::Mat`): `Tex` (the atlas),
+  `Tint` (atlas times a colour: car paint, bins), `Glass` (see-through on WebGPU, the painted pane
+  on WebGL), `Burnt` (wrecks), `CarLamp` (head and tail lamps after dark), `Beam` (the light column
+  over a job marker; WebGPU only).
+
+## Coordinates
+
+The land has height: use `ground_y(x, z)` in code; `tp` and `photo` already follow the ground.
+`cargo test -p chore_core --release map_overview -- --ignored --nocapture` prints the map, every
+landmark with its coordinates, and the named roads. `core/MAP.md` describes the plan files.
+
+Roads are a grid every 80 m at x, z = -240 + 80n. Block centres are at -200 + 80n. The sea is east
+(x > 262). The designed heartland is x -2800..240, z -1680..1360; beyond it the land is procedural.
+The player starts at (-70.4, 14.5) on Garth Road beside a parked hot hatch at (-73.2, 16). The Green,
+with the wagon and horse, is the block centred (-40, -40). Horses: the player's cob (-52.5, -51.5)
+and a neighbour's skewbald mare (-21, -60) on The Green, a tethered cob on Back Green (-26, -136),
+loose cobs on Cob Close (-120, 440) and Lonnen Field (-1480, -440), five tethered at the Fair
+Field (-280, 440); coursing on Hare Ings (-1000, 200) (`goto loose`, `goto course`).
+
+| Place | x, z | | Place | x, z |
+| --- | --- | --- | --- | --- |
+| Skelby Market Place | -600, -600 | | Hartwell's Yard (scrap) | -280, -1000 |
+| Skelby Post Office | -520, -600 | | Skelby Power Station | -40, -1080 |
+| St Hilda's Church | -440, -680 | | Beckfoot Gas Works | -520, -1160 |
+| Skelby Bus Station | -680, -520 | | Beck Lane Ground (football) | -760, -1000 |
+| The Wagon and Horses | -600, -520 | | Skel Beck | z = -920, x -2640..80 |
+| High Street | z = -560, x -880..-320 | | Skelby Viaduct | x = -1320, z -1120..-720 |
+| Staithe Bank terraces | -120, -600 | | Raven Howe Mast (Skelby Moor) | -1880, -1320 |
+| Staithe Fisheries (chippy) | -40, -440 | | Howe Top (trig point) | -1560, -1240 |
+| Coronation Amusements | 120, -520 | | Blea Rigg Mine (engine house) | -1640, 840 |
+| Skelby Pier | 196..300, -520 | | Langrigg School and field | -1000, -120 and -40 |
+| Whinney Garth Shops | -200, 40 | | The Heights (tower blocks) | -960, -640 |
+| Pigeon Bank Allotments | -120, 360 | | Howe Bank Estate and Parade | -760, -1240 |
+| Howe Hill Cemetery | -440, 360 | | Fair Field (horse fair) | -280, 440 |
+| The Drovers Arms | -600, -120 | | farms | Nab (-120, 600), Ings (-680, 680), Low Carr (-1640, -520) ... |
+
+In a plain `tp x z heading` shot the follow camera may not end up looking along the heading;
+`orbit 180 ...` after it always does.
+
+## Where things live
+
+Shared by both clients (`core/src/`):
+
+- `models.rs` - the joints every character shares, the four weapon shapes (`weapon_geo`), the windbreak
+- `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `pose_human`: walk/aim/sit animation, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
+- `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
+- `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
+- `plan.rs` + `core/map/*.txt` (`core/MAP.md`) - the designed heartland: land use, heights, named areas, landmarks, road classes
+- `town.rs` - buildings, gardens, street furniture, road classes and markings per cell; `town/places.rs` - the landmarks (church, market, scrapyard, viaduct, pier ...); `town/far.rs` - each cell's low-detail stand-in for the distant map
+- `tex.rs` - procedural textures and facade atlases
+- `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`
+- `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
+- `app.rs` - the frame loop, harness commands, snapshot, HUD and audio feeds; `js.rs` - the `window.hw` bridge
+
+Per client:
+
+- `game/src/lib.rs`, `backend.rs` - Fyrox plugin: camera, the one sun, materials, scene mirror
+- `webgpu/src/lib.rs` (boot, loading, frame), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, time of day, post-processing), `assets.rs`
+- `executor-wasm/main.js` - HUD, audio, input, choosing the client, the `window.hwTest` hooks this harness calls

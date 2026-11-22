@@ -1,0 +1,16 @@
+# Chore it back: find a neighbour's dumped motor in a search area, drive it home without a mark on it
+rep 60
+job start fetch 2
+until job == fetch 4
+wait 0.5
+shot search-area
+job goto
+wait 1.0
+shot found-it
+tap f
+until job_in_car == true 5
+until job_stage == 1 3
+job goto
+until job_last == done:fetch 6
+shot returned
+expect cash > 60

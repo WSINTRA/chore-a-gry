@@ -1,0 +1,16 @@
+# Giving a lift in your own motor: the passenger gets in, a knock costs patience, a smooth arrival pays
+tp -71.6 16 0
+tap f
+until in_car == true 4
+job start lift 2
+until job_stage == 1 5
+expect job_cond == 100
+shot passenger-in
+carhp 85
+until job_cond < 80 3
+shot after-a-knock
+job goto
+until job_last == done:lift 5
+shot dropped-off
+expect cash > 20
+expect rep == 5

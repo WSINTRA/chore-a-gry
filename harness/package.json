@@ -1,0 +1,13 @@
+{
+  "name": "skelby-harness",
+  "private": true,
+  "type": "module",
+  "description": "Headless play-test harness: scripted input, camera control, screenshots and state checks.",
+  "scripts": {
+    "build": "node hw.mjs build",
+    "smoke": "node hw.mjs run smoke"
+  },
+  "dependencies": {
+    "playwright": "^1.48.0"
+  }
+}

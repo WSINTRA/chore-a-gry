@@ -1,0 +1,34 @@
+# WebGPU look: the low morning sun through ground mist, over the moor, the fields, the town and the sea (the WebGL client ignores `time`)
+hud off
+tp -1880 -1280 1.2
+wait 4
+look 1.2 0.05
+wait 1
+shot moor-into-the-sun
+orbit 250 40 14 6
+wait 1
+shot moor-overview-sunward
+orbit off
+tp -1600 -160 3.14
+wait 3
+shot country-lane
+tp -70 14 2.4
+wait 3
+shot semis-morning
+orbit 250 30 18 3
+wait 1
+shot estate-against-the-sun
+orbit off
+tp 185 -120 1.571
+wait 3
+look 1.2 0.02
+wait 1
+shot sea-sunrise
+time 13
+tp -1880 -1280 1.2
+wait 4
+shot moor-midday
+tp -70 14 2.4
+wait 3
+shot semis-midday
+expect fps > 20

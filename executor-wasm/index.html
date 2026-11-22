@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chore-A-Gry</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" defer src="main.js"></script>
+  </head>
+  <body>
+    <noscript>This game needs WebAssembly and JavaScript.</noscript>
+    <div id="hud">
+      <div id="vig"></div>
+      <div id="tr">
+        <div id="heat"><i></i><i></i><i></i><i></i><i></i></div>
+        <div id="cash">$0</div>
+        <div id="weapon"></div>
+        <div id="rep"><span></span><div class="bar"><div></div></div></div>
+      </div>
+      <div id="job">
+        <h3></h3>
+        <p><span id="jobtext"></span> <b id="jobsub"></b></p>
+        <div id="jobrow"><span id="jobtimer"></span><span id="jobcond"><i></i><div class="bar"><div></div></div></span><span id="jobload"></span><span id="jobdist"></span></div>
+        <div class="bar" id="jobdwell"><div></div></div>
+      </div>
+      <div id="work"><h3></h3><div id="worknote"></div><ol></ol><div id="workhint"></div></div>
+      <div id="banner"><h2></h2><p></p></div>
+      <div id="mark"><i></i><span></span></div>
+      <div id="bl">
+        <canvas id="map" width="360" height="360"></canvas>
+        <div id="district"></div>
+        <div class="bar" id="hp"><div></div></div>
+        <div class="bar" id="ar"><div></div></div>
+      </div>
+      <div id="br"><div id="spd">0<small>km/h</small></div><div class="bar" id="carhp"><div></div></div></div>
+      <div id="cross"></div>
+      <div id="prompt"></div>
+      <div id="toast"></div>
+      <div id="big"><h1></h1><p></p></div>
+    </div>
+    <div id="menu">
+      <h1>CHORE-A-GRY</h1>
+      <h2>SKELBY, NORTH EAST ENGLAND, SOMETIME IN THE LATE 90s</h2>
+      <div id="go">LOADING…</div>
+      <div id="keys">
+        <b>W A S D</b><span>Move / drive</span>
+        <b>Mouse</b><span>Look &amp; aim &nbsp;·&nbsp; left click to fire</span>
+        <b>Shift / Space</b><span>Sprint / jump &nbsp;·&nbsp; Space is the handbrake in a car</span>
+        <b>F</b><span>Get in or out of any vehicle, or up on a horse and trap &nbsp;·&nbsp; F again to think better of it</span>
+        <b>On the trap</b><span>W trots &nbsp;·&nbsp; Shift canters while his wind lasts &nbsp;·&nbsp; Space holds him to a walk or pulls up</span>
+        <b>1 – 4 / Wheel</b><span>Pistol, SMG, shotgun, launcher</span>
+        <b>1 – 4 at a board</b><span>Take work &nbsp;·&nbsp; boards are the blue squares on the map, the wagon is gold</span>
+        <b>M</b><span>The map of Skelby, on and off</span>
+        <b>X twice</b><span>Jack the current job in</span>
+        <b>Esc</b><span>Pause</span>
+      </div>
+      <div id="reset">Reset saved progress</div>
+    </div>
+  </body>
+</html>

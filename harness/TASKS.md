@@ -1,0 +1,498 @@
+# Backlog
+
+Each task: what is wrong, the evidence (scenario and shot), and how to tell it is fixed. Run the
+scenario before and after. Keep the list ordered by how much the fix improves what the player sees.
+Mark finished tasks `[x]` with one line on what changed; add new findings at the bottom of a section.
+
+## WebGPU (the Bevy client, `webgpu/`; run everything here with `--client webgpu`)
+
+The game now has an engine-free core (`core/`) and two clients. Both run the same simulation and
+the same animation code; a client only decides how the core's scene description is lit and shaded.
+Compare `out/reference-webgl/<scenario>/` (Fyrox, before the split) with `out/webgpu/<scenario>/`.
+
+Done:
+
+- [x] **G1 Engine-free core.** `chore_core`: sim, jobs, animals, ragdoll, world, town, tex, mesh
+  data, the scene description (`gfx.rs`), all posing and animation (`render.rs`, `beasts.rs`), the
+  frame loop, harness commands and snapshot (`app.rs`). The Fyrox client is `backend.rs` + a plugin.
+- [x] **G2 WebGPU client at parity for everything the scenarios show.** Town cells with normal and
+  emission maps, atlases, palette geometry, alpha-cut foliage and railings; far terrain, sea, sand;
+  cars, police lights, wrecks; trap, horse, driver, reins, wheels; people, player, ragdolls, getting
+  in and out; horses, hound, hare; props, pickups, markers, rockets, tracers, particles, helicopter;
+  camera. `smoke districts terrain home player walkcycle ragdoll vehicles trap enter-car coursing
+  job-scrap job-gry` and every other scenario (27 of 27) pass on it at a mean of 53-62 fps per
+  scenario (WebGL: 49-56, also 27 of 27). Not looked at on this client: the helicopter.
+- [x] **G3 The look.** Physical atmosphere and sun, sky-lit shadows, ground mist (which is also
+  what hides the edge of the loaded map: T1 is fixed on this client), 4 shadow cascades (first
+  14 m), ACES tone mapping, bloom, TAA, SSAO, time of day (`time <0-24>`) with exposure, moon,
+  windows and street lamps following it. Scenarios `haze` and `dusk`.
+- [x] **G4 One page, two clients; assets over HTTP.** `?client=webgpu`; models and atlases are
+  downloaded behind "LOADING… n%" on the title screen. The wasm is 27.7 MB (6.8 MB gzipped), plus
+  52 MB of assets that the browser caches (24 MB before the cars, people and props, which are
+  28 MB: 8 cars 15.7, 13 people 8.2, 16 props 4.2). The WebGL build compiles the same files in and
+  went from 46.3 MB (28 MB gzipped) to 75.0 MB (51.5 MB gzipped).
+- [ ] **G4c The WebGL wasm is 75 MB.** Every model and atlas is `include_bytes!` in it (core
+  features `embed-models`, `embed-textures`). Fixed when: that client fetches `assets/*` too (the
+  page can fetch them and hand the bytes over before `boot`, through the same
+  `meshgen::provide_model` the WebGPU client uses, plus a `provide_png`), which takes its wasm
+  back to about 22 MB; or, short of that, when the atlases are halved for it (cars 512, player
+  1024: about 12 MB less).
+
+- [x] **G4b Cars, people and props are Blender models on this client** with materials of their
+  own (`mats.rs` `Mats::get`): tinted paint (polished), see-through tinted glass (alpha blend),
+  burnt wrecks, lamps that come up with the dark, the beacon's light column. Models, atlases and
+  the cars' `.json` are downloaded behind the same progress bar: 44 `.hwm`, 47 `.png`, 8 `.json`.
+  Frame rate with thirty-odd detailed cars about is what it was (see V2 for the far form). The
+  other Blender agent's `<asset>_n.png` / `_r.png` maps are in `game/assets/` but nothing loads
+  them yet (G10).
+
+Not at parity, or not right yet (each is small):
+
+- [ ] **G5 Street lamps glow but do not light the street.** `dusk` (`semis-2230`,
+  `home-overview-night`): the lamp heads and windows are emissive only, so the road under a lamp
+  is as dark as anywhere. Fixed when: lamps near the camera cast pools of light (point or spot
+  lights for the nearest dozen, from the lamp positions `town.rs` already knows) and headlights
+  light the road ahead of cars.
+- [ ] **G6 Night is only moonlight and a flat fill.** `dusk` (`semis-2230`): readable but flat, and
+  there are no stars. Goes with G5.
+- [ ] **G7 The goalposts differ.** `player` (`left`, `back`): white on WebGPU, red-tinted on WebGL.
+  White is what `town.rs` asks for; the WebGL tint looks like the Fyrox roughness quirk noted in
+  `backend.rs`. Decide which is wanted.
+- [ ] **G8 Glare on the road looking into a low sun.** `trap` (`standing-front`, `trot-front3q*`),
+  `dusk` (`semis-1900`): rough tarmac still mirrors the sun at a grazing angle. It is physically
+  what happens, but a notch too strong. Fixed when: per-texture roughness maps (G10) or a lower
+  specular on ground textures tame it without flattening wet-looking roads.
+- [ ] **G9 Particles are still the tumbling diamonds** of the WebGL client (`effects` ad hoc run:
+  `weapon 3; fire`). Fixed when: fire, smoke, sparks and water are soft camera-facing sprites with
+  additive or alpha blending (TAA needs them drawn after it, or with motion vectors).
+- [ ] **G9b The WebGL client ignores `time`.** By design (it is the fallback), but `dusk`/`haze`
+  shots on it all show the same morning.
+
+Next rendering tasks, in priority order:
+
+1. **G10 Normal and roughness maps on the Blender assets.** `assets/hwm.py` bakes colour and AO
+   only; the wagon, horse, player and trap are lit with one roughness and no surface detail
+   (`home`, `player`). Bake a tangent-space normal map and a roughness/metal map per asset
+   (`<name>_n.png`, `<name>_orm.png`), add tangents to HWM, and load them in `webgpu/src/mats.rs`
+   (`make_shipped`). Brass, paintwork, leather and coat should then read differently.
+2. **G11 Skinned characters.** People and animals are rigid parts on pivots (`render.rs`,
+   `beasts.rs`), which shows at shoulders, hips and the horse's neck. Export a skeleton and skin
+   weights from Blender, keep driving the same joints from `pose_human` / `animate_horse` (they
+   already produce per-bone rotations), and skin on the GPU. The scene description needs a
+   "skinned mesh with joint nodes" surface; the Fyrox client can keep the rigid parts.
+3. **G12 Compressed, streamed assets.** Atlases are PNG decoded in wasm and held as RGBA8 (the
+   player alone is 22 MB of GPU memory with mips). Ship KTX2 (BC7/ASTC via Basis), load mips
+   progressively and by distance through Bevy's asset server; nothing in `load_step` assumes PNG
+   beyond `make_shipped`. Procedural textures could be generated in a worker.
+4. **G13 Building geometry.** T3 on this client: recessed windows and doors, sills, gutters, bays.
+   With SSAO and crisp shadows the flat fronts are now the weakest thing in `districts`.
+5. **G14 Vegetation.** Trees are low-poly cards with hard alpha edges (`terrain`: `country-lane`,
+   `fields-overview`); grass is a texture. Wants alpha-to-coverage or dithered foliage, wind,
+   translucent leaves (`diffuse_transmission`), and grass tufts near the camera.
+6. **G15 Level of detail.** Every cell is drawn at full detail out to 320 m and nothing beyond it
+   but bare terrain. Wants low-detail cell stand-ins out to the horizon (the mist then only has to
+   soften them), `VisibilityRange` on props and people, and shadow casters limited by distance.
+7. **G16 Water.** The sea is a flat glossy plane; it wants waves (see Bevy's `atmosphere` example,
+   which animates normals in a material extension) and foam at the shore.
+
+## Player character (the user's top priority)
+
+- [x] **P1 Arm swing and idle pose.** `pose_human` rewritten: arms swing against the same-side leg
+  with a relaxed elbow that folds as the arm comes forward, hang close to the torso, and the pistol
+  hangs barrel-down at the thigh at idle. Speed and aim are eased in the renderer so poses do not snap.
+- [x] **P2 Stride is too long.** Thigh swing is about 24 degrees at the player's walk and about 20
+  at a pedestrian stroll; sprinting (speed passed through, not just `moving`) has a longer stride,
+  forward lean, high knee and pumping bent arms. Body height comes from the lowest heel or toe, so
+  feet stay on the pavement and the body bobs. Cadence is `sim::gait_rate(speed)`.
+- [x] **P3 Aim pose.** Two-bone reach puts both hands on the pistol in front of the chest, pushed
+  out along the line of fire; elevation follows the camera pitch (`aim-side`, `aim-down`, `aim-up`:
+  the tracer leaves along the barrel). The body turns to the aim; the head is part of the torso mesh,
+  so it faces the same heading but does not tilt with the pitch (see P9).
+- [x] **P4 Body proportions and build.** Torso is a sculpted form (seat, belt line, belly, chest,
+  trapezius slope, thicker neck); the shoulder cap is part of the upper arm and sits inside the
+  shoulder line; fingertips reach mid-thigh; hip, knee and elbow joints are rounded so they stay
+  closed when bent. Still slimmer in the arm than "stocky" suggests (see P8).
+- [x] **P5 Head and face.** Head is one sculpted form with brow, sockets, cheekbones and chin; eyes
+  with iris and upper lid, brows, nose with bridge and tip, two lips, ears, short back and sides with
+  sideburns, gold hoop, and a flat cap with a full crown pulled down onto a short curved peak. It
+  reads as a face now but is not handsome work yet (see P8).
+- [x] **P6 Clothing detail.** Waistcoat is a separate shell with a V front, edge thickness, satin
+  back with strap, welt pockets, four buttons and a watch chain; shirt collar, sleeves rolled above
+  the elbow, belt and brass buckle; knotted neckerchief with two tails; boots have ankle, welt, sole,
+  heel, toe-cap seam and laces. Not done: trouser crease.
+- [x] **P7 Hands.** Open hand is a palm, curled fingers and a thumb (with a watch and ring on the
+  left); the gun hand is a closed fist round the grip, and the pistol has a slide, frame, trigger
+  guard, sight and grip, barrel in line with the forearm (down at idle, forward when aiming).
+- [x] **P8 Face and build polish.** Superseded by the Blender-built player (B3): sculpted head with
+  brow ridge, sockets, eyes with lids and lashes, nose with bridge, wings and nostrils, lips, strong
+  chin, ears; stubble, brows and short back and sides painted into the baked texture. Compare
+  `out/before-blender-player/player/` with `out/player/` (`head-front`, `head-3q`, `torso`).
+- [x] **P9 Head does not move on its own.** The player's head is its own node (pivot at the top of
+  the neck). It follows the follow-camera's yaw (about 50 degrees each way, given up when the
+  camera is right behind his face) and part of its pitch, settles on the sights when aiming, drifts
+  a little at idle and lolls in the ragdoll (`pose_human`, `Gait::look`). Pedestrians and police do
+  not have it yet.
+- [ ] **P10 Feet slide at the walk.** The player walks at 4.2 m/s (a gameplay number), which is a
+  jog; with a natural 24 degree stride the feet cover about half the ground travelled. `walkcycle`
+  at `speed 0.2` shows it. Fixed when: either the walk speed drops or the default gait at 4.2 m/s is
+  a jog. Footstep sounds (`step_t`) are also not tied to the new cadence.
+- [x] **P11 One gun model.** Four shapes built in code (`models.rs` `weapon_geo`): pistol, a stubby
+  SMG with a long magazine and wire stock, a long shotgun with wooden stock and pump, a fat launcher
+  tube. The aim pose follows the weapon (`pose_human`): pistol at arm's length in both hands, the
+  long guns into the shoulder with the left hand forward, the launcher on the shoulder. Bobbies
+  carry the pistol, armed police the SMG. `people` (`weapon-*`, `police-aiming`). Still wrong: they
+  are boxes and prisms, not models; the left hand only roughly meets the fore-end; the fist was
+  made for the pistol grip.
+
+## Other characters
+
+- [x] **C1 Pedestrians and police are the Blender people** (`assets/people.py`, `PEOPLE.md`):
+  ten townspeople (`look % 10` is the model, in the order the looks always had; the tens of the
+  look pick one of eight heights, 0.965-1.035; the two women are drawn at 0.93), two bobbies and
+  the armed officer, on the player's parts and pivots, so `pose_human`, the ragdoll, the trap
+  driver, the coursing men and getting in and out drive them unchanged. `vehicles` (`people*`),
+  `people` (`crowd-*`, `four-close`, `police-*`). Still wrong: ten models is few in a crowd (two
+  the same turn up side by side; a tint or a second texture per model would help); rigid joints
+  show as on the player; a ragdoll is always full size, so a woman grows 7% as she falls.
+- [ ] **C2 Ragdoll joints.** `ragdoll` (`fall*`): limbs are straight rods because the ragdoll has no
+  knees or elbows. Fixed when: knees and elbows bend during the fall and the pose on the ground
+  looks slumped, with the get-up not snapping.
+
+## Vehicles
+
+- [x] **V1 Starter car is boxed in.** (kerb ahead of the spawn kept clear; `smoke` passes. The world still holds ~260 cars.)
+  Original note: `smoke` fails `expect car_kmh > 15`: driving straight from the
+  spawn hits a parked van after about 27 m. Also the world holds about 260 cars at start, which is
+  far more than is ever visible. Fixed when: `smoke` passes and the car count is sane (under ~120)
+  without streets looking empty.
+- [x] **V2 Cars are the Blender models** (`assets/cars.py`, `CARS.md`; `render.rs` `car_surf`,
+  `build_car`): all eight kinds, paint tinted by the car's colour (`Mat::Tint`: one material per
+  kind and colour), real glass you can see the cabin and the driver through on WebGPU (the panes
+  are told from the rest of the mesh by their inner twin, `meshgen::split_glass`; WebGL keeps the
+  painted panes), roof lights that flash using the lens parts, head and tail lamps that glow from
+  dusk to dawn on anything being driven (`Mat::CarLamp`; WebGPU), burnt-out wrecks (blackened, no
+  glass or lamps, down on their tyres, a door hanging). Beyond 55 m a car is one node of three
+  coarsened meshes (`meshgen::coarse`, 11 cm cells: about a quarter of the triangles), within it
+  the full model. `vehicles` (every shot), `dusk`.
+  Still wrong: the far form swaps in with a visible change of wheel shape if you look for it, and
+  a jump of the camera that changes thirty cars at once costs a frame or two (`vehicles`
+  `far-form` showed 19 fps for that one shot on one run, 52 on the next); lamps are discs in front of the lenses and light
+  nothing (G5); no brake or reversing lights; wrecks keep whole tyres and the paint only darkens;
+  the driver sits low and 10% small because the figures are longer in the body than the cabins
+  (`driver-through-the-screen`); pedestrians and police still appear beside a car when they bail out.
+- [x] **V3 Wheels turn and steer.** Hub-pivot wheel parts roll with `Car::odo` and the front pair
+  steer with `Car::steer` (eased; 30 degrees at full lock); `show <door> <steer>` holds parked
+  cars' doors open and wheels on lock for looking (`vehicles` `*-open`, `driver-steering`), `driving`.
+
+## Town
+
+- [x] **T1 Draw distance pop-in.** Beyond the loaded cells every block now has a low-detail
+  stand-in out to 1.9 km (M3): what loads at 320 m replaces a box of the same size and colour
+  rather than appearing against the sky. `far` (`town-from-above-the-viaduct`,
+  `town-from-a-kilometre-nearer`, `town-on-arriving`).
+- [ ] **T2 Streets are too wide and bare.** Partly done: roads have classes (`world::Road`,
+  `core/MAP.md`): terraced streets are 10.4 m with wide flags and cars half on the pavement,
+  estate roads 12.8 m with grass verges and the odd young tree, lanes 7.2 m with no markings,
+  main roads keep 16 m with a hatched middle, bus-stop cages and shelters, and A-roads in the
+  country have centre and edge lines; traffic keeps to a lane that suits each (`Road::lane`).
+  `districts` (`semis`, `terraces`), `border`. Still bare: no kerb drops, drains, road wear,
+  speed bumps, parked-car rhythm outside houses, street names; verges are plain strips.
+- [ ] **T3 Houses are flat-fronted.** `districts` (`semis`, `terraces`): windows, doors and sills
+  are paint on a plane. Fixed when: doors and windows are recessed, sills and lintels stand proud,
+  semis have a bay or porch, gutters and downpipes are geometry.
+- [ ] **T4 Texture repetition.** `districts`: every terrace bay is one of three tiles, and grass,
+  tarmac and pebbledash tile visibly at distance. Fixed when: more variants and large-scale
+  variation break up the repeats.
+
+## Harness
+
+- [ ] **H1 Compare runs.** Keep the previous run's shots and write a before/after sheet so a
+  reviewer can see what a change did.
+
+- [x] **S1 The first frame is complete.** Reported from play: the surroundings change during the
+  first look round. What the code does: `Sim::new` already makes all 81 cells (9 x 9, `LOAD_R` 4)
+  before the first frame, and `smoke` now checks `cells == 81` on its first snapshot; shots taken
+  the moment the game is ready and six seconds later are the same (`do` run `firstlook`). Two real
+  gaps were closed: a `?tp=` start moved the player after the cells were made, so that start did
+  stream them in a few a frame (`App::new` now makes them all), and the WebGL client told the page
+  it was ready before its first frame had put the meshes in the scene (now after). What still
+  changes by design: walking over a block boundary (the start is 9.6 m from one) loads the next
+  row 320 m away at two cells a frame and swaps bare far terrain for blocks (T1, L1); the mist
+  hides most of it on WebGPU. If that is what was seen, the fix is G15 (low-detail stand-ins
+  beyond the loaded radius) or loading one ring further than is drawn.
+  `a_cell_generated_twice_is_identical` (`render.rs`) checks 361 cells come out the same twice.
+  Start-up in the harness (local server, nothing cached) went from 2.7 s to 4.5 s on WebGPU and
+  from 4.3 s to 5.6 s on WebGL; that is the 28 MB of new models and atlases, not the cells.
+
+## Terrain and countryside (added with the hills)
+
+- [x] **L1 Far terrain is one flat green.** Done with M3: distant land has each field in its own
+  texture, lanes between, hedges, walls, hedgerow trees and woods. `far`, `terrain`
+  (`fields-overview`, `moor-overview`), `map-aerial`.
+- [ ] **L2 Big buildings on slopes stand on tall brick plinths.** `terrain` (`estate-slope-overview`):
+  towers, parades and sheds take the highest corner as floor level. Fixed when: they step, or the
+  ground is cut and filled so doors meet the pavement.
+- [ ] **L3 Driving ignores gradient.** Cars tilt with the ground but hills do not slow or speed them.
+- [ ] **L4 Crop field rows shimmer** at a distance (`terrain` `west-fields`).
+
+## Blender-built assets
+
+- [ ] **B1 Horse: finish the sculpt.** Partly done: the shoulders and quarters are now broad shallow
+  masses running into the barrel with the tops of the legs inside them, the nostrils sit on the
+  muzzle, and the horse walks, trots and canters (`beasts.rs`). Still wrong (`home` `horse`,
+  `horse-shoulder`; `trap` `standing-side`): the barrel is a plain tube with no belly line or
+  flank hollow, the quarter still shows as a raised panel in flat light, legs hinge visibly at
+  knee and hock, and the mane is one piece with the neck so it cannot lift. About 32,000
+  triangles a horse (the feather, mane and tail locks are most of it): fine at the numbers on
+  screen now, but worth a low-detail version if fields fill up.
+- [ ] **B2 Wagon: paint and carving.** `home` (`wagon-*`): structure is right; still wanted are
+  painted lining and scrollwork in the texture, carved crown boards, a decorated door-less front
+  and wear. Two stray dark triangles at the front board corners.
+- [x] **B3 Player built in Blender** (people still to do, see B5). `assets/player.py` builds him as
+  11 rigid parts (body, head, thigh/shin/upper l+r, fore_l with open hand, fore_r, hand_r fist),
+  about 22,700 triangles, one 2048 atlas (`game/assets/player.{hwm,png}`, `T_PLAYER`); `render.rs`
+  `player_surf` swaps them in for the code-built parts and the same poses drive them. Head, hands,
+  boots are voxel-fused blobs; cloth is lofted; detail is painted with model-space layers
+  (`hwm.Kit.mat_paint`, `mat_cloth`). Still wrong, in rough order of how much it shows:
+  - rigid joints: a line shows at the knee, hip and elbow, and the shirt sleeve does not crease when
+    the arm bends (`walkcycle` `run-side*`, `aim-*`); skinning would fix it, the format has none;
+  - no normal map, so cloth weave and folds are only colour and baked occlusion; the game light is
+    flat on the face when the sun is behind him (`player` `head-front`);
+  - shoulders are a little puffed and square; the neckerchief knot reads as a small tie; the collar
+    has a couple of hairline cracks where its turned edge meets the shirt (`player` `torso`);
+  - the pistol is still the code-built box and the fist only roughly wraps it (`gun-hand`), see P11;
+  - the watch chain and laces alias at distance; texture density on the face is about 2 px/mm.
+- [x] **B5 Pedestrians and police in Blender.** Built (`assets/people.py`) and in the game: see C1.
+- [x] **B4 Cars built in Blender.** Built (`assets/cars.py`) and in the game: see V2, V3. Props too
+  (`assets/props.py`): wheelie bins (tub tinted), pillar boxes, trolleys, cones, benches as
+  knock-over props; phone boxes, skips and round bales as fixed scenery (`town.rs` `model0`).
+  The code builders for cars, people and props are gone from `models.rs`; the one thing still
+  built there besides the weapons is the striped windbreak on the sands, which has no model.
+  For the Blender side:
+  - the windscreens' painted see-through texture has pale triangular streaks (`vehicles`
+    `saloon-cabin` before the glass was made a plain tint on WebGPU; still what WebGL shows);
+  - the figures do not fit the cabins: seated at the `driver_seat` hip point a 1.8 m figure's
+    head is through the roof of the four small cars, so the game sinks the hips 11 cm, reclines
+    24 degrees and draws drivers at 0.9;
+  - there is no part for the lamps (only `marks`), so they cannot be lit as lenses; a `lamps`
+    part, or lamp faces in their own UV island, would let them glow properly;
+  - nothing to mark which triangles are glass or interior: a `glass` part and an `interior` part
+    would save the pairing trick and let the far form drop the cabin;
+  - a low-detail version of each car (2-3k triangles) would be better than the game's vertex
+    clustering; so would one of each person for crowds;
+  - no model for a windbreak, a hydrant or a bottle bank; the stall has no awning.
+
+## Horses and traps (user request; next round, after the player-model and gameplay agents finish)
+
+- [x] **H1 Horse-and-trap as a vehicle.** `CarKind::Trap` in `sim.rs`: paces instead of a throttle
+  (W trots at 20 km/h, Shift canters at 35 while the horse's wind lasts, Space holds a walk or pulls
+  up, S backs), a turning circle about twice a car's, no burning or exploding (knocks cost the trap
+  until it sheds a wheel and stops; gunfire and bangs make the horse bolt for a few seconds; the
+  horse is never hurt). Drawn by `render.rs` `sync_trap` and `beasts.rs` `animate_horse`: walk, trot
+  on diagonal pairs and canter from the real speed and distance, body riding on the hooves that are
+  down, head nodding at the walk, tail carried, wheels turning with distance, the horse leading the
+  cart into a turn, collar, pad and breeching, a seated driver (a pedestrian for NPCs, the player
+  when he drives) with reins through the terrets to the bit. NPC traps are about one vehicle in
+  fifteen in town and one in three on the lanes; cars sit behind one at its pace. Hooves (clip-clop
+  following the gait) and iron tyres in `main.js` `hooves()`, no engine. Scenarios `trap`
+  (`walk-side*`, `trot-side*`, `canter-side*`, `turning-*`), `traffic-traps`. Still wrong:
+  - hooves slide a little at the trot and canter (the legs are rigid two-piece and swing less than
+    the ground covered needs): `trap` `trot-side*`;
+  - there are no traces, the shaft tips stand ahead of the shoulder, and the pad and breeching are
+    plain bands that float a little off the barrel: `trap` `standing-side`, `driver-front`;
+  - cars never overtake a trap, they follow it; on a long lane that makes a queue (which is true
+    to life but nobody has checked how it plays);
+  - the NPC driver is a pedestrian sat down: no whip hand, no looking about;
+  - the broken trap tilts with a wheel laid beside it (`trap` `shed-a-wheel`), but the driver sits
+    level and the horse stands as if nothing had happened.
+- [x] **H2 More horses.** `world::HorseSpot` (coat, size, roam) placed in `town.rs`: a neighbour's
+  mare on the home green, cobs tethered on about six greens in ten (always the one north of the
+  camp) and on one lane verge in six, and two to four turned out loose in four pastures in ten.
+  `animals.rs` makes the loose ones wander a few metres at a walk, graze, keep apart, trot away
+  from a motor and stay inside their field; the player cannot walk through them. Coats: piebald,
+  bay, skewbald and dapple grey, baked on the same unwrap by `assets/horse.py` (`horse_*.png`,
+  1024 px). Scenarios `horses`, `home` (`mare`, `green-from-above`). Still wrong: a loose horse
+  walks through a parked car or another animal's collider if one is in its field (the fields are
+  kept clear, but a car driven in is not avoided once it stops); tethered horses have a peg but
+  no rope; the bay and the grey have only been seen from a distance (`horses`
+  `pasture-from-the-gate`, `traffic-traps` `lane-front`), nobody has looked at them close up.
+- [x] **H3 Getting in and out.** `sim.rs` `Board` / `update_board`: round to the driver's door (the
+  right; the other side if the door is against a wall; either step of a trap), a hand to the
+  handle, duck and slide across (or a foot on the step, up and round onto the box), and the
+  reverse on leaving: about a second, up to two when he has to go round the car. Being hurt or
+  knocked down breaks it off, F again backs out, a vanished or burning vehicle ends it, and it is
+  forced to finish after 3.2 s whatever happens. Leaving at over 4 m/s is still the old bail-out.
+  Poses in `render.rs` `board_pose` (per-leg sit, reach with either hand, duck, rise). The cars are
+  one mesh, so nothing swings: `CarGfx::door` is there for a door node and `Sim::door_open(car)`
+  gives its angle (0..1). Scenarios `enter-car` (`round-and-in*`, `door-in*`, `door-out*`),
+  `mount-trap` (`climb*`, `get-down*`). Still wrong: he passes through the door skin and is
+  simply hidden once sat in a car (no interior yet, see V2/B4); pedestrians and police still
+  appear beside a car when they bail out; the walk round the car is a fixed 6 m/s jog.
+- [x] **H4 Coursing on the fields.** A quarter of pastures (`town::pasture_of`): three men by the
+  south hedge, one holding a running dog on a slip. Every 12 to 22 s a hare breaks from a side
+  hedge, crosses in front, and is given law; the dog is slipped, runs her up the field at about
+  60 km/h in a double-suspension gallop and runs wide at each of her jinks; she goes through the
+  far hedge, the dog casts about and trots back. The dog is held off her in the rules (never
+  within a metre; `animals.rs` `the_hare_always_gets_away`). Scenario `coursing` (`the-course*`).
+  Still wrong: the men are standing figures with no reaction (no shout, no walking up); the dog's
+  back cannot flex, so the gallop is all legs and pitch; the hare is small and grey against the
+  grass from any distance; the dog and hare pass through sheep-free grass only because coursing
+  fields are kept empty.
+
+## Gameplay (jobs and progression; `core/src/jobs.rs`)
+
+What exists. Work is taken at boards: the wagon on the green (gold square on the map) and a
+noticeboard on about one block in eight (blue squares); stand at one and press 1-4. A job is a list
+of stages, each a set of targets done in any order (on foot, pulled up in a vehicle, driven through,
+or "get in this vehicle"), with an optional clock, an optional condition bar (load, patience, stock,
+bodywork) that knocks and police wear down, a stake, pay and reputation. Destinations come from the
+generated map by rule, so it works anywhere. Eight kinds: chippy run (on foot, any order, paid per
+door), scrap round (van, lots off pavements, weigh in), giving a lift (patience), hay for the cob
+(farm gate, carry bales, feed the horse), hot load (tarmac against the clock), car boot run (your
+own stake, sell elsewhere), over the tops (timed gates on the moor lanes), chore it back (find a
+dumped motor in a search area and return it unmarked). Reputation has five tiers that unlock kinds
+and raise pay; money buys a van (no hire cut), heavy springs, a 4x4, an engine tune, repairs and
+having your motors brought back. Police heat stops hand-overs and hiring, drains a passenger's
+patience and shakes scrap off the van; death or arrest loses the job and any stake. Progress is
+saved in localStorage; the title screen has a reset.
+
+- [x] **G1 Job framework, eight kinds, boards, progression, save.** Scenarios `job-chippy`,
+  `job-scrap`, `job-lift`, `job-hay`, `job-tarmac` (driven by keys), `job-boot`, `job-moor` (driven
+  by keys), `job-fetch`, `job-progress` (fail, yard, tiers, reload) all pass; 17 unit tests in `jobs.rs`.
+- [x] **G2 Someone's chored the gry.** `JobKind::Gry`, built on Fetch: the cob is gone from its
+  tether on the green (`Sim::gry_chored`), he and a trap are somewhere in a search area, and he has
+  to be driven home to the kerb by the wagon with his nerves intact (knocks and police fray them).
+  Offered at the wagon every third job in place of the moor run; `job start gry`. The trap also
+  counts as a vehicle for every job that needs one, and a scrap round can be worked off the back
+  of it (not tarmac). Scenario `job-gry` (`empty-tether`, `found-him`, `back-on-his-tether`).
+  Still wanted: riding or leading the cob without the trap, the police taking an interest in a
+  horse on a main road, returning a "borrowed" cob before the fair, a trap taxi fare, and keeping
+  the trap as something you own (it is put away when the job ends).
+- [x] **G3 Job things are real** Scrap lots are fridges,
+  washers and cookers on the pavement and are roped on the van's roof rack as they are collected
+  (or behind the seat of a trap), and the one that falls off in a chase is the last one loaded;
+  hay bales lie on the verge, are carried in his arms and stacked on the motor's roof; the
+  car-boot pitch is the stall; noticeboards are the board model with a small marker over the
+  roof; the lift passenger is one of the townspeople who waits, walks round to the nearside front
+  door, opens it, gets in and sits, and is stood on the kerb when the job ends (`jobs.rs`
+  `Rider`, `rider_tick`). `job-scrap`, `job-hay`, `job-lift`, `job-boot`. Still wrong: loads go
+  on the roof because the vans' rear doors do not open; the passenger walks a straight line to
+  the car's corner and through anything in the way, and does not walk away afterwards (they
+  appear on the kerb); nothing is shown for the stock of a car-boot run or for tarmac.
+  Original note: `job-scrap` (`first-lot`), `job-hay` (`bale`), `job-boot`
+  (`at-the-pitch`): scrap is a white news box or a bin, bales are only a floating marker, the market
+  pitch is one umbrella, boards are a blue news box with a diamond over it, nobody visibly gets in
+  for a lift. Fixed when: fridges, washers, bales, a board/phone box and a stall are their own props,
+  a load shows in the van, and the passenger is a person who walks to the car.
+- [x] **G4 Destination beacon** Every target has the beacon
+  model glowing amber and turning, a broken ring on the ground the size of the place to stop in
+  (it follows the slope), a thin bright pole 16 m high and, on WebGPU, a soft additive column of
+  light 46 m high (`render.rs` `build_marker`, `Mat::Beam`). `job-boot` (`at-the-pitch`),
+  `job-hay` (`at-the-gate`). Still wrong: the WebGL client has no column (its materials do not
+  blend), only the pole; the column is the same by day and night; no route on the minimap (G5).
+  Original note: Every job shot: the target is a small glowing diamond
+  (a reused pickup) plus a HUD marker. Fixed when: a tall soft light column or ground ring marks the
+  target and can be seen down a street, and the stop zone is drawn on the road.
+- [ ] **G5 Driving to a job is flat.** `job-tarmac` (`on-the-way`): the scripted van that keeps its
+  foot down rams traffic, gets heat and is arrested, which is right, but there is no route line on
+  the map, traffic does not react to you, and nothing is said on the way. Fixed when: the minimap
+  draws a road route to the target and there is light chatter (passenger lines, the load cooling).
+- [ ] **G6 Balance by play.** Pay, clocks and prices were set by arithmetic and one driven run each
+  (`jobs_overview` prints them). The moor clock (about 50 s for 640 m with three corners) and chippy
+  clock on foot have not been played by a person. Fixed when: someone plays each kind twice and the
+  numbers are adjusted; add a par/gold time on the moor run and keep the best in the save.
+- [ ] **G7 More to spend on and a reason to go home.** Only four purchases. Ideas that fit: paint and
+  brass for the wagon, a second cob, a trap, a pitch at the horse fair, feeding the cob as a daily
+  need that boosts pay. Fixed when: there is always something to save for past the 4x4.
+- [ ] **G8 Givers are names only.** Each board invents a neighbour's name per job. Fixed when: a few
+  recurring people stand at their boards, remember jobs done for them and offer follow-ons.
+- [ ] **G9 The first minute.** A toast points at the wagon after six seconds; the starter car is a
+  block south of the green. Fixed when: a new game starts at the wagon with the list open and the
+  first job explained in one line.
+- [x] **G10 Board placement is by hash.** In the planned town work is posted at named places:
+  the Post Office, the four pubs, the chippy, the market place, the estate shops, Hartwell's
+  yard, the bus station, the amusements and the fair field (eleven boards and the wagon;
+  `jobs::board_at`, `plan::Kind::has_board`). Jobs name places too: scrap is weighed in at
+  Hartwell's Yard, car-boot stock goes to Skelby Market Place or Fair Field, two lifts in three
+  go to a landmark, hay comes from a named farm. Outside the plan boards are still hashed.
+  Still thin: Langrigg Estate, Howe Bank and the works have one board or none within 300 m.
+
+## The map (user request)
+
+- [x] **M1 The first view must not change.** See S1: all 81 cells are made before the first
+  frame; the distant map (M3) is also built on the first frame.
+- [x] **M2 A fixed, authored heartland with procedural edges.** Done: see "What was built" below.
+  Original note: Today every block is derived from
+  a hash of its coordinates: the same every session, but nobody chose it. The user wants "a map
+  that's baked in, and the edges of it procedurally generated as we move towards the furthest
+  edges". Make the central region (roughly 3 km square round the start: the home estate, the
+  green, a town centre, the works, the seafront, a ring of farms and the nearest moor) a designed
+  layout stored as data in the repo (a district-and-landmark plan plus a height map, editable by
+  hand), built once into mesh packs that the client streams, with named landmark places (a pub,
+  the scrapyard, the market, the horse fair field, a church, a viaduct). Beyond its border keep
+  the current procedural generation, blended across a few blocks so the join does not show.
+  Fixed when: the plan file exists and changing it changes the map; two sessions show the same
+  heartland; jobs can name real places; `terrain`/`districts` scenarios still pass.
+- [x] **M3 Distant land matches near land.** `render.rs` `Far` + `town/far.rs`: out to 24 blocks
+  (1.9 km) every block is drawn from the same plan and rules as the real cell: its ground in the
+  real texture with the carriageways between blocks at their class's width, buildings as boxes
+  with roof colours (semis, terraces, towers by their real number of floors, parades, sheds,
+  cooling towers, stacks, the gas holder, the church and spire, the viaduct, the mast, the
+  engine house, the pier, floodlights), woods as blobs, hedges and walls as strips, the beck
+  as a line of water. The boxes are 0.5 m smaller than the real buildings so they are hidden
+  inside them once the cell loads; trees and hedges are left out wherever the real cell is
+  loaded. Rebuilt every 320 m of travel (about as much work as the old plain mesh). Both
+  clients. Scenarios `far`, `map-aerial` (`whole-town-from-very-high` is nearly all stand-ins).
+
+**What was built for M2** (the plan is `core/map/*.txt`, the format `core/MAP.md`):
+Skelby, 38 x 38 blocks. The Front with Coronation Amusements and Skelby Pier; Staithe Bank's
+terraces climbing 20 m to the town centre (High Street, Skelby Market Place, the Post Office,
+St Hilda's, the bus station, The Wagon and Horses, Savemore); Skel Beck running down a valley
+across the north of the town with a stone bridge face at every road; Beckfoot Works on the flat
+beyond it with Hartwell's Yard, the power station's cooling towers, the gas works and the Beck
+Lane football ground; council estates on the edges (Whinney Garth, the home estate, with The
+Green and the wagon; Carr Lane; Langrigg with its school; Howe Bank) and The Heights' tower
+blocks; allotments, the cemetery, the Fair Field and Cob Close on the southern edge; farms,
+woods and lanes all round; Skelby Moor to the north-west with the Raven Howe mast and a trig
+point, Blea Rigg to the south-west with the ruined engine house; the brick Skelby Viaduct over
+the beck's gill west of town. Three main roads (Langrigg Road, Moor Road - High Street - Staithe
+Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landmarks`, `border`,
+`far`.
+
+Still wrong, roughly by how much it shows:
+
+- [ ] **M4 The grid shows.** `map-aerial` (every shot): everything is on the 80 m lattice, so
+  the beck is a straight ditch, the viaduct runs due north, fields are all one size and no road
+  bends. Fixed when: some roads are closed or bent within the grid (lanes that stop at a farm,
+  fields of two or four blocks with the lanes between them left out and no traffic sent down
+  them), the beck meanders inside its blocks, and the coast is not a ruled line.
+- [ ] **M5 Landmarks are plain.** `landmarks`: the church has no buttresses or tracery and its
+  windows are dark panes; the scrapyard's crane is a few yellow boxes and its heaps are brown
+  blobs (`scrapyard-inside`); the bus station has no buses; the football stand has no seats or
+  crowd; the market stalls have no traders (nobody stands at a landmark: pedestrians only walk
+  the pavements); the fair has horses, wagons and traps but no people; the pub's lettering is
+  mirrored on its second bay (an old fault of `pub_house`). Signs are 5 x 7 capitals in
+  geometry (`Gen::sign`), with no apostrophes.
+- [ ] **M6 The beck is a ditch.** `landmarks` (`beck-bank`, `beck-from-the-works-road`): straight,
+  3 m deep, the same in town and country, flat blue water; where a road crosses there is a
+  stone wall with a dark rectangle for an arch and no parapet at the kerb. It stops dead at
+  Coast Road (a culvert under the Front would do, with an outfall on the sands).
+- [ ] **M7 Nothing uses the viaduct or the pier.** The viaduct's deck cannot be reached or
+  walked; the pier can be walked (`world::pier_deck`) but his feet are really on the sand
+  below, so shots are fired from there and a jump looks odd, and the sands cannot be walked
+  under it.
+- [ ] **M8 Stand-ins are guesses where the cell is random.** Park and hedgerow trees are at
+  different places in the stand-in and the cell, a town-centre block's second parade is always
+  drawn short, and stacked scrap, market stalls, graves and allotment sheds have no stand-in, so
+  those change as a cell loads at 320 m (`far` `town-from-a-kilometre-nearer` against
+  `town-on-arriving`). Fixed when: the random choices that show from a distance are made by
+  hash, as the towers' and the works' now are (`town::tower_floors`, `works_kind`).
+- [ ] **M9 The edge of the plan is all moor.** `border` (`north-edge-*`, `south-edge-*`): the
+  procedural rules make high rough ground round most of the plan, held down near it
+  (`world::CALM`) but still moor and pines, so the designed farmland ends in a ring of
+  heather except to the west. Not a seam, but not chosen either. Fixed when: the procedural
+  ruggedness is turned down near the plan as its height is, or the plan grows.
+- [ ] **M10 No street names or signposts.** Roads have names in `roads.txt` that only the map
+  shows. Fixed when: main-road junctions have fingerposts and streets have name plates.
+- [ ] **M11 The plan files are edited as text.** A painter that shows the four layers together
+  (and the height as shading) would make design faster than counting columns.

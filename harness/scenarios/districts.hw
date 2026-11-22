@@ -1,0 +1,29 @@
+# One street-level view of each kind of district
+hud off
+tp -70 14 2.4
+wait 3
+shot semis
+tp -160 -640 -1.2
+wait 3
+shot terraces
+tp -120 -612.4 1.571
+wait 2
+shot back-lane
+tp -960 -640 2.4
+wait 3
+shot flats-and-tower
+tp -560 -560 3.142
+wait 3
+shot shops
+tp -240 -952 0
+wait 3
+shot works
+tp 152 -150 0.9
+wait 3
+shot seafront
+tp 185 -120 -1.571
+wait 2
+shot promenade
+tp -44 -33 -0.55
+wait 2
+shot park

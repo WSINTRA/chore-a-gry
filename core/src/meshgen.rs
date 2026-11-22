@@ -1,0 +1,917 @@
+//! Procedural geometry: plain vertex data with no engine types. `Geo` is a mesh under
+//! construction; `Geo::build` freezes it into a shared `gfx::Mesh` that the clients upload.
+use nalgebra::{Matrix4, Point3, Vector2, Vector3, Vector4};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+/// One vertex. The tangent's w is the handedness of the bitangent (for normal maps).
+#[derive(Clone, Copy, Debug)]
+pub struct Vertex {
+    pub position: V3,
+    pub tex_coord: Vector2<f32>,
+    pub normal: V3,
+    pub tangent: Vector4<f32>,
+}
+
+/// Three vertex indices, counter-clockwise seen from the front.
+#[derive(Clone, Copy, Debug)]
+pub struct TriangleDefinition(pub [u32; 3]);
+
+/// A finished mesh. `id` is unique for the life of the program, so clients can cache by it.
+pub struct MeshData {
+    pub id: u64,
+    pub v: Vec<Vertex>,
+    pub t: Vec<TriangleDefinition>,
+}
+
+pub type V3 = Vector3<f32>;
+
+pub fn v3(x: f32, y: f32, z: f32) -> V3 {
+    Vector3::new(x, y, z)
+}
+
+#[derive(Default, Clone)]
+pub struct Geo {
+    pub v: Vec<Vertex>,
+    pub t: Vec<TriangleDefinition>,
+    /// When set, every vertex gets this UV (palette lookup).
+    pub uv_fix: Option<(f32, f32)>,
+}
+
+impl Geo {
+    /// Quad with corners in counter-clockwise order when seen from the front.
+    pub fn quad(&mut self, p: [V3; 4], uv: [(f32, f32); 4]) {
+        let mut n = (p[1] - p[0]).cross(&(p[2] - p[0]));
+        if n.norm() < 1e-9 {
+            n = (p[2] - p[0]).cross(&(p[3] - p[0]));
+        }
+        let n = if n.norm() > 1e-9 { n.normalize() } else { Vector3::y() };
+        self.quad_n(p, uv, [n; 4]);
+    }
+
+    /// Quad with explicit vertex normals (smooth shading, foliage cards).
+    pub fn quad_n(&mut self, p: [V3; 4], uv: [(f32, f32); 4], nm: [V3; 4]) {
+        // tangent frame from the UV gradient so normal maps light correctly
+        let (e1, e2) = (p[1] - p[0], p[3] - p[0]);
+        let (du1, dv1, du2, dv2) = (uv[1].0 - uv[0].0, uv[1].1 - uv[0].1, uv[3].0 - uv[0].0, uv[3].1 - uv[0].1);
+        let det = du1 * dv2 - du2 * dv1;
+        let mut tan = Vector4::new(1.0, 0.0, 0.0, 1.0);
+        if self.uv_fix.is_none() && det.abs() > 1e-9 {
+            let t = (e1 * dv2 - e2 * dv1) / det;
+            let bt = (e2 * du1 - e1 * du2) / det;
+            if let Some(t) = t.try_normalize(1e-9) {
+                let w = if nm[0].cross(&t).dot(&bt) < 0.0 { -1.0 } else { 1.0 };
+                tan = Vector4::new(t.x, t.y, t.z, w);
+            }
+        }
+        let b = self.v.len() as u32;
+        for i in 0..4 {
+            self.v.push(Vertex {
+                position: p[i],
+                tex_coord: match self.uv_fix {
+                    Some(f) => Vector2::new(f.0, f.1),
+                    None => Vector2::new(uv[i].0, uv[i].1),
+                },
+                normal: nm[i],
+                tangent: tan,
+            });
+        }
+        let ok = |a: V3, b: V3, c: V3| (b - a).cross(&(c - a)).norm() > 1e-9;
+        if ok(p[0], p[1], p[2]) {
+            self.t.push(TriangleDefinition([b, b + 1, b + 2]));
+        }
+        if ok(p[0], p[2], p[3]) {
+            self.t.push(TriangleDefinition([b, b + 2, b + 3]));
+        }
+    }
+
+    pub fn quad2(&mut self, p: [V3; 4], uv: [(f32, f32); 4]) {
+        self.quad(p, uv);
+        self.quad([p[3], p[2], p[1], p[0]], [uv[3], uv[2], uv[1], uv[0]]);
+    }
+
+    /// Box of `size` centered at origin, transformed by `m`. `rep` = (u repeat along x, u repeat along z, v repeat along y).
+    pub fn cuboid_m(&mut self, m: &Matrix4<f32>, s: V3, rep: (f32, f32, f32)) {
+        let (hx, hy, hz) = (s.x * 0.5, s.y * 0.5, s.z * 0.5);
+        let p = |x: f32, y: f32, z: f32| m.transform_point(&Point3::new(x * hx, y * hy, z * hz)).coords;
+        let (rx, rz, ry) = rep;
+        // +z
+        self.quad([p(-1., -1., 1.), p(1., -1., 1.), p(1., 1., 1.), p(-1., 1., 1.)], [(0., ry), (rx, ry), (rx, 0.), (0., 0.)]);
+        // -z
+        self.quad([p(1., -1., -1.), p(-1., -1., -1.), p(-1., 1., -1.), p(1., 1., -1.)], [(0., ry), (rx, ry), (rx, 0.), (0., 0.)]);
+        // +x
+        self.quad([p(1., -1., 1.), p(1., -1., -1.), p(1., 1., -1.), p(1., 1., 1.)], [(0., ry), (rz, ry), (rz, 0.), (0., 0.)]);
+        // -x
+        self.quad([p(-1., -1., -1.), p(-1., -1., 1.), p(-1., 1., 1.), p(-1., 1., -1.)], [(0., ry), (rz, ry), (rz, 0.), (0., 0.)]);
+        // +y
+        self.quad([p(-1., 1., 1.), p(1., 1., 1.), p(1., 1., -1.), p(-1., 1., -1.)], [(0., rz), (rx, rz), (rx, 0.), (0., 0.)]);
+        // -y
+        self.quad([p(-1., -1., -1.), p(1., -1., -1.), p(1., -1., 1.), p(-1., -1., 1.)], [(0., rz), (rx, rz), (rx, 0.), (0., 0.)]);
+    }
+
+    /// Axis aligned box.
+    pub fn cuboid(&mut self, c: V3, s: V3) {
+        self.cuboid_m(&Matrix4::new_translation(&c), s, (1.0, 1.0, 1.0));
+    }
+
+    pub fn cuboid_rep(&mut self, c: V3, s: V3, rep: (f32, f32, f32)) {
+        self.cuboid_m(&Matrix4::new_translation(&c), s, rep);
+    }
+
+    /// Tapered prism along +Y from y=0 to y=h (r1 == 0 gives a cone).
+    pub fn prism(&mut self, m: &Matrix4<f32>, r0: f32, r1: f32, h: f32, sides: usize, caps: bool) {
+        let pt = |x: f32, y: f32, z: f32| m.transform_point(&Point3::new(x, y, z)).coords;
+        for i in 0..sides {
+            let a0 = i as f32 / sides as f32 * std::f32::consts::TAU;
+            let a1 = (i + 1) as f32 / sides as f32 * std::f32::consts::TAU;
+            let (s0, c0, s1, c1) = (a0.sin(), a0.cos(), a1.sin(), a1.cos());
+            let (u0, u1) = (i as f32 / sides as f32, (i + 1) as f32 / sides as f32);
+            // a1 is counter-clockwise from a0 around +Y when x = sin, z = cos.
+            self.quad(
+                [pt(s0 * r0, 0.0, c0 * r0), pt(s1 * r0, 0.0, c1 * r0), pt(s1 * r1, h, c1 * r1), pt(s0 * r1, h, c0 * r1)],
+                [(u0, 1.0), (u1, 1.0), (u1, 0.0), (u0, 0.0)],
+            );
+            if caps {
+                if r1 > 1e-4 {
+                    self.quad([pt(0.0, h, 0.0), pt(s0 * r1, h, c0 * r1), pt(s1 * r1, h, c1 * r1), pt(0.0, h, 0.0)], [(0.5, 0.5); 4]);
+                }
+                if r0 > 1e-4 {
+                    self.quad([pt(0.0, 0.0, 0.0), pt(s1 * r0, 0.0, c1 * r0), pt(s0 * r0, 0.0, c0 * r0), pt(0.0, 0.0, 0.0)], [(0.5, 0.5); 4]);
+                }
+            }
+        }
+    }
+
+    pub fn append(&mut self, other: &Geo, m: &Matrix4<f32>) {
+        let b = self.v.len() as u32;
+        for v in &other.v {
+            let mut v = *v;
+            v.position = m.transform_point(&Point3::from(v.position)).coords;
+            let n = m.transform_vector(&v.normal);
+            v.normal = if n.norm() > 1e-9 { n.normalize() } else { v.normal };
+            self.v.push(v);
+        }
+        for t in &other.t {
+            self.t.push(TriangleDefinition([t.0[0] + b, t.0[1] + b, t.0[2] + b]));
+        }
+    }
+
+    /// Skins a stack of rings with smooth (area-weighted) normals.
+    ///
+    /// Every ring has the same point count. With rings advancing along an axis A, ring points must
+    /// run counter-clockwise when (u, v, A) is right-handed, e.g. x->y for rings stacked along +z,
+    /// or z->x (x = sin, z = cos) for rings stacked along +y. Two rings at the same place give a
+    /// hard crease. `uv(segment, strip)` returns the palette UV of a quad, or None to leave a hole.
+    pub fn loft(&mut self, rings: &[Vec<V3>], closed: bool, uv: impl Fn(usize, usize) -> Option<(f32, f32)>, caps: (Option<(f32, f32)>, Option<(f32, f32)>)) {
+        let (nr, np) = (rings.len(), rings[0].len());
+        let strips = if closed { np } else { np - 1 };
+        let mut nm = vec![vec![Vector3::zeros(); np]; nr];
+        for r in 0..nr - 1 {
+            for i in 0..strips {
+                let j = (i + 1) % np;
+                let (a, b, c, d) = (rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]);
+                let n = (b - a).cross(&(d - a)) + (d - c).cross(&(b - c));
+                nm[r][i] += n;
+                nm[r][j] += n;
+                nm[r + 1][j] += n;
+                nm[r + 1][i] += n;
+            }
+        }
+        let keep = self.uv_fix;
+        for r in 0..nr - 1 {
+            for i in 0..strips {
+                let Some(c) = uv(r, i) else { continue };
+                let j = (i + 1) % np;
+                let p = [rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]];
+                let face = (p[1] - p[0]).cross(&(p[3] - p[0])) + (p[3] - p[2]).cross(&(p[1] - p[2]));
+                if face.norm() < 1e-9 {
+                    continue;
+                }
+                let fnm = face.normalize();
+                let f = |v: V3| v.try_normalize(1e-9).unwrap_or(fnm);
+                self.uv_fix = Some(c);
+                self.quad_n(p, [(0.0, 0.0); 4], [f(nm[r][i]), f(nm[r][j]), f(nm[r + 1][j]), f(nm[r + 1][i])]);
+            }
+        }
+        for (ring, c, flip) in [(&rings[0], caps.0, true), (&rings[nr - 1], caps.1, false)] {
+            let Some(c) = c else { continue };
+            self.uv_fix = Some(c);
+            let mid = ring.iter().fold(Vector3::zeros(), |a, b| a + b) / np as f32;
+            for i in 0..np {
+                let j = (i + 1) % np;
+                if flip {
+                    self.quad([mid, ring[j], ring[i], mid], [(0.0, 0.0); 4]);
+                } else {
+                    self.quad([mid, ring[i], ring[j], mid], [(0.0, 0.0); 4]);
+                }
+            }
+        }
+        self.uv_fix = keep;
+    }
+
+    /// Smooth tube along +Y in the frame `m`: `sec` = (y, radius x, radius z, centre offset z).
+    pub fn tube(&mut self, m: &Matrix4<f32>, sec: &[(f32, f32, f32, f32)], sides: usize, uv: impl Fn(usize, usize) -> Option<(f32, f32)>, caps: (Option<(f32, f32)>, Option<(f32, f32)>)) {
+        let rings: Vec<Vec<V3>> = sec
+            .iter()
+            .map(|s| {
+                (0..sides)
+                    .map(|k| {
+                        let a = k as f32 / sides as f32 * std::f32::consts::TAU;
+                        m.transform_point(&Point3::new(a.sin() * s.1, s.0, a.cos() * s.2 + s.3)).coords
+                    })
+                    .collect()
+            })
+            .collect();
+        self.loft(&rings, true, uv, caps);
+    }
+
+    /// Ellipsoid centred at `c` with radii `r`.
+    pub fn ball(&mut self, c: V3, r: V3, sides: usize, stacks: usize, col: (f32, f32)) {
+        let sec: Vec<(f32, f32, f32, f32)> = (0..=stacks)
+            .map(|k| {
+                let a = k as f32 / stacks as f32 * std::f32::consts::PI;
+                (-a.cos() * r.y, a.sin() * r.x, a.sin() * r.z, 0.0)
+            })
+            .collect();
+        self.tube(&Matrix4::new_translation(&c), &sec, sides, |_, _| Some(col), (None, None));
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.t.is_empty()
+    }
+
+    pub fn build(self) -> crate::gfx::Mesh {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Arc::new(MeshData { id: NEXT.fetch_add(1, Ordering::Relaxed), v: self.v, t: self.t })
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Models authored in Blender (see assets/*.py), stored in the simple "HWM1" mesh format
+// ---------------------------------------------------------------------------------------------
+
+pub struct Model {
+    pub name: String,
+    pub geo: Geo,
+    pub height: f32,
+    /// Where the part hinges, in the model's space; vertices are stored relative to it.
+    pub pivot: V3,
+}
+
+pub fn parse_hwm(bytes: &[u8]) -> Vec<Model> {
+    let u32_at = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+    let f32_at = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+    let v2 = &bytes[0..4] == b"HWM2";
+    assert!(v2 || &bytes[0..4] == b"HWM1", "bad mesh file");
+    let count = u32_at(4) as usize;
+    let mut o = 8;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let name = String::from_utf8_lossy(&bytes[o..o + 16]).trim_end_matches('\0').to_string();
+        let (nv, nt) = (u32_at(o + 16) as usize, u32_at(o + 20) as usize);
+        o += 24;
+        let mut pivot = v3(0.0, 0.0, 0.0);
+        if v2 {
+            pivot = v3(f32_at(o), f32_at(o + 4), f32_at(o + 8));
+            o += 12;
+        }
+        let mut geo = Geo::default();
+        let mut height = 0.0f32;
+        for _ in 0..nv {
+            let f: Vec<f32> = (0..8).map(|k| f32_at(o + k * 4)).collect();
+            o += 32;
+            height = height.max(f[1]);
+            geo.v.push(Vertex { position: v3(f[0], f[1], f[2]), tex_coord: Vector2::new(f[6], f[7]), normal: v3(f[3], f[4], f[5]), tangent: Vector4::new(1.0, 0.0, 0.0, 1.0) });
+        }
+        for _ in 0..nt {
+            geo.t.push(TriangleDefinition([u32_at(o), u32_at(o + 4), u32_at(o + 8)]));
+            o += 12;
+        }
+        hwm_tangents(&mut geo);
+        out.push(Model { name, geo, height, pivot });
+    }
+    out
+}
+
+/// Tangents for a Blender-built mesh, in the frame its normal map was baked in (assets/MAPS.md):
+/// the tangent runs towards increasing u and the bitangent towards DEcreasing v (up the image,
+/// the OpenGL convention), so `w` is the opposite of what `Geo::quad_n` gives the game's own
+/// quads. Per vertex: the area-weighted sum over its triangles, made perpendicular to the normal
+/// (vertices are already split along UV seams and hard edges, so nothing is averaged across them).
+fn hwm_tangents(geo: &mut Geo) {
+    let n = geo.v.len();
+    let (mut tan, mut bit) = (vec![V3::zeros(); n], vec![V3::zeros(); n]);
+    for t in &geo.t {
+        let [a, b, c] = t.0.map(|i| i as usize);
+        let (e1, e2) = (geo.v[b].position - geo.v[a].position, geo.v[c].position - geo.v[a].position);
+        let (d1, d2) = (geo.v[b].tex_coord - geo.v[a].tex_coord, geo.v[c].tex_coord - geo.v[a].tex_coord);
+        let det = d1.x * d2.y - d2.x * d1.y;
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        // dP/du and dP/dv, weighted by the triangle's area (their length before dividing by the
+        // UV area is proportional to it)
+        let (dpdu, dpdv) = ((e1 * d2.y - e2 * d1.y) / det, (e2 * d1.x - e1 * d2.x) / det);
+        let area = e1.cross(&e2).norm();
+        let (Some(tu), Some(tv)) = (dpdu.try_normalize(1e-12), dpdv.try_normalize(1e-12)) else { continue };
+        for i in [a, b, c] {
+            tan[i] += tu * area;
+            bit[i] -= tv * area;
+        }
+    }
+    for (i, v) in geo.v.iter_mut().enumerate() {
+        let nrm = v.normal;
+        let t = tan[i] - nrm * nrm.dot(&tan[i]);
+        let t = match t.try_normalize(1e-9) {
+            Some(t) => t,
+            // no usable UV gradient here: any direction in the surface will do
+            None => {
+                let up = if nrm.y.abs() < 0.9 { Vector3::y() } else { Vector3::x() };
+                up.cross(&nrm).try_normalize(1e-9).unwrap_or_else(Vector3::x)
+            }
+        };
+        let w = if nrm.cross(&t).dot(&bit[i]) < 0.0 { -1.0 } else { 1.0 };
+        v.tangent = Vector4::new(t.x, t.y, t.z, w);
+    }
+}
+
+/// The shipped model files (`game/assets/<name>.hwm` with the atlas `<name>.png`), parsed once.
+/// Native builds and the Fyrox client compile the files in (feature `embed-models`); the WebGPU
+/// client downloads them and hands them over with `provide_model` before the simulation is made.
+macro_rules! shipped {
+    ($n:literal; $($name:literal),* $(,)?) => {
+        pub const MODEL_FILES: [&str; $n] = [$($name),*];
+        const PNG_FILES: [&str; $n] = [$(concat!($name, ".png")),*];
+        #[cfg(feature = "embed-models")]
+        static EMBEDDED: [&[u8]; $n] = [$(include_bytes!(concat!("../../game/assets/", $name, ".hwm"))),*];
+        /// The atlases as PNG files, for a client that compiles its assets in.
+        #[cfg(feature = "embed-textures")]
+        static EMBEDDED_PNG: [&[u8]; $n] = [$(include_bytes!(concat!("../../game/assets/", $name, ".png"))),*];
+        static MODELS: [std::sync::OnceLock<Vec<Model>>; $n] = [const { std::sync::OnceLock::new() }; $n];
+    };
+}
+shipped!(44;
+    "vardo", "horse", "cart", "hound", "hare", "player", "trees",
+    "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
+    "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
+    "person_workman", "person_hoodie", "person_denim", "person_bobby_hivis", "person_bobby_jumper", "person_armed",
+    "prop_fridge", "prop_washer", "prop_cooker", "prop_bale", "prop_roundbale", "prop_roundbale_hay", "prop_stall", "prop_board",
+    "prop_phonebox", "prop_postbox", "prop_wheelie", "prop_trolley", "prop_cone", "prop_bench", "prop_skip", "prop_beacon",
+);
+const M_CARS: usize = 7;
+const M_PEOPLE: usize = M_CARS + 8;
+const M_PROPS: usize = M_PEOPLE + 13;
+
+/// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
+pub const CAR_COUNT: usize = 8;
+/// The townspeople and police: the ten pedestrian looks in the order the game has always
+/// numbered them, then the two beat bobbies and the armed officer.
+pub const PERSON_COUNT: usize = 13;
+pub const PERSON_BOBBY: usize = 10;
+pub const PERSON_ARMED: usize = 12;
+/// The two women (puffer jacket, long coat) are built on the men's joints: draw them smaller.
+pub const PERSON_WOMEN: [usize; 2] = [5, 6];
+
+/// Props, in the order of the files above.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PropModel {
+    Fridge,
+    Washer,
+    Cooker,
+    Bale,
+    RoundBale,
+    RoundBaleHay,
+    Stall,
+    Board,
+    PhoneBox,
+    PostBox,
+    Wheelie,
+    Trolley,
+    Cone,
+    Bench,
+    Skip,
+    Beacon,
+}
+
+/// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
+pub fn provide_model(name: &str, bytes: &[u8]) {
+    if let Some(i) = MODEL_FILES.iter().position(|n| *n == name) {
+        let _ = MODELS[i].set(parse_hwm(bytes));
+    }
+}
+
+fn model(i: usize) -> &'static [Model] {
+    #[cfg(feature = "embed-models")]
+    return MODELS[i].get_or_init(|| parse_hwm(EMBEDDED[i]));
+    #[cfg(not(feature = "embed-models"))]
+    return MODELS[i].get().unwrap_or_else(|| panic!("model {}.hwm was not provided before use", MODEL_FILES[i]));
+}
+
+/// A vehicle (assets/CARS.md): `body`, `body_paint`, `wheel_{fl,fr,rl,rr}`, `door_{fl,fr}` and
+/// their `_paint`, on the police kinds `light_l`/`light_r`, on the van `rack`. +x is forward, +z
+/// the driver's side. `i` is `CarKind as usize`.
+pub fn car_models(i: usize) -> &'static [Model] {
+    model(M_CARS + i)
+}
+
+/// A townsperson or officer, on the player's parts and pivots (assets/PEOPLE.md).
+pub fn person_models(i: usize) -> &'static [Model] {
+    model(M_PEOPLE + i)
+}
+
+pub fn prop_models(p: PropModel) -> &'static [Model] {
+    model(M_PROPS + p as usize)
+}
+
+pub fn car_tex(i: usize) -> usize {
+    crate::tex::T_CARS + i
+}
+pub fn person_tex(i: usize) -> usize {
+    crate::tex::T_PEOPLE + i
+}
+pub fn prop_tex(p: PropModel) -> usize {
+    crate::tex::T_PROPS + p as usize
+}
+
+// --- what the vehicles' .json files say (seat, lamps, wheel size) -----------------------------
+
+/// The numbers the game takes from `car_<kind>.json`, turned into the game's vehicle frame:
+/// x to the vehicle's left, y up, z ahead.
+#[derive(Clone, Debug)]
+pub struct CarInfo {
+    /// hip point of the driver
+    pub seat: V3,
+    pub headlamps: Vec<V3>,
+    pub taillamps: Vec<V3>,
+    pub wheel_radius: f32,
+    /// how far a front door swings, radians
+    pub door_open: f32,
+    /// height of the roof
+    pub height: f32,
+}
+
+/// Every number after `"key"` up to the bracket that closes its value.
+fn json_numbers(text: &str, key: &str) -> Vec<f32> {
+    let Some(at) = text.find(&format!("\"{key}\"")) else { return vec![] };
+    let rest = &text[at + key.len() + 2..];
+    let mut out = vec![];
+    let (mut depth, mut tok) = (0i32, String::new());
+    for ch in rest.chars() {
+        let num = ch.is_ascii_digit() || matches!(ch, '-' | '+' | '.' | 'e' | 'E');
+        if num {
+            tok.push(ch);
+            continue;
+        }
+        if !tok.is_empty() {
+            if let Ok(v) = tok.parse::<f32>() {
+                out.push(v);
+            }
+            tok.clear();
+            if depth == 0 {
+                break;
+            }
+        }
+        match ch {
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth <= 0 {
+                    break;
+                }
+            }
+            ',' | '}' if depth == 0 && !out.is_empty() => break,
+            _ => {}
+        }
+    }
+    out
+}
+
+fn parse_car_info(text: &str) -> Option<CarInfo> {
+    // file axes: x forward, y up, z to the right
+    let pts = |key: &str| -> Vec<V3> { json_numbers(text, key).chunks_exact(3).map(|c| v3(-c[2], c[1], c[0])).collect() };
+    let seat = *pts("driver_seat").first()?;
+    let one = |key: &str, or: f32| json_numbers(text, key).first().copied().unwrap_or(or);
+    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4) })
+}
+
+static CAR_INFO: [std::sync::OnceLock<Option<CarInfo>>; CAR_COUNT] = [const { std::sync::OnceLock::new() }; CAR_COUNT];
+
+/// Hands over the text of `car_<kind>.json` (the WebGPU client downloads it with the model).
+pub fn provide_car_json(name: &str, text: &str) {
+    if let Some(i) = MODEL_FILES[M_CARS..M_PEOPLE].iter().position(|n| *n == name) {
+        let _ = CAR_INFO[i].set(parse_car_info(text));
+    }
+}
+
+#[cfg(feature = "embed-models")]
+static CAR_JSON: [&str; CAR_COUNT] = [
+    include_str!("../../game/assets/car_sedan.json"),
+    include_str!("../../game/assets/car_sports.json"),
+    include_str!("../../game/assets/car_van.json"),
+    include_str!("../../game/assets/car_police.json"),
+    include_str!("../../game/assets/car_swat.json"),
+    include_str!("../../game/assets/car_hatch.json"),
+    include_str!("../../game/assets/car_mini.json"),
+    include_str!("../../game/assets/car_jeep.json"),
+];
+
+/// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.
+pub fn car_info(i: usize) -> Option<&'static CarInfo> {
+    let slot = CAR_INFO.get(i)?;
+    #[cfg(feature = "embed-models")]
+    return slot.get_or_init(|| parse_car_info(CAR_JSON[i])).as_ref();
+    #[cfg(not(feature = "embed-models"))]
+    return slot.get().and_then(|o| o.as_ref());
+}
+
+/// The files besides the models and atlases that a downloading client must fetch.
+pub fn car_json_files() -> impl Iterator<Item = &'static str> {
+    MODEL_FILES[M_CARS..M_PEOPLE].iter().copied()
+}
+
+/// A coarse copy of a mesh for drawing from a distance: every vertex in a cube of side `cell` is
+/// moved to one point, and the triangles that collapse are dropped. Vertices in the same cube
+/// keep apart only if they face different ways or use different parts of the texture (`uv_step`),
+/// so sheets back to back survive and the texture does not smear, yet they all share the cube's
+/// one position, which keeps the surface closed. `place` holds those positions: pass the same one
+/// for meshes that meet each other (a car's paint, trim and glass) so they stay joined.
+pub fn coarse(geo: &Geo, cell: f32, uv_step: f32, place: &mut std::collections::HashMap<(i32, i32, i32), V3>) -> Geo {
+    use std::collections::{HashMap, HashSet};
+    let q = |v: f32, step: f32| (v / step).floor() as i32;
+    let mut ids: HashMap<((i32, i32, i32), (i32, i32), u8), u32> = HashMap::new();
+    let mut out = Geo::default();
+    let map: Vec<u32> = geo
+        .v
+        .iter()
+        .map(|v| {
+            let c = (q(v.position.x, cell), q(v.position.y, cell), q(v.position.z, cell));
+            let at = *place.entry(c).or_insert(v.position);
+            let n = v.normal;
+            let facing = if n.x.abs() >= n.y.abs() && n.x.abs() >= n.z.abs() { (n.x < 0.0) as u8 } else if n.y.abs() >= n.z.abs() { 2 + (n.y < 0.0) as u8 } else { 4 + (n.z < 0.0) as u8 };
+            *ids.entry((c, (q(v.tex_coord.x, uv_step), q(v.tex_coord.y, uv_step)), facing)).or_insert_with(|| {
+                out.v.push(Vertex { position: at, ..*v });
+                out.v.len() as u32 - 1
+            })
+        })
+        .collect();
+    let mut seen: HashSet<[u32; 3]> = HashSet::new();
+    for t in &geo.t {
+        let i = [map[t.0[0] as usize], map[t.0[1] as usize], map[t.0[2] as usize]];
+        let p = |k: usize| out.v[i[k] as usize].position;
+        if (p(1) - p(0)).cross(&(p(2) - p(0))).norm() < 1e-9 {
+            continue;
+        }
+        let mut key = i;
+        key.sort_unstable();
+        if seen.insert(key) {
+            out.t.push(TriangleDefinition(i));
+        }
+    }
+    out
+}
+
+/// Splits the window glass off a vehicle part. The panes are the only large sheets in these
+/// models that have a twin facing the other way a few millimetres behind them (the inside face
+/// of the glass, see assets/cars.py `glass_pair`), which is how they are told from everything
+/// else without reading the texture. Returns (the rest, the glass).
+pub fn split_glass(geo: &Geo, pivot: V3) -> (Geo, Geo) {
+    use std::collections::HashMap;
+    struct Tri {
+        p: [V3; 3],
+        n: V3,
+        c: V3,
+        area: f32,
+    }
+    const CELL: f32 = 0.1;
+    let cell = |v: f32| (v / CELL).floor() as i32;
+    let tris: Vec<Option<Tri>> = geo
+        .t
+        .iter()
+        .map(|t| {
+            let p = [geo.v[t.0[0] as usize].position, geo.v[t.0[1] as usize].position, geo.v[t.0[2] as usize].position];
+            let n = (p[1] - p[0]).cross(&(p[2] - p[0]));
+            let l = n.norm();
+            (l > 1e-10).then(|| Tri { p, n: n / l, c: (p[0] + p[1] + p[2]) / 3.0, area: l * 0.5 })
+        })
+        .collect();
+    let mut grid: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::new();
+    for (i, t) in tris.iter().enumerate() {
+        let Some(t) = t else { continue };
+        let lo = |k: usize| cell(t.p.iter().map(|q| q[k]).fold(f32::MAX, f32::min) - 0.01);
+        let hi = |k: usize| cell(t.p.iter().map(|q| q[k]).fold(f32::MIN, f32::max) + 0.01);
+        for x in lo(0)..=hi(0) {
+            for y in lo(1)..=hi(1) {
+                for z in lo(2)..=hi(2) {
+                    grid.entry((x, y, z)).or_default().push(i as u32);
+                }
+            }
+        }
+    }
+    // a triangle is a candidate when one facing the other way lies 1.5 to 7.5 mm behind its middle
+    let paired: Vec<bool> = tris
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let Some(t) = t else { return false };
+            let Some(near) = grid.get(&(cell(t.c.x), cell(t.c.y), cell(t.c.z))) else { return false };
+            near.iter().any(|&j| {
+                let Some(u) = tris[j as usize].as_ref().filter(|_| j as usize != i) else { return false };
+                if t.n.dot(&u.n) > -0.9 {
+                    return false;
+                }
+                let d = (t.c - u.p[0]).dot(&t.n);
+                if !(0.0015..=0.0075).contains(&d) {
+                    return false;
+                }
+                let q = t.c - t.n * d;
+                (0..3).all(|e| (u.p[(e + 1) % 3] - u.p[e]).cross(&(q - u.p[e])).dot(&u.n) >= -1e-5)
+            })
+        })
+        .collect();
+    // joined into sheets through shared corners; only a sheet of some size up in the cabin is glass
+    let key = |p: &V3| ((p.x * 1e4).round() as i32, (p.y * 1e4).round() as i32, (p.z * 1e4).round() as i32);
+    let mut ids: HashMap<(i32, i32, i32), usize> = HashMap::new();
+    let mut parent: Vec<usize> = vec![];
+    fn find(parent: &mut [usize], mut x: usize) -> usize {
+        while parent[x] != x {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        x
+    }
+    let mut corner: Vec<usize> = vec![usize::MAX; tris.len()];
+    for (i, t) in tris.iter().enumerate() {
+        let (Some(t), true) = (t, paired[i]) else { continue };
+        let mut first = usize::MAX;
+        for p in &t.p {
+            let n = parent.len();
+            let id = *ids.entry(key(p)).or_insert(n);
+            if id == n {
+                parent.push(n);
+            }
+            if first == usize::MAX {
+                first = id;
+            } else {
+                let (a, b) = (find(&mut parent, first), find(&mut parent, id));
+                parent[a] = b;
+            }
+        }
+        corner[i] = first;
+    }
+    let mut sheets: HashMap<usize, (f32, f32)> = HashMap::new();
+    for (i, t) in tris.iter().enumerate() {
+        let (Some(t), true) = (t, paired[i]) else { continue };
+        let e = sheets.entry(find(&mut parent, corner[i])).or_insert((0.0, f32::MAX));
+        e.0 += t.area;
+        e.1 = e.1.min(t.c.y + pivot.y);
+    }
+    let (mut rest, mut glass) = (Geo::default(), Geo::default());
+    let mut map: [HashMap<u32, u32>; 2] = [HashMap::new(), HashMap::new()];
+    for (i, t) in geo.t.iter().enumerate() {
+        let is_glass = paired[i] && sheets.get(&find(&mut parent, corner[i])).is_some_and(|s| s.0 >= 0.1 && s.1 > 0.7);
+        let (g, m) = if is_glass { (&mut glass, &mut map[1]) } else { (&mut rest, &mut map[0]) };
+        let mut idx = [0u32; 3];
+        for k in 0..3 {
+            idx[k] = *m.entry(t.0[k]).or_insert_with(|| {
+                g.v.push(geo.v[t.0[k] as usize]);
+                g.v.len() as u32 - 1
+            });
+        }
+        g.t.push(TriangleDefinition(idx));
+    }
+    (rest, glass)
+}
+
+/// The open-lot wagon and its hearth, as one static model (assets/vardo.py).
+pub fn vardo_models() -> &'static [Model] {
+    model(0)
+}
+
+/// The cob, as rigid parts with pivots (assets/horse.py): body, neck, head, ear_l, ear_r,
+/// {fl,fr,hl,hr}_{u,l} and tail.
+pub fn horse_models() -> &'static [Model] {
+    model(1)
+}
+
+/// The two-wheeled trap (assets/cart.py): body, wheel_l, wheel_r. Origin on the ground under the
+/// axle, +x towards the horse.
+pub fn cart_models() -> &'static [Model] {
+    model(2)
+}
+
+/// The running dog (assets/hound.py): body, neck, head, {fl,fr,hl,hr}_{u,l}, tail.
+pub fn hound_models() -> &'static [Model] {
+    model(3)
+}
+
+/// The hare (assets/hare.py): body, head, fl, fr, hl, hr.
+pub fn hare_models() -> &'static [Model] {
+    model(4)
+}
+
+/// The player, as rigid parts with pivots at the joints (assets/player.py): body, head, thigh_l/r,
+/// shin_l/r, upper_l/r, fore_l/r and hand_r (the fist round the pistol grip).
+pub fn player_models() -> &'static [Model] {
+    model(5)
+}
+
+/// Trees: two variants each of oak, ash, thorn and pine, in that order.
+pub fn tree_models() -> &'static [Model] {
+    model(6)
+}
+
+/// Index into `MODEL_FILES` of the model whose atlas a texture id is, if it is a shipped one.
+fn atlas_file(t: usize) -> Option<usize> {
+    use crate::tex::*;
+    Some(match t {
+        T_TREES => 6,
+        T_VARDO => 0,
+        T_HORSE => 1,
+        T_PLAYER => 5,
+        T_CART => 2,
+        T_HOUND => 3,
+        T_HARE => 4,
+        _ if (T_CARS..T_COUNT).contains(&t) => M_CARS + (t - T_CARS),
+        _ => return None,
+    })
+}
+
+/// File name (in `game/assets/`) of the PNG atlas shipped for a texture id, if it is not
+/// generated in code.
+pub fn shipped_png(t: usize) -> Option<&'static str> {
+    use crate::tex::*;
+    Some(match t {
+        T_HORSE_BAY => "horse_bay.png",
+        T_HORSE_SKEW => "horse_skewbald.png",
+        T_HORSE_GREY => "horse_grey.png",
+        _ => PNG_FILES[atlas_file(t)?],
+    })
+}
+
+/// The bytes of that PNG, for a client that compiles its assets in (feature `embed-textures`).
+#[cfg(feature = "embed-textures")]
+pub fn embedded_png(t: usize) -> Option<&'static [u8]> {
+    use crate::tex::*;
+    Some(match t {
+        T_HORSE_BAY => include_bytes!("../../game/assets/horse_bay.png"),
+        T_HORSE_SKEW => include_bytes!("../../game/assets/horse_skewbald.png"),
+        T_HORSE_GREY => include_bytes!("../../game/assets/horse_grey.png"),
+        _ => EMBEDDED_PNG[atlas_file(t)?],
+    })
+}
+
+/// Uniform roughness of a shipped atlas (the generated textures carry their own, `TexOut::rough`).
+pub fn shipped_rough(t: usize) -> f32 {
+    if t == crate::tex::T_TREES { 0.92 } else if crate::tex::is_car(t) { 0.6 } else { 0.745 }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Palette
+// ---------------------------------------------------------------------------------------------
+
+pub const fn rgb(hex: u32) -> [u8; 3] {
+    [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8]
+}
+
+/// 5 bits per channel palette, 256x128 texels of RGBA: what `pal_uv` indexes.
+pub fn palette_rgba() -> (u32, u32, Vec<u8>) {
+    let (w, h) = (256usize, 128usize);
+    let mut b = vec![255u8; w * h * 4];
+    for bl in 0..32 {
+        for g in 0..32 {
+            for r in 0..32 {
+                let x = r + 32 * (bl % 8);
+                let y = g + 32 * (bl / 8);
+                let i = (y * w + x) * 4;
+                b[i] = (r * 255 / 31) as u8;
+                b[i + 1] = (g * 255 / 31) as u8;
+                b[i + 2] = (bl * 255 / 31) as u8;
+            }
+        }
+    }
+    (w as u32, h as u32, b)
+}
+
+pub fn pal_uv(hex: u32) -> (f32, f32) {
+    let c = rgb(hex);
+    let q = |v: u8| ((v as u32 * 31 + 127) / 255) as f32;
+    let (r, g, b) = (q(c[0]), q(c[1]), q(c[2]));
+    let x = r + 32.0 * (b % 8.0);
+    let y = g + 32.0 * (b / 8.0).floor();
+    ((x + 0.5) / 256.0, (y + 0.5) / 128.0)
+}
+
+/// Geometry buckets for one object or map cell.
+#[derive(Default)]
+pub struct Parts {
+    pub solid: Geo,
+    pub glow: Geo,
+    pub gloss: Geo,
+    /// street lamps: lit like `glow`, but a client may bring them up at dusk
+    pub lamp: Geo,
+    pub tex: Vec<(usize, Geo)>,
+}
+
+impl Parts {
+    pub fn col(&mut self, hex: u32) -> &mut Geo {
+        self.solid.uv_fix = Some(pal_uv(hex));
+        &mut self.solid
+    }
+    pub fn glow(&mut self, hex: u32) -> &mut Geo {
+        self.glow.uv_fix = Some(pal_uv(hex));
+        &mut self.glow
+    }
+    pub fn gloss(&mut self, hex: u32) -> &mut Geo {
+        self.gloss.uv_fix = Some(pal_uv(hex));
+        &mut self.gloss
+    }
+    pub fn lamp(&mut self, hex: u32) -> &mut Geo {
+        self.lamp.uv_fix = Some(pal_uv(hex));
+        &mut self.lamp
+    }
+    pub fn tex(&mut self, id: usize) -> &mut Geo {
+        if let Some(i) = self.tex.iter().position(|w| w.0 == id) {
+            return &mut self.tex[i].1;
+        }
+        self.tex.push((id, Geo::default()));
+        &mut self.tex.last_mut().unwrap().1
+    }
+    pub fn is_empty(&self) -> bool {
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_car_has_its_parts_its_notes_and_glass_that_can_be_told_apart() {
+        for i in 0..CAR_COUNT {
+            let name = MODEL_FILES[M_CARS + i];
+            let models = car_models(i);
+            let part = |n: &str| models.iter().find(|m| m.name == n).unwrap_or_else(|| panic!("{name} has no {n}"));
+            for n in ["body", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "door_fl", "door_fr"] {
+                part(n);
+            }
+            let info = car_info(i).unwrap_or_else(|| panic!("{name}.json could not be read"));
+            // right-hand drive: the seat is on the right (-x), inside the car, and the lamps at its ends
+            assert!(info.seat.x < -0.2 && info.seat.x > -0.6 && info.seat.y > 0.4 && info.seat.y < 1.2, "{name} seat {:?}", info.seat);
+            assert!(info.headlamps.len() == 2 && info.headlamps[0].z > 1.5 && info.taillamps.len() == 2 && info.taillamps[0].z < -1.5, "{name} lamps");
+            assert!((0.2..0.45).contains(&info.wheel_radius) && (0.8..1.3).contains(&info.door_open) && (1.2..2.2).contains(&info.height), "{name} sizes");
+            let area = |g: &Geo| g.t.iter().map(|t| (g.v[t.0[1] as usize].position - g.v[t.0[0] as usize].position).cross(&(g.v[t.0[2] as usize].position - g.v[t.0[0] as usize].position)).norm() * 0.5).sum::<f32>();
+            let body = part("body");
+            let (rest, glass) = split_glass(&body.geo, body.pivot);
+            assert_eq!(rest.t.len() + glass.t.len(), body.geo.t.len());
+            // both faces of a windscreen, a rear screen and some side glass: 2 to 9 square metres
+            let a = area(&glass);
+            assert!((2.0..9.0).contains(&a), "{name} body glass {a} m2");
+            let door = part("door_fr");
+            let a = area(&split_glass(&door.geo, door.pivot).1);
+            assert!((0.3..1.6).contains(&a), "{name} door glass {a} m2");
+            println!("{name}: {} parts, body glass {:.2} m2 in {} of {} triangles", models.len(), area(&glass), glass.t.len(), body.geo.t.len());
+            let all: usize = models.iter().map(|m| m.geo.t.len()).sum();
+            for cell in [0.08f32, 0.11, 0.14] {
+                let n: usize = models.iter().map(|m| coarse(&m.geo, cell, 1.0 / 24.0, &mut Default::default()).t.len()).sum();
+                println!("   coarse at {cell} m: {n} of {all} triangles");
+            }
+        }
+    }
+
+    #[test]
+    fn shipped_models_have_tangents_in_the_baked_frame() {
+        // a flat panel facing +z with u along +x and v running DOWN the image (down = -y):
+        // the bitangent must point up the image, so cross(n, t) = +y gives w = +1
+        let mut g = Geo::default();
+        let vtx = |x: f32, y: f32, u: f32, v: f32| Vertex { position: v3(x, y, 0.0), tex_coord: Vector2::new(u, v), normal: v3(0.0, 0.0, 1.0), tangent: Vector4::zeros() };
+        g.v = vec![vtx(0.0, 0.0, 0.0, 1.0), vtx(1.0, 0.0, 1.0, 1.0), vtx(1.0, 1.0, 1.0, 0.0), vtx(0.0, 1.0, 0.0, 0.0)];
+        g.t = vec![TriangleDefinition([0, 1, 2]), TriangleDefinition([0, 2, 3])];
+        hwm_tangents(&mut g);
+        for v in &g.v {
+            assert!((v.tangent - Vector4::new(1.0, 0.0, 0.0, 1.0)).norm() < 1e-5, "{:?}", v.tangent);
+        }
+        // every shipped model: unit tangents, perpendicular to the normal
+        for m in vardo_models().iter().chain(player_models()).chain(car_models(0)) {
+            for v in &m.geo.v {
+                let t = v3(v.tangent.x, v.tangent.y, v.tangent.z);
+                assert!((t.norm() - 1.0).abs() < 1e-3 && t.dot(&v.normal).abs() < 2e-2 && v.tangent.w.abs() == 1.0);
+            }
+        }
+    }
+
+    #[test]
+    fn people_and_props_are_all_there() {
+        for i in 0..PERSON_COUNT {
+            let m = person_models(i);
+            for n in ["body", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "upper_l", "upper_r", "fore_l", "fore_r", "hand_r"] {
+                assert!(m.iter().any(|p| p.name == n), "{} has no {n}", MODEL_FILES[M_PEOPLE + i]);
+            }
+        }
+        assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
+        assert_eq!(MODEL_FILES[M_PROPS + PropModel::Wheelie as usize], "prop_wheelie");
+        assert!(prop_models(PropModel::Wheelie).iter().any(|p| p.name == "body_paint"));
+        assert_eq!(shipped_png(crate::tex::T_PROPS + PropModel::Skip as usize), Some("prop_skip.png"));
+        assert_eq!(shipped_png(crate::tex::T_CARS + 5), Some("car_hatch.png"));
+        assert_eq!(shipped_png(crate::tex::T_HORSE_BAY), Some("horse_bay.png"));
+    }
+}

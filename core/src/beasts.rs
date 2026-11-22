@@ -1,0 +1,376 @@
+//! Scene nodes and animation for the Blender-built animals: the cob (standing, grazing, walk, trot
+//! and canter), the running dog and the hare. Each is a set of rigid parts hinged at pivots.
+use crate::gfx::Mats;
+use crate::meshgen::{v3, Model, Parts, V3};
+use crate::render::{blend, mesh_node, parts_surfaces, pivot, rot_x, rot_y, rot_z, set, smooth, Surfs, H};
+use crate::world::ground_y;
+use crate::gfx::{Mat, Mesh, Scene};
+use nalgebra::{Matrix4, UnitQuaternion};
+use std::collections::HashMap;
+use std::f32::consts::{PI, TAU};
+
+pub(crate) type RigSurf = Vec<(String, Mesh, V3)>;
+
+pub(crate) fn rig_surf(models: &[Model]) -> RigSurf {
+    models.iter().map(|m| (m.name.clone(), m.geo.clone().build(), m.pivot)).collect()
+}
+
+/// A model in rigid parts: every part is a node positioned at its pivot under its parent.
+pub(crate) struct Rig {
+    pub root: H,
+    pub parts: HashMap<String, H>,
+}
+
+impl Rig {
+    pub fn turn(&self, scene: &mut Scene, name: &str, q: UnitQuaternion<f32>) {
+        if let Some(h) = self.parts.get(name) {
+            scene.node(*h).set_rotation(q);
+        }
+    }
+}
+
+/// Legs hang off the body in two pieces; the head hangs off the neck; ears off the head.
+fn quadruped_parent(name: &str) -> Option<&'static str> {
+    match name {
+        "body" => None,
+        "head" => Some("neck"),
+        "ear_l" | "ear_r" => Some("head"),
+        n if n.ends_with("_l") && n.len() == 4 => Some(match &n[..2] {
+            "fl" => "fl_u",
+            "fr" => "fr_u",
+            "hl" => "hl_u",
+            _ => "hr_u",
+        }),
+        _ => Some("body"),
+    }
+}
+
+pub(crate) fn build_rig(scene: &mut Scene, mat: &Mat, surf: &RigSurf, shadows: bool) -> Rig {
+    let root = pivot(scene);
+    let pivot_of = |name: &str| surf.iter().find(|s| s.0 == name).map_or(v3(0.0, 0.0, 0.0), |s| s.2);
+    let mut parts: HashMap<String, H> = HashMap::new();
+    for (name, s, _) in surf {
+        let h = mesh_node(scene, vec![(s.clone(), mat.clone())], shadows);
+        parts.insert(name.clone(), h);
+    }
+    for (name, _, pv) in surf {
+        let h = parts[name];
+        match quadruped_parent(name) {
+            Some(p) if parts.contains_key(p) => {
+                scene.node(h).set_position(*pv - pivot_of(p));
+                scene.link(h, parts[p]);
+            }
+            _ => {
+                scene.node(h).set_position(*pv);
+                scene.link(h, root);
+            }
+        }
+    }
+    Rig { root, parts }
+}
+
+/// Height of a hoof or paw above the model's ground for a two-piece leg: `py` is the height of the
+/// top pivot, `knee` the offset from it to the middle joint and `foot` from there to the sole
+/// (x forward, y up), `th` the swing of the upper piece and `fl` the bend of the lower against it.
+fn foot_y(py: f32, knee: (f32, f32), foot: (f32, f32), th: f32, fl: f32) -> f32 {
+    let (s1, c1) = th.sin_cos();
+    let (s2, c2) = (th + fl).sin_cos();
+    py + knee.0 * s1 + knee.1 * c1 + foot.0 * s2 + foot.1 * c2
+}
+
+// ---------------------------------------------------------------------------------------------
+// The cob
+// ---------------------------------------------------------------------------------------------
+
+pub(crate) struct HorseGfx {
+    pub rig: Rig,
+    seed: f32,
+    /// eased speed and gait (1 walk, 2 trot, 3 canter) so the legs never snap between paces
+    sp: f32,
+    gait: f32,
+    pub scale: f32,
+}
+
+/// What a horse is doing this frame.
+pub(crate) struct HorseAnim {
+    pub x: f32,
+    pub z: f32,
+    pub heading: f32,
+    /// ground speed, m/s, and the stride count (`sim::horse_stride`)
+    pub speed: f32,
+    pub stride: f32,
+    pub t: f32,
+    /// in the shafts: head carried up, never grazing
+    pub harness: bool,
+    /// turning, radians a second (left positive): the neck bends into it
+    pub turn: f32,
+}
+
+/// Points on the horse in world space that the reins run through.
+#[derive(Clone)]
+pub(crate) struct HorsePoints {
+    pub bit: [V3; 2],
+    pub terret: [V3; 2],
+}
+
+/// Collar, hames and driving pad for a horse in the shafts, in the horse model's space.
+pub(crate) fn harness_surfs(mats: &Mats) -> Surfs {
+    use crate::meshgen::pal_uv;
+    let mut p = Parts::default();
+    let (leather, brass) = (pal_uv(0x17110c), pal_uv(0xb08a2e));
+    // collar round the base of the neck, with brass hames
+    let m = Matrix4::new_translation(&v3(0.635, 1.30, 0.0)) * rot_z(-0.74).to_homogeneous();
+    p.solid.tube(&m, &[(-0.07, 0.32, 0.23, 0.0), (-0.04, 0.395, 0.295, 0.0), (0.0, 0.41, 0.305, 0.0), (0.02, 0.425, 0.315, 0.0), (0.04, 0.41, 0.305, 0.0), (0.07, 0.33, 0.24, 0.0)], 18, |s, _| Some(if s == 3 { brass } else { leather }), (None, None));
+    // driving pad and girth behind the withers
+    let m = Matrix4::new_translation(&v3(0.25, 1.135, 0.0)) * rot_z(-PI / 2.0).to_homogeneous();
+    p.solid.tube(&m, &[(0.0, 0.39, 0.32, 0.0), (0.012, 0.432, 0.358, 0.0), (0.098, 0.432, 0.358, 0.0), (0.11, 0.39, 0.32, 0.0)], 18, |_, _| Some(leather), (None, None));
+    // terrets on the pad and tugs down to the shafts
+    for sz in [-1.0f32, 1.0] {
+        p.col(0xb08a2e).cuboid(v3(0.30, 1.585, sz * 0.13), v3(0.03, 0.07, 0.03));
+        p.col(0x17110c).cuboid(v3(0.30, 0.99, sz * 0.43), v3(0.07, 0.12, 0.2));
+    }
+    // breeching round the quarters and the strap over the loins that carries it
+    let m = Matrix4::new_translation(&v3(-0.9, 1.02, 0.0)) * rot_z(-PI / 2.0).to_homogeneous();
+    p.solid.tube(&m, &[(0.0, 0.02, 0.2, 0.0), (0.06, 0.05, 0.33, 0.0), (0.3, 0.05, 0.405, 0.0), (0.62, 0.05, 0.40, 0.0)], 14, |_, _| Some(leather), (None, None));
+    parts_surfaces(mats, p)
+}
+
+pub(crate) fn build_horse(scene: &mut Scene, mat: &Mat, surf: &RigSurf, scale: f32, seed: f32, harness: Option<&Surfs>) -> HorseGfx {
+    let rig = build_rig(scene, mat, surf, true);
+    scene.node(rig.root).set_scale(v3(scale, scale, scale));
+    if let (Some(s), Some(body)) = (harness, rig.parts.get("body")) {
+        let h = mesh_node(scene, s.clone(), true);
+        scene.link(h, *body);
+    }
+    HorseGfx { rig, seed: seed.rem_euclid(26.0), sp: 0.0, gait: 1.0, scale }
+}
+
+const NECK_P: (f32, f32) = (0.70, 1.30);
+const POLL_P: (f32, f32) = (1.18, 1.84);
+
+/// Standing and grazing (head down, looking about, shifting a leg, swishing the tail, flicking
+/// ears) blended by speed into a four-beat walk, a two-beat trot on diagonal pairs and a
+/// three-beat canter, with the body riding on whichever hooves are down.
+pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, dt: f32) -> HorsePoints {
+    let t = a.t + g.seed;
+    g.sp += (a.speed - g.sp) * (dt * 8.0).min(1.0);
+    let sp = g.sp;
+    let gt = 1.0 + smooth(sp, 2.3, 3.4) + smooth(sp, 6.3, 7.6);
+    g.gait += (gt - g.gait) * (dt * 5.0).min(1.0);
+    let (ww, wt, wc) = ((2.0 - g.gait).clamp(0.0, 1.0), 1.0 - (g.gait - 2.0).abs().min(1.0), (g.gait - 2.0).clamp(0.0, 1.0));
+    let mv = smooth(sp, 0.1, 0.8);
+    let mix = |w: f32, t: f32, c: f32| ww * w + wt * t + wc * c;
+    let ph = a.stride.rem_euclid(1.0);
+
+    // ---- standing: 0 = head down grazing, 1 = head up and alert
+    let cyc = t % 26.0;
+    let (up, graze) = if a.harness {
+        (1.0, 0.0)
+    } else {
+        let up = smooth(cyc, 13.0, 14.6) - smooth(cyc, 20.0, 21.8);
+        (up, 1.0 - up)
+    };
+    let reach = 0.06 * (t * 0.31).sin();
+    let look = up * if a.harness { 0.22 * (t * 0.23).sin() + 0.1 * (t * 0.61).sin() } else { 0.5 * ((cyc - 14.0) * 0.8).sin() };
+    let neck_idle = rot_y(look + graze * 0.12 * (t * 0.23).sin()) * rot_z(-1.72 * graze + 0.1 * up + reach * graze);
+    let tear = graze * (0.07 * (t * 5.5).sin().max(0.0) + 0.04 * (t * 1.3).sin());
+    let head_idle = rot_y(look * 0.6) * rot_z(0.82 * graze - 0.12 * up + tear);
+    // a foreleg steps forward every so often while grazing; a hind leg rests when settled
+    let step_i = ((t / 6.5) as i32).rem_euclid(2);
+    let sph = (t % 6.5) / 1.1;
+    let step = if sph < 1.0 { (sph * PI).sin() * graze } else { 0.0 };
+    let rest = smooth(cyc, 3.0, 4.5) - smooth(cyc, 10.5, 12.0);
+    let still = 1.0 - mv;
+
+    // ---- going: touchdown times of the near hind, near fore, off hind, off fore within a stride
+    let td = [0.0, mix(0.25, 0.5, 0.22), mix(0.5, 0.5, 0.22), mix(0.75, 1.0, 0.45)];
+    let duty = mix(0.62, 0.44, 0.34);
+    let amp = mix(0.36, 0.48, 0.58) * mv;
+    let flex = mix(0.6, 1.05, 1.2) * mv;
+    let knee_up = mix(0.06, 0.3, 0.24) * mv;
+    let slide = mix(0.06, 0.09, 0.10) * mv;
+    let legs = [("hl", false), ("fl", true), ("hr", false), ("fr", true)];
+    let mut low = f32::MAX;
+    let mut pose = [(0.0f32, 0.0f32, 0.0f32); 4];
+    for (i, (_, fore)) in legs.iter().enumerate() {
+        let f = (ph - td[i]).rem_euclid(1.0);
+        let (mut th, mut fl, sx);
+        if f < duty {
+            // on the ground: the hoof stays put and the body passes over it
+            let u = f / duty;
+            th = amp * (1.0 - 2.0 * u);
+            fl = if *fore { 0.0 } else { -0.05 * mv * (u * PI).sin() };
+            sx = slide * (1.0 - 2.0 * u);
+        } else {
+            // in the air: folds up as it leaves the ground and reaches forward to land
+            let s = (f - duty) / (1.0 - duty);
+            let e = s * s * (3.0 - 2.0 * s);
+            th = -amp + 2.0 * amp * e;
+            fl = -flex * (s.powf(0.72) * PI).sin();
+            if *fore {
+                th += knee_up * (s * PI).sin();
+            } else {
+                th += 0.12 * mv * (s * PI).sin();
+                fl *= 0.8;
+            }
+            sx = -slide + 2.0 * slide * e;
+        }
+        // standing habits
+        match i {
+            1 | 3 => {
+                let k = if (i == 1) == (step_i == 0) { step } else { 0.0 } * still;
+                th += 0.32 * k;
+                fl -= 0.75 * k;
+            }
+            2 => {
+                th += 0.16 * rest * still * graze;
+                fl -= 0.42 * rest * still * graze;
+            }
+            _ => {}
+        }
+        pose[i] = (th, fl, sx);
+        let y = if *fore { foot_y(0.90, (0.0, -0.40), (0.035, -0.50), th, fl) } else { foot_y(0.88, (-0.12, -0.33), (0.085, -0.55), th, fl) };
+        low = low.min(y);
+    }
+    // the body rides on the lowest hoof (not all the way: a little give in the pasterns), and
+    // lifts through the moment of suspension at the canter
+    let air = (((ph - 0.80) / 0.2).clamp(0.0, 1.0) * PI).sin();
+    let dy = -low.min(0.05) * 0.7 + wc * mv * 0.05 * air;
+    let rock = wc * mv * 0.055 * (TAU * (ph - 0.12)).sin();
+    let breath = 1.0 + 0.01 * (t * 1.7).sin() * still;
+    let body_q = rot_z(rock) * rot_x(-0.03 * rest * still * graze);
+    if let Some(h) = g.rig.parts.get("body") {
+        scene.node(*h).set_position(v3(0.0, dy, 0.0)).set_rotation(body_q).set_scale(v3(1.0, breath, breath));
+    }
+    for (i, (name, fore)) in legs.iter().enumerate() {
+        let (th, fl, sx) = pose[i];
+        let (px, py, pz) = if *fore { (0.56, 0.90, 0.18) } else { (-0.64, 0.88, 0.20) };
+        let side = if name.ends_with('l') { -1.0 } else { 1.0 };
+        if let Some(h) = g.rig.parts.get(&format!("{name}_u")) {
+            scene.node(*h).set_position(v3(px + sx, py, side * pz)).set_rotation(rot_z(th));
+        }
+        g.rig.turn(scene, &format!("{name}_l"), rot_z(fl));
+    }
+
+    // ---- neck and head: nods at the walk (twice a stride), steady at the trot, rocks at the canter
+    let nod = ww * 0.075 * (2.0 * TAU * ph + 0.8).sin() + wt * 0.02 * (2.0 * TAU * ph).sin() + wc * 0.10 * (TAU * (ph - 0.1)).sin();
+    let carriage = if a.harness { 0.10 } else { -0.12 } + wt * 0.06 - wc * 0.12;
+    let bend = (a.turn * 0.45).clamp(-0.4, 0.4);
+    let neck_go = rot_y(bend) * rot_z(carriage + nod);
+    let head_go = rot_y(bend * 0.6) * rot_z(-0.1 - nod * 0.7 - if a.harness { 0.16 } else { 0.0 });
+    let qn = blend(neck_idle, neck_go, mv);
+    let qh = blend(head_idle, head_go, mv);
+    g.rig.turn(scene, "neck", qn);
+    g.rig.turn(scene, "head", qh);
+    // ears: pricked when alert, the odd flick, laid back a little at the canter
+    let flick = |p: f32| ((t * 0.9 + p).sin().max(0.0)).powi(12);
+    let back = -0.35 * wc * mv;
+    g.rig.turn(scene, "ear_l", rot_z(-0.25 * up * still + 0.5 * flick(0.0) + back) * rot_x(-0.2 * graze * still));
+    g.rig.turn(scene, "ear_r", rot_z(-0.25 * up * still + 0.5 * flick(2.1) + back) * rot_x(0.2 * graze * still));
+    // tail: lazy swishes standing; carried and streaming behind when going
+    let burst = 0.25 + 0.75 * (t * 0.37).sin().max(0.0).powi(4);
+    let tail_idle = rot_x(0.42 * (t * 2.6).sin() * burst) * rot_z(0.06 * (t * 1.9).sin() * burst);
+    let tail_go = rot_x(mix(0.10, 0.16, 0.12) * (2.0 * TAU * ph).sin()) * rot_z(-mix(0.06, 0.3, 0.55) + 0.06 * (TAU * ph).sin());
+    g.rig.turn(scene, "tail", blend(tail_idle, tail_go, mv));
+
+    let s = g.scale;
+    let root_q = rot_y(a.heading - PI / 2.0);
+    let base = v3(a.x, ground_y(a.x, a.z), a.z);
+    set(scene, g.rig.root, base, root_q);
+    // where the bit rings and the pad terrets are, for the reins
+    let world = |p: V3| base + root_q * ((v3(0.0, dy, 0.0) + body_q * p) * s);
+    let neck_p = v3(NECK_P.0, NECK_P.1, 0.0);
+    let to_poll = v3(POLL_P.0 - NECK_P.0, POLL_P.1 - NECK_P.1, 0.0);
+    let bit = |sz: f32| world(neck_p + qn * (to_poll + qh * v3(0.38, -0.27, sz * 0.085)));
+    HorsePoints { bit: [bit(-1.0), bit(1.0)], terret: [world(v3(0.30, 1.63, -0.13)), world(v3(0.30, 1.63, 0.13))] }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The running dog and the hare
+// ---------------------------------------------------------------------------------------------
+
+/// What the dog is at.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum DogMood {
+    /// standing on the slip
+    Held,
+    /// held, with a hare in view: leaning into the collar
+    Straining,
+    /// nose down at the hedge
+    Casting,
+    /// free: trot or gallop by speed
+    Loose,
+}
+
+/// Double-suspension gallop: the hind legs come forward together under the body while the fore
+/// legs are back (all four gathered and off the ground), then fling back as the fore legs reach
+/// (stretched out and off the ground again). Slower than that it trots on diagonals.
+pub(crate) fn animate_dog(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading: f32, speed: f32, stride: f32, mood: DogMood, t: f32) {
+    let ph = stride.rem_euclid(1.0) * TAU;
+    let gal = smooth(speed, 5.0, 9.0);
+    let trot = smooth(speed, 0.3, 1.5) * (1.0 - gal);
+    let still = 1.0 - smooth(speed, 0.2, 1.0);
+    let mut low = f32::MAX;
+    let mut legs = [(0.0f32, 0.0f32); 4];
+    // near fore, off fore, near hind, off hind
+    for (i, (fore, lead)) in [(true, 0.0f32), (true, 0.45), (false, 0.0), (false, 0.4)].iter().enumerate() {
+        // gallop: fore and hind pairs half a stride apart, the legs of a pair a touch out of step
+        let p = ph + lead - if *fore { PI } else { 0.0 };
+        let (gth, gfl) = if *fore { (-0.05 + 0.95 * p.sin(), -1.15 * p.cos().max(0.0)) } else { (0.2 + 0.9 * p.sin(), -0.95 * p.cos().max(0.0) - 0.25 * (-p.sin()).max(0.0)) };
+        // trot: diagonal pairs
+        let q = ph + if (i == 0) || (i == 3) { 0.0 } else { PI };
+        let (tth, tfl) = (0.42 * q.sin(), -0.7 * q.cos().max(0.0));
+        let lean = if mood == DogMood::Straining && !*fore { -0.22 * still } else { 0.0 };
+        let (th, fl) = (gal * gth + trot * tth + lean, gal * gfl + trot * tfl);
+        legs[i] = (th, fl);
+        let y = if *fore { foot_y(0.52, (0.0, -0.25), (0.045, -0.262), th, fl) } else { foot_y(0.60, (-0.10, -0.35), (0.075, -0.24), th, fl) };
+        low = low.min(y);
+    }
+    let dy = -low.min(0.12) * (1.0 - 0.45 * gal) + gal * 0.03;
+    // the back cannot bend, so the whole dog pitches: nose down as the forelegs reach and land
+    let strain = if mood == DogMood::Straining { 1.0 } else { 0.0 } * still;
+    let pitch = gal * 0.13 * (ph + 0.5).cos() + strain * 0.10 - if mood == DogMood::Casting { 0.12 * still } else { 0.0 };
+    let root_q = rot_y(heading - PI / 2.0);
+    set(scene, rig.root, v3(x, ground_y(x, z), z), root_q);
+    if let Some(h) = rig.parts.get("body") {
+        // pitch about the middle of the dog, not its feet
+        let c = v3(0.0, 0.62, 0.0);
+        let q = rot_z(pitch);
+        scene.node(*h).set_position(v3(0.0, dy, 0.0) + c - q * c).set_rotation(q);
+    }
+    for (i, name) in ["fl", "fr", "hl", "hr"].iter().enumerate() {
+        rig.turn(scene, &format!("{name}_u"), rot_z(legs[i].0));
+        rig.turn(scene, &format!("{name}_l"), rot_z(legs[i].1));
+    }
+    // neck out and low at the gallop, up and watching on the slip, down when casting about
+    let cast = if mood == DogMood::Casting { still } else { 0.0 };
+    let wag = (t * 9.0).sin();
+    let neck = -0.55 * gal - 0.15 * trot + 0.12 * still * (1.0 - cast) + strain * -0.25 - 1.15 * cast + 0.05 * cast * (t * 3.0).sin();
+    rig.turn(scene, "neck", rot_y(cast * 0.5 * (t * 1.3).sin()) * rot_z(neck - pitch * 0.5));
+    rig.turn(scene, "head", rot_z(0.32 * gal + 0.1 * trot + 0.35 * cast - 0.05 * strain));
+    // tail: a rudder at the gallop, wagging when held or back with the men
+    let tail = rot_y((0.5 * strain + 0.35 * cast) * wag + 0.08 * gal * ph.sin()) * rot_z(-0.75 * gal - 0.25 * trot + 0.15 * still);
+    rig.turn(scene, "tail", tail);
+}
+
+/// A bounding run: the long hind legs drive and tuck, the body rocks, ears laid back.
+pub(crate) fn animate_hare(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading: f32, speed: f32, stride: f32, scale: f32) {
+    let ph = stride.rem_euclid(1.0) * TAU;
+    let go = smooth(speed, 0.5, 4.0);
+    let hop = go * (0.03 + 0.10 * ph.sin().abs());
+    let root_q = rot_y(heading - PI / 2.0);
+    set(scene, rig.root, v3(x, ground_y(x, z), z), root_q);
+    scene.node(rig.root).set_scale(v3(scale, scale, scale));
+    if let Some(h) = rig.parts.get("body") {
+        let c = v3(0.0, 0.15, 0.0);
+        let q = rot_z(go * 0.26 * (ph + 0.4).cos());
+        scene.node(*h).set_position(v3(0.0, hop, 0.0) + c - q * c).set_rotation(q);
+    }
+    for name in ["hl", "hr"] {
+        rig.turn(scene, name, rot_z(go * (0.25 + 1.0 * ph.sin())));
+    }
+    for name in ["fl", "fr"] {
+        rig.turn(scene, name, rot_z(go * (-0.1 - 0.8 * ph.sin())));
+    }
+    rig.turn(scene, "head", rot_z(-0.28 * go - go * 0.2 * (ph + 0.4).cos()));
+}

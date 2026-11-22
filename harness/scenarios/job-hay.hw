@@ -1,0 +1,39 @@
+# Hay for the cob: out to a farm gate in the country, carry three bales to the motor, home, feed the horse
+job board camp
+until at_board == true 4
+tap 1
+until job == hay 4
+tp -71.6 16 0
+tap f
+until in_car == true 4
+job goto
+until job_stage == 1 5
+shot at-the-gate
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+shot bale
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+expect job_stage == 2
+tap f
+until in_car == true 4
+job goto
+until job_stage == 3 5
+tap f
+until in_car == false 4
+shot back-at-the-green
+job goto
+until job_last == done:hay 6
+shot cob-fed
+expect rep == 7
+expect cash > 40

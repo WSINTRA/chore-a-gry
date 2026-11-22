@@ -1,0 +1,724 @@
+# Townspeople and police, on the player's part scheme and pivots (see assets/person_kit.py and
+# assets/PEOPLE.md). Each character is exported to game/assets/person_<name>.{hwm,png,json}.
+#
+#   node harness/blender.mjs run assets/people.py --port 9879 only=trackie            bake one
+#   node harness/blender.mjs run assets/people.py --port 9879 only=trackie quick=1    unbaked look
+#   node harness/blender.mjs run assets/people.py --port 9879 lineup=1                render the exported set
+#   for n in $(node harness/blender.mjs run assets/people.py --port 9879 list=1 | ...); do ...; done
+#
+# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1
+import sys, os, importlib, math
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import hwm
+importlib.reload(hwm)
+import person_kit as pk
+importlib.reload(pk)
+from person_kit import PI, lerp, ss, bump, wrap, mixc, mulc, hexc, zband, paint
+from mathutils import Vector
+
+ARGS = globals().get("ARGS", {})
+ONLY = [s for s in str(ARGS.get("only", "")).split(",") if s]
+QUICK = bool(ARGS.get("quick", 0))
+VIEWS = set(str(ARGS.get("views", "")).split(",")) - {""}
+TEX = int(ARGS.get("tex", 512))      # shipped atlas size
+SS = int(ARGS.get("ss", 2))          # supersampling of the bake
+
+# skin tones and hair colours (linear)
+PALE = (0.62, 0.40, 0.31)
+FAIR = (0.58, 0.36, 0.26)
+RUDDY = (0.56, 0.31, 0.23)
+TAN = (0.45, 0.26, 0.17)
+BROWN = (0.27, 0.145, 0.085)
+DARK = (0.115, 0.062, 0.040)
+H_BLACK = (0.012, 0.010, 0.009)
+H_DARK = (0.030, 0.020, 0.013)
+H_BROWN = (0.075, 0.042, 0.022)
+H_MOUSE = (0.16, 0.105, 0.06)
+H_BLOND = (0.42, 0.29, 0.13)
+H_GINGER = (0.36, 0.11, 0.035)
+H_GREY = (0.36, 0.36, 0.36)
+WHITE = (0.80, 0.80, 0.78)
+OFFWHITE = (0.66, 0.65, 0.62)
+BLACK = (0.012, 0.012, 0.014)
+SILVER = (0.62, 0.64, 0.66)
+BLUE_EYE = (0.12, 0.22, 0.34)
+GREEN_EYE = (0.14, 0.22, 0.12)
+
+SH_X, SH_Z, HIP_X, HIP_Z, KNEE_Z, ELBOW_Z = pk.SH_X, pk.SH_Z, pk.HIP_X, pk.HIP_Z, pk.KNEE_Z, pk.ELBOW_Z
+
+
+# ------------------------------------------------------------------------------------------------
+# shared outfit pieces
+# ------------------------------------------------------------------------------------------------
+def side_stripes(cx, s, zc, zr, col, n=2, gap=0.011, w=0.0042, reach=0.12):
+    """Layers: `n` stripes down the outside of a limb centred at x = cx."""
+    out = []
+    for i in range(n):
+        y = (i - (n - 1) / 2) * gap + 0.004
+        out.append({"c": (cx + s * reach, y, zc), "r": (reach, w, zr), "col": col, "a": 1.0, "soft": 0.35})
+    return out
+
+
+def hair_mat(col, streak=0.35):
+    return paint("hair", col, streak=streak, mottle=0.12, mottle_scale=60.0, rough=0.5)
+
+
+def trainer_mat(s, base, flash=None, toe=None, sock=None, sock_z=0.105, dirt=0.25):
+    """Trainer upper: panels, a flash on each side, laces, a dark collar; `sock` paints the ankle."""
+    cx = s * HIP_X
+    grey = mulc(base, 0.55)
+    L = [
+        {"c": (cx, -0.150, 0.045), "r": (0.060, 0.050, 0.030), "col": toe or mulc(base, 0.82), "a": 0.9, "soft": 0.15},        # toe bumper
+        {"c": (cx, 0.075, 0.07), "r": (0.060, 0.030, 0.06), "col": toe or mulc(base, 0.82), "a": 0.9, "soft": 0.15},            # heel counter
+        {"c": (cx, -0.085, 0.10), "r": (0.017, 0.07, 0.06), "col": mulc(base, 0.7), "a": 0.9, "soft": 0.25},                     # lace panel
+    ]
+    for i in range(4):   # laces
+        L.append({"c": (cx, -0.050 - i * 0.022, 0.10), "r": (0.019, 0.0035, 0.06), "col": mulc(base, 1.1) if sum(base) < 1.2 else grey, "a": 0.9, "soft": 0.4})
+    if flash:
+        for side in (1, -1):
+            L.append({"c": (cx + side * 0.05, -0.045, 0.062), "r": (0.03, 0.050, 0.011), "rot": (0.45, 0, 0), "col": flash, "a": 1.0, "soft": 0.25})
+    L.append(zband(0.0, 0.034, (0.20, 0.17, 0.13), a=dirt, soft=1.0))
+    if sock:
+        L.append(zband(sock_z, 0.40, sock, soft=0.06))
+    return paint("trainer_" + ("l" if s > 0 else "r"), base, L, mottle=0.08, mottle_scale=90.0, rough=0.6)
+
+
+def trainers(B, base=WHITE, flash=None, sole=(0.55, 0.55, 0.52), sock=None, top=0.15, **kw):
+    sm = paint("sole", sole, [zband(-0.01, 0.007, mulc(sole, 0.35), soft=0.3)], mottle=0.1, rough=0.8)
+    for s in (1, -1):
+        B.shoe(s, trainer_mat(s, base, flash, sock=sock, **kw), sm, top=top, sole=0.028, bulk=1.06)
+
+
+def boots(B, col, sole=(0.03, 0.025, 0.02), top=0.19, toe_scuff=0.4):
+    sm = paint("sole", sole, mottle=0.1, rough=0.8)
+    for s in (1, -1):
+        cx = s * HIP_X
+        dark = mulc(col, 0.35)
+        m = paint("boot_" + ("l" if s > 0 else "r"), col, [
+            {"c": (cx, -0.165, 0.06), "r": (0.05, 0.05, 0.05), "col": mixc(col, (0.5, 0.45, 0.4), 0.5), "a": toe_scuff, "soft": 1.0},
+            {"c": (cx, -0.142, 0.05), "r": (0.06, 0.0025, 0.06), "col": dark, "a": 0.8, "soft": 0.6},
+            {"c": (cx, -0.075, 0.11), "r": (0.016, 0.06, 0.07), "col": dark, "a": 0.75, "soft": 0.3},
+            {"c": (cx, -0.06, 0.03), "r": (0.08, 0.17, 0.012), "col": dark, "a": 0.6, "soft": 0.8},
+        ] + [{"c": (cx, -0.045 - i * 0.022, 0.11), "r": (0.018, 0.003, 0.07), "col": mixc(col, (0.4, 0.3, 0.2), 0.5), "a": 0.9, "soft": 0.4} for i in range(4)],
+            mottle=0.15, mottle_scale=45.0, rough=0.5)
+        B.shoe(s, m, sm, top=top, sole=0.024, heel=0.028)
+
+
+def jeans_mat(name, cx, base=(0.045, 0.095, 0.22), fade=0.5):
+    """Denim: twill, pale wear on the thighs and knees, a seam down each side, a turned hem."""
+    pale = mixc(base, (0.45, 0.52, 0.62), 0.6)
+    L = [
+        {"c": (cx, -0.09, 0.66), "r": (0.06, 0.07, 0.17), "col": pale, "a": fade, "soft": 1.0},
+        {"c": (cx, -0.08, 0.42), "r": (0.05, 0.06, 0.07), "col": pale, "a": fade * 0.9, "soft": 1.0},
+        {"c": (cx, 0.10, 0.80), "r": (0.07, 0.06, 0.07), "col": pale, "a": fade * 0.6, "soft": 1.0},
+        {"c": (cx + (0.12 if cx > 0 else -0.12), 0.004, 0.45), "r": (0.12, 0.0028, 0.5), "col": mulc(base, 0.45), "a": 0.8, "soft": 0.5},
+        {"c": (cx + (0.12 if cx > 0 else -0.12), 0.011, 0.45), "r": (0.12, 0.0022, 0.5), "col": (0.50, 0.33, 0.12), "a": 0.5, "soft": 0.5},
+        zband(0.078, 0.100, mulc(base, 0.6), a=0.6, soft=0.2),
+        zband(0.096, 0.100, (0.50, 0.33, 0.12), a=0.6, soft=0.4),
+    ]
+    return paint(name, base, L, weave=0.30, period=0.0035, wear=0.22, rough=0.9)
+
+
+GREY = (0.22, 0.22, 0.23)
+ALL = (
+    ("front", (0.0, -5.2, 1.05), (0, 0, 0.9), 85),
+    ("side", (-5.2, 0.0, 1.05), (0, 0, 0.9), 85),
+    ("back", (0.0, 5.2, 1.05), (0, 0, 0.9), 85),
+    ("3q", (3.2, -4.1, 1.9), (0, 0, 0.9), 85),
+    ("head_front", (0.0, -0.95, 1.66), (0, 0, 1.652), 85),
+    ("head_3q", (0.58, -0.75, 1.68), (0, 0, 1.652), 85),
+    ("head_side", (-0.95, 0.0, 1.66), (0, 0, 1.652), 85),
+    ("torso", (0.35, -2.0, 1.3), (0, 0, 1.2), 85),
+)
+
+
+MAPS_VIEW = ("maps", (0.75, -2.5, 1.35), (0, 0, 1.12), 85)      # head to knee, for <name>_maps.png
+
+
+def finish(name, density=None):
+    views = tuple(v for v in ALL if not VIEWS or v[0] in VIEWS)
+    res = (int(ARGS.get("w", 500)), int(ARGS.get("h", 700)))
+    if ARGS.get("count"):
+        n = 0
+        for me, part, _ in pk.k._evaluated():
+            n += sum(len(p.vertices) - 2 for p in me.polygons)
+        return {"tris": n}
+    if QUICK:
+        return {"previews": pk.k.previews("person_%s_q" % name, None, views, res=res, ground=GREY, samples=16, sheet=4)[-1:]}
+    d = {"head": 2.3, "fore_l": 1.1, "hand_r": 1.1, "thigh_l": 0.75, "thigh_r": 0.75, "shin_l": 0.8, "shin_r": 0.8, "upper_l": 0.8, "upper_r": 0.8}
+    d.update(density or {})
+    # baked at SS times the shipped size and box-filtered down (clean stripe and lettering edges)
+    r = pk.k.finish("person_" + name + str(ARGS.get("suffix", "")), tex=TEX * SS, ao_strength=0.8, margin=0.006, bake_margin=max(3, TEX * SS // 128), previews=views, explode_ao=True, density=d, sharp=65,
+                    res=res, ground=GREY, sheet=4, maps_view=False)
+    full = "person_" + name + str(ARGS.get("suffix", ""))
+    pk.downsample_all(r, SS, full, MAPS_VIEW, res=(700, 900), ground=GREY)
+    return {"tris": r["total_tris"], "parts": {p: s["tris"] for p, s in r["parts"].items()}, "sheet": r["previews"][-1], "tex": TEX, "maps": r.get("maps_preview"), "bake_seconds": r["bake_seconds"],
+            "pivots": {p: [round(c, 4) for c in v] for p, v in pk.k.pivots.items()}}
+
+
+# ------------------------------------------------------------------------------------------------
+# the characters
+# ------------------------------------------------------------------------------------------------
+def trackie():
+    """Lad in a navy tracksuit with white stripes, white baseball cap, white trainers."""
+    H = pk.Head("lad", PALE, H_MOUSE, stubble=0.25, crop="short", iris=BLUE_EYE, blush=0.3, freckles=0.25)
+    B = pk.Body(H.skin, sh=0.97, waist=0.94, hip=0.95, depth=0.93, limb=0.95, neck=0.92)
+    navy = (0.016, 0.026, 0.085)
+    capw = paint("cap", WHITE, [zband(1.70, 1.72, mulc(WHITE, 0.75), a=0.5, soft=1.0)], weave=0.08, period=0.003, wear=0.08)
+    H.build(lambda: pk.baseball_cap(capw))
+    tee = paint("tee", WHITE, weave=0.05, period=0.003, wear=0.05)
+    top = paint("top", navy, [
+        {"c": (0, -0.2, 1.2), "r": (0.0035, 0.2, 0.33), "col": SILVER, "a": 0.9, "soft": 0.3},             # zip
+        {"c": (0, -0.2, 1.2), "r": (0.012, 0.2, 0.33), "col": mulc(navy, 0.5), "a": 0.6, "soft": 0.3, "blend": "MULTIPLY"},
+        zband(0.895, 0.935, mulc(navy, 0.6), a=0.8, soft=0.15),                                         # ribbed hem
+    ], weave=0.10, period=0.003, wear=0.12, rough=0.6)
+    B.neck()
+    B.pelvis(paint("seat", navy, weave=0.10, period=0.003, wear=0.12))
+    B.under(tee, keep=lambda a, z: z > 1.33)
+    v = lambda z: 0.0 if z < 1.36 else 0.42 * ((z - 1.36) / 0.10) ** 1.2
+    B.garment("top", top, 0.895, off=0.011, a0=v, flare=0.006,
+              wr=lambda a, z: 0.003 * math.sin(z * 60 + 2.0 * math.sin(a * 3)) * bump(z, 1.0, 0.08) - 0.006 * bump(z, 0.90, 0.02))
+    B.stand_collar(paint("collar", navy, [zband(1.512, 1.53, WHITE, soft=0.3)], weave=0.10, period=0.003), top=1.528, gap=0.42, lean=0.01)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, navy, side_stripes(s * SH_X, s, 1.12, 0.36, WHITE) + [zband(0.82, 0.85, mulc(navy, 0.6), a=0.8)], weave=0.10, period=0.003, wear=0.12, rough=0.6)
+        B.arm(s, sl, off=0.006)
+        lg = paint("leg%d" % s, navy, side_stripes(s * HIP_X, s, 0.45, 0.42, WHITE), weave=0.10, period=0.003, wear=0.14, rough=0.6)
+        B.leg(s, lg, lw=1.07)
+    trainers(B, WHITE, flash=(0.03, 0.05, 0.16))
+    return finish("trackie")
+
+
+
+def shell():
+    """90s shell suit, purple and teal, trainers."""
+    H = pk.Head("wiry", DARK, H_BLACK, crop="short", crop_a=0.9, stubble=0.15, iris=(0.05, 0.025, 0.012), blush=0.08, lip=mixc(DARK, (0.25, 0.08, 0.08), 0.5), eye_shadow=0.3)
+    B = pk.Body(H.skin, sh=0.98, waist=0.96, depth=0.95, limb=0.97)
+    purple, teal = (0.14, 0.022, 0.24), (0.012, 0.25, 0.25)
+    H.build(lambda: pk.hair_cap(hair_mat(H_BLACK, 0.2), [(0.0, 1.724), (0.6, 1.718), (1.1, 1.702), (1.6, 1.698), (PI, 1.672)],
+                                c=(0, 0.016, 1.684), r=(0.0785, 0.0995, 0.089), power=0.7, nphi=4, turn=0.004))
+    kw = dict(mottle=0.14, mottle_scale=28.0, wear=0.10, rough=0.4)
+    flash = [{"c": (0, 0, 1.19), "r": (0.5, 0.5, 0.020), "rot": (0, 0.42, 0), "col": WHITE, "a": 1.0, "soft": 0.15},
+             {"c": (0, 0, 1.135), "r": (0.5, 0.5, 0.035), "rot": (0, 0.42, 0), "col": teal, "a": 1.0, "soft": 0.1}]
+    top = paint("top", purple, flash + [
+        zband(1.335, 1.60, teal, soft=0.02),
+        zband(1.325, 1.337, WHITE, soft=0.3),
+        {"c": (0, -0.2, 1.2), "r": (0.0035, 0.2, 0.33), "col": SILVER, "a": 0.9, "soft": 0.3},
+        zband(0.89, 0.93, mulc(purple, 0.55), a=0.85, soft=0.15)], **kw)
+    B.neck()
+    B.pelvis(paint("seat", purple, **kw))
+    B.under(paint("tee", (0.55, 0.55, 0.50), weave=0.05), keep=lambda a, z: z > 1.36)
+    v = lambda z: 0.0 if z < 1.40 else 0.36 * ((z - 1.40) / 0.06) ** 1.2
+    B.garment("top", top, 0.89, off=0.016, a0=v, flare=0.004,
+              wr=lambda a, z: 0.004 * math.sin(z * 48 + 2.5 * math.sin(a * 3)) * bump(z, 1.02, 0.10) - 0.010 * bump(z, 0.895, 0.02) + 0.006 * bump(z, 0.95, 0.03))
+    B.stand_collar(paint("collar", teal, [zband(1.515, 1.54, purple, soft=0.2)], **kw), top=1.532, gap=0.30, off=0.016)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, teal, [zband(1.19, 1.27, purple, soft=0.05), zband(1.18, 1.19, WHITE, soft=0.3), zband(0.82, 0.855, mulc(purple, 0.6), a=0.9)], **kw)
+        B.arm(s, sl, off=0.010, wr_amt=1.4)
+        lg = paint("leg%d" % s, purple, [{"c": (s * (HIP_X + 0.12), 0.0, 0.50), "r": (0.12, 0.022, 0.30), "col": teal, "a": 1.0, "soft": 0.1},
+                                         {"c": (s * (HIP_X + 0.12), 0.0, 0.50), "r": (0.12, 0.030, 0.31), "col": WHITE, "a": 0.0, "soft": 0.1},
+                                         zband(0.078, 0.105, mulc(purple, 0.55), a=0.85)], **kw)
+        B.leg(s, lg, lw=1.10)
+    trainers(B, WHITE, flash=(0.012, 0.25, 0.25), toe=(0.5, 0.5, 0.5))
+    return finish("shell")
+
+
+def football(name, a_col, b_col, head, legs, cap=None, collar_col=None, belly=0.0, hem=0.86):
+    """Striped football shirt (no crest, no sponsor), worn loose."""
+    H, hair = head
+    B = pk.Body(H.skin, belly=belly, depth=1.0 + belly * 2, waist=1.0 + belly * 3, limb=0.98 + belly)
+    H.build(cap)
+    collar_col = collar_col or b_col
+    shirt = paint("shirt", a_col, [zband(hem - 0.01, hem + 0.012, collar_col, soft=0.2)],
+                  stripes=[dict(axis="x", period=0.088, duty=0.5, phase=0.25, col=b_col)], weave=0.06, period=0.0025, wear=0.08, rough=0.6)
+    B.neck()
+    B.pelvis(legs["seat"])
+    B.under(H.skin, z0=1.38, keep=lambda a, z: z > 1.40)
+    B.garment("shirt", shirt, hem, z1=1.475, off=0.012, closed=True, flare=0.012, yoke=0.022, ns=24,
+              wr=lambda a, z: 0.005 * math.sin(a * 7 + z * 14) * ss((1.05 - z) / 0.15) + 0.003 * math.sin(z * 50 + 2 * math.sin(a * 3)) * bump(z, 1.0, 0.08))
+    B.fold_collar(paint("collar", collar_col, weave=0.06, period=0.0025), ztop=1.508, leaf=0.034, gap=0.34, off=0.012, edge_off=0.030, point=0.022)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, a_col, [zband(1.205, 1.232, collar_col, soft=0.15)], stripes=[dict(axis="x", period=0.088, duty=0.5, phase=0.25, col=b_col)], weave=0.06, period=0.0025, rough=0.6)
+        B.arm(s, sl, short=True, off=0.004)
+    legs["build"](B)
+    return finish(name)
+
+
+def stripes():
+    """Black-and-white striped football shirt, jeans, trainers."""
+    def head():
+        H = pk.Head("bloke", RUDDY, H_DARK, crop="short", stubble=0.6, iris=(0.10, 0.16, 0.22), blush=0.38, wrinkles=0.3)
+        return H, None
+
+    def build(B):
+        for s in (1, -1):
+            B.leg(s, jeans_mat("jeans%d" % s, s * HIP_X), lw=1.03)
+        trainers(B, WHITE, flash=(0.02, 0.02, 0.02))
+    return football("stripes", OFFWHITE, (0.016, 0.016, 0.018), head(), dict(seat=paint("seat", (0.045, 0.095, 0.22), weave=0.3, period=0.0035, wear=0.2), build=build), belly=0.035)
+
+
+def redwhite():
+    """Red-and-white striped football shirt, black shorts, dark cap."""
+    H = pk.Head("lad", FAIR, H_GINGER, crop="short", freckles=0.45, iris=GREEN_EYE, blush=0.3, brow=mixc(H_GINGER, FAIR, 0.3))
+    black = (0.014, 0.014, 0.016)
+    capm = paint("cap", (0.018, 0.018, 0.022), weave=0.15, period=0.003, wear=0.15)
+
+    def build(B):
+        sh = paint("shorts", black, [zband(0.585, 0.60, WHITE, a=0.9, soft=0.3)], weave=0.06, period=0.003, wear=0.1, rough=0.5)
+        for s in (1, -1):
+            sock = paint("shin%d" % s, FAIR, [zband(0.0, 0.215, WHITE, soft=0.03), zband(0.185, 0.20, (0.45, 0.02, 0.02), soft=0.2)], mottle=0.06, mottle_scale=180.0)
+            thigh = paint("thigh%d" % s, FAIR, mottle=0.06, mottle_scale=180.0)
+            B.leg(s, thigh, kind="shorts", shin_mat=sock, short_mat=sh, short_len=0.235)
+        trainers(B, WHITE, flash=(0.45, 0.02, 0.02), sock=WHITE)
+    return football("redwhite", (0.50, 0.025, 0.02), OFFWHITE, (H, None), dict(seat=paint("seat", black, weave=0.06), build=build), cap=lambda: pk.baseball_cap(capm), collar_col=OFFWHITE, hem=0.84)
+
+
+def oldlad():
+    """Older man: flat cap, beige anorak, grey trousers, brown shoes; heavier build, grey hair."""
+    H = pk.Head("old", RUDDY, H_GREY, crop="receding", stubble=0.25, stubble_col=(0.4, 0.4, 0.4), iris=(0.16, 0.22, 0.28), blush=0.42, wrinkles=1.0, brow=(0.42, 0.42, 0.42), brow_w=1.3, eye_open=0.8, lip_a=0.45)
+    B = pk.Body(H.skin, sh=1.0, waist=1.12, hip=1.05, depth=1.07, belly=0.05, seat=0.005, limb=1.03, neck=1.05)
+    tweed = hwm_tweed()
+    H.build(lambda: pk.flat_cap(tweed))
+    beige = (0.42, 0.36, 0.24)
+    dk = mulc(beige, 0.55)
+    an = paint("anorak", beige, [
+        {"c": (0, -0.2, 1.15), "r": (0.004, 0.2, 0.36), "col": dk, "a": 0.9, "soft": 0.3},
+        {"c": (0.016, -0.2, 1.15), "r": (0.002, 0.2, 0.36), "col": dk, "a": 0.5, "soft": 0.5},
+        {"c": (0.105, -0.2, 0.975), "r": (0.052, 0.2, 0.003), "rot": (0, 0.12, 0), "col": dk, "a": 0.85, "soft": 0.4},
+        {"c": (-0.105, -0.2, 0.975), "r": (0.052, 0.2, 0.003), "rot": (0, -0.12, 0), "col": dk, "a": 0.85, "soft": 0.4},
+        {"c": (0.105, -0.2, 0.96), "r": (0.058, 0.2, 0.022), "rot": (0, 0.12, 0), "col": dk, "a": 0.18, "soft": 0.2},
+        {"c": (-0.105, -0.2, 0.96), "r": (0.058, 0.2, 0.022), "rot": (0, -0.12, 0), "col": dk, "a": 0.18, "soft": 0.2},
+        zband(0.835, 0.85, dk, a=0.6, soft=0.4),
+        zband(0.99, 1.0, dk, a=0.35, soft=0.6),
+    ], weave=0.12, period=0.003, wear=0.18, rough=0.7)
+    B.neck()
+    grey = (0.10, 0.10, 0.105)
+    B.pelvis(paint("seat", grey, weave=0.3, period=0.004, wear=0.15))
+    check = paint("shirtc", (0.50, 0.52, 0.50), stripes=[dict(axis="x", period=0.02, duty=0.18, col=(0.20, 0.30, 0.42), a=0.7), dict(axis="z", period=0.02, duty=0.18, col=(0.20, 0.30, 0.42), a=0.7)], weave=0.05)
+    B.under(check, keep=lambda a, z: z > 1.30 and (abs(wrap(a)) < 0.9 or z > 1.42))
+    v = lambda z: 0.0 if z < 1.33 else 0.46 * ((z - 1.33) / 0.13) ** 1.1
+    B.garment("anorak", an, 0.835, off=0.016, a0=v, flare=0.012,
+              wr=lambda a, z: 0.004 * math.sin(z * 40 + 2.0 * math.sin(a * 3)) * bump(z, 0.98, 0.10) + 0.004 * bump(z, 0.99, 0.02))
+    B.fold_collar(paint("coll", beige, weave=0.12, period=0.003, wear=0.18), ztop=1.515, leaf=0.045, gap=0.42, off=0.014, edge_off=0.022)
+    k = pk.k
+    k.set_part("body")
+    for s in (1, -1):   # shirt collar points and a dark tie knot
+        pass
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, beige, [zband(0.822, 0.85, dk, a=0.5, soft=0.3)], weave=0.12, period=0.003, wear=0.18, rough=0.7)
+        B.arm(s, sl, off=0.010)
+        lg = paint("leg%d" % s, grey, weave=0.3, period=0.004, wear=0.15)
+        B.leg(s, lg, lw=1.06, crease=0.0035)
+    boots(B, (0.16, 0.075, 0.03), top=0.14, toe_scuff=0.25)
+    return finish("oldlad")
+
+
+def hwm_tweed():
+    return pk.k.mat_cloth("tweed", (0.11, 0.10, 0.075), weave=0.40, period=0.0045, fleck=(0.24, 0.20, 0.12), fleck_amt=0.45, check=(0.20, 0.10, 0.05), check_period=0.05, check_amt=0.22, wear=0.15)
+
+
+FEMALE = dict(sh=0.90, waist=0.83, hip=1.02, depth=0.86, bust=0.022, seat=0.006, limb=0.84, neck=0.80, foot=0.88, hand=0.86)
+
+
+def puffer():
+    """Young woman: ponytail, puffer jacket, leggings, white trainers."""
+    H = pk.Head("lass", FAIR, H_BLOND, crop="full", crop_a=0.9, iris=BLUE_EYE, blush=0.35, lip=(0.50, 0.10, 0.14), lip_a=0.85, liner=0.5, brow=(0.16, 0.10, 0.05), brow_w=0.55, brow_z=0.004, brow_arch=0.08, eye_shadow=-0.45)
+    B = pk.Body(H.skin, **FEMALE)
+    k = pk.k
+    gold = paint("gold", (0.85, 0.60, 0.16), mottle=0.1, rough=0.25)
+
+    def extras():
+        hm = hair_mat(H_BLOND, 0.3)
+        pk.hair_cap(hm, [(0.0, 1.724), (0.55, 1.716), (1.0, 1.690), (1.45, 1.684), (1.9, 1.655), (PI, 1.615)])
+        pk.hair_blob("tail", hm, [("e", (0, 0.112, 1.735), (0.024, 0.026, 0.024)), ("c", (0, 0.125, 1.735), (0, 0.170, 1.66), 0.026, 0.022),
+                                  ("c", (0, 0.170, 1.66), (0, 0.165, 1.565), 0.022, 0.009)], tris=220)
+        k.lathe("scrunchie", [(0.016 + 0.009 * math.cos(t), 0.009 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (0, 0.118, 1.737), paint("scr", (0.45, 0.03, 0.25), mottle=0.2), rot=(-1.0, 0, 0), segs=10, closed=True)
+        for s in (1, -1):
+            k.lathe("hoop", [(0.011 + 0.0013 * math.cos(t), 0.0013 * math.sin(t)) for t in [i / 4 * 2 * PI for i in range(4)]], (s * 0.0745, 0.021, 1.612), gold, rot=(PI / 2, 0, s * 0.4), segs=10, closed=True)
+    H.build(extras)
+    pink = (0.62, 0.07, 0.22)
+    per = 0.085
+    seams = [dict(axis="z", period=per, duty=0.12, phase=-0.93 / per + 0.06, col=mulc(pink, 0.45), a=0.85)]
+    pm = paint("puffer", pink, [{"c": (0, -0.2, 1.2), "r": (0.004, 0.2, 0.33), "col": mulc(pink, 0.35), "a": 0.9, "soft": 0.3}], stripes=seams, mottle=0.08, mottle_scale=40.0, wear=0.06, rough=0.4)
+    B.neck()
+    black = (0.016, 0.016, 0.018)
+    B.pelvis(paint("seat", black, weave=0.05, wear=0.05))
+    puff = lambda a, z: 0.013 * abs(math.sin(PI * (z - 0.93) / per)) ** 0.6
+    zs = [0.93 + per * i / 2 for i in range(1, 12)] + [1.425, 1.445]
+    B.garment("puffer", pm, 0.93, off=0.016, a0=lambda z: 0.0, wr=puff, zs=zs, yoke=0.016, rim=0.012)
+    B.stand_collar(paint("pcollar", pink, mottle=0.08, mottle_scale=40.0, rough=0.4), top=1.55, off=0.030, gap=0.12, base_off=0.018, rim=0.016)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, pink, [zband(0.822, 0.845, mulc(pink, 0.4), a=0.9)], stripes=[dict(axis="z", period=0.08, duty=0.12, phase=0.3, col=mulc(pink, 0.45), a=0.85)], mottle=0.08, mottle_scale=40.0, rough=0.4)
+        B.arm(s, sl, off=0.022, puff=lambda a, z: 0.008 * abs(math.sin(PI * (z / 0.08 + 0.3 - 0.06))) ** 0.6, wr_amt=0.3)
+        lg = paint("leg%d" % s, black, [{"c": (s * HIP_X, -0.08, 0.42), "r": (0.04, 0.05, 0.05), "col": (0.06, 0.06, 0.065), "a": 0.5, "soft": 1.0}], weave=0.05, wear=0.08, rough=0.6)
+        B.leg(s, lg, kind="slim", lw=1.0)
+    trainers(B, WHITE, flash=(0.62, 0.07, 0.22), sock=WHITE, sock_z=0.10, top=0.145)
+    return finish("puffer")
+
+
+def coat():
+    """Woman with a bob in a long coat, dark tights, court shoes."""
+    H = pk.Head("woman", PALE, H_BROWN, crop="full", crop_a=0.9, iris=(0.14, 0.09, 0.04), blush=0.3, lip=(0.42, 0.06, 0.07), lip_a=0.85, liner=0.35, brow=(0.07, 0.04, 0.02), brow_w=0.6, brow_z=0.003, brow_arch=0.06, wrinkles=0.3, eye_shadow=-0.35)
+    fm = dict(FEMALE)
+    fm.update(waist=0.92, hip=1.05, depth=0.93, limb=0.90, bust=0.026)
+    B = pk.Body(H.skin, **fm)
+    k = pk.k
+    H.build(lambda: pk.hair_cap(hair_mat(H_BROWN, 0.35), [(0.0, 1.702), (0.60, 1.699), (0.80, 1.645), (1.0, 1.612), (PI, 1.606)],
+                                c=(0, 0.020, 1.684), r=(0.094, 0.112, 0.101), power=0.6, nth=26, nphi=5, turn=0.014))
+    camel = (0.30, 0.17, 0.075)
+    dk = mulc(camel, 0.5)
+    cm = paint("coat", camel, [
+        zband(1.03, 1.075, dk, a=0.55, soft=0.12),                       # belt
+        {"c": (0.105, -0.2, 0.90), "r": (0.045, 0.2, 0.003), "rot": (0, 0.2, 0), "col": dk, "a": 0.8, "soft": 0.4},
+        {"c": (-0.105, -0.2, 0.90), "r": (0.045, 0.2, 0.003), "rot": (0, -0.2, 0), "col": dk, "a": 0.8, "soft": 0.4},
+        {"c": (0, 0.2, 0.62), "r": (0.003, 0.2, 0.22), "col": dk, "a": 0.7, "soft": 0.4},      # back vent
+    ] + [{"c": (0.035, -0.16, z), "r": (0.011, 0.1, 0.011), "col": (0.05, 0.03, 0.02), "a": 1.0, "soft": 0.2} for z in (0.95, 1.12, 1.22)],
+        weave=0.22, period=0.004, wear=0.12, rough=0.85)
+    B.neck()
+    tights = (0.050, 0.038, 0.036)
+    B.pelvis(paint("seat", tights, mottle=0.03))
+    scarf = paint("scarf", (0.10, 0.22, 0.30), stripes=[dict(axis="z", period=0.03, duty=0.3, col=(0.5, 0.45, 0.3), a=0.8)], weave=0.2, period=0.003)
+    B.under(scarf, keep=lambda a, z: z > 1.24 and (abs(wrap(a)) < 0.9 or z > 1.42), off=0.004)
+    v = lambda z: -0.035 if z < 1.26 else -0.035 + 0.50 * ((z - 1.26) / 0.20) ** 1.0
+    B.garment("coat", cm, 0.80, off=0.016, a0=v, yoke=0.024, hang=0.90, flare=0.0, rim=0.003,
+              wr=lambda a, z: -0.006 * bump(z, 1.05, 0.03) + 0.003 * math.sin(a * 9 + z * 10) * ss((1.0 - z) / 0.1))
+    B.skirts(paint("coatskirt", camel, [{"c": (0.035, -0.2, 0.80), "r": (0.011, 0.1, 0.011), "col": (0.05, 0.03, 0.02), "a": 1.0, "soft": 0.2},
+                                        {"c": (0, 0.2, 0.62), "r": (0.004, 0.2, 0.22), "col": dk, "a": 0.7, "soft": 0.4}], weave=0.22, period=0.004, wear=0.12, rough=0.85),
+             z0=0.47, z1=0.84, off=0.0155, flare=0.03, hang=0.90)
+    B.fold_collar(paint("ccollar", camel, weave=0.22, period=0.004, wear=0.12), ztop=1.50, leaf=0.06, gap=0.50, off=0.016, edge_off=0.024, point=0.05)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, camel, [zband(0.84, 0.846, dk, a=0.7, soft=0.5)], weave=0.22, period=0.004, wear=0.12, rough=0.85)
+        B.arm(s, sl, off=0.010)
+        lg = paint("leg%d" % s, tights, [{"c": (s * HIP_X, -0.06, 0.28), "r": (0.03, 0.04, 0.16), "col": mixc(tights, PALE, 0.25), "a": 0.6, "soft": 1.0}], mottle=0.03, rough=0.5)
+        B.leg(s, lg, kind="slim", lw=1.0)
+    sm = paint("sole", (0.02, 0.02, 0.02), rough=0.6)
+    for s in (1, -1):
+        cx = s * HIP_X
+        sh = paint("court%d" % s, tights, [zband(0.0, 0.062, (0.014, 0.014, 0.016), soft=0.08),
+                                           {"c": (cx, -0.165, 0.05), "r": (0.06, 0.06, 0.05), "col": (0.014, 0.014, 0.016), "a": 1.0, "soft": 0.1},
+                                           {"c": (cx, 0.08, 0.06), "r": (0.05, 0.035, 0.045), "col": (0.014, 0.014, 0.016), "a": 1.0, "soft": 0.1},
+                                           {"c": (cx, -0.05, 0.085), "r": (0.028, 0.075, 0.035), "col": tights, "a": 1.0, "soft": 0.12}], mottle=0.03, rough=0.35)
+        B.shoe(s, sh, sm, top=0.14, sole=0.030, heel=0.045, bulk=0.9)
+    # handbag on a long strap
+    k.set_part("body")
+    bag = paint("bag", (0.05, 0.02, 0.012), [zband(0.905, 0.91, (0.6, 0.45, 0.15), a=0.8, soft=0.5)], mottle=0.15, mottle_scale=50.0, rough=0.45)
+    k.box("bag", (0.05, 0.20, 0.15), (-0.258, 0.02, 0.84), bag, bevel=0.012)
+    strap = [(-0.245, 0.02, 0.91)] + [tuple(B.pt(z, -1.35, 0.045 if z < 1.38 else 0.036)) for z in (1.0, 1.15, 1.30, 1.40)] + [(-0.15, 0.01, 1.468), (-0.12, 0.06, 1.44)] + [tuple(B.pt(z, -2.1, 0.04)) for z in (1.30, 1.15, 1.0)] + [(-0.245, 0.06, 0.91)]
+    k.sweep("strap", strap, [(-0.008, -0.002), (0.008, -0.002), (0.008, 0.002), (-0.008, 0.002)], bag, side=(0, 1, 0))
+    return finish("coat")
+
+
+REFLECT = (0.60, 0.62, 0.64)
+
+
+def hivis_layers(col, braces=True):
+    L = [zband(1.03, 1.085, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(1.20, 1.255, REFLECT, soft=0.06, dr=-0.35, h=0.25),
+         zband(1.026, 1.03, mulc(col, 0.5), a=0.6, soft=0.5), zband(1.255, 1.259, mulc(col, 0.5), a=0.6, soft=0.5)]
+    if braces:
+        for s in (1, -1):
+            L.append({"c": (s * 0.105, 0, 1.44), "r": (0.026, 2, 0.20), "col": REFLECT, "a": 1.0, "soft": 0.08, "dr": -0.35, "h": 0.25})
+    L.append({"c": (0, -0.2, 1.15), "r": (0.004, 0.2, 0.36), "col": mulc(col, 0.35), "a": 0.9, "soft": 0.3})
+    L.append({"c": (0, 0, 1.0), "r": (1, 1, 1), "col": (0.12, 0.10, 0.08), "a": 0.35, "soft": 0.5, "noise": 9.0, "thresh": 0.62, "width": 0.08})   # grime
+    return L
+
+
+def workman():
+    """Hi-vis orange jacket with reflective bands, beanie, navy trousers, tan boots."""
+    H = pk.Head("bloke", TAN, H_DARK, crop="short", stubble=0.9, iris=(0.12, 0.07, 0.03), blush=0.3, wrinkles=0.5)
+    B = pk.Body(H.skin, sh=1.02, waist=1.06, depth=1.04, belly=0.02, limb=1.04, neck=1.08)
+    wool = paint("beanie", (0.022, 0.022, 0.026), stripes=[dict(axis="x", period=0.008, duty=0.4, col=(0.0, 0.0, 0.0), a=0.45)], weave=0.3, period=0.004)
+    H.build(lambda: pk.beanie(wool))
+    orange = (0.85, 0.24, 0.02)
+    jm = paint("hivis", orange, hivis_layers(orange), weave=0.08, period=0.003, wear=0.15, rough=0.6)
+    B.neck()
+    navy = (0.022, 0.030, 0.062)
+    B.pelvis(paint("seat", navy, weave=0.25, period=0.004, wear=0.2))
+    B.under(paint("fleece", (0.03, 0.035, 0.04), weave=0.2, period=0.004), keep=lambda a, z: z > 1.33)
+    v = lambda z: 0.0 if z < 1.36 else 0.40 * ((z - 1.36) / 0.10) ** 1.2
+    B.garment("hivis", jm, 0.85, off=0.018, a0=v, flare=0.014,
+              wr=lambda a, z: 0.004 * math.sin(z * 40 + 2.0 * math.sin(a * 3)) * bump(z, 0.98, 0.10))
+    B.stand_collar(paint("hcollar", (0.03, 0.035, 0.04), weave=0.2, period=0.004), top=1.535, gap=0.30, off=0.016, base_off=0.016)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, orange, [zband(0.90, 0.95, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(1.14, 1.19, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(0.82, 0.84, mulc(orange, 0.4), a=0.8),
+                                            {"c": (0, 0, 1.0), "r": (1, 1, 1), "col": (0.12, 0.10, 0.08), "a": 0.35, "soft": 0.5, "noise": 9.0, "thresh": 0.62, "width": 0.08}],
+                   weave=0.08, period=0.003, wear=0.15, rough=0.6)
+        B.arm(s, sl, off=0.012)
+        lg = paint("leg%d" % s, navy, [{"c": (s * HIP_X, -0.08, 0.42), "r": (0.06, 0.06, 0.09), "col": (0.20, 0.17, 0.13), "a": 0.4, "soft": 1.0},
+                                       zband(0.07, 0.2, (0.20, 0.17, 0.13), a=0.35, soft=1.0)], weave=0.25, period=0.004, wear=0.2)
+        B.leg(s, lg, lw=1.05)
+    boots(B, (0.42, 0.24, 0.09), sole=(0.05, 0.04, 0.03), top=0.19, toe_scuff=0.5)
+    return finish("workman")
+
+
+def hoodie():
+    """Grey hoodie with the hood up, jeans, trainers."""
+    H = pk.Head("lad", PALE, H_DARK, crop="short", stubble=0.4, iris=(0.12, 0.08, 0.04), blush=0.2, eye_shadow=0.5)
+    B = pk.Body(H.skin, sh=0.98, waist=0.96, depth=0.95, limb=0.96, neck=0.92)
+    grey = (0.19, 0.195, 0.20)
+    dk = mulc(grey, 0.55)
+    kw = dict(weave=0.18, period=0.0035, fleck=(0.30, 0.30, 0.31), fleck_amt=0.35, wear=0.12, rough=0.9)
+    H.build(lambda: pk.hood(paint("hood", grey, **kw)))
+    hm = paint("hoodie", grey, [
+        zband(0.875, 0.915, dk, a=0.5, soft=0.15),
+        # kangaroo pocket: a darker outline on the front
+        {"c": (0, -0.2, 1.065), "r": (0.105, 0.2, 0.003), "col": dk, "a": 0.8, "soft": 0.4},
+        {"c": (0.12, -0.2, 1.0), "r": (0.003, 0.2, 0.07), "rot": (0, -0.35, 0), "col": dk, "a": 0.8, "soft": 0.4},
+        {"c": (-0.12, -0.2, 1.0), "r": (0.003, 0.2, 0.07), "rot": (0, 0.35, 0), "col": dk, "a": 0.8, "soft": 0.4},
+        {"c": (0, -0.2, 1.0), "r": (0.13, 0.2, 0.07), "col": dk, "a": 0.12, "soft": 0.1},
+    ], **kw)
+    B.neck()
+    B.pelvis(paint("seat", (0.045, 0.095, 0.22), weave=0.3, period=0.0035, wear=0.2))
+    B.garment("hoodie", hm, 0.875, z1=1.478, off=0.016, closed=True, flare=0.008, ns=24,
+              wr=lambda a, z: 0.004 * math.sin(z * 44 + 2.2 * math.sin(a * 3)) * bump(z, 1.0, 0.10) - 0.008 * bump(z, 0.88, 0.02) + 0.006 * bump(z, 0.94, 0.03))
+    # the hood's neck: a soft roll round the throat, and the drawstrings
+    k = pk.k
+    k.set_part("body")
+    NK = pk.Curve([(1.44, 0.105, 0.085, 0.10, 0.012), (1.50, 0.088, 0.082, 0.098, 0.014), (1.57, 0.080, 0.080, 0.10, 0.016)])
+    pk.form("hood_neck", NK, paint("hoodn", grey, **kw), [1.455, 1.50, 1.545, 1.575], nseg=14, caps=(False, False), lip=(0, 0.02))
+    cord = paint("cord", (0.5, 0.5, 0.48), rough=0.8)
+    for s in (1, -1):
+        p0 = B.pt(1.44, s * 0.25, 0.02)
+        k.tube("cord", [p0, B.pt(1.38, s * 0.22, 0.02), B.pt(1.30, s * 0.20, 0.02), B.pt(1.25 + 0.02 * s, s * 0.20, 0.019)], 0.003, cord, segs=4)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, grey, [zband(0.822, 0.86, dk, a=0.5, soft=0.15)], **kw)
+        B.arm(s, sl, off=0.010, wr_amt=1.3)
+        B.leg(s, jeans_mat("jeans%d" % s, s * HIP_X, base=(0.05, 0.085, 0.17), fade=0.6), lw=1.06)
+    trainers(B, (0.70, 0.70, 0.68), flash=(0.02, 0.02, 0.02), toe=(0.4, 0.4, 0.4))
+    return finish("hoodie")
+
+
+def denim():
+    """Denim jacket open over a white T-shirt, black jeans."""
+    H = pk.Head("wiry", BROWN, H_BLACK, crop="short", stubble=0.5, tash=None, iris=(0.07, 0.035, 0.015), blush=0.12, eye_shadow=0.35, lip=mixc(BROWN, (0.30, 0.09, 0.08), 0.5))
+    B = pk.Body(H.skin, sh=0.99, waist=0.97, depth=0.96, limb=0.97)
+    H.build(lambda: pk.hair_blob("hair", hair_mat(H_BLACK, 0.3), pk.HAIR["curtains"], tris=420))
+    blue = (0.060, 0.125, 0.27)
+    pale = mixc(blue, (0.45, 0.52, 0.62), 0.6)
+    tan = (0.50, 0.33, 0.12)
+    seams = []
+    for s in (1, -1):
+        seams += [
+            {"c": (s * 0.10, -0.2, 1.285), "r": (0.045, 0.2, 0.0035), "col": mulc(blue, 0.45), "a": 0.85, "soft": 0.4},        # pocket flap
+            {"c": (s * 0.10, -0.2, 1.262), "r": (0.045, 0.2, 0.022), "col": mulc(blue, 0.5), "a": 0.25, "soft": 0.15},
+            {"c": (s * 0.10, -0.2, 1.268), "r": (0.006, 0.2, 0.006), "col": (0.55, 0.42, 0.22), "a": 1.0, "soft": 0.3},        # flap button
+            {"c": (s * 0.075, -0.2, 1.10), "r": (0.0025, 0.2, 0.15), "rot": (0, -s * 0.12, 0), "col": tan, "a": 0.55, "soft": 0.5},  # front seams
+            {"c": (s * 0.125, 0.2, 1.15), "r": (0.0025, 0.2, 0.2), "rot": (0, s * 0.10, 0), "col": tan, "a": 0.55, "soft": 0.5},
+        ]
+    jm = paint("denim", blue, seams + [
+        zband(0.925, 0.965, mulc(blue, 0.6), a=0.6, soft=0.12), zband(0.962, 0.966, tan, a=0.6, soft=0.5),
+        zband(1.335, 1.340, tan, a=0.55, soft=0.5),
+        {"c": (0, 0.1, 1.2), "r": (0.14, 0.12, 0.2), "col": pale, "a": 0.35, "soft": 1.0},
+        {"c": (0, -0.1, 1.15), "r": (0.2, 0.12, 0.2), "col": pale, "a": 0.25, "soft": 1.0},
+    ], weave=0.30, period=0.0035, wear=0.2, rough=0.9)
+    B.neck()
+    blackj = (0.020, 0.020, 0.024)
+    B.pelvis(paint("seat", blackj, weave=0.25, period=0.0035, wear=0.2))
+    tee = paint("tee", WHITE, [zband(1.462, 1.478, mulc(WHITE, 0.8), a=0.7, soft=0.3)], weave=0.05, period=0.003, wear=0.06)
+    B.under(tee, z0=0.95, keep=lambda a, z: abs(wrap(a)) < 0.75 or z > 1.36, off=0.003)
+    v = lambda z: 0.34 + 0.08 * bump(z, 1.2, 0.2) + (0.30 * ((z - 1.36) / 0.10) ** 1.2 if z > 1.36 else 0.0)
+    B.garment("jacket", jm, 0.925, off=0.015, a0=v, flare=0.004, ns=20,
+              wr=lambda a, z: 0.003 * math.sin(z * 50 + 2.0 * math.sin(a * 3)) * bump(z, 1.05, 0.10))
+    B.fold_collar(paint("dcollar", blue, [zband(1.44, 1.60, pale, a=0.2, soft=1.0)], weave=0.30, period=0.0035, wear=0.2), ztop=1.505, leaf=0.05, gap=0.55, off=0.014, edge_off=0.022, point=0.03)
+    k = pk.k
+    k.set_part("body")
+    brass = paint("brass", (0.55, 0.42, 0.22), rough=0.3)
+    for z in (0.945, 1.03, 1.115, 1.20, 1.285):
+        k.lathe("stud", [(0.0, 0.003), (0.006, 0.002), (0.007, 0.0)], B.pt(z, v(z) + 0.05, 0.0165), brass, rot=(PI / 2, 0, 0.3), segs=6)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, blue, [zband(0.822, 0.862, mulc(blue, 0.6), a=0.6, soft=0.12), zband(0.86, 0.864, tan, a=0.6, soft=0.5),
+                                          {"c": (s * SH_X, 0.05, 1.08), "r": (0.05, 0.05, 0.08), "col": pale, "a": 0.4, "soft": 1.0}], weave=0.30, period=0.0035, wear=0.2, rough=0.9)
+        B.arm(s, sl, off=0.009)
+        B.leg(s, jeans_mat("jeans%d" % s, s * HIP_X, base=blackj, fade=0.12), lw=1.0)
+    boots(B, (0.03, 0.028, 0.028), top=0.17, toe_scuff=0.25)
+    return finish("denim")
+
+
+# ---- police -------------------------------------------------------------------------------------
+POLICE_BLACK = (0.012, 0.013, 0.018)
+
+
+def police_legs(B, lw=1.03):
+    for s in (1, -1):
+        lg = paint("leg%d" % s, POLICE_BLACK, weave=0.25, period=0.004, wear=0.12)
+        B.leg(s, lg, lw=lw, crease=0.0035)
+    boots(B, (0.014, 0.014, 0.016), top=0.19, toe_scuff=0.3)
+
+
+def kit_belt(B, off, z=0.975):
+    """Black duty belt with a buckle, pouches, cuffs and a baton ring (body part)."""
+    k = pk.k
+    k.set_part("body")
+    leather = paint("kit", (0.014, 0.014, 0.015), mottle=0.2, mottle_scale=60.0, rough=0.45)
+    silver = paint("silver", SILVER, mottle=0.1, rough=0.3)
+    pk.form("belt", B.T, leather, [z - 0.022, z + 0.022], nseg=20, off=off, p=pk.TP, caps=(False, False), lip=(0.008, 0.008))
+    p = B.pt(z, 0, off)
+    k.box("buckle", (0.05, 0.008, 0.04), (0, p.y - 0.003, z), silver, bevel=0.003)
+    for a, size in ((0.75, (0.06, 0.035, 0.085)), (-0.8, (0.075, 0.03, 0.065)), (-2.2, (0.06, 0.035, 0.08)), (2.45, (0.05, 0.03, 0.10))):
+        q = B.pt(z, a, off + size[1] / 2)
+        k.box("pouch", size, (q.x, q.y, z - 0.012), leather, rot=(0, 0, math.atan2(q.x, -q.y) if abs(a) < 1.6 else math.atan2(-q.x, q.y)), bevel=0.006)
+    q = B.pt(z, 1.62, off + 0.02)
+    k.cyl("baton", 0.014, 0.30, (q.x, q.y, z - 0.10), leather, segs=8)
+    k.cyl("baton_grip", 0.017, 0.05, (q.x, q.y, z + 0.06), leather, segs=8)
+
+
+def radio(B, off, s=1):
+    """Personal radio clipped high on the chest, with its aerial and a curly lead."""
+    k = pk.k
+    k.set_part("body")
+    blk = paint("radio", (0.016, 0.016, 0.018), [zband(1.375, 1.39, (0.08, 0.08, 0.085), a=0.9, soft=0.3)], mottle=0.1, rough=0.4)
+    p = B.pt(1.345, s * 0.50, off + 0.014)
+    rz = math.atan2(p.x, -p.y) * 0.8
+    k.box("radio", (0.042, 0.026, 0.085), p, blk, rot=(0.12, 0, rz), bevel=0.004)
+    k.cyl("aerial", 0.004, 0.07, (p.x + s * 0.012, p.y + 0.012, p.z + 0.075), blk, segs=5)
+    k.cyl("knob", 0.006, 0.014, (p.x - s * 0.01, p.y + 0.004, p.z + 0.048), blk, segs=6)
+    k.tube("lead", [p + Vector((0, -0.006, -0.04)), B.pt(1.22, s * 0.62, off + 0.012), B.pt(1.10, s * 0.9, off + 0.008), B.pt(1.0, s * 1.2, off + 0.004)], 0.0035, blk, segs=4)
+
+
+def epaulettes(B, mat, z=1.458, digits=True):
+    k = pk.k
+    k.set_part("body")
+    silver = paint("epsilver", SILVER, rough=0.3)
+    for s in (1, -1):
+        k.box("epaulette", (0.085, 0.048, 0.008), (s * 0.150, 0.006, z), mat, rot=(0, s * 0.42, 0), bevel=0.002)
+        if digits:
+            for i in range(3):
+                k.box("epnum", (0.008, 0.012, 0.004), (s * (0.150 + (i - 1) * 0.014), 0.006, z + 0.0055 - (i - 1) * 0.006 * 1.0 * (1 if s > 0 else 1)), silver, rot=(0, s * 0.42, 0))
+
+
+def shirt_and_tie(B, keep_z=1.26):
+    k = pk.k
+    white = paint("shirt", (0.72, 0.72, 0.70), weave=0.05, period=0.003, wear=0.05)
+    B.under(white, keep=lambda a, z: z > keep_z and (abs(wrap(a)) < 0.9 or z > 1.42), off=0.002)
+    B.fold_collar(white, ztop=1.512, leaf=0.026, gap=0.16, off=0.007, edge_off=0.009, point=0.016)
+    k.set_part("body")
+    black = paint("tie", (0.012, 0.012, 0.014), weave=0.2, period=0.002)
+
+    def tie(a, b, inset):
+        z = lerp(keep_z, 1.468, b)
+        w = 0.020 + 0.012 * (1 - b) if b < 0.86 else 0.016
+        p = B.pt(z, 0.0, 0.0065 + (0.006 if b >= 0.86 else 0.0))
+        return Vector((p.x + (a * 2 - 1) * w, p.y - 0.002 * math.sin(a * PI), z))
+    pk.surface("tie", tie, 2, 7, black, (0, 0, 1.35))
+
+
+def custodian_helmet():
+    hm = paint("helmet", (0.010, 0.011, 0.016), weave=0.25, period=0.003, wear=0.1, rough=0.8)
+    band = paint("hband", (0.006, 0.006, 0.008), rough=0.4)
+    silver = paint("hsilver", (0.70, 0.71, 0.72), mottle=0.12, mottle_scale=200.0, rough=0.3)
+    pk.custodian(hm, band, silver)
+
+
+def bobby_hivis():
+    """Beat constable: custodian helmet, white shirt and black tie under a hi-vis yellow jacket."""
+    H = pk.Head("bloke", FAIR, H_BROWN, crop="short", stubble=0.2, iris=(0.14, 0.20, 0.26), blush=0.3, wrinkles=0.3)
+    B = pk.Body(H.skin, sh=1.02, waist=1.04, depth=1.03, belly=0.015, limb=1.02, neck=1.06)
+    H.build(custodian_helmet)
+    yellow = (0.72, 0.80, 0.03)
+    jm = paint("hivis", yellow, hivis_layers(yellow)[:-1], weave=0.08, period=0.003, wear=0.08, rough=0.6)
+    B.neck()
+    B.pelvis(paint("seat", POLICE_BLACK, weave=0.25, period=0.004))
+    shirt_and_tie(B, keep_z=1.27)
+    v = lambda z: 0.0 if z < 1.29 else 0.50 * ((z - 1.29) / 0.17) ** 1.1
+    B.garment("hivis", jm, 0.86, off=0.018, a0=v, flare=0.012,
+              wr=lambda a, z: 0.004 * math.sin(z * 40 + 2.0 * math.sin(a * 3)) * bump(z, 0.98, 0.10))
+    B.fold_collar(paint("jcollar", mulc(yellow, 0.9), weave=0.08, period=0.003), ztop=1.50, leaf=0.05, gap=0.55, off=0.018, edge_off=0.026, point=0.03)
+    epaulettes(B, paint("ep", POLICE_BLACK, weave=0.2), z=1.468)
+    radio(B, 0.018)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, yellow, [zband(0.90, 0.95, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(1.14, 1.19, REFLECT, soft=0.06, dr=-0.35, h=0.25), zband(0.82, 0.84, mulc(yellow, 0.4), a=0.8)], weave=0.08, period=0.003, wear=0.08, rough=0.6)
+        B.arm(s, sl, off=0.012)
+    police_legs(B)
+    return finish("bobby_hivis")
+
+
+def bobby_jumper():
+    """Beat constable in a dark NATO jumper: ribbed knit, cloth patches on shoulders and elbows."""
+    H = pk.Head("wiry", PALE, H_GINGER, crop="short", stubble=0.15, iris=BLUE_EYE, blush=0.3, wrinkles=0.4, brow=mixc(H_GINGER, PALE, 0.2))
+    B = pk.Body(H.skin, sh=1.0, waist=1.0, depth=1.0, limb=1.0)
+    H.build(custodian_helmet)
+    navy = (0.012, 0.016, 0.034)
+    rib = [dict(axis="x", period=0.007, duty=0.45, col=(0, 0, 0), a=0.45)]
+    patch = mulc(navy, 0.55)
+    jm = paint("jumper", navy, [zband(1.405, 1.60, patch, soft=0.03), zband(0.93, 0.975, mulc(navy, 0.6), a=0.7, soft=0.1)], stripes=rib, weave=0.3, period=0.004, wear=0.1, rough=0.95)
+    B.neck()
+    B.pelvis(paint("seat", POLICE_BLACK, weave=0.25, period=0.004))
+    shirt_and_tie(B, keep_z=1.30)
+    v = lambda z: 0.0 if z < 1.33 else 0.42 * ((z - 1.33) / 0.13) ** 1.0
+    B.garment("jumper", jm, 0.93, off=0.012, a0=v, flare=0.0, yoke=0.026,
+              wr=lambda a, z: 0.003 * math.sin(z * 50 + 2.0 * math.sin(a * 3)) * bump(z, 1.02, 0.08) - 0.004 * bump(z, 0.94, 0.02))
+    epaulettes(B, paint("ep", POLICE_BLACK, weave=0.2), z=1.462)
+    radio(B, 0.012)
+    kit_belt(B, 0.016)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, navy, [{"c": (s * SH_X, 0.06, 1.075), "r": (0.07, 0.05, 0.085), "col": patch, "a": 1.0, "soft": 0.06},
+                                          zband(0.822, 0.87, mulc(navy, 0.6), a=0.7, soft=0.1)], stripes=[dict(axis="y", period=0.007, duty=0.45, col=(0, 0, 0), a=0.45)], weave=0.3, period=0.004, wear=0.1, rough=0.95)
+        B.arm(s, sl, off=0.007)
+    police_legs(B)
+    return finish("bobby_jumper")
+
+
+def armed():
+    """Armed-response officer: dark overalls, body armour, ballistic helmet, gloves."""
+    H = pk.Head("bloke", TAN, H_DARK, crop="short", stubble=0.5, iris=(0.10, 0.07, 0.04), blush=0.2, wrinkles=0.3)
+    B = pk.Body(H.skin, sh=1.03, waist=1.06, depth=1.05, chest=0.008, limb=1.05, neck=1.1)
+    navy = (0.014, 0.018, 0.032)
+    hel = paint("bhel", (0.016, 0.020, 0.034), [zband(1.60, 1.90, (0.05, 0.055, 0.07), a=0.25, soft=1.0)], mottle=0.12, mottle_scale=120.0, rough=0.5)
+    trim = paint("btrim", (0.008, 0.008, 0.010), rough=0.5)
+    H.build(lambda: pk.ballistic_helmet(hel, trim))
+    k = pk.k
+    kw = dict(weave=0.2, period=0.0035, wear=0.14, rough=0.85)
+    ov = paint("overall", navy, [zband(0.955, 0.995, (0.006, 0.006, 0.008), soft=0.08)], **kw)
+    B.neck()
+    B.pelvis(paint("seat", navy, **kw))
+    B.garment("overall", ov, 0.95, z1=1.478, off=0.008, closed=True, yoke=0.026, ns=20)
+    B.stand_collar(paint("ocollar", navy, **kw), top=1.522, gap=0.20, off=0.012)
+    # body armour: a stiff vest front and back, shoulder straps, pouches, lettering patches
+    vest = paint("vest", (0.010, 0.011, 0.015), [zband(1.10, 1.105, (0.03, 0.03, 0.035), a=0.8, soft=0.5), zband(1.18, 1.185, (0.03, 0.03, 0.035), a=0.8, soft=0.5)],
+                 weave=0.35, period=0.005, wear=0.1, rough=0.9)
+    B.garment("vest", vest, 1.02, z1=1.425, off=0.034, closed=True, yoke=0.0, ns=20, zs=[1.06, 1.15, 1.25, 1.33, 1.39])
+    for s in (1, -1):
+        k.box("vstrap", (0.06, 0.11, 0.012), (s * 0.115, 0.004, 1.462), vest, rot=(0, s * 0.30, 0), bevel=0.003)
+    white = paint("letter", (0.75, 0.75, 0.73), rough=0.7)
+    patchm = paint("patch", (0.004, 0.004, 0.006), rough=0.7)
+    pf = B.pt(1.30, 0, 0.036)
+    k.box("patch_f", (0.15, 0.006, 0.048), (0, pf.y - 0.002, 1.30), patchm)
+    pk.text_mesh("police_f", "POLICE", white, (0, pf.y - 0.0055, 1.285), 0.036)
+    pb = B.pt(1.27, PI, 0.036)
+    k.box("patch_b", (0.24, 0.006, 0.075), (0, pb.y + 0.002, 1.27), patchm)
+    pk.text_mesh("police_b", "POLICE", white, (0, pb.y + 0.0055, 1.247), 0.058, rot=(PI / 2, 0, PI))
+    for a, size in ((0.55, (0.075, 0.035, 0.10)), (-0.55, (0.075, 0.035, 0.10)), (0.0, (0.06, 0.03, 0.08))):
+        q = B.pt(1.10, a, 0.034 + size[1] / 2)
+        k.box("vpouch", size, (q.x, q.y, 1.105), vest, rot=(0, 0, math.atan2(q.x, -q.y)), bevel=0.006)
+    radio(B, 0.036, s=1)
+    kit_belt(B, 0.012, z=0.975)
+    gl = paint("glove", (0.012, 0.012, 0.014), mottle=0.15, mottle_scale=80.0, rough=0.6)
+    for s in (1, -1):
+        sl = paint("sleeve%d" % s, navy, [{"c": (s * SH_X, 0.05, 1.075), "r": (0.07, 0.05, 0.07), "col": mulc(navy, 0.5), "a": 1.0, "soft": 0.06}], **kw)
+        B.arm(s, sl, off=0.008, glove=gl, fist=(s < 0))
+        lg = paint("leg%d" % s, navy, [{"c": (s * HIP_X, -0.08, 0.41), "r": (0.07, 0.06, 0.075), "col": mulc(navy, 0.5), "a": 1.0, "soft": 0.06},
+                                       {"c": (s * (HIP_X + 0.1), 0, 0.62), "r": (0.1, 0.05, 0.06), "col": mulc(navy, 0.6), "a": 0.9, "soft": 0.08}], **kw)
+        B.leg(s, lg, lw=1.07, hem_z=0.11)
+    # thigh holster on the right
+    k.set_part("thigh_r", (-HIP_X, 0, HIP_Z))
+    hol = paint("holster", (0.010, 0.010, 0.012), mottle=0.15, rough=0.5)
+    k.box("holster", (0.035, 0.085, 0.16), (-HIP_X - 0.105, 0.0, 0.66), hol, rot=(0.15, 0, 0), bevel=0.008)
+    k.box("holster_grip", (0.026, 0.045, 0.06), (-HIP_X - 0.105, 0.03, 0.765), hol, rot=(0.5, 0, 0), bevel=0.006)
+    boots(B, (0.014, 0.014, 0.016), top=0.24, toe_scuff=0.3)
+    return finish("armed")
+
+
+PEOPLE = {"trackie": trackie, "shell": shell, "stripes": stripes, "redwhite": redwhite, "oldlad": oldlad, "puffer": puffer, "coat": coat, "workman": workman,
+          "hoodie": hoodie, "denim": denim, "bobby_hivis": bobby_hivis, "bobby_jumper": bobby_jumper, "armed": armed}
+
+if ARGS.get("list"):
+    result = {"names": list(PEOPLE)}
+elif ARGS.get("lineup"):
+    names = [n if n == "player" else "person_" + n for n in (ONLY or ["player"] + list(PEOPLE)) if n == "player" or os.path.exists(os.path.join(hwm.GAME, "person_%s.hwm" % n))]
+    pose = pk.WALK if ARGS.get("pose") == "walk" else None
+    result = pk.render_models(str(ARGS.get("out", "person_lineup")), names, pose=pose, res=(int(ARGS.get("w", 3000)), int(ARGS.get("h", 760))), turn=float(ARGS.get("turn", 0)),
+                              spacing=float(ARGS.get("spacing", 0.72)))
+else:
+    result = {}
+    for nm in (ONLY or list(PEOPLE)):
+        pk.begin()
+        result[nm] = PEOPLE[nm]()

@@ -1,0 +1,155 @@
+# Townspeople, police and job props (Blender assets)
+
+Built by `assets/people.py` and `assets/props.py` with the shared module `assets/person_kit.py`
+(which repeats the building blocks of `assets/player.py` in lighter, parametrised form, and uses
+`assets/hwm.py` unchanged for unwrapping, baking and export). Nothing here is wired into the game
+yet: these are mesh + texture files for `meshgen.rs` to load the same way it loads the player.
+
+## Files and format
+
+Every model is these files in `game/assets/`:
+
+- `<name>.hwm`: "HWM2", exactly as written by `hwm.Kit.finish()` and read by `parse_hwm`: u32 mesh
+  count, then per mesh a 16-byte name, u32 vertex count, u32 triangle count, 3 f32 pivot (game
+  space), vertices as 8 f32 (position relative to the pivot, normal, uv), u32 indices. Game space is
+  y-up: Blender (x, y, z) -> game (x, z, -y). People face game +z (Blender -y), +x is their left.
+- `<name>.png`: one baked atlas (colour x ambient occlusion), opaque, no alpha. Baked at twice the
+  shipped size and box-filtered down, so painted stripes, lettering and faces have clean edges.
+- `<name>_n.png`, `<name>_r.png`: tangent-space normal map and occlusion / roughness / metallic,
+  same layout and size as the colour (also baked at twice the size and filtered down). Conventions
+  in `assets/MAPS.md`. `person_kit.paint(..., surf=)` says what a material is made of; left out, it
+  is guessed from the name, then cloth for people (nylon if it is smooth) and paint for props.
+  `prop_beacon` has no maps.
+- `<name>.json`: part names and pivots (game space), for reference.
+
+People are `person_<name>`, props are `prop_<name>`.
+
+## People: parts and pivots
+
+The same eleven rigid parts and the same pivots as `player.hwm`, so `pose_human` drives them
+unchanged (pivots in game space, metres; they are the constants in `models.rs`):
+
+| part | pivot (x, y, z) | holds |
+|---|---|---|
+| `body` | 0, 0, 0 | torso, pelvis, neck, collar, anything worn on the trunk (belt, radio, bag) |
+| `head` | 0, 1.545, -0.012 | head, eyes, hair, hat (hood included) |
+| `thigh_l` / `thigh_r` | +-0.1, 0.82, 0 (`HIP_Y`) | thigh; shorts; the coat's skirt halves; the armed officer's holster (right) |
+| `shin_l` / `shin_r` | +-0.1, 0.40, 0 (`HIP_Y - KNEE`) | shin and shoe; sole underside at y = 0 |
+| `upper_l` / `upper_r` | +-0.196, 1.385, 0 (`SHOULDER_X`, `SHOULDER_Y`) | upper arm |
+| `fore_l` | +0.196, 1.075, 0 (`SHOULDER_Y - ELBOW`) | forearm and the open left hand |
+| `fore_r` | -0.196, 1.075, 0 | forearm only |
+| `hand_r` | -0.196, 0.74, 0 (`... - HAND`) | right hand: open and relaxed on everyone except `armed`, whose gloved hand is the player's pistol-grip fist |
+
+Notes for wiring:
+
+- Everybody stands 1.78-1.86 m to the top of the head or hat because the skeleton is shared. The
+  women are built with their own torso, limb, hand, foot and head proportions (see below) but on the
+  same joints; scaling `person_puffer` and `person_coat` uniformly by about 0.93 in the game gives
+  them a believable height without touching the animation.
+- Heads are enlarged about the neck pivot (men 1.09, women 1.06; the player uses 1.10).
+- `person_coat`: the long coat is the body down to the hips plus one half-skirt on each thigh, so the
+  skirt opens along the centre line when she walks instead of the legs poking through a rigid tube.
+- `person_hoodie`: the hood is part of `head` and turns with it; its neck roll is part of `body`.
+- No gun is modelled. `armed` has a closed fist (same construction as the player's) and an empty
+  holster shape on the right thigh; the bobbies have open hands.
+- Atlases are 512 x 512. `assets/out/person_tex_compare.png` shows the striped shirt at 512 baked directly
+  (ragged stripe edges), 512 supersampled (what ships) and 1024: the supersampled 512 is clean and
+  1024 adds very little. `tex=1024` rebuilds any of them larger (see "Rebuilding").
+
+## People: who is who
+
+Six head sculpts are shared across the set (`person_kit.HEADS`): `lad` (lean young man), `wiry`
+(long face, strong nose), `bloke` (broad jaw, full cheeks, thick neck), `old` (jowls, big nose and
+ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman). Skin tone, hair,
+stubble, freckles, lines, lipstick and eye colour are painted per character.
+
+<!-- people -->
+| model | tris | head | skin and hair | hat / hair geometry | build | clothes |
+|---|---|---|---|---|---|---|
+| `person_trackie` | 6326 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 6110 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 6126 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 6694 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 6524 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 6316 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 6668 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 6536 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 6122 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 6684 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 7072 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 7188 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 7308 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+<!-- /people -->
+
+Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the
+player's torso; `depth` scales front-to-back; `belly`, `bust`, `seat`, `chest` add to the front or
+back; `limb` scales arm and leg thickness; `foot`, `hand`, `neck` likewise. The female build
+(`people.FEMALE`) is shoulders 0.90, waist 0.83, hips 1.02, depth 0.86, a bust, limbs 0.84, hands
+0.86, feet 0.88, neck 0.80.
+
+## Props
+
+Origin on the ground under the middle; +z game (Blender -y) is the front (fridge door, washer
+porthole, cooker door, stall sign, board face, phone box door, post box slot, bin front, trolley
+front). One part `body` unless stated. Sizes are the bounding box in metres (width x, height y,
+depth z, game space).
+
+<!-- props -->
+| model | tris | atlas | size x, y, z (m) | what |
+|---|---|---|---|---|
+| `prop_fridge` | 380 | 512 | 0.57, 1.56, 0.79 | old white fridge-freezer, lower door ajar, rust at the foot, condenser grille on the back |
+| `prop_washer` | 814 | 512 | 0.68, 0.90, 0.68 | front-loading washing machine: chrome porthole, dark glass, fascia with dial and buttons, hoses at the back, scuffs and rust |
+| `prop_cooker` | 940 | 512 | 0.60, 1.01, 0.71 | free-standing gas cooker: four burners with pan supports, five knobs, oven door with window and bar handle, upstand, gas pipe |
+| `prop_bale` | 836 | 256 | 0.92, 0.42, 0.52 | small rectangular hay bale, two blue twine strings, loose stalks |
+| `prop_roundbale` | 484 | 512 | 1.20, 1.25, 1.24 | big round bale in black wrap, lying on its curved side (axis along x) |
+| `prop_roundbale_hay` | 1392 | 512 | 1.18, 1.25, 1.25 | the same bale unwrapped: straw, rolled rings showing on the ends |
+| `prop_stall` | 3125 | 512 | 1.80, 1.19, 0.69 | pasting table on trestles, tartan blanket, bric-a-brac (books, video cassettes, teapot, plates, cups, lamp, wireless, box of records, toy car, vase), cardboard sign "ALL 50p" |
+| `prop_board` | 875 | 512 | 1.53, 2.14, 0.22 | wooden noticeboard on two posts with a little roof, cork face, header "WORK GOING", twelve pinned cards |
+| `prop_phonebox` | 2148 | 512 | 0.99, 2.47, 0.99 | red telephone kiosk of our own design: glazed on three sides (opaque painted glass), panelled back, lettered fascia, squared dome |
+| `prop_postbox` | 740 | 256 | 0.53, 1.56, 0.52 | red pillar box: black base, slot under a hood, collection plate, painted door outline; no cypher |
+| `prop_wheelie` | 834 (body 312, body_paint 522) | 256 | 0.62, 1.07, 0.87 | wheelie bin; parts `body_paint` (tub and lid, neutral grey, tint this) and `body` (wheels, axle, handle, hinges) |
+| `prop_trolley` | 940 | 256 | 0.56, 1.05, 1.04 | shopping trolley: wire basket modelled as thin bars, tube chassis, red plastic handle and seat flap, castors |
+| `prop_cone` | 298 | 256 | 0.40, 0.76, 0.40 | traffic cone with a reflective sleeve |
+| `prop_bench` | 760 | 256 | 1.80, 0.89, 0.68 | park bench: cast-iron ends, five seat slats, three back slats |
+| `prop_skip` | 1834 | 512 | 3.51, 1.70, 1.95 | yellow builder's skip, rusty, stencilled "SKELBY SKIPS", full of rubble, bricks, plasterboard, planks and a pipe |
+| `prop_beacon` | 832 | 256 | 3.00, 0.70, 3.00 | job destination marker: ground ring 3 m across with four short posts, one flat amber colour |
+<!-- /props -->
+
+Tinting: only `prop_wheelie` is made for it. Its part `body_paint` (tub, lid, ribs, axle housing) is
+a neutral 50% grey with grime and scuffs baked in: multiply it by the council's bin colour. Its part
+`body` (wheels, hubs, axle, handle bar, hinges) is finished black rubber and plastic and should not
+be tinted. `prop_beacon` is a single flat colour (amber, no shading baked in) so the game can draw
+it unlit / additive / pulsing, or multiply it to another colour.
+
+Lettering is invented and generic: "POLICE" (armed officer's patches), "TELEPHONE" (kiosk),
+"WORK GOING" (noticeboard), "ALL 50p" (stall sign), "SKELBY SKIPS / TEL 55 0139" (skip). There are no
+crests, cyphers, logos or brand marks; the constable's helmet plate is a plain eight-pointed star,
+the football shirts are plain stripes, the tracksuit has two stripes.
+
+The trolley's basket is real geometry (thin three-sided bars), not an alpha-cut texture, because
+`finish()` bakes opaque atlases.
+
+## Rebuilding
+
+A headless Blender with the bridge must be listening (`node harness/blender.mjs serve 9879`).
+
+    node harness/blender.mjs run assets/people.py --port 9879 only=trackie           # bake and export one (about a minute)
+    node harness/blender.mjs run assets/people.py --port 9879 only=trackie quick=1   # unbaked preview sheet in seconds
+    node harness/blender.mjs run assets/people.py --port 9879 count=1                # triangle counts, no bake
+    node harness/blender.mjs run assets/people.py --port 9879 lineup=1               # render the exported files together
+    node harness/blender.mjs run assets/people.py --port 9879 lineup=1 pose=walk out=person_walk
+    node harness/blender.mjs run assets/props.py  --port 9879 only=fridge
+    node harness/blender.mjs run assets/props.py  --port 9879 lineup=1
+
+Bake people one per call (`for n in trackie shell ...; do ... only=$n; done`): a single call that
+bakes all of them runs past the bridge client's ten-minute timeout. Other arguments: `views=front,head_3q`
+(which previews), `tex=1024` (shipped atlas size), `ss=1` (no supersampling), `w=`, `h=` (preview size).
+
+Previews land in `assets/out/`: `person_<name>_sheet.png` / `prop_<name>_sheet.png` (rendered inside
+the bake, so with the full-size texture), and the line-ups, which load the exported `.hwm` and
+`.png` back from `game/assets/` and so show exactly what the game will get:
+`person_lineup.png`, `person_lineup_back.png`, `person_walk.png` (parts rotated about their pivots),
+`prop_lineup.png`.
+
+To add a character, write a function in `people.py` (copy `trackie`), register it in `PEOPLE`, and
+build it with `only=<name> quick=1` until it looks right.

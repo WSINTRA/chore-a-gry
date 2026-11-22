@@ -1,0 +1,21 @@
+//! Chore-A-Gry, everything that is not drawing: the simulation, the world and town generators,
+//! procedural textures and meshes as plain data, the description of what must be drawn
+//! (`gfx::Scene`, posed by `render`), and the application shell both clients run (`app::App`).
+//! No engine types: vectors are `nalgebra` (the same version Fyrox re-exports).
+pub mod animals;
+pub mod app;
+mod beasts;
+pub mod gfx;
+pub mod jobs;
+pub mod js;
+pub mod meshgen;
+pub mod models;
+pub mod plan;
+pub mod ragdoll;
+pub mod render;
+pub mod sim;
+pub mod tex;
+pub mod town;
+pub mod world;
+
+pub use nalgebra;

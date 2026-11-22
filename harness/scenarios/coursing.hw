@@ -1,0 +1,30 @@
+# Coursing on a pasture: three men and a running dog on the slip; a hare breaks, the dog is slipped and courses her up the field; she gets away through the far hedge and the dog trots back
+goto course
+hud off
+wait 2.5
+until course == wait 40
+shot the-slip
+orbit 215 3.2 1.7 1.1
+shot men-close
+orbit off
+course
+until course == law 5
+course cam 5 1.1
+speed 0.35
+burst hare-up 3 0.5
+until course == run 20
+burst the-course 16 0.45
+until course == check 40
+speed 1
+wait 1.2
+shot at-the-hedge
+until course == back 10
+wait 2
+burst trotting-back 3 0.8
+until course == wait 40
+expect course_runs >= 1
+expect course_gap > 1
+expect hare_out == false
+photo off
+shot back-on-the-slip
+expect fps > 20

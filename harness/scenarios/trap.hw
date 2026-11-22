@@ -1,0 +1,89 @@
+# Horse and trap: spawn one, climb on with F, drive it at a walk, trot and canter; side-on slow motion shows the gait and the wheels
+tp -120 9.5 3.1416
+spawn trap
+tp -120.6 7.0 3.1416
+hud off
+wait 0.8
+photo -119.4 1.4 10.2 -119.4 1.05 4.5
+shot standing-side
+photo -125.5 1.7 7.6 -120.5 1.1 4.5
+shot standing-front
+photo -115.5 2.2 1.6 -120 1.0 4.5
+shot standing-back
+photo off
+hud on
+expect prompt ~ trap
+tap f
+until on_trap == true 4
+expect in_car == true
+hud off
+orbit 55 4.2 2.0 1.5
+wait 0.6
+shot driver-front
+orbit 150 4.5 2.4 1.4
+shot driver-behind
+# walk: reins held in
+key w down
+key space down
+wait 3
+expect gait == 1
+orbit 90 5.0 1.2 1.0
+speed 0.2
+burst walk-side 6 0.45
+speed 1
+key space up
+# trot
+wait 3.5
+expect gait == 2
+expect car_kmh > 17
+expect car_kmh < 23
+orbit 90 5.0 1.2 1.0
+speed 0.2
+burst trot-side 8 0.3
+orbit 60 6 1.6 1.1
+burst trot-front3q 3 0.35
+speed 1
+# canter while its wind lasts
+cartp -150 4 -1.571
+key shift down
+wait 3.2
+expect gait == 3
+expect car_kmh > 30
+orbit 90 5.4 1.2 1.0
+speed 0.2
+burst canter-side 6 0.3
+speed 1
+key shift up
+# round a corner: the horse leads, the cart follows
+wait 1.5
+orbit 180 8 5.5 0.8
+key a down
+wait 1.3
+shot turning-from-behind
+orbit 300 7 2.2 1.0
+wait 0.5
+shot turning-front
+key a up
+orbit off
+hud on
+wait 1.0
+shot chase-cam
+release
+until car_kmh < 2 8
+expect prompt ~ down
+tap f
+until in_car == false 4
+wait 1.2
+shot got-down
+expect dead == false
+expect fps > 20
+# knocked about until it sheds a wheel: it stops for good, nothing burns, the horse stands
+mount
+carhp 0
+hud off
+orbit 300 6 2.0 1.0
+wait 0.8
+shot shed-a-wheel
+expect car_broken == true
+hold w 1.5
+expect car_kmh < 1

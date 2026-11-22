@@ -1,0 +1,627 @@
+// Chore-A-Gry - page side: input, HUD, minimap and synthesized audio.
+// The game itself is a Rust WebAssembly module: Fyrox/WebGL2 in ./pkg or Bevy/WebGPU in ./pkg-webgpu.
+
+const $ = (id) => document.getElementById(id)
+const params = new URLSearchParams(location.search)
+const AUTO = params.get('auto') // test hook: drive | walk | rampage
+
+// ---------------------------------------------------------------- audio
+class Sfx {
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return }
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC) return
+    const c = (this.ctx = new AC())
+    // master chain with a gentle compressor so explosions do not clip
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5
+    this.master = c.createGain(); this.master.gain.value = 0.55
+    this.master.connect(comp); comp.connect(c.destination)
+    const len = c.sampleRate * 2
+    this.noise = c.createBuffer(1, len, c.sampleRate)
+    const d = this.noise.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+    const loopNoise = () => { const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true; n.start(); return n }
+
+    // --- engine: two detuned saws + sub + exhaust noise, pitch follows a gearbox model
+    this.eng = c.createOscillator(); this.eng.type = 'sawtooth'
+    this.eng2 = c.createOscillator(); this.eng2.type = 'sawtooth'
+    this.engSub = c.createOscillator(); this.engSub.type = 'square'
+    this.engFilter = c.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 500; this.engFilter.Q.value = 2
+    this.engGain = c.createGain(); this.engGain.gain.value = 0
+    const subG = c.createGain(); subG.gain.value = 0.6
+    this.eng.connect(this.engFilter); this.eng2.connect(this.engFilter); this.engSub.connect(subG); subG.connect(this.engFilter)
+    const ex = loopNoise(); const exF = c.createBiquadFilter(); exF.type = 'bandpass'; exF.frequency.value = 160; exF.Q.value = 0.8
+    this.exGain = c.createGain(); this.exGain.gain.value = 0.5
+    ex.connect(exF); exF.connect(this.exGain); this.exGain.connect(this.engFilter)
+    this.engFilter.connect(this.engGain); this.engGain.connect(this.master)
+    this.eng.start(); this.eng2.start(); this.engSub.start()
+    this.gear = 0; this.shiftT = 0
+
+    // --- tyre squeal
+    const sk = loopNoise(); const skF = c.createBiquadFilter(); skF.type = 'bandpass'; skF.frequency.value = 1900; skF.Q.value = 9
+    const skF2 = c.createBiquadFilter(); skF2.type = 'bandpass'; skF2.frequency.value = 2600; skF2.Q.value = 12
+    this.skidGain = c.createGain(); this.skidGain.gain.value = 0
+    sk.connect(skF); sk.connect(skF2); skF.connect(this.skidGain); skF2.connect(this.skidGain); this.skidGain.connect(this.master)
+    this.skF = skF
+
+    // --- sirens: wail, yelp and a second out-of-phase unit
+    const mkSiren = (detune) => {
+      // British two-tone "nee-naw": a square LFO steps the pitch between two notes
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 520; o.detune.value = detune
+      const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 0.95
+      const lg = c.createGain(); lg.gain.value = 78
+      lfo.connect(lg); lg.connect(o.frequency); lfo.start()
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 1.1
+      const g = c.createGain(); g.gain.value = 0
+      o.connect(f); f.connect(g); g.connect(this.master); o.start()
+      return { o, lfo, lg, g }
+    }
+    this.sir = mkSiren(0); this.sir2 = mkSiren(-140)
+    this.sir2.lfo.frequency.value = 0.82
+    this.sirenMode = 0; this.sirenT = 0
+
+    // --- helicopter
+    const hn = loopNoise()
+    const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 220
+    const chop = c.createGain(); chop.gain.value = 0.5
+    const cl = c.createOscillator(); cl.type = 'sawtooth'; cl.frequency.value = 12.5
+    const clg = c.createGain(); clg.gain.value = 0.5
+    cl.connect(clg); clg.connect(chop.gain); cl.start()
+    const turbine = c.createOscillator(); turbine.type = 'sawtooth'; turbine.frequency.value = 410
+    const tg = c.createGain(); tg.gain.value = 0.05
+    this.heliGain = c.createGain(); this.heliGain.gain.value = 0
+    hn.connect(hf); hf.connect(chop); chop.connect(this.heliGain)
+    turbine.connect(tg); tg.connect(this.heliGain); turbine.start()
+    this.heliGain.connect(this.master)
+
+    // --- ambience: surf near the beach, city hum inland
+    const sn = loopNoise(); const sf = c.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 520; sf.Q.value = 0.4
+    this.surfGain = c.createGain(); this.surfGain.gain.value = 0
+    const swell = c.createGain(); swell.gain.value = 0.6
+    const sl = c.createOscillator(); sl.frequency.value = 0.11
+    const slg = c.createGain(); slg.gain.value = 0.4
+    sl.connect(slg); slg.connect(swell.gain); sl.start()
+    sn.connect(sf); sf.connect(swell); swell.connect(this.surfGain); this.surfGain.connect(this.master)
+    const cn = loopNoise(); const cf = c.createBiquadFilter(); cf.type = 'lowpass'; cf.frequency.value = 140
+    this.cityGain = c.createGain(); this.cityGain.gain.value = 0
+    cn.connect(cf); cf.connect(this.cityGain); this.cityGain.connect(this.master)
+    // --- horse and trap: iron tyres grinding on the road (the hoof beats are one-shots, see hooves())
+    const tn = loopNoise(); this.tyreF = c.createBiquadFilter(); this.tyreF.type = 'bandpass'; this.tyreF.frequency.value = 700; this.tyreF.Q.value = 0.9
+    const tn2 = c.createBiquadFilter(); tn2.type = 'highpass'; tn2.frequency.value = 300
+    this.tyreGain = c.createGain(); this.tyreGain.gain.value = 0
+    tn.connect(this.tyreF); this.tyreF.connect(tn2); tn2.connect(this.tyreGain); this.tyreGain.connect(this.master)
+    this.hoofPh = 0; this.hoofLast = c.currentTime; this.hoofN = 0
+    this.gullT = 4; this.radioT = 5; this.last = c.currentTime
+  }
+  // one shod hoof on tarmac: a hard click with a short hollow knock under it; alternate beats
+  // are pitched apart, which is what makes it clip-clop
+  clop(v) {
+    const hi = this.hoofN++ % 2 === 0
+    const f = (hi ? 1750 : 1250) * (0.92 + Math.random() * 0.16)
+    this.burst(0.03, f * 1.9, 0.5 * v, 'bandpass', 2.5)
+    this.tone(f, f * 0.55, 0.05, 0.26 * v, 'triangle')
+    this.tone(f * 0.42, f * 0.3, 0.06, 0.16 * v, 'sine')
+  }
+  // called every frame: speed of the trap in m/s and how loud it is from here (0 = none about).
+  // The beat follows the gait exactly as the legs do (sim::horse_stride): four even beats at the
+  // walk, two at the trot (each a diagonal pair landing a hair apart), three and a silence at the canter.
+  hooves(speed, vol) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime
+    const dt = Math.min(0.1, Math.max(0, t - this.hoofLast)); this.hoofLast = t
+    const v = Math.abs(speed)
+    this.tyreGain.gain.setTargetAtTime(vol * Math.min(1, v / 6) * 0.075, t, 0.12)
+    this.tyreF.frequency.setTargetAtTime(520 + v * 85, t, 0.15)
+    if (v < 0.25 || vol < 0.02) return
+    const stride = v <= 2 ? 1.7 : v <= 5.6 ? 1.7 + ((v - 2) / 3.6) * 1.2 : 2.9 + Math.min(1, (v - 5.6) / 4.1) * 1.3
+    const prev = this.hoofPh, ph = prev + (v * dt) / stride
+    const beats = v < 2.8 ? [0, 0.25, 0.5, 0.75] : v < 7 ? [0, 0.035, 0.5, 0.535] : [0, 0.22, 0.25, 0.45]
+    const loud = vol * (v < 2.8 ? 0.7 : v < 7 ? 0.9 : 1.1)
+    for (const b of beats) if (Math.floor(ph - b) > Math.floor(prev - b)) this.clop(loud)
+    this.hoofPh = ph % 1
+  }
+  burst(dur, freq, vol, type = 'lowpass', q = 1, delay = 0) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime + delay
+    const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 0.6 + Math.random() * 0.8
+    const f = c.createBiquadFilter(); f.type = type; f.Q.value = q
+    f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.2), t + dur)
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * 0.5, dur + 0.05)
+  }
+  tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime + delay
+    const o = c.createOscillator(); o.type = type
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur)
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02)
+  }
+  // gunshot = sharp crack + body thump + a short slap-back off the buildings
+  gun(v, crack, body, tail) {
+    this.burst(0.05, 6500, 0.9 * v, 'highpass', 0.7)
+    this.burst(crack, 3000, 0.7 * v)
+    this.tone(body, body * 0.35, 0.12, 0.5 * v)
+    this.burst(tail, 900, 0.16 * v, 'lowpass', 1, 0.09)
+    this.burst(tail * 1.3, 500, 0.08 * v, 'lowpass', 1, 0.21)
+  }
+  scream(v) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime
+    const base = 520 + Math.random() * 380
+    const o = c.createOscillator(); o.type = 'sawtooth'
+    o.frequency.setValueAtTime(base, t); o.frequency.linearRampToValueAtTime(base * 1.55, t + 0.14); o.frequency.linearRampToValueAtTime(base * 1.1, t + 0.75)
+    const vib = c.createOscillator(); vib.frequency.value = 7; const vg = c.createGain(); vg.gain.value = 22
+    vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + 0.85)
+    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 3.5
+    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 2900; f2.Q.value = 5
+    const g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5 * v, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + 0.8)
+    o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.85)
+  }
+  radio() {
+    if (!this.ctx) return
+    this.tone(1250, 1250, 0.07, 0.07, 'square')
+    const n = 3 + Math.floor(Math.random() * 4)
+    for (let i = 0; i < n; i++) {
+      const d = 0.1 + i * 0.13
+      this.tone(260 + Math.random() * 260, 200 + Math.random() * 260, 0.11, 0.05, 'sawtooth', d)
+      this.burst(0.1, 1900, 0.05, 'bandpass', 3, d)
+    }
+    this.burst(0.12, 3000, 0.07, 'highpass', 1, 0.1 + n * 0.13)
+  }
+  gull() {
+    for (let i = 0; i < 3; i++) this.tone(2300 - i * 120, 1500, 0.2, 0.035, 'triangle', i * 0.27 + Math.random() * 0.04)
+  }
+  play(name, v) {
+    switch (name) {
+      case 'pistol': this.gun(v, 0.12, 190, 0.3); break
+      case 'smg': this.gun(v * 0.75, 0.07, 230, 0.18); break
+      case 'shotgun': this.gun(v * 1.25, 0.24, 120, 0.5); break
+      case 'launcher': this.burst(0.7, 1400, 0.6 * v, 'bandpass', 0.8); this.tone(240, 70, 0.5, 0.3 * v, 'sawtooth'); break
+      case 'copshot': this.burst(0.04, 5000, 0.4 * v, 'highpass'); this.burst(0.1, 2400, 0.35 * v); this.burst(0.25, 700, 0.08 * v, 'lowpass', 1, 0.1); break
+      case 'boom': this.burst(0.08, 7000, 1.2 * v, 'highpass'); this.burst(1.6, 800, 1.3 * v); this.tone(85, 24, 1.2, 1.0 * v); this.burst(2.2, 240, 0.5 * v, 'lowpass', 1, 0.15); break
+      case 'crash': this.burst(0.3, 1700, 0.7 * v, 'bandpass', 0.7); this.tone(130, 45, 0.18, 0.4 * v, 'square'); for (const f of [830, 1310, 2140]) this.tone(f, f * 0.96, 0.22, 0.07 * v, 'square'); this.burst(0.5, 4500, 0.2 * v, 'highpass', 1, 0.05); break
+      case 'clank': for (const f of [640, 1010, 1730, 2480]) this.tone(f * (0.9 + Math.random() * 0.2), f * 0.9, 0.2, 0.09 * v, 'square'); this.burst(0.08, 2500, 0.3 * v, 'bandpass', 2); this.burst(0.12, 1800, 0.12 * v, 'bandpass', 2, 0.35); break
+      case 'thud': this.tone(105, 40, 0.18, 0.6 * v); this.burst(0.12, 500, 0.35 * v); break
+      case 'scream': this.scream(v); break
+      case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
+      case 'pickup': this.tone(660, 1320, 0.14, 0.25, 'triangle'); break
+      case 'discover': this.tone(523, 1046, 0.18, 0.22, 'triangle'); this.tone(784, 1568, 0.25, 0.2, 'triangle', 0.14); break
+      case 'heat': this.tone(440, 880, 0.25, 0.22, 'triangle'); this.radio(); break
+      case 'evade': this.tone(520, 260, 0.3, 0.25, 'triangle'); break
+      case 'fail': this.tone(300, 60, 1.1, 0.4, 'sawtooth'); break
+      case 'click': this.tone(1200, 900, 0.03, 0.2, 'square'); break
+      case 'door': this.burst(0.07, 420, 0.5, 'lowpass', 2); this.tone(140, 80, 0.07, 0.3); break
+      case 'latch': this.tone(1500, 900, 0.025, 0.18 * v, 'square'); this.burst(0.04, 1800, 0.25 * v, 'bandpass', 3); this.burst(0.05, 600, 0.2 * v, 'lowpass', 1, 0.05); break
+      case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
+    }
+  }
+  frame(engineOn, speed, siren, heli, surf, skid, level) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime
+    const dt = Math.min(0.1, t - this.last); this.last = t
+    // gearbox: rpm climbs through each gear, drops on the shift
+    const v = Math.abs(speed)
+    const G = [0, 9, 17, 26, 36, 60]
+    let gear = 0
+    while (gear < 4 && v > G[gear + 1]) gear++
+    if (gear !== this.gear) { if (gear > this.gear) this.shiftT = 0.16; this.gear = gear }
+    this.shiftT = Math.max(0, this.shiftT - dt)
+    const rpm = speed < -0.5 ? 0.35 + v * 0.05 : 0.22 + 0.78 * (v - G[gear]) / (G[gear + 1] - G[gear])
+    const f = 46 + rpm * 118
+    this.eng.frequency.setTargetAtTime(f, t, 0.05); this.eng2.frequency.setTargetAtTime(f * 1.007, t, 0.05); this.engSub.frequency.setTargetAtTime(f / 2, t, 0.05)
+    this.engFilter.frequency.setTargetAtTime(380 + rpm * 1500, t, 0.06)
+    this.engGain.gain.setTargetAtTime(engineOn ? (this.shiftT > 0 ? 0.05 : 0.1 + rpm * 0.05) : 0, t, 0.04)
+    this.skidGain.gain.setTargetAtTime(engineOn ? skid * 0.22 : 0, t, 0.05)
+    this.skF.frequency.setTargetAtTime(1700 + v * 14, t, 0.1)
+    // sirens: slow wail at low heat, wail/yelp alternation as it escalates
+    this.sirenT -= dt
+    if (this.sirenT <= 0) {
+      this.sirenT = 3.5 + Math.random() * 2
+      this.sirenMode = level >= 3 ? 1 - this.sirenMode : 0
+      // two-tone normally; a fast yelp cuts in now and then once things escalate
+      const y = this.sirenMode
+      this.sir.lfo.type = y ? 'triangle' : 'square'
+      this.sir.lfo.frequency.setTargetAtTime(y ? 3.6 : 0.95, t, 0.05)
+      this.sir.lg.gain.setTargetAtTime(y ? 300 : 78, t, 0.05)
+      this.sir.o.frequency.setTargetAtTime(y ? 900 : 520, t, 0.05)
+    }
+    this.sir.g.gain.setTargetAtTime(siren * 0.085, t, 0.2)
+    this.sir2.g.gain.setTargetAtTime(level >= 2 ? Math.max(0, siren - 0.25) * 0.06 : 0, t, 0.3)
+    this.heliGain.gain.setTargetAtTime(heli * 0.55, t, 0.3)
+    this.surfGain.gain.setTargetAtTime(surf * 0.13, t, 0.5)
+    this.cityGain.gain.setTargetAtTime((1 - surf) * 0.1 + 0.03, t, 0.5)
+    if (level > 0) { this.radioT -= dt; if (this.radioT <= 0) { this.radioT = 5 + Math.random() * 7; this.radio() } }
+    if (surf > 0.35) { this.gullT -= dt; if (this.gullT <= 0) { this.gullT = 5 + Math.random() * 9; this.gull() } }
+  }
+}
+const sfx = new Sfx()
+
+// ---------------------------------------------------------------- input
+const KEYBITS = {
+  KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8,
+  ShiftLeft: 16, ShiftRight: 16, Space: 32, KeyF: 128, KeyE: 128, Enter: 128,
+  Digit1: 256, Digit2: 512, Digit3: 1024, Digit4: 2048, KeyX: 4096,
+}
+const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
+let px = 0
+
+addEventListener('keydown', (e) => {
+  const b = KEYBITS[e.code]
+  if (!b) return
+  if (!(input.keys & b)) input.pressed |= b
+  input.keys |= b
+  if (input.locked) e.preventDefault()
+}, true)
+addEventListener('keyup', (e) => { const b = KEYBITS[e.code]; if (b) input.keys &= ~b }, true)
+// M: the big map of the town, on and off
+addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && input.started) setMap(!mapView.big, mapView.big ? 1.15 : 0.115) }, true)
+addEventListener('blur', () => { input.keys = 0 })
+addEventListener('mousemove', (e) => { if (input.locked) { input.mdx += e.movementX; input.mdy += e.movementY } }, true)
+addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= 64 }, true)
+addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~64 }, true)
+addEventListener('wheel', (e) => { if (input.locked) input.wheel += Math.sign(e.deltaY) }, { capture: true, passive: true })
+addEventListener('contextmenu', (e) => e.preventDefault())
+document.addEventListener('pointerlockchange', () => {
+  input.locked = !!document.pointerLockElement
+  if (!input.locked && input.started) {
+    input.keys = 0
+    $('menu').classList.add('pause'); $('menu').style.display = 'flex'
+    $('go').textContent = 'CLICK TO RESUME'
+  } else if (input.locked) {
+    $('menu').style.display = 'none'
+  }
+})
+
+// ---------------------------------------------------------------- HUD
+const el = {
+  hud: $('hud'), heat: $('heat'), cash: $('cash'), weapon: $('weapon'), hp: $('hp').firstElementChild, ar: $('ar').firstElementChild,
+  br: $('br'), spd: $('spd'), carhp: $('carhp').firstElementChild, prompt: $('prompt'), toast: $('toast'), big: $('big'), vig: $('vig'),
+  district: $('district'), cross: $('cross'), map: $('map'),
+  rep: $('rep').firstElementChild, repBar: $('rep').lastElementChild.firstElementChild,
+  job: $('job'), jobTitle: $('job').querySelector('h3'), jobText: $('jobtext'), jobSub: $('jobsub'), jobTimer: $('jobtimer'), jobCond: $('jobcond'),
+  jobCondLabel: $('jobcond').firstElementChild, jobCondBar: $('jobcond').lastElementChild.firstElementChild, jobLoad: $('jobload'), jobDist: $('jobdist'),
+  jobDwell: $('jobdwell'), work: $('work'), workTitle: $('work').querySelector('h3'), workNote: $('worknote'), workList: $('work').querySelector('ol'), workHint: $('workhint'),
+  banner: $('banner'), mark: $('mark'),
+}
+let jobState = { boards: [] }
+const SAVE_KEY = 'chore-a-gry-save-v1'
+let noSave = false
+const fmtDist = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m')
+const fmtTime = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+
+// Job panel, board list, result banner and the on-screen destination marker (JSON from Sim::jobs_json).
+function drawJobs(j) {
+  jobState = j
+  setText(el.rep, 'rep', j.tier)
+  const span = j.next ? (j.rep - j.prev) / (j.next - j.prev) : 1
+  el.repBar.style.width = Math.round(Math.max(0, Math.min(1, span)) * 100) + '%'
+  const job = j.job
+  if (last.jobOn !== !!job) { last.jobOn = !!job; el.job.style.display = job ? 'block' : 'none' }
+  if (job) {
+    setText(el.jobTitle, 'jt', job.title)
+    setText(el.jobText, 'jx', job.text)
+    setText(el.jobSub, 'js', job.sub)
+    const hasT = job.timer !== undefined
+    setText(el.jobTimer, 'jtm', hasT ? fmtTime(job.timer) : '')
+    el.jobTimer.classList.toggle('low', hasT && job.timer < 10)
+    const hasC = job.cond !== undefined
+    if (last.jc !== hasC) { last.jc = hasC; el.jobCond.style.display = hasC ? 'flex' : 'none' }
+    if (hasC) { setText(el.jobCondLabel, 'jcl', job.cl); el.jobCondBar.style.width = job.cond + '%'; el.jobCond.classList.toggle('low', job.cond < 45) }
+    setText(el.jobLoad, 'jl', job.load || '')
+    setText(el.jobDist, 'jd', job.dist !== undefined ? fmtDist(job.dist) : '')
+    el.jobDwell.style.visibility = job.dw !== undefined ? 'visible' : 'hidden'
+    if (job.dw !== undefined) el.jobDwell.firstElementChild.style.width = Math.round(job.dw * 100) + '%'
+  }
+  // destination marker: project the camera-space point; pin it to the screen edge when out of view
+  const mk = job && job.mk
+  if (last.mkOn !== !!mk) { last.mkOn = !!mk; el.mark.style.display = mk ? 'block' : 'none' }
+  if (mk) {
+    const W = innerWidth, H = innerHeight, tv = Math.tan((58 * Math.PI) / 360)
+    let nx = mk[0] / (Math.abs(mk[2]) * tv * (W / H)), ny = mk[1] / (Math.abs(mk[2]) * tv)
+    let edge = false
+    if (mk[2] < 0.5) { const l = Math.hypot(mk[0], mk[1]) || 1; nx = (mk[0] / l) * 2; ny = (mk[1] / l) * 2 - 0.5; edge = true }
+    const m = Math.max(Math.abs(nx) / 0.9, Math.abs(ny) / 0.8)
+    if (m > 1) { nx /= m; ny /= m; edge = true }
+    el.mark.style.left = ((nx + 1) / 2) * W + 'px'
+    el.mark.style.top = ((1 - ny) / 2) * H + 'px'
+    el.mark.classList.toggle('edge', edge)
+    setText(el.mark.lastElementChild, 'mkd', fmtDist(job.dist))
+  }
+  const menu = j.menu
+  if (last.menuOn !== !!menu) { last.menuOn = !!menu; el.work.style.display = menu ? 'block' : 'none' }
+  if (menu) {
+    const key = JSON.stringify(menu)
+    if (last.menuKey !== key) {
+      last.menuKey = key
+      el.workTitle.textContent = menu.title
+      el.workNote.textContent = menu.note
+      el.workList.innerHTML = menu.rows.map((r, i) => r[0]
+        ? `<li class="${r[3] ? 'lock' : ''}"><kbd>${i + 1}</kbd><b>${escHtml(r[0])}</b><em>${escHtml(r[3] || r[2])}</em><small>${escHtml(r[1])}</small></li>`
+        : '<li class="gap"></li>').join('')
+      el.workHint.textContent = 'Number keys to choose \u00b7 walk away to leave it'
+    }
+  }
+  const b = j.banner
+  const bkey = b ? b[0] + b[1] : ''
+  if (last.banner !== bkey) {
+    last.banner = bkey
+    el.banner.style.display = b ? 'block' : 'none'
+    if (b) { el.banner.firstElementChild.textContent = b[0]; el.banner.lastElementChild.textContent = b[1]; el.banner.classList.toggle('bad', !b[2]) }
+  }
+}
+
+const mapCtx = el.map.getContext('2d')
+let cellInfo = { ci: 0, cj: 0, s: '' }
+let last = {}
+let toastTimer = 0
+let cashShown = 0
+// town blocks by district, landmarks (x), and the country by what grows on it
+const CELL_COLORS = { D: '#8fa6bd', M: '#c7b5a3', S: '#a9cf92', I: '#9a9a9a', O: '#d79c80', B: '#f3b0c6', p: '#57a84b', l: '#5d6068', x: '#e6d9b8',
+  C: '#86a862', m: '#a3b566', c: '#c9b86a', f: '#3f6b3a', n: '#2f5540', r: '#8a7a5c', F: '#b08a5a', k: '#6fa3a8' }
+const COUNTRY = 'CmcfnrFk'
+const MAP_R = 24
+// the plan's landmarks and main roads (sent once by the game), and how the map is being shown
+let places = { lm: [], roads: [] }
+const mapView = { scale: 1.15, big: false }
+const LM_COLORS = { church: '#fff', market: '#ffd23f', busstation: '#4aa3ff', scrapyard: '#c8661e', football: '#fff', pub: '#ffb45a', postoffice: '#ff5a4a', chippy: '#ffd23f', shops: '#ffd23f',
+  pier: '#f3b0c6', amusements: '#f3b0c6', viaduct: '#d79c80', mast: '#ff5a4a', trig: '#fff', enginehouse: '#c7b5a3', fair: '#ffd23f', coursing: '#cfe8a0', horses: '#cfe8a0', farm: '#e8cf9a' }
+
+function setMap(big, scale) {
+  mapView.big = big; mapView.scale = scale
+  el.map.classList.toggle('big', big)
+  const px = big ? 1440 : 360
+  if (el.map.width !== px) { el.map.width = px; el.map.height = px }
+}
+
+function setText(node, key, value) { if (last[key] !== value) { last[key] = value; node.textContent = value } }
+
+function drawMap(x, z, heading, blips) {
+  const g = mapCtx, W = el.map.width, S = mapView.scale * W / 360 // px per metre
+  const span = W / S / 2 + 60
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.fillStyle = '#2f3238'; g.fillRect(0, 0, W, W)
+  g.translate(W / 2 - x * S, W / 2 - z * S); g.scale(S, S)
+  // coast
+  g.fillStyle = '#d9cdbd'; g.fillRect(168, z - span, 28, 2 * span)
+  g.fillStyle = '#ecd9a6'; g.fillRect(196, z - span, 66, 2 * span)
+  g.fillStyle = '#1c9bb8'; g.fillRect(262, z - span, 8000, 2 * span)
+  // blocks: the gaps between them are the roads, lanes narrower than streets
+  const N = 2 * MAP_R + 1
+  if (cellInfo.s.length === N * N) {
+    const reach = Math.min(MAP_R, Math.ceil(span / 80) + 1)
+    for (let dj = -reach; dj <= reach; dj++) for (let di = -reach; di <= reach; di++) {
+      const ch = cellInfo.s[(dj + MAP_R) * N + di + MAP_R]
+      const col = CELL_COLORS[ch]
+      if (!col) continue
+      const cx = -200 + 80 * (cellInfo.ci + di), cz = -200 + 80 * (cellInfo.cj + dj)
+      const h = COUNTRY.includes(ch) ? 36.5 : 32
+      g.fillStyle = col; g.fillRect(cx - h, cz - h, 2 * h, 2 * h)
+    }
+  }
+  // main roads of the plan, a shade lighter
+  g.strokeStyle = '#6d6a62'; g.lineWidth = 9
+  for (const r of places.roads) {
+    g.beginPath()
+    if (r[0]) { g.moveTo(r[1], r[2]); g.lineTo(r[1], r[3]) } else { g.moveTo(Math.min(r[2], 160), r[1]); g.lineTo(Math.min(r[3], 160), r[1]) }
+    g.stroke()
+  }
+  // landmarks: a dot each, and the name of any that are near (all of them on the big map)
+  const label = (lx, lz, text, size) => {
+    g.font = `bold ${size / S}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'
+    g.lineWidth = 3 / S; g.strokeStyle = 'rgba(17,17,17,.85)'; g.strokeText(text, lx, lz - 5 / S)
+    g.fillStyle = '#fff'; g.fillText(text, lx, lz - 5 / S)
+  }
+  let nearest = null
+  for (const l of places.lm) {
+    const d = Math.hypot(l[0] - x, l[1] - z)
+    if (d > span * 1.5) continue
+    g.fillStyle = LM_COLORS[l[2]] || '#e6d9b8'; g.strokeStyle = '#111'; g.lineWidth = 1.2 / S
+    g.beginPath(); g.arc(l[0], l[1], 3.4 / S, 0, 7); g.fill(); g.stroke()
+    if (mapView.big) label(l[0], l[1], l[3], 15)
+    else if (d < 140 && (!nearest || d < nearest.d)) nearest = { l, d }
+  }
+  if (nearest) label(nearest.l[0], nearest.l[1], nearest.l[3], 17)
+  if (mapView.big) for (const r of places.roads) {
+    const m = (r[2] + Math.min(r[3], 160)) / 2
+    g.save(); g.translate(r[0] ? r[1] : m, r[0] ? (r[2] + r[3]) / 2 : r[1]); if (r[0]) g.rotate(-Math.PI / 2)
+    g.font = `italic ${13 / S}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f1e6'; g.fillText(r[4], 0, 0); g.restore()
+  }
+  // markers keep their size on the screen whatever the scale: k metres per marker unit
+  const k = 1.15 * (W / 360) / S * (mapView.big ? 0.75 : 1), R = 146 * 1.15 * (W / 360) / S
+  const t = performance.now() / 150
+  for (const b of blips) {
+    const [kind, bx, bz] = b
+    if (kind === 'v') { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(bx - 2 * k, bz - 2 * k, 4 * k, 4 * k); continue }
+    if (kind === 'p') { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(bx, bz, 3.2 * k, 0, 7); g.fill(); continue }
+    // police: clamp to the rim so far units still show
+    let dx = bx - x, dz = bz - z
+    const d = Math.hypot(dx, dz)
+    if (d > R + 2) { dx *= (R + 2) / d; dz *= (R + 2) / d }
+    g.fillStyle = Math.floor(t + bx) % 2 ? '#ff2a3d' : '#3d6bff'
+    g.beginPath(); g.arc(x + dx, z + dz, (kind === 'h' ? 6.5 : kind === 'c' ? 5 : 3.2) * k, 0, 7); g.fill()
+    if (kind === 'h') { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * k; g.stroke() }
+  }
+  // work: boards (blue, the wagon gold), and the places the current job wants you
+  const rim = (bx, bz) => { let dx = bx - x, dz = bz - z; const d = Math.hypot(dx, dz); if (d > R) { dx *= R / d; dz *= R / d } return [x + dx, z + dz, d > R] }
+  const js = jobState
+  if (!js.job) {
+    let near = null
+    for (const b of js.boards || []) { const d = Math.hypot(b[0] - x, b[1] - z); if (!near || d < near.d) near = { b, d } }
+    for (const b of js.boards || []) {
+      const far = Math.hypot(b[0] - x, b[1] - z) > R + 4
+      if (far && b !== (near && near.b) && !b[2]) continue
+      const [mx, mz] = rim(b[0], b[1])
+      g.fillStyle = b[2] ? '#ffd23f' : '#4aa3ff'; g.strokeStyle = '#111'; g.lineWidth = 1.6 * k
+      g.fillRect(mx - 5.5 * k, mz - 5.5 * k, 11 * k, 11 * k); g.strokeRect(mx - 5.5 * k, mz - 5.5 * k, 11 * k, 11 * k)
+      g.fillStyle = '#111'; g.font = `bold ${10 * k}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b[2] ? 'H' : 'W', mx, mz + 0.5 * k)
+    }
+  } else {
+    if (js.job.area) {
+      const a = js.job.area
+      g.fillStyle = 'rgba(255,210,63,.28)'; g.strokeStyle = '#ffd23f'; g.lineWidth = 2 * k
+      g.beginPath(); g.arc(a[0], a[1], a[2], 0, 7); g.fill(); g.stroke()
+      if (Math.hypot(a[0] - x, a[1] - z) > R + a[2]) { const [mx, mz] = rim(a[0], a[1]); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(mx, mz, 7 * k, 0, 7); g.fill(); g.stroke() }
+    }
+    const pulse = (9 + Math.sin(t * 0.6) * 2) * k
+    for (const p of js.job.tg || []) {
+      const [mx, mz] = rim(p[0], p[1])
+      g.fillStyle = '#ffd23f'; g.strokeStyle = '#111'; g.lineWidth = 2 * k
+      g.beginPath(); g.arc(mx, mz, pulse, 0, 7); g.fill(); g.stroke()
+    }
+  }
+  // player arrow (north up; +z is south)
+  g.translate(x, z); g.rotate(Math.PI - heading); g.scale(k, k)
+  g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 1.5
+  g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath(); g.fill(); g.stroke()
+}
+
+// ---------------------------------------------------------------- harness hooks (see harness/README.md)
+// Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
+const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
+window.hwTest = {
+  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096 },
+  jobs() { return jobState },
+  down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
+  up(k) { test.keys &= ~(this.bits[k] || 0) },
+  tap(k) { test.pressed |= this.bits[k] || 0 },
+  releaseAll() { test.keys = 0 },
+  mouse(dx, dy) { test.mdx += dx; test.mdy += dy },
+  wheel(n) { test.wheel += n },
+  cmd(s) { test.cmds.push(String(s)) },
+  // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
+  map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
+  hud() { return window.__hwState || null },
+  snapshot() { return window.__hwSnap || null },
+}
+
+window.hw = {
+  cmd: () => test.cmds.shift() || '',
+  snapshot: (s) => { try { window.__hwSnap = JSON.parse(s) } catch (e) { window.__hwSnap = { error: String(e), raw: s } } },
+  dbg: (i) => { const d = (params.get('tp') || '').split(',').map(Number); return d.length >= 3 ? [1, d[0], d[1], d[2] || 0, d[3] || 0][i] : 0 },
+  keys: () => input.keys | autoKeys() | test.keys,
+  pressed: () => { const p = input.pressed | autoPressed() | test.pressed; input.pressed = 0; test.pressed = 0; return p },
+  mdx: () => { const v = input.mdx + autoMouse() + test.mdx; input.mdx = 0; test.mdx = 0; return v },
+  mdy: () => { const v = input.mdy + test.mdy; input.mdy = 0; test.mdy = 0; return v },
+  wheel: () => { const v = input.wheel + test.wheel; input.wheel = 0; test.wheel = 0; return v },
+  active: () => input.locked || !!AUTO,
+  ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
+  hud: (s) => {
+    const f = s.split('|')
+    const level = +f[0], cool = f[1] === '1'
+    if (last.level !== level) { last.level = level; [...el.heat.children].forEach((n, i) => n.classList.toggle('on', i < level)) }
+    if (last.cool !== cool) { last.cool = cool; el.heat.classList.toggle('cool', cool) }
+    const cash = +f[2]
+    cashShown += (cash - cashShown) * 0.25
+    if (Math.abs(cash - cashShown) < 1) cashShown = cash
+    setText(el.cash, 'cash', '£' + Math.round(cashShown).toLocaleString())
+    const wtxt = f[3] + ' ' + (f[4] === '-1' ? '∞' : f[4])
+    if (last.w !== wtxt) { last.w = wtxt; el.weapon.innerHTML = f[3] + ' <b>' + (f[4] === '-1' ? '∞' : f[4]) + '</b>' }
+    el.hp.style.width = Math.max(0, +f[5]) + '%'
+    el.ar.style.width = Math.max(0, +f[6]) + '%'
+    const inCar = f[7] === '1'
+    if (last.inCar !== inCar) { last.inCar = inCar; el.br.style.display = inCar ? 'block' : 'none' }
+    if (inCar) {
+      const sp = f[8]
+      if (last.sp !== sp) { last.sp = sp; el.spd.firstChild.nodeValue = sp }
+      el.carhp.style.width = f[9] + '%'
+    }
+    if (last.prompt !== f[10]) {
+      last.prompt = f[10]
+      el.prompt.style.display = f[10] ? 'block' : 'none'
+      el.prompt.innerHTML = '<kbd>F</kbd>' + f[10]
+    }
+    setText(el.district, 'district', f[11])
+    px = +f[12]
+    const blips = f[15] ? f[15].split(';').filter(Boolean).map((b) => { const q = b.split(','); return [q[0], +q[1], +q[2]] }) : []
+    drawMap(px, +f[13], +f[14], blips)
+    window.__hwState = f
+  },
+  cells: (ci, cj, s) => { cellInfo = { ci, cj, s } },
+  places: (s) => { try { places = JSON.parse(s) } catch (e) { console.error('places json', e) } },
+  job: (s) => { try { drawJobs(JSON.parse(s)) } catch (e) { console.error('job json', e, s) } },
+  save: (s) => { if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
+  load: () => { try { return localStorage.getItem(SAVE_KEY) || '' } catch (e) { return '' } },
+  toast: (s) => {
+    el.toast.textContent = s; el.toast.style.opacity = 1
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.toast.style.opacity = 0), 2600)
+  },
+  big: (a, b) => {
+    el.big.style.display = a ? 'flex' : 'none'
+    el.big.firstElementChild.textContent = a; el.big.lastElementChild.textContent = b
+  },
+  hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160) },
+  sfx: (name, vol) => sfx.play(name, vol),
+  hooves: (speed, vol) => sfx.hooves(speed, vol),
+  audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
+}
+
+// ---------------------------------------------------------------- scripted input for automated checks
+const t0 = performance.now()
+let autoUsed = false
+function autoKeys() {
+  if (!AUTO) return 0
+  const t = (performance.now() - t0) / 1000
+  if (AUTO === 'drive') return t > 3 ? 1 | (Math.floor(t / 7) % 3 === 2 ? 4 : 0) : 0
+  if (AUTO === 'walk') return 1
+  if (AUTO === 'rampage') return (Math.floor(t * 6) % 2 ? 64 : 0) | (t > 12 ? 1 : 0)
+  return 0
+}
+function autoPressed() {
+  if (AUTO === 'drive' && !autoUsed && performance.now() - t0 > 2500 && window.__hwReady) { autoUsed = true; return 128 }
+  if (AUTO === 'rampage') { const t = (performance.now() - t0) / 1000; const w = t > 12 ? 2048 : 512; if (autoUsed !== w) { autoUsed = w; return w } }
+  return 0
+}
+function autoMouse() { return AUTO === 'rampage' ? 1.2 : 0 }
+
+// ---------------------------------------------------------------- boot
+// Two clients share this page: the Fyrox/WebGL2 build in ./pkg (the default) and the Bevy/WebGPU
+// build in ./pkg-webgpu (?client=webgpu). Both use the same window.hw bridge above. The WebGPU
+// client downloads its models and textures before play can start and reports how far it has got
+// through hw.loading(0..1); the WebGL one has everything compiled in.
+let CLIENT = params.get('client') === 'webgpu' ? 'webgpu' : 'webgl'
+if (CLIENT === 'webgpu' && !navigator.gpu) { console.warn('this browser has no WebGPU: using the WebGL client'); CLIENT = 'webgl' }
+window.__hwClient = CLIENT
+let loaded
+const whenLoaded = new Promise((resolve) => { loaded = resolve })
+window.hw.loading = (p) => {
+  if (p < 0) { $('go').classList.remove('loading'); $('go').textContent = 'FAILED TO LOAD'; return }
+  $('go').textContent = 'LOADING\u2026 ' + Math.round(Math.min(1, p) * 100) + '%'
+  $('go').style.setProperty('--load', Math.round(Math.min(1, p) * 100) + '%')
+  if (p >= 1) loaded()
+}
+// winit leaves the wasm entry point by throwing; that is not a failure
+const notAnError = (e) => String(e && e.message || e).includes('Using exceptions for control flow')
+const moduleGame = CLIENT === 'webgpu'
+  ? import('./pkg-webgpu/chore_client.js').then(async ({ default: init, boot, main }) => {
+      await init()
+      $('go').classList.add('loading')
+      window.hw.loading(0)
+      try { boot() } catch (e) { if (!notAnError(e)) throw e }
+      await whenLoaded
+      $('go').classList.remove('loading')
+      return main
+    })
+  : import('./pkg/executor_wasm.js').then(({ default: init, main }) => init().then(() => main))
+moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY' }, (e) => { $('go').textContent = 'FAILED TO LOAD'; console.error(e) })
+
+async function start() {
+  sfx.init()
+  if (!input.started) {
+    input.started = true
+    const main = await moduleGame
+    $('menu').style.display = 'none'
+    main()
+  }
+  if (!AUTO) document.body.requestPointerLock()
+}
+$('menu').addEventListener('click', start)
+$('reset').addEventListener('click', (e) => {
+  e.stopPropagation()
+  if (!confirm('Wipe your money, name and motors and start again?')) return
+  noSave = true
+  try { localStorage.removeItem(SAVE_KEY) } catch (err) { /* nothing saved */ }
+  location.reload()
+})
+if (AUTO) moduleGame.then(() => { input.started = true; $('menu').style.display = 'none'; return moduleGame }).then((main) => main())

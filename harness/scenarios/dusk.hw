@@ -1,0 +1,41 @@
+# WebGPU look: the same streets through the evening into night: windows and street lamps come up as the sun goes (the WebGL client ignores `time`)
+hud off
+tp -70 14 2.4
+wait 3
+time 19
+wait 1.5
+shot semis-1900
+time 20.3
+wait 1.5
+shot semis-2020
+time 21
+wait 1.5
+shot semis-2100
+time 22.5
+wait 1.5
+shot semis-2230
+orbit 180 26 16 2
+wait 1
+shot home-overview-night
+orbit off
+time 21
+tp -160 -640 -1.2
+wait 3
+shot terraces-dusk
+tp -560 -560 3.142
+wait 3
+shot shops-dusk
+tp -960 -640 2.4
+wait 3
+shot flats-and-tower-dusk
+tp 152 -150 0.9
+wait 3
+shot seafront-dusk
+lineup
+spawn police
+heat 2
+wait 2
+shot police-lights-dusk
+time 6.25
+expect hour == 6.25
+expect fps > 20

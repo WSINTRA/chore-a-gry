@@ -1,0 +1,136 @@
+# A street-level look at each landmark of the plan: `place <name>` stands the player in front of it
+hud off
+time 11
+place market
+wait 2.5
+orbit 180 22 9 3
+shot market-place
+orbit 140 9 2.2 1.6
+shot market-stalls
+place post office
+wait 2.5
+orbit 180 16 5 3
+shot post-office
+place st hilda
+wait 2.5
+orbit 180 20 6 6
+shot church
+orbit 215 30 14 8
+shot church-and-yard
+place bus station
+wait 2.5
+orbit 180 22 8 3
+shot bus-station
+place wagon and horses
+wait 2.5
+orbit 180 20 7 3
+shot pub
+place hartwell
+wait 2.5
+orbit 180 14 5 3
+shot scrapyard-gate
+tp -280 -1012 3.142
+wait 1
+orbit 180 16 9 2
+shot scrapyard-inside
+orbit off
+place beck lane
+wait 2.5
+orbit 180 16 6 3
+shot football-gate
+tp -760 -997 3.142
+wait 1
+orbit 200 26 12 2
+shot football-pitch
+orbit off
+place allotments
+wait 2.5
+orbit 180 16 7 2
+shot allotments
+place cemetery
+wait 2.5
+orbit 180 16 7 3
+shot cemetery
+place langrigg school
+wait 2.5
+orbit 180 24 9 4
+shot school
+place school field
+wait 2.5
+orbit 180 20 9 2
+shot school-field
+place whinney garth shops
+wait 2.5
+orbit 180 20 7 3
+shot estate-shops
+place staithe fisheries
+wait 2.5
+orbit 180 14 5 3
+shot chippy
+place coronation
+wait 2.5
+orbit 180 18 6 4
+shot amusements
+tp 186 -520 1.571
+wait 2.5
+orbit 180 12 4 3
+shot pier-from-the-promenade
+tp 250 -520 1.571
+wait 1.5
+orbit 180 8 3 2
+shot on-the-pier
+orbit 90 60 14 2
+shot pier-from-the-sands
+orbit off
+tp -200 -952 0
+wait 2.5
+orbit 180 14 6 0
+shot beck-from-the-works-road
+tp -200 -934 1.571
+wait 1.5
+orbit 180 8 3 1
+shot beck-bank
+orbit off
+orbit off
+tp -1380 -900 1.571
+wait 2.5
+orbit 180 12 4 8
+shot viaduct-from-the-lane
+tp -1300 -845 -2.4
+wait 1.5
+orbit 180 10 2 8
+shot viaduct-arches
+tp -1280 -722 -1.0
+wait 1.5
+orbit 180 16 8 3
+shot viaduct-south-end
+place raven howe
+wait 2.5
+orbit 180 30 6 20
+shot mast
+place howe top
+wait 2.5
+orbit 180 9 3 1
+shot trig-point
+place blea rigg mine
+wait 2.5
+orbit 180 26 8 6
+shot engine-house
+place fair field
+wait 2.5
+orbit 180 20 8 1
+shot horse-fair
+tp -280 452 3.142
+wait 1.5
+orbit 160 12 3 1.2
+shot horse-fair-close
+orbit off
+place power station
+wait 2.5
+orbit 180 30 10 14
+shot power-station
+place gas works
+wait 2.5
+orbit 180 26 8 8
+shot gas-works
+expect fps > 15

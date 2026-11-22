@@ -1,0 +1,52 @@
+# The distant land: a long look from Howe Top over the viaduct to the town, then the same view from nearer and nearer, so that what was drawn far off can be compared with what is there on arriving; and the moor seen from the town
+hud off
+time 13
+tp -1560 -1236 0.9
+wait 4
+photo -1560 5 -1240 -600 20 -600
+wait 1
+shot town-from-howe-top
+photo -1560 5 -1240 -1320 0 -900
+wait 1
+shot viaduct-from-howe-top
+photo -1560 5 -1240 -40 40 -1080
+wait 1
+shot works-from-howe-top
+tp -1330 -1000 0.9
+wait 4
+photo -1344 30 -1040 -600 0 -600
+wait 1
+shot town-from-above-the-viaduct
+tp -1040 -800 0.9
+wait 4
+photo -1040 30 -800 -600 0 -600
+wait 1
+shot town-from-a-kilometre-nearer
+tp -800 -640 0.9
+wait 4
+photo -800 30 -640 -600 0 -600
+wait 1
+shot town-on-arriving
+photo off
+tp 190 -520 -1.571
+wait 4
+photo 250 8 -520 -1880 60 -1320
+wait 1
+shot moor-and-mast-from-the-pier
+photo off
+tp -880 300 3.14
+wait 4
+photo -880 40 300 -560 0 -560
+wait 1
+shot town-centre-from-the-south
+photo -880 40 300 -1640 60 840
+wait 1
+shot blea-rigg-from-carr-lane
+photo off
+gfx mist 0.15
+tp -1560 -1236 0.9
+wait 4
+photo -1560 5 -1240 -600 20 -600
+wait 1
+shot town-from-howe-top-clear-air
+expect fps > 15

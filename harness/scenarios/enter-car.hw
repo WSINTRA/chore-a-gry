@@ -1,0 +1,43 @@
+# Getting into and out of a car in slow motion: round to the driver's door on the right, a hand to the handle, duck and slide in; out again
+tp -71.6 16 0
+hud off
+wait 0.6
+photo -77.6 1.4 12.6 -73.4 0.9 15.8
+shot before
+speed 0.2
+tap f
+burst round-and-in 14 0.5
+until in_car == true 12
+speed 1
+shot seated
+expect in_car == true
+tap f
+until in_car == false 4
+wait 1.2
+# he is now stood at the driver's door: the short way in, seen from the front quarter
+photo -77.4 1.35 18.6 -74.0 0.95 16.0
+shot at-the-door
+speed 0.2
+tap f
+burst door-in 8 0.42
+until in_car == true 10
+tap f
+burst door-out 8 0.42
+speed 1
+until in_car == false 4
+wait 1.0
+shot out
+expect in_car == false
+expect ragdoll == false
+# interrupted: start getting in, get knocked, end on foot and able to walk
+photo off
+tap f
+wait 0.3
+knock 2 0 2
+until ragdoll == true 2
+until ragdoll == false 8
+expect in_car == false
+key w down
+wait 0.8
+expect speed > 0.1
+release

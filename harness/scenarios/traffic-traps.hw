@@ -1,0 +1,32 @@
+# NPC horse-and-traps in traffic: in town with cars sitting behind one, and on a country lane
+hud off
+wait 1
+traffic trap 2
+until traps > 0 5
+watch trap 65 7 1.8
+wait 2.5
+burst town-trap 5 0.25
+watch trap 205 13 4.5
+wait 2
+shot town-queue-behind
+watch trap 180 16 9
+wait 3
+burst town-from-above 3 2.0
+expect traps > 0
+state town
+# out on the lanes
+tp -1604 -156 0
+wait 2
+traffic trap 3
+until traps > 0 5
+watch trap 22 7.5 1.7
+wait 3
+burst lane-trap 4 0.3
+watch trap 215 12 4
+wait 2
+shot lane-behind
+watch trap 320 8 2
+wait 2
+shot lane-front
+expect traps > 0
+expect fps > 20

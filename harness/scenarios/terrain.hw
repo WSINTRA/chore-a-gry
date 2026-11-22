@@ -1,0 +1,35 @@
+# Hills and countryside: the old town climbing from the front, the town edge, fields, woods and moor
+hud off
+tp -70 14 3.14
+wait 3
+orbit 180 26 16 2
+shot home-overview
+orbit off
+tp -320 -556 1.571
+wait 3
+shot staithe-bank-down-to-the-front
+orbit 200 30 20 2
+shot old-town-slope-overview
+orbit off
+tp -80 320 0
+wait 3
+shot town-edge-looking-south
+tp -1600 -160 3.14
+wait 3
+shot country-lane
+orbit 180 34 20 2
+shot fields-overview
+orbit off
+tp -1560 -200 2.2
+wait 3
+shot field-close
+tp -1880 -1280 3.14
+wait 3
+shot moor
+orbit 160 40 26 3
+shot moor-overview
+orbit off
+tp -2400 -160 1.571
+wait 3
+shot west-fields
+expect fps > 20

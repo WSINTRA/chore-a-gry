@@ -1,0 +1,63 @@
+# Named areas, same rows and columns as landuse.txt; the key to the letters follows the grid.
+....................................GG
+....................................GG
+..bbNbNNNNNNNNNNNbbbbbbbbbbbbbbbbbbbGG
+..bbNNNNNNNNNNNNNNNbbbbnnnnnnnbbbbbbGG
+..bNbNNNNNNNNNNNNNNbbbbnnnnnnnbbbbbbGG
+..bbbNNNNNNNNNNNNNNbbbbnnnnnnnbbbbbbGG
+..bbNbNNNNNNNNNNNNNbbbbbbbiiiiiiiiiiGG
+..bbbbNbNNNNNNNbbbbbbbbbbbiiiiiiiiiiGG
+..bbbbbbbbbbhhhhhbbbbbbbbbiiiiiiiiiiGG
+..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeGG
+..aaaaaaaaaaaaahhaaaaaaauuooooooooooFF
+..aaaaaaaaaaaaahhaaaaaaauuooooooooooFF
+..aaaaaaaaaaaaaaaaaaaattuummmmooooooFF
+..aaaaaaaaaaaaaaaaaLLLttuummmmooooooFF
+..aaaaaaaaaaaaaaaaaLLLLLuummmmooooooFF
+..aaaaaaaaaaaaaaaaaLLLLLuummmmooooooFF
+..aaaaaaaaaaaaaaaaaLLLLLuuooooooooooFF
+..aaaaaaaaaaaaaaaaaLLLLLuuooooooooooFF
+..dddddddddddddddddLLLLLllllllggggggFF
+..dddddddddddddddddLLLLLllllllggggggFF
+..dddkkkdddddddddddLLLLLllllllggggggff
+..dddkkkdddddddddddaaaaallllllggggggff
+..dddkkkdddddddddddaaaaallllllggggggff
+..dddddddddddddddddaaaaallllllggggggff
+..dddddddddddddddddaaaaazzzzzzggggggff
+..dddddddddddddddddcccccccccIIIIIIIIff
+..dddddddddddddddddcccccccccIIIIIIIIff
+..ccccccccRcccccRRRcccccccccccccccccff
+..ccccccccRRRRRRRRRcccccccccccccccccff
+..ccccRRRRRRRRRRRRRRRcccccccccccccccff
+..ccccRRRRRRRRRRRRRRRRccccccccccccccff
+..cccccRRRRRRRRRRRRRRRccccccccccccccff
+..cccccRRRRRRRRRRRRRRRRcccccccccccccff
+..ccccccRRRRRRRRRRRRRRRcccccccccccccff
+..cccccRRRRRRRRRRRRcRcccccccccccccccff
+..ccccccccRRRcccRcRcccccccccccccccccff
+....................................ff
+....................................ff
+
+z Skelby Carrs
+a Langrigg Fields
+b Howe Bank
+c Low Ings
+d High Rigg
+N Skelby Moor
+R Blea Rigg
+h Hagg Wood
+k Carr Plantation
+e Skel Beck
+o Staithe Bank
+u Kiln Garth
+m Skelby Town Centre
+g Whinney Garth Estate
+l Carr Lane Estate
+L Langrigg Estate
+t The Heights
+i Beckfoot Works
+n Howe Bank Estate
+f Skelby Sands
+F The Front
+G North Sands
+I Whinney Ings

@@ -1,0 +1,48 @@
+# Chore-A-Gry (crate name `heatwave`; the town in the game is Skelby)
+
+The title is Angloromani for "steal a horse", a satire on car-theft crime games. Parody the genre,
+never a specific game: no borrowed names, characters, missions, art or logos.
+
+An original Rust WebAssembly open-world game set in a fictional late-90s North East English town.
+Textures and buildings are generated in code; the cars, the people, the street props and job
+things, the trees, wagon, horse, trap, dog, hare and player are built by Blender scripts in
+`assets/` and shipped as baked meshes and textures in `game/assets/` (`assets/CARS.md` and
+`assets/PEOPLE.md` describe the parts; `core/src/meshgen.rs` lists the files, `render.rs` puts them
+together and moves them).
+
+Where things live:
+
+- `core/` (`chore_core`): everything that is not drawing, with no engine types (vectors are
+  `nalgebra`). The simulation (`sim.rs`, `jobs.rs`, `animals.rs`, `ragdoll.rs`), the map
+  (`world.rs`, `town.rs`, `town/places.rs`, `town/far.rs`; the middle 3 km of it is designed, in
+  the text files of `core/map/` read by `plan.rs`: see `core/MAP.md` before changing either, and
+  give a new landmark kind a stand-in in `town/far.rs` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
+  data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
+  of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
+  shell both clients run (`app.rs`: harness commands, snapshot, HUD, audio; `js.rs`: the page bridge).
+  All unit tests are here: `cargo test -p chore_core --release`.
+- `game/` (`heatwave`) + `executor-wasm/` + `executor/`: the Fyrox client (WebGL2 in the browser,
+  the default and the reference). Only Fyrox-specific code: `game/src/backend.rs` mirrors the core
+  scene into Fyrox nodes and owns its materials.
+- `webgpu/` (`chore_client`, its own cargo workspace and `target/`): the Bevy client on WebGPU.
+  `mirror.rs` mirrors the core scene into entities, `mats.rs` builds PBR materials, `sky.rs` is the
+  atmosphere, sun by time of day, mist, shadows and post-processing, `assets.rs` downloads
+  `game/assets/*` at start-up. Bevy 0.20 is newer than you remember: read
+  `~/.cargo/registry/src/*/bevy-0.20.1/examples/` before using an API.
+- `executor-wasm/` is also the one web page both clients share (`index.html`, `main.js`,
+  `styles.css`); `?client=webgpu` picks the Bevy build in `pkg-webgpu/`.
+
+A change to how something moves or what exists goes in `core/` and shows in both clients; a change
+to how it is lit or shaded goes in one client.
+
+Judge visual and gameplay changes with the play-test harness, not by reading code:
+
+    cd harness && node hw.mjs build && node hw.mjs run smoke
+    cd harness && node hw.mjs build --client webgpu && node hw.mjs run smoke --client webgpu
+
+`harness/README.md` documents the scenario steps, game commands, snapshot fields and where things
+live. `harness/TASKS.md` is the backlog; each task names the scenario and shot that shows the problem
+and how to tell it is fixed. Only one build at a time, and not while a scenario run is being timed.
+
+Do not copy any existing game's characters, vehicles, art, names or maps; real car models may inspire
+shapes but carry no badges.

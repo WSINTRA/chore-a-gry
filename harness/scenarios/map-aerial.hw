@@ -1,0 +1,80 @@
+# The designed heartland from the air: high oblique shots over each part of Skelby and the country round it with the map in the corner, the whole-town map, and the town from very high (mostly the distant stand-ins)
+time 13
+tp -40 -40 0
+wait 3
+aerial 230 280 315
+wait 1
+shot home-estate-looking-northwest
+tp -560 -560 0
+wait 3
+aerial 250 280 0
+wait 1
+shot town-centre-looking-north
+aerial 250 280 90
+wait 1
+shot town-centre-down-staithe-bank-to-the-sea
+tp 120 -520 0
+wait 3
+aerial 190 260 90
+wait 1
+shot the-front-and-the-pier
+aerial 190 260 270
+wait 1
+shot old-town-from-over-the-sands
+tp -200 -1000 0
+wait 3
+aerial 240 300 0
+wait 1
+shot beck-and-works-looking-north
+tp -760 -1000 0
+wait 3
+aerial 200 240 180
+wait 1
+shot football-ground-and-beck-looking-south
+tp -1320 -920 0
+wait 3
+aerial 170 320 270
+wait 1
+shot viaduct-looking-west
+aerial 60 240 300
+wait 1
+shot viaduct-low
+tp -1000 -120 0
+wait 3
+aerial 240 280 45
+wait 1
+shot langrigg-estate-and-school
+tp -1880 -1320 0
+wait 3
+aerial 280 420 0
+wait 1
+shot skelby-moor-and-the-mast
+aerial 200 500 110
+wait 1
+shot from-the-moor-to-the-town
+tp -1640 840 0
+wait 3
+aerial 260 400 180
+wait 1
+shot blea-rigg-and-the-mine
+tp -280 440 0
+wait 3
+aerial 180 240 0
+wait 1
+shot fair-field-and-the-south-edge-of-town
+tp -700 -300 0
+wait 3
+aerial 1700 500 0
+wait 1.5
+shot whole-town-from-very-high
+aerial off
+tp -1280 -160 0
+wait 2
+map big
+shot plan-map
+tp -520 -400 0
+wait 1
+map 0.45
+shot town-map
+map small
+expect fps > 15

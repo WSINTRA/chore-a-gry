@@ -1,0 +1,174 @@
+# Vehicles built in Blender (`assets/cars.py`)
+
+Eight vehicles, each shipped as `game/assets/car_<kind>.hwm` (meshes), `car_<kind>.png` (base
+colour, one baked atlas), `car_<kind>_n.png` and `car_<kind>_r.png` (normal map and occlusion /
+roughness / metal, by the conventions in the head of `assets/hwm.py`) and `car_<kind>.json` (part
+list, pivots, sizes, lamp positions; for the integrator, the game does not need to load it). No
+badges, logos or model names anywhere.
+
+| kind | what it is |
+|---|---|
+| `hatch` | rounded mid-90s three-door supermini |
+| `mini` | boxy 80s city hatchback, three doors, plain steel wheels |
+| `sedan` | early-90s four-door family saloon |
+| `sports` | hot hatch: flared arches, body-coloured bumpers, fog lamps, bonnet vents, whale-tail spoiler, five-spoke alloys |
+| `jeep` | big square luxury 4x4: split tailgate, roof rails, bonnet castellations, three-spoke alloys |
+| `van` | panel van: ribbed sides, sliding-door outline, twin rear doors, optional roof rack and ladder (`rack`) |
+| `police` | the saloon as a white panda car: orange stripe, POLICE on the doors, roof light bar |
+| `swat` | the van as a police carrier: stripe, POLICE on the sides, windscreen mesh guard, light bar |
+
+Sizes, triangle counts and pivots per kind are in the table at the end (generated from the `.json`).
+
+## File format
+
+`HWM2`, exactly as written by `hwm.Kit.finish()` and read by `core/src/meshgen.rs` `parse_hwm`: u32 mesh
+count, then per mesh a 16-byte name, u32 vertex count, u32 triangle count, 3 f32 pivot, vertices as
+8 f32 (position relative to the pivot, normal, uv), u32 indices. All parts of a vehicle share its
+one atlas (1024 x 1024). The three textures share the one unwrap:
+
+- `car_<kind>.png` - base colour, sRGB, ambient occlusion multiplied in. This is all the Fyrox
+  client needs.
+- `car_<kind>_n.png` - tangent-space normal map (linear data, +Y up). Mostly flat: the bodywork's
+  shape is in the vertex normals; this carries cloth weave, rubber and plastic grain, rounded edges.
+- `car_<kind>_r.png` - linear data: R ambient occlusion, G roughness (paint 0.4, glass 0.1, tyres
+  and trim rough), B metallic (chrome, alloy wheels, lamp bowls).
+
+## Axes (as stored in the file)
+
+The exporter turns Blender's (x, y, z) into (x, z, -y), so in the `.hwm` and `.json`:
+
+- **+x is forward**, **+y is up**, **+z is the car's right-hand side** (the driver's side; -z is the
+  nearside / passenger side / kerb side).
+- The origin is on the ground under the middle of the car; the wheels touch y = 0.
+- Note that `core/src/models.rs` `car_parts` builds the old cars with z forward and x across; the
+  Blender cars have x forward, so they need a quarter turn about y when placed.
+- Surfaces are single-sided with outward normals; the model is built to be drawn with back-face
+  culling (the insides of the cabin, doors and glass have their own inward-facing faces).
+- The normals in the file on the body panels are the exact normals of the body surface, not
+  averages of the triangles' normals, which is what makes the paint shade smoothly on a mesh this
+  coarse. Use them as they are; do not recompute normals on import.
+
+## Parts
+
+Every vertex position is relative to its part's pivot; a part is placed at
+`car transform * translate(pivot) * (the part's own rotation)`.
+
+| part | pivot | moves how |
+|---|---|---|
+| `body` | origin | fixed. Everything that is not paint: glass, seals, bumpers (except the sports), lamps, plates, interior, arch liners, grille, wipers, exhaust, mudflaps, aerial |
+| `body_paint` | origin | fixed. Painted panels: shell, bonnet, tailgate / boot lid, rear doors, nose and tail panels, fuel flap, arch lips (sports: bumpers, spoiler, skirts, mirrors) |
+| `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr` | wheel centre | spin about the file z axis (the axle); rolling forward moves the top of the wheel towards +x. Fronts steer about +y through the same pivot. `l` = left (file z < 0), `r` = right |
+| `door_fl`, `door_fl_paint` | front hinge line of the nearside front door (same pivot for both) | swing about +y. **`door_fl` opens with a negative angle** (right-hand rule about +y), up to about -62 degrees |
+| `door_fr`, `door_fr_paint` | front hinge line of the driver's door | swing about +y. **`door_fr` opens with a positive angle**, up to about +62 degrees (70 starts to bury the front edge in the wing) |
+| `light_l`, `light_r` | centre of each blue lens | police kinds only: the two lenses of the roof bar, separate so they can flash (swap material / scale / hide). The bar itself is in `body` |
+| `rack` | on the roof, at the origin in x and z | van only, optional: roof rack and ladder. Simply leave it out to get a bare van |
+
+The door parts carry: the outer skin (paint), window glass, rubber seal, handle, mirror, rubbing
+strip, and an inner card with armrest, winder, release and pocket. With a door open the body shows
+the aperture with a dark seal rim, the sill, the B-pillar, the seat and the dashboard. Rear doors
+(saloon, 4x4) and the van's sliding and rear doors are fixed panels with real shut lines.
+
+The interior (in `body`): two front seats with headrests, rear bench (not in the vans), dashboard
+with instrument binnacle and dials, **steering wheel on the right** (file +z), column stalks, centre
+console, gear lever, handbrake, parcel shelf, door cards, headlining, carpet.
+
+## Paint and tinting
+
+- Parts whose names end in `_paint` are baked in neutral light grey (albedo 0.8 linear, about 231 in
+  the PNG) with only ambient occlusion, a little mottle and road dirt along the sills. **Multiply
+  their texture colour by the car colour** (times 1.25 if you want the colour at full strength:
+  the previews use `tint / 0.8`).
+- Everything else must not be tinted.
+- `police` and `swat` have **no `_paint` parts**: their white paint and orange stripe are baked in
+  their real colours into `body`, `door_fl`, `door_fr`. The rule "tint exactly the parts whose names
+  end in `_paint`" therefore works for all eight.
+- Shut lines are real gaps, about 10 mm wide, with dark walls (in the untinted parts); the front
+  doors carry a rubber lip behind the gap so you cannot see through it.
+
+## Glass and lamps (the pipeline is opaque)
+
+- Glass is an opaque dark surface. What you would see through it is **painted onto it**: the bake
+  looks straight through each pane (along its normal) at the real interior and mixes that half and
+  half with a dark blue-grey gradient. So the dashboard top, steering wheel, seat backs and
+  headrests show faintly through the windscreen and side windows, with no parallax. From inside
+  (through an open door) the far windows are pale grey-blue panels.
+- If the game later gets real transparency: the glass faces are the ones with the darkest texture
+  in `body` / `door_*`; the interior behind them is fully modelled.
+- Headlamps are real recesses: a bright reflector bowl and bulb behind a ribbed lens. The lens is
+  opaque too, painted the same way (it shows the bowl behind it).
+- Tail lamp clusters have separate amber / red / white lens faces. Front indicators are amber.
+- `marks` in the `.json` gives, in file coordinates, `headlamps` (2), `taillamps` (2), `exhaust`,
+  and `driver_seat` (hip point of the driver, for seating a figure), for placing glows and smoke.
+- Number plates are painted into the texture: white at the front, yellow at the rear, a different
+  invented registration on each vehicle.
+
+## Rebuilding
+
+    node harness/blender.mjs serve 9878                                           # if no bridge is up
+    node harness/blender.mjs run assets/cars.py --port 9878 kind=hatch            # bake one (4-10 min)
+    for k in hatch mini sedan sports jeep van police swat; do node harness/blender.mjs run assets/cars.py --port 9878 kind=$k views=front,rear; done
+    node harness/blender.mjs run assets/cars.py --port 9878 kind=hatch quick=1 views=front,open   # unbaked look, ~20 s
+
+Run the kinds one per command: all eight in one call outlasts `blender.mjs`'s ten-minute socket
+timeout. Arguments: `kind=`, `quick=1` (no bake; previews are `assets/out/car_<kind>_q_*.png`),
+`views=front,side,rear,left,open,cabin,top,nose,tail,wheel` (default all ten), `tex=512|1024|2048`,
+`cam=x,y,z,tx,ty,tz,lens[,open]` (one custom view, Blender coordinates), `dump=1` (list objects),
+`debug=1`.
+
+- `assets/carspec.py` - the eight specifications: profiles, door and window positions, lamps,
+  wheels, registration. Change a car here.
+- `assets/cars.py` - the builder: shell, doors, cabin, wheels, nose and tail, details, and the
+  per-vehicle extras (`x_cop`, `x_sports`, `x_jeep`, `x_van`, `x_rack`, `x_swat`).
+- `assets/carkit.py` - the kit (`CarKit`, a subclass of `hwm.Kit`): the body surface, regions
+  triangulated with a constrained Delaunay triangulation, boundary strips, the bake (colour,
+  occlusion with the wheels moved clear, see-through pass, position-mapped decals), posed previews.
+  `hwm.py` is used unchanged (its materials and primitives; the finishing step is the kit's own,
+  following hwm's file conventions).
+
+Previews (`assets/out/car_<kind>_<view>.png`) are rendered with the baked texture, back faces
+culled and the paint parts tinted, which is what the game should show. Each view is lit from the
+camera's side: at grazing light Cycles draws shadow-terminator blotches on coarse smooth meshes
+that a rasteriser does not. `open` and `cabin` have the
+driver's door at +62 degrees, the nearside door at -35 and the front wheels steered 24 degrees.
+
+## Per-vehicle numbers
+
+Lengths in metres, file coordinates. `half track` is the distance of each wheel centre from the
+centre line; `axles` are the x of the front and rear wheel centres. Lengths match `Spec.len` to
+within 2 cm. Width is measured over everything but the mirrors (door handles, rubbing strips, arch
+lips, bumper ends), so it is 4-10 cm more than `Spec.w`, which the body shells themselves match;
+the mirrors stick out about 0.13 more each side. Heights are `shape()`'s roof heights (the 4x4's
+1.83 includes its roof rails; its roof is at 1.78; the van's rack and the light bars are extra).
+
+<!-- numbers -->
+| kind | triangles | length x width x height | wheel radius | half track | axles (front, rear) | front door hinge (x, y, |z|) | reg |
+|---|---|---|---|---|---|---|---|
+| `hatch` | 17592 | 3.76 x 1.68 x 1.43 | 0.28 | 0.710 | 1.240, -1.200 | 0.870, 0.60, 0.798 | P417 KVN |
+| `mini` | 17344 | 3.42 x 1.63 x 1.36 | 0.26 | 0.680 | 1.120, -1.100 | 0.760, 0.60, 0.768 | E862 TBR |
+| `sedan` | 19770 | 4.42 x 1.79 x 1.39 | 0.30 | 0.750 | 1.320, -1.300 | 0.930, 0.60, 0.848 | L253 HPY |
+| `sports` | 19090 | 4.06 x 1.84 x 1.37 | 0.31 | 0.765 | 1.300, -1.220 | 0.890, 0.60, 0.848 | N908 JDC |
+| `jeep` | 19544 | 4.46 x 1.92 x 1.83 | 0.39 | 0.765 | 1.320, -1.250 | 0.800, 0.60, 0.896 | M64 RFT |
+| `van` | 19370 | 4.82 x 2.04 x 1.96 | 0.33 | 0.865 | 1.500, -1.450 | 1.080, 0.60, 0.968 | K731 WAJ |
+| `police` | 20066 | 4.22 x 1.77 x 1.39 | 0.30 | 0.741 | 1.260, -1.241 | 0.888, 0.60, 0.838 | R552 GNL |
+| `swat` | 19988 | 5.22 x 2.15 x 1.96 | 0.36 | 0.909 | 1.625, -1.571 | 1.170, 0.60, 1.021 | N193 UBB |
+
+Triangles per part, and lamp positions (file coordinates):
+
+- `hatch`: body 9118, body_paint 3140, door_fl 1477, door_fl_paint 262, door_fr 1477, door_fr_paint 262, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[1.755, 0.609, -0.428], [1.755, 0.609, 0.428]], tail lamps [[-1.763, 0.7, -0.587], [-1.763, 0.7, 0.587]]
+- `mini`: body 9094, body_paint 3100, door_fl 1406, door_fl_paint 241, door_fr 1406, door_fr_paint 241, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[1.622, 0.635, -0.485], [1.622, 0.635, 0.485]], tail lamps [[-1.635, 0.673, -0.562], [-1.635, 0.673, 0.562]]
+- `sedan`: body 10874, body_paint 3928, door_fl 1333, door_fl_paint 223, door_fr 1333, door_fr_paint 223, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[2.106, 0.632, -0.507], [2.106, 0.632, 0.507]], tail lamps [[-2.133, 0.723, -0.5], [-2.133, 0.723, 0.5]]
+- `sports`: body 9156, body_paint 4794, door_fl 1273, door_fl_paint 369, door_fr 1273, door_fr_paint 369, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[1.834, 0.59, -0.465], [1.834, 0.59, 0.465]], tail lamps [[-1.925, 0.7, -0.592], [-1.925, 0.7, 0.592]]
+- `jeep`: body 10736, body_paint 4156, door_fl 1220, door_fl_paint 178, door_fr 1220, door_fr_paint 178, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[2.166, 0.895, -0.65], [2.166, 0.895, 0.65]], tail lamps [[-2.164, 0.88, -0.757], [-2.164, 0.88, 0.757]]
+- `van`: body 9330, body_paint 4880, door_fl 1236, door_fl_paint 194, door_fr 1236, door_fr_paint 194, rack 444, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - headlamps [[2.299, 0.785, -0.62], [2.299, 0.785, 0.62]], tail lamps [[-2.36, 0.8, -0.842], [-2.36, 0.8, 0.842]]
+- `police`: body 14914, door_fl 1540, door_fr 1540, light_l 108, light_r 108, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - light bar lenses: `light_l` at [0.0477, 1.4919, -0.3195], `light_r` at [0.0477, 1.4919, 0.3195]
+  - headlamps [[2.01, 0.632, -0.502], [2.01, 0.632, 0.502]], tail lamps [[-2.036, 0.723, -0.494], [-2.036, 0.723, 0.494]]
+- `swat`: body 15056, door_fl 1430, door_fr 1430, light_l 108, light_r 108, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - light bar lenses: `light_l` at [1.0292, 2.0416, -0.4167], `light_r` at [1.0292, 2.0416, 0.4167]
+  - headlamps [[2.49, 0.785, -0.652], [2.49, 0.785, 0.652]], tail lamps [[-2.557, 0.8, -0.885], [-2.557, 0.8, 0.885]]

@@ -1,0 +1,242 @@
+//! Chore-A-Gry, the WebGPU client: Bevy draws the scene description that `chore_core` poses.
+//! The simulation, animation, harness commands and the bridge to the page are all in the core
+//! (`chore_core::app::App`), shared with the Fyrox client; this crate is only what is specific to
+//! Bevy: downloading assets (`assets`), materials (`mats`), mirroring the scene (`mirror`) and the
+//! sky, light and post-processing (`sky`).
+#![cfg(target_arch = "wasm32")]
+mod assets;
+mod mats;
+mod mirror;
+mod sky;
+
+use bevy::{asset::AssetMetaCheck, light::atmosphere::ScatteringMedium, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
+use chore_core::{app::App as Game, js, meshgen, tex};
+use mirror::NodeTag;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use wasm_bindgen::prelude::*;
+
+/// Set by the page when the player clicks to play (`main`).
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// Everything that is not a Bevy resource: the game itself and its mirror. Not `Send` (the page
+/// bridge is JavaScript), which on the web's single thread costs nothing.
+#[derive(Default)]
+struct Client {
+    game: Option<Game>,
+    mirror: mirror::Mirror,
+    load: Loading,
+    told_ready: bool,
+    frames: u32,
+    steady: u32,
+}
+
+/// Start-up work, done a piece per frame behind the title screen's progress bar: download the
+/// shipped models and atlases, decode them, and generate the procedural textures.
+#[derive(Default)]
+struct Loading {
+    started: bool,
+    /// procedural textures still to generate
+    generate: Vec<usize>,
+    /// downloaded atlases waiting to be decoded, by texture id
+    decode: Vec<(usize, Vec<u8>)>,
+    /// downloaded normal (0) and roughness (1) maps, by the name they share; decoded as a pair
+    maps: HashMap<String, [Option<Vec<u8>>; 2]>,
+    waiting: usize,
+    models: HashMap<String, Vec<u8>>,
+    total: usize,
+    done: usize,
+    failed: bool,
+}
+
+fn fail(what: &str) {
+    error!("{what}");
+    js::loading(-1.0);
+}
+
+fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
+    let l = &mut c.load;
+    if l.failed {
+        return;
+    }
+    if !l.started {
+        l.started = true;
+        mats::make_palette(mats, materials, images);
+        mats.tex = vec![Handle::default(); tex::T_COUNT];
+        mats.lit = vec![false; tex::T_COUNT];
+        mats.maps = vec![None; tex::T_COUNT];
+        for t in 0..tex::T_COUNT {
+            match meshgen::shipped_png(t) {
+                Some(file) => {
+                    assets::fetch(format!("assets/{file}"));
+                    l.waiting += 1;
+                    // its normal map and roughness/metallic map (the horse's coats share one pair)
+                    if let Some(name) = mats::maps_name(t).filter(|n| !l.maps.contains_key(*n)) {
+                        l.maps.insert(name.to_string(), [None, None]);
+                        assets::fetch(format!("{}/{name}_n.png", mats::MAPS_DIR));
+                        assets::fetch(format!("{}/{name}_r.png", mats::MAPS_DIR));
+                        l.waiting += 2;
+                    }
+                }
+                // the painted sky is for the client without an atmosphere
+                None if t == tex::T_SKY => {}
+                None => l.generate.push(t),
+            }
+        }
+        for name in meshgen::MODEL_FILES {
+            assets::fetch(format!("assets/{name}.hwm"));
+            l.waiting += 1;
+        }
+        // the vehicles' delivery notes: where the seat and the lamps are
+        for name in meshgen::car_json_files() {
+            assets::fetch(format!("assets/{name}.json"));
+            l.waiting += 1;
+        }
+        // one step for each download, decode and generated texture, and one for building the world
+        l.total = l.waiting + (0..tex::T_COUNT).filter(|t| meshgen::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + 1;
+        js::loading(0.0);
+        return;
+    }
+    for (file, r) in assets::arrived() {
+        l.waiting -= 1;
+        l.done += 1;
+        match r {
+            Err(e) => {
+                l.failed = true;
+                return fail(&format!("could not load {e}"));
+            }
+            Ok(bytes) => match file.rsplit('/').next().unwrap_or("").strip_suffix(".hwm") {
+                Some(name) => {
+                    l.models.insert(name.to_string(), bytes);
+                }
+                None if file.ends_with(".json") => {
+                    meshgen::provide_car_json(file.rsplit('/').next().unwrap_or("").trim_end_matches(".json"), &String::from_utf8_lossy(&bytes));
+                }
+                None => {
+                    let name = file.rsplit('/').next().unwrap_or("");
+                    let map = [("_n.png", 0), ("_r.png", 1)].into_iter().find_map(|(suffix, k)| Some((name.strip_suffix(suffix)?, k)));
+                    if let Some((slot, k)) = map.and_then(|(n, k)| Some((l.maps.get_mut(n)?, k))) {
+                        slot[k] = Some(bytes);
+                    } else if let Some(t) = (0..tex::T_COUNT).find(|t| meshgen::shipped_png(*t) == Some(name)) {
+                        l.decode.push((t, bytes));
+                    }
+                }
+            },
+        }
+    }
+    // one heavy thing per frame, so the bar keeps moving
+    if let Some((t, png)) = l.decode.pop() {
+        match mats::make_shipped(t, &png, materials, images) {
+            Ok(h) => mats.tex[t] = h,
+            Err(e) => {
+                l.failed = true;
+                return fail(&format!("could not decode {}: {e}", meshgen::shipped_png(t).unwrap_or("?")));
+            }
+        }
+        l.done += 1;
+    } else if let Some(t) = l.generate.pop() {
+        let (h, lit) = mats::make_generated(t, mats, materials, images);
+        mats.tex[t] = h;
+        mats.lit[t] = lit;
+        l.done += 1;
+    } else if let Some(name) = l.maps.iter().find(|(n, m)| m[0].is_some() && m[1].is_some() && (0..tex::T_COUNT).filter(|t| mats::maps_name(*t) == Some(n.as_str())).all(|t| mats.tex[t] != Handle::default())).map(|(n, _)| n.clone()) {
+        // a pair of maps whose atlas (or atlases) are already materials
+        let [n, r] = l.maps.remove(&name).unwrap_or_default();
+        match mats::make_maps(&n.unwrap_or_default(), &r.unwrap_or_default(), images) {
+            Ok(maps) => {
+                for t in (0..tex::T_COUNT).filter(|t| mats::maps_name(*t) == Some(name.as_str())) {
+                    mats::add_maps(mats, t, &maps, materials);
+                }
+            }
+            Err(e) => {
+                l.failed = true;
+                return fail(&format!("could not decode the maps of {name}: {e}"));
+            }
+        }
+        l.done += 1;
+    } else if l.waiting == 0 {
+        for (name, bytes) in l.models.drain() {
+            meshgen::provide_model(&name, &bytes);
+        }
+        // this client has a sky of its own
+        c.game = Some(Game::new(false));
+        js::loading(1.0);
+        return;
+    }
+    js::loading((l.done as f32 / l.total as f32).min(0.99));
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn frame(
+    mut c: NonSendMut<Client>,
+    time: Res<Time>,
+    mut commands: Commands,
+    mut mats: ResMut<mats::Mats>,
+    mut tune: ResMut<sky::Tune>,
+    mut sky: ResMut<sky::Sky>,
+    mut ambient: ResMut<GlobalAmbientLight>,
+    mut assets: (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>, ResMut<Assets<Image>>, ResMut<Assets<ScatteringMedium>>, ResMut<Assets<mats::Paint>>),
+    mut nodes: Query<(&mut Transform, &mut Visibility), With<NodeTag>>,
+    mut camera: Query<&mut Transform, (With<Camera3d>, Without<NodeTag>)>,
+    mut sun: Query<(Entity, &mut Transform, &mut DirectionalLight), (With<sky::Sun>, Without<Camera3d>, Without<NodeTag>)>,
+    mut moon: Query<&mut DirectionalLight, (With<sky::Moon>, Without<sky::Sun>)>,
+    mut cam_fx: Query<(Entity, &mut bevy::camera::Exposure, &mut Bloom, &mut bevy::light::AtmosphereEnvironmentMapLight), With<Camera3d>>,
+) {
+    let c = &mut *c;
+    let (meshes, materials, images, mediums, paints) = (&mut *assets.0, &mut *assets.1, &mut *assets.2, &mut *assets.3, &mut *assets.4);
+    let Some(game) = c.game.as_mut() else {
+        load_step(c, &mut mats, materials, images);
+        return;
+    };
+    // the first frames after the world appears are slow (meshes upload, pipelines compile): the
+    // page is told the game is ready once frames come steadily
+    let dt = time.delta_secs();
+    c.frames += 1;
+    c.steady = if dt < 0.05 { c.steady + 1 } else { 0 };
+    if !c.told_ready && STARTED.load(Ordering::Relaxed) && (c.steady >= 20 || c.frames > 900) {
+        c.told_ready = true;
+        js::ready();
+    }
+    game.frame(dt);
+    for (name, v) in game.gfx.drain(..) {
+        tune.set(&name, v);
+    }
+    mats.retune(&tune, materials, paints);
+    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, &mut nodes);
+    let cam = &game.sim.cam;
+    let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
+    if let Ok(mut t) = camera.single_mut() {
+        if (target - pos).length_squared() > 1e-6 {
+            *t = Transform::from_translation(pos).looking_at(target, Vec3::Y);
+        }
+    }
+    sky::apply(game.hour, &tune, &mut sky, &mats, &mut commands, materials, mediums, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
+}
+
+/// Starts the engine and the loading. Called by the page as soon as the wasm is in; progress is
+/// reported through `hw.loading`.
+#[wasm_bindgen]
+pub fn boot() {
+    App::new()
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window { title: "Chore-A-Gry".into(), fit_canvas_to_parent: true, prevent_default_event_handling: false, ..default() }),
+                    ..default()
+                })
+                // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
+                .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
+        )
+        .add_plugins(mats::plugin)
+        .insert_non_send(Client::default())
+        .add_systems(Startup, sky::setup)
+        .add_systems(Update, frame)
+        .run();
+}
+
+/// The player clicked to play: show the HUD. (The simulation only advances while the page says
+/// the game is active, exactly as in the other client.)
+#[wasm_bindgen]
+pub fn main() {
+    STARTED.store(true, Ordering::Relaxed);
+}
