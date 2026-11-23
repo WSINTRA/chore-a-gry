@@ -1915,7 +1915,7 @@ impl Render {
         self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
 
         // ground and sky follow the player and the camera (the client places its own camera
-        // from `sim.cam`)
+        // from `App::camera`, which is `sim.cam`)
         let cam = &sim.cam;
         let gz = (sim.player.z / 160.0).round() * 160.0;
         let gx = ((sim.player.x + 900.0).min(0.0) / 160.0).round() * 160.0;

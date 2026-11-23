@@ -239,7 +239,8 @@ on frame rate.
   for what it is about: the trees' levels of detail `lod`, the lamps after dark `time_of_day`,
   `Scene::lights` (cells, the warehouse, police roof lights, fires) `lights`, the effects as
   sprites `sprites`. The two clients pass the same values as before, so nothing changes.)
-- [ ] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more.
+- [x] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more. (`gfx::Camera`: position,
+  target, field of view. `App::sim` is now `pub(crate)`, so the compiler keeps it so.)
 - [ ] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
   `Render` over a real `Sim` and checks the `Changes` invariants (apply order, bones before
   skins, no dangling handles).
@@ -357,3 +358,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 6.1 harness/docs per subsystem | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 6.2 harness/tasks per area | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 7.1 App::new(Caps) | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 7.2 App::camera | 4.9 | 19/32 | 782 | 68% | 0 |

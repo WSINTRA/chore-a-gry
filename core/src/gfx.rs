@@ -262,6 +262,16 @@ impl Caps {
     pub const FULL: Caps = Caps { sky_dome: false, lod: true, time_of_day: true, sprites: true, lights: true };
 }
 
+/// Where a client puts its camera this frame (`App::camera`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Camera {
+    pub pos: V3,
+    /// The point it looks at.
+    pub target: V3,
+    /// Vertical field of view, radians (the game's 58 degrees; a story shot's lens changes it).
+    pub fov: f32,
+}
+
 #[derive(Default)]
 pub struct Scene {
     nodes: Vec<Node>,

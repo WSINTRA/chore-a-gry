@@ -139,7 +139,7 @@ impl Plugin for Game {
                 }
                 scene.rendering_options.ambient_lighting_color = Color::opaque((128.0 * k) as u8, (138.0 * k) as u8, (158.0 * k) as u8);
             }
-            let cam = &st.app.sim.cam;
+            let cam = st.app.camera();
             let q = UnitQuaternion::face_towards(&(cam.target - cam.pos), &Vector3::y());
             scene.graph[st.camera].local_transform_mut().set_position(cam.pos).set_rotation(q);
             // a story shot's lens (core/src/story): the field of view follows `cam.fov`

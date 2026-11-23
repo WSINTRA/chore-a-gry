@@ -279,7 +279,7 @@ fn frame(
     mats.retune(&tune, materials, paints);
     c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
     grass.note(&mut c.mirror.seen);
-    let cam = &game.sim.cam;
+    let cam = game.camera();
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
     if let Ok((mut t, mut proj)) = camera.single_mut() {
         if (target - pos).length_squared() > 1e-6 {

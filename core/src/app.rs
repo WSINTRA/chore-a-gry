@@ -1,8 +1,8 @@
 //! The game as both clients run it: the simulation, the renderer that poses the scene
 //! description, the bridge to the page (input, HUD, audio, saved progress) and the play-test
 //! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
-//! frame, then draws `scene` from the camera in `sim.cam`.
-use crate::gfx::{Caps, Scene};
+//! frame, then draws `scene` from `camera()`.
+use crate::gfx::{Camera, Caps, Scene};
 use crate::sim::{self, Driver, Fx, HKind, Input, Sim, WEAPONS};
 use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
@@ -19,7 +19,8 @@ pub(crate) const SEED: u32 = 20261;
 use crate::sun::DEFAULT_HOUR;
 
 pub struct App {
-    pub sim: Sim,
+    /// (The clients see the game only through `scene`, `camera` and the fields below.)
+    pub(crate) sim: Sim,
     pub render: render::Render,
     pub scene: Scene,
     /// Input gathered by the client itself (the desktop executor's window events); the page's
@@ -627,6 +628,13 @@ impl App {
             _ if COMMANDS.contains(&name) => js::error(&format!("harness command without the arguments it needs: \"{line}\"")),
             _ => js::error(&format!("unknown harness command: \"{line}\"")),
         }
+    }
+
+    /// Where the client puts its camera for this frame's `scene`: the follow camera, a harness
+    /// camera or a story shot, whichever `frame` chose.
+    pub fn camera(&self) -> Camera {
+        let c = &self.sim.cam;
+        Camera { pos: c.pos, target: c.target, fov: c.fov }
     }
 
     /// No harness camera is set (`orbit`, `photo` ...): the follow camera is in use.
