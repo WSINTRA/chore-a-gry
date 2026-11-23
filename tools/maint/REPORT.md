@@ -60,11 +60,11 @@ Expected score: ~5.3 after 1–7, ~6.2 after 8–9, ~7 after 10.
 | 1 Module dependency structure | 15 | 4.9 | largest component cycle 19/32 -> 5.1; mutual component pairs 20 -> 2.0; component graph density 0.19 -> 5.2; core modules used per client [5, 9] -> 7.3 |
 | 2 Cohesion | 12 | 2.6 | code in files >1000 lines 51% -> 3.2; Sim methods 215 in 12 files -> 1.7; largest file 3053 code lines -> 3.0 |
 | 3 API surface and encapsulation | 15 | 4.9 | pub share of all struct fields 68% -> 2.8; external writes to Sim fields 782 from 19 files -> 0.2; top-level items pub 40% -> 10.0; string contracts: 0 mismatches, schema-checked: yes -> 10.0 |
-| 4 Change coupling (history) | 15 | 3.8 | hub files per feature 8.0/9 -> 1.4; core commits also touching harness code / page 25% -> 5.5; busiest file in 36% of commits -> 1.3; top code merge hotspot in 50% of merges -> 4.3; median files per commit 6 -> 6.7 |
-| 5 Two-client contract | 10 | 7.0 | core commits touching Fyrox client 9% -> 7.0; core commits touching WebGPU client 20% -> 5.6; core items imported by clients 78 -> 5.5; contract tests in gfx.rs 7 -> 10.0 |
+| 4 Change coupling (history) | 15 | 3.9 | hub files per feature 8.0/9 -> 1.4; core commits also touching harness code / page 25% -> 5.6; busiest file in 35% of commits -> 1.4; top code merge hotspot in 50% of merges -> 4.3; median files per commit 6 -> 6.7 |
+| 5 Two-client contract | 10 | 7.1 | core commits touching Fyrox client 9% -> 7.1; core commits touching WebGPU client 20% -> 5.7; core items imported by clients 78 -> 5.5; contract tests in gfx.rs 7 -> 10.0 |
 | 6 Complexity | 8 | 4.8 | p90 function length 54 -> 6.6; core functions >100 lines 42 -> 3.3; core functions >50 decision points 25 -> 5.3; literals per named const 25:1 -> 4.2 |
-| 7 Tests as a safety net | 12 | 5.5 | code in modules without tests 36% -> 5.7; end-to-end share of unit tests 53% -> 6.2; tests per kLOC 4.5 -> 3.0; harness checks 588, deterministic stepping: yes -> 7.0 |
-| 8 Duplication | 5 | 8.3 | exact clone lines 3.0% -> 8.2; renamed clone lines 4.1% -> 8.4 |
+| 7 Tests as a safety net | 12 | 5.9 | code in modules without tests 27% -> 7.2; end-to-end share of unit tests 52% -> 6.3; tests per kLOC 4.6 -> 3.1; harness checks 588, deterministic stepping: yes -> 7.0 |
+| 8 Duplication | 5 | 8.3 | exact clone lines 3.0% -> 8.2; renamed clone lines 4.0% -> 8.4 |
 | 9 Docs and hygiene | 5 | 7.7 | doc code refs resolving 94.1% -> 7.0; TODO/FIXME 0 -> 10.0; dead-code allows 0 -> 10.0; harness/README.md changed on both sides of 55% of merges -> 3.6 |
 | 10 Build/asset/parallel-work factors | 3 | 5.2 | core crate 33551 code lines in one compilation unit -> 4.1; core include_bytes! into game/assets 11 -> 6.3 |
 
@@ -78,38 +78,38 @@ File modules: 57; file edges: 294
 | component | LOC (incl tests) | Ca | Ce | I | items used by others | depends on |
 |---|---|---|---|---|---|---|
 | math | 126 | 25 | 0 | 0.0 | 16 |  |
-| world | 852 | 20 | 6 | 0.23 | 14 | meshgen, math, plan, roads, grid, town |
-| roads | 3877 | 15 | 5 | 0.25 | 36 | math, plan, tex, world, grid |
-| sim | 5458 | 14 | 19 | 0.58 | 28 | gang, prejudice, animals, grid, fight, docks, math, crowd, world, stealth, boxing, ragdoll, roads, bus, driven, gesture, meshgen, jobs, fx |
-| meshgen | 1238 | 13 | 4 | 0.24 | 32 | tex, math, gfx, models |
+| world | 852 | 20 | 6 | 0.23 | 14 | roads, plan, grid, town, meshgen, math |
+| roads | 3877 | 15 | 5 | 0.25 | 36 | plan, tex, grid, math, world |
+| sim | 5458 | 14 | 19 | 0.58 | 28 | bus, boxing, docks, gesture, roads, animals, jobs, stealth, meshgen, math, world, prejudice, ragdoll, crowd, fx, gang, grid, fight, driven |
+| meshgen | 1238 | 13 | 4 | 0.24 | 32 | tex, models, math, gfx |
 | grid | 19 | 12 | 0 | 0.0 | 4 |  |
-| gfx | 676 | 8 | 3 | 0.27 | 13 | meshgen, math, tex |
+| gfx | 676 | 8 | 3 | 0.27 | 13 | meshgen, tex, math |
 | boxing | 615 | 6 | 1 | 0.14 | 8 | math |
-| docks | 529 | 5 | 4 | 0.44 | 32 | sun, world, math, roads |
-| plan | 526 | 5 | 2 | 0.29 | 10 | world, grid |
+| docks | 529 | 5 | 4 | 0.44 | 32 | sun, roads, math, world |
+| plan | 526 | 5 | 2 | 0.29 | 10 | grid, world |
 | tex | 1771 | 5 | 2 | 0.29 | 17 | meshgen, math |
-| animals | 537 | 4 | 5 | 0.56 | 5 | math, roads, world, sim, town |
-| bus | 235 | 4 | 3 | 0.43 | 4 | grid, sim, roads |
-| crowd | 667 | 4 | 7 | 0.64 | 4 | math, plan, roads, world, grid, bus, sim |
-| gesture | 567 | 4 | 8 | 0.67 | 16 | meshgen, math, story, world, gfx, models, face, sim |
-| jobs | 2893 | 4 | 6 | 0.6 | 7 | math, plan, roads, world, grid, sim |
-| town | 5951 | 4 | 12 | 0.75 | 12 | meshgen, math, crowd, plan, roads, animals, tex, world, grid, gfx, docks, bus |
+| animals | 537 | 4 | 5 | 0.56 | 5 | roads, sim, town, math, world |
+| bus | 235 | 4 | 3 | 0.43 | 4 | grid, roads, sim |
+| crowd | 667 | 4 | 7 | 0.64 | 4 | roads, sim, bus, plan, grid, math, world |
+| gesture | 567 | 4 | 8 | 0.67 | 16 | sim, face, models, gfx, story, meshgen, math, world |
+| jobs | 2893 | 4 | 6 | 0.6 | 7 | roads, sim, plan, grid, math, world |
+| town | 5951 | 4 | 12 | 0.75 | 12 | roads, bus, plan, tex, animals, grid, crowd, gfx, meshgen, math, world, docks |
 | face | 340 | 3 | 3 | 0.5 | 7 | meshgen, math, gfx |
-| fight | 2043 | 3 | 7 | 0.7 | 4 | math, crowd, roads, world, grid, boxing, sim |
-| fx | 848 | 3 | 5 | 0.62 | 4 | meshgen, math, world, gfx, sim |
-| gang | 992 | 3 | 7 | 0.7 | 5 | math, crowd, roads, world, grid, boxing, sim |
+| fight | 2043 | 3 | 7 | 0.7 | 4 | roads, sim, grid, crowd, boxing, math, world |
+| fx | 848 | 3 | 5 | 0.62 | 4 | sim, gfx, meshgen, math, world |
+| gang | 992 | 3 | 7 | 0.7 | 5 | roads, sim, grid, crowd, boxing, math, world |
 | models | 148 | 3 | 2 | 0.4 | 14 | meshgen, math |
-| prejudice | 662 | 3 | 6 | 0.67 | 3 | math, story, roads, world, grid, sim |
-| story | 5057 | 3 | 10 | 0.77 | 7 | meshgen, math, jobs, roads, js, world, face, boxing, sim, gesture |
+| prejudice | 662 | 3 | 6 | 0.67 | 3 | roads, sim, grid, story, math, world |
+| story | 5057 | 3 | 10 | 0.77 | 7 | roads, sim, face, jobs, boxing, meshgen, math, world, js, gesture |
 | sun | 19 | 3 | 0 | 0.0 | 2 |  |
 | js | 274 | 2 | 0 | 0.0 | 54 |  |
-| ragdoll | 201 | 2 | 2 | 0.5 | 2 | world, math |
-| render | 3197 | 2 | 22 | 0.92 | 8 | gang, prejudice, animals, tex, grid, fight, docks, town, math, world, beasts, models, boxing, ragdoll, face, sun, gesture, meshgen, jobs, gfx, sim, fx |
-| beasts | 379 | 1 | 5 | 0.83 | 13 | meshgen, math, render, world, gfx |
-| driven | 249 | 1 | 3 | 0.75 | 1 | world, sim, roads |
-| stealth | 1489 | 1 | 8 | 0.89 | 3 | gang, math, animals, roads, world, docks, boxing, sim |
+| ragdoll | 201 | 2 | 2 | 0.5 | 2 | math, world |
+| render | 3197 | 2 | 22 | 0.92 | 8 | face, tex, boxing, docks, gesture, beasts, animals, jobs, meshgen, math, world, prejudice, ragdoll, gfx, sun, sim, fx, gang, models, town, grid, fight |
+| beasts | 379 | 1 | 5 | 0.83 | 13 | render, gfx, meshgen, math, world |
+| driven | 249 | 1 | 3 | 0.75 | 1 | roads, sim, world |
+| stealth | 1489 | 1 | 8 | 0.89 | 3 | roads, sim, animals, gang, boxing, math, world, docks |
 | (root) | 39 | 0 | 0 | 0.0 | 0 |  |
-| app | 1328 | 0 | 18 | 1.0 | 0 | meshgen, math, render, story, prejudice, jobs, roads, js, fx, world, bus, fight, docks, gfx, sim, sun, gesture, town |
+| app | 1328 | 0 | 18 | 1.0 | 0 | roads, sim, fx, bus, render, jobs, town, story, gfx, fight, meshgen, math, world, docks, js, gesture, sun, prejudice |
 
 ### Cycles
 
@@ -643,14 +643,12 @@ Mean: 8.0 hub files per feature.
 
 ## Tests (generated by tests.py)
 
-core #[test] functions: 152 (5 #[ignore]d: reports/pictures run by hand). 80 (53%) build the whole game state (Sim/App/Render/World) - end-to-end in process; 72 test a module through its own API.
-Modules with no tests: 25 holding 11969 of 33551 code lines (36%).
+core #[test] functions: 154 (5 #[ignore]d: reports/pictures run by hand). 80 (52%) build the whole game state (Sim/App/Render/World) - end-to-end in process; 74 test a module through its own API.
+Modules with no tests: 23 holding 8999 of 33551 code lines (27%).
 
 | module | code LOC | tests | ignored | end-to-end | test LOC | tests per kLOC |
 |---|---|---|---|---|---|---|
 | story::director | 1963 | 0 | 0 | 0 | 0 | 0.0 |
-| town::graph | 1618 | 0 | 0 | 0 | 0 | 0.0 |
-| town::places | 1352 | 0 | 0 | 0 | 0 | 0.0 |
 | story::data | 1036 | 0 | 0 | 0 | 0 | 0.0 |
 | roads::layout | 762 | 0 | 0 | 0 | 0 | 0.0 |
 | story::check | 636 | 0 | 0 | 0 | 0 | 0.0 |
@@ -680,8 +678,10 @@ Modules with no tests: 25 holding 11969 of 33551 code lines (36%).
 | sim | 3053 | 15 | 0 | 15 | 463 | 4.9 |
 | jobs | 2091 | 19 | 1 | 13 | 459 | 9.1 |
 | render | 2003 | 5 | 0 | 3 | 200 | 2.5 |
+| town::graph | 1618 | 1 | 0 | 0 | 149 | 0.6 |
 | fight | 1534 | 9 | 0 | 7 | 270 | 5.9 |
 | tex | 1505 | 1 | 0 | 0 | 68 | 0.7 |
+| town::places | 1352 | 1 | 0 | 0 | 41 | 0.7 |
 | town | 1150 | 1 | 0 | 0 | 18 | 0.9 |
 | stealth | 1143 | 7 | 0 | 3 | 131 | 6.1 |
 | app | 903 | 6 | 0 | 4 | 211 | 6.6 |
@@ -706,7 +706,7 @@ Modules with no tests: 25 holding 11969 of 33551 code lines (36%).
 | bus | 126 | 2 | 0 | 1 | 56 | 15.9 |
 | story | 49 | 11 | 1 | 2 | 272 | 224.5 |
 
-By component (a submodule may be covered by its parent's tests): no tests at all in beasts (300 LOC), ragdoll (175 LOC), models (111 LOC), math (96 LOC), (lib) (33 LOC). Test density per component: town 0.2/kLOC, story 2.6/kLOC, sim 5.9/kLOC, roads 3.9/kLOC, render 2.5/kLOC, jobs 9.1/kLOC, fight 5.9/kLOC, tex 0.7/kLOC, stealth 6.1/kLOC, app 6.6/kLOC, meshgen 6.0/kLOC, gang 7.1/kLOC, fx 4.8/kLOC, world 6.7/kLOC, prejudice 8.6/kLOC, crowd 9.0/kLOC, gesture 4.8/kLOC, boxing 7.4/kLOC, plan 7.5/kLOC, animals 8.2/kLOC, docks 16.3/kLOC
+By component (a submodule may be covered by its parent's tests): no tests at all in beasts (300 LOC), ragdoll (175 LOC), models (111 LOC), math (96 LOC), (lib) (33 LOC). Test density per component: town 0.6/kLOC, story 2.6/kLOC, sim 5.9/kLOC, roads 3.9/kLOC, render 2.5/kLOC, jobs 9.1/kLOC, fight 5.9/kLOC, tex 0.7/kLOC, stealth 6.1/kLOC, app 6.6/kLOC, meshgen 6.0/kLOC, gang 7.1/kLOC, fx 4.8/kLOC, world 6.7/kLOC, prejudice 8.6/kLOC, crowd 9.0/kLOC, gesture 4.8/kLOC, boxing 7.4/kLOC, plan 7.5/kLOC, animals 8.2/kLOC, docks 16.3/kLOC
 
 ### Harness scenarios
 
@@ -732,18 +732,18 @@ Screenshot-only scenarios: districts, player, walkcycle
 
 ## Change history (generated by history.py)
 
-Non-merge commits: 112 (history spans 2026-11-21 .. 2026-11-23); merges: 22.
-Files per non-merge commit (code+docs, generated excluded): median 6, p75 11, p90 21, max 110.
+Non-merge commits: 113 (history spans 2026-11-21 .. 2026-11-23); merges: 22.
+Files per non-merge commit (code+docs, generated excluded): median 6, p75 11, p90 19, max 110.
 Areas per commit (core, fyrox, webgpu, page, harness-code, scenarios, docs, tasks, blender, story, map-data ...): median 3, p90 5.
 
-### Of 79 commits that touch core/src, the share that also touch ...
+### Of 80 commits that touch core/src, the share that also touch ...
 
 | area | commits | share |
 |---|---|---|
+| tools | 27 | 34% |
 | scenarios | 27 | 34% |
-| tools | 26 | 33% |
-| docs | 26 | 33% |
-| other | 25 | 32% |
+| other | 26 | 32% |
+| docs | 26 | 32% |
 | harness-code | 20 | 25% |
 | webgpu | 16 | 20% |
 | page | 16 | 20% |
@@ -767,8 +767,8 @@ Areas per commit (core, fyrox, webgpu, page, harness-code, scenarios, docs, task
 | core/src/town.rs | 15 | 3402 | 1358 | 20370 |
 | core/src/fight.rs | 9 | 2084 | 2042 | 18378 |
 | core/src/town/places.rs | 12 | 1767 | 1528 | 18336 |
+| core/src/tex.rs | 10 | 1996 | 1770 | 17700 |
 | executor-wasm/main.js | 16 | 1317 | 1063 | 17008 |
-| core/src/tex.rs | 9 | 1917 | 1770 | 15930 |
 | core/src/world.rs | 16 | 2456 | 852 | 13632 |
 | core/src/sim/moves.rs | 10 | 1300 | 1241 | 12410 |
 | core/src/meshgen.rs | 10 | 1309 | 1237 | 12370 |
@@ -829,28 +829,28 @@ Cross-area pairs among them (the change crossed a boundary): core/src/app.rs + e
 | executor-wasm/main.js | 7 |
 | core/src/js.rs | 6 |
 | core/src/lib.rs | 4 |
-| executor-wasm/index.html | 3 |
 | executor-wasm/styles.css | 3 |
+| executor-wasm/index.html | 3 |
 | core/src/town.rs | 3 |
 | webgpu/src/lib.rs | 2 |
 | core/src/world.rs | 2 |
 | core/src/town/places.rs | 2 |
 | README.md | 2 |
 | core/src/sim/moves.rs | 1 |
-| core/src/crowd.rs | 1 |
 | core/src/story/gen.rs | 1 |
+| core/src/crowd.rs | 1 |
 | core/src/story/data.rs | 1 |
-| core/src/story/director.rs | 1 |
-| docs/STORY_PIPELINE.md | 1 |
-| story/cast.txt | 1 |
 | core/src/story/check.rs | 1 |
-| CLAUDE.md | 1 |
+| core/src/story/director.rs | 1 |
+| story/cast.txt | 1 |
+| docs/STORY_PIPELINE.md | 1 |
+| core/src/jobs.rs | 1 |
 
 ## Duplication (generated by dup.py)
 
 Window: 6 consecutive non-trivial lines, at least 120 normalised characters.
 
-### exact: 1233 of 41436 lines (3.0%) are inside a repeated window
+### exact: 1233 of 41590 lines (3.0%) are inside a repeated window
 
 | file | duplicated lines | lines | share |
 |---|---|---|---|
@@ -872,7 +872,7 @@ Window: 6 consecutive non-trivial lines, at least 120 normalised characters.
 
 Cross-file clone pairs (shared windows): assets/person_kit.py ~ assets/player.py (140); assets/carkit.py ~ assets/hwm.py (40); assets/horse.py ~ assets/shapes.py (10); core/src/gang.rs ~ core/src/sim.rs (10); assets/cart.py ~ assets/horse.py (3); assets/cart.py ~ assets/vardo.py (3); assets/hare.py ~ assets/hound.py (3); assets/horse.py ~ assets/vardo.py (2); assets/people.py ~ assets/props.py (1); core/src/gesture.rs ~ core/src/roads/layout.rs (1); core/src/math.rs ~ webgpu/src/fire.rs (1); tools/maint/cohesion.py ~ tools/maint/surface.py (1)
 
-### renamed: 1680 of 41436 lines (4.1%) are inside a repeated window
+### renamed: 1680 of 41590 lines (4.0%) are inside a repeated window
 
 | file | duplicated lines | lines | share |
 |---|---|---|---|
@@ -922,7 +922,7 @@ Overall: 189/207 path refs and 96/96 symbol refs resolve (94.1%). Symbol checks 
 
 ### Markers
 
-TODO/FIXME/XXX/HACK in 104 code files (61474 lines): 0. `#[allow(dead_code|unused)]`: 0 ().
+TODO/FIXME/XXX/HACK in 106 code files (61697 lines): 0. `#[allow(dead_code|unused)]`: 0 ().
 "<NAME> HOOK" comments marking where a feature is wired into shared files: 148 in 16 files (sim.rs 39, app.rs 24, render.rs 23, fight.rs 12, story/director.rs 9, js.rs 6, gang.rs 5, jobs.rs 5, prejudice.rs 5, story/data.rs 5).
 
 ### include_bytes!/include_str! (compile-time coupling to data files)

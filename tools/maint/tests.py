@@ -13,7 +13,7 @@ import os
 import re
 from collections import defaultdict
 
-from common import OUT, REPO, core_files, core_module, md_table, stripped
+from common import OUT, REPO, TEST_FILES, core_files, core_module, md_table, stripped, test_owner
 from cohesion import functions
 from rustlex import strip, test_spans
 
@@ -25,12 +25,12 @@ def main():
     helpers = set()
     for rel in core_files():
         mod = core_module(rel)
-        owner = mod.rsplit('::', 1)[0] if mod in ('roads::tests', 'roads::tests_graph') else (mod or '(lib)')
+        owner = test_owner(mod)
         s = stripped(rel, tests=True)
         raw = open(os.path.join(REPO, rel)).read()
         spans = test_spans(s)
         lines = s.split('\n')
-        if mod in ('roads::tests', 'roads::tests_graph'):
+        if mod in TEST_FILES:
             spans = [(1, len(lines))]
         tl = sum(1 for a, b in spans for l in lines[a - 1:b] if l.strip())
         per[owner]['test_loc'] += tl
@@ -48,7 +48,7 @@ def main():
     helper_re = re.compile(r'\b(' + '|'.join(sorted(helpers) or ['__none__']) + r')\s*\(')
     for rel in core_files():
         mod = core_module(rel)
-        owner = mod.rsplit('::', 1)[0] if mod in ('roads::tests', 'roads::tests_graph') else (mod or '(lib)')
+        owner = test_owner(mod)
         s = stripped(rel, tests=True)
         for m in re.finditer(r'#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn\s+(\w+)', s):
             o = s.index('{', m.end())
@@ -59,7 +59,7 @@ def main():
     # all modules, including those without tests
     for rel in core_files():
         mod = core_module(rel) or '(lib)'
-        if mod not in ('roads::tests', 'roads::tests_graph'):
+        if mod not in TEST_FILES:
             per[mod]
     # harness scenarios
     sys_of = [('fight', r'^(box_|bout|onlookers|fists)|^box$'), ('gang', r'^gang'), ('prejudice', r'^(search|shop|mayhem|gazette|has_gun|heat_bias|heat_points|prej)'),

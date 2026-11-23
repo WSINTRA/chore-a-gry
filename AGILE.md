@@ -262,8 +262,15 @@ on frame rate.
   them; the ids after are baked PNGs): size, colour, normal, emission and roughness maps, flags.
   The bytes are already quantised, and the hashes came out the same on this Mac and the Studio.
   `TEX_GOLDEN=1` prints a new table for a change that is meant.)
-- [ ] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
-  cells.
+- [x] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
+  cells. (26 tiles, each the cell a named point is in: ten of streets, estates, terraces, the
+  bypass bridge and the country in `town/graph/tests.rs`, sixteen of landmarks in
+  `town/places/tests.rs`. Each hashes the cell's contents (colliders, boxes, props, parked cars,
+  pickups, horses, coursing) and geometry, and its stand-in from afar, lengths to the millimetre
+  and directions and texture coordinates to a thousandth, so a hash does not hang on a float's
+  last bit; the same on this Mac and the Studio. `TILE_GOLDEN=1` prints new tables. The tests are
+  files of their own beside the module, to keep them out of the merge path of the big files;
+  `tools/maint` now counts any `<module>::tests` file as that module's tests, as it did roads'.)
 - [ ] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
 - [ ] **8.4a** `roads::layout` tests.
 - [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
@@ -373,3 +380,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 7.2 App::camera | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 7.3 reference mirror and gfx contract tests | 5.0 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.1 tex golden hashes | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.2 tile golden hashes (graph, places) | 5.1 | 19/32 | 782 | 68% | 0 |
