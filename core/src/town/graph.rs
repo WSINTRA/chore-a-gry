@@ -136,18 +136,49 @@ fn ground_tex(n: &Net, p: P) -> usize {
 /// in the country are grass whatever grows in the field beside it. That is the verge beyond the
 /// ribbon the road draws, and the whole of an embankment where the road has been lifted to a
 /// bridge (which used to carry the field's crop rows up its sides).
+///
+/// Under a road (`under_road`) it is tarmac, whatever the land: the road's own surface is drawn
+/// a few centimetres above it, but the WebGPU client grows tufts on every grass triangle, and
+/// they came up through the carriageway and the pavements wherever a road crossed grass.
 fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
     let t = ground_tex(n, p);
-    if !matches!(t, T_CROP | T_FIELD | T_MOOR) {
-        return t;
+    let t = if matches!(t, T_CROP | T_FIELD | T_MOOR) {
+        match n.nearest_where(p[0], p[1], 34.0, |_, e| !matches!(e.class, Class::Track | Class::Path | Class::Alley)) {
+            Some(h) => {
+                let c = n.edges[h.edge as usize].class;
+                let beyond = h.d - c.corridor();
+                // how far the road stands above the land it crosses here
+                let lifted = gr.profile(n, h.edge, h.s) - ground::base(p[0], p[1]);
+                let reach = if lifted > 1.2 { 13.0 + lifted * 1.2 } else { 2.6 };
+                if beyond < reach { T_GRASS } else { t }
+            }
+            None => t,
+        }
+    } else {
+        t
+    };
+    if matches!(t, T_GRASS | T_FIELD) && under_road(n, gr, p) { T_TARMAC } else { t }
+}
+
+/// Is a point under the surface a road draws for itself: its carriageway, verges and pavements
+/// (a verge is drawn as its own strip of grass, which has tufts of its own), a junction's, a
+/// roundabout's ring (not its island) or a turning head's? Not under a bridge's span, where the
+/// land goes on beneath the deck. The edge is drawn in a little, so the ground's cut hides under
+/// the road's own edge and tufts grow right up to it.
+fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
+    const IN: f32 = 0.2;
+    if let Some(ni) = n.nearest_node(p[0], p[1], 26.0) {
+        let nd = &n.nodes[ni as usize];
+        let d = (nd.x - p[0]).hypot(nd.z - p[1]);
+        match nd.kind {
+            NodeKind::Roundabout if d < nd.r + if in_town(n, p) { 2.4 } else { 0.0 } - IN => return d > nd.r - 7.5 + IN,
+            NodeKind::Head if d < nd.r + 1.8 - IN => return true,
+            _ => {}
+        }
     }
-    let Some(h) = n.nearest_where(p[0], p[1], 34.0, |_, e| !matches!(e.class, Class::Track | Class::Path | Class::Alley)) else { return t };
+    let Some(h) = n.nearest(p[0], p[1], 22.0) else { return false };
     let c = n.edges[h.edge as usize].class;
-    let beyond = h.d - c.corridor();
-    // how far the road stands above the land it crosses here
-    let lifted = gr.profile(n, h.edge, h.s) - ground::base(p[0], p[1]);
-    let reach = if lifted > 1.2 { 13.0 + lifted * 1.2 } else { 2.6 };
-    if beyond < reach { T_GRASS } else { t }
+    h.off.abs() < c.corridor() - IN && !gr.on_span(h.edge, h.s)
 }
 
 /// One square of the ground whose corners are covered with different things (`kq`, in the order

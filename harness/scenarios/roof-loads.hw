@@ -1,0 +1,316 @@
+# Loads on the roof: a scrap round of six lots on the 4x4 (after one, three and six), on the van's rack and behind the trap's seat; three hay bales on every car; each from the side, from above and three-quarter
+hud off
+rep 120
+# --- scrap on the 4x4 (the screenshot: a fridge on its back hung out over the road)
+tp -72.7 32 0
+spawn jeep
+mount
+until in_car == true 4
+job start scrap 3
+until job == scrap 4
+until job_stage == 1 4
+job goto
+until job_items == 1 5
+orbit 90 7 2.4 1.4
+wait 0.3
+shot jeep-scrap-1-side
+job goto
+until job_items == 2 5
+job goto
+until job_items == 3 5
+orbit 90 7 2.4 1.4
+wait 0.3
+shot jeep-scrap-3-side
+job goto
+until job_items == 4 5
+job goto
+until job_items == 5 5
+job goto
+until job_items == 6 5
+orbit 90 7 2.4 1.4
+wait 0.3
+shot jeep-scrap-6-side
+orbit 180 2.2 7 1.4
+wait 0.3
+shot jeep-scrap-6-above
+orbit 135 7.5 3.6 1.4
+wait 0.3
+shot jeep-scrap-6-quarter
+orbit off
+job cancel
+# --- scrap on the van's rack (another seed, another mix)
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn van
+mount
+until in_car == true 4
+job start scrap 8
+until job == scrap 4
+until job_stage == 1 4
+job goto
+until job_items == 1 5
+job goto
+until job_items == 2 5
+job goto
+until job_items == 3 5
+job goto
+until job_items == 4 5
+job goto
+until job_items == 5 5
+job goto
+until job_items == 6 5
+orbit 90 8 2.6 1.6
+wait 0.3
+shot van-scrap-6-side
+orbit 180 2.4 7.5 1.6
+wait 0.3
+shot van-scrap-6-above
+orbit 135 8 3.8 1.6
+wait 0.3
+shot van-scrap-6-quarter
+orbit off
+job cancel
+# --- scrap behind the trap's seat
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn trap
+mount
+until on_trap == true 4
+job start scrap 5
+until job == scrap 4
+until job_stage == 1 4
+job goto
+until job_items == 1 6
+job goto
+until job_items == 2 6
+job goto
+until job_items == 3 6
+job goto
+until job_items == 4 6
+orbit 90 6 2.2 1.2
+wait 0.3
+shot trap-scrap-4-side
+orbit 135 6.5 3.2 1.2
+wait 0.3
+shot trap-scrap-4-quarter
+orbit off
+job cancel
+tap f
+until in_car == false 4
+# --- three bales of hay on each car (any motor will do for the hay)
+tp -72.7 32 0
+spawn hatch
+mount
+until in_car == true 4
+job start hay 1
+until job == hay 4
+job goto
+until job_stage == 1 5
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+tap f
+until in_car == true 4
+orbit 90 6.5 2.2 1.2
+wait 0.3
+shot hatch-hay-side
+orbit 180 2 6.5 1.2
+wait 0.3
+shot hatch-hay-above
+orbit 135 7 3.2 1.2
+wait 0.3
+shot hatch-hay-quarter
+orbit off
+job cancel
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn mini
+mount
+until in_car == true 4
+job start hay 1
+until job == hay 4
+job goto
+until job_stage == 1 5
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+tap f
+until in_car == true 4
+orbit 90 6.5 2.2 1.2
+wait 0.3
+shot mini-hay-side
+orbit 180 2 6.5 1.2
+wait 0.3
+shot mini-hay-above
+orbit 135 7 3.2 1.2
+wait 0.3
+shot mini-hay-quarter
+orbit off
+job cancel
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn sedan
+mount
+until in_car == true 4
+job start hay 1
+until job == hay 4
+job goto
+until job_stage == 1 5
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+tap f
+until in_car == true 4
+orbit 90 6.5 2.2 1.2
+wait 0.3
+shot sedan-hay-side
+orbit 180 2 6.5 1.2
+wait 0.3
+shot sedan-hay-above
+orbit 135 7 3.2 1.2
+wait 0.3
+shot sedan-hay-quarter
+orbit off
+job cancel
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn sports
+mount
+until in_car == true 4
+job start hay 1
+until job == hay 4
+job goto
+until job_stage == 1 5
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+tap f
+until in_car == true 4
+orbit 90 6.5 2.2 1.2
+wait 0.3
+shot sports-hay-side
+orbit 180 2 6.5 1.2
+wait 0.3
+shot sports-hay-above
+orbit 135 7 3.2 1.2
+wait 0.3
+shot sports-hay-quarter
+orbit off
+job cancel
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn jeep
+mount
+until in_car == true 4
+job start hay 1
+until job == hay 4
+job goto
+until job_stage == 1 5
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+tap f
+until in_car == true 4
+orbit 90 7 2.4 1.4
+wait 0.3
+shot jeep-hay-side
+orbit 135 7.5 3.6 1.4
+wait 0.3
+shot jeep-hay-quarter
+orbit off
+job cancel
+tap f
+until in_car == false 4
+tp -72.7 32 0
+spawn van
+mount
+until in_car == true 4
+job start hay 1
+until job == hay 4
+job goto
+until job_stage == 1 5
+tap f
+until in_car == false 4
+job goto
+wait 0.6
+job goto
+until job_items == 1 4
+job goto
+wait 0.5
+job goto
+until job_items == 2 4
+job goto
+wait 0.5
+job goto
+until job_items == 3 4
+tap f
+until in_car == true 4
+orbit 90 8 2.6 1.6
+wait 0.3
+shot van-hay-side
+orbit 135 8 3.8 1.6
+wait 0.3
+shot van-hay-quarter
+orbit off
+expect fps > 20

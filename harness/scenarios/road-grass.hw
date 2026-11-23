@@ -1,0 +1,41 @@
+# Grass and the road: Garth Road through Whinney Garth Estate (a street over grass ground, where tufts came up through the tarmac), along the carriageway at eye height and low, from above; then the estate road round The Green, its verges and the green itself, which keep their grass
+hud off
+time 12
+tp -80 14 0
+wait 2
+photo -80 1.6 4 -80 0.2 30
+wait 1
+shot garth-road-along
+photo -78 0.6 10 -79 0.1 24
+wait 0.5
+shot garth-road-low
+photo -86 0.9 20 -78 0.1 26
+wait 0.5
+shot garth-road-pavement
+aerial 16 6 0
+wait 1
+shot garth-road-above
+aerial off
+photo off
+tp -72.7 60 0
+wait 2
+photo -80 1.4 52 -80 0.2 80
+wait 0.5
+shot garth-road-north
+photo off
+street the green
+wait 2
+orbit 180 6 1.6 0.3
+wait 1
+shot estate-road-verges
+orbit 90 4 0.8 0.1
+wait 0.5
+shot estate-verge-low
+orbit off
+tp -44 -33 0.8
+wait 2
+orbit 180 4 0.9 0.2
+wait 1
+shot the-green
+orbit off
+expect fps > 20
