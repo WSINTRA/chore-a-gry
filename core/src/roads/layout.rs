@@ -4,7 +4,7 @@
 use super::build::{planarize, Ctx, Raw, STEP};
 use super::patterns::{self, GridOpt, RingOpt, Theme};
 use super::*;
-use crate::world::hash;
+use crate::math::hash;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -194,7 +194,7 @@ impl PlotKind {
         }
     }
     /// The shortest a plot may be cut to fit (`size` gives the most it takes).
-    pub fn min_depth(self) -> f32 {
+    pub(crate) fn min_depth(self) -> f32 {
         match self {
             PlotKind::Semi | PlotKind::Row => 19.0,
             PlotKind::Detached => 20.0,
@@ -238,7 +238,7 @@ fn words(l: &str) -> Vec<String> {
 
 /// Kinds of landmark whose builders work in any frame, so that their site can face its road at
 /// whatever angle the road runs.
-pub fn free_site(kind: &str) -> bool {
+pub(crate) fn free_site(kind: &str) -> bool {
     matches!(kind, "church" | "market" | "busstation" | "scrapyard" | "football" | "allotments" | "cemetery" | "school" | "field" | "pub" | "postoffice" | "chippy" | "shops")
 }
 
@@ -353,7 +353,7 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
 }
 
 /// The corners of a place's square site.
-pub fn site_corners(p: &Place) -> [P; 4] {
+pub(crate) fn site_corners(p: &Place) -> [P; 4] {
     let (f, t) = (p.face, [-p.face[1], p.face[0]]);
     let c = [p.x, p.z];
     let h = p.half;

@@ -3,7 +3,7 @@
 //! not Fyrox-specific lives in the `chore_core` crate (`../core`).
 mod backend;
 
-pub use chore_core::{animals, jobs, js, meshgen, models, ragdoll, render, sim, tex, town, world};
+use chore_core::{js, tex};
 
 use chore_core::app::App;
 use fyrox::graph::prelude::*;
@@ -71,9 +71,9 @@ fn key_bit(code: KeyCode) -> u32 {
         KeyCode::Space => js::K_SPACE,
         KeyCode::KeyF | KeyCode::KeyE | KeyCode::Enter => js::K_USE,
         KeyCode::Digit1 => js::K_1,
-        KeyCode::Digit2 => js::K_1 << 1,
-        KeyCode::Digit3 => js::K_1 << 2,
-        KeyCode::Digit4 => js::K_1 << 3,
+        KeyCode::Digit2 => js::K_2,
+        KeyCode::Digit3 => js::K_3,
+        KeyCode::Digit4 => js::K_4,
         KeyCode::KeyX => js::K_CANCEL,
         _ => 0,
     }

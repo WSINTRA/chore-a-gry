@@ -5,18 +5,15 @@
 //! * facade atlases, where each slot is one complete building bay (a terrace front, a shopfront ...).
 //!
 //! Every texture gets a normal map derived from a painted height field, and optionally an emission map.
-use crate::world::hash;
+use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
-pub type C3 = [f32; 3];
+pub(crate) type C3 = [f32; 3];
 
 pub fn hx(hex: u32) -> C3 {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0]
 }
-pub fn mix(a: C3, b: C3, t: f32) -> C3 {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
-pub fn mul(a: C3, k: f32) -> C3 {
+pub(crate) fn mul(a: C3, k: f32) -> C3 {
     [a[0] * k, a[1] * k, a[2] * k]
 }
 
@@ -37,7 +34,7 @@ fn vnoise(x: f32, y: f32, px: i32, py: i32, s: u32) -> f32 {
 }
 
 /// Tileable fractal noise over the unit square; `f` lattice cells across at the first octave.
-pub fn fbm(u: f32, v: f32, f: i32, oct: u32, s: u32) -> f32 {
+pub(crate) fn fbm(u: f32, v: f32, f: i32, oct: u32, s: u32) -> f32 {
     let (mut a, mut t, mut fr, mut n) = (0.5, 0.0, f, 0.0);
     for o in 0..oct {
         t += a * vnoise(u * fr as f32, v * fr as f32, fr, fr, s + o);
@@ -54,7 +51,7 @@ fn nz(x: f32, y: f32, scale: f32, s: u32) -> f32 {
     (vnoise(u, v, 1 << 14, 1 << 14, s) * 0.5 + vnoise(u * 2.0, v * 2.0, 1 << 14, 1 << 14, s + 1) * 0.3 + vnoise(u * 4.0, v * 4.0, 1 << 14, 1 << 14, s + 2) * 0.2).clamp(0.0, 1.0)
 }
 
-pub struct Img {
+pub(crate) struct Img {
     pub w: usize,
     pub h: usize,
     pub c: Vec<C3>,
@@ -215,17 +212,17 @@ fn out(im: &Img, nstr: f32, wrap: bool, rough: f32) -> TexOut {
 // Surface materials (functions of pixel position)
 // ---------------------------------------------------------------------------------------------
 
-pub struct BrickPal {
+pub(crate) struct BrickPal {
     pub a: u32,
     pub b: u32,
     pub dark: u32,
     pub light: u32,
     pub mortar: u32,
 }
-pub const BRICK_RED: BrickPal = BrickPal { a: 0x8a4633, b: 0xa55a41, dark: 0x5e3227, light: 0xbd8262, mortar: 0x9a9284 };
-pub const BRICK_SOOT: BrickPal = BrickPal { a: 0x6e4234, b: 0x83503d, dark: 0x45302a, light: 0x95705a, mortar: 0x7b756b };
-pub const BRICK_BUFF: BrickPal = BrickPal { a: 0xb49a72, b: 0xc4ab82, dark: 0x8e7654, light: 0xd4c09c, mortar: 0xa39c8c };
-pub const BRICK_LBC: BrickPal = BrickPal { a: 0x9b5f48, b: 0xb0704f, dark: 0x7c4a3a, light: 0xc48d68, mortar: 0xa8a092 };
+pub(crate) const BRICK_RED: BrickPal = BrickPal { a: 0x8a4633, b: 0xa55a41, dark: 0x5e3227, light: 0xbd8262, mortar: 0x9a9284 };
+pub(crate) const BRICK_SOOT: BrickPal = BrickPal { a: 0x6e4234, b: 0x83503d, dark: 0x45302a, light: 0x95705a, mortar: 0x7b756b };
+pub(crate) const BRICK_BUFF: BrickPal = BrickPal { a: 0xb49a72, b: 0xc4ab82, dark: 0x8e7654, light: 0xd4c09c, mortar: 0xa39c8c };
+pub(crate) const BRICK_LBC: BrickPal = BrickPal { a: 0x9b5f48, b: 0xb0704f, dark: 0x7c4a3a, light: 0xc48d68, mortar: 0xa8a092 };
 
 /// Stretcher-bond brickwork. (sx, sy) = pixels per metre; (wc, wr) = wrap counts for tiling (0 = none).
 fn brick_at(x: f32, y: f32, sx: f32, sy: f32, p: &BrickPal, wc: i32, wr: i32, seed: u32) -> (C3, f32) {
@@ -248,11 +245,11 @@ fn brick_at(x: f32, y: f32, sx: f32, sy: f32, p: &BrickPal, wc: i32, wr: i32, se
         ri = ri.rem_euclid(wr);
     }
     let (r, r2) = (h2(ci, ri, seed), h2(ci, ri, seed + 1));
-    let mut c = mix(hx(p.a), hx(p.b), r);
+    let mut c = mix3(hx(p.a), hx(p.b), r);
     if r2 > 0.86 {
-        c = mix(c, hx(p.dark), 0.75);
+        c = mix3(c, hx(p.dark), 0.75);
     } else if r2 < 0.09 {
-        c = mix(c, hx(p.light), 0.7);
+        c = mix3(c, hx(p.light), 0.7);
     }
     c = mul(c, 0.86 + 0.26 * g);
     let e = (fx - mx).min(bw - fx).min(fy - my).min(bh - fy);
@@ -266,9 +263,9 @@ fn pebble_at(x: f32, y: f32, base: C3, seed: u32) -> (C3, f32) {
     if r > 0.9 {
         c = mul(c, 0.62);
     } else if r < 0.1 {
-        c = mix(c, [0.95, 0.93, 0.88], 0.5);
+        c = mix3(c, [0.95, 0.93, 0.88], 0.5);
     } else if r > 0.8 {
-        c = mix(c, hx(0x8a6f58), 0.35);
+        c = mix3(c, hx(0x8a6f58), 0.35);
     }
     (c, 0.42 + 0.3 * r2 + 0.2 * r)
 }
@@ -483,8 +480,8 @@ impl<'a> P<'a> {
         self.fill(x, y, w, h, |px, py| {
             let (u, v) = ((px - x0) / pw, (py - y0) / ph);
             let sky = nz(px, py, 28.0, seed);
-            let mut c = mix(hx(0x93a6b6), hx(0x1c252d), v.powf(0.6));
-            c = mix(c, hx(0xc8d2d8), (sky - 0.55).max(0.0) * 1.2 * (1.0 - v));
+            let mut c = mix3(hx(0x93a6b6), hx(0x1c252d), v.powf(0.6));
+            c = mix3(c, hx(0xc8d2d8), (sky - 0.55).max(0.0) * 1.2 * (1.0 - v));
             if lit {
                 let cur = (u - 0.5).abs() * 2.0;
                 c = mul(hx(0xf2cf96), 0.7 + 0.3 * sky);
@@ -500,7 +497,7 @@ impl<'a> P<'a> {
                 let fold = 0.78 + 0.2 * (px * 1.1).sin();
                 let scallop = 0.9 + 0.06 * (u * 18.0).sin();
                 if v < scallop {
-                    c = mix(c, mul(hx(0xdcd9cf), fold), 0.72);
+                    c = mix3(c, mul(hx(0xdcd9cf), fold), 0.72);
                 }
             }
             (c, 0.3)
@@ -642,38 +639,38 @@ impl<'a> P<'a> {
 
 /// Atlas 1: 4x4 slots of 512x512.
 pub const F_TERR_A: usize = 0;
-pub const F_TERR_B: usize = 1;
-pub const F_TERR_C: usize = 2;
-pub const F_TERR_BACK: usize = 3;
-pub const F_SEMI_A: usize = 4;
-pub const F_SEMI_B: usize = 5;
-pub const F_SEMI_BACK: usize = 6;
-pub const F_GUEST_A: usize = 7;
-pub const F_GUEST_B: usize = 8;
-pub const F_SHOP_CHIPPY: usize = 9;
-pub const F_SHOP_OFFY: usize = 10;
-pub const F_SHOP_BOOKIES: usize = 11;
-pub const F_SHOP_NEWS: usize = 12;
-pub const F_SHOP_SHUT: usize = 13;
-pub const F_PUB: usize = 14;
-pub const F_ARCADE: usize = 15;
+pub(crate) const F_TERR_B: usize = 1;
+pub(crate) const F_TERR_C: usize = 2;
+pub(crate) const F_TERR_BACK: usize = 3;
+pub(crate) const F_SEMI_A: usize = 4;
+pub(crate) const F_SEMI_B: usize = 5;
+pub(crate) const F_SEMI_BACK: usize = 6;
+pub(crate) const F_GUEST_A: usize = 7;
+pub(crate) const F_GUEST_B: usize = 8;
+pub(crate) const F_SHOP_CHIPPY: usize = 9;
+pub(crate) const F_SHOP_OFFY: usize = 10;
+pub(crate) const F_SHOP_BOOKIES: usize = 11;
+pub(crate) const F_SHOP_NEWS: usize = 12;
+pub(crate) const F_SHOP_SHUT: usize = 13;
+pub(crate) const F_PUB: usize = 14;
+pub(crate) const F_ARCADE: usize = 15;
 /// Atlas 2: 4x4 slots of 512x256.
 pub const F_TOWER_A: usize = 16;
-pub const F_TOWER_B: usize = 17;
-pub const F_FLATS: usize = 18;
-pub const F_SHOP_UP_A: usize = 19;
-pub const F_SHOP_UP_B: usize = 20;
-pub const F_IND: usize = 21;
-pub const F_GARAGES: usize = 22;
-pub const F_SUPER: usize = 23;
-pub const F_VARDO: usize = 24;
-pub const F_GRAFF_A: usize = 25;
-pub const F_GRAFF_B: usize = 26;
-pub const F_KEBAB: usize = 27;
-pub const F_TAXI: usize = 28;
-pub const F_BINGO: usize = 29;
-pub const F_BILLBOARD: usize = 30;
-pub const F_TOWER_BASE: usize = 31;
+pub(crate) const F_TOWER_B: usize = 17;
+pub(crate) const F_FLATS: usize = 18;
+pub(crate) const F_SHOP_UP_A: usize = 19;
+pub(crate) const F_SHOP_UP_B: usize = 20;
+pub(crate) const F_IND: usize = 21;
+pub(crate) const F_GARAGES: usize = 22;
+pub(crate) const F_SUPER: usize = 23;
+pub(crate) const F_VARDO: usize = 24;
+pub(crate) const F_GRAFF_A: usize = 25;
+pub(crate) const F_GRAFF_B: usize = 26;
+pub(crate) const F_KEBAB: usize = 27;
+pub(crate) const F_TAXI: usize = 28;
+pub(crate) const F_BINGO: usize = 29;
+pub(crate) const F_BILLBOARD: usize = 30;
+pub(crate) const F_TOWER_BASE: usize = 31;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -825,7 +822,7 @@ fn shop(im: &mut Img, slot: usize, wm: f32, hm: f32, s: &Shop) {
     p.fill(wx, gy + 0.04, ww, gh - 0.08, |px, py| {
         let (u, v) = ((px - x0) / pw, (py - y0) / ph);
         let n = nz(px, py, 30.0, seed + 6);
-        let mut c = if lit { mul(ic, 0.6 + 0.5 * n) } else { mix(hx(0x8fa2b0), hx(0x1a2026), v.powf(0.7)) };
+        let mut c = if lit { mul(ic, 0.6 + 0.5 * n) } else { mix3(hx(0x8fa2b0), hx(0x1a2026), v.powf(0.7)) };
         if lit {
             // shelves / counter silhouettes
             let shelf = ((v * 5.0).fract() < 0.12) as i32 as f32;
@@ -835,7 +832,7 @@ fn shop(im: &mut Img, slot: usize, wm: f32, hm: f32, s: &Shop) {
             }
             let item = h2((u * 26.0) as i32, (v * 5.0) as i32, seed + 8);
             if (v * 5.0).fract() > 0.45 && v < 0.72 {
-                c = mix(c, [item, h2((u * 26.0) as i32, 7, seed + 9), 1.0 - item], 0.35);
+                c = mix3(c, [item, h2((u * 26.0) as i32, 7, seed + 9), 1.0 - item], 0.35);
             }
         }
         (c, 0.3)
@@ -1018,7 +1015,7 @@ fn garages(im: &mut Img) {
             let rust = nz(px, py, 22.0, seed);
             let mut col = mul(c, 0.85 + 0.2 * nz(px, py, 50.0, seed + 1) - 0.2 * rib);
             if rust > 0.72 {
-                col = mix(col, hx(0x6b3e22), (rust - 0.72) * 3.0);
+                col = mix3(col, hx(0x6b3e22), (rust - 0.72) * 3.0);
             }
             (col, 0.5 - 0.1 * rib)
         });
@@ -1085,7 +1082,7 @@ fn graff_wall(im: &mut Img, slot: usize, tags: &[(&str, f32, f32, f32, u32, u32)
                 if d < 1.0 && x as f32 > x0 + 2.0 && (x as f32) < x0 + 510.0 && y as f32 > y0 + 14.0 && (y as f32) < y0 + 254.0 {
                     let i = p.im.idx(x, y);
                     let t = (1.0 - d) * 0.75 * (0.6 + 0.4 * h2(x, y, seed));
-                    p.im.c[i] = mix(p.im.c[i], c, t);
+                    p.im.c[i] = mix3(p.im.c[i], c, t);
                 }
             }
         }
@@ -1102,7 +1099,7 @@ fn billboard(im: &mut Img) {
     let seed = p.seed;
     p.fill(0.1, 0.1, 5.8, 2.8, |px, py| {
         let n = nz(px, py, 80.0, seed);
-        (mix(hx(0xf2b632), hx(0xe2562a), n), 0.5)
+        (mix3(hx(0xf2b632), hx(0xe2562a), n), 0.5)
     });
     p.text("KUSHTI", 3.0, 1.0, 4.6, 0.9, 0x1a1a1a, 0.0);
     p.text("COLA", 3.0, 2.1, 3.0, 0.7, 0xffffff, 0.0);
@@ -1175,43 +1172,43 @@ pub const T_CONCRETE: usize = 6;
 pub const T_SLATE: usize = 7;
 pub const T_PANTILE: usize = 8;
 pub const T_CORRUG: usize = 9;
-pub const T_FENCE: usize = 10;
-pub const T_HEDGE: usize = 11;
+pub(crate) const T_FENCE: usize = 10;
+pub(crate) const T_HEDGE: usize = 11;
 pub const T_SAND: usize = 12;
 pub const T_COBBLE: usize = 13;
 pub const T_WATER: usize = 14;
-pub const T_FELT: usize = 15;
-pub const T_FOLIAGE: usize = 16;
-pub const T_RAIL: usize = 17;
-pub const T_PIEBALD: usize = 18;
+pub(crate) const T_FELT: usize = 15;
+pub(crate) const T_FOLIAGE: usize = 16;
+pub(crate) const T_RAIL: usize = 17;
+pub(crate) const T_PIEBALD: usize = 18;
 pub const T_ATLAS1: usize = 19;
 pub const T_ATLAS2: usize = 20;
 pub const T_SKY: usize = 21;
 pub const T_FIELD: usize = 22;
-pub const T_CROP: usize = 23;
-pub const T_MOOR: usize = 24;
-pub const T_STONE: usize = 25;
+pub(crate) const T_CROP: usize = 23;
+pub(crate) const T_MOOR: usize = 24;
+pub(crate) const T_STONE: usize = 25;
 /// Leaf and bark atlas rendered in Blender (game/assets/trees.png); not generated here.
 pub const T_TREES: usize = 26;
 /// Baked atlases of the Blender-built wagon and horse (assets/vardo.py, assets/horse.py).
 pub const T_VARDO: usize = 27;
-pub const T_HORSE: usize = 28;
+pub(crate) const T_HORSE: usize = 28;
 /// Baked atlas of the Blender-built player (assets/player.py).
 pub const T_PLAYER: usize = 29;
 /// The cob's other coats (same mesh and unwrap as T_HORSE): bay, skewbald, dapple grey.
 pub const T_HORSE_BAY: usize = 30;
-pub const T_HORSE_SKEW: usize = 31;
-pub const T_HORSE_GREY: usize = 32;
+pub(crate) const T_HORSE_SKEW: usize = 31;
+pub(crate) const T_HORSE_GREY: usize = 32;
 /// The trap, the running dog and the hare (assets/cart.py, hound.py, hare.py).
 pub const T_CART: usize = 33;
-pub const T_HOUND: usize = 34;
-pub const T_HARE: usize = 35;
+pub(crate) const T_HOUND: usize = 34;
+pub(crate) const T_HARE: usize = 35;
 /// Baked atlases of the Blender-built vehicles (`meshgen::CAR_NAMES`, assets/cars.py), people
 /// (`meshgen::PERSON_NAMES`, assets/people.py) and props (`meshgen::PROP_NAMES`, assets/props.py):
 /// one texture id each, in the order of those lists.
 pub const T_CARS: usize = 36;
-pub const T_PEOPLE: usize = T_CARS + 8;
-pub const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
+pub(crate) const T_PEOPLE: usize = T_CARS + 8;
+pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
 pub const T_COUNT: usize = T_PROPS + 16;
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.
@@ -1266,7 +1263,7 @@ fn tarmac() -> TexOut {
         let patch = fbm(u, v, 3, 2, 17);
         let mut c = mul(hx(0x3b3c3f), 0.7 + 0.35 * g * g2 + 0.3 * big);
         if g > 0.93 {
-            c = mix(c, hx(0x8a8882), 0.6);
+            c = mix3(c, hx(0x8a8882), 0.6);
         }
         // repair patches: newer tarmac, a little darker (how wet the road is, and where the
         // water stands, is for whoever draws it: see the WebGPU client's ground.wesl)
@@ -1302,10 +1299,10 @@ fn paving() -> TexOut {
         }
         let r = h2(ci, ri, 22);
         let stain = fbm(u, v, 5, 3, 23);
-        let mut c = mul(mix(hx(0x8f8c84), hx(0xa29e94), r), 0.82 + 0.16 * g + 0.2 * stain);
+        let mut c = mul(mix3(hx(0x8f8c84), hx(0xa29e94), r), 0.82 + 0.16 * g + 0.2 * stain);
         // chewing gum
         if h2((x / 3.0) as i32, (y / 3.0) as i32, 24) > 0.992 {
-            c = mix(c, hx(0xd8d6cf), 0.6);
+            c = mix3(c, hx(0xd8d6cf), 0.6);
         }
         (c, 0.52 + 0.04 * g + 0.03 * r)
     });
@@ -1317,10 +1314,10 @@ fn grass() -> TexOut {
         let g = h2(x as i32, y as i32, 31);
         let blade = h2(x as i32, (y / 3.0) as i32, 32);
         let big = fbm(u, v, 3, 4, 33);
-        let mut c = mix(hx(0x3e5a26), hx(0x6f8a3a), 0.25 + 0.5 * big + 0.25 * blade);
+        let mut c = mix3(hx(0x3e5a26), hx(0x6f8a3a), 0.25 + 0.5 * big + 0.25 * blade);
         // worn muddy patches, dandelions
         if big < 0.34 {
-            c = mix(c, hx(0x5b4a34), ((0.34 - big) * 6.0).min(0.7));
+            c = mix3(c, hx(0x5b4a34), ((0.34 - big) * 6.0).min(0.7));
         }
         if h2((x / 2.0) as i32, (y / 2.0) as i32, 34) > 0.996 {
             c = hx(0xe6d43a);
@@ -1371,18 +1368,18 @@ fn roof_tile(slate: bool) -> TexOut {
         let g = h2(x as i32, y as i32, 72);
         let moss = fbm(u, v, 4, 3, 73);
         if slate {
-            let mut c = mul(mix(hx(0x3d434c), hx(0x56596a), r), 0.8 + 0.25 * g);
+            let mut c = mul(mix3(hx(0x3d434c), hx(0x56596a), r), 0.8 + 0.25 * g);
             if moss > 0.66 {
-                c = mix(c, hx(0x5a6638), 0.5);
+                c = mix3(c, hx(0x5a6638), 0.5);
             }
             let edge = fx < 0.04 || fy < 0.07;
             (mul(c, if edge { 0.55 } else { 1.0 }), 0.35 + 0.3 * fy + if edge { -0.1 } else { 0.0 })
         } else {
             // clay pantiles: an S-profile across each tile
             let prof = (fx * TAU).sin() * 0.5 + 0.5;
-            let mut c = mul(mix(hx(0xa5492c), hx(0xc0623a), r), 0.62 + 0.4 * prof + 0.1 * g);
+            let mut c = mul(mix3(hx(0xa5492c), hx(0xc0623a), r), 0.62 + 0.4 * prof + 0.1 * g);
             if moss > 0.68 {
-                c = mix(c, hx(0x4c4a3a), 0.45);
+                c = mix3(c, hx(0x4c4a3a), 0.45);
             }
             let lap = fy < 0.08;
             (mul(c, if lap { 0.6 } else { 1.0 }), 0.3 + 0.35 * prof + 0.2 * fy)
@@ -1398,7 +1395,7 @@ fn corrug_tile() -> TexOut {
         let rust = fbm(u, v, 6, 3, 92);
         let mut c = mul(hx(0x7c8a94), 0.76 + 0.12 * s + 0.2 * n + 0.04 * h2(x as i32, y as i32, 93));
         if rust > 0.66 {
-            c = mix(c, hx(0x7a4424), ((rust - 0.66) * 5.0).min(0.8));
+            c = mix3(c, hx(0x7a4424), ((rust - 0.66) * 5.0).min(0.8));
         }
         let lap = (v * 2.0).fract() < 0.015;
         (mul(c, if lap { 0.6 } else { 1.0 }), 0.5 + 0.25 * s)
@@ -1412,7 +1409,7 @@ fn fence_tile() -> TexOut {
         let fx = (u * 12.0).fract();
         let r = h2(b as i32, 0, 101);
         let grain = fbm(u * 6.0, v * 0.6, 8, 3, 102 + b as u32);
-        let mut c = mul(mix(hx(0x7a5a3c), hx(0x96744c), r), 0.72 + 0.4 * grain);
+        let mut c = mul(mix3(hx(0x7a5a3c), hx(0x96744c), r), 0.72 + 0.4 * grain);
         let gap = fx < 0.06;
         let rail = ((v - 0.2).abs() < 0.03) || ((v - 0.8).abs() < 0.03);
         if rail {
@@ -1431,7 +1428,7 @@ fn hedge_tile() -> TexOut {
     let im = tile(256, |x, y, u, v| {
         let a = fbm(u, v, 16, 3, 111);
         let b = h2((x / 2.0) as i32, (y / 2.0) as i32, 112);
-        let c = mix(hx(0x17280f), hx(0x3d5a24), (a * 0.7 + b * 0.5).clamp(0.0, 1.0));
+        let c = mix3(hx(0x17280f), hx(0x3d5a24), (a * 0.7 + b * 0.5).clamp(0.0, 1.0));
         (c, a * 0.7 + b * 0.3)
     });
     out(&im, 5.0, true, 0.95)
@@ -1442,7 +1439,7 @@ fn sand_tile() -> TexOut {
         let g = h2(x as i32, y as i32, 121);
         let ripple = ((v * 22.0 + fbm(u, v, 4, 2, 122) * 5.0) * TAU).sin() * 0.5 + 0.5;
         let big = fbm(u, v, 3, 3, 123);
-        let mut c = mul(mix(hx(0x9c8a66), hx(0xbca87e), big), 0.84 + 0.12 * g + 0.1 * ripple);
+        let mut c = mul(mix3(hx(0x9c8a66), hx(0xbca87e), big), 0.84 + 0.12 * g + 0.1 * ripple);
         // sea coal specks and shingle
         if g > 0.985 {
             c = hx(0x2a2826);
@@ -1463,7 +1460,7 @@ fn cobble_tile() -> TexOut {
         let d = (fx * fx * 1.1 + fy * fy * 1.1).sqrt();
         let dome = (1.0 - (d * 2.1).powf(4.0)).max(0.0);
         let g = h2(x as i32, y as i32, 132);
-        let c = mul(mix(hx(0x4c4a48), hx(0x77726a), r), 0.4 + 0.65 * dome + 0.1 * g);
+        let c = mul(mix3(hx(0x4c4a48), hx(0x77726a), r), 0.4 + 0.65 * dome + 0.1 * g);
         (c, 0.2 + 0.6 * dome)
     });
     out(&im, 6.0, true, 0.6)
@@ -1474,9 +1471,9 @@ fn water_tile() -> TexOut {
         let a = fbm(u, v * 2.0, 6, 4, 141);
         let b = fbm(u + 0.37, v * 2.0 + 0.11, 12, 3, 142);
         let h = a * 0.6 + b * 0.4;
-        let c = mix(hx(0x2c4a52), hx(0x5d7c7e), h);
+        let c = mix3(hx(0x2c4a52), hx(0x5d7c7e), h);
         // foam flecks on the crests
-        (if h > 0.7 { mix(c, hx(0xd2dcd8), (h - 0.7) * 2.5) } else { c }, h)
+        (if h > 0.7 { mix3(c, hx(0xd2dcd8), (h - 0.7) * 2.5) } else { c }, h)
     });
     out(&im, 6.0, true, 0.22)
 }
@@ -1502,7 +1499,7 @@ fn foliage_tile() -> TexOut {
             let leaf = h2(x / 3, y / 3, 162);
             let r = ((u - 0.5).powi(2) + (v - 0.5).powi(2)).sqrt() * 2.0;
             let i = y as usize * 256 + x as usize;
-            im.c[i] = mix(hx(0x243a18), hx(0x6a8a34), (a * 0.6 + leaf * 0.5).clamp(0.0, 1.0));
+            im.c[i] = mix3(hx(0x243a18), hx(0x6a8a34), (a * 0.6 + leaf * 0.5).clamp(0.0, 1.0));
             // leafy, ragged silhouette
             im.a[i] = if a + leaf * 0.35 - r * 0.62 > 0.2 { 1.0 } else { 0.0 };
             im.hg[i] = a;
@@ -1524,7 +1521,7 @@ fn rail_tile() -> TexOut {
             let bar = (u * 14.0).fract() < 0.2 && v > 0.09;
             let i = y as usize * 256 + x as usize;
             let rust = nz(x as f32, y as f32, 12.0, 171);
-            im.c[i] = mix(hx(0x1c3a34), hx(0x6a4426), ((rust - 0.6) * 3.0).clamp(0.0, 0.8));
+            im.c[i] = mix3(hx(0x1c3a34), hx(0x6a4426), ((rust - 0.6) * 3.0).clamp(0.0, 0.8));
             im.a[i] = if post || rail || bar { 1.0 } else { 0.0 };
         }
     }
@@ -1548,7 +1545,7 @@ fn field_tile() -> TexOut {
         let g = h2(x as i32, y as i32, 201);
         let blade = h2(x as i32, (y / 4.0) as i32, 202);
         let big = fbm(u, v, 3, 4, 203);
-        let mut c = mix(hx(0x6f8a34), hx(0xa9b45a), 0.2 + 0.6 * big + 0.2 * blade);
+        let mut c = mix3(hx(0x6f8a34), hx(0xa9b45a), 0.2 + 0.6 * big + 0.2 * blade);
         // buttercups and seed heads
         let f = h2((x / 2.0) as i32, (y / 2.0) as i32, 204);
         if f > 0.99 {
@@ -1570,7 +1567,7 @@ fn crop_tile() -> TexOut {
         let soil = mul(hx(0x5a4630), 0.75 + 0.35 * n + 0.15 * g);
         let green = mul(hx(0x7a9a3a), 0.8 + 0.3 * g);
         let t = ((0.62 - row) * 4.0).clamp(0.0, 1.0) * (0.6 + 0.4 * h2(x as i32, (y / 5.0) as i32, 213));
-        (mix(soil, green, t), 0.35 + 0.4 * t + 0.1 * g)
+        (mix3(soil, green, t), 0.35 + 0.4 * t + 0.1 * g)
     });
     out(&im, 3.5, true, 0.95)
 }
@@ -1581,12 +1578,12 @@ fn moor_tile() -> TexOut {
         let a = fbm(u, v, 4, 4, 222);
         let b = fbm(u, v, 9, 3, 223);
         // heather, bleached moor grass and peat
-        let mut c = mix(hx(0x5a4a3a), hx(0x8a8050), a);
+        let mut c = mix3(hx(0x5a4a3a), hx(0x8a8050), a);
         if b > 0.55 {
-            c = mix(c, hx(0x6a4660), ((b - 0.55) * 5.0).min(0.8));
+            c = mix3(c, hx(0x6a4660), ((b - 0.55) * 5.0).min(0.8));
         }
         if a < 0.3 {
-            c = mix(c, hx(0x2e2620), ((0.3 - a) * 5.0).min(0.8));
+            c = mix3(c, hx(0x2e2620), ((0.3 - a) * 5.0).min(0.8));
         }
         (mul(c, 0.8 + 0.35 * g), 0.3 + 0.5 * b + 0.2 * g)
     });
@@ -1607,9 +1604,9 @@ fn stone_tile() -> TexOut {
         let g = h2(x as i32, y as i32, 233);
         let gap = fx < 0.05 || fy < 0.1;
         let lichen = fbm(u, v, 6, 3, 234);
-        let mut c = mul(mix(hx(0x77736a), hx(0xa29c8c), r), 0.8 + 0.3 * g);
+        let mut c = mul(mix3(hx(0x77736a), hx(0xa29c8c), r), 0.8 + 0.3 * g);
         if lichen > 0.66 {
-            c = mix(c, hx(0x9aa06a), 0.4);
+            c = mix3(c, hx(0x9aa06a), 0.4);
         }
         let e = (fx - 0.05).min(1.0 - fx).min(fy - 0.1).min(1.0 - fy).max(0.0);
         (mul(c, if gap { 0.28 } else { 1.0 }), if gap { 0.15 } else { 0.45 + 0.4 * (e * 6.0).min(1.0) + 0.1 * r })
@@ -1636,9 +1633,9 @@ fn sky() -> TexOut {
             let d = [az.sin() * el.cos(), el.sin(), az.cos() * el.cos()];
             let up = d[1].max(0.0);
             let sd = (d[0] * s[0] + d[1] * s[1] + d[2] * s[2]).clamp(-1.0, 1.0);
-            let mut c = mix(hx(0xd8c3a0), hx(0x4a6c98), up.powf(0.45));
+            let mut c = mix3(hx(0xd8c3a0), hx(0x4a6c98), up.powf(0.45));
             // warm haze towards the sun
-            c = mix(c, hx(0xffd9a0), (sd.max(0.0)).powf(6.0) * 0.6 * (1.0 - up));
+            c = mix3(c, hx(0xffd9a0), (sd.max(0.0)).powf(6.0) * 0.6 * (1.0 - up));
             // cloud deck projected on a plane overhead
             let k = 1.0 / (d[1] + 0.12).max(0.05);
             let (cu, cv) = (d[0] * k * 0.1, d[2] * k * 0.1);
@@ -1646,10 +1643,10 @@ fn sky() -> TexOut {
             let n2 = fbm((cu + 0.03 * s[0]).rem_euclid(1.0), (cv + 0.03 * s[2]).rem_euclid(1.0), 5, 4, 191);
             let cover = ((n - 0.46) * 4.5).clamp(0.0, 1.0);
             let lit = ((n - n2) * 7.0 + 0.5).clamp(0.0, 1.0);
-            let warm = mix(hx(0xf6e6cc), hx(0xffd0a0), (sd.max(0.0)).powf(3.0));
-            let cloud = mix(hx(0x5d6672), warm, lit * 0.8 + 0.1);
+            let warm = mix3(hx(0xf6e6cc), hx(0xffd0a0), (sd.max(0.0)).powf(3.0));
+            let cloud = mix3(hx(0x5d6672), warm, lit * 0.8 + 0.1);
             let fade = ((d[1] + 0.02) * 9.0).clamp(0.0, 1.0);
-            c = mix(c, cloud, cover * 0.92 * fade);
+            c = mix3(c, cloud, cover * 0.92 * fade);
             // sun disc and glare
             let glare = (sd.max(0.0)).powf(180.0) * (1.0 - cover * 0.6) * 2.0 + (sd.max(0.0)).powf(24.0) * 0.35;
             c = [c[0] + glare * 1.0, c[1] + glare * 0.86, c[2] + glare * 0.6];

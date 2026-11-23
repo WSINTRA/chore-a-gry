@@ -27,7 +27,7 @@ pub fn sub(a: P, b: P) -> P {
 pub fn add(a: P, b: P) -> P {
     [a[0] + b[0], a[1] + b[1]]
 }
-pub fn mul(a: P, k: f32) -> P {
+pub(crate) fn mul(a: P, k: f32) -> P {
     [a[0] * k, a[1] * k]
 }
 pub fn dot(a: P, b: P) -> f32 {
@@ -39,10 +39,10 @@ pub fn cross(a: P, b: P) -> f32 {
 pub fn len(a: P) -> f32 {
     a[0].hypot(a[1])
 }
-pub fn dist(a: P, b: P) -> f32 {
+pub(crate) fn dist(a: P, b: P) -> f32 {
     len(sub(a, b))
 }
-pub fn unit(a: P) -> P {
+pub(crate) fn unit(a: P) -> P {
     let l = len(a).max(1e-6);
     [a[0] / l, a[1] / l]
 }
@@ -178,15 +178,15 @@ pub fn poly_dist(poly: &[P], p: P) -> f32 {
     let n = poly.len();
     (0..n).map(|i| seg_dist(p, poly[i], poly[(i + 1) % n]).0).fold(f32::MAX, f32::min)
 }
-pub fn poly_area(poly: &[P]) -> f32 {
+pub(crate) fn poly_area(poly: &[P]) -> f32 {
     let n = poly.len();
     0.5 * (0..n).map(|i| cross(poly[i], poly[(i + 1) % n])).sum::<f32>()
 }
-pub fn poly_centroid(poly: &[P]) -> P {
+pub(crate) fn poly_centroid(poly: &[P]) -> P {
     let n = poly.len() as f32;
     mul(poly.iter().fold([0.0, 0.0], |a, b| add(a, *b)), 1.0 / n)
 }
-pub fn bbox(pts: &[P]) -> (f32, f32, f32, f32) {
+pub(crate) fn bbox(pts: &[P]) -> (f32, f32, f32, f32) {
     pts.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| (b.0.min(p[0]), b.1.min(p[1]), b.2.max(p[0]), b.3.max(p[1])))
 }
 
@@ -216,7 +216,7 @@ pub enum Class {
 }
 
 impl Class {
-    pub const ALL: [Class; 10] = [Class::Dual, Class::A, Class::Main, Class::Street, Class::Estate, Class::Terrace, Class::Alley, Class::Lane, Class::Track, Class::Path];
+    pub(crate) const ALL: [Class; 10] = [Class::Dual, Class::A, Class::Main, Class::Street, Class::Estate, Class::Terrace, Class::Alley, Class::Lane, Class::Track, Class::Path];
     pub fn key(self) -> &'static str {
         ["dual", "a", "main", "street", "estate", "terrace", "alley", "lane", "track", "path"][self as usize]
     }

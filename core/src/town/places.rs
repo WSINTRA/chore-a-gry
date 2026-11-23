@@ -7,6 +7,7 @@
 //! (`F::new(cx, cz, rot)`), inside the pavement the block already has (`frame_town`).
 use super::*;
 use crate::plan::Landmark;
+use crate::grid::road_z;
 
 /// A frame at a point of another frame, facing the same way.
 pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
@@ -1092,7 +1093,7 @@ fn shops(g: &mut Gen, c: &F) {
 
 /// Height of the top of the viaduct's deck: level with the ground where the run ends on the
 /// south side. `None` if the cell is not part of one.
-pub fn viaduct_deck(ci: i32, cj: i32) -> Option<f32> {
+pub(crate) fn viaduct_deck(ci: i32, cj: i32) -> Option<f32> {
     let is = |j: i32| plan().landmark(ci, j).map_or(false, |l| l.kind == Kind::Viaduct);
     if !is(cj) {
         return None;
@@ -1105,9 +1106,9 @@ pub fn viaduct_deck(ci: i32, cj: i32) -> Option<f32> {
     Some(ground_y(cx, road_z(s + 1) - 6.0) + 0.3)
 }
 /// Piers stand every 16 m along the viaduct; these are their middles, from the middle of a cell.
-pub const VIADUCT_PIERS: [f32; 5] = [-32.0, -16.0, 0.0, 16.0, 32.0];
-pub const VIADUCT_HALF: f32 = 3.6;
-pub const VIADUCT_PIER: f32 = 1.7;
+pub(crate) const VIADUCT_PIERS: [f32; 5] = [-32.0, -16.0, 0.0, 16.0, 32.0];
+pub(crate) const VIADUCT_HALF: f32 = 3.6;
+pub(crate) const VIADUCT_PIER: f32 = 1.7;
 
 /// One cell's length of the brick viaduct: piers, arches, deck and parapets, running north to
 /// south through the middle of the cell. Where the hillside comes up to the deck it runs into
@@ -1319,7 +1320,7 @@ pub(super) fn moor_top(g: &mut Gen, kind: Kind, cx: f32, cz: f32) {
     }
 }
 
-pub const MAST_H: f32 = 74.0;
+pub(crate) const MAST_H: f32 = 74.0;
 
 fn mast(g: &mut Gen, cx: f32, cz: f32) {
     let f = F::new(cx, cz, 0);

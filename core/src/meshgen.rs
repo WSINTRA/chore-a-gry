@@ -35,11 +35,7 @@ pub struct MeshData {
     pub w: Vec<Influence>,
 }
 
-pub type V3 = Vector3<f32>;
-
-pub fn v3(x: f32, y: f32, z: f32) -> V3 {
-    Vector3::new(x, y, z)
-}
+use crate::math::{v3, V3};
 
 #[derive(Default, Clone)]
 pub struct Geo {
@@ -294,7 +290,7 @@ pub struct Bone {
 }
 
 /// What a mesh file holds: its parts and, for a skinned one, its bones.
-pub struct Hwm {
+pub(crate) struct Hwm {
     pub models: Vec<Model>,
     pub bones: Vec<Bone>,
 }
@@ -316,7 +312,7 @@ pub fn parse_hwm(bytes: &[u8]) -> Vec<Model> {
 /// vertex: f32 position[3] (relative to the pivot), normal[3], uv[2]; when flags & 1 (a skinned
 ///       mesh) followed by u8 bone[4], u8 weight[4]
 /// ```
-pub fn parse_hwm_file(bytes: &[u8]) -> Hwm {
+pub(crate) fn parse_hwm_file(bytes: &[u8]) -> Hwm {
     let u32_at = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
     let f32_at = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
     let name_at = |o: usize| String::from_utf8_lossy(&bytes[o..o + 16]).trim_end_matches('\0').to_string();
@@ -474,7 +470,7 @@ const M_PEOPLE: usize = M_CARS + 8;
 const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
-pub const CAR_COUNT: usize = 8;
+pub(crate) const CAR_COUNT: usize = 8;
 /// The townspeople and police: the ten pedestrian looks in the order the game has always
 /// numbered them, then the two beat bobbies and the armed officer, then the story's named cast
 /// (`CAST_MODELS`).
@@ -483,8 +479,8 @@ pub const PERSON_COUNT: usize = 19;
 pub const PERSON_CAST: usize = 13;
 /// The story's people who have a model of their own (`story/cast.txt`, look `person:<name>`).
 pub const CAST_MODELS: [&str; 6] = ["abraham", "sophi", "maureen", "lieutenant", "mallone", "constable"];
-pub const PERSON_BOBBY: usize = 10;
-pub const PERSON_ARMED: usize = 12;
+pub(crate) const PERSON_BOBBY: usize = 10;
+pub(crate) const PERSON_ARMED: usize = 12;
 /// The two women (puffer jacket, long coat) are built on the men's joints: draw them smaller.
 pub const PERSON_WOMEN: [usize; 4] = [5, 6, 14, 15];
 
@@ -552,10 +548,10 @@ pub fn prop_models(p: PropModel) -> &'static [Model] {
 pub fn car_tex(i: usize) -> usize {
     crate::tex::T_CARS + i
 }
-pub fn person_tex(i: usize) -> usize {
+pub(crate) fn person_tex(i: usize) -> usize {
     crate::tex::T_PEOPLE + i
 }
-pub fn prop_tex(p: PropModel) -> usize {
+pub(crate) fn prop_tex(p: PropModel) -> usize {
     crate::tex::T_PROPS + p as usize
 }
 
@@ -564,7 +560,7 @@ pub fn prop_tex(p: PropModel) -> usize {
 /// The numbers the game takes from `car_<kind>.json`, turned into the game's vehicle frame:
 /// x to the vehicle's left, y up, z ahead.
 #[derive(Clone, Debug)]
-pub struct CarInfo {
+pub(crate) struct CarInfo {
     /// hip point of the driver
     pub seat: V3,
     pub headlamps: Vec<V3>,
@@ -642,7 +638,7 @@ static CAR_JSON: [&str; CAR_COUNT] = [
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.
-pub fn car_info(i: usize) -> Option<&'static CarInfo> {
+pub(crate) fn car_info(i: usize) -> Option<&'static CarInfo> {
     let slot = CAR_INFO.get(i)?;
     #[cfg(feature = "embed-models")]
     return slot.get_or_init(|| parse_car_info(CAR_JSON[i])).as_ref();

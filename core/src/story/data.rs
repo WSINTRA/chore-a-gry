@@ -37,7 +37,7 @@ pub enum Look {
 }
 
 #[derive(Clone, Debug)]
-pub struct Cast {
+pub(crate) struct Cast {
     pub id: String,
     pub name: String,
     pub look: Look,
@@ -65,7 +65,7 @@ pub struct Word {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Rules {
+pub(crate) struct Rules {
     /// Words narration and HUD text must not contain.
     pub ban_text: Vec<String>,
     /// Words that draw a warning anywhere (mysticism, fortune-telling as plot machinery ...).
@@ -83,7 +83,7 @@ pub struct Cue {
 /// A named place the scene uses, looked up at run time by name exactly as the harness's
 /// `place <name>` does, with a stand-in for places the map does not have yet.
 #[derive(Clone, Debug)]
-pub struct PlaceRef {
+pub(crate) struct PlaceRef {
     pub alias: String,
     pub name: String,
     pub fallback: Option<String>,
@@ -99,7 +99,7 @@ pub enum Frame {
 }
 
 #[derive(Clone, Debug)]
-pub struct Mark {
+pub(crate) struct Mark {
     pub id: String,
     pub place: String,
     pub frame: Frame,
@@ -166,7 +166,7 @@ pub fn hand_sides(s: &str) -> Option<[bool; 2]> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Placement {
+pub(crate) struct Placement {
     pub cast: String,
     pub mark: String,
     pub face: Face,
@@ -182,7 +182,7 @@ pub struct Placement {
 }
 
 #[derive(Clone, Debug)]
-pub struct VehicleDef {
+pub(crate) struct VehicleDef {
     pub id: String,
     pub kind: String,
     pub mark: String,
@@ -340,7 +340,7 @@ pub enum DItem {
 }
 
 #[derive(Clone, Debug)]
-pub struct Dialogue {
+pub(crate) struct Dialogue {
     pub id: String,
     pub items: Vec<DItem>,
     pub line: usize,
@@ -397,7 +397,7 @@ pub enum Ev {
 }
 
 #[derive(Clone, Debug)]
-pub struct CutEv {
+pub(crate) struct CutEv {
     pub t: f32,
     pub ev: Ev,
     pub line: usize,
@@ -407,7 +407,7 @@ pub struct CutEv {
 pub struct Cut {
     pub id: String,
     pub letterbox: bool,
-    pub events: Vec<CutEv>,
+    pub(crate) events: Vec<CutEv>,
     /// When the timeline ends (its `end` event).
     pub end: f32,
     pub line: usize,
@@ -441,26 +441,26 @@ pub struct Scene {
     pub hour: Option<f32>,
     pub music: Option<String>,
     pub start: Option<Start>,
-    pub places: Vec<PlaceRef>,
-    pub marks: Vec<Mark>,
-    pub cast: Vec<Placement>,
-    pub vehicles: Vec<VehicleDef>,
+    pub(crate) places: Vec<PlaceRef>,
+    pub(crate) marks: Vec<Mark>,
+    pub(crate) cast: Vec<Placement>,
+    pub(crate) vehicles: Vec<VehicleDef>,
     pub props: Vec<PropDef>,
     pub stages: Vec<StageDef>,
-    pub dialogues: Vec<Dialogue>,
+    pub(crate) dialogues: Vec<Dialogue>,
     pub cuts: Vec<Cut>,
     pub done: Vec<Effect>,
     pub line: usize,
 }
 
 impl Scene {
-    pub fn mark(&self, id: &str) -> Option<&Mark> {
+    pub(crate) fn mark(&self, id: &str) -> Option<&Mark> {
         self.marks.iter().find(|m| m.id == id)
     }
-    pub fn place(&self, alias: &str) -> Option<&PlaceRef> {
+    pub(crate) fn place(&self, alias: &str) -> Option<&PlaceRef> {
         self.places.iter().find(|p| p.alias == alias)
     }
-    pub fn dialogue(&self, id: &str) -> Option<&Dialogue> {
+    pub(crate) fn dialogue(&self, id: &str) -> Option<&Dialogue> {
         self.dialogues.iter().find(|d| d.id == id)
     }
     pub fn cut(&self, id: &str) -> Option<&Cut> {
@@ -485,9 +485,9 @@ impl Scene {
 
 #[derive(Clone, Debug, Default)]
 pub struct Story {
-    pub cast: Vec<Cast>,
+    pub(crate) cast: Vec<Cast>,
     pub words: Vec<Word>,
-    pub rules: Rules,
+    pub(crate) rules: Rules,
     pub music: Vec<Cue>,
     pub scenes: Vec<Scene>,
     /// What could not be read (the checker adds what is wrong with what could).
@@ -495,7 +495,7 @@ pub struct Story {
 }
 
 impl Story {
-    pub fn cast(&self, id: &str) -> Option<&Cast> {
+    pub(crate) fn cast(&self, id: &str) -> Option<&Cast> {
         self.cast.iter().find(|c| c.id == id)
     }
     pub fn word(&self, id: &str) -> Option<&Word> {
@@ -566,7 +566,7 @@ pub fn words_in(s: &str) -> Vec<String> {
 
 /// Splits a line into words; "double quotes" hold a word with spaces; `#` outside quotes starts
 /// a comment; `;` is a word of its own (it separates effects).
-pub fn tokens(line: &str) -> Result<Vec<String>, String> {
+pub(crate) fn tokens(line: &str) -> Result<Vec<String>, String> {
     let mut out = vec![];
     let mut cur = String::new();
     let mut quoted = false;
@@ -620,7 +620,7 @@ pub fn tokens(line: &str) -> Result<Vec<String>, String> {
 // Parsing
 // ---------------------------------------------------------------------------------------------
 
-pub struct P<'a> {
+pub(crate) struct P<'a> {
     file: &'a str,
     issues: &'a mut Vec<Issue>,
 }
@@ -648,7 +648,7 @@ fn num<T: std::str::FromStr>(s: Option<&String>) -> Option<T> {
     s.and_then(|s| s.trim_start_matches('+').parse().ok())
 }
 
-pub fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> {
+pub(crate) fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> {
     let mut p = P { file, issues };
     let mut v = vec![];
     for (n, _, t) in lines(text, &mut p) {
@@ -688,7 +688,7 @@ pub fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> 
     v
 }
 
-pub fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word> {
+pub(crate) fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word> {
     let mut p = P { file, issues };
     let mut v = vec![];
     for (n, _, t) in lines(text, &mut p) {
@@ -706,7 +706,7 @@ pub fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word>
     v
 }
 
-pub fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
+pub(crate) fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
     let mut p = P { file, issues };
     let mut r = Rules::default();
     for (n, _, t) in lines(text, &mut p) {
@@ -720,7 +720,7 @@ pub fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
     r
 }
 
-pub fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
+pub(crate) fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
     let mut p = P { file, issues };
     let mut v = vec![];
     for (n, _, t) in lines(text, &mut p) {
@@ -767,7 +767,7 @@ fn parse_cond(t: &[String], p: &mut P, n: usize) -> Option<Cond> {
 }
 
 /// Effects separated by `;`.
-pub fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
+pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
     let mut v = vec![];
     for g in t.split(|w| w == ";") {
         if g.is_empty() {
@@ -982,7 +982,7 @@ enum Block {
     Cut,
 }
 
-pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
+pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
     let mut p = P { file, issues };
     let mut s = Scene { file: file.to_string(), hour: None, ..Default::default() };
     let mut block = Block::None;
@@ -1172,13 +1172,13 @@ pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
 
 /// The story files as compiled into the game (a build picks up any edit to them).
 pub mod embedded {
-    pub const CAST: &str = include_str!("../../../story/cast.txt");
-    pub const WORDS: &str = include_str!("../../../story/words.txt");
-    pub const RULES: &str = include_str!("../../../story/rules.txt");
+    pub(crate) const CAST: &str = include_str!("../../../story/cast.txt");
+    pub(crate) const WORDS: &str = include_str!("../../../story/words.txt");
+    pub(crate) const RULES: &str = include_str!("../../../story/rules.txt");
     pub const MUSIC: &str = include_str!("../../../story/music.txt");
     /// Every scene file, in the order they are played. A new scene file is added here (the
     /// checker fails if a file in `story/scenes/` is missing from this list).
-    pub const SCENES: &[(&str, &str)] = &[
+    pub(crate) const SCENES: &[(&str, &str)] = &[
         ("story/scenes/01-out.txt", include_str!("../../../story/scenes/01-out.txt")),
         ("story/scenes/02-the-green.txt", include_str!("../../../story/scenes/02-the-green.txt")),
         ("story/scenes/03-graft.txt", include_str!("../../../story/scenes/03-graft.txt")),
@@ -1190,7 +1190,7 @@ pub mod embedded {
 }
 
 /// Reads a whole story from file texts. `scenes` are (path, text) in playing order.
-pub fn parse_story(cast: &str, words: &str, rules: &str, music: &str, scenes: &[(&str, &str)]) -> Story {
+pub(crate) fn parse_story(cast: &str, words: &str, rules: &str, music: &str, scenes: &[(&str, &str)]) -> Story {
     let mut issues = vec![];
     let cast = parse_cast("story/cast.txt", cast, &mut issues);
     let words = parse_words("story/words.txt", words, &mut issues);

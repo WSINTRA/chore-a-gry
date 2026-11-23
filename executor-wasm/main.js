@@ -3,7 +3,11 @@
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
-const AUTO = params.get('auto') // test hook: drive | walk | rampage
+const AUTO = params.get('auto') // test hook: drive | walk | rampage | test (the harness)
+// the harness (?auto=test): the game steps 1/60 s a frame and its clock is what `wait` counts;
+// it starts once the game is ready
+const TEST = AUTO === 'test'
+let gameClock = 0
 
 // ---------------------------------------------------------------- audio
 class Sfx {
@@ -244,18 +248,24 @@ class Sfx {
 const sfx = new Sfx()
 
 // ---------------------------------------------------------------- input
-const KEYBITS = {
-  KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8,
-  ShiftLeft: 16, ShiftRight: 16, Space: 32, KeyF: 128, KeyE: 128, Enter: 128,
-  Digit1: 256, Digit2: 512, Digit3: 1024, Digit4: 2048, KeyX: 4096,
+// The game's keys by name, and their bits: the game's own table (`js::KEYS`, core/src/js.rs),
+// handed over at start-up (`hw.keyTable`). The keyboard map below and `hwTest.bits` are built from it.
+const BITS = {}
+// which key on the keyboard is which of the game's keys
+const KEYNAMES = {
+  KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd',
+  ShiftLeft: 'shift', ShiftRight: 'shift', Space: 'space', KeyF: 'f', KeyE: 'f', Enter: 'f',
+  Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', KeyX: 'x',
   // the moves (core/src/sim/moves.rs): Z rolls, left with A held, right with D, else forward
   // (A or D tapped twice quickly rolls too, in the game). Q C V G are the boxing's, R N the radio's.
-  KeyZ: 32768,
+  KeyZ: 'z',
   // the fight (core/src/fight.rs): square up, slip, shove, put a gun away; the right button is the rear hand
-  KeyQ: 524288, KeyC: 1048576, KeyV: 2097152, KeyG: 4194304,
+  KeyQ: 'q', KeyC: 'c', KeyV: 'v', KeyG: 'g',
   // stealth (core/src/stealth.rs): T throws a bolt where you look (C, the slip, crouches when your hands are down)
-  KeyT: 8388608,
+  KeyT: 't',
 }
+// keyboard code -> bit, once the game's table is in
+const KEYBITS = {}
 const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
 let px = 0
 
@@ -271,8 +281,8 @@ addEventListener('keyup', (e) => { const b = KEYBITS[e.code]; if (b) input.keys 
 addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && input.started) setMap(!mapView.big, mapView.big ? 1.15 : 0.115) }, true)
 addEventListener('blur', () => { input.keys = 0 })
 addEventListener('mousemove', (e) => { if (input.locked) { input.mdx += e.movementX; input.mdy += e.movementY } }, true)
-addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= 64; if (input.locked && e.button === 2) input.keys |= 262144 }, true)
-addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~64; if (e.button === 2) input.keys &= ~262144 }, true)
+addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= BITS.fire; if (input.locked && e.button === 2) input.keys |= BITS.alt }, true)
+addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~BITS.fire; if (e.button === 2) input.keys &= ~BITS.alt }, true)
 addEventListener('wheel', (e) => { if (input.locked) input.wheel += Math.sign(e.deltaY) }, { capture: true, passive: true })
 addEventListener('contextmenu', (e) => e.preventDefault())
 document.addEventListener('pointerlockchange', () => {
@@ -533,7 +543,8 @@ function drawMap(x, z, heading, blips) {
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
 window.hwTest = {
-  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384, alt: 262144, q: 524288, c: 1048576, v: 2097152, g: 4194304, t: 8388608 },
+  // the game's keys by name (`js::KEYS`); filled in at start-up by `hw.keyTable`
+  bits: BITS,
   jobs() { return jobState },
   down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
   up(k) { test.keys &= ~(this.bits[k] || 0) },
@@ -546,6 +557,14 @@ window.hwTest = {
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
   snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state() } : null },
+  // the game clock (`App::clock`: seconds of frames run, not slowed by `speed`)
+  clock() { return gameClock },
+  // resolves once the game clock has gone on `secs` (true), or after `cap` real seconds if the
+  // game has stopped running (false)
+  after(secs, cap) {
+    const end = gameClock + Number(secs), until = performance.now() + 1000 * (cap ?? Math.max(30, 20 * secs))
+    return new Promise((res) => { const f = () => gameClock >= end - 1e-9 ? res(true) : performance.now() > until ? res(false) : setTimeout(f, 2); f() })
+  },
   // the car radio: `tone [secs]` (stand-in tracks for a machine without the music), `next`, `off`, `on`,
   // `key KeyR|KeyN` (the real key), `duck 1|0` (as a line of dialogue would)
   radio(what, arg) {
@@ -566,46 +585,51 @@ window.hw = {
   mdx: () => { const v = input.mdx + autoMouse() + test.mdx; input.mdx = 0; test.mdx = 0; return v },
   mdy: () => { const v = input.mdy + test.mdy; input.mdy = 0; test.mdy = 0; return v },
   wheel: () => { const v = input.wheel + test.wheel; input.wheel = 0; test.wheel = 0; return v },
-  active: () => input.locked || !!AUTO,
+  // (under the harness the game starts once it is ready, so that every run starts alike)
+  active: () => input.locked || (TEST ? !!window.__hwReady : !!AUTO),
+  fixedStep: () => TEST,
+  clock: (t) => { gameClock = t },
+  keyTable: (json) => { Object.assign(BITS, JSON.parse(json)); for (const [code, name] of Object.entries(KEYNAMES)) KEYBITS[code] = BITS[name] },
   ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
+  // the HUD by name (`App::hud`, core/src/app.rs)
   hud: (s) => {
-    const f = s.split('|')
-    const level = +f[0], cool = f[1] === '1'
+    const h = JSON.parse(s)
+    const level = h.level, cool = h.cool
     if (last.level !== level) { last.level = level; [...el.heat.children].forEach((n, i) => n.classList.toggle('on', i < level)) }
     if (last.cool !== cool) { last.cool = cool; el.heat.classList.toggle('cool', cool) }
-    const cash = +f[2]
+    const cash = h.cash
     cashShown += (cash - cashShown) * 0.25
     if (Math.abs(cash - cashShown) < 1) cashShown = cash
     setText(el.cash, 'cash', '£' + Math.round(cashShown).toLocaleString())
-    const wtxt = f[3] + ' ' + (f[4] === '-1' ? '∞' : f[4])
-    if (last.w !== wtxt) { last.w = wtxt; el.weapon.innerHTML = f[3] + ' <b>' + (f[4] === '-1' ? '∞' : f[4]) + '</b>' }
-    el.hp.style.width = Math.max(0, +f[5]) + '%'
-    el.ar.style.width = Math.max(0, +f[6]) + '%'
+    const ammo = h.ammo === -1 ? '∞' : h.ammo
+    const wtxt = h.weapon + ' ' + ammo
+    if (last.w !== wtxt) { last.w = wtxt; el.weapon.innerHTML = h.weapon + ' <b>' + ammo + '</b>' }
+    el.hp.style.width = Math.max(0, h.hp) + '%'
+    el.ar.style.width = Math.max(0, h.armor) + '%'
     // the moves: breath for sprinting, shown only while it is not full; red while he is blown
-    if (el.st && f[17] !== undefined) {
-      const st = +f[17], blown = f[18] === '1'
+    if (el.st) {
+      const st = h.stamina, blown = h.blown
       el.st.style.opacity = st < 0.995 ? 1 : 0
       el.st.firstElementChild.style.width = Math.round(st * 100) + '%'
       if (last.blown !== blown) { last.blown = blown; el.st.classList.toggle('blown', blown) }
     }
-    const inCar = f[7] === '1'
+    const inCar = h.in_car
     if (last.inCar !== inCar) { last.inCar = inCar; el.br.style.display = inCar ? 'block' : 'none' }
     if (inCar) {
-      const sp = f[8]
+      const sp = String(h.kmh)
       if (last.sp !== sp) { last.sp = sp; el.spd.firstChild.nodeValue = sp }
-      el.carhp.style.width = f[9] + '%'
+      el.carhp.style.width = h.car_hp + '%'
     }
-    if (last.prompt !== f[10]) {
-      last.prompt = f[10]
-      el.prompt.style.display = f[10] ? 'block' : 'none'
-      el.prompt.innerHTML = '<kbd>F</kbd>' + f[10]
+    if (last.prompt !== h.prompt) {
+      last.prompt = h.prompt
+      el.prompt.style.display = h.prompt ? 'block' : 'none'
+      el.prompt.innerHTML = '<kbd>F</kbd>' + h.prompt
     }
-    setText(el.district, 'district', f[11])
-    if (el.street) setText(el.street, 'street', f[16] || '')
-    px = +f[12]
-    const blips = f[15] ? f[15].split(';').filter(Boolean).map((b) => { const q = b.split(','); return [q[0], +q[1], +q[2]] }) : []
-    drawMap(px, +f[13], +f[14], blips)
-    window.__hwState = f
+    setText(el.district, 'district', h.district)
+    if (el.street) setText(el.street, 'street', h.street)
+    px = h.x
+    drawMap(px, h.z, h.heading, h.blips)
+    window.__hwState = h
   },
   places: (s) => { try { places = JSON.parse(s); prepNet() } catch (e) { console.error('places json', e) } },
   job: (s) => { try { drawJobs(JSON.parse(s)) } catch (e) { console.error('job json', e, s) } },
@@ -973,14 +997,14 @@ let autoUsed = false
 function autoKeys() {
   if (!AUTO) return 0
   const t = (performance.now() - t0) / 1000
-  if (AUTO === 'drive') return t > 3 ? 1 | (Math.floor(t / 7) % 3 === 2 ? 4 : 0) : 0
-  if (AUTO === 'walk') return 1
-  if (AUTO === 'rampage') return (Math.floor(t * 6) % 2 ? 64 : 0) | (t > 12 ? 1 : 0)
+  if (AUTO === 'drive') return t > 3 ? BITS.w | (Math.floor(t / 7) % 3 === 2 ? BITS.a : 0) : 0
+  if (AUTO === 'walk') return BITS.w
+  if (AUTO === 'rampage') return (Math.floor(t * 6) % 2 ? BITS.fire : 0) | (t > 12 ? BITS.w : 0)
   return 0
 }
 function autoPressed() {
-  if (AUTO === 'drive' && !autoUsed && performance.now() - t0 > 2500 && window.__hwReady) { autoUsed = true; return 128 }
-  if (AUTO === 'rampage') { const t = (performance.now() - t0) / 1000; const w = t > 12 ? 2048 : 512; if (autoUsed !== w) { autoUsed = w; return w } }
+  if (AUTO === 'drive' && !autoUsed && performance.now() - t0 > 2500 && window.__hwReady) { autoUsed = true; return BITS.f }
+  if (AUTO === 'rampage') { const t = (performance.now() - t0) / 1000; const w = t > 12 ? BITS['4'] : BITS['2']; if (autoUsed !== w) { autoUsed = w; return w } }
   return 0
 }
 function autoMouse() { return AUTO === 'rampage' ? 1.2 : 0 }

@@ -8,22 +8,15 @@ use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
 use std::fmt::Write as _;
 
-/// The hour the game opens at: early morning, the sun low over the sea (`tex::sun_dir`).
-pub const DEFAULT_HOUR: f32 = 6.25;
+/// The length of one frame in fixed-step mode (`App::fixed_step`): 1/60 s of game time per
+/// `frame` call, whatever the wall clock says.
+pub(crate) const FIXED_DT: f32 = 1.0 / 60.0;
 
-/// Direction from the ground towards the sun at an hour of the day (0-24), for a midsummer day
-/// at Skelby's latitude. The map's compass is turned a little so that at `DEFAULT_HOUR` this is
-/// the direction the painted sky and the Fyrox client have always used. Below the horizon at
-/// night (y < 0).
-pub fn sun_at(hour: f32) -> [f32; 3] {
-    let (lat, decl) = (54.6f32.to_radians(), 23.4f32.to_radians());
-    let a = (hour - 12.0) / 24.0 * std::f32::consts::TAU;
-    let sin_el = lat.sin() * decl.sin() + lat.cos() * decl.cos() * a.cos();
-    let el = sin_el.clamp(-1.0, 1.0).asin();
-    // bearing from north, east positive
-    let az = (-decl.cos() * a.sin()).atan2(lat.cos() * decl.sin() - lat.sin() * decl.cos() * a.cos()) - 0.4715;
-    [az.sin() * el.cos(), el.sin(), -az.cos() * el.cos()]
-}
+/// The seed of every random choice the game makes, until a `seed` command changes it.
+pub(crate) const SEED: u32 = 20261;
+
+
+use crate::sun::DEFAULT_HOUR;
 
 pub struct App {
     pub sim: Sim,
@@ -47,8 +40,19 @@ pub struct App {
     /// or Fixed(position, target).
     photo: Photo,
     snap_t: f32,
+    /// wall-clock seconds since the last snapshot, for `fps`
+    wall_t: f32,
     frames: u32,
     pub fps: f32,
+    /// Fixed-step mode (the harness's `?auto=test`): every `frame` advances exactly `FIXED_DT`
+    /// of game time, whatever `real_dt` is, so that a run does not depend on the frame rate.
+    /// Only `fps` still follows the wall clock. Off in normal play.
+    pub fixed_step: bool,
+    /// The game clock: seconds of frames the game has run while it was active, not slowed or
+    /// stopped by `speed`. The harness's `wait`, `until` and the other timed steps count it
+    /// (snapshot field `clock`), so that with `fixed_step` a scenario does not depend on the
+    /// frame rate.
+    pub clock: f64,
     /// STORY HOOK: the story director (core/src/story/).
     pub story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
@@ -72,14 +76,14 @@ enum Photo {
 
 
 /// The named place the player is at, if any: the nearest within 60 m of its middle.
-pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
+pub(crate) fn place_at(x: f32, z: f32) -> Option<&'static str> {
     let lay = &crate::roads::net().layout;
     lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str())
 }
 
 /// Where to stand to look at a named place: on the pavement (or verge) of the road in front of
 /// it, and the heading that looks at it. (`place <name>`)
-pub fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
+pub(crate) fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
     let n = crate::roads::net();
     let k = n.place_index(want)?;
     let pl = &n.layout.places[k];
@@ -94,7 +98,7 @@ pub fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
 
 /// Where to stand on a named road: the pavement (or verge) half way along its longest
 /// stretch, looking along it. (`street <name>`)
-pub fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
+pub(crate) fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
     let n = crate::roads::net();
     let e = *n.named_edges(want).first()?;
     let ed = &n.edges[e as usize];
@@ -107,7 +111,7 @@ pub fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
 /// Where to stand to look at the nearest thing of a kind the town puts up beside its roads,
 /// within 2 km: `fingerpost`, `plate` (a street name plate), `stop` (the 12 Circular's flag),
 /// `townsign`, `board` (a work board). (x, z, heading.)
-pub fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
+pub(crate) fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
     use crate::roads::{add, dist, mul, sub, unit, P};
     let n = crate::roads::net();
     let mut cands: Vec<(P, P)> = vec![];
@@ -154,6 +158,24 @@ pub fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
     Some((s[0], s[1], (p[0] - s[0]).atan2(p[1] - s[1])))
 }
 
+/// A string as a JSON string literal.
+fn json_str(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(o, "\\u{:04x}", c as u32);
+            }
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
 struct Pos {
     x: f32,
     z: f32,
@@ -193,8 +215,43 @@ fn lineup(sim: &mut Sim) {
     }
 }
 
+/// Every harness command `App::command` knows, by its first word. The harness passes these
+/// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/README.md documents each;
+/// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
+pub(crate) const COMMANDS: &[&str] = &[
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "box", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+];
+
+/// Every field the snapshot can carry (`App::snapshot_json` and the `*_snapshot` functions it
+/// calls; some only at times, such as the `job_*` fields while a job is on). The page adds the
+/// `radio_*` fields itself. harness/README.md documents each (`gN_*` as `g0_*`); the test
+/// `every_snapshot_field_is_listed_and_documented` checks both.
+pub const SNAPSHOT_KEYS: &[&str] = &[
+    // App::snapshot_json
+    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_hp", "car_upper", "heat", "cars", "humans", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
+    // Sim::jobs_snapshot
+    "rep", "tier", "jobs_done", "owned", "upgrades", "at_board", "offers", "job_last", "job_last_pay", "job", "job_stage", "job_stages", "job_text", "job_tx", "job_tz", "job_dist", "job_left", "job_timer", "job_cond", "job_items", "job_blocked", "job_lent", "job_in_car", "job_place",
+    // Sim::animals_snapshot
+    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
+    // story::Director::snapshot
+    "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
+    // Sim::boxing_snapshot
+    "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last", "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist", "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout", "bout_count", "bout_result", "onlookers",
+    // Sim::gang_snapshot
+    "gang_threat", "gang_threat_f", "gang_turf", "gang_known", "gang_cars", "gang_car_dist", "gang_lads", "gang_lookouts", "gang_seen", "gang_backing", "gang_calls", "gang_last", "gang_front",
+    // Sim::prej_snapshot
+    "search", "searches", "search_found", "heat_points", "heat_bias", "shop", "shop_mode", "shop_standing", "shop_served", "shop_refused", "mayhem", "gazette", "has_gun",
+    // Sim::stealth_snapshot (the guards' fields for the first four)
+    "stealth", "guards", "guard_states", "guard_sus", "detect", "seen_by", "light", "crouch", "swim", "room", "indoor", "door_locked", "door_open", "item", "lighter", "lights_off", "fires", "dogs_free", "dogs_on", "alarm", "caught", "recaught", "escape", "swum", "noise", "heard_by", "alerted", "suspicious",
+    "g0_state", "g0_sus", "g0_dist", "g0_lx", "g0_lz", "g0_cause", "g1_state", "g1_sus", "g1_dist", "g1_lx", "g1_lz", "g1_cause",
+    "g2_state", "g2_sus", "g2_dist", "g2_lx", "g2_lz", "g2_cause", "g3_state", "g3_sus", "g3_dist", "g3_lx", "g3_lz", "g3_cause",
+    // Sim::moves_snapshot
+    "move", "stamina", "blown", "air_h", "jump_peak", "land", "on", "dodge", "roll_dist", "roll_side", "fov", "ahead",
+];
+
 impl App {
-    /// Runs one harness command. Unknown commands are ignored.
+    /// Runs one harness command (`COMMANDS`). An unknown one logs an error, which fails a
+    /// harness run.
     pub fn command(&mut self, line: &str) {
         let mut it = line.split_whitespace();
         let Some(name) = it.next() else { return };
@@ -226,6 +283,14 @@ impl App {
                 s.cam.pitch = g(1, s.cam.pitch);
             }
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
+            // `seed <n>`: every random choice from here on (traffic, dispatch, people, crowds,
+            // fights, the gang, the animals, the effects) comes from this seed. The game opens on
+            // `SEED` whatever happens, so a scenario only needs this to try other draws.
+            "seed" => {
+                let n = g(0, SEED as f32) as u32;
+                s.rng = crate::math::Rng(n | 1);
+                self.render.fx.reseed(n);
+            }
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
             // renderer tuning, for the client to pick up (`gfx <name> <value>`; see webgpu/src/sky.rs)
             // (`fx_<name>` settings are the core's own: fire and smoke, `fx.rs`)
@@ -279,7 +344,7 @@ impl App {
                     "police" => Police,
                     "swat" => Swat,
                     "trap" => Trap,
-                    _ => return,
+                    _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
                 };
                 let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
                 // a trap takes a coat (0 piebald, 1 bay, 2 skewbald, 3 grey) and stands square across
@@ -557,7 +622,10 @@ impl App {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 crate::story::command(&mut self.story, s, &args);
             }
-            _ => {}
+            // a name the game does not know, or one of the above without the numbers it needs:
+            // the harness fails the run (it fails any run that logs an error)
+            _ if COMMANDS.contains(&name) => js::error(&format!("harness command without the arguments it needs: \"{line}\"")),
+            _ => js::error(&format!("unknown harness command: \"{line}\"")),
         }
     }
 
@@ -567,14 +635,20 @@ impl App {
     }
 
     fn snapshot(&self) {
+        js::snapshot(&self.snapshot_json());
+    }
+
+    /// The snapshot the harness asserts on, as JSON (harness/README.md, "Snapshot fields").
+    pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}{}}}",
             s.time,
+            self.clock,
             self.fps,
             p.x,
             p.y,
@@ -616,69 +690,13 @@ impl App {
             format!("{}{}{}{}{}", self.story.snapshot(), s.boxing_snapshot(), s.gang_snapshot(), s.prej_snapshot(), s.stealth_snapshot()),
             s.moves_snapshot(),
         );
-        js::snapshot(&o);
+        o
     }
 
+    /// What the page is told every 20th of a second: the HUD, the job panel, the fight panel.
     fn hud(&mut self) {
+        js::hud(&self.hud_json());
         let s = &self.sim;
-        let p = &s.player;
-        let car = s.player_car().map(|i| &s.cars[i]);
-        let w = &WEAPONS[p.weapon];
-        let mut o = String::with_capacity(512);
-        let _ = write!(
-            o,
-            "{}|{}|{}|{}|{}|{:.0}|{:.0}|{}|{:.0}|{:.0}|{}|{}|{:.1}|{:.1}|{:.3}|",
-            s.heat.level,
-            (s.heat.level > 0 && s.heat.unseen > 1.5) as u8,
-            p.cash,
-            // (BOXING HOOK: his fists unless he has drawn a gun)
-            if s.boxing.fists { "Fists" } else { w.name },
-            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
-            p.hp,
-            p.armor,
-            car.is_some() as u8,
-            car.map_or(0.0, |c| c.speed() * 3.6),
-            car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            self.story.swap_hud(s.prompt),
-            s.district,
-            p.x,
-            p.z,
-            p.heading,
-        );
-        for c in &s.cars {
-            if c.gang == 1 && !c.wreck {
-                // GANG HOOK: one of Mallone's motors
-                let _ = write!(o, "g,{:.0},{:.0};", c.x, c.z);
-            } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
-                let _ = write!(o, "c,{:.0},{:.0};", c.x, c.z);
-            } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
-                let _ = write!(o, "v,{:.0},{:.0};", c.x, c.z);
-            }
-        }
-        for h in &s.humans {
-            if h.kind != HKind::Ped && !h.dead && s.heat.level > 0 {
-                let _ = write!(o, "o,{:.0},{:.0};", h.x, h.z);
-            }
-        }
-        if s.heli.active {
-            let _ = write!(o, "h,{:.0},{:.0};", s.heli.x, s.heli.z);
-        }
-        // BOXING HOOK: the fair-fight rings near him
-        for v in crate::fight::venues() {
-            if (v.x - p.x).abs() < 400.0 && (v.z - p.z).abs() < 400.0 {
-                let _ = write!(o, "r,{:.0},{:.0};", v.x, v.z);
-            }
-        }
-        for k in &s.pickups {
-            if k.kind != sim::PickKind::Cash && k.tag == 0 {
-                let _ = write!(o, "p,{:.0},{:.0};", k.x, k.z);
-            }
-        }
-        // the street he is on or beside, for the line under the district
-        let _ = write!(o, "|{}", world::street_at(p.x, p.z).unwrap_or(""));
-        // MOVES: breath for sprinting (shown when it is not full), and whether he is blown
-        let _ = write!(o, "|{:.3}|{}", if p.car.is_some() { 1.0 } else { p.moves.stamina }, p.moves.blown as u8);
-        js::hud(&o);
         // STORY HOOK: the Romanes words the player knows take the place of the English ones
         js::job(&self.story.swap_hud(&s.jobs_json()));
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the fight panel, Mallone's threat and ground,
@@ -686,7 +704,79 @@ impl App {
         let s = &mut self.sim;
         let f = format!("{{{},{}{},\"gazette\":\"{}\",\"stealth\":{}}}", s.fight_json(), s.gang_json(), s.prej_json(), crate::prejudice::HEADLINES[s.prej.headline()], s.stealth_json());
         js::fight(&f);
+    }
 
+    /// The HUD for the page (`hw.hud` in executor-wasm/main.js) as a JSON object with named
+    /// fields; the test `the_page_reads_the_hud_by_names_it_has` keeps the two in step.
+    pub(crate) fn hud_json(&self) -> String {
+        let s = &self.sim;
+        let p = &s.player;
+        let car = s.player_car().map(|i| &s.cars[i]);
+        let w = &WEAPONS[p.weapon];
+        let mut o = String::with_capacity(512);
+        let _ = write!(
+            o,
+            "{{\"level\":{},\"cool\":{},\"cash\":{},\"weapon\":{},\"ammo\":{},\"hp\":{:.0},\"armor\":{:.0},\"in_car\":{},\"kmh\":{:.0},\"car_hp\":{:.0},\"prompt\":{},\"district\":{},\"x\":{:.1},\"z\":{:.1},\"heading\":{:.3},\"blips\":[",
+            s.heat.level,
+            s.heat.level > 0 && s.heat.unseen > 1.5,
+            p.cash,
+            // (BOXING HOOK: his fists unless he has drawn a gun)
+            json_str(if s.boxing.fists { "Fists" } else { w.name }),
+            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
+            p.hp,
+            p.armor,
+            car.is_some(),
+            car.map_or(0.0, |c| c.speed() * 3.6),
+            car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
+            json_str(&self.story.swap_hud(s.prompt)),
+            json_str(&s.district.to_string()),
+            p.x,
+            p.z,
+            p.heading,
+        );
+        // the map's blips: [kind, x, z]
+        let mut blip = |k: &str, x: f32, z: f32| {
+            let _ = write!(o, "{}[\"{k}\",{x:.0},{z:.0}]", if o.ends_with('[') { "" } else { "," });
+        };
+        for c in &s.cars {
+            if c.gang == 1 && !c.wreck {
+                // GANG HOOK: one of Mallone's motors
+                blip("g", c.x, c.z);
+            } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
+                blip("c", c.x, c.z);
+            } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
+                blip("v", c.x, c.z);
+            }
+        }
+        for h in &s.humans {
+            if h.kind != HKind::Ped && !h.dead && s.heat.level > 0 {
+                blip("o", h.x, h.z);
+            }
+        }
+        if s.heli.active {
+            blip("h", s.heli.x, s.heli.z);
+        }
+        // BOXING HOOK: the fair-fight rings near him
+        for v in crate::fight::venues() {
+            if (v.x - p.x).abs() < 400.0 && (v.z - p.z).abs() < 400.0 {
+                blip("r", v.x, v.z);
+            }
+        }
+        for k in &s.pickups {
+            if k.kind != sim::PickKind::Cash && k.tag == 0 {
+                blip("p", k.x, k.z);
+            }
+        }
+        // the street he is on or beside, for the line under the district; MOVES: breath for
+        // sprinting (shown when it is not full), and whether he is blown
+        let _ = write!(
+            o,
+            "],\"street\":{},\"stamina\":{:.3},\"blown\":{}}}",
+            json_str(world::street_at(p.x, p.z).unwrap_or("")),
+            if p.car.is_some() { 1.0 } else { p.moves.stamina },
+            p.moves.blown
+        );
+        o
     }
 
     fn audio(&mut self) {
@@ -731,7 +821,7 @@ impl App {
     pub fn new(sky_dome: bool) -> Self {
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene, sky_dome);
-        let mut sim = Sim::new(20261);
+        let mut sim = Sim::new(SEED);
         let saved = js::load();
         sim.load_progress(&saved);
         sim.extra_load(&saved);
@@ -758,7 +848,8 @@ impl App {
         }
         js::places(&crate::town::map_json());
         js::radio_list(&radio_files());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story, puppets: Default::default() }
+        js::key_table(&js::keys_json());
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default() }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -771,14 +862,25 @@ impl App {
             }
             self.command(&c);
         }
-        let real_dt = real_dt;
+        let wall_dt = real_dt;
+        // fixed-step mode: one frame is one step of game time, however long it really took
+        let real_dt = if self.fixed_step { FIXED_DT } else { real_dt };
         let dt = real_dt * self.time_scale;
+        if js::active() {
+            self.clock += real_dt as f64;
+        }
+        js::clock(self.clock);
         self.frames += 1;
         self.snap_t += real_dt;
+        self.wall_t += wall_dt;
         if self.snap_t >= 0.25 {
-            self.fps = self.frames as f32 / self.snap_t;
+            self.fps = self.frames as f32 / self.wall_t.max(1e-6);
             self.frames = 0;
             self.snap_t = 0.0;
+            self.wall_t = 0.0;
+            self.snapshot();
+        } else if self.fixed_step {
+            // under the harness every frame, so that `until` sees a change the frame it happens
             self.snapshot();
         }
         let keys = self.keys | js::keys();
@@ -807,8 +909,8 @@ impl App {
             // STEALTH: T throws (C, `slip`, is a crouch when his hands are down)
             throw: pressed & js::K_THROW != 0,
         };
-        for i in 0..4 {
-            if pressed & (js::K_1 << i) != 0 {
+        for (i, k) in [js::K_1, js::K_2, js::K_3, js::K_4].into_iter().enumerate() {
+            if pressed & k != 0 {
                 inp.weapon = Some(i);
             }
         }
@@ -962,6 +1064,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use crate::sun::sun_at;
     use super::*;
 
     #[test]
@@ -973,10 +1076,218 @@ mod tests {
         assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
         assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
     }
+
+    /// The snapshot without `fps`, the one field that follows the wall clock.
+    fn without_fps(s: &str) -> String {
+        let a = s.find("\"fps\":").expect("fps in the snapshot");
+        let b = a + s[a..].find(',').unwrap();
+        format!("{}{}", &s[..a], &s[b + 1..])
+    }
+
+    /// Fixed-step mode: the same frames give the same game, whatever the frames really took.
+    #[test]
+    fn fixed_step_runs_the_same_whatever_the_frame_rate() {
+        let run = |dts: &[f32]| {
+            let mut a = App::new(false);
+            a.fixed_step = true;
+            for k in 0..240 {
+                // he walks for two seconds, then sprints
+                a.keys = js::K_W | if k >= 120 { js::K_SHIFT } else { 0 };
+                a.frame(dts[k % dts.len()]);
+            }
+            without_fps(&a.snapshot_json())
+        };
+        let steady = run(&[1.0 / 60.0]);
+        let ragged = run(&[0.004, 0.05, 0.033, 0.1, 0.011]);
+        assert_eq!(steady, ragged);
+        assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
+    }
+
+    const HW_MJS: &str = include_str!("../../harness/hw.mjs");
+    const README: &str = include_str!("../../harness/README.md");
+
+    /// The section of harness/README.md under a line that starts with `head`, to the next `## `.
+    fn readme_section(head: &str) -> &'static str {
+        let a = README.find(&format!("\n{head}")).unwrap_or_else(|| panic!("no \"{head}\" in harness/README.md"));
+        let s = &README[a + 1..];
+        &s[..s.find("\n## ").unwrap_or(s.len())]
+    }
+
+    /// The command list, hw.mjs's `PASS_THROUGH` and the README's table of game commands name
+    /// the same commands, and every one of them has an arm in `App::command`.
+    #[test]
+    fn the_command_list_agrees_with_the_harness_and_its_readme() {
+        use std::collections::BTreeSet;
+        let ours: BTreeSet<&str> = COMMANDS.iter().copied().collect();
+        assert_eq!(ours.len(), COMMANDS.len(), "a command is in COMMANDS twice");
+        let pt = HW_MJS.split("PASS_THROUGH = new Set([").nth(1).expect("PASS_THROUGH in hw.mjs");
+        let pt: BTreeSet<&str> = pt[..pt.find("])").unwrap()].split(',').map(|w| w.trim().trim_matches('\'')).filter(|w| !w.is_empty()).collect();
+        assert_eq!(ours, pt, "COMMANDS (core/src/app.rs) and PASS_THROUGH (harness/hw.mjs) differ");
+        let doc: BTreeSet<&str> = readme_section("Game commands")
+            .lines()
+            .filter_map(|l| l.strip_prefix("| `"))
+            .map(|l| &l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())])
+            .collect();
+        assert_eq!(ours, doc, "COMMANDS (core/src/app.rs) and the game commands in harness/README.md differ");
+        let src = include_str!("app.rs");
+        for c in COMMANDS {
+            let q = format!("\"{c}\"");
+            assert!([" =>", " if ", " |"].iter().any(|t| src.contains(&format!("{q}{t}"))) || src.contains(&format!("| {q}")), "no arm for `{c}` in App::command");
+        }
+    }
+
+    /// The top-level field names of a snapshot.
+    fn snapshot_fields(json: &str) -> Vec<String> {
+        let (mut out, mut depth, mut in_str, mut esc, mut start, mut key) = (vec![], 0, false, false, 0, false);
+        for (i, c) in json.char_indices() {
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if c == '\\' {
+                    esc = true;
+                } else if c == '"' {
+                    in_str = false;
+                    if key {
+                        out.push(json[start..i].to_string());
+                    }
+                }
+                continue;
+            }
+            match c {
+                '"' => {
+                    in_str = true;
+                    start = i + 1;
+                    // a key is a string right after `{` or `,` at the top level
+                    let before = json[..i].trim_end().chars().last();
+                    key = depth == 1 && matches!(before, Some('{') | Some(','));
+                }
+                '{' | '[' => depth += 1,
+                '}' | ']' => depth -= 1,
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// Every field a snapshot carries is in `SNAPSHOT_KEYS`, every one of those turns up in
+    /// some snapshot, and harness/README.md documents each.
+    #[test]
+    fn every_snapshot_field_is_listed_and_documented() {
+        use std::collections::BTreeSet;
+        let listed: BTreeSet<&str> = SNAPSHOT_KEYS.iter().copied().collect();
+        assert_eq!(listed.len(), SNAPSHOT_KEYS.len(), "a field is in SNAPSHOT_KEYS twice");
+        let mut a = App::new(false);
+        a.fixed_step = true;
+        let mut seen = BTreeSet::new();
+        let look = |a: &App, seen: &mut BTreeSet<String>| {
+            for k in snapshot_fields(&a.snapshot_json()) {
+                assert!(listed.contains(k.as_str()), "the snapshot field `{k}` is not in SNAPSHOT_KEYS");
+                seen.insert(k);
+            }
+        };
+        look(&a, &mut seen);
+        // a job on, men squared up to him, held in the warehouse with its guards about
+        for c in ["job start tarmac 2", "box spar brawler 1", "box lock", "stealth captive"] {
+            a.command(c);
+            for _ in 0..30 {
+                a.frame(FIXED_DT);
+            }
+            look(&a, &mut seen);
+        }
+        let never: Vec<&str> = SNAPSHOT_KEYS.iter().copied().filter(|k| !seen.contains(*k)).collect();
+        assert!(never.is_empty(), "in SNAPSHOT_KEYS but in no snapshot: {never:?}");
+        // documented: the README's snapshot section names each (the guards' fields as `g0_*`)
+        let doc: BTreeSet<&str> = readme_section("## Snapshot fields")
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .flat_map(|t| t.split_whitespace())
+            .map(|w| w.trim_end_matches("[3]"))
+            .collect();
+        for k in SNAPSHOT_KEYS {
+            let k0 = match k.as_bytes() {
+                [b'g', b'0'..=b'3', b'_', ..] => format!("g0{}", &k[2..]),
+                _ => k.to_string(),
+            };
+            assert!(doc.contains(k0.as_str()), "the snapshot field `{k}` is not documented in harness/README.md");
+        }
+    }
+
+    /// Every HUD field executor-wasm/main.js reads (`h.<name>` in `hw.hud`) is one the game
+    /// writes, in a car and on foot, and no field is read by position.
+    #[test]
+    fn the_page_reads_the_hud_by_names_it_has() {
+        let js = include_str!("../../executor-wasm/main.js");
+        let body = js.split("  hud: (s) => {").nth(1).expect("hw.hud in main.js");
+        let body = &body[..body.find("\n  },").unwrap()];
+        assert!(!body.contains("f["), "main.js reads the HUD by position");
+        // `h.name`, not `Math.max`
+        let read: std::collections::BTreeSet<&str> = body
+            .match_indices("h.")
+            .filter(|(i, _)| *i == 0 || !body[..*i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+            .map(|(i, _)| &body[i + 2..])
+            .map(|t| &t[..t.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(t.len())])
+            .collect();
+        assert!(read.len() > 10, "found only {read:?}");
+        let mut a = App::new(false);
+        for k in 0..2 {
+            let json = a.hud_json();
+            let fields = snapshot_fields(&json);
+            assert!(json.starts_with('{') && json.ends_with('}'), "{json}");
+            for f in &read {
+                assert!(fields.iter().any(|x| x == f), "main.js reads the HUD's `{f}`, which the game does not write: {json}");
+            }
+            if k == 0 {
+                a.command("mount");
+            }
+        }
+    }
+
+    /// A hash of the snapshot (without `fps`) and of where every vehicle and person is.
+    fn state_hash(a: &App) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut eat = |b: &[u8]| {
+            for x in b {
+                h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+        };
+        eat(without_fps(&a.snapshot_json()).as_bytes());
+        for c in &a.sim.cars {
+            for v in [c.x, c.z, c.h] {
+                eat(&v.to_bits().to_le_bytes());
+            }
+        }
+        for p in &a.sim.humans {
+            for v in [p.x, p.z] {
+                eat(&v.to_bits().to_le_bytes());
+            }
+        }
+        h
+    }
+
+    /// Seeded randomness: 600 frames from the same seed come out the same, traffic, the
+    /// police sent after him and the people about included; another seed does not.
+    #[test]
+    fn the_same_seed_gives_the_same_game() {
+        let run = |seed: u32| {
+            let mut a = App::new(false);
+            a.fixed_step = true;
+            a.command(&format!("seed {seed}"));
+            a.command("heat 2");
+            for k in 0..600 {
+                a.keys = if k < 300 { js::K_W } else { js::K_D | js::K_SHIFT };
+                a.frame(0.02);
+            }
+            state_hash(&a)
+        };
+        let first = run(7);
+        assert_eq!(first, run(7), "the same seed, a different game");
+        assert_ne!(first, run(8), "the seed changes nothing");
+    }
 }
 
 /// The files the car radio plays, as a JSON list: every cue of `story/music.txt`, in its order.
-pub fn radio_files() -> String {
+pub(crate) fn radio_files() -> String {
     let files: Vec<String> = crate::story::data::embedded::MUSIC
         .lines()
         .filter(|l| !l.trim_start().starts_with('#'))

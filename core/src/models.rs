@@ -1,7 +1,8 @@
 //! The skeleton every character shares, and the few things that are still built in code: the
 //! weapons in a hand and the windbreak on the sands. Cars, people and street props are models
 //! built in Blender (`meshgen::car_models`, `person_models`, `prop_models`).
-use crate::meshgen::{pal_uv, v3, Geo, Parts};
+use crate::meshgen::{pal_uv, Geo, Parts};
+use crate::math::v3;
 use nalgebra::{Matrix4, UnitQuaternion, Vector3};
 
 fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {
@@ -16,12 +17,12 @@ fn rx(a: f32) -> Matrix4<f32> {
 pub const HIP_Y: f32 = 0.82;
 /// Each hip joint is this far to its side of the middle.
 pub const HIP_X: f32 = 0.1;
-pub const KNEE: f32 = 0.42;
+pub(crate) const KNEE: f32 = 0.42;
 /// Knee to the underside of the sole.
 pub const FOOT: f32 = 0.40;
-pub const SHOULDER_Y: f32 = 1.385;
-pub const SHOULDER_X: f32 = 0.196;
-pub const ELBOW: f32 = 0.31;
+pub(crate) const SHOULDER_Y: f32 = 1.385;
+pub(crate) const SHOULDER_X: f32 = 0.196;
+pub(crate) const ELBOW: f32 = 0.31;
 /// Elbow to the middle of the palm, where a pistol grip sits.
 pub const HAND: f32 = 0.335;
 

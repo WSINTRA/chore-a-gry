@@ -4,6 +4,7 @@
 use crate::sim::{horse_stride, Sim};
 use crate::world::*;
 use std::f32::consts::PI;
+use crate::math::{Rng, hash, wrap_angle};
 
 /// Where the three men stand at a coursing field, as (metres right of the slip, metres behind
 /// it) looking up the field. The first holds the dog.
@@ -33,7 +34,7 @@ pub struct Horse {
 
 /// Something that runs: the dog or the hare.
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Runner {
+pub(crate) struct Runner {
     pub x: f32,
     pub z: f32,
     pub h: f32,
@@ -74,8 +75,8 @@ pub struct Course {
     pub spot: CourseSpot,
     pub phase: CoursePhase,
     pub t: f32,
-    pub dog: Runner,
-    pub hare: Runner,
+    pub(crate) dog: Runner,
+    pub(crate) hare: Runner,
     /// The hare is in the field (she is out of sight in the hedge otherwise).
     pub hare_out: bool,
     /// The hare's line, in the field's own frame: (metres up the field, metres to the right).
@@ -91,7 +92,7 @@ const HARE_SPEED: f32 = 12.5;
 const DOG_SPEED: f32 = 16.5;
 /// Strides of ground a gallop covers: the dog's double-suspension stride and the hare's bound.
 pub const DOG_STRIDE: f32 = 4.2;
-pub const HARE_STRIDE: f32 = 2.1;
+pub(crate) const HARE_STRIDE: f32 = 2.1;
 
 fn turn_to(h: f32, want: f32, max: f32) -> f32 {
     h + wrap_angle(want - h).clamp(-max, max)
@@ -432,6 +433,7 @@ impl Sim {
 
 #[cfg(test)]
 mod tests {
+    use crate::grid::cell_of;
     use super::*;
     use crate::sim::Input;
 
@@ -452,7 +454,7 @@ mod tests {
         assert!(s.horses.iter().any(|h| h.spot.home));
         assert!(s.horses.iter().filter(|h| (h.x + 40.0).hypot(h.z + 40.0) < 45.0).count() >= 2);
         // (and a cob tethered on one of the town's greens)
-        assert!(crate::roads::net().layout.places.iter().enumerate().any(|(k, p)| p.kind == "green" && crate::world::hash(k as i32, 4, 93) % 2 == 0));
+        assert!(crate::roads::net().layout.places.iter().enumerate().any(|(k, p)| p.kind == "green" && crate::math::hash(k as i32, 4, 93) % 2 == 0));
         // more than one coat about
         let s = at("loose");
         let mut coats: Vec<u8> = s.horses.iter().map(|h| h.spot.coat).collect();

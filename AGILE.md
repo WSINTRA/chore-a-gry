@@ -42,17 +42,31 @@ Features are frozen until the epics marked *checkpoint* are done.
 The sim steps on wall-clock time and the harness times out on wall-clock time, so results depend
 on frame rate.
 
-- [ ] **1.1 Fixed-step mode in the core.**
+- [x] **1.1 Fixed-step mode in the core.** (`App::fixed_step`, `FIXED_DT`, `App::snapshot_json`;
+  test `fixed_step_runs_the_same_whatever_the_frame_rate`. `contracts.py` now reads
+  `snapshot_json`, and `docs.py` no longer counts the analysis scripts' own TODO words.)
   - `App` gets a fixed-step switch. When it is on, `frame()` advances exactly 1/60 s of sim time
     per call, whatever `real_dt` is.
   - Add a unit test: two `App`s with the same seed, stepped for N frames with different `real_dt`
     values, give identical snapshots.
-- [ ] **1.2 Seeded randomness in test mode.**
+- [x] **1.2 Seeded randomness in test mode.** (Found already so: the sim draws everything from
+  one `Sim::rng`, seeded with `app::SEED`, and the effects have their own fixed seed; nothing
+  in the core reads the wall clock but `real_dt`. Added: the `seed <n>` command, which reseeds
+  both, and the test `the_same_seed_gives_the_same_game`, which runs 600 frames twice in one
+  process, where each `HashMap` gets different hash keys.)
   - Every RNG the sim uses (traffic, dispatch, peds, crowd, jobs, gang) comes from one seed that
     the harness sets, e.g. `seed <n>`.
   - Nothing reads wall time inside the sim.
   - Test: the snapshot hash after 600 frames is stable across runs.
-- [ ] **1.3 The page and harness use sim time.**
+- [x] **1.3 The page and harness use sim time.** (Done with a game clock rather than `t`:
+  `t` is the simulation's time, which `speed 0` stops and `speed 0.2` slows, so a `wait` under
+  `speed 0` would never end. The snapshot now carries `clock` (`App::clock`: seconds of frames
+  run, not slowed by `speed`), the page gets it every frame (`hw.clock`) and the harness's timed
+  steps all count it (`hwTest.after`), not just `wait` and `until`: `hold`, `fire`, `tap`,
+  `mouse`, `burst` and the pause after a command too. Under `?auto=test` the game also only
+  starts stepping once it is ready (`hw.active`), so that runs start alike. Known residue: the
+  Fyrox client runs a burst of catch-up updates after its long first frame, so a WebGL run
+  starts a few seconds of clock in; the clock counts them, so it does not matter to timing.)
   - `?auto=test` turns fixed step on in both clients.
   - The snapshot carries the sim time `t`. `wait` and `until` in `hw.mjs` count sim seconds;
     `fps` alone stays wall-clock.
@@ -62,24 +76,54 @@ on frame rate.
     the old behaviour.
   - Done when both pass 20/20 on both clients and `score.py` shows `deterministic stepping: yes`.
   - *End of epic: run the full set.*
+  - Found (20 runs per scenario per client, *before* = main `3c8b251`, *after 1.3* = `9b767fe`):
+
+    | | before | after 1.3 | after 1.4 |
+    |---|---|---|---|
+    | webgl smoke | 20/20 | 14/20 | see the score log |
+    | webgl job-tarmac | 20/20 | 14/20 | |
+    | webgpu smoke | 16/20 | 20/20 | |
+    | webgpu job-tarmac | 20/20 | 17/20 | |
+
+    With the game on a fixed step the runs come out nearly the same each time, so what was left
+    were two places where a scenario sat on a knife edge, not a frame-rate dependence:
+    - `job-tarmac` released the throttle when `until job_dist < 21` saw it, but snapshots came
+      every 0.25 s, so he braked anywhere in about 2.5 m and stopped 5.5 to 9.9 m short of a drive
+      whose radius is 9 m. Now the game sends a snapshot every frame under `?auto=test` and
+      `until` looks every frame, so he stops at the same point each run; and the scenario brakes
+      from 18 m (it stops 6.8 m short, on both clients, every run).
+    - `smoke` raised the heat on Garth Road among the houses, where the police, sent from
+      junctions out of sight, often lost him (13 s unseen at heat 2) before reaching him: a
+      chance of the game, which the old timing happened to win on WebGL and lose on WebGPU. The
+      scenario now stands him on The Green (`tp -40 -44 0`) first, in the open (8/8 WebGL, 4/4
+      WebGPU in a trial).
+    - `score.py` detects the fixed step (`App::fixed_step` from the page and the harness's
+      `after`) and shows `deterministic stepping: yes`.
 
 ## Epic 2: Checked string contracts (report task 2)
 
-- [ ] **2.1 Unknown commands fail loudly.**
+- [x] **2.1 Unknown commands fail loudly.** (`js::error` is `console.error`; an unknown vehicle
+  for `spawn` fails too. README rows for `hp`, `cash`, `weapon`.)
   - An unknown command in `App::command` logs `console.error`, which fails the harness run.
   - Fix the current mismatches that `contracts.py` lists (for example `cash` and `weapon` are
     undocumented).
-- [ ] **2.2 One command list.**
+- [x] **2.2 One command list.** (`app::COMMANDS`; test
+  `the_command_list_agrees_with_the_harness_and_its_readme` also checks each has an arm.)
   - Add a `pub const COMMANDS: &[&str]` in the core, next to the dispatcher.
   - A core test `include_str!`s `harness/hw.mjs` and `harness/README.md` and asserts that
     `PASS_THROUGH`, `COMMANDS` and the README rows are the same set.
-- [ ] **2.3 Snapshot keys are a schema.**
+- [x] **2.3 Snapshot keys are a schema.** (`app::SNAPSHOT_KEYS`; test
+  `every_snapshot_field_is_listed_and_documented` also checks every listed key turns up in some
+  snapshot. `contracts.py` reads the list, which names the guards' `g0_`..`g3_` keys that are
+  made by `format!`: that cleared the last 4 mismatches.)
   - Collect the snapshot keys into one list.
   - A test asserts that every key is documented in the README.
   - In `hw.mjs`, `expect` and `until` fail when a field is `undefined` instead of passing
     vacuously.
   - Fix any scenario this exposes.
-- [ ] **2.4 Bridge check.**
+- [x] **2.4 Bridge check.** (`js::tests::the_page_bridge_agrees_with_main_js`; `score.py` now reports
+  `schema-checked: yes` when the command list, the key list and this test exist. The change is
+  test-only code, so the quick set was left to the end-of-epic run.)
   - A test asserts that every `window.hw` function declared in `js.rs` exists in `main.js`, and
     the reverse.
   - Done when `contracts.py` reports 0 mismatches.
@@ -87,40 +131,84 @@ on frame rate.
 
 ## Epic 3: Leaf utility modules (report task 3; breaks most of the big cycle)
 
-- [ ] **3.1 `core/src/math.rs`.**
+- [x] **3.1 `core/src/math.rs`.** (Bit-identical and merged: `smooth` (render, docks, fx), `smooth01`
+  (sim, roads::ground, and boxing's one-argument `smooth`), `mix` for vectors (boxing). Kept apart:
+  `wrap_angle` (world: whole turns) and `wrap_angle_euclid` (render: `rem_euclid`); `hash`
+  (world), `hash_n` (fx), `hash_xz` (town::dress); `mix` (vectors) and `mix3` (tex's colours).
+  Also `v3`, which goes with `V3`. Shims: `world::{hash, wrap_angle, Rng}`, `meshgen::{v3, V3}`,
+  `render::{rot_x, rot_y, rot_z, smooth}`, `sim::lerp_angle`, `tex::mix`.)
   - Move `rot_x/y/z`, `smooth`, `smooth01`, `lerp_angle`, `wrap_angle`, `mix`, `hash`, `Rng` and
     `V3` into it.
   - Merge the duplicates (`smooth` ×4, `hash` ×3, `mix` ×3, `wrap_angle` ×2, `smooth01` ×2) only
     where they are bit-identical. Where they differ, keep the variants under distinct names.
   - Old paths re-export the new items.
-- [ ] **3.2 `core/src/grid.rs` and `core/src/sun.rs`.**
+- [x] **3.2 `core/src/grid.rs` and `core/src/sun.rs`.**
   - `grid.rs` takes `CELL`, `road_x`, `road_z` and `cell_of`; `sun.rs` takes `DEFAULT_HOUR` and
-    `sun_at`.
-  - Done when `python3 tools/maint/whatif.py` reports a largest cycle of 17 or fewer components
-    for the current tree.
-- [ ] **3.3 Move callers and drop the shims.**
+    `sun_at`. (Shims: `world::{CELL, road_x, road_z, cell_of}`, `app::{DEFAULT_HOUR, sun_at}`.)
+  - ~~Done when `python3 tools/maint/whatif.py` reports a largest cycle of 17 or fewer components
+    for the current tree.~~ *Plan corrected:* while the shims stand the callers still name the old
+    modules, so the cycle only shrinks in 3.3, and the criterion moves there. And 17 is out of
+    reach now: it was measured at `9ed1b4d`, before `docks` and `stealth` joined the cycle. With
+    exactly the items of 3.1 and 3.2 taken out of the graph, the current tree's largest cycle is
+    19 (whatif.py's own list leaves `sun_at` out and gives 22). The target is 19.
+- [x] **3.3 Move callers and drop the shims.** (Callers in the core and in the WebGPU client
+  (`mirror.rs`, `sky.rs`) now name `math`, `grid` and `sun`; tex's colour `mix` is `mix3`
+  everywhere. The largest cycle is 19 of 32; `gfx, meshgen, models, tex` are a cycle of 4 of
+  their own.)
   - Every caller imports from the new modules, and the epic's re-exports are deleted.
+  - Done when the largest component cycle in the report is 19 or fewer (see 3.2).
   - *End of epic: run the full set.*
 
 ## Epic 4: Keyed HUD and one key table (report task 4)
 
-- [ ] **4.1 The HUD becomes a JSON object with named fields.**
+- [x] **4.1 The HUD becomes a JSON object with named fields.**
   - `main.js` reads the HUD by name. No `f[N]` index reads remain.
-- [ ] **4.2 One key table.**
+  - (`App::hud_json`; the map's blips are `[kind, x, z]` arrays. Test
+    `the_page_reads_the_hud_by_names_it_has` checks every `h.<name>` main.js reads is written, on
+    foot and in a car. `contracts.py` reports a keyed HUD.)
+- [x] **4.2 One key table.**
   - `js::KEYS` (name to bit) is exported to the page. The `main.js` key map and `hwTest.bits`
     are built from it.
   - Name bits 512, 1024 and 2048. The Fyrox desktop mapping uses the same constants.
+  - (`K_2`, `K_3`, `K_4`; the page gets the table once from `App::new` through `hw.keyTable`;
+    main.js keeps only which keyboard key is which name (`KEYNAMES`), and the mouse buttons and
+    the `?auto=` drivers use the names too. Test `the_key_table_covers_every_key`.)
   - *End of epic: run the full set.*
 
 ## Epic 5: Shrink the public surface (report task 5) — *checkpoint: stop and report here*
 
-- [ ] **5.1** Delete the unused core re-exports in `game/src/lib.rs:6`.
-- [ ] **5.2** Make the over-exposed items in `story::*` and `jobs` private (list in
-  `tools/maint/out/surface.md`).
-- [ ] **5.3** Do the same for `sim`, `sim::moves`, `fight` and `boxing`.
-- [ ] **5.4** Do the same for `tex`, `town`, `roads` and the rest.
+- [x] **5.1** Delete the unused core re-exports in `game/src/lib.rs:6`. (It keeps a private
+  `use chore_core::{js, tex}`, the two it names; nothing outside the crate used the others.)
+- [x] **5.2** Make the over-exposed items in `story::*` and `jobs` private (list in
+  `tools/maint/out/surface.md`). (39 items made `pub(crate)`, not private: several are named
+  from other files' tests or through `use super::*`, which the list's word search misses. Left
+  `pub`: types that are the types of `pub` fields or results (`Target`, `Offer`, `Cast`, `Scene`'s
+  parts ...), which would only move the warning, the two dead methods `errors_in` and
+  `scene_id`, and all of `story::gen`, which only the story pipeline's (ignored) tests call.)
+- [x] **5.3** Do the same for `sim`, `sim::moves`, `fight` and `boxing`. (41 items. Left `pub`:
+  the types of `pub` fields and results (`Spec`, `Weapon`, `Rocket`, `Heli`, `Cam`, `Venue`,
+  `BoutStage`, `MoveSpec`, `StyleSpec`) and the unused `fight::v3z` and `Sim::watchers`.)
+- [x] **5.4** Do the same for `tex`, `town`, `roads` and the rest. (95 items. Left `pub`: the
+  types of `pub` fields and results (`Runner`, `Stop`, `BusStop`, `Turf`, `Puppet`, `Vertex`,
+  `Influence`, `CarInfo`, `Plan`, `Search`, `SearchStage`, `Deck`, `Aware`, `Guard`, `Dog`,
+  `TexOut`), items nothing calls (`is_live`, `cuboid_rep`, `parse_hwm`, `takes_block`,
+  `cells_outside`, `chaikin`, `bounds`, `park_trees`, `hedge_trees`, `MAX_I`, `LANE`,
+  `terrain`) and `SNAPSHOT_KEYS`, which only tests read. `score.py` and `contracts.py` find the
+  lists whether they are `pub` or `pub(crate)`.)
 - [ ] **5.5** Add `#![warn(unreachable_pub)]`, or a `tools/maint` check that does the same job,
-  and fix what it finds.
+  and fix what it finds. *Split in two (5.5a, 5.5b):* `unreachable_pub` finds nothing here,
+  because every core module is `pub mod`, so everything is reachable.
+  - [x] **5.5a** `tools/maint/pubcheck.py` (in `run_all.sh` and the report): a core item should
+    be `pub` only when a client (the two clients, the executors, `tools/maps`) names it or
+    reaches it as the type of a `pub` field or result. 99 top-level items no client names
+    became `pub(crate)`; the compiler then named the 172 that must stay `pub` (field and result
+    types down to `Sim`, `Scene` and `Director`, which the clients reach through `App`).
+  - [x] **5.5b** The over-exposed types kept `pub` only because a `pub` field or method shows
+    them: lower that field or method too when no client names it. (29 of 42 types, with the 35
+    fields and methods that showed them. Still `pub`, as a client reaches them: `Venue`,
+    `Vertex`, `Influence`, `Plan`, `Search`, `Deck`, `Cam`, `Aware`, `Needed`, `Cue`,
+    `PropDef`, `Opt`, `TexOut`.) Now 40% of top-level items are `pub` and 40 `pub` items are
+    named nowhere outside their file: both targets met (`pubcheck.py`).
   - Done when the pub share of top-level items is 55% or less and there are 40 or fewer pub items
     never used outside their file.
   - *End of epic: run the full set, then stop and report the score log.*
@@ -190,9 +278,51 @@ on frame rate.
 
 ---
 
+## Notes on the run of epics 1 to 5 (2026-11-23)
+
+- **Order.** 1.4 needed 20-run loops of two scenarios on two clients (some hours on the Studio),
+  so 2.1 to 3.3 went on meanwhile and 1.4's commit landed after 3.3. Nothing in epics 2 and 3
+  touches what 1.4 measured.
+- **The Studio went off the network at about 11:05** (ssh refused on 2323 and 22, ping still
+  answered) and was still off at 12:40, when this run stopped. From then on the core tests ran
+  on this machine (`cargo test -p chore_core --release`, the command `remote.sh test` runs, 141
+  pass) and the Fyrox client was checked here (`cargo check -p heatwave`). **Not yet done, for
+  when the Studio is back:**
+  - the WebGPU build of 4.1 to 5.5b (the last WebGPU build that passed is 3.3's; epic 5 only
+    lowers items no client names, and 4.x touches the page and `js.rs`);
+  - the quick sets of 4.1 (keyed HUD) and 4.2 (key table), which change `main.js`;
+  - 1.4's confirming 20-run loops (`smoke` and `job-tarmac`, both clients) at 1.4's tree: the
+    loop was running in slot `maint-after2` when the Studio went off;
+  - the full sets at the end of epics 1 to 5 (none ran: epics 1 to 3 were waiting on 1.4's
+    loops). One run of the full set at the epic 5 checkpoint covers them, and a run of every
+    scenario on WebGPU for 2.3 (`expect`/`until` now fail on a missing field).
+  Scripts: `harness/remote.sh` as usual; the loops used `flake.sh <slot> <tag> 20` and the tally
+  `tally.sh <tag>` in `~/eggbox/cag-work/` on the Studio.
+
 ## Score log
+
+"(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
 
 | Date | Commit | Chunk | Overall | Largest cycle | Sim outside writes | Pub fields | Contract mismatches |
 |---|---|---|---|---|---|---|---|
 | 2026-11-22 | 9ed1b4d | report | 4.4 | 26/27 | 649 | 69% | 2 |
 | 2026-11-23 | 0c58e5e | baseline after docks | 4.2 | 28/29 | 781 | 70% | 6 |
+| 2026-11-23 | (this) | 1.1 fixed step | 4.2 | 28/29 | 781 | 70% | 6 |
+| 2026-11-23 | (this) | 1.2 seed | 4.1 | 28/29 | 782 | 70% | 6 |
+| 2026-11-23 | (this) | 1.3 game clock | 4.1 | 28/29 | 782 | 70% | 6 |
+| 2026-11-23 | (this) | 2.1 unknown commands | 4.2 | 28/29 | 782 | 70% | 4 |
+| 2026-11-23 | (this) | 2.2 command list | 4.2 | 28/29 | 782 | 70% | 4 |
+| 2026-11-23 | (this) | 2.3 snapshot keys | 4.2 | 28/29 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 2.4 bridge check | 4.4 | 28/29 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.1 math.rs | 4.4 | 28/29 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.2 grid.rs, sun.rs | 4.5 | 28/30 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.3 callers moved, shims gone | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 1.4 flake burn-down (landed after 3.3, see Notes) | 4.8 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 4.1 keyed HUD | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 4.2 one key table | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.1 game re-exports | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.2 story, jobs surface | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.3 sim, moves, fight, boxing surface | 4.8 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.4 the rest of the surface | 4.8 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.5a pubcheck, client-unnamed items pub(crate) | 4.9 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.5b fields that only showed internal types | 4.9 | 19/32 | 782 | 68% | 0 |

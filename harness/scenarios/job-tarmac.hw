@@ -14,7 +14,8 @@ shot load-aboard
 key w down
 until job_dist < 120 30
 shot on-the-way
-until job_dist < 21 30
+# (braking from 18 m stops him 2 to 7 m short of the drive, inside its 9 m)
+until job_dist < 18 30
 key w up
 hold space 2.5
 state stopped

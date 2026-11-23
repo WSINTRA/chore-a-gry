@@ -82,7 +82,8 @@ def main():
         rows.append((d, paths, ok_p, syms, ok_s, ', '.join(bad[:12])))
         bad_all += [(d, b) for b in bad]
     # markers
-    code = tracked(r'\.(rs|mjs|js|py|wesl)$')
+    # (the analysis scripts themselves name the markers they count)
+    code = [f for f in tracked(r'\.(rs|mjs|js|py|wesl)$') if not f.startswith('tools/maint/')]
     todo = Counter()
     allow = Counter()
     loc = 0

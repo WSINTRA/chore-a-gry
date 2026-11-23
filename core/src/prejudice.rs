@@ -15,15 +15,17 @@
 //! it as injustice and not as bad luck; no slur is ever used in those words. The Gazette's
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
-use crate::sim::{lerp_angle, Ai, Driver, Fx, HKind, Sim};
+use crate::sim::{Ai, Driver, Fx, HKind, Sim};
+use crate::math::lerp_angle;
 use crate::world::*;
 use std::fmt::Write as _;
+use crate::grid::cell_of;
 
 /// How much more the same act counts for him.
-pub const BIAS: f32 = 1.5;
+pub(crate) const BIAS: f32 = 1.5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SearchStage {
+pub(crate) enum SearchStage {
     /// The constable is walking over.
     Approach,
     /// Hands on him.
@@ -33,7 +35,7 @@ pub enum SearchStage {
 }
 
 pub struct Search {
-    pub stage: SearchStage,
+    pub(crate) stage: SearchStage,
     pub t: f32,
     pub cop: u32,
     /// The panda car that pulled up, and its driver's instructions while it waits.
@@ -148,12 +150,12 @@ impl Sim {
 
     /// His standing at a shop: where it began, what honest work and the estate's regard have
     /// added, what hurting people has taken away.
-    pub fn shop_standing(&self, k: usize) -> i32 {
+    pub(crate) fn shop_standing(&self, k: usize) -> i32 {
         shops()[k].base + (self.jobs.done as i32 / 2).min(3) + self.prej.estate.clamp(-3, 3) + (self.prej.fair_wins as i32).min(1) - self.prej.mayhem as i32 * 2
     }
 
     /// "refuse", "watch" or "serve".
-    pub fn shop_mode(&self, k: usize) -> &'static str {
+    pub(crate) fn shop_mode(&self, k: usize) -> &'static str {
         match self.shop_standing(k) {
             s if s < 0 => "refuse",
             s if s < 3 => "watch",
@@ -181,7 +183,7 @@ impl Sim {
 
     /// Begins a stop-and-search: the constable gets out of a panda car that has pulled up
     /// (`car`), or is simply there (the harness).
-    pub fn search_begin(&mut self, car: Option<usize>) {
+    pub(crate) fn search_begin(&mut self, car: Option<usize>) {
         let (px, pz) = (self.player.x, self.player.z);
         let (x, z, held) = match car {
             Some(i) => {

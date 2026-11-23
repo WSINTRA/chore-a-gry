@@ -7,6 +7,9 @@ mod imp {
 
     #[wasm_bindgen]
     extern "C" {
+        /// `console.error`: the harness fails a run that logs one (an unknown harness command).
+        #[wasm_bindgen(js_namespace = console, js_name = error)]
+        pub fn error(s: &str);
         #[wasm_bindgen(js_namespace = hw)]
         pub fn keys() -> u32;
         #[wasm_bindgen(js_namespace = hw)]
@@ -85,11 +88,23 @@ mod imp {
         /// a pub (0..1).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn radio(motor: f32, near: f32);
+        /// Fixed-step mode (`?auto=test`): every frame is 1/60 s of game time (`App::fixed_step`).
+        #[wasm_bindgen(js_namespace = hw, js_name = fixedStep)]
+        pub fn fixed_step() -> bool;
+        /// Every frame: the game clock (`App::clock`), which the harness's `wait` and `until` count.
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn clock(t: f64);
+        /// The key table (`KEYS` as JSON, name to bit), once at start-up.
+        #[wasm_bindgen(js_namespace = hw, js_name = keyTable)]
+        pub fn key_table(json: &str);
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 mod imp {
+    pub fn error(s: &str) {
+        eprintln!("{s}");
+    }
     pub fn keys() -> u32 {
         0
     }
@@ -139,6 +154,11 @@ mod imp {
     pub fn fight(_s: &str) {}
     pub fn radio_list(_json: &str) {}
     pub fn radio(_motor: f32, _near: f32) {}
+    pub fn fixed_step() -> bool {
+        false
+    }
+    pub fn clock(_t: f64) {}
+    pub fn key_table(_json: &str) {}
 }
 
 pub use imp::*;
@@ -152,6 +172,9 @@ pub const K_SPACE: u32 = 32;
 pub const K_FIRE: u32 = 64;
 pub const K_USE: u32 = 128;
 pub const K_1: u32 = 256;
+pub const K_2: u32 = 512;
+pub const K_3: u32 = 1024;
+pub const K_4: u32 = 2048;
 pub const K_CANCEL: u32 = 4096;
 /// MOVES: Z rolls (the way he is steering: A left, D right, else forward). `K_ROLL_L` and
 /// `K_ROLL_R` are a roll left or right outright (the harness; in play a double tap of A or D).
@@ -166,3 +189,85 @@ pub const K_SHOVE: u32 = 2097152;
 pub const K_HOLSTER: u32 = 4194304;
 /// STEALTH: T throws a bolt where he looks (`stealth.rs`); C crouches when his hands are down.
 pub const K_THROW: u32 = 8388608;
+
+/// Every key bit the game reads, by the name the harness gives it (`key`, `hold`, `tap`). The
+/// page builds its keyboard map and `hwTest.bits` from this table (`hw.keyTable`); the Fyrox
+/// desktop client maps its keys to the same constants.
+pub(crate) const KEYS: &[(&str, u32)] = &[
+    ("w", K_W), ("s", K_S), ("a", K_A), ("d", K_D), ("shift", K_SHIFT), ("space", K_SPACE), ("fire", K_FIRE), ("f", K_USE),
+    ("1", K_1), ("2", K_2), ("3", K_3), ("4", K_4), ("x", K_CANCEL), ("z", K_ROLL_F), ("rollleft", K_ROLL_L), ("rollright", K_ROLL_R),
+    ("alt", K_ALT), ("q", K_LOCK), ("c", K_SLIP), ("v", K_SHOVE), ("g", K_HOLSTER), ("t", K_THROW),
+];
+
+/// `KEYS` as a JSON object, name to bit.
+pub fn keys_json() -> String {
+    let v: Vec<String> = KEYS.iter().map(|(n, b)| format!("\"{n}\":{b}")).collect();
+    format!("{{{}}}", v.join(","))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    /// The names Rust imports from `window.hw` (the `js_name` where one is given).
+    fn imported() -> BTreeSet<String> {
+        let src = include_str!("js.rs");
+        let block = &src[src.find("extern \"C\"").unwrap()..src.find("#[cfg(not(target_arch").unwrap()];
+        let mut out = BTreeSet::new();
+        let mut js_name: Option<Option<String>> = None;
+        for l in block.lines().map(str::trim) {
+            if let Some(attr) = l.strip_prefix("#[wasm_bindgen(") {
+                js_name = attr.contains("js_namespace = hw").then(|| attr.split("js_name = ").nth(1).map(|n| n.trim_end_matches(")]").to_string()));
+            } else if let (Some(f), Some(name)) = (l.strip_prefix("pub fn "), js_name.take()) {
+                out.insert(name.unwrap_or_else(|| f[..f.find('(').unwrap()].to_string()));
+            }
+        }
+        out
+    }
+
+    /// The functions main.js puts on `window.hw`: the keys of its object literal.
+    fn defined() -> BTreeSet<String> {
+        let src = include_str!("../../executor-wasm/main.js");
+        let head = "window.hw = {";
+        let body = &src[src.find(head).expect("window.hw in main.js") + head.len()..];
+        let mut depth = 1;
+        let end = body.char_indices().find(|&(_, c)| {
+            depth += (c == '{') as i32 - (c == '}') as i32;
+            depth == 0
+        });
+        let name = |l: &str| l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())].to_string();
+        let mut out: BTreeSet<String> = body[..end.unwrap().0].lines().filter_map(|l| l.strip_prefix("  ")).filter(|l| l.starts_with(|c: char| c.is_ascii_alphabetic())).map(name).collect();
+        // and those set one at a time: `window.hw.loading = ...`
+        out.extend(src.lines().filter_map(|l| l.strip_prefix("window.hw.")).filter(|l| l.contains(" = ")).map(name));
+        out
+    }
+
+    /// The key table covers every `K_` constant once, and every key the page maps (`KEYNAMES`
+    /// in main.js) is named in it.
+    #[test]
+    fn the_key_table_covers_every_key() {
+        let src = include_str!("js.rs");
+        let consts: BTreeSet<&str> = src.lines().filter_map(|l| l.strip_prefix("pub const K_")).map(|l| &l[..l.find(':').unwrap()]).collect();
+        assert_eq!(consts.len(), super::KEYS.len(), "{} K_ constants, {} rows in KEYS", consts.len(), super::KEYS.len());
+        let bits: BTreeSet<u32> = super::KEYS.iter().map(|k| k.1).collect();
+        assert_eq!(bits.len(), super::KEYS.len(), "a bit is in KEYS twice");
+        let js = include_str!("../../executor-wasm/main.js");
+        let map = js.split("const KEYNAMES = {").nth(1).expect("KEYNAMES in main.js");
+        let map: String = map[..map.find("\n}").unwrap()].lines().filter(|l| !l.trim_start().starts_with("//")).collect();
+        for name in map.split('\'').skip(1).step_by(2) {
+            assert!(super::KEYS.iter().any(|k| k.0 == name), "main.js maps a key to `{name}`, which is not in js::KEYS");
+        }
+    }
+
+    /// Every function js.rs imports from `window.hw` is defined in executor-wasm/main.js, and
+    /// main.js defines nothing there that the game does not call.
+    #[test]
+    fn the_page_bridge_agrees_with_main_js() {
+        let (rust, page) = (imported(), defined());
+        assert!(rust.len() > 20, "found only {rust:?} in js.rs");
+        let missing: Vec<_> = rust.difference(&page).collect();
+        let extra: Vec<_> = page.difference(&rust).collect();
+        assert!(missing.is_empty(), "js.rs imports from window.hw what main.js does not define: {missing:?}");
+        assert!(extra.is_empty(), "main.js defines on window.hw what js.rs does not import: {extra:?}");
+    }
+}

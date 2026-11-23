@@ -14,9 +14,11 @@ use crate::sim::{Ai, CarKind, Driver, Fx, HKind, Sim, CAR_COLORS};
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
+use crate::grid::cell_of;
+use crate::math::{hash, wrap_angle};
 
 /// A piece of the town that is Mallone's.
-pub struct Turf {
+pub(crate) struct Turf {
     pub key: &'static str,
     pub name: &'static str,
     /// The lieutenant who runs it, how he fights and what he looks like.
@@ -59,7 +61,7 @@ const DEFS: [(&str, &str, &str, Style, u32, &[&str]); 4] = [
 ];
 
 /// Mallone's ground, from the road network's districts and areas of those names.
-pub fn turfs() -> &'static Vec<Turf> {
+pub(crate) fn turfs() -> &'static Vec<Turf> {
     static T: std::sync::OnceLock<Vec<Turf>> = std::sync::OnceLock::new();
     T.get_or_init(|| {
         let n = crate::roads::net();
@@ -420,7 +422,7 @@ impl Sim {
                 seen = true;
                 self.gang.unseen = 0.0;
                 let h = &mut self.humans[hi];
-                h.heading = crate::sim::lerp_angle(h.heading, (px - hx).atan2(pz - hz), (3.0 * dt).min(1.0));
+                h.heading = crate::math::lerp_angle(h.heading, (px - hx).atan2(pz - hz), (3.0 * dt).min(1.0));
                 if l.call > 2.6 {
                     l.call = 0.0;
                     l.cd = 40.0;

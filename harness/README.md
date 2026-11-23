@@ -124,9 +124,19 @@ windows in the `chore-a-gry` tmux session on that machine.
 One step per line (or separated by `;` with `do`). `#` starts a comment; the first line of a
 scenario file is its description.
 
+**Game time.** The harness opens the page with `?auto=test`, which puts the game in fixed-step
+mode (`App::fixed_step`): every frame is exactly 1/60 s of game time however long it really
+took, the game starts when it is ready (not while it loads), and every run opens on the same
+random seed (`seed`). Every timed step counts the game's clock, not the wall clock: `wait`,
+`hold`, `fire`, `tap`, `click`, `mouse`, `burst`'s gap, the pause after a game command and the
+timeout of `until`. The clock is the snapshot's `clock` field (`App::clock`): seconds of frames
+run, which `speed` does not slow, so under `speed 0.2` allow five times as long as before. On a
+slow frame rate a run takes longer in real time and does the same. Only `fps` (and the page's
+own `radio` and `map` steps) follow the wall clock. Playing by hand stays on real time.
+
 | Step | Meaning |
 | --- | --- |
-| `wait <s>` | wait in real seconds |
+| `wait <s>` | wait `s` seconds of the game clock (see "Game time" below) |
 | `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`); for the fists `alt` (the right mouse button: the rear hand), `q` (square up / stand down), `c` or, squared up, `z` / a double tap of A or D (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away); for stealth `t` (throw a bolt where the camera looks) and `c`, which crouches (C again, Shift or Space stands him up) whenever his hands are down. The fight's keys belong to the fight only while his hands are up (squared up, a punch just thrown, or somebody coming for him): then Space is the guard (no jump), Q squares up, C slips and V shoves; otherwise Shift, Space, Q, C and V are free for moving about. The mouse buttons punch whenever no gun is drawn |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
@@ -141,10 +151,12 @@ scenario file is its description.
 | `shot <label> [x y w h]` | screenshot, optionally clipped to a rectangle in pixels |
 | `burst <label> <count> <gap s> [x y w h]` | a series of shots, for looking at motion |
 | `state [label]` | record the snapshot in the report and print it |
-| `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains) |
-| `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s) |
+| `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains). A field the snapshot does not carry fails, whatever the op (`app::SNAPSHOT_KEYS` lists them all; some, like the `job_*` fields, are only there at times) |
+| `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
 
-Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`):
+Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`). A
+command the game does not know, or one without the numbers it needs, logs an error and so fails
+the run:
 
 | Command | Meaning |
 | --- | --- |
@@ -158,6 +170,7 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `street <name>` | stand on the pavement half way along the longest stretch of a named road, looking along it (`street high street`, `street keld road`) |
 | `placecam <deg> <dist> <cam height> <target height> <name>` | stand in front of a named place and fix the camera on it: `deg` round from straight out of its front (anticlockwise on the map), `dist` from its middle, the heights above the ground. `photo off` to stop |
 | `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
+| `seed <n>` | every random choice from here on (traffic, dispatch, people, crowds, fights, the gang, the animals, the effects) comes from seed `n`. Every run opens on the same seed (`app::SEED`), so this is only for trying other draws |
 | `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). On both clients it decides who is about at the places (`core/src/crowd.rs`: morning 5-11, day 11-17, evening 17-22, night); on the WebGPU client the sun, sky, mist, exposure, lit windows and street lamps follow it too; sunset is about 20.5 |
 | `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac); weather: `wet` (0 dry .. 1 just rained on: darker, glossier ground with puddles; default 0.3), `puddles`, `rain` (0-1: streaks in the air, rings on the puddles), `ssr` (0 = wet ground and paint mirror the sky only), `ssr_steps`, `ssr_thick`, `ssr_reach`; air: `mist` (haze per km), `mist_h`, `mist_dawn`, `fog` (morning fog on the low ground, per km), `fog_h`; after dark: `lights` (0 = lamps glow but light nothing), `light_n` (multiple of the light budget), `lamp_lm`, `spill_lm`, `head_lm`, `tail_lm`, `blue_lm`, `head_shadow`, `contact`, `moon`, `ambient_night`, `stars` (0 = no stars or moon's disc); day colour: `fill_grey` (the flat fill's colour, 0 sky blue .. 1 grey), `wb` and `wb_g` (white balance by day, warmer and greener: what keeps paving in shade grey), `shade_sat` (colour kept in the darker parts by day); vegetation: `wind` (0 still, 1 a breeze), `leaf_glow`, `grass` (0 = no tufts); fire and smoke (`webgpu/src/fire.rs`, `FireTune`): `flame` / `flame_night` (brightness of flames, embers, sparks by day / after dark, screen units: 3 / 1.4), `ember` (embers, multiple of `flame`), `smoke_lit` (sun and sky on smoke, 1 = physical), `smoke_glow` (fire light on the smoke above it), `smoke_alpha`, `soft` (metres over which smoke and flames fade into what they meet), `heat` (shimmer over flames, 0 = off; high quality only), `fire_lm` (a car fire's light, Bevy lumens), `fire_shadow` (1 = the nearest fire casts shadows). On both clients, the effects themselves (`core/src/fx.rs`, `Tune`): `fx_smoke` (puffs a fire gives off, multiple), `fx_smoke_life`, `fx_smoke_size`, `fx_flame` (flame size), `fx_embers`, `fx_wind` (m/s aloft: how far the column leans), `fx_lod` (metres: beyond, fewer larger puffs), `fx_max` (sprites at most), `fx_light` (fire light power) | |
 | `lineup` | park one of every vehicle and a row of characters (the ten townspeople, two bobbies, an armed officer) beside the player |
@@ -183,7 +196,9 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `goto wall [height] [back]` | stand `back` m (3.4) out from the face of the nearest wall (within 150 m) about `height` m high (0.95: a garden wall; 1.35 a hedge), square to it with open ground between, the follow camera behind him so that W walks at it (scenario `moves`; walls move when the town is re-laid, so find them this way) |
 | `goto open [r]` | the nearest flat open ground with nothing solid and no vehicle within `r` m (8) |
 | `rush <dist> <speed>` | a driverless hatchback `dist` m in front of the player coming straight at him at `speed` m/s, a touch of throttle on (for dodging it; scenario `moves`) |
-| `hp <n>`, `cash <n>`, `weapon <0-3>` | set player values |
+| `hp <n>` | set the player's health |
+| `cash <n>` | set the player's cash |
+| `weapon <0-3>` | give the player a gun (0 pistol, 1 SMG, 2 shotgun, 3 launcher: `sim::WEAPONS`) and draw it |
 | `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
 | `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
 | `job cancel` | drop the current job |
@@ -211,8 +226,10 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 
 ## Snapshot fields
 
-`t fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
-humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`nodes` =
+`t clock fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
+humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`t` =
+the simulation's time, slowed by `speed`; `clock` = the game clock the timed steps count; `fps`
+= frames per real second; `nodes` =
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
 landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
 

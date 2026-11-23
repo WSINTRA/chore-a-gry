@@ -7,7 +7,8 @@
 //!
 //! Fists never kill: a punch adds to a man's `daze` and never touches his health. A man whose
 //! daze reaches 1 goes down (the ragdoll), stays down a while, and gets up later.
-use crate::meshgen::{v3, V3};
+use crate::math::{mix, smooth01};
+use crate::math::{V3, v3};
 use std::f32::consts::PI;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -24,7 +25,7 @@ pub enum Move {
     Shove,
 }
 
-pub struct MoveSpec {
+pub(crate) struct MoveSpec {
     pub name: &'static str,
     /// Seconds from starting it to the moment it lands, and until the hand is back.
     pub hit: f32,
@@ -42,7 +43,7 @@ pub struct MoveSpec {
 }
 
 impl Move {
-    pub fn spec(self) -> MoveSpec {
+    pub(crate) fn spec(self) -> MoveSpec {
         match self {
             Move::Jab => MoveSpec { name: "jab", hit: 0.15, total: 0.38, reach: 1.32, daze: 0.07, stamina: 0.045, guard: 0.12, high: true },
             Move::Cross => MoveSpec { name: "cross", hit: 0.24, total: 0.60, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
@@ -70,7 +71,7 @@ pub enum Style {
     Ladjo,
 }
 
-pub struct StyleSpec {
+pub(crate) struct StyleSpec {
     pub name: &'static str,
     /// Walking speed in his stance, m/s.
     pub speed: f32,
@@ -95,7 +96,7 @@ pub struct StyleSpec {
 }
 
 impl Style {
-    pub fn spec(self) -> StyleSpec {
+    pub(crate) fn spec(self) -> StyleSpec {
         match self {
             Style::Brawler => StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: 8 },
             Style::Boxer => StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: 3 },
@@ -118,14 +119,14 @@ impl Style {
 }
 
 /// How long a slip or a duck lasts, and the part of it in which a punch misses.
-pub const SLIP: f32 = 0.44;
-pub const SLIP_SAFE: (f32, f32) = (0.04, 0.36);
+pub(crate) const SLIP: f32 = 0.44;
+pub(crate) const SLIP_SAFE: (f32, f32) = (0.04, 0.36);
 /// How long a hit shows in the body.
 pub const REACT: f32 = 0.42;
 /// How long getting up off the floor shows.
 pub const RISE: f32 = 0.9;
 /// Below this a man is tired: his punches are slower and softer, his hands drop.
-pub const TIRED: f32 = 0.22;
+pub(crate) const TIRED: f32 = 0.22;
 
 /// A man's fighting state. The player has one always (`fight::Boxing::me`); anybody else gets
 /// one when he squares up or is hit (`sim::Human::fight`).
@@ -383,15 +384,6 @@ pub struct BoxPose {
     pub head: (f32, f32),
 }
 
-fn smooth(x: f32) -> f32 {
-    let t = x.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-fn mix(a: V3, b: V3, t: f32) -> V3 {
-    a + (b - a) * t
-}
-
 /// The pose of a fighter, or None when his hands are down and nothing is happening to him.
 /// `t` is a clock for the small movements of a man on his toes.
 pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
@@ -420,7 +412,7 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
     if let Some(mv) = f.mv {
         let sp = mv.spec();
         // a short draw back, the hand goes out fast, and comes back slower
-        let ext = if f.mv_t < sp.hit { smooth((f.mv_t / sp.hit - 0.2) / 0.8) } else { 1.0 - smooth((f.mv_t - sp.hit) / (sp.total - sp.hit)) };
+        let ext = if f.mv_t < sp.hit { smooth01((f.mv_t / sp.hit - 0.2) / 0.8) } else { 1.0 - smooth01((f.mv_t - sp.hit) / (sp.total - sp.hit)) };
         let pre = if f.mv_t < sp.hit { (f.mv_t / sp.hit * PI).sin() * (1.0 - ext) } else { 0.0 };
         match mv {
             Move::Jab => {
@@ -438,7 +430,7 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
                 // out to the side with the elbow up, then round and through
                 let wind = v3(0.44, 1.42, 0.30);
                 let end = v3(-0.12, 1.46, 0.62);
-                l = if ext < 0.5 { mix(l, wind, smooth(ext * 2.0).max(pre)) } else { mix(wind, end, smooth(ext * 2.0 - 1.0)) };
+                l = if ext < 0.5 { mix(l, wind, smooth01(ext * 2.0).max(pre)) } else { mix(wind, end, smooth01(ext * 2.0 - 1.0)) };
                 twist += 0.22 * pre - 0.55 * ext;
                 lean += 0.05 * ext;
                 side -= 0.08 * ext;
@@ -480,12 +472,12 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
     }
     if f.broken > 0.0 {
         // the guard knocked apart
-        let k = smooth(f.broken / 0.5);
+        let k = smooth01(f.broken / 0.5);
         l = mix(l, v3(0.44, 1.2, 0.2), k);
         r = mix(r, v3(-0.44, 1.16, 0.18), k);
     }
     if f.stagger > 0.0 {
-        let k = smooth(f.stagger / 0.4);
+        let k = smooth01(f.stagger / 0.4);
         lean += 0.1 * (t * 9.0).sin() * k - 0.05 * k;
         side += 0.13 * (t * 6.3).sin() * k;
         crouch += 0.06 * k;
@@ -514,7 +506,7 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
     let mut stance = s;
     if f.rise > 0.0 {
         // off the floor: up from a crouch, hands to the knees first
-        let k = smooth(f.rise / RISE);
+        let k = smooth01(f.rise / RISE);
         crouch += 0.42 * k;
         lean += 0.62 * k;
         l = mix(l, v3(0.18, 0.78, 0.3), k);
@@ -524,7 +516,7 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
         head.1 -= 0.3 * k;
     }
     let live = s.max(if f.react > 0.0 || f.stagger > 0.0 { 0.55 } else { 0.0 });
-    let k = live.max(smooth(f.rise / RISE));
+    let k = live.max(smooth01(f.rise / RISE));
     w = [w[0] * k, w[1] * k];
     Some(BoxPose { hands: [l, r], w, lean: lean * k, twist: twist * k, side: side * k, crouch: crouch * k, stance, head: (head.0 * k, head.1 * k) })
 }

@@ -5,7 +5,7 @@ use super::*;
 use crate::docks;
 
 #[derive(Default)]
-pub struct StealthGfx {
+pub(crate) struct StealthGfx {
     door: Option<H>,
     gate: Option<H>,
     dogs: Vec<Rig>,

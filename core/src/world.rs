@@ -8,41 +8,32 @@
 //! its coordinates, and the two are blended over the plan's outer blocks. Either way a cell is
 //! generated the first time something gets near it and is the same every time.
 use crate::meshgen::Parts;
+use crate::grid::{cell_of, road_x, road_z, CELL};
+use crate::math::hash;
 use crate::plan::{self, plan};
 use nalgebra::Vector3;
 use std::collections::HashMap;
-use std::f32::consts::{PI, TAU};
 
-pub const CELL: f32 = 80.0;
 /// Index of the last north-south road (the beachfront drive).
 pub const MAX_I: i32 = 5;
-pub const BEACH0: f32 = 196.0;
-pub const SHORE: f32 = 262.0;
-pub const MAX_X: f32 = 288.0;
+pub(crate) const BEACH0: f32 = 196.0;
+pub(crate) const SHORE: f32 = 262.0;
+pub(crate) const MAX_X: f32 = 288.0;
 pub const LANE: f32 = 4.0;
-pub const LOAD_R: i32 = 4;
+pub(crate) const LOAD_R: i32 = 4;
 /// Height of the pavement above the carriageway.
 pub const PAVE_Y: f32 = 0.1;
 
-pub fn road_x(i: i32) -> f32 {
-    -240.0 + CELL * i as f32
-}
-pub fn road_z(j: i32) -> f32 {
-    -240.0 + CELL * j as f32
-}
 /// Where a junction is: a crossing of the lattice, or, on the road graph, node `i` of it.
 pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
     let n = crate::roads::net();
     let nd = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
     (nd.x, nd.z)
 }
-pub fn cell_of(x: f32, z: f32) -> (i32, i32) {
-    (((x + 240.0) / CELL).floor() as i32, ((z + 240.0) / CELL).floor() as i32)
-}
-pub fn nearest_node(x: f32, z: f32) -> (i32, i32) {
+pub(crate) fn nearest_node(x: f32, z: f32) -> (i32, i32) {
     (crate::roads::net().nearest_junction(x, z) as i32, 0)
 }
-pub fn block_center(bi: i32, bj: i32) -> (f32, f32) {
+pub(crate) fn block_center(bi: i32, bj: i32) -> (f32, f32) {
     (-200.0 + CELL * bi as f32, -200.0 + CELL * bj as f32)
 }
 fn lattice(x: i32, z: i32, s: u32) -> f32 {
@@ -94,7 +85,7 @@ fn terrain_proc(x: f32, z: f32) -> f32 {
     coast * (roll * (0.45 + 1.1 * r) + hills * calm + 6.0)
 }
 /// Distance from the plan's edge over which the procedural hills reach their full height, metres.
-pub const CALM: f32 = 1600.0;
+pub(crate) const CALM: f32 = 1600.0;
 
 /// The plan's height: the surface through `height.txt`, a little small-scale roll so that it is
 /// not glass-smooth (more on the moor), and level ground at the front.
@@ -168,7 +159,7 @@ pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
 }
 
 /// Unit normal of the ground (for tilting vehicles).
-pub fn ground_normal(x: f32, z: f32) -> Vector3<f32> {
+pub(crate) fn ground_normal(x: f32, z: f32) -> Vector3<f32> {
     let e = 1.5;
     let dx = (ground_y(x + e, z) - ground_y(x - e, z)) / (2.0 * e);
     let dz = (ground_y(x, z + e) - ground_y(x, z - e)) / (2.0 * e);
@@ -191,12 +182,12 @@ pub fn pier_z() -> Option<f32> {
     static Z: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *Z.get_or_init(|| crate::roads::net().layout.places.iter().find(|p| p.kind == "pier").map(|p| p.z))
 }
-pub const PIER_END: f32 = 300.0;
+pub(crate) const PIER_END: f32 = 300.0;
 /// Where the deck widens for the pavilion.
 pub const PIER_HEAD: f32 = 262.0;
-pub const PIER_HALF: f32 = 3.6;
-pub const PIER_HEAD_HALF: f32 = 9.0;
-pub const PIER_Y: f32 = 1.7;
+pub(crate) const PIER_HALF: f32 = 3.6;
+pub(crate) const PIER_HEAD_HALF: f32 = 9.0;
+pub(crate) const PIER_Y: f32 = 1.7;
 
 /// Height of the walkable surface: pavements, verges and the promenade sit a kerb above the
 /// road, and the pier's deck above the sands.
@@ -223,51 +214,8 @@ pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
     n.nearest_where(x, z, 26.0, |_, e| e.name != 0).map(|h| n.name(h.edge))
 }
 
-pub fn wrap_angle(mut a: f32) -> f32 {
-    while a > PI {
-        a -= TAU;
-    }
-    while a < -PI {
-        a += TAU;
-    }
-    a
-}
 
-pub fn hash(a: i32, b: i32, salt: u32) -> u32 {
-    let mut h = (a as u32).wrapping_mul(0x85eb_ca6b) ^ (b as u32).wrapping_mul(0xc2b2_ae35) ^ salt.wrapping_mul(0x27d4_eb2f);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x2c1b_3c6d);
-    h ^= h >> 12;
-    h = h.wrapping_mul(0x297a_2d39);
-    h ^ (h >> 15)
-}
 
-pub struct Rng(pub u32);
-impl Rng {
-    pub fn f(&mut self) -> f32 {
-        self.0 = self.0.wrapping_add(0x6d2b_79f5);
-        let mut t = self.0;
-        t = (t ^ (t >> 15)).wrapping_mul(1 | t);
-        t = (t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t))) ^ t;
-        (((t ^ (t >> 14)) >> 8) as f32) / 16_777_216.0
-    }
-    pub fn range(&mut self, a: f32, b: f32) -> f32 {
-        a + self.f() * (b - a)
-    }
-    pub fn chance(&mut self, p: f32) -> bool {
-        self.f() < p
-    }
-    pub fn idx(&mut self, n: usize) -> usize {
-        ((self.f() * n as f32) as usize).min(n.saturating_sub(1))
-    }
-    pub fn sign(&mut self) -> f32 {
-        if self.f() < 0.5 {
-            -1.0
-        } else {
-            1.0
-        }
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum District {

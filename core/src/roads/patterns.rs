@@ -13,7 +13,7 @@
 use super::build::{Ctx, Raw, STEP};
 use super::layout::District;
 use super::*;
-use crate::world::{hash, Rng};
+use crate::math::{Rng, hash};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

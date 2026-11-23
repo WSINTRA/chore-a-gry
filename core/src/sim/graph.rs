@@ -11,6 +11,7 @@
 //! and cross at the junctions.
 use super::*;
 use crate::roads::{self, add, dist, left, mul, Class, NodeKind, P};
+use crate::math::{Rng, wrap_angle};
 
 fn path_len(p: &[P]) -> f32 {
     p.windows(2).map(|w| dist(w[0], w[1])).sum()

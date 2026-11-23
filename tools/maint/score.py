@@ -6,7 +6,7 @@ Output: out/score.json, out/score.md
 """
 import json
 
-from common import OUT, md_table
+from common import OUT, md_table, read
 
 
 def lin(x, good, bad):
@@ -33,6 +33,10 @@ def main():
     m = sf['modules']
     top_pub = sum(v['pub_items'] for v in m.values())
     top_all = top_pub + sum(v['priv_items'] + v['crate_items'] for v in m.values())
+    # the string contracts are checked by tests (AGILE.md epic 2): the command list, the snapshot
+    # key list and the page bridge
+    app_rs, js_rs = read('core/src/app.rs'), read('core/src/js.rs')
+    schema = ' const COMMANDS: ' in app_rs and ' const SNAPSHOT_KEYS: ' in app_rs and 'fn the_page_bridge_agrees_with_main_js' in js_rs
     mismatches = len(ct['ignored']) + len(ct['undoc_arms']) + len(ct['asserted_missing']) + len(ct['bridge_missing']) + len(ct['bridge_extra'])
     code_lines = cx['summary']['code_lines']
     big_share = sum(v['code_lines'] for v in cx['files'].values() if v['code_lines'] > 1000) / code_lines
@@ -48,7 +52,8 @@ def main():
     e2e_share = ts['e2e'] / max(ts['total'], 1)
     per_kloc = ts['total'] / (ts['code_loc'] / 1000)
     checks = sum(s['asserts'] for s in ts['scenarios'].values())
-    deterministic = 0  # set to 1 once the harness runs the sim on a fixed step (see REPORT.md task)
+    # the harness runs the game on a fixed step and counts the game's clock (AGILE.md epic 1)
+    deterministic = int('fixed_step: js::fixed_step()' in app_rs and "call('after'" in read('harness/hw.mjs'))
     core_loc = sum(v['code_lines'] for f, v in cx['files'].items() if f.startswith('core/'))
     inc_client = sum(1 for r, k, p in dc['includes'] if 'game/assets' in p)
 
@@ -72,7 +77,7 @@ def main():
         (f'pub share of all struct fields {pub_fields / all_fields:.0%}', lin(pub_fields / all_fields, 0.25, 0.85)),
         (f'external writes to Sim fields {co["sim_fields"]["ext_writes"]} from {co["sim_fields"]["files_touching"]} files', lin(co['sim_fields']['ext_writes'], 50, 800)),
         (f'top-level items pub {top_pub / top_all:.0%}', lin(top_pub / top_all, 0.4, 0.9)),
-        (f'string contracts: {mismatches} mismatches, schema-checked: no', 0.5 * lin(mismatches, 0, 10) + 0.5 * 0)], [0.3, 0.3, 0.15, 0.25])
+        (f'string contracts: {mismatches} mismatches, schema-checked: {"yes" if schema else "no"}', 0.5 * lin(mismatches, 0, 10) + 0.5 * (10 if schema else 0))], [0.3, 0.3, 0.15, 0.25])
     dim('4 Change coupling (history)', 15, [
         (f'hub files per feature {ct["registration_mean"]:.1f}/9', lin(ct['registration_mean'], 2, 9)),
         (f'core commits also touching harness code / page {max(hist_with.get("harness-code", 0), hist_with.get("page", 0)) / cc:.0%}', lin(max(hist_with.get('harness-code', 0), hist_with.get('page', 0)) / cc, 0.05, 0.5)),

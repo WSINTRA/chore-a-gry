@@ -54,7 +54,7 @@ impl Image {
             }
         }
     }
-    pub fn dashed(&mut self, pts: &[P], width: f32, c: u32, every: usize) {
+    pub(crate) fn dashed(&mut self, pts: &[P], width: f32, c: u32, every: usize) {
         for (k, w) in pts.windows(2).enumerate() {
             if (k / every) % 2 == 0 {
                 self.line(w, width, c);

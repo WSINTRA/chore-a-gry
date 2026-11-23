@@ -3,6 +3,8 @@
 //! places that have none of their own. All lettering is `Gen::sign` (the 5 x 7 font of `tex.rs`).
 use super::*;
 use crate::roads::{self, add, cross, dist, dot, left, mul, spots::Spot, sub, unit, Class, Net, P};
+use crate::grid::CELL;
+use crate::math::hash;
 
 /// Splits a name over two lines if it is long: (first, second or "").
 fn two_lines(text: &str, max: usize) -> (String, String) {

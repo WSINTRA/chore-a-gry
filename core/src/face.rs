@@ -7,8 +7,9 @@
 //!
 //! Beyond `NEAR` metres from the camera a face is left at rest and costs nothing.
 use crate::gfx::{Scene, H};
-use crate::meshgen::{v3, Bone, V3};
-use crate::render::{rot_x, rot_y, rot_z, smooth};
+use crate::meshgen::Bone;
+use crate::math::{V3, v3};
+use crate::math::{rot_x, rot_y, rot_z, smooth};
 
 /// The expressions of the story syntax (`face <cast> <name>`), by index (`Perform::face`).
 pub const EXPRESSIONS: [&str; 7] = ["neutral", "wary", "warm", "amused", "angry", "afraid", "grief"];

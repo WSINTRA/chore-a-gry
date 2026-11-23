@@ -76,9 +76,14 @@ def snapshot_keys():
         raw = read(rel)
         s = strip(raw)
         for name, a, b in functions(s):
-            if name == 'snapshot' or name.endswith('_snapshot'):
+            if name in ('snapshot', 'snapshot_json') or name.endswith('_snapshot'):
                 for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
+    # the one list (app::SNAPSHOT_KEYS) also names keys made by format (the guards' g0_ .. g3_)
+    m = re.search(r'pub(?:\(crate\))? const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read('core/src/app.rs'), re.S)
+    if m:
+        for k in re.findall(r'"(\w+)"', m.group(1)):
+            keys.setdefault(k, {'core/src/app.rs:SNAPSHOT_KEYS'})
     return keys
 
 
@@ -119,20 +124,28 @@ def key_bits():
     rust = {k: int(v) for k, v in re.findall(r'pub const (K_\w+): u32 = (\d+);', s)}
     js = read('executor-wasm/main.js')
     m = re.search(r'bits: \{([^}]*)\}', js)
-    test = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', m.group(1))}
+    if m:
+        test = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', m.group(1))}
+    else:
+        # one table: js::KEYS (name, constant), which the page builds hwTest.bits from
+        t = re.split(r'pub(?:\(crate\))? const KEYS', s, 1)[1].split('];', 1)[0]
+        test = {n: rust[k] for n, k in re.findall(r'\("(\w+)", (K_\w+)\)', t)}
     return rust, test
 
 
 def hud_fields():
     s = read('core/src/app.rs')
     fn = s.split('fn hud(&mut self)', 1)[1].split('\n    fn ', 1)[0]
-    first = re.search(r'"((?:\{[^}]*\}\|)+)"', fn).group(1)
-    n = first.count('|') + fn.count('write!(o, "|')  # leading-| writes add one field each
-    extra = sum(m.count('|') for m in re.findall(r'write!\(o, "(\|[^"]*)"', fn))
     js = read('executor-wasm/main.js')
     hud = js.split('hud: (s) => {', 1)[1].split('\n  },', 1)[0]
     idx = sorted({int(x) for x in re.findall(r'\bf\[(\d+)\]', hud)})
-    return first.count('|') + extra, idx
+    keys = re.findall(r'\\"(\w+)\\":', fn)
+    if keys:
+        # a JSON object: its named fields
+        return len(keys), idx, True
+    first = re.search(r'"((?:\{[^}]*\}\|)+)"', fn).group(1)
+    extra = sum(m.count('|') for m in re.findall(r'write!\(o, "(\|[^"]*)"', fn))
+    return first.count('|') + extra, idx, False
 
 
 def main():
@@ -144,7 +157,7 @@ def main():
     docf = readme_fields()
     rb, jb = bridge()
     kr, kt = key_bits()
-    hud_n, hud_idx = hud_fields()
+    hud_n, hud_idx, hud_keyed = hud_fields()
     # the radio fields come from main.js, not Rust
     js_snap = set(re.findall(r'radio_\w+', read('executor-wasm/main.js')))
     res = {}
@@ -172,16 +185,17 @@ def main():
            f'- defined in main.js but not imported: {sorted(jb - rb) or "none"}', '']
     vals_r = set(kr.values())
     vals_t = set(kt.values())
-    md += ['### Key bits (three copies: js.rs K_*, main.js key map, main.js hwTest.bits; plus the Fyrox desktop key mapping)', '',
+    md += ['### Key bits (js.rs K_* and the table js::KEYS, which main.js builds its key map and hwTest.bits from; the Fyrox desktop mapping uses the K_* constants)', '',
            f'- K_* constants: {len(kr)}; hwTest.bits: {len(kt)}',
            f'- bits in hwTest with no K_* constant (used via numeric literals or not at all): {sorted(v for v in vals_t - vals_r)}',
            f'- K_* bits not drivable from a scenario: {sorted(k for k, v in kr.items() if v not in vals_t) or "none"}', '']
     md += ['### HUD string', '',
-           f'`App::hud` writes about {hud_n + 1} `|`-separated positional fields; main.js reads indexes {hud_idx}. A field inserted in the middle shifts every later index on the JS side with no error.', '']
+           (f'`App::hud` writes a JSON object with {hud_n} named fields; main.js reads positional `f[N]` indexes: {hud_idx or "none"}.' if hud_keyed else
+            f'`App::hud` writes about {hud_n + 1} `|`-separated positional fields; main.js reads indexes {hud_idx}. A field inserted in the middle shifts every later index on the JS side with no error.'), '']
     res = {'arms': sorted(arms), 'pass_through': sorted(pt), 'ignored': sorted(pt - arms), 'undoc_arms': sorted(arms - doc),
            'unused_arms': sorted(arms - set(ops)), 'snapshot_keys': len(keys), 'asserted': len(used), 'asserted_missing': sorted(used - produced),
            'never_asserted': len(produced - used), 'undocumented_fields': sorted(produced - docf), 'bridge_missing': sorted(rb - jb), 'bridge_extra': sorted(jb - rb),
-           'hud_fields': hud_n + 1, 'hud_idx': hud_idx}
+           'hud_fields': hud_n if hud_keyed else hud_n + 1, 'hud_idx': hud_idx, 'hud_keyed': hud_keyed}
     json.dump(res, open(f'{OUT}/contracts.json', 'w'), indent=1)
     open(f'{OUT}/contracts.md', 'w').write('\n'.join(md) + '\n')
     print('\n'.join(md))

@@ -5,9 +5,10 @@
 //! here what the body should do (`body`), poses the figure, then calls `pose_hand` for the
 //! fingers. `face.rs` is the face.
 use crate::gfx::{Scene, H};
-use crate::meshgen::{v3, Bone, V3};
+use crate::meshgen::Bone;
+use crate::math::{V3, v3};
 use crate::models::{FOOT, HIP_Y, KNEE};
-use crate::render::{rot_y, rot_z, smooth};
+use crate::math::{rot_y, rot_z, smooth};
 use nalgebra::UnitQuaternion;
 use std::f32::consts::PI;
 
@@ -18,18 +19,18 @@ pub const GESTURES: [&str; 17] = ["none", "pockets", "fold", "point", "mug", "re
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
 /// low step, on a bale, up on a trap's seat.
-pub const POSES: [&str; 6] = ["stand", "sit", "lean", "sit-step", "sit-bale", "sit-seat"];
+pub(crate) const POSES: [&str; 6] = ["stand", "sit", "lean", "sit-step", "sit-bale", "sit-seat"];
 
 /// The bones of a hand besides the game's own `hand_r` (each with `_l` and `_r`).
 pub const BONES: [&str; 6] = ["hand", "idx1", "idx2", "fng1", "fng2", "thumb"];
 
 pub const H_RELAXED: u8 = 1;
-pub const H_FIST: u8 = 2;
-pub const H_POINT: u8 = 3;
-pub const H_OPEN: u8 = 4;
-pub const H_REINS: u8 = 5;
-pub const H_MUG: u8 = 6;
-pub const H_POCKETS: u8 = 7;
+pub(crate) const H_FIST: u8 = 2;
+pub(crate) const H_POINT: u8 = 3;
+pub(crate) const H_OPEN: u8 = 4;
+pub(crate) const H_REINS: u8 = 5;
+pub(crate) const H_MUG: u8 = 6;
+pub(crate) const H_POCKETS: u8 = 7;
 
 /// A figure's performance this frame, set by whatever directs it (the story's director for its
 /// cast and for Ladjo; `render.rs` fills in the look of passers-by).
@@ -339,7 +340,7 @@ pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wr
 /// Somebody the harness is making act (`act ...`, harness/README.md): the face, gestures and
 /// hands of any figure, for close-ups without a story scene.
 #[derive(Clone, Debug, Default)]
-pub struct Puppet {
+pub(crate) struct Puppet {
     /// Whom: 0 the player, otherwise a `Human::id`.
     pub id: u32,
     pub perf: Perform,
@@ -359,7 +360,7 @@ pub struct Puppet {
 /// Everybody the harness has made act.
 #[derive(Clone, Debug, Default)]
 pub struct Puppets {
-    pub list: Vec<Puppet>,
+    pub(crate) list: Vec<Puppet>,
 }
 
 fn index<const N: usize>(names: &[&str; N], w: &str) -> Option<u8> {
@@ -492,8 +493,8 @@ impl Puppets {
             if let Some((a, dist, up)) = p.cam {
                 let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(crate::world::surface_y(h.x, h.z)), h.z)) };
                 let (x, z) = (x + p.cam_at.0, z + p.cam_at.2);
-                sim.cam.target = crate::meshgen::v3(x, y + up, z);
-                sim.cam.pos = crate::meshgen::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
+                sim.cam.target = crate::math::v3(x, y + up, z);
+                sim.cam.pos = crate::math::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
             }
         }
         let mut out = vec![];

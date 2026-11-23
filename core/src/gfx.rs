@@ -11,7 +11,8 @@
 //! of weight x (the bone node's world transform x a move by minus the bone's bind pivot) x its
 //! rest position. The skinned node's own transform does NOT move the vertices; clients use it
 //! only to place the mesh's rest-pose bounds for culling, so keep it where the body is.
-use crate::meshgen::{MeshData, V3};
+use crate::meshgen::MeshData;
+use crate::math::V3;
 use nalgebra::UnitQuaternion;
 use std::sync::Arc;
 
@@ -158,7 +159,7 @@ pub struct Sprite {
 }
 
 pub type Surf = (Mesh, Mat);
-pub type Surfs = Vec<Surf>;
+pub(crate) type Surfs = Vec<Surf>;
 
 /// The bones of a skinned mesh node, in the order the mesh's `Influence::bone` indices count them.
 #[derive(Clone, Debug)]

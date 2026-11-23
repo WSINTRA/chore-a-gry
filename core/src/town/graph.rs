@@ -10,6 +10,8 @@ use crate::plan::Landmark;
 use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
 use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, sub, unit, Class, Net, NodeKind, Surface, P};
 use std::fmt::Write;
+use crate::grid::{CELL, cell_of, road_x, road_z};
+use crate::math::{Rng, hash};
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;

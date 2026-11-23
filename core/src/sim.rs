@@ -1,8 +1,10 @@
 //! Engine-independent game simulation: vehicles, people, police response, weapons.
-use crate::meshgen::{v3, V3};
+use crate::math::{V3, v3};
 use crate::ragdoll::{CarSnap, Ragdoll};
 use crate::world::*;
 use std::f32::consts::PI;
+use crate::grid::cell_of;
+use crate::math::{Rng, hash, wrap_angle};
 
 pub(crate) mod graph;
 /// MOVES: sprint, high jump and dodge rolls on foot.
@@ -65,9 +67,9 @@ pub enum CarKind {
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
 pub const TRAP_AXLE_BACK: f32 = 1.2;
 /// Paces of a horse in harness, m/s: walk, road trot (20 km/h), canter (35 km/h).
-pub const TRAP_WALK: f32 = 1.8;
-pub const TRAP_TROT: f32 = 5.6;
-pub const TRAP_CANTER: f32 = 9.7;
+pub(crate) const TRAP_WALK: f32 = 1.8;
+pub(crate) const TRAP_TROT: f32 = 5.6;
+pub(crate) const TRAP_CANTER: f32 = 9.7;
 
 /// Ground covered by one full stride of a cob at a speed, in metres: short at the walk, long at
 /// the canter. The renderer and the hoof sounds both run off distance / stride.
@@ -83,7 +85,7 @@ pub fn horse_stride(v: f32) -> f32 {
 }
 
 /// 0 = standing, 1 = walk, 2 = trot, 3 = canter.
-pub fn horse_gait(v: f32) -> u8 {
+pub(crate) fn horse_gait(v: f32) -> u8 {
     let v = v.abs();
     if v < 0.25 {
         0
@@ -96,7 +98,7 @@ pub fn horse_gait(v: f32) -> u8 {
     }
 }
 
-pub struct Spec {
+pub(crate) struct Spec {
     pub len: f32,
     pub w: f32,
     pub h: f32,
@@ -107,7 +109,7 @@ pub struct Spec {
 }
 
 impl CarKind {
-    pub fn spec(self) -> Spec {
+    pub(crate) fn spec(self) -> Spec {
         match self {
             CarKind::Sedan => Spec { len: 4.4, w: 1.72, h: 0.56, max: 31.0, acc: 14.0, hp: 100.0, mass: 1.0 },
             CarKind::Sports => Spec { len: 4.05, w: 1.72, h: 0.52, max: 45.0, acc: 23.0, hp: 95.0, mass: 0.92 },
@@ -302,12 +304,12 @@ pub enum BoardStage {
     Clear,
 }
 
-pub const BOARD_REACH: f32 = 0.22;
-pub const BOARD_IN: f32 = 0.5;
-pub const BOARD_OUT: f32 = 0.46;
-pub const BOARD_CLEAR: f32 = 0.2;
+pub(crate) const BOARD_REACH: f32 = 0.22;
+pub(crate) const BOARD_IN: f32 = 0.5;
+pub(crate) const BOARD_OUT: f32 = 0.46;
+pub(crate) const BOARD_CLEAR: f32 = 0.2;
 /// How fast he moves round to the door, m/s.
-pub const BOARD_RUN: f32 = 6.0;
+pub(crate) const BOARD_RUN: f32 = 6.0;
 
 #[derive(Clone, Debug)]
 pub struct Board {
@@ -357,7 +359,7 @@ impl Board {
         }
     }
     /// Whole length of the sequence in seconds.
-    pub fn duration(&self) -> f32 {
+    pub(crate) fn duration(&self) -> f32 {
         if self.leaving { self.out_t() + BOARD_CLEAR } else { self.walk_t() + BOARD_REACH + self.in_t() }
     }
     /// Point at a distance along the path, and the direction of travel there (right, forward).
@@ -459,7 +461,7 @@ pub struct Human {
     pub guard: bool,
 }
 
-pub struct Weapon {
+pub(crate) struct Weapon {
     pub name: &'static str,
     pub snd: &'static str,
     pub dmg: f32,
@@ -469,7 +471,7 @@ pub struct Weapon {
     pub auto: bool,
 }
 
-pub const WEAPONS: [Weapon; 4] = [
+pub(crate) const WEAPONS: [Weapon; 4] = [
     Weapon { name: "Pistol", snd: "pistol", dmg: 26.0, rate: 0.28, spread: 0.008, pellets: 1, auto: false },
     Weapon { name: "SMG", snd: "smg", dmg: 15.0, rate: 0.075, spread: 0.022, pellets: 1, auto: true },
     Weapon { name: "Shotgun", snd: "shotgun", dmg: 14.0, rate: 0.75, spread: 0.06, pellets: 8, auto: false },
@@ -532,7 +534,7 @@ pub struct Cam {
     pub fov: f32,
 }
 
-pub struct Rocket {
+pub(crate) struct Rocket {
     pub id: u32,
     pub p: V3,
     pub d: V3,
@@ -559,7 +561,7 @@ pub struct Pickup {
 }
 
 #[derive(Default)]
-pub struct Heli {
+pub(crate) struct Heli {
     pub active: bool,
     pub down: bool,
     pub x: f32,
@@ -615,14 +617,14 @@ pub struct Sim {
     pub player: Player,
     pub cars: Vec<Car>,
     pub humans: Vec<Human>,
-    pub rockets: Vec<Rocket>,
+    pub(crate) rockets: Vec<Rocket>,
     pub pickups: Vec<Pickup>,
     pub props: Vec<Prop>,
     /// Broken hydrants: (x, z, seconds left)
     pub jets: Vec<(f32, f32, f32)>,
     pub skid: f32,
     scream_cd: f32,
-    pub heli: Heli,
+    pub(crate) heli: Heli,
     pub heat: Heat,
     pub cam: Cam,
     pub fx: Vec<Fx>,
@@ -691,14 +693,8 @@ pub fn gait_rate(speed: f32) -> f32 {
     }
 }
 
-fn smooth01(x: f32) -> f32 {
-    let t = x.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-pub(crate) fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
-    a + wrap_angle(b - a) * t.clamp(0.0, 1.0)
-}
+use crate::math::lerp_angle;
+use crate::math::smooth01;
 
 // ---------------------------------------------------------------------------------------------
 // Simulation

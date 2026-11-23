@@ -2,19 +2,20 @@
 //! from the text files in `core/map/` (format: `core/MAP.md`). They are compiled in with
 //! `include_str!` and parsed once. `world.rs` asks this module first and falls back to its
 //! procedural rules outside the plan (and for cells the plan marks `?`).
-use crate::world::{block_center, District, CELL};
+use crate::world::{block_center, District};
+use crate::grid::CELL;
 
 const NONE: u16 = u16::MAX;
 use std::sync::OnceLock;
 
 /// West and north edges of the plan, in cells, and its size.
 pub const I0: i32 = -32;
-pub const J0: i32 = -18;
-pub const W: i32 = 38;
+pub(crate) const J0: i32 = -18;
+pub(crate) const W: i32 = 38;
 pub const H: i32 = 38;
 /// Width of the band inside the west, north and south edges over which the plan's heights give
 /// way to the procedural terrain, metres.
-pub const BLEND: f32 = 400.0;
+pub(crate) const BLEND: f32 = 400.0;
 
 /// What a plan cell is used for (one character in `landuse.txt`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,7 +70,7 @@ impl Use {
             _ => return None,
         })
     }
-    pub fn to_char(self) -> char {
+    pub(crate) fn to_char(self) -> char {
         match self {
             Use::Proc => '?',
             Use::Sands => '.',
@@ -91,7 +92,7 @@ impl Use {
             Use::Beck => '=',
         }
     }
-    pub fn is_country(self) -> bool {
+    pub(crate) fn is_country(self) -> bool {
         matches!(self, Use::Pasture | Use::Meadow | Use::Crop | Use::Wood | Use::Pines | Use::Moor | Use::Farm | Use::Beck)
     }
     /// The district of a town use (`Green` and `Lot` take theirs from their neighbours).
@@ -467,7 +468,7 @@ pub fn cells_outside(ci: i32, cj: i32) -> i32 {
 /// How much the plan (against the procedural rules) decides the ground at a point: 1 well
 /// inside, falling smoothly to 0 at the west, north and south edges. The east edge is the sea.
 pub fn weight(x: f32, z: f32) -> f32 {
-    let (x0, z0, z1) = (crate::world::road_x(I0), crate::world::road_z(J0), crate::world::road_z(J0 + H));
+    let (x0, z0, z1) = (crate::grid::road_x(I0), crate::grid::road_z(J0), crate::grid::road_z(J0 + H));
     let d = (x - x0).min(z - z0).min(z1 - z);
     let t = (d / BLEND).clamp(0.0, 1.0);
     t * t * t * (t * (t * 6.0 - 15.0) + 10.0)

@@ -3,12 +3,12 @@
 #   REPO=/path/to/heatwave sh run_all.sh
 set -e
 cd "$(dirname "$0")"
-for s in modgraph surface cohesion complexity contracts tests history dup docs score; do
+for s in modgraph surface pubcheck cohesion complexity contracts tests history dup docs score; do
   python3 -B $s.py > /dev/null
   echo "ok $s"
 done
 cat out/score.md
 # rebuild REPORT.md: hand-written body + the freshly generated tables
 if [ -f REPORT_body.md ]; then
-  { cat REPORT_body.md; for s in score modgraph surface cohesion complexity contracts tests history dup docs; do echo; cat out/$s.md; done; } > REPORT.md
+  { cat REPORT_body.md; for s in score modgraph surface pubcheck cohesion complexity contracts tests history dup docs; do echo; cat out/$s.md; done; } > REPORT.md
 fi

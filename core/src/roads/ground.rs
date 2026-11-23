@@ -7,7 +7,9 @@
 //! tile meshes, the simulation, the far map) sees exactly the same surface; the lattice values
 //! of loaded tiles are kept (`cache`), others are worked out when asked for.
 use super::*;
-use crate::world::{CELL, SHORE};
+use crate::math::smooth01;
+use crate::world::SHORE;
+use crate::grid::CELL;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -20,7 +22,7 @@ const N: usize = (CELL / STEP) as usize + 1;
 const FLAT: f32 = 4.6;
 const SHOULDER: f32 = 7.0;
 /// Depth of the harbour basin below the quay.
-pub const BASIN_Y: f32 = -2.4;
+pub(crate) const BASIN_Y: f32 = -2.4;
 
 pub struct Ground {
     /// Height of each edge's centre line at each of its points.
@@ -50,14 +52,10 @@ pub struct Deck {
 }
 
 /// Headroom from the road (or rails) underneath to the deck's surface.
-pub const DECK_CLEAR: f32 = 6.6;
+pub(crate) const DECK_CLEAR: f32 = 6.6;
 /// Depth of the deck from its surface to its soffit.
 pub const DECK_DEPTH: f32 = 1.3;
 
-fn smooth01(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
 
 /// The land before water or roads: the plan's surface, moved east or west with the coast.
 pub fn base(x: f32, z: f32) -> f32 {
@@ -392,7 +390,7 @@ thread_local! {
 
 fn tile(ci: i32, cj: i32) -> Box<[f32]> {
     let (g, n) = (ground(), net());
-    let (x0, z0) = (crate::world::road_x(ci), crate::world::road_z(cj));
+    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
     let mut v = Vec::with_capacity(N * N);
     for j in 0..N {
         for i in 0..N {
@@ -422,8 +420,8 @@ pub fn uncache(ci: i32, cj: i32) {
 /// Height of the ground at a point: the land, the becks' channels, the beach, and the roads'
 /// graded strips.
 pub fn height(x: f32, z: f32) -> f32 {
-    let (ci, cj) = crate::world::cell_of(x, z);
-    let (x0, z0) = (crate::world::road_x(ci), crate::world::road_z(cj));
+    let (ci, cj) = crate::grid::cell_of(x, z);
+    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
     let (fx, fz) = (((x - x0) / STEP).clamp(0.0, N as f32 - 1.0), ((z - z0) / STEP).clamp(0.0, N as f32 - 1.0));
     let (i, j) = ((fx as usize).min(N - 2), (fz as usize).min(N - 2));
     let (a, b) = (fx - i as f32, fz - j as f32);

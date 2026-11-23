@@ -34,25 +34,27 @@
 //! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/README.md), the
 //! snapshot carries `stealth_snapshot`, and the HUD a small mark for each guard near him.
 use crate::docks::{self, Lighting, Spot};
-use crate::meshgen::v3;
-use crate::sim::{lerp_angle, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::math::v3;
+use crate::sim::{CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::math::lerp_angle;
 use crate::world::*;
+use crate::math::{hash, wrap_angle};
 
 /// How far a guard sees a man standing in full light (metres), and his cone.
-pub const SIGHT: f32 = 18.0;
-pub const CONE: f32 = 50.0 * std::f32::consts::PI / 180.0;
-pub const CONE_ALERT: f32 = 75.0 * std::f32::consts::PI / 180.0;
+pub(crate) const SIGHT: f32 = 18.0;
+pub(crate) const CONE: f32 = 50.0 * std::f32::consts::PI / 180.0;
+pub(crate) const CONE_ALERT: f32 = 75.0 * std::f32::consts::PI / 180.0;
 /// Beyond the cone, this much more either side at a third of the rate.
-pub const FRINGE: f32 = 25.0 * std::f32::consts::PI / 180.0;
+pub(crate) const FRINGE: f32 = 25.0 * std::f32::consts::PI / 180.0;
 /// Closer than this he is noticed whatever the light or the way the guard faces.
-pub const TOUCH: f32 = 1.3;
+pub(crate) const TOUCH: f32 = 1.3;
 /// The meter's marks.
-pub const SUSPICIOUS: f32 = 0.3;
-pub const INVESTIGATE: f32 = 0.55;
+pub(crate) const SUSPICIOUS: f32 = 0.3;
+pub(crate) const INVESTIGATE: f32 = 0.55;
 /// Speeds, m/s: on his round, going to look, coming for him.
-pub const PATROL_V: f32 = 1.35;
-pub const LOOK_V: f32 = 2.1;
-pub const CHASE_V: f32 = 5.0;
+pub(crate) const PATROL_V: f32 = 1.35;
+pub(crate) const LOOK_V: f32 = 2.1;
+pub(crate) const CHASE_V: f32 = 5.0;
 /// The player crouched.
 pub const CROUCH_V: f32 = 1.9;
 
@@ -100,12 +102,12 @@ pub struct Seen {
 }
 
 /// How far a guard can make a man out in this light, crouched or not, running or not.
-pub fn sight_range(light: f32, crouch: bool, fast: bool, alert: bool) -> f32 {
+pub(crate) fn sight_range(light: f32, crouch: bool, fast: bool, alert: bool) -> f32 {
     SIGHT * (0.18 + 0.82 * light.clamp(0.0, 1.0)) * if crouch { 0.55 } else { 1.0 } * if fast { 1.25 } else { 1.0 } * if alert { 1.35 } else { 1.0 }
 }
 
 /// How fast what a guard sees fills his meter, per second (0: he sees nothing).
-pub fn sight_rate(s: &Seen, alert: bool) -> f32 {
+pub(crate) fn sight_rate(s: &Seen, alert: bool) -> f32 {
     if !s.clear {
         return 0.0;
     }
@@ -176,25 +178,25 @@ impl NoiseKind {
             NoiseKind::Door => "door",
         }
     }
-    pub fn from_name(s: &str) -> Option<NoiseKind> {
+    pub(crate) fn from_name(s: &str) -> Option<NoiseKind> {
         [NoiseKind::Step, NoiseKind::Run, NoiseKind::Land, NoiseKind::Throw, NoiseKind::Break, NoiseKind::Fight, NoiseKind::Gun, NoiseKind::Dogs, NoiseKind::Fire, NoiseKind::Engine, NoiseKind::Door].into_iter().find(|k| k.name() == s)
     }
     /// Does it put a guard who hears it straight on alert?
-    pub fn alarming(self) -> bool {
+    pub(crate) fn alarming(self) -> bool {
         matches!(self, NoiseKind::Gun | NoiseKind::Fight)
     }
 }
 
 /// Through a wall a noise carries this fraction as far.
-pub const WALL: f32 = 0.55;
+pub(crate) const WALL: f32 = 0.55;
 
 /// Does a guard `dist` away hear a noise of this kind (`walled`: a wall between)?
-pub fn hears(kind: NoiseKind, dist: f32, walled: bool) -> bool {
+pub(crate) fn hears(kind: NoiseKind, dist: f32, walled: bool) -> bool {
     dist <= kind.radius() * if walled { WALL } else { 1.0 }
 }
 
 /// The new value of a guard's meter after a noise he heard.
-pub fn heard(sus: f32, kind: NoiseKind) -> f32 {
+pub(crate) fn heard(sus: f32, kind: NoiseKind) -> f32 {
     if kind.alarming() {
         1.0
     } else {
@@ -203,7 +205,7 @@ pub fn heard(sus: f32, kind: NoiseKind) -> f32 {
 }
 
 /// What a guard's meter says he should be doing, from what he was doing.
-pub fn next_state(was: Aware, sus: f32) -> Aware {
+pub(crate) fn next_state(was: Aware, sus: f32) -> Aware {
     match was {
         Aware::Fighting | Aware::Down => was,
         _ if sus >= 1.0 => Aware::Alert,
@@ -227,15 +229,15 @@ pub fn drain(state: Aware) -> f32 {
 
 /// What the store room's door is opened with, and how: (item, seconds at the door, noise radius,
 /// prompt). The story has not decided what Sophi leaves him; `key` is the default.
-pub const ITEMS: [(&str, f32, f32, &str); 3] = [("key", 1.2, 0.0, "Unlock the door"), ("knife", 3.0, 5.0, "Work the lock with the knife"), ("word", 2.2, 3.0, "Lift the door on its hinges and shove")];
+pub(crate) const ITEMS: [(&str, f32, f32, &str); 3] = [("key", 1.2, 0.0, "Unlock the door"), ("knife", 3.0, 5.0, "Work the lock with the knife"), ("word", 2.2, 3.0, "Lift the door on its hinges and shove")];
 
-pub fn item_spec(name: &str) -> (f32, f32, &'static str) {
+pub(crate) fn item_spec(name: &str) -> (f32, f32, &'static str) {
     ITEMS.iter().find(|i| i.0 == name).map_or((2.0, 3.0, "Open the door"), |i| (i.1, i.2, i.3))
 }
 
 /// One of the guards.
 #[derive(Clone, Debug)]
-pub struct Guard {
+pub(crate) struct Guard {
     /// `Human::id` of the man.
     pub id: u32,
     /// Which of `docks::ROUNDS` he walks (`usize::MAX`: he stands at `post`), where he is in it,
@@ -265,7 +267,7 @@ pub struct Guard {
 
 /// A guard dog: penned in the kennel until it is let out, then loose in the yard.
 #[derive(Clone, Debug)]
-pub struct Dog {
+pub(crate) struct Dog {
     pub x: f32,
     pub z: f32,
     pub h: f32,
@@ -290,8 +292,8 @@ pub struct Fire {
 
 #[derive(Default)]
 pub struct Stealth {
-    pub guards: Vec<Guard>,
-    pub dogs: Vec<Dog>,
+    pub(crate) guards: Vec<Guard>,
+    pub(crate) dogs: Vec<Dog>,
     /// Noises this step (cleared once the guards have heard them).
     pub noises: Vec<(NoiseKind, f32, f32)>,
     /// The last noise: what, and how many guards heard it.
@@ -368,7 +370,7 @@ fn nearest_node(w: &World, x: f32, z: f32) -> Option<usize> {
 }
 
 /// Deep enough water at a point that a man would have to swim.
-pub fn deep(x: f32, z: f32) -> bool {
+pub(crate) fn deep(x: f32, z: f32) -> bool {
     crate::roads::ground::water_y(x, z).is_some_and(|w| w - ground_y(x, z) > 0.9)
 }
 
@@ -386,7 +388,7 @@ impl Sim {
 
     /// Puts one guard on the floor at a point of the warehouse's frame, walking a round or
     /// standing at a post facing `heading`.
-    pub fn stealth_guard(&mut self, lx: f32, lz: f32, heading: f32, round: usize) -> usize {
+    pub(crate) fn stealth_guard(&mut self, lx: f32, lz: f32, heading: f32, round: usize) -> usize {
         use crate::boxing::Style;
         let (x, z) = docks::world(lx, lz);
         let style = [Style::BigLad, Style::Brawler, Style::Boxer, Style::Brawler][self.stealth.guards.len() % 4];
@@ -403,7 +405,7 @@ impl Sim {
     }
 
     /// The four guards on their rounds and the dogs in the kennel.
-    pub fn stealth_patrols(&mut self) {
+    pub(crate) fn stealth_patrols(&mut self) {
         self.stealth_clear();
         for r in 0..docks::ROUNDS.len() {
             let (n, _) = docks::ROUNDS[r][0];
@@ -418,7 +420,7 @@ impl Sim {
     }
 
     /// Takes the guards away and forgets everything.
-    pub fn stealth_clear(&mut self) {
+    pub(crate) fn stealth_clear(&mut self) {
         let ids: Vec<u32> = self.stealth.guards.iter().map(|g| g.id).collect();
         for h in self.humans.iter_mut() {
             if ids.contains(&h.id) || h.guard {
@@ -434,7 +436,7 @@ impl Sim {
 
     /// The captivity start: in the store room with nothing on him, the door locked, the guards
     /// on their rounds, the dogs penned, the van at the bays.
-    pub fn stealth_captive(&mut self) {
+    pub(crate) fn stealth_captive(&mut self) {
         self.stealth_patrols();
         self.stealth.captive = true;
         self.stealth.locked = true;
@@ -553,7 +555,7 @@ impl Sim {
     }
 
     /// The heap at the back alight (or anything at a point).
-    pub fn stealth_fire(&mut self, x: f32, z: f32) {
+    pub(crate) fn stealth_fire(&mut self, x: f32, z: f32) {
         self.stealth.fires.push(Fire { x, z, left: 70.0, puff: 0.0 });
         self.stealth.noise(NoiseKind::Fire, x, z);
         self.fx.push(Fx::Sound { name: "boom", vol: 0.25 });
@@ -596,7 +598,7 @@ impl Sim {
     }
 
     /// T: a bolt thrown where the camera looks, up to 14 m or the first thing it meets.
-    pub fn stealth_throw(&mut self) {
+    pub(crate) fn stealth_throw(&mut self) {
         if self.stealth.throw_cd > 0.0 || self.player.car.is_some() || self.player.rag.is_some() {
             return;
         }

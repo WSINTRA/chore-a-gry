@@ -4,7 +4,8 @@ use crate::beasts::{animate_dog, animate_hare, animate_horse, build_horse, build
 use crate::animals::CoursePhase;
 use crate::gfx::{Light, LightKind, Mat, Mats};
 use crate::jobs::{LoadView, RiderState};
-use crate::meshgen::{self, v3, Bone, Geo, Model, Parts, PropModel, V3};
+use crate::meshgen::{self, Bone, Geo, Model, Parts, PropModel};
+use crate::math::{V3, v3};
 use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_X, HIP_Y, KNEE, NECK, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
@@ -25,15 +26,8 @@ pub mod fightgfx;
 mod moves;
 mod stealthgfx;
 
-pub(crate) fn rot_y(a: f32) -> UnitQuaternion<f32> {
-    UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
-}
-pub(crate) fn rot_x(a: f32) -> UnitQuaternion<f32> {
-    UnitQuaternion::from_axis_angle(&Vector3::x_axis(), a)
-}
-pub(crate) fn rot_z(a: f32) -> UnitQuaternion<f32> {
-    UnitQuaternion::from_axis_angle(&Vector3::z_axis(), a)
-}
+use crate::math::{rot_x, rot_y, rot_z, smooth};
+use crate::math::wrap_angle_euclid;
 
 pub(crate) fn mesh_node(scene: &mut Scene, surfaces: Surfs, shadows: bool) -> H {
     scene.mesh(surfaces, shadows)
@@ -676,10 +670,6 @@ fn hand_world(g: &Gait, targets: &[V3; 2]) -> [V3; 2] {
     [base + q * targets[0], base + q * targets[1]]
 }
 
-fn wrap_angle(a: f32) -> f32 {
-    (a + PI).rem_euclid(2.0 * PI) - PI
-}
-
 pub(crate) fn blend(a: UnitQuaternion<f32>, b: UnitQuaternion<f32>, t: f32) -> UnitQuaternion<f32> {
     if t <= 0.001 {
         a
@@ -1131,11 +1121,6 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
     g.build()
 }
 
-pub(crate) fn smooth(x: f32, a: f32, b: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// Horses further off than this are not drawn (they are heavy models).
 const HORSE_VIEW: f32 = 210.0;
 const HARE_SCALE: f32 = 1.3;
@@ -1175,7 +1160,7 @@ impl Far {
     /// Brings the distant map up to date with where the player is and which cells are loaded.
     /// `moved`: cells were loaded or dropped this frame.
     fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool, lamps_on: bool) {
-        let pc = crate::world::cell_of(sim.player.x, sim.player.z);
+        let pc = crate::grid::cell_of(sim.player.x, sim.player.z);
         let tile = (pc.0.div_euclid(FAR_TILE), pc.1.div_euclid(FAR_TILE));
         let mid = (tile.0 * FAR_TILE + FAR_TILE / 2, tile.1 * FAR_TILE + FAR_TILE / 2);
         let near = |k: (i32, i32)| (k.0 - mid.0).abs() <= FAR_NEAR && (k.1 - mid.1).abs() <= FAR_NEAR;
@@ -1396,7 +1381,7 @@ impl Render {
             beacon_surf,
             beam_surf,
             time_of_day: !sky_dome,
-            hour: crate::app::DEFAULT_HOUR,
+            hour: crate::sun::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
             extra: Default::default(),
@@ -2209,7 +2194,7 @@ impl Render {
             gait.seat = seat_local(CarKind::Trap).2;
             gait.duck = 0.06;
             gait.t = self.time;
-            gait.look = (wrap_angle(sim.cam.yaw - h), 0.0);
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - h), 0.0);
             let hands = rein_hands(self.time);
             gait.hands = Some(hands);
             gait.grip = [crate::gesture::H_REINS; 2];
@@ -2221,13 +2206,13 @@ impl Render {
             // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
             let mut gait = seated_gait(kind, -seat_local(kind).0, None, frame, self.time);
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
-            gait.look = (wrap_angle(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
             let mut gait = seated_gait(kind, seat_local(kind).0, Some(steer), frame, self.time);
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
-            gait.look = (wrap_angle(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             gait.grip = [crate::gesture::H_REINS; 2];
             gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
             gait.near = self.cam_near(frame.0);
@@ -2248,7 +2233,7 @@ impl Render {
                     gait.dead = p.dead;
                     // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
                     gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
-                    gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);
+                    gait.look = (wrap_angle_euclid(sim.cam.yaw - p.heading), elev);
                     gait.t = self.time;
                     gait.near = self.cam_near(v3(p.x, p.y, p.z));
                     // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
@@ -2522,7 +2507,7 @@ mod tests {
         assert!(node.pos == V3::zeros() && node.rot == UnitQuaternion::identity());
 
         // knocked down: the root goes to the world's origin and the skinned node to the body
-        let rd = Ragdoll::new(30.0, 2.0, -12.0, 0.4, v3(2.0, 3.0, 0.0), &mut crate::world::Rng(7));
+        let rd = Ragdoll::new(30.0, 2.0, -12.0, 0.4, v3(2.0, 3.0, 0.0), &mut crate::math::Rng(7));
         pose_ragdoll(&mut scene, &g, &rd, false);
         let (node, body) = (scene.get(g.skin.as_ref().unwrap().node).unwrap(), scene.get(g.body).unwrap());
         assert!(node.pos == body.pos && node.rot == body.rot && (node.pos - rd.hips()).norm() < 1.0);
@@ -2595,7 +2580,7 @@ mod tests {
         // a stand-in box never rises above the buildings it stands in for: the tallest point of
         // each tile's stand-in against the tile's own solid things, over the town's districts
         for (x, z) in [(-60.0f32, 20.0f32), (-200.0, -420.0), (-560.0, -620.0), (-700.0, -100.0), (-1000.0, 0.0), (120.0, -300.0), (-760.0, -1300.0), (-500.0, -1100.0)] {
-            let (ci, cj) = crate::world::cell_of(x, z);
+            let (ci, cj) = crate::grid::cell_of(x, z);
             let far = crate::town::far_cell(ci, cj);
             let cell = crate::town::gen_cell(ci, cj).0;
             if far.hard.v.is_empty() {
