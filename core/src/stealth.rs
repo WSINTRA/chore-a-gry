@@ -34,9 +34,11 @@
 //! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/README.md), the
 //! snapshot carries `stealth_snapshot`, and the HUD a small mark for each guard near him.
 use crate::docks::{self, Lighting, Spot};
-use crate::meshgen::v3;
-use crate::sim::{lerp_angle, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::math::v3;
+use crate::sim::{CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::math::lerp_angle;
 use crate::world::*;
+use crate::math::{hash, wrap_angle};
 
 /// How far a guard sees a man standing in full light (metres), and his cone.
 pub const SIGHT: f32 = 18.0;

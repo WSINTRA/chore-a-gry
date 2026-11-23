@@ -7,11 +7,14 @@
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
 use crate::boxing::{Fighter, Move, Style, REACT, RISE};
 use crate::crowd::{Act, Spot, Stay};
-use crate::meshgen::{v3, V3};
-use crate::sim::{lerp_angle, Fx, HKind, Human, Input, Sim};
+use crate::math::{V3, v3};
+use crate::sim::{Fx, HKind, Human, Input, Sim};
+use crate::math::lerp_angle;
 use crate::world::*;
 use std::f32::consts::PI;
 use std::fmt::Write as _;
+use crate::grid::cell_of;
+use crate::math::wrap_angle;
 
 /// Somewhere a fair fight can be had: the Fair Field, the yard behind a pub.
 pub struct Venue {

@@ -8,8 +8,8 @@
 //! its coordinates, and the two are blended over the plan's outer blocks. Either way a cell is
 //! generated the first time something gets near it and is the same every time.
 use crate::meshgen::Parts;
-pub use crate::grid::{cell_of, road_x, road_z, CELL};
-pub use crate::math::{hash, wrap_angle, Rng};
+use crate::grid::{cell_of, road_x, road_z, CELL};
+use crate::math::hash;
 use crate::plan::{self, plan};
 use nalgebra::Vector3;
 use std::collections::HashMap;

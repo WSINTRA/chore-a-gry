@@ -8,7 +8,7 @@
 //! Fists never kill: a punch adds to a man's `daze` and never touches his health. A man whose
 //! daze reaches 1 goes down (the ragdoll), stays down a while, and gets up later.
 use crate::math::{mix, smooth01};
-use crate::meshgen::{v3, V3};
+use crate::math::{V3, v3};
 use std::f32::consts::PI;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

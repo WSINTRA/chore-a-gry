@@ -915,6 +915,7 @@ pub fn cam_dip(p: &Player) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    use crate::grid::cell_of;
     use super::*;
 
     /// A sim with nobody else about, the player on the flat at a point, facing +x with the

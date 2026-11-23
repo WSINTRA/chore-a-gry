@@ -8,7 +8,8 @@
 use super::{Gen, F};
 use crate::gfx::{Light, LightKind};
 use crate::math::hash_xz;
-use crate::meshgen::{v3, Geo, Parts, V3};
+use crate::meshgen::{Geo, Parts};
+use crate::math::{V3, v3};
 use crate::tex::*;
 use nalgebra::Matrix4;
 

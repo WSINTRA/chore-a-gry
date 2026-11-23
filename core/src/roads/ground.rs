@@ -8,7 +8,8 @@
 //! of loaded tiles are kept (`cache`), others are worked out when asked for.
 use super::*;
 use crate::math::smooth01;
-use crate::world::{CELL, SHORE};
+use crate::world::SHORE;
+use crate::grid::CELL;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -389,7 +390,7 @@ thread_local! {
 
 fn tile(ci: i32, cj: i32) -> Box<[f32]> {
     let (g, n) = (ground(), net());
-    let (x0, z0) = (crate::world::road_x(ci), crate::world::road_z(cj));
+    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
     let mut v = Vec::with_capacity(N * N);
     for j in 0..N {
         for i in 0..N {
@@ -419,8 +420,8 @@ pub fn uncache(ci: i32, cj: i32) {
 /// Height of the ground at a point: the land, the becks' channels, the beach, and the roads'
 /// graded strips.
 pub fn height(x: f32, z: f32) -> f32 {
-    let (ci, cj) = crate::world::cell_of(x, z);
-    let (x0, z0) = (crate::world::road_x(ci), crate::world::road_z(cj));
+    let (ci, cj) = crate::grid::cell_of(x, z);
+    let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
     let (fx, fz) = (((x - x0) / STEP).clamp(0.0, N as f32 - 1.0), ((z - z0) / STEP).clamp(0.0, N as f32 - 1.0));
     let (i, j) = ((fx as usize).min(N - 2), (fz as usize).min(N - 2));
     let (a, b) = (fx - i as f32, fz - j as f32);

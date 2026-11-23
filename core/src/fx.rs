@@ -22,7 +22,8 @@
 //! camera (fewer, larger puffs beyond `Tune::lod`); the whole list is capped at `Tune::max`.
 use crate::gfx::{Light, LightKind, Mat, Scene, Sprite, SpriteKind, H};
 use crate::math::{hash_n, smooth};
-use crate::meshgen::{v3, Geo, V3};
+use crate::meshgen::Geo;
+use crate::math::{V3, v3};
 use crate::sim::{Car, Fx};
 #[cfg(test)]
 use crate::sim::CarKind;

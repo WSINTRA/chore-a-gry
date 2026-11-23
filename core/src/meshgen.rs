@@ -35,7 +35,7 @@ pub struct MeshData {
     pub w: Vec<Influence>,
 }
 
-pub use crate::math::{v3, V3};
+use crate::math::{v3, V3};
 
 #[derive(Default, Clone)]
 pub struct Geo {

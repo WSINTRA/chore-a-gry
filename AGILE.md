@@ -128,7 +128,10 @@ on frame rate.
     reach now: it was measured at `9ed1b4d`, before `docks` and `stealth` joined the cycle. With
     exactly the items of 3.1 and 3.2 taken out of the graph, the current tree's largest cycle is
     19 (whatif.py's own list leaves `sun_at` out and gives 22). The target is 19.
-- [ ] **3.3 Move callers and drop the shims.**
+- [x] **3.3 Move callers and drop the shims.** (Callers in the core and in the WebGPU client
+  (`mirror.rs`, `sky.rs`) now name `math`, `grid` and `sun`; tex's colour `mix` is `mix3`
+  everywhere. The largest cycle is 19 of 32; `gfx, meshgen, models, tex` are a cycle of 4 of
+  their own.)
   - Every caller imports from the new modules, and the epic's re-exports are deleted.
   - Done when the largest component cycle in the report is 19 or fewer (see 3.2).
   - *End of epic: run the full set.*
@@ -236,5 +239,6 @@ on frame rate.
 | 2026-11-23 | (this) | 2.2 command list | 4.2 | 28/29 | 782 | 70% | 4 |
 | 2026-11-23 | (this) | 2.3 snapshot keys | 4.2 | 28/29 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 2.4 bridge check | 4.4 | 28/29 | 782 | 70% | 0 |
-| 2026-11-23 | (this) | 3.1 math.rs | 4.4 | 28/30 | 782 | 70% | 0 |
-| 2026-11-23 | (this) | 3.2 grid.rs, sun.rs | 4.4 | 28/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.1 math.rs | 4.4 | 28/29 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.2 grid.rs, sun.rs | 4.5 | 28/30 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.3 callers moved, shims gone | 4.7 | 19/32 | 782 | 70% | 0 |

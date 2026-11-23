@@ -283,7 +283,7 @@ pub fn indoor(x: f32, z: f32) -> f32 {
 
 /// Daylight outdoors at an hour, 0 (night) .. 1 (full day).
 pub fn daylight(hour: f32) -> f32 {
-    smooth(crate::app::sun_at(hour)[1], -0.06, 0.22)
+    smooth(crate::sun::sun_at(hour)[1], -0.06, 0.22)
 }
 
 fn seg_dist(px: f32, pz: f32, ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
@@ -441,7 +441,7 @@ mod tests {
     #[test]
     fn the_warehouse_and_its_yards_stand_in_one_tile() {
         let (ox, oz, _) = origin().expect("network.txt has a docks place");
-        let (x0, z0) = (crate::world::road_x(crate::world::cell_of(ox, oz).0), crate::world::road_z(crate::world::cell_of(ox, oz).1));
+        let (x0, z0) = (crate::grid::road_x(crate::grid::cell_of(ox, oz).0), crate::grid::road_z(crate::grid::cell_of(ox, oz).1));
         // the shell, the rooms, the kennel and the yards it builds solid things in
         for (lx, lz) in [(-HALF_X - 6.0, -HALF_Z - 6.0), (HALF_X + 9.0, HALF_Z + 6.0), (KENNEL.2, KENNEL.1)] {
             let (x, z) = (ox + lx, oz + lz);

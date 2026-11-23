@@ -4,7 +4,7 @@
 use super::build::{planarize, Ctx, Raw, STEP};
 use super::patterns::{self, GridOpt, RingOpt, Theme};
 use super::*;
-use crate::world::hash;
+use crate::math::hash;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

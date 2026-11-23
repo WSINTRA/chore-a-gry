@@ -9,7 +9,7 @@
 //! bones again.
 use super::{blend, pose_helpers, rot_x, rot_y, rot_z, set, smooth, HumanGfx};
 use crate::gfx::Scene;
-use crate::meshgen::v3;
+use crate::math::v3;
 use crate::models::{FOOT, HIP_Y, KNEE, SHOULDER_X, SHOULDER_Y};
 use crate::sim::moves::{Move, CROUCH_T, ROLLOUT_T, ROLL_T};
 use crate::sim::Player;

@@ -9,8 +9,8 @@
 //! (`Ai::bus`) and is sent to the next junction on it instead of choosing a turning.
 use crate::roads::{self, spots::Spot, P};
 use crate::sim::{Ai, CarKind, Driver, Sim};
-use crate::world::*;
 use std::sync::OnceLock;
+use crate::grid::cell_of;
 
 /// The bus's livery.
 pub const BUS_COLOR: u32 = 0x2a8a5a;

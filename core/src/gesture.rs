@@ -5,9 +5,10 @@
 //! here what the body should do (`body`), poses the figure, then calls `pose_hand` for the
 //! fingers. `face.rs` is the face.
 use crate::gfx::{Scene, H};
-use crate::meshgen::{v3, Bone, V3};
+use crate::meshgen::Bone;
+use crate::math::{V3, v3};
 use crate::models::{FOOT, HIP_Y, KNEE};
-use crate::render::{rot_y, rot_z, smooth};
+use crate::math::{rot_y, rot_z, smooth};
 use nalgebra::UnitQuaternion;
 use std::f32::consts::PI;
 
@@ -492,8 +493,8 @@ impl Puppets {
             if let Some((a, dist, up)) = p.cam {
                 let (x, y, z) = if p.id == 0 { (sim.player.x, sim.player.y, sim.player.z) } else { sim.humans.iter().find(|h| h.id == p.id).map_or((0.0, 0.0, 0.0), |h| (h.x, h.y.max(crate::world::surface_y(h.x, h.z)), h.z)) };
                 let (x, z) = (x + p.cam_at.0, z + p.cam_at.2);
-                sim.cam.target = crate::meshgen::v3(x, y + up, z);
-                sim.cam.pos = crate::meshgen::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
+                sim.cam.target = crate::math::v3(x, y + up, z);
+                sim.cam.pos = crate::math::v3(x + a.sin() * dist, y + up, z + a.cos() * dist);
             }
         }
         let mut out = vec![];

@@ -1,8 +1,10 @@
 //! Engine-independent game simulation: vehicles, people, police response, weapons.
-use crate::meshgen::{v3, V3};
+use crate::math::{V3, v3};
 use crate::ragdoll::{CarSnap, Ragdoll};
 use crate::world::*;
 use std::f32::consts::PI;
+use crate::grid::cell_of;
+use crate::math::{Rng, hash, wrap_angle};
 
 pub(crate) mod graph;
 /// MOVES: sprint, high jump and dodge rolls on foot.
@@ -691,7 +693,7 @@ pub fn gait_rate(speed: f32) -> f32 {
     }
 }
 
-pub(crate) use crate::math::lerp_angle;
+use crate::math::lerp_angle;
 use crate::math::smooth01;
 
 // ---------------------------------------------------------------------------------------------

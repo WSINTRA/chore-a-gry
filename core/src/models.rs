@@ -1,7 +1,8 @@
 //! The skeleton every character shares, and the few things that are still built in code: the
 //! weapons in a hand and the windbreak on the sands. Cars, people and street props are models
 //! built in Blender (`meshgen::car_models`, `person_models`, `prop_models`).
-use crate::meshgen::{pal_uv, v3, Geo, Parts};
+use crate::meshgen::{pal_uv, Geo, Parts};
+use crate::math::v3;
 use nalgebra::{Matrix4, UnitQuaternion, Vector3};
 
 fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {

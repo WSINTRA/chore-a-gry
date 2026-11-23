@@ -7,6 +7,7 @@
 use super::*;
 use crate::docks::*;
 use crate::gfx::{Light, LightKind};
+use crate::math::hash;
 
 const STEEL: u32 = 0x2f4a5a;
 const RACK_BLUE: u32 = 0x2a4f8a;

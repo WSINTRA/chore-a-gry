@@ -13,6 +13,8 @@ use crate::plan::Kind;
 use crate::sim::{HKind, Human, Sim};
 use crate::world::*;
 use std::f32::consts::PI;
+use crate::grid::{CELL, cell_of, road_x, road_z};
+use crate::math::hash;
 
 /// What somebody at a place does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -441,7 +443,7 @@ impl Sim {
             if d < 0.35 { (0.0, 0.0, d) } else { (dx / d * speed, dz / d * speed, d) }
         };
         let home_d = (h.x - s.x).hypot(h.z - s.z);
-        let idle = |h: &mut Human, face: f32, dt: f32| h.heading = crate::sim::lerp_angle(h.heading, face, (4.0 * dt).min(1.0));
+        let idle = |h: &mut Human, face: f32, dt: f32| h.heading = crate::math::lerp_angle(h.heading, face, (4.0 * dt).min(1.0));
         if st.dodge > 0.0 {
             st.dodge -= dt;
             (vx, vz) = (st.dodge_dir.0 * 3.4, st.dodge_dir.1 * 3.4);

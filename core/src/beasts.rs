@@ -1,8 +1,10 @@
 //! Scene nodes and animation for the Blender-built animals: the cob (standing, grazing, walk, trot
 //! and canter), the running dog and the hare. Each is a set of rigid parts hinged at pivots.
 use crate::gfx::Mats;
-use crate::meshgen::{v3, Model, Parts, V3};
-use crate::render::{blend, mesh_node, parts_surfaces, pivot, rot_x, rot_y, rot_z, set, smooth, Surfs, H};
+use crate::meshgen::{Model, Parts};
+use crate::math::{V3, v3};
+use crate::render::{blend, mesh_node, parts_surfaces, pivot, set, Surfs, H};
+use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::world::ground_y;
 use crate::gfx::{Mat, Mesh, Scene};
 use nalgebra::{Matrix4, UnitQuaternion};

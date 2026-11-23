@@ -4,7 +4,8 @@ use crate::beasts::{animate_dog, animate_hare, animate_horse, build_horse, build
 use crate::animals::CoursePhase;
 use crate::gfx::{Light, LightKind, Mat, Mats};
 use crate::jobs::{LoadView, RiderState};
-use crate::meshgen::{self, v3, Bone, Geo, Model, Parts, PropModel, V3};
+use crate::meshgen::{self, Bone, Geo, Model, Parts, PropModel};
+use crate::math::{V3, v3};
 use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_X, HIP_Y, KNEE, NECK, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
@@ -25,7 +26,7 @@ pub mod fightgfx;
 mod moves;
 mod stealthgfx;
 
-pub(crate) use crate::math::{rot_x, rot_y, rot_z, smooth};
+use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
 
 pub(crate) fn mesh_node(scene: &mut Scene, surfaces: Surfs, shadows: bool) -> H {
@@ -1159,7 +1160,7 @@ impl Far {
     /// Brings the distant map up to date with where the player is and which cells are loaded.
     /// `moved`: cells were loaded or dropped this frame.
     fn sync(&mut self, scene: &mut Scene, mats: &Mats, sim: &Sim, moved: bool, lamps_on: bool) {
-        let pc = crate::world::cell_of(sim.player.x, sim.player.z);
+        let pc = crate::grid::cell_of(sim.player.x, sim.player.z);
         let tile = (pc.0.div_euclid(FAR_TILE), pc.1.div_euclid(FAR_TILE));
         let mid = (tile.0 * FAR_TILE + FAR_TILE / 2, tile.1 * FAR_TILE + FAR_TILE / 2);
         let near = |k: (i32, i32)| (k.0 - mid.0).abs() <= FAR_NEAR && (k.1 - mid.1).abs() <= FAR_NEAR;
@@ -1380,7 +1381,7 @@ impl Render {
             beacon_surf,
             beam_surf,
             time_of_day: !sky_dome,
-            hour: crate::app::DEFAULT_HOUR,
+            hour: crate::sun::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
             extra: Default::default(),
@@ -2506,7 +2507,7 @@ mod tests {
         assert!(node.pos == V3::zeros() && node.rot == UnitQuaternion::identity());
 
         // knocked down: the root goes to the world's origin and the skinned node to the body
-        let rd = Ragdoll::new(30.0, 2.0, -12.0, 0.4, v3(2.0, 3.0, 0.0), &mut crate::world::Rng(7));
+        let rd = Ragdoll::new(30.0, 2.0, -12.0, 0.4, v3(2.0, 3.0, 0.0), &mut crate::math::Rng(7));
         pose_ragdoll(&mut scene, &g, &rd, false);
         let (node, body) = (scene.get(g.skin.as_ref().unwrap().node).unwrap(), scene.get(g.body).unwrap());
         assert!(node.pos == body.pos && node.rot == body.rot && (node.pos - rd.hips()).norm() < 1.0);
@@ -2579,7 +2580,7 @@ mod tests {
         // a stand-in box never rises above the buildings it stands in for: the tallest point of
         // each tile's stand-in against the tile's own solid things, over the town's districts
         for (x, z) in [(-60.0f32, 20.0f32), (-200.0, -420.0), (-560.0, -620.0), (-700.0, -100.0), (-1000.0, 0.0), (120.0, -300.0), (-760.0, -1300.0), (-500.0, -1100.0)] {
-            let (ci, cj) = crate::world::cell_of(x, z);
+            let (ci, cj) = crate::grid::cell_of(x, z);
             let far = crate::town::far_cell(ci, cj);
             let cell = crate::town::gen_cell(ci, cj).0;
             if far.hard.v.is_empty() {

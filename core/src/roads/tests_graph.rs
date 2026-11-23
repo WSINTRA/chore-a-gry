@@ -17,7 +17,7 @@ fn graph_tiles_build() {
             tiles += 1;
             tris += parts.tex.iter().map(|g| g.1.t.len()).sum::<usize>() + parts.solid.t.len();
             solid += cell.colliders.len() + cell.obbs.len();
-            let (x0, z0) = (crate::world::road_x(ci), crate::world::road_z(cj));
+            let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
             for c in &cell.obbs {
                 assert!(c.cx >= x0 && c.cx < x0 + 80.0 && c.cz >= z0 && c.cz < z0 + 80.0);
             }

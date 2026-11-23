@@ -33,7 +33,7 @@ pub struct Mirror {
     binds: HashMap<u64, Handle<SkinnedMeshInverseBindposes>>,
 }
 
-pub fn v3(v: &chore_core::meshgen::V3) -> Vec3 {
+pub fn v3(v: &chore_core::math::V3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 

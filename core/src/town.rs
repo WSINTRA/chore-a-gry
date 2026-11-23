@@ -1,11 +1,14 @@
 //! Builds one 80 m map cell of the town: a North East coastal town of terraces, council semis,
 //! tower blocks, shop parades, works and a seafront.
-use crate::meshgen::{pal_uv, v3, Parts, PropModel, V3};
+use crate::meshgen::{pal_uv, Parts, PropModel};
+use crate::math::{V3, v3};
 use crate::tex::*;
 use crate::plan::{plan, Kind, Use};
 use crate::world::*;
 use nalgebra::{Matrix4, UnitQuaternion, Vector3};
 use std::f32::consts::{PI, TAU};
+use crate::grid::{CELL, road_z};
+use crate::math::{Rng, hash};
 
 /// Local frame for a building: x runs along its front, z into its depth; the front faces local -z.
 #[derive(Clone, Copy)]

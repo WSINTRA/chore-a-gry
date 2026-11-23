@@ -8,12 +8,15 @@
 //!
 //! Work is found at boards: the wagon on the green, and a noticeboard on roughly one block in
 //! eight. Money buys vehicles and upgrades at the wagon; a good name unlocks better work.
-use crate::sim::{door_local, gait_rate, lerp_angle, seat_local, CarKind, Driver, Fx, Input, PickKind, Pickup, Prop, Sim};
+use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, PickKind, Pickup, Prop, Sim};
+use crate::math::lerp_angle;
 use std::f32::consts::PI;
 use crate::world::*;
 use crate::plan;
 use crate::roads::{self, layout::PlotKind, spots, spots::Spot, Net};
 use std::fmt::Write as _;
+use crate::grid::cell_of;
+use crate::math::hash;
 
 /// Where you stand to look for work at the wagon.
 pub const CAMP_BOARD: (f32, f32) = (-57.5, -51.5);
@@ -2320,9 +2323,9 @@ impl Sim {
                 let inside = self.player.car.is_some() && self.player.car == job.car && (st.targets[ti].mode == Mode::Enter || st.targets[ti].follow_car);
                 if !inside {
                     let f = (self.cam.target - self.cam.pos).normalize();
-                    let r = f.cross(&crate::meshgen::v3(0.0, 1.0, 0.0)).normalize();
+                    let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).normalize();
                     let u = r.cross(&f);
-                    let p = crate::meshgen::v3(mx, surface_y(mx, mz) + 2.2, mz) - self.cam.pos;
+                    let p = crate::math::v3(mx, surface_y(mx, mz) + 2.2, mz) - self.cam.pos;
                     let _ = write!(o, ",\"mk\":[{:.2},{:.2},{:.2}],\"dist\":{:.0}", p.dot(&r), p.dot(&u), p.dot(&f), dist);
                 }
             }

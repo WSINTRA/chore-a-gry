@@ -168,7 +168,7 @@ pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
 
 /// Height of the sun over the horizon at an hour, degrees.
 pub fn sun_elevation(hour: f32) -> f32 {
-    chore_core::app::sun_at(hour)[1].clamp(-1.0, 1.0).asin().to_degrees()
+    chore_core::sun::sun_at(hour)[1].clamp(-1.0, 1.0).asin().to_degrees()
 }
 
 /// How dark it is at an hour: 0 by day, 1 at night, in between through dusk and dawn.
@@ -250,7 +250,7 @@ fn mist_at(hour: f32, tune: &Tune) -> (f32, f32) {
 
 pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium>>, quality: Res<crate::Quality>) {
     let tune = Tune::default();
-    let mist = mist_at(chore_core::app::DEFAULT_HOUR, &tune);
+    let mist = mist_at(chore_core::sun::DEFAULT_HOUR, &tune);
     let handle = mediums.add(medium(mist.0, tune.mist_h, mist.1, tune.fog_h));
     commands.spawn(Atmosphere { inner_radius: GROUND, outer_radius: GROUND + AIR, ..Atmosphere::earth(handle.clone()) });
     commands.insert_resource(Sky { medium: handle, applied: None, mist_applied: mist, graded: -1.0 });
@@ -317,7 +317,7 @@ pub fn apply(
     // under a roof the sky's fill and reflections hardly reach, and the eye opens up
     let fill_k = 1.0 + (tune.indoor_fill - 1.0) * indoor;
 
-    let s = chore_core::app::sun_at(hour);
+    let s = chore_core::sun::sun_at(hour);
     let el = sun_elevation(hour);
     // once the sun is under the horizon nothing on the ground should catch it, and the afterglow goes
     let up = smooth(el, -7.0, -0.5);

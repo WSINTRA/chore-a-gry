@@ -1,8 +1,9 @@
 //! Verlet ragdoll: eight points (shoulders, hips, hands, feet) joined by distance constraints.
 //! Used when a character is knocked down or killed, so bodies tumble, slide off cars and settle
 //! against walls instead of playing a canned animation.
-use crate::meshgen::{v3, V3};
-use crate::world::{ground_y, Rng, World};
+use crate::math::{V3, v3};
+use crate::world::{ground_y, World};
+use crate::math::Rng;
 
 pub const S_L: usize = 0;
 pub const S_R: usize = 1;

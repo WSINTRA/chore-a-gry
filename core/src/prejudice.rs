@@ -15,9 +15,11 @@
 //! it as injustice and not as bad luck; no slur is ever used in those words. The Gazette's
 //! headlines are the town's voice, in the world, not the game's. Hooks are marked
 //! `PREJUDICE HOOK`.
-use crate::sim::{lerp_angle, Ai, Driver, Fx, HKind, Sim};
+use crate::sim::{Ai, Driver, Fx, HKind, Sim};
+use crate::math::lerp_angle;
 use crate::world::*;
 use std::fmt::Write as _;
+use crate::grid::cell_of;
 
 /// How much more the same act counts for him.
 pub const BIAS: f32 = 1.5;

@@ -7,7 +7,8 @@
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, lerp_angle, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{gait_rate, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f32::consts::PI;
@@ -659,10 +660,10 @@ impl Director {
                 let left = (f.1 / 60.0).clamp(0.25, 1.0);
                 for n in 0..3 {
                     let a = self.time * 7.3 + n as f32 * 2.1;
-                    sim.fx.push(Fx::Fire { p: crate::meshgen::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) });
+                    sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.7, y + 0.55 + (a * 0.43).cos().abs() * 0.5 * left, z + a.cos() * 0.6) });
                 }
                 if (self.time * 3.0).fract() < 0.5 {
-                    sim.fx.push(Fx::Smoke { p: crate::meshgen::v3(x, y + 1.4, z), dark: true });
+                    sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 1.4, z), dark: true });
                 }
             }
         }
@@ -1867,9 +1868,9 @@ impl Director {
         let a = facing + angle;
         let (mut px, mut pz) = (tx + a.sin() * dist, tz + a.cos() * dist);
         // keep the camera out of buildings: come in along the line to the subject
-        let dir = crate::meshgen::v3(px - tx, 0.0, pz - tz);
+        let dir = crate::math::v3(px - tx, 0.0, pz - tz);
         if let Some(n) = dir.try_normalize(1e-4) {
-            let from = crate::meshgen::v3(tx, gy + height.max(0.6), tz);
+            let from = crate::math::v3(tx, gy + height.max(0.6), tz);
             if let Some(hit) = sim.world.ray_boxes(from, n, dist + 0.3) {
                 let d2 = (hit - 0.35).max(0.8);
                 px = tx + n.x * d2;
@@ -2115,13 +2116,13 @@ impl Director {
         if !self.labels.is_empty() {
             o.push_str(",\"lab\":[");
             let f = (sim.cam.target - sim.cam.pos).normalize();
-            let r = f.cross(&crate::meshgen::v3(0.0, 1.0, 0.0)).normalize();
+            let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).normalize();
             let u = r.cross(&f);
             let mut first = true;
             for l in &self.labels {
                 let Some((x, z, _, h)) = self.subject(sim, &l.on) else { continue };
                 let Some(w) = story().word(&l.word) else { continue };
-                let p = crate::meshgen::v3(x, ground_y(x, z) + h + 1.2, z) - sim.cam.pos;
+                let p = crate::math::v3(x, ground_y(x, z) + h + 1.2, z) - sim.cam.pos;
                 let _ = write!(o, "{}[\"{}\",\"{}\",{:.2},{:.2},{:.2}]", if first { "" } else { "," }, esc(&w.spelling), esc(&w.meaning), p.dot(&r), p.dot(&u), p.dot(&f));
                 first = false;
             }

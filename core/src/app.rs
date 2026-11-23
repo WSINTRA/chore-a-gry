@@ -16,7 +16,7 @@ pub const FIXED_DT: f32 = 1.0 / 60.0;
 pub const SEED: u32 = 20261;
 
 
-pub use crate::sun::{sun_at, DEFAULT_HOUR};
+use crate::sun::DEFAULT_HOUR;
 
 pub struct App {
     pub sim: Sim,
@@ -270,7 +270,7 @@ impl App {
             // `SEED` whatever happens, so a scenario only needs this to try other draws.
             "seed" => {
                 let n = g(0, SEED as f32) as u32;
-                s.rng = world::Rng(n | 1);
+                s.rng = crate::math::Rng(n | 1);
                 self.render.fx.reseed(n);
             }
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
@@ -1026,6 +1026,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use crate::sun::sun_at;
     use super::*;
 
     #[test]
