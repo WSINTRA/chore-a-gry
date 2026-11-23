@@ -9,22 +9,27 @@ story seek 5.40
 wait 0.3
 story seek 5.40
 wait 0.9
-shot 01-release-release-01-wide-ladjo
-story seek 12.60
+shot 01-release-release-01-xwide-ladjo
+story seek 14.40
 wait 0.3
-story seek 12.60
+story seek 14.40
 wait 0.9
-shot 01-release-release-02-full-ladjo
-story seek 18.60
+shot 01-release-release-02-wide-ladjo
+story seek 23.40
 wait 0.3
-story seek 18.60
+story seek 23.40
 wait 0.9
-shot 01-release-release-03-mclose-ladjo
-story seek 24.60
+shot 01-release-release-03-full-ladjo
+story seek 30.60
 wait 0.3
-story seek 24.60
+story seek 30.60
 wait 0.9
-shot 01-release-release-04-xwide-ladjo
+shot 01-release-release-04-mclose-ladjo
+story seek 36.60
+wait 0.3
+story seek 36.60
+wait 0.9
+shot 01-release-release-05-xwide-ladjo
 story play
 wait 0.4
 tap space

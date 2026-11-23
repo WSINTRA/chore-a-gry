@@ -1186,6 +1186,14 @@ pub mod embedded {
         ("story/scenes/05-crossing-over.txt", include_str!("../../../story/scenes/05-crossing-over.txt")),
         ("story/scenes/06-market-day.txt", include_str!("../../../story/scenes/06-market-day.txt")),
         ("story/scenes/06-the-horse-fair.txt", include_str!("../../../story/scenes/06-the-horse-fair.txt")),
+        ("story/scenes/07-the-approach.txt", include_str!("../../../story/scenes/07-the-approach.txt")),
+        ("story/scenes/08-the-ordeal.txt", include_str!("../../../story/scenes/08-the-ordeal.txt")),
+        ("story/scenes/09-the-exchange.txt", include_str!("../../../story/scenes/09-the-exchange.txt")),
+        ("story/scenes/10-the-warehouse.txt", include_str!("../../../story/scenes/10-the-warehouse.txt")),
+        ("story/scenes/11-the-road-back.txt", include_str!("../../../story/scenes/11-the-road-back.txt")),
+        ("story/scenes/11-the-viaduct.txt", include_str!("../../../story/scenes/11-the-viaduct.txt")),
+        ("story/scenes/12-home.txt", include_str!("../../../story/scenes/12-home.txt")),
+        ("story/scenes/12-the-papers.txt", include_str!("../../../story/scenes/12-the-papers.txt")),
     ];
 }
 

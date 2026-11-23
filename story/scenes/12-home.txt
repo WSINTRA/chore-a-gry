@@ -1,0 +1,132 @@
+# Beat 12, "Home" (docs/STORY.md section 4): return. The moor road at first light. Sophi has been
+# waiting at the lane end all night with the mare and the trap; the last drive, unhurried, past
+# the patrin on the gatepost; the fire, the old man and his daughter, the horses on the hill.
+# Abraham greets him in Romanes and he answers without thinking. The narrator's close: old
+# Abraham, years on, on the road, telling it to whoever will sit down for it. Music: Only Your
+# Self To Blame (decided 2026-11-23). Words: stiggerus, chavo, divvus, av-akai, misto, atchava.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# The HUD "entirely in Romanes" is only the drive's objective written in known words (harness/
+# TASKS.md S15); the moor lane is not on the map, so the lane end stands at the mast on Raven Howe
+# (S5), and the patrin on the gatepost is a label over a mark (S6, S10).
+
+scene 12-home
+title "Home"
+act 3
+beat 12
+draft
+needs 11-the-viaduct
+time 5.0
+music only-your-self
+start lanefoot teleport
+
+place lane "Raven Gill Lane End" fallback "Raven Howe Mast"
+place camp "Raven Gill"
+
+mark lanefoot  lane  front -67   -2.5
+mark trapmark  lane  front -55   -3
+mark sophi     lane  front -60.2 -1.4
+mark lanewide  lane  front -46    3
+mark gatepost  camp  front   3.5  1.5
+mark campedge  camp  centre  12  -10
+# the atching-place from its middle, as in 07
+mark fire      camp  centre   0.5  1.5
+mark abseat    camp  centre   2.2  2.8
+mark stand     camp  centre  -0.8  4.2
+mark sophicamp camp  centre  -2.4  3.2
+mark horses    camp  centre  12    8
+mark campwide  camp  centre  16   12
+mark camfire   camp  centre   4.5 -1.5
+
+vehicle cart trap at trapmark face bearing 0 coat 1
+cast sophi at sophi face lanefoot gesture fold face warm
+cast abraham at abseat face campedge pose sit-bale gesture mug face neutral
+prop bale bale at abseat
+
+# ------------------------------------------------------------------ stages
+
+stage waiting cut waiting
+
+stage drive ride cart campedge 8
+  text "{kushti}. The {grasni|mare}, the {patrin|sign} on the {stiggerus|gate}, the {yog|fire}, the {puro|old man}. No hurry"
+  start label patrin gatepost 14
+  then learn stiggerus; put sophi sophicamp
+
+stage home cut home
+
+stage rest wait 2
+
+done flag story.home; standing abraham 2
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue waiting
+  say d1 sophi "You look terrible." note "she has been stood here all night and will not say so" face amused
+  say d2 ladjo "You went back for the {gry}s." face warm
+  say d3 sophi "Somebody had to. You were busy." gesture shrug
+  say d4 ladjo "The key." note "all the thanks he has words for"
+  say d5 sophi "I know. Don't." face grief gesture shake
+  say d6 sophi "Get up on the trap. {dadus} has put a {patrin} on the {stiggerus} for you, like you'd not find us by now." face amused gesture point then hear stiggerus
+  say d7 sophi "I'll walk. Go slow, mind. The {grasni}'s had a long night an' all."
+
+dialogue home
+  say h1 abraham "{kushti} {divvus}, my {chavo}. {av-akai}." note "getting up off the bale, which costs him; he has sat there since three" face warm gesture wave then learn chavo; learn divvus; learn av-akai
+  say h2 ladjo "{misto}, {puro}. {atchava}." note "without thinking; it comes out of him like breath" face warm then learn misto; learn atchava
+  say h3 abraham "Listen to him." note "to Sophi and the fire; so proud he can hardly stand" face amused gesture explain
+  say h4 sophi "{dadus}. Sit down before you fall down." note "his own line, from the allotments, given back to him" face warm
+  say h5 abraham "I'll sit when I'm ready." note "sitting"
+  say n1 narrator "He answered me in our own words, without stopping to think, and I knew then he'd {atch}." note "old Abraham, years on; quiet"
+  say n2 narrator "The town's gone now, the way most of the towns went. The Gazette, the warehouse, the viaduct. The moor's still there. The moor never cared." note "a hint, not an explanation"
+  say n3 narrator "I tell it on the road, to whoever'll sit down for it. Children, mostly. They like the bit with the frying pan." note "warm"
+  say n4 narrator "They ask me what became of Ladjo. He bred horses. He was left alone, which is all he ever asked for. That's the end of it." note "plain; let it land"
+  say n5 narrator "And then they ask me what became of Mallone." note "a grin in the voice: the epilogue is coming"
+
+# ------------------------------------------------------------------ the lane end at first light
+
+cut waiting
+  0    face sophi ladjo
+  0    face ladjo sophi
+  0    shot 6 xwide on cart from lanewide lens 24 height 4 rise 1.5
+  0.8  line d1
+  6    shot 5 mclose on ladjo angle 25 lens 60
+  6.2  line d2
+  11   shot 6 medium on sophi angle 15 lens 50
+  11.2 line d3
+  14.8 line d4
+  17   shot 4 close on sophi angle 10 lens 85
+  17.2 line d5
+  21   shot 14 full on sophi+ladjo angle 70 lens 35
+  21.2 line d6
+  29   gesture sophi wave
+  29.2 line d7
+  35   end
+
+# ------------------------------------------------------------------ home: he answers in Romanes
+
+cut home
+  0    do teleport stand
+  0    face abraham ladjo
+  0    face ladjo abraham
+  0    shot 7 xwide on fire from campwide lens 28 height 5
+  0.5  pose abraham stand
+  1.2  line h1
+  7    shot 6 close on ladjo angle 20 lens 85
+  7.4  line h2
+  13   shot 5 close on abraham angle 10 lens 85
+  13.2 line h3
+  18   shot 5 medium on sophi angle 20 lens 45
+  18.2 line h4
+  23   shot 4 mclose on abraham angle -20 lens 60
+  23.2 line h5
+  24.8 pose abraham sit-bale
+  27   shot 8 wide on ladjo+abraham from camfire lens 35 height 1.6
+  27.4 line n1
+  35   shot 9 xwide on horses angle 180 lens 50 height 3
+  35.2 line n2
+  44   shot 8 full on fire angle 30 lens 35 height 1.2
+  44.4 line n3
+  52   shot 16 xwide on campedge from campwide lens 24 height 9 rise 4
+  52.8 line n4
+  62   line n5
+  64.5 fade out 3.5
+  68   end

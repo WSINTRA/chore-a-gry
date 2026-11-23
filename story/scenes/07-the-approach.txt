@@ -1,0 +1,132 @@
+# Beat 7, "The approach" (docs/STORY.md section 4): he decides to get everyone out (the horses,
+# the wagon, the old man) and scouts the atching-place the families keep. Abraham tells him the
+# way at The Green; the long drive with the trap over Skelby Moor; patrin read at the turnings;
+# the hidden camp in the fold beyond Raven Howe (`Raven Gill`), where Abraham, who got a lift,
+# is already sat by the fire. At the fire: why the place is kept quiet (docs/STORY.md section 9,
+# Britain in living memory: the stopping places closed, the councils' duty taken away in 1994).
+# Words: grigatem, chikni (heard), patrin, tem, atch.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Patrin are labels over empty marks until there is a patrin prop (harness/TASKS.md S10).
+
+scene 07-the-approach
+title "The approach"
+act 2
+beat 7
+draft
+needs 06-the-horse-fair
+time 7.5
+start edge
+
+place green "The Green"
+place mast  "Raven Howe Mast"
+place camp  "Raven Gill"
+
+# The Green from its middle, as in 02 and 05
+mark edge      green front    0    3
+mark step      green centre -15.2 -13.6
+mark trapspot  green centre -19.5  -9.0
+# the moor top: the road past the mast, a patrin by it (right is along the road)
+mark ridge     mast  front    0   -3
+mark sign1     mast  front    5    1.2
+# the lane down into the fold, and the second patrin where it leaves the road
+mark sign2     camp  front  -18    1.2
+# where the trap stands, off to the side of the fire
+mark campedge  camp  centre  12  -10
+# the atching-place from its middle: the wagon stands at -6 -2 (town/graph.rs, "hide")
+mark fire      camp  centre   0.5   1.5
+mark abseat    camp  centre   2.2   2.8
+mark stand     camp  centre  -0.8   4.2
+mark campwide  camp  centre  16    12
+
+vehicle mare trap at trapspot face bearing 200 coat 1
+cast abraham at step face edge pose sit-step gesture mug face warm
+prop bale bale at abseat
+
+# ------------------------------------------------------------------ stages
+
+stage decide talk abraham decide
+  text "Abraham, on the {varder|wagon} step"
+  then put abraham abseat
+
+stage moor ride mare ridge 10
+  text "Over the {grigatem|moor} with the {grasni|mare}: up to Raven Howe"
+  then learn grigatem
+
+stage ridge narrate ridge
+
+stage sign1 go sign1 3
+  text "Something by the road, at the cattle grid. {dik|Look} at it"
+  start label patrin sign1 12
+
+stage sign2 go sign2 4
+  text "Where the {patrin|trail-sign} points: down off the road, beyond Raven Howe"
+  start label patrin sign2 12
+  then learn patrin
+
+stage camp ride mare campedge 10
+  text "Follow the {patrin|signs} into the fold"
+
+stage arrive cut arrive
+
+stage fire talk abraham fire
+  text "Abraham, at the {yog|fire}"
+
+done flag approach.camp; standing abraham 1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue decide
+  say d1 ladjo "I'm getting out, Abraham. Off the Garth. The {gry}s, the {varder}. You an' all, if you'll come." note "he has been rehearsing it on the way over" face wary
+  say d2 abraham "Me? I'm not a horse." note "delighted" face amused gesture mug
+  say d3 abraham "Where were you thinking? Whitby? They'll have the council out before you've got the kettle on." gesture explain
+  say d4 ladjo "Somewhere Mallone's never heard of."
+  say d5 abraham "There's a place. The families have kept it since before you were born. Beyond Raven Howe, in a fold of the {grigatem}, where the moor drops to the gill." face neutral gesture point then hear grigatem
+  say d6 abraham "Nobody writes it down. You find it by the {patrin}: leaves and twigs left at the turnings. You'll see them now you know to {dik}." gesture explain then hear patrin
+  say d7 ladjo "And you?"
+  say d8 abraham "I'll be there before you. The farmer at Gill Head owes me a lift." note "smug" face amused
+  say d9 abraham "Sophi'll fetch the rest of the stock up after, a few at a time. My {chikni} can get a horse into a van that wouldn't go in for me." face warm then hear chikni
+  say d10 abraham "Take the {grasni}. She knows a hill when she sees one." gesture point
+
+dialogue ridge
+  say n1 narrator "There was a mast on Raven Howe in them days, blinking red all night for the aeroplanes. It's gone now. So are the aeroplanes." note "a small smile, no more"
+  say n2 narrator "Our people crossed that moor for longer than anybody wrote down. Nobody put the way on a map. That was the point of it." note "plain"
+
+dialogue arrive
+  say n3 narrator "I'd told him where to look. I hadn't told him what it was like to find it. A fire nobody would move him on from. Grass nobody would charge him for." note "quiet; the old man remembering his own first time"
+  say a1 abraham "You took your time." note "not getting up" face amused gesture mug
+  say a2 ladjo "I stopped at every one of your {patrin}." face warm
+  say a3 abraham "I said follow them. I never said stop and admire them." face amused gesture shake
+  say a4 ladjo "Nobody comes up here?" face wary
+  say a5 abraham "Them that need to. Sit down." gesture point
+
+dialogue fire
+  say h1 ladjo "Why keep it quiet? It's a field." gesture pockets
+  say h2 abraham "Because every field we ever stopped on, somebody wanted us off it." note "not bitter; a man stating the weather" face neutral gesture mug
+  say h3 abraham "When I was a lad there were commons and green lanes and old stopping places all over. They ditched them, fenced them, put boulders across the gateways." gesture explain
+  say h4 abraham "Then the councils had to find us sites. A duty, they called it. In ninety-four Parliament took the duty away. Now nobody has to find us anywhere." note "plain fact, no self-pity; this is the history he lived" face grief
+  say h5 abraham "So we keep this one to ourselves. Out in the {tem}, nobody counts you." face warm then learn tem
+  say h6 ladjo "Then I'll {atch} here. Me and the {gry}s." note "the first time he has said where he will be" face warm then learn atch
+  say h7 abraham "{kushti}. Now go and fetch the rest of them before Mallone notices you've gone." face amused gesture point
+
+# ------------------------------------------------------------------ the atching-place
+
+cut arrive
+  0    do teleport stand
+  0    face abraham ladjo
+  0    pose abraham sit-bale
+  0    shot 8 xwide on fire from campwide lens 24 height 6 rise 2
+  0.6  line n3
+  8    shot 5 full on abraham angle 25 lens 40 height 1.3
+  8.3  line a1
+  13   shot 5 mclose on ladjo angle 30 lens 60
+  13.2 line a2
+  18   shot 5 close on abraham angle 10 lens 75
+  18.2 line a3
+  23   shot 4 mclose on ladjo angle -30 lens 60
+  23.1 look ladjo ahead
+  23.3 line a4
+  27   shot 4 medium on ladjo+abraham angle 0 lens 35
+  27.1 look ladjo auto
+  27.2 line a5
+  31   end

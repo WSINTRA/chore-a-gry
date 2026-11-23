@@ -1,0 +1,329 @@
+VOICE: abraham-old (parts: The Puro, years on)
+Made by the story pipeline. Do not edit.
+46 takes, 0 recorded.
+
+take     01-out.n0
+scene    01-out "Out"
+speaker  The Puro, years on (narrator)
+line     Sit down, then. I've told this one on a lot of roads. There's fewer roads now, so I tell it while there's somebody to listen.
+note     old Abraham, years on, by a fire; warm, in no hurry
+file     voice/takes/01-out.n0.wav  (not recorded yet)
+
+take     01-out.n1
+scene    01-out "Out"
+speaker  The Puro, years on (narrator)
+line     Gypsies and Travellers have a history as long as anybody's. Back then, in Skelby, most folk only knew the bit in the paper.
+note     plain, unhurried; not a lecture
+file     voice/takes/01-out.n1.wav  (not recorded yet)
+
+take     01-out.n2
+scene    01-out "Out"
+speaker  The Puro, years on (narrator)
+line     This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own. I didn't know him yet. He told me this part himself.
+note     a fact, not a complaint
+file     voice/takes/01-out.n2.wav  (not recorded yet)
+
+take     01-out.n3
+scene    01-out "Out"
+speaker  The Puro, years on (narrator)
+line     Nobody came. He hadn't expected them to.
+note     let it sit
+file     voice/takes/01-out.n3.wav  (not recorded yet)
+
+take     01-out.n4
+scene    01-out "Out"
+speaker  The Puro, years on (narrator)
+line     The twelve took him into town the long way round, past everything he'd missed and nothing that had missed him.
+note     a little wry
+file     voice/takes/01-out.n4.wav  (not recorded yet)
+
+take     01-out.n5
+scene    01-out "Out"
+speaker  The Puro, years on (narrator)
+line     Three hours out. It was the first time that day. It wasn't the last.
+note     no comment needed
+file     voice/takes/01-out.n5.wav  (not recorded yet)
+
+take     03-graft.n1
+scene    03-graft "Graft"
+speaker  The Puro, years on (narrator)
+line     He did the work and they paid him short. For the risk, the man said. He never said what the risk was.
+note     even; the injustice is in the facts
+file     voice/takes/03-graft.n1.wav  (not recorded yet)
+
+take     04-the-old-man.n1
+scene    04-the-old-man "The old man"
+speaker  The Puro, years on (narrator)
+line     Maureen said there was an old man up at the allotments who'd been asking after his family. That was me. He came, he told me after, mostly to get off the Garth.
+note     light; amused at himself
+file     voice/takes/04-the-old-man.n1.wav  (not recorded yet)
+
+take     05-crossing-over.n1
+scene    05-crossing-over "Crossing over"
+speaker  The Puro, years on (narrator)
+line     A week before the fair, Mallone stopped waiting for an answer.
+note     flat; the smell of it is in the line
+file     voice/takes/05-crossing-over.n1.wav  (not recorded yet)
+
+take     05-crossing-over.n2
+scene    05-crossing-over "Crossing over"
+speaker  The Puro, years on (narrator)
+line     They followed him as far as the allotments, and then they didn't. Mallone's lads have never been up Pigeon Bank.
+note     a breath out
+file     voice/takes/05-crossing-over.n2.wav  (not recorded yet)
+
+take     05-crossing-over.n3
+scene    05-crossing-over "Crossing over"
+speaker  The Puro, years on (narrator)
+line     He wasn't trash, he told himself. He was angry, and that was worse.
+romanes  trash = TRASH (fear, afraid)
+file     voice/takes/05-crossing-over.n3.wav  (not recorded yet)
+
+take     07-the-approach.n1
+scene    07-the-approach "The approach"
+speaker  The Puro, years on (narrator)
+line     There was a mast on Raven Howe in them days, blinking red all night for the aeroplanes. It's gone now. So are the aeroplanes.
+note     a small smile, no more
+file     voice/takes/07-the-approach.n1.wav  (not recorded yet)
+
+take     07-the-approach.n2
+scene    07-the-approach "The approach"
+speaker  The Puro, years on (narrator)
+line     Our people crossed that moor for longer than anybody wrote down. Nobody put the way on a map. That was the point of it.
+note     plain
+file     voice/takes/07-the-approach.n2.wav  (not recorded yet)
+
+take     07-the-approach.n3
+scene    07-the-approach "The approach"
+speaker  The Puro, years on (narrator)
+line     I'd told him where to look. I hadn't told him what it was like to find it. A fire nobody would move him on from. Grass nobody would charge him for.
+note     quiet; the old man remembering his own first time
+file     voice/takes/07-the-approach.n3.wav  (not recorded yet)
+
+take     08-the-ordeal.n1
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     He'd been up the moor and back three times that week, a few horses at a time. On the Saturday he came down to the market to fetch Sophi, and she wasn't there.
+note     even; the dread is in the facts
+file     voice/takes/08-the-ordeal.n1.wav  (not recorded yet)
+
+take     08-the-ordeal.n2
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     He looked till the rarti came down. The bus station, the pubs, every ginnel she might have run down. Nobody had seen a thing. In Skelby, nobody ever had.
+romanes  rarti = RAR-tee (night)
+note     faster; the search in one breath
+file     voice/takes/08-the-ordeal.n2.wav  (not recorded yet)
+
+take     08-the-ordeal.n3
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     Then the phone in the box by the post office started ringing, and kept on.
+note     slow again
+file     voice/takes/08-the-ordeal.n3.wav  (not recorded yet)
+
+take     08-the-ordeal.n7
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     I'd been looking too, the other end of town. I found him stood by that box with the phone still swinging.
+note     old Abraham; quiet
+file     voice/takes/08-the-ordeal.n7.wav  (not recorded yet)
+
+take     08-the-ordeal.n4
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     He asked me what to say, and I'd nothing. All that summer I'd had a word for everything.
+note     slow; old Abraham, and it still costs him
+file     voice/takes/08-the-ordeal.n4.wav  (not recorded yet)
+
+take     08-the-ordeal.n5
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     I've been on the road a lot of years since. I still haven't found one for that night.
+file     voice/takes/08-the-ordeal.n5.wav  (not recorded yet)
+
+take     08-the-ordeal.n6
+scene    08-the-ordeal "The ordeal"
+speaker  The Puro, years on (narrator)
+line     Mallone thought family was a weakness of ours. He never had one he'd have crossed the road for.
+note     the answer to c9, years late and certain
+file     voice/takes/08-the-ordeal.n6.wav  (not recorded yet)
+
+take     09-the-exchange.n1
+scene    09-the-exchange "The exchange"
+speaker  The Puro, years on (narrator)
+line     They called him Skin and Bone. He was neither. He was a big soft-handed man who'd never missed his dinner in his life. The name was for what he left of you.
+note     dry
+file     voice/takes/09-the-exchange.n1.wav  (not recorded yet)
+
+take     09-the-exchange.n2
+scene    09-the-exchange "The exchange"
+speaker  The Puro, years on (narrator)
+line     Ladjo walked down to the staithe with his hands out of his pockets, so they could see there was nothing in them.
+note     plain
+file     voice/takes/09-the-exchange.n2.wav  (not recorded yet)
+
+take     09-the-exchange.n3
+scene    09-the-exchange "The exchange"
+speaker  The Puro, years on (narrator)
+line     He told me after he counted the bolts going across. Three. I've heard a lot of doors shut on our people. That one I wasn't there for, and I still hear it.
+note     slow
+file     voice/takes/09-the-exchange.n3.wav  (not recorded yet)
+
+take     10-the-warehouse.n1
+scene    10-the-warehouse "The warehouse"
+speaker  The Puro, years on (narrator)
+line     They'd taken his belt and his bootlaces and his money. Nobody had thought to look in his coat.
+note     dry; enjoying it
+file     voice/takes/10-the-warehouse.n1.wav  (not recorded yet)
+
+take     10-the-warehouse.n2
+scene    10-the-warehouse "The warehouse"
+speaker  The Puro, years on (narrator)
+line     Out on the floor one of Mallone's lads was turning his pockets out for the third time, and keeping very quiet about it.
+note     drier still
+file     voice/takes/10-the-warehouse.n2.wav  (not recorded yet)
+
+take     10-the-warehouse.n3
+scene    10-the-warehouse "The warehouse"
+speaker  The Puro, years on (narrator)
+line     Ladjo sat in the dark among Mallone's product, and waited for the rarti to get old.
+romanes  rarti = RAR-tee (night)
+note     slow
+file     voice/takes/10-the-warehouse.n3.wav  (not recorded yet)
+
+take     10-the-warehouse.n4
+scene    10-the-warehouse "The warehouse"
+speaker  The Puro, years on (narrator)
+line     He'd have gone round him if there'd been a way round. There wasn't.
+note     flat
+file     voice/takes/10-the-warehouse.n4.wav  (not recorded yet)
+
+take     11-the-road-back.n1
+scene    11-the-road-back "The road back"
+speaker  The Puro, years on (narrator)
+line     Mallone rang the police himself. A Gypsy had broken into his warehouse, he said, and made off with a van. For once they came quick.
+note     dry as dust
+file     voice/takes/11-the-road-back.n1.wav  (not recorded yet)
+
+take     11-the-road-back.n2
+scene    11-the-road-back "The road back"
+speaker  The Puro, years on (narrator)
+line     So now it was the lot of them: Mallone's motors behind him, and the muskras in front, who believed every word.
+romanes  muskra = MUSK-ra (policeman)
+note     a tired smile; this is the weather
+file     voice/takes/11-the-road-back.n2.wav  (not recorded yet)
+
+take     11-the-viaduct.n1
+scene    11-the-viaduct "The viaduct"
+speaker  The Puro, years on (narrator)
+line     He had, though. It was up the moor road, and the fire was lit.
+note     certain; warm
+file     voice/takes/11-the-viaduct.n1.wav  (not recorded yet)
+
+take     11-the-viaduct.n2
+scene    11-the-viaduct "The viaduct"
+speaker  The Puro, years on (narrator)
+line     He left Mallone sat on the road with the whole town lit up under him, and he never once looked back. I asked him after if he'd wanted to. He said not for long.
+note     a smile at the end
+file     voice/takes/11-the-viaduct.n2.wav  (not recorded yet)
+
+take     12-home.n1
+scene    12-home "Home"
+speaker  The Puro, years on (narrator)
+line     He answered me in our own words, without stopping to think, and I knew then he'd atch.
+romanes  atch = ATCH, to rhyme with catch (to stay, to stop)
+note     old Abraham, years on; quiet
+file     voice/takes/12-home.n1.wav  (not recorded yet)
+
+take     12-home.n2
+scene    12-home "Home"
+speaker  The Puro, years on (narrator)
+line     The town's gone now, the way most of the towns went. The Gazette, the warehouse, the viaduct. The moor's still there. The moor never cared.
+note     a hint, not an explanation
+file     voice/takes/12-home.n2.wav  (not recorded yet)
+
+take     12-home.n3
+scene    12-home "Home"
+speaker  The Puro, years on (narrator)
+line     I tell it on the road, to whoever'll sit down for it. Children, mostly. They like the bit with the frying pan.
+note     warm
+file     voice/takes/12-home.n3.wav  (not recorded yet)
+
+take     12-home.n4
+scene    12-home "Home"
+speaker  The Puro, years on (narrator)
+line     They ask me what became of Ladjo. He bred horses. He was left alone, which is all he ever asked for. That's the end of it.
+note     plain; let it land
+file     voice/takes/12-home.n4.wav  (not recorded yet)
+
+take     12-home.n5
+scene    12-home "Home"
+speaker  The Puro, years on (narrator)
+line     And then they ask me what became of Mallone.
+note     a grin in the voice: the epilogue is coming
+file     voice/takes/12-home.n5.wav  (not recorded yet)
+
+take     12-the-papers.p1
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     Mallone flew out to his villa in Spain to let the bruises go down. When he flew home there were men waiting for him at the airport, and they weren't his.
+note     relishing it, quietly
+file     voice/takes/12-the-papers.p1.wav  (not recorded yet)
+
+take     12-the-papers.p2
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     Heroin. A lot of it, and a lot of years of it. For once the paper printed the right man's name.
+note     dry
+file     voice/takes/12-the-papers.p2.wav  (not recorded yet)
+
+take     12-the-papers.p3
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     It never did print who'd put Ladjo away. You don't sell papers saying sorry.
+file     voice/takes/12-the-papers.p3.wav  (not recorded yet)
+
+take     12-the-papers.p4
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     He did five years. He came out a born-again Christian, which I've no quarrel with. Then he came out a prophet, which I have.
+note     careful; the joke is on the man, not on the faith
+file     voice/takes/12-the-papers.p4.wav  (not recorded yet)
+
+take     12-the-papers.p5
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     He'd have called himself a rashái if he'd known the word. He called himself a prophet, and charged at the door.
+romanes  rashái = rash-EYE (priest, minister)
+file     voice/takes/12-the-papers.p5.wav  (not recorded yet)
+
+take     12-the-papers.p6
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     The last I heard of him, he was selling handshakes. Ten minutes with a minister, for a price, and a foreign dignitary or two stood behind to make it look important.
+note     deadpan
+file     voice/takes/12-the-papers.p6.wav  (not recorded yet)
+
+take     12-the-papers.p7
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     The dignitaries were as bent as the ministers, and the ministers were as bent as him. Bent's the same in every language. I should know, I speak two.
+note     even-handed: corruption, not any people
+file     voice/takes/12-the-papers.p7.wav  (not recorded yet)
+
+take     12-the-papers.p8
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     They lullered the lot of them. The Gazette had it on the front page for a week. It was nearly the last front page it ever had.
+romanes  luller = LULL-er (to arrest)
+note     the frame, glimpsed and let go
+file     voice/takes/12-the-papers.p8.wav  (not recorded yet)
+
+take     12-the-papers.p9
+scene    12-the-papers "The papers"
+speaker  The Puro, years on (narrator)
+line     Right. The fire's low. Who wants to hear about the horses?
+note     warm; the end
+file     voice/takes/12-the-papers.p9.wav  (not recorded yet)
+

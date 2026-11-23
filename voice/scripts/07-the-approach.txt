@@ -1,0 +1,152 @@
+VOICE SCRIPT: 07-the-approach "The approach" (act 2, beat 7)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/07-the-approach.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+25 takes, 0 recorded.
+
+take     07-the-approach.d1
+speaker  Ladjo (ladjo)
+line     I'm getting out, Abraham. Off the Garth. The grys, the varder. You an' all, if you'll come.
+romanes  gry = GRY, to rhyme with dry (horse)
+romanes  varder = VAR-der (wagon)
+note     he has been rehearsing it on the way over
+file     voice/takes/07-the-approach.d1.wav  (not recorded yet)
+
+take     07-the-approach.d2
+speaker  Abraham (abraham)
+line     Me? I'm not a horse.
+note     delighted
+file     voice/takes/07-the-approach.d2.wav  (not recorded yet)
+
+take     07-the-approach.d3
+speaker  Abraham (abraham)
+line     Where were you thinking? Whitby? They'll have the council out before you've got the kettle on.
+file     voice/takes/07-the-approach.d3.wav  (not recorded yet)
+
+take     07-the-approach.d4
+speaker  Ladjo (ladjo)
+line     Somewhere Mallone's never heard of.
+file     voice/takes/07-the-approach.d4.wav  (not recorded yet)
+
+take     07-the-approach.d5
+speaker  Abraham (abraham)
+line     There's a place. The families have kept it since before you were born. Beyond Raven Howe, in a fold of the grígatem, where the moor drops to the gill.
+romanes  grígatem = GRIG-a-tem (heath, moor)
+file     voice/takes/07-the-approach.d5.wav  (not recorded yet)
+
+take     07-the-approach.d6
+speaker  Abraham (abraham)
+line     Nobody writes it down. You find it by the patrin: leaves and twigs left at the turnings. You'll see them now you know to dik.
+romanes  patrin = PAT-rin (leaf; a trail-sign)
+romanes  dik = DIK (to look, to see)
+file     voice/takes/07-the-approach.d6.wav  (not recorded yet)
+
+take     07-the-approach.d7
+speaker  Ladjo (ladjo)
+line     And you?
+file     voice/takes/07-the-approach.d7.wav  (not recorded yet)
+
+take     07-the-approach.d8
+speaker  Abraham (abraham)
+line     I'll be there before you. The farmer at Gill Head owes me a lift.
+note     smug
+file     voice/takes/07-the-approach.d8.wav  (not recorded yet)
+
+take     07-the-approach.d9
+speaker  Abraham (abraham)
+line     Sophi'll fetch the rest of the stock up after, a few at a time. My chikni can get a horse into a van that wouldn't go in for me.
+romanes  chikni = CHIK-nee (daughter)
+file     voice/takes/07-the-approach.d9.wav  (not recorded yet)
+
+take     07-the-approach.d10
+speaker  Abraham (abraham)
+line     Take the grasni. She knows a hill when she sees one.
+romanes  grasni = GRASS-nee (mare)
+file     voice/takes/07-the-approach.d10.wav  (not recorded yet)
+
+take     07-the-approach.n1
+speaker  The Puro, years on (narrator)
+line     There was a mast on Raven Howe in them days, blinking red all night for the aeroplanes. It's gone now. So are the aeroplanes.
+note     a small smile, no more
+file     voice/takes/07-the-approach.n1.wav  (not recorded yet)
+
+take     07-the-approach.n2
+speaker  The Puro, years on (narrator)
+line     Our people crossed that moor for longer than anybody wrote down. Nobody put the way on a map. That was the point of it.
+note     plain
+file     voice/takes/07-the-approach.n2.wav  (not recorded yet)
+
+take     07-the-approach.n3
+speaker  The Puro, years on (narrator)
+line     I'd told him where to look. I hadn't told him what it was like to find it. A fire nobody would move him on from. Grass nobody would charge him for.
+note     quiet; the old man remembering his own first time
+file     voice/takes/07-the-approach.n3.wav  (not recorded yet)
+
+take     07-the-approach.a1
+speaker  Abraham (abraham)
+line     You took your time.
+note     not getting up
+file     voice/takes/07-the-approach.a1.wav  (not recorded yet)
+
+take     07-the-approach.a2
+speaker  Ladjo (ladjo)
+line     I stopped at every one of your patrin.
+romanes  patrin = PAT-rin (leaf; a trail-sign)
+file     voice/takes/07-the-approach.a2.wav  (not recorded yet)
+
+take     07-the-approach.a3
+speaker  Abraham (abraham)
+line     I said follow them. I never said stop and admire them.
+file     voice/takes/07-the-approach.a3.wav  (not recorded yet)
+
+take     07-the-approach.a4
+speaker  Ladjo (ladjo)
+line     Nobody comes up here?
+file     voice/takes/07-the-approach.a4.wav  (not recorded yet)
+
+take     07-the-approach.a5
+speaker  Abraham (abraham)
+line     Them that need to. Sit down.
+file     voice/takes/07-the-approach.a5.wav  (not recorded yet)
+
+take     07-the-approach.h1
+speaker  Ladjo (ladjo)
+line     Why keep it quiet? It's a field.
+file     voice/takes/07-the-approach.h1.wav  (not recorded yet)
+
+take     07-the-approach.h2
+speaker  Abraham (abraham)
+line     Because every field we ever stopped on, somebody wanted us off it.
+note     not bitter; a man stating the weather
+file     voice/takes/07-the-approach.h2.wav  (not recorded yet)
+
+take     07-the-approach.h3
+speaker  Abraham (abraham)
+line     When I was a lad there were commons and green lanes and old stopping places all over. They ditched them, fenced them, put boulders across the gateways.
+file     voice/takes/07-the-approach.h3.wav  (not recorded yet)
+
+take     07-the-approach.h4
+speaker  Abraham (abraham)
+line     Then the councils had to find us sites. A duty, they called it. In ninety-four Parliament took the duty away. Now nobody has to find us anywhere.
+note     plain fact, no self-pity; this is the history he lived
+file     voice/takes/07-the-approach.h4.wav  (not recorded yet)
+
+take     07-the-approach.h5
+speaker  Abraham (abraham)
+line     So we keep this one to ourselves. Out in the tem, nobody counts you.
+romanes  tem = TEM (the countryside)
+file     voice/takes/07-the-approach.h5.wav  (not recorded yet)
+
+take     07-the-approach.h6
+speaker  Ladjo (ladjo)
+line     Then I'll atch here. Me and the grys.
+romanes  atch = ATCH, to rhyme with catch (to stay, to stop)
+romanes  gry = GRY, to rhyme with dry (horse)
+note     the first time he has said where he will be
+file     voice/takes/07-the-approach.h6.wav  (not recorded yet)
+
+take     07-the-approach.h7
+speaker  Abraham (abraham)
+line     kushti. Now go and fetch the rest of them before Mallone notices you've gone.
+romanes  kushti = KUSH-tee, the u as in push (good)
+file     voice/takes/07-the-approach.h7.wav  (not recorded yet)
+

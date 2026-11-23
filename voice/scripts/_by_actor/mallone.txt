@@ -1,0 +1,122 @@
+VOICE: mallone (parts: Skin and Bone Mallone)
+Made by the story pipeline. Do not edit.
+18 takes, 0 recorded.
+
+take     08-the-ordeal.c1
+scene    08-the-ordeal "The ordeal"
+speaker  Skin and Bone Mallone (mallone)
+line     Ladjo. I was starting to think you'd never pick up.
+note     soft, pleasant, a man with a cup of tea at his elbow
+file     voice/takes/08-the-ordeal.c1.wav  (not recorded yet)
+
+take     08-the-ordeal.c3
+scene    08-the-ordeal "The ordeal"
+speaker  Skin and Bone Mallone (mallone)
+line     Safe. Warm. She's been calling my lads some names, mind. She's her father's daughter.
+file     voice/takes/08-the-ordeal.c3.wav  (not recorded yet)
+
+take     08-the-ordeal.c4
+scene    08-the-ordeal "The ordeal"
+speaker  Skin and Bone Mallone (mallone)
+line     You've been moving horses up the moor. A few at a time. Did you think nobody watches the moor road?
+file     voice/takes/08-the-ordeal.c4.wav  (not recorded yet)
+
+take     08-the-ordeal.c6
+scene    08-the-ordeal "The ordeal"
+speaker  Skin and Bone Mallone (mallone)
+line     You. Tomorrow night, my warehouse on the staithe. On your own, nothing in your hands. You walk in, she walks out.
+file     voice/takes/08-the-ordeal.c6.wav  (not recorded yet)
+
+take     08-the-ordeal.c7
+scene    08-the-ordeal "The ordeal"
+speaker  Skin and Bone Mallone (mallone)
+line     And don't bother ringing the police, son. Who do you think they'd believe?
+note     genuinely curious
+file     voice/takes/08-the-ordeal.c7.wav  (not recorded yet)
+
+take     08-the-ordeal.c9
+scene    08-the-ordeal "The ordeal"
+speaker  Skin and Bone Mallone (mallone)
+line     I know you will. That's the thing with your lot. Family.
+note     as if it were a weakness he has found in a machine
+file     voice/takes/08-the-ordeal.c9.wav  (not recorded yet)
+
+take     09-the-exchange.x2
+scene    09-the-exchange "The exchange"
+speaker  Skin and Bone Mallone (mallone)
+line     Ladjo. On your own, and on time. I said he would, Steven, didn't I?
+note     first time we see him: soft voice, big man, pleased with himself
+file     voice/takes/09-the-exchange.x2.wav  (not recorded yet)
+
+take     09-the-exchange.x4
+scene    09-the-exchange "The exchange"
+speaker  Skin and Bone Mallone (mallone)
+line     You could've been working for me, you know. Nice car. Nice house. Instead of all that.
+file     voice/takes/09-the-exchange.x4.wav  (not recorded yet)
+
+take     09-the-exchange.x5
+scene    09-the-exchange "The exchange"
+speaker  Skin and Bone Mallone (mallone)
+line     Even now. Say the word.
+note     he means it, which is the worst of him
+file     voice/takes/09-the-exchange.x5.wav  (not recorded yet)
+
+take     09-the-exchange.x7
+scene    09-the-exchange "The exchange"
+speaker  Skin and Bone Mallone (mallone)
+line     What's that, then?
+file     voice/takes/09-the-exchange.x7.wav  (not recorded yet)
+
+take     09-the-exchange.x10
+scene    09-the-exchange "The exchange"
+speaker  Skin and Bone Mallone (mallone)
+line     Course. I'm not an animal.
+file     voice/takes/09-the-exchange.x10.wav  (not recorded yet)
+
+take     09-the-exchange.x16
+scene    09-the-exchange "The exchange"
+speaker  Skin and Bone Mallone (mallone)
+line     Put him in the back, Steven. And lock it this time.
+note     mild; the lad who lost the key does not breathe
+file     voice/takes/09-the-exchange.x16.wav  (not recorded yet)
+
+take     11-the-viaduct.v1
+scene    11-the-viaduct "The viaduct"
+speaker  Skin and Bone Mallone (mallone)
+line     That was my van.
+note     out of breath; he has walked twenty yards
+file     voice/takes/11-the-viaduct.v1.wav  (not recorded yet)
+
+take     11-the-viaduct.v3
+scene    11-the-viaduct "The viaduct"
+speaker  Skin and Bone Mallone (mallone)
+line     Steven. Sort him out.
+file     voice/takes/11-the-viaduct.v3.wav  (not recorded yet)
+
+take     11-the-viaduct.v6
+scene    11-the-viaduct "The viaduct"
+speaker  Skin and Bone Mallone (mallone)
+line     Then I'll do it myself.
+note     taking his coat off; a big man who has not had to do his own fighting for years
+file     voice/takes/11-the-viaduct.v6.wav  (not recorded yet)
+
+take     11-the-viaduct.v8
+scene    11-the-viaduct "The viaduct"
+speaker  Skin and Bone Mallone (mallone)
+line     I boxed at my own club for twelve years, son.
+file     voice/takes/11-the-viaduct.v8.wav  (not recorded yet)
+
+take     11-the-viaduct.w1
+scene    11-the-viaduct "The viaduct"
+speaker  Skin and Bone Mallone (mallone)
+line     Go on, then. Finish it.
+note     sat on the road, bleeding; frightened for the first time in years
+file     voice/takes/11-the-viaduct.w1.wav  (not recorded yet)
+
+take     11-the-viaduct.w4
+scene    11-the-viaduct "The viaduct"
+speaker  Skin and Bone Mallone (mallone)
+line     Home? You've no home. Your sort never have.
+note     spat; it is all he has left
+file     voice/takes/11-the-viaduct.w4.wav  (not recorded yet)
+

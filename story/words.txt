@@ -38,3 +38,20 @@ pogger       "pogger"       "to break"                 "POG-er"                 
 ladged       "ladged"       "ashamed, embarrassed"     "LADJD"                         feeling   "-"           docs
 grasni       "grasni"       "mare"                     "GRASS-nee"                     animals   "mare"        lav
 dadus        "dadus"        "father"                   "DAD-us"                        people    "-"           lav
+# beats 7-12 (spellings from story/lav-wordbook.txt; respellings are guesses for the author and the
+# Romani reviewers to correct)
+grigatem     "grígatem"     "heath, moor"              "GRIG-a-tem"                    nature    "-"           lav
+chikni       "chikni"       "daughter"                 "CHIK-nee"                      people    "-"           lav
+chavo        "chavo"        "boy, lad"                 "CHAV-o"                        people    "-"           lav
+kek          "kek"          "no, not"                  "KEK"                           talk      "-"           lav
+rarti        "rarti"        "night"                    "RAR-tee"                       time      "-"           lav
+wooder       "wooder"       "door"                     "WOOD-er"                       home      "-"           lav
+praster      "praster"      "to run"                   "PRAS-ter"                      movement  "-"           lav
+jal-avree    "jal avree"    "go away"                  "JAL a-VREE"                    movement  "-"           lav
+av-akai      "av akai"      "come here"                "AV a-KYE"                      movement  "-"           lav
+atchava      "atchava"      "I stay"                   "ATCH-a-va"                     movement  "-"           lav
+misto        "misto"        "well, all right"          "MIS-toe"                       feeling   "-"           lav
+divvus       "divvus"       "day"                      "DIV-us"                        time      "-"           lav
+stiggerus    "stiggerus"    "gate"                     "STIG-er-us"                    home      "-"           lav
+luller       "luller"       "to arrest"                "LULL-er"                       doing     "-"           lav
+rashai       "rashái"       "priest, minister"         "rash-EYE"                      people    "-"           lav

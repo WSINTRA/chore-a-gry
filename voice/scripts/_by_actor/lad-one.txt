@@ -1,6 +1,6 @@
 VOICE: lad-one (parts: Mallone's lad)
 Made by the story pipeline. Do not edit.
-2 takes, 0 recorded.
+3 takes, 0 recorded.
 
 take     05-crossing-over.b1
 scene    05-crossing-over "Crossing over"
@@ -15,4 +15,11 @@ speaker  Mallone's lad (lad-one)
 line     So they say.
 note     squaring up
 file     voice/takes/05-crossing-over.b7.wav  (not recorded yet)
+
+take     09-the-exchange.x12
+scene    09-the-exchange "The exchange"
+speaker  Mallone's lad (lad-one)
+line     Got him. Come here, you.
+note     grabbing an arm; enjoying it
+file     voice/takes/09-the-exchange.x12.wav  (not recorded yet)
 

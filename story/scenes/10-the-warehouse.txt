@@ -1,0 +1,78 @@
+# Beat 10, "The warehouse" (docs/STORY.md section 4): reward by wits. Held in the store room
+# among the product, in the dark. The key Sophi got into his coat opens the door; across the floor
+# low and out of the light; one of Mallone's lads at the loading bay, the only fight (he is
+# cornered); Mallone's own van at the bays and out over Beckfoot Bridge. Music: Darkest Night
+# (decided 2026-11-23). Words: wooder, praster.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Staged with what exists (harness/TASKS.md S20): the scene starts him in the store room by
+# teleport, not in the stealth system's captivity (`stealth captive`), so the door is not locked,
+# the guards do not walk their rounds or see him, and the key is spent by the stage, not by
+# `stealth give key`; the objectives say what the stealth set piece will ask of him.
+
+scene 10-the-warehouse
+title "The warehouse"
+act 3
+beat 10
+draft
+needs 09-the-exchange
+time 1.5
+start captive teleport
+
+place docks  "Mallone's Warehouse"
+place bridge "Beckfoot Bridge"
+
+# the warehouse's own frame (docks.rs): the store room x 12..22, z -13..-4, its door at x 12,
+# z -8.6..-7.2; the racking's cross aisle at x -6..-4; bay A x -16..-11 on the south wall
+mark captive  docks  centre  18.5 -10.5
+mark storein  docks  centre  14.2  -7.9
+mark cover1   docks  centre   3.0  -0.4
+mark cover2   docks  centre  -9.5   5.6
+mark bayin    docks  centre -12.0  10.0
+mark lad2     docks  centre -13.6  12.2
+mark sleeper  docks  centre   9.4   8.6
+mark van      docks  centre  -9.0  21.0
+mark out      bridge front     0   -2
+
+vehicle getaway van at van face bearing 270 colour 1
+cast lad-one at sleeper face bearing 180 pose sit gesture fold face neutral
+cast lad-two at lad2 face bearing 0 gesture tab face neutral
+
+# ------------------------------------------------------------------ stages
+
+stage dark narrate dark
+
+stage door go storein 1.5
+  text "The key in his coat. The store room {wooder|door}, quiet as you can"
+  then item key -1; learn wooder; toast "The lock turns."
+
+stage floor go cover1 1.5
+  text "Across the floor, low. Keep out of the light"
+
+stage pallets go cover2 1.5
+  text "Behind the pallets, towards the loading bays"
+
+stage bay go bayin 2
+  text "The loading bay. One of them's stood in it"
+
+stage seen narrate cornered
+
+stage cornered fight lad-two:big
+  text "He's seen you. Put him down before he shouts"
+
+stage away ride getaway out 10
+  text "Mallone's van, at the bays. {praster|Run} for it: out over Beckfoot Bridge"
+  start music darkest-night
+  then learn praster
+
+done flag warehouse.out; standing mallone -1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue dark
+  say n1 narrator "They'd taken his belt and his bootlaces and his money. Nobody had thought to look in his coat." note "dry; enjoying it"
+  say n2 narrator "Out on the floor one of Mallone's lads was turning his pockets out for the third time, and keeping very quiet about it." note "drier still"
+  say n3 narrator "Ladjo sat in the dark among Mallone's product, and waited for the {rarti} to get old." note "slow"
+
+dialogue cornered
+  say n4 narrator "He'd have gone round him if there'd been a way round. There wasn't." note "flat"

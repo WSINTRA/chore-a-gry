@@ -1,17 +1,23 @@
 VOICE SCRIPT: 01-out "Out" (act 1, beat 1)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/01-out.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-16 takes, 0 recorded.
+17 takes, 0 recorded.
+
+take     01-out.n0
+speaker  The Puro, years on (narrator)
+line     Sit down, then. I've told this one on a lot of roads. There's fewer roads now, so I tell it while there's somebody to listen.
+note     old Abraham, years on, by a fire; warm, in no hurry
+file     voice/takes/01-out.n0.wav  (not recorded yet)
 
 take     01-out.n1
-speaker  Narrator (narrator)
-line     Gypsies and Travellers have a history as long as anybody's. Round here, most folk only know the bit in the paper.
+speaker  The Puro, years on (narrator)
+line     Gypsies and Travellers have a history as long as anybody's. Back then, in Skelby, most folk only knew the bit in the paper.
 note     plain, unhurried; not a lecture
 file     voice/takes/01-out.n1.wav  (not recorded yet)
 
 take     01-out.n2
-speaker  Narrator (narrator)
-line     This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own.
+speaker  The Puro, years on (narrator)
+line     This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own. I didn't know him yet. He told me this part himself.
 note     a fact, not a complaint
 file     voice/takes/01-out.n2.wav  (not recorded yet)
 
@@ -22,13 +28,13 @@ note     to himself; dry, not sorry for himself
 file     voice/takes/01-out.l1.wav  (not recorded yet)
 
 take     01-out.n3
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     Nobody came. He hadn't expected them to.
 note     let it sit
 file     voice/takes/01-out.n3.wav  (not recorded yet)
 
 take     01-out.n4
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     The twelve took him into town the long way round, past everything he'd missed and nothing that had missed him.
 note     a little wry
 file     voice/takes/01-out.n4.wav  (not recorded yet)
@@ -92,7 +98,7 @@ line     Go on, then.
 file     voice/takes/01-out.c6.wav  (not recorded yet)
 
 take     01-out.n5
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     Three hours out. It was the first time that day. It wasn't the last.
 note     no comment needed
 file     voice/takes/01-out.n5.wav  (not recorded yet)

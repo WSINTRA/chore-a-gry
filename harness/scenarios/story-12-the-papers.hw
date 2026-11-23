@@ -1,0 +1,69 @@
+# Story scene 12-the-papers "The papers": played start to finish (made by the story pipeline from story/scenes/12-the-papers.txt; do not edit)
+story reset
+story start 12-the-papers
+until story_scene == 12-the-papers 10
+wait 1.5
+# stage papers (cut 1)
+until story_mode == cut 10
+story seek 3.60
+wait 0.3
+story seek 3.60
+wait 0.9
+shot 01-papers-papers-01-xwide-fire
+story seek 11.40
+wait 0.3
+story seek 11.40
+wait 0.9
+shot 01-papers-papers-02-full-fire
+story seek 19.80
+wait 0.3
+story seek 19.80
+wait 0.9
+shot 01-papers-papers-03-medium-abraham
+story seek 26.90
+wait 0.3
+story seek 26.90
+wait 0.9
+shot 01-papers-papers-04-mclose-ladjo
+story seek 35.20
+wait 0.3
+story seek 35.20
+wait 0.9
+shot 01-papers-papers-05-xwide-horses
+story seek 43.80
+wait 0.3
+story seek 43.80
+wait 0.9
+shot 01-papers-papers-06-close-abraham
+story seek 52.70
+wait 0.3
+story seek 52.70
+wait 0.9
+shot 01-papers-papers-07-medium-sophi-abraham
+story seek 61.90
+wait 0.3
+story seek 61.90
+wait 0.9
+shot 01-papers-papers-08-full-fire
+story seek 71.20
+wait 0.3
+story seek 71.20
+wait 0.9
+shot 01-papers-papers-09-wide-ladjo-abraham
+story seek 79.50
+wait 0.3
+story seek 79.50
+wait 0.9
+shot 01-papers-papers-10-xwide-fire
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+# the scene is done and has left its mark
+until story_done ~ 12-the-papers 20
+wait 1.0
+shot 02-end
+expect story_flags ~ story.epilogue
+expect story_known ~ rashai
+expect story_known ~ luller
+expect story_errors == 0

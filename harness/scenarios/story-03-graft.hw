@@ -43,7 +43,7 @@ story seek 8.00
 wait 0.3
 story seek 8.00
 wait 0.9
-shot 04-offer-offer-02-medium-mallones-man
+shot 04-offer-offer-02-medium-garbo
 story seek 13.60
 wait 0.3
 story seek 13.60
@@ -53,12 +53,12 @@ story seek 18.40
 wait 0.3
 story seek 18.40
 wait 0.9
-shot 04-offer-offer-04-mclose-ladjo-mallones-man
+shot 04-offer-offer-04-mclose-ladjo-garbo
 story seek 24.20
 wait 0.3
 story seek 24.20
 wait 0.9
-shot 04-offer-offer-05-close-mallones-man
+shot 04-offer-offer-05-close-garbo
 story seek 30.60
 wait 0.3
 story seek 30.60
@@ -68,7 +68,7 @@ story seek 37.50
 wait 0.3
 story seek 37.50
 wait 0.9
-shot 04-offer-offer-07-mclose-mallones-man
+shot 04-offer-offer-07-mclose-garbo
 story play
 wait 0.4
 tap space

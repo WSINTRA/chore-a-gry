@@ -1,0 +1,115 @@
+# Story scene 09-the-exchange "The exchange": played start to finish (made by the story pipeline from story/scenes/09-the-exchange.txt; do not edit)
+story reset
+story start 09-the-exchange
+until story_scene == 09-the-exchange 10
+wait 1.5
+# stage walk (narrate 1)
+wait 1.0
+shot 01-walk-narration
+until story_n >= 1 60
+# stage staithe (go 2)
+wait 0.5
+shot 02-staithe-objective
+story goto
+wait 1.2
+shot 02-staithe-there
+until story_n >= 2 60
+# stage inside (go 3)
+wait 0.5
+shot 03-inside-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 03-inside-there
+until story_n >= 3 60
+# stage exchange (cut 4)
+until story_mode == cut 10
+story seek 4.20
+wait 0.3
+story seek 4.20
+wait 0.9
+shot 04-exchange-exchange-01-wide-ladjo-mallone
+story seek 11.20
+wait 0.3
+story seek 11.20
+wait 0.9
+shot 04-exchange-exchange-02-medium-mallone
+story seek 15.80
+wait 0.3
+story seek 15.80
+wait 0.9
+shot 04-exchange-exchange-03-mclose-garbo
+story seek 23.00
+wait 0.3
+story seek 23.00
+wait 0.9
+shot 04-exchange-exchange-04-mclose-mallone
+story seek 29.40
+wait 0.3
+story seek 29.40
+wait 0.9
+shot 04-exchange-exchange-05-close-ladjo
+story seek 32.80
+wait 0.3
+story seek 32.80
+wait 0.9
+shot 04-exchange-exchange-06-close-mallone
+story seek 36.10
+wait 0.3
+story seek 36.10
+wait 0.9
+shot 04-exchange-exchange-07-mclose-garbo
+story seek 39.60
+wait 0.3
+story seek 39.60
+wait 0.9
+shot 04-exchange-exchange-08-close-ladjo
+story seek 43.40
+wait 0.3
+story seek 43.40
+wait 0.9
+shot 04-exchange-exchange-09-medium-mallone
+story seek 48.60
+wait 0.3
+story seek 48.60
+wait 0.9
+shot 04-exchange-exchange-10-full-sophi-garbo
+story seek 54.60
+wait 0.3
+story seek 54.60
+wait 0.9
+shot 04-exchange-exchange-11-medium-ladjo
+story seek 62.40
+wait 0.3
+story seek 62.40
+wait 0.9
+shot 04-exchange-exchange-12-mclose-ladjo-sophi
+story seek 69.60
+wait 0.3
+story seek 69.60
+wait 0.9
+shot 04-exchange-exchange-13-wide-sophi
+story seek 75.60
+wait 0.3
+story seek 75.60
+wait 0.9
+shot 04-exchange-exchange-14-close-mallone
+story seek 84.00
+wait 0.3
+story seek 84.00
+wait 0.9
+shot 04-exchange-exchange-15-xwide-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+# the scene is done and has left its mark
+until story_done ~ 09-the-exchange 20
+wait 1.0
+shot 05-end
+expect story_flags ~ exchange.key
+expect story_known ~ kek
+expect story_errors == 0

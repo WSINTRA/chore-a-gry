@@ -1,0 +1,126 @@
+# Story scene 08-the-ordeal "The ordeal": played start to finish (made by the story pipeline from story/scenes/08-the-ordeal.txt; do not edit)
+story reset
+story start 08-the-ordeal
+until story_scene == 08-the-ordeal 10
+wait 1.5
+# stage saturday (narrate 1)
+wait 1.0
+shot 01-saturday-narration
+until story_n >= 1 60
+# stage pitch (go 2)
+wait 0.5
+shot 02-pitch-objective
+story goto
+wait 1.2
+shot 02-pitch-there
+until story_n >= 2 60
+# stage taken (talk 3)
+story goto
+until story_control == true 10
+wait 0.9
+shot 03-taken-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 3 60
+# stage busst (go 4)
+wait 0.5
+shot 04-busst-objective
+story goto
+wait 1.2
+shot 04-busst-there
+until story_n >= 4 60
+# stage pub (go 5)
+wait 0.5
+shot 05-pub-objective
+story goto
+wait 1.2
+shot 05-pub-there
+until story_n >= 5 60
+# stage dark (narrate 6)
+wait 1.0
+shot 06-dark-narration
+until story_n >= 6 60
+# stage phone (go 7)
+wait 0.5
+shot 07-phone-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 07-phone-there
+until story_n >= 7 60
+# stage call (cut 8)
+until story_mode == cut 10
+story seek 3.00
+wait 0.3
+story seek 3.00
+wait 0.9
+shot 08-call-call-01-wide-ladjo
+story seek 36.20
+wait 0.3
+story seek 36.20
+wait 0.9
+shot 08-call-call-02-mclose-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 8 60
+# stage found (narrate 9)
+wait 1.0
+shot 09-found-narration
+until story_n >= 9 60
+# stage silent (cut 10)
+until story_mode == cut 10
+story seek 4.20
+wait 0.3
+story seek 4.20
+wait 0.9
+shot 10-silent-silent-01-full-ladjo-abraham
+story seek 11.20
+wait 0.3
+story seek 11.20
+wait 0.9
+shot 10-silent-silent-02-close-abraham
+story seek 17.00
+wait 0.3
+story seek 17.00
+wait 0.9
+shot 10-silent-silent-03-mclose-ladjo
+story seek 22.60
+wait 0.3
+story seek 22.60
+wait 0.9
+shot 10-silent-silent-04-close-abraham
+story seek 31.00
+wait 0.3
+story seek 31.00
+wait 0.9
+shot 10-silent-silent-05-medium-ladjo-abraham
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 10 60
+# stage after (narrate 11)
+wait 1.0
+shot 11-after-narration
+# the scene is done and has left its mark
+until story_done ~ 08-the-ordeal 20
+wait 1.0
+shot 12-end
+expect story_flags ~ ordeal.call
+expect story_known ~ rarti
+expect story_errors == 0
