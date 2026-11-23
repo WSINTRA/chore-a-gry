@@ -442,6 +442,42 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
   This is also the first full set since epic 1, so it covers what the notes above left for the
   Studio (the WebGPU build of 4.1 to 5.5b, the quick sets of 4.1 and 4.2, the full sets of epics
   1 to 5). The 20-run loops of 1.4 were not re-run.
+- **Full set at the end of epic 7** (`9b8a92d`): WebGPU 26 of 26 at 59 to 61 fps mean; WebGL
+  `smoke people districts` pass (56 to 60 fps mean), `stealth` failed its first block. See the
+  stealth note below.
+- **Epic 8** changed no code that runs (every addition is under `#[cfg(test)]`, and tools), so
+  epic 7's set stands for it.
+- **How epics 8 and 9 were checked.** The Studio was busy timing full sets, so 8.1 to 9.10c
+  were committed on this machine's tests, then each commit's own tree (a `git archive` of it)
+  was run through the Studio's core tests: all pass (147 tests at 8.1 rising to 159), the tex
+  and tile goldens and the golden of what the page is told included, so those hashes agree
+  across the two machines. The quick sets of 9.1 to 9.9 are covered by epic 9's full set at
+  the last code commit. *Pitfall found on the way:* `git archive` stamps every file with the
+  commit's time, so on a slot that had built newer sources cargo reused its old binary; the
+  first round of per-commit tests (all "147") and a first try at an epic 6 build were stale and
+  were run again with the files stamped now (`tar -m`).
+- **Full set at the end of epic 9, and every scenario on WebGPU** (`2266e8a`): WebGPU 71 of
+  73 passed at 42 to 61 fps mean; the other two (`new-streets`, `night`) stopped on
+  `ENOSPC: no space left on device` writing a screenshot on the Studio (129 GB free again
+  afterwards) and passed when run again (60 fps mean each), so all 73 pass. The slowest were `job-moor` (42 fps mean, 31
+  lowest) and `job-chippy` (48, 41), neither in the usual set, so there is nothing of this
+  run's to compare them with. WebGL: `smoke people districts` pass (59 to 60 fps mean),
+  `stealth` failed its first block again.
+- **WebGL `stealth`, first block.** It fails as one piece (no `g0_*` fields within the 3 s
+  `until`, the light 0.08): 1 of 1 at epic 7's full set, 2 of 4 re-runs at epic 7, epic 9's
+  set; a real epic 6 build passed 5 of 5 (and its full set). Epic 7 changed nothing the
+  Fyrox client gets (the same caps values, the camera read through a method), so the change
+  is in timing, not in what happens. The cause: the block put the guard down (`stealth guard`)
+  while the player was still at the start, a kilometre off, then moved him (`stealth at`); the
+  sim's clean-up of far people (230 m) removes the guard if one of its ticks falls between the
+  two lines, and then the warehouse has no guards. Whether it does depends on frame timing at
+  the start (WebGL's catch-up frames). The scenario now puts the player there first
+  (`stealth at` loads the cells round him), as every later block already has him on site; a
+  test change only. On epic 9's build it then passed 5 of 5 on WebGL (59 to 60 fps mean) and
+  2 of 2 on WebGPU.
+- **Not done:** the stash entry `maint2-epic8-wip-afe450` (`4969382`), used to set epic 8 aside
+  while measuring 7.1, was applied but not dropped: the command was refused by the
+  environment's permission classifier. It is in the shared stash list and can be dropped.
 
 ## Score log
 
@@ -491,3 +527,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.10a app tests to app/tests.rs | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.10b shell commands to app/commands.rs | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.10c harness cameras to app/photo.rs (app.rs 452 lines; registration 7.8, code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | epic 9 checkpoint: stealth scenario places the player first; run notes | 5.1 | 19/32 | 772 | 68% | 0 |
