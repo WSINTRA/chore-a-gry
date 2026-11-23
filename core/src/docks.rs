@@ -23,9 +23,9 @@ pub type Rect = (f32, f32, f32, f32);
 
 /// The shell: half its length (x) and width (z), the eaves and the ridge.
 pub const HALF_X: f32 = 22.0;
-pub const HALF_Z: f32 = 13.0;
-pub const EAVES: f32 = 8.0;
-pub const RIDGE: f32 = 10.0;
+pub(crate) const HALF_Z: f32 = 13.0;
+pub(crate) const EAVES: f32 = 8.0;
+pub(crate) const RIDGE: f32 = 10.0;
 /// What the camera is kept under on the main floor (under the roof's purlins).
 pub(crate) const MAIN_CEIL: f32 = 7.6;
 /// The block-built rooms at the east end: their walls and flat ceilings.
@@ -50,13 +50,13 @@ pub const OPENINGS: [(u8, f32, f32, f32); 5] = [
 /// The store room and the office, and the door into each from the main floor (on the partition
 /// at `EAST_X`: from, to along z).
 pub const STORE: Rect = (EAST_X, -HALF_Z, HALF_X, -4.0);
-pub const STORE_DOOR: (f32, f32) = (-8.6, -7.2);
-pub const OFFICE: Rect = (EAST_X, 4.0, HALF_X, HALF_Z);
-pub const OFFICE_DOOR: (f32, f32) = (6.0, 7.4);
+pub(crate) const STORE_DOOR: (f32, f32) = (-8.6, -7.2);
+pub(crate) const OFFICE: Rect = (EAST_X, 4.0, HALF_X, HALF_Z);
+pub(crate) const OFFICE_DOOR: (f32, f32) = (6.0, 7.4);
 
 /// Runs of pallet racking: (x0, z0, x1, z1), 5 m high, with a cross aisle at x -6..-4.
 pub const RACK_H: f32 = 5.0;
-pub const RACKS: [Rect; 6] = [(-19.0, -9.6, -6.0, -8.4), (-4.0, -9.6, 8.0, -8.4), (-19.0, -3.6, -6.0, -2.4), (-4.0, -3.6, 8.0, -2.4), (-19.0, 2.4, -6.0, 3.6), (-4.0, 2.4, 8.0, 3.6)];
+pub(crate) const RACKS: [Rect; 6] = [(-19.0, -9.6, -6.0, -8.4), (-4.0, -9.6, 8.0, -8.4), (-19.0, -3.6, -6.0, -2.4), (-4.0, -3.6, 8.0, -2.4), (-19.0, 2.4, -6.0, 3.6), (-4.0, 2.4, 8.0, 3.6)];
 
 /// Pallets of product stood on the floor: low cover (a man crouched behind one is hidden from
 /// one standing on the other side). (x, z, half x, half z, height)
@@ -91,14 +91,14 @@ pub const SKYLIGHTS: [Rect; 3] = [(-17.0, -7.0, -13.0, -4.0), (-3.0, -7.0, 1.0, 
 
 /// Sodium lamps on tall poles round the outside (x, z), 9 m high.
 pub const LAMPS: [(f32, f32); 7] = [(-26.0, 16.5), (0.0, 21.0), (24.0, 20.0), (-31.0, -4.0), (-30.0, -23.0), (30.0, -24.0), (-41.0, -23.0)];
-pub const LAMP_H: f32 = 9.0;
-pub const LAMP_COLOR: u32 = 0xffa040;
+pub(crate) const LAMP_H: f32 = 9.0;
+pub(crate) const LAMP_COLOR: u32 = 0xffa040;
 
 /// Where the quay's edge is (z). Its coping is a kerb a swimmer cannot get over except at the
 /// ladders (x of each), which he climbs.
 pub const QUAY_Z: f32 = 37.0;
-pub const QUAY_X: (f32, f32) = (-46.0, 66.0);
-pub const LADDERS: [f32; 3] = [-29.75, 0.25, 30.25];
+pub(crate) const QUAY_X: (f32, f32) = (-46.0, 66.0);
+pub(crate) const LADDERS: [f32; 3] = [-29.75, 0.25, 30.25];
 
 /// A swimmer at the foot of one of the quay's ladders: the point on the quay it brings him up to.
 pub fn ladder_top(x: f32, z: f32) -> Option<(f32, f32)> {
@@ -122,17 +122,17 @@ pub enum Spot {
 }
 
 pub const SPOTS: [(Spot, f32, f32); 5] = [(Spot::Kennel, 25.8, -10.3), (Spot::Heap, 19.0, 2.6), (Spot::Drop, -12.0, -1.6), (Spot::Desk, 17.0, 10.6), (Spot::Fuse, 21.4, 5.2)];
-pub const SPOT_REACH: f32 = 2.2;
+pub(crate) const SPOT_REACH: f32 = 2.2;
 
 /// The kennel's run, where the dogs are while they are penned (x0, z0, x1, z1), and the yard
 /// they roam once let out.
 pub const KENNEL: Rect = (25.0, -16.5, 30.0, -11.0);
-pub const DOG_YARD: Rect = (-30.0, -30.0, 32.0, 30.0);
+pub(crate) const DOG_YARD: Rect = (-30.0, -30.0, 32.0, 30.0);
 
 /// Where the van stands at the loading bays (x, z, heading), for the way out by road, and how
 /// far from the middle of the warehouse he must get in a vehicle for that to count.
 pub const VAN: (f32, f32, f32) = (-9.0, 21.0, -1.571);
-pub const ESCAPE_ROAD: f32 = 75.0;
+pub(crate) const ESCAPE_ROAD: f32 = 75.0;
 /// Out by water: he has swum, and is this far from the middle of the warehouse.
 pub const ESCAPE_WATER: f32 = 60.0;
 
@@ -240,7 +240,7 @@ pub fn origin() -> Option<(f32, f32, f32)> {
 pub fn local(x: f32, z: f32) -> Option<(f32, f32)> {
     origin().map(|(ox, oz, _)| (x - ox, z - oz))
 }
-pub fn world(lx: f32, lz: f32) -> (f32, f32) {
+pub(crate) fn world(lx: f32, lz: f32) -> (f32, f32) {
     let (ox, oz, _) = origin().unwrap_or((0.0, 0.0, 0.0));
     (lx + ox, lz + oz)
 }

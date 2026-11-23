@@ -10,8 +10,8 @@ use std::sync::OnceLock;
 
 /// West and north edges of the plan, in cells, and its size.
 pub const I0: i32 = -32;
-pub const J0: i32 = -18;
-pub const W: i32 = 38;
+pub(crate) const J0: i32 = -18;
+pub(crate) const W: i32 = 38;
 pub const H: i32 = 38;
 /// Width of the band inside the west, north and south edges over which the plan's heights give
 /// way to the procedural terrain, metres.

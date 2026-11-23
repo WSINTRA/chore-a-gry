@@ -196,7 +196,15 @@ on frame rate.
   `terrain`) and `SNAPSHOT_KEYS`, which only tests read. `score.py` and `contracts.py` find the
   lists whether they are `pub` or `pub(crate)`.)
 - [ ] **5.5** Add `#![warn(unreachable_pub)]`, or a `tools/maint` check that does the same job,
-  and fix what it finds.
+  and fix what it finds. *Split in two (5.5a, 5.5b):* `unreachable_pub` finds nothing here,
+  because every core module is `pub mod`, so everything is reachable.
+  - [x] **5.5a** `tools/maint/pubcheck.py` (in `run_all.sh` and the report): a core item should
+    be `pub` only when a client (the two clients, the executors, `tools/maps`) names it or
+    reaches it as the type of a `pub` field or result. 99 top-level items no client names
+    became `pub(crate)`; the compiler then named the 172 that must stay `pub` (field and result
+    types down to `Sim`, `Scene` and `Director`, which the clients reach through `App`).
+  - [ ] **5.5b** The over-exposed types kept `pub` only because a `pub` field or method shows
+    them: lower that field or method too when no client names it.
   - Done when the pub share of top-level items is 55% or less and there are 40 or fewer pub items
     never used outside their file.
   - *End of epic: run the full set, then stop and report the score log.*
@@ -291,3 +299,4 @@ on frame rate.
 | 2026-11-23 | (this) | 5.2 story, jobs surface | 4.7 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.3 sim, moves, fight, boxing surface | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.4 the rest of the surface | 4.8 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.5a pubcheck, client-unnamed items pub(crate) | 4.9 | 19/32 | 782 | 70% | 0 |

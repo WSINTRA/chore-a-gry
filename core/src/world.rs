@@ -16,9 +16,9 @@ use std::collections::HashMap;
 
 /// Index of the last north-south road (the beachfront drive).
 pub const MAX_I: i32 = 5;
-pub const BEACH0: f32 = 196.0;
-pub const SHORE: f32 = 262.0;
-pub const MAX_X: f32 = 288.0;
+pub(crate) const BEACH0: f32 = 196.0;
+pub(crate) const SHORE: f32 = 262.0;
+pub(crate) const MAX_X: f32 = 288.0;
 pub const LANE: f32 = 4.0;
 pub(crate) const LOAD_R: i32 = 4;
 /// Height of the pavement above the carriageway.
@@ -30,10 +30,10 @@ pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
     let nd = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
     (nd.x, nd.z)
 }
-pub fn nearest_node(x: f32, z: f32) -> (i32, i32) {
+pub(crate) fn nearest_node(x: f32, z: f32) -> (i32, i32) {
     (crate::roads::net().nearest_junction(x, z) as i32, 0)
 }
-pub fn block_center(bi: i32, bj: i32) -> (f32, f32) {
+pub(crate) fn block_center(bi: i32, bj: i32) -> (f32, f32) {
     (-200.0 + CELL * bi as f32, -200.0 + CELL * bj as f32)
 }
 fn lattice(x: i32, z: i32, s: u32) -> f32 {
@@ -182,12 +182,12 @@ pub fn pier_z() -> Option<f32> {
     static Z: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *Z.get_or_init(|| crate::roads::net().layout.places.iter().find(|p| p.kind == "pier").map(|p| p.z))
 }
-pub const PIER_END: f32 = 300.0;
+pub(crate) const PIER_END: f32 = 300.0;
 /// Where the deck widens for the pavilion.
 pub const PIER_HEAD: f32 = 262.0;
-pub const PIER_HALF: f32 = 3.6;
-pub const PIER_HEAD_HALF: f32 = 9.0;
-pub const PIER_Y: f32 = 1.7;
+pub(crate) const PIER_HALF: f32 = 3.6;
+pub(crate) const PIER_HEAD_HALF: f32 = 9.0;
+pub(crate) const PIER_Y: f32 = 1.7;
 
 /// Height of the walkable surface: pavements, verges and the promenade sit a kerb above the
 /// road, and the pier's deck above the sands.

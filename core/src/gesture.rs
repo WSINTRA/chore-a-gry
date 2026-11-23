@@ -25,11 +25,11 @@ pub(crate) const POSES: [&str; 6] = ["stand", "sit", "lean", "sit-step", "sit-ba
 pub const BONES: [&str; 6] = ["hand", "idx1", "idx2", "fng1", "fng2", "thumb"];
 
 pub const H_RELAXED: u8 = 1;
-pub const H_FIST: u8 = 2;
+pub(crate) const H_FIST: u8 = 2;
 pub(crate) const H_POINT: u8 = 3;
-pub const H_OPEN: u8 = 4;
-pub const H_REINS: u8 = 5;
-pub const H_MUG: u8 = 6;
+pub(crate) const H_OPEN: u8 = 4;
+pub(crate) const H_REINS: u8 = 5;
+pub(crate) const H_MUG: u8 = 6;
 pub(crate) const H_POCKETS: u8 = 7;
 
 /// A figure's performance this frame, set by whatever directs it (the story's director for its

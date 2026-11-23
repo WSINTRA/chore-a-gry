@@ -620,7 +620,7 @@ pub(crate) fn tokens(line: &str) -> Result<Vec<String>, String> {
 // Parsing
 // ---------------------------------------------------------------------------------------------
 
-pub struct P<'a> {
+pub(crate) struct P<'a> {
     file: &'a str,
     issues: &'a mut Vec<Issue>,
 }

@@ -479,8 +479,8 @@ pub const PERSON_COUNT: usize = 19;
 pub const PERSON_CAST: usize = 13;
 /// The story's people who have a model of their own (`story/cast.txt`, look `person:<name>`).
 pub const CAST_MODELS: [&str; 6] = ["abraham", "sophi", "maureen", "lieutenant", "mallone", "constable"];
-pub const PERSON_BOBBY: usize = 10;
-pub const PERSON_ARMED: usize = 12;
+pub(crate) const PERSON_BOBBY: usize = 10;
+pub(crate) const PERSON_ARMED: usize = 12;
 /// The two women (puffer jacket, long coat) are built on the men's joints: draw them smaller.
 pub const PERSON_WOMEN: [usize; 4] = [5, 6, 14, 15];
 
@@ -548,10 +548,10 @@ pub fn prop_models(p: PropModel) -> &'static [Model] {
 pub fn car_tex(i: usize) -> usize {
     crate::tex::T_CARS + i
 }
-pub fn person_tex(i: usize) -> usize {
+pub(crate) fn person_tex(i: usize) -> usize {
     crate::tex::T_PEOPLE + i
 }
-pub fn prop_tex(p: PropModel) -> usize {
+pub(crate) fn prop_tex(p: PropModel) -> usize {
     crate::tex::T_PROPS + p as usize
 }
 

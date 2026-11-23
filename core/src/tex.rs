@@ -13,7 +13,7 @@ pub(crate) type C3 = [f32; 3];
 pub fn hx(hex: u32) -> C3 {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0]
 }
-pub fn mul(a: C3, k: f32) -> C3 {
+pub(crate) fn mul(a: C3, k: f32) -> C3 {
     [a[0] * k, a[1] * k, a[2] * k]
 }
 
@@ -639,38 +639,38 @@ impl<'a> P<'a> {
 
 /// Atlas 1: 4x4 slots of 512x512.
 pub const F_TERR_A: usize = 0;
-pub const F_TERR_B: usize = 1;
-pub const F_TERR_C: usize = 2;
-pub const F_TERR_BACK: usize = 3;
-pub const F_SEMI_A: usize = 4;
-pub const F_SEMI_B: usize = 5;
-pub const F_SEMI_BACK: usize = 6;
-pub const F_GUEST_A: usize = 7;
-pub const F_GUEST_B: usize = 8;
-pub const F_SHOP_CHIPPY: usize = 9;
-pub const F_SHOP_OFFY: usize = 10;
-pub const F_SHOP_BOOKIES: usize = 11;
-pub const F_SHOP_NEWS: usize = 12;
-pub const F_SHOP_SHUT: usize = 13;
-pub const F_PUB: usize = 14;
-pub const F_ARCADE: usize = 15;
+pub(crate) const F_TERR_B: usize = 1;
+pub(crate) const F_TERR_C: usize = 2;
+pub(crate) const F_TERR_BACK: usize = 3;
+pub(crate) const F_SEMI_A: usize = 4;
+pub(crate) const F_SEMI_B: usize = 5;
+pub(crate) const F_SEMI_BACK: usize = 6;
+pub(crate) const F_GUEST_A: usize = 7;
+pub(crate) const F_GUEST_B: usize = 8;
+pub(crate) const F_SHOP_CHIPPY: usize = 9;
+pub(crate) const F_SHOP_OFFY: usize = 10;
+pub(crate) const F_SHOP_BOOKIES: usize = 11;
+pub(crate) const F_SHOP_NEWS: usize = 12;
+pub(crate) const F_SHOP_SHUT: usize = 13;
+pub(crate) const F_PUB: usize = 14;
+pub(crate) const F_ARCADE: usize = 15;
 /// Atlas 2: 4x4 slots of 512x256.
 pub const F_TOWER_A: usize = 16;
-pub const F_TOWER_B: usize = 17;
-pub const F_FLATS: usize = 18;
-pub const F_SHOP_UP_A: usize = 19;
-pub const F_SHOP_UP_B: usize = 20;
-pub const F_IND: usize = 21;
-pub const F_GARAGES: usize = 22;
-pub const F_SUPER: usize = 23;
+pub(crate) const F_TOWER_B: usize = 17;
+pub(crate) const F_FLATS: usize = 18;
+pub(crate) const F_SHOP_UP_A: usize = 19;
+pub(crate) const F_SHOP_UP_B: usize = 20;
+pub(crate) const F_IND: usize = 21;
+pub(crate) const F_GARAGES: usize = 22;
+pub(crate) const F_SUPER: usize = 23;
 pub(crate) const F_VARDO: usize = 24;
-pub const F_GRAFF_A: usize = 25;
-pub const F_GRAFF_B: usize = 26;
-pub const F_KEBAB: usize = 27;
-pub const F_TAXI: usize = 28;
-pub const F_BINGO: usize = 29;
-pub const F_BILLBOARD: usize = 30;
-pub const F_TOWER_BASE: usize = 31;
+pub(crate) const F_GRAFF_A: usize = 25;
+pub(crate) const F_GRAFF_B: usize = 26;
+pub(crate) const F_KEBAB: usize = 27;
+pub(crate) const F_TAXI: usize = 28;
+pub(crate) const F_BINGO: usize = 29;
+pub(crate) const F_BILLBOARD: usize = 30;
+pub(crate) const F_TOWER_BASE: usize = 31;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -1172,43 +1172,43 @@ pub const T_CONCRETE: usize = 6;
 pub const T_SLATE: usize = 7;
 pub const T_PANTILE: usize = 8;
 pub const T_CORRUG: usize = 9;
-pub const T_FENCE: usize = 10;
-pub const T_HEDGE: usize = 11;
+pub(crate) const T_FENCE: usize = 10;
+pub(crate) const T_HEDGE: usize = 11;
 pub const T_SAND: usize = 12;
 pub const T_COBBLE: usize = 13;
 pub const T_WATER: usize = 14;
-pub const T_FELT: usize = 15;
+pub(crate) const T_FELT: usize = 15;
 pub(crate) const T_FOLIAGE: usize = 16;
-pub const T_RAIL: usize = 17;
+pub(crate) const T_RAIL: usize = 17;
 pub(crate) const T_PIEBALD: usize = 18;
 pub const T_ATLAS1: usize = 19;
 pub const T_ATLAS2: usize = 20;
 pub const T_SKY: usize = 21;
 pub const T_FIELD: usize = 22;
-pub const T_CROP: usize = 23;
-pub const T_MOOR: usize = 24;
-pub const T_STONE: usize = 25;
+pub(crate) const T_CROP: usize = 23;
+pub(crate) const T_MOOR: usize = 24;
+pub(crate) const T_STONE: usize = 25;
 /// Leaf and bark atlas rendered in Blender (game/assets/trees.png); not generated here.
 pub const T_TREES: usize = 26;
 /// Baked atlases of the Blender-built wagon and horse (assets/vardo.py, assets/horse.py).
 pub const T_VARDO: usize = 27;
-pub const T_HORSE: usize = 28;
+pub(crate) const T_HORSE: usize = 28;
 /// Baked atlas of the Blender-built player (assets/player.py).
 pub const T_PLAYER: usize = 29;
 /// The cob's other coats (same mesh and unwrap as T_HORSE): bay, skewbald, dapple grey.
 pub const T_HORSE_BAY: usize = 30;
-pub const T_HORSE_SKEW: usize = 31;
-pub const T_HORSE_GREY: usize = 32;
+pub(crate) const T_HORSE_SKEW: usize = 31;
+pub(crate) const T_HORSE_GREY: usize = 32;
 /// The trap, the running dog and the hare (assets/cart.py, hound.py, hare.py).
 pub const T_CART: usize = 33;
-pub const T_HOUND: usize = 34;
-pub const T_HARE: usize = 35;
+pub(crate) const T_HOUND: usize = 34;
+pub(crate) const T_HARE: usize = 35;
 /// Baked atlases of the Blender-built vehicles (`meshgen::CAR_NAMES`, assets/cars.py), people
 /// (`meshgen::PERSON_NAMES`, assets/people.py) and props (`meshgen::PROP_NAMES`, assets/props.py):
 /// one texture id each, in the order of those lists.
 pub const T_CARS: usize = 36;
-pub const T_PEOPLE: usize = T_CARS + 8;
-pub const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
+pub(crate) const T_PEOPLE: usize = T_CARS + 8;
+pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
 pub const T_COUNT: usize = T_PROPS + 16;
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.

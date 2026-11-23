@@ -159,7 +159,7 @@ pub struct Sprite {
 }
 
 pub type Surf = (Mesh, Mat);
-pub type Surfs = Vec<Surf>;
+pub(crate) type Surfs = Vec<Surf>;
 
 /// The bones of a skinned mesh node, in the order the mesh's `Influence::bone` indices count them.
 #[derive(Clone, Debug)]

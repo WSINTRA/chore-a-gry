@@ -6,13 +6,13 @@ use crate::world::{ground_y, World};
 use crate::math::Rng;
 
 pub const S_L: usize = 0;
-pub const S_R: usize = 1;
+pub(crate) const S_R: usize = 1;
 pub(crate) const H_L: usize = 2;
 pub(crate) const H_R: usize = 3;
-pub const HAND_L: usize = 4;
-pub const HAND_R: usize = 5;
-pub const FOOT_L: usize = 6;
-pub const FOOT_R: usize = 7;
+pub(crate) const HAND_L: usize = 4;
+pub(crate) const HAND_R: usize = 5;
+pub(crate) const FOOT_L: usize = 6;
+pub(crate) const FOOT_R: usize = 7;
 
 /// Standing pose in model space (x = left, y = up, z = forward).
 const LOCAL: [[f32; 3]; 8] = [

@@ -14,10 +14,10 @@ pub fn v3(x: f32, y: f32, z: f32) -> V3 {
 pub fn rot_y(a: f32) -> UnitQuaternion<f32> {
     UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
 }
-pub fn rot_x(a: f32) -> UnitQuaternion<f32> {
+pub(crate) fn rot_x(a: f32) -> UnitQuaternion<f32> {
     UnitQuaternion::from_axis_angle(&Vector3::x_axis(), a)
 }
-pub fn rot_z(a: f32) -> UnitQuaternion<f32> {
+pub(crate) fn rot_z(a: f32) -> UnitQuaternion<f32> {
     UnitQuaternion::from_axis_angle(&Vector3::z_axis(), a)
 }
 
