@@ -5,7 +5,7 @@
 # (decided 2026-11-23). Words: wooder, praster.
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# Staged with what exists (harness/TASKS.md S20): the scene starts him in the store room by
+# Staged with what exists (harness/tasks/story.md S20): the scene starts him in the store room by
 # teleport, not in the stealth system's captivity (`stealth captive`), so the door is not locked,
 # the guards do not walk their rounds or see him, and the key is spent by the stage, not by
 # `stealth give key`; the objectives say what the stealth set piece will ask of him.

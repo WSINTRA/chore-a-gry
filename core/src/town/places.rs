@@ -1414,3 +1414,6 @@ pub(super) fn fair(g: &mut Gen, cx: f32, cz: f32) {
     }
     g.c.pickups.push((cx + 2.0, cz + 6.0));
 }
+
+#[cfg(test)]
+mod tests;

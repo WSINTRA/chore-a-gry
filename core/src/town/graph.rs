@@ -2167,3 +2167,6 @@ pub fn map_json() -> String {
     o.push('}');
     o
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

@@ -6,7 +6,7 @@
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # Mallone is "only a voice": a cast member has to be somewhere, so he stands in his own office at
-# the warehouse, on the phone, a mile from any camera (harness/TASKS.md S25). The phone box is not
+# the warehouse, on the phone, a mile from any camera (harness/tasks/story.md S25). The phone box is not
 # on the map yet: it stands in front of the post office (S5).
 
 scene 08-the-ordeal

@@ -20,7 +20,7 @@ from rustlex import match_brace, strip
 
 
 def command_arms():
-    raw = read('core/src/app.rs')
+    raw = read('core/src/app/commands.rs')
     s = strip(raw)
     m = re.search(r'fn command\s*\(', s)
     o = s.index('{', m.end())
@@ -38,6 +38,14 @@ def command_arms():
                 arms |= set(re.findall(r'"([\w-]+)"', m2.group(1)))
         depth += sum(sline.count(x) for x in '{([') - sum(sline.count(x) for x in '})]')
         pos += len(sline) + 1
+    # and the commands the features answer (`fn commands` of an `impl Feature for`)
+    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+        t = open(rel, encoding='utf-8').read()
+        for m3 in re.finditer(r'impl (?:[\w:]+::)?Feature for \w+ \{', t):
+            body = t[m3.end():match_brace(t, m3.end() - 1)]
+            c3 = re.search(r'fn commands\(&self\)[^{]*\{\s*&\[([^\]]*)\]', body)
+            if c3:
+                arms |= set(re.findall(r'"([\w-]+)"', c3.group(1)))
     return arms
 
 
@@ -48,10 +56,19 @@ def pass_through():
     return set(re.findall(r"'(\w+)'", m.group(1))), native
 
 
+def docs_sections(head):
+    """The sections headed `head` of the harness's reference, one file per subsystem
+    (harness/docs/*.md), each to the next `## `."""
+    out = []
+    for f in sorted(glob.glob(os.path.join(REPO, 'harness/docs/*.md'))):
+        t = open(f, encoding='utf-8').read()
+        if f'\n{head}\n' in t:
+            out.append(t.split(f'\n{head}\n', 1)[1].split('\n## ', 1)[0])
+    return '\n'.join(out)
+
+
 def readme_commands():
-    t = read('harness/README.md')
-    sec = t.split('Game commands', 1)[1].split('\n## ', 1)[0]
-    return set(re.findall(r'^\| `(\w+)', sec, re.M))
+    return set(re.findall(r'^\| `(\w+)', docs_sections('## Commands'), re.M))
 
 
 def scenario_steps():
@@ -79,17 +96,18 @@ def snapshot_keys():
             if name in ('snapshot', 'snapshot_json') or name.endswith('_snapshot'):
                 for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
-    # the one list (app::SNAPSHOT_KEYS) also names keys made by format (the guards' g0_ .. g3_)
-    m = re.search(r'pub(?:\(crate\))? const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read('core/src/app.rs'), re.S)
-    if m:
-        for k in re.findall(r'"(\w+)"', m.group(1)):
-            keys.setdefault(k, {'core/src/app.rs:SNAPSHOT_KEYS'})
+    # the lists (app::SNAPSHOT_KEYS, the shell's, and each feature's own SNAPSHOT_KEYS) also name
+    # keys made by format (the guards' g0_ .. g3_)
+    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+        rel = os.path.relpath(rel, REPO)
+        for m in re.finditer(r'(?:pub(?:\(crate\))?\s+)?const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read(rel), re.S):
+            for k in re.findall(r'"(\w+)"', m.group(1)):
+                keys.setdefault(k, {f'{rel}:SNAPSHOT_KEYS'})
     return keys
 
 
 def readme_fields():
-    t = read('harness/README.md')
-    sec = t.split('## Snapshot fields', 1)[1].split('\n## ', 1)[0]
+    sec = docs_sections('## Snapshot fields')
     out = set()
     for tok in re.findall(r'`([^`]+)`', sec):
         for w in tok.split():
@@ -211,10 +229,26 @@ HUBS = ['core/src/sim.rs', 'core/src/app.rs', 'core/src/render.rs', 'core/src/js
 FEATURES = {'gang': r'\bgang', 'prejudice': r'\bprej', 'boxing': r'\bbox(ing)?\b|\bfists?\b|\bbout', 'moves': r'\bmoves?\b|stamina|\broll', 'fx': r'\bfx\b|ignite', 'story': r'\bstory\b', 'jobs': r'\bjobs?\b', 'radio': r'\bradio'}
 
 
-def registration():
+def code_only(h):
+    """A hub's text without comments (and, for Rust, without its tests): what wires a feature in."""
+    t = read(h)
+    if h.endswith('.rs'):
+        from rustlex import test_spans
+        s = strip(t)
+        lines = s.split('\n')
+        for a, b in test_spans(s):
+            for i in range(a - 1, b):
+                lines[i] = ''
+        return '\n'.join(lines)
+    if h.endswith('.js') or h.endswith('.mjs'):
+        return re.sub(r'//[^\n]*', '', t)
+    return t
+
+
+def registration(text=read):
     rows = []
     for f, pat in FEATURES.items():
-        hits = [h for h in HUBS if re.search(pat, read(h), re.I)]
+        hits = [h for h in HUBS if re.search(pat, text(h), re.I)]
         rows.append((f, len(hits), ', '.join(os.path.basename(h) for h in hits)))
     return rows
 
@@ -224,9 +258,15 @@ if __name__ == '__main__':
     md = ['', '### Registration points: shared hub files a gameplay feature has to be wired into', '',
           md_table(rows, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
           f'Mean: {sum(r[1] for r in rows) / len(rows):.1f} hub files per feature.']
+    code = registration(code_only)
+    md += ['', 'Counting code only (no comments; for Rust no tests):', '',
+           md_table(code, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
+           f'Mean, code only: {sum(r[1] for r in code) / len(code):.1f} hub files per feature.']
     open(f'{OUT}/contracts.md', 'a').write('\n'.join(md) + '\n')
     d = json.load(open(f'{OUT}/contracts.json'))
     d['registration'] = rows
     d['registration_mean'] = sum(r[1] for r in rows) / len(rows)
+    d['registration_code'] = code
+    d['registration_code_mean'] = sum(r[1] for r in code) / len(code)
     json.dump(d, open(f'{OUT}/contracts.json', 'w'), indent=1)
     print('\n'.join(md))

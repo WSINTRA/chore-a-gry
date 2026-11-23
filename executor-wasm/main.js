@@ -632,7 +632,12 @@ window.hw = {
     window.__hwState = h
   },
   places: (s) => { try { places = JSON.parse(s); prepNet() } catch (e) { console.error('places json', e) } },
-  job: (s) => { try { drawJobs(JSON.parse(s)) } catch (e) { console.error('job json', e, s) } },
+  // a feature's panel by name (core/src/feature.rs, `Page`): `PANELS` below draws it
+  panel: (name, s) => {
+    const draw = PANELS[name]
+    if (!draw) return console.error('no panel ' + name)
+    try { draw(JSON.parse(s)) } catch (e) { console.error(name + ' json', e, s) }
+  },
   save: (s) => { if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
   load: () => { try { return localStorage.getItem(SAVE_KEY) || '' } catch (e) { return '' } },
   toast: (s) => {
@@ -646,17 +651,24 @@ window.hw = {
   hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160) },
   sfx: (name, vol) => sfx.play(name, vol),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
-  // the story (core/src/story): what it shows, recorded takes, music
-  story: (s) => { try { drawStory(JSON.parse(s)) } catch (e) { console.error('story json', e, s) } },
+  // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
   voiceLevel: () => media.level(),
   music: (file) => media.music(file),
-  // the fight panel, Mallone's threat and ground, the stop and search (core/src/fight.rs, gang.rs, prejudice.rs)
-  fight: (s) => { try { drawFight(JSON.parse(s)) } catch (e) { console.error('fight json', e, s) } },
-  // the car radio: the station's files once at start-up, then every frame whether he is in a motor and how near a pub door
-  radioList: (json) => radio.setFiles(json),
-  radio: (motor, near) => radio.frame(motor, near),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
+}
+
+// What draws each feature's panel (`hw.panel`): the job panel, the board's list and the map's
+// markers (core/src/jobs.rs); the fight panel: the fists, Mallone's threat and ground, the stop
+// and search, the warehouse (fight.rs, gang.rs, prejudice.rs, stealth.rs); the story's page
+// (core/src/story); the car radio: the station's files once at start-up, then every frame
+// whether he is in a motor and how near a pub door (core/src/radio.rs).
+const PANELS = {
+  job: (j) => drawJobs(j),
+  fight: (j) => drawFight(j),
+  story: (j) => drawStory(j),
+  radioList: (files) => radio.setFiles(files),
+  radio: (j) => radio.frame(j.motor, j.near),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -860,7 +872,7 @@ const radio = {
   a: null, node: null, cur: -1, vol: 0, last: 0, osc: null, seek: false,
   shownTrack: -1, hud: '', hudT: 0, was: 0,
   // the game's list of files (story/music.txt), in the order they are written there
-  setFiles(json) { try { this.files = JSON.parse(json) } catch (e) { this.files = [] } },
+  setFiles(files) { this.files = Array.isArray(files) ? files : [] },
   title(file) { return file.split('/').pop().replace(/\.[a-z0-9]+$/i, '').replace(/^\d+\s+/, '') },
   // Finds out which files are there and how long each is; the running order is shuffled by the
   // day. `music/index.json` (the harness's server makes one; a host may keep one) says which

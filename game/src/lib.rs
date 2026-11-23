@@ -6,6 +6,7 @@ mod backend;
 use chore_core::{js, tex};
 
 use chore_core::app::App;
+use chore_core::gfx::Caps;
 use fyrox::graph::prelude::*;
 use fyrox::{
     core::{
@@ -103,8 +104,10 @@ impl Plugin for Game {
         .build(&mut scene.graph)
         .to_base();
         let backend = backend::Backend::new();
-        // this renderer has no sky of its own: the core paints one on a dome
-        let app = App::new(true);
+        // this renderer has no sky of its own (the core paints one on a dome) and draws no levels
+        // of detail, no sprites (fire and smoke come as plain nodes) and no lights but the one
+        // sun: it keeps one morning whatever the hour
+        let app = App::new(Caps { sky_dome: true, lod: false, time_of_day: false, sprites: false, lights: false });
         let scene = context.scenes.add(scene);
         self.state.0 = Some(Box::new(State { told_ready: false, app, backend, scene, camera, sun, indoor: 0.0 }));
         Ok(())
@@ -136,7 +139,7 @@ impl Plugin for Game {
                 }
                 scene.rendering_options.ambient_lighting_color = Color::opaque((128.0 * k) as u8, (138.0 * k) as u8, (158.0 * k) as u8);
             }
-            let cam = &st.app.sim.cam;
+            let cam = st.app.camera();
             let q = UnitQuaternion::face_towards(&(cam.target - cam.pos), &Vector3::y());
             scene.graph[st.camera].local_transform_mut().set_position(cam.pos).set_rotation(q);
             // a story shot's lens (core/src/story): the field of view follows `cam.fov`

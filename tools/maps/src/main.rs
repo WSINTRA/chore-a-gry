@@ -13,7 +13,7 @@
 //!   the four vectors and makes the result unit length again.
 //! - `<name>_r.png`: roughness in green and metallic in blue as delivered; red (the ambient
 //!   occlusion bake) is set to 255, because the client does not bind it (the occlusion is already
-//!   multiplied into the colour, see assets/MAPS.md and harness/TASKS.md G10) and it is the
+//!   multiplied into the colour, see assets/MAPS.md and harness/tasks/webgpu.md, G10) and it is the
 //!   noisiest, worst-compressing channel of the three. At the size in `orm_size`.
 //! - `<name>.hwm.z`: the mesh file, zlib-compressed (the static server does not compress).
 //!
@@ -25,7 +25,7 @@ use std::{fs, io::Write, path::{Path, PathBuf}, time::SystemTime};
 fn normal_size(name: &str, delivered: u32) -> u32 {
     match name {
         // seen from a few metres in play; the close-up harness shots at 2048 and 1024 could not
-        // be told apart (harness/TASKS.md G10)
+        // be told apart (harness/tasks/webgpu.md, G10)
         "player" | "vardo" | "horse" | "trees" => delivered.min(1024),
         // bodywork is smooth: the map carries seat cloth, tyre and trim grain, rounded edges
         _ if name.starts_with("car_") => delivered.min(512),

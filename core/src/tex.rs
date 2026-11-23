@@ -1689,3 +1689,82 @@ pub fn generate(t: usize) -> TexOut {
         _ => sky(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// FNV-1a over everything a generated texture is: size, colour, normal, emission and
+    /// roughness maps, and its flags.
+    fn hash(t: &TexOut) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut eat = |b: &[u8]| {
+            for x in b {
+                h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+        };
+        eat(&t.w.to_le_bytes());
+        eat(&t.h.to_le_bytes());
+        eat(&t.rgba);
+        for m in [&t.normal, &t.emission, &t.rough_map] {
+            eat(&[m.is_some() as u8]);
+            if let Some(m) = m {
+                eat(m);
+            }
+        }
+        eat(&t.rough.to_bits().to_le_bytes());
+        eat(&[t.alpha as u8]);
+        h
+    }
+
+    /// What every generated texture (`T_TARMAC` .. `T_STONE`; `T_SKY` among them) hashed to
+    /// when this was written. A change meant to alter a texture updates its line: run
+    /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_generated_texture -- --nocapture`
+    /// and copy the table it prints.
+    const GOLDEN: [u64; 26] = [
+        0xfcb55505d9d49d6e, // 0 tarmac
+        0x930d13be411bf70a, // 1 paving
+        0x8dd8ab20b8ca303c, // 2 grass
+        0x8a700a0471329e68, // 3 brick
+        0x60c96f997534a1b0, // 4 buff brick
+        0xbd54b2cc65b9f7a8, // 5 pebble dash
+        0x5c8eb35bf6301bb8, // 6 concrete
+        0xaf1626ece18420e3, // 7 slate
+        0x68c553dc50792b57, // 8 pantile
+        0xf5b20b091f3d5207, // 9 corrugated
+        0xfbcfc24b69d5f49b, // 10 fence
+        0xf05e63cc5a292eee, // 11 hedge
+        0xa614d1fa362f58fd, // 12 sand
+        0xe3aa7553b49dcd55, // 13 cobbles
+        0x094dca0528fc2c77, // 14 water
+        0x74c1c9fdce4c6022, // 15 felt
+        0x4c19fef9ae3a91f6, // 16 foliage
+        0xc16b963defcfc7f6, // 17 rail
+        0xb01608d025397d1a, // 18 piebald
+        0x2630b1ed6fb9faf7, // 19 atlas 1
+        0x499b9c7e11254fd1, // 20 atlas 2
+        0x703dfbf1203bf632, // 21 sky
+        0xa8160e433cd767a8, // 22 field
+        0xa8770b431339ccd4, // 23 crop
+        0xe8bf1847119959d0, // 24 moor
+        0xb7f96c2a551c56ca, // 25 stone
+    ];
+
+    /// Characterisation: every texture `generate` makes comes out as it did.
+    #[test]
+    fn every_generated_texture_is_as_it_was() {
+        let got: Vec<u64> = std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..GOLDEN.len()).map(|t| sc.spawn(move || hash(&generate(t)))).collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        if std::env::var("TEX_GOLDEN").is_ok() {
+            println!("    const GOLDEN: [u64; {}] = [", got.len());
+            for (t, h) in got.iter().enumerate() {
+                println!("        0x{h:016x}, // {t}");
+            }
+            println!("    ];");
+        }
+        let changed: Vec<usize> = (0..got.len()).filter(|t| got[*t] != GOLDEN[*t]).collect();
+        assert!(changed.is_empty(), "generated textures changed: ids {changed:?} (GOLDEN says how to update them when that is meant)");
+    }
+}

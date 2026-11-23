@@ -767,7 +767,7 @@ mod tests {
         let n = roads::net();
         println!("named places (kind, x, z, height, where `place` stands you):");
         for p in &n.layout.places {
-            let s = crate::app::place_stand(&p.name).map_or(String::from("-"), |q| format!("{:.0}, {:.0}", q.0, q.1));
+            let s = crate::app::commands::place_stand(&p.name).map_or(String::from("-"), |q| format!("{:.0}, {:.0}", q.0, q.1));
             println!("  {:12} {:7.0} {:7.0} {:6.1}  {:30} stand {}", p.kind, p.x, p.z, ground_y(p.x, p.z), p.name, s);
         }
         println!("\nnamed roads (class, total length, from, to):");

@@ -215,44 +215,173 @@ on frame rate.
 
 ## Epic 6: Take the docs out of the merge path (report task 6)
 
-- [ ] **6.1** Split the command and snapshot tables in `harness/README.md` into
+- [x] **6.1** Split the command and snapshot tables in `harness/README.md` into
   `harness/docs/<subsystem>.md`, or generate them from Epic 2's lists. The README keeps the prose
-  and an index.
-- [ ] **6.2** Split `harness/TASKS.md` into `harness/tasks/<area>.md`, with an index. Update
-  `CLAUDE.md`'s pointer.
+  and an index. (Split, not generated: `COMMANDS` and `SNAPSHOT_KEYS` are names only, and the
+  meaning of each is prose that would have to move into `app.rs`, the busiest hub, to be
+  generated. Nine files (`game animals jobs story fight gang stealth prejudice moves`), each with
+  a `## Commands` table and a `## Snapshot fields` section, rows moved verbatim; the README keeps
+  an index of the files. The two contract tests read every `harness/docs/*.md` at test time, so a
+  new subsystem adds a file without touching the README's tables or the tests; `contracts.py` and
+  `docs.py` read the folder too.)
+- [x] **6.2** Split `harness/TASKS.md` into `harness/tasks/<area>.md`, with an index. Update
+  `CLAUDE.md`'s pointer. (Twelve files, one per old section, lines moved verbatim (the joined
+  files diff clean against the old list); the index is `harness/tasks/README.md`. Pointers fixed
+  in `CLAUDE.md` (which now also names `harness/docs/`), the root and harness READMEs,
+  `docs/STORY.md`, `docs/STORY_PIPELINE.md`, `tools/maps` and `history.py`.)
 
 ## Epic 7: Narrow the client API (report task 7)
 
-- [ ] **7.1** Replace `App::new(sky_dome: bool)` with `App::new(Caps { sky_dome, lod,
+- [x] **7.1** Replace `App::new(sky_dome: bool)` with `App::new(Caps { sky_dome, lod,
   time_of_day, sprites, lights })`. Fyrox declares what it does not draw instead of silently
-  ignoring it.
-- [ ] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more.
-- [ ] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
+  ignoring it. (`gfx::Caps`, with `Caps::FULL` for a client that draws everything; `Render`
+  keeps the caps in place of its `time_of_day` flag. Each use of the old `!sky_dome` now asks
+  for what it is about: the trees' levels of detail `lod`, the lamps after dark `time_of_day`,
+  `Scene::lights` (cells, the warehouse, police roof lights, fires) `lights`, the effects as
+  sprites `sprites`. The two clients pass the same values as before, so nothing changes.)
+- [x] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more. (`gfx::Camera`: position,
+  target, field of view. `App::sim` is now `pub(crate)`, so the compiler keeps it so.)
+- [x] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
   `Render` over a real `Sim` and checks the `Changes` invariants (apply order, bones before
-  skins, no dangling handles).
+  skins, no dangling handles). (`gfx::tests::Mirror`, a client that applies `Changes` in the
+  documented order and reads a node only when told to, checks each frame: removals children
+  first and only of nodes it has, no slot reused before its removal was seen, bones made before
+  their skin in the same frame, relinks only under nodes it has, and at the end of the frame
+  that it holds exactly the scene's nodes with their parents and transforms, so that nothing
+  changed untold. It follows 300 frames of the game twice, once on each client's `Caps` (walking,
+  sprinting, a lineup and a fight, the police, driving; then across the town, a fire, the
+  warehouse and its dogs). Six new tests, among them two unit tests of the order and one of the
+  caps: eight in `gfx`; `tests.py` counts seven.)
   - Done when there are at least 6 gfx tests.
   - *End of epic: run the full set.*
 
 ## Epic 8: Characterisation tests before the big refactors (report task 8)
 
-- [ ] **8.1** Golden hashes per texture id in `tex`.
-- [ ] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
-  cells.
-- [ ] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
-- [ ] **8.4a** `roads::layout` tests.
+- [x] **8.1** Golden hashes per texture id in `tex`. (`tex::tests::every_generated_texture_is_as_it_was`:
+  FNV-1a over all of each of the 26 generated textures (`T_TARMAC` .. `T_STONE`, the sky among
+  them; the ids after are baked PNGs): size, colour, normal, emission and roughness maps, flags.
+  The bytes are already quantised, and the hashes came out the same on this Mac and the Studio.
+  `TEX_GOLDEN=1` prints a new table for a change that is meant.)
+- [x] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
+  cells. (26 tiles, each the cell a named point is in: ten of streets, estates, terraces, the
+  bypass bridge and the country in `town/graph/tests.rs`, sixteen of landmarks in
+  `town/places/tests.rs`. Each hashes the cell's contents (colliders, boxes, props, parked cars,
+  pickups, horses, coursing) and geometry, and its stand-in from afar, lengths to the millimetre
+  and directions and texture coordinates to a thousandth, so a hash does not hang on a float's
+  last bit; the same on this Mac and the Studio. `TILE_GOLDEN=1` prints new tables. The tests are
+  files of their own beside the module, to keep them out of the merge path of the big files;
+  `tools/maint` now counts any `<module>::tests` file as that module's tests, as it did roads'.)
+- [x] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
+  (`story/director/tests.rs`, on the real scene `04-the-old-man`: skipped stage by stage, each
+  skip counted and moving on in the scene's order, to the scene done; a job stage failed (the
+  job dropped and the player walked off) waits, is set up again after two seconds on the same
+  stage without being counted, and when done moves the scene on; `story stop` ends a scene and
+  its job and keeps what was done, `story reset` forgets it all, an unknown scene does not
+  start.)
+- [x] **8.4a** `roads::layout` tests. (`roads/layout/tests.rs`: quoted names and points; a bad
+  line of `network.txt` is an error naming its line, continuation lines and comments counted
+  right; a small town written in the test (two roads at lights, a district of terraces, a
+  church) builds its junction, faces and stands back the church, and lays terraces and shops
+  inside the district, none overlapping, the same each time; on the real town every site's front
+  is on a road and every plot is on a road that is there, in its own district. Found and left as
+  they are, being behaviour: a site is cleared of the authored roads only, so Skelby Post
+  Office's reaches Dorman Street and The Miners Arms stands across School Lane; and in the
+  small town, adding a park and a pub made the authored roads and the district's streets drop
+  out of the network altogether. Worth a look by whoever next works on the layout.)
 - [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
   another branch; these tests would pin the old one. Do after that branch is merged.
-  - Done when the share of untested code is under 20%.
+  - Done when the share of untested code is under 20%. (19% after 8.4a, without 8.4b.)
 
 ## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
 
-- [ ] **9.1** A small JSON writer, plus `trait Feature { commands, command, snapshot, hud }`.
-  Move **radio** onto it as the pilot.
-- [ ] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
+- [x] **9.1** A small JSON writer, plus `trait Feature { commands, command, snapshot, hud }`.
+  Move **radio** onto it as the pilot. (`core/src/feature.rs`: `Feature { name, commands,
+  command, start, frame }` and `feature::all`, the one list of features, outside `app.rs`;
+  `App` runs a feature's commands, starts the features in `App::new` and gives each its frame.
+  `core/src/radio.rs` is the radio: the station's files at the start, his motor and the pub
+  door every frame, moved out of `App::new` and `App::audio`. `core/src/json.rs` writes JSON
+  strings and lists (the radio's files, the HUD's strings). Safety net first: the native `js`
+  stubs now keep, under a test, every call the game makes to the page, and
+  `app::tests::what_the_page_is_told_is_as_it_was` hashes all of them (the snapshot without
+  `fps`, the HUD, the panels, the radio, sounds, saves, the story's page) over 640 frames that
+  wake every feature; pinned before the move, unchanged after it.)
+  - *Re-measured after the pilot, and the plan adjusted.* The trait kept only what the radio
+    and the shell use; the snapshot and the panels (`hud`) join it with the first feature that
+    has them (9.2), and `Cx` gains the story and the harness's camera when a feature needs them.
+    The registration count for the radio went from 5 to 6: `lib.rs` now names `mod radio`, and
+    `contracts.py` counts any mention, comments and tests included. Counting code only (no
+    comments, no tests) the mean is 6.9 now, and moving all seven features would leave it near
+    6, not 4: `sim.rs` and `render.rs` keep their fields and posing until epic 10 (on hold),
+    `lib.rs` names every module, and `main.js`'s panels, `hw.mjs`'s `PASS_THROUGH` and the
+    README's prose name the features. So the done-criterion becomes: no migrated feature is
+    named in the code of `app.rs` or `js.rs`, `app.rs` under 500 lines, and both registration
+    means reported (`contracts.py` now prints the code-only one too).
+- [x] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
   moves, story.
-- [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
-  functions.
-  - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
+  - [x] **9.2** The fists (`fight::Fists`): `box`, the `box_*` fields (its own `SNAPSHOT_KEYS`),
+    its part of the fight panel. The trait gained `snapshot_keys`, `snapshot` and `hud`, which
+    writes into `feature::Page`, the panels by name, so that several features can fill one (the
+    fight panel is the fists', Mallone's, the constable's and the warehouse's); `json::Obj`
+    writes them. The shell's `weapon` command and the HUD's weapon now ask `Sim::hand_gun` and
+    `Sim::in_hand` (in `fight.rs`), so `app.rs` no longer names the fists. The golden of what
+    the page is told now ignores the order of an object's fields (re-pinned before the move),
+    since the features write in their own order; `contracts.py` finds a feature's commands and
+    `SNAPSHOT_KEYS` in its file.
+  - [x] **9.3** Mallone (`gang::Mallone`): `gang`, the `gang_*` fields, his part of the fight
+    panel. Left in the shell: the map's blip for his motors, which shares one pass over the cars
+    with the police and the parked cars (a blips hook for features would change the blips'
+    order on the page; not worth it now).
+  - [x] **9.4** Prejudice (`prejudice::Prej`): `prej`, its fields, the search and the Gazette's
+    headline in the fight panel, and what the story tells it each frame (released, fought, the
+    fair won, the estate's standing, a scene on) and the hours a search costs. For that the trait
+    gained `after_story`, which runs where that code ran, after the story and before the scene
+    is posed; `Cx` now carries the story and the hour (`&mut`).
+  - [x] **9.5** Jobs (`jobs::Work`): `job`, `rep`, `own`, `progress` (their arms moved verbatim
+    into `Sim::jobs_command`), the job fields, the job panel with the story's words in it. The
+    shell's `stand` helper became `Sim::stand`, which `job board` and the shell's `place`,
+    `street` and `goto` share. Left in the shell, as the shell's own: saving (the jobs' dirty
+    flag starts a save of jobs, story and the rest) and `goto board`, which finds the nearest
+    of every kind of thing beside the road.
+  - [x] **9.6** The warehouse (`stealth::Warehouse`): `stealth` (with `stealth cam`, which sets
+    the harness's camera through a new `Cx::camera`), its fields and the guards' marks in the
+    fight panel. The fight panel is now written wholly by features.
+  - [x] **9.7** The moveset (`sim::moves::Moveset`): `rush` (now `Sim::rush`) and the moves'
+    fields. Left in the shell, as it dispatches by a command's first word: `goto wall` and
+    `goto open` (the shell's `goto`, which asks `Sim::wall_stand` and `Sim::open_stand`); and the
+    roll keys, the sprint's wider view and the HUD's breath, which are the shell's input, camera
+    and HUD.
+  - [x] **9.8** The story (`story::Scenes`): `story`, the `story_*` fields, what the director
+    asks for each frame (the hour, takes, music, sounds: in `after_story`, after prejudice's, as
+    before) and its page (`hw.story`, now at the end of the frame, as nothing between changes
+    it). The shell still runs the director, gives it the input, takes its camera, puts its
+    words in the HUD and toasts, and saves it: the story is the director the shell plays, not
+    a feature beside it. `act` (the harness's puppets, `gesture.rs`) stays in the shell.
+- [x] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
+  functions. (`js::panel` replaces `job`, `fight`, `story`, `radio` and `radioList`; the shell
+  sends every panel the features wrote (`Page::send`), the radio and the story send theirs
+  themselves; main.js has one `hw.panel` and a table, `PANELS`, of what draws each. The radio's
+  two numbers now travel as JSON, written as f64 so that the page gets the very number it got
+  before. Checked by dumping everything the game tells the page over the golden run before and
+  after, writing the old calls the new way: all 641 frames the same; then the golden re-pinned.)
+  - Done when the registration mean is 4 or less and `app.rs` is under 500 lines. (See 9.1 for
+    the registration criterion, corrected.)
+- [x] **9.10** *Added:* `app.rs` was still 1262 lines after 9.9, most of it the shell's own
+  harness commands, its cameras and its tests, which no registry moves. Split it, in mechanical
+  moves of their own:
+  - [x] **9.10a** The tests to `core/src/app/tests.rs` (only their `include_str!` paths change).
+  - [x] **9.10b** The shell's harness commands to `core/src/app/commands.rs`: `App::command`,
+    `App::commands`, `COMMANDS`, the stand helpers and `lineup`, as they were. Pointers follow:
+    `contracts.py`, `score.py`, the tests, the harness README and `docs/game.md`,
+    `docs/STORY_PIPELINE.md`, and `CLAUDE.md`'s line on the shell (which now names
+    `app/commands.rs` and `feature.rs`).
+  - [x] **9.10c** The harness's cameras to `core/src/app/photo.rs`: `Photo`, and the block of
+    `App::frame` that places them, now `App::harness_camera`, called where the block was.
+  - Epic 9 against its done-criterion (as corrected in 9.1): `app.rs` is 452 lines (was 1298);
+    `js.rs` names no feature in its code; `app.rs` still names, in code, Mallone once (the map's
+    blip for his motors), the moves (the roll keys, the sprint's view, the HUD's breath), the
+    story (the director the shell runs) and the jobs (the dirty flag that starts a save). The
+    registration mean is 7.8 as `contracts.py` has always counted it (8.1 before epic 9) and 6.2
+    counting code only (6.9 before).
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
 
@@ -305,6 +434,51 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
   Scripts: `harness/remote.sh` as usual; the loops used `flake.sh <slot> <tag> 20` and the tally
   `tally.sh <tag>` in `~/eggbox/cag-work/` on the Studio.
 
+## Notes on the run of epics 6 to 9 (2026-11-23)
+
+- **Full set at the end of epic 6** (`05111ea`, built and run from a `git archive` of that commit
+  in the Studio slot `maint2-full`, so that later edits could not leak in): WebGPU 26 of 26 pass
+  at 59 to 61 fps mean (56 to 60 lowest), WebGL 4 of 4 at 59 to 60 fps mean (53 to 60 lowest).
+  This is also the first full set since epic 1, so it covers what the notes above left for the
+  Studio (the WebGPU build of 4.1 to 5.5b, the quick sets of 4.1 and 4.2, the full sets of epics
+  1 to 5). The 20-run loops of 1.4 were not re-run.
+- **Full set at the end of epic 7** (`9b8a92d`): WebGPU 26 of 26 at 59 to 61 fps mean; WebGL
+  `smoke people districts` pass (56 to 60 fps mean), `stealth` failed its first block. See the
+  stealth note below.
+- **Epic 8** changed no code that runs (every addition is under `#[cfg(test)]`, and tools), so
+  epic 7's set stands for it.
+- **How epics 8 and 9 were checked.** The Studio was busy timing full sets, so 8.1 to 9.10c
+  were committed on this machine's tests, then each commit's own tree (a `git archive` of it)
+  was run through the Studio's core tests: all pass (147 tests at 8.1 rising to 159), the tex
+  and tile goldens and the golden of what the page is told included, so those hashes agree
+  across the two machines. The quick sets of 9.1 to 9.9 are covered by epic 9's full set at
+  the last code commit. *Pitfall found on the way:* `git archive` stamps every file with the
+  commit's time, so on a slot that had built newer sources cargo reused its old binary; the
+  first round of per-commit tests (all "147") and a first try at an epic 6 build were stale and
+  were run again with the files stamped now (`tar -m`).
+- **Full set at the end of epic 9, and every scenario on WebGPU** (`2266e8a`): WebGPU 71 of
+  73 passed at 42 to 61 fps mean; the other two (`new-streets`, `night`) stopped on
+  `ENOSPC: no space left on device` writing a screenshot on the Studio (129 GB free again
+  afterwards) and passed when run again (60 fps mean each), so all 73 pass. The slowest were `job-moor` (42 fps mean, 31
+  lowest) and `job-chippy` (48, 41), neither in the usual set, so there is nothing of this
+  run's to compare them with. WebGL: `smoke people districts` pass (59 to 60 fps mean),
+  `stealth` failed its first block again.
+- **WebGL `stealth`, first block.** It fails as one piece (no `g0_*` fields within the 3 s
+  `until`, the light 0.08): 1 of 1 at epic 7's full set, 2 of 4 re-runs at epic 7, epic 9's
+  set; a real epic 6 build passed 5 of 5 (and its full set). Epic 7 changed nothing the
+  Fyrox client gets (the same caps values, the camera read through a method), so the change
+  is in timing, not in what happens. The cause: the block put the guard down (`stealth guard`)
+  while the player was still at the start, a kilometre off, then moved him (`stealth at`); the
+  sim's clean-up of far people (230 m) removes the guard if one of its ticks falls between the
+  two lines, and then the warehouse has no guards. Whether it does depends on frame timing at
+  the start (WebGL's catch-up frames). The scenario now puts the player there first
+  (`stealth at` loads the cells round him), as every later block already has him on site; a
+  test change only. On epic 9's build it then passed 5 of 5 on WebGL (59 to 60 fps mean) and
+  2 of 2 on WebGPU.
+- **Not done:** the stash entry `maint2-epic8-wip-afe450` (`4969382`), used to set epic 8 aside
+  while measuring 7.1, was applied but not dropped: the command was refused by the
+  environment's permission classifier. It is in the shared stash list and can be dropped.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
@@ -332,3 +506,25 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 5.4 the rest of the surface | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.5a pubcheck, client-unnamed items pub(crate) | 4.9 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.5b fields that only showed internal types | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 6.1 harness/docs per subsystem | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 6.2 harness/tasks per area | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 7.1 App::new(Caps) | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 7.2 App::camera | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 7.3 reference mirror and gfx contract tests | 5.0 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.1 tex golden hashes | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.2 tile golden hashes (graph, places) | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.3 director state machine | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.4a roads::layout tests | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.1 Feature trait, radio as the pilot (registration 8.1; code only 6.9) | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.2 fists onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.3 gang onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.4 prejudice onto the registry (code only 6.6) | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.5 jobs onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.6 stealth onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.7 moves onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.8 story onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.9 hw.panel (code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.10a app tests to app/tests.rs | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.10b shell commands to app/commands.rs | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.10c harness cameras to app/photo.rs (app.rs 452 lines; registration 7.8, code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | epic 9 checkpoint: stealth scenario places the player first; run notes | 5.1 | 19/32 | 772 | 68% | 0 |

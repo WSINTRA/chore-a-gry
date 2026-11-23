@@ -1,0 +1,339 @@
+//! Tests of the app shell: fixed steps and seeds, the contracts with the harness and the page
+//! (commands, snapshot fields, the HUD), and a golden of everything the page is told.
+use crate::sun::sun_at;
+use super::*;
+
+#[test]
+fn default_hour_puts_the_sun_where_the_painted_sky_has_it() {
+    let (a, b) = (sun_at(DEFAULT_HOUR), crate::tex::sun_dir());
+    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    assert!(dot.acos().to_degrees() < 2.0, "sun {a:?} is {} degrees from {b:?}", dot.acos().to_degrees());
+    // up at noon, down at midnight, setting in the evening
+    assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
+    assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
+}
+
+/// The snapshot without `fps`, the one field that follows the wall clock.
+fn without_fps(s: &str) -> String {
+    let a = s.find("\"fps\":").expect("fps in the snapshot");
+    let b = a + s[a..].find(',').unwrap();
+    format!("{}{}", &s[..a], &s[b + 1..])
+}
+
+/// Fixed-step mode: the same frames give the same game, whatever the frames really took.
+#[test]
+fn fixed_step_runs_the_same_whatever_the_frame_rate() {
+    let run = |dts: &[f32]| {
+        let mut a = App::new(Caps::FULL);
+        a.fixed_step = true;
+        for k in 0..240 {
+            // he walks for two seconds, then sprints
+            a.keys = js::K_W | if k >= 120 { js::K_SHIFT } else { 0 };
+            a.frame(dts[k % dts.len()]);
+        }
+        without_fps(&a.snapshot_json())
+    };
+    let steady = run(&[1.0 / 60.0]);
+    let ragged = run(&[0.004, 0.05, 0.033, 0.1, 0.011]);
+    assert_eq!(steady, ragged);
+    assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
+}
+
+const HW_MJS: &str = include_str!("../../../harness/hw.mjs");
+
+/// The harness's reference, one file per subsystem (`harness/docs/*.md`): (file, text).
+fn harness_docs() -> Vec<(String, String)> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../harness/docs");
+    let mut out: Vec<(String, String)> = std::fs::read_dir(dir)
+        .expect("harness/docs")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "md"))
+        .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()))
+        .collect();
+    out.sort();
+    assert!(out.len() >= 5, "harness/docs has only {} files", out.len());
+    out
+}
+
+/// The sections headed `head` (`## Commands`, `## Snapshot fields`) of every file of
+/// harness/docs, each to the next `## `.
+fn docs_sections(head: &str) -> String {
+    let mut all = String::new();
+    for (name, text) in harness_docs() {
+        let a = text.find(&format!("\n{head}\n")).unwrap_or_else(|| panic!("no \"{head}\" in harness/docs/{name}"));
+        let s = &text[a + 1..];
+        all.push_str(&s[..s[1..].find("\n## ").map_or(s.len(), |e| e + 1)]);
+        all.push('\n');
+    }
+    all
+}
+
+/// The command list, hw.mjs's `PASS_THROUGH` and the tables of game commands in
+/// harness/docs name the same commands, and every one of them has an arm in `App::command`.
+#[test]
+fn the_command_list_agrees_with_the_harness_and_its_readme() {
+    use std::collections::BTreeSet;
+    let all = App::new(Caps::FULL).commands();
+    let ours: BTreeSet<&str> = all.iter().copied().collect();
+    assert_eq!(ours.len(), all.len(), "a command is in COMMANDS, or a feature's, twice");
+    let pt = HW_MJS.split("PASS_THROUGH = new Set([").nth(1).expect("PASS_THROUGH in hw.mjs");
+    let pt: BTreeSet<&str> = pt[..pt.find("])").unwrap()].split(',').map(|w| w.trim().trim_matches('\'')).filter(|w| !w.is_empty()).collect();
+    assert_eq!(ours, pt, "the commands (COMMANDS in core/src/app.rs and the features') and PASS_THROUGH (harness/hw.mjs) differ");
+    let table = docs_sections("## Commands");
+    let doc: BTreeSet<&str> = table
+        .lines()
+        .filter_map(|l| l.strip_prefix("| `"))
+        .map(|l| &l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())])
+        .collect();
+    assert_eq!(ours, doc, "the commands (COMMANDS in core/src/app.rs and the features') and the game commands in harness/docs/*.md differ");
+    let src = include_str!("commands.rs");
+    for c in COMMANDS {
+        let q = format!("\"{c}\"");
+        assert!([" =>", " if ", " |"].iter().any(|t| src.contains(&format!("{q}{t}"))) || src.contains(&format!("| {q}")), "no arm for `{c}` in App::command");
+    }
+}
+
+/// The top-level field names of a snapshot.
+fn snapshot_fields(json: &str) -> Vec<String> {
+    let (mut out, mut depth, mut in_str, mut esc, mut start, mut key) = (vec![], 0, false, false, 0, false);
+    for (i, c) in json.char_indices() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                in_str = false;
+                if key {
+                    out.push(json[start..i].to_string());
+                }
+            }
+            continue;
+        }
+        match c {
+            '"' => {
+                in_str = true;
+                start = i + 1;
+                // a key is a string right after `{` or `,` at the top level
+                let before = json[..i].trim_end().chars().last();
+                key = depth == 1 && matches!(before, Some('{') | Some(','));
+            }
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth -= 1,
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Every field a snapshot carries is in `SNAPSHOT_KEYS`, every one of those turns up in
+/// some snapshot, and harness/docs/*.md document each.
+#[test]
+fn every_snapshot_field_is_listed_and_documented() {
+    use std::collections::BTreeSet;
+    let mut a = App::new(Caps::FULL);
+    let all: Vec<&str> = SNAPSHOT_KEYS.iter().copied().chain(a.features.iter().flat_map(|f| f.snapshot_keys().iter().copied())).collect();
+    let listed: BTreeSet<&str> = all.iter().copied().collect();
+    assert_eq!(listed.len(), all.len(), "a field is in SNAPSHOT_KEYS, or a feature's, twice");
+    a.fixed_step = true;
+    let mut seen = BTreeSet::new();
+    let look = |a: &App, seen: &mut BTreeSet<String>| {
+        for k in snapshot_fields(&a.snapshot_json()) {
+            assert!(listed.contains(k.as_str()), "the snapshot field `{k}` is not in SNAPSHOT_KEYS");
+            seen.insert(k);
+        }
+    };
+    look(&a, &mut seen);
+    // a job on, men squared up to him, held in the warehouse with its guards about
+    for c in ["job start tarmac 2", "box spar brawler 1", "box lock", "stealth captive"] {
+        a.command(c);
+        for _ in 0..30 {
+            a.frame(FIXED_DT);
+        }
+        look(&a, &mut seen);
+    }
+    let never: Vec<&str> = all.iter().copied().filter(|k| !seen.contains(*k)).collect();
+    assert!(never.is_empty(), "in SNAPSHOT_KEYS but in no snapshot: {never:?}");
+    // documented: a snapshot section of harness/docs names each (the guards' fields as `g0_*`)
+    let text = docs_sections("## Snapshot fields");
+    let doc: BTreeSet<&str> = text
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .flat_map(|t| t.split_whitespace())
+        .map(|w| w.trim_end_matches("[3]"))
+        .collect();
+    for k in &all {
+        let k0 = match k.as_bytes() {
+            [b'g', b'0'..=b'3', b'_', ..] => format!("g0{}", &k[2..]),
+            _ => k.to_string(),
+        };
+        assert!(doc.contains(k0.as_str()), "the snapshot field `{k}` is not documented in harness/docs/*.md");
+    }
+}
+
+/// Every HUD field executor-wasm/main.js reads (`h.<name>` in `hw.hud`) is one the game
+/// writes, in a car and on foot, and no field is read by position.
+#[test]
+fn the_page_reads_the_hud_by_names_it_has() {
+    let js = include_str!("../../../executor-wasm/main.js");
+    let body = js.split("  hud: (s) => {").nth(1).expect("hw.hud in main.js");
+    let body = &body[..body.find("\n  },").unwrap()];
+    assert!(!body.contains("f["), "main.js reads the HUD by position");
+    // `h.name`, not `Math.max`
+    let read: std::collections::BTreeSet<&str> = body
+        .match_indices("h.")
+        .filter(|(i, _)| *i == 0 || !body[..*i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+        .map(|(i, _)| &body[i + 2..])
+        .map(|t| &t[..t.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(t.len())])
+        .collect();
+    assert!(read.len() > 10, "found only {read:?}");
+    let mut a = App::new(Caps::FULL);
+    for k in 0..2 {
+        let json = a.hud_json();
+        let fields = snapshot_fields(&json);
+        assert!(json.starts_with('{') && json.ends_with('}'), "{json}");
+        for f in &read {
+            assert!(fields.iter().any(|x| x == f), "main.js reads the HUD's `{f}`, which the game does not write: {json}");
+        }
+        if k == 0 {
+            a.command("mount");
+        }
+    }
+}
+
+/// A hash of the snapshot (without `fps`) and of where every vehicle and person is.
+fn state_hash(a: &App) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut eat = |b: &[u8]| {
+        for x in b {
+            h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    eat(without_fps(&a.snapshot_json()).as_bytes());
+    for c in &a.sim.cars {
+        for v in [c.x, c.z, c.h] {
+            eat(&v.to_bits().to_le_bytes());
+        }
+    }
+    for p in &a.sim.humans {
+        for v in [p.x, p.z] {
+            eat(&v.to_bits().to_le_bytes());
+        }
+    }
+    h
+}
+
+/// A call to the page with the top-level fields of its JSON object, if it is one, in order
+/// of their text.
+fn sorted_fields(line: &str) -> String {
+    let Some(at) = line.find(" {").filter(|_| line.ends_with('}')) else { return line.to_string() };
+    let body = &line[at + 2..line.len() - 1];
+    let (mut parts, mut depth, mut in_str, mut esc, mut from) = (vec![], 0, false, false, 0);
+    for (i, c) in body.char_indices() {
+        match c {
+            _ if esc => esc = false,
+            '\\' if in_str => esc = true,
+            '"' => in_str = !in_str,
+            '{' | '[' if !in_str => depth += 1,
+            '}' | ']' if !in_str => depth -= 1,
+            ',' if !in_str && depth == 0 => {
+                parts.push(&body[from..i]);
+                from = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&body[from..]);
+    parts.sort();
+    format!("{} {{{}}}", &line[..at], parts.join(","))
+}
+
+/// Everything the game tells the page and the harness (the snapshot without `fps`, the HUD,
+/// the panels, the radio, sounds, toasts, saves, the story's page), over a run that wakes
+/// every feature, as one hash. It pins what the app shell sends while its features move
+/// onto `feature::Feature` (AGILE.md, epic 9); App::new's calls count as the first frame's.
+/// Set `TOLD_GOLDEN` to print the hash, and
+/// `TOLD_DUMP=<file>` to write what was told, a call a line, to compare two versions.
+#[test]
+fn what_the_page_is_told_is_as_it_was() {
+    const GOLDEN: u64 = 0x56cc83b55017c22f;
+    js::record(true);
+    let mut a = App::new(Caps::FULL);
+    a.fixed_step = true;
+    // (frame, command): a pub door at night for the radio, a job, a fight squared up, the
+    // gang and the constable, a motor, the warehouse, the moves, a scene of the story
+    let script: &[(usize, &str)] = &[
+        (0, "time 21"),
+        (0, "place drovers"),
+        (40, "job start tarmac 2"),
+        (90, "box spar brawler 1"),
+        (100, "box lock"),
+        (160, "gang threat 3"),
+        (165, "gang lookout"),
+        (200, "prej search"),
+        (260, "job cancel"),
+        (262, "mount"),
+        (330, "tp -40 -44 0"),
+        (340, "stealth captive"),
+        (420, "stealth noise run"),
+        (460, "stealth off"),
+        (470, "goto open"),
+        (530, "story start 01-out"),
+        (580, "story skip"),
+    ];
+    let mut lines = vec![];
+    for f in 0..640 {
+        for (_, c) in script.iter().filter(|s| s.0 == f) {
+            a.command(c);
+        }
+        a.keys = match f {
+            262..=320 => js::K_W,
+            470..=500 => js::K_W | js::K_SHIFT,
+            501..=505 => js::K_SPACE,
+            _ => 0,
+        };
+        a.pressed = if f == 510 { js::K_ROLL_L } else { 0 };
+        a.frame(FIXED_DT);
+        // (in which order the page hears of things within a frame does not matter to it)
+        // nor in which order an object's fields come
+        let mut frame: Vec<String> = js::told().into_iter().map(|l| if l.starts_with("snapshot ") { without_fps(&l) } else { l }).map(|l| sorted_fields(&l)).collect();
+        frame.sort();
+        lines.extend(frame);
+    }
+    js::record(false);
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for b in lines.iter().flat_map(|l| l.bytes().chain([b'\n'])) {
+        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+    }
+    if let Ok(f) = std::env::var("TOLD_DUMP") {
+        std::fs::write(f, lines.join("\n")).unwrap();
+    }
+    if std::env::var("TOLD_GOLDEN").is_ok() {
+        println!("const GOLDEN: u64 = 0x{h:016x}; ({} calls)", lines.len());
+    }
+    for want in ["panel radioList ", "panel radio {\"motor\":0,\"near\":0.", "panel job {", "panel fight {", "panel story {", "keyTable "] {
+        assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
+    }
+    assert_eq!(h, GOLDEN, "the page and the harness are told something else (TOLD_DUMP writes it out)");
+}
+
+/// Seeded randomness: 600 frames from the same seed come out the same, traffic, the
+/// police sent after him and the people about included; another seed does not.
+#[test]
+fn the_same_seed_gives_the_same_game() {
+    let run = |seed: u32| {
+        let mut a = App::new(Caps::FULL);
+        a.fixed_step = true;
+        a.command(&format!("seed {seed}"));
+        a.command("heat 2");
+        for k in 0..600 {
+            a.keys = if k < 300 { js::K_W } else { js::K_D | js::K_SHIFT };
+            a.frame(0.02);
+        }
+        state_hash(&a)
+    };
+    let first = run(7);
+    assert_eq!(first, run(7), "the same seed, a different game");
+    assert_ne!(first, run(8), "the seed changes nothing");
+}

@@ -1,0 +1,32 @@
+# Jobs and progression
+
+`core/src/jobs.rs`. Part of the harness's reference: `harness/README.md`.
+
+## Commands
+
+| Command | Meaning |
+| --- | --- |
+| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
+| `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
+| `job cancel` | drop the current job |
+| `job board [camp\|<name>]` | stand at the nearest work board, the wagon's, or the board of a named place (`job board drovers`) |
+| `job approach [m]` | put the vehicle the player is in on the road `m` metres (130) short of the nearest target, in the lane that leads to it |
+| `job timer <s>` | set the current job's clock |
+| `rep <n>` | set the player's name (reputation points) |
+| `own van\|jeep\|springs\|tune` | give a vehicle or an upgrade |
+| `progress save\|reset` | write progress to localStorage now / wipe it |
+
+## Snapshot fields
+
+Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
+(`owned` is a bit mask: 1 hot hatch, 2 van, 4 4x4; `upgrades`: 1 springs, 2 tune), `at_board` and
+`offers` (the list at the board the player stands at, e.g. `hay,scrap,moor*`; `*` = locked),
+`job_last` (`done:scrap`, `failed:lift`, `cancelled:hay`) and `job_last_pay`. While a job is on:
+`job` (its kind, `""` when none), `job_stage` / `job_stages`, `job_text`, `job_tx job_tz job_dist`
+(nearest target still to do), `job_left` (targets left in the stage), `job_timer` (-1 = no clock),
+`job_cond` (load / patience / stock / bodywork, -1 = none), `job_items`, `job_blocked` (police about:
+cannot hand over), `job_lent` (van on hire), `job_in_car` (sat in the job's vehicle), `job_place`.
+
+`cargo test -p chore_core --release jobs_overview -- --ignored --nocapture` prints the boards near home
+and what each kind of job from the wagon looks like (targets, distance, clock, pay). `tp` now also
+takes the player out of a vehicle properly; use `cartp` to move the vehicle with them.

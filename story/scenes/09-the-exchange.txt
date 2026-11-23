@@ -7,7 +7,7 @@
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # Staged with what exists: the walk is two `go` stages (no fail state for turning back yet,
-# harness/TASKS.md S19); the key is `item key 1` (not yet `stealth give key`, S20).
+# harness/tasks/story.md S19); the key is `item key 1` (not yet `stealth give key`, S20).
 
 scene 09-the-exchange
 title "The exchange"

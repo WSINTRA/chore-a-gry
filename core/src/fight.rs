@@ -1510,7 +1510,7 @@ impl Sim {
         Some((name, f.stamina, f.guard, f.daze, (h.x - self.player.x).hypot(h.z - self.player.z), h.rag.is_some(), f.style.spec().name))
     }
 
-    /// What the page shows of the fight (`hw.fight`): the player's wind, guard and head, the
+    /// What the page shows of the fight (its `fight` panel, `hw.panel`): the player's wind, guard and head, the
     /// man in front of him, the fair fight's stage and count, and the controls while his hands
     /// are up. A JSON fragment (no braces).
     pub fn fight_json(&mut self) -> String {
@@ -1593,6 +1593,23 @@ impl Sim {
             h.fight = Some(Box::new(f));
             h.pose = 0;
             h.gesture = 0;
+        }
+    }
+
+    /// The harness's `weapon <n>`: he is handed gun `n` (`sim::WEAPONS`) and draws it.
+    pub(crate) fn hand_gun(&mut self, n: usize) {
+        self.player.weapon = n.min(3);
+        self.boxing.has_gun = true;
+        self.boxing.fists = false;
+    }
+
+    /// What he has in his hands, for the HUD: its name and the rounds left (-1 for his fists).
+    pub(crate) fn in_hand(&self) -> (&'static str, i32) {
+        let p = &self.player;
+        if self.boxing.fists {
+            ("Fists", -1)
+        } else {
+            (crate::sim::WEAPONS[p.weapon].name, p.ammo[p.weapon])
         }
     }
 
@@ -1739,6 +1756,41 @@ pub fn human_pose(h: &Human, t: f32) -> Option<crate::boxing::BoxPose> {
 
 pub fn v3z() -> V3 {
     v3(0.0, 0.0, 0.0)
+}
+
+/// The fists in the app shell (`feature::Feature`): the `box` commands, the `box_*` snapshot
+/// fields, the fight panel (its `fight` panel, `hw.panel`).
+pub(crate) struct Fists;
+
+/// The snapshot fields of `Sim::boxing_snapshot` (harness/docs/fight.md).
+const SNAPSHOT_KEYS: &[&str] = &[
+    "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last", "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist", "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout", "bout_count", "bout_result", "onlookers",
+];
+
+impl crate::feature::Feature for Fists {
+    fn name(&self) -> &'static str {
+        "fight"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["box"]
+    }
+
+    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+        cx.sim.box_command(args);
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+        sim.boxing_snapshot()
+    }
+
+    fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
+        page.panel("fight").fields(&cx.sim.fight_json());
+    }
 }
 
 #[cfg(test)]
