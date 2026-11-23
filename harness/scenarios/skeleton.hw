@@ -1,0 +1,47 @@
+# Skeleton v2 at work (the back, collarbones and feet; assets/MAPS.md): the walk and the run in
+# slow motion from the side, the front and three-quarters on open grass, then stood still long
+# enough for the weight to go from foot to foot. Look for: hips that sway over the standing foot
+# and drop on the swinging side, shoulders tipping against them; heel strike and push-off on the
+# toes; stood, one hip up and the other knee easy. The bursts are dense enough to play as a
+# flipbook (about one stride each).
+tp -40 -30 1.571
+hud off
+speed 0.2
+orbit 90 2.0 1.1 0.95
+key w down
+wait 0.8
+burst walk-side 14 0.07
+orbit 0 2.4 1.15 0.95
+burst walk-front 14 0.07
+orbit 35 2.2 1.25 1.0
+burst walk-3q 14 0.07
+key shift down
+wait 0.5
+orbit 90 2.2 1.1 0.95
+burst run-side 12 0.05
+orbit 0 2.6 1.15 0.95
+burst run-front 12 0.05
+key shift up
+key w up
+speed 1
+tp -40 -30 1.571
+wait 2
+orbit 0 2.4 1.15 0.95
+burst stand-front 12 2.5
+orbit 90 2.4 1.15 0.95
+shot stand-side
+# the townspeople have the same skeleton (each with their own share of the hunch): a few let
+# loose to walk, in slow motion
+tp -40 -30 3.14
+wait 0.5
+ped 4
+ped 6
+ped 13
+ped 27
+ped 9
+wait 1.2
+speed 0.3
+orbit 150 6.5 2.0 1.0
+burst crowd-walk 14 0.12
+speed 1
+orbit off

@@ -1568,8 +1568,14 @@ class HumanSkeleton:
       hand_*          the palm: wrist helper at the top, the hand below
       idx_*, fng_*    the index finger, and the other three: hand -> first joint -> second joint
       thumb_*         hand -> thumb
-      body (others)   rigid, except that it follows the thighs below the hip line (seat, hems,
+      body (others)   the trunk, except that it follows the thighs below the hip line (seat, hems,
                       skirts) and the upper arm close round the shoulder joint
+      the trunk       (whatever any piece gives the trunk, `_trunk`) by height: the pelvis
+                      `body`, through `waist` to `spine` (lower back), through `back` to
+                      `chest`, and over the top of each shoulder to `clav_*`; a rigid trunk
+                      piece goes wholly to the one of these at its middle
+      the foot        (the shin's share of a leg, `_foot`): shin, through `ankle_*` to `foot_*`
+                      below the ankle and over the instep, through `ball_*` to `toe_*`
 
     The same rule serves a leg and the seat it runs into, so surfaces that pass through each other
     there move together. A piece smaller than `small` metres across (a button, a pouch, a stud) is
@@ -1590,6 +1596,17 @@ class HumanSkeleton:
     # the hand, from the wrist (person_kit.hand): knuckle line, second joints, the root of the thumb
     KNUCKLE, JOINT2, THUMB, THUMB_DIR = -0.086, -0.120, (-0.006, -0.031, -0.024), (-0.30, -0.42, -0.86)
     IDX_Y, FNG_Y = -0.029, 0.009
+    # the trunk and the feet (skeleton v2, after every bone above): the back in four above the
+    # pelvis (lower back, middle of the back, chest, upper back), each collarbone from the top of
+    # the breastbone, the ankle and the ball of the foot. Each piece of the back is (name, its
+    # helper's name, (y, z) of its pivot, band): `band` is half the height over which a vertex
+    # goes from the piece below to this one. The pivots run back as they go up, like a spine.
+    # The feet sit under the hips at x = +-HIP_X.
+    SPINE = (("spine", "waist", (0.025, 0.98), 0.05), ("spine2", "mid", (0.03, 1.08), 0.04),
+             ("chest", "back", (0.035, 1.18), 0.04), ("chest2", "upback", (0.04, 1.29), 0.045))
+    CLAV = (0.03, -0.04, 1.40)
+    ANKLE, ANKLE_BAND = (0.015, 0.085), 0.045
+    BALL, BALL_BAND = (-0.115, 0.025), 0.02
     RIGID = ("eye_l", "eye_r", "jaw")
     FLEX = ("head", "face", "lidu", "lidd", "hand", "idx", "fng", "thumb")
 
@@ -1658,9 +1675,73 @@ class HumanSkeleton:
             t = "lr"[s < 0]
             ia = ix["fore_" + t]
             bone("wrist_" + t, ia, B[hands[t]]["pivot"], 1, ia, hands[t])
+        # skeleton v2: the back in four above the pelvis (body), the collarbones, the feet. A game
+        # that does not drive these hangs each from its parent, so a file with them moves exactly
+        # as one without
+        back = [0]
+        for name, _, (y, z), _ in self.SPINE:
+            back.append(bone(name, back[-1], (0, y, z)))
+        ch = back[-1]
+        clav = {}
+        for s in (1, -1):
+            clav["lr"[s < 0]] = bone("clav_" + "lr"[s < 0], ch, (s * self.CLAV[0], self.CLAV[1], self.CLAV[2]))
+        foot, toe = {}, {}
+        for s in (1, -1):
+            t = "lr"[s < 0]
+            foot[t] = bone("foot_" + t, ix["shin_" + t], (s * self.HIP_X, self.ANKLE[0], self.ANKLE[1]))
+        for s in (1, -1):
+            t = "lr"[s < 0]
+            toe[t] = bone("toe_" + t, foot[t], (s * self.HIP_X, self.BALL[0], self.BALL[1]))
+        for k, (_, helper, _, _) in enumerate(self.SPINE):
+            bone(helper, back[k], B[back[k + 1]]["pivot"], 1, back[k], back[k + 1])
+        for t in "lr":
+            bone("ankle_" + t, ix["shin_" + t], B[foot[t]]["pivot"], 1, ix["shin_" + t], foot[t])
+        for t in "lr":
+            bone("ball_" + t, foot[t], B[toe[t]]["pivot"], 1, foot[t], toe[t])
+        # the neck now turns halfway from the top of the back, a shoulder from its collarbone
+        at = {b["name"]: i for i, b in enumerate(B)}
+        B[at["neck"]]["a"] = ch
+        for t in "lr":
+            B[at["shoulder_" + t]]["a"] = clav[t]
         self.bones = B
         self.ix = {b["name"]: i for i, b in enumerate(B)}
         return self
+
+    def _trunk(self, W, co, w):
+        """Adds the trunk's share `w` (n,) of each vertex, shared out by where the vertex is: up
+        the back from the pelvis (`body`) through each piece of `SPINE` in turn (through its
+        helper: `waist`, `mid`, `back`, `upback`), and over the top of each shoulder to its
+        collarbone. Every piece that touches the trunk goes through here, so cloth worn in layers
+        moves as one."""
+        I = self.ix
+        x, z = co[:, 0], co[:, 2]
+        below, rest = "body", w
+        for name, helper, (_, pz), band in self.SPINE:
+            a, h, b = _chain(_ss((z - (pz - band)) / (2.0 * band)))
+            W[:, I[below]] += rest * a
+            W[:, I[helper]] += rest * h
+            below, rest = name, rest * b
+        top = _ss((z - (self.CLAV[2] - 0.10)) / 0.08)
+        cl, cr = _ss((x - 0.06) / 0.08) * top, _ss((-x - 0.06) / 0.08) * top
+        W[:, I[below]] += rest * (1.0 - cl - cr)
+        W[:, I["clav_l"]] += rest * cl
+        W[:, I["clav_r"]] += rest * cr
+
+    def _foot(self, W, co, t, w):
+        """Adds the shin's share `w` of a leg's vertices on side `t`, shared out down the leg:
+        the shin, through `ankle_` to the foot (everything below the ankle, and the instep in
+        front of it), through `ball_` to the toe (in front of the ball of the foot)."""
+        I = self.ix
+        y, z = co[:, 1], co[:, 2]
+        below = _ss((self.ANKLE[1] + self.ANKLE_BAND - z) / (2.0 * self.ANKLE_BAND))
+        instep = _ss((self.ANKLE[0] - 0.02 - y) / 0.05) * (1.0 - _ss((z - 0.15) / 0.04))
+        sh, ha, f = _chain(np.maximum(below, instep))
+        fo, hb, to = _chain(_ss((self.BALL[0] + self.BALL_BAND - y) / (2.0 * self.BALL_BAND)))
+        W[:, I["shin_" + t]] += w * sh
+        W[:, I["ankle_" + t]] += w * ha
+        W[:, I["foot_" + t]] += w * f * fo
+        W[:, I["ball_" + t]] += w * f * hb
+        W[:, I["toe_" + t]] += w * f * to
 
     def weights(self, co, part, rigid=False, each=False):
         """(n, bones) weights for the vertices `co` (n, 3) of a piece built for `part`."""
@@ -1669,6 +1750,14 @@ class HumanSkeleton:
         W = np.zeros((n, len(self.bones)))
         limb = part.split("_")[0]
         if rigid or part in self.RIGID:
+            if part == "body" and n:
+                # on the trunk: all on whichever of its bones (not a helper) has most of the
+                # piece's middle
+                c = np.zeros((1, len(self.bones)))
+                self._trunk(c, ((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :], np.ones(1))
+                c[0, [i for i, b in enumerate(self.bones) if b["kind"] != 0]] = 0.0
+                W[:, int(np.argmax(c[0]))] = 1.0
+                return W
             W[:, I.get("head" if part == "face" else part, 0)] = 1.0
             return W
         if not each and limb not in self.FLEX and n and float(np.linalg.norm(co.max(axis=0) - co.min(axis=0))) < self.small:
@@ -1677,7 +1766,8 @@ class HumanSkeleton:
         if part in ("head", "face"):
             rho = np.hypot(x, y - 0.013)
             s = np.maximum(_ss((z - 1.47) / 0.10), _ss((z - 1.530) / 0.012) * _ss((rho - self.neck_r) / 0.02))
-            W[:, I["body"]], W[:, I["neck"]], W[:, I["head"]] = _chain(s)
+            a, W[:, I["neck"]], W[:, I["head"]] = _chain(s)
+            self._trunk(W, co, a)
             if part == "face":
                 # in life-size head coordinates
                 S = self.head_s
@@ -1711,7 +1801,9 @@ class HumanSkeleton:
             # the band is wide over the kneecap (a round knee) and narrow behind it (a crease)
             hk = self.knee - 0.025 * np.clip(y / 0.05, -1.0, 1.0)
             a2, h2, b2 = _chain(_ss((self.KNEE_Z + hk - z) / (2.0 * hk)))
-            W[:, I["body"]], W[:, I["hip_" + t]], W[:, I["thigh_" + t]], W[:, I["knee_" + t]], W[:, I["shin_" + t]] = a, h, b * a2, b * h2, b * b2
+            W[:, I["hip_" + t]], W[:, I["thigh_" + t]], W[:, I["knee_" + t]] = h, b * a2, b * h2
+            self._trunk(W, co, a)
+            self._foot(W, co, t, b * b2)
         elif limb in ("upper", "fore"):
             t = part[-1]
             a, h, b = _chain(_ss((self.SH_Z + self.shoulder[0] - z) / self.shoulder[1]))
@@ -1720,7 +1812,8 @@ class HumanSkeleton:
             a2, h2, b2 = _chain(_ss((self.ELBOW_Z + he - z) / (2.0 * he)))
             # towards the cuff the forearm follows the wrist helper (half the hand's turn)
             sw = _ss((self.WRIST_Z + 0.10 - z) / 0.10)
-            W[:, I["body"]], W[:, I["shoulder_" + t]], W[:, I["upper_" + t]], W[:, I["elbow_" + t]], W[:, I["fore_" + t]], W[:, I["wrist_" + t]] = a, h, b * a2, b * h2, b * b2 * (1.0 - sw), b * b2 * sw
+            W[:, I["shoulder_" + t]], W[:, I["upper_" + t]], W[:, I["elbow_" + t]], W[:, I["fore_" + t]], W[:, I["wrist_" + t]] = h, b * a2, b * h2, b * b2 * (1.0 - sw), b * b2 * sw
+            self._trunk(W, co, a)
         elif limb == "hand":
             t = part[-1]
             hnd = _ss((self.WRIST_Z + 0.005 - z) / 0.045)
@@ -1741,15 +1834,16 @@ class HumanSkeleton:
         else:
             a, h, b = _chain(_ss((self.HIP_Z + self.hip[0] - z) / self.hip[1]))
             wl = _ss((x + 0.03) / 0.06)
-            W[:, I["body"]] = a
+            trunk = a
             W[:, I["hip_l"]], W[:, I["hip_r"]], W[:, I["thigh_l"]], W[:, I["thigh_r"]] = h * wl, h * (1 - wl), b * wl, b * (1 - wl)
             for s, t in ((1, "l"), (-1, "r")):
                 d = np.sqrt((x - s * self.SH_X) ** 2 + y ** 2 + (z - self.SH_Z) ** 2)
                 st = _ss((self.SH_Z + self.shoulder[0] - z) / self.shoulder[1]) * (1.0 - _ss((d - 0.05) / 0.06))
                 a, h, b = _chain(st)
-                W[:, I["shoulder_" + t]] += h * W[:, I["body"]]
-                W[:, I["upper_" + t]] += b * W[:, I["body"]]
-                W[:, I["body"]] *= a
+                W[:, I["shoulder_" + t]] += h * trunk
+                W[:, I["upper_" + t]] += b * trunk
+                trunk = trunk * a
+            self._trunk(W, co, trunk)
         return W
 
 
@@ -1776,6 +1870,11 @@ SKIN_POSES = {
     "run": {"body": _rx(0.2), "thigh_l": _rx(-1.0), "shin_l": _rx(1.3), "thigh_r": _rx(0.5), "shin_r": _rx(0.5), "upper_l": _rx(0.7), "fore_l": _rx(-1.4), "upper_r": _rx(-0.7), "fore_r": _rx(-1.2), "head": _rx(-0.2)},
     "sit": {"thigh_l": _rx(-1.36), "shin_l": _rx(1.28), "thigh_r": _rx(-1.36), "shin_r": _rx(1.28), "upper_l": _rx(-0.7), "fore_l": _rx(-0.9), "upper_r": _rx(-0.7), "fore_r": _rx(-0.9), "head": _ry(-0.8)},
     "aim": {"upper_l": _ry(-0.5) @ _rx(-1.45), "fore_l": _rx(-0.25), "upper_r": _ry(0.15) @ _rx(-1.5), "fore_r": _rx(-0.1), "head": _ry(-0.2) @ _rz(-0.1), "thigh_l": _rx(-0.15), "thigh_r": _rx(0.15)},
+    # skeleton v2 at work (a file without those bones shows it at rest): the back curled forward
+    # and turned along its four pieces (the head kept up), the left shoulder shrugged, the left
+    # foot pushing off on its toes, the right heel down
+    "flex": {"spine": _ry(0.1) @ _rx(0.12), "spine2": _ry(0.12) @ _rx(0.12), "chest": _ry(0.12) @ _rx(0.12), "chest2": _ry(0.1) @ _rx(0.2), "head": _rx(-0.35), "clav_l": _rz(0.3), "thigh_l": _rx(0.35), "shin_l": _rx(0.5), "foot_l": _rx(0.6), "toe_l": _rx(-0.7),
+             "thigh_r": _rx(-0.45), "shin_r": _rx(0.1), "foot_r": _rx(-0.35)},
     "crouch": {"body": _rx(0.5), "thigh_l": _rx(-1.9), "shin_l": _rx(2.1), "thigh_r": _rx(-1.2), "shin_r": _rx(1.9), "upper_l": _rz(0.5) @ _rx(-0.4), "fore_l": _rx(-1.9), "upper_r": _rz(-0.9), "fore_r": _rx(-0.5), "head": _rx(-0.45)},
 }
 # The face and the hands (bones the first skinned files do not have: a pose that names one is
@@ -1808,12 +1907,16 @@ HAND_POSES = {
     "turn": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9), **_hand(1, 0.5, 0.6, 0.3, _rx(0.6)), **_hand(-1, 0.5, 0.6, 0.3, _rx(-0.6))},
 }
 _FK_PARENT = {"head": "body", "thigh_l": "body", "thigh_r": "body", "upper_l": "body", "upper_r": "body", "shin_l": "thigh_l", "shin_r": "thigh_r", "fore_l": "upper_l", "fore_r": "upper_r", "hand_r": "fore_r"}
+# With skeleton v2 the head rides the top of the back and each arm its collarbone (the poses that do not turn
+# those bones come out exactly as with `_FK_PARENT`)
+_FK_PARENT_V2 = {**_FK_PARENT, "head": "chest2", "upper_l": "clav_l", "upper_r": "clav_r"}
 
 
 def skin_pose(bones, pose):
     """World rotation and position (game space) of every bone's joint for a pose, helpers derived
     exactly as the game derives them: [(R 3x3, p 3)]."""
     ix = {b["name"]: i for i, b in enumerate(bones)}
+    fk = _FK_PARENT_V2 if "chest2" in ix and "clav_l" in ix else _FK_PARENT
     out = [None] * len(bones)
 
     def solve(i):
@@ -1824,7 +1927,7 @@ def skin_pose(bones, pose):
             R, move = (R[0], np.array(R[1], dtype=np.float64)) if isinstance(R, tuple) else (R, np.zeros(3))
             R = np.array(R, dtype=np.float64)
             # (a bone the game has no part for hangs from the parent its file names)
-            par = _FK_PARENT.get(b["name"]) or (bones[b["parent"]]["name"] if b["name"] != "body" and b["parent"] >= 0 else None)
+            par = fk.get(b["name"]) or (bones[b["parent"]]["name"] if b["name"] != "body" and b["parent"] >= 0 else None)
             if par is None:
                 out[i] = (R, piv + move)
             else:
@@ -1886,7 +1989,7 @@ def face_preview(name, res=(2400, 520), hands=True):
     return out
 
 
-def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch"), views=None, res=(2200, 900), spacing=1.05, ground=(0.22, 0.22, 0.23), samples=32, tag="skin", lift=True):
+def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch", "flex"), views=None, res=(2200, 900), spacing=1.05, ground=(0.22, 0.22, 0.23), samples=32, tag="skin", lift=True):
     """Renders the exported, skinned model (game/assets/<name>.hwm and its maps, read back from
     disk) in several poses side by side, deformed exactly as the game will deform it:
     assets/out/<name>_<tag>_<view>.png. `views` = [(label, camera, target, lens)]; the figures stand
