@@ -1,0 +1,79 @@
+"""File discovery and module naming shared by the analysis scripts."""
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rustlex import strip, strip_tests  # noqa: E402
+
+REPO = os.environ.get('REPO', os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
+os.makedirs(OUT, exist_ok=True)
+
+EXCLUDE = re.compile(r'^(game/assets|target|pkg|\.claude/|node_modules|executor-wasm/pkg|webgpu/target)')
+
+
+def tracked(pattern=None):
+    files = subprocess.run(['git', '-C', REPO, 'ls-files'], capture_output=True, text=True).stdout.split('\n')
+    files = [f for f in files if f and not EXCLUDE.match(f)]
+    if pattern:
+        files = [f for f in files if re.search(pattern, f)]
+    return files
+
+
+def read(rel):
+    with open(os.path.join(REPO, rel), encoding='utf-8', errors='replace') as fh:
+        return fh.read()
+
+
+def core_module(rel):
+    """core/src/town/graph.rs -> 'town::graph'; core/src/lib.rs -> ''"""
+    p = rel[len('core/src/'):-3]
+    if p == 'lib':
+        return ''
+    return p.replace('/', '::')
+
+
+TEST_FILES = {'roads::tests', 'roads::tests_graph'}
+
+
+def core_files():
+    return [f for f in tracked(r'^core/src/.*\.rs$')]
+
+
+def client_files():
+    return [f for f in tracked(r'^(game|webgpu|executor|executor-wasm|tools/maps)/src/.*\.rs$')]
+
+
+def component(mod):
+    return mod.split('::')[0] if mod else '(root)'
+
+
+def client_of(rel):
+    if rel.startswith('game/'):
+        return 'fyrox'
+    if rel.startswith('webgpu/'):
+        return 'webgpu'
+    if rel.startswith('executor'):
+        return 'executor'
+    return 'tools'
+
+
+_cache = {}
+
+
+def stripped(rel, tests=False):
+    """comment/string stripped source; tests=False also blanks inline #[cfg(test)] modules."""
+    key = (rel, tests)
+    if key not in _cache:
+        s = strip(read(rel))
+        _cache[key] = s if tests else strip_tests(s)
+    return _cache[key]
+
+
+def md_table(rows, headers):
+    out = ['| ' + ' | '.join(headers) + ' |', '|' + '|'.join(['---'] * len(headers)) + '|']
+    for r in rows:
+        out.append('| ' + ' | '.join(str(x) for x in r) + ' |')
+    return '\n'.join(out)

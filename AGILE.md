@@ -1,0 +1,198 @@
+# Maintainability backlog
+
+The maintainability report (`tools/maint/REPORT.md`, re-run with `sh tools/maint/run_all.sh`)
+scored the code **4.4 / 10** on 2026-11-22 (main `9ed1b4d`). After the docks/stealth merge it
+measured **4.2** (main `0c58e5e`): 781 outside writes to `Sim` fields and 6 contract mismatches.
+
+This file breaks the report's tasks into chunks of work. **Each chunk is one commit.**
+Features are frozen until the epics marked *checkpoint* are done.
+
+## Working agreement
+
+- **Refactor only.** No gameplay, look or story changes. A chunk passes when behaviour is
+  unchanged: the same scenarios pass and the contact sheets look the same.
+- **Every commit:** `cargo test -p chore_core --release` passes on the Studio
+  (`harness/remote.sh test`).
+- **Quick set:** for any chunk that touches `app.rs`, `js.rs`, `main.js` or `hw.mjs`, run
+  `smoke radio stealth` on `--client webgpu` and `smoke` on `--client webgl`.
+- **Full set:** at the end of every epic run the regression set, on the Studio with its own
+  `CAG_SLOT`.
+  - `--client webgpu`: `smoke districts night people people-places joints boxing gang moves
+    stealth escape docks radio fire trap enter-car job-scrap story-01-out story-02-the-green
+    story-03-graft story-04-the-old-man story-05-crossing-over story-06-market-day
+    story-06-the-horse-fair`
+  - `--client webgl`: `smoke people stealth districts`
+- **After each chunk:** re-run `sh tools/maint/run_all.sh` and add a row to the score log at the
+  bottom. Tick the chunk here in the same commit.
+- **Mechanical moves stay separate.** A file moved or split goes in its own commit, apart from
+  any behaviour or interface change, so that the diff can be reviewed.
+- **Compatibility shims.** A moved item can keep a `pub use` re-export at its old path, so that
+  callers move later. Remove the shims in a chunk of their own.
+- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+
+---
+
+## Epic 0: Baseline
+
+- [x] **0.1** The analysis scripts are in `tools/maint/`, with the baseline report (the report's
+  REPO path now defaults to the repo root).
+
+## Epic 1: Deterministic test stepping (report task 1; fixes the flaky tests)
+
+The sim steps on wall-clock time and the harness times out on wall-clock time, so results depend
+on frame rate.
+
+- [ ] **1.1 Fixed-step mode in the core.**
+  - `App` gets a fixed-step switch. When it is on, `frame()` advances exactly 1/60 s of sim time
+    per call, whatever `real_dt` is.
+  - Add a unit test: two `App`s with the same seed, stepped for N frames with different `real_dt`
+    values, give identical snapshots.
+- [ ] **1.2 Seeded randomness in test mode.**
+  - Every RNG the sim uses (traffic, dispatch, peds, crowd, jobs, gang) comes from one seed that
+    the harness sets, e.g. `seed <n>`.
+  - Nothing reads wall time inside the sim.
+  - Test: the snapshot hash after 600 frames is stable across runs.
+- [ ] **1.3 The page and harness use sim time.**
+  - `?auto=test` turns fixed step on in both clients.
+  - The snapshot carries the sim time `t`. `wait` and `until` in `hw.mjs` count sim seconds;
+    `fps` alone stays wall-clock.
+  - Document this in `harness/README.md`.
+- [ ] **1.4 Flake burn-down.**
+  - Run `smoke` and `job-tarmac` 20 times on each client. Fix any scenario timing that relied on
+    the old behaviour.
+  - Done when both pass 20/20 on both clients and `score.py` shows `deterministic stepping: yes`.
+  - *End of epic: run the full set.*
+
+## Epic 2: Checked string contracts (report task 2)
+
+- [ ] **2.1 Unknown commands fail loudly.**
+  - An unknown command in `App::command` logs `console.error`, which fails the harness run.
+  - Fix the current mismatches that `contracts.py` lists (for example `cash` and `weapon` are
+    undocumented).
+- [ ] **2.2 One command list.**
+  - Add a `pub const COMMANDS: &[&str]` in the core, next to the dispatcher.
+  - A core test `include_str!`s `harness/hw.mjs` and `harness/README.md` and asserts that
+    `PASS_THROUGH`, `COMMANDS` and the README rows are the same set.
+- [ ] **2.3 Snapshot keys are a schema.**
+  - Collect the snapshot keys into one list.
+  - A test asserts that every key is documented in the README.
+  - In `hw.mjs`, `expect` and `until` fail when a field is `undefined` instead of passing
+    vacuously.
+  - Fix any scenario this exposes.
+- [ ] **2.4 Bridge check.**
+  - A test asserts that every `window.hw` function declared in `js.rs` exists in `main.js`, and
+    the reverse.
+  - Done when `contracts.py` reports 0 mismatches.
+  - *End of epic: run the full set.*
+
+## Epic 3: Leaf utility modules (report task 3; breaks most of the big cycle)
+
+- [ ] **3.1 `core/src/math.rs`.**
+  - Move `rot_x/y/z`, `smooth`, `smooth01`, `lerp_angle`, `wrap_angle`, `mix`, `hash`, `Rng` and
+    `V3` into it.
+  - Merge the duplicates (`smooth` ×4, `hash` ×3, `mix` ×3, `wrap_angle` ×2, `smooth01` ×2) only
+    where they are bit-identical. Where they differ, keep the variants under distinct names.
+  - Old paths re-export the new items.
+- [ ] **3.2 `core/src/grid.rs` and `core/src/sun.rs`.**
+  - `grid.rs` takes `CELL`, `road_x`, `road_z` and `cell_of`; `sun.rs` takes `DEFAULT_HOUR` and
+    `sun_at`.
+  - Done when `python3 tools/maint/whatif.py` reports a largest cycle of 17 or fewer components
+    for the current tree.
+- [ ] **3.3 Move callers and drop the shims.**
+  - Every caller imports from the new modules, and the epic's re-exports are deleted.
+  - *End of epic: run the full set.*
+
+## Epic 4: Keyed HUD and one key table (report task 4)
+
+- [ ] **4.1 The HUD becomes a JSON object with named fields.**
+  - `main.js` reads the HUD by name. No `f[N]` index reads remain.
+- [ ] **4.2 One key table.**
+  - `js::KEYS` (name to bit) is exported to the page. The `main.js` key map and `hwTest.bits`
+    are built from it.
+  - Name bits 512, 1024 and 2048. The Fyrox desktop mapping uses the same constants.
+  - *End of epic: run the full set.*
+
+## Epic 5: Shrink the public surface (report task 5) — *checkpoint: stop and report here*
+
+- [ ] **5.1** Delete the unused core re-exports in `game/src/lib.rs:6`.
+- [ ] **5.2** Make the over-exposed items in `story::*` and `jobs` private (list in
+  `tools/maint/out/surface.md`).
+- [ ] **5.3** Do the same for `sim`, `sim::moves`, `fight` and `boxing`.
+- [ ] **5.4** Do the same for `tex`, `town`, `roads` and the rest.
+- [ ] **5.5** Add `#![warn(unreachable_pub)]`, or a `tools/maint` check that does the same job,
+  and fix what it finds.
+  - Done when the pub share of top-level items is 55% or less and there are 40 or fewer pub items
+    never used outside their file.
+  - *End of epic: run the full set, then stop and report the score log.*
+
+## Epic 6: Take the docs out of the merge path (report task 6)
+
+- [ ] **6.1** Split the command and snapshot tables in `harness/README.md` into
+  `harness/docs/<subsystem>.md`, or generate them from Epic 2's lists. The README keeps the prose
+  and an index.
+- [ ] **6.2** Split `harness/TASKS.md` into `harness/tasks/<area>.md`, with an index. Update
+  `CLAUDE.md`'s pointer.
+
+## Epic 7: Narrow the client API (report task 7)
+
+- [ ] **7.1** Replace `App::new(sky_dome: bool)` with `App::new(Caps { sky_dome, lod,
+  time_of_day, sprites, lights })`. Fyrox declares what it does not draw instead of silently
+  ignoring it.
+- [ ] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more.
+- [ ] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
+  `Render` over a real `Sim` and checks the `Changes` invariants (apply order, bones before
+  skins, no dangling handles).
+  - Done when there are at least 6 gfx tests.
+  - *End of epic: run the full set.*
+
+## Epic 8: Characterisation tests before the big refactors (report task 8)
+
+- [ ] **8.1** Golden hashes per texture id in `tex`.
+- [ ] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
+  cells.
+- [ ] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
+- [ ] **8.4** `ragdoll` settling tests, and `roads::layout` tests.
+  - Done when the share of untested code is under 20%.
+
+## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
+
+- [ ] **9.1** A small JSON writer, plus `trait Feature { commands, command, snapshot, hud }`.
+  Move **radio** onto it as the pilot.
+- [ ] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
+  moves, story.
+- [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
+  functions.
+  - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
+
+## Epic 10: Split the god files and encapsulate entities (report task 10)
+
+- [ ] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
+- [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
+  (470 lines).
+- [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
+  camera.
+- [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
+  `own`) into side tables owned by each feature, keyed by entity id. One feature per commit.
+- [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
+  `impl Sim` blocks spread across files.
+  - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
+- [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
+  event queue).
+
+## Later
+
+- Invert `world → town` by injecting the cell source, and move the height queries into a leaf
+  `ground` module.
+- Turn gameplay tuning numbers into named consts or `Tune` structs (sim, fight, fx, jobs, crowd),
+  aiming for fewer than 10 literals per named const.
+- Once the graph is acyclic, split the core into crates, and move the baked assets out of
+  `game/assets`.
+
+---
+
+## Score log
+
+| Date | Commit | Chunk | Overall | Largest cycle | Sim outside writes | Pub fields | Contract mismatches |
+|---|---|---|---|---|---|---|---|
+| 2026-11-22 | 9ed1b4d | report | 4.4 | 26/27 | 649 | 69% | 2 |
+| 2026-11-23 | 0c58e5e | baseline after docks | 4.2 | 28/29 | 781 | 70% | 6 |

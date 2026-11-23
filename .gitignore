@@ -16,3 +16,5 @@ __pycache__/
 /tools/maps/target
 /assets/music
 /.claude/worktrees
+/tools/maint/out
+/tools/maint/report.html

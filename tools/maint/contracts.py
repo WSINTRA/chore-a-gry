@@ -1,0 +1,218 @@
+"""Stringly-typed interfaces and whether their two ends agree.
+
+1. Harness commands: arms of `App::command` (core/src/app.rs) vs hw.mjs PASS_THROUGH vs the
+   README table vs what the scenarios use.
+2. Snapshot fields: keys written by the snapshot functions vs keys the scenarios assert on vs README.
+3. window.hw bridge: js.rs extern fns vs keys defined on window.hw in executor-wasm/main.js.
+4. Key bits: js.rs K_* vs main.js hwTest.bits / key map.
+5. HUD string: '|' fields written by App::hud vs f[N] indexes read by main.js.
+
+Output: out/contracts.json, out/contracts.md
+"""
+import glob
+import json
+import os
+import re
+
+from common import OUT, REPO, md_table, read
+from cohesion import functions
+from rustlex import match_brace, strip
+
+
+def command_arms():
+    raw = read('core/src/app.rs')
+    s = strip(raw)
+    m = re.search(r'fn command\s*\(', s)
+    o = s.index('{', m.end())
+    c = match_brace(s, o)
+    mm = re.search(r'match name\s*\{', s[o:c])
+    bo = o + mm.end() - 1
+    bc = match_brace(s, bo)
+    arms = set()
+    depth = 0
+    pos = bo + 1
+    for sline in s[bo + 1:bc].split('\n'):
+        if depth == 0:
+            m2 = re.match(r'\s*("[\w-]+"(?:\s*\|\s*"[\w-]+")*)', raw[pos:pos + len(sline)])
+            if m2:
+                arms |= set(re.findall(r'"([\w-]+)"', m2.group(1)))
+        depth += sum(sline.count(x) for x in '{([') - sum(sline.count(x) for x in '})]')
+        pos += len(sline) + 1
+    return arms
+
+
+def pass_through():
+    t = read('harness/hw.mjs')
+    m = re.search(r"PASS_THROUGH = new Set\(\[([^\]]*)\]", t)
+    native = set(re.findall(r"case '(\w+)'", t))
+    return set(re.findall(r"'(\w+)'", m.group(1))), native
+
+
+def readme_commands():
+    t = read('harness/README.md')
+    sec = t.split('Game commands', 1)[1].split('\n## ', 1)[0]
+    return set(re.findall(r'^\| `(\w+)', sec, re.M))
+
+
+def scenario_steps():
+    ops, fields = {}, {}
+    for f in sorted(glob.glob(os.path.join(REPO, 'harness/scenarios/*.hw'))):
+        name = os.path.basename(f)[:-3]
+        for line in open(f).read().split('\n'):
+            for st in line.split('#')[0].split(';'):
+                w = st.split()
+                if not w:
+                    continue
+                ops.setdefault(w[0], set()).add(name)
+                if w[0] in ('expect', 'until') and len(w) > 1:
+                    fields.setdefault(w[1], set()).add(name)
+    return ops, fields
+
+
+def snapshot_keys():
+    keys = {}
+    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+        rel = os.path.relpath(rel, REPO)
+        raw = read(rel)
+        s = strip(raw)
+        for name, a, b in functions(s):
+            if name == 'snapshot' or name.endswith('_snapshot'):
+                for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
+                    keys.setdefault(k, set()).add(f'{rel}:{name}')
+    return keys
+
+
+def readme_fields():
+    t = read('harness/README.md')
+    sec = t.split('## Snapshot fields', 1)[1].split('\n## ', 1)[0]
+    out = set()
+    for tok in re.findall(r'`([^`]+)`', sec):
+        for w in tok.split():
+            w = re.sub(r'\[\d+\]$', '', w)
+            if re.fullmatch(r'[a-z][a-z0-9_]*', w):
+                out.add(w)
+    return out
+
+
+def bridge():
+    s = read('core/src/js.rs')
+    imp = s.split('extern "C"', 1)[1].split('\n}\n', 1)[0]
+    rust = set()
+    for m in re.finditer(r'#\[wasm_bindgen\(js_namespace = hw(?:, js_name = (\w+))?\)\]\s*(?:///[^\n]*\n\s*)*pub fn (\w+)', imp):
+        rust.add(m.group(1) or m.group(2))
+    js = read('executor-wasm/main.js')
+    blk = js.split('window.hw = {', 1)[1]
+    depth, end = 1, 0
+    for i, ch in enumerate(blk):
+        depth += ch == '{'
+        depth -= ch == '}'
+        if depth == 0:
+            end = i
+            break
+    blk = blk[:end]
+    defined = set(re.findall(r'^  (\w+)\s*(?::|\()', blk, re.M)) | set(re.findall(r'window\.hw\.(\w+)\s*=', js))
+    return rust, defined
+
+
+def key_bits():
+    s = read('core/src/js.rs')
+    rust = {k: int(v) for k, v in re.findall(r'pub const (K_\w+): u32 = (\d+);', s)}
+    js = read('executor-wasm/main.js')
+    m = re.search(r'bits: \{([^}]*)\}', js)
+    test = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', m.group(1))}
+    return rust, test
+
+
+def hud_fields():
+    s = read('core/src/app.rs')
+    fn = s.split('fn hud(&mut self)', 1)[1].split('\n    fn ', 1)[0]
+    first = re.search(r'"((?:\{[^}]*\}\|)+)"', fn).group(1)
+    n = first.count('|') + fn.count('write!(o, "|')  # leading-| writes add one field each
+    extra = sum(m.count('|') for m in re.findall(r'write!\(o, "(\|[^"]*)"', fn))
+    js = read('executor-wasm/main.js')
+    hud = js.split('hud: (s) => {', 1)[1].split('\n  },', 1)[0]
+    idx = sorted({int(x) for x in re.findall(r'\bf\[(\d+)\]', hud)})
+    return first.count('|') + extra, idx
+
+
+def main():
+    arms = command_arms()
+    pt, native = pass_through()
+    doc = readme_commands()
+    ops, fields = scenario_steps()
+    keys = snapshot_keys()
+    docf = readme_fields()
+    rb, jb = bridge()
+    kr, kt = key_bits()
+    hud_n, hud_idx = hud_fields()
+    # the radio fields come from main.js, not Rust
+    js_snap = set(re.findall(r'radio_\w+', read('executor-wasm/main.js')))
+    res = {}
+    md = ['## Stringly-typed contracts (generated by contracts.py)', '']
+    md += ['### Harness commands', '',
+           f'`App::command` arms: {len(arms)}; hw.mjs PASS_THROUGH: {len(pt)}; README command rows: {len(doc)}; scenario files: {len(glob.glob(os.path.join(REPO, "harness/scenarios/*.hw")))}', '',
+           f'- in PASS_THROUGH but no `App::command` arm (silently ignored by the game: "Unknown commands are ignored"): {sorted(pt - arms) or "none"}',
+           f'- `App::command` arms not in PASS_THROUGH (only reachable as `cmd ...`): {sorted(arms - pt) or "none"}',
+           f'- arms not documented in README: {sorted(arms - doc) or "none"}',
+           f'- README rows with no arm: {sorted(doc - arms - native - {"cmd"}) or "none"}',
+           f'- scenario ops neither harness-native nor PASS_THROUGH (a run fails "unknown step"): {sorted(set(ops) - pt - native) or "none"}',
+           f'- arms never used by any scenario: {sorted(arms - set(ops)) or "none"}', '']
+    used = set(fields)
+    produced = set(keys) | js_snap
+    md += ['### Snapshot fields', '',
+           f'Keys produced by the {len({w for v in keys.values() for w in v})} snapshot functions: {len(keys)} (+{len(js_snap)} radio_* from main.js). Keys the scenarios assert on: {len(used)}. README-documented: {len(docf & produced)} of the produced.', '',
+           f'- asserted in scenarios but produced by no snapshot function (assertion can only fail, or pass vacuously with `!=`): {sorted(used - produced) or "none"}',
+           f'- produced but never asserted anywhere: {len(produced - used)} ({", ".join(sorted(produced - used)[:40])}{" ..." if len(produced - used) > 40 else ""})',
+           f'- produced but not in README: {sorted(produced - docf) or "none"}',
+           f'- documented in README but not produced: {sorted((docf - produced) & {k for k in docf if "_" in k or k in ("t", "fps")}) or "none"} (heuristic: only names that look like fields)',
+           f'- produced by more than one function (later key silently wins in JSON.parse): {sorted(k for k, v in keys.items() if len(v) > 1) or "none"}', '']
+    md += ['### window.hw bridge (js.rs extern fns vs main.js)', '',
+           f'Rust imports {len(rb)} functions from `window.hw`; main.js defines {len(jb)}.',
+           f'- imported by Rust but not defined in main.js (a wasm-bindgen import that throws at call time): {sorted(rb - jb) or "none"}',
+           f'- defined in main.js but not imported: {sorted(jb - rb) or "none"}', '']
+    vals_r = set(kr.values())
+    vals_t = set(kt.values())
+    md += ['### Key bits (three copies: js.rs K_*, main.js key map, main.js hwTest.bits; plus the Fyrox desktop key mapping)', '',
+           f'- K_* constants: {len(kr)}; hwTest.bits: {len(kt)}',
+           f'- bits in hwTest with no K_* constant (used via numeric literals or not at all): {sorted(v for v in vals_t - vals_r)}',
+           f'- K_* bits not drivable from a scenario: {sorted(k for k, v in kr.items() if v not in vals_t) or "none"}', '']
+    md += ['### HUD string', '',
+           f'`App::hud` writes about {hud_n + 1} `|`-separated positional fields; main.js reads indexes {hud_idx}. A field inserted in the middle shifts every later index on the JS side with no error.', '']
+    res = {'arms': sorted(arms), 'pass_through': sorted(pt), 'ignored': sorted(pt - arms), 'undoc_arms': sorted(arms - doc),
+           'unused_arms': sorted(arms - set(ops)), 'snapshot_keys': len(keys), 'asserted': len(used), 'asserted_missing': sorted(used - produced),
+           'never_asserted': len(produced - used), 'undocumented_fields': sorted(produced - docf), 'bridge_missing': sorted(rb - jb), 'bridge_extra': sorted(jb - rb),
+           'hud_fields': hud_n + 1, 'hud_idx': hud_idx}
+    json.dump(res, open(f'{OUT}/contracts.json', 'w'), indent=1)
+    open(f'{OUT}/contracts.md', 'w').write('\n'.join(md) + '\n')
+    print('\n'.join(md))
+
+
+if __name__ == '__main__':
+    main()
+
+
+# ---------------------------------------------------------------- registration points
+HUBS = ['core/src/sim.rs', 'core/src/app.rs', 'core/src/render.rs', 'core/src/js.rs', 'core/src/lib.rs', 'core/src/story/director.rs',
+        'executor-wasm/main.js', 'harness/hw.mjs', 'harness/README.md']
+FEATURES = {'gang': r'\bgang', 'prejudice': r'\bprej', 'boxing': r'\bbox(ing)?\b|\bfists?\b|\bbout', 'moves': r'\bmoves?\b|stamina|\broll', 'fx': r'\bfx\b|ignite', 'story': r'\bstory\b', 'jobs': r'\bjobs?\b', 'radio': r'\bradio'}
+
+
+def registration():
+    rows = []
+    for f, pat in FEATURES.items():
+        hits = [h for h in HUBS if re.search(pat, read(h), re.I)]
+        rows.append((f, len(hits), ', '.join(os.path.basename(h) for h in hits)))
+    return rows
+
+
+if __name__ == '__main__':
+    rows = registration()
+    md = ['', '### Registration points: shared hub files a gameplay feature has to be wired into', '',
+          md_table(rows, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
+          f'Mean: {sum(r[1] for r in rows) / len(rows):.1f} hub files per feature.']
+    open(f'{OUT}/contracts.md', 'a').write('\n'.join(md) + '\n')
+    d = json.load(open(f'{OUT}/contracts.json'))
+    d['registration'] = rows
+    d['registration_mean'] = sum(r[1] for r in rows) / len(rows)
+    json.dump(d, open(f'{OUT}/contracts.json', 'w'), indent=1)
+    print('\n'.join(md))
