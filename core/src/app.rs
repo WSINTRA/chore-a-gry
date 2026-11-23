@@ -19,6 +19,7 @@ pub(crate) const SEED: u32 = 20261;
 
 use crate::sun::DEFAULT_HOUR;
 use commands::{lineup, COMMANDS};
+use photo::Photo;
 
 pub struct App {
     /// (The clients see the game only through `scene`, `camera` and the fields below.)
@@ -64,31 +65,11 @@ pub struct App {
     features: crate::feature::Features,
 }
 
-#[derive(Clone, Copy)]
-enum Photo {
-    Off,
-    Orbit(f32, f32, f32, f32),
-    Fixed([f32; 3], [f32; 3]),
-    /// Tracking shot of the nearest coursing field: beside the dog, looking at dog and hare.
-    Course(f32, f32),
-    /// Orbit round the nearest NPC horse and trap: angle from its heading, distance, height.
-    Trap(f32, f32, f32),
-    /// The same round the bus.
-    Bus(f32, f32, f32),
-    /// High over the player looking down at them: height, how far back, compass bearing looked along (degrees).
-    Aerial(f32, f32, f32),
-}
-
 
 /// The named place the player is at, if any: the nearest within 60 m of its middle.
 pub(crate) fn place_at(x: f32, z: f32) -> Option<&'static str> {
     let lay = &crate::roads::net().layout;
     lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str())
-}
-
-struct Pos {
-    x: f32,
-    z: f32,
 }
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
@@ -420,60 +401,7 @@ impl App {
                 sub.throw = false;
             }
         }
-        match self.photo {
-            Photo::Off => {}
-            Photo::Orbit(ang, dist, h, th) => {
-                // angle 0 looks at the player's face; 90 at their left side; 180 from behind
-                let p = &self.sim.player;
-                // (on a bridge's deck in a vehicle: the deck, not the ground under it)
-                let y = if p.car.is_some() { p.y } else { world::surface_y(p.x, p.z) };
-                let (base, a) = (Vector3::new(p.x, y, p.z), p.heading + ang);
-                self.sim.cam.target = base + Vector3::new(0.0, th, 0.0);
-                self.sim.cam.pos = base + Vector3::new(a.sin() * dist, h, a.cos() * dist);
-            }
-            Photo::Trap(ang, dist, h) => {
-                let (px, pz) = (self.sim.player.x, self.sim.player.z);
-                let near = self.sim.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
-                if let Some(c) = near {
-                    let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
-                    self.sim.cam.target = Vector3::new(c.x, gy + 1.1, c.z);
-                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
-                }
-            }
-            Photo::Bus(ang, dist, h) => {
-                if let Some((cx, cz, ch)) = self.sim.bus().map(|c| (c.x, c.z, c.h)) {
-                    let c = Pos { x: cx, z: cz };
-                    let (a, gy) = (ch + ang, world::ground_y(c.x, c.z));
-                    self.sim.cam.target = Vector3::new(c.x, gy + 1.4, c.z);
-                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
-                }
-            }
-            Photo::Course(side, height) => {
-                if let Some(i) = self.sim.nearest_course() {
-                    let c = &self.sim.courses[i];
-                    let (dog, hare) = (&c.dog, if c.hare_out { &c.hare } else { &c.dog });
-                    // beside the line of the run, a little behind the dog, looking at the pair
-                    let (ux, uz) = (c.spot.yaw.sin(), c.spot.yaw.cos());
-                    let (mx, mz) = ((dog.x * 0.6 + hare.x * 0.4), (dog.z * 0.6 + hare.z * 0.4));
-                    let (cx, cz) = (dog.x - uz * side - ux * 1.5, dog.z + ux * side - uz * 1.5);
-                    self.sim.cam.pos = Vector3::new(cx, world::ground_y(cx, cz) + height, cz);
-                    self.sim.cam.target = Vector3::new(mx, world::ground_y(mx, mz) + 0.45, mz);
-                }
-            }
-            Photo::Aerial(h, back, bearing) => {
-                let p = &self.sim.player;
-                let gy = world::ground_y(p.x, p.z);
-                // bearing 0 looks north (-z), 90 east
-                let b = bearing.to_radians();
-                self.sim.cam.target = Vector3::new(p.x, gy, p.z);
-                self.sim.cam.pos = Vector3::new(p.x - b.sin() * back, gy + h, p.z + b.cos() * back);
-            }
-            Photo::Fixed(p, t) => {
-                // heights are above the ground at each point, so shots keep working on hills
-                self.sim.cam.pos = Vector3::new(p[0], p[1] + world::ground_y(p[0], p[2]), p[2]);
-                self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
-            }
-        }
+        self.harness_camera();
         self.puppets.update(&mut self.sim, dt);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
@@ -519,5 +447,6 @@ impl App {
 }
 
 pub(crate) mod commands;
+mod photo;
 #[cfg(test)]
 mod tests;

@@ -365,7 +365,7 @@ on frame rate.
   after, writing the old calls the new way: all 641 frames the same; then the golden re-pinned.)
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines. (See 9.1 for
     the registration criterion, corrected.)
-- [ ] **9.10** *Added:* `app.rs` was still 1262 lines after 9.9, most of it the shell's own
+- [x] **9.10** *Added:* `app.rs` was still 1262 lines after 9.9, most of it the shell's own
   harness commands, its cameras and its tests, which no registry moves. Split it, in mechanical
   moves of their own:
   - [x] **9.10a** The tests to `core/src/app/tests.rs` (only their `include_str!` paths change).
@@ -374,6 +374,14 @@ on frame rate.
     `contracts.py`, `score.py`, the tests, the harness README and `docs/game.md`,
     `docs/STORY_PIPELINE.md`, and `CLAUDE.md`'s line on the shell (which now names
     `app/commands.rs` and `feature.rs`).
+  - [x] **9.10c** The harness's cameras to `core/src/app/photo.rs`: `Photo`, and the block of
+    `App::frame` that places them, now `App::harness_camera`, called where the block was.
+  - Epic 9 against its done-criterion (as corrected in 9.1): `app.rs` is 452 lines (was 1298);
+    `js.rs` names no feature in its code; `app.rs` still names, in code, Mallone once (the map's
+    blip for his motors), the moves (the roll keys, the sprint's view, the HUD's breath), the
+    story (the director the shell runs) and the jobs (the dirty flag that starts a save). The
+    registration mean is 7.8 as `contracts.py` has always counted it (8.1 before epic 9) and 6.2
+    counting code only (6.9 before).
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
 
@@ -482,3 +490,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.9 hw.panel (code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.10a app tests to app/tests.rs | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.10b shell commands to app/commands.rs | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.10c harness cameras to app/photo.rs (app.rs 452 lines; registration 7.8, code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
