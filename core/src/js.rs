@@ -193,7 +193,7 @@ pub const K_THROW: u32 = 8388608;
 /// Every key bit the game reads, by the name the harness gives it (`key`, `hold`, `tap`). The
 /// page builds its keyboard map and `hwTest.bits` from this table (`hw.keyTable`); the Fyrox
 /// desktop client maps its keys to the same constants.
-pub const KEYS: &[(&str, u32)] = &[
+pub(crate) const KEYS: &[(&str, u32)] = &[
     ("w", K_W), ("s", K_S), ("a", K_A), ("d", K_D), ("shift", K_SHIFT), ("space", K_SPACE), ("fire", K_FIRE), ("f", K_USE),
     ("1", K_1), ("2", K_2), ("3", K_3), ("4", K_4), ("x", K_CANCEL), ("z", K_ROLL_F), ("rollleft", K_ROLL_L), ("rollright", K_ROLL_R),
     ("alt", K_ALT), ("q", K_LOCK), ("c", K_SLIP), ("v", K_SHOVE), ("g", K_HOLSTER), ("t", K_THROW),

@@ -7,8 +7,8 @@ use crate::math::Rng;
 
 pub const S_L: usize = 0;
 pub const S_R: usize = 1;
-pub const H_L: usize = 2;
-pub const H_R: usize = 3;
+pub(crate) const H_L: usize = 2;
+pub(crate) const H_R: usize = 3;
 pub const HAND_L: usize = 4;
 pub const HAND_R: usize = 5;
 pub const FOOT_L: usize = 6;

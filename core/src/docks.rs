@@ -27,7 +27,7 @@ pub const HALF_Z: f32 = 13.0;
 pub const EAVES: f32 = 8.0;
 pub const RIDGE: f32 = 10.0;
 /// What the camera is kept under on the main floor (under the roof's purlins).
-pub const MAIN_CEIL: f32 = 7.6;
+pub(crate) const MAIN_CEIL: f32 = 7.6;
 /// The block-built rooms at the east end: their walls and flat ceilings.
 pub const ROOM_H: f32 = 3.2;
 /// The x of the partition that closes off the east end's rooms.
@@ -174,7 +174,7 @@ pub const NODES: [(f32, f32); 33] = [
     (-15.3, -11.0), // 32 inside the fire door
 ];
 
-pub const EDGES: [(u8, u8); 41] = [
+pub(crate) const EDGES: [(u8, u8); 41] = [
     (0, 32), (32, 1), (1, 2), (3, 4), (4, 5), (6, 7), (7, 8), (9, 10), (10, 11),
     (0, 3), (3, 6), (6, 9), (1, 4), (4, 7), (7, 10), (2, 5), (5, 8), (8, 11),
     (8, 12), (12, 21), (5, 28), (2, 28), (28, 29), (29, 13), (11, 30), (8, 30), (30, 31), (31, 14),
@@ -182,10 +182,10 @@ pub const EDGES: [(u8, u8); 41] = [
     (9, 20), (20, 23), (23, 17),
 ];
 /// More edges of the yards (kept apart so that the lists stay readable).
-pub const YARD_EDGES: [(u8, u8); 4] = [(20, 24), (24, 26), (24, 25), (32, 26)];
+pub(crate) const YARD_EDGES: [(u8, u8); 4] = [(20, 24), (24, 26), (24, 25), (32, 26)];
 
 /// The edge that goes through the store room's door (shut to anyone without the key).
-pub const STORE_EDGE: (u8, u8) = (28, 29);
+pub(crate) const STORE_EDGE: (u8, u8) = (28, 29);
 
 /// The guards' rounds: the nodes they walk in turn, and the seconds they stop at each.
 pub const ROUNDS: [&[(u8, f32)]; 4] = [
@@ -255,7 +255,7 @@ pub fn room_at(x: f32, z: f32) -> Option<Room> {
     room_local(lx, lz)
 }
 
-pub fn room_local(lx: f32, lz: f32) -> Option<Room> {
+pub(crate) fn room_local(lx: f32, lz: f32) -> Option<Room> {
     if lx.abs() > HALF_X || lz.abs() > HALF_Z {
         return None;
     }
@@ -282,7 +282,7 @@ pub fn indoor(x: f32, z: f32) -> f32 {
 }
 
 /// Daylight outdoors at an hour, 0 (night) .. 1 (full day).
-pub fn daylight(hour: f32) -> f32 {
+pub(crate) fn daylight(hour: f32) -> f32 {
     smooth(crate::sun::sun_at(hour)[1], -0.06, 0.22)
 }
 

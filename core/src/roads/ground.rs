@@ -22,7 +22,7 @@ const N: usize = (CELL / STEP) as usize + 1;
 const FLAT: f32 = 4.6;
 const SHOULDER: f32 = 7.0;
 /// Depth of the harbour basin below the quay.
-pub const BASIN_Y: f32 = -2.4;
+pub(crate) const BASIN_Y: f32 = -2.4;
 
 pub struct Ground {
     /// Height of each edge's centre line at each of its points.
@@ -52,7 +52,7 @@ pub struct Deck {
 }
 
 /// Headroom from the road (or rails) underneath to the deck's surface.
-pub const DECK_CLEAR: f32 = 6.6;
+pub(crate) const DECK_CLEAR: f32 = 6.6;
 /// Depth of the deck from its surface to its soffit.
 pub const DECK_DEPTH: f32 = 1.3;
 

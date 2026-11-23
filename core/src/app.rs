@@ -10,10 +10,10 @@ use std::fmt::Write as _;
 
 /// The length of one frame in fixed-step mode (`App::fixed_step`): 1/60 s of game time per
 /// `frame` call, whatever the wall clock says.
-pub const FIXED_DT: f32 = 1.0 / 60.0;
+pub(crate) const FIXED_DT: f32 = 1.0 / 60.0;
 
 /// The seed of every random choice the game makes, until a `seed` command changes it.
-pub const SEED: u32 = 20261;
+pub(crate) const SEED: u32 = 20261;
 
 
 use crate::sun::DEFAULT_HOUR;
@@ -76,14 +76,14 @@ enum Photo {
 
 
 /// The named place the player is at, if any: the nearest within 60 m of its middle.
-pub fn place_at(x: f32, z: f32) -> Option<&'static str> {
+pub(crate) fn place_at(x: f32, z: f32) -> Option<&'static str> {
     let lay = &crate::roads::net().layout;
     lay.places.iter().map(|l| (l, (l.x - x).hypot(l.z - z))).filter(|q| q.1 < 60.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0.name.as_str())
 }
 
 /// Where to stand to look at a named place: on the pavement (or verge) of the road in front of
 /// it, and the heading that looks at it. (`place <name>`)
-pub fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
+pub(crate) fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
     let n = crate::roads::net();
     let k = n.place_index(want)?;
     let pl = &n.layout.places[k];
@@ -98,7 +98,7 @@ pub fn place_stand(want: &str) -> Option<(f32, f32, f32)> {
 
 /// Where to stand on a named road: the pavement (or verge) half way along its longest
 /// stretch, looking along it. (`street <name>`)
-pub fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
+pub(crate) fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
     let n = crate::roads::net();
     let e = *n.named_edges(want).first()?;
     let ed = &n.edges[e as usize];
@@ -111,7 +111,7 @@ pub fn street_stand(want: &str) -> Option<(f32, f32, f32)> {
 /// Where to stand to look at the nearest thing of a kind the town puts up beside its roads,
 /// within 2 km: `fingerpost`, `plate` (a street name plate), `stop` (the 12 Circular's flag),
 /// `townsign`, `board` (a work board). (x, z, heading.)
-pub fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
+pub(crate) fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
     use crate::roads::{add, dist, mul, sub, unit, P};
     let n = crate::roads::net();
     let mut cands: Vec<(P, P)> = vec![];
@@ -218,7 +218,7 @@ fn lineup(sim: &mut Sim) {
 /// Every harness command `App::command` knows, by its first word. The harness passes these
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/README.md documents each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
-pub const COMMANDS: &[&str] = &[
+pub(crate) const COMMANDS: &[&str] = &[
     "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "box", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
@@ -639,7 +639,7 @@ impl App {
     }
 
     /// The snapshot the harness asserts on, as JSON (harness/README.md, "Snapshot fields").
-    pub fn snapshot_json(&self) -> String {
+    pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
@@ -708,7 +708,7 @@ impl App {
 
     /// The HUD for the page (`hw.hud` in executor-wasm/main.js) as a JSON object with named
     /// fields; the test `the_page_reads_the_hud_by_names_it_has` keeps the two in step.
-    pub fn hud_json(&self) -> String {
+    pub(crate) fn hud_json(&self) -> String {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
@@ -1287,7 +1287,7 @@ mod tests {
 }
 
 /// The files the car radio plays, as a JSON list: every cue of `story/music.txt`, in its order.
-pub fn radio_files() -> String {
+pub(crate) fn radio_files() -> String {
     let files: Vec<String> = crate::story::data::embedded::MUSIC
         .lines()
         .filter(|l| !l.trim_start().starts_with('#'))

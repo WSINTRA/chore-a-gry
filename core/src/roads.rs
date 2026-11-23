@@ -216,7 +216,7 @@ pub enum Class {
 }
 
 impl Class {
-    pub const ALL: [Class; 10] = [Class::Dual, Class::A, Class::Main, Class::Street, Class::Estate, Class::Terrace, Class::Alley, Class::Lane, Class::Track, Class::Path];
+    pub(crate) const ALL: [Class; 10] = [Class::Dual, Class::A, Class::Main, Class::Street, Class::Estate, Class::Terrace, Class::Alley, Class::Lane, Class::Track, Class::Path];
     pub fn key(self) -> &'static str {
         ["dual", "a", "main", "street", "estate", "terrace", "alley", "lane", "track", "path"][self as usize]
     }

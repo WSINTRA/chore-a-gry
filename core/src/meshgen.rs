@@ -290,7 +290,7 @@ pub struct Bone {
 }
 
 /// What a mesh file holds: its parts and, for a skinned one, its bones.
-pub struct Hwm {
+pub(crate) struct Hwm {
     pub models: Vec<Model>,
     pub bones: Vec<Bone>,
 }
@@ -312,7 +312,7 @@ pub fn parse_hwm(bytes: &[u8]) -> Vec<Model> {
 /// vertex: f32 position[3] (relative to the pivot), normal[3], uv[2]; when flags & 1 (a skinned
 ///       mesh) followed by u8 bone[4], u8 weight[4]
 /// ```
-pub fn parse_hwm_file(bytes: &[u8]) -> Hwm {
+pub(crate) fn parse_hwm_file(bytes: &[u8]) -> Hwm {
     let u32_at = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
     let f32_at = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
     let name_at = |o: usize| String::from_utf8_lossy(&bytes[o..o + 16]).trim_end_matches('\0').to_string();
@@ -470,7 +470,7 @@ const M_PEOPLE: usize = M_CARS + 8;
 const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
-pub const CAR_COUNT: usize = 8;
+pub(crate) const CAR_COUNT: usize = 8;
 /// The townspeople and police: the ten pedestrian looks in the order the game has always
 /// numbered them, then the two beat bobbies and the armed officer, then the story's named cast
 /// (`CAST_MODELS`).

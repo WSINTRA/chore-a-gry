@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use crate::grid::cell_of;
 
 /// The bus's livery.
-pub const BUS_COLOR: u32 = 0x2a8a5a;
+pub(crate) const BUS_COLOR: u32 = 0x2a8a5a;
 /// Seconds it stands at a stop.
 pub const BUS_WAIT: f32 = 7.0;
 

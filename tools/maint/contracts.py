@@ -80,7 +80,7 @@ def snapshot_keys():
                 for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
     # the one list (app::SNAPSHOT_KEYS) also names keys made by format (the guards' g0_ .. g3_)
-    m = re.search(r'pub const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read('core/src/app.rs'), re.S)
+    m = re.search(r'pub(?:\(crate\))? const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read('core/src/app.rs'), re.S)
     if m:
         for k in re.findall(r'"(\w+)"', m.group(1)):
             keys.setdefault(k, {'core/src/app.rs:SNAPSHOT_KEYS'})
@@ -128,7 +128,7 @@ def key_bits():
         test = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', m.group(1))}
     else:
         # one table: js::KEYS (name, constant), which the page builds hwTest.bits from
-        t = s.split('pub const KEYS', 1)[1].split('];', 1)[0]
+        t = re.split(r'pub(?:\(crate\))? const KEYS', s, 1)[1].split('];', 1)[0]
         test = {n: rust[k] for n, k in re.findall(r'\("(\w+)", (K_\w+)\)', t)}
     return rust, test
 

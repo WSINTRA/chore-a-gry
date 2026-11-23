@@ -20,7 +20,7 @@ pub const BEACH0: f32 = 196.0;
 pub const SHORE: f32 = 262.0;
 pub const MAX_X: f32 = 288.0;
 pub const LANE: f32 = 4.0;
-pub const LOAD_R: i32 = 4;
+pub(crate) const LOAD_R: i32 = 4;
 /// Height of the pavement above the carriageway.
 pub const PAVE_Y: f32 = 0.1;
 
@@ -85,7 +85,7 @@ fn terrain_proc(x: f32, z: f32) -> f32 {
     coast * (roll * (0.45 + 1.1 * r) + hills * calm + 6.0)
 }
 /// Distance from the plan's edge over which the procedural hills reach their full height, metres.
-pub const CALM: f32 = 1600.0;
+pub(crate) const CALM: f32 = 1600.0;
 
 /// The plan's height: the surface through `height.txt`, a little small-scale roll so that it is
 /// not glass-smooth (more on the moor), and level ground at the front.
@@ -159,7 +159,7 @@ pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
 }
 
 /// Unit normal of the ground (for tilting vehicles).
-pub fn ground_normal(x: f32, z: f32) -> Vector3<f32> {
+pub(crate) fn ground_normal(x: f32, z: f32) -> Vector3<f32> {
     let e = 1.5;
     let dx = (ground_y(x + e, z) - ground_y(x - e, z)) / (2.0 * e);
     let dz = (ground_y(x, z + e) - ground_y(x, z - e)) / (2.0 * e);

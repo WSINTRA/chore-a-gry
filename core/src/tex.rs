@@ -8,7 +8,7 @@
 use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
-pub type C3 = [f32; 3];
+pub(crate) type C3 = [f32; 3];
 
 pub fn hx(hex: u32) -> C3 {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0]
@@ -34,7 +34,7 @@ fn vnoise(x: f32, y: f32, px: i32, py: i32, s: u32) -> f32 {
 }
 
 /// Tileable fractal noise over the unit square; `f` lattice cells across at the first octave.
-pub fn fbm(u: f32, v: f32, f: i32, oct: u32, s: u32) -> f32 {
+pub(crate) fn fbm(u: f32, v: f32, f: i32, oct: u32, s: u32) -> f32 {
     let (mut a, mut t, mut fr, mut n) = (0.5, 0.0, f, 0.0);
     for o in 0..oct {
         t += a * vnoise(u * fr as f32, v * fr as f32, fr, fr, s + o);
@@ -51,7 +51,7 @@ fn nz(x: f32, y: f32, scale: f32, s: u32) -> f32 {
     (vnoise(u, v, 1 << 14, 1 << 14, s) * 0.5 + vnoise(u * 2.0, v * 2.0, 1 << 14, 1 << 14, s + 1) * 0.3 + vnoise(u * 4.0, v * 4.0, 1 << 14, 1 << 14, s + 2) * 0.2).clamp(0.0, 1.0)
 }
 
-pub struct Img {
+pub(crate) struct Img {
     pub w: usize,
     pub h: usize,
     pub c: Vec<C3>,
@@ -212,17 +212,17 @@ fn out(im: &Img, nstr: f32, wrap: bool, rough: f32) -> TexOut {
 // Surface materials (functions of pixel position)
 // ---------------------------------------------------------------------------------------------
 
-pub struct BrickPal {
+pub(crate) struct BrickPal {
     pub a: u32,
     pub b: u32,
     pub dark: u32,
     pub light: u32,
     pub mortar: u32,
 }
-pub const BRICK_RED: BrickPal = BrickPal { a: 0x8a4633, b: 0xa55a41, dark: 0x5e3227, light: 0xbd8262, mortar: 0x9a9284 };
-pub const BRICK_SOOT: BrickPal = BrickPal { a: 0x6e4234, b: 0x83503d, dark: 0x45302a, light: 0x95705a, mortar: 0x7b756b };
-pub const BRICK_BUFF: BrickPal = BrickPal { a: 0xb49a72, b: 0xc4ab82, dark: 0x8e7654, light: 0xd4c09c, mortar: 0xa39c8c };
-pub const BRICK_LBC: BrickPal = BrickPal { a: 0x9b5f48, b: 0xb0704f, dark: 0x7c4a3a, light: 0xc48d68, mortar: 0xa8a092 };
+pub(crate) const BRICK_RED: BrickPal = BrickPal { a: 0x8a4633, b: 0xa55a41, dark: 0x5e3227, light: 0xbd8262, mortar: 0x9a9284 };
+pub(crate) const BRICK_SOOT: BrickPal = BrickPal { a: 0x6e4234, b: 0x83503d, dark: 0x45302a, light: 0x95705a, mortar: 0x7b756b };
+pub(crate) const BRICK_BUFF: BrickPal = BrickPal { a: 0xb49a72, b: 0xc4ab82, dark: 0x8e7654, light: 0xd4c09c, mortar: 0xa39c8c };
+pub(crate) const BRICK_LBC: BrickPal = BrickPal { a: 0x9b5f48, b: 0xb0704f, dark: 0x7c4a3a, light: 0xc48d68, mortar: 0xa8a092 };
 
 /// Stretcher-bond brickwork. (sx, sy) = pixels per metre; (wc, wr) = wrap counts for tiling (0 = none).
 fn brick_at(x: f32, y: f32, sx: f32, sy: f32, p: &BrickPal, wc: i32, wr: i32, seed: u32) -> (C3, f32) {
@@ -663,7 +663,7 @@ pub const F_SHOP_UP_B: usize = 20;
 pub const F_IND: usize = 21;
 pub const F_GARAGES: usize = 22;
 pub const F_SUPER: usize = 23;
-pub const F_VARDO: usize = 24;
+pub(crate) const F_VARDO: usize = 24;
 pub const F_GRAFF_A: usize = 25;
 pub const F_GRAFF_B: usize = 26;
 pub const F_KEBAB: usize = 27;
@@ -1178,9 +1178,9 @@ pub const T_SAND: usize = 12;
 pub const T_COBBLE: usize = 13;
 pub const T_WATER: usize = 14;
 pub const T_FELT: usize = 15;
-pub const T_FOLIAGE: usize = 16;
+pub(crate) const T_FOLIAGE: usize = 16;
 pub const T_RAIL: usize = 17;
-pub const T_PIEBALD: usize = 18;
+pub(crate) const T_PIEBALD: usize = 18;
 pub const T_ATLAS1: usize = 19;
 pub const T_ATLAS2: usize = 20;
 pub const T_SKY: usize = 21;

@@ -34,9 +34,9 @@ use std::collections::HashMap;
 /// Seconds a car burns before it goes up (the simulation's fuse, `Sim::hurt_car`).
 pub const FUSE: f32 = 3.2;
 /// Seconds after the explosion that a wreck is still in flames ...
-pub const WRECK_FLAMES: f32 = 55.0;
+pub(crate) const WRECK_FLAMES: f32 = 55.0;
 /// ... and gives off thin smoke ...
-pub const WRECK_SMOULDER: f32 = 140.0;
+pub(crate) const WRECK_SMOULDER: f32 = 140.0;
 /// ... and when the simulation takes it away (`Sim::car_physics`).
 pub const WRECK_GONE: f32 = 170.0;
 /// Where the `burn` command puts a wreck it makes: long burnt out, a last thread of smoke.

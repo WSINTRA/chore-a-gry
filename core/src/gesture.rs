@@ -19,18 +19,18 @@ pub const GESTURES: [&str; 17] = ["none", "pockets", "fold", "point", "mug", "re
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
 /// low step, on a bale, up on a trap's seat.
-pub const POSES: [&str; 6] = ["stand", "sit", "lean", "sit-step", "sit-bale", "sit-seat"];
+pub(crate) const POSES: [&str; 6] = ["stand", "sit", "lean", "sit-step", "sit-bale", "sit-seat"];
 
 /// The bones of a hand besides the game's own `hand_r` (each with `_l` and `_r`).
 pub const BONES: [&str; 6] = ["hand", "idx1", "idx2", "fng1", "fng2", "thumb"];
 
 pub const H_RELAXED: u8 = 1;
 pub const H_FIST: u8 = 2;
-pub const H_POINT: u8 = 3;
+pub(crate) const H_POINT: u8 = 3;
 pub const H_OPEN: u8 = 4;
 pub const H_REINS: u8 = 5;
 pub const H_MUG: u8 = 6;
-pub const H_POCKETS: u8 = 7;
+pub(crate) const H_POCKETS: u8 = 7;
 
 /// A figure's performance this frame, set by whatever directs it (the story's director for its
 /// cast and for Ladjo; `render.rs` fills in the look of passers-by).

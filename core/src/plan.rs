@@ -15,7 +15,7 @@ pub const W: i32 = 38;
 pub const H: i32 = 38;
 /// Width of the band inside the west, north and south edges over which the plan's heights give
 /// way to the procedural terrain, metres.
-pub const BLEND: f32 = 400.0;
+pub(crate) const BLEND: f32 = 400.0;
 
 /// What a plan cell is used for (one character in `landuse.txt`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -70,7 +70,7 @@ impl Use {
             _ => return None,
         })
     }
-    pub fn to_char(self) -> char {
+    pub(crate) fn to_char(self) -> char {
         match self {
             Use::Proc => '?',
             Use::Sands => '.',
@@ -92,7 +92,7 @@ impl Use {
             Use::Beck => '=',
         }
     }
-    pub fn is_country(self) -> bool {
+    pub(crate) fn is_country(self) -> bool {
         matches!(self, Use::Pasture | Use::Meadow | Use::Crop | Use::Wood | Use::Pines | Use::Moor | Use::Farm | Use::Beck)
     }
     /// The district of a town use (`Green` and `Lot` take theirs from their neighbours).

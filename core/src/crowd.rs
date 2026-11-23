@@ -36,10 +36,10 @@ pub enum Act {
 }
 
 /// Parts of the day, as bits of `Spot::when`.
-pub const MORNING: u8 = 1;
-pub const DAY: u8 = 2;
-pub const EVENING: u8 = 4;
-pub const NIGHT: u8 = 8;
+pub(crate) const MORNING: u8 = 1;
+pub(crate) const DAY: u8 = 2;
+pub(crate) const EVENING: u8 = 4;
+pub(crate) const NIGHT: u8 = 8;
 const LIGHT: u8 = MORNING | DAY | EVENING;
 
 /// The part of the day an hour falls in.
@@ -99,7 +99,7 @@ pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
 /// Who is to be found at a place of a given kind, and when: the place is its middle (`cx`,
 /// `cz`), the way its front looks (`face`, a unit vector on the map) and a key that fixes its
 /// random choices. Nothing here knows about the roads, so it holds for a place put anywhere.
-pub fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i32, i32)) -> Vec<Spot> {
+pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i32, i32)) -> Vec<Spot> {
     let mut v: Vec<Spot> = vec![];
     let (ci, cj) = key;
     let rot = face;
@@ -338,7 +338,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
 }
 
 /// How many people at places there may be at once, and how near a block must be to be filled.
-pub const CROWD_MAX: usize = 84;
+pub(crate) const CROWD_MAX: usize = 84;
 const FILL_R: i32 = 2;
 
 impl Sim {

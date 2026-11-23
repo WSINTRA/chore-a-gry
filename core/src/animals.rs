@@ -92,7 +92,7 @@ const HARE_SPEED: f32 = 12.5;
 const DOG_SPEED: f32 = 16.5;
 /// Strides of ground a gallop covers: the dog's double-suspension stride and the hare's bound.
 pub const DOG_STRIDE: f32 = 4.2;
-pub const HARE_STRIDE: f32 = 2.1;
+pub(crate) const HARE_STRIDE: f32 = 2.1;
 
 fn turn_to(h: f32, want: f32, max: f32) -> f32 {
     h + wrap_angle(want - h).clamp(-max, max)
