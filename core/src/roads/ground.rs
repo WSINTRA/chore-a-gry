@@ -480,16 +480,15 @@ impl Ground {
     /// The exact surface at a point (the lattice is sampled from this).
     fn exact(&self, net: &Net, x: f32, z: f32) -> f32 {
         let lay = &net.layout;
+        // the harbour's basin is dredged right out to its mouth, past the beach
+        if lay.area_at([x, z]).is_some_and(|a| lay.areas[a].kind == "basin") {
+            return BASIN_Y;
+        }
         let shore = lay.shore(z);
         if x > shore - 12.0 {
             return -(x - (shore - 12.0)) * 0.04;
         }
         let mut land = base(x, z);
-        if let Some(a) = lay.area_at([x, z]) {
-            if lay.areas[a].kind == "basin" {
-                return BASIN_Y;
-            }
-        }
         // a stopping place is levelled, and the land eased onto it over a few metres round it
         for &(i, y) in &self.pitches {
             let a = &lay.areas[i];

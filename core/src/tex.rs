@@ -1471,11 +1471,11 @@ fn water_tile() -> TexOut {
         let a = fbm(u, v * 2.0, 6, 4, 141);
         let b = fbm(u + 0.37, v * 2.0 + 0.11, 12, 3, 142);
         let h = a * 0.6 + b * 0.4;
-        let c = mix3(hx(0x2c4a52), hx(0x5d7c7e), h);
-        // foam flecks on the crests
-        (if h > 0.7 { mix3(c, hx(0xd2dcd8), (h - 0.7) * 2.5) } else { c }, h)
+        // a near-white that each kind of water's colour multiplies (`gfx::Mat::Water`), a little
+        // darker in the troughs; no foam painted on: that is the shader's, where it is shallow
+        (mix3(hx(0xd8d8d8), hx(0xffffff), h), h)
     });
-    out(&im, 6.0, true, 0.22)
+    out(&im, 1.5, true, 0.08)
 }
 
 fn felt_tile() -> TexOut {

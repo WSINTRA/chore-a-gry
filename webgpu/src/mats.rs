@@ -11,6 +11,7 @@
 //! glints as broadly as its bumps would make it (no sparkle, no mirror-smooth far roads).
 use crate::sky::Tune;
 use crate::surfaces::{is_ground, Foliage, Ground};
+use crate::water::WaterMat;
 use bevy::{
     asset::{embedded_asset, RenderAssetUsages},
     image::{CompressedImageFormats, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor, ImageType},
@@ -19,7 +20,7 @@ use bevy::{
     render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat},
     shader::ShaderRef,
 };
-use chore_core::gfx::Mat;
+use chore_core::gfx::{Mat, WaterKind};
 use chore_core::tex;
 use std::collections::HashMap;
 
@@ -64,6 +65,8 @@ pub enum MatHandle {
     Ground(Handle<Ground>),
     /// trees and hedge sprays in the wind (`surfaces.rs`)
     Foliage(Handle<Foliage>),
+    /// open water that shows its bed and mirrors the scene (`water.rs`)
+    Water(Handle<WaterMat>),
 }
 
 impl MatHandle {
@@ -74,6 +77,7 @@ impl MatHandle {
             MatHandle::Paint(h) => e.insert(MeshMaterial3d(h)),
             MatHandle::Ground(h) => e.insert(MeshMaterial3d(h)),
             MatHandle::Foliage(h) => e.insert(MeshMaterial3d(h)),
+            MatHandle::Water(h) => e.insert((MeshMaterial3d(h), bevy::light::NotShadowCaster)),
         };
     }
 }
@@ -116,6 +120,10 @@ pub struct Mats {
     /// wet ground by texture id, and the trees
     pub ground: HashMap<usize, Handle<Ground>>,
     pub trees: Option<Handle<Foliage>>,
+    /// open water at high quality, by kind (`surfaces.rs` makes them), and the plain materials
+    /// that stand in for them at low quality
+    pub water: HashMap<WaterKind, Handle<WaterMat>>,
+    water_plain: HashMap<WaterKind, Handle<StandardMaterial>>,
     /// low quality: wetness is only a darker, glossier road (no puddles, no reflections)
     pub plain_wet: bool,
 }
@@ -205,6 +213,19 @@ impl Mats {
                     })
                     .clone();
             }
+            Mat::Water(k) => {
+                if let Some(h) = self.water.get(&k) {
+                    return MatHandle::Water(h.clone());
+                }
+                let tex = &self.tex;
+                self.water_plain
+                    .entry(k)
+                    .or_insert_with(|| {
+                        let base = materials.get(&tex[tex::T_WATER]).cloned().unwrap_or_default();
+                        materials.add(crate::water::plain(k, &base))
+                    })
+                    .clone()
+            }
             Mat::Glass(t) => return MatHandle::Paint(self.glass.entry(t).or_insert_with(|| paints.add(glass_of(&tune))).clone()),
             Mat::Burnt(t) => {
                 let tex = &self.tex;
@@ -273,7 +294,7 @@ impl Mats {
                     }
                 }
                 // (tints are never these)
-                MatHandle::Ground(_) | MatHandle::Foliage(_) => {}
+                MatHandle::Ground(_) | MatHandle::Foliage(_) | MatHandle::Water(_) => {}
             }
         }
         for h in self.glass.values() {
@@ -514,7 +535,8 @@ pub fn make_palette(mats: &mut Mats, materials: &mut Assets<StandardMaterial>, i
 /// whose shading reads them differently): wet-looking things low, masonry and soil high.
 fn roughness(t: usize, rough: f32) -> f32 {
     match t {
-        tex::T_WATER => 0.16,
+        // (open water is `water.rs`'s; this is only its ripples)
+        tex::T_WATER => 0.08,
         // (the tarmac carries a map of its own: dry 0.9, damp patches down to 0.55)
         tex::T_TARMAC => 0.9,
         tex::T_PAVE => 0.82,

@@ -1,11 +1,12 @@
-//! The two materials that are more than the standard one because of the weather: ground that
-//! can be wet and mirrors the scene (`ground.wesl`), and foliage that moves in the wind and lets
-//! the sun through (`leaf.wesl`, `leaf_prepass.wesl`). Both are Bevy's physically based material
-//! with an extension, made here from the plain materials `mats.rs` builds, and kept in step with
-//! the renderer settings (`gfx wet`, `gfx wind`, ...).
+//! The materials that are more than the standard one because of the weather: ground that can be
+//! wet and mirrors the scene (`ground.wesl`), foliage that moves in the wind and lets the sun
+//! through (`leaf.wesl`, `leaf_prepass.wesl`), and open water (`water.rs`, `water.wesl`). They
+//! are Bevy's physically based material with an extension, made here from the plain materials
+//! `mats.rs` builds, and kept in step with the renderer settings (`gfx wet`, `gfx wind`, ...)
+//! and, for the water's haze, the hour. Wet ground and water share `reflect.wesl`.
 //!
-//! At low quality (`?quality=low`) neither exists: roads only darken and gloss with the
-//! wetness, and trees stand still.
+//! At low quality (`?quality=low`) none exists: roads only darken and gloss with the wetness,
+//! trees stand still, and water is a plain material in its colour.
 use crate::mats::Mats;
 use crate::sky::Tune;
 use crate::{Feed, Quality};
@@ -18,6 +19,8 @@ use bevy::{
     render::render_resource::AsBindGroup,
     shader::ShaderRef,
 };
+use crate::water::{self, WaterMat};
+use chore_core::gfx::WaterKind;
 use chore_core::tex;
 use std::collections::HashMap;
 
@@ -76,6 +79,11 @@ pub struct Surfaces {
     pub trees: Option<Handle<Foliage>>,
     /// grass tufts and flowers (`grass.rs` gives it its texture)
     pub grass: Option<Handle<Foliage>>,
+    /// open water by kind, and the haze per metre it was last made for
+    pub water: HashMap<WaterKind, Handle<WaterMat>>,
+    haze: f32,
+    /// the module both wet ground and water import (kept so that it stays loaded)
+    reflect: Option<Handle<Shader>>,
     made: bool,
     tuned: Option<Tune>,
     last_time: f32,
@@ -95,10 +103,12 @@ fn leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
 }
 
 pub fn plugin(app: &mut App) {
+    embedded_asset!(app, "reflect.wesl");
+    embedded_asset!(app, "water.wesl");
     embedded_asset!(app, "ground.wesl");
     embedded_asset!(app, "leaf.wesl");
     embedded_asset!(app, "leaf_prepass.wesl");
-    app.add_plugins((MaterialPlugin::<Ground>::default(), MaterialPlugin::<Foliage>::default()));
+    app.add_plugins((MaterialPlugin::<Ground>::default(), MaterialPlugin::<Foliage>::default(), MaterialPlugin::<WaterMat>::default()));
     app.init_resource::<Surfaces>();
 }
 
@@ -108,8 +118,10 @@ pub fn plugin(app: &mut App) {
 #[derive(Component)]
 pub struct Speck;
 
-pub fn setup(mut commands: Commands, q: Res<Quality>, mut mats: ResMut<Mats>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, cam: Query<Entity, With<Camera3d>>) {
+#[allow(clippy::too_many_arguments)]
+pub fn setup(mut commands: Commands, q: Res<Quality>, mut mats: ResMut<Mats>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, cam: Query<Entity, With<Camera3d>>, assets: Res<AssetServer>, mut s: ResMut<Surfaces>) {
     mats.plain_wet = !q.high;
+    s.reflect = Some(assets.load("embedded://chore_client/reflect.wesl"));
     if !q.high {
         return;
     }
@@ -138,6 +150,7 @@ pub fn update(
     materials: Res<Assets<StandardMaterial>>,
     mut grounds: ResMut<Assets<Ground>>,
     mut leaves: ResMut<Assets<Foliage>>,
+    mut waters: ResMut<Assets<WaterMat>>,
     mut speck: Query<&mut Transform, With<Speck>>,
 ) {
     for mut t in &mut speck {
@@ -157,9 +170,24 @@ pub fn update(
         if let Some(base) = materials.get(&mats.tex[tex::T_TREES]) {
             s.trees = Some(leaves.add(Foliage { base: tree_base(base), extension: leaf_of(&tune, feed.time, feed.time) }));
         }
+        s.haze = crate::sky::water_haze(feed.hour, &tune);
+        for k in WaterKind::ALL {
+            s.water.insert(k, waters.add(water::material(k, &tune, s.haze)));
+        }
         mats.ground = s.ground.clone();
         mats.trees = s.trees.clone();
+        mats.water = s.water.clone();
         s.tuned = Some(tune.clone());
+    }
+    // the water's haze follows the hour (and the settings)
+    let haze = crate::sky::water_haze(feed.hour, &tune);
+    if s.tuned.as_ref() != Some(&*tune) || (haze - s.haze).abs() > s.haze * 0.03 + 1e-7 {
+        s.haze = haze;
+        for (k, h) in &s.water {
+            if let Some(mut m) = waters.get_mut(h) {
+                *m = water::material(*k, &tune, haze);
+            }
+        }
     }
     if s.tuned.as_ref() != Some(&*tune) {
         s.tuned = Some(tune.clone());

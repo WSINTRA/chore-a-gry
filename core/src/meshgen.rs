@@ -944,6 +944,8 @@ pub struct Parts {
     /// Kept apart from `tex` so that the renderer can draw one of them by distance, or just
     /// the middle one on a client without levels of detail.
     pub trees: [Geo; 3],
+    /// open water (`gfx::Mat::Water`), by kind
+    pub water: Vec<(crate::gfx::WaterKind, Geo)>,
 }
 
 impl Parts {
@@ -970,8 +972,15 @@ impl Parts {
         self.tex.push((id, Geo::default()));
         &mut self.tex.last_mut().unwrap().1
     }
+    pub fn water(&mut self, k: crate::gfx::WaterKind) -> &mut Geo {
+        if let Some(i) = self.water.iter().position(|w| w.0 == k) {
+            return &mut self.water[i].1;
+        }
+        self.water.push((k, Geo::default()));
+        &mut self.water.last_mut().unwrap().1
+    }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty())
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty())
     }
 }
 

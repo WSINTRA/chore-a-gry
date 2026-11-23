@@ -1568,6 +1568,15 @@ fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
 /// the ground at any corner is under that corner's level (each corner at its own level, and a
 /// corner outside the channel at the mean of the others), so that the surface is one sheet from
 /// bank to bank and the ground cuts the shoreline. The heights of the corners, and which water.
+/// The kind of water a body is drawn as.
+pub(crate) fn water_kind(b: ground::Body) -> crate::gfx::WaterKind {
+    match b {
+        ground::Body::Beck => crate::gfx::WaterKind::Beck,
+        ground::Body::Harbour => crate::gfx::WaterKind::Harbour,
+        ground::Body::Sea => crate::gfx::WaterKind::Sea,
+    }
+}
+
 pub(crate) fn water_square(c: P, corners: [(Option<(f32, ground::Body)>, f32); 4]) -> Option<([f32; 4], ground::Body)> {
     let lay = &roads::net().layout;
     if lay.area_at(c).is_some_and(|a| lay.areas[a].kind == "basin") {
@@ -1629,10 +1638,10 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             // level, every corner at its own cross-section's level, and the ground cuts the
             // shoreline
             if c[0] < n.layout.shore(c[1]) {
-                if let Some((wy, _body)) = water_square(c, q.map(|k| (l_at(k.0, k.1), h_at(k.0, k.1)))) {
+                if let Some((wy, body)) = water_square(c, q.map(|k| (l_at(k.0, k.1), h_at(k.0, k.1)))) {
                     let (wu, wv) = tile_m(T_WATER);
                     let v = std::array::from_fn::<_, 4, _>(|m| v3(x0 + q[m].0 as f32 * ground::STEP, wy[m], z0 + q[m].1 as f32 * ground::STEP));
-                    g.p.tex(T_WATER).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+                    g.p.water(water_kind(body)).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
                 }
             }
         }
@@ -1793,10 +1802,10 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
                     // shore out)
                     if c[0] < n.layout.shore(c[1]) {
                         let corners = q.map(|k| { let (x, z) = at(k.0, k.1); (ground::water_level(x, z), ys[k.1 * (m + 1) + k.0]) });
-                        if let Some((wy, _body)) = water_square(c, corners) {
+                        if let Some((wy, body)) = water_square(c, corners) {
                             let (wu, wv) = tile_m(T_WATER);
                             let v = std::array::from_fn::<_, 4, _>(|k| v3(v[k].x, wy[k] - sink, v[k].z));
-                            p.tex(T_WATER).quad(v, v.map(|q| (q.x / wu, q.z / wv)));
+                            p.water(water_kind(body)).quad(v, v.map(|q| (q.x / wu, q.z / wv)));
                         }
                     }
                 }

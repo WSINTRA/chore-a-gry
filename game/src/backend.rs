@@ -1,6 +1,6 @@
 //! The Fyrox side of drawing: materials and textures for the ids in `chore_core::gfx::Mat`, and
 //! `Backend::apply`, which mirrors the core's scene description into the Fyrox scene graph.
-use chore_core::gfx::{Changes, Mat, Mesh, Scene as CoreScene};
+use chore_core::gfx::{Changes, Mat, Mesh, Scene as CoreScene, WaterKind};
 use chore_core::meshgen::palette_rgba;
 use chore_core::tex;
 use fyrox::graph::prelude::*;
@@ -100,6 +100,9 @@ pub struct Backend {
     /// a texture times a colour (car paint, bins), and a texture burnt black (wrecks)
     tint: HashMap<(usize, u32), MaterialResource>,
     burnt: HashMap<usize, MaterialResource>,
+    /// open water, by kind (`WaterKind as usize`), and the water texture's colour and ripples
+    water: [Option<MaterialResource>; 3],
+    water_tex: (TextureResource, TextureResource),
     meshes: HashMap<u64, (Weak<chore_core::meshgen::MeshData>, SurfaceResource)>,
     nodes: Vec<Handle<Node>>,
 }
@@ -155,7 +158,12 @@ impl Backend {
                 mk(m)
             })
             .collect();
-        Self { solid: mk(solid), glow: mk(glow), gloss: mk(gloss), tex, atlas, tint: HashMap::new(), burnt: HashMap::new(), meshes: HashMap::new(), nodes: vec![] }
+        let water_tex = {
+            let o = tex::generate(tex::T_WATER);
+            let n = o.normal.unwrap_or_else(|| vec![128, 128, 255, 255].repeat((o.w * o.h) as usize));
+            (tex_mip(o.w, o.h, o.rgba), tex_mip(o.w, o.h, n))
+        };
+        Self { solid: mk(solid), glow: mk(glow), gloss: mk(gloss), tex, atlas, tint: HashMap::new(), burnt: HashMap::new(), water: [None, None, None], water_tex, meshes: HashMap::new(), nodes: vec![] }
     }
 
     /// A material of atlas `t` multiplied by a colour. The shader multiplies before the texture
@@ -188,6 +196,28 @@ impl Backend {
                 let ch = |s: u32| ((rgb >> s) & 255) as f32 / 255.0 * gain;
                 let m = self.tinted(t, [ch(16), ch(8), ch(0)], if tex::is_car(t) { 80 } else { 190 });
                 self.tint.insert((t, rgb), m.clone());
+                m
+            }
+            // open water: the water texture's ripples in each kind's colour, smooth enough for
+            // the sun's glitter (no see-through here)
+            Mat::Water(k) => {
+                let i = k as usize;
+                if let Some(m) = &self.water[i] {
+                    return m.clone();
+                }
+                let c = match k {
+                    WaterKind::Beck => [0x2a, 0x22, 0x17],
+                    WaterKind::Harbour => [0x2e, 0x3b, 0x36],
+                    WaterKind::Sea => [0x2c, 0x42, 0x48],
+                }
+                .map(|v| (v as f32 / 255.0 * 1.25 * 255.0) as u8);
+                let mut m = Material::standard();
+                m.bind("diffuseTexture", self.water_tex.0.clone());
+                m.bind("normalTexture", self.water_tex.1.clone());
+                m.bind("roughnessTexture", flat_tex(20));
+                m.set_property("diffuseColor", Color::from_rgba(c[0], c[1], c[2], 255));
+                let m = MaterialResource::new_ok(Uuid::new_v4(), ResourceKind::Embedded, m);
+                self.water[i] = Some(m.clone());
                 m
             }
             Mat::Burnt(t) => {

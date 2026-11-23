@@ -8,20 +8,19 @@
 //    puddles every time, more and larger the wetter it is.
 // 2. Reflections of the scene. The environment light is the sky alone; here the mirror direction
 //    is marched through the depth buffer and, where it meets something, the sky's reflection is
-//    exchanged for what was drawn there LAST frame (the copy Bevy keeps of the opaque pass for
-//    refraction: `view_transmission_texture`). A frame late is not seen under temporal
-//    anti-aliasing; it is what lets this run in the forward pass, on an opaque surface that
-//    keeps its place in the depth prepass (ambient occlusion, motion vectors).
+//    exchanged for what was drawn there LAST frame (`reflect.wesl`, shared with open water). A
+//    frame late is not seen under temporal anti-aliasing; it is what lets this run in the
+//    forward pass, on an opaque surface that keeps its place in the depth prepass (ambient
+//    occlusion, motion vectors).
 //    One ray a pixel: rough surfaces jitter it and the anti-aliasing blurs the result.
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings as view_bindings,
-    view_transformations::position_world_to_ndc,
     utils::interleaved_gradient_noise,
 };
-import bevy_pbr::ssr::raymarch;
+import chore_client::reflect::{hash2, noise2, sky_mirror, mirror_scene, rain_rings};
 
 struct Wet {
     // x: wetness 0..1, y: how readily puddles form (0 none), z: 1 = mirror the scene,
@@ -33,81 +32,6 @@ struct Wet {
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wet: Wet;
-
-fn hash2(p: vec2<f32>) -> f32 {
-    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
-    q = q + dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-fn noise2(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), u.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
-}
-
-/// Sky light along a direction, as a surface of this roughness mirrors it.
-fn sky_mirror(dir: vec3<f32>, rough: f32) -> vec3<f32> {
-    let d = vec3<f32>(dir.x, dir.y, -dir.z);
-    let i = view_bindings::light_probes.view_cubemap_index;
-    if i < 0 {
-        return vec3<f32>(0.0);
-    }
-@if(MULTIPLE_LIGHT_PROBES_IN_ARRAY) {
-    let lod = rough * f32(textureNumLevels(view_bindings::specular_environment_maps[i]) - 1u);
-    return textureSampleLevel(view_bindings::specular_environment_maps[i], view_bindings::environment_map_sampler, d, lod).rgb
-        * view_bindings::light_probes.intensity_for_view;
-} @else {
-    let lod = rough * f32(view_bindings::light_probes.smallest_specular_mip_level_for_view);
-    return textureSampleLevel(view_bindings::specular_environment_map, view_bindings::environment_map_sampler, d, lod).rgb
-        * view_bindings::light_probes.intensity_for_view;
-}
-}
-
-/// What lies along `r` from a point on the surface: its colour as drawn last frame (already
-/// exposed), and in alpha how far to believe it (0 = nothing found: keep the sky).
-fn mirror_scene(world_pos: vec3<f32>, n: vec3<f32>, r: vec3<f32>, jitter: f32) -> vec4<f32> {
-@if(DEPTH_PREPASS && VIEW_TRANSMISSION_TEXTURE) {
-    let depth_size = vec2<f32>(textureDimensions(view_bindings::depth_prepass_texture));
-    var rm = raymarch::depth_ray_march_new_from_depth(depth_size);
-    raymarch::depth_ray_march_from_cs(&rm, position_world_to_ndc(world_pos + n * 0.04));
-    raymarch::depth_ray_march_to_ws(&rm, world_pos + r * wet.more.z);
-    rm.linear_steps = u32(wet.more.x);
-    rm.bisection_steps = 4u;
-    rm.use_secant = true;
-    rm.depth_thickness_linear_z = wet.more.y;
-    rm.jitter = jitter;
-    rm.march_behind_surfaces = false;
-    let res = raymarch::depth_ray_march_march(&rm);
-    if res.hit {
-        let c = textureSampleLevel(view_bindings::view_transmission_texture, view_bindings::view_transmission_sampler, res.hit_uv, 0.0).rgb;
-        // nothing is known beyond the edge of the screen: let go of the reflection towards it
-        let e = min(res.hit_uv, vec2<f32>(1.0) - res.hit_uv);
-        let edge = smoothstep(0.0, 0.06, e.x) * smoothstep(0.0, 0.06, e.y);
-        return vec4<f32>(c, edge * (1.0 - smoothstep(0.8, 1.0, res.hit_t)));
-    }
-}
-    return vec4<f32>(0.0);
-}
-
-/// Rings spreading from raindrops on standing water: a tilt to add to the normal.
-fn rain_rings(p: vec2<f32>, t: f32) -> vec2<f32> {
-    var tilt = vec2<f32>(0.0);
-    for (var k = 0; k < 2; k++) {
-        let scale = 2.3 + f32(k) * 1.7;
-        let cell = floor(p * scale + f32(k) * 17.0);
-        let h = hash2(cell);
-        let centre = (cell - f32(k) * 17.0 + vec2<f32>(0.25 + 0.5 * h, 0.25 + 0.5 * fract(h * 7.3))) / scale;
-        let age = fract(t * (0.7 + 0.5 * h) + h * 13.0);
-        let d = p - centre;
-        let dist = length(d);
-        let ring = dist * scale * 2.2 - age * 1.4;
-        let wave = sin(ring * 22.0) * exp(-ring * ring * 30.0) * (1.0 - age);
-        tilt += normalize(d + vec2<f32>(1e-5)) * wave;
-    }
-    return tilt;
-}
 
 @fragment
 fn fragment(
@@ -163,7 +87,7 @@ fn fragment(
         let spread = rough * rough * 1.6;
         let wobble = vec3<f32>(hash2(in.position.xy + noise * 61.0) - 0.5, 0.0, hash2(in.position.yx + noise * 37.0) - 0.5) * spread;
         let r = normalize(reflect(-pbr_input.V, n) + wobble);
-        let hit = mirror_scene(in.world_position.xyz, n, r, noise);
+        let hit = mirror_scene(in.world_position.xyz, n, r, noise, wet.more.xyz);
         if hit.a > 0.0 {
             let swap = (hit.rgb - sky_mirror(r, rough) * view_bindings::view.exposure) * fresnel * gloss * hit.a;
             out.color = vec4<f32>(max(out.color.rgb + swap, vec3<f32>(0.0)), out.color.a);

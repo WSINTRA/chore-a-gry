@@ -53,6 +53,11 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
             s.push((g.build(), mats.tex[id].clone()));
         }
     }
+    for (k, g) in p.water {
+        if !g.is_empty() {
+            s.push((g.build(), Mat::Water(k)));
+        }
+    }
     s
 }
 
@@ -1488,12 +1493,12 @@ impl Render {
             for (s, xs) in strips.iter().enumerate() {
                 if *xs < xt {
                     let za = z0 + s as f32 * step;
-                    flat(g.tex(T_WATER), water_m, *xs, xt, crate::roads::ground::SEA_Y, crate::roads::ground::SEA_Y, za, za + step);
+                    flat(g.water(crate::gfx::WaterKind::Sea), water_m, *xs, xt, crate::roads::ground::SEA_Y, crate::roads::ground::SEA_Y, za, za + step);
                 }
             }
             for i in 0..((3600.0 - xt) / t).ceil() as i32 {
                 let x0 = xt + i as f32 * t;
-                flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
+                flat(g.water(crate::gfx::WaterKind::Sea), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
             }
         }
         let ground = parts_node(scene, &mats, g, false);
@@ -2817,7 +2822,7 @@ mod tests {
     #[test]
     fn a_cell_generated_twice_is_identical() {
         let sum = |p: &Parts| {
-            let geos = [&p.solid, &p.glow, &p.gloss, &p.lamp].into_iter().chain(p.tex.iter().map(|t| &t.1));
+            let geos = [&p.solid, &p.glow, &p.gloss, &p.lamp].into_iter().chain(p.tex.iter().map(|t| &t.1)).chain(p.water.iter().map(|t| &t.1));
             geos.map(|g| (g.v.len(), g.t.len(), g.v.iter().map(|v| (v.position.x as f64 + 3.0 * v.position.y as f64 + 7.0 * v.position.z as f64 + 11.0 * v.tex_coord.x as f64).to_bits()).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)))).collect::<Vec<_>>()
         };
         // the whole planned heartland, and a few blocks of the procedural land round it

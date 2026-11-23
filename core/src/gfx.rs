@@ -48,6 +48,25 @@ pub enum Mat {
     /// v running 0 at the foot to 1 at the top where it has faded out. A client that cannot
     /// blend does not draw it.
     Beam,
+    /// Open water, flat and facing up, uv the texture `tex::T_WATER` (its ripples) in world
+    /// metres: a client gives each kind its own colour and finish, and one that can see through
+    /// it shows the bed in the shallows.
+    Water(WaterKind),
+}
+
+/// Which water a surface is.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum WaterKind {
+    /// a beck or a gill: peat-stained, brown-black
+    Beck,
+    /// the harbour basin: murky grey-green
+    Harbour,
+    /// the North Sea
+    Sea,
+}
+
+impl WaterKind {
+    pub const ALL: [WaterKind; 3] = [WaterKind::Beck, WaterKind::Harbour, WaterKind::Sea];
 }
 
 /// The material ids, under the names the renderer has always used for them.
