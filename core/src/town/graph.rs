@@ -1563,6 +1563,25 @@ fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
     c.obbs.retain(|k| inside(x0, z0, [k.cx, k.cz]));
 }
 
+/// The water over one square of the ground lattice, west of the shore, from the level and the
+/// ground at its corners: the harbour's level where its middle is in the basin; a beck's where
+/// the ground at any corner is under that corner's level (each corner at its own level, and a
+/// corner outside the channel at the mean of the others), so that the surface is one sheet from
+/// bank to bank and the ground cuts the shoreline. The heights of the corners, and which water.
+pub(crate) fn water_square(c: P, corners: [(Option<(f32, ground::Body)>, f32); 4]) -> Option<([f32; 4], ground::Body)> {
+    let lay = &roads::net().layout;
+    if lay.area_at(c).is_some_and(|a| lay.areas[a].kind == "basin") {
+        return Some(([ground::SEA_Y; 4], ground::Body::Harbour));
+    }
+    let lv = corners.map(|(l, _)| l.filter(|l| l.1 != ground::Body::Sea).map(|l| l.0));
+    if !corners.iter().zip(&lv).any(|((_, h), l)| l.is_some_and(|l| *h < l)) {
+        return None;
+    }
+    let (sum, n) = lv.iter().flatten().fold((0.0f32, 0.0f32), |a, l| (a.0 + l, a.1 + 1.0));
+    let body = if corners.iter().any(|(l, _)| l.is_some_and(|l| l.1 == ground::Body::Beck)) { ground::Body::Beck } else { ground::Body::Harbour };
+    Some((lv.map(|l| l.unwrap_or(sum / n)), body))
+}
+
 pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     let n = roads::net();
     let gr = ground::ground();
@@ -1589,6 +1608,9 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     // a staircase of four-metre squares
     let kinds: Vec<usize> = (0..(Q + 1) * (Q + 1)).map(|k| ground_cover(n, gr, [x0 + (k % (Q + 1)) as f32 * ground::STEP, z0 + (k / (Q + 1)) as f32 * ground::STEP])).collect();
     let k_at = |i: usize, j: usize| kinds[j * (Q + 1) + i];
+    // the water level at each lattice point (each beck has one level across each cross-section)
+    let levels: Vec<Option<(f32, ground::Body)>> = (0..(Q + 1) * (Q + 1)).map(|k| ground::water_level(x0 + (k % (Q + 1)) as f32 * ground::STEP, z0 + (k / (Q + 1)) as f32 * ground::STEP)).collect();
+    let l_at = |i: usize, j: usize| levels[j * (Q + 1) + i];
     for j in 0..Q {
         for i in 0..Q {
             let c = [x0 + (i as f32 + 0.5) * ground::STEP, z0 + (j as f32 + 0.5) * ground::STEP];
@@ -1602,11 +1624,14 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             } else {
                 mixed_ground(&mut g.p, &|p| ground_cover(n, gr, p), v, nq, kq, 2);
             }
-            if let Some(wy) = ground::water_y(c[0], c[1]) {
-                // the sea itself is the renderer's; becks and the harbour are ours
-                if c[0] < n.layout.shore(c[1]) {
+            // the sea itself is the renderer's (east of the shore); becks and the harbour are
+            // ours: a square of water wherever the ground at one of its corners is under the
+            // level, every corner at its own cross-section's level, and the ground cuts the
+            // shoreline
+            if c[0] < n.layout.shore(c[1]) {
+                if let Some((wy, _body)) = water_square(c, q.map(|k| (l_at(k.0, k.1), h_at(k.0, k.1)))) {
                     let (wu, wv) = tile_m(T_WATER);
-                    let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, wy, z0 + k.1 as f32 * ground::STEP));
+                    let v = std::array::from_fn::<_, 4, _>(|m| v3(x0 + q[m].0 as f32 * ground::STEP, wy[m], z0 + q[m].1 as f32 * ground::STEP));
                     g.p.tex(T_WATER).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
                 }
             }
@@ -1746,16 +1771,38 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
         return;
     }
     const H: f32 = 40.0;
+    let gr = ground::ground();
     for j in 0..2 {
         for i in 0..2 {
             let (xa, za) = (x0 + i as f32 * H, z0 + j as f32 * H);
-            let t = ground_tex(n, [xa + H * 0.5, za + H * 0.5]);
-            let (tu, tv) = tile_m(t);
-            let v = [(xa, za + H), (xa + H, za + H), (xa + H, za), (xa, za)].map(|k| v3(k.0, ground::land(k.0, k.1) - sink, k.1));
-            p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+            // where a beck runs, on the four-metre lattice, so that the land does not bridge its
+            // channel (and cover it, and its water, from close to), with the water in them
+            let m = if gr.near_beck(n, xa + H * 0.5, za + H * 0.5, H * 0.75) { (H / ground::STEP) as usize } else { 1 };
+            let s = H / m as f32;
+            let at = |a: usize, b: usize| (xa + a as f32 * s, za + b as f32 * s);
+            let ys: Vec<f32> = (0..(m + 1) * (m + 1)).map(|k| { let (x, z) = at(k % (m + 1), k / (m + 1)); ground::land(x, z) }).collect();
+            for b in 0..m {
+                for a in 0..m {
+                    let q = [(a, b + 1), (a + 1, b + 1), (a + 1, b), (a, b)];
+                    let c = [xa + (a as f32 + 0.5) * s, za + (b as f32 + 0.5) * s];
+                    let t = ground_tex(n, c);
+                    let (tu, tv) = tile_m(t);
+                    let v = q.map(|k| { let (x, z) = at(k.0, k.1); v3(x, ys[k.1 * (m + 1) + k.0] - sink, z) });
+                    p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+                    // the harbour's water and the becks' (the sea is the renderer's, from the
+                    // shore out)
+                    if c[0] < n.layout.shore(c[1]) {
+                        let corners = q.map(|k| { let (x, z) = at(k.0, k.1); (ground::water_level(x, z), ys[k.1 * (m + 1) + k.0]) });
+                        if let Some((wy, _body)) = water_square(c, corners) {
+                            let (wu, wv) = tile_m(T_WATER);
+                            let v = std::array::from_fn::<_, 4, _>(|k| v3(v[k].x, wy[k] - sink, v[k].z));
+                            p.tex(T_WATER).quad(v, v.map(|q| (q.x / wu, q.z / wv)));
+                        }
+                    }
+                }
+            }
         }
     }
-    let gr = ground::ground();
     let (tu, tv) = tile_m(T_TARMAC);
     for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
         let ed = &n.edges[e as usize];

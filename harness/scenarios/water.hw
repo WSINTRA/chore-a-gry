@@ -1,0 +1,114 @@
+# Water: Skel Beck in the fields, Beck Lane bridge, the works reach, Whinney Gill (and the author's view of it from Garth Road by Whinney Garth Shops), the harbour and the sea at noon; the harbour at golden hour and at night; rain on the becks and the harbour; bursts for motion (the WebGL client ignores time and gfx)
+hud off
+time 12
+tp -84 120 3.14
+wait 5
+photo -85 1.7 132 -170 0 126
+wait 1.5
+shot whinney-garth-along-the-gill
+photo -80 1.7 160 0 0 166
+wait 1.5
+shot whinney-garth-downstream
+photo off
+tp -1185 -878 3.14
+wait 5
+photo -1183 1.5 -893 -1179 0 -902
+wait 1.5
+shot skel-fields-close
+photo -1196 5 -884 -1180 0 -900
+wait 1.5
+shot skel-fields-mid
+photo -1225 1.0 -896 -1150 0 -906
+wait 1.5
+shot skel-fields-grazing
+photo off
+aerial 60 70 80
+wait 1.5
+shot skel-fields-aerial
+aerial off
+place beck bridge
+wait 4
+orbit 200 18 5 0
+wait 1.5
+shot beck-bridge-mid
+orbit off
+photo -849 7 -927 -800 0 -935
+wait 1.5
+shot beck-bridge-looking-down
+photo off
+tp -505 -920 3.14
+wait 5
+photo -506 1.3 -932 -470 0 -940
+wait 1.5
+shot works-reach-grazing
+photo -500 2 -935 -500 0 -940
+wait 1.5
+shot works-reach-close-down
+photo off
+tp -484 60 3.14
+wait 5
+photo -484 1.6 48 -479 0 40
+wait 1.5
+shot whinney-gill-close
+photo -500 3 55 -440 0 30
+wait 1.5
+shot whinney-gill-along
+photo off
+tp 120 -880 3.14
+wait 5
+photo 100 4 -895 180 0 -945
+wait 1.5
+shot harbour-mid
+photo 150 4 -905 220 0 -950
+wait 1.5
+shot harbour-grazing
+photo off
+aerial 90 110 90
+wait 1.5
+shot harbour-aerial
+aerial off
+tp 205 -520 1.571
+wait 5
+photo 240 3 -528 320 0 -560
+wait 1.5
+shot sea-from-pier
+photo 200 1.5 -400 330 0 -480
+wait 1.5
+shot sea-grazing
+photo off
+# the harbour at golden hour and at night: the cranes and the warehouse in the water
+time 19.6
+tp 120 -880 3.14
+wait 5
+photo 100 4 -895 180 0 -945
+wait 1.5
+shot harbour-mid-gold
+time 22.5
+wait 1.5
+shot harbour-mid-night
+# motion: two frames half a second apart
+time 12
+wait 1
+burst harbour-motion 2 0.5
+# rain: rings on the harbour and the becks
+gfx wet 0.9
+gfx rain 1
+wait 1.5
+shot harbour-mid-rain
+photo 150 4 -905 220 0 -950
+wait 1.5
+shot harbour-grazing-rain
+photo off
+place beck bridge
+wait 4
+photo -849 7 -927 -800 0 -935
+wait 1.5
+shot beck-bridge-looking-down-rain
+photo off
+tp -505 -920 3.14
+wait 5
+photo -506 1.3 -932 -470 0 -940
+wait 1.5
+shot works-reach-grazing-rain
+burst works-reach-motion 2 0.5
+photo off

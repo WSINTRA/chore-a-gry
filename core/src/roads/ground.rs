@@ -32,6 +32,10 @@ pub struct Ground {
     /// Where a road is carried over another road or the railway.
     pub decks: Vec<Deck>,
     wgrid: HashMap<(i32, i32), Vec<(u16, u32)>>,
+    /// Each beck's water level at each point of its line (`None` up at its head, before it has
+    /// begun to fall), and how deep its channel is cut there under the land on its centre line.
+    pub wlevel: Vec<Vec<Option<f32>>>,
+    wcut: Vec<Vec<f32>>,
     /// The `pitch` areas (a level stopping place): which area, and the height it is levelled to.
     pitches: Vec<(usize, f32)>,
     /// The ground plan of each viaduct's deck (min x, min z, max x, max z), by deck.
@@ -81,11 +85,124 @@ pub fn base(x: f32, z: f32) -> f32 {
 
 const WCELL: f32 = 48.0;
 
+/// The still water: the sea and the harbour stand at this level.
+pub const SEA_Y: f32 = -0.5;
+
+/// A beck's banks stand at least this far over its water at the edge of its channel, and fall
+/// away at one in one outside it (after a top `BANK_TOP` wide), for this far.
+const BANK_OVER: f32 = 0.3;
+const BANK_TOP: f32 = 6.0;
+const BANK_OUT: f32 = 20.0;
+
+/// How deep a beck's water is over the middle of its bed.
+pub fn beck_depth(width: f32) -> f32 {
+    0.3 + 0.05 * width
+}
+
+/// A beck's water level along its line, one level for each cross-section: its bed (the land on
+/// its centre line, less the cut of a channel of its width) plus its depth, never rising
+/// downstream (a beck is drawn from its head to its mouth), and never under the sea. Upstream of
+/// its highest point (where the land climbs from the head before it falls) the channel is dry.
+/// Where the level has to sit lower than the land would put it, the channel is cut deeper, so
+/// that the water is always `beck_depth` over the middle of the bed. Returns the levels and the
+/// cut under the land on the centre line at each point. A beck that ends in another (`mouth`:
+/// the other's level there) comes down to it over its last `MOUTH_REACH` metres, so that the
+/// two meet at one level. `cap`: the highest each cross-section's water may stand (under the
+/// roads graded beside it).
+fn beck_levels(w: &layout::Water, cap: &[f32], mouth: Option<f32>) -> (Vec<Option<f32>>, Vec<f32>) {
+    const MOUTH_REACH: f32 = 40.0;
+    let full = 1.0 + 0.26 * w.width;
+    let dep = beck_depth(w.width);
+    let land: Vec<f32> = w.pts.iter().map(|p| base(p[0], p[1])).collect();
+    let head = (0..land.len()).max_by(|&a, &b| land[a].total_cmp(&land[b]).then(b.cmp(&a))).unwrap_or(0);
+    let mut lv = vec![None; land.len()];
+    let mut cut = vec![full; land.len()];
+    let mut run = f32::MAX;
+    for k in head..land.len() {
+        run = run.min(land[k] - full + dep).min(cap[k]);
+        lv[k] = Some(run.max(SEA_Y));
+    }
+    if let Some(m) = mouth {
+        // the last reach eases down from its own level to the other's
+        let mut left = vec![0.0f32; land.len()];
+        for k in (0..land.len() - 1).rev() {
+            left[k] = left[k + 1] + dist(w.pts[k], w.pts[k + 1]);
+        }
+        let m = m.max(SEA_Y);
+        if let Some(r) = (0..land.len()).find(|&k| left[k] <= MOUTH_REACH) {
+            if let Some(lr) = lv[r] {
+                for k in r..land.len() {
+                    lv[k] = lv[k].map(|l| l.min(m + (lr - m).max(0.0) * left[k] / left[r].max(1.0)));
+                }
+            }
+        }
+    }
+    for k in head..land.len() {
+        if let Some(l) = lv[k] {
+            cut[k] = (land[k] - (l - dep)).max(dep);
+        }
+    }
+    (lv, cut)
+}
+
+/// Every beck's levels and cuts (`beck_levels`), the becks that end in another brought down to
+/// its level at their mouths, and none standing higher than 0.6 m under a road graded
+/// within reach of its banks (a lane along a hillside below a beck would be flooded).
+fn all_beck_levels(net: &Net, g: &Ground) -> (Vec<Vec<Option<f32>>>, Vec<Vec<f32>>) {
+    let water = &net.layout.water;
+    let caps: Vec<Vec<f32>> = water
+        .iter()
+        .map(|w| {
+            let reach = w.width * 0.5 + 5.0 + BANK_TOP;
+            w.pts
+                .iter()
+                .map(|c| {
+                    let mut cap = f32::MAX;
+                    net.segs_near(c[0], c[1], reach + 30.0, |e, k| {
+                        let ed = &net.edges[e as usize];
+                        let (d, t) = seg_dist(*c, ed.pts[k as usize], ed.pts[k as usize + 1]);
+                        let s = ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * t;
+                        if d < reach + ed.class.corridor() + FLAT && !g.on_span(e, s) {
+                            cap = cap.min(g.profile(net, e, s) - 0.6);
+                        }
+                    });
+                    cap
+                })
+                .collect()
+        })
+        .collect();
+    let first: Vec<_> = water.iter().zip(&caps).map(|(w, c)| beck_levels(w, c, None)).collect();
+    water
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let end = *w.pts.last().unwrap();
+            let mouth = water.iter().enumerate().filter(|(j, _)| *j != i).find_map(|(j, o)| {
+                (0..o.pts.len() - 1).find_map(|k| {
+                    let (d, t) = seg_dist(end, o.pts[k], o.pts[k + 1]);
+                    let lv = &first[j].0;
+                    if d >= o.width * 0.5 + 2.0 {
+                        return None;
+                    }
+                    match (lv[k], lv[k + 1]) {
+                        (Some(a), Some(b)) => Some(a + (b - a) * t),
+                        (a, b) => a.or(b),
+                    }
+                })
+            });
+            match mouth {
+                Some(m) => beck_levels(w, &caps[i], Some(m)),
+                None => first[i].clone(),
+            }
+        })
+        .unzip()
+}
+
 impl Ground {
     fn new(net: &Net) -> Ground {
         let mut wgrid: HashMap<(i32, i32), Vec<(u16, u32)>> = HashMap::new();
         for (i, w) in net.layout.water.iter().enumerate() {
-            let r = w.width * 0.5 + 9.0;
+            let r = w.width * 0.5 + BANK_OUT + 2.0;
             for k in 0..w.pts.len() - 1 {
                 let (a, b) = (w.pts[k], w.pts[k + 1]);
                 let (c0, c1) = ((((a[0].min(b[0]) - r) / WCELL).floor() as i32, ((a[1].min(b[1]) - r) / WCELL).floor() as i32), (((a[0].max(b[0]) + r) / WCELL).floor() as i32, ((a[1].max(b[1]) + r) / WCELL).floor() as i32));
@@ -220,7 +337,9 @@ impl Ground {
                 (i, [b0, b1, b2, b3])
             })
             .collect();
-        Ground { ys, node_y, decks, wgrid, pitches, vbox }
+        let mut g = Ground { ys, node_y, decks, wgrid, wlevel: vec![], wcut: vec![], pitches, vbox };
+        (g.wlevel, g.wcut) = all_beck_levels(net, &g);
+        g
     }
 
     /// The deck of a viaduct at a point, if the point is on it (its road, pavements and
@@ -274,19 +393,88 @@ impl Ground {
         ys[k] + (ys[k + 1] - ys[k]) * (f - k as f32)
     }
 
-    /// How far the becks have cut down at a point, and whether it is under water.
+    /// Is any beck's line within `r` (and its channel's half width) of a point?
+    pub fn near_beck(&self, net: &Net, x: f32, z: f32, r: f32) -> bool {
+        let (c0, c1) = (((x - r) / WCELL).floor() as i32, ((x + r) / WCELL).floor() as i32);
+        let (d0, d1) = (((z - r) / WCELL).floor() as i32, ((z + r) / WCELL).floor() as i32);
+        (d0..=d1).any(|cj| {
+            (c0..=c1).any(|ci| {
+                self.wgrid.get(&(ci, cj)).is_some_and(|v| {
+                    v.iter().any(|&(i, k)| {
+                        let w = &net.layout.water[i as usize];
+                        seg_dist([x, z], w.pts[k as usize], w.pts[k as usize + 1]).0 < r + w.width * 0.5 + 5.0
+                    })
+                })
+            })
+        })
+    }
+
+    /// How far the becks have cut down at a point.
     pub fn water(&self, net: &Net, x: f32, z: f32) -> f32 {
-        let mut depth = 0.0f32;
+        self.beck(net, x, z).0
+    }
+
+    /// The beck at a point: how far its channel is cut down there, and the level of its water
+    /// (the level of the cross-section the point is on, whatever the ground does there: `None`
+    /// outside every channel and at a beck's dry head). Where channels meet, the deeper decides.
+    pub fn beck(&self, net: &Net, x: f32, z: f32) -> (f32, Option<f32>) {
+        let b = self.beck_at(net, x, z);
+        (b.0, b.1)
+    }
+
+    /// `beck`, and the lowest the ground may be there (`None` for no limit): the channel's own
+    /// shape from its bed up to a little over the water at its edge, and falling away outside
+    /// it, so that where the land falls away across a channel a low bank holds the water in.
+    fn beck_at(&self, net: &Net, x: f32, z: f32) -> (f32, Option<f32>, Option<f32>) {
+        let (mut depth, mut level, mut floor, mut nearest) = (0.0f32, None, None, f32::MAX);
         if let Some(v) = self.wgrid.get(&((x / WCELL).floor() as i32, (z / WCELL).floor() as i32)) {
+            // each beck's nearest stretch decides for that beck (so that a cross-section is
+            // one level from bank to bank), then the deeper beck (or, outside every channel,
+            // the nearer one's bank)
+            let mut near: [(usize, usize, f32, f32); 4] = [(usize::MAX, 0, f32::MAX, 0.0); 4];
             for &(i, k) in v {
-                let w = &net.layout.water[i as usize];
-                let (d, _) = seg_dist([x, z], w.pts[k as usize], w.pts[k as usize + 1]);
+                let (i, k) = (i as usize, k as usize);
+                let w = &net.layout.water[i];
+                let (d, t) = seg_dist([x, z], w.pts[k], w.pts[k + 1]);
+                if d > w.width * 0.5 + BANK_OUT {
+                    continue;
+                }
+                match near.iter_mut().find(|n| n.0 == i || n.0 == usize::MAX) {
+                    Some(n) if n.0 == usize::MAX || d < n.2 => *n = (i, k, d, t),
+                    _ => {}
+                }
+            }
+            for &(i, k, d, t) in near.iter().filter(|n| n.0 != usize::MAX) {
+                let w = &net.layout.water[i];
                 let bed = w.width * 0.5;
-                let full = 1.0 + 0.26 * w.width;
-                depth = depth.max(full * (1.0 - smooth01((d - bed * 0.6) / (bed * 0.4 + 5.0))));
+                let cut = &self.wcut[i];
+                let full = cut[k] + (cut[k + 1] - cut[k]) * t;
+                let edge = bed + 5.0;
+                let shape = smooth01((d - bed * 0.6) / (bed * 0.4 + 5.0));
+                let dep = full * (1.0 - shape);
+                if dep > depth || (depth == 0.0 && d - edge < nearest) {
+                    depth = dep;
+                    nearest = d - edge;
+                    let lv = &self.wlevel[i];
+                    let l = match (lv[k], lv[k + 1]) {
+                        (Some(a), Some(b)) => Some(a + (b - a) * t),
+                        (a, b) => a.or(b),
+                    };
+                    // the level reaches over the bank's top, so that the ground (drawn on a
+                    // four-metre lattice) meets it wherever it does
+                    level = l.filter(|_| d < edge + BANK_TOP * 2.0);
+                    floor = l.map(|l| {
+                        let (bedl, top) = (l - beck_depth(w.width), l + BANK_OVER);
+                        if d < edge {
+                            bedl + (top - bedl) * shape
+                        } else {
+                            top - (d - edge - BANK_TOP).max(0.0)
+                        }
+                    });
+                }
             }
         }
-        depth
+        (depth, level, floor)
     }
 
     /// The exact surface at a point (the lattice is sampled from this).
@@ -312,7 +500,11 @@ impl Ground {
             let w = if poly_contains(&a.poly, [x, z]) { 1.0 } else { 1.0 - smooth01(poly_dist(&a.poly, [x, z]) / BANK) };
             land += (y - land) * w;
         }
-        land -= self.water(net, x, z);
+        let (cut, _, floor) = self.beck_at(net, x, z);
+        land -= cut;
+        if let Some(f) = floor {
+            land = land.max(f);
+        }
         // the roads near enough to grade the ground: the nearest point of each
         let mut found: [(u32, f32, f32); 8] = [(u32::MAX, 0.0, 0.0); 8];
         let mut nf = 0;
@@ -339,12 +531,15 @@ impl Ground {
             }
         });
         let (mut wmax, mut sum, mut wsum) = (0.0f32, 0.0f32, 0.0f32);
+        // how far outside the nearest road's own corridor (carriageway and pavements) the point is
+        let mut out = f32::MAX;
         for &(e, d, s) in &found[..nf] {
             // (a bridge's deck: the ground goes on under it)
             if self.on_span(e, s) {
                 continue;
             }
             let c = net.edges[e as usize].class;
+            out = out.min(d - c.corridor());
             let w = 1.0 - smooth01((d - c.corridor() - FLAT) / SHOULDER);
             if w <= 0.0 {
                 continue;
@@ -363,6 +558,7 @@ impl Ground {
                 let d = (n.x - x).hypot(n.z - z);
                 let w = 1.0 - smooth01((d - n.r - 3.0 - FLAT) / SHOULDER);
                 if w > 0.0 {
+                    out = out.min(d - n.r - 3.0);
                     let w3 = w * w * w * 4.0 / (0.5 + (d - n.r).max(0.0)).powi(3);
                     wmax = wmax.max(w);
                     sum += w3 * self.node_y[ni as usize];
@@ -373,7 +569,13 @@ impl Ground {
         if wsum <= 0.0 {
             return land;
         }
-        land + (sum / wsum - land) * wmax
+        let graded = land + (sum / wsum - land) * wmax;
+        // a beck's channel is not filled by the grading of a road beside it: outside the road's
+        // own corridor it is cut again (a road over a beck stays whole, on a culvert)
+        if cut > 0.0 && land < graded {
+            return graded + (land - graded) * smooth01((out - 0.5) / 2.0);
+        }
+        graded
     }
 }
 
@@ -580,18 +782,137 @@ pub fn land(x: f32, z: f32) -> f32 {
     top + (bot - top) * b
 }
 
-/// Height of the still water at a point, if there is any: a beck (a little below its banks),
-/// the harbour, or the sea.
-pub fn water_y(x: f32, z: f32) -> Option<f32> {
-    let (g, n) = (ground(), net());
+/// Which water a point is over, whether or not the ground there is under it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Body {
+    Sea,
+    Harbour,
+    Beck,
+}
+
+/// The level of the water a point belongs to, wet or not: the sea beyond the shore, the
+/// harbour's basin, or the cross-section of a beck's channel it is in (see `Ground::beck`).
+/// The tiles draw a beck's water from this wherever the ground at a corner of a square is under
+/// it, and the ground cuts the shoreline.
+pub fn water_level(x: f32, z: f32) -> Option<(f32, Body)> {
+    let n = net();
     if x > n.layout.shore(z) {
-        return Some(-0.5);
+        return Some((SEA_Y, Body::Sea));
     }
-    if let Some(a) = n.layout.area_at([x, z]) {
-        if n.layout.areas[a].kind == "basin" {
-            return Some(-0.5);
+    if n.layout.area_at([x, z]).is_some_and(|a| n.layout.areas[a].kind == "basin") {
+        return Some((SEA_Y, Body::Harbour));
+    }
+    ground().beck(n, x, z).1.map(|l| (l, Body::Beck))
+}
+
+/// Height of the still water at a point, if the point is in it: the sea, the harbour, or a beck
+/// where the ground is under its level.
+pub fn water_y(x: f32, z: f32) -> Option<f32> {
+    match water_level(x, z)? {
+        (l, Body::Beck) => (height(x, z) < l).then_some(l),
+        (l, _) => Some(l),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Along every beck, one level across each cross-section (to 2 cm) that never rises
+    /// downstream, a shoreline where the ground meets that level (to 0.1 m), and every road and
+    /// viaduct over it clear of it.
+    #[test]
+    fn becks_have_one_level_across_and_never_rise_downstream() {
+        let (g, n) = (ground(), net());
+        for (i, w) in n.layout.water.iter().enumerate() {
+            let lv = &g.wlevel[i];
+            let wet: Vec<f32> = lv.iter().flatten().copied().collect();
+            let full = 1.0 + 0.26 * w.width;
+            println!("{}: cut deeper than the channel by up to {:.1} m", w.name, g.wcut[i].iter().fold(0.0f32, |a, c| a.max(c - full)));
+            assert!(wet.len() * 2 > lv.len(), "{}: dry for most of its length", w.name);
+            assert!(lv.iter().skip_while(|l| l.is_none()).all(|l| l.is_some()), "{}: a dry stretch after the head", w.name);
+            for k in 1..wet.len() {
+                assert!(wet[k] <= wet[k - 1] + 1e-4, "{}: rises downstream at point {k}: {} -> {}", w.name, wet[k - 1], wet[k]);
+            }
+            // across the channel, at the middle of every fifth stretch
+            let (mut checked, mut shores, mut prev, mut tried) = (0, 0, f32::MAX, 0);
+            for k in (0..w.pts.len() - 1).step_by(5) {
+                let (Some(a), Some(b)) = (lv[k], lv[k + 1]) else { continue };
+                let own = (a + b) * 0.5;
+                let mid = lerp(w.pts[k], w.pts[k + 1], 0.5);
+                if mid[0] > n.layout.shore(mid[1]) - 30.0 || n.layout.area_at(mid).is_some_and(|a| n.layout.areas[a].kind == "basin") {
+                    continue;
+                }
+                // a confluence is no one cross-section
+                if n.layout.water.iter().enumerate().any(|(j, o)| j != i && dist(*o.pts.last().unwrap(), mid) < w.width + o.width + 20.0) {
+                    continue;
+                }
+                tried += 1;
+                let (ci, cj) = crate::grid::cell_of(mid[0], mid[1]);
+                for dj in -1..=1 {
+                    for di in -1..=1 {
+                        cache(ci + di, cj + dj);
+                    }
+                }
+                // where another beck's channel is the deeper (a confluence), its level is the one
+                let Some((l0, _)) = water_level(mid[0], mid[1]) else { panic!("{}: no level on its own line at {mid:?}", w.name) };
+                if (l0 - own).abs() > 0.02 {
+                    continue;
+                }
+                // downstream, never up (sampled on the line itself)
+                assert!(l0 <= prev + 1e-3, "{}: the water rises downstream at {mid:?}: {prev} -> {l0}", w.name);
+                prev = l0;
+                // a road over it here: the ground is the road's
+                if water_y(mid[0], mid[1]).is_none() {
+                    println!("  {}: dry at {:.0},{:.0}: ground {:.2} over the level", w.name, mid[0], mid[1], height(mid[0], mid[1]) - l0);
+                    continue;
+                }
+                checked += 1;
+                let nrm = left(unit(sub(w.pts[k + 1], w.pts[k])));
+                for side in [-1.0f32, 1.0] {
+                    let mut o = 0.0;
+                    while o < w.width * 0.5 + BANK_OUT {
+                        let p = add(mid, mul(nrm, side * o));
+                        match water_y(p[0], p[1]) {
+                            Some(y) => assert!((y - l0).abs() <= 0.02, "{}: the level across the channel at {mid:?} varies: {l0} in the middle, {y} {o:.1} m out", w.name),
+                            None => {
+                                // the shore is between the last wet step and this one
+                                let (mut a, mut b) = (o - 0.1, o);
+                                for _ in 0..12 {
+                                    let m = (a + b) * 0.5;
+                                    let q = add(mid, mul(nrm, side * m));
+                                    if water_y(q[0], q[1]).is_some() {
+                                        a = m;
+                                    } else {
+                                        b = m;
+                                    }
+                                }
+                                let p = add(mid, mul(nrm, side * b));
+                                let h = height(p[0], p[1]);
+                                assert!((h - l0).abs() <= 0.1, "{}: the shore {o:.1} m out from {mid:?} is {:.2} m off the level ({:?} there; ground in the middle {:.2})", w.name, h - l0, water_level(p[0], p[1]), height(mid[0], mid[1]) - l0);
+                                shores += 1;
+                                break;
+                            }
+                        }
+                        o += 0.1;
+                    }
+                }
+            }
+            println!("{}: {} of {} cross-sections wet, {} shores", w.name, checked, tried, shores);
+            assert!(checked * 4 > tried * 3, "{}: only {checked} of {tried} cross-sections had water", w.name);
+            assert!(shores == checked * 2, "{}: {shores} shores for {checked} cross-sections", w.name);
+        }
+        // the roads over the becks, on the level or on a deck, are clear of the water
+        for (e, ed) in n.edges.iter().enumerate() {
+            for w in &n.layout.water {
+                for (s, at, _) in crossing(ed, &w.pts) {
+                    let Some(l) = g.beck(n, at[0], at[1]).1 else { continue };
+                    let y = g.profile(n, e as u32, s);
+                    let soffit = if g.decks.iter().any(|d| d.e == e as u32 && (s - d.s).abs() < d.half) { y - DECK_DEPTH } else { y };
+                    println!("{} over {} at {:.0},{:.0}: {:.2} over the water", n.names[ed.name as usize], w.name, at[0], at[1], soffit - l);
+                    assert!(soffit > l + 0.5, "{} over {} at {at:?}: {soffit:.2} over water at {l:.2}", n.names[ed.name as usize], w.name);
+                }
+            }
         }
     }
-    let d = g.water(n, x, z);
-    (d > 0.9).then(|| base(x, z) - d + 0.45)
 }
