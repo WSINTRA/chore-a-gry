@@ -40,6 +40,23 @@ summing to 255). Older files ("HWM1", "HWM2") read as before.
 | `hand_r` | -0.196, 0.74, 0 | 0 |
 | `hip_l/r`, `knee_l/r`, `shoulder_l/r`, `elbow_l/r`, `neck` | the joint of bone `b` | 1: derived by the game |
 
+After these and the face and hand bones (`assets/PEOPLE.md`) comes **skeleton v2**, the trunk and
+the feet. They are appended, so no earlier bone moves in the list; a game that does not drive them
+yet hangs each from its parent (`render.rs` does that for any bone it has no part for), so a file
+with them moves exactly as one without.
+
+| bone | parent | pivot (game x, y, z) | kind |
+|---|---|---|---|
+| `spine` | `body` (now the pelvis) | 0, 1.00, -0.025 | 0: lower back |
+| `chest` | `spine` | 0, 1.18, -0.03 | 0 |
+| `clav_l` / `clav_r` | `chest` | +-0.03, 1.40, 0.04 | 0: collarbone, from the top of the breastbone |
+| `foot_l` / `foot_r` | `shin_*` | +-0.1, 0.085, -0.015 | 0: ankle |
+| `toe_l` / `toe_r` | `foot_*` | +-0.1, 0.025, 0.115 | 0: ball of the foot |
+| `waist`, `back`, `ankle_l/r`, `ball_l/r` | | the joint of bone `b` | 1: body to spine, spine to chest, shin to foot, foot to toe |
+
+With them the `neck` helper turns halfway from `chest` (not `body`) and each `shoulder` helper
+halfway from its `clav`.
+
 A kind 1 bone is a helper: it sits at bone `b`'s joint and is turned exactly halfway between bones
 `a` and `b` (body and thigh for a hip, thigh and shin for a knee, body and head for the neck).
 The band of vertices round a joint is weighted `a` -> helper -> `b`, so the ring at the joint itself
@@ -63,8 +80,14 @@ and of which limb its piece was built for (the part name given to `k.set_part`),
 - `head`: rigid (face, eyes, hair, hat), except the neck column under the jaw, which runs down
   inside the collar and blends through `neck` into the body;
 - `hand_r`, and anything marked `k.rigid(ob)` (bag, baton, holster): rigid to its part;
-- `body`: rigid, except that below the hip line it follows the thighs by the leg's own rule (the
+- `body`: the trunk, except that below the hip line it follows the thighs by the leg's own rule (the
   seat, jacket hems, coat skirts) and close round the shoulder joint it follows the upper arm;
+- the trunk (whatever share of a vertex any of the rules above give it, `HumanSkeleton._trunk`):
+  by height, pelvis (`body`) through `waist` (a band 14 cm tall at 1.00 m) to `spine`, through
+  `back` (16 cm at 1.18 m) to `chest`, and over the top of each shoulder to its `clav`. A rigid
+  piece on the trunk goes wholly to whichever of these has most of its middle;
+- the shin's share of a leg (`_foot`): through `ankle` (9 cm at 8.5 cm up, and over the instep in
+  front of it) to `foot`, and through `ball` (4 cm across the ball of the foot) to `toe`;
 - a piece less than 13 cm across (button, stud, pouch) takes one set of weights from its middle,
   so it rides the cloth without bending.
 

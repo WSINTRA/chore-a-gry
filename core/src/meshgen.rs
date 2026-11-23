@@ -1121,7 +1121,10 @@ mod tests {
             for b in &f.bones {
                 assert!(b.kind <= 1, "{name}: bone {} of kind {}", b.name, b.kind);
                 // (the face's and the fingers' bones are driven by `face.rs` and `gesture.rs`)
-                let acted = crate::face::BONES.iter().chain(crate::gesture::BONES.iter()).any(|n| b.name == *n || b.name.strip_suffix("_l").or(b.name.strip_suffix("_r")) == Some(*n));
+                // (skeleton v2's trunk and feet, `assets/hwm.py` `HumanSkeleton`: until the game
+                // drives them each hangs from its parent, and the figure moves as before)
+                const V2: [&str; 5] = ["spine", "chest", "clav", "foot", "toe"];
+                let acted = crate::face::BONES.iter().chain(crate::gesture::BONES.iter()).chain(V2.iter()).any(|n| b.name == *n || b.name.strip_suffix("_l").or(b.name.strip_suffix("_r")) == Some(*n));
                 assert!(b.kind == 1 || acted || joints.iter().any(|j| j.0 == b.name), "{name}: the game drives no part called {}", b.name);
                 if b.kind == 1 {
                     let part = |i: i32| usize::try_from(i).ok().and_then(|i| f.bones.get(i)).filter(|p| p.kind == 0);
