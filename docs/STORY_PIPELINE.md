@@ -307,8 +307,8 @@ story_text story_flags story_known story_words story_done story_control story_er
   ids, the same output every time, the director playing scenes through their stages, HUD words,
   saves); `story/data.rs` the files read; `story/check.rs` step (a); `story/gen.rs` steps (c) and
   (d); `story/places.rs` places by name; `story/director.rs` the runtime.
-- Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, commands, snapshot, HUD
-  words, the save, the take's loudness), `sim.rs` (`Human::actor`, `Human::gesture`,
+- Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD
+  words, the save, the take's loudness), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
   (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
   `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),

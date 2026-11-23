@@ -369,6 +369,11 @@ on frame rate.
   harness commands, its cameras and its tests, which no registry moves. Split it, in mechanical
   moves of their own:
   - [x] **9.10a** The tests to `core/src/app/tests.rs` (only their `include_str!` paths change).
+  - [x] **9.10b** The shell's harness commands to `core/src/app/commands.rs`: `App::command`,
+    `App::commands`, `COMMANDS`, the stand helpers and `lineup`, as they were. Pointers follow:
+    `contracts.py`, `score.py`, the tests, the harness README and `docs/game.md`,
+    `docs/STORY_PIPELINE.md`, and `CLAUDE.md`'s line on the shell (which now names
+    `app/commands.rs` and `feature.rs`).
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
 
@@ -476,3 +481,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.8 story onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.9 hw.panel (code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.10a app tests to app/tests.rs | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.10b shell commands to app/commands.rs | 5.1 | 19/32 | 772 | 68% | 0 |

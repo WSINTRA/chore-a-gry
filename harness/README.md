@@ -156,7 +156,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 
 ## Game commands and snapshot fields
 
-Game commands are executed inside the game (`App::command`, `core/src/app.rs`, which lists them
+Game commands are executed inside the game (`App::command`, `core/src/app/commands.rs`, which lists them
 in `app::COMMANDS`); the snapshot fields are what `expect` and `until` read (`app::SNAPSHOT_KEYS`).
 Both are documented one subsystem to a file in `harness/docs/`, each with a `## Commands` table
 and a `## Snapshot fields` section. A command the game does not know, or one without the numbers
@@ -316,7 +316,7 @@ Shared by both clients (`core/src/`):
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
 - `boxing.rs` (a fighter's state, the moves, the styles, the poses), `fight.rs` (punches landing, the guard and slips, opponents' heads, turns in a group, street fights and the police, fair fights and their venues, the fight camera, `box` commands), `gang.rs` (Mallone's turf, lookouts, threat, lads and motors, fronts, `gang` commands), `prejudice.rs` (stop and search, shopkeepers, the heat bias, the Gazette, `prej` commands), `driven.rs` (somebody else at the wheel), `render/fightgfx.rs` (the Gazette's billboards, the ring, Mallone's boards); hooks marked `BOXING HOOK`, `GANG HOOK`, `PREJUDICE HOOK`, `DRIVEN HOOK`
 - `docks.rs` - the plan of the docks and Mallone's warehouse as data: rooms and ceilings, openings, racking, pallets, lights and the light at any point (`light_at`), the guards' paths and rounds, the things F does, the ladders; `town/docks.rs` builds it (the shell with its roof-lights, the racking and product, the store room and office, the quay, cranes, containers, kennel, cabin, sodium lamps, the chain-link fence and gate); `stealth.rs` - guards (sight cones, the meter, states), noise, crouching, distractions (thrown bolt, dogs, fire, a dropped pallet, the fuse), the store room's door and what opens it, the alarm, being caught, the ways out, and their tests; `render/stealthgfx.rs` - the door, the kennel's gate, the dogs, a fire's light. Hooks marked `STEALTH HOOK`
-- `app.rs` - the frame loop, harness commands, snapshot, HUD and audio feeds; `js.rs` - the `window.hw` bridge
+- `app.rs` - the frame loop, snapshot, HUD and audio feeds, `app/commands.rs` its harness commands, `feature.rs` the features wired into it (each in its own file: `fight::Fists`, `jobs::Work` ...); `js.rs` - the `window.hw` bridge
 - `story.rs`, `story/*.rs` - the story pipeline (parse, check, voice scripts, scenarios) and the director that plays `story/` scenes
 
 Per client:

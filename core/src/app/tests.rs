@@ -86,7 +86,7 @@ fn the_command_list_agrees_with_the_harness_and_its_readme() {
         .map(|l| &l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())])
         .collect();
     assert_eq!(ours, doc, "the commands (COMMANDS in core/src/app.rs and the features') and the game commands in harness/docs/*.md differ");
-    let src = include_str!("../app.rs");
+    let src = include_str!("commands.rs");
     for c in COMMANDS {
         let q = format!("\"{c}\"");
         assert!([" =>", " if ", " |"].iter().any(|t| src.contains(&format!("{q}{t}"))) || src.contains(&format!("| {q}")), "no arm for `{c}` in App::command");

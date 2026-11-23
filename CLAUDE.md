@@ -22,7 +22,8 @@ Where things live:
   `graph::place_far` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
   data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
   of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
-  shell both clients run (`app.rs`: harness commands, snapshot, HUD, audio; `js.rs`: the page bridge).
+  shell both clients run (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness
+  commands; `feature.rs`: the features wired into it, each from its own file; `js.rs`: the page bridge).
   All unit tests are here: `cargo test -p chore_core --release`.
 - `game/` (`heatwave`) + `executor-wasm/` + `executor/`: the Fyrox client (WebGL2 in the browser,
   the default and the reference). Only Fyrox-specific code: `game/src/backend.rs` mirrors the core

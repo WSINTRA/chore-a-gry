@@ -20,7 +20,7 @@ from rustlex import match_brace, strip
 
 
 def command_arms():
-    raw = read('core/src/app.rs')
+    raw = read('core/src/app/commands.rs')
     s = strip(raw)
     m = re.search(r'fn command\s*\(', s)
     o = s.index('{', m.end())

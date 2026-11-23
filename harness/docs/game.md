@@ -1,6 +1,6 @@
 # The game at large
 
-The player, the camera, the hour, vehicles and people, fire (`core/src/app.rs`: `App::command`, `App::snapshot_json`). Part of the harness's reference: `harness/README.md`.
+The player, the camera, the hour, vehicles and people, fire (`core/src/app/commands.rs`: `App::command`; `core/src/app.rs`: `App::snapshot_json`). Part of the harness's reference: `harness/README.md`.
 
 ## Commands
 
