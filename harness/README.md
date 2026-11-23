@@ -151,8 +151,8 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `shot <label> [x y w h]` | screenshot, optionally clipped to a rectangle in pixels |
 | `burst <label> <count> <gap s> [x y w h]` | a series of shots, for looking at motion |
 | `state [label]` | record the snapshot in the report and print it |
-| `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains) |
-| `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s) |
+| `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains). A field the snapshot does not carry fails, whatever the op (`app::SNAPSHOT_KEYS` lists them all; some, like the `job_*` fields, are only there at times) |
+| `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
 
 Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`). A
 command the game does not know, or one without the numbers it needs, logs an error and so fails

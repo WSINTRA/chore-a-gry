@@ -89,7 +89,10 @@ on frame rate.
   - Add a `pub const COMMANDS: &[&str]` in the core, next to the dispatcher.
   - A core test `include_str!`s `harness/hw.mjs` and `harness/README.md` and asserts that
     `PASS_THROUGH`, `COMMANDS` and the README rows are the same set.
-- [ ] **2.3 Snapshot keys are a schema.**
+- [x] **2.3 Snapshot keys are a schema.** (`app::SNAPSHOT_KEYS`; test
+  `every_snapshot_field_is_listed_and_documented` also checks every listed key turns up in some
+  snapshot. `contracts.py` reads the list, which names the guards' `g0_`..`g3_` keys that are
+  made by `format!`: that cleared the last 4 mismatches.)
   - Collect the snapshot keys into one list.
   - A test asserts that every key is documented in the README.
   - In `hw.mjs`, `expect` and `until` fail when a field is `undefined` instead of passing
@@ -219,3 +222,4 @@ on frame rate.
 | 2026-11-23 | (this) | 1.3 game clock | 4.1 | 28/29 | 782 | 70% | 6 |
 | 2026-11-23 | (this) | 2.1 unknown commands | 4.2 | 28/29 | 782 | 70% | 4 |
 | 2026-11-23 | (this) | 2.2 command list | 4.2 | 28/29 | 782 | 70% | 4 |
+| 2026-11-23 | (this) | 2.3 snapshot keys | 4.2 | 28/29 | 782 | 70% | 0 |

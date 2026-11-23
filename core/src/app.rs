@@ -218,6 +218,33 @@ pub const COMMANDS: &[&str] = &[
     "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "box", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
+/// Every field the snapshot can carry (`App::snapshot_json` and the `*_snapshot` functions it
+/// calls; some only at times, such as the `job_*` fields while a job is on). The page adds the
+/// `radio_*` fields itself. harness/README.md documents each (`gN_*` as `g0_*`); the test
+/// `every_snapshot_field_is_listed_and_documented` checks both.
+pub const SNAPSHOT_KEYS: &[&str] = &[
+    // App::snapshot_json
+    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_hp", "car_upper", "heat", "cars", "humans", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
+    // Sim::jobs_snapshot
+    "rep", "tier", "jobs_done", "owned", "upgrades", "at_board", "offers", "job_last", "job_last_pay", "job", "job_stage", "job_stages", "job_text", "job_tx", "job_tz", "job_dist", "job_left", "job_timer", "job_cond", "job_items", "job_blocked", "job_lent", "job_in_car", "job_place",
+    // Sim::animals_snapshot
+    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
+    // story::Director::snapshot
+    "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
+    // Sim::boxing_snapshot
+    "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last", "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist", "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout", "bout_count", "bout_result", "onlookers",
+    // Sim::gang_snapshot
+    "gang_threat", "gang_threat_f", "gang_turf", "gang_known", "gang_cars", "gang_car_dist", "gang_lads", "gang_lookouts", "gang_seen", "gang_backing", "gang_calls", "gang_last", "gang_front",
+    // Sim::prej_snapshot
+    "search", "searches", "search_found", "heat_points", "heat_bias", "shop", "shop_mode", "shop_standing", "shop_served", "shop_refused", "mayhem", "gazette", "has_gun",
+    // Sim::stealth_snapshot (the guards' fields for the first four)
+    "stealth", "guards", "guard_states", "guard_sus", "detect", "seen_by", "light", "crouch", "swim", "room", "indoor", "door_locked", "door_open", "item", "lighter", "lights_off", "fires", "dogs_free", "dogs_on", "alarm", "caught", "recaught", "escape", "swum", "noise", "heard_by", "alerted", "suspicious",
+    "g0_state", "g0_sus", "g0_dist", "g0_lx", "g0_lz", "g0_cause", "g1_state", "g1_sus", "g1_dist", "g1_lx", "g1_lz", "g1_cause",
+    "g2_state", "g2_sus", "g2_dist", "g2_lx", "g2_lz", "g2_cause", "g3_state", "g3_sus", "g3_dist", "g3_lx", "g3_lz", "g3_cause",
+    // Sim::moves_snapshot
+    "move", "stamina", "blown", "air_h", "jump_peak", "land", "on", "dodge", "roll_dist", "roll_side", "fov", "ahead",
+];
+
 impl App {
     /// Runs one harness command (`COMMANDS`). An unknown one logs an error, which fails a
     /// harness run.
@@ -1081,6 +1108,83 @@ mod tests {
         for c in COMMANDS {
             let q = format!("\"{c}\"");
             assert!([" =>", " if ", " |"].iter().any(|t| src.contains(&format!("{q}{t}"))) || src.contains(&format!("| {q}")), "no arm for `{c}` in App::command");
+        }
+    }
+
+    /// The top-level field names of a snapshot.
+    fn snapshot_fields(json: &str) -> Vec<String> {
+        let (mut out, mut depth, mut in_str, mut esc, mut start, mut key) = (vec![], 0, false, false, 0, false);
+        for (i, c) in json.char_indices() {
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if c == '\\' {
+                    esc = true;
+                } else if c == '"' {
+                    in_str = false;
+                    if key {
+                        out.push(json[start..i].to_string());
+                    }
+                }
+                continue;
+            }
+            match c {
+                '"' => {
+                    in_str = true;
+                    start = i + 1;
+                    // a key is a string right after `{` or `,` at the top level
+                    let before = json[..i].trim_end().chars().last();
+                    key = depth == 1 && matches!(before, Some('{') | Some(','));
+                }
+                '{' | '[' => depth += 1,
+                '}' | ']' => depth -= 1,
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// Every field a snapshot carries is in `SNAPSHOT_KEYS`, every one of those turns up in
+    /// some snapshot, and harness/README.md documents each.
+    #[test]
+    fn every_snapshot_field_is_listed_and_documented() {
+        use std::collections::BTreeSet;
+        let listed: BTreeSet<&str> = SNAPSHOT_KEYS.iter().copied().collect();
+        assert_eq!(listed.len(), SNAPSHOT_KEYS.len(), "a field is in SNAPSHOT_KEYS twice");
+        let mut a = App::new(false);
+        a.fixed_step = true;
+        let mut seen = BTreeSet::new();
+        let mut look = |a: &App, seen: &mut BTreeSet<String>| {
+            for k in snapshot_fields(&a.snapshot_json()) {
+                assert!(listed.contains(k.as_str()), "the snapshot field `{k}` is not in SNAPSHOT_KEYS");
+                seen.insert(k);
+            }
+        };
+        look(&a, &mut seen);
+        // a job on, men squared up to him, held in the warehouse with its guards about
+        for c in ["job start tarmac 2", "box spar brawler 1", "box lock", "stealth captive"] {
+            a.command(c);
+            for _ in 0..30 {
+                a.frame(FIXED_DT);
+            }
+            look(&a, &mut seen);
+        }
+        let never: Vec<&str> = SNAPSHOT_KEYS.iter().copied().filter(|k| !seen.contains(*k)).collect();
+        assert!(never.is_empty(), "in SNAPSHOT_KEYS but in no snapshot: {never:?}");
+        // documented: the README's snapshot section names each (the guards' fields as `g0_*`)
+        let doc: BTreeSet<&str> = readme_section("## Snapshot fields")
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .flat_map(|t| t.split_whitespace())
+            .map(|w| w.trim_end_matches("[3]"))
+            .collect();
+        for k in SNAPSHOT_KEYS {
+            let k0 = match k.as_bytes() {
+                [b'g', b'0'..=b'3', b'_', ..] => format!("g0{}", &k[2..]),
+                _ => k.to_string(),
+            };
+            assert!(doc.contains(k0.as_str()), "the snapshot field `{k}` is not documented in harness/README.md");
         }
     }
 

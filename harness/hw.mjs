@@ -94,7 +94,10 @@ function findScenario(name) {
   throw new Error(`no scenario "${name}" (looked in ${path.join(HERE, 'scenarios')})`)
 }
 
+// a field the snapshot does not carry (a misspelt or renamed one, or one only there at times)
+// never passes, whatever the operator
 function compare(actual, op, wanted) {
+  if (actual === undefined) return false
   const w = wanted === 'true' ? true : wanted === 'false' ? false : isNaN(Number(wanted)) ? wanted : Number(wanted)
   switch (op) {
     case '==': case '=': return actual === w
@@ -190,7 +193,7 @@ async function runScenario(browser, base, name, steps, size, client) {
           const s = await freshSnap()
           const ok = compare(s[a[0]], a[1], a.slice(2).join(' '))
           report.checks.push({ check: st.raw, ok, actual: s[a[0]] })
-          console.log(`  ${ok ? 'PASS' : 'FAIL'} ${st.raw}  (actual ${JSON.stringify(s[a[0]])})`)
+          console.log(`  ${ok ? 'PASS' : 'FAIL'} ${st.raw}  (actual ${s[a[0]] === undefined ? 'missing: no such field in the snapshot' : JSON.stringify(s[a[0]])})`)
           if (!ok) report.failed = true
           break
         }
@@ -204,7 +207,7 @@ async function runScenario(browser, base, name, steps, size, client) {
             await wait(0.15)
           }
           report.checks.push({ check: st.raw, ok, actual: s && s[a[0]] })
-          console.log(`  ${ok ? 'PASS' : 'FAIL'} ${st.raw}  (actual ${JSON.stringify(s && s[a[0]])})`)
+          console.log(`  ${ok ? 'PASS' : 'FAIL'} ${st.raw}  (actual ${s && s[a[0]] === undefined ? 'missing: no such field in the snapshot' : JSON.stringify(s && s[a[0]])})`)
           if (!ok) report.failed = true
           break
         }

@@ -79,6 +79,11 @@ def snapshot_keys():
             if name in ('snapshot', 'snapshot_json') or name.endswith('_snapshot'):
                 for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
+    # the one list (app::SNAPSHOT_KEYS) also names keys made by format (the guards' g0_ .. g3_)
+    m = re.search(r'pub const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read('core/src/app.rs'), re.S)
+    if m:
+        for k in re.findall(r'"(\w+)"', m.group(1)):
+            keys.setdefault(k, {'core/src/app.rs:SNAPSHOT_KEYS'})
     return keys
 
 
