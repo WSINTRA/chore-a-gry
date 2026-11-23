@@ -38,6 +38,14 @@ def command_arms():
                 arms |= set(re.findall(r'"([\w-]+)"', m2.group(1)))
         depth += sum(sline.count(x) for x in '{([') - sum(sline.count(x) for x in '})]')
         pos += len(sline) + 1
+    # and the commands the features answer (`fn commands` of an `impl Feature for`)
+    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+        t = open(rel, encoding='utf-8').read()
+        for m3 in re.finditer(r'impl (?:[\w:]+::)?Feature for \w+ \{', t):
+            body = t[m3.end():match_brace(t, m3.end() - 1)]
+            c3 = re.search(r'fn commands\(&self\)[^{]*\{\s*&\[([^\]]*)\]', body)
+            if c3:
+                arms |= set(re.findall(r'"([\w-]+)"', c3.group(1)))
     return arms
 
 
@@ -88,11 +96,13 @@ def snapshot_keys():
             if name in ('snapshot', 'snapshot_json') or name.endswith('_snapshot'):
                 for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
-    # the one list (app::SNAPSHOT_KEYS) also names keys made by format (the guards' g0_ .. g3_)
-    m = re.search(r'pub(?:\(crate\))? const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read('core/src/app.rs'), re.S)
-    if m:
-        for k in re.findall(r'"(\w+)"', m.group(1)):
-            keys.setdefault(k, {'core/src/app.rs:SNAPSHOT_KEYS'})
+    # the lists (app::SNAPSHOT_KEYS, the shell's, and each feature's own SNAPSHOT_KEYS) also name
+    # keys made by format (the guards' g0_ .. g3_)
+    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+        rel = os.path.relpath(rel, REPO)
+        for m in re.finditer(r'(?:pub(?:\(crate\))?\s+)?const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read(rel), re.S):
+            for k in re.findall(r'"(\w+)"', m.group(1)):
+                keys.setdefault(k, {f'{rel}:SNAPSHOT_KEYS'})
     return keys
 
 

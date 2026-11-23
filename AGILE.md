@@ -318,6 +318,15 @@ on frame rate.
     means reported (`contracts.py` now prints the code-only one too).
 - [ ] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
   moves, story.
+  - [x] **9.2** The fists (`fight::Fists`): `box`, the `box_*` fields (its own `SNAPSHOT_KEYS`),
+    its part of the fight panel. The trait gained `snapshot_keys`, `snapshot` and `hud`, which
+    writes into `feature::Page`, the panels by name, so that several features can fill one (the
+    fight panel is the fists', Mallone's, the constable's and the warehouse's); `json::Obj`
+    writes them. The shell's `weapon` command and the HUD's weapon now ask `Sim::hand_gun` and
+    `Sim::in_hand` (in `fight.rs`), so `app.rs` no longer names the fists. The golden of what
+    the page is told now ignores the order of an object's fields (re-pinned before the move),
+    since the features write in their own order; `contracts.py` finds a feature's commands and
+    `SNAPSHOT_KEYS` in its file.
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -419,3 +428,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 8.3 director state machine | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.4a roads::layout tests | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.1 Feature trait, radio as the pilot (registration 8.1; code only 6.9) | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.2 fists onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |

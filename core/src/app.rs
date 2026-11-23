@@ -2,9 +2,9 @@
 //! description, the bridge to the page (input, HUD, audio, saved progress) and the play-test
 //! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
 //! frame, then draws `scene` from `camera()`.
-use crate::feature::{Cx, Feature};
+use crate::feature::{Cx, Feature, Page};
 use crate::gfx::{Camera, Caps, Scene};
-use crate::sim::{self, Driver, Fx, HKind, Input, Sim, WEAPONS};
+use crate::sim::{self, Driver, Fx, HKind, Input, Sim};
 use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
 use std::fmt::Write as _;
@@ -60,7 +60,7 @@ pub struct App {
     /// Figures the harness is making act (`act ...`).
     pub puppets: crate::gesture::Puppets,
     /// The features wired in through `feature::Feature` (`feature::all`).
-    features: Vec<Box<dyn Feature>>,
+    features: crate::feature::Features,
 }
 
 #[derive(Clone, Copy)]
@@ -205,12 +205,13 @@ fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "box", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
-/// Every field the snapshot can carry (`App::snapshot_json` and the `*_snapshot` functions it
-/// calls; some only at times, such as the `job_*` fields while a job is on). The page adds the
-/// `radio_*` fields itself. harness/docs/*.md document each (`gN_*` as `g0_*`); the test
+/// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
+/// functions it calls; some only at times, such as the `job_*` fields while a job is on); the
+/// features list their own (`Feature::snapshot_keys`). The page adds the `radio_*` fields
+/// itself. harness/docs/*.md document each (`gN_*` as `g0_*`); the test
 /// `every_snapshot_field_is_listed_and_documented` checks both.
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
@@ -221,8 +222,6 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
     // story::Director::snapshot
     "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
-    // Sim::boxing_snapshot
-    "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last", "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist", "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout", "bout_count", "bout_result", "onlookers",
     // Sim::gang_snapshot
     "gang_threat", "gang_threat_f", "gang_turf", "gang_known", "gang_cars", "gang_car_dist", "gang_lads", "gang_lookouts", "gang_seen", "gang_backing", "gang_calls", "gang_last", "gang_front",
     // Sim::prej_snapshot
@@ -471,12 +470,7 @@ impl App {
             }
             "hp" => s.player.hp = g(0, 100.0),
             "cash" => s.player.cash = g(0, 0.0) as i64,
-            "weapon" => {
-                s.player.weapon = (g(0, 0.0) as usize).min(3);
-                // BOXING HOOK: the harness hands him a gun and he draws it
-                s.boxing.has_gun = true;
-                s.boxing.fists = false;
-            }
+            "weapon" => s.hand_gun(g(0, 0.0) as usize),
             // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: `box ...`, `gang ...`, `prej ...` (harness/docs/)
             // STEALTH HOOK: `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>`: a fixed camera in the
             // warehouse's frame (heights above the ground); the rest is `Sim::stealth_command`
@@ -489,10 +483,9 @@ impl App {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 s.stealth_command(&args);
             }
-            "box" | "gang" | "prej" => {
+            "gang" | "prej" => {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 match name {
-                    "box" => s.box_command(&args),
                     "gang" => s.gang_command(&args),
                     _ => s.prej_command(&args),
                 }
@@ -689,8 +682,9 @@ impl App {
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             s.jobs_snapshot(),
             s.animals_snapshot(),
-            // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: their snapshot fields ride on the story's
-            format!("{}{}{}{}{}", self.story.snapshot(), s.boxing_snapshot(), s.gang_snapshot(), s.prej_snapshot(), s.stealth_snapshot()),
+            // GANG HOOK, PREJUDICE HOOK: their snapshot fields ride on the story's; then the
+            // features'
+            format!("{}{}{}{}{}", self.story.snapshot(), self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(), s.gang_snapshot(), s.prej_snapshot(), s.stealth_snapshot()),
             s.moves_snapshot(),
         );
         o
@@ -704,9 +698,12 @@ impl App {
         js::job(&self.story.swap_hud(&s.jobs_json()));
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the fight panel, Mallone's threat and ground,
         // the search, the Gazette (`hw.fight` in executor-wasm/main.js)
+        let mut page = Page::default();
+        self.each_feature(|f, cx| f.hud(cx, &mut page));
         let s = &mut self.sim;
-        let f = format!("{{{},{}{},\"gazette\":\"{}\",\"stealth\":{}}}", s.fight_json(), s.gang_json(), s.prej_json(), crate::prejudice::HEADLINES[s.prej.headline()], s.stealth_json());
-        js::fight(&f);
+        let fight = page.panel("fight");
+        fight.fields(&s.gang_json()).fields(&s.prej_json()).str("gazette", crate::prejudice::HEADLINES[s.prej.headline()]).raw("stealth", &s.stealth_json());
+        js::fight(&fight.done());
     }
 
     /// The HUD for the page (`hw.hud` in executor-wasm/main.js) as a JSON object with named
@@ -715,7 +712,7 @@ impl App {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
-        let w = &WEAPONS[p.weapon];
+        let (weapon, ammo) = s.in_hand();
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
@@ -723,9 +720,8 @@ impl App {
             s.heat.level,
             s.heat.level > 0 && s.heat.unseen > 1.5,
             p.cash,
-            // (BOXING HOOK: his fists unless he has drawn a gun)
-            crate::json::string(if s.boxing.fists { "Fists" } else { w.name }),
-            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
+            crate::json::string(weapon),
+            ammo,
             p.hp,
             p.armor,
             car.is_some(),
@@ -842,7 +838,10 @@ impl App {
         }
         js::places(&crate::town::map_json());
         let mut features = crate::feature::all();
-        debug_assert!(features.iter().enumerate().all(|(i, f)| features[..i].iter().all(|g| g.name() != f.name()) && f.commands().iter().all(|c| !COMMANDS.contains(c))), "two features of one name, or a feature's command the shell's too");
+        debug_assert!(
+            features.iter().enumerate().all(|(i, f)| features[..i].iter().all(|g| g.name() != f.name()) && f.commands().iter().all(|c| !COMMANDS.contains(c)) && f.snapshot_keys().iter().all(|k| !SNAPSHOT_KEYS.contains(k))),
+            "two features of one name, or a feature's command or snapshot field the shell's too"
+        );
         for f in &mut features {
             f.start(&mut Cx { sim: &mut sim, hour: DEFAULT_HOUR });
         }
@@ -1202,9 +1201,10 @@ mod tests {
     #[test]
     fn every_snapshot_field_is_listed_and_documented() {
         use std::collections::BTreeSet;
-        let listed: BTreeSet<&str> = SNAPSHOT_KEYS.iter().copied().collect();
-        assert_eq!(listed.len(), SNAPSHOT_KEYS.len(), "a field is in SNAPSHOT_KEYS twice");
         let mut a = App::new(Caps::FULL);
+        let all: Vec<&str> = SNAPSHOT_KEYS.iter().copied().chain(a.features.iter().flat_map(|f| f.snapshot_keys().iter().copied())).collect();
+        let listed: BTreeSet<&str> = all.iter().copied().collect();
+        assert_eq!(listed.len(), all.len(), "a field is in SNAPSHOT_KEYS, or a feature's, twice");
         a.fixed_step = true;
         let mut seen = BTreeSet::new();
         let look = |a: &App, seen: &mut BTreeSet<String>| {
@@ -1222,7 +1222,7 @@ mod tests {
             }
             look(&a, &mut seen);
         }
-        let never: Vec<&str> = SNAPSHOT_KEYS.iter().copied().filter(|k| !seen.contains(*k)).collect();
+        let never: Vec<&str> = all.iter().copied().filter(|k| !seen.contains(*k)).collect();
         assert!(never.is_empty(), "in SNAPSHOT_KEYS but in no snapshot: {never:?}");
         // documented: a snapshot section of harness/docs names each (the guards' fields as `g0_*`)
         let text = docs_sections("## Snapshot fields");
@@ -1233,7 +1233,7 @@ mod tests {
             .flat_map(|t| t.split_whitespace())
             .map(|w| w.trim_end_matches("[3]"))
             .collect();
-        for k in SNAPSHOT_KEYS {
+        for k in &all {
             let k0 = match k.as_bytes() {
                 [b'g', b'0'..=b'3', b'_', ..] => format!("g0{}", &k[2..]),
                 _ => k.to_string(),
@@ -1294,6 +1294,31 @@ mod tests {
         h
     }
 
+    /// A call to the page with the top-level fields of its JSON object, if it is one, in order
+    /// of their text.
+    fn sorted_fields(line: &str) -> String {
+        let Some(at) = line.find(" {").filter(|_| line.ends_with('}')) else { return line.to_string() };
+        let body = &line[at + 2..line.len() - 1];
+        let (mut parts, mut depth, mut in_str, mut esc, mut from) = (vec![], 0, false, false, 0);
+        for (i, c) in body.char_indices() {
+            match c {
+                _ if esc => esc = false,
+                '\\' if in_str => esc = true,
+                '"' => in_str = !in_str,
+                '{' | '[' if !in_str => depth += 1,
+                '}' | ']' if !in_str => depth -= 1,
+                ',' if !in_str && depth == 0 => {
+                    parts.push(&body[from..i]);
+                    from = i + 1;
+                }
+                _ => {}
+            }
+        }
+        parts.push(&body[from..]);
+        parts.sort();
+        format!("{} {{{}}}", &line[..at], parts.join(","))
+    }
+
     /// Everything the game tells the page and the harness (the snapshot without `fps`, the HUD,
     /// the panels, the radio, sounds, toasts, saves, the story's page), over a run that wakes
     /// every feature, as one hash. It pins what the app shell sends while its features move
@@ -1302,7 +1327,7 @@ mod tests {
     /// `TOLD_DUMP=<file>` to write what was told, a call a line, to compare two versions.
     #[test]
     fn what_the_page_is_told_is_as_it_was() {
-        const GOLDEN: u64 = 0x9235f36579e987dd;
+        const GOLDEN: u64 = 0x1fefd4169a147bd3;
         js::record(true);
         let mut a = App::new(Caps::FULL);
         a.fixed_step = true;
@@ -1341,7 +1366,8 @@ mod tests {
             a.pressed = if f == 510 { js::K_ROLL_L } else { 0 };
             a.frame(FIXED_DT);
             // (in which order the page hears of things within a frame does not matter to it)
-            let mut frame: Vec<String> = js::told().into_iter().map(|l| if l.starts_with("snapshot ") { without_fps(&l) } else { l }).collect();
+            // nor in which order an object's fields come
+            let mut frame: Vec<String> = js::told().into_iter().map(|l| if l.starts_with("snapshot ") { without_fps(&l) } else { l }).map(|l| sorted_fields(&l)).collect();
             frame.sort();
             lines.extend(frame);
         }

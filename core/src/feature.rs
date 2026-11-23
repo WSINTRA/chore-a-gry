@@ -1,9 +1,11 @@
 //! The app shell's features: each gameplay feature wires itself into the shell (`app::App`)
-//! here, in one place, instead of in the shell's command arms and frame. A feature says which
-//! harness commands it answers and runs them, and tells the page what it needs to at the start
-//! and on every frame. Its state stays where it is (mostly in `Sim`); a `Feature` is the
-//! shell's handle on it.
+//! here, in one place, instead of in the shell's command arms, snapshot and HUD. A feature says
+//! which harness commands it answers and runs them, writes its snapshot fields, puts its part of
+//! the page's panels, and tells the page what it needs to at the start and on every frame. Its
+//! state stays where it is (mostly in `Sim`); a `Feature` is the shell's handle on it.
+use crate::json::Obj;
 use crate::sim::Sim;
+use crate::story::Director;
 
 /// What a feature may reach while it runs.
 pub(crate) struct Cx<'a> {
@@ -25,6 +27,19 @@ pub(crate) trait Feature {
     /// Runs one of `commands`: `line` whole, `args` its words after the first.
     fn command(&mut self, _cx: &mut Cx, _line: &str, _args: &[&str]) {}
 
+    /// Every field it adds to the harness's snapshot (`app::SNAPSHOT_KEYS` is the shell's own).
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Its snapshot fields, as JSON fields after a comma (`,"a":1,"b":2`).
+    fn snapshot(&self, _sim: &Sim, _story: &Director) -> String {
+        String::new()
+    }
+
+    /// At the HUD's rate (twenty times a second): its part of the page's panels.
+    fn hud(&mut self, _cx: &mut Cx, _page: &mut Page) {}
+
     /// Once, when the game is made: what the page needs from the start.
     fn start(&mut self, _cx: &mut Cx) {}
 
@@ -32,7 +47,31 @@ pub(crate) trait Feature {
     fn frame(&mut self, _cx: &mut Cx) {}
 }
 
+/// The page's panels being written, by name (`hw.fight`, `hw.job` ...); several features may
+/// write fields into one.
+#[derive(Default)]
+pub(crate) struct Page {
+    panels: Vec<(&'static str, Obj)>,
+}
+
+impl Page {
+    /// The panel of this name, made empty the first time.
+    pub(crate) fn panel(&mut self, name: &'static str) -> &mut Obj {
+        let k = match self.panels.iter().position(|p| p.0 == name) {
+            Some(k) => k,
+            None => {
+                self.panels.push((name, Obj::default()));
+                self.panels.len() - 1
+            }
+        };
+        &mut self.panels[k].1
+    }
+}
+
+/// The features the shell holds.
+pub(crate) type Features = Vec<Box<dyn Feature>>;
+
 /// Every feature, in the order the shell asks them.
-pub(crate) fn all() -> Vec<Box<dyn Feature>> {
-    vec![Box::new(crate::radio::Radio)]
+pub(crate) fn all() -> Features {
+    vec![Box::new(crate::radio::Radio), Box::new(crate::fight::Fists)]
 }
