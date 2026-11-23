@@ -57,6 +57,10 @@ the sizes shipped, and compressed meshes: made from the delivered files by `tool
 `harness/README.md`), which the WebGPU client downloads
 from; a host that does not follow links needs that folder copied there.
 
+The hosted copy sits behind `gate/`, a tongue-in-cheek bitcoin turnstile (a free first hour, 20p
+an hour, or £1 for good). Running it yourself as above has no paywall at all; `gate/README.md` says
+how the gate works and how to host it.
+
 | Input | Action |
 | --- | --- |
 | W A S D | move / drive |
