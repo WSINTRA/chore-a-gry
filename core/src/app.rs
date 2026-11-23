@@ -2,6 +2,7 @@
 //! description, the bridge to the page (input, HUD, audio, saved progress) and the play-test
 //! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
 //! frame, then draws `scene` from `camera()`.
+use crate::feature::{Cx, Feature};
 use crate::gfx::{Camera, Caps, Scene};
 use crate::sim::{self, Driver, Fx, HKind, Input, Sim, WEAPONS};
 use crate::{jobs, js, render, world};
@@ -58,6 +59,8 @@ pub struct App {
     pub story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
     pub puppets: crate::gesture::Puppets,
+    /// The features wired in through `feature::Feature` (`feature::all`).
+    features: Vec<Box<dyn Feature>>,
 }
 
 #[derive(Clone, Copy)]
@@ -159,24 +162,6 @@ pub(crate) fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> 
     Some((s[0], s[1], (p[0] - s[0]).atan2(p[1] - s[1])))
 }
 
-/// A string as a JSON string literal.
-fn json_str(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(o, "\\u{:04x}", c as u32);
-            }
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
-
 struct Pos {
     x: f32,
     z: f32,
@@ -251,11 +236,21 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
 ];
 
 impl App {
-    /// Runs one harness command (`COMMANDS`). An unknown one logs an error, which fails a
-    /// harness run.
+    /// Every harness command there is, by its first word: the shell's own (`COMMANDS`) and the
+    /// features' (`Feature::commands`).
+    pub(crate) fn commands(&self) -> Vec<&'static str> {
+        COMMANDS.iter().copied().chain(self.features.iter().flat_map(|f| f.commands().iter().copied())).collect()
+    }
+
+    /// Runs one harness command (`commands`): a feature's goes to the feature. An unknown one
+    /// logs an error, which fails a harness run.
     pub fn command(&mut self, line: &str) {
         let mut it = line.split_whitespace();
         let Some(name) = it.next() else { return };
+        if let Some(f) = self.features.iter_mut().find(|f| f.commands().contains(&name)) {
+            let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+            return f.command(&mut Cx { sim: &mut self.sim, hour: self.hour }, line, &args);
+        }
         let a: Vec<f32> = it.clone().filter_map(|v| v.parse().ok()).collect();
         let word = it.next().unwrap_or("");
         let g = |i: usize, d: f32| a.get(i).copied().unwrap_or(d);
@@ -625,7 +620,7 @@ impl App {
             }
             // a name the game does not know, or one of the above without the numbers it needs:
             // the harness fails the run (it fails any run that logs an error)
-            _ if COMMANDS.contains(&name) => js::error(&format!("harness command without the arguments it needs: \"{line}\"")),
+            _ if self.commands().contains(&name) => js::error(&format!("harness command without the arguments it needs: \"{line}\"")),
             _ => js::error(&format!("unknown harness command: \"{line}\"")),
         }
     }
@@ -729,15 +724,15 @@ impl App {
             s.heat.level > 0 && s.heat.unseen > 1.5,
             p.cash,
             // (BOXING HOOK: his fists unless he has drawn a gun)
-            json_str(if s.boxing.fists { "Fists" } else { w.name }),
+            crate::json::string(if s.boxing.fists { "Fists" } else { w.name }),
             if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
             p.hp,
             p.armor,
             car.is_some(),
             car.map_or(0.0, |c| c.speed() * 3.6),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            json_str(&self.story.swap_hud(s.prompt)),
-            json_str(&s.district.to_string()),
+            crate::json::string(&self.story.swap_hud(s.prompt)),
+            crate::json::string(&s.district.to_string()),
             p.x,
             p.z,
             p.heading,
@@ -780,7 +775,7 @@ impl App {
         let _ = write!(
             o,
             "],\"street\":{},\"stamina\":{:.3},\"blown\":{}}}",
-            json_str(world::street_at(p.x, p.z).unwrap_or("")),
+            crate::json::string(world::street_at(p.x, p.z).unwrap_or("")),
             if p.car.is_some() { 1.0 } else { p.moves.stamina },
             p.moves.blown
         );
@@ -803,15 +798,6 @@ impl App {
         let heli = if s.heli.active { (1.0 - (s.heli.x - p.x).hypot(s.heli.z - p.z) / 200.0).max(0.0) } else { 0.0 };
         let motor = car.filter(|c| !c.is_trap());
         js::audio(motor.is_some() as u8 as f32, motor.map_or(0.0, |c| c.fwd()), siren, heli, s.skid, s.heat.level as f32);
-        // the radio: on in anything with an engine; on foot (or on the trap) it is only what comes
-        // out of a pub's open door, from late morning to closing time
-        let near = if motor.is_none() && self.hour >= 11.0 && self.hour < 23.3 {
-            let n = crate::roads::net();
-            n.layout.places.iter().enumerate().filter(|(_, pl)| pl.kind == "pub").map(|(k, _)| n.place_front(k).0).map(|d| (1.0 - (d[0] - p.x).hypot(d[1] - p.z) / 24.0).max(0.0)).fold(0.0, f32::max)
-        } else {
-            0.0
-        };
-        js::radio(motor.is_some() as u8 as f32, near * near);
         // hooves and iron tyres: the trap being driven, or else the nearest one going by
         let trap = match car.filter(|c| c.is_trap()) {
             Some(c) => Some((c.fwd().abs(), 1.0)),
@@ -855,9 +841,21 @@ impl App {
             }
         }
         js::places(&crate::town::map_json());
-        js::radio_list(&radio_files());
+        let mut features = crate::feature::all();
+        debug_assert!(features.iter().enumerate().all(|(i, f)| features[..i].iter().all(|g| g.name() != f.name()) && f.commands().iter().all(|c| !COMMANDS.contains(c))), "two features of one name, or a feature's command the shell's too");
+        for f in &mut features {
+            f.start(&mut Cx { sim: &mut sim, hour: DEFAULT_HOUR });
+        }
         js::key_table(&js::keys_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default() }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default(), features }
+    }
+
+    /// Runs `f` on every feature with what they may reach.
+    fn each_feature(&mut self, mut f: impl FnMut(&mut dyn Feature, &mut Cx)) {
+        let mut cx = Cx { sim: &mut self.sim, hour: self.hour };
+        for feat in &mut self.features {
+            f(feat.as_mut(), &mut cx);
+        }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -1067,6 +1065,7 @@ impl App {
             self.hud();
         }
         self.audio();
+        self.each_feature(|f, cx| f.frame(cx));
     }
 }
 
@@ -1145,18 +1144,19 @@ mod tests {
     #[test]
     fn the_command_list_agrees_with_the_harness_and_its_readme() {
         use std::collections::BTreeSet;
-        let ours: BTreeSet<&str> = COMMANDS.iter().copied().collect();
-        assert_eq!(ours.len(), COMMANDS.len(), "a command is in COMMANDS twice");
+        let all = App::new(Caps::FULL).commands();
+        let ours: BTreeSet<&str> = all.iter().copied().collect();
+        assert_eq!(ours.len(), all.len(), "a command is in COMMANDS, or a feature's, twice");
         let pt = HW_MJS.split("PASS_THROUGH = new Set([").nth(1).expect("PASS_THROUGH in hw.mjs");
         let pt: BTreeSet<&str> = pt[..pt.find("])").unwrap()].split(',').map(|w| w.trim().trim_matches('\'')).filter(|w| !w.is_empty()).collect();
-        assert_eq!(ours, pt, "COMMANDS (core/src/app.rs) and PASS_THROUGH (harness/hw.mjs) differ");
+        assert_eq!(ours, pt, "the commands (COMMANDS in core/src/app.rs and the features') and PASS_THROUGH (harness/hw.mjs) differ");
         let table = docs_sections("## Commands");
         let doc: BTreeSet<&str> = table
             .lines()
             .filter_map(|l| l.strip_prefix("| `"))
             .map(|l| &l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())])
             .collect();
-        assert_eq!(ours, doc, "COMMANDS (core/src/app.rs) and the game commands in harness/docs/*.md differ");
+        assert_eq!(ours, doc, "the commands (COMMANDS in core/src/app.rs and the features') and the game commands in harness/docs/*.md differ");
         let src = include_str!("app.rs");
         for c in COMMANDS {
             let q = format!("\"{c}\"");
@@ -1294,6 +1294,74 @@ mod tests {
         h
     }
 
+    /// Everything the game tells the page and the harness (the snapshot without `fps`, the HUD,
+    /// the panels, the radio, sounds, toasts, saves, the story's page), over a run that wakes
+    /// every feature, as one hash. It pins what the app shell sends while its features move
+    /// onto `feature::Feature` (AGILE.md, epic 9); App::new's calls count as the first frame's.
+    /// Set `TOLD_GOLDEN` to print the hash, and
+    /// `TOLD_DUMP=<file>` to write what was told, a call a line, to compare two versions.
+    #[test]
+    fn what_the_page_is_told_is_as_it_was() {
+        const GOLDEN: u64 = 0x9235f36579e987dd;
+        js::record(true);
+        let mut a = App::new(Caps::FULL);
+        a.fixed_step = true;
+        // (frame, command): a pub door at night for the radio, a job, a fight squared up, the
+        // gang and the constable, a motor, the warehouse, the moves, a scene of the story
+        let script: &[(usize, &str)] = &[
+            (0, "time 21"),
+            (0, "place drovers"),
+            (40, "job start tarmac 2"),
+            (90, "box spar brawler 1"),
+            (100, "box lock"),
+            (160, "gang threat 3"),
+            (165, "gang lookout"),
+            (200, "prej search"),
+            (260, "job cancel"),
+            (262, "mount"),
+            (330, "tp -40 -44 0"),
+            (340, "stealth captive"),
+            (420, "stealth noise run"),
+            (460, "stealth off"),
+            (470, "goto open"),
+            (530, "story start 01-out"),
+            (580, "story skip"),
+        ];
+        let mut lines = vec![];
+        for f in 0..640 {
+            for (_, c) in script.iter().filter(|s| s.0 == f) {
+                a.command(c);
+            }
+            a.keys = match f {
+                262..=320 => js::K_W,
+                470..=500 => js::K_W | js::K_SHIFT,
+                501..=505 => js::K_SPACE,
+                _ => 0,
+            };
+            a.pressed = if f == 510 { js::K_ROLL_L } else { 0 };
+            a.frame(FIXED_DT);
+            // (in which order the page hears of things within a frame does not matter to it)
+            let mut frame: Vec<String> = js::told().into_iter().map(|l| if l.starts_with("snapshot ") { without_fps(&l) } else { l }).collect();
+            frame.sort();
+            lines.extend(frame);
+        }
+        js::record(false);
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for b in lines.iter().flat_map(|l| l.bytes().chain([b'\n'])) {
+            h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+        if let Ok(f) = std::env::var("TOLD_DUMP") {
+            std::fs::write(f, lines.join("\n")).unwrap();
+        }
+        if std::env::var("TOLD_GOLDEN").is_ok() {
+            println!("const GOLDEN: u64 = 0x{h:016x}; ({} calls)", lines.len());
+        }
+        for want in ["radioList ", "radio 0 0.", "job {", "fight {", "story {", "keyTable "] {
+            assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
+        }
+        assert_eq!(h, GOLDEN, "the page and the harness are told something else (TOLD_DUMP writes it out)");
+    }
+
     /// Seeded randomness: 600 frames from the same seed come out the same, traffic, the
     /// police sent after him and the people about included; another seed does not.
     #[test]
@@ -1313,15 +1381,4 @@ mod tests {
         assert_eq!(first, run(7), "the same seed, a different game");
         assert_ne!(first, run(8), "the seed changes nothing");
     }
-}
-
-/// The files the car radio plays, as a JSON list: every cue of `story/music.txt`, in its order.
-pub(crate) fn radio_files() -> String {
-    let files: Vec<String> = crate::story::data::embedded::MUSIC
-        .lines()
-        .filter(|l| !l.trim_start().starts_with('#'))
-        .filter_map(|l| l.split('"').nth(1))
-        .map(|f| format!("\"{}\"", f))
-        .collect();
-    format!("[{}]", files.join(","))
 }

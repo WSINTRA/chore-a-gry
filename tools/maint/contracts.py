@@ -219,10 +219,26 @@ HUBS = ['core/src/sim.rs', 'core/src/app.rs', 'core/src/render.rs', 'core/src/js
 FEATURES = {'gang': r'\bgang', 'prejudice': r'\bprej', 'boxing': r'\bbox(ing)?\b|\bfists?\b|\bbout', 'moves': r'\bmoves?\b|stamina|\broll', 'fx': r'\bfx\b|ignite', 'story': r'\bstory\b', 'jobs': r'\bjobs?\b', 'radio': r'\bradio'}
 
 
-def registration():
+def code_only(h):
+    """A hub's text without comments (and, for Rust, without its tests): what wires a feature in."""
+    t = read(h)
+    if h.endswith('.rs'):
+        from rustlex import test_spans
+        s = strip(t)
+        lines = s.split('\n')
+        for a, b in test_spans(s):
+            for i in range(a - 1, b):
+                lines[i] = ''
+        return '\n'.join(lines)
+    if h.endswith('.js') or h.endswith('.mjs'):
+        return re.sub(r'//[^\n]*', '', t)
+    return t
+
+
+def registration(text=read):
     rows = []
     for f, pat in FEATURES.items():
-        hits = [h for h in HUBS if re.search(pat, read(h), re.I)]
+        hits = [h for h in HUBS if re.search(pat, text(h), re.I)]
         rows.append((f, len(hits), ', '.join(os.path.basename(h) for h in hits)))
     return rows
 
@@ -232,9 +248,15 @@ if __name__ == '__main__':
     md = ['', '### Registration points: shared hub files a gameplay feature has to be wired into', '',
           md_table(rows, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
           f'Mean: {sum(r[1] for r in rows) / len(rows):.1f} hub files per feature.']
+    code = registration(code_only)
+    md += ['', 'Counting code only (no comments; for Rust no tests):', '',
+           md_table(code, ['feature', f'hub files touched (of {len(HUBS)})', 'which']), '',
+           f'Mean, code only: {sum(r[1] for r in code) / len(code):.1f} hub files per feature.']
     open(f'{OUT}/contracts.md', 'a').write('\n'.join(md) + '\n')
     d = json.load(open(f'{OUT}/contracts.json'))
     d['registration'] = rows
     d['registration_mean'] = sum(r[1] for r in rows) / len(rows)
+    d['registration_code'] = code
+    d['registration_code_mean'] = sum(r[1] for r in code) / len(code)
     json.dump(d, open(f'{OUT}/contracts.json', 'w'), indent=1)
     print('\n'.join(md))

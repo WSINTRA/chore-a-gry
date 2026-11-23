@@ -294,8 +294,28 @@ on frame rate.
 
 ## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
 
-- [ ] **9.1** A small JSON writer, plus `trait Feature { commands, command, snapshot, hud }`.
-  Move **radio** onto it as the pilot.
+- [x] **9.1** A small JSON writer, plus `trait Feature { commands, command, snapshot, hud }`.
+  Move **radio** onto it as the pilot. (`core/src/feature.rs`: `Feature { name, commands,
+  command, start, frame }` and `feature::all`, the one list of features, outside `app.rs`;
+  `App` runs a feature's commands, starts the features in `App::new` and gives each its frame.
+  `core/src/radio.rs` is the radio: the station's files at the start, his motor and the pub
+  door every frame, moved out of `App::new` and `App::audio`. `core/src/json.rs` writes JSON
+  strings and lists (the radio's files, the HUD's strings). Safety net first: the native `js`
+  stubs now keep, under a test, every call the game makes to the page, and
+  `app::tests::what_the_page_is_told_is_as_it_was` hashes all of them (the snapshot without
+  `fps`, the HUD, the panels, the radio, sounds, saves, the story's page) over 640 frames that
+  wake every feature; pinned before the move, unchanged after it.)
+  - *Re-measured after the pilot, and the plan adjusted.* The trait kept only what the radio
+    and the shell use; the snapshot and the panels (`hud`) join it with the first feature that
+    has them (9.2), and `Cx` gains the story and the harness's camera when a feature needs them.
+    The registration count for the radio went from 5 to 6: `lib.rs` now names `mod radio`, and
+    `contracts.py` counts any mention, comments and tests included. Counting code only (no
+    comments, no tests) the mean is 6.9 now, and moving all seven features would leave it near
+    6, not 4: `sim.rs` and `render.rs` keep their fields and posing until epic 10 (on hold),
+    `lib.rs` names every module, and `main.js`'s panels, `hw.mjs`'s `PASS_THROUGH` and the
+    README's prose name the features. So the done-criterion becomes: no migrated feature is
+    named in the code of `app.rs` or `js.rs`, `app.rs` under 500 lines, and both registration
+    means reported (`contracts.py` now prints the code-only one too).
 - [ ] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
   moves, story.
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
@@ -398,3 +418,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 8.2 tile golden hashes (graph, places) | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.3 director state machine | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.4a roads::layout tests | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.1 Feature trait, radio as the pilot (registration 8.1; code only 6.9) | 5.2 | 19/32 | 782 | 68% | 0 |
