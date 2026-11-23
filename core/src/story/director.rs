@@ -2207,3 +2207,6 @@ fn face_heading(run: &Run, sim: &Sim, f: &Face, at: (f32, f32), place: f32) -> f
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -271,7 +271,13 @@ on frame rate.
   last bit; the same on this Mac and the Studio. `TILE_GOLDEN=1` prints new tables. The tests are
   files of their own beside the module, to keep them out of the merge path of the big files;
   `tools/maint` now counts any `<module>::tests` file as that module's tests, as it did roads'.)
-- [ ] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
+- [x] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
+  (`story/director/tests.rs`, on the real scene `04-the-old-man`: skipped stage by stage, each
+  skip counted and moving on in the scene's order, to the scene done; a job stage failed (the
+  job dropped and the player walked off) waits, is set up again after two seconds on the same
+  stage without being counted, and when done moves the scene on; `story stop` ends a scene and
+  its job and keeps what was done, `story reset` forgets it all, an unknown scene does not
+  start.)
 - [ ] **8.4a** `roads::layout` tests.
 - [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
   another branch; these tests would pin the old one. Do after that branch is merged.
@@ -381,3 +387,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 7.3 reference mirror and gfx contract tests | 5.0 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.1 tex golden hashes | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.2 tile golden hashes (graph, places) | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.3 director state machine | 5.1 | 19/32 | 782 | 68% | 0 |
