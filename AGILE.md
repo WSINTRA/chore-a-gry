@@ -49,7 +49,11 @@ on frame rate.
     per call, whatever `real_dt` is.
   - Add a unit test: two `App`s with the same seed, stepped for N frames with different `real_dt`
     values, give identical snapshots.
-- [ ] **1.2 Seeded randomness in test mode.**
+- [x] **1.2 Seeded randomness in test mode.** (Found already so: the sim draws everything from
+  one `Sim::rng`, seeded with `app::SEED`, and the effects have their own fixed seed; nothing
+  in the core reads the wall clock but `real_dt`. Added: the `seed <n>` command, which reseeds
+  both, and the test `the_same_seed_gives_the_same_game`, which runs 600 frames twice in one
+  process, where each `HashMap` gets different hash keys.)
   - Every RNG the sim uses (traffic, dispatch, peds, crowd, jobs, gang) comes from one seed that
     the harness sets, e.g. `seed <n>`.
   - Nothing reads wall time inside the sim.
@@ -201,3 +205,4 @@ on frame rate.
 | 2026-11-22 | 9ed1b4d | report | 4.4 | 26/27 | 649 | 69% | 2 |
 | 2026-11-23 | 0c58e5e | baseline after docks | 4.2 | 28/29 | 781 | 70% | 6 |
 | 2026-11-23 | (this) | 1.1 fixed step | 4.2 | 28/29 | 781 | 70% | 6 |
+| 2026-11-23 | (this) | 1.2 seed | 4.1 | 28/29 | 782 | 70% | 6 |

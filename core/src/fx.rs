@@ -271,6 +271,11 @@ impl Effects {
         Effects { tune: Tune::default(), parts: Vec::with_capacity(4096), burning: HashMap::new(), flashes: vec![], scars: vec![], rng: 0x1234_5679, time: 0.0, native, lights, diamonds: None, fires: vec![], glows: vec![] }
     }
 
+    /// Starts the effects' random numbers again from a seed (the harness's `seed` command).
+    pub fn reseed(&mut self, seed: u32) {
+        self.rng = seed.wrapping_mul(0x9e37_79b9) ^ 0x1234_5679 | 1;
+    }
+
     fn r(&mut self) -> f32 {
         self.rng ^= self.rng << 13;
         self.rng ^= self.rng >> 17;

@@ -12,6 +12,9 @@ use std::fmt::Write as _;
 /// `frame` call, whatever the wall clock says.
 pub const FIXED_DT: f32 = 1.0 / 60.0;
 
+/// The seed of every random choice the game makes, until a `seed` command changes it.
+pub const SEED: u32 = 20261;
+
 /// The hour the game opens at: early morning, the sun low over the sea (`tex::sun_dir`).
 pub const DEFAULT_HOUR: f32 = 6.25;
 
@@ -236,6 +239,14 @@ impl App {
                 s.cam.pitch = g(1, s.cam.pitch);
             }
             "speed" => self.time_scale = g(0, 1.0).clamp(0.0, 8.0),
+            // `seed <n>`: every random choice from here on (traffic, dispatch, people, crowds,
+            // fights, the gang, the animals, the effects) comes from this seed. The game opens on
+            // `SEED` whatever happens, so a scenario only needs this to try other draws.
+            "seed" => {
+                let n = g(0, SEED as f32) as u32;
+                s.rng = world::Rng(n | 1);
+                self.render.fx.reseed(n);
+            }
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
             // renderer tuning, for the client to pick up (`gfx <name> <value>`; see webgpu/src/sky.rs)
             // (`fx_<name>` settings are the core's own: fire and smoke, `fx.rs`)
@@ -746,7 +757,7 @@ impl App {
     pub fn new(sky_dome: bool) -> Self {
         let mut scene = Scene::new();
         let render = render::Render::new(&mut scene, sky_dome);
-        let mut sim = Sim::new(20261);
+        let mut sim = Sim::new(SEED);
         let saved = js::load();
         sim.load_progress(&saved);
         sim.extra_load(&saved);
@@ -1017,6 +1028,48 @@ mod tests {
         let ragged = run(&[0.004, 0.05, 0.033, 0.1, 0.011]);
         assert_eq!(steady, ragged);
         assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
+    }
+
+    /// A hash of the snapshot (without `fps`) and of where every vehicle and person is.
+    fn state_hash(a: &App) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut eat = |b: &[u8]| {
+            for x in b {
+                h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+        };
+        eat(without_fps(&a.snapshot_json()).as_bytes());
+        for c in &a.sim.cars {
+            for v in [c.x, c.z, c.h] {
+                eat(&v.to_bits().to_le_bytes());
+            }
+        }
+        for p in &a.sim.humans {
+            for v in [p.x, p.z] {
+                eat(&v.to_bits().to_le_bytes());
+            }
+        }
+        h
+    }
+
+    /// Seeded randomness: 600 frames from the same seed come out the same, traffic, the
+    /// police sent after him and the people about included; another seed does not.
+    #[test]
+    fn the_same_seed_gives_the_same_game() {
+        let run = |seed: u32| {
+            let mut a = App::new(false);
+            a.fixed_step = true;
+            a.command(&format!("seed {seed}"));
+            a.command("heat 2");
+            for k in 0..600 {
+                a.keys = if k < 300 { js::K_W } else { js::K_D | js::K_SHIFT };
+                a.frame(0.02);
+            }
+            state_hash(&a)
+        };
+        let first = run(7);
+        assert_eq!(first, run(7), "the same seed, a different game");
+        assert_ne!(first, run(8), "the seed changes nothing");
     }
 }
 
