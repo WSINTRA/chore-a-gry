@@ -857,6 +857,25 @@ impl Sim {
         self.humans.len() - 1
     }
 
+    /// Stands the player at a point facing a heading, out of any vehicle, with the cells round
+    /// him made at once (the harness's `place`, `street`, `goto`, `job board`).
+    pub(crate) fn stand(&mut self, x: f32, z: f32, h: f32) {
+        if let Some(i) = self.player_car() {
+            self.cars[i].driver = Driver::None;
+            self.cars[i].hb = true;
+        }
+        self.player.car = None;
+        self.player.rag = None;
+        self.player.board = None;
+        self.player.x = x;
+        self.player.z = z;
+        self.player.y = crate::world::ground_y(x, z);
+        self.player.heading = h;
+        self.cam.yaw = h + std::f32::consts::PI;
+        self.world.ensure(x, z, 10_000);
+        self.absorb_fresh_cells();
+    }
+
     pub(crate) fn absorb_fresh_cells(&mut self) {
         let fresh = std::mem::take(&mut self.world.fresh);
         for k in fresh {

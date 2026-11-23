@@ -336,6 +336,12 @@ on frame rate.
     fair won, the estate's standing, a scene on) and the hours a search costs. For that the trait
     gained `after_story`, which runs where that code ran, after the story and before the scene
     is posed; `Cx` now carries the story and the hour (`&mut`).
+  - [x] **9.5** Jobs (`jobs::Work`): `job`, `rep`, `own`, `progress` (their arms moved verbatim
+    into `Sim::jobs_command`), the job fields, the job panel with the story's words in it. The
+    shell's `stand` helper became `Sim::stand`, which `job board` and the shell's `place`,
+    `street` and `goto` share. Left in the shell, as the shell's own: saving (the jobs' dirty
+    flag starts a save of jobs, story and the rest) and `goto board`, which finds the nearest
+    of every kind of thing beside the road.
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -440,3 +446,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.2 fists onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.3 gang onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.4 prejudice onto the registry (code only 6.6) | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.5 jobs onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |

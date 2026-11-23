@@ -167,25 +167,6 @@ struct Pos {
     z: f32,
 }
 
-/// Stands the player at a point facing a heading, out of any vehicle, with the cells round him
-/// made at once (`place`, `street`, `goto`, `job board`).
-fn stand(s: &mut Sim, x: f32, z: f32, h: f32) {
-    if let Some(i) = s.player_car() {
-        s.cars[i].driver = Driver::None;
-        s.cars[i].hb = true;
-    }
-    s.player.car = None;
-    s.player.rag = None;
-    s.player.board = None;
-    s.player.x = x;
-    s.player.z = z;
-    s.player.y = world::ground_y(x, z);
-    s.player.heading = h;
-    s.cam.yaw = h + std::f32::consts::PI;
-    s.world.ensure(x, z, 10_000);
-    s.absorb_fresh_cells();
-}
-
 /// Parks one of every vehicle and a row of characters next to the player, for looking at models.
 fn lineup(sim: &mut Sim) {
     let (x, z) = (sim.player.x, sim.player.z);
@@ -205,7 +186,7 @@ fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
@@ -216,8 +197,6 @@ pub(crate) const COMMANDS: &[&str] = &[
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
     "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_hp", "car_upper", "heat", "cars", "humans", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
-    // Sim::jobs_snapshot
-    "rep", "tier", "jobs_done", "owned", "upgrades", "at_board", "offers", "job_last", "job_last_pay", "job", "job_stage", "job_stages", "job_text", "job_tx", "job_tz", "job_dist", "job_left", "job_timer", "job_cond", "job_items", "job_blocked", "job_lent", "job_in_car", "job_place",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
     // story::Director::snapshot
@@ -300,7 +279,7 @@ impl App {
                 let want = line.split_whitespace().skip(5).collect::<Vec<_>>().join(" ").to_lowercase();
                 let n = crate::roads::net();
                 if let (Some(k), Some((x, z, h))) = (n.place_index(&want), place_stand(&want)) {
-                    stand(s, x, z, h);
+                    s.stand(x, z, h);
                     let pl = &n.layout.places[k];
                     let (f, t) = (a[0].to_radians(), pl.face);
                     let d = [t[0] * f.cos() + t[1] * f.sin(), t[1] * f.cos() - t[0] * f.sin()];
@@ -315,7 +294,7 @@ impl App {
                 let want = line[name.len()..].trim().to_lowercase();
                 let found = if name == "place" { place_stand(&want) } else { street_stand(&want) };
                 if let Some((x, z, h)) = found {
-                    stand(s, x, z, h);
+                    s.stand(x, z, h);
                 }
             }
             "lineup" => lineup(s),
@@ -362,7 +341,7 @@ impl App {
             "goto" if word == "wall" => {
                 let (x, z) = (s.player.x, s.player.z);
                 if let Some((x, z, h)) = s.wall_stand(x, z, g(0, 0.95), g(1, 3.4)) {
-                    stand(s, x, z, h);
+                    s.stand(x, z, h);
                     s.cam.yaw = h;
                 }
             }
@@ -370,13 +349,13 @@ impl App {
             "goto" if word == "open" => {
                 let (x, z, h) = (s.player.x, s.player.z, s.player.heading);
                 if let Some((x, z)) = s.open_stand(x, z, g(0, 8.0)) {
-                    stand(s, x, z, h);
+                    s.stand(x, z, h);
                     s.cam.yaw = h;
                 }
             }
             "goto" if matches!(word, "fingerpost" | "plate" | "stop" | "townsign" | "board") => {
                 if let Some((x, z, h)) = sign_stand(s.player.x, s.player.z, word) {
-                    stand(s, x, z, h);
+                    s.stand(x, z, h);
                 }
             }
             "goto" => {
@@ -478,53 +457,6 @@ impl App {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 s.stealth_command(&args);
             }
-            // jobs and progression (see jobs.rs)
-            "job" => {
-                let arg = it.next().unwrap_or("");
-                match word {
-                    "start" => {
-                        if let Some(kind) = jobs::JobKind::from_key(arg) {
-                            s.job_start(kind, g(0, 1.0) as u32, None);
-                        }
-                    }
-                    "goto" => s.job_goto(),
-                    "approach" => s.job_approach(g(0, 130.0)),
-                    "cancel" => s.job_cancel(),
-                    // `job board`: the nearest board; `job board camp`: the wagon's; `job board
-                    // <name>`: the board of the named place (any part of its name)
-                    "board" => {
-                        let rest = line.splitn(3, ' ').nth(2).unwrap_or("").trim().to_lowercase();
-                        let named = (!rest.is_empty() && rest != "camp").then(|| jobs::boards().iter().find(|b| !b.camp && b.name.to_lowercase().contains(&rest))).flatten();
-                        let (x, z, f) = match named {
-                            Some(b) => (b.stand().0, b.stand().1, b.face),
-                            None if arg == "camp" => (jobs::CAMP_BOARD.0, jobs::CAMP_BOARD.1 - 1.5, (0.0, 1.0)),
-                            None => {
-                                let (x, z) = s.nearest_board();
-                                let b = jobs::boards().iter().find(|b| (b.stand().0 - x).abs() < 0.01 && (b.stand().1 - z).abs() < 0.01);
-                                (x, z, b.map_or((0.0, 1.0), |b| b.face))
-                            }
-                        };
-                        if let Some(i) = s.player_car() {
-                            s.cars[i].driver = Driver::None;
-                            s.cars[i].hb = true;
-                        }
-                        stand(s, x, z, f.0.atan2(f.1));
-                    }
-                    "timer" => {
-                        if let Some(j) = s.jobs.active.as_mut() {
-                            j.timer = Some(g(0, 5.0));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            "rep" => s.jobs.rep = g(0, 0.0) as i32,
-            "own" => s.grant(word),
-            "progress" => match word {
-                "reset" => s.reset_progress(),
-                "save" => s.jobs.dirty = true,
-                _ => {}
-            },
             // `cartp <x> <z> [heading]`; `cartp lane <x> <z> <heading>`: onto the middle of the
             // lane nearest the point that goes the way of the heading
             "cartp" if a.len() >= 2 => {
@@ -668,30 +600,25 @@ impl App {
             self.scene.len(),
             place_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
-            s.jobs_snapshot(),
             s.animals_snapshot(),
-            // GANG HOOK, PREJUDICE HOOK: their snapshot fields ride on the story's; then the
-            // features'
-            format!("{}{}{}", self.story.snapshot(), self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(), s.stealth_snapshot()),
+            self.story.snapshot(),
+            // the features' fields
+            format!("{}{}", self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(), s.stealth_snapshot()),
             s.moves_snapshot(),
         );
         o
     }
 
-    /// What the page is told every 20th of a second: the HUD, the job panel, the fight panel.
+    /// What the page is told every 20th of a second: the HUD and the features' panels (the job
+    /// panel `hw.job`, the fight panel `hw.fight` in executor-wasm/main.js).
     fn hud(&mut self) {
         js::hud(&self.hud_json());
-        let s = &self.sim;
-        // STORY HOOK: the Romanes words the player knows take the place of the English ones
-        js::job(&self.story.swap_hud(&s.jobs_json()));
-        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the fight panel, Mallone's threat and ground,
-        // the search, the Gazette (`hw.fight` in executor-wasm/main.js)
         let mut page = Page::default();
         self.each_feature(|f, cx| f.hud(cx, &mut page));
-        let s = &mut self.sim;
         let fight = page.panel("fight");
-        fight.raw("stealth", &s.stealth_json());
+        fight.raw("stealth", &self.sim.stealth_json());
         js::fight(&fight.done());
+        js::job(&page.panel("job").done());
     }
 
     /// The HUD for the page (`hw.hud` in executor-wasm/main.js) as a JSON object with named
