@@ -58,7 +58,15 @@ on frame rate.
     the harness sets, e.g. `seed <n>`.
   - Nothing reads wall time inside the sim.
   - Test: the snapshot hash after 600 frames is stable across runs.
-- [ ] **1.3 The page and harness use sim time.**
+- [x] **1.3 The page and harness use sim time.** (Done with a game clock rather than `t`:
+  `t` is the simulation's time, which `speed 0` stops and `speed 0.2` slows, so a `wait` under
+  `speed 0` would never end. The snapshot now carries `clock` (`App::clock`: seconds of frames
+  run, not slowed by `speed`), the page gets it every frame (`hw.clock`) and the harness's timed
+  steps all count it (`hwTest.after`), not just `wait` and `until`: `hold`, `fire`, `tap`,
+  `mouse`, `burst` and the pause after a command too. Under `?auto=test` the game also only
+  starts stepping once it is ready (`hw.active`), so that runs start alike. Known residue: the
+  Fyrox client runs a burst of catch-up updates after its long first frame, so a WebGL run
+  starts a few seconds of clock in; the clock counts them, so it does not matter to timing.)
   - `?auto=test` turns fixed step on in both clients.
   - The snapshot carries the sim time `t`. `wait` and `until` in `hw.mjs` count sim seconds;
     `fps` alone stays wall-clock.
@@ -206,3 +214,4 @@ on frame rate.
 | 2026-11-23 | 0c58e5e | baseline after docks | 4.2 | 28/29 | 781 | 70% | 6 |
 | 2026-11-23 | (this) | 1.1 fixed step | 4.2 | 28/29 | 781 | 70% | 6 |
 | 2026-11-23 | (this) | 1.2 seed | 4.1 | 28/29 | 782 | 70% | 6 |
+| 2026-11-23 | (this) | 1.3 game clock | 4.1 | 28/29 | 782 | 70% | 6 |

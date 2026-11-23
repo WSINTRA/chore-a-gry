@@ -85,6 +85,12 @@ mod imp {
         /// a pub (0..1).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn radio(motor: f32, near: f32);
+        /// Fixed-step mode (`?auto=test`): every frame is 1/60 s of game time (`App::fixed_step`).
+        #[wasm_bindgen(js_namespace = hw, js_name = fixedStep)]
+        pub fn fixed_step() -> bool;
+        /// Every frame: the game clock (`App::clock`), which the harness's `wait` and `until` count.
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn clock(t: f64);
     }
 }
 
@@ -139,6 +145,10 @@ mod imp {
     pub fn fight(_s: &str) {}
     pub fn radio_list(_json: &str) {}
     pub fn radio(_motor: f32, _near: f32) {}
+    pub fn fixed_step() -> bool {
+        false
+    }
+    pub fn clock(_t: f64) {}
 }
 
 pub use imp::*;

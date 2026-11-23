@@ -123,11 +123,16 @@ async function runScenario(browser, base, name, steps, size, client) {
   await page.goto(`${base}/?auto=test&client=${client}${quality ? '&quality=' + quality : ''}`)
   await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 120000 })
   report.loadSeconds = (Date.now() - t0) / 1000
-  await page.waitForTimeout(600)
 
   const snap = () => page.evaluate(() => window.hwTest.snapshot())
-  const freshSnap = async () => { await page.waitForTimeout(300); return snap() }
   const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
+  // timed steps count the game's clock (`App::clock`: 1/60 s a frame under ?auto=test, not
+  // slowed by `speed`), so that a run does not depend on the frame rate; a game that has
+  // stopped running fails the step after a while of real time
+  const wait = async (secs) => { if (!(await call('after', secs))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
+  // a snapshot taken after this call (the game sends one every 0.25 s of its clock)
+  const freshSnap = async () => { await wait(0.3); return snap() }
+  await wait(0.6)
   let n = 0
   const shot = async (label, clip) => {
     const file = `${String(++n).padStart(2, '0')}-${label}.png`
@@ -141,23 +146,23 @@ async function runScenario(browser, base, name, steps, size, client) {
     const a = st.args
     try {
       switch (st.op) {
-        case 'wait': await page.waitForTimeout(Number(a[0]) * 1000); break
+        case 'wait': await wait(Number(a[0])); break
         case 'key': await call(a[1] === 'up' ? 'up' : 'down', a[0]); break
         case 'hold': {
           const keys = a[0].split('+')
           for (const k of keys) await call('down', k)
-          await page.waitForTimeout(Number(a[1] ?? 1) * 1000)
+          await wait(Number(a[1] ?? 1))
           for (const k of keys) await call('up', k)
           break
         }
-        case 'tap': await call('tap', a[0]); await page.waitForTimeout(120); break
-        case 'fire': await call('down', 'fire'); await page.waitForTimeout(Number(a[0] ?? 0.15) * 1000); await call('up', 'fire'); break
-        case 'click': await call('down', 'fire'); await page.waitForTimeout(120); await call('up', 'fire'); break
+        case 'tap': await call('tap', a[0]); await wait(0.12); break
+        case 'fire': await call('down', 'fire'); await wait(Number(a[0] ?? 0.15)); await call('up', 'fire'); break
+        case 'click': await call('down', 'fire'); await wait(0.12); await call('up', 'fire'); break
         case 'mouse': {
           // spread the movement over time like a hand would
           const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]
           const k = Math.max(1, Math.round(secs * 30))
-          for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await page.waitForTimeout(1000 / 30) }
+          for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) }
           break
         }
         case 'wheel': await call('wheel', Number(a[0] ?? 1)); break
@@ -166,10 +171,10 @@ async function runScenario(browser, base, name, steps, size, client) {
           // same browser context, so localStorage (saved progress) survives
           await page.reload()
           await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 120000 })
-          await page.waitForTimeout(600)
+          await wait(0.6)
           break
         }
-        case 'cmd': await call('cmd', a.join(' ')); await page.waitForTimeout(80); break
+        case 'cmd': await call('cmd', a.join(' ')); await wait(0.08); break
         case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break
         case 'map': await call('map', a[0] ?? 'small'); await page.waitForTimeout(250); break
         case 'hud': await page.evaluate((on) => { for (const id of ['hud']) document.getElementById(id).style.visibility = on ? 'visible' : 'hidden' }, a[0] !== 'off'); break
@@ -177,7 +182,7 @@ async function runScenario(browser, base, name, steps, size, client) {
         case 'burst': {
           const [label, count, gap] = [a[0] || 'burst', Number(a[1] ?? 6), Number(a[2] ?? 0.15)]
           const clip = a.length >= 7 ? { x: +a[3], y: +a[4], width: +a[5], height: +a[6] } : undefined
-          for (let i = 0; i < count; i++) { await shot(`${label}${i + 1}`, clip); await page.waitForTimeout(gap * 1000) }
+          for (let i = 0; i < count; i++) { await shot(`${label}${i + 1}`, clip); await wait(gap) }
           break
         }
         case 'state': { const s = await freshSnap(); report.states.push({ label: a.join(' ') || `state${report.states.length + 1}`, state: s }); console.log('  state', JSON.stringify(s)); break }
@@ -190,16 +195,21 @@ async function runScenario(browser, base, name, steps, size, client) {
           break
         }
         case 'until': {
-          const limit = Date.now() + Number(a[3] ?? 15) * 1000
+          // the timeout is in seconds of the game clock (default 15)
+          const limit = (await call('clock')) + Number(a[3] ?? 15)
           let ok = false, s
-          while (Date.now() < limit && !ok) { s = await snap(); ok = compare(s[a[0]], a[1], a[2]); if (!ok) await page.waitForTimeout(150) }
+          for (;;) {
+            s = await snap(); ok = compare(s[a[0]], a[1], a[2])
+            if (ok || (await call('clock')) >= limit) break
+            await wait(0.15)
+          }
           report.checks.push({ check: st.raw, ok, actual: s && s[a[0]] })
           console.log(`  ${ok ? 'PASS' : 'FAIL'} ${st.raw}  (actual ${JSON.stringify(s && s[a[0]])})`)
           if (!ok) report.failed = true
           break
         }
         default:
-          if (PASS_THROUGH.has(st.op)) { await call('cmd', st.raw); await page.waitForTimeout(80) }
+          if (PASS_THROUGH.has(st.op)) { await call('cmd', st.raw); await wait(0.08) }
           else throw new Error(`unknown step "${st.op}"`)
       }
     } catch (e) {

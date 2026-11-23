@@ -62,6 +62,11 @@ pub struct App {
     /// of game time, whatever `real_dt` is, so that a run does not depend on the frame rate.
     /// Only `fps` still follows the wall clock. Off in normal play.
     pub fixed_step: bool,
+    /// The game clock: seconds of frames the game has run while it was active, not slowed or
+    /// stopped by `speed`. The harness's `wait`, `until` and the other timed steps count it
+    /// (snapshot field `clock`), so that with `fixed_step` a scenario does not depend on the
+    /// frame rate.
+    pub clock: f64,
     /// STORY HOOK: the story director (core/src/story/).
     pub story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
@@ -599,8 +604,9 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}{}}}",
             s.time,
+            self.clock,
             self.fps,
             p.x,
             p.y,
@@ -784,7 +790,7 @@ impl App {
         }
         js::places(&crate::town::map_json());
         js::radio_list(&radio_files());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: false, story, puppets: Default::default() }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default() }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -801,6 +807,10 @@ impl App {
         // fixed-step mode: one frame is one step of game time, however long it really took
         let real_dt = if self.fixed_step { FIXED_DT } else { real_dt };
         let dt = real_dt * self.time_scale;
+        if js::active() {
+            self.clock += real_dt as f64;
+        }
+        js::clock(self.clock);
         self.frames += 1;
         self.snap_t += real_dt;
         self.wall_t += wall_dt;

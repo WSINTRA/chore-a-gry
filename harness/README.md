@@ -124,9 +124,19 @@ windows in the `chore-a-gry` tmux session on that machine.
 One step per line (or separated by `;` with `do`). `#` starts a comment; the first line of a
 scenario file is its description.
 
+**Game time.** The harness opens the page with `?auto=test`, which puts the game in fixed-step
+mode (`App::fixed_step`): every frame is exactly 1/60 s of game time however long it really
+took, the game starts when it is ready (not while it loads), and every run opens on the same
+random seed (`seed`). Every timed step counts the game's clock, not the wall clock: `wait`,
+`hold`, `fire`, `tap`, `click`, `mouse`, `burst`'s gap, the pause after a game command and the
+timeout of `until`. The clock is the snapshot's `clock` field (`App::clock`): seconds of frames
+run, which `speed` does not slow, so under `speed 0.2` allow five times as long as before. On a
+slow frame rate a run takes longer in real time and does the same. Only `fps` (and the page's
+own `radio` and `map` steps) follow the wall clock. Playing by hand stays on real time.
+
 | Step | Meaning |
 | --- | --- |
-| `wait <s>` | wait in real seconds |
+| `wait <s>` | wait `s` seconds of the game clock (see "Game time" below) |
 | `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`); for the fists `alt` (the right mouse button: the rear hand), `q` (square up / stand down), `c` or, squared up, `z` / a double tap of A or D (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away); for stealth `t` (throw a bolt where the camera looks) and `c`, which crouches (C again, Shift or Space stands him up) whenever his hands are down. The fight's keys belong to the fight only while his hands are up (squared up, a punch just thrown, or somebody coming for him): then Space is the guard (no jump), Q squares up, C slips and V shoves; otherwise Shift, Space, Q, C and V are free for moving about. The mouse buttons punch whenever no gun is drawn |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
@@ -212,8 +222,10 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 
 ## Snapshot fields
 
-`t fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
-humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`nodes` =
+`t clock fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
+humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`t` =
+the simulation's time, slowed by `speed`; `clock` = the game clock the timed steps count; `fps`
+= frames per real second; `nodes` =
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
 landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
 

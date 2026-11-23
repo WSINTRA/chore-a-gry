@@ -3,7 +3,11 @@
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
-const AUTO = params.get('auto') // test hook: drive | walk | rampage
+const AUTO = params.get('auto') // test hook: drive | walk | rampage | test (the harness)
+// the harness (?auto=test): the game steps 1/60 s a frame and its clock is what `wait` counts;
+// it starts once the game is ready
+const TEST = AUTO === 'test'
+let gameClock = 0
 
 // ---------------------------------------------------------------- audio
 class Sfx {
@@ -546,6 +550,14 @@ window.hwTest = {
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
   snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state() } : null },
+  // the game clock (`App::clock`: seconds of frames run, not slowed by `speed`)
+  clock() { return gameClock },
+  // resolves once the game clock has gone on `secs` (true), or after `cap` real seconds if the
+  // game has stopped running (false)
+  after(secs, cap) {
+    const end = gameClock + Number(secs), until = performance.now() + 1000 * (cap ?? Math.max(30, 20 * secs))
+    return new Promise((res) => { const f = () => gameClock >= end - 1e-9 ? res(true) : performance.now() > until ? res(false) : setTimeout(f, 2); f() })
+  },
   // the car radio: `tone [secs]` (stand-in tracks for a machine without the music), `next`, `off`, `on`,
   // `key KeyR|KeyN` (the real key), `duck 1|0` (as a line of dialogue would)
   radio(what, arg) {
@@ -566,7 +578,10 @@ window.hw = {
   mdx: () => { const v = input.mdx + autoMouse() + test.mdx; input.mdx = 0; test.mdx = 0; return v },
   mdy: () => { const v = input.mdy + test.mdy; input.mdy = 0; test.mdy = 0; return v },
   wheel: () => { const v = input.wheel + test.wheel; input.wheel = 0; test.wheel = 0; return v },
-  active: () => input.locked || !!AUTO,
+  // (under the harness the game starts once it is ready, so that every run starts alike)
+  active: () => input.locked || (TEST ? !!window.__hwReady : !!AUTO),
+  fixedStep: () => TEST,
+  clock: (t) => { gameClock = t },
   ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
   hud: (s) => {
     const f = s.split('|')
