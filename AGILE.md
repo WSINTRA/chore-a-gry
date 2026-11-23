@@ -356,8 +356,13 @@ on frame rate.
     it). The shell still runs the director, gives it the input, takes its camera, puts its
     words in the HUD and toasts, and saves it: the story is the director the shell plays, not
     a feature beside it. `act` (the harness's puppets, `gesture.rs`) stays in the shell.
-- [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
-  functions.
+- [x] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
+  functions. (`js::panel` replaces `job`, `fight`, `story`, `radio` and `radioList`; the shell
+  sends every panel the features wrote (`Page::send`), the radio and the story send theirs
+  themselves; main.js has one `hw.panel` and a table, `PANELS`, of what draws each. The radio's
+  two numbers now travel as JSON, written as f64 so that the page gets the very number it got
+  before. Checked by dumping everything the game tells the page over the golden run before and
+  after, writing the old calls the new way: all 641 frames the same; then the golden re-pinned.)
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
@@ -464,3 +469,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.6 stealth onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.7 moves onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.8 story onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.9 hw.panel (code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |

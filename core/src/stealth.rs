@@ -1330,7 +1330,7 @@ fn push_out(x: &mut f32, z: &mut f32, rect: docks::Rect, r: f32) {
 }
 
 /// The warehouse in the app shell (`feature::Feature`): the `stealth` commands, its snapshot
-/// fields, the guards' marks and the light on him in the fight panel (`hw.fight`).
+/// fields, the guards' marks and the light on him in the fight panel (its `fight` panel, `hw.panel`).
 pub(crate) struct Warehouse;
 
 /// The snapshot fields of `Sim::stealth_snapshot`, the guards' for the first four

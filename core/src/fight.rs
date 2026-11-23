@@ -1510,7 +1510,7 @@ impl Sim {
         Some((name, f.stamina, f.guard, f.daze, (h.x - self.player.x).hypot(h.z - self.player.z), h.rag.is_some(), f.style.spec().name))
     }
 
-    /// What the page shows of the fight (`hw.fight`): the player's wind, guard and head, the
+    /// What the page shows of the fight (its `fight` panel, `hw.panel`): the player's wind, guard and head, the
     /// man in front of him, the fair fight's stage and count, and the controls while his hands
     /// are up. A JSON fragment (no braces).
     pub fn fight_json(&mut self) -> String {
@@ -1759,7 +1759,7 @@ pub fn v3z() -> V3 {
 }
 
 /// The fists in the app shell (`feature::Feature`): the `box` commands, the `box_*` snapshot
-/// fields, the fight panel (`hw.fight`).
+/// fields, the fight panel (its `fight` panel, `hw.panel`).
 pub(crate) struct Fists;
 
 /// The snapshot fields of `Sim::boxing_snapshot` (harness/docs/fight.md).

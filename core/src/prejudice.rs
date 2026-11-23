@@ -439,7 +439,7 @@ impl Sim {
         true
     }
 
-    /// What the page shows (`hw.fight`): the search and how far through it is, the heat bias.
+    /// What the page shows (its `fight` panel, `hw.panel`): the search and how far through it is, the heat bias.
     pub fn prej_json(&self) -> String {
         let mut o = String::new();
         if let Some(s) = self.prej.search.as_ref() {
@@ -543,7 +543,7 @@ impl Sim {
 }
 
 /// Prejudice in the app shell (`feature::Feature`): the `prej` commands, its snapshot fields,
-/// the search and the Gazette in the fight panel (`hw.fight`), and what the story tells it.
+/// the search and the Gazette in the fight panel (its `fight` panel, `hw.panel`), and what the story tells it.
 pub(crate) struct Prej;
 
 /// The snapshot fields of `Sim::prej_snapshot` (harness/docs/prejudice.md).

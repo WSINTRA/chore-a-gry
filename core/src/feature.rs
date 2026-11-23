@@ -54,7 +54,7 @@ pub(crate) trait Feature {
     fn frame(&mut self, _cx: &mut Cx) {}
 }
 
-/// The page's panels being written, by name (`hw.fight`, `hw.job` ...); several features may
+/// The page's panels being written, by name (`fight`, `job` ...: `hw.panel`); several features may
 /// write fields into one.
 #[derive(Default)]
 pub(crate) struct Page {
@@ -72,6 +72,13 @@ impl Page {
             }
         };
         &mut self.panels[k].1
+    }
+
+    /// Hands every panel written to the page (`hw.panel`).
+    pub(crate) fn send(&self) {
+        for (name, o) in &self.panels {
+            crate::js::panel(name, &o.done());
+        }
     }
 }
 

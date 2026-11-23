@@ -311,7 +311,7 @@ story_text story_flags story_known story_words story_done story_control story_er
   words, the save, the take's loudness), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
   (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
-  `executor-wasm/main.js` (`hw.story`, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
+  `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
   `game/src/lib.rs` and `webgpu/src/lib.rs` (the field of view).
 - `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build
   machine.

@@ -65,7 +65,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
 
 /// The story in the app shell (`feature::Feature`): the `story` commands, the `story_*`
 /// snapshot fields, what the director asks of the page (takes, music, sounds) and of the hour,
-/// and its page (`hw.story`: letterbox, subtitles, choices, the wordbook). The shell still runs
+/// and its page (the `story` panel, `hw.panel`: letterbox, subtitles, choices, the wordbook). The shell still runs
 /// the director each frame, gives it the input and takes its camera.
 pub(crate) struct Scenes;
 
@@ -110,7 +110,7 @@ impl crate::feature::Feature for Scenes {
     /// Its page, when something on it has changed.
     fn frame(&mut self, cx: &mut crate::feature::Cx) {
         if let Some(u) = cx.story.ui(cx.sim) {
-            crate::js::story(&u);
+            crate::js::panel("story", &u);
         }
     }
 }

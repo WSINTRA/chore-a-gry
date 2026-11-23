@@ -13,7 +13,7 @@ impl Feature for Radio {
     }
 
     fn start(&mut self, _cx: &mut Cx) {
-        js::radio_list(&files());
+        js::panel("radioList", &files());
     }
 
     fn frame(&mut self, cx: &mut Cx) {
@@ -28,7 +28,8 @@ impl Feature for Radio {
         } else {
             0.0
         };
-        js::radio(motor.is_some() as u8 as f32, near * near);
+        // (as f64: the number the page used to get, the f32 itself, written out in full)
+        js::panel("radio", &format!("{{\"motor\":{},\"near\":{}}}", motor.is_some() as u8 as f64, (near * near) as f64));
     }
 }
 

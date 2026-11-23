@@ -2433,7 +2433,7 @@ impl Sim {
 }
 
 /// Jobs and progression in the app shell (`feature::Feature`): the `job`, `rep`, `own` and
-/// `progress` commands, the job fields of the snapshot, the job panel (`hw.job`).
+/// `progress` commands, the job fields of the snapshot, the job panel (`hw.panel`).
 pub(crate) struct Work;
 
 /// The snapshot fields of `Sim::jobs_snapshot` (harness/docs/jobs.md).

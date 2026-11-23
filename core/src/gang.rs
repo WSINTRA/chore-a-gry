@@ -675,7 +675,7 @@ impl Sim {
 
     // ------------------------------------------------------------------ the page, saves, the harness
 
-    /// What the page shows of Mallone (`hw.fight`): the threat, whose ground this is, whether a
+    /// What the page shows of Mallone (its `fight` panel, `hw.panel`): the threat, whose ground this is, whether a
     /// lookout is on the phone, and (when it has changed) the turfs and fronts the player knows
     /// for the map. A JSON fragment (no braces).
     pub fn gang_json(&mut self) -> String {
@@ -826,7 +826,7 @@ pub fn mark_gang(f: &mut Fighter) {
 }
 
 /// Mallone's organisation in the app shell (`feature::Feature`): the `gang` commands, the
-/// `gang_*` snapshot fields, his threat, ground and fronts in the fight panel (`hw.fight`).
+/// `gang_*` snapshot fields, his threat, ground and fronts in the fight panel (its `fight` panel, `hw.panel`).
 pub(crate) struct Mallone;
 
 /// The snapshot fields of `Sim::gang_snapshot` (harness/docs/gang.md).

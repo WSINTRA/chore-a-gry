@@ -575,14 +575,13 @@ impl App {
         o
     }
 
-    /// What the page is told every 20th of a second: the HUD and the features' panels (the job
-    /// panel `hw.job`, the fight panel `hw.fight` in executor-wasm/main.js).
+    /// What the page is told every 20th of a second: the HUD and the features' panels
+    /// (`hw.panel` in executor-wasm/main.js).
     fn hud(&mut self) {
         js::hud(&self.hud_json());
         let mut page = Page::default();
         self.each_feature(|f, cx| f.hud(cx, &mut page));
-        js::fight(&page.panel("fight").done());
-        js::job(&page.panel("job").done());
+        page.send();
     }
 
     /// The HUD for the page (`hw.hud` in executor-wasm/main.js) as a JSON object with named
@@ -1180,7 +1179,7 @@ mod tests {
     /// `TOLD_DUMP=<file>` to write what was told, a call a line, to compare two versions.
     #[test]
     fn what_the_page_is_told_is_as_it_was() {
-        const GOLDEN: u64 = 0x1fefd4169a147bd3;
+        const GOLDEN: u64 = 0x56cc83b55017c22f;
         js::record(true);
         let mut a = App::new(Caps::FULL);
         a.fixed_step = true;
@@ -1235,7 +1234,7 @@ mod tests {
         if std::env::var("TOLD_GOLDEN").is_ok() {
             println!("const GOLDEN: u64 = 0x{h:016x}; ({} calls)", lines.len());
         }
-        for want in ["radioList ", "radio 0 0.", "job {", "fight {", "story {", "keyTable "] {
+        for want in ["panel radioList ", "panel radio {\"motor\":0,\"near\":0.", "panel job {", "panel fight {", "panel story {", "keyTable "] {
             assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
         }
         assert_eq!(h, GOLDEN, "the page and the harness are told something else (TOLD_DUMP writes it out)");
