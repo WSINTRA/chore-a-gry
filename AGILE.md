@@ -84,7 +84,8 @@ on frame rate.
   - An unknown command in `App::command` logs `console.error`, which fails the harness run.
   - Fix the current mismatches that `contracts.py` lists (for example `cash` and `weapon` are
     undocumented).
-- [ ] **2.2 One command list.**
+- [x] **2.2 One command list.** (`app::COMMANDS`; test
+  `the_command_list_agrees_with_the_harness_and_its_readme` also checks each has an arm.)
   - Add a `pub const COMMANDS: &[&str]` in the core, next to the dispatcher.
   - A core test `include_str!`s `harness/hw.mjs` and `harness/README.md` and asserts that
     `PASS_THROUGH`, `COMMANDS` and the README rows are the same set.
@@ -217,3 +218,4 @@ on frame rate.
 | 2026-11-23 | (this) | 1.2 seed | 4.1 | 28/29 | 782 | 70% | 6 |
 | 2026-11-23 | (this) | 1.3 game clock | 4.1 | 28/29 | 782 | 70% | 6 |
 | 2026-11-23 | (this) | 2.1 unknown commands | 4.2 | 28/29 | 782 | 70% | 4 |
+| 2026-11-23 | (this) | 2.2 command list | 4.2 | 28/29 | 782 | 70% | 4 |

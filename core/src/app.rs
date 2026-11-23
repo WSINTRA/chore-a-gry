@@ -211,8 +211,16 @@ fn lineup(sim: &mut Sim) {
     }
 }
 
+/// Every harness command `App::command` knows, by its first word. The harness passes these
+/// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/README.md documents each;
+/// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
+pub const COMMANDS: &[&str] = &[
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "box", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+];
+
 impl App {
-    /// Runs one harness command. An unknown one logs an error, which fails a harness run.
+    /// Runs one harness command (`COMMANDS`). An unknown one logs an error, which fails a
+    /// harness run.
     pub fn command(&mut self, line: &str) {
         let mut it = line.split_whitespace();
         let Some(name) = it.next() else { return };
@@ -585,7 +593,8 @@ impl App {
             }
             // a name the game does not know, or one of the above without the numbers it needs:
             // the harness fails the run (it fails any run that logs an error)
-            _ => js::error(&format!("unknown harness command, or missing arguments: \"{line}\"")),
+            _ if COMMANDS.contains(&name) => js::error(&format!("harness command without the arguments it needs: \"{line}\"")),
+            _ => js::error(&format!("unknown harness command: \"{line}\"")),
         }
     }
 
@@ -1040,6 +1049,39 @@ mod tests {
         let ragged = run(&[0.004, 0.05, 0.033, 0.1, 0.011]);
         assert_eq!(steady, ragged);
         assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
+    }
+
+    const HW_MJS: &str = include_str!("../../harness/hw.mjs");
+    const README: &str = include_str!("../../harness/README.md");
+
+    /// The section of harness/README.md under a line that starts with `head`, to the next `## `.
+    fn readme_section(head: &str) -> &'static str {
+        let a = README.find(&format!("\n{head}")).unwrap_or_else(|| panic!("no \"{head}\" in harness/README.md"));
+        let s = &README[a + 1..];
+        &s[..s.find("\n## ").unwrap_or(s.len())]
+    }
+
+    /// The command list, hw.mjs's `PASS_THROUGH` and the README's table of game commands name
+    /// the same commands, and every one of them has an arm in `App::command`.
+    #[test]
+    fn the_command_list_agrees_with_the_harness_and_its_readme() {
+        use std::collections::BTreeSet;
+        let ours: BTreeSet<&str> = COMMANDS.iter().copied().collect();
+        assert_eq!(ours.len(), COMMANDS.len(), "a command is in COMMANDS twice");
+        let pt = HW_MJS.split("PASS_THROUGH = new Set([").nth(1).expect("PASS_THROUGH in hw.mjs");
+        let pt: BTreeSet<&str> = pt[..pt.find("])").unwrap()].split(',').map(|w| w.trim().trim_matches('\'')).filter(|w| !w.is_empty()).collect();
+        assert_eq!(ours, pt, "COMMANDS (core/src/app.rs) and PASS_THROUGH (harness/hw.mjs) differ");
+        let doc: BTreeSet<&str> = readme_section("Game commands")
+            .lines()
+            .filter_map(|l| l.strip_prefix("| `"))
+            .map(|l| &l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())])
+            .collect();
+        assert_eq!(ours, doc, "COMMANDS (core/src/app.rs) and the game commands in harness/README.md differ");
+        let src = include_str!("app.rs");
+        for c in COMMANDS {
+            let q = format!("\"{c}\"");
+            assert!([" =>", " if ", " |"].iter().any(|t| src.contains(&format!("{q}{t}"))) || src.contains(&format!("| {q}")), "no arm for `{c}` in App::command");
+        }
     }
 
     /// A hash of the snapshot (without `fps`) and of where every vehicle and person is.
