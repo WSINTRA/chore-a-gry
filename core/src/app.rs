@@ -8,6 +8,10 @@ use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
 use std::fmt::Write as _;
 
+/// The length of one frame in fixed-step mode (`App::fixed_step`): 1/60 s of game time per
+/// `frame` call, whatever the wall clock says.
+pub const FIXED_DT: f32 = 1.0 / 60.0;
+
 /// The hour the game opens at: early morning, the sun low over the sea (`tex::sun_dir`).
 pub const DEFAULT_HOUR: f32 = 6.25;
 
@@ -47,8 +51,14 @@ pub struct App {
     /// or Fixed(position, target).
     photo: Photo,
     snap_t: f32,
+    /// wall-clock seconds since the last snapshot, for `fps`
+    wall_t: f32,
     frames: u32,
     pub fps: f32,
+    /// Fixed-step mode (the harness's `?auto=test`): every `frame` advances exactly `FIXED_DT`
+    /// of game time, whatever `real_dt` is, so that a run does not depend on the frame rate.
+    /// Only `fps` still follows the wall clock. Off in normal play.
+    pub fixed_step: bool,
     /// STORY HOOK: the story director (core/src/story/).
     pub story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
@@ -567,6 +577,11 @@ impl App {
     }
 
     fn snapshot(&self) {
+        js::snapshot(&self.snapshot_json());
+    }
+
+    /// The snapshot the harness asserts on, as JSON (harness/README.md, "Snapshot fields").
+    pub fn snapshot_json(&self) -> String {
         let s = &self.sim;
         let p = &s.player;
         let car = s.player_car().map(|i| &s.cars[i]);
@@ -616,7 +631,7 @@ impl App {
             format!("{}{}{}{}{}", self.story.snapshot(), s.boxing_snapshot(), s.gang_snapshot(), s.prej_snapshot(), s.stealth_snapshot()),
             s.moves_snapshot(),
         );
-        js::snapshot(&o);
+        o
     }
 
     fn hud(&mut self) {
@@ -758,7 +773,7 @@ impl App {
         }
         js::places(&crate::town::map_json());
         js::radio_list(&radio_files());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, frames: 0, fps: 0.0, story, puppets: Default::default() }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: false, story, puppets: Default::default() }
     }
 
     /// One displayed frame: harness commands, input, the simulation (sub-stepped), camera
@@ -771,14 +786,18 @@ impl App {
             }
             self.command(&c);
         }
-        let real_dt = real_dt;
+        let wall_dt = real_dt;
+        // fixed-step mode: one frame is one step of game time, however long it really took
+        let real_dt = if self.fixed_step { FIXED_DT } else { real_dt };
         let dt = real_dt * self.time_scale;
         self.frames += 1;
         self.snap_t += real_dt;
+        self.wall_t += wall_dt;
         if self.snap_t >= 0.25 {
-            self.fps = self.frames as f32 / self.snap_t;
+            self.fps = self.frames as f32 / self.wall_t.max(1e-6);
             self.frames = 0;
             self.snap_t = 0.0;
+            self.wall_t = 0.0;
             self.snapshot();
         }
         let keys = self.keys | js::keys();
@@ -972,6 +991,32 @@ mod tests {
         // up at noon, down at midnight, setting in the evening
         assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
         assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
+    }
+
+    /// The snapshot without `fps`, the one field that follows the wall clock.
+    fn without_fps(s: &str) -> String {
+        let a = s.find("\"fps\":").expect("fps in the snapshot");
+        let b = a + s[a..].find(',').unwrap();
+        format!("{}{}", &s[..a], &s[b + 1..])
+    }
+
+    /// Fixed-step mode: the same frames give the same game, whatever the frames really took.
+    #[test]
+    fn fixed_step_runs_the_same_whatever_the_frame_rate() {
+        let run = |dts: &[f32]| {
+            let mut a = App::new(false);
+            a.fixed_step = true;
+            for k in 0..240 {
+                // he walks for two seconds, then sprints
+                a.keys = js::K_W | if k >= 120 { js::K_SHIFT } else { 0 };
+                a.frame(dts[k % dts.len()]);
+            }
+            without_fps(&a.snapshot_json())
+        };
+        let steady = run(&[1.0 / 60.0]);
+        let ragged = run(&[0.004, 0.05, 0.033, 0.1, 0.011]);
+        assert_eq!(steady, ragged);
+        assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
     }
 }
 

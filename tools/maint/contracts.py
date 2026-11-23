@@ -76,7 +76,7 @@ def snapshot_keys():
         raw = read(rel)
         s = strip(raw)
         for name, a, b in functions(s):
-            if name == 'snapshot' or name.endswith('_snapshot'):
+            if name in ('snapshot', 'snapshot_json') or name.endswith('_snapshot'):
                 for k in re.findall(r'\\"(\w+)\\":', raw[a:b]):
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
     return keys

@@ -42,7 +42,9 @@ Features are frozen until the epics marked *checkpoint* are done.
 The sim steps on wall-clock time and the harness times out on wall-clock time, so results depend
 on frame rate.
 
-- [ ] **1.1 Fixed-step mode in the core.**
+- [x] **1.1 Fixed-step mode in the core.** (`App::fixed_step`, `FIXED_DT`, `App::snapshot_json`;
+  test `fixed_step_runs_the_same_whatever_the_frame_rate`. `contracts.py` now reads
+  `snapshot_json`, and `docs.py` no longer counts the analysis scripts' own TODO words.)
   - `App` gets a fixed-step switch. When it is on, `frame()` advances exactly 1/60 s of sim time
     per call, whatever `real_dt` is.
   - Add a unit test: two `App`s with the same seed, stepped for N frames with different `real_dt`
@@ -192,7 +194,10 @@ on frame rate.
 
 ## Score log
 
+"(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
+
 | Date | Commit | Chunk | Overall | Largest cycle | Sim outside writes | Pub fields | Contract mismatches |
 |---|---|---|---|---|---|---|---|
 | 2026-11-22 | 9ed1b4d | report | 4.4 | 26/27 | 649 | 69% | 2 |
 | 2026-11-23 | 0c58e5e | baseline after docks | 4.2 | 28/29 | 781 | 70% | 6 |
+| 2026-11-23 | (this) | 1.1 fixed step | 4.2 | 28/29 | 781 | 70% | 6 |
