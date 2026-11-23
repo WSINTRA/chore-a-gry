@@ -186,7 +186,7 @@ fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
@@ -201,10 +201,6 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
     // story::Director::snapshot
     "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
-    // Sim::stealth_snapshot (the guards' fields for the first four)
-    "stealth", "guards", "guard_states", "guard_sus", "detect", "seen_by", "light", "crouch", "swim", "room", "indoor", "door_locked", "door_open", "item", "lighter", "lights_off", "fires", "dogs_free", "dogs_on", "alarm", "caught", "recaught", "escape", "swum", "noise", "heard_by", "alerted", "suspicious",
-    "g0_state", "g0_sus", "g0_dist", "g0_lx", "g0_lz", "g0_cause", "g1_state", "g1_sus", "g1_dist", "g1_lx", "g1_lz", "g1_cause",
-    "g2_state", "g2_sus", "g2_dist", "g2_lx", "g2_lz", "g2_cause", "g3_state", "g3_sus", "g3_dist", "g3_lx", "g3_lz", "g3_cause",
     // Sim::moves_snapshot
     "move", "stamina", "blown", "air_h", "jump_peak", "land", "on", "dodge", "roll_dist", "roll_side", "fov", "ahead",
 ];
@@ -223,7 +219,12 @@ impl App {
         let Some(name) = it.next() else { return };
         if let Some(f) = self.features.iter_mut().find(|f| f.commands().contains(&name)) {
             let args: Vec<&str> = line.split_whitespace().skip(1).collect();
-            return f.command(&mut Cx { sim: &mut self.sim, story: &mut self.story, hour: &mut self.hour }, line, &args);
+            let mut cx = Cx { sim: &mut self.sim, story: &mut self.story, hour: &mut self.hour, camera: None };
+            f.command(&mut cx, line, &args);
+            if let Some((p, t)) = cx.camera {
+                self.photo = Photo::Fixed(p, t);
+            }
+            return;
         }
         let a: Vec<f32> = it.clone().filter_map(|v| v.parse().ok()).collect();
         let word = it.next().unwrap_or("");
@@ -446,17 +447,6 @@ impl App {
             "hp" => s.player.hp = g(0, 100.0),
             "cash" => s.player.cash = g(0, 0.0) as i64,
             "weapon" => s.hand_gun(g(0, 0.0) as usize),
-            // STEALTH HOOK: `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>`: a fixed camera in the
-            // warehouse's frame (heights above the ground); the rest is `Sim::stealth_command`
-            "stealth" if word == "cam" && a.len() >= 6 => {
-                let (px, pz) = crate::docks::world(a[0], a[2]);
-                let (tx, tz) = crate::docks::world(a[3], a[5]);
-                self.photo = Photo::Fixed([px, a[1], pz], [tx, a[4], tz]);
-            }
-            "stealth" => {
-                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
-                s.stealth_command(&args);
-            }
             // `cartp <x> <z> [heading]`; `cartp lane <x> <z> <heading>`: onto the middle of the
             // lane nearest the point that goes the way of the heading
             "cartp" if a.len() >= 2 => {
@@ -603,7 +593,7 @@ impl App {
             s.animals_snapshot(),
             self.story.snapshot(),
             // the features' fields
-            format!("{}{}", self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(), s.stealth_snapshot()),
+            self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
             s.moves_snapshot(),
         );
         o
@@ -615,9 +605,7 @@ impl App {
         js::hud(&self.hud_json());
         let mut page = Page::default();
         self.each_feature(|f, cx| f.hud(cx, &mut page));
-        let fight = page.panel("fight");
-        fight.raw("stealth", &self.sim.stealth_json());
-        js::fight(&fight.done());
+        js::fight(&page.panel("fight").done());
         js::job(&page.panel("job").done());
     }
 
@@ -758,7 +746,7 @@ impl App {
             "two features of one name, or a feature's command or snapshot field the shell's too"
         );
         for f in &mut features {
-            f.start(&mut Cx { sim: &mut sim, story: &mut story, hour: &mut hour });
+            f.start(&mut Cx { sim: &mut sim, story: &mut story, hour: &mut hour, camera: None });
         }
         js::key_table(&js::keys_json());
         App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default(), features }
@@ -766,7 +754,7 @@ impl App {
 
     /// Runs `f` on every feature with what they may reach.
     fn each_feature(&mut self, mut f: impl FnMut(&mut dyn Feature, &mut Cx)) {
-        let mut cx = Cx { sim: &mut self.sim, story: &mut self.story, hour: &mut self.hour };
+        let mut cx = Cx { sim: &mut self.sim, story: &mut self.story, hour: &mut self.hour, camera: None };
         for feat in &mut self.features {
             f(feat.as_mut(), &mut cx);
         }

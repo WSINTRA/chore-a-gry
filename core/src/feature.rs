@@ -13,6 +13,9 @@ pub(crate) struct Cx<'a> {
     pub story: &'a mut Director,
     /// Hour of the day, 0-24 (`App::hour`).
     pub hour: &'a mut f32,
+    /// Set by a command to fix the harness's camera at a point looking at a point, each y a
+    /// height above the ground there (as `photo` does).
+    pub camera: Option<([f32; 3], [f32; 3])>,
 }
 
 pub(crate) trait Feature {
@@ -77,5 +80,5 @@ pub(crate) type Features = Vec<Box<dyn Feature>>;
 
 /// Every feature, in the order the shell asks them.
 pub(crate) fn all() -> Features {
-    vec![Box::new(crate::radio::Radio), Box::new(crate::jobs::Work), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone), Box::new(crate::prejudice::Prej)]
+    vec![Box::new(crate::radio::Radio), Box::new(crate::jobs::Work), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone), Box::new(crate::prejudice::Prej), Box::new(crate::stealth::Warehouse)]
 }

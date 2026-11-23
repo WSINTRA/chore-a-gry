@@ -342,6 +342,9 @@ on frame rate.
     `street` and `goto` share. Left in the shell, as the shell's own: saving (the jobs' dirty
     flag starts a save of jobs, story and the rest) and `goto board`, which finds the nearest
     of every kind of thing beside the road.
+  - [x] **9.6** The warehouse (`stealth::Warehouse`): `stealth` (with `stealth cam`, which sets
+    the harness's camera through a new `Cx::camera`), its fields and the guards' marks in the
+    fight panel. The fight panel is now written wholly by features.
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -447,3 +450,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.3 gang onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.4 prejudice onto the registry (code only 6.6) | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.5 jobs onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.6 stealth onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
