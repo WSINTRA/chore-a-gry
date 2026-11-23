@@ -39,6 +39,9 @@ struct State {
     backend: backend::Backend,
     scene: Handle<Scene>,
     camera: Handle<Node>,
+    /// the one sun, dimmed with the ambient light when the camera is under a roof
+    sun: Handle<Node>,
+    indoor: f32,
 }
 
 #[derive(Default)]
@@ -91,18 +94,19 @@ impl Plugin for Game {
         let sd = tex::sun_dir();
         let dir = -Vector3::new(sd[0], sd[1], sd[2]);
         let q = UnitQuaternion::rotation_between(&Vector3::new(0.0, -1.0, 0.0), &dir).unwrap_or_else(UnitQuaternion::identity);
-        DirectionalLightBuilder::new(
+        let sun = DirectionalLightBuilder::new(
             BaseLightBuilder::new(BaseBuilder::new().with_local_transform(TransformBuilder::new().with_local_rotation(q).build()))
                 .with_color(Color::opaque(255, 226, 190))
                 .with_intensity(4.6)
                 .with_scatter_enabled(false),
         )
-        .build(&mut scene.graph);
+        .build(&mut scene.graph)
+        .to_base();
         let backend = backend::Backend::new();
         // this renderer has no sky of its own: the core paints one on a dome
         let app = App::new(true);
         let scene = context.scenes.add(scene);
-        self.state.0 = Some(Box::new(State { told_ready: false, app, backend, scene, camera }));
+        self.state.0 = Some(Box::new(State { told_ready: false, app, backend, scene, camera, sun, indoor: 0.0 }));
         Ok(())
     }
 
@@ -119,6 +123,18 @@ impl Plugin for Game {
                 // the whole loaded map (every cell within the load radius) is now in the scene
                 st.told_ready = true;
                 js::ready();
+            }
+            // under a roof (the warehouse, `chore_core::docks`) the roof's shadow keeps the sun
+            // out; the flat fill (all this renderer has inside) is taken down a little, the sun a
+            // little more, so that the inside reads as dim and is still workable
+            let indoor = (st.app.scene.indoor * 20.0).round() / 20.0;
+            if indoor != st.indoor {
+                st.indoor = indoor;
+                let k = 1.0 - 0.12 * indoor;
+                if let Some(l) = scene.graph[st.sun].cast_mut::<fyrox::scene::light::directional::DirectionalLight>() {
+                    l.base_light_mut().set_intensity(4.6 * (1.0 - 0.25 * indoor));
+                }
+                scene.rendering_options.ambient_lighting_color = Color::opaque((128.0 * k) as u8, (138.0 * k) as u8, (158.0 * k) as u8);
             }
             let cam = &st.app.sim.cam;
             let q = UnitQuaternion::face_towards(&(cam.target - cam.pos), &Vector3::y());

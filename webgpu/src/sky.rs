@@ -134,6 +134,11 @@ tune! {
     head_lm: 6000000.0,
     tail_lm: 12000.0,
     blue_lm: 700000.0,
+    /// indoors (the warehouse, `chore_core::docks`): a strip light's strength, how much of the
+    /// sky's fill and reflections reach under a roof, and how many stops the eye opens there
+    strip_lm: 160000.0,
+    indoor_fill: 0.12,
+    indoor_ev: 0.7,
     /// the nearest headlamps cast shadows; near lamps cast screen-space contact shadows
     head_shadow: 1.0,
     contact: 1.0,
@@ -175,7 +180,7 @@ pub fn dark_at(hour: f32) -> f32 {
 pub struct Sky {
     medium: Handle<ScatteringMedium>,
     /// what the scene was last set up for, so assets are only touched when something changed
-    applied: Option<(Tune, f32)>,
+    applied: Option<(Tune, f32, f32)>,
     mist_applied: (f32, f32),
     /// the hour the colour grading was last set for
     graded: f32,
@@ -289,6 +294,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
 #[allow(clippy::too_many_arguments)]
 pub fn apply(
     hour: f32,
+    indoor: f32,
     tune: &Tune,
     sky: &mut Sky,
     mats: &Mats,
@@ -300,12 +306,16 @@ pub fn apply(
     moon: &mut Query<&mut DirectionalLight, (With<Moon>, Without<Sun>)>,
     cam: &mut Query<(Entity, &mut Exposure, &mut Bloom, &mut AtmosphereEnvironmentMapLight), With<Camera3d>>,
 ) {
-    if sky.applied.as_ref().is_some_and(|(t, h)| t == tune && *h == hour) {
+    // (indoors is followed in twentieths, so that walking about under the roof costs nothing)
+    let indoor = (indoor * 20.0).round() / 20.0;
+    if sky.applied.as_ref().is_some_and(|(t, h, i)| t == tune && *h == hour && *i == indoor) {
         return;
     }
     let fresh = sky.applied.is_none();
-    let tune_changed = sky.applied.as_ref().is_none_or(|(t, _)| t != tune);
-    sky.applied = Some((tune.clone(), hour));
+    let tune_changed = sky.applied.as_ref().is_none_or(|(t, _, _)| t != tune);
+    sky.applied = Some((tune.clone(), hour, indoor));
+    // under a roof the sky's fill and reflections hardly reach, and the eye opens up
+    let fill_k = 1.0 + (tune.indoor_fill - 1.0) * indoor;
 
     let s = chore_core::app::sun_at(hour);
     let el = sun_elevation(hour);
@@ -325,12 +335,13 @@ pub fn apply(
     // exposure follows the light the way an eye does: wide open at night, stopped down at noon
     // (chosen by eye through dusk with the lamps on: twilight is held open longer than the light
     // falls, so the sky keeps its colour over streets that are already lamp-lit)
-    let ev = 4.6 + 1.2 * smooth(el, -16.0, -6.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
+    let ev_out = 4.6 + 1.2 * smooth(el, -16.0, -6.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
+    let ev = ev_out - tune.indoor_ev * indoor * smooth(el, -6.0, 6.0);
     let dark = dark_at(hour);
     for (e, mut x, mut bloom, mut env) in cam.iter_mut() {
         x.ev100 = ev;
         bloom.intensity = tune.bloom + 0.08 * dark;
-        env.intensity = tune.env;
+        env.intensity = tune.env * fill_k;
         if tune_changed || (hour - sky.graded).abs() > 0.05 {
             sky.graded = hour;
             let day = 1.0 - dark;
@@ -351,7 +362,7 @@ pub fn apply(
     // a little cool fill, so the far side of things and moonless nights are never plain black
     let grey = tune.fill_grey * (1.0 - dark);
     let fill = Vec3::new(0.62, 0.72, 1.0).lerp(Vec3::new(1.0, 0.97, 0.92), grey);
-    *ambient = GlobalAmbientLight { color: Color::srgb(fill.x, fill.y, fill.z), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev), ..default() };
+    *ambient = GlobalAmbientLight { color: Color::srgb(fill.x, fill.y, fill.z), brightness: (tune.ambient + tune.ambient_night * dark) * 1.2 * 2f32.powf(ev_out) * fill_k, ..default() };
 
     let mist = mist_at(hour, tune);
     if (mist.0 - sky.mist_applied.0).abs() > mist.0 * 0.02 || (mist.1 - sky.mist_applied.1).abs() > mist.1 * 0.02 + 1e-7 || tune_changed {

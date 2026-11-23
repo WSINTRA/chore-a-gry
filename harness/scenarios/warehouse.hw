@@ -1,0 +1,64 @@
+# Inside Mallone's warehouse: in at the door to the staithe road and through every room (the loading floor, the racking's lit and dark aisles, the back, the office, the store room), by day and at night; the follow camera kept under the roof
+time 11
+stealth at -27 8.7 1.571
+wait 0.5
+shot west-door
+hold w 2.4
+expect room == floor
+expect indoor > 0.9
+shot loading-floor
+stealth at -20.5 -6 1.571
+hold w 1.5
+shot lit-aisle
+stealth at -20.5 -11 1.571
+hold w 1.5
+shot dark-aisle
+stealth at -5 9 3.142
+orbit 160 3 1.8 1.4
+wait 0.5
+shot bays-from-inside
+orbit off
+# the cross aisle and on to the back
+stealth at -5 -11 0
+hold w 2
+shot cross-aisle
+stealth at 10 0 1.571
+hold w 2.5
+expect room == floor
+shot the-back
+# into the office by its door
+stealth at 10 6.7 1.571
+hold w 2
+expect room == office
+shot office
+# the store room (its door unlocked for this)
+stealth unlock
+stealth at 10 -7.9 1.571
+hold w 2
+expect room == store
+shot store-room
+# wide views inside
+stealth cam -21 6 12 4 1 -4
+wait 0.5
+shot inside-wide
+stealth cam 9 2.6 -11 -18 1.5 -11
+wait 0.5
+shot north-aisle-view
+photo off
+expect fps > 50
+# at night the strip lights: the middle aisle lit, the north one dark
+time 23
+stealth cam -21 6 12 4 1 -4
+wait 1
+shot night-inside-wide
+stealth cam 9 2.6 -11 -18 1.5 -11
+wait 0.5
+shot night-north-aisle
+stealth cam 9 2.6 -6 -18 1.5 -6
+wait 0.5
+shot night-lit-aisle
+photo off
+stealth at 16 -10 -1.571
+wait 0.5
+shot night-store-room
+expect fps > 50

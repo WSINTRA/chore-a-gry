@@ -1,0 +1,112 @@
+# Stealth in Mallone's warehouse at night: a guard sees him stood in the lit aisle but not crouched in the dark one; running draws a guard; a thrown bolt pulls a guard off his round and he goes back to it; the dogs let out; the heap set alight; seen by two, the alarm
+time 23
+wait 1
+# (1) the light: a guard at the west end of the lit middle aisle, looking along it; Ladjo stood nine metres off
+stealth guard -19 -6 1.571
+stealth at -10 -6 -1.571
+until g0_sus > 0.3 3
+expect g0_state != patrol
+expect light > 0.6
+stealth cam -21 2.2 -5.2 -10 1.1 -6
+wait 0.3
+shot seen-in-the-light
+photo off
+# ... and in the dark north aisle, crouched, at the same distance: nothing
+stealth off
+stealth guard -19 -11.2 1.571
+stealth at -10 -11.2 -1.571
+stealth crouch on
+wait 3
+expect crouch == true
+expect light < 0.45
+expect g0_sus < 0.05
+expect g0_state == patrol
+stealth cam -21 2.2 -10.6 -10 0.8 -11.2
+wait 0.3
+shot hidden-in-the-dark
+photo off
+shot hidden-hud
+stealth crouch off
+# (2) noise: a guard in the south aisle facing the bays; Ladjo sprints away along the aisle behind him
+stealth off
+stealth guard -10 0 0
+stealth at -2 0 1.571
+hold w+shift 1.2
+wait 0.3
+expect g0_cause ~ run
+expect g0_state ~ i
+wait 3
+expect g0_lx > -8
+stealth cam -16 2.4 1.2 -4 1.0 0
+shot noise-draws-a-guard
+photo off
+# (3) a distraction: a guard walking the floor's round; a bolt lands in the dark aisle off his path
+stealth off
+stealth guard -20.5 8.7 0 0
+wait 6
+state on-his-round
+expect g0_state == patrol
+stealth at 17 -1 -1.571
+stealth noise throw -12 0
+wait 0.5
+expect g0_cause == throw
+expect g0_state == investigating
+wait 7
+expect g0_lx > -15
+stealth cam -21 2.6 -1 -12 1.0 0
+shot pulled-off-his-round
+photo off
+# (T throws a real one: from the back, west along the floor)
+tap t
+wait 0.3
+expect noise == throw
+# he looks round a while and goes back to his round
+wait 30
+expect g0_state == patrol
+# (4) the dogs out of the kennel: they roam the yard barking and draw the guards
+stealth off
+stealth patrols
+stealth at 25.8 -9.4 3.142
+wait 0.5
+tap f
+wait 1
+expect dogs_free == 2
+expect noise == dogs
+stealth cam 33 2.4 -3 25 0.6 -14
+wait 2
+shot dogs-out
+photo off
+# (5) the heap at the back alight, with the lighter from the office; a guard on the floor hears it and goes to it
+stealth off
+stealth guard 2 0 3.142
+stealth at 17 9.6 0
+wait 0.5
+tap f
+expect lighter == true
+stealth at 19 0.6 3.142
+wait 0.3
+expect prompt ~ alight
+tap f
+wait 0.4
+expect fires == 1
+# (he hears it and turns to it; with the fire's light on Ladjo he may see him there too)
+expect noise == fire
+expect heard_by >= 1
+expect g0_state != patrol
+stealth at 6 -6 -1.571
+stealth cam 12.5 2.6 -1 19 1.0 2.6
+wait 6
+shot heap-alight
+photo off
+# (6) stood in the light in front of two of them: the alarm, and Mallone's threat
+stealth off
+stealth guard -19 -6 1.571
+stealth guard 7 -6 -1.571
+stealth at -6 -6 0
+until alarm == true 6
+expect gang_threat >= 4
+shot the-alarm
+# caught with nothing in his hands, it is a fight
+until caught > 0 8
+shot caught
+expect fps > 50

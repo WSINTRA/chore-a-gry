@@ -164,3 +164,5 @@ pub const K_LOCK: u32 = 524288;
 pub const K_SLIP: u32 = 1048576;
 pub const K_SHOVE: u32 = 2097152;
 pub const K_HOLSTER: u32 = 4194304;
+/// STEALTH: T throws a bolt where he looks (`stealth.rs`); C crouches when his hands are down.
+pub const K_THROW: u32 = 8388608;

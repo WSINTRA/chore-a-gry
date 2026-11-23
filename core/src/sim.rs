@@ -35,6 +35,8 @@ pub struct Input {
     pub holster: bool,
     /// MOVES: a roll asked for this frame: 1 left, 2 right, 4 the roll key Z (left or right with A or D held, else forward).
     pub roll: u8,
+    /// STEALTH: T throws a bolt where he looks (`stealth.rs`). (C, `slip`, crouches when his hands are down.)
+    pub throw: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -453,6 +455,8 @@ pub struct Human {
     pub signal: u8,
     /// STORY HOOK: how a story scene has them act: look, face, speech, hands (`gesture.rs`).
     pub perf: crate::gesture::Perform,
+    /// STEALTH HOOK: one of the warehouse's guards (`stealth.rs` moves them).
+    pub guard: bool,
 }
 
 pub struct Weapon {
@@ -651,6 +655,8 @@ pub struct Sim {
     pub prej: crate::prejudice::Prejudice,
     /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
     pub driven: Option<crate::driven::Driven>,
+    /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
+    pub stealth: crate::stealth::Stealth,
 }
 
 enum Hit {
@@ -766,6 +772,7 @@ impl Sim {
             gang: Default::default(),
             prej: Default::default(),
             driven: None,
+            stealth: Default::default(),
         };
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
@@ -1430,6 +1437,9 @@ impl Sim {
             self.player.ammo[wi] -= 1;
         }
         self.player.cd = w.rate;
+        // STEALTH HOOK: everybody in the warehouse hears a shot
+        let (px, pz) = (self.player.x, self.player.z);
+        self.stealth.noise(crate::stealth::NoiseKind::Gun, px, pz);
         self.player.aim_t = 0.8;
         let car = self.player_car();
         let o = self.cam.pos;
@@ -1816,8 +1826,9 @@ impl Sim {
         if inp.use_pressed {
             if self.player.car.is_some() {
                 self.exit_car();
-            } else if self.box_use() || self.shop_use() {
-                // BOXING HOOK / PREJUDICE HOOK: F at a fair-fight venue or a shop door
+            } else if self.box_use() || self.shop_use() || self.stealth_use() {
+                // BOXING HOOK / PREJUDICE HOOK / STEALTH HOOK: F at a fair-fight venue, a shop
+                // door, or something of the warehouse's
             } else {
                 self.try_enter();
             }
@@ -3128,10 +3139,21 @@ impl Sim {
             // over the shoulder
             target += v3(-cam.yaw.cos(), 0.0, cam.yaw.sin()) * 0.55;
         }
+        // STEALTH HOOK: under a roof (the warehouse, `docks.rs`) the camera comes in closer and
+        // stays under the ceiling
+        let roof = if in_car { None } else { crate::docks::ceiling(target.x, target.z).map(|c| ground_y(target.x, target.z) + c - 0.35) };
+        if roof.is_some() {
+            want = want.min(3.6);
+        }
         let dir = v3(-cam.yaw.sin() * cam.pitch.cos(), cam.pitch.sin(), -cam.yaw.cos() * cam.pitch.cos());
         let mut dist = want;
         if let Some(t) = self.world.ray_boxes(target, dir, want + 0.4) {
             dist = (t - 0.4).max(0.8);
+        }
+        if let Some(top) = roof {
+            if dir.y > 1e-3 && target.y + dir.y * dist > top {
+                dist = ((top - target.y) / dir.y).max(0.6);
+            }
         }
         let mut pos = target + dir * dist;
         let floor = ground_y(pos.x, pos.z) + 0.35;
@@ -3271,6 +3293,8 @@ impl Sim {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
             } else if h.fight.is_some() && self.fighter_update(&mut h, dt) {
                 // BOXING HOOK: squared up or fighting (fight.rs)
+            } else if h.guard {
+                // STEALTH HOOK: the warehouse's guards are moved by stealth.rs
             } else if h.kind == HKind::Ped {
                 self.ped_update(&mut h, dt);
             } else {
@@ -3284,6 +3308,8 @@ impl Sim {
         self.update_gang(dt);
         self.update_prejudice(dt);
         self.update_driven(dt);
+        // STEALTH HOOK: guards, dogs, noises, the store room's door (stealth.rs)
+        self.update_stealth(inp, dt);
         self.humans_vs_cars();
         self.separate_humans();
         self.update_props(dt);
@@ -3330,7 +3356,7 @@ impl Sim {
                     self.prompt = if trap { "Get on the trap" } else { "Enter vehicle" };
                 }
                 // BOXING HOOK / PREJUDICE HOOK: a fight to be had, a shop door
-                if let Some(p) = self.box_prompt().or_else(|| self.shop_prompt()) {
+                if let Some(p) = self.box_prompt().or_else(|| self.shop_prompt()).or_else(|| self.stealth_prompt()) {
                     self.prompt = p;
                 }
             }

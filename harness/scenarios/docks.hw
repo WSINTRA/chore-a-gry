@@ -1,0 +1,53 @@
+# The docks on Skel Beck staithe: Mallone's warehouse from the staithe road, the yard and its fence and gate, the quay, the cranes and the harbour, by day and at night; a walk along the quay
+time 11
+place mallone
+expect place ~ Mallone
+orbit 180 7 2.8 1.6
+wait 0.5
+shot from-staithe-road
+orbit off
+aerial 70 55 150
+wait 1
+shot aerial
+aerial off
+# the dock gate on the staithe road, from Dock Road
+stealth cam -46 1.7 -42 -40 3 -10
+wait 0.5
+shot gate
+# the north yard: containers, the fence, the fire door
+stealth cam -40 2.5 -30 10 4 -10
+wait 0.5
+shot north-yard
+# along the quay from its west end: bollards, the van's place, the cranes
+stealth cam -44 2 30 20 4 30
+wait 0.5
+shot quay-west
+# from over the water: the shed, the bays, the cranes, the coping and the ladders
+stealth cam 15 5 70 0 4 15
+wait 0.5
+shot from-the-water
+# the kennel and the east yard
+stealth cam 34 2.2 -2 26 1 -13
+wait 0.5
+shot kennel
+photo off
+# a walk along the quay
+stealth at -40 24 1.571
+orbit 160 5 2 1.3
+hold w 4
+expect place ~ Staithe
+shot quay-walk
+orbit off
+expect fps > 50
+# at night: the sodium lamps
+time 22.5
+stealth cam -44 2 30 20 4 30
+wait 1
+shot night-quay
+stealth cam 15 5 70 0 4 15
+wait 1
+shot night-from-the-water
+stealth cam -46 1.7 -42 -40 3 -10
+wait 1
+shot night-gate
+expect fps > 50

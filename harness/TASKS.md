@@ -622,6 +622,36 @@ saved in localStorage; the title screen has a reset.
   the skip hire and the boxing club, have boards. `gang threat`. Scenario `gang`. Still wanted:
   the lieutenants as people in the story, the boxing club as a venue with its own bill, the
   lookouts' phone as a prop, the threat spilling into what the estate's doors do (S14).
+- [x] **G15 The docks, Mallone's warehouse and stealth** (`core/src/docks.rs`, `stealth.rs`,
+  `town/docks.rs`, `render/stealthgfx.rs`; `docs/STORY.md` 6.8, beats 9-10). The staithe redrawn
+  in `network.txt` (Dock Road moved north, a `Staithe Road` lane down to the quay through the
+  dock gate, the basin's edge a straight quay), `place docks "Mallone's Warehouse"` and `place
+  "The Staithe"`. The warehouse with a walkable interior: brick-and-sheet shell with roof-lights,
+  two bays, side and fire doors, pallet racking with the product, low pallets for cover, a
+  block-built store room and office, strip lights (`gfx::LightKind::Strip`), the camera kept
+  under the roof (`docks::ceiling`), the sky's fill and the sun taken down indoors on both clients
+  (`gfx::Scene::indoor`). Outside: quay coping with bollards and ladders, two cranes,
+  containers, drums, the kennel, a watchman's cabin, sodium lamps, chain-link fence and gate.
+  Stealth: sight cones by light, crouch and running; a meter per guard (patrol, suspicious,
+  investigating, alert, searching); noises with radii, less through walls; C crouches (when his
+  hands are down), T throws a bolt; F lets the dogs out, sets the heap alight (lighter from the
+  office), pulls a pallet off a rack, puts the lights out at the fuse; caught unarmed it is a
+  fight (beaten, he is put back); two on him at once raise the alarm (Mallone's threat to 5,
+  his motors once he is off the docks); the captivity start with a pluggable way out
+  (`stealth give key|knife|word`), out by the van or by swimming (deep water: `moves.swim`,
+  ladders up the quay). HUD marks per guard, a light gauge. Scenarios `docks`, `warehouse`,
+  `stealth`, `escape`; unit tests in `docks.rs` and `stealth.rs`.
+- [ ] **G16 Stealth, what the first version leaves out** (scenarios `stealth`, `escape`,
+  `warehouse`): guards have no animation of their own for looking round, searching or calling
+  out (they stand and turn), no barks or radio chatter, and no look of their own (Mallone's lads'
+  townspeople models); the dogs are the coursing hound and only chase and bark (no bite, no
+  holding him); the thrown bolt is not drawn in the air; the heap burns forever the same and puts
+  nothing out; a swimmer is the walk cycle low in the water (no stroke) and only the quay's three
+  ladders and the shelving banks let him out; no boat; the van at the bays is the only vehicle
+  set up for the way out; the WebGL client lights the inside by its one morning (no strip lights,
+  no night); the outside sodium lamps are damped indoors rather than shadowed, so a lamp near a
+  wall still glows a little through it on WebGPU (`escape` shot 01); the guards' hearing through
+  walls is a single ray at head height. Fixed when each has its own shot in those scenarios.
 - [x] **G14 Prejudice, first version** (`core/src/prejudice.rs`; 6.5): a stop and search by the
   next panda in sight of him every few minutes (stand for it: twenty minutes gone, a gun found and
   taken with fifty pounds; walk off: failing to stop); the shopkeepers of the estates' shops and
@@ -933,10 +963,15 @@ To do, in the order of `docs/STORY.md` section 10:
   phone box, Mallone as a voice. Needs: a phone box place, a cut scene shot through glass, night
   (`time 22`).
 - [ ] **S12 Beat 9 "The exchange"** (`09-the-exchange.txt`, `story-09-the-exchange`): the walk
-  into the warehouse. Needs: the docks and warehouse interior (`Staithe Warehouse` on the
-  network), Mallone's model, a stage that fails only on turning back.
+  into the warehouse. The place is built (G15: `place docks "Mallone's Warehouse"`, `place
+  "The Staithe"`; scenarios `docks`, `warehouse`). Still needs: the scene file (waiting on the
+  author: what Sophi leaves him), Mallone's model, a stage that fails only on turning back, the
+  director's `item` effect wired to `stealth give` (the store room's door opens with whatever the
+  scene gives him: `stealth::ITEMS`).
 - [ ] **S13 Beat 10 "The warehouse"** (`10-the-warehouse.txt`, `story-10-the-warehouse`): the
-  escape. Needs: stealth (sight cones, noise, hiding, distractions, `docs/STORY.md` 6.8).
+  escape. The systems are built (G15, scenarios `stealth`, `escape`). Still needs: the scene file,
+  a story stage verb for "get out" (done when `escape` is set; the captivity start as the
+  stage's `start`), the alarm feeding beat 11's chase.
 - [ ] **S14 Beat 11 "The road back"** (`11-the-road-back.txt`, `story-11-the-road-back`): the chase
   through the estates, neighbours' doors by standing, the viaduct fight, the epilogue over a
   Gazette front page. Needs: doors that open by standing, the fight, the viaduct as a stage.

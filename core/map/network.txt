@@ -74,7 +74,9 @@ road street "The Front" : 62,-790 110,-798 148,-765 163,-690 164,-545
 road street "The Front" : 164,-545 165,-200 163,100 160,220 138,288 80,300
 road street "Church Street" : -400,-560 -392,-640 -410,-720 -470,-760 -560,-770 -648,-740 -660,-650 -652,-557
 road street "Beckfoot Road" : 47,-1050 -60,-1048 -180,-1040 -300,-1045 -420,-1085 -540,-1105 -660,-1075 -760,-1085 -868,-1065
-road street "Dock Road" : 47,-1050 120,-1046 200,-1036 245,-1030
+road street "Dock Road" : 47,-1050 100,-1053 150,-1056 200,-1057 250,-1055
+# the staithe road: through the dock gate and down the side of Mallone's warehouse to the quay
+road lane "Staithe Road" straight : 150,-1056 150,-1020 151,-986
 road street "Howe Bank Road" : -930,-1330 -800,-1310 -640,-1330 -480,-1360
 road street "Beckside" : -847,-860 -700,-868 -560,-864 -420,-872 -280,-866 -150,-872 -40,-866 58,-850
 road street "Bank Street" : -135,-560 -142,-700 -150,-872
@@ -111,8 +113,8 @@ area fair "Fair Field" : -350,380 -235,385 -230,482 -340,488
 area pasture "Cob Close" : -160,412 -60,412 -60,500 -160,500
 area park "Howe Bank Rec" : -740,-1420 -660,-1425 -655,-1350 -735,-1345
 area park "Beckside" : -1290,-985 -1180,-960 -1050,-1000 -940,-965 -868,-975 -868,-870 -940,-850 -1050,-890 -1180,-845 -1290,-860
-area basin "Skelby Harbour" : 60,-940 120,-962 215,-975 275,-1000 275,-900 215,-900 120,-905 60,-915
-area docks "The Staithe" : 62,-1034 250,-1022 262,-1000 215,-980 120,-967 62,-948
+area basin "Skelby Harbour" : 60,-940 120,-962 150,-977 275,-977 275,-900 215,-900 120,-905 60,-915
+area docks "The Staithe" : 62,-1044 250,-1046 262,-1040 262,-977 150,-977 120,-962 62,-948
 area quay "Fish Quay" : 70,-900 215,-895 262,-895 262,-850 160,-850 70,-868
 area prison "HMP North Sands" : 128,-2230 215,-2230 218,-2030 126,-2030
 
@@ -196,5 +198,6 @@ place farm "Nab Farm" -120,590
 place farm "Ings Farm" -680,700
 # what the story needs
 place prison "HMP North Sands" 172,-2130
-place warehouse "Staithe Warehouse" 150,-1090
+place docks "Mallone's Warehouse" 196,-1014
+place place "The Staithe" 205,-985
 place hide "Raven Gill" -2560,-1560

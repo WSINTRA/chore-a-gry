@@ -86,6 +86,8 @@ pub enum LightKind {
     /// A fire (a burning car), or the flash of an explosion: all round, flickering, by day as
     /// well as by night. `power` 1 is a car well alight.
     Fire,
+    /// A fluorescent strip light indoors (`docks.rs`): on day and night, thrown downwards.
+    Strip,
 }
 
 /// A source of light after dark. The core only says where the lamps are; a client that lights
@@ -243,6 +245,9 @@ pub struct Scene {
     pub lights: Vec<Light>,
     /// Fire, smoke, sparks and the like this frame (`fx.rs`), for a client that draws sprites.
     pub sprites: Vec<Sprite>,
+    /// How far indoors the camera is, 0 (out under the sky) .. 1 (under a roof: `docks::indoor`),
+    /// for a client to take the sky's light down inside.
+    pub indoor: f32,
 }
 
 impl Scene {

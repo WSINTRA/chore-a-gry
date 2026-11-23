@@ -300,7 +300,16 @@ impl Sim {
         for b in self.gang.boss_down.iter_mut() {
             *b = (*b - dt).max(0.0);
         }
-        self.gang_lookouts(dt);
+        // STEALTH HOOK: while he is held at the warehouse it is the guards who watch for him, and
+        // the threat is theirs to raise (`stealth.rs`, the alarm)
+        if self.stealth.active() {
+            self.gang.lookouts.clear();
+            if !self.stealth.alarm {
+                self.gang.threat = 0.0;
+            }
+        } else {
+            self.gang_lookouts(dt);
+        }
 
         // the threat wears off: quickly off his ground, slowly on it when nobody has eyes on him
         if self.gang.forced.is_none() {

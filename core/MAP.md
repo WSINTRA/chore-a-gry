@@ -110,6 +110,7 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 | `camp` | the wagon and the player's cob |
 | `farm` | the farmyard: house, barn, the farmer's car, a track to the road |
 | `green` `bridge` `place` `hide` `prison` | a name on the map (a green may have a tethered cob; the hide has its wagons; the prison its gate lodge) |
+| `docks` | Mallone's warehouse and the docks round it on the staithe (`core/src/docks.rs`, `town/docks.rs`): the point is the middle of the warehouse's floor, which is square to the map with its loading bays to the south; the whole of it must stand inside one 80 m tile (a test checks), and the harbour basin's edge must run 37 m south of the point |
 
 Work is posted (a noticeboard, a blue `W` on the map) at every `postoffice`, `pub`, `chippy`,
 `market`, `shops`, `scrapyard`, `busstation`, `amusements` and `fair`, and at the wagon

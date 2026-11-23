@@ -71,6 +71,14 @@ Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `gang` (a lookout ringing
 ahead, Mallone's ground on the map, his lads, his fronts, his motors boxing a car in, backing off).
+The docks and the warehouse escape (`core/src/docks.rs`, `core/src/stealth.rs`): `docks` (Mallone's
+warehouse on the staithe from the road and the air, the gate, the north yard, the quay and cranes,
+the kennel, a walk along the quay, the same at night under the sodium lamps), `warehouse` (in at
+the door and through every room: loading floor, lit and dark aisles, the back, office, store room;
+day and night), `stealth` (seen in the light / not crouched in the dark, running heard, a thrown
+bolt pulling a guard off his round and back, the dogs let out, the heap set alight, the alarm and
+being caught), `escape` (the captivity start, the door holding, the key, out by the van and out
+over the water, up a ladder).
 
     CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
     CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_core --release graph_ -- --nocapture'
@@ -119,7 +127,7 @@ scenario file is its description.
 | Step | Meaning |
 | --- | --- |
 | `wait <s>` | wait in real seconds |
-| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`); for the fists `alt` (the right mouse button: the rear hand), `q` (square up / stand down), `c` or, squared up, `z` / a double tap of A or D (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away). The fight's keys belong to the fight only while his hands are up (squared up, a punch just thrown, or somebody coming for him): then Space is the guard (no jump), Q squares up, C slips and V shoves; otherwise Shift, Space, Q, C and V are free for moving about. The mouse buttons punch whenever no gun is drawn |
+| `key <k> down\|up` | hold or release a key. Keys: `w a s d shift space fire f 1 2 3 4 x z rollleft rollright` (`z` rolls the way he is steering, forward if neither A nor D is held; `rollleft` / `rollright` roll outright, as a double tap of A or D does: use them with `tap`); for the fists `alt` (the right mouse button: the rear hand), `q` (square up / stand down), `c` or, squared up, `z` / a double tap of A or D (slip, with `a`/`d`; alone a duck), `v` (shove), `g` (put a gun away); for stealth `t` (throw a bolt where the camera looks) and `c`, which crouches (C again, Shift or Space stands him up) whenever his hands are down. The fight's keys belong to the fight only while his hands are up (squared up, a punch just thrown, or somebody coming for him): then Space is the guard (no jump), Q squares up, C slips and V shoves; otherwise Shift, Space, Q, C and V are free for moving about. The mouse buttons punch whenever no gun is drawn |
 | `hold <k+k..> <s>` | hold keys for a time, then release them (`hold w+shift 2`) |
 | `tap <k>` | one press (`tap f` enters or leaves a vehicle) |
 | `fire <s>` / `click` | hold fire / one shot |
@@ -194,6 +202,11 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `box auto on\|off` / `box edge <f>` | the player fights by himself (walks in, jab, cross, hook, body, guard up for what he sees coming) / what his punches are worth, as a factor |
 | `box lock` / `box ko` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
 | `gang threat <0-5>` / `gang known all\|<turf>` / `gang goto <beckfoot\|docks\|howe\|carr\|skip\|club>` / `gang chase <cars>` / `gang lookout` / `gang off` | Mallone's organisation (`core/src/gang.rs`): set the threat (on his ground it is his turf's), show his ground on the map, stand on a turf or in front of a front, send his motors after the player wherever he is, put a lookout 14 m in front of the player, call it all off |
+| `stealth captive` / `stealth patrols` / `stealth off` | the warehouse (`core/src/stealth.rs`): the captivity start (in the store room with nothing, the door locked, four guards on their rounds, the dogs penned, the van at the bays) / the guards and dogs without the captivity / take them away and forget it all |
+| `stealth at <lx> <lz> [heading]` / `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>` | stand him (the follow camera behind him, so W walks along the heading), or fix a camera, at a point of the warehouse's own frame (metres from the middle of its floor, x east, z south towards the quay; heights above the ground; `photo off` to stop). The plan is `core/src/docks.rs` (`NODES` are the guards' path points, `ROUNDS` their rounds, `SPOTS` what F does) |
+| `stealth guard <lx> <lz> <heading> [round]` | one more guard at a point of that frame: standing at it facing `heading`, or walking round `0`-`3` (`docks::ROUNDS`: the floor, the back and store door, the quay, the gate and north yard) |
+| `stealth give <item> [delay]` | what Sophi leaves him, `delay` seconds from now: `key` (the default: 1.2 s at the door, silent), `knife` (3 s, a little noise), `word` (2.2 s), or any other name (2 s); F at the store room's door with it opens it (`stealth::ITEMS`) |
+| `stealth noise <kind> [lx lz]` / `stealth throw` / `stealth dogs` / `stealth fire` / `stealth drop` / `stealth lighter` / `stealth lights on\|off` / `stealth crouch on\|off` / `stealth unlock\|lock` / `stealth alert` | a noise (`step run land throw break fight gun dogs fire engine door`) where he is or at a point / throw a bolt as T does / let the dogs out / the heap at the back alight / the pallet pulled off the rack / the lighter from the office desk / the floor's strip lights / crouch / the store room's door / every guard on to him |
 | `prej search` / `prej shop <name>` / `prej board [n]` / `prej mayhem <n>` / `prej estate <n>` / `prej flag released\|fought\|fair 0\|1` | prejudice (`core/src/prejudice.rs`): a stop and search now, stand a few steps from a shop's door, stand in front of a Gazette billboard, set the ordinary people he has hurt, his standing with the estate, what the Gazette knows |
 
 ## Snapshot fields
@@ -236,6 +249,18 @@ Mallone (`Sim::gang_snapshot`, `core/src/gang.rs`): `gang_threat` (0-5, its own,
 and `gang_threat_f`, `gang_turf` (whose ground he is on: `beckfoot docks howe carr`), `gang_known`,
 `gang_cars gang_car_dist gang_lads gang_lookouts gang_seen` (a lookout has him and is on the phone),
 `gang_backing` (they are letting him go), `gang_calls`, `gang_last`, `gang_front` (the front he is at).
+
+Stealth (`Sim::stealth_snapshot`, `core/src/stealth.rs`): `stealth` (guards or the captivity are
+on), `guards` (standing), `guard_states` and `guard_sus` (each guard's state, `patrol suspicious
+investigating alert searching fighting down`, and his meter 0..1, comma separated), `g0_state ..
+g3_state`, `g0_sus`, `g0_dist` (metres to him), `g0_lx g0_lz` (where he is in the warehouse's
+frame), `g0_cause` (what he last saw or heard: `saw`, a noise's name), `detect` (the highest meter),
+`seen_by` (guards seeing him now), `alerted`, `suspicious` (how many), `light` (the light on him,
+0..1: `docks::light_at`), `crouch`, `swim`, `swum`, `room` (`floor store office`, `""` outside),
+`indoor` (0..1), `door_locked`, `door_open` (0..1), `item` (what he has to open it with), `lighter`,
+`lights_off`, `fires`, `dogs_free`, `dogs_on` (dogs on to him), `noise` (the last noise) and
+`heard_by` (guards that heard it), `alarm`, `caught` (fights the guards started), `recaught`
+(beaten and put back), `escape` (`vehicle`, `water`, `""`).
 
 Prejudice (`Sim::prej_snapshot`, `core/src/prejudice.rs`): `search` (`approach search leave`),
 `searches search_found heat_points heat_bias`, `shop shop_mode shop_standing shop_served
@@ -383,6 +408,7 @@ tethered at the Fair Field (-290, 432); coursing on Hare Ings (-1000, 205) (`got
 | The Ship Launch | -183, -611 | | The Miners Arms | -1018, -338 |
 | Savemore Supermarket | -433, -516 | | Kwik Valu | -1081, -512 |
 | Skelby Bypass bridge | -905, 548 | | HMP North Sands | 172, -2130 |
+| Mallone's Warehouse (the docks, `place mallone`) | 196, -1014 | | The Staithe (its quay) | 205, -985 |
 
 In a plain `tp x z heading` shot the follow camera may not end up looking along the heading;
 `orbit 180 ...` after it always does.
@@ -404,6 +430,7 @@ Shared by both clients (`core/src/`):
 - `sim.rs` - gameplay simulation and its unit tests (the trap is `CarKind::Trap`; getting in and out is `Board` / `update_board`); `ragdoll.rs`; `sim/moves.rs` - the player on foot: sprint and breath, the high jump and what he can stand on (`footing`, `world::top_under`, `world::collide_circle_at`), rolls, the fall that ends in a ragdoll; `render/moves.rs` - his body for them, over `pose_human`
 - `jobs.rs` - jobs, work boards, reputation, owned vehicles, the save string, and their tests
 - `boxing.rs` (a fighter's state, the moves, the styles, the poses), `fight.rs` (punches landing, the guard and slips, opponents' heads, turns in a group, street fights and the police, fair fights and their venues, the fight camera, `box` commands), `gang.rs` (Mallone's turf, lookouts, threat, lads and motors, fronts, `gang` commands), `prejudice.rs` (stop and search, shopkeepers, the heat bias, the Gazette, `prej` commands), `driven.rs` (somebody else at the wheel), `render/fightgfx.rs` (the Gazette's billboards, the ring, Mallone's boards); hooks marked `BOXING HOOK`, `GANG HOOK`, `PREJUDICE HOOK`, `DRIVEN HOOK`
+- `docks.rs` - the plan of the docks and Mallone's warehouse as data: rooms and ceilings, openings, racking, pallets, lights and the light at any point (`light_at`), the guards' paths and rounds, the things F does, the ladders; `town/docks.rs` builds it (the shell with its roof-lights, the racking and product, the store room and office, the quay, cranes, containers, kennel, cabin, sodium lamps, the chain-link fence and gate); `stealth.rs` - guards (sight cones, the meter, states), noise, crouching, distractions (thrown bolt, dogs, fire, a dropped pallet, the fuse), the store room's door and what opens it, the alarm, being caught, the ways out, and their tests; `render/stealthgfx.rs` - the door, the kennel's gate, the dogs, a fire's light. Hooks marked `STEALTH HOOK`
 - `app.rs` - the frame loop, harness commands, snapshot, HUD and audio feeds; `js.rs` - the `window.hw` bridge
 - `story.rs`, `story/*.rs` - the story pipeline (parse, check, voice scripts, scenarios) and the director that plays `story/` scenes
 

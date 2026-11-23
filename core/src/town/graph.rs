@@ -103,7 +103,9 @@ fn field_poly(id: (i32, i32)) -> Vec<(P, (i32, i32))> {
 /// What the ground is covered with at a point.
 fn ground_tex(n: &Net, p: P) -> usize {
     let lay = &n.layout;
-    if p[0] > lay.shore(p[1]) - 62.0 {
+    // (the docks are concrete right out to the sea wall)
+    let dock = || lay.area_at(p).is_some_and(|a| matches!(lay.areas[a].kind.as_str(), "docks" | "quay"));
+    if p[0] > lay.shore(p[1]) - 62.0 && (p[0] > lay.shore(p[1]) - 2.0 || !dock()) {
         return T_SAND;
     }
     match lay.land(p) {
@@ -1163,8 +1165,12 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
             for i in 0..pieces {
                 let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
                 let mid = add(p, mul(d, (s0 + s1) * 0.5));
-                // a gap in the middle of each side
-                if !inside(x0, z0, mid) || (pieces > 2 && i == pieces / 2) || !off_road(n, mid, 0.4) {
+                // a gap in the middle of each side (the docks' fence has only its gates, where
+                // the roads go through, and none along the quay's edge)
+                if !inside(x0, z0, mid) || (pieces > 2 && i == pieces / 2 && kind != "docks") || !off_road(n, mid, 0.4) {
+                    continue;
+                }
+                if kind == "docks" && [-3.0f32, 3.0].iter().any(|s| lay.area_at(add(mid, mul([-d[1], d[0]], *s))).is_some_and(|k| lay.areas[k].kind == "basin")) {
                     continue;
                 }
                 let o = add(p, mul(d, s0));
@@ -1177,7 +1183,7 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                         g.gcoll(&f, 0.0, 0.0, s1 - s0, 0.3, 5.5, true);
                     }
                     "pasture" | "fair" => g.boundary(&f, 4, 0.0, 0.0, s1 - s0, 0.0, true),
-                    "docks" => g.railing(&f, (0.0, 0.0), (s1 - s0, 0.0), 2.2, true),
+                    "docks" => docks::chain_fence(g, &f, (0.0, 0.0), (s1 - s0, 0.0), 2.2, true),
                     _ => {}
                 }
             }
@@ -1198,7 +1204,9 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 }
             }),
             "docks" => scatter(x0, z0, 22.0, salt, |p, h| {
-                if lay.area_at(p) == Some(ai) && crate::roads::poly_dist(&a.poly, p) > 6.0 && h % 100 < 55 {
+                // (none round Mallone's warehouse, which has its own: `town/docks.rs`)
+                let near_shed = crate::docks::local(p[0], p[1]).is_some_and(|(lx, lz)| lx.abs() < 70.0 && lz.abs() < 50.0);
+                if lay.area_at(p) == Some(ai) && crate::roads::poly_dist(&a.poly, p) > 6.0 && h % 100 < 55 && !near_shed {
                     // containers, some stacked
                     let cols = [0x7a2e22, 0x2b4a6a, 0x3d5a3a, 0x8a6a2a];
                     on_ground(g, p[0], p[1], |g| {
@@ -1413,6 +1421,10 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         if inside(x0, z0, *p) {
             g.tethered(p[0], p[1]);
         }
+    }
+    // the docks on the staithe: Mallone's warehouse, inside and out (`town/docks.rs`)
+    if crate::docks::origin().is_some_and(|o| inside(x0, z0, [o.0, o.1])) {
+        docks::build(&mut g);
     }
     keep_own(&mut g.c, x0, z0);
     let mut scratch = new_gen(ci, cj, kind);
@@ -1664,6 +1676,21 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
                     out.lit.cuboid_m(&m, v3(ww, 0.8, 0.05), (1.0, 1.0, 1.0));
                 }
             }
+        }
+    }
+    // Mallone's warehouse on the staithe and its two cranes (`town/docks.rs`), drawn only where
+    // the real tile is not: the warehouse is hollow
+    if let Some((ox, oz, gy)) = crate::docks::origin().filter(|o| inside(x0, z0, [o.0, o.1])) {
+        use crate::docks::*;
+        far::col(&mut out.soft, 0x7d868c).cuboid(v3(ox, gy + EAVES * 0.5 - 0.3, oz), v3(HALF_X * 2.0 - 0.6, EAVES, HALF_Z * 2.0 - 0.6));
+        far::col(&mut out.soft, 0x6a7074).cuboid(v3(ox, gy + EAVES + 0.7, oz), v3(HALF_X * 2.0 - 0.6, 1.6, HALF_Z * 1.4));
+        for (x, z) in [(-30.0, 31.0), (31.0, 30.0)] {
+            let (cx, cz) = (ox + x, oz + z);
+            far::col(&mut out.soft, 0xc9a53a).cuboid(v3(cx, gy + 5.5, cz), v3(6.0, 11.0, 6.0));
+            far::col(&mut out.soft, 0xc9a53a).cuboid(v3(cx, gy + 19.0, cz + 10.0), v3(0.9, 14.0, 0.9));
+        }
+        for (x, z) in LAMPS {
+            speck(&mut out.lit_soft, 0xffb45a, v3(ox + x, gy + LAMP_H - 0.1, oz + z), 1.1);
         }
     }
     // the street lamps, where the tile puts them (`edge_surface`: every fifth place of six metres
