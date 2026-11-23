@@ -1123,7 +1123,7 @@ mod tests {
                 // (the face's and the fingers' bones are driven by `face.rs` and `gesture.rs`)
                 // (skeleton v2's trunk and feet, `assets/hwm.py` `HumanSkeleton`: until the game
                 // drives them each hangs from its parent, and the figure moves as before)
-                const V2: [&str; 5] = ["spine", "chest", "clav", "foot", "toe"];
+                const V2: [&str; 7] = ["spine", "spine2", "chest", "chest2", "clav", "foot", "toe"];
                 let acted = crate::face::BONES.iter().chain(crate::gesture::BONES.iter()).chain(V2.iter()).any(|n| b.name == *n || b.name.strip_suffix("_l").or(b.name.strip_suffix("_r")) == Some(*n));
                 assert!(b.kind == 1 || acted || joints.iter().any(|j| j.0 == b.name), "{name}: the game drives no part called {}", b.name);
                 if b.kind == 1 {

@@ -1596,12 +1596,14 @@ class HumanSkeleton:
     # the hand, from the wrist (person_kit.hand): knuckle line, second joints, the root of the thumb
     KNUCKLE, JOINT2, THUMB, THUMB_DIR = -0.086, -0.120, (-0.006, -0.031, -0.024), (-0.30, -0.42, -0.86)
     IDX_Y, FNG_Y = -0.029, 0.009
-    # the trunk and the feet (skeleton v2, after every bone above): the lower back above the
-    # pelvis, the chest above it, each collarbone from the top of the breastbone, the ankle and
-    # the ball of the foot. (y, z) for the trunk; the feet sit under the hips at x = +-HIP_X.
-    # `band` is half the height over which a vertex goes from one to the next.
-    SPINE, SPINE_BAND = (0.025, 1.00), 0.07
-    CHEST, CHEST_BAND = (0.03, 1.18), 0.08
+    # the trunk and the feet (skeleton v2, after every bone above): the back in four above the
+    # pelvis (lower back, middle of the back, chest, upper back), each collarbone from the top of
+    # the breastbone, the ankle and the ball of the foot. Each piece of the back is (name, its
+    # helper's name, (y, z) of its pivot, band): `band` is half the height over which a vertex
+    # goes from the piece below to this one. The pivots run back as they go up, like a spine.
+    # The feet sit under the hips at x = +-HIP_X.
+    SPINE = (("spine", "waist", (0.025, 0.98), 0.05), ("spine2", "mid", (0.03, 1.08), 0.04),
+             ("chest", "back", (0.035, 1.18), 0.04), ("chest2", "upback", (0.04, 1.29), 0.045))
     CLAV = (0.03, -0.04, 1.40)
     ANKLE, ANKLE_BAND = (0.015, 0.085), 0.045
     BALL, BALL_BAND = (-0.115, 0.025), 0.02
@@ -1673,11 +1675,13 @@ class HumanSkeleton:
             t = "lr"[s < 0]
             ia = ix["fore_" + t]
             bone("wrist_" + t, ia, B[hands[t]]["pivot"], 1, ia, hands[t])
-        # skeleton v2: the trunk in three (body is now the pelvis), the collarbones, the feet.
-        # A game that does not drive these yet hangs each from its parent, so a file with them
-        # moves exactly as one without
-        sp = bone("spine", 0, (0, self.SPINE[0], self.SPINE[1]))
-        ch = bone("chest", sp, (0, self.CHEST[0], self.CHEST[1]))
+        # skeleton v2: the back in four above the pelvis (body), the collarbones, the feet. A game
+        # that does not drive these hangs each from its parent, so a file with them moves exactly
+        # as one without
+        back = [0]
+        for name, _, (y, z), _ in self.SPINE:
+            back.append(bone(name, back[-1], (0, y, z)))
+        ch = back[-1]
         clav = {}
         for s in (1, -1):
             clav["lr"[s < 0]] = bone("clav_" + "lr"[s < 0], ch, (s * self.CLAV[0], self.CLAV[1], self.CLAV[2]))
@@ -1688,13 +1692,13 @@ class HumanSkeleton:
         for s in (1, -1):
             t = "lr"[s < 0]
             toe[t] = bone("toe_" + t, foot[t], (s * self.HIP_X, self.BALL[0], self.BALL[1]))
-        bone("waist", 0, B[sp]["pivot"], 1, 0, sp)
-        bone("back", sp, B[ch]["pivot"], 1, sp, ch)
+        for k, (_, helper, _, _) in enumerate(self.SPINE):
+            bone(helper, back[k], B[back[k + 1]]["pivot"], 1, back[k], back[k + 1])
         for t in "lr":
             bone("ankle_" + t, ix["shin_" + t], B[foot[t]]["pivot"], 1, ix["shin_" + t], foot[t])
         for t in "lr":
             bone("ball_" + t, foot[t], B[toe[t]]["pivot"], 1, foot[t], toe[t])
-        # the neck now turns halfway from the chest, a shoulder halfway from its collarbone
+        # the neck now turns halfway from the top of the back, a shoulder from its collarbone
         at = {b["name"]: i for i, b in enumerate(B)}
         B[at["neck"]]["a"] = ch
         for t in "lr":
@@ -1704,23 +1708,24 @@ class HumanSkeleton:
         return self
 
     def _trunk(self, W, co, w):
-        """Adds the trunk's share `w` (n,) of each vertex, shared out by where the vertex is: the
-        pelvis (`body`) up to the lower back, through `waist` to `spine`, through `back` to
-        `chest`, and over the top of each shoulder to its collarbone. Every piece that touches
-        the trunk goes through here, so cloth worn in layers moves as one."""
+        """Adds the trunk's share `w` (n,) of each vertex, shared out by where the vertex is: up
+        the back from the pelvis (`body`) through each piece of `SPINE` in turn (through its
+        helper: `waist`, `mid`, `back`, `upback`), and over the top of each shoulder to its
+        collarbone. Every piece that touches the trunk goes through here, so cloth worn in layers
+        moves as one."""
         I = self.ix
         x, z = co[:, 0], co[:, 2]
-        p, h1, up = _chain(_ss((z - (self.SPINE[1] - self.SPINE_BAND)) / (2.0 * self.SPINE_BAND)))
-        s, h2, c = _chain(_ss((z - (self.CHEST[1] - self.CHEST_BAND)) / (2.0 * self.CHEST_BAND)))
+        below, rest = "body", w
+        for name, helper, (_, pz), band in self.SPINE:
+            a, h, b = _chain(_ss((z - (pz - band)) / (2.0 * band)))
+            W[:, I[below]] += rest * a
+            W[:, I[helper]] += rest * h
+            below, rest = name, rest * b
         top = _ss((z - (self.CLAV[2] - 0.10)) / 0.08)
         cl, cr = _ss((x - 0.06) / 0.08) * top, _ss((-x - 0.06) / 0.08) * top
-        W[:, I["body"]] += w * p
-        W[:, I["waist"]] += w * h1
-        W[:, I["spine"]] += w * up * s
-        W[:, I["back"]] += w * up * h2
-        W[:, I["chest"]] += w * up * c * (1.0 - cl - cr)
-        W[:, I["clav_l"]] += w * up * c * cl
-        W[:, I["clav_r"]] += w * up * c * cr
+        W[:, I[below]] += rest * (1.0 - cl - cr)
+        W[:, I["clav_l"]] += rest * cl
+        W[:, I["clav_r"]] += rest * cr
 
     def _foot(self, W, co, t, w):
         """Adds the shin's share `w` of a leg's vertices on side `t`, shared out down the leg:
@@ -1746,9 +1751,11 @@ class HumanSkeleton:
         limb = part.split("_")[0]
         if rigid or part in self.RIGID:
             if part == "body" and n:
-                # on the trunk: all on whichever of its bones has most of the piece's middle
+                # on the trunk: all on whichever of its bones (not a helper) has most of the
+                # piece's middle
                 c = np.zeros((1, len(self.bones)))
                 self._trunk(c, ((co.max(axis=0) + co.min(axis=0)) / 2.0)[None, :], np.ones(1))
+                c[0, [i for i, b in enumerate(self.bones) if b["kind"] != 0]] = 0.0
                 W[:, int(np.argmax(c[0]))] = 1.0
                 return W
             W[:, I.get("head" if part == "face" else part, 0)] = 1.0
@@ -1863,9 +1870,10 @@ SKIN_POSES = {
     "run": {"body": _rx(0.2), "thigh_l": _rx(-1.0), "shin_l": _rx(1.3), "thigh_r": _rx(0.5), "shin_r": _rx(0.5), "upper_l": _rx(0.7), "fore_l": _rx(-1.4), "upper_r": _rx(-0.7), "fore_r": _rx(-1.2), "head": _rx(-0.2)},
     "sit": {"thigh_l": _rx(-1.36), "shin_l": _rx(1.28), "thigh_r": _rx(-1.36), "shin_r": _rx(1.28), "upper_l": _rx(-0.7), "fore_l": _rx(-0.9), "upper_r": _rx(-0.7), "fore_r": _rx(-0.9), "head": _ry(-0.8)},
     "aim": {"upper_l": _ry(-0.5) @ _rx(-1.45), "fore_l": _rx(-0.25), "upper_r": _ry(0.15) @ _rx(-1.5), "fore_r": _rx(-0.1), "head": _ry(-0.2) @ _rz(-0.1), "thigh_l": _rx(-0.15), "thigh_r": _rx(0.15)},
-    # skeleton v2 at work (a file without those bones shows it at rest): the back bent forward and
-    # turned, the left shoulder shrugged, the left foot pushing off on its toes, the right heel down
-    "flex": {"spine": _ry(0.2) @ _rx(0.25), "chest": _ry(0.25) @ _rx(0.2), "clav_l": _rz(0.3), "thigh_l": _rx(0.35), "shin_l": _rx(0.5), "foot_l": _rx(0.6), "toe_l": _rx(-0.7),
+    # skeleton v2 at work (a file without those bones shows it at rest): the back curled forward
+    # and turned along its four pieces (the head kept up), the left shoulder shrugged, the left
+    # foot pushing off on its toes, the right heel down
+    "flex": {"spine": _ry(0.1) @ _rx(0.12), "spine2": _ry(0.12) @ _rx(0.12), "chest": _ry(0.12) @ _rx(0.12), "chest2": _ry(0.1) @ _rx(0.2), "head": _rx(-0.35), "clav_l": _rz(0.3), "thigh_l": _rx(0.35), "shin_l": _rx(0.5), "foot_l": _rx(0.6), "toe_l": _rx(-0.7),
              "thigh_r": _rx(-0.45), "shin_r": _rx(0.1), "foot_r": _rx(-0.35)},
     "crouch": {"body": _rx(0.5), "thigh_l": _rx(-1.9), "shin_l": _rx(2.1), "thigh_r": _rx(-1.2), "shin_r": _rx(1.9), "upper_l": _rz(0.5) @ _rx(-0.4), "fore_l": _rx(-1.9), "upper_r": _rz(-0.9), "fore_r": _rx(-0.5), "head": _rx(-0.45)},
 }
@@ -1899,16 +1907,16 @@ HAND_POSES = {
     "turn": {"upper_l": _rx(-0.9), "fore_l": _rx(-0.9), "upper_r": _rx(-0.9), "fore_r": _rx(-0.9), **_hand(1, 0.5, 0.6, 0.3, _rx(0.6)), **_hand(-1, 0.5, 0.6, 0.3, _rx(-0.6))},
 }
 _FK_PARENT = {"head": "body", "thigh_l": "body", "thigh_r": "body", "upper_l": "body", "upper_r": "body", "shin_l": "thigh_l", "shin_r": "thigh_r", "fore_l": "upper_l", "fore_r": "upper_r", "hand_r": "fore_r"}
-# With skeleton v2 the head rides the chest and each arm its collarbone (the poses that do not turn
+# With skeleton v2 the head rides the top of the back and each arm its collarbone (the poses that do not turn
 # those bones come out exactly as with `_FK_PARENT`)
-_FK_PARENT_V2 = {**_FK_PARENT, "head": "chest", "upper_l": "clav_l", "upper_r": "clav_r"}
+_FK_PARENT_V2 = {**_FK_PARENT, "head": "chest2", "upper_l": "clav_l", "upper_r": "clav_r"}
 
 
 def skin_pose(bones, pose):
     """World rotation and position (game space) of every bone's joint for a pose, helpers derived
     exactly as the game derives them: [(R 3x3, p 3)]."""
     ix = {b["name"]: i for i, b in enumerate(bones)}
-    fk = _FK_PARENT_V2 if "chest" in ix and "clav_l" in ix else _FK_PARENT
+    fk = _FK_PARENT_V2 if "chest2" in ix and "clav_l" in ix else _FK_PARENT
     out = [None] * len(bones)
 
     def solve(i):

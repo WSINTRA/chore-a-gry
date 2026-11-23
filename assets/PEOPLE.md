@@ -67,9 +67,10 @@ about the neck and the hand's scale about the wrist (`HumanSkeleton.fit`):
 | `wrist_l/r` (helper) | | the hand's pivot | derived halfway between forearm and hand, so the cuff turns with the wrist |
 
 Last come the trunk and the feet (skeleton v2; bones, pivots and weights in `assets/MAPS.md`
-"Skinned characters"): `spine`, `chest`, `clav_l/r`, `foot_l/r`, `toe_l/r` and the helpers
-`waist`, `back`, `ankle_l/r`, `ball_l/r`, 58 bones in all. Nothing in a builder changes: the
-trunk is shared out over pelvis, spine, chest and collarbones by height, and the shoe, still built
+"Skinned characters"): the back in four (`spine`, `spine2`, `chest`, `chest2`), `clav_l/r`,
+`foot_l/r`, `toe_l/r` and the helpers `waist`, `mid`, `back`, `upback`, `ankle_l/r`, `ball_l/r`,
+62 bones in all. Nothing in a builder changes: the trunk is shared out over the pelvis, the four
+pieces of the back and the collarbones by height, and the shoe, still built
 under `shin_*`, over shin, foot and toe. Until the game drives them they hang from their parents.
 
 The head's own skin is built as a piece marked `k.face(ob)` and weighted as "face": to the jaw

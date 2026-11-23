@@ -351,26 +351,56 @@ struct HumanGfx {
     fingers: [Option<crate::gesture::HandRig>; 2],
     /// Skeleton v2's trunk and feet, when the file has them (`assets/MAPS.md`).
     trunk: Option<Trunk>,
+    /// How much of `HUNCH` this one carries: 1 for the player, each townsperson their own
+    /// (`look_hunch`).
+    hunch: f32,
 }
 
-/// The bones of skeleton v2 (`assets/hwm.py` `HumanSkeleton`): the back in two above the pelvis
+impl HumanGfx {
+    fn with_hunch(mut self, hunch: f32) -> Self {
+        self.hunch = hunch;
+        self
+    }
+}
+
+/// How stooped a townsperson of this look stands, from upright (0) to a little more than the
+/// player (1.2): fixed for a look, so the same person always carries themselves the same way.
+fn look_hunch(look: u32) -> f32 {
+    (look.wrapping_mul(2654435761) >> 16) as f32 % 13.0 / 10.0
+}
+
+/// The bones of skeleton v2 (`assets/hwm.py` `HumanSkeleton`): the back in four above the pelvis
 /// (`body`), the collarbones, the feet and toes. Each is a pivot under its parent, as the file
-/// has it (spine under body, chest under spine, a collarbone under the chest, a foot under its
-/// shin, a toe under its foot), and the head hangs from the chest. `pose_human` turns them;
-/// left at rest the figure is posed exactly as one without them.
+/// has it (each piece of the back on the one below, a collarbone on the top of the back, a foot
+/// under its shin, a toe under its foot), and the head hangs from the top of the back.
+/// `pose_human` turns them; left at rest the figure is posed exactly as one without them.
 struct Trunk {
-    spine: H,
-    chest: H,
+    /// lower back, middle of the back, chest, upper back (`BACK`)
+    back: [H; 4],
     clav: [H; 2],
     foot: [H; 2],
     toe: [H; 2],
     /// their bind pivots, in the figure's space
-    at_spine: V3,
-    at_chest: V3,
+    at_back: [V3; 4],
     at_clav: [V3; 2],
     at_foot: [V3; 2],
     at_toe: [V3; 2],
 }
+
+/// The pieces of the back, from the pelvis up (`Trunk::back`).
+const BACK: [&str; 4] = ["spine", "spine2", "chest", "chest2"];
+
+/// How a stance, a lean, a twist or a tip is shared out up the back (`BACK`): each column adds
+/// to one; the pelvis takes `PELVIS_LEAN` of a lean before any of this.
+const BACK_LEAN: [f32; 4] = [0.15, 0.15, 0.15, 0.15];
+const BACK_YAW: [f32; 4] = [0.2, 0.25, 0.3, 0.25];
+const BACK_TIP: [f32; 4] = [0.25, 0.25, 0.25, 0.25];
+const PELVIS_LEAN: f32 = 0.4;
+/// The forward hunch the player carries: how far each piece of the back curls forward at rest
+/// (radians, most of it high in the back), and how far the shoulders come round with it. Each
+/// figure carries its own share of it (`HumanGfx::hunch`).
+const HUNCH: [f32; 4] = [0.0, 0.03, 0.05, 0.09];
+const HUNCH_SHOULDERS: f32 = 0.10;
 
 /// The skinned mesh of a figure and the bones the game derives for it.
 struct SkinRig {
@@ -528,7 +558,7 @@ fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
         scene.link(node, root);
         SkinRig { node, helpers }
     });
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk }
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0 }
 }
 
 /// Finds skeleton v2's bones among a skinned figure's, and hangs the head from the chest (at the
@@ -536,20 +566,18 @@ fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> HumanGfx {
 fn trunk_rig(scene: &mut Scene, bones: &[Bone], nodes: &[H], head: Option<H>) -> Option<Trunk> {
     let find = |n: &str| bones.iter().position(|b| b.name == n && b.kind == 0).map(|i| (nodes[i], bones[i].pivot));
     let pair = |n: &str| Some([find(&format!("{n}_l"))?, find(&format!("{n}_r"))?]);
-    let ((spine, at_spine), (chest, at_chest)) = (find("spine")?, find("chest")?);
+    let back = [find(BACK[0])?, find(BACK[1])?, find(BACK[2])?, find(BACK[3])?];
     let (clav, foot, toe) = (pair("clav")?, pair("foot")?, pair("toe")?);
     if let (Some(h), Some(neck)) = (head, bones.iter().find(|b| b.name == "head")) {
-        scene.link(h, chest);
-        scene.node(h).set_position(neck.pivot - at_chest);
+        scene.link(h, back[3].0);
+        scene.node(h).set_position(neck.pivot - back[3].1);
     }
     Some(Trunk {
-        spine,
-        chest,
+        back: back.map(|c| c.0),
         clav: clav.map(|c| c.0),
         foot: foot.map(|c| c.0),
         toe: toe.map(|c| c.0),
-        at_spine,
-        at_chest,
+        at_back: back.map(|c| c.1),
         at_clav: clav.map(|c| c.1),
         at_foot: foot.map(|c| c.1),
         at_toe: toe.map(|c| c.1),
@@ -561,7 +589,7 @@ fn trunk_rig(scene: &mut Scene, bones: &[Bone], nodes: &[H], head: Option<H>) ->
 fn relax_trunk(scene: &mut Scene, g: &HumanGfx, w: f32) {
     let Some(t) = &g.trunk else { return };
     let id = UnitQuaternion::identity();
-    for h in [t.spine, t.chest, t.clav[0], t.clav[1], t.foot[0], t.foot[1], t.toe[0], t.toe[1]] {
+    for h in t.back.into_iter().chain(t.clav).chain(t.foot).chain(t.toe) {
         let cur = scene.get(h).map_or(id, |n| n.rot);
         scene.node(h).set_rotation(blend(cur, id, w));
     }
@@ -927,16 +955,20 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let qb = rot_x(lean) * rot_y(twist) * rot_z(roll - side);
     let (body_f, chest_f, chest_at) = match &g.trunk {
         Some(t) if v2 => {
-            let qp = rot_y(p_yaw) * rot_z(p_roll) * rot_x(lean * 0.4);
+            let qp = rot_y(p_yaw) * rot_z(p_roll) * rot_x(lean * PELVIS_LEAN);
             let body_f = (hip - qp * hip + v3(sway, 0.0, 0.0), qp);
-            // the shoulders end up turned by `twist` and tipped half the pelvis's way back
-            let (yaw, tip) = (twist - p_yaw, -side - 1.5 * p_roll);
-            let qs = rot_x(lean * 0.3) * rot_y(yaw * 0.45) * rot_z(tip * 0.5);
-            let qc = rot_x(lean * 0.3) * rot_y(yaw * 0.55) * rot_z(tip * 0.5);
-            scene.node(t.spine).set_rotation(qs);
-            scene.node(t.chest).set_rotation(qc);
-            let chest_f = then(then(body_f, (t.at_spine, qs)), (t.at_chest - t.at_spine, qc));
-            (body_f, chest_f, t.at_chest)
+            // up the back: the rest of the lean, and his hunch (less of it when he aims); the
+            // shoulders end up turned by `twist` and tipped half the pelvis's way back
+            let (yaw, tip, hunch) = (twist - p_yaw, -side - 1.5 * p_roll, g.hunch * (1.0 - 0.6 * aim));
+            let mut f = body_f;
+            let mut below = V3::zeros();
+            for k in 0..4 {
+                let q = rot_x(lean * BACK_LEAN[k] + HUNCH[k] * hunch) * rot_y(yaw * BACK_YAW[k]) * rot_z(tip * BACK_TIP[k]);
+                scene.node(t.back[k]).set_rotation(q);
+                f = then(f, (t.at_back[k] - below, q));
+                below = t.at_back[k];
+            }
+            (body_f, f, below)
         }
         _ => {
             // (a figure with skeleton v2 that is dead: its back and feet at rest, so it lies as
@@ -996,9 +1028,10 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
             Some(t) if v2 => {
                 // (skeleton v2) the collarbone carries the shoulder: forward with the arm's swing,
                 // up with a shrug and a breath
-                let qcl = rot_y(-sx * 0.12 * stride * sh_a) * rot_z(sx * (act.shrug + breath * still) / 0.17);
+                // (and round with his hunch)
+                let qcl = rot_y(-sx * (0.12 * stride * sh_a + HUNCH_SHOULDERS * g.hunch * (1.0 - 0.6 * aim))) * rot_z(sx * (act.shrug + breath * still) / 0.17);
                 scene.node(t.clav[kx]).set_rotation(qcl);
-                let cl = then(chest_f, (t.at_clav[kx] - t.at_chest, qcl));
+                let cl = then(chest_f, (t.at_clav[kx] - chest_at, qcl));
                 cl.0 + cl.1 * (v3(sx * SHOULDER_X, SHOULDER_Y, 0.0) - t.at_clav[kx])
             }
             _ => hip + qb * v3(sx * SHOULDER_X, SHOULDER_Y - HIP_Y + act.shrug + breath * still, 0.0),
@@ -1786,7 +1819,7 @@ impl Render {
         if want_driver != self.traps[&c.id].driver.is_some() {
             let d = if want_driver {
                 let (hs, size) = self.ped_surf(driver_look(c.id));
-                Some(build_human(scene, &hs, size))
+                Some(build_human(scene, &hs, size).with_hunch(look_hunch(driver_look(c.id))))
             } else {
                 None
             };
@@ -1959,7 +1992,7 @@ impl Render {
                     // men of the town: not the two women's models
                     let look = [0u32, 1, 2, 3, 4, 7, 8, 9][((c.id.wrapping_mul(7919) + k * 13) >> 2) as usize % 8] + 10 * (c.id + k);
                     let (hs, size) = self.ped_surf(look);
-                    men.push(build_human(scene, &hs, size));
+                    men.push(build_human(scene, &hs, size).with_hunch(look_hunch(look)));
                 }
                 let lead = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
                 self.courses.insert(c.id, CourseGfx { dog, hare, men, lead });
@@ -2169,7 +2202,7 @@ impl Render {
                     // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
                     let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
                     let (hs, size) = if c.kind.is_cop() { self.human_surf(if c.kind == CarKind::Swat { HKind::Swat } else { HKind::Cop }, c.id) } else { self.ped_surf(look) };
-                    Some(build_human(scene, &hs, size))
+                    Some(build_human(scene, &hs, size).with_hunch(look_hunch(look)))
                 } else {
                     None
                 };
@@ -2277,7 +2310,7 @@ impl Render {
             seen.insert(h.id);
             if !self.humans.contains_key(&h.id) {
                 let (hs, size) = self.human_surf(h.kind, h.look);
-                let g = build_human(scene, &hs, size);
+                let g = build_human(scene, &hs, size).with_hunch(look_hunch(h.look));
                 self.humans.insert(h.id, g);
             }
             let g = self.humans.get_mut(&h.id).unwrap();
@@ -2324,7 +2357,7 @@ impl Render {
                 }
                 if self.rider.is_none() {
                     let (hs, size) = self.ped_surf(r.look);
-                    self.rider = Some((r.look, build_human(scene, &hs, size)));
+                    self.rider = Some((r.look, build_human(scene, &hs, size).with_hunch(look_hunch(r.look))));
                 }
                 let car = r.car.and_then(|id| sim.cars.iter().find(|c| c.id == id));
                 let g = &mut self.rider.as_mut().unwrap().1;
@@ -2735,7 +2768,7 @@ mod tests {
         let mut scene = Scene::new();
         let mut g = build_human(&mut scene, &hs, 1.0);
         assert!(g.trunk.is_some(), "the shipped player has skeleton v2");
-        let joints = [("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("chest", "spine"), ("clav_l", "chest"), ("clav_r", "chest"), ("head", "chest"), ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("foot_l", "shin_l"), ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")];
+        let joints = [("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("spine2", "spine"), ("chest", "spine2"), ("chest2", "chest"), ("clav_l", "chest2"), ("clav_r", "chest2"), ("head", "chest2"), ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("foot_l", "shin_l"), ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")];
         let (mut roll_min, mut roll_max, mut bent) = (f32::MAX, f32::MIN, 0.0f32);
         for (speed, near, label) in [(1.6, false, "walking"), (6.5, false, "running"), (0.0, true, "stood")] {
             for i in 0..48 {
@@ -2752,7 +2785,7 @@ mod tests {
                 let t = g.trunk.as_ref().unwrap();
                 let foot = scene.get(t.foot[0]).unwrap().rot.angle();
                 (roll_min, roll_max) = (roll_min.min(foot), roll_max.max(foot));
-                bent = bent.max(scene.get(t.spine).unwrap().rot.angle());
+                bent = bent.max(t.back.iter().map(|h| scene.get(*h).unwrap().rot.angle()).fold(0.0, f32::max));
                 // (the first frames ease into the speed)
                 if i > 10 {
                     let mut ground = f32::MAX;
