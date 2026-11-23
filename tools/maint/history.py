@@ -32,7 +32,7 @@ def area(f):
     if f.startswith('core/map/'):
         return 'map-data'
     for p, a in (('game/', 'fyrox'), ('webgpu/', 'webgpu'), ('executor-wasm/main.js', 'page'), ('executor-wasm/index.html', 'page'), ('executor-wasm/styles', 'page'),
-                 ('harness/scenarios/', 'scenarios'), ('harness/TASKS.md', 'tasks'), ('harness/README.md', 'docs'), ('harness/', 'harness-code'), ('assets/', 'blender'),
+                 ('harness/scenarios/', 'scenarios'), ('harness/TASKS.md', 'tasks'), ('harness/tasks/', 'tasks'), ('harness/README.md', 'docs'), ('harness/', 'harness-code'), ('assets/', 'blender'),
                  ('story/', 'story'), ('docs/', 'docs'), ('CLAUDE.md', 'docs'), ('core/MAP.md', 'docs'), ('README.md', 'docs'), ('tools/', 'tools'), ('executor', 'executor')):
         if f.startswith(p):
             return a

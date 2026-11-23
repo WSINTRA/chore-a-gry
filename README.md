@@ -132,7 +132,7 @@ file (`webgpu/src/mirror.rs`).
 - `executor/` - desktop executor (`cargo run -p executor --release`; no HUD or audio there)
 - `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `lights.rs`, `surfaces.rs`, `ground.wesl`, `leaf.wesl`, `grass.rs`, `rain.rs`, `assets.rs`)
 - `tools/maps/` - makes `game/assets-webgpu/` from the delivered assets (run it after a Blender bake)
-- `harness/` - the play-test harness (`README.md` there), scenarios and the backlog (`TASKS.md`)
+- `harness/` - the play-test harness (`README.md` there), scenarios and the backlog (`tasks/`, one file per area)
 
 ## Tests
 

@@ -90,13 +90,13 @@ over the water, up a ladder).
 
 ## The loop
 
-1. Pick a task from `TASKS.md` (or write one: what is wrong, which shot shows it, how to tell it is fixed).
+1. Pick a task from `tasks/` (one file per area; `tasks/README.md` lists them) (or write one: what is wrong, which shot shows it, how to tell it is fixed).
 2. Run the scenario named in the task and look at `contact.png`, then individual shots.
 3. Change the code (`core/src/*.rs` for what happens and how things move, `webgpu/src/*.rs` or
    `game/src/backend.rs` for how a client draws it, `executor-wasm/main.js` for the page).
 4. `node hw.mjs build`, re-run the same scenario, compare the shots with what the task describes.
 5. Run `node hw.mjs run smoke` before finishing; it must pass.
-6. Update `TASKS.md`: mark the task done with one line on what changed, and add any new problems you saw.
+6. Update the area's file in `tasks/`: mark the task done with one line on what changed, and add any new problems you saw.
 
 Do not run two builds in parallel, or a build during a scenario run you want frame rates from.
 

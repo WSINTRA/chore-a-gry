@@ -224,8 +224,11 @@ on frame rate.
   an index of the files. The two contract tests read every `harness/docs/*.md` at test time, so a
   new subsystem adds a file without touching the README's tables or the tests; `contracts.py` and
   `docs.py` read the folder too.)
-- [ ] **6.2** Split `harness/TASKS.md` into `harness/tasks/<area>.md`, with an index. Update
-  `CLAUDE.md`'s pointer.
+- [x] **6.2** Split `harness/TASKS.md` into `harness/tasks/<area>.md`, with an index. Update
+  `CLAUDE.md`'s pointer. (Twelve files, one per old section, lines moved verbatim (the joined
+  files diff clean against the old list); the index is `harness/tasks/README.md`. Pointers fixed
+  in `CLAUDE.md` (which now also names `harness/docs/`), the root and harness READMEs,
+  `docs/STORY.md`, `docs/STORY_PIPELINE.md`, `tools/maps` and `history.py`.)
 
 ## Epic 7: Narrow the client API (report task 7)
 
@@ -339,3 +342,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 5.5a pubcheck, client-unnamed items pub(crate) | 4.9 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.5b fields that only showed internal types | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 6.1 harness/docs per subsystem | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 6.2 harness/tasks per area | 4.9 | 19/32 | 782 | 68% | 0 |

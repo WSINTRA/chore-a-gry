@@ -1,0 +1,207 @@
+# The map (user request)
+
+- [x] **M1 The first view must not change.** See S1: all 81 cells are made before the first
+  frame; the distant map (M3) is also built on the first frame.
+- [x] **M2 A fixed, authored heartland with procedural edges.** Done: see "What was built" below.
+  Original note: Today every block is derived from
+  a hash of its coordinates: the same every session, but nobody chose it. The user wants "a map
+  that's baked in, and the edges of it procedurally generated as we move towards the furthest
+  edges". Make the central region (roughly 3 km square round the start: the home estate, the
+  green, a town centre, the works, the seafront, a ring of farms and the nearest moor) a designed
+  layout stored as data in the repo (a district-and-landmark plan plus a height map, editable by
+  hand), built once into mesh packs that the client streams, with named landmark places (a pub,
+  the scrapyard, the market, the horse fair field, a church, a viaduct). Beyond its border keep
+  the current procedural generation, blended across a few blocks so the join does not show.
+  Fixed when: the plan file exists and changing it changes the map; two sessions show the same
+  heartland; jobs can name real places; `terrain`/`districts` scenarios still pass.
+- [x] **M3 Distant land matches near land.** `render.rs` `Far` + `town/far.rs`: out to 24 blocks
+  (1.9 km) every block is drawn from the same plan and rules as the real cell: its ground in the
+  real texture with the carriageways between blocks at their class's width, buildings as boxes
+  with roof colours (semis, terraces, towers by their real number of floors, parades, sheds,
+  cooling towers, stacks, the gas holder, the church and spire, the viaduct, the mast, the
+  engine house, the pier, floodlights), woods as blobs, hedges and walls as strips, the beck
+  as a line of water. The boxes are 0.5 m smaller than the real buildings so they are hidden
+  inside them once the cell loads; trees and hedges are left out wherever the real cell is
+  loaded. Rebuilt every 320 m of travel (about as much work as the old plain mesh). Both
+  clients. Scenarios `far`, `map-aerial` (`whole-town-from-very-high` is nearly all stand-ins).
+
+**What was built for M2** (the plan is `core/map/*.txt`, the format `core/MAP.md`):
+Skelby, 38 x 38 blocks. The Front with Coronation Amusements and Skelby Pier; Staithe Bank's
+terraces climbing 20 m to the town centre (High Street, Skelby Market Place, the Post Office,
+St Hilda's, the bus station, The Wagon and Horses, Savemore); Skel Beck running down a valley
+across the north of the town with a stone bridge face at every road; Beckfoot Works on the flat
+beyond it with Hartwell's Yard, the power station's cooling towers, the gas works and the Beck
+Lane football ground; council estates on the edges (Whinney Garth, the home estate, with The
+Green and the wagon; Carr Lane; Langrigg with its school; Howe Bank) and The Heights' tower
+blocks; allotments, the cemetery, the Fair Field and Cob Close on the southern edge; farms,
+woods and lanes all round; Skelby Moor to the north-west with the Raven Howe mast and a trig
+point, Blea Rigg to the south-west with the ruined engine house; the brick Skelby Viaduct over
+the beck's gill west of town. Three main roads (Langrigg Road, Moor Road - High Street - Staithe
+Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landmarks`, `border`,
+`far`.
+
+Still wrong, roughly by how much it shows:
+
+- [x] **M4 The grid shows.** Superseded by M14: the town is built on the road network of
+  `core/map/network.txt` and the lattice, `roads.txt` and `tools/townplan.py` are gone. What
+  follows is the history. What was done on the lattice: `roads.txt` can leave a road out
+  (`none`), make it a `track` or a `path`, or `merge` a rectangle of blocks into one holding;
+  about 840 stretches are left out, 260 are tracks and 210 paths (`tools/townplan.py` drafts
+  them, seeded, checking that everything left can be reached). Traffic keeps to the roads that
+  are there and out of dead ends (`world::neighbors`, `through_node`; tests
+  `the_roads_that_are_left_still_join_up`, `traffic_keeps_to_the_roads_that_are_there`); fields
+  run across missing lanes and are cut by hedges on no grid, woods spill over, the town's
+  closed streets are back yards, greens and works yards; the map and the distant stand-ins
+  follow. `map-aerial` (`viaduct-low`, `skelby-moor-and-the-mast`, `fair-field-and-the-south-
+  edge-of-town` against `harness/out/before-town/`), `t-junction`. Still wrong, and not to be
+  fixed on the lattice: no road bends; the terraces and the centre are still islands of 64 m in
+  16 m of tarmac (`town-centre-looking-north`); every estate block is the same two rows of
+  semis (no closes or crescents); Staithe Steps is a level cobbled path with no steps; the
+  viaduct still runs due north; the coast is a ruled line; outside the plan the lattice is whole.
+- [ ] **M5 Landmarks are plain.** `landmarks`: the church has no buttresses or tracery and its
+  windows are dark panes; the scrapyard's crane is a few yellow boxes and its heaps are brown
+  blobs (`scrapyard-inside`); the bus station has no buses; the football stand has no seats or
+  crowd; the market stalls have no traders (nobody stands at a landmark: pedestrians only walk
+  the pavements); the fair has horses, wagons and traps but no people; the pub's lettering is
+  mirrored on its second bay (an old fault of `pub_house`). Partly done: the sign font has lower
+  case, digits and the apostrophe ("HARTWELL'S", "St Hilda's Church"), every pub has its own
+  name on a fascia, and the places have people (M12). The rest stands.
+- [x] **M6 The beck is a ditch.** It winds and widens into pools (`world::beck_course`), runs
+  through the block edges where no road crosses, has eight road bridges, six narrow stone
+  footbridges on paths, stepping stones here and there, and trees that follow its banks; east
+  of Coast Road it runs walled through the Coble Landing (cobles hauled out on a cobbled hard,
+  net sheds, the kipper house) and out of an arch in the sea wall across the sands, with the
+  working cobles drawn up beside it (`town/water.rs`). `beck`. Still wrong: flat blue water with
+  no flow; the bridge arches are still dark rectangles; a footbridge is a causeway with a
+  painted arch, not a span; the stepping stones are decoration (he wades); nothing floats; the
+  channel is the same V in town as in the fields except at the Landing.
+- [ ] **M7 Nothing uses the viaduct or the pier.** The viaduct's deck cannot be reached or
+  walked; the pier can be walked (`world::pier_deck`) but his feet are really on the sand
+  below, so shots are fired from there and a jump looks odd, and the sands cannot be walked
+  under it.
+- [ ] **M8 Stand-ins are guesses where the cell is random.** Partly done: park and hedgerow
+  trees, the beck's trees and which market stalls are up are now chosen by hash and agree
+  (`park_trees`, `hedge_trees`, `beck_trees`, `crowd::market_stall`), and the stand-ins know
+  about missing roads, inner hedges, the station and the Landing. The rest stands. Original
+  note: Park and hedgerow trees are at
+  different places in the stand-in and the cell, a town-centre block's second parade is always
+  drawn short, and stacked scrap, market stalls, graves and allotment sheds have no stand-in, so
+  those change as a cell loads at 320 m (`far` `town-from-a-kilometre-nearer` against
+  `town-on-arriving`). Fixed when: the random choices that show from a distance are made by
+  hash, as the towers' and the works' now are (`town::tower_floors`, `works_kind`).
+- [ ] **M9 The edge of the plan is all moor.** `border` (`north-edge-*`, `south-edge-*`): the
+  procedural rules make high rough ground round most of the plan, held down near it
+  (`world::CALM`) but still moor and pines, so the designed farmland ends in a ring of
+  heather except to the west. Not a seam, but not chosen either. Fixed when: the procedural
+  ruggedness is turned down near the plan as its height is, or the plan grows.
+- [x] **M10 No street names or signposts.** Every road in town has a name (the authored ones in
+  `network.txt`, the generated ones from `core/map/streets.txt`, a list of about 900, then word
+  lists; test `every_street_has_a_name_that_can_be_written`). On the road graph
+  (`town/signs.rs`): a name plate at the back of the pavement round each corner of a town
+  junction of three or more, facing across the street it names, and where a lane leaves a
+  bigger road (`plates_at`); a fingerpost where a main or A-road meets others, roundabouts
+  included, with arms at any angle (`fingerpost_at`); "SKELBY welcomes careful drivers" where
+  each A-road or main road comes into town (`town_signs`); flags with the route at bus stops.
+  `names`, `signs`. Still wrong: plates are on posts, never on a wall; at a junction with a
+  very short arm the plate can stand in the corner of the next one; the works gates and farms
+  lost their boards with the lattice; signs are not lit at night.
+- [ ] **M12 People at places are thin.** `people-places`. `core/src/crowd.rs` puts people where
+  they would be by the part of the day: traders and browsers at the market, queues at the bus
+  station and the stops, drinkers and smokers at the pubs, a queue and a crowd at Beck Lane of
+  an afternoon and a kick-about of an evening, dealers at the fair, allotment holders, anglers
+  on the pier, walkers on the front, kids on some estate corners, games on the school field.
+  They stand, browse, queue, sit, walk a line or run about; they step out of a vehicle's way,
+  run from gunfire and come back (four unit tests). Still wrong: a kick-about has no ball;
+  leaning has no pose (they stand by the wall), and sitting is the car-seat fold at bench
+  height (`render.rs` `stay_pose`, to be reconciled with the skinned characters); nobody has
+  anything in their hands (no rod, pint, lead or dog); queues do not shuffle forward and
+  nobody boards the bus; the football crowd stands on the grass in front of the stand, not on
+  the terracing; the same people are there all day until the part of the day changes; nobody
+  speaks. Fixed when: props in hands, a ball, a leaning pose, a queue that moves when the bus
+  comes, and barks in the town's voice (`docs/STORY.md`).
+- [ ] **M13 The bus is a green van.** `bus`. The 12 Circular (`core/src/bus.rs`) is the panel van
+  in a green livery, sent round a loop of junctions made from a named sequence of roads (High
+  Street, Staithe Bank, Coast Road, Beckfoot Road, Beck Lane), pulling up beside the shelter of
+  each of its seven stops (a shelter, a cage on the road, a flag with the route and a queue,
+  placed on the route by name) and standing seven seconds. `spawn bus`, `watch bus` and the
+  snapshot's `bus_stop` follow it. Fixed when: it is a bus (a model with a destination blind),
+  people get on and off, and the player can ride it (the story's first scene is a bus ride in).
+- [x] **M14 The town on a road graph is the town.** Done (this pass): jobs and their boards are
+  placed from named places, plots and points beside the roads (`roads/spots.rs`,
+  `jobs::boards`, `build_job`); the bus runs a route of graph edges and stops at shelters it
+  puts up; name plates, fingerposts and town signs stand at the graph's junctions; every tile
+  has its queue at the bus stop, kids on the estates and walkers on the greens; traffic,
+  pedestrians, the police and the respawn come from the graph; the bypass goes over Langrigg
+  Road and the railway on bridges with embankments, abutments and a level for vehicles
+  (`bypass-bridge`); council estates have rows of four, garage courts and back gardens cut to
+  fit; landmark sites face their roads at any angle (the works have far stand-ins; the low landmarks pop in at 320 m among the houses' stand-ins); the lattice,
+  `roads.txt`, the street numbering, `townplan.py` and `?roads=` are gone; every scenario was
+  moved to places, streets and lanes. Still wrong, roughly by how much it shows:
+  - [x] **Ground textures change on the 4 m lattice.** Done: a 4 m square whose corners lie on
+    different ground is cut along the true line between them (`graph::mixed_ground`).
+  - [x] **Junction corners are chamfered.** Done: kerbs curve round each corner with a radius by
+    class (`Class::kerb_radius`, the edges cut back by it; `Edge::ma/mb` is the mouth where the
+    give-way line goes); roundabouts have a line round the island, broken lines across the
+    mouths and a chevron board facing each road in (`new-streets` `staithe-roundabout`). Still:
+    AI traffic keeps one speed per class and does not signal or queue well.
+  - [x] **The outskirts are finite.** Lanes are now generated to about 6 km out (`layout::lanes`),
+    beyond which (and beyond the A-roads' ends at 4 km) there are still no roads: the network is
+    built once at start-up, so truly endless lanes would want it streamed.
+  - [x] **The estates are thinner than the real thing.** Done: 25 to 27 houses to the hectare on
+    every council estate (19 to 22 before; test `estate_density` fails under 24): pairs across
+    junction corners, loops 60 m apart, rows of four and six, plots laid short first and gardens
+    let out after, tight loop bends eased locally. The closes (Garth Park, Ings Park, Nab Rise)
+    are still 7 to 9 to the hectare, which is what most of `estate` `estate-from-the-air` shows.
+  - [ ] **The viaduct and the pier** are still placed by `landmarks.txt` cells; they happen to
+    stand on the railway (x = -1320) and off the Front (z = -520) as the network has them, but
+    moving either in `network.txt` does not move them, and the rail is draped on the ground
+    either side of the viaduct.
+  - [x] **Paving in shade reads blue.** Done on WebGPU (`sky.rs`): the day's white balance is
+    warmed along the daylight line (`wb`, `wb_g`), the darker parts keep less colour by day
+    (`shade_sat`) and the flat fill is grey by day (`fill_grey`); sunlit colour is unchanged.
+  - [x] **The bridge's embankments** take grass, not the crop of the field they rise from
+    (`graph::ground_cover`). Still: a vehicle that leaves a deck sideways drops to the ground.
+  - [x] **The distant town is black at night; low landmarks pop in at 320 m.** Done: lit
+    windows, street lamps with their pools, the Front's illuminations and the power station's
+    warning lights as specks on the far map after dark; boxes for the low landmarks where their
+    tile is not loaded; stars and a moon (WebGPU, `stars.rs`). Still: no glow in the sky over
+    the works (only their lamps), the specks are the same every night.
+  - [x] **Town centre and terraces.** Shops in the centre have two or three floors of flats over
+    them and walled yards behind (the bare paving inside the blocks is mostly yards now); one
+    terraced street end in three is a corner shop; the market place is closed in by shops down
+    one side as well as the back (the other side is where the traders' vans stand, which the
+    `stall` job uses).
+  - Superseded notes from before the switch: `new-aerial`, `new-streets`,
+  `new-drive` (they run with `?roads=new`), `harness/out/roads/town.png`. Done: the graph, the
+  authored network and the district generators with their tests and map picture; tiles built
+  on it (graded ground, road surfaces and junctions, houses at any angle with oriented
+  colliders, landmark sites, fields and hedges on no grid, far stand-ins, the page's map);
+  traffic following lanes and turn paths and giving way, people on pavements. To do before it
+  can be the default, roughly in order:
+  - **Jobs and boards** (`jobs.rs`) still find their places and targets by block: boards stand
+    at the lattice's coordinates and targets land in gardens. They need `Layout::places` and
+    points on edges (`Net::lane`, `Net::route` for distances).
+  - **The bypass bridge.** The graph has the grade separation at Langrigg Road (`bridge` in
+    `network.txt`, four slip roads, two roundabouts) but `ground_y` has one height per point,
+    so the two roads cross on the level without meeting. Needs a deck that vehicles on the
+    bypass are held to (a level flag on `Car`, set on the approaches).
+  - **Bus, signs, fingerposts, people of ordinary blocks** (`bus::route`, `signs::cell_signs`,
+    `signs::street`, `fingerpost_arms`, `town_sign_at`, `crowd::spots` for non-landmark blocks)
+    are off on the graph; `world::street_at` and the landmark crowds are on it.
+  - **Landmark sites are square to the map**, not to their street, and the landmark builders'
+    odd small parts (signs, some props) assume one of four rotations; sites pop in at 320 m
+    (no far stand-in). The viaduct stands where the lattice had it and the line is draped on
+    the ground either side; railway crossings are on the level.
+  - **Ground textures change on the 4 m lattice**, so district and field edges are stepped
+    from the air (`new-aerial` `terraces-from-straight-above`).
+  - **Junction corners are chamfered**, not radiused; no markings on roundabouts beyond the
+    give-way lines; AI traffic keeps one speed per class and does not signal or queue well.
+  - **The outskirts are finite**: lanes are generated to about 1.5 km beyond the plan
+    (`layout::lanes`) and the A-roads stop there. Beyond is open country with no roads.
+  - The lattice-only scenarios (`landmarks`, `job-*`, `bus`, `people-places` ...) need their
+    coordinates moved once the above is done, then `roads::on` can default to true and the
+    lattice code (`world::road_ns/ew`, `town::frame_town`, `markings`, `sim` spawn code,
+    `roads.txt`, `streets.txt` numbering) can go.
+- [ ] **M11 The map files are edited as text.** A painter for `network.txt` (roads, districts,
+  places over the heights) would make design faster than editing points and redrawing the
+  picture.

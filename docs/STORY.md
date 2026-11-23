@@ -3,7 +3,7 @@
 This is the plan for turning the story into a game: who it is about, what happens, what the
 player does at each beat, and what has to be built (missions, dialogue, cut scenes, performance,
 sound) to make it land. It is a working document. Sections marked **Decide** need the author's
-call; sections marked **Build** are work for the backlog (`harness/TASKS.md`).
+call; sections marked **Build** are work for the backlog (`harness/tasks/`).
 
 The scenes themselves are written as text files in `story/` and built into the game by the
 story pipeline: `docs/STORY_PIPELINE.md` says how.
@@ -329,7 +329,7 @@ the people in his family who did not come back and says "in some places, nobody 
 5. **Horses as the long game** and post-story free roam.
 6. **Review** by Romani readers and speakers at the end of steps 1, 3 and 5.
 
-Each step becomes tasks in `harness/TASKS.md` with a scenario that plays the content and a
+Each step becomes tasks in `harness/tasks/story.md` with a scenario that plays the content and a
 "fixed when" line, like everything else in the project.
 
 ## 11. Open questions for the author

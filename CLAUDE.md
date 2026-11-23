@@ -45,7 +45,8 @@ Judge visual and gameplay changes with the play-test harness, not by reading cod
     cd harness && node hw.mjs build --client webgpu && node hw.mjs run smoke --client webgpu
 
 `harness/README.md` documents the scenario steps, game commands, snapshot fields and where things
-live. `harness/TASKS.md` is the backlog; each task names the scenario and shot that shows the problem
+live (the commands and fields one subsystem to a file in `harness/docs/`). `harness/tasks/` is the
+backlog, one file per area (`harness/tasks/README.md` lists them); each task names the scenario and shot that shows the problem
 and how to tell it is fixed. Only one build at a time, and not while a scenario run is being timed.
 
 Do not copy any existing game's characters, vehicles, art, names or maps; real car models may inspire

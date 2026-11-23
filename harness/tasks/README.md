@@ -1,0 +1,23 @@
+# Backlog
+
+Each task: what is wrong, the evidence (scenario and shot), and how to tell it is fixed. Run the
+scenario before and after. Keep the list ordered by how much the fix improves what the player sees.
+Mark finished tasks `[x]` with one line on what changed; add new findings at the bottom of a section.
+
+One file per area in this folder, in the order of the old single list. Add a task to its
+area's file; a new area gets a file of its own and a line here.
+
+| File | Area |
+| --- | --- |
+| [webgpu.md](webgpu.md) | WebGPU |
+| [player.md](player.md) | Player character |
+| [characters.md](characters.md) | Other characters |
+| [vehicles.md](vehicles.md) | Vehicles |
+| [town.md](town.md) | Town |
+| [harness.md](harness.md) | Harness |
+| [terrain.md](terrain.md) | Terrain and countryside |
+| [blender.md](blender.md) | Blender-built assets |
+| [horses.md](horses.md) | Horses and traps |
+| [gameplay.md](gameplay.md) | Gameplay |
+| [map.md](map.md) | The map |
+| [story.md](story.md) | Story |

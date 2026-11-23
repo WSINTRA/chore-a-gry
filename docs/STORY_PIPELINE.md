@@ -54,7 +54,7 @@ same recorded takes): everything is generated in a fixed order from the files al
 6. Tell the author the scene's voice script is ready (`voice/scripts/<scene>.txt`). Recordings
    come back as `voice/takes/<take>.wav` (or `.ogg .opus .mp3 .m4a .flac`); run the pipeline
    again so the manifest lists them.
-7. Add or close the scene's task in `harness/TASKS.md` ("Story").
+7. Add or close the scene's task in `harness/tasks/story.md`.
 
 ## The files
 
@@ -284,7 +284,7 @@ hands (the mug, the cigarette and the reins are hand poses round nothing), the
 narrator's voice over the title screen, stealth, props for scenes beyond the few loose
 things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
 cutting a conversation's camera between more than two people, lines that play while walking.
-See `harness/TASKS.md`, "Story".
+See `harness/tasks/story.md`.
 
 ## Harness
 
