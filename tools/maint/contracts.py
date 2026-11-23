@@ -48,10 +48,19 @@ def pass_through():
     return set(re.findall(r"'(\w+)'", m.group(1))), native
 
 
+def docs_sections(head):
+    """The sections headed `head` of the harness's reference, one file per subsystem
+    (harness/docs/*.md), each to the next `## `."""
+    out = []
+    for f in sorted(glob.glob(os.path.join(REPO, 'harness/docs/*.md'))):
+        t = open(f, encoding='utf-8').read()
+        if f'\n{head}\n' in t:
+            out.append(t.split(f'\n{head}\n', 1)[1].split('\n## ', 1)[0])
+    return '\n'.join(out)
+
+
 def readme_commands():
-    t = read('harness/README.md')
-    sec = t.split('Game commands', 1)[1].split('\n## ', 1)[0]
-    return set(re.findall(r'^\| `(\w+)', sec, re.M))
+    return set(re.findall(r'^\| `(\w+)', docs_sections('## Commands'), re.M))
 
 
 def scenario_steps():
@@ -88,8 +97,7 @@ def snapshot_keys():
 
 
 def readme_fields():
-    t = read('harness/README.md')
-    sec = t.split('## Snapshot fields', 1)[1].split('\n## ', 1)[0]
+    sec = docs_sections('## Snapshot fields')
     out = set()
     for tok in re.findall(r'`([^`]+)`', sec):
         for w in tok.split():

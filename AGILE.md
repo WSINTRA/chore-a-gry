@@ -215,9 +215,15 @@ on frame rate.
 
 ## Epic 6: Take the docs out of the merge path (report task 6)
 
-- [ ] **6.1** Split the command and snapshot tables in `harness/README.md` into
+- [x] **6.1** Split the command and snapshot tables in `harness/README.md` into
   `harness/docs/<subsystem>.md`, or generate them from Epic 2's lists. The README keeps the prose
-  and an index.
+  and an index. (Split, not generated: `COMMANDS` and `SNAPSHOT_KEYS` are names only, and the
+  meaning of each is prose that would have to move into `app.rs`, the busiest hub, to be
+  generated. Nine files (`game animals jobs story fight gang stealth prejudice moves`), each with
+  a `## Commands` table and a `## Snapshot fields` section, rows moved verbatim; the README keeps
+  an index of the files. The two contract tests read every `harness/docs/*.md` at test time, so a
+  new subsystem adds a file without touching the README's tables or the tests; `contracts.py` and
+  `docs.py` read the folder too.)
 - [ ] **6.2** Split `harness/TASKS.md` into `harness/tasks/<area>.md`, with an index. Update
   `CLAUDE.md`'s pointer.
 
@@ -332,3 +338,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 5.4 the rest of the surface | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.5a pubcheck, client-unnamed items pub(crate) | 4.9 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.5b fields that only showed internal types | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 6.1 harness/docs per subsystem | 4.9 | 19/32 | 782 | 68% | 0 |

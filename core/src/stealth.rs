@@ -31,7 +31,7 @@
 //!   building, by the van at the loading bays (`escape` = "vehicle") or into the harbour and
 //!   away (`escape` = "water").
 //!
-//! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/README.md), the
+//! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/docs/stealth.md), the
 //! snapshot carries `stealth_snapshot`, and the HUD a small mark for each guard near him.
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
@@ -1176,7 +1176,7 @@ impl Sim {
         o
     }
 
-    /// Snapshot fields (harness/README.md, "Stealth").
+    /// Snapshot fields (harness/docs/stealth.md).
     pub fn stealth_snapshot(&self) -> String {
         let s = &self.stealth;
         let states: Vec<&str> = s.guards.iter().map(|g| g.state.name()).collect();
@@ -1225,7 +1225,7 @@ impl Sim {
 
     /// Harness: `stealth captive | patrols | off | guard <lx> <lz> <heading> [round] | at <lx> <lz>
     /// [heading] | give <item> [delay] | noise <kind> [lx lz] | throw | dogs | fire | drop |
-    /// lighter | lights on|off | crouch on|off | unlock | alert` (harness/README.md).
+    /// lighter | lights on|off | crouch on|off | unlock | alert` (harness/docs/stealth.md).
     pub fn stealth_command(&mut self, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let num = |i: usize, d: f32| a(i).parse::<f32>().unwrap_or(d);

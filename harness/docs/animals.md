@@ -1,0 +1,32 @@
+# Horses, traps, coursing and the bus
+
+`core/src/animals.rs`, `core/src/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
+
+## Commands
+
+| Command | Meaning |
+| --- | --- |
+| `spawn bus` | put the bus on its route a leg or so short of the stop nearest the player (any other bus goes) |
+| `spawn trap [coat]` | a horse and trap 5 m in front of the player, standing square across him, heading to his left. Coat: 0 piebald, 1 bay, 2 skewbald, 3 grey. Stand within 4.4 m of its middle for F to work (`tp` closer after spawning) |
+| `traffic trap [n]` | put `n` NPC horse-and-traps on lanes near the player |
+| `watch trap [deg dist height]` | camera circles the nearest NPC trap: 0 = ahead of it, 90 = its left side, 180 = behind. `watch off` to stop |
+| `watch bus [deg dist height]` | the same round the bus |
+| `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
+| `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the whole map, so the place need not be loaded yet |
+| `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
+| `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
+
+## Snapshot fields
+
+The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
+`bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
+the stop it is standing at, `""` when it is not).
+
+Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
+and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
+horse has left for cantering), `bolting`, `car_broken` (the trap has shed a wheel), `boarding`
+(`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
+cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
+= none), `horses`, `horses_loose`, `horse_dist`, and for the nearest coursing field `course`
+(`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
+last course, metres), `hare_out`, `dog_kmh`.

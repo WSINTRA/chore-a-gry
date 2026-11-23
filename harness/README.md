@@ -154,165 +154,33 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains). A field the snapshot does not carry fails, whatever the op (`app::SNAPSHOT_KEYS` lists them all; some, like the `job_*` fields, are only there at times) |
 | `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
 
-Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`). A
-command the game does not know, or one without the numbers it needs, logs an error and so fails
-the run:
+## Game commands and snapshot fields
 
-| Command | Meaning |
-| --- | --- |
-| `tp <x> <z> [heading]` | move the player (leaves any car, clears a ragdoll) |
-| `face <heading>` | turn the player. Heading 0 faces +z (south), 1.571 faces +x (east, the sea) |
-| `look <yaw> [pitch]` | aim the normal follow camera |
-| `orbit <deg> <dist> <cam height> <target height>` | camera on a circle round the player: 0 = facing them, 90 = their left side, 180 = behind. `orbit off` to stop |
-| `photo <x y z> <tx ty tz>` | fixed camera at a point looking at a point; each y is height above the ground there. `photo off` to stop |
-| `aerial <height> [back] [bearing]` | high camera over the player looking down at them: `height` m above the ground, `back` m behind (default 0.6 x height), looking along compass `bearing` (0 north, 90 east, the sea). Cells load round the player, so `tp` first. `aerial off` |
-| `place <name>` | stand on the pavement (or verge) of the road in front of a named place, facing it (any part of its name: `place hartwell`, `place market`); follow with `orbit 180 <dist> <height> <target height>` to frame it |
-| `street <name>` | stand on the pavement half way along the longest stretch of a named road, looking along it (`street high street`, `street keld road`) |
-| `placecam <deg> <dist> <cam height> <target height> <name>` | stand in front of a named place and fix the camera on it: `deg` round from straight out of its front (anticlockwise on the map), `dist` from its middle, the heights above the ground. `photo off` to stop |
-| `speed <f>` | time scale: 0.2 = slow motion, 0 = frozen, 1 = normal |
-| `seed <n>` | every random choice from here on (traffic, dispatch, people, crowds, fights, the gang, the animals, the effects) comes from seed `n`. Every run opens on the same seed (`app::SEED`), so this is only for trying other draws |
-| `time <0-24>` | hour of the day (default 6.25, the low morning sun over the sea). On both clients it decides who is about at the places (`core/src/crowd.rs`: morning 5-11, day 11-17, evening 17-22, night); on the WebGPU client the sun, sky, mist, exposure, lit windows and street lamps follow it too; sunset is about 20.5 |
-| `gfx <name> <value>` | WebGPU client only: change a renderer setting while it runs. Names (`webgpu/src/sky.rs`, `Tune`): `ev` (exposure offset in stops), `mist` (per km at noon), `mist_h` (m), `bloom`, `glow`, `window_day`, `window_night`, `lamp_day`, `lamp_night`, `shadow_far`, `shadow_near` (m), `env`, `ambient`, `ssao` (0/1), `taa` (0/1); materials: `maps` (0 = the Blender models as they were before their normal and roughness maps), `ao` (1 = also bind the maps' occlusion channel; needs maps made with `tools/maps --full`), `nflip` / `nflip_gen` (1 = flip the green of the models' / the generated normal maps, to check the convention), `paint_rough`, `paint_var`, `paint_coat`, `coat_rough`, `flake`, `skyline` (car paint, see `webgpu/src/paint.wesl`), `glass_rough`, `glass_tint`, `ground_refl`, and `r<texture id>` (roughness multiplier of one generated texture, `gfx r0 0.8` = tarmac); weather: `wet` (0 dry .. 1 just rained on: darker, glossier ground with puddles; default 0.3), `puddles`, `rain` (0-1: streaks in the air, rings on the puddles), `ssr` (0 = wet ground and paint mirror the sky only), `ssr_steps`, `ssr_thick`, `ssr_reach`; air: `mist` (haze per km), `mist_h`, `mist_dawn`, `fog` (morning fog on the low ground, per km), `fog_h`; after dark: `lights` (0 = lamps glow but light nothing), `light_n` (multiple of the light budget), `lamp_lm`, `spill_lm`, `head_lm`, `tail_lm`, `blue_lm`, `head_shadow`, `contact`, `moon`, `ambient_night`, `stars` (0 = no stars or moon's disc); day colour: `fill_grey` (the flat fill's colour, 0 sky blue .. 1 grey), `wb` and `wb_g` (white balance by day, warmer and greener: what keeps paving in shade grey), `shade_sat` (colour kept in the darker parts by day); vegetation: `wind` (0 still, 1 a breeze), `leaf_glow`, `grass` (0 = no tufts); fire and smoke (`webgpu/src/fire.rs`, `FireTune`): `flame` / `flame_night` (brightness of flames, embers, sparks by day / after dark, screen units: 3 / 1.4), `ember` (embers, multiple of `flame`), `smoke_lit` (sun and sky on smoke, 1 = physical), `smoke_glow` (fire light on the smoke above it), `smoke_alpha`, `soft` (metres over which smoke and flames fade into what they meet), `heat` (shimmer over flames, 0 = off; high quality only), `fire_lm` (a car fire's light, Bevy lumens), `fire_shadow` (1 = the nearest fire casts shadows). On both clients, the effects themselves (`core/src/fx.rs`, `Tune`): `fx_smoke` (puffs a fire gives off, multiple), `fx_smoke_life`, `fx_smoke_size`, `fx_flame` (flame size), `fx_embers`, `fx_wind` (m/s aloft: how far the column leans), `fx_lod` (metres: beyond, fewer larger puffs), `fx_max` (sprites at most), `fx_light` (fire light power) | |
-| `lineup` | park one of every vehicle and a row of characters (the ten townspeople, two bobbies, an armed officer) beside the player |
-| `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
-| `burn` | burn out the nearest vehicle that nobody is in (a wreck, long burnt out: a last thread of smoke) |
-| `ignite [x z]` | set alight the nearest vehicle that nobody is in (to the player, or to a point): it burns from the engine bay for 3.2 s, goes up, burns as a wreck for about a minute, smoulders, and is cleared away after about three (`core/src/fx.rs`) |
-| `spawn hatch\|mini\|sedan\|sports\|jeep\|van\|police\|swat` | put a vehicle 5 m in front of the player |
-| `spawn bus` | put the bus on its route a leg or so short of the stop nearest the player (any other bus goes) |
-| `spawn trap [coat]` | a horse and trap 5 m in front of the player, standing square across him, heading to his left. Coat: 0 piebald, 1 bay, 2 skewbald, 3 grey. Stand within 4.4 m of its middle for F to work (`tp` closer after spawning) |
-| `mount` | sit the player on the nearest vehicle at once (no getting-in sequence) |
-| `traffic trap [n]` | put `n` NPC horse-and-traps on lanes near the player |
-| `watch trap [deg dist height]` | camera circles the nearest NPC trap: 0 = ahead of it, 90 = its left side, 180 = behind. `watch off` to stop |
-| `watch bus [deg dist height]` | the same round the bus |
-| `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
-| `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the whole map, so the place need not be loaded yet |
-| `goto plate\|fingerpost\|stop\|townsign\|board` | stand 2.6 m in front of the nearest street name plate, fingerpost, 12 Circular bus stop flag, town sign or work board (within 2 km), facing it |
-| `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
-| `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
-| `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
-| `act <who> <what> ...` | make a figure perform, for close-ups (`core/src/gesture.rs`, `Puppets`). `who`: `player`, `ped` (the townsperson nearest the player, who then stands still), `all` (everyone made to act so far), `off` (let them all go). `what`: `face <expression>`, `gesture <g>` (again from its start), `hand <pose> [left\|right]`, `pose <pose>`, `look player\|cam\|ped\|left\|right\|up\|down\|ahead\|off`, `say "<text>" [secs]` (the mouth to the line's rhythm), `open <0-1>` / `shut` (the mouth), `eyes shut\|open`, `cam <deg> <dist> [height] [x z]` (a camera on them: 0 in front, 90 their left; height above their feet, 1.62 the eyes; `x z` moves what it looks at off their middle, x to their left and z ahead, for a hand; `cam off`). Names as in `docs/STORY_PIPELINE.md`, "Performance" |
-| `heat <1-5>` | raise the police heat level |
-| `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
-| `goto wall [height] [back]` | stand `back` m (3.4) out from the face of the nearest wall (within 150 m) about `height` m high (0.95: a garden wall; 1.35 a hedge), square to it with open ground between, the follow camera behind him so that W walks at it (scenario `moves`; walls move when the town is re-laid, so find them this way) |
-| `goto open [r]` | the nearest flat open ground with nothing solid and no vehicle within `r` m (8) |
-| `rush <dist> <speed>` | a driverless hatchback `dist` m in front of the player coming straight at him at `speed` m/s, a touch of throttle on (for dodging it; scenario `moves`) |
-| `hp <n>` | set the player's health |
-| `cash <n>` | set the player's cash |
-| `weapon <0-3>` | give the player a gun (0 pistol, 1 SMG, 2 shotgun, 3 launcher: `sim::WEAPONS`) and draw it |
-| `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
-| `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
-| `job cancel` | drop the current job |
-| `job board [camp\|<name>]` | stand at the nearest work board, the wagon's, or the board of a named place (`job board drovers`) |
-| `job approach [m]` | put the vehicle the player is in on the road `m` metres (130) short of the nearest target, in the lane that leads to it |
-| `job timer <s>` | set the current job's clock |
-| `rep <n>` | set the player's name (reputation points) |
-| `own van\|jeep\|springs\|tune` | give a vehicle or an upgrade |
-| `progress save\|reset` | write progress to localStorage now / wipe it |
-| `cartp <x> <z> [heading]` | move the vehicle the player is in (and stop it) |
-| `cartp lane <x> <z> <heading>` | the same, onto the middle of the nearest lane going the heading's way |
-| `story start\|reset\|stop\|skip\|seek <s>\|play\|next\|choose <n>\|goto\|mount <vehicle>\|flag <f> [0]\|learn <word>\|book on\|off` | the story director (`docs/STORY_PIPELINE.md`, "Harness"): jump to a scene, skip a stage, hold a cut scene at a time, answer, go where the stage wants |
-| `carhp <n>` | set the health of the vehicle the player is in |
-| `box spar <brawler\|boxer\|big\|coward\|mixed> [n]` | put `n` men 4 m in front of the player who are after him (fists; `core/src/fight.rs`) |
-| `box venue [name]` / `box bout [style] [name]` | stand in the ring of a fair-fight venue (the Fair Field, `behind <pub>`; the nearest without a name) / and start the fight on the bill there (or with a style) |
-| `box auto on\|off` / `box edge <f>` | the player fights by himself (walks in, jab, cross, hook, body, guard up for what he sees coming) / what his punches are worth, as a factor |
-| `box lock` / `box ko` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
-| `gang threat <0-5>` / `gang known all\|<turf>` / `gang goto <beckfoot\|docks\|howe\|carr\|skip\|club>` / `gang chase <cars>` / `gang lookout` / `gang off` | Mallone's organisation (`core/src/gang.rs`): set the threat (on his ground it is his turf's), show his ground on the map, stand on a turf or in front of a front, send his motors after the player wherever he is, put a lookout 14 m in front of the player, call it all off |
-| `stealth captive` / `stealth patrols` / `stealth off` | the warehouse (`core/src/stealth.rs`): the captivity start (in the store room with nothing, the door locked, four guards on their rounds, the dogs penned, the van at the bays) / the guards and dogs without the captivity / take them away and forget it all |
-| `stealth at <lx> <lz> [heading]` / `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>` | stand him (the follow camera behind him, so W walks along the heading), or fix a camera, at a point of the warehouse's own frame (metres from the middle of its floor, x east, z south towards the quay; heights above the ground; `photo off` to stop). The plan is `core/src/docks.rs` (`NODES` are the guards' path points, `ROUNDS` their rounds, `SPOTS` what F does) |
-| `stealth guard <lx> <lz> <heading> [round]` | one more guard at a point of that frame: standing at it facing `heading`, or walking round `0`-`3` (`docks::ROUNDS`: the floor, the back and store door, the quay, the gate and north yard) |
-| `stealth give <item> [delay]` | what Sophi leaves him, `delay` seconds from now: `key` (the default: 1.2 s at the door, silent), `knife` (3 s, a little noise), `word` (2.2 s), or any other name (2 s); F at the store room's door with it opens it (`stealth::ITEMS`) |
-| `stealth noise <kind> [lx lz]` / `stealth throw` / `stealth dogs` / `stealth fire` / `stealth drop` / `stealth lighter` / `stealth lights on\|off` / `stealth crouch on\|off` / `stealth unlock\|lock` / `stealth alert` | a noise (`step run land throw break fight gun dogs fire engine door`) where he is or at a point / throw a bolt as T does / let the dogs out / the heap at the back alight / the pallet pulled off the rack / the lighter from the office desk / the floor's strip lights / crouch / the store room's door / every guard on to him |
-| `prej search` / `prej shop <name>` / `prej board [n]` / `prej mayhem <n>` / `prej estate <n>` / `prej flag released\|fought\|fair 0\|1` | prejudice (`core/src/prejudice.rs`): a stop and search now, stand a few steps from a shop's door, stand in front of a Gazette billboard, set the ordinary people he has hurt, his standing with the estate, what the Gazette knows |
+Game commands are executed inside the game (`App::command`, `core/src/app.rs`, which lists them
+in `app::COMMANDS`); the snapshot fields are what `expect` and `until` read (`app::SNAPSHOT_KEYS`).
+Both are documented one subsystem to a file in `harness/docs/`, each with a `## Commands` table
+and a `## Snapshot fields` section. A command the game does not know, or one without the numbers
+it needs, logs an error and so fails the run. The core tests
+`the_command_list_agrees_with_the_harness_and_its_readme` (the files' command rows, `COMMANDS`
+and hw.mjs's `PASS_THROUGH` name the same commands) and
+`every_snapshot_field_is_listed_and_documented` (every key is in one of the files) keep them in
+step. A new subsystem adds a file there and a line here, rather than editing the others.
 
-## Snapshot fields
+| File | Commands | Snapshot fields |
+| --- | --- | --- |
+| [game.md](docs/game.md) | the player, the camera, the hour: `tp face look orbit photo aerial place street placecam speed seed time gfx`; vehicles and people: `spawn mount cartp carhp show burn ignite lineup ped heat knock hp cash weapon`; `goto plate` and the other signs | where he is, his health, cash and car, heat, counts, the camera, the hour, `place`, `street` |
+| [animals.md](docs/animals.md) | `spawn trap`, `spawn bus`, `traffic`, `watch`, `bolt`, `goto loose` and the other fields, `course` | the trap and horse, horses, coursing, the bus |
+| [jobs.md](docs/jobs.md) | `job rep own progress` | `rep`, the boards, the `job_*` fields |
+| [story.md](docs/story.md) | `story act` | the `story_*` fields |
+| [fight.md](docs/fight.md) | `box` | `fists`, the `box_*` fields, `bout` |
+| [gang.md](docs/gang.md) | `gang` | the `gang_*` fields |
+| [stealth.md](docs/stealth.md) | `stealth` | the guards (`g0_*` ..), noise, the door, the ways out |
+| [prejudice.md](docs/prejudice.md) | `prej` | the search, the shops, the Gazette |
+| [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
 
-`t clock fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
-humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`t` =
-the simulation's time, slowed by `speed`; `clock` = the game clock the timed steps count; `fps`
-= frames per real second; `nodes` =
-scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
-landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
-
-Jobs and progression (`Sim::jobs_snapshot`, `core/src/jobs.rs`): `rep tier jobs_done owned upgrades`
-(`owned` is a bit mask: 1 hot hatch, 2 van, 4 4x4; `upgrades`: 1 springs, 2 tune), `at_board` and
-`offers` (the list at the board the player stands at, e.g. `hay,scrap,moor*`; `*` = locked),
-`job_last` (`done:scrap`, `failed:lift`, `cancelled:hay`) and `job_last_pay`. While a job is on:
-`job` (its kind, `""` when none), `job_stage` / `job_stages`, `job_text`, `job_tx job_tz job_dist`
-(nearest target still to do), `job_left` (targets left in the stage), `job_timer` (-1 = no clock),
-`job_cond` (load / patience / stock / bodywork, -1 = none), `job_items`, `job_blocked` (police about:
-cannot hand over), `job_lent` (van on hire), `job_in_car` (sat in the job's vehicle), `job_place`.
-
-The story (`core/src/story/director.rs`): `story_scene story_stage story_stage_id story_n story_mode
-story_cut story_shot story_line story_text story_flags story_known story_words story_done
-story_control story_errors` (see `docs/STORY_PIPELINE.md`). Scenarios `story-<scene>` are made by
-the story pipeline (`node harness/story.mjs`); edit the scene file, not the scenario.
-
-The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
-`bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
-the stop it is standing at, `""` when it is not).
-
-Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
-
-Fists (`Sim::boxing_snapshot`, `core/src/fight.rs`): `fists` (no gun drawn), `box_lock` (squared up),
-`box_stance box_stamina box_guard box_daze` (his, 0..1; at 1 of daze he goes down), `box_move` (the
-punch he is throwing), `box_block`, `box_last` (what became of the last punch: `jab:clean`,
-`cross:blocked`, `hook:slipped`, `body:counter`, `you-hit`, `ko` ...), `box_foes` (men after him and
-still in it), `box_turns` (of them, those whose turn it is), `box_foe box_foe_stamina box_foe_guard
-box_foe_daze box_foe_dist box_foe_down` (the man he is squared up to: style and state), `box_kos
-box_landed box_taken`, `box_wins box_losses` (fair fights), `box_street` (seconds of street fight),
-`bout` (`gather round count won lost`, `""` for none), `bout_count`, `bout_result`, `onlookers`.
-
-Mallone (`Sim::gang_snapshot`, `core/src/gang.rs`): `gang_threat` (0-5, its own, not police heat)
-and `gang_threat_f`, `gang_turf` (whose ground he is on: `beckfoot docks howe carr`), `gang_known`,
-`gang_cars gang_car_dist gang_lads gang_lookouts gang_seen` (a lookout has him and is on the phone),
-`gang_backing` (they are letting him go), `gang_calls`, `gang_last`, `gang_front` (the front he is at).
-
-Stealth (`Sim::stealth_snapshot`, `core/src/stealth.rs`): `stealth` (guards or the captivity are
-on), `guards` (standing), `guard_states` and `guard_sus` (each guard's state, `patrol suspicious
-investigating alert searching fighting down`, and his meter 0..1, comma separated), `g0_state ..
-g3_state`, `g0_sus`, `g0_dist` (metres to him), `g0_lx g0_lz` (where he is in the warehouse's
-frame), `g0_cause` (what he last saw or heard: `saw`, a noise's name), `detect` (the highest meter),
-`seen_by` (guards seeing him now), `alerted`, `suspicious` (how many), `light` (the light on him,
-0..1: `docks::light_at`), `crouch`, `swim`, `swum`, `room` (`floor store office`, `""` outside),
-`indoor` (0..1), `door_locked`, `door_open` (0..1), `item` (what he has to open it with), `lighter`,
-`lights_off`, `fires`, `dogs_free`, `dogs_on` (dogs on to him), `noise` (the last noise) and
-`heard_by` (guards that heard it), `alarm`, `caught` (fights the guards started), `recaught`
-(beaten and put back), `escape` (`vehicle`, `water`, `""`).
-
-Prejudice (`Sim::prej_snapshot`, `core/src/prejudice.rs`): `search` (`approach search leave`),
-`searches search_found heat_points heat_bias`, `shop shop_mode shop_standing shop_served
-shop_refused`, `mayhem`, `gazette` (the headline on the billboards), `has_gun`.
-The moveset on foot (`core/src/sim/moves.rs`, posed by `core/src/render/moves.rs`; scenario
-`moves`): `move` (`ground crouch air land roll rollout`, `""` in a vehicle, getting in, or a
-ragdoll), `stamina` (0..1, breath for sprinting) and `blown` (ran it out: a slower sprint until a
-third is back), `air_h` (feet above the ground under him), `jump_peak` (the last jump's highest
-point above where he took off), `land` (how the last landing went: `land rollout fall`), `on`
-(`ground built vehicle`: what he stands on), `dodge` (in the part of a roll that shots tend to
-miss), `roll_dist` (metres the last roll covered), `roll_side` (`left right forward`), `fov` (the
-follow camera's field of view as a multiple of the usual), `ahead` (metres to the nearest solid
-thing or vehicle straight in front of him at knee height, 10 if nothing is that close: `until ahead
-< 1.0` jumps at a wall or a car wherever it is). Keys: Shift sprint (8.6 m/s for 5.5 s of
-breath, back in 3.2 s; walking pace is 4.2), Space jump (2.2 m standing, 2.9 m from a sprint; onto
-a wall, a shed or a car he jumps at, and along it; a drop of 7.5 m or more still ends in the
-ragdoll), Z rolls: left with A held, right with D, forward otherwise (or a double tap of A or D; 3.4 m in 0.62 s, a fifth
-of the usual chance of being shot for the first 0.45 s). Left and right are the camera's.
-
-Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
-and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
-horse has left for cantering), `bolting`, `car_broken` (the trap has shed a wheel), `boarding`
-(`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
-cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
-= none), `horses`, `horses_loose`, `horse_dist`, and for the nearest coursing field `course`
-(`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
-last course, metres), `hare_out`, `dog_kmh`.
-
-Getting into a vehicle takes about a second now (up to two when the player has to go round to the
-driver's door), and `in_car` only turns true once he is in the seat; `until in_car == true 4` still
-holds. Under `speed 0.2` allow five times as long.
-
-`cargo test -p chore_core --release jobs_overview -- --ignored --nocapture` prints the boards near home
-and what each kind of job from the wagon looks like (targets, distance, clock, pay). `tp` now also
-takes the player out of a vehicle properly; use `cartp` to move the vehicle with them.
+The page adds the `radio_*` fields itself (the `radio` step above). The snapshot is sent every
+frame under the harness (`App::snapshot`, `core/src/app.rs`); add a field there, to
+`SNAPSHOT_KEYS` and to a file here when a task needs to assert on something new.
 
 ## Blender asset pipeline
 

@@ -18,7 +18,7 @@ pub use director::Director;
 
 use crate::sim::Sim;
 
-/// A harness command `story ...` (see harness/README.md). Returns false when it is not one.
+/// A harness command `story ...` (see harness/docs/story.md). Returns false when it is not one.
 pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
     let a = |i: usize| args.get(i).copied().unwrap_or("");
     match a(0) {

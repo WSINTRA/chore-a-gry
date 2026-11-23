@@ -216,7 +216,7 @@ fn lineup(sim: &mut Sim) {
 }
 
 /// Every harness command `App::command` knows, by its first word. The harness passes these
-/// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/README.md documents each;
+/// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
     "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "box", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
@@ -224,7 +224,7 @@ pub(crate) const COMMANDS: &[&str] = &[
 
 /// Every field the snapshot can carry (`App::snapshot_json` and the `*_snapshot` functions it
 /// calls; some only at times, such as the `job_*` fields while a job is on). The page adds the
-/// `radio_*` fields itself. harness/README.md documents each (`gN_*` as `g0_*`); the test
+/// `radio_*` fields itself. harness/docs/*.md document each (`gN_*` as `g0_*`); the test
 /// `every_snapshot_field_is_listed_and_documented` checks both.
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
@@ -351,7 +351,7 @@ impl App {
                 let (col, yaw) = if kind == Trap { (g(0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2) } else { (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2) };
                 s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
             }
-            // horses, traps and coursing (see harness/README.md)
+            // horses, traps and coursing (see harness/docs/animals.md)
             "mount" => s.mount_nearest(),
             "traffic" => {
                 if word == "trap" {
@@ -481,7 +481,7 @@ impl App {
                 s.boxing.has_gun = true;
                 s.boxing.fists = false;
             }
-            // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: `box ...`, `gang ...`, `prej ...` (harness/README.md)
+            // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: `box ...`, `gang ...`, `prej ...` (harness/docs/)
             // STEALTH HOOK: `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>`: a fixed camera in the
             // warehouse's frame (heights above the ground); the rest is `Sim::stealth_command`
             "stealth" if word == "cam" && a.len() >= 6 => {
@@ -615,7 +615,7 @@ impl App {
                     s.cars[i].hp = g(0, 100.0);
                 }
             }
-            // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/README.md)
+            // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/docs/story.md)
             // the face, gestures and hands of a figure, for close-ups (`gesture::Puppets`)
             "act" => self.puppets.command(s, line),
             "story" => {
@@ -638,7 +638,7 @@ impl App {
         js::snapshot(&self.snapshot_json());
     }
 
-    /// The snapshot the harness asserts on, as JSON (harness/README.md, "Snapshot fields").
+    /// The snapshot the harness asserts on, as JSON (harness/docs/*.md, "Snapshot fields").
     pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
         let p = &s.player;
@@ -1104,17 +1104,36 @@ mod tests {
     }
 
     const HW_MJS: &str = include_str!("../../harness/hw.mjs");
-    const README: &str = include_str!("../../harness/README.md");
 
-    /// The section of harness/README.md under a line that starts with `head`, to the next `## `.
-    fn readme_section(head: &str) -> &'static str {
-        let a = README.find(&format!("\n{head}")).unwrap_or_else(|| panic!("no \"{head}\" in harness/README.md"));
-        let s = &README[a + 1..];
-        &s[..s.find("\n## ").unwrap_or(s.len())]
+    /// The harness's reference, one file per subsystem (`harness/docs/*.md`): (file, text).
+    fn harness_docs() -> Vec<(String, String)> {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../harness/docs");
+        let mut out: Vec<(String, String)> = std::fs::read_dir(dir)
+            .expect("harness/docs")
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "md"))
+            .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()))
+            .collect();
+        out.sort();
+        assert!(out.len() >= 5, "harness/docs has only {} files", out.len());
+        out
     }
 
-    /// The command list, hw.mjs's `PASS_THROUGH` and the README's table of game commands name
-    /// the same commands, and every one of them has an arm in `App::command`.
+    /// The sections headed `head` (`## Commands`, `## Snapshot fields`) of every file of
+    /// harness/docs, each to the next `## `.
+    fn docs_sections(head: &str) -> String {
+        let mut all = String::new();
+        for (name, text) in harness_docs() {
+            let a = text.find(&format!("\n{head}\n")).unwrap_or_else(|| panic!("no \"{head}\" in harness/docs/{name}"));
+            let s = &text[a + 1..];
+            all.push_str(&s[..s[1..].find("\n## ").map_or(s.len(), |e| e + 1)]);
+            all.push('\n');
+        }
+        all
+    }
+
+    /// The command list, hw.mjs's `PASS_THROUGH` and the tables of game commands in
+    /// harness/docs name the same commands, and every one of them has an arm in `App::command`.
     #[test]
     fn the_command_list_agrees_with_the_harness_and_its_readme() {
         use std::collections::BTreeSet;
@@ -1123,12 +1142,13 @@ mod tests {
         let pt = HW_MJS.split("PASS_THROUGH = new Set([").nth(1).expect("PASS_THROUGH in hw.mjs");
         let pt: BTreeSet<&str> = pt[..pt.find("])").unwrap()].split(',').map(|w| w.trim().trim_matches('\'')).filter(|w| !w.is_empty()).collect();
         assert_eq!(ours, pt, "COMMANDS (core/src/app.rs) and PASS_THROUGH (harness/hw.mjs) differ");
-        let doc: BTreeSet<&str> = readme_section("Game commands")
+        let table = docs_sections("## Commands");
+        let doc: BTreeSet<&str> = table
             .lines()
             .filter_map(|l| l.strip_prefix("| `"))
             .map(|l| &l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())])
             .collect();
-        assert_eq!(ours, doc, "COMMANDS (core/src/app.rs) and the game commands in harness/README.md differ");
+        assert_eq!(ours, doc, "COMMANDS (core/src/app.rs) and the game commands in harness/docs/*.md differ");
         let src = include_str!("app.rs");
         for c in COMMANDS {
             let q = format!("\"{c}\"");
@@ -1170,7 +1190,7 @@ mod tests {
     }
 
     /// Every field a snapshot carries is in `SNAPSHOT_KEYS`, every one of those turns up in
-    /// some snapshot, and harness/README.md documents each.
+    /// some snapshot, and harness/docs/*.md document each.
     #[test]
     fn every_snapshot_field_is_listed_and_documented() {
         use std::collections::BTreeSet;
@@ -1196,8 +1216,9 @@ mod tests {
         }
         let never: Vec<&str> = SNAPSHOT_KEYS.iter().copied().filter(|k| !seen.contains(*k)).collect();
         assert!(never.is_empty(), "in SNAPSHOT_KEYS but in no snapshot: {never:?}");
-        // documented: the README's snapshot section names each (the guards' fields as `g0_*`)
-        let doc: BTreeSet<&str> = readme_section("## Snapshot fields")
+        // documented: a snapshot section of harness/docs names each (the guards' fields as `g0_*`)
+        let text = docs_sections("## Snapshot fields");
+        let doc: BTreeSet<&str> = text
             .split('`')
             .skip(1)
             .step_by(2)
@@ -1209,7 +1230,7 @@ mod tests {
                 [b'g', b'0'..=b'3', b'_', ..] => format!("g0{}", &k[2..]),
                 _ => k.to_string(),
             };
-            assert!(doc.contains(k0.as_str()), "the snapshot field `{k}` is not documented in harness/README.md");
+            assert!(doc.contains(k0.as_str()), "the snapshot field `{k}` is not documented in harness/docs/*.md");
         }
     }
 
