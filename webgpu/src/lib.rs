@@ -50,6 +50,8 @@ pub struct Feed {
     pub lights: Vec<chore_core::gfx::Light>,
     /// fire, smoke and sparks this frame (`fire.rs`)
     pub sprites: Vec<chore_core::gfx::Sprite>,
+    /// how far under a roof the camera is (`chore_core::gfx::Scene::indoor`)
+    pub indoor: f32,
 }
 
 /// Set by the page when the player clicks to play (`main`).
@@ -293,11 +295,12 @@ fn frame(
     feed.fwd = (target - pos).normalize_or(Vec3::NEG_Z);
     feed.hour = game.hour;
     feed.dark = sky::dark_at(game.hour);
+    feed.indoor = game.scene.indoor;
     feed.time += dt * game.time_scale;
     feed.lights.clear();
     feed.lights.extend_from_slice(&game.scene.lights);
     std::mem::swap(&mut feed.sprites, &mut game.scene.sprites);
-    sky::apply(game.hour, &tune, &mut sky, &mats, &mut commands, materials, mediums, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
+    sky::apply(game.hour, game.scene.indoor, &tune, &mut sky, &mats, &mut commands, materials, mediums, &mut ambient, &mut sun, &mut moon, &mut cam_fx);
 }
 
 /// Starts the engine and the loading. Called by the page as soon as the wasm is in; progress is

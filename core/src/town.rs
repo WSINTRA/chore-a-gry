@@ -20,6 +20,7 @@ struct F {
 
 const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0, ex: 1.0, ez: 0.0 };
 
+mod docks;
 mod far;
 mod graph;
 mod places;

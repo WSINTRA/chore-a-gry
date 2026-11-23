@@ -417,6 +417,17 @@ impl App {
                 s.boxing.fists = false;
             }
             // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: `box ...`, `gang ...`, `prej ...` (harness/README.md)
+            // STEALTH HOOK: `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>`: a fixed camera in the
+            // warehouse's frame (heights above the ground); the rest is `Sim::stealth_command`
+            "stealth" if word == "cam" && a.len() >= 6 => {
+                let (px, pz) = crate::docks::world(a[0], a[2]);
+                let (tx, tz) = crate::docks::world(a[3], a[5]);
+                self.photo = Photo::Fixed([px, a[1], pz], [tx, a[4], tz]);
+            }
+            "stealth" => {
+                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+                s.stealth_command(&args);
+            }
             "box" | "gang" | "prej" => {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 match name {
@@ -602,7 +613,7 @@ impl App {
             s.jobs_snapshot(),
             s.animals_snapshot(),
             // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: their snapshot fields ride on the story's
-            format!("{}{}{}{}", self.story.snapshot(), s.boxing_snapshot(), s.gang_snapshot(), s.prej_snapshot()),
+            format!("{}{}{}{}{}", self.story.snapshot(), s.boxing_snapshot(), s.gang_snapshot(), s.prej_snapshot(), s.stealth_snapshot()),
             s.moves_snapshot(),
         );
         js::snapshot(&o);
@@ -673,7 +684,7 @@ impl App {
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the fight panel, Mallone's threat and ground,
         // the search, the Gazette (`hw.fight` in executor-wasm/main.js)
         let s = &mut self.sim;
-        let f = format!("{{{},{}{},\"gazette\":\"{}\"}}", s.fight_json(), s.gang_json(), s.prej_json(), crate::prejudice::HEADLINES[s.prej.headline()]);
+        let f = format!("{{{},{}{},\"gazette\":\"{}\",\"stealth\":{}}}", s.fight_json(), s.gang_json(), s.prej_json(), crate::prejudice::HEADLINES[s.prej.headline()], s.stealth_json());
         js::fight(&f);
 
     }
@@ -793,6 +804,8 @@ impl App {
             mdy: std::mem::take(&mut self.mdy) + js::mdy(),
             // MOVES: Z rolls (with A / D: left / right); the harness can ask for left or right outright (sim/moves.rs)
             roll: (pressed & js::K_ROLL_L != 0) as u8 | ((pressed & js::K_ROLL_R != 0) as u8) << 1 | ((pressed & js::K_ROLL_F != 0) as u8) << 2,
+            // STEALTH: T throws (C, `slip`, is a crouch when his hands are down)
+            throw: pressed & js::K_THROW != 0,
         };
         for i in 0..4 {
             if pressed & (js::K_1 << i) != 0 {
@@ -821,6 +834,7 @@ impl App {
                 sub.mdx = 0.0;
                 sub.mdy = 0.0;
                 sub.roll = 0;
+                sub.throw = false;
             }
         }
         match self.photo {

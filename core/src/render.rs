@@ -23,6 +23,7 @@ use std::f32::consts::PI;
 pub mod fightgfx;
 /// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
 mod moves;
+mod stealthgfx;
 
 pub(crate) fn rot_y(a: f32) -> UnitQuaternion<f32> {
     UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
@@ -591,12 +592,14 @@ struct Gait {
     grip: [u8; 2],
     /// Close enough to the camera for the face and fingers to be worth moving.
     near: bool,
+    /// STEALTH: crouched and creeping, 0..1: knees bent, hips down, the chest forward.
+    sneak: f32,
 }
 
 impl Gait {
     /// Standing or walking on the ground.
     fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0 }
     }
 }
 
@@ -771,6 +774,8 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
         let s = p.sit[kx];
         let (th, kn) = (th + (p.sit_legs.0 + 0.12 * p.drive - th) * s, kn + (p.sit_legs.1 - 0.62 * p.drive - kn) * s);
         let (th, kn) = (th + bx_crouch + bx_stance * if kx == 0 { 0.2 } else { -0.16 }, kn + bx_crouch * 2.0 + bx_stance * 0.08);
+        // (STEALTH: crouched, the thighs come forward and the knees fold)
+        let (th, kn) = (th + p.sneak * 0.75, kn + p.sneak * 1.35);
         legs[kx] = (th, kn);
         let (a, b) = (-th, -th + kn);
         for (fy, fz) in [(-FOOT, -0.08f32), (-FOOT, 0.19)] {
@@ -797,7 +802,7 @@ fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32) {
     let hands_want = p.hands.or(act.hands);
 
     // torso: leans into the run, shoulders counter-rotate against the hips
-    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean);
+    let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean) + p.sneak * 0.42;
     let twist = (0.07 * walk + 0.08 * run) * ph.sin() * (1.0 - aim) + p.boxing.map_or(0.0, |b| b.twist);
     let hip = v3(0.0, HIP_Y, 0.0);
     let qb = rot_x(lean) * rot_y(twist) * rot_z(roll - p.boxing.map_or(0.0, |b| b.side)); // (BOXING HOOK: a slip or a hit tips the chest to one side)
@@ -1080,6 +1085,8 @@ pub struct Render {
     pub extra: fightgfx::Extra,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
+    /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
+    stealth: stealthgfx::StealthGfx,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
@@ -1394,6 +1401,7 @@ impl Render {
             story_unarmed: false,
             extra: Default::default(),
             moves_gfx: Default::default(),
+            stealth: Default::default(),
             sky,
             humans: HashMap::new(),
             cam: V3::zeros(),
@@ -1905,11 +1913,22 @@ impl Render {
         scene.lights.clear();
         if self.time_of_day {
             let cam = sim.cam.pos;
+            // (STEALTH HOOK: the warehouse floor's strips go out with the fuse; the office lamp,
+            // a strip of power under 1, does not)
+            let off = sim.stealth.lights_off;
             for l in self.cell_lights.values().flatten().filter(|l| (l.pos.x - cam.x).abs() < LIGHT_VIEW && (l.pos.z - cam.z).abs() < LIGHT_VIEW) {
+                if off && l.kind == LightKind::Strip && l.power >= 0.9 {
+                    continue;
+                }
                 scene.lights.push(*l);
             }
+            stealthgfx::StealthGfx::lights(sim, scene, self.time);
         }
+        // how far indoors the camera is: a client takes the sky's light down under a roof
+        scene.indoor = crate::docks::indoor(sim.cam.pos.x, sim.cam.pos.z);
         self.sync_animals(scene, sim, dt);
+        let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
+        self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
 
         // ground and sky follow the player and the camera (the client places its own camera
         // from `sim.cam`)
@@ -2227,6 +2246,8 @@ impl Render {
                     gait.armed = board.is_none() && !carrying && !self.story_unarmed && !sim.boxing.fists && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
                     gait.weapon = p.weapon;
                     gait.dead = p.dead;
+                    // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
+                    gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
                     gait.look = (wrap_angle(sim.cam.yaw - p.heading), elev);
                     gait.t = self.time;
                     gait.near = self.cam_near(v3(p.x, p.y, p.z));

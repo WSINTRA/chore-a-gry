@@ -32,11 +32,13 @@ fn budget(kind: LightKind, q: &Quality) -> (usize, f32) {
         LightKind::Blue => (4, 2, 160.0),
         // burning cars and the flash of an explosion (`fire.rs`, `chore_core::fx`)
         LightKind::Fire => (6, 3, 220.0),
+        // the warehouse's strip lights (`chore_core::docks`), on day and night
+        LightKind::Strip => (10, 5, 60.0),
     };
     (if q.high { high } else { low }, far)
 }
 
-const KINDS: [LightKind; 6] = [LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Tail, LightKind::Blue, LightKind::Fire];
+const KINDS: [LightKind; 7] = [LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Tail, LightKind::Blue, LightKind::Fire, LightKind::Strip];
 
 #[derive(Resource, Default)]
 pub struct Pool {
@@ -52,7 +54,7 @@ pub struct Pooled;
 pub fn setup(mut commands: Commands, q: Res<Quality>) {
     let mut pool = Pool::default();
     let count = |kinds: &[LightKind]| kinds.iter().map(|k| budget(*k, &q).0).sum::<usize>();
-    for _ in 0..count(&[LightKind::Lamp, LightKind::Spill, LightKind::Head]) {
+    for _ in 0..count(&[LightKind::Lamp, LightKind::Spill, LightKind::Head, LightKind::Strip]) {
         pool.spots.push(commands.spawn((SpotLight { shadow_maps_enabled: false, ..default() }, Transform::default(), Visibility::Hidden, Pooled)).id());
     }
     for _ in 0..count(&[LightKind::Tail, LightKind::Blue, LightKind::Fire]) {
@@ -92,6 +94,7 @@ pub fn apply(
             LightKind::Tail => (tune.tail_lm, 7.0),
             LightKind::Blue => (tune.blue_lm, 26.0),
             LightKind::Fire => (fire.light_lm, 22.0),
+            LightKind::Strip => (tune.strip_lm, 14.0),
         };
         if n == 0 || (fixed && on <= 0.0) || lumens <= 0.0 {
             continue;
@@ -112,6 +115,9 @@ pub fn apply(
         for (d, l) in order.iter().take(n) {
             let fade = 1.0 - smooth(*d, limit * 0.7, limit);
             let k = fade * l.power * if fixed { on } else { tune.lights.min(1.0) };
+            // under a roof the street lamps outside come in only through the doors: this renderer
+            // casts no shadows from them, so they would light the inside through its walls
+            let k = if kind == LightKind::Lamp { k * (1.0 - 0.85 * feed.indoor) } else { k };
             if k <= 0.001 {
                 continue;
             }
@@ -119,7 +125,7 @@ pub fn apply(
             let dir = crate::mirror::v3(&l.dir);
             let up = if dir.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
             match kind {
-                LightKind::Lamp | LightKind::Spill | LightKind::Head => {
+                LightKind::Lamp | LightKind::Spill | LightKind::Head | LightKind::Strip => {
                     let Some(Ok((mut t, mut s, mut v))) = pool.spots.get(ns).map(|e| spots.get_mut(*e)) else { continue };
                     ns += 1;
                     *t = Transform::from_translation(pos).looking_to(dir, up);
@@ -127,6 +133,8 @@ pub fn apply(
                         // a lantern throws most of its light down and out along the street
                         LightKind::Lamp => (0.75, 1.38),
                         LightKind::Spill => (0.6, 1.45),
+                        // a fluorescent tube throws its light wide
+                        LightKind::Strip => (0.9, 1.5),
                         _ => (0.2, 0.55),
                     };
                     let shadow = kind == LightKind::Head && q.high && tune.head_shadow > 0.5 && !shadow_given;
@@ -139,7 +147,7 @@ pub fn apply(
                         inner_angle: inner,
                         outer_angle: outer,
                         shadow_maps_enabled: shadow,
-                        contact_shadows_enabled: q.high && tune.contact > 0.5 && *d < 40.0 && kind != LightKind::Spill,
+                        contact_shadows_enabled: q.high && tune.contact > 0.5 && *d < 40.0 && !matches!(kind, LightKind::Spill | LightKind::Strip),
                         ..default()
                     };
                     *v = Visibility::Visible;

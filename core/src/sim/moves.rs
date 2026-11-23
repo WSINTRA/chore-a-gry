@@ -50,6 +50,11 @@ const RADIUS: f32 = 0.38;
 const FOOTING: f32 = 0.28;
 /// In the air against something whose top is up to this far above his feet, he gets up onto it.
 pub const MANTLE: f32 = 0.6;
+/// Water deeper than this over the bottom and he swims; his feet hang this far under the surface;
+/// his speed in it as a share of what it is on land.
+pub const SWIM_DEPTH: f32 = 1.25;
+pub const FLOAT: f32 = 1.3;
+pub const SWIM: f32 = 0.42;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Move {
@@ -117,6 +122,10 @@ pub struct Moves {
     /// Field of view as a multiple of the usual, smoothed (the kick of a sprint).
     pub fov: f32,
     jump_latch: bool,
+    /// STEALTH: crouched (C), sneaking along low and quiet (`stealth.rs`).
+    pub crouch: bool,
+    /// In water too deep to stand in: swimming, head and shoulders out.
+    pub swim: bool,
     /// Double taps of A and D: seconds since each was last let go, and whether it is down.
     tap: [f32; 2],
     held: [bool; 2],
@@ -151,6 +160,8 @@ impl Default for Moves {
             sprint_k: 0.0,
             fov: 1.0,
             jump_latch: false,
+            crouch: false,
+            swim: false,
             tap: [9.0; 2],
             held: [false; 2],
             last_t: -1.0,
@@ -283,9 +294,9 @@ impl Sim {
         {
             let (p, m) = (&self.player, &self.player.moves);
             if self.time - m.last_t > 0.1 || (p.x - m.last_xz.0).hypot(p.z - m.last_xz.1) > 3.0 {
-                let stamina = m.stamina;
+                let (stamina, crouch) = (m.stamina, m.crouch);
                 let m = &mut self.player.moves;
-                *m = Moves { stamina, ..Moves::default() };
+                *m = Moves { stamina, crouch, ..Moves::default() };
             }
         }
         // BOXING HOOK: squared up to a man, forward is towards him (not the camera's way)
@@ -301,7 +312,7 @@ impl Sim {
             mz /= l;
         }
         let moving = l > 0.01;
-        let wade = if self.player.x > SHORE { 0.55 } else { 1.0 };
+        let wade = if self.player.moves.swim { SWIM } else if self.player.x > SHORE { 0.55 } else { 1.0 };
 
         // which roll was asked for: Z, which way he is steering (A left, D right, else ahead), or a
         // double tap of A or D
@@ -326,7 +337,7 @@ impl Sim {
                 m.held[k] = down;
             }
         }
-        let mut jump_now = inp.jump && !self.player.moves.jump_latch;
+        let mut jump_now = inp.jump && !self.player.moves.jump_latch && !self.player.moves.swim;
         self.player.moves.jump_latch = inp.jump;
         // BOXING HOOK: squared up, Space is his guard and a roll (Z, or a double tap of A or D)
         // is a slip that way, or a duck for one straight ahead
@@ -365,6 +376,8 @@ impl Sim {
         }
         let top = if m.sprinting { if m.blown { BLOWN } else { SPRINT } } else { WALK } * wade;
         let top = top.min(box_top);
+        // STEALTH: crouched he creeps
+        let top = if m.crouch && !m.sprinting { top.min(crate::stealth::CROUCH_V) } else { top };
         let (wx, wz) = if moving { (mx * top, mz * top) } else { (0.0, 0.0) };
 
         // the state
@@ -526,6 +539,13 @@ impl Sim {
         self.world.collide_circle_at(&mut p.x, &mut p.z, RADIUS, reach);
         p.x = p.x.min(MAX_X - 12.0);
         self.keep_out_of_cars();
+        // STEALTH HOOK: the store room's door, while it is locked
+        {
+            let (mut x, mut z) = (self.player.x, self.player.z);
+            self.stealth_doors(&mut x, &mut z, RADIUS);
+            self.player.x = x;
+            self.player.z = z;
+        }
 
         // up and down
         let p = &self.player;
@@ -620,6 +640,39 @@ impl Sim {
             m.on = 0;
             m.on_car = None;
         }
+        // in water too deep to stand in he swims, head and shoulders out; at the foot of a
+        // quay's ladder he climbs out (`docks::LADDERS`); where the bottom shelves he walks out
+        let mut splash = false;
+        match crate::roads::ground::water_y(x, z).filter(|w| *w - foot.0 > SWIM_DEPTH) {
+            Some(w) => {
+                let float = w - FLOAT;
+                if y <= float + 0.05 || m.swim {
+                    splash = !m.swim;
+                    y = float;
+                    vy = 0.0;
+                    m.state = Move::Ground;
+                    m.swim = true;
+                    m.crouch = false;
+                    m.on = 0;
+                    m.on_car = None;
+                    if let Some((lx, lz)) = crate::docks::ladder_top(x, z) {
+                        // he goes up it onto the quay
+                        if (lx - x) * m.vx + (lz - z) * m.vz > 0.0 {
+                            p.x = lx;
+                            p.z = lz;
+                            y = ground_y(lx, lz);
+                            m.swim = false;
+                            m.vx = 0.0;
+                            m.vz = 0.0;
+                        }
+                    }
+                }
+            }
+            None => m.swim = false,
+        }
+        if splash {
+            sound = Some(("splash", 1.0));
+        }
         p.y = y;
         p.vy = vy;
 
@@ -661,6 +714,12 @@ impl Sim {
             if p.step_t <= 0.0 {
                 p.step_t = 1.9;
                 self.fx.push(Fx::Sound { name: "step", vol: if m.sprinting { 0.5 } else { 0.3 } });
+            }
+        }
+        if splash {
+            let p = &self.player;
+            for _ in 0..4 {
+                self.fx.push(Fx::Water { p: v3(p.x, p.y + 1.2, p.z) });
             }
         }
         if let Some((name, vol)) = sound {

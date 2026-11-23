@@ -197,6 +197,8 @@ class Sfx {
       case 'click': this.tone(1200, 900, 0.03, 0.2, 'square'); break
       case 'door': this.burst(0.07, 420, 0.5, 'lowpass', 2); this.tone(140, 80, 0.07, 0.3); break
       case 'latch': this.tone(1500, 900, 0.025, 0.18 * v, 'square'); this.burst(0.04, 1800, 0.25 * v, 'bandpass', 3); this.burst(0.05, 600, 0.2 * v, 'lowpass', 1, 0.05); break
+      case 'bark': for (let k = 0; k < 2; k++) { this.tone(420 + Math.random() * 80, 230, 0.09, 0.32 * v, 'sawtooth', k * 0.16); this.burst(0.08, 900, 0.25 * v, 'bandpass', 1.5, k * 0.16) } break
+      case 'splash': this.burst(0.6, 1400, 0.7 * v, 'lowpass', 0.7); this.burst(0.35, 3500, 0.25 * v, 'highpass', 1, 0.05); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
     }
   }
@@ -251,6 +253,8 @@ const KEYBITS = {
   KeyZ: 32768,
   // the fight (core/src/fight.rs): square up, slip, shove, put a gun away; the right button is the rear hand
   KeyQ: 524288, KeyC: 1048576, KeyV: 2097152, KeyG: 4194304,
+  // stealth (core/src/stealth.rs): T throws a bolt where you look (C, the slip, crouches when your hands are down)
+  KeyT: 8388608,
 }
 const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
 let px = 0
@@ -529,7 +533,7 @@ function drawMap(x, z, heading, blips) {
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
 window.hwTest = {
-  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384, alt: 262144, q: 524288, c: 1048576, v: 2097152, g: 4194304 },
+  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384, alt: 262144, q: 524288, c: 1048576, v: 2097152, g: 4194304, t: 8388608 },
   jobs() { return jobState },
   down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
   up(k) { test.keys &= ~(this.bits[k] || 0) },
@@ -671,7 +675,50 @@ function drawFight(j) {
   // stop and search
   fx.search.style.display = j.search ? 'block' : 'none'
   if (j.search) { fx.search.firstElementChild.textContent = j.search[0]; fx.search.lastElementChild.firstElementChild.style.width = (j.search[1] * 100) + '%' }
+  drawSneak(j.stealth)
   window.__hwFight = j
+}
+
+// ---------------------------------------------------------------- stealth (core/src/stealth.rs)
+// A small mark round the middle of the screen for each guard near you, on the side he is on:
+// faint while he has nothing, amber as he grows suspicious, red once he is on to you; and under
+// it how much light you are standing in, and whether you are crouched.
+const sneak = { root: null, marks: [], light: null }
+function drawSneak(j) {
+  if (!sneak.root) {
+    sneak.root = document.createElement('div')
+    sneak.root.id = 'sneak'
+    sneak.root.style.cssText = 'position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;display:none'
+    sneak.light = document.createElement('div')
+    sneak.light.style.cssText = 'position:absolute;left:-46px;top:96px;width:92px;font:800 10px/1.2 system-ui,sans-serif;letter-spacing:1px;color:rgba(255,255,255,.75);text-align:center;text-shadow:0 1px 2px #000'
+    sneak.light.innerHTML = '<span></span><div style="height:4px;margin-top:3px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35)"><div style="height:100%;width:0;background:#f2d878"></div></div>'
+    sneak.root.appendChild(sneak.light)
+    el.hud.appendChild(sneak.root)
+  }
+  sneak.root.style.display = j && !el.hud.classList.contains('cine') ? 'block' : 'none'
+  if (!j) return
+  while (sneak.marks.length < j.g.length) {
+    const m = document.createElement('div')
+    m.style.cssText = 'position:absolute;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid #fff;margin:-6px 0 0 -7px;transition:opacity .15s'
+    sneak.root.appendChild(m); sneak.marks.push(m)
+  }
+  sneak.marks.forEach((m, i) => {
+    const g = j.g[i]
+    if (!g) { m.style.display = 'none'; return }
+    const [a, sus, state] = g
+    const r = 74 + (1 - sus) * 10
+    m.style.display = 'block'
+    m.style.left = (Math.sin(a) * r) + 'px'
+    m.style.top = (-Math.cos(a) * r) + 'px'
+    m.style.transform = `rotate(${a}rad) scale(${0.75 + sus * 0.55})`
+    const col = state === 'a' || state === 'f' ? '#ff3a2a' : sus >= 0.55 ? '#ff9a2a' : sus >= 0.3 ? '#f2d24a' : '#ffffff'
+    m.style.borderBottomColor = col
+    m.style.opacity = state === 'a' ? 1 : 0.18 + sus * 0.8
+  })
+  sneak.light.firstElementChild.textContent = (j.alarm ? 'ALARM · ' : '') + (j.crouch ? 'CROUCHED' : 'STANDING') + (j.open > 0 && j.open < 1 ? ' · OPENING' : '')
+  const bar = sneak.light.lastElementChild.firstElementChild
+  bar.style.width = Math.round((j.open > 0 && j.open < 1 ? j.open : j.light) * 100) + '%'
+  bar.style.background = j.open > 0 && j.open < 1 ? '#9fd0ff' : '#f2d878'
 }
 
 // ---------------------------------------------------------------- the story

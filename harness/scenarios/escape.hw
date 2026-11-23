@@ -1,0 +1,65 @@
+# The captivity start and the ways out, at night: held in the store room with nothing, the door locked and holding; given a key later, the door opened with it; out across the floor; away in the van at the loading bays; and again, out over the quay's edge and across the harbour
+time 22.5
+stealth captive
+wait 1
+expect room == store
+expect door_locked == true
+expect guards == 4
+expect weapon == 0
+shot captive
+# the door holds him
+stealth at 13.2 -7.9 -1.571
+hold w 1.5
+expect room == store
+shot door-holds
+# what she left him comes a few seconds later (a key: `stealth give knife|word` for the others)
+stealth give key 2
+until item == key 6
+stealth at 12.9 -7.9 -1.571
+wait 0.3
+expect prompt ~ Unlock
+tap f
+until door_locked == false 5
+wait 1.5
+expect door_open > 0.8
+stealth cam 7 2.2 -10.5 12 1.2 -7.9
+wait 0.3
+shot door-open
+photo off
+hold w 2
+expect room == floor
+shot out-on-the-floor
+# to the van at the bays and away along the quay and up the staithe road
+stealth at -9 18.4 0
+wait 0.3
+tap f
+until in_car == true 6
+shot in-the-van
+hold w 9
+until escape == vehicle 15
+shot away-by-road
+release
+# again: this time over the edge of the quay and into the harbour
+stealth captive
+stealth unlock
+stealth at 0.6 33 0
+hold w 2.5
+until swim == true 4
+shot in-the-water
+hold w+shift 10
+until escape == water 12
+expect swum == true
+orbit 180 5 2 0.4
+wait 0.3
+shot away-by-water
+orbit off
+# ... and climbing out by a ladder: swim back to the foot of one and push on to it
+stealth captive
+stealth unlock
+stealth at 0.25 38.6 3.142
+until swim == true 4
+hold w 1
+expect swim == false
+expect y > -0.5
+shot up-the-ladder
+expect fps > 50
