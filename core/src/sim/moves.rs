@@ -12,36 +12,36 @@ use super::*;
 /// Ground speeds, m/s: walking pace (the old run), a sprint while there is breath, and the
 /// sprint once he is blown.
 pub const WALK: f32 = 4.2;
-pub const SPRINT: f32 = 8.6;
-pub const BLOWN: f32 = 6.0;
+pub(crate) const SPRINT: f32 = 8.6;
+pub(crate) const BLOWN: f32 = 6.0;
 /// Seconds of flat-out sprint on a full bar, and seconds to fill it again from empty.
-pub const STAMINA_S: f32 = 5.5;
-pub const RECOVER_S: f32 = 3.2;
+pub(crate) const STAMINA_S: f32 = 5.5;
+pub(crate) const RECOVER_S: f32 = 3.2;
 /// Below this he is blown until he has this much back.
-pub const UNBLOWN: f32 = 0.35;
-pub const GRAVITY: f32 = 18.0;
+pub(crate) const UNBLOWN: f32 = 0.35;
+pub(crate) const GRAVITY: f32 = 18.0;
 /// Height of the feet above where he took off at the top of a jump, metres: from a stand and
 /// from a full sprint (in between by speed).
-pub const JUMP_STAND: f32 = 2.2;
-pub const JUMP_SPRINT: f32 = 2.9;
+pub(crate) const JUMP_STAND: f32 = 2.2;
+pub(crate) const JUMP_SPRINT: f32 = 2.9;
 /// The crouch before he leaves the ground.
 pub const CROUCH_T: f32 = 0.12;
 /// Horizontal pull he has in the air, m/s².
-pub const AIR_ACCEL: f32 = 5.0;
+pub(crate) const AIR_ACCEL: f32 = 5.0;
 /// A dodge roll: how long, how fast it starts (it slows to about half), and for how much of it
 /// he is hard to hit.
 pub const ROLL_T: f32 = 0.62;
-pub const ROLL_V: f32 = 7.6;
-pub const ROLL_DODGE_T: f32 = 0.45;
+pub(crate) const ROLL_V: f32 = 7.6;
+pub(crate) const ROLL_DODGE_T: f32 = 0.45;
 /// Chance of a shot finding him while the dodge lasts, as a fraction of the usual.
-pub const ROLL_HIT: f32 = 0.2;
+pub(crate) const ROLL_HIT: f32 = 0.2;
 /// Rolling out of a hard landing.
 pub const ROLLOUT_T: f32 = 0.6;
 /// Landing speeds, m/s: from this he rolls out of it (from this at a run), and from this he goes
 /// down in a heap (a drop of about 7.5 m).
-pub const ROLLOUT_IMPACT: f32 = 10.5;
-pub const ROLLOUT_IMPACT_RUN: f32 = 8.0;
-pub const FALL_RAGDOLL: f32 = 16.5;
+pub(crate) const ROLLOUT_IMPACT: f32 = 10.5;
+pub(crate) const ROLLOUT_IMPACT_RUN: f32 = 8.0;
+pub(crate) const FALL_RAGDOLL: f32 = 16.5;
 /// How high a top he steps up onto without jumping, and how far he steps down without falling.
 pub const STEP: f32 = 0.25;
 const SNAP_DOWN: f32 = 0.35;
@@ -49,12 +49,12 @@ const RADIUS: f32 = 0.38;
 /// How far past the edge of a wall or roof his feet still find it.
 const FOOTING: f32 = 0.28;
 /// In the air against something whose top is up to this far above his feet, he gets up onto it.
-pub const MANTLE: f32 = 0.6;
+pub(crate) const MANTLE: f32 = 0.6;
 /// Water deeper than this over the bottom and he swims; his feet hang this far under the surface;
 /// his speed in it as a share of what it is on land.
-pub const SWIM_DEPTH: f32 = 1.25;
-pub const FLOAT: f32 = 1.3;
-pub const SWIM: f32 = 0.42;
+pub(crate) const SWIM_DEPTH: f32 = 1.25;
+pub(crate) const FLOAT: f32 = 1.3;
+pub(crate) const SWIM: f32 = 0.42;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Move {
@@ -172,13 +172,13 @@ impl Default for Moves {
 
 impl Moves {
     /// In the part of a roll that shots tend to miss.
-    pub fn dodging(&self) -> bool {
+    pub(crate) fn dodging(&self) -> bool {
         self.state == Move::Roll && self.t < ROLL_DODGE_T
     }
 }
 
 /// Peak height of a jump taken at a ground speed.
-pub fn jump_peak(speed: f32) -> f32 {
+pub(crate) fn jump_peak(speed: f32) -> f32 {
     JUMP_STAND + (JUMP_SPRINT - JUMP_STAND) * (speed / SPRINT).clamp(0.0, 1.0)
 }
 

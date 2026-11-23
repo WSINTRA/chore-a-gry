@@ -196,7 +196,7 @@ impl Default for Boxing {
 
 /// What became of a punch.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Outcome {
+pub(crate) enum Outcome {
     Slipped,
     Blocked { broke: bool },
     Clean { counter: bool, down: bool, daze: f32 },
@@ -208,7 +208,7 @@ pub enum Outcome {
 /// takes the head out of the way of a straight punch and a duck goes under a hook; the body
 /// shot goes under a high guard and takes the wind; a punch that catches a man mid-swing or
 /// just after he has missed counts for more.
-pub fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32) -> Outcome {
+pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32) -> Outcome {
     let sp = mv.spec();
     let power = att.power() * extra;
     if mv == Move::Shove {
@@ -1177,7 +1177,7 @@ impl Sim {
     // ------------------------------------------------------------------ fair fights
 
     /// Clear ground for a venue's ring, near its nominal point (found once its cells exist).
-    pub fn venue_spot(&mut self, k: usize) -> (f32, f32) {
+    pub(crate) fn venue_spot(&mut self, k: usize) -> (f32, f32) {
         if let Some(p) = self.boxing.spots.get(&k) {
             return *p;
         }
@@ -1191,7 +1191,7 @@ impl Sim {
     }
 
     /// Clear ground for a ring near a point: nothing that stops a man, no road.
-    pub fn clear_ring(&self, x0: f32, z0: f32) -> (f32, f32) {
+    pub(crate) fn clear_ring(&self, x0: f32, z0: f32) -> (f32, f32) {
         let v = Venue { name: String::new(), x: x0, z: z0, fair: false };
         let mut best = (v.x, v.z);
         'search: for ring in 0..9 {
@@ -1213,7 +1213,7 @@ impl Sim {
     }
 
     /// The venue the player is standing at, if a fight can be had there now.
-    pub fn bout_offer(&mut self) -> Option<usize> {
+    pub(crate) fn bout_offer(&mut self) -> Option<usize> {
         if self.boxing.bout.is_some() || !self.on_foot() || self.heat.level > 0 || self.boxing.street_t > 0.0 || self.jobs.active.is_some() {
             return None;
         }
@@ -1224,7 +1224,7 @@ impl Sim {
     }
 
     /// Who is next on the bill, and for how much.
-    pub fn bill(&self) -> (Style, &'static str, i64) {
+    pub(crate) fn bill(&self) -> (Style, &'static str, i64) {
         let (s, n, p) = BILL[(self.boxing.wins % 4) as usize];
         (s, n, p + 10 * (self.boxing.wins / 4) as i64)
     }
@@ -1239,7 +1239,7 @@ impl Sim {
     }
 
     /// Makes a fair fight at a point: the other man steps out, a referee, the ring comes round.
-    pub fn start_bout(&mut self, x: f32, z: f32, place: &str, style: Style, name: &'static str, purse: i64, story: bool) {
+    pub(crate) fn start_bout(&mut self, x: f32, z: f32, place: &str, style: Style, name: &'static str, purse: i64, story: bool) {
         self.end_bout();
         let (px, pz) = (self.player.x, self.player.z);
         // he stands across the middle of the ring from the player

@@ -67,9 +67,9 @@ pub enum CarKind {
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
 pub const TRAP_AXLE_BACK: f32 = 1.2;
 /// Paces of a horse in harness, m/s: walk, road trot (20 km/h), canter (35 km/h).
-pub const TRAP_WALK: f32 = 1.8;
-pub const TRAP_TROT: f32 = 5.6;
-pub const TRAP_CANTER: f32 = 9.7;
+pub(crate) const TRAP_WALK: f32 = 1.8;
+pub(crate) const TRAP_TROT: f32 = 5.6;
+pub(crate) const TRAP_CANTER: f32 = 9.7;
 
 /// Ground covered by one full stride of a cob at a speed, in metres: short at the walk, long at
 /// the canter. The renderer and the hoof sounds both run off distance / stride.
@@ -85,7 +85,7 @@ pub fn horse_stride(v: f32) -> f32 {
 }
 
 /// 0 = standing, 1 = walk, 2 = trot, 3 = canter.
-pub fn horse_gait(v: f32) -> u8 {
+pub(crate) fn horse_gait(v: f32) -> u8 {
     let v = v.abs();
     if v < 0.25 {
         0
@@ -304,12 +304,12 @@ pub enum BoardStage {
     Clear,
 }
 
-pub const BOARD_REACH: f32 = 0.22;
-pub const BOARD_IN: f32 = 0.5;
-pub const BOARD_OUT: f32 = 0.46;
-pub const BOARD_CLEAR: f32 = 0.2;
+pub(crate) const BOARD_REACH: f32 = 0.22;
+pub(crate) const BOARD_IN: f32 = 0.5;
+pub(crate) const BOARD_OUT: f32 = 0.46;
+pub(crate) const BOARD_CLEAR: f32 = 0.2;
 /// How fast he moves round to the door, m/s.
-pub const BOARD_RUN: f32 = 6.0;
+pub(crate) const BOARD_RUN: f32 = 6.0;
 
 #[derive(Clone, Debug)]
 pub struct Board {
@@ -359,7 +359,7 @@ impl Board {
         }
     }
     /// Whole length of the sequence in seconds.
-    pub fn duration(&self) -> f32 {
+    pub(crate) fn duration(&self) -> f32 {
         if self.leaving { self.out_t() + BOARD_CLEAR } else { self.walk_t() + BOARD_REACH + self.in_t() }
     }
     /// Point at a distance along the path, and the direction of travel there (right, forward).

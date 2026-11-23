@@ -185,7 +185,9 @@ on frame rate.
   `pub`: types that are the types of `pub` fields or results (`Target`, `Offer`, `Cast`, `Scene`'s
   parts ...), which would only move the warning, the two dead methods `errors_in` and
   `scene_id`, and all of `story::gen`, which only the story pipeline's (ignored) tests call.)
-- [ ] **5.3** Do the same for `sim`, `sim::moves`, `fight` and `boxing`.
+- [x] **5.3** Do the same for `sim`, `sim::moves`, `fight` and `boxing`. (41 items. Left `pub`:
+  the types of `pub` fields and results (`Spec`, `Weapon`, `Rocket`, `Heli`, `Cam`, `Venue`,
+  `BoutStage`, `MoveSpec`, `StyleSpec`) and the unused `fight::v3z` and `Sim::watchers`.)
 - [ ] **5.4** Do the same for `tex`, `town`, `roads` and the rest.
 - [ ] **5.5** Add `#![warn(unreachable_pub)]`, or a `tools/maint` check that does the same job,
   and fix what it finds.
@@ -281,3 +283,4 @@ on frame rate.
 | 2026-11-23 | (this) | 4.2 one key table | 4.7 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.1 game re-exports | 4.7 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.2 story, jobs surface | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.3 sim, moves, fight, boxing surface | 4.7 | 19/32 | 782 | 70% | 0 |

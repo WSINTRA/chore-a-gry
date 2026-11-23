@@ -119,14 +119,14 @@ impl Style {
 }
 
 /// How long a slip or a duck lasts, and the part of it in which a punch misses.
-pub const SLIP: f32 = 0.44;
-pub const SLIP_SAFE: (f32, f32) = (0.04, 0.36);
+pub(crate) const SLIP: f32 = 0.44;
+pub(crate) const SLIP_SAFE: (f32, f32) = (0.04, 0.36);
 /// How long a hit shows in the body.
 pub const REACT: f32 = 0.42;
 /// How long getting up off the floor shows.
 pub const RISE: f32 = 0.9;
 /// Below this a man is tired: his punches are slower and softer, his hands drop.
-pub const TIRED: f32 = 0.22;
+pub(crate) const TIRED: f32 = 0.22;
 
 /// A man's fighting state. The player has one always (`fight::Boxing::me`); anybody else gets
 /// one when he squares up or is hit (`sim::Human::fight`).
