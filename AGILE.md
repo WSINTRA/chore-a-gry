@@ -257,7 +257,11 @@ on frame rate.
 
 ## Epic 8: Characterisation tests before the big refactors (report task 8)
 
-- [ ] **8.1** Golden hashes per texture id in `tex`.
+- [x] **8.1** Golden hashes per texture id in `tex`. (`tex::tests::every_generated_texture_is_as_it_was`:
+  FNV-1a over all of each of the 26 generated textures (`T_TARMAC` .. `T_STONE`, the sky among
+  them; the ids after are baked PNGs): size, colour, normal, emission and roughness maps, flags.
+  The bytes are already quantised, and the hashes came out the same on this Mac and the Studio.
+  `TEX_GOLDEN=1` prints a new table for a change that is meant.)
 - [ ] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
   cells.
 - [ ] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
@@ -368,3 +372,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 7.1 App::new(Caps) | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 7.2 App::camera | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 7.3 reference mirror and gfx contract tests | 5.0 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.1 tex golden hashes | 5.1 | 19/32 | 782 | 68% | 0 |
