@@ -379,54 +379,24 @@ def wrap(a):
 # ------------------------------------------------------------------------------------------------
 
 
+# The head is the townspeople's sculpt (person_kit.head_mass, head_detail, head_post) with Ladjo's
+# own proportions (person_kit.HEADS["ladjo"]).
+import person_kit as pk
+importlib.reload(pk)
+HEAD = dict(pk.HEAD_DEFAULT)
+HEAD.update(pk.HEADS["ladjo"])
+
+
 def head_mass(bm):
-    E = lambda c, r, rot=(0, 0, 0): ell(bm, c, r, rot)
-    E((0, 0.014, 1.676), (0.076, 0.097, 0.090))            # cranium
-    E((0, -0.030, 1.632), (0.064, 0.060, 0.062))           # face
-    E((0, -0.032, 1.590), (0.052, 0.062, 0.046))           # jaw
-    E((0, -0.072, 1.561), (0.030, 0.028, 0.025))           # chin
-    E((0, -0.078, 1.590), (0.028, 0.022, 0.022))           # mouth barrel
-    # the neck: one skin with the jaw, running down inside the collar (it turns with the head at the
-    # top and stays with the shoulders at the foot)
-    capsule(bm, (0, 0.021, 1.452), (0, 0.011, 1.60), 0.0545, 0.0505)
-    for s in (-1, 1):
-        E((s * 0.040, 0.000, 1.593), (0.017, 0.029, 0.026))                 # angle of the jaw
-        E((s * 0.049, -0.048, 1.634), (0.020, 0.028, 0.016))                # cheekbone
-        E((s * 0.027, -0.079, 1.679), (0.031, 0.016, 0.0115), (0, s * 0.10, 0))   # brow ridge
-        E((s * 0.055, -0.058, 1.662), (0.009, 0.014, 0.018))                # outer rim of the socket
+    pk.head_mass(bm, HEAD)
 
 
 def head_detail(bm):
-    E = lambda c, r, rot=(0, 0, 0): ell(bm, c, r, rot)
-    E((0, -0.0925, 1.5905), (0.021, 0.0075, 0.0056))       # upper lip
-    E((0, -0.0915, 1.5788), (0.017, 0.0075, 0.0060))       # lower lip
-    capsule(bm, (0, -0.080, 1.664), (0, -0.1055, 1.626), 0.0085, 0.0096)   # bridge of the nose
-    E((0, -0.1085, 1.6215), (0.0102, 0.0100, 0.0092))      # tip
-    for s in (-1, 1):
-        E((s * 0.0108, -0.097, 1.6150), (0.0073, 0.0090, 0.0068))           # wing of the nose
-        E((s * 0.0795, 0.024, 1.650), (0.0065, 0.0165, 0.029), (-0.12, 0, -s * 0.26))   # ear
-        E((s * 0.0775, 0.019, 1.626), (0.0062, 0.009, 0.010))               # lobe
+    pk.head_detail(bm, HEAD)
 
 
 def head_post(co, no):
-    for s in (-1, 1):
-        # eye sockets, then a soft bag under each eye
-        push(co, (s * EYE_X, -0.078, EYE_Z), (0.0175, 0.022, 0.0115), (0, 0.011, 0))
-        push(co, (s * 0.058, -0.060, 1.660), (0.012, 0.02, 0.016), (-s * 0.003, 0.004, 0))     # temple side of the socket
-        # nostrils
-        push(co, (s * 0.0062, -0.103, 1.6095), (0.0038, 0.005, 0.004), (0, 0, 0.003))
-        # the crease from nose to mouth corner, and the corner itself
-        push(co, (s * 0.028, -0.085, 1.600), (0.005, 0.02, 0.012), (0, 0.0022, 0))
-        push(co, (s * 0.0245, -0.090, 1.5845), (0.004, 0.012, 0.004), (0, 0.003, 0))
-        # hollow of the ear
-        push(co, (s * 0.088, 0.018, 1.652), (0.006, 0.009, 0.016), (-s * 0.005, 0.002, 0))
-        # hollow under the cheekbone
-        push(co, (s * 0.050, -0.045, 1.600), (0.014, 0.022, 0.016), (-s * 0.0035, 0.002, 0))
-    # the line of the mouth, the dip above the chin, the philtrum
-    m = np.exp(-((co[:, 2] - 1.5846) / 0.0016) ** 2) * (np.abs(co[:, 0]) < 0.0235) * (co[:, 1] < -0.07)
-    co[:, 1] += 0.0032 * m
-    push(co, (0, -0.092, 1.5690), (0.02, 0.014, 0.0045), (0, 0.003, 0))
-    push(co, (0, -0.099, 1.6025), (0.0035, 0.01, 0.007), (0, 0.0014, 0))
+    pk.head_post(co, no, HEAD)
 
 
 def eye(s):
@@ -445,10 +415,10 @@ def eye(s):
 
     def edge_up(u):
         # a relaxed, slightly hooded lid; the inner corner sits a touch lower
-        return 0.30 * math.cos(u * PI / 2) ** 0.7 - 0.05 + 0.05 * u * s
+        return 0.35 * math.cos(u * PI / 2) ** 0.7 - 0.05 + 0.05 * u * s
 
     def edge_lo(u):
-        return -0.31 * math.cos(u * PI / 2) ** 0.8 - 0.05 + 0.05 * u * s
+        return -0.335 * math.cos(u * PI / 2) ** 0.8 - 0.05 + 0.05 * u * s
 
     def upper(a, b, inset):
         u = a * 2 - 1
@@ -597,14 +567,14 @@ def cap():
 if want("head"):
     k.set_part("head", NECK)
     n_before = len(k.objs)
-    head_ob, _ = blob("head", [(head_mass, 0.003, 26), (head_detail, 0.002, 5)], skin, tris=4600, post=head_post)
+    head_ob, _ = blob("head", [(head_mass, 0.003, HEAD["smooth"]), (head_detail, 0.002, 5)], skin, tris=4600, post=head_post)
     k.face(head_ob)
     mouth(head_ob)
     for s in (1, -1):
         eye(s)
     cap()
     # gold hoop in his left ear
-    k.lathe("hoop", [(0.0062 + 0.0011 * math.cos(t), 0.0011 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (0.0790, 0.019, 1.6115), gold, rot=(PI / 2, 0, 0.5), segs=14, closed=True)
+    k.lathe("hoop", [(0.0062 + 0.0011 * math.cos(t), 0.0011 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (0.0752, 0.020, 1.6150), gold, rot=(PI / 2, 0, 0.5), segs=14, closed=True)
     grow = Matrix.Translation(Vector(NECK)) @ Matrix.Scale(HEAD_S, 4) @ Matrix.Translation(-Vector(NECK))
     for ob, _ in k.objs[n_before:]:
         own = Matrix.Translation(ob.location) @ ob.rotation_euler.to_matrix().to_4x4()

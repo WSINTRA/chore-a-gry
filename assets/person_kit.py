@@ -449,42 +449,221 @@ def text_mesh(name, text, mat, loc, height, rot=(PI / 2, 0, 0), depth=0.0, align
 # ------------------------------------------------------------------------------------------------
 # Sculpt parameters (1 = the player's proportions). All heads keep the eyes and mouth at the same
 # place so the painted face layers register.
-HEAD_DEFAULT = dict(scale=1.09, cw=1.0, fw=1.0, jaw=1.0, chin=1.0, chin_w=1.0, cheek=0.0, jowl=0.0, chin2=0.0, brow=1.0, nose=1.0, nose_w=1.0,
-                    nose_len=0.0, lips=1.0, ear=1.0, neck=1.0, crease=1.0, bags=0.0, cheekbone=1.0, temple=1.0, socket=1.0, muzzle=1.0, jaw_z=0.0, nostril=1.0)
+HEAD_DEFAULT = dict(scale=1.09, cw=1.0, fw=1.0, jaw=1.0, chin=1.0, chin_w=1.0, cheek=0.5, jowl=0.0, chin2=0.0, brow=1.0, nose=1.0, nose_w=1.0,
+                    nose_len=0.0, lips=1.0, ear=1.0, neck=1.0, crease=1.0, bags=0.0, cheekbone=1.0, temple=1.0, socket=1.0, muzzle=1.0, jaw_z=0.0, nostril=1.0,
+                    fore=1.0, nose_tip=0.0, nose_bridge=1.0, nose_hump=0.0, malar=1.0, sulcus=1.0, jawline=1.0, smooth=2)
 HEADS = {
-    # lean young man: narrow jaw, light brow, small nose
-    "lad": dict(jaw=0.95, chin=0.92, brow=0.75, nose=0.84, nose_w=0.95, neck=0.92, crease=0.4, cheekbone=0.85, ear=0.95, cheek=0.3, temple=0.6),
-    # solid man in his thirties or forties: broad jaw, fuller cheeks, thick neck
-    "bloke": dict(fw=1.05, jaw=1.12, chin=1.08, chin_w=1.15, cheek=0.75, brow=1.1, nose=1.08, nose_w=1.1, neck=1.14, crease=1.0, cheekbone=0.85),
-    # old man: jowls, a bigger nose and ears, thin lips, bags under the eyes
-    "old": dict(fw=1.03, jaw=1.06, chin=1.0, cheek=0.55, jowl=1.0, chin2=0.8, brow=1.05, nose=1.2, nose_w=1.15, nose_len=0.004, lips=0.7, ear=1.18, neck=1.05, crease=1.8, bags=1.0, cheekbone=0.8),
+    # lean young man: a light brow, a short straight nose turned up a little, cheeks still young
+    "lad": dict(jaw=0.97, chin=0.95, cheek=0.5, brow=0.75, nose=0.9, nose_w=0.98, nose_tip=0.0015, neck=0.94, crease=0.4, cheekbone=0.92, ear=0.97, temple=0.5, socket=0.8,
+                malar=1.1),
+    # solid man in his thirties or forties: broad jaw, full cheeks, a broad nose, thick neck
+    "bloke": dict(fw=1.06, jaw=1.12, chin=1.05, chin_w=1.15, cheek=0.95, jowl=0.25, brow=1.1, nose=1.04, nose_w=1.14, nose_bridge=1.15, neck=1.14, crease=1.0, cheekbone=0.9,
+                  temple=0.4, socket=0.85, malar=1.2, jawline=0.8),
+    # old man: jowls and a soft double chin, a bigger nose and ears, thin lips, bags under the eyes
+    "old": dict(fw=1.03, jaw=1.06, chin=0.98, cheek=0.75, jowl=1.0, chin2=0.8, brow=1.05, nose=1.14, nose_w=1.18, nose_tip=-0.0015, nose_len=0.002, lips=0.72, ear=1.18, neck=1.05,
+                crease=1.8, bags=1.0, cheekbone=0.85, temple=0.8, jawline=0.3),
     # young woman: small jaw and chin, smooth brow, small nose, fuller lips, slim neck
-    "lass": dict(scale=1.06, cw=1.0, fw=1.03, jaw=0.93, chin=0.82, chin_w=0.90, cheek=0.9, brow=0.1, nose=0.78, nose_w=1.0, nose_len=-0.006, lips=1.15, ear=0.85, neck=0.78, crease=0.0, cheekbone=0.9, jaw_z=0.007, nostril=0.25, temple=0.15, socket=0.42, muzzle=0.96),
+    "lass": dict(scale=1.06, fw=1.0, jaw=0.86, chin=0.84, chin_w=0.86, cheek=0.85, brow=0.15, nose=0.80, nose_w=0.98, nose_len=-0.005, nose_tip=0.0025, lips=1.12, ear=0.85,
+                 neck=0.80, crease=0.0, cheekbone=0.95, jaw_z=0.006, nostril=0.25, temple=0.1, socket=0.45, muzzle=0.97, malar=1.3, jawline=0.7),
     # woman in middle age: rounder, softer face
-    "woman": dict(scale=1.06, fw=1.05, jaw=0.98, chin=0.86, chin_w=0.94, cheek=0.9, jowl=0.0, chin2=0.2, brow=0.15, nose=0.84, nose_w=1.0, nose_len=-0.005, jaw_z=0.005, nostril=0.35, lips=1.05, ear=0.9, neck=0.86, crease=0.5, bags=0.2, cheekbone=0.92, temple=0.15, socket=0.48, muzzle=0.98),
-    # wiry man: long face, strong nose and cheekbones
-    "wiry": dict(fw=0.96, jaw=0.98, chin=1.05, brow=1.0, nose=1.1, nose_len=0.003, neck=0.95, crease=1.2, cheekbone=1.1, lips=0.9),
+    "woman": dict(scale=1.06, fw=1.04, jaw=0.92, chin=0.88, chin_w=0.94, cheek=1.0, jowl=0.2, chin2=0.25, brow=0.15, nose=0.86, nose_w=1.02, nose_len=-0.004, jaw_z=0.005,
+                  nostril=0.35, lips=1.05, ear=0.9, neck=0.86, crease=0.6, bags=0.25, cheekbone=0.92, temple=0.1, socket=0.5, muzzle=0.98, malar=1.2, jawline=0.5),
+    # wiry man: lean cheeks, a strong nose with a bump, prominent cheekbones
+    "wiry": dict(fw=0.98, jaw=1.0, chin=1.05, cheek=0.3, brow=1.0, nose=1.06, nose_hump=0.6, nose_len=0.002, neck=0.96, crease=1.2, cheekbone=1.12, lips=0.9, socket=0.95,
+                 jawline=1.2),
     # the named cast (docs/STORY.md): each its own face
+    # Ladjo (assets/player.py): thirties, a horseman and a fighter: a strong jaw and cheekbones, a
+    # straight nose with a knock in the bridge, a level brow; lean, not gaunt
+    "ladjo": dict(scale=1.10, fw=1.01, jaw=1.04, chin=1.04, chin_w=1.03, cheek=0.35, brow=1.05, nose=1.0, nose_w=1.05, nose_bridge=1.1, nose_hump=0.45, lips=1.05,
+                  neck=1.02, crease=0.8, cheekbone=1.08, temple=0.6, socket=0.85, malar=1.0, jawline=1.0),
     # Abraham: an old man with a long, strong face: high cheekbones, a big straight nose, deep
-    # lines from nose to mouth, a little loose under the jaw, not heavy
-    "abraham": dict(fw=0.98, cw=1.0, jaw=1.0, chin=1.06, chin_w=0.95, cheek=0.15, jowl=0.45, chin2=0.25, brow=1.15, nose=1.2, nose_w=1.05, nose_len=0.005, lips=0.78, ear=1.14,
-                    neck=0.98, crease=1.9, bags=0.7, cheekbone=1.2, temple=1.2, socket=1.15),
-    # Sophi: his daughter: her father's nose and cheekbones on a young woman's face
-    "sophi": dict(scale=1.06, fw=0.97, cw=0.99, jaw=0.90, chin=0.80, chin_w=0.86, cheek=0.40, brow=0.1, nose=0.80, nose_w=0.97, nose_len=-0.006, lips=1.22, ear=0.85, neck=0.78, crease=0.0,
-                  cheekbone=1.0, jaw_z=0.007, nostril=0.3, temple=0.15, socket=0.45, muzzle=0.96),
-    # Maureen: a woman in her sixties: round, soft, a little jowl, smile lines
-    "maureen": dict(scale=1.06, fw=1.07, cw=1.02, jaw=1.0, chin=0.9, chin_w=0.98, cheek=1.0, jowl=0.45, chin2=0.45, brow=0.2, nose=0.9, nose_w=1.05, nose_len=-0.002, jaw_z=0.004,
-                    nostril=0.4, lips=0.9, ear=0.95, neck=0.88, crease=1.1, bags=0.6, cheekbone=0.88, temple=0.25, socket=0.6, muzzle=0.98),
-    # Mallone's man: square and hard-set, a heavy brow, a nose that has been broken
-    "lieutenant": dict(fw=1.03, jaw=1.12, chin=1.1, chin_w=1.1, cheek=0.35, brow=1.12, nose=1.08, nose_w=1.15, nose_len=-0.002, lips=0.88, neck=1.12, crease=0.8, cheekbone=1.0,
-                       socket=1.1, temple=0.9),
-    # Skin and Bone Mallone: gaunt, hollow under the cheekbones and at the temples, a long thin
-    # neck; a soft small mouth
-    "mallone": dict(fw=0.92, cw=0.98, jaw=0.93, chin=0.98, chin_w=0.88, cheek=0.0, brow=0.9, nose=1.04, nose_w=0.92, nose_len=0.002, lips=0.92, ear=1.02, neck=0.84,
-                    crease=1.1, bags=0.45, cheekbone=1.22, temple=1.6, socket=1.35, muzzle=0.98),
-    # the constable: an open, ordinary, middle-aged face
-    "constable": dict(fw=1.02, jaw=1.06, chin=1.12, chin_w=1.05, cheek=0.6, jowl=0.2, brow=1.0, nose=1.02, nose_w=1.05, lips=0.95, ear=1.05, neck=1.06, crease=0.9, cheekbone=0.9, bags=0.3),
+    # lines from nose to mouth, a little loose under the jaw; weathered, not wasted
+    "abraham": dict(fw=1.0, cw=1.0, jaw=1.02, chin=1.04, chin_w=0.98, cheek=0.45, jowl=0.55, chin2=0.3, brow=1.12, nose=1.12, nose_w=1.08, nose_len=0.003, nose_bridge=1.05,
+                    nose_hump=0.3, nose_tip=-0.001, lips=0.8, ear=1.15, neck=0.98, crease=1.9, bags=0.75, cheekbone=1.18, temple=0.9, socket=0.95, malar=0.9, jawline=0.5),
+    # Sophi: his daughter, late twenties: her father's cheekbones and straight nose on a young
+    # woman's face
+    "sophi": dict(scale=1.06, fw=0.99, cw=0.99, jaw=0.86, chin=0.86, chin_w=0.84, cheek=0.7, brow=0.2, nose=0.86, nose_w=0.98, nose_len=-0.004, nose_tip=0.001, lips=1.2,
+                  ear=0.85, neck=0.80, crease=0.0, cheekbone=1.08, jaw_z=0.006, nostril=0.35, temple=0.15, socket=0.5, muzzle=0.97, malar=1.25, jawline=0.9),
+    # Maureen: a woman in her sixties: round, soft, jowls, smile lines
+    "maureen": dict(scale=1.06, fw=1.07, cw=1.02, jaw=0.98, chin=0.9, chin_w=1.0, cheek=1.2, jowl=0.6, chin2=0.55, brow=0.2, nose=0.92, nose_w=1.08, nose_len=-0.002,
+                    nose_tip=-0.001, jaw_z=0.004, nostril=0.4, lips=0.85, ear=0.95, neck=0.9, crease=1.2, bags=0.6, cheekbone=0.85, temple=0.2, socket=0.6, muzzle=0.98, malar=1.3,
+                    jawline=0.2),
+    # Mallone's man: square and hard-set, a heavy brow, a broad nose that has been broken
+    "lieutenant": dict(fw=1.05, jaw=1.15, chin=1.1, chin_w=1.15, cheek=0.6, brow=1.15, nose=1.05, nose_w=1.2, nose_bridge=1.25, nose_hump=0.7, nose_tip=-0.001, lips=0.9,
+                       neck=1.15, crease=0.8, cheekbone=1.0, socket=1.0, temple=0.7, malar=1.0, jawline=1.0),
+    # Skin and Bone Mallone: gaunt (the only gaunt face now), hollow under the cheekbones and at
+    # the temples, a high forehead, a narrow pointed chin, a small thin mouth
+    "mallone": dict(fw=0.95, cw=0.99, jaw=0.92, chin=1.0, chin_w=0.82, cheek=0.0, brow=0.9, nose=1.02, nose_w=0.9, nose_len=0.002, nose_bridge=0.9, lips=0.75, ear=1.04,
+                    neck=0.86, crease=1.1, bags=0.45, cheekbone=1.22, temple=1.6, socket=1.3, muzzle=0.97, fore=1.12, malar=0.6, jawline=1.3),
+    # the constable: an open, ordinary, middle-aged face; a fleshy nose
+    "constable": dict(fw=1.03, jaw=1.06, chin=1.08, chin_w=1.05, cheek=0.9, jowl=0.35, brow=1.0, nose=1.02, nose_w=1.12, nose_tip=0.001, lips=0.95, ear=1.05, neck=1.06,
+                      crease=0.9, cheekbone=0.9, bags=0.3, temple=0.4, socket=0.8, malar=1.15, jawline=0.6),
 }
+
+
+def bulge(co, no, c, r, amt):
+    """Moves the skin along its normal (out for amt > 0) under a soft gaussian patch."""
+    co += (G3(co, c, r) * amt)[:, None] * no
+
+
+# The head is built in three stages (Head.build, and assets/player.py for Ladjo):
+#   head_mass   the big forms (skull, forehead, cheekbones, cheeks, jaw, chin, neck), fused by a
+#               voxel remesh and smoothed;
+#   head_detail the nose, lips and ears, fused onto that at a finer voxel;
+#   head_post   moves the finished skin: sockets, creases, nostrils, lip volume, the under-jaw.
+# Measurements are life size (x his left, y back, z up), for an average man: a face 0.14 across
+# the cheekbones, 0.13 across the cheeks at the line of the mouth and about 0.12 at the angles of
+# the jaw; the eyes, brows, mouth and jaw hinge stay where hwm.HumanSkeleton puts the face bones.
+class Implicit:
+    """The big forms of a head as a smooth union of ellipsoids and round cones (polynomial smooth
+    minimum of their distance functions, each with its own blend radius `k`). The voxel union of the
+    same shapes is projected onto it, so forms meet in clean fillets rather than creases, and
+    nothing is eroded by smoothing."""
+
+    def __init__(self, bm):
+        self.bm, self.items = bm, []
+
+    def ell(self, c, r, rot=(0, 0, 0), k=0.010):
+        ell(self.bm, c, r, rot)
+        M = np.array(Euler(rot, "XYZ").to_matrix(), dtype=np.float64)
+        self.items.append(("e", np.array(c, dtype=np.float64), np.array(r, dtype=np.float64), M, k))
+
+    def cap(self, a, b, ra, rb, k=0.010):
+        capsule(self.bm, a, b, ra, rb)
+        self.items.append(("c", np.array(a, dtype=np.float64), np.array(b, dtype=np.float64), ra, rb, k))
+
+    def sdf(self, p):
+        d = None
+        for it in self.items:
+            if it[0] == "e":
+                _, c, r, M, k = it
+                q = (p - c) @ M          # into the ellipsoid's own axes
+                k0 = np.linalg.norm(q / r, axis=1)
+                k1 = np.maximum(np.linalg.norm(q / (r * r), axis=1), 1e-9)
+                f = k0 * (k0 - 1.0) / k1
+            else:
+                _, a, b, ra, rb, k = it
+                ba = b - a
+                t = np.clip(((p - a) @ ba) / (ba @ ba), 0.0, 1.0)
+                f = np.linalg.norm(p - a - t[:, None] * ba, axis=1) - (ra + (rb - ra) * t)
+            if d is None:
+                d = f
+            else:
+                hh = np.maximum(k - np.abs(d - f), 0.0) / k
+                d = np.minimum(d, f) - hh * hh * k * 0.25
+        return d
+
+    def project(self, co, steps=8):
+        e = 0.0004
+        for _ in range(steps):
+            f = self.sdf(co)
+            g = np.stack([(self.sdf(co + np.array(dv)) - self.sdf(co - np.array(dv))) / (2 * e) for dv in ((e, 0, 0), (0, e, 0), (0, 0, e))], axis=1)
+            step = (f / np.maximum(np.sum(g * g, axis=1), 1e-6))[:, None] * g
+            n = np.linalg.norm(step, axis=1)
+            step *= (np.minimum(n, 0.003) / np.maximum(n, 1e-12))[:, None]
+            co -= step
+        return co
+
+    def snap(self):
+        """Moves the vertices of the voxel union now in the bmesh onto the smooth surface."""
+        vs = list(self.bm.verts)
+        co = np.array([v.co for v in vs], dtype=np.float64)
+        co = self.project(co)
+        for v, c in zip(vs, co):
+            v.co = c
+
+
+def head_mass(bm, h):
+    imp = Implicit(bm)
+    h["_implicit"] = imp
+    E = imp.ell
+    capsule = imp.cap
+    cw, fw, jw, jz = h["cw"], h["fw"], h["jaw"], h["jaw_z"]
+    ch, cwid = h["chin"], h["chin_w"]
+    E((0, 0.014, 1.676), (0.0745 * cw, 0.0955, 0.088), k=0.02)                                 # skull
+    E((0, -0.026, 1.692), (0.058 * cw, 0.050, 0.036 * h["fore"]), k=0.012)                    # forehead
+    E((0, -0.030, 1.628), (0.067 * fw, 0.058, 0.054), k=0.015)                                # midface
+    E((0, -0.022, 1.588 + jz), (0.054 * jw, 0.062, 0.038), k=0.02)                           # jaw, angle to angle
+    E((0, -0.066 - 0.006 * (ch - 1), 1.565 + jz - 0.004 * (ch - 1)), (0.027 * cwid, 0.028, 0.021 * ch), k=0.014)   # chin
+    mz = h["muzzle"]
+    E((0, -0.074 + 0.012 * (1 - mz), 1.593), (0.031 * mz, 0.025 * mz, 0.024 * mz), k=0.014)   # the barrel of the mouth
+    # the neck: one skin with the jaw, running down inside the collar (it bends with the head at
+    # the top and stays with the shoulders at the foot: hwm.HumanSkeleton); it meets the jaw well
+    # behind the chin so there is a floor under the jaw
+    nr = h.get("neck_r", h["neck"])
+    capsule((0, 0.022, 1.452), (0, 0.016, 1.585), 0.0565 * nr, 0.0500 * h["neck"], k=0.008)
+    cb, b, c = h["cheekbone"], h["brow"], h["cheek"]
+    for s in (-1, 1):
+        E((s * 0.045 * jw, -0.002, 1.592 + jz), (0.016, 0.030, 0.031), k=0.016)               # angle of the jaw
+        E((s * 0.052 * fw, -0.044, 1.636), (0.020 * cb, 0.030, 0.015 * cb), k=0.018)           # cheekbone
+        E((s * 0.027, -0.079 + 0.006 * (1 - b), 1.679), (0.031, 0.016 * (0.5 + 0.5 * b), 0.0115 * (0.5 + 0.5 * b)), (0, s * 0.10, 0), k=0.016)   # brow ridge
+        E((s * 0.055, -0.058, 1.662), (0.008, 0.013, 0.016), k=0.016)                           # outer rim of the socket
+        if c > 0:                                                                        # the cheek, nose to jaw
+            E((s * 0.040 * (fw + jw) / 2, -0.052, 1.607), (0.016 + 0.012 * c, 0.022 + 0.010 * c, 0.018 + 0.010 * c), k=0.014)
+        if h["jowl"] > 0:
+            j = h["jowl"]
+            E((s * 0.039 * jw, -0.044, 1.572 + jz), (0.012 + 0.009 * j, 0.016 + 0.009 * j, 0.012 + 0.009 * j), k=0.014)
+    if h["chin2"] > 0:
+        E((0, -0.040, 1.552 + jz), (0.040, 0.036, 0.010 + 0.012 * h["chin2"]), k=0.016)
+
+
+def head_detail(bm, h):
+    imp = h.pop("_implicit", None)
+    if imp is not None:
+        imp.bm = bm
+        imp.snap()
+    E = lambda c, r, rot=(0, 0, 0): ell(bm, c, r, rot)
+    n, nw, nl, lz = h["nose"], h["nose_w"], h["nose_len"], h["lips"]
+    ly = 0.014 * (1 - h["muzzle"])
+    # lips: the upper a little shorter and more forward, the lower fuller
+    E((0, -0.0925 + ly, 1.5905), (0.0215, 0.0080, 0.0058 * lz))
+    E((0, -0.0912 + ly, 1.5782), (0.0180, 0.0086, 0.0066 * lz))
+    # the nose: root (between the eyes, set back), bridge, tip and wings. `bridge` widens the bone,
+    # `hump` raises its middle, `tip` lifts (+) or drops (-) the end
+    tip, nb = h["nose_tip"], h["nose_bridge"]
+    capsule(bm, (0, -0.0815, 1.665), (0, -0.1005 - nl, 1.628 + 0.4 * tip), 0.0092 * n * nb, 0.0094 * n)
+    if h["nose_hump"]:
+        E((0, -0.0950 - 0.5 * nl, 1.646), (0.0068 * n * nb, 0.0070 + 0.002 * h["nose_hump"], 0.0080), (0.55, 0, 0))
+    E((0, -0.1028 - nl, 1.6215 + tip), (0.0122 * n * nw, 0.0102 * n, 0.0094 * n))
+    e = h["ear"]
+    for s in (-1, 1):
+        soft = 1.0 - h["nostril"]      # softer noses: the wings sit closer in and blend into the tip
+        E((s * 0.0106 * nw * n ** 0.6 * (1 - 0.12 * soft), -0.0950 - 0.5 * nl, 1.6150 + 0.001 * soft + 0.3 * tip), (0.0068 * n * (1 + 0.25 * soft), 0.0092, 0.0068 * n * (1 + 0.15 * soft)))
+        E((s * 0.0745 * h["cw"], 0.024, 1.648), (0.0080, 0.0170 * e, 0.0290 * e), (-0.12, 0, -s * 0.22))   # ear
+        E((s * 0.0735 * h["cw"], 0.020, 1.648 - 0.024 * e), (0.0075, 0.0095 * e, 0.0100 * e))              # lobe
+
+
+def head_post(co, no, h):
+    cr = h["crease"]
+    for s in (-1, 1):
+        # eye sockets (shallower than they were: they read as dark holes close up) and temples
+        push(co, (s * EYE_X, -0.078, EYE_Z), (0.0175, 0.022, 0.0115), (0, 0.0105 * h["socket"], 0))
+        push(co, (s * 0.058, -0.060, 1.660), (0.012, 0.02, 0.016), (-s * 0.003 * h["temple"], 0.004 * h["temple"], 0))
+        push(co, (s * 0.0062 * h["nose_w"], -0.103, 1.6095 + 0.3 * h["nose_tip"]), (0.0038, 0.005, 0.004), (0, 0, 0.003 * h["nostril"]))
+        # the crease from the nose to the corner of the mouth, and the corner itself
+        push(co, (s * 0.029, -0.084, 1.601), (0.0045, 0.02, 0.012), (0, 0.0022 * cr, 0))
+        push(co, (s * 0.0245, -0.090, 1.5845), (0.004, 0.012, 0.004), (0, 0.003, 0))
+        push(co, (s * 0.084, 0.018, 1.650), (0.006, 0.009, 0.016), (-s * 0.004, 0.002, 0))    # hollow of the ear
+        hollow = max(0.0, 0.35 - h["cheek"]) / 0.35
+        if hollow > 0:
+            push(co, (s * 0.050, -0.045, 1.600), (0.014, 0.022, 0.016), (-s * 0.0035 * hollow, 0.002 * hollow, 0))
+        if h["bags"] > 0:
+            push(co, (s * 0.032, -0.082, 1.641), (0.014, 0.012, 0.005), (0, -0.0018 * h["bags"], 0))
+        # the front of the cheek under the eye, so the face is not flat beside the nose
+        bulge(co, no, (s * 0.037, -0.075, 1.623), (0.015, 0.014, 0.012), 0.0018 * h["malar"])
+    # the line of the mouth, the dip above the chin, the philtrum
+    m = np.exp(-((co[:, 2] - 1.5846) / 0.0016) ** 2) * (np.abs(co[:, 0]) < 0.0235) * (co[:, 1] < -0.07)
+    co[:, 1] += 0.0032 * m
+    push(co, (0, -0.092, 1.5690), (0.02, 0.014, 0.0045), (0, 0.003 * h["sulcus"], 0))
+    push(co, (0, -0.099, 1.6025), (0.0035, 0.01, 0.007), (0, 0.0014, 0))
+    # volume in the lips
+    bulge(co, no, (0, -0.098, 1.5915), (0.016, 0.008, 0.004), 0.0010 * h["lips"])
+    bulge(co, no, (0, -0.097, 1.5775), (0.014, 0.008, 0.005), 0.0014 * h["lips"])
+    # the floor under the jaw: lifted towards the jaw's edge so the jawline casts a shadow
+    jz = h["jaw_z"]
+    up = G3(co, (0, -0.036, 1.546 + jz), (0.042, 0.028, 0.011)) * np.clip((co[:, 1] + 0.088) / 0.03, 0.0, 1.0)
+    co[:, 2] += 0.004 * h["jawline"] * up
+    co[:, 1] += 0.003 * h["jawline"] * up
 
 
 class Head:
@@ -498,8 +677,8 @@ class Head:
         self.S = self.h["scale"]
         k.skeleton.fit(head=self.S)
         self.cutters = []
-        self.skin = paint("skin", tone, self.scaled(self.skin_layers()), rough=0.55, mottle=0.06, mottle_scale=180.0,
-                          wear=0.0)
+        self.skin = paint("skin", tone, self.scaled(self.skin_layers()), rough=0.55, mottle=0.08, mottle_scale=170.0,
+                          wear=0.04)
         self.lash = k.mat("lash", (0.02, 0.014, 0.012), rough=0.6)
 
     # -- scaling about the neck (heads are modelled at life size, then enlarged a little: people
@@ -538,6 +717,16 @@ class Head:
                 out.append(L)
             return out
         Ls = []
+        # uneven colour: blotches of warmer and cooler skin over the face, finer than the blush
+        Ls += [{"c": (0, -0.04, 1.63), "r": (0.10, 0.10, 0.11), "col": mixc(tone, red, 0.35), "a": f.get("blotch", 0.25), "soft": 0.9, "noise": 380.0, "thresh": 0.55, "width": 0.3},
+               {"c": (0, -0.04, 1.63), "r": (0.10, 0.10, 0.11), "col": mixc(tone, (0.62, 0.52, 0.40), 0.25), "a": 0.15, "soft": 0.9, "noise": 140.0, "thresh": 0.6, "width": 0.3}]
+        # weather: sun and wind on the forehead, nose and tops of the cheeks
+        wx = f.get("weather", 0.0)
+        if wx > 0:
+            sun = mulc(mixc(tone, (0.36, 0.17, 0.09), 0.35), 0.88)
+            Ls += [{"c": (0, -0.075, 1.700), "r": (0.060, 0.03, 0.030), "col": sun, "a": 0.45 * wx, "soft": 1.0},
+                   {"c": (0, -0.105, 1.630), "r": (0.016, 0.03, 0.035), "col": mixc(sun, red, 0.4), "a": 0.5 * wx, "soft": 1.0}]
+            Ls += sym({"c": (0.045, -0.072, 1.632), "r": (0.022, 0.03, 0.016), "col": mixc(sun, red, 0.3), "a": 0.4 * wx, "soft": 1.0})
         blush = f.get("blush", 0.22)
         Ls += sym({"c": (0.046, -0.072, 1.622), "r": (0.034, 0.04, 0.03), "col": red, "a": blush, "soft": 1.0})
         Ls += [{"c": (0, -0.110, 1.622), "r": (0.022, 0.024, 0.022), "col": red, "a": blush + 0.03, "soft": 1.0}]
@@ -602,70 +791,15 @@ class Head:
             {"c": (x + 0.0022, f[1], 1.6568), "r": (0.0012, 0.004, 0.0012), "col": (1, 1, 1), "a": 0.95, "soft": 0.4},
         ]), rough=0.15, mottle=0.0)
 
-    # -- sculpt
+    # -- sculpt (shared with the player: head_mass, head_detail, head_post)
     def mass(self, bm):
-        h = self.h
-        E = lambda c, r, rot=(0, 0, 0): ell(bm, c, r, rot)
-        E((0, 0.014, 1.676), (0.076 * h["cw"], 0.097, 0.090))
-        E((0, -0.030, 1.632), (0.064 * h["fw"], 0.060, 0.062))
-        jz = h["jaw_z"]
-        E((0, -0.032, 1.590 + jz), (0.052 * h["jaw"], 0.062, 0.046))
-        E((0, -0.072 + 0.004 * (1 - h["chin"]), 1.561 + jz + 0.004 * (1 - h["chin"])), (0.030 * h["chin_w"], 0.028 * h["chin"], 0.025 * h["chin"]))
-        mz = h["muzzle"]
-        E((0, -0.078 + 0.012 * (1 - mz), 1.590), (0.028 * mz, 0.022 * mz, 0.022 * mz))
-        # the neck: one skin with the jaw, running down inside the collar (it bends with the head
-        # at the top and stays with the shoulders at the foot: hwm.HumanSkeleton)
-        nr = self.h.get("neck_r", h["neck"])
-        capsule(bm, (0, 0.021, 1.452), (0, 0.011, 1.60), 0.0565 * nr, 0.0505 * h["neck"])
-        for s in (-1, 1):
-            E((s * 0.040 * h["jaw"], 0.000, 1.593 + jz), (0.017, 0.029, 0.026))
-            E((s * 0.049 * h["fw"], -0.048, 1.634), (0.020 * h["cheekbone"], 0.028, 0.016 * h["cheekbone"]))
-            b = h["brow"]
-            E((s * 0.027, -0.079 + 0.006 * (1 - b), 1.679), (0.031, 0.016 * (0.5 + 0.5 * b), 0.0115 * (0.5 + 0.5 * b)), (0, s * 0.10, 0))
-            E((s * 0.055, -0.058, 1.662), (0.009, 0.014, 0.018))
-            if h["cheek"] > 0:
-                c = h["cheek"]
-                E((s * 0.038, -0.052, 1.606), (0.014 + 0.012 * c, 0.018 + 0.010 * c, 0.016 + 0.010 * c))
-            if h["jowl"] > 0:
-                j = h["jowl"]
-                E((s * 0.036, -0.046, 1.574), (0.012 + 0.008 * j, 0.016 + 0.008 * j, 0.012 + 0.008 * j))
-        if h["chin2"] > 0:
-            E((0, -0.036, 1.548), (0.040, 0.040, 0.012 + 0.012 * h["chin2"]))
+        head_mass(bm, self.h)
 
     def detail(self, bm):
-        h = self.h
-        E = lambda c, r, rot=(0, 0, 0): ell(bm, c, r, rot)
-        n, nw, nl, lz = h["nose"], h["nose_w"], h["nose_len"], h["lips"]
-        ly = 0.014 * (1 - h["muzzle"])
-        E((0, -0.0925 + ly, 1.5905), (0.021, 0.0075, 0.0056 * lz))
-        E((0, -0.0915 + ly, 1.5788), (0.017, 0.0075, 0.0060 * lz))
-        capsule(bm, (0, -0.080, 1.664), (0, -0.1055 - nl, 1.626), 0.0085 * n, 0.0096 * n)
-        E((0, -0.1080 - nl, 1.6212), (0.0122 * n * nw, 0.0100 * n, 0.0094 * n))
-        e = h["ear"]
-        for s in (-1, 1):
-            soft = 1.0 - h["nostril"]      # softer noses: the wings sit closer in and blend into the tip
-            E((s * 0.0102 * nw * n ** 0.6 * (1 - 0.12 * soft), -0.097 - 0.5 * nl, 1.6150 + 0.001 * soft), (0.0064 * n * (1 + 0.25 * soft), 0.0090, 0.0066 * n * (1 + 0.15 * soft)))
-            E((s * 0.0735 * h["cw"], 0.026, 1.650), (0.0085, 0.0165 * e, 0.029 * e), (-0.12, 0, -s * 0.14))
-            E((s * 0.0725 * h["cw"], 0.021, 1.650 - 0.024 * e), (0.0080, 0.009 * e, 0.010 * e))
+        head_detail(bm, self.h)
 
     def post(self, co, no):
-        h = self.h
-        cr = h["crease"]
-        for s in (-1, 1):
-            push(co, (s * EYE_X, -0.078, EYE_Z), (0.0175, 0.022, 0.0115), (0, 0.011 * h["socket"], 0))
-            push(co, (s * 0.058, -0.060, 1.660), (0.012, 0.02, 0.016), (-s * 0.003 * h["temple"], 0.004 * h["temple"], 0))
-            push(co, (s * 0.0062 * h["nose_w"], -0.103, 1.6095), (0.0038, 0.005, 0.004), (0, 0, 0.003 * h["nostril"]))
-            push(co, (s * 0.028, -0.085, 1.600), (0.005, 0.02, 0.012), (0, 0.0022 * cr, 0))
-            push(co, (s * 0.0245, -0.090, 1.5845), (0.004, 0.012, 0.004), (0, 0.003, 0))
-            push(co, (s * 0.083, 0.020, 1.652), (0.006, 0.009, 0.016), (-s * 0.004, 0.002, 0))
-            if h["cheek"] < 0.3:
-                push(co, (s * 0.050, -0.045, 1.600), (0.014, 0.022, 0.016), (-s * 0.0035, 0.002, 0))
-            if h["bags"] > 0:
-                push(co, (s * 0.032, -0.082, 1.641), (0.014, 0.012, 0.005), (0, -0.0018 * h["bags"], 0))
-        m = np.exp(-((co[:, 2] - 1.5846) / 0.0016) ** 2) * (np.abs(co[:, 0]) < 0.0235) * (co[:, 1] < -0.07)
-        co[:, 1] += 0.0032 * m
-        push(co, (0, -0.092, 1.5690), (0.02, 0.014, 0.0045), (0, 0.003, 0))
-        push(co, (0, -0.099, 1.6025), (0.0035, 0.01, 0.007), (0, 0.0014, 0))
+        head_post(co, no, self.h)
 
     def eye(self, s):
         c = Vector((s * EYE_X, EYE_Y, EYE_Z))
@@ -683,10 +817,10 @@ class Head:
             return c + Vector((r * math.sin(lon) * math.cos(lat), -r * math.cos(lon) * math.cos(lat), r * math.sin(lat)))
 
         def edge_up(u):
-            return (0.30 * math.cos(u * PI / 2) ** 0.7) * open_ - 0.05 + 0.05 * u * s
+            return (0.35 * math.cos(u * PI / 2) ** 0.7) * open_ - 0.05 + 0.05 * u * s
 
         def edge_lo(u):
-            return -0.31 * math.cos(u * PI / 2) ** 0.8 - 0.05 + 0.05 * u * s
+            return -0.335 * math.cos(u * PI / 2) ** 0.8 - 0.05 + 0.05 * u * s
 
         def upper(a, b, inset):
             u = a * 2 - 1
@@ -775,7 +909,7 @@ class Head:
             ear = np.clip((np.abs(co[:, 0]) - 0.060) / 0.008, 0.0, 1.0) * np.clip((1.695 - co[:, 2]) / 0.01, 0.0, 1.0) * np.clip((co[:, 2] - 1.60) / 0.01, 0.0, 1.0) \
                 * np.clip((co[:, 1] + 0.01) / 0.01, 0.0, 1.0) * np.clip((0.065 - co[:, 1]) / 0.01, 0.0, 1.0)
             return np.clip(np.maximum(f, ear), 0.0, 1.0)
-        head = blob("head", [(self.mass, 0.003, 26), (self.detail, 0.002, 5)], self.skin, tris=tris, post=self.post, keep=face)
+        head = blob("head", [(self.mass, 0.003, self.h["smooth"]), (self.detail, 0.002, 5)], self.skin, tris=tris, post=self.post, keep=face)
         k.face(head)
         self.mouth(head)
         for s in (1, -1):

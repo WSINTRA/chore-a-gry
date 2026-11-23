@@ -887,11 +887,29 @@ To do, in the order of `docs/STORY.md` section 10:
   leans on nothing. Fixed when: a lean shot reads against a wall in `faces`.
 - [ ] **S7c Props in hands.** The mug, the cigarette (`gesture tab`), the reins in a scene are hand
   shapes round nothing. Fixed when: `faces` shots `gesture-tab`, `hand-mug` hold the thing.
-- [ ] **S7d Faces close up** (`faces` shots 01-85): necks are long on everyone; Abraham's jaw tears
-  at the chin on a wide open mouth and his brows are flat white blobs; Mallone and the lieutenant
-  read alike from the front (pale, hair like a cap); Sophi's hair is a helmet from the front; the
-  women's older models (puffer, coat) are lumpy at the cheeks. Fixed when: each reads as the
-  person `docs/STORY.md` describes at `close` framing.
+- [ ] **S7d Faces close up** (`faces` shots 01-112; before and after sheets, not
+  committed, in `harness/out/before-faces/` and `harness/out/after-faces/`: `neutrals.png` in
+  each, `after-faces/before_after_neutrals.png` side by side). Done: one
+  head sculpt for everyone, Ladjo included (`person_kit.head_mass` / `head_detail` / `head_post`,
+  `HEADS`; `assets/PEOPLE.md`): the big forms are now a smooth union of ellipsoids (`Implicit`)
+  instead of a Laplace-smoothed voxel blob, which had worn every jaw, chin and cheek away and left
+  all faces long, narrow, hollow-cheeked and alike. Faces are now a believable width at the
+  cheekbones, cheeks and jaw angles, with a floor under the jaw, shallower sockets, a shorter-
+  projecting nose (tip lift, bridge, hump per face), lips with volume, slightly wider-opening lids;
+  every character has their own proportions (Abraham long-faced and weathered with loose jowls,
+  Sophi young with her father's cheekbones, Maureen round and soft, the lieutenant square with a
+  broken nose, Mallone the only gaunt face, the constable round and ruddy, Ladjo lean, strong-jawed,
+  a knock in the nose). Skin tones spread from fair-pink to sallow, ruddy, weathered, olive, brown
+  and dark, all darker than the one pink that burnt out white in the sun, with blotchy colour and
+  `weather=` on the outdoor faces. Abraham's chin no longer tears on a wide mouth. Still wrong:
+  the WebGPU sun still lifts the fair faces very light in full sun and in the story's backlit close-ups
+  (`story-04-the-old-man` 07): an exposure / skin shading question for the client, as skin has no
+  subsurface; the change in shape is smaller in game than in the Blender previews, and the faces
+  still read a little long at the camera's 0.6 m `close` distance; hair is still painted or a cap-like shell (Mallone's and the
+  lieutenant's hair, Sophi's helmet of hair, Abraham's white brows as flat paint); necks are still
+  longish below the jaw on the slimmer people; ears are plain shapes; the mouth is a slit with a
+  dark cavity (S7e). STORY.md calls Mallone "Skin and Bone", gaunt: kept so, not heavy-set. Fixed
+  when: each reads as the person `docs/STORY.md` describes at `close` framing.
 - [ ] **S7e Lip shapes.** The mouth follows a take's loudness only, not its sounds (no visemes).
 - [x] **S8 Beat 5 "Crossing over"** (`story/scenes/05-crossing-over.txt`, scenario
   `story-05-crossing-over`): the trap set alight on The Green (`burn`), the cut scene by it, a
