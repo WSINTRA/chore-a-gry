@@ -119,13 +119,18 @@ on frame rate.
   - Merge the duplicates (`smooth` ×4, `hash` ×3, `mix` ×3, `wrap_angle` ×2, `smooth01` ×2) only
     where they are bit-identical. Where they differ, keep the variants under distinct names.
   - Old paths re-export the new items.
-- [ ] **3.2 `core/src/grid.rs` and `core/src/sun.rs`.**
+- [x] **3.2 `core/src/grid.rs` and `core/src/sun.rs`.**
   - `grid.rs` takes `CELL`, `road_x`, `road_z` and `cell_of`; `sun.rs` takes `DEFAULT_HOUR` and
-    `sun_at`.
-  - Done when `python3 tools/maint/whatif.py` reports a largest cycle of 17 or fewer components
-    for the current tree.
+    `sun_at`. (Shims: `world::{CELL, road_x, road_z, cell_of}`, `app::{DEFAULT_HOUR, sun_at}`.)
+  - ~~Done when `python3 tools/maint/whatif.py` reports a largest cycle of 17 or fewer components
+    for the current tree.~~ *Plan corrected:* while the shims stand the callers still name the old
+    modules, so the cycle only shrinks in 3.3, and the criterion moves there. And 17 is out of
+    reach now: it was measured at `9ed1b4d`, before `docks` and `stealth` joined the cycle. With
+    exactly the items of 3.1 and 3.2 taken out of the graph, the current tree's largest cycle is
+    19 (whatif.py's own list leaves `sun_at` out and gives 22). The target is 19.
 - [ ] **3.3 Move callers and drop the shims.**
   - Every caller imports from the new modules, and the epic's re-exports are deleted.
+  - Done when the largest component cycle in the report is 19 or fewer (see 3.2).
   - *End of epic: run the full set.*
 
 ## Epic 4: Keyed HUD and one key table (report task 4)
@@ -232,3 +237,4 @@ on frame rate.
 | 2026-11-23 | (this) | 2.3 snapshot keys | 4.2 | 28/29 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 2.4 bridge check | 4.4 | 28/29 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 3.1 math.rs | 4.4 | 28/30 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.2 grid.rs, sun.rs | 4.4 | 28/32 | 782 | 70% | 0 |

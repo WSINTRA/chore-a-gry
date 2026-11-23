@@ -8,12 +8,12 @@
 //! its coordinates, and the two are blended over the plan's outer blocks. Either way a cell is
 //! generated the first time something gets near it and is the same every time.
 use crate::meshgen::Parts;
+pub use crate::grid::{cell_of, road_x, road_z, CELL};
 pub use crate::math::{hash, wrap_angle, Rng};
 use crate::plan::{self, plan};
 use nalgebra::Vector3;
 use std::collections::HashMap;
 
-pub const CELL: f32 = 80.0;
 /// Index of the last north-south road (the beachfront drive).
 pub const MAX_I: i32 = 5;
 pub const BEACH0: f32 = 196.0;
@@ -24,20 +24,11 @@ pub const LOAD_R: i32 = 4;
 /// Height of the pavement above the carriageway.
 pub const PAVE_Y: f32 = 0.1;
 
-pub fn road_x(i: i32) -> f32 {
-    -240.0 + CELL * i as f32
-}
-pub fn road_z(j: i32) -> f32 {
-    -240.0 + CELL * j as f32
-}
 /// Where a junction is: a crossing of the lattice, or, on the road graph, node `i` of it.
 pub fn node_pos(i: i32, _j: i32) -> (f32, f32) {
     let n = crate::roads::net();
     let nd = &n.nodes[(i.max(0) as usize).min(n.nodes.len() - 1)];
     (nd.x, nd.z)
-}
-pub fn cell_of(x: f32, z: f32) -> (i32, i32) {
-    (((x + 240.0) / CELL).floor() as i32, ((z + 240.0) / CELL).floor() as i32)
 }
 pub fn nearest_node(x: f32, z: f32) -> (i32, i32) {
     (crate::roads::net().nearest_junction(x, z) as i32, 0)
