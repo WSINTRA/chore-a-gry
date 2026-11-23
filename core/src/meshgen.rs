@@ -560,7 +560,7 @@ pub(crate) fn prop_tex(p: PropModel) -> usize {
 /// The numbers the game takes from `car_<kind>.json`, turned into the game's vehicle frame:
 /// x to the vehicle's left, y up, z ahead.
 #[derive(Clone, Debug)]
-pub struct CarInfo {
+pub(crate) struct CarInfo {
     /// hip point of the driver
     pub seat: V3,
     pub headlamps: Vec<V3>,
@@ -638,7 +638,7 @@ static CAR_JSON: [&str; CAR_COUNT] = [
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.
-pub fn car_info(i: usize) -> Option<&'static CarInfo> {
+pub(crate) fn car_info(i: usize) -> Option<&'static CarInfo> {
     let slot = CAR_INFO.get(i)?;
     #[cfg(feature = "embed-models")]
     return slot.get_or_init(|| parse_car_info(CAR_JSON[i])).as_ref();

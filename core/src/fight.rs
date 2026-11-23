@@ -51,7 +51,7 @@ pub fn venues() -> &'static Vec<Venue> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum BoutStage {
+pub(crate) enum BoutStage {
     /// The crowd comes round, the two men face each other.
     Gather,
     Round,
@@ -77,7 +77,7 @@ pub struct Bout {
     pub x: f32,
     pub z: f32,
     pub place: String,
-    pub stage: BoutStage,
+    pub(crate) stage: BoutStage,
     pub t: f32,
     pub opp: u32,
     pub referee: u32,

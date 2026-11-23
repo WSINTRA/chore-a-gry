@@ -340,7 +340,7 @@ pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wr
 /// Somebody the harness is making act (`act ...`, harness/README.md): the face, gestures and
 /// hands of any figure, for close-ups without a story scene.
 #[derive(Clone, Debug, Default)]
-pub struct Puppet {
+pub(crate) struct Puppet {
     /// Whom: 0 the player, otherwise a `Human::id`.
     pub id: u32,
     pub perf: Perform,
@@ -360,7 +360,7 @@ pub struct Puppet {
 /// Everybody the harness has made act.
 #[derive(Clone, Debug, Default)]
 pub struct Puppets {
-    pub list: Vec<Puppet>,
+    pub(crate) list: Vec<Puppet>,
 }
 
 fn index<const N: usize>(names: &[&str; N], w: &str) -> Option<u8> {

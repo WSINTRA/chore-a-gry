@@ -25,7 +25,7 @@ pub enum Move {
     Shove,
 }
 
-pub struct MoveSpec {
+pub(crate) struct MoveSpec {
     pub name: &'static str,
     /// Seconds from starting it to the moment it lands, and until the hand is back.
     pub hit: f32,
@@ -43,7 +43,7 @@ pub struct MoveSpec {
 }
 
 impl Move {
-    pub fn spec(self) -> MoveSpec {
+    pub(crate) fn spec(self) -> MoveSpec {
         match self {
             Move::Jab => MoveSpec { name: "jab", hit: 0.15, total: 0.38, reach: 1.32, daze: 0.07, stamina: 0.045, guard: 0.12, high: true },
             Move::Cross => MoveSpec { name: "cross", hit: 0.24, total: 0.60, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
@@ -71,7 +71,7 @@ pub enum Style {
     Ladjo,
 }
 
-pub struct StyleSpec {
+pub(crate) struct StyleSpec {
     pub name: &'static str,
     /// Walking speed in his stance, m/s.
     pub speed: f32,
@@ -96,7 +96,7 @@ pub struct StyleSpec {
 }
 
 impl Style {
-    pub fn spec(self) -> StyleSpec {
+    pub(crate) fn spec(self) -> StyleSpec {
         match self {
             Style::Brawler => StyleSpec { name: "brawler", speed: 2.3, think: 0.34, range: 1.0, hurt: 1.0, power: 1.1, pace: 1.0, cost: 1.35, slip: 0.05, block: 0.3, ups: 1, look: 8 },
             Style::Boxer => StyleSpec { name: "boxer", speed: 2.5, think: 0.22, range: 1.22, hurt: 0.95, power: 0.95, pace: 0.92, cost: 0.85, slip: 0.5, block: 0.35, ups: 1, look: 3 },

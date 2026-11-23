@@ -37,7 +37,7 @@ pub enum Look {
 }
 
 #[derive(Clone, Debug)]
-pub struct Cast {
+pub(crate) struct Cast {
     pub id: String,
     pub name: String,
     pub look: Look,
@@ -65,7 +65,7 @@ pub struct Word {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Rules {
+pub(crate) struct Rules {
     /// Words narration and HUD text must not contain.
     pub ban_text: Vec<String>,
     /// Words that draw a warning anywhere (mysticism, fortune-telling as plot machinery ...).
@@ -83,7 +83,7 @@ pub struct Cue {
 /// A named place the scene uses, looked up at run time by name exactly as the harness's
 /// `place <name>` does, with a stand-in for places the map does not have yet.
 #[derive(Clone, Debug)]
-pub struct PlaceRef {
+pub(crate) struct PlaceRef {
     pub alias: String,
     pub name: String,
     pub fallback: Option<String>,
@@ -99,7 +99,7 @@ pub enum Frame {
 }
 
 #[derive(Clone, Debug)]
-pub struct Mark {
+pub(crate) struct Mark {
     pub id: String,
     pub place: String,
     pub frame: Frame,
@@ -166,7 +166,7 @@ pub fn hand_sides(s: &str) -> Option<[bool; 2]> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Placement {
+pub(crate) struct Placement {
     pub cast: String,
     pub mark: String,
     pub face: Face,
@@ -182,7 +182,7 @@ pub struct Placement {
 }
 
 #[derive(Clone, Debug)]
-pub struct VehicleDef {
+pub(crate) struct VehicleDef {
     pub id: String,
     pub kind: String,
     pub mark: String,
@@ -340,7 +340,7 @@ pub enum DItem {
 }
 
 #[derive(Clone, Debug)]
-pub struct Dialogue {
+pub(crate) struct Dialogue {
     pub id: String,
     pub items: Vec<DItem>,
     pub line: usize,
@@ -397,7 +397,7 @@ pub enum Ev {
 }
 
 #[derive(Clone, Debug)]
-pub struct CutEv {
+pub(crate) struct CutEv {
     pub t: f32,
     pub ev: Ev,
     pub line: usize,
@@ -407,7 +407,7 @@ pub struct CutEv {
 pub struct Cut {
     pub id: String,
     pub letterbox: bool,
-    pub events: Vec<CutEv>,
+    pub(crate) events: Vec<CutEv>,
     /// When the timeline ends (its `end` event).
     pub end: f32,
     pub line: usize,
@@ -441,26 +441,26 @@ pub struct Scene {
     pub hour: Option<f32>,
     pub music: Option<String>,
     pub start: Option<Start>,
-    pub places: Vec<PlaceRef>,
-    pub marks: Vec<Mark>,
-    pub cast: Vec<Placement>,
-    pub vehicles: Vec<VehicleDef>,
+    pub(crate) places: Vec<PlaceRef>,
+    pub(crate) marks: Vec<Mark>,
+    pub(crate) cast: Vec<Placement>,
+    pub(crate) vehicles: Vec<VehicleDef>,
     pub props: Vec<PropDef>,
     pub stages: Vec<StageDef>,
-    pub dialogues: Vec<Dialogue>,
+    pub(crate) dialogues: Vec<Dialogue>,
     pub cuts: Vec<Cut>,
     pub done: Vec<Effect>,
     pub line: usize,
 }
 
 impl Scene {
-    pub fn mark(&self, id: &str) -> Option<&Mark> {
+    pub(crate) fn mark(&self, id: &str) -> Option<&Mark> {
         self.marks.iter().find(|m| m.id == id)
     }
-    pub fn place(&self, alias: &str) -> Option<&PlaceRef> {
+    pub(crate) fn place(&self, alias: &str) -> Option<&PlaceRef> {
         self.places.iter().find(|p| p.alias == alias)
     }
-    pub fn dialogue(&self, id: &str) -> Option<&Dialogue> {
+    pub(crate) fn dialogue(&self, id: &str) -> Option<&Dialogue> {
         self.dialogues.iter().find(|d| d.id == id)
     }
     pub fn cut(&self, id: &str) -> Option<&Cut> {
@@ -485,9 +485,9 @@ impl Scene {
 
 #[derive(Clone, Debug, Default)]
 pub struct Story {
-    pub cast: Vec<Cast>,
+    pub(crate) cast: Vec<Cast>,
     pub words: Vec<Word>,
-    pub rules: Rules,
+    pub(crate) rules: Rules,
     pub music: Vec<Cue>,
     pub scenes: Vec<Scene>,
     /// What could not be read (the checker adds what is wrong with what could).
@@ -495,7 +495,7 @@ pub struct Story {
 }
 
 impl Story {
-    pub fn cast(&self, id: &str) -> Option<&Cast> {
+    pub(crate) fn cast(&self, id: &str) -> Option<&Cast> {
         self.cast.iter().find(|c| c.id == id)
     }
     pub fn word(&self, id: &str) -> Option<&Word> {

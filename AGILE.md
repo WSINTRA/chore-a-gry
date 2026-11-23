@@ -203,8 +203,12 @@ on frame rate.
     reaches it as the type of a `pub` field or result. 99 top-level items no client names
     became `pub(crate)`; the compiler then named the 172 that must stay `pub` (field and result
     types down to `Sim`, `Scene` and `Director`, which the clients reach through `App`).
-  - [ ] **5.5b** The over-exposed types kept `pub` only because a `pub` field or method shows
-    them: lower that field or method too when no client names it.
+  - [x] **5.5b** The over-exposed types kept `pub` only because a `pub` field or method shows
+    them: lower that field or method too when no client names it. (29 of 42 types, with the 35
+    fields and methods that showed them. Still `pub`, as a client reaches them: `Venue`,
+    `Vertex`, `Influence`, `Plan`, `Search`, `Deck`, `Cam`, `Aware`, `Needed`, `Cue`,
+    `PropDef`, `Opt`, `TexOut`.) Now 40% of top-level items are `pub` and 40 `pub` items are
+    named nowhere outside their file: both targets met (`pubcheck.py`).
   - Done when the pub share of top-level items is 55% or less and there are 40 or fewer pub items
     never used outside their file.
   - *End of epic: run the full set, then stop and report the score log.*
@@ -300,3 +304,4 @@ on frame rate.
 | 2026-11-23 | (this) | 5.3 sim, moves, fight, boxing surface | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.4 the rest of the surface | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 5.5a pubcheck, client-unnamed items pub(crate) | 4.9 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.5b fields that only showed internal types | 4.9 | 19/32 | 782 | 68% | 0 |

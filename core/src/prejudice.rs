@@ -25,7 +25,7 @@ use crate::grid::cell_of;
 pub(crate) const BIAS: f32 = 1.5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SearchStage {
+pub(crate) enum SearchStage {
     /// The constable is walking over.
     Approach,
     /// Hands on him.
@@ -35,7 +35,7 @@ pub enum SearchStage {
 }
 
 pub struct Search {
-    pub stage: SearchStage,
+    pub(crate) stage: SearchStage,
     pub t: f32,
     pub cop: u32,
     /// The panda car that pulled up, and its driver's instructions while it waits.

@@ -237,7 +237,7 @@ pub(crate) fn item_spec(name: &str) -> (f32, f32, &'static str) {
 
 /// One of the guards.
 #[derive(Clone, Debug)]
-pub struct Guard {
+pub(crate) struct Guard {
     /// `Human::id` of the man.
     pub id: u32,
     /// Which of `docks::ROUNDS` he walks (`usize::MAX`: he stands at `post`), where he is in it,
@@ -267,7 +267,7 @@ pub struct Guard {
 
 /// A guard dog: penned in the kennel until it is let out, then loose in the yard.
 #[derive(Clone, Debug)]
-pub struct Dog {
+pub(crate) struct Dog {
     pub x: f32,
     pub z: f32,
     pub h: f32,
@@ -292,8 +292,8 @@ pub struct Fire {
 
 #[derive(Default)]
 pub struct Stealth {
-    pub guards: Vec<Guard>,
-    pub dogs: Vec<Dog>,
+    pub(crate) guards: Vec<Guard>,
+    pub(crate) dogs: Vec<Dog>,
     /// Noises this step (cleared once the guards have heard them).
     pub noises: Vec<(NoiseKind, f32, f32)>,
     /// The last noise: what, and how many guards heard it.

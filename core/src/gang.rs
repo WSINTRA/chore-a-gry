@@ -18,7 +18,7 @@ use crate::grid::cell_of;
 use crate::math::{hash, wrap_angle};
 
 /// A piece of the town that is Mallone's.
-pub struct Turf {
+pub(crate) struct Turf {
     pub key: &'static str,
     pub name: &'static str,
     /// The lieutenant who runs it, how he fights and what he looks like.
@@ -61,7 +61,7 @@ const DEFS: [(&str, &str, &str, Style, u32, &[&str]); 4] = [
 ];
 
 /// Mallone's ground, from the road network's districts and areas of those names.
-pub fn turfs() -> &'static Vec<Turf> {
+pub(crate) fn turfs() -> &'static Vec<Turf> {
     static T: std::sync::OnceLock<Vec<Turf>> = std::sync::OnceLock::new();
     T.get_or_init(|| {
         let n = crate::roads::net();

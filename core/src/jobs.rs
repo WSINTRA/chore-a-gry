@@ -153,7 +153,7 @@ pub enum Act {
 }
 
 #[derive(Clone, Debug)]
-pub struct Target {
+pub(crate) struct Target {
     pub x: f32,
     pub z: f32,
     pub r: f32,
@@ -189,7 +189,7 @@ impl Target {
 #[derive(Clone, Debug)]
 pub struct Stage {
     pub text: String,
-    pub targets: Vec<Target>,
+    pub(crate) targets: Vec<Target>,
     /// Cannot be completed while the police are after you.
     pub clean: bool,
     /// Starts (or restarts) the clock when the stage begins.
@@ -205,7 +205,7 @@ impl Stage {
 /// Somebody who is given a lift: they wait where the job was taken, walk round to the nearside
 /// front door when the motor pulls up, get in and sit.
 #[derive(Clone, Debug)]
-pub struct Rider {
+pub(crate) struct Rider {
     pub x: f32,
     pub z: f32,
     pub heading: f32,
@@ -232,7 +232,7 @@ const RIDER_IN: f32 = 0.75;
 
 /// What the renderer needs to draw the passenger.
 #[derive(Clone, Copy, Debug)]
-pub struct RiderView {
+pub(crate) struct RiderView {
     pub x: f32,
     pub z: f32,
     pub heading: f32,
@@ -255,7 +255,7 @@ pub struct LoadView {
 }
 
 #[derive(Clone, Debug)]
-pub struct JobProp {
+pub(crate) struct JobProp {
     pub kind: PropKind,
     pub color: u32,
     pub x: f32,
@@ -296,11 +296,11 @@ pub struct Job {
     pub stake: i64,
     pub rep: i32,
     pub earned: i64,
-    pub props: Vec<JobProp>,
+    pub(crate) props: Vec<JobProp>,
     /// What is on the vehicle, in the order it went on: lots of scrap, bales.
     pub load: Vec<PropKind>,
     /// Whoever is being given a lift.
-    pub rider: Option<Rider>,
+    pub(crate) rider: Option<Rider>,
     pub time: f32,
     pub dwell_t: f32,
     pub dwell_i: usize,
@@ -387,7 +387,7 @@ impl Job {
     }
 }
 
-pub struct Offer {
+pub(crate) struct Offer {
     pub job: Job,
     pub locked: bool,
 }
@@ -418,7 +418,7 @@ pub struct Jobs {
     pub upgrades: u8,
     /// Board the player is standing at.
     pub at_board: Option<usize>,
-    pub offers: Vec<Offer>,
+    pub(crate) offers: Vec<Offer>,
     offers_key: (i32, i32, u32, usize),
     pub page: u8,
     pub rows: Vec<Row>,
@@ -1745,7 +1745,7 @@ impl Sim {
     }
 
     /// For the renderer: the passenger of a lift, if there is one to draw.
-    pub fn rider_view(&self) -> Option<RiderView> {
+    pub(crate) fn rider_view(&self) -> Option<RiderView> {
         let job = self.jobs.active.as_ref()?;
         let r = job.rider.as_ref()?;
         let k = match r.state {

@@ -98,7 +98,7 @@ pub(crate) fn horse_gait(v: f32) -> u8 {
     }
 }
 
-pub struct Spec {
+pub(crate) struct Spec {
     pub len: f32,
     pub w: f32,
     pub h: f32,
@@ -109,7 +109,7 @@ pub struct Spec {
 }
 
 impl CarKind {
-    pub fn spec(self) -> Spec {
+    pub(crate) fn spec(self) -> Spec {
         match self {
             CarKind::Sedan => Spec { len: 4.4, w: 1.72, h: 0.56, max: 31.0, acc: 14.0, hp: 100.0, mass: 1.0 },
             CarKind::Sports => Spec { len: 4.05, w: 1.72, h: 0.52, max: 45.0, acc: 23.0, hp: 95.0, mass: 0.92 },
@@ -461,7 +461,7 @@ pub struct Human {
     pub guard: bool,
 }
 
-pub struct Weapon {
+pub(crate) struct Weapon {
     pub name: &'static str,
     pub snd: &'static str,
     pub dmg: f32,
@@ -471,7 +471,7 @@ pub struct Weapon {
     pub auto: bool,
 }
 
-pub const WEAPONS: [Weapon; 4] = [
+pub(crate) const WEAPONS: [Weapon; 4] = [
     Weapon { name: "Pistol", snd: "pistol", dmg: 26.0, rate: 0.28, spread: 0.008, pellets: 1, auto: false },
     Weapon { name: "SMG", snd: "smg", dmg: 15.0, rate: 0.075, spread: 0.022, pellets: 1, auto: true },
     Weapon { name: "Shotgun", snd: "shotgun", dmg: 14.0, rate: 0.75, spread: 0.06, pellets: 8, auto: false },
@@ -534,7 +534,7 @@ pub struct Cam {
     pub fov: f32,
 }
 
-pub struct Rocket {
+pub(crate) struct Rocket {
     pub id: u32,
     pub p: V3,
     pub d: V3,
@@ -561,7 +561,7 @@ pub struct Pickup {
 }
 
 #[derive(Default)]
-pub struct Heli {
+pub(crate) struct Heli {
     pub active: bool,
     pub down: bool,
     pub x: f32,
@@ -617,14 +617,14 @@ pub struct Sim {
     pub player: Player,
     pub cars: Vec<Car>,
     pub humans: Vec<Human>,
-    pub rockets: Vec<Rocket>,
+    pub(crate) rockets: Vec<Rocket>,
     pub pickups: Vec<Pickup>,
     pub props: Vec<Prop>,
     /// Broken hydrants: (x, z, seconds left)
     pub jets: Vec<(f32, f32, f32)>,
     pub skid: f32,
     scream_cd: f32,
-    pub heli: Heli,
+    pub(crate) heli: Heli,
     pub heat: Heat,
     pub cam: Cam,
     pub fx: Vec<Fx>,

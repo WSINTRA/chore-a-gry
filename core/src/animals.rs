@@ -34,7 +34,7 @@ pub struct Horse {
 
 /// Something that runs: the dog or the hare.
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Runner {
+pub(crate) struct Runner {
     pub x: f32,
     pub z: f32,
     pub h: f32,
@@ -75,8 +75,8 @@ pub struct Course {
     pub spot: CourseSpot,
     pub phase: CoursePhase,
     pub t: f32,
-    pub dog: Runner,
-    pub hare: Runner,
+    pub(crate) dog: Runner,
+    pub(crate) hare: Runner,
     /// The hare is in the field (she is out of sight in the hedge otherwise).
     pub hare_out: bool,
     /// The hare's line, in the field's own frame: (metres up the field, metres to the right).

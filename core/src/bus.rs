@@ -25,7 +25,7 @@ const ROUTE: [(&str, P); 5] = [("High Street", [-320.0, -552.0]), ("Staithe Bank
 /// Its stops, in order round the route: the name on the flag and about where it stands.
 const STOPS: [(&str, P); 7] = [("Bus Station", [-700.0, -552.0]), ("High Street", [-500.0, -560.0]), ("Bank Top", [-200.0, -560.0]), ("The Pier", [90.0, -640.0]), ("Coble Landing", [55.0, -960.0]), ("Hartwell's Yard", [-300.0, -1045.0]), ("Beck Lane Ground", [-700.0, -1080.0])];
 
-pub struct Stop {
+pub(crate) struct Stop {
     /// The junction (node of the road graph) the route goes to next.
     pub at: (i32, i32),
     /// The stop on the approach to this junction, if there is one.
@@ -34,7 +34,7 @@ pub struct Stop {
 
 /// A stop beside the bus's lane on the way in to a junction of the route.
 #[derive(Clone, Debug)]
-pub struct BusStop {
+pub(crate) struct BusStop {
     pub name: &'static str,
     /// Where it is: on the bus's near side of its edge.
     pub spot: Spot,
@@ -44,7 +44,7 @@ pub struct BusStop {
 
 /// The 12 Circular as a loop of junctions: every junction on the way, in order; the last leads
 /// back to the first.
-pub fn route() -> &'static Vec<Stop> {
+pub(crate) fn route() -> &'static Vec<Stop> {
     static R: OnceLock<Vec<Stop>> = OnceLock::new();
     R.get_or_init(|| {
         let n = roads::net();
@@ -86,7 +86,7 @@ pub fn route() -> &'static Vec<Stop> {
 }
 
 /// Every stop of the route, for the builders and the crowds.
-pub fn stops() -> impl Iterator<Item = &'static BusStop> {
+pub(crate) fn stops() -> impl Iterator<Item = &'static BusStop> {
     route().iter().filter_map(|s| s.stop.as_ref())
 }
 
@@ -167,7 +167,7 @@ pub fn bus_next(k: u8) -> (u8, (i32, i32)) {
 }
 
 /// The stop on the approach to the junction at place `k` of the route, if there is one.
-pub fn bus_stop_at(k: u8) -> Option<&'static BusStop> {
+pub(crate) fn bus_stop_at(k: u8) -> Option<&'static BusStop> {
     route()[k as usize % route().len()].stop.as_ref()
 }
 
