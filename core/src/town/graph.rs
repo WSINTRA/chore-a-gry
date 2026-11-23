@@ -115,6 +115,7 @@ fn ground_tex(n: &Net, p: P) -> usize {
         Use2::Area(a) => match lay.areas[a as usize].kind.as_str() {
             "basin" => T_SAND,
             "docks" | "quay" | "prison" | "works" | "lot" | "market" | "station" => T_CONCRETE,
+            "pitch" => T_FIELD,
             _ => T_GRASS,
         },
         Use2::District(d) => match lay.districts[d as usize].pattern {
@@ -516,8 +517,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) || c == Class::Dual;
     let run = ed.len - ed.ta - ed.tb;
     // a zebra crossing with its beacons on the longer streets, here and there
-    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0;
     let zs = ed.ta + run * 0.5;
+    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs);
     if zebra {
         let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
         if inside(x0, z0, sa.p) {
@@ -821,9 +822,6 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
 
 /// Track of the railway through the tile: ballast, two rails.
 fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
-    if plan().landmark(g.ci, g.cj).map_or(false, |l| l.kind == Kind::Viaduct) {
-        return;
-    }
     for r in &n.layout.rail {
         for w in r.pts.windows(2) {
             let mid = lerp(w[0], w[1], 0.5);
@@ -851,7 +849,7 @@ fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
 /// the railway) underneath, solid to whatever is down there.
 fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
     for d in &gr.decks {
-        if !inside(x0, z0, d.at) {
+        if d.viaduct || !inside(x0, z0, d.at) {
             continue;
         }
         let ed = &n.edges[d.e as usize];
@@ -891,6 +889,145 @@ fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
             }
             let cx = add(m.p, mul(out, 0.7));
             g.c.obbs.push(Obb { cx: cx[0], cz: cx[1], ax: m.l[0], az: m.l[1], hx: w + 1.5, hz: 0.7, h: m.y, los: true });
+        }
+    }
+}
+
+/// Piers of a viaduct stand about this far apart along it, and are this thick (half).
+const VIADUCT_BAY: f32 = 17.0;
+const VIADUCT_PIER: f32 = 1.3;
+
+/// Where a viaduct's piers stand: metres along its edge, the abutments at either end included.
+pub(super) fn viaduct_piers(d: &ground::Deck) -> Vec<f32> {
+    let (s0, s1) = (d.s - d.half, d.s + d.half);
+    let k = ((s1 - s0) / VIADUCT_BAY).round().max(1.0) as usize;
+    (0..=k).map(|i| s0 + (s1 - s0) * i as f32 / k as f32).collect()
+}
+
+/// The stretches of the viaducts in the tile: brick piers on footings in the land below, an
+/// arch between each pair and the spandrel walls over it, a stone string course, a parapet each
+/// side with a coping, sodium lamps along the pavements; solid where it stands (the piers and
+/// any span the land comes up to fill), with parapets nobody walks or drives through. The road,
+/// its kerbs and pavements are the edge's own (`edge_surface`), at the deck's height.
+fn viaducts(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+    let (tu, tv) = tile_m(T_BRICK);
+    for d in gr.decks.iter().filter(|d| d.viaduct) {
+        let ed = &n.edges[d.e as usize];
+        let c = ed.class;
+        let (inner, outer) = (c.corridor(), ground::viaduct_half(c));
+        let sec = |s: f32| {
+            let (p, dir) = ed.at(s);
+            Sec { p, l: left(dir), y: gr.profile(n, d.e, s), s }
+        };
+        let land = |s: f32| {
+            let m = sec(s);
+            [-outer, 0.0, outer].iter().map(|o| ground::land(m.p[0] + m.l[0] * o, m.p[1] + m.l[1] * o)).fold(f32::MAX, f32::min)
+        };
+        let piers = viaduct_piers(d);
+        // a brick face from `a` to `b` (across or along), foot and head at each end, the bond
+        // running on in world space so that the pieces meet
+        let face = |g: &mut Gen, a: V3, b: V3, ha: f32, hb: f32, ua: f32, ub: f32| {
+            let q = [a, b, v3(b.x, hb, b.z), v3(a.x, ha, a.z)];
+            g.p.tex(T_BRICK).quad2(q, [(ua, -a.y / tv), (ub, -b.y / tv), (ub, -hb / tv), (ua, -ha / tv)]);
+        };
+        let at = |m: &Sec, o: f32, y: f32| v3(m.p[0] + m.l[0] * o, y, m.p[1] + m.l[1] * o);
+        for w in piers.windows(2) {
+            // the bay between two piers (or a pier and an abutment)
+            let (b0, b1) = (w[0], w[1]);
+            let mid = sec((b0 + b1) * 0.5);
+            if !inside(x0, z0, mid.p) {
+                continue;
+            }
+            let first = b0 <= d.s - d.half + 0.01;
+            let last = b1 >= d.s + d.half - 0.01;
+            let (a0, a1) = (b0 + if first { 0.0 } else { VIADUCT_PIER }, b1 - if last { 0.0 } else { VIADUCT_PIER });
+            let low = land(b0).min(land(b1)).min(land((b0 + b1) * 0.5));
+            let top = mid.y - ground::DECK_DEPTH - 0.9;
+            let half = (a1 - a0) * 0.5;
+            let rise = half.min(top - low - 2.0);
+            let steps = 12;
+            let ss: Vec<f32> = (0..=steps).map(|k| a0 + (a1 - a0) * k as f32 / steps as f32).collect();
+            let arch = |s: f32| {
+                if rise < 1.0 {
+                    // the land comes up under the deck: solid to below the ground
+                    return land(s) - 1.0;
+                }
+                let t = ((s - (a0 + a1) * 0.5) / half).clamp(-1.0, 1.0);
+                let m = sec(s);
+                m.y - ground::DECK_DEPTH - 0.9 - rise * (1.0 - (1.0 - t * t).max(0.0).sqrt())
+            };
+            for k in 0..steps {
+                let (sa, sb) = (sec(ss[k]), sec(ss[k + 1]));
+                let (ya, yb) = (arch(ss[k]), arch(ss[k + 1]));
+                for side in [-1.0f32, 1.0] {
+                    // the spandrel and the parapet over it, in one face
+                    face(g, at(&sa, side * outer, ya), at(&sb, side * outer, yb), sa.y + ground::PARAPET_H, sb.y + ground::PARAPET_H, ss[k] / tu, ss[k + 1] / tu);
+                }
+                if rise >= 1.0 {
+                    // the arch's underside
+                    let q = [at(&sa, -outer, ya), at(&sa, outer, ya), at(&sb, outer, yb), at(&sb, -outer, yb)];
+                    g.p.tex(T_BRICK).quad2(q, [(-outer / tu, ss[k] / tv), (outer / tu, ss[k] / tv), (outer / tu, ss[k + 1] / tv), (-outer / tu, ss[k + 1] / tv)]);
+                }
+            }
+            // the inside of the parapets, the coping on them and a string course under it
+            let (sa, sb) = (sec(a0 - if first { 0.0 } else { VIADUCT_PIER }), sec(a1 + if last { 0.0 } else { VIADUCT_PIER }));
+            for side in [-1.0f32, 1.0] {
+                face(g, at(&sa, side * inner, sa.y), at(&sb, side * inner, sb.y), sa.y + ground::PARAPET_H, sb.y + ground::PARAPET_H, sa.s / tu, sb.s / tu);
+                let (o0, o1) = ((side * (inner - 0.06)).min(side * (outer + 0.06)), (side * (inner - 0.06)).max(side * (outer + 0.06)));
+                g.ribbon(T_CONCRETE, &sa, &sb, o0, o1, ground::PARAPET_H + 0.12);
+                for o in [o0, o1] {
+                    let q = [at(&sa, o, sa.y + ground::PARAPET_H), at(&sb, o, sb.y + ground::PARAPET_H), at(&sb, o, sb.y + ground::PARAPET_H + 0.12), at(&sa, o, sa.y + ground::PARAPET_H + 0.12)];
+                    g.p.col(0x8a8578).quad2(q, [(0.0, 0.0); 4]);
+                }
+                let o = side * (outer + 0.1);
+                let q = [at(&sa, o, sa.y - 1.5), at(&sb, o, sb.y - 1.5), at(&sb, o, sb.y - 1.2), at(&sa, o, sa.y - 1.2)];
+                g.p.col(0x8a8578).quad2(q, [(0.0, 0.0); 4]);
+                // the parapet is solid
+                let m = sec((sa.s + sb.s) * 0.5);
+                let dir = [-m.l[1], m.l[0]];
+                let cpt = add(m.p, mul(m.l, side * (inner + ground::PARAPET * 0.5)));
+                g.c.obbs.push(Obb { cx: cpt[0], cz: cpt[1], ax: dir[0], az: dir[1], hx: (sb.s - sa.s) * 0.5 + 0.05, hz: ground::PARAPET * 0.5 + 0.05, h: m.y + ground::PARAPET_H + 0.12, los: false });
+            }
+            if rise < 1.0 {
+                // filled: nobody goes under it
+                let dir = [-mid.l[1], mid.l[0]];
+                g.c.obbs.push(Obb { cx: mid.p[0], cz: mid.p[1], ax: dir[0], az: dir[1], hx: (b1 - b0) * 0.5, hz: outer, h: mid.y - 0.3, los: true });
+            }
+            // a lamp every other bay, the sides in turn
+            let bay = ((b0 - (d.s - d.half)) / VIADUCT_BAY).round() as i32;
+            if bay % 2 == 0 {
+                let side = if bay % 4 == 0 { 1.0 } else { -1.0 };
+                let p = add(mid.p, mul(mid.l, side * (inner - 0.35)));
+                g.lamp(p[0], p[1]);
+            }
+        }
+        // the piers, down to footings in the land
+        for &s in &piers[1..piers.len() - 1] {
+            let m = sec(s);
+            if !inside(x0, z0, m.p) {
+                continue;
+            }
+            let foot = land(s - VIADUCT_PIER).min(land(s + VIADUCT_PIER)) - 1.0;
+            let spring = m.y - ground::DECK_DEPTH - 2.0;
+            if foot > spring - 1.0 {
+                continue;
+            }
+            let (pa, pb) = (sec(s - VIADUCT_PIER), sec(s + VIADUCT_PIER));
+            for side in [-1.0f32, 1.0] {
+                face(g, at(&pa, side * outer, foot), at(&pb, side * outer, foot), pa.y - 1.0, pb.y - 1.0, pa.s / tu, pb.s / tu);
+            }
+            for e in [&pa, &pb] {
+                face(g, at(e, -outer, foot), at(e, outer, foot), spring, spring, -outer / tu, outer / tu);
+            }
+            // a stone band where the arches spring, and the footing
+            for (y, out) in [(spring - 0.2, 0.15), (foot + 1.0, 0.3)] {
+                let q = |o: f32, e: &Sec| at(e, o, y);
+                let (a, b) = (outer + out, VIADUCT_PIER + out);
+                let corners = [q(-a, &sec(s - b)), q(a, &sec(s - b)), q(a, &sec(s + b)), q(-a, &sec(s + b))];
+                g.p.col(0x8a8578).quad2(corners, [(0.0, 0.0); 4]);
+            }
+            let dir = [-m.l[1], m.l[0]];
+            g.c.obbs.push(Obb { cx: m.p[0], cz: m.p[1], ax: dir[0], az: dir[1], hx: VIADUCT_PIER, hz: outer, h: m.y - 0.3, los: true });
         }
     }
 }
@@ -1107,12 +1244,9 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
                 water::pots(g, cx + 3.0, cz - 3.5, 3 + k);
             }
         }
-        "hide" => {
-            // the atching-place: two wagons drawn up by a fire, horses loose on the grass
-            g.vardo(x - 6.0, z - 2.0);
-            g.loose_horse(x + 12.0, z + 8.0, 10.0);
-            g.loose_horse(x - 14.0, z + 12.0, 10.0);
-        }
+        "hide" => camp(g, n, k),
+        "phonebox" => phone_kiosk(g, x, z, pl.face),
+        "gate" => gateposts(g, n, x, z, pl.face),
         "prison" => {
             // the gate lodge on the road side of its wall
             let f = F::new(x - 44.0, z - 16.0, 2);
@@ -1122,6 +1256,95 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
             g.gcoll(&f, 0.0, 0.0, 32.0, 8.0, 7.0, true);
         }
         _ => {}
+    }
+}
+
+/// The atching-place the families keep (a `hide`): a level stopping place (its `pitch` area,
+/// left bare: room for a varder or two to draw up), a fire spot of blackened stones with a kettle
+/// iron over it and logs to sit on, and the families' cobs loose in the fenced grazing beside it
+/// (its `paddock` area).
+fn camp(g: &mut Gen, n: &Net, k: usize) {
+    let pl = &n.layout.places[k];
+    let (x, z) = (pl.x, pl.z);
+    // the fire: towards the back of the pitch, away from the lane
+    let (fx, fz) = (x - pl.face[0] * 9.0, z - pl.face[1] * 9.0);
+    let gy = ground_y(fx, fz);
+    g.p.col(0x1c1a18).quad_n([v3(fx - 1.1, gy + 0.04, fz + 1.1), v3(fx + 1.1, gy + 0.04, fz + 1.1), v3(fx + 1.1, gy + 0.04, fz - 1.1), v3(fx - 1.1, gy + 0.04, fz - 1.1)], [(0.0, 0.0); 4], [Vector3::y(); 4]);
+    for i in 0..9 {
+        let a = i as f32 * TAU / 9.0;
+        let (sx, sz) = (fx + a.cos() * 1.05, fz + a.sin() * 1.05);
+        g.p.col(if i % 3 == 0 { 0x5a5650 } else { 0x8a857c }).cuboid(v3(sx, gy + 0.08, sz), v3(0.26, 0.16, 0.22));
+    }
+    // the kettle iron: an upright driven in by the fire, its arm out over it, a black kettle
+    g.p.col(0x1a1a1c).prism(&tr(fx + 1.4, gy, fz), 0.03, 0.03, 1.15, 6, false);
+    g.p.col(0x1a1a1c).cuboid(v3(fx + 0.75, gy + 1.12, fz), v3(1.3, 0.04, 0.04));
+    g.p.col(0x202022).cuboid(v3(fx + 0.15, gy + 0.62, fz), v3(0.34, 0.3, 0.34));
+    g.p.col(0x202022).cuboid(v3(fx + 0.15, gy + 0.85, fz), v3(0.05, 0.44, 0.05));
+    // logs to sit on, round it
+    for (dx, dz, along) in [(2.6f32, 1.4f32, true), (-2.4, 1.8, false), (-0.6, -2.7, true)] {
+        let size = if along { v3(1.8, 0.36, 0.36) } else { v3(0.36, 0.36, 1.8) };
+        let (lx, lz) = (fx + dx, fz + dz);
+        g.p.col(0x4a3a2a).cuboid(v3(lx, ground_y(lx, lz) + 0.18, lz), size);
+        g.c.colliders.push(Collider { min_x: lx - size.x * 0.5, max_x: lx + size.x * 0.5, min_z: lz - size.z * 0.5, max_z: lz + size.z * 0.5, h: ground_y(lx, lz) + 0.36, los: false });
+    }
+    // the cobs, in the grazing nearest
+    if let Some(c) = paddock_near(n, [x, z]) {
+        g.loose_horse(c[0] - 7.0, c[1] + 4.0, 7.0);
+        g.loose_horse(c[0] + 8.0, c[1] - 5.0, 7.0);
+    }
+}
+
+/// The middle of the nearest fenced grazing (`paddock`) within 200 m of a point.
+fn paddock_near(n: &Net, p: P) -> Option<P> {
+    n.layout.areas.iter().filter(|a| a.kind == "paddock").map(|a| roads::poly_centroid(&a.poly)).filter(|c| dist(*c, p) < 200.0).min_by(|a, b| dist(*a, p).total_cmp(&dist(*b, p)))
+}
+
+/// A red telephone kiosk at the back of the pavement, its door to the road (`face`), lit inside
+/// after dark.
+fn phone_kiosk(g: &mut Gen, x: f32, z: f32, face: P) {
+    let base = ground_y(x, z) + PAVE_Y;
+    let yaw = face[0].atan2(face[1]);
+    g.lifted(base, |g| {
+        g.model0(PropModel::PhoneBox, x, z, yaw);
+        // the model's glass is painted, so the light inside shows as panes lit warm over it, on
+        // the door and the two sides (the back is panelled), between the glazing bars
+        let (f, l) = ([face[0], face[1]], [face[1], -face[0]]);
+        for side in [f, l, [-l[0], -l[1]]] {
+            let a = [side[1], -side[0]];
+            for (y0, y1) in [(0.56, 0.87), (0.92, 1.23), (1.28, 1.59), (1.64, 1.97)] {
+                for (u0, u1) in [(-0.38f32, -0.03f32), (0.03, 0.38)] {
+                    let c = |u: f32, y: f32| v3(x + side[0] * 0.455 + a[0] * u, y, z + side[1] * 0.455 + a[1] * u);
+                    g.p.lamp(0x6a5a38).quad2([c(u0, y0), c(u1, y0), c(u1, y1), c(u0, y1)], [(0.0, 0.0); 4]);
+                }
+            }
+        }
+        g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Spill, pos: v3(x, 2.0, z), dir: v3(face[0], -0.4, face[1]), color: 0xfff0d0, power: 0.35 });
+        g.c.colliders.push(Collider { min_x: x - 0.48, max_x: x + 0.48, min_z: z - 0.48, max_z: z + 0.48, h: 2.5, los: false });
+    });
+}
+
+/// Half the distance between the gateposts of a lane: its carriageway and a little.
+fn gate_half(n: &Net, x: f32, z: f32) -> f32 {
+    n.nearest(x, z, 6.0).map_or(2.0, |h| n.edges[h.edge as usize].class.half() + 0.9)
+}
+
+/// The gateposts where a lane leaves the road: two stone pillars either side of it and a few
+/// yards of dry-stone wall running off each along the road (the place's point is on the lane,
+/// `face` the way on).
+fn gateposts(g: &mut Gen, n: &Net, x: f32, z: f32, face: P) {
+    let half = gate_half(n, x, z);
+    let l = left(face);
+    let turn = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), -face[1].atan2(face[0])).to_homogeneous();
+    for side in [-1.0f32, 1.0] {
+        let (px, pz) = (x + l[0] * side * half, z + l[1] * side * half);
+        let gy = ground_y(px, pz);
+        g.p.col(0x77736a).cuboid_m(&(tr(px, gy + 0.75, pz) * turn), v3(0.5, 1.5, 0.5), (1.0, 1.0, 1.0));
+        g.p.col(0x8a857a).cuboid_m(&(tr(px, gy + 1.55, pz) * turn), v3(0.62, 0.12, 0.62), (1.0, 1.0, 1.0));
+        g.c.obbs.push(Obb { cx: px, cz: pz, ax: face[0], az: face[1], hx: 0.26, hz: 0.26, h: gy + 1.6, los: false });
+        // the wall off it, along the road
+        let o = add([px, pz], mul(l, side * 0.3));
+        let f = F::free(o[0], o[1], l[0] * side, l[1] * side);
+        g.boundary(&f, 5, 0.0, 0.0, 7.0, 0.0, true);
     }
 }
 
@@ -1185,6 +1408,7 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                         g.gcoll(&f, 0.0, 0.0, s1 - s0, 0.3, 5.5, true);
                     }
                     "pasture" | "fair" => g.boundary(&f, 4, 0.0, 0.0, s1 - s0, 0.0, true),
+                    "paddock" => g.boundary(&f, 2, 0.0, 0.0, s1 - s0, 0.0, true),
                     "docks" => docks::chain_fence(g, &f, (0.0, 0.0), (s1 - s0, 0.0), 2.2, true),
                     _ => {}
                 }
@@ -1351,7 +1575,8 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     }
     // the ground, on the four-metre lattice the heights are defined on
     const Q: usize = (CELL / ground::STEP) as usize;
-    let hgt: Vec<f32> = (0..(Q + 3) * (Q + 3)).map(|k| ground_y(x0 + ((k % (Q + 3)) as f32 - 1.0) * ground::STEP, z0 + ((k / (Q + 3)) as f32 - 1.0) * ground::STEP)).collect();
+    // (the land itself: a viaduct's deck is ground to whoever is on it, but not to the terrain)
+    let hgt: Vec<f32> = (0..(Q + 3) * (Q + 3)).map(|k| ground::land(x0 + ((k % (Q + 3)) as f32 - 1.0) * ground::STEP, z0 + ((k / (Q + 3)) as f32 - 1.0) * ground::STEP)).collect();
     let h_at = |i: usize, j: usize| hgt[(j + 1) * (Q + 3) + i + 1];
     let nm = |i: usize, j: usize| {
         let at = |i: isize, j: isize| hgt[((j + 1) as usize) * (Q + 3) + (i + 1) as usize];
@@ -1398,13 +1623,11 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     }
     rails(&mut g, n, x0, z0);
     bridges(&mut g, n, gr, x0, z0);
+    viaducts(&mut g, n, gr, x0, z0);
     signs::tile_signs(&mut g, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
     if ci == 5 && promenade(cj) {
         gen_beach(&mut g, ci, cj, cz);
-    }
-    if plan().landmark(ci, cj).map_or(false, |l| l.kind == Kind::Viaduct) {
-        places::viaduct(&mut g, ci, cj);
     }
     areas(&mut g, n, x0, z0);
     country(&mut g, n, gr, x0, z0);
@@ -1496,7 +1719,7 @@ pub fn district_graph(ci: i32, cj: i32) -> District {
             _ => District::Suburb,
         },
         Use2::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
-            "pasture" | "fair" | "wood" => District::Country,
+            "pasture" | "fair" | "wood" | "paddock" | "pitch" => District::Country,
             "docks" | "quay" | "prison" => District::Industrial,
             _ => District::Suburb,
         },
@@ -1528,7 +1751,7 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
             let (xa, za) = (x0 + i as f32 * H, z0 + j as f32 * H);
             let t = ground_tex(n, [xa + H * 0.5, za + H * 0.5]);
             let (tu, tv) = tile_m(t);
-            let v = [(xa, za + H), (xa + H, za + H), (xa + H, za), (xa, za)].map(|k| v3(k.0, ground_y(k.0, k.1) - sink, k.1));
+            let v = [(xa, za + H), (xa + H, za + H), (xa + H, za), (xa, za)].map(|k| v3(k.0, ground::land(k.0, k.1) - sink, k.1));
             p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
         }
     }
@@ -1615,6 +1838,61 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
         "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
         "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
+        // the places without a site of their own (`far_tile` asks for those in its tile)
+        "viaduct" => {
+            // the deck as a slab and the piers as posts, inside the real ones; its lamps
+            let (n, gr) = (roads::net(), ground::ground());
+            let Some(d) = gr.decks.iter().filter(|d| d.viaduct).min_by(|a, b| dist(a.at, [pl.x, pl.z]).total_cmp(&dist(b.at, [pl.x, pl.z]))) else { return };
+            let ed = &n.edges[d.e as usize];
+            let w = ground::viaduct_half(ed.class) - 0.3;
+            let piers = viaduct_piers(d);
+            for (i, p) in piers.windows(2).enumerate() {
+                let ((a, dir), (b, _)) = (ed.at(p[0]), ed.at(p[1]));
+                let (ya, yb) = (gr.profile(n, d.e, p[0]), gr.profile(n, d.e, p[1]));
+                let m = lerp(a, b, 0.5);
+                let y = (ya + yb) * 0.5;
+                let fr = F::free(m[0], m[1], dir[0], dir[1]);
+                far::col(&mut out.hard, BRICK).cuboid_m(&fr.mat(0.0, y - 1.2, 0.0), v3(dist(a, b), 1.8, w * 2.0), (1.0, 1.0, 1.0));
+                if i > 0 {
+                    let foot = ground::land(a[0], a[1]) - 1.0;
+                    if ya - 2.0 > foot + 1.0 {
+                        let fp = F::free(a[0], a[1], dir[0], dir[1]);
+                        far::col(&mut out.hard, BRICK).cuboid_m(&fp.mat(0.0, (foot + ya - 2.0) * 0.5, 0.0), v3(VIADUCT_PIER * 1.6, ya - 2.0 - foot, w * 2.0), (1.0, 1.0, 1.0));
+                    }
+                }
+                if i % 2 == 0 {
+                    let side = if i % 4 == 0 { 1.0 } else { -1.0 };
+                    let q = add(m, mul(left(dir), side * (ed.class.corridor() - 0.35)));
+                    speck(&mut out.lit_soft, 0xffb45a, v3(q[0], y + 7.93, q[1]), 1.1);
+                }
+            }
+        }
+        "phonebox" => {
+            let gy = ground_y(pl.x, pl.z) + PAVE_Y;
+            far::col(&mut out.hard, 0x8a1810).cuboid(v3(pl.x, gy + 1.15, pl.z), v3(0.8, 2.3, 0.8));
+            speck(&mut out.lit, 0xfff2d8, v3(pl.x, gy + 1.5, pl.z), 0.6);
+        }
+        "gate" => {
+            let (l, half) = (left(pl.face), gate_half(roads::net(), pl.x, pl.z));
+            for side in [-1.0f32, 1.0] {
+                let (x, z) = (pl.x + l[0] * side * half, pl.z + l[1] * side * half);
+                far::col(&mut out.hard, 0x77736a).cuboid(v3(x, ground_y(x, z) + 0.7, z), v3(0.36, 1.4, 0.36));
+            }
+        }
+        "hide" => {
+            // the fence round its grazing, as low strips where the real tile is not
+            let n = roads::net();
+            for a in n.layout.areas.iter().filter(|a| a.kind == "paddock" && dist(roads::poly_centroid(&a.poly), [pl.x, pl.z]) < 200.0) {
+                for k in 0..a.poly.len() {
+                    let (p, q) = (a.poly[k], a.poly[(k + 1) % a.poly.len()]);
+                    let m = lerp(p, q, 0.5);
+                    let d = unit(sub(q, p));
+                    let fr = F::free(m[0], m[1], d[0], d[1]);
+                    far::col(&mut out.soft, 0x6b5236).cuboid_m(&fr.mat(0.0, ground_y(m[0], m[1]) + 0.55, 0.0), v3(dist(p, q), 1.1, 0.1), (1.0, 1.0, 1.0));
+                }
+            }
+        }
+        // a door is the house's, which has its own box
         _ => {}
     }
 }
@@ -1679,6 +1957,10 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
                 }
             }
         }
+    }
+    // the places without a site: their stand-ins are worked out from their point
+    for pl in n.layout.places.iter().filter(|p| p.half == 0.0 && inside(x0, z0, [p.x, p.z])) {
+        place_far(&mut out, pl);
     }
     // Mallone's warehouse on the staithe and its two cranes (`town/docks.rs`), drawn only where
     // the real tile is not: the warehouse is hollow

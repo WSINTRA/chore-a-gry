@@ -32,6 +32,10 @@ pub struct Ground {
     /// Where a road is carried over another road or the railway.
     pub decks: Vec<Deck>,
     wgrid: HashMap<(i32, i32), Vec<(u16, u32)>>,
+    /// The `pitch` areas (a level stopping place): which area, and the height it is levelled to.
+    pitches: Vec<(usize, f32)>,
+    /// The ground plan of each viaduct's deck (min x, min z, max x, max z), by deck.
+    vbox: Vec<(usize, [f32; 4])>,
 }
 
 /// A bridge: the stretch of edge `e` within `half` metres of `s` is a deck over what crosses
@@ -47,14 +51,26 @@ pub struct Deck {
     /// Where the two cross, and the way the road underneath runs there.
     pub at: P,
     pub under_dir: P,
-    /// Height of the road or rails underneath, at the crossing.
+    /// Height of the road or rails underneath, at the crossing (for a viaduct, the lowest
+    /// ground under it).
     pub under_y: f32,
+    /// A viaduct (`viaduct` in `network.txt`): the road runs level from one end of the span to
+    /// the other over whatever is below, the deck is ground to everyone on it (`viaduct_y`) and
+    /// `town::graph::viaducts` builds it on arches.
+    pub viaduct: bool,
 }
 
 /// Headroom from the road (or rails) underneath to the deck's surface.
 pub(crate) const DECK_CLEAR: f32 = 6.6;
 /// Depth of the deck from its surface to its soffit.
 pub const DECK_DEPTH: f32 = 1.3;
+/// A viaduct's parapets: how thick, how high above its pavements.
+pub const PARAPET: f32 = 0.45;
+pub const PARAPET_H: f32 = 1.25;
+/// Half the width of a viaduct's deck over all: its road's corridor and a parapet.
+pub fn viaduct_half(c: Class) -> f32 {
+    c.corridor() + PARAPET
+}
 
 
 /// The land before water or roads: the plan's surface, moved east or west with the coast.
@@ -127,7 +143,33 @@ impl Ground {
         // the bridges: lift the road that goes over to clear what is under it, level across
         // the span and down again on embankments either side
         let decks = find_decks(net, &ys);
-        for d in &decks {
+        for d in decks.iter().filter(|d| d.viaduct) {
+            // level from the land at one abutment to the land at the other, and the road either
+            // side eased onto it
+            let e = &net.edges[d.e as usize];
+            let ys_e = &mut ys[d.e as usize];
+            let (s0, s1) = (d.s - d.half, d.s + d.half);
+            let at = |v: &[f32], s: f32| {
+                let n = v.len();
+                let f = (s / e.len.max(1e-3)).clamp(0.0, 1.0) * (n - 1) as f32;
+                let k = (f as usize).min(n - 2);
+                v[k] + (v[k + 1] - v[k]) * (f - k as f32)
+            };
+            let (y0, y1) = (base(e.at(s0).0[0], e.at(s0).0[1]), base(e.at(s1).0[0], e.at(s1).0[1]));
+            let (o0, o1) = (y0 - at(ys_e, s0), y1 - at(ys_e, s1));
+            const EASE: f32 = 50.0;
+            for k in 0..ys_e.len() {
+                let s = e.cum[k];
+                if s >= s0 && s <= s1 {
+                    ys_e[k] = y0 + (y1 - y0) * (s - s0) / (s1 - s0).max(1e-3);
+                } else if s < s0 && s0 - s < EASE {
+                    ys_e[k] += o0 * (1.0 - smooth01((s0 - s) / EASE));
+                } else if s > s1 && s - s1 < EASE {
+                    ys_e[k] += o1 * (1.0 - smooth01((s - s1) / EASE));
+                }
+            }
+        }
+        for d in decks.iter().filter(|d| !d.viaduct) {
             let e = &net.edges[d.e as usize];
             let ys_e = &mut ys[d.e as usize];
             let at = {
@@ -145,7 +187,58 @@ impl Ground {
                 }
             }
         }
-        Ground { ys, node_y, decks, wgrid }
+        // the stopping places: level at the mean of the land inside them
+        let mut pitches = vec![];
+        for (i, a) in net.layout.areas.iter().enumerate().filter(|a| a.1.kind == "pitch") {
+            let (mut sum, mut n) = (0.0f32, 0usize);
+            let mut z = a.bb.1;
+            while z <= a.bb.3 {
+                let mut x = a.bb.0;
+                while x <= a.bb.2 {
+                    if poly_contains(&a.poly, [x, z]) {
+                        sum += base(x, z);
+                        n += 1;
+                    }
+                    x += 4.0;
+                }
+                z += 4.0;
+            }
+            pitches.push((i, if n > 0 { sum / n as f32 } else { base(a.bb.0, a.bb.1) }));
+        }
+        let vbox = decks
+            .iter()
+            .enumerate()
+            .filter(|d| d.1.viaduct)
+            .map(|(i, d)| {
+                let e = &net.edges[d.e as usize];
+                let w = viaduct_half(e.class) + 1.0;
+                let (mut b0, mut b1, mut b2, mut b3) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+                for k in 0..=32 {
+                    let p = e.at(d.s - d.half + 2.0 * d.half * k as f32 / 32.0).0;
+                    (b0, b1, b2, b3) = (b0.min(p[0] - w), b1.min(p[1] - w), b2.max(p[0] + w), b3.max(p[1] + w));
+                }
+                (i, [b0, b1, b2, b3])
+            })
+            .collect();
+        Ground { ys, node_y, decks, wgrid, pitches, vbox }
+    }
+
+    /// The deck of a viaduct at a point, if the point is on it (its road, pavements and
+    /// parapets): the height of its road there. This is the ground for anyone up there.
+    pub fn viaduct_y(&self, net: &Net, x: f32, z: f32) -> Option<f32> {
+        for (i, b) in &self.vbox {
+            if x < b[0] || x > b[2] || z < b[1] || z > b[3] {
+                continue;
+            }
+            let d = &self.decks[*i];
+            let c = net.edges[d.e as usize].class;
+            if let Some(h) = net.nearest_where(x, z, viaduct_half(c), |k, _| k == d.e) {
+                if (h.s - d.s).abs() <= d.half {
+                    return Some(self.profile(net, d.e, h.s));
+                }
+            }
+        }
+        None
     }
 
     /// The deck a point is on, if it is on the carriageway or verges of a bridge (or the few
@@ -208,6 +301,16 @@ impl Ground {
             if lay.areas[a].kind == "basin" {
                 return BASIN_Y;
             }
+        }
+        // a stopping place is levelled, and the land eased onto it over a few metres round it
+        for &(i, y) in &self.pitches {
+            let a = &lay.areas[i];
+            const BANK: f32 = 12.0;
+            if x < a.bb.0 - BANK || x > a.bb.2 + BANK || z < a.bb.1 - BANK || z > a.bb.3 + BANK {
+                continue;
+            }
+            let w = if poly_contains(&a.poly, [x, z]) { 1.0 } else { 1.0 - smooth01(poly_dist(&a.poly, [x, z]) / BANK) };
+            land += (y - land) * w;
         }
         land -= self.water(net, x, z);
         // the roads near enough to grade the ground: the nearest point of each
@@ -301,6 +404,23 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
         v[k] + (v[k + 1] - v[k]) * (f - k as f32)
     };
     let mut decks: Vec<Deck> = vec![];
+    // the viaducts: the stretch of the road that runs between the two ends
+    for &(a, b) in &net.layout.viaducts {
+        let ha = net.nearest(a[0], a[1], 12.0).unwrap_or_else(|| panic!("network.txt: no road at the viaduct's end {:.0},{:.0}", a[0], a[1]));
+        let hb = net.nearest_where(b[0], b[1], 12.0, |k, _| k == ha.edge).unwrap_or_else(|| panic!("network.txt: the viaduct's ends {:.0},{:.0} and {:.0},{:.0} are not on one stretch of road (no junction may be between them)", a[0], a[1], b[0], b[1]));
+        let ed = &net.edges[ha.edge as usize];
+        let (s0, s1) = (ha.s.min(hb.s), ha.s.max(hb.s));
+        let s = (s0 + s1) * 0.5;
+        let (at, dir) = ed.at(s);
+        let mut low = f32::MAX;
+        let mut t = s0;
+        while t <= s1 {
+            let p = ed.at(t).0;
+            low = low.min(base(p[0], p[1]));
+            t += 4.0;
+        }
+        decks.push(Deck { e: ha.edge, s, half: (s1 - s0) * 0.5, at, under_dir: left(dir), under_y: low, viaduct: true });
+    }
     for bp in &net.layout.bridges {
         let mut near: Vec<u32> = vec![];
         net.segs_near(bp[0], bp[1], 30.0, |e, k| {
@@ -321,7 +441,7 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
                 let us = net.nearest_where(at[0], at[1], 5.0, |k, _| k == under).map_or(0.0, |h| h.s);
                 let (_, od) = oe.at(s);
                 let half = (ue.class.corridor() + 2.5) / angle_between(dir, od).sin().abs().max(0.55);
-                decks.push(Deck { e: over, s, half, at, under_dir: dir, under_y: profile(under, us) });
+                decks.push(Deck { e: over, s, half, at, under_dir: dir, under_y: profile(under, us), viaduct: false });
             }
         }
     }
@@ -336,7 +456,7 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
                 }
                 let (_, od) = e.at(s);
                 let half = 6.5 / angle_between(dir, od).sin().abs().max(0.55);
-                decks.push(Deck { e: i as u32, s, half, at, under_dir: dir, under_y: base(at[0], at[1]) });
+                decks.push(Deck { e: i as u32, s, half, at, under_dir: dir, under_y: base(at[0], at[1]), viaduct: false });
             }
         }
     }
@@ -368,6 +488,15 @@ pub fn deck_keep(x: &mut f32, z: &mut f32, r: f32) -> Option<(f32, f32)> {
         }
     }
     None
+}
+
+/// The deck of a viaduct under a point, if it is on one (see `Ground::viaduct_y`).
+pub fn viaduct_y(x: f32, z: f32) -> Option<f32> {
+    let g = ground();
+    if g.vbox.is_empty() {
+        return None;
+    }
+    g.viaduct_y(net(), x, z)
 }
 
 /// The deck under a point, if it is on a bridge: its height (see `Ground::deck_y`).
@@ -418,8 +547,16 @@ pub fn uncache(ci: i32, cj: i32) {
 }
 
 /// Height of the ground at a point: the land, the becks' channels, the beach, and the roads'
-/// graded strips.
+/// graded strips; on a viaduct, its deck.
 pub fn height(x: f32, z: f32) -> f32 {
+    if let Some(y) = viaduct_y(x, z) {
+        return y;
+    }
+    land(x, z)
+}
+
+/// The same without the viaducts' decks: the land itself (what the terrain is drawn from).
+pub fn land(x: f32, z: f32) -> f32 {
     let (ci, cj) = crate::grid::cell_of(x, z);
     let (x0, z0) = (crate::grid::road_x(ci), crate::grid::road_z(cj));
     let (fx, fz) = (((x - x0) / STEP).clamp(0.0, N as f32 - 1.0), ((z - z0) / STEP).clamp(0.0, N as f32 - 1.0));

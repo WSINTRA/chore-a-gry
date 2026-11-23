@@ -1,0 +1,82 @@
+# Skelby Viaduct, on the road network: Viaduct Road carried level on brick arches over Skel Beck west of the town. The arches from the beck and from the air, the deck (pavements, parapets, lamps) walked and driven over at noon, then after dark the staging of beat 11's last fight: the town's lights below to the east, the moor dark behind to the west
+hud off
+time 13
+place skelby viaduct
+wait 4
+expect street ~ Viaduct Road
+expect y > 20
+expect place ~ Skelby Viaduct
+state on-the-deck
+orbit 30 5 1.7 1.4
+wait 1
+shot deck-at-noon
+# the arches: from the fields either side, low by the beck, and from the air
+placecam 90 75 2 -9 skelby viaduct
+wait 2.5
+shot arches-from-the-east
+placecam -90 110 4 -8 skelby viaduct
+wait 2
+shot arches-from-the-west
+placecam 60 28 1.5 -12 skelby viaduct
+wait 2
+shot under-the-arches
+photo off
+aerial 90 140 60
+wait 1.5
+shot viaduct-from-the-air
+aerial off
+# along the deck on foot: he stays up on it, the parapets keep him there
+place skelby viaduct
+wait 1
+face 3.1416
+orbit 160 5 1.7 1.4
+hold w 4
+expect y > 20
+shot walking-the-deck
+face 1.571
+hold w 2.5
+expect y > 20
+orbit 200 3.5 1.6 1.2
+wait 0.5
+shot at-the-parapet
+# driven over: the car is on the deck's level
+face 3.1416
+spawn hatch
+mount
+until in_car == true 4
+cartp lane -1320 -700 3.1416
+orbit 180 9 3 1.2
+key w down
+wait 3
+expect car_upper == true
+shot driving-onto-the-deck
+wait 4
+expect car_upper == true
+expect y > 20
+shot driving-over
+key w up
+wait 3
+tap f
+until in_car == false 4
+# after dark: where Mallone stands, the moor dark behind him; the town lit below him
+time 22
+place skelby viaduct
+wait 3
+face 1.571
+orbit 0 7 1.7 1.6
+wait 1
+shot night-moor-behind
+orbit 180 6 2.2 1.5
+wait 0.6
+shot night-town-below
+orbit 140 12 4 1.4
+wait 0.6
+shot night-deck-and-lamps
+orbit off
+placecam 90 90 3 -6 skelby viaduct
+wait 2
+shot night-arches-from-the-east
+photo off
+aerial 40 70 90
+wait 1.5
+shot night-over-the-town

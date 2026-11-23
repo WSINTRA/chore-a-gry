@@ -1,13 +1,12 @@
 //! Builders for the landmarks the plan places (`core/map/landmarks.txt`): the church, the market
 //! place, the bus station, Hartwell's scrapyard, the football ground, allotments, the cemetery,
-//! the school and its field, pubs and parades, the beck with its bridges, the viaduct, the pier,
+//! the school and its field, pubs and parades, the beck with its bridges, the pier,
 //! the mast, trig points and the ruined engine house on the moors, and the horse-fair field.
 //!
 //! Town landmarks are built in a frame centred on their block with the front at local -z
 //! (`F::new(cx, cz, rot)`), inside the pavement the block already has (`frame_town`).
 use super::*;
 use crate::plan::Landmark;
-use crate::grid::road_z;
 
 /// A frame at a point of another frame, facing the same way.
 pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
@@ -1088,116 +1087,8 @@ fn shops(g: &mut Gen, c: &F) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The beck, the viaduct and the pier
+// The pier
 // ---------------------------------------------------------------------------------------------
-
-/// Height of the top of the viaduct's deck: level with the ground where the run ends on the
-/// south side. `None` if the cell is not part of one.
-pub(crate) fn viaduct_deck(ci: i32, cj: i32) -> Option<f32> {
-    let is = |j: i32| plan().landmark(ci, j).map_or(false, |l| l.kind == Kind::Viaduct);
-    if !is(cj) {
-        return None;
-    }
-    let mut s = cj;
-    while is(s + 1) {
-        s += 1;
-    }
-    let (cx, _) = block_center(ci, cj);
-    Some(ground_y(cx, road_z(s + 1) - 6.0) + 0.3)
-}
-/// Piers stand every 16 m along the viaduct; these are their middles, from the middle of a cell.
-pub(crate) const VIADUCT_PIERS: [f32; 5] = [-32.0, -16.0, 0.0, 16.0, 32.0];
-pub(crate) const VIADUCT_HALF: f32 = 3.6;
-pub(crate) const VIADUCT_PIER: f32 = 1.7;
-
-/// One cell's length of the brick viaduct: piers, arches, deck and parapets, running north to
-/// south through the middle of the cell. Where the hillside comes up to the deck it runs into
-/// the ground and nothing is built.
-pub(super) fn viaduct(g: &mut Gen, ci: i32, cj: i32) {
-    let Some(deck) = viaduct_deck(ci, cj) else { return };
-    let (cx, cz) = block_center(ci, cj);
-    let (hw, pier) = (VIADUCT_HALF, VIADUCT_PIER);
-    let (tu, tv) = tile_m(T_BRICK);
-    let soffit = deck - 1.3;
-    // spans between pier middles, including the half spans to the cell's edges
-    let mids: Vec<f32> = std::iter::once(-48.0).chain(VIADUCT_PIERS).chain(std::iter::once(48.0)).collect();
-    let buried = |z: f32| ground_y(cx, cz + z) > soffit - 2.5;
-    for w in mids.windows(2) {
-        let (za, zb) = (w[0].max(-40.0), w[1].min(40.0));
-        if buried(w[0]) && buried(w[1]) {
-            continue;
-        }
-        // the arch: an ellipse between the pier faces, as high as it is wide at most
-        let (a0, a1) = (w[0] + pier, w[1] - pier);
-        let (mid, half) = ((a0 + a1) / 2.0, (a1 - a0) / 2.0);
-        let rise = half.min(soffit - ground_y(cx, cz + mid).max(ground_y(cx, cz + w[0])) - 2.0).max(1.5);
-        let arch = |z: f32| {
-            let t = ((z - mid) / half).clamp(-1.0, 1.0);
-            soffit - 0.9 - rise * (1.0 - (1.0 - t * t).max(0.0).sqrt())
-        };
-        let n = 12;
-        for k in 0..n {
-            let (z0, z1) = (a0 + (a1 - a0) * k as f32 / n as f32, a0 + (a1 - a0) * (k + 1) as f32 / n as f32);
-            if z1 <= za || z0 >= zb {
-                continue;
-            }
-            let (z0, z1) = (z0.max(za), z1.min(zb));
-            let (y0, y1) = (arch(z0), arch(z1));
-            for s in [-1.0f32, 1.0] {
-                let x = cx + s * hw;
-                let q = [v3(x, y0, cz + z0), v3(x, y1, cz + z1), v3(x, deck, cz + z1), v3(x, deck, cz + z0)];
-                let uv = [(z0 / tu, -y0 / tv), (z1 / tu, -y1 / tv), (z1 / tu, -deck / tv), (z0 / tu, -deck / tv)];
-                if s > 0.0 {
-                    g.p.tex(T_BRICK).quad([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
-                } else {
-                    g.p.tex(T_BRICK).quad(q, uv);
-                }
-            }
-            // the underside of the arch
-            g.p.tex(T_BRICK).quad([v3(cx - hw, y0, cz + z0), v3(cx + hw, y0, cz + z0), v3(cx + hw, y1, cz + z1), v3(cx - hw, y1, cz + z1)], [(0.0, z0 / tv), (2.0 * hw / tu, z0 / tv), (2.0 * hw / tu, z1 / tv), (0.0, z1 / tv)]);
-        }
-    }
-    // piers, down into the ground
-    for p in VIADUCT_PIERS {
-        let foot = ground_y(cx, cz + p).min(ground_y(cx, cz + p - 2.0)).min(ground_y(cx, cz + p + 2.0)) - 1.5;
-        if foot > soffit - 3.0 {
-            continue;
-        }
-        let (x0, x1, z0, z1) = (cx - hw, cx + hw, cz + p - pier, cz + p + pier);
-        let mut face = |a: V3, b: V3, len: f32| {
-            let vt = (deck - foot) / tv;
-            g.p.tex(T_BRICK).quad([v3(a.x, foot, a.z), v3(b.x, foot, b.z), v3(b.x, deck, b.z), v3(a.x, deck, a.z)], [(0.0, vt), (len / tu, vt), (len / tu, 0.0), (0.0, 0.0)]);
-        };
-        face(v3(x1, 0.0, z0), v3(x0, 0.0, z0), 2.0 * hw);
-        face(v3(x0, 0.0, z1), v3(x1, 0.0, z1), 2.0 * hw);
-        face(v3(x0, 0.0, z0), v3(x0, 0.0, z1), 2.0 * pier);
-        face(v3(x1, 0.0, z1), v3(x1, 0.0, z0), 2.0 * pier);
-        // a stone band where the arches spring
-        g.p.col(0x8a8578).cuboid(v3(cx, soffit - 7.2, cz + p), v3(2.0 * hw + 0.3, 0.35, 2.0 * pier + 0.3));
-        g.c.colliders.push(Collider { min_x: x0, max_x: x1, min_z: z0, max_z: z1, h: deck, los: true });
-    }
-    // the deck: ballast between two parapets with a stone coping
-    let (z0, z1) = (cz - 40.0, cz + 40.0);
-    if !(buried(-40.0) && buried(0.0) && buried(40.0)) {
-        g.p.col(0x4a4640).cuboid(v3(cx, deck - 0.2, cz), v3(2.0 * hw - 0.8, 0.4, 80.0));
-        for s in [-1.0f32, 1.0] {
-            let x = cx + s * (hw - 0.2);
-            let (ua, ub) = (z0 / tu, z1 / tu);
-            for (xa, flip) in [(x - 0.22, false), (x + 0.22, true)] {
-                let q = [v3(xa, deck - 0.1, z0), v3(xa, deck - 0.1, z1), v3(xa, deck + 1.3, z1), v3(xa, deck + 1.3, z0)];
-                let uv = [(ua, 1.4 / tv), (ub, 1.4 / tv), (ub, 0.0), (ua, 0.0)];
-                if flip {
-                    g.p.tex(T_BRICK).quad([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
-                } else {
-                    g.p.tex(T_BRICK).quad(q, uv);
-                }
-            }
-            g.p.col(0x8a8578).cuboid(v3(x, deck + 1.36, cz), v3(0.6, 0.14, 80.0));
-            g.p.col(0x8a8578).cuboid(v3(cx + s * (hw + 0.06), deck - 1.2, cz), v3(0.14, 0.3, 80.0));
-        }
-        super::rail::rails(g, cx, z0, z1, 0.0, Some(deck + 0.02));
-    }
-}
 
 /// The pier: a planked deck on iron legs from the promenade out over the sands, lamps and seats
 /// down it and a pavilion of amusements on the head (`world::pier_deck` is its walking surface).

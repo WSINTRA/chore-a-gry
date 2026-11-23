@@ -95,6 +95,8 @@ pub struct Layout {
     pub coast: Vec<P>,
     /// Where two roads cross without meeting.
     pub bridges: Vec<P>,
+    /// The two ends of each viaduct: the road between them is carried level over the land.
+    pub viaducts: Vec<(P, P)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -245,7 +247,7 @@ pub(crate) fn free_site(kind: &str) -> bool {
 /// The site sizes of the kinds of place that take one (half the side of the square).
 fn site_half(kind: &str) -> f32 {
     match kind {
-        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" => 0.0,
+        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" | "phonebox" | "door" | "gate" => 0.0,
         _ => 32.0,
     }
 }
@@ -305,6 +307,10 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
                 out.tags.push((p, kind, r));
             }
             "bridge" => out.layout.bridges.push(w.get(1).and_then(|t| pt(t)).ok_or_else(|| err("bridge needs a point"))?),
+            "viaduct" => {
+                let (a, b) = (w.get(1).and_then(|t| pt(t)), w.get(2).and_then(|t| pt(t)));
+                out.layout.viaducts.push((a.ok_or_else(|| err("viaduct needs two points"))?, b.ok_or_else(|| err("viaduct needs two points"))?));
+            }
             "rail" => {
                 need(2)?;
                 out.layout.rail.push(Rail { name: w.get(1).cloned().unwrap_or_default(), pts: spline(&pts, STEP) });
@@ -512,6 +518,10 @@ pub fn build(text: &str) -> Result<Net, String> {
     for r in &layout.rail {
         ctx.barrier(&r.pts, 15.0);
     }
+    // nothing generated meets a viaduct's road on the span, nor passes under its arches
+    for &(a, b) in &layout.viaducts {
+        ctx.barrier(&[a, b], 30.0);
+    }
     for w in &layout.water {
         if w.width >= 6.0 {
             ctx.barrier(&w.pts, w.width * 0.5 + 8.0);
@@ -568,7 +578,62 @@ pub fn build(text: &str) -> Result<Net, String> {
     plots(&mut net, &ctx);
     net.index_plots();
     net.blocks = blocks(&net);
+    snap_spots(&mut net);
     Ok(net)
+}
+
+/// The places that stand on a road's furniture rather than beside it are moved onto it, so that
+/// they stay put on a house or a pavement when the streets round them are laid out again:
+/// a `door` to the front door of the nearest council or private house (facing its road), a
+/// `phonebox` to the back of the pavement of the nearest road (its door to the road), a `gate`
+/// onto the centre line of the nearest road (looking along it, away from the road it leaves).
+fn snap_spots(net: &mut Net) {
+    for k in 0..net.layout.places.len() {
+        let (kind, p) = (net.layout.places[k].kind.clone(), [net.layout.places[k].x, net.layout.places[k].z]);
+        let found: Option<(P, P)> = match kind.as_str() {
+            "door" => {
+                let mut best: Option<(f32, P, P)> = None;
+                for i in net.plots_in(p[0] - 60.0, p[1] - 60.0, p[0] + 60.0, p[1] + 60.0) {
+                    let pl = &net.plots[i as usize];
+                    let (n, ex) = ([pl.nx, pl.nz], [pl.nz, -pl.nx]);
+                    let (houses, inset) = match pl.kind {
+                        PlotKind::Semi => (2, 5.3),
+                        PlotKind::Row => ((pl.w / 6.0).round() as usize, 5.3),
+                        _ => continue,
+                    };
+                    for h in 0..houses {
+                        // as `council_block` hangs them: in pairs, back to back where two meet
+                        let x = if h % 2 == 0 { (h + 1) as f32 * 6.0 - 1.12 } else { h as f32 * 6.0 + 1.12 };
+                        let d = add(add([pl.x, pl.z], mul(ex, x - pl.w * 0.5)), mul(n, inset));
+                        if best.map_or(true, |b| dist(d, p) < b.0) {
+                            best = Some((dist(d, p), d, mul(n, -1.0)));
+                        }
+                    }
+                }
+                best.map(|b| (b.1, b.2))
+            }
+            "phonebox" => net.nearest_where(p[0], p[1], 40.0, |_, e| e.class.traffic()).map(|h| {
+                let ed = &net.edges[h.edge as usize];
+                let (q, d) = ed.at(h.s);
+                let side = if h.off >= 0.0 { 1.0 } else { -1.0 };
+                let l = mul(left(d), side);
+                (add(q, mul(l, ed.class.corridor() - 0.7)), mul(l, -1.0))
+            }),
+            "gate" => net.nearest_where(p[0], p[1], 40.0, |_, _| true).map(|h| {
+                let ed = &net.edges[h.edge as usize];
+                let (q, d) = ed.at(h.s);
+                // the way on, from the end of the lane nearer its road
+                (q, if h.s < ed.len * 0.5 { d } else { mul(d, -1.0) })
+            }),
+            _ => None,
+        };
+        if let Some((q, f)) = found {
+            let pl = &mut net.layout.places[k];
+            pl.x = q[0];
+            pl.z = q[1];
+            pl.face = f;
+        }
+    }
 }
 
 fn overlap(a: &[P; 4], b: &[P; 4]) -> bool {

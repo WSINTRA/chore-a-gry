@@ -1,0 +1,38 @@
+# The phone box (beat 8): a red kiosk at the back of the pavement on Church Street, at the corner of the Kiln Garth terraces across from the market. By day, then at night lit inside: the street, the kiosk from the corner, and one shot through the glass
+hud off
+time 13
+place phone box
+wait 4
+expect place ~ Phone Box
+expect street ~ Church Street
+orbit 160 4.5 1.7 1.5
+wait 1
+shot kiosk-at-noon
+placecam 0 9 1.7 1.4 phone box
+wait 2
+shot kiosk-from-across-the-pavement
+placecam 140 32 7 1.5 phone box
+wait 2
+shot corner-and-market
+photo off
+time 22
+place phone box
+wait 3
+orbit 160 4.5 1.7 1.5
+wait 1
+shot kiosk-at-night
+placecam 0 10 1.6 1.4 phone box
+wait 2
+shot lit-kiosk-from-the-street
+placecam 120 24 5 1.5 phone box
+wait 2
+shot night-corner
+photo off
+# at the glass: close over his shoulder at the kiosk's door, and the lit panes from the side (the
+# model's glass is painted, so a camera inside sees nothing through it: see core/MAP.md)
+orbit 205 1.6 1.7 1.6
+wait 1
+shot at-the-glass
+placecam 70 2.2 1.5 1.5 phone box
+wait 1.5
+shot lit-panes-close

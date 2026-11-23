@@ -103,11 +103,11 @@ placecam 160 26 7 1 coble landing
 wait 2.5
 shot coble-landing
 photo off
-placecam 60 90 10 10 viaduct
+placecam 60 90 10 -6 viaduct
 wait 2.5
 shot viaduct-from-the-lane
 photo off
-placecam 90 30 3 8 viaduct
+placecam 90 30 3 -10 viaduct
 wait 1
 shot viaduct-arches
 photo off

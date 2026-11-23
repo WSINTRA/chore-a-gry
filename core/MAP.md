@@ -35,11 +35,12 @@ comment. Points are `x,z`.
 | `road <class> "<name>" [oneway] [straight] : x,z x,z ...` | a road as a smooth curve through the points (`straight`: a polyline). Classes: `dual a main street estate terrace alley lane track path` (widths, pavements, speeds and parking are `roads::Class`) |
 | `junction roundabout\|mini\|signals x,z [radius]` | the kind of the junction nearest the point (others are plain give-ways) |
 | `bridge x,z` | the roads that cross here do not meet: the more important goes over the other on a bridge (see "Bridges") |
+| `viaduct x,z x,z` | the road between these two points (one stretch: no junction between) runs on a viaduct, level from the land at one end to the land at the other (see "Bridges") |
 | `water <width> "<name>" : points` | a beck; 6 m and wider stops generated streets |
 | `rail "<name>" : points` | railway: nothing generated crosses it; a dual carriageway or an A-road crosses it on a bridge, the lesser authored roads on the level |
 | `coast : points` | the shore, north to south |
 | `district <pattern> "<name>" [key=value ...] : outline` | local streets are generated inside the outline. Draw it along the roads that bound it |
-| `area <kind> "<name>" : outline` | open space or one big site, no streets or plots: `park green field pasture fair docks quay prison basin` |
+| `area <kind> "<name>" : outline` | open space or one big site, no streets or plots: `park green field pasture fair docks quay prison basin`; `pitch` (a stopping place: the ground inside is levelled at the mean of the land and eased onto over 12 m round it), `paddock` (grazing in a post-and-rail fence) |
 | `place <kind> "<name>" x,z` | a named place (see "Named places") |
 
 Roads need no junction list: wherever two cross, or one ends on another (within 9 m), there is
@@ -104,12 +105,16 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 | `amusements` | the guest houses within 70 m of it on the front are arcades and bingo |
 | `pier` | the pier (still where `landmarks.txt` puts it, off the promenade) |
 | `harbour` | the Coble Landing: cobles drawn up on the quay with their pots |
-| `viaduct` | a name; the viaduct itself still stands where `landmarks.txt` puts it |
+| `viaduct` | a name on its deck; the viaduct is the `viaduct` line's (see "Bridges") |
 | `mast` `trig` `enginehouse` | on the point |
 | `fair` `coursing` `horses` | the horse fair; a coursing field; cobs turned out loose |
 | `camp` | the wagon and the player's cob |
 | `farm` | the farmyard: house, barn, the farmer's car, a track to the road |
-| `green` `bridge` `place` `hide` `prison` | a name on the map (a green may have a tethered cob; the hide has its wagons; the prison its gate lodge) |
+| `green` `bridge` `place` `prison` | a name on the map (a green may have a tethered cob; the prison its gate lodge) |
+| `hide` | the atching-place the families keep: on its `pitch` area, left bare for a varder or two, a fire spot (blackened stones, a kettle iron, logs to sit on) towards the back away from the lane, and two cobs loose in the nearest `paddock` |
+| `gate` | gateposts: moved onto the nearest road's centre line (a lane, where it leaves a bigger road), two stone pillars either side of it with a few yards of dry-stone wall off each; its face looks along the lane, away from the road |
+| `phonebox` | a red kiosk (the `PhoneBox` prop), lit after dark (its glass is painted in the model, so the light shows as warm panes laid over it): moved to the back of the pavement of the nearest road that traffic uses, its door to the road |
+| `door` | a name on somebody's front door: moved onto the front door of the nearest council house (`Semi`, `Row` plots), its face to the road; nothing is built (`place` stands you on the pavement looking at it) |
 | `docks` | Mallone's warehouse and the docks round it on the staithe (`core/src/docks.rs`, `town/docks.rs`): the point is the middle of the warehouse's floor, which is square to the map with its loading bays to the south; the whole of it must stand inside one 80 m tile (a test checks), and the harbour basin's edge must run 37 m south of the point |
 
 Work is posted (a noticeboard, a blue `W` on the map) at every `postoffice`, `pub`, `chippy`,
@@ -175,6 +180,22 @@ vehicles on different levels pass through each other. The bypass goes over Langr
 a roundabout either side and four slip roads) and over the Skelby and Moors Line; the Coast
 Road goes over the Beckfoot Branch. Scenario `bypass-bridge`.
 
+A `viaduct` line makes the stretch of road between its two ends a long deck (`Deck::viaduct`):
+level from the land at one end to the land at the other, the road eased onto it over 50 m
+either side, and the ground under it left as it lies. Its deck is ground to everyone on it:
+`world::ground_y` (`ground::height`) answers the deck's height anywhere on its road, pavements
+and parapets (`ground::viaduct_y`), so people walk its pavements, a man stood on it stays on it
+and a car on it is on the upper level (`car_upper`); the terrain is drawn from the land itself
+(`ground::land`). The tile builds it on brick arches about 17 m apart (`graph::viaducts`):
+piers on footings in the land, the arches' undersides, spandrel walls up to a parapet each
+side with a stone coping and a string course, sodium lamps on its pavements, and the piers and
+parapets solid; where the land comes up under a span it is filled. Nothing generated meets its
+road on the span or passes under it. Skelby Viaduct (`viaduct -1320,-735 -1340,-1030`) carries
+Viaduct Road on the trackbed of the closed line north of Skelby Station over Skel Beck at about
+13 m, from Moor Road (where the level crossing was) to the hillside, where it turns west along
+the hill to Raven Howe Road; the town lies below it to the east and the moor rises behind it to
+the west. Scenario `viaduct`.
+
 ## The plan files under it
 
 The older plan of the town as 80 m blocks (38 by 38, x from -2800 to 240, z from -1680 to 1360)
@@ -190,8 +211,8 @@ is still read for what the network does not say:
   rugged the land is; the town ones only matter as far as a field seed falls on them.
 - `areas.txt`: the names of the country (shown as the district where no district of the
   network is).
-- `landmarks.txt`: only where the viaduct and the pier are built (the named places are the
-  network's).
+- `landmarks.txt`: only where the pier is built (the named places are the network's; the
+  viaduct is the network's `viaduct` line).
 - `streets.txt`: one street name a line, the names the generators give out first (add new ones
   at the foot: names are picked by their place in the list).
 
@@ -206,4 +227,19 @@ not loaded, so they neither pop in at 320 m nor show through the real building; 
 fronts, every street lamp with its pool of orange on the road, the illuminations along the
 Front and the red lights on the power station. The renderer draws these out to 1.9 km
 (`render.rs`, `Far`). A new kind of place wants a line in `place_far` as well as its builder, or
-it will pop in at 320 m.
+it will pop in at 320 m: `far_tile` asks it for the sites in a tile and for the places without a
+site whose point is in it (the viaduct's deck and piers and its lamps, the kiosk and its light,
+the gateposts, the camp's paddock fence).
+
+## The places of the story
+
+The second half of `docs/STORY.md` is played at these (scenes name them in `place` lines,
+`docs/STORY_PIPELINE.md`; `place <name>` finds them by any part of the name):
+
+| Place (exact name) | Kind | Where | Scenario |
+| --- | --- | --- | --- |
+| `Skelby Viaduct` | `viaduct` | on the deck of Viaduct Road over Skel Beck, (-1320, -900); `place` stands you on its east pavement | `viaduct` |
+| `The Phone Box, Kiln Garth` | `phonebox` | the back of Church Street's west pavement at the corner of the Kiln Garth terraces, across from the market (-667, -645) | `phone-box` |
+| `The Moor Lane` | `gate` | the gateposts where Raven Gill Lane (a track) leaves Raven Howe Road below the mast (-1858, -1254) | `moor-camp` |
+| `The Camp, Raven Gill` | `hide` | the end of Raven Gill Lane in the fold beyond Raven Howe (-2556, -1566), on its pitch `Raven Gill`, the grazing `Raven Gill Intake` beside it | `moor-camp` |
+| `Maureen's door`, `Number 14 Garth Road`, `Number 31 Garth Road` | `door` | front doors on Garth Road, the first two on the west side facing The Green and Back Green, the third on the east side south of The Green | `safe-houses` |
