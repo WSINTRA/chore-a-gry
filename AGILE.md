@@ -316,7 +316,7 @@ on frame rate.
     README's prose name the features. So the done-criterion becomes: no migrated feature is
     named in the code of `app.rs` or `js.rs`, `app.rs` under 500 lines, and both registration
     means reported (`contracts.py` now prints the code-only one too).
-- [ ] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
+- [x] **9.2–9.8** Move one feature per commit: boxing/fight, gang, prejudice, jobs, stealth,
   moves, story.
   - [x] **9.2** The fists (`fight::Fists`): `box`, the `box_*` fields (its own `SNAPSHOT_KEYS`),
     its part of the fight panel. The trait gained `snapshot_keys`, `snapshot` and `hud`, which
@@ -350,6 +350,12 @@ on frame rate.
     `goto open` (the shell's `goto`, which asks `Sim::wall_stand` and `Sim::open_stand`); and the
     roll keys, the sprint's wider view and the HUD's breath, which are the shell's input, camera
     and HUD.
+  - [x] **9.8** The story (`story::Scenes`): `story`, the `story_*` fields, what the director
+    asks for each frame (the hour, takes, music, sounds: in `after_story`, after prejudice's, as
+    before) and its page (`hw.story`, now at the end of the frame, as nothing between changes
+    it). The shell still runs the director, gives it the input, takes its camera, puts its
+    words in the HUD and toasts, and saves it: the story is the director the shell plays, not
+    a feature beside it. `act` (the harness's puppets, `gesture.rs`) stays in the shell.
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -457,3 +463,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.5 jobs onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.6 stealth onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.7 moves onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.8 story onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |

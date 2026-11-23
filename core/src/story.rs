@@ -63,6 +63,58 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
     true
 }
 
+/// The story in the app shell (`feature::Feature`): the `story` commands, the `story_*`
+/// snapshot fields, what the director asks of the page (takes, music, sounds) and of the hour,
+/// and its page (`hw.story`: letterbox, subtitles, choices, the wordbook). The shell still runs
+/// the director each frame, gives it the input and takes its camera.
+pub(crate) struct Scenes;
+
+/// The snapshot fields of `Director::snapshot` (harness/docs/story.md).
+const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors"];
+
+impl crate::feature::Feature for Scenes {
+    fn name(&self) -> &'static str {
+        "story"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["story"]
+    }
+
+    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+        command(cx.story, cx.sim, args);
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, _sim: &Sim, story: &Director) -> String {
+        story.snapshot()
+    }
+
+    /// What the director asked for this frame: the hour, a take, music, a sound.
+    fn after_story(&mut self, cx: &mut crate::feature::Cx) {
+        for o in std::mem::take(&mut cx.story.out) {
+            use director::Out;
+            match o {
+                Out::Hour(h) => *cx.hour = h.rem_euclid(24.0),
+                Out::Clock(h) => *cx.hour = (*cx.hour + h).rem_euclid(24.0),
+                Out::Voice(id) => crate::js::voice(&id),
+                Out::Music(f) => crate::js::music(&f),
+                Out::Sound(n) => crate::js::sfx(n, 0.8),
+            }
+        }
+    }
+
+    /// Its page, when something on it has changed.
+    fn frame(&mut self, cx: &mut crate::feature::Cx) {
+        if let Some(u) = cx.story.ui(cx.sim) {
+            crate::js::story(&u);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::data::*;

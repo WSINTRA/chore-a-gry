@@ -186,7 +186,7 @@ fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
 ];
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
@@ -199,8 +199,6 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_hp", "car_upper", "heat", "cars", "humans", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
-    // story::Director::snapshot
-    "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
 ];
 
 impl App {
@@ -501,10 +499,6 @@ impl App {
             // STORY HOOK: `story start <scene>`, `story skip` ... (core/src/story.rs, harness/docs/story.md)
             // the face, gestures and hands of a figure, for close-ups (`gesture::Puppets`)
             "act" => self.puppets.command(s, line),
-            "story" => {
-                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
-                crate::story::command(&mut self.story, s, &args);
-            }
             // a name the game does not know, or one of the above without the numbers it needs:
             // the harness fails the run (it fails any run that logs an error)
             _ if self.commands().contains(&name) => js::error(&format!("harness command without the arguments it needs: \"{line}\"")),
@@ -536,7 +530,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -575,7 +569,6 @@ impl App {
             place_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             s.animals_snapshot(),
-            self.story.snapshot(),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
         );
@@ -891,25 +884,12 @@ impl App {
             self.story.update(&mut self.sim, dt);
         }
         self.each_feature(|f, cx| f.after_story(cx));
-        for o in std::mem::take(&mut self.story.out) {
-            use crate::story::director::Out;
-            match o {
-                Out::Hour(h) => self.hour = h.rem_euclid(24.0),
-                Out::Clock(h) => self.hour = (self.hour + h).rem_euclid(24.0),
-                Out::Voice(id) => js::voice(&id),
-                Out::Music(f) => js::music(&f),
-                Out::Sound(n) => js::sfx(n, 0.8),
-            }
-        }
         // MOVES HOOK: the view widens a little in a sprint (sim/moves.rs)
         self.sim.cam.fov = crate::story::director::GAME_FOV * if self.photo_off() { sim::moves::fov_scale(&self.sim.player) } else { 1.0 };
         if let (Some((p, t, fov)), Photo::Off) = (self.story.camera, self.photo) {
             self.sim.cam.pos = Vector3::new(p[0], p[1], p[2]);
             self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
             self.sim.cam.fov = fov;
-        }
-        if let Some(u) = self.story.ui(&self.sim) {
-            js::story(&u);
         }
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;

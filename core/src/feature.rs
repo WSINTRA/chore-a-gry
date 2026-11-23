@@ -80,5 +80,5 @@ pub(crate) type Features = Vec<Box<dyn Feature>>;
 
 /// Every feature, in the order the shell asks them.
 pub(crate) fn all() -> Features {
-    vec![Box::new(crate::radio::Radio), Box::new(crate::jobs::Work), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone), Box::new(crate::prejudice::Prej), Box::new(crate::stealth::Warehouse), Box::new(crate::sim::moves::Moveset)]
+    vec![Box::new(crate::radio::Radio), Box::new(crate::jobs::Work), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone), Box::new(crate::prejudice::Prej), Box::new(crate::stealth::Warehouse), Box::new(crate::sim::moves::Moveset), Box::new(crate::story::Scenes)]
 }
