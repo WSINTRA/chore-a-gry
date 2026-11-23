@@ -93,36 +93,55 @@ Notes for wiring:
 
 ## People: who is who
 
-Six head sculpts are shared across the townspeople (`person_kit.HEADS`): `lad` (lean young man), `wiry`
-(long face, strong nose), `bloke` (broad jaw, full cheeks, thick neck), `old` (jowls, big nose and
-ears, bags under the eyes), `lass` (young woman), `woman` (middle-aged woman; both women's sculpts were filled out when the
-people were skinned: fuller cheeks, a wider jaw, shallower sockets, where they had been gaunt). Skin tone, hair,
-stubble, freckles, lines, lipstick and eye colour are painted per character. The named cast of the
-story (`abraham sophi maureen lieutenant mallone constable`, after `armed` in `people.PEOPLE`) each
-have a sculpt of their own, keyed by their name; `person_kit.trilby` is Abraham's hat.
+Every head, the player's included, is one sculpt (`person_kit.head_mass`, `head_detail`,
+`head_post`) with its own proportions (`person_kit.HEADS`; Ladjo's are `HEADS["ladjo"]`, used by
+`player.py`). The big forms (skull, forehead, midface, cheekbones, cheeks, jaw and its angles,
+chin, neck) are ellipsoids whose voxel union is projected onto their smooth union
+(`person_kit.Implicit`: a polynomial smooth minimum of their distance functions, each form with
+its own blend radius), so they meet in clean fillets and keep their size; they used to be
+Laplace-smoothed, which wore the jaw, chin and cheeks away and left every face long, narrow and
+hollow. Nose (root, bridge, `nose_hump`, tip lifted or dropped by `nose_tip`), lips and ears are
+fused on after; `head_post` sets the sockets, creases, nostrils, lip volume, the front of the
+cheek under the eye (`malar`) and the floor under the jaw (`jawline`). The face bones (eyes,
+brows, mouth corners, jaw hinge) stay where `hwm.HumanSkeleton` puts them, so every head shares
+the rig. An average man is about 0.14 m across the cheekbones and 0.12 m at the angles of the
+jaw; `cheek` is 0 for a hollow face (only Mallone) and about 1 for a full one.
+
+Six sculpts are shared across the townspeople: `lad` (lean young man, short nose), `wiry` (lean
+cheeks, strong nose with a bump), `bloke` (broad jaw, full cheeks, broad nose, thick neck), `old`
+(jowls, double chin, big nose and ears, bags under the eyes), `lass` (young woman: narrow jaw, full
+high cheeks, small nose), `woman` (middle-aged woman, rounder). The named cast of the story
+(`abraham sophi maureen lieutenant mallone constable`, after `armed` in `people.PEOPLE`) each have
+a sculpt of their own, keyed by their name; `person_kit.trilby` is Abraham's hat. Skin tone, hair,
+stubble, freckles, lines, lipstick and eye colour are painted per character; every face also has
+blotches of warmer and cooler skin, and `weather=` (Abraham, the workman, the old lad, the
+constable, the striped shirt) browns and reddens forehead, nose and cheekbones. Tones (`people.py`)
+run fair and pink (`PALE`), fair and warm (`FAIR`), high-coloured (`RUDDY`), yellowish (`SALLOW`),
+weathered (`TAN`), olive (`OLIVE`, `OLIVE_OLD`: Sophi a shade lighter than her father), brown and
+dark; the first set were all one pink that burnt out to white in the sun.
 
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 9938 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 9716 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 9782 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 10444 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | ~10000 | `old` | ruddy, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 9904 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 10552 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 10276 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 9618 | `lad` | pale, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 10264 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 10674 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 10760 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 11022 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
-| `person_abraham` | 11834 | `abraham` | olive, weathered, deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
-| `person_sophi` | 10336 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | hair blob with the bun | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
-| `person_maureen` | 10406 | `maureen` | pale, rosy, lined; grey hair set in soft curls | set curls (hair blob) | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
-| `person_lieutenant` | 10168 | `lieutenant` | pale, stubbled; brown number-two crop | thin hair shell | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
-| `person_mallone` | 11598 | `mallone` | pale; thinning fair-grey hair combed back | hair shell, high hairline | thin | long charcoal overcoat (skirt halves on the thighs) over a grey pinstripe suit, white shirt, black tie; black shoes |
-| `person_constable` | 10604 | `constable` | ruddy; brown crop | custodian helmet | solid | as `person_bobby_hivis` |
+| `person_trackie` | 9912 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 9678 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 9760 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 10418 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 10196 | `old` | ruddy, weathered, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 9900 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 10598 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 10254 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 9592 | `lad` | sallow, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 10226 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 10652 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 10722 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 11000 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_abraham` | 11799 | `abraham` | olive, weathered (forehead, nose, cheekbones), deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
+| `person_sophi` | 10482 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | hair blob with the bun | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
+| `person_maureen` | 10466 | `maureen` | pale, rosy, lined; grey hair set in soft curls | set curls (hair blob) | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
+| `person_lieutenant` | 10136 | `lieutenant` | sallow, high colour, stubbled; brown number-two crop | thin hair shell | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
+| `person_mallone` | 11578 | `mallone` | pale, sallow; thinning fair-grey hair combed back | hair shell, high hairline | thin | long charcoal overcoat (skirt halves on the thighs) over a grey pinstripe suit, white shirt, black tie; black shoes |
+| `person_constable` | 10608 | `constable` | ruddy; brown crop | custodian helmet | solid | as `person_bobby_hivis` |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the

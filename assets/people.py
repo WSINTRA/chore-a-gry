@@ -28,10 +28,13 @@ HEAD_DENSITY = 2.6
 SS = int(ARGS.get("ss", 2))          # supersampling of the bake
 
 # skin tones and hair colours (linear)
-PALE = (0.62, 0.40, 0.31)
-FAIR = (0.58, 0.36, 0.26)
-RUDDY = (0.56, 0.31, 0.23)
-TAN = (0.45, 0.26, 0.17)
+# (the first heads were all within a few percent of one pink and burnt out to white in the sun;
+# these spread from fair to weathered, each a little warmer or cooler, yellower or redder)
+PALE = (0.50, 0.33, 0.26)       # fair, cool and pink
+FAIR = (0.48, 0.31, 0.215)      # fair, warmer
+RUDDY = (0.46, 0.255, 0.18)     # high colour, outdoor or drink
+SALLOW = (0.44, 0.31, 0.21)     # yellowish, indoors
+TAN = (0.37, 0.215, 0.135)      # weathered, works outside
 BROWN = (0.27, 0.145, 0.085)
 DARK = (0.115, 0.062, 0.040)
 H_BLACK = (0.012, 0.010, 0.009)
@@ -264,7 +267,7 @@ def football(name, a_col, b_col, head, legs, cap=None, collar_col=None, belly=0.
 def stripes():
     """Black-and-white striped football shirt, jeans, trainers."""
     def head():
-        H = pk.Head("bloke", RUDDY, H_DARK, crop="short", stubble=0.6, iris=(0.10, 0.16, 0.22), blush=0.38, wrinkles=0.3)
+        H = pk.Head("bloke", RUDDY, H_DARK, weather=0.3, crop="short", stubble=0.6, iris=(0.10, 0.16, 0.22), blush=0.38, wrinkles=0.3)
         return H, None
 
     def build(B):
@@ -292,7 +295,7 @@ def redwhite():
 
 def oldlad():
     """Older man: flat cap, beige anorak, grey trousers, brown shoes; heavier build, grey hair."""
-    H = pk.Head("old", RUDDY, H_GREY, crop="receding", stubble=0.25, stubble_col=(0.4, 0.4, 0.4), iris=(0.16, 0.22, 0.28), blush=0.42, wrinkles=1.0, brow=(0.42, 0.42, 0.42), brow_w=1.3, eye_open=0.8, lip_a=0.45)
+    H = pk.Head("old", RUDDY, H_GREY, weather=0.5, crop="receding", stubble=0.25, stubble_col=(0.4, 0.4, 0.4), iris=(0.16, 0.22, 0.28), blush=0.42, wrinkles=1.0, brow=(0.42, 0.42, 0.42), brow_w=1.3, eye_open=0.8, lip_a=0.45)
     B = pk.Body(H.skin, sh=1.0, waist=1.12, hip=1.05, depth=1.07, belly=0.05, seat=0.005, limb=1.03, neck=1.05)
     tweed = hwm_tweed()
     H.build(lambda: pk.flat_cap(tweed))
@@ -441,7 +444,7 @@ def hivis_layers(col, braces=True):
 
 def workman():
     """Hi-vis orange jacket with reflective bands, beanie, navy trousers, tan boots."""
-    H = pk.Head("bloke", TAN, H_DARK, crop="short", stubble=0.9, iris=(0.12, 0.07, 0.03), blush=0.3, wrinkles=0.5)
+    H = pk.Head("bloke", TAN, H_DARK, weather=0.8, crop="short", stubble=0.9, iris=(0.12, 0.07, 0.03), blush=0.3, wrinkles=0.5)
     B = pk.Body(H.skin, sh=1.02, waist=1.06, depth=1.04, belly=0.02, limb=1.04, neck=1.08)
     wool = paint("beanie", (0.022, 0.022, 0.026), stripes=[dict(axis="x", period=0.008, duty=0.4, col=(0.0, 0.0, 0.0), a=0.45)], weave=0.3, period=0.004)
     H.build(lambda: pk.beanie(wool))
@@ -469,7 +472,7 @@ def workman():
 
 def hoodie():
     """Grey hoodie with the hood up, jeans, trainers."""
-    H = pk.Head("lad", PALE, H_DARK, crop="short", stubble=0.4, iris=(0.12, 0.08, 0.04), blush=0.2, eye_shadow=0.5)
+    H = pk.Head("lad", SALLOW, H_DARK, crop="short", stubble=0.4, iris=(0.12, 0.08, 0.04), blush=0.2, eye_shadow=0.5)
     B = pk.Body(H.skin, sh=0.98, waist=0.96, depth=0.95, limb=0.96, neck=0.92)
     grey = (0.19, 0.195, 0.20)
     dk = mulc(grey, 0.55)
@@ -727,8 +730,8 @@ def armed():
 # ---- the named cast (docs/STORY.md, story/cast.txt) ---------------------------------------------
 # Each has a face of their own (person_kit.HEADS) and clothes that say who they are. Written to
 # the representation rules of docs/STORY.md section 2: specific, ordinary, dignified people.
-OLIVE = (0.40, 0.235, 0.15)
-OLIVE_OLD = (0.37, 0.215, 0.14)
+OLIVE = (0.41, 0.255, 0.165)
+OLIVE_OLD = (0.35, 0.205, 0.13)
 H_WHITE = (0.58, 0.57, 0.55)
 H_SET = (0.46, 0.45, 0.44)
 
@@ -745,7 +748,7 @@ def abraham():
     """Abraham, the Puro: an old Romani man, a horse-dealer in his day. A soft felt hat, a brown
     tweed jacket over a dark waistcoat and a collared shirt, a knotted neckerchief, dark
     trousers, brown boots."""
-    H = pk.Head("abraham", OLIVE_OLD, H_WHITE, crop="receding", stubble=0.35, stubble_col=(0.55, 0.54, 0.52), iris=(0.10, 0.06, 0.03), blush=0.18, wrinkles=1.15,
+    H = pk.Head("abraham", OLIVE_OLD, H_WHITE, weather=0.8, crop="receding", stubble=0.35, stubble_col=(0.55, 0.54, 0.52), iris=(0.10, 0.06, 0.03), blush=0.18, wrinkles=1.15,
                 brow=(0.34, 0.33, 0.31), brow_w=1.25, eye_open=0.86, lip_a=0.4, eye_shadow=0.5)
     B = pk.Body(H.skin, sh=0.98, waist=1.02, hip=1.0, depth=1.0, belly=0.02, limb=0.97, neck=0.98)
     felt = paint("felt", (0.045, 0.040, 0.034), weave=0.05, period=0.002, mottle=0.12, mottle_scale=60.0, wear=0.2, rough=0.85)
@@ -878,7 +881,7 @@ def maureen():
 def lieutenant():
     """Mallone's man: late twenties, cropped hair, an olive flight jacket zipped half way over a
     black polo shirt, black jeans, boots."""
-    H = pk.Head("lieutenant", PALE, H_BROWN, crop="short", crop_a=0.9, stubble=0.45, iris=(0.20, 0.24, 0.24), blush=0.25, brow=(0.06, 0.04, 0.025), brow_w=1.1, eye_shadow=0.5)
+    H = pk.Head("lieutenant", mixc(SALLOW, RUDDY, 0.3), H_BROWN, crop="short", crop_a=0.9, stubble=0.45, iris=(0.20, 0.24, 0.24), blush=0.25, brow=(0.06, 0.04, 0.025), brow_w=1.1, eye_shadow=0.5)
     B = pk.Body(H.skin, sh=1.04, waist=1.0, depth=1.02, chest=0.006, limb=1.05, neck=1.12)
     # a number-two crop: a thin shell over the painted scalp
     H.build(lambda: pk.hair_cap(hair_mat(H_BROWN, 0.15), [(0.0, 1.722), (0.6, 1.716), (1.1, 1.690), (1.6, 1.676), (PI, 1.640)], c=(0, 0.016, 1.680), r=(0.0795, 0.0995, 0.0915), turn=0.003))
@@ -910,7 +913,7 @@ def lieutenant():
 def mallone():
     """Skin and Bone Mallone: gaunt, pale, thinning fair hair combed back; a long charcoal
     overcoat over a grey suit, white shirt and a dark tie; polished black shoes."""
-    H = pk.Head("mallone", (0.60, 0.42, 0.35), mixc(H_BLOND, H_GREY, 0.45), crop="receding", crop_a=0.72, stubble=0.0, iris=(0.24, 0.27, 0.25), blush=0.12, wrinkles=0.55,
+    H = pk.Head("mallone", (0.47, 0.35, 0.28), mixc(H_BLOND, H_GREY, 0.45), crop="receding", crop_a=0.72, stubble=0.0, iris=(0.24, 0.27, 0.25), blush=0.12, wrinkles=0.55,
                 brow=(0.30, 0.25, 0.18), brow_w=0.75, eye_open=0.88, lip=(0.45, 0.25, 0.23), lip_a=0.6, eye_shadow=0.62)
     B = pk.Body(H.skin, sh=0.96, waist=0.88, hip=0.92, depth=0.88, limb=0.88, neck=0.88)
 
@@ -949,7 +952,7 @@ def mallone():
 
 def constable():
     """The constable of the story: the beat uniform (as bobby_hivis) on a face of his own."""
-    H = pk.Head("constable", RUDDY, H_BROWN, crop="short", stubble=0.3, iris=(0.12, 0.10, 0.06), blush=0.4, wrinkles=0.45, brow=mixc(H_BROWN, H_DARK, 0.5), brow_w=1.1)
+    H = pk.Head("constable", RUDDY, H_BROWN, weather=0.3, crop="short", stubble=0.3, iris=(0.12, 0.10, 0.06), blush=0.4, wrinkles=0.45, brow=mixc(H_BROWN, H_DARK, 0.5), brow_w=1.1)
     return bobby_hivis(H, "constable")
 
 
