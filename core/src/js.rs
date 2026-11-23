@@ -182,3 +182,53 @@ pub const K_SHOVE: u32 = 2097152;
 pub const K_HOLSTER: u32 = 4194304;
 /// STEALTH: T throws a bolt where he looks (`stealth.rs`); C crouches when his hands are down.
 pub const K_THROW: u32 = 8388608;
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    /// The names Rust imports from `window.hw` (the `js_name` where one is given).
+    fn imported() -> BTreeSet<String> {
+        let src = include_str!("js.rs");
+        let block = &src[src.find("extern \"C\"").unwrap()..src.find("#[cfg(not(target_arch").unwrap()];
+        let mut out = BTreeSet::new();
+        let mut js_name: Option<Option<String>> = None;
+        for l in block.lines().map(str::trim) {
+            if let Some(attr) = l.strip_prefix("#[wasm_bindgen(") {
+                js_name = attr.contains("js_namespace = hw").then(|| attr.split("js_name = ").nth(1).map(|n| n.trim_end_matches(")]").to_string()));
+            } else if let (Some(f), Some(name)) = (l.strip_prefix("pub fn "), js_name.take()) {
+                out.insert(name.unwrap_or_else(|| f[..f.find('(').unwrap()].to_string()));
+            }
+        }
+        out
+    }
+
+    /// The functions main.js puts on `window.hw`: the keys of its object literal.
+    fn defined() -> BTreeSet<String> {
+        let src = include_str!("../../executor-wasm/main.js");
+        let head = "window.hw = {";
+        let body = &src[src.find(head).expect("window.hw in main.js") + head.len()..];
+        let mut depth = 1;
+        let end = body.char_indices().find(|&(_, c)| {
+            depth += (c == '{') as i32 - (c == '}') as i32;
+            depth == 0
+        });
+        let name = |l: &str| l[..l.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(l.len())].to_string();
+        let mut out: BTreeSet<String> = body[..end.unwrap().0].lines().filter_map(|l| l.strip_prefix("  ")).filter(|l| l.starts_with(|c: char| c.is_ascii_alphabetic())).map(name).collect();
+        // and those set one at a time: `window.hw.loading = ...`
+        out.extend(src.lines().filter_map(|l| l.strip_prefix("window.hw.")).filter(|l| l.contains(" = ")).map(name));
+        out
+    }
+
+    /// Every function js.rs imports from `window.hw` is defined in executor-wasm/main.js, and
+    /// main.js defines nothing there that the game does not call.
+    #[test]
+    fn the_page_bridge_agrees_with_main_js() {
+        let (rust, page) = (imported(), defined());
+        assert!(rust.len() > 20, "found only {rust:?} in js.rs");
+        let missing: Vec<_> = rust.difference(&page).collect();
+        let extra: Vec<_> = page.difference(&rust).collect();
+        assert!(missing.is_empty(), "js.rs imports from window.hw what main.js does not define: {missing:?}");
+        assert!(extra.is_empty(), "main.js defines on window.hw what js.rs does not import: {extra:?}");
+    }
+}

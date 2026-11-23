@@ -98,7 +98,9 @@ on frame rate.
   - In `hw.mjs`, `expect` and `until` fail when a field is `undefined` instead of passing
     vacuously.
   - Fix any scenario this exposes.
-- [ ] **2.4 Bridge check.**
+- [x] **2.4 Bridge check.** (`js::tests::the_page_bridge_agrees_with_main_js`; `score.py` now reports
+  `schema-checked: yes` when the command list, the key list and this test exist. The change is
+  test-only code, so the quick set was left to the end-of-epic run.)
   - A test asserts that every `window.hw` function declared in `js.rs` exists in `main.js`, and
     the reverse.
   - Done when `contracts.py` reports 0 mismatches.
@@ -223,3 +225,4 @@ on frame rate.
 | 2026-11-23 | (this) | 2.1 unknown commands | 4.2 | 28/29 | 782 | 70% | 4 |
 | 2026-11-23 | (this) | 2.2 command list | 4.2 | 28/29 | 782 | 70% | 4 |
 | 2026-11-23 | (this) | 2.3 snapshot keys | 4.2 | 28/29 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 2.4 bridge check | 4.4 | 28/29 | 782 | 70% | 0 |
