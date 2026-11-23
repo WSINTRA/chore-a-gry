@@ -873,3 +873,6 @@ fn blocks(net: &Net) -> Vec<Vec<P>> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

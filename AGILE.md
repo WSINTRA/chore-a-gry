@@ -278,10 +278,19 @@ on frame rate.
   stage without being counted, and when done moves the scene on; `story stop` ends a scene and
   its job and keeps what was done, `story reset` forgets it all, an unknown scene does not
   start.)
-- [ ] **8.4a** `roads::layout` tests.
+- [x] **8.4a** `roads::layout` tests. (`roads/layout/tests.rs`: quoted names and points; a bad
+  line of `network.txt` is an error naming its line, continuation lines and comments counted
+  right; a small town written in the test (two roads at lights, a district of terraces, a
+  church) builds its junction, faces and stands back the church, and lays terraces and shops
+  inside the district, none overlapping, the same each time; on the real town every site's front
+  is on a road and every plot is on a road that is there, in its own district. Found and left as
+  they are, being behaviour: a site is cleared of the authored roads only, so Skelby Post
+  Office's reaches Dorman Street and The Miners Arms stands across School Lane; and in the
+  small town, adding a park and a pub made the authored roads and the district's streets drop
+  out of the network altogether. Worth a look by whoever next works on the layout.)
 - [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
   another branch; these tests would pin the old one. Do after that branch is merged.
-  - Done when the share of untested code is under 20%.
+  - Done when the share of untested code is under 20%. (19% after 8.4a, without 8.4b.)
 
 ## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
 
@@ -388,3 +397,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 8.1 tex golden hashes | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.2 tile golden hashes (graph, places) | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 8.3 director state machine | 5.1 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 8.4a roads::layout tests | 5.2 | 19/32 | 782 | 68% | 0 |
