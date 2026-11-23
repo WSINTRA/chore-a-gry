@@ -3,7 +3,7 @@
 //! not Fyrox-specific lives in the `chore_core` crate (`../core`).
 mod backend;
 
-pub use chore_core::{animals, jobs, js, meshgen, models, ragdoll, render, sim, tex, town, world};
+use chore_core::{js, tex};
 
 use chore_core::app::App;
 use fyrox::graph::prelude::*;

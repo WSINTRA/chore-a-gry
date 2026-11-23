@@ -177,7 +177,8 @@ on frame rate.
 
 ## Epic 5: Shrink the public surface (report task 5) — *checkpoint: stop and report here*
 
-- [ ] **5.1** Delete the unused core re-exports in `game/src/lib.rs:6`.
+- [x] **5.1** Delete the unused core re-exports in `game/src/lib.rs:6`. (It keeps a private
+  `use chore_core::{js, tex}`, the two it names; nothing outside the crate used the others.)
 - [ ] **5.2** Make the over-exposed items in `story::*` and `jobs` private (list in
   `tools/maint/out/surface.md`).
 - [ ] **5.3** Do the same for `sim`, `sim::moves`, `fight` and `boxing`.
@@ -274,3 +275,4 @@ on frame rate.
 | 2026-11-23 | (this) | 1.4 flake burn-down (landed after 3.3, see Notes) | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 4.1 keyed HUD | 4.7 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 4.2 one key table | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 5.1 game re-exports | 4.7 | 19/32 | 782 | 70% | 0 |
