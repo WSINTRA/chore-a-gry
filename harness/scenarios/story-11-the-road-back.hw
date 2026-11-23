@@ -1,0 +1,74 @@
+# Story scene 11-the-road-back "The road back": played start to finish (made by the story pipeline from story/scenes/11-the-road-back.txt; do not edit)
+story reset
+story start 11-the-road-back
+until story_scene == 11-the-road-back 10
+wait 1.5
+# stage tipoff (narrate 1)
+wait 1.0
+shot 01-tipoff-narration
+until story_n >= 1 60
+# stage chase (chase 2)
+spawn hatch
+wait 0.3
+mount
+until in_car == true 4
+until gang_cars >= 1 15
+wait 0.5
+shot 02-chase-chased
+story goto
+wait 1.5
+shot 02-chase-there
+until gang_cars == 0 20
+until story_n >= 2 60
+# stage door (go 3)
+wait 0.5
+shot 03-door-objective
+story goto
+wait 1.2
+shot 03-door-there
+until story_n >= 3 60
+# stage hide (talk 4)
+story goto
+until story_control == true 10
+wait 0.9
+shot 04-hide-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 4 60
+# stage ginnels (go 5)
+wait 0.5
+shot 05-ginnels-objective
+story goto
+wait 1.2
+shot 05-ginnels-there
+until story_n >= 5 60
+# stage viaduct (drive 6)
+spawn hatch
+wait 0.3
+mount
+until in_car == true 4
+story goto
+wait 1.2
+shot 06-viaduct-there
+# the scene is done and has left its mark
+until story_done ~ 11-the-road-back 20
+wait 1.0
+shot 07-end
+expect story_flags ~ roadback.viaduct
+expect story_errors == 0

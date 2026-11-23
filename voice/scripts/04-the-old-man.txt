@@ -4,9 +4,9 @@ Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .op
 19 takes, 0 recorded.
 
 take     04-the-old-man.n1
-speaker  Narrator (narrator)
-line     Maureen said there was an old man up at the allotments who'd been asking after his family. Ladjo went, mostly to get off the Garth.
-note     light
+speaker  The Puro, years on (narrator)
+line     Maureen said there was an old man up at the allotments who'd been asking after his family. That was me. He came, he told me after, mostly to get off the Garth.
+note     light; amused at himself
 file     voice/takes/04-the-old-man.n1.wav  (not recorded yet)
 
 take     04-the-old-man.k1

@@ -1,0 +1,117 @@
+VOICE SCRIPT: 09-the-exchange "The exchange" (act 2, beat 9)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/09-the-exchange.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+19 takes, 0 recorded.
+
+take     09-the-exchange.n1
+speaker  The Puro, years on (narrator)
+line     They called him Skin and Bone. He was neither. He was a big soft-handed man who'd never missed his dinner in his life. The name was for what he left of you.
+note     dry
+file     voice/takes/09-the-exchange.n1.wav  (not recorded yet)
+
+take     09-the-exchange.n2
+speaker  The Puro, years on (narrator)
+line     Ladjo walked down to the staithe with his hands out of his pockets, so they could see there was nothing in them.
+note     plain
+file     voice/takes/09-the-exchange.n2.wav  (not recorded yet)
+
+take     09-the-exchange.x1
+speaker  Garbo (garbo)
+line     Hands, Ladjo. Sorry, like.
+note     almost apologetic; they were at school together
+file     voice/takes/09-the-exchange.x1.wav  (not recorded yet)
+
+take     09-the-exchange.x2
+speaker  Skin and Bone Mallone (mallone)
+line     Ladjo. On your own, and on time. I said he would, Steven, didn't I?
+note     first time we see him: soft voice, big man, pleased with himself
+file     voice/takes/09-the-exchange.x2.wav  (not recorded yet)
+
+take     09-the-exchange.x3
+speaker  Garbo (garbo)
+line     You did, Mr Mallone.
+file     voice/takes/09-the-exchange.x3.wav  (not recorded yet)
+
+take     09-the-exchange.x4
+speaker  Skin and Bone Mallone (mallone)
+line     You could've been working for me, you know. Nice car. Nice house. Instead of all that.
+file     voice/takes/09-the-exchange.x4.wav  (not recorded yet)
+
+take     09-the-exchange.x5
+speaker  Skin and Bone Mallone (mallone)
+line     Even now. Say the word.
+note     he means it, which is the worst of him
+file     voice/takes/09-the-exchange.x5.wav  (not recorded yet)
+
+take     09-the-exchange.x6
+speaker  Ladjo (ladjo)
+line     kek.
+romanes  kek = KEK (no, not)
+note     one word, flat
+file     voice/takes/09-the-exchange.x6.wav  (not recorded yet)
+
+take     09-the-exchange.x7
+speaker  Skin and Bone Mallone (mallone)
+line     What's that, then?
+file     voice/takes/09-the-exchange.x7.wav  (not recorded yet)
+
+take     09-the-exchange.x8
+speaker  Garbo (garbo)
+line     It's no, Mr Mallone.
+note     he grew up on the Garth; he knows
+file     voice/takes/09-the-exchange.x8.wav  (not recorded yet)
+
+take     09-the-exchange.x9
+speaker  Ladjo (ladjo)
+line     Let her go.
+file     voice/takes/09-the-exchange.x9.wav  (not recorded yet)
+
+take     09-the-exchange.x10
+speaker  Skin and Bone Mallone (mallone)
+line     Course. I'm not an animal.
+file     voice/takes/09-the-exchange.x10.wav  (not recorded yet)
+
+take     09-the-exchange.x11
+speaker  Sophi (sophi)
+line     Get your hand off me. I can walk.
+note     to Garbo, shaking him off
+file     voice/takes/09-the-exchange.x11.wav  (not recorded yet)
+
+take     09-the-exchange.x12
+speaker  Mallone's lad (lad-one)
+line     Got him. Come here, you.
+note     grabbing an arm; enjoying it
+file     voice/takes/09-the-exchange.x12.wav  (not recorded yet)
+
+take     09-the-exchange.x13
+speaker  Sophi (sophi)
+line     dadus says kushti bak.
+romanes  dadus = DAD-us (father)
+romanes  kushti bak = KUSH-tee BAK (good luck)
+note     out loud, for all of them; she hugs him hard. It is the old man's joke: you say it to a man who's going
+file     voice/takes/09-the-exchange.x13.wav  (not recorded yet)
+
+take     09-the-exchange.x14
+speaker  Sophi (sophi)
+line     That lad's dropped his keys. They're in your coat.
+note     a whisper into his collar; only Ladjo hears it
+file     voice/takes/09-the-exchange.x14.wav  (not recorded yet)
+
+take     09-the-exchange.x15
+speaker  Garbo (garbo)
+line     Out you go, pet. Go on.
+note     not unkind
+file     voice/takes/09-the-exchange.x15.wav  (not recorded yet)
+
+take     09-the-exchange.x16
+speaker  Skin and Bone Mallone (mallone)
+line     Put him in the back, Steven. And lock it this time.
+note     mild; the lad who lost the key does not breathe
+file     voice/takes/09-the-exchange.x16.wav  (not recorded yet)
+
+take     09-the-exchange.n3
+speaker  The Puro, years on (narrator)
+line     He told me after he counted the bolts going across. Three. I've heard a lot of doors shut on our people. That one I wasn't there for, and I still hear it.
+note     slow
+file     voice/takes/09-the-exchange.n3.wav  (not recorded yet)
+

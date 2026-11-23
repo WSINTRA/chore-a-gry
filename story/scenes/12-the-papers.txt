@@ -1,0 +1,84 @@
+# Beat 12, the epilogue (docs/STORY.md section 4, beat 11's epilogue, extended 2026-11-23): after
+# the homecoming, where the credits begin, old Abraham tells what became of Mallone over the
+# Gazette's front pages. Spain while the bruises heal; arrested at the airport as a heroin
+# distributor; five years; a born-again Christian, then a self-made prophet; then a scam selling
+# access to ministers with foreign dignitaries in on it. The satire is on Mallone and on
+# politicians selling access: the dignitaries are corrupt officials like any others (no country,
+# no accents, no caricature), and the faith itself is left alone. And the papers, which never
+# printed who put Ladjo away. Words: rashai, luller.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# The front pages are cut-scene titles until there is a front-page element (harness/TASKS.md S24).
+
+scene 12-the-papers
+title "The papers"
+act 3
+beat 12
+draft
+needs 12-home
+time 6.5
+start stand
+
+place camp "Raven Gill"
+
+mark stand     camp  centre  -0.8  4.2
+mark fire      camp  centre   0.5  1.5
+mark abseat    camp  centre   2.2  2.8
+mark sophicamp camp  centre  -2.4  3.2
+mark horses    camp  centre  12    8
+mark campwide  camp  centre  16   12
+mark camfire   camp  centre   4.5 -1.5
+
+cast abraham at abseat face fire pose sit-bale gesture mug face warm
+cast sophi at sophicamp face fire gesture fold face warm
+prop bale bale at abseat
+
+# ------------------------------------------------------------------ stages
+
+stage papers cut papers
+
+done flag story.epilogue
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue papers
+  say p1 narrator "Mallone flew out to his villa in Spain to let the bruises go down. When he flew home there were men waiting for him at the airport, and they weren't his." note "relishing it, quietly"
+  say p2 narrator "Heroin. A lot of it, and a lot of years of it. For once the paper printed the right man's name." note "dry"
+  say p3 narrator "It never did print who'd put Ladjo away. You don't sell papers saying sorry."
+  say p4 narrator "He did five years. He came out a born-again Christian, which I've no quarrel with. Then he came out a prophet, which I have." note "careful; the joke is on the man, not on the faith"
+  say p5 narrator "He'd have called himself a {rashai} if he'd known the word. He called himself a prophet, and charged at the door." then learn rashai
+  say p6 narrator "The last I heard of him, he was selling handshakes. Ten minutes with a minister, for a price, and a foreign dignitary or two stood behind to make it look important." note "deadpan"
+  say p7 narrator "The dignitaries were as bent as the ministers, and the ministers were as bent as him. Bent's the same in every language. I should know, I speak two." note "even-handed: corruption, not any people"
+  say p8 narrator "They {luller}ed the lot of them. The Gazette had it on the front page for a week. It was nearly the last front page it ever had." note "the frame, glimpsed and let go" then learn luller
+  say p9 narrator "Right. The fire's low. Who wants to hear about the horses?" note "warm; the end"
+
+# ------------------------------------------------------------------ the epilogue over the front pages
+
+cut papers
+  0    face ladjo fire
+  0    shot 6 xwide on fire from campwide lens 24 height 7 rise 2
+  0    title "CHORE-A-GRY" "" 5
+  6    shot 9 full on fire angle 30 lens 35 height 1.2
+  6    title "AIRPORT DRUGS SWOOP" "The Skelby Gazette: Skelby businessman held as he flies home from Spain" 8.6
+  6.2  line p1
+  15   shot 8 medium on abraham angle 20 lens 45
+  15.4 title "'SKIN AND BONE' JAILED" "The Skelby Gazette: scrap and skips boss was the town's heroin king" 7.4
+  15.4 line p2
+  23   shot 6.5 mclose on ladjo angle 25 lens 60
+  23.4 line p3
+  29.5 shot 9.5 xwide on horses angle 180 lens 50 height 3
+  29.8 title "JAILBIRD 'PROPHET'" "The Skelby Gazette: ex-con packs church hall; collection 'not compulsory, but noted'" 16.6
+  29.8 line p4
+  39   shot 8 close on abraham angle 10 lens 85
+  39.2 line p5
+  47   shot 9.5 medium on sophi+abraham angle 40 lens 40
+  47.2 title "CASH FOR ACCESS" "The Skelby Gazette: 'prophet' sold time with ministers" 18.4
+  47.2 line p6
+  56.5 shot 9 full on fire angle -40 lens 35 height 1.4
+  56.6 line p7
+  65.5 shot 9.5 wide on ladjo+abraham from camfire lens 35 height 1.6
+  65.8 line p8
+  75   shot 9 xwide on fire from campwide lens 24 height 9 rise 4
+  75.2 line p9
+  80   fade out 4
+  84   end

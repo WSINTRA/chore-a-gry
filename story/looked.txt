@@ -6,3 +6,11 @@
 05-crossing-over webgpu b0641ac6d0ac
 06-market-day webgpu 49f9601f2dcf
 06-the-horse-fair webgpu c3eb04979242
+07-the-approach webgpu dfefd35b60aa
+08-the-ordeal webgpu 53e40ab314b6
+09-the-exchange webgpu 31ea4e0135d2
+10-the-warehouse webgpu 2537845d844a
+11-the-road-back webgpu 4b4c55570c14
+11-the-viaduct webgpu 9cdcaabdd7cc
+12-home webgpu 4fb35b1dbb1a
+12-the-papers webgpu 9a86ae783747

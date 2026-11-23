@@ -1,0 +1,68 @@
+VOICE SCRIPT: 11-the-road-back "The road back" (act 3, beat 11)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/11-the-road-back.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+11 takes, 0 recorded.
+
+take     11-the-road-back.n1
+speaker  The Puro, years on (narrator)
+line     Mallone rang the police himself. A Gypsy had broken into his warehouse, he said, and made off with a van. For once they came quick.
+note     dry as dust
+file     voice/takes/11-the-road-back.n1.wav  (not recorded yet)
+
+take     11-the-road-back.n2
+speaker  The Puro, years on (narrator)
+line     So now it was the lot of them: Mallone's motors behind him, and the muskras in front, who believed every word.
+romanes  muskra = MUSK-ra (policeman)
+note     a tired smile; this is the weather
+file     voice/takes/11-the-road-back.n2.wav  (not recorded yet)
+
+take     11-the-road-back.m1
+speaker  Maureen (maureen)
+line     Get in. Get in, you daft beggar, before the whole Garth sees you.
+note     a whisper that is nearly a shout
+file     voice/takes/11-the-road-back.m1.wav  (not recorded yet)
+
+take     11-the-road-back.m2
+speaker  Maureen (maureen)
+line     There's police all up Garth Road, and Mallone's lot an' all. Never seen them on the same side of the street before.
+file     voice/takes/11-the-road-back.m2.wav  (not recorded yet)
+
+take     11-the-road-back.m3
+speaker  Maureen (maureen)
+line     Well. Not where you could see.
+note     she has lived here forty years
+file     voice/takes/11-the-road-back.m3.wav  (not recorded yet)
+
+take     11-the-road-back.m4
+speaker  Ladjo (ladjo)
+line     The grys?
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/11-the-road-back.m4.wav  (not recorded yet)
+
+take     11-the-road-back.m5
+speaker  Maureen (maureen)
+line     Sophi was here not two hours since, with a horsebox off a farmer at Gill Head. Took your cob. Took my mare an' all, says she'll bring her back fat.
+file     voice/takes/11-the-road-back.m5.wav  (not recorded yet)
+
+take     11-the-road-back.m6
+speaker  Maureen (maureen)
+line     She said tell you the moor road. She said you'd know.
+file     voice/takes/11-the-road-back.m6.wav  (not recorded yet)
+
+take     11-the-road-back.m7
+speaker  Maureen (maureen)
+line     Out the back, over the wall, down the ginnel. They've not the brains to watch the back.
+file     voice/takes/11-the-road-back.m7.wav  (not recorded yet)
+
+take     11-the-road-back.m8
+speaker  Ladjo (ladjo)
+line     Ta, Maureen.
+note     it means a great deal more than that
+file     voice/takes/11-the-road-back.m8.wav  (not recorded yet)
+
+take     11-the-road-back.m9
+speaker  Maureen (maureen)
+line     Go on. And don't you come back here, d'you hear me? Not ever. Go and be happy somewhere.
+note     crying a bit and cross about it
+file     voice/takes/11-the-road-back.m9.wav  (not recorded yet)
+

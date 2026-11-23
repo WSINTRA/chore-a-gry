@@ -72,7 +72,25 @@ all of them, and the game shows the ones who are decent). The comment section un
 newspaper story about Travellers is the model for the town's background noise: Gazette letters
 pages, phone-in radio, overheard remarks. The narrator carries the context so that characters do
 not have to make speeches, and so abuse heard in the world is never left standing unanswered.
-**Decide:** who the narrator is. Suggestion: Sophi, years later.
+
+**Decided (2026-11-23): the narrator is Abraham,** old (older than in the story), telling these
+tales as he travels the new world that came after the fall of the old one. The game we play is
+his telling, years later: he did not see the first scenes (he says so: Ladjo told him those parts),
+he is in the middle ones, and he tells the ending and Mallone's epilogue to whoever will sit down
+by the fire for it. His narration keeps the job above (the Travellers' story, the abuse from the
+papers and the public, answered) in his own voice: warm, dry, plain about facts, never a lecture.
+In the cast he is `narrator` ("The Puro, years on"), recorded by the same actor as Abraham under
+the voice `abraham-old`.
+
+The frame is established lightly: a few lines at the open of scene 01, the close of beat 12 and
+the epilogue, and here and there a past tense that gives it away ("there was a mast on Raven Howe
+in them days... it's gone now. So are the aeroplanes"; the Gazette's "last front page"). The fall
+itself is never explained.
+
+> **For the author to expand:** what the fall of the old world was, when, how long after the
+> story Abraham is telling it, what the "new world" he travels looks like, who listens to him
+> (the epilogue has children by a fire), and whether the frame is ever shown rather than heard.
+> The scenes only hint; nothing in them commits to an answer.
 
 ### Mayhem
 
@@ -91,8 +109,9 @@ with a harder road back and a colder welcome.
 | **Ladjo** | Protagonist. Romanichal, thirties, flat cap, waistcoat, red diklo. Horseman, bare-knuckle fighter, just out of prison. Dry, guarded, gentle with animals and old people. | The player. Speaks little at first, more as the game goes on; his Romanes starts at a handful of words. |
 | **Abraham**, the Puro | An old Romani man living quietly in town: a horse-dealer in his day (a groiéngro), a widower. Teacher, conscience, the mentor of the journey. | Found at the allotments or Fair Field. Lessons are walks and jobs done together. |
 | **Sophi**, his daughter | Works in town, passes as gorjer when she has to, tired of both worlds. Sharp, practical, not waiting to be rescued. | Ally before she is hostage: gives jobs, drives, argues with Ladjo. During the exchange and after it she acts (see 4, beat 9). |
-| **Skin and Bone Mallone** | Runs Skelby's drugs from Beckfoot. Gaunt, soft-spoken, respectable front (scrap, skips, a boxing club). Framed Ladjo because Ladjo would not sell for him and beat one of his lads. | Rarely seen until the third act; present through his men, his vans, his name on skips. |
-| **Mallone's lads** | Two or three named lieutenants and a pool of henchmen. | Territory, pursuit cars, the warehouse. |
+| **Skin and Bone Mallone** | Runs Skelby's drugs from Beckfoot. Heavy-set (decided 2026-11-23: a big, soft-handed man who has never missed a dinner), soft-spoken, respectable front (scrap, skips, a boxing club). The nickname is ironic and kept: it is for what he leaves of you, not for him (Abraham says so, beat 9). Framed Ladjo because Ladjo would not sell for him and beat one of his lads. | Rarely seen until the third act; present through his men, his vans, his name on skips. **To do (character models, not the story):** the Mallone model is still the gaunt one; it is to be reworked heavy-set with the skeleton rework. |
+| **Garbo** (Steve Garbit) | Mallone's lieutenant (decided 2026-11-23). Grew up on the Garth with Ladjo; friendly, soft, leans on other people's property. Mallone calls him Steven. At the viaduct he will not fight for him. | The offer (beat 3), the exchange (beat 9), the viaduct (beat 11). Cast id `garbo`, the `lieutenant` model. |
+| **Mallone's lads** | A pool of henchmen; the two who burn the trap and grab Ladjo at the exchange are not named yet. | Territory, pursuit cars, the warehouse. |
 | **The muskra's** | The police: mostly indifferent, some hostile, one decent sergeant (**Decide** whether he matters). | The existing heat system, plus stop-and-search and being moved on. |
 | **The estate** | Neighbours who know him: some loyal, some afraid, some who shopped him. | Job givers, gossip, doors that open or shut with his standing. |
 | **The cob and the mare** | His horse and the neighbour's. More horses come back to him through the story. | The trap, the Gry job, the end goal. |
@@ -128,7 +147,7 @@ spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
 3. **Graft.** *Refusal of the call.* He will not go near Mallone. He tries to earn straight.
    - Play: the job board opens (scrap, hay, chippy, lifts). Prejudice systems switch on: some
      boards will not serve him, the supermarket guard follows him, pay is docked "for the risk".
-   - Scene: Mallone's man leans on the trap and makes the offer: sell for us or leave town.
+   - Scene: Garbo, Mallone's lieutenant, leans on the trap and makes the offer: sell for us or leave town.
    - Words: gorjer, muskra, poshes, bickin, kin.
 4. **The old man.** *Meeting the mentor.* At Pigeon Bank allotments, or on Fair Field, an old man
    corrects Ladjo's one Romanes phrase and laughs at him.
@@ -161,8 +180,11 @@ spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
    - Play: a frantic search that ends at a phone box with Mallone's voice on the line.
    - Scene: the call; the Puro, for once, with nothing to say.
 9. **The exchange.** Ladjo walks into the warehouse on the staithe and hands himself over. She is
-   let go. On her way out she leaves him something (a churi, a key, a word) that makes the escape
-   possible: she is part of how he gets out, not only why he went in.
+   let go. On her way out she leaves him the thing that makes the escape possible: she is part of
+   how he gets out, not only why he went in. **Decided (2026-11-23): a key.** In the scuffle when
+   Mallone's men grab Ladjo, one of them drops the store room's key; Sophi sees it, picks it up and,
+   hugging Ladjo goodbye for them all to see, gets it into his coat. He uses it to get out of the
+   store room (beat 10).
    - Play: a walk the player must choose to make, unarmed, through Mallone's men; no fail state
      except turning back.
    - Scene: the exchange itself; Mallone in person; the door shutting.
@@ -182,9 +204,16 @@ spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
       he treated them in act two.
     - Scene: Mallone on the viaduct, the last confrontation. It is a bare-knuckle fight and Ladjo
       wins it. He does not kill him. He leaves him on the road and goes home.
-    - Epilogue (after the credits begin, told by the narrator over a Gazette front page): Mallone
-      flies to his villa in Spain to let the bruises heal. When he flies home he is arrested at
-      the airport as a heroin distributor. For once the paper prints the right man's name.
+    - Epilogue (after the credits begin, told by the narrator over Gazette front pages; extended
+      2026-11-23): Mallone flies to his villa in Spain to let the bruises heal. When he flies home
+      he is arrested at the airport as a heroin distributor; for once the paper prints the right
+      man's name. He is jailed; after five years he is released, becomes a born-again Christian
+      and then brands himself a prophet; later he is caught up again in a scam selling access to
+      political leaders, with foreign dignitaries in on it. The satire is aimed at Mallone and at
+      politicians selling access; the dignitaries are corrupt officials like any others: no named
+      country, no accents, no stereotype or caricature (of Africans or anyone), and nothing is said
+      against the faith itself, only against the man selling it. Written as `12-the-papers` (after
+      the homecoming, where the credits begin).
 12. **Home.** *Return.* The moor road at first light. Patrin on the gatepost. The fire, the old man
     and his daughter, the horses on the hill.
     - Play: the last drive, unhurried; the HUD entirely in Romanes; then free roam from the camp,
@@ -265,8 +294,12 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
   Outside, Braindead Institution, Gigatronic Message) and *The Darkest Night* (Only Your Self To
   Blame, Im Outside, Darkest Night, The Boot That Kicks In Your Face, Really Sorry).
   First use: a car radio station that plays them in vehicles, then placing tracks against
-  scenes (the author to say which track belongs to which moment: titles alone suggest *Take What
-  Is Yours* for the cob job and *Im Outside* for the release, but that is a guess from the names).
+  scenes. **Decided (2026-11-23):** the release (scene 01) is *North Wind Saviour*; the phone box
+  (beat 8) *Gigatronic Message*; the escape (beat 10) *Darkest Night*; the homecoming (beat 12)
+  *Only Your Self To Blame*. Still guesses from the titles, for the author to confirm or change:
+  *Take What Is Yours* for the cob job (beat 2), *The Boot That Kicks In Your Face* for Mallone's
+  motors (beats 5 and 11), *North Wind Saviour* again at the horse fair (beat 6, chosen before the
+  release took it). `story/music.txt` lists the cues.
   Still needed: a road tune for the trap, fair-day music played in the world, and silence used
   on purpose.
 - **The town.** Gulls and surf at the front, the works hum, hooves and iron tyres, estate dogs,
@@ -281,7 +314,7 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
 | --- | --- | --- | --- |
 | Release | Prison gate, dawn | Who he is, alone, in one minute | Long lens down the wall; gate; he stands; no one comes |
 | The Green | Home | What he lost, what is left | Hand on the wagon's paint; the empty tether; the newspaper |
-| The offer | Kerb outside the shops | Mallone's reach, Ladjo's refusal | Lieutenant leans on the trap; cob shifts; Ladjo never looks at him |
+| The offer | Kerb outside the shops | Mallone's reach, Ladjo's refusal | Garbo leans on the trap; cob shifts; Ladjo never looks at him |
 | First lesson | Allotments | The mentor, and warmth | Two men and a kettle; the word over the thing |
 | The road out of India | Fireside | The first telling | Stay on the old man's face and hands; no flashback imagery |
 | The war | Fair Field, dusk | The second telling | Names and places from his family; long silence after |
@@ -334,14 +367,20 @@ Each step becomes tasks in `harness/TASKS.md` with a scenario that plays the con
 
 ## 11. Open questions for the author
 
-1. Who the narrator is (suggestion: Sophi, years later).
-2. Whether Ladjo keeps his name at the end or is given another.
-3. Names for Mallone's lieutenants, and whether there is a decent sergeant.
-4. Which track goes with which scene.
-5. How far the HUD goes into Romanes.
-6. Who reviews for the community, and when.
+1. Whether Ladjo keeps his name at the end or is given another.
+2. Names for Mallone's other lads (the two who burn the trap and grab him at the exchange), and
+   whether there is a decent sergeant.
+3. The music for the scenes the author has not placed (section 7: the guesses there, the moor
+   drive of beat 7, the chase of beat 11, the epilogue).
+4. How far the HUD goes into Romanes.
+5. Who reviews for the community, and when.
+6. The fall of the old world that the narrator's frame hints at (the note in section 2).
 
 Settled: Abraham and Sophi; the charge was stealing back his own horse; "ladged" means
-embarrassed and the echo is meant; Mallone is beaten, flees to Spain and is arrested at the
-airport on his return; mayhem is allowed and answered by the world; a narrator frames the story;
-the music is the author's.
+embarrassed and the echo is meant; mayhem is allowed and answered by the world; the music is the
+author's. Settled 2026-11-23: the narrator is Abraham, old, telling it years later in the world
+after the old one fell; Mallone's lieutenant is Garbo (Steve Garbit); Sophi leaves him a key;
+Mallone is heavy-set (the nickname ironic); his ending (beaten on the viaduct, Spain, arrested at
+the airport, five years, a prophet, the cash-for-access scam); four tracks placed (section 7);
+voices are recorded as `.opus` files in `voice/takes/` (the pipeline takes `.wav .ogg .opus .mp3
+.m4a .flac`).

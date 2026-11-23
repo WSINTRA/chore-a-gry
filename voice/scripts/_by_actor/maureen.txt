@@ -1,6 +1,6 @@
 VOICE: maureen (parts: Maureen)
 Made by the story pipeline. Do not edit.
-12 takes, 0 recorded.
+19 takes, 0 recorded.
 
 take     02-the-green.m1
 scene    02-the-green "The Green"
@@ -79,4 +79,49 @@ scene    05-crossing-over "Crossing over"
 speaker  Maureen (maureen)
 line     They'll be back with the motors. Take them off the Garth before they come down here.
 file     voice/takes/05-crossing-over.m3.wav  (not recorded yet)
+
+take     11-the-road-back.m1
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     Get in. Get in, you daft beggar, before the whole Garth sees you.
+note     a whisper that is nearly a shout
+file     voice/takes/11-the-road-back.m1.wav  (not recorded yet)
+
+take     11-the-road-back.m2
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     There's police all up Garth Road, and Mallone's lot an' all. Never seen them on the same side of the street before.
+file     voice/takes/11-the-road-back.m2.wav  (not recorded yet)
+
+take     11-the-road-back.m3
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     Well. Not where you could see.
+note     she has lived here forty years
+file     voice/takes/11-the-road-back.m3.wav  (not recorded yet)
+
+take     11-the-road-back.m5
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     Sophi was here not two hours since, with a horsebox off a farmer at Gill Head. Took your cob. Took my mare an' all, says she'll bring her back fat.
+file     voice/takes/11-the-road-back.m5.wav  (not recorded yet)
+
+take     11-the-road-back.m6
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     She said tell you the moor road. She said you'd know.
+file     voice/takes/11-the-road-back.m6.wav  (not recorded yet)
+
+take     11-the-road-back.m7
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     Out the back, over the wall, down the ginnel. They've not the brains to watch the back.
+file     voice/takes/11-the-road-back.m7.wav  (not recorded yet)
+
+take     11-the-road-back.m9
+scene    11-the-road-back "The road back"
+speaker  Maureen (maureen)
+line     Go on. And don't you come back here, d'you hear me? Not ever. Go and be happy somewhere.
+note     crying a bit and cross about it
+file     voice/takes/11-the-road-back.m9.wav  (not recorded yet)
 

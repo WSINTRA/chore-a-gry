@@ -1,6 +1,8 @@
 # Beat 1, "Out" (docs/STORY.md section 4): the ordinary world. He walks out of the gate with
 # nothing, nobody comes, the bus into town, the walk home and the first stop-and-search within
 # sight of it. Cut scenes: the release (with the narrator's opening) and the bus.
+# The narrator is Abraham, old, years later, telling it on the road (docs/STORY.md section 2): he
+# did not know Ladjo yet, and says so. The frame is a hint, never explained.
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # Syntax: docs/STORY_PIPELINE.md. Places are names, never coordinates.
@@ -11,7 +13,7 @@ act 1
 beat 1
 draft
 time 6.0
-music im-outside
+music north-wind-saviour
 start gate teleport
 
 # the prison gate: HMP North Sands on the north shore (its gate lodge faces the coast road)
@@ -56,27 +58,30 @@ done flag out.home; flag cob.gone
 # ------------------------------------------------------------------ the release
 
 dialogue opening
-  say n1 narrator "Gypsies and Travellers have a history as long as anybody's. Round here, most folk only know the bit in the paper." note "plain, unhurried; not a lecture"
-  say n2 narrator "This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own." note "a fact, not a complaint"
+  say n0 narrator "Sit down, then. I've told this one on a lot of roads. There's fewer roads now, so I tell it while there's somebody to listen." note "old Abraham, years on, by a fire; warm, in no hurry"
+  say n1 narrator "Gypsies and Travellers have a history as long as anybody's. Back then, in Skelby, most folk only knew the bit in the paper." note "plain, unhurried; not a lecture"
+  say n2 narrator "This is the other bit. It starts the morning they let Ladjo out, after eighteen months for taking back a horse that was his own. I didn't know him yet. He told me this part himself." note "a fact, not a complaint"
   say l1 ladjo "Nobody, then." note "to himself; dry, not sorry for himself" face wary
   say n3 narrator "Nobody came. He hadn't expected them to." note "let it sit"
 
 cut release
-  0    fade in 2.5
-  0    title "CHORE-A-GRY" "" 4.5
+  0    fade in 3
   0    face ladjo stop
-  0    shot 9 wide on ladjo from wallend lens 135 height 1.5
-  0.8  line n1
-  9    shot 6 full on ladjo angle 0 lens 50
-  9.3  line n2
-  15   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
-  15.5 move ladjo to kerb stroll
-  18.6 line l1
-  19.8 gesture ladjo tab
-  21   shot 6 xwide on ladjo angle 160 height 7 lens 24 rise 3
-  21.4 line n3
-  25   fade out 2
-  27   end
+  0    shot 9 xwide on ladjo angle 160 height 9 lens 24 pull 3
+  0.8  line n0
+  9    shot 9 wide on ladjo from wallend lens 135 height 1.5
+  9    title "CHORE-A-GRY" "" 4.5
+  9.8  line n1
+  18   shot 9 full on ladjo angle 0 lens 50
+  18.3 line n2
+  27   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
+  27.5 move ladjo to kerb stroll
+  30.6 line l1
+  31.8 gesture ladjo tab
+  33   shot 6 xwide on ladjo angle 160 height 7 lens 24 rise 3
+  33.4 line n3
+  37   fade out 2
+  39   end
 
 # ------------------------------------------------------------------ the bus into town
 

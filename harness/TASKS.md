@@ -893,16 +893,23 @@ Done:
 To do, in the order of `docs/STORY.md` section 10:
 
 - [ ] **S3 The author's pass on the slice.** Revise every `draft` line in `story/scenes/01-04`,
-  decide the narrator, the lieutenant's name and the music per scene (`story/music.txt`), record
-  `voice/scripts/01-out.txt` .. `04-the-old-man.txt`. Fixed when: no scene of the slice says
-  `draft` and status.md shows every take recorded.
+  record `voice/scripts/01-out.txt` .. `04-the-old-man.txt` (as `voice/takes/<take>.opus`: the
+  pipeline takes `.wav .ogg .opus .mp3 .m4a .flac`). Decided 2026-11-23: the narrator is Abraham,
+  old, years on (01 opens with him); the lieutenant is Garbo, Steve Garbit (`garbo`); music for
+  01, 08, 10, 12 (`story/music.txt`). Fixed when: no scene of the slice says `draft` and
+  status.md shows every take recorded.
 - [ ] **S4 The Lav wordbook in `story/words.txt`.** Only the words `docs/STORY.md` names are
   there (source `docs`). Fixed when: every word is checked against the wordbook (`source lav`),
   with its variants, and the rest of the 279 are in.
-- [ ] **S5 Places the slice stands in for.** The prison gate (`HMP North Sands`, only on the road
+- [ ] **S5 Places the story stands in for.** The prison gate (`HMP North Sands`, only on the road
   network; the lattice uses Skelby Power Station) and later the docks warehouse and the hidden
-  camp (also only on the network). Fixed when: `needed places` in status.md is empty for the
-  town that is the default; then re-check `story-01-out` shots 01-04.
+  camp (also only on the network). Beats 8-12 add three on a `fallback`: the phone box
+  (`Telephone Box, Post Office Corner`, standing in front of Skelby Post Office; `08-the-ordeal`),
+  Maureen's house on the Garth, the first of the safe houses (`Maureen's House, Whinney Garth`, in
+  front of The Green; `11-the-road-back`), and the end of the moor lane down to Raven Gill (`Raven
+  Gill Lane End`, at Raven Howe Mast, 700 m short of the camp; `12-home`). Fixed when: `needed
+  places` in status.md is empty for the town that is the default; then re-check `story-01-out`
+  shots 01-04 and the shots of those three scenes at those places.
 - [ ] **S6 Props for scenes.** A kettle and brazier at Abraham's plot, a Gazette front page
   blowing over The Green (beat 2), a carrier bag for the release. Today the words float over
   empty marks (`story-04-the-old-man`). Fixed when: `prop` takes these kinds and the lesson's
@@ -938,7 +945,7 @@ To do, in the order of `docs/STORY.md` section 10:
   still read a little long at the camera's 0.6 m `close` distance; hair is still painted or a cap-like shell (Mallone's and the
   lieutenant's hair, Sophi's helmet of hair, Abraham's white brows as flat paint); necks are still
   longish below the jaw on the slimmer people; ears are plain shapes; the mouth is a slit with a
-  dark cavity (S7e). STORY.md calls Mallone "Skin and Bone", gaunt: kept so, not heavy-set. Fixed
+  dark cavity (S7e). Mallone was kept gaunt for "Skin and Bone"; the author has since made him heavy-set (S18). Fixed
   when: each reads as the person `docs/STORY.md` describes at `close` framing.
 - [ ] **S7e Lip shapes.** The mouth follows a take's loudness only, not its sounds (no visemes).
 - [x] **S8 Beat 5 "Crossing over"** (`story/scenes/05-crossing-over.txt`, scenario
@@ -956,27 +963,38 @@ To do, in the order of `docs/STORY.md` section 10:
   reporter; scenarios `story-06-*`). Needs: Sophi driving (an NPC driver for the player's
   vehicle), standing that changes what the estate does, the Puro's second story (section 9: the
   author and Romani reviewers on the words). Uses the `stall`, `fair`, coursing and `lift` jobs.
-- [ ] **S10 Beat 7 "The approach"** (`07-the-approach.txt`, `story-07-the-approach`): the long
-  drive over Skelby Moor and reading patrin. Needs: patrin props and their reading, the hidden
-  camp (`Raven Gill` on the network only).
-- [ ] **S11 Beat 8 "The ordeal"** (`08-the-ordeal.txt`, `story-08-the-ordeal`): the search, the
-  phone box, Mallone as a voice. Needs: a phone box place, a cut scene shot through glass, night
-  (`time 22`).
-- [ ] **S12 Beat 9 "The exchange"** (`09-the-exchange.txt`, `story-09-the-exchange`): the walk
-  into the warehouse. The place is built (G15: `place docks "Mallone's Warehouse"`, `place
-  "The Staithe"`; scenarios `docks`, `warehouse`). Still needs: the scene file (waiting on the
-  author: what Sophi leaves him), Mallone's model, a stage that fails only on turning back, the
-  director's `item` effect wired to `stealth give` (the store room's door opens with whatever the
-  scene gives him: `stealth::ITEMS`).
-- [ ] **S13 Beat 10 "The warehouse"** (`10-the-warehouse.txt`, `story-10-the-warehouse`): the
-  escape. The systems are built (G15, scenarios `stealth`, `escape`). Still needs: the scene file,
-  a story stage verb for "get out" (done when `escape` is set; the captivity start as the
-  stage's `start`), the alarm feeding beat 11's chase.
-- [ ] **S14 Beat 11 "The road back"** (`11-the-road-back.txt`, `story-11-the-road-back`): the chase
-  through the estates, neighbours' doors by standing, the viaduct fight, the epilogue over a
-  Gazette front page. Needs: doors that open by standing, the fight, the viaduct as a stage.
-- [ ] **S15 Beat 12 "Home"** (`12-home.txt`, `story-12-home`): the moor road at first light, the
-  HUD all in Romanes, free roam from the camp. Needs: every HUD word with a Romanes entry.
+- [ ] **S10 Beat 7 "The approach"** (`07-the-approach.txt`, `story-07-the-approach`): written,
+  draft lines. Abraham at the wagon step, the trap over the moor to Raven Howe, two patrin read
+  (labels over marks), the trap down into Raven Gill, Abraham already at the fire, why the place
+  is kept quiet (the stopping places, 1994). Words grigatem, patrin, tem, atch (chikni heard).
+  Still needs: patrin props and their reading (S6), a road tune for the drive (the author's).
+- [ ] **S11 Beat 8 "The ordeal"** (`08-the-ordeal.txt`, `story-08-the-ordeal`): written, draft
+  lines. Brenda at Sophi's pitch, the search (bus station, the Ship Launch), the phone box at
+  night, the call as one shot through the glass (`Gigatronic Message`), Abraham with nothing to
+  say, old Abraham's narration over it. Word rarti. Still needs: the phone box (S5), Mallone heard
+  and not seen (S25).
+- [ ] **S12 Beat 9 "The exchange"** (`09-the-exchange.txt`, `story-09-the-exchange`): written,
+  draft lines: the walk down to the staithe and in at bay B, Garbo, Mallone in person, "kek", Sophi
+  let go, the lads grab him and one drops the store room's key, Sophi gets it into his coat
+  (decided: a key), the door. Word kek. Still needs: Mallone's model heavy-set (S18), a walk that
+  fails only on turning back (S19), the key as `stealth give key` (S20).
+- [ ] **S13 Beat 10 "The warehouse"** (`10-the-warehouse.txt`, `story-10-the-warehouse`): written,
+  draft lines: the store room in the dark, the key, across the floor in `go` stages, a fight with
+  the lad at the bay, Mallone's van out over Beckfoot Bridge (`Darkest Night`). Words wooder,
+  praster. Still needs: the real stealth set piece in a scene (S20).
+- [ ] **S14 Beat 11 "The road back"** (`11-the-road-back.txt`, `11-the-viaduct.txt`; scenarios
+  `story-11-*`): written, draft lines: Mallone's tip-off, his motors to the Garth, Maureen's door
+  (Sophi has the horses), past the police on Garth Road through the ginnels, a car to the viaduct;
+  Garbo walks off, the fight with Mallone (`fight mallone:big`), "kek", he walks away. Word jal
+  avree. Still needs: police and gang after him together (S21), doors by standing (S22), the
+  viaduct set piece (S23). Mallone's epilogue went to `12-the-papers` (after the credits begin).
+- [ ] **S15 Beat 12 "Home"** (`12-home.txt`, `12-the-papers.txt`; scenarios `story-12-*`):
+  written, draft lines: Sophi waiting at the lane end with the trap, the drive in past the patrin
+  on the gatepost (`Only Your Self To Blame`), Abraham's greeting in Romanes and Ladjo's answer,
+  old Abraham's close; then the epilogue over the Gazette's front pages (S24). Words stiggerus,
+  chavo, divvus, av-akai, misto, atchava, rashai, luller. Still needs: every HUD word with a
+  Romanes entry and a switch that puts the whole HUD in Romanes for the last drive (today only the
+  stage's own objective is written in known words), free roam from the camp after the end.
 - [ ] **S16 Prejudice as mechanics** (`docs/STORY.md` 6.5): a shop that will not serve him, the
   guard who follows him, boards that will not hire him. The slice has the docked pay (narrated,
   `03-graft`) and the stop-and-search (`01-out`) as scripted moments only.
@@ -990,3 +1008,52 @@ To do, in the order of `docs/STORY.md` section 10:
   lattice town has no gate (S5); the lesson's wide (`story-04-the-old-man` shot 04) has a pale
   shed filling its right edge; shots never cut while a line plays, so a long line holds one
   framing. Fixed when: each reads as a scene on its own sheet.
+
+Beats 7-12 are staged with what the story system has today; what they need from it (each scene
+file says which of these it stands in for):
+
+- [ ] **S18 Mallone heavy-set** (decided 2026-11-23; `docs/STORY.md` section 3, `story/cast.txt`).
+  The `mallone` model is the gaunt one (S7d); "Skin and Bone" is now ironic. For the character
+  models' rework, not the story. Fixed when: `faces` and the `story-09-the-exchange` shots on
+  Mallone show a big, heavy, soft-handed man, and `story-11-the-viaduct` his fight.
+- [ ] **S19 A walk with no fail state but turning back** (beat 9). Today two `go` stages; nothing
+  happens if he turns round, and he can walk in armed. Fixed when: a stage (say `walk <mark>
+  unarmed`) holds his hands empty (no gun drawn, no weapon in hand), and walking more than ~40 m
+  back the way he came ends the scene and restarts it at its first stage;
+  `story-09-the-exchange` passes with a step that turns back and checks the restart.
+- [ ] **S20 Captivity, the key and getting out as story stages** (beats 9-10). Today `09` ends with
+  `item key 1` and `10` teleports him into an unlocked store room with the lads stood as actors.
+  Wanted: a scene `start` that is `stealth captive` (door locked, the guards walking `ROUNDS` from
+  the scene's cast or the gang's own lads); the `item <name> +1` effect calling `stealth give
+  <name>` when the name is one of `stealth::ITEMS`; a verb `getout [vehicle|water]` done when
+  `stealth.escape` is set (and back to the store room when caught and beaten). Fixed when:
+  `story-10-the-warehouse` plays with guards on their rounds and its `getout` stage is done only
+  by the van or the water, and the `escape` scenario still passes.
+- [ ] **S21 The police and the gang after him together** (beat 11). `chase` brings Mallone's
+  motors only; there is no effect that gives him heat, so `escape` means nothing in a scene that
+  starts at none, and the police in `11-the-road-back` are a parked car and a constable. Fixed
+  when: an effect `heat <n>` (the tip-off) and a `chase <cars> <mark> police` that keeps both
+  after him (the gang cars backing off when the police are close, as `gang.rs` already does)
+  make the chase shot of `story-11-the-road-back` show a panda and a gang motor.
+- [ ] **S22 Neighbours' doors by standing** (beat 11, `docs/STORY.md` 4 and 6.5). Maureen opens
+  whatever he did in act two. Fixed when: a stage can be passed over or changed by standing
+  (`if standing estate >= <n>`, as `if <flag>` is now), there are two or three doors on the
+  estates that open or stay shut by it, and a scenario plays both ways.
+- [ ] **S23 The viaduct as a set piece** (`11-the-viaduct`). Today `fight mallone:big`, the
+  street fight: anywhere on the road, Mallone taken out of the scene's hands when it starts (the
+  `after` cut cannot put him back on a mark or frame him; it frames Ladjo stood over him), and
+  over when he stays down. Wanted: a one-on-one on the viaduct's deck with the town below and the
+  moor behind (the staging note in `docs/STORY.md` 8), Mallone's own way of fighting (heavy,
+  slow, dangerous up close), no onlookers, a `fight` that hands its men back to the scene when it
+  is done, and an ending where he is down and Ladjo chooses to walk (no knock-out count). Fixed
+  when: the fight shots of `story-11-the-viaduct` show it on the deck and the `after` cut frames
+  Mallone sat on the road on his own.
+- [ ] **S24 Gazette front pages in cut scenes** (`12-the-papers`, and beat 2's page on the wind).
+  Today the headlines are `title` cards over the camp. Fixed when: a timeline event (say `paper
+  "<headline>" "<standfirst>" <secs>`) shows a Gazette front page in the paper's own masthead and
+  type, full frame or turning in, and each of the four headline shots of `story-12-the-papers`
+  shows one.
+- [ ] **S25 Heard and not seen** (`08-the-ordeal`). Mallone is only a voice on the phone, but a
+  cast member has to stand somewhere, so he is put in his own office at the warehouse. Fixed
+  when: `cast <id> voice` (in the scene, no model, no mark) is allowed and `08-the-ordeal` uses
+  it; the take still plays (phone-filtered would be better still).

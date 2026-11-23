@@ -54,7 +54,7 @@ done flag slice.done
 # ------------------------------------------------------------------ dialogue
 
 dialogue rumour
-  say n1 narrator "Maureen said there was an old man up at the allotments who'd been asking after his family. Ladjo went, mostly to get off the Garth." note "light"
+  say n1 narrator "Maureen said there was an old man up at the allotments who'd been asking after his family. That was me. He came, he told me after, mostly to get off the Garth." note "light; amused at himself"
 
 dialogue first
   say k1 abraham "You'll be Ladjo. Sit down before you fall down." note "not getting up" face amused

@@ -4,19 +4,19 @@ Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .op
 13 takes, 0 recorded.
 
 take     03-graft.n1
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     He did the work and they paid him short. For the risk, the man said. He never said what the risk was.
 note     even; the injustice is in the facts
 file     voice/takes/03-graft.n1.wav  (not recorded yet)
 
 take     03-graft.o1
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     Now then, Ladjo. Good to see you out.
 note     soft, friendly, a man leaning on someone else's property
 file     voice/takes/03-graft.o1.wav  (not recorded yet)
 
 take     03-graft.o2
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     Mr Mallone sends his regards. He's got work for a lad who knows the Garth.
 file     voice/takes/03-graft.o2.wav  (not recorded yet)
 
@@ -27,7 +27,7 @@ note     eyes on the road
 file     voice/takes/03-graft.o3.wav  (not recorded yet)
 
 take     03-graft.o4
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     Hay and scrap. I'm talking proper money. Selling, for us, round the estate.
 file     voice/takes/03-graft.o4.wav  (not recorded yet)
 
@@ -38,25 +38,25 @@ romanes  muskra = MUSK-ra (policeman)
 file     voice/takes/03-graft.o5.wav  (not recorded yet)
 
 take     03-graft.o6
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     So you know how it goes. Sell for us, or get yourself and that wagon off the Garth.
 file     voice/takes/03-graft.o6.wav  (not recorded yet)
 
 take     03-graft.a1
 speaker  Ladjo (ladjo)
-line     Take your hand off my trap.
+line     Take your hand off my trap, Garbo.
 note     still not looking at him
 only     on one branch of a choice
 file     voice/takes/03-graft.a1.wav  (not recorded yet)
 
 take     03-graft.a2
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     Easy. I'll tell him you're thinking about it.
 only     on one branch of a choice
 file     voice/takes/03-graft.a2.wav  (not recorded yet)
 
 take     03-graft.a3
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     Not a talker. He'll like that.
 only     on one branch of a choice
 file     voice/takes/03-graft.a3.wav  (not recorded yet)
@@ -74,7 +74,7 @@ romanes  gorjer = GOR-jer (non-Gypsy, outsider)
 file     voice/takes/03-graft.a5.wav  (not recorded yet)
 
 take     03-graft.a6
-speaker  Mallone's man (mallones-man)
+speaker  Garbo (garbo)
 line     Your choice, pal. You've got till the fair.
 note     pats the trap as he goes
 file     voice/takes/03-graft.a6.wav  (not recorded yet)

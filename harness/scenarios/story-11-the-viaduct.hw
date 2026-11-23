@@ -1,0 +1,117 @@
+# Story scene 11-the-viaduct "The viaduct": played start to finish (made by the story pipeline from story/scenes/11-the-viaduct.txt; do not edit)
+story reset
+story start 11-the-viaduct
+until story_scene == 11-the-viaduct 10
+wait 1.5
+# stage meet (go 1)
+wait 0.5
+shot 01-meet-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 01-meet-there
+until story_n >= 1 60
+# stage confront (cut 2)
+until story_mode == cut 10
+story seek 3.60
+wait 0.3
+story seek 3.60
+wait 0.9
+shot 02-confront-confront-01-xwide-ladjo-mallone
+story seek 9.60
+wait 0.3
+story seek 9.60
+wait 0.9
+shot 02-confront-confront-02-close-ladjo
+story seek 13.80
+wait 0.3
+story seek 13.80
+wait 0.9
+shot 02-confront-confront-03-mclose-mallone
+story seek 19.80
+wait 0.3
+story seek 19.80
+wait 0.9
+shot 02-confront-confront-04-medium-garbo
+story seek 26.00
+wait 0.3
+story seek 26.00
+wait 0.9
+shot 02-confront-confront-05-full-garbo-mallone
+story seek 31.00
+wait 0.3
+story seek 31.00
+wait 0.9
+shot 02-confront-confront-06-close-ladjo
+story seek 35.40
+wait 0.3
+story seek 35.40
+wait 0.9
+shot 02-confront-confront-07-mclose-mallone
+story seek 40.00
+wait 0.3
+story seek 40.00
+wait 0.9
+shot 02-confront-confront-08-medium-ladjo-mallone
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 2 60
+# stage fight (fight 3)
+box auto on
+box edge 4
+until box_lock == true 10
+wait 1.5
+shot 03-fight-squared-up
+until box_landed >= 3 30
+shot 03-fight-fight
+until box_kos >= 1 60
+wait 0.6
+shot 03-fight-down
+until story_n >= 3 120
+box auto off
+box edge 1
+expect dead == false
+until story_n >= 3 60
+# stage after (cut 4)
+until story_mode == cut 10
+story seek 3.60
+wait 0.3
+story seek 3.60
+wait 0.9
+shot 04-after-after-01-medium-ladjo
+story seek 9.60
+wait 0.3
+story seek 9.60
+wait 0.9
+shot 04-after-after-02-close-ladjo
+story seek 15.00
+wait 0.3
+story seek 15.00
+wait 0.9
+shot 04-after-after-03-mclose-ladjo
+story seek 22.40
+wait 0.3
+story seek 22.40
+wait 0.9
+shot 04-after-after-04-xwide-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 4 60
+# stage away (narrate 5)
+wait 1.0
+shot 05-away-narration
+# the scene is done and has left its mark
+until story_done ~ 11-the-viaduct 20
+wait 1.0
+shot 06-end
+expect story_flags ~ viaduct.won
+expect story_flags ~ mallone.beaten
+expect story_known ~ jal-avree
+expect story_errors == 0

@@ -1,0 +1,142 @@
+# Beat 9, "The exchange" (docs/STORY.md section 4): Ladjo walks down to the staithe and into
+# Mallone's warehouse with nothing in his hands, through Mallone's men, and hands himself over.
+# Mallone in person, for the first time: heavy-set, soft-spoken ("Skin and Bone" is for what he
+# leaves of you). Sophi is let go. When the two lads grab Ladjo one of them drops the store
+# room's key; she sees it, picks it up, and hugging Ladjo goodbye for them all to see gets it
+# into his coat (decided 2026-11-23). The door shuts. Words: kek (used).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Staged with what exists: the walk is two `go` stages (no fail state for turning back yet,
+# harness/TASKS.md S19); the key is `item key 1` (not yet `stealth give key`, S20).
+
+scene 09-the-exchange
+title "The exchange"
+act 2
+beat 9
+draft
+needs 08-the-ordeal
+time 23.0
+start gate
+
+place allot   "Pigeon Bank Allotments"
+place staithe "The Staithe"
+place docks   "Mallone's Warehouse"
+
+mark gate     allot   front   0    3
+mark quay     staithe front   0    1
+# inside the warehouse (docks.rs frame: x east, z south, metres from the middle of the floor;
+# bay B is the opening at x -6..-1 on the south wall, z 13; racking north of z 3.6)
+mark baymouth docks centre  -3.5  16
+mark inbay    docks centre  -3.5  10.5
+mark stop     docks centre  -3.2   8.4
+mark mallone  docks centre   3.4   7.6
+mark sophi    docks centre   7.0   9.6
+mark garbo    docks centre   7.9  10.4
+mark lad1     docks centre  -6.8   6.2
+mark lad2     docks centre  -0.6  11.6
+mark grab1    docks centre  -4.1   8.0
+mark grab2    docks centre  -2.3   8.0
+mark pass     docks centre  -2.6   9.5
+mark out      docks centre  -3.5  22
+mark camwide  docks centre -15.5   8.5
+mark camlow   docks centre   9.0   5.5
+# the store room, where he is put (docks::CAPTIVE)
+mark captive  docks centre  18.5 -10.5
+
+cast mallone at mallone face stop gesture pockets face neutral
+cast garbo at garbo face stop gesture reach face wary
+cast sophi at sophi face stop gesture fold face angry
+cast lad-one at lad1 face stop gesture fold face amused
+cast lad-two at lad2 face baymouth gesture pockets face wary
+
+# ------------------------------------------------------------------ stages
+
+stage walk narrate walk
+
+stage staithe go quay 10
+  text "The staithe. Mallone's warehouse. On your own"
+
+stage inside go inbay 2.5
+  text "Walk in through the open bay. Nothing in your hands"
+
+stage exchange cut exchange
+
+done item key 1; flag exchange.key; standing mallone -1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue walk
+  say n1 narrator "They called him Skin and Bone. He was neither. He was a big soft-handed man who'd never missed his dinner in his life. The name was for what he left of you." note "dry"
+  say n2 narrator "Ladjo walked down to the staithe with his hands out of his pockets, so they could see there was nothing in them." note "plain"
+
+dialogue exchange
+  say x1 garbo "Hands, Ladjo. Sorry, like." note "almost apologetic; they were at school together"
+  say x2 mallone "Ladjo. On your own, and on time. I said he would, Steven, didn't I?" note "first time we see him: soft voice, big man, pleased with himself" face amused gesture explain
+  say x3 garbo "You did, Mr Mallone."
+  say x4 mallone "You could've been working for me, you know. Nice car. Nice house. Instead of all that." gesture explain
+  say x5 mallone "Even now. Say the word." note "he means it, which is the worst of him"
+  say x6 ladjo "{kek}." note "one word, flat" face angry then learn kek
+  say x7 mallone "What's that, then?"
+  say x8 garbo "It's no, Mr Mallone." note "he grew up on the Garth; he knows"
+  say x9 ladjo "Let her go."
+  say x10 mallone "Course. I'm not an animal." gesture shrug
+  say x11 sophi "Get your hand off me. I can walk." note "to Garbo, shaking him off" face angry
+  say x12 lad-one "Got him. Come here, you." note "grabbing an arm; enjoying it" gesture reach
+  say x13 sophi "{dadus} says {kushti-bak}." note "out loud, for all of them; she hugs him hard. It is the old man's joke: you say it to a man who's going" face grief gesture reach
+  say x14 sophi "That lad's dropped his keys. They're in your coat." note "a whisper into his collar; only Ladjo hears it"
+  say x15 garbo "Out you go, pet. Go on." note "not unkind" gesture point
+  say x16 mallone "Put him in the back, Steven. And lock it this time." note "mild; the lad who lost the key does not breathe"
+  say n3 narrator "He told me after he counted the bolts going across. Three. I've heard a lot of doors shut on our people. That one I wasn't there for, and I still hear it." note "slow"
+
+# ------------------------------------------------------------------ the exchange: wide, slow; she passes him
+
+cut exchange
+  0    do teleport inbay
+  0    face ladjo mallone
+  0    shot 7 wide on ladjo+mallone from camwide lens 28 height 2.4
+  0.4  move ladjo to stop walk
+  0.6  gesture garbo point
+  0.8  line x1
+  4    gesture ladjo search
+  7    shot 7 medium on mallone angle 15 lens 45 height 1.6
+  7.2  line x2
+  14   shot 3 mclose on garbo angle -10 lens 60
+  14.1 line x3
+  17   shot 10 mclose on mallone angle 5 lens 60 push 0.3
+  17.1 line x4
+  23.8 line x5
+  27   shot 4 close on ladjo angle 30 lens 85
+  27.2 line x6
+  31   shot 3 close on mallone angle -15 lens 85
+  31.1 line x7
+  34   shot 3.5 mclose on garbo angle 10 lens 60
+  34.1 line x8
+  37.5 shot 3.5 close on ladjo angle 30 lens 85
+  37.6 line x9
+  41   shot 4 medium on mallone angle 0 lens 45
+  41.1 line x10
+  45   shot 6 full on sophi+garbo angle 20 lens 40
+  45.2 gesture sophi none
+  45.3 line x11
+  47.5 move sophi to pass walk
+  51   shot 6 medium on ladjo angle 90 lens 40 height 1.5
+  51.1 move lad-one to grab1 walk
+  51.1 move lad-two to grab2 walk
+  53.6 line x12
+  54.4 sound clank
+  57   shot 9 mclose on ladjo+sophi angle 0 lens 50
+  57.1 face sophi ladjo
+  57.2 gesture sophi reach
+  57.4 line x13
+  60.6 line x14
+  66   shot 6 wide on sophi from camlow lens 35 height 1.6
+  66.1 move sophi to out walk
+  66.2 face sophi grief
+  66.4 line x15
+  72   shot 6 close on mallone angle 10 lens 85
+  72.1 line x16
+  78   shot 10 xwide on ladjo from camwide lens 24 height 5
+  78.4 line n3
+  86.6 sound door
+  86.8 fade out 1.2
+  88   end
