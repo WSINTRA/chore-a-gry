@@ -4,7 +4,7 @@ use super::data::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Names of every place the town knows: the road network's places (`core/map/network.txt`).
-pub fn known_places() -> Vec<String> {
+pub(crate) fn known_places() -> Vec<String> {
     let mut v: Vec<String> = network_places();
     v.sort();
     v.dedup();
@@ -12,7 +12,7 @@ pub fn known_places() -> Vec<String> {
 }
 
 /// The `place <kind> "<name>" x,z` lines of the road network file.
-pub fn network_places() -> Vec<String> {
+pub(crate) fn network_places() -> Vec<String> {
     let mut v = vec![];
     for l in include_str!("../../map/network.txt").lines() {
         if let Some(rest) = l.trim_start().strip_prefix("place ") {
@@ -27,7 +27,7 @@ pub fn network_places() -> Vec<String> {
 }
 
 /// Does a name find a place the way `place <name>` looks it up (any part of the name, any case)?
-pub fn place_known(name: &str, known: &[String]) -> bool {
+pub(crate) fn place_known(name: &str, known: &[String]) -> bool {
     let want = name.to_lowercase();
     known.iter().any(|k| k.to_lowercase().contains(&want))
 }
@@ -179,7 +179,7 @@ impl C<'_> {
 const ENGLISH_TOO: [&str; 4] = ["kin", "trash", "tem", "jin"];
 
 /// Flags any scene can set: `flag` effects and the `<dialogue>.<option>` flag of every choice.
-pub fn flags_set(story: &Story) -> BTreeSet<String> {
+pub(crate) fn flags_set(story: &Story) -> BTreeSet<String> {
     let mut v = BTreeSet::new();
     let mut add = |fx: &[Effect]| {
         for e in fx {
@@ -230,7 +230,7 @@ pub fn flags_set(story: &Story) -> BTreeSet<String> {
 
 /// Which stages can be reached from the first: each leads to the next unless it is an
 /// unconditional `goto` or `end`; `goto` effects anywhere in the stage lead where they say.
-pub fn reachable(sc: &Scene) -> Vec<bool> {
+pub(crate) fn reachable(sc: &Scene) -> Vec<bool> {
     let n = sc.stages.len();
     let mut seen = vec![false; n];
     let mut todo = if n > 0 { vec![0usize] } else { vec![] };

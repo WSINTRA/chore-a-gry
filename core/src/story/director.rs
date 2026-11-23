@@ -15,9 +15,9 @@ use std::f32::consts::PI;
 use std::fmt::Write as _;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
-pub const HEARD: u8 = 1;
-pub const MET: u8 = 2;
-pub const KNOWN: u8 = 3;
+pub(crate) const HEARD: u8 = 1;
+pub(crate) const MET: u8 = 2;
+pub(crate) const KNOWN: u8 = 3;
 
 /// What persists in a save.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -252,7 +252,7 @@ fn ease(k: f32) -> f32 {
 }
 
 /// Vertical field of view of a lens on a 35 mm frame (24 mm tall).
-pub fn lens_fov(mm: f32) -> f32 {
+pub(crate) fn lens_fov(mm: f32) -> f32 {
     2.0 * (12.0 / mm.clamp(8.0, 400.0)).atan()
 }
 
@@ -508,7 +508,7 @@ impl Director {
     }
 
     /// The next scene whose needs are met and that is not done yet.
-    pub fn next_scene(&self) -> Option<&'static Scene> {
+    pub(crate) fn next_scene(&self) -> Option<&'static Scene> {
         story().scenes.iter().find(|s| {
             !self.st.done.contains(&s.id)
                 && s.needs.iter().all(|(n, _)| match n {
@@ -744,7 +744,7 @@ impl Director {
     // ------------------------------------------------------------------ text
 
     /// HUD text: a Romanes word in braces shows as itself once it is known, in English before.
-    pub fn render_hud(&self, text: &str) -> String {
+    pub(crate) fn render_hud(&self, text: &str) -> String {
         let mut o = String::new();
         for seg in segments(text) {
             match seg {
@@ -1801,7 +1801,7 @@ impl Director {
     }
 
     /// The camera of a shot, `k` of the way through its move.
-    pub fn shot_camera(&self, sim: &Sim, s: &Shot, k: f32) -> Option<([f32; 3], [f32; 3], f32)> {
+    pub(crate) fn shot_camera(&self, sim: &Sim, s: &Shot, k: f32) -> Option<([f32; 3], [f32; 3], f32)> {
         let subs: Vec<(f32, f32, f32, f32)> = s.on.iter().filter_map(|o| self.subject(sim, o)).collect();
         if subs.is_empty() {
             return None;
@@ -2150,7 +2150,7 @@ impl Director {
 }
 
 /// Sounds a timeline may play (the page's synthesised ones).
-pub const SOUNDS: [&str; 12] = ["door", "latch", "creak", "clank", "thud", "click", "pickup", "discover", "evade", "heat", "crash", "fail"];
+pub(crate) const SOUNDS: [&str; 12] = ["door", "latch", "creak", "clank", "thud", "click", "pickup", "discover", "evade", "heat", "crash", "fail"];
 
 fn fade_at(f: &(f32, f32, f32, f32), t: f32) -> f32 {
     let (from, to, t0, secs) = *f;

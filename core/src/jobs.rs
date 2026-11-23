@@ -21,21 +21,21 @@ use crate::math::hash;
 /// Where you stand to look for work at the wagon.
 pub const CAMP_BOARD: (f32, f32) = (-57.5, -51.5);
 /// Where a vehicle pulls up beside the green.
-pub const CAMP_KERB: (f32, f32) = (-75.0, -44.0);
+pub(crate) const CAMP_KERB: (f32, f32) = (-75.0, -44.0);
 /// Kerb slots beside the green for the vehicles you own: hot hatch, van, 4x4.
 const CAMP_SLOTS: [(f32, f32); 3] = [(-75.0, -22.0), (-75.0, -34.0), (-75.0, -52.0)];
 
-pub const TIERS: [(&str, i32); 5] = [("New face", 0), ("Known face", 15), ("Grafter", 45), ("Trusted hand", 100), ("Good name", 200)];
+pub(crate) const TIERS: [(&str, i32); 5] = [("New face", 0), ("Known face", 15), ("Grafter", 45), ("Trusted hand", 100), ("Good name", 200)];
 
-pub fn tier_of(rep: i32) -> usize {
+pub(crate) fn tier_of(rep: i32) -> usize {
     TIERS.iter().rposition(|t| rep >= t.1).unwrap_or(0)
 }
 
-pub const OWN_HATCH: u8 = 1;
-pub const OWN_VAN: u8 = 2;
-pub const OWN_JEEP: u8 = 4;
-pub const UP_SPRINGS: u8 = 1;
-pub const UP_TUNE: u8 = 2;
+pub(crate) const OWN_HATCH: u8 = 1;
+pub(crate) const OWN_VAN: u8 = 2;
+pub(crate) const OWN_JEEP: u8 = 4;
+pub(crate) const UP_SPRINGS: u8 = 1;
+pub(crate) const UP_TUNE: u8 = 2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum JobKind {
@@ -74,7 +74,7 @@ pub enum JobKind {
 pub const KINDS: [JobKind; 12] = [JobKind::Chippy, JobKind::Scrap, JobKind::Lift, JobKind::Hay, JobKind::Tarmac, JobKind::Boot, JobKind::Moor, JobKind::Fetch, JobKind::Gry, JobKind::Stall, JobKind::Match, JobKind::Fair];
 
 /// Where the cob is brought home to: the kerb beside the wagon.
-pub const GRY_HOME: (f32, f32) = (-75.0, -46.0);
+pub(crate) const GRY_HOME: (f32, f32) = (-75.0, -46.0);
 
 impl JobKind {
     pub fn key(self) -> &'static str {
@@ -114,7 +114,7 @@ impl JobKind {
             JobKind::Story => "Story",
         }
     }
-    pub fn min_tier(self) -> usize {
+    pub(crate) fn min_tier(self) -> usize {
         match self {
             JobKind::Chippy | JobKind::Scrap | JobKind::Lift | JobKind::Hay | JobKind::Gry | JobKind::Stall | JobKind::Match => 0,
             JobKind::Tarmac | JobKind::Boot | JobKind::Fair => 1,
@@ -361,7 +361,7 @@ impl Job {
         i
     }
     /// What the job should pay if it goes well (shown on the board).
-    pub fn estimate(&self) -> i64 {
+    pub(crate) fn estimate(&self) -> i64 {
         match self.kind {
             JobKind::Chippy => self.stages[0].targets.len() as i64 * (self.pay + self.pay / 2),
             JobKind::Stall => self.stages.iter().map(|s| s.targets.iter().filter(|t| t.act == Act::Drop).count()).sum::<usize>() as i64 * (self.pay + self.pay / 2),
@@ -549,7 +549,7 @@ pub fn boards() -> &'static Vec<Board> {
 }
 
 /// The boards standing in a tile (`board_spawn` puts them up when it is made).
-pub fn boards_in(ci: i32, cj: i32) -> impl Iterator<Item = (usize, &'static Board)> {
+pub(crate) fn boards_in(ci: i32, cj: i32) -> impl Iterator<Item = (usize, &'static Board)> {
     boards().iter().enumerate().filter(move |(_, b)| cell_of(b.x, b.z) == (ci, cj))
 }
 
@@ -763,7 +763,7 @@ fn walk_from(n: &Net, start: u32, seed: u32, lane: &dyn Fn(u32) -> bool, lanes: 
 
 /// Builds a job of the given kind starting from `origin`. Pure: depends only on the map, the seed
 /// and the tier, so offers are the same every time. None if the map has nowhere suitable in reach.
-pub fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> Option<Job> {
+pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usize) -> Option<Job> {
     let o = cell_of(origin.0, origin.1);
     let n = net();
     let mut j = Job::new(kind, seed, origin);
@@ -1144,7 +1144,7 @@ impl Sim {
         self.fx.push(Fx::Toast(s.into()));
     }
 
-    pub fn tier(&self) -> usize {
+    pub(crate) fn tier(&self) -> usize {
         tier_of(self.jobs.rep)
     }
 

@@ -566,7 +566,7 @@ pub fn words_in(s: &str) -> Vec<String> {
 
 /// Splits a line into words; "double quotes" hold a word with spaces; `#` outside quotes starts
 /// a comment; `;` is a word of its own (it separates effects).
-pub fn tokens(line: &str) -> Result<Vec<String>, String> {
+pub(crate) fn tokens(line: &str) -> Result<Vec<String>, String> {
     let mut out = vec![];
     let mut cur = String::new();
     let mut quoted = false;
@@ -648,7 +648,7 @@ fn num<T: std::str::FromStr>(s: Option<&String>) -> Option<T> {
     s.and_then(|s| s.trim_start_matches('+').parse().ok())
 }
 
-pub fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> {
+pub(crate) fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> {
     let mut p = P { file, issues };
     let mut v = vec![];
     for (n, _, t) in lines(text, &mut p) {
@@ -688,7 +688,7 @@ pub fn parse_cast(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cast> 
     v
 }
 
-pub fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word> {
+pub(crate) fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word> {
     let mut p = P { file, issues };
     let mut v = vec![];
     for (n, _, t) in lines(text, &mut p) {
@@ -706,7 +706,7 @@ pub fn parse_words(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Word>
     v
 }
 
-pub fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
+pub(crate) fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
     let mut p = P { file, issues };
     let mut r = Rules::default();
     for (n, _, t) in lines(text, &mut p) {
@@ -720,7 +720,7 @@ pub fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Rules {
     r
 }
 
-pub fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
+pub(crate) fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
     let mut p = P { file, issues };
     let mut v = vec![];
     for (n, _, t) in lines(text, &mut p) {
@@ -767,7 +767,7 @@ fn parse_cond(t: &[String], p: &mut P, n: usize) -> Option<Cond> {
 }
 
 /// Effects separated by `;`.
-pub fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
+pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
     let mut v = vec![];
     for g in t.split(|w| w == ";") {
         if g.is_empty() {
@@ -982,7 +982,7 @@ enum Block {
     Cut,
 }
 
-pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
+pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
     let mut p = P { file, issues };
     let mut s = Scene { file: file.to_string(), hour: None, ..Default::default() };
     let mut block = Block::None;
@@ -1172,13 +1172,13 @@ pub fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Scene {
 
 /// The story files as compiled into the game (a build picks up any edit to them).
 pub mod embedded {
-    pub const CAST: &str = include_str!("../../../story/cast.txt");
-    pub const WORDS: &str = include_str!("../../../story/words.txt");
-    pub const RULES: &str = include_str!("../../../story/rules.txt");
+    pub(crate) const CAST: &str = include_str!("../../../story/cast.txt");
+    pub(crate) const WORDS: &str = include_str!("../../../story/words.txt");
+    pub(crate) const RULES: &str = include_str!("../../../story/rules.txt");
     pub const MUSIC: &str = include_str!("../../../story/music.txt");
     /// Every scene file, in the order they are played. A new scene file is added here (the
     /// checker fails if a file in `story/scenes/` is missing from this list).
-    pub const SCENES: &[(&str, &str)] = &[
+    pub(crate) const SCENES: &[(&str, &str)] = &[
         ("story/scenes/01-out.txt", include_str!("../../../story/scenes/01-out.txt")),
         ("story/scenes/02-the-green.txt", include_str!("../../../story/scenes/02-the-green.txt")),
         ("story/scenes/03-graft.txt", include_str!("../../../story/scenes/03-graft.txt")),
@@ -1190,7 +1190,7 @@ pub mod embedded {
 }
 
 /// Reads a whole story from file texts. `scenes` are (path, text) in playing order.
-pub fn parse_story(cast: &str, words: &str, rules: &str, music: &str, scenes: &[(&str, &str)]) -> Story {
+pub(crate) fn parse_story(cast: &str, words: &str, rules: &str, music: &str, scenes: &[(&str, &str)]) -> Story {
     let mut issues = vec![];
     let cast = parse_cast("story/cast.txt", cast, &mut issues);
     let words = parse_words("story/words.txt", words, &mut issues);
