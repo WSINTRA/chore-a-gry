@@ -278,6 +278,27 @@ on frame rate.
 
 ---
 
+## Notes on the run of epics 1 to 5 (2026-11-23)
+
+- **Order.** 1.4 needed 20-run loops of two scenarios on two clients (some hours on the Studio),
+  so 2.1 to 3.3 went on meanwhile and 1.4's commit landed after 3.3. Nothing in epics 2 and 3
+  touches what 1.4 measured.
+- **The Studio went off the network at about 11:05** (ssh refused on 2323 and 22, ping still
+  answered) and was still off at 12:40, when this run stopped. From then on the core tests ran
+  on this machine (`cargo test -p chore_core --release`, the command `remote.sh test` runs, 141
+  pass) and the Fyrox client was checked here (`cargo check -p heatwave`). **Not yet done, for
+  when the Studio is back:**
+  - the WebGPU build of 4.1 to 5.5b (the last WebGPU build that passed is 3.3's; epic 5 only
+    lowers items no client names, and 4.x touches the page and `js.rs`);
+  - the quick sets of 4.1 (keyed HUD) and 4.2 (key table), which change `main.js`;
+  - 1.4's confirming 20-run loops (`smoke` and `job-tarmac`, both clients) at 1.4's tree: the
+    loop was running in slot `maint-after2` when the Studio went off;
+  - the full sets at the end of epics 1 to 5 (none ran: epics 1 to 3 were waiting on 1.4's
+    loops). One run of the full set at the epic 5 checkpoint covers them, and a run of every
+    scenario on WebGPU for 2.3 (`expect`/`until` now fail on a missing field).
+  Scripts: `harness/remote.sh` as usual; the loops used `flake.sh <slot> <tag> 20` and the tally
+  `tally.sh <tag>` in `~/eggbox/cag-work/` on the Studio.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
