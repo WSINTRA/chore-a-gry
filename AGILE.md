@@ -239,7 +239,9 @@ on frame rate.
 - [ ] **8.2** Golden hashes per built tile for `town/graph` and `town/places`, over a fixed set of
   cells.
 - [ ] **8.3** State-machine tests for `story::director`: stage advance, skip, fail and retry.
-- [ ] **8.4** `ragdoll` settling tests, and `roads::layout` tests.
+- [ ] **8.4a** `roads::layout` tests.
+- [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
+  another branch; these tests would pin the old one. Do after that branch is merged.
   - Done when the share of untested code is under 20%.
 
 ## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
@@ -253,6 +255,10 @@ on frame rate.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
+
+**On hold: do not start without checking in with the author.** The skeleton rework on another
+branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.rs` and
+`boxing.rs`, which 10.2 and 10.4 restructure.
 
 - [ ] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
