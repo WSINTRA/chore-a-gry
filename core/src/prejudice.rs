@@ -542,6 +542,55 @@ impl Sim {
     }
 }
 
+/// Prejudice in the app shell (`feature::Feature`): the `prej` commands, its snapshot fields,
+/// the search and the Gazette in the fight panel (`hw.fight`), and what the story tells it.
+pub(crate) struct Prej;
+
+/// The snapshot fields of `Sim::prej_snapshot` (harness/docs/prejudice.md).
+const SNAPSHOT_KEYS: &[&str] = &["search", "searches", "search_found", "heat_points", "heat_bias", "shop", "shop_mode", "shop_standing", "shop_served", "shop_refused", "mayhem", "gazette", "has_gun"];
+
+impl crate::feature::Feature for Prej {
+    fn name(&self) -> &'static str {
+        "prejudice"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["prej"]
+    }
+
+    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+        cx.sim.prej_command(args);
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+        sim.prej_snapshot()
+    }
+
+    fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
+        let s = &*cx.sim;
+        page.panel("fight").fields(&s.prej_json()).str("gazette", HEADLINES[s.prej.headline()]);
+    }
+
+    /// What the story says has happened, for the Gazette and the shopkeepers; a scene that has
+    /// the player is left alone by the constable; the hours a search has cost him.
+    fn after_story(&mut self, cx: &mut crate::feature::Cx) {
+        let (st, p) = (&cx.story.st, &mut cx.sim.prej);
+        p.released = st.done.contains("01-out");
+        p.fought = st.flags.contains("crossing.fought");
+        p.fair_won = st.flags.contains("fair.won");
+        p.estate = st.standing.get("estate").copied().unwrap_or(0);
+        p.hold = cx.story.active();
+        if p.clock > 0.0 {
+            *cx.hour = (*cx.hour + p.clock).rem_euclid(24.0);
+            p.clock = 0.0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

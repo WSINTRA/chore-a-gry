@@ -10,8 +10,9 @@ use crate::story::Director;
 /// What a feature may reach while it runs.
 pub(crate) struct Cx<'a> {
     pub sim: &'a mut Sim,
+    pub story: &'a mut Director,
     /// Hour of the day, 0-24 (`App::hour`).
-    pub hour: f32,
+    pub hour: &'a mut f32,
 }
 
 pub(crate) trait Feature {
@@ -43,7 +44,10 @@ pub(crate) trait Feature {
     /// Once, when the game is made: what the page needs from the start.
     fn start(&mut self, _cx: &mut Cx) {}
 
-    /// Every frame, after the simulation and the story have run.
+    /// Every frame, once the simulation and the story have run and before the scene is posed.
+    fn after_story(&mut self, _cx: &mut Cx) {}
+
+    /// Every frame, last: what it tells the page.
     fn frame(&mut self, _cx: &mut Cx) {}
 }
 
@@ -73,5 +77,5 @@ pub(crate) type Features = Vec<Box<dyn Feature>>;
 
 /// Every feature, in the order the shell asks them.
 pub(crate) fn all() -> Features {
-    vec![Box::new(crate::radio::Radio), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone)]
+    vec![Box::new(crate::radio::Radio), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone), Box::new(crate::prejudice::Prej)]
 }

@@ -331,6 +331,11 @@ on frame rate.
     panel. Left in the shell: the map's blip for his motors, which shares one pass over the cars
     with the police and the parked cars (a blips hook for features would change the blips'
     order on the page; not worth it now).
+  - [x] **9.4** Prejudice (`prejudice::Prej`): `prej`, its fields, the search and the Gazette's
+    headline in the fight panel, and what the story tells it each frame (released, fought, the
+    fair won, the estate's standing, a scene on) and the hours a search costs. For that the trait
+    gained `after_story`, which runs where that code ran, after the story and before the scene
+    is posed; `Cx` now carries the story and the hour (`&mut`).
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -434,3 +439,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.1 Feature trait, radio as the pilot (registration 8.1; code only 6.9) | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.2 fists onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.3 gang onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.4 prejudice onto the registry (code only 6.6) | 5.1 | 19/32 | 782 | 68% | 0 |

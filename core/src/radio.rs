@@ -22,7 +22,7 @@ impl Feature for Radio {
         let motor = s.player_car().map(|i| &s.cars[i]).filter(|c| !c.is_trap());
         // on in anything with an engine; on foot (or on the trap) it is only what comes out of a
         // pub's open door, from late morning to closing time
-        let near = if motor.is_none() && cx.hour >= 11.0 && cx.hour < 23.3 {
+        let near = if motor.is_none() && *cx.hour >= 11.0 && *cx.hour < 23.3 {
             let n = crate::roads::net();
             n.layout.places.iter().enumerate().filter(|(_, pl)| pl.kind == "pub").map(|(k, _)| n.place_front(k).0).map(|d| (1.0 - (d[0] - p.x).hypot(d[1] - p.z) / 24.0).max(0.0)).fold(0.0, f32::max)
         } else {
