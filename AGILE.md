@@ -161,8 +161,11 @@ on frame rate.
 
 ## Epic 4: Keyed HUD and one key table (report task 4)
 
-- [ ] **4.1 The HUD becomes a JSON object with named fields.**
+- [x] **4.1 The HUD becomes a JSON object with named fields.**
   - `main.js` reads the HUD by name. No `f[N]` index reads remain.
+  - (`App::hud_json`; the map's blips are `[kind, x, z]` arrays. Test
+    `the_page_reads_the_hud_by_names_it_has` checks every `h.<name>` main.js reads is written, on
+    foot and in a car. `contracts.py` reports a keyed HUD.)
 - [ ] **4.2 One key table.**
   - `js::KEYS` (name to bit) is exported to the page. The `main.js` key map and `hwTest.bits`
     are built from it.
@@ -266,3 +269,4 @@ on frame rate.
 | 2026-11-23 | (this) | 3.2 grid.rs, sun.rs | 4.5 | 28/30 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 3.3 callers moved, shims gone | 4.7 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 1.4 flake burn-down (landed after 3.3, see Notes) | 4.8 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 4.1 keyed HUD | 4.7 | 19/32 | 782 | 70% | 0 |

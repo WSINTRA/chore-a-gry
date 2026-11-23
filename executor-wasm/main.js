@@ -583,44 +583,45 @@ window.hw = {
   fixedStep: () => TEST,
   clock: (t) => { gameClock = t },
   ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
+  // the HUD by name (`App::hud`, core/src/app.rs)
   hud: (s) => {
-    const f = s.split('|')
-    const level = +f[0], cool = f[1] === '1'
+    const h = JSON.parse(s)
+    const level = h.level, cool = h.cool
     if (last.level !== level) { last.level = level; [...el.heat.children].forEach((n, i) => n.classList.toggle('on', i < level)) }
     if (last.cool !== cool) { last.cool = cool; el.heat.classList.toggle('cool', cool) }
-    const cash = +f[2]
+    const cash = h.cash
     cashShown += (cash - cashShown) * 0.25
     if (Math.abs(cash - cashShown) < 1) cashShown = cash
     setText(el.cash, 'cash', '£' + Math.round(cashShown).toLocaleString())
-    const wtxt = f[3] + ' ' + (f[4] === '-1' ? '∞' : f[4])
-    if (last.w !== wtxt) { last.w = wtxt; el.weapon.innerHTML = f[3] + ' <b>' + (f[4] === '-1' ? '∞' : f[4]) + '</b>' }
-    el.hp.style.width = Math.max(0, +f[5]) + '%'
-    el.ar.style.width = Math.max(0, +f[6]) + '%'
+    const ammo = h.ammo === -1 ? '∞' : h.ammo
+    const wtxt = h.weapon + ' ' + ammo
+    if (last.w !== wtxt) { last.w = wtxt; el.weapon.innerHTML = h.weapon + ' <b>' + ammo + '</b>' }
+    el.hp.style.width = Math.max(0, h.hp) + '%'
+    el.ar.style.width = Math.max(0, h.armor) + '%'
     // the moves: breath for sprinting, shown only while it is not full; red while he is blown
-    if (el.st && f[17] !== undefined) {
-      const st = +f[17], blown = f[18] === '1'
+    if (el.st) {
+      const st = h.stamina, blown = h.blown
       el.st.style.opacity = st < 0.995 ? 1 : 0
       el.st.firstElementChild.style.width = Math.round(st * 100) + '%'
       if (last.blown !== blown) { last.blown = blown; el.st.classList.toggle('blown', blown) }
     }
-    const inCar = f[7] === '1'
+    const inCar = h.in_car
     if (last.inCar !== inCar) { last.inCar = inCar; el.br.style.display = inCar ? 'block' : 'none' }
     if (inCar) {
-      const sp = f[8]
+      const sp = String(h.kmh)
       if (last.sp !== sp) { last.sp = sp; el.spd.firstChild.nodeValue = sp }
-      el.carhp.style.width = f[9] + '%'
+      el.carhp.style.width = h.car_hp + '%'
     }
-    if (last.prompt !== f[10]) {
-      last.prompt = f[10]
-      el.prompt.style.display = f[10] ? 'block' : 'none'
-      el.prompt.innerHTML = '<kbd>F</kbd>' + f[10]
+    if (last.prompt !== h.prompt) {
+      last.prompt = h.prompt
+      el.prompt.style.display = h.prompt ? 'block' : 'none'
+      el.prompt.innerHTML = '<kbd>F</kbd>' + h.prompt
     }
-    setText(el.district, 'district', f[11])
-    if (el.street) setText(el.street, 'street', f[16] || '')
-    px = +f[12]
-    const blips = f[15] ? f[15].split(';').filter(Boolean).map((b) => { const q = b.split(','); return [q[0], +q[1], +q[2]] }) : []
-    drawMap(px, +f[13], +f[14], blips)
-    window.__hwState = f
+    setText(el.district, 'district', h.district)
+    if (el.street) setText(el.street, 'street', h.street)
+    px = h.x
+    drawMap(px, h.z, h.heading, h.blips)
+    window.__hwState = h
   },
   places: (s) => { try { places = JSON.parse(s); prepNet() } catch (e) { console.error('places json', e) } },
   job: (s) => { try { drawJobs(JSON.parse(s)) } catch (e) { console.error('job json', e, s) } },

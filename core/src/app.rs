@@ -158,6 +158,24 @@ pub fn sign_stand(x: f32, z: f32, what: &str) -> Option<(f32, f32, f32)> {
     Some((s[0], s[1], (p[0] - s[0]).atan2(p[1] - s[1])))
 }
 
+/// A string as a JSON string literal.
+fn json_str(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(o, "\\u{:04x}", c as u32);
+            }
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
 struct Pos {
     x: f32,
     z: f32,
@@ -675,66 +693,10 @@ impl App {
         o
     }
 
+    /// What the page is told every 20th of a second: the HUD, the job panel, the fight panel.
     fn hud(&mut self) {
+        js::hud(&self.hud_json());
         let s = &self.sim;
-        let p = &s.player;
-        let car = s.player_car().map(|i| &s.cars[i]);
-        let w = &WEAPONS[p.weapon];
-        let mut o = String::with_capacity(512);
-        let _ = write!(
-            o,
-            "{}|{}|{}|{}|{}|{:.0}|{:.0}|{}|{:.0}|{:.0}|{}|{}|{:.1}|{:.1}|{:.3}|",
-            s.heat.level,
-            (s.heat.level > 0 && s.heat.unseen > 1.5) as u8,
-            p.cash,
-            // (BOXING HOOK: his fists unless he has drawn a gun)
-            if s.boxing.fists { "Fists" } else { w.name },
-            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
-            p.hp,
-            p.armor,
-            car.is_some() as u8,
-            car.map_or(0.0, |c| c.speed() * 3.6),
-            car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            self.story.swap_hud(s.prompt),
-            s.district,
-            p.x,
-            p.z,
-            p.heading,
-        );
-        for c in &s.cars {
-            if c.gang == 1 && !c.wreck {
-                // GANG HOOK: one of Mallone's motors
-                let _ = write!(o, "g,{:.0},{:.0};", c.x, c.z);
-            } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
-                let _ = write!(o, "c,{:.0},{:.0};", c.x, c.z);
-            } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
-                let _ = write!(o, "v,{:.0},{:.0};", c.x, c.z);
-            }
-        }
-        for h in &s.humans {
-            if h.kind != HKind::Ped && !h.dead && s.heat.level > 0 {
-                let _ = write!(o, "o,{:.0},{:.0};", h.x, h.z);
-            }
-        }
-        if s.heli.active {
-            let _ = write!(o, "h,{:.0},{:.0};", s.heli.x, s.heli.z);
-        }
-        // BOXING HOOK: the fair-fight rings near him
-        for v in crate::fight::venues() {
-            if (v.x - p.x).abs() < 400.0 && (v.z - p.z).abs() < 400.0 {
-                let _ = write!(o, "r,{:.0},{:.0};", v.x, v.z);
-            }
-        }
-        for k in &s.pickups {
-            if k.kind != sim::PickKind::Cash && k.tag == 0 {
-                let _ = write!(o, "p,{:.0},{:.0};", k.x, k.z);
-            }
-        }
-        // the street he is on or beside, for the line under the district
-        let _ = write!(o, "|{}", world::street_at(p.x, p.z).unwrap_or(""));
-        // MOVES: breath for sprinting (shown when it is not full), and whether he is blown
-        let _ = write!(o, "|{:.3}|{}", if p.car.is_some() { 1.0 } else { p.moves.stamina }, p.moves.blown as u8);
-        js::hud(&o);
         // STORY HOOK: the Romanes words the player knows take the place of the English ones
         js::job(&self.story.swap_hud(&s.jobs_json()));
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: the fight panel, Mallone's threat and ground,
@@ -742,7 +704,79 @@ impl App {
         let s = &mut self.sim;
         let f = format!("{{{},{}{},\"gazette\":\"{}\",\"stealth\":{}}}", s.fight_json(), s.gang_json(), s.prej_json(), crate::prejudice::HEADLINES[s.prej.headline()], s.stealth_json());
         js::fight(&f);
+    }
 
+    /// The HUD for the page (`hw.hud` in executor-wasm/main.js) as a JSON object with named
+    /// fields; the test `the_page_reads_the_hud_by_names_it_has` keeps the two in step.
+    pub fn hud_json(&self) -> String {
+        let s = &self.sim;
+        let p = &s.player;
+        let car = s.player_car().map(|i| &s.cars[i]);
+        let w = &WEAPONS[p.weapon];
+        let mut o = String::with_capacity(512);
+        let _ = write!(
+            o,
+            "{{\"level\":{},\"cool\":{},\"cash\":{},\"weapon\":{},\"ammo\":{},\"hp\":{:.0},\"armor\":{:.0},\"in_car\":{},\"kmh\":{:.0},\"car_hp\":{:.0},\"prompt\":{},\"district\":{},\"x\":{:.1},\"z\":{:.1},\"heading\":{:.3},\"blips\":[",
+            s.heat.level,
+            s.heat.level > 0 && s.heat.unseen > 1.5,
+            p.cash,
+            // (BOXING HOOK: his fists unless he has drawn a gun)
+            json_str(if s.boxing.fists { "Fists" } else { w.name }),
+            if s.boxing.fists { -1 } else { p.ammo[p.weapon] },
+            p.hp,
+            p.armor,
+            car.is_some(),
+            car.map_or(0.0, |c| c.speed() * 3.6),
+            car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
+            json_str(&self.story.swap_hud(s.prompt)),
+            json_str(&s.district.to_string()),
+            p.x,
+            p.z,
+            p.heading,
+        );
+        // the map's blips: [kind, x, z]
+        let mut blip = |k: &str, x: f32, z: f32| {
+            let _ = write!(o, "{}[\"{k}\",{x:.0},{z:.0}]", if o.ends_with('[') { "" } else { "," });
+        };
+        for c in &s.cars {
+            if c.gang == 1 && !c.wreck {
+                // GANG HOOK: one of Mallone's motors
+                blip("g", c.x, c.z);
+            } else if c.kind.is_cop() && !c.wreck && c.driver == Driver::Ai {
+                blip("c", c.x, c.z);
+            } else if c.driver == Driver::None && !c.wreck && (c.x - p.x).abs() < 110.0 && (c.z - p.z).abs() < 110.0 {
+                blip("v", c.x, c.z);
+            }
+        }
+        for h in &s.humans {
+            if h.kind != HKind::Ped && !h.dead && s.heat.level > 0 {
+                blip("o", h.x, h.z);
+            }
+        }
+        if s.heli.active {
+            blip("h", s.heli.x, s.heli.z);
+        }
+        // BOXING HOOK: the fair-fight rings near him
+        for v in crate::fight::venues() {
+            if (v.x - p.x).abs() < 400.0 && (v.z - p.z).abs() < 400.0 {
+                blip("r", v.x, v.z);
+            }
+        }
+        for k in &s.pickups {
+            if k.kind != sim::PickKind::Cash && k.tag == 0 {
+                blip("p", k.x, k.z);
+            }
+        }
+        // the street he is on or beside, for the line under the district; MOVES: breath for
+        // sprinting (shown when it is not full), and whether he is blown
+        let _ = write!(
+            o,
+            "],\"street\":{},\"stamina\":{:.3},\"blown\":{}}}",
+            json_str(world::street_at(p.x, p.z).unwrap_or("")),
+            if p.car.is_some() { 1.0 } else { p.moves.stamina },
+            p.moves.blown
+        );
+        o
     }
 
     fn audio(&mut self) {
@@ -1175,6 +1209,36 @@ mod tests {
                 _ => k.to_string(),
             };
             assert!(doc.contains(k0.as_str()), "the snapshot field `{k}` is not documented in harness/README.md");
+        }
+    }
+
+    /// Every HUD field executor-wasm/main.js reads (`h.<name>` in `hw.hud`) is one the game
+    /// writes, in a car and on foot, and no field is read by position.
+    #[test]
+    fn the_page_reads_the_hud_by_names_it_has() {
+        let js = include_str!("../../executor-wasm/main.js");
+        let body = js.split("  hud: (s) => {").nth(1).expect("hw.hud in main.js");
+        let body = &body[..body.find("\n  },").unwrap()];
+        assert!(!body.contains("f["), "main.js reads the HUD by position");
+        // `h.name`, not `Math.max`
+        let read: std::collections::BTreeSet<&str> = body
+            .match_indices("h.")
+            .filter(|(i, _)| *i == 0 || !body[..*i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+            .map(|(i, _)| &body[i + 2..])
+            .map(|t| &t[..t.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(t.len())])
+            .collect();
+        assert!(read.len() > 10, "found only {read:?}");
+        let mut a = App::new(false);
+        for k in 0..2 {
+            let json = a.hud_json();
+            let fields = snapshot_fields(&json);
+            assert!(json.starts_with('{') && json.ends_with('}'), "{json}");
+            for f in &read {
+                assert!(fields.iter().any(|x| x == f), "main.js reads the HUD's `{f}`, which the game does not write: {json}");
+            }
+            if k == 0 {
+                a.command("mount");
+            }
         }
     }
 
