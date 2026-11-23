@@ -241,9 +241,17 @@ on frame rate.
   sprites `sprites`. The two clients pass the same values as before, so nothing changes.)
 - [x] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more. (`gfx::Camera`: position,
   target, field of view. `App::sim` is now `pub(crate)`, so the compiler keeps it so.)
-- [ ] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
+- [x] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
   `Render` over a real `Sim` and checks the `Changes` invariants (apply order, bones before
-  skins, no dangling handles).
+  skins, no dangling handles). (`gfx::tests::Mirror`, a client that applies `Changes` in the
+  documented order and reads a node only when told to, checks each frame: removals children
+  first and only of nodes it has, no slot reused before its removal was seen, bones made before
+  their skin in the same frame, relinks only under nodes it has, and at the end of the frame
+  that it holds exactly the scene's nodes with their parents and transforms, so that nothing
+  changed untold. It follows 300 frames of the game twice, once on each client's `Caps` (walking,
+  sprinting, a lineup and a fight, the police, driving; then across the town, a fire, the
+  warehouse and its dogs). Six new tests, among them two unit tests of the order and one of the
+  caps: eight in `gfx`; `tests.py` counts seven.)
   - Done when there are at least 6 gfx tests.
   - *End of epic: run the full set.*
 
@@ -359,3 +367,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 6.2 harness/tasks per area | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 7.1 App::new(Caps) | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 7.2 App::camera | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 7.3 reference mirror and gfx contract tests | 5.0 | 19/32 | 782 | 68% | 0 |

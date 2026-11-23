@@ -466,4 +466,210 @@ mod tests {
         let p = s.pivot();
         assert!(s.get(p).unwrap().bind.is_none() && s.get(p).unwrap().skin.is_none());
     }
+
+    #[test]
+    fn a_node_made_and_removed_in_one_frame_is_told_of_and_absent() {
+        let mut s = Scene::new();
+        let keep = s.pivot();
+        s.take_changes();
+        let (a, b) = (s.pivot(), s.pivot());
+        s.link(b, a);
+        s.node(b).set_position(V3::new(0.0, 1.0, 0.0));
+        s.remove(a);
+        let ch = s.take_changes();
+        // both are in `created` and in `removed`, and neither exists: a client skips them
+        assert_eq!((ch.created.clone(), ch.removed.clone()), (vec![a, b], vec![b, a]));
+        assert!(s.get(a).is_none() && s.get(b).is_none() && s.get(keep).is_some());
+        let mut m = Mirror::default();
+        m.live.insert(keep, Mirrored::of(s.get(keep).unwrap()));
+        m.check(&s, ch);
+    }
+
+    #[test]
+    fn relinking_moves_a_node_and_its_new_parent_takes_it_when_removed() {
+        let mut s = Scene::new();
+        let (a, b, c) = (s.pivot(), s.pivot(), s.pivot());
+        s.link(c, a);
+        let mut m = Mirror::default();
+        let ch = s.take_changes();
+        m.check(&s, ch);
+        assert_eq!(m.live[&c].parent, Some(a));
+        s.link(c, b);
+        let ch = s.take_changes();
+        assert_eq!(ch.relinked, vec![c]);
+        m.check(&s, ch);
+        assert_eq!(m.live[&c].parent, Some(b));
+        // the old parent goes alone; the new one takes it
+        s.remove(a);
+        let ch = s.take_changes();
+        assert_eq!(ch.removed, vec![a]);
+        m.check(&s, ch);
+        s.remove(b);
+        let ch = s.take_changes();
+        assert_eq!(ch.removed, vec![c, b]);
+        m.check(&s, ch);
+        assert!(m.live.is_empty() && s.is_empty());
+    }
+
+    /// What a client knows of a node: everything it was told, nothing it read since.
+    #[derive(Clone, PartialEq, Debug)]
+    struct Mirrored {
+        parent: Option<H>,
+        pos: V3,
+        rot: UnitQuaternion<f32>,
+        scale: V3,
+        visible: bool,
+        surfs: usize,
+        skin: Option<Vec<H>>,
+    }
+
+    impl Mirrored {
+        fn of(n: &Node) -> Self {
+            // (the parent is told by `relinked`, not read when the node is made)
+            Mirrored { parent: None, pos: n.pos, rot: n.rot, scale: n.scale, visible: n.visible, surfs: n.surfs.len(), skin: n.skin.as_ref().map(|s| s.bones.clone()) }
+        }
+    }
+
+    /// A reference client: applies `Changes` in the documented order (removed, created,
+    /// relinked, dirty), reading a node's state only when it is made or marked dirty, and checks
+    /// on the way that what it is told makes sense and that it ends up holding the scene.
+    #[derive(Default)]
+    struct Mirror {
+        live: std::collections::HashMap<H, Mirrored>,
+    }
+
+    impl Mirror {
+        fn check(&mut self, s: &Scene, ch: Changes) {
+            let made: std::collections::HashSet<H> = ch.created.iter().copied().collect();
+            let gone: std::collections::HashSet<H> = ch.removed.iter().copied().collect();
+            for h in &ch.removed {
+                match self.live.remove(h) {
+                    // children before their parents: nothing the client still has hangs under it
+                    Some(_) => assert!(self.live.values().all(|m| m.parent != Some(*h)), "{h:?} removed before its children"),
+                    None => assert!(made.contains(h), "{h:?} removed, but the client never had it"),
+                }
+            }
+            for (k, h) in ch.created.iter().enumerate() {
+                assert!(!self.live.contains_key(h), "{h:?} made again before its removal was seen: a slot reused too soon");
+                let Some(n) = s.get(*h) else {
+                    assert!(gone.contains(h), "{h:?} made, absent, and not removed");
+                    continue;
+                };
+                if let Some(sk) = &n.skin {
+                    for b in &sk.bones {
+                        // bones before the skin, in the same frame, and alive
+                        assert!(self.live.contains_key(b) && ch.created[..k].contains(b), "the bone {b:?} of {h:?} was not made before it");
+                        assert!(s.get(*b).is_some_and(|n| n.bind.is_some()), "the bone {b:?} of {h:?} has no bind pivot");
+                    }
+                }
+                self.live.insert(*h, Mirrored::of(n));
+            }
+            for h in &ch.relinked {
+                let Some(n) = s.get(*h) else {
+                    assert!(gone.contains(h), "{h:?} relinked, absent, and not removed");
+                    continue;
+                };
+                let p = n.parent.expect("relinked to no parent");
+                assert!(self.live.contains_key(&p), "{h:?} relinked under {p:?}, which the client does not have");
+                self.live.get_mut(h).unwrap_or_else(|| panic!("{h:?} relinked, but the client does not have it")).parent = Some(p);
+            }
+            for h in &ch.dirty {
+                let Some(n) = s.get(*h) else {
+                    assert!(gone.contains(h), "{h:?} dirty, absent, and not removed");
+                    continue;
+                };
+                let m = self.live.get_mut(h).unwrap_or_else(|| panic!("{h:?} dirty, but the client does not have it"));
+                *m = Mirrored { parent: m.parent, ..Mirrored::of(n) };
+            }
+            // no dangling handles either way, and every change was told
+            assert_eq!(self.live.len(), s.len(), "the client holds {} nodes, the scene {}", self.live.len(), s.len());
+            for (h, m) in &self.live {
+                let n = s.get(*h).unwrap_or_else(|| panic!("the client holds {h:?}, which the scene does not"));
+                let now = Mirrored { parent: n.parent, ..Mirrored::of(n) };
+                assert_eq!(m, &now, "{h:?} changed without being told");
+                if let Some(bones) = &m.skin {
+                    assert!(bones.iter().all(|b| self.live.contains_key(b)), "{h:?} outlives one of its bones");
+                }
+            }
+        }
+
+        /// Runs the game for `frames` frames with `keys` held, checking every frame's changes.
+        fn follow(&mut self, a: &mut App, frames: usize, keys: u32) {
+            for _ in 0..frames {
+                a.keys = keys;
+                a.frame(1.0 / 60.0);
+                let ch = a.scene.take_changes();
+                self.check(&a.scene, ch);
+            }
+        }
+    }
+
+    use crate::app::App;
+    use crate::js;
+
+    /// The scene of the real game, followed for 300 frames by the reference client: walking,
+    /// a sprint, getting into a car and driving it, a fight, the police.
+    #[test]
+    fn a_reference_client_keeps_up_with_300_frames_of_the_game() {
+        let mut a = App::new(Caps::FULL);
+        a.fixed_step = true;
+        let mut m = Mirror::default();
+        m.follow(&mut a, 1, 0);
+        assert!(m.live.len() > 500, "the town is in the first frame: {}", m.live.len());
+        m.follow(&mut a, 60, js::K_W);
+        m.follow(&mut a, 40, js::K_W | js::K_SHIFT);
+        a.command("lineup");
+        a.command("box spar brawler 2");
+        m.follow(&mut a, 60, 0);
+        a.command("heat 2");
+        a.command("mount");
+        m.follow(&mut a, 80, js::K_W);
+        a.command("tp -40 -44 0");
+        m.follow(&mut a, 59, js::K_D);
+    }
+
+    /// The same for the other set of capabilities, while the map moves under the client: cells
+    /// dropped and made as he crosses the town, figures and fire coming and going, and then the
+    /// warehouse with its guards and dogs.
+    #[test]
+    fn a_reference_client_keeps_up_when_the_map_moves_under_it() {
+        let mut a = App::new(Caps { sky_dome: true, lod: false, time_of_day: false, sprites: false, lights: false });
+        a.fixed_step = true;
+        let mut m = Mirror::default();
+        m.follow(&mut a, 1, 0);
+        let start = a.sim.world.cells.len();
+        a.command("place market");
+        a.command("spawn van");
+        a.command("ignite");
+        m.follow(&mut a, 90, 0);
+        a.command("tp -72.7 16 0");
+        m.follow(&mut a, 60, js::K_W);
+        a.command("stealth captive");
+        m.follow(&mut a, 90, 0);
+        a.command("stealth dogs");
+        m.follow(&mut a, 59, 0);
+        assert!(start > 0 && a.sim.world.cells.len() > 0);
+    }
+
+    /// A client gets what its capabilities ask for and nothing else: lights after dark, fire
+    /// as sprites, trees by distance, the painted sky.
+    #[test]
+    fn a_client_gets_only_what_it_says_it_draws() {
+        let none = Caps { sky_dome: true, lod: false, time_of_day: false, sprites: false, lights: false };
+        let look = |caps: Caps| {
+            let mut a = App::new(caps);
+            a.fixed_step = true;
+            a.command("time 22");
+            a.command("spawn sedan");
+            a.command("ignite");
+            for _ in 0..240 {
+                a.frame(1.0 / 60.0);
+            }
+            let ranged = a.scene.nodes.iter().filter(|n| n.live && n.range.is_some()).count();
+            (a.scene.lights.len(), a.scene.sprites.len(), ranged)
+        };
+        let (lights, sprites, ranged) = look(Caps::FULL);
+        assert!(lights > 0 && sprites > 0 && ranged > 0, "lights {lights}, sprites {sprites}, ranged nodes {ranged}");
+        assert_eq!(look(none), (0, 0, 0));
+    }
 }
