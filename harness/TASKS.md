@@ -816,10 +816,10 @@ Still wrong, roughly by how much it shows:
     junction corners, loops 60 m apart, rows of four and six, plots laid short first and gardens
     let out after, tight loop bends eased locally. The closes (Garth Park, Ings Park, Nab Rise)
     are still 7 to 9 to the hectare, which is what most of `estate` `estate-from-the-air` shows.
-  - [ ] **The viaduct and the pier** are still placed by `landmarks.txt` cells; they happen to
-    stand on the railway (x = -1320) and off the Front (z = -520) as the network has them, but
-    moving either in `network.txt` does not move them, and the rail is draped on the ground
-    either side of the viaduct.
+  - [ ] **The pier** is still placed by `landmarks.txt` cells; it happens to stand off the
+    Front (z = -520) as the network has it, but moving it in `network.txt` does not move it. The
+    viaduct is done: Skelby Viaduct is a `viaduct` line in `network.txt` carrying Viaduct Road
+    on arches over Skel Beck (the line north of the station is closed; scenario `viaduct`).
   - [x] **Paving in shade reads blue.** Done on WebGPU (`sky.rs`): the day's white balance is
     warmed along the daylight line (`wb`, `wb_g`), the darker parts keep less colour by day
     (`shade_sat`) and the flat fill is grey by day (`fill_grey`); sunlit colour is unchanged.
@@ -958,9 +958,12 @@ To do, in the order of `docs/STORY.md` section 10:
   author and Romani reviewers on the words). Uses the `stall`, `fair`, coursing and `lift` jobs.
 - [ ] **S10 Beat 7 "The approach"** (`07-the-approach.txt`, `story-07-the-approach`): the long
   drive over Skelby Moor and reading patrin. Needs: patrin props and their reading, the hidden
-  camp (`Raven Gill` on the network only).
+  camp. The places are built (scenario `moor-camp`): `The Moor Lane` (gateposts where Raven
+  Gill Lane leaves Raven Howe Road; patrin still to go on the gatepost) and `The Camp, Raven
+  Gill` (pitch, fire spot, fenced grazing).
 - [ ] **S11 Beat 8 "The ordeal"** (`08-the-ordeal.txt`, `story-08-the-ordeal`): the search, the
-  phone box, Mallone as a voice. Needs: a phone box place, a cut scene shot through glass, night
+  phone box, Mallone as a voice. The place is built: `The Phone Box, Kiln Garth` (scenario
+  `phone-box`, lit inside at night). Needs: a cut scene shot through glass, night
   (`time 22`).
 - [ ] **S12 Beat 9 "The exchange"** (`09-the-exchange.txt`, `story-09-the-exchange`): the walk
   into the warehouse. The place is built (G15: `place docks "Mallone's Warehouse"`, `place
@@ -974,7 +977,9 @@ To do, in the order of `docs/STORY.md` section 10:
   stage's `start`), the alarm feeding beat 11's chase.
 - [ ] **S14 Beat 11 "The road back"** (`11-the-road-back.txt`, `story-11-the-road-back`): the chase
   through the estates, neighbours' doors by standing, the viaduct fight, the epilogue over a
-  Gazette front page. Needs: doors that open by standing, the fight, the viaduct as a stage.
+  Gazette front page. Needs: doors that open by standing, the fight. The places are built:
+  `Skelby Viaduct` (a walkable deck, scenario `viaduct`) and the doors `Maureen's door`,
+  `Number 14 Garth Road`, `Number 31 Garth Road` (scenario `safe-houses`).
 - [ ] **S15 Beat 12 "Home"** (`12-home.txt`, `story-12-home`): the moor road at first light, the
   HUD all in Romanes, free roam from the camp. Needs: every HUD word with a Romanes entry.
 - [ ] **S16 Prejudice as mechanics** (`docs/STORY.md` 6.5): a shop that will not serve him, the

@@ -5,6 +5,7 @@
 #   road <class> "<name>" [oneway] [straight] : points     a smooth curve through the points
 #   junction roundabout|mini|signals x,z [radius]          the kind of the junction nearest a point
 #   bridge x,z                                             roads crossing here do not meet
+#   viaduct x,z x,z                                        the road between the two ends runs level on arches
 #   rail "<name>" : points        water <width> "<name>" : points        coast : points (north to south)
 #   district <pattern> "<name>" [key=value ...] : outline  local streets are generated inside
 #   area <kind> "<name>" : outline                         open space or one big site: no streets or plots
@@ -22,9 +23,12 @@ water 4 "Hagg Beck" : -1900,-1500 -1840,-1350 -1760,-1220 -1700,-1100 -1640,-100
 water 6 "Whinney Gill" : -760,-10 -680,30 -600,60 -480,40 -380,25 -300,70 -200,120 -92,145 0,165 90,150 165,142 270,140
 water 5 "Ings Beck" : -1500,720 -1250,760 -1000,770 -800,810 -500,780 -200,830 60,880 250,900 340,905
 
-rail "Skelby and Moors Line" : -1150,2900 -1180,2300 -1160,1700 -1230,1100 -1290,600 -1310,250 -1320,-100 -1320,-540 -1320,-720
-  -1320,-1120 -1310,-1300 -1240,-1480 -1080,-1620 -850,-1720 -500,-1790 -150,-1900 0,-2200 40,-2700 60,-3300
-rail "Beckfoot Branch" : -1318,-1180 -1250,-1215 -1100,-1205 -900,-1200 -700,-1225 -520,-1235 -300,-1200 -120,-1165 20,-1140 140,-1120 235,-1095
+# the line from the south ends at Skelby Station; north of it the old line over the viaduct was
+# closed in the sixties and its viaduct carries Viaduct Road. The coast line from the north turns
+# down the Beckfoot Branch to the works
+rail "Skelby and Moors Line" : -1150,2900 -1180,2300 -1160,1700 -1230,1100 -1290,600 -1310,250 -1320,-100 -1320,-470
+rail "Beckfoot Branch" : 60,-3300 40,-2700 0,-2200 -150,-1900 -500,-1790 -850,-1720 -1080,-1620 -1240,-1480 -1295,-1345
+  -1300,-1275 -1265,-1225 -1180,-1207 -1100,-1205 -900,-1200 -700,-1225 -520,-1235 -300,-1200 -120,-1165 20,-1140 140,-1120 235,-1095
 
 # ---------------------------------------------------------------- A-roads and the bypass
 road a "Coast Road" : 150,-2900 130,-2500 105,-2100 72,-1750 48,-1500 42,-1250 47,-1050
@@ -89,8 +93,16 @@ road path "Staithe Steps" : -392,-640 -330,-648 -250,-652 -160,-655 -60,-657 20,
 # ---------------------------------------------------------------- lanes out of town
 road lane "Howe Lane" : -985,-1480 -1060,-1620 -1120,-1800 -1150,-2050 -1100,-2400 -1150,-2900
 road lane "North Lane" : -480,-1360 -300,-1400 -120,-1470 48,-1500
-road lane "Raven Howe Road" : -1760,-580 -1790,-760 -1760,-900 -1700,-1050 -1790,-1200 -1880,-1300
-road track "" : -1880,-1300 -2050,-1380 -2250,-1420 -2400,-1500 -2540,-1550
+road lane "Raven Howe Road" : -1760,-580 -1790,-760 -1760,-900 -1700,-1050 -1790,-1200 -1835,-1250 -1880,-1300
+# Skelby Viaduct: Viaduct Road leaves Moor Road where the line used to cross it, runs north on the
+# old trackbed and over Skel Beck on the viaduct, curving west at its far end onto the hillside,
+# and runs along it to Raven Howe Road (scenario viaduct)
+road street "Viaduct Road" : -1320,-548 -1320,-640 -1320,-735 -1320,-885 -1320,-980 -1326,-1012 -1345,-1034 -1380,-1046
+  -1440,-1048 -1520,-1044 -1600,-1042 -1660,-1046 -1700,-1050
+viaduct -1320,-735 -1340,-1030
+# the moor lane: through the gateposts off Raven Howe Road below the mast and down over the moor
+# to the atching-place in the fold beyond Raven Howe (scenario moor-camp)
+road track "Raven Gill Lane" : -1835,-1250 -1900,-1265 -1990,-1310 -2080,-1360 -2200,-1400 -2320,-1450 -2420,-1500 -2530,-1552
 road lane "Ings Lane" : -915,640 -905,800 -860,1000 -880,1300 -840,1700 -900,2300 -850,2900
 road lane "Mine Road" : -905,800 -1010,850 -1140,890 -1280,915 -1460,880 -1630,850
 road lane "Keld Lane" : -2000,-590 -2080,-300 -2240,0 -2400,300 -2460,560 -2380,900 -2300,1300
@@ -117,6 +129,9 @@ area basin "Skelby Harbour" : 60,-940 120,-962 150,-977 275,-977 275,-900 215,-9
 area docks "The Staithe" : 62,-1044 250,-1046 262,-1040 262,-977 150,-977 120,-962 62,-948
 area quay "Fish Quay" : 70,-900 215,-895 262,-895 262,-850 160,-850 70,-868
 area prison "HMP North Sands" : 128,-2230 215,-2230 218,-2030 126,-2030
+# the camp at Raven Gill: a level stopping place at the end of the moor lane, the grazing beside it
+area pitch "Raven Gill" : -2585,-1590 -2532,-1592 -2526,-1548 -2580,-1540
+area paddock "Raven Gill Intake" : -2652,-1602 -2593,-1600 -2591,-1536 -2650,-1530
 
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
@@ -180,7 +195,7 @@ place green "Howe Bank Rec" -698,-1385
 place bridge "Beck Bridge" -848,-925
 place bridge "Beckfoot Bridge" 52,-925
 place harbour "Coble Landing" 112,-880
-place viaduct "Skelby Viaduct" -1320,-920
+place viaduct "Skelby Viaduct" -1320,-900
 place station "Skelby Station" -1270,-505
 place horses "Lonnen Field" -1480,-440
 place mast "Raven Howe Mast" -1880,-1320
@@ -200,4 +215,10 @@ place farm "Ings Farm" -680,700
 place prison "HMP North Sands" 172,-2130
 place docks "Mallone's Warehouse" 196,-1014
 place place "The Staithe" 205,-985
-place hide "Raven Gill" -2560,-1560
+place hide "The Camp, Raven Gill" -2556,-1566
+place gate "The Moor Lane" -1858,-1256
+place phonebox "The Phone Box, Kiln Garth" -667,-645
+# safe houses on the Garth (beat 11): the front doors of houses, moved onto the nearest one
+place door "Maureen's door" -96,-75
+place door "Number 14 Garth Road" -96,-140
+place door "Number 31 Garth Road" -66,30
