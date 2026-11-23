@@ -16,6 +16,7 @@
 //! store room (where they hold Ladjo) and the office, with the back between them and a side
 //! door to the east yard (the dogs' kennel); two roller-shutter bays on the quay side, a door on
 //! the west side to the staithe road and a fire door to the north yard.
+use crate::math::smooth;
 
 /// A rectangle in the warehouse frame: (x0, z0, x1, z1), x0 < x1, z0 < z1.
 pub type Rect = (f32, f32, f32, f32);
@@ -278,11 +279,6 @@ pub fn indoor(x: f32, z: f32) -> f32 {
     let Some((lx, lz)) = local(x, z) else { return 0.0 };
     let out = (lx.abs() - HALF_X).max(lz.abs() - HALF_Z);
     (1.0 - out.max(0.0) / 1.5).clamp(0.0, 1.0)
-}
-
-fn smooth(x: f32, a: f32, b: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 /// Daylight outdoors at an hour, 0 (night) .. 1 (full day).

@@ -21,6 +21,7 @@
 //! Costs: a car well alight is about 40 flame sprites, 150-250 puffs and 30 embers near the
 //! camera (fewer, larger puffs beyond `Tune::lod`); the whole list is capped at `Tune::max`.
 use crate::gfx::{Light, LightKind, Mat, Scene, Sprite, SpriteKind, H};
+use crate::math::{hash_n, smooth};
 use crate::meshgen::{v3, Geo, V3};
 use crate::sim::{Car, Fx};
 #[cfg(test)]
@@ -191,25 +192,11 @@ fn lerp4(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
     [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]
 }
 
-fn smooth(x: f32, a: f32, b: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// Rises from 0 at `a` to 1 at `b`, holds to `c`, falls back to 0 at `d`.
 fn hump(t: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
     smooth(t, a, b) * (1.0 - smooth(t, c, d))
 }
 
-fn hash(n: u32) -> f32 {
-    let mut x = n.wrapping_mul(0x9e37_79b9) ^ 0x85eb_ca6b;
-    x ^= x >> 15;
-    x = x.wrapping_mul(0x2c1b_3c6d);
-    x ^= x >> 12;
-    x = x.wrapping_mul(0x297a_2d39);
-    x ^= x >> 15;
-    (x >> 8) as f32 / 16_777_216.0
-}
 
 /// A flicker about 1: a few unrelated waves.
 fn flicker(t: f32, s: f32) -> f32 {
@@ -240,7 +227,7 @@ fn car_fires(c: &Car, out: &mut Vec<Fire>) {
         push(3, at(-hl * 0.25, 0.0, 0.08), 1.25, 0.9, 0.9 * hump(t, -1.0, 0.3, 7.0, 20.0), 2.5, 1.0);
         for k in 0..4u32 {
             let (f, s) = (if k < 2 { 1.0 } else { -1.0 }, if k % 2 == 0 { 1.0 } else { -1.0 });
-            let d = hash(c.id * 4 + k) * 6.0;
+            let d = hash_n(c.id * 4 + k) * 6.0;
             // the tyres catch late and burn long, then glow and smoke on their own
             let i = 0.6 * hump(t, 3.0 + d, 10.0 + d, 34.0 + d, WRECK_FLAMES + 5.0 + d);
             push(4 + k, at(f * (hl - 0.85), s * (hw - 0.05), 0.32), 0.28, 0.8, i, 1.6, 1.0);
@@ -505,7 +492,7 @@ impl Effects {
             if burnt > 0.0 && self.native && d < 400.0 {
                 let sp = c.kind.spec();
                 let size = sp.len * 0.85 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
-                sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash(c.id) * 0.6, age: 0.0, seed: hash(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
+                sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash_n(c.id) * 0.6, age: 0.0, seed: hash_n(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
             }
             // emission
             for k in n0..self.fires.len() {
@@ -552,8 +539,8 @@ impl Effects {
                 if f.h > 0.0 && self.native {
                     let n = (1.5 + f.spread * 3.2).round().clamp(2.0, 5.0) as u32;
                     for j in 0..n {
-                        let h1 = hash(seed * 8 + j);
-                        let h2 = hash(seed * 8 + j + 101);
+                        let h1 = hash_n(seed * 8 + j);
+                        let h2 = hash_n(seed * 8 + j + 101);
                         let along = if n == 1 { 0.0 } else { j as f32 / (n - 1) as f32 * 2.0 - 1.0 };
                         let wob = (t * (0.6 + h1) + h2 * 6.28).sin() * 0.12 * f.spread;
                         let fwd = v3(c.h.sin(), 0.0, c.h.cos());

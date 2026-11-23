@@ -7,26 +7,17 @@
 //! derives from the place itself, so adding dressing never moves anything else on the map.
 use super::{Gen, F};
 use crate::gfx::{Light, LightKind};
+use crate::math::hash_xz;
 use crate::meshgen::{v3, Geo, Parts, V3};
 use crate::tex::*;
 use nalgebra::Matrix4;
 
-/// A number in 0..1 from a place and a salt, the same every time.
-fn hash(x: f32, z: f32, salt: u32) -> f32 {
-    let mut h = ((x * 16.0).round() as i32 as u32).wrapping_mul(0x9e37_79b1) ^ ((z * 16.0).round() as i32 as u32).wrapping_mul(0x85eb_ca6b) ^ salt.wrapping_mul(0xc2b2_ae35);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x2c1b_3c6d);
-    h ^= h >> 12;
-    h = h.wrapping_mul(0x297a_2d39);
-    h ^= h >> 15;
-    (h & 0xffff) as f32 / 65535.0
-}
 
 /// The light a facade bay throws on the pavement in front of it after dark: `a` and `b` are the
 /// foot of the bay (the front is seen with `a` on the left), `h` its height.
 pub(super) fn front_light(p: &mut Parts, slot: usize, a: V3, b: V3, h: f32) {
     let mid = (a + b) * 0.5;
-    let pick = hash(mid.x, mid.z, slot as u32);
+    let pick = hash_xz(mid.x, mid.z, slot as u32);
     // colour, strength, and how many bays in ten are lit
     let (color, power, share): (u32, f32, f32) = match slot {
         F_SHOP_CHIPPY => (0xfff0c8, 1.3, 1.0),
@@ -105,7 +96,7 @@ impl Gen {
         for k in 0..n {
             let s = (k as f32 + 0.5) * step;
             let (x, z) = (ax + dx * s, az + dz * s);
-            let r = |salt: u32| hash(x, z, salt);
+            let r = |salt: u32| hash_xz(x, z, salt);
             let y = crate::world::ground_y(x, z) - l;
             let size = (if big { 0.5 } else { 0.36 }) * (0.8 + 0.5 * r(1));
             // on top: an upright spray across the hedge and one along it, leaning as they like

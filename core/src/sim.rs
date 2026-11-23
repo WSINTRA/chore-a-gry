@@ -691,14 +691,8 @@ pub fn gait_rate(speed: f32) -> f32 {
     }
 }
 
-fn smooth01(x: f32) -> f32 {
-    let t = x.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-pub(crate) fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
-    a + wrap_angle(b - a) * t.clamp(0.0, 1.0)
-}
+pub(crate) use crate::math::lerp_angle;
+use crate::math::smooth01;
 
 // ---------------------------------------------------------------------------------------------
 // Simulation

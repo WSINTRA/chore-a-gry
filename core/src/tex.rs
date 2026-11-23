@@ -13,9 +13,7 @@ pub type C3 = [f32; 3];
 pub fn hx(hex: u32) -> C3 {
     [((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0]
 }
-pub fn mix(a: C3, b: C3, t: f32) -> C3 {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
+pub use crate::math::mix3 as mix;
 pub fn mul(a: C3, k: f32) -> C3 {
     [a[0] * k, a[1] * k, a[2] * k]
 }

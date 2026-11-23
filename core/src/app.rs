@@ -1154,7 +1154,7 @@ mod tests {
         let mut a = App::new(false);
         a.fixed_step = true;
         let mut seen = BTreeSet::new();
-        let mut look = |a: &App, seen: &mut BTreeSet<String>| {
+        let look = |a: &App, seen: &mut BTreeSet<String>| {
             for k in snapshot_fields(&a.snapshot_json()) {
                 assert!(listed.contains(k.as_str()), "the snapshot field `{k}` is not in SNAPSHOT_KEYS");
                 seen.insert(k);

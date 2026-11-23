@@ -8,10 +8,10 @@
 //! its coordinates, and the two are blended over the plan's outer blocks. Either way a cell is
 //! generated the first time something gets near it and is the same every time.
 use crate::meshgen::Parts;
+pub use crate::math::{hash, wrap_angle, Rng};
 use crate::plan::{self, plan};
 use nalgebra::Vector3;
 use std::collections::HashMap;
-use std::f32::consts::{PI, TAU};
 
 pub const CELL: f32 = 80.0;
 /// Index of the last north-south road (the beachfront drive).
@@ -223,51 +223,8 @@ pub fn street_at(x: f32, z: f32) -> Option<&'static str> {
     n.nearest_where(x, z, 26.0, |_, e| e.name != 0).map(|h| n.name(h.edge))
 }
 
-pub fn wrap_angle(mut a: f32) -> f32 {
-    while a > PI {
-        a -= TAU;
-    }
-    while a < -PI {
-        a += TAU;
-    }
-    a
-}
 
-pub fn hash(a: i32, b: i32, salt: u32) -> u32 {
-    let mut h = (a as u32).wrapping_mul(0x85eb_ca6b) ^ (b as u32).wrapping_mul(0xc2b2_ae35) ^ salt.wrapping_mul(0x27d4_eb2f);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x2c1b_3c6d);
-    h ^= h >> 12;
-    h = h.wrapping_mul(0x297a_2d39);
-    h ^ (h >> 15)
-}
 
-pub struct Rng(pub u32);
-impl Rng {
-    pub fn f(&mut self) -> f32 {
-        self.0 = self.0.wrapping_add(0x6d2b_79f5);
-        let mut t = self.0;
-        t = (t ^ (t >> 15)).wrapping_mul(1 | t);
-        t = (t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t))) ^ t;
-        (((t ^ (t >> 14)) >> 8) as f32) / 16_777_216.0
-    }
-    pub fn range(&mut self, a: f32, b: f32) -> f32 {
-        a + self.f() * (b - a)
-    }
-    pub fn chance(&mut self, p: f32) -> bool {
-        self.f() < p
-    }
-    pub fn idx(&mut self, n: usize) -> usize {
-        ((self.f() * n as f32) as usize).min(n.saturating_sub(1))
-    }
-    pub fn sign(&mut self) -> f32 {
-        if self.f() < 0.5 {
-            -1.0
-        } else {
-            1.0
-        }
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum District {

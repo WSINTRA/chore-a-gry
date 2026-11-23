@@ -108,7 +108,12 @@ on frame rate.
 
 ## Epic 3: Leaf utility modules (report task 3; breaks most of the big cycle)
 
-- [ ] **3.1 `core/src/math.rs`.**
+- [x] **3.1 `core/src/math.rs`.** (Bit-identical and merged: `smooth` (render, docks, fx), `smooth01`
+  (sim, roads::ground, and boxing's one-argument `smooth`), `mix` for vectors (boxing). Kept apart:
+  `wrap_angle` (world: whole turns) and `wrap_angle_euclid` (render: `rem_euclid`); `hash`
+  (world), `hash_n` (fx), `hash_xz` (town::dress); `mix` (vectors) and `mix3` (tex's colours).
+  Also `v3`, which goes with `V3`. Shims: `world::{hash, wrap_angle, Rng}`, `meshgen::{v3, V3}`,
+  `render::{rot_x, rot_y, rot_z, smooth}`, `sim::lerp_angle`, `tex::mix`.)
   - Move `rot_x/y/z`, `smooth`, `smooth01`, `lerp_angle`, `wrap_angle`, `mix`, `hash`, `Rng` and
     `V3` into it.
   - Merge the duplicates (`smooth` ×4, `hash` ×3, `mix` ×3, `wrap_angle` ×2, `smooth01` ×2) only
@@ -226,3 +231,4 @@ on frame rate.
 | 2026-11-23 | (this) | 2.2 command list | 4.2 | 28/29 | 782 | 70% | 4 |
 | 2026-11-23 | (this) | 2.3 snapshot keys | 4.2 | 28/29 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 2.4 bridge check | 4.4 | 28/29 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 3.1 math.rs | 4.4 | 28/30 | 782 | 70% | 0 |

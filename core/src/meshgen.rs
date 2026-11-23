@@ -35,11 +35,7 @@ pub struct MeshData {
     pub w: Vec<Influence>,
 }
 
-pub type V3 = Vector3<f32>;
-
-pub fn v3(x: f32, y: f32, z: f32) -> V3 {
-    Vector3::new(x, y, z)
-}
+pub use crate::math::{v3, V3};
 
 #[derive(Default, Clone)]
 pub struct Geo {

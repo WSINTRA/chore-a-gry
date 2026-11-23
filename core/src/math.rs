@@ -1,0 +1,125 @@
+//! Small pure helpers that everything uses: vectors, rotations, easing, angles, hashes and the
+//! seeded random numbers. A leaf: it depends on nothing else in the crate. Where two modules
+//! had a helper of the same name doing different things, both are kept here under names of
+//! their own (`wrap_angle` / `wrap_angle_euclid`, `hash` / `hash_n` / `hash_xz`, `mix` / `mix3`).
+use nalgebra::{UnitQuaternion, Vector3};
+use std::f32::consts::{PI, TAU};
+
+pub type V3 = Vector3<f32>;
+
+pub fn v3(x: f32, y: f32, z: f32) -> V3 {
+    Vector3::new(x, y, z)
+}
+
+pub fn rot_y(a: f32) -> UnitQuaternion<f32> {
+    UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)
+}
+pub fn rot_x(a: f32) -> UnitQuaternion<f32> {
+    UnitQuaternion::from_axis_angle(&Vector3::x_axis(), a)
+}
+pub fn rot_z(a: f32) -> UnitQuaternion<f32> {
+    UnitQuaternion::from_axis_angle(&Vector3::z_axis(), a)
+}
+
+/// Smoothstep of `x` from `a` (0) to `b` (1).
+pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Smoothstep of `x` over 0..1.
+pub fn smooth01(x: f32) -> f32 {
+    let t = x.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A vector `t` of the way from `a` to `b`.
+pub fn mix(a: V3, b: V3, t: f32) -> V3 {
+    a + (b - a) * t
+}
+
+/// A colour (or any three numbers) `t` of the way from `a` to `b`.
+pub fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+/// An angle brought into -PI..PI by whole turns.
+pub fn wrap_angle(mut a: f32) -> f32 {
+    while a > PI {
+        a -= TAU;
+    }
+    while a < -PI {
+        a += TAU;
+    }
+    a
+}
+
+/// An angle brought into -PI..PI with `rem_euclid` (not always bit for bit `wrap_angle`).
+pub fn wrap_angle_euclid(a: f32) -> f32 {
+    (a + PI).rem_euclid(2.0 * PI) - PI
+}
+
+/// From angle `a` `t` of the way to `b`, the short way round.
+pub fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
+    a + wrap_angle(b - a) * t.clamp(0.0, 1.0)
+}
+
+/// A hash of two integers and a salt.
+pub fn hash(a: i32, b: i32, salt: u32) -> u32 {
+    let mut h = (a as u32).wrapping_mul(0x85eb_ca6b) ^ (b as u32).wrapping_mul(0xc2b2_ae35) ^ salt.wrapping_mul(0x27d4_eb2f);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2c1b_3c6d);
+    h ^= h >> 12;
+    h = h.wrapping_mul(0x297a_2d39);
+    h ^ (h >> 15)
+}
+
+/// A number in 0..1 from one integer, the same every time.
+pub fn hash_n(n: u32) -> f32 {
+    let mut x = n.wrapping_mul(0x9e37_79b9) ^ 0x85eb_ca6b;
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2c1b_3c6d);
+    x ^= x >> 12;
+    x = x.wrapping_mul(0x297a_2d39);
+    x ^= x >> 15;
+    (x >> 8) as f32 / 16_777_216.0
+}
+
+/// A number in 0..1 from a place (to a sixteenth of a metre) and a salt, the same every time.
+pub fn hash_xz(x: f32, z: f32, salt: u32) -> f32 {
+    let mut h = ((x * 16.0).round() as i32 as u32).wrapping_mul(0x9e37_79b1) ^ ((z * 16.0).round() as i32 as u32).wrapping_mul(0x85eb_ca6b) ^ salt.wrapping_mul(0xc2b2_ae35);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2c1b_3c6d);
+    h ^= h >> 12;
+    h = h.wrapping_mul(0x297a_2d39);
+    h ^= h >> 15;
+    (h & 0xffff) as f32 / 65535.0
+}
+
+/// Seeded random numbers (mulberry32): the same seed gives the same numbers every time.
+pub struct Rng(pub u32);
+impl Rng {
+    pub fn f(&mut self) -> f32 {
+        self.0 = self.0.wrapping_add(0x6d2b_79f5);
+        let mut t = self.0;
+        t = (t ^ (t >> 15)).wrapping_mul(1 | t);
+        t = (t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t))) ^ t;
+        (((t ^ (t >> 14)) >> 8) as f32) / 16_777_216.0
+    }
+    pub fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + self.f() * (b - a)
+    }
+    pub fn chance(&mut self, p: f32) -> bool {
+        self.f() < p
+    }
+    pub fn idx(&mut self, n: usize) -> usize {
+        ((self.f() * n as f32) as usize).min(n.saturating_sub(1))
+    }
+    pub fn sign(&mut self) -> f32 {
+        if self.f() < 0.5 {
+            -1.0
+        } else {
+            1.0
+        }
+    }
+}

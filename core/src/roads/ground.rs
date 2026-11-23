@@ -7,6 +7,7 @@
 //! tile meshes, the simulation, the far map) sees exactly the same surface; the lattice values
 //! of loaded tiles are kept (`cache`), others are worked out when asked for.
 use super::*;
+use crate::math::smooth01;
 use crate::world::{CELL, SHORE};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -54,10 +55,6 @@ pub const DECK_CLEAR: f32 = 6.6;
 /// Depth of the deck from its surface to its soffit.
 pub const DECK_DEPTH: f32 = 1.3;
 
-fn smooth01(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
 
 /// The land before water or roads: the plan's surface, moved east or west with the coast.
 pub fn base(x: f32, z: f32) -> f32 {

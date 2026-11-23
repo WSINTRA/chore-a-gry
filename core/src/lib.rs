@@ -18,6 +18,7 @@ pub mod fx;
 pub mod gfx;
 pub mod jobs;
 pub mod js;
+pub mod math;
 pub mod meshgen;
 pub mod models;
 pub mod plan;
