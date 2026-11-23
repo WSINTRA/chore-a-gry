@@ -192,6 +192,9 @@ pub(crate) fn pose(scene: &mut Scene, g: &mut HumanGfx, st: &mut MovesGfx, p: &P
         return;
     }
     let w = s.w.clamp(0.0, 1.0);
+    // these shapes are made for a trunk of one piece: skeleton v2's back, collarbones and feet
+    // go back to rest as far as the move takes over
+    super::relax_trunk(scene, g, w);
     let size = g.scale;
     let (x, y, z, heading) = at;
 
