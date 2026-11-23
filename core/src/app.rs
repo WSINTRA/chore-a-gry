@@ -205,7 +205,7 @@ fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "gang", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "stealth", "prej", "job", "rep", "own", "progress", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
@@ -222,8 +222,6 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
     // story::Director::snapshot
     "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
-    // Sim::gang_snapshot
-    "gang_threat", "gang_threat_f", "gang_turf", "gang_known", "gang_cars", "gang_car_dist", "gang_lads", "gang_lookouts", "gang_seen", "gang_backing", "gang_calls", "gang_last", "gang_front",
     // Sim::prej_snapshot
     "search", "searches", "search_found", "heat_points", "heat_bias", "shop", "shop_mode", "shop_standing", "shop_served", "shop_refused", "mayhem", "gazette", "has_gun",
     // Sim::stealth_snapshot (the guards' fields for the first four)
@@ -471,7 +469,7 @@ impl App {
             "hp" => s.player.hp = g(0, 100.0),
             "cash" => s.player.cash = g(0, 0.0) as i64,
             "weapon" => s.hand_gun(g(0, 0.0) as usize),
-            // BOXING HOOK, GANG HOOK, PREJUDICE HOOK: `box ...`, `gang ...`, `prej ...` (harness/docs/)
+            // PREJUDICE HOOK: `prej ...` (harness/docs/prejudice.md)
             // STEALTH HOOK: `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>`: a fixed camera in the
             // warehouse's frame (heights above the ground); the rest is `Sim::stealth_command`
             "stealth" if word == "cam" && a.len() >= 6 => {
@@ -483,12 +481,9 @@ impl App {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 s.stealth_command(&args);
             }
-            "gang" | "prej" => {
+            "prej" => {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
-                match name {
-                    "gang" => s.gang_command(&args),
-                    _ => s.prej_command(&args),
-                }
+                s.prej_command(&args);
             }
             // jobs and progression (see jobs.rs)
             "job" => {
@@ -684,7 +679,7 @@ impl App {
             s.animals_snapshot(),
             // GANG HOOK, PREJUDICE HOOK: their snapshot fields ride on the story's; then the
             // features'
-            format!("{}{}{}{}{}", self.story.snapshot(), self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(), s.gang_snapshot(), s.prej_snapshot(), s.stealth_snapshot()),
+            format!("{}{}{}{}", self.story.snapshot(), self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(), s.prej_snapshot(), s.stealth_snapshot()),
             s.moves_snapshot(),
         );
         o
@@ -702,7 +697,7 @@ impl App {
         self.each_feature(|f, cx| f.hud(cx, &mut page));
         let s = &mut self.sim;
         let fight = page.panel("fight");
-        fight.fields(&s.gang_json()).fields(&s.prej_json()).str("gazette", crate::prejudice::HEADLINES[s.prej.headline()]).raw("stealth", &s.stealth_json());
+        fight.fields(&s.prej_json()).str("gazette", crate::prejudice::HEADLINES[s.prej.headline()]).raw("stealth", &s.stealth_json());
         js::fight(&fight.done());
     }
 

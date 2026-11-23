@@ -825,6 +825,39 @@ pub fn mark_gang(f: &mut Fighter) {
     f.gang = true;
 }
 
+/// Mallone's organisation in the app shell (`feature::Feature`): the `gang` commands, the
+/// `gang_*` snapshot fields, his threat, ground and fronts in the fight panel (`hw.fight`).
+pub(crate) struct Mallone;
+
+/// The snapshot fields of `Sim::gang_snapshot` (harness/docs/gang.md).
+const SNAPSHOT_KEYS: &[&str] = &["gang_threat", "gang_threat_f", "gang_turf", "gang_known", "gang_cars", "gang_car_dist", "gang_lads", "gang_lookouts", "gang_seen", "gang_backing", "gang_calls", "gang_last", "gang_front"];
+
+impl crate::feature::Feature for Mallone {
+    fn name(&self) -> &'static str {
+        "gang"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["gang"]
+    }
+
+    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+        cx.sim.gang_command(args);
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+        sim.gang_snapshot()
+    }
+
+    fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
+        page.panel("fight").fields(&cx.sim.gang_json());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

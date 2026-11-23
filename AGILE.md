@@ -327,6 +327,10 @@ on frame rate.
     the page is told now ignores the order of an object's fields (re-pinned before the move),
     since the features write in their own order; `contracts.py` finds a feature's commands and
     `SNAPSHOT_KEYS` in its file.
+  - [x] **9.3** Mallone (`gang::Mallone`): `gang`, the `gang_*` fields, his part of the fight
+    panel. Left in the shell: the map's blip for his motors, which shares one pass over the cars
+    with the police and the parked cars (a blips hook for features would change the blips'
+    order on the page; not worth it now).
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -429,3 +433,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 8.4a roads::layout tests | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.1 Feature trait, radio as the pilot (registration 8.1; code only 6.9) | 5.2 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.2 fists onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 9.3 gang onto the registry (code only 6.8) | 5.2 | 19/32 | 782 | 68% | 0 |
