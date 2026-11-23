@@ -6,6 +6,7 @@ mod backend;
 use chore_core::{js, tex};
 
 use chore_core::app::App;
+use chore_core::gfx::Caps;
 use fyrox::graph::prelude::*;
 use fyrox::{
     core::{
@@ -103,8 +104,10 @@ impl Plugin for Game {
         .build(&mut scene.graph)
         .to_base();
         let backend = backend::Backend::new();
-        // this renderer has no sky of its own: the core paints one on a dome
-        let app = App::new(true);
+        // this renderer has no sky of its own (the core paints one on a dome) and draws no levels
+        // of detail, no sprites (fire and smoke come as plain nodes) and no lights but the one
+        // sun: it keeps one morning whatever the hour
+        let app = App::new(Caps { sky_dome: true, lod: false, time_of_day: false, sprites: false, lights: false });
         let scene = context.scenes.add(scene);
         self.state.0 = Some(Box::new(State { told_ready: false, app, backend, scene, camera, sun, indoor: 0.0 }));
         Ok(())

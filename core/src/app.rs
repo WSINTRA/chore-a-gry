@@ -2,7 +2,7 @@
 //! description, the bridge to the page (input, HUD, audio, saved progress) and the play-test
 //! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
 //! frame, then draws `scene` from the camera in `sim.cam`.
-use crate::gfx::Scene;
+use crate::gfx::{Caps, Scene};
 use crate::sim::{self, Driver, Fx, HKind, Input, Sim, WEAPONS};
 use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
@@ -816,11 +816,11 @@ impl App {
 
 
 impl App {
-    /// Builds the world round the player's start. `sky_dome`: see `render::Render::new`.
-    /// On the web, reads saved progress and the `?tp=` start override from the page.
-    pub fn new(sky_dome: bool) -> Self {
+    /// Builds the world round the player's start, for a client that draws what `caps` says
+    /// (`gfx::Caps`). On the web, reads saved progress and the `?tp=` start override from the page.
+    pub fn new(caps: Caps) -> Self {
         let mut scene = Scene::new();
-        let render = render::Render::new(&mut scene, sky_dome);
+        let render = render::Render::new(&mut scene, caps);
         let mut sim = Sim::new(SEED);
         let saved = js::load();
         sim.load_progress(&saved);
@@ -1088,7 +1088,7 @@ mod tests {
     #[test]
     fn fixed_step_runs_the_same_whatever_the_frame_rate() {
         let run = |dts: &[f32]| {
-            let mut a = App::new(false);
+            let mut a = App::new(Caps::FULL);
             a.fixed_step = true;
             for k in 0..240 {
                 // he walks for two seconds, then sprints
@@ -1196,7 +1196,7 @@ mod tests {
         use std::collections::BTreeSet;
         let listed: BTreeSet<&str> = SNAPSHOT_KEYS.iter().copied().collect();
         assert_eq!(listed.len(), SNAPSHOT_KEYS.len(), "a field is in SNAPSHOT_KEYS twice");
-        let mut a = App::new(false);
+        let mut a = App::new(Caps::FULL);
         a.fixed_step = true;
         let mut seen = BTreeSet::new();
         let look = |a: &App, seen: &mut BTreeSet<String>| {
@@ -1250,7 +1250,7 @@ mod tests {
             .map(|t| &t[..t.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(t.len())])
             .collect();
         assert!(read.len() > 10, "found only {read:?}");
-        let mut a = App::new(false);
+        let mut a = App::new(Caps::FULL);
         for k in 0..2 {
             let json = a.hud_json();
             let fields = snapshot_fields(&json);
@@ -1291,7 +1291,7 @@ mod tests {
     #[test]
     fn the_same_seed_gives_the_same_game() {
         let run = |seed: u32| {
-            let mut a = App::new(false);
+            let mut a = App::new(Caps::FULL);
             a.fixed_step = true;
             a.command(&format!("seed {seed}"));
             a.command("heat 2");

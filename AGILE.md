@@ -232,9 +232,13 @@ on frame rate.
 
 ## Epic 7: Narrow the client API (report task 7)
 
-- [ ] **7.1** Replace `App::new(sky_dome: bool)` with `App::new(Caps { sky_dome, lod,
+- [x] **7.1** Replace `App::new(sky_dome: bool)` with `App::new(Caps { sky_dome, lod,
   time_of_day, sprites, lights })`. Fyrox declares what it does not draw instead of silently
-  ignoring it.
+  ignoring it. (`gfx::Caps`, with `Caps::FULL` for a client that draws everything; `Render`
+  keeps the caps in place of its `time_of_day` flag. Each use of the old `!sky_dome` now asks
+  for what it is about: the trees' levels of detail `lod`, the lamps after dark `time_of_day`,
+  `Scene::lights` (cells, the warehouse, police roof lights, fires) `lights`, the effects as
+  sprites `sprites`. The two clients pass the same values as before, so nothing changes.)
 - [ ] **7.2** Add `App::camera()`. No client reads `app.sim.*` any more.
 - [ ] **7.3** Scene contract tests: a reference mirror in the `gfx` tests runs 300 frames of
   `Render` over a real `Sim` and checks the `Changes` invariants (apply order, bones before
@@ -314,6 +318,15 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
   Scripts: `harness/remote.sh` as usual; the loops used `flake.sh <slot> <tag> 20` and the tally
   `tally.sh <tag>` in `~/eggbox/cag-work/` on the Studio.
 
+## Notes on the run of epics 6 to 9 (2026-11-23)
+
+- **Full set at the end of epic 6** (`05111ea`, built and run from a `git archive` of that commit
+  in the Studio slot `maint2-full`, so that later edits could not leak in): WebGPU 26 of 26 pass
+  at 59 to 61 fps mean (56 to 60 lowest), WebGL 4 of 4 at 59 to 60 fps mean (53 to 60 lowest).
+  This is also the first full set since epic 1, so it covers what the notes above left for the
+  Studio (the WebGPU build of 4.1 to 5.5b, the quick sets of 4.1 and 4.2, the full sets of epics
+  1 to 5). The 20-run loops of 1.4 were not re-run.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
@@ -343,3 +356,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 5.5b fields that only showed internal types | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 6.1 harness/docs per subsystem | 4.9 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 6.2 harness/tasks per area | 4.9 | 19/32 | 782 | 68% | 0 |
+| 2026-11-23 | (this) | 7.1 App::new(Caps) | 4.9 | 19/32 | 782 | 68% | 0 |

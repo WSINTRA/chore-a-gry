@@ -221,8 +221,9 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         for (name, bytes) in l.models.drain() {
             meshgen::provide_model(&name, &bytes);
         }
-        // this client has a sky of its own
-        c.game = Some(Game::new(false));
+        // this client draws everything: its own sky, levels of detail, the light by the hour,
+        // sprites and lights
+        c.game = Some(Game::new(chore_core::gfx::Caps::FULL));
         mats.loaded = true;
         let t2 = js_sys::Date::now();
         info!("loaded in {:.0} ms: atlases {:.0}, generated textures {:.0}, maps {:.0}, unpacking {:.0}, world {:.0}", t2 - l.t_start, l.ms[0], l.ms[1], l.ms[2], l.ms[3], t2 - t1);

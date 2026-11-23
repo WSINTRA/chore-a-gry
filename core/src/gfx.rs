@@ -234,6 +234,34 @@ pub struct Changes {
     pub dirty: Vec<H>,
 }
 
+/// What a client draws, declared when it makes the game (`App::new`), so that the core hands it
+/// only what it will use and the rest is a choice it made, not something it silently ignores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Caps {
+    /// The client has no sky of its own: the core paints one (texture `T_SKY`) on a dome that
+    /// follows the camera.
+    pub sky_dome: bool,
+    /// It draws a node only between the distances of `Node::range` (levels of detail): the
+    /// trees come three times over, near, middle and far. Without it a cell's trees are its
+    /// middle form, drawn at every distance.
+    pub lod: bool,
+    /// It lights the world by the hour (`App::hour`): the lamps of the far stand-ins and the
+    /// vehicles' head and tail lamps come on after dark. Without it the hour still decides who
+    /// is about (`crowd.rs`), and the lamps stay off.
+    pub time_of_day: bool,
+    /// It draws `Scene::sprites` (fire, smoke, sparks, soot) itself. Without it `fx.rs` poses
+    /// them as plain spinning nodes and the list stays empty.
+    pub sprites: bool,
+    /// It lights the scene with `Scene::lights` (street lamps, shop fronts, police roof lights,
+    /// the warehouse's strips, fires). Without it the list stays empty.
+    pub lights: bool,
+}
+
+impl Caps {
+    /// A client that draws everything the core describes and has a sky of its own.
+    pub const FULL: Caps = Caps { sky_dome: false, lod: true, time_of_day: true, sprites: true, lights: true };
+}
+
 #[derive(Default)]
 pub struct Scene {
     nodes: Vec<Node>,
