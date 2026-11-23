@@ -246,6 +246,11 @@ Done since:
     underneath (`veg` `hedge-close`).
   - Grass tufts and flowers are grown by the client on every `T_GRASS` and `T_FIELD` triangle
     within 40 m of the camera, in 8 m tiles, and sink into the ground over the last 14 m.
+  - [x] Tufts came up through the tarmac wherever a road crossed grass ground (Garth Road,
+    every estate street, country lanes): the ground under a road was grass, the road's surface
+    drawn 4 cm above it. `graph::ground_cover` now covers everything under a road's corridor,
+    junction, ring or turning head with tarmac (not under a bridge's span); verges and the
+    green keep the tufts of their own grass strips (scenario `road-grass`).
   - Not judged in motion: the wind was only seen in bursts of stills, where it is slight.
 - [ ] **G24 Still to do for the look.** Lights on the far land (G6); lamps mid-street (G20);
   hedges as volumes; trees' level of detail goes by cell, so a cell changes all at once (not
@@ -548,6 +553,12 @@ saved in localStorage; the title screen has a reset.
   on the roof because the vans' rear doors do not open; the passenger walks a straight line to
   the car's corner and through anything in the way, and does not walk away afterwards (they
   appear on the kerb); nothing is shown for the stock of a car-boot run or for tarmac.
+  - [x] Lots hung in the air beside a roof (a fridge on its back stuck out over the road from a
+    4x4): they were placed by fixed numbers, not the vehicle. `render::sync_load` now packs them
+    on each vehicle's own deck (the van's rack, the flat of a car's roof measured from its
+    model, the bed behind a trap's seat): side by side, row behind row, then stacked, three
+    layers at most; on a roof they lie on their backs, turned about their own middles; behind a
+    trap the washers and cookers stand (test `loads_fit_their_vehicle`, scenario `roof-loads`).
   Original note: `job-scrap` (`first-lot`), `job-hay` (`bale`), `job-boot`
   (`at-the-pitch`): scrap is a white news box or a bin, bales are only a floating marker, the market
   pitch is one umbrella, boards are a blue news box with a diamond over it, nobody visibly gets in
