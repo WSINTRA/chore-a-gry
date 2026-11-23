@@ -248,18 +248,24 @@ class Sfx {
 const sfx = new Sfx()
 
 // ---------------------------------------------------------------- input
-const KEYBITS = {
-  KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8,
-  ShiftLeft: 16, ShiftRight: 16, Space: 32, KeyF: 128, KeyE: 128, Enter: 128,
-  Digit1: 256, Digit2: 512, Digit3: 1024, Digit4: 2048, KeyX: 4096,
+// The game's keys by name, and their bits: the game's own table (`js::KEYS`, core/src/js.rs),
+// handed over at start-up (`hw.keyTable`). The keyboard map below and `hwTest.bits` are built from it.
+const BITS = {}
+// which key on the keyboard is which of the game's keys
+const KEYNAMES = {
+  KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd',
+  ShiftLeft: 'shift', ShiftRight: 'shift', Space: 'space', KeyF: 'f', KeyE: 'f', Enter: 'f',
+  Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', KeyX: 'x',
   // the moves (core/src/sim/moves.rs): Z rolls, left with A held, right with D, else forward
   // (A or D tapped twice quickly rolls too, in the game). Q C V G are the boxing's, R N the radio's.
-  KeyZ: 32768,
+  KeyZ: 'z',
   // the fight (core/src/fight.rs): square up, slip, shove, put a gun away; the right button is the rear hand
-  KeyQ: 524288, KeyC: 1048576, KeyV: 2097152, KeyG: 4194304,
+  KeyQ: 'q', KeyC: 'c', KeyV: 'v', KeyG: 'g',
   // stealth (core/src/stealth.rs): T throws a bolt where you look (C, the slip, crouches when your hands are down)
-  KeyT: 8388608,
+  KeyT: 't',
 }
+// keyboard code -> bit, once the game's table is in
+const KEYBITS = {}
 const input = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, locked: false, started: false }
 let px = 0
 
@@ -275,8 +281,8 @@ addEventListener('keyup', (e) => { const b = KEYBITS[e.code]; if (b) input.keys 
 addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && input.started) setMap(!mapView.big, mapView.big ? 1.15 : 0.115) }, true)
 addEventListener('blur', () => { input.keys = 0 })
 addEventListener('mousemove', (e) => { if (input.locked) { input.mdx += e.movementX; input.mdy += e.movementY } }, true)
-addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= 64; if (input.locked && e.button === 2) input.keys |= 262144 }, true)
-addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~64; if (e.button === 2) input.keys &= ~262144 }, true)
+addEventListener('mousedown', (e) => { if (input.locked && e.button === 0) input.keys |= BITS.fire; if (input.locked && e.button === 2) input.keys |= BITS.alt }, true)
+addEventListener('mouseup', (e) => { if (e.button === 0) input.keys &= ~BITS.fire; if (e.button === 2) input.keys &= ~BITS.alt }, true)
 addEventListener('wheel', (e) => { if (input.locked) input.wheel += Math.sign(e.deltaY) }, { capture: true, passive: true })
 addEventListener('contextmenu', (e) => e.preventDefault())
 document.addEventListener('pointerlockchange', () => {
@@ -537,7 +543,8 @@ function drawMap(x, z, heading, blips) {
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
 window.hwTest = {
-  bits: { w: 1, s: 2, a: 4, d: 8, shift: 16, space: 32, fire: 64, f: 128, 1: 256, 2: 512, 3: 1024, 4: 2048, x: 4096, z: 32768, rollleft: 8192, rollright: 16384, alt: 262144, q: 524288, c: 1048576, v: 2097152, g: 4194304, t: 8388608 },
+  // the game's keys by name (`js::KEYS`); filled in at start-up by `hw.keyTable`
+  bits: BITS,
   jobs() { return jobState },
   down(k) { const b = this.bits[k] || 0; if (!(test.keys & b)) test.pressed |= b; test.keys |= b },
   up(k) { test.keys &= ~(this.bits[k] || 0) },
@@ -582,6 +589,7 @@ window.hw = {
   active: () => input.locked || (TEST ? !!window.__hwReady : !!AUTO),
   fixedStep: () => TEST,
   clock: (t) => { gameClock = t },
+  keyTable: (json) => { Object.assign(BITS, JSON.parse(json)); for (const [code, name] of Object.entries(KEYNAMES)) KEYBITS[code] = BITS[name] },
   ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
   // the HUD by name (`App::hud`, core/src/app.rs)
   hud: (s) => {
@@ -989,14 +997,14 @@ let autoUsed = false
 function autoKeys() {
   if (!AUTO) return 0
   const t = (performance.now() - t0) / 1000
-  if (AUTO === 'drive') return t > 3 ? 1 | (Math.floor(t / 7) % 3 === 2 ? 4 : 0) : 0
-  if (AUTO === 'walk') return 1
-  if (AUTO === 'rampage') return (Math.floor(t * 6) % 2 ? 64 : 0) | (t > 12 ? 1 : 0)
+  if (AUTO === 'drive') return t > 3 ? BITS.w | (Math.floor(t / 7) % 3 === 2 ? BITS.a : 0) : 0
+  if (AUTO === 'walk') return BITS.w
+  if (AUTO === 'rampage') return (Math.floor(t * 6) % 2 ? BITS.fire : 0) | (t > 12 ? BITS.w : 0)
   return 0
 }
 function autoPressed() {
-  if (AUTO === 'drive' && !autoUsed && performance.now() - t0 > 2500 && window.__hwReady) { autoUsed = true; return 128 }
-  if (AUTO === 'rampage') { const t = (performance.now() - t0) / 1000; const w = t > 12 ? 2048 : 512; if (autoUsed !== w) { autoUsed = w; return w } }
+  if (AUTO === 'drive' && !autoUsed && performance.now() - t0 > 2500 && window.__hwReady) { autoUsed = true; return BITS.f }
+  if (AUTO === 'rampage') { const t = (performance.now() - t0) / 1000; const w = t > 12 ? BITS['4'] : BITS['2']; if (autoUsed !== w) { autoUsed = w; return w } }
   return 0
 }
 function autoMouse() { return AUTO === 'rampage' ? 1.2 : 0 }

@@ -848,6 +848,7 @@ impl App {
         }
         js::places(&crate::town::map_json());
         js::radio_list(&radio_files());
+        js::key_table(&js::keys_json());
         App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour: DEFAULT_HOUR, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default() }
     }
 
@@ -908,8 +909,8 @@ impl App {
             // STEALTH: T throws (C, `slip`, is a crouch when his hands are down)
             throw: pressed & js::K_THROW != 0,
         };
-        for i in 0..4 {
-            if pressed & (js::K_1 << i) != 0 {
+        for (i, k) in [js::K_1, js::K_2, js::K_3, js::K_4].into_iter().enumerate() {
+            if pressed & k != 0 {
                 inp.weapon = Some(i);
             }
         }

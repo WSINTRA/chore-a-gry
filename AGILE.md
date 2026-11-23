@@ -166,10 +166,13 @@ on frame rate.
   - (`App::hud_json`; the map's blips are `[kind, x, z]` arrays. Test
     `the_page_reads_the_hud_by_names_it_has` checks every `h.<name>` main.js reads is written, on
     foot and in a car. `contracts.py` reports a keyed HUD.)
-- [ ] **4.2 One key table.**
+- [x] **4.2 One key table.**
   - `js::KEYS` (name to bit) is exported to the page. The `main.js` key map and `hwTest.bits`
     are built from it.
   - Name bits 512, 1024 and 2048. The Fyrox desktop mapping uses the same constants.
+  - (`K_2`, `K_3`, `K_4`; the page gets the table once from `App::new` through `hw.keyTable`;
+    main.js keeps only which keyboard key is which name (`KEYNAMES`), and the mouse buttons and
+    the `?auto=` drivers use the names too. Test `the_key_table_covers_every_key`.)
   - *End of epic: run the full set.*
 
 ## Epic 5: Shrink the public surface (report task 5) — *checkpoint: stop and report here*
@@ -270,3 +273,4 @@ on frame rate.
 | 2026-11-23 | (this) | 3.3 callers moved, shims gone | 4.7 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 1.4 flake burn-down (landed after 3.3, see Notes) | 4.8 | 19/32 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 4.1 keyed HUD | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 4.2 one key table | 4.7 | 19/32 | 782 | 70% | 0 |

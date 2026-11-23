@@ -124,7 +124,12 @@ def key_bits():
     rust = {k: int(v) for k, v in re.findall(r'pub const (K_\w+): u32 = (\d+);', s)}
     js = read('executor-wasm/main.js')
     m = re.search(r'bits: \{([^}]*)\}', js)
-    test = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', m.group(1))}
+    if m:
+        test = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', m.group(1))}
+    else:
+        # one table: js::KEYS (name, constant), which the page builds hwTest.bits from
+        t = s.split('pub const KEYS', 1)[1].split('];', 1)[0]
+        test = {n: rust[k] for n, k in re.findall(r'\("(\w+)", (K_\w+)\)', t)}
     return rust, test
 
 
@@ -180,7 +185,7 @@ def main():
            f'- defined in main.js but not imported: {sorted(jb - rb) or "none"}', '']
     vals_r = set(kr.values())
     vals_t = set(kt.values())
-    md += ['### Key bits (three copies: js.rs K_*, main.js key map, main.js hwTest.bits; plus the Fyrox desktop key mapping)', '',
+    md += ['### Key bits (js.rs K_* and the table js::KEYS, which main.js builds its key map and hwTest.bits from; the Fyrox desktop mapping uses the K_* constants)', '',
            f'- K_* constants: {len(kr)}; hwTest.bits: {len(kt)}',
            f'- bits in hwTest with no K_* constant (used via numeric literals or not at all): {sorted(v for v in vals_t - vals_r)}',
            f'- K_* bits not drivable from a scenario: {sorted(k for k, v in kr.items() if v not in vals_t) or "none"}', '']
