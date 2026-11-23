@@ -76,6 +76,29 @@ on frame rate.
     the old behaviour.
   - Done when both pass 20/20 on both clients and `score.py` shows `deterministic stepping: yes`.
   - *End of epic: run the full set.*
+  - Found (20 runs per scenario per client, *before* = main `3c8b251`, *after 1.3* = `9b767fe`):
+
+    | | before | after 1.3 | after 1.4 |
+    |---|---|---|---|
+    | webgl smoke | 20/20 | 14/20 | see the score log |
+    | webgl job-tarmac | 20/20 | 14/20 | |
+    | webgpu smoke | 16/20 | 20/20 | |
+    | webgpu job-tarmac | 20/20 | 17/20 | |
+
+    With the game on a fixed step the runs come out nearly the same each time, so what was left
+    were two places where a scenario sat on a knife edge, not a frame-rate dependence:
+    - `job-tarmac` released the throttle when `until job_dist < 21` saw it, but snapshots came
+      every 0.25 s, so he braked anywhere in about 2.5 m and stopped 5.5 to 9.9 m short of a drive
+      whose radius is 9 m. Now the game sends a snapshot every frame under `?auto=test` and
+      `until` looks every frame, so he stops at the same point each run; and the scenario brakes
+      from 18 m (it stops 6.8 m short, on both clients, every run).
+    - `smoke` raised the heat on Garth Road among the houses, where the police, sent from
+      junctions out of sight, often lost him (13 s unseen at heat 2) before reaching him: a
+      chance of the game, which the old timing happened to win on WebGL and lose on WebGPU. The
+      scenario now stands him on The Green (`tp -40 -44 0`) first, in the open (8/8 WebGL, 4/4
+      WebGPU in a trial).
+    - `score.py` detects the fixed step (`App::fixed_step` from the page and the harness's
+      `after`) and shows `deterministic stepping: yes`.
 
 ## Epic 2: Checked string contracts (report task 2)
 
@@ -242,3 +265,4 @@ on frame rate.
 | 2026-11-23 | (this) | 3.1 math.rs | 4.4 | 28/29 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 3.2 grid.rs, sun.rs | 4.5 | 28/30 | 782 | 70% | 0 |
 | 2026-11-23 | (this) | 3.3 callers moved, shims gone | 4.7 | 19/32 | 782 | 70% | 0 |
+| 2026-11-23 | (this) | 1.4 flake burn-down (landed after 3.3, see Notes) | 4.8 | 19/32 | 782 | 70% | 0 |

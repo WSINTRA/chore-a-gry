@@ -52,7 +52,8 @@ def main():
     e2e_share = ts['e2e'] / max(ts['total'], 1)
     per_kloc = ts['total'] / (ts['code_loc'] / 1000)
     checks = sum(s['asserts'] for s in ts['scenarios'].values())
-    deterministic = 0  # set to 1 once the harness runs the sim on a fixed step (see REPORT.md task)
+    # the harness runs the game on a fixed step and counts the game's clock (AGILE.md epic 1)
+    deterministic = int('fixed_step: js::fixed_step()' in app_rs and "call('after'" in read('harness/hw.mjs'))
     core_loc = sum(v['code_lines'] for f, v in cx['files'].items() if f.startswith('core/'))
     inc_client = sum(1 for r, k, p in dc['includes'] if 'game/assets' in p)
 

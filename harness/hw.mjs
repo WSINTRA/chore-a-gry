@@ -133,7 +133,7 @@ async function runScenario(browser, base, name, steps, size, client) {
   // slowed by `speed`), so that a run does not depend on the frame rate; a game that has
   // stopped running fails the step after a while of real time
   const wait = async (secs) => { if (!(await call('after', secs))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
-  // a snapshot taken after this call (the game sends one every 0.25 s of its clock)
+  // a snapshot taken a moment after this call (the game sends one every frame under ?auto=test)
   const freshSnap = async () => { await wait(0.3); return snap() }
   await wait(0.6)
   let n = 0
@@ -204,7 +204,8 @@ async function runScenario(browser, base, name, steps, size, client) {
           for (;;) {
             s = await snap(); ok = compare(s[a[0]], a[1], a[2])
             if (ok || (await call('clock')) >= limit) break
-            await wait(0.15)
+            // (the game sends a snapshot every frame under ?auto=test: look again next frame)
+            await wait(1 / 60)
           }
           report.checks.push({ check: st.raw, ok, actual: s && s[a[0]] })
           console.log(`  ${ok ? 'PASS' : 'FAIL'} ${st.raw}  (actual ${s && s[a[0]] === undefined ? 'missing: no such field in the snapshot' : JSON.stringify(s && s[a[0]])})`)

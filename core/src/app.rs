@@ -844,6 +844,9 @@ impl App {
             self.snap_t = 0.0;
             self.wall_t = 0.0;
             self.snapshot();
+        } else if self.fixed_step {
+            // under the harness every frame, so that `until` sees a change the frame it happens
+            self.snapshot();
         }
         let keys = self.keys | js::keys();
         let pressed = std::mem::take(&mut self.pressed) | js::pressed();

@@ -17,6 +17,9 @@ release
 wait 1.5
 tap f
 until in_car == false 4
+# on the open ground of The Green, where the police see him: on Garth Road, among the houses,
+# they could lose him (heat cleared) before they got to him, as chance had it
+tp -40 -44 0
 weapon 1
 fire 1.0
 heat 2
