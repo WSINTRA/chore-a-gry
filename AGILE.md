@@ -345,6 +345,11 @@ on frame rate.
   - [x] **9.6** The warehouse (`stealth::Warehouse`): `stealth` (with `stealth cam`, which sets
     the harness's camera through a new `Cx::camera`), its fields and the guards' marks in the
     fight panel. The fight panel is now written wholly by features.
+  - [x] **9.7** The moveset (`sim::moves::Moveset`): `rush` (now `Sim::rush`) and the moves'
+    fields. Left in the shell, as it dispatches by a command's first word: `goto wall` and
+    `goto open` (the shell's `goto`, which asks `Sim::wall_stand` and `Sim::open_stand`); and the
+    roll keys, the sprint's wider view and the HUD's breath, which are the shell's input, camera
+    and HUD.
 - [ ] **9.9** The page gets one generic `hw.panel(name, json)` in place of per-feature bridge
   functions.
   - Done when the registration mean is 4 or less and `app.rs` is under 500 lines.
@@ -451,3 +456,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.4 prejudice onto the registry (code only 6.6) | 5.1 | 19/32 | 782 | 68% | 0 |
 | 2026-11-23 | (this) | 9.5 jobs onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.6 stealth onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | 9.7 moves onto the registry (code only 6.6) | 5.1 | 19/32 | 772 | 68% | 0 |

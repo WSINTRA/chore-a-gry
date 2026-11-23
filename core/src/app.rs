@@ -186,7 +186,7 @@ fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "rush", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act", "story",
 ];
 
 /// Every field the shell's snapshot can carry (`App::snapshot_json` and the `*_snapshot`
@@ -201,8 +201,6 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh",
     // story::Director::snapshot
     "story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors",
-    // Sim::moves_snapshot
-    "move", "stamina", "blown", "air_h", "jump_peak", "land", "on", "dodge", "roll_dist", "roll_side", "fov", "ahead",
 ];
 
 impl App {
@@ -430,20 +428,6 @@ impl App {
                 s.player.vy = g(2, 3.0);
                 s.knock_player(1.5);
             }
-            // MOVES: `rush <dist> <speed> [kind]`: a driverless car `dist` m in front of the player,
-            // coming straight at him at `speed` m/s (for dodging it)
-            "rush" => {
-                let (h, x, z, d, v) = (s.player.heading, s.player.x, s.player.z, g(0, 18.0), g(1, 12.0));
-                let id = s.spawn_car(sim::CarKind::Hatch, x + h.sin() * d, z + h.cos() * d, h + std::f32::consts::PI, 0x1f6a6a);
-                if let Some(i) = s.car_index(id) {
-                    let c = &mut s.cars[i];
-                    c.hb = false;
-                    // a touch of throttle keeps it coming (nobody is at the wheel to lift off)
-                    c.throttle = 0.25;
-                    c.vx = -h.sin() * v;
-                    c.vz = -h.cos() * v;
-                }
-            }
             "hp" => s.player.hp = g(0, 100.0),
             "cash" => s.player.cash = g(0, 0.0) as i64,
             "weapon" => s.hand_gun(g(0, 0.0) as usize),
@@ -552,7 +536,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"heat\":{},\"cars\":{},\"humans\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\"{}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -594,7 +578,6 @@ impl App {
             self.story.snapshot(),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
-            s.moves_snapshot(),
         );
         o
     }

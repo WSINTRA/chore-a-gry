@@ -913,6 +913,54 @@ pub fn cam_dip(p: &Player) -> f32 {
     }
 }
 
+impl Sim {
+    /// The harness's `rush <dist> <speed>`: a driverless hatchback `dist` m in front of the
+    /// player, coming straight at him at `speed` m/s (for dodging it).
+    pub(crate) fn rush(&mut self, d: f32, v: f32) {
+        let (h, x, z) = (self.player.heading, self.player.x, self.player.z);
+        let id = self.spawn_car(CarKind::Hatch, x + h.sin() * d, z + h.cos() * d, h + PI, 0x1f6a6a);
+        if let Some(i) = self.car_index(id) {
+            let c = &mut self.cars[i];
+            c.hb = false;
+            // a touch of throttle keeps it coming (nobody is at the wheel to lift off)
+            c.throttle = 0.25;
+            c.vx = -h.sin() * v;
+            c.vz = -h.cos() * v;
+        }
+    }
+}
+
+/// The moveset in the app shell (`feature::Feature`): `rush` and the moves' snapshot fields.
+/// (`goto wall` and `goto open` are the shell's `goto`, which asks `Sim::wall_stand` and
+/// `Sim::open_stand` here; the keys and the HUD's breath are the shell's input and HUD.)
+pub(crate) struct Moveset;
+
+/// The snapshot fields of `Sim::moves_snapshot` (harness/docs/moves.md).
+const SNAPSHOT_KEYS: &[&str] = &["move", "stamina", "blown", "air_h", "jump_peak", "land", "on", "dodge", "roll_dist", "roll_side", "fov", "ahead"];
+
+impl crate::feature::Feature for Moveset {
+    fn name(&self) -> &'static str {
+        "moves"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["rush"]
+    }
+
+    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+        let a: Vec<f32> = args.iter().filter_map(|v| v.parse().ok()).collect();
+        cx.sim.rush(a.first().copied().unwrap_or(18.0), a.get(1).copied().unwrap_or(12.0));
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+        sim.moves_snapshot()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::grid::cell_of;
