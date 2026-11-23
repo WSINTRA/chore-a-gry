@@ -154,7 +154,9 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains) |
 | `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s) |
 
-Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`):
+Game commands (executed inside the game; implemented in `App::command`, `core/src/app.rs`). A
+command the game does not know, or one without the numbers it needs, logs an error and so fails
+the run:
 
 | Command | Meaning |
 | --- | --- |
@@ -194,7 +196,9 @@ Game commands (executed inside the game; implemented in `App::command`, `core/sr
 | `goto wall [height] [back]` | stand `back` m (3.4) out from the face of the nearest wall (within 150 m) about `height` m high (0.95: a garden wall; 1.35 a hedge), square to it with open ground between, the follow camera behind him so that W walks at it (scenario `moves`; walls move when the town is re-laid, so find them this way) |
 | `goto open [r]` | the nearest flat open ground with nothing solid and no vehicle within `r` m (8) |
 | `rush <dist> <speed>` | a driverless hatchback `dist` m in front of the player coming straight at him at `speed` m/s, a touch of throttle on (for dodging it; scenario `moves`) |
-| `hp <n>`, `cash <n>`, `weapon <0-3>` | set player values |
+| `hp <n>` | set the player's health |
+| `cash <n>` | set the player's cash |
+| `weapon <0-3>` | give the player a gun (0 pistol, 1 SMG, 2 shotgun, 3 launcher: `sim::WEAPONS`) and draw it |
 | `job start <kind> [seed]` | start a job from where the player stands, whatever their name is worth. Kinds: `chippy scrap lift hay tarmac boot moor fetch gry stall match fair` (the last three are tied to places: market day on Skelby Market Place, a match-day fare to Beck Lane, a cob driven from Cob Close to the Fair Field). The seed picks the destinations |
 | `job goto` | put the player (and the vehicle they are in) on the nearest target still to do; beside it when the target is a vehicle to get into or a spot to walk to |
 | `job cancel` | drop the current job |

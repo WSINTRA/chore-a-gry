@@ -212,7 +212,7 @@ fn lineup(sim: &mut Sim) {
 }
 
 impl App {
-    /// Runs one harness command. Unknown commands are ignored.
+    /// Runs one harness command. An unknown one logs an error, which fails a harness run.
     pub fn command(&mut self, line: &str) {
         let mut it = line.split_whitespace();
         let Some(name) = it.next() else { return };
@@ -305,7 +305,7 @@ impl App {
                     "police" => Police,
                     "swat" => Swat,
                     "trap" => Trap,
-                    _ => return,
+                    _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
                 };
                 let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
                 // a trap takes a coat (0 piebald, 1 bay, 2 skewbald, 3 grey) and stands square across
@@ -583,7 +583,9 @@ impl App {
                 let args: Vec<&str> = line.split_whitespace().skip(1).collect();
                 crate::story::command(&mut self.story, s, &args);
             }
-            _ => {}
+            // a name the game does not know, or one of the above without the numbers it needs:
+            // the harness fails the run (it fails any run that logs an error)
+            _ => js::error(&format!("unknown harness command, or missing arguments: \"{line}\"")),
         }
     }
 

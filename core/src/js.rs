@@ -7,6 +7,9 @@ mod imp {
 
     #[wasm_bindgen]
     extern "C" {
+        /// `console.error`: the harness fails a run that logs one (an unknown harness command).
+        #[wasm_bindgen(js_namespace = console, js_name = error)]
+        pub fn error(s: &str);
         #[wasm_bindgen(js_namespace = hw)]
         pub fn keys() -> u32;
         #[wasm_bindgen(js_namespace = hw)]
@@ -96,6 +99,9 @@ mod imp {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod imp {
+    pub fn error(s: &str) {
+        eprintln!("{s}");
+    }
     pub fn keys() -> u32 {
         0
     }

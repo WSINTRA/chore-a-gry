@@ -79,7 +79,8 @@ on frame rate.
 
 ## Epic 2: Checked string contracts (report task 2)
 
-- [ ] **2.1 Unknown commands fail loudly.**
+- [x] **2.1 Unknown commands fail loudly.** (`js::error` is `console.error`; an unknown vehicle
+  for `spawn` fails too. README rows for `hp`, `cash`, `weapon`.)
   - An unknown command in `App::command` logs `console.error`, which fails the harness run.
   - Fix the current mismatches that `contracts.py` lists (for example `cash` and `weapon` are
     undocumented).
@@ -215,3 +216,4 @@ on frame rate.
 | 2026-11-23 | (this) | 1.1 fixed step | 4.2 | 28/29 | 781 | 70% | 6 |
 | 2026-11-23 | (this) | 1.2 seed | 4.1 | 28/29 | 782 | 70% | 6 |
 | 2026-11-23 | (this) | 1.3 game clock | 4.1 | 28/29 | 782 | 70% | 6 |
+| 2026-11-23 | (this) | 2.1 unknown commands | 4.2 | 28/29 | 782 | 70% | 4 |
