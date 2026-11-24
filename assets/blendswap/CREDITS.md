@@ -44,3 +44,16 @@ downloaded:
 | Bus stop | DmitryJDS | https://blendswap.com/blend/11337 | CC-BY-NC-SA (**NC**) |
 | Residential Building Set | 3DHaupt | https://blendswap.com/blend/11697 | CC-BY-NC-SA (**NC**) |
 | Graveyard chapel | ahedov | https://blendswap.com/blend/9865 | CC-BY-SA |
+
+Downloaded from Poly Haven on 2026-11-24 and trialled through `blendswap.py` (not shipped; the
+files stay in the uncommitted `incoming/_ph_*`):
+
+| title | author | page | licence |
+|---|---|---|---|
+| Rollershutter Door | Poly Haven | https://polyhaven.com/a/rollershutter_door | CC0 |
+| Modular Industrial Pipes 01 | Poly Haven | https://polyhaven.com/a/modular_industrial_pipes_01 | CC0 |
+| Large Iron Gate | Poly Haven | https://polyhaven.com/a/large_iron_gate | CC0 |
+| Utility Box 01 | Poly Haven | https://polyhaven.com/a/utility_box_01 | CC0 |
+
+The street furniture (`prop_lamp`, `prop_railing`, `prop_cabinet`, `prop_pole`, `prop_signal`,
+`prop_armco`, `prop_signs`) is the project's own, built by `assets/furniture.py`: no credit owed.
