@@ -246,6 +246,11 @@ The story (`core/src/story/director.rs`): `story_scene story_stage story_stage_i
 story_cut story_shot story_line story_text story_flags story_known story_words story_done
 story_control story_errors` (see `docs/STORY_PIPELINE.md`). Scenarios `story-<scene>` are made by
 the story pipeline (`node harness/story.mjs`); edit the scene file, not the scenario.
+`node cutscenes.mjs [scene...]` films those scenarios as videos for voice auditions (cut scenes and
+conversations at real speed, the rest fast-forwarded, subtitles burned in, recorded takes on the
+sound track) and writes `out/cutscenes/index.html` with every line under its video; `--page`
+only rebuilds the page. Run it on the build machine: `CAG_SLOT=cutscenes harness/remote.sh sh
+'cd harness && node cutscenes.mjs'`, then fetch `harness/out/cutscenes/`.
 
 The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it is not about),
 `bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
