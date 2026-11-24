@@ -161,7 +161,7 @@ const TILES: &[(&str, f32, f32)] = &[
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0x14bd743063634660, 0x71c00a0ca4c3a903),
     ("the green", 0x1abf7cb49b6a23ed, 0x5de201514f25819c),
-    ("high street", 0x789ebaf51692f683, 0x6be9c5547863f193),
+    ("high street", 0x2492b3c7b5036a5a, 0x6be9c5547863f193),
     ("staithe bank terraces", 0xedba57571f4b11c2, 0xf891ce7a31897423),
     ("the heights", 0x9aaf6d679a921ec2, 0x630a36685f551b66),
     ("howe bank estate", 0xb17a9b96ef769b92, 0x25ffbbe639286c07),

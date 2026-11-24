@@ -28,8 +28,8 @@ const TILES: &[(&str, f32, f32)] = &[
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x24e996c88bb2073b, 0x232530a7c0c6f65e),
     ("pigeon bank allotments", 0xf2f62d80f92401a5, 0x51522236395725a5),
-    ("market place", 0x4d98da38b2d41d4a, 0x02e255f0d9713b4a),
-    ("st hilda's church", 0x9d583182ea9cc63e, 0xaebb5a93b4ff274c),
+    ("market place", 0x5623160973251ba6, 0x02e255f0d9713b4a),
+    ("st hilda's church", 0x06922a08b4794280, 0xaebb5a93b4ff274c),
     ("bus station", 0xb952fffaf80a1c77, 0x573bf759e5556992),
     ("hartwell's yard", 0x703b5c106c9e6609, 0x51522236395725a5),
     ("power station", 0xd3148f1951581aad, 0xa960d954bb2cf674),

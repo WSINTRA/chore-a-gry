@@ -31,7 +31,7 @@ const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0, ex: 1.0, ez: 0.0 };
 /// terraces (`PropModel::Lamp`).
 const FURN_LAMPS: bool = true;
 /// Pedestrian guard railings at zebra crossings, signalled junctions and the school gate.
-const FURN_RAILINGS: bool = false;
+const FURN_RAILINGS: bool = true;
 /// Green roadside cabinets: the telephone network's along the streets, a controller at each set
 /// of signals.
 const FURN_CABINETS: bool = false;
