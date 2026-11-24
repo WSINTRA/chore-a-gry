@@ -136,13 +136,13 @@ photo 160 3 -935 110 -1 -905
 wait 1.5
 shot harbour-south-walls
 photo off
-tp -1328 -950 0
+tp -1300 -935 3.14
 wait 5
-aerial 22 14 0
+photo -1300 3 -935 -1330 0 -921
 wait 1.5
 shot under-the-viaduct
 burst under-the-viaduct-motion 2 0.5
-aerial off
+photo off
 tp -835 -930 3.14
 wait 5
 photo -830 2.5 -940 -800 0 -942

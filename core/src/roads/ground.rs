@@ -114,6 +114,11 @@ pub fn beck_depth(width: f32) -> f32 {
 /// the other's level there) comes down to it over its last `MOUTH_REACH` metres, so that the
 /// two meet at one level. `cap`: the highest each cross-section's water may stand (under the
 /// roads graded beside it).
+/// A beck that falls more steeply than this on the whole runs in pools and falls.
+const FALLS_GRADE: f32 = 0.008;
+const FALL_MIN: f32 = 0.35;
+const FALL_MAX: f32 = 1.0;
+
 fn beck_levels(w: &layout::Water, cap: &[f32], mouth: Option<f32>) -> (Vec<Option<f32>>, Vec<f32>) {
     const MOUTH_REACH: f32 = 40.0;
     let full = 1.0 + 0.26 * w.width;
@@ -126,6 +131,28 @@ fn beck_levels(w: &layout::Water, cap: &[f32], mouth: Option<f32>) -> (Vec<Optio
     for k in head..land.len() {
         run = run.min(land[k] - full + dep).min(cap[k]);
         lv[k] = Some(run.max(SEA_Y));
+    }
+    // a gill that falls steeply runs in pools, each held level behind a ledge, and drops from
+    // one to the next over a fall of FALL_MIN..FALL_MAX metres (the steeper, the higher)
+    let len: f32 = w.pts.windows(2).map(|p| dist(p[0], p[1])).sum();
+    let drop = lv[head].unwrap_or(0.0) - lv[land.len() - 1].unwrap_or(0.0);
+    let grade = drop / (len * (1.0 - head as f32 / land.len() as f32)).max(1.0);
+    if grade > FALLS_GRADE {
+        let step = (grade * 40.0).clamp(FALL_MIN, FALL_MAX);
+        let mut pool = f32::MAX;
+        for k in head..land.len() {
+            let Some(l) = lv[k] else { continue };
+            if pool - l > step || pool > cap[k] || l <= SEA_Y + 0.01 {
+                pool = l;
+            }
+            lv[k] = Some(pool.min(cap[k]));
+        }
+        // (a road's hold on the level may have broken a pool: never up again downstream)
+        for k in head + 1..land.len() {
+            if let (Some(a), Some(b)) = (lv[k - 1], lv[k]) {
+                lv[k] = Some(b.min(a));
+            }
+        }
     }
     if let Some(m) = mouth {
         // the last reach eases down from its own level to the other's
@@ -161,8 +188,8 @@ pub struct Flow {
 }
 
 /// Each beck's speed, broken water and distance along, point by point. It runs faster where it
-/// falls more steeply and where it is narrow (0.15 to 1.8 m/s), and breaks for 40 m below each
-/// road it passes under and each pier of a viaduct that stands in it.
+/// falls more steeply and where it is narrow (0.15 to 1.8 m/s), and breaks for 25 m below each
+/// road it passes under and each pier of a viaduct that stands in it (and 10 m below a fall).
 fn beck_flows(net: &Net, g: &Ground) -> (Vec<Vec<f32>>, Vec<Vec<f32>>, Vec<Vec<f32>>) {
     let (mut sp, mut tb, mut al) = (vec![], vec![], vec![]);
     for (i, w) in net.layout.water.iter().enumerate() {
@@ -183,11 +210,12 @@ fn beck_flows(net: &Net, g: &Ground) -> (Vec<Vec<f32>>, Vec<Vec<f32>>, Vec<Vec<f
             })
             .collect();
         // what stands in its way: the roads over it and the viaducts' piers in its channel
-        let mut hits: Vec<f32> = vec![];
+        // (where along it, how far below the water stays broken, how broken)
+        let mut hits: Vec<(f32, f32, f32)> = vec![];
         for ed in &net.edges {
             for (_, at, _) in crossing(ed, &w.pts) {
                 if let Some(k) = (0..m).min_by(|&a, &b| dist(w.pts[a], at).total_cmp(&dist(w.pts[b], at))) {
-                    hits.push(along[k]);
+                    hits.push((along[k], 25.0, 0.8));
                 }
             }
         }
@@ -198,12 +226,20 @@ fn beck_flows(net: &Net, g: &Ground) -> (Vec<Vec<f32>>, Vec<Vec<f32>>, Vec<Vec<f
                 let p = ed.at(d.s - d.half + 2.0 * d.half * j as f32 / n as f32).0;
                 if let Some(k) = (0..m).min_by(|&a, &b| dist(w.pts[a], p).total_cmp(&dist(w.pts[b], p))) {
                     if dist(w.pts[k], p) < w.width * 0.5 + 3.0 {
-                        hits.push(along[k]);
+                        hits.push((along[k], 25.0, 0.8));
                     }
                 }
             }
         }
-        let turb = (0..m).map(|k| hits.iter().map(|h| along[k] - h).filter(|d| *d > -4.0 && *d < 40.0).map(|d| (1.0 - d.max(0.0) / 40.0).powi(2)).fold(0.0f32, f32::max)).collect();
+        // and each fall between pools
+        for k in 1..m {
+            if let (Some(a), Some(b)) = (lv[k - 1], lv[k]) {
+                if a - b > 0.2 {
+                    hits.push((along[k], 10.0, 0.6));
+                }
+            }
+        }
+        let turb = (0..m).map(|k| hits.iter().map(|&(h, len, k0)| (along[k] - h, len, k0)).filter(|(d, len, _)| *d > -3.0 && d < len).map(|(d, len, k0)| k0 * (1.0 - d.max(0.0) / len).powi(2)).fold(0.0f32, f32::max)).collect();
         sp.push(speed);
         tb.push(turb);
         al.push(along);
