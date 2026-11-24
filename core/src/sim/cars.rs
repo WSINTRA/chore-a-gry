@@ -1,0 +1,941 @@
+//! The cars (and the horse traps): their kinds, how the traffic drives, their physics, damage and
+//! crashes. Moved out of `sim.rs` as it was (AGILE.md 10.1).
+use super::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum CarKind {
+    #[default]
+    /// Family saloon.
+    Sedan,
+    /// Hot hatch with a whale-tail spoiler.
+    Sports,
+    /// Panel van.
+    Van,
+    /// Panda car.
+    Police,
+    /// Police carrier van.
+    Swat,
+    /// Rounded 90s supermini.
+    Hatch,
+    /// Boxy 80s city car.
+    Mini,
+    /// Big square 4x4.
+    Jeep,
+    /// A cob in the shafts of a two-wheeled trap. `Car::color` is the horse's coat (0-3).
+    Trap,
+}
+
+/// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
+pub const TRAP_AXLE_BACK: f32 = 1.2;
+
+/// Paces of a horse in harness, m/s: walk, road trot (20 km/h), canter (35 km/h).
+pub(crate) const TRAP_WALK: f32 = 1.8;
+
+pub(crate) const TRAP_TROT: f32 = 5.6;
+
+pub(crate) const TRAP_CANTER: f32 = 9.7;
+
+/// Ground covered by one full stride of a cob at a speed, in metres: short at the walk, long at
+/// the canter. The renderer and the hoof sounds both run off distance / stride.
+pub fn horse_stride(v: f32) -> f32 {
+    let v = v.abs();
+    if v <= 2.0 {
+        1.7
+    } else if v <= TRAP_TROT {
+        1.7 + (v - 2.0) / (TRAP_TROT - 2.0) * 1.2
+    } else {
+        2.9 + ((v - TRAP_TROT) / (TRAP_CANTER - TRAP_TROT)).min(1.0) * 1.3
+    }
+}
+
+/// 0 = standing, 1 = walk, 2 = trot, 3 = canter.
+pub(crate) fn horse_gait(v: f32) -> u8 {
+    let v = v.abs();
+    if v < 0.25 {
+        0
+    } else if v < 2.8 {
+        1
+    } else if v < 7.0 {
+        2
+    } else {
+        3
+    }
+}
+
+pub(crate) struct Spec {
+    pub len: f32,
+    pub w: f32,
+    pub h: f32,
+    pub max: f32,
+    pub acc: f32,
+    pub hp: f32,
+    pub mass: f32,
+}
+
+impl CarKind {
+    pub(crate) fn spec(self) -> Spec {
+        match self {
+            CarKind::Sedan => Spec { len: 4.4, w: 1.72, h: 0.56, max: 31.0, acc: 14.0, hp: 100.0, mass: 1.0 },
+            CarKind::Sports => Spec { len: 4.05, w: 1.72, h: 0.52, max: 45.0, acc: 23.0, hp: 95.0, mass: 0.92 },
+            CarKind::Van => Spec { len: 4.8, w: 1.96, h: 1.14, max: 26.0, acc: 11.0, hp: 140.0, mass: 1.5 },
+            CarKind::Police => Spec { len: 4.2, w: 1.7, h: 0.56, max: 41.0, acc: 21.0, hp: 160.0, mass: 1.1 },
+            CarKind::Swat => Spec { len: 5.2, w: 2.06, h: 1.3, max: 35.0, acc: 17.0, hp: 400.0, mass: 2.2 },
+            CarKind::Hatch => Spec { len: 3.74, w: 1.62, h: 0.58, max: 30.0, acc: 14.5, hp: 85.0, mass: 0.8 },
+            CarKind::Mini => Spec { len: 3.4, w: 1.56, h: 0.52, max: 26.0, acc: 12.0, hp: 70.0, mass: 0.7 },
+            CarKind::Jeep => Spec { len: 4.45, w: 1.82, h: 0.94, max: 33.0, acc: 15.0, hp: 190.0, mass: 1.7 },
+            CarKind::Trap => Spec { len: 4.5, w: 1.6, h: 0.9, max: TRAP_CANTER, acc: 3.2, hp: 80.0, mass: 0.75 },
+        }
+    }
+    pub fn is_cop(self) -> bool {
+        matches!(self, CarKind::Police | CarKind::Swat)
+    }
+}
+
+pub const CAR_COLORS: [u32; 12] = [0xb01c1c, 0xe8e6de, 0xb4b8bc, 0x1f2f5a, 0x1f4a34, 0x1f6a6a, 0x5a2a6a, 0xd8b81e, 0x18191c, 0x6a1a26, 0xc4b488, 0x3a6aa8];
+
+/// What is parked or driving about: mostly small hatchbacks.
+pub(super) fn civilian_kind(r: f32) -> CarKind {
+    if r < 0.27 {
+        CarKind::Hatch
+    } else if r < 0.48 {
+        CarKind::Mini
+    } else if r < 0.7 {
+        CarKind::Sedan
+    } else if r < 0.8 {
+        CarKind::Sports
+    } else if r < 0.9 {
+        CarKind::Jeep
+    } else {
+        CarKind::Van
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Driver {
+    #[default]
+    None,
+    Player,
+    Ai,
+}
+
+#[derive(Clone, Default)]
+pub struct Ai {
+    pub chase: bool,
+    pub fi: i32,
+    pub fj: i32,
+    pub ti: i32,
+    pub tj: i32,
+    pub ni: i32,
+    pub nj: i32,
+    pub panic: f32,
+    pub ignore: f32,
+    pub blocked_t: f32,
+    pub los_t: f32,
+    pub see: bool,
+    pub direct: bool,
+    pub fire_cd: f32,
+    pub replan: f32,
+    /// The town bus (`bus.rs`): the place on its route of the junction it is heading for.
+    pub bus: Option<u8>,
+    /// How long it has stood at the stop it is at (0 when it is not at one).
+    pub wait: f32,
+}
+
+#[derive(Default)]
+pub struct Car {
+    pub id: u32,
+    /// On the deck of a bridge rather than the road under it (`world::level`).
+    pub upper: bool,
+    pub kind: CarKind,
+    pub color: u32,
+    pub x: f32,
+    pub z: f32,
+    pub h: f32,
+    pub vx: f32,
+    pub vz: f32,
+    pub hp: f32,
+    pub throttle: f32,
+    pub steer: f32,
+    pub hb: bool,
+    pub driver: Driver,
+    pub ai: Option<Ai>,
+    pub officers: u8,
+    pub wreck: bool,
+    pub burn: f32,
+    pub wreck_t: f32,
+    pub stuck: f32,
+    pub rev: f32,
+    pub rev_steer: f32,
+    pub fx_t: f32,
+    pub p_hit: bool,
+    pub pristine: bool,
+    pub dead: bool,
+    pub roll: f32,
+    pub rad: f32,
+    pub off: f32,
+    /// One of the player's own vehicles (1 hot hatch, 2 van, 3 4x4): never tidied away.
+    pub own: u8,
+    /// In use by the current job: never tidied away.
+    pub job: bool,
+    /// Extra top speed and pull as a fraction (engine tune).
+    pub boost: f32,
+    /// Distance travelled along its own heading, metres (wheels turn by it).
+    pub odo: f32,
+    /// Turn rate, radians a second.
+    pub yaw_rate: f32,
+    // --- horse and trap only ---
+    /// Driver is asking for more than a trot (Shift for the player, fright for others).
+    pub push: bool,
+    /// Wind left for cantering, 0..1; `blown` until it has some back.
+    pub wind: f32,
+    pub blown: bool,
+    /// Seconds the horse will run on whatever the driver wants: it has taken fright.
+    pub bolt: f32,
+    /// Speed the driver is holding the horse to (0 = whatever the pace allows).
+    pub pace: f32,
+    /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
+    pub stride: f32,
+    /// GANG HOOK: one of Mallone's motors (1 after the player, 2 called off: ordinary traffic).
+    pub gang: u8,
+}
+
+impl Car {
+    pub fn fwd(&self) -> f32 {
+        self.vx * self.h.sin() + self.vz * self.h.cos()
+    }
+    pub fn speed(&self) -> f32 {
+        self.vx.hypot(self.vz)
+    }
+    pub fn is_trap(&self) -> bool {
+        self.kind == CarKind::Trap
+    }
+    /// A trap with no health left has shed a wheel: it stays where it is. The horse is unhurt.
+    pub fn broken(&self) -> bool {
+        self.kind == CarKind::Trap && self.hp <= 0.0
+    }
+    /// A point given in the vehicle's frame (metres to its right, metres forward) in the world.
+    pub fn local(&self, right: f32, fwd: f32) -> (f32, f32) {
+        let (sh, ch) = (self.h.sin(), self.h.cos());
+        (self.x + fwd * sh - right * ch, self.z + fwd * ch + right * sh)
+    }
+    /// The inverse of `local`.
+    pub fn to_local(&self, x: f32, z: f32) -> (f32, f32) {
+        let (sh, ch) = (self.h.sin(), self.h.cos());
+        let (dx, dz) = (x - self.x, z - self.z);
+        (-dx * ch + dz * sh, dx * sh + dz * ch)
+    }
+}
+
+/// Where the driver sits, in the vehicle's frame: (metres right of the centre line, metres ahead
+/// of the centre, height of the hips above the ground). Right-hand drive. For the cars it is the
+/// hip point the model was built round (`car_<kind>.json`).
+pub fn seat_local(kind: CarKind) -> (f32, f32, f32) {
+    let sp = kind.spec();
+    if let Some(info) = crate::meshgen::car_info(kind as usize) {
+        return (-info.seat.x, info.seat.z, info.seat.y);
+    }
+    match kind {
+        CarKind::Trap => (0.26, 0.1 - TRAP_AXLE_BACK, 1.36),
+        CarKind::Van | CarKind::Swat => (sp.w * 0.24, sp.len * 0.16, 0.74),
+        CarKind::Jeep => (sp.w * 0.22, 0.05, 0.66),
+        _ => (sp.w * 0.21, -0.05, 0.44),
+    }
+}
+
+/// Where somebody stands to get in: outside a front door (`side` 1 = the right-hand side, the
+/// driver's; -1 = the left), or at the trap's step. The doors are hinged at the front and swing
+/// out about a metre, so he stands level with the door's back edge, clear of its sweep.
+pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
+    let sp = kind.spec();
+    match kind {
+        CarKind::Trap => (side * 1.22, 0.47 - TRAP_AXLE_BACK),
+        _ => (side * (sp.w / 2.0 + 0.45), seat_local(kind).1 - 0.42),
+    }
+}
+
+impl Sim {
+    pub fn spawn_car(&mut self, kind: CarKind, x: f32, z: f32, h: f32, color: u32) -> u32 {
+        let id = self.id();
+        let sp = kind.spec();
+        let rad = sp.w * 0.56;
+        self.cars.push(Car { id, kind, color, x, z, h, hp: sp.hp, burn: -1.0, hb: true, pristine: true, rad, off: sp.len / 2.0 - rad, wind: 1.0, ..Default::default() });
+        id
+    }
+
+    /// Harness: an NPC horse and trap on a lane near the player.
+    pub fn spawn_npc_trap(&mut self) -> bool {
+        self.force_trap = true;
+        let ok = self.spawn_traffic(true);
+        self.force_trap = false;
+        ok
+    }
+
+    /// Harness: sits the player on the nearest vehicle at once, no getting in.
+    pub fn mount_nearest(&mut self) {
+        let (px, pz) = (self.player.x, self.player.z);
+        let best = (0..self.cars.len()).filter(|i| !self.cars[*i].wreck && self.cars[*i].burn < 0.0).min_by(|a, b| (self.cars[*a].x - px).hypot(self.cars[*a].z - pz).total_cmp(&(self.cars[*b].x - px).hypot(self.cars[*b].z - pz)));
+        if let Some(i) = best {
+            if let Some(j) = self.player_car() {
+                self.cars[j].driver = Driver::None;
+            }
+            if self.cars[i].driver == Driver::Ai {
+                self.bail_out(i, false);
+            }
+            self.seat_player(i);
+            self.cam.yaw = self.cars[i].h;
+        }
+    }
+
+    pub(super) fn spawn_traffic(&mut self, initial: bool) -> bool {
+        self.spawn_traffic_graph(initial)
+    }
+
+    pub(super) fn hurt_car(&mut self, i: usize, dmg: f32, by_player: bool) {
+        let bail;
+        {
+            let c = &mut self.cars[i];
+            if c.wreck {
+                return;
+            }
+            if c.kind == CarKind::Trap {
+                // A trap takes knocks until a wheel comes off; nothing burns or blows up and the
+                // horse is never hurt. It just will not go until it is mended.
+                c.pristine = false;
+                let was = c.hp;
+                c.hp = (c.hp - dmg * 0.6).max(0.0);
+                if was <= 0.0 || c.hp > 0.0 {
+                    return;
+                }
+                c.bolt = 0.0;
+                c.throttle = 0.0;
+                c.hb = true;
+                let (x, z, ai, pl) = (c.x, c.z, c.driver == Driver::Ai, c.driver == Driver::Player);
+                self.snd("crash", x, z, 0.7);
+                if ai {
+                    self.bail_out(i, true);
+                }
+                if pl {
+                    self.fx.push(Fx::Toast("THE TRAP'S SHED A WHEEL".into()));
+                } else if by_player {
+                    self.crime(8.0, 1);
+                }
+                return;
+            }
+            c.hp -= dmg;
+            c.pristine = false;
+            if by_player {
+                c.p_hit = true;
+            }
+            if c.hp > 0.0 || c.burn >= 0.0 {
+                return;
+            }
+            c.hp = 0.0;
+            c.burn = crate::fx::FUSE;
+            bail = c.driver == Driver::Ai;
+        }
+        if bail {
+            self.bail_out(i, true);
+        }
+    }
+
+    /// AI occupants leave the car.
+    pub(super) fn bail_out(&mut self, i: usize, panic: bool) {
+        let (x, z, h, cop, swat, n) = {
+            let c = &mut self.cars[i];
+            let r = (c.x, c.z, c.h, c.kind.is_cop(), c.kind == CarKind::Swat, c.officers);
+            c.driver = Driver::None;
+            c.ai = None;
+            c.officers = 0;
+            c.throttle = 0.0;
+            c.hb = true;
+            r
+        };
+        let (lx, lz) = (h.cos(), -h.sin());
+        if cop {
+            for k in 0..n.max(1) {
+                let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+                let back = (k / 2) as f32 * 1.4;
+                let idx = self.spawn_human(if swat { HKind::Swat } else { HKind::Cop }, x + lx * 1.9 * side - h.sin() * back, z + lz * 1.9 * side - h.cos() * back);
+                self.humans[idx].armed = true;
+            }
+        } else {
+            let idx = self.spawn_human(HKind::Ped, x + lx * 1.9, z + lz * 1.9);
+            let hmn = &mut self.humans[idx];
+            hmn.node = None;
+            if panic {
+                hmn.panic = 12.0;
+                hmn.threat = (x, z);
+            }
+        }
+    }
+
+    pub(super) fn lane_steer(car_x: f32, car_z: f32, car_h: f32, vf: f32, ai: &Ai) -> (f32, f32, f32) {
+        graph::lane_steer(car_x, car_z, car_h, vf, ai)
+    }
+
+    /// Where a driver heading for (ti, tj) goes after it. Only along roads that are there
+    /// (`world::neighbors`); ordinary traffic keeps out of dead ends and turns back only when
+    /// there is no other way on.
+    pub(crate) fn pick_next(&mut self, ai: &Ai, chase: bool) -> (i32, i32) {
+        let (nb, n) = neighbors(ai.ti, ai.tj);
+        if n == 0 {
+            return (ai.fi, ai.fj);
+        }
+        if chase {
+            let mut best = nb[0];
+            let mut bs = f32::MAX;
+            for k in &nb[..n] {
+                let (x, z) = node_pos(k.0, k.1);
+                let mut sc = (x - self.player.x).hypot(z - self.player.z) + self.rng.range(0.0, 12.0);
+                if *k == (ai.fi, ai.fj) {
+                    sc += 70.0;
+                }
+                if sc < bs {
+                    bs = sc;
+                    best = *k;
+                }
+            }
+            best
+        } else {
+            let from = (ai.fi, ai.fj);
+            let (th, tn) = through_neighbors(ai.ti, ai.tj);
+            let mut on = [(0, 0); 4];
+            let mut m = 0;
+            for k in &th[..tn] {
+                if *k != from {
+                    on[m] = *k;
+                    m += 1;
+                }
+            }
+            if m == 0 {
+                // off the through network (it should not be): any way on, or back
+                for k in &nb[..n] {
+                    if *k != from {
+                        on[m] = *k;
+                        m += 1;
+                    }
+                }
+            }
+            if m == 0 {
+                from
+            } else {
+                on[self.rng.idx(m)]
+            }
+        }
+    }
+
+    pub(super) fn car_ai(&mut self, i: usize, dt: f32) {
+        if self.cars[i].wreck || self.cars[i].burn >= 0.0 || self.cars[i].driver != Driver::Ai {
+            return;
+        }
+        let Some(mut ai) = self.cars[i].ai.take() else { return };
+        let (cx, cz, ch, vf, kind) = {
+            let c = &self.cars[i];
+            (c.x, c.z, c.h, c.fwd(), c.kind)
+        };
+        let sp = kind.spec();
+        let (px, pz) = (self.player.x, self.player.z);
+        let (mut throttle, mut steer, mut hb) = (0.0f32, 0.0f32, false);
+        let mut deploy = false;
+        // the speed a trap's driver holds the horse to
+        let mut pace = 0.0f32;
+        ai.panic -= dt;
+        ai.ignore -= dt;
+
+        // GANG HOOK: one of Mallone's motors chases whatever the police heat
+        let gang = self.cars[i].gang == 1;
+        let mut gang_out = false;
+        let chase = ai.chase && (self.heat.level > 0 || gang) && !self.player.dead;
+        if chase {
+            let (dx, dz) = (px - cx, pz - cz);
+            let d = dx.hypot(dz);
+            ai.los_t -= dt;
+            if ai.los_t <= 0.0 {
+                ai.los_t = 0.25;
+                ai.see = d < 140.0 && !self.world.los_blocked(cx, cz, px, pz);
+            }
+            if ai.see && d < 110.0 && !gang {
+                self.heat.seen = true;
+            }
+            let ps = self.player.vx.hypot(self.player.vz);
+            if gang && ai.see && d < 48.0 {
+                // GANG HOOK: close and in sight, it boxes him in rather than ramming him
+                ai.direct = true;
+                let (t, s, h, out) = self.gang_drive(i);
+                (throttle, steer, hb, gang_out) = (t, s, h, out);
+            } else if ai.see && d < 55.0 && !gang {
+                ai.direct = true;
+                let lead = (d / 40.0).min(1.0) * 0.6;
+                let (tx, tz) = (px + self.player.vx * lead, pz + self.player.vz * lead);
+                let err = wrap_angle((tx - cx).atan2(tz - cz) - ch);
+                steer = (err * 2.5).clamp(-1.0, 1.0);
+                let foot_cops = self.humans.iter().filter(|h| h.kind != HKind::Ped && !h.dead).count();
+                if ps < 4.0 && d < 15.0 {
+                    throttle = if vf > 1.0 { -1.0 } else { 0.0 };
+                    if vf.abs() < 2.5 && foot_cops < 12 {
+                        deploy = true;
+                    }
+                } else {
+                    throttle = if err.abs() > 1.2 && vf > 10.0 { -0.5 } else { 1.0 };
+                    hb = err.abs() > 0.9 && vf > 14.0;
+                }
+            } else {
+                if ai.direct {
+                    ai.direct = false;
+                    let (ni, nj) = nearest_node(cx, cz);
+                    ai.fi = ni;
+                    ai.fj = nj;
+                    ai.ti = ni;
+                    ai.tj = nj;
+                    let t = self.pick_next(&ai, true);
+                    ai.ti = t.0;
+                    ai.tj = t.1;
+                    let n = self.pick_next(&ai, true);
+                    ai.ni = n.0;
+                    ai.nj = n.1;
+                }
+                ai.replan -= dt;
+                let (mut err, mut s, mut l) = Self::lane_steer(cx, cz, ch, vf, &ai);
+                if s > l - 9.0 {
+                    ai.fi = ai.ti;
+                    ai.fj = ai.tj;
+                    ai.ti = ai.ni;
+                    ai.tj = ai.nj;
+                    let n = self.pick_next(&ai, true);
+                    ai.ni = n.0;
+                    ai.nj = n.1;
+                    (err, s, l) = Self::lane_steer(cx, cz, ch, vf, &ai);
+                } else if ai.replan <= 0.0 && s < l - 30.0 {
+                    ai.replan = 0.4;
+                    let n = self.pick_next(&ai, true);
+                    ai.ni = n.0;
+                    ai.nj = n.1;
+                }
+                steer = (err * 2.2).clamp(-1.0, 1.0);
+                let turning = (ai.ti - ai.fi, ai.tj - ai.fj) != (ai.ni - ai.ti, ai.nj - ai.tj);
+                let mut tgt = sp.max * 0.9;
+                if turning && s > l - 34.0 {
+                    tgt = 9.5;
+                }
+                if err.abs() > 0.45 {
+                    tgt = tgt.min(9.0);
+                }
+                throttle = if vf < tgt { 1.0 } else if vf > tgt + 3.0 { -0.8 } else { 0.0 };
+            }
+            if !gang && self.heat.level >= 3 && ai.see && d < 34.0 {
+                ai.fire_cd -= dt;
+                if ai.fire_cd <= 0.0 {
+                    ai.fire_cd = 0.7 + self.rng.range(0.0, 0.6);
+                    self.cop_shoot(v3(cx, ground_y(cx, cz) + 1.3, cz), d, 0.5, 6.0);
+                }
+            }
+        } else {
+            let (mut err, mut s, mut l) = Self::lane_steer(cx, cz, ch, vf, &ai);
+            if s > l - 9.0 {
+                ai.fi = ai.ti;
+                ai.fj = ai.tj;
+                ai.ti = ai.ni;
+                ai.tj = ai.nj;
+                // the bus goes where its route goes; anyone else chooses a turning
+                let n = match ai.bus {
+                    Some(k) => {
+                        let (k2, n) = crate::bus::bus_next(k);
+                        ai.bus = Some(k2);
+                        ai.wait = 0.0;
+                        n
+                    }
+                    // DRIVEN HOOK: somebody taking the player somewhere goes the shortest way
+                    None => match self.driven_next(i, &ai) {
+                        Some(n) => n,
+                        None => self.pick_next(&ai, false),
+                    },
+                };
+                ai.ni = n.0;
+                ai.nj = n.1;
+                (err, s, l) = Self::lane_steer(cx, cz, ch, vf, &ai);
+            }
+            steer = (err * 2.2).clamp(-1.0, 1.0);
+            let panic = ai.panic > 0.0;
+            let trap = kind == CarKind::Trap;
+            let mut tgt: f32 = if trap {
+                if panic { TRAP_CANTER } else { TRAP_TROT }
+            } else if panic {
+                24.0
+            } else {
+                11.0
+            };
+            if !panic && !trap {
+                tgt = graph::cruise(&ai);
+            }
+            if err.abs() > 0.35 {
+                tgt = tgt.min(if trap { 2.6 } else { 6.0 });
+            }
+            if s > l - 24.0 && !panic {
+                tgt = tgt.min(if trap { 3.4 } else { 7.5 });
+            }
+            // the bus pulls up at its stop on the way in to a junction, and stands a while
+            let mut halt = false;
+            if let Some(st) = ai.bus.filter(|_| !panic).and_then(crate::bus::bus_stop_at) {
+                if ai.wait < crate::bus::BUS_WAIT && s > st.s - 34.0 && s < st.s + 6.0 {
+                    if s > st.s - 3.0 {
+                        halt = true;
+                        ai.wait = if vf.abs() < 0.6 { ai.wait + dt } else { ai.wait.max(0.01) };
+                    } else {
+                        tgt = tgt.min(if s > st.s - 14.0 { 3.0 } else { 6.0 });
+                    }
+                }
+            }
+            let mut blocked = !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
+            if !panic && ai.ignore <= 0.0 {
+                let (fx, fz) = (ch.sin(), ch.cos());
+                let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 };
+                let mut check = |ox: f32, oz: f32| {
+                    let (rx, rz) = (ox - cx, oz - cz);
+                    let ahead = rx * fx + rz * fz;
+                    let lat = -rx * fz + rz * fx;
+                    ahead > 0.5 && ahead < reach && lat.abs() < 1.8
+                };
+                for (k, o) in self.cars.iter().enumerate() {
+                    if k != i && check(o.x, o.z) {
+                        // something slower going the same way (a trap, as often as not): sit
+                        // behind it at its pace instead of braking and surging
+                        let gap = (o.x - cx) * fx + (o.z - cz) * fz - o.kind.spec().len * 0.5 - sp.len * 0.5;
+                        let lead = o.vx * fx + o.vz * fz;
+                        if gap > 2.2 && lead > 1.0 {
+                            tgt = tgt.min(lead * if gap > 5.0 { 1.05 } else { 0.9 });
+                            continue;
+                        }
+                        blocked = true;
+                        break;
+                    }
+                }
+                if !blocked {
+                    blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz));
+                }
+                blocked |= self.gives_way(i, &ai);
+            }
+            // DRIVEN HOOK: there: it pulls up
+            if self.driven_halt(i) {
+                halt = true;
+            }
+            if blocked {
+                ai.blocked_t += dt;
+                if ai.blocked_t > 6.0 {
+                    ai.blocked_t = 0.0;
+                    ai.ignore = 2.5;
+                }
+                throttle = if vf > 0.5 { -1.0 } else { 0.0 };
+            } else {
+                ai.blocked_t = 0.0;
+                throttle = if trap || vf < tgt { 0.7 } else if vf > tgt + 2.0 { -0.4 } else { 0.0 };
+                pace = tgt;
+                if halt {
+                    throttle = if vf > 0.4 { -1.0 } else { 0.0 };
+                    hb = vf.abs() < 0.6;
+                }
+            }
+        }
+
+        if deploy {
+            self.cars[i].ai = Some(ai);
+            self.bail_out(i, false);
+            return;
+        }
+        if gang_out {
+            // GANG HOOK: pulled up by him: the lads get out
+            self.cars[i].ai = Some(ai);
+            self.gang_deploy(i);
+            return;
+        }
+        let rs = self.rng.sign();
+        let c = &mut self.cars[i];
+        if c.rev > 0.0 {
+            c.rev -= dt;
+            throttle = -1.0;
+            steer = c.rev_steer;
+            hb = false;
+        } else if throttle > 0.5 && vf.abs() < 0.8 {
+            c.stuck += dt;
+            if c.stuck > 1.4 {
+                c.stuck = 0.0;
+                c.rev = 1.3;
+                c.rev_steer = if steer.abs() > 0.2 { -steer.signum() } else { rs };
+            }
+        } else {
+            c.stuck = 0.0;
+        }
+        c.throttle = throttle;
+        c.steer = steer;
+        c.hb = hb;
+        if c.kind == CarKind::Trap {
+            // the driver holds the horse to a pace; a frightened driver lets it run
+            c.push = ai.panic > 0.0;
+            c.pace = pace;
+        }
+        c.ai = Some(ai);
+    }
+
+    pub(super) fn car_physics(&mut self, i: usize, dt: f32) {
+        let mut impact = 0.0f32;
+        let mut explode = false;
+        let is_player;
+        {
+            let c = &mut self.cars[i];
+            let sp = c.kind.spec();
+            is_player = c.driver == Driver::Player;
+            if c.wreck {
+                c.throttle = 0.0;
+                c.steer = 0.0;
+                c.hb = true;
+            }
+            let (sh, ch) = (c.h.sin(), c.h.cos());
+            let mut vf = c.vx * sh + c.vz * ch;
+            let mut vl = -c.vx * ch + c.vz * sh;
+            let on_sand = c.x > BEACH0;
+            let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
+            let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
+            let trap = c.kind == CarKind::Trap;
+            if trap {
+                // A horse has paces, not a throttle: it walks off, settles into a road trot, and
+                // canters for as long as its wind lasts when pushed. Reins held in (the handbrake
+                // key) with forward asked gives a walk; a frightened horse runs for a few seconds
+                // whatever the driver wants.
+                c.bolt = (c.bolt - dt).max(0.0);
+                let bolting = c.bolt > 0.0 && !c.broken();
+                let canter = (c.push && !c.blown) || bolting;
+                if vf > TRAP_TROT + 0.8 && !bolting {
+                    c.wind = (c.wind - dt / 9.0).max(0.0);
+                    if c.wind <= 0.0 {
+                        c.blown = true;
+                    }
+                } else {
+                    c.wind = (c.wind + dt / 16.0).min(1.0);
+                    if c.wind > 0.4 {
+                        c.blown = false;
+                    }
+                }
+                let hold = if c.hp < sp.hp * 0.4 { TRAP_TROT * 0.75 } else { TRAP_CANTER } * if on_sand { 0.8 } else { 1.0 };
+                let (tgt, rate) = if c.broken() {
+                    (0.0, 8.0)
+                } else if bolting {
+                    (TRAP_CANTER * 0.95, 4.5)
+                } else if th > 0.0 {
+                    let g = if c.hb { TRAP_WALK } else if canter { TRAP_CANTER } else { TRAP_TROT };
+                    let g = if c.pace > 0.0 { g.min(c.pace.max(1.0)) } else { g };
+                    (g.min(hold), if vf > g { 3.0 } else { sp.acc })
+                } else if th < 0.0 {
+                    // pull up, then back a step at a time
+                    if vf > 0.3 { (0.0, 6.5) } else { (-1.0, 1.5) }
+                } else if c.hb {
+                    (0.0, 6.5)
+                } else {
+                    (0.0, 1.6)
+                };
+                vf += (tgt - vf).clamp(-rate * dt, rate * dt);
+                if c.x > SHORE {
+                    vf -= vf * 3.0 * dt;
+                }
+                vl *= (-12.0 * dt).exp();
+                // a long turnout swings wide: no spinning on the spot, no sliding the back out
+                let yaw = c.steer * 1.25 * (vf / 5.5).clamp(-1.0, 1.0) / (1.0 + vf.abs() / 20.0) * if bolting { 0.6 } else { 1.0 };
+                c.yaw_rate = yaw;
+                c.h += yaw * dt;
+                c.stride += vf.abs() * dt / horse_stride(vf);
+            } else if th > 0.0 {
+                if vf < max {
+                    vf += th * sp.acc * dt * if vf < 0.0 { 2.0 } else { 1.0 };
+                }
+            } else if th < 0.0 {
+                if vf > 1.0 {
+                    vf += th * 30.0 * dt;
+                } else if vf > -sp.max * 0.35 {
+                    vf += th * sp.acc * 0.7 * dt;
+                }
+            }
+            if !trap {
+                vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt;
+                if c.x > SHORE {
+                    vf -= vf * 3.0 * dt;
+                }
+                if c.hb {
+                    vf -= vf.signum() * vf.abs().min(14.0 * dt);
+                }
+                vl *= (-(if c.hb { 2.2 } else if on_sand { 4.0 } else { 9.0 }) * dt).exp();
+                let sf = (vf / 7.0).clamp(-1.0, 1.0) / (1.0 + vf.abs() / 45.0);
+                c.yaw_rate = c.steer * 2.4 * sf * if c.hb { 1.5 } else { 1.0 };
+                c.h += c.yaw_rate * dt;
+            }
+            c.odo += vf * dt;
+            c.vx = sh * vf - ch * vl;
+            c.vz = ch * vf + sh * vl;
+            let was = road_y(c.x, c.z, c.upper);
+            c.x += c.vx * dt;
+            c.z += c.vz * dt;
+            c.upper = level(c.x, c.z, c.upper, was);
+            c.roll += ((vl * 0.02).clamp(-0.12, 0.12) - c.roll) * (8.0 * dt).min(1.0);
+
+            let (sh, ch) = (c.h.sin(), c.h.cos());
+            // (up on a bridge there is nothing to hit but its parapets)
+            for s in [1.0f32, -1.0, 0.0] {
+                let (mut px, mut pz) = (c.x + sh * c.off * s, c.z + ch * c.off * s);
+                let hit = if c.upper { crate::roads::ground::deck_keep(&mut px, &mut pz, c.rad) } else { self.world.collide_circle(&mut px, &mut pz, c.rad) };
+                if let Some((nx, nz)) = hit {
+                    c.x = px - sh * c.off * s;
+                    c.z = pz - ch * c.off * s;
+                    let vn = c.vx * nx + c.vz * nz;
+                    if vn < 0.0 {
+                        c.vx -= 1.3 * vn * nx;
+                        c.vz -= 1.3 * vn * nz;
+                        impact = impact.max(-vn);
+                        c.h += s * (ch * nx - sh * nz) * (-vn).min(10.0) * 0.02;
+                    }
+                }
+            }
+            if c.x > MAX_X {
+                c.x = MAX_X;
+                c.vx = c.vx.min(0.0);
+            }
+
+            // FIRE (fx.rs): the steam, smoke and flames of a damaged, burning or burnt-out car are
+            // made by `fx::Effects` from its state (hp, burn, wreck_t); here only the fuse runs and
+            // the wreck cools until it is cleared away.
+            if c.burn >= 0.0 {
+                c.burn -= dt;
+                if c.burn < 0.0 {
+                    explode = true;
+                }
+            } else if c.wreck {
+                c.wreck_t += dt;
+                if c.wreck_t > crate::fx::WRECK_GONE {
+                    c.dead = true;
+                }
+            }
+        }
+        if impact > 5.0 {
+            if is_player {
+                self.fx.push(Fx::Sound { name: "crash", vol: (impact / 22.0).min(1.0) });
+                self.cam.shake = self.cam.shake.max((impact / 60.0).min(0.4));
+            }
+            self.hurt_car(i, (impact - 5.0) * if is_player { 1.1 } else { 1.6 }, false);
+        }
+        if explode {
+            self.explode_car(i);
+        }
+    }
+
+    pub(super) fn explode_car(&mut self, i: usize) {
+        let (x, z, p_hit, cop, was_player) = {
+            let c = &mut self.cars[i];
+            c.wreck = true;
+            c.burn = -1.0;
+            c.wreck_t = 0.0;
+            c.hp = 0.0;
+            (c.x, c.z, c.p_hit, c.kind.is_cop(), c.driver == Driver::Player)
+        };
+        if was_player {
+            self.exit_car();
+            self.hurt_player(250.0);
+        }
+        self.explode(v3(x, ground_y(x, z) + 1.0, z), 9.0, 140.0, p_hit);
+        if p_hit {
+            if cop {
+                self.crime(40.0, 3);
+                self.player.cash += 500;
+            } else {
+                self.crime(10.0, 1);
+                self.player.cash += 100;
+            }
+        }
+    }
+
+    pub(super) fn collide_cars(&mut self) {
+        let n = self.cars.len();
+        for a in 0..n {
+            for b in (a + 1)..n {
+                let (l, r) = self.cars.split_at_mut(b);
+                let (ca, cb) = (&mut l[a], &mut r[0]);
+                if ca.upper != cb.upper {
+                    continue;
+                }
+                let reach = ca.rad + cb.rad + ca.off + cb.off;
+                if (ca.x - cb.x).abs() > reach || (ca.z - cb.z).abs() > reach {
+                    continue;
+                }
+                if ca.speed() < 0.05 && cb.speed() < 0.05 {
+                    continue;
+                }
+                let (sa, cha, sb, chb) = (ca.h.sin(), ca.h.cos(), cb.h.sin(), cb.h.cos());
+                let mut best: Option<(f32, f32, f32, f32, f32)> = None; // pen, nx, nz, sa, sb
+                for s in [1.0f32, 0.0, -1.0] {
+                    for t in [1.0f32, 0.0, -1.0] {
+                        let (ax, az) = (ca.x + sa * ca.off * s, ca.z + cha * ca.off * s);
+                        let (bx, bz) = (cb.x + sb * cb.off * t, cb.z + chb * cb.off * t);
+                        let (dx, dz) = (ax - bx, az - bz);
+                        let d = dx.hypot(dz);
+                        let pen = ca.rad + cb.rad - d;
+                        if pen > 0.0 && d > 1e-4 && best.map_or(true, |q| pen > q.0) {
+                            best = Some((pen, dx / d, dz / d, s, t));
+                        }
+                    }
+                }
+                let Some((pen, nx, nz, s, t)) = best else { continue };
+                let (ma, mb) = (ca.kind.spec().mass, cb.kind.spec().mass);
+                let wa = mb / (ma + mb);
+                ca.x += nx * pen * wa;
+                ca.z += nz * pen * wa;
+                cb.x -= nx * pen * (1.0 - wa);
+                cb.z -= nz * pen * (1.0 - wa);
+                let rel = (ca.vx - cb.vx) * nx + (ca.vz - cb.vz) * nz;
+                if rel >= 0.0 {
+                    continue;
+                }
+                let j = -(1.3) * rel / (1.0 / ma + 1.0 / mb);
+                ca.vx += j / ma * nx;
+                ca.vz += j / ma * nz;
+                cb.vx -= j / mb * nx;
+                cb.vz -= j / mb * nz;
+                let imp = -rel;
+                ca.h += s * (cha * nx - sa * nz) * imp.min(10.0) * 0.015;
+                cb.h += t * (chb * -nx - sb * -nz) * imp.min(10.0) * 0.015;
+                ca.pristine = false;
+                cb.pristine = false;
+                let pa = ca.driver == Driver::Player;
+                let pb = cb.driver == Driver::Player;
+                let (cop_a, cop_b) = (ca.kind.is_cop(), cb.kind.is_cop());
+                let (ai_a, ai_b) = (ca.driver == Driver::Ai, cb.driver == Driver::Ai);
+                if imp > 6.0 {
+                    if let Some(ai) = ca.ai.as_mut() {
+                        if !ai.chase {
+                            ai.panic = 5.0;
+                        }
+                    }
+                    if let Some(ai) = cb.ai.as_mut() {
+                        if !ai.chase {
+                            ai.panic = 5.0;
+                        }
+                    }
+                }
+                let (mx, mz) = ((ca.x + cb.x) * 0.5, (ca.z + cb.z) * 0.5);
+                if imp > 4.0 {
+                    let dmg = (imp - 4.0) * 1.3;
+                    // ramming favours the player a little so chases last
+                    let (fa, fb) = (if pa { 0.6 } else { 1.0 }, if pb { 0.6 } else { 1.0 });
+                    self.hurt_car(a, dmg * wa * 2.0 * fa, pb);
+                    self.hurt_car(b, dmg * (1.0 - wa) * 2.0 * fb, pa);
+                    self.fx.push(Fx::Spark { p: v3(mx, ground_y(mx, mz) + 0.8, mz) });
+                    if pa || pb {
+                        self.fx.push(Fx::Sound { name: "crash", vol: (imp / 22.0).min(1.0) });
+                        self.cam.shake = self.cam.shake.max((imp / 60.0).min(0.4));
+                        if imp > 8.0 {
+                            if (pa && cop_b) || (pb && cop_a) {
+                                self.crime(5.0, 1);
+                            } else if (pa && ai_b) || (pb && ai_a) {
+                                self.crime(3.0, 1);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

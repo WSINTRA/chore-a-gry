@@ -404,6 +404,19 @@ on frame rate.
     `sim.rs` and the five files split from it as `Sim`'s own (`SIM_OWN`); `sim/moves.rs` and
     `sim/graph.rs`, which were always files of their own, stay outside as before. It prints the
     old count beside the new one. Both 772 before the split.
+  - How each move is made and checked: the items and the `impl Sim` methods go as they were,
+    with their comments, into the new file under `use super::*;`, and `sim.rs` re-exports it
+    (`mod cars; pub use cars::*;`), so every path (`crate::sim::Car`) still works. These are
+    `sim`'s face, not shims to remove: the rest of the crate keeps naming `sim::`. A private item
+    gains `pub(super)`, which is the reach it had (private in `sim` is seen by `sim` and its
+    children); nothing else changes. A script checks each move: the old `sim.rs`'s lines are the
+    new `sim.rs`'s and the new file's, ignoring blank lines and the `pub(super) `, apart from the
+    new file's doc, its `use`, the `impl Sim {` around the methods and the `mod` lines.
+  - [x] **10.1b** `sim/cars.rs`: the kinds (and the trap's gaits), the AI, the car and its
+    seats and doors; spawning traffic and traps, damage, bailing out, steering, driving, physics,
+    wrecks and crashes (`car_ai`, `car_physics`, `collide_cars`). Getting in and out stays with
+    the player, as in `sim.rs`'s own sections (first tried in cars, it made a file of 1163 code
+    lines).
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
@@ -581,3 +594,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | merged into main (skeleton v2, story places, beats 7-12, roof loads) | 5.3 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 8.4b ragdoll settling tests, skeleton v2 (untested code 18%; holds on 8.4b and epic 10 lifted) | 5.4 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1a cohesion.py counts the files split from sim.rs as Sim's own (old count 772 too) | 5.4 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1b sim/cars.rs (sim.rs 3917 -> 2984 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
