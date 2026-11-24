@@ -165,7 +165,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("staithe bank terraces", 0xba262e6f2484a447, 0xf891ce7a31897423),
     ("the heights", 0x9aaf6d679a921ec2, 0x630a36685f551b66),
     ("howe bank estate", 0xb17a9b96ef769b92, 0x25ffbbe639286c07),
-    ("bypass bridge", 0xb7ee8838ae5bc43f, 0x2f13f61a3b0c16dc),
+    ("bypass bridge", 0x4cdcad53de65429d, 0x2f13f61a3b0c16dc),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0xb060e02d988f0da8, 0x51522236395725a5),
     ("blea rigg mine", 0x434bc77f499a6018, 0x51522236395725a5),

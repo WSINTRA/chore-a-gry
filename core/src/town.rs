@@ -43,7 +43,7 @@ const FURN_SIGNALS: bool = true;
 const FURN_ARMCO: bool = true;
 /// Road signs: roundabout and school warnings, speed limit and mini-roundabout roundels, the
 /// green primary-route direction signs on the bypass.
-const FURN_SIGNS: bool = false;
+const FURN_SIGNS: bool = true;
 /// The steel lamp's lantern: how far out along its bracket, and the height of the canopy's foot.
 const LAMP_STEEL_REACH: f32 = 0.95;
 const LAMP_STEEL_Z: f32 = 7.95;
