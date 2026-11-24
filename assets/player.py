@@ -573,6 +573,13 @@ if want("head"):
     for s in (1, -1):
         eye(s)
     cap()
+    # his hair under the cap: short back and sides and sideburns, as locks over a close layer
+    # (person_kit.style, which works in the kit it is given)
+    import person_kit as pk
+    importlib.reload(pk)
+    pk.k, pk.scene, pk.HEAD = k, scene, head_ob
+    pk.style("under", pk.paint("hair", HAIRC, streak=0.3, mottle=0.12, mottle_scale=60.0, rough=0.5), hat="flat_cap", count=44, length=0.018)
+    pk.HEAD = None
     # gold hoop in his left ear
     k.lathe("hoop", [(0.0062 + 0.0011 * math.cos(t), 0.0011 * math.sin(t)) for t in [i / 6 * 2 * PI for i in range(6)]], (0.0752, 0.020, 1.6150), gold, rot=(PI / 2, 0, 0.5), segs=14, closed=True)
     grow = Matrix.Translation(Vector(NECK)) @ Matrix.Scale(HEAD_S, 4) @ Matrix.Translation(-Vector(NECK))

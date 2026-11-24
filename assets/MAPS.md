@@ -5,7 +5,7 @@ next to the unchanged mesh file:
 
 | file | what | colour space | channels |
 |---|---|---|---|
-| `<name>.png` | base colour, ambient occlusion multiplied in (as before) | **sRGB** | RGB, 8 bit, opaque |
+| `<name>.png` | base colour, ambient occlusion multiplied in (as before) | **sRGB** | RGB, 8 bit, opaque (RGBA where a model has glass: see "Glass") |
 | `<name>_n.png` | tangent-space normal map | **linear data** | RGB = x, y, z as `n * 0.5 + 0.5`; unit length; z > 0 |
 | `<name>_r.png` | occlusion / roughness / metallic | **linear data** | R = ambient occlusion, G = roughness, B = metallic (the glTF packing) |
 | `<name>.hwm`, `<name>.json` | mesh and pivots: "HWM2" (rigid parts, unchanged) or, for the player and the people, "HWM3" (one skinned mesh and its skeleton, see "Skinned characters") | | |
@@ -18,6 +18,23 @@ same file names and conventions: `car_<kind>_n.png`, `car_<kind>_r.png`).
 
 Load `_n` and `_r` as **linear** (non-sRGB) textures, with mip-maps, repeat or clamp either way
 (UVs stay inside 0..1), and the same sampler as the colour.
+
+## Glass
+
+One model has real glass: `prop_phonebox`. Its colour atlas is **RGBA**: the panes (the part
+`glass`, written after `body` so it is drawn last) have an alpha of 0.34 and the smoky tint of the
+glass as colour; everything else is 1. A script asks for it with `Kit.finish(alpha={material
+name: opacity})` (`props.ALPHA`). Both clients read it as they are:
+
+- the WebGL client (Fyrox's standard material) cuts out every texel under a half, so the panes
+  are open: the glazing bars stand in the frame and the inside of the kiosk is seen through them;
+- the WebGPU client (`webgpu/src/mats.rs`) sees texels between about 0.1 and 0.5 and draws the
+  whole model with `paint.wesl` in its glazed mode: the model's own surface where the alpha is 1,
+  and the windscreen's glass elsewhere (tinted by the texel, as clear as its alpha, mirroring
+  the sky and the town at a grazing angle). It is blended, and writes depth so the kiosk's own
+  parts stay in front of each other.
+
+An atlas whose alpha only cuts out (all 0 or 1) is drawn as an alpha mask by both.
 
 ## Skinned characters ("HWM3")
 
