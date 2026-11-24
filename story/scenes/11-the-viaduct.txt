@@ -1,14 +1,16 @@
 # Beat 11, "The road back" (docs/STORY.md section 4), second part: the viaduct. Mallone's car is
-# waiting on the bank under the viaduct, the town's lights below and the moor dark behind. Garbo will not fight for
-# him and walks off. Ladjo tells Mallone to go home; Mallone takes his coat off. Bare knuckles:
-# Ladjo wins. He does not finish him. He leaves him sat on the road and walks away. (Mallone's
-# epilogue is told after the homecoming, where the credits begin: 12-the-papers.)
+# across the deck of Skelby Viaduct, on the way out to the moor road: the town's lights below to
+# the east, the moor dark beyond him to the west and north. Garbo will not fight for him and walks
+# off, back towards the town. Ladjo tells Mallone to go home; Mallone takes his coat off. Bare
+# knuckles, on the deck: Ladjo wins. He does not finish him. He leaves him sat on the road and
+# walks away north, towards the moor. (Mallone's epilogue is told after the homecoming, where the
+# credits begin: 12-the-papers.)
 # Words: jal-avree; kek (used again).
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # Staged with what exists (harness/tasks/story.md S23): the set piece is the game's street fight
 # (`fight mallone:big`, Mallone's own style "big" for a heavy-set man), not yet its own one-on-one
-# on the viaduct's deck with a "he does not finish him" ending of its own.
+# with a "he does not finish him" ending of its own.
 
 scene 11-the-viaduct
 title "The viaduct"
@@ -21,33 +23,40 @@ start approach
 
 place viaduct "Skelby Viaduct"
 
-# The viaduct carries the railway over Skel Beck (the line runs north-south through the place's
-# middle, the beck east-west a few metres south of it) and no road goes near it: the meeting is
-# on the north bank beside the piers, east of them, from the place's middle (centre <east>
-# <south>). On the deck itself when there is a way up (harness/tasks/story.md S23).
-mark approach  viaduct centre  48  -16
-mark meet      viaduct centre  19  -15
-mark car       viaduct centre   6  -22
-mark mallone   viaduct centre  11  -15
-mark garbo     viaduct centre  10  -18.5
-mark garboaway viaduct centre  45  -40
-mark walkaway  viaduct centre  60  -24
-mark camlow    viaduct centre  27  -11
-mark camhigh   viaduct centre  30  -34
+# Viaduct Road runs north (-z) over Skel Beck on the deck, level, about 13 m up; the place's
+# middle is on its centre line (centre <east> <south>). The deck is 18 m between the parapets
+# (road 6 m each side of the line, pavements to 8.6 m); the town is east and below, the moor west
+# and north, where the road curves off the deck onto the hillside.
+# he comes up from the south end; his car stops short of Mallone's
+mark approach  viaduct centre  -2.6 120
+mark carstop   viaduct centre  -2.6   6
+mark meet      viaduct centre  -0.5  -6
+# Mallone's car across the road, Mallone in front of it, Garbo leaning on its wing
+mark car       viaduct centre  -1.5 -22
+mark mallone   viaduct centre  -0.8 -14
+mark garbo     viaduct centre   3.6 -19
+# Garbo off back towards the town along the east pavement; Ladjo off north, round Mallone's car
+mark garboaway viaduct centre   7.2  60
+mark walkaway  viaduct centre   7   -70
+# cameras on the deck: by the west parapet (looking east, the town lit below) and by the east
+# parapet (looking west, the moor dark)
+mark camwest   viaduct centre  -7.8   4
+mark cameast   viaduct centre   7.6  -4
+mark camsouth  viaduct centre   4.5   9
 
-vehicle motor sedan at car face place colour 2
+vehicle motor sedan at car face bearing 90 colour 2
 cast mallone at mallone face meet gesture pockets face angry
 cast garbo at garbo face meet gesture fold face wary
 
 # ------------------------------------------------------------------ stages
 
-stage meet go meet 3
-  text "A car on the bank under the viaduct. Mallone"
+stage meet go carstop 5
+  text "A car across the viaduct. Mallone"
 
 stage confront cut confront
 
 stage fight fight mallone:big
-  text "Mallone. Bare knuckles, under the viaduct"
+  text "Mallone. Bare knuckles, on the viaduct"
   then flag viaduct.won
 
 stage after cut after
@@ -82,28 +91,29 @@ dialogue away
 # ------------------------------------------------------------------ the viaduct: town lights below, moor dark behind
 
 cut confront
+  0    do teleport meet
   0    face ladjo mallone
   0    face garbo ladjo
-  0    shot 6 xwide on ladjo+mallone from camhigh lens 24 height 7 rise 2
+  0    shot 6 xwide on ladjo+mallone from camsouth lens 28 height 3 rise 1
   0.5  line v1
-  6    shot 6 close on ladjo angle 30 lens 85
+  6    shot 6 close on ladjo angle 55 lens 85
   6.2  line v2
-  12   shot 3 mclose on mallone angle -10 lens 60
+  12   shot 3 mclose on mallone angle 30 lens 60
   12.1 line v3
-  15   shot 8 medium on garbo angle 15 lens 45
+  15   shot 8 medium on garbo angle -25 lens 45
   15.1 line v4
   17.6 line v5
-  23   shot 5 full on garbo+mallone angle 70 lens 35
+  23   shot 5 full on garbo+mallone from cameast lens 35 height 1.7
   23.1 move garbo to garboaway walk
   23.3 face mallone ladjo
   23.5 line v6
   24   gesture mallone reach
-  28   shot 5 close on ladjo angle 20 lens 85
+  28   shot 5 close on ladjo angle 55 lens 85
   28.2 line v7
-  33   shot 4 mclose on mallone angle 0 lens 60
+  33   shot 4 mclose on mallone angle 25 lens 60
   33.1 gesture mallone none
   33.2 line v8
-  37   shot 5 medium on ladjo+mallone from camlow lens 35 height 1.1
+  37   shot 5 medium on ladjo+mallone from camwest lens 35 height 1.6
   37.2 line v9
   42   end
 
@@ -112,12 +122,12 @@ cut after
   # shot is on Ladjo stood over him; harness/tasks/story.md S23)
   0    shot 6 medium on ladjo angle 150 lens 40 height 2.6
   0.5  line w1
-  6    shot 6 close on ladjo angle 20 lens 85
+  6    shot 6 close on ladjo angle 55 lens 85
   6.2  line w2
   8.6  line w3
   12   shot 5 mclose on ladjo angle 200 lens 45 height 2.0
   12.2 line w4
-  17   shot 9 xwide on ladjo from camhigh lens 24 height 8 rise 3
+  17   shot 9 xwide on ladjo from camsouth lens 32 height 3 rise 1.5
   17.2 face ladjo away
   17.4 move ladjo to walkaway stroll
   26   end

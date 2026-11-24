@@ -20,18 +20,32 @@ wait 1.5
 shot 02-chase-there
 until gang_cars == 0 20
 until story_n >= 2 60
-# stage door (go 3)
+# stage n31 (go 3)
 wait 0.5
-shot 03-door-objective
+shot 03-n31-objective
 story goto
 wait 1.2
-shot 03-door-there
+shot 03-n31-there
 until story_n >= 3 60
-# stage hide (talk 4)
+# stage n14 (go 4)
+wait 0.5
+shot 04-n14-objective
+story goto
+wait 1.2
+shot 04-n14-there
+until story_n >= 4 60
+# stage door (go 5)
+wait 0.5
+shot 05-door-objective
+story goto
+wait 1.2
+shot 05-door-there
+until story_n >= 5 60
+# stage hide (talk 6)
 story goto
 until story_control == true 10
 wait 0.9
-shot 04-hide-talk
+shot 06-hide-talk
 wait 0.7
 story next
 wait 0.7
@@ -50,25 +64,25 @@ wait 0.7
 story next
 wait 0.7
 story next
-until story_n >= 4 60
-# stage ginnels (go 5)
+until story_n >= 6 60
+# stage ginnels (go 7)
 wait 0.5
-shot 05-ginnels-objective
+shot 07-ginnels-objective
 story goto
 wait 1.2
-shot 05-ginnels-there
-until story_n >= 5 60
-# stage viaduct (drive 6)
+shot 07-ginnels-there
+until story_n >= 7 60
+# stage viaduct (drive 8)
 spawn hatch
 wait 0.3
 mount
 until in_car == true 4
 story goto
 wait 1.2
-shot 06-viaduct-there
+shot 08-viaduct-there
 # the scene is done and has left its mark
 until story_done ~ 11-the-road-back 20
 wait 1.0
-shot 07-end
+shot 09-end
 expect story_flags ~ roadback.viaduct
 expect story_errors == 0

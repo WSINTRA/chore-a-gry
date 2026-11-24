@@ -19,15 +19,15 @@ needs 12-home
 time 6.5
 start stand
 
-place camp "Raven Gill"
+place camp "The Camp, Raven Gill"
 
-mark stand     camp  centre  -0.8  4.2
-mark fire      camp  centre   0.5  1.5
-mark abseat    camp  centre   2.2  2.8
-mark sophicamp camp  centre  -2.4  3.2
-mark horses    camp  centre  12    8
-mark campwide  camp  centre  16   12
-mark camfire   camp  centre   4.5 -1.5
+mark fire      camp  centre  -7.9  -4.3
+mark abseat    camp  centre  -5.6  -5.8
+mark stand     camp  centre  -6.9  -2.3
+mark sophicamp camp  centre  -9.3  -1.5
+mark horses    camp  centre -62    -2
+mark campwide  camp  centre  10     5
+mark camfire   camp  centre  -0.9  -3.8
 
 cast abraham at abseat face fire pose sit-bale gesture mug face warm
 cast sophi at sophicamp face fire gesture fold face warm
@@ -61,7 +61,7 @@ cut papers
   6    shot 9 full on fire angle 30 lens 35 height 1.2
   6    title "AIRPORT DRUGS SWOOP" "The Skelby Gazette: Skelby businessman held as he flies home from Spain" 8.6
   6.2  line p1
-  15   shot 8 medium on abraham angle 20 lens 45
+  15   shot 8 medium on abraham angle -70 lens 45
   15.4 title "'SKIN AND BONE' JAILED" "The Skelby Gazette: scrap and skips boss was the town's heroin king" 7.4
   15.4 line p2
   23   shot 6.5 mclose on ladjo angle 25 lens 60

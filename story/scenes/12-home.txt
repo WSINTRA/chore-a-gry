@@ -7,8 +7,9 @@
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # The HUD "entirely in Romanes" is only the drive's objective written in known words (harness/
-# tasks/story.md S15); the moor lane is not on the map, so the lane end stands at the mast on Raven Howe
-# (S5), and the patrin on the gatepost is a label over a mark (S6, S10).
+# tasks/story.md S15); the patrin on the gatepost is a label over a mark (S6, S10). The lane end is the
+# gateposts of The Moor Lane, where Raven Gill Lane leaves Raven Howe Road below the mast; the
+# drive is the 750 m of the lane down to The Camp, Raven Gill.
 
 scene 12-home
 title "Home"
@@ -20,25 +21,31 @@ time 5.0
 music only-your-self
 start lanefoot teleport
 
-place lane "Raven Gill Lane End" fallback "Raven Howe Mast"
-place camp "Raven Gill"
+place lane "The Moor Lane"
+place camp "The Camp, Raven Gill"
 
-mark lanefoot  lane  front -67   -2.5
-mark trapmark  lane  front -55   -3
-mark sophi     lane  front -60.2 -1.4
-mark lanewide  lane  front -46    3
-mark gatepost  camp  front   3.5  1.5
-mark campedge  camp  centre  12  -10
-# the atching-place from its middle, as in 07
-mark fire      camp  centre   0.5  1.5
-mark abseat    camp  centre   2.2  2.8
-mark stand     camp  centre  -0.8  4.2
-mark sophicamp camp  centre  -2.4  3.2
-mark horses    camp  centre  12    8
-mark campwide  camp  centre  16   12
-mark camfire   camp  centre   4.5 -1.5
+# the gateposts from between them (centre <east> <south>): the lane runs on west, a little north
+# (bearing 283), Raven Howe Road 23 m behind them. He walks up the road from the south-east; Sophi
+# and the trap wait on the lane short of the gate, the patrin on its north post
+mark lanefoot  lane  centre  16     7
+mark walkup    lane  centre   9.6   4.6
+mark trapmark  lane  centre   7.5   1.7
+mark sophi     lane  centre   5.4   3.6
+mark lanewide  lane  centre -16    -1
+mark gatepost  lane  centre   0.5  -2.2
+# the atching-place, as in 07
+mark fire      camp  centre  -7.9  -4.3
+mark abseat    camp  centre  -5.6  -5.8
+mark stand     camp  centre  -6.9  -2.3
+mark sophicamp camp  centre  -9.3  -1.5
+mark campedge  camp  centre  16     6
+mark horses    camp  centre -62    -2
+mark campwide  camp  centre  10     5
+mark camfire   camp  centre  -0.9  -3.8
+# the end of the lane, above the pitch
+mark camlane   camp  centre  26    14
 
-vehicle cart trap at trapmark face bearing 0 coat 1
+vehicle cart trap at trapmark face bearing 283 coat 1
 cast sophi at sophi face lanefoot gesture fold face warm
 cast abraham at abseat face campedge pose sit-bale gesture mug face neutral
 prop bale bale at abseat
@@ -85,10 +92,11 @@ dialogue home
 
 cut waiting
   0    face sophi ladjo
-  0    face ladjo sophi
+  0    move ladjo to walkup walk
   0    shot 6 xwide on cart from lanewide lens 24 height 4 rise 1.5
   0.8  line d1
   6    shot 5 mclose on ladjo angle 25 lens 60
+  6    face ladjo sophi
   6.2  line d2
   11   shot 6 medium on sophi angle 15 lens 50
   11.2 line d3
@@ -107,7 +115,7 @@ cut home
   0    do teleport stand
   0    face abraham ladjo
   0    face ladjo abraham
-  0    shot 7 xwide on fire from campwide lens 28 height 5
+  0    shot 7 xwide on fire from campwide lens 40 height 4
   0.5  pose abraham stand
   1.2  line h1
   7    shot 6 close on ladjo angle 20 lens 85
@@ -125,7 +133,7 @@ cut home
   35.2 line n2
   44   shot 8 full on fire angle 30 lens 35 height 1.2
   44.4 line n3
-  52   shot 16 xwide on campedge from campwide lens 24 height 9 rise 4
+  52   shot 16 xwide on fire from camlane lens 24 height 9 rise 4
   52.8 line n4
   62   line n5
   64.5 fade out 3.5

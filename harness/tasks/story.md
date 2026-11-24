@@ -31,11 +31,9 @@ To do, in the order of `docs/STORY.md` section 10:
   with its variants, and the rest of the 279 are in.
 - [ ] **S5 Places the story stands in for.** The prison gate (`HMP North Sands`, only on the road
   network; the lattice uses Skelby Power Station) and later the docks warehouse and the hidden
-  camp (also only on the network). Beats 8-12 add three on a `fallback`: the phone box
-  (`Telephone Box, Post Office Corner`, standing in front of Skelby Post Office; `08-the-ordeal`),
-  Maureen's house on the Garth, the first of the safe houses (`Maureen's House, Whinney Garth`, in
-  front of The Green; `11-the-road-back`), and the end of the moor lane down to Raven Gill (`Raven
-  Gill Lane End`, at Raven Howe Mast, 700 m short of the camp; `12-home`). Fixed when: `needed
+  camp (also only on the network). Beats 7-12 no longer stand in for anything: they play at the
+  built `The Phone Box, Kiln Garth`, `Maureen's door`, `Number 14` / `Number 31 Garth Road`, `The
+  Moor Lane`, `The Camp, Raven Gill` and on the deck of `Skelby Viaduct` (S10-S15). Fixed when: `needed
   places` in status.md is empty for the town that is the default; then re-check `story-01-out`
   shots 01-04 and the shots of those three scenes at those places.
 - [ ] **S6 Props for scenes.** A kettle and brazier at Abraham's plot, a Gazette front page
@@ -95,14 +93,23 @@ To do, in the order of `docs/STORY.md` section 10:
   draft lines. Abraham at the wagon step, the trap over the moor to Raven Howe, two patrin read
   (labels over marks), the trap down into Raven Gill, Abraham already at the fire, why the place
   is kept quiet (the stopping places, 1994). Words grigatem, patrin, tem, atch (chikni heard).
-  Still needs: patrin props and their reading (S6), a road tune for the drive (the author's), the
-  scene moved onto the built places `The Moor Lane` and `The Camp, Raven Gill` (scenario `moor-camp`).
+  Played at the built places: the trap pulls up at `The Moor Lane` gateposts below the mast, the
+  first patrin on the north post, the second where the lane bends down off Raven Howe, then the
+  lane to `The Camp, Raven Gill`, Abraham on a bale by its fire spot (scenario `moor-camp`). Still
+  needs: patrin props and their reading (S6), a road tune for the drive (the author's), a bale or
+  a log seat that `pose sit-bale` sits on at the camp's own logs (today a `prop bale` beside them).
 - [ ] **S11 Beat 8 "The ordeal"** (`08-the-ordeal.txt`, `story-08-the-ordeal`): written, draft
   lines. Brenda at Sophi's pitch, the search (bus station, the Ship Launch), the phone box at
   night, the call as one shot through the glass (`Gigatronic Message`), Abraham with nothing to
-  say, old Abraham's narration over it. Word rarti. Still needs: the scene moved onto the built `The Phone Box, Kiln Garth` (scenario `phone-box`;
-  its glass is painted, so a real through-the-glass shot needs `assets/props.py`), Mallone heard
-  and not seen (S25).
+  say, old Abraham's narration over it. Word rarti. Played at the built `The Phone Box, Kiln
+  Garth` (scenario `phone-box`), across from the market. Still needs: a kiosk he can stand in (its
+  collider is solid, 0.96 m square, so `teleport` puts him in its doorway, and the call is shot
+  past its lit north panes at him there rather than through them), clear glass in the model
+  (`assets/props.py`; painted today) so the shot can be truly through the glass, Mallone heard and
+  not seen (S25). On `--client webgl` the night is drawn as day (`story-08-the-ordeal` shots
+  08-21 at 21:30, the kiosk's panes unlit; `story-11-the-viaduct` at 03:00 likewise): the WebGL
+  client's sky and lights do not follow the clock under the harness, where WebGPU's do. Fixed
+  when those shots are night on both clients.
 - [ ] **S12 Beat 9 "The exchange"** (`09-the-exchange.txt`, `story-09-the-exchange`): written,
   draft lines: the walk down to the staithe and in at bay B, Garbo, Mallone in person, "kek", Sophi
   let go, the lads grab him and one drops the store room's key, Sophi gets it into his coat
@@ -117,9 +124,13 @@ To do, in the order of `docs/STORY.md` section 10:
   (Sophi has the horses), past the police on Garth Road through the ginnels, a car to the viaduct;
   Garbo walks off, the fight with Mallone (`fight mallone:big`), "kek", he walks away. Word jal
   avree. Still needs: police and gang after him together (S21), doors by standing (S22), the
-  viaduct set piece (S23); the scenes moved onto the built `Skelby Viaduct` (a road deck, scenario
-  `viaduct`; the draft stages the fight under the arches because it predates the deck) and
-  `Maureen's door`, `Number 14 Garth Road`, `Number 31 Garth Road` (scenario `safe-houses`). Mallone's epilogue went to `12-the-papers` (after the credits begin).
+  viaduct set piece (S23). Played at the built places: the doors on Garth Road (`Number 31` puts
+  its light off, `Number 14` keeps its chain on, `Maureen's door` opens: scripted `go` stages and
+  toasts until S22), and the confrontation on the deck of `Skelby Viaduct` at night (Mallone's
+  car across the road, the town lit below to the east, the moor dark to the west and north; Garbo
+  walks back towards the town, Ladjo walks north off the deck; on WebGL it is still daylight, see
+  S11). Mallone's epilogue went to
+  `12-the-papers` (after the credits begin).
 - [ ] **S15 Beat 12 "Home"** (`12-home.txt`, `12-the-papers.txt`; scenarios `story-12-*`):
   written, draft lines: Sophi waiting at the lane end with the trap, the drive in past the patrin
   on the gatepost (`Only Your Self To Blame`), Abraham's greeting in Romanes and Ladjo's answer,
@@ -127,6 +138,9 @@ To do, in the order of `docs/STORY.md` section 10:
   chavo, divvus, av-akai, misto, atchava, rashai, luller. Still needs: every HUD word with a
   Romanes entry and a switch that puts the whole HUD in Romanes for the last drive (today only the
   stage's own objective is written in known words), free roam from the camp after the end.
+  Played at the built places: Sophi and the trap wait at `The Moor Lane` gateposts, the patrin on
+  the north post, the drive is Raven Gill Lane down to `The Camp, Raven Gill` (its fire spot and
+  the cobs in Raven Gill Intake); the epilogue at the same fire.
 - [ ] **S16 Prejudice as mechanics** (`docs/STORY.md` 6.5): a shop that will not serve him, the
   guard who follows him, boards that will not hire him. The slice has the docked pay (narrated,
   `03-graft`) and the stop-and-search (`01-out`) as scripted moments only.
