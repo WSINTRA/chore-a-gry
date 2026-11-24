@@ -280,7 +280,9 @@ A short example (beat 3's offer, abridged):
   `Cam::fov`), moves, poses, gestures, subtitles, sounds, music, fades, titles and letterbox,
   played in the world itself. Space skips (everything still to happen happens at once).
 - **Conversations**: the player stops, the camera looks at whoever speaks over the other's
-  shoulder, subtitles carry the speaker's name and colour and highlight the Romanes, choices on
+  shoulder (when he speaks, over the shoulder of the last of the others in the conversation to
+  speak, else the nearest of them; on the other side, or closer in, where a wall is behind),
+  subtitles carry the speaker's name and colour and highlight the Romanes, choices on
   1-4. Narration plays over the game without taking it.
 - **Words**: known words replace their English on the HUD (prompts, the job panel, the board,
   toasts); a word floated over a thing (`label`) is met; the pause menu has a wordbook page with

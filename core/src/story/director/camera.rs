@@ -128,7 +128,14 @@ impl Director {
             return;
         }
         let Some(run) = self.run.as_ref() else { return };
-        let other = run.actors.iter().find(|a| a.cast != "ladjo").map(|a| a.cast.clone());
+        // whom he is talking with: one of those who speak in this conversation (the last of them
+        // to speak, else the nearest), not just anybody in the scene (a constable up the road)
+        let sc = &story().scenes[run.sc];
+        let speaks = |cast: &str| sc.dialogues[t.dlg].items.iter().any(|i| matches!(i, DItem::Line(l) if l.speaker == cast));
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let dist = |cast: &str| self.actor_pos(sim, cast).map_or(f32::MAX, |p| (p.0 - px).hypot(p.1 - pz));
+        let nearest = |want: &dyn Fn(&str) -> bool| run.actors.iter().filter(|a| a.cast != "ladjo" && want(&a.cast)).map(|a| (dist(&a.cast), a.cast.clone())).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1);
+        let other = run.spoke.clone().filter(|s| speaks(s) && run.actors.iter().any(|a| &a.cast == s)).or_else(|| nearest(&|c| speaks(c))).or_else(|| nearest(&|_| true));
         let speaker = t.line.as_ref().map(|l| l.0.clone()).filter(|s| s != "narrator");
         let (from, to) = match (speaker.as_deref(), other) {
             (Some("ladjo"), Some(o)) => (o, "ladjo".to_string()),
@@ -144,9 +151,25 @@ impl Director {
         // is sat up on a trap, so that he does not fill the frame)
         let up = a.3 > 1.2;
         let (back, side) = if up { (2.3, 1.0) } else { (1.5, 0.55) };
-        let (px, pz) = (a.0 - ux * back - uz * side, a.1 - uz * back + ux * side);
-        let eye = if b.3 > 1.2 { b.3 + 0.45 } else { b.3 + 0.62 };
         let cam_h = if up { a.3 + 1.05 } else { 1.72 };
+        // (not inside a house behind the listener, stood at a door: the other shoulder, or
+        // in along the line to him)
+        let wall = |side: f32| -> (f32, f32, f32) {
+            let (qx, qz) = (-ux * back - uz * side, -uz * back + ux * side);
+            let l = qx.hypot(qz);
+            let dir = crate::math::v3(qx / l, 0.0, qz / l);
+            let from = crate::math::v3(a.0, ground_y(a.0, a.1) + cam_h, a.1);
+            let k = sim.world.ray_boxes(from, dir, l + 0.35).map_or(1.0, |hit| ((hit - 0.35) / l).clamp(0.3, 1.0));
+            (a.0 + qx * k, a.1 + qz * k, k)
+        };
+        let (mut px, mut pz, k) = wall(side);
+        if k < 1.0 {
+            let (ox, oz, ok) = wall(-side);
+            if ok > k {
+                (px, pz) = (ox, oz);
+            }
+        }
+        let eye = if b.3 > 1.2 { b.3 + 0.45 } else { b.3 + 0.62 };
         self.camera = Some(([px, ground_y(px, pz) + cam_h, pz], [b.0, ground_y(b.0, b.1) + eye, b.1], lens_fov(40.0)));
     }
 }

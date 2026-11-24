@@ -253,3 +253,39 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
+
+/// In a conversation his lines are shot over the shoulder of whoever he is talking to, not of
+/// somebody else in the scene (11's constable up Garth Road, P45).
+#[test]
+fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_stage_id") == "hide" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "hide");
+    d.goto(&mut sim);
+    let mut shot = false;
+    for _ in 0..400 {
+        d.update(&mut sim, DT);
+        let line = field(&d, "story_line");
+        if line == "m4" || line == "m8" {
+            let (cam, _, _) = d.camera.expect("a talk has its camera");
+            let (mx, mz, _) = d.actor_pos(&sim, "maureen").unwrap();
+            let (cx, cz, _) = d.actor_pos(&sim, "constable").unwrap();
+            let to_m = (cam[0] - mx).hypot(cam[2] - mz);
+            assert!(to_m < 3.0, "his line is shot {to_m:.0} m from Maureen ({:.0} m from the constable)", (cam[0] - cx).hypot(cam[2] - cz));
+            shot = true;
+        }
+        if field(&d, "story_mode") == "talk" {
+            d.next();
+        }
+    }
+    assert!(shot, "never got to his line: {}", d.snapshot());
+}

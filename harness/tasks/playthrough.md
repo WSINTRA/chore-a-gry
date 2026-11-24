@@ -309,7 +309,7 @@ from `report.html` and from the frames.
   ground, beaten again); cash goes from £129 to £2,908 (`10` 1:59-2:07) and from £141 to £1,533
   (`11` 0:51) while the hospital charges £14-£122. Likely `core/src/sim.rs` (respawn, cash from
   wrecks). Fixed when: he wakes at the General behind a fade and his cash only goes down.
-- [ ] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
+- [x] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
   `11-the-road-back-try1` 20:12 (`frames/t01213.jpg`): for m4 and m8 the camera sits behind the
   constable at the Garth Road roadblock with the LADJO subtitle and no Ladjo. Likely
   `core/src/story/director.rs` (talk shot speaker lookup picks the cast `constable`). Fixed when:
