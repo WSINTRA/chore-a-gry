@@ -36,7 +36,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("gas works", 0xaf9cc906010bf3a2, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),
     ("viaduct", 0xd3dc0baf85aba752, 0x09060cd0e443dad1),
-    ("station", 0x4a16726af2072b2f, 0x51522236395725a5),
+    ("station", 0x2201067c1529fd01, 0x51522236395725a5),
     ("pier", 0x68915bd3bda262ca, 0x51522236395725a5),
     ("coble landing", 0x319646b23b296d7a, 0xd860dbe58cf1e6ec),
     ("mallone's warehouse", 0xba7968fc3e4386d9, 0x3feba9b90be94513),

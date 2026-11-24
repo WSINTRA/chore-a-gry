@@ -129,9 +129,14 @@ are not listed here.
   `gpu-1/shots/007-streets-the-front-10-eye-a.jpg`, `014-...-eye-b.jpg`, `069-...-eye-b.jpg`,
   `067-place-the-wagon-and-horses-rain.jpg`. Likely `webgpu/src/surfaces.rs` + `ground.wesl` (SSR),
   TAA in `sky.rs`. Fixed when: puddles reflect brick as brick, no dark band under kerbs, no ghost.
-- [ ] **V16 Corner pavements at estate junctions are faceted polygons.** `gpu-1/shots/004-streets-whinney-garth-estate-11-eye-a.jpg`,
+- [x] **V16 Corner pavements at estate junctions are faceted polygons.** `gpu-1/shots/004-streets-whinney-garth-estate-11-eye-a.jpg`,
   `039-junction-beck-lane-x-howe-lane-rain.jpg`. Likely `town/graph.rs` `node_surface` (corner fan
   with few segments). Fixed when: corners are smooth radii.
+  Done: `town/graph.rs` `node_surface`: a corner's kerb curve had 8 straight pieces, and the back
+  of its pavement, where the pavement was as wide as the kerb's radius or wider (terraces,
+  alleys), fell back to the straight line between the two ends, cutting in across the corner.
+  Now 15 pieces, and such a back is the sharp corner the two back lines make. Scenario
+  `patrol-corner-facets` (new). After: `harness/out/vfix-after/patrol-corner-facets/`.
 - [ ] **V17 Field hedges cut back from lanes leave orphan stubs.** `gpu-1/shots/047-road-north-lane-39-350-1387-aerial.jpg`.
   Likely `town/graph.rs` `country` (boundaries trimmed by `off_road`). Fixed when: hedges run to
   the lane verge or end at a gate, no free-standing pieces.

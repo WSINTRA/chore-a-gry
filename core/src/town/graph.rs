@@ -799,25 +799,49 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             // the same distance from that corner (so its radius is what the arms were cut back
             // by: `Class::kerb_radius`). Where the lines do not meet (arms that run on into each
             // other) it is the straight line between the ends. Always the same number of points.
-            const ARC: usize = 7;
-            let fillet = |pa: P, da: P, pb: P, db: P| -> Vec<P> {
+            const ARC: usize = 14;
+            // (the corner the two lines make, as metres along each from its end: negative is
+            // back towards the junction)
+            let meet = |pa: P, da: P, pb: P, db: P| -> Option<(f32, f32)> {
                 let den = roads::cross(da, db);
-                if den.abs() > 0.2 {
-                    let (t, u) = (roads::cross(sub(pb, pa), db) / den, roads::cross(sub(pb, pa), da) / den);
-                    if t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0 {
-                        let x = add(pa, mul(da, t));
-                        let len = (-t).min(-u);
-                        let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
-                        let mut v = vec![pa];
-                        for k in 0..=ARC {
-                            let s = k as f32 / ARC as f32;
-                            v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
-                        }
-                        v.push(pb);
-                        return v;
-                    }
+                (den.abs() > 0.2).then(|| (roads::cross(sub(pb, pa), db) / den, roads::cross(sub(pb, pa), da) / den))
+            };
+            let straight = |pa: P, pb: P| -> Vec<P> { (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect() };
+            let fillet = |pa: P, da: P, pb: P, db: P| -> Option<Vec<P>> {
+                let (t, u) = meet(pa, da, pb, db)?;
+                if !(t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0) {
+                    return None;
                 }
-                (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect()
+                let x = add(pa, mul(da, t));
+                let len = (-t).min(-u);
+                let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
+                let mut v = vec![pa];
+                for k in 0..=ARC {
+                    let s = k as f32 / ARC as f32;
+                    v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
+                }
+                v.push(pb);
+                Some(v)
+            };
+            // The back of the pavement round a corner whose kerb curves: the same curve drawn
+            // in by the pavement's width where that leaves it any radius, and otherwise the
+            // sharp corner the two back lines make (which may lie a little out along either
+            // road, over its own pavement). Never the straight line from one end to the other,
+            // which cut back across the mouth of a narrow road (an alley's) as a jagged slab.
+            let back_round = |pa: P, da: P, pb: P, db: P| -> Vec<P> {
+                if let Some(v) = fillet(pa, da, pb, db) {
+                    return v;
+                }
+                match meet(pa, da, pb, db) {
+                    Some((t, u)) if t > -40.0 && u > -40.0 && t < 40.0 && u < 40.0 => {
+                        let x = add(pa, mul(da, t));
+                        let mut v = vec![pa];
+                        v.extend(std::iter::repeat(x).take(ARC + 1));
+                        v.push(pb);
+                        v
+                    }
+                    _ => straight(pa, pb),
+                }
             };
             // clockwise round the junction: each arm's left kerb, its right, and the curve on to
             // the next arm's left. The surface is not level: each arm's end is at that road's own
@@ -836,7 +860,8 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let (ya, yb) = (ends[k], ends[(k + 1) % arms.len()]);
                 let (la, lb) = (left(da), left(db));
                 let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
-                let kerb = fillet(ka, da, kb, db);
+                let curved = fillet(ka, da, kb, db);
+                let kerb = curved.clone().unwrap_or_else(|| straight(ka, kb));
                 let m = kerb.len() - 1;
                 // (never under the ground, which is graded to the roads either side and on a
                 // slope may stand a little over a line between them; the ends stay exactly at
@@ -854,7 +879,8 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
                 let paved = !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)));
                 let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
-                corners.push((kerb, fillet(ba, da, bb, db), paved));
+                let back = if curved.is_some() { back_round(ba, da, bb, db) } else { straight(ba, bb) };
+                corners.push((kerb, back, paved));
             }
             // the fan from the middle to the rim in rings, each point no lower than the ground
             // (as the kerb's), so that the ground does not come up through it between them
