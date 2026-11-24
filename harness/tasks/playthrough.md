@@ -219,10 +219,15 @@ from `report.html` and from the frames.
   3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an
   escorting constable (`09` 7:28). Likely `core/src/sim/camera.rs` (collide with props, trees and
   people). Fixed when: none of these frames show the inside of a thing.
-- [ ] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
+- [x] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
   the ride's lines end at 0:52; the van passes Skelby Market Place at 2:18 and drops him on Lowther
   Street at 3:22 (`frames/t00138.jpg`, `t00202.jpg`). Likely `story/scenes/06-market-day.txt` mark
   `drop`, `core/src/driven.rs`. Fixed when: the ride ends at the market soon after the lines.
+  (Done: the ride arrived only within 11 m of the mark, and `drop` is 5 m back from the market's
+  front on its own ground, 12 m and more from the lane; the van passed it, drove on with no route
+  left and came back round by chance. It now pulls up at the point of the road it is driving
+  along that is nearest the mark (`Driven::stop`), the first time it gets there:
+  `driven::tests::she_pulls_up_at_the_market_the_first_time_she_gets_there`.)
 - [ ] **P31 Getting stuck on the way.** The ride home from the fair stops against the Fair Field
   hedge for 30 s (`06-the-horse-fair` 1:58-2:28, `frames/t00125.jpg`; the run jumped); the trap
   backs and fills by a bench on The Green (`03-graft` 4:42); the `cover1` mark in 10 is behind the
