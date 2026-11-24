@@ -9,7 +9,8 @@
 //   read at the curvature the screen derivatives give), red at the edge of a cast shadow, and
 //   light through the ears and fingers from behind (diffuse transmission, per texel);
 // - cloth: a sheen lobe (Charlie distribution, Neubelt visibility) for the sun, a grazing sheen
-//   from the sky;
+//   from the sky, and on tweed a herringbone woven into the normal and the colour, laid along the
+//   island's way up and faded out before it would shimmer;
 // - leather: a little clear coat, rougher or smoother; metal: smoother; the eyes: a wet coat.
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
@@ -96,6 +97,29 @@ fn sun_light(i: u32, p: vec3<f32>) -> vec3<f32> {
     return lighting::directional_light(i, &li, true);
 }
 
+/// Herringbone over pattern coordinates `q` (1 = one repeat: two columns of diagonal ribs, which
+/// lean opposite ways): height 0..1 and its gradient in `q`. `rib` and `col` fade the ribs and
+/// the columns' seams out as they get smaller than a pixel.
+fn herringbone(q: vec2<f32>, rib: f32, col: f32) -> vec3<f32> {
+    let cx = q.x * 2.0;
+    let c = floor(cx);
+    let fx = cx - c;
+    let s = select(-1.0, 1.0, (i32(c) & 1) == 0);
+    // three ribs a repeat, at 45 degrees, leaning with the column
+    let ph = (q.y + s * fx * 0.5) * 3.0;
+    let h_rib = 0.5 + 0.5 * sin(2.0 * PI * ph);
+    let d_rib = PI * cos(2.0 * PI * ph);
+    // where two columns meet the ribs break: a shallow groove
+    let e = min(fx, 1.0 - fx);
+    let g = smoothstep(0.0, 0.14, e);
+    let dg = select(0.0, 1.0, e < 0.14) * 6.0 * (1.0 - g) * select(-1.0, 1.0, fx < 0.5) * 2.0;
+    let h = mix(0.5, h_rib, rib) * mix(1.0, g, col);
+    // d/dqx: the rib's phase moves 3 * s * 0.5 * 2 per unit of q.x; d/dqy: 3
+    let dx = rib * d_rib * 3.0 * s * mix(1.0, g, col) + mix(0.5, h_rib, rib) * col * dg;
+    let dy = rib * d_rib * 3.0 * mix(1.0, g, col);
+    return vec3<f32>(h, dx, dy);
+}
+
 @fragment
 fn fragment(
     in: VertexOutput,
@@ -116,6 +140,14 @@ fn fragment(
     let wn = normalize(in.world_normal);
     let curv = length(fwidth(wn)) / max(length(fwidth(in.world_position.xyz)), 1e-5);
     let lut_v = clamp(curv * params.skin.w / LUT_CURV, 0.0, 1.0);
+    // the woven detail's coordinates: along the island's way up the model, in repeats
+    let up = vec2<f32>(cos(turn), sin(turn));
+    let k = extra * 255.0 * 4.0 * params.more.y;
+    let q = vec2<f32>(dot(uv, vec2<f32>(up.y, -up.x)), dot(uv, up)) * k;
+    let fq = fwidth(q);
+    let f = max(fq.x, fq.y);
+    let rib_fade = 1.0 - smoothstep(0.08, 0.22, f);
+    let col_fade = 1.0 - smoothstep(0.2, 0.5, f);
 
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
@@ -136,6 +168,21 @@ fn fragment(
         sheen = params.cloth.x;
     } else if cls == TWEED {
         sheen = params.cloth.y;
+        if k > 0.0 && col_fade > 0.0 {
+            let hb = herringbone(q, rib_fade, col_fade);
+            // the gradient from q back to uv (a turn), then into the tangent frame, whose x runs
+            // along u and whose y runs up the image (against the game's v)
+            let gu = hb.y * up.y + hb.z * up.x;
+            let gv = -hb.y * up.x + hb.z * up.y;
+@if(VERTEX_TANGENTS) {
+            let T = normalize(in.world_tangent.xyz - mesh_n * dot(mesh_n, in.world_tangent.xyz));
+            let B = cross(mesh_n, T) * sign(in.world_tangent.w);
+            let s = params.cloth.w * 0.06;
+            pbr_input.N = normalize(pbr_input.N - (T * gu - B * gv) * s);
+}
+            let c = 1.0 + params.more.x * (hb.x - 0.5) * 2.0 * col_fade;
+            pbr_input.material.base_color = vec4<f32>(pbr_input.material.base_color.rgb * c, pbr_input.material.base_color.a);
+        }
     } else if cls == LEATHER {
         pbr_input.material.perceptual_roughness = clamp(pbr_input.material.perceptual_roughness * params.hard.x, 0.08, 1.0);
         pbr_input.material.clearcoat = params.hard.y;
