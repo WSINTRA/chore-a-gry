@@ -159,6 +159,9 @@ tune! {
     wind: 1.0,
     leaf_glow: 1.0,
     grass: 1.0,
+    /// tone mapping: 0 = ACES (fitted), 1 = AgX (rolls bright skin and sky off more gently, with
+    /// less of ACES's push to yellow; not the default: it changes the look of the whole game)
+    agx: 0.0,
     /// the characters' material (`character.rs`, `character.wesl`; 0 = the standard one): skin's
     /// specular reflectance (0.5 = 4%; skin is nearer 0.35), its oily second lobe and that lobe's
     /// roughness, the curvature multiplier the scattering table is read at, how much of the sun
@@ -392,6 +395,7 @@ pub fn apply(
             let mut c = commands.entity(e);
             if tune.ssao > 0.5 { c.insert(ScreenSpaceAmbientOcclusion::default()); } else { c.remove::<ScreenSpaceAmbientOcclusion>(); }
             if tune.taa > 0.5 { c.insert(TemporalAntiAliasing::default()); } else { c.remove::<TemporalAntiAliasing>(); }
+            c.insert(if tune.agx > 0.5 { Tonemapping::AgX } else { Tonemapping::AcesFitted });
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black
