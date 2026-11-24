@@ -93,7 +93,7 @@ async function showScene(id) {
   const fmt = s => s == null ? '' : (Math.floor(s / 60) + ':' + String((s % 60).toFixed(1)).padStart(4, '0'));
   $('#scene').innerHTML = `<h2>${current.id.slice(0,2)} · ${current.title} <small class="hint">act ${current.act}, beat ${current.beat}${current.draft ? ' · draft lines' : ''}</small></h2>
     ${current.video ? `<div class="vid"><video id="video" src="${current.video}" controls preload="metadata" muted></video>
-      <span class="hint">The scene as staged (silent). "Watch" plays a line's moment so you can match its timing.</span></div>`
+      <span class="hint">The scene as staged (silent). "Watch" plays a line's moment so you can match its timing; once a line is recorded, "Watch + listen" plays your take over it, starting when the line comes up.</span></div>`
       : '<p class="hint">No rendered video for this scene yet (harness/cutscenes.mjs).</p>'}
     ${takes.length ? '' : '<p class="hint">No lines for this voice in this scene.</p>'}
     ${takes.map((t, i) => `<div class="take ${t.recorded ? 'done' : ''}" id="t-${i}" data-take="${t.take}">
@@ -101,7 +101,7 @@ async function showScene(id) {
       <div><div class="line">${esc(t.line)}</div>
         <div class="meta">${t.romanes ? `<b>Romanes:</b> ${esc(t.romanes)} · ` : ''}${t.note ? `<b>Note:</b> ${esc(t.note)} · ` : ''}${t.window ? `<b>On screen:</b> ${fmt(t.window.start)}–${fmt(t.window.end)} (${(t.window.end - t.window.start).toFixed(1)} s)` : ''}</div></div>
       <div class="ctl">
-        ${t.window && current.video ? `<button class="watch">Watch</button>` : ''}
+        ${t.window && current.video ? `<button class="watch">${t.recorded ? 'Watch + listen' : 'Watch'}</button>` : ''}
         <button class="recbtn" ${stream ? '' : 'disabled'}>● Record</button>
         ${t.recorded ? `<audio controls preload="none" src="/api/takes/${t.take}/audio?v=${encodeURIComponent(t.recorded_at)}"></audio>` : ''}
         <span class="status">${t.recorded ? 'recorded ' + t.recorded_at.replace('T', ' ') : 'not recorded'}</span>
@@ -121,11 +121,28 @@ function select(i, scroll) {
   els.forEach((e, k) => e.classList.toggle('active', k === active));
   if (scroll) els[active].scrollIntoView({block: 'center', behavior: 'smooth'});
 }
+let watching = null;
 function watch(t) {
   const v = $('#video'); if (!v || !t.window) return;
-  v.currentTime = Math.max(0, t.window.start - 1); v.play();
-  const stop = () => { if (v.currentTime >= t.window.end + 0.3) { v.pause(); v.removeEventListener('timeupdate', stop); } };
-  v.addEventListener('timeupdate', stop);
+  if (watching) watching();                       // stop the previous one
+  const row = [...document.querySelectorAll('.take')].find(e => e.dataset.take === t.take);
+  const a = row && row.querySelector('audio');    // the recorded take, if there is one
+  document.querySelectorAll('audio').forEach(x => { x.pause(); });
+  const start = t.window.start, pre = Math.min(1, start);
+  let end = t.window.end, started = false, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); v.pause(); if (a) a.pause(); watching = null; };
+  watching = stop;
+  const step = () => {
+    if (a && !started && v.currentTime >= start) {
+      started = true; a.currentTime = 0;
+      a.play().catch(() => {});
+      if (isFinite(a.duration)) end = Math.max(end, start + a.duration);
+    }
+    if (v.currentTime >= end + 0.4 || v.paused || v.ended) { stop(); return; }
+    raf = requestAnimationFrame(step);
+  };
+  const go = () => { v.currentTime = start - pre; v.play().then(() => { raf = requestAnimationFrame(step); }).catch(() => {}); };
+  if (a && a.readyState < 1) { a.preload = 'auto'; a.addEventListener('loadedmetadata', go, {once: true}); a.load(); } else go();
 }
 function toggle(el, t) {
   if (rec && rec.state === 'recording') { rec.stop(); return; }
