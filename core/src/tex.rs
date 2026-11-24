@@ -1031,9 +1031,9 @@ fn supermarket(im: &mut Img) {
     p.brick(0.0, 0.0, 12.0, 5.0, &BRICK_BUFF);
     p.rect(0.0, 0.0, 12.0, 1.6, 0xf2f0e8, 0.66);
     p.rect(0.0, 1.45, 12.0, 0.15, 0xd0281e, 0.7);
-    p.text("SAVERS", 6.0, 0.75, 8.0, 0.9, 0xd0281e, 0.9);
+    p.text("OPEN 7 DAYS", 6.0, 0.75, 9.0, 0.9, 0xd0281e, 0.9);
     p.glow(0.0, 0.0, 12.0, 1.45, 0.25);
-    p.text("SAVERS", 6.0, 0.75, 8.0, 0.9, 0xd0281e, 0.9);
+    p.text("OPEN 7 DAYS", 6.0, 0.75, 9.0, 0.9, 0xd0281e, 0.9);
     for k in 0..4 {
         let w = Win { frame: 0x8a8d90, vb: &[0.5], hb: &[], net: false, lit: true, lintel: 0, sill: 0, blind: 0 };
         p.window(0.5 + k as f32 * 2.85, 2.0, 2.5, 2.6, &w, k);
@@ -1889,7 +1889,7 @@ mod tests {
         0xc16b963defcfc7f6, // 17 rail
         0xb01608d025397d1a, // 18 piebald
         0x2630b1ed6fb9faf7, // 19 atlas 1
-        0x499b9c7e11254fd1, // 20 atlas 2
+        0x20d3a0ed131e03bf, // 20 atlas 2
         0x703dfbf1203bf632, // 21 sky
         0xa8160e433cd767a8, // 22 field
         0xa8770b431339ccd4, // 23 crop

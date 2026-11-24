@@ -1301,7 +1301,7 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         }
     }
     match (pl.kind.as_str(), crate::plan::kind_of(&pl.kind)) {
-        ("supermarket", _) => supermarket(g, cx, cz),
+        ("supermarket", _) => supermarket(g, &f, &pl.name),
         ("power", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
             g.cooling_tower(cx - 13.0, cz - 8.0, 11.0, 38.0);

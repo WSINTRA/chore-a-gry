@@ -168,7 +168,13 @@ are not listed here.
   `harness/out/webgpu/patrol-flat-roofs/` (all three). `gpu-1/shots/061-...-aerial.jpg`,
   `064-place-skelby-market-place-aerial.jpg`, `072-...-aerial.jpg`. Likely `town.rs` flat-roof
   builders. Fixed when: roofing felt, edges or plant on the roofs.
-- [ ] **V20 Supermarkets turn a blank wall to the road.** `gpu-1/shots/081-place-kwik-valu-front.jpg`,
+- [x] **V20 Supermarkets turn a blank wall to the road.** Done: `town::supermarket` built the shop
+  in a frame that always faced south (`F::new(.., 1)`), whichever side its road was. Now it is
+  built in the site's own frame: the car park (three rows of bays, lamps, trolleys) between the
+  road and the shop, the shop at the back facing it and the road with its glazed front, an
+  entrance canopy, a trolley shelter and the place's name on a red board over the roof; the
+  facade's fascia says "OPEN 7 DAYS" rather than another shop's name. After:
+  `harness/out/webgpu/patrol-supermarket/` (all four). `gpu-1/shots/081-place-kwik-valu-front.jpg`,
   `095-place-savemore-supermarket-front.jpg`. Likely `town/places.rs` supermarket (square to the
   map, entrance away from the road). Fixed when: the shop front or car park faces the road.
 - [ ] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.

@@ -204,13 +204,6 @@ impl Gen {
         }
     }
 
-    /// Painted marking lying on the ground (world coordinates).
-    fn flat(&mut self, hex: u32, x: f32, z: f32, sx: f32, sz: f32, y: f32) {
-        let l = self.lift;
-        let h = |x: f32, z: f32| ground_y(x, z) + y - l;
-        self.p.col(hex).quad([v3(x - sx, h(x - sx, z + sz), z + sz), v3(x + sx, h(x + sx, z + sz), z + sz), v3(x + sx, h(x + sx, z - sz), z - sz), v3(x - sx, h(x - sx, z - sz), z - sz)], [(0.0, 0.0); 4]);
-    }
-
     /// Tiled wall from a to b (local); visible from the side where a is on the left.
     fn wall(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), y0: f32, y1: f32) {
         let (tu, tv) = tile_m(t);
@@ -1127,46 +1120,89 @@ pub fn park_trees(ci: i32, cj: i32) -> Vec<(f32, f32, f32)> {
         .collect()
 }
 
-fn supermarket(g: &mut Gen, cx: f32, cz: f32) {
-    g.top(&WORLD, T_TARMAC, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-    let f = F::new(cx + 18.0, cz - 12.0, 1);
-    let base = g.level(&f, 0.0, 0.0, 36.0, 16.0);
-    g.lifted(base, |g| {
-        for b in 0..3 {
-            g.fac(&f, F_SUPER, ((b + 1) as f32 * 12.0, 0.0), (b as f32 * 12.0, 0.0), 0.0, 5.0, false);
-        }
-        g.wall(&f, T_BRICK_BUFF, (0.0, 0.0), (0.0, 16.0), 0.0, 5.0);
-        g.wall(&f, T_BRICK_BUFF, (0.0, 16.0), (36.0, 16.0), 0.0, 5.0);
-        g.wall(&f, T_BRICK_BUFF, (36.0, 16.0), (36.0, 0.0), 0.0, 5.0);
-        g.gable_roof(&f, T_CORRUG, T_BRICK_BUFF, 0.0, 0.0, 36.0, 16.0, 5.0, 2.0, 0.3);
-        g.coll(&f, 0.0, 0.0, 36.0, 16.0, 7.0, true);
-    });
-    for r in [0.0f32, 14.0] {
-        for k in -3..=3 {
-            let x = cx + k as f32 * 6.0;
-            g.flat(0xdcdcd4, x + 3.0, cz + 6.0 + r, 0.06, 2.6, 0.135);
-            if g.rng.chance(0.5) {
-                g.c.parked.push((x, cz + 6.0 + r, if r > 0.0 { 0.0 } else { PI }));
+/// A supermarket on its site, in the site's frame (`f`: the middle of the site, its front at
+/// local z = -32 on the road): the car park between the road and the shop, the shop at the back
+/// of the site with its glazed front, entrance canopy and name board to the car park and the
+/// road, a trolley shelter by the door, bottle banks in the corner.
+fn supermarket(g: &mut Gen, f: &F, name: &str) {
+    // the car park, kerb to kerb across the site, and the walk along the shop front
+    g.top(f, T_TARMAC, -31.0, -31.0, 31.0, -2.0, PAVE_Y + 0.012);
+    let (sx0, sx1, sz0, sz1) = (-18.0, 18.0, 6.0, 28.0);
+    // two rows of bays back to back and one along the walk, cars nose in
+    for (z0, z1, toward) in [(-27.0f32, -22.0f32, -1.0f32), (-22.0, -17.0, 1.0), (-8.0, -3.0, 1.0)] {
+        let mut x = -27.0;
+        while x <= 27.0 {
+            g.gline(f, 0xdcdcd4, (x, z0 + 0.3), (x, z1 - 0.1), 0.1, PAVE_Y + 0.03);
+            if x + 2.5 <= 27.0 && g.rng.chance(0.45) {
+                let (px, pz) = f.p(x + 1.25, (z0 + z1) * 0.5);
+                let h = if toward > 0.0 { f.heading() + PI } else { f.heading() };
+                g.c.parked.push((px, pz, h));
             }
+            x += 2.5;
         }
     }
-    for _ in 0..4 {
-        let (x, z) = (cx + g.rng.range(-24.0, 24.0), cz + 13.0 + g.rng.range(-2.0, 2.0));
+    // arrows and the way in off the road
+    g.gline(f, 0xdcdcd4, (-1.6, -31.0), (-1.6, -13.0), 0.1, PAVE_Y + 0.03);
+    for (x, z) in [(-14.0f32, -12.5f32), (14.0, -12.5)] {
+        let (lx, lz) = f.p(x, z);
+        g.lamp(lx, lz);
+    }
+    let base = g.level(f, sx0, sz0, sx1, sz1);
+    g.lifted(base, |g| {
+        for b in 0..3 {
+            let (x0, x1) = (sx0 + b as f32 * 12.0, sx0 + (b + 1) as f32 * 12.0);
+            g.fac(f, F_SUPER, (x1, sz0), (x0, sz0), 0.0, 5.0, false);
+        }
+        g.wall(f, T_BRICK_BUFF, (sx0, sz0), (sx0, sz1), 0.0, 5.0);
+        g.wall(f, T_BRICK_BUFF, (sx0, sz1), (sx1, sz1), 0.0, 5.0);
+        g.wall(f, T_BRICK_BUFF, (sx1, sz1), (sx1, sz0), 0.0, 5.0);
+        g.gable_roof(f, T_CORRUG, T_BRICK_BUFF, sx0, sz0, sx1, sz1, 5.0, 2.2, 0.3);
+        // the name on a board standing up in front of the roof, to the car park and the road
+        let text = name.to_uppercase();
+        let px = (14.0 / (text.chars().count() as f32 * 6.0)).min(0.13);
+        let bw = text.chars().count() as f32 * 6.0 * px * 0.5 + 0.8;
+        g.cbox(f, 0xd0281e, -bw, sz0 - 0.5, bw, sz0 - 0.3, 4.9, 6.6);
+        g.cbox(f, 0x55585c, -bw + 0.5, sz0 - 0.3, -bw + 0.65, sz0 + 1.0, 4.9, 6.4);
+        g.cbox(f, 0x55585c, bw - 0.65, sz0 - 0.3, bw - 0.5, sz0 + 1.0, 4.9, 6.4);
+        g.sign(f, &text, 0.0, 5.75 - 3.5 * px, sz0 - 0.52, px, 0xf2efe2);
+        // the entrance: a canopy on posts over glazed doors
+        g.cbox(f, 0xe8e6de, -5.0, sz0 - 3.4, 5.0, sz0, 2.9, 3.25);
+        g.cbox(f, 0xd0281e, -5.02, sz0 - 3.42, 5.02, sz0 - 3.3, 2.95, 3.2);
+        for x in [-4.7f32, 4.7] {
+            g.cbox(f, 0x8a8d90, x - 0.1, sz0 - 3.3, x + 0.1, sz0 - 3.1, 0.0, 2.9);
+        }
+        g.glass(f, 0x2c3a44, -2.2, sz0 - 0.08, 2.2, sz0 - 0.02, 0.0, 2.4);
+        g.cbox(f, 0x8a8d90, -0.04, sz0 - 0.1, 0.04, sz0 - 0.01, 0.0, 2.4);
+        // the trolley shelter
+        g.cbox(f, 0x8a8d90, 8.0, sz0 - 4.6, 13.5, sz0 - 2.6, 2.2, 2.3);
+        for (x, z) in [(8.1f32, -4.5f32), (13.4, -4.5), (8.1, -2.7), (13.4, -2.7)] {
+            g.cbox(f, 0x55585c, x - 0.05, sz0 + z - 0.05, x + 0.05, sz0 + z + 0.05, 0.0, 2.2);
+        }
+        g.coll(f, sx0, sz0, sx1, sz1, 7.2, true);
+    });
+    for k in 0..4 {
+        let (x, z) = f.p(8.8 + k as f32 * 1.1, sz0 - 3.6);
+        g.prop(PropKind::Trolley, x, z, f.heading(), 0x9a9da0);
+    }
+    for _ in 0..2 {
+        let (x, z) = f.p(g.rng.range(-24.0, 24.0), g.rng.range(-16.0, -9.0));
         let yaw = g.rng.range(0.0, TAU);
         g.prop(PropKind::Trolley, x, z, yaw, 0x9a9da0);
     }
     for k in 0..3 {
-        g.prop(PropKind::Cone, cx - 26.0 + k as f32 * 1.4, cz - 6.0, 0.0, 0xff6a1a);
+        let (x, z) = f.p(-29.0 + k as f32 * 1.4, -12.5);
+        g.prop(PropKind::Cone, x, z, 0.0, 0xff6a1a);
     }
-    // bottle banks
+    // bottle banks in the corner by the walk
     for (k, c) in [0x2f6a3f, 0x6a4a2a, 0xdedede].iter().enumerate() {
-        let (x, z) = (cx - 26.0, cz + 20.0 + k as f32 * 2.6);
+        let (x, z) = f.p(-28.5 + k as f32 * 2.6, 2.0);
         on_ground(g, x, z, |g| {
             g.p.col(*c).prism(&tr(x, -0.5, z), 1.1, 0.9, 2.5, 8, true);
             g.c.colliders.push(Collider { min_x: x - 1.0, max_x: x + 1.0, min_z: z - 1.0, max_z: z + 1.0, h: 2.0, los: false });
         });
     }
-    g.c.pickups.push((cx + 20.0, cz + 26.0));
+    let (x, z) = f.p(22.0, 2.0);
+    g.c.pickups.push((x, z));
 }
 
 // ---------------------------------------------------------------------------------------------
