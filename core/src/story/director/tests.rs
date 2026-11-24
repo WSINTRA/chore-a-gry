@@ -135,7 +135,9 @@ fn stopping_and_resetting_the_story() {
 
 /// A stage ridden on one of the scene's vehicles, with that vehicle gone (taken off on a job
 /// and cleared away): the stage is set up with the scene's vehicle put back on its mark, and
-/// its job runs; it is not lost "the motor is gone" every time it is set up again.
+/// its job runs; it is not lost "the motor is gone" every time it is set up again. It is put
+/// back only once he is not looking at the mark (nothing pops in), and the stage's job first
+/// asks him to get up on it.
 #[test]
 fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_over() {
     let id = "03-graft";
@@ -146,6 +148,9 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     let cart = d.vehicle("cart").expect("03-graft has a cart");
     sim.cars.retain(|c| c.id != cart);
     sim.jobs.rep = 40;
+    // (he is looking at the cart's mark as the stage begins)
+    let mark = d.mark("kerbgreen").unwrap();
+    look(&mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1));
     for _ in 0..10 {
         if field(&d, "story_stage_id") == "shops" {
             break;
@@ -154,8 +159,22 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
         d.update(&mut sim, DT);
     }
     assert_eq!(field(&d, "story_stage_id"), "shops", "{}", d.snapshot());
-    run(&mut d, &mut sim, 7.0);
+    // looking at the cart's mark: it is not put back in front of him
+    let watch = |d: &mut Director, sim: &mut Sim, from: (f32, f32), at: (f32, f32), secs: f32| {
+        for _ in 0..(secs / DT).round() as usize {
+            sim.step(&Input::default(), DT);
+            look(sim, from, at);
+            d.update(sim, DT);
+        }
+    };
+    watch(&mut d, &mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1), 4.0);
+    assert!(!sim.cars.iter().any(|c| c.is_trap() && (c.x - mark.0).hypot(c.z - mark.1) < 2.0), "the cart popped back onto its mark in view");
+    assert!(!sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the ride was set up without its cart");
+    // he looks away: it is put back, and the stage is set up on it
+    watch(&mut d, &mut sim, (mark.0 + 300.0, mark.1 + 300.0), (mark.0 + 600.0, mark.1 + 600.0), 3.0);
     let job_car = sim.jobs.active.as_ref().filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
+    let first = sim.jobs.active.as_ref().map(|j| j.stages[0].text.clone()).unwrap_or_default();
+    assert_eq!(first, "Get up on the trap", "the ride does not ask him to get on the trap first");
     assert!(job_car.is_some_and(|c| sim.cars.iter().any(|v| v.id == c && !v.wreck)), "the ride's job is not running on a live vehicle: last {:?}", sim.jobs.last);
     assert_ne!(sim.jobs.last, "failed:story");
     assert_eq!(sim.jobs.rep, 40, "the stage failed {} times", (40 - sim.jobs.rep) / 2);

@@ -141,7 +141,11 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 
 A failed or abandoned job target is set up again after two seconds: every stage is its own retry
 point. A `ride` whose vehicle has gone or is a write-off gets the scene's vehicle back on its mark
-when it is set up again, so it fails once, not on every retry.
+when it is set up again, so it fails once, not on every retry (once he cannot see the mark: until
+then the stage waits). A `ride` with him not on its vehicle first asks him to get up on it (the
+marker on the vehicle). A `talk` he drives or rides up to, or a `fetch` or `deliver` he pulls up
+at, gets him down of his own accord once he has stopped within 9 m; the talk begins when he is
+down. A cut scene that walks him (`move ladjo`) stands him down off a vehicle first.
 
 Dialogue:
 

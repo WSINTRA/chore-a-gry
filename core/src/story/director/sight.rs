@@ -239,11 +239,16 @@ impl Director {
         put_cast(run, sim, k, None, Some(from));
     }
 
-    /// A stage needs one of the scene's vehicles that is still waiting: it is put out now.
-    fn need_vehicle(&mut self, sim: &mut Sim, id: &str) {
+    /// A stage needs one of the scene's vehicles that is still waiting: it is put out now (with
+    /// `unseen`, only if its mark is out of sight: a `ride` stage waits for it, `ready_vehicle`).
+    fn need_vehicle(&mut self, sim: &mut Sim, id: &str, unseen: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
         let Some(i) = run.waiting.iter().position(|w| matches!(w, Waiting::Vehicle(k) if sc.vehicles[*k].id == id)) else { return };
+        let Waiting::Vehicle(k) = run.waiting[i] else { return };
+        if unseen && run.marks.get(&sc.vehicles[k].mark).is_some_and(|m| sim.in_sight(m.0, m.1, 3.0)) {
+            return;
+        }
         let w = run.waiting.remove(i);
         put_waiting(run, sim, w);
     }
@@ -254,9 +259,9 @@ impl Director {
             Verb::Talk { cast, .. } | Verb::Follow { cast, .. } | Verb::Bout { cast, .. } => self.call_in(sim, cast),
             Verb::Passenger { driver, vehicle, .. } => {
                 self.call_in(sim, driver);
-                self.need_vehicle(sim, vehicle);
+                self.need_vehicle(sim, vehicle, false);
             }
-            Verb::Ride { vehicle, .. } => self.need_vehicle(sim, vehicle),
+            Verb::Ride { vehicle, .. } => self.need_vehicle(sim, vehicle, true),
             Verb::Fight { who } => {
                 for (cast, _) in who {
                     self.call_in(sim, cast);

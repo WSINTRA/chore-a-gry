@@ -186,15 +186,21 @@ impl Director {
 
     /// The scene's vehicle, fit to be ridden: one that has gone (cleared away, taken) or is a
     /// write-off is put back on its mark, so the stage that needs it is set up again once
-    /// rather than failing "the motor is gone" every time it is retried.
-    pub(super) fn ready_vehicle(&mut self, sim: &mut Sim, id: &str) -> Option<u32> {
-        let old = self.vehicle(id)?;
+    /// rather than failing "the motor is gone" every time it is retried. Not in front of him:
+    /// while he can see the mark (or the wreck on it) it is `Err`, and the stage waits.
+    /// (`Ok(None)`: the scene has no such vehicle, and any will do.)
+    pub(super) fn ready_vehicle(&mut self, sim: &mut Sim, id: &str) -> Result<Option<u32>, ()> {
+        let Some(old) = self.vehicle(id) else { return Ok(None) };
         if sim.cars.iter().any(|c| c.id == old && !c.wreck && c.burn < 0.0 && !c.broken()) {
-            return Some(old);
+            return Ok(Some(old));
         }
-        let run = self.run.as_ref()?;
-        let v = story().scenes[run.sc].vehicles.iter().find(|v| v.id == id)?;
-        let &(x, z, h) = run.marks.get(&v.mark)?;
+        let Some(run) = self.run.as_ref() else { return Ok(None) };
+        let Some(v) = story().scenes[run.sc].vehicles.iter().find(|v| v.id == id) else { return Ok(None) };
+        let Some(&(x, z, h)) = run.marks.get(&v.mark) else { return Ok(None) };
+        let wreck = sim.cars.iter().find(|c| c.id == old).map(|c| (c.x, c.z));
+        if sim.in_sight(x, z, 3.0) || wreck.is_some_and(|w| sim.in_sight(w.0, w.1, 3.0)) {
+            return Err(());
+        }
         use CarKind::*;
         let kind = [("hatch", Hatch), ("mini", Mini), ("sedan", Sedan), ("sports", Sports), ("jeep", Jeep), ("van", Van), ("police", Police), ("swat", Swat)].into_iter().find(|k| k.0 == v.kind).map_or(Trap, |k| k.1);
         let yaw = face_heading(run, sim, &v.face, (x, z), h);
@@ -211,8 +217,10 @@ impl Director {
             c.pristine = false;
             c.job = true;
         }
-        self.run.as_mut()?.vehicles.iter_mut().find(|v| v.0 == id)?.1 = new;
-        Some(new)
+        if let Some(q) = self.run.as_mut().and_then(|r| r.vehicles.iter_mut().find(|v| v.0 == id)) {
+            q.1 = new;
+        }
+        Ok(Some(new))
     }
 
     pub(super) fn story_job(&self, sim: &mut Sim, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
@@ -243,8 +251,15 @@ impl Director {
                 None => Phase::Wait(0.0),
             },
             Verb::Ride { vehicle, mark, r } => match (self.mark(mark), self.ready_vehicle(sim, vehicle)) {
-                (Some((x, z, _)), car) => {
+                (Some((x, z, _)), Ok(car)) => {
                     self.story_job(sim, st, (x, z), *r, Mode::Drive, car, 0.6);
+                    job("story")
+                }
+                // the vehicle is to be put back where he can see: the stage is set up again
+                // in a moment, once he cannot (`Phase::Job` retries)
+                (Some(_), Err(())) => {
+                    // (with no job of its own running, the last one's result must not count)
+                    sim.jobs.last.clear();
                     job("story")
                 }
                 _ => Phase::Wait(0.0),
