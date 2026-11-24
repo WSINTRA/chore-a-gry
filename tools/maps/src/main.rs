@@ -40,6 +40,8 @@ fn normal_size(name: &str, delivered: u32) -> u32 {
         "player" | "vardo" | "horse" | "trees" => delivered.min(1024),
         // bodywork is smooth: the map carries seat cloth, tyre and trim grain, rounded edges
         _ if name.starts_with("car_") => delivered.min(512),
+        // a flock is seen across a field: the fleece's lumps hold at a quarter of a metre a texel
+        "sheep" => delivered.min(256),
         _ => delivered,
     }
 }

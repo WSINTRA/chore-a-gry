@@ -1,6 +1,6 @@
 //! Maps simulation state onto the nodes of a `gfx::Scene`, which each client mirrors into its
 //! engine. Everything that moves is posed here, so both clients animate identically.
-use crate::beasts::{animate_dog, animate_hare, animate_horse, build_horse, build_rig, harness_surfs, rig_surf, DogMood, HorseAnim, HorseGfx, HorsePoints, Rig, RigSurf};
+use crate::beasts::{animate_dog, animate_hare, animate_horse, animate_sheep, build_horse, build_rig, build_sheep, harness_surfs, rig_surf, DogMood, HorseAnim, HorseGfx, HorsePoints, Rig, RigSurf, SheepAnim, SheepGfx, SheepWhole};
 use crate::animals::CoursePhase;
 use crate::gfx::{Light, LightKind, Mat, Mats};
 use crate::jobs::{LoadView, RiderState};
@@ -126,6 +126,9 @@ pub struct Render {
     courses: HashMap<u32, CourseGfx>,
     hound_surf: RigSurf,
     hare_surf: RigSurf,
+    sheep: HashMap<u32, SheepGfx>,
+    sheep_surf: RigSurf,
+    sheep_whole: SheepWhole,
     /// unit box in dark leather: reins and slip leads
     line_surf: Mesh,
     cells: HashMap<(i32, i32), H>,
@@ -352,6 +355,9 @@ impl Render {
             courses: HashMap::new(),
             hound_surf: rig_surf(crate::meshgen::hound_models()),
             hare_surf: rig_surf(crate::meshgen::hare_models()),
+            sheep: HashMap::new(),
+            sheep_surf: rig_surf(crate::meshgen::sheep_models()),
+            sheep_whole: crate::beasts::sheep_whole(crate::meshgen::sheep_models()),
             line_surf,
             cells: HashMap::new(),
             cell_lights: HashMap::new(),

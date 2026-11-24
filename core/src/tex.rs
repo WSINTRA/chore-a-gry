@@ -1227,7 +1227,13 @@ pub const T_PANEL: usize = T_BLOCK + 1;
 /// Baked atlases of the third-party models (`meshgen::PropModel::BsBusStop` .., assets/blendswap.py),
 /// after every other slot so that adding one renumbers nothing.
 pub const T_BLENDSWAP: usize = T_PANEL + 1;
-pub const T_COUNT: usize = T_BLENDSWAP + crate::meshgen::BLENDSWAP_COUNT;
+/// The hill ewe (assets/sheep.py) and her other colours (same mesh and unwrap): a Swaledale, a
+/// muddy fleece, a lamb (`world::SheepSpot::coat`, `SHEEP_COATS`).
+pub const T_SHEEP: usize = T_BLENDSWAP + crate::meshgen::BLENDSWAP_COUNT;
+pub(crate) const T_SHEEP_SWALE: usize = T_SHEEP + 1;
+pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
+pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
+pub const T_COUNT: usize = T_SHEEP + 4;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1289,6 +1295,8 @@ pub fn is_car(t: usize) -> bool {
 }
 /// Horse coat textures, indexed by `world::HorseSpot::coat`.
 pub const HORSE_COATS: [usize; 4] = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY];
+/// Sheep colours, indexed by `world::SheepSpot::coat`: Mule, Swaledale, muddy, lamb.
+pub const SHEEP_COATS: [usize; 4] = [T_SHEEP, T_SHEEP_SWALE, T_SHEEP_DARK, T_SHEEP_LAMB];
 
 /// Metres covered by one repeat of each tiling texture (u, v).
 pub fn tile_m(t: usize) -> (f32, f32) {

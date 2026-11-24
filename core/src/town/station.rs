@@ -106,6 +106,20 @@ pub(crate) fn station_spots(x: f32, z: f32) -> Vec<(f32, f32, f32)> {
     vec![(cx - side.0 * 2.0, cz - side.1 * 2.0, to_door), (cx + side.0 * 2.5 + pl.dir[0], cz + side.1 * 2.5 + pl.dir[1], to_door + 0.8), (cx + side.0 * 4.0, cz + side.1 * 4.0, to_door + PI)]
 }
 
+/// The forecourt's paving in the station's frame, as `station` lays it (the tarmac off the road
+/// and the flags along the building's front): (x0, z0, x1, z1) each. For `graph::paved`: the
+/// station's site is grass, and the ground under these must not grow it.
+pub(super) fn forecourt(n: &Net, x: f32, z: f32) -> Option<(F, [(f32, f32, f32, f32); 2])> {
+    let Plan { f, along, t_road, tb, .. } = Plan::new(n, x, z)?;
+    let zz = |t: f32| t * along;
+    let span = |t0: f32, t1: f32| (zz(t0).min(zz(t1)), zz(t0).max(zz(t1)));
+    let b1 = tb - 6.0;
+    let (bx0, bx1) = (PLAT_X.1 - 0.05, PLAT_X.1 + 7.95);
+    let (fa, fb) = span(b1 - 2.0, (t_road - 2.0).max(b1 + 4.0));
+    let (pa, pb) = span(b1 - 2.0, b1 + 3.0);
+    Some((f, [(-3.0, fa, bx1 + 14.0, fb), (bx0 - 0.5, pa, bx1 + 0.5, pb)]))
+}
+
 /// The station's stand-in on the far map (drawn only where its tile is not loaded): the building
 /// and the platform as boxes.
 pub(super) fn station_far(out: &mut super::far::FarCell, x: f32, z: f32) {

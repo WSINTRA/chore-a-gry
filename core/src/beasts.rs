@@ -1,10 +1,11 @@
 //! Scene nodes and animation for the Blender-built animals: the cob (standing, grazing, walk, trot
-//! and canter), the running dog and the hare. Each is a set of rigid parts hinged at pivots.
+//! and canter), the sheep (grazing, looking up, walking, trotting off), the running dog and the
+//! hare. Each is a set of rigid parts hinged at pivots.
 use crate::gfx::Mats;
 use crate::meshgen::{Model, Parts};
 use crate::math::{V3, v3};
 use crate::render::{blend, mesh_node, parts_surfaces, pivot, set, Surfs, H};
-use crate::math::{rot_x, rot_y, rot_z, smooth};
+use crate::math::{rot_x, rot_y, rot_z, smooth, wrap_angle};
 use crate::world::ground_y;
 use crate::gfx::{Mat, Mesh, Scene};
 use nalgebra::{Matrix4, UnitQuaternion};
@@ -36,7 +37,7 @@ fn quadruped_parent(name: &str) -> Option<&'static str> {
     match name {
         "body" => None,
         "head" => Some("neck"),
-        "ear_l" | "ear_r" => Some("head"),
+        "ear_l" | "ear_r" | "horns" => Some("head"),
         n if n.ends_with("_l") && n.len() == 4 => Some(match &n[..2] {
             "fl" => "fl_u",
             "fr" => "fr_u",
@@ -285,6 +286,196 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     let to_poll = v3(POLL_P.0 - NECK_P.0, POLL_P.1 - NECK_P.1, 0.0);
     let bit = |sz: f32| world(neck_p + qn * (to_poll + qh * v3(0.38, -0.27, sz * 0.085)));
     HorsePoints { bit: [bit(-1.0), bit(1.0)], terret: [world(v3(0.30, 1.63, -0.13)), world(v3(0.30, 1.63, 0.13))] }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The sheep
+// ---------------------------------------------------------------------------------------------
+
+/// Where the sheep's neck hinges and how she holds it and her head grazing: the neck swung right
+/// down, the head turned up on it so the nose is at the grass (assets/sheep.py).
+const SHEEP_GRAZE: (f32, f32) = (-1.45, 0.36);
+
+/// A sheep's nodes: for further off the whole sheep as one mesh standing or grazing (a flock in
+/// the distance is many sheep, and one node each is all it needs), and her rig for near by, made
+/// the first time she is.
+pub(crate) struct SheepGfx {
+    pub(crate) rig: Option<Rig>,
+    pub(crate) far: [H; 2],
+    mat: Mat,
+    horns: bool,
+    seed: f32,
+    /// eased speed, and how far her head is down grazing (0..1)
+    sp: f32,
+    graze: f32,
+    pub(crate) scale: f32,
+}
+
+/// The whole sheep as single meshes, posed: standing and grazing, without and with the horns.
+pub(crate) struct SheepWhole {
+    pub(crate) mesh: [[crate::gfx::Mesh; 2]; 2],
+}
+
+/// The parts of a rig put together in one mesh, each part turned by `pose` about its pivot (and
+/// its children with it), leaving out the parts `skip` names.
+fn whole(models: &[Model], pose: &dyn Fn(&str) -> UnitQuaternion<f32>, skip: &[&str]) -> crate::gfx::Mesh {
+    let pivot_of = |name: &str| models.iter().find(|m| m.name == name).map_or(v3(0.0, 0.0, 0.0), |m| m.pivot);
+    fn at(models: &[Model], name: &str, pose: &dyn Fn(&str) -> UnitQuaternion<f32>, pivot_of: &dyn Fn(&str) -> V3) -> Matrix4<f32> {
+        let here = pivot_of(name);
+        let (up, from) = match quadruped_parent(name) {
+            Some(p) if models.iter().any(|m| m.name == p) => (at(models, p, pose, pivot_of), pivot_of(p)),
+            _ => (Matrix4::identity(), v3(0.0, 0.0, 0.0)),
+        };
+        up * Matrix4::new_translation(&(here - from)) * pose(name).to_homogeneous()
+    }
+    let mut g = crate::meshgen::Geo::default();
+    for m in models.iter().filter(|m| !skip.contains(&m.name.as_str())) {
+        let t = at(models, &m.name, pose, &pivot_of);
+        let b = g.v.len() as u32;
+        for v in &m.geo.v {
+            let mut v = *v;
+            v.position = t.transform_point(&nalgebra::Point3::from(v.position)).coords;
+            v.normal = t.transform_vector(&v.normal).normalize();
+            let tg = t.transform_vector(&v.tangent.xyz());
+            v.tangent = nalgebra::Vector4::new(tg.x, tg.y, tg.z, v.tangent.w);
+            g.v.push(v);
+        }
+        for tri in &m.geo.t {
+            g.t.push(crate::meshgen::TriangleDefinition([tri.0[0] + b, tri.0[1] + b, tri.0[2] + b]));
+        }
+    }
+    g.build()
+}
+
+pub(crate) fn sheep_whole(models: &[Model]) -> SheepWhole {
+    let stand = |_: &str| UnitQuaternion::identity();
+    let graze = |n: &str| match n {
+        "neck" => rot_z(SHEEP_GRAZE.0),
+        "head" => rot_z(SHEEP_GRAZE.1),
+        _ => UnitQuaternion::identity(),
+    };
+    let m = |pose: &dyn Fn(&str) -> UnitQuaternion<f32>, horns: bool| {
+        let skip: &[&str] = if horns { &[] } else { &["horns"] };
+        whole(models, pose, skip)
+    };
+    SheepWhole { mesh: [[m(&stand, false), m(&stand, true)], [m(&graze, false), m(&graze, true)]] }
+}
+
+/// A sheep's nodes; `horns` for a Swaledale.
+pub(crate) fn build_sheep(scene: &mut Scene, mat: &Mat, whole: &SheepWhole, horns: bool, scale: f32, seed: f32) -> SheepGfx {
+    let far = [0, 1].map(|k| mesh_node(scene, vec![(whole.mesh[k][horns as usize].clone(), mat.clone())], true));
+    SheepGfx { rig: None, far, mat: mat.clone(), horns, seed: seed.rem_euclid(40.0), sp: 0.0, graze: 1.0, scale }
+}
+
+/// What a sheep is doing this frame.
+pub(crate) struct SheepAnim {
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) heading: f32,
+    pub(crate) speed: f32,
+    pub(crate) stride: f32,
+    /// head up, watching: the bearing (world) of whatever she is looking at
+    pub(crate) watch: Option<f32>,
+    pub(crate) t: f32,
+    /// near enough to be posed part by part; otherwise the one-mesh sheep
+    pub(crate) near: bool,
+}
+
+/// Grazing (head down, cropping, now and then lifting her head to look about and chew), looking
+/// up at whoever comes near, an ear flicked at the flies, a walk on lateral pairs that becomes a
+/// trot when she hurries, the tail swung as she goes. The legs are one piece each: a leg off the
+/// ground is drawn up a little shorter, so the hoof clears the grass.
+pub(crate) fn animate_sheep(scene: &mut Scene, g: &mut SheepGfx, surf: &RigSurf, a: &SheepAnim, dt: f32) {
+    let t = a.t + g.seed;
+    g.sp += (a.speed - g.sp) * (dt * 6.0).min(1.0);
+    let sp = g.sp;
+    let mv = smooth(sp, 0.06, 0.35);
+    let trot = smooth(sp, 1.1, 1.9);
+    // grazing, or head up: looking about every so often, and whenever somebody is near
+    let cyc = t % 19.0;
+    let look_about = smooth(cyc, 12.0, 12.8) - smooth(cyc, 15.5, 16.4);
+    let up = if a.watch.is_some() { 1.0 } else { look_about };
+    let want = (1.0 - up) * (1.0 - mv);
+    g.graze += (want - g.graze) * (dt * 2.5).min(1.0);
+    let gz = g.graze;
+    let root_q = rot_y(a.heading - PI / 2.0);
+    let base = v3(a.x, ground_y(a.x, a.z), a.z);
+    // far off: the one mesh, standing or grazing, whichever she is nearer
+    let far = !a.near;
+    if let Some(r) = &g.rig {
+        scene.node(r.root).set_visibility(!far);
+    }
+    let pick = (gz > 0.5) as usize;
+    for (k, h) in g.far.iter().enumerate() {
+        scene.node(*h).set_visibility(far && k == pick);
+    }
+    if far {
+        let h = g.far[pick];
+        set(scene, h, base, root_q);
+        scene.node(h).set_scale(v3(g.scale, g.scale, g.scale));
+        return;
+    }
+    if g.rig.is_none() {
+        let rig = build_rig(scene, &g.mat, surf, true);
+        if let Some(h) = rig.parts.get("horns") {
+            scene.node(*h).set_visibility(g.horns);
+        }
+        g.rig = Some(rig);
+    }
+    let rig = g.rig.as_ref().unwrap();
+    set(scene, rig.root, base, root_q);
+    scene.node(rig.root).set_scale(v3(g.scale, g.scale, g.scale));
+
+    // ---- legs: lateral walk (near hind, near fore, off hind, off fore), diagonal trot
+    let ph = a.stride.rem_euclid(1.0);
+    let td_walk = [0.0, 0.25, 0.5, 0.75];
+    let td_trot = [0.0, 0.5, 0.5, 0.0];
+    let duty = 0.62 - 0.17 * trot;
+    let amp = (0.30 + 0.12 * trot) * mv;
+    let legs = [("hl", false), ("fl", true), ("hr", false), ("fr", true)];
+    for (i, (name, fore)) in legs.iter().enumerate() {
+        let td = td_walk[i] * (1.0 - trot) + td_trot[i] * trot;
+        let f = (ph - td).rem_euclid(1.0);
+        let (th, lift) = if f < duty {
+            let u = f / duty;
+            (amp * (1.0 - 2.0 * u), 0.0)
+        } else {
+            let s = (f - duty) / (1.0 - duty);
+            let e = s * s * (3.0 - 2.0 * s);
+            (-amp + 2.0 * amp * e, (s * PI).sin() * mv)
+        };
+        // grazing, the forelegs stand a little forward under the lowered neck
+        let th = th + if *fore { 0.08 * gz * (1.0 - mv) } else { 0.0 };
+        if let Some(h) = rig.parts.get(*name) {
+            scene.node(*h).set_rotation(rot_z(th)).set_scale(v3(1.0, 1.0 - 0.13 * lift, 1.0));
+        }
+    }
+    // ---- body: a little bob at each footfall, a breath standing
+    let bob = mv * (0.008 + 0.014 * trot) * (4.0 * PI * ph).cos();
+    let breath = 1.0 + 0.012 * (t * 1.9).sin() * (1.0 - mv);
+    if let Some(h) = rig.parts.get("body") {
+        scene.node(*h).set_position(v3(0.0, bob - 0.01 * gz, 0.0)).set_rotation(rot_z(-0.03 * gz)).set_scale(v3(1.0, breath, breath));
+    }
+    // ---- neck and head
+    let crop = gz * (0.06 * (t * 4.3).sin().max(0.0) + 0.03 * (t * 1.1).sin());
+    let side = gz * 0.15 * (t * 0.21).sin();
+    let look = a.watch.map_or(0.45 * ((cyc - 12.0) * 0.9).sin() * look_about, |b| wrap_angle(b - a.heading).clamp(-0.9, 0.9) * 0.7);
+    let chew = (1.0 - gz) * (1.0 - mv) * 0.02 * (t * 7.0).sin();
+    let nod = mv * (0.05 + 0.03 * trot) * (4.0 * PI * ph + 0.6).sin();
+    let neck_graze = rot_y(side) * rot_z(SHEEP_GRAZE.0 + crop);
+    let neck_up = rot_y(look * 0.6) * rot_z(0.08 * up + chew);
+    let neck_walk = rot_z(-0.32 - 0.1 * trot + nod);
+    let qn = blend(blend(neck_up, neck_graze, gz), neck_walk, mv * (1.0 - up * 0.6));
+    let qh = blend(blend(rot_y(look * 0.4) * rot_z(-0.05 * up), rot_z(SHEEP_GRAZE.1 - crop * 0.5), gz), rot_z(-0.08 - nod * 0.5), mv);
+    rig.turn(scene, "neck", qn);
+    rig.turn(scene, "head", qh);
+    // ---- ears: out to the side, pricked forward watching, flicked at the flies now and then
+    let flick = |p: f32| ((t * 0.83 + p).sin().max(0.0)).powi(20);
+    rig.turn(scene, "ear_l", rot_x(-0.5 * flick(0.0) + 0.15 * up) * rot_y(0.3 * up));
+    rig.turn(scene, "ear_r", rot_x(0.5 * flick(1.9) - 0.15 * up) * rot_y(0.3 * up));
+    // ---- tail: still standing, flicked now and then, swung walking
+    let swish = (t * 0.6).sin().max(0.0).powi(8);
+    rig.turn(scene, "tail", rot_x(0.35 * swish * (t * 9.0).sin() + mv * 0.12 * (2.0 * PI * ph).sin()) * rot_z(0.15 * trot));
 }
 
 // ---------------------------------------------------------------------------------------------

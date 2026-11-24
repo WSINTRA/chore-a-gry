@@ -467,7 +467,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(61;
+shipped!(62;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -480,10 +480,13 @@ shipped!(61;
     // third-party models (assets/blendswap.py, assets/blendswap/CREDITS.md), each behind its
     // `BLENDSWAP_*` switch in town.rs
     "bs_busstop", "bs_shelter", "bs_dockcrane", "bs_prison",
+    // more animals, after the rest so that adding them renumbered nothing
+    "sheep",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
 const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
+const M_SHEEP: usize = M_PROPS + PROP_COUNT + BLENDSWAP_COUNT;
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
 pub(crate) const CAR_COUNT: usize = 8;
@@ -880,6 +883,12 @@ pub fn hare_models() -> &'static [Model] {
     model(4)
 }
 
+/// The hill ewe (assets/sheep.py): body, neck, head, ear_l, ear_r, horns (shown on the
+/// Swaledale only), fl, fr, hl, hr (one piece each) and tail.
+pub fn sheep_models() -> &'static [Model] {
+    model(M_SHEEP)
+}
+
 /// The player (assets/player.py): either rigid parts with pivots at the joints (body, head,
 /// thigh_l/r, shin_l/r, upper_l/r, fore_l/r and hand_r, the fist round the pistol grip), or one
 /// skinned mesh `skin` weighted to bones of those names (`player_bones`).
@@ -909,7 +918,8 @@ fn atlas_file(t: usize) -> Option<usize> {
         T_HOUND => 3,
         T_HARE => 4,
         _ if (T_CARS..T_BANK).contains(&t) => M_CARS + (t - T_CARS),
-        _ if (T_BLENDSWAP..T_COUNT).contains(&t) => M_PROPS + PROP_COUNT + (t - T_BLENDSWAP),
+        _ if (T_BLENDSWAP..T_SHEEP).contains(&t) => M_PROPS + PROP_COUNT + (t - T_BLENDSWAP),
+        T_SHEEP => M_SHEEP,
         _ => return None,
     })
 }
@@ -923,6 +933,9 @@ pub fn shipped_png(t: usize) -> Option<&'static str> {
         T_HORSE_BAY => "horse_bay.png",
         T_HORSE_SKEW => "horse_skewbald.png",
         T_HORSE_GREY => "horse_grey.png",
+        T_SHEEP_SWALE => "sheep_swale.png",
+        T_SHEEP_DARK => "sheep_dark.png",
+        T_SHEEP_LAMB => "sheep_lamb.png",
         _ => match atlas_file(t) {
             Some(i) => PNG_FILES[i],
             // a tiling surface backed by a photographic set (`tex::PHOTO`)
@@ -939,6 +952,9 @@ pub fn embedded_png(t: usize) -> Option<&'static [u8]> {
         T_HORSE_BAY => include_bytes!("../../game/assets/horse_bay.png"),
         T_HORSE_SKEW => include_bytes!("../../game/assets/horse_skewbald.png"),
         T_HORSE_GREY => include_bytes!("../../game/assets/horse_grey.png"),
+        T_SHEEP_SWALE => include_bytes!("../../game/assets/sheep_swale.png"),
+        T_SHEEP_DARK => include_bytes!("../../game/assets/sheep_dark.png"),
+        T_SHEEP_LAMB => include_bytes!("../../game/assets/sheep_lamb.png"),
         _ => match atlas_file(t) {
             Some(i) => EMBEDDED_PNG[i],
             None => photo_embedded(t)?.0,
@@ -1314,7 +1330,12 @@ mod tests {
         }
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsPrison as usize], "bs_prison");
-        assert_eq!(M_PROPS + PROP_COUNT + BLENDSWAP_COUNT, MODEL_FILES.len());
+        assert_eq!(M_SHEEP + 1, MODEL_FILES.len());
+        assert_eq!(shipped_png(crate::tex::T_SHEEP), Some("sheep.png"));
+        assert_eq!(shipped_png(crate::tex::T_SHEEP_LAMB), Some("sheep_lamb.png"));
+        for n in ["body", "neck", "head", "ear_l", "ear_r", "horns", "fl", "fr", "hl", "hr", "tail"] {
+            assert!(sheep_models().iter().any(|p| p.name == n), "the sheep has no {n}");
+        }
         assert_eq!(shipped_png(prop_tex(PropModel::BsPrison)), Some("bs_prison.png"));
         assert_eq!(shipped_png(prop_tex(PropModel::Beacon)), Some("prop_beacon.png"));
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Wheelie as usize], "prop_wheelie");

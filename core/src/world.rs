@@ -409,6 +409,23 @@ pub struct HorseSpot {
     pub(crate) home: bool,
 }
 
+/// A sheep that lives in a cell, one of a little flock grazing a pasture or the moor (the
+/// simulation gives it life, see animals.rs; `town::graph::flock` puts it down).
+#[derive(Clone, Copy, Debug)]
+pub struct SheepSpot {
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) yaw: f32,
+    /// 0 a Mule, 1 a Swaledale (horned), 2 a muddy fleece, 3 a lamb (`tex::SHEEP_COATS`).
+    pub(crate) coat: u8,
+    /// Size against a grown ewe.
+    pub(crate) scale: f32,
+    /// The field it grazes (`town::graph` fields), which it never leaves; on the moor, any moor
+    /// (there are no walls between the moor's fields).
+    pub(crate) field: (i32, i32),
+    pub(crate) moor: bool,
+}
+
 /// A coursing field: where the men stand with the dog, and the line the hare is run on.
 #[derive(Clone, Copy, Debug)]
 pub struct CourseSpot {
@@ -426,6 +443,8 @@ pub struct CourseSpot {
 pub struct Cell {
     /// Horses standing or loose in this cell.
     pub(crate) horses: Vec<HorseSpot>,
+    /// Sheep grazing in this cell.
+    pub(crate) sheep: Vec<SheepSpot>,
     pub(crate) coursing: Vec<CourseSpot>,
     pub(crate) props: Vec<PropSpawn>,
     pub(crate) colliders: Vec<Collider>,

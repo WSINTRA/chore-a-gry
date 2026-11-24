@@ -92,6 +92,7 @@ pub struct Sim {
     pub(crate) jobs: crate::jobs::Jobs,
     /// Horses on greens and in pastures, and the coursing fields (see animals.rs).
     pub(crate) horses: Vec<crate::animals::Horse>,
+    pub(crate) sheep: Vec<crate::animals::Sheep>,
     pub(crate) courses: Vec<crate::animals::Course>,
     next_id: u32,
     respawn_t: f32,
@@ -180,6 +181,7 @@ impl Sim {
             discovered: Default::default(),
             jobs: Default::default(),
             horses: vec![],
+            sheep: vec![],
             courses: vec![],
             next_id: 1,
             respawn_t: 0.0,
@@ -320,7 +322,18 @@ impl Sim {
         let near_trap = self.cars.iter().filter(|c| c.is_trap() && c.driver == Driver::Ai).map(|c| (c.x - px).hypot(c.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let near_horse = self.horses.iter().filter(|h| !h.away).map(|h| (h.x - px).hypot(h.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let c = self.nearest_course().map(|i| &self.courses[i]);
-        format!(
+        let near_sheep = self.sheep.iter().map(|s| (s.x - px).hypot(s.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
+        // sheep within 150 m standing on a road, a pavement, paving or anything but grass
+        let off = self.sheep.iter().filter(|s| (s.x - px).hypot(s.z - pz) < 150.0 && crate::town::hard_ground(s.x, s.z)).count();
+        let sheep = format!(
+            ",\"sheep\":{},\"sheep_dist\":{:.0},\"sheep_walking\":{},\"sheep_alert\":{},\"sheep_off\":{}",
+            self.sheep.len(),
+            near_sheep,
+            self.sheep.iter().filter(|s| s.speed > 0.2).count(),
+            self.sheep.iter().filter(|s| s.alert).count(),
+            off,
+        );
+        sheep + &format!(
             ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),

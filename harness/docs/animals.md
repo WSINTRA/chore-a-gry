@@ -1,4 +1,4 @@
-# Horses, traps, coursing and the bus
+# Horses, sheep, traps, coursing and the bus
 
 `core/src/animals.rs`, `core/src/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
 
@@ -13,6 +13,9 @@
 | `watch bus [deg dist height]` | the same round the bus |
 | `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
 | `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the whole map, so the place need not be loaded yet |
+| `goto sheep` | stand sixteen metres off the nearest flock of sheep, on grass, facing it. Searches the map round the player, so the field need not be loaded yet |
+| `watch sheep [deg dist height k]` | camera circles the `k`th nearest sheep to the player (0, the nearest) and follows her: 0 = ahead of her, 90 = her left side, 180 = behind (defaults 60, 3.5, 1.2). `watch off` to stop |
+| `sheep walk` | the sheep being watched (else the nearest) walks off a few metres on to fresh grass now |
 | `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
 | `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
 
@@ -29,7 +32,21 @@ horse has left for cantering), `bolting`, `car_broken` (the trap has shed a whee
 cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
 = none), `horses`, `horses_loose`, `horse_dist`, and for the nearest coursing field `course`
 (`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
-last course, metres), `hare_out`, `dog_kmh`. `horses` counts the cob even while he is away from
+last course, metres), `hare_out`, `dog_kmh`.
+
+Sheep (`Sim::animals_snapshot`): `sheep` (sheep loaded), `sheep_dist` (metres to the nearest, -1 =
+none), `sheep_walking` (walking or trotting now), `sheep_alert` (heads up watching somebody), and
+`sheep_off`: sheep within 150 m of the player standing on hard ground (a road, pavement or verge,
+paving laid over the land, anything but grass, pasture or moor: `town::hard_ground`). It should
+always be 0.
+
+Sheep graze in little flocks (two to five ewes and, in the lowland fields, a lamb or two; Mules,
+the odd muddy one, Swaledales with horns on the moor and in one flock in four) put down by
+`town/graph.rs` (`flock`, `graze_ok`). Each keeps to her own field, three metres inside its hedge
+or wall, off the roads and any paving; on the moor to the moor. She grazes, looks up at anybody
+within 10 m on foot (18 m in a motor), walks a few steps on now and then, and trots off from anybody on foot within 5 m or
+any motor within 10 m, never off her grass. Within 55 m of the camera she is posed part by part
+(`beasts::animate_sheep`), out to 220 m drawn as one mesh standing or grazing. Scenario `sheep`. `horses` counts the cob even while he is away from
 his tether; `horse_dist` does not.
 
 The cob goes off his tether (the gry job, the story's `cob.gone`) and comes back to it only while

@@ -61,6 +61,7 @@ mod station;
 mod water;
 pub use far::{far_cell, FarCell};
 pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph, verge_horses};
+pub(crate) use graph::{flocks_near, graze_ok, hard_ground, GRAZE_CLEAR, GRAZE_HARD};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
 pub(crate) use station::station_spots;
@@ -1468,23 +1469,6 @@ fn supermarket(g: &mut Gen, f: &F, name: &str) {
 // Countryside
 // ---------------------------------------------------------------------------------------------
 
-fn sheep(g: &mut Gen, x: f32, z: f32) {
-    let yaw = g.rng.range(0.0, TAU);
-    let grazing = g.rng.chance(0.6);
-    on_ground(g, x, z, |g| {
-        let m = tr(x, 0.0, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
-        let wool = pal_uv(0xd8d4c6);
-        g.p.solid.tube(&(m * tr(0.0, 0.62, 0.0) * UnitQuaternion::from_axis_angle(&Vector3::x_axis(), PI / 2.0).to_homogeneous()), &[(-0.52, 0.02, 0.02, 0.0), (-0.44, 0.24, 0.24, 0.0), (0.0, 0.3, 0.3, 0.0), (0.42, 0.25, 0.25, 0.0), (0.5, 0.02, 0.02, 0.0)], 8, |_, _| Some(wool), (None, None));
-        let (hy, hz) = if grazing { (0.34, 0.66) } else { (0.78, 0.6) };
-        let head = m * tr(0.0, hy, hz);
-        g.p.col(0x1c1a18).cuboid_m(&head, v3(0.16, 0.18, 0.26), (1.0, 1.0, 1.0));
-        for (lx, lz) in [(0.14f32, 0.3f32), (-0.14, 0.3), (0.14, -0.3), (-0.14, -0.3)] {
-            g.p.col(0x1c1a18).cuboid_m(&(m * tr(lx, 0.2, lz)), v3(0.07, 0.42, 0.07), (1.0, 1.0, 1.0));
-        }
-        g.c.colliders.push(Collider { min_x: x - 0.4, max_x: x + 0.4, min_z: z - 0.4, max_z: z + 0.4, h: 1.0, los: false });
-    });
-}
-
 /// Five-bar field gate across a gap in a boundary running along local x.
 fn gate(g: &mut Gen, f: &F, x0: f32, x1: f32, z: f32) {
     let base = g.gy(f, (x0 + x1) / 2.0, z);
@@ -1568,7 +1552,7 @@ pub fn hedge_trees(ci: i32, cj: i32) -> Vec<(usize, f32, f32)> {
 }
 
 fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
-    Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
+    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
 }
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
