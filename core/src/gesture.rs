@@ -18,8 +18,8 @@ pub const GESTURES: [&str; 17] = ["none", "pockets", "fold", "point", "mug", "re
 /// Hand poses of the story syntax (`hand <cast> <pose>`); `auto` is whatever the gesture wants.
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
-/// low step, on a bale, up on a trap's seat.
-pub(crate) const POSES: [&str; 6] = ["stand", "sit", "lean", "sit-step", "sit-bale", "sit-seat"];
+/// low step, on a bale, up on a trap's seat; sat on the ground.
+pub(crate) const POSES: [&str; 7] = ["stand", "sit", "lean", "sit-step", "sit-bale", "sit-seat", "sit-ground"];
 
 /// The bones of a hand besides the game's own `hand_r` (each with `_l` and `_r`).
 pub const BONES: [&str; 6] = ["hand", "idx1", "idx2", "fng1", "fng2", "thumb"];
@@ -266,6 +266,11 @@ pub fn seat(pose: u8) -> Option<(f32, (f32, f32), f32, [V3; 2])> {
         }
         // up on the box of a trap, feet on the footboard
         5 => Some((1.36, sit_legs(0.50, 0.40), 0.06, knees(0.50, sit_legs(0.50, 0.40).0, 0.2))),
+        // on the ground itself: knees up, leaning on them, as a man sits up where he went down
+        6 => {
+            let l = sit_legs(0.13, 0.52);
+            Some((0.13, l, 0.34, knees(0.13, l.0, 1.0)))
+        }
         _ => None,
     }
 }

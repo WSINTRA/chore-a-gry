@@ -94,6 +94,9 @@ pub struct Sim {
     pub(crate) horses: Vec<crate::animals::Horse>,
     pub(crate) courses: Vec<crate::animals::Course>,
     next_id: u32,
+    /// STORY HOOK: stretches of road a story scene keeps clear (x, z, radius): no traffic is sent
+    /// onto a road through one, nor passers-by, while it runs (`story::Director`).
+    pub(crate) closed: Vec<(f32, f32, f32)>,
     respawn_t: f32,
     busted: bool,
     spawn_t: f32,
@@ -182,6 +185,7 @@ impl Sim {
             horses: vec![],
             courses: vec![],
             next_id: 1,
+            closed: vec![],
             respawn_t: 0.0,
             busted: false,
             spawn_t: 0.0,

@@ -134,6 +134,28 @@ pub(super) fn cruise(ai: &Ai) -> f32 {
 }
 
 impl Sim {
+    /// STORY HOOK: does edge `e` run through a stretch a story scene keeps clear (`Sim::closed`)?
+    pub(crate) fn closed_edge(&self, e: u32) -> bool {
+        if self.closed.is_empty() {
+            return false;
+        }
+        let ed = &roads::net().edges[e as usize];
+        self.closed.iter().any(|&(x, z, r)| ed.pts.iter().any(|p| (p[0] - x).hypot(p[1] - z) < r))
+    }
+
+    /// The same for the road from junction `a` to junction `b`.
+    pub(crate) fn closed_between(&self, a: i32, b: i32) -> bool {
+        if self.closed.is_empty() || a < 0 || b < 0 {
+            return false;
+        }
+        roads::net().edge_between(a as u32, b as u32).is_some_and(|e| self.closed_edge(e))
+    }
+
+    /// Is a point in a stretch kept clear?
+    pub(crate) fn in_closed(&self, x: f32, z: f32) -> bool {
+        self.closed.iter().any(|&(cx, cz, r)| (x - cx).hypot(z - cz) < r)
+    }
+
     /// Should car `i` wait at the mouth of the junction ahead? It gives way when it is about
     /// to enter a roundabout, or is on the lesser road of a junction, and something is moving
     /// through.
@@ -170,7 +192,7 @@ impl Sim {
         for _ in 0..8 {
             let e = near[self.rng.idx(near.len())];
             let ed = &n.edges[e as usize];
-            if !ed.class.traffic() || ed.len - ed.ta - ed.tb < 24.0 {
+            if !ed.class.traffic() || ed.len - ed.ta - ed.tb < 24.0 || self.closed_edge(e) {
                 continue;
             }
             // more of the traffic on the bigger roads
@@ -201,6 +223,12 @@ impl Sim {
             let mut next = nn[self.rng.idx(nc)];
             if next.0 == from as i32 {
                 next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
+            }
+            // (not on to a road a story scene keeps clear, when there is another way)
+            if self.closed_between(to as i32, next.0) {
+                if let Some(k) = nn[..nc].iter().find(|k| k.0 != from as i32 && !self.closed_between(to as i32, k.0)) {
+                    next = *k;
+                }
             }
             let c = self.car_mut(id).unwrap();
             c.driver = Driver::Ai;
@@ -236,7 +264,7 @@ impl Sim {
         for _ in 0..8 {
             let e = near[self.rng.idx(near.len())];
             let ed = &n.edges[e as usize];
-            if ed.class.pavement() <= 0.0 || ed.class == Class::A && !self.rng.chance(0.3) || ed.len - ed.ta - ed.tb < 12.0 {
+            if ed.class.pavement() <= 0.0 || ed.class == Class::A && !self.rng.chance(0.3) || ed.len - ed.ta - ed.tb < 12.0 || self.closed_edge(e) {
                 continue;
             }
             let s = self.rng.range(ed.ta + 2.0, ed.len - ed.tb - 2.0);

@@ -389,6 +389,14 @@ pub fn check(story: &Story) -> Report {
             }
             c.face(sc, pr.line, &pr.face);
         }
+        for (m, r, line) in &sc.clear {
+            if sc.mark(m).is_none() {
+                c.err(f, *line, format!("unknown mark \"{}\"", m));
+            }
+            if !(*r > 0.0 && *r <= 400.0) {
+                c.err(f, *line, format!("`clear` wants a mark and a radius in metres (0 to 400), not {}", r));
+            }
+        }
         for p in &sc.cast {
             match story.cast(&p.cast) {
                 None => c.err(f, p.line, format!("unknown character \"{}\" (story/cast.txt)", p.cast)),

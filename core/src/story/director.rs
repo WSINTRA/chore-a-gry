@@ -312,6 +312,9 @@ impl Director {
         if let Some(h) = sc.hour {
             self.out.push(Out::Hour(h));
         }
+        // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
+        // on it go once out of sight (or at the first cut: `sight.rs`)
+        sim.closed = sc.clear.iter().filter_map(|(m, r, _)| marks.get(m).map(|p| (p.0, p.1, *r))).collect();
         let start = match &sc.start {
             Some(Start::Teleport(m)) => Some(m),
             Some(Start::At(m)) if jump => Some(m),
@@ -414,6 +417,7 @@ impl Director {
         }
         if let Some(run) = self.run.take() {
             sim.keep_marks_clear(vec![]);
+            sim.closed.clear();
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                 sim.job_cancel();
@@ -536,6 +540,15 @@ impl Director {
                                 } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                                     h.x = x;
                                     h.z = z;
+                                    if cut {
+                                        // (the cut frames it: someone knocked down is up off
+                                        // the floor, on the mark, for the scene to pose)
+                                        h.rag = None;
+                                        h.y = ground_y(x, z);
+                                        h.vy = 0.0;
+                                        h.kx = 0.0;
+                                        h.kz = 0.0;
+                                    }
                                 }
                             }
                         }

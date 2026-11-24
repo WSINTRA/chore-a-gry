@@ -254,42 +254,6 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
 
-/// In a conversation his lines are shot over the shoulder of whoever he is talking to, not of
-/// somebody else in the scene (11's constable up Garth Road, P45).
-#[test]
-fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
-    let id = "11-the-road-back";
-    let mut sim = Sim::new(20265);
-    let mut d = Director::default();
-    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
-    for _ in 0..20 {
-        if field(&d, "story_stage_id") == "hide" {
-            break;
-        }
-        d.skip(&mut sim);
-        d.update(&mut sim, DT);
-    }
-    assert_eq!(field(&d, "story_stage_id"), "hide");
-    d.goto(&mut sim);
-    let mut shot = false;
-    for _ in 0..400 {
-        d.update(&mut sim, DT);
-        let line = field(&d, "story_line");
-        if line == "m4" || line == "m8" {
-            let (cam, _, _) = d.camera.expect("a talk has its camera");
-            let (mx, mz, _) = d.actor_pos(&sim, "maureen").unwrap();
-            let (cx, cz, _) = d.actor_pos(&sim, "constable").unwrap();
-            let to_m = (cam[0] - mx).hypot(cam[2] - mz);
-            assert!(to_m < 3.0, "his line is shot {to_m:.0} m from Maureen ({:.0} m from the constable)", (cam[0] - cx).hypot(cam[2] - cz));
-            shot = true;
-        }
-        if field(&d, "story_mode") == "talk" {
-            d.next();
-        }
-    }
-    assert!(shot, "never got to his line: {}", d.snapshot());
-}
-
 /// A chase lost (he goes down, P43): the motors are called off at once, nothing is set up while
 /// he is down, and once he is up it is set up again from where it began, in a motor of the kind
 /// he had, with the motors after him again and the same stage, not counted.
@@ -339,4 +303,72 @@ fn a_lost_chase_is_set_up_again_from_its_start() {
     assert_eq!(sim.cars[i].kind, CarKind::Hatch);
     assert!(d.ui(&sim).unwrap().contains("\"fade\":1.00"), "no fade up from black");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// In a conversation his lines are shot over the shoulder of whoever he is talking to, not of
+/// somebody else in the scene (11's constable up Garth Road, P45).
+#[test]
+fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_stage_id") == "hide" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "hide");
+    d.goto(&mut sim);
+    let mut shot = false;
+    for _ in 0..400 {
+        d.update(&mut sim, DT);
+        let line = field(&d, "story_line");
+        if line == "m4" || line == "m8" {
+            let (cam, _, _) = d.camera.expect("a talk has its camera");
+            let (mx, mz, _) = d.actor_pos(&sim, "maureen").unwrap();
+            let (cx, cz, _) = d.actor_pos(&sim, "constable").unwrap();
+            let to_m = (cam[0] - mx).hypot(cam[2] - mz);
+            assert!(to_m < 3.0, "his line is shot {to_m:.0} m from Maureen ({:.0} m from the constable)", (cam[0] - cx).hypot(cam[2] - cz));
+            shot = true;
+        }
+        if field(&d, "story_mode") == "talk" {
+            d.next();
+        }
+    }
+    assert!(shot, "never got to his line: {}", d.snapshot());
+}
+
+/// A scene that keeps a road clear (`clear`, the viaduct's deck in 11, P47): no traffic is sent
+/// onto it while it runs, what is on it goes when a cut scene begins, and it is open again after.
+#[test]
+fn a_scene_keeps_its_road_clear_of_traffic() {
+    let id = "11-the-viaduct";
+    let mut sim = Sim::new(20266);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.update(&mut sim, DT);
+    assert_eq!(sim.closed.len(), 1);
+    let (dx, dz, _) = d.mark("deck").unwrap();
+    let on_deck = |sim: &Sim| sim.cars.iter().filter(|c| c.driver == Driver::Ai && sim.in_closed(c.x, c.z)).count() + sim.humans.iter().filter(|h| h.kind == HKind::Ped && !h.actor && sim.in_closed(h.x, h.z)).count();
+    // something already on it (as when the scene follows on), gone at the first cut
+    let car = sim.spawn_car(CarKind::Sedan, dx + 2.6, dz + 30.0, PI, 0);
+    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == car) {
+        c.driver = Driver::Ai;
+    }
+    d.flush(&mut sim);
+    assert_eq!(on_deck(&sim), 0, "traffic left on the deck at a cut");
+    // nothing sent on to it (and, out of sight, none on the way to it)
+    for _ in 0..40 {
+        run(&mut d, &mut sim, 0.5);
+    }
+    look(&mut sim, (dx + 400.0, dz + 400.0), (dx + 800.0, dz + 800.0));
+    d.unseen(&mut sim);
+    let deck = crate::roads::net().nearest(dx, dz, 10.0).unwrap().edge;
+    assert!(sim.closed_edge(deck));
+    assert!(!sim.cars.iter().any(|c| c.driver == Driver::Ai && c.ai.as_ref().is_some_and(|ai| sim.closed_between(ai.fi, ai.ti) || sim.closed_between(ai.ti, ai.ni))), "a car is sent over the deck");
+    d.stop(&mut sim);
+    assert!(sim.closed.is_empty(), "the road is not opened again");
 }

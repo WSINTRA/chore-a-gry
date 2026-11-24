@@ -24,8 +24,14 @@ impl Director {
             return Some((sim.player.x, sim.player.z, sim.player.heading, 1.0));
         }
         if let Some((x, z, h)) = self.actor_pos(sim, id) {
-            let sat = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| a.cast == id)).is_some_and(|a| a.pose.sat());
-            return Some((x, z, h, if sat { 0.75 } else { 1.0 }));
+            let pose = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| a.cast == id)).map(|a| a.pose);
+            // (sat on the ground his middle is lower still than on a seat)
+            let mid = match pose {
+                Some(Pose::SitGround) => 0.42,
+                Some(p) if p.sat() => 0.75,
+                _ => 1.0,
+            };
+            return Some((x, z, h, mid));
         }
         if let Some(vid) = self.vehicle(id) {
             if let Some(c) = sim.cars.iter().find(|c| c.id == vid) {

@@ -319,7 +319,7 @@ from `report.html` and from the frames.
   the run jumped in both runs); `door31` puts the beam on the party fence between two gardens
   (10:36, `t00636.jpg`). Likely `story/scenes/11-the-road-back.txt` marks, `core/src/town` back
   gardens. Fixed when: he can walk both.
-- [ ] **P47 The viaduct: he cannot walk onto the deck, and the deck is not cleared for the scene.**
+- [x] **P47 The viaduct: he cannot walk onto the deck, and the deck is not cleared for the scene.**
   `11-the-viaduct` 0:25-1:10: the walk from `approach` drops him onto the field under the arches
   (y 22 to 12), stuck in the dark until the run jumps (`frames/t00025.jpg`); in the confrontation a
   horse and trap ("Get on the trap" in the cut), two strangers and a queue of cars, one driving

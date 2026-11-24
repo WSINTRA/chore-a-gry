@@ -175,6 +175,7 @@ impl Director {
             clear(sim, k, id);
         }
         let Some(mut run) = self.run.take() else { return };
+        clear_set(&run, sim, false);
         let waiting = std::mem::take(&mut run.waiting);
         for w in waiting {
             let sc = &story().scenes[run.sc];
@@ -213,6 +214,7 @@ impl Director {
     pub(super) fn flush(&mut self, sim: &mut Sim) {
         self.settle = true;
         let Some(mut run) = self.run.take() else { return };
+        clear_set(&run, sim, true);
         for w in std::mem::take(&mut run.waiting) {
             put_waiting(&mut run, sim, w);
         }
@@ -324,6 +326,33 @@ impl Director {
             clear(sim, k, id);
         }
     }
+}
+
+/// The road a scene keeps clear (`clear <mark> <radius>`, `Sim::closed`): the traffic, traps and
+/// passers-by on it go, out of sight (`all`: at once, the picture has changed): the cars and
+/// traps the town drives, and the people walking. The scene's own people and vehicles, whatever
+/// he has driven there and left, the cars at the kerbs, anybody fighting and the police on foot
+/// stay.
+pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
+    if sim.closed.is_empty() {
+        return;
+    }
+    let mine: Vec<u32> = run.vehicles.iter().map(|v| v.1).chain(sim.player.car).chain(sim.driven_car().map(|d| d.0)).collect();
+    let cars: Vec<u32> = sim
+        .cars
+        .iter()
+        // (on it, or on the way on to it where there is no other way: a bend before the deck)
+        .filter(|c| !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && sim.jobs.own_of(c.id) == 0 && (sim.in_closed(c.x, c.z) || c.ai.as_ref().is_some_and(|ai| sim.closed_between(ai.fi, ai.ti) || sim.closed_between(ai.ti, ai.ni))) && (all || !sim.in_sight(c.x, c.z, 3.0)))
+        .map(|c| c.id)
+        .collect();
+    sim.cars.retain(|c| !cars.contains(&c.id));
+    let people: Vec<u32> = sim
+        .humans
+        .iter()
+        .filter(|h| h.kind == HKind::Ped && !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && sim.in_closed(h.x, h.z) && (all || !sim.in_sight(h.x, h.z, 1.0)))
+        .map(|h| h.id)
+        .collect();
+    sim.humans.retain(|h| !people.contains(&h.id));
 }
 
 fn put_waiting(run: &mut Run, sim: &mut Sim, w: Waiting) {

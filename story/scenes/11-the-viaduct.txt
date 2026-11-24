@@ -35,14 +35,23 @@ mark meet      viaduct centre  -0.5  -6
 mark car       viaduct centre  -1.5 -22
 mark mallone   viaduct centre  -0.8 -14
 mark garbo     viaduct centre   3.6 -19
-# Garbo off back towards the town along the east pavement; Ladjo off north, round Mallone's car
+# Garbo off back towards the town along the east pavement
 mark garboaway viaduct centre   7.2  60
-mark walkaway  viaduct centre   7   -70
+# after the fight: Mallone sat on the road where he went down, Ladjo stood over him; then Ladjo
+# off north up the road towards the moor, round Mallone and the east end of his car
+mark sat       viaduct centre  -0.8 -12
+mark over      viaduct centre  -0.4  -9.2
+mark round     viaduct centre   3.4 -15
+mark walkaway  viaduct centre   3.4 -118
 # cameras on the deck: by the west parapet (looking east, the town lit below) and by the east
 # parapet (looking west, the moor dark)
 mark camwest   viaduct centre  -7.8   4
 mark cameast   viaduct centre   7.6  -4
 mark camsouth  viaduct centre   4.5   9
+
+# the deck is the scene's: no traffic, traps or passers-by on it while it runs
+mark deck      viaduct centre   0     0
+clear deck 170
 
 vehicle motor sedan at car face bearing 90 colour 2
 cast mallone at mallone face meet gesture pockets face angry
@@ -118,16 +127,22 @@ cut confront
   42   end
 
 cut after
-  # (after `fight` Mallone is no longer the scene's to move: he lies where he went down, so every
-  # shot is on Ladjo stood over him; harness/tasks/story.md S23)
-  0    shot 6 medium on ladjo angle 150 lens 40 height 2.6
+  # Mallone sat up on the road where he went down (the cut frames it: `put` lifts him off the
+  # floor onto his mark), Ladjo stood over him; Mallone against the dark moor, Ladjo against the
+  # town's lights
+  0    do put mallone sat; teleport over
+  0    pose mallone sit-ground
+  0    face mallone ladjo
+  0    face mallone afraid
+  0    face ladjo mallone
+  0    shot 6 medium on mallone angle 15 lens 45 height 1.25
   0.5  line w1
   6    shot 6 close on ladjo angle 55 lens 85
   6.2  line w2
   8.6  line w3
-  12   shot 5 mclose on ladjo angle 200 lens 45 height 2.0
+  12   shot 5 mclose on mallone angle 25 lens 50 height 0.95
   12.2 line w4
-  17   shot 9 xwide on ladjo from camsouth lens 32 height 3 rise 1.5
-  17.2 face ladjo away
-  17.4 move ladjo to walkaway stroll
+  17   shot 9 xwide on ladjo+mallone from camsouth lens 32 height 3 rise 1.5
+  17.2 move ladjo to round walk
+  21.5 move ladjo to walkaway stroll
   26   end

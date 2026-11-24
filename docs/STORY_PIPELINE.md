@@ -108,6 +108,7 @@ Header lines:
 | `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (below) it is the face they pull. `pose`, `gesture`, `hand`: see "Performance" below. `on`: Ladjo only, sat on a scene vehicle |
 | `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap` |
 | `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
+| `clear <mark> <radius>` | the road round a mark is the scene's while it runs: no traffic, traps or passers-by are sent onto a road that passes within `radius` metres of it, and those already there go once out of sight, or all at once when a cut scene begins (`Sim::closed`, `sight.rs`). The cars at the kerbs, his own motor and the scene's own stay |
 | `done <effects>` | when the last stage is done |
 
 Stages run one after another (a stage whose `if` does not hold is passed over):
@@ -201,7 +202,7 @@ the line's syllables. A scene says the rest:
 | expression | `neutral wary warm amused angry afraid grief` (blended over a third of a second) | `cast ... face <e>`, `say ... face <e>`, timeline `face <cast> <e>` |
 | gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins`; played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
 | hand pose | `auto` (what the gesture or what he holds wants) `relaxed fist point open reins mug pockets` | `cast ... hand <h>`, timeline `hand <cast> <h> [left\|right]` |
-| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
+| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) `sit-ground` (on the ground itself, knees up) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
 | look | a cast member, mark or vehicle; `ahead` (looks nowhere in particular); `auto` (back to the speaker) | timeline `look <cast> <at>` |
 
 Ladjo's gestures, hands and poses apply only while the scene has control of him (cut scenes,
@@ -221,7 +222,8 @@ the last one, with Ladjo where it left him, puts out its cast, props and vehicle
 is not looking; the rest wait until their marks are out of sight, and someone a stage needs
 before then walks in from out of sight. What a finished scene leaves in view stays until he looks
 away. `put` on someone in view is a walk, finished once out of sight (in a cut scene it is at
-once: the cut frames it). A cut scene, a `teleport` or a jump puts everything out at once. The
+once: the cut frames it, and someone knocked down is lifted off the floor onto the mark, for
+the cut to pose: a man beaten in a `fight` sat up on the road with `pose <cast> sit-ground`). A cut scene, a `teleport` or a jump puts everything out at once. The
 cob's tether (`flag cob.gone`, the gry job) changes only out of sight too, so set the flag before
 he can see the wagon (01 sets it as it begins).
 
