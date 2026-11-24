@@ -360,7 +360,7 @@ impl Director {
                     p.gesture = 0;
                     p.pose = 0;
                 }
-                h.perf = p;
+                sim.acting.set_perf(h.id, p);
             }
         }
     }

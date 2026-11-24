@@ -103,6 +103,8 @@ pub struct Sim {
     pub hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
     pub crowd: crate::crowd::Crowd,
+    /// STORY HOOK: how a story scene has the townspeople act (`gesture.rs`).
+    pub(crate) acting: crate::gesture::Acting,
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
     pub boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
@@ -185,6 +187,7 @@ impl Sim {
             force_trap: false,
             hour: 6.25,
             crowd: Default::default(),
+            acting: Default::default(),
             boxing: Default::default(),
             gang: Default::default(),
             prej: Default::default(),

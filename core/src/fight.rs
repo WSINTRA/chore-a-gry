@@ -1326,7 +1326,7 @@ impl Sim {
         h.actor = false;
         h.gesture = 0;
         h.pose = 0;
-        h.perf = Default::default();
+        self.acting.set_perf(h.id, Default::default());
         h.rag = None;
         h.x = x + ux * 1.4;
         h.z = z + uz * 1.4;

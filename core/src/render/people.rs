@@ -423,8 +423,8 @@ impl Gait {
 /// How somebody at a place holds themselves when they are still (`crowd.rs`, `Human::pose`):
 /// sat on a bench, legs folded and hips at seat height. (Leaning has no pose of its own yet:
 /// they stand with their back to the wall.)
-pub(super) fn stay_pose(g: &mut Gait, h: &crate::sim::Human) {
-    g.perf = h.perf;
+pub(super) fn stay_pose(g: &mut Gait, h: &crate::sim::Human, perf: crate::gesture::Perform) {
+    g.perf = perf;
     // STORY HOOK: what a story scene's people do with their hands (`story::data::GESTURES`;
     // `gesture.rs` turns it into hands, head and shoulders in `pose_human`)
     if g.perf.gesture == 0 {
@@ -1005,7 +1005,7 @@ impl Render {
                     gait.t = self.time + h.id as f32;
                     gait.dead = h.dead;
                     gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
-                    stay_pose(&mut gait, h);
+                    stay_pose(&mut gait, h, sim.acting.perf(h.id));
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
                     if let Some(b) = crate::fight::human_pose(h, gait.t).filter(|_| !h.dead) {
                         gait.boxing = Some(b);

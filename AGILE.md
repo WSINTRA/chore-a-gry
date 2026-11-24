@@ -521,6 +521,9 @@ on frame rate.
     fight's ring of watchers, Mallone's lookouts) to the crowd's own state: `Sim::crowd` and
     `Sim::crowd_t` (the blocks filled and the timer) become `crowd::Crowd { cells, t, stays }`
     (`stay`, `set_stay`, `take_stay`).
+  - [x] **10.4d** `perf` (how a story scene has a townsperson act) to `gesture::Acting`, a
+    `Sim` field as the director lives outside `Sim` and the renderer reads it; `stay_pose` is
+    handed the performance. The player's own `Player::perf` stays (it is not one of `Human`'s).
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
@@ -710,3 +713,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.4a Car::own to Jobs::own | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4b Car::gang to Gang::motors | 5.6 | 21/35 | 771 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4c Human::stay to crowd::Crowd (with the blocks and timer) | 5.6 | 21/35 | 771 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4d Human::perf to gesture::Acting | 5.6 | 21/35 | 771 | 67% | 0 |

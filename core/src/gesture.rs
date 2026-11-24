@@ -32,6 +32,24 @@ pub(crate) const H_REINS: u8 = 5;
 pub(crate) const H_MUG: u8 = 6;
 pub(crate) const H_POCKETS: u8 = 7;
 
+/// How a story scene has the townspeople act (`Perform`), by human id: asked by person, never
+/// walked. (The player's is `Player::perf`.)
+#[derive(Default)]
+pub(crate) struct Acting {
+    perf: std::collections::BTreeMap<u32, Perform>,
+}
+
+impl Acting {
+    /// How person `id` is acting: nothing in particular unless a scene says.
+    pub(crate) fn perf(&self, id: u32) -> Perform {
+        self.perf.get(&id).copied().unwrap_or_default()
+    }
+
+    pub(crate) fn set_perf(&mut self, id: u32, p: Perform) {
+        self.perf.insert(id, p);
+    }
+}
+
 /// A figure's performance this frame, set by whatever directs it (the story's director for its
 /// cast and for Ladjo; `render.rs` fills in the look of passers-by).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -408,7 +426,7 @@ impl Puppets {
                     if p.id == 0 {
                         sim.player.perf = Perform::default();
                     } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == p.id) {
-                        h.perf = Perform::default();
+                        sim.acting.set_perf(h.id, Perform::default());
                         h.actor = false;
                         h.pose = 0;
                     }
@@ -530,7 +548,7 @@ impl Puppets {
             if id == 0 {
                 sim.player.perf = perf;
             } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) {
-                h.perf = perf;
+                sim.acting.set_perf(h.id, perf);
                 h.speed = 0.0;
             }
         }

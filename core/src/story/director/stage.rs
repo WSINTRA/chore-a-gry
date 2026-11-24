@@ -235,8 +235,9 @@ impl Director {
                     // (a story's men are not the gang's own lot: off his ground they do not walk away)
                     if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                         h.actor = false;
-                        h.perf = Default::default();
-                        h.perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
+                        let mut perf = crate::gesture::Perform::default();
+                        perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
+                        sim.acting.set_perf(h.id, perf);
                     }
                     men.push(a);
                 }

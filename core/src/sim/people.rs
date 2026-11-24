@@ -172,8 +172,6 @@ pub struct Human {
     pub fight: Option<Box<crate::boxing::Fighter>>,
     /// GANG HOOK: 1 = on the phone (a lookout ringing ahead).
     pub signal: u8,
-    /// STORY HOOK: how a story scene has them act: look, face, speech, hands (`gesture.rs`).
-    pub perf: crate::gesture::Perform,
     /// STEALTH HOOK: one of the warehouse's guards (`stealth.rs` moves them).
     pub guard: bool,
 }
