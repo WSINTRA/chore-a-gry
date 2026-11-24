@@ -1,0 +1,92 @@
+VOICE SCRIPT: 11-the-viaduct "The viaduct" (act 3, beat 11)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/11-the-viaduct.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+15 takes, 0 recorded.
+
+take     11-the-viaduct.v1
+speaker  Skin and Bone Mallone (mallone)
+line     That was my van.
+note     out of breath; he has walked twenty yards
+file     voice/takes/11-the-viaduct.v1.wav  (not recorded yet)
+
+take     11-the-viaduct.v2
+speaker  Ladjo (ladjo)
+line     It's on Beckfoot Bridge. I left the keys in. I'm not a thief.
+note     dead pan; the charge sheet, answered
+file     voice/takes/11-the-viaduct.v2.wav  (not recorded yet)
+
+take     11-the-viaduct.v3
+speaker  Skin and Bone Mallone (mallone)
+line     Steven. Sort him out.
+file     voice/takes/11-the-viaduct.v3.wav  (not recorded yet)
+
+take     11-the-viaduct.v4
+speaker  Garbo (garbo)
+line     Nah.
+note     a long time coming
+file     voice/takes/11-the-viaduct.v4.wav  (not recorded yet)
+
+take     11-the-viaduct.v5
+speaker  Garbo (garbo)
+line     I grew up on the Garth with him, Mr Mallone. You don't pay me enough for this.
+file     voice/takes/11-the-viaduct.v5.wav  (not recorded yet)
+
+take     11-the-viaduct.v6
+speaker  Skin and Bone Mallone (mallone)
+line     Then I'll do it myself.
+note     taking his coat off; a big man who has not had to do his own fighting for years
+file     voice/takes/11-the-viaduct.v6.wav  (not recorded yet)
+
+take     11-the-viaduct.v7
+speaker  Ladjo (ladjo)
+line     jal avree, Mallone. Go home.
+romanes  jal avree = JAL a-VREE (go away)
+note     he means it: the last chance, offered
+file     voice/takes/11-the-viaduct.v7.wav  (not recorded yet)
+
+take     11-the-viaduct.v8
+speaker  Skin and Bone Mallone (mallone)
+line     I boxed at my own club for twelve years, son.
+file     voice/takes/11-the-viaduct.v8.wav  (not recorded yet)
+
+take     11-the-viaduct.v9
+speaker  Ladjo (ladjo)
+line     I know. I've seen your club.
+file     voice/takes/11-the-viaduct.v9.wav  (not recorded yet)
+
+take     11-the-viaduct.w1
+speaker  Skin and Bone Mallone (mallone)
+line     Go on, then. Finish it.
+note     sat on the road, bleeding; frightened for the first time in years
+file     voice/takes/11-the-viaduct.w1.wav  (not recorded yet)
+
+take     11-the-viaduct.w2
+speaker  Ladjo (ladjo)
+line     kek.
+romanes  kek = KEK (no, not)
+note     quiet
+file     voice/takes/11-the-viaduct.w2.wav  (not recorded yet)
+
+take     11-the-viaduct.w3
+speaker  Ladjo (ladjo)
+line     I'm going home.
+file     voice/takes/11-the-viaduct.w3.wav  (not recorded yet)
+
+take     11-the-viaduct.w4
+speaker  Skin and Bone Mallone (mallone)
+line     Home? You've no home. Your sort never have.
+note     spat; it is all he has left
+file     voice/takes/11-the-viaduct.w4.wav  (not recorded yet)
+
+take     11-the-viaduct.n1
+speaker  The Puro, years on (narrator)
+line     He had, though. It was up the moor road, and the fire was lit.
+note     certain; warm
+file     voice/takes/11-the-viaduct.n1.wav  (not recorded yet)
+
+take     11-the-viaduct.n2
+speaker  The Puro, years on (narrator)
+line     He left Mallone sat on the road with the whole town lit up under him, and he never once looked back. I asked him after if he'd wanted to. He said not for long.
+note     a smile at the end
+file     voice/takes/11-the-viaduct.n2.wav  (not recorded yet)
+

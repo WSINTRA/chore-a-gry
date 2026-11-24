@@ -1,6 +1,6 @@
 VOICE: sophi (parts: Sophi)
 Made by the story pipeline. Do not edit.
-12 takes, 0 recorded.
+21 takes, 0 recorded.
 
 take     06-market-day.s1
 scene    06-market-day "Market day"
@@ -83,4 +83,70 @@ line     Go and kin yourself something hot. I'll tell dadus you behaved.
 romanes  kin = KIN (to buy)
 romanes  dadus = DAD-us (father)
 file     voice/takes/06-market-day.p4.wav  (not recorded yet)
+
+take     09-the-exchange.x11
+scene    09-the-exchange "The exchange"
+speaker  Sophi (sophi)
+line     Get your hand off me. I can walk.
+note     to Garbo, shaking him off
+file     voice/takes/09-the-exchange.x11.wav  (not recorded yet)
+
+take     09-the-exchange.x13
+scene    09-the-exchange "The exchange"
+speaker  Sophi (sophi)
+line     dadus says kushti bak.
+romanes  dadus = DAD-us (father)
+romanes  kushti bak = KUSH-tee BAK (good luck)
+note     out loud, for all of them; she hugs him hard. It is the old man's joke: you say it to a man who's going
+file     voice/takes/09-the-exchange.x13.wav  (not recorded yet)
+
+take     09-the-exchange.x14
+scene    09-the-exchange "The exchange"
+speaker  Sophi (sophi)
+line     That lad's dropped his keys. They're in your coat.
+note     a whisper into his collar; only Ladjo hears it
+file     voice/takes/09-the-exchange.x14.wav  (not recorded yet)
+
+take     12-home.d1
+scene    12-home "Home"
+speaker  Sophi (sophi)
+line     You look terrible.
+note     she has been stood here all night and will not say so
+file     voice/takes/12-home.d1.wav  (not recorded yet)
+
+take     12-home.d3
+scene    12-home "Home"
+speaker  Sophi (sophi)
+line     Somebody had to. You were busy.
+file     voice/takes/12-home.d3.wav  (not recorded yet)
+
+take     12-home.d5
+scene    12-home "Home"
+speaker  Sophi (sophi)
+line     I know. Don't.
+file     voice/takes/12-home.d5.wav  (not recorded yet)
+
+take     12-home.d6
+scene    12-home "Home"
+speaker  Sophi (sophi)
+line     Get up on the trap. dadus has put a patrin on the stiggerus for you, like you'd not find us by now.
+romanes  dadus = DAD-us (father)
+romanes  patrin = PAT-rin (leaf; a trail-sign)
+romanes  stiggerus = STIG-er-us (gate)
+file     voice/takes/12-home.d6.wav  (not recorded yet)
+
+take     12-home.d7
+scene    12-home "Home"
+speaker  Sophi (sophi)
+line     I'll walk. Go slow, mind. The grasni's had a long night an' all.
+romanes  grasni = GRASS-nee (mare)
+file     voice/takes/12-home.d7.wav  (not recorded yet)
+
+take     12-home.h4
+scene    12-home "Home"
+speaker  Sophi (sophi)
+line     dadus. Sit down before you fall down.
+romanes  dadus = DAD-us (father)
+note     his own line, from the allotments, given back to him
+file     voice/takes/12-home.h4.wav  (not recorded yet)
 

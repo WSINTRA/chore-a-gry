@@ -4,7 +4,7 @@ Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .op
 14 takes, 0 recorded.
 
 take     05-crossing-over.n1
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     A week before the fair, Mallone stopped waiting for an answer.
 note     flat; the smell of it is in the line
 file     voice/takes/05-crossing-over.n1.wav  (not recorded yet)
@@ -80,13 +80,13 @@ note     already walking
 file     voice/takes/05-crossing-over.l2.wav  (not recorded yet)
 
 take     05-crossing-over.n2
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     They followed him as far as the allotments, and then they didn't. Mallone's lads have never been up Pigeon Bank.
 note     a breath out
 file     voice/takes/05-crossing-over.n2.wav  (not recorded yet)
 
 take     05-crossing-over.n3
-speaker  Narrator (narrator)
+speaker  The Puro, years on (narrator)
 line     He wasn't trash, he told himself. He was angry, and that was worse.
 romanes  trash = TRASH (fear, afraid)
 file     voice/takes/05-crossing-over.n3.wav  (not recorded yet)

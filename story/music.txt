@@ -1,7 +1,15 @@
 # Music cues: a name the scenes use, and the file under assets/music/ (the author's two EPs,
-# kept out of git). Which track belongs to which moment is the author's call (docs/STORY.md,
-# open question 4); the slice's choices are guesses from the titles. A cue whose file is not on
-# the machine the pipeline ran on plays nothing (voice/manifest.json lists what is there).
+# kept out of git). A cue whose file is not on the machine the pipeline ran on plays nothing
+# (voice/manifest.json lists what is there).
+#
+# Placed by the author (2026-11-23):
+#   north-wind-saviour   the release (01-out)
+#   gigatronic-message   the phone box (08-the-ordeal)
+#   darkest-night        the escape (10-the-warehouse)
+#   only-your-self       the homecoming (12-home)
+# Still guesses from the titles (docs/STORY.md section 7): take-what-is-yours for the cob job
+# (02), the-boot for Mallone's motors (05, 11-the-road-back), north-wind-saviour at the horse
+# fair (06, chosen before the release took it).
 #
 #   cue   "file under assets/music"
 

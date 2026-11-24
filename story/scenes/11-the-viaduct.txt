@@ -1,0 +1,123 @@
+# Beat 11, "The road back" (docs/STORY.md section 4), second part: the viaduct. Mallone's car is
+# waiting on the bank under the viaduct, the town's lights below and the moor dark behind. Garbo will not fight for
+# him and walks off. Ladjo tells Mallone to go home; Mallone takes his coat off. Bare knuckles:
+# Ladjo wins. He does not finish him. He leaves him sat on the road and walks away. (Mallone's
+# epilogue is told after the homecoming, where the credits begin: 12-the-papers.)
+# Words: jal-avree; kek (used again).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Staged with what exists (harness/TASKS.md S23): the set piece is the game's street fight
+# (`fight mallone:big`, Mallone's own style "big" for a heavy-set man), not yet its own one-on-one
+# on the viaduct's deck with a "he does not finish him" ending of its own.
+
+scene 11-the-viaduct
+title "The viaduct"
+act 3
+beat 11
+draft
+needs 11-the-road-back
+time 3.0
+start approach
+
+place viaduct "Skelby Viaduct"
+
+# The viaduct carries the railway over Skel Beck (the line runs north-south through the place's
+# middle, the beck east-west a few metres south of it) and no road goes near it: the meeting is
+# on the north bank beside the piers, east of them, from the place's middle (centre <east>
+# <south>). On the deck itself when there is a way up (harness/TASKS.md S23).
+mark approach  viaduct centre  48  -16
+mark meet      viaduct centre  19  -15
+mark car       viaduct centre   6  -22
+mark mallone   viaduct centre  11  -15
+mark garbo     viaduct centre  10  -18.5
+mark garboaway viaduct centre  45  -40
+mark walkaway  viaduct centre  60  -24
+mark camlow    viaduct centre  27  -11
+mark camhigh   viaduct centre  30  -34
+
+vehicle motor sedan at car face place colour 2
+cast mallone at mallone face meet gesture pockets face angry
+cast garbo at garbo face meet gesture fold face wary
+
+# ------------------------------------------------------------------ stages
+
+stage meet go meet 3
+  text "A car on the bank under the viaduct. Mallone"
+
+stage confront cut confront
+
+stage fight fight mallone:big
+  text "Mallone. Bare knuckles, under the viaduct"
+  then flag viaduct.won
+
+stage after cut after
+
+stage away narrate away
+
+done standing mallone -3; standing estate 2; flag mallone.beaten
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue confront
+  say v1 mallone "That was my van." note "out of breath; he has walked twenty yards" face angry
+  say v2 ladjo "It's on Beckfoot Bridge. I left the keys in. I'm not a thief." note "dead pan; the charge sheet, answered" face neutral
+  say v3 mallone "Steven. Sort him out."
+  say v4 garbo "Nah." note "a long time coming" gesture shake
+  say v5 garbo "I grew up on the Garth with him, Mr Mallone. You don't pay me enough for this." gesture shrug
+  say v6 mallone "Then I'll do it myself." note "taking his coat off; a big man who has not had to do his own fighting for years" face angry
+  say v7 ladjo "{jal-avree}, Mallone. Go home." note "he means it: the last chance, offered" face wary then hear jal-avree
+  say v8 mallone "I boxed at my own club for twelve years, son."
+  say v9 ladjo "I know. I've seen your club." gesture cap
+
+dialogue after
+  say w1 mallone "Go on, then. Finish it." note "sat on the road, bleeding; frightened for the first time in years" face afraid
+  say w2 ladjo "{kek}." note "quiet" face neutral
+  say w3 ladjo "I'm going home." gesture none
+  say w4 mallone "Home? You've no home. Your sort never have." note "spat; it is all he has left" face angry
+
+dialogue away
+  say n1 narrator "He had, though. It was up the moor road, and the fire was lit." note "certain; warm"
+  say n2 narrator "He left Mallone sat on the road with the whole town lit up under him, and he never once looked back. I asked him after if he'd wanted to. He said not for long." note "a smile at the end" then learn jal-avree
+
+# ------------------------------------------------------------------ the viaduct: town lights below, moor dark behind
+
+cut confront
+  0    face ladjo mallone
+  0    face garbo ladjo
+  0    shot 6 xwide on ladjo+mallone from camhigh lens 24 height 7 rise 2
+  0.5  line v1
+  6    shot 6 close on ladjo angle 30 lens 85
+  6.2  line v2
+  12   shot 3 mclose on mallone angle -10 lens 60
+  12.1 line v3
+  15   shot 8 medium on garbo angle 15 lens 45
+  15.1 line v4
+  17.6 line v5
+  23   shot 5 full on garbo+mallone angle 70 lens 35
+  23.1 move garbo to garboaway walk
+  23.3 face mallone ladjo
+  23.5 line v6
+  24   gesture mallone reach
+  28   shot 5 close on ladjo angle 20 lens 85
+  28.2 line v7
+  33   shot 4 mclose on mallone angle 0 lens 60
+  33.1 gesture mallone none
+  33.2 line v8
+  37   shot 5 medium on ladjo+mallone from camlow lens 35 height 1.1
+  37.2 line v9
+  42   end
+
+cut after
+  # (after `fight` Mallone is no longer the scene's to move: he lies where he went down, so every
+  # shot is on Ladjo stood over him; harness/TASKS.md S23)
+  0    shot 6 medium on ladjo angle 150 lens 40 height 2.6
+  0.5  line w1
+  6    shot 6 close on ladjo angle 20 lens 85
+  6.2  line w2
+  8.6  line w3
+  12   shot 5 mclose on ladjo angle 200 lens 45 height 2.0
+  12.2 line w4
+  17   shot 9 xwide on ladjo from camhigh lens 24 height 8 rise 3
+  17.2 face ladjo away
+  17.4 move ladjo to walkaway stroll
+  26   end

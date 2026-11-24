@@ -1,6 +1,6 @@
 VOICE: abraham (parts: Abraham)
 Made by the story pipeline. Do not edit.
-16 takes, 0 recorded.
+34 takes, 0 recorded.
 
 take     04-the-old-man.k1
 scene    04-the-old-man "The old man"
@@ -122,4 +122,131 @@ speaker  Abraham (abraham)
 line     Take her home. I'll walk.
 note     he will not
 file     voice/takes/06-the-horse-fair.a5.wav  (not recorded yet)
+
+take     07-the-approach.d2
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Me? I'm not a horse.
+note     delighted
+file     voice/takes/07-the-approach.d2.wav  (not recorded yet)
+
+take     07-the-approach.d3
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Where were you thinking? Whitby? They'll have the council out before you've got the kettle on.
+file     voice/takes/07-the-approach.d3.wav  (not recorded yet)
+
+take     07-the-approach.d5
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     There's a place. The families have kept it since before you were born. Beyond Raven Howe, in a fold of the grígatem, where the moor drops to the gill.
+romanes  grígatem = GRIG-a-tem (heath, moor)
+file     voice/takes/07-the-approach.d5.wav  (not recorded yet)
+
+take     07-the-approach.d6
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Nobody writes it down. You find it by the patrin: leaves and twigs left at the turnings. You'll see them now you know to dik.
+romanes  patrin = PAT-rin (leaf; a trail-sign)
+romanes  dik = DIK (to look, to see)
+file     voice/takes/07-the-approach.d6.wav  (not recorded yet)
+
+take     07-the-approach.d8
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     I'll be there before you. The farmer at Gill Head owes me a lift.
+note     smug
+file     voice/takes/07-the-approach.d8.wav  (not recorded yet)
+
+take     07-the-approach.d9
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Sophi'll fetch the rest of the stock up after, a few at a time. My chikni can get a horse into a van that wouldn't go in for me.
+romanes  chikni = CHIK-nee (daughter)
+file     voice/takes/07-the-approach.d9.wav  (not recorded yet)
+
+take     07-the-approach.d10
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Take the grasni. She knows a hill when she sees one.
+romanes  grasni = GRASS-nee (mare)
+file     voice/takes/07-the-approach.d10.wav  (not recorded yet)
+
+take     07-the-approach.a1
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     You took your time.
+note     not getting up
+file     voice/takes/07-the-approach.a1.wav  (not recorded yet)
+
+take     07-the-approach.a3
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     I said follow them. I never said stop and admire them.
+file     voice/takes/07-the-approach.a3.wav  (not recorded yet)
+
+take     07-the-approach.a5
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Them that need to. Sit down.
+file     voice/takes/07-the-approach.a5.wav  (not recorded yet)
+
+take     07-the-approach.h2
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Because every field we ever stopped on, somebody wanted us off it.
+note     not bitter; a man stating the weather
+file     voice/takes/07-the-approach.h2.wav  (not recorded yet)
+
+take     07-the-approach.h3
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     When I was a lad there were commons and green lanes and old stopping places all over. They ditched them, fenced them, put boulders across the gateways.
+file     voice/takes/07-the-approach.h3.wav  (not recorded yet)
+
+take     07-the-approach.h4
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     Then the councils had to find us sites. A duty, they called it. In ninety-four Parliament took the duty away. Now nobody has to find us anywhere.
+note     plain fact, no self-pity; this is the history he lived
+file     voice/takes/07-the-approach.h4.wav  (not recorded yet)
+
+take     07-the-approach.h5
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     So we keep this one to ourselves. Out in the tem, nobody counts you.
+romanes  tem = TEM (the countryside)
+file     voice/takes/07-the-approach.h5.wav  (not recorded yet)
+
+take     07-the-approach.h7
+scene    07-the-approach "The approach"
+speaker  Abraham (abraham)
+line     kushti. Now go and fetch the rest of them before Mallone notices you've gone.
+romanes  kushti = KUSH-tee, the u as in push (good)
+file     voice/takes/07-the-approach.h7.wav  (not recorded yet)
+
+take     12-home.h1
+scene    12-home "Home"
+speaker  Abraham (abraham)
+line     kushti divvus, my chavo. av akai.
+romanes  kushti = KUSH-tee, the u as in push (good)
+romanes  divvus = DIV-us (day)
+romanes  chavo = CHAV-o (boy, lad)
+romanes  av akai = AV a-KYE (come here)
+note     getting up off the bale, which costs him; he has sat there since three
+file     voice/takes/12-home.h1.wav  (not recorded yet)
+
+take     12-home.h3
+scene    12-home "Home"
+speaker  Abraham (abraham)
+line     Listen to him.
+note     to Sophi and the fire; so proud he can hardly stand
+file     voice/takes/12-home.h3.wav  (not recorded yet)
+
+take     12-home.h5
+scene    12-home "Home"
+speaker  Abraham (abraham)
+line     I'll sit when I'm ready.
+note     sitting
+file     voice/takes/12-home.h5.wav  (not recorded yet)
 

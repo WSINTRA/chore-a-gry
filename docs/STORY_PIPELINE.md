@@ -228,7 +228,7 @@ A short example (beat 3's offer, abridged):
     mark shopfront shops front 0 -6
     mark lean      shops front -0.4 -4.3
     vehicle cart trap at kerbgreen face bearing 0
-    cast mallones-man at lean face cart gesture reach
+    cast garbo at lean face cart gesture reach
 
     stage shops ride cart shopfront 7
       text "Take the trap down to Whinney Garth Shops"

@@ -1,0 +1,133 @@
+# Story scene 07-the-approach "The approach": played start to finish (made by the story pipeline from story/scenes/07-the-approach.txt; do not edit)
+story reset
+story start 07-the-approach
+until story_scene == 07-the-approach 10
+wait 1.5
+# stage decide (talk 1)
+story goto
+until story_control == true 10
+wait 0.9
+shot 01-decide-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 1 60
+# stage moor (ride 2)
+story mount mare
+until in_car == true 4
+wait 0.6
+shot 02-moor-on-the-mare
+story goto
+wait 1.5
+shot 02-moor-there
+until story_n >= 2 60
+# stage ridge (narrate 3)
+wait 1.0
+shot 03-ridge-narration
+until story_n >= 3 60
+# stage sign1 (go 4)
+wait 0.5
+shot 04-sign1-objective
+story goto
+wait 1.2
+shot 04-sign1-there
+until story_n >= 4 60
+# stage sign2 (go 5)
+wait 0.5
+shot 05-sign2-objective
+story goto
+wait 1.2
+shot 05-sign2-there
+until story_n >= 5 60
+# stage camp (ride 6)
+story mount mare
+until in_car == true 4
+wait 0.6
+shot 06-camp-on-the-mare
+story goto
+wait 1.5
+shot 06-camp-there
+until story_n >= 6 60
+# stage arrive (cut 7)
+until story_mode == cut 10
+story seek 4.80
+wait 0.3
+story seek 4.80
+wait 0.9
+shot 07-arrive-arrive-01-xwide-fire
+story seek 11.00
+wait 0.3
+story seek 11.00
+wait 0.9
+shot 07-arrive-arrive-02-full-abraham
+story seek 16.00
+wait 0.3
+story seek 16.00
+wait 0.9
+shot 07-arrive-arrive-03-mclose-ladjo
+story seek 21.00
+wait 0.3
+story seek 21.00
+wait 0.9
+shot 07-arrive-arrive-04-close-abraham
+story seek 25.40
+wait 0.3
+story seek 25.40
+wait 0.9
+shot 07-arrive-arrive-05-mclose-ladjo
+story seek 29.40
+wait 0.3
+story seek 29.40
+wait 0.9
+shot 07-arrive-arrive-06-medium-ladjo-abraham
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 7 60
+# stage fire (talk 8)
+story goto
+until story_control == true 10
+wait 0.9
+shot 08-fire-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+# the scene is done and has left its mark
+until story_done ~ 07-the-approach 20
+wait 1.0
+shot 09-end
+expect story_flags ~ approach.camp
+expect story_known ~ grigatem
+expect story_known ~ patrin
+expect story_known ~ tem
+expect story_known ~ atch
+expect story_errors == 0

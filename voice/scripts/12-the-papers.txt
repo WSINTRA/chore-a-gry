@@ -1,0 +1,59 @@
+VOICE SCRIPT: 12-the-papers "The papers" (act 3, beat 12)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/12-the-papers.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+9 takes, 0 recorded.
+
+take     12-the-papers.p1
+speaker  The Puro, years on (narrator)
+line     Mallone flew out to his villa in Spain to let the bruises go down. When he flew home there were men waiting for him at the airport, and they weren't his.
+note     relishing it, quietly
+file     voice/takes/12-the-papers.p1.wav  (not recorded yet)
+
+take     12-the-papers.p2
+speaker  The Puro, years on (narrator)
+line     Heroin. A lot of it, and a lot of years of it. For once the paper printed the right man's name.
+note     dry
+file     voice/takes/12-the-papers.p2.wav  (not recorded yet)
+
+take     12-the-papers.p3
+speaker  The Puro, years on (narrator)
+line     It never did print who'd put Ladjo away. You don't sell papers saying sorry.
+file     voice/takes/12-the-papers.p3.wav  (not recorded yet)
+
+take     12-the-papers.p4
+speaker  The Puro, years on (narrator)
+line     He did five years. He came out a born-again Christian, which I've no quarrel with. Then he came out a prophet, which I have.
+note     careful; the joke is on the man, not on the faith
+file     voice/takes/12-the-papers.p4.wav  (not recorded yet)
+
+take     12-the-papers.p5
+speaker  The Puro, years on (narrator)
+line     He'd have called himself a rashái if he'd known the word. He called himself a prophet, and charged at the door.
+romanes  rashái = rash-EYE (priest, minister)
+file     voice/takes/12-the-papers.p5.wav  (not recorded yet)
+
+take     12-the-papers.p6
+speaker  The Puro, years on (narrator)
+line     The last I heard of him, he was selling handshakes. Ten minutes with a minister, for a price, and a foreign dignitary or two stood behind to make it look important.
+note     deadpan
+file     voice/takes/12-the-papers.p6.wav  (not recorded yet)
+
+take     12-the-papers.p7
+speaker  The Puro, years on (narrator)
+line     The dignitaries were as bent as the ministers, and the ministers were as bent as him. Bent's the same in every language. I should know, I speak two.
+note     even-handed: corruption, not any people
+file     voice/takes/12-the-papers.p7.wav  (not recorded yet)
+
+take     12-the-papers.p8
+speaker  The Puro, years on (narrator)
+line     They lullered the lot of them. The Gazette had it on the front page for a week. It was nearly the last front page it ever had.
+romanes  luller = LULL-er (to arrest)
+note     the frame, glimpsed and let go
+file     voice/takes/12-the-papers.p8.wav  (not recorded yet)
+
+take     12-the-papers.p9
+speaker  The Puro, years on (narrator)
+line     Right. The fire's low. Who wants to hear about the horses?
+note     warm; the end
+file     voice/takes/12-the-papers.p9.wav  (not recorded yet)
+

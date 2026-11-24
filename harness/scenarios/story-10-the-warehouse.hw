@@ -1,0 +1,73 @@
+# Story scene 10-the-warehouse "The warehouse": played start to finish (made by the story pipeline from story/scenes/10-the-warehouse.txt; do not edit)
+story reset
+story start 10-the-warehouse
+until story_scene == 10-the-warehouse 10
+wait 1.5
+# stage dark (narrate 1)
+wait 1.0
+shot 01-dark-narration
+until story_n >= 1 60
+# stage door (go 2)
+wait 0.5
+shot 02-door-objective
+story goto
+wait 1.2
+shot 02-door-there
+until story_n >= 2 60
+# stage floor (go 3)
+wait 0.5
+shot 03-floor-objective
+story goto
+wait 1.2
+shot 03-floor-there
+until story_n >= 3 60
+# stage pallets (go 4)
+wait 0.5
+shot 04-pallets-objective
+story goto
+wait 1.2
+shot 04-pallets-there
+until story_n >= 4 60
+# stage bay (go 5)
+wait 0.5
+shot 05-bay-objective
+story goto
+wait 1.2
+shot 05-bay-there
+until story_n >= 5 60
+# stage seen (narrate 6)
+wait 1.0
+shot 06-seen-narration
+until story_n >= 6 60
+# stage cornered (fight 7)
+box auto on
+box edge 4
+until box_lock == true 10
+wait 1.5
+shot 07-cornered-squared-up
+until box_landed >= 3 30
+shot 07-cornered-fight
+until box_kos >= 1 60
+wait 0.6
+shot 07-cornered-down
+until story_n >= 7 120
+box auto off
+box edge 1
+expect dead == false
+until story_n >= 7 60
+# stage away (ride 8)
+story mount getaway
+until in_car == true 4
+wait 0.6
+shot 08-away-on-the-getaway
+story goto
+wait 1.5
+shot 08-away-there
+# the scene is done and has left its mark
+until story_done ~ 10-the-warehouse 20
+wait 1.0
+shot 09-end
+expect story_flags ~ warehouse.out
+expect story_known ~ wooder
+expect story_known ~ praster
+expect story_errors == 0

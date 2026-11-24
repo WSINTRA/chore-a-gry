@@ -1,0 +1,166 @@
+# Beat 8, "The ordeal" (docs/STORY.md section 4): Mallone takes Sophi from the market. The price
+# is Ladjo. Her pitch, and Brenda on the next one, who saw it (Sophi went for them with a frying
+# pan: she is not waiting to be rescued); a frantic search; the phone box by the post office,
+# ringing; the call, one shot through the glass, Mallone only a voice; then Abraham, who has been
+# searching the other end of town, finds him at the box and for once has nothing to say. Words: kek (heard), rarti.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Mallone is "only a voice": a cast member has to be somewhere, so he stands in his own office at
+# the warehouse, on the phone, a mile from any camera (harness/TASKS.md S25). The phone box is not
+# on the map yet: it stands in front of the post office (S5).
+
+scene 08-the-ordeal
+title "The ordeal"
+act 2
+beat 8
+draft
+needs 07-the-approach
+time 16.0
+start pitch teleport
+
+place market "Skelby Market Place"
+place busst  "Skelby Bus Station"
+place pub    "The Ship Launch"
+place phone  "Telephone Box, Post Office Corner" fallback "Skelby Post Office"
+place docks  "Mallone's Warehouse"
+
+mark pitch    market front   2    8
+mark brenda   market front   4.2  9.4
+mark vanmark  market front  -6   -4.5
+mark busdoor  busst  front   0    2
+mark pubdoor  pub    front   0    1
+mark box      phone  front   4    0.8
+mark glass    phone  front   5.6 -0.9
+mark boxwide  phone  front  -9   -5
+# Abraham, out of sight down the street, then by the box under the lamp
+mark oldwait  phone  front -40    1
+mark oldman   phone  front   6.2  2.0
+mark boxout   phone  front   4.6  1.9
+# Mallone in his office at the warehouse (docks.rs: the office is x 12..22, z 4..13)
+mark office   docks  centre 17    9
+
+vehicle sophisvan van at vanmark face bearing 90 colour 4
+cast stallholder at brenda face pitch gesture fold face afraid
+cast abraham at oldwait face box gesture none face afraid
+cast mallone at office face bearing 270 gesture none face amused
+
+# ------------------------------------------------------------------ stages
+
+stage saturday narrate saturday
+
+stage pitch go pitch 3
+  text "Sophi's pitch on the market. Her van's still here"
+
+stage taken talk stallholder taken
+  text "Brenda, on the next pitch"
+
+stage busst go busdoor 6
+  text "Find her: the bus station"
+  then toast "Nobody's seen her."
+
+stage pub go pubdoor 5
+  text "Find her: The Ship Launch, where Mallone's lads drink"
+  then toast "Empty. On a Saturday night."
+
+stage dark narrate dark
+  start clock 5.5
+
+stage phone go box 2
+  text "The phone box by the post office. It's ringing"
+  start music gigatronic-message
+
+stage call cut call
+
+stage found narrate found
+
+stage silent cut silent
+
+stage after narrate after
+
+done flag ordeal.call; standing mallone -1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue saturday
+  say n1 narrator "He'd been up the moor and back three times that week, a few horses at a time. On the Saturday he came down to the market to fetch Sophi, and she wasn't there." note "even; the dread is in the facts"
+
+dialogue taken
+  say b1 stallholder "You're too late, pet. White van, two lads, twenty minutes since." note "shaken, and furious about being shaken" face afraid
+  say b2 ladjo "Which way?" face angry
+  say b3 stallholder "Up past the church. She went for one of them with a frying pan off her own stall. Caught him a beauty, an' all." face angry gesture explain
+  say b4 stallholder "Nobody else lifted a finger. Somebody said she was only a Gypsy lass, and they all went back to their tea towels." note "ashamed of them, and of herself" face grief gesture shake
+  say b5 stallholder "I rang the police. They asked was she a Traveller. I said I thought so, and they said she'll have gone off with her own." face angry gesture fold
+  say b6 ladjo "Ta, Brenda." note "already moving" gesture nod
+
+dialogue dark
+  say n2 narrator "He looked till the {rarti} came down. The bus station, the pubs, every ginnel she might have run down. Nobody had seen a thing. In Skelby, nobody ever had." note "faster; the search in one breath" then learn rarti
+  say n3 narrator "Then the phone in the box by the post office started ringing, and kept on." note "slow again"
+
+dialogue call
+  say c1 mallone "Ladjo. I was starting to think you'd never pick up." note "soft, pleasant, a man with a cup of tea at his elbow"
+  say c2 ladjo "Where is she?" face angry
+  say c3 mallone "Safe. Warm. She's been calling my lads some names, mind. She's her father's daughter."
+  say c4 mallone "You've been moving horses up the moor. A few at a time. Did you think nobody watches the moor road?"
+  say c5 ladjo "What do you want?"
+  say c6 mallone "You. Tomorrow night, my warehouse on the staithe. On your own, nothing in your hands. You walk in, she walks out."
+  say c7 mallone "And don't bother ringing the police, son. Who do you think they'd believe?" note "genuinely curious"
+  say c8 ladjo "I'll come." note "after a long breath; quiet" face grief
+  say c9 mallone "I know you will. That's the thing with your lot. Family." note "as if it were a weakness he has found in a machine"
+
+dialogue found
+  say n7 narrator "I'd been looking too, the other end of town. I found him stood by that box with the phone still swinging." note "old Abraham; quiet"
+
+dialogue silent
+  say s1 ladjo "Mallone's got her. He wants me for her. Tomorrow night, on the staithe." note "he cannot keep still"
+  say s2 ladjo "Say something, old man." note "almost asking for help, which he never does" face grief
+  say s3 ladjo "When she's out she'll come to you. Take the rest of the {gry}s up the moor tonight. Don't wait for me." face wary gesture point
+
+dialogue after
+  say n4 narrator "He asked me what to say, and I'd nothing. All that summer I'd had a word for everything." note "slow; old Abraham, and it still costs him"
+  say n5 narrator "I've been on the road a lot of years since. I still haven't found one for that night."
+  say n6 narrator "Mallone thought family was a weakness of ours. He never had one he'd have crossed the road for." note "the answer to c9, years late and certain"
+
+# ------------------------------------------------------------------ the call: one shot through the glass
+
+cut call
+  0    do teleport box
+  0    face ladjo away
+  0    shot 5 wide on ladjo from boxwide lens 35 height 2.2
+  5    shot 52 mclose on ladjo from glass lens 50 height 1.7 push 0.8
+  5.4  line c1
+  6    gesture ladjo search
+  10   line c2
+  12.4 line c3
+  19.2 line c4
+  27.2 face ladjo angry
+  27.4 line c5
+  30.2 line c6
+  39   line c7
+  45.3 face ladjo grief
+  45.6 line c8
+  48   line c9
+  53.6 gesture ladjo none
+  54   fade out 3
+  57   end
+
+# ------------------------------------------------------------------ the Puro, for once, with nothing to say
+
+cut silent
+  0    music stop
+  0    do teleport boxout; put abraham oldman
+  0    face abraham ladjo
+  0    face ladjo abraham
+  0    shot 7 full on ladjo+abraham angle 10 lens 35 height 1.4
+  0.6  line s1
+  7    shot 7 close on abraham angle 5 lens 85
+  7.2  face abraham grief
+  10.5 look abraham ahead
+  14   shot 5 mclose on ladjo angle 25 lens 60
+  14.3 line s2
+  19   shot 6 close on abraham angle -10 lens 100
+  19.5 gesture abraham none
+  25   shot 10 medium on ladjo+abraham angle 60 lens 40
+  25.3 line s3
+  31.5 gesture abraham nod
+  33   fade out 2
+  35   end

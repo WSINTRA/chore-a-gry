@@ -1,0 +1,80 @@
+# Beat 11, "The road back" (docs/STORY.md section 4), first part: the gauntlet. Mallone rings the
+# police himself (a Gypsy has broken into his warehouse and stolen a van), so it is Mallone's
+# motors behind him and the muskra's across the road ahead. Back to the Garth; Maureen opens her
+# door (Sophi has already been for the horses, his cob and Maureen's mare with them); out the back
+# and through the ginnels past the police on Garth Road; a motor from the garages and out to the
+# viaduct, the moor road beyond it. The fight with Mallone is the second part (11-the-viaduct).
+# Words: none new (muskra, gry, known by now).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Staged with what exists (harness/TASKS.md S21, S22): the chase is Mallone's motors only (the
+# police are a car and a constable across Garth Road, not a pursuit), and Maureen's door opens
+# whatever his standing. Maureen's house is not on the map: it stands in front of The Green (S5).
+
+scene 11-the-road-back
+title "The road back"
+act 3
+beat 11
+draft
+needs 10-the-warehouse
+time 2.0
+start bridgeend
+
+place bridge   "Beckfoot Bridge"
+place shops    "Whinney Garth Shops"
+place maureens "Maureen's House, Whinney Garth" fallback "The Green"
+place back     "Back Green"
+place viaduct  "Skelby Viaduct"
+
+mark bridgeend bridge   front    0   -2
+mark garth     shops    front   14   -6
+mark roadblock shops    front  -12   -6.5
+mark copmark   shops    front  -10   -3.8
+mark door      maureens front    2    1
+mark maureen   maureens front    2.6  2.6
+mark ginnel    back     front    0    2
+mark approach  viaduct  centre  48  -16
+
+vehicle panda police at roadblock face bearing 90
+cast constable at copmark face garth gesture fold face wary
+cast maureen at maureen face door gesture fold face afraid
+
+# ------------------------------------------------------------------ stages
+
+stage tipoff narrate tipoff
+
+stage chase chase 3 garth 12
+  text "Mallone's motors. Lose them in the estates, back to the Garth"
+  start music the-boot
+  then music stop
+
+stage door go door 2.5
+  text "Maureen's back door"
+
+stage hide talk maureen hide
+  text "Maureen"
+
+stage ginnels go ginnel 4
+  text "Out the back and through the ginnels. The {muskra|police} have Garth Road shut"
+
+stage viaduct drive approach 10
+  text "A motor from the garages. Out to Skelby Viaduct and the moor road"
+
+done flag roadback.viaduct; standing estate 1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue tipoff
+  say n1 narrator "Mallone rang the police himself. A Gypsy had broken into his warehouse, he said, and made off with a van. For once they came quick." note "dry as dust"
+  say n2 narrator "So now it was the lot of them: Mallone's motors behind him, and the {muskra}s in front, who believed every word." note "a tired smile; this is the weather"
+
+dialogue hide
+  say m1 maureen "Get in. Get in, you daft beggar, before the whole Garth sees you." note "a whisper that is nearly a shout" face afraid gesture wave
+  say m2 maureen "There's police all up Garth Road, and Mallone's lot an' all. Never seen them on the same side of the street before." face angry gesture point
+  say m3 maureen "Well. Not where you could see." note "she has lived here forty years" face amused gesture shrug
+  say m4 ladjo "The {gry}s?" face wary
+  say m5 maureen "Sophi was here not two hours since, with a horsebox off a farmer at Gill Head. Took your cob. Took my mare an' all, says she'll bring her back fat." face warm gesture explain
+  say m6 maureen "She said tell you the moor road. She said you'd know."
+  say m7 maureen "Out the back, over the wall, down the ginnel. They've not the brains to watch the back." gesture point
+  say m8 ladjo "Ta, Maureen." note "it means a great deal more than that" face warm
+  say m9 maureen "Go on. And don't you come back here, d'you hear me? Not ever. Go and be happy somewhere." note "crying a bit and cross about it" face grief gesture wave

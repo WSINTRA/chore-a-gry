@@ -1320,6 +1320,45 @@ pub struct Render {
 
 /// The surfaces of one of the Blender-built props: its parts as they stand, the `_paint` part (the
 /// wheelie bin's tub) multiplied by `color`.
+/// Where a vehicle carries a load (`Render::load_deck`), in its own frame: from `x0` (back) to
+/// `x1` along it, `half` either side of the middle, standing on `y`; lots on it are drawn at
+/// `scale`, at most `layers` high.
+#[derive(Clone, Copy, Debug)]
+struct LoadDeck {
+    x0: f32,
+    x1: f32,
+    half: f32,
+    y: f32,
+    scale: f32,
+    layers: usize,
+}
+
+/// The model a lot of a job's load is drawn with.
+fn load_model(kind: PropKind) -> PropModel {
+    match kind {
+        PropKind::Fridge => PropModel::Fridge,
+        PropKind::Cooker => PropModel::Cooker,
+        PropKind::Bale => PropModel::Bale,
+        _ => PropModel::Washer,
+    }
+}
+
+/// The box round a prop model, in its own frame.
+fn prop_bounds(m: PropModel) -> (V3, V3) {
+    let (mut lo, mut hi) = (v3(f32::MAX, f32::MAX, f32::MAX), v3(f32::MIN, f32::MIN, f32::MIN));
+    for part in meshgen::prop_models(m) {
+        for v in &part.geo.v {
+            let p = v.position + part.pivot;
+            lo = lo.inf(&p);
+            hi = hi.sup(&p);
+        }
+    }
+    if lo.x > hi.x {
+        return (v3(-0.3, 0.0, -0.3), v3(0.3, 0.9, 0.3));
+    }
+    (lo, hi)
+}
+
 fn model_surfs(m: PropModel, color: u32) -> Surfs {
     let t = meshgen::prop_tex(m);
     meshgen::prop_models(m)
@@ -1913,30 +1952,20 @@ impl Render {
             return;
         }
         let mut nodes = vec![];
-        // both frames have +x ahead and +z to the right; `deck` is what the load stands on
-        let (deck, back, wide) = if trap { (0.98, -0.55, 0.26) } else { (self.cars[&c.id].roof + if c.kind == CarKind::Van { 0.13 } else { 0.02 }, if c.kind == CarKind::Van { 0.55 } else { -0.1 }, 0.36) };
-        for (k, kind) in items.iter().enumerate() {
-            let model = match kind {
-                PropKind::Fridge => PropModel::Fridge,
-                PropKind::Cooker => PropModel::Cooker,
-                PropKind::Bale => PropModel::Bale,
-                _ => PropModel::Washer,
-            };
-            let surf = self.load_surf.entry(*kind).or_insert_with(|| model_surfs(model, 0)).clone();
+        let deck = Self::load_deck(c.kind, if trap { 0.0 } else { self.cars[&c.id].roof });
+        let placed = Self::pack_load(&deck, items, c.id as usize);
+        for (kind, at) in items.iter().zip(placed) {
+            let surf = self.load_surf.entry(*kind).or_insert_with(|| model_surfs(load_model(*kind), 0)).clone();
             let h = mesh_node(scene, surf, !trap);
-            // two abreast, row behind row, then a second layer
-            let (col, row, layer) = (k % 2, (k / 2) % 3, k / 6);
-            let side = if col == 0 { -1.0 } else { 1.0 };
-            let jig = ((c.id as usize + k * 7) % 5) as f32 * 0.05 - 0.1;
-            let (pos, rot) = match kind {
-                // bales lie across, tight together
-                PropKind::Bale => (v3(back - row as f32 * 0.56 * if trap { 0.0 } else { 1.0 }, deck + (layer + if trap { row } else { 0 }) as f32 * 0.42, side * wide * 0.75), rot_y(PI / 2.0 + jig * 0.3)),
-                // a fridge lies on its back along the roof; the others stand
-                PropKind::Fridge => (v3(back - row as f32 * 0.95 + 0.5, deck + 0.3 + layer as f32 * 0.6, side * wide), rot_z(-PI / 2.0) * rot_y(jig)),
-                _ => (v3(back - row as f32 * 0.95, deck + layer as f32 * 0.9, side * wide), rot_y(PI / 2.0 * side + jig)),
-            };
-            let scale = if trap { 0.8 } else { 1.0 };
-            scene.node(h).set_position(pos).set_rotation(rot).set_scale(v3(scale, scale, scale));
+            match at {
+                Some((pos, rot)) => {
+                    scene.node(h).set_position(pos).set_rotation(rot).set_scale(v3(deck.scale, deck.scale, deck.scale));
+                }
+                // more than the deck holds, even stacked: carried, but not drawn
+                None => {
+                    scene.node(h).set_visibility(false);
+                }
+            }
             scene.link(h, root);
             nodes.push(h);
         }
@@ -1952,6 +1981,139 @@ impl Render {
         for h in old {
             scene.remove(h);
         }
+    }
+
+    /// Where a vehicle carries a load, in its own frame (+x ahead, +z to the right): the van's
+    /// rack, the flat of a car's roof (the vertices of the body within 10 cm of the roof
+    /// height `roof`, so that an aerial does not count), the bed behind a trap's seat.
+    fn load_deck(kind: CarKind, roof: f32) -> LoadDeck {
+        if kind == CarKind::Trap {
+            return LoadDeck { x0: -0.78, x1: -0.08, half: 0.6, y: 0.98, scale: 0.8, layers: 3 };
+        }
+        let models = meshgen::car_models(kind as usize);
+        let bounds = |pick: &dyn Fn(&V3) -> bool, names: &[&str]| {
+            let (mut lo, mut hi) = (v3(f32::MAX, f32::MAX, f32::MAX), v3(f32::MIN, f32::MIN, f32::MIN));
+            for m in models.iter().filter(|m| names.contains(&m.name.as_str())) {
+                for v in &m.geo.v {
+                    let p = v.position + m.pivot;
+                    if pick(&p) {
+                        lo = lo.inf(&p);
+                        hi = hi.sup(&p);
+                    }
+                }
+            }
+            (lo.x < hi.x).then_some((lo, hi))
+        };
+        if let Some((lo, hi)) = bounds(&|_| true, &["rack"]) {
+            // inside the rails, on the bars
+            return LoadDeck { x0: lo.x + 0.05, x1: hi.x - 0.05, half: (-lo.z).min(hi.z) - 0.05, y: roof + 0.13, scale: 1.0, layers: 3 };
+        }
+        match bounds(&|p| p.y > roof - 0.1 && p.y < roof + 0.01, &["body", "body_paint"]) {
+            Some((lo, hi)) => LoadDeck { x0: lo.x, x1: hi.x, half: (-lo.z).min(hi.z), y: roof + 0.02, scale: 1.0, layers: 3 },
+            None => LoadDeck { x0: -0.9, x1: 0.4, half: 0.55, y: roof + 0.02, scale: 1.0, layers: 3 },
+        }
+    }
+
+    /// How a lot lies on a deck: its turn, the middle of its model's box (in the model's frame),
+    /// and the size of the box it then takes up in the vehicle's frame (x along, y up, z
+    /// across), all unscaled.
+    fn load_pose(kind: PropKind, deck: &LoadDeck) -> (UnitQuaternion<f32>, V3, V3) {
+        let (lo, hi) = prop_bounds(load_model(kind));
+        let mid = (lo + hi) * 0.5;
+        let turn = |r: UnitQuaternion<f32>| {
+            let d = r * (hi - lo);
+            (r, mid, v3(d.x.abs(), d.y.abs(), d.z.abs()))
+        };
+        // a fridge goes on its back anywhere it fits along; on a roof everything does, which keeps
+        // the stack low (behind a trap's seat the washers and cookers stand)
+        let flat = (kind == PropKind::Fridge || deck.scale == 1.0) && (hi.y - lo.y) * deck.scale <= deck.x1 - deck.x0 + 0.1;
+        match kind {
+            // across the roof, end to end
+            PropKind::Bale => turn(rot_y(PI / 2.0)),
+            // on its back with its top ahead
+            _ if flat => turn(rot_y(-PI / 2.0) * rot_x(-PI / 2.0)),
+            // stood up, door to the side
+            _ => turn(rot_y(PI / 2.0)),
+        }
+    }
+
+    /// Lays out the lots on a deck in the order they were put on (an earlier lot never moves
+    /// for a later one, except to stay centred in its row): side by side across the deck while
+    /// they fit, row behind row while the rows fit along it, then a second layer on top of the
+    /// first, and so on up to the deck's number of layers; what is left over is not drawn.
+    /// Each lot is turned about its own middle and set down on what is under it. Returns the
+    /// position and turn of each lot's node (the scale is the deck's), `None` for one not drawn.
+    fn pack_load(deck: &LoadDeck, items: &[PropKind], seed: usize) -> Vec<Option<(V3, UnitQuaternion<f32>)>> {
+        const GAP: f32 = 0.04;
+        let (len, wide) = (deck.x1 - deck.x0, deck.half * 2.0);
+        let s = deck.scale;
+        // first which layer and row each lot goes in
+        struct Row {
+            layer: usize,
+            along: f32,
+            across: f32,
+            lots: Vec<usize>,
+        }
+        let mut rows: Vec<Row> = vec![];
+        let mut slot: Vec<Option<usize>> = vec![None; items.len()];
+        let (mut layer, mut used) = (0usize, 0.0f32);
+        for (k, kind) in items.iter().enumerate() {
+            let (_, _, size) = Self::load_pose(*kind, deck);
+            let (al, ac) = (size.x * s + GAP, size.z * s + GAP);
+            // beside the others in a row of this layer it is no longer than
+            if let Some(r) = rows.iter().position(|r| r.layer == layer && r.across + ac <= wide + GAP && al <= r.along + 0.05) {
+                rows[r].across += ac;
+                rows[r].lots.push(k);
+                slot[k] = Some(r);
+                continue;
+            }
+            // a new row behind (a lot longer than the deck has a row of its own)
+            let room = |used: f32| used == 0.0 || used + al <= len + GAP;
+            if !room(used) {
+                layer += 1;
+                used = 0.0;
+            }
+            if layer >= deck.layers {
+                continue;
+            }
+            rows.push(Row { layer, along: al, across: ac, lots: vec![k] });
+            used += al;
+            slot[k] = Some(rows.len() - 1);
+        }
+        // then where: each layer's rows centred along the deck, each row's lots across it, each
+        // lot set down on the deck or on the highest of the lots under it
+        let mut out: Vec<Option<(V3, UnitQuaternion<f32>)>> = vec![None; items.len()];
+        let mut boxes: Vec<(V3, V3)> = vec![];
+        for l in 0..deck.layers {
+            let mine: Vec<usize> = (0..rows.len()).filter(|r| rows[*r].layer == l).collect();
+            let total: f32 = mine.iter().map(|r| rows[*r].along).sum();
+            let mut x = (deck.x0 + deck.x1) * 0.5 + total * 0.5;
+            let mut placed = vec![];
+            for r in mine {
+                let row = &rows[r];
+                let cx = x - row.along * 0.5;
+                x -= row.along;
+                let mut z = -row.across * 0.5;
+                for &k in &row.lots {
+                    let (turn, mid, size) = Self::load_pose(items[k], deck);
+                    let half = size * s * 0.5;
+                    let cz = z + half.z + GAP * 0.5;
+                    z += size.z * s + GAP;
+                    let lo = v3(cx - half.x, 0.0, cz - half.z);
+                    let hi = v3(cx + half.x, 0.0, cz + half.z);
+                    // what it rests on
+                    let base = boxes.iter().filter(|b| b.0.x < hi.x - 0.02 && b.1.x > lo.x + 0.02 && b.0.z < hi.z - 0.02 && b.1.z > lo.z + 0.02).fold(deck.y, |a, b| a.max(b.1.y));
+                    // a slight twist, the same each time for this lot on this vehicle
+                    let jig = ((seed + k * 7) % 5) as f32 * 0.02 - 0.04;
+                    let rot = rot_y(jig) * turn;
+                    let centre = v3(cx, base + half.y, cz);
+                    out[k] = Some((centre - rot * (mid * s), rot));
+                    placed.push((v3(lo.x, base, lo.z), v3(hi.x, base + size.y * s, hi.z)));
+                }
+            }
+            boxes.extend(placed);
+        }
+        out
     }
 
     /// Reins: hand to the terret on the pad, terret to the bit, each side.
@@ -2909,6 +3071,67 @@ mod tests {
                 run(&mut s, &mut scene, &mut r, 0.3);
                 s.job_cancel();
                 run(&mut s, &mut scene, &mut r, 0.1);
+            }
+        }
+    }
+
+    /// Every vehicle that can be given a load, with one to six lots of every mix: each lot drawn
+    /// lies inside the deck (or, a lot longer than the deck, centred on it), rests on the deck or
+    /// on another lot, and goes through no other; earlier lots stay where they were as more go on.
+    #[test]
+    fn loads_fit_their_vehicle() {
+        use PropKind::{Bale, Cooker, Fridge, Washer};
+        let mixes: [&[PropKind]; 7] = [&[Fridge], &[Washer], &[Cooker], &[Bale], &[Fridge, Washer, Cooker], &[Washer, Fridge, Fridge, Cooker], &[Cooker, Washer, Bale, Fridge]];
+        let kinds = [CarKind::Hatch, CarKind::Mini, CarKind::Sedan, CarKind::Sports, CarKind::Jeep, CarKind::Van, CarKind::Trap];
+        for kind in kinds {
+            let roof = if kind == CarKind::Trap { 0.0 } else { meshgen::car_info(kind as usize).map_or(1.4, |n| n.height) };
+            let deck = Render::load_deck(kind, roof);
+            assert!(deck.x1 - deck.x0 > 0.6 && deck.half > 0.4, "{kind:?}: deck {deck:?}");
+            for mix in mixes {
+                let mut before: Vec<Option<(V3, UnitQuaternion<f32>)>> = vec![];
+                for n in 1..=6 {
+                    let items: Vec<PropKind> = (0..n).map(|k| mix[k % mix.len()]).collect();
+                    let at = Render::pack_load(&deck, &items, 3);
+                    assert_eq!(at.len(), n);
+                    assert!(at[0].is_some(), "{kind:?} {items:?}: the first lot is not drawn");
+                    let mut boxes: Vec<(V3, V3)> = vec![];
+                    for (k, (it, a)) in items.iter().zip(&at).enumerate() {
+                        let Some((pos, rot)) = a else { continue };
+                        let (lo, hi) = prop_bounds(load_model(*it));
+                        let (mut blo, mut bhi) = (v3(f32::MAX, f32::MAX, f32::MAX), v3(f32::MIN, f32::MIN, f32::MIN));
+                        for c in 0..8 {
+                            let q = v3(if c & 1 == 0 { lo.x } else { hi.x }, if c & 2 == 0 { lo.y } else { hi.y }, if c & 4 == 0 { lo.z } else { hi.z });
+                            let w = pos + rot * (q * deck.scale);
+                            blo = blo.inf(&w);
+                            bhi = bhi.sup(&w);
+                        }
+                        let what = format!("{kind:?} {items:?} lot {k}: {blo:?}..{bhi:?} on {deck:?}");
+                        // across: inside (the twist adds a few centimetres)
+                        assert!(blo.z >= -deck.half - 0.06 && bhi.z <= deck.half + 0.06, "over the side: {what}");
+                        // along: inside, or centred when it is longer than the deck
+                        if bhi.x - blo.x <= deck.x1 - deck.x0 {
+                            assert!(blo.x >= deck.x0 - 0.06 && bhi.x <= deck.x1 + 0.06, "off an end: {what}");
+                        } else {
+                            assert!(((blo.x + bhi.x) * 0.5 - (deck.x0 + deck.x1) * 0.5).abs() < 0.1, "not centred: {what}");
+                        }
+                        assert!(blo.y >= deck.y - 0.01, "under the deck: {what}");
+                        // resting on the deck or on a lot under it, not in the air
+                        let on_deck = (blo.y - deck.y).abs() < 0.02;
+                        let on_lot = boxes.iter().any(|b| (b.1.y - blo.y).abs() < 0.03 && b.0.x < bhi.x && b.1.x > blo.x && b.0.z < bhi.z && b.1.z > blo.z);
+                        assert!(on_deck || on_lot, "in the air: {what}");
+                        for b in &boxes {
+                            let m = 0.06;
+                            let cross = b.0.x < bhi.x - m && b.1.x > blo.x + m && b.0.z < bhi.z - m && b.1.z > blo.z + m && b.0.y < bhi.y - m && b.1.y > blo.y + m;
+                            assert!(!cross, "through another lot {b:?}: {what}");
+                        }
+                        boxes.push((blo, bhi));
+                    }
+                    // the lots already on stay on (and drawn)
+                    for (k, b) in before.iter().enumerate() {
+                        assert_eq!(b.is_some(), at[k].is_some(), "{kind:?} {items:?} lot {k} came or went");
+                    }
+                    before = at;
+                }
             }
         }
     }
