@@ -29,7 +29,7 @@ const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0, ex: 1.0, ez: 0.0 };
 // `town/furniture.rs`; the numbers below are where the models' working parts are.
 /// Street lights: galvanised steel columns on the main roads, concrete ones on estates and
 /// terraces (`PropModel::Lamp`).
-const FURN_LAMPS: bool = false;
+const FURN_LAMPS: bool = true;
 /// Pedestrian guard railings at zebra crossings, signalled junctions and the school gate.
 const FURN_RAILINGS: bool = false;
 /// Green roadside cabinets: the telephone network's along the streets, a controller at each set
