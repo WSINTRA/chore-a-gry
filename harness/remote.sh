@@ -56,7 +56,16 @@ sync_up() {
     --exclude '/target' --exclude '/webgpu/target' --exclude '/harness/out' --exclude '/harness/node_modules' \
     --exclude '/assets/out' --exclude '/executor-wasm/pkg' --exclude '/executor-wasm/pkg-webgpu' --exclude '/webgpu/pkg' \
     --exclude '.git' --exclude '/.claude' --exclude '__pycache__' --exclude '.DS_Store' \
+    --exclude '/assets/music' \
     "$HERE/" "$HOST:$WORK/"
+  # The author's music (assets/music) is kept out of git, so an agent's worktree has none: send
+  # it from this checkout, or else from the main checkout the worktree belongs to.
+  local music="$HERE/assets/music"
+  if [ ! -d "$music" ]; then
+    local common; common=$(cd "$HERE" && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    [ -n "$common" ] && music="$(dirname "$common")/assets/music"
+  fi
+  if [ -d "$music" ]; then "${RSYNC[@]}" --delete "$music/" "$HOST:$WORK/assets/music/"; fi
   remote '[ -d harness/node_modules ] || (cd harness && npm install --no-audit --no-fund >/dev/null 2>&1)'
 }
 
