@@ -31,7 +31,7 @@ its shots (also `fps` in `report.json`). `HW_CLIENT=webgpu` in the environment i
 
 Two things exist only on the WebGPU client: `time <0-24>` changes the light (the WebGL client keeps
 its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
-Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
+`ladjo-ref` shows the player full length and close up at 11:00 and 17:00 for review against the concept art, and the noon framings milestone 1 is judged by (`node ladjo-sheet.mjs [--concept <image>] [--before <folder>]` lays them out; the concept stays outside the repository). Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
 slate at morning, noon and dusk; `photo-mats` shows the surfaces backed by photographic texture sets
 (`assets/MAPS.md`, "Photographic surfaces": the prison, Mallone's warehouse outside and in, the quays, an
