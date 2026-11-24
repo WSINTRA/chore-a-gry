@@ -51,7 +51,7 @@ file     voice/takes/08-the-ordeal.n2.wav  (not recorded yet)
 
 take     08-the-ordeal.n3
 speaker  The Puro, years on (narrator)
-line     Then the phone in the box by the post office started ringing, and kept on.
+line     Then the phone in the box across from the market started ringing, and kept on.
 note     slow again
 file     voice/takes/08-the-ordeal.n3.wav  (not recorded yet)
 

@@ -1,7 +1,9 @@
 # Beat 7, "The approach" (docs/STORY.md section 4): he decides to get everyone out (the horses,
 # the wagon, the old man) and scouts the atching-place the families keep. Abraham tells him the
 # way at The Green; the long drive with the trap over Skelby Moor; patrin read at the turnings;
-# the hidden camp in the fold beyond Raven Howe (`Raven Gill`), where Abraham, who got a lift,
+# the gateposts where Raven Gill Lane leaves Raven Howe Road below the mast (`The Moor Lane`), the
+# lane down over the moor to the hidden camp in the fold beyond Raven Howe (`The Camp, Raven
+# Gill`), where Abraham, who got a lift,
 # is already sat by the fire. At the fire: why the place is kept quiet (docs/STORY.md section 9,
 # Britain in living memory: the stopping places closed, the councils' duty taken away in 1994).
 # Words: grigatem, chikni (heard), patrin, tem, atch.
@@ -19,25 +21,28 @@ time 7.5
 start edge
 
 place green "The Green"
-place mast  "Raven Howe Mast"
-place camp  "Raven Gill"
+place lane  "The Moor Lane"
+place camp  "The Camp, Raven Gill"
 
 # The Green from its middle, as in 02 and 05
 mark edge      green front    0    3
 mark step      green centre -15.2 -13.6
 mark trapspot  green centre -19.5  -9.0
-# the moor top: the road past the mast, a patrin by it (right is along the road)
-mark ridge     mast  front    0   -3
-mark sign1     mast  front    5    1.2
-# the lane down into the fold, and the second patrin where it leaves the road
-mark sign2     camp  front  -18    1.2
-# where the trap stands, off to the side of the fire
-mark campedge  camp  centre  12  -10
-# the atching-place from its middle: the wagon stands at -6 -2 (town/graph.rs, "hide")
-mark fire      camp  centre   0.5   1.5
-mark abseat    camp  centre   2.2   2.8
-mark stand     camp  centre  -0.8   4.2
-mark campwide  camp  centre  16    12
+# the moor top: the gateposts where Raven Gill Lane leaves Raven Howe Road, from between the
+# posts (centre <east> <south>; the lane runs on west, a little north, the road is 23 m behind
+# them). He pulls up on the lane short of the gate; the first patrin is on the north post
+mark ridge     lane  centre  12     2.5
+mark sign1     lane  centre   0.5  -2.2
+# the second patrin where the lane bends down off Raven Howe, 140 m on
+mark sign2     lane  centre -131   -52
+# the atching-place, from the place's middle (centre <east> <south>): the lane comes in at its
+# north-east corner; the fire spot (blackened stones, a kettle iron, logs) is 9 m back from the
+# middle away from the lane (town/graph.rs `camp`), the cobs in Raven Gill Intake to the west
+mark fire      camp  centre  -7.9  -4.3
+mark abseat    camp  centre  -5.6  -5.8
+mark stand     camp  centre  -6.9  -2.3
+mark campedge  camp  centre  16     6
+mark campwide  camp  centre  10     5
 
 vehicle mare trap at trapspot face bearing 200 coat 1
 cast abraham at step face edge pose sit-step gesture mug face warm
@@ -50,22 +55,22 @@ stage decide talk abraham decide
   then put abraham abseat
 
 stage moor ride mare ridge 10
-  text "Over the {grigatem|moor} with the {grasni|mare}: up to Raven Howe"
+  text "Over the {grigatem|moor} with the {grasni|mare}: up Raven Howe Road to the gate below the mast"
   then learn grigatem
 
 stage ridge narrate ridge
 
 stage sign1 go sign1 3
-  text "Something by the road, at the cattle grid. {dik|Look} at it"
+  text "Something on the gatepost. {dik|Look} at it"
   start label patrin sign1 12
 
 stage sign2 go sign2 4
-  text "Where the {patrin|trail-sign} points: down off the road, beyond Raven Howe"
+  text "Where the {patrin|trail-sign} points: through the gate and down the lane, beyond Raven Howe"
   start label patrin sign2 12
   then learn patrin
 
 stage camp ride mare campedge 10
-  text "Follow the {patrin|signs} into the fold"
+  text "Follow the {patrin|signs} down the lane into the fold"
 
 stage arrive cut arrive
 
@@ -115,7 +120,7 @@ cut arrive
   0    do teleport stand
   0    face abraham ladjo
   0    pose abraham sit-bale
-  0    shot 8 xwide on fire from campwide lens 24 height 6 rise 2
+  0    shot 8 xwide on fire from campwide lens 38 height 4 rise 1
   0.6  line n3
   8    shot 5 full on abraham angle 25 lens 40 height 1.3
   8.3  line a1

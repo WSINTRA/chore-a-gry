@@ -90,7 +90,7 @@ story seek 61.60
 wait 0.3
 story seek 61.60
 wait 0.9
-shot 03-home-home-09-xwide-campedge
+shot 03-home-home-09-xwide-fire
 story play
 wait 0.4
 tap space

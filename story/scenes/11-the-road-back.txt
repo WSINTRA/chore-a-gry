@@ -1,15 +1,16 @@
 # Beat 11, "The road back" (docs/STORY.md section 4), first part: the gauntlet. Mallone rings the
 # police himself (a Gypsy has broken into his warehouse and stolen a van), so it is Mallone's
-# motors behind him and the muskra's across the road ahead. Back to the Garth; Maureen opens her
-# door (Sophi has already been for the horses, his cob and Maureen's mare with them); out the back
-# and through the ginnels past the police on Garth Road; a motor from the garages and out to the
+# motors behind him and the muskra's across the road ahead. Back to the Garth, where he grew up,
+# and its doors: Number 31 puts its light off, Number 14 keeps its chain on, Maureen opens hers
+# (Sophi has already been for the horses, his cob and Maureen's mare with them); out the back and
+# through the ginnels past the police on Garth Road; a motor from the garages and out to the
 # viaduct, the moor road beyond it. The fight with Mallone is the second part (11-the-viaduct).
 # Words: none new (muskra, gry, known by now).
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # Staged with what exists (harness/TASKS.md S21, S22): the chase is Mallone's motors only (the
-# police are a car and a constable across Garth Road, not a pursuit), and Maureen's door opens
-# whatever his standing. Maureen's house is not on the map: it stands in front of The Green (S5).
+# police are a car and a constable across Garth Road, not a pursuit), and the doors are scripted:
+# the two neighbours' stay shut and Maureen's opens whatever his standing.
 
 scene 11-the-road-back
 title "The road back"
@@ -22,18 +23,25 @@ start bridgeend
 
 place bridge   "Beckfoot Bridge"
 place shops    "Whinney Garth Shops"
-place maureens "Maureen's House, Whinney Garth" fallback "The Green"
-place back     "Back Green"
+place maureens "Maureen's door"
+place n14      "Number 14 Garth Road"
+place n31      "Number 31 Garth Road"
 place viaduct  "Skelby Viaduct"
 
 mark bridgeend bridge   front    0   -2
 mark garth     shops    front   14   -6
 mark roadblock shops    front  -12   -6.5
 mark copmark   shops    front  -10   -3.8
-mark door      maureens front    2    1
-mark maureen   maureens front    2.6  2.6
-mark ginnel    back     front    0    2
-mark approach  viaduct  centre  48  -16
+# the front doors on Garth Road, from the pavement in front of each, facing the door (`front
+# <right> <forward>`): Maureen's and Number 14 on the west side, Number 31 on the east side
+mark door31    n31      front    0    5.2
+mark door14    n14      front    0    6.0
+mark door      maureens front    0    6.6
+mark maureen   maureens front    0.6  8.0
+# out the back: the side street that runs west past the end of her house, 30 m on
+mark ginnel    maureens front  -15   30
+# the south end of the viaduct's deck, on the northbound side (as in 11-the-viaduct)
+mark approach  viaduct  centre  -2.6 120
 
 vehicle panda police at roadblock face bearing 90
 cast constable at copmark face garth gesture fold face wary
@@ -48,8 +56,16 @@ stage chase chase 3 garth 12
   start music the-boot
   then music stop
 
+stage n31 go door31 2
+  text "Number 31. They used to wave to him"
+  then toast "The light goes off behind the curtain."
+
+stage n14 go door14 2
+  text "Number 14, across from Back Green"
+  then toast "A chain on the door, a face, and the door shut."
+
 stage door go door 2.5
-  text "Maureen's back door"
+  text "Maureen's door"
 
 stage hide talk maureen hide
   text "Maureen"
@@ -58,7 +74,7 @@ stage ginnels go ginnel 4
   text "Out the back and through the ginnels. The {muskra|police} have Garth Road shut"
 
 stage viaduct drive approach 10
-  text "A motor from the garages. Out to Skelby Viaduct and the moor road"
+  text "A motor from the garages. Out over Skelby Viaduct to the moor road"
 
 done flag roadback.viaduct; standing estate 1
 
