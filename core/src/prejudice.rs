@@ -373,7 +373,7 @@ impl Sim {
             self.prej.shop = None;
             return;
         };
-        if self.humans[hi].rag.is_some() || self.humans[hi].fight.is_some() {
+        if self.humans[hi].rag.is_some() || self.boxing.fighter(self.humans[hi].id).is_some() {
             return;
         }
         let door_d = (px - s.x).hypot(pz - s.z);

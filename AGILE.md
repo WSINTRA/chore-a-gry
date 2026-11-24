@@ -524,6 +524,16 @@ on frame rate.
   - [x] **10.4d** `perf` (how a story scene has a townsperson act) to `gesture::Acting`, a
     `Sim` field as the director lives outside `Sim` and the renderer reads it; `stay_pose` is
     handed the performance. The player's own `Player::perf` stays (it is not one of `Human`'s).
+  - [x] **10.4e** `fight` (squared up, been hit, fighting the player) to `fight::Boxing::fighters`
+    (`fighter`, `fighter_mut`, `take_fighter`, `set_fighter`), 69 places in eight files, made by
+    a script line by line and checked by the compiler and the goldens. Where the code took a
+    man's fighting state out for his update and put it back, it now takes it from the table and
+    puts it back, so that while he is being updated nobody else sees him as a fighter, as
+    before. `fight::human_pose` (for the renderer) is handed the fighter.
+  - *Quick set for 10.4b* (`59dbe18`, slot `epic10-full`): WebGPU `smoke radio stealth` pass
+    (60 fps mean); WebGL `smoke` failed `until cops > 0 30` the first time (no police reached
+    him within 30 s: the chance noted under 1.4, while the Studio was also building this
+    epic's tests) and passed when run again (58 fps mean).
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
@@ -714,3 +724,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.4b Car::gang to Gang::motors | 5.6 | 21/35 | 771 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4c Human::stay to crowd::Crowd (with the blocks and timer) | 5.6 | 21/35 | 771 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4d Human::perf to gesture::Acting | 5.6 | 21/35 | 771 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4e Human::fight to Boxing::fighters | 5.6 | 21/35 | 762 | 67% | 0 |

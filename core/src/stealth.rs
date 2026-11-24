@@ -383,7 +383,7 @@ impl Sim {
     /// fight's slip, not a crouch.
     pub(crate) fn hands_up(&self) -> bool {
         let (px, pz) = (self.player.x, self.player.z);
-        self.boxing.lock || self.boxing.me.up || self.humans.iter().any(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
+        self.boxing.lock || self.boxing.me.up || self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
     }
 
     /// Puts one guard on the floor at a point of the warehouse's frame, walking a round or
@@ -725,7 +725,7 @@ impl Sim {
                     self.stealth.recaught += 1;
                     for g in self.stealth.guards.clone() {
                         if let Some(i) = self.guard_index(g.id) {
-                            self.humans[i].fight = None;
+                            self.boxing.set_fighter(self.humans[i].id, None);
                         }
                     }
                     self.boxing.lock = false;
@@ -884,9 +884,9 @@ impl Sim {
             // in a fight, or on the floor
             {
                 let h = &self.humans[hi];
-                if h.dead || h.fight.as_ref().is_some_and(|f| f.out) {
+                if h.dead || self.boxing.fighter(h.id).is_some_and(|f| f.out) {
                     g.state = Aware::Down;
-                } else if h.fight.as_ref().is_some_and(|f| f.hostile && !f.leave) {
+                } else if self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.leave) {
                     g.state = Aware::Fighting;
                 } else if g.state == Aware::Fighting {
                     // the fight is over and he is still up: back to looking for him
@@ -1121,7 +1121,7 @@ impl Sim {
                     let style = g.style;
                     self.make_hostile(id, style, "Mallone's lad");
                     if let Some(h) = self.humans.iter_mut().find(|h| h.id == id) {
-                        if let Some(f) = h.fight.as_mut() {
+                        if let Some(f) = self.boxing.fighter_mut(h.id) {
                             crate::gang::mark_gang(f);
                         }
                     }

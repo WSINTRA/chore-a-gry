@@ -390,7 +390,7 @@ impl Director {
         // townspeople who happen to be stood on the scene's own marks step off them (a camera
         // close on a cast member should not find a stranger's back in front of it)
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
-        sim.humans.retain(|h| h.actor || h.kind != HKind::Ped || h.fight.is_some() || !spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0));
+        sim.humans.retain(|h| h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some() || !spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0));
         if let Some(m) = &sc.music {
             self.music(m);
         }
@@ -629,7 +629,7 @@ impl Director {
     /// Gives one back: stood where they are now, the director's again.
     fn give_actor(&mut self, sim: &mut Sim, mut a: Actor) {
         if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-            h.fight = None;
+            sim.boxing.set_fighter(h.id, None);
             h.actor = true;
             h.panic = 0.0;
             h.signal = 0;

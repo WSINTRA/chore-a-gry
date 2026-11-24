@@ -150,6 +150,36 @@ pub struct Boxing {
     spots: std::collections::HashMap<usize, (f32, f32)>,
     /// Friends of a coward who have gone down: he sees it and loses heart.
     pub fallen: u32,
+    /// Who is squared up, been hit, or fighting the player, by human id (`fighter`): asked by
+    /// person, never walked.
+    fighters: std::collections::BTreeMap<u32, Box<Fighter>>,
+}
+
+impl Boxing {
+    /// Person `id` as a fighter, if they are one.
+    pub(crate) fn fighter(&self, id: u32) -> Option<&Fighter> {
+        self.fighters.get(&id).map(|f| &**f)
+    }
+
+    pub(crate) fn fighter_mut(&mut self, id: u32) -> Option<&mut Fighter> {
+        self.fighters.get_mut(&id).map(|f| &mut **f)
+    }
+
+    /// Takes person `id`'s fighting state away, to be put back with `set_fighter`.
+    pub(crate) fn take_fighter(&mut self, id: u32) -> Option<Box<Fighter>> {
+        self.fighters.remove(&id)
+    }
+
+    pub(crate) fn set_fighter(&mut self, id: u32, f: Option<Box<Fighter>>) {
+        match f {
+            Some(f) => {
+                self.fighters.insert(id, f);
+            }
+            None => {
+                self.fighters.remove(&id);
+            }
+        }
+    }
 }
 
 impl Default for Boxing {
@@ -190,6 +220,7 @@ impl Default for Boxing {
             toast_cd: 0.0,
             spots: Default::default(),
             fallen: 0,
+            fighters: Default::default(),
         }
     }
 }
@@ -362,7 +393,7 @@ impl Sim {
             return o;
         }
         let (px, pz) = (self.player.x, self.player.z);
-        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), h.fight.as_ref().map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| a.1.total_cmp(&b.1));
+        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), self.boxing.fighter(h.id).map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| a.1.total_cmp(&b.1));
         let Some((id, d, (coming, _))) = near else { return o };
         if !self.boxing.lock || self.boxing.target != id {
             self.boxing.lock = true;
@@ -417,7 +448,7 @@ impl Sim {
         // The fight keys are only the fight's while his hands are up (squared up, just thrown a
         // punch, or somebody is coming for him): otherwise Q, V and Space are the moveset's.
         let (px, pz) = (self.player.x, self.player.z);
-        let threatened = self.humans.iter().any(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0);
+        let threatened = self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0);
         let hands_up = self.boxing.lock || self.boxing.me.up || threatened;
         // Q: square up to the nearest man in front, or stand down
         if inp.lock && hands_up {
@@ -481,7 +512,7 @@ impl Sim {
             if d > r {
                 continue;
             }
-            let hostile = h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave);
+            let hostile = self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave);
             let off = wrap_angle((h.x - px).atan2(h.z - pz) - ph).abs();
             if !hostile && (off > 0.9 || d > 4.0) {
                 continue;
@@ -525,7 +556,7 @@ impl Sim {
             return;
         };
         let (hx, hz, kind, id) = (self.humans[i].x, self.humans[i].z, self.humans[i].kind, self.humans[i].id);
-        let mut vf = self.humans[i].fight.take().unwrap_or_else(|| {
+        let mut vf = self.boxing.take_fighter(self.humans[i].id).unwrap_or_else(|| {
             let mut f = Fighter::new(if kind == HKind::Ped { Style::Bystander } else { Style::Brawler });
             f.calm = 0.0;
             Box::new(f)
@@ -575,7 +606,7 @@ impl Sim {
             self.prej.mayhem += 1;
             self.scare(px, pz, 9.0);
         }
-        self.humans[i].fight = Some(vf);
+        self.boxing.set_fighter(self.humans[i].id, Some(vf));
         if down {
             self.knock_down(i, dx, dz);
         }
@@ -590,14 +621,14 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         let d = (px - hx).hypot(pz - hz);
         let off = wrap_angle((px - hx).atan2(pz - hz) - hh).abs();
-        let Some(mut af) = self.humans[i].fight.take() else { return };
+        let Some(mut af) = self.boxing.take_fighter(self.humans[i].id) else { return };
         if !self.on_foot() || d > sp.reach + 0.05 || off > 1.0 {
             af.whiff = 0.3;
-            self.humans[i].fight = Some(af);
+            self.boxing.set_fighter(self.humans[i].id, Some(af));
             return;
         }
         let out = resolve(&mut af, &mut self.boxing.me, mv, 1.0);
-        self.humans[i].fight = Some(af);
+        self.boxing.set_fighter(self.humans[i].id, Some(af));
         let (dx, dz) = ((px - hx) / d.max(0.01), (pz - hz) / d.max(0.01));
         self.boxing.action = 0.0;
         match out {
@@ -636,7 +667,7 @@ impl Sim {
     /// gets up to fight on depends on who he is and how often he has been down. He is not hurt
     /// in his health: fists never kill.
     pub(crate) fn knock_down(&mut self, i: usize, dx: f32, dz: f32) {
-        let Some(mut f) = self.humans[i].fight.take() else { return };
+        let Some(mut f) = self.boxing.take_fighter(self.humans[i].id) else { return };
         // in a fair fight a man gets up to box on as often as he has it in him (and once more);
         // in the street most stay down the first time
         let ups = if f.bout { f.style.spec().ups + 1 } else { f.style.spec().ups.saturating_sub(1) };
@@ -653,7 +684,7 @@ impl Sim {
             f.out = true;
         }
         let (gang, hostile) = (f.gang, f.hostile);
-        self.humans[i].fight = Some(f);
+        self.boxing.set_fighter(self.humans[i].id, Some(f));
         // backwards off his feet, not up into the air
         let h = &mut self.humans[i];
         h.kx = dx * 2.2;
@@ -711,7 +742,7 @@ impl Sim {
             self.player.cash -= took;
             self.boxing.me.downs = 0;
             for h in self.humans.iter_mut() {
-                if let Some(f) = h.fight.as_mut().filter(|f| f.hostile && !f.bout) {
+                if let Some(f) = self.boxing.fighter_mut(h.id).filter(|f| f.hostile && !f.bout) {
                     f.leave = true;
                 }
             }
@@ -726,7 +757,7 @@ impl Sim {
     /// a fighter's state. Returns false when he is not in a fight just now (hit and running,
     /// beaten, the police): his ordinary behaviour carries on.
     pub(crate) fn fighter_update(&mut self, h: &mut Human, dt: f32) -> bool {
-        let Some(mut f) = h.fight.take() else { return false };
+        let Some(mut f) = self.boxing.take_fighter(h.id) else { return false };
         if let Some(mv) = f.tick(dt) {
             if f.hostile {
                 self.boxing.pending.push((h.id, mv));
@@ -751,7 +782,7 @@ impl Sim {
                 h.node = None;
                 return walk_off;
             }
-            h.fight = Some(f);
+            self.boxing.set_fighter(h.id, Some(f));
             return walk_off;
         }
         h.panic = 0.0;
@@ -909,7 +940,7 @@ impl Sim {
                 h.z = bz + rz / r * (RING - 0.9);
             }
         }
-        h.fight = Some(f);
+        self.boxing.set_fighter(h.id, Some(f));
         true
     }
 
@@ -952,7 +983,7 @@ impl Sim {
         }
         self.boxing.was_down = down;
         for h in self.humans.iter_mut() {
-            if let Some(f) = h.fight.as_mut() {
+            if let Some(f) = self.boxing.fighter_mut(h.id) {
                 let d = h.rag.is_some();
                 if f.was_down && !d && !h.dead {
                     f.rise = RISE;
@@ -977,10 +1008,10 @@ impl Sim {
             return;
         }
         let live = |h: &Human| !h.dead && h.rag.is_none();
-        let after = |h: &Human| live(h) && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave);
+        let after = |h: &Human| live(h) && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave);
         let nearest = self.humans.iter().filter(|h| after(h)).map(|h| (h.id, (h.x - px).hypot(h.z - pz))).min_by(|a, b| a.1.total_cmp(&b.1));
         if self.boxing.lock {
-            let ok = self.human_index(self.boxing.target).map(|i| &self.humans[i]).is_some_and(|h| live(h) && (h.x - px).hypot(h.z - pz) < 15.0 && !h.fight.as_ref().is_some_and(|f| f.out || f.leave));
+            let ok = self.human_index(self.boxing.target).map(|i| &self.humans[i]).is_some_and(|h| live(h) && (h.x - px).hypot(h.z - pz) < 15.0 && !self.boxing.fighter(h.id).is_some_and(|f| f.out || f.leave));
             if ok {
                 self.boxing.lock_lost = 0.0;
             } else if let Some((id, _)) = nearest.filter(|n| n.1 < 10.0) {
@@ -1010,7 +1041,7 @@ impl Sim {
             if h.dead || h.rag.is_some() {
                 continue;
             }
-            let Some(f) = h.fight.as_ref() else { continue };
+            let Some(f) = self.boxing.fighter(h.id) else { continue };
             if !f.hostile || f.out || f.leave {
                 continue;
             }
@@ -1023,7 +1054,7 @@ impl Sim {
         let max = if n >= 4 { 2 } else { 1 };
         let mut holders = 0;
         for &(i, _, a) in &ring {
-            let f = self.humans[i].fight.as_mut().unwrap();
+            let f = self.boxing.fighter_mut(self.humans[i].id).unwrap();
             f.turn_cd = (f.turn_cd - dt).max(0.0);
             if f.bout || n == 1 {
                 f.token = true;
@@ -1037,10 +1068,10 @@ impl Sim {
             }
         }
         while holders < max {
-            let next = ring.iter().filter(|q| self.humans[q.0].fight.as_ref().is_some_and(|f| !f.token && f.turn_cd <= 0.0 && f.stagger <= 0.0)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0);
+            let next = ring.iter().filter(|q| self.boxing.fighter(self.humans[q.0].id).is_some_and(|f| !f.token && f.turn_cd <= 0.0 && f.stagger <= 0.0)).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0);
             let Some(i) = next else { break };
             let len = self.rng.range(3.5, 6.5);
-            let f = self.humans[i].fight.as_mut().unwrap();
+            let f = self.boxing.fighter_mut(self.humans[i].id).unwrap();
             f.token = true;
             f.turn_t = 0.0;
             f.turn_len = len;
@@ -1049,7 +1080,7 @@ impl Sim {
         // the waiting men spread themselves round him
         for k in 0..n {
             let (i, _, a) = ring[k];
-            if self.humans[i].fight.as_ref().is_some_and(|f| f.token) {
+            if self.boxing.fighter(self.humans[i].id).is_some_and(|f| f.token) {
                 continue;
             }
             let mut near = (PI, 0.0f32);
@@ -1061,7 +1092,7 @@ impl Sim {
                     }
                 }
             }
-            let f = self.humans[i].fight.as_mut().unwrap();
+            let f = self.boxing.fighter_mut(self.humans[i].id).unwrap();
             if !f.placed {
                 f.placed = true;
                 f.angle = a;
@@ -1078,7 +1109,7 @@ impl Sim {
             self.boxing.street_t = 0.0;
             return;
         }
-        let foes = self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 12.0 && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
+        let foes = self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && (h.x - px).hypot(h.z - pz) < 12.0 && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
         if foes > 0 && self.boxing.action < 5.0 {
             if self.boxing.street_t == 0.0 {
                 self.scare(px, pz, 5.5);
@@ -1109,7 +1140,7 @@ impl Sim {
             let law = self.cars.iter().any(|c| c.kind.is_cop() && c.driver != crate::sim::Driver::None && (c.x - px).hypot(c.z - pz) < 45.0) || self.humans.iter().any(|h| h.kind != HKind::Ped && !h.dead && (h.x - px).hypot(h.z - pz) < 45.0);
             if law {
                 for h in self.humans.iter_mut() {
-                    if let Some(f) = h.fight.as_mut().filter(|f| f.hostile && !f.bout) {
+                    if let Some(f) = self.boxing.fighter_mut(h.id).filter(|f| f.hostile && !f.bout) {
                         f.leave = true;
                     }
                 }
@@ -1127,7 +1158,7 @@ impl Sim {
     /// places (the crowd system keeps them: they carry a `Stay` at their place on the ring, and
     /// get their own back afterwards); if there are fewer than `least`, more walk up.
     fn watchers_gather(&mut self, cx: f32, cz: f32, r: f32, most: usize, least: usize) {
-        let mut near: Vec<(usize, f32)> = self.humans.iter().enumerate().filter(|(_, h)| h.kind == HKind::Ped && !h.actor && !h.dead && h.rag.is_none() && h.fight.is_none() && h.panic <= 0.0 && !self.boxing.watchers.iter().any(|w| w.id == h.id)).map(|(i, h)| (i, (h.x - cx).hypot(h.z - cz))).filter(|q| q.1 < 40.0 && q.1 > 1.5).collect();
+        let mut near: Vec<(usize, f32)> = self.humans.iter().enumerate().filter(|(_, h)| h.kind == HKind::Ped && !h.actor && !h.dead && h.rag.is_none() && self.boxing.fighter(h.id).is_none() && h.panic <= 0.0 && !self.boxing.watchers.iter().any(|w| w.id == h.id)).map(|(i, h)| (i, (h.x - cx).hypot(h.z - cz))).filter(|q| q.1 < 40.0 && q.1 > 1.5).collect();
         near.sort_by(|a, b| a.1.total_cmp(&b.1));
         near.truncate(most);
         let cell = cell_of(cx, cz);
@@ -1260,7 +1291,7 @@ impl Sim {
         h.look = style.spec().look;
         h.y = ground_y(ox, oz);
         h.heading = (-ux).atan2(-uz);
-        h.fight = Some(Box::new(f));
+        self.boxing.set_fighter(h.id, Some(Box::new(f)));
         let opp = h.id;
         let (rx, rz) = (x - uz * (RING - 1.0), z + ux * (RING - 1.0));
         let j = self.spawn_human(HKind::Ped, rx, rz);
@@ -1332,7 +1363,7 @@ impl Sim {
         h.z = z + uz * 1.4;
         h.y = ground_y(h.x, h.z);
         h.heading = (-ux).atan2(-uz);
-        h.fight = Some(Box::new(f));
+        self.boxing.set_fighter(h.id, Some(Box::new(f)));
     }
 
     /// Clears a fair fight away: the referee and the other man go back to being people.
@@ -1345,7 +1376,7 @@ impl Sim {
                 h.node = None;
             }
             if h.id == b.opp {
-                if let Some(f) = h.fight.as_mut() {
+                if let Some(f) = self.boxing.fighter_mut(h.id) {
                     f.bout = false;
                     f.out = true;
                 }
@@ -1461,7 +1492,7 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         let sep = (tx - px).hypot(tz - pz);
         let base = (tx - px).atan2(tz - pz);
-        let crowd = self.humans.iter().filter(|h| h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 8.0).count();
+        let crowd = self.humans.iter().filter(|h| self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 8.0).count();
         let yaw = base + 0.62 + self.boxing.orbit;
         let (mx, mz) = (px + (tx - px) * 0.45, pz + (tz - pz) * 0.45);
         let gy = ground_y(mx, mz);
@@ -1505,7 +1536,7 @@ impl Sim {
     fn foe_view(&self) -> Option<(String, f32, f32, f32, f32, bool, &'static str)> {
         let i = self.human_index(self.boxing.target).filter(|_| self.boxing.lock)?;
         let h = &self.humans[i];
-        let f = h.fight.as_ref()?;
+        let f = self.boxing.fighter(h.id)?;
         let name = if !f.name.is_empty() { f.name.to_string() } else if f.gang { "Mallone's lad".to_string() } else { f.style.spec().name.to_string() };
         Some((name, f.stamina, f.guard, f.daze, (h.x - self.player.x).hypot(h.z - self.player.z), h.rag.is_some(), f.style.spec().name))
     }
@@ -1535,8 +1566,8 @@ impl Sim {
     /// Snapshot fields for the harness (a JSON fragment starting with a comma).
     pub fn boxing_snapshot(&self) -> String {
         let b = &self.boxing;
-        let foes = self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
-        let turns = self.humans.iter().filter(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave && f.token)).count();
+        let foes = self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).count();
+        let turns = self.humans.iter().filter(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave && f.token)).count();
         let foe = self.foe_view();
         let (fs, fg, fd, fdist, fdown, fstyle) = foe.as_ref().map_or((0.0, 0.0, 0.0, -1.0, false, ""), |f| (f.1, f.2, f.3, f.4, f.5, f.6));
         format!(
@@ -1581,7 +1612,7 @@ impl Sim {
         h.y = ground_y(x, z);
         h.node = None;
         h.heading = (self.player.x - x).atan2(self.player.z - z);
-        h.fight = Some(Box::new(Fighter::hostile(style)));
+        self.boxing.set_fighter(h.id, Some(Box::new(Fighter::hostile(style))));
         i
     }
 
@@ -1590,7 +1621,7 @@ impl Sim {
         if let Some(h) = self.humans.iter_mut().find(|h| h.id == id) {
             let mut f = Fighter::hostile(style);
             f.name = name;
-            h.fight = Some(Box::new(f));
+            self.boxing.set_fighter(h.id, Some(Box::new(f)));
             h.pose = 0;
             h.gesture = 0;
         }
@@ -1672,8 +1703,8 @@ impl Sim {
             }
             "ko" => {
                 if let Some(i) = self.human_index(self.boxing.target) {
-                    if self.humans[i].fight.is_none() {
-                        self.humans[i].fight = Some(Box::new(Fighter::new(Style::Bystander)));
+                    if self.boxing.fighter(self.humans[i].id).is_none() {
+                        self.boxing.set_fighter(self.humans[i].id, Some(Box::new(Fighter::new(Style::Bystander))));
                     }
                     let (dx, dz) = (self.humans[i].x - self.player.x, self.humans[i].z - self.player.z);
                     let d = dx.hypot(dz).max(0.01);
@@ -1689,7 +1720,7 @@ impl Sim {
             "wind" => self.boxing.me.stamina = num(1, 1.0),
             "daze" => self.boxing.me.daze = num(1, 0.0),
             "foe" => {
-                if let Some(f) = self.human_index(self.boxing.target).and_then(|i| self.humans[i].fight.as_mut()) {
+                if let Some(f) = self.human_index(self.boxing.target).and_then(|i| self.boxing.fighter_mut(self.humans[i].id)) {
                     match a(1) {
                         "wind" => f.stamina = num(2, 1.0),
                         "daze" => f.daze = num(2, 0.0),
@@ -1714,7 +1745,7 @@ impl Sim {
             // everybody who was fighting goes back to being somebody in the street, and the police forget it
             "clear" => {
                 for h in self.humans.iter_mut() {
-                    if h.fight.as_ref().is_some_and(|f| f.hostile) {
+                    if self.boxing.fighter(h.id).is_some_and(|f| f.hostile) {
                         h.remove = true;
                     }
                 }
@@ -1745,8 +1776,8 @@ fn e_half(e: u32) -> f32 {
 
 /// What the renderer needs to pose somebody who is fighting, or a lookout on his phone:
 /// `boxing::pose` of their state. BOXING HOOK (`render.rs`).
-pub fn human_pose(h: &Human, t: f32) -> Option<crate::boxing::BoxPose> {
-    if let Some(f) = h.fight.as_ref() {
+pub fn human_pose(h: &Human, fighter: Option<&Fighter>, t: f32) -> Option<crate::boxing::BoxPose> {
+    if let Some(f) = fighter {
         if let Some(p) = crate::boxing::pose(f, t) {
             return Some(p);
         }
@@ -1820,7 +1851,7 @@ mod tests {
             s.step(&i, 1.0 / 60.0);
             // (the population comes back by itself: keep the test to the men in it)
             // (people at places are let go: only a fair fight's ring of onlookers stays)
-            s.humans.retain(|h| h.fight.is_some() || h.actor || s.crowd.stay(h.id).as_ref().is_some_and(|st| st.idx == u16::MAX));
+            s.humans.retain(|h| s.boxing.fighter(h.id).is_some() || h.actor || s.crowd.stay(h.id).as_ref().is_some_and(|st| st.idx == u16::MAX));
         }
     }
 
@@ -1875,12 +1906,12 @@ mod tests {
         let mut s = sim();
         let i = s.spawn_fighter(Style::Brawler, -30.0, -43.9);
         let id = s.humans[i].id;
-        s.humans[i].fight.as_mut().unwrap().daze = 0.99;
+        s.boxing.fighter_mut(s.humans[i].id).unwrap().daze = 0.99;
         s.boxing.lock = true;
         s.boxing.target = id;
         s.player_punch_lands(Move::Cross);
         assert!(s.humans[i].rag.is_some(), "the cross puts him down");
-        assert!(s.humans[i].fight.as_ref().unwrap().out, "a brawler in the street does not get up to fight on");
+        assert!(s.boxing.fighter(s.humans[i].id).unwrap().out, "a brawler in the street does not get up to fight on");
         run(&mut s, 8.0, |_, _| Input::default());
         let h = s.humans.iter().find(|h| h.id == id).unwrap();
         assert!(h.rag.is_some() && !h.dead, "eight seconds on he is still down, and alive");
@@ -1986,8 +2017,8 @@ mod tests {
             s2.boxing.me.guard = 1.0;
             s2.boxing.me.broken = 0.0;
             s2.boxing.me.stagger = 0.0;
-            s2.humans.retain(|h| h.fight.is_some());
-            if let Some(f) = s2.humans.iter().find(|h| h.id == id2).and_then(|h| h.fight.as_ref()) {
+            s2.humans.retain(|h| s2.boxing.fighter(h.id).is_some());
+            if let Some(f) = s2.humans.iter().find(|h| h.id == id2).and_then(|h| s2.boxing.fighter(h.id)) {
                 low = low.min(f.stamina);
                 rested |= f.resting;
             }
@@ -2012,8 +2043,8 @@ mod tests {
             s.boxing.me.daze = 0.0;
             s.boxing.me.guard = 1.0;
             s.boxing.me.broken = 0.0;
-            s.humans.retain(|h| h.fight.is_some());
-            let holders: Vec<u32> = s.humans.iter().filter(|h| h.fight.as_ref().is_some_and(|f| f.token && f.hostile && !f.out)).map(|h| h.id).collect();
+            s.humans.retain(|h| s.boxing.fighter(h.id).is_some());
+            let holders: Vec<u32> = s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some_and(|f| f.token && f.hostile && !f.out)).map(|h| h.id).collect();
             most = most.max(holders.len());
             turns.extend(holders);
         }
@@ -2021,7 +2052,7 @@ mod tests {
         assert!(turns.len() >= 2, "and the turn goes round: {} of them had it", turns.len());
         // the others stand off
         let (px, pz) = (s.player.x, s.player.z);
-        let waiting: Vec<f32> = s.humans.iter().filter(|h| h.fight.as_ref().is_some_and(|f| !f.token)).map(|h| (h.x - px).hypot(h.z - pz)).collect();
+        let waiting: Vec<f32> = s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some_and(|f| !f.token)).map(|h| (h.x - px).hypot(h.z - pz)).collect();
         // (one whose turn has just ended may still be stepping back)
         let mean = waiting.iter().sum::<f32>() / waiting.len().max(1) as f32;
         assert!(mean > 2.2 && waiting.iter().all(|d| *d > 1.0), "the waiting men keep their distance: {waiting:?}");
@@ -2082,7 +2113,7 @@ mod tests {
         for _ in 0..120 {
             s.step(&Input::default(), 1.0 / 60.0);
         }
-        assert!(s.humans.iter().filter(|h| h.fight.is_some()).all(|h| h.fight.as_ref().unwrap().leave || h.fight.as_ref().unwrap().out || h.rag.is_some()), "the lads back off when the police arrive");
+        assert!(s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some()).all(|h| s.boxing.fighter(h.id).unwrap().leave || s.boxing.fighter(h.id).unwrap().out || h.rag.is_some()), "the lads back off when the police arrive");
     }
 
     #[test]

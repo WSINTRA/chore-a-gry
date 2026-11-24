@@ -219,7 +219,7 @@ impl Gang {
 
 impl Sim {
     fn gang_lads(&self) -> usize {
-        self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.gang && f.hostile && !f.out && !f.leave)).count()
+        self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out && !f.leave)).count()
     }
 
     fn gang_cars(&self) -> Vec<usize> {
@@ -274,7 +274,7 @@ impl Sim {
             }
         }
         for h in self.humans.iter_mut() {
-            if let Some(f) = h.fight.as_mut().filter(|f| f.gang && f.hostile && !f.bout) {
+            if let Some(f) = self.boxing.fighter_mut(h.id).filter(|f| f.gang && f.hostile && !f.bout) {
                 f.leave = true;
             }
         }
@@ -288,7 +288,7 @@ impl Sim {
     /// GANG HOOK (`fight::knock_down`): one of his has been put on the floor for good.
     pub(crate) fn gang_lad_beaten(&mut self, i: usize) {
         self.gang.beaten += 1;
-        let name = self.humans[i].fight.as_ref().map_or("", |f| f.name);
+        let name = self.boxing.fighter(self.humans[i].id).map_or("", |f| f.name);
         if let Some(t) = turfs().iter().position(|t| !name.is_empty() && t.boss == name) {
             self.gang.boss_down[t] = 600.0;
             self.gang.last = format!("boss:{}", turfs()[t].key);
@@ -424,7 +424,7 @@ impl Sim {
             l.cd -= dt;
             let (hx, hz, fit) = {
                 let h = &self.humans[hi];
-                (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && h.fight.as_ref().map_or(true, |f| !f.out && f.daze < 0.3))
+                (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && self.boxing.fighter(h.id).map_or(true, |f| !f.out && f.daze < 0.3))
             };
             let d = (hx - px).hypot(hz - pz);
             l.los_t -= dt;
@@ -485,14 +485,14 @@ impl Sim {
             break;
         }
         let Some(p) = pick else { return };
-        let boss = turf.filter(|t| lvl >= 3 && self.gang.boss_down[*t] <= 0.0 && !self.humans.iter().any(|h| h.fight.as_ref().is_some_and(|f| f.name == turfs()[*t].boss)));
+        let boss = turf.filter(|t| lvl >= 3 && self.gang.boss_down[*t] <= 0.0 && !self.humans.iter().any(|h| self.boxing.fighter(h.id).is_some_and(|f| f.name == turfs()[*t].boss)));
         let style = match boss {
             Some(t) => turfs()[t].style,
             None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.gang.sent as usize + self.rng.idx(2)) % 5],
         };
         let i = self.spawn_fighter(style, p[0], p[1]);
         let h = &mut self.humans[i];
-        let f = h.fight.as_mut().unwrap();
+        let f = self.boxing.fighter_mut(h.id).unwrap();
         f.gang = true;
         if let Some(t) = boss {
             f.name = turfs()[t].boss;
@@ -653,7 +653,7 @@ impl Sim {
             let j = self.spawn_fighter(style, x + lx * 2.0 * side, z + lz * 2.0 * side);
             let hm = &mut self.humans[j];
             hm.look = [8, 0, 18, 9, 30][(hm.id % 5) as usize];
-            hm.fight.as_mut().unwrap().gang = true;
+            self.boxing.fighter_mut(hm.id).unwrap().gang = true;
             self.gang.sent += 1;
         }
         self.snd("door", x, z, 0.8);
@@ -680,7 +680,7 @@ impl Sim {
                 }
             }
         }
-        if self.gang.boxed > 5.0 && self.humans.iter().any(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
+        if self.gang.boxed > 5.0 && self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
             self.gang.boxed = 0.0;
             self.gang.last = "dragged-out".into();
             self.fx.push(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
@@ -1017,7 +1017,7 @@ mod tests {
             s.step(&inp, 1.0 / 30.0);
             // (nothing else on the road)
             s.cars.retain(|c| c.id == id || s.gang.motor(c.id) > 0);
-            s.humans.retain(|h| h.fight.is_some());
+            s.humans.retain(|h| s.boxing.fighter(h.id).is_some());
             let cars = s.gang_cars();
             let (hp1, me) = s.cars.iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
             if cars.iter().any(|i| (s.cars[*i].x - me.0).hypot(s.cars[*i].z - me.1) < 6.5) {

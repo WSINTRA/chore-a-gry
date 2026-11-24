@@ -518,7 +518,7 @@ impl Sim {
                 Self::move_human(&self.world, &mut h, 0.0, 0.0, dt);
             } else if h.actor {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
-            } else if h.fight.is_some() && self.fighter_update(&mut h, dt) {
+            } else if self.boxing.fighter(h.id).is_some() && self.fighter_update(&mut h, dt) {
                 // BOXING HOOK: squared up or fighting (fight.rs)
             } else if h.guard {
                 // STEALTH HOOK: the warehouse's guards are moved by stealth.rs

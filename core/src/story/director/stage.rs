@@ -486,7 +486,7 @@ impl Director {
             Phase::Fight { men, mut lost } => {
                 // done when every one of them has had enough (on the floor for good, or run)
                 let (px, pz) = (sim.player.x, sim.player.z);
-                let state = |id: u32| sim.humans.iter().find(|h| h.id == id).map(|h| (h.fight.as_ref().map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
+                let state = |id: u32| sim.humans.iter().find(|h| h.id == id).map(|h| (sim.boxing.fighter(h.id).map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
                 let done = men.iter().all(|a| state(a.id).map_or(true, |((out, _), d)| out || d > 45.0));
                 // they left him on the floor: a little later they come again
                 let beaten = !done && men.iter().all(|a| state(a.id).map_or(true, |((out, leave), _)| out || leave));
@@ -495,7 +495,7 @@ impl Director {
                     if lost > 5.0 && sim.player.rag.is_none() {
                         lost = 0.0;
                         for a in &men {
-                            if let Some(f) = sim.humans.iter_mut().find(|h| h.id == a.id).and_then(|h| h.fight.as_mut()) {
+                            if let Some(f) = sim.humans.iter_mut().find(|h| h.id == a.id).and_then(|h| sim.boxing.fighter_mut(h.id)) {
                                 if !f.out {
                                     f.leave = false;
                                     f.hostile = true;
