@@ -1,5 +1,6 @@
-# The player: a Northern English Romanichal man in a flat cap, white shirt with rolled sleeves, dark
-# waistcoat, red neckerchief, dark trousers and tan boots. Exported as one skinned mesh
+# The player: a Northern English Romanichal man in a tweed flat cap, a white shirt with a grandad (band) collar,
+# sleeves rolled to the elbow, a brown herringbone tweed waistcoat with a watch chain and fob, a red
+# neckerchief, dark trousers and tan boots. Exported as one skinned mesh
 # (hwm.HumanSkeleton, "HWM3") whose bones are the parts of the game's skeleton
 # (core/src/models.rs: HIP_Y, KNEE, FOOT, SHOULDER_X, SHOULDER_Y, ELBOW, HAND); a piece's part
 # name says which limb it belongs to, and so how it is weighted:
@@ -135,7 +136,9 @@ def eye_mat(name, x):
 
 lash = k.mat("lash", (0.02, 0.014, 0.012), rough=0.6)
 shirt = k.mat_cloth("shirt", (0.40, 0.385, 0.345), weave=0.05, period=0.003, wear=0.05, rough=0.8, fold=0.8)        # cotton
-wool = k.mat_cloth("wool", (0.034, 0.035, 0.042), weave=0.35, period=0.0045, fleck=(0.10, 0.10, 0.115), fleck_amt=0.35, wear=0.15)
+# the waistcoat: dark brown tweed, flecked lighter and rust (its herringbone is laid over it by
+# the WebGPU client; the WebGL client sees the colour)
+wool = k.mat_cloth("wool", (0.050, 0.032, 0.020), weave=0.40, period=0.0045, fleck=(0.15, 0.10, 0.062), fleck_amt=0.40, wear=0.15)
 satin = k.mat_cloth("satin", (0.060, 0.064, 0.085), weave=0.10, period=0.002, wear=0.10, rough=0.45)
 trouser = k.mat_cloth("trouser", (0.030, 0.029, 0.031), weave=0.30, period=0.004, wear=0.22, fold=1.0)
 tweed = k.mat_cloth("tweed", (0.090, 0.080, 0.066), weave=0.40, period=0.0045, fleck=(0.22, 0.16, 0.09), fleck_amt=0.45, check=(0.20, 0.085, 0.05), check_period=0.05, check_amt=0.22, wear=0.15)
@@ -519,29 +522,70 @@ def mouth(head):
     k.set_part("head", NECK)
 
 
+def peak_at(top):
+    """The peak, a surface over (a, b) in 0..1: across (a) and out from the band (b). Short,
+    stiff, curved across; its back edge is sewn under the front of the crown."""
+    def f(a, b, inset):
+        u = a * 2 - 1
+        x = 0.074 * u * (1 - 0.25 * b * b)
+        y = -0.080 - b * 0.085 * math.sqrt(max(1 - 0.75 * u * u, 0.0)) - 0.020 * (1 - u * u)
+        z = 1.7155 - 0.022 * b - 0.013 * u * u + (0.0 if top else -0.0045)
+        return Vector((x, y, z))
+    return f
+
+
+def peak_top_z(x, y):
+    """Height of the top of the peak over (x, y), or None off it (found by two steps of Newton
+    on the peak's own parameters)."""
+    f = peak_at(True)
+    a, b = 0.5 + x / 0.15, 0.5
+    for _ in range(6):
+        p = f(a, b, 0)
+        da, db = (f(a + 1e-3, b, 0) - p) / 1e-3, (f(a, b + 1e-3, 0) - p) / 1e-3
+        det = da.x * db.y - da.y * db.x
+        if abs(det) < 1e-9:
+            return None
+        ex, ey = x - p.x, y - p.y
+        a += (ex * db.y - ey * db.x) / det
+        b += (da.x * ey - da.y * ex) / det
+    if not (-0.02 <= a <= 1.02 and -0.05 <= b <= 1.05):
+        return None
+    return f(min(max(a, 0.0), 1.0), min(max(b, 0.0), 1.0), 0).z
+
+
 def cap():
-    # crown: one flat piece. Its rim overhangs the head all round; the top is fullest at the back
-    # and runs forward and down to the peak; the underside tucks in to a band line low on the
-    # back of the head.
+    # crown: one flat piece of tweed. Its rim overhangs the head a little all round; the top is
+    # nearly flat, fullest at the back, and runs forward and down to the peak, where the rim is
+    # drawn down onto the peak's top (sewn to it: no daylight between them from the side); the
+    # underside tucks in to a band line low on the back of the head.
     bm = bmesh.new()
-    nth, nup, ndn = 28, 5, 3
+    nth, nup, ndn = 32, 6, 3
     rings = []
     for i in range(-ndn, nup + 1):
         ring = []
         for j in range(nth):
             th = j / nth * 2 * PI
             sx, cy = math.sin(th), -math.cos(th)          # th = 0 is the front
-            rim = Vector((0.100 * sx, -0.014 + 0.134 * cy, 1.723 + 0.055 * 0.134 * cy))
+            rim = Vector((0.095 * sx, -0.012 + 0.130 * cy, 1.721 + 0.050 * 0.130 * cy))
+            sew = peak_top_z(rim.x, rim.y)
+            if sew is not None:
+                rim.z = min(rim.z, sew + 0.0012)
             if i >= 0:
                 f = i / nup
-                r = math.cos(f * PI / 2) ** 0.8
-                h = 0.047 + 0.010 * ss((cy + 0.2) / 0.9)
-                p = Vector((rim.x * r, -0.014 + (rim.y + 0.014) * r + 0.010 * (1 - r), (rim.z + h * math.sin(f * PI / 2)) * r + 1.776 * (1 - r)))
+                # flat on top: the side rises steeply off the rim, then the top is nearly level
+                r = math.cos(f * PI / 2) ** 0.55
+                h = 0.030 + 0.008 * ss((cy + 0.2) / 0.9)
+                top = 1.768 - 0.004 * max(-cy, 0.0)
+                p = Vector((rim.x * r, -0.012 + (rim.y + 0.012) * r + 0.008 * (1 - r), lerp(rim.z, max(rim.z + h, top - 0.010), math.sin(f * PI / 2)) * r + top * (1 - r)))
             else:
                 f = -i / ndn
                 band = Vector((0.0795 * sx, 0.014 + 0.101 * cy, 1.702 - 0.010 * max(cy, 0) + 0.010 * max(-cy, 0)))
                 p = rim.lerp(band, f)
-                p.z -= 0.006 * math.sin(f * PI)
+                sew_b = peak_top_z(p.x, p.y)
+                if sew_b is not None:
+                    p.z = min(p.z, sew_b + 0.0006)
+                else:
+                    p.z -= 0.006 * math.sin(f * PI)
             ring.append(bm.verts.new(p))
         rings.append(ring)
     for i in range(len(rings) - 1):
@@ -552,26 +596,17 @@ def cap():
     orient(bm, Vector((0, 0, 1.72)))
     k._add("cap_crown", bm, tweed)
 
-    # peak: short, stiff, curved across; most of it sits under the front of the crown
-    def peak(top):
-        def f(a, b, inset):
-            u = a * 2 - 1
-            x = 0.074 * u * (1 - 0.25 * b * b)
-            y = -0.080 - b * 0.085 * math.sqrt(max(1 - 0.75 * u * u, 0.0)) - 0.020 * (1 - u * u)
-            z = 1.7155 - 0.022 * b - 0.013 * u * u + (0.0 if top else -0.0045)
-            return Vector((x, y, z))
-        return f
     for top in (True, False):
         bm = bmesh.new()
         ns, nt = 12, 5
-        f = peak(top)
+        f = peak_at(top)
         g = [[bm.verts.new(f(j / ns, i / nt, 0)) for j in range(ns + 1)] for i in range(nt + 1)]
         for i in range(nt):
             for j in range(ns):
                 q = (g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j])
                 bm.faces.new(q[::-1] if top else q)
         k._add("cap_peak", bm, tweed)
-    ft, fb = peak(True), peak(False)
+    ft, fb = peak_at(True), peak_at(False)
     pts = [(0.0, i / 5) for i in range(5)] + [(j / 12, 1.0) for j in range(13)] + [(1.0, 1 - i / 5) for i in range(1, 6)]
     bm = bmesh.new()
     a = [bm.verts.new(ft(u, v, 0)) for u, v in pts]
@@ -581,7 +616,7 @@ def cap():
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     orient(bm, Vector((0, -0.08, 1.71)))
     k._add("cap_edge", bm, tweed)
-    k.lathe("cap_button", [(0.0, 0.005), (0.006, 0.0035), (0.008, 0.0), (0.0, 0.0)], (0, -0.004, 1.7755), tweed, segs=10)
+    k.lathe("cap_button", [(0.0, 0.005), (0.006, 0.0035), (0.008, 0.0), (0.0, 0.0)], (0, -0.004, 1.7635), tweed, segs=10)
 
 
 if want("head"):
@@ -690,7 +725,7 @@ if want("torso"):
         a0 = a_arm(z, True)
         ang = lerp(a0, 2 * PI - a0, a)
         return T(z, ang, 0.0072 + 0.003 * ss((1.05 - z) / 0.06) - inset * (1 - 0.4 * ss((1.05 - z) / 0.06)) + 0.0015 * math.sin(z * 50 + a * 9) * bump(z, 1.08, 0.07))
-    surface("wc_back", back, 18, 22, satin, (0, 0, 1.2), rim=0.006)
+    surface("wc_back", back, 18, 22, wool, (0, 0, 1.2), rim=0.006)       # a tweed back, as the fronts
 
     def strap(a, b, inset):
         return T(lerp(1.052, 1.076, b), lerp(PI - 0.62, PI + 0.62, a), 0.010 - inset)
@@ -711,12 +746,18 @@ if want("torso"):
     for s in (1, -1):
         welt(1.082, 0.42, 1.05, 0.008, s)
     welt(1.285, 0.42, 0.86, 0.008, 1)
+    # watch chain: from the bar through the third buttonhole, in a loop to the watch in his left
+    # pocket, thick enough to hold together at a distance; a fob hangs from the bar on a short drop
     chain = []
-    for i in range(15):
-        t = i / 14
-        chain.append(T(lerp(BUTTONS[2], 1.088, t) - 0.034 * math.sin(PI * t), lerp(-0.03, 0.60, t), 0.0125))
-    k.tube("watch_chain", chain, 0.0016, gold, segs=5)
-    k.box("chain_bar", (0.012, 0.003, 0.003), T(BUTTONS[2] + 0.004, -0.03, 0.0125), gold)
+    for i in range(19):
+        t = i / 18
+        chain.append(T(lerp(BUTTONS[2], 1.088, t) - 0.036 * math.sin(PI * t), lerp(-0.03, 0.60, t), 0.0135))
+    k.tube("watch_chain", chain, 0.0026, gold, segs=6)
+    k.box("chain_bar", (0.016, 0.004, 0.004), T(BUTTONS[2] + 0.004, -0.03, 0.0135), gold)
+    drop = [T(BUTTONS[2] + 0.002 - 0.012 * t, -0.03 - 0.06 * t, 0.0135 + 0.001 * t) for t in (0.0, 0.25, 0.5, 0.75, 1.0)]
+    k.tube("fob_chain", drop, 0.0020, gold, segs=5)
+    fp = T(BUTTONS[2] - 0.024, -0.105, 0.0150)
+    k.lathe("fob", [(0.0, 0.0022), (0.0085, 0.0018), (0.0105, 0.0), (0.0085, -0.0018), (0.0, -0.0022)], tuple(fp), gold, rot=(PI / 2, 0, 0.10), segs=16)
 
     # belt and buckle under the waistcoat points
     BELT = Curve([(0.95, 0.172, 0.121, 0.112, 0.001), (1.0, 0.171, 0.123, 0.110, 0.0)])
@@ -726,35 +767,31 @@ if want("torso"):
     k.box("buckle_in", (0.030, 0.006, 0.024), (0, by.y - 0.0115, 0.9735), belt_m)
     k.box("buckle_pin", (0.004, 0.004, 0.030), (0.002, by.y - 0.0135, 0.9735), brass, rot=(0, 1.2, 0))
 
-    # shirt collar: stands at the neck and folds down, open at the front
+    # shirt collar: a grandad band, standing round the neck and open a finger's width at the
+    # front, with one button on the band; the neckerchief is tied over it
     def collar(a, b, inset):
-        ang = lerp(0.36, 2 * PI - 0.36, a)
-        front_ = abs(a * 2 - 1) ** 3     # 1 at the open ends
-        ztop = 1.512 - 0.016 * front_ - 0.004 * (1 - abs(math.cos(ang)))
-        leaf = 0.036 + 0.020 * front_
-        top = fpt(NECKC, ztop, ang, 0.0075)
-        # outer edge lies on the shoulders
-        swing = ang + (0.20 * front_ * (1 if a < 0.5 else -1))
-        edge = T(ztop - leaf, swing, 0.0125)
-        edge.z = ztop - leaf
-        mid = top.lerp(edge, 0.5) + Vector((top.x, top.y - 0.012, 0)).normalized() * 0.006
-        mid.z += 0.010
-        pnt = (1 - b) ** 2 * top + 2 * b * (1 - b) * mid + b * b * edge
+        ang = lerp(0.17, 2 * PI - 0.17, a)
+        z = lerp(1.452, 1.488 - 0.004 * (1 - abs(math.cos(ang))), b)
+        pnt = fpt(NECKC, z, ang, 0.0042 + 0.0016 * (1 - b))
         if inset:
             pnt = pnt + (Vector((0, 0.012, pnt.z)) - pnt).normalized() * inset
         return pnt
-    surface("collar", collar, 22, 4, shirt, (0, 0.012, 1.47), rim=0.004)
+    surface("collar", collar, 28, 3, shirt, (0, 0.012, 1.47), rim=0.0028)
+    bp = fpt(NECKC, 1.466, -0.30, 0.0075)
+    k.lathe("collar_button", [(0.0, 0.0022), (0.0040, 0.0018), (0.0052, 0.0005), (0.0052, 0.0)], tuple(bp), pearl, rot=(PI / 2 + 0.1, 0, -0.30), segs=10)
 
     # neckerchief: a band round the neck inside the collar, knotted at the throat, two tails
     KER = Curve([(1.47, 0.063, 0.060, 0.064, 0.018), (1.53, 0.061, 0.058, 0.062, 0.014)])
-    form("kerchief_band", KER, kerchief, 1.484, 1.520, nz=4, nseg=20, off=0.004, caps=(False, False),
+    form("kerchief_band", KER, kerchief, 1.488, 1.522, nz=4, nseg=20, off=0.0070, caps=(False, False),
          wr=lambda a, z: 0.004 * math.sin((z - 1.484) / 0.036 * PI) + 0.0018 * math.sin(a * 5 + z * 170) + 0.001 * math.sin(a * 11))
 
     def knot(bm):
-        ell(bm, (0, -0.060, 1.486), (0.019, 0.013, 0.015), (0.2, 0, 0.1))
-        ell(bm, (0.004, -0.066, 1.482), (0.012, 0.010, 0.017), (0.3, 0.5, 0))
-        for s, ln in ((1, 0.74), (-1, 0.60)):
-            pts = [Vector((s * 0.003, -0.064, 1.478)), Vector((s * 0.022, -0.084, 1.447)), Vector((s * 0.042, -0.1015, 1.412)), Vector((s * 0.058, -0.1175, 1.368))]
+        # a bulky square knot: the wrap, and the two loops either side of it
+        ell(bm, (0, -0.064, 1.484), (0.025, 0.017, 0.019), (0.2, 0, 0.1))
+        ell(bm, (0.006, -0.072, 1.479), (0.016, 0.013, 0.020), (0.3, 0.5, 0))
+        ell(bm, (-0.012, -0.068, 1.487), (0.013, 0.012, 0.014), (0.1, -0.4, 0))
+        for s, ln in ((1, 0.47), (-1, 0.39)):
+            pts = [Vector((s * 0.004, -0.070, 1.474)), Vector((s * 0.026, -0.088, 1.445)), Vector((s * 0.050, -0.1045, 1.412)), Vector((s * 0.068, -0.1195, 1.370))]
             pts = [pts[0].lerp(q, ln) for q in pts]
             n = 14
             for j in range(n + 1):
@@ -764,9 +801,9 @@ if want("torso"):
                 c = pts[i].lerp(pts[i + 1], f - i)
                 d = pts[i + 1] - pts[i]
                 # widens down its length, then cut to a point
-                w = (0.008 + 0.022 * t) * (1.0 if t < 0.8 else max(0.12, (1 - t) / 0.2))
+                w = (0.011 + 0.026 * t) * (1.0 if t < 0.75 else max(0.15, (1 - t) / 0.25))
                 ell(bm, c + Vector((0, -0.0015 * math.sin(t * 9 + s), 0)), (max(w, 0.004), 0.0042, 0.011), (-math.atan2(-d.y, -d.z), 0, s * -0.42), sub=2)
-    blob("kerchief", knot, kerchief, voxel=0.0018, smooth=2, tris=1000)
+    blob("kerchief", knot, kerchief, voxel=0.0018, smooth=2, tris=1200)
 
 # ------------------------------------------------------------------------------------------------
 # legs
@@ -977,16 +1014,17 @@ def hand_parts(s, mat, tris=1500):
 
 def arm(s, tag):
     cx = s * SH_X
-    # upper arm: shirt sleeve from a rounded shoulder to the roll above the elbow
+    # upper arm: shirt sleeve from a rounded shoulder, rolled up to the elbow: a thick roll of two
+    # or three turns (its folds a little uneven), the bare forearm below it
     UP = Curve([(z + SH_Z, w, f, b, 0.0) for z, w, f, b in [
         (0.064, 0.022, 0.026, 0.026), (0.050, 0.040, 0.047, 0.047), (0.02, 0.054, 0.062, 0.062), (-0.03, 0.058, 0.067, 0.066), (-0.10, 0.057, 0.064, 0.062),
-        (-0.18, 0.054, 0.061, 0.059), (-0.228, 0.053, 0.058, 0.057), (-0.235, 0.058, 0.063, 0.062), (-0.262, 0.0595, 0.0645, 0.0635), (-0.290, 0.058, 0.063, 0.062), (-0.300, 0.050, 0.054, 0.053)]])
+        (-0.18, 0.054, 0.061, 0.059), (-0.255, 0.053, 0.058, 0.057), (-0.262, 0.059, 0.064, 0.063), (-0.292, 0.0615, 0.0665, 0.0655), (-0.322, 0.060, 0.065, 0.064), (-0.332, 0.051, 0.056, 0.055)]])
     k.set_part("upper_" + tag, (cx, 0, SH_Z))
-    form("sleeve", UP, shirt, SH_Z + 0.064, SH_Z - 0.300, nseg=20, cx=cx, caps=(True, True),
-         zs=[SH_Z + z for z in (0.064, 0.050, 0.02, -0.03, -0.07, -0.11, -0.15, -0.185, -0.21, -0.228, -0.235, -0.248, -0.256, -0.262, -0.270, -0.278, -0.290, -0.300)],
+    form("sleeve", UP, shirt, SH_Z + 0.064, SH_Z - 0.332, nseg=20, cx=cx, caps=(True, True),
+         zs=[SH_Z + z for z in (0.064, 0.050, 0.02, -0.03, -0.07, -0.11, -0.15, -0.185, -0.215, -0.240, -0.255, -0.262, -0.272, -0.282, -0.292, -0.302, -0.312, -0.322, -0.332)],
          wr=lambda a, z: 0.0035 * math.sin(z * 95 + 2.2 * math.sin(a * 2 + s)) * bump(z, SH_Z - 0.17, 0.07)
          + 0.002 * math.sin(a * 5 + z * 30) * bump(z, SH_Z - 0.03, 0.06)
-         + 0.0022 * math.sin((z - SH_Z) * 260) * ss((SH_Z - 0.236 - z) / 0.004) * ss((z - (SH_Z - 0.292)) / 0.004))
+         + (0.0026 * math.sin((z - SH_Z) * 230 + 0.8 * math.sin(a * 2 + s)) + 0.0012 * math.sin(a * 3 + s)) * ss((SH_Z - 0.259 - z) / 0.004) * ss((z - (SH_Z - 0.328)) / 0.004))
     # the bare arm: from inside the sleeve, over the elbow, to the wrist
     ARM = Curve([(z + SH_Z, w - 0.005, f - 0.005, b - 0.005, 0.0) for z, w, f, b in [(-0.10, 0.057, 0.064, 0.062), (-0.18, 0.054, 0.061, 0.059), (-0.228, 0.053, 0.058, 0.057)]]
                 + [(z + ELBOW_Z, w, f, b, yc) for z, w, f, b, yc in [
