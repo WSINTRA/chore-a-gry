@@ -308,7 +308,7 @@ function initScript(every) {
     if (now - (ap.prog || now) > 40) { setKeys(new Set()); ap.status = 'stuck'; return }
     if (ap.mode === 'foot') {
       // the follow camera looks at him from behind: W walks the way it looks; the mouse turns it
-      const cb = Math.atan2(x - s.cam[0], z - s.cam[2])
+      const cb = typeof s.cam_yaw === 'number' ? s.cam_yaw : Math.atan2(x - s.cam[0], z - s.cam[2])
       const err = wrapA(bear - cb)
       const k = P.radPerPx || 0.003
       const mdx = Math.max(-45, Math.min(45, err / k * 0.18))
@@ -569,7 +569,8 @@ async function play(browser, base, todo, dir, label) {
   })
 
   let radPerPx = null
-  const camBearing = (s) => Math.atan2(s.x - s.cam[0], s.z - s.cam[2])
+  let curScene = null
+  const camBearing = (s) => typeof s.cam_yaw === 'number' ? s.cam_yaw : Math.atan2(s.x - s.cam[0], s.z - s.cam[2])
   const wrapA = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
   const calibrate = async () => {
     const a = await snap()
@@ -582,17 +583,28 @@ async function play(browser, base, todo, dir, label) {
   }
 
   // ---- a journey to where the stage wants him (what `story goto` / `job goto` would jump to)
-  const travel = async (kind, verb, raw) => {
+  const travel = async (kind, verb, raw, again = false) => {
     let s = await snap()
     const n0 = s.story_n, st0 = s.job_stage, jl0 = s.job_last, job0 = s.job, sc0 = s.story_scene, mode0 = s.story_mode
     if (s.job_tx === undefined || !s.job) { await ev('travel_skip', { kind, verb, why: 'no target in the snapshot' }); await call('cmd', raw); await wait(0.3); return }
+    // a ride stage on the scene's vehicle with him not on it (the scenario's `story mount` did not
+    // take, or a follow-on left him elsewhere): mount it again, as the scenario does
+    const stg = curScene && curScene.stages.find((x) => x.id === s.story_stage_id)
+    if (stg && stg.verb === 'ride' && !s.in_car) {
+      const veh = stg.args.split(/\s+/)[0]
+      await ev('remount', { vehicle: veh, stage: stg.id })
+      console.log(`     not on the ${veh} for a ride stage: story mount ${veh}`)
+      await call('cmd', `story mount ${veh}`)
+      const lim = (await call('clock')) + 8
+      do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+    }
     let tgt = [s.job_tx, s.job_tz]
     const mode = s.in_car ? 'drive' : 'foot'
     const vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
     if (mode === 'foot' && radPerPx === null) await calibrate()
     s = await snap()
     let route = planRoute(graph, [s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
-    const r = kind === 'job' ? (mode === 'foot' ? 1.8 : 6) : (mode === 'foot' ? 1.5 : 5)
+    const r = kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
     const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r]) => { window.__pt.ap = { pts, mode, vehicle, r, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r])
     await setAp(route)
     const start = await call('clock')
@@ -619,6 +631,15 @@ async function play(browser, base, todo, dir, label) {
         }
         const st = await page.evaluate(() => window.__pt.ap ? window.__pt.ap.status : 'none')
         if (st === 'arrived') {
+          // a job's target may be a horse or a trap that has moved on: arrived only within reach of it
+          const near = s.job_tx === undefined || Math.hypot(s.job_tx - s.x, s.job_tz - s.z) <= r + 1.0
+          if (kind === 'job' && !near && ++replans <= 40) {
+            await wait(0.3); s = await snap()
+            tgt = [s.job_tx, s.job_tz]
+            route = planRoute(graph, [s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
+            await setAp(route)
+            continue
+          }
           if (kind === 'job') { outcome = 'arrived'; break }
           arrivedAt ??= s.clock
           if (s.clock - arrivedAt > 5) { outcome = 'arrived, the stage did not complete'; break }
@@ -635,6 +656,13 @@ async function play(browser, base, todo, dir, label) {
     const left = s.job_tx !== undefined ? Math.round(Math.hypot(s.job_tx - s.x, s.job_tz - s.z)) : null
     await ev('travel_end', { kind, verb, outcome, secs: Math.round(s.clock - start), at: [Math.round(s.x), Math.round(s.z)], left })
     console.log(`     -> ${outcome} after ${Math.round(s.clock - start)} s${left !== null ? `, ${left} m left` : ''}`)
+    // there in a vehicle and the stage wants him on foot (a talk, a fetch): get down and walk it, as a player would
+    if (outcome === 'arrived, the stage did not complete' && s.in_car && !again) {
+      await ev('dismount', { stage: s.story_stage_id, verb, at: [Math.round(s.x), Math.round(s.z)] })
+      console.log('     dismounting to finish the stage on foot')
+      await call('tap', 'f'); await wait(2.5)
+      return travel(kind, verb, raw, true)
+    }
     if (!['done', 'arrived'].includes(outcome)) {
       await ev('travel_fallback', { kind, verb, why: outcome, at: [Math.round(s.x), Math.round(s.z)], left, cmd: raw })
       await call('cmd', raw); await wait(0.3)
@@ -653,6 +681,7 @@ async function play(browser, base, todo, dir, label) {
     const sc = todo[si]
     const followOn = continuous && si > 0
     const steps = playSteps(fs.readFileSync(path.join(HERE, 'scenarios', `story-${sc.id}.hw`), 'utf8'), sc, { followOn })
+    curScene = sc
     const chapter = { scene: sc.id, title: sc.title, start: (await call('clock')) - clock0, warnings: [] }
     chapters.push(chapter)
     await ev('scene', { id: sc.id, title: sc.title, followOn })
@@ -832,24 +861,41 @@ function encode(dir, shot) {
 
   const { events } = readLog(dir)
   const snd = soundEvents(events, clock0, total)
-  const args = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile]
-  let filter = `[0:v]scale=${W}:${H}:flags=bicubic,setsar=1,fps=${FPS},format=yuv420p[v]`
-  const inputs = [...snd.voices.map((v) => ({ ...v, vol: 1.0 })), ...snd.music.map((m) => ({ ...m, vol: 0.5, music: true }))]
-  inputs.forEach((a) => args.push('-i', a.file))
+  // the sound track, mixed here (an ffmpeg graph of dozens of delayed inputs crawls on a long run):
+  // each take and cue decoded once to mono PCM and added in at its time; the score ducks under a
+  // voice (0.5 -> 0.18) and fades out over 0.8 s when it stops, as the page does
+  let wav = null
+  const inputs = [...snd.voices.map((v) => ({ ...v, gain: 1.0 })), ...snd.music.map((m) => ({ ...m, music: true }))]
   if (inputs.length) {
-    // the score ducks under a voice, as the page does (0.5 -> 0.18)
-    const duck = snd.voices.map((v) => `between(t,${v.at.toFixed(2)},${v.end.toFixed(2)})`).join('+') || '0'
-    const parts = inputs.map((a, i) => {
+    const RATE = total > 3600 ? 16000 : 24000
+    const N = Math.ceil(total * RATE)
+    const mix = new Float32Array(N)
+    const voiced = new Uint8Array(Math.ceil(total * 10) + 1)
+    for (const v of snd.voices) for (let i = Math.floor(v.at * 10); i <= Math.ceil(v.end * 10) && i < voiced.length; i++) voiced[i] = 1
+    for (const a of inputs) {
       const dur = Math.max(0.1, a.end - a.at)
-      const fade = a.music ? `,afade=t=out:st=${Math.max(0, dur - 0.8).toFixed(2)}:d=0.8` : ''
-      const vol = a.music ? `,volume='if(${duck},0.18,0.5)':eval=frame` : ''
-      return `[${i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${dur.toFixed(3)},asetpts=PTS-STARTPTS${fade},adelay=${Math.round(a.at * 1000)}:all=1${vol}[a${i}]`
-    })
-    filter += ';' + parts.join(';') + ';' + inputs.map((a, i) => `[a${i}]`).join('') + `amix=inputs=${inputs.length}:normalize=0:duration=longest,apad,atrim=0:${total.toFixed(3)}[a]`
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-i', a.file, '-t', dur.toFixed(3), '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'], { maxBuffer: 1 << 30 })
+      if (r.status !== 0 || !r.stdout) continue
+      const pcm = new Int16Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length >> 1)
+      const o = Math.round(a.at * RATE), fadeN = Math.round(0.8 * RATE)
+      for (let i = 0; i < pcm.length && o + i < N; i++) {
+        let g = a.gain ?? 1
+        if (a.music) { g = voiced[Math.floor((o + i) / RATE * 10)] ? 0.18 : 0.5; const left = pcm.length - i; if (left < fadeN) g *= left / fadeN }
+        mix[o + i] += (pcm[i] / 32768) * g
+      }
+    }
+    const out = Buffer.alloc(44 + N * 2)
+    out.write('RIFF', 0); out.writeUInt32LE(36 + N * 2, 4); out.write('WAVE', 8); out.write('fmt ', 12); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22)
+    out.writeUInt32LE(RATE, 24); out.writeUInt32LE(RATE * 2, 28); out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write('data', 36); out.writeUInt32LE(N * 2, 40)
+    for (let i = 0; i < N; i++) out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(mix[i] * 32767))), 44 + i * 2)
+    wav = path.join(work, 'sound.wav')
+    fs.writeFileSync(wav, out)
   }
+  const args = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile]
+  if (wav) args.push('-i', wav)
   const mp4 = path.join(dir, 'video.mp4')
-  args.push('-filter_complex', filter, '-map', '[v]')
-  if (inputs.length) args.push('-map', '[a]', '-c:a', 'aac', '-b:a', '128k')
+  args.push('-vf', `scale=${W}:${H}:flags=bicubic,setsar=1,fps=${FPS},format=yuv420p`, '-map', '0:v')
+  if (wav) args.push('-map', '1:a', '-c:a', 'aac', '-b:a', '96k')
   args.push('-t', total.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4)
   let r = spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 1 << 26 })
   let audioNote = inputs.length ? `${snd.voices.length} voice takes, ${snd.music.length} music cues` : 'no sound (nothing recorded played)'
@@ -954,6 +1000,7 @@ const CODE = {
   voice: 'core/src/story/director.rs (line timing), voice/takes',
   police: 'core/src/sim/police.rs, core/src/prejudice.rs',
   death: 'core/src/fight.rs, core/src/sim.rs',
+  hud: 'core/src/app.rs (toasts, place and district names), core/src/jobs.rs (patches)',
 }
 
 function analyse(dir, sceneLabel) {
@@ -1010,8 +1057,23 @@ function analyse(dir, sceneLabel) {
     seen[key] = { count: 1 }
     add({ t: e.vt, severity: sev, category: e.type === 'http' ? 'http' : 'console', title: `${e.type}: ${msg.slice(0, 140)}`, detail: msg.slice(0, 600), key, counter: seen[key] })
   }
+  for (const e of events) if (e.type === 'dismount') add({ t: e.vt, severity: 'low', category: 'objective', title: `stage ${e.data.stage} (${e.data.verb}) did not finish with him there in a vehicle`, detail: `at (${e.data.at}); the run got down and walked it. If it needs him on foot, the objective should say so`, key: `dismount ${e.data.stage}` })
+  for (const e of events) if (e.type === 'remount') add({ t: e.vt, severity: 'med', category: 'travel', title: `not on the ${e.data.vehicle} when ride stage ${e.data.stage} began`, detail: '`story mount` did not take (or he had got down): the run mounted again. Check the frames: is the vehicle where the stage expects it?', key: `remount ${e.data.stage}` })
   // -- travel that had to jump
   for (const x of travels) if (x.end && !['done', 'arrived'].includes(x.end.outcome)) add({ t: x.b, severity: x.end.outcome === 'arrived, the stage did not complete' ? 'med' : 'low', category: 'travel', title: `${x.data.kind} journey ${x.end.outcome} (stage ${x.data.stage}, ${x.data.mode}${x.data.vehicle ? ' ' + x.data.vehicle : ''})`, detail: `from ${x.data.from} to ${x.data.to}, route ${x.data.len} m (${x.data.how}); after ${x.end.secs} s at ${x.end.at}, ${x.end.left} m left; fell back to the jump. ${x.end.outcome === 'arrived, the stage did not complete' ? 'He stood on the target and the stage did not finish.' : 'Look at the frames: a wall, a fence, a parked car, or the driver.'}`, key: `travel ${x.data.stage}` })
+  // -- blocked on the way (the driver jumping, sidestepping or reversing at one spot), even when it got there in the end
+  {
+    const st = events.filter((e) => e.type === 'ap_stuck')
+    for (let i = 0; i < st.length;) {
+      let j = i
+      while (j + 1 < st.length && st[j + 1].vt - st[j].vt < 12 && Math.hypot(st[j + 1].data.x - st[i].data.x, st[j + 1].data.z - st[i].data.z) < 15) j++
+      if (j > i) {
+        const s = stateAt(snaps, st[i].vt)
+        add({ t: Math.max(0, st[i].vt - 3), severity: 'low', category: 'travel', title: `blocked on the way for ${Math.round(st[j].vt - st[i].vt + 3)} s at (${st[i].data.x}, ${st[i].data.z}) ${s.street || s.place || ''} (${st[i].data.mode})`, detail: `${j - i + 1} tries to get round; look at the frames: something on the pavement or the road (a wall, a building on the pavement, a parked car, a bollard), or the driver's route`, key: `blocked ${Math.round(st[i].data.x / 20)},${Math.round(st[i].data.z / 20)}` })
+      }
+      i = j + 1
+    }
+  }
   // -- fps dips (relative to the run's own median, since filming costs frames)
   {
     const fs_ = snaps.map((s) => s.fps).filter((f) => f > 0).sort((a, b) => a - b)
@@ -1097,10 +1159,19 @@ function analyse(dir, sceneLabel) {
     const fails = []
     prev = null
     for (const s of snaps) { if (prev && s.job_last !== prev.job_last && /^failed/.test(s.job_last || '')) fails.push(s); prev = s }
-    const bigs = events.filter((e) => (e.type === 'big' && /LOST|FAIL|WASTED|BUSTED|NICKED/i.test(e.data.join(' '))) || (e.type === 'toast' && /lost|failed/i.test(e.data)))
+    const bigs = events.filter((e) => (e.type === 'big' && /LOST|FAIL|WASTED|BUSTED|NICKED/i.test(e.data.join(' '))) || (e.type === 'toast' && /job.*lost|lost.*job|failed/i.test(e.data) && !/muskra|police/i.test(e.data)))
     if (fails.length >= 2 || bigs.length >= 2) add({ t: (fails[0] || bigs[0]).vt, severity: 'high', category: 'joblost', title: `a job failed ${Math.max(fails.length, bigs.length)} times`, detail: [...fails.map((s) => `${mmss(s.vt)} ${s.job_last}`), ...bigs.map((e) => `${mmss(e.vt)} ${JSON.stringify(e.data)}`)].join('; ').slice(0, 600), key: 'joblost' })
     else if (fails.length === 1) add({ t: fails[0].vt, severity: 'med', category: 'joblost', title: `job failed: ${fails[0].job_last}`, detail: `stage ${fails[0].story_stage_id}`, key: 'jobfail' })
     for (const e of events) if (e.type === 'big' && /WASTED|BUSTED|NICKED|DEAD/i.test(e.data.join(' '))) add({ t: e.vt, severity: 'high', category: 'death', title: `big message: ${e.data.join(' / ')}`, detail: '', key: 'big ' + e.data[0] })
+  }
+  // -- the same toast again and again (a place name flickering at a boundary)
+  {
+    const ts = events.filter((e) => e.type === 'toast'), done = new Set()
+    for (let i = 0; i < ts.length; i++) {
+      if (done.has(ts[i].data)) continue
+      const same = ts.filter((e) => e.data === ts[i].data && e.vt >= ts[i].vt && e.vt - ts[i].vt < 30)
+      if (same.length >= 3) { done.add(ts[i].data); add({ t: ts[i].vt, severity: 'low', category: 'hud', title: `toast "${ts[i].data}" shown ${same.length} times in 30 s`, detail: 'a place or district name toggling at a boundary, or a message repeated: ' + same.map((e) => mmss(e.vt)).join(', '), key: 'toast ' + ts[i].data }) }
+    }
   }
   // -- police about in a story scene
   runs((s) => (s.heat || 0) >= 2, 3, { add: (a, b) => add({ t: a.vt, severity: 'low', category: 'police', title: `police heat ${a.heat} for ${Math.round(b.vt - a.vt)} s`, detail: `${a.cops} cops; stage ${a.story_stage_id}`, key: `heat ${a.story_stage_id}` }) })
@@ -1192,6 +1263,8 @@ function timeline(dir) {
       case 'check': T.push([e.vt, d.ok ? 'check' : 'FAILED', d.check]); break
       case 'console.error': case 'pageerror': case 'http': T.push([e.vt, 'error', typeof d === 'string' ? d.slice(0, 200) : JSON.stringify(d)]); break
       case 'cmd': T.push([e.vt, 'cmd', d]); break
+      case 'remount': T.push([e.vt, 'travel', `story mount ${d.vehicle} again for ${d.stage}`]); break
+      case 'dismount': T.push([e.vt, 'travel', `got down from the vehicle to finish ${d.stage}`]); break
       case 'continuity_jump': T.push([e.vt, 'jump', `${d.want} did not follow on`]); break
       case 'followed_on': T.push([e.vt, 'follow-on', d.scene]); break
     }
