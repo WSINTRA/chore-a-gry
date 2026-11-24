@@ -123,13 +123,17 @@ struct Gen {
 const TREE_CLEAR: f32 = 2.6;
 
 // Third-party models (assets/blendswap/README.md, CREDITS.md), each behind its own switch: off,
-// the builder draws what it drew before. Placed by `Gen::bus_shelter0` and `docks::crane`.
+// the builder draws what it drew before. Placed by `Gen::bus_shelter0`, `docks::crane` and
+// `Gen::prison_wing` (from `graph::areas`).
 /// Russian Bus Stop (singroff, CC0): the open shelter at the stops out of the town centre.
 const BLENDSWAP_BUSSTOP: bool = true;
 /// Bus Shelter (oparaskos, CC-BY 3.0): the glass shelter at the stops in the centre and on the Front.
 const BLENDSWAP_SHELTER: bool = true;
 /// Crane (yazjack, CC0): one gantry crane on the staithe in place of the two portal cranes.
 const BLENDSWAP_DOCKCRANE: bool = true;
+/// Prison (nathanblanchard12, CC-BY 3.0): two cell blocks inside HMP North Sands' wall in place
+/// of the deck-access flats that stood in for them.
+const BLENDSWAP_PRISON: bool = true;
 
 fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {
     Matrix4::new_translation(&v3(x, y, z))
@@ -898,6 +902,21 @@ impl Gen {
         self.cbox(f, 0x14201a, 5.97, -0.95, 6.03, -0.15, 3.9, 4.85);
         self.cbox(f, 0xd9b55a, 5.96, -0.8, 6.04, -0.3, 4.1, 4.65);
         self.coll(f, 0.0, 0.0, w, d, h + 2.8, true);
+    }
+
+    /// A cell block of `BLENDSWAP_PRISON` (47 m by 45 m, its entrance tower 15.8 m high, the wing
+    /// behind it 9.4 m) centred on (`cx`, `cz`), its front, with the tower and the barred cell
+    /// windows, facing as a frame of `rot` does (`F::new`).
+    fn prison_wing(&mut self, cx: f32, cz: f32, rot: u8) {
+        let (w, d) = (47.0, 45.0);
+        let (dx, dz) = F::new(0.0, 0.0, rot).p(w / 2.0, d / 2.0);
+        let f = F::new(cx - dx, cz - dz, rot);
+        let base = self.level(&f, 0.0, 0.0, w, d);
+        self.lifted(base, |g| {
+            // the model's front is its +z: a half turn puts it to the frame's -z
+            g.model0(PropModel::BsPrison, cx, cz, f.yaw() + PI);
+            g.coll(&f, 0.0, 0.0, w, d, 9.4, true);
+        });
     }
 
     fn shed(&mut self, f: &F, bays: usize, d: f32) {

@@ -26,6 +26,7 @@ is said in its recipe there. The CC-BY credits are also shipped with the game, i
 | `bs_busstop` | Russian Bus Stop | singroff | https://blendswap.com/blend/25638 | CC0 | `BLENDSWAP_BUSSTOP` |
 | `bs_shelter` | Bus Shelter | oparaskos, as the page names the author; the licence file in the download names "Jok3r098" (old page http://www.blendswap.com/blends/view/71826), so both are credited | https://blendswap.com/blend/11310 | CC-BY 3.0 | `BLENDSWAP_SHELTER` |
 | `bs_dockcrane` | Crane | yazjack | https://blendswap.com/blend/9893 | CC0 | `BLENDSWAP_DOCKCRANE` |
+| `bs_prison` | Prison | nathanblanchard12 (old page http://www.blendswap.com/blends/view/50374, as its licence file names it) | https://blendswap.com/blend/6093 | CC-BY 3.0 | `BLENDSWAP_PRISON` |
 
 Left out on purpose:
 
@@ -41,6 +42,10 @@ Left out on purpose:
 - **Warehouse Array** (Inlite, https://blendswap.com/blend/2742, CC-BY 3.0): rejected in
   trial: no better than the game's own sheds. Its baked files and switch were taken out of the
   game; its recipe `bs_factory` stays in `assets/blendswap.py`, so it can be tried again.
+- **Prison**: the file has no textures and packs no pictures. Its fences (300,000 triangles),
+  garden plants, street, ground, front steps, air conditioner and the "PRISON" lettering over its
+  door are not imported. Ours is painted in `blendswap.py` (render, brick, felt, steel), not the
+  author's grey.
 
 ## Licences of the shortlisted models
 

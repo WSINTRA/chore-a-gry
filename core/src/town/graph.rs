@@ -1462,6 +1462,16 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                     g.prop(PropKind::Bench, p[0], p[1], (h % 6) as f32, 0x4a3a2a);
                 }
             }),
+            // the two cell blocks of `BLENDSWAP_PRISON`, north and south of the gate lodge (in the
+            // west wall), their fronts to the coast road
+            "prison" if super::BLENDSWAP_PRISON => {
+                let (cx, cz) = ((a.bb.0 + a.bb.2) * 0.5 + 2.0, (a.bb.1 + a.bb.3) * 0.5);
+                for (x, z) in [(cx, cz - 38.0), (cx + 4.0, cz + 30.0)] {
+                    if inside(x0, z0, [x, z]) {
+                        g.prison_wing(x, z, 2);
+                    }
+                }
+            }
             "prison" => scatter(x0, z0, 40.0, salt, |p, h| {
                 if lay.area_at(p) == Some(ai) && crate::roads::poly_dist(&a.poly, p) > 22.0 {
                     // cell blocks

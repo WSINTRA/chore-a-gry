@@ -1,4 +1,4 @@
-# The third-party models behind the BLENDSWAP_* switches (core/src/town.rs, assets/blendswap/README.md): the open bus stop on Staithe Bank and at Carr Lane, the glass shelter on the High Street, and the gantry crane on the staithe, at morning, dusk and night. Run it with the switches on and off to compare.
+# The third-party models behind the BLENDSWAP_* switches (core/src/town.rs, assets/blendswap/README.md): the open bus stop on Staithe Bank and at Carr Lane, the glass shelter on the High Street, the gantry crane on the staithe and the cell blocks of HMP North Sands (bs_prison) over its wall, at morning, dusk and night. Run it with the switches on and off to compare.
 time 8
 # the open shelter (bs_busstop) on Staithe Bank
 tp -190 -566 0
@@ -41,6 +41,28 @@ aerial 70 55 150
 wait 1
 shot crane-aerial-morning
 aerial off
+# the cell blocks (bs_prison) over HMP North Sands' wall: from the Coast Road, at the gate, from the air
+tp 109 -2200 0
+wait 1.5
+photo 111 1.7 -2215 172 6 -2140
+wait 1
+shot prison-road-morning
+photo 98 1.7 -2098 150 7 -2140
+wait 0.5
+shot prison-gate-morning
+photo off
+place north sands
+wait 2.5
+orbit 180 30 9 4
+wait 1
+shot prison-gate-orbit-morning
+orbit off
+tp 150 -2130 0
+wait 1.5
+aerial 110 90 60
+wait 1.5
+shot prison-aerial-morning
+aerial off
 time 19.5
 tp -190 -566 0
 wait 1
@@ -60,6 +82,28 @@ stealth cam 15 5 70 0 4 15
 wait 1
 shot crane-from-the-water-dusk
 photo off
+# the cell blocks (bs_prison) over HMP North Sands' wall: from the Coast Road, at the gate, from the air
+tp 109 -2200 0
+wait 1.5
+photo 111 1.7 -2215 172 6 -2140
+wait 1
+shot prison-road-dusk
+photo 98 1.7 -2098 150 7 -2140
+wait 0.5
+shot prison-gate-dusk
+photo off
+place north sands
+wait 2.5
+orbit 180 30 9 4
+wait 1
+shot prison-gate-orbit-dusk
+orbit off
+tp 150 -2130 0
+wait 1.5
+aerial 110 90 60
+wait 1.5
+shot prison-aerial-dusk
+aerial off
 time 22
 tp -190 -566 0
 wait 1
@@ -78,5 +122,15 @@ wait 1
 stealth cam -44 2 30 20 4 30
 wait 1
 shot crane-quay-west-night
+photo off
+# the cell blocks (bs_prison) over HMP North Sands' wall: from the Coast Road, at the gate, from the air
+tp 109 -2200 0
+wait 1.5
+photo 111 1.7 -2215 172 6 -2140
+wait 1
+shot prison-road-night
+photo 98 1.7 -2098 150 7 -2140
+wait 0.5
+shot prison-gate-night
 photo off
 expect fps > 20

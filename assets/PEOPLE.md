@@ -212,6 +212,7 @@ conventions as the props:
 | `bs_busstop` | 3000 (body 2351, glass 649) | 512, RGBA | 3.12, 2.46, 1.32 | open bus shelter: brown steel frame, curved translucent roof, slatted bench, blank timetable frame, litter bin (the file's Russian sign, advert stand and Moscow posters left out) |
 | `bs_shelter` | 2500 (body 2392, glass 108) | 512, RGBA | 3.40, 2.70, 1.80 | glass bus shelter: blue painted posts, glass back and side panels on clips, curved roof |
 | `bs_dockcrane` | 26234 | 1024 | 9.72, 25.94, 35.84 | slewing crane on a lattice gantry over three trestles; the gantry runs along z |
+| `bs_prison` | 14470 | 1024 | 47.0, 15.78, 44.89 | cell block: a two-storey wing with two bands of barred windows behind a three-storey entrance block and brick tower at its front (+z); grey render, felt roofs |
 
 Tinting: only `prop_wheelie` is made for it. Its part `body_paint` (tub, lid, ribs, axle housing) is
 a neutral 50% grey with grime and scuffs baked in: multiply it by the council's bin colour. Its part

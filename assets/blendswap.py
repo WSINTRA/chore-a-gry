@@ -40,6 +40,14 @@ GREY = (0.22, 0.22, 0.23)
 # scattered UVs can stop it altogether); `plain` maps material-name substrings to the flat colour
 # they bake as, their pictures left out; `base` is the colour of faces with no material; `clip` a
 # box in the file's coordinates outside which faces are cut; `zscale` squashes the height alone.
+# For a file with no textures: `paint` maps object-name substrings to (rgb, roughness, grime) that
+# the object's faces bake as (all of its materials but the `plain` and `glass` ones), with
+# `grime` the strength of a weathering noise (stains, rain streaks) over the colour; `roof`
+# (rgb, roughness, grime) is given to every level face more than 2.5 m up (flat roofs, copings);
+# `outward` turns faces that wind the wrong way to face out (`reduce`). `proud` maps object-name
+# substrings to metres that object is fattened by (moved out along its normals), for a file whose
+# parts share faces with each other: the two would flicker in the game (z-fighting, worst on WebGL),
+# so the one that should show is set that far in front.
 # Licences and authors are in assets/blendswap/CREDITS.md: add a model there before it ships.
 RECIPES = {
     # the file's ground and backdrop, the chain-link hangers (24k triangles), the Russian stop sign
@@ -64,7 +72,25 @@ RECIPES = {
     # a slewing crane on a gantry over three trestles; the gantry beam is an array that runs out
     # for kilometres (cut back to the crane by `clip`), the ground plane is left out
     "bs_dockcrane": dict(blend=9893, height=26.0, tris=20000, tex=512, drop=["ground"], clip=[[-2.0, -5.0, -1.0], [1.0, 2.0, 6.0]], base=(0.55, 0.42, 0.18)),
-    "bs_prison": dict(blend=6093, length=90.0, tris=30000, tex=1024),
+    # a modern two-storey cell block (36 m, two bands of barred windows) with an entrance block and
+    # tower at its front, untextured: the inner wings of HMP North Sands, over its wall. Its fences
+    # (300k triangles), garden plants, street and ground, front steps and the "PRISON" lettering
+    # are left out; built in metres, made 1.3 times bigger (the cell block 9.4 m to its roof, the tower 15.8 m: a wing
+    # that shows over a 5.5 m wall). Painted: grey cement render, a red-brown brick tower, concrete
+    # trim, black steel bars and glazing, dark felt roofs
+    "bs_prison": dict(blend=6093, length=47.0, tris=16000, tex=1024, planar=2.0, delimit="material",
+                      drop=["fence", "metal_bars", "plant", "plane_grass", "plane_ground", "plane_street", "house_ground", "text", "stair", "structure_weight", "air_con", "air con"],
+                      plain={"window_glas": (0.025, 0.03, 0.035), "jail_bars": (0.03, 0.032, 0.035)},
+                      paint={"prison_building_main": ((0.3, 0.13, 0.075), 0.85, 0.25), "prison_edges": ((0.2, 0.2, 0.19), 0.8, 0.6),
+                             "outer_pillars": ((0.24, 0.235, 0.22), 0.8, 0.6), "brick_rectangles": ((0.22, 0.1, 0.06), 0.85, 0.25),
+                             "window_rail": ((0.04, 0.045, 0.05), 0.5, 0.0), "window": ((0.05, 0.055, 0.06), 0.5, 0.0),
+                             "door": ((0.08, 0.1, 0.12), 0.6, 0.2), "jail_structure_bars": ((0.03, 0.032, 0.035), 0.45, 0.0),
+                             "": ((0.36, 0.355, 0.33), 0.85, 0.4)},
+                      roof=((0.05, 0.05, 0.052), 0.9, 0.4), outward=True,
+                      # the tower and the trim stand on the block's own wall faces, the roof sheet
+                      # on the wing's top: set in front of them
+                      proud={"prison_building_main": 0.03, "outer_pillars": 0.05, "brick_rectangles": 0.06, "prison_edges": 0.04,
+                             "window_rail": 0.03, "window": 0.015, "door": 0.02, "jail_structure_bars": 0.03, "plane": 0.025, "window_mirror": 0.0}),
 }
 for nm, r in RECIPES.items():
     r.setdefault("yaw", 0.0)
@@ -157,6 +183,53 @@ def principled(m):
     return missing
 
 
+def paint_mat(key, rgb, rough=0.85, grime=0.5):
+    """A plain material of colour `rgb`, weathered by `grime`: blotches and rain streaks that
+    darken it by up to that fraction, in world space (so that one bakes the same on every face)."""
+    name = "paint_" + key
+    m = bpy.data.materials.get(name)
+    if m is not None:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = rough
+    col = tuple(rgb) + (1.0,)
+    if grime <= 0:
+        bsdf.inputs["Base Color"].default_value = col
+        return m
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    # streaks: noise stretched up and down; blotches: plain noise
+    st = nt.nodes.new("ShaderNodeMapping")
+    st.inputs["Scale"].default_value = (1.2, 1.2, 0.25)
+    nt.links.new(geo.outputs["Position"], st.inputs["Vector"])
+    n1 = nt.nodes.new("ShaderNodeTexNoise")
+    n1.inputs["Scale"].default_value = 1.0
+    n1.inputs["Detail"].default_value = 4.0
+    nt.links.new(st.outputs[0], n1.inputs["Vector"])
+    n2 = nt.nodes.new("ShaderNodeTexNoise")
+    n2.inputs["Scale"].default_value = 0.35
+    n2.inputs["Detail"].default_value = 6.0
+    nt.links.new(geo.outputs["Position"], n2.inputs["Vector"])
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    nt.links.new(n1.outputs["Fac"], mul.inputs[0])
+    nt.links.new(n2.outputs["Fac"], mul.inputs[1])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.12
+    ramp.color_ramp.elements[0].color = col
+    ramp.color_ramp.elements[1].position = 0.45
+    ramp.color_ramp.elements[1].color = tuple(c * (1.0 - grime) for c in rgb) + (1.0,)
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 0.55
+    nt.links.new(mul.outputs[0], inv.inputs[1])
+    nt.links.new(inv.outputs[0], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
 def gather(path, recipe):
     """Appends the file's objects and makes one mesh object of everything that renders, in world
     space, with one UV layer "src" (the model's own, for its textures)."""
@@ -209,6 +282,12 @@ def gather(path, recipe):
         me.transform(inst.matrix_world)
         if inst.matrix_world.determinant() < 0:
             me.flip_normals()
+        proud = recipe.get("proud") or {}
+        hit = next((s for s in sorted(proud, key=len, reverse=True) if s in nm), None)
+        if hit is not None and proud[hit]:
+            # (in the file's own units: `fit` scales it with the rest)
+            for v in me.vertices:
+                v.co += v.normal * float(proud[hit])
         # one UV layer, "src": the one its textures render with
         if me.uv_layers:
             keep_uv = next((l.name for l in me.uv_layers if l.active_render), me.uv_layers[0].name)
@@ -219,6 +298,16 @@ def gather(path, recipe):
             me.uv_layers.new(name="src")
         if not me.materials:
             me.materials.append(None)
+        # `paint`: the first matching substring (longest first, so "" is the catch-all) recolours
+        # every material but the `plain` and `glass` ones
+        paint = recipe.get("paint") or {}
+        hit = next((s for s in sorted(paint, key=len, reverse=True) if s in nm), None)
+        if hit is not None:
+            keepm = [s.lower() for s in list(recipe.get("plain") or {}) + list(recipe.get("glass") or [])]
+            pm = paint_mat(hit or "rest", *paint[hit])
+            for i, m in enumerate(me.materials):
+                if m is None or not any(s in m.name.lower() for s in keepm):
+                    me.materials[i] = pm
         pieces.append(me)
         stats["objects"] += 1
         co = np.zeros(len(me.vertices) * 3)
@@ -280,12 +369,16 @@ def fit(ob, recipe):
     return {"source_size": [round(float(v), 3) for v in size], "scale": round(s, 5), "size": [round(float(v) * s, 3) for v in size[:2]] + [round(float(size[2]) * s * zs, 3)]}
 
 
-def reduce(ob, budget, planar=1.0, delimit=("MATERIAL", "SEAM", "UV", "SHARP")):
-    """Welds, drops loose bits, then flattens planar detail and collapses to the budget."""
+def reduce(ob, budget, planar=1.0, delimit=("MATERIAL", "SEAM", "UV", "SHARP"), outward=False):
+    """Welds, drops loose bits, then flattens planar detail and collapses to the budget.
+    `outward`: turns every face to look out of its own piece (for a file whose faces wind both
+    ways, which would bake and light some of them from behind)."""
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.0005)
+    if outward:
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=0.0001)
     bm.to_mesh(me)
@@ -396,6 +489,18 @@ def build(name):
         bm.free()
         stats["clipped_faces"] = len(out)
     stats.update(fit(ob, recipe))
+    if recipe.get("roof"):
+        # `roof`: every level face (up or down: some files draw roofs upside down) more than 2.5 m up
+        rm = paint_mat("roof", *recipe["roof"])
+        if rm.name not in me.materials:
+            me.materials.append(rm)
+        ri = list(me.materials).index(rm)
+        n = 0
+        for p in me.polygons:
+            if abs(p.normal.z) > 0.8 and p.center.z > 2.5:
+                p.material_index = ri
+                n += 1
+        stats["roof_faces"] = n
     stats["materials"] = {}
     missing = {}
     for m in me.materials:
@@ -433,7 +538,7 @@ def build(name):
                 me.materials[i] = grey
     glass = set(m.name for m in me.materials if m is not None and any(s in m.name.lower() for s in recipe.get("glass") or []))
     delimit = str(ARGS.get("delimit", recipe.get("delimit", "material,seam,uv,sharp"))).upper().split(",")
-    stats.update(reduce(ob, int(ARGS.get("tris", recipe["tris"])), float(ARGS.get("planar", recipe.get("planar", 1.0))), delimit))
+    stats.update(reduce(ob, int(ARGS.get("tris", recipe["tris"])), float(ARGS.get("planar", recipe.get("planar", 1.0))), delimit, bool(recipe.get("outward"))))
     # stood on its middle again: the clean-up may have taken away bits that the fit measured
     co = np.zeros(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)

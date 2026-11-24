@@ -467,7 +467,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(53;
+shipped!(54;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -477,7 +477,7 @@ shipped!(53;
     "prop_phonebox", "prop_postbox", "prop_wheelie", "prop_trolley", "prop_cone", "prop_bench", "prop_skip", "prop_beacon",
     // third-party models (assets/blendswap.py, assets/blendswap/CREDITS.md), each behind its
     // `BLENDSWAP_*` switch in town.rs
-    "bs_busstop", "bs_shelter", "bs_dockcrane",
+    "bs_busstop", "bs_shelter", "bs_dockcrane", "bs_prison",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
@@ -524,13 +524,15 @@ pub enum PropModel {
     BsShelter,
     /// Crane, yazjack, CC0: the gantry crane on the staithe.
     BsDockCrane,
+    /// Prison, nathanblanchard12, CC-BY 3.0: a cell block, the inner wings of HMP North Sands.
+    BsPrison,
 }
 
 /// How many of the props are the game's own (their texture ids run from `tex::T_PROPS`).
 pub(crate) const PROP_COUNT: usize = PropModel::BsBusStop as usize;
 /// The third-party models after them (their texture ids run from `tex::T_BLENDSWAP`, after every
 /// other slot, so that adding one renumbers nothing).
-pub(crate) const BLENDSWAP_COUNT: usize = PropModel::BsDockCrane as usize + 1 - PROP_COUNT;
+pub(crate) const BLENDSWAP_COUNT: usize = PropModel::BsPrison as usize + 1 - PROP_COUNT;
 
 /// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
 pub fn provide_model(name: &str, bytes: &[u8]) {
@@ -1299,9 +1301,9 @@ mod tests {
             }
         }
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
-        assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsDockCrane as usize], "bs_dockcrane");
+        assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsPrison as usize], "bs_prison");
         assert_eq!(M_PROPS + PROP_COUNT + BLENDSWAP_COUNT, MODEL_FILES.len());
-        assert_eq!(shipped_png(prop_tex(PropModel::BsDockCrane)), Some("bs_dockcrane.png"));
+        assert_eq!(shipped_png(prop_tex(PropModel::BsPrison)), Some("bs_prison.png"));
         assert_eq!(shipped_png(prop_tex(PropModel::Beacon)), Some("prop_beacon.png"));
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Wheelie as usize], "prop_wheelie");
         assert!(prop_models(PropModel::Wheelie).iter().any(|p| p.name == "body_paint"));
