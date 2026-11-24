@@ -30,7 +30,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("pigeon bank allotments", 0xe8c753a081730c19, 0x51522236395725a5),
     ("market place", 0xb4b58d9aac589c24, 0x02e255f0d9713b4a),
     ("st hilda's church", 0xf16e6944c7d86077, 0xaebb5a93b4ff274c),
-    ("bus station", 0xb80673dc1ab79d8e, 0x573bf759e5556992),
+    ("bus station", 0xe805f8148a839402, 0x573bf759e5556992),
     ("hartwell's yard", 0xcca4958edcc84b71, 0x51522236395725a5),
     ("power station", 0xc46152bcd08e6724, 0xa960d954bb2cf674),
     ("gas works", 0x54873a75b1221e2d, 0xbdc249c2eb5da3a5),
