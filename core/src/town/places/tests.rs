@@ -4,7 +4,8 @@ use crate::town::graph::tests::{check, tile_hashes};
 
 /// The landmarks: the market, the church, the bus and railway stations, the scrapyard, the
 /// works, the football ground, the viaduct, the pier, the quay and the warehouse, the fair
-/// field, the cemetery, the allotments, a parade of shops.
+/// field, the cemetery, the allotments, a parade of shops, and HMP North Sands' two cell blocks
+/// either side of its gate.
 const TILES: &[(&str, f32, f32)] = &[
     ("whinney garth shops", -125.0, 41.0),
     ("pigeon bank allotments", -110.0, 343.0),
@@ -22,6 +23,8 @@ const TILES: &[(&str, f32, f32)] = &[
     ("mallone's warehouse", 196.0, -1014.0),
     ("fair field", -290.0, 432.0),
     ("cemetery", -424.0, 370.0),
+    ("hmp north sands north wing", 174.0, -2168.0),
+    ("hmp north sands south wing", 178.0, -2100.0),
 ];
 
 /// What each tile hashed to when this was written (see `graph::tests::check` to update it).
@@ -30,7 +33,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("pigeon bank allotments", 0xc39607f3ee9082ed, 0x51522236395725a5),
     ("market place", 0xea684162c0b2a422, 0x55e797b26807b89a),
     ("st hilda's church", 0x7a3e0bb1963cae02, 0x3095a52080dc4d15),
-    ("bus station", 0x660a51f464c0bf94, 0x0eb119ac4e798ce7),
+    ("bus station", 0x4506e22736864c36, 0x0eb119ac4e798ce7),
     ("hartwell's yard", 0x01ccce86545dfdd6, 0xc54cc7e0c9bbbc70),
     ("power station", 0x032461d5e1caf34d, 0xe2fa5966c782c584),
     ("gas works", 0x176e7d094fcaad44, 0xbdc249c2eb5da3a5),
@@ -39,9 +42,11 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("station", 0x1458d1e02019df0a, 0x205c757a2e5c2e5d),
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),
     ("coble landing", 0x3dce54029701f607, 0x334e0eb79fe5ab34),
-    ("mallone's warehouse", 0xadd138db8d3ac801, 0x3feba9b90be94513),
+    ("mallone's warehouse", 0x70cd779744a50286, 0x3feba9b90be94513),
     ("fair field", 0xb55c282d802c5fed, 0x51522236395725a5),
     ("cemetery", 0x6657c7646cab6254, 0x51522236395725a5),
+    ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
+    ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.

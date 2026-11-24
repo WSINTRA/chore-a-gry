@@ -15,11 +15,37 @@ own switch in `core/src/town.rs` and can be removed if the game is ever sold. ND
 
 ## In the game
 
-None yet. Blendswap downloads need a signed-in account, so the models are waiting to be
-downloaded (see `README.md`).
+Downloaded by the author on 2026-11-24; each licence checked against the licence file inside
+its download (the Russian Bus Stop came as a bare `.blend`, so its page is the record). The
+models are decimated, re-scaled and re-baked by `assets/blendswap.py`; what was left out of each
+is said in its recipe there. The CC-BY credits are also shipped with the game, in
+`game/assets/CREDITS.txt` (served beside the game files as `assets/CREDITS.txt`).
 
 | model file | title | author | page | licence | switch |
 |---|---|---|---|---|---|
+| `bs_busstop` | Russian Bus Stop | singroff | https://blendswap.com/blend/25638 | CC0 | `BLENDSWAP_BUSSTOP` |
+| `bs_shelter` | Bus Shelter | oparaskos, as the page names the author; the licence file in the download names "Jok3r098" (old page http://www.blendswap.com/blends/view/71826), so both are credited | https://blendswap.com/blend/11310 | CC-BY 3.0 | `BLENDSWAP_SHELTER` |
+| `bs_dockcrane` | Crane | yazjack | https://blendswap.com/blend/9893 | CC0 | `BLENDSWAP_DOCKCRANE` |
+| `bs_prison` | Prison | nathanblanchard12 (old page http://www.blendswap.com/blends/view/50374, as its licence file names it) | https://blendswap.com/blend/6093 | CC-BY 3.0 | `BLENDSWAP_PRISON` |
+
+Left out on purpose:
+
+- **Russian Bus Stop**: the pictures packed in the file are a Russian pharmacy chain's
+  advert, Moscow's night-bus map and a Moscow timetable. They are other people's work, which
+  the author's CC0 cannot give away, and they are wrong for Skelby. The advert stand and the
+  Russian stop sign are not imported, and the timetable frame bakes as a blank card.
+- **Bus Shelter**: the download carries two Flickr photos, `GraffitiStencil.png` (markrutley)
+  and `paint_flake_1.png` (littlethingscreatecharacter), which its page says are CC-BY. The
+  graffiti is a photo of somebody else's street art, so its provenance is not clear. Neither
+  picture is wired into the file's materials, so neither is baked into, or shipped with, our
+  model. The shelter's own seat (hidden in the file) is not imported either.
+- **Warehouse Array** (Inlite, https://blendswap.com/blend/2742, CC-BY 3.0): rejected in
+  trial: no better than the game's own sheds. Its baked files and switch were taken out of the
+  game; its recipe `bs_factory` stays in `assets/blendswap.py`, so it can be tried again.
+- **Prison**: the file has no textures and packs no pictures. Its fences (300,000 triangles),
+  garden plants, street, ground, front steps, air conditioner and the "PRISON" lettering over its
+  door are not imported. Ours is painted in `blendswap.py` (render, brick, felt, steel), not the
+  author's grey.
 
 ## Licences of the shortlisted models
 

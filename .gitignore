@@ -21,5 +21,5 @@ __pycache__/
 /voice/raw
 /voice/fx
 
-# third-party models: scratch folders (incoming/_*) are never committed; see assets/blendswap/README.md
-/assets/blendswap/incoming/_*
+# third-party models: the downloads (incoming/) are never committed, only the baked game files; see assets/blendswap/README.md
+/assets/blendswap/incoming/

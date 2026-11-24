@@ -1224,7 +1224,10 @@ pub const T_RENDER: usize = T_QUAY_GRANITE + 1;
 pub const T_CORRUG_RUST: usize = T_RENDER + 1;
 pub const T_BLOCK: usize = T_CORRUG_RUST + 1;
 pub const T_PANEL: usize = T_BLOCK + 1;
-pub const T_COUNT: usize = T_PANEL + 1;
+/// Baked atlases of the third-party models (`meshgen::PropModel::BsBusStop` .., assets/blendswap.py),
+/// after every other slot so that adding one renumbers nothing.
+pub const T_BLENDSWAP: usize = T_PANEL + 1;
+pub const T_COUNT: usize = T_BLENDSWAP + crate::meshgen::BLENDSWAP_COUNT;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1859,7 +1862,7 @@ mod tests {
     /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`).
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_COUNT).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic

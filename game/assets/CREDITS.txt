@@ -1,0 +1,24 @@
+Chore-A-Gry: third-party models
+
+These models were made by other people and shared on Blend Swap. We decimated, re-scaled and
+re-baked them for the game. Our changed versions keep the original licences.
+
+Bus Shelter (bs_shelter)
+  by oparaskos (Jok3r098)
+  https://blendswap.com/blend/11310
+  Creative Commons Attribution 3.0 (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
+
+Prison (bs_prison)
+  by nathanblanchard12
+  https://blendswap.com/blend/6093
+  Creative Commons Attribution 3.0 (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
+
+Russian Bus Stop (bs_busstop)
+  by singroff
+  https://blendswap.com/blend/25638
+  CC0 (public domain): credited with thanks, no credit required
+
+Crane (bs_dockcrane)
+  by yazjack
+  https://blendswap.com/blend/9893
+  CC0 (public domain): credited with thanks, no credit required

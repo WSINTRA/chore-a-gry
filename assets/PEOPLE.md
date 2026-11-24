@@ -217,6 +217,16 @@ as above: the lantern's reach, the signal's lenses, the sign faces, the cabinet 
 | `prop_signal` | 514 | 256 | 0.62, 3.67, 0.48 | 3-aspect signal head on a grey pole: hooded aspects (lenses at 3.25, 2.95, 2.65 m, dark: the game lights them), black backboard with a white border, push-button unit with WAIT on the pavement side (-x) |
 | `prop_armco` | 160 | 256 | 4.05, 0.79, 0.36 | 4 m of double-sided corrugated steel beam on two posts, galvanised and road-dirtied (central reservation) |
 | `prop_signs` | roundabout 105, school 153, limit30 213, mini 209, primary 603 | 512 | 0.75, 2.30, 0.09 ... 2.60, 2.85, 0.11 | road signs on grey posts with aluminium backs: roundabout ahead (red triangle), school with its plate, 30 limit roundel, blue mini-roundabout roundel, a green primary-route map-type direction sign ("Skelby / Town Centre", "Howe Bank", "Langrigg", a yellow "(A1099)"); lettering in Blender's built-in font, an approximation of the road-sign alphabet in mixed case |
+Third-party models, made game-ready by `assets/blendswap.py` (each behind its `BLENDSWAP_*`
+switch in `core/src/town.rs`; authors and licences in `assets/blendswap/CREDITS.md`). Same
+conventions as the props:
+
+| model | tris | atlas | size x, y, z (m) | what |
+|---|---|---|---|---|
+| `bs_busstop` | 3000 (body 2351, glass 649) | 512, RGBA | 3.12, 2.46, 1.32 | open bus shelter: brown steel frame, curved translucent roof, slatted bench, blank timetable frame, litter bin (the file's Russian sign, advert stand and Moscow posters left out) |
+| `bs_shelter` | 2500 (body 2392, glass 108) | 512, RGBA | 3.40, 2.70, 1.80 | glass bus shelter: blue painted posts, glass back and side panels on clips, curved roof |
+| `bs_dockcrane` | 26234 | 1024 | 9.72, 25.94, 35.84 | slewing crane on a lattice gantry over three trestles; the gantry runs along z |
+| `bs_prison` | 14470 | 1024 | 47.0, 15.78, 44.89 | cell block: a two-storey wing with two bands of barred windows behind a three-storey entrance block and brick tower at its front (+z); grey render, felt roofs |
 
 Tinting: only `prop_wheelie` is made for it. Its part `body_paint` (tub, lid, ribs, axle housing) is
 a neutral 50% grey with grime and scuffs baked in: multiply it by the council's bin colour. Its part
