@@ -513,6 +513,10 @@ on frame rate.
   by an entity that has gone can never be taken for another.
   - [x] **10.4a** `own` (which of the player's vehicles a car is) to `Jobs::own`
     (`own_of`, `set_own`).
+  - [x] **10.4b** `gang` (one of Mallone's motors, or called off) to `Gang::motors` (`motor`,
+    `set_motor`). One loop that set it while picking cars by it now checks inside the loop, the
+    same cars in the same order. Touches `app.rs` (the map's blip for his motors): quick set
+    below.
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
@@ -700,3 +704,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.3a jobs/catalog.rs, jobs/run.rs (jobs.rs 1380 lines; 8 files over 1000 code lines, 31%); 10.2 full set | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.3b story/director/{stage,cut,camera}.rs; 10.3 done (7 files over 1000 code lines, 26%) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4a Car::own to Jobs::own | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4b Car::gang to Gang::motors | 5.6 | 21/35 | 771 | 67% | 0 |

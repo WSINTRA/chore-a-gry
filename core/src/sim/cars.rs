@@ -193,8 +193,6 @@ pub struct Car {
     pub pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
     pub stride: f32,
-    /// GANG HOOK: one of Mallone's motors (1 after the player, 2 called off: ordinary traffic).
-    pub gang: u8,
 }
 
 impl Car {
@@ -441,7 +439,7 @@ impl Sim {
         ai.ignore -= dt;
 
         // GANG HOOK: one of Mallone's motors chases whatever the police heat
-        let gang = self.cars[i].gang == 1;
+        let gang = self.gang.motor(self.cars[i].id) == 1;
         let mut gang_out = false;
         let chase = ai.chase && (self.heat.level > 0 || gang) && !self.player.dead;
         if chase {

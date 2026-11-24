@@ -191,15 +191,27 @@ pub struct Gang {
     pub dirty: bool,
     /// Seconds his motors have all been well off without getting nearer (lost in the streets).
     lost_t: f32,
+    /// Mallone's motors, by car id (`motor`): asked by car, never walked.
+    motors: std::collections::BTreeMap<u32, u8>,
 }
 
 impl Default for Gang {
     fn default() -> Self {
-        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0 }
+        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0, motors: Default::default() }
     }
 }
 
 impl Gang {
+    /// Whether car `id` is one of Mallone's motors: 1 after the player, 2 called off (ordinary
+    /// traffic again), 0 not his.
+    pub(crate) fn motor(&self, id: u32) -> u8 {
+        self.motors.get(&id).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn set_motor(&mut self, id: u32, m: u8) {
+        self.motors.insert(id, m);
+    }
+
     pub fn level(&self) -> u8 {
         self.threat.floor().clamp(0.0, 5.0) as u8
     }
@@ -211,7 +223,7 @@ impl Sim {
     }
 
     fn gang_cars(&self) -> Vec<usize> {
-        (0..self.cars.len()).filter(|i| self.cars[*i].gang == 1 && !self.cars[*i].wreck).collect()
+        (0..self.cars.len()).filter(|i| self.gang.motor(self.cars[*i].id) == 1 && !self.cars[*i].wreck).collect()
     }
 
     /// Raises the threat to at least a level (a lookout's call, a story effect, the harness).
@@ -249,9 +261,12 @@ impl Sim {
 
     fn gang_back_off(&mut self, why: &str) {
         self.gang.backing = true;
-        for c in self.cars.iter_mut().filter(|c| c.gang == 1) {
+        for c in self.cars.iter_mut() {
+            if self.gang.motor(c.id) != 1 {
+                continue;
+            }
             // back to being a motor on the road: it drives off and is tidied away
-            c.gang = 2;
+            self.gang.set_motor(c.id, 2);
             if let Some(ai) = c.ai.as_mut() {
                 ai.chase = false;
                 ai.direct = false;
@@ -357,7 +372,8 @@ impl Sim {
                 self.gang.lost_t = 0.0;
                 if let Some((i, _)) = far {
                     self.cars[i].dead = true;
-                    self.cars[i].gang = 2;
+                    let id = self.cars[i].id;
+                    self.gang.set_motor(id, 2);
                 }
             }
         } else {
@@ -537,10 +553,10 @@ impl Sim {
         c.hb = false;
         c.pristine = false;
         c.officers = 2;
-        c.gang = 1;
         c.vx = hd.sin() * 12.0;
         c.vz = hd.cos() * 12.0;
         c.ai = Some(ai);
+        self.gang.set_motor(id, 1);
     }
 
     /// GANG HOOK (`car_ai`, close to the player and in sight of him): one of Mallone's motors
@@ -549,7 +565,7 @@ impl Sim {
     /// player on foot they pull up short of him and the lads get out. Returns (throttle, steer,
     /// handbrake, the lads get out).
     pub(crate) fn gang_drive(&mut self, i: usize) -> (f32, f32, bool, bool) {
-        let slot = self.cars[..i].iter().filter(|c| c.gang == 1 && !c.wreck).count();
+        let slot = self.cars[..i].iter().filter(|c| self.gang.motor(c.id) == 1 && !c.wreck).count();
         let (cx, cz, ch, vf, cvx, cvz) = {
             let c = &self.cars[i];
             (c.x, c.z, c.h, c.fwd(), c.vx, c.vz)
@@ -1000,7 +1016,7 @@ mod tests {
             let hp0 = s.cars.iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
             s.step(&inp, 1.0 / 30.0);
             // (nothing else on the road)
-            s.cars.retain(|c| c.id == id || c.gang > 0);
+            s.cars.retain(|c| c.id == id || s.gang.motor(c.id) > 0);
             s.humans.retain(|h| h.fight.is_some());
             let cars = s.gang_cars();
             let (hp1, me) = s.cars.iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
