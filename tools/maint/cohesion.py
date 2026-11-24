@@ -154,6 +154,12 @@ def file_clusters(rel):
     return len(outer), comps
 
 
+# Sim's own files: sim.rs and the parts of it split out in AGILE.md 10.1 (pure moves). Writes from
+# these are the Sim's own, as they were when the code was all in sim.rs; sim/moves.rs and
+# sim/graph.rs (always files of their own) stay outside, as before.
+SIM_OWN = {'core/src/sim.rs'} | {f'core/src/sim/{m}.rs' for m in ('cars', 'people', 'police', 'hazards', 'camera')}
+
+
 def sim_field_matrix():
     """Which files touch which Sim fields (receivers: self in `impl Sim`, s./sim./game.sim./app.sim.)."""
     s = stripped('core/src/sim.rs')
@@ -214,21 +220,23 @@ def main():
                      ' / '.join(', '.join(sorted(c)[:3]) for c in c3[1:4])))
     md.append(md_table(rows, ['file', 'fns', 'components', 'clusters >=3', 'singletons', 'largest share', 'secondary clusters (sample)']))
     fields, mat, writes = sim_field_matrix()
-    md += ['', '### Who touches `Sim`\'s fields (files other than sim.rs; reads incl. writes / writes)', '']
+    md += ['', '### Who touches `Sim`\'s fields (files other than Sim\'s own; reads incl. writes / writes)', '']
     rows = []
     for rel in sorted(mat, key=lambda r: -sum(mat[r].values())):
-        if rel == 'core/src/sim.rs':
+        if rel in SIM_OWN:
             continue
         rows.append((rel.replace('core/src/', ''), len(mat[rel]), sum(mat[rel].values()), sum(writes[rel].values()),
                      ', '.join(f'{f}:{n}' for f, n in sorted(mat[rel].items(), key=lambda kv: -kv[1])[:8])))
     md.append(md_table(rows, ['file', 'Sim fields used', 'refs', 'writes', 'top fields']))
-    per_field_files = {f: sum(1 for r in mat if r != 'core/src/sim.rs' and mat[r].get(f)) for f in fields}
+    per_field_files = {f: sum(1 for r in mat if r not in SIM_OWN and mat[r].get(f)) for f in fields}
     md += ['', 'Sim fields by number of other files touching them: ' + ', '.join(f'{f}:{n}' for f, n in sorted(per_field_files.items(), key=lambda kv: -kv[1]) if n)]
     res['file_clusters'] = fc
-    res['sim_fields'] = {'fields': len(fields), 'files_touching': sum(1 for r in mat if r != 'core/src/sim.rs'),
-                         'ext_refs': sum(sum(v.values()) for r, v in mat.items() if r != 'core/src/sim.rs'),
-                         'ext_writes': sum(sum(v.values()) for r, v in writes.items() if r != 'core/src/sim.rs'), 'per_field_files': per_field_files}
-    md += ['', f"Sim: {len(fields)} fields; touched from {res['sim_fields']['files_touching']} other files; {res['sim_fields']['ext_refs']} external refs, {res['sim_fields']['ext_writes']} external writes."]
+    res['sim_fields'] = {'fields': len(fields), 'files_touching': sum(1 for r in mat if r not in SIM_OWN),
+                         'ext_refs': sum(sum(v.values()) for r, v in mat.items() if r not in SIM_OWN),
+                         'ext_writes': sum(sum(v.values()) for r, v in writes.items() if r not in SIM_OWN), 'per_field_files': per_field_files,
+                         'ext_writes_not_sim_rs': sum(sum(v.values()) for r, v in writes.items() if r != 'core/src/sim.rs')}
+    md += ['', f"Sim: {len(fields)} fields; touched from {res['sim_fields']['files_touching']} other files; {res['sim_fields']['ext_refs']} external refs, {res['sim_fields']['ext_writes']} external writes "
+           f"(Sim's own files: {', '.join(sorted(f.replace('core/src/', '') for f in SIM_OWN))}; counting every file but sim.rs as outside: {res['sim_fields']['ext_writes_not_sim_rs']})."]
     json.dump(res, open(f'{OUT}/cohesion.json', 'w'), indent=1)
     open(f'{OUT}/cohesion.md', 'w').write('\n'.join(md) + '\n')
     print('\n'.join(md))

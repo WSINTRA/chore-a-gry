@@ -396,6 +396,14 @@ on frame rate.
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
 
 - [ ] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
+  *Split in six*, one commit per new file so that each move can be reviewed on its own, after
+  one that fixes the measure first:
+  - [x] **10.1a** *Measure first.* `cohesion.py` counted a write to a `Sim` field as outside
+    when it was in any file but `sim.rs`, so a pure split of `sim.rs` would have raised the
+    "outside writes" by every write the moved code makes, with nothing changed. It now treats
+    `sim.rs` and the five files split from it as `Sim`'s own (`SIM_OWN`); `sim/moves.rs` and
+    `sim/graph.rs`, which were always files of their own, stay outside as before. It prints the
+    old count beside the new one. Both 772 before the split.
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
@@ -572,3 +580,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | epic 9 checkpoint: stealth scenario places the player first; run notes | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | merged into main (skeleton v2, story places, beats 7-12, roof loads) | 5.3 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 8.4b ragdoll settling tests, skeleton v2 (untested code 18%; holds on 8.4b and epic 10 lifted) | 5.4 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1a cohesion.py counts the files split from sim.rs as Sim's own (old count 772 too) | 5.4 | 21/35 | 772 | 67% | 0 |
