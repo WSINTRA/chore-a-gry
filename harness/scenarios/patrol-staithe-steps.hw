@@ -1,0 +1,10 @@
+# Patrol repro: Staithe Steps (path) (Staithe Bank), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 1767
+photo off
+tp -27.6 -646.6 1.547
+wait 3
+photo -27.3 1.6 -657.1 12.7 1.2 -656.2
+wait 0.6
+shot 015-eye-a

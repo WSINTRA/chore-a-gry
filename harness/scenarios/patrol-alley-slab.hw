@@ -1,0 +1,14 @@
+# Patrol repro: a street in Staithe Bank (terraces) (Staithe Bank), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 4501
+photo off
+tp -303 -721
+wait 1
+goto plate
+wait 3
+tp -275.8 -731.3 -0.384
+wait 0.5
+photo -278.2 1.6 -725.2 -241.2 1.2 -710.2
+wait 0.6
+shot 094-eye-a

@@ -177,6 +177,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [stealth.md](docs/stealth.md) | `stealth` | the guards (`g0_*` ..), noise, the door, the ways out |
 | [prejudice.md](docs/prejudice.md) | `prej` | the search, the shops, the Gazette |
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
+| [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 
 The page adds the `radio_*` fields itself (the `radio` step above). The snapshot is sent every
 frame under the harness (`App::snapshot`, `core/src/app.rs`); add a field there, to

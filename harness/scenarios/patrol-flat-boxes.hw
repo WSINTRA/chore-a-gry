@@ -1,0 +1,24 @@
+# Patrol repro: edge of Langrigg Rows (terraces) (country), eye-b; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 8933
+photo off
+tp -989.8 -548.3 1.587
+wait 3
+photo -990 1.6 -556.5 -1030 1.2 -555.8
+wait 0.6
+shot 082-eye-b
+# and: Patrol repro: a street in Gill Head (village) (Gill Head), eye-b; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 4376
+photo off
+tp -2392.5 -612.5
+wait 1
+goto plate
+wait 3
+tp -2389.5 -627.1 -1.615
+wait 0.5
+photo -2399 1.6 -627.5 -2397.2 1.2 -667.4
+wait 0.6
+shot 168-eye-b

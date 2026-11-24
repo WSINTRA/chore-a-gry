@@ -1,0 +1,20 @@
+# Patrol repro: Garth Road x Ings Road (country), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 2088
+photo off
+tp -95.4 166.1 -0.287
+wait 3
+photo -84.3 1.6 169.4 -95.6 1.2 207.7
+wait 0.6
+shot 107-eye-a
+# and: Patrol repro: Garth Road x Ings Road (country), low; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 2088
+photo off
+tp -95.4 166.1 -0.287
+wait 3
+photo -84.3 0.4 169.4 -87.4 0.3 189.3
+wait 0.6
+shot 107-low

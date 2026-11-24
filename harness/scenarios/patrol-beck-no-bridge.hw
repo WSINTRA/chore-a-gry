@@ -1,0 +1,28 @@
+# Patrol repro: Beckfoot Bridge (country), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 1694
+photo off
+place beckfoot bridge
+wait 3
+tp 32.1 -923.9 1.628
+wait 0.5
+hud on
+photo 36.3 30 -886 56.1 0 -925.2
+wait 0.6
+shot 020-aerial
+hud off
+# and: Patrol repro: Beck Bridge (country), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 2023
+photo off
+place beck bridge
+wait 3
+tp -828.6 -926.2 -1.508
+wait 0.5
+hud on
+photo -833 30 -964 -852.6 0 -924.7
+wait 0.6
+shot 034-aerial
+hud off
