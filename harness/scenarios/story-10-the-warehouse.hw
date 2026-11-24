@@ -63,10 +63,12 @@ shot 08-away-on-the-getaway
 story goto
 wait 1.5
 shot 08-away-there
+until story_n >= 8 60
+# stage clear (wait 9)
 # the scene is done and has left its mark
 until story_done ~ 10-the-warehouse 20
 wait 1.0
-shot 09-end
+shot 10-end
 expect story_flags ~ warehouse.out
 expect story_known ~ wooder
 expect story_known ~ praster

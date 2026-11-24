@@ -111,18 +111,20 @@ wait 0.4
 tap space
 until story_mode != cut 5
 until story_n >= 4 60
-# stage home (ride 5)
+# stage settle (wait 5)
+until story_n >= 5 60
+# stage home (ride 6)
 story mount mare
 until in_car == true 4
 wait 0.6
-shot 05-home-on-the-mare
+shot 06-home-on-the-mare
 story goto
 wait 1.5
-shot 05-home-there
+shot 06-home-there
 # the scene is done and has left its mark
 until story_done ~ 06-the-horse-fair 20
 wait 1.0
-shot 06-end
+shot 07-end
 expect story_flags ~ fair.won
 expect story_known ~ grasni
 expect story_errors == 0

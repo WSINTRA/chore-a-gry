@@ -13,7 +13,6 @@ beat 6
 draft
 needs 06-market-day
 time 15.0
-music north-wind-saviour
 start gate
 
 place fair  "Fair Field"
@@ -45,7 +44,13 @@ stage bout bout dealer big ring
   text "A fair fight for the {grasni|mare}. Stay on your feet"
   then flag fair.won
 
+# the score is for the staged moment, winning the mare back: it plays over the cut and fades two
+# seconds into the drive home (from then on music is the radio's, and the trap has none)
 stage after cut after
+  start music north-wind-saviour
+
+stage settle wait 2
+  then music stop
 
 stage home ride mare home 8
   text "Drive the {grasni|mare} home to The Green"

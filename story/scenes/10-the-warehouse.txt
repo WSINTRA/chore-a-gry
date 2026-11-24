@@ -65,6 +65,10 @@ stage away ride getaway out 10
   start music darkest-night
   then learn praster
 
+# the escape's track carries the getaway; two seconds after he is clear of the docks it fades
+stage clear wait 2
+  then music stop
+
 done flag warehouse.out; standing mallone -1
 
 # ------------------------------------------------------------------ dialogue
