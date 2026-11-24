@@ -93,6 +93,11 @@ impl Hash {
             [h.yaw, h.scale].map(|x| self.k(x));
             self.n(h.coat as i64);
         }
+        for s in &c.sheep {
+            [s.x, s.z].map(|x| self.m(x));
+            [s.yaw, s.scale].map(|x| self.k(x));
+            self.n(s.coat as i64);
+        }
         for s in &c.coursing {
             [s.x, s.z, s.len, s.half].map(|x| self.m(x));
             self.k(s.yaw);
@@ -161,14 +166,14 @@ const TILES: &[(&str, f32, f32)] = &[
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0x0bd9e27f60bf37d4, 0xb11b95e9caa4f209),
     ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
-    ("high street", 0x0a638f57199d5a1f, 0xc3c28b2dd2b0144a),
+    ("high street", 0x6d7a55054da7821f, 0xc3c28b2dd2b0144a),
     ("staithe bank terraces", 0x5076a88581ba9a54, 0x4482c1aef16c2e6a),
     ("the heights", 0xed50350ca6f4a708, 0xe7a05a0397f69f2a),
-    ("howe bank estate", 0xdd51e7078bf02c99, 0x25ffbbe639286c07),
+    ("howe bank estate", 0xcea58ab328633f8f, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0xb060e02d988f0da8, 0x51522236395725a5),
-    ("blea rigg mine", 0x84d4dd95095a8bc7, 0x51522236395725a5),
+    ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
+    ("blea rigg mine", 0xcf7dd1539b85ff82, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.
@@ -212,4 +217,68 @@ fn every_road_meets_its_junction_level() {
     }
     println!("worst step {worst:.3} m; ground off by over 15 cm at {lumpy} road ends");
     assert!(bad.is_empty(), "roads that meet their junction a step up or down (node, edge, metres): {bad:?}");
+}
+
+/// Nothing grows through paving laid over the land: under every paved site's square (HMP North
+/// Sands' runs out over the field beyond its wall on the Coast Road), each farmyard, the
+/// station's forecourt and the garage courts' aprons, the ground is not grass, which the WebGPU
+/// client would grow tufts on.
+#[test]
+fn no_grass_grows_under_paving() {
+    use super::*;
+    let (n, gr) = (roads::net(), ground::ground());
+    let grassy = |p: P| matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR | T_CROP);
+    let mut over_land = 0;
+    for a in paved_list() {
+        // a grid over it, a metre in from its sides
+        let (c, u, v) = (a.q[0], sub(a.q[1], a.q[0]), sub(a.q[3], a.q[0]));
+        let (lu, lv) = (u[0].hypot(u[1]), v[0].hypot(v[1]));
+        let mut land = false;
+        for i in 0..=8 {
+            for j in 0..=8 {
+                let (s, t) = ((1.0 + (lu - 2.0) * i as f32 / 8.0) / lu, (1.0 + (lv - 2.0) * j as f32 / 8.0) / lv);
+                let p = add(c, add(mul(u, s), mul(v, t)));
+                assert!(!grassy(p), "grass under paving at {:.1}, {:.1}", p[0], p[1]);
+                land |= matches!(ground_tex(n, p), T_GRASS | T_FIELD | T_MOOR | T_CROP);
+            }
+        }
+        over_land += land as usize;
+    }
+    println!("{} paved footprints, {over_land} of them over grass land", paved_list().len());
+    assert!(over_land >= 8, "only {over_land} footprints over grass: is the list complete?");
+    // the apron at the foot of the prison wall, outside it on the Coast Road side
+    assert!(paved([124.0, -2160.0], 0.0) && !grassy([124.0, -2160.0]));
+    // and the station's forecourt (its site is grass otherwise)
+    let st = n.layout.places.iter().find(|p| p.kind == "station").unwrap();
+    let (f, r) = super::station::forecourt(n, st.x, st.z).unwrap();
+    let (x, z) = f.p((r[0].0 + r[0].2) * 0.5, (r[0].1 + r[0].3) * 0.5);
+    assert!(!grassy([x, z]), "grass under the station's forecourt");
+}
+
+/// Sheep are only put down on grazing land: grass or moor, in the open country, off every road
+/// and its verge and off paving. Over the country round HMP North Sands (where one stood on the
+/// paved apron at the foot of its wall) and the fields west of the town.
+#[test]
+fn sheep_are_only_put_down_on_grass() {
+    use super::*;
+    let mut count = 0;
+    let mut coats = [0usize; 4];
+    for (ci0, cj0, ci1, cj1) in [(3, -27, 6, -24), (-14, -3, -9, 2)] {
+        for cj in cj0..=cj1 {
+            for ci in ci0..=ci1 {
+                let (c, _) = gen_cell(ci, cj);
+                for s in &c.sheep {
+                    assert!(!hard_ground(s.x, s.z), "a sheep on hard ground at {:.1}, {:.1}", s.x, s.z);
+                    assert!(graze_ok([s.x, s.z], s.field, s.moor, GRAZE_CLEAR), "a sheep off her grass at {:.1}, {:.1}", s.x, s.z);
+                    count += 1;
+                    coats[s.coat as usize] += 1;
+                }
+            }
+        }
+    }
+    println!("{count} sheep, coats {coats:?}");
+    assert!(count >= 20, "only {count} sheep");
+    assert!(coats.iter().filter(|c| **c > 0).count() >= 3, "coats {coats:?}");
+    // none on the prison's apron, whatever the field beyond it
+    assert!(!graze_ok([124.0, -2160.0], field_at([124.0, -2160.0]).0, false, 0.0));
 }

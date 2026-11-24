@@ -47,6 +47,11 @@ pub(super) const HORSE_VIEW: f32 = 210.0;
 
 pub(super) const HARE_SCALE: f32 = 1.3;
 
+/// Sheep further off than this are not drawn; nearer than `SHEEP_NEAR` each is posed part by
+/// part, beyond it drawn as one mesh (`beasts::SheepGfx`).
+pub(super) const SHEEP_VIEW: f32 = 220.0;
+pub(super) const SHEEP_NEAR: f32 = 55.0;
+
 impl Render {
     pub(super) fn build_trap(&mut self, scene: &mut Scene, c: &Car) -> TrapGfx {
         // (BOXING HOOK: a trap burnt out by Mallone's lads is charred, and the cob led away)
@@ -198,6 +203,44 @@ impl Render {
         for k in gone {
             if let Some(g) = self.horses.remove(&k) {
                 scene.remove(g.rig.root);
+            }
+        }
+
+        seen.clear();
+        let (cx, cz) = (sim.player.x, sim.player.z);
+        for s in &sim.sheep {
+            seen.insert(s.id);
+            let d = (s.x - px).hypot(s.z - pz);
+            if d > SHEEP_VIEW {
+                if let Some(g) = self.sheep.get(&s.id) {
+                    if let Some(r) = &g.rig {
+                        scene.node(r.root).set_visibility(false);
+                    }
+                    for h in g.far {
+                        scene.node(h).set_visibility(false);
+                    }
+                }
+                continue;
+            }
+            if !self.sheep.contains_key(&s.id) {
+                let coat = crate::tex::SHEEP_COATS[(s.spot.coat as usize).min(3)];
+                let g = build_sheep(scene, &self.mats.tex[coat], &self.sheep_whole, s.spot.coat == 1, s.spot.scale, s.spot.x * 0.71 + s.spot.z * 0.37);
+                self.sheep.insert(s.id, g);
+            }
+            let g = self.sheep.get_mut(&s.id).unwrap();
+            let watch = s.alert.then(|| (cx - s.x).atan2(cz - s.z));
+            let anim = SheepAnim { x: s.x, z: s.z, heading: s.h, speed: s.speed, stride: s.stride, watch, t: self.time, near: d < SHEEP_NEAR };
+            animate_sheep(scene, g, &self.sheep_surf, &anim, dt);
+        }
+        let gone: Vec<u32> = self.sheep.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.sheep.remove(&k) {
+                if let Some(r) = g.rig {
+                    scene.remove(r.root);
+                }
+                for h in g.far {
+                    scene.remove(h);
+                }
             }
         }
 

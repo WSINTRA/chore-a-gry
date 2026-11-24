@@ -11,7 +11,8 @@ next to the unchanged mesh file:
 | `<name>.hwm`, `<name>.json` | mesh and pivots: "HWM2" (rigid parts, unchanged) or, for the player and the people, "HWM3" (one skinned mesh and its skeleton, see "Skinned characters") | | |
 
 Coat variants (`horse_bay.png`, `horse_skewbald.png`, `horse_grey.png`) are colour only: they share
-`horse_n.png` and `horse_r.png`, because only the colour differs. `trees.py` writes `trees_n.png`
+`horse_n.png` and `horse_r.png`, because only the colour differs. The sheep's likewise
+(`sheep_swale.png`, `sheep_dark.png`, `sheep_lamb.png` share `sheep_n.png` and `sheep_r.png`). `trees.py` writes `trees_n.png`
 and `trees_r.png` in the layout of `trees.png` (see "Trees"). `prop_beacon` has no maps (one flat
 colour, meant to be drawn unlit). The cars are baked by `carkit.CarKit.finish()` (another script,
 same file names and conventions: `car_<kind>_n.png`, `car_<kind>_r.png`).

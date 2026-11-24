@@ -1,6 +1,6 @@
-//! Animals that are not vehicles: cobs tethered on greens and loose in pastures, and the coursing
-//! on the fields (a running dog slipped after a hare, which always gets away). The simulation
-//! moves them; render.rs gives them legs.
+//! Animals that are not vehicles: cobs tethered on greens and loose in pastures, sheep grazing
+//! the pastures and the moor, and the coursing on the fields (a running dog slipped after a hare,
+//! which always gets away). The simulation moves them; render.rs gives them legs.
 use crate::sim::{horse_stride, Sim};
 use crate::world::*;
 use std::f32::consts::PI;
@@ -34,6 +34,74 @@ pub struct Horse {
     tz: f32,
     going: bool,
     hurry: bool,
+}
+
+/// A sheep in a little flock. She grazes where she stands, now and then walks a few steps on to
+/// fresh grass, lifts her head to look at anybody coming, and trots off from anybody (or any
+/// motor) that comes close; never off her own grass (`town::graze_ok`: her field, inside its
+/// hedges and walls, off the roads and any paving), and not far from where she was put down.
+pub struct Sheep {
+    pub(crate) id: u32,
+    pub(crate) cell: (i32, i32),
+    pub(crate) spot: SheepSpot,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) h: f32,
+    pub(crate) speed: f32,
+    /// Stride count (`SHEEP_STRIDE` of ground a stride).
+    pub(crate) stride: f32,
+    /// Head up and watching: somebody is about.
+    pub(crate) alert: bool,
+    /// Seconds left grazing where she stands.
+    t: f32,
+    tx: f32,
+    tz: f32,
+    going: bool,
+    hurry: bool,
+    /// Her own dice, so that the sheep take nothing from the rest of the simulation's.
+    rng: Rng,
+}
+
+/// Ground a sheep's stride covers at a walk, metres (a little longer at a trot).
+pub(crate) const SHEEP_STRIDE: f32 = 0.75;
+/// How far a sheep strays from where she was put down, metres.
+const SHEEP_ROAM: f32 = 14.0;
+
+impl Sheep {
+    /// Whether she may walk straight from where she stands to (`x`, `z`): every metre and a half
+    /// of the way on her own grass.
+    fn path_ok(&self, x: f32, z: f32) -> bool {
+        let d = (x - self.x).hypot(z - self.z);
+        let n = (d / 1.5).ceil().max(1.0) as usize;
+        (1..=n).all(|k| {
+            let t = k as f32 / n as f32;
+            crate::town::graze_ok([self.x + (x - self.x) * t, self.z + (z - self.z) * t], self.spot.field, self.spot.moor, crate::town::GRAZE_CLEAR)
+        })
+    }
+
+    /// Sets her off for the first of the points `to` she may walk to; false if none.
+    fn walk_to(&mut self, to: impl IntoIterator<Item = (f32, f32)>, hurry: bool) -> bool {
+        for (x, z) in to {
+            if self.path_ok(x, z) {
+                self.tx = x;
+                self.tz = z;
+                self.going = true;
+                self.hurry = hurry;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Harness (`sheep walk`): off a few metres on to fresh grass now, whichever way she can.
+    pub(crate) fn amble(&mut self) -> bool {
+        let (x, z, h) = (self.x, self.z, self.h);
+        self.walk_to((0..12).map(|k| {
+            let a = h + [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, PI, 0.3, -0.3][k];
+            let r = if k < 10 { 6.0 } else { 3.5 };
+            (x + a.sin() * r, z + a.cos() * r)
+        }), false)
+    }
 }
 
 /// Something that runs: the dog or the hare.
@@ -269,9 +337,17 @@ impl Sim {
     /// have been dropped).
     pub(crate) fn animals_absorb(&mut self, k: (i32, i32)) {
         let Some(c) = self.world.cells.get(&k) else { return };
-        let (horses, courses) = (c.horses.clone(), c.coursing.clone());
+        let (horses, courses, sheep) = (c.horses.clone(), c.coursing.clone(), c.sheep.clone());
         self.horses.retain(|h| h.cell != k);
         self.courses.retain(|c| c.cell != k);
+        self.sheep.retain(|s| s.cell != k);
+        for (i, spot) in sheep.into_iter().enumerate() {
+            // (an id of their own, from the cell and her place in it, so that a flock coming
+            // and going takes no numbers from the people and the traffic)
+            let id = hash(k.0 * 4096 + i as i32, k.1, 418) | 0x8000_0000;
+            let t = 1.0 + (id % 13) as f32;
+            self.sheep.push(Sheep { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, t, tx: spot.x, tz: spot.z, going: false, hurry: false, rng: Rng(hash(spot.x as i32, spot.z as i32, 417) | 1) });
+        }
         for spot in horses {
             let id = self.id();
             let t = 3.0 + (id % 11) as f32;
@@ -286,6 +362,7 @@ impl Sim {
     pub(crate) fn update_animals(&mut self, dt: f32) {
         let cells = &self.world.cells;
         self.horses.retain(|h| cells.contains_key(&h.cell));
+        self.sheep.retain(|s| cells.contains_key(&s.cell));
         self.courses.retain(|c| cells.contains_key(&c.cell));
         let (px, pz) = (self.player.x, self.player.z);
         let on_foot = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
@@ -390,12 +467,133 @@ impl Sim {
                 }
             }
         }
+        self.update_sheep(dt);
+        let rng = &mut self.rng;
         for c in self.courses.iter_mut() {
             // nothing happens until somebody is near enough to see it
             if (c.spot.x - px).hypot(c.spot.z - pz) < 260.0 || c.phase != CoursePhase::Wait {
                 c.step(rng, dt);
             }
         }
+    }
+
+    fn update_sheep(&mut self, dt: f32) {
+        let (px, pz) = (self.player.x, self.player.z);
+        let on_foot = self.player.car.is_none() && !self.player.dead;
+        // what frightens a sheep: whoever is on foot near her, and motors going by
+        let mut threats: Vec<(f32, f32, f32)> = self.cars.iter().filter(|c| c.speed() > 2.0).map(|c| (c.x, c.z, 10.0)).collect();
+        if on_foot {
+            threats.push((px, pz, 5.0));
+        }
+        for s in self.sheep.iter_mut() {
+            let dp = (s.x - px).hypot(s.z - pz);
+            if dp > 200.0 {
+                s.speed = 0.0;
+                continue;
+            }
+            s.alert = dp < if on_foot { 10.0 } else { 18.0 };
+            let scare = threats.iter().map(|t| (t.0, t.1, (t.0 - s.x).hypot(t.1 - s.z), t.2)).filter(|t| t.2 < t.3).min_by(|a, b| a.2.total_cmp(&b.2));
+            if let Some((ox, oz, d, _)) = scare {
+                if !s.hurry {
+                    // away from it, as straight as her grass allows
+                    let away = (s.x - ox).atan2(s.z - oz);
+                    let _ = d;
+                    let (x, z) = (s.x, s.z);
+                    let ok = s.walk_to([0.0f32, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6].iter().flat_map(|da| [9.0f32, 5.0].map(|r| (x + (away + da).sin() * r, z + (away + da).cos() * r))), true);
+                    if !ok {
+                        // cornered against the hedge: stand and stare
+                        s.going = false;
+                    }
+                }
+            }
+            if s.going {
+                let (dx, dz) = (s.tx - s.x, s.tz - s.z);
+                let d = dx.hypot(dz);
+                let err = wrap_angle(dx.atan2(dz) - s.h);
+                s.h += err.clamp(-2.2 * dt, 2.2 * dt);
+                let top: f32 = if err.abs() > 0.8 { 0.3 } else if s.hurry { 2.4 } else { 0.6 };
+                s.speed += (top.min(0.25 + d * 1.5) - s.speed).clamp(-3.0 * dt, 2.0 * dt);
+                if d < 0.3 {
+                    s.going = false;
+                    s.hurry = false;
+                    s.t = s.rng.range(5.0, 22.0);
+                }
+            } else {
+                s.speed = (s.speed - 2.5 * dt).max(0.0);
+                s.t -= dt;
+                if s.t <= 0.0 && !s.alert {
+                    // a few steps on to fresh grass, drifting back towards the rest of the flock
+                    // (where they were put down) when she has strayed
+                    let home = (s.spot.x - s.x).hypot(s.spot.z - s.z);
+                    let mut a = s.rng.range(0.0, 2.0 * PI);
+                    if home > SHEEP_ROAM * 0.5 {
+                        a = (s.spot.x - s.x).atan2(s.spot.z - s.z) + s.rng.range(-0.7, 0.7);
+                    }
+                    let r = s.rng.range(1.5, 5.0);
+                    let (x, z) = (s.x, s.z);
+                    if !s.walk_to([0.0f32, 1.3, -1.3, PI].map(|da| (x + (a + da).sin() * r, z + (a + da).cos() * r)), false) {
+                        s.t = 3.0;
+                    }
+                }
+            }
+            let (ox, oz) = (s.x, s.z);
+            s.x += s.h.sin() * s.speed * dt;
+            s.z += s.h.cos() * s.speed * dt;
+            s.stride += s.speed * dt / if s.hurry { SHEEP_STRIDE * 1.5 } else { SHEEP_STRIDE } / s.spot.scale.max(0.5);
+            // (the way to the target was looked at; a step that leaves her grass all the same,
+            // turning on the way, or strays too far from the flock, is not taken)
+            if s.speed > 0.0 && ((s.x - s.spot.x).hypot(s.z - s.spot.z) > SHEEP_ROAM + 6.0 || !crate::town::graze_ok([s.x, s.z], s.spot.field, s.spot.moor, crate::town::GRAZE_HARD)) {
+                s.x = ox;
+                s.z = oz;
+                s.going = false;
+                s.speed = 0.0;
+                s.hurry = false;
+                s.t = 1.0;
+            }
+        }
+        // a flock keeps a little room between them
+        for a in 0..self.sheep.len() {
+            for b in (a + 1)..self.sheep.len() {
+                if self.sheep[a].cell != self.sheep[b].cell {
+                    continue;
+                }
+                let (dx, dz) = (self.sheep[a].x - self.sheep[b].x, self.sheep[a].z - self.sheep[b].z);
+                let d = dx.hypot(dz);
+                let room = 0.55 * (self.sheep[a].spot.scale + self.sheep[b].spot.scale);
+                if d < room && d > 1e-3 {
+                    let push = (room - d) * 0.5 * (dt * 3.0).min(1.0);
+                    for (i, s) in [(a, 1.0), (b, -1.0)] {
+                        let sh = &mut self.sheep[i];
+                        let (nx, nz) = (sh.x + dx / d * push * s, sh.z + dz / d * push * s);
+                        // (only on to her own grass)
+                        if crate::town::graze_ok([nx, nz], sh.spot.field, sh.spot.moor, crate::town::GRAZE_HARD) {
+                            sh.x = nx;
+                            sh.z = nz;
+                        }
+                    }
+                }
+            }
+        }
+        // nobody walks through a sheep
+        if on_foot && self.player.board.is_none() && self.player.rag.is_none() {
+            for s in &self.sheep {
+                let (dx, dz) = (self.player.x - s.x, self.player.z - s.z);
+                let d = dx.hypot(dz);
+                let r = 0.6 * s.spot.scale;
+                if d < r && d > 1e-3 {
+                    self.player.x = s.x + dx / d * r;
+                    self.player.z = s.z + dz / d * r;
+                }
+            }
+        }
+    }
+
+    /// Harness: the sheep nearest a point, by index.
+    pub fn nearest_sheep(&self, x: f32, z: f32) -> Option<usize> {
+        (0..self.sheep.len()).min_by(|a, b| {
+            let d = |i: &usize| (self.sheep[*i].x - x).hypot(self.sheep[*i].z - z);
+            d(a).total_cmp(&d(b))
+        })
     }
 
     /// Puts the cob where the story or the job says at once, seen or not: for a cut, a jump
@@ -464,6 +662,19 @@ impl Sim {
                 ("green", "green") if hash(k as i32, 4, 93) % 2 == 0 => v.push((p.x + 8.0, p.z + 4.0, (-2.0f32).atan2(-8.0))),
                 _ => {}
             }
+        }
+        if what == "sheep" {
+            // looking across at the nearest flock from sixteen metres off, on its own grass
+            for p in crate::town::flocks_near(px, pz, 1500.0).into_iter().take(12) {
+                for k in 0..8 {
+                    let a = k as f32 * PI / 4.0;
+                    let s = [p[0] + a.sin() * 16.0, p[1] + a.cos() * 16.0];
+                    if !crate::town::hard_ground(s[0], s[1]) {
+                        return Some((s[0], s[1], (p[0] - s[0]).atan2(p[1] - s[1])));
+                    }
+                }
+            }
+            return None;
         }
         if what == "verge" {
             for (q, to_lane) in crate::town::verge_horses() {
@@ -535,6 +746,49 @@ mod tests {
         let s2 = Sim::new(8);
         let home = s2.horses.iter().find(|h| h.spot.home).unwrap();
         assert_eq!((home.x, home.z), (home.spot.x, home.spot.z));
+    }
+
+    #[test]
+    fn sheep_graze_wander_and_keep_to_their_grass() {
+        let mut s = at("sheep");
+        let near: Vec<u32> = s.sheep.iter().filter(|q| (q.x - s.player.x).hypot(q.z - s.player.z) < 40.0).map(|q| q.id).collect();
+        assert!(near.len() >= 2, "{} sheep by the player", near.len());
+        let start: Vec<(u32, f32, f32)> = s.sheep.iter().map(|q| (q.id, q.x, q.z)).collect();
+        let check = |s: &Sim| {
+            for q in &s.sheep {
+                assert!(crate::town::graze_ok([q.x, q.z], q.spot.field, q.spot.moor, crate::town::GRAZE_HARD), "a sheep off her grass at {}, {}", q.x, q.z);
+                assert!(!crate::town::hard_ground(q.x, q.z), "a sheep on hard ground at {}, {}", q.x, q.z);
+            }
+        };
+        // the player stands back and watches: they graze and walk about a little
+        s.player.x -= 30.0;
+        let mut top = 0.0f32;
+        for k in 0..(60 * 90) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            if k % 60 == 0 {
+                check(&s);
+            }
+            // (walking: a motor going by on a lane sends some trotting off)
+            top = top.max(s.sheep.iter().filter(|q| !q.hurry).map(|q| q.speed).fold(0.0, f32::max));
+        }
+        let moved = start.iter().filter(|(id, x, z)| s.sheep.iter().find(|q| q.id == *id).is_some_and(|q| (q.x - x).hypot(q.z - z) > 1.0)).count();
+        assert!(moved >= 2, "only {moved} sheep moved");
+        assert!(top > 0.3 && top < 1.0, "top walking speed {top} m/s");
+        // he walks up to the nearest: she trots off, and still not off her grass
+        let i = s.nearest_sheep(s.player.x + 30.0, s.player.z).unwrap();
+        let (qx, qz) = (s.sheep[i].x, s.sheep[i].z);
+        s.player.x = qx + 2.5;
+        s.player.z = qz;
+        let mut fled = 0.0f32;
+        for k in 0..(60 * 6) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            fled = fled.max(s.sheep.iter().map(|q| q.speed).fold(0.0, f32::max));
+            if k % 30 == 0 {
+                check(&s);
+            }
+        }
+        assert!(fled > 1.5, "nobody ran: {fled} m/s");
+        assert!(s.sheep.iter().any(|q| q.alert));
     }
 
     #[test]

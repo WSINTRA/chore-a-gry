@@ -99,7 +99,7 @@ pub(super) fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
+    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "sheep", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
 ];
 
 impl App {
@@ -302,10 +302,33 @@ impl App {
                 self.photo = match word {
                     "trap" => Photo::Trap(g(0, 70.0).to_radians(), g(1, 8.0), g(2, 2.0)),
                     "bus" => Photo::Bus(g(0, 150.0).to_radians(), g(1, 12.0), g(2, 4.0)),
+                    // `watch sheep [deg dist height k]`: round the `k`th nearest sheep to the
+                    // player (0 the nearest), followed as she moves
+                    "sheep" => {
+                        let (px, pz) = (s.player.x, s.player.z);
+                        let mut by: Vec<(f32, u32)> = s.sheep.iter().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
+                        by.sort_by(|a, b| a.0.total_cmp(&b.0));
+                        match by.get(g(3, 0.0) as usize) {
+                            Some(&(_, id)) => Photo::Sheep(id, g(0, 60.0).to_radians(), g(1, 3.5), g(2, 1.2)),
+                            None => Photo::Off,
+                        }
+                    }
                     _ => Photo::Off,
                 }
             }
 
+            // `sheep walk`: the sheep being watched (else the nearest) walks off a few metres
+            "sheep" => {
+                let id = match self.photo {
+                    Photo::Sheep(id, ..) => Some(id),
+                    _ => s.nearest_sheep(s.player.x, s.player.z).map(|i| s.sheep[i].id),
+                };
+                if let Some(q) = s.sheep.iter_mut().find(|q| Some(q.id) == id) {
+                    if word == "walk" {
+                        q.amble();
+                    }
+                }
+            }
             "course" => {
                 if let Some(i) = s.nearest_course() {
                     match word {

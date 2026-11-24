@@ -173,7 +173,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | File | Commands | Snapshot fields |
 | --- | --- | --- |
 | [game.md](docs/game.md) | the player, the camera, the hour: `tp face look orbit photo aerial place street placecam speed seed time gfx`; vehicles and people: `spawn mount cartp carhp show burn ignite lineup ped heat knock hp cash weapon`; `goto plate` and the other signs | where he is, his health, cash and car, heat, counts, the camera, the hour, `place`, `street` |
-| [animals.md](docs/animals.md) | `spawn trap`, `spawn bus`, `traffic`, `watch`, `bolt`, `goto loose` and the other fields, `course` | the trap and horse, horses, coursing, the bus |
+| [animals.md](docs/animals.md) | `spawn trap`, `spawn bus`, `traffic`, `watch`, `bolt`, `goto loose` and the other fields, `goto sheep`, `sheep`, `course` | the trap and horse, horses, sheep, coursing, the bus |
 | [jobs.md](docs/jobs.md) | `job rep own progress` | `rep`, the boards, the `job_*` fields |
 | [story.md](docs/story.md) | `story act` | the `story_*` fields |
 | [fight.md](docs/fight.md) | `box` | `fists`, the `box_*` fields, `bout` |

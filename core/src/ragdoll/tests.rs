@@ -163,7 +163,7 @@ fn a_body_thrown_at_a_wall_stops_at_it() {
     // a wall 2 m east of him, 0.3 m thick, 6 m long, 3 m high
     let wall = AT.0 + 2.0;
     let wall_box = Collider { min_x: wall, max_x: wall + 0.3, min_z: AT.1 - 3.0, max_z: AT.1 + 3.0, h: ground_y(AT.0, AT.1) + 3.0, los: false };
-    let cell = Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![wall_box], parked: vec![], pickups: vec![], kind: CellKind::Built, obbs: vec![], spill: 0.0 };
+    let cell = Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![wall_box], parked: vec![], pickups: vec![], kind: CellKind::Built, obbs: vec![], spill: 0.0 };
     world.cells.insert((ci, cj), cell);
     let mut rd = knocked(0.0, v3(8.0, 1.0, 0.0), 8);
     let t = settle(&mut rd, &world, &[], 2.5, 9.0);

@@ -5,7 +5,7 @@ never a specific game: no borrowed names, characters, missions, art or logos.
 
 An original Rust WebAssembly open-world game set in a fictional late-90s North East English town.
 Textures and buildings are generated in code; the cars, the people, the street props and job
-things, the trees, wagon, horse, trap, dog, hare and player are built by Blender scripts in
+things, the trees, wagon, horse, trap, dog, hare, sheep and player are built by Blender scripts in
 `assets/` and shipped as baked meshes and textures in `game/assets/` (`assets/CARS.md` and
 `assets/PEOPLE.md` describe the parts; `core/src/meshgen.rs` lists the files, `render.rs` puts them
 together and moves them).

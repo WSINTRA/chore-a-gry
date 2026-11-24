@@ -243,6 +243,26 @@ The trolley's basket is real geometry (thin three-sided bars), not an alpha-cut 
 bakes opaque atlases unless it is asked for an alpha (`alpha=`, the phone box's glass), and props are
 built without the people's skeleton (`k.skeleton = None` in `props.build`), so they stay "HWM2".
 
+## Animals
+
+The cob (`horse.py`), the running dog (`hound.py`), the hare (`hare.py`) and the sheep
+(`sheep.py`) are rigid parts hinged at pivots, posed by `core/src/beasts.rs`, not skinned.
+
+The sheep is a hill ewe as seen round Teesside, a North Country Mule near enough: a round, lumpy
+fleece (a loft pushed in and out at random, soft dirty-cream with weathered blotches, dirtier
+underneath, a crimped relief in the normal map), a long speckled face with a Roman nose and long
+ears held out sideways, slim speckled legs, a docked tail. Parts: `body`, `neck` (hinged low in
+the chest so that grazing she gets her nose to the grass), `head`, `ear_l`, `ear_r`, `horns`
+(shown on the Swaledale only), `fl fr hl hr` (one piece each: a leg in the air is drawn up a
+little shorter so the hoof clears the grass) and `tail`. 4,568 triangles with the horns, one
+512 atlas. Colours (same mesh and unwrap): `sheep.png` the Mule, `sheep_swale.png` a Swaledale
+(black face, white nose and eye rings, greyer fleece, horns), `sheep_dark.png` a muddy fleece and
+darker face, `sheep_lamb.png` a clean white lamb (drawn at 0.6-0.7 the size). Far off, the game
+draws each sheep as one mesh put together from the parts standing or grazing
+(`beasts::sheep_whole`).
+
+    node harness/blender.mjs run assets/sheep.py --port 9877     # then tools/maps
+
 ## Rebuilding
 
 A headless Blender with the bridge must be listening (`node harness/blender.mjs serve 9879`).

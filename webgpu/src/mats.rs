@@ -731,6 +731,7 @@ pub fn maps_name(t: usize) -> Option<&'static str> {
     match file.strip_suffix(".png")? {
         "prop_beacon" => None,
         n if n.starts_with("horse_") => Some("horse"),
+        n if n.starts_with("sheep_") => Some("sheep"),
         n => Some(n),
     }
 }

@@ -156,6 +156,11 @@ fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
         }
     }
     let t = ground_tex(n, p);
+    // under paving laid over the land by the builders (a site's square, a farmyard, the
+    // station's forecourt, a garage court): paving, not the land's grass or crops
+    if matches!(t, T_GRASS | T_FIELD | T_MOOR | T_CROP) && paved(p, 0.0) {
+        return T_PAVE;
+    }
     // the band of the beach the sea has just left: wet sand
     if t == T_SAND && p[0] > n.layout.shore(p[1]) - 12.0 && ground::height(p[0], p[1]) < ground::SEA_Y + 0.28 {
         return T_WETSAND;
@@ -181,6 +186,182 @@ fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
         t
     };
     if matches!(t, T_GRASS | T_FIELD) && under_road(n, gr, p) { T_TARMAC } else { t }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Paving laid over the land
+// ---------------------------------------------------------------------------------------------
+
+/// A paved footprint that a builder lays over the land a little above the ground (`Gen::top`):
+/// its corners in order round it, and its box.
+struct Paved {
+    q: [P; 4],
+    bb: (f32, f32, f32, f32),
+}
+
+/// Every paved footprint laid over the land: the square of each named place's site that
+/// `build_site` paves (the supermarkets, the bus station, the pubs, HMP North Sands ...), each
+/// farm's concrete yard (`build_spot`), the station's forecourt, the aprons of the council garage
+/// courts. The ground under them is otherwise the land's own cover, grass wherever the site stands
+/// over a field or a verge, and the WebGPU client grows tufts on every grass triangle: they came
+/// up through the paving (the apron at the foot of HMP North Sands' wall on the Coast Road, whose
+/// site runs out over the field beyond the wall).
+fn paved_list() -> &'static Vec<Paved> {
+    static L: std::sync::OnceLock<Vec<Paved>> = std::sync::OnceLock::new();
+    L.get_or_init(|| {
+        let n = roads::net();
+        let mut v = vec![];
+        let mut push = |f: &F, x0: f32, z0: f32, x1: f32, z1: f32| {
+            let q = [f.p(x0, z0), f.p(x1, z0), f.p(x1, z1), f.p(x0, z1)].map(|(x, z)| [x, z]);
+            let bb = q.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| (b.0.min(p[0]), b.1.min(p[1]), b.2.max(p[0]), b.3.max(p[1])));
+            v.push(Paved { q, bb });
+        };
+        for pl in &n.layout.places {
+            if pl.half > 0.0 && !site_unpaved(&pl.kind) {
+                push(&F::facing(pl.x, pl.z, pl.face), -pl.half, -pl.half, pl.half, pl.half);
+            }
+            match pl.kind.as_str() {
+                "farm" => push(&WORLD, pl.x - 20.0, pl.z - 22.0, pl.x + 22.0, pl.z + 6.0),
+                "station" => {
+                    if let Some((f, rects)) = station::forecourt(n, pl.x, pl.z) {
+                        for (x0, z0, x1, z1) in rects {
+                            push(&f, x0, z0, x1, z1);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for p in n.plots.iter().filter(|p| p.kind == PlotKind::Garages) {
+            // (as `build_plot` frames it, `garages` lays its apron)
+            let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
+            let f = F::free(p.x - ex.0 * p.w * 0.5 + ez.0 * 0.5, p.z - ex.1 * p.w * 0.5 + ez.1 * 0.5, ex.0, ex.1);
+            push(&f, -0.5, 0.0, 18.5, 8.0);
+        }
+        v
+    })
+}
+
+/// Is a point on paving laid over the land (`paved_list`), or within `m` metres of it?
+fn paved(p: P, m: f32) -> bool {
+    paved_list().iter().any(|a| {
+        if p[0] < a.bb.0 - m || p[0] > a.bb.2 + m || p[1] < a.bb.1 - m || p[1] > a.bb.3 + m {
+            return false;
+        }
+        // inside every side, or no further out than `m` (the corners squared off)
+        let turn = |k: usize| {
+            let (a0, a1) = (a.q[k], a.q[(k + 1) % 4]);
+            (a1[0] - a0[0]) * (a.q[(k + 2) % 4][1] - a0[1]) - (a1[1] - a0[1]) * (a.q[(k + 2) % 4][0] - a0[0])
+        };
+        let s = turn(0).signum();
+        (0..4).all(|k| {
+            let (a0, a1) = (a.q[k], a.q[(k + 1) % 4]);
+            let d = sub(a1, a0);
+            let len = d[0].hypot(d[1]).max(1e-6);
+            // distance in from this side (positive inside)
+            s * (d[0] * (p[1] - a0[1]) - d[1] * (p[0] - a0[0])) / len > -m
+        })
+    })
+}
+
+/// Is a point on hard ground where no sheep should stand: a road or its pavement or verge, paving
+/// laid over the land, or anything else but grass, rough pasture or moor? (The harness's
+/// `sheep_off`, `Sim::animals_snapshot`.)
+pub(crate) fn hard_ground(x: f32, z: f32) -> bool {
+    let (n, gr) = (roads::net(), ground::ground());
+    let p = [x, z];
+    !off_road(n, p, 0.0) || paved(p, 0.0) || !matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR)
+}
+
+/// How far clear of a sheep's hedge or wall, the roads and paving she is put down and walks to,
+/// and how near she may come all the same (`graze_ok`).
+pub(crate) const GRAZE_CLEAR: f32 = 3.0;
+pub(crate) const GRAZE_HARD: f32 = 1.5;
+
+/// May a sheep of `field` (a pasture's, or the moor's when `moor`) stand here? Only on its own
+/// grass: in the open country, inside its field and `m` metres clear of the hedge or wall round
+/// it (on the moor, of any wall to land that is not moor), `m` metres clear of every road beyond
+/// its verge and of any paving, out of the water, and where the ground is grass or moor. She is
+/// put down, and chooses where to walk, three metres clear (`GRAZE_CLEAR`); turning on the way she
+/// may come a little nearer, never nearer than `GRAZE_HARD`.
+pub(crate) fn graze_ok(p: P, field: (i32, i32), moor: bool, m: f32) -> bool {
+    let (n, gr) = (roads::net(), ground::ground());
+    let lay = &n.layout;
+    if lay.land(p) != Use2::Country || p[0] > lay.shore(p[1]) - 70.0 {
+        return false;
+    }
+    let (id, edge) = field_at(p);
+    if moor {
+        if field_land(id) != Land::Moor || (edge < m && [[m, 0.0], [-m, 0.0], [0.0, m], [0.0, -m]].iter().any(|d| field_land(field_at(add(p, *d)).0) != Land::Moor)) {
+            return false;
+        }
+    } else if id != field || edge < m {
+        return false;
+    }
+    off_road(n, p, m) && !paved(p, m) && gr.water(n, p[0], p[1]) <= 0.1 && matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR)
+}
+
+/// A little flock put down round `p` in a pasture (`field`) or on the moor: two to five ewes and,
+/// in the lowland fields, a lamb or two; each only where `graze_ok` lets it stand. A moor's
+/// flock is of Swaledales; the lowland's are Mules, now and then a muddy one, and one flock in
+/// four of Swaledales.
+fn flock(g: &mut Gen, p: P, field: (i32, i32), moor: bool, h: u32) {
+    let ewes = 2 + (h >> 7) % 4;
+    let lambs = if moor { 0 } else { (h >> 10) % 3 };
+    let swale = moor || (h >> 12) % 4 == 0;
+    for k in 0..ewes + lambs {
+        let hk = hash(p[0] as i32 + k as i32 * 7, p[1] as i32 - k as i32 * 3, 416);
+        let a = (hk & 0xfff) as f32 / 4096.0 * TAU;
+        let r = if k == 0 { 0.0 } else { 1.6 + ((hk >> 12) & 0xff) as f32 / 255.0 * 5.4 };
+        let q = add(p, [a.cos() * r, a.sin() * r]);
+        if !graze_ok(q, field, moor, GRAZE_CLEAR) {
+            continue;
+        }
+        let lamb = k >= ewes;
+        let coat = if lamb { 3 } else if swale { 1 } else if (hk >> 20) % 6 == 0 { 2 } else { 0 };
+        let f = ((hk >> 24) & 0xff) as f32 / 255.0;
+        let scale = if lamb { 0.6 + 0.1 * f } else { 0.93 + 0.12 * f };
+        g.c.sheep.push(SheepSpot { x: q[0], z: q[1], yaw: ((hk >> 4) & 0xff) as f32 / 255.0 * TAU, coat, scale, field, moor });
+    }
+}
+
+/// Is a point of the open-field scatter (`country`) the middle of a flock: of which field, and
+/// on the moor?
+fn flock_at(n: &Net, gr: &ground::Ground, p: P, h: u32) -> Option<((i32, i32), bool)> {
+    let lay = &n.layout;
+    if lay.land(p) != Use2::Country || p[0] > lay.shore(p[1]) - 70.0 || !off_road(n, p, 4.0) || gr.water(n, p[0], p[1]) > 0.1 {
+        return None;
+    }
+    let (id, edge) = field_at(p);
+    if edge < 4.0 {
+        return None;
+    }
+    match field_land(id) {
+        Land::Pasture if h % 100 < 24 => Some((id, false)),
+        Land::Moor if h % 100 >= 84 => Some((id, true)),
+        _ => None,
+    }
+}
+
+/// The middles of the flocks within `r` metres of a point, nearest first (the harness's
+/// `goto sheep`: they exist before their tiles are built).
+pub(crate) fn flocks_near(x: f32, z: f32, r: f32) -> Vec<P> {
+    let (n, gr) = (roads::net(), ground::ground());
+    let mut v = vec![];
+    let (ci0, cj0) = cell_of(x - r, z - r);
+    let (ci1, cj1) = cell_of(x + r, z + r);
+    for cj in cj0..=cj1 {
+        for ci in ci0..=ci1 {
+            let (x0, z0) = (road_x(ci), road_z(cj));
+            scatter(x0, z0, 26.0, 415, |p, h| {
+                if flock_at(n, gr, p, h).is_some() && dist(p, [x, z]) < r {
+                    v.push(p);
+                }
+            });
+        }
+    }
+    v.sort_by(|a, b| dist(*a, [x, z]).total_cmp(&dist(*b, [x, z])));
+    v
 }
 
 /// Is a point under the surface a road draws for itself: its carriageway, verges and pavements
@@ -2211,8 +2392,10 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
         if edge < 4.0 {
             return;
         }
+        if let Some((field, moor)) = flock_at(n, gr, p, h) {
+            flock(g, p, field, moor, h);
+        }
         match field_land(id) {
-            Land::Pasture if h % 100 < 40 => sheep(g, p[0], p[1]),
             Land::Meadow if h % 100 < 30 => on_ground(g, p[0], p[1], |g| {
                 g.model0(PropModel::RoundBaleHay, p[0], p[1], (h % 7) as f32 * 0.4);
                 g.c.colliders.push(Collider { min_x: p[0] - 0.7, max_x: p[0] + 0.7, min_z: p[1] - 0.7, max_z: p[1] + 0.7, h: 1.25, los: false });
