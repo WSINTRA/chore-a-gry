@@ -439,6 +439,14 @@ on frame rate.
     10 holding 42%.
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
+  *Split up* as 10.1 was, one commit per file, each checked the same way. The lights are not a
+  piece of `render.rs` yet: they are made inside `sync` (the cells' lamps, the police's roof
+  lights, the headlamps' beams), so `render/lights.rs` comes after `sync` is broken up.
+  `render`'s modules are re-exported `pub(crate)` (none of their items is `pub`).
+  - [x] **10.2a** `render/people.rs`: the figures, moved intact with skeleton v2 (the back's
+    four pieces, the collarbones, the feet: `Trunk`, `trunk_rig`, `relax_trunk`, `BACK*`,
+    `HUNCH*`), the skin rig and its helpers, `Gait` and `pose_human`, seated, boarding, the face,
+    the ragdoll, and the `Render` methods that pick a character's surfaces.
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -619,3 +627,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.1d sim/police.rs (sim.rs 1865 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1e sim/hazards.rs (sim.rs 1200 lines; 10 files over 1000 code lines, 42% of code) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1f sim/camera.rs; 10.1 done (sim.rs 1129 lines, 519 of them tests) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2a render/people.rs (render.rs 3192 -> 2225 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
