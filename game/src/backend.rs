@@ -81,6 +81,14 @@ fn tex_mip(w: u32, h: u32, rgba: Vec<u8>) -> TextureResource {
     }
 }
 
+/// Import options for a shipped normal map: mip-mapped, repeating, sharp at a slant.
+fn opts_for_maps() -> TextureImportOptions {
+    TextureImportOptions::default()
+        .with_minification_filter(TextureMinificationFilter::LinearMipMapLinear)
+        .with_magnification_filter(TextureMagnificationFilter::Linear)
+        .with_anisotropy(8.0)
+}
+
 fn flat_tex(v: u8) -> TextureResource {
     tex_raw(1, 1, vec![v, v, v, 255], true)
 }
@@ -140,6 +148,12 @@ impl Backend {
                     let png = TextureResource::load_from_memory(Uuid::new_v4(), ResourceKind::Embedded, bytes, opts).expect("shipped texture");
                     atlas.insert(t, png.clone());
                     m.bind("diffuseTexture", png);
+                    // a photographic surface set also brings its normal map, made by tools/maps in
+                    // the convention of the generated ones (assets/MAPS.md, "Photographic surfaces")
+                    if let Some((_, normal)) = tex::photo_embedded(t) {
+                        let n = TextureResource::load_from_memory(Uuid::new_v4(), ResourceKind::Embedded, normal, opts_for_maps()).expect("shipped normal map");
+                        m.bind("normalTexture", n);
+                    }
                     m.bind("roughnessTexture", flat_tex((chore_core::meshgen::shipped_rough(t) * 255.0) as u8));
                     return mk(m);
                 }

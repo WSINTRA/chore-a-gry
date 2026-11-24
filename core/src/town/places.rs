@@ -525,7 +525,7 @@ fn scrapyard(g: &mut Gen, c: &F) {
     g.top(c, T_CONCRETE, -31.0, -31.0, 31.0, 31.0, 0.115);
     // sheeted fence all round, the gateway on the front under the firm's name
     for (a, b) in [((-30.0, -30.0), (-5.0, -30.0)), ((5.0, -30.0), (30.0, -30.0)), ((30.0, -30.0), (30.0, 30.0)), ((30.0, 30.0), (-30.0, 30.0)), ((-30.0, 30.0), (-30.0, -30.0))] {
-        g.fence_run(c, T_CORRUG, a, b, 2.7);
+        g.fence_run(c, T_CORRUG_RUST, a, b, 2.7);
     }
     let (gx, gz) = c.p(0.0, -30.0);
     on_ground(g, gx, gz, |g| {

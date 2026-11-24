@@ -304,3 +304,62 @@ mapped normal is used as it is on either side.
   (exact values, no colour management, 10-17% smaller than Blender's PNG writer).
 - Patterns are in model space (`Kit._pos`), which now subtracts the attribute `hwm_shift`, so
   parts can be moved apart for a bake (`explode_ao`) without their patterns sliding.
+
+## Photographic surfaces
+
+The town's tiling surfaces (`T_BRICK`, `T_SLATE`, `T_CORRUG` ...: `core/src/tex.rs`) are generated
+in code, but any of them can instead be backed by a photographic PBR set: colour, normal,
+roughness, and optionally ambient occlusion and metallic. The starter sets are CC0, from
+ambientCG and Poly Haven (`assets/textures/CREDITS.md` lists each one's source and author).
+
+### Adding or replacing a set
+
+1. Make a folder `assets/textures/<set>/` and drop the maps in it, named by what they are:
+   `color`, `normal` (**OpenGL convention**, green up: ambientCG's `NormalGL`, Poly Haven's
+   `nor_gl`), `rough`, and if the set has them `ao` and `metal` (`.jpg` or `.png`; greyscale or
+   RGB). Commit them at 1K (1024 px); the 2K-8K originals are not needed. Add a line to
+   `assets/textures/CREDITS.md`.
+2. Add one line to the `photo!` list in `core/src/tex.rs`: the slot, the set, and the metres one
+   repeat covers across and down (measure it: a brick course is 75 mm, a concrete block course
+   225 mm, a pantile about 0.27 m across; Poly Haven gives each set's size). A new kind of surface
+   needs a new slot constant (after `T_PANEL`, before `T_COUNT`), a stand-in in `generate` and
+   `tile_m`, and a builder that uses it (`core/src/town*.rs`, `g.wall(f, T_<SLOT>, ...)`).
+3. `cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf` (seconds). It writes
+   `game/assets/surf_<set>.png` and `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
+4. Rebuild both clients. Re-bless the texture goldens (below) and look at scenario
+   `photo-mats` on both.
+
+A slot without a line in `photo!` stays generated (`tex::generate`), and every slot keeps its
+generated stand-in for when its set is taken out.
+
+### What `tools/maps` makes of a set (`tools/maps/src/surf.rs`)
+
+| file | what |
+|---|---|
+| `game/assets/surf_<set>.png` | colour, sRGB, `ao` multiplied in (strength `ao`, 0.6 by default), graded by `gain` and `sat`; 512 px (`size`) |
+| `game/assets-webgpu/surf_<set>_n.png` | normal map in the convention of the game's own quads (`Geo::quad_n`: green runs **down** the image, as the generated maps): the source's green is flipped. Blue is the real z (the WebGL client binds the file as it is); 512 px |
+| `game/assets-webgpu/surf_<set>_r.png` | R 255, G roughness (times `rough`), B metallic (`metal` map or constant); at most 256 px |
+
+Optional `set.txt` in the folder, `key = value` a line: `size`, `ao`, `gain`, `sat`, `rough`,
+`metal`, `bump` (normal strength). `--surf` redoes only the sets (only those whose files are
+older than their folder; `--all` forces).
+
+### How the clients use them
+
+- `tex::PHOTO` (made by `photo!`) gives each slot its file and size; `tex::tile_m` answers the
+  set's metres, so every builder's UVs follow; `meshgen::shipped_png` names the colour file as
+  for a model's atlas.
+- WebGPU: the slot is loaded like a model's atlas (`webgpu/src/lib.rs`, `load_step`): colour
+  from `assets/`, the maps from `assets-webgpu/` by `mats::maps_name` (`surf_<set>`), full PBR
+  through `mats::apply_maps` (roughness and metallic from the map, the normal map's spread
+  roughening the far mips). Ground slots (`surfaces::is_ground`: the setts) still get the wet
+  ground material on top. `gfx maps 0` shows them flat, as for the models.
+- WebGL: colour and normal map compiled in (`tex::photo_embedded`, feature `embed-textures`),
+  with a flat roughness (`meshgen::shipped_rough`, 0.85).
+
+### The goldens
+
+`tex.rs`'s `every_texture_slot_is_as_it_was` hashes, for each slot, either what `generate` makes
+or, for a photographic slot, the bytes of its three files. Replacing or re-grading a set changes
+its line: `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
+prints the table to paste.

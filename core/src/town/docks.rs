@@ -75,7 +75,8 @@ fn wall_face(g: &mut Gen, f: &F, wall: u8, s0: f32, s1: f32, y0: f32, y1: f32, o
     if outside {
         let lower = y1.min(2.0);
         if y0 < lower {
-            g.wall(f, T_BRICK, a, b, y0, lower);
+            // a Victorian warehouse: English-bond brick up to the sheeting
+            g.wall(f, T_BRICK_EB, a, b, y0, lower);
         }
         if y1 > 2.0 {
             g.wall(f, T_CORRUG, a, b, y0.max(2.0), y1);
@@ -83,7 +84,8 @@ fn wall_face(g: &mut Gen, f: &F, wall: u8, s0: f32, s1: f32, y0: f32, y1: f32, o
     } else {
         let lower = y1.min(2.0);
         if y0 < lower {
-            g.wall(f, T_BRICK_BUFF, a, b, y0, lower);
+            // inside, a later lining of concrete block
+            g.wall(f, T_BLOCK, a, b, y0, lower);
         }
         if y1 > 2.0 {
             g.wall(f, T_CORRUG, a, b, y0.max(2.0), y1);
@@ -411,8 +413,9 @@ fn rooms(g: &mut Gen, f: &F) {
         }
         for (p, q, is_door) in spans {
             let y0 = if is_door { 2.2 } else { 0.0 };
-            g.wall(f, T_BRICK_BUFF, p, q, y0, ROOM_H);
-            g.wall(f, T_BRICK_BUFF, q, p, y0, ROOM_H);
+            // the office and store room: rendered block, both faces
+            g.wall(f, T_RENDER, p, q, y0, ROOM_H);
+            g.wall(f, T_RENDER, q, p, y0, ROOM_H);
             if is_door {
                 g.cbox(f, 0x5a4a3a, p.0 - 0.14, p.1 - 0.06, p.0 + 0.14, p.1 + 0.06, 0.0, 2.2);
                 g.cbox(f, 0x5a4a3a, q.0 - 0.14, q.1 - 0.06, q.0 + 0.14, q.1 + 0.06, 0.0, 2.2);
@@ -464,6 +467,8 @@ fn outside(g: &mut Gen, f: &F) {
     let (qx0, qx1) = QUAY_X;
     g.cbox(f, 0x8a857a, qx0, QUAY_Z - 0.7, qx1, QUAY_Z, 0.0, 0.18);
     g.cbox(f, 0x6a665e, qx0, QUAY_Z - 0.05, qx1, QUAY_Z + 0.05, -2.6, 0.18);
+    g.wall(f, T_QUAY_GRANITE, (qx0, QUAY_Z + 0.06), (qx1, QUAY_Z + 0.06), -2.6, 0.0);
+    g.wall(f, T_QUAY_GRANITE, (qx1, QUAY_Z + 0.06), (qx0, QUAY_Z + 0.06), -2.6, 0.0);
     // the coping is a kerb to a swimmer (not to a man walking off it), broken at the ladders
     let mut at = qx0;
     for l in LADDERS.iter().copied().chain(std::iter::once(qx1 + 1.0)) {

@@ -744,7 +744,7 @@ impl Gen {
         for (x0, z0, x1, z1) in [(-0.1, -0.1, w + 0.1, 0.2), (-0.1, d - 0.2, w + 0.1, d + 0.1), (-0.1, 0.2, 0.2, d - 0.2), (w - 0.2, 0.2, w + 0.1, d - 0.2)] {
             self.cbox(f, 0x8d8b84, x0, z0, x1, z1, h - 0.1, h + 0.9);
         }
-        self.boxw(f, T_CONCRETE, w / 2.0 - 4.0, d / 2.0 - 3.0, w / 2.0 + 4.0, d / 2.0 + 3.0, h, h + 3.2);
+        self.boxw(f, T_PANEL, w / 2.0 - 4.0, d / 2.0 - 3.0, w / 2.0 + 4.0, d / 2.0 + 3.0, h, h + 3.2);
         self.slab(f, T_FELT, w / 2.0 - 4.0, d / 2.0 - 3.0, w / 2.0 + 4.0, d / 2.0 + 3.0, h + 3.2);
         let (ax, az) = f.p(w / 2.0 + 2.0, d / 2.0);
         self.p.col(0x6a6e73).prism(&tr(ax, h + 3.2, az), 0.12, 0.04, 8.0, 5, false);
@@ -775,7 +775,7 @@ impl Gen {
         self.slab(f, T_FELT, 0.0, 0.0, w, d, h);
         self.cbox(f, 0x8d8b84, -0.15, -0.15, w + 0.15, d + 0.15, h, h + 0.3);
         // stair tower
-        self.boxw(f, T_CONCRETE, w, 1.5, w + 4.0, 7.5, 0.0, h + 2.0);
+        self.boxw(f, T_PANEL, w, 1.5, w + 4.0, 7.5, 0.0, h + 2.0);
         self.slab(f, T_FELT, w, 1.5, w + 4.0, 7.5, h + 2.0);
         self.coll(f, 0.0, 0.0, w + 4.0, d, h + 2.0, true);
     }
@@ -882,11 +882,14 @@ impl Gen {
         for b in 0..bays {
             self.fac(f, F_IND, ((b + 1) as f32 * 12.0, 0.0), (b as f32 * 12.0, 0.0), 0.0, 6.0, b % 2 == 1);
         }
-        self.wall(f, T_CORRUG, (0.0, 0.0), (0.0, d), 0.0, 6.0);
-        self.wall(f, T_CORRUG, (0.0, d), (w, d), 0.0, 6.0);
-        self.wall(f, T_CORRUG, (w, d), (w, 0.0), 0.0, 6.0);
+        // one shed in three has gone to rust (by where it stands: no draw from the generator)
+        let (sx, sz) = f.p(0.0, 0.0);
+        let sheet = if crate::math::hash(sx as i32, sz as i32, 311) % 3 == 0 { T_CORRUG_RUST } else { T_CORRUG };
+        self.wall(f, sheet, (0.0, 0.0), (0.0, d), 0.0, 6.0);
+        self.wall(f, sheet, (0.0, d), (w, d), 0.0, 6.0);
+        self.wall(f, sheet, (w, d), (w, 0.0), 0.0, 6.0);
         // ridge runs front to back on big sheds: build the roof in a frame turned a quarter
-        self.gable_roof(f, T_CORRUG, T_CORRUG, 0.0, 0.0, w, d, 6.0, 2.2, 0.2);
+        self.gable_roof(f, sheet, sheet, 0.0, 0.0, w, d, 6.0, 2.2, 0.2);
         self.coll(f, 0.0, 0.0, w, d, 8.2, true);
     }
 

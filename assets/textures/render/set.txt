@@ -1,0 +1,2 @@
+# smooth cement render: the relief is gentle, half the normal map does
+nsize = 256

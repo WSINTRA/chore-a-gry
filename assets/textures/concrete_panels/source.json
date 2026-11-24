@@ -1,0 +1,13 @@
+{
+ "source": "ph",
+ "id": "concrete",
+ "authors": [
+  "Rob Tuytel"
+ ],
+ "name": "Concrete",
+ "dimensions_mm": [
+  4000,
+  4000
+ ],
+ "url": "https://polyhaven.com/a/concrete"
+}

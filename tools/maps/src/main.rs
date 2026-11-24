@@ -5,6 +5,7 @@
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml            # only what is out of date
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --all   # everything
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --full  # maps at the delivered size, occlusion kept (for comparing)
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf  # only the photographic surface sets
 //!
 //! What it writes, per model `<name>`:
 //!
@@ -18,6 +19,12 @@
 //! - `<name>.hwm.z`: the mesh file, zlib-compressed (the static server does not compress).
 //!
 //! The colour atlases are downloaded as delivered (`assets/<name>.png`).
+//!
+//! It also makes the files of the photographic surface sets in `assets/textures/<set>/`
+//! (`surf.rs`; assets/MAPS.md, "Photographic surfaces"): `game/assets/surf_<set>.png` and
+//! `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
+mod surf;
+
 use image::{codecs::png::{CompressionType, FilterType, PngEncoder}, ExtendedColorType, ImageEncoder};
 use std::{fs, io::Write, path::{Path, PathBuf}, time::SystemTime};
 
@@ -52,7 +59,7 @@ fn load(p: &Path) -> (u32, u32, Vec<u8>) {
     (im.width(), im.height(), im.into_raw())
 }
 
-fn save(p: &Path, w: u32, h: u32, rgb: &[u8]) -> u64 {
+pub(crate) fn save(p: &Path, w: u32, h: u32, rgb: &[u8]) -> u64 {
     let mut out = Vec::new();
     PngEncoder::new_with_quality(&mut out, CompressionType::Best, FilterType::Adaptive).write_image(rgb, w, h, ExtendedColorType::Rgb8).expect("png");
     fs::write(p, &out).expect("write");
@@ -100,7 +107,9 @@ fn main() {
     let mut names: Vec<String> = fs::read_dir(&src).expect("game/assets").filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
     names.sort();
     let (mut before, mut after, mut made) = ([0u64; 3], [0u64; 3], 0);
-    for file in &names {
+    // `--surf`: only the photographic surface sets
+    let surf_only = args.iter().any(|a| a == "--surf");
+    for file in names.iter().filter(|_| !surf_only) {
         let (from, size) = (src.join(file), fs::metadata(src.join(file)).map(|m| m.len()).unwrap_or(0));
         let kind = if file.ends_with("_n.png") { 0 } else if file.ends_with("_r.png") { 1 } else if file.ends_with(".hwm") { 2 } else { continue };
         let to = dst.join(if kind == 2 { format!("{file}.z") } else { file.clone() });
@@ -136,4 +145,6 @@ fn main() {
     println!("normal maps      {:6.2} MB -> {:6.2} MB", mb(before[0]), mb(after[0]));
     println!("roughness/metal  {:6.2} MB -> {:6.2} MB", mb(before[1]), mb(after[1]));
     println!("meshes           {:6.2} MB -> {:6.2} MB", mb(before[2]), mb(after[2]));
+    let s = surf::run(&root, all);
+    println!("surfaces         colour {:5.2} MB, normal {:5.2} MB, roughness {:5.2} MB", mb(s[0]), mb(s[1]), mb(s[2]));
 }

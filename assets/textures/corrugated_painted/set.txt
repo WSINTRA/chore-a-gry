@@ -1,0 +1,4 @@
+# the ribs must still catch the light a street away; a greyer, older paint
+bump = 1.8
+gain = 0.92
+sat = 0.7
