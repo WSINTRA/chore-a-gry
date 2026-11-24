@@ -1840,25 +1840,49 @@ mod tests {
         h
     }
 
-    /// What every generated texture (`T_TARMAC` .. `T_STONE`; `T_SKY` among them) hashed to
-    /// when this was written. A change meant to alter a texture updates its line: run
-    /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_generated_texture -- --nocapture`
+    /// Hash of what a slot is drawn with: for a slot backed by a photographic set (`PHOTO`),
+    /// the bytes of its three shipped files and its metres per repeat; otherwise what `generate`
+    /// makes.
+    fn slot_hash(t: usize) -> u64 {
+        let Some(i) = photo_line(t) else { return hash(&generate(t)) };
+        let (_, set, _, u, v) = PHOTO[i];
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for f in [format!("{root}/game/assets/surf_{set}.png"), format!("{root}/game/assets-webgpu/surf_{set}_n.png"), format!("{root}/game/assets-webgpu/surf_{set}_r.png")] {
+            let b = std::fs::read(&f).unwrap_or_else(|e| panic!("{f}: {e} (run tools/maps -- --surf)"));
+            for x in b.iter().chain(u.to_le_bytes().iter()).chain(v.to_le_bytes().iter()) {
+                h = (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
+    /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`).
+    fn golden_ids() -> Vec<usize> {
+        (0..26).chain(T_BRICK_EB..T_COUNT).collect()
+    }
+
+    /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
+    /// sets' files, the generated textures' pixels). A change meant to alter a texture, or a set
+    /// added, replaced or re-graded, updates its line: run
+    /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
     /// and copy the table it prints.
-    const GOLDEN: [u64; 26] = [
+    const GOLDEN: [u64; 33] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0x8dd8ab20b8ca303c, // 2 grass
-        0x8a700a0471329e68, // 3 brick
+        0x99e4419942944959, // 3 brick: photo, brick_estate
         0x60c96f997534a1b0, // 4 buff brick
         0xbd54b2cc65b9f7a8, // 5 pebble dash
         0x5c8eb35bf6301bb8, // 6 concrete
         0xaf1626ece18420e3, // 7 slate
-        0x68c553dc50792b57, // 8 pantile
-        0xf5b20b091f3d5207, // 9 corrugated
+        0xf55b6c180ea33396, // 8 pantile: photo, pantile
+        0x963e3d4b9961691b, // 9 corrugated: photo, corrugated_painted
         0xfbcfc24b69d5f49b, // 10 fence
         0xf05e63cc5a292eee, // 11 hedge
         0xa614d1fa362f58fd, // 12 sand
-        0xe3aa7553b49dcd55, // 13 cobbles
+        0x693bf040653067dd, // 13 cobbles: photo, setts
         0xe6e9faede0034cd1, // 14 water
         0x74c1c9fdce4c6022, // 15 felt
         0x4c19fef9ae3a91f6, // 16 foliage
@@ -1871,23 +1895,34 @@ mod tests {
         0xa8770b431339ccd4, // 23 crop
         0xe8bf1847119959d0, // 24 moor
         0xb7f96c2a551c56ca, // 25 stone
+        0x25a6187bd6a8ae5b, // T_BRICK_EB: photo, brick_english
+        0x7e3758040ab63335, // T_PRISON_STONE: photo, prison_stone
+        0x5eb2aa7cb928aa62, // T_QUAY_GRANITE: photo, quay_granite
+        0xbb133fb152860f27, // T_RENDER: photo, render
+        0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
+        0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
+        0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
     ];
 
-    /// Characterisation: every texture `generate` makes comes out as it did.
+    /// Characterisation: every texture slot is drawn with what it was (the files of the
+    /// photographic sets, or what `generate` makes).
     #[test]
-    fn every_generated_texture_is_as_it_was() {
+    fn every_texture_slot_is_as_it_was() {
+        let ids = golden_ids();
         let got: Vec<u64> = std::thread::scope(|sc| {
-            let hs: Vec<_> = (0..GOLDEN.len()).map(|t| sc.spawn(move || hash(&generate(t)))).collect();
+            let hs: Vec<_> = ids.iter().map(|t| sc.spawn(move || slot_hash(*t))).collect();
             hs.into_iter().map(|h| h.join().unwrap()).collect()
         });
         if std::env::var("TEX_GOLDEN").is_ok() {
             println!("    const GOLDEN: [u64; {}] = [", got.len());
-            for (t, h) in got.iter().enumerate() {
-                println!("        0x{h:016x}, // {t}");
+            for (t, h) in ids.iter().zip(&got) {
+                let what = PHOTO.iter().find(|p| p.0 == *t).map(|p| format!("photo: {}", p.1)).unwrap_or_else(|| "generated".into());
+                println!("        0x{h:016x}, // {t} {what}");
             }
             println!("    ];");
         }
-        let changed: Vec<usize> = (0..got.len()).filter(|t| got[*t] != GOLDEN[*t]).collect();
-        assert!(changed.is_empty(), "generated textures changed: ids {changed:?} (GOLDEN says how to update them when that is meant)");
+        assert_eq!(got.len(), GOLDEN.len(), "slots were added: GOLDEN says how to update the table");
+        let changed: Vec<usize> = (0..got.len()).filter(|k| got[*k] != GOLDEN[*k]).map(|k| ids[k]).collect();
+        assert!(changed.is_empty(), "texture slots changed: ids {changed:?} (GOLDEN says how to update them when that is meant)");
     }
 }
