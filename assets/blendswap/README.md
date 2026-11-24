@@ -57,6 +57,16 @@ Download these first. Each has a recipe in `blendswap.py`:
 More are worth a look: 25808 traffic lights, 25809 armco and 8587 UK road signs; 7008 and
 27219 blocks of flats; 9928 corrugated sheets.
 
+The simple street furniture is now modelled in the project (`assets/furniture.py`: lamps, guard
+railings, green cabinets, telephone poles, signals, the bypass barrier, road signs), so
+`bs_lamp`, `bs_railing`, `bs_cabinet`, `bs_pole`, 25808, 25809 and 8587 need no download. Where
+the bigger models can be had without spending Blendswap downloads (Poly Haven, Sketchfab), and a
+day-by-day plan for the rest, is `harness/out/alternatives/index.html`
+(`node harness/alternatives/page.mjs`, from `harness/alternatives/candidates.json` and
+`trials.json`). Any `.blend` works with `file=`: a Poly Haven model downloaded into
+`incoming/_ph_<slug>/` is trialled with
+`only=ph_<slug> file=incoming/_ph_<slug>/<slug>_1k.blend quick=1`.
+
 ## Making one
 
 The heavy work runs on the build machine, in the slot `blendswap`:

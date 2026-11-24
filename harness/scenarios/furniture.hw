@@ -1,0 +1,86 @@
+# Street furniture (assets/furniture.py, town/furniture.rs): the signals on the High Street with their railings and controller, a zebra's guard railings, estate lamps on concrete columns, telephone poles and wires on a terraced street and a lane, the bypass's barrier and the signs before its roundabout, a mini-roundabout sign, the school gate, the 30 limit at a town sign; by day, at dusk and at night
+time 11
+tp -640 -540 180
+wait 3
+photo -613 1.9 -547 -626 2.4 -550
+wait 1
+shot signals-high-street
+photo -652 6 -572 -640 1.5 -556
+wait 1
+shot signals-from-above
+tp -1434 -530 90
+wait 3
+photo -1452 2.0 -533 -1434 1.2 -538
+wait 1
+shot zebra-railings
+tp -28 -90 90
+wait 3
+photo -46 2.0 -91 -14 3.5 -95
+wait 1
+shot estate-lamps
+tp -806 -780 90
+wait 3
+photo -830 2.0 -783 -785 5 -790
+wait 1
+shot terrace-poles-wires
+tp -1050 -1598 200
+wait 3
+photo -1037 2.0 -1574 -1058 4 -1616
+wait 1
+shot lane-poles
+tp -1575 -380 0
+wait 3
+photo -1568 2.0 -340 -1578 1.8 -430
+wait 1
+shot bypass-barrier-signs
+photo -1580 1.8 -458 -1587 1.8 -485
+wait 1
+shot bypass-roundabout-sign
+photo -1583 1.8 -328 -1589 2.4 -353
+wait 1
+shot bypass-direction-sign
+tp -890 -232 225
+wait 3
+photo -884 2.0 -226 -898 1.5 -240
+wait 1
+shot mini-roundabout
+tp -893 -150 180
+wait 3
+photo -890 2.0 -149 -896 0.8 -166
+wait 1
+shot school-gate
+tp 60 -925 0
+wait 3
+photo 52 1.8 -922 61 1.8 -902
+wait 1
+shot town-sign-limit
+time 18.5
+tp -640 -540 180
+wait 3
+photo -626 2.2 -546 -641 2.4 -557
+wait 1
+shot signals-dusk
+tp -28 -90 90
+wait 3
+photo -46 2.0 -91 -14 3.5 -95
+wait 1
+shot estate-lamps-dusk
+time 22
+tp -640 -540 180
+wait 3
+photo -626 2.2 -546 -641 2.4 -557
+wait 1
+shot signals-night
+tp -28 -90 90
+wait 3
+photo -46 2.0 -91 -14 3.5 -95
+wait 1
+shot estate-lamps-night
+tp -1575 -380 0
+wait 3
+photo -1568 2.0 -340 -1578 1.8 -430
+wait 1
+shot bypass-night
+photo off
+state end
+expect fps > 20

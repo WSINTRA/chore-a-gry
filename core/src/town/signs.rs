@@ -330,6 +330,7 @@ pub(super) fn tile_signs(g: &mut Gen, x0: f32, z0: f32) {
     for (p, f) in town_signs() {
         if inside(*p) {
             g.town_sign(&F::facing(p[0], p[1], *f));
+            super::furniture::limit_sign(g, *p, *f);
         }
     }
 }

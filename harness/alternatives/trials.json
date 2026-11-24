@@ -1,0 +1,59 @@
+{
+  "summary": "Blendswap allows five downloads a day. The simple street furniture is now modelled in the project, so those downloads are no longer needed. For the big models, Poly Haven (CC0, direct download) and Sketchfab (CC, needs a free account but has no daily limit) cover the pylon, tower blocks, warehouses, dock crane, gasometer, chimney and conveyor. That leaves five Blendswap-only downloads, plus three backups.",
+  "modelled_note": "Built by assets/furniture.py in the props' style and placed by core/src/town/furniture.rs, each family behind a const switch in core/src/town.rs. The 'download' column is what the WebGPU client fetches for the family: colour atlas, normal and roughness maps, and the compressed mesh. The WebGL client compiles it in. Frame rate on the Mac Studio, uncapped, WebGPU: scenario furniture 177 mean / 121 lowest before and 167 / 106 (the new tiles carry the furniture; still far above the 60 the browser shows) after; estate 105 / 97 before and 108 / 103 (no measurable change). Download: WebGPU 149.5 MB to 151.1 MB, WebGL 94.7 MB to 95.7 MB after. Ratings are fit to a late-90s Teesside street, visual gain, and cost, each out of 5.",
+  "modelled": [
+    {"family": "prop_lamp", "parts": "steel, concrete", "tris": "466 / 378", "kb": "216 KB", "replaces": "the stand-in steel column and box (every town lamp, the bypass, roundabouts, promenade, viaduct)", "placed": "every 30 m on town roads and the bypass; concrete on estates and terraces", "rating": "fit 4, gain 5, cost 4", "switch": "FURN_LAMPS"},
+    {"family": "prop_railing", "parts": "panel, post", "tris": "240 / 24", "kb": "146 KB", "replaces": "nothing (new)", "placed": "both kerbs either side of each zebra, each arm of the three signalled junctions, outside Langrigg School's gate", "rating": "fit 5, gain 4, cost 4", "switch": "FURN_RAILINGS"},
+    {"family": "prop_cabinet", "parts": "bt, signal", "tris": "233 / 179", "kb": "487 KB", "replaces": "nothing (new)", "placed": "about one town street in three; a controller at each set of signals", "rating": "fit 4, gain 3, cost 3 (512 atlas: could drop to 256)", "switch": "FURN_CABINETS"},
+    {"family": "prop_pole", "parts": "body", "tris": "738", "kb": "65 KB", "replaces": "nothing (new)", "placed": "every 42 m along lanes and terraced streets, wires pole to pole, drop wires to terrace fronts", "rating": "fit 5, gain 5, cost 5", "switch": "FURN_POLES"},
+    {"family": "prop_signal", "parts": "body", "tris": "514", "kb": "97 KB", "replaces": "the stand-in pole and black box at the three High Street junctions", "placed": "left of each approach, lit aspects in its hoods", "rating": "fit 4, gain 4, cost 5", "switch": "FURN_SIGNALS"},
+    {"family": "prop_armco", "parts": "body", "tris": "160", "kb": "84 KB", "replaces": "nothing (new)", "placed": "the Skelby Bypass's central reservation, in 4 m lengths", "rating": "fit 5, gain 4, cost 4 (many instances)", "switch": "FURN_ARMCO"},
+    {"family": "prop_signs", "parts": "roundabout, school, limit30, mini, primary", "tris": "105 / 153 / 213 / 209 / 603", "kb": "424 KB", "replaces": "nothing (new)", "placed": "roundabout warnings 60 m before roundabouts; green direction signs 170 m before them on the bypass; mini-roundabout roundels; school warnings; the 30 limit at each town sign", "rating": "fit 3 (lettering approximated), gain 4, cost 4", "switch": "FURN_SIGNS"}
+  ],
+  "trial_note": "Downloaded from Poly Haven's public API (CC0, no account) into assets/blendswap/incoming/_ph_<slug>/, which is never committed. Each was imported with assets/blendswap.py (quick=1 renders a look sheet), and the roller shutter was baked through the whole pipeline. Nothing is shipped.",
+  "trialled": [
+    {"name": "Rollershutter Door (Poly Haven)", "url": "https://polyhaven.com/a/rollershutter_door", "licence": "CC0", "source_tris": "1,104", "out_tris": "1,104 (full bake: 236 KB at a 256 atlas)", "tex": "256", "sheet": "../../../assets/out/ph_rollershutter_door_q_sheet.png", "verdict": "Use instead of Blendswap 30220. Imports cleanly as a plain and a graffiti variant. At 256 the slats blur and the graffiti variant's colour lands on the housing, so ship the plain door at 512."},
+    {"name": "Modular Industrial Pipes 01 (Poly Haven)", "url": "https://polyhaven.com/a/modular_industrial_pipes_01", "licence": "CC0", "source_tris": "12,292", "out_tris": "3,999 (whole kit)", "tex": "512", "sheet": "../../../assets/out/ph_modular_industrial_pipes_01_q_sheet.png", "verdict": "Use for the gas works and power station: rusty flanged pipe runs, valves, bends. Split the kit into parts before shipping."},
+    {"name": "Large Iron Gate (Poly Haven)", "url": "https://polyhaven.com/a/large_iron_gate", "licence": "CC0", "source_tris": "37,684", "out_tris": "4,000", "tex": "512", "sheet": "../../../assets/out/ph_large_iron_gate_q_sheet.png", "verdict": "Backup. Too ornate (scrolls, rings) for HMP North Sands. Could serve as a park or cemetery gate."},
+    {"name": "Utility Box 01 (Poly Haven)", "url": "https://polyhaven.com/a/utility_box_01", "licence": "CC0", "source_tris": "4,404", "out_tris": "3,576", "tex": "512", "sheet": "../../../assets/out/ph_utility_box_01_q_sheet.png", "verdict": "Skip. A blue continental cabinet with English warning stickers, not the UK green type. Our prop_cabinet fits better at a tenth of the triangles."}
+  ],
+  "needs_note": "In priority order. Blendswap needs a signed-in account and allows five a day. Sketchfab needs one free account and has no daily limit. Read each Sketchfab page's licence on the day of download. Rows marked NC or 'Standard' are not CC-BY.",
+  "needs": [
+    {"site": "Blendswap", "url": "https://blendswap.com/blend/6093", "title": "Prison (nathanblanchard12)", "licence": "CC-BY", "author": "nathanblanchard12", "why": "The only CC-licensed prison found. Reading Gaol on Sketchfab is under Sketchfab's Standard licence and depicts a real prison."},
+    {"site": "Blendswap", "url": "https://blendswap.com/blend/23529", "title": "Deteriorated shed", "licence": "CC-BY", "author": "svidal", "why": "Allotment sheds: nothing comparable elsewhere."},
+    {"site": "Blendswap", "url": "https://blendswap.com/blend/27219", "title": "Block of flats", "licence": "check the page", "author": "see the page", "why": "The only Blendswap flats besides the Polish block; compare it with the Sketchfab 1960s Tower Block."},
+    {"site": "Blendswap", "url": "https://blendswap.com/blend/7008", "title": "Block of flats", "licence": "check the page", "author": "see the page", "why": "As above, for variety on The Heights."},
+    {"site": "Blendswap", "url": "https://blendswap.com/blend/9928", "title": "Corrugated sheets", "licence": "check the page", "author": "see the page", "why": "Loose sheeting for yards and sheds."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/1960s-tower-block-760e884bc12b488ca4e873f3a8126b0b", "title": "1960s Tower Block", "licence": "CC-BY 4.0", "author": "ElectricLeo", "why": "A UK 1960s tower block at 3.6k tris, for The Heights. Replaces Blendswap 6198."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/400kv-power-pylon-67e2edd4643b4c1082f660a9ee9ede37", "title": "400kV Power Pylon", "licence": "CC-BY 4.0", "author": "h1pp0p0t4mu5", "why": "British-style lattice pylon at 10.6k tris. Replaces Blendswap 25938 (a continental 'corset' tower)."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/abandoned-industrial-hangars-game-ready-33955ebb463e4efc975b121338d36e56", "title": "Abandoned Industrial Hangars", "licence": "CC-BY 4.0", "author": "Fevzi_Beydili", "why": "Corrugated sheds at 6k tris on one atlas."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/harbour-crane-kpp-10125-965188af6132410189a2eb1210f9095c", "title": "Harbour crane KPP-10.12.5", "licence": "CC-BY 4.0", "author": "Randonavt", "why": "Portal luffing crane for the Staithe. Pairs with yazjack's gantry, which the other import is doing."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/factory-chimeys-70c59fa56b054ffca65c11cbcd328825", "title": "Factory Chimeys", "licence": "CC-BY 4.0", "author": "ElectricLeo", "why": "Brick stacks at 6.6k tris."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/temple-gasworks-gasholder-4-5-3ecb59e06aea40bdb9b667199b3c6821", "title": "Temple Gasworks Gasholder 4 & 5", "licence": "CC-BY 4.0", "author": "r.hendry1", "why": "A real British gasholder. 504k tris, so it needs heavy decimation (tris=12000)."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/block-of-flats-1-fc5a4c3fdfc942b9a728cef5b4ccb362", "title": "Block of Flats 1 (and 2)", "licence": "CC-BY 4.0", "author": "rhcreations", "why": "Textured mid-poly blocks, about 26k tris each."},
+    {"site": "Sketchfab", "url": "https://sketchfab.com/3d-models/industrial-conveyor-belt-a3c3b8a28e004ad7bc97ac84f4a12fee", "title": "Industrial Conveyor Belt", "licence": "CC-BY 4.0", "author": "Juan.Sebastian.Solano", "why": "Works conveyor at 17.9k tris. The 1950s one is tagged NoAI, so skip it."}
+  ],
+  "plan_note": "The other import already has 25638 (bus stop), 11310 (shelter), 2742 (warehouse) and 9893 (crane). Furniture needs none: 25810, 25813, 25814, 9220, 25808, 25809 and 8587 are no longer wanted. Before this work the shortlist meant about four days of downloads. Now it is one day, plus a backup day only if the Sketchfab or Poly Haven picks disappoint.",
+  "plan": [
+    {"day": "Day 1 (5 downloads)", "items": [
+      {"title": "6093 Prison", "url": "https://blendswap.com/blend/6093", "note": "HMP North Sands wings"},
+      {"title": "23529 Deteriorated shed", "url": "https://blendswap.com/blend/23529", "note": "allotments"},
+      {"title": "27219 Block of flats", "url": "https://blendswap.com/blend/27219", "note": "The Heights, compare with Sketchfab"},
+      {"title": "7008 Block of flats", "url": "https://blendswap.com/blend/7008", "note": "The Heights, variety"},
+      {"title": "9928 Corrugated sheets", "url": "https://blendswap.com/blend/9928", "note": "yards"}
+    ]},
+    {"day": "Day 2 (backups, only if needed)", "items": [
+      {"title": "25938 Corset pylon", "url": "https://blendswap.com/blend/25938", "note": "only if the Sketchfab pylons fail"},
+      {"title": "6198 Sedesowiec block", "url": "https://blendswap.com/blend/6198", "note": "only if the Sketchfab blocks fail"},
+      {"title": "30220 Roller door", "url": "https://blendswap.com/blend/30220", "note": "only if the Poly Haven shutter is not liked"}
+    ]}
+  ],
+  "verdicts": {
+    "pylon": "Get a Sketchfab pylon (400kV Power Pylon, or rhcreations' 'Pylon' as a cheap backup). Skip Blendswap 25938 unless both fail.",
+    "flats": "The Sketchfab 1960s Tower Block is the right building type. Blendswap 27219 and 7008 are worth one day's downloads to compare; skip 6198 (a Polish block, 155k faces).",
+    "warehouse": "Keep 2742 (already being imported). Use Poly Haven's roller shutter instead of 30220 (trialled), plus Sketchfab hangars for variety. 23529 is still needed for allotment sheds.",
+    "crane": "Keep yazjack's CC0 gantry (9893, already being imported). Add the Sketchfab KPP portal crane for the quay.",
+    "prison": "Blendswap 6093 remains the only CC prison. Reading Gaol on Sketchfab is a better look, but it is under the Standard licence and is a real named prison.",
+    "industrial": "Sketchfab Temple gasholder (decimate hard), ElectricLeo chimneys, Poly Haven pipes (trialled) for the works. Skip the NoAI-tagged conveyor."
+  }
+}

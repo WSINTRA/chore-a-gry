@@ -23,8 +23,36 @@ struct F {
 
 const WORLD: F = F { ox: 0.0, oz: 0.0, rot: 0, ex: 1.0, ez: 0.0 };
 
+// Street furniture modelled for the game (assets/furniture.py, no third-party files), each family
+// behind its own switch: off, the town keeps what it had (the stand-in lamp column and signal
+// heads) or goes without (railings, cabinets, poles, barriers, signs). Placement is in
+// `town/furniture.rs`; the numbers below are where the models' working parts are.
+/// Street lights: galvanised steel columns on the main roads, concrete ones on estates and
+/// terraces (`PropModel::Lamp`).
+const FURN_LAMPS: bool = true;
+/// Pedestrian guard railings at zebra crossings, signalled junctions and the school gate.
+const FURN_RAILINGS: bool = true;
+/// Green roadside cabinets: the telephone network's along the streets, a controller at each set
+/// of signals.
+const FURN_CABINETS: bool = true;
+/// Wooden telephone poles with their wires along the lanes and terraced streets.
+const FURN_POLES: bool = true;
+/// 3-aspect signal heads on grey poles with push-button units, at signalled junctions.
+const FURN_SIGNALS: bool = true;
+/// Corrugated beam barrier down the bypass's central reservation.
+const FURN_ARMCO: bool = true;
+/// Road signs: roundabout and school warnings, speed limit and mini-roundabout roundels, the
+/// green primary-route direction signs on the bypass.
+const FURN_SIGNS: bool = true;
+/// The steel lamp's lantern: how far out along its bracket, and the height of the canopy's foot.
+const LAMP_STEEL_REACH: f32 = 0.95;
+const LAMP_STEEL_Z: f32 = 7.95;
+const LAMP_CONCRETE_REACH: f32 = 1.0;
+const LAMP_CONCRETE_Z: f32 = 6.95;
+
 mod docks;
 mod far;
+mod furniture;
 mod graph;
 mod places;
 mod dress;
@@ -466,10 +494,41 @@ impl Gen {
         self.c.colliders.push(Collider { min_x: x - 0.3, max_x: x + 0.3, min_z: z - 0.3, max_z: z + 0.3, h: gy + h, los: false });
     }
 
-    /// Sodium street light on a steel column.
+    /// Sodium street light on a steel column, its lantern out over the nearest road.
     fn lamp(&mut self, x: f32, z: f32) {
         let base = ground_y(x, z);
+        if FURN_LAMPS {
+            let dir = furniture::towards_road(x, z);
+            self.lifted(base, |g| g.lamp_model(x, z, dir, false));
+            return;
+        }
         self.lifted(base, |g| g.lamp0(x, z));
+    }
+    /// A street light whose lantern reaches out along `dir` (a unit vector on the map, towards
+    /// the road): the galvanised steel column of the main roads, or the older concrete one of
+    /// the estates and terraces. The stand-in column when `FURN_LAMPS` is off.
+    fn lamp_to(&mut self, x: f32, z: f32, dir: [f32; 2], concrete: bool) {
+        let base = ground_y(x, z);
+        if FURN_LAMPS {
+            self.lifted(base, |g| g.lamp_model(x, z, dir, concrete));
+        } else {
+            self.lifted(base, |g| g.lamp0(x, z));
+        }
+    }
+    fn lamp_model(&mut self, x: f32, z: f32, dir: [f32; 2], concrete: bool) {
+        let (part, reach, lz) = if concrete { ("concrete", LAMP_CONCRETE_REACH, LAMP_CONCRETE_Z) } else { ("steel", LAMP_STEEL_REACH, LAMP_STEEL_Z) };
+        let yaw = dir[0].atan2(dir[1]);
+        self.model0_part(PropModel::Lamp, part, x, z, yaw);
+        // the lit bowl under the lantern's canopy (the model leaves a dark recess for it)
+        let (lx, lzz) = (x + dir[0] * reach, z + dir[1] * reach);
+        let rot = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
+        if concrete {
+            self.p.lamp(0xffb45a).prism(&tr(lx, lz - 0.13, lzz), 0.11, 0.21, 0.125, 10, true);
+        } else {
+            self.p.lamp(0xffb45a).cuboid_m(&(tr(lx, lz - 0.05, lzz) * rot), v3(0.19, 0.07, 0.56), (1.0, 1.0, 1.0));
+        }
+        self.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(lx, lz - 0.15, lzz), dir: v3(0.0, -1.0, 0.0), color: 0xffa040, power: 1.0 });
+        self.c.colliders.push(Collider { min_x: x - 0.16, max_x: x + 0.16, min_z: z - 0.16, max_z: z + 0.16, h: lz - 0.4, los: false });
     }
     fn lamp0(&mut self, x: f32, z: f32) {
         self.p.col(0x5a5f63).prism(&tr(x, 0.0, z), 0.12, 0.07, 8.0, 6, false);
@@ -510,6 +569,17 @@ impl Gen {
             // window glass (the kiosk's panes) is its own surface, so that only it is see-through
             let g = if part.name == "glass" { self.p.glass(t) } else { self.p.tex(t) };
             g.append(&part.geo, &(mat * tr(part.pivot.x, part.pivot.y, part.pivot.z)));
+        }
+    }
+
+    /// One part of a Blender-built model of several (a family of street furniture,
+    /// assets/furniture.py: each part is exported about its own foot), as `model0` places a whole
+    /// model.
+    fn model0_part(&mut self, m: PropModel, part: &str, x: f32, z: f32, yaw: f32) {
+        let mat = tr(x, 0.0, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
+        let t = crate::meshgen::prop_tex(m);
+        for p in crate::meshgen::prop_models(m).iter().filter(|p| p.name == part) {
+            self.p.tex(t).append(&p.geo, &mat);
         }
     }
 

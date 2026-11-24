@@ -744,6 +744,13 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         let q = add(q.p, mul(q.l, side * (half + c.verge() + 0.5)));
         g.bus_flag(&F::free(q[0], q[1], -f[1], f[0]), routes);
     }
+    // the street furniture of the edge: railings at the zebra, poles, cabinets, the bypass's
+    // barrier, the signs before junctions (`town/furniture.rs`)
+    let mut keep: Vec<(f32, f32)> = stops.iter().map(|b| (b.0 - 10.0, b.0 + 10.0)).collect();
+    if zebra {
+        keep.push((zs - 12.0, zs + 12.0));
+    }
+    super::furniture::edge(g, n, gr, e, x0, z0, zebra.then_some(zs), &keep);
     if !town_class && c != Class::A {
         return;
     }
@@ -764,7 +771,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         let m = sec_at(at);
         if inside(x0, z0, m.p) {
             let p = add(m.p, mul(m.l, side * lamp_off(c)));
-            g.lamp(p[0], p[1]);
+            // the lantern reaches back over the road; concrete columns on estates and terraces
+            g.lamp_to(p[0], p[1], mul(m.l, -side), matches!(c, Class::Estate | Class::Terrace));
         }
     }
     let mut k = 0;
@@ -986,8 +994,11 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                     g.disc_paint(WHITE, c, 1.6, y + PAINT);
                 }
                 NodeKind::Signals => {
-                    // a signal head on a pole at the left of each approach
-                    for (p, d, cl) in &arms {
+                    // the signal heads, railings and controller of `town/furniture.rs`
+                    super::furniture::signals(g, &arms);
+                    // (or, with the models switched off, the stand-in head on a pole at the left
+                    // of each approach)
+                    for (p, d, cl) in arms.iter().filter(|_| !FURN_SIGNALS) {
                         let q = add(*p, mul(left(*d), -(cl.half() + 0.6)));
                         on_ground(g, q[0], q[1], |g| {
                             g.p.col(0x2c2f33).prism(&tr(q[0], 0.0, q[1]), 0.07, 0.07, 3.3, 6, false);
@@ -1625,6 +1636,11 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         ("station", _) => station::station(g, n, pl),
         (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
+    }
+    if pl.kind == "school" {
+        // guard railing outside the gate (`places::school` leaves it open at local x -21..-15)
+        let (gx, gz) = f.p(-18.0, -31.0);
+        super::furniture::school(g, n, [gx, gz]);
     }
 }
 
