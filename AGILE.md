@@ -447,6 +447,10 @@ on frame rate.
     four pieces, the collarbones, the feet: `Trunk`, `trunk_rig`, `relax_trunk`, `BACK*`,
     `HUNCH*`), the skin rig and its helpers, `Gait` and `pose_human`, seated, boarding, the face,
     the ragdoll, and the `Render` methods that pick a character's surfaces.
+  - [x] **10.2b** `render/cars.rs`: the car's surfaces (glass, doors, lamps, beams, the low
+    detail far off), `build_car`, the look of a driver in traffic, and the loads on a deck
+    (`sync_load` and its packing, moved intact). Its items are `pub(super)` at most, so
+    `render.rs` takes them with a private `use cars::*;`.
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -628,3 +632,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.1e sim/hazards.rs (sim.rs 1200 lines; 10 files over 1000 code lines, 42% of code) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1f sim/camera.rs; 10.1 done (sim.rs 1129 lines, 519 of them tests) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2a render/people.rs (render.rs 3192 -> 2225 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2b render/cars.rs (render.rs 1774 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
