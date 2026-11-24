@@ -9,6 +9,7 @@
 //! maps are linear with roughness in green and metallic in blue (glTF packing), and each mip is
 //! roughened by the spread of the normals it stands for, so that a surface seen from far away
 //! glints as broadly as its bumps would make it (no sparkle, no mirror-smooth far roads).
+use crate::character::CharacterMat;
 use crate::sky::Tune;
 use crate::surfaces::{is_ground, Foliage, Ground};
 use crate::water::WaterMat;
@@ -67,6 +68,8 @@ pub enum MatHandle {
     Foliage(Handle<Foliage>),
     /// open water that shows its bed and mirrors the scene (`water.rs`)
     Water(Handle<WaterMat>),
+    /// a character shaded by what each texel is made of (`character.rs`)
+    Character(Handle<CharacterMat>),
 }
 
 impl MatHandle {
@@ -78,6 +81,7 @@ impl MatHandle {
             MatHandle::Ground(h) => e.insert(MeshMaterial3d(h)),
             MatHandle::Foliage(h) => e.insert(MeshMaterial3d(h)),
             MatHandle::Water(h) => e.insert((MeshMaterial3d(h), bevy::light::NotShadowCaster)),
+            MatHandle::Character(h) => e.insert(MeshMaterial3d(h)),
         };
     }
 }
@@ -87,6 +91,8 @@ impl MatHandle {
 pub struct Maps {
     pub normal: Handle<Image>,
     pub orm: Handle<Image>,
+    /// the material ID, where the roughness map's red carries one (`character::id_image`)
+    pub id: Option<Handle<Image>>,
 }
 
 #[derive(Resource, Default)]
@@ -127,6 +133,8 @@ pub struct Mats {
     /// open water at high quality, by kind (`surfaces.rs` makes them), and the plain materials
     /// that stand in for them at low quality
     pub water: HashMap<WaterKind, Handle<WaterMat>>,
+    /// the characters with an ID pass, by texture id (`character.rs`)
+    pub character: HashMap<usize, Handle<CharacterMat>>,
     water_plain: HashMap<WaterKind, Handle<StandardMaterial>>,
     /// low quality: wetness is only a darker, glossier road (no puddles, no reflections)
     pub plain_wet: bool,
@@ -207,6 +215,9 @@ impl Mats {
             Mat::Tex(t) => {
                 if let Some(h) = self.ground.get(&t) {
                     return MatHandle::Ground(h.clone());
+                }
+                if let Some(h) = self.character.get(&t) {
+                    return MatHandle::Character(h.clone());
                 }
                 if let (tex::T_TREES, Some(h)) = (t, &self.trees) {
                     return MatHandle::Foliage(h.clone());
@@ -323,7 +334,7 @@ impl Mats {
                     }
                 }
                 // (tints are never these)
-                MatHandle::Ground(_) | MatHandle::Foliage(_) | MatHandle::Water(_) => {}
+                MatHandle::Ground(_) | MatHandle::Foliage(_) | MatHandle::Water(_) | MatHandle::Character(_) => {}
             }
         }
         for h in self.glass.values() {
@@ -701,7 +712,8 @@ pub fn make_maps(normal_png: &[u8], orm_png: &[u8], images: &mut Assets<Image>) 
     let (normal, spread) = normal_image(w, h, &n);
     drop(n);
     let (w, h, r) = decode(orm_png, false)?;
-    Ok(Maps { normal: images.add(normal), orm: images.add(orm_image(w, h, r, Some(&spread))) })
+    let id = crate::character::id_image(w, h, &r).map(|i| images.add(i));
+    Ok(Maps { normal: images.add(normal), orm: images.add(orm_image(w, h, r, Some(&spread))), id })
 }
 
 /// Gives the material of texture `t` its maps.
