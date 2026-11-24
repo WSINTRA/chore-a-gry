@@ -343,7 +343,7 @@ from `report.html` and from the frames.
   Proof: `fix-police-b/05-crossing-over`: heat 0 and no police for the whole run, the chase
   1:52-3:00 and the `safe` narration from 3:00 (`frames/t00180.jpg`); `fix-police-b/11-the-road-back`:
   heat 0, cops 0 through Mallone's chase 0:18-2:07 and the rest of the scene (`frames/t00060.jpg`).
-- [ ] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
+- [x] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
   FLOGGED ("JOB LOST: you were in no state to finish it") `story_n` stays 1 with the same objective;
   Mallone's lads beat him, he is NICKED at 1:25, and three gang cars stand parked with nobody
   chasing (2:10-4:48, `frames/t00047.jpg`). The stage only finished when the run drove to its mark
@@ -371,17 +371,17 @@ from `report.html` and from the frames.
   `going_down_fades_costs_what_it_says_and_puts_him_back_at_the_retry`, `a_car_that_rams_him_is_not_his_wreck`;
   `fix-police-b/11-the-road-back` 7:46 FLOGGED (£39) with the screen going down to black
   (`frames/t00466.jpg`, `t00469.jpg`); the wrecked-van run under P1.
-- [ ] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
+- [x] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
   `11-the-road-back-try1` 20:12 (`frames/t01213.jpg`): for m4 and m8 the camera sits behind the
   constable at the Garth Road roadblock with the LADJO subtitle and no Ladjo. Likely
   `core/src/story/director.rs` (talk shot speaker lookup picks the cast `constable`). Fixed when:
   his lines are shot on him.
-- [ ] **P46 11's marks: no way out the back, Number 31's door on a fence.** The `ginnel` target is
+- [x] **P46 11's marks: no way out the back, Number 31's door on a fence.** The `ginnel` target is
   25 m away across a garden fence with no gap (`11-the-road-back-try1` 21:02, `frames/t01262.jpg`;
   the run jumped in both runs); `door31` puts the beam on the party fence between two gardens
   (10:36, `t00636.jpg`). Likely `story/scenes/11-the-road-back.txt` marks, `core/src/town` back
   gardens. Fixed when: he can walk both.
-- [ ] **P47 The viaduct: he cannot walk onto the deck, and the deck is not cleared for the scene.**
+- [x] **P47 The viaduct: he cannot walk onto the deck, and the deck is not cleared for the scene.**
   `11-the-viaduct` 0:25-1:10: the walk from `approach` drops him onto the field under the arches
   (y 22 to 12), stuck in the dark until the run jumps (`frames/t00025.jpg`); in the confrontation a
   horse and trap ("Get on the trap" in the cut), two strangers and a queue of cars, one driving

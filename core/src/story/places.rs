@@ -28,6 +28,10 @@ impl Spot {
     }
 }
 
+/// How far in front of a house's front door the spot of a `door` place is: its front garden
+/// (5.3 m, `town::council_block`) and a step onto the pavement.
+const DOOR_OUT: f32 = 6.5;
+
 /// Finds a place by any part of its name (any case), and a spot in front of it looking at it:
 /// for a landmark on a site of its own, just inside the front of the site; for anything else the
 /// pavement or verge of the road in front of it.
@@ -44,6 +48,11 @@ pub fn find(name: &str) -> Option<Spot> {
     // old town's blocks); anything else: the pavement or verge of the road in front of it
     let p = if pl.half > 0.0 {
         crate::roads::add([pl.x, pl.z], crate::roads::mul(face, pl.half - 1.0))
+    } else if pl.kind == "door" {
+        // a front door (moved onto a house's, facing its road: `roads::layout::snap_spots`):
+        // straight out from it, through the front garden to the pavement just outside the gate,
+        // so that marks in front of it are on its path whatever road is nearest
+        crate::roads::add(front, crate::roads::mul(face, DOOR_OUT))
     } else {
         match n.place_spot(k) {
             Some(sp) if crate::roads::dist(n.out(sp, 0.0), front) < 60.0 => n.pave(sp),

@@ -266,8 +266,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // traps and people differ from there on. HMP North Sands' gatehouse: 01-out starts him at
     // the wicket in its arch, so from the story's start at frame 530 on where he is, what is
     // ahead of him, the cut's camera and what follows differ; the 530 frames before are told as
-    // they were)
-    const GOLDEN: u64 = 0x5a743019857a76d4;
+    // they were. P42's stand-down: from the scene's second frame (532) the heat of 1 is let go
+    // and the lookouts are held (`heat`, `heat_points`, `gang_lookouts`, the HUD's `level` and
+    // `cool`, the fight panel's `bias`, the siren in `audio`), so the police and the gang lad
+    // they would have sent never come (`humans`, `cars`, `nodes`) and the traffic drawn after
+    // that differs (a horse and trap at frame 610: `traps`, `trap_dist`, `hooves`); frames
+    // before the scene are told as they were)
+    const GOLDEN: u64 = 0xc7fcc262ace888f2;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

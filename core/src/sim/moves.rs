@@ -1286,4 +1286,18 @@ mod tests {
         run(&mut s, Input::default(), 4.5);
         assert!(s.player.moves.stamina > 0.95, "breath back to {}", s.player.moves.stamina);
     }
+
+    /// On Skelby Viaduct's deck, by its south end where the bays under it are filled, he runs into
+    /// the parapet and stops there; he is not thrown over it to the field 10 m below (P47).
+    #[test]
+    fn the_parapet_of_the_viaduct_stops_him_at_its_ends_too() {
+        for z in [-760.0f32, -783.5, -850.0] {
+            let mut s = alone(-1322.6, z);
+            let y0 = s.player.y;
+            s.player.heading = -PI / 2.0;
+            s.cam.yaw = -PI / 2.0;
+            run(&mut s, Input { fwd: 1.0, sprint: true, ..Default::default() }, 2.5);
+            assert!((s.player.y - y0).abs() < 0.3 && s.player.x > -1329.0, "at z {z} he went over the parapet: {:.1},{:.1} at y {:.1} (deck {y0:.1})", s.player.x, s.player.z, s.player.y);
+        }
+    }
 }

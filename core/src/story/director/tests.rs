@@ -334,3 +334,187 @@ fn a_cut_scene_shields_him_and_a_finished_scene_lets_the_police_back() {
     sim.crime(0.0, 1);
     assert_eq!(sim.heat.level, 1, "outside a scene a crime calls them");
 }
+
+/// A chase lost (he goes down, P43): the motors are called off at once, nothing is set up while
+/// he is down, and once he is up it is set up again from where it began, in a motor of the kind
+/// he had, with the motors after him again and the same stage, not counted.
+#[test]
+fn a_lost_chase_is_set_up_again_from_its_start() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20264);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    // (as the scenario does: a hatch, and he is sat in it as the chase begins)
+    d.update(&mut sim, DT);
+    let (x0, z0, h0) = (sim.player.x, sim.player.z, sim.player.heading);
+    sim.spawn_car(CarKind::Hatch, x0 + 3.0, z0, h0, 0);
+    sim.mount_nearest();
+    skip_to(&mut d, &mut sim, "chase");
+    let n = num(&d, "story_n");
+    let from = (sim.player.x, sim.player.z);
+    assert!(sim.player.car.is_some());
+    assert!(sim.gang.forced.is_some(), "the chase sends his motors");
+    // far off, down and out: the job is lost
+    let (fx, fz) = (from.0 + 300.0, from.1 + 200.0);
+    let car = sim.player.car.unwrap();
+    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == car) {
+        c.x = fx;
+        c.z = fz;
+    }
+    sim.player.x = fx;
+    sim.player.z = fz;
+    sim.player.dead = true;
+    sim.job_fail("You were in no state to finish it");
+    d.update(&mut sim, DT);
+    assert!(sim.gang.forced.is_none(), "his motors are not called off when he goes down");
+    for _ in 0..120 {
+        d.update(&mut sim, DT);
+    }
+    assert!(sim.jobs.active.is_none(), "set up again while he is down");
+    assert!((sim.player.x - fx).hypot(sim.player.z - fz) < 1.0, "moved while he is down");
+    // up again: set up from its start
+    sim.player.dead = false;
+    sim.player.car = None;
+    d.update(&mut sim, DT);
+    assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n"), field(&d, "story_mode")), ("chase".into(), n, "chase".into()));
+    assert!(sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the chase's job is not running again");
+    assert!(sim.gang.forced.is_some(), "no motors after him again");
+    assert!((sim.player.x - from.0).hypot(sim.player.z - from.1) < 40.0, "not put back where the chase began: {:.0},{:.0} not {:.0},{:.0}", sim.player.x, sim.player.z, from.0, from.1);
+    let i = sim.player_car().expect("not put back in a motor");
+    assert_eq!(sim.cars[i].kind, CarKind::Hatch);
+    assert!(d.ui(&sim).unwrap().contains("\"fade\":1.00"), "no fade up from black");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// A chase lost by going down, the game running as it does in play (P43 with P44): the screen
+/// goes to black once and comes up once, he is moved once (by `Sim::respawn`, straight to where
+/// the chase is set up again, beside a fresh motor of his kind), the chase is called again on the
+/// same stage, and his cash is down by the bill and nothing more.
+#[test]
+fn a_chase_lost_by_going_down_wakes_once_behind_one_fade_and_runs_again() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20264);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.update(&mut sim, DT);
+    let (x0, z0, h0) = (sim.player.x, sim.player.z, sim.player.heading);
+    sim.spawn_car(CarKind::Hatch, x0 + 3.0, z0, h0, 0);
+    sim.mount_nearest();
+    skip_to(&mut d, &mut sim, "chase");
+    let n = num(&d, "story_n");
+    let from = (sim.player.x, sim.player.z);
+    assert!(sim.gang.forced.is_some(), "the chase sends his motors");
+    assert!(sim.story.stand_down && !sim.story.shield);
+    run(&mut d, &mut sim, 0.5);
+    // his motor blows up under him
+    sim.player.cash = 1000;
+    let car = sim.player.car.expect("not in his motor");
+    let ci = sim.cars.iter().position(|c| c.id == car).unwrap();
+    sim.explode_car(ci);
+    assert!(sim.player.dead, "the motor blew up and he was fine");
+    let billed = sim.player.cash;
+    assert!(billed < 1000, "no bill");
+    let (mut jumps, mut last) = (0, (sim.player.x, sim.player.z));
+    let (mut fade, mut peak, mut rises_after_peak) = (0.0f32, 0.0f32, 0);
+    let mut again = None;
+    for f in 0..(9.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        let p = (sim.player.x, sim.player.z);
+        if (p.0 - last.0).hypot(p.1 - last.1) > 4.0 {
+            jumps += 1;
+        }
+        last = p;
+        if let Some(u) = d.ui(&sim) {
+            let v: f32 = u.split("\"fade\":").nth(1).and_then(|r| r[..r.find(',').unwrap()].parse().ok()).unwrap();
+            if peak > 0.99 && v > fade + 0.01 {
+                rises_after_peak += 1;
+            }
+            fade = v;
+            peak = peak.max(v);
+        }
+        if again.is_none() && !sim.player.dead && sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
+            again = Some(f);
+        }
+    }
+    assert!(again.is_some(), "the chase was not called again: {}", d.snapshot());
+    assert!(peak > 0.99, "never went to black");
+    assert_eq!(rises_after_peak, 0, "a second fade after the wake");
+    assert_eq!(jumps, 1, "moved {jumps} times");
+    assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n"), field(&d, "story_mode")), ("chase".into(), n, "chase".into()));
+    assert!(sim.gang.forced.is_some(), "no motors after him again");
+    assert!((sim.player.x - from.0).hypot(sim.player.z - from.1) < 40.0, "not put back where the chase began");
+    let i = sim.player_car().expect("not put back in a motor");
+    assert_eq!(sim.cars[i].kind, CarKind::Hatch);
+    assert_ne!(sim.cars[i].id, car, "back in the burnt-out wreck");
+    assert!(sim.player.cash <= billed, "cash went up from {billed} to {} going down", sim.player.cash);
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// In a conversation his lines are shot over the shoulder of whoever he is talking to, not of
+/// somebody else in the scene (11's constable up Garth Road, P45).
+#[test]
+fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_stage_id") == "hide" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "hide");
+    d.goto(&mut sim);
+    let mut shot = false;
+    for _ in 0..400 {
+        d.update(&mut sim, DT);
+        let line = field(&d, "story_line");
+        if line == "m4" || line == "m8" {
+            let (cam, _, _) = d.camera.expect("a talk has its camera");
+            let (mx, mz, _) = d.actor_pos(&sim, "maureen").unwrap();
+            let (cx, cz, _) = d.actor_pos(&sim, "constable").unwrap();
+            let to_m = (cam[0] - mx).hypot(cam[2] - mz);
+            assert!(to_m < 3.0, "his line is shot {to_m:.0} m from Maureen ({:.0} m from the constable)", (cam[0] - cx).hypot(cam[2] - cz));
+            shot = true;
+        }
+        if field(&d, "story_mode") == "talk" {
+            d.next();
+        }
+    }
+    assert!(shot, "never got to his line: {}", d.snapshot());
+}
+
+/// A scene that keeps a road clear (`clear`, the viaduct's deck in 11, P47): no traffic is sent
+/// onto it while it runs, what is on it goes when a cut scene begins, and it is open again after.
+#[test]
+fn a_scene_keeps_its_road_clear_of_traffic() {
+    let id = "11-the-viaduct";
+    let mut sim = Sim::new(20266);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.update(&mut sim, DT);
+    assert_eq!(sim.closed.len(), 1);
+    let (dx, dz, _) = d.mark("deck").unwrap();
+    let on_deck = |sim: &Sim| sim.cars.iter().filter(|c| c.driver == Driver::Ai && sim.in_closed(c.x, c.z)).count() + sim.humans.iter().filter(|h| h.kind == HKind::Ped && !h.actor && sim.in_closed(h.x, h.z)).count();
+    // something already on it (as when the scene follows on), gone at the first cut
+    let car = sim.spawn_car(CarKind::Sedan, dx + 2.6, dz + 30.0, PI, 0);
+    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == car) {
+        c.driver = Driver::Ai;
+    }
+    d.flush(&mut sim);
+    assert_eq!(on_deck(&sim), 0, "traffic left on the deck at a cut");
+    // nothing sent on to it (and, out of sight, none on the way to it)
+    for _ in 0..40 {
+        run(&mut d, &mut sim, 0.5);
+    }
+    look(&mut sim, (dx + 400.0, dz + 400.0), (dx + 800.0, dz + 800.0));
+    d.unseen(&mut sim);
+    let deck = crate::roads::net().nearest(dx, dz, 10.0).unwrap().edge;
+    assert!(sim.closed_edge(deck));
+    assert!(!sim.cars.iter().any(|c| c.driver == Driver::Ai && c.ai.as_ref().is_some_and(|ai| sim.closed_between(ai.fi, ai.ti) || sim.closed_between(ai.ti, ai.ni))), "a car is sent over the deck");
+    d.stop(&mut sim);
+    assert!(sim.closed.is_empty(), "the road is not opened again");
+}

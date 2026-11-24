@@ -103,11 +103,12 @@ Header lines:
 | `music <cue>` | music when it begins |
 | `start <mark> [teleport]` | where the player is put when the scene is jumped to (harness, reload); with `teleport`, also when it follows on in play |
 | `place <alias> "<name>" [fallback "<name>"]` | a named place, found at run time exactly as `place <name>` finds it (any part of the name). Never coordinates. A place the map lacks needs a fallback and is listed in the status table |
-| `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it |
+| `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it (for a front door, a `door` place, the pavement straight out from the door past its front garden, 6.5 m from it: `front 0 5` is on its path a step from the door) |
 | `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
 | `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (below) it is the face they pull. `pose`, `gesture`, `hand`: see "Performance" below. `on`: Ladjo only, sat on a scene vehicle |
 | `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap` |
 | `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
+| `clear <mark> <radius>` | the road round a mark is the scene's while it runs: no traffic, traps or passers-by are sent onto a road that passes within `radius` metres of it, and those already there go once out of sight, or all at once when a cut scene begins (`Sim::closed`, `sight.rs`). The cars at the kerbs, his own motor and the scene's own stay |
 | `done <effects>` | when the last stage is done |
 
 Stages run one after another (a stage whose `if` does not hold is passed over):
@@ -133,7 +134,7 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 | `escape` | gets the police heat to nothing | `Sim::heat` |
 | `fight <cast>[:<style>]...` | a street fight with those of the scene's people (styles `brawler boxer big coward`; brawler by default): they come at him with their fists, take turns, and it is done when every one has had enough; if they leave him on the floor they come again a few seconds later | `fight.rs`, `boxing.rs` |
 | `bout <cast> <style> <mark>` | a fair fight with one of them in a ring of onlookers on a mark, with a referee and a count; lost, it is fought again | `Sim::bout_with` |
-| `chase <cars> <mark> [radius]` | gets there in a vehicle with that many of Mallone's motors after him; they are called off when he arrives | `Sim::gang_chase`, a job target, `Mode::Drive` |
+| `chase <cars> <mark> [radius]` | gets there in a vehicle with that many of Mallone's motors after him; they are called off when he arrives. Lost (flogged, nicked), they are called off at once, and once he is on his feet it is set up again as it began, behind a fade: he is put back where the stage started, in a motor of the kind he was in then (or on foot), and fresh motors come after him | `Sim::gang_chase`, a job target, `Mode::Drive` |
 | `passenger <vehicle> <driver> <mark> [dialogue]` | is driven there by one of them in the scene's vehicle (she takes the shortest way by road; his keys do nothing); the dialogue plays over the ride like narration; she gets down at her door when it pulls up | `driven.rs` |
 | `job <kind> [seed]` | does one of the game's jobs (`gry`, `hay`, ...) | `Sim::job_start` |
 | `work <n>` | does n jobs of his choosing from the boards | `Jobs::done` |
@@ -201,7 +202,7 @@ the line's syllables. A scene says the rest:
 | expression | `neutral wary warm amused angry afraid grief` (blended over a third of a second) | `cast ... face <e>`, `say ... face <e>`, timeline `face <cast> <e>` |
 | gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins`; played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
 | hand pose | `auto` (what the gesture or what he holds wants) `relaxed fist point open reins mug pockets` | `cast ... hand <h>`, timeline `hand <cast> <h> [left\|right]` |
-| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
+| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) `sit-ground` (on the ground itself, knees up) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
 | look | a cast member, mark or vehicle; `ahead` (looks nowhere in particular); `auto` (back to the speaker) | timeline `look <cast> <at>` |
 
 Ladjo's gestures, hands and poses apply only while the scene has control of him (cut scenes,
@@ -221,7 +222,8 @@ the last one, with Ladjo where it left him, puts out its cast, props and vehicle
 is not looking; the rest wait until their marks are out of sight, and someone a stage needs
 before then walks in from out of sight. What a finished scene leaves in view stays until he looks
 away. `put` on someone in view is a walk, finished once out of sight (in a cut scene it is at
-once: the cut frames it). A cut scene, a `teleport` or a jump puts everything out at once. The
+once: the cut frames it, and someone knocked down is lifted off the floor onto the mark, for
+the cut to pose: a man beaten in a `fight` sat up on the road with `pose <cast> sit-ground`). A cut scene, a `teleport` or a jump puts everything out at once. The
 cob's tether (`flag cob.gone`, the gry job) changes only out of sight too, so set the flag before
 he can see the wagon (01 sets it as it begins).
 
@@ -280,7 +282,9 @@ A short example (beat 3's offer, abridged):
   `Cam::fov`), moves, poses, gestures, subtitles, sounds, music, fades, titles and letterbox,
   played in the world itself. Space skips (everything still to happen happens at once).
 - **Conversations**: the player stops, the camera looks at whoever speaks over the other's
-  shoulder, subtitles carry the speaker's name and colour and highlight the Romanes, choices on
+  shoulder (when he speaks, over the shoulder of the last of the others in the conversation to
+  speak, else the nearest of them; on the other side, or closer in, where a wall is behind),
+  subtitles carry the speaker's name and colour and highlight the Romanes, choices on
   1-4. Narration plays over the game without taking it.
 - **Words**: known words replace their English on the HUD (prompts, the job panel, the board,
   toasts); a word floated over a thing (`label`) is met; the pause menu has a wordbook page with

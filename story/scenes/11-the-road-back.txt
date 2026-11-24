@@ -32,14 +32,21 @@ mark bridgeend bridge   front    0   -2
 mark garth     shops    front   14   -6
 mark roadblock shops    front  -12   -6.5
 mark copmark   shops    front  -10   -3.8
-# the front doors on Garth Road, from the pavement in front of each, facing the door (`front
-# <right> <forward>`): Maureen's and Number 14 on the west side, Number 31 on the east side
-mark door31    n31      front    0    5.2
-mark door14    n14      front    0    6.0
-mark door      maureens front    0    6.6
-mark maureen   maureens front    0.6  8.0
-# out the back: the side street that runs west past the end of her house, 30 m on
-mark ginnel    maureens front  -15   30
+# the front doors on the Garth: a door's spot is on the pavement straight out from it, past the
+# gate of its front garden, 6.5 m from the door (`front <right> <forward>`): Number 14 on the west
+# side of Garth Road, Number 31 on the east side, Maureen's on the corner of Crane Road, her door
+# looking down it to the corner
+mark door31    n31      front    0    5.0
+mark door14    n14      front    0    5.0
+mark door      maureens front    0    4.6
+mark maureen   maureens front    0    5.7
+# out the back: through her house (a cut), out of her back door near its end wall, and down
+# the bottom of the garden (its back is open: no fence) to the back lane behind Beck Drive's
+# gardens, where the ginnels run between the backs
+mark backdoor  maureens front    2.7 15.3
+mark ginnel    maureens front    2.7 29.0
+# the bottom of her garden, looking back up it at the back door
+mark backcam   maureens front    2.7 19.6
 # the south end of the viaduct's deck, on the northbound side (as in 11-the-viaduct)
 mark approach  viaduct  centre  -2.6 120
 
@@ -56,11 +63,11 @@ stage chase chase 3 garth 12
   start music the-boot
   then music stop
 
-stage n31 go door31 2
+stage n31 go door31 1.5
   text "Number 31. They used to wave to him"
   then toast "The light goes off behind the curtain."
 
-stage n14 go door14 2
+stage n14 go door14 1.5
   text "Number 14, across from Back Green"
   then toast "A chain on the door, a face, and the door shut."
 
@@ -69,6 +76,8 @@ stage door go door 2.5
 
 stage hide talk maureen hide
   text "Maureen"
+
+stage out cut out
 
 stage ginnels go ginnel 4
   text "Out the back and through the ginnels. The {muskra|police} have Garth Road shut"
@@ -94,3 +103,15 @@ dialogue hide
   say m7 maureen "Out the back, over the wall, down the ginnel. They've not the brains to watch the back." gesture point
   say m8 ladjo "Ta, Maureen." note "it means a great deal more than that" face warm
   say m9 maureen "Go on. And don't you come back here, d'you hear me? Not ever. Go and be happy somewhere." note "crying a bit and cross about it" face grief gesture wave
+
+# ------------------------------------------------------------------ out the back
+
+cut out
+  # through the house and out of the back door, behind a fade
+  0    shot 2.2 medium on ladjo angle 25 lens 40
+  0.4  fade out 1.4
+  1.8  sound door
+  2.2  do teleport backdoor
+  2.2  shot 3.8 full on ladjo from backcam lens 32 height 1.7
+  2.4  fade in 1.2
+  6    end

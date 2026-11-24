@@ -131,6 +131,8 @@ pub enum Pose {
     SitStep,
     SitBale,
     SitSeat,
+    /// On the ground itself, knees up (a man knocked down and sat up on the road).
+    SitGround,
 }
 
 impl Pose {
@@ -143,6 +145,7 @@ impl Pose {
             Pose::SitStep => 3,
             Pose::SitBale => 4,
             Pose::SitSeat => 5,
+            Pose::SitGround => 6,
         }
     }
     pub fn sat(self) -> bool {
@@ -446,6 +449,9 @@ pub struct Scene {
     pub(crate) cast: Vec<Placement>,
     pub(crate) vehicles: Vec<VehicleDef>,
     pub(crate) props: Vec<PropDef>,
+    /// `clear <mark> <radius>`: the road round a mark kept clear of traffic, traps and passers-by
+    /// while the scene runs: (mark, radius, line).
+    pub(crate) clear: Vec<(String, f32, usize)>,
     pub(crate) stages: Vec<StageDef>,
     pub(crate) dialogues: Vec<Dialogue>,
     pub(crate) cuts: Vec<Cut>,
@@ -751,6 +757,7 @@ fn parse_pose(s: &str) -> Option<Pose> {
         "sit-step" => Some(Pose::SitStep),
         "sit-bale" => Some(Pose::SitBale),
         "sit-seat" => Some(Pose::SitSeat),
+        "sit-ground" => Some(Pose::SitGround),
         _ => None,
     }
 }
@@ -952,7 +959,7 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
         "pose" if t.len() >= 4 => match parse_pose(&t[3]) {
             Some(pose) => Ev::Pose { cast: a(2), pose },
             None => {
-                p.err(n, "pose is stand, sit, lean, sit-step, sit-bale or sit-seat");
+                p.err(n, "pose is stand, sit, lean, sit-step, sit-bale, sit-seat or sit-ground");
                 return None;
             }
         },
@@ -1101,7 +1108,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                         "pose" => {
                             match parse_pose(&a(i + 1)) {
                                 Some(q) => pl.pose = q,
-                                None => p.err(n, "pose is stand, sit, lean, sit-step, sit-bale or sit-seat"),
+                                None => p.err(n, "pose is stand, sit, lean, sit-step, sit-bale, sit-seat or sit-ground"),
                             }
                             i += 2;
                         }
@@ -1142,6 +1149,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 }
                 s.vehicles.push(v);
             }
+            "clear" if t.len() >= 3 => s.clear.push((a(1), num(t.get(2)).unwrap_or(0.0), n)),
             "prop" if t.len() >= 5 && t[3] == "at" => {
                 let face = if a(5) == "face" { parse_face(&t, 6).unwrap_or(Face::Place) } else { Face::Place };
                 s.props.push(PropDef { id: a(1), kind: a(2), mark: a(4), face, line: n });

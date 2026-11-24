@@ -200,11 +200,16 @@ pub struct Director {
     leftovers: Vec<(Left, u32, String)>,
     /// A cut scene's own effects are running: a `put` is done at once (the cut frames it).
     in_cut: bool,
+    /// Seconds of the fade up from black left after a stage was set up again (`chase_again`).
+    veil: f32,
 }
+
+/// How long the screen takes to come up from black when a stage is set up again.
+const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
     }
 }
 
@@ -310,6 +315,9 @@ impl Director {
         if let Some(h) = sc.hour {
             self.out.push(Out::Hour(h));
         }
+        // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
+        // on it go once out of sight (or at the first cut: `sight.rs`)
+        sim.closed = sc.clear.iter().filter_map(|(m, r, _)| marks.get(m).map(|p| (p.0, p.1, *r))).collect();
         let start = match &sc.start {
             Some(Start::Teleport(m)) => Some(m),
             Some(Start::At(m)) if jump => Some(m),
@@ -412,6 +420,7 @@ impl Director {
         }
         if let Some(run) = self.run.take() {
             sim.keep_marks_clear(vec![]);
+            sim.closed.clear();
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                 sim.job_cancel();
@@ -534,6 +543,15 @@ impl Director {
                                 } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                                     h.x = x;
                                     h.z = z;
+                                    if cut {
+                                        // (the cut frames it: someone knocked down is up off
+                                        // the floor, on the mark, for the scene to pose)
+                                        h.rag = None;
+                                        h.y = ground_y(x, z);
+                                        h.vy = 0.0;
+                                        h.kx = 0.0;
+                                        h.kz = 0.0;
+                                    }
                                 }
                             }
                         }
@@ -968,8 +986,9 @@ impl Director {
                 _ => {}
             }
         }
-        // going down (in a scene or not) is behind a fade too (`Sim::down_fade`)
-        let fade = fade.max(sim.down_fade());
+        // going down (in a scene or not) is behind a fade too (`Sim::down_fade`), and so is a
+        // stage set up again (`chase_again`)
+        let fade = fade.max(sim.down_fade()).max(self.veil / VEIL);
         let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some(), lb, fade, esc(&obj), self.book);
         if let Some((a, b)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));

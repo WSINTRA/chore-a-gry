@@ -32,8 +32,9 @@ pub(super) enum Phase {
     Fight { men: Vec<Actor>, lost: f32 },
     /// BOXING HOOK: a fair fight with one of them; a lost one is fought again.
     Bout { man: Actor, lost: f32 },
-    /// GANG HOOK: Mallone's motors after him on the way to a mark.
-    Chase { retry: f32 },
+    /// GANG HOOK: Mallone's motors after him on the way to a mark; `from` is where he was when
+    /// it began (and what he was driving), where a failed chase is set up again.
+    Chase { retry: f32, from: (f32, f32, f32, Option<CarKind>) },
     /// DRIVEN HOOK: driven somewhere by one of them, with lines over the ride.
     Ride { talk: Option<Talk>, driver: Actor, look: u32 },
     Work(u32),
@@ -44,6 +45,7 @@ impl Director {
     /// One frame of the story, after the simulation has stepped.
     pub fn update(&mut self, sim: &mut Sim, dt: f32) {
         self.time += dt;
+        self.veil = (self.veil - dt).max(0.0);
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
         self.unseen(sim);
@@ -225,6 +227,43 @@ impl Director {
         Some(new)
     }
 
+    /// GANG HOOK: a chase lost (flogged, nicked) is set up again as it began, behind a fade: his
+    /// motors and lads that are left go, he is put back where it started (`chase_spot`), in a
+    /// motor of the kind he had then or on foot if he was, and the chase is called again
+    /// (`enter`). Gone down, he has already been put there by `Sim::respawn` (the stage's retry
+    /// point is the chase's spot) and the wake from black covers it: no second move, no second
+    /// fade.
+    pub(super) fn chase_again(&mut self, sim: &mut Sim, from: (f32, f32, f32, Option<CarKind>)) {
+        sim.gang_call_off();
+        let gone: Vec<u32> = sim.cars.iter().filter(|c| sim.gang.motor(c.id) != 0 && c.driver != Driver::Player).map(|c| c.id).collect();
+        sim.cars.retain(|c| !gone.contains(&c.id));
+        let lads: Vec<u32> = sim.humans.iter().filter(|hm| !hm.actor && sim.boxing.fighter(hm.id).is_some_and(|f| f.gang)).map(|hm| hm.id).collect();
+        for id in &lads {
+            sim.boxing.set_fighter(*id, None);
+        }
+        sim.humans.retain(|hm| !lads.contains(&hm.id));
+        let (x, z, h) = chase_spot(from);
+        let woke = sim.down_fade() > 0.0;
+        if sim.player.car.is_some() || (sim.player.x - x).hypot(sim.player.z - z) > 0.5 {
+            teleport(sim, x, z, h);
+        }
+        if let Some(kind) = from.3 {
+            let col = crate::sim::CAR_COLORS[(sim.cars.len() * 5 + 3) % 12];
+            let id = sim.spawn_car(kind, x, z, h, col);
+            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
+                c.pristine = false;
+            }
+            sim.mount_nearest();
+        }
+        sim.fx.push(Fx::ClearBig);
+        // (a new picture: whatever was waiting for him to look away goes out; the screen comes
+        // up out of black, unless it is already coming up from his going down)
+        self.flush(sim);
+        if !woke {
+            self.veil = VEIL;
+        }
+    }
+
     pub(super) fn story_job(&self, sim: &mut Sim, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         let text = match (&st.verb, st.text.is_empty()) {
@@ -326,7 +365,8 @@ impl Director {
                 Some((x, z, _)) => {
                     sim.gang_chase(*cars);
                     self.story_job(sim, st, (x, z), *r, Mode::Drive, None, 0.6);
-                    Phase::Chase { retry: 0.0 }
+                    let car = sim.player_car().map(|i| sim.cars[i].kind);
+                    Phase::Chase { retry: 0.0, from: (sim.player.x, sim.player.z, sim.player.heading, car) }
                 }
                 None => Phase::Wait(0.0),
             },
@@ -590,20 +630,35 @@ impl Director {
                 }
                 (Phase::Bout { man, lost }, r == "won" && over)
             }
-            Phase::Chase { mut retry } => {
+            Phase::Chase { mut retry, from } => {
                 let running = sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story);
                 if !running {
                     if sim.jobs.last == "done:story" {
-                        return (Phase::Chase { retry }, true);
+                        return (Phase::Chase { retry, from }, true);
+                    }
+                    // lost (flogged, nicked): his motors are called off at once, not left to
+                    // stand about while he is down; once he is on his feet again the chase is set
+                    // up again from its start, with fresh motors after him
+                    if retry == 0.0 {
+                        sim.gang_call_off();
+                    }
+                    // gone down, he wakes where the chase is set up again (`Sim::respawn` reads
+                    // the stage's retry point), so `chase_again` has nothing to move
+                    if sim.player.dead {
+                        self.run.as_mut().unwrap().retry = Some(chase_spot(from));
                     }
                     retry += dt;
-                    if retry > 2.0 {
+                    if retry > 2.0 && !sim.player.dead && sim.player.rag.is_none() {
                         sim.jobs.last.clear();
-                        sim.gang_call_off();
-                        return (self.enter(sim, st), false);
+                        self.chase_again(sim, from);
+                        let mut ph = self.enter(sim, st);
+                        if let Phase::Chase { from: f, .. } = &mut ph {
+                            *f = from;
+                        }
+                        return (ph, false);
                     }
                 }
-                (Phase::Chase { retry }, false)
+                (Phase::Chase { retry, from }, false)
             }
             Phase::Ride { talk, driver, look } => {
                 // the lines over the ride play as narration does: no control taken
@@ -638,5 +693,22 @@ impl Director {
             }
             Phase::Enter => (Phase::Enter, false),
         }
+    }
+}
+
+/// Where a lost chase is set up again: where it began, or, if he was in a motor, the kerb of the
+/// nearest road to it, facing along the lane (where his fresh motor is put).
+pub(super) fn chase_spot((x, z, h, car): (f32, f32, f32, Option<CarKind>)) -> (f32, f32, f32) {
+    if car.is_none() {
+        return (x, z, h);
+    }
+    let n = crate::roads::net();
+    match n.spot_near([x, z], 120.0) {
+        Some(sp) => {
+            let p = n.kerb(sp);
+            let d = n.lane_dir(sp);
+            (p[0], p[1], d[0].atan2(d[1]))
+        }
+        None => (x, z, h),
     }
 }

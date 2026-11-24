@@ -565,6 +565,11 @@ impl World {
             if o.h <= feet && o.h > ground_y(o.cx, o.cz) + 0.1 {
                 continue;
             }
+            // a box whose top is under the ground he stands on (the filled bays at a viaduct's
+            // ends, under its deck) is no wall to him up there: it threw him off over the parapet
+            if o.h <= feet && o.h < ground_y(*x, *z) - 0.1 {
+                continue;
+            }
             let (mut lx, mut lz) = o.local(*x, *z);
             if let Some((nx, nz)) = circle_vs_box(&o.as_local(), &mut lx, &mut lz, r) {
                 let (wx, wz) = o.world_dir(lx, lz);

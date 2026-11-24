@@ -83,7 +83,7 @@ story seek 3.60
 wait 0.3
 story seek 3.60
 wait 0.9
-shot 04-after-after-01-medium-ladjo
+shot 04-after-after-01-medium-mallone
 story seek 9.60
 wait 0.3
 story seek 9.60
@@ -93,12 +93,12 @@ story seek 15.00
 wait 0.3
 story seek 15.00
 wait 0.9
-shot 04-after-after-03-mclose-ladjo
+shot 04-after-after-03-mclose-mallone
 story seek 22.40
 wait 0.3
 story seek 22.40
 wait 0.9
-shot 04-after-after-04-xwide-ladjo
+shot 04-after-after-04-xwide-ladjo-mallone
 story play
 wait 0.4
 tap space

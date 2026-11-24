@@ -65,24 +65,41 @@ story next
 wait 0.7
 story next
 until story_n >= 6 60
-# stage ginnels (go 7)
+# stage out (cut 7)
+until story_mode == cut 10
+story seek 0.44
+wait 0.3
+story seek 0.44
+wait 0.9
+shot 07-out-out-01-medium-ladjo
+story seek 4.48
+wait 0.3
+story seek 4.48
+wait 0.9
+shot 07-out-out-02-full-ladjo
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 7 60
+# stage ginnels (go 8)
 wait 0.5
-shot 07-ginnels-objective
+shot 08-ginnels-objective
 story goto
 wait 1.2
-shot 07-ginnels-there
-until story_n >= 7 60
-# stage viaduct (drive 8)
+shot 08-ginnels-there
+until story_n >= 8 60
+# stage viaduct (drive 9)
 spawn hatch
 wait 0.3
 mount
 until in_car == true 4
 story goto
 wait 1.2
-shot 08-viaduct-there
+shot 09-viaduct-there
 # the scene is done and has left its mark
 until story_done ~ 11-the-road-back 20
 wait 1.0
-shot 09-end
+shot 10-end
 expect story_flags ~ roadback.viaduct
 expect story_errors == 0

@@ -422,6 +422,13 @@ impl Sim {
                     }
                 }
             }
+            // STORY HOOK: not on to a road a story scene keeps clear while there is another way
+            if !self.closed.is_empty() {
+                let open: Vec<(i32, i32)> = on[..m].iter().copied().filter(|k| !self.closed_between(ai.ti, k.0)).collect();
+                if !open.is_empty() && open.len() < m {
+                    return open[self.rng.idx(open.len())];
+                }
+            }
             if m == 0 {
                 from
             } else {
