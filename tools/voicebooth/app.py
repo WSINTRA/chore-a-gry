@@ -2,8 +2,9 @@
 
 Lists every scene's takes from voice/scripts/, shows the scene's audition video (if
 harness/cutscenes.mjs has rendered it) with each line's window, records from the microphone in
-the page, and hands each recording to ffmpeg, which writes voice/takes/<take>.opus (mono, 48 kHz,
-Opus 64 kb/s, high-passed, silence trimmed at both ends, loudness-normalised). The raw upload is
+the page, and processes each recording through fx.py's preset C, chosen by the author (500 ms
+fades on the raw ends to take out the record key, high-pass, silence trim, the voice-over EQ,
+light compression, levelled to -18 LUFS), into voice/takes/<take>.opus (mono, 48 kHz, Opus 64k). The raw upload is
 kept in voice/raw/ (ignored by git), and a take that is recorded again moves to voice/raw/old/.
 
     pip install -r tools/voicebooth/requirements.txt
@@ -36,12 +37,9 @@ TAKES = REPO / "voice" / "takes"
 RAW = REPO / "voice" / "raw"
 CUTS = REPO / "harness" / "out" / "cutscenes"
 AUDIO_EXT = (".opus", ".wav", ".ogg", ".mp3", ".m4a", ".flac")
-# 500 ms fades on the raw recording's own ends take out the click of the record key (pressed
-# before speaking, released after), then a 30 ms fade on the trimmed take's ends so its cut
-# edges do not click. areverse lets the fade-out be written without knowing the length.
-FADE_S = 0.5
-KEY_FADES = f"afade=t=in:d={FADE_S},areverse,afade=t=in:d={FADE_S},areverse"
-EDGE_FADES = "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse"
+sys.path.insert(0, str(HERE))
+import fx  # noqa: E402  (tools/voicebooth/fx.py: the presets)
+DEFAULT_PRESET = "C-eq-comp"   # chosen by the author 2026-11-23 after the A/B
 TAKE_RE = re.compile(r"^[0-9]{2}-[a-z0-9-]+\.[a-z0-9_-]+$")
 
 
@@ -200,15 +198,17 @@ def process(take: str, raw: Path, stamp: str):
     """Run one raw recording through the booth's chain into voice/takes/<take>.opus; the take it
     replaces goes to voice/raw/old/."""
     out = TAKES / f"{take}.opus"
+    # the author's chosen chain (fx.py preset C: key-click fades, the article's EQ, light
+    # compression, levelled to -18 LUFS); fx.make writes voice/fx/<preset>/<take>.opus
+    import tempfile
+    try:
+        with tempfile.TemporaryDirectory(prefix="booth-") as td:
+            fx.make(take, raw, DEFAULT_PRESET, Path(td))
+    except Exception as e:  # ffmpeg failed
+        raise HTTPException(500, f"processing failed: {e}")
+    made = fx.FX / DEFAULT_PRESET / f"{take}.opus"
     tmp = TAKES / f".{take}.tmp.opus"
-    trim = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15"
-    filters = f"{KEY_FADES},highpass=f=70,{trim},areverse,{trim},areverse,loudnorm=I=-18:TP=-1.5:LRA=11,{EDGE_FADES}"
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(raw), "-ac", "1", "-ar", "48000",
-           "-af", filters, "-c:a", "libopus", "-b:a", "64k", "-application", "voip", str(tmp)]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0 or not tmp.exists() or tmp.stat().st_size == 0:
-        tmp.unlink(missing_ok=True)
-        raise HTTPException(500, f"ffmpeg failed: {res.stderr.strip()[-400:]}")
+    shutil.copyfile(made, tmp)
     old = recorded(take)
     if old:
         (RAW / "old").mkdir(exist_ok=True)
