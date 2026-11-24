@@ -390,6 +390,8 @@ impl Director {
         // townspeople who happen to be stood on the scene's own marks step off them (a camera
         // close on a cast member should not find a stranger's back in front of it)
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
+        // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
+        sim.keep_marks_clear(run.marks.values().map(|m| (m.0, m.1)).collect());
         sim.humans.retain(|h| h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some() || !spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0));
         if let Some(m) = &sc.music {
             self.music(m);
@@ -408,6 +410,7 @@ impl Director {
             self.leave_phase(sim, ph);
         }
         if let Some(run) = self.run.take() {
+            sim.keep_marks_clear(vec![]);
             let ids: Vec<u32> = run.actors.iter().map(|a| a.id).filter(|i| *i != 0).collect();
             sim.humans.retain(|h| !ids.contains(&h.id));
             sim.props.retain(|p| !run.props.contains(&p.id));

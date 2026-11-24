@@ -155,6 +155,8 @@ pub(super) struct CarGfx {
     pub(super) steer: f32,
     pub(super) posed: (f32, f32),
     pub(super) door: [f32; 2],
+    /// Put in its place while it sleeps at the kerb (`Car::asleep`): not posed again until it wakes.
+    pub(super) placed: bool,
 }
 
 /// NPC drivers are drawn within this distance of the camera.
@@ -230,7 +232,9 @@ impl Render {
         } else {
             scene.node(frame).set_rotation(quarter);
         }
-        let panel = |mesh: &Mesh, paint_mesh: &Option<Mesh>, glass: &Option<Mesh>| {
+        // a door off another car, or in primer (`Car::panel`)
+        let door_paint = if c.panel != 0 && !c.wreck { Mat::Tint(t, c.panel) } else { paint };
+        let panel_of = |mesh: &Mesh, paint_mesh: &Option<Mesh>, glass: &Option<Mesh>, paint: Mat| {
             let mut surfs = vec![(mesh.clone(), plain)];
             if let Some(p) = paint_mesh {
                 surfs.push((p.clone(), paint));
@@ -240,6 +244,7 @@ impl Render {
             }
             surfs
         };
+        let panel = |mesh: &Mesh, paint_mesh: &Option<Mesh>, glass: &Option<Mesh>| panel_of(mesh, paint_mesh, glass, paint);
         let body = mesh_node(scene, if detail { panel(&s.body, &s.paint, &s.glass) } else { panel(&s.far.0, &s.far.1, &s.far.2) }, true);
         scene.link(body, frame);
         let child = |scene: &mut Scene, surfs: Surfs, at: V3| {
@@ -252,7 +257,7 @@ impl Render {
         let mut doors = [None, None];
         for (k, d) in s.doors.iter().enumerate() {
             let (Some(d), true) = (d, detail) else { continue };
-            let h = child(scene, panel(&d.mesh, &d.paint, &d.glass), d.pivot);
+            let h = child(scene, panel_of(&d.mesh, &d.paint, &d.glass, door_paint), d.pivot);
             if c.wreck && (c.id + k as u32) % 3 == 0 {
                 // left hanging open
                 scene.node(h).set_rotation(rot_y(if k == 1 { 0.5 } else { -0.35 }));
@@ -279,7 +284,7 @@ impl Render {
             scene.link(h, root);
             h
         });
-        CarGfx { root, frame, wheels, doors, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2] }
+        CarGfx { root, frame, wheels, doors, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
     }
 
     /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
@@ -521,9 +526,14 @@ impl Render {
                 let g = self.build_car(scene, c, detail);
                 self.cars.insert(c.id, g);
             }
-            // sit the car on the slope
+            // asleep at the kerb and already in its place: nothing on it moves
+            let still = c.asleep && self.show.is_none() && !open.iter().any(|o| o.0 == c.id);
+            if still && self.cars[&c.id].placed {
+                continue;
+            }
+            // sit the car on the slope (and one at the kerb with two wheels up on it)
             let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-            let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+            let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper) + c.perch.abs() * 0.5, c.z), tilt * rot_y(c.h) * rot_z(c.roll + c.perch / 1.45));
             // somebody at the wheel of a car in traffic, when it is close enough to see them
             let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
             if want_driver != self.cars[&c.id].driver.is_some() {
@@ -543,6 +553,7 @@ impl Render {
             let time = self.time;
             let g = self.cars.get_mut(&c.id).unwrap();
             set(scene, g.root, frame.0, frame.1);
+            g.placed = still;
             if c.driver == Driver::Player {
                 in_car = Some((frame, c.kind, g.steer));
             } else if sim.player.car == Some(c.id) {

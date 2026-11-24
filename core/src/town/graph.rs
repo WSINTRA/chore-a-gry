@@ -433,7 +433,7 @@ fn in_town(n: &Net, p: P) -> bool {
     n.layout.district_at(p).is_some()
 }
 
-/// The surface, kerbs, markings, lamps, parked cars and bins of the stretches of one edge whose
+/// The surface, kerbs, markings, lamps and bins of the stretches of one edge whose
 /// middle is in the tile.
 fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) {
     let ed = &n.edges[e as usize];
@@ -622,7 +622,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.15, 0.2, 0.15));
         }
     }
-    // lamps, parked cars and bins: one place every few metres along, decided by hash
+    // lamps and bins: one place every few metres along, decided by hash
     let mut k = 0;
     let mut s = ed.ta + 5.0;
     while s < ed.len - ed.tb - 5.0 {
@@ -643,20 +643,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         if !town || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
             continue;
         }
-        if let Some(off) = c.parking() {
-            let busy = match c {
-                Class::Terrace => 9,
-                Class::Estate => 7,
-                _ => 12,
-            };
-            if h % 100 < busy {
-                let side = if (h >> 8) % 2 == 0 { 1.0 } else { -1.0 };
-                let p = add(m.p, mul(m.l, side * off));
-                // facing the way the traffic on that side goes
-                let d = mul([-m.l[1], m.l[0]], side);
-                g.c.parked.push((p[0], p[1], d[0].atan2(d[1])));
-            }
-        }
+        // (the cars at the kerb are the simulation's: `sim/parking.rs`)
         if pave > 0.0 && (h >> 12) % 100 < 5 {
             let side = if (h >> 20) % 2 == 0 { 1.0 } else { -1.0 };
             let p = add(m.p, mul(m.l, side * (half + verge + pave - 0.5)));

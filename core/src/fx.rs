@@ -206,6 +206,11 @@ fn flicker(t: f32, s: f32) -> f32 {
 
 /// The fires of one car this frame, at the places a car burns, by the stage of the burn.
 fn car_fires(c: &Car, out: &mut Vec<Fire>) {
+    // nothing burning, smoking or steaming (most cars: the ones at the kerb above all)
+    let cold = c.wreck && c.wreck_t >= WRECK_SMOULDER;
+    if cold || (!c.wreck && c.burn < 0.0 && (c.hp >= 45.0 || c.is_trap())) {
+        return;
+    }
     let sp = c.kind.spec();
     let (hl, hw) = (sp.len * 0.5, sp.w * 0.5);
     let roof = 0.85 + sp.h;

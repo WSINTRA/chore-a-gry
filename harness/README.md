@@ -68,7 +68,7 @@ the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new
 (driving, traffic at a roundabout and a junction, people on the pavements), `bypass-bridge`
 (the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
 doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
-and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up).
+and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `gang` (a lookout ringing

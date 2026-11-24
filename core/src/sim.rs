@@ -17,6 +17,7 @@ pub use hazards::*;
 mod camera;
 pub use camera::*;
 pub(crate) mod graph;
+pub(crate) mod parking;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
 
@@ -115,6 +116,8 @@ pub struct Sim {
     pub(crate) driven: Option<crate::driven::Driven>,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
     pub(crate) stealth: crate::stealth::Stealth,
+    /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
+    pub(crate) parking: parking::Parking,
 }
 
 use crate::math::lerp_angle;
@@ -193,6 +196,7 @@ impl Sim {
             prej: Default::default(),
             driven: None,
             stealth: Default::default(),
+            parking: Default::default(),
         };
         s.world.ensure(s.player.x, s.player.z, 10_000);
         s.absorb_fresh_cells();
@@ -216,6 +220,7 @@ impl Sim {
         s.cam.target.y += s.player.y;
         s.district = district_name(cell_of(s.player.x, s.player.z).0, cell_of(s.player.x, s.player.z).1);
         s.discovered.insert(s.district.clone());
+        s.parking_tick(0.0, true);
         s
     }
 
@@ -260,6 +265,8 @@ impl Sim {
         self.cam.yaw = h + std::f32::consts::PI;
         self.world.ensure(x, z, 10_000);
         self.absorb_fresh_cells();
+        self.parking_tick(0.0, true);
+        self.cars.retain(|c| !c.dead);
     }
 
     pub(crate) fn absorb_fresh_cells(&mut self) {
@@ -267,6 +274,7 @@ impl Sim {
         for k in fresh {
             self.board_spawn(k);
             self.animals_absorb(k);
+            self.parking.absorb(k);
             let (parked, picks, props) = match self.world.cells.get(&k) {
                 Some(c) => (c.parked.clone(), c.pickups.clone(), c.props.clone()),
                 None => continue,
@@ -340,6 +348,7 @@ impl Sim {
 
     fn manage(&mut self, dt: f32) {
         self.crowd_manage(dt);
+        self.parking_tick(dt, false);
         self.spawn_t -= dt;
         if self.spawn_t <= 0.0 {
             self.spawn_t = 0.35;

@@ -26,6 +26,7 @@ The player, the camera, the hour, vehicles and people, fire (`core/src/app/comma
 | `spawn hatch\|mini\|sedan\|sports\|jeep\|van\|police\|swat` | put a vehicle 5 m in front of the player |
 | `mount` | sit the player on the nearest vehicle at once (no getting-in sequence) |
 | `goto plate\|fingerpost\|stop\|townsign\|board` | stand 2.6 m in front of the nearest street name plate, fingerpost, 12 Circular bus stop flag, town sign or work board (within 2 km), facing it |
+| `goto parked\|wreck` | stand at the driver's door of the nearest car still at the kerb as it was left (`parked`), or of the nearest burnt-out one (`wreck`), facing it (`core/src/sim/parking.rs`) |
 | `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
 | `heat <1-5>` | raise the police heat level |
 | `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
@@ -44,6 +45,8 @@ the simulation's time, slowed by `speed`; `clock` = the game clock the timed ste
 = frames per real second; `nodes` =
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
 landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
+
+Cars at the kerb (`core/src/sim/parking.rs`): `parked` (how many cars stand at the kerbs as they were left: they are made within 150 m of the player and taken away past 185 m, so this is what is about him, not the town's), `parked_wrecks` (how many of those are burnt-out shells), `car_parked` (the vehicle he is in came off a kerb). Scenario `parked`.
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
 

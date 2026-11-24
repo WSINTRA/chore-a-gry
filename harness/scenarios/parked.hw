@@ -1,0 +1,112 @@
+# Cars at the kerb (core/src/sim/parking.rs): terraced streets lined nose to tail (Staithe Bank, Kiln Garth, Langrigg Rows), Garth Road, an estate and the town centre by day and at 22:30, a burnt-out wreck, and a parked car got into and driven off
+hud off
+time 13
+# --- Staithe Bank: Milbank Street, and Limpet Terrace up the bank
+tp -114.7 -591.5 1.815
+wait 1.5
+photo -114.7 2.4 -591.5 -51.5 0.8 -607.3
+wait 0.5
+shot staithe-milbank-street
+expect parked > 40
+state staithe
+tp -251.6 -711.8 1.187
+wait 1.0
+photo -251.6 2.4 -711.8 -204.8 0.8 -692.9
+wait 0.5
+shot staithe-limpet-terrace
+aerial 45 30 70
+wait 0.6
+shot staithe-from-above
+aerial off
+# --- Kiln Garth: King Street (it has a wreck on it)
+tp -827.1 -594.3 1.710
+wait 1.5
+photo -827.1 2.4 -594.3 -753.7 0.8 -604.7
+wait 0.5
+shot kiln-garth-king-street
+expect parked > 40
+state kiln-garth
+# --- Langrigg Rows: Unity Terrace
+tp -1118.3 -457.3 1.326
+wait 1.5
+photo -1118.3 2.4 -457.3 -1073.8 0.8 -446.2
+wait 0.5
+shot langrigg-unity-terrace
+state langrigg
+# --- Garth Road, where the game starts
+tp -80 -60 0
+wait 1.5
+photo -80 2.4 -60 -80 0.8 30
+wait 0.5
+shot garth-road
+state garth-road
+# --- an estate: Keld Road, Carr Lane Estate (they have drives: few)
+tp -796.9 -113.3 1.731
+wait 1.5
+photo -796.9 2.4 -113.3 -749.7 0.8 -139.9
+wait 0.5
+shot estate-keld-road
+state estate
+# --- the town centre: Tide Street
+tp -414.9 -454.9 1.676
+wait 1.5
+photo -414.9 2.4 -454.9 -381.2 0.8 -458.5
+wait 0.5
+shot centre-tide-street
+state centre
+# --- the same at night (WebGPU; the WebGL client keeps its morning)
+time 22.5
+tp -114.7 -591.5 1.815
+wait 1.5
+photo -114.7 2.4 -591.5 -51.5 0.8 -607.3
+wait 0.8
+shot night-staithe-milbank-street
+tp -827.1 -594.3 1.710
+wait 1.5
+photo -827.1 2.4 -594.3 -753.7 0.8 -604.7
+wait 0.8
+shot night-kiln-garth-king-street
+tp -80 -60 0
+wait 1.5
+photo -80 2.4 -60 -80 0.8 30
+wait 0.8
+shot night-garth-road
+photo off
+time 13
+# --- CHECKS (after only): a burnt-out wreck on King Street, cold
+tp -753.7 -604.7 1.710
+wait 1.0
+goto wreck
+wait 0.5
+expect parked_wrecks >= 1
+orbit 150 6 2.2 0.8
+wait 0.6
+shot wreck-close
+expect fires == 0
+orbit off
+# --- a car at the kerb on Milbank Street, got into and driven off
+tp -51.5 -607.3 1.815
+wait 1.0
+goto parked
+wait 0.3
+orbit 200 6 2.2 1.0
+wait 0.5
+shot parked-at-the-door
+orbit off
+tap f
+until in_car == true 6
+expect car_parked == true
+shot parked-in
+key w down
+key d down
+wait 0.8
+key d up
+key a down
+wait 0.5
+key a up
+wait 1.2
+expect car_kmh > 5
+shot parked-driven-off
+key w up
+hold space 1.5
+state driven-off

@@ -193,6 +193,16 @@ pub struct Car {
     pub(crate) pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
     pub(crate) stride: f32,
+    // --- left at the kerb (`sim/parking.rs`) ---
+    /// Came from a kerb spot.
+    pub(crate) kerb: bool,
+    /// Standing as it was left: no AI, no physics, no collisions of its own until something
+    /// touches it (`car_physics` wakes it).
+    pub(crate) asleep: bool,
+    /// A door of another colour (0: none).
+    pub(crate) panel: u32,
+    /// Metres its left side stands higher than its right, up on a kerb (negative: the right).
+    pub(crate) perch: f32,
 }
 
 impl Car {
@@ -610,6 +620,25 @@ impl Sim {
                 }
                 blocked |= self.gives_way(i, &ai);
             }
+            // steer off the cars left at the kerb rather than brush them (`sim/parking.rs`)
+            if !trap {
+                let (fx, fz) = (ch.sin(), ch.cos());
+                let me = self.cars[i].rad;
+                let mut nudge = 0.0f32;
+                for o in self.cars.iter().filter(|o| o.asleep) {
+                    let (rx, rz) = (o.x - cx, o.z - cz);
+                    if rx.abs() > 12.0 || rz.abs() > 12.0 {
+                        continue;
+                    }
+                    let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
+                    let room = o.rad + me + 0.45;
+                    if ahead > -(o.off + 2.0) && ahead < 9.0 && lat.abs() > 0.6 && lat.abs() < room {
+                        // (lat > 0: it is on the right; a positive steer turns left)
+                        nudge += lat.signum() * (room - lat.abs());
+                    }
+                }
+                steer = (steer + nudge.clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
+            }
             // DRIVEN HOOK: there: it pulls up
             if self.driven_halt(i) {
                 halt = true;
@@ -672,6 +701,18 @@ impl Sim {
     }
 
     pub(super) fn car_physics(&mut self, i: usize, dt: f32) {
+        {
+            // a car left at the kerb sleeps until something moves it, hurts it, sets it alight
+            // or gets in, and then it is an ordinary car (off the kerb)
+            let c = &mut self.cars[i];
+            if c.asleep {
+                if c.driver == Driver::None && c.burn < 0.0 && c.pristine && c.vx == 0.0 && c.vz == 0.0 && (!c.wreck || c.wreck_t >= crate::fx::WRECK_SMOULDER) {
+                    return;
+                }
+                c.asleep = false;
+                c.perch = 0.0;
+            }
+        }
         let mut impact = 0.0f32;
         let mut explode = false;
         let is_player;
@@ -800,7 +841,8 @@ impl Sim {
                 if c.burn < 0.0 {
                     explode = true;
                 }
-            } else if c.wreck {
+            } else if c.wreck && !(c.kerb && c.wreck_t >= crate::fx::WRECK_SMOULDER) {
+                // (a cold wreck from the kerb stays as it is: it was not burnt here)
                 c.wreck_t += dt;
                 if c.wreck_t > crate::fx::WRECK_GONE {
                     c.dead = true;
@@ -846,8 +888,14 @@ impl Sim {
 
     pub(super) fn collide_cars(&mut self) {
         let n = self.cars.len();
-        for a in 0..n {
-            for b in (a + 1)..n {
+        // only pairs with at least one car awake: cars asleep at the kerb never meet each other
+        let awake: Vec<usize> = (0..n).filter(|&i| !self.cars[i].asleep).collect();
+        for &p in &awake {
+            for q in 0..n {
+                if q == p || (q < p && !self.cars[q].asleep) {
+                    continue;
+                }
+                let (a, b) = (p.min(q), p.max(q));
                 let (l, r) = self.cars.split_at_mut(b);
                 let (ca, cb) = (&mut l[a], &mut r[0]);
                 if ca.upper != cb.upper {
