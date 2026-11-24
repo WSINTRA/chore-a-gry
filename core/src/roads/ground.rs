@@ -36,6 +36,11 @@ pub struct Ground {
     /// begun to fall), and how deep its channel is cut there under the land on its centre line.
     pub wlevel: Vec<Vec<Option<f32>>>,
     wcut: Vec<Vec<f32>>,
+    /// how fast each beck runs at each point, how broken it is there (below a pier or a road
+    /// it passes under), and metres from its head (`flow`)
+    wspeed: Vec<Vec<f32>>,
+    wturb: Vec<Vec<f32>>,
+    walong: Vec<Vec<f32>>,
     /// The `pitch` areas (a level stopping place): which area, and the height it is levelled to.
     pitches: Vec<(usize, f32)>,
     /// The ground plan of each viaduct's deck (min x, min z, max x, max z), by deck.
@@ -143,6 +148,67 @@ fn beck_levels(w: &layout::Water, cap: &[f32], mouth: Option<f32>) -> (Vec<Optio
         }
     }
     (lv, cut)
+}
+
+/// How a beck runs (`Ground::flow`).
+#[derive(Clone, Copy, Debug)]
+pub struct Flow {
+    pub dir: P,
+    pub speed: f32,
+    pub turb: f32,
+    pub along: f32,
+    pub off: f32,
+}
+
+/// Each beck's speed, broken water and distance along, point by point. It runs faster where it
+/// falls more steeply and where it is narrow (0.15 to 1.8 m/s), and breaks for 40 m below each
+/// road it passes under and each pier of a viaduct that stands in it.
+fn beck_flows(net: &Net, g: &Ground) -> (Vec<Vec<f32>>, Vec<Vec<f32>>, Vec<Vec<f32>>) {
+    let (mut sp, mut tb, mut al) = (vec![], vec![], vec![]);
+    for (i, w) in net.layout.water.iter().enumerate() {
+        let m = w.pts.len();
+        let mut along = vec![0.0f32; m];
+        for k in 1..m {
+            along[k] = along[k - 1] + dist(w.pts[k - 1], w.pts[k]);
+        }
+        let lv = &g.wlevel[i];
+        let speed: Vec<f32> = (0..m)
+            .map(|k| {
+                let (a, b) = (k.saturating_sub(6), (k + 6).min(m - 1));
+                let fall = match (lv[a], lv[b]) {
+                    (Some(x), Some(y)) => (x - y) / (along[b] - along[a]).max(1.0),
+                    _ => 0.0,
+                };
+                ((0.3 + 9.0 * fall) * (6.0 / w.width).sqrt()).clamp(0.15, 1.8)
+            })
+            .collect();
+        // what stands in its way: the roads over it and the viaducts' piers in its channel
+        let mut hits: Vec<f32> = vec![];
+        for ed in &net.edges {
+            for (_, at, _) in crossing(ed, &w.pts) {
+                if let Some(k) = (0..m).min_by(|&a, &b| dist(w.pts[a], at).total_cmp(&dist(w.pts[b], at))) {
+                    hits.push(along[k]);
+                }
+            }
+        }
+        for d in g.decks.iter().filter(|d| d.viaduct) {
+            let ed = &net.edges[d.e as usize];
+            let n = ((2.0 * d.half) / 17.0).round().max(1.0) as usize;
+            for j in 1..n {
+                let p = ed.at(d.s - d.half + 2.0 * d.half * j as f32 / n as f32).0;
+                if let Some(k) = (0..m).min_by(|&a, &b| dist(w.pts[a], p).total_cmp(&dist(w.pts[b], p))) {
+                    if dist(w.pts[k], p) < w.width * 0.5 + 3.0 {
+                        hits.push(along[k]);
+                    }
+                }
+            }
+        }
+        let turb = (0..m).map(|k| hits.iter().map(|h| along[k] - h).filter(|d| *d > -4.0 && *d < 40.0).map(|d| (1.0 - d.max(0.0) / 40.0).powi(2)).fold(0.0f32, f32::max)).collect();
+        sp.push(speed);
+        tb.push(turb);
+        al.push(along);
+    }
+    (sp, tb, al)
 }
 
 /// Every beck's levels and cuts (`beck_levels`), the becks that end in another brought down to
@@ -337,8 +403,9 @@ impl Ground {
                 (i, [b0, b1, b2, b3])
             })
             .collect();
-        let mut g = Ground { ys, node_y, decks, wgrid, wlevel: vec![], wcut: vec![], pitches, vbox };
+        let mut g = Ground { ys, node_y, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox };
         (g.wlevel, g.wcut) = all_beck_levels(net, &g);
+        (g.wspeed, g.wturb, g.walong) = beck_flows(net, &g);
         g
     }
 
@@ -425,8 +492,8 @@ impl Ground {
     /// `beck`, and the lowest the ground may be there (`None` for no limit): the channel's own
     /// shape from its bed up to a little over the water at its edge, and falling away outside
     /// it, so that where the land falls away across a channel a low bank holds the water in.
-    fn beck_at(&self, net: &Net, x: f32, z: f32) -> (f32, Option<f32>, Option<f32>) {
-        let (mut depth, mut level, mut floor, mut nearest) = (0.0f32, None, None, f32::MAX);
+    fn beck_at(&self, net: &Net, x: f32, z: f32) -> (f32, Option<f32>, Option<f32>, Option<(usize, usize, f32)>) {
+        let (mut depth, mut level, mut floor, mut nearest, mut which) = (0.0f32, None, None, f32::MAX, None);
         if let Some(v) = self.wgrid.get(&((x / WCELL).floor() as i32, (z / WCELL).floor() as i32)) {
             // each beck's nearest stretch decides for that beck (so that a cross-section is
             // one level from bank to bank), then the deeper beck (or, outside every channel,
@@ -455,6 +522,7 @@ impl Ground {
                 if dep > depth || (depth == 0.0 && d - edge < nearest) {
                     depth = dep;
                     nearest = d - edge;
+                    which = Some((i, k, t));
                     let lv = &self.wlevel[i];
                     let l = match (lv[k], lv[k + 1]) {
                         (Some(a), Some(b)) => Some(a + (b - a) * t),
@@ -474,7 +542,23 @@ impl Ground {
                 }
             }
         }
-        (depth, level, floor)
+        (depth, level, floor, which)
+    }
+
+    /// How the water runs at a point of a beck's channel: which way (unit, x and z), how fast
+    /// (m/s), how broken it is just below something in its way (0..1), and the metres along the
+    /// beck from its head and across it (left of the way it runs) for flow-aligned texture.
+    pub fn flow(&self, net: &Net, x: f32, z: f32) -> Option<Flow> {
+        let (_, level, _, which) = self.beck_at(net, x, z);
+        level?;
+        let (i, k, t) = which?;
+        let w = &net.layout.water[i];
+        let (a, b) = (w.pts[k], w.pts[k + 1]);
+        let dir = unit(sub(b, a));
+        let lerp1 = |v: &[f32]| v[k] + (v[k + 1] - v[k]) * t;
+        let foot = lerp(a, b, t);
+        let off = dot(sub([x, z], foot), left(dir));
+        Some(Flow { dir, speed: lerp1(&self.wspeed[i]), turb: lerp1(&self.wturb[i]), along: lerp1(&self.walong[i]), off })
     }
 
     /// The exact surface at a point (the lattice is sampled from this).
@@ -816,6 +900,11 @@ pub fn water_y(x: f32, z: f32) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+/// How a beck runs at a point of its channel (see `Ground::flow`).
+pub fn flow(x: f32, z: f32) -> Option<Flow> {
+    ground().flow(net(), x, z)
+}
 
     /// Along every beck, one level across each cross-section (to 2 cm) that never rises
     /// downstream, a shoreline where the ground meets that level (to 0.1 m), and every road and

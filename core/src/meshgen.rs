@@ -60,6 +60,17 @@ impl Geo {
     }
 
     /// Quad with explicit vertex normals (smooth shading, foliage cards).
+    /// A quad with its own tangents (open water carries the way it runs in them: see
+    /// `town::graph::water_square`).
+    pub fn quad_t(&mut self, p: [V3; 4], uv: [(f32, f32); 4], nm: [V3; 4], tan: [Vector4<f32>; 4]) {
+        let b = self.v.len() as u32;
+        for i in 0..4 {
+            self.v.push(Vertex { position: p[i], tex_coord: Vector2::new(uv[i].0, uv[i].1), normal: nm[i], tangent: tan[i] });
+        }
+        self.t.push(TriangleDefinition([b, b + 1, b + 2]));
+        self.t.push(TriangleDefinition([b, b + 2, b + 3]));
+    }
+
     pub fn quad_n(&mut self, p: [V3; 4], uv: [(f32, f32); 4], nm: [V3; 4]) {
         // tangent frame from the UV gradient so normal maps light correctly
         let (e1, e2) = (p[1] - p[0], p[3] - p[0]);

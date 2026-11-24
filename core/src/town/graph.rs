@@ -1641,7 +1641,11 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
                 if let Some((wy, body)) = water_square(c, q.map(|k| (l_at(k.0, k.1), h_at(k.0, k.1)))) {
                     let (wu, wv) = tile_m(T_WATER);
                     let v = std::array::from_fn::<_, 4, _>(|m| v3(x0 + q[m].0 as f32 * ground::STEP, wy[m], z0 + q[m].1 as f32 * ground::STEP));
-                    g.p.water(water_kind(body)).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+                    if body == ground::Body::Beck {
+                        water_flowing(g.p.water(crate::gfx::WaterKind::Beck), v);
+                    } else {
+                        g.p.water(water_kind(body)).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+                    }
                 }
             }
         }
@@ -1684,6 +1688,32 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     // the docks on the staithe: Mallone's warehouse, inside and out (`town/docks.rs`)
     if crate::docks::origin().is_some_and(|o| inside(x0, z0, [o.0, o.1])) {
         docks::build(&mut g);
+/// A square of a beck's water that carries the way it runs: each corner's tangent is the
+/// direction it flows (x, z), lifted by how broken it is there (y: the shader reads it back as
+/// y over the length of x and z), with its speed in m/s in w; its texture runs along the beck
+/// (u across, v downstream, a repeat every 16 m), so that even a client that does not animate it
+/// shows ripples that follow the bends.
+fn water_flowing(geo: &mut crate::meshgen::Geo, v: [V3; 4]) {
+    let fl = v.map(|p| ground::flow(p.x, p.z));
+    let Some(r) = (0..4).find(|k| fl[*k].is_some()) else {
+        let (wu, wv) = tile_m(T_WATER);
+        geo.quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+        return;
+    };
+    // a corner outside the channel takes the flow of one inside it, its texture carried on in
+    // the same frame
+    let fr = fl[r].unwrap();
+    let f = std::array::from_fn::<_, 4, _>(|k| {
+        fl[k].unwrap_or_else(|| {
+            let d = [v[k].x - v[r].x, v[k].z - v[r].z];
+            ground::Flow { off: fr.off + dot(d, left(fr.dir)), along: fr.along + dot(d, fr.dir), ..fr }
+        })
+    });
+    let uv = f.map(|f| (f.off / 16.0, f.along / 16.0));
+    let tan = f.map(|f| nalgebra::Vector4::new(f.dir[0], f.turb * 0.6, f.dir[1], f.speed));
+    geo.quad_t(v, uv, [Vector3::y(); 4], tan);
+}
+
     }
     keep_own(&mut g.c, x0, z0);
     let mut scratch = new_gen(ci, cj, kind);

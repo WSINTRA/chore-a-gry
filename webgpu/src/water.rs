@@ -23,7 +23,7 @@ pub struct Ripple {
     /// the scene
     #[uniform(100)]
     pub look: Vec4,
-    /// x: wetness, y: rain falling, z: haze per metre
+    /// x: wetness, y: rain falling, z: haze per metre, w: 1 = the mesh carries the way it runs
     #[uniform(100)]
     pub weather: Vec4,
     /// x: steps of the reflection march, y: thickness (m), z: reach (m)
@@ -48,7 +48,7 @@ impl MaterialExtension for Ripple {
 pub fn kind(k: WaterKind) -> ([f32; 3], f32, f32, f32, f32) {
     match k {
         // peat-stained moor water: brown-black, clear only in the shallows
-        WaterKind::Beck => ([0.030, 0.019, 0.009], 2.4, 0.06, 0.45, 0.55),
+        WaterKind::Beck => ([0.030, 0.019, 0.009], 3.0, 0.06, 0.45, 0.55),
         // the harbour and the Tees: murky grey-green
         WaterKind::Harbour => ([0.020, 0.032, 0.028], 1.3, 0.07, 0.22, 0.3),
         // the North Sea: grey-green, a little bluer and clearer, livelier
@@ -90,7 +90,7 @@ pub fn material(k: WaterKind, tune: &Tune, haze: f32) -> WaterMat {
         extension: Ripple {
             body: Vec4::new(body[0], body[1], body[2], absorb),
             look: Vec4::new(tilt, speed, foam, if tune.ssr > 0.5 { 1.0 } else { 0.0 }),
-            weather: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.rain.clamp(0.0, 1.0), haze, 0.0),
+            weather: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.rain.clamp(0.0, 1.0), haze, if k == WaterKind::Beck { 1.0 } else { 0.0 }),
             // open water mirrors the far side of the harbour: a longer march than the wet
             // road's, and far things taken as thicker
             march: Vec4::new((tune.ssr_steps * 1.7).clamp(4.0, 64.0), tune.ssr_thick * 3.0, tune.ssr_reach * 7.0, 0.0),
