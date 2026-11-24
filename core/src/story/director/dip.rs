@@ -1,10 +1,12 @@
 //! A dip to black between one moment of the story and the next: the hour never changes in front
-//! of him. A scene that follows on at another time of day begins under one: the picture fades
-//! out, the hour is set, the new scene's people, props and vehicles are put out at once, and it
-//! fades in. A dip starts as black as the picture already is (a cut scene that ended on a fade
-//! out). A stage's `clock` outside a cut scene waits for the next cut scene or dip; an hour or
-//! more gets a dip of its own (after any conversation it was said in). A cut scene changes the
-//! hour as it likes: it frames its own picture.
+//! of him. A scene that follows on at another time of day, or somewhere else (`start <mark>
+//! teleport`), begins under one: the picture fades out, the hour is set, the last scene's people,
+//! vehicles and props and whatever a job left about go, the new scene's are put out at once (and
+//! he is moved if the scene says), and it fades in. A dip waits for a recorded take still playing
+//! (the last scene's last line) before it fades, and starts as black as the picture already is (a
+//! cut scene that ended on a fade out). A stage's `clock` outside a cut scene waits for the next
+//! cut scene or dip; an hour or more gets a dip of its own (after any conversation it was said
+//! in). A cut scene changes the hour as it likes: it frames its own picture.
 use super::*;
 
 /// Seconds of fading out, held black, fading in.
@@ -18,6 +20,9 @@ const SAME_HOUR: f32 = 0.25;
 /// A `clock` of more than this many hours has a dip of its own; less waits for the next.
 const CLOCK_DIP: f32 = 1.0;
 
+/// The longest a dip waits for a take still playing, seconds.
+const TAKE_WAIT: f32 = 12.0;
+
 #[derive(Clone, Debug)]
 pub(super) struct Dip {
     t: f32,
@@ -26,6 +31,8 @@ pub(super) struct Dip {
     scene: Option<String>,
     /// Hours the clock moves on at black.
     clock: f32,
+    /// Seconds waited for a take to finish before fading.
+    waited: f32,
 }
 
 /// Hours between two times of day, either way round the clock.
@@ -39,9 +46,10 @@ impl Director {
     /// hour or the place is to change.
     pub(super) fn follow_on(&mut self, sim: &mut Sim, id: &str) {
         let Some(sc) = story().scene(id) else { return };
+        let teleport = matches!(sc.start, Some(Start::Teleport(_)));
         let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && hours_apart(self.hour, h) > SAME_HOUR);
-        if later || self.clock != 0.0 {
-            self.dip = Some(Dip { t: OUT * self.fade_shown.clamp(0.0, 1.0), black: false, scene: Some(id.to_string()), clock: 0.0 });
+        if teleport || later || self.clock != 0.0 {
+            self.dip = Some(Dip { t: OUT * self.fade_shown.clamp(0.0, 1.0), black: false, scene: Some(id.to_string()), clock: 0.0, waited: 0.0 });
         } else {
             self.start(sim, id, false);
         }
@@ -54,10 +62,16 @@ impl Director {
             let busy = matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) || matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Talk(t)) if t.control);
             if !busy {
                 let clock = std::mem::take(&mut self.clock);
-                self.dip = Some(Dip { t: 0.0, black: false, scene: None, clock });
+                self.dip = Some(Dip { t: 0.0, black: false, scene: None, clock, waited: 0.0 });
             }
         }
         let Some(mut d) = self.dip.take() else { return };
+        if d.t == 0.0 && self.voice_level >= 0.0 && d.waited < TAKE_WAIT {
+            // (the last line is still being said: let it finish)
+            d.waited += dt;
+            self.dip = Some(d);
+            return;
+        }
         d.t += dt;
         if !d.black && d.t >= OUT {
             d.black = true;
@@ -77,6 +91,7 @@ impl Director {
         if clock != 0.0 {
             self.out.push(Out::Clock(clock));
         }
+        self.clear_left(sim);
         match &d.scene {
             Some(id) => {
                 self.start_at(sim, id, false, true);
@@ -84,6 +99,15 @@ impl Director {
             None => self.flush(sim),
         }
         self.settle = true;
+    }
+
+    /// Everything finished scenes and jobs left standing about goes now, seen or not (the
+    /// picture is changing anyway).
+    pub(super) fn clear_left(&mut self, sim: &mut Sim) {
+        for (k, id, _) in std::mem::take(&mut self.leftovers) {
+            clear(sim, k, id);
+        }
+        sim.job_leave_now();
     }
 
     /// How black the picture is (0 to 1).

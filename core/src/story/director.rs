@@ -311,6 +311,10 @@ impl Director {
             self.clock = 0.0;
         }
         self.end_run(sim, false);
+        if jump {
+            // a new picture: whatever the last scene or a job left about goes with the old one
+            self.clear_left(sim);
+        }
         let sc = &story().scenes[si];
         let mut marks = BTreeMap::new();
         for m in &sc.marks {
