@@ -417,6 +417,10 @@ on frame rate.
     wrecks and crashes (`car_ai`, `car_physics`, `collide_cars`). Getting in and out stays with
     the player, as in `sim.rs`'s own sections (first tried in cars, it made a file of 1163 code
     lines).
+  - [x] **10.1c** `sim/people.rs`: the townspeople and the player (`Human`, `Player`, `HKind`),
+    getting in and out of a vehicle (`Board`, `try_enter`, `exit_car`, `update_board`), the
+    player's update, walking, the peds, scaring the crowd, people against cars and each other.
+    Their damage goes with the other hazards (10.1e), the police's with the police (10.1d).
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
@@ -595,3 +599,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 8.4b ragdoll settling tests, skeleton v2 (untested code 18%; holds on 8.4b and epic 10 lifted) | 5.4 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1a cohesion.py counts the files split from sim.rs as Sim's own (old count 772 too) | 5.4 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1b sim/cars.rs (sim.rs 3917 -> 2984 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1c sim/people.rs (sim.rs 2162 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
