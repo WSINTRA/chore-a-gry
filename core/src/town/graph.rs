@@ -150,6 +150,10 @@ fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
         }
     }
     let t = ground_tex(n, p);
+    // the band of the beach the sea has just left: wet sand
+    if t == T_SAND && p[0] > n.layout.shore(p[1]) - 12.0 && ground::height(p[0], p[1]) < ground::SEA_Y + 0.28 {
+        return T_WETSAND;
+    }
     if !matches!(t, T_CROP | T_FIELD | T_MOOR) {
         return t;
     }

@@ -37,7 +37,7 @@ struct Water {
     // mesh carries the way the water runs (a beck: see below)
     weather: vec4<f32>,
     // x: steps of the reflection march, y: thickness of things in the depth buffer (m),
-    // z: reach of the march (m), w: unused
+    // z: reach of the march (m), w: 1 = surf on a beach (the sea)
     march: vec4<f32>,
 }
 
@@ -111,11 +111,19 @@ fn fragment(
     var body = 1.0 - through;
     // foam where it is shallowest, in drifting clots, and none on the open sea far out
     let froth = noise2(p * 1.7 + vec2<f32>(0.3, 0.2) * t) * 0.6 + noise2(p * 4.3 - vec2<f32>(0.2, 0.4) * t) * 0.4;
-    let foam = water.look.z * (1.0 - smoothstep(0.03, 0.16, depth)) * smoothstep(0.0, 0.02, depth) * smoothstep(0.42, 0.7, froth) / (1.0 + dist * 0.01);
+    var foam = water.look.z * (1.0 - smoothstep(0.03, 0.16, depth)) * smoothstep(0.0, 0.02, depth) * smoothstep(0.42, 0.7, froth) / (1.0 + dist * 0.01);
     // the water's edge: no hard line where the surface meets the bank
     let edge = smoothstep(0.0, 0.05, depth);
+    // the sea's surf: a band of foam that runs up the beach and back (the swash), broken along
+    // the shore, and the shallowest water churned white
+    if water.march.w > 0.5 {
+        let swash = 0.5 + 0.5 * sin(t * 0.55 + noise2(p * 0.015) * 9.0 + p.y * 0.02);
+        let reach = 0.08 + 0.32 * swash;
+        let churn = smoothstep(0.3, 0.62, froth) * (1.0 - smoothstep(reach * 0.4, reach, depth)) * smoothstep(0.0, 0.01, depth);
+        foam = max(foam, churn * 0.95 / (1.0 + dist * 0.006));
+    }
     // white water below a pier or where it comes out from under a road
-    let white = broken * smoothstep(0.38, 0.72, froth) / (1.0 + dist * 0.01);
+    let white = broken * 0.8 * smoothstep(0.45, 0.78, froth) / (1.0 + dist * 0.01);
     let foam_all = max(foam, white);
     body = max(body, foam_all);
 
