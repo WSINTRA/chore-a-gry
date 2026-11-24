@@ -61,7 +61,12 @@ def flat(name, pts, mat, y, back=False):
     bm = bmesh.new()
     vs = [bm.verts.new((x, y, z)) for x, z in pts]
     for i in range(1, len(vs) - 1):
-        f = bm.faces.new((vs[0], vs[i + 1], vs[i]) if not back else (vs[0], vs[i], vs[i + 1]))
+        q = (vs[0], vs[i], vs[i + 1])
+        # wind it so its normal looks towards -y (or +y): the game lights a face by its winding
+        n = (Vector(q[1].co) - Vector(q[0].co)).cross(Vector(q[2].co) - Vector(q[0].co))
+        if (n.y > 0) != back:
+            q = q[::-1]
+        bm.faces.new(q)
     return k._add(name, bm, mat, smooth=False)
 
 
