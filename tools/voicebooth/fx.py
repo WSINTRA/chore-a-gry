@@ -42,7 +42,10 @@ TOLERANCE = 0.2           # re-trim the final gain until the encoded file is thi
 
 # The booth's upload chain up to (not including) its loudnorm: 70 Hz high-pass, silence trimmed at both ends.
 _TRIM = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15"
-COMMON = f"highpass=f=70,{_TRIM},areverse,{_TRIM},areverse"
+# the record key's click: 500 ms fades on the raw recording's ends (as the booth does on upload)
+_KEY_FADES = "afade=t=in:d=0.5,areverse,afade=t=in:d=0.5,areverse"
+_EDGE_FADES = "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse"  # no click at the cut ends
+COMMON = f"{_KEY_FADES},highpass=f=70,{_TRIM},areverse,{_TRIM},areverse"
 
 _EQ = [
     "highpass=f=80:poles=2", "highpass=f=80:poles=2",   # 80 Hz, 24 dB/oct (two 12 dB/oct stages)
@@ -164,7 +167,7 @@ def make(take, raw, preset_id, tmp: Path):
     part = out.with_name(f".{take}.tmp.opus")
     for _ in range(5):
         final = tmp / f"{take}.{preset_id}.final.wav"
-        wav(staged, final, [f"volume={gain:.3f}dB"] + p["post"])
+        wav(staged, final, [f"volume={gain:.3f}dB"] + p["post"] + [_EDGE_FADES])
         opus(final, part)
         m = measure(part)
         if abs(m["lufs"] - TARGET_LUFS) <= TOLERANCE:

@@ -36,6 +36,12 @@ TAKES = REPO / "voice" / "takes"
 RAW = REPO / "voice" / "raw"
 CUTS = REPO / "harness" / "out" / "cutscenes"
 AUDIO_EXT = (".opus", ".wav", ".ogg", ".mp3", ".m4a", ".flac")
+# 500 ms fades on the raw recording's own ends take out the click of the record key (pressed
+# before speaking, released after), then a 30 ms fade on the trimmed take's ends so its cut
+# edges do not click. areverse lets the fade-out be written without knowing the length.
+FADE_S = 0.5
+KEY_FADES = f"afade=t=in:d={FADE_S},areverse,afade=t=in:d={FADE_S},areverse"
+EDGE_FADES = "afade=t=in:d=0.03,areverse,afade=t=in:d=0.03,areverse"
 TAKE_RE = re.compile(r"^[0-9]{2}-[a-z0-9-]+\.[a-z0-9_-]+$")
 
 
@@ -187,10 +193,16 @@ async def upload_take(take: str, audio: UploadFile = File(...)):
     raw = RAW / f"{take}.{stamp}{ext}"
     with raw.open("wb") as f:
         shutil.copyfileobj(audio.file, f)
+    return process(take, raw, stamp)
+
+
+def process(take: str, raw: Path, stamp: str):
+    """Run one raw recording through the booth's chain into voice/takes/<take>.opus; the take it
+    replaces goes to voice/raw/old/."""
     out = TAKES / f"{take}.opus"
     tmp = TAKES / f".{take}.tmp.opus"
     trim = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15"
-    filters = f"highpass=f=70,{trim},areverse,{trim},areverse,loudnorm=I=-18:TP=-1.5:LRA=11"
+    filters = f"{KEY_FADES},highpass=f=70,{trim},areverse,{trim},areverse,loudnorm=I=-18:TP=-1.5:LRA=11,{EDGE_FADES}"
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(raw), "-ac", "1", "-ar", "48000",
            "-af", filters, "-c:a", "libopus", "-b:a", "64k", "-application", "voip", str(tmp)]
     res = subprocess.run(cmd, capture_output=True, text=True)
@@ -211,6 +223,19 @@ async def upload_take(take: str, audio: UploadFile = File(...)):
     return {"ok": True, "take": take, "file": out.name, "seconds": dur, "bytes": out.stat().st_size}
 
 
+def reprocess(scene_id: str):
+    """Re-run a scene's takes from their newest raw recording (after the chain changes)."""
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    for t in parse_script(SCRIPTS / f"{scene_id}.txt")["takes"]:
+        raws = sorted(p for p in RAW.glob(f"{t['take']}.*") if p.is_file() and p.suffix in (".webm", ".ogg", ".m4a", ".wav"))
+        if raws:
+            print(process(t["take"], raws[-1], stamp))
+
+
 if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=4180)
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "--reprocess":
+        reprocess(sys.argv[2])
+    else:
+        import uvicorn
+        uvicorn.run(app, host="127.0.0.1", port=4180)
