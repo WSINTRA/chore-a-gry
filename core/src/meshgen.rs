@@ -467,7 +467,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(62;
+shipped!(63;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -480,6 +480,8 @@ shipped!(62;
     // third-party models (assets/blendswap.py, assets/blendswap/CREDITS.md), each behind its
     // `BLENDSWAP_*` switch in town.rs
     "bs_busstop", "bs_shelter", "bs_dockcrane", "bs_prison",
+    // models of our own made after the third-party ones (their texture ids follow on)
+    "prop_prisongate",
     // more animals, after the rest so that adding them renumbered nothing
     "sheep",
 );
@@ -542,12 +544,16 @@ pub enum PropModel {
     BsDockCrane,
     /// Prison, nathanblanchard12, CC-BY 3.0: a cell block, the inner wings of HMP North Sands.
     BsPrison,
+    // ours again, after the third-party ones so that nothing is renumbered
+    /// HMP North Sands' gatehouse (assets/prison_gate.py): the arch's dressings, the gates
+    /// (parts `gate_l`, `gate_r`, `wicket`), windows, the visitors' door, its fittings, the sign.
+    PrisonGate,
 }
 /// How many of the props are the game's own (their texture ids run from `tex::T_PROPS`).
 pub(crate) const PROP_COUNT: usize = PropModel::BsBusStop as usize;
-/// The third-party models after them (their texture ids run from `tex::T_BLENDSWAP`, after every
-/// other slot, so that adding one renumbers nothing).
-pub(crate) const BLENDSWAP_COUNT: usize = PropModel::BsPrison as usize + 1 - PROP_COUNT;
+/// The models after them: the third-party ones, then any of ours added since (their texture ids
+/// run from `tex::T_BLENDSWAP`, after every other slot, so that adding one renumbers nothing).
+pub(crate) const BLENDSWAP_COUNT: usize = PropModel::PrisonGate as usize + 1 - PROP_COUNT;
 
 /// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
 pub fn provide_model(name: &str, bytes: &[u8]) {
@@ -1337,6 +1343,10 @@ mod tests {
             assert!(sheep_models().iter().any(|p| p.name == n), "the sheep has no {n}");
         }
         assert_eq!(shipped_png(prop_tex(PropModel::BsPrison)), Some("bs_prison.png"));
+        assert_eq!(shipped_png(prop_tex(PropModel::PrisonGate)), Some("prop_prisongate.png"));
+        for p in ["body", "gate_l", "gate_r", "wicket"] {
+            assert!(prop_models(PropModel::PrisonGate).iter().any(|m| m.name == p), "prop_prisongate has no {p}");
+        }
         assert_eq!(shipped_png(prop_tex(PropModel::Beacon)), Some("prop_beacon.png"));
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Wheelie as usize], "prop_wheelie");
         assert!(prop_models(PropModel::Wheelie).iter().any(|p| p.name == "body_paint"));

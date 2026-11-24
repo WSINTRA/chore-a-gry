@@ -2031,18 +2031,8 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
                 g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
             }
         }
-        ("prison", _) => {
-            // the gate lodge in the wall: sandstone ashlar, a flat roof, the big gate and a wicket door
-            let base = g.level(&f, -16.0, -30.0, 16.0, -22.0);
-            g.lifted(base, |g| {
-                g.boxw(&f, T_PRISON_STONE, -16.0, -30.0, 16.0, -22.0, 0.0, 7.0);
-                g.slab(&f, T_FELT, -16.2, -30.2, 16.2, -21.8, 7.0);
-                g.cbox(&f, 0x2c3a44, -3.0, -30.1, 3.0, -30.0, 0.0, 4.2);
-                g.cbox(&f, 0x2c3a44, 5.0, -30.1, 6.2, -30.0, 0.0, 2.2);
-                g.sign(&f, "HM PRISON NORTH SANDS", 0.0, 5.2, -30.12, 0.05, 0xf2efe2);
-            });
-            g.coll(&f, -16.0, -30.0, 16.0, -22.0, 7.0, true);
-        }
+        // the gatehouse forward of the perimeter wall, its arch and gates to the road
+        ("prison", _) => super::gatehouse::gatehouse(g, &f),
         ("station", _) => station::station(g, n, pl),
         (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
@@ -2926,6 +2916,11 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
         "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
         "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
+        // the gatehouse (`town/gatehouse.rs`) and its lodge wings
+        "prison" => {
+            site_box(&mut out.soft, &f, (-8.6, -29.6, 8.6, -19.4), 10.0, STONE);
+            site_box(&mut out.soft, &f, (-14.6, -28.4, 14.6, -21.4), 6.0, STONE);
+        }
         "station" => station::station_far(out, pl.x, pl.z),
         // the places without a site of their own (`far_tile` asks for those in its tile)
         "viaduct" => {

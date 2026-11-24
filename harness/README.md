@@ -35,7 +35,10 @@ its one morning and just records the hour), and `gfx <name> <value>` tunes the r
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
 slate at morning, noon and dusk; `photo-mats` shows the surfaces backed by photographic texture sets
 (`assets/MAPS.md`, "Photographic surfaces": the prison, Mallone's warehouse outside and in, the quays, an
-estate street, a shed yard, a terrace) at morning, noon and dusk. For the light, weather and vegetation: `night` (an estate
+estate street, a shed yard, a terrace) at morning, noon and dusk; `prison-gate` is HMP North Sands'
+gatehouse, where the story opens (`core/src/town/gatehouse.rs`, `assets/prison_gate.py`), from
+across the road, close on the gates, at the visitors' door, down the wall and from the air at
+dawn, noon, dusk and night. For the light, weather and vegetation: `night` (an estate
 street, the High Street, the Front and the pier at 22:00, police lights), `headlamps` (a car on
 a dark lane), `wet` (the High Street after rain at dusk, at night with rain falling, and dry,
 damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and dusk) and `veg`
@@ -212,7 +215,9 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
 - `assets/cars.py` (`assets/CARS.md`) - the eight vehicles: body, paint, four wheels, two front
   doors, roof-light lenses, the van's rack. `assets/people.py`, `assets/props.py`
   (`assets/PEOPLE.md`) - the townspeople and police on the player's parts and pivots, and the
-  street and job props. The game takes its part lists from the `.hwm` files and the seat, lamp and
+  street and job props. `assets/prison_gate.py` - the details of HMP North Sands' gatehouse
+  (the masonry is the town's, `core/src/town/gatehouse.rs`), the gate leaves and wicket as parts
+  of their own. The game takes its part lists from the `.hwm` files and the seat, lamp and
   wheel numbers from `car_<kind>.json`, so a re-export with the same part names needs no code change.
 - `assets/player.py` - the player, as 11 rigid parts on the game's skeleton (pivots must agree with
   `models.rs` HIP_Y, KNEE, SHOULDER_*, ELBOW, HAND). `quick=1 only=head views=head_front` renders

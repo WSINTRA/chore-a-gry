@@ -1224,8 +1224,9 @@ pub const T_RENDER: usize = T_QUAY_GRANITE + 1;
 pub const T_CORRUG_RUST: usize = T_RENDER + 1;
 pub const T_BLOCK: usize = T_CORRUG_RUST + 1;
 pub const T_PANEL: usize = T_BLOCK + 1;
-/// Baked atlases of the third-party models (`meshgen::PropModel::BsBusStop` .., assets/blendswap.py),
-/// after every other slot so that adding one renumbers nothing.
+/// Baked atlases of the third-party models (`meshgen::PropModel::BsBusStop` .., assets/blendswap.py)
+/// and of ours made after them (`PropModel::PrisonGate`), after every other slot so that adding
+/// one renumbers nothing.
 pub const T_BLENDSWAP: usize = T_PANEL + 1;
 /// The hill ewe (assets/sheep.py) and her other colours (same mesh and unwrap): a Swaledale, a
 /// muddy fleece, a lamb (`world::SheepSpot::coat`, `SHEEP_COATS`).

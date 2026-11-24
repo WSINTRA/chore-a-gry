@@ -103,13 +103,19 @@ from `report.html` and from the frames.
 
 ## Cut scenes and conversations badly staged
 
-- [ ] **P11 The game's first shots are of a wall.** `gpu-1/01-out` release cut shots #0 (0:00-0:09,
+- [x] **P11 The game's first shots are of a wall.** `gpu-1/01-out` release cut shots #0 (0:00-0:09,
   `ev/e000015.jpg`) and #4 "Nobody came" (0:33-0:38, `ev/e000341.jpg`): the camera
   (`angle 160`) is in the prison yard and Ladjo is behind the wall; same on WebGL. Shot #1 puts the
   camera flat on the wall end with Ladjo small, back turned, under the title (`ev/e000105.jpg`).
   No fade-in at 0 although the cut says `fade in 3`. Likely `story/scenes/01-out.txt` cut
   `release`, and `core/src/story/director.rs` (no check that the subject is visible). Fixed when:
   Ladjo is in every release shot on the lines sheet.
+  Done: the release cut is re-staged from the road side (STORY.md section 8): he starts at the
+  wicket of HMP North Sands' new gatehouse (`core/src/town/gatehouse.rs`, `assets/prison_gate.py`)
+  and steps out into a long lens down the wall (`from wallend`), the gatehouse square on from over
+  the road under the title (`from road`), him full length with the gates behind, the close-up,
+  and "Nobody came" rising from across the road (`from across`). Ladjo is in all five shots of
+  `story-01-out` on both clients. (The fade-in at 0 was not looked into.)
 - [ ] **P12 The bus cut has no bus.** `gpu-1/01-out` 0:46-0:58 (`ev/e000465.jpg`, `ev/e000491.jpg`):
   shot #0 is Ladjo on a verge by the coast road, shot #1 "The bus station, half past eight" has him
   standing on the yellow line in the carriageway, no bus or station in view. Likely
