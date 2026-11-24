@@ -165,6 +165,111 @@ impl Boxing {
         self.fighters.get_mut(&id).map(|f| &mut **f)
     }
 
+    /// Squared up to person `id`.
+    fn lock_on(&mut self, id: u32) {
+        self.lock = true;
+        self.target = id;
+    }
+
+    /// Stands down, and does not square up again by himself for a few seconds.
+    fn stand_down(&mut self) {
+        self.lock = false;
+        self.nolock = 3.0;
+    }
+
+    /// The fire and alt keys pressed this step (not held): the keys are `fire` and `alt` now.
+    fn presses(&mut self, fire: bool, alt: bool) -> (bool, bool) {
+        let p = (fire && !self.fire_was, alt && !self.alt_was);
+        self.fire_was = fire;
+        self.alt_was = alt;
+        p
+    }
+
+    /// The harness's fighter has pressed for him: the keys count as let go.
+    fn auto_pressed(&mut self) {
+        self.fire_was = false;
+        self.alt_was = false;
+        self.auto_n += 1;
+    }
+
+    /// Somebody put down for good (`hostile`: one who was fighting him).
+    fn ko(&mut self, hostile: bool) {
+        self.kos += 1;
+        self.last = "ko".into();
+        if hostile {
+            self.fallen += 1;
+        }
+    }
+
+    /// The clocks run.
+    fn clocks(&mut self, dt: f32) {
+        self.toast_cd -= dt;
+        self.nolock -= dt;
+        self.up_t -= dt;
+        self.action += dt;
+    }
+
+    /// The man he is squared up to is out of reach and nobody near to turn to: after a moment
+    /// he stands down.
+    fn losing_lock(&mut self, dt: f32) {
+        self.lock_lost += dt;
+        if self.lock_lost > 0.9 {
+            self.lock = false;
+            self.lock_lost = 0.0;
+        }
+    }
+
+    /// A street fight going on: how long, and quiet no more. Says whether somebody has just rung
+    /// the police (11 s in).
+    fn street_on(&mut self, dt: f32) -> bool {
+        self.street_t += dt;
+        self.quiet = 0.0;
+        if self.street_t > 11.0 && !self.called {
+            self.called = true;
+            return true;
+        }
+        false
+    }
+
+    /// The street fight over: nothing kept of it.
+    fn street_over(&mut self) {
+        self.street_t = 0.0;
+        self.called = false;
+        self.melted = false;
+        self.me.downs = 0;
+        self.fallen = 0;
+    }
+
+    /// Quiet after a street fight: after 4 s it is over. Says whether it is now.
+    fn street_quiet(&mut self, dt: f32) -> bool {
+        self.quiet += dt;
+        if self.quiet > 4.0 {
+            self.street_over();
+            return true;
+        }
+        false
+    }
+
+    /// The lads walk off as the police come: whether that is news.
+    fn melt(&mut self) -> bool {
+        if self.melted {
+            return false;
+        }
+        self.melted = true;
+        true
+    }
+
+    /// A fair fight begins, him fresh.
+    fn begin_bout(&mut self, b: Bout) {
+        self.me.downs = 0;
+        self.me.daze = 0.0;
+        self.me.stamina = 1.0;
+        self.me.guard = 1.0;
+        self.result = "";
+        self.fists = true;
+        self.bout = Some(b);
+    }
+
     /// Takes person `id`'s fighting state away, to be put back with `set_fighter`.
     pub(crate) fn take_fighter(&mut self, id: u32) -> Option<Box<Fighter>> {
         self.fighters.remove(&id)
@@ -396,8 +501,7 @@ impl Sim {
         let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), self.boxing.fighter(h.id).map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| a.1.total_cmp(&b.1));
         let Some((id, d, (coming, _))) = near else { return o };
         if !self.boxing.lock || self.boxing.target != id {
-            self.boxing.lock = true;
-            self.boxing.target = id;
+            self.boxing.lock_on(id);
         }
         let hold = self.boxing.bout.as_ref().is_some_and(|b| b.stage != BoutStage::Round);
         o.fwd = if d > 1.18 { 1.0 } else if d < 0.9 { -1.0 } else { 0.0 };
@@ -428,9 +532,7 @@ impl Sim {
                     o.sprint = true;
                 }
             }
-            self.boxing.fire_was = false;
-            self.boxing.alt_was = false;
-            self.boxing.auto_n += 1;
+            self.boxing.auto_pressed();
         }
         o
     }
@@ -439,9 +541,7 @@ impl Sim {
     /// true when the fire button is his fists' and not a gun's.
     pub(crate) fn box_input(&mut self, inp: &Input, _dt: f32) -> bool {
         let fists = self.boxing.fists;
-        let (fire, alt) = (inp.fire && !self.boxing.fire_was, inp.alt && !self.boxing.alt_was);
-        self.boxing.fire_was = inp.fire;
-        self.boxing.alt_was = inp.alt;
+        let (fire, alt) = self.boxing.presses(inp.fire, inp.alt);
         if !self.on_foot() {
             return fists;
         }
@@ -453,11 +553,9 @@ impl Sim {
         // Q: square up to the nearest man in front, or stand down
         if inp.lock && hands_up {
             if self.boxing.lock {
-                self.boxing.lock = false;
-                self.boxing.nolock = 3.0;
+                self.boxing.stand_down();
             } else if let Some(id) = self.box_pick(9.0) {
-                self.boxing.lock = true;
-                self.boxing.target = id;
+                self.boxing.lock_on(id);
                 self.boxing.fists = true;
                 self.boxing.orbit = 0.0;
             }
@@ -693,11 +791,7 @@ impl Sim {
         let (x, z) = (h.x, h.z);
         self.knock_human(i, secs);
         self.snd("thud", x, z, 1.0);
-        self.boxing.kos += 1;
-        self.boxing.last = "ko".into();
-        if hostile {
-            self.boxing.fallen += 1;
-        }
+        self.boxing.ko(hostile);
         if gang && stays {
             self.gang_lad_beaten(i);
         }
@@ -950,10 +1044,7 @@ impl Sim {
     /// that land this step, who he is squared up to, whose turn it is among several, the street
     /// fight's crowd and the police, and the fair fight.
     pub(crate) fn update_boxing(&mut self, dt: f32) {
-        self.boxing.toast_cd -= dt;
-        self.boxing.nolock -= dt;
-        self.boxing.up_t -= dt;
-        self.boxing.action += dt;
+        self.boxing.clocks(dt);
         let on_foot = self.on_foot();
         // a hand that was asked for while the last was coming back
         if self.boxing.me.mv.is_none() {
@@ -1017,16 +1108,11 @@ impl Sim {
             } else if let Some((id, _)) = nearest.filter(|n| n.1 < 10.0) {
                 self.boxing.target = id;
             } else {
-                self.boxing.lock_lost += dt;
-                if self.boxing.lock_lost > 0.9 {
-                    self.boxing.lock = false;
-                    self.boxing.lock_lost = 0.0;
-                }
+                self.boxing.losing_lock(dt);
             }
         } else if self.boxing.nolock <= 0.0 && self.boxing.fists {
             if let Some((id, _)) = nearest.filter(|n| n.1 < 4.5) {
-                self.boxing.lock = true;
-                self.boxing.target = id;
+                self.boxing.lock_on(id);
                 self.boxing.orbit = 0.0;
             }
         }
@@ -1115,23 +1201,14 @@ impl Sim {
                 self.scare(px, pz, 5.5);
                 self.watchers_gather(px, pz, 7.5, 6, 0);
             }
-            self.boxing.street_t += dt;
-            self.boxing.quiet = 0.0;
-            if self.boxing.street_t > 11.0 && !self.boxing.called {
-                self.boxing.called = true;
+            if self.boxing.street_on(dt) {
                 if self.heat.level == 0 {
                     self.fx.push(Fx::Toast("SOMEBODY'S RUNG THE POLICE. IT'LL BE YOU THEY WANT".into()));
                     self.crime(4.0, 1);
                 }
             }
         } else if self.boxing.street_t > 0.0 {
-            self.boxing.quiet += dt;
-            if self.boxing.quiet > 4.0 {
-                self.boxing.street_t = 0.0;
-                self.boxing.called = false;
-                self.boxing.melted = false;
-                self.boxing.me.downs = 0;
-                self.boxing.fallen = 0;
+            if self.boxing.street_quiet(dt) {
                 self.watchers_release();
             }
         }
@@ -1144,8 +1221,7 @@ impl Sim {
                         f.leave = true;
                     }
                 }
-                if !self.boxing.melted {
-                    self.boxing.melted = true;
+                if self.boxing.melt() {
                     self.fx.push(Fx::Toast("THE LADS WALK OFF. NOBODY STOPS THEM. THE POLICE WANT YOU".into()));
                 }
             }
@@ -1303,13 +1379,7 @@ impl Sim {
         let referee = h.id;
         self.watchers_release();
         self.watchers_gather(x, z, RING, 10, 8);
-        self.boxing.me.downs = 0;
-        self.boxing.me.daze = 0.0;
-        self.boxing.me.stamina = 1.0;
-        self.boxing.me.guard = 1.0;
-        self.boxing.result = "";
-        self.boxing.fists = true;
-        self.boxing.bout = Some(Bout { x, z, place: place.to_string(), stage: BoutStage::Gather, t: 0.0, opp, referee, purse, style, name, count: 0.0, player_down: false, away: 0.0, story });
+        self.boxing.begin_bout(Bout { x, z, place: place.to_string(), stage: BoutStage::Gather, t: 0.0, opp, referee, purse, style, name, count: 0.0, player_down: false, away: 0.0, story });
         if story {
             // (a story's fight: the scene has said who he is)
             self.fx.push(Fx::Toast(format!("A FAIR FIGHT: {}", name.to_uppercase())));
@@ -1750,11 +1820,7 @@ impl Sim {
                     }
                 }
                 self.humans.retain(|h| !h.remove);
-                self.boxing.street_t = 0.0;
-                self.boxing.called = false;
-                self.boxing.melted = false;
-                self.boxing.fallen = 0;
-                self.boxing.me.downs = 0;
+                self.boxing.street_over();
                 self.boxing.me.daze = 0.0;
                 self.boxing.lock = false;
                 self.watchers_release();

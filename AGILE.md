@@ -558,6 +558,9 @@ on frame rate.
   - [x] **10.5b** The warehouse (`impl Stealth`): `lock_in`, `put_back`, `item_arrives`,
     `work_door`, `swing_door`, `dragged_back`, `engine`, `feet`, `blows`, `heard`. Outside
     writes 723 to 691.
+  - [x] **10.5c** The fists (`impl Boxing`): `lock_on`, `stand_down`, `presses`,
+    `auto_pressed`, `ko`, `clocks`, `losing_lock`, `street_on`, `street_over`, `street_quiet`,
+    `melt`, `begin_bout`. Outside writes 691 to 646.
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
 
@@ -749,3 +752,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.4f Human::signal to Gang, Human::guard to Stealth; 10.4 done | 5.7 | 21/35 | 761 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5a the gang owns its behaviour (impl Gang); 10.4 full set | 5.7 | 21/35 | 723 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5b the warehouse owns its behaviour (impl Stealth) | 5.7 | 21/35 | 691 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5c the fists own their behaviour (impl Boxing) | 5.8 | 21/35 | 646 | 67% | 0 |
