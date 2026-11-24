@@ -396,3 +396,55 @@ fn he_gets_down_off_a_trap_to_talk() {
     assert!(talked, "the talk never began with him pulled up on the trap: {}", d.snapshot());
     assert!(sim.player.car.is_none() && sim.player.board.is_none(), "he talks from the trap");
 }
+
+/// What a scene leaves about does not outlast the hand-over: 03 ends with Garbo leaning on the
+/// trap beside him in view; 04, four hours later, begins under a dip, and he is gone at black,
+/// not before (in view) and not after (popping off the trap later). He is still on his trap.
+#[test]
+fn the_last_scenes_people_go_under_the_dip() {
+    let mut sim = Sim::new(20264);
+    let mut d = Director::default();
+    d.st.done.extend(["01-out".to_string(), "02-the-green".to_string()]);
+    assert!(d.start(&mut sim, "03-graft", true));
+    d.hour = 13.0;
+    for _ in 0..12 {
+        if field(&d, "story_stage_id") == "shops" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    d.mount(&mut sim, "cart");
+    let garbo = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "garbo").map(|a| a.id).expect("garbo");
+    // through the stages to the end, looking at Garbo
+    let watch = |d: &mut Director, sim: &mut Sim| {
+        sim.step(&Input::default(), DT);
+        if let Some(h) = sim.humans.iter().find(|h| h.id == garbo) {
+            let at = (h.x, h.z);
+            look(sim, (at.0 + 6.0, at.1 + 6.0), at);
+        }
+        d.update(sim, DT);
+    };
+    for _ in 0..40 {
+        if d.st.done.contains("03-graft") {
+            break;
+        }
+        d.goto(&mut sim);
+        d.skip(&mut sim);
+        for _ in 0..3 {
+            watch(&mut d, &mut sim);
+        }
+    }
+    assert!(d.st.done.contains("03-graft"), "{}", d.snapshot());
+    assert!(sim.humans.iter().any(|h| h.id == garbo), "Garbo vanished in view as 03 ended");
+    for _ in 0..60 {
+        watch(&mut d, &mut sim);
+        if d.scene_id().is_some() {
+            break;
+        }
+        assert!(sim.humans.iter().any(|h| h.id == garbo), "Garbo vanished in view before the black");
+    }
+    assert_eq!(d.scene_id(), Some("04-the-old-man"));
+    assert!(!sim.humans.iter().any(|h| h.id == garbo), "Garbo outlasts the hand-over");
+    assert!(sim.player.car.is_some(), "he was taken off his trap");
+}
