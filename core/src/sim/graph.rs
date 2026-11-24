@@ -248,7 +248,11 @@ impl Sim {
             if d < if initial { 12.0 } else { 55.0 } || d > 200.0 {
                 continue;
             }
-            let i = self.spawn_human(HKind::Ped, p[0], p[1]);
+            // never inside a wall or against one (a lamp post, a yard wall at the back of the
+            // pavement): stood clear of it (which draws nothing from the random numbers)
+            let (mut x, mut z) = (p[0], p[1]);
+            self.world.collide_circle(&mut x, &mut z, 0.45);
+            let i = self.spawn_human(HKind::Ped, x, z);
             let toward_b = self.rng.chance(0.5) as i32;
             self.humans[i].node = Some((e as i32, side, toward_b, s as i32));
             self.humans[i].beach = false;

@@ -690,9 +690,46 @@ impl Sim {
                 Self::move_human(&self.world, h, 0.0, 0.0, dt);
             } else {
                 let sp = 1.5 + (h.id % 5) as f32 * 0.12;
-                Self::move_human(&self.world, h, dx / d * sp, dz / d * sp, dt);
+                let (ux, uz) = Self::steer_clear(&self.world, h, dx / d, dz / d, dt);
+                Self::move_human(&self.world, h, ux * sp, uz * sp, dt);
             }
         }
+    }
+
+    /// A walker's way round what stands in it: a feeler a stride ahead along the way to their
+    /// target; if it would touch a wall, a shed or a house they bear off to one side (the side
+    /// they chose the last time, for a while, so that they follow the wall round rather than
+    /// dither at it), as little as clears it, up to walking back the way they came. Returns the
+    /// direction to walk in (a unit vector).
+    pub(crate) fn steer_clear(world: &World, h: &mut Human, ux: f32, uz: f32, dt: f32) -> (f32, f32) {
+        const AHEAD: f32 = 0.9;
+        const R: f32 = 0.38;
+        h.turn_t -= dt;
+        let free = |a: f32| {
+            let (s, c) = a.sin_cos();
+            let (vx, vz) = (ux * c - uz * s, ux * s + uz * c);
+            (!world.blocked(h.x + vx * AHEAD, h.z + vz * AHEAD, R) && !world.blocked(h.x + vx * AHEAD * 0.5, h.z + vz * AHEAD * 0.5, R)).then_some((vx, vz))
+        };
+        if let Some(v) = free(0.0) {
+            return v;
+        }
+        if h.turn_t <= 0.0 || h.turn == 0.0 {
+            // (their own habit, not a draw from the game's random numbers: the rest of the
+            // town's draws stay as they were whether or not somebody meets a wall)
+            h.turn = if h.id % 2 == 0 { 1.0 } else { -1.0 };
+        }
+        h.turn_t = 1.5;
+        // their side first all the way round (so they follow the wall and do not dither at it),
+        // the other only if theirs is shut
+        for side in [h.turn, -h.turn] {
+            for k in 1..=6 {
+                if let Some(v) = free(k as f32 * 0.5 * side) {
+                    h.turn = side;
+                    return v;
+                }
+            }
+        }
+        (ux, uz)
     }
 
     pub(super) fn humans_vs_cars(&mut self) {
@@ -819,5 +856,170 @@ impl Sim {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sim with nobody else about, the player at a point, the cells round it built.
+    fn alone(x: f32, z: f32) -> Sim {
+        let mut s = Sim::new(7);
+        s.player.x = x;
+        s.player.z = z;
+        s.player.y = ground_y(x, z);
+        s.world.ensure(x, z, 10_000);
+        s.absorb_fresh_cells();
+        s.cars.clear();
+        s.humans.clear();
+        s.props.clear();
+        s
+    }
+
+    /// An open, nearly flat spot near the start: nothing solid within 14 m.
+    fn open_spot() -> (f32, f32) {
+        let s = alone(-72.7, 16.0);
+        for r in 0..900 {
+            let (x, z) = (-130.0 + (r % 30) as f32 * 4.0, -50.0 + (r / 30) as f32 * 4.0);
+            let flat = (0..8).all(|k| {
+                let a = k as f32 * PI / 4.0;
+                (ground_y(x + a.sin() * 12.0, z + a.cos() * 12.0) - ground_y(x, z)).abs() < 0.4
+            });
+            if flat && !s.world.blocked(x, z, 14.0) {
+                return (x, z);
+            }
+        }
+        panic!("no open spot");
+    }
+
+    /// Every solid box of every loaded cell, whichever cell keeps it: is the point inside one?
+    fn in_any(s: &Sim, x: f32, z: f32) -> bool {
+        s.world.cells.values().any(|c| {
+            c.colliders.iter().any(|o| x > o.min_x && x < o.max_x && z > o.min_z && z < o.max_z && o.h > ground_y(x, z) + 0.3)
+                || c.obbs.iter().any(|o| {
+                    let (dx, dz) = (x - o.cx, z - o.cz);
+                    let (lx, lz) = (dx * o.ax + dz * o.az, -dx * o.az + dz * o.ax);
+                    lx.abs() < o.hx && lz.abs() < o.hz && o.h > ground_y(x, z) + 0.3
+                })
+        })
+    }
+
+    /// One walker on their way from `from` to `to`, left to it for `secs`: whether they got
+    /// there, and whether they were ever found inside something solid.
+    fn walk(s: &mut Sim, from: (f32, f32), to: (f32, f32), secs: f32) -> (bool, bool) {
+        s.humans.clear();
+        let i = s.spawn_human(HKind::Ped, from.0, from.1);
+        let id = s.humans[i].id;
+        s.humans[i].node = None;
+        let (mut there, mut inside) = (false, false);
+        let inp = Input::default();
+        for _ in 0..(secs * 30.0) as usize {
+            let k = s.humans.iter().position(|h| h.id == id).unwrap();
+            if !there {
+                s.humans[k].tx = to.0;
+                s.humans[k].tz = to.1;
+            }
+            s.cars.clear();
+            s.step(&inp, 1.0 / 30.0);
+            s.humans.retain(|h| h.id == id);
+            let h = &s.humans[0];
+            inside |= in_any(s, h.x, h.z);
+            there |= (h.x - to.0).hypot(h.z - to.1) < 1.5;
+        }
+        (there, inside)
+    }
+
+    #[test]
+    fn a_walker_sent_across_a_wall_goes_round_it_and_never_stands_in_it() {
+        let (x, z) = open_spot();
+        let gy = ground_y(x, z);
+        let k = cell_of(x, z);
+        // a yard wall square across the way, 10 m long: round the end of it
+        let mut s = alone(x, z);
+        s.world.cells.get_mut(&k).unwrap().colliders.push(Collider { min_x: x - 0.11, max_x: x + 0.11, min_z: z - 5.0, max_z: z + 5.0, h: gy + 1.9, los: true });
+        let (there, inside) = walk(&mut s, (x - 4.0, z + 0.3), (x + 4.0, z - 0.2), 40.0);
+        assert!(!inside, "the walker went into the wall");
+        assert!(there, "the walker never got round the wall");
+        // a shed at an angle (a house along a curving street is one of these)
+        let mut s = alone(x, z);
+        let (ax, az) = (0.6f32.cos(), 0.6f32.sin());
+        s.world.cells.get_mut(&k).unwrap().obbs.push(Obb { cx: x, cz: z, ax, az, hx: 3.0, hz: 2.0, h: gy + 2.4, los: true });
+        let (there, inside) = walk(&mut s, (x - 6.0, z + 0.5), (x + 6.0, z - 0.5), 40.0);
+        assert!(!inside, "the walker went into the shed");
+        assert!(there, "the walker never got round the shed");
+    }
+
+    #[test]
+    fn a_wall_that_reaches_over_the_edge_of_its_tile_is_solid_from_the_next() {
+        // a collider belongs to the cell its middle is in; one 12 m long whose middle is 2 m
+        // inside a cell reaches 4 m into the next, and stops a walker there all the same
+        let (x, z) = open_spot();
+        let mut s = alone(x, z);
+        let k = cell_of(x, z);
+        let edge = crate::grid::road_x(k.0) + crate::grid::CELL;
+        let gy = ground_y(edge, z);
+        let c = s.world.cells.get_mut(&k).unwrap();
+        c.colliders.push(Collider { min_x: edge - 8.0, max_x: edge + 4.0, min_z: z - 0.11, max_z: z + 0.11, h: gy + 1.9, los: true });
+        c.measure_spill(k.0, k.1);
+        let (mut px, mut pz) = (edge + 3.0, z + 0.2);
+        assert!(s.world.collide_circle(&mut px, &mut pz, 0.35).is_some(), "the wall is not there from the next tile");
+        assert!(s.world.blocked(edge + 3.0, z + 0.3, 0.38));
+    }
+
+    #[test]
+    fn nobody_walks_through_the_shop_yards_on_coble_row() {
+        // the back yards of the High Street parade along Coble Row, Kiln Garth, where somebody
+        // was seen walking through the wall: four minutes of the street's people, and nobody is
+        // ever inside a wall, a coal house or a house; and the player, walked at the walls from
+        // the pavement, is stopped by them
+        let (x, z) = (-847.5, -528.0);
+        // the walled yards behind the shops near by: nobody from the street is ever in one
+        let yards: Vec<_> = crate::roads::net().plots.iter().filter(|p| p.kind == crate::roads::layout::PlotKind::Shop && p.d > 13.0 && (p.x - x).hypot(p.z - z) < 60.0).copied().collect();
+        assert!(yards.len() >= 4, "{} shop yards on Coble Row", yards.len());
+        let in_yard = |hx: f32, hz: f32| {
+            yards.iter().any(|p| {
+                let (ex, ez) = (p.nz, -p.nx);
+                let (ox, oz) = (p.x - ex * p.w * 0.5, p.z - ez * p.w * 0.5);
+                let (lx, lz) = ((hx - ox) * ex + (hz - oz) * ez, (hx - ox) * p.nx + (hz - oz) * p.nz);
+                lx > 0.0 && lx < p.w && lz > 10.0 && lz < p.d - 0.2
+            })
+        };
+        let mut s = alone(x, z);
+        // walkers sent from the pavement straight at the yards, to the shops' back doors
+        for to in [(-858.0, -529.0), (-856.0, -540.0), (-856.0, -520.0)] {
+            let (_, inside) = walk(&mut s, (x, z), to, 20.0);
+            assert!(!inside, "a walker sent at the yards went into a wall");
+            let h = &s.humans[0];
+            assert!(!in_yard(h.x, h.z), "a walker sent at the yards from the street got into one, at {:.1}, {:.1}", h.x, h.z);
+        }
+        let mut s = alone(x, z);
+        let inp = Input::default();
+        let mut most = 0;
+        for _ in 0..(240 * 30) {
+            s.player.x = x;
+            s.player.z = z;
+            s.step(&inp, 1.0 / 30.0);
+            most = most.max(s.humans.len());
+            for h in &s.humans {
+                if h.dead || h.rag.is_some() || h.actor {
+                    continue;
+                }
+                assert!(!in_any(&s, h.x, h.z), "somebody is inside a wall at {:.2}, {:.2}", h.x, h.z);
+                assert!(!in_yard(h.x, h.z), "somebody from the street is in a shop's yard at {:.2}, {:.2}", h.x, h.z);
+            }
+        }
+        assert!(most > 10, "{most} people about");
+        for heading in [-PI / 2.0, -PI * 0.75, -PI * 0.25] {
+            let mut s = alone(x, z);
+            s.cam.yaw = heading;
+            s.player.heading = heading;
+            let go = Input { fwd: 1.0, ..Default::default() };
+            for _ in 0..(6 * 60) {
+                s.humans.clear();
+                s.step(&go, 1.0 / 60.0);
+                assert!(!in_any(&s, s.player.x, s.player.z), "the player walked into a wall at {:.2}, {:.2}", s.player.x, s.player.z);
+                assert!(!in_yard(s.player.x, s.player.z) || s.player.y > ground_y(s.player.x, s.player.z) + 1.0, "the player walked into a yard at {:.2}, {:.2}", s.player.x, s.player.z);
+            }        }
     }
 }

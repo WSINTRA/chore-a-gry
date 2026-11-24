@@ -39,11 +39,11 @@ The player, the camera, the hour, vehicles and people, fire (`core/src/app/comma
 ## Snapshot fields
 
 `t clock fps x y z heading speed phase hp armor cash weapon dead ragdoll in_car car_kmh car_hp heat cars
-humans cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`t` =
+humans humans_in_walls cops props cells district prompt cam[3] cam_yaw cam_pitch time_scale hour nodes place street` (`t` =
 the simulation's time, slowed by `speed`; `clock` = the game clock the timed steps count; `fps`
 = frames per real second; `nodes` =
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
-landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
+landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by; `humans_in_walls` how many of them, living and on their feet, stand inside a wall, a shed or a house (`world::inside_solid`): it should always be 0, scenario `backyards`) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
 

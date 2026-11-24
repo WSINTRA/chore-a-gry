@@ -1470,6 +1470,50 @@ fn guest_house(g: &mut Gen, f: &F, flip: bool, arcade: Option<usize>) {
     });
 }
 
+/// How far back (local z, from the front) the walled yard behind a plot's building runs, if it
+/// has one: a terraced house's or cottage's (the back wall at 14 m, `terrace_row`), or a shop's
+/// with room for one.
+fn yard_back(p: &roads::Plot) -> Option<f32> {
+    match p.kind {
+        PlotKind::Terrace | PlotKind::Cottage => Some(14.0),
+        PlotKind::Shop if p.d > 13.0 => Some(p.d - 0.2),
+        _ => None,
+    }
+}
+
+/// The plots on either side of plot `i` in its row, standing square with it: the one whose
+/// front corner meets its left end (local x = 0) and the one at its right end (local x = w).
+/// Back yards use them to share one wall between two neighbours, and to close the end of a row.
+fn row_neighbours(n: &Net, i: u32) -> (Option<&roads::Plot>, Option<&roads::Plot>) {
+    let p = &n.plots[i as usize];
+    let c = p.corners();
+    // (corners 1 and 0 are the front ends at local x = 0 and x = w)
+    let (l, r) = (c[1], c[0]);
+    let (mut left, mut right) = (None, None);
+    for k in n.plots_in(p.x - 50.0, p.z - 50.0, p.x + 50.0, p.z + 50.0) {
+        let o = &n.plots[k as usize];
+        if k == i || o.nx * p.nx + o.nz * p.nz < 0.995 {
+            continue;
+        }
+        let oc = o.corners();
+        if dist(oc[0], l) < 0.3 {
+            left = Some(o);
+        }
+        if dist(oc[1], r) < 0.3 {
+            right = Some(o);
+        }
+    }
+    (left, right)
+}
+
+/// What `terrace_row` and the shop yard need from the neighbours: how far back this plot's
+/// left yard wall must run (to the back of the deeper of the two yards it divides), and
+/// whether the plot must close its own right side (no yard beside it to do so).
+fn yard_ends(n: &Net, i: u32, back: f32) -> (f32, bool) {
+    let (l, r) = row_neighbours(n, i);
+    (l.and_then(yard_back).map_or(back, |b| b.max(back)), r.and_then(yard_back).is_none())
+}
+
 fn build_plot(g: &mut Gen, n: &Net, i: u32) {
     let p = &n.plots[i as usize];
     g.rng = Rng(hash(i as i32, 77, 5));
@@ -1491,7 +1535,9 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
                 g.top(&f, T_GRASS, 0.25, 0.3, 4.8, garden, 0.04);
                 g.top(&f, T_PAVE, gate.0, 0.25, gate.1, garden, 0.06);
             }
-            g.terrace_row(&frame(garden), 1, 6.0 - garden)
+            // (yard_ends measures from the plot's front; the row's frame starts behind the garden)
+            let (left_to, close) = yard_ends(n, i, 14.0);
+            g.terrace_row(&frame(garden), 1, 6.0 - garden, (left_to - garden, close))
         }
         PlotKind::Semi | PlotKind::Detached | PlotKind::Row => {
             let f = frame(5.3);
@@ -1514,14 +1560,29 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             let uppers = if centre { 2 + (hash(i as i32, 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
             let f = frame(0.0);
             g.parade(&f, 1, uppers, None);
-            if p.d > 13.0 {
-                g.top(&f, T_CONCRETE, 0.0, 10.0, 6.0, p.d - 0.2, 0.12);
-                g.boundary(&f, 6, 0.0, 10.0, 0.0, p.d - 0.2, true);
-                g.boundary(&f, 6, 0.0, p.d - 0.2, 6.0, p.d - 0.2, true);
-                let b = g.level(&f, 3.6, p.d - 2.6, 5.8, p.d - 0.4);
+            if let Some(zb) = yard_back(p) {
+                // the yard: its own wall on the left (to the back of the deeper of it and the
+                // yard beside it), the right one the neighbour's unless it ends the row, the back
+                // wall butting into both; the coal house built into the back corner against the
+                // walls, under a concrete lid with felt on it, and solid
+                let (left_to, right) = yard_ends(n, i, zb);
+                let w = 6.0;
+                let t = 0.11;
+                g.top(&f, T_CONCRETE, t, 10.0, w - t, zb - t, 0.12);
+                g.yard_wall(&f, (0.0, 10.0), (0.0, left_to + t), 1.9);
+                if right {
+                    g.yard_wall(&f, (w, 10.0), (w, zb + t), 1.9);
+                }
+                g.yard_wall(&f, (t, zb), (w - t, zb), 1.9);
+                let (cx0, cz0, cx1, cz1) = (3.6, zb - t - 2.2, w - t, zb - t);
+                let b = g.level(&f, cx0, cz0, cx1, cz1);
                 g.lifted(b, |g| {
-                    g.boxw(&f, T_BRICK, 3.6, p.d - 2.6, 5.8, p.d - 0.4, 0.0, 2.1);
-                    g.slab(&f, T_FELT, 3.5, p.d - 2.7, 5.9, p.d - 0.3, 2.1);
+                    g.boxw(&f, T_BRICK, cx0, cz0, cx1, cz1, 0.0, 2.1);
+                    g.cbox(&f, 0x8d8a82, cx0 - 0.08, cz0 - 0.08, cx1 + t, cz1 + t, 2.1, 2.2);
+                    g.slab(&f, T_FELT, cx0 - 0.06, cz0 - 0.06, cx1 + t - 0.02, cz1 + t - 0.02, 2.205);
+                    // its door on the yard
+                    g.cbox(&f, 0x3a3530, cx0 + 0.3, cz0 - 0.02, cx0 + 1.1, cz0, 0.0, 1.85);
+                    g.coll(&f, cx0, cz0, cx1, cz1, 2.2, true);
                 });
             }
         }
@@ -1685,7 +1746,7 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
         "farm" => {
             // the house, a barn and the yard between, as the lattice's farm block has them
             g.top(&WORLD, T_CONCRETE, x - 20.0, z - 22.0, x + 22.0, z + 6.0, 0.06);
-            g.terrace_row(&F::new(x - 18.0, z - 20.0, 1), 2, 0.0);
+            g.terrace_row(&F::new(x - 18.0, z - 20.0, 1), 2, 0.0, (0.0, true));
             g.shed(&F::new(x - 2.0, z - 20.0, 0), 2, 14.0);
             g.c.parked.push((x + 6.0, z + 2.0, PI / 2.0));
         }
@@ -2303,6 +2364,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     keep_own(&mut scratch.c, x0, z0);
     g.c.colliders.append(&mut scratch.c.colliders);
     g.c.obbs.append(&mut scratch.c.obbs);
+    g.c.measure_spill(ci, cj);
     let _ = cx;
     (g.c, g.p)
 }

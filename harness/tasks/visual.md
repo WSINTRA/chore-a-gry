@@ -308,3 +308,13 @@ are not listed here.
   A-roads, spans set by the channel's width, not its banks; and the way under open to a wader.
   `patrol-beck-no-bridge`; `node patrol.mjs --only beck`. Fixed when: the crossings look like
   the kind of road they carry, and the `beck` scenario can wade under one.
+- [x] **V24 Back yards: broken yard walls and coal houses, open lean-tos, people through the walls.**
+  Behind the High Street parade on Coble Row (Kiln Garth) the last yard of the row had no wall on
+  its open side, its coal house stood clear of the walls with no collider (a passer-by walked in
+  and through it), the walls were hollow slabs with unjoined copings; along the terrace alleys the
+  sculleries' lean-tos floated over their walls. Done: `town.rs` `yard_wall` (closed, coped,
+  solid, butting), `scullery` (gables to the roof line, flashing, fascia), `yard_gate` (planked
+  door in a frame); `town/graph.rs` `row_neighbours`/`yard_ends` (one shared wall, rows closed at
+  their ends), the coal house built into the corner and solid; `world.rs` `Cell::spill` (a wall
+  over a tile's edge is solid from the next tile too); `sim/people.rs` `steer_clear` (walkers go
+  round walls). Scenario `backyards` (`humans_in_walls == 0`).

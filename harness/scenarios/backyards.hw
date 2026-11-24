@@ -1,0 +1,56 @@
+# Back yards: the walled yards and coal houses behind the High Street parade on Coble Row, Kiln Garth (the corner where somebody walked through the wall in scene 01's walk home), the sculleries and yard doors along a Staithe Bank back alley, and nobody ever inside a wall
+time 11
+# Coble Row, on the pavement beside the shops' back yards, the High Street crossroads to the north
+tp -847.5 -520 3.14
+wait 3
+photo -846.8 1.6 -518 -850 1.0 -530
+shot coble-row-corner
+photo -856 9 -515 -852 0 -531
+shot coble-row-yards-above
+photo -845 25 -520 -862 0 -530
+shot coble-row-from-the-air
+photo -847 4 -526 -851 1.5 -531
+shot coble-row-coal-house
+photo -846.8 1.6 -541 -850 1.0 -530
+shot coble-row-looking-north
+photo -846 0.6 -533 -849.6 0.2 -535
+shot coble-row-pavement-and-wall-low
+photo off
+# people turned loose on the pavement beside the yards: they walk round, never through
+ped 4
+ped 14
+ped 6
+ped 26
+ped 0
+wait 20
+expect humans_in_walls == 0
+orbit 200 9 4 1.0
+shot coble-row-walkers
+wait 20
+expect humans_in_walls == 0
+# the player walked at the walls is stopped by them
+orbit off
+tp -847.5 -528 -1.571
+face -1.571
+look -1.571
+wait 1
+hold w 3
+expect humans_in_walls == 0
+expect x > -851
+orbit 150 5 2.2 1.2
+shot coble-row-player-at-the-wall
+orbit off
+# a Staithe Bank back alley, looking north-west along the row: sculleries under their lean-tos, the yard doors
+tp -200 -460 4.17
+wait 3
+photo -199.5 1.6 -460.5 -220 1.8 -472.5
+shot alley-at-eye-level
+photo -206 2.6 -463.6 -213 3.0 -464
+shot alley-sculleries
+photo -205 6 -455 -214 2.0 -462
+shot alley-from-above
+photo -203.2 1.5 -464.2 -205 1.1 -466.3
+shot alley-yard-door
+photo off
+wait 10
+expect humans_in_walls == 0
