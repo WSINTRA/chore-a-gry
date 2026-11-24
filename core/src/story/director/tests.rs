@@ -253,3 +253,5 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
+
+

@@ -7,7 +7,7 @@
 use super::data::*;
 use super::places;
 use crate::jobs::{JobKind, Mode};
-use crate::sim::{gait_rate, CarKind, Driver, Fx, HKind, Input, Sim};
+use crate::sim::{gait_rate, CarKind, Driver, Fx, HKind, Input, Sim, StoryHold};
 use crate::math::lerp_angle;
 use crate::world::ground_y;
 use std::collections::{BTreeMap, BTreeSet};

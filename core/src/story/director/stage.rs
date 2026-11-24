@@ -68,6 +68,7 @@ impl Director {
                 l.t -= dt;
                 l.t > 0.0
             });
+            self.hold(sim);
             return;
         }
         let mut guard = 0;
@@ -105,6 +106,17 @@ impl Director {
         });
         self.next_req = false;
         self.pick = None;
+        self.hold(sim);
+    }
+
+    /// What the scene asks of the town's answer to him (`StoryHold`): while a scene runs the
+    /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`).
+    /// Outside a scene, nothing: the town as ever.
+    fn hold(&self, sim: &mut Sim) {
+        sim.story = match self.run.as_ref() {
+            Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape) },
+            None => StoryHold::default(),
+        };
     }
 
     /// Runs the current stage. Returns true when it ended (so the next can begin at once).

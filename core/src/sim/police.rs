@@ -16,6 +16,16 @@ pub struct Heat {
     pub(crate) busting: bool,
 }
 
+/// STORY HOOK: what a story scene under way asks of the town's answer to him, set by the
+/// director every frame (`Director::hold`). Outside a scene it is all off and the police are as
+/// they always are.
+#[derive(Default, Clone, Copy, Debug)]
+pub struct StoryHold {
+    /// The police (and Mallone's lookouts) are stood down: no heat is raised, any there was is
+    /// let go. A scene's own stages bring them in (`escape`, `chase`).
+    pub(crate) stand_down: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Heli {
     pub(crate) active: bool,
@@ -34,7 +44,8 @@ pub(crate) struct Heli {
 
 impl Sim {
     pub fn crime(&mut self, pts: f32, min_level: u8) {
-        if self.player.dead {
+        // STORY HOOK: stood down for a scene's beats (`StoryHold`)
+        if self.player.dead || self.story.stand_down {
             return;
         }
         // PREJUDICE HOOK: the same act counts for more when it is him

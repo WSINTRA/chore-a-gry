@@ -83,6 +83,8 @@ pub struct Sim {
     scream_cd: f32,
     pub(crate) heli: Heli,
     pub(crate) heat: Heat,
+    /// STORY HOOK: the police stood down for a story scene (police.rs).
+    pub(crate) story: StoryHold,
     pub(crate) cam: Cam,
     pub(crate) fx: Vec<Fx>,
     pub(crate) prompt: &'static str,
@@ -173,6 +175,7 @@ impl Sim {
             scream_cd: 0.0,
             heli: Heli::default(),
             heat: Heat::default(),
+            story: StoryHold::default(),
             cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians() },
             fx: vec![],
             prompt: "",
@@ -414,6 +417,11 @@ impl Sim {
         self.heat.told = (self.heat.told - dt).max(0.0);
         self.heat.seen = self.heat.told > 0.0;
         self.heat.busting = false;
+        // STORY HOOK: a scene's beats stand the police down: what heat there was is let go
+        // quietly (the cars stop chasing, the officers go back to being people, the chopper leaves)
+        if self.story.stand_down && self.heat.level > 0 {
+            self.clear_heat(None);
+        }
 
         self.world.ensure(self.player.x, self.player.z, 2);
         self.absorb_fresh_cells();
@@ -1137,4 +1145,31 @@ mod tests {
         }
         assert_eq!(s.heat.level, 0);
     }
+
+    /// STORY HOOK: stood down for a scene's beats, a crime raises no heat and the heat there
+    /// was is let go; outside a scene the same crime brings them as ever.
+    #[test]
+    fn the_police_stand_down_for_a_story_and_come_as_ever_outside_one() {
+        let inp = Input::default();
+        let mut s = Sim::new(12);
+        s.crime(0.0, 2);
+        s.step(&inp, 1.0 / 30.0);
+        assert_eq!(s.heat.level, 2);
+        s.story.stand_down = true;
+        s.step(&inp, 1.0 / 30.0);
+        assert_eq!(s.heat.level, 0, "the heat there was is let go");
+        s.crime(50.0, 2);
+        let mut cars = 0;
+        for _ in 0..(20 * 30) {
+            s.step(&inp, 1.0 / 30.0);
+            cars = cars.max(s.cars.iter().filter(|c| c.kind.is_cop() && c.ai.as_ref().is_some_and(|a| a.chase)).count());
+        }
+        assert_eq!((s.heat.level, cars), (0, 0), "stood down, a crime brought the police");
+        s.story = StoryHold::default();
+        s.crime(50.0, 2);
+        assert_eq!(s.heat.level, 2, "outside a scene the police are as ever");
+    }
+
+
+
 }

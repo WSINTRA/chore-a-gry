@@ -193,6 +193,9 @@ from `report.html` and from the frames.
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
   wreck burns there in a re-run.
+  **Not the police (checked with P42):** heat and cops are 0 for the whole of `gpu-1/08-the-ordeal`
+  and the explosions at 1:46-1:52 are traffic crashing into itself (`frames/t00106.jpg`); left for
+  the traffic and vehicles work (`core/src/sim/cars.rs`).
 - [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
@@ -289,7 +292,7 @@ from `report.html` and from the frames.
 
 ## The road back, the viaduct and home (11, 12)
 
-- [ ] **P42 The police are not stood down for the story's beats.** `continuous` 26:14-26:21: 05's
+- [x] **P42 The police are not stood down for the story's beats.** `continuous` 26:14-26:21: 05's
   `safe` narration ("They followed him as far as the allotments...") plays while two armed officers
   keep shooting at his stopped car; it burns and he is FLOGGED as the narration says he got away
   (`frames/t01576.jpg`, `t01580.jpg`). `11-the-road-back-try1` 0:32-0:46: in Mallone's chase the
@@ -297,6 +300,20 @@ from `report.html` and from the frames.
   `t00045.jpg`). See also P1 (10) and P2 (09). Likely `core/src/story/director.rs` (a stage or cut
   holds or clears heat), `core/src/sim/police.rs`. Fixed when: no heat or police in those beats in
   a re-run.
+  **Done.** Cause: nothing in a story scene held the police: `Sim::crime` (`core/src/sim/police.rs`)
+  raised heat for anything the scene's driving or fights did, and `cop_update`, `dispatch` and the
+  chopper answered it as in free play; Mallone's lookouts (`gang.rs` `gang_lookouts`) rang ahead
+  on any walk onto his ground. Fix: `StoryHold` (`sim/police.rs`), set every frame by
+  `Director::hold` (`story/director/stage.rs`): while a scene runs the police are stood down
+  (`crime` raises nothing; `Sim::step` lets any heat there was go quietly, so the cars stop
+  chasing, officers go back to walking, the chopper leaves) and the lookouts are held
+  (`gang.rs`, as in captivity), except in a stage built on them (`escape` for the police; a
+  `chase` forces Mallone's motors as before). Outside a scene nothing changes (tests
+  `the_police_stand_down_for_a_story_and_come_as_ever_outside_one`;
+  smoke, escape, stealth and gang pass).
+  Proof: `fix-police-b/05-crossing-over`: heat 0 and no police for the whole run, the chase
+  1:52-3:00 and the `safe` narration from 3:00 (`frames/t00180.jpg`); `fix-police-b/11-the-road-back`:
+  heat 0, cops 0 through Mallone's chase 0:18-2:07 and the rest of the scene (`frames/t00060.jpg`).
 - [ ] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
   FLOGGED ("JOB LOST: you were in no state to finish it") `story_n` stays 1 with the same objective;
   Mallone's lads beat him, he is NICKED at 1:25, and three gang cars stand parked with nobody
