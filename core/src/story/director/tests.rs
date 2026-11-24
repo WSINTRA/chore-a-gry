@@ -448,3 +448,24 @@ fn the_last_scenes_people_go_under_the_dip() {
     assert!(!sim.humans.iter().any(|h| h.id == garbo), "Garbo outlasts the hand-over");
     assert!(sim.player.car.is_some(), "he was taken off his trap");
 }
+
+/// A scene whose vehicle he has brought with him: 06 ends with the mare driven home to the very
+/// spot where 07 keeps her. Following on, 07 takes the one he is sat on as its own (no second
+/// trap put out on top of it), and its ride asks for that one.
+#[test]
+fn a_scene_takes_the_vehicle_he_brought_as_its_own() {
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "07-the-approach", true));
+    let spot = d.mark("trapspot").unwrap();
+    d.stop(&mut sim);
+    sim.cars.retain(|c| !c.is_trap());
+    let t = sim.spawn_car(CarKind::Trap, spot.0 + 1.5, spot.1, 0.0, 1);
+    sim.cars.iter_mut().find(|c| c.id == t).unwrap().driver = Driver::Player;
+    sim.player.car = Some(t);
+    sim.player.x = spot.0 + 1.5;
+    sim.player.z = spot.1;
+    assert!(d.start(&mut sim, "07-the-approach", false));
+    assert_eq!(d.vehicle("mare"), Some(t), "07 put out a mare of its own");
+    assert_eq!(sim.cars.iter().filter(|c| c.is_trap() && (c.x - spot.0).hypot(c.z - spot.1) < 10.0).count(), 1, "two traps on the one spot");
+}

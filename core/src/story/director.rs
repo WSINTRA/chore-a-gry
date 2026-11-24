@@ -351,6 +351,9 @@ impl Director {
             if !run.marks.contains_key(&v.mark) {
                 continue;
             }
+            if !jump && adopt_vehicle(&mut run, sim, k) {
+                continue;
+            }
             if seen(sim, &run, &v.mark, 3.0) {
                 run.vehicles.push((v.id.clone(), 0));
                 run.waiting.push(Waiting::Vehicle(k));

@@ -121,16 +121,9 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
     run.props.push(id);
 }
 
-/// Puts one of the scene's vehicles on its mark (the kerb cleared for it).
-pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
-    let v = &story().scenes[run.sc].vehicles[k];
-    let Some(&(x, z, h)) = run.marks.get(&v.mark) else { return };
-    // (a stage that needed it may have put it out already: `ready_vehicle`)
-    if run.vehicles.iter().any(|q| q.0 == v.id && q.1 != 0 && sim.cars.iter().any(|c| c.id == q.1)) {
-        return;
-    }
+fn vehicle_kind(kind: &str) -> CarKind {
     use CarKind::*;
-    let kind = match v.kind.as_str() {
+    match kind {
         "hatch" => Hatch,
         "mini" => Mini,
         "sedan" => Sedan,
@@ -140,7 +133,47 @@ pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
         "police" => Police,
         "swat" => Swat,
         _ => Trap,
-    };
+    }
+}
+
+/// The scene's vehicle is already there: he is sat on (or has just left) one of its kind on or
+/// by its mark, brought there by the last scene (06's mare driven home to the very spot where 07
+/// keeps her). That one is the scene's: nothing is put out beside it, and nothing is cleared.
+pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
+    let v = &story().scenes[run.sc].vehicles[k];
+    let Some(&(x, z, _)) = run.marks.get(&v.mark) else { return false };
+    let kind = vehicle_kind(&v.kind);
+    let pc = sim.player.car;
+    let near = |c: &crate::sim::Car| c.kind == kind && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
+    let pick = sim.cars.iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
+    let Some(id) = pick else { return false };
+    if run.vehicles.iter().any(|q| q.1 == id) {
+        return false;
+    }
+    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
+        c.job = true;
+        c.pristine = false;
+    }
+    match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
+        Some(q) => q.1 = id,
+        None => run.vehicles.push((v.id.clone(), id)),
+    }
+    true
+}
+
+/// Puts one of the scene's vehicles on its mark (the kerb cleared for it).
+pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
+    let v = &story().scenes[run.sc].vehicles[k];
+    let Some(&(x, z, h)) = run.marks.get(&v.mark) else { return };
+    // (a stage that needed it may have put it out already: `ready_vehicle`)
+    if run.vehicles.iter().any(|q| q.0 == v.id && q.1 != 0 && sim.cars.iter().any(|c| c.id == q.1)) {
+        return;
+    }
+    if adopt_vehicle(run, sim, k) {
+        return;
+    }
+    let kind = vehicle_kind(&v.kind);
+    use CarKind::*;
     sim.world.ensure(x, z, 10_000);
     sim.absorb_fresh_cells();
     // clear the kerb for it
