@@ -1352,19 +1352,8 @@ fn phone_kiosk(g: &mut Gen, x: f32, z: f32, face: P) {
     let base = ground_y(x, z) + PAVE_Y;
     let yaw = face[0].atan2(face[1]);
     g.lifted(base, |g| {
+        // the model has real glass and a ceiling lamp of its own; the light it throws:
         g.model0(PropModel::PhoneBox, x, z, yaw);
-        // the model's glass is painted, so the light inside shows as panes lit warm over it, on
-        // the door and the two sides (the back is panelled), between the glazing bars
-        let (f, l) = ([face[0], face[1]], [face[1], -face[0]]);
-        for side in [f, l, [-l[0], -l[1]]] {
-            let a = [side[1], -side[0]];
-            for (y0, y1) in [(0.56, 0.87), (0.92, 1.23), (1.28, 1.59), (1.64, 1.97)] {
-                for (u0, u1) in [(-0.38f32, -0.03f32), (0.03, 0.38)] {
-                    let c = |u: f32, y: f32| v3(x + side[0] * 0.455 + a[0] * u, y, z + side[1] * 0.455 + a[1] * u);
-                    g.p.lamp(0x6a5a38).quad2([c(u0, y0), c(u1, y0), c(u1, y1), c(u0, y1)], [(0.0, 0.0); 4]);
-                }
-            }
-        }
         g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Spill, pos: v3(x, 2.0, z), dir: v3(face[0], -0.4, face[1]), color: 0xfff0d0, power: 0.35 });
         g.c.colliders.push(Collider { min_x: x - 0.48, max_x: x + 0.48, min_z: z - 0.48, max_z: z + 0.48, h: 2.5, los: false });
     });
