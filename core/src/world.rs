@@ -510,6 +510,8 @@ impl World {
                     crate::roads::ground::cache(k.0, k.1);
                     let (cell, parts) = crate::town::gen_cell(k.0, k.1);
                     self.cells.insert(k, cell);
+                    // (made again before the renderer heard it had gone: it is not gone)
+                    self.dropped.retain(|d| *d != k);
                     self.new_geo.push((k, parts));
                     self.fresh.push(k);
                     made += 1;
@@ -519,6 +521,11 @@ impl World {
         let far: Vec<(i32, i32)> = self.cells.keys().filter(|k| (k.0 - ci).abs() > LOAD_R + 1 || (k.1 - cj).abs() > LOAD_R + 1).copied().collect();
         for k in far {
             self.cells.remove(&k);
+            // (gone before the renderer drew it: nothing for it to draw. A cell made, dropped
+            // and made again in one frame, as a cut scene jumping across town and back can,
+            // would otherwise be drawn and then taken away, and stay missing.)
+            self.new_geo.retain(|g| g.0 != k);
+            self.fresh.retain(|f| *f != k);
             self.dropped.push(k);
             crate::roads::ground::uncache(k.0, k.1);
         }

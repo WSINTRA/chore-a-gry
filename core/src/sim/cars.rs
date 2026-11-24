@@ -175,6 +175,12 @@ pub struct Car {
     pub(crate) off: f32,
     /// In use by the current job: never tidied away.
     pub(crate) job: bool,
+    /// STORY HOOK: a scene's bus (`story/director/sight.rs`): its driver stays at the wheel
+    /// with the traffic AI off, nobody else gets in (F passes it by), and it moves only when a
+    /// cut scene drives it.
+    pub(crate) held: bool,
+    /// STORY HOOK: how far a cut scene holds its nearside front door open, 0..1.
+    pub(crate) door: f32,
     /// Extra top speed and pull as a fraction (engine tune).
     pub(crate) boost: f32,
     /// Distance travelled along its own heading, metres (wheels turn by it).

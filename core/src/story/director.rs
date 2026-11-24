@@ -323,6 +323,11 @@ impl Director {
             if !run.marks.contains_key(&v.mark) {
                 continue;
             }
+            if v.kind == "bus" {
+                // (the bus comes on when a cut scene first drives it: `bring_vehicle`)
+                run.vehicles.push((v.id.clone(), 0));
+                continue;
+            }
             if seen(sim, &run, &v.mark, 3.0) {
                 run.vehicles.push((v.id.clone(), 0));
                 run.waiting.push(Waiting::Vehicle(k));
@@ -550,6 +555,27 @@ impl Director {
                     if sim.player.car == Some(vid) {
                         sim.player.x = x;
                         sim.player.z = z;
+                    }
+                }
+            }
+            Effect::Board(v) => {
+                if let Some(i) = self.vehicle(v).and_then(|vid| sim.car_index(vid)) {
+                    let c = &sim.cars[i];
+                    let (id, x, z, h, y) = (c.id, c.x, c.z, c.h, crate::world::road_y(c.x, c.z, c.upper));
+                    let p = &mut sim.player;
+                    p.car = Some(id);
+                    p.board = None;
+                    p.rag = None;
+                    p.x = x;
+                    p.z = z;
+                    p.y = y;
+                    p.heading = h;
+                    p.speed = 0.0;
+                    p.vx = 0.0;
+                    p.vz = 0.0;
+                    // (not walking anywhere now)
+                    if let Some(run) = self.run.as_mut() {
+                        run.actors.retain(|a| a.cast != "ladjo");
                     }
                 }
             }
@@ -1025,8 +1051,11 @@ impl Director {
 pub(crate) const SOUNDS: [&str; 12] = ["door", "latch", "creak", "clank", "thud", "click", "pickup", "discover", "evade", "heat", "crash", "fail"];
 
 fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
+    // (out of whatever he is in; a bus he rode keeps its driver)
     if let Some(i) = sim.player_car() {
-        sim.cars[i].driver = Driver::None;
+        if sim.cars[i].driver == Driver::Player {
+            sim.cars[i].driver = Driver::None;
+        }
         sim.cars[i].hb = true;
     }
     let p = &mut sim.player;

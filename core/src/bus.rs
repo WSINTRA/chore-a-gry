@@ -25,6 +25,20 @@ const ROUTE: [(&str, P); 5] = [("High Street", [-320.0, -552.0]), ("Staithe Bank
 /// Its stops, in order round the route: the name on the flag and about where it stands.
 const STOPS: [(&str, P); 7] = [("Bus Station", [-700.0, -552.0]), ("High Street", [-500.0, -560.0]), ("Bank Top", [-200.0, -560.0]), ("The Pier", [90.0, -640.0]), ("Coble Landing", [55.0, -960.0]), ("Hartwell's Yard", [-300.0, -1045.0]), ("Beck Lane Ground", [-700.0, -1080.0])];
 
+/// Stops off the route that the 12 runs out to now and then (the long way round, docs/STORY.md
+/// beat 1): the routes on the flag and about where the stop stands, on the side of the road
+/// nearest the point. The bus in the game never calls there; the story's does.
+const OUT_STOPS: [(&str, P); 1] = [("12 Bus Station", [116.0, -2099.0])];
+
+/// The stops off the route: (edge of the road graph, metres along it, side, routes).
+pub(crate) fn out_stops() -> &'static Vec<(u32, f32, f32, &'static str)> {
+    static S: OnceLock<Vec<(u32, f32, f32, &'static str)>> = OnceLock::new();
+    S.get_or_init(|| {
+        let n = roads::net();
+        OUT_STOPS.iter().filter_map(|(routes, p)| n.nearest_where(p[0], p[1], 60.0, |_, e| e.class.traffic()).map(|h| (h.edge, h.s, if h.off > 0.0 { 1.0 } else { -1.0 }, *routes))).collect()
+    })
+}
+
 pub(crate) struct Stop {
     /// The junction (node of the road graph) the route goes to next.
     pub(crate) at: (i32, i32),

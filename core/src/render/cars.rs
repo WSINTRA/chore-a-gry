@@ -498,6 +498,10 @@ impl Render {
             };
             open.push((car, 0, k));
         }
+        // (STORY HOOK: a cut scene's bus at a stop)
+        for c in sim.cars.iter().filter(|c| c.door > 0.0) {
+            open.push((c.id, 0, c.door));
+        }
         let cam = sim.cam.pos;
         for c in &sim.cars {
             seen.insert(c.id);

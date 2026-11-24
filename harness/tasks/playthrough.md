@@ -116,11 +116,22 @@ from `report.html` and from the frames.
   the road under the title (`from road`), him full length with the gates behind, the close-up,
   and "Nobody came" rising from across the road (`from across`). Ladjo is in all five shots of
   `story-01-out` on both clients. (The fade-in at 0 was not looked into.)
-- [ ] **P12 The bus cut has no bus.** `gpu-1/01-out` 0:46-0:58 (`ev/e000465.jpg`, `ev/e000491.jpg`):
+- [x] **P12 The bus cut has no bus.** `gpu-1/01-out` 0:46-0:58 (`ev/e000465.jpg`, `ev/e000491.jpg`):
   shot #0 is Ladjo on a verge by the coast road, shot #1 "The bus station, half past eight" has him
   standing on the yellow line in the carriageway, no bus or station in view. Likely
   `story/scenes/01-out.txt` cut `bus`, mark `busdoor`. Fixed when: a bus is in the cut and he
   stands on the pavement or platform.
+  Done: the cut is staged with the 12 (a scene vehicle of the new kind `bus`: the town's bus with
+  its driver, held so nobody else gets in, put out only when the cut first drives it) and the new
+  timeline verbs `drive <vehicle> [from <mark>] to <mark> <secs> [on]` and `door <vehicle>
+  open|shut` and effect `board <vehicle>` (docs/STORY_PIPELINE.md). The prison has a stop now
+  (shelter and flag, `bus::OUT_STOPS`): the bus comes down the Coast Road past the gate and pulls
+  up, its door opens, he walks to it; the camera keeping pace beside it along the Coast Road under
+  n4 (not through the window: WebGL's glass is not clear), then the long lens of it coming into town; fade; under the title it pulls onto a
+  stand at Skelby Bus Station, door open, he steps up onto the platform (`busdoor` is on it now)
+  and the door shuts. The bus stays on its stand, and goes with the scene once out of sight.
+  Found on the way: a cell made, dropped and made again in one frame (a jump across town and
+  back) was drawn and then removed by the renderer, and stayed missing (`World::ensure`).
 - [ ] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
   6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
   (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both

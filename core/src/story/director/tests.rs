@@ -253,3 +253,61 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
+
+/// 01's bus cut: the bus is nowhere until the cut drives it up to the stop; Ladjo rides in it
+/// into town; it pulls onto its stand at the bus station and he is left on the platform, not in
+/// the road. The bus has its driver and nobody else gets in; it goes when the scene does.
+#[test]
+fn the_bus_cut_takes_him_into_town_on_the_bus() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "01-out", true), "{:?}", d.errors);
+    let held = |sim: &Sim| sim.cars.iter().filter(|c| c.held).map(|c| c.id).collect::<Vec<_>>();
+    assert!(held(&sim).is_empty(), "the bus is out before the cut");
+    for _ in 0..10 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_stage_id") == "bus" && field(&d, "story_mode") == "cut" {
+            break;
+        }
+        d.skip(&mut sim);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "bus", "{}", d.snapshot());
+    // pulling in at the stop: on the road, slowing, with its driver
+    d.seek(&mut sim, 5.0);
+    let bus = held(&sim);
+    assert_eq!(bus.len(), 1, "one bus");
+    let c = sim.cars.iter().find(|c| c.id == bus[0]).unwrap();
+    assert_eq!((c.kind, c.color, c.driver), (CarKind::Van, crate::bus::BUS_COLOR, Driver::Ai));
+    let (sx, sz, _) = d.mark("busstop").unwrap();
+    assert!((c.x - sx).hypot(c.z - sz) < 6.0 && c.speed() > 0.5, "at ({:.1},{:.1}) going {:.1}", c.x, c.z, c.speed());
+    // on the road into town: he is aboard
+    d.seek(&mut sim, 13.0);
+    assert_eq!(sim.player.car, Some(bus[0]), "he is not on the bus");
+    let c = sim.cars.iter().find(|c| c.id == bus[0]).unwrap();
+    assert!((sim.player.x - c.x).hypot(sim.player.z - c.z) < 0.1);
+    let (ax, az, _) = d.mark("road1").unwrap();
+    let (bx, bz, _) = d.mark("road2").unwrap();
+    assert!((c.x - ax).hypot(c.z - az) > 10.0 && (c.x - bx).hypot(c.z - bz) > 10.0 && c.speed() > 8.0, "the bus is not on its way along the road");
+    // played out: it stands on its stand, door shut, and he is up on the platform
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_ne!(field(&d, "story_stage_id"), "bus");
+    let c = sim.cars.iter().find(|c| c.id == bus[0]).unwrap();
+    let (tx, tz, _) = d.mark("stand").unwrap();
+    assert!((c.x - tx).hypot(c.z - tz) < 0.2 && c.speed() < 0.01 && c.door == 0.0 && c.driver == Driver::Ai);
+    assert_eq!(sim.player.car, None);
+    let st = places::find("Skelby Bus Station").unwrap();
+    let up = (sim.player.x - st.x) * st.fx + (sim.player.z - st.z) * st.fz;
+    assert!(up > 32.3 && up < 39.7, "he is {up:.1} m into the bus station, not on the platform (32-40)");
+    // F beside it does not get him in
+    let (bx, bz) = c.local(-1.6, 1.0);
+    sim.player.x = bx;
+    sim.player.z = bz;
+    sim.step(&Input { use_pressed: true, ..Default::default() }, DT);
+    run(&mut d, &mut sim, 1.5);
+    assert!(sim.player.car.is_none() && sim.player.board.is_none(), "he got into the bus");
+    // the scene over, it goes
+    d.stop(&mut sim);
+    assert!(held(&sim).is_empty(), "the bus was left about");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

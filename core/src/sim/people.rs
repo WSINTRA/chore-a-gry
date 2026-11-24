@@ -285,7 +285,7 @@ impl Sim {
         let mut best = None;
         let mut bd = 4.4f32;
         for (i, c) in self.cars.iter().enumerate() {
-            if c.wreck || c.burn >= 0.0 {
+            if c.wreck || c.burn >= 0.0 || c.held {
                 continue;
             }
             let d = (c.x - px).hypot(c.z - pz);

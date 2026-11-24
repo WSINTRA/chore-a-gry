@@ -233,6 +233,9 @@ pub enum Effect {
     Label(String, String, f32),
     /// Puts one of the scene's vehicles (and whoever is on it) on a mark, facing a bearing.
     Park(String, String, f32),
+    /// Ladjo gets into one of the scene's vehicles beside whoever is driving it (a bus, as a
+    /// passenger); a `teleport` gets him out again.
+    Board(String),
     /// BOXING HOOK: sets something alight for some seconds: a vehicle (a trap is left with a
     /// wheel off, a car a burnt-out wreck), a mark or a cast member's place.
     Burn(String, f32),
@@ -392,6 +395,12 @@ pub enum Ev {
     Music { cue: String },
     Fade { out: bool, secs: f32 },
     Title { a: String, b: String, secs: f32 },
+    /// `drive <vehicle> [from <mark>] to <mark> <secs> [on]`: one of the scene's vehicles is
+    /// driven in a straight line to a mark, there in `secs`: slowing to a stop on it, or (`on`)
+    /// at a steady speed through it. `from`: put on that mark first, facing the way it goes.
+    Drive { vehicle: String, from: Option<String>, to: String, secs: f32, on: bool },
+    /// `door <vehicle> open|shut`: its nearside front door swings open or shut.
+    Door { vehicle: String, open: bool },
     Do(Vec<Effect>),
     End,
 }
@@ -792,9 +801,10 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "put" if g.len() == 3 => Effect::Put(a(1), a(2)),
             "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
             "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
+            "board" if g.len() == 2 => Effect::Board(a(1)),
             "burn" if g.len() == 2 || g.len() == 3 => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0)),
             _ => {
-                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
+                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
                 continue;
             }
         };
@@ -965,10 +975,21 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
             let (b, secs) = if t.len() >= 5 { (a(3), num(t.get(4)).unwrap_or(3.0)) } else { (String::new(), num(t.get(3)).unwrap_or(3.0)) };
             Ev::Title { a: a(2), b, secs }
         }
+        "drive" if t.len() >= 6 => {
+            let from = (t[3] == "from").then(|| a(4));
+            let k = if from.is_some() { 5 } else { 3 };
+            let secs = num(t.get(k + 2)).unwrap_or(0.0);
+            if t.get(k).map(|s| s.as_str()) != Some("to") || t.len() < k + 3 || secs <= 0.0 || t.len() > k + 4 || (t.len() == k + 4 && t[k + 3] != "on") {
+                p.err(n, "drive <vehicle> [from <mark>] to <mark> <secs> [on]");
+                return None;
+            }
+            Ev::Drive { vehicle: a(2), from, to: a(k + 1), secs, on: t.len() == k + 4 }
+        }
+        "door" if t.len() == 4 && (t[3] == "open" || t[3] == "shut") => Ev::Door { vehicle: a(2), open: t[3] == "open" },
         "do" => Ev::Do(parse_effects(&t[2..], p, n)),
         "end" => Ev::End,
         _ => {
-            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title do end)", t[1..].join(" ")));
+            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title drive door do end)", t[1..].join(" ")));
             return None;
         }
     };

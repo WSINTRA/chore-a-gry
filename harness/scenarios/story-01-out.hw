@@ -48,16 +48,36 @@ shot 02-tostop-there
 until story_n >= 2 60
 # stage bus (cut 3)
 until story_mode == cut 10
-story seek 0.20
+story seek 4.50
 wait 0.3
-story seek 0.20
+story seek 4.50
 wait 0.9
-shot 03-bus-bus-01-medium-ladjo
-story seek 7.40
+shot 03-bus-bus-01-wide-bus
+story seek 9.30
 wait 0.3
-story seek 7.40
+story seek 9.30
 wait 0.9
-shot 03-bus-bus-02-wide-ladjo
+shot 03-bus-bus-02-full-ladjo
+story seek 12.90
+wait 0.3
+story seek 12.90
+wait 0.9
+shot 03-bus-bus-03-wide-bus
+story seek 17.80
+wait 0.3
+story seek 17.80
+wait 0.9
+shot 03-bus-bus-04-wide-bus
+story seek 23.90
+wait 0.3
+story seek 23.90
+wait 0.9
+shot 03-bus-bus-05-wide-bus
+story seek 29.50
+wait 0.3
+story seek 29.50
+wait 0.9
+shot 03-bus-bus-06-full-ladjo
 story play
 wait 0.4
 tap space
