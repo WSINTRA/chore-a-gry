@@ -159,6 +159,36 @@ tune! {
     wind: 1.0,
     leaf_glow: 1.0,
     grass: 1.0,
+    /// tone mapping: 0 = ACES (fitted), 1 = AgX (rolls bright skin and sky off more gently, with
+    /// less of ACES's push to yellow; not the default: it changes the look of the whole game)
+    agx: 0.0,
+    /// the characters' material (`character.rs`, `character.wesl`; 0 = the standard one): skin's
+    /// specular reflectance (0.5 = 4%; skin is nearer 0.35), its oily second lobe and that lobe's
+    /// roughness, the curvature multiplier the scattering table is read at, how much of the sun
+    /// scatters under the skin (0 = plain Lambert), light through the ears and fingers, how far (m)
+    /// a shadow's red edge reaches, a roughness multiplier for skin
+    char: 1.0,
+    skin_refl: 0.35,
+    skin_coat: 0.2,
+    skin_coat_rough: 0.3,
+    skin_curv: 6.0,
+    skin_sss: 1.0,
+    skin_trans: 0.35,
+    skin_pen: 0.006,
+    skin_rough: 1.0,
+    /// cloth: sheen of cotton and of tweed and its roughness; the herringbone on tweed: relief,
+    /// how much it shows in the colour, its scale (1 = as baked: `hwm_detail` in assets/player.py)
+    sheen_cotton: 0.15,
+    sheen_tweed: 0.3,
+    sheen_rough: 0.6,
+    detail: 1.0,
+    detail_col: 0.25,
+    detail_scale: 0.5,
+    /// leather's roughness multiplier and clear coat, metal's roughness multiplier, the eyes' wet coat
+    leather_rough: 0.9,
+    leather_coat: 0.1,
+    metal_rough: 0.8,
+    eye_coat: 1.0,
 }
 
 pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
@@ -365,6 +395,7 @@ pub fn apply(
             let mut c = commands.entity(e);
             if tune.ssao > 0.5 { c.insert(ScreenSpaceAmbientOcclusion::default()); } else { c.remove::<ScreenSpaceAmbientOcclusion>(); }
             if tune.taa > 0.5 { c.insert(TemporalAntiAliasing::default()); } else { c.remove::<TemporalAntiAliasing>(); }
+            c.insert(if tune.agx > 0.5 { Tonemapping::AgX } else { Tonemapping::AcesFitted });
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black

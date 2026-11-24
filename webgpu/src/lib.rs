@@ -5,6 +5,7 @@
 //! sky, light and post-processing (`sky`).
 #![cfg(target_arch = "wasm32")]
 mod assets;
+mod character;
 mod fire;
 mod grass;
 mod lights;
@@ -324,13 +325,13 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin))
         .insert_non_send(Client::default())
         .insert_resource(Quality::from_page())
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, frame, (lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Update, (surfaces::update, character::update, frame, (lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 

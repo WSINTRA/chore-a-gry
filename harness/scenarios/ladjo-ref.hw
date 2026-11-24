@@ -1,0 +1,61 @@
+# Ladjo for side-by-side review with the concept: full length front, three-quarter, side and back, and head close-ups, at 11:00 and 17:00 (node ladjo-sheet.mjs lays them out, with the concept beside them if given one); then milestone 1's checks at noon: the player scenario's head and torso framings (07, 08, 09, 11, 12) and the faces scenario's neutral and warm close-ups (86, 104)
+hud off
+tp -40 -30 1.3
+# aim the (hidden) follow camera along his heading so his head faces front
+look 1.3 0.04
+time 11
+wait 1.5
+orbit 0 3.0 1.25 0.95
+shot 11-front
+orbit 40 3.0 1.25 0.95
+shot 11-3q
+orbit 90 3.0 1.25 0.95
+shot 11-side
+orbit 180 3.0 1.25 0.95
+shot 11-back
+orbit 0 0.6 1.68 1.62
+shot 11-head-front
+orbit 40 0.6 1.68 1.62
+shot 11-head-3q
+orbit 90 0.6 1.68 1.62
+shot 11-head-side
+time 17
+wait 1.5
+orbit 0 3.0 1.25 0.95
+shot 17-front
+orbit 40 3.0 1.25 0.95
+shot 17-3q
+orbit 90 3.0 1.25 0.95
+shot 17-side
+orbit 180 3.0 1.25 0.95
+shot 17-back
+orbit 0 0.6 1.68 1.62
+shot 17-head-front
+orbit 40 0.6 1.68 1.62
+shot 17-head-3q
+orbit 90 0.6 1.68 1.62
+shot 17-head-side
+# milestone 1 at noon (the player and faces scenarios' framings)
+time 12
+wait 1.5
+orbit 0 0.55 1.68 1.64
+shot noon-head-front
+orbit 50 0.55 1.7 1.64
+shot noon-head-3q
+orbit 90 0.55 1.68 1.64
+shot noon-head-side
+orbit 15 1.0 1.3 1.2
+shot noon-torso
+orbit 180 1.0 1.3 1.2
+shot noon-torso-back
+orbit off
+act player look cam
+act player cam 0 0.62 1.66
+wait 1.2
+shot noon-face-neutral
+act player face warm
+wait 0.7
+shot noon-face-warm
+act player face neutral
+act off
+expect fps > 20
