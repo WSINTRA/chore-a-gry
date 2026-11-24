@@ -598,6 +598,14 @@ async function play(browser, base, todo, dir, label) {
       const lim = (await call('clock')) + 8
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
+    // a chase or drive stage with no motor (it was wrecked, or he was pulled out): another one, as the scenario gets its first
+    if (stg && (stg.verb === 'chase' || stg.verb === 'drive') && !s.in_car) {
+      await ev('remount', { vehicle: 'hatch (spawned)', stage: stg.id })
+      console.log(`     no motor for a ${stg.verb} stage: spawn hatch; mount`)
+      await call('cmd', 'spawn hatch'); await wait(0.3); await call('cmd', 'mount')
+      const lim = (await call('clock')) + 8
+      do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+    }
     let tgt = [s.job_tx, s.job_tz]
     const mode = s.in_car ? 'drive' : 'foot'
     const vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
@@ -619,7 +627,18 @@ async function play(browser, base, todo, dir, label) {
         if (Date.now() - wallStart > MAX_MIN * 60000) { outcome = 'wall-clock limit'; break }
         if (s.story_n !== n0 || s.story_scene !== sc0) { outcome = 'done'; break }
         if (kind === 'story' && ['cut', 'talk', 'choose'].includes(s.story_mode) && s.story_mode !== mode0) { outcome = 'done'; break }
-        if (s.job_stage !== st0 || s.job_last !== jl0 || s.job !== job0) { outcome = 'done'; break }
+        // a story stage is done only when the story moves on; its job failing (wrecked, flogged,
+        // nicked) and being set up again is not that: go after the new target once there is one
+        if (kind === 'job' && (s.job_stage !== st0 || s.job_last !== jl0 || s.job !== job0)) { outcome = 'done'; break }
+        if (kind === 'story' && (s.job_last !== jl0 || !s.job)) {
+          await ev('stage_retry', { stage: s.story_stage_id, job_last: s.job_last })
+          const lim = (await call('clock')) + 20
+          while ((!s.job || s.job_tx === undefined) && s.story_n === n0 && (await call('clock')) < lim) { await wait(0.5); s = await snap() }
+          if (s.story_n !== n0) { outcome = 'done'; break }
+          if (!s.job || s.job_tx === undefined) { outcome = 'the stage was not set up again'; break }
+          await page.evaluate(() => window.__pt.stopDriving())
+          return travel(kind, verb, raw, again)
+        }
         if (s.job_tx !== undefined && Math.hypot(s.job_tx - tgt[0], s.job_tz - tgt[1]) > 6) {
           // the target moved: someone walking (a talk stage) or the next one of a job
           if (kind === 'job' && Math.hypot(s.job_tx - tgt[0], s.job_tz - tgt[1]) > 25) { outcome = 'done'; break }
@@ -1159,10 +1178,10 @@ function analyse(dir, sceneLabel) {
     const fails = []
     prev = null
     for (const s of snaps) { if (prev && s.job_last !== prev.job_last && /^failed/.test(s.job_last || '')) fails.push(s); prev = s }
-    const bigs = events.filter((e) => (e.type === 'big' && /LOST|FAIL|WASTED|BUSTED|NICKED/i.test(e.data.join(' '))) || (e.type === 'toast' && /job.*lost|lost.*job|failed/i.test(e.data) && !/muskra|police/i.test(e.data)))
+    const bigs = events.filter((e) => (e.type === 'big' && /LOST|FAIL|WASTED|BUSTED|NICKED|FLOGGED/i.test(e.data.join(' '))) || (e.type === 'toast' && /job.*lost|lost.*job|failed/i.test(e.data) && !/muskra|police/i.test(e.data)))
     if (fails.length >= 2 || bigs.length >= 2) add({ t: (fails[0] || bigs[0]).vt, severity: 'high', category: 'joblost', title: `a job failed ${Math.max(fails.length, bigs.length)} times`, detail: [...fails.map((s) => `${mmss(s.vt)} ${s.job_last}`), ...bigs.map((e) => `${mmss(e.vt)} ${JSON.stringify(e.data)}`)].join('; ').slice(0, 600), key: 'joblost' })
     else if (fails.length === 1) add({ t: fails[0].vt, severity: 'med', category: 'joblost', title: `job failed: ${fails[0].job_last}`, detail: `stage ${fails[0].story_stage_id}`, key: 'jobfail' })
-    for (const e of events) if (e.type === 'big' && /WASTED|BUSTED|NICKED|DEAD/i.test(e.data.join(' '))) add({ t: e.vt, severity: 'high', category: 'death', title: `big message: ${e.data.join(' / ')}`, detail: '', key: 'big ' + e.data[0] })
+    for (const e of events) if (e.type === 'big' && /WASTED|BUSTED|NICKED|DEAD|FLOGGED/i.test(e.data.join(' '))) add({ t: e.vt, severity: 'high', category: 'death', title: `big message: ${e.data.join(' / ')}`, detail: '', key: 'big ' + e.data[0] })
   }
   // -- the same toast again and again (a place name flickering at a boundary)
   {

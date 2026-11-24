@@ -42,7 +42,11 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
   tried once the vehicle is rolling) and the speed is kept to what the turns ahead allow. When it
   is blocked it jumps, sidesteps or reverses; when that fails, or it takes too long, or he stands
   on the target and the stage does not finish, it falls back to the scenario's jump and logs why
-  (`travel_fallback`).
+  (`travel_fallback`). As a player would, it gets down from a vehicle when a stage will not finish
+  with him on it (`dismount`), mounts the scene's vehicle again for a `ride` stage, takes a car
+  (`spawn hatch; mount`, as the scenarios do) for a `chase` or `drive` stage with none
+  (`remount`), and goes after the new target when a stage's job fails and is set up again
+  (`stage_retry`).
 - A `passenger` stage is ridden to the end at real speed (the scenario jumps).
 - `expect` and `until` that fail are logged and the run goes on; `until` waits up to four times
   as long (cut scenes up to 900 s).
@@ -71,7 +75,7 @@ Per run (`<scene>/`, or `continuous/`):
   `fade`, `toast`, `big`, `voice` (a take), `music` (a cue, `""` to stop), `sfx`, `overlap` (the
   subtitle box over a HUD element), `field` (`story_flags` and the other long fields when they
   change), `console.error`, `console.warn`, `pageerror`, `http` (a 404 or a failed request),
-  `cmd`, `stage_step`, `travel_start` / `travel_end` / `travel_fallback`, `ap_stuck`, `ap_cal`,
+  `cmd`, `stage_step`, `travel_start`, `dismount`, `remount`, `stage_retry` / `travel_end` / `travel_fallback`, `ap_stuck`, `ap_cal`,
   `timeout`, `check`, `scene`, `followed_on`, `continuity_jump`.
 - `frames/tNNNNN.jpg`: a frame a second (640 wide; `t00042.jpg` is 0:42).
 - `ev/eNNNNNN.jpg`: a full-size frame just after every line and every cut-scene shot begins
