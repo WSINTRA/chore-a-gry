@@ -1,0 +1,234 @@
+# The harbour's edge and vehicles: a hatch and a van driven at the coping slow and fast, square on and at an angle, at the Coble Landing, the docks' quay by Mallone's Warehouse, the docks' yard on the slant and the harbour mouth; each ends on the quay (car_wet 0, upright: car_tilt small) and backs away, or in the sea, never hung over the edge
+hud off
+time 12
+# --- Coble Landing: the grass bank and coping on the south side of the basin (edge z -906 at x 112)
+tp 112 -880 3.14
+wait 4
+spawn hatch
+mount
+until in_car == true 4
+cartp 112 -896 3.14
+carhp 100
+wait 0.5
+hold w 1.5
+release
+wait 1.5
+orbit 70 9 3.5 0.3
+wait 0.5
+shot landing-hatch-slow
+state landing-hatch-slow
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+expect in_car == true
+orbit off
+cartp 118 -884 3.14
+carhp 100
+wait 0.5
+hold w 3.5
+release
+wait 1.5
+orbit 70 9 3.5 0.3
+wait 0.5
+shot landing-hatch-fast
+state landing-hatch-fast
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+expect in_car == true
+# ... at an angle, and then backed away from the edge
+orbit off
+cartp 96 -886 2.6
+carhp 100
+wait 0.5
+hold w 3
+release
+wait 1.5
+orbit 120 9 3.5 0.3
+wait 0.5
+shot landing-hatch-angled
+state landing-hatch-angled
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+orbit off
+hold s 2
+release
+wait 1
+state landing-hatch-backed
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+# ... and along it, close in, both ways
+cartp 85 -907.2 1.73
+carhp 100
+wait 0.5
+hold w 3
+release
+wait 1.5
+orbit 150 9 3.5 0.3
+wait 0.5
+shot landing-hatch-along
+state landing-hatch-along
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+orbit off
+# --- the docks' own quay by Mallone's Warehouse (edge z -977, bollards 1.2 m back from it)
+cartp 189 -992 0
+carhp 100
+wait 0.5
+hold w 2.5
+release
+wait 1.5
+orbit 60 9 3.5 0.3
+wait 0.5
+shot docks-hatch-square
+state docks-hatch-square
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+expect in_car == true
+orbit off
+cartp 176 -992 0.7
+carhp 100
+wait 0.5
+hold w 2.5
+release
+wait 1.5
+orbit 120 9 3.5 0.3
+wait 0.5
+shot docks-hatch-angled
+state docks-hatch-angled
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+orbit off
+hold s 2
+release
+wait 1
+state docks-hatch-backed
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+# --- the docks' yard, where its paving meets the basin on the slant west of the quay (120,-962 to 150,-977: no fence, and before this no wall either)
+cartp 128 -988 0.3
+carhp 100
+wait 0.5
+hold w 2.5
+release
+wait 1.5
+orbit 60 9 3.5 0.3
+wait 0.5
+shot yard-hatch
+state yard-hatch
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+orbit off
+# --- the harbour mouth: the end of the south wall, then off the end of the Fish Quay into the sea
+cartp 250 -880 3.14
+carhp 100
+wait 0.5
+hold w 3
+release
+wait 1.5
+orbit 70 9 3.5 0.3
+wait 0.5
+shot mouth-hatch-wall
+state mouth-hatch-wall
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.8
+orbit off
+cartp 236 -894 1.571
+carhp 100
+wait 0.5
+hold w 4
+release
+wait 2
+orbit 200 10 3.5 0.3
+wait 0.5
+shot mouth-hatch-sea
+state mouth-hatch-sea
+expect in_car == true
+expect car_tilt < 12
+orbit off
+# --- the van: fast square on at the landing and at the docks, then along the docks' quay
+tap f
+until in_car == false 4
+tp 120 -884 3.14
+wait 1
+spawn van
+mount
+until in_car == true 4
+cartp 120 -872 3.14
+carhp 100
+wait 0.5
+hold w 3.5
+release
+wait 1.5
+orbit 70 10 4 0.5
+wait 0.5
+shot landing-van-fast
+state landing-van-fast
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+expect in_car == true
+orbit off
+hold s 2
+release
+wait 1
+state landing-van-backed
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+cartp 199 -995 0.35
+carhp 100
+wait 0.5
+hold w 3
+release
+wait 1.5
+orbit 60 10 4 0.5
+wait 0.5
+shot docks-van-angled
+state docks-van-angled
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+expect in_car == true
+orbit off
+cartp 236 -978.5 4.712
+carhp 100
+wait 0.5
+hold w 3
+release
+wait 1.5
+orbit 150 10 4 0.5
+wait 0.5
+shot docks-van-along
+state docks-van-along
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_y > -0.5
+orbit off
+# --- the van at the harbour mouth's wall, fast
+cartp 256 -872 3.14
+carhp 100
+wait 0.5
+hold w 3
+release
+wait 1.5
+orbit 70 10 4 0.5
+wait 0.5
+shot mouth-van-wall
+state mouth-van-wall
+expect in_car == true
+expect car_tilt < 12
+expect car_wet < 0.3
+expect car_hp > 0

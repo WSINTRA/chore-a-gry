@@ -78,7 +78,9 @@ the door and through every room: loading floor, lit and dark aisles, the back, o
 day and night), `stealth` (seen in the light / not crouched in the dark, running heard, a thrown
 bolt pulling a guard off his round and back, the dogs let out, the heap set alight, the alarm and
 being caught), `escape` (the captivity start, the door holding, the key, out by the van and out
-over the water, up a ladder).
+over the water, up a ladder). `quay-edge`: a hatch and a van driven at the harbour's edge (the
+Coble Landing, the docks' quay, the docks' yard, the harbour mouth) at several speeds and
+angles; the coping stops them on the quay, upright (`car_tilt`, `car_wet`).
 
     CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
     CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_core --release graph_ -- --nocapture'

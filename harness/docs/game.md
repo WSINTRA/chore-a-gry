@@ -47,6 +47,8 @@ landmark the player is at, `""` if none; `street` the named road, lane or path h
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
 
+The vehicle the player is in (0 when he is on foot): `car_y` (the height it stands at, `world::road_y`), `car_tilt` (degrees its body leans from upright, from the surface's normal, `world::road_normal`: a slope, never a step such as the harbour's edge) and `car_wet` (metres of water over what it stands on: 0 on land; over 1 it is in the harbour or the sea). Scenario `quay-edge`.
+
 Getting into a vehicle takes about a second now (up to two when the player has to go round to the
 driver's door), and `in_car` only turns true once he is in the seat; `until in_car == true 4` still
 holds. Under `speed 0.2` allow five times as long.

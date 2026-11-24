@@ -152,6 +152,16 @@ Next rendering tasks, in priority order:
      water below each fall; surf and swash at the sea's edge and a band of wet sand
      (`T_WETSAND`). `water` 36-39 (falls), 16 and 40-42 (surf). Not done: white-water sprites
      (the shader's white water stands in), Gerstner swell (no story scene is close to the sea).
+   - [x] Cars at the harbour's edge (author's screenshot: a hatch hung at 45 degrees on the
+     coping at the Coble Landing, half over the water): the walls had no collider, so a car drove
+     over the edge onto the basin's floor under the water, and on the edge itself the body took
+     its tilt from ground sampled 1.5 m either side, one of them 2.4 m down the step. Now the
+     coping (`graph::quay_walls`, 0.2 m proud) is solid to wheels on every walled stretch, the
+     docks' yard's unwalled slant (120,-962 to 150,-977) has its wall, coping and bollards, and a
+     vehicle's normal treats a step as a step (`world::normal_of`). Off the end of the Fish Quay
+     at the mouth a car still runs down the beach into the sea, as anywhere on the coast. Snapshot
+     `car_y car_tilt car_wet`; scenario `quay-edge`. Not done: a car that goes into the water
+     (falling, sinking, bailing out): it needs a height of its own on `sim::Car`.
    - [ ] Still wrong: Hagg Beck is narrow for the 4 m lattice, so its water shows in threads
      between the bank texture; the water vanishes under a road crossing on the level (no
      culvert mouth or bridge face is drawn); the flow is not shown on the distant becks; a
