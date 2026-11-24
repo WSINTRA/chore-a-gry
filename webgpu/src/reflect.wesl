@@ -60,8 +60,19 @@ fn sky_mirror(dir: vec3<f32>, rough: f32) -> vec3<f32> {
 
 /// What lies along `r` from a point on the surface: its colour as drawn (already exposed), and in
 /// alpha how far to believe it (0 = nothing found: keep the sky). `march`: x steps, y how thick
-/// things in the depth buffer are taken to be (m), z how far the march reaches (m).
+/// things in the depth buffer are taken to be (m), z how far the march reaches (m). For water,
+/// drawn after the opaque pass, which sees this frame's copy of it.
 fn mirror_scene(world_pos: vec3<f32>, n: vec3<f32>, r: vec3<f32>, jitter: f32, march: vec3<f32>) -> vec4<f32> {
+    return mirror_march(world_pos, n, r, jitter, march, false);
+}
+
+/// The same for a surface drawn in the opaque pass (wet ground), which sees LAST frame's copy:
+/// what it finds is looked up where it was a frame ago.
+fn mirror_scene_late(world_pos: vec3<f32>, n: vec3<f32>, r: vec3<f32>, jitter: f32, march: vec3<f32>) -> vec4<f32> {
+    return mirror_march(world_pos, n, r, jitter, march, true);
+}
+
+fn mirror_march(world_pos: vec3<f32>, n: vec3<f32>, r: vec3<f32>, jitter: f32, march: vec3<f32>, late: bool) -> vec4<f32> {
 @if(DEPTH_PREPASS && VIEW_TRANSMISSION_TEXTURE) {
     let depth_size = vec2<f32>(textureDimensions(view_bindings::depth_prepass_texture));
     var rm = raymarch::depth_ray_march_new_from_depth(depth_size);
@@ -75,11 +86,32 @@ fn mirror_scene(world_pos: vec3<f32>, n: vec3<f32>, r: vec3<f32>, jitter: f32, m
     rm.march_behind_surfaces = false;
     let res = raymarch::depth_ray_march_march(&rm);
     if res.hit {
-        let c = textureSampleLevel(view_bindings::view_transmission_texture, view_bindings::view_transmission_sampler, res.hit_uv, 0.0).rgb;
+        let px = vec2<i32>(res.hit_uv * depth_size);
+        var uv = res.hit_uv;
+@if(MOTION_VECTOR_PREPASS) {
+        // last frame's copy has what is at `uv` now where it stood then: a passing car (or
+        // anything, while the camera moves) was mirrored a frame behind itself, and the
+        // anti-aliasing smeared that into a ghost of the car
+        if late {
+            uv = uv - textureLoad(view_bindings::motion_vector_prepass_texture, px, 0).rg;
+        }
+}
+        let c = textureSampleLevel(view_bindings::view_transmission_texture, view_bindings::view_transmission_sampler, uv, 0.0).rgb;
         // nothing is known beyond the edge of the screen: let go of the reflection towards it
-        let e = min(res.hit_uv, vec2<f32>(1.0) - res.hit_uv);
+        let e = min(min(res.hit_uv, vec2<f32>(1.0) - res.hit_uv), min(uv, vec2<f32>(1.0) - uv));
         let edge = smoothstep(0.0, 0.06, e.x) * smoothstep(0.0, 0.06, e.y);
-        return vec4<f32>(c, edge * (1.0 - smoothstep(0.8, 1.0, res.hit_t)));
+        var keep = edge * (1.0 - smoothstep(0.8, 1.0, res.hit_t));
+@if(NORMAL_PREPASS) {
+        // a mirrored ray can only meet a surface that faces it. One that runs along the ray (the
+        // road or the pavement just beyond, which a ray skimming low over the ground keeps
+        // "meeting" within the depth buffer's thickness) or faces away (the far side of a car the
+        // ray passed behind) is not what the mirror shows, and showed as dark smears along the
+        // kerbs: those keep the sky
+        let hn = textureLoad(view_bindings::normal_prepass_texture, px, 0).xyz * 2.0 - vec3<f32>(1.0);
+        let facing = -dot(normalize(hn + vec3<f32>(0.0, 1e-4, 0.0)), r);
+        keep *= smoothstep(0.08, 0.3, facing);
+}
+        return vec4<f32>(c, keep);
     }
 }
     return vec4<f32>(0.0);

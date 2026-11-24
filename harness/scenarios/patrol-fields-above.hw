@@ -1,0 +1,28 @@
+# Patrol repro V17 + V18: hedge stubs by North Lane, and the grid of brown dots on pasture and greens, from the 30 m aerial (gpu-1 047, 075, 117)
+hud off
+time 11
+seed 9564
+photo off
+tp -347.5 -1377 1.799
+wait 3
+photo -391.8 30 -1399.6 -349.8 0 -1386.8
+wait 0.6
+shot 047-aerial
+seed 4141
+photo off
+place langrigg school field
+wait 3
+tp -1064.8 -144 1.376
+wait 0.5
+photo -1070.1 30 -106.4 -1041.2 0 -139.4
+wait 0.6
+shot 075-aerial
+seed 3976
+photo off
+place hare ings
+wait 3
+tp -986 206.1 -1.652
+wait 0.5
+photo -985 30 168.1 -1010 0 204.2
+wait 0.6
+shot 117-aerial

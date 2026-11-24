@@ -15,12 +15,13 @@
 //    One ray a pixel: rough surfaces jitter it and the anti-aliasing blurs the result.
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing, calculate_F0_dielectric},
+    pbr_lighting::F_AB,
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings as view_bindings,
     utils::interleaved_gradient_noise,
 };
-import chore_client::reflect::{hash2, noise2, sky_mirror, mirror_scene, rain_rings};
+import chore_client::reflect::{hash2, noise2, sky_mirror, mirror_scene_late, rain_rings};
 
 struct Wet {
     // x: wetness 0..1, y: how readily puddles form (0 none), z: 1 = mirror the scene,
@@ -80,14 +81,22 @@ fn fragment(
     // the scene in the wet surface, in place of the sky
     let gloss = (1.0 - smoothstep(0.22, 0.5, rough)) * wet.params.z;
     if gloss > 0.01 {
-        let n_dot_v = clamp(dot(n, pbr_input.V), 0.0, 1.0);
-        let fresnel = 0.03 + 0.97 * pow(1.0 - n_dot_v, 5.0);
+        let n_dot_v = clamp(dot(n, pbr_input.V), 0.0001, 1.0);
+        // exactly the weight the lighting gave the sky it mirrored (Bevy's split-sum term with
+        // its specular occlusion), so that the sky taken away is the sky that was put there.
+        // Schlick's Fresnel, at full strength where the ambient occlusion had dimmed the sky,
+        // took away more than had been added: the blue went below nothing and was clipped, and
+        // the brick left over showed as orange "lava", and the occluded road along the kerbs as
+        // dark smears
+        let f_ab = F_AB(rough, n_dot_v);
+        let f0 = calculate_F0_dielectric(pbr_input.material.reflectance);
+        let fresnel = (f0 * f_ab.x + f_ab.y) * pbr_input.specular_occlusion;
         let noise = interleaved_gradient_noise(in.position.xy, view_bindings::globals.frame_count);
         // a rough surface mirrors a cone of directions: one of them a frame
         let spread = rough * rough * 1.6;
         let wobble = vec3<f32>(hash2(in.position.xy + noise * 61.0) - 0.5, 0.0, hash2(in.position.yx + noise * 37.0) - 0.5) * spread;
         let r = normalize(reflect(-pbr_input.V, n) + wobble);
-        let hit = mirror_scene(in.world_position.xyz, n, r, noise, wet.more.xyz);
+        let hit = mirror_scene_late(in.world_position.xyz, n, r, noise, wet.more.xyz);
         if hit.a > 0.0 {
             let swap = (hit.rgb - sky_mirror(r, rough) * view_bindings::view.exposure) * fresnel * gloss * hit.a;
             out.color = vec4<f32>(max(out.color.rgb + swap, vec3<f32>(0.0)), out.color.a);

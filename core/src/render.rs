@@ -1026,6 +1026,60 @@ mod tests {
         }
     }
 
+    /// V9 (harness/tasks/visual.md): from under a vehicle its underside is closed: rays straight up
+    /// from the ground between and just beyond the wheels first meet a face turned down (the
+    /// WebGL client culls faces turned away; the WebGPU one draws the vehicles' atlases from both
+    /// sides). What the patrol's low view (0.4 m up) saw in a van was the cab from inside: the
+    /// van's floor is 0.35 m up, under the camera.
+    #[test]
+    fn every_car_is_closed_from_below() {
+        for kind in [CarKind::Sedan, CarKind::Sports, CarKind::Van, CarKind::Police, CarKind::Swat, CarKind::Hatch, CarKind::Mini, CarKind::Jeep] {
+            let s = cars::car_surf(kind);
+            let mut tris: Vec<[V3; 3]> = vec![];
+            for (m, at) in [&s.body].into_iter().chain(&s.paint).map(|m| (m, V3::zeros())).chain(s.doors.iter().flatten().map(|d| (&d.mesh, d.pivot))) {
+                tris.extend(m.t.iter().map(|t| t.0.map(|i| m.v[i as usize].position + at)));
+            }
+            let hubs: Vec<V3> = s.wheels.iter().map(|w| w.1).collect();
+            let (x0, x1) = hubs.iter().fold((f32::MAX, f32::MIN), |a, h| (a.0.min(h.x), a.1.max(h.x)));
+            let track = hubs.iter().fold(0.0f32, |a, h| a.max(h.z.abs()));
+            let (mut open, mut all) = (vec![], 0);
+            let mut x = x0 - s.wheel_r * 0.5;
+            while x <= x1 + s.wheel_r * 0.5 {
+                let mut z = -(track - 0.25);
+                while z <= track - 0.25 {
+                    all += 1;
+                    let o = v3(x, 0.02, z);
+                    // the nearest face straight above, and which way it faces
+                    let mut best: Option<(f32, f32)> = None;
+                    for t in &tris {
+                        let (e1, e2) = (t[1] - t[0], t[2] - t[0]);
+                        let p = V3::y().cross(&e2);
+                        let det = e1.dot(&p);
+                        if det.abs() < 1e-9 {
+                            continue;
+                        }
+                        let q = o - t[0];
+                        let u = q.dot(&p) / det;
+                        let w = V3::y().dot(&q.cross(&e1)) / det;
+                        let d = e2.dot(&q.cross(&e1)) / det;
+                        if u < 0.0 || w < 0.0 || u + w > 1.0 || d <= 0.0 {
+                            continue;
+                        }
+                        if best.is_none_or(|b| d < b.0) {
+                            best = Some((d, e1.cross(&e2).y));
+                        }
+                    }
+                    if best.is_none_or(|b| b.1 > 0.0) {
+                        open.push((x, z, best.map(|b| b.0)));
+                    }
+                    z += 0.1;
+                }
+                x += 0.1;
+            }
+            assert!(open.is_empty(), "{kind:?}: {} of {all} rays from below see through the underside, e.g. {:?}", open.len(), &open[..open.len().min(12)]);
+        }
+    }
+
     /// Every vehicle that can be given a load, with one to six lots of every mix: each lot drawn
     /// lies inside the deck (or, a lot longer than the deck, centred on it), rests on the deck or
     /// on another lot, and goes through no other; earlier lots stay where they were as more go on.

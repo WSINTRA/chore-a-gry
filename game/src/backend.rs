@@ -168,7 +168,22 @@ impl Backend {
                     let k = if t == tex::T_SKY { 1.25f32 } else { 1.7 };
                     m.set_property("emissionStrength", Vector3::new(k, k, k));
                 }
-                m.bind("roughnessTexture", flat_tex((o.rough.min(0.95) * 255.0) as u8));
+                // the texels with a roughness of their own (open-textured tarmac, panes) keep it, as
+                // on the WebGPU client: a flat 0.5 over the tarmac's strong normal map made the
+                // road a field of glossy ripples at a slant
+                let uniform = (o.rough.min(0.95) * 255.0) as u8;
+                match &o.rough_map {
+                    Some(r) => {
+                        let px = r.iter().flat_map(|&v| {
+                            let v = if v > 0 { v.min(242) } else { uniform };
+                            [v, v, v, 255]
+                        });
+                        m.bind("roughnessTexture", tex_mip(o.w, o.h, px.collect()));
+                    }
+                    None => {
+                        m.bind("roughnessTexture", flat_tex(uniform));
+                    }
+                }
                 mk(m)
             })
             .collect();

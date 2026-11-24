@@ -88,7 +88,9 @@ pub fn apply(
         let n = ((n as f32 * tune.light_n) as usize).min(n * 2);
         let fixed = matches!(kind, LightKind::Lamp | LightKind::Spill);
         let (lumens, range) = match kind {
-            LightKind::Lamp => (tune.lamp_lm, 30.0),
+            // (a lamp's light reaches the next lamp's pool: they stand 30 m apart along a
+            // street, on alternate sides, so the road between is lit by both)
+            LightKind::Lamp => (tune.lamp_lm, 40.0),
             LightKind::Spill => (tune.spill_lm, 11.0),
             LightKind::Head => (tune.head_lm, 60.0),
             LightKind::Tail => (tune.tail_lm, 7.0),
@@ -131,7 +133,9 @@ pub fn apply(
                     *t = Transform::from_translation(pos).looking_to(dir, up);
                     let (inner, outer) = match kind {
                         // a lantern throws most of its light down and out along the street
-                        LightKind::Lamp => (0.75, 1.38),
+                        // (wide and flat: a street lantern's optic spreads it along the road
+                        // rather than pooling it under the column)
+                        LightKind::Lamp => (1.0, 1.45),
                         LightKind::Spill => (0.6, 1.45),
                         // a fluorescent tube throws its light wide
                         LightKind::Strip => (0.9, 1.5),

@@ -1,0 +1,37 @@
+# Patrol repro V9: a camera under a van must not see up into the cab (gpu-1 049-low; here a van parked on Hare Ings, looked at from under it and low beside it)
+hud off
+time 11
+seed 2784
+photo off
+tp -1000 205 0
+wait 2
+spawn van
+wait 0.5
+mount
+wait 0.5
+# the van faces +z (south), its middle at (-1000, 205)
+cartp -1000 205 0
+wait 1
+tap f
+wait 3
+tp -1006 196 0
+wait 1
+# from under the middle of the floor, looking forward and up into where the cab is
+photo -1000 0.22 204.5 -1000 1.1 208
+wait 0.6
+shot under-up
+# from the camera height of the patrol's low view (0.4 m: between the underside and the floor)
+photo -1000 0.4 204 -1000 0.5 212
+wait 0.6
+shot under-04
+# low behind and in front, looking along the underside
+photo -1000 0.25 200 -1000 0.45 206
+wait 0.6
+shot rear-low
+photo -1000 0.25 210 -1000 0.45 204
+wait 0.6
+shot front-low
+# low from beside, as a chase camera dropping under the sill sees it
+photo -1003 0.2 205 -1000 0.75 205
+wait 0.6
+shot side-low

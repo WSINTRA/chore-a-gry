@@ -311,6 +311,62 @@ fn off_road(n: &Net, p: P, m: f32) -> bool {
     })
 }
 
+/// The lengths of a field boundary `len` metres long that a hedge or wall stands along, as pieces
+/// (start, end) of at most 8 m: everywhere `keep` allows (asked every 2 m, and where it changes its
+/// mind found to a quarter of a metre), so that a boundary cut back for a lane runs right up to the
+/// verge, less a gate 4 m wide where the boundary is long enough to keep 6 m either side of it
+/// (`h` chooses where). A length left standing alone between a lane and a gap, shorter than 6 m
+/// and joined to neither corner, is no hedge at all and is left out.
+fn boundary_runs(len: f32, h: u32, keep: impl Fn(f32) -> bool) -> Vec<(f32, f32)> {
+    const STEP: f32 = 2.0;
+    const SHORT: f32 = 6.0;
+    const GATE: f32 = 4.0;
+    let n = (len / STEP).ceil().max(1.0) as usize;
+    let s = |i: usize| len * (i as f32 + 0.5) / n as f32;
+    let ok: Vec<bool> = (0..n).map(|i| keep(s(i))).collect();
+    // where `keep` turns between two samples, a to b (a's answer is `from`)
+    let turn = |mut a: f32, mut b: f32, from: bool| {
+        for _ in 0..3 {
+            let m = (a + b) * 0.5;
+            if keep(m) == from { a = m } else { b = m }
+        }
+        (a + b) * 0.5
+    };
+    let mut runs: Vec<(f32, f32)> = Vec::new();
+    let mut start = None;
+    for i in 0..n {
+        match (ok[i], start) {
+            (true, None) => start = Some(if i == 0 { 0.0 } else { turn(s(i - 1), s(i), false) }),
+            (false, Some(a)) => {
+                runs.push((a, turn(s(i - 1), s(i), true)));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(a) = start {
+        runs.push((a, len));
+    }
+    let corner = |r: &(f32, f32)| r.0 <= 0.0 || r.1 >= len - 1e-3;
+    runs.retain(|r| r.1 - r.0 >= SHORT || corner(r));
+    // the gate, in the longest length, clear of both its ends
+    if let Some(k) = (0..runs.len()).max_by(|a, b| (runs[*a].1 - runs[*a].0).total_cmp(&(runs[*b].1 - runs[*b].0))) {
+        let (a, b) = runs[k];
+        let room = b - a - GATE - 2.0 * SHORT;
+        if room >= 0.0 {
+            let g0 = a + SHORT + room * ((h % 1000) as f32 / 999.0);
+            runs[k] = (a, g0);
+            runs.insert(k + 1, (g0 + GATE, b));
+        }
+    }
+    let mut out = Vec::new();
+    for (a, b) in runs {
+        let pieces = ((b - a) / 8.0).ceil().max(1.0) as usize;
+        out.extend((0..pieces).map(|i| (a + (b - a) * i as f32 / pieces as f32, a + (b - a) * (i + 1) as f32 / pieces as f32)));
+    }
+    out
+}
+
 // ---------------------------------------------------------------------------------------------
 // Roads
 // ---------------------------------------------------------------------------------------------
@@ -431,6 +487,39 @@ fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -> Vec<Sec> 
 
 fn in_town(n: &Net, p: P) -> bool {
     n.layout.district_at(p).is_some()
+}
+
+/// How far from the middle of a road its street lamps stand.
+fn lamp_off(c: Class) -> f32 {
+    if c == Class::Dual { c.half() + 1.2 } else { c.half() + c.verge() + 0.5 }
+}
+
+/// Where the street lamps of an edge stand: how far along it, and on which side. About every
+/// 30 m, on alternate sides, and at least one on every stretch between junctions (they used to
+/// be every fifth place of the parked cars' 6 m, counted afresh from each junction, so a terrace
+/// grid's 40-odd-metre stretches, and the main roads through it, the Coast Road among them, had
+/// none at all and lay dark between the lamps of the side streets); lit where the road runs
+/// through the town or houses stand along it on either hand, and all along a dual carriageway.
+/// The near tile (`edge_surface`) and the far stand-in (`far_tile`) both put them here.
+fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let lit = ed.len - ed.ta - ed.tb - 10.0;
+    if lit <= 0.0 {
+        return vec![];
+    }
+    let he = hash(e as i32, 9, 501);
+    let reach = lamp_off(c) + c.pavement() + 10.0;
+    let count = ((lit + 10.0) / 30.0).round().max(1.0) as u32;
+    (0..count)
+        .filter_map(|i| {
+            let at = ed.ta + 5.0 + lit * (i as f32 + 0.5) / count as f32;
+            let (p, d) = ed.at(at);
+            let l = left(d);
+            let built = |k: f32| in_town(n, add(p, mul(l, k * reach)));
+            (c == Class::Dual || in_town(n, p) || built(1.0) || built(-1.0)).then_some((at, if (i + he) % 2 == 0 { 1.0 } else { -1.0 }))
+        })
+        .collect()
 }
 
 /// The surface, kerbs, markings, lamps, parked cars and bins of the stretches of one edge whose
@@ -623,6 +712,13 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         }
     }
     // lamps, parked cars and bins: one place every few metres along, decided by hash
+    for (at, side) in lamp_spots(n, e) {
+        let m = sec_at(at);
+        if inside(x0, z0, m.p) {
+            let p = add(m.p, mul(m.l, side * lamp_off(c)));
+            g.lamp(p[0], p[1]);
+        }
+    }
     let mut k = 0;
     let mut s = ed.ta + 5.0;
     while s < ed.len - ed.tb - 5.0 {
@@ -634,12 +730,6 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             continue;
         }
         let town = in_town(n, m.p);
-        if k % 5 == 0 && (town || c == Class::Dual) {
-            let side = if (k / 5) % 2 == 0 { 1.0 } else { -1.0 };
-            let o = if c == Class::Dual { half + 1.2 } else { half + verge + 0.5 };
-            let p = add(m.p, mul(m.l, side * o));
-            g.lamp(p[0], p[1]);
-        }
         if !town || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
             continue;
         }
@@ -1508,16 +1598,19 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
                     continue;
                 }
                 let len = dist(p, q);
-                if len < 6.0 {
+                // (a piece belongs to the tile its middle is in, and none is longer than 8 m)
+                let near = p[0].max(q[0]) > x0 - 4.0 && p[0].min(q[0]) < x0 + CELL + 4.0 && p[1].max(q[1]) > z0 - 4.0 && p[1].min(q[1]) < z0 + CELL + 4.0;
+                if len < 6.0 || !near {
                     continue;
                 }
                 let d = unit(sub(q, p));
-                let pieces = (len / 8.0).ceil() as usize;
-                let gate = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412) as usize % pieces;
-                for i in 0..pieces {
-                    let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
+                let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
+                for (s0, s1) in boundary_runs(len, gh, |s| {
+                    let c = add(p, mul(d, s));
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2
+                }) {
                     let mid = add(p, mul(d, (s0 + s1) * 0.5));
-                    if !inside(x0, z0, mid) || i == gate || !open(mid) || !off_road(n, mid, 1.0) || gr.water(n, mid[0], mid[1]) > 0.2 {
+                    if !inside(x0, z0, mid) {
                         continue;
                     }
                     let rug = ruggedness(mid[0], mid[1]);
@@ -2217,8 +2310,8 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             speck(&mut out.lit_soft, 0xffb45a, v3(ox + x, gy + LAMP_H - 0.1, oz + z), 1.1);
         }
     }
-    // the street lamps, where the tile puts them (`edge_surface`: every fifth place of six metres
-    // along a town road, sides in turn), and coloured bulbs strung along the Front
+    // the street lamps, where the tile puts them (`lamp_spots`), and coloured bulbs strung along
+    // the Front
     for e in n.edges_in(x0, z0, x0 + CELL, z0 + CELL) {
         let ed = &n.edges[e as usize];
         let c = ed.class;
@@ -2226,18 +2319,12 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         if !town_class && c != Class::A {
             continue;
         }
-        let (half, verge) = (c.half(), c.verge());
-        let (mut k, mut s) = (0, ed.ta + 5.0);
-        while s < ed.len - ed.tb - 5.0 {
-            let (p, d) = ed.at(s);
-            k += 1;
-            s += 6.0;
-            if !inside(x0, z0, p) || k % 5 != 0 || !(in_town(n, p) || c == Class::Dual) {
+        for (at, side) in lamp_spots(n, e) {
+            let (p, d) = ed.at(at);
+            if !inside(x0, z0, p) {
                 continue;
             }
-            let side = if (k / 5) % 2 == 0 { 1.0 } else { -1.0 };
-            let o = if c == Class::Dual { half + 1.2 } else { half + verge + 0.5 };
-            let q = add(p, mul(left(d), side * o));
+            let q = add(p, mul(left(d), side * lamp_off(c)));
             let gy = ground_y(q[0], q[1]);
             speck(&mut out.lit_soft, 0xffb45a, v3(q[0], gy + 7.93, q[1]), 1.1);
             // and the pool of sodium light it throws on the road (seen from afar, the streets

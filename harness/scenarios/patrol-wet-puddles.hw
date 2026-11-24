@@ -1,0 +1,42 @@
+# Patrol repro V15: wet-ground reflections after rain (gfx wet 0.3, as the sweep left it): orange "lava" puddles, dark smears, ghosts (gpu-1 007, 014, 069, 067)
+hud off
+time 11
+gfx wet 0.3
+seed 9640
+photo off
+tp 116.9 -239.8
+wait 1
+goto plate
+wait 3
+tp 107.3 -272.5 3.142
+wait 0.5
+photo 107.3 1.6 -279 67.3 1.2 -279
+wait 0.6
+shot 007-eye-a
+seed 2220
+photo off
+tp -128.7 -634.1 -3.092
+wait 3
+photo -137.1 1.6 -633.7 -135.1 1.2 -593.7
+wait 0.6
+shot 014-eye-b
+seed 3529
+photo off
+tp -624.2 -300.9 0.103
+wait 3
+photo -616.1 1.6 -301.7 -620.2 1.2 -341.5
+wait 0.6
+shot 069-eye-b
+seed 6307
+photo off
+place the wagon and horses
+wait 3
+tp -639.9 -500.8 1.655
+wait 0.5
+gfx rain 1
+gfx wet 1
+photo -630.5 1.6 -501.6 -627.1 1.2 -461.8
+wait 1.5
+shot 067-rain
+gfx rain 0
+gfx wet 0

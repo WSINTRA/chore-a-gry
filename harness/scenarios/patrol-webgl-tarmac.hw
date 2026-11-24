@@ -8,3 +8,18 @@ wait 3
 photo 45.3 0.4 -1386.1 47.6 0.3 -1366
 wait 0.6
 shot 007-low
+# (added for W2: the eye-level view with the square light patches in a house's shadow, and another low one)
+seed 4957
+photo off
+tp -85.2 1077.2 -0.124
+wait 3
+photo -73.5 1.6 1078.6 -78.5 1.2 1118.3
+wait 0.6
+shot 030-eye-a
+seed 935
+photo off
+tp -838.2 -684.8 3.127
+wait 3
+photo -850.3 0.4 -684.9 -853.1 0.3 -705
+wait 0.6
+shot 011-low

@@ -26,22 +26,22 @@ const TILES: &[(&str, f32, f32)] = &[
 
 /// What each tile hashed to when this was written (see `graph::tests::check` to update it).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x106cdd1190893498, 0x232530a7c0c6f65e),
-    ("pigeon bank allotments", 0xf2f62d80f92401a5, 0x51522236395725a5),
-    ("market place", 0xe93679a2a8a2b710, 0x02e255f0d9713b4a),
-    ("st hilda's church", 0x9ed942ceac00f4ff, 0xaebb5a93b4ff274c),
-    ("bus station", 0x49fa2ed5756b3c62, 0x573bf759e5556992),
-    ("hartwell's yard", 0x7dc299d7c235b138, 0x51522236395725a5),
-    ("power station", 0x5af77cec0f76ab90, 0xa960d954bb2cf674),
+    ("whinney garth shops", 0x04b00e8da5fc8cba, 0xc23cb087618e9de2),
+    ("pigeon bank allotments", 0xc39607f3ee9082ed, 0x51522236395725a5),
+    ("market place", 0x73d2d0ed381eaa26, 0x55e797b26807b89a),
+    ("st hilda's church", 0xa719a1e78326a9c8, 0xc2d590533b45b050),
+    ("bus station", 0x39321b0ae8c459d5, 0x0eb119ac4e798ce7),
+    ("hartwell's yard", 0xb8b1ca549f2da7d9, 0xc54cc7e0c9bbbc70),
+    ("power station", 0x9c3dff4126487f6b, 0xe2fa5966c782c584),
     ("gas works", 0x46af5af72b73e75d, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0xa9d7813b48a050e9, 0x51522236395725a5),
-    ("viaduct", 0x44755c157b235536, 0x8dfd0f34993adc51),
-    ("station", 0xb85d17e7ccfecbe0, 0x51522236395725a5),
+    ("viaduct", 0x9c6e8bdd39caf6e4, 0x8dfd0f34993adc51),
+    ("station", 0xcef8be8968f5468a, 0x51522236395725a5),
     ("pier", 0x68915bd3bda262ca, 0x51522236395725a5),
-    ("coble landing", 0x23ed60c0991bb5fd, 0x334e0eb79fe5ab34),
+    ("coble landing", 0x3dce54029701f607, 0x334e0eb79fe5ab34),
     ("mallone's warehouse", 0x22dded00a9528c8d, 0x3feba9b90be94513),
     ("fair field", 0xb55c282d802c5fed, 0x51522236395725a5),
-    ("cemetery", 0x9d284f7bfe6d1c88, 0x51522236395725a5),
+    ("cemetery", 0x009400a2a7e5b513, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.
