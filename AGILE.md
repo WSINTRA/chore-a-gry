@@ -451,6 +451,8 @@ on frame rate.
     detail far off), `build_car`, the look of a driver in traffic, and the loads on a deck
     (`sync_load` and its packing, moved intact). Its items are `pub(super)` at most, so
     `render.rs` takes them with a private `use cars::*;`.
+  - [x] **10.2c** `render/traps.rs`: a trap and its horse, harness and reins, the driver on the
+    box, the loose horses and the coursing (`sync_trap`, `sync_reins`, `sync_animals`).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -633,3 +635,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.1f sim/camera.rs; 10.1 done (sim.rs 1129 lines, 519 of them tests) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2a render/people.rs (render.rs 3192 -> 2225 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2b render/cars.rs (render.rs 1774 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2c render/traps.rs (render.rs 1512 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |

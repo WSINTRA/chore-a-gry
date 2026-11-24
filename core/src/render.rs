@@ -29,6 +29,8 @@ mod people;
 pub(crate) use people::*;
 mod cars;
 use cars::*;
+mod traps;
+use traps::*;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -95,45 +97,6 @@ fn diamond(g: &mut Geo, r: f32) {
 
 /// Light sources further from the camera than this (along x or z) are not passed to the client.
 const LIGHT_VIEW: f32 = 260.0;
-
-/// A horse and trap: the cart and its wheels, the cob in the shafts, whoever is driving, and the
-/// reins from their hands through the terrets to the bit.
-struct TrapGfx {
-    root: H,
-    body: H,
-    wheels: [H; 2],
-    horse: HorseGfx,
-    driver: Option<HumanGfx>,
-    /// what a job has put behind the seat
-    load: Vec<H>,
-    reins: [H; 4],
-    /// the cart's own heading: it follows the horse round a corner a little late
-    cart_h: f32,
-    lead: f32,
-    horse_points: HorsePoints,
-    /// BOXING HOOK: built charred (burnt by Mallone's lads, `story` `burn`).
-    charred: bool,
-}
-
-/// A coursing field: dog, hare, the three men and the slip lead.
-struct CourseGfx {
-    dog: Rig,
-    hare: Rig,
-    men: Vec<HumanGfx>,
-    lead: H,
-}
-
-/// Stretches a unit box node from `a` to `b`, `w` thick.
-fn stretch(scene: &mut Scene, h: H, a: V3, b: V3, w: f32) {
-    let d = b - a;
-    let len = d.norm();
-    if len < 1e-3 {
-        return;
-    }
-    let up = if (d.y / len).abs() > 0.98 { Vector3::x() } else { Vector3::y() };
-    let q = UnitQuaternion::face_towards(&d, &up);
-    scene.node(h).set_position((a + b) * 0.5).set_rotation(q).set_scale(v3(w, w, len));
-}
 
 /// Close enough to the camera for a face and fingers to be worth moving.
 fn near_cam(cam: V3, p: V3) -> bool {
@@ -232,10 +195,6 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
     f(&mut g);
     g.build()
 }
-
-/// Horses further off than this are not drawn (they are heavy models).
-const HORSE_VIEW: f32 = 210.0;
-const HARE_SCALE: f32 = 1.3;
 
 /// The distant map is rebuilt when the player crosses into another tile of this many cells...
 const FAR_TILE: i32 = 4;
@@ -588,227 +547,6 @@ impl Render {
         let beam = mesh_node(scene, vec![(self.beam_surf.clone(), Mat::Beam)], false);
         scene.link(beam, root);
         (root, beacon)
-    }
-
-    fn build_trap(&mut self, scene: &mut Scene, c: &Car) -> TrapGfx {
-        // (BOXING HOOK: a trap burnt out by Mallone's lads is charred, and the cob led away)
-        let mat = if c.wreck { Mat::Burnt(crate::tex::T_CART) } else { self.mats.tex[crate::tex::T_CART].clone() };
-        let rig = build_rig(scene, &mat, &self.cart_surf, true);
-        let coat = crate::tex::HORSE_COATS[(c.color as usize).min(3)];
-        let horse = build_horse(scene, &self.mats.tex[coat], &self.horse_surf, 1.0, c.id as f32 * 3.7, Some(&self.harness_surf));
-        let mut rein = || {
-            let h = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
-            scene.node(h).set_visibility(false);
-            h
-        };
-        let reins = [rein(), rein(), rein(), rein()];
-        let z = v3(0.0, 0.0, 0.0);
-        if c.wreck {
-            scene.node(horse.rig.root).set_visibility(false);
-        }
-        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z] }, charred: c.wreck }
-    }
-
-    /// Draws a horse and trap: the cart on its axle, the horse between the shafts a little ahead
-    /// of the cart into a turn, wheels turning with the ground covered, and the driver if it has
-    /// one of its own (the player on the seat is posed by the caller).
-    /// Returns where the driver's hip point is and the cart's heading.
-    fn sync_trap(&mut self, scene: &mut Scene, c: &Car, time: f32, dt: f32) -> (V3, f32) {
-        if self.traps.get(&c.id).is_some_and(|g| g.charred != c.wreck) {
-            // burnt out since it was built: built again, charred
-            if let Some(g) = self.traps.remove(&c.id) {
-                scene.remove(g.root);
-                scene.remove(g.horse.rig.root);
-                for r in g.reins {
-                    scene.remove(r);
-                }
-                if let Some(d) = g.driver {
-                    scene.remove(d.root);
-                }
-            }
-        }
-        if !self.traps.contains_key(&c.id) {
-            let g = self.build_trap(scene, c);
-            self.traps.insert(c.id, g);
-        }
-        // an NPC driver appears and goes with the reins
-        let want_driver = c.driver == Driver::Ai;
-        if want_driver != self.traps[&c.id].driver.is_some() {
-            let d = if want_driver {
-                let (hs, size) = self.ped_surf(driver_look(c.id));
-                Some(build_human(scene, &hs, size).with_hunch(look_hunch(driver_look(c.id))))
-            } else {
-                None
-            };
-            let g = self.traps.get_mut(&c.id).unwrap();
-            if let Some(old) = std::mem::replace(&mut g.driver, d) {
-                scene.remove(old.root);
-            }
-        }
-        let cam = self.cam;
-        let g = self.traps.get_mut(&c.id).unwrap();
-        // the horse turns first and the cart follows it round
-        let k = (dt * 6.0).min(1.0);
-        g.lead += ((c.yaw_rate * 0.22).clamp(-0.2, 0.2) - g.lead) * k;
-        g.cart_h = c.h - g.lead * 0.55;
-        let horse_h = c.h + g.lead;
-        let (ax, az) = c.local(0.0, -TRAP_AXLE_BACK);
-        let (hx, hz) = (ax + g.cart_h.sin() * 2.05, az + g.cart_h.cos() * 2.05);
-        let (ay, hy) = (ground_y(ax, az), ground_y(hx, hz));
-        // shafts follow the lie of the land between axle and horse
-        let pitch = ((hy - ay) / 2.05).atan();
-        let broken = c.broken();
-        let cart_q = rot_y(g.cart_h - PI / 2.0) * rot_z(pitch) * rot_x(if broken { 0.17 } else { 0.0 });
-        set(scene, g.root, v3(ax, ay, az), cart_q);
-        let roll = -c.odo / 0.62;
-        for (i, w) in g.wheels.iter().enumerate() {
-            let side = if i == 0 { -1.0 } else { 1.0 };
-            if broken && i == 1 {
-                // the off wheel lies in the road beside it
-                scene.node(*w).set_position(v3(-0.5, 0.2, 1.35)).set_rotation(rot_x(PI / 2.0 - 0.12));
-            } else {
-                scene.node(*w).set_position(v3(0.0, 0.62, side * 0.78)).set_rotation(rot_z(roll - side * (c.h - g.cart_h) * 0.3));
-            }
-        }
-        let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate };
-        let pts = animate_horse(scene, &mut g.horse, &anim, dt);
-        g.horse_points = pts.clone();
-        // the seat, on the right of the box
-        let seat = seat_local(CarKind::Trap);
-        let (fs, fc) = (g.cart_h.sin(), g.cart_h.cos());
-        let sx = ax + fs * 0.08 - fc * seat.0;
-        let sz = az + fc * 0.08 + fs * seat.0;
-        let hip = v3(sx, ay, sz);
-        let mut hands: Option<[V3; 2]> = None;
-        if let Some(d) = g.driver.as_mut() {
-            let mut gait = Gait::on_foot(sx, ay, sz, g.cart_h, 0.0, 0.0);
-            gait.sit = [1.0, 1.0];
-            gait.seat = seat.2;
-            gait.duck = 0.06;
-            gait.t = time;
-            let h = rein_hands(time + c.id as f32);
-            gait.hands = Some(h);
-            gait.grip = [crate::gesture::H_REINS; 2];
-            gait.near = near_cam(cam, hip);
-            pose_human(scene, d, &gait, dt);
-            hands = Some(hand_world(&gait, &h.0));
-        }
-        self.sync_reins(scene, c.id, hands, &pts);
-        (hip, self.traps[&c.id].cart_h)
-    }
-
-    /// Reins: hand to the terret on the pad, terret to the bit, each side.
-    fn sync_reins(&mut self, scene: &mut Scene, id: u32, hands: Option<[V3; 2]>, pts: &HorsePoints) {
-        let Some(g) = self.traps.get(&id) else { return };
-        for r in g.reins {
-            scene.node(r).set_visibility(hands.is_some());
-        }
-        if let Some(h) = hands {
-            for k in 0..2 {
-                // hands are [left, right]; the horse's points are [left, right] too
-                stretch(scene, g.reins[k * 2], h[k], pts.terret[k], 0.014);
-                stretch(scene, g.reins[k * 2 + 1], pts.terret[k], pts.bit[k], 0.014);
-            }
-        }
-    }
-
-    /// Horses on greens and in fields, and the coursing: nodes come and go with the simulation's
-    /// lists, and anything a long way off is not drawn.
-    fn sync_animals(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
-        let (px, pz) = (sim.cam.pos.x, sim.cam.pos.z);
-        let mut seen: HashSet<u32> = HashSet::new();
-        for h in &sim.horses {
-            seen.insert(h.id);
-            let near = (h.x - px).hypot(h.z - pz) < HORSE_VIEW && !h.away;
-            if !near {
-                if let Some(g) = self.horses.get(&h.id) {
-                    scene.node(g.rig.root).set_visibility(false);
-                }
-                continue;
-            }
-            if !self.horses.contains_key(&h.id) {
-                let coat = crate::tex::HORSE_COATS[(h.spot.coat as usize).min(3)];
-                let g = build_horse(scene, &self.mats.tex[coat], &self.horse_surf, h.spot.scale, h.spot.x * 0.37 + h.spot.z * 0.11, None);
-                self.horses.insert(h.id, g);
-            }
-            let g = self.horses.get_mut(&h.id).unwrap();
-            scene.node(g.rig.root).set_visibility(true);
-            let anim = HorseAnim { x: h.x, z: h.z, heading: h.h, speed: h.speed, stride: h.stride, t: self.time, harness: false, turn: 0.0 };
-            animate_horse(scene, g, &anim, dt);
-        }
-        let gone: Vec<u32> = self.horses.keys().filter(|k| !seen.contains(k)).copied().collect();
-        for k in gone {
-            if let Some(g) = self.horses.remove(&k) {
-                scene.remove(g.rig.root);
-            }
-        }
-
-        seen.clear();
-        for c in &sim.courses {
-            seen.insert(c.id);
-            if !self.courses.contains_key(&c.id) {
-                let dog = build_rig(scene, &self.mats.tex[crate::tex::T_HOUND], &self.hound_surf, true);
-                let hare = build_rig(scene, &self.mats.tex[crate::tex::T_HARE], &self.hare_surf, true);
-                let mut men = vec![];
-                for k in 0..3u32 {
-                    // men of the town: not the two women's models
-                    let look = [0u32, 1, 2, 3, 4, 7, 8, 9][((c.id.wrapping_mul(7919) + k * 13) >> 2) as usize % 8] + 10 * (c.id + k);
-                    let (hs, size) = self.ped_surf(look);
-                    men.push(build_human(scene, &hs, size).with_hunch(look_hunch(look)));
-                }
-                let lead = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
-                self.courses.insert(c.id, CourseGfx { dog, hare, men, lead });
-            }
-            let cam = self.cam;
-            let g = self.courses.get_mut(&c.id).unwrap();
-            let held = matches!(c.phase, CoursePhase::Wait | CoursePhase::Law);
-            let mood = match c.phase {
-                CoursePhase::Wait => DogMood::Held,
-                CoursePhase::Law => DogMood::Straining,
-                CoursePhase::Check => DogMood::Casting,
-                _ => DogMood::Loose,
-            };
-            animate_dog(scene, &g.dog, c.dog.x, c.dog.z, c.dog.h, c.dog.speed, c.dog.stride, mood, self.time);
-            scene.node(g.hare.root).set_visibility(c.hare_out);
-            if c.hare_out {
-                animate_hare(scene, &g.hare, c.hare.x, c.hare.z, c.hare.h, c.hare.speed, c.hare.stride, HARE_SCALE);
-            }
-            // the men: one bends to the dog's collar while it is on the slip, the others watch
-            let men = c.men();
-            let mut hand = v3(0.0, 0.0, 0.0);
-            for (k, m) in men.iter().enumerate() {
-                let y = ground_y(m.0, m.1);
-                let mut gait = Gait::on_foot(m.0, y, m.1, m.2, 0.0, 0.0);
-                gait.t = self.time + k as f32 * 3.0;
-                gait.near = near_cam(cam, v3(m.0, y, m.1));
-                if k == 0 && held {
-                    // the dog stands at his left knee
-                    let q = rot_y(-m.2);
-                    let collar = q * (v3(c.dog.x + c.dog.h.sin() * 0.45, y + 0.86, c.dog.z + c.dog.h.cos() * 0.45) - v3(m.0, y, m.1));
-                    let target = v3(collar.x.clamp(0.1, 0.6), collar.y.max(0.8), collar.z.clamp(-0.1, 0.5));
-                    gait.duck = 0.3;
-                    gait.hands = Some(([target, target], [1.0, 0.0]));
-                    hand = v3(m.0, y, m.1) + rot_y(m.2) * target;
-                }
-                pose_human(scene, &mut g.men[k], &gait, dt);
-            }
-            scene.node(g.lead).set_visibility(held);
-            if held {
-                let collar = v3(c.dog.x + c.dog.h.sin() * 0.47, ground_y(c.dog.x, c.dog.z) + 0.82, c.dog.z + c.dog.h.cos() * 0.47);
-                stretch(scene, g.lead, hand, collar, 0.02);
-            }
-        }
-        let gone: Vec<u32> = self.courses.keys().filter(|k| !seen.contains(k)).copied().collect();
-        for k in gone {
-            if let Some(g) = self.courses.remove(&k) {
-                scene.remove(g.dog.root);
-                scene.remove(g.hare.root);
-                scene.remove(g.lead);
-                for m in g.men {
-                    scene.remove(m.root);
-                }
-            }
-        }
     }
 
     fn apply_fx(&mut self, scene: &mut Scene, fx: &Fx) {
