@@ -24,15 +24,18 @@ Load `_n` and `_r` as **linear** (non-sRGB) textures, with mip-maps, repeat or c
 One model has real glass: `prop_phonebox`. Its colour atlas is **RGBA**: the panes (the part
 `glass`, written after `body` so it is drawn last) have an alpha of 0.34 and the smoky tint of the
 glass as colour; everything else is 1. A script asks for it with `Kit.finish(alpha={material
-name: opacity})` (`props.ALPHA`). Both clients read it as they are:
+name: opacity})` (`props.ALPHA`). The game keeps the part `glass` apart: `Gen::model0` puts it in
+the tile's glass (`Parts::glass`), handed to the clients as its own surface with `gfx::Mat::Glass`
+of the model's atlas, and the rest of the model as `Mat::Tex` as ever. Then:
 
-- the WebGL client (Fyrox's standard material) cuts out every texel under a half, so the panes
-  are open: the glazing bars stand in the frame and the inside of the kiosk is seen through them;
-- the WebGPU client (`webgpu/src/mats.rs`) sees texels between about 0.1 and 0.5 and draws the
-  whole model with `paint.wesl` in its glazed mode: the model's own surface where the alpha is 1,
-  and the windscreen's glass elsewhere (tinted by the texel, as clear as its alpha, mirroring
-  the sky and the town at a grazing angle). It is blended, and writes depth so the kiosk's own
-  parts stay in front of each other.
+- the WebGL client (Fyrox's standard material) draws both with the atlas and cuts out every texel
+  under a half, so the panes are open: the glazing bars stand in the frame and the inside of the
+  kiosk is seen through them;
+- the WebGPU client (`webgpu/src/mats.rs`) sees texels between about 0.1 and 0.5 in the atlas
+  (`make_shipped`), draws the body with the atlas as an ordinary opaque material (the alpha is
+  ignored there, so the panes' alpha spread over the edges of the body's parts by the mips does
+  not show), and the glass with `paint.wesl`'s glass (`atlas_glass_of`): the windscreen's,
+  tinted by the texel, as clear as its alpha, mirroring the sky and the town at a grazing angle.
 
 An atlas whose alpha only cuts out (all 0 or 1) is drawn as an alpha mask by both.
 

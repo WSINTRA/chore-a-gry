@@ -761,7 +761,9 @@ pub fn split_glass(geo: &Geo, pivot: V3) -> (Geo, Geo) {
             })
         })
         .collect();
-    // joined into sheets through shared corners; only a sheet of some size up in the cabin is glass
+    // joined into sheets through shared corners; only a sheet of some size up in the cabin, and
+    // more than a hand's breadth tall, is glass (the rubbing strip and sliding-door rail of the
+    // police van are double-skinned strips 7 cm tall, which must stay solid)
     let key = |p: &V3| ((p.x * 1e4).round() as i32, (p.y * 1e4).round() as i32, (p.z * 1e4).round() as i32);
     let mut ids: HashMap<(i32, i32, i32), usize> = HashMap::new();
     let mut parent: Vec<usize> = vec![];
@@ -791,17 +793,20 @@ pub fn split_glass(geo: &Geo, pivot: V3) -> (Geo, Geo) {
         }
         corner[i] = first;
     }
-    let mut sheets: HashMap<usize, (f32, f32)> = HashMap::new();
+    // (area, lowest middle of a triangle above the ground, lowest and highest corner)
+    let mut sheets: HashMap<usize, (f32, f32, f32, f32)> = HashMap::new();
     for (i, t) in tris.iter().enumerate() {
         let (Some(t), true) = (t, paired[i]) else { continue };
-        let e = sheets.entry(find(&mut parent, corner[i])).or_insert((0.0, f32::MAX));
+        let e = sheets.entry(find(&mut parent, corner[i])).or_insert((0.0, f32::MAX, f32::MAX, f32::MIN));
         e.0 += t.area;
         e.1 = e.1.min(t.c.y + pivot.y);
+        e.2 = t.p.iter().fold(e.2, |m, q| m.min(q.y));
+        e.3 = t.p.iter().fold(e.3, |m, q| m.max(q.y));
     }
     let (mut rest, mut glass) = (Geo::default(), Geo::default());
     let mut map: [HashMap<u32, u32>; 2] = [HashMap::new(), HashMap::new()];
     for (i, t) in geo.t.iter().enumerate() {
-        let is_glass = paired[i] && sheets.get(&find(&mut parent, corner[i])).is_some_and(|s| s.0 >= 0.1 && s.1 > 0.7);
+        let is_glass = paired[i] && sheets.get(&find(&mut parent, corner[i])).is_some_and(|s| s.0 >= 0.1 && s.1 > 0.7 && s.3 - s.2 > 0.15);
         let (g, m) = if is_glass { (&mut glass, &mut map[1]) } else { (&mut rest, &mut map[0]) };
         let mut idx = [0u32; 3];
         for k in 0..3 {
@@ -949,6 +954,10 @@ pub struct Parts {
     /// street lamps: lit like `glow`, but a client may bring them up at dusk
     pub lamp: Geo,
     pub tex: Vec<(usize, Geo)>,
+    /// window glass of a Blender-built model placed as scenery (the phone kiosk's panes, its part
+    /// `glass`), by the atlas it is unwrapped on: drawn as `gfx::Mat::Glass`, apart from the
+    /// solid rest of the model in `tex`, so a client that blends draws only the panes blended
+    pub glass: Vec<(usize, Geo)>,
     /// where the light comes from after dark: street lamps, shop fronts, lit windows
     pub lights: Vec<crate::gfx::Light>,
     /// the trees of a map cell (texture `T_TREES`) at three levels of detail, nearest first.
@@ -983,6 +992,13 @@ impl Parts {
         self.tex.push((id, Geo::default()));
         &mut self.tex.last_mut().unwrap().1
     }
+    pub fn glass(&mut self, id: usize) -> &mut Geo {
+        if let Some(i) = self.glass.iter().position(|w| w.0 == id) {
+            return &mut self.glass[i].1;
+        }
+        self.glass.push((id, Geo::default()));
+        &mut self.glass.last_mut().unwrap().1
+    }
     pub fn water(&mut self, k: crate::gfx::WaterKind) -> &mut Geo {
         if let Some(i) = self.water.iter().position(|w| w.0 == k) {
             return &mut self.water[i].1;
@@ -991,7 +1007,7 @@ impl Parts {
         &mut self.water.last_mut().unwrap().1
     }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty())
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty())
     }
 }
 

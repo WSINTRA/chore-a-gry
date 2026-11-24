@@ -188,7 +188,12 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
     }
     if let Some((t, png)) = l.decode.pop() {
         match mats::make_shipped(t, &png, materials, images) {
-            Ok(h) => mats.tex[t] = h,
+            Ok((h, glass)) => {
+                mats.tex[t] = h;
+                if glass {
+                    mats.glazed.insert(t);
+                }
+            }
             Err(e) => {
                 l.failed = true;
                 return fail(&format!("could not decode {}: {e}", meshgen::shipped_png(t).unwrap_or("?")));

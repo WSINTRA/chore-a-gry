@@ -53,6 +53,11 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
             s.push((g.build(), mats.tex[id].clone()));
         }
     }
+    for (id, g) in p.glass {
+        if !g.is_empty() {
+            s.push((g.build(), Mat::Glass(id)));
+        }
+    }
     for (k, g) in p.water {
         if !g.is_empty() {
             s.push((g.build(), Mat::Water(k)));

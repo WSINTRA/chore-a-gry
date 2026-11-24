@@ -412,33 +412,49 @@ fn market(g: &mut Gen, c: &F) {
 
 fn bus_station(g: &mut Gen, c: &F) {
     g.top(c, T_TARMAC, -31.0, -31.0, 31.0, 31.0, 0.115);
-    // the concourse: a long island under a flat canopy, stands down the front of it
+    // the concourse: a long island under a flat canopy, stands down the front of it. The island
+    // follows the ground, which falls a metre along it: its paving 0.2 above the ground, and a
+    // kerb round it from the apron up to that (a level slab at the height of its highest corner
+    // stood waist-high off the apron at the low end, over people walking at ground level)
     g.top(c, T_PAVE, -26.0, 1.0, 26.0, 9.0, 0.2);
+    g.gwall(c, T_CONCRETE, (26.0, 1.0), (-26.0, 1.0), 0.0, 0.2);
+    g.gwall(c, T_CONCRETE, (-26.0, 1.0), (-26.0, 9.0), 0.0, 0.2);
+    g.gwall(c, T_CONCRETE, (-26.0, 9.0), (26.0, 9.0), 0.0, 0.2);
+    g.gwall(c, T_CONCRETE, (26.0, 9.0), (26.0, 1.0), 0.0, 0.2);
+    // the canopy is level, at the height of the highest end; its posts stand on the paving
     let base = g.level(c, -26.0, 1.0, 26.0, 9.0);
-    g.lifted(base, |g| {
-        g.cbox(c, 0x8f8b82, -26.1, 0.9, 26.1, 9.1, 0.0, 0.2);
-        for k in 0..7 {
-            let x = -24.0 + k as f32 * 8.0;
-            for z in [2.0f32, 8.0] {
-                g.cbox(c, 0x2c4a6a, x - 0.11, z - 0.11, x + 0.11, z + 0.11, 0.2, 3.5);
-            }
-            g.coll(c, x - 0.15, 1.9, x + 0.15, 2.1, 3.5, false);
-            g.coll(c, x - 0.15, 7.9, x + 0.15, 8.1, 3.5, false);
+    for k in 0..7 {
+        let x = -24.0 + k as f32 * 8.0;
+        for z in [2.0f32, 8.0] {
+            let gy = g.gy(c, x, z);
+            g.lifted(gy, |g| {
+                g.cbox(c, 0x2c4a6a, x - 0.11, z - 0.11, x + 0.11, z + 0.11, 0.2, base + 3.5 - gy);
+                g.coll(c, x - 0.15, z - 0.1, x + 0.15, z + 0.1, base + 3.5 - gy, false);
+            });
         }
+    }
+    // glazed screens and seats along the back, stand numbers along the front, each bay on the
+    // paving where it stands
+    for k in 0..6 {
+        let x = -20.0 + k as f32 * 8.0;
+        let gy = g.gy(c, x, 7.5);
+        g.lifted(gy, |g| {
+            g.glass(c, 0x2c3a44, x - 3.2, 7.96, x + 3.2, 8.04, 0.5, 2.6);
+            g.cbox(c, 0x6b5236, x - 2.4, 7.2, x + 2.4, 7.6, 0.62, 0.7);
+            g.cbox(c, 0x3a3d40, x - 2.3, 7.3, x - 2.2, 7.5, 0.15, 0.62);
+            g.cbox(c, 0x3a3d40, x + 2.2, 7.3, x + 2.3, 7.5, 0.15, 0.62);
+        });
+        let gy = g.gy(c, x, 2.0);
+        g.lifted(gy, |g| {
+            g.cbox(c, 0xf2d23c, x - 0.35, 1.95, x + 0.35, 2.05, 2.6, 3.2);
+            g.cbox(c, 0x3a3d40, x - 0.03, 1.97, x + 0.03, 2.03, 0.15, 2.6);
+        });
+    }
+    g.lifted(base, |g| {
         g.cbox(c, 0xa9a69c, -27.0, -0.5, 27.0, 10.0, 3.5, 3.72);
         g.cbox(c, 0x2c4a6a, -27.05, -0.55, 27.05, -0.45, 3.2, 3.76);
         g.cbox(c, 0x2c4a6a, -27.05, 9.95, 27.05, 10.05, 3.2, 3.76);
         g.sign(c, "SKELBY BUS STATION", 0.0, 3.28, -0.58, 0.058, 0xf2efe2);
-        // glazed screens and seats along the back, stand numbers along the front
-        for k in 0..6 {
-            let x = -20.0 + k as f32 * 8.0;
-            g.glass(c, 0x2c3a44, x - 3.2, 7.96, x + 3.2, 8.04, 0.5, 2.6);
-            g.cbox(c, 0x6b5236, x - 2.4, 7.2, x + 2.4, 7.6, 0.62, 0.7);
-            g.cbox(c, 0x3a3d40, x - 2.3, 7.3, x - 2.2, 7.5, 0.2, 0.62);
-            g.cbox(c, 0x3a3d40, x + 2.2, 7.3, x + 2.3, 7.5, 0.2, 0.62);
-            g.cbox(c, 0xf2d23c, x - 0.35, 1.95, x + 0.35, 2.05, 2.6, 3.2);
-            g.cbox(c, 0x3a3d40, x - 0.03, 1.97, x + 0.03, 2.03, 0.2, 2.6);
-        }
         g.coll(c, -23.0, 7.9, 23.0, 8.1, 2.6, false);
     });
     // stands marked on the apron
