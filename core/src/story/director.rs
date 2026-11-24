@@ -955,6 +955,37 @@ impl Director {
         self.run.as_ref()?.vehicles.iter().find(|v| v.0 == id).map(|v| v.1)
     }
 
+    /// The scene's vehicle, fit to be ridden: one that has gone (cleared away, taken) or is a
+    /// write-off is put back on its mark, so the stage that needs it is set up again once
+    /// rather than failing "the motor is gone" every time it is retried.
+    fn ready_vehicle(&mut self, sim: &mut Sim, id: &str) -> Option<u32> {
+        let old = self.vehicle(id)?;
+        if sim.cars.iter().any(|c| c.id == old && !c.wreck && c.burn < 0.0 && !c.broken()) {
+            return Some(old);
+        }
+        let run = self.run.as_ref()?;
+        let v = story().scenes[run.sc].vehicles.iter().find(|v| v.id == id)?;
+        let &(x, z, h) = run.marks.get(&v.mark)?;
+        use CarKind::*;
+        let kind = [("hatch", Hatch), ("mini", Mini), ("sedan", Sedan), ("sports", Sports), ("jeep", Jeep), ("van", Van), ("police", Police), ("swat", Swat)].into_iter().find(|k| k.0 == v.kind).map_or(Trap, |k| k.1);
+        let yaw = face_heading(run, sim, &v.face, (x, z), h);
+        sim.world.ensure(x, z, 10_000);
+        sim.absorb_fresh_cells();
+        // (what is left of the old one is the town's to clear away; the kerb is cleared for it)
+        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == old) {
+            c.job = false;
+        }
+        sim.cars.retain(|c| !(c.driver == Driver::None && c.own == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
+        let colour = if kind == Trap { v.colour } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
+        let new = sim.spawn_car(kind, x, z, yaw, colour);
+        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == new) {
+            c.pristine = false;
+            c.job = true;
+        }
+        self.run.as_mut()?.vehicles.iter_mut().find(|v| v.0 == id)?.1 = new;
+        Some(new)
+    }
+
     fn story_job(&self, sim: &mut Sim, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         let text = match (&st.verb, st.text.is_empty()) {
@@ -982,7 +1013,7 @@ impl Director {
                 }
                 None => Phase::Wait(0.0),
             },
-            Verb::Ride { vehicle, mark, r } => match (self.mark(mark), self.vehicle(vehicle)) {
+            Verb::Ride { vehicle, mark, r } => match (self.mark(mark), self.ready_vehicle(sim, vehicle)) {
                 (Some((x, z, _)), car) => {
                     self.story_job(sim, st, (x, z), *r, Mode::Drive, car, 0.6);
                     job("story")

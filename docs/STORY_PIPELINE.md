@@ -140,7 +140,8 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 | `goto <stage>` / `end` | jumps / ends the scene | |
 
 A failed or abandoned job target is set up again after two seconds: every stage is its own retry
-point.
+point. A `ride` whose vehicle has gone or is a write-off gets the scene's vehicle back on its mark
+when it is set up again, so it fails once, not on every retry.
 
 Dialogue:
 

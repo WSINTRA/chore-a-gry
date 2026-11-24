@@ -1,0 +1,74 @@
+# Scene 03-graft: the scene's trap taken on a scrap round and lost; the job fails once, and the stage that needs the trap is set up again with it, not failed every two seconds
+story reset
+story start 03-graft
+until story_scene == 03-graft 10
+wait 1.0
+# every failed job costs two points of name: rep counts the failures
+rep 40
+# a scrap round off the back of the scene's trap (rag and bone: no van lent)
+story mount cart
+until in_car == true 4
+job start scrap 2
+until job == scrap 4
+expect job_lent == false
+# the trap sheds a wheel: the round is lost, once
+carhp 0
+until job_last == failed:scrap 4
+expect rep == 38
+shot scrap-lost
+tap f
+until in_car == false 4
+# off to Hartwell's Yard: the broken trap is left on the Green, far behind, and cleared away
+place hartwell
+wait 2.0
+expect job_stage == -1
+expect rep == 38
+# the day's graft and the narration over, on to the stage that needs the trap
+story skip
+wait 0.5
+story skip
+until story_stage_id == shops 10
+wait 0.5
+state shops-entered
+shot shops-entered
+# the stage's job runs and stays running: no "JOB LOST, the motor is gone" over and over
+wait 3.0
+state shops-3s
+expect job == story
+expect job_last != failed:story
+expect rep == 38
+wait 3.0
+state shops-6s
+expect job == story
+expect job_last != failed:story
+expect rep == 38
+wait 3.0
+state shops-9s
+expect job == story
+expect rep == 38
+shot shops-9s
+# into another motor and away to Coble Landing on the harbour: nothing comes back, the banner is long gone
+spawn hatch
+mount
+until in_car == true 4
+hold w 2
+cartp lane 57 -800 3.14
+hold w 3
+cartp 100 -884 1.57
+wait 8.0
+state coble
+expect place ~ Coble
+expect job == story
+expect job_last != failed:story
+expect rep == 38
+shot coble-no-banner
+tap f
+until in_car == false 4
+# and it can be done: on the trap, down to the shops
+story mount cart
+until in_car == true 4
+story goto
+until story_n >= 3 60
+shot shops-there
+expect rep == 38
+expect story_errors == 0
