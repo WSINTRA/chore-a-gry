@@ -1043,6 +1043,44 @@ mod tests {
         }
         assert!(closest > 4.2, "the car ran into the trap: {} m", closest);
         assert_eq!(car_hp, CarKind::Sedan.spec().hp);
+        // a horse and trap stood in the road with nobody on it (a job's, he has got down) and him
+        // stood beside it: the car stops behind, and waits, and does not push on into the trap or
+        // him when it tires of waiting (it gives up on a jammed junction after 6 s)
+        {
+            let c = s.cars.iter_mut().find(|c| c.id == trap).unwrap();
+            c.driver = Driver::None;
+            c.ai = None;
+            c.hb = true;
+            c.vx = 0.0;
+            c.vz = 0.0;
+            c.h = 0.0;
+            c.x = tx;
+            c.z = tz;
+        }
+        let (bx, bz) = s.cars.iter().find(|c| c.id == trap).map(|c| c.local(c.kind.spec().w / 2.0 + 0.7, 0.4)).unwrap();
+        s.player.x = bx;
+        s.player.z = bz;
+        s.player.y = ground_y(bx, bz);
+        let car2 = s.spawn_car(CarKind::Sedan, tx, tz - 26.0, 0.0, 0);
+        {
+            let c = s.cars.iter_mut().find(|c| c.id == car2).unwrap();
+            c.driver = Driver::Ai;
+            c.hb = false;
+            c.ai = Some(mk());
+        }
+        s.cars.retain(|c| c.id == trap || c.id == car2);
+        let hp0 = s.player.hp;
+        let mut closest = f32::MAX;
+        for _ in 0..(60 * 16) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            let (t, c) = (s.cars.iter().find(|c| c.id == trap).unwrap(), s.cars.iter().find(|c| c.id == car2).unwrap());
+            closest = closest.min((t.x - c.x).hypot(t.z - c.z));
+        }
+        let (t, c) = (s.cars.iter().find(|c| c.id == trap).unwrap(), s.cars.iter().find(|c| c.id == car2).unwrap());
+        assert!(closest > 4.4, "the car drove into the standing trap: {} m", closest);
+        assert_eq!((c.hp, t.hp), (CarKind::Sedan.spec().hp, CarKind::Trap.spec().hp), "something was hit");
+        assert_eq!(s.player.hp, hp0, "the car hit him");
+        assert!(c.speed() < 0.5, "it is not waiting: {} m/s", c.speed());
     }
 
     #[test]

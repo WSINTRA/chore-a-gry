@@ -592,17 +592,33 @@ impl Sim {
                 }
             }
             let mut blocked = !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
-            if !panic && ai.ignore <= 0.0 {
+            // (after waiting a while it pushes on past whatever holds it up, as drivers do at a
+            // jammed junction; but never into somebody stood in the road, or into a motor or a
+            // horse and trap stood still that nobody is driving: it waits behind those)
+            if !panic {
+                let pushy = ai.ignore > 0.0;
                 let (fx, fz) = (ch.sin(), ch.cos());
                 let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 };
-                let mut check = |ox: f32, oz: f32| {
+                let check = |ox: f32, oz: f32| {
                     let (rx, rz) = (ox - cx, oz - cz);
                     let ahead = rx * fx + rz * fz;
                     let lat = -rx * fz + rz * fx;
                     ahead > 0.5 && ahead < reach && lat.abs() < 1.8
                 };
+                // a vehicle is as long as it is: its nose (a trap's horse), middle and tail
+                let in_way = |o: &Car| {
+                    let half = o.kind.spec().len * 0.5 - 0.3;
+                    [0.0, half, -half].iter().any(|f| {
+                        let (x, z) = o.local(0.0, *f);
+                        check(x, z)
+                    })
+                };
                 for (k, o) in self.cars.iter().enumerate() {
-                    if k != i && check(o.x, o.z) {
+                    let standing = o.driver != Driver::Ai && o.speed() < 1.0 && !o.asleep;
+                    if pushy && !standing {
+                        continue;
+                    }
+                    if k != i && in_way(o) {
                         // something slower going the same way (a trap, as often as not): sit
                         // behind it at its pace instead of braking and surging
                         let gap = (o.x - cx) * fx + (o.z - cz) * fz - o.kind.spec().len * 0.5 - sp.len * 0.5;
@@ -618,7 +634,9 @@ impl Sim {
                 if !blocked {
                     blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz));
                 }
-                blocked |= self.gives_way(i, &ai);
+                if !pushy {
+                    blocked |= self.gives_way(i, &ai);
+                }
             }
             // steer off the cars left at the kerb rather than brush them (`sim/parking.rs`)
             if !trap {
