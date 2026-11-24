@@ -331,12 +331,28 @@ from `report.html` and from the frames.
   chasing (2:10-4:48, `frames/t00047.jpg`). The stage only finished when the run drove to its mark
   with no pursuers. Same family as P1. Likely `core/src/story/director.rs` (a stage's job failing).
   Fixed when: a failed chase restarts with its motors.
-- [ ] **P44 Going down: no fade, back on the street beside the wreck, and cash jumps.** FLOGGED
+- [x] **P44 Going down: no fade, back on the street beside the wreck, and cash jumps.** FLOGGED
   ("Patched up at the General") puts him 82-92 m away on the street with no fade (`continuous`
   26:25 and 71:18, `frames/t01585.jpg`, `t04279.jpg`; `11-the-road-back-try1` 0:50 inside Mallone's
   ground, beaten again); cash goes from £129 to £2,908 (`10` 1:59-2:07) and from £141 to £1,533
   (`11` 0:51) while the hospital charges £14-£122. Likely `core/src/sim.rs` (respawn, cash from
   wrecks). Fixed when: he wakes at the General behind a fade and his cash only goes down.
+  **Done.** Causes: `respawn` (`sim/hazards.rs`) moved him 90 m to a street with no fade, and
+  charged a tenth of the cash he had on waking, not the sum `end_run` had shown; and bounties were
+  paid for wrecks that were not his and while he was down: a car that rammed him was marked his
+  (`collide_cars`, `sim/cars.rs`: `p_hit` for any car touching his), so a roadblock burning paid
+  £500 a police car (`explode_car`), £200 an officer caught in it (`hurt_human`) and £2,000 for a
+  chopper brought down by any blast (`update_heli`): the £129 to £2,908 in 10 (about £1,220 at the
+  FLOGGED, more burning after). Fix: the bill or fine is taken in `end_run`, the sum it says;
+  nothing is paid while he is down; a collision is his only when he drove into the other car;
+  the screen fades out over the last 1.5 s before he is moved and back in after (`Sim::down_fade`,
+  told to the page as the story's fade, in a scene or not; `executor-wasm/main.js` shows it); in a
+  story scene he wakes where the stage he was on began (`StoryHold::retry`, recorded when a stage
+  begins), and the scene's own police car and constable are left. Outside a scene he still wakes
+  on a street near by: the town has no General to put him at yet. Proof: tests
+  `going_down_fades_costs_what_it_says_and_puts_him_back_at_the_retry`, `a_car_that_rams_him_is_not_his_wreck`;
+  `fix-police-b/11-the-road-back` 7:46 FLOGGED (£39) with the screen going down to black
+  (`frames/t00466.jpg`, `t00469.jpg`); the wrecked-van run under P1.
 - [ ] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
   `11-the-road-back-try1` 20:12 (`frames/t01213.jpg`): for m4 and m8 the camera sits behind the
   constable at the Garth Road roadblock with the LADJO subtitle and no Ladjo. Likely

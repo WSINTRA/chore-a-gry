@@ -275,7 +275,7 @@ fn a_cut_scene_shields_him_and_a_finished_scene_lets_the_police_back() {
     assert_eq!(sim.heat.level, 0);
     d.stop(&mut sim);
     d.update(&mut sim, DT);
-    assert!(!sim.story.shield && !sim.story.stand_down);
+    assert!(!sim.story.shield && !sim.story.stand_down && sim.story.retry.is_none());
     sim.crime(0.0, 1);
     assert_eq!(sim.heat.level, 1, "outside a scene a crime calls them");
 }

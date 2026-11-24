@@ -111,11 +111,11 @@ impl Director {
 
     /// What the scene asks of the town's answer to him (`StoryHold`): while a scene runs the
     /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`);
-    /// and a cut scene or a conversation shields him (no hurt, no arrest, no hospital). Outside
-    /// a scene, nothing: the town as ever.
+    /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
+    /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
     fn hold(&self, sim: &mut Sim) {
         sim.story = match self.run.as_ref() {
-            Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape), shield: self.control },
+            Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape), shield: self.control, retry: run.retry },
             None => StoryHold::default(),
         };
     }
@@ -138,6 +138,8 @@ impl Director {
                     run.stage += 1;
                     return true;
                 }
+                // (where he goes back to if he goes down on this stage)
+                self.run.as_mut().unwrap().retry = Some((sim.player.x, sim.player.z, sim.player.heading));
                 for e in st.start.clone() {
                     self.apply(sim, &e);
                 }

@@ -150,6 +150,9 @@ struct Run {
     waiting: Vec<Waiting>,
     /// `put`s of people who were in view: (cast, mark), done once out of sight.
     puts: Vec<(String, f32, f32)>,
+    /// Where he stood when the stage he is on began: he is put back there if he goes down
+    /// (`Sim::respawn`), as its job is set up again.
+    retry: Option<(f32, f32, f32)>,
 }
 
 /// A word floated over something in the world.
@@ -315,7 +318,7 @@ impl Director {
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![] };
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None };
         // following on from the last scene he is where it left him and the picture does not
         // change: what he could see going out waits until he cannot (`sight.rs`)
         let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
@@ -965,6 +968,8 @@ impl Director {
                 _ => {}
             }
         }
+        // going down (in a scene or not) is behind a fade too (`Sim::down_fade`)
+        let fade = fade.max(sim.down_fade());
         let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some(), lb, fade, esc(&obj), self.book);
         if let Some((a, b)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));

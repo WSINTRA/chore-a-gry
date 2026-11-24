@@ -83,8 +83,10 @@ pub struct Sim {
     scream_cd: f32,
     pub(crate) heli: Heli,
     pub(crate) heat: Heat,
-    /// STORY HOOK: the police stood down, him shielded (police.rs).
+    /// STORY HOOK: the police stood down, him shielded, and where he goes back to (police.rs).
     pub(crate) story: StoryHold,
+    /// Seconds of the fade back in after going down (`down_fade`).
+    wake_t: f32,
     pub(crate) cam: Cam,
     pub(crate) fx: Vec<Fx>,
     pub(crate) prompt: &'static str,
@@ -176,6 +178,7 @@ impl Sim {
             heli: Heli::default(),
             heat: Heat::default(),
             story: StoryHold::default(),
+            wake_t: 0.0,
             cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians() },
             fx: vec![],
             prompt: "",
@@ -422,6 +425,7 @@ impl Sim {
         if self.story.stand_down && self.heat.level > 0 {
             self.clear_heat(None);
         }
+        self.wake_t = (self.wake_t - dt).max(0.0);
 
         self.world.ensure(self.player.x, self.player.z, 2);
         self.absorb_fresh_cells();
@@ -1170,6 +1174,40 @@ mod tests {
         assert_eq!(s.heat.level, 2, "outside a scene the police are as ever");
     }
 
+    /// Going down: the fine or the bill is what the message says, taken once; nothing is paid
+    /// for what burns while he is down; the screen fades out before he is moved and back in
+    /// after; in a story scene he is put back where the stage began.
+    #[test]
+    fn going_down_fades_costs_what_it_says_and_puts_him_back_at_the_retry() {
+        let inp = Input::default();
+        let mut s = Sim::new(12);
+        s.player.cash = 1000;
+        s.story.retry = Some((s.player.x + 6.0, s.player.z + 4.0, 1.0));
+        let want = s.story.retry.unwrap();
+        s.end_run(false);
+        assert_eq!(s.player.cash, 900, "the bill is taken when it is shown");
+        // a police car he had rammed burns out while he is down: no bounty
+        let id = s.spawn_car(CarKind::Police, s.player.x + 30.0, s.player.z, 0.0, 0);
+        let ci = s.cars.iter().position(|c| c.id == id).unwrap();
+        s.cars[ci].p_hit = true;
+        s.explode_car(ci);
+        assert_eq!(s.player.cash, 900, "paid for a wreck while down");
+        let mut fade_max: f32 = 0.0;
+        let mut moved_at_black = false;
+        let (x0, z0) = (s.player.x, s.player.z);
+        for _ in 0..(8 * 30) {
+            s.step(&inp, 1.0 / 30.0);
+            if !moved_at_black && (s.player.x - x0).hypot(s.player.z - z0) > 1.0 {
+                moved_at_black = true;
+                assert!(s.down_fade() > 0.95, "moved with the screen at {}", s.down_fade());
+            }
+            fade_max = fade_max.max(s.down_fade());
+        }
+        assert!(fade_max > 0.99 && s.down_fade() == 0.0, "fade {fade_max}, now {}", s.down_fade());
+        assert!(!s.player.dead);
+        assert_eq!(s.player.cash, 900, "nothing more taken on waking");
+        assert!((s.player.x - want.0).abs() < 0.5 && (s.player.z - want.1).abs() < 0.5, "not put back at the stage's start");
+    }
 
     /// Shielded (a cut scene, a conversation), nothing hurts him and he is neither arrested
     /// nor put in hospital.
@@ -1185,4 +1223,25 @@ mod tests {
         assert!(s.player.dead);
     }
 
+    /// A police car that drives into his standing car is not his wreck: he is paid nothing
+    /// when it burns. One he drives into is.
+    #[test]
+    fn a_car_that_rams_him_is_not_his_wreck() {
+        let mut s = Sim::new(12);
+        let (x, z) = (s.player.x, s.player.z);
+        let mine = s.spawn_car(CarKind::Hatch, x, z, 0.0, 0);
+        let mi = s.cars.iter().position(|c| c.id == mine).unwrap();
+        s.cars[mi].driver = Driver::Player;
+        s.player.car = Some(mine);
+        let cop = s.spawn_car(CarKind::Police, x, z - 3.7, 0.0, 0);
+        let ci = s.cars.iter().position(|c| c.id == cop).unwrap();
+        s.cars[ci].vz = 14.0;
+        s.collide_cars();
+        assert!(!s.cars[ci].p_hit, "rammed, and the rammer counts as his");
+        (s.cars[ci].vz, s.cars[ci].z, s.cars[ci].x) = (0.0, z - 3.7, x);
+        (s.cars[mi].vz, s.cars[mi].z, s.cars[mi].x, s.cars[mi].h) = (-14.0, z, x, 0.0);
+        s.cars[ci].h = 0.0;
+        s.collide_cars();
+        assert!(s.cars[ci].p_hit, "he drove into it and it is not his");
+    }
 }

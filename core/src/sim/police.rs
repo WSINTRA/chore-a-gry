@@ -26,6 +26,8 @@ pub struct StoryHold {
     pub(crate) stand_down: bool,
     /// He cannot be hurt, knocked down, arrested or put in hospital (a cut scene, a conversation).
     pub(crate) shield: bool,
+    /// Where he is put back when he goes down: where the stage he was on began.
+    pub(crate) retry: Option<(f32, f32, f32)>,
 }
 
 #[derive(Default)]
@@ -209,9 +211,11 @@ impl Sim {
                 hl.respawn = 30.0;
                 let pos = v3(hl.x, ground_y(hl.x, hl.z) + 1.0, hl.z);
                 self.explode(pos, 13.0, 200.0, true);
-                self.crime(60.0, 5);
-                self.player.cash += 2000;
-                self.fx.push(Fx::Toast("POLICE CHOPPER DOWN  +\u{a3}2000".into()));
+                if !self.player.dead {
+                    self.crime(60.0, 5);
+                    self.player.cash += 2000;
+                    self.fx.push(Fx::Toast("POLICE CHOPPER DOWN  +\u{a3}2000".into()));
+                }
             }
             return;
         }
