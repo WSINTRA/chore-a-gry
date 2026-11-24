@@ -203,7 +203,7 @@ impl Sim {
         let id = s.spawn_car(CarKind::Sports, kerb, 16.0, 0.0, 0xb01c1c);
         if let Some(c) = s.car_mut(id) {
             c.pristine = false;
-            c.own = 1;
+            s.jobs.set_own(id, 1);
         }
         for _ in 0..16 {
             s.spawn_traffic(true);
@@ -365,7 +365,7 @@ impl Sim {
             let pcar = self.player.car;
             let lvl = self.heat.level;
             for c in self.cars.iter_mut() {
-                if Some(c.id) == pcar || ((c.own > 0 || c.job) && !c.wreck) {
+                if Some(c.id) == pcar || ((self.jobs.own_of(c.id) > 0 || c.job) && !c.wreck) {
                     continue;
                 }
                 let d = (c.x - px).hypot(c.z - pz);

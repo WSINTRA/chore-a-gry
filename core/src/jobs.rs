@@ -151,6 +151,9 @@ pub struct Jobs {
     hint_t: f32,
     /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
     pub cob_away: bool,
+    /// The player's own vehicles, by car id: the slot each fills (1 hot hatch, 2 van, 3 4x4).
+    /// They are never tidied away. Asked by car (`own_of`), never walked.
+    own: std::collections::BTreeMap<u32, u8>,
 }
 
 impl Default for Jobs {
@@ -183,7 +186,20 @@ impl Default for Jobs {
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
             cob_away: false,
+            own: Default::default(),
         }
+    }
+}
+
+impl Jobs {
+    /// Which of the player's own vehicles car `id` is (`OWN_*` slot 1, 2 or 3), or 0.
+    pub(crate) fn own_of(&self, id: u32) -> u8 {
+        self.own.get(&id).copied().unwrap_or(0)
+    }
+
+    /// Car `id` is the player's own vehicle in `slot`.
+    pub(crate) fn set_own(&mut self, id: u32, slot: u8) {
+        self.own.insert(id, slot);
     }
 }
 
@@ -250,14 +266,14 @@ impl Sim {
     fn park_owned(&mut self, slot: u8) {
         let (x, z) = CAMP_SLOTS[slot as usize - 1];
         let pid = self.player.car;
-        if let Some(c) = self.cars.iter_mut().find(|c| c.own == slot && !c.wreck && c.burn < 0.0) {
+        if let Some(c) = self.cars.iter_mut().find(|c| self.jobs.own_of(c.id) == slot && !c.wreck && c.burn < 0.0) {
             if Some(c.id) == pid {
                 return;
             }
             c.dead = true;
         }
         for c in self.cars.iter_mut() {
-            if c.own == slot || (c.driver == Driver::None && Some(c.id) != pid && (c.x - x).abs() < 4.0 && (c.z - z).abs() < 6.5) {
+            if self.jobs.own_of(c.id) == slot || (c.driver == Driver::None && Some(c.id) != pid && (c.x - x).abs() < 4.0 && (c.z - z).abs() < 6.5) {
                 c.dead = true;
             }
         }
@@ -266,14 +282,14 @@ impl Sim {
         let id = self.spawn_car(Self::own_kind(slot), x, z, 0.0, color);
         let tune = self.jobs.upgrades & UP_TUNE != 0;
         let c = self.cars.iter_mut().find(|c| c.id == id).unwrap();
-        c.own = slot;
+        self.jobs.set_own(c.id, slot);
         c.pristine = false;
         c.boost = if tune { 0.12 } else { 0.0 };
     }
 
     fn apply_tune(&mut self) {
         let tune = self.jobs.upgrades & UP_TUNE != 0;
-        for c in self.cars.iter_mut().filter(|c| c.own > 0) {
+        for c in self.cars.iter_mut().filter(|c| self.jobs.own_of(c.id) > 0) {
             c.boost = if tune { 0.12 } else { 0.0 };
         }
     }
@@ -308,7 +324,7 @@ impl Sim {
             }
         }
         for slot in [2u8, 3] {
-            if self.jobs.owned & (1 << (slot - 1)) != 0 && !self.cars.iter().any(|c| c.own == slot) {
+            if self.jobs.owned & (1 << (slot - 1)) != 0 && !self.cars.iter().any(|c| self.jobs.own_of(c.id) == slot) {
                 self.park_owned(slot);
             }
         }
@@ -328,7 +344,7 @@ impl Sim {
         j.offers_key.0 = i32::MAX;
         j.dirty = true;
         for c in self.cars.iter_mut() {
-            if c.own > 1 {
+            if self.jobs.own_of(c.id) > 1 {
                 c.dead = true;
             }
         }
@@ -356,11 +372,11 @@ impl Sim {
     fn yard_items(&self) -> Vec<Yard> {
         let mut v = vec![];
         let near = |c: &&crate::sim::Car| (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0;
-        if let Some(c) = self.cars.iter().filter(|c| !c.wreck && (c.own > 0 || Some(c.id) == self.player.car)).filter(near).filter(|c| c.hp < c.kind.spec().hp - 1.0).min_by(|a, b| a.hp.total_cmp(&b.hp)) {
+        if let Some(c) = self.cars.iter().filter(|c| !c.wreck && (self.jobs.own_of(c.id) > 0 || Some(c.id) == self.player.car)).filter(near).filter(|c| c.hp < c.kind.spec().hp - 1.0).min_by(|a, b| a.hp.total_cmp(&b.hp)) {
             v.push(Yard::Repair(c.id, (((c.kind.spec().hp - c.hp) * 0.8) as i64).max(5)));
         }
         let owned = self.jobs.owned;
-        let away = (1..=3u8).any(|s| owned & (1 << (s - 1)) != 0 && !self.cars.iter().any(|c| c.own == s && !c.wreck && near(&c)));
+        let away = (1..=3u8).any(|s| owned & (1 << (s - 1)) != 0 && !self.cars.iter().any(|c| self.jobs.own_of(c.id) == s && !c.wreck && near(&c)));
         if away {
             v.push(Yard::Recall);
         }
@@ -1307,7 +1323,7 @@ mod tests {
         s.step(&Input { weapon: Some(n), ..Default::default() }, 1.0 / 60.0);
         assert_eq!(s.player.cash, 50);
         assert!(s.jobs.owned & OWN_VAN != 0);
-        assert!(s.cars.iter().any(|c| c.own == 2 && c.kind == CarKind::Van));
+        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 2 && c.kind == CarKind::Van));
         // back, and take the first job
         s.step(&Input { weapon: Some(3), ..Default::default() }, 1.0 / 60.0);
         s.step(&Input { weapon: Some(0), ..Default::default() }, 1.0 / 60.0);
@@ -1331,7 +1347,7 @@ mod tests {
         let mut t = Sim::new(32);
         t.load_progress(&saved);
         assert_eq!((t.player.cash, t.jobs.rep, t.jobs.done, t.jobs.owned, t.jobs.upgrades), (1234, 50, 9, OWN_HATCH | OWN_VAN, UP_TUNE));
-        assert!(t.cars.iter().any(|c| c.own == 2 && c.boost > 0.0));
+        assert!(t.cars.iter().any(|c| t.jobs.own_of(c.id) == 2 && c.boost > 0.0));
         assert_eq!(t.tier(), 2);
         t.load_progress("rubbish");
         assert_eq!(t.player.cash, 1234);
@@ -1349,8 +1365,8 @@ mod tests {
         s.cars[i].x = -900.0;
         s.cars[i].z = 600.0;
         run(&mut s, 3.0);
-        assert!(s.cars.iter().any(|c| c.own == 2), "own van was removed");
-        assert!(s.cars.iter().any(|c| c.own == 1), "own hatch was removed");
+        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 2), "own van was removed");
+        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 1), "own hatch was removed");
         assert!(s.jobs.active.is_some(), "job van was removed");
     }
 }

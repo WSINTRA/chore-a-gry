@@ -173,8 +173,6 @@ pub struct Car {
     pub roll: f32,
     pub rad: f32,
     pub off: f32,
-    /// One of the player's own vehicles (1 hot hatch, 2 van, 3 4x4): never tidied away.
-    pub own: u8,
     /// In use by the current job: never tidied away.
     pub job: bool,
     /// Extra top speed and pull as a fraction (engine tune).

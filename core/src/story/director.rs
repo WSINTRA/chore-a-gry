@@ -319,7 +319,7 @@ impl Director {
             sim.world.ensure(x, z, 10_000);
             sim.absorb_fresh_cells();
             // clear the kerb for it
-            sim.cars.retain(|c| !(c.driver == Driver::None && c.own == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
+            sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
             let yaw = face_heading(&run, sim, &v.face, (x, z), h);
             let colour = if kind == Trap { v.colour } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
             let id = sim.spawn_car(kind, x, z, yaw, colour);

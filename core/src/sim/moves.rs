@@ -988,7 +988,7 @@ mod tests {
 
     fn run(s: &mut Sim, inp: Input, secs: f32) {
         for _ in 0..(secs * 120.0) as usize {
-            s.cars.retain(|c| c.driver == Driver::None || c.own > 0);
+            s.cars.retain(|c| c.driver == Driver::None || s.jobs.own_of(c.id) > 0);
             s.humans.clear();
             s.step(&inp, 1.0 / 120.0);
         }

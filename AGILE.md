@@ -506,6 +506,13 @@ on frame rate.
   - 10.3 done: 7 files over 1000 code lines, holding 26% of the code.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
   `own`) into side tables owned by each feature, keyed by entity id. One feature per commit.
+  How: each table is a private `BTreeMap` keyed by the entity's id in the feature's own state,
+  read and written through a few methods. Nothing walks a table: the game still walks `humans`
+  and `cars` in their order and asks the table for each, so that the order of play, and with
+  it every golden, stays as it was. Ids are never reused (`Sim::id`), so an entry left behind
+  by an entity that has gone can never be taken for another.
+  - [x] **10.4a** `own` (which of the player's vehicles a car is) to `Jobs::own`
+    (`own_of`, `set_own`).
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
@@ -692,3 +699,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2h the steps to render/cars.rs and render/people.rs; 10.2 done (render.rs 1084 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.3a jobs/catalog.rs, jobs/run.rs (jobs.rs 1380 lines; 8 files over 1000 code lines, 31%); 10.2 full set | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.3b story/director/{stage,cut,camera}.rs; 10.3 done (7 files over 1000 code lines, 26%) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4a Car::own to Jobs::own | 5.6 | 21/35 | 772 | 67% | 0 |
