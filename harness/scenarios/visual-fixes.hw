@@ -1,0 +1,99 @@
+# Two visual faults the author found on WebGPU: the phone kiosks see-through all over (only the panes should be glass), and the island of Skelby Bus Station standing waist-high off a slope. The kiosk by The Wagon and Horses and the Phone Box at Kiln Garth in the afternoon, near and far, against brick; the bus station's concourse from the apron, the ends and the pavement, the player walking up on to it
+hud off
+time 15
+# --- the kiosks ---
+place Wagon and Horses
+wait 3
+expect place ~ Wagon
+orbit 160 9 1.8 1.4
+wait 1
+shot pub-kiosk-afternoon
+orbit 220 14 2.5 1.4
+wait 1
+shot pub-kiosk-wide
+orbit off
+# the kiosk on the corner by the pub (about -618, -473), the pub's brick behind it
+tp -626 -466 2.4
+wait 2
+photo -626 1.6 -466 -618.3 1.2 -473.5
+wait 1.5
+shot pub-kiosk-against-the-pub
+photo -634 2.0 -455 -618.3 1.2 -473.5
+wait 1.5
+shot pub-kiosk-from-25m
+photo -622 1.5 -469.5 -618.3 1.3 -473.5
+wait 1.5
+shot pub-kiosk-close
+photo off
+place phone box
+wait 3
+expect place ~ Phone Box
+orbit 160 4.5 1.7 1.5
+wait 1
+shot kiosk-close
+placecam 0 9 1.7 1.4 phone box
+wait 2
+shot kiosk-front
+placecam 50 5 1.6 1.4 phone box
+wait 2
+shot kiosk-against-the-wall
+placecam 100 3 1.6 1.3 phone box
+wait 2
+shot kiosk-side-close
+photo off
+# --- the bus station ---
+place bus station
+wait 3
+expect place ~ Bus Station
+orbit 160 10 1.8 1.0
+wait 1
+shot station-afternoon
+orbit 200 22 3 1.0
+wait 1
+shot station-wide
+placecam 0 30 2 0.5 bus station
+wait 2
+shot station-from-the-apron
+placecam 60 34 1.5 0.5 bus station
+wait 2
+shot station-east-end
+placecam -60 34 1.5 0.5 bus station
+wait 2
+shot station-west-end
+photo off
+# the low (east) end of the island, where the ground falls away under it
+tp -652 -522 0
+wait 2
+photo -652 1.6 -522 -664 0.4 -503
+wait 1.5
+shot island-east-end-close
+photo -658 1.0 -514 -680 0.3 -506
+wait 1.5
+shot island-front-along
+photo -650 1.7 -496 -668 0.4 -500
+wait 1.5
+shot island-east-end-side
+photo off
+tp -664 -512 3.14
+wait 2
+orbit 120 5 1.5 0.6
+wait 1
+shot standing-at-the-east-end
+hold w 2.5
+wait 0.5
+shot walked-on-to-the-east-end
+state east-end
+orbit off
+# walk him up from the apron on to the island
+place bus station
+wait 2
+orbit 90 6 1.4 0.6
+hold w 3
+wait 0.5
+shot walking-on-to-the-island
+state on-the-island
+hold w 2
+wait 0.5
+shot under-the-canopy
+orbit off
+expect fps > 20
