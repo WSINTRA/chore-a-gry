@@ -20,6 +20,7 @@ pub(crate) mod graph;
 pub(crate) mod parking;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
+mod way;
 
 // ---------------------------------------------------------------------------------------------
 // Data

@@ -241,12 +241,23 @@ from `report.html` and from the frames.
   left and came back round by chance. It now pulls up at the point of the road it is driving
   along that is nearest the mark (`Driven::stop`), the first time it gets there:
   `driven::tests::she_pulls_up_at_the_market_the_first_time_she_gets_there`.)
-- [ ] **P31 Getting stuck on the way.** The ride home from the fair stops against the Fair Field
+- [x] **P31 Getting stuck on the way.** The ride home from the fair stops against the Fair Field
   hedge for 30 s (`06-the-horse-fair` 1:58-2:28, `frames/t00125.jpg`; the run jumped); the trap
   backs and fills by a bench on The Green (`03-graft` 4:42); the `cover1` mark in 10 is behind the
   racking (0:44-1:06, `frames/t00050.jpg`); he walks into the wall beside the store-room door
   (`10` 0:28). Some may be the driver; check each with the video. Fixed when: no `travel` findings
   in those runs.
+  (Done. All four were the driver steering a straight line off the road graph: into the Fair
+  Field's hedge (the nearest road is across it), at a bench, at the store room's wall beside its
+  door and behind the racking. The game now finds a way round what is solid (`Sim::clear_way`,
+  `core/src/sim/way.rs`, harness command `way` and snapshot field `way`): through a field's
+  gate or a doorway; the driver follows it for the stretches off the road graph, asks it again
+  when stuck, and starts a journey over when he is pulled out of the seat. `sim::way::tests`
+  (a gateway in a thin wall, from the open and hard against it; out of the store room by its
+  door). The way round off the road is taken at a walk (at a trot over the pavement the mare ran a
+  walker down and brought the police). Batches `fix-fights` (06-market-day, 10: the floor stage
+  4 s, was 44 s) and `fix-fights-b` (03, 06-the-horse-fair: the ride home walks across the Fair
+  Field to its gate and on home, 164 s): no `travel` finding.)
 - [x] **P32 He walks through the trap's wheel and shafts to board it.** `gpu-1/02-the-green` 2:54
   (`frames/t00174.jpg`), `02-the-green-try1` 4:15 (`t00255.jpg`). Likely `core/src/sim.rs`
   boarding point for traps. Fixed when: he walks round to the seat.

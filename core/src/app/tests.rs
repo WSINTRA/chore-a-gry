@@ -263,8 +263,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // snapshot's new `humans_in_walls`. Kerb parking in the simulation: the snapshot's new
     // `parked`, `parked_wrecks`, `car_parked`; the tiles' old kerb cars are gone (207 cars at
     // the first frame, now 156) and with them their random draws on cell load, so traffic,
-    // traps and people differ from there on)
-    const GOLDEN: u64 = 0xf6c8f3364897a357;
+    // traps and people differ from there on. The snapshot's new `way` (the moveset's `way`
+    // command, `sim/way.rs`): with it taken out of every snapshot the hash is the old one,
+    // 0xf6c8f3364897a357, so nothing else told changed)
+    const GOLDEN: u64 = 0x4eb806020ed9ebe7;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
