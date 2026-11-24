@@ -487,7 +487,7 @@ on frame rate.
     the shotgun and launcher shots he was thrown from (-60, -30) to (-52, -18), under a dip to
     49 fps) and passed when run again, stood still through all four. WebGL `smoke people
     stealth districts` 4 of 4 at 57 to 60 fps mean.
-- [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage
+- [x] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage
   and camera. One commit per file split, checked as in 10.1.
   - [x] **10.3a** `jobs/catalog.rs`: the kinds, targets, stages, `Job`, the boards and where
     they stand, finding plots and places, `build_job`. `jobs/run.rs`: a job being done:
@@ -495,6 +495,15 @@ on frame rate.
     `job_story`. Left in `jobs.rs`: the player's progress and owned vehicles, the board's menu
     and yard, the harness helpers, the page's output, `Work` and the tests (1380 lines; 2985
     before).
+  - [x] **10.3b** `story/director/stage.rs` (the frame: `update`, `step`, `enter`, the talk,
+    `tick`, with `Phase` and `Talk`), `story/director/cut.rs` (cut scenes played and sought,
+    and the actors' performance: lines, gestures, eyes, moving to marks) and
+    `story/director/camera.rs` (`lens_fov`, `GAME_FOV`, a shot's subject, the cut and talk
+    cameras). Left in `director.rs`: the story's state, the `Director`, input, starting and
+    ending, effects, text, the harness and the page (1072 lines; 2212 before). The one
+    reordering: `fade_at`, which stood after the `impl Director` block, comes before it in
+    `cut.rs`.
+  - 10.3 done: 7 files over 1000 code lines, holding 26% of the code.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
   `own`) into side tables owned by each feature, keyed by entity id. One feature per commit.
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
@@ -682,3 +691,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2g render/lights.rs | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2h the steps to render/cars.rs and render/people.rs; 10.2 done (render.rs 1084 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.3a jobs/catalog.rs, jobs/run.rs (jobs.rs 1380 lines; 8 files over 1000 code lines, 31%); 10.2 full set | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.3b story/director/{stage,cut,camera}.rs; 10.3 done (7 files over 1000 code lines, 26%) | 5.6 | 21/35 | 772 | 67% | 0 |

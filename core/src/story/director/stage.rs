@@ -1,0 +1,578 @@
+//! The frame of a scene: each frame's update and step, entering a stage of the scene (setting up its
+//! people, vehicles, job and talk), the talk, and the stage's tick until it is done. Moved out of
+//! `director.rs` as it was (AGILE.md 10.3).
+use super::*;
+
+#[derive(Clone, Debug)]
+pub(super) struct Talk {
+    pub(super) dlg: usize,
+    pub(super) item: usize,
+    pub(super) t: f32,
+    pub(super) dur: f32,
+    /// The line being shown: (speaker, key).
+    pub(super) line: Option<(String, String)>,
+    pub(super) choosing: Option<usize>,
+    /// Takes the player's control and the camera (talk, say); narration does neither.
+    pub(super) control: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(super) enum Phase {
+    Enter,
+    /// Waiting on a job of the jobs machinery: the story's own target, or one of the game's kinds.
+    Job { kind: String, retry: f32 },
+    /// Walking up to someone, then talking.
+    Approach,
+    Talk(Talk),
+    Cut(Box<CutRun>),
+    Wait(f32),
+    Escape,
+    /// BOXING HOOK: the scene's people who are fighting him (taken off their marks while it
+    /// lasts), and how long since he was beaten (they come again).
+    Fight { men: Vec<Actor>, lost: f32 },
+    /// BOXING HOOK: a fair fight with one of them; a lost one is fought again.
+    Bout { man: Actor, lost: f32 },
+    /// GANG HOOK: Mallone's motors after him on the way to a mark.
+    Chase { retry: f32 },
+    /// DRIVEN HOOK: driven somewhere by one of them, with lines over the ride.
+    Ride { talk: Option<Talk>, driver: Actor, look: u32 },
+    Work(u32),
+    Follow,
+}
+
+impl Director {
+    /// One frame of the story, after the simulation has stepped.
+    pub fn update(&mut self, sim: &mut Sim, dt: f32) {
+        self.time += dt;
+        // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
+        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        if self.run.is_none() {
+            if self.autostart {
+                self.autostart = false;
+                if let Some(s) = self.next_scene() {
+                    let id = s.id.clone();
+                    self.start(sim, &id, true);
+                }
+            }
+            // (once, when a scene has ended: the harness's `act` may set it otherwise)
+            if std::mem::take(&mut self.acted) {
+                sim.player.perf = Default::default();
+            }
+            self.camera = None;
+            self.control = false;
+            self.labels.retain_mut(|l| {
+                l.t -= dt;
+                l.t > 0.0
+            });
+            return;
+        }
+        let mut guard = 0;
+        // stages that finish at once (a goto, a flag, a wait of nothing) run on in the same frame
+        while guard < 16 {
+            guard += 1;
+            if !self.step(sim, dt) {
+                break;
+            }
+            if self.run.is_none() {
+                // the scene finished: the next one begins where the player is
+                if let Some(s) = self.next_scene() {
+                    let id = s.id.clone();
+                    self.start(sim, &id, false);
+                }
+                break;
+            }
+        }
+        self.move_actors(sim, dt);
+        self.burn(sim, dt);
+        // (a cut scene held at a time by the harness holds its gestures there too)
+        if !matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(c)) if c.paused) {
+            self.gesture_clock(dt);
+        }
+        self.perform(sim);
+        self.labels.retain_mut(|l| {
+            l.t -= dt;
+            l.t > 0.0
+        });
+        self.next_req = false;
+        self.pick = None;
+    }
+
+    /// Runs the current stage. Returns true when it ended (so the next can begin at once).
+    pub(super) fn step(&mut self, sim: &mut Sim, dt: f32) -> bool {
+        let Some(run) = self.run.as_mut() else { return false };
+        let sc = &story().scenes[run.sc];
+        if run.stage >= sc.stages.len() {
+            self.finish_scene(sim);
+            return true;
+        }
+        let st = &sc.stages[run.stage];
+        let phase = std::mem::replace(&mut run.phase, Phase::Enter);
+        let (phase, done) = match phase {
+            Phase::Enter => {
+                if !self.st.holds(&st.cond) {
+                    // a stage whose condition does not hold is passed over
+                    let run = self.run.as_mut().unwrap();
+                    run.stage += 1;
+                    return true;
+                }
+                for e in st.start.clone() {
+                    self.apply(sim, &e);
+                }
+                (self.enter(sim, st), false)
+            }
+            other => self.tick(sim, st, other, dt),
+        };
+        let Some(run) = self.run.as_mut() else { return true };
+        run.phase = phase;
+        if done {
+            let ph = std::mem::replace(&mut self.run.as_mut().unwrap().phase, Phase::Enter);
+            self.leave_phase(sim, ph);
+            for e in st.then.clone() {
+                self.apply(sim, &e);
+            }
+            let run = self.run.as_mut().unwrap();
+            run.n += 1;
+            run.phase = Phase::Enter;
+            let jump = match &st.verb {
+                Verb::Goto { stage } => sc.stage_index(stage),
+                Verb::End => Some(sc.stages.len()),
+                _ => None,
+            };
+            run.stage = run.goto.take().or(jump).unwrap_or(run.stage + 1);
+            self.camera = None;
+            self.control = false;
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn mark(&self, m: &str) -> Option<(f32, f32, f32)> {
+        self.run.as_ref()?.marks.get(m).copied()
+    }
+
+    pub(super) fn actor_pos(&self, sim: &Sim, cast: &str) -> Option<(f32, f32, f32)> {
+        if cast == "ladjo" {
+            return Some((sim.player.x, sim.player.z, sim.player.heading));
+        }
+        let a = self.run.as_ref()?.actors.iter().find(|a| a.cast == cast)?;
+        sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z, h.heading))
+    }
+
+    pub(super) fn vehicle(&self, id: &str) -> Option<u32> {
+        self.run.as_ref()?.vehicles.iter().find(|v| v.0 == id).map(|v| v.1)
+    }
+
+    pub(super) fn story_job(&self, sim: &mut Sim, st: &StageDef, (x, z): (f32, f32), r: f32, mode: Mode, car: Option<u32>, dwell: f32) {
+        let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+        let text = match (&st.verb, st.text.is_empty()) {
+            (Verb::Talk { cast, .. }, true) => format!("Talk to {}", story().cast(cast).map_or(cast.as_str(), |k| k.name.as_str())),
+            _ => self.render_hud(&st.text),
+        };
+        sim.job_story(&sc.title, &text, x, z, r, mode, car, dwell);
+    }
+
+    /// Sets a stage going; returns its phase.
+    pub(super) fn enter(&mut self, sim: &mut Sim, st: &StageDef) -> Phase {
+        let job = |kind: &str| Phase::Job { kind: kind.to_string(), retry: 0.0 };
+        match &st.verb {
+            Verb::Go { mark, r } => match self.mark(mark) {
+                Some((x, z, _)) => {
+                    self.story_job(sim, st, (x, z), *r, Mode::Any, None, 0.0);
+                    job("story")
+                }
+                None => Phase::Wait(0.0),
+            },
+            Verb::Drive { mark, r } => match self.mark(mark) {
+                Some((x, z, _)) => {
+                    self.story_job(sim, st, (x, z), *r, Mode::Drive, None, 0.6);
+                    job("story")
+                }
+                None => Phase::Wait(0.0),
+            },
+            Verb::Ride { vehicle, mark, r } => match (self.mark(mark), self.vehicle(vehicle)) {
+                (Some((x, z, _)), car) => {
+                    self.story_job(sim, st, (x, z), *r, Mode::Drive, car, 0.6);
+                    job("story")
+                }
+                _ => Phase::Wait(0.0),
+            },
+            Verb::Fetch { mark, .. } | Verb::Deliver { mark, .. } => match self.mark(mark) {
+                Some((x, z, _)) => {
+                    self.story_job(sim, st, (x, z), 2.5, Mode::Foot, None, 1.0);
+                    job("story")
+                }
+                None => Phase::Wait(0.0),
+            },
+            Verb::Talk { cast, .. } => match self.actor_pos(sim, cast) {
+                Some((x, z, _)) if (x - sim.player.x).hypot(z - sim.player.z) > 3.2 => {
+                    self.story_job(sim, st, (x, z), 2.8, Mode::Foot, None, 0.0);
+                    Phase::Approach
+                }
+                _ => self.talk(sim, st, true),
+            },
+            Verb::Say { .. } => self.talk(sim, st, true),
+            Verb::Narrate { .. } => self.talk(sim, st, false),
+            Verb::Cut { cut } => {
+                let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+                match sc.cuts.iter().position(|c| &c.id == cut) {
+                    Some(ci) => {
+                        let run = self.run.as_ref().unwrap();
+                        let start = run.actors.iter().enumerate().filter_map(|(i, a)| sim.humans.iter().find(|h| h.id == a.id).map(|h| (i, h.x, h.z, h.heading))).collect();
+                        Phase::Cut(Box::new(CutRun { cut: ci, t: 0.0, paused: false, next: 0, shot: None, start, player0: (sim.player.x, sim.player.z, sim.player.heading), line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0 }))
+                    }
+                    None => Phase::Wait(0.0),
+                }
+            }
+            Verb::Wait { secs } => Phase::Wait(*secs),
+            Verb::Escape => Phase::Escape,
+            Verb::Fight { who } => {
+                // BOXING HOOK: the scene's men are Mallone's and come at him (fight.rs runs them)
+                let mut men = vec![];
+                for (cast, style) in who {
+                    let Some(a) = self.take_actor(cast) else { continue };
+                    let name = story().cast(cast).map_or("", |k| k.name.as_str());
+                    sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
+                    // (a story's men are not the gang's own lot: off his ground they do not walk away)
+                    if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
+                        h.actor = false;
+                        h.perf = Default::default();
+                        h.perf.face = crate::face::EXPRESSIONS.iter().position(|e| *e == "angry").unwrap_or(0) as u8;
+                    }
+                    men.push(a);
+                }
+                sim.boxing.me.downs = 0;
+                sim.boxing.fists = true;
+                Phase::Fight { men, lost: 0.0 }
+            }
+            Verb::Bout { cast, style, mark } => match (self.mark(mark), self.take_actor(cast)) {
+                (Some((x, z, _)), Some(man)) => {
+                    let name = story().cast(cast).map_or("", |k| k.name.as_str());
+                    let place = story().scenes[self.run.as_ref().unwrap().sc].place(mark).map_or(String::new(), |p| p.name.clone());
+                    sim.bout_with(man.id, x, z, &place, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name);
+                    Phase::Bout { man, lost: 0.0 }
+                }
+                (_, man) => {
+                    if let Some(a) = man {
+                        self.give_actor(sim, a);
+                    }
+                    Phase::Wait(0.0)
+                }
+            },
+            Verb::Chase { cars, mark, r } => match self.mark(mark) {
+                Some((x, z, _)) => {
+                    sim.gang_chase(*cars);
+                    self.story_job(sim, st, (x, z), *r, Mode::Drive, None, 0.6);
+                    Phase::Chase { retry: 0.0 }
+                }
+                None => Phase::Wait(0.0),
+            },
+            Verb::Passenger { vehicle, driver, mark, dialogue } => {
+                let look = story().cast(driver).map_or(5, |k| match k.look {
+                    Look::Ped(l) => l,
+                    _ => 5,
+                });
+                match (self.mark(mark), self.vehicle(vehicle), self.take_actor(driver)) {
+                    (Some((x, z, _)), Some(vid), Some(a)) => {
+                        // she gets in at her door; he is sat beside her
+                        sim.humans.retain(|h| h.id != a.id);
+                        if let Some(i) = sim.player_car() {
+                            sim.cars[i].driver = Driver::None;
+                            sim.cars[i].hb = true;
+                        }
+                        sim.player.board = None;
+                        sim.player.rag = None;
+                        if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
+                            c.driver = Driver::None;
+                            sim.player.x = c.x;
+                            sim.player.z = c.z;
+                        }
+                        sim.player.car = Some(vid);
+                        if !sim.driven_start(vid, (x, z), look) {
+                            self.errors.push(format!("passenger: no way by road to {}", mark));
+                        }
+                        let mut talk = None;
+                        if let Some(d) = dialogue {
+                            let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+                            if let Some(dlg) = sc.dialogues.iter().position(|q| &q.id == d) {
+                                let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control: false };
+                                self.talk_next(sim, sc, &mut t, false);
+                                talk = Some(t);
+                            }
+                        }
+                        Phase::Ride { talk, driver: a, look }
+                    }
+                    (_, _, a) => {
+                        if let Some(a) = a {
+                            self.give_actor(sim, a);
+                        }
+                        Phase::Wait(0.0)
+                    }
+                }
+            }
+            Verb::Job { kind, seed } => {
+                sim.jobs.last.clear();
+                if let Some(k) = JobKind::from_key(kind) {
+                    sim.job_start(k, *seed, None);
+                }
+                job(kind)
+            }
+            Verb::Work { .. } => Phase::Work(sim.jobs.done),
+            Verb::Follow { cast, mark } => {
+                if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
+                    if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
+                        a.to = (x, z);
+                        a.speed = 1.3;
+                    }
+                }
+                Phase::Follow
+            }
+            Verb::Goto { .. } | Verb::End => Phase::Wait(0.0),
+        }
+    }
+
+    pub(super) fn talk(&mut self, sim: &mut Sim, st: &StageDef, control: bool) -> Phase {
+        let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+        let id = match &st.verb {
+            Verb::Talk { dialogue, .. } | Verb::Say { dialogue } | Verb::Narrate { dialogue } => dialogue,
+            _ => return Phase::Wait(0.0),
+        };
+        let Some(dlg) = sc.dialogues.iter().position(|d| &d.id == id) else { return Phase::Wait(0.0) };
+        if control && sim.player.car.is_none() {
+            sim.player.speed = 0.0;
+        }
+        let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control };
+        self.talk_next(sim, sc, &mut t, false);
+        Phase::Talk(t)
+    }
+
+    /// Moves a conversation on to its next line or choice that applies. Returns false at the end.
+    pub(super) fn talk_next(&mut self, sim: &mut Sim, sc: &Scene, t: &mut Talk, advance: bool) -> bool {
+        let d = &sc.dialogues[t.dlg];
+        if advance {
+            t.item += 1;
+        }
+        while t.item < d.items.len() {
+            match &d.items[t.item] {
+                DItem::Line(l) if !self.st.holds(&l.cond) => t.item += 1,
+                DItem::Line(l) => {
+                    for w in words_in(&l.text) {
+                        self.learn(sim, &w, HEARD);
+                    }
+                    for e in l.then.clone() {
+                        self.apply(sim, &e);
+                    }
+                    t.t = 0.0;
+                    t.dur = line_secs(&l.text);
+                    t.line = Some((l.speaker.clone(), l.key.clone()));
+                    self.line_acts(l);
+                    t.choosing = None;
+                    self.out.push(Out::Voice(sc.take_id(&l.key)));
+                    return true;
+                }
+                DItem::Choose { .. } => {
+                    t.choosing = Some(t.item);
+                    t.line = None;
+                    t.t = 0.0;
+                    return true;
+                }
+            }
+        }
+        t.line = None;
+        t.choosing = None;
+        false
+    }
+
+    /// One frame of a stage under way. Returns the phase and whether the stage is done.
+    pub(super) fn tick(&mut self, sim: &mut Sim, st: &StageDef, phase: Phase, dt: f32) -> (Phase, bool) {
+        let sc = &story().scenes[self.run.as_ref().unwrap().sc];
+        match phase {
+            Phase::Job { kind, mut retry } => {
+                let key = if kind == "story" { "story" } else { kind.as_str() };
+                let running = sim.jobs.active.as_ref().is_some_and(|j| j.kind.key() == key);
+                if !running {
+                    let last = sim.jobs.last.clone();
+                    if last == format!("done:{}", key) {
+                        return (Phase::Job { kind, retry }, true);
+                    }
+                    // failed or dropped: set it up again after a moment
+                    retry += dt;
+                    if retry > 2.0 {
+                        sim.jobs.last.clear();
+                        return (self.enter(sim, st), false);
+                    }
+                }
+                (Phase::Job { kind, retry }, false)
+            }
+            Phase::Approach => {
+                let Verb::Talk { cast, .. } = &st.verb else { return (Phase::Approach, true) };
+                let pos = self.actor_pos(sim, cast);
+                // the marker follows them if they move
+                if let (Some((x, z, _)), Some(j)) = (pos, sim.jobs.active.as_mut()) {
+                    if j.kind == JobKind::Story {
+                        if let Some(t) = j.stages.get_mut(0).and_then(|s| s.targets.get_mut(0)) {
+                            t.x = x;
+                            t.z = z;
+                        }
+                    }
+                }
+                let close = pos.is_some_and(|(x, z, _)| (x - sim.player.x).hypot(z - sim.player.z) < 3.3);
+                let job_done = sim.jobs.active.as_ref().map_or(true, |j| j.kind != JobKind::Story);
+                if close || job_done {
+                    if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
+                        sim.job_cancel();
+                    }
+                    sim.jobs.last.clear();
+                    return (self.talk(sim, st, true), false);
+                }
+                (Phase::Approach, false)
+            }
+            Phase::Talk(mut t) => {
+                self.control = t.control;
+                if let Some(ci) = t.choosing {
+                    let DItem::Choose { options, .. } = &sc.dialogues[t.dlg].items[ci] else { return (Phase::Talk(t), true) };
+                    if let Some(n) = self.pick.filter(|n| *n < options.len()) {
+                        let o = &options[n];
+                        self.st.flags.insert(format!("{}.{}", sc.dialogues[t.dlg].id, o.key));
+                        for e in o.then.clone() {
+                            self.apply(sim, &e);
+                        }
+                        sim.fx.push(Fx::Sound { name: "click", vol: 1.0 });
+                        if !self.talk_next(sim, sc, &mut t, true) {
+                            return (Phase::Talk(t), true);
+                        }
+                    }
+                    self.talk_camera(sim, &t);
+                    return (Phase::Talk(t), false);
+                }
+                t.t += dt;
+                if let Some((_, key)) = &t.line {
+                    if let Some(d) = self.takes.get(&sc.take_id(key)) {
+                        t.dur = t.dur.max(*d + 0.35);
+                    }
+                }
+                let next = t.t >= t.dur || ((t.control && self.use_key) || self.next_req) && t.t > 0.25;
+                if next {
+                    self.next_req = false;
+                }
+                if next && !self.talk_next(sim, sc, &mut t, true) {
+                    return (Phase::Talk(t), true);
+                }
+                self.talk_camera(sim, &t);
+                (Phase::Talk(t), false)
+            }
+            Phase::Cut(mut c) => {
+                self.control = true;
+                let cut = &sc.cuts[c.cut];
+                if self.skip_key {
+                    // skipped: everything still to happen happens now, without the sound
+                    self.cut_advance(sim, sc, &mut c, cut.end + 0.01, false);
+                    self.fast_forward_actors(sim);
+                    return (Phase::Cut(c), true);
+                }
+                if !c.paused {
+                    let to = c.t + dt;
+                    self.cut_advance(sim, sc, &mut c, to, true);
+                }
+                self.cut_camera(sim, &c);
+                let done = c.t >= cut.end && !c.paused;
+                (Phase::Cut(c), done)
+            }
+            Phase::Wait(mut s) => {
+                s -= dt;
+                (Phase::Wait(s), s <= 0.0)
+            }
+            Phase::Escape => (Phase::Escape, sim.heat.level == 0),
+            Phase::Fight { men, mut lost } => {
+                // done when every one of them has had enough (on the floor for good, or run)
+                let (px, pz) = (sim.player.x, sim.player.z);
+                let state = |id: u32| sim.humans.iter().find(|h| h.id == id).map(|h| (h.fight.as_ref().map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
+                let done = men.iter().all(|a| state(a.id).map_or(true, |((out, _), d)| out || d > 45.0));
+                // they left him on the floor: a little later they come again
+                let beaten = !done && men.iter().all(|a| state(a.id).map_or(true, |((out, leave), _)| out || leave));
+                if beaten {
+                    lost += dt;
+                    if lost > 5.0 && sim.player.rag.is_none() {
+                        lost = 0.0;
+                        for a in &men {
+                            if let Some(f) = sim.humans.iter_mut().find(|h| h.id == a.id).and_then(|h| h.fight.as_mut()) {
+                                if !f.out {
+                                    f.leave = false;
+                                    f.hostile = true;
+                                    f.calm = 0.0;
+                                }
+                            }
+                        }
+                        sim.boxing.me.downs = 0;
+                        sim.fx.push(Fx::Toast("THEY'RE NOT DONE WITH YOU".into()));
+                    }
+                }
+                (Phase::Fight { men, lost }, done)
+            }
+            Phase::Bout { man, mut lost } => {
+                let r = sim.boxing.result;
+                let over = sim.boxing.bout.is_none();
+                if r == "lost" && over {
+                    // counted out: he takes it again when he has his breath back
+                    lost += dt;
+                    if lost > 3.0 {
+                        let Verb::Bout { cast, style, mark } = &st.verb else { return (Phase::Bout { man, lost }, true) };
+                        if let Some((x, z, _)) = self.mark(mark) {
+                            let name = story().cast(cast).map_or("", |k| k.name.as_str());
+                            sim.boxing.me.daze = 0.0;
+                            sim.bout_with(man.id, x, z, "", crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Boxer), name);
+                        }
+                        lost = 0.0;
+                    }
+                }
+                (Phase::Bout { man, lost }, r == "won" && over)
+            }
+            Phase::Chase { mut retry } => {
+                let running = sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story);
+                if !running {
+                    if sim.jobs.last == "done:story" {
+                        return (Phase::Chase { retry }, true);
+                    }
+                    retry += dt;
+                    if retry > 2.0 {
+                        sim.jobs.last.clear();
+                        sim.gang_call_off();
+                        return (self.enter(sim, st), false);
+                    }
+                }
+                (Phase::Chase { retry }, false)
+            }
+            Phase::Ride { talk, driver, look } => {
+                // the lines over the ride play as narration does: no control taken
+                let talk = match talk {
+                    Some(mut t) if t.t < 0.0 => {
+                        t.t += dt;
+                        Some(t)
+                    }
+                    Some(t) => match self.tick(sim, st, Phase::Talk(t), dt) {
+                        (Phase::Talk(t), false) => Some(t),
+                        _ => None,
+                    },
+                    None => None,
+                };
+                let done = sim.driven_done() && talk.is_none();
+                (Phase::Ride { talk, driver, look }, done || sim.driven.is_none())
+            }
+            Phase::Work(base) => {
+                let Verb::Work { n } = &st.verb else { return (Phase::Work(base), true) };
+                (Phase::Work(base), sim.jobs.done >= base + n)
+            }
+            Phase::Follow => {
+                let Verb::Follow { cast, .. } = &st.verb else { return (Phase::Follow, true) };
+                let Some((x, z, _)) = self.actor_pos(sim, cast) else { return (Phase::Follow, true) };
+                let d = (x - sim.player.x).hypot(z - sim.player.z);
+                let run = self.run.as_mut().unwrap();
+                let a = run.actors.iter_mut().find(|a| &a.cast == cast).unwrap();
+                // they wait for him when he falls behind
+                a.speed = if d > 14.0 { 0.0 } else { 1.3 };
+                let arrived = (x - a.to.0).hypot(z - a.to.1) < 0.6;
+                (Phase::Follow, arrived && d < 7.0)
+            }
+            Phase::Enter => (Phase::Enter, false),
+        }
+    }
+}
