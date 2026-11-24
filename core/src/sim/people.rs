@@ -333,12 +333,23 @@ impl Sim {
         let mut n = 1;
         if r0 * side < clear - 0.1 {
             let e = if f0 >= 0.0 { 1.0 } else { -1.0 };
-            if f0.abs() < end - 0.1 {
-                // beside it on the wrong side: round the nearer end
-                path[n] = (-side * clear, e * end);
-                n += 1;
+            if r0 * side < 0.0 {
+                if f0.abs() < end - 0.1 {
+                    // beside it on the wrong side: round the nearer end
+                    path[n] = (-side * clear, e * end);
+                    n += 1;
+                }
+                path[n] = (side * clear, e * end);
+            } else if f0.abs() < sp.len / 2.0 {
+                // on the right side but in close (between a trap's wheel and its shafts, or
+                // tight to a door): out to the line of the door first, then along it, so he
+                // never cuts through a wheel, a shaft or the horse
+                path[n] = (side * clear, f0);
+            } else {
+                // off an end on the right side (behind the tailboard, before the horse's head):
+                // out round the corner, then along the side
+                path[n] = (side * clear, e * end);
             }
-            path[n] = (side * clear, e * end);
             n += 1;
         }
         path[n] = door;

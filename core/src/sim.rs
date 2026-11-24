@@ -849,6 +849,49 @@ mod tests {
     }
 
     #[test]
+    fn he_walks_round_to_the_trap_step_not_through_the_wheel_or_the_shafts() {
+        // the trap in its own frame (right, forward from its middle; the axle is TRAP_AXLE_BACK
+        // behind that, `assets/cart.py`): the wheels, the bed, and the shafts with the horse
+        let a = -TRAP_AXLE_BACK;
+        let solid = |r: f32, f: f32| {
+            let wheel = r.abs() > 0.66 && r.abs() < 0.92 && (f - a).abs() < 0.64;
+            let bed = r.abs() < 0.64 && f > a - 0.75 && f < a + 0.85;
+            let shafts = r.abs() < 0.6 && f > a + 0.85 && f < a + 3.4;
+            wheel || bed || shafts
+        };
+        let (mut s, _) = with_vehicle(CarKind::Trap);
+        let (cx, cz, ch) = (s.cars[0].x, s.cars[0].z, s.cars[0].h);
+        let mut tried = 0;
+        for k in 0..48 {
+            for rad in [1.6f32, 2.4, 3.4] {
+                let ang = k as f32 / 48.0 * std::f32::consts::TAU;
+                s.player.board = None;
+                s.player.car = None;
+                let c = &mut s.cars[0];
+                (c.driver, c.x, c.z, c.h, c.vx, c.vz, c.hb) = (Driver::None, cx, cz, ch, 0.0, 0.0, true);
+                let (r, f) = (ang.sin() * rad * 0.8, ang.cos() * rad * 1.6);
+                let (x, z) = s.cars[0].local(r, f);
+                s.player.x = x;
+                s.player.z = z;
+                (s.player.y, s.player.vx, s.player.vy, s.player.vz, s.player.kx, s.player.kz) = (ground_y(x, z), 0.0, 0.0, 0.0, 0.0, 0.0);
+                // (where he could not be standing: inside the trap and its horse)
+                if solid(r, f) || (r.abs() < 0.9 && f.abs() < 2.25) || (x - cx).hypot(z - cz) > 4.3 {
+                    continue;
+                }
+                // (F pressed: `try_enter` is what it does on foot)
+                s.try_enter();
+                let Some(b) = s.player.board.clone() else { continue };
+                tried += 1;
+                for i in 0..=60 {
+                    let (p, _) = b.along(b.len * i as f32 / 60.0);
+                    assert!(!solid(p.0, p.1), "from ({r:.1}, {f:.1}) he goes through the trap at ({:.2}, {:.2}): {:?}", p.0, p.1, &b.path[..b.n]);
+                }
+            }
+        }
+        assert!(tried > 60, "only {tried} starts");
+    }
+
+    #[test]
     fn getting_in_can_be_broken_off() {
         // being hurt stops it
         let (mut s, _) = with_vehicle(CarKind::Hatch);

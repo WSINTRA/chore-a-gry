@@ -229,9 +229,14 @@ from `report.html` and from the frames.
   racking (0:44-1:06, `frames/t00050.jpg`); he walks into the wall beside the store-room door
   (`10` 0:28). Some may be the driver; check each with the video. Fixed when: no `travel` findings
   in those runs.
-- [ ] **P32 He walks through the trap's wheel and shafts to board it.** `gpu-1/02-the-green` 2:54
+- [x] **P32 He walks through the trap's wheel and shafts to board it.** `gpu-1/02-the-green` 2:54
   (`frames/t00174.jpg`), `02-the-green-try1` 4:15 (`t00255.jpg`). Likely `core/src/sim.rs`
   boarding point for traps. Fixed when: he walks round to the seat.
+  (Done: `Sim::try_enter` took anybody closer in than the door's line as being on the wrong side
+  and sent him round the far corner, across the trap; a trap's step is always on his side, so he
+  went through the wheel or the shafts. Now one on the right side steps out to the door's line
+  and goes along it, or round the near corner from off an end; `sim::tests::he_walks_round_to_the_trap_step_not_through_the_wheel_or_the_shafts`
+  tries 144 starts round a trap; scenario `mount-trap`.)
 
 ## Light, materials and the WebGL client
 
