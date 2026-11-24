@@ -491,10 +491,13 @@ HEADS = {
     # Mallone's man: square and hard-set, a heavy brow, a broad nose that has been broken
     "lieutenant": dict(fw=1.05, jaw=1.15, chin=1.1, chin_w=1.15, cheek=0.6, brow=1.15, nose=1.05, nose_w=1.2, nose_bridge=1.25, nose_hump=0.7, nose_tip=-0.001, lips=0.9,
                        neck=1.15, crease=0.8, cheekbone=1.0, socket=1.0, temple=0.7, malar=1.0, jawline=1.0),
-    # Skin and Bone Mallone: gaunt (the only gaunt face now), hollow under the cheekbones and at
-    # the temples, a high forehead, a narrow pointed chin, a small thin mouth
-    "mallone": dict(fw=0.95, cw=0.99, jaw=0.92, chin=1.0, chin_w=0.82, cheek=0.0, brow=0.9, nose=1.02, nose_w=0.9, nose_len=0.002, nose_bridge=0.9, lips=0.75, ear=1.04,
-                    neck=0.86, crease=1.1, bags=0.45, cheekbone=1.22, temple=1.6, socket=1.3, muzzle=0.97, fore=1.12, malar=0.6, jawline=1.3),
+    # Skin and Bone Mallone (heavy-set, decided 2026-11-23: the nickname is ironic): a big, full,
+    # fleshy face in his late forties, broad through the cheeks and jaw, jowls and a soft double
+    # chin over a thick neck; the menace is in what is small in it: small eyes under a heavy brow
+    # (his lids are painted low: Head(eye_open=)), a thin, level mouth
+    "mallone": dict(scale=1.08, fw=1.10, cw=1.05, jaw=1.17, chin=1.0, chin_w=1.12, cheek=1.25, jowl=1.2, chin2=1.1, chin2_w=1.3, brow=1.12, nose=1.05, nose_w=1.14,
+                    nose_tip=-0.0005, lips=0.66, ear=1.04, neck=1.18, neck_r=1.30, crease=1.25, bags=0.75, cheekbone=0.9, temple=0.3, socket=0.75, muzzle=1.0, fore=1.02,
+                    malar=1.4, jawline=0.0),
     # the constable: an open, ordinary, middle-aged face; a fleshy nose
     "constable": dict(fw=1.03, jaw=1.06, chin=1.08, chin_w=1.05, cheek=0.9, jowl=0.35, brow=1.0, nose=1.02, nose_w=1.12, nose_tip=0.001, lips=0.95, ear=1.05, neck=1.06,
                       crease=0.9, cheekbone=0.9, bags=0.3, temple=0.4, socket=0.8, malar=1.15, jawline=0.6),
@@ -604,7 +607,8 @@ def head_mass(bm, h):
             j = h["jowl"]
             E((s * 0.039 * jw, -0.044, 1.572 + jz), (0.012 + 0.009 * j, 0.016 + 0.009 * j, 0.012 + 0.009 * j), k=0.014)
     if h["chin2"] > 0:
-        E((0, -0.040, 1.552 + jz), (0.040, 0.036, 0.010 + 0.012 * h["chin2"]), k=0.016)
+        # the soft fullness under the chin; `chin2_w` widens it back towards the angles of the jaw
+        E((0, -0.040, 1.552 + jz), (0.040 * h.get("chin2_w", 1.0), 0.036, 0.010 + 0.012 * h["chin2"]), k=0.016)
 
 
 def head_detail(bm, h):
@@ -914,8 +918,11 @@ class Head:
         self.mouth(head)
         for s in (1, -1):
             self.eye(s)
+        global HEAD
+        HEAD = head
         if extras:
             extras()
+        HEAD = None
         grow = Matrix.Translation(Vector(NECK)) @ Matrix.Scale(self.S, 4) @ Matrix.Translation(-Vector(NECK))
         for ob, _ in k.objs[n0:]:
             own = Matrix.Translation(ob.location) @ ob.rotation_euler.to_matrix().to_4x4()
@@ -1209,6 +1216,442 @@ HAIR = {
     # tight short afro / flat top
     "fade": [("e", (0, 0.018, 1.716), (0.0785, 0.098, 0.062)), ("e", (0, 0.012, 1.748), (0.064, 0.080, 0.032))],
 }
+
+
+# ------------------------------------------------------------------------------------------------
+# hair as locks (life-size head coordinates; call from Head.build(extras=...))
+# ------------------------------------------------------------------------------------------------
+# A head of hair is a thin under-layer over the scalp (`hair_cap`, so no skin shows between the
+# locks) and a few dozen locks over it: tapered clumps, three-sided in section (a ridge on top, a
+# flat underside), laid from a root on the scalp along a combing direction, pulled by gravity and
+# kept off the head by its real surface (the head's own mesh, `HEAD`, set by Head.build). The tips
+# lift off and break the outline, and the roots at the edge make the hairline. Everything is
+# geometry in the one opaque atlas, so both clients draw it as they draw the rest of the person.
+HEAD = None             # the head object of the person being built (life size, before the enlargement)
+SCALP = ((0.0, 0.016, 1.678), (0.0815, 0.1025, 0.095))      # the ellipsoid hair roots lie on
+
+
+class Scalp:
+    """Where the hair lies: the head's own surface when there is one (`HEAD`), else an ellipsoid;
+    `lift(p, off)` keeps a point at least `off` out from it."""
+
+    def __init__(self, c=None, r=None):
+        self.c = Vector(c or SCALP[0])
+        self.r = Vector(r or SCALP[1])
+        self.bvh = None
+        if HEAD is not None:
+            dg = bpy.context.evaluated_depsgraph_get()
+            dg.update()
+            self.bvh = BVHTree.FromObject(HEAD, dg)
+
+    def ell(self, d, off=0.0):
+        """The point of the ellipsoid (inflated by `off`) in direction `d` from its centre."""
+        d = Vector(d).normalized()
+        u = Vector((d.x / self.r.x, d.y / self.r.y, d.z / self.r.z))
+        return self.c + d / u.length + d * off
+
+    def near(self, p):
+        """Nearest point of the scalp and its outward normal."""
+        p = Vector(p)
+        e = self.ell(p - self.c)
+        n = (e - self.c)
+        n = Vector((n.x / self.r.x ** 2, n.y / self.r.y ** 2, n.z / self.r.z ** 2)).normalized()
+        if self.bvh is not None:
+            hit = self.bvh.find_nearest(p)
+            if hit[0] is not None and (hit[0] - p).length < 0.05:
+                return hit[0], hit[1].normalized()
+        return e, n
+
+    def layer(self, name, mat, keep, off=0.0012):
+        """The under-layer of the hair: the head's own skin wherever `keep(p)` holds (inside the
+        hairline, under any hat), lifted `off` along its normals. Without a head, None."""
+        if HEAD is None:
+            return None
+        dg = bpy.context.evaluated_depsgraph_get()
+        dg.update()
+        me = bpy.data.meshes.new_from_object(HEAD.evaluated_get(dg), depsgraph=dg)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        bm.transform(HEAD.matrix_world)
+        bm.normal_update()
+        # (judged where each point is on the scalp ellipsoid, like the roots of the locks)
+        on = lambda p: keep(self.ell(p - self.c))
+        drop = [f for f in bm.faces if not any(on(v.co) for v in f.verts)]
+        bmesh.ops.delete(bm, geom=drop, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        # the head is coarse over the crown (its triangles are spent on the face): split and
+        # round the copy, so it does not catch the light in facets, and lay it back on the skin
+        bmesh.ops.triangulate(bm, faces=list(bm.faces))
+        bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=1, smooth=0.5, use_grid_fill=True)
+        for v in bm.verts:
+            hit = self.bvh.find_nearest(v.co)
+            if hit[0] is not None:
+                n = hit[1].normalized()
+                if v.is_boundary:       # the hairline: thinned almost to nothing, no step at the edge
+                    v.co = hit[0] + n * (off * 0.5)
+                    continue
+                h = (v.co - hit[0]).dot(n)
+                if h < off:
+                    v.co = v.co + n * (off - h)
+        bm.normal_update()
+        # the locks lie on this layer where there is one (it stands a little proud of the skin)
+        bm.verts.index_update()
+        vs = [v.co.copy() for v in bm.verts]
+        ps = [[v.index for v in f.verts] for f in bm.faces]
+        dg.update()
+        me = bpy.data.meshes.new_from_object(HEAD.evaluated_get(dg), depsgraph=dg)
+        n0 = len(vs)
+        vs += [HEAD.matrix_world @ v.co for v in me.vertices]
+        ps += [[n0 + i for i in p.vertices] for p in me.polygons]
+        bpy.data.meshes.remove(me)
+        bm.verts.index_update()
+        ob = k._add(name, bm, mat)
+        self.bvh = BVHTree.FromPolygons(vs, ps)
+        return ob
+
+    def lift(self, p, off):
+        q, n = self.near(p)
+        h = (Vector(p) - q).dot(n)
+        if h < off:
+            return Vector(p) + n * (off - h), n
+        return Vector(p), n
+
+
+def _lock_mesh(bm, path, frames, widths, thicks, blunt=False):
+    """One lock: a three-sided tapered strip along `path` (frames: (side, normal) per point; the
+    widths are half widths), closed at the root, drawn to a point at the tip or, `blunt`, cut
+    square (a bob's ends)."""
+    rings = []
+    last = path if blunt else path[:-1]
+    for p, (sd, nm), w, t in zip(last, frames, widths, thicks):
+        rings.append([bm.verts.new(p - sd * w - nm * t * 0.1), bm.verts.new(p + nm * t), bm.verts.new(p + sd * w - nm * t * 0.1)])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(3):
+            bm.faces.new((a[j], a[(j + 1) % 3], b[(j + 1) % 3], b[j]))
+    if blunt:
+        bm.faces.new(rings[-1])
+    else:
+        tip = bm.verts.new(path[-1])
+        for j in range(3):
+            bm.faces.new((rings[-1][j], rings[-1][(j + 1) % 3], tip))
+    bm.faces.new((rings[0][2], rings[0][1], rings[0][0]))
+
+
+def locks(name, mat, seeds, flow, length, scalp=None, width=0.0075, thick=0.0028, n=5, off=(0.0015, 0.004), gravity=0.0, curl=0.0, spin=0.35, seed=1,
+          tip_out=0.002, rigid=True, blunt=False):
+    """Lays a lock from each root in `seeds` (points near the scalp, life size). `flow(p)` is the
+    combing direction at p (a 3D vector; only its part along the scalp is used); `length(p)` its
+    length in metres (or a number). `off` = (root, middle) height above the scalp; `gravity`
+    pulls the lock down (below the widest part of the head it then falls clear of it), `curl`
+    turns it about the scalp normal (radians per metre), `spin` scatters the start direction
+    (radians), `tip_out` lifts the tip off the layer under it. One object of all of them."""
+    import random
+    rnd = random.Random(seed)
+    sc = scalp or Scalp()
+    bm = bmesh.new()
+    down = Vector((0, 0, -1))
+    for s0 in seeds:
+        p, nm = sc.lift(sc.near(s0)[0], off[0])
+        L = length(p) if callable(length) else length
+        L *= rnd.uniform(0.85, 1.15)
+        if L < 0.004:
+            continue
+        ds = L / (n - 1)
+        turn = rnd.uniform(-spin, spin)
+        ww = width * rnd.uniform(0.8, 1.2)
+        tt = thick * rnd.uniform(0.8, 1.2)
+        cr = curl * rnd.uniform(0.7, 1.3)
+        path, frames = [p], []
+        prev = None
+        for i in range(1, n):
+            f = Vector(flow(p))
+            f = f - nm * f.dot(nm)
+            if f.length < 1e-6:
+                f = prev if prev is not None else (Vector((0, 1, 0)) - nm * nm.y)
+            f.normalize()
+            ang = (turn if i == 1 else turn * 0.3) + cr * ds * i
+            f = Matrix.Rotation(ang, 3, nm) @ f
+            d = f + down * gravity * (i / (n - 1))
+            if prev is not None:
+                d = d + prev * 0.6
+            d.normalize()
+            t = i / (n - 1)
+            q = p + d * ds
+            o = lerp(off[0], off[1], math.sin(t * PI) ** 0.7 if t < 0.5 else lerp(1.0, 0.75, (t - 0.5) * 2)) + tip_out * t * t
+            # held at its height over the head (combed hair lies on it), except where gravity has
+            # it hanging below the widest part of the skull: there it is only kept off the head
+            qs, nm2 = sc.near(q)
+            h = (q - qs).dot(nm2)
+            if h < o or not (gravity > 0 and q.z < sc.c.z - 0.015):
+                q = qs + nm2 * o
+            prev = (q - p).normalized() if (q - p).length > 1e-7 else prev
+            p, nm = q, nm2
+            path.append(p)
+        # frames: side across the lock, normal away from the head
+        for i, p in enumerate(path):
+            tg = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)])
+            tg = tg.normalized() if tg.length > 1e-8 else Vector((0, 1, 0))
+            _, nn = sc.near(p)
+            sd = tg.cross(nn)
+            if sd.length < 1e-6:
+                sd = Vector((1, 0, 0))
+            sd.normalize()
+            nn = sd.cross(tg).normalized()
+            frames.append((sd, nn))
+        taper = 0.35 if blunt else 0.55
+        widths = [ww * (0.75 + 0.35 * math.sin(min(i / (n - 1), 1.0) * PI * 0.8 + 0.3)) * (1.0 - taper * (i / (n - 1)) ** 2) for i in range(n)]
+        thicks = [tt * (1.0 - 0.5 * (i / (n - 1))) for i in range(n)]
+        _lock_mesh(bm, path, frames, widths, thicks, blunt)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
+    ob = k._add(name, bm, mat)
+    ob["hwm_dens"] = 0.45       # hair: the shared strip of the atlas (hwm.Kit.finish)
+    if rigid:
+        k.rigid(ob)
+    return ob
+
+
+def scalp_points(count, keep, seed=2, scalp=None):
+    """About `count` roots spread evenly over the scalp ellipsoid where `keep(p)` (p a point on
+    it) holds: a Fibonacci spiral, jittered."""
+    import random
+    rnd = random.Random(seed)
+    sc = scalp or Scalp()
+    out = []
+    N = count * 6
+    tries = 0
+    while len(out) < count and tries < 6:
+        out = []
+        for i in range(N):
+            z = 1.0 - 2.0 * (i + 0.5) / N
+            a = i * 2.399963 + rnd.uniform(-0.25, 0.25)
+            rr = math.sqrt(max(0.0, 1 - z * z))
+            d = Vector((rr * math.cos(a), rr * math.sin(a), z))
+            p = sc.ell(d)
+            if keep(p):
+                out.append(p)
+        if len(out) < count:
+            N = int(N * 1.6 * count / max(len(out), 1))
+        tries += 1
+    rnd.shuffle(out)
+    return out[:count]
+
+
+def az(p, c=None):
+    """Angle of a point round the head: 0 at the front, pi/2 at his left, +-pi at the back."""
+    c = c or SCALP[0]
+    return math.atan2(p[0] - c[0], -(p[1] - c[1]))
+
+
+def under_line(keys, lo=None, hi=None):
+    """A keep() for scalp_points: above the hairline `keys` ([(angle, z)] as hair_cap), and below
+    the line `hi` (a hat's rim, same form) if given."""
+    f = keyed(keys)
+    g = keyed(hi) if hi else None
+    return lambda p: p[2] > f(az(p)) and (g is None or p[2] < g(az(p))) and (lo is None or p[2] > lo)
+
+
+def comb_back(lift_front=0.35):
+    """Combed straight back: forward of the crown the hair goes back and a little up."""
+    return lambda p: Vector((0.0, 1.0, lift_front * max(0.0, -(p[1] - 0.0) / 0.1)))
+
+
+def comb_down(c=(0, 0.02, 1.76)):
+    """Falling from the crown in every direction."""
+    def f(p):
+        v = Vector(p) - Vector(c)
+        v.z = 0
+        return v.normalized() * 0.5 + Vector((0, 0, -1))
+    return f
+
+
+def toward(t, bias=(0, 0, 0)):
+    """Drawn towards a point (a ponytail's band, a bun)."""
+    return lambda p: (Vector(t) - Vector(p)).normalized() + Vector(bias)
+
+
+def from_part(x0, side_bias=0.0):
+    """Away from a parting along x = x0, over the head and down the side."""
+    def f(p):
+        s = 1.0 if p[0] > x0 else -1.0
+        return Vector((s, 0.25 + side_bias, -0.5))
+    return f
+
+
+# hairlines ([(angle round the head, z)], as hair_cap) and hat rims to keep under
+LINE_CROP = [(0.0, 1.726), (0.45, 1.722), (0.8, 1.712), (1.15, 1.694), (1.5, 1.672), (2.1, 1.640), (2.6, 1.616), (PI, 1.606)]
+LINE_HIGH = [(0.0, 1.752), (0.35, 1.744), (0.7, 1.722), (1.1, 1.700), (1.5, 1.676), (2.1, 1.642), (2.6, 1.616), (PI, 1.606)]   # receding at the temples
+LINE_WOMAN = [(0.0, 1.728), (0.5, 1.722), (0.9, 1.704), (1.3, 1.672), (1.6, 1.652), (2.2, 1.626), (PI, 1.600)]
+RIM = {     # (lowest z of the hat's rim by angle) minus a little, so hair stays out of it
+    "cap": [(0.0, 1.692), (1.0, 1.694), (PI / 2, 1.696), (2.2, 1.698), (PI, 1.700)],
+    "flat_cap": [(0.0, 1.688), (1.0, 1.692), (PI / 2, 1.696), (2.2, 1.704), (PI, 1.708)],
+    "beanie": [(0.0, 1.686), (1.0, 1.680), (PI / 2, 1.670), (2.2, 1.660), (PI, 1.652)],
+    "helmet": [(0.0, 1.700), (PI, 1.700)],
+    "trilby": [(0.0, 1.708), (PI, 1.708)],
+    "ballistic": [(0.0, 1.700), (0.9, 1.690), (PI / 2, 1.665), (2.2, 1.652), (PI, 1.650)],
+    "hood": [(0.0, 1.735), (0.5, 1.725), (0.9, 1.69), (PI / 2, 1.60), (PI, 1.50)],
+}
+
+
+def style(kind, mat, line=None, hat=None, count=None, length=None, seed=5, under=True, scalp=None, **kw):
+    """A head of hair (life size, from Head.build's extras): `kind` is
+      crop       short back and sides, a little longer on top, growing from the crown whorl
+      back       combed straight back from a high hairline (`length` on top)
+      bob        to the jaw all round with a fringe
+      curtains   parted in the middle, falling forward and to each side
+      pony       scraped back into a high ponytail (with the tail)
+      bun        drawn back from a side parting into a low bun at the nape, a strand loose
+      curls      a set of soft curls
+      flattop    a flat top: squared, with a sharp edge-up hairline (the sides are painted fades)
+      number2    a very short crop: a close layer with a broken, bristly edge
+      under      only what shows under a hat (`hat`: a key of RIM): sides, back, sideburns
+    over an under-layer (`hair_cap`) along the hairline `line`. Returns the objects."""
+    line = line or LINE_CROP
+    hi = RIM[hat] if hat else None
+    sc = scalp or Scalp()
+    out = []
+    crown = (0.0, 0.040, 1.775)
+    keep = under_line(line, hi=[(a, z - 0.004) for a, z in hi] if hi else None)
+    if under and kind != "flattop":
+        # the under-layer: the skin of the scalp itself, lifted a little (the ears left bare
+        # unless the hair covers them)
+        ears = kind not in ("bob", "curls")
+        inside = under_line(line, hi=[(a, z + 0.004) for a, z in hi] if hi else None)       # (a little way up under the hat)
+        ob = sc.layer("hair", mat, lambda p: inside(p) and not (ears and abs(p[0]) > 0.066 and p[2] < 1.70 and -0.01 < p[1] < 0.06))
+        if ob is None:
+            ob = hair_cap(mat, line, turn=0.006)
+        ob["hwm_dens"] = 0.45
+        k.rigid(ob)
+        out.append(ob)
+    if kind == "crop":
+        top = lambda p: lerp(kw.get("side", 0.014), kw.get("top", 0.030), ss((p[2] - 1.69) / 0.05))
+        out.append(locks("locks", mat, scalp_points(count or 140, keep, seed, sc), comb_down(crown), length or top, sc, width=0.0045, thick=0.0012, n=4,
+                         off=(0.0016, 0.0020), spin=0.15, seed=seed, tip_out=0.0010))
+    elif kind == "number2":
+        # the close layer, and short flat tufts all over it so it is not a smooth shell
+        out.append(locks("bristle", mat, scalp_points(count or 110, keep, seed, sc), comb_down(crown), length or 0.010, sc, width=0.0045, thick=0.0009,
+                         off=(0.0014, 0.0016), n=3, spin=0.3, seed=seed, tip_out=0.0008))
+    elif kind == "back":
+        top = lambda p: lerp(kw.get("side", 0.024), length or 0.060, ss((p[2] - 1.68) / 0.06))
+        # back over the crown, and down behind the ears
+        comb = lambda p: Vector((0.25 * sgn(p[0]) * ss((abs(p[0]) - 0.04) / 0.03), 1.0, -0.25 - 0.6 * ss(p[1] / 0.06)))
+        out.append(locks("locks", mat, scalp_points(count or 90, keep, seed, sc), comb, top, sc, width=0.0036, thick=0.0010, off=(0.0016, 0.0022), spin=0.05, seed=seed, n=5, tip_out=0.0006))
+    elif kind == "under":
+        def f(p):
+            a = az(p)
+            if abs(a) < 1.25:       # in front of the ear: down the sideburn
+                return Vector((0.0, 0.25, -1.0))
+            return Vector((0.0, 0.6, -1.0))
+        out.append(locks("locks", mat, scalp_points(count or 90, keep, seed, sc), f, length or 0.020, sc, width=0.0045, thick=0.0012,
+                         off=(0.0016, 0.0020), spin=0.12, seed=seed, tip_out=0.0008, n=4))
+    elif kind == "bob":
+        jaw = kw.get("jaw", 1.600)
+        def L(p):
+            if az(p) == 0 or abs(az(p)) < 0.55:      # the fringe: to just above the brows
+                return max(0.012, p[2] - 1.700 + 0.010)
+            return max(0.02, (p[2] - jaw) * 1.25 + 0.01)
+        out.append(locks("locks", mat, scalp_points(count or 90, keep, seed, sc), comb_down((0, 0.035, 1.775)), length or L, sc, width=0.0110, thick=0.0018,
+                         off=(0.003, 0.010), gravity=0.7, spin=0.15, seed=seed, n=7, tip_out=0.004, blunt=True))
+    elif kind == "curtains":
+        def f(p):
+            s = 1.0 if p[0] > 0 else -1.0
+            front = ss((0.02 - p[1]) / 0.06)
+            return Vector((s * (0.7 + 0.3 * front), -0.6 * front + 0.5 * (1 - front), -0.6))
+        def L(p):
+            return lerp(0.035, kw.get("top", 0.085), ss((p[2] - 1.68) / 0.06)) if p[1] < 0.03 else lerp(0.03, 0.05, ss((p[2] - 1.68) / 0.06))
+        out.append(locks("locks", mat, scalp_points(count or 80, keep, seed, sc), f, length or L, sc, width=0.0095, thick=0.0016,
+                         off=(0.002, 0.007), gravity=0.35, spin=0.12, seed=seed, n=7, tip_out=0.003))
+    elif kind == "pony":
+        band = Vector(kw.get("band", (0, 0.112, 1.735)))
+        out.append(locks("locks", mat, scalp_points(count or 70, keep, seed, sc), toward(band), lambda p: (Vector(p) - band).length * 0.95, sc, width=0.0090, thick=0.0013,
+                         off=(0.0010, 0.0030), spin=0.05, seed=seed, n=6, tip_out=0.0))
+        # the tail: locks from the band, out and down
+        bm_seeds = [band + Vector((0.011 * math.cos(a), 0.004, 0.011 * math.sin(a))) for a in [i / 14 * 2 * PI for i in range(14)]]
+        tail = Scalp((band.x, band.y - 0.01, band.z - 0.08), (0.02, 0.02, 0.09))     # a slim column for the tail to hang by
+        tail.bvh = None
+        out.append(locks("tail", mat, bm_seeds, lambda p: Vector((0, 0.45, -1.0)), kw.get("tail", 0.16), tail, width=0.0125, thick=0.0045, off=(0.0, 0.008),
+                         gravity=1.2, spin=0.3, seed=seed + 1, n=7, tip_out=0.004))
+    elif kind == "bun":
+        bun = Vector(kw.get("bun", (0, 0.112, 1.640)))
+        px = kw.get("part", 0.022)
+        def f(p):
+            t = (bun - Vector(p)).normalized()
+            # away from the parting first, then round to the bun
+            s = 1.0 if p[0] > px else -1.0
+            near = ss((0.035 - abs(p[0] - px)) / 0.035) * ss((0.0 - p[1]) / 0.05)
+            return t + Vector((s * 0.9 * near, 0, 0))
+        out.append(locks("locks", mat, scalp_points(count or 80, keep, seed, sc), f, lambda p: min((Vector(p) - bun).length * 1.05, 0.16), sc, width=0.0090, thick=0.0013,
+                         off=(0.0010, 0.0035), spin=0.04, seed=seed, n=7, tip_out=0.0))
+        # the bun: locks wound round it
+        coil = Scalp(tuple(bun), (0.020, 0.016, 0.020))
+        coil.bvh = None
+        cs = [bun + Vector((0.020 * math.cos(a), -0.004, 0.020 * math.sin(a))) for a in [i / 9 * 2 * PI for i in range(9)]]
+        out.append(locks("bun", mat, cs, lambda p: Vector((-(p[2] - bun.z), 0.0, p[0] - bun.x)), 0.06, coil, width=0.0100, thick=0.0040, off=(0.004, 0.010),
+                         curl=0.0, spin=0.1, seed=seed + 2, n=6, tip_out=0.002))
+        # a strand loose at the temple
+        t0 = kw.get("strand", (0.060, -0.040, 1.690))
+        out.append(locks("strand", mat, [Vector(t0)], lambda p: Vector((0.15, -0.15, -1.0)), 0.075, sc, width=0.0050, thick=0.0014, off=(0.002, 0.006),
+                         gravity=0.8, spin=0.0, seed=seed + 3, n=6, tip_out=0.004))
+    elif kind == "curls":
+        out.append(locks("curls", mat, scalp_points(count or 70, keep, seed, sc), comb_down((0, 0.03, 1.78)), length or 0.040, sc, width=0.0085, thick=0.0045,
+                         off=(0.004, 0.010), curl=kw.get("curl", 120.0), spin=PI, seed=seed, n=6, tip_out=0.002))
+    elif kind == "flattop":
+        c, r = (0, 0.016, 1.684), (0.0805, 0.1005, 0.090)
+        ob = dome("hair", c, r, mat, keyed(line), z_top=kw.get("top", 1.772), nth=28, nphi=4, power=0.55, turn=0.004, top_in=0.010)
+        ob["hwm_dens"] = 0.5
+        k.rigid(ob)
+        out.append(ob)
+    for ob in out:
+        k.rigid(ob)
+    return out
+
+
+def brows(mat, bushy=1.0, col_seed=3, lift=0.0006, spread=1.0):
+    """Eyebrows with volume: a row of short tufts along each brow, rooted in the skin over the
+    brow bone (found on the head's mesh), lying outwards and a little up; `bushy` lengthens and
+    thickens them (an old man's). They move with the brow bones (weighted as the face)."""
+    import random
+    rnd = random.Random(col_seed)
+    if HEAD is None:
+        return []
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    bvh = BVHTree.FromObject(HEAD, dg)
+    out = []
+    for s in (1, -1):
+        bm = bmesh.new()
+        nt = int(round(9 * spread))
+        for row in range(2):
+            for i in range(nt):
+                u = (i + 0.5 * row + rnd.uniform(-0.2, 0.2)) / nt       # 0 inner end .. 1 outer end
+                x = s * (0.012 + 0.036 * u * spread)
+                z = 1.6755 + 0.0055 * math.sin(u * PI * 0.9) + (0.0022 if row else -0.0010) - 0.003 * u * u
+                hit = bvh.ray_cast(Vector((x, -0.2, z)), Vector((0, 1, 0)))
+                if hit[0] is None:
+                    continue
+                q, nm = hit[0], hit[1].normalized()
+                # the hairs lie out along the brow and a little up; the inner ones stand up more
+                d = Vector((s * (0.55 + 0.45 * u), 0.0, 0.55 - 0.45 * u + 0.15 * rnd.uniform(-1, 1)))
+                d = (d - nm * d.dot(nm)).normalized()
+                L = (0.0065 + 0.004 * bushy) * rnd.uniform(0.8, 1.2) * (1.15 - 0.3 * u)
+                w = (0.0016 + 0.0009 * bushy) * rnd.uniform(0.8, 1.2) * (1.0 - 0.35 * u)
+                t = (0.0008 + 0.0007 * bushy)
+                pts, frames = [], []
+                for j in range(4):
+                    tt = j / 3
+                    p = q + nm * (lift + 0.0006 + 0.0016 * bushy * math.sin(tt * PI * 0.8)) + d * L * tt + nm * 0.0012 * bushy * tt * tt
+                    pts.append(p)
+                for j, p in enumerate(pts):
+                    tg = (pts[min(j + 1, 3)] - pts[max(j - 1, 0)]).normalized()
+                    sd = tg.cross(nm).normalized()
+                    frames.append((sd, sd.cross(tg).normalized()))
+                _lock_mesh(bm, pts, frames, [w, w * 0.95, w * 0.6, 0.0], [t, t * 0.8, t * 0.5, 0.0])
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
+        ob = k._add("brow", bm, mat)
+        ob["hwm_dens"] = 0.6
+        k.face(ob)
+        out.append(ob)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------
@@ -1734,8 +2177,11 @@ def downsample(path, factor=2, kind="colour"):
         v = a[:, :, :3] * 2.0 - 1.0
         v /= np.maximum(np.linalg.norm(v, axis=2, keepdims=True), 1e-6)
         a[:, :, :3] = v * 0.5 + 0.5
-    a[:, :, 3] = 1.0
-    hwm.write_png(path, a)
+    # an atlas with see-through texels (window glass, hwm.Kit.finish `alpha`) keeps its alpha
+    keep = kind == "colour" and bool((a[:, :, 3] < 0.995).any())
+    if not keep:
+        a[:, :, 3] = 1.0
+    hwm.write_png(path, a, alpha=keep)
     return w // factor
 
 

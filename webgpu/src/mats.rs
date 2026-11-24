@@ -14,9 +14,10 @@ use crate::surfaces::{is_ground, Foliage, Ground};
 use bevy::{
     asset::{embedded_asset, RenderAssetUsages},
     image::{CompressedImageFormats, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor, ImageType},
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
-    render::render_resource::{AsBindGroup, Extent3d, TextureDimension, TextureFormat},
+    render::render_resource::{AsBindGroup, Extent3d, RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureDimension, TextureFormat},
     shader::ShaderRef,
 };
 use chore_core::gfx::Mat;
@@ -27,20 +28,48 @@ use std::collections::HashMap;
 pub type Paint = ExtendedMaterial<StandardMaterial, Lacquer>;
 
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+#[bind_group_data(LacquerKey)]
 pub struct Lacquer {
     /// x: how far the metallic flakes tilt (0 = solid colour), y: flakes per unit of uv,
-    /// z: 1 for glass, w: metallic of the paint under the lacquer
+    /// z: 1 for glass, 2 for an atlas glazed where its alpha says (`glazed_of`), w: metallic of
+    /// the paint under the lacquer
     #[uniform(100)]
     pub params: Vec4,
     /// x: how much of the roughness map's variation the pigment keeps, y: the roughness it varies
     /// about, z: strength of the reflected town, w: roughness of the mirror layer
     #[uniform(100)]
     pub more: Vec4,
+    /// a whole model drawn blended because some of it is glass: it writes depth like a solid
+    pub glazed: bool,
+}
+
+#[repr(C)]
+#[derive(Eq, PartialEq, Hash, Copy, Clone)]
+pub struct LacquerKey {
+    glazed: bool,
+}
+
+impl From<&Lacquer> for LacquerKey {
+    fn from(l: &Lacquer) -> Self {
+        Self { glazed: l.glazed }
+    }
 }
 
 impl MaterialExtension for Lacquer {
     fn fragment_shader() -> ShaderRef {
         "embedded://chore_client/paint.wesl".into()
+    }
+
+    fn specialize(_: &MaterialExtensionPipeline, descriptor: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, key: MaterialExtensionKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
+        // A glazed model (the phone box) is solid paint and glass in one mesh, so it is drawn in
+        // the blended pass; writing depth keeps its solid parts in front of each other (the glass
+        // comes last in the mesh, so it is drawn over whatever it covers)
+        if key.bind_group_data.glazed {
+            if let Some(ds) = descriptor.depth_stencil.as_mut() {
+                ds.depth_write_enabled = Some(true);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -107,6 +136,8 @@ pub struct Mats {
     /// window glass, and a texture burnt black
     tint: HashMap<(usize, u32), MatHandle>,
     glass: HashMap<usize, Handle<Paint>>,
+    /// atlases with glass in them, by texture id
+    glazed: HashMap<usize, Handle<Paint>>,
     burnt: HashMap<usize, Handle<StandardMaterial>>,
     /// the renderer settings the materials were last set up for
     tuned: Option<Tune>,
@@ -150,6 +181,7 @@ fn paint_of(base: &StandardMaterial, t: usize, rgb: u32, tune: &Tune) -> Paint {
             params: Vec4::new(if metal > 0.0 { tune.flake } else { 0.0 }, 2600.0, 0.0, metal),
             // the map gives paint 0.4
             more: Vec4::new(tune.paint_var, 0.4 * m_rough(tune, metal), tune.skyline, tune.coat_rough),
+            glazed: false,
         },
     }
 }
@@ -166,8 +198,23 @@ fn glass_of(tune: &Tune) -> Paint {
             reflectance: 0.5,
             ..default()
         },
-        extension: Lacquer { params: Vec4::new(0.0, 0.0, 1.0, 0.0), more: Vec4::new(1.0, 0.0, tune.skyline, tune.glass_rough) },
+        extension: Lacquer { params: Vec4::new(0.0, 0.0, 1.0, 0.0), more: Vec4::new(1.0, 0.0, tune.skyline, tune.glass_rough), glazed: false },
     }
+}
+
+/// A Blender-built atlas with window glass in it (texels with an alpha under a half, written by
+/// `hwm.Kit.finish(alpha=)`: the phone box): the model's own material everywhere else, and the
+/// glass as in `glass_of`, tinted by the texel and as clear as its alpha says.
+fn glazed_of(base: &StandardMaterial, tune: &Tune) -> Paint {
+    Paint {
+        base: StandardMaterial { alpha_mode: AlphaMode::Premultiplied, ..base.clone() },
+        extension: Lacquer { params: Vec4::new(0.0, 0.0, 2.0, 0.0), more: Vec4::new(1.0, 0.0, tune.skyline, tune.glass_rough), glazed: true },
+    }
+}
+
+/// Is this a glazed atlas (see `glazed_of`)? `make_shipped` marks it so.
+fn is_glazed(m: &StandardMaterial) -> bool {
+    m.alpha_mode == AlphaMode::Premultiplied
 }
 
 impl Mats {
@@ -186,6 +233,9 @@ impl Mats {
                 }
                 if let (tex::T_TREES, Some(h)) = (t, &self.trees) {
                     return MatHandle::Foliage(h.clone());
+                }
+                if let Some(base) = materials.get(&self.tex[t]).filter(|m| is_glazed(m)).cloned() {
+                    return MatHandle::Paint(self.glazed.entry(t).or_insert_with(|| paints.add(glazed_of(&base, &tune))).clone());
                 }
                 self.tex[t].clone()
             }
@@ -279,6 +329,12 @@ impl Mats {
         for h in self.glass.values() {
             if let Some(mut m) = paints.get_mut(h) {
                 *m = glass_of(tune);
+            }
+        }
+        for (t, h) in &self.glazed {
+            let base = materials.get(&self.tex[*t]).cloned().unwrap_or_default();
+            if let Some(mut m) = paints.get_mut(h) {
+                *m = glazed_of(&base, tune);
             }
         }
     }
@@ -615,7 +671,10 @@ fn apply_maps(m: &mut StandardMaterial, maps: Option<&Maps>, t: usize, tune: &Tu
 pub fn make_shipped(t: usize, png: &[u8], materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> Result<Handle<StandardMaterial>, String> {
     let (w, h, rgba) = decode(png, true)?;
     let cut = has_cutout(&rgba);
-    let mut m = StandardMaterial { base_color_texture: Some(images.add(image(w, h, rgba, true, false))), alpha_mode: if cut { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque }, ..default() };
+    // glass (a good few texels well above nothing and under a half) rather than a cut-out
+    let glass = cut && rgba.chunks_exact(4).filter(|p| (24..128).contains(&p[3])).count() > 64;
+    let alpha_mode = if glass { AlphaMode::Premultiplied } else if cut { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque };
+    let mut m = StandardMaterial { base_color_texture: Some(images.add(image(w, h, rgba, true, false))), alpha_mode, ..default() };
     apply_maps(&mut m, None, t, &Tune::default());
     Ok(materials.add(m))
 }

@@ -403,10 +403,14 @@ def phonebox():
     for sx in (-1, 1):
         for sy in (-1, 1):
             k.box("post", (0.07, 0.07, 1.95), (sx * (hs - 0.035), sy * (hs - 0.035), 0.12 + 0.975), paintm, bevel=0.008)
-    glass = paint("glass", (0.035, 0.05, 0.06), [
-        {"c": (0, 0, 1.5), "r": (9, 9, 9), "col": (0.30, 0.36, 0.42), "a": 0.55, "soft": 0.1, "noise": 2.2, "thresh": 0.52, "width": 0.05, "stretch": (1.0, 1.0, 0.25)},
-        {"c": (0, 0, 0.3), "r": (9, 9, 0.5), "col": GRIME, "a": 0.4, "soft": 1.0}], rough=0.1)
-    # each glazed side: a kick panel, a glass sheet, glazing bars
+    # real glass: a thin pane in each opening, its own part `glass` (written last, so a client that
+    # blends draws it after the rest of the kiosk), see-through in the atlas's alpha (`alpha=` in
+    # build): a smoky grey-green, dirtier towards the foot
+    glass = paint("glass", (0.05, 0.065, 0.065), [{"c": (0, 0, 0.45), "r": (9, 9, 0.35), "col": GRIME, "a": 0.35, "soft": 1.0}], mottle=0.05, rough=0.08, surf="glass")
+    pull = paint("pull", (0.35, 0.36, 0.37), mottle=0.15, rough=0.3)
+    # each glazed side: a kick panel, slim glazing bars (two columns of four panes, the bars where
+    # the town lays the night-time glow of the panes: core/src/town/graph.rs phone_kiosk), the glass
+    BARS = (0.53, 0.89, 1.25, 1.61, 1.99)
     for i, rz in enumerate((0.0, PI / 2, -PI / 2, PI)):
         R = Matrix.Rotation(rz, 3, "Z")
 
@@ -419,12 +423,33 @@ def phonebox():
                 put("back_rail", (S - 0.12, 0.045, 0.06), (0, -hs + 0.028, z), paintm, 0.006)
             continue
         put("kick", (S - 0.13, 0.035, 0.40), (0, -hs + 0.03, 0.32), paintm, 0.006)
-        put("glass", (S - 0.13, 0.012, 1.50), (0, -hs + 0.035, 1.27), glass)
-        for z in (0.53, 0.89, 1.25, 1.61, 1.99):
-            put("bar_h", (S - 0.13, 0.04, 0.035 if 0.6 < z < 1.9 else 0.06), (0, -hs + 0.03, z), paintm, 0.004)
-        put("bar_v", (0.035, 0.04, 1.46), (0, -hs + 0.03, 1.26), paintm, 0.004)
-        if i == 0:          # the door: a pull handle and its frame line
-            put("pull", (0.03, 0.035, 0.26), (hs - 0.12, -hs - 0.005, 1.12), paint("pull", (0.35, 0.36, 0.37), mottle=0.15, rough=0.3), 0.008)
+        for z in BARS:
+            put("bar_h", (S - 0.13, 0.030, 0.022 if 0.6 < z < 1.9 else 0.06), (0, -hs + 0.03, z), paintm, 0.003)
+        put("bar_v", (0.022, 0.030, 1.46), (0, -hs + 0.03, 1.26), paintm, 0.003)
+        # a pane in each opening, its edges hidden in the bars
+        for z0, z1 in zip(BARS, BARS[1:]):
+            for x0, x1 in ((-(S - 0.13) / 2, -0.011), (0.011, (S - 0.13) / 2)):
+                k.set_part("glass", (0, 0, 0))
+                put("pane", (x1 - x0, 0.005, z1 - z0), ((x0 + x1) / 2, -hs + 0.031, (z0 + z1) / 2), glass)
+                k.set_part("body")
+        if i == 0:          # the door: a pull handle outside and a grab bar inside
+            put("pull", (0.03, 0.035, 0.26), (hs - 0.12, -hs - 0.005, 1.12), pull, 0.008)
+            put("grab", (0.025, 0.03, 0.30), (hs - 0.12, -hs + 0.068, 1.12), pull, 0.008)
+    # inside: the telephone on the back wall (a steel cabinet with a dial, a coin slot and the
+    # handset on its cradle, the cord hanging in a loop), a shelf under it, a lamp in the ceiling
+    steel = paint("steel_case", (0.16, 0.165, 0.17), [zband(1.10, 1.115, (0.05, 0.05, 0.05), a=0.6, soft=0.4)] + grime(1.1, 0.25), mottle=0.12, rough=0.35, surf="metal")
+    black = paint("handset_plastic", (0.015, 0.015, 0.017), mottle=0.05, rough=0.3)
+    yb = hs - 0.045 - 0.06
+    k.box("phone_case", (0.21, 0.12, 0.34), (0.05, yb, 1.42), steel, bevel=0.012)
+    k.box("phone_plate", (0.13, 0.008, 0.10), (0.05, yb - 0.064, 1.50), paint("dial_plate", (0.55, 0.55, 0.52), [{"c": (0.05, 0, 1.50), "r": (0.045, 1, 0.035), "col": (0.05, 0.05, 0.05), "a": 0.8, "soft": 0.2, "noise": 300.0, "thresh": 0.5, "width": 0.3}], rough=0.4), bevel=0.003)
+    k.box("coin_slot", (0.05, 0.010, 0.012), (0.05, yb - 0.064, 1.36), black)
+    k.box("cradle", (0.03, 0.05, 0.10), (-0.075, yb - 0.02, 1.45), steel, bevel=0.006)
+    k.tube("handset", [(-0.085, yb - 0.035, 1.53), (-0.088, yb - 0.04, 1.47), (-0.088, yb - 0.04, 1.40), (-0.085, yb - 0.035, 1.34)], 0.016, black, segs=8)
+    cord = [(-0.07, yb - 0.04, 1.33)] + [(-0.07 + 0.02 * math.sin(t * 3), yb - 0.05 - 0.01 * math.sin(t), 1.33 - 0.22 * math.sin(t * PI / 6)) for t in [j / 2 for j in range(1, 12)]] + [(0.0, yb - 0.03, 1.30)]
+    k.tube("cord", cord, 0.004, black, segs=5)
+    k.box("shelf", (0.50, 0.20, 0.025), (0, hs - 0.045 - 0.10, 1.02), paint("shelf_wood", (0.10, 0.06, 0.035), mottle=0.2, rough=0.6, surf="wood"), bevel=0.004)
+    k.box("directory", (0.20, 0.14, 0.04), (0.10, hs - 0.045 - 0.10, 1.053), paint("directory_card", (0.55, 0.50, 0.30), [zband(1.06, 1.075, (0.20, 0.05, 0.04), a=0.9, soft=0.3)], mottle=0.2, rough=0.8), rot=(0, 0, 0.2), bevel=0.004)
+    k.cyl("ceiling_lamp", 0.07, 0.03, (0, 0, 2.035), paint("lamp_glass", (0.75, 0.72, 0.62), rough=0.2), segs=12)
     # head: a deep fascia with a lettered panel on each side, then a shallow squared dome
     k.box("fascia", (S + 0.02, S + 0.02, 0.24), (0, 0, 2.17), paintm, bevel=0.012)
     signm = paint("sign", (0.62, 0.60, 0.52), [{"c": (0, 0, 2.17), "r": (9, 9, 9), "col": GRIME, "a": 0.3, "soft": 0.1, "noise": 20.0, "thresh": 0.55, "width": 0.1}], rough=0.5)
@@ -713,11 +738,15 @@ def beacon():
 PROPS = {"fridge": fridge, "washer": washer, "cooker": cooker, "bale": bale, "roundbale": roundbale, "roundbale_hay": roundbale_hay, "stall": stall, "board": board,
          "phonebox": phonebox, "postbox": postbox, "wheelie": wheelie, "trolley": trolley, "cone": cone, "bench": bench, "skip": skip, "beacon": beacon}
 GREY = (0.22, 0.22, 0.23)
+# see-through materials, by prop: the opacity written into the atlas's alpha (assets/MAPS.md,
+# "Glass"). Under a half: the WebGL client cuts the pane out, the WebGPU client draws it as glass.
+ALPHA = {"phonebox": {"glass": 0.34}}
 
 
 def build(name):
     global k
     k = pk.begin()
+    k.skeleton = None       # props are rigid parts ("HWM2"); person_kit.begin() is for people
     k.bevel_r = 0.004
     pk.DEFAULT_SURF, pk.FOLD = "paint", 0.0     # an unnamed surface on a prop is painted metal or plastic, not clothing
     size, tex = PROPS[name]()
@@ -730,7 +759,8 @@ def build(name):
         return {"previews": k.previews("prop_%s_q" % name, None, views, res=res, ground=GREY, samples=16, sheet=2)[-1:]}
     ss_ = int(ARGS.get("ss", 2))      # baked larger and box-filtered down to the shipped size
     r = k.finish("prop_" + name, tex=tex * ss_, ao_strength=0.0 if name == "beacon" else 0.8, margin=0.006, bake_margin=max(3, tex * ss_ // 128), previews=views, sharp=40, res=res, ground=GREY, sheet=2,
-                 maps=name != "beacon", maps_view=False)       # the beacon is one flat colour, drawn unlit
+                 maps=name != "beacon", maps_view=False,       # the beacon is one flat colour, drawn unlit
+                 alpha=ALPHA.get(name))
     pk.downsample_all(r, ss_, "prop_" + name, ("maps", (1.0 * R, -1.5 * R, 0.5 * h + 0.55 * R), (0, 0, h * 0.48), 62), res=(800, 800), ground=GREY)
     return {"tris": r["total_tris"], "parts": {p: s["tris"] for p, s in r["parts"].items()}, "tex": tex, "size": size, "sheet": r["previews"][-1], "maps": r.get("maps_preview"), "bake_seconds": r["bake_seconds"]}
 

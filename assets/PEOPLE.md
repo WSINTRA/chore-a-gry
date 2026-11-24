@@ -112,7 +112,25 @@ fused on after; `head_post` sets the sockets, creases, nostrils, lip volume, the
 cheek under the eye (`malar`) and the floor under the jaw (`jawline`). The face bones (eyes,
 brows, mouth corners, jaw hinge) stay where `hwm.HumanSkeleton` puts them, so every head shares
 the rig. An average man is about 0.14 m across the cheekbones and 0.12 m at the angles of the
-jaw; `cheek` is 0 for a hollow face (only Mallone) and about 1 for a full one.
+jaw; `cheek` is 0 for a hollow face and about 1 for a full one (Mallone's, the fullest, is 1.45,
+with jowls, a double chin that `chin2_w` widens back to the jaw, and a thick neck, `neck_r`).
+
+Hair is geometry (`person_kit.style`): a close under-layer over the scalp (`hair_cap`) along a
+hairline, and over it a few dozen locks (`locks`): tapered three-sided clumps rooted on the scalp,
+laid along a combing direction (from the crown whorl, straight back, from a parting, towards a
+band or a bun), pulled by gravity and kept off the head's own mesh, their tips lifted so the
+outline breaks. The kinds are `crop`, `back`, `bob`, `curtains`, `pony`, `bun`, `curls`,
+`flattop`, `number2`, and `under` (only what shows under a hat: `person_kit.RIM` keeps it out of
+each hat). The under-layer is the head's own skin inside the hairline, copied, rounded and lifted
+a millimetre (`Scalp.layer`), so the hairline thins to nothing instead of ending in a shell's
+edge. Locks are rigid with the head. Hair pieces are marked `ob["hwm_dens"] < 1`, and
+`hwm.Kit.finish` leaves them out of the unwrap: they share a strip down the right-hand edge of
+the atlas (one band per material: hair, brows), mapped from their position, so hundreds of locks
+do not crowd the face out of a 512 atlas. `person_kit.brows` gives eyebrows volume: two rows of
+short tufts on the brow found on the head's mesh, weighted as the face so they follow the brow
+bones (Abraham, the old lad, Mallone). The painted crop stays under all of it as the scalp's
+shadow. Alpha cards were not used: both clients would cut them out at a half, which at 512
+pixels leaves hair ragged and thin at a distance; locks look the same in both.
 
 Six sculpts are shared across the townspeople: `lad` (lean young man, short nose), `wiry` (lean
 cheeks, strong nose with a bump), `bloke` (broad jaw, full cheeks, broad nose, thick neck), `old`
@@ -130,25 +148,25 @@ dark; the first set were all one pink that burnt out to white in the sun.
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 9912 | `lad` | pale, freckled; mousy crop | white baseball cap | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 9678 | `wiry` | black; black flat-top fade (hair shell + painted sides) | none | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 9760 | `bloke` | ruddy; dark crop, stubble | none | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 10418 | `lad` | fair, freckled; ginger crop | dark baseball cap | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | 10196 | `old` | ruddy, weathered, lined; grey, receding | tweed flat cap (the player's cap, lighter) | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 9900 | `lass` | fair; blonde, scraped back | hair shell + high ponytail, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 10598 | `woman` | pale; brown bob with a fringe | bob (hair shell to the jaw) | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 10254 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 9592 | `lad` | sallow, stubble; dark | hood up (part of the head) | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 10226 | `wiry` | brown (South Asian); black curtains | none (hair blob) | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 10652 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 10722 | `wiry` | pale; ginger crop | custodian helmet | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 11000 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
-| `person_abraham` | 11799 | `abraham` | olive, weathered (forehead, nose, cheekbones), deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
-| `person_sophi` | 10482 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | hair blob with the bun | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
-| `person_maureen` | 10466 | `maureen` | pale, rosy, lined; grey hair set in soft curls | set curls (hair blob) | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
-| `person_lieutenant` | 10136 | `lieutenant` | sallow, high colour, stubbled; brown number-two crop | thin hair shell | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
-| `person_mallone` | 11578 | `mallone` | pale, sallow; thinning fair-grey hair combed back | hair shell, high hairline | thin | long charcoal overcoat (skirt halves on the thighs) over a grey pinstripe suit, white shirt, black tie; black shoes |
-| `person_constable` | 10608 | `constable` | ruddy; brown crop | custodian helmet | solid | as `person_bobby_hivis` |
+| `person_trackie` | 14044 | `lad` | pale, freckled; mousy crop | white baseball cap; short locks at the sides and nape under it | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 12347 | `wiry` | black; black flat-top fade | flat top with a sharp edge-up (shaped mesh), sides a painted fade | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 13721 | `bloke` | ruddy; dark crop, stubble | `crop`: locks from the crown whorl | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 14506 | `lad` | fair, freckled; ginger crop | dark baseball cap; locks under it | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 15002 | `old` | ruddy, weathered, lined; grey, receding | tweed flat cap; grey locks under it; grey brows with volume | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 14628 | `lass` | fair; blonde, scraped back | `pony`: locks drawn to a high ponytail of hanging locks, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 17732 | `woman` | pale; brown bob with a fringe | `bob`: locks to the jaw, cut square, fringe | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 14834 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff; locks under it | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 12520 | `lad` | sallow, stubble; dark | hood up (part of the head), a fringe of locks under it | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 16232 | `wiry` | brown (South Asian); black curtains | `curtains`: locks parted in the middle, falling forward and aside | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 15799 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss; locks under it | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 15735 | `wiry` | pale; ginger crop | custodian helmet; locks under it | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 18410 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip; locks under it | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_abraham` | 17770 | `abraham` | olive, weathered (forehead, nose, cheekbones), deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front; white locks over the ears and to the collar; white brows with volume | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
+| `person_sophi` | 16110 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | `bun`: locks swept from the parting to a bun of wound locks, a strand loose at the temple | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
+| `person_maureen` | 16806 | `maureen` | pale, rosy, lined; grey hair set in soft curls | `curls`: curled locks over a close layer | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
+| `person_lieutenant` | 14354 | `lieutenant` | sallow, high colour, stubbled; brown number-two crop | `number2`: a close layer with short flat tufts | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
+| `person_mallone` | 22541 | `mallone` | pale with high colour; thinning fair-grey hair combed back; fair brows with volume | `back`: locks combed straight back from a high hairline | heavy-set: a deep gut and chest, thick neck and limbs, soft hands | long camel cashmere overcoat (skirt halves on the thighs) open over a charcoal suit and an open-necked pale blue shirt; heavy gold chain at the throat, gold watch (left) and bracelet (right); polished black shoes |
+| `person_constable` | 15783 | `constable` | ruddy; brown crop | custodian helmet; locks under it | solid | as `person_bobby_hivis` |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the
@@ -175,7 +193,7 @@ depth z, game space).
 | `prop_roundbale_hay` | 1392 | 512 | 1.18, 1.25, 1.25 | the same bale unwrapped: straw, rolled rings showing on the ends |
 | `prop_stall` | 3125 | 512 | 1.80, 1.19, 0.69 | pasting table on trestles, tartan blanket, bric-a-brac (books, video cassettes, teapot, plates, cups, lamp, wireless, box of records, toy car, vase), cardboard sign "ALL 50p" |
 | `prop_board` | 875 | 512 | 1.53, 2.14, 0.22 | wooden noticeboard on two posts with a little roof, cork face, header "WORK GOING", twelve pinned cards |
-| `prop_phonebox` | 2148 | 512 | 0.99, 2.47, 0.99 | red telephone kiosk of our own design: glazed on three sides (opaque painted glass), panelled back, lettered fascia, squared dome |
+| `prop_phonebox` | 2906 (body 2618, glass 288) | 512, RGBA | 0.99, 2.47, 0.99 | red telephone kiosk of our own design: glazed on three sides with real glass (part `glass`: see-through in the atlas's alpha, `assets/MAPS.md` "Glass") between slim glazing bars, panelled back, lettered fascia, squared dome; inside a telephone (cabinet, dial plate, coin slot, handset on its cradle, cord), a shelf with a directory, a ceiling lamp |
 | `prop_postbox` | 740 | 256 | 0.53, 1.56, 0.52 | red pillar box: black base, slot under a hood, collection plate, painted door outline; no cypher |
 | `prop_wheelie` | 834 (body 312, body_paint 522) | 256 | 0.62, 1.07, 0.87 | wheelie bin; parts `body_paint` (tub and lid, neutral grey, tint this) and `body` (wheels, axle, handle, hinges) |
 | `prop_trolley` | 940 | 256 | 0.56, 1.05, 1.04 | shopping trolley: wire basket modelled as thin bars, tube chassis, red plastic handle and seat flap, castors |
@@ -196,8 +214,9 @@ Lettering is invented and generic: "POLICE" (armed officer's patches), "TELEPHON
 crests, cyphers, logos or brand marks; the constable's helmet plate is a plain eight-pointed star,
 the football shirts are plain stripes, the tracksuit has two stripes.
 
-The trolley's basket is real geometry (thin three-sided bars), not an alpha-cut texture, because
-`finish()` bakes opaque atlases.
+The trolley's basket is real geometry (thin three-sided bars), not an alpha-cut texture: `finish()`
+bakes opaque atlases unless it is asked for an alpha (`alpha=`, the phone box's glass), and props are
+built without the people's skeleton (`k.skeleton = None` in `props.build`), so they stay "HWM2".
 
 ## Rebuilding
 

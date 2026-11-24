@@ -1,9 +1,15 @@
 {
  "parts": [
-  "body"
+  "body",
+  "glass"
  ],
  "pivots": {
   "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "glass": [
    0.0,
    0.0,
    -0.0

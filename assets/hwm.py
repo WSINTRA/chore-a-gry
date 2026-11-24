@@ -802,11 +802,12 @@ class Kit:
             me.transform(ob.matrix_world)
             me["hwm_rigid"] = int(ob.get("hwm_rigid", 0))
             me["hwm_face"] = int(ob.get("hwm_face", 0))
+            me["hwm_dens"] = float(ob.get("hwm_dens", 1.0))
             out.append((me, part, [s.material for s in ob.material_slots]))
         return out
 
     def finish(self, name, tex=2048, ao_strength=0.75, margin=0.004, previews=(), explode_ao=False, density=None, sharp=42, res=(1400, 900), ground=(0.13, 0.2, 0.07), sheet=0, bake_margin=6, variants=None, variant_tex=None,
-               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700)):
+               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700), alpha=None):
         """`explode_ao` moves the parts apart for the occlusion bake, so a part that moves in the
         game is not shadowed by its neighbours' rest pose. `density` = {part: factor} gives a part
         more (or less) than its share of the atlas. `variants` = {suffix: fn}: after the main bake
@@ -817,12 +818,19 @@ class Kit:
         `tex`) and `<name>_r.png` (occlusion, roughness, metallic in R, G, B; `orm_tex` pixels,
         default `tex` up to 1024), and the comparison render assets/out/<name>_maps.png from
         `maps_view` (label, camera, target, lens), or a list of them (the others go to
-        <name>_maps_<label>.png); default the first preview, or automatic; False skips it."""
+        <name>_maps_<label>.png); default the first preview, or automatic; False skips it.
+        `alpha` = {material name: opacity} writes the colour atlas with an alpha channel: those
+        materials get that opacity (window glass: under a half, so a client that only cuts out
+        leaves the pane open and one that blends draws it as glass; see assets/MAPS.md), the
+        rest 1."""
         scene = self.scene
         # 1. one joined mesh, remembering which part every face belongs to
         parts = sorted(set(p for _, p in self.objs), key=lambda p: (p != "body", p))
         joined = bmesh.new()
         layer = joined.faces.layers.int.new("part")
+        # pieces marked `ob["hwm_dens"]` < 1 (hair) share a strip of the atlas instead of being unwrapped (step 2)
+        dens_l = joined.faces.layers.float.new("dens")
+        any_dens = False
         lpl = joined.verts.layers.float_vector.new("lp")
         mats = []
         skin_w, skin_parts = [], []     # per joined vertex: its bone weights (one row per bone) and its part, when skinned
@@ -840,6 +848,8 @@ class Kit:
             tmp.to_mesh(me)
             tmp.free()
             base = len(joined.verts)
+            dens = float(me.get("hwm_dens", 1.0))
+            any_dens = any_dens or dens != 1.0
             lp = me.attributes.get("lp")
             for v in me.vertices:
                 nv = joined.verts.new(v.co)
@@ -852,6 +862,7 @@ class Kit:
                 except ValueError:
                     continue
                 f[layer] = parts.index(part)
+                f[dens_l] = dens
                 f.smooth = p.use_smooth
                 m = slots[p.material_index] if slots else None
                 if m not in mats:
@@ -881,24 +892,71 @@ class Kit:
             pass
 
         # 2. unwrap into one atlas
+        # Pieces marked `ob["hwm_dens"]` < 1 (hair: hundreds of small locks) are not unwrapped as
+        # islands of their own, which would crowd the face out of the atlas: they all share a strip
+        # down the right-hand edge, mapped from their position, and bake their (even) colour there
         me.uv_layers.new(name="UVMap")
+        STRIP = 0.045
+        da = me.attributes["dens"].data
+        shared = [da[p.index].value < 1.0 for p in me.polygons] if any_dens else None
+
+        def select_own():
+            # (in edit mode, through bmesh, so vertices and edges follow the faces)
+            # the shared faces are hidden, so unwrapping and packing leave them out
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.reveal(select=False)
+            bpy.ops.mesh.select_all(action="SELECT")
+            ebm = bmesh.from_edit_mesh(me)
+            ebm.faces.ensure_lookup_table()
+            for f in ebm.faces:
+                if shared[f.index]:
+                    f.select_set(False)
+                    f.hide_set(True)
+            bmesh.update_edit_mesh(me)
         bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
+        if shared:
+            select_own()
+        else:
+            bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=margin)
         bpy.ops.object.mode_set(mode="OBJECT")
-        if density:
+        if density or any_dens:
             uvd = me.uv_layers.active.data
             pa = me.attributes["part"].data
             for p in me.polygons:
-                f = density.get(parts[pa[p.index].value], 1.0)
+                if shared and shared[p.index]:
+                    continue
+                f = (density or {}).get(parts[pa[p.index].value], 1.0)
                 if f != 1.0:
                     for li in p.loop_indices:
                         uvd[li].uv = uvd[li].uv * f
             bpy.ops.object.mode_set(mode="EDIT")
-            bpy.ops.mesh.select_all(action="SELECT")
+            if shared:
+                select_own()
+            else:
+                bpy.ops.mesh.select_all(action="SELECT")
             bpy.ops.uv.select_all(action="SELECT")
             bpy.ops.uv.pack_islands(rotate=True, margin=margin)
             bpy.ops.object.mode_set(mode="OBJECT")
+            if shared:
+                uvd = me.uv_layers.active.data      # (edit mode replaced the data)
+                # one band of the strip per material (the hair, the brows)
+                band = sorted(set(p.material_index for p in me.polygons if shared[p.index]))
+                nb = len(band)
+                for p in me.polygons:
+                    b = band.index(p.material_index) if shared[p.index] else 0
+                    for li, vi in zip(p.loop_indices, p.vertices):
+                        if shared[p.index]:
+                            c = me.vertices[vi].co
+                            uvd[li].uv = (1.0 - STRIP + 0.004 + (STRIP - 0.008) * ((c.x + c.y) * 7.0 % 1.0), (b + 0.03 + 0.94 * (c.z * 5.0 % 1.0)) / nb)
+                        else:
+                            uvd[li].uv = (uvd[li].uv[0] * (1.0 - STRIP - 0.004), uvd[li].uv[1])
+                for p in me.polygons:
+                    p.select, p.hide = True, False
+                for v in me.vertices:
+                    v.hide = False
+                for e in me.edges:
+                    e.hide = False
 
         # 3. bake colour, ambient occlusion, normals, roughness and metal
         times = {}
@@ -917,18 +975,29 @@ class Kit:
             restore()
             return r
 
-        def save(img, a, path, size=None):
-            a[:, :, 3] = 1.0
+        def save(img, a, path, size=None, keep_alpha=False):
+            if not keep_alpha:
+                a[:, :, 3] = 1.0
             img.pixels = a.reshape(-1)
             if size and size != a.shape[0]:
                 img.scale(size, size)
                 a = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)
             img.filepath_raw = path
             img.file_format = "PNG"
-            write_png(path, a)
+            write_png(path, a, alpha=keep_alpha)
             return path
 
         col_img, col = bake_colour("col")
+        opacity = None
+        if alpha:
+            def op(nt, bsdf):
+                v = nt.nodes.new("ShaderNodeValue")
+                m = next((m for m in me.materials if m.node_tree == nt), None)
+                v.outputs[0].default_value = next((a for nm, a in alpha.items() if m is not None and m.name.split(".")[0] == nm), 1.0)
+                return v.outputs[0]
+            restore = emit(op)
+            _, opacity = bake("EMIT", "alpha", samples=1, data=True)
+            restore()
         variant_cols = []
         for suffix, fn in (variants or {}).items():
             fn()
@@ -979,9 +1048,15 @@ class Kit:
                 me.vertices[vi].co.x -= 4.0 * n
             me.attributes.remove(me.attributes["hwm_shift"])
             me.update()
+        if shared:
+            # the shared hair strip is baked from overlapping pieces: its occlusion is noise, and
+            # the clients shade the locks' real relief anyway
+            ao[:, int(ao.shape[1] * (1.0 - STRIP)) - 2:, :] = 1.0
         shade = 1.0 - ao_strength * (1.0 - ao[:, :, :1])
         col[:, :, :3] *= shade
-        save(col_img, col, os.path.join(GAME, name + ".png"))
+        if opacity is not None:
+            col[:, :, 3] = np.where(opacity[:, :, 3] > 0.5, opacity[:, :, 0], 1.0)
+        save(col_img, col, os.path.join(GAME, name + ".png"), keep_alpha=opacity is not None)
         variant_pngs = []
         for suffix, v_img, v_col in variant_cols:
             v_col[:, :, :3] *= shade
@@ -1309,11 +1384,11 @@ def feed(nt, inp, vec=False):
     return n.outputs[0]
 
 
-def write_png(path, a):
+def write_png(path, a, alpha=False):
     """Writes (h, w, 3+) floats in 0..1, rows from the bottom as Blender keeps them, as an 8-bit RGB
-    PNG, exactly as given (no colour management), with adaptive row filters and full deflate:
-    a good deal smaller than Blender's own PNG writer makes them."""
-    px = np.clip(np.rint(a[::-1, :, :3] * 255.0), 0, 255).astype(np.uint8)
+    PNG (RGBA with `alpha`), exactly as given (no colour management), with adaptive row filters
+    and full deflate: a good deal smaller than Blender's own PNG writer makes them."""
+    px = np.clip(np.rint(a[::-1, :, :4 if alpha else 3] * 255.0), 0, 255).astype(np.uint8)
     h, w, c = px.shape
     raw = px.reshape(h, w * c).astype(np.int16)
     left = np.zeros_like(raw)
@@ -1336,7 +1411,7 @@ def write_png(path, a):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
     with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(out.tobytes(), 9)) + chunk(b"IEND", b""))
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if c == 4 else 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(out.tobytes(), 9)) + chunk(b"IEND", b""))
     return path
 
 
