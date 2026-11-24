@@ -561,6 +561,10 @@ on frame rate.
   - [x] **10.5c** The fists (`impl Boxing`): `lock_on`, `stand_down`, `presses`,
     `auto_pressed`, `ko`, `clocks`, `losing_lock`, `street_on`, `street_over`, `street_quiet`,
     `melt`, `begin_bout`. Outside writes 691 to 646.
+  - [x] **10.5d** The jobs (`impl Jobs`): `fresh_start`, `take_on`, `banner`, `lost`, `paid`,
+    `clocks`, `boards_near`, `hint_due`, `sync_due`, `close_board`. Outside writes 646 to 615.
+    (10.5a to 10.5d were written together and tested together (169 pass, goldens included);
+    each commit's own tree was then tested from a `git archive` of it.)
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
 
@@ -753,3 +757,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.5a the gang owns its behaviour (impl Gang); 10.4 full set | 5.7 | 21/35 | 723 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5b the warehouse owns its behaviour (impl Stealth) | 5.7 | 21/35 | 691 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5c the fists own their behaviour (impl Boxing) | 5.8 | 21/35 | 646 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5d the jobs own their behaviour (impl Jobs) | 5.8 | 21/35 | 615 | 67% | 0 |

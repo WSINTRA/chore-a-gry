@@ -57,9 +57,7 @@ impl Sim {
             job.timer = Some(t);
             job.timer_total = t;
         }
-        self.jobs.track = (0, 0.0);
-        self.jobs.banner_t = 0.0;
-        self.jobs.cancel_t = 0.0;
+        self.jobs.fresh_start();
         self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
         let line = match (job.kind, job.lent) {
             (_, true) => format!("{}: {} lends the van for 30% of the take", job.kind.title().to_uppercase(), job.giver.to_uppercase()),
@@ -67,8 +65,7 @@ impl Sim {
             _ => job.title().to_uppercase(),
         };
         self.toast(line);
-        self.jobs.active = Some(job);
-        self.jobs.sync_t = 0.0;
+        self.jobs.take_on(job);
     }
 
     pub(super) fn job_cleanup(&mut self, job: &Job) {
@@ -111,12 +108,9 @@ impl Sim {
 
     pub(super) fn job_lost(&mut self, job: Job, why: String) {
         self.job_cleanup(&job);
-        self.jobs.rep = (self.jobs.rep - 2).max(0);
-        self.jobs.last = format!("failed:{}", job.kind.key());
-        self.jobs.last_pay = job.earned;
+        self.jobs.lost(job.kind.key(), job.earned);
         let sub = if job.stake > 0 { format!("{} \u{b7} \u{a3}{} of stock gone", why, job.stake) } else { why };
-        self.jobs.banner = ("JOB LOST".into(), sub, false);
-        self.jobs.banner_t = 6.0;
+        self.jobs.banner("JOB LOST".into(), sub, false, 6.0);
         self.fx.push(Fx::Sound { name: "evade", vol: 1.0 });
     }
 
@@ -189,17 +183,13 @@ impl Sim {
         }
         let before = self.tier();
         self.player.cash += pay;
-        self.jobs.rep += job.rep;
-        self.jobs.done += 1;
-        self.jobs.last = format!("done:{}", job.kind.key());
-        self.jobs.last_pay = pay + job.earned;
+        self.jobs.paid(job.kind.key(), job.rep, pay + job.earned);
         notes.insert(0, format!("{} \u{b7} name +{}", job.kind.title(), job.rep));
         let after = self.tier();
         if after > before {
             notes.push(format!("they have you down as a {} now", TIERS[after].0.to_uppercase()));
         }
-        self.jobs.banner = (format!("KUSHTI  +\u{a3}{}", pay + job.earned), notes.join(" \u{b7} "), true);
-        self.jobs.banner_t = 7.0;
+        self.jobs.banner(format!("KUSHTI  +\u{a3}{}", pay + job.earned), notes.join(" \u{b7} "), true, 7.0);
         self.fx.push(Fx::Sound { name: "discover", vol: 1.0 });
         self.job_cleanup(&job);
     }
@@ -624,35 +614,13 @@ impl Sim {
     }
 
     pub fn update_jobs(&mut self, inp: &Input, dt: f32) {
-        self.jobs.banner_t -= dt;
-        self.jobs.cancel_t -= dt;
-        self.jobs.save_t -= dt;
-        if self.jobs.save_t <= 0.0 {
-            self.jobs.save_t = 4.0;
-            let now = (self.player.cash, self.discovered.len());
-            if now != self.jobs.saved {
-                self.jobs.saved = now;
-                self.jobs.dirty = true;
-            }
-        }
+        self.jobs.clocks((self.player.cash, self.discovered.len()), dt);
         let cell = cell_of(self.player.x, self.player.z);
-        if cell != self.jobs.boards_cell {
-            self.jobs.boards_cell = cell;
-            // boards are few and far between: tell the map about every one within a kilometre, and the wagon's
-            let (px, pz) = (self.player.x, self.player.z);
-            self.jobs.boards = boards().iter().filter(|b| b.camp || (b.x - px).hypot(b.z - pz) < 1000.0).map(|b| (b.x, b.z, b.camp)).collect();
+        self.jobs.boards_near(cell, self.player.x, self.player.z);
+        if self.jobs.hint_due(dt) {
+            self.toast("LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
         }
-        if self.jobs.hint_t > 0.0 && self.jobs.done == 0 && self.jobs.active.is_none() && self.jobs.at_board.is_none() {
-            self.jobs.hint_t -= dt;
-            if self.jobs.hint_t <= 0.0 {
-                self.toast("LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
-            }
-        }
-        self.jobs.sync_t -= dt;
-        let sync = self.jobs.sync_t <= 0.0;
-        if sync {
-            self.jobs.sync_t = 0.2;
-        }
+        let sync = self.jobs.sync_due(dt);
         if let Some(mut job) = self.jobs.active.take() {
             self.jobs.at_board = None;
             match self.job_tick(&mut job, inp, dt) {

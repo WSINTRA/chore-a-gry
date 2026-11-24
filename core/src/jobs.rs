@@ -197,6 +197,89 @@ impl Jobs {
         self.own.get(&id).copied().unwrap_or(0)
     }
 
+    /// A job set up and taken on: nothing tracked, no banner, no second press to cancel yet.
+    fn fresh_start(&mut self) {
+        self.track = (0, 0.0);
+        self.banner_t = 0.0;
+        self.cancel_t = 0.0;
+    }
+
+    /// The job under way, its markers due at once.
+    fn take_on(&mut self, job: Job) {
+        self.active = Some(job);
+        self.sync_t = 0.0;
+    }
+
+    /// The banner across the screen for `secs`.
+    fn banner(&mut self, title: String, sub: String, good: bool, secs: f32) {
+        self.banner = (title, sub, good);
+        self.banner_t = secs;
+    }
+
+    /// A job of kind `key` lost, having earned `earned` on the way: his name suffers.
+    fn lost(&mut self, key: &str, earned: i64) {
+        self.rep = (self.rep - 2).max(0);
+        self.last = format!("failed:{}", key);
+        self.last_pay = earned;
+    }
+
+    /// A job of kind `key` done for `pay` all told: his name grows by `rep`.
+    fn paid(&mut self, key: &str, rep: i32, pay: i64) {
+        self.rep += rep;
+        self.done += 1;
+        self.last = format!("done:{}", key);
+        self.last_pay = pay;
+    }
+
+    /// The clocks run; every 4 s, his cash and places found (`now`) changed want saving.
+    fn clocks(&mut self, now: (i64, usize), dt: f32) {
+        self.banner_t -= dt;
+        self.cancel_t -= dt;
+        self.save_t -= dt;
+        if self.save_t <= 0.0 {
+            self.save_t = 4.0;
+            if now != self.saved {
+                self.saved = now;
+                self.dirty = true;
+            }
+        }
+    }
+
+    /// The boards the map is told of, when he has come into another cell: every one within a
+    /// kilometre of (`px`, `pz`), and the wagon's.
+    fn boards_near(&mut self, cell: (i32, i32), px: f32, pz: f32) {
+        if cell != self.boards_cell {
+            self.boards_cell = cell;
+            // boards are few and far between: tell the map about every one within a kilometre, and the wagon's
+            self.boards = boards().iter().filter(|b| b.camp || (b.x - px).hypot(b.z - pz) < 1000.0).map(|b| (b.x, b.z, b.camp)).collect();
+        }
+    }
+
+    /// A new hand with nothing on and no board in front of him: whether it is time for the hint.
+    fn hint_due(&mut self, dt: f32) -> bool {
+        if self.hint_t > 0.0 && self.done == 0 && self.active.is_none() && self.at_board.is_none() {
+            self.hint_t -= dt;
+            return self.hint_t <= 0.0;
+        }
+        false
+    }
+
+    /// Whether the job's markers are due to be brought up to date (5 a second).
+    fn sync_due(&mut self, dt: f32) -> bool {
+        self.sync_t -= dt;
+        let sync = self.sync_t <= 0.0;
+        if sync {
+            self.sync_t = 0.2;
+        }
+        sync
+    }
+
+    /// Away from the board: its menu shut.
+    fn close_board(&mut self) {
+        self.at_board = None;
+        self.rows.clear();
+    }
+
     /// Car `id` is the player's own vehicle in `slot`.
     pub(crate) fn set_own(&mut self, id: u32, slot: u8) {
         self.own.insert(id, slot);
@@ -465,8 +548,7 @@ impl Sim {
             }
         }
         let Some((k, b)) = found else {
-            self.jobs.at_board = None;
-            self.jobs.rows.clear();
+            self.jobs.close_board();
             self.jobs.page = 0;
             return;
         };
@@ -566,8 +648,7 @@ impl Sim {
             return;
         }
         let job = self.jobs.offers[n].job.clone();
-        self.jobs.at_board = None;
-        self.jobs.rows.clear();
+        self.jobs.close_board();
         self.job_begin(job, Some(b));
     }
 
