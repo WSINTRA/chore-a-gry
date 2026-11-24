@@ -212,6 +212,26 @@ multiplied colour is what every preview in `assets/out/` shows.)
 Suggested material settings: `perceptual_roughness = 1.0`, `metallic = 1.0` (the texture is
 multiplied by them), `reflectance` at Bevy's default 0.5.
 
+## The ID pass (skinned characters, WebGPU)
+
+`finish(ids=True)` (today only `player.py`) also bakes `<name>_id.png` at the size of `_r.png`
+(`Kit.bake_ids`): per texel what it is made of and how a tiling detail lies on it.
+
+| channel | what |
+|---|---|
+| R | class x 32: 0 other (the standard material), 1 skin, 2 cotton, 3 tweed, 4 leather, 5 metal, 6 hair, 7 eye (`hwm.CLASSES`). A material's class is `m["hwm_class"]` if the script set it, else it follows from its surface kind (`hwm.class_of`: skin; cloth, canvas, nylon, fibre are cotton; leather and rubber are leather; metal and iron; hair and fur; a material named `eye*` is an eye) |
+| G | the way up the model (Blender +z) in the island's uv, as a turn 0..255, in the game's uv (v down). One value per uv island (area-weighted), so a pattern laid with it has no seams inside an island |
+| B | for a material with `m["hwm_detail"]` (the repeat of its woven detail, metres): repeats per unit of uv / 4, one value per island; for skin: how much light it lets through from behind (`Kit.translucency(positions)`: the player's ears, nostrils and fingers), x 255 |
+
+`tools/maps` (`src/ids.rs`) puts it into the shipped `assets-webgpu/<name>_r.png`, which becomes
+RGBA: **R = class << 5 | the way up in 32nds of a turn** (in place of the occlusion, which the client
+did not read), G and B as before, **A = B of the ID pass**. The pass is halved to the roughness map's
+size keeping whole texels (the commonest class of each 2 x 2), never averaging. It also writes
+`assets-webgpu/skin_lut.png`, the skin's scattering table (64 x 64, sRGB; compiled into the WebGPU
+client). The WebGPU client turns R and A into a nearest-sampled texture with class-preserving mips
+and shades the player with it (`webgpu/src/character.rs`, `character.wesl`); the WebGL client
+never loads the file. The ID pass adds about 0.1 MB to the player's download.
+
 ## Where the detail comes from
 
 The game meshes are the meshes the maps are baked from, so the normal map carries what the mesh does

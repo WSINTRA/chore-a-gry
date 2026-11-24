@@ -165,6 +165,26 @@ button_m = k.mat("button", (0.02, 0.018, 0.016), rough=0.3, surf="plastic")     
 pearl = k.mat("pearl", (0.70, 0.68, 0.62), rough=0.2, surf="gloss")
 dial = k.mat("dial", (0.85, 0.82, 0.72), rough=0.1, surf="glass")              # the watch glass
 
+# The ID pass (hwm.Kit.bake_ids, assets/MAPS.md): the woollens are tweed, with the repeat (metres)
+# of the herringbone the WebGPU client lays over them; the rest go by their surface kind.
+for m_, per in ((wool, 0.007), (tweed, 0.007), (satin, 0.007), (trouser, 0.0055)):
+    m_["hwm_class"] = "tweed"
+    m_["hwm_detail"] = per
+
+
+def translucency(co):
+    """Thin skin the low sun shows through from behind: the ears, the nostrils, the fingers."""
+    co = np.asarray(co, dtype=np.float64)
+    t = np.zeros(len(co))
+    for s in (1, -1):
+        t = np.maximum(t, G3(co, hs((s * 0.088, 0.024, 1.648)), (0.012 * HEAD_S, 0.026 * HEAD_S, 0.034 * HEAD_S)))
+        t = np.maximum(t, 0.5 * G3(co, (s * SH_X, 0.0, 0.68), (0.03, 0.045, 0.06)))
+    t = np.maximum(t, 0.45 * G3(co, hs((0.0, -0.104, 1.610)), (0.016, 0.012, 0.010)))
+    return t
+
+
+k.translucency = translucency
+
 # ------------------------------------------------------------------------------------------------
 # building blocks
 # ------------------------------------------------------------------------------------------------
@@ -1015,7 +1035,7 @@ else:
                       density={"head": 2.6, **{p + t: 2.6 for p in ("eye_", "lidu_", "lidd_") for t in "lr"}, "jaw": 1.0, **{p + t: 1.3 for p in ("hand_", "idx_", "fng_", "thumb_") for t in "lr"}, "fore_l": 1.3, "thigh_l": 0.6, "thigh_r": 0.6, "shin_l": 0.75, "shin_r": 0.75, "upper_l": 0.8, "upper_r": 0.8}, sharp=65, res=(int(ARGS.get("w", 600)), int(ARGS.get("h", 800))), ground=GREY, sheet=int(ARGS.get("sheet", 5)),
                       maps_view=[v for v in (("torso", (0.35, -1.5, 1.3), (0, 0, 1.2), 85), ("back", (-0.45, 1.5, 1.3), (0, 0, 1.2), 85), ("boots", (0.55, -0.95, 0.42), (0, -0.03, 0.09), 85),
                                              ("head", (0.58, -0.75, 1.68), (0, 0, 1.652), 85), ("full", (1.6, -4.6, 1.3), (0, 0, 0.92), 85)) if not ARGS.get("maps") or v[0] in str(ARGS.get("maps")).split(",")],
-                      maps_res=(640, 800))
+                      maps_res=(640, 800), ids=True)
     if not ARGS.get("noskin"):
         result["face_previews"] = hwm.face_preview("player")
         result["skin_previews"] = hwm.skin_preview("player", res=(2000, 800))

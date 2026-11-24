@@ -17,12 +17,16 @@
 //!   multiplied into the colour, see assets/MAPS.md and harness/tasks/webgpu.md, G10) and it is the
 //!   noisiest, worst-compressing channel of the three. At the size in `orm_size`.
 //! - `<name>.hwm.z`: the mesh file, zlib-compressed (the static server does not compress).
+//! - a model baked with an ID pass (`<name>_id.png`, the skinned characters: `ids.rs`) gets its
+//!   material ID in the red of `<name>_r.png` instead, and a fourth channel: see `ids.rs`.
+//! - `skin_lut.png`: the skin's scattering table (`ids.rs`), compiled into the WebGPU client.
 //!
 //! The colour atlases are downloaded as delivered (`assets/<name>.png`).
 //!
 //! It also makes the files of the photographic surface sets in `assets/textures/<set>/`
 //! (`surf.rs`; assets/MAPS.md, "Photographic surfaces"): `game/assets/surf_<set>.png` and
 //! `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
+mod ids;
 mod surf;
 
 use image::{codecs::png::{CompressionType, FilterType, PngEncoder}, ExtendedColorType, ImageEncoder};
@@ -60,8 +64,12 @@ fn load(p: &Path) -> (u32, u32, Vec<u8>) {
 }
 
 pub(crate) fn save(p: &Path, w: u32, h: u32, rgb: &[u8]) -> u64 {
+    save_as(p, w, h, rgb, ExtendedColorType::Rgb8)
+}
+
+fn save_as(p: &Path, w: u32, h: u32, px: &[u8], kind: ExtendedColorType) -> u64 {
     let mut out = Vec::new();
-    PngEncoder::new_with_quality(&mut out, CompressionType::Best, FilterType::Adaptive).write_image(rgb, w, h, ExtendedColorType::Rgb8).expect("png");
+    PngEncoder::new_with_quality(&mut out, CompressionType::Best, FilterType::Adaptive).write_image(px, w, h, kind).expect("png");
     fs::write(p, &out).expect("write");
     out.len() as u64
 }
@@ -114,7 +122,10 @@ fn main() {
         let kind = if file.ends_with("_n.png") { 0 } else if file.ends_with("_r.png") { 1 } else if file.ends_with(".hwm") { 2 } else { continue };
         let to = dst.join(if kind == 2 { format!("{file}.z") } else { file.clone() });
         before[kind] += size;
-        if all || newer(&from, &to) {
+        // the ID pass that goes into a roughness map (`ids.rs`)
+        let id_src = src.join(file.replace("_r.png", "_id.png"));
+        let ids = kind == 1 && !full && id_src.exists();
+        if all || newer(&from, &to) || (ids && newer(&id_src, &to)) {
             made += 1;
             if kind == 2 {
                 let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
@@ -134,7 +145,16 @@ fn main() {
                         t[if kind == 0 { 2 } else { 0 }] = 255;
                     }
                 }
-                let bytes = save(&to, w, h, &px);
+                let bytes = if ids {
+                    let (mut iw, mut ih, mut ip) = load(&id_src);
+                    while iw.max(ih) > w.max(h) {
+                        (iw, ih, ip) = ids::halve_ids(iw, ih, &ip);
+                    }
+                    assert_eq!((iw, ih), (w, h), "{}: the ID pass is not the shape of the roughness map", id_src.display());
+                    save_as(&to, w, h, &ids::pack(&px, &ip), ExtendedColorType::Rgba8)
+                } else {
+                    save(&to, w, h, &px)
+                };
                 println!("{file:28} {w:>4} x {h:<4} {:>8} -> {bytes:>8} bytes", size);
             }
         }
@@ -145,6 +165,11 @@ fn main() {
     println!("normal maps      {:6.2} MB -> {:6.2} MB", mb(before[0]), mb(after[0]));
     println!("roughness/metal  {:6.2} MB -> {:6.2} MB", mb(before[1]), mb(after[1]));
     println!("meshes           {:6.2} MB -> {:6.2} MB", mb(before[2]), mb(after[2]));
+    let lut = dst.join("skin_lut.png");
+    if all || !lut.exists() {
+        let bytes = save(&lut, ids::LUT as u32, ids::LUT as u32, &ids::skin_lut());
+        println!("skin_lut.png                   {} x {}  {bytes:>8} bytes", ids::LUT, ids::LUT);
+    }
     let s = surf::run(&root, all);
     println!("surfaces         colour {:5.2} MB, normal {:5.2} MB, roughness {:5.2} MB", mb(s[0]), mb(s[1]), mb(s[2]));
 }

@@ -84,6 +84,25 @@ SURF_WORDS = (
 )
 HARD = ("paint", "paint_wood", "wood", "metal", "iron", "plastic", "stone", "horn", "gloss")
 
+# Material classes of the ID pass (`Kit.finish(ids=True)`, assets/MAPS.md "The ID pass"): how the
+# WebGPU client shades a texel (webgpu/src/character.wesl). 0 is "anything else" (the standard
+# material as before). A material's class is `m["hwm_class"]` if the script set it (by name),
+# else it follows from its surface kind.
+CLASSES = ("other", "skin", "cotton", "tweed", "leather", "metal", "hair", "eye")
+CLASS_OF_SURF = {"skin": 1, "cloth": 2, "canvas": 2, "nylon": 2, "fibre": 2, "leather": 4, "rubber": 4,
+                 "metal": 5, "iron": 5, "hair": 6, "fur": 6}
+
+
+def class_of(m):
+    """The ID-pass class (index into CLASSES) of a kit material."""
+    if m is None:
+        return 0
+    if "hwm_class" in m:
+        return CLASSES.index(m["hwm_class"])
+    if m.name.split(".")[0].startswith("eye"):
+        return CLASSES.index("eye")
+    return CLASS_OF_SURF.get(m.get("surf", ""), 0)
+
 
 def guess_surf(name, rough=0.6, metal=0.0, grain=0.0):
     n = name.lower()
@@ -807,7 +826,7 @@ class Kit:
         return out
 
     def finish(self, name, tex=2048, ao_strength=0.75, margin=0.004, previews=(), explode_ao=False, density=None, sharp=42, res=(1400, 900), ground=(0.13, 0.2, 0.07), sheet=0, bake_margin=6, variants=None, variant_tex=None,
-               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700), alpha=None):
+               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700), alpha=None, ids=False):
         """`explode_ao` moves the parts apart for the occlusion bake, so a part that moves in the
         game is not shadowed by its neighbours' rest pose. `density` = {part: factor} gives a part
         more (or less) than its share of the atlas. `variants` = {suffix: fn}: after the main bake
@@ -822,7 +841,8 @@ class Kit:
         `alpha` = {material name: opacity} writes the colour atlas with an alpha channel: those
         materials get that opacity (window glass: under a half, so a client that only cuts out
         leaves the pane open and one that blends draws it as glass; see assets/MAPS.md), the
-        rest 1."""
+        rest 1. `ids` (with `maps`) also writes `<name>_id.png`, the ID pass (`bake_ids`), at the
+        size of `_r.png`."""
         scene = self.scene
         # 1. one joined mesh, remembering which part every face belongs to
         parts = sorted(set(p for _, p in self.objs), key=lambda p: (p != "body", p))
@@ -1048,6 +1068,11 @@ class Kit:
                 me.vertices[vi].co.x -= 4.0 * n
             me.attributes.remove(me.attributes["hwm_shift"])
             me.update()
+        idm = None
+        if maps and ids:
+            t0 = time.time()
+            idm = self.bake_ids(me, name, osize, max(1, int(round(bake_margin * osize / tex))))
+            times["ids"] = round(time.time() - t0, 1)
         if shared:
             # the shared hair strip is baked from overlapping pieces: its occlusion is noise, and
             # the clients shade the locks' real relief anyway
@@ -1077,6 +1102,9 @@ class Kit:
             out_maps["normal"] = save(flat, nrm, os.path.join(GAME, name + "_n.png"))
             out_maps["orm"] = save(packed, orm, os.path.join(GAME, name + "_r.png"))
             nrm_img, orm_img = flat, packed
+            if idm is not None:
+                write_png(os.path.join(GAME, name + "_id.png"), idm)
+                out_maps["ids"] = os.path.join(GAME, name + "_id.png")
 
         # 4. export the parts
         me.calc_loop_triangles()
@@ -1265,6 +1293,88 @@ class Kit:
         nrm[:, :, :3] = v * 0.5 + 0.5
         nrm[:, :, 3] = orm[:, :, 3] = 1.0
         return nrm, orm
+
+    # what a skin texel lets through from behind (0..1) as a function of the rest-pose positions
+    # (n, 3) of its vertices: thin ears and fingers (`bake_ids`); None = nothing
+    translucency = None
+
+    def bake_ids(self, me, name, size, margin=6):
+        """Bakes the ID pass (assets/MAPS.md, "The ID pass") of the unwrapped mesh `me` (active,
+        selected, still wearing the kit's materials). Returns the pixels (h, w, 4), rows from the
+        bottom: R = class (`class_of`) x 32; G = the direction, in the game's uv (v down), in
+        which the island runs up the model (Blender +z), as a turn 0..255; B = for a material
+        with a woven detail (`m["hwm_detail"]`: its repeat in metres) how many repeats one unit
+        of uv spans / 4, for skin how much light it lets through (`translucency`) x 255."""
+        import bpy_extras.mesh_utils as mu
+        me.calc_loop_triangles()
+        nv, nl, nt = len(me.vertices), len(me.loops), len(me.loop_triangles)
+        co = np.zeros(nv * 3, np.float64)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(nv, 3)
+        lv = np.zeros(nl, np.int64)
+        me.loops.foreach_get("vertex_index", lv)
+        uv = np.zeros(nl * 2, np.float64)
+        me.uv_layers.active.data.foreach_get("uv", uv)
+        uv = uv.reshape(nl, 2)
+        tl = np.zeros(nt * 3, np.int64)
+        me.loop_triangles.foreach_get("loops", tl)
+        tl = tl.reshape(nt, 3)
+        tp = np.zeros(nt, np.int64)
+        me.loop_triangles.foreach_get("polygon_index", tp)
+        P, U = co[lv[tl]], uv[tl]
+        e1, e2, d1, d2 = P[:, 1] - P[:, 0], P[:, 2] - P[:, 0], U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]
+        det = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]
+        ok = np.abs(det) > 1e-12
+        sd = np.where(ok, det, 1.0)
+        Pu = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / sd[:, None]
+        Pv = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / sd[:, None]
+        a3 = 0.5 * np.linalg.norm(np.cross(e1, e2), axis=1) * ok
+        au = 0.5 * np.abs(det) * ok
+        # up the model, in the game's uv (whose v runs down the image)
+        grad = np.stack([Pu[:, 2], -Pv[:, 2]], axis=1) * a3[:, None]
+        npoly = len(me.polygons)
+        mi = np.zeros(npoly, np.int64)
+        me.polygons.foreach_get("material_index", mi)
+        cls_m = np.array([class_of(m) for m in me.materials] or [0], np.int64)
+        per_m = np.array([float(m.get("hwm_detail", 0.0)) if m is not None else 0.0 for m in me.materials] or [0.0])
+        island = np.zeros(npoly, np.int64)
+        for i, polys in enumerate(mu.mesh_linked_uv_islands(me)):
+            island[polys] = i
+        ti = island[tp]
+        ni = int(island.max()) + 1
+        A3 = np.bincount(ti, a3, ni)
+        AU = np.bincount(ti, au, ni)
+        G = np.stack([np.bincount(ti, grad[:, 0], ni), np.bincount(ti, grad[:, 1], ni)], axis=1)
+        turn = (np.rint(np.arctan2(G[:, 1], G[:, 0]) / (2 * math.pi) * 256.0) % 256)
+        mpu = np.sqrt(A3 / np.maximum(AU, 1e-12))       # metres per unit of uv, per island
+        pc = island                                        # per polygon
+        cls_p, per_p = cls_m[mi], per_m[mi]
+        dens = np.where(per_p > 0, np.clip(np.rint(mpu[pc] / np.maximum(per_p, 1e-6) / 4.0), 0, 255), 0)
+        # per corner (the translucency follows the vertices)
+        lp = np.zeros(nl, np.int64)
+        for p in me.polygons:
+            lp[p.loop_start:p.loop_start + p.loop_total] = p.index
+        b = dens[lp].astype(np.float64)
+        if self.translucency is not None:
+            t = np.clip(self.translucency(co), 0.0, 1.0)
+            b = np.where(cls_p[lp] == CLASSES.index("skin"), np.rint(t[lv] * 255.0), b)
+        col = np.stack([cls_p[lp] * 32.0, turn[pc][lp], b, np.full(nl, 255.0)], axis=1) / 255.0
+        attr = me.color_attributes.get("hwm_id") or me.color_attributes.new("hwm_id", "FLOAT_COLOR", "CORNER")
+        attr.data.foreach_set("color", col.astype(np.float32).reshape(-1))
+        me.update()
+
+        def emit_id(nt, bsdf):
+            at = nt.nodes.new("ShaderNodeAttribute")
+            at.attribute_name = "hwm_id"
+            return at.outputs["Color"]
+        restore = emit_swap(me, emit_id)
+        _, idm = bake_image(self.scene, me, name + "_id", "EMIT", size, 1, margin, True)
+        restore()
+        me.color_attributes.remove(me.color_attributes["hwm_id"])
+        uncovered = idm[:, :, 3] < 0.5
+        idm[uncovered, :3] = 0.0
+        idm[:, :, 3] = 1.0
+        return idm
 
     def previews(self, name, ob, views, res=(1400, 900), ground=(0.13, 0.2, 0.07), samples=48, sheet=0):
         scene = self.scene
