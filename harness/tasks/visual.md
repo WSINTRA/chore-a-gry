@@ -25,6 +25,15 @@ are not listed here.
   (`roads/ground.rs` `Ground::new`, `profile`, which now interpolates by distance along);
   test `every_road_meets_its_junction_level`. After: `harness/out/vfix-after/patrol-junction-step/`
   (before: `harness/out/vfix-before/`).
+  Also checked at the two junctions the author found it at in play (scenario
+  `patrol-author-junctions`: the Langrigg Road / Moor Road / High Street crossroads by the Turf
+  Betting parade, and Kiln Garth's Carr Lane / Church Street / High Street crossroads): level,
+  one corner pavement with a kerb face, no seam, the double yellows run on. Two things the
+  author saw there are fixed with it: the back edge of every pavement now has a face down under
+  the ground (`Gen::skirt`; where the ground beside it lay lower a dark gap showed), and a main
+  road's hatched centre strip is two edge lines with thin diagonal bars every 3 m (it was solid
+  white blocks 1.5 m by 4 m, which read as oversized give-way bars at junctions). After:
+  `harness/out/vfix-after/patrol-author-junctions/`.
 - [ ] **V2 Becks stop in sealed trenches; no bridge or culvert where a road crosses.** Skel Beck,
   Whinney Gill and Ings Beck end in closed earth trenches a few metres either side of every road
   over them; the road runs on solid ground with no bridge, parapet or culvert, and Skel Beck never
@@ -184,3 +193,16 @@ are not listed here.
   short of the generated lane south of it (Keld Green Lane): running it on in `network.txt` re-cut
   the generated lane into a hook and a junction too close to another, so it is left as a dead end.
   Scenario `patrol-ings-lane-stub` (new). After: `harness/out/vfix-after/patrol-ings-lane-stub/`.
+- [ ] **V23 The ground beside a pavement lies a step below it.** The ground is graded to the road's
+  own height right up to the back of the pavement, which stands a kerb (14 cm) above it, so a
+  forecourt, a district's paved ground or a verge meets the pavement's back edge a step down (now
+  with a concrete face, `Gen::skirt`, rather than a gap). Seen at Kiln Garth's crossroads
+  (`patrol-author-junctions`, `04-kiln-garth-sw-eye`). Likely `roads/ground.rs` `exact` (grade
+  beyond a paved road's corridor to the pavement's height; careful that the 4 m lattice does not
+  then lift the ground through the carriageway at the kerb). Fixed when: the ground meets the back
+  of the pavement level.
+- [ ] **V24 Kwik Valu's car park: the district's paved ground comes up through it in jagged
+  patches.** Seen from above (`patrol-author-junctions` area; `gpu-1/shots/081-place-kwik-valu-aerial.jpg`
+  shows it too). Likely `town/places.rs` supermarket car park drawn flat over ground that
+  follows the land. Fixed when: one car park surface.
+

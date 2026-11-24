@@ -1,0 +1,24 @@
+# The two junctions the author found V1 and V16 at in play (scene 01's walk home, by day): the crossroads of Langrigg Road, Moor Road and the High Street by the Turf Betting parade (Kwik Valu to the south-west), and Kiln Garth's crossroads of Carr Lane, Church Street and the High Street; eye level about 2 m behind the player, and from above
+hud off
+time 11
+seed 9
+photo off
+tp -895 -572 0
+wait 3
+photo -897 1.7 -575 -888 1.2 -545
+wait 0.6
+shot turf-betting-sw-eye
+photo -895 14 -585 -880 0 -560
+wait 0.6
+shot turf-betting-sw-above
+photo -880 1.7 -575 -862 1.2 -548
+wait 0.6
+shot turf-betting-ne-eye
+tp -660 -566 0
+wait 3
+photo -658 1.7 -568 -648 1.2 -532
+wait 0.6
+shot kiln-garth-sw-eye
+photo -670 40 -600 -646 0 -556
+wait 0.6
+shot kiln-garth-above

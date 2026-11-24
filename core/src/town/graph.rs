@@ -379,6 +379,13 @@ impl Gen {
         self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
     }
 
+    /// The back edge of a pavement at offset `o`: a face from its top down under the ground
+    /// beside it, so that where that ground lies lower no gap shows under the pavement's edge.
+    fn skirt(&mut self, a: &Sec, b: &Sec, o: f32, top: f32) {
+        let q = [self.at(a, o, -0.6), self.at(b, o, -0.6), self.at(b, o, top), self.at(a, o, top)];
+        self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+    }
+
     /// A flat fan of triangles round `c` through `rim` (in clockwise order on the map).
     fn fan(&mut self, t: usize, c: P, rim: &[P], y: f32, closed: bool) {
         let (tu, tv) = tile_m(t);
@@ -528,6 +535,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                         if verge == 0.0 {
                             g.kerb(a, b, k0, PAVE_Y + SKIN);
                         }
+                        g.skirt(a, b, k2, PAVE_Y + SKIN);
                     }
                 }
                 match c {
@@ -540,12 +548,20 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                         }
                     }
                     Class::Main => {
-                        // a hatched strip down the middle
+                        // a hatched strip down the middle: two edge lines with thin diagonal bars
+                        // between them every three metres (they were solid blocks 1.5 m wide and
+                        // 4 m long, which read as oversized give-way bars at every junction)
                         for o in [-0.8f32, 0.8] {
                             g.stripe(WHITE, a, b, o - 0.06, o + 0.06);
                         }
-                        if dash(8.0, 4.0) {
-                            g.stripe(WHITE, a, b, -0.74, 0.74);
+                        let len = b.s - a.s;
+                        let mut s0 = (a.s / 3.0).ceil() * 3.0;
+                        while len > 0.1 && s0 + 1.45 <= b.s {
+                            let at = |s: f32| lerp_sec(a, b, (s - a.s) / len);
+                            let (p0, p1, p2, p3) = (at(s0), at(s0 + 0.2), at(s0 + 1.25), at(s0 + 1.45));
+                            let q = [g.at(&p2, 0.74, PAINT), g.at(&p0, -0.74, PAINT), g.at(&p1, -0.74, PAINT), g.at(&p3, 0.74, PAINT)];
+                            g.p.col(WHITE).quad(q, [(0.0, 0.0); 4]);
+                            s0 += 3.0;
                         }
                     }
                     Class::Street | Class::Estate => {
@@ -966,6 +982,12 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                     g.tri_y(T_PAVE, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
                     let q = [v3(ka[0], ya - l, ka[1]), v3(kb[0], yb - l, kb[1]), v3(kb[0], tb - l, kb[1]), v3(ka[0], ta - l, ka[1])];
                     g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                    // (and its back edge down under the ground, as along the roads)
+                    let (qa, qb) = (back[i], back[i + 1]);
+                    if dist(qa, qb) > 0.02 {
+                        let q = [v3(qa[0], ta - 0.7 - l, qa[1]), v3(qb[0], tb - 0.7 - l, qb[1]), v3(qb[0], tb - l, qb[1]), v3(qa[0], ta - l, qa[1])];
+                        g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+                    }
                 }
             }
             let y = mid;
