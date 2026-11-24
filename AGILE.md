@@ -471,6 +471,8 @@ on frame rate.
   - [x] **10.2f** The cars step's two lights become functions of their own, so the lights can
     go together: `roof_light` (the police car's lit roof light) and `beam_lights` (head and
     tail lamps), their lines as they were, called where they were.
+  - [x] **10.2g** `render/lights.rs`: `LIGHT_VIEW`, `sync_lights` (the cells' lamps and the
+    warehouse's), `roof_light` and `beam_lights`.
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -657,3 +659,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2d render/far.rs (render.rs 1409 lines) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2e Render::sync broken into eleven steps (35 lines; largest step sync_cars 151) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2f roof_light, beam_lights out of the cars step | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2g render/lights.rs | 5.6 | 21/35 | 772 | 67% | 0 |
