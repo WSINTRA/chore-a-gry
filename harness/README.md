@@ -33,7 +33,9 @@ Two things exist only on the WebGPU client: `time <0-24>` changes the light (the
 its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
 Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
-slate at morning, noon and dusk. For the light, weather and vegetation: `night` (an estate
+slate at morning, noon and dusk; `photo-mats` shows the surfaces backed by photographic texture sets
+(`assets/MAPS.md`, "Photographic surfaces": the prison, Mallone's warehouse outside and in, the quays, an
+estate street, a shed yard, a terrace) at morning, noon and dusk. For the light, weather and vegetation: `night` (an estate
 street, the High Street, the Front and the pier at 22:00, police lights), `headlamps` (a car on
 a dark lane), `wet` (the High Street after rain at dusk, at night with rain falling, and dry,
 damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and dusk) and `veg`

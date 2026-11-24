@@ -876,14 +876,19 @@ fn atlas_file(t: usize) -> Option<usize> {
 }
 
 /// File name (in `game/assets/`) of the PNG atlas shipped for a texture id, if it is not
-/// generated in code.
+/// generated in code: a Blender-built model's atlas, or the colour of a photographic surface
+/// set (`tex::PHOTO`), whose maps are `assets-webgpu/surf_<set>_n.png`, `_r.png`.
 pub fn shipped_png(t: usize) -> Option<&'static str> {
     use crate::tex::*;
     Some(match t {
         T_HORSE_BAY => "horse_bay.png",
         T_HORSE_SKEW => "horse_skewbald.png",
         T_HORSE_GREY => "horse_grey.png",
-        _ => PNG_FILES[atlas_file(t)?],
+        _ => match atlas_file(t) {
+            Some(i) => PNG_FILES[i],
+            // a tiling surface backed by a photographic set (`tex::PHOTO`)
+            None => photo_png(t)?,
+        },
     })
 }
 
@@ -895,12 +900,19 @@ pub fn embedded_png(t: usize) -> Option<&'static [u8]> {
         T_HORSE_BAY => include_bytes!("../../game/assets/horse_bay.png"),
         T_HORSE_SKEW => include_bytes!("../../game/assets/horse_skewbald.png"),
         T_HORSE_GREY => include_bytes!("../../game/assets/horse_grey.png"),
-        _ => EMBEDDED_PNG[atlas_file(t)?],
+        _ => match atlas_file(t) {
+            Some(i) => EMBEDDED_PNG[i],
+            None => photo_embedded(t)?.0,
+        },
     })
 }
 
 /// Uniform roughness of a shipped atlas (the generated textures carry their own, `TexOut::rough`).
 pub fn shipped_rough(t: usize) -> f32 {
+    if crate::tex::photo_png(t).is_some() {
+        // masonry, render, roofs, setts: their maps carry the rest (WebGPU)
+        return 0.85;
+    }
     if t == crate::tex::T_TREES { 0.92 } else if crate::tex::is_car(t) { 0.6 } else { 0.745 }
 }
 

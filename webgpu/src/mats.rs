@@ -311,7 +311,16 @@ impl Mats {
         for (t, h) in self.tex.iter().enumerate() {
             let Some(mut m) = materials.get_mut(h) else { continue };
             match &self.maps[t] {
-                Some(maps) => apply_maps(&mut *m, Some(maps), t, tune),
+                Some(maps) => {
+                    apply_maps(&mut *m, Some(maps), t, tune);
+                    // a photographic ground (setts): damp like the generated ones at low quality
+                    if self.plain_wet && is_ground(t) {
+                        let wet = tune.wet.clamp(0.0, 1.0);
+                        m.perceptual_roughness = 1.0 - 0.55 * wet;
+                        let c = 1.0 - 0.4 * wet;
+                        m.base_color = Color::linear_rgb(c, c, c);
+                    }
+                }
                 None if chore_core::meshgen::shipped_png(t).is_none() => {
                     let mut k = tune.rough.get(&t).copied().unwrap_or(1.0);
                     if self.plain_wet && is_ground(t) {

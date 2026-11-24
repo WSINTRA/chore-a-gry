@@ -916,9 +916,9 @@ fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
             for side in [-1.0f32, 1.0] {
                 let (pa, pb) = (add(a.p, mul(a.l, side * w)), add(b.p, mul(b.l, side * w)));
                 // the fascia, and the parapet on it
-                g.upright(T_CONCRETE, pa, pb, (a.y - ground::DECK_DEPTH, b.y - ground::DECK_DEPTH), (a.y + 1.1, b.y + 1.1));
+                g.upright(T_PANEL, pa, pb, (a.y - ground::DECK_DEPTH, b.y - ground::DECK_DEPTH), (a.y + 1.1, b.y + 1.1));
                 let (qa, qb) = (add(a.p, mul(a.l, side * (w - 0.3))), add(b.p, mul(b.l, side * (w - 0.3))));
-                g.upright(T_CONCRETE, qa, qb, (a.y, b.y), (a.y + 1.1, b.y + 1.1));
+                g.upright(T_PANEL, qa, qb, (a.y, b.y), (a.y + 1.1, b.y + 1.1));
                 g.ribbon(T_CONCRETE, a, b, (side * w).min(side * (w - 0.3)), (side * w).max(side * (w - 0.3)), 1.1);
             }
         }
@@ -1221,10 +1221,10 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
             }
         }
         ("prison", _) => {
-            // the gate lodge in the wall: brick, a flat roof, the big gate and a wicket door
+            // the gate lodge in the wall: sandstone ashlar, a flat roof, the big gate and a wicket door
             let base = g.level(&f, -16.0, -30.0, 16.0, -22.0);
             g.lifted(base, |g| {
-                g.boxw(&f, T_BRICK, -16.0, -30.0, 16.0, -22.0, 0.0, 7.0);
+                g.boxw(&f, T_PRISON_STONE, -16.0, -30.0, 16.0, -22.0, 0.0, 7.0);
                 g.slab(&f, T_FELT, -16.2, -30.2, 16.2, -21.8, 7.0);
                 g.cbox(&f, 0x2c3a44, -3.0, -30.1, 3.0, -30.0, 0.0, 4.2);
                 g.cbox(&f, 0x2c3a44, 5.0, -30.1, 6.2, -30.0, 0.0, 2.2);
@@ -1297,7 +1297,7 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
         "prison" => {
             // the gate lodge on the road side of its wall
             let f = F::new(x - 44.0, z - 16.0, 2);
-            g.boxw(&f, T_BRICK, 0.0, 0.0, 32.0, 8.0, 0.0, 7.0);
+            g.boxw(&f, T_PRISON_STONE, 0.0, 0.0, 32.0, 8.0, 0.0, 7.0);
             g.slab(&f, T_FELT, 0.0, 0.0, 32.0, 8.0, 7.0);
             g.cbox(&f, 0x2c3a44, 13.0, -0.1, 19.0, 0.2, 0.0, 4.2);
             g.gcoll(&f, 0.0, 0.0, 32.0, 8.0, 7.0, true);
@@ -1439,8 +1439,8 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 match kind {
                     "park" | "green" | "field" => g.railing(&f, (0.0, 0.0), (s1 - s0, 0.0), 1.1, true),
                     "prison" => {
-                        g.gwall(&f, T_BRICK, (0.0, 0.0), (s1 - s0, 0.0), 0.0, 5.5);
-                        g.gwall(&f, T_BRICK, (s1 - s0, 0.3), (0.0, 0.3), 0.0, 5.5);
+                        g.gwall(&f, T_PRISON_STONE, (0.0, 0.0), (s1 - s0, 0.0), 0.0, 5.5);
+                        g.gwall(&f, T_PRISON_STONE, (s1 - s0, 0.3), (0.0, 0.3), 0.0, 5.5);
                         g.gcoll(&f, 0.0, 0.0, s1 - s0, 0.3, 5.5, true);
                     }
                     "pasture" | "fair" => g.boundary(&f, 4, 0.0, 0.0, s1 - s0, 0.0, true),
@@ -1654,7 +1654,7 @@ fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
             let side = if is(add(mid, mul(left(d), 1.0)), "basin") { 1.0 } else { -1.0 };
             let into = mul(left(d), side);
             let pieces = (len / 2.0).ceil().max(1.0) as usize;
-            let (tu, tv) = tile_m(T_STONE);
+            let (tu, tv) = tile_m(T_QUAY_GRANITE);
             for i in 0..pieces {
                 let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
                 let (a0, a1) = (add(p0, mul(d, s0)), add(p0, mul(d, s1)));
@@ -1671,7 +1671,7 @@ fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 let (ua, ub) = (s0 / tu, s1 / tu);
                 let face = [fb, fa, v3(a0[0], t0, a0[1]), v3(a1[0], t1, a1[1])];
                 let uv = [(ub, -fb.y / tv), (ua, -fa.y / tv), (ua, -t0 / tv), (ub, -t1 / tv)];
-                g.p.tex(T_STONE).quad2(face, uv);
+                g.p.tex(T_QUAY_GRANITE).quad2(face, uv);
                 // the coping: dressed stone a hand proud, a little over the water
                 let (c0, c1) = (add(a0, mul(into, 0.25)), add(a1, mul(into, 0.25)));
                 let (b0, b1) = (add(a0, mul(into, -0.45)), add(a1, mul(into, -0.45)));

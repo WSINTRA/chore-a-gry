@@ -1,0 +1,147 @@
+# The surfaces backed by photographic texture sets (assets/textures/, assets/MAPS.md "Photographic surfaces"): HMP North Sands' gate and wall, Mallone's warehouse outside and in, the quay, an estate street, a shed yard, a terrace, each at morning, noon and dusk (the WebGL client keeps its one light)
+seed 7
+hud off
+time 8.5
+place north sands
+wait 2.5
+orbit 180 30 9 4
+wait 1
+shot prison-gate-am
+orbit 205 11 2.2 3
+wait 1
+shot prison-wall-am
+orbit off
+place mallone
+wait 2.5
+orbit 180 9 2.4 2.2
+wait 1
+shot warehouse-road-am
+orbit off
+stealth cam 15 5 70 0 4 15
+wait 1
+shot warehouse-water-am
+stealth cam -44 2 30 20 4 30
+wait 0.5
+shot quay-am
+stealth cam -6 0.6 52 6 -1 37
+wait 0.5
+shot quay-face-am
+photo off
+stealth at -27 8.7 1.571
+hold w 2.4
+shot warehouse-in-am
+stealth at -20.5 -6 1.571
+hold w 1.5
+shot warehouse-aisle-am
+placecam 160 26 7 1 coble landing
+wait 2.5
+shot coble-quay-am
+photo off
+street keld road
+wait 3
+orbit 160 12 2.2 1.5
+wait 1
+shot estate-am
+orbit 115 7 2 2.5
+wait 1
+shot estate-close-am
+orbit off
+place gas works
+wait 2.5
+orbit 180 26 8 8
+wait 1
+shot sheds-am
+orbit 150 12 2 4
+wait 1
+shot shed-close-am
+orbit off
+tp -212 -404 0.55
+wait 3
+orbit 180 10 3.2 1.4
+wait 1
+shot terrace-am
+orbit off
+time 13
+place north sands
+wait 2.5
+orbit 180 30 9 4
+wait 1
+shot prison-gate-noon
+orbit 205 11 2.2 3
+wait 1
+shot prison-wall-noon
+orbit off
+place mallone
+wait 2.5
+orbit 180 9 2.4 2.2
+wait 1
+shot warehouse-road-noon
+orbit off
+stealth cam 15 5 70 0 4 15
+wait 1
+shot warehouse-water-noon
+stealth cam -44 2 30 20 4 30
+wait 0.5
+shot quay-noon
+stealth cam -6 0.6 52 6 -1 37
+wait 0.5
+shot quay-face-noon
+photo off
+stealth at -27 8.7 1.571
+hold w 2.4
+shot warehouse-in-noon
+placecam 160 26 7 1 coble landing
+wait 2.5
+shot coble-quay-noon
+photo off
+street keld road
+wait 3
+orbit 160 12 2.2 1.5
+wait 1
+shot estate-noon
+orbit 115 7 2 2.5
+wait 1
+shot estate-close-noon
+orbit off
+place gas works
+wait 2.5
+orbit 150 12 2 4
+wait 1
+shot shed-close-noon
+orbit off
+tp -212 -404 0.55
+wait 3
+orbit 180 10 3.2 1.4
+wait 1
+shot terrace-noon
+orbit off
+time 19.8
+place north sands
+wait 2.5
+orbit 180 30 9 4
+wait 1
+shot prison-gate-dusk
+orbit off
+place mallone
+wait 2.5
+orbit 180 9 2.4 2.2
+wait 1
+shot warehouse-road-dusk
+orbit off
+stealth cam 15 5 70 0 4 15
+wait 1
+shot warehouse-water-dusk
+photo off
+street keld road
+wait 3
+orbit 160 12 2.2 1.5
+wait 1
+shot estate-dusk
+orbit off
+place gas works
+wait 2.5
+orbit 180 26 8 8
+wait 1
+shot sheds-dusk
+orbit off
+expect fps > 50

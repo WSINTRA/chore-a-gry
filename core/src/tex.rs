@@ -1213,7 +1213,68 @@ pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
 pub const T_BANK: usize = T_PROPS + 16;
 /// The sand the tide has just left: darker and glossy (generated).
 pub const T_WETSAND: usize = T_BANK + 1;
-pub const T_COUNT: usize = T_WETSAND + 1;
+/// Surfaces the town needed besides the first generated set (each backed by a photographic set,
+/// see `PHOTO`, with a generated stand-in in `generate`): English-bond brick (Victorian
+/// industrial walls), the prison's sandstone ashlar, the granite of the quays, cement render,
+/// rusted corrugated sheeting, concrete block and board-marked concrete panels.
+pub const T_BRICK_EB: usize = T_WETSAND + 1;
+pub const T_PRISON_STONE: usize = T_BRICK_EB + 1;
+pub const T_QUAY_GRANITE: usize = T_PRISON_STONE + 1;
+pub const T_RENDER: usize = T_QUAY_GRANITE + 1;
+pub const T_CORRUG_RUST: usize = T_RENDER + 1;
+pub const T_BLOCK: usize = T_CORRUG_RUST + 1;
+pub const T_PANEL: usize = T_BLOCK + 1;
+pub const T_COUNT: usize = T_PANEL + 1;
+
+/// Texture slots backed by a photographic texture set instead of a generated texture.
+///
+/// One line a slot: the slot, the set (a folder `assets/textures/<set>/` holding `color`, `normal`
+/// (OpenGL convention), `rough` and optionally `ao`, `metal` maps and a `set.txt`), and the
+/// metres one repeat of the set covers across and down. `tools/maps` turns the folder into
+/// `game/assets/surf_<set>.png` (colour) and `game/assets-webgpu/surf_<set>_n.png`, `_r.png`
+/// (normal; roughness and metallic), which both clients load in place of `generate(t)`. A slot
+/// without a line here stays generated. `assets/MAPS.md`, "Photographic surfaces".
+macro_rules! photo {
+    ($($t:ident => $set:literal, $u:expr, $v:expr;)*) => {
+        /// (slot, set, colour file in `game/assets/`, metres across, metres down)
+        pub const PHOTO: &[(usize, &str, &str, f32, f32)] = &[$(($t, $set, concat!("surf_", $set, ".png"), $u, $v)),*];
+        /// The colour and normal map of each line of `PHOTO`, compiled in for the WebGL client.
+        #[cfg(feature = "embed-textures")]
+        static PHOTO_BYTES: &[(&[u8], &[u8])] = &[$((
+            include_bytes!(concat!("../../game/assets/surf_", $set, ".png")),
+            include_bytes!(concat!("../../game/assets-webgpu/surf_", $set, "_n.png")),
+        )),*];
+    };
+}
+
+photo! {
+    T_BRICK => "brick_estate", 1.4, 1.4;
+    T_BRICK_EB => "brick_english", 1.25, 1.25;
+    T_RENDER => "render", 3.0, 3.0;
+    T_PANEL => "concrete_panels", 4.0, 4.0;
+    T_BLOCK => "concrete_blocks", 0.9, 0.9;
+    T_CORRUG => "corrugated_painted", 2.0, 2.0;
+    T_CORRUG_RUST => "corrugated_rusty", 2.0, 2.0;
+    T_PRISON_STONE => "prison_stone", 3.0, 3.0;
+    T_QUAY_GRANITE => "quay_granite", 2.0, 2.0;
+    T_PANTILE => "pantile", 2.2, 2.2;
+    T_COBBLE => "setts", 2.0, 2.0;
+}
+
+fn photo_line(t: usize) -> Option<usize> {
+    PHOTO.iter().position(|p| p.0 == t)
+}
+
+/// The colour file (in `game/assets/`) of a slot backed by a photographic set.
+pub fn photo_png(t: usize) -> Option<&'static str> {
+    Some(PHOTO[photo_line(t)?].2)
+}
+
+/// The colour PNG and the normal map PNG of a photographic slot, as compiled in.
+#[cfg(feature = "embed-textures")]
+pub fn photo_embedded(t: usize) -> Option<(&'static [u8], &'static [u8])> {
+    Some(PHOTO_BYTES[photo_line(t)?])
+}
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.
 pub fn tint_gain(t: usize) -> f32 {
@@ -1228,6 +1289,9 @@ pub const HORSE_COATS: [usize; 4] = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE
 
 /// Metres covered by one repeat of each tiling texture (u, v).
 pub fn tile_m(t: usize) -> (f32, f32) {
+    if let Some(i) = photo_line(t) {
+        return (PHOTO[i].3, PHOTO[i].4);
+    }
     match t {
         T_TARMAC => (6.0, 6.0),
         T_PAVE => (2.4, 2.4),
@@ -1250,6 +1314,12 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_STONE => (2.4, 1.2),
         T_BANK => (5.0, 5.0),
         T_WETSAND => (8.0, 8.0),
+        // (the generated stand-ins of the newer slots, when their sets are taken out)
+        T_BRICK_EB => (1.8, 1.8),
+        T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
+        T_RENDER => (2.5, 2.5),
+        T_CORRUG_RUST => (3.0, 3.0),
+        T_BLOCK | T_PANEL => (4.0, 4.0),
         _ => (1.0, 1.0),
     }
 }
@@ -1349,6 +1419,11 @@ fn pebble_tile() -> TexOut {
         (mul(c, 0.84 + 0.26 * fbm(u, v, 3, 3, 52)), h)
     });
     out(&im, 4.0, true, 0.95)
+}
+
+fn render_tile() -> TexOut {
+    let im = tile(256, |x, y, _, _| render_at(x, y, hx(0xb4b0a6), 66));
+    out(&im, 2.0, true, 0.9)
 }
 
 fn concrete_tile() -> TexOut {
@@ -1728,6 +1803,12 @@ pub fn generate(t: usize) -> TexOut {
         T_STONE => stone_tile(),
         T_BANK => bank_tile(),
         T_WETSAND => wet_sand_tile(),
+        // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
+        T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
+        T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
+        T_RENDER => render_tile(),
+        T_CORRUG_RUST => corrug_tile(),
+        T_BLOCK | T_PANEL => concrete_tile(),
         _ => sky(),
     }
 }
