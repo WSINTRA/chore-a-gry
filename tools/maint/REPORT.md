@@ -60,7 +60,7 @@ Expected score: ~5.3 after 1–7, ~6.2 after 8–9, ~7 after 10.
 | 1 Module dependency structure | 15 | 4.4 | largest component cycle 21/35 -> 5.0; mutual component pairs 30 -> 0.0; component graph density 0.18 -> 5.6; core modules used per client [5, 9] -> 7.3 |
 | 2 Cohesion | 12 | 5.0 | code in files >1000 lines 26% -> 7.4; Sim methods 220 in 18 files -> 1.4; largest file 2014 code lines -> 6.2 |
 | 3 API surface and encapsulation | 15 | 7.8 | pub share of all struct fields 5% -> 10.0; external writes to Sim fields 615 from 31 files -> 2.5; top-level items pub 40% -> 10.0; string contracts: 0 mismatches, schema-checked: yes -> 10.0 |
-| 4 Change coupling (history) | 15 | 5.2 | hub files per feature 7.8/9 -> 1.8; core commits also touching harness code / page 15% -> 7.7; busiest file in 29% of commits -> 3.3; top code merge hotspot in 42% of merges -> 5.4; median files per commit 5 -> 7.8 |
+| 4 Change coupling (history) | 15 | 5.2 | hub files per feature 7.8/9 -> 1.8; core commits also touching harness code / page 15% -> 7.7; busiest file in 29% of commits -> 3.4; top code merge hotspot in 42% of merges -> 5.4; median files per commit 5 -> 7.8 |
 | 5 Two-client contract | 10 | 7.7 | core commits touching Fyrox client 6% -> 8.1; core commits touching WebGPU client 14% -> 7.5; core items imported by clients 81 -> 5.3; contract tests in gfx.rs 7 -> 10.0 |
 | 6 Complexity | 8 | 4.9 | p90 function length 51 -> 7.0; core functions >100 lines 44 -> 2.9; core functions >50 decision points 25 -> 5.3; literals per named const 24:1 -> 4.6 |
 | 7 Tests as a safety net | 12 | 7.2 | code in modules without tests 18% -> 8.7; end-to-end share of unit tests 50% -> 6.7; tests per kLOC 4.9 -> 3.3; harness checks 828, deterministic stepping: yes -> 10.0 |
@@ -78,41 +78,41 @@ File modules: 76; file edges: 363
 | component | LOC (incl tests) | Ca | Ce | I | items used by others | depends on |
 |---|---|---|---|---|---|---|
 | math | 126 | 25 | 0 | 0.0 | 16 |  |
-| world | 852 | 20 | 6 | 0.23 | 14 | meshgen, grid, plan, town, math, roads |
-| roads | 4537 | 17 | 5 | 0.23 | 47 | grid, tex, plan, math, world |
-| sim | 5546 | 15 | 20 | 0.57 | 29 | grid, jobs, prejudice, math, fx, driven, gesture, crowd, fight, feature, meshgen, animals, world, docks, stealth, story, ragdoll, roads, bus, gang |
-| meshgen | 1261 | 13 | 4 | 0.24 | 23 | math, models, tex, gfx |
+| world | 852 | 20 | 6 | 0.23 | 14 | math, town, grid, meshgen, roads, plan |
+| roads | 4537 | 17 | 5 | 0.23 | 47 | math, world, grid, tex, plan |
+| sim | 5546 | 15 | 20 | 0.57 | 29 | jobs, gesture, feature, ragdoll, bus, fight, fx, math, stealth, world, animals, crowd, docks, story, roads, gang, grid, meshgen, driven, prejudice |
+| meshgen | 1261 | 13 | 4 | 0.24 | 23 | math, tex, gfx, models |
 | grid | 19 | 12 | 0 | 0.0 | 4 |  |
-| story | 5139 | 10 | 11 | 0.52 | 6 | meshgen, boxing, face, gesture, js, jobs, math, world, roads, feature, sim |
-| feature | 92 | 9 | 10 | 0.53 | 5 | radio, stealth, js, jobs, prejudice, story, sim, json, gang, fight |
+| story | 5139 | 10 | 11 | 0.52 | 6 | math, jobs, sim, gesture, feature, face, js, world, meshgen, boxing, roads |
+| feature | 92 | 9 | 10 | 0.53 | 5 | sim, jobs, gang, radio, json, stealth, js, story, fight, prejudice |
 | gfx | 695 | 8 | 3 | 0.27 | 14 | math, tex, meshgen |
 | boxing | 615 | 5 | 1 | 0.17 | 8 | math |
 | tex | 1813 | 5 | 2 | 0.29 | 17 | math, meshgen |
-| animals | 537 | 4 | 5 | 0.56 | 5 | town, math, world, roads, sim |
-| bus | 235 | 4 | 3 | 0.43 | 4 | grid, roads, sim |
-| crowd | 702 | 4 | 7 | 0.64 | 5 | grid, plan, math, world, roads, bus, sim |
-| docks | 529 | 4 | 4 | 0.5 | 32 | math, world, roads, sun |
-| fight | 2192 | 4 | 9 | 0.69 | 5 | crowd, boxing, grid, math, story, world, roads, feature, sim |
-| gang | 1140 | 4 | 9 | 0.69 | 6 | crowd, boxing, grid, math, story, world, roads, feature, sim |
-| gesture | 585 | 4 | 8 | 0.67 | 17 | meshgen, gfx, face, models, story, math, world, sim |
-| jobs | 3068 | 4 | 7 | 0.64 | 7 | grid, math, story, world, roads, feature, sim |
+| animals | 537 | 4 | 5 | 0.56 | 5 | math, sim, town, world, roads |
+| bus | 235 | 4 | 3 | 0.43 | 4 | grid, sim, roads |
+| crowd | 702 | 4 | 7 | 0.64 | 5 | math, sim, world, grid, bus, roads, plan |
+| docks | 529 | 4 | 4 | 0.5 | 32 | math, world, sun, roads |
+| fight | 2192 | 4 | 9 | 0.69 | 5 | math, sim, feature, crowd, world, grid, boxing, story, roads |
+| gang | 1140 | 4 | 9 | 0.69 | 6 | math, sim, feature, crowd, world, grid, boxing, story, roads |
+| gesture | 585 | 4 | 8 | 0.67 | 17 | math, sim, gfx, models, face, world, meshgen, story |
+| jobs | 3068 | 4 | 7 | 0.64 | 7 | math, sim, feature, world, grid, story, roads |
 | js | 323 | 4 | 0 | 0.0 | 49 |  |
-| plan | 526 | 4 | 2 | 0.33 | 10 | grid, world |
-| town | 6306 | 4 | 12 | 0.75 | 12 | docks, meshgen, gfx, crowd, grid, tex, plan, math, animals, world, roads, bus |
+| plan | 526 | 4 | 2 | 0.33 | 10 | world, grid |
+| town | 6306 | 4 | 12 | 0.75 | 12 | math, gfx, crowd, world, tex, grid, meshgen, docks, bus, animals, roads, plan |
 | face | 340 | 3 | 3 | 0.5 | 7 | math, meshgen, gfx |
-| fx | 848 | 3 | 5 | 0.62 | 4 | meshgen, gfx, math, world, sim |
+| fx | 848 | 3 | 5 | 0.62 | 4 | math, sim, gfx, world, meshgen |
 | json | 109 | 3 | 0 | 0.0 | 3 |  |
 | models | 148 | 3 | 2 | 0.4 | 14 | math, meshgen |
-| prejudice | 711 | 3 | 7 | 0.7 | 4 | grid, story, math, world, roads, feature, sim |
+| prejudice | 711 | 3 | 7 | 0.7 | 4 | math, sim, feature, world, grid, story, roads |
 | sun | 19 | 3 | 0 | 0.0 | 2 |  |
 | ragdoll | 204 | 2 | 2 | 0.5 | 2 | math, world |
-| render | 3887 | 2 | 23 | 0.92 | 8 | boxing, face, grid, jobs, prejudice, math, fx, sim, gesture, gfx, beasts, fight, meshgen, animals, world, docks, sun, models, tex, town, ragdoll, roads, gang |
-| stealth | 1617 | 2 | 10 | 0.83 | 4 | docks, boxing, math, story, animals, world, roads, feature, gang, sim |
-| beasts | 379 | 1 | 5 | 0.83 | 13 | meshgen, gfx, math, world, render |
-| driven | 249 | 1 | 3 | 0.75 | 1 | roads, sim, world |
-| radio | 41 | 1 | 5 | 0.83 | 1 | js, story, json, roads, feature |
+| render | 3887 | 2 | 23 | 0.92 | 8 | jobs, gesture, prejudice, ragdoll, fx, fight, math, sim, gfx, face, world, tex, animals, boxing, models, docks, roads, sun, gang, town, grid, meshgen, beasts |
+| stealth | 1617 | 2 | 10 | 0.83 | 4 | math, sim, gang, feature, world, docks, boxing, animals, story, roads |
+| beasts | 379 | 1 | 5 | 0.83 | 13 | math, gfx, world, render, meshgen |
+| driven | 249 | 1 | 3 | 0.75 | 1 | world, sim, roads |
+| radio | 41 | 1 | 5 | 0.83 | 1 | feature, json, js, story, roads |
 | (root) | 42 | 0 | 0 | 0.0 | 0 |  |
-| app | 950 | 0 | 17 | 1.0 | 0 | gesture, gfx, sun, meshgen, js, town, story, sim, math, fx, bus, world, json, roads, feature, fight, render |
+| app | 950 | 0 | 17 | 1.0 | 0 | math, sim, gfx, gesture, sun, feature, town, json, js, world, render, bus, story, meshgen, fight, roads, fx |
 
 ### Cycles
 
@@ -817,7 +817,7 @@ Screenshot-only scenarios: districts, player, skeleton, walkcycle, water
 
 ## Change history (generated by history.py)
 
-Non-merge commits: 184 (history spans 2026-11-21 .. 2026-11-23); merges: 33.
+Non-merge commits: 185 (history spans 2026-11-21 .. 2026-11-23); merges: 33.
 Files per non-merge commit (code+docs, generated excluded): median 5, p75 9, p90 16, max 110.
 Areas per commit (core, fyrox, webgpu, page, harness-code, scenarios, docs, tasks, blender, story, map-data ...): median 3, p90 5.
 
@@ -917,17 +917,17 @@ Cross-area pairs among them (the change crossed a boundary): core/src/app.rs + e
 | core/src/lib.rs | 4 |
 | webgpu/src/lib.rs | 3 |
 | core/src/town/places.rs | 3 |
-| executor-wasm/index.html | 3 |
 | executor-wasm/styles.css | 3 |
+| executor-wasm/index.html | 3 |
 | core/src/town.rs | 3 |
 | core/src/gfx.rs | 2 |
 | core/src/tex.rs | 2 |
 | docs/STORY_PIPELINE.md | 2 |
 | core/src/world.rs | 2 |
 | README.md | 2 |
-| story/scenes/08-the-ordeal.txt | 1 |
 | story/scenes/11-the-road-back.txt | 1 |
-| story/scenes/12-the-papers.txt | 1 |
+| story/scenes/12-home.txt | 1 |
+| story/scenes/08-the-ordeal.txt | 1 |
 | story/scenes/11-the-viaduct.txt | 1 |
 | story/scenes/07-the-approach.txt | 1 |
 

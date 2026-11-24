@@ -603,6 +603,61 @@ on frame rate.
     epic as a module of its own with no tests, though its code is tested by its parent's tests
     exactly as before, and the untested share read 37% (18% before the splits). The fifteen
     split files now count with their parent (`SPLIT` in `tests.py`): 18%.
+  - **Re-measured** (`sh tools/maint/run_all.sh`, at `5447316`; before epic 10 = main
+    `9a2e2fb`):
+
+    | | before epic 10 | now |
+    |---|---|---|
+    | overall score | 5.3 | 6.2 |
+    | outside writes to `Sim` fields | 772 | 615 |
+    | pub share of struct fields | 67% | 5% |
+    | largest component cycle | 21 of 35 | 21 of 35 |
+    | mutual component pairs | 30 | 30 |
+    | files over 1000 code lines (share of code) | 11 (51%) | 7 (26%) |
+    | largest file, code lines | 3069 (`sim.rs`) | 2014 (`town/graph.rs`) |
+    | `Sim` methods (files with `impl Sim`) | 220 (12) | 220 (18) |
+    | hub files per feature | 7.8 of 9 | 7.8 of 9 |
+    | untested code | 18% | 18% |
+
+  - **Recommendation: not now.** Do two cheaper things first, and decide on events only when
+    something needs them. The evidence:
+    - *The order of play is already a list of systems.* `Sim::step` calls the features one
+      after another in a fixed order (`box_auto`, `update_player`, `update_boxing`,
+      `update_gang`, `update_prejudice`, `update_driven`, `update_stealth`, the props, the
+      helicopter, rockets, pickups, `manage`, `update_animals`, `update_jobs`, the prompts, the
+      camera). Making that a `System` list, as epic 9 did for the shell's features, is a small
+      change with no change in behaviour, and it would make the order a thing a feature
+      declares rather than a line in `step`.
+    - *What is left of the 615 is mostly features acting on the shared world*, not on each
+      other: the player 113 (of which about 90 are placing him: `x`, `z`, `y`, `heading`, at a
+      story's stage, a harness command, the warehouse; `Sim::stand` already does this), the
+      effects 95 (`Sim::fx` is already an event queue, drained by the renderer and the app: a
+      push is an event in all but name), the cars 58 and people 51 (spawning, removing,
+      knocking down: `spawn_human`, `knock_human` and the like exist for some), the camera 38
+      (the harness and the story placing it). A queue of requests would move these writes
+      into handlers but not remove the coupling: each feature would still need to know what
+      to ask for.
+    - *Deferring a change changes the game.* Today a change is made where it is decided, and
+      the code after it in the same step sees it. Applying requests at the end of a step, which
+      is what an event queue means, changes what happens within a frame: the goldens (the page,
+      the tiles), the 89 scenarios and their timing would move, and they would have to be
+      re-blessed and re-tuned, which this refactor's rules do not allow. Applying them at once
+      instead is only method calls under another name.
+    - *The merge pain it was meant to ease is elsewhere.* The hub files per feature are still
+      7.8 of 9 and the largest cycle still 21 of 35: a feature is wired into `sim.rs`'s `Sim`
+      (its field), `render.rs` (its posing), `lib.rs`, the page and the harness. Events
+      would not change that wiring.
+  - **What it would take, if wanted later:** (1) a `System` trait and the list in `step`
+    (small: one commit, golden-checked); (2) named changes to the shared world, applied at
+    once, in place of raw writes: `place_player` (from `stand`), `pay`, `spawn`/`remove` for
+    people and cars, `knock`, `say` for effects, `aim_camera`; about 300 of the 615 writes
+    would become calls, one place per kind of change for its rules (an estimate from the
+    counts above; it would also take the count under 300); (3) only then, if a need arises
+    (a replay log, a network game, features in parallel), a queue behind those same names,
+    with a frame's order decided once and the goldens re-blessed in a commit of their own.
+    Steps 1 and 2 are refactor-only and could be epic 11; step 3 is a design change for the
+    author to decide.
+  - Left unticked: the recommendation is written; the decision is the author's.
 
 ## Later
 
@@ -717,6 +772,41 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 - **Score.** The largest cycle has read 21/35 since epic 9 added `feature`, `radio` and `json`
   (the branch's own report says so); the log's 19/32 was not updated then.
 
+## Notes on the run of 8.4b and epic 10 (2026-11-23 to 24)
+
+- **Start.** The branch began at main `9a2e2fb` (skeleton v2, the water work, epics 6-9 merged).
+  Main was not merged in again: nothing in this run needed it.
+- **How it was checked.** Every commit: the core tests on the Studio (slot `epic10`), 162 at the
+  start and 169 from 8.4b on, the texture and tile goldens and the golden of what the page is
+  told among them; none changed. Every pure move was also checked line by line (the old file's
+  lines are the new files' lines, in the same order, but for the new files' doc, `use` and
+  wrappers and the `pub(super)` a moved private item gains). 10.5a-c were committed from a tree
+  tested with 10.5d, and then each tested from a `git archive` of its own commit. Full sets
+  and the final runs were built and run from `git archive`s stamped now (`tar -m`), in the slot
+  `epic10-full`, against cargo reusing an older build.
+- **Final runs** (`8a64d59`, the code as it stands; 10.6 is notes only): **every WebGPU
+  scenario**, 89: 87 passed the first time, 41 to 61 fps mean (`job-moor` 41, `job-chippy` 43
+  the slowest, as at epic 9; the rest 58 to 61). The other two:
+  - `border` failed `until x > -2950 30` and the two after it, the same way twice (to the
+    centimetre). A build of main `9a2e2fb` fails it the same way: not this epic's.
+  - `roof-loads` failed 6 of 82 checks twice (the hatch's hay round: `tap f` did not get him
+    back in, and the rounds after were out of step), then passed twice. Main fails it too:
+    three runs of a build of main failed 2, 0 and 6 of the same checks. Not this epic's; the
+    runs differ from each other from the first shot (positions a few centimetres apart), so
+    the scenario hangs on when the harness's steps land. Worth a task: the round's `tap f`
+    toggles in and out of the car, so one miss puts every later round out of step.
+  - **WebGL** `smoke people stealth districts`: 4 of 4, 58 to 60 fps mean.
+- **Flakes met on the way**, each passed when run again: `joints` (10.2's full set), WebGL
+  `smoke` (10.4b's quick set).
+- **Measures fixed** (each said where it was done): `cohesion.py` counts the files split from
+  `sim.rs` as `Sim`'s own (10.1a) and now sees `pub(crate)` fields (10.5e); `tests.py` counts
+  the split files with their parent (10.6a).
+- **Left for later, found on the way:** the 16 fields nothing reads (10.5e); the cars step's
+  second, empty pass over the gone cars (10.2e); `actor`, `gesture` and `pose` still on `Human`
+  (10.4); the 193 writes to the four features' own state from outside their types (10.5).
+- **Studio.** Slots used: `epic10` (tests), `epic10-full` (builds and runs), `epic10-main` (the
+  build of main for `border` and `roof-loads`); their `harness/out` deleted after fetching.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
@@ -797,3 +887,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.5e fields no client names to pub(crate); cohesion.py sees pub(crate) Sim fields | 6.1 | 21/35 | 615 | 5% | 0 |
 | 2026-11-23 | (this) | 10.5 status: pub fields met, outside writes not (615) | 6.1 | 21/35 | 615 | 5% | 0 |
 | 2026-11-23 | (this) | 10.6a tests.py counts the split files with their parent (untested 18%, was read as 37%) | 6.2 | 21/35 | 615 | 5% | 0 |
+| 2026-11-24 | (this) | 10.6 re-measured; recommendation: systems and events not now (System list and named world changes first); final runs | 6.2 | 21/35 | 615 | 5% | 0 |
