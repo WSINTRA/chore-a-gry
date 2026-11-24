@@ -1209,7 +1209,9 @@ pub(crate) const T_HARE: usize = 35;
 pub const T_CARS: usize = 36;
 pub(crate) const T_PEOPLE: usize = T_CARS + 8;
 pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
-pub const T_COUNT: usize = T_PROPS + 16;
+/// A beck's banks at the waterline: mud and shingle (generated; after the shipped atlases).
+pub const T_BANK: usize = T_PROPS + 16;
+pub const T_COUNT: usize = T_BANK + 1;
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.
 pub fn tint_gain(t: usize) -> f32 {
@@ -1244,6 +1246,7 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_CROP => (6.0, 6.0),
         T_MOOR => (7.0, 7.0),
         T_STONE => (2.4, 1.2),
+        T_BANK => (5.0, 5.0),
         _ => (1.0, 1.0),
     }
 }
@@ -1590,6 +1593,28 @@ fn moor_tile() -> TexOut {
     out(&im, 3.5, true, 0.95)
 }
 
+fn bank_tile() -> TexOut {
+    // a beck's edge: dark peaty mud, shingle washed out of it, a few tussocks of grass
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 241);
+        let mud = fbm(u, v, 5, 4, 242);
+        let peb = fbm(u, v, 22, 2, 243);
+        let tuft = fbm(u + 0.3, v, 7, 3, 244);
+        let mut c = mul(mix3(hx(0x2e251b), hx(0x4a3d2d), mud), 0.85 + 0.25 * g);
+        let mut h = 0.35 + 0.2 * mud;
+        if peb > 0.64 {
+            let r = h2(x as i32 / 3, y as i32 / 3, 245);
+            c = mul(mix3(hx(0x57524a), hx(0x76716a), r), 0.75 + 0.3 * g);
+            h = 0.6 + 0.3 * (peb - 0.6);
+        }
+        if tuft > 0.68 {
+            c = mix3(c, mul(hx(0x5d6b34), 0.8 + 0.3 * g), 0.8);
+        }
+        (c, h)
+    });
+    out(&im, 3.0, true, 0.75)
+}
+
 fn stone_tile() -> TexOut {
     // dry-stone walling: irregular courses, no mortar
     let im = tile(256, |x, y, u, v| {
@@ -1686,6 +1711,7 @@ pub fn generate(t: usize) -> TexOut {
         T_CROP => crop_tile(),
         T_MOOR => moor_tile(),
         T_STONE => stone_tile(),
+        T_BANK => bank_tile(),
         _ => sky(),
     }
 }

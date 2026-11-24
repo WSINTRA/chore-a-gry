@@ -102,6 +102,9 @@ fn field_poly(id: (i32, i32)) -> Vec<(P, (i32, i32))> {
     poly
 }
 
+/// How far over a beck's water its bank is mud and shingle (or stone in town).
+const BANK_BAND: f32 = 0.9;
+
 /// What the ground is covered with at a point.
 fn ground_tex(n: &Net, p: P) -> usize {
     let lay = &n.layout;
@@ -137,6 +140,15 @@ fn ground_tex(n: &Net, p: P) -> usize {
 /// ribbon the road draws, and the whole of an embankment where the road has been lifted to a
 /// bridge (which used to carry the field's crop rows up its sides).
 fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
+    // a beck's banks up to a little over its water: mud and shingle in the country, stone
+    // where it runs through a district
+    if let Some((l, ground::Body::Beck)) = ground::water_level(p[0], p[1]) {
+        let h = ground::height(p[0], p[1]);
+        if gr.water(n, p[0], p[1]) > 0.05 && h < l + BANK_BAND && off_road(n, p, 0.5) {
+            // (under the water a stone-faced bank is mud like any other)
+            return if h > l - 0.3 && matches!(n.layout.land(p), Use2::District(_)) { T_STONE } else { T_BANK };
+        }
+    }
     let t = ground_tex(n, p);
     if !matches!(t, T_CROP | T_FIELD | T_MOOR) {
         return t;

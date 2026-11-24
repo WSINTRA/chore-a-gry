@@ -870,7 +870,7 @@ fn atlas_file(t: usize) -> Option<usize> {
         T_CART => 2,
         T_HOUND => 3,
         T_HARE => 4,
-        _ if (T_CARS..T_COUNT).contains(&t) => M_CARS + (t - T_CARS),
+        _ if (T_CARS..T_BANK).contains(&t) => M_CARS + (t - T_CARS),
         _ => return None,
     })
 }
