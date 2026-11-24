@@ -599,6 +599,10 @@ on frame rate.
     if a feature asks for a change instead of making it: 10.6's question.
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
+  - [x] **10.6a** *Measure first, as 10.1a:* `tests.py` counted each file split out in this
+    epic as a module of its own with no tests, though its code is tested by its parent's tests
+    exactly as before, and the untested share read 37% (18% before the splits). The fifteen
+    split files now count with their parent (`SPLIT` in `tests.py`): 18%.
 
 ## Later
 
@@ -792,3 +796,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.5d the jobs own their behaviour (impl Jobs) | 5.8 | 21/35 | 615 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5e fields no client names to pub(crate); cohesion.py sees pub(crate) Sim fields | 6.1 | 21/35 | 615 | 5% | 0 |
 | 2026-11-23 | (this) | 10.5 status: pub fields met, outside writes not (615) | 6.1 | 21/35 | 615 | 5% | 0 |
+| 2026-11-23 | (this) | 10.6a tests.py counts the split files with their parent (untested 18%, was read as 37%) | 6.2 | 21/35 | 615 | 5% | 0 |

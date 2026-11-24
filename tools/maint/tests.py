@@ -14,6 +14,16 @@ import re
 from collections import defaultdict
 
 from common import OUT, REPO, TEST_FILES, core_files, core_module, md_table, stripped, test_owner
+
+# Files split out of a module in AGILE.md epic 10 by pure moves: their code is tested by the
+# parent module's tests, as it was before the split, so it is counted with the parent.
+SPLIT = {f'sim::{m}' for m in ('cars', 'people', 'police', 'hazards', 'camera')} | \
+    {f'render::{m}' for m in ('people', 'cars', 'traps', 'far', 'lights')} | {'jobs::catalog', 'jobs::run'} | \
+    {f'story::director::{m}' for m in ('stage', 'cut', 'camera')}
+
+
+def owner_of(mod):
+    return mod.rsplit('::', 1)[0] if mod in SPLIT else test_owner(mod)
 from cohesion import functions
 from rustlex import strip, test_spans
 
@@ -25,7 +35,7 @@ def main():
     helpers = set()
     for rel in core_files():
         mod = core_module(rel)
-        owner = test_owner(mod)
+        owner = owner_of(mod)
         s = stripped(rel, tests=True)
         raw = open(os.path.join(REPO, rel)).read()
         spans = test_spans(s)
@@ -48,7 +58,7 @@ def main():
     helper_re = re.compile(r'\b(' + '|'.join(sorted(helpers) or ['__none__']) + r')\s*\(')
     for rel in core_files():
         mod = core_module(rel)
-        owner = test_owner(mod)
+        owner = owner_of(mod)
         s = stripped(rel, tests=True)
         for m in re.finditer(r'#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn\s+(\w+)', s):
             o = s.index('{', m.end())
@@ -59,7 +69,7 @@ def main():
     # all modules, including those without tests
     for rel in core_files():
         mod = core_module(rel) or '(lib)'
-        if mod not in TEST_FILES:
+        if mod not in TEST_FILES and mod not in SPLIT:
             per[mod]
     # harness scenarios
     sys_of = [('fight', r'^(box_|bout|onlookers|fists)|^box$'), ('gang', r'^gang'), ('prejudice', r'^(search|shop|mayhem|gazette|has_gun|heat_bias|heat_points|prej)'),
