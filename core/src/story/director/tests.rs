@@ -161,3 +161,95 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     assert_eq!(sim.jobs.rep, 40, "the stage failed {} times", (40 - sim.jobs.rep) / 2);
     assert_eq!(field(&d, "story_stage_id"), "shops");
 }
+
+/// Points the game's camera from `from` at `at` (as the follow camera would be).
+fn look(sim: &mut Sim, from: (f32, f32), at: (f32, f32)) {
+    sim.cam.pos = crate::math::v3(from.0, ground_y(from.0, from.1) + 1.7, from.1);
+    sim.cam.target = crate::math::v3(at.0, ground_y(at.0, at.1) + 1.0, at.1);
+}
+
+/// Nothing pops in or out in view: walking home at the end of 01 the cob is already off his
+/// tether (the flag is set as the scene begins, at the prison); 02 following on puts out Maureen
+/// and the bale only once he is not looking at their marks, and Maureen walks in from out of
+/// sight if he is still looking when she is needed.
+#[test]
+fn scenes_following_on_put_nothing_out_in_view() {
+    let mut sim = Sim::new(20262);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "01-out", true));
+    run(&mut d, &mut sim, 0.2);
+    assert!(d.st.flags.contains("cob.gone"), "the cob is gone from the start");
+    // he is at the prison: the cob goes at once, nobody sees it
+    run(&mut d, &mut sim, 0.2);
+    assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is still on his tether");
+    // to the walk home, and home, looking up The Green at the wagon and the mare
+    for _ in 0..12 {
+        if field(&d, "story_stage_id") == "home" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "home");
+    d.goto(&mut sim);
+    let eye = |sim: &Sim| (sim.player.x - 6.0, sim.player.z + 4.0);
+    for _ in 0..60 {
+        sim.step(&Input::default(), DT);
+        let e = eye(&sim);
+        look(&mut sim, e, (-21.0, -60.0));
+        d.update(&mut sim, DT);
+        if d.scene_id() == Some("02-the-green") {
+            break;
+        }
+    }
+    assert_eq!(d.scene_id(), Some("02-the-green"));
+    // Maureen and the bale are in view: not put out yet
+    let waiting = d.run.as_ref().unwrap().waiting.clone();
+    assert!(waiting.iter().any(|w| matches!(w, Waiting::Prop(_))), "the bale popped in: {waiting:?}");
+    assert!(waiting.iter().any(|w| matches!(w, Waiting::Cast(_))), "Maureen popped in: {waiting:?}");
+    assert!(d.actor_pos(&sim, "maureen").is_none());
+    // he looks away (south, down The Green): they are put out
+    let (px, pz) = (sim.player.x, sim.player.z);
+    look(&mut sim, (px + 5.0, pz + 5.0), (px + 5.0, pz + 60.0));
+    d.update(&mut sim, DT);
+    assert!(d.run.as_ref().unwrap().waiting.is_empty());
+    assert!(d.actor_pos(&sim, "maureen").is_some());
+}
+
+/// A `put` of someone in view is a walk, finished once out of sight; Maureen needed while still
+/// waiting walks in from out of sight.
+#[test]
+fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
+    let mut sim = Sim::new(20263);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "02-the-green", true));
+    d.update(&mut sim, DT);
+    let maureen = d.mark("maureen").unwrap();
+    // Maureen held back as if she had been in view when the scene began
+    {
+        let run = d.run.as_mut().unwrap();
+        let k = story().scene("02-the-green").unwrap().cast.iter().position(|p| p.cast == "maureen").unwrap();
+        let a = run.actors.iter().position(|a| a.cast == "maureen").unwrap();
+        let id = run.actors.remove(a).id;
+        sim.humans.retain(|h| h.id != id);
+        run.waiting.push(Waiting::Cast(k));
+    }
+    look(&mut sim, (maureen.0 - 20.0, maureen.1 + 10.0), (maureen.0, maureen.1));
+    d.call_in(&mut sim, "maureen");
+    let (x, z, _) = d.actor_pos(&sim, "maureen").expect("she is called in");
+    assert!((x - maureen.0).hypot(z - maureen.1) > 20.0, "she popped in on her mark");
+    assert!(!sim.in_sight(x, z, 1.0), "she popped in in view");
+    // put her on the hearth while he watches: she walks
+    let hearth = d.mark("hearth").unwrap();
+    look(&mut sim, (hearth.0 - 10.0, hearth.1 - 10.0), (x, z));
+    let before = d.actor_pos(&sim, "maureen").unwrap();
+    d.apply(&mut sim, &Effect::Put("maureen".into(), "hearth".into()));
+    let after = d.actor_pos(&sim, "maureen").unwrap();
+    assert_eq!((before.0, before.1), (after.0, after.1), "she jumped in view");
+    assert_eq!(d.run.as_ref().unwrap().puts.len(), 1);
+    // out of sight: done
+    look(&mut sim, (hearth.0 + 300.0, hearth.1 + 300.0), (hearth.0 + 600.0, hearth.1 + 600.0));
+    d.unseen(&mut sim);
+    let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
+    assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
+}

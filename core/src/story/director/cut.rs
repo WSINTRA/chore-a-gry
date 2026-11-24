@@ -137,11 +137,13 @@ impl Director {
                 Ev::Title { a, b, secs } => c.title = Some((a.clone(), b.clone(), e.t + secs)),
                 Ev::Do(fx) => {
                     // a teleport is where people stand, so it happens again when sought through
+                    self.in_cut = true;
                     for f in fx.clone() {
                         if first || matches!(f, Effect::Teleport(_) | Effect::Put(..)) {
                             self.apply(sim, &f);
                         }
                     }
+                    self.in_cut = false;
                 }
                 Ev::End => {}
             }

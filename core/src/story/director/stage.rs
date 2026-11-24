@@ -46,6 +46,7 @@ impl Director {
         self.time += dt;
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        self.unseen(sim);
         if self.run.is_none() {
             if self.autostart {
                 self.autostart = false;
@@ -57,6 +58,9 @@ impl Director {
             // (once, when a scene has ended: the harness's `act` may set it otherwise)
             if std::mem::take(&mut self.acted) {
                 sim.player.perf = Default::default();
+            }
+            if std::mem::take(&mut self.settle) {
+                sim.settle_cob();
             }
             self.camera = None;
             self.control = false;
@@ -81,6 +85,12 @@ impl Director {
                 }
                 break;
             }
+        }
+        // (a flag set by a stage that has just begun counts from this frame; and on a jump or a
+        // cut, when the picture changes anyway, the cob is put where the story says at once)
+        sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        if std::mem::take(&mut self.settle) {
+            sim.settle_cob();
         }
         self.move_actors(sim, dt);
         self.burn(sim, dt);
@@ -117,6 +127,13 @@ impl Director {
                 }
                 for e in st.start.clone() {
                     self.apply(sim, &e);
+                }
+                // a cut scene takes the camera: what waited for him to look away goes out now;
+                // anyone else the stage needs who is still waiting walks in (`sight.rs`)
+                if matches!(st.verb, Verb::Cut { .. }) {
+                    self.flush(sim);
+                } else {
+                    self.call_in_for(sim, st);
                 }
                 (self.enter(sim, st), false)
             }

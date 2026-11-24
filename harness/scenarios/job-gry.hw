@@ -4,6 +4,9 @@ wait 0.5
 job start gry 1
 until job == gry 4
 hud off
+# (the cob goes off his tether only while nobody is looking at it: look away first)
+photo -20.0 1.5 20.0 10.0 1.0 80.0
+wait 0.4
 photo -49.0 1.5 -47.6 -52.5 1.0 -51.5
 wait 0.6
 shot empty-tether
@@ -25,6 +28,9 @@ until job_last == done:gry 8
 wait 0.8
 shot home
 hud off
+# (and comes back to it the same way)
+photo -20.0 1.5 20.0 10.0 1.0 80.0
+wait 0.4
 photo -49.0 1.5 -47.6 -52.5 1.0 -51.5
 wait 0.5
 shot back-on-his-tether

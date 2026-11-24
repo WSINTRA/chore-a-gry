@@ -114,7 +114,7 @@ shot 07-home-there
 until story_done ~ 01-out 20
 wait 1.0
 shot 08-end
+expect story_flags ~ cob.gone
 expect story_flags ~ search.pockets
 expect story_flags ~ out.home
-expect story_flags ~ cob.gone
 expect story_errors == 0
