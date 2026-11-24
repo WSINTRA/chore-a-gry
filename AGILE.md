@@ -807,6 +807,30 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 - **Studio.** Slots used: `epic10` (tests), `epic10-full` (builds and runs), `epic10-main` (the
   build of main for `border` and `roof-loads`); their `harness/out` deleted after fetching.
 
+## Notes on merging 8.4b and epic 10 into main (2026-11-24)
+
+- **Merge** of the branch (31 commits on `9a2e2fb`) into main at `6776255`. Two conflicts:
+  `meshgen.rs` `Parts` (main's new `glass` bucket, made `pub(crate)` like the rest) and
+  `story/director.rs`, where main's `Director::ready_vehicle` (the repeating JOB LOST fix) was
+  added in code the branch had moved: it is now in `director/stage.rs` after `fn vehicle`, and
+  `enter`'s `Verb::Ride` arm calls it; its kerb-clearing asks `sim.jobs.own_of(c.id)` where
+  main read `c.own` (10.4a). Merged as they were: `render::parts_surfaces` (still in
+  `render.rs`, now handing on the glass bucket), the snapshot's `car_y`, `car_tilt`, `car_wet`
+  (`snapshot_json` stayed in `app.rs`), the director test, the town, world and page changes.
+  `sim.rs` and `jobs.rs` had no main changes.
+- **Goldens:** texture, tile and page goldens are main's, unchanged by the merge; none
+  re-blessed. Core tests: 170 pass.
+- **Runs** (slot `int10`): every WebGPU scenario, 107, all pass (41 to 62 fps mean; `job-moor`
+  41, `job-chippy` 44, the rest 58 to 62); `border` passes, as main fixed it. Nine story
+  scenarios first failed on a 404 only, all checks passing: the music their scenes now play is
+  `assets/music`, which is not in the repository and was not in the slot; with it, 9 of 9.
+  WebGL `smoke people stealth districts quay-edge job-lost-repeat visual-fixes phone-box`:
+  8 of 8, 57 to 60 fps mean.
+- **`roof-loads`** was a scenario-timing flake: `tap f` toggles in and out, and one miss (back
+  in after stowing the last bale, or out at a round's end) put every later round out of step.
+  The scenario now gets him back in with `mount` after a wait, waits before getting out at the
+  gate, and leaves each round by the next round's `tp`. 4 of 4 runs since.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
@@ -888,3 +912,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.5 status: pub fields met, outside writes not (615) | 6.1 | 21/35 | 615 | 5% | 0 |
 | 2026-11-23 | (this) | 10.6a tests.py counts the split files with their parent (untested 18%, was read as 37%) | 6.2 | 21/35 | 615 | 5% | 0 |
 | 2026-11-24 | (this) | 10.6 re-measured; recommendation: systems and events not now (System list and named world changes first); final runs | 6.2 | 21/35 | 615 | 5% | 0 |
+| 2026-11-24 | (this) | merged into main (glass, quay edge, JOB LOST fix, voice, patrol, Blendswap); roof-loads scenario steadied | 6.3 | 21/35 | 618 | 5% | 0 |
