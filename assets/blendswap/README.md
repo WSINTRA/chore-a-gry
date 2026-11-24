@@ -73,8 +73,13 @@ gives:
 - its materials, with any missing pictures;
 - the triangle count before and after decimating.
 
+It also saves every picture the model uses as `assets/out/bs_<name>_img_*.png`. Look at them
+before shipping: a CC0 file can still carry somebody else's posters, maps or logos. List those
+materials in the recipe's `plain`, and they bake as a flat colour without the picture.
+
 Use it to set `keep` / `drop`, `yaw` and the size in the recipe. You can also pass any of them
-on the command line, along with `tris=`, `tex=` and `file=`.
+on the command line, along with `tris=`, `tex=`, `file=`, `planar=`, `delimit=`, `clip=` and
+`zscale=` (the comment over `RECIPES` says what each does).
 
 What the import does:
 

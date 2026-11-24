@@ -602,7 +602,10 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         let p = add(m.p, mul(m.l, side * (half + c.verge() + (pave - c.verge()).max(2.6) * 0.65)));
         // the shelter's open front (local -z) looks at the road
         let f = mul(m.l, -side);
-        g.bus_shelter(&F::free(p[0], p[1], -f[1], f[0]), 0.0, 0.0);
+        // (the glass shelter in the town centre and on the Front, the open one out on the estates
+        // and the terraces, by the works and in the country)
+        let outer = !n.layout.district_at(p).is_some_and(|d| matches!(n.layout.districts[d].pattern, Pattern::Centre | Pattern::Front));
+        g.bus_shelter(&F::free(p[0], p[1], -f[1], f[0]), 0.0, 0.0, outer);
         let q = sec_at(s0 + 3.6 * side);
         let q = add(q.p, mul(q.l, side * (half + c.verge() + 0.5)));
         g.bus_flag(&F::free(q[0], q[1], -f[1], f[0]), routes);
@@ -1157,6 +1160,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
         }
+        PlotKind::Shed if super::BLENDSWAP_FACTORY && hash(i as i32, 41, 7) % 3 == 0 => g.sawtooth_shed(&frame(5.5).shift(2.0)),
         PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0),
         PlotKind::Flats => {
             if he % 5 < 3 {

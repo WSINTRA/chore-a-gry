@@ -178,6 +178,21 @@ fn crane(g: &mut Gen, f: &F, x: f32, z: f32, slew: f32) {
     g.p.col(0x4a4a48).cuboid(v3(back.x, 11.0, back.z), v3(3.2, 2.0, 1.4));
 }
 
+/// The gantry crane of `BLENDSWAP_DOCKCRANE` (assets/blendswap.py, `bs_dockcrane`): a slewing
+/// crane on a gantry that runs along the quay over three trestles, centred on (x, z).
+fn gantry_crane(g: &mut Gen, f: &F, x: f32, z: f32) {
+    let (wx, wz) = f.p(x, z);
+    // the model's gantry runs along its z: a quarter turn lays it along the quay
+    g.model0(PropModel::BsDockCrane, wx, wz, f.yaw() + PI / 2.0);
+    for t in GANTRY_TRESTLES {
+        g.coll(f, x + t - 0.8, z + GANTRY_OFF - 1.4, x + t + 0.8, z + GANTRY_OFF + 1.4, 13.0, true);
+    }
+}
+/// Where the gantry crane's trestles stand along it from its middle, and how far they stand to
+/// the water's side of it (metres; the slewing house overhangs the other way).
+const GANTRY_TRESTLES: [f32; 3] = [-16.5, -1.5, 13.5];
+const GANTRY_OFF: f32 = 2.5;
+
 /// A sodium lamp on a tall steel column, its lantern out over where it lights.
 fn tall_lamp(g: &mut Gen, f: &F, x: f32, z: f32) {
     let (wx, wz) = f.p(x, z);
@@ -504,8 +519,12 @@ fn outside(g: &mut Gen, f: &F) {
         x += 10.0;
     }
     // the cranes, jibs out over the harbour
-    crane(g, f, -30.0, 31.0, 0.35);
-    crane(g, f, 31.0, 30.0, -0.25);
+    if super::BLENDSWAP_DOCKCRANE {
+        gantry_crane(g, f, -12.0, 29.5);
+    } else {
+        crane(g, f, -30.0, 31.0, 0.35);
+        crane(g, f, 31.0, 30.0, -0.25);
+    }
     // containers: a stack in the north yard, a row in the west yard, one on the quay
     let cols = [0x7a2e22, 0x2b4a6a, 0x3d5a3a, 0x8a6a2a, 0x6a6a6a];
     for (k, (x, z, along_z, tiers)) in [(-6.0, -22.0, false, 2), (8.0, -22.5, false, 1), (21.0, -22.0, false, 2), (-34.0, -10.0, true, 2), (-34.0, 5.0, true, 1), (14.0, 27.0, false, 1)].into_iter().enumerate() {

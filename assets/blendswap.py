@@ -36,20 +36,34 @@ GREY = (0.22, 0.22, 0.23)
 # object-name substrings (run quick=1 first: it lists the names); `glass` are material-name
 # substrings drawn as see-through glass (part `glass`, alpha 0.34 in the atlas: assets/MAPS.md
 # "Glass"); `planar` the angle in degrees under which flat detail is merged first (0: none, for
-# scans). Licences and authors are in assets/blendswap/CREDITS.md: add a model there before it ships.
+# scans), `delimit` what that merge stops at (default "material,seam,uv,sharp"; an old file's
+# scattered UVs can stop it altogether); `plain` maps material-name substrings to the flat colour
+# they bake as, their pictures left out; `base` is the colour of faces with no material; `clip` a
+# box in the file's coordinates outside which faces are cut; `zscale` squashes the height alone.
+# Licences and authors are in assets/blendswap/CREDITS.md: add a model there before it ships.
 RECIPES = {
-    "bs_busstop": dict(blend=25638, tris=3000, tex=512, glass=["glass", "steklo", "plexi"]),
-    "bs_shelter": dict(blend=11310, height=2.6, tris=2500, tex=512, glass=["glass"]),
+    # the file's ground and backdrop, the chain-link hangers (24k triangles), the Russian stop sign
+    # and the free-standing advert are left out; the timetable and route map in the frame were a
+    # Moscow operator's own (not the author's to give away, and wrong for Skelby): blank cards
+    "bs_busstop": dict(blend=25638, tris=3000, tex=512, glass=["glass"], drop=["plane", "chain", "bus sign", "advertising"],
+                       plain={"schedule": (0.86, 0.85, 0.8), "bus route": (0.8, 0.8, 0.77), "advertisement": (0.8, 0.8, 0.77)}),
+    # the file's paving slab and kerb (Plane.001) is left out; its front faces +x. Its graffiti and
+    # paint-flake pictures (Flickr photos) are not wired into its materials, so they never bake.
+    "bs_shelter": dict(blend=11310, height=2.7, tris=2500, tex=512, yaw=-90.0, glass=["glass"], drop=["plane.001"]),
     "bs_lamp": dict(blend=25810, tris=1500, tex=256),
     "bs_railing": dict(blend=25813, tris=800, tex=256),
     "bs_cabinet": dict(blend=25814, tris=600, tex=256),
     "bs_pole": dict(blend=9220, height=9.0, tris=800, tex=256),
     "bs_pylon": dict(blend=25938, height=45.0, tris=6000, tex=512),
     "bs_flats": dict(blend=6198, tris=20000, tex=1024),
-    "bs_factory": dict(blend=2742, tris=8000, tex=512),
+    # one sawtooth works shed, fitted to a works plot (24 m on its long side, 6 m to the eaves);
+    # no materials in the file: galvanised sheet. Its glazing bars shred under about 25k
+    "bs_factory": dict(blend=2742, length=24.0, tris=25000, tex=1024, planar=3.0, delimit="material", drop=["cube"], base=(0.42, 0.45, 0.45)),
     "bs_rollerdoor": dict(blend=30220, tris=2500, tex=512, planar=0),
     "bs_allotshed": dict(blend=23529, height=2.4, tris=2000, tex=512),
-    "bs_dockcrane": dict(blend=9893, tris=12000, tex=512),
+    # a slewing crane on a gantry over three trestles; the gantry beam is an array that runs out
+    # for kilometres (cut back to the crane by `clip`), the ground plane is left out
+    "bs_dockcrane": dict(blend=9893, height=26.0, tris=20000, tex=512, drop=["ground"], clip=[[-2.0, -5.0, -1.0], [1.0, 2.0, 6.0]], base=(0.55, 0.42, 0.18)),
     "bs_prison": dict(blend=6093, length=90.0, tris=30000, tex=1024),
 }
 for nm, r in RECIPES.items():
@@ -96,9 +110,14 @@ def principled(m):
             b.inputs["Metallic"].default_value = m.metallic
     nt = m.node_tree
     out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None) or next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None)
-    if out is None:
-        out = nt.nodes.new("ShaderNodeOutputMaterial")
-    src = out.inputs["Surface"].links[0].from_node if out.inputs["Surface"].links else None
+    src = out.inputs["Surface"].links[0].from_node if out is not None and out.inputs["Surface"].links else None
+    src_name = src.name if src is not None else None
+    # one fresh output for every renderer: an old file's may be for EEVEE only, or muted, and the
+    # bakes (hwm.emit_swap) take the first they find
+    for nm in [n.name for n in nt.nodes if n.type == "OUTPUT_MATERIAL"]:
+        nt.nodes.remove(nt.nodes[nm])
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    src = nt.nodes.get(src_name) if src_name else None     # (removing nodes can move the others)
     bsdf = src if src is not None and src.type == "BSDF_PRINCIPLED" else next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf is None:
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -117,6 +136,7 @@ def principled(m):
         if n.type == "BSDF_PRINCIPLED" and n is not bsdf and n.name == "Principled BSDF":
             n.name = "Principled BSDF.old"
     bsdf.name = "Principled BSDF"
+    bsdf.mute = False
     nt.links.new(bsdf.outputs[0], out.inputs["Surface"])
     missing = []
     for n in list(nt.nodes):
@@ -167,11 +187,17 @@ def gather(path, recipe):
             holder.objects.link(ob)
     dg = bpy.context.evaluated_depsgraph_get()
     pieces, stats = [], {"objects": 0, "skipped": sorted(set(o.name for o in srcs.objects) - shown)}
+    seen = set()
     for inst in dg.object_instances:
         ob = inst.object
         orig = ob.original
         if ob.type not in ("MESH", "CURVE", "SURFACE", "META", "FONT"):
             continue
+        # a curve can come through twice (its curve and its mesh); take each placed object once
+        key = (orig.name, inst.is_instance, tuple(round(v, 4) for row in inst.matrix_world for v in row))
+        if key in seen:
+            continue
+        seen.add(key)
         nm = (inst.parent.original.name if inst.is_instance and inst.parent else orig.name).lower()
         if (keep and not any(s in nm for s in keep)) or any(s in nm for s in drop):
             stats["skipped"].append(orig.name)
@@ -195,7 +221,11 @@ def gather(path, recipe):
             me.materials.append(None)
         pieces.append(me)
         stats["objects"] += 1
-        stats.setdefault("names", []).append("%s (%d faces)" % (orig.name, len(me.polygons)))
+        co = np.zeros(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        lo, hi = co.min(axis=0), co.max(axis=0)
+        stats.setdefault("names", []).append("%s (%d faces, %s to %s)" % (orig.name, len(me.polygons), [round(float(v), 1) for v in lo], [round(float(v), 1) for v in hi]))
     for ob in list(holder.objects):
         bpy.data.objects.remove(ob)
     bpy.data.collections.remove(holder)
@@ -225,6 +255,12 @@ def tri_count(me):
 def fit(ob, recipe):
     """Turns, scales and stands the model: origin on the ground under the middle."""
     me = ob.data
+    # loose points (a curve's leftovers, a clip's corners) would throw the measuring off
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
     me.transform(Matrix.Rotation(math.radians(float(ARGS.get("yaw", recipe["yaw"]))), 4, "Z"))
     co = np.zeros(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)
@@ -236,11 +272,15 @@ def fit(ob, recipe):
     s = float(h) / size[2] if h else (float(ln) / max(size[0], size[1]) if ln else 1.0)
     me.transform(Matrix.Translation(Vector((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))))
     me.transform(Matrix.Scale(s, 4))
+    # `zscale`: squashes the height alone, for a file whose storeys are drawn too tall for its plan
+    zs = float(ARGS.get("zscale", recipe.get("zscale", 1.0)))
+    if zs != 1.0:
+        me.transform(Matrix.Diagonal((1.0, 1.0, zs, 1.0)))
     me.update()
-    return {"source_size": [round(float(v), 3) for v in size], "scale": round(s, 5), "size": [round(float(v) * s, 3) for v in size]}
+    return {"source_size": [round(float(v), 3) for v in size], "scale": round(s, 5), "size": [round(float(v) * s, 3) for v in size[:2]] + [round(float(size[2]) * s * zs, 3)]}
 
 
-def reduce(ob, budget, planar=1.0):
+def reduce(ob, budget, planar=1.0, delimit=("MATERIAL", "SEAM", "UV", "SHARP")):
     """Welds, drops loose bits, then flattens planar detail and collapses to the budget."""
     me = ob.data
     bm = bmesh.new()
@@ -256,12 +296,12 @@ def reduce(ob, budget, planar=1.0):
         m = ob.modifiers.new("planar", "DECIMATE")
         m.decimate_type = "DISSOLVE"
         m.angle_limit = math.radians(planar)
-        m.delimit = {"MATERIAL", "SEAM", "UV", "SHARP"}
+        m.delimit = set(delimit)
         bpy.ops.object.modifier_apply(modifier=m.name)
         bmesh_tri(me)
     mid = tri_count(me)
     # the collapse stops short where it may not cross UV seams and borders: try again on what is left
-    for _ in range(4):
+    for _ in range(8):
         n = tri_count(me)
         if n <= budget * 1.05:
             break
@@ -327,6 +367,9 @@ def export(name, ob, glass_mats):
 
 def build(name):
     recipe = dict(RECIPES[name])
+    for key in ("keep", "drop"):          # as the command line gives them: keep=a,b drop=c
+        if ARGS.get(key):
+            recipe[key] = [s for s in str(ARGS[key]).split(",") if s]
     unzip_all()
     path = find_blend(recipe)
     scene = hwm.reset()
@@ -334,28 +377,91 @@ def build(name):
     ob, stats = gather(path, recipe)
     me = ob.data
     stats["file"] = os.path.relpath(path, HERE)
+    # `clip`: a box in the file's own coordinates, [[x0, y0, z0], [x1, y1, z1]]; faces whose middle
+    # lies outside it are cut away (an array that runs on for kilometres, a backdrop joined to the
+    # model)
+    clip = recipe.get("clip")
+    if ARGS.get("clip"):
+        v = [float(s) for s in str(ARGS["clip"]).split(",")]
+        clip = [v[:3], v[3:]]
+    if clip:
+        lo, hi = Vector(clip[0]), Vector(clip[1])
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        out = [f for f in bm.faces if not all(lo[i] <= f.calc_center_median()[i] <= hi[i] for i in range(3))]
+        bmesh.ops.delete(bm, geom=out, context="FACES")
+        # and the corners they leave, or the fit would still measure them
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(me)
+        bm.free()
+        stats["clipped_faces"] = len(out)
     stats.update(fit(ob, recipe))
     stats["materials"] = {}
     missing = {}
     for m in me.materials:
         if m is None:
             continue
+        was = (m.use_nodes, [round(v, 2) for v in m.diffuse_color])
         miss = principled(m)
-        imgs = [n.image.name for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is not None]
-        stats["materials"][m.name] = {"images": imgs, "missing": miss}
+        # `plain`: material-name substrings whose pictures are left out and baked as a flat colour
+        # (posters, maps and signs that are someone else's work, or wrong for the town)
+        for s, rgb in (recipe.get("plain") or {}).items():
+            if s in m.name.lower():
+                nt = m.node_tree
+                bsdf = nt.nodes["Principled BSDF"]
+                for l in list(bsdf.inputs["Base Color"].links):
+                    nt.links.remove(l)
+                bsdf.inputs["Base Color"].default_value = tuple(rgb) + (1.0,)
+                for n in [n for n in nt.nodes if n.type == "TEX_IMAGE"]:
+                    nt.nodes.remove(n)
+                break
+        imgs =[n.image.name for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is not None]
+        if ARGS.get("debug"):
+            stats.setdefault("nodes", {})[m.name] = ["%s:%s%s <- %s" % (n.name, n.type, "*" if getattr(n, "is_active_output", False) else "", [(i.name, l.from_node.name) for i in n.inputs for l in i.links]) for n in m.node_tree.nodes]
+        bc = m.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+        stats["materials"][m.name] = {"images": imgs, "missing": miss, "nodes_before": was[0], "diffuse": was[1],
+                                      "base": "linked" if bc.links else [round(v, 2) for v in bc.default_value]}
     if None in list(me.materials):
         grey = bpy.data.materials.new("plain")
         grey.use_nodes = True
+        # `base`: the colour of faces the file gives no material (else Blender's pale grey)
+        if recipe.get("base"):
+            grey.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple(recipe["base"]) + (1.0,)
+            grey.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.75
         for i, m in enumerate(me.materials):
             if m is None:
                 me.materials[i] = grey
     glass = set(m.name for m in me.materials if m is not None and any(s in m.name.lower() for s in recipe.get("glass") or []))
-    stats.update(reduce(ob, int(ARGS.get("tris", recipe["tris"])), float(ARGS.get("planar", recipe.get("planar", 1.0)))))
+    delimit = str(ARGS.get("delimit", recipe.get("delimit", "material,seam,uv,sharp"))).upper().split(",")
+    stats.update(reduce(ob, int(ARGS.get("tris", recipe["tris"])), float(ARGS.get("planar", recipe.get("planar", 1.0))), delimit))
+    # stood on its middle again: the clean-up may have taken away bits that the fit measured
+    co = np.zeros(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    lo, hi = co.min(axis=0), co.max(axis=0)
+    me.transform(Matrix.Translation(Vector((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))))
+    me.update()
+    stats["size"] = [round(float(v), 3) for v in hi - lo]
     size = stats["size"]
     R, h = max(size), size[2]
     views = (("a", (1.0 * R, -1.6 * R, 0.4 * h + 0.6 * R), (0, 0, h * 0.45), 50), ("b", (-1.2 * R, 1.4 * R, 0.4 * h + 0.5 * R), (0, 0, h * 0.45), 50))
     if QUICK:
         stats["previews"] = k.previews(name + "_q", ob, views, res=(800, 600), ground=GREY, samples=16, sheet=2)[-1:]
+        # the pictures it uses, to look at (posters and signs may carry text or other people's work)
+        seen = set()
+        for m in me.materials:
+            for n in (m.node_tree.nodes if m is not None and m.node_tree else []):
+                img = n.image if n.type == "TEX_IMAGE" else None
+                if img is None or img.name in seen or img.size[0] == 0:
+                    continue
+                seen.add(img.name)
+                c = img.copy()
+                w, h = c.size
+                f = min(1.0, 512.0 / max(w, h))
+                c.scale(max(1, int(w * f)), max(1, int(h * f)))
+                p = os.path.join(HERE, "out", "%s_img_%s.png" % (name, "".join(ch if ch.isalnum() else "_" for ch in img.name)))
+                c.save_render(p)
+                stats.setdefault("images", []).append(os.path.basename(p))
         return stats
     # one atlas over everything: a new UV layer, active for the bakes and the export; the
     # textures still read "src"
@@ -396,7 +502,9 @@ def build(name):
     for ax in (0, 1):
         ao = (np.roll(ao, 1, axis=ax) + 2.0 * ao + np.roll(ao, -1, axis=ax)) / 4.0
     nrm, orm = k.bake_maps(me, name, T, min(T, 1024), margin)
-    col[:, :, :3] *= 1.0 - 0.8 * (1.0 - ao[:, :, :1])
+    if ARGS.get("debug"):
+        stats["means"] = {"col": [round(float(v), 3) for v in np.nanmean(col, axis=(0, 1))], "ao": round(float(np.nanmean(ao[:, :, 0])), 3), "nan": int(np.isnan(col).sum() + np.isnan(ao).sum())}
+    col[:, :, :3] *=1.0 - 0.8 * (1.0 - ao[:, :, :1])
     keep_alpha = opacity is not None
     col[:, :, 3] = np.where(opacity[:, :, 3] > 0.5, opacity[:, :, 0], 1.0) if keep_alpha else 1.0
     osz = orm.shape[0]

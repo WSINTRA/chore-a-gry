@@ -122,6 +122,18 @@ struct Gen {
 /// Trees and standing horses keep at least this far apart (metres, trunk to horse's middle).
 const TREE_CLEAR: f32 = 2.6;
 
+// Third-party models (assets/blendswap/README.md, CREDITS.md), each behind its own switch: off,
+// the builder draws what it drew before. Placed by `Gen::bus_shelter0`, `Gen::sawtooth_shed`
+// (from `graph::build_plot`) and `docks::crane`.
+/// Russian Bus Stop (singroff, CC0): the open shelter at the stops out of the town centre.
+const BLENDSWAP_BUSSTOP: bool = true;
+/// Bus Shelter (oparaskos, CC-BY 3.0): the glass shelter at the stops in the centre and on the Front.
+const BLENDSWAP_SHELTER: bool = true;
+/// Crane (yazjack, CC0): one gantry crane on the staithe in place of the two portal cranes.
+const BLENDSWAP_DOCKCRANE: bool = true;
+/// Warehouse Array (Inlite, CC-BY 3.0): a sawtooth shed on one works plot in three.
+const BLENDSWAP_FACTORY: bool = false;
+
 fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {
     Matrix4::new_translation(&v3(x, y, z))
 }
@@ -469,7 +481,7 @@ impl Gen {
         self.c.colliders.push(Collider { min_x: x - 0.5, max_x: x + 0.5, min_z: z - 0.5, max_z: z + 0.5, h: 2.5, los: false });
     }
 
-    /// One of the Blender-built props (assets/props.py) as fixed scenery, in the lifted frame
+    /// One of the Blender-built props (assets/props.py, assets/blendswap.py) as fixed scenery, in the lifted frame
     /// (see `lifted`): its origin on the ground at (x, z), its front turned by `yaw` from +z.
     fn model0(&mut self, m: PropModel, x: f32, z: f32, yaw: f32) {
         let mat = tr(x, 0.0, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
@@ -481,11 +493,29 @@ impl Gen {
         }
     }
 
-    fn bus_shelter(&mut self, f: &F, x: f32, z: f32) {
+    /// A bus shelter, its back on local z = `z`, its open front looking to local -z. `outer`:
+    /// away from the town centre and the Front (the open frame and bench of `BLENDSWAP_BUSSTOP`
+    /// there, the glass shelter of `BLENDSWAP_SHELTER` in town, where they are on).
+    fn bus_shelter(&mut self, f: &F, x: f32, z: f32, outer: bool) {
         let base = self.gy(f, x, z);
-        self.lifted(base, |g| g.bus_shelter0(f, x, z));
+        self.lifted(base, |g| g.bus_shelter0(f, x, z, outer));
     }
-    fn bus_shelter0(&mut self, f: &F, x: f32, z: f32) {
+    fn bus_shelter0(&mut self, f: &F, x: f32, z: f32, outer: bool) {
+        let model = if outer && BLENDSWAP_BUSSTOP {
+            Some((PropModel::BsBusStop, 0.66))
+        } else if !outer && BLENDSWAP_SHELTER {
+            Some((PropModel::BsShelter, 0.9))
+        } else {
+            None
+        };
+        if let Some((m, depth)) = model {
+            // the models stand on their middle with their fronts to +z: turned to look out of the
+            // frame's front, the back on the line the old shelter's back stood on
+            let (wx, wz) = f.p(x, z - depth);
+            self.model0(m, wx, wz, f.yaw() + PI);
+            self.coll(f, x - 1.9, z - 0.1, x + 1.9, z + 0.1, 2.6, false);
+            return;
+        }
         self.cbox(f, 0x3a4046, x - 2.0, z - 0.05, x + 2.0, z + 0.05, 0.1, 0.25);
         for s in [-1.95f32, 0.0, 1.95] {
             self.cbox(f, 0x3a4046, x + s - 0.04, z - 0.04, x + s + 0.04, z + 0.04, 0.1, 2.5);
@@ -873,6 +903,18 @@ impl Gen {
         self.coll(f, 0.0, 0.0, w, d, h + 2.8, true);
     }
 
+    /// The sawtooth works shed of `BLENDSWAP_FACTORY` (20 m along the frame's x, 24 m deep, its
+    /// big door in the front), from the frame's origin.
+    fn sawtooth_shed(&mut self, f: &F) {
+        let base = self.level(f, 0.0, 0.0, 20.0, 24.0);
+        self.lifted(base, |g| {
+            let (wx, wz) = f.p(10.0, 12.0);
+            // the model's door end is its +x: a quarter turn puts it to the frame's -z
+            g.model0(PropModel::BsFactory, wx, wz, f.yaw() + PI / 2.0);
+            g.coll(f, 0.0, 0.0, 20.0, 24.0, 7.9, true);
+        });
+    }
+
     fn shed(&mut self, f: &F, bays: usize, d: f32) {
         let base = self.level(f, 0.0, 0.0, bays as f32 * 12.0, d);
         self.lifted(base, |g| g.shed0(f, bays, d));
@@ -1069,7 +1111,7 @@ fn centre_block(g: &mut Gen, c: &F, first: Option<usize>) {
     let (x, z) = c.p(-27.0, -26.0);
     g.phone_box(x, z);
     let (x, z) = c.p(6.0, -31.0);
-    g.bus_shelter(&F::new(x, z, c.rot), 0.0, 0.0);
+    g.bus_shelter(&F::new(x, z, c.rot), 0.0, 0.0, false);
     let (x, z) = c.p(30.5, g.rng.range(-14.0, 14.0));
     g.c.pickups.push((x, z));
 }

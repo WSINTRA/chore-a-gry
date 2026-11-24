@@ -30,7 +30,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("pigeon bank allotments", 0xf2f62d80f92401a5, 0x51522236395725a5),
     ("market place", 0xe93679a2a8a2b710, 0x02e255f0d9713b4a),
     ("st hilda's church", 0x9ed942ceac00f4ff, 0xaebb5a93b4ff274c),
-    ("bus station", 0x49fa2ed5756b3c62, 0x573bf759e5556992),
+    ("bus station", 0xcc4f2b3fa490d2cc, 0x573bf759e5556992),
     ("hartwell's yard", 0x7dc299d7c235b138, 0x51522236395725a5),
     ("power station", 0x5af77cec0f76ab90, 0xa960d954bb2cf674),
     ("gas works", 0x46af5af72b73e75d, 0xbdc249c2eb5da3a5),
@@ -39,7 +39,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("station", 0xb85d17e7ccfecbe0, 0x51522236395725a5),
     ("pier", 0x68915bd3bda262ca, 0x51522236395725a5),
     ("coble landing", 0x23ed60c0991bb5fd, 0x334e0eb79fe5ab34),
-    ("mallone's warehouse", 0x22dded00a9528c8d, 0x3feba9b90be94513),
+    ("mallone's warehouse", 0xbea4ef64f1e4fc47, 0x3feba9b90be94513),
     ("fair field", 0xb55c282d802c5fed, 0x51522236395725a5),
     ("cemetery", 0x9d284f7bfe6d1c88, 0x51522236395725a5),
 ];

@@ -467,7 +467,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(50;
+shipped!(54;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -475,6 +475,9 @@ shipped!(50;
     "person_abraham", "person_sophi", "person_maureen", "person_lieutenant", "person_mallone", "person_constable",
     "prop_fridge", "prop_washer", "prop_cooker", "prop_bale", "prop_roundbale", "prop_roundbale_hay", "prop_stall", "prop_board",
     "prop_phonebox", "prop_postbox", "prop_wheelie", "prop_trolley", "prop_cone", "prop_bench", "prop_skip", "prop_beacon",
+    // third-party models (assets/blendswap.py, assets/blendswap/CREDITS.md), each behind its
+    // `BLENDSWAP_*` switch in town.rs
+    "bs_busstop", "bs_shelter", "bs_dockcrane", "bs_factory",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
@@ -514,7 +517,22 @@ pub enum PropModel {
     Bench,
     Skip,
     Beacon,
+    // third-party models (assets/blendswap/CREDITS.md)
+    /// Russian Bus Stop, singroff, CC0: the estates' bus shelter.
+    BsBusStop,
+    /// Bus Shelter, oparaskos, CC-BY 3.0: the glass shelter in town.
+    BsShelter,
+    /// Crane, yazjack, CC0: the gantry crane on the staithe.
+    BsDockCrane,
+    /// Warehouse Array, Inlite, CC-BY 3.0: a sawtooth works shed.
+    BsFactory,
 }
+
+/// How many of the props are the game's own (their texture ids run from `tex::T_PROPS`).
+pub(crate) const PROP_COUNT: usize = PropModel::BsBusStop as usize;
+/// The third-party models after them (their texture ids run from `tex::T_BLENDSWAP`, after every
+/// other slot, so that adding one renumbers nothing).
+pub(crate) const BLENDSWAP_COUNT: usize = PropModel::BsFactory as usize + 1 - PROP_COUNT;
 
 /// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
 pub fn provide_model(name: &str, bytes: &[u8]) {
@@ -563,7 +581,10 @@ pub(crate) fn person_tex(i: usize) -> usize {
     crate::tex::T_PEOPLE + i
 }
 pub(crate) fn prop_tex(p: PropModel) -> usize {
-    crate::tex::T_PROPS + p as usize
+    match p as usize {
+        i if i >= PROP_COUNT => crate::tex::T_BLENDSWAP + (i - PROP_COUNT),
+        i => crate::tex::T_PROPS + i,
+    }
 }
 
 // --- what the vehicles' .json files say (seat, lamps, wheel size) -----------------------------
@@ -876,6 +897,7 @@ fn atlas_file(t: usize) -> Option<usize> {
         T_HOUND => 3,
         T_HARE => 4,
         _ if (T_CARS..T_BANK).contains(&t) => M_CARS + (t - T_CARS),
+        _ if (T_BLENDSWAP..T_COUNT).contains(&t) => M_PROPS + PROP_COUNT + (t - T_BLENDSWAP),
         _ => return None,
     })
 }
@@ -1279,6 +1301,10 @@ mod tests {
             }
         }
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
+        assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsFactory as usize], "bs_factory");
+        assert_eq!(M_PROPS + PROP_COUNT + BLENDSWAP_COUNT, MODEL_FILES.len());
+        assert_eq!(shipped_png(prop_tex(PropModel::BsFactory)), Some("bs_factory.png"));
+        assert_eq!(shipped_png(prop_tex(PropModel::Beacon)), Some("prop_beacon.png"));
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Wheelie as usize], "prop_wheelie");
         assert!(prop_models(PropModel::Wheelie).iter().any(|p| p.name == "body_paint"));
         assert_eq!(shipped_png(crate::tex::T_PROPS + PropModel::Skip as usize), Some("prop_skip.png"));
