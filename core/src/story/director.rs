@@ -197,11 +197,16 @@ pub struct Director {
     leftovers: Vec<(Left, u32, String)>,
     /// A cut scene's own effects are running: a `put` is done at once (the cut frames it).
     in_cut: bool,
+    /// Seconds of the fade up from black left after a stage was set up again (`chase_again`).
+    veil: f32,
 }
+
+/// How long the screen takes to come up from black when a stage is set up again.
+const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
     }
 }
 
@@ -965,6 +970,7 @@ impl Director {
                 _ => {}
             }
         }
+        fade = fade.max(self.veil / VEIL);
         let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some(), lb, fade, esc(&obj), self.book);
         if let Some((a, b)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));

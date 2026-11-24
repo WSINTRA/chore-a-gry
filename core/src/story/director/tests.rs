@@ -289,3 +289,54 @@ fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
     }
     assert!(shot, "never got to his line: {}", d.snapshot());
 }
+
+/// A chase lost (he goes down, P43): the motors are called off at once, nothing is set up while
+/// he is down, and once he is up it is set up again from where it began, in a motor of the kind
+/// he had, with the motors after him again and the same stage, not counted.
+#[test]
+fn a_lost_chase_is_set_up_again_from_its_start() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20264);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    // (as the scenario does: a hatch, and he is sat in it as the chase begins)
+    d.update(&mut sim, DT);
+    let (x0, z0, h0) = (sim.player.x, sim.player.z, sim.player.heading);
+    sim.spawn_car(CarKind::Hatch, x0 + 3.0, z0, h0, 0);
+    sim.mount_nearest();
+    skip_to(&mut d, &mut sim, "chase");
+    let n = num(&d, "story_n");
+    let from = (sim.player.x, sim.player.z);
+    assert!(sim.player.car.is_some());
+    assert!(sim.gang.forced.is_some(), "the chase sends his motors");
+    // far off, down and out: the job is lost
+    let (fx, fz) = (from.0 + 300.0, from.1 + 200.0);
+    let car = sim.player.car.unwrap();
+    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == car) {
+        c.x = fx;
+        c.z = fz;
+    }
+    sim.player.x = fx;
+    sim.player.z = fz;
+    sim.player.dead = true;
+    sim.job_fail("You were in no state to finish it");
+    d.update(&mut sim, DT);
+    assert!(sim.gang.forced.is_none(), "his motors are not called off when he goes down");
+    for _ in 0..120 {
+        d.update(&mut sim, DT);
+    }
+    assert!(sim.jobs.active.is_none(), "set up again while he is down");
+    assert!((sim.player.x - fx).hypot(sim.player.z - fz) < 1.0, "moved while he is down");
+    // up again: set up from its start
+    sim.player.dead = false;
+    sim.player.car = None;
+    d.update(&mut sim, DT);
+    assert_eq!((field(&d, "story_stage_id"), num(&d, "story_n"), field(&d, "story_mode")), ("chase".into(), n, "chase".into()));
+    assert!(sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the chase's job is not running again");
+    assert!(sim.gang.forced.is_some(), "no motors after him again");
+    assert!((sim.player.x - from.0).hypot(sim.player.z - from.1) < 40.0, "not put back where the chase began: {:.0},{:.0} not {:.0},{:.0}", sim.player.x, sim.player.z, from.0, from.1);
+    let i = sim.player_car().expect("not put back in a motor");
+    assert_eq!(sim.cars[i].kind, CarKind::Hatch);
+    assert!(d.ui(&sim).unwrap().contains("\"fade\":1.00"), "no fade up from black");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

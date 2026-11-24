@@ -133,7 +133,7 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 | `escape` | gets the police heat to nothing | `Sim::heat` |
 | `fight <cast>[:<style>]...` | a street fight with those of the scene's people (styles `brawler boxer big coward`; brawler by default): they come at him with their fists, take turns, and it is done when every one has had enough; if they leave him on the floor they come again a few seconds later | `fight.rs`, `boxing.rs` |
 | `bout <cast> <style> <mark>` | a fair fight with one of them in a ring of onlookers on a mark, with a referee and a count; lost, it is fought again | `Sim::bout_with` |
-| `chase <cars> <mark> [radius]` | gets there in a vehicle with that many of Mallone's motors after him; they are called off when he arrives | `Sim::gang_chase`, a job target, `Mode::Drive` |
+| `chase <cars> <mark> [radius]` | gets there in a vehicle with that many of Mallone's motors after him; they are called off when he arrives. Lost (flogged, nicked), they are called off at once, and once he is on his feet it is set up again as it began, behind a fade: he is put back where the stage started, in a motor of the kind he was in then (or on foot), and fresh motors come after him | `Sim::gang_chase`, a job target, `Mode::Drive` |
 | `passenger <vehicle> <driver> <mark> [dialogue]` | is driven there by one of them in the scene's vehicle (she takes the shortest way by road; his keys do nothing); the dialogue plays over the ride like narration; she gets down at her door when it pulls up | `driven.rs` |
 | `job <kind> [seed]` | does one of the game's jobs (`gry`, `hay`, ...) | `Sim::job_start` |
 | `work <n>` | does n jobs of his choosing from the boards | `Jobs::done` |

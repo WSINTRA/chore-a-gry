@@ -297,7 +297,7 @@ from `report.html` and from the frames.
   `t00045.jpg`). See also P1 (10) and P2 (09). Likely `core/src/story/director.rs` (a stage or cut
   holds or clears heat), `core/src/sim/police.rs`. Fixed when: no heat or police in those beats in
   a re-run.
-- [ ] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
+- [x] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
   FLOGGED ("JOB LOST: you were in no state to finish it") `story_n` stays 1 with the same objective;
   Mallone's lads beat him, he is NICKED at 1:25, and three gang cars stand parked with nobody
   chasing (2:10-4:48, `frames/t00047.jpg`). The stage only finished when the run drove to its mark
