@@ -52,6 +52,7 @@ impl Director {
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
         self.unseen(sim);
+        self.dip_tick(sim, dt);
         if self.run.is_none() {
             if self.autostart {
                 self.autostart = false;
@@ -83,10 +84,11 @@ impl Director {
                 break;
             }
             if self.run.is_none() {
-                // the scene finished: the next one begins where the player is
+                // the scene finished: the next one begins where the player is (under a dip to
+                // black if the hour or the place changes: `dip.rs`)
                 if let Some(s) = self.next_scene() {
                     let id = s.id.clone();
-                    self.start(sim, &id, false);
+                    self.follow_on(sim, &id);
                 }
                 break;
             }
@@ -137,6 +139,11 @@ impl Director {
                 // anyone else the stage needs who is still waiting walks in (`sight.rs`)
                 if matches!(st.verb, Verb::Cut { .. }) {
                     self.flush(sim);
+                    // (and a `clock` waiting for a cut or a dip moves the day on now: `dip.rs`)
+                    let clock = std::mem::take(&mut self.clock);
+                    if clock != 0.0 {
+                        self.out.push(Out::Clock(clock));
+                    }
                 } else {
                     self.call_in_for(sim, st);
                 }

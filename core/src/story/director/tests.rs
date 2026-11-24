@@ -196,6 +196,8 @@ fn scenes_following_on_put_nothing_out_in_view() {
     let mut sim = Sim::new(20262);
     let mut d = Director::default();
     assert!(d.start(&mut sim, "01-out", true));
+    // (the game's hour, as the shell tells it, is near 02's: it follows on without a dip)
+    d.hour = 9.4;
     run(&mut d, &mut sim, 0.2);
     assert!(d.st.flags.contains("cob.gone"), "the cob is gone from the start");
     // he is at the prison: the cob goes at once, nobody sees it
@@ -271,6 +273,70 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     d.unseen(&mut sim);
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
+}
+
+/// The hour never changes in view: a scene following on at another time of day begins under a
+/// dip to black. Until the picture is black nothing changes (no hour, no new scene); at black the
+/// hour is set and the new scene's people and props are put out at once; then it fades in.
+#[test]
+fn a_scene_at_another_hour_follows_on_under_a_dip_to_black() {
+    let mut sim = Sim::new(20262);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "01-out", true));
+    d.hour = 8.5;
+    for _ in 0..12 {
+        if field(&d, "story_stage_id") == "home" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "home");
+    d.goto(&mut sim);
+    let eye = |sim: &Sim| (sim.player.x - 6.0, sim.player.z + 4.0);
+    let step = |d: &mut Director, sim: &mut Sim| {
+        sim.step(&Input::default(), DT);
+        let e = eye(sim);
+        look(sim, e, (-21.0, -60.0));
+        d.update(sim, DT);
+    };
+    for _ in 0..60 {
+        step(&mut d, &mut sim);
+        if d.st.done.contains("01-out") {
+            break;
+        }
+    }
+    assert!(d.st.done.contains("01-out"));
+    d.out.clear();
+    let fade = |d: &mut Director, sim: &Sim| -> f32 {
+        let u = d.ui(sim).unwrap_or_else(|| d.ui_last.clone());
+        let f = u.split("\"fade\":").nth(1).unwrap().to_string();
+        f[..f.find(',').unwrap()].parse().unwrap()
+    };
+    // fading out: the old picture, the old hour
+    let mut last = 0.0;
+    for _ in 0..25 {
+        step(&mut d, &mut sim);
+        assert_eq!(d.scene_id(), None, "02 began before the picture was black");
+        assert!(!d.out.iter().any(|o| matches!(o, Out::Hour(_) | Out::Clock(_))), "the hour changed in view");
+        let f = fade(&mut d, &sim);
+        assert!(f >= last, "the fade went back: {f} after {last}");
+        last = f;
+    }
+    assert!(last > 0.5, "not fading out: {last}");
+    // black: 02 begins at its hour, everything put out at once
+    for _ in 0..10 {
+        step(&mut d, &mut sim);
+    }
+    assert_eq!(d.scene_id(), Some("02-the-green"));
+    assert!(d.out.iter().any(|o| matches!(o, Out::Hour(h) if (*h - 9.5).abs() < 1e-3)), "02's hour was not set: {:?}", d.out);
+    assert!(fade(&mut d, &sim) > 0.99);
+    assert!(d.run.as_ref().unwrap().waiting.is_empty(), "something still waits to be put out under the black");
+    assert!(d.actor_pos(&sim, "maureen").is_some());
+    // and it fades in
+    run(&mut d, &mut sim, 2.5);
+    assert!(fade(&mut d, &sim) < 0.01);
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
 
 /// Pulled up on a trap by someone he is to talk to, he gets down of his own accord and the talk
