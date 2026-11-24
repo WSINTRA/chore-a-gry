@@ -29,4 +29,11 @@ horse has left for cantering), `bolting`, `car_broken` (the trap has shed a whee
 cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
 = none), `horses`, `horses_loose`, `horse_dist`, and for the nearest coursing field `course`
 (`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
-last course, metres), `hare_out`, `dog_kmh`.
+last course, metres), `hare_out`, `dog_kmh`. `horses` counts the cob even while he is away from
+his tether; `horse_dist` does not.
+
+The cob goes off his tether (the gry job, the story's `cob.gone`) and comes back to it only while
+the tether is out of sight (`Sim::in_sight`, `core/src/animals.rs`), or at once on a cut or a jump
+to a scene: a shot of the empty tether looks away first (`job-gry`). Scenario `green-horse`:
+scene 01 played into 02 on The Green, shots from the wagon and the tether before and after each
+marker, nothing popping in or out.

@@ -6,6 +6,10 @@ use crate::world::*;
 use std::f32::consts::PI;
 use crate::math::{Rng, hash, wrap_angle};
 
+/// How far off anything is drawn, metres (the horses' `render::traps::HORSE_VIEW`, the people's
+/// a little more): beyond it nothing pops in or out in view.
+pub(crate) const SIGHT: f32 = 230.0;
+
 /// Where the three men stand at a coursing field, as (metres right of the slip, metres behind
 /// it) looking up the field. The first holds the dog.
 pub const COURSE_MEN: [(f32, f32); 3] = [(0.75, 0.35), (-1.7, 1.3), (2.3, 1.6)];
@@ -285,11 +289,15 @@ impl Sim {
         self.courses.retain(|c| cells.contains_key(&c.cell));
         let (px, pz) = (self.player.x, self.player.z);
         let on_foot = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
-        // the player's cob is not on its tether while somebody has made off with it
+        // the player's cob is not on its tether while somebody has made off with it; he goes, or
+        // comes back, only while nobody can see the tether (never in front of the player)
         let chored = self.gry_chored();
+        let unseen: Vec<bool> = self.horses.iter().map(|h| h.spot.home && h.away != chored && !self.in_sight(h.x, h.z, 1.5)).collect();
         let rng = &mut self.rng;
-        for h in self.horses.iter_mut() {
-            h.away = h.spot.home && chored;
+        for (h, unseen) in self.horses.iter_mut().zip(unseen) {
+            if unseen {
+                h.away = chored;
+            }
             let dp = (h.x - px).hypot(h.z - pz);
             h.alert = dp < 7.0;
             if h.spot.roam <= 0.0 || h.away {
@@ -388,6 +396,42 @@ impl Sim {
                 c.step(rng, dt);
             }
         }
+    }
+
+    /// Puts the cob where the story or the job says at once, seen or not: for a cut, a jump
+    /// or a fresh start, when the picture changes anyway (`story::Director`).
+    pub(crate) fn settle_cob(&mut self) {
+        let chored = self.gry_chored();
+        for h in self.horses.iter_mut().filter(|h| h.spot.home) {
+            h.away = chored;
+        }
+    }
+
+    /// Whether something at (`x`, `z`), `r` metres about, may be in the picture: within drawing
+    /// distance and ahead of the camera (with room for a wide screen), or so close to it that a
+    /// turn would show it. Walls are not counted: behind a house is still in sight. Things that
+    /// should not pop in or out in view (the cob going off his tether, a scene's people and props
+    /// coming and going) wait until this is false.
+    pub(crate) fn in_sight(&self, x: f32, z: f32, r: f32) -> bool {
+        let c = &self.cam;
+        let (dx, dz) = (x - c.pos.x, z - c.pos.z);
+        let d = dx.hypot(dz);
+        if d < r + 8.0 {
+            return true;
+        }
+        if d > SIGHT + r {
+            return false;
+        }
+        let f = c.target - c.pos;
+        let flat = f.x.hypot(f.z);
+        // looking (nearly) straight down, everything round about is in the picture
+        if flat < 0.5 * f.norm() {
+            return true;
+        }
+        // half the width of the picture at its widest (21:9), plus the thing's own size and a margin
+        let half = ((c.fov * 0.5).tan() * 2.4).atan() + (r / d).min(1.0).asin() + 0.15;
+        let cos = (dx * f.x + dz * f.z) / (d * flat);
+        half >= PI || cos > half.cos()
     }
 
     /// The coursing field nearest the player, if one is loaded.

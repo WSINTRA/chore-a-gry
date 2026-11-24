@@ -36,7 +36,10 @@ cast constable at copmark face corner gesture fold face wary
 
 # ------------------------------------------------------------------ stages
 
+# the cob has been gone a fortnight (scene 02 finds him): off his tether from the start, so he is
+# not there to vanish when Ladjo walks up to the wagon
 stage release cut release
+  start flag cob.gone
 
 stage tostop go stop 4
   text "The bus stop, down the road"
@@ -57,8 +60,7 @@ stage search talk constable search
 stage home go home 5
   text "Home: The Green"
 
-# the cob has been gone a fortnight (scene 02 finds him)
-done flag out.home; flag cob.gone
+done flag out.home
 
 # ------------------------------------------------------------------ the release
 

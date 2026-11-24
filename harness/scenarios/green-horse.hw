@@ -1,0 +1,70 @@
+# Scene 01 "Out" into 02 "The Green", played through: nothing pops in or out in view on The Green.
+# The cob is already off his tether when Ladjo walks home (only the empty tether is there), the
+# neighbour's mare stays put with Maureen beside her while he crosses the markers by the wagon
+# and the tether, and the horses in view do not change at a marker. `horse_dist` is the nearest
+# horse that is there (the cob, while he is away, is not).
+story reset
+story start 01-out
+until story_scene == 01-out 10
+hud off
+# straight to the walk home (release, bus stop, bus, the wait, the walk, the search)
+story skip
+wait 0.3
+story skip
+wait 0.3
+story skip
+wait 0.3
+story skip
+wait 0.3
+story skip
+wait 0.3
+story skip
+wait 0.3
+until story_stage_id == home 20
+# up the green from the road, looking at the wagon, the tether and the mare
+tp -70 -40 2.1
+photo -66 1.7 -42 -40 1.0 -56
+wait 2.5
+state walk-home
+shot 01-walk-home
+expect horse_dist > 30
+# the walk home's marker: he is home, scene 01 ends and 02 begins (Maureen and the bale wait
+# until he is not looking at their marks)
+story goto
+wait 1.5
+state home
+shot 02-home-same-view
+expect story_scene == 02-the-green
+expect horse_dist > 30
+# from where he stands, looking north-east over The Green to the mare and Maureen
+photo -55 1.7 -48 -21 1.0 -60
+wait 1.0
+state before-door
+shot 03-wagon-view-before
+# step up to the wagon's marker (5 m north), a pace at a time
+tp -56 -51.5 3.14
+wait 0.3
+tp -56 -53 3.14
+wait 0.3
+tp -56 -54.5 3.14
+until story_stage_id == tether 6
+wait 0.3
+state after-door
+shot 04-wagon-view-after
+# on to the tether, looking north-east
+photo -51 1.7 -47 -21 1.0 -60
+wait 1.0
+state before-tether
+shot 05-tether-view-before
+story goto
+wait 1.5
+state after-tether
+shot 06-tether-view-after
+photo off
+aerial 45 25 30
+wait 1.2
+shot 07-aerial
+expect story_stage_id == neighbour
+expect horse_dist > 25
+expect story_flags ~ cob.gone
+expect story_errors == 0

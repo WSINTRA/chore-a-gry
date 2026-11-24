@@ -216,6 +216,15 @@ Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <wor
 *met*), `park <vehicle> <mark> <bearing>`, `burn <subject> [secs]` (flames and smoke for that long
 over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck).
 
+Nothing pops in or out in view (`core/src/story/director/sight.rs`). A scene that follows on from
+the last one, with Ladjo where it left him, puts out its cast, props and vehicles only where he
+is not looking; the rest wait until their marks are out of sight, and someone a stage needs
+before then walks in from out of sight. What a finished scene leaves in view stays until he looks
+away. `put` on someone in view is a walk, finished once out of sight (in a cut scene it is at
+once: the cut frames it). A cut scene, a `teleport` or a jump puts everything out at once. The
+cob's tether (`flag cob.gone`, the gry job) changes only out of sight too, so set the flag before
+he can see the wagon (01 sets it as it begins).
+
 A short example (beat 3's offer, abridged):
 
     scene 03-graft

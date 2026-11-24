@@ -20,6 +20,8 @@ mod cut;
 use cut::*;
 mod camera;
 pub use camera::*;
+mod sight;
+use sight::*;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
 pub(crate) const HEARD: u8 = 1;
@@ -143,6 +145,11 @@ struct Run {
     goto: Option<usize>,
     /// BOXING HOOK: things set alight (`burn`): what, seconds left, until the next flame.
     fires: Vec<(String, f32, f32)>,
+    /// The scene's people, props and vehicles not put out yet: their marks were in view when it
+    /// began (`sight.rs`).
+    waiting: Vec<Waiting>,
+    /// `put`s of people who were in view: (cast, mark), done once out of sight.
+    puts: Vec<(String, f32, f32)>,
 }
 
 /// A word floated over something in the world.
@@ -183,11 +190,18 @@ pub struct Director {
     pub(crate) voice_level: f32,
     /// A scene has set Ladjo's performance (it is cleared when the scene is over).
     acted: bool,
+    /// The picture has jumped (a fresh start, a jump to a scene, a cut): the cob is put where the
+    /// story says at once, not when nobody is looking.
+    settle: bool,
+    /// What finished scenes left in view: cleared once out of sight (`sight.rs`).
+    leftovers: Vec<(Left, u32, String)>,
+    /// A cut scene's own effects are running: a `put` is done at once (the cut frames it).
+    in_cut: bool,
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false }
     }
 }
 
@@ -301,55 +315,32 @@ impl Director {
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![] };
-        for v in &sc.vehicles {
-            let Some(&(x, z, h)) = run.marks.get(&v.mark) else { continue };
-            use CarKind::*;
-            let kind = match v.kind.as_str() {
-                "hatch" => Hatch,
-                "mini" => Mini,
-                "sedan" => Sedan,
-                "sports" => Sports,
-                "jeep" => Jeep,
-                "van" => Van,
-                "police" => Police,
-                "swat" => Swat,
-                _ => Trap,
-            };
-            sim.world.ensure(x, z, 10_000);
-            sim.absorb_fresh_cells();
-            // clear the kerb for it
-            sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
-            let yaw = face_heading(&run, sim, &v.face, (x, z), h);
-            let colour = if kind == Trap { v.colour } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
-            let id = sim.spawn_car(kind, x, z, yaw, colour);
-            if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
-                c.pristine = false;
-                c.job = true;
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![] };
+        // following on from the last scene he is where it left him and the picture does not
+        // change: what he could see going out waits until he cannot (`sight.rs`)
+        let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
+        for (k, v) in sc.vehicles.iter().enumerate() {
+            if !run.marks.contains_key(&v.mark) {
+                continue;
             }
-            run.vehicles.push((v.id.clone(), id));
+            if seen(sim, &run, &v.mark, 3.0) {
+                run.vehicles.push((v.id.clone(), 0));
+                run.waiting.push(Waiting::Vehicle(k));
+            } else {
+                put_vehicle(&mut run, sim, k);
+            }
         }
-        for pr in &sc.props {
-            let Some(&(x, z, h)) = run.marks.get(&pr.mark) else { continue };
-            use crate::world::PropKind as K;
-            let kind = match pr.kind.as_str() {
-                "bin" => K::Bin,
-                "postbox" => K::Postbox,
-                "cone" => K::Cone,
-                "bench" => K::Bench,
-                "trolley" => K::Trolley,
-                "fridge" => K::Fridge,
-                "washer" => K::Washer,
-                "cooker" => K::Cooker,
-                "stall" => K::Stall,
-                _ => K::Bale,
-            };
-            let yaw = face_heading(&run, sim, &pr.face, (x, z), h);
-            let id = sim.id();
-            sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: ground_y(x, z), z, yaw, ..Default::default() });
-            run.props.push(id);
+        for (k, pr) in sc.props.iter().enumerate() {
+            if !run.marks.contains_key(&pr.mark) {
+                continue;
+            }
+            if seen(sim, &run, &pr.mark, 1.5) {
+                run.waiting.push(Waiting::Prop(k));
+            } else {
+                put_prop(&mut run, sim, k);
+            }
         }
-        for p in &sc.cast {
+        for (k, p) in sc.cast.iter().enumerate() {
             let Some(&(x, z, h)) = run.marks.get(&p.mark) else { continue };
             if p.cast == "ladjo" {
                 run.ladjo.pose = p.pose;
@@ -369,28 +360,29 @@ impl Director {
                 }
                 continue;
             }
-            let Some(k) = story().cast(&p.cast) else { continue };
-            let (kind, look) = match k.look {
-                Look::Cop(l) => (HKind::Cop, l),
-                Look::Ped(l) => (HKind::Ped, l),
-                _ => (HKind::Ped, 0),
-            };
-            let i = sim.spawn_human(kind, x, z);
-            let hd = face_heading(&run, sim, &p.face, (x, z), h);
-            let hm = &mut sim.humans[i];
-            hm.look = look;
-            hm.actor = true;
-            hm.heading = hd;
-            hm.y = ground_y(x, z);
-            hm.pose = p.pose.code();
-            hm.gesture = gesture_code(&p.gesture);
-            // (a held gesture is already taken up when the scene opens)
-            run.actors.push(Actor { pose: p.pose, gesture: gesture_code(&p.gesture), base: gesture_code(&p.gesture), gesture_t: 10.0, expr: expr_code(&p.expr), hands: [hand_code(&p.hand); 2], ..Actor::new(&p.cast, hm.id, (x, z), p.face.clone()) });
+            if story().cast(&p.cast).is_none() {
+                continue;
+            }
+            // someone the last scene left standing in view walks over to their new mark
+            let left = if jump { None } else { self.leftovers.iter().position(|l| l.0 == Left::Human && l.2 == p.cast) };
+            if let Some(i) = left {
+                let (_, id, _) = self.leftovers.remove(i);
+                put_cast(&mut run, sim, k, Some(id), None);
+            } else if seen(sim, &run, &p.mark, 1.0) {
+                run.waiting.push(Waiting::Cast(k));
+            } else {
+                put_cast(&mut run, sim, k, None, None);
+            }
         }
         // townspeople who happen to be stood on the scene's own marks step off them (a camera
         // close on a cast member should not find a stranger's back in front of it)
+        // (only those out of sight: nobody vanishes in front of him)
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
-        sim.humans.retain(|h| h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some() || !spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0));
+        let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
+        sim.humans.retain(|h| !off.contains(&h.id));
+        if jump {
+            self.settle = true;
+        }
         if let Some(m) = &sc.music {
             self.music(m);
         }
@@ -403,24 +395,18 @@ impl Director {
     /// Ends whatever scene is running without finishing it: its people and vehicles go, its
     /// job is dropped, the camera comes back.
     pub fn stop(&mut self, sim: &mut Sim) {
+        self.end_run(sim, false);
+    }
+
+    /// Ends the scene; `linger`: what is in view of its people, props and vehicles stays until
+    /// it is not (a scene that has played out, not one stopped or jumped from).
+    fn end_run(&mut self, sim: &mut Sim, linger: bool) {
         if let Some(run) = self.run.as_mut() {
             let ph = std::mem::replace(&mut run.phase, Phase::Enter);
             self.leave_phase(sim, ph);
         }
         if let Some(run) = self.run.take() {
-            let ids: Vec<u32> = run.actors.iter().map(|a| a.id).filter(|i| *i != 0).collect();
-            sim.humans.retain(|h| !ids.contains(&h.id));
-            sim.props.retain(|p| !run.props.contains(&p.id));
-            let pc = sim.player.car;
-            for (_, id) in &run.vehicles {
-                if Some(*id) == pc {
-                    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == *id) {
-                        c.job = false;
-                    }
-                } else {
-                    sim.cars.retain(|c| c.id != *id || c.driver != Driver::None);
-                }
-            }
+            self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                 sim.job_cancel();
             }
@@ -434,6 +420,9 @@ impl Director {
     /// Forgets the whole story (harness `story reset`).
     pub fn reset(&mut self, sim: &mut Sim) {
         self.stop(sim);
+        for (k, id, _) in std::mem::take(&mut self.leftovers) {
+            clear(sim, k, id);
+        }
         self.st = State::default();
         self.out.push(Out::Music(String::new()));
         sim.jobs.dirty = true;
@@ -448,7 +437,7 @@ impl Director {
         }
         self.st.done.insert(sc.id.clone());
         sim.fx.push(Fx::Toast(format!("{} \u{b7} DONE", sc.title.to_uppercase())));
-        self.stop(sim);
+        self.end_run(sim, true);
         sim.jobs.dirty = true;
     }
 
@@ -518,16 +507,28 @@ impl Director {
             Effect::Teleport(m) => {
                 if let Some(&(x, z, h)) = self.run.as_ref().and_then(|r| r.marks.get(m)) {
                     teleport(sim, x, z, h);
+                    // (a new picture: whatever was waiting for him to look away can go out)
+                    self.flush(sim);
                 }
             }
             Effect::Put(c, m) => {
+                self.call_in(sim, c);
+                let cut = self.in_cut;
                 if let Some(run) = self.run.as_mut() {
                     if let Some(&(x, z, _)) = run.marks.get(m) {
                         if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == c) {
                             a.to = (x, z);
                             if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
-                                h.x = x;
-                                h.z = z;
+                                // someone in view walks there, and is put there once out of
+                                // sight (`sight.rs`); a cut scene frames its own puts
+                                let (hx, hz) = (h.x, h.z);
+                                if !cut && (sim.in_sight(hx, hz, 1.0) || sim.in_sight(x, z, 1.0)) {
+                                    run.puts.retain(|p| &p.0 != c);
+                                    run.puts.push((c.clone(), x, z));
+                                } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
+                                    h.x = x;
+                                    h.z = z;
+                                }
                             }
                         }
                     }
