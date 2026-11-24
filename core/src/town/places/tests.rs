@@ -4,7 +4,8 @@ use crate::town::graph::tests::{check, tile_hashes};
 
 /// The landmarks: the market, the church, the bus and railway stations, the scrapyard, the
 /// works, the football ground, the viaduct, the pier, the quay and the warehouse, the fair
-/// field, the cemetery, the allotments, a parade of shops.
+/// field, the cemetery, the allotments, a parade of shops, and HMP North Sands' two cell blocks
+/// either side of its gate.
 const TILES: &[(&str, f32, f32)] = &[
     ("whinney garth shops", -125.0, 41.0),
     ("pigeon bank allotments", -110.0, 343.0),
@@ -22,6 +23,8 @@ const TILES: &[(&str, f32, f32)] = &[
     ("mallone's warehouse", 196.0, -1014.0),
     ("fair field", -290.0, 432.0),
     ("cemetery", -424.0, 370.0),
+    ("hmp north sands north wing", 174.0, -2168.0),
+    ("hmp north sands south wing", 178.0, -2100.0),
 ];
 
 /// What each tile hashed to when this was written (see `graph::tests::check` to update it).
@@ -42,6 +45,8 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("mallone's warehouse", 0xbea4ef64f1e4fc47, 0x3feba9b90be94513),
     ("fair field", 0xb55c282d802c5fed, 0x51522236395725a5),
     ("cemetery", 0x9d284f7bfe6d1c88, 0x51522236395725a5),
+    ("hmp north sands north wing", 0x56cceadb82d6562c, 0x51522236395725a5),
+    ("hmp north sands south wing", 0x5b749249e8cfc0fb, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.
