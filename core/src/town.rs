@@ -123,16 +123,13 @@ struct Gen {
 const TREE_CLEAR: f32 = 2.6;
 
 // Third-party models (assets/blendswap/README.md, CREDITS.md), each behind its own switch: off,
-// the builder draws what it drew before. Placed by `Gen::bus_shelter0`, `Gen::sawtooth_shed`
-// (from `graph::build_plot`) and `docks::crane`.
+// the builder draws what it drew before. Placed by `Gen::bus_shelter0` and `docks::crane`.
 /// Russian Bus Stop (singroff, CC0): the open shelter at the stops out of the town centre.
 const BLENDSWAP_BUSSTOP: bool = true;
 /// Bus Shelter (oparaskos, CC-BY 3.0): the glass shelter at the stops in the centre and on the Front.
 const BLENDSWAP_SHELTER: bool = true;
 /// Crane (yazjack, CC0): one gantry crane on the staithe in place of the two portal cranes.
 const BLENDSWAP_DOCKCRANE: bool = true;
-/// Warehouse Array (Inlite, CC-BY 3.0): a sawtooth shed on one works plot in three.
-const BLENDSWAP_FACTORY: bool = false;
 
 fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {
     Matrix4::new_translation(&v3(x, y, z))
@@ -901,18 +898,6 @@ impl Gen {
         self.cbox(f, 0x14201a, 5.97, -0.95, 6.03, -0.15, 3.9, 4.85);
         self.cbox(f, 0xd9b55a, 5.96, -0.8, 6.04, -0.3, 4.1, 4.65);
         self.coll(f, 0.0, 0.0, w, d, h + 2.8, true);
-    }
-
-    /// The sawtooth works shed of `BLENDSWAP_FACTORY` (20 m along the frame's x, 24 m deep, its
-    /// big door in the front), from the frame's origin.
-    fn sawtooth_shed(&mut self, f: &F) {
-        let base = self.level(f, 0.0, 0.0, 20.0, 24.0);
-        self.lifted(base, |g| {
-            let (wx, wz) = f.p(10.0, 12.0);
-            // the model's door end is its +x: a quarter turn puts it to the frame's -z
-            g.model0(PropModel::BsFactory, wx, wz, f.yaw() + PI / 2.0);
-            g.coll(f, 0.0, 0.0, 20.0, 24.0, 7.9, true);
-        });
     }
 
     fn shed(&mut self, f: &F, bays: usize, d: f32) {

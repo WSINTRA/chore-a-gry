@@ -1160,7 +1160,6 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
         }
-        PlotKind::Shed if super::BLENDSWAP_FACTORY && hash(i as i32, 41, 7) % 3 == 0 => g.sawtooth_shed(&frame(5.5).shift(2.0)),
         PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0),
         PlotKind::Flats => {
             if he % 5 < 3 {

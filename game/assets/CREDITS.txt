@@ -8,11 +8,6 @@ Bus Shelter (bs_shelter)
   https://blendswap.com/blend/11310
   Creative Commons Attribution 3.0 (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
 
-Warehouse Array (bs_factory)
-  by Inlite
-  https://blendswap.com/blend/2742
-  Creative Commons Attribution 3.0 (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
-
 Russian Bus Stop (bs_busstop)
   by singroff
   https://blendswap.com/blend/25638

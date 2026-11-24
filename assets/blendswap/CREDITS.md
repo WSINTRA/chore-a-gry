@@ -26,7 +26,6 @@ is said in its recipe there. The CC-BY credits are also shipped with the game, i
 | `bs_busstop` | Russian Bus Stop | singroff | https://blendswap.com/blend/25638 | CC0 | `BLENDSWAP_BUSSTOP` |
 | `bs_shelter` | Bus Shelter | oparaskos, as the page names the author; the licence file in the download names "Jok3r098" (old page http://www.blendswap.com/blends/view/71826), so both are credited | https://blendswap.com/blend/11310 | CC-BY 3.0 | `BLENDSWAP_SHELTER` |
 | `bs_dockcrane` | Crane | yazjack | https://blendswap.com/blend/9893 | CC0 | `BLENDSWAP_DOCKCRANE` |
-| `bs_factory` | Warehouse Array | Inlite | https://blendswap.com/blend/2742 | CC-BY 3.0 | `BLENDSWAP_FACTORY` |
 
 Left out on purpose:
 
@@ -39,6 +38,9 @@ Left out on purpose:
   graffiti is a photo of somebody else's street art, so its provenance is not clear. Neither
   picture is wired into the file's materials, so neither is baked into, or shipped with, our
   model. The shelter's own seat (hidden in the file) is not imported either.
+- **Warehouse Array** (Inlite, https://blendswap.com/blend/2742, CC-BY 3.0): rejected in
+  trial: no better than the game's own sheds. Its baked files and switch were taken out of the
+  game; its recipe `bs_factory` stays in `assets/blendswap.py`, so it can be tried again.
 
 ## Licences of the shortlisted models
 
