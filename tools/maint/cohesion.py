@@ -184,7 +184,7 @@ def sim_field_matrix():
 def main():
     targets = {
         'Sim': CORE, 'App': ['core/src/app.rs'], 'Render': ['core/src/render.rs', 'core/src/render/fightgfx.rs', 'core/src/render/moves.rs'],
-        'Director': ['core/src/story/director.rs'], 'Gen': ['core/src/town.rs', 'core/src/town/graph.rs', 'core/src/town/places.rs', 'core/src/town/dress.rs', 'core/src/town/signs.rs', 'core/src/town/water.rs', 'core/src/town/rail.rs', 'core/src/town/far.rs'],
+        'Director': ['core/src/story/director.rs'], 'Gen': ['core/src/town.rs', 'core/src/town/graph.rs', 'core/src/town/places.rs', 'core/src/town/dress.rs', 'core/src/town/signs.rs', 'core/src/town/water.rs', 'core/src/town/far.rs'],
         'World': ['core/src/world.rs'], 'Net': [f for f in CORE if '/roads' in f],
     }
     res = {}

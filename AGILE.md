@@ -479,6 +479,42 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
   while measuring 7.1, was applied but not dropped: the command was refused by the
   environment's permission classifier. It is in the shared stash list and can be dropped.
 
+## Notes on merging epics 6 to 9 into main (2026-11-23)
+
+Main had gained skeleton v2, the story places (Skelby Viaduct on the network, the phone box,
+the moor lane and camp, safe-house doors), story beats 7-12 and roof loads with tarmac under
+roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
+
+- **TASKS.md.** Main's copy was split along the same section lines as 6.2 (the same split of
+  the fork's copy gives the refactor's files byte for byte), so all of main's edits (the story
+  S-tasks S3-S25, grass under roads, roof loads, the viaduct off the map's list) are in
+  `harness/tasks/{story,webgpu,gameplay,map}.md`; `TASKS.md` is gone. The scenes' and cast's
+  comments now point at `harness/tasks/story.md`. The root `README.md` was left as main has it
+  and still names `TASKS.md` (not to be staged by agents).
+- **Code.** Auto-merged: `render.rs` keeps the caps and main's skeleton and `sync_load`;
+  `story/data.rs` has the eight new scenes; the `stealth` scenario keeps the player-first fix.
+  Main changed no `app.rs`, `js.rs`, `main.js` or `hw.mjs`, so nothing had to be re-applied in
+  the new app structure. `tools/maint/cohesion.py` no longer lists `town/rail.rs`, which main
+  removed.
+- **Goldens** (separate commit). The texture hashes held. The tile hashes and the golden of
+  what the page is told were checked step by step, merging the refactor into each of main's
+  merges: skeleton v2 changed only the page's `nodes`; the places changed 13 tiles (the viaduct
+  and station directly, the rest because the network's new roads renumber the edges zebras and
+  flats are hashed by; with the old network and only the new phone box and doors, only the
+  viaduct tile moved) and the page; beats 7-12 changed only the page (01-out's music, voice and
+  story panel); tarmac under roads changed 13 tiles' cells and none of their stand-ins.
+- **Runs** (Studio slot `integrate`). Core tests 161 pass. WebGPU, all 88 scenarios: 86 passed
+  the first time at 42 to 61 fps mean (`job-moor` 42 and `job-chippy` 47 the slowest, as at
+  epic 9); `story-05-crossing-over` (a punch short of `box_landed >= 3`) passed when run
+  again; `border` failed twice the same way and then passed (and passes on WebGL, and twice on a
+  build of main alone). Its way back `mount`s the nearest vehicle and twice that was a trap
+  going by, not the spawned hatch; the core replaying the scenario's steps headless is the same
+  as main's in every field of all 3,055 frames, so it is when the harness's steps land, under
+  a Studio loaded by other agents. WebGL: `smoke people stealth districts story-01-out
+  story-12-home escape job-scrap` all pass, 56 to 60 fps mean.
+- **Score.** The largest cycle has read 21/35 since epic 9 added `feature`, `radio` and `json`
+  (the branch's own report says so); the log's 19/32 was not updated then.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
@@ -528,3 +564,4 @@ branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.
 | 2026-11-23 | (this) | 9.10b shell commands to app/commands.rs | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | 9.10c harness cameras to app/photo.rs (app.rs 452 lines; registration 7.8, code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | epic 9 checkpoint: stealth scenario places the player first; run notes | 5.1 | 19/32 | 772 | 68% | 0 |
+| 2026-11-23 | (this) | merged into main (skeleton v2, story places, beats 7-12, roof loads) | 5.3 | 21/35 | 772 | 67% | 0 |
