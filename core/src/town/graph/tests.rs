@@ -159,20 +159,57 @@ const TILES: &[(&str, f32, f32)] = &[
 
 /// What each tile hashed to when this was written (see `check` to update it).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xe9afee8fb0d2a595, 0x9d486c5f6c542075),
-    ("the green", 0x57a1e2cd6f2884f2, 0x2731d615c0e600fc),
-    ("high street", 0x39b33ca961538225, 0xc3c28b2dd2b0144a),
-    ("staithe bank terraces", 0x7f55f579d0faead5, 0x3bdb1a849ec562d2),
-    ("the heights", 0x8bd8e105138f70f8, 0xe7a05a0397f69f2a),
+    ("start", 0x0bd9e27f60bf37d4, 0xb11b95e9caa4f209),
+    ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
+    ("high street", 0x0a638f57199d5a1f, 0xc3c28b2dd2b0144a),
+    ("staithe bank terraces", 0x5076a88581ba9a54, 0x4482c1aef16c2e6a),
+    ("the heights", 0xed50350ca6f4a708, 0xe7a05a0397f69f2a),
     ("howe bank estate", 0xdd51e7078bf02c99, 0x25ffbbe639286c07),
-    ("bypass bridge", 0xbc755a33052a421c, 0xc215d28b9fb05968),
+    ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0xb060e02d988f0da8, 0x51522236395725a5),
-    ("blea rigg mine", 0x5892dc65d9c35b11, 0x51522236395725a5),
+    ("blea rigg mine", 0x84d4dd95095a8bc7, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.
 #[test]
 fn every_golden_tile_of_the_streets_is_built_as_it_was() {
     check(&tile_hashes(TILES), GOLDEN);
+}
+
+
+/// Where a road's own strip begins at a roundabout or a turning head, which are drawn level, its
+/// surface is at their height (to a centimetre): no step and no dark band across the road (V1 in
+/// `harness/tasks/visual.md`; a plain junction is drawn through the heights of its roads' ends).
+#[test]
+fn every_road_meets_its_junction_level() {
+    use crate::roads::{ground, net};
+    let (n, gr) = (net(), ground::ground());
+    let (mut bad, mut worst, mut lumpy) = (vec![], 0.0f32, 0);
+    for (ni, nd) in n.nodes.iter().enumerate() {
+        if nd.r == 0.0 {
+            continue;
+        }
+        for &(e, at_b) in &nd.out {
+            let ed = &n.edges[e as usize];
+            if ed.ta >= ed.len - ed.tb - 0.5 || gr.on_span(e, if at_b { ed.len - ed.tb } else { ed.ta }) {
+                continue;
+            }
+            let (x0, z0) = (crate::grid::road_x(crate::grid::cell_of(nd.x, nd.z).0), crate::grid::road_z(crate::grid::cell_of(nd.x, nd.z).1));
+            let secs = super::sections(n, gr, e, x0, z0);
+            let s = if at_b { ed.len - ed.tb } else { ed.ta };
+            let Some(sec) = secs.iter().find(|q| (q.s - s).abs() < 0.01) else { continue };
+            let d = (sec.y - gr.node_y[ni]).abs();
+            worst = worst.max(d);
+            if d > 0.01 {
+                bad.push((ni, e, d));
+            }
+            let g = (crate::world::ground_y(sec.p[0], sec.p[1]) - gr.node_y[ni]).abs();
+            if g > 0.15 {
+                lumpy += 1;
+            }
+        }
+    }
+    println!("worst step {worst:.3} m; ground off by over 15 cm at {lumpy} road ends");
+    assert!(bad.is_empty(), "roads that meet their junction a step up or down (node, edge, metres): {bad:?}");
 }

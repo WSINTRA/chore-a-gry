@@ -8,10 +8,10 @@
 use super::*;
 use crate::plan::Landmark;
 use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
-use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, sub, unit, Class, Net, NodeKind, Surface, P};
+use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, seg_dist, sub, unit, Class, Net, NodeKind, Surface, P};
 use std::fmt::Write;
 use crate::grid::{CELL, cell_of, road_x, road_z};
-use crate::math::{Rng, hash};
+use crate::math::{Rng, hash, smooth01};
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;
@@ -199,15 +199,41 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
             _ => {}
         }
     }
-    let Some(mut h) = n.nearest(p[0], p[1], 22.0) else { return false };
-    // under a bridge, the road below is the one (the deck over it may be the nearer centre line)
-    if gr.under_deck(h.edge, h.s, p) {
-        let over = h.edge;
-        let Some(below) = n.nearest_where(p[0], p[1], 22.0, |k, _| k != over) else { return false };
-        h = below;
-    }
-    let c = n.edges[h.edge as usize].class;
-    h.off.abs() < c.corridor() - IN && !gr.under_deck(h.edge, h.s, p) && !gr.over_beck(h.edge, h.s)
+    // within the corridor of some stretch of road, square to it, and never beyond the end of a
+    // road: a dead end stops square at its end, and where roads meet only the junction's middle
+    // (within the carriageway of a road into it) is, its corners are the arms' own. (Measured
+    // across the nearest stretch alone, a road ran on for 22 m past its end as a strip of tarmac
+    // ground, out of a cul-de-sac, a lane's end and across a junction's corners.)
+    let mut hit = false;
+    n.segs_near(p[0], p[1], 22.0, |e, k| {
+        if hit {
+            return;
+        }
+        let ed = &n.edges[e as usize];
+        let c = ed.class;
+        let (k, last) = (k as usize, ed.pts.len() - 2);
+        let (d, t) = seg_dist(p, ed.pts[k], ed.pts[k + 1]);
+        // (an A-road out of town draws its verges and no pavements: `edge_surface`)
+        let drawn = if c == Class::A && !in_town(n, p) { c.half() + c.verge() } else { c.corridor() };
+        if d >= drawn - IN {
+            return;
+        }
+        let s = ed.cum[k] + (ed.cum[k + 1] - ed.cum[k]) * t;
+        let end = if t <= 0.0 && k == 0 { Some(ed.a) } else if t >= 1.0 && k == last { Some(ed.b) } else { None };
+        let ok = match end {
+            None => true,
+            // (where one road runs on into the next, round the outside of the bend)
+            Some(ni) => match n.nodes[ni as usize].out.len() {
+                0 | 1 => false,
+                2 => true,
+                _ => d < c.half(),
+            },
+        };
+        // (under a bridge the road below is the one, wherever the deck's centre line is nearer:
+        // not the deck over it, `Ground::under_deck`; nor a road carried over a beck)
+        hit = ok && !gr.under_deck(e, s, p) && !gr.over_beck(e, s);
+    });
+    hit
 }
 
 /// One square of the ground whose corners are covered with different things (`kq`, in the order
@@ -453,6 +479,13 @@ impl Gen {
         self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
     }
 
+    /// The back edge of a pavement at offset `o`: a face from its top down under the ground
+    /// beside it, so that where that ground lies lower no gap shows under the pavement's edge.
+    fn skirt(&mut self, a: &Sec, b: &Sec, o: f32, top: f32) {
+        let q = [self.at(a, o, -0.6), self.at(b, o, -0.6), self.at(b, o, top), self.at(a, o, top)];
+        self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+    }
+
     /// A flat fan of triangles round `c` through `rim` (in clockwise order on the map).
     fn fan(&mut self, t: usize, c: P, rim: &[P], y: f32, closed: bool) {
         let (tu, tv) = tile_m(t);
@@ -472,6 +505,14 @@ impl Gen {
         let (tu, tv) = tile_m(t);
         let l = self.lift;
         let v = [q[3], q[2], q[1], q[0]].map(|p| v3(p[0], y - l, p[1]));
+        self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+    }
+
+    /// A triangle of surface whose corners (clockwise on the map) are each at its own height.
+    fn tri_y(&mut self, t: usize, q: [(P, f32); 3]) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = [q[2], q[1], q[0], q[0]].map(|(p, y)| v3(p[0], y - l, p[1]));
         self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
     }
 
@@ -627,6 +668,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                         if verge == 0.0 {
                             g.kerb(a, b, k0, PAVE_Y + SKIN);
                         }
+                        g.skirt(a, b, k2, PAVE_Y + SKIN);
                     }
                 }
                 match c {
@@ -639,12 +681,20 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                         }
                     }
                     Class::Main => {
-                        // a hatched strip down the middle
+                        // a hatched strip down the middle: two edge lines with thin diagonal bars
+                        // between them every three metres (they were solid blocks 1.5 m wide and
+                        // 4 m long, which read as oversized give-way bars at every junction)
                         for o in [-0.8f32, 0.8] {
                             g.stripe(WHITE, a, b, o - 0.06, o + 0.06);
                         }
-                        if dash(8.0, 4.0) {
-                            g.stripe(WHITE, a, b, -0.74, 0.74);
+                        let len = b.s - a.s;
+                        let mut s0 = (a.s / 3.0).ceil() * 3.0;
+                        while len > 0.1 && s0 + 1.45 <= b.s {
+                            let at = |s: f32| lerp_sec(a, b, (s - a.s) / len);
+                            let (p0, p1, p2, p3) = (at(s0), at(s0 + 0.2), at(s0 + 1.25), at(s0 + 1.45));
+                            let q = [g.at(&p2, 0.74, PAINT), g.at(&p0, -0.74, PAINT), g.at(&p1, -0.74, PAINT), g.at(&p3, 0.74, PAINT)];
+                            g.p.col(WHITE).quad(q, [(0.0, 0.0); 4]);
+                            s0 += 3.0;
                         }
                     }
                     Class::Street | Class::Estate => {
@@ -928,56 +978,183 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             // the same distance from that corner (so its radius is what the arms were cut back
             // by: `Class::kerb_radius`). Where the lines do not meet (arms that run on into each
             // other) it is the straight line between the ends. Always the same number of points.
-            const ARC: usize = 7;
-            let fillet = |pa: P, da: P, pb: P, db: P| -> Vec<P> {
+            const ARC: usize = 14;
+            // (the corner the two lines make, as metres along each from its end: negative is
+            // back towards the junction)
+            let meet = |pa: P, da: P, pb: P, db: P| -> Option<(f32, f32)> {
                 let den = roads::cross(da, db);
-                if den.abs() > 0.2 {
-                    let (t, u) = (roads::cross(sub(pb, pa), db) / den, roads::cross(sub(pb, pa), da) / den);
-                    if t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0 {
-                        let x = add(pa, mul(da, t));
-                        let len = (-t).min(-u);
-                        let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
-                        let mut v = vec![pa];
-                        for k in 0..=ARC {
-                            let s = k as f32 / ARC as f32;
-                            v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
-                        }
-                        v.push(pb);
-                        return v;
-                    }
+                (den.abs() > 0.2).then(|| (roads::cross(sub(pb, pa), db) / den, roads::cross(sub(pb, pa), da) / den))
+            };
+            let straight = |pa: P, pb: P| -> Vec<P> { (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect() };
+            let fillet = |pa: P, da: P, pb: P, db: P| -> Option<Vec<P>> {
+                let (t, u) = meet(pa, da, pb, db)?;
+                if !(t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0) {
+                    return None;
                 }
-                (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect()
+                let x = add(pa, mul(da, t));
+                let len = (-t).min(-u);
+                let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
+                let mut v = vec![pa];
+                for k in 0..=ARC {
+                    let s = k as f32 / ARC as f32;
+                    v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
+                }
+                v.push(pb);
+                Some(v)
+            };
+            // The back of the pavement round a corner whose kerb curves: the same curve drawn
+            // in by the pavement's width where that leaves it any radius, and otherwise the
+            // sharp corner the two back lines make (which may lie a little out along either
+            // road, over its own pavement). Never the straight line from one end to the other,
+            // which cut back across the mouth of a narrow road (an alley's) as a jagged slab.
+            let back_round = |pa: P, da: P, pb: P, db: P| -> Vec<P> {
+                if let Some(v) = fillet(pa, da, pb, db) {
+                    return v;
+                }
+                match meet(pa, da, pb, db) {
+                    Some((t, u)) if t > -40.0 && u > -40.0 && t < 40.0 && u < 40.0 => {
+                        let x = add(pa, mul(da, t));
+                        let mut v = vec![pa];
+                        v.extend(std::iter::repeat(x).take(ARC + 1));
+                        v.push(pb);
+                        v
+                    }
+                    _ => straight(pa, pb),
+                }
             };
             // clockwise round the junction: each arm's left kerb, its right, and the curve on to
-            // the next arm's left
-            let mut rim: Vec<P> = vec![];
-            let mut corners: Vec<(Vec<P>, Vec<P>, bool)> = vec![];
+            // the next arm's left. The surface is not level: each arm's end is at that road's own
+            // height where its strip begins, and a corner's kerb goes from the one to the other,
+            // so that every road runs on into it without a step (V1: flat at the junction's
+            // height, it met the roads a step up or down and showed a dark band across them).
+            let ends: Vec<f32> = nd.out.iter().map(|&(e, at_b)| {
+                let ed = &n.edges[e as usize];
+                gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta })
+            }).collect();
+            let mid = gr.node_mid[ni as usize];
+            let mut rim: Vec<(P, f32)> = vec![];
+            let mut corners: Vec<(Vec<(P, f32)>, Vec<P>, bool)> = vec![];
             for k in 0..arms.len() {
                 let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
+                let (ya, yb) = (ends[k], ends[(k + 1) % arms.len()]);
                 let (la, lb) = (left(da), left(db));
                 let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
-                let kerb = fillet(ka, da, kb, db);
-                rim.push(add(pa, mul(la, ca.half())));
+                let curved = fillet(ka, da, kb, db);
+                let kerb = curved.clone().unwrap_or_else(|| straight(ka, kb));
+                let m = kerb.len() - 1;
+                // (never under the ground, which is graded to the roads either side and on a
+                // slope may stand a little over a line between them; the ends stay exactly at
+                // the roads' own heights)
+                let kerb: Vec<(P, f32)> = kerb
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, q)| {
+                        let y = ya + (yb - ya) * smooth01(i as f32 / m as f32);
+                        (q, if i == 0 || i == m { y } else { y.max(ground_y(q[0], q[1])) })
+                    })
+                    .collect();
+                rim.push((add(pa, mul(la, ca.half())), ya));
                 rim.extend(kerb.iter().copied());
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
                 let paved = !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)));
-                let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
-                corners.push((kerb, fillet(ba, da, bb, db), paved));
+                // (out in the country a corner is the roads' grass verges, as wide as theirs)
+                let (wa, wb) = if paved { (wa.max(1.6), wb.max(1.6)) } else { (ca.verge(), cb.verge()) };
+                let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa))), add(pb, mul(lb, cb.half() + wb)));
+                let back = if curved.is_some() { back_round(ba, da, bb, db) } else { straight(ba, bb) };
+                corners.push((kerb, back, paved));
             }
-            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            // the fan from the middle to the rim in rings, each point no lower than the ground
+            // (as the kerb's), so that the ground does not come up through it between them
+            const RINGS: usize = 3;
+            let mid = mid.max(ground_y(c[0], c[1]));
+            let at = |q: P, y: f32, r: usize| -> (P, f32) {
+                if r == 0 {
+                    return (c, mid + SKIN);
+                }
+                let f = r as f32 / RINGS as f32;
+                let p = lerp(c, q, f);
+                let y = mid + (y - mid) * f;
+                (p, if r == RINGS { y } else { y.max(ground_y(p[0], p[1])) } + SKIN)
+            };
+            for k in 0..rim.len() {
+                let (a, b) = (rim[k], rim[(k + 1) % rim.len()]);
+                if dist(a.0, b.0) < 0.01 {
+                    continue;
+                }
+                for r in 0..RINGS {
+                    let (a0, b0, a1, b1) = (at(a.0, a.1, r), at(b.0, b.1, r), at(a.0, a.1, r + 1), at(b.0, b.1, r + 1));
+                    if r > 0 {
+                        g.tri_y(T_TARMAC, [a0, a1, b0]);
+                    }
+                    g.tri_y(T_TARMAC, [b0, a1, b1]);
+                }
+            }
             for (kerb, back, paved) in &corners {
                 if !*paved {
+                    // a grass verge round the corner (V6: nothing was drawn there, and the ground
+                    // showed through as tarmac in squares)
+                    for i in 0..kerb.len() - 1 {
+                        let ((ka, ya), (kb, yb)) = (kerb[i], kerb[i + 1]);
+                        if dist(ka, kb) < 0.02 || dist(ka, back[i]) < 0.05 {
+                            continue;
+                        }
+                        let (ta, tb) = (ya + 0.03, yb + 0.03);
+                        g.tri_y(T_GRASS, [(ka, ta), (back[i], ta), (back[i + 1], tb)]);
+                        g.tri_y(T_GRASS, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
+                    }
                     continue;
                 }
                 let l = g.lift;
                 for i in 0..kerb.len() - 1 {
-                    let (ka, kb) = (kerb[i], kerb[i + 1]);
+                    let ((ka, ya), (kb, yb)) = (kerb[i], kerb[i + 1]);
                     if dist(ka, kb) < 0.02 {
                         continue;
                     }
-                    g.patch(T_PAVE, [ka, back[i], back[i + 1], kb], y + PAVE_Y + SKIN);
-                    let q = [v3(ka[0], y - l, ka[1]), v3(kb[0], y - l, kb[1]), v3(kb[0], y + PAVE_Y + SKIN - l, kb[1]), v3(ka[0], y + PAVE_Y + SKIN - l, ka[1])];
+                    let (ta, tb) = (ya + PAVE_Y + SKIN, yb + PAVE_Y + SKIN);
+                    g.tri_y(T_PAVE, [(ka, ta), (back[i], ta), (back[i + 1], tb)]);
+                    g.tri_y(T_PAVE, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
+                    let q = [v3(ka[0], ya - l, ka[1]), v3(kb[0], yb - l, kb[1]), v3(kb[0], tb - l, kb[1]), v3(ka[0], ta - l, ka[1])];
                     g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+                    // (and its back edge down under the ground, as along the roads)
+                    let (qa, qb) = (back[i], back[i + 1]);
+                    if dist(qa, qb) > 0.02 {
+                        let q = [v3(qa[0], ta - 0.7 - l, qa[1]), v3(qb[0], tb - 0.7 - l, qb[1]), v3(qb[0], tb - l, qb[1]), v3(qa[0], ta - l, qa[1])];
+                        g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+                    }
+                }
+            }
+            let y = mid;
+            // where slip roads leave or join a dual carriageway, its central reservation, its
+            // kerbs and the lines along it run on through (V6: the reservation stopped either
+            // side and the junction was a shapeless unmarked apron)
+            let duals: Vec<usize> = (0..arms.len()).filter(|&k| arms[k].2 == Class::Dual).collect();
+            if duals.len() == 2 && dot(arms[duals[0]].1, arms[duals[1]].1) < -0.9 && nd.out.iter().enumerate().all(|(k, &(e, _))| duals.contains(&k) || n.edges[e as usize].oneway) {
+                let (k0, k1) = (duals[0], duals[1]);
+                let (p0, p1) = (arms[k0].0, arms[k1].0);
+                let dir = unit(sub(p1, p0));
+                let (med, half) = (Class::Dual.median(), Class::Dual.half());
+                const STEPS: usize = 6;
+                let secs: Vec<Sec> = (0..=STEPS)
+                    .map(|i| {
+                        let f = i as f32 / STEPS as f32;
+                        let p = lerp(p0, p1, f);
+                        let y = ends[k0] + (ends[k1] - ends[k0]) * f;
+                        let y = if i == 0 || i == STEPS { y } else { y.max(ground_y(p[0], p[1])) };
+                        Sec { p, l: left(dir), y, s: dist(p0, p) }
+                    })
+                    .collect();
+                for w in secs.windows(2) {
+                    let (a, b) = (&w[0], &w[1]);
+                    g.ribbon(T_GRASS, a, b, -med, med, 0.16);
+                    for sg in [-1.0f32, 1.0] {
+                        g.kerb(a, b, sg * med, 0.16);
+                        let o = sg * (med + 0.35);
+                        g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
+                        if ((a.s + b.s) * 0.5).rem_euclid(12.0) < 4.0 {
+                            let o = sg * (med + half) * 0.5;
+                            g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
+                        }
+                    }
                 }
             }
             match nd.kind {
@@ -2286,7 +2463,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
                 abutment_square(&mut g.p, &|p| ground_cover(n, gr, p), v, line, 0.0);
             } else if v.iter().any(|p| p.y == ground::BASIN_Y) && !v.iter().all(|p| p.y == ground::BASIN_Y) {
                 quay_square(&mut g.p, n, gr, v);
-            } else if kq.iter().all(|k| *k == kq[0]) {
+            } else if kq.iter().all(|k| *k == kq[0]) && ground_cover(n, gr, c) == kq[0] {
                 let (tu, tv) = tile_m(kq[0]);
                 g.p.tex(kq[0]).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), nq);
             } else {

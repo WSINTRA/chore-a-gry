@@ -1,0 +1,24 @@
+# Patrol repro: a street in Whinney Garth Estate (avenues) (Whinney Garth Estate), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 3015
+photo off
+tp 2.9 -14.3
+wait 1
+goto plate
+wait 3
+tp -64.5 6.9 3.121
+wait 0.5
+photo -64.4 1.6 0.4 -104.4 1.2 -0.4
+wait 0.6
+shot 004-eye-a
+# Patrol repro: Beck Lane x Howe Lane (country), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 2733
+photo off
+tp -968 -1462.9 -2.789
+wait 3
+photo -979.1 1.6 -1458.8 -992.9 1.2 -1496.3
+wait 0.6
+shot 039-eye-a
