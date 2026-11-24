@@ -1089,6 +1089,9 @@ mod tests {
         let (p, hd) = n.lane(e, ed.len * 0.5, true);
         at(&mut s, p[0], p[1]);
         s.cars.clear();
+        // (nothing else on the road, and no traffic made only to be cleared away: what the town's
+        // traffic draws from the dice is not this test's business)
+        s.spawn_t = 1.0e9;
         let id = s.spawn_car(CarKind::Sedan, p[0], p[1], hd, 0);
         s.mount_nearest();
         let hp = s.cars.iter().find(|c| c.id == id).unwrap().hp;

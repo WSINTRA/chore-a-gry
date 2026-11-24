@@ -96,7 +96,7 @@ pub struct Sim {
     next_id: u32,
     respawn_t: f32,
     busted: bool,
-    spawn_t: f32,
+    pub(crate) spawn_t: f32,
     dispatch_t: f32,
     clean_t: f32,
     force_trap: bool,
@@ -1081,6 +1081,33 @@ mod tests {
         assert_eq!((c.hp, t.hp), (CarKind::Sedan.spec().hp, CarKind::Trap.spec().hp), "something was hit");
         assert_eq!(s.player.hp, hp0, "the car hit him");
         assert!(c.speed() < 0.5, "it is not waiting: {} m/s", c.speed());
+    }
+
+    #[test]
+    fn traffic_comes_on_out_of_sight() {
+        // once the town is under way, a motor or a horse and trap never appears in the road in
+        // front of him: it comes on only where the camera cannot see it
+        let mut s = Sim::new(21);
+        for _ in 0..60 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        let mut made = 0;
+        for k in 0..600 {
+            if k % 50 == 0 {
+                // turn round now and then
+                s.cam.yaw += 1.3;
+                for _ in 0..10 {
+                    s.step(&Input::default(), 1.0 / 60.0);
+                }
+            }
+            let before: Vec<u32> = s.cars.iter().map(|c| c.id).collect();
+            if s.spawn_traffic(false) {
+                let c = s.cars.iter().find(|c| !before.contains(&c.id)).unwrap();
+                assert!(!s.in_sight(c.x, c.z, 3.0), "a {:?} came on in view at {:.0}, {:.0}", c.kind, c.x, c.z);
+                made += 1;
+            }
+        }
+        assert!(made > 10, "only {made} came on");
     }
 
     #[test]
