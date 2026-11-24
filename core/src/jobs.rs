@@ -151,6 +151,10 @@ pub struct Jobs {
     hint_t: f32,
     /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
     pub(crate) cob_away: bool,
+    /// Vehicles a finished job has given back (the cob and trap brought home, the cob sold at
+    /// the fair): each stands where it was left until nobody can see it, then goes
+    /// (`Sim::job_leave`). `true`: it is the player's cob, who is not on his tether meanwhile.
+    pub(crate) left: Vec<(u32, bool)>,
     /// The player's own vehicles, by car id: the slot each fills (1 hot hatch, 2 van, 3 4x4).
     /// They are never tidied away. Asked by car (`own_of`), never walked.
     own: std::collections::BTreeMap<u32, u8>,
@@ -186,6 +190,7 @@ impl Default for Jobs {
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
             cob_away: false,
+            left: vec![],
             own: Default::default(),
         }
     }
@@ -306,7 +311,8 @@ impl Sim {
     /// True while the player's own cob has been made off with (the Gry job): it is not on its
     /// tether by the wagon.
     pub fn gry_chored(&self) -> bool {
-        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry)
+        // (and while the trap he came home in still stands about: he is in its shafts)
+        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry) || self.jobs.left.iter().any(|l| l.1)
     }
 
     fn toast(&mut self, s: impl Into<String>) {
@@ -1250,9 +1256,24 @@ mod tests {
         let car = s.jobs.active.as_ref().unwrap().car.expect("the trap has been put out");
         assert!(s.cars.iter().any(|c| c.id == car && c.is_trap()));
         assert_eq!(play(&mut s, 200.0), "done:gry");
-        run(&mut s, 0.2);
+        // he gets down; the cob and trap stand where he pulled up while he can see them, and
+        // the cob is not on his tether as well meanwhile
+        let (tx, tz) = s.cars.iter().find(|c| c.id == car).map(|c| (c.x, c.z)).expect("the trap vanished as the job ended");
+        s.cam.pos = crate::math::v3(tx + 6.0, ground_y(tx, tz) + 1.7, tz + 6.0);
+        s.cam.target = crate::math::v3(tx, ground_y(tx, tz) + 1.0, tz);
+        s.job_leave();
+        assert!(s.cars.iter().any(|c| c.id == car), "the trap vanished in view");
+        assert!(s.player.car.is_none() || s.player.board.is_some(), "he is still sat on the trap");
+        assert!(s.gry_chored(), "the cob is on his tether and in the trap at once");
+        // he is down; he looks away: the trap goes, and the cob is home
+        run(&mut s, 3.0);
+        assert!(s.player.car.is_none() && s.player.board.is_none());
+        s.cam.pos = crate::math::v3(tx + 400.0, 0.0, tz + 400.0);
+        s.cam.target = crate::math::v3(tx + 800.0, 0.0, tz + 800.0);
+        s.job_leave();
         assert!(s.cars.iter().all(|c| c.id != car), "the trap is still about");
-        assert!(s.player.car.is_none());
+        assert!(!s.gry_chored());
+        s.settle_cob();
         assert!(s.horses.iter().any(|h| h.spot.home && !h.away), "the cob is not back on its tether");
         // the wagon hands it out every third job
         assert_eq!(board_kinds(0, 2)[2], JobKind::Gry);

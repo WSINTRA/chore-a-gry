@@ -144,29 +144,19 @@ impl Sim {
             JobKind::Fetch | JobKind::Gry | JobKind::Fair => (job.pay as f32 * c) as i64,
             JobKind::Hay | JobKind::Story => job.pay,
         };
-        if job.kind == JobKind::Fair {
-            // the dealer takes the cob and the trap: he is stood down beside where he pulled up
+        if matches!(job.kind, JobKind::Fair | JobKind::Gry) {
+            // the dealer takes the cob and the trap, or the cob is home and goes back on his
+            // tether: he gets down, and the trap stands where he pulled up until nobody can see
+            // it (`job_leave`): nothing vanishes in front of him
             if let Some(id) = job.car {
                 if self.player.car == Some(id) {
-                    let (x, z) = self.cars.iter().find(|c| c.id == id).map_or((self.player.x, self.player.z), |c| (c.x, c.z));
-                    self.player.car = None;
-                    self.player.board = None;
-                    self.player.x = x;
-                    self.player.z = z;
+                    self.exit_car();
                 }
-                self.cars.retain(|c| c.id != id);
-            }
-        }
-        if job.kind == JobKind::Gry {
-            // the trap is put away and the cob goes back on his tether (animals.rs)
-            if let Some(id) = job.car {
-                if self.player.car == Some(id) {
-                    self.player.car = None;
-                    self.player.board = None;
-                    self.player.x = GRY_HOME.0 + 2.2;
-                    self.player.z = GRY_HOME.1;
+                if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+                    c.hb = true;
+                    c.throttle = 0.0;
+                    self.jobs.left.push((id, job.kind == JobKind::Gry));
                 }
-                self.cars.retain(|c| c.id != id);
             }
         }
         if job.lent {
@@ -613,7 +603,37 @@ impl Sim {
         }
     }
 
+    /// What finished jobs gave back goes once it is out of sight (and nobody is sat in it); the
+    /// cob is back on his tether (animals.rs) only after that.
+    pub(crate) fn job_leave(&mut self) {
+        if self.jobs.left.is_empty() {
+            return;
+        }
+        let pcar = self.player.car;
+        let board = self.player.board.as_ref().map(|b| b.car);
+        let mut left = std::mem::take(&mut self.jobs.left);
+        let mut gone = vec![];
+        left.retain(|&(id, _)| match self.cars.iter().find(|c| c.id == id) {
+            None => false,
+            Some(c) if Some(id) == pcar || Some(id) == board || c.driver != Driver::None || self.in_sight(c.x, c.z, 3.0) => true,
+            Some(_) => {
+                gone.push(id);
+                false
+            }
+        });
+        self.jobs.left = left;
+        self.cars.retain(|c| !gone.contains(&c.id));
+    }
+
+    /// The picture changes (a fade to black, a jump): what jobs left about goes at once.
+    pub(crate) fn job_leave_now(&mut self) {
+        let pcar = self.player.car;
+        let ids: Vec<u32> = std::mem::take(&mut self.jobs.left).into_iter().map(|l| l.0).filter(|id| Some(*id) != pcar).collect();
+        self.cars.retain(|c| !ids.contains(&c.id));
+    }
+
     pub fn update_jobs(&mut self, inp: &Input, dt: f32) {
+        self.job_leave();
         self.jobs.clocks((self.player.cash, self.discovered.len()), dt);
         let cell = cell_of(self.player.x, self.player.z);
         self.jobs.boards_near(cell, self.player.x, self.player.z);
