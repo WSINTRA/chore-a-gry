@@ -541,9 +541,20 @@ on frame rate.
     (60 fps mean); WebGL `smoke` failed `until cops > 0 30` the first time (no police reached
     him within 30 s: the chance noted under 1.4, while the Studio was also building this
     epic's tests) and passed when run again (58 fps mean).
+  - *Full set at the end of 10.4* (`dfbd5e8`, slot `epic10-full`): WebGPU 26 of 26 at 59 to 61
+    fps mean (47 to 59 lowest), WebGL 4 of 4 at 57 to 60 fps mean, all the first time.
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
+  - *Measured first:* nearly every `impl Sim` method in the four files that changes its
+    feature's state also reads or changes the player, the people, the cars or the effects, so
+    no method can move as it is. What moves is the part of each that is the feature's own: the
+    runs of lines that change only the feature's state (its clocks, counters, flags, what it
+    shows) become methods of the feature's type, called where the lines were; `impl Sim` keeps
+    what joins the feature to the rest of the game. One feature per commit.
+  - [x] **10.5a** Mallone's gang (`impl Gang`): `alert`, `chase`, `call_off`,
+    `say_backed_off`, `boss_beaten`, `seen_off`, `clocks`, `held`, `wear_off`, `send_due`,
+    `lost`, `rang`, `boxing_in`, `dragged_out`. Outside writes 761 to 723.
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
 
@@ -733,3 +744,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.4d Human::perf to gesture::Acting | 5.6 | 21/35 | 771 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4e Human::fight to Boxing::fighters | 5.6 | 21/35 | 762 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4f Human::signal to Gang, Human::guard to Stealth; 10.4 done | 5.7 | 21/35 | 761 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5a the gang owns its behaviour (impl Gang); 10.4 full set | 5.7 | 21/35 | 723 | 67% | 0 |
