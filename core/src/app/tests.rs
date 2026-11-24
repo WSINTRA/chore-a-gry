@@ -258,8 +258,9 @@ fn sorted_fields(line: &str) -> String {
 #[test]
 fn what_the_page_is_told_is_as_it_was() {
     // (V17/V14: the scene has 3 nodes fewer at the start, field hedges and their trees and the
-    // street lamps being placed anew; nothing else told changes)
-    const GOLDEN: u64 = 0x50bdb3e7cc3e3aa8;
+    // street lamps being placed anew; nothing else told changes. 01-out now sets `cob.gone` as it
+    // begins, so `story_flags` and the save's `sf=` carry it from the scene's start)
+    const GOLDEN: u64 = 0x8e5119fadb8ac8b9;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
