@@ -8,3 +8,13 @@ wait 3
 photo -1308.1 1.6 271.1 -1306.4 1.2 311
 wait 0.6
 shot 143-eye-b
+# and: Patrol repro: Coast Road over the Beckfoot Branch (under, along the line) (country), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 998
+photo off
+tp 22.8 -1129.3 1.411
+wait 3
+photo 24.6 1.6 -1140.2 64.1 1.2 -1133.8
+wait 0.6
+shot 054-eye-a

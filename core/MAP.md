@@ -136,7 +136,8 @@ the greens (`crowd::spots`).
 ## How the world is built on the graph
 
 - **Ground** (`roads/ground.rs`): the plan's heights (`height.txt`, moved with the coast) with
-  the becks cut in, graded level across every road and for a few metres beyond, on a 4 m lattice.
+  the becks cut in, graded level across every road and for a few metres beyond (but not across
+  a beck's channel under a bridge, nor between a bridge's abutments), on a 4 m lattice.
   `world::ground_y`, `terrain` and `surface_y` answer from it.
 - **Tiles** (`town/graph.rs`): 80 m tiles are the unit of streaming, but only as buckets. A
   tile draws the ground in it, the stretches of road and the junctions whose middle is in it
@@ -171,14 +172,26 @@ the greens (`crowd::spots`).
 Where a `bridge` point says two roads cross without meeting, and wherever a dual carriageway or
 an A-road crosses the railway, the more important road is lifted (`roads/ground.rs`, `Deck`):
 6.6 m over what is under it across the span, and down again on embankments either side, which
-the ground follows; under the span the ground goes on at the lower road's own level. The tile
-draws the deck's soffit and fascias, a parapet each side and a brick abutment with wing walls at
-each end (`graph::bridges`); the abutments are solid to whatever is below. A vehicle carries a
+the ground follows; between the abutments the ground goes on at the lower road's own level. The
+abutments stand along the road or railway below, at the edge of the way kept clear for it
+(`Deck::clear`: its corridor and 2.5 m, or 6.5 m for the line), however skew the crossing, and
+the embankments stop square to that line (`Ground::under_deck`; a square of the ground lattice
+it cuts is drawn as the two pieces either side of it, `graph::abutment_square`). The tile draws
+the deck's soffit and fascias, a parapet each side, the brick abutments and their wing walls on
+along the same line for as long as the embankment stands over the ground in front
+(`graph::bridges`); the abutments and wing walls are solid. A vehicle carries a
 level (`Car::upper`, `world::level`): on a deck it stays on whichever level it came in on, at
 the deck's height (`world::road_y`) and kept between the parapets (`ground::deck_keep`), and
 vehicles on different levels pass through each other. The bypass goes over Langrigg Road (with
 a roundabout either side and four slip roads) and over the Skelby and Moors Line; the Coast
 Road goes over the Beckfoot Branch. Scenario `bypass-bridge`.
+
+Wherever any other road crosses a beck it goes over on a small stone bridge (`ground::BeckSpan`,
+`graph::beck_bridges`): along the stretch where the beck's channel lies more than half a metre
+under the road the ground is not graded across it, so the channel and its water run on under the
+road (Skel Beck under the Coast Road into the harbour); the road's deck is ground to everyone on
+it (`ground::span_y`), with a stone slab under it, a parapet with a coping each side outside the
+pavements (solid) and an abutment into the bank at each end.
 
 A `viaduct` line makes the stretch of road between its two ends a long deck (`Deck::viaduct`):
 level from the land at one end to the land at the other, the road eased onto it over 50 m

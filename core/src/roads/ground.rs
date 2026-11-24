@@ -45,6 +45,10 @@ pub struct Ground {
     pitches: Vec<(usize, f32)>,
     /// The ground plan of each viaduct's deck (min x, min z, max x, max z), by deck.
     vbox: Vec<(usize, [f32; 4])>,
+    /// The roads carried over the becks on small bridges, and which of them are near each
+    /// `WCELL` square.
+    pub(crate) spans: Vec<BeckSpan>,
+    sgrid: HashMap<(i32, i32), Vec<u16>>,
 }
 
 /// A bridge: the stretch of edge `e` within `half` metres of `s` is a deck over what crosses
@@ -63,6 +67,10 @@ pub struct Deck {
     /// Height of the road or rails underneath, at the crossing (for a viaduct, the lowest
     /// ground under it).
     pub(crate) under_y: f32,
+    /// Half the width kept clear for what passes under, square to `under_dir`: the abutments
+    /// stand along it at this distance either side of the crossing, whatever the angle the two
+    /// cross at (`under_deck`).
+    pub(crate) clear: f32,
     /// A viaduct (`viaduct` in `network.txt`): the road runs level from one end of the span to
     /// the other over whatever is below, the deck is ground to everyone on it (`viaduct_y`) and
     /// `town::graph::viaducts` builds it on arches.
@@ -73,6 +81,32 @@ pub struct Deck {
 pub(crate) const DECK_CLEAR: f32 = 6.6;
 /// Depth of the deck from its surface to its soffit.
 pub const DECK_DEPTH: f32 = 1.3;
+/// Half the width kept clear under a bridge for the railway (its ballast and a cess each side).
+const RAIL_CLEAR: f32 = 6.5;
+/// A small bridge that carries a road over a beck (`BeckSpan`): its slab's depth under the road,
+/// and its parapets' thickness (outside the road's corridor) and height over the road.
+pub const BECK_SLAB: f32 = 0.45;
+pub const BECK_PARAPET: f32 = 0.4;
+pub const BECK_PARAPET_H: f32 = 1.05;
+
+/// A road carried over a beck on a small bridge: from `s0` to `s1` metres along edge `e` the
+/// channel goes on under the road (the ground is not graded across it there), and the road's
+/// deck is ground to everyone on it (`Ground::span_y`). `town::graph::beck_bridges` builds it:
+/// the slab, a stone parapet each side, the abutments where the banks come up to the road.
+pub struct BeckSpan {
+    pub(crate) e: u32,
+    pub(crate) s0: f32,
+    pub(crate) s1: f32,
+    /// where the road's centre line crosses the beck's
+    pub(crate) at: P,
+    /// the ground plan of the deck with its parapets (min x, min z, max x, max z)
+    bb: [f32; 4],
+}
+
+/// Half the width of a small bridge over a beck, to the outside of its parapets.
+pub fn beck_span_half(c: Class) -> f32 {
+    c.corridor() + BECK_PARAPET
+}
 /// A viaduct's parapets: how thick, how high above its pavements.
 pub const PARAPET: f32 = 0.45;
 pub const PARAPET_H: f32 = 1.25;
@@ -439,10 +473,80 @@ impl Ground {
                 (i, [b0, b1, b2, b3])
             })
             .collect();
-        let mut g = Ground { ys, node_y, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox };
+        let mut g = Ground { ys, node_y, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox, spans: vec![], sgrid: HashMap::new() };
         (g.wlevel, g.wcut) = all_beck_levels(net, &g);
         (g.wspeed, g.wturb, g.walong) = beck_flows(net, &g);
+        g.spans = beck_spans(net, &g);
+        for (i, b) in g.spans.iter().enumerate() {
+            for cj in (b.bb[1] / WCELL).floor() as i32..=(b.bb[3] / WCELL).floor() as i32 {
+                for ci in (b.bb[0] / WCELL).floor() as i32..=(b.bb[2] / WCELL).floor() as i32 {
+                    g.sgrid.entry((ci, cj)).or_default().push(i as u16);
+                }
+            }
+        }
         g
+    }
+
+    /// The small bridge over a beck at a point, if the point is on one (its road, pavements and
+    /// parapets): the height of its road there. This is the ground for anyone up there.
+    pub fn span_y(&self, net: &Net, x: f32, z: f32) -> Option<f32> {
+        let v = self.sgrid.get(&((x / WCELL).floor() as i32, (z / WCELL).floor() as i32))?;
+        for &i in v {
+            let b = &self.spans[i as usize];
+            if x < b.bb[0] || x > b.bb[2] || z < b.bb[1] || z > b.bb[3] {
+                continue;
+            }
+            let c = net.edges[b.e as usize].class;
+            if let Some(h) = net.nearest_where(x, z, beck_span_half(c), |k, _| k == b.e) {
+                if h.s >= b.s0 && h.s <= b.s1 {
+                    return Some(self.profile(net, b.e, h.s));
+                }
+            }
+        }
+        None
+    }
+
+    /// The line of a bridge's abutments that cuts a square of the ground (its corners, `pts`),
+    /// near enough the bridge that the ground steps there: a point on the line and the line's
+    /// normal (pointing out of the way kept clear under the deck). The ground is level on the
+    /// way below and high on the embankment behind, and the step is the abutment's or its wing
+    /// wall's (`town::graph::bridges`).
+    pub fn abutment_line(&self, pts: &[P]) -> Option<(P, P)> {
+        let c = pts.iter().fold([0.0f32; 2], |a, p| add(a, mul(*p, 1.0 / pts.len() as f32)));
+        for d in self.decks.iter().filter(|d| !d.viaduct) {
+            if dist(d.at, c) > d.half + 60.0 {
+                continue;
+            }
+            let nu = left(d.under_dir);
+            for k in [-1.0f32, 1.0] {
+                let (lo, hi) = pts.iter().map(|p| dot(sub(*p, d.at), nu) * k - d.clear).fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b), a.1.max(b)));
+                if lo < 0.0 && hi > 0.0 {
+                    return Some((add(d.at, mul(nu, k * d.clear)), mul(nu, k)));
+                }
+            }
+        }
+        None
+    }
+
+    /// Is a stretch of an edge (`s` metres along it) carried over a beck on a small bridge?
+    pub fn over_beck(&self, e: u32, s: f32) -> bool {
+        self.spans.iter().any(|b| b.e == e && s >= b.s0 && s <= b.s1)
+    }
+
+    /// Is a point under the deck of a bridge that carries edge `e` (`s` metres along it is the
+    /// nearest), or in the way kept clear for what passes under it, where the ground does not
+    /// follow the road over? For a bridge that is the strip `Deck::clear` either side of the
+    /// road or railway below, at whatever angle the two cross, so that the embankments stop
+    /// square to it at the abutments (`town::graph::bridges`); for a viaduct, its span.
+    pub fn under_deck(&self, e: u32, s: f32, p: P) -> bool {
+        self.decks.iter().any(|d| {
+            d.e == e
+                && if d.viaduct {
+                    (s - d.s).abs() < d.half
+                } else {
+                    (s - d.s).abs() < d.half + 40.0 && dot(sub(p, d.at), left(d.under_dir)).abs() < d.clear
+                }
+        })
     }
 
     /// The deck of a viaduct at a point, if the point is on it (its road, pavements and
@@ -609,6 +713,22 @@ impl Ground {
 
     /// `exact` as if there were no harbour basin: the quay's level at the edge of it.
     fn exact_dry(&self, net: &Net, x: f32, z: f32) -> f32 {
+        self.exact_dry_as(net, x, z, [x, z])
+    }
+
+    /// `exact`, with the ground on the side of a bridge's abutment line that `like` is on
+    /// (`Ground::under_deck`): the surface there carried on to the line from that side, so that
+    /// a square of the lattice cut by the line is drawn as two pieces with a step between them
+    /// under the abutment (`abutment_line`).
+    pub(crate) fn exact_as(&self, net: &Net, x: f32, z: f32, like: P) -> f32 {
+        let lay = &net.layout;
+        if lay.area_at([x, z]).is_some_and(|a| lay.areas[a].kind == "basin") {
+            return BASIN_Y;
+        }
+        self.exact_dry_as(net, x, z, like)
+    }
+
+    fn exact_dry_as(&self, net: &Net, x: f32, z: f32, like: P) -> f32 {
         let lay = &net.layout;
         let shore = lay.shore(z);
         if x > shore - 12.0 {
@@ -659,8 +779,9 @@ impl Ground {
         // how far outside the nearest road's own corridor (carriageway and pavements) the point is
         let mut out = f32::MAX;
         for &(e, d, s) in &found[..nf] {
-            // (a bridge's deck: the ground goes on under it)
-            if self.on_span(e, s) {
+            // (a bridge's deck: the ground goes on under it, the road or railway below between
+            // the abutments and the beck's channel under a small bridge)
+            if self.under_deck(e, s, like) || self.over_beck(e, s) {
                 continue;
             }
             let c = net.edges[e as usize].class;
@@ -696,7 +817,8 @@ impl Ground {
         }
         let graded = land + (sum / wsum - land) * wmax;
         // a beck's channel is not filled by the grading of a road beside it: outside the road's
-        // own corridor it is cut again (a road over a beck stays whole, on a culvert)
+        // own corridor it is cut again (a road over a beck goes over it on a small bridge,
+        // `BeckSpan`, and does not grade it at all)
         if cut > 0.0 && land < graded {
             return graded + (land - graded) * smooth01((out - 0.5) / 2.0);
         }
@@ -704,7 +826,73 @@ impl Ground {
     }
 }
 
-/// Where one edge's centre line crosses a polyline: (metres along the edge, the point, the
+/// The small bridges: wherever a road that is not on a deck crosses a beck, the stretch of it
+/// under which the channel (its bed and banks, `Ground::beck_at`) lies more than half a metre
+/// under the road, on its centre line or at the back of either pavement; the crossings of one
+/// road that overlap are one bridge.
+fn beck_spans(net: &Net, g: &Ground) -> Vec<BeckSpan> {
+    const GAP: f32 = 0.5;
+    const MAX: f32 = 30.0;
+    let mut out: Vec<BeckSpan> = vec![];
+    for (e, ed) in net.edges.iter().enumerate() {
+        let e = e as u32;
+        let c = ed.class;
+        // how far the road stands over the channel's ground at `s`, the deepest across it
+        let gap = |s: f32| {
+            let (p, d) = ed.at(s);
+            let y = g.profile(net, e, s);
+            [-c.corridor(), 0.0, c.corridor()]
+                .iter()
+                .map(|o| {
+                    let q = add(p, mul(left(d), *o));
+                    let (cut, _, floor, _) = g.beck_at(net, q[0], q[1]);
+                    if cut <= 0.0 {
+                        return 0.0;
+                    }
+                    let ground = (base(q[0], q[1]) - cut).max(floor.unwrap_or(f32::MIN));
+                    y - ground
+                })
+                .fold(0.0f32, f32::max)
+        };
+        for w in &net.layout.water {
+            for (s, at, _) in crossing(ed, &w.pts) {
+                if g.on_span(e, s) || s < 1.0 || s > ed.len - 1.0 {
+                    continue;
+                }
+                let (mut s0, mut s1) = (s, s);
+                while s - s0 < MAX && s0 > 0.5 && gap(s0 - 0.5) > GAP {
+                    s0 -= 0.5;
+                }
+                while s1 - s < MAX && s1 < ed.len - 0.5 && gap(s1 + 0.5) > GAP {
+                    s1 += 0.5;
+                }
+                // a little onto the bank at either end, for the abutments to stand on
+                let (s0, s1) = ((s0 - 1.0).max(0.0), (s1 + 1.0).min(ed.len));
+                if s1 - s0 < 3.0 {
+                    continue;
+                }
+                if let Some(b) = out.iter_mut().find(|b| b.e == e && b.s0 <= s1 && s0 <= b.s1) {
+                    (b.s0, b.s1) = (b.s0.min(s0), b.s1.max(s1));
+                } else {
+                    out.push(BeckSpan { e, s0, s1, at, bb: [0.0; 4] });
+                }
+            }
+        }
+    }
+    for b in &mut out {
+        let ed = &net.edges[b.e as usize];
+        let r = beck_span_half(ed.class) + 1.0;
+        let (mut bb0, mut bb1, mut bb2, mut bb3) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for k in 0..=16 {
+            let p = ed.at(b.s0 + (b.s1 - b.s0) * k as f32 / 16.0).0;
+            (bb0, bb1, bb2, bb3) = (bb0.min(p[0] - r), bb1.min(p[1] - r), bb2.max(p[0] + r), bb3.max(p[1] + r));
+        }
+        b.bb = [bb0, bb1, bb2, bb3];
+    }
+    out
+}
+
+/// Where one edge's centre line crosses a polyline:(metres along the edge, the point, the
 /// polyline's direction there).
 fn crossing(e: &Edge, pts: &[P]) -> Vec<(f32, P, P)> {
     let mut out = vec![];
@@ -746,7 +934,7 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
             low = low.min(base(p[0], p[1]));
             t += 4.0;
         }
-        decks.push(Deck { e: ha.edge, s, half: (s1 - s0) * 0.5, at, under_dir: left(dir), under_y: low, viaduct: true });
+        decks.push(Deck { e: ha.edge, s, half: (s1 - s0) * 0.5, at, under_dir: left(dir), under_y: low, clear: (s1 - s0) * 0.5, viaduct: true });
     }
     for bp in &net.layout.bridges {
         let mut near: Vec<u32> = vec![];
@@ -767,8 +955,9 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
                 }
                 let us = net.nearest_where(at[0], at[1], 5.0, |k, _| k == under).map_or(0.0, |h| h.s);
                 let (_, od) = oe.at(s);
-                let half = (ue.class.corridor() + 2.5) / angle_between(dir, od).sin().abs().max(0.55);
-                decks.push(Deck { e: over, s, half, at, under_dir: dir, under_y: profile(under, us), viaduct: false });
+                let clear = ue.class.corridor() + 2.5;
+                let half = clear / angle_between(dir, od).sin().abs().max(0.55);
+                decks.push(Deck { e: over, s, half, at, under_dir: dir, under_y: profile(under, us), clear, viaduct: false });
             }
         }
     }
@@ -782,8 +971,8 @@ fn find_decks(net: &Net, ys: &[Vec<f32>]) -> Vec<Deck> {
                     continue;
                 }
                 let (_, od) = e.at(s);
-                let half = 6.5 / angle_between(dir, od).sin().abs().max(0.55);
-                decks.push(Deck { e: i as u32, s, half, at, under_dir: dir, under_y: base(at[0], at[1]), viaduct: false });
+                let half = RAIL_CLEAR / angle_between(dir, od).sin().abs().max(0.55);
+                decks.push(Deck { e: i as u32, s, half, at, under_dir: dir, under_y: base(at[0], at[1]), clear: RAIL_CLEAR, viaduct: false });
             }
         }
     }
@@ -874,12 +1063,24 @@ pub fn uncache(ci: i32, cj: i32) {
 }
 
 /// Height of the ground at a point: the land, the becks' channels, the beach, and the roads'
-/// graded strips; on a viaduct, its deck.
+/// graded strips; on a viaduct or a small bridge over a beck, its deck.
 pub fn height(x: f32, z: f32) -> f32 {
     if let Some(y) = viaduct_y(x, z) {
         return y;
     }
+    if let Some(y) = span_y(x, z) {
+        return y;
+    }
     land(x, z)
+}
+
+/// The deck of a small bridge over a beck under a point, if it is on one (see `Ground::span_y`).
+pub fn span_y(x: f32, z: f32) -> Option<f32> {
+    let g = ground();
+    if g.spans.is_empty() {
+        return None;
+    }
+    g.span_y(net(), x, z)
 }
 
 /// The same without the viaducts' decks: the land itself (what the terrain is drawn from).
@@ -904,9 +1105,32 @@ pub fn land(x: f32, z: f32) -> f32 {
             }
         }
     }
+    // a square cut by a bridge's abutment line: the ground steps there (`exact_as`), and does
+    // not slope out from the embankment in front of the abutment
+    if !g.decks.is_empty() {
+        let (xa, za) = (x0 + i as f32 * STEP, z0 + j as f32 * STEP);
+        if g.abutment_line(&[[xa, za], [xa + STEP, za], [xa, za + STEP], [xa + STEP, za + STEP]]).is_some() {
+            return g.exact_as(n, x, z, [x, z]);
+        }
+    }
     let top = c[0] + (c[1] - c[0]) * a;
     let bot = c[2] + (c[3] - c[2]) * a;
     top + (bot - top) * b
+}
+
+/// The ground at a point as it is on the side of a bridge's abutment line that `like` is on
+/// (see `Ground::exact_as`).
+pub fn land_as(x: f32, z: f32, like: P) -> f32 {
+    ground().exact_as(net(), x, z, like)
+}
+
+/// The abutment line that cuts a square of the ground, if one does (`Ground::abutment_line`).
+pub fn abutment_line(pts: &[P]) -> Option<(P, P)> {
+    let g = ground();
+    if g.decks.is_empty() {
+        return None;
+    }
+    g.abutment_line(pts)
 }
 
 /// The quay's level at a point by the harbour, as if the basin were not dug there.
@@ -1004,8 +1228,16 @@ mod tests {
                     println!("  {}: dry at {:.0},{:.0}: ground {:.2} over the level", w.name, mid[0], mid[1], height(mid[0], mid[1]) - l0);
                     continue;
                 }
-                checked += 1;
                 let nrm = left(unit(sub(w.pts[k + 1], w.pts[k])));
+                // a small bridge across it here: the deck is the ground over the water
+                if (-40..=40).any(|o| {
+                    let p = add(mid, mul(nrm, o as f32 * (w.width * 0.5 + BANK_OUT) / 40.0));
+                    span_y(p[0], p[1]).is_some()
+                }) {
+                    println!("  {}: under a bridge at {:.0},{:.0}", w.name, mid[0], mid[1]);
+                    continue;
+                }
+                checked += 1;
                 for side in [-1.0f32, 1.0] {
                     let mut o = 0.0;
                     while o < w.width * 0.5 + BANK_OUT {
@@ -1048,8 +1280,28 @@ mod tests {
                     let soffit = if g.decks.iter().any(|d| d.e == e as u32 && (s - d.s).abs() < d.half) { y - DECK_DEPTH } else { y };
                     println!("{} over {} at {:.0},{:.0}: {:.2} over the water", n.names[ed.name as usize], w.name, at[0], at[1], soffit - l);
                     assert!(soffit > l + 0.5, "{} over {} at {at:?}: {soffit:.2} over water at {l:.2}", n.names[ed.name as usize], w.name);
+                    // and the beck runs on under it: a small bridge, with the channel and its
+                    // water under the road
+                    if !g.on_span(e as u32, s) {
+                        let (ci, cj) = crate::grid::cell_of(at[0], at[1]);
+                        cache(ci, cj);
+                        assert!(g.over_beck(e as u32, s), "{} over {} at {at:?}: no bridge", n.names[ed.name as usize], w.name);
+                        assert!(land(at[0], at[1]) < l, "{} over {} at {at:?}: the channel under the bridge is dry ({:.2} over the water)", n.names[ed.name as usize], w.name, land(at[0], at[1]) - l);
+                    }
                 }
             }
+        }
+        // Skel Beck comes out from under the Coast Road into the harbour: water all the way
+        let skel = n.layout.water.iter().find(|w| w.name == "Skel Beck").unwrap();
+        let basin = |p: P| n.layout.area_at(p).is_some_and(|a| n.layout.areas[a].kind == "basin");
+        let k = skel.pts.iter().position(|p| basin(*p)).expect("Skel Beck does not end in the harbour");
+        let (a, b) = (skel.pts[k.saturating_sub(8)], skel.pts[k]);
+        for t in 0..=40 {
+            let p = lerp(a, b, t as f32 / 40.0);
+            let (ci, cj) = crate::grid::cell_of(p[0], p[1]);
+            cache(ci, cj);
+            let (l, _) = water_level(p[0], p[1]).unwrap_or_else(|| panic!("Skel Beck: no water at {p:?} on its way into the harbour"));
+            assert!(land(p[0], p[1]) < l, "Skel Beck: dry at {p:?} on its way into the harbour ({:.2} over the water)", land(p[0], p[1]) - l);
         }
     }
 }

@@ -17,7 +17,7 @@ are not listed here.
   `sections` (street graded to the ground up to its trimmed end). Fixed when: the eye-level and
   low shots of `patrol-junction-step` show one continuous surface with no band or lip, and a
   re-run of `--only junction` shows none either.
-- [ ] **V2 Becks stop in sealed trenches; no bridge or culvert where a road crosses.** Skel Beck,
+- [x] **V2 Becks stop in sealed trenches; no bridge or culvert where a road crosses.** Skel Beck,
   Whinney Gill and Ings Beck end in closed earth trenches a few metres either side of every road
   over them; the road runs on solid ground with no bridge, parapet or culvert, and Skel Beck never
   reaches the harbour (Beckfoot Bridge and Beck Bridge stand you in the dry trench).
@@ -26,6 +26,17 @@ are not listed here.
   Likely `roads/ground.rs` (beck cut stopped by the road grading) and `town/graph.rs` `bridges`
   (water crossings get no deck or culvert). Fixed when: each beck runs under the road in a
   culvert or under a small bridge with parapets, water continuous, and Skel Beck reaches the basin.
+  **Done.** Cause: `roads/ground.rs` `Ground::exact` graded the ground level across every road's
+  corridor, filling the beck's channel there (the cut came back only outside the corridor, "on a
+  culvert" nobody built), and `quay_walls` left a 40 m gap round Skel Beck's mouth. Fix: every road
+  that crosses a beck off a deck now goes over on a small stone bridge (`ground::BeckSpan`, found
+  by `beck_spans` where the channel is more than 0.5 m under the road): the grading skips the
+  channel there so bed, banks and water run on under the road, the deck is ground to anyone on it
+  (`ground::span_y`, in `height`), and `graph::beck_bridges` draws the slab, a stone parapet with a
+  coping each side (solid) and the abutments. Skel Beck now runs under the Coast Road into the
+  basin. Test: `becks_have_one_level_across_and_never_rise_downstream` checks every crossing has a
+  bridge with water under it and that Skel Beck is wet all the way into the harbour. After:
+  `out/webgpu/patrol-beck-no-bridge/01-020-aerial.png`, `02-034-aerial.png`.
 - [ ] **V3 Untextured boxes: plain beige tower blocks and flat panels on terrace gables.** Some
   towers at The Heights are windowless beige boxes beside the textured ones (an aerial camera
   ends up inside one), and terrace end gables on The Front, Gill Head, Cold Keld and Low Ings
@@ -36,13 +47,27 @@ are not listed here.
   Likely `town.rs` `tower` (blocks built without a facade) and `terrace_row` / `gable_roof` (end
   gable); check `town/graph.rs` `far_tile` / `place_far` in case stand-in boxes leak into the near
   tile. Fixed when: every tower has its facade and no gable carries a flat box in `patrol-flat-boxes`.
-- [ ] **V4 Under the bypass bridge: embankments poke through the abutments, a crop field covers Langrigg Road.**
+- [x] **V4 Under the bypass bridge: embankments poke through the abutments, a crop field covers Langrigg Road.**
   Looking along Langrigg Road under the Skelby Bypass, green embankment mounds show in front of the
   brick abutments and wing walls and a striped crop-field surface lies over half the carriageway.
   `patrol-bypass-underbridge` (`gpu-1/shots/136-bridge-under-skelby-bypass-x-langrigg-road-eye-a.jpg`).
   Likely `roads/ground.rs` `Deck` (embankment next to the lower road), `town/graph.rs` `bridges` and
   `country` (field polygons not cut by the road under a deck). Fixed when: the road under the deck
   is clear tarmac between clean brick abutments, no grass or field showing through.
+  **Done.** Cause: `roads/ground.rs` `Ground::exact` left the ground under a bridge ungraded only
+  where the nearest point of the road over was within the span measured along that road, so near
+  the abutments (and right along a skew crossing) the embankment's grading came out over the road
+  below; and the far map's 40 m ground squares (`graph::far_ground_graph`, 1.6 m under the true
+  ground) spanned from the top of the embankment to the road and stood over it, in the field's
+  crop. Fix: `Deck::clear` and `Ground::under_deck`: the way under a bridge is the strip of its
+  clear width either side of the road (or line) below, and the embankments stop square to it; a
+  ground square cut by that line is drawn as its two pieces with a step between
+  (`graph::abutment_square`, `ground::land` answers the same); the far ground is on the 4 m lattice
+  by bridges; `under_road` finds the road below under a deck (tarmac, not field), and
+  `ground_cover` makes any country ground standing 1.2 m over the land grass (an embankment's side
+  beside the road below was in crop rows, its nearest road being that lower one). Test: the bypass
+  bridge test walks Langrigg Road under the deck to the back of its pavements. After:
+  `out/webgpu/patrol-bypass-underbridge/01-136-eye-a.png`.
 - [ ] **V5 Jagged paved slab spills across a terrace junction.** In Staithe Bank a large area of
   flags with a stepped outline lies across the mouth of a terrace street, following no kerb.
   `patrol-alley-slab` (`gpu-1/shots/094-streets-staithe-bank-4-eye-a.jpg`). Likely `town/graph.rs`
@@ -60,16 +85,29 @@ are not listed here.
   `patrol-turning-head` (`gpu-1/shots/075-place-langrigg-school-field-aerial.jpg`). Likely
   `town/graph.rs` `node_surface` (turning head patch not clipped to the ring). Fixed when: the
   tarmac stops at the kerb all round.
-- [ ] **V8 Harbour basin edge is a staircase of square steps.** The west edge of Skelby Harbour by
+- [x] **V8 Harbour basin edge is a staircase of square steps.** The west edge of Skelby Harbour by
   the Coast Road is a run of 4 m square steps of grass bank and water. `patrol-harbour-steps`
   (`gpu-1/shots/020-place-beckfoot-bridge-aerial.jpg`). Likely `town/graph.rs` `water_square` /
   `quay_walls`. Fixed when: the basin has a smooth bank or a quay wall along that side.
-- [ ] **V10 Dry-stone wall ends float above falling ground.** Field walls on Howe Lane keep a level
+  **Done.** Cause: `town/graph.rs` `quay_walls` left out the wall wherever the point 3 m inland
+  belonged to a beck's level, which reaches 21 m from its line over the banks
+  (`Ground::beck_at`), so the west side of the basin had no wall for 40 m round Skel Beck's mouth
+  and the 4 m ground and water squares showed as steps. Fix: the wall is left out only where the
+  beck's channel is actually under its water (and, with V2, the beck now comes in there under the
+  Coast Road). After: `out/webgpu/patrol-harbour-steps/01-020-aerial.png`.
+- [x] **V10 Dry-stone wall ends float above falling ground.** Field walls on Howe Lane keep a level
   top and hang in the air where the ground falls away at the lane, cap jutting out; the wall on
   Howe Top is level across the slope. `patrol-wall-float` (`gpu-1/shots/183-road-howe-lane-38-1101-2367-eye-b.jpg`,
   `157-place-howe-top-eye-a.jpg`). Likely `town.rs` `boundary` (kind 5: one height per segment)
   and `town/graph.rs` `country` (walls cut back from the road). Fixed when: walls follow the ground
   and end on it.
+  **Done.** Cause: `town.rs` `boundary` drew a wall's faces and capping in 8 m pieces each straight
+  between the ground at its ends (`gwall`), standing on it with nothing below, and open at the
+  ends; where the ground fell in between (a lane's cutting, the slope of Howe Top) the wall hung
+  over it. Fix: dry-stone walls (kind 5) go in 2 m pieces, 0.3 m into the ground, with closed
+  ends (`gwall_step`). After: `out/webgpu/patrol-wall-float/01-183-eye-b.png`, `02-157-eye-a.png`.
+  Left over: field walls are cut back from a lane by whole pieces in `graph::country` (V17's
+  hedges are the same code), so a wall can stop up to 4 m short of the verge with no gatepost.
 - [ ] **V11 Skelby Station is a lone house on a vast concrete apron.** No platform, canopy or track
   beside it; the line ends short of it. `patrol-station` (`gpu-1/shots/148-place-skelby-station-front.jpg`,
   `148-...-aerial.jpg`). Likely `town/places.rs` station builder, `graph.rs` `build_site`. Fixed
@@ -79,13 +117,23 @@ are not listed here.
   Likely `town/graph.rs` `edge_surface` for `Class::Path` and `roads/layout.rs` plots (nothing laid
   along a path). Fixed when: a path a few metres wide with steps where it climbs, walls or the
   backs of plots either side.
-- [ ] **V13 Railway under the bypass: a wing wall crosses the track, sleepers float.** Under the
+- [x] **V13 Railway under the bypass: a wing wall crosses the track, sleepers float.** Under the
   bypass a brick wing wall cuts diagonally across the rails and the sleepers lie above the ballast
   (both clients); under the Coast Road bridge the sleepers are sparse and float.
   `patrol-rail-underbridge` (`gpu-1/shots/143-railbridge-under-skelby-bypass-eye-b.jpg`,
   `054-railbridge-under-coast-road-eye-a.jpg`; WebGL `gl-1/shots/018-railbridge-under-skelby-bypass-eye-b.jpg`).
   Likely `town/graph.rs` `bridges` (wing walls square to the upper road, not clear of the line)
   and `rails`. Fixed when: the line runs clear between the abutments on sleepers bedded in ballast.
+  **Done.** Cause: `town/graph.rs` `bridges` built each abutment square to the road over it at
+  the span's end, with 9 m wing walls along that road, so at a skew crossing (the bypass meets the
+  line at about 35 degrees) the abutment and a wing wall ran across the track; and `rails` drew
+  flat strips (ballast at 0.12 m, sleepers at 0.2 m, rails at 0.26 m over the ground at the
+  4 m points) with no thickness. Fix: the abutments stand along the road or line below at its
+  clear width (`Deck::clear`), their wing walls go on along that line as long as the embankment
+  stands over the ground in front, and are solid; the track is a ballast bed at the highest
+  ground under it with shoulders down into the ground, sleepers (boxes) bedded in it every
+  metre, and rails standing on them. After: `out/webgpu/patrol-rail-underbridge/01-143-eye-b.png`,
+  `02-054-eye-a.png`.
 - [ ] **W1 WebGL: translucent streaky ghost boxes across the sky.** In nearly every WebGL shot the sky
   carries pale, vertically streaked, semi-transparent shapes like tall boxes and roof slopes.
   `patrol-webgl-sky` with `--client webgl` (`gl-1/shots/007-road-coast-road-0-43-1386-eye-a.jpg`,
@@ -133,3 +181,16 @@ are not listed here.
   `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely
   `roads/layout.rs` lanes (an overshoot stub kept) or `graph.rs` `edge_surface`. Fixed when: no
   disconnected piece.
+- [ ] **V2b The small beck bridges are plain slabs, and nobody can go under one.** (Left from V2,
+  a design job.) `graph::beck_bridges` builds every road-over-beck crossing alike: a flat stone
+  slab 0.45 m deep, plain parapets, square abutments, whatever the road (a country lane, the A-road
+  at Beckfoot, The Front, whose slab clears the water by only 0.15 m because the beck's level is
+  held 0.6 m under the road there). The span runs as far as the channel is 0.5 m under the road,
+  so a skew crossing gets a long bridge. The deck is the ground over the whole span
+  (`ground::span_y`), so to a man wading down the beck the ground under the bridge is the deck
+  (what that does to him has not been tried), and the water under it is not water to the
+  simulation (`water_y`). Wanted: a stone arch for the old
+  lanes and town streets, a concrete box culvert with headwalls for the narrow gills under the
+  A-roads, spans set by the channel's width, not its banks; and the way under open to a wader.
+  `patrol-beck-no-bridge`; `node patrol.mjs --only beck`. Fixed when: the crossings look like
+  the kind of road they carry, and the `beck` scenario can wade under one.
