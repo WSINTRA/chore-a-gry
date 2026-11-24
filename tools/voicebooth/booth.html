@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Booth</title>
+<style>
+:root{--bg:#f7f6f3;--fg:#1d1d1b;--mute:#6b6a66;--line:#dedcd5;--panel:#fff;--code:#efede7;--accent:#2f5d8a;--rec:#c0392b;--ok:#2e8b57}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#e8e6e1;--mute:#9a978f;--line:#333;--panel:#1f1f1f;--code:#2a2a2a;--accent:#7fb0e0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+nav{position:fixed;top:0;left:0;width:260px;height:100vh;overflow:auto;padding:20px 14px;border-right:1px solid var(--line);font-size:13px}
+nav h1{font-size:17px;margin:0 0 12px}nav a{display:flex;justify-content:space-between;gap:8px;color:var(--fg);text-decoration:none;padding:5px 8px;border-radius:6px}
+nav a:hover,nav a.on{background:var(--code)}nav a small{color:var(--mute);white-space:nowrap}
+nav select{width:100%;margin:6px 0 12px;padding:5px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+main{margin-left:260px;padding:20px 32px 80px;max-width:1150px}
+.mic{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:18px;position:sticky;top:0;z-index:5}
+button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.rec{background:var(--rec);color:#fff;border-color:var(--rec)}
+.meter{width:160px;height:10px;background:var(--code);border-radius:5px;overflow:hidden}.meter span{display:block;height:100%;width:0;background:var(--ok);transition:width .05s}
+.vid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0 18px}video{width:100%;max-height:52vh;background:#000;border-radius:8px}
+.take{display:grid;grid-template-columns:150px 1fr;gap:6px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:10px 0}
+.take.active{outline:2px solid var(--accent)}.take.done{border-left:5px solid var(--ok)}
+.who{font-weight:600}.who small{display:block;font-weight:400;color:var(--mute);font-family:ui-monospace,Menlo,monospace;font-size:11.5px;word-break:break-all}
+.line{font-size:17px}.meta{color:var(--mute);font-size:13px}.meta b{color:var(--fg);font-weight:600}
+.ctl{grid-column:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ctl audio{height:32px}
+.status{font-size:12.5px;color:var(--mute)}.status.err{color:var(--rec)}
+.hint{color:var(--mute);font-size:13px}kbd{font:12px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+@media (max-width:860px){nav{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{margin:0;padding:16px}.take{grid-template-columns:1fr}.ctl{grid-column:1}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>Voice booth</h1>
+  <label class="hint">Show lines for<select id="voice"><option value="">every voice</option></select></label>
+  <div id="scenes"></div>
+</nav>
+<main>
+  <div class="mic">
+    <button id="enable" class="primary">Enable microphone</button>
+    <select id="device" hidden></select>
+    <span class="meter" title="input level"><span id="lvl"></span></span>
+    <span id="micstate" class="hint">Microphone off. Recordings are kept on this machine only.</span>
+    <span class="hint"><kbd>R</kbd> record / stop the selected line · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>W</kbd> watch its moment</span>
+  </div>
+  <div id="scene"><p class="hint">Pick a scene on the left.</p></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let stream = null, analyser = null, rec = null, recTake = null, chunks = [], current = null, active = 0;
+const mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+
+async function enableMic(deviceId) {
+  try {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({audio: {deviceId: deviceId ? {exact: deviceId} : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1}});
+    const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser(); analyser.fftSize = 1024; src.connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    (function tick(){ if (!analyser) return; analyser.getFloatTimeDomainData(buf);
+      let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v));
+      $('#lvl').style.width = Math.min(100, p * 140) + '%'; $('#lvl').style.background = p > .95 ? 'var(--rec)' : 'var(--ok)';
+      requestAnimationFrame(tick); })();
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const sel = $('#device'); sel.innerHTML = devs.map(d => `<option value="${d.deviceId}">${d.label || 'microphone'}</option>`).join('');
+    sel.value = stream.getAudioTracks()[0].getSettings().deviceId || ''; sel.hidden = devs.length < 2;
+    $('#enable').textContent = 'Microphone on'; $('#enable').disabled = true;
+    $('#micstate').textContent = 'Ready. Peaks should stay green; red means too loud.';
+    document.querySelectorAll('.recbtn').forEach(b => b.disabled = false);
+  } catch (e) { $('#micstate').textContent = 'Microphone blocked: ' + e.message + '. Allow it in the browser\'s site settings.'; }
+}
+$('#enable').onclick = () => enableMic();
+$('#device').onchange = e => enableMic(e.target.value);
+
+async function loadScenes() {
+  const list = await (await fetch('/api/scenes')).json();
+  $('#scenes').innerHTML = list.map(s => `<a href="#${s.id}" data-id="${s.id}"><span>${s.id.slice(0,2)} ${s.title}</span><small>${s.recorded}/${s.takes}</small></a>`).join('');
+  const voices = new Set();
+  for (const s of list) { const d = await (await fetch('/api/scenes/' + s.id)).json(); d.takes.forEach(t => voices.add(t.voice + '|' + t.speaker_name)); }
+  $('#voice').innerHTML = '<option value="">every voice</option>' + [...voices].sort().map(v => { const [id, n] = v.split('|'); return `<option value="${id}">${n} (${id})</option>`; }).join('');
+  $('#voice').value = localStorageGet('voice') || '';
+}
+function localStorageGet(k){ try { return localStorage.getItem('booth.' + k); } catch { return null; } }
+function localStorageSet(k, v){ try { localStorage.setItem('booth.' + k, v); } catch {} }
+$('#voice').onchange = e => { localStorageSet('voice', e.target.value); if (current) showScene(current.id); };
+
+async function showScene(id) {
+  current = await (await fetch('/api/scenes/' + id)).json();
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.id === id));
+  const voice = $('#voice').value;
+  const takes = current.takes.filter(t => !voice || t.voice === voice);
+  const fmt = s => s == null ? '' : (Math.floor(s / 60) + ':' + String((s % 60).toFixed(1)).padStart(4, '0'));
+  $('#scene').innerHTML = `<h2>${current.id.slice(0,2)} · ${current.title} <small class="hint">act ${current.act}, beat ${current.beat}${current.draft ? ' · draft lines' : ''}</small></h2>
+    ${current.video ? `<div class="vid"><video id="video" src="${current.video}" controls preload="metadata" muted></video>
+      <span class="hint">The scene as staged (silent). "Watch" plays a line's moment so you can match its timing.</span></div>`
+      : '<p class="hint">No rendered video for this scene yet (harness/cutscenes.mjs).</p>'}
+    ${takes.length ? '' : '<p class="hint">No lines for this voice in this scene.</p>'}
+    ${takes.map((t, i) => `<div class="take ${t.recorded ? 'done' : ''}" id="t-${i}" data-take="${t.take}">
+      <div class="who">${t.speaker_name}<small>${t.take}</small></div>
+      <div><div class="line">${esc(t.line)}</div>
+        <div class="meta">${t.romanes ? `<b>Romanes:</b> ${esc(t.romanes)} · ` : ''}${t.note ? `<b>Note:</b> ${esc(t.note)} · ` : ''}${t.window ? `<b>On screen:</b> ${fmt(t.window.start)}–${fmt(t.window.end)} (${(t.window.end - t.window.start).toFixed(1)} s)` : ''}</div></div>
+      <div class="ctl">
+        ${t.window && current.video ? `<button class="watch">Watch</button>` : ''}
+        <button class="recbtn" ${stream ? '' : 'disabled'}>● Record</button>
+        ${t.recorded ? `<audio controls preload="none" src="/api/takes/${t.take}/audio?v=${encodeURIComponent(t.recorded_at)}"></audio>` : ''}
+        <span class="status">${t.recorded ? 'recorded ' + t.recorded_at.replace('T', ' ') : 'not recorded'}</span>
+      </div></div>`).join('')}`;
+  current.shown = takes;
+  document.querySelectorAll('.take').forEach((el, i) => {
+    el.onclick = () => select(i, false);
+    el.querySelector('.recbtn').onclick = ev => { ev.stopPropagation(); select(i, false); toggle(el, takes[i]); };
+    const w = el.querySelector('.watch'); if (w) w.onclick = ev => { ev.stopPropagation(); watch(takes[i]); };
+  });
+  select(0, false);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function select(i, scroll) {
+  const els = document.querySelectorAll('.take'); if (!els.length) return;
+  active = Math.max(0, Math.min(els.length - 1, i));
+  els.forEach((e, k) => e.classList.toggle('active', k === active));
+  if (scroll) els[active].scrollIntoView({block: 'center', behavior: 'smooth'});
+}
+function watch(t) {
+  const v = $('#video'); if (!v || !t.window) return;
+  v.currentTime = Math.max(0, t.window.start - 1); v.play();
+  const stop = () => { if (v.currentTime >= t.window.end + 0.3) { v.pause(); v.removeEventListener('timeupdate', stop); } };
+  v.addEventListener('timeupdate', stop);
+}
+function toggle(el, t) {
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  if (!stream) { el.querySelector('.status').textContent = 'enable the microphone first'; return; }
+  chunks = []; recTake = {el, t};
+  rec = new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: 256000} : undefined);
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = upload;
+  rec.start();
+  const b = el.querySelector('.recbtn'); b.textContent = '■ Stop'; b.classList.add('rec');
+  el.querySelector('.status').textContent = 'recording…'; el.querySelector('.status').classList.remove('err');
+}
+async function upload() {
+  const {el, t} = recTake; const b = el.querySelector('.recbtn'); b.textContent = '● Record'; b.classList.remove('rec');
+  const st = el.querySelector('.status'); st.textContent = 'saving…';
+  const blob = new Blob(chunks, {type: (rec.mimeType || 'audio/webm')});
+  const fd = new FormData(); fd.append('audio', blob, t.take + '.webm');
+  try {
+    const r = await fetch('/api/takes/' + t.take, {method: 'POST', body: fd});
+    const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.status);
+    const i = active; await showScene(current.id); await loadCounts(); select(i, false);
+    document.querySelectorAll('.take')[i].querySelector('.status').textContent = `saved ${j.file}, ${j.seconds} s`;
+  } catch (e) { st.textContent = 'not saved: ' + e.message; st.classList.add('err'); }
+}
+async function loadCounts() {
+  const list = await (await fetch('/api/scenes')).json();
+  list.forEach(s => { const a = document.querySelector(`nav a[data-id="${s.id}"] small`); if (a) a.textContent = s.recorded + '/' + s.takes; });
+}
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  const els = document.querySelectorAll('.take');
+  if (e.key === 'ArrowDown') { e.preventDefault(); select(active + 1, true); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); select(active - 1, true); }
+  else if ((e.key === 'r' || e.key === 'R') && els[active]) { e.preventDefault(); toggle(els[active], current.shown[active]); }
+  else if ((e.key === 'w' || e.key === 'W') && current) { watch(current.shown[active]); }
+});
+window.addEventListener('hashchange', () => location.hash && showScene(location.hash.slice(1)));
+loadScenes().then(() => showScene(location.hash ? location.hash.slice(1) : '01-out'));
+</script>
+</body>
+</html>

@@ -18,3 +18,4 @@ __pycache__/
 /.claude/worktrees
 /tools/maint/out
 /tools/maint/report.html
+/voice/raw
