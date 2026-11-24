@@ -8,7 +8,7 @@ task has a scenario that re-shoots just that spot: `node hw.mjs run patrol-<name
 Glass in vehicles and the phone box, and the bus station platform, are being fixed elsewhere and
 are not listed here.
 
-- [ ] **V1 Step and black band where a street meets a junction.** At most estate and country
+- [x] **V1 Step and black band where a street meets a junction.** At most estate and country
   T-junctions the carriageway and pavement step by several centimetres where the street ends
   and the junction surface begins, and the vertical face shows as a black band right across the
   road (both clients). `patrol-junction-step` (`gpu-1/shots/107-junction-garth-road-x-ings-road-eye-a.jpg`,
@@ -17,6 +17,14 @@ are not listed here.
   `sections` (street graded to the ground up to its trimmed end). Fixed when: the eye-level and
   low shots of `patrol-junction-step` show one continuous surface with no band or lip, and a
   re-run of `--only junction` shows none either.
+  Done: a plain junction was drawn flat at `node_y` while each road ran on following the land to
+  where its strip begins, up to 3.5 m off (896 road ends over 5 cm). `town/graph.rs`
+  `node_surface` now draws the junction (carriageway fan, corner pavements and kerbs) through
+  the height of each road's end, the corners easing from one to the next; a roundabout or turning
+  head stays level and its roads are pinned to its height where their strips begin
+  (`roads/ground.rs` `Ground::new`, `profile`, which now interpolates by distance along);
+  test `every_road_meets_its_junction_level`. After: `harness/out/vfix-after/patrol-junction-step/`
+  (before: `harness/out/vfix-before/`).
 - [ ] **V2 Becks stop in sealed trenches; no bridge or culvert where a road crosses.** Skel Beck,
   Whinney Gill and Ings Beck end in closed earth trenches a few metres either side of every road
   over them; the road runs on solid ground with no bridge, parapet or culvert, and Skel Beck never

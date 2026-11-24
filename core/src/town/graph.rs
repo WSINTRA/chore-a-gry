@@ -11,7 +11,7 @@ use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
 use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, sub, unit, Class, Net, NodeKind, Surface, P};
 use std::fmt::Write;
 use crate::grid::{CELL, cell_of, road_x, road_z};
-use crate::math::{Rng, hash};
+use crate::math::{Rng, hash, smooth01};
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;
@@ -368,6 +368,14 @@ impl Gen {
         let (tu, tv) = tile_m(t);
         let l = self.lift;
         let v = [q[3], q[2], q[1], q[0]].map(|p| v3(p[0], y - l, p[1]));
+        self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+    }
+
+    /// A triangle of surface whose corners (clockwise on the map) are each at its own height.
+    fn tri_y(&mut self, t: usize, q: [(P, f32); 3]) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = [q[2], q[1], q[0], q[0]].map(|(p, y)| v3(p[0], y - l, p[1]));
         self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
     }
 
@@ -812,37 +820,54 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect()
             };
             // clockwise round the junction: each arm's left kerb, its right, and the curve on to
-            // the next arm's left
-            let mut rim: Vec<P> = vec![];
-            let mut corners: Vec<(Vec<P>, Vec<P>, bool)> = vec![];
+            // the next arm's left. The surface is not level: each arm's end is at that road's own
+            // height where its strip begins, and a corner's kerb goes from the one to the other,
+            // so that every road runs on into it without a step (V1: flat at the junction's
+            // height, it met the roads a step up or down and showed a dark band across them).
+            let ends: Vec<f32> = nd.out.iter().map(|&(e, at_b)| {
+                let ed = &n.edges[e as usize];
+                gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta })
+            }).collect();
+            let mid = ends.iter().sum::<f32>() / ends.len() as f32;
+            let mut rim: Vec<(P, f32)> = vec![];
+            let mut corners: Vec<(Vec<(P, f32)>, Vec<P>, bool)> = vec![];
             for k in 0..arms.len() {
                 let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
+                let (ya, yb) = (ends[k], ends[(k + 1) % arms.len()]);
                 let (la, lb) = (left(da), left(db));
                 let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
                 let kerb = fillet(ka, da, kb, db);
-                rim.push(add(pa, mul(la, ca.half())));
+                let m = kerb.len() - 1;
+                let kerb: Vec<(P, f32)> = kerb.into_iter().enumerate().map(|(i, q)| (q, ya + (yb - ya) * smooth01(i as f32 / m as f32))).collect();
+                rim.push((add(pa, mul(la, ca.half())), ya));
                 rim.extend(kerb.iter().copied());
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
                 let paved = !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)));
                 let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
                 corners.push((kerb, fillet(ba, da, bb, db), paved));
             }
-            g.fan(T_TARMAC, c, &rim, y + SKIN, true);
+            for k in 0..rim.len() {
+                let (a, b) = (rim[k], rim[(k + 1) % rim.len()]);
+                g.tri_y(T_TARMAC, [(c, mid + SKIN), (a.0, a.1 + SKIN), (b.0, b.1 + SKIN)]);
+            }
             for (kerb, back, paved) in &corners {
                 if !*paved {
                     continue;
                 }
                 let l = g.lift;
                 for i in 0..kerb.len() - 1 {
-                    let (ka, kb) = (kerb[i], kerb[i + 1]);
+                    let ((ka, ya), (kb, yb)) = (kerb[i], kerb[i + 1]);
                     if dist(ka, kb) < 0.02 {
                         continue;
                     }
-                    g.patch(T_PAVE, [ka, back[i], back[i + 1], kb], y + PAVE_Y + SKIN);
-                    let q = [v3(ka[0], y - l, ka[1]), v3(kb[0], y - l, kb[1]), v3(kb[0], y + PAVE_Y + SKIN - l, kb[1]), v3(ka[0], y + PAVE_Y + SKIN - l, ka[1])];
+                    let (ta, tb) = (ya + PAVE_Y + SKIN, yb + PAVE_Y + SKIN);
+                    g.tri_y(T_PAVE, [(ka, ta), (back[i], ta), (back[i + 1], tb)]);
+                    g.tri_y(T_PAVE, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
+                    let q = [v3(ka[0], ya - l, ka[1]), v3(kb[0], yb - l, kb[1]), v3(kb[0], tb - l, kb[1]), v3(ka[0], ta - l, ka[1])];
                     g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
                 }
             }
+            let y = mid;
             match nd.kind {
                 NodeKind::Mini => {
                     g.disc_paint(WHITE, c, 1.6, y + PAINT);
