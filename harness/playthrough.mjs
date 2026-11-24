@@ -1327,7 +1327,13 @@ ${meta.warnings && meta.warnings.length ? `<details class="warn" open><summary>$
   const counts = { high: 0, med: 0, low: 0 }
   const byCat = {}
   for (const f of all) { counts[f.severity]++; byCat[f.category] = (byCat[f.category] || 0) + 1 }
-  const worst = [...all].sort((a, b) => SEV[b.severity] - SEV[a.severity] || (b.visual ? 1 : 0) - (a.visual ? 1 : 0) || (b.count || 1) - (a.count || 1)).slice(0, 5)
+  // the worst five: by severity, then what breaks play first, at most one from a run (a failed
+  // run of the tool itself, `-try`, is left out)
+  const W = { gameplay: 9, death: 8, check: 7, teleport: 7, popin: 6, joblost: 6, staging: 5, camera: 4, story: 4, continuity: 4, timeout: 3 }
+  const worst = []
+  for (const f of [...all].filter((f) => !/-try\d/.test(f.dir)).sort((a, b) => SEV[b.severity] - SEV[a.severity] || (W[b.category] || 1) - (W[a.category] || 1) || (b.visual ? 1 : 0) - (a.visual ? 1 : 0) || (b.count || 1) - (a.count || 1))) {
+    if (worst.length < 5 && !worst.some((w) => w.dir === f.dir)) worst.push(f)
+  }
   const worstHtml = worst.map((f) => `<li><span class="sev ${f.severity}">${f.severity}</span> <a href="#${esc(f.dir)}">${esc(f.dir)}</a> ${`<a class="seek" href="#${esc(f.dir)}" data-v="v-${esc(f.dir)}" data-t="${Math.max(0, f.vt - 1).toFixed(1)}">${f.at}</a>`} <b>${esc(f.title)}</b> <span class="muted">${esc(f.category)}</span></li>`).join('')
   fs.writeFileSync(path.join(bdir, 'findings.json'), JSON.stringify({ batch: name, made: new Date().toISOString(), counts, byCategory: byCat, findings: all }, null, 1))
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Playthrough ${esc(name)}</title>

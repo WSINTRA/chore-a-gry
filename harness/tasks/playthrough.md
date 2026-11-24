@@ -1,0 +1,374 @@
+# Playthrough (bugs found by playing the story through)
+
+Found by `node playthrough.mjs` (`harness/docs/playthrough.md`): every story scene played at real
+speed (walked, driven, ridden over the road network; fights, choices and cut scenes as they play),
+filmed and logged, the log checked and the frames looked at. Batch `gpu-1` (WebGPU, every scene
+one by one, and `continuous`: 01 straight on into the next scenes; `continuous-try1` is an
+earlier continuous run that stopped in 04) and `gl-1` (WebGL: 01, 02, 08), on main as of
+2026-11-24 (before the parked-cars and road fixes). Paths are under
+`harness/out/playthrough/<batch>/<run>/` (not in the repository; re-run to get them):
+`video-small.mp4` at the time given (m:ss), `frames/tNNNNN.jpg` (that second), `ev/eNNNNNN.jpg`
+(a line or cut shot, tenths of a second). `report.html` in the batch has every finding with a
+thumbnail and jump-to links; `findings.json` lists them.
+
+Repro: `node playthrough.mjs --scene <scene> --batch <name>` plays the scene again the same way
+(the run opens on the same seed); `--continuous --scene <from> --until <to>` for a hand-over.
+Each task says when it is fixed; after a fix, re-run the scene and check the finding is gone
+from `report.html` and from the frames.
+
+## Scenes that cannot be finished or break as played
+
+- [ ] **P1 The getaway in 10 ends in a police shoot-out and the scene soft-locks.** `gpu-1/10-the-warehouse`
+  stage `away`, 1:41-2:07: taking Mallone's van (`story mount getaway`) counts as a theft
+  ("KUSHTI +£89", "MUSKRA'S CALLED"), a knock on Dock Road brings armed response, a roadblock on
+  Staithe Road burns the van and a police car explodes: heat 1 to 5 in 18 s (chopper, riot vans),
+  FLOGGED at 2:02 (`frames/t00118.jpg`, `t00122.jpg`). He comes back by the burning wreck, "JOB
+  LOST: the motor is a write-off", the objective still points at the van and the scene never
+  finishes (`story_n` stays 7; `warehouse.out` and `praster` never set; timeouts at 6:00 and 7:20).
+  Cash also jumps from £129 to £2,908 in the explosions (`t00119.jpg`). Likely
+  `core/src/story/director.rs` (a scene's own vehicle is not a theft; a ride stage whose vehicle is
+  destroyed or whose rider goes down must put the vehicle back, as the pipeline doc promises),
+  `core/src/sim/police.rs`, `core/src/sim.rs` (cash from wrecks). Fixed when: `--scene 10` finishes
+  with `warehouse.out` set, and a run where the van is wrecked retries the stage.
+- [ ] **P2 The police arrest him one second into the exchange cut (09).** `gpu-1/09-the-exchange`
+  6:56-7:38: on the walk in Mallone's lads start fist fights (lookout toasts, boxing HUD), the fight
+  raises heat 1, two constables follow him through the side door, and 1.2 s into the `exchange` cut
+  NICKED (-£12) fires over Garbo's "Hands, Ladjo" (`frames/t00455.jpg`, `ev/e004534.jpg`); he is
+  released 41 m away outside (the log's unexplained 41 m jump at 7:38). Every later shot of the cut
+  then frames him alone on the quay: "Got him. Come here, you" over nobody, Sophi's hug and the
+  key (beat 9's point) over an empty wall (`t00480.jpg`, `t00505.jpg`, `t00510.jpg`), the last
+  xwide a dark wall (`t00530.jpg`). Likely `core/src/gang.rs` (stand down for a story walk-in),
+  `core/src/story/director.rs` (a cut suspends heat and arrests, and pins the cast to its marks
+  each shot). Fixed when: `--scene 09` shows no fight, no police in the warehouse and Ladjo with
+  Sophi in shot 11.
+- [ ] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
+  the last scene's trap.** `continuous-try1` 20:45-29:54: 04 began with him still on 03's trap
+  (parked across the pavement; pulling out it hit a car: "HEAT x1" at the scene's start, 18:50,
+  `frames/t01130.jpg`), the `lesson` cut showed him on foot at the gate though he sat on the trap
+  before and after (`t01210.jpg`), and `words` (talk abraham) never started while he sat on the
+  trap; the scene never finished. Also `gpu-1/07-the-approach` 9:57 (`sign1`, a `go`, needs him
+  off the trap; the trap jams in the gateway, `frames/t00598.jpg`). Nothing tells the player to get
+  down. Likely `core/src/story/director.rs` (talk approach and `go` with a vehicle), `jobs.rs`
+  `Sim::job_story`. Fixed when: `--continuous --scene 03 --until 04` finishes 04 without the run
+  having to get down (`dismount` events), or the objective says to.
+- [ ] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
+  `gpu-1/05-crossing-over` 0:44-1:26: one lad down within a second, the stage moves on with the
+  other untouched (`frames/t00044.jpg`, `t00045.jpg`); lad-two then stays chest to chest with
+  Ladjo, bodies through each other, pushing him across The Green into the road and a parked car
+  while Maureen is 30 then 75 m away (`t00052.jpg`, `t00064.jpg`, `t00084.jpg`; the journey to
+  her fell back to a jump). The fight HUD stays up throughout. Likely `core/src/fight.rs` (street
+  fight end and release). Fixed when: the fight runs several exchanges and both lads back off when
+  it ends; the walk to Maureen needs no jump.
+
+## Things vanishing, popping and jumping in view
+
+- [ ] **P5 The cob and trap vanish in view when the cob job ends (02).** `gpu-1/02-the-green` 4:07
+  (`frames/t00246.jpg`, `t00247.jpg`) and `gl-1/02-the-green` 4:07: the drop-off ring is on Garth
+  Road short of The Green; a second after "Get down" cob and trap are gone in front of him, he is
+  55 m from Maureen, and "You found him, then" is said with no cob there (`gl-1/02-the-green/ev/e002822.jpg`).
+  In `continuous-try1` 11:03 the same with him still on the trap (`frames/t00663.jpg`). The class
+  of the old vanishing horse. Likely `core/src/jobs.rs` (gry job end), `core/src/animals.rs`,
+  `core/src/story/director/sight.rs`. Fixed when: the cob and trap stay until out of sight and the
+  cob is at The Green for the talk.
+- [ ] **P6 Traffic drives into the standing cob and trap and into him; the job horse is lost.**
+  `gpu-1/02-the-green-try1` 4:44-5:02: a car hits him (hp 100 to 93), a saloon drives into the
+  standing cob and trap (shafts through its bonnet) and knocks him down, and cob and trap disappear
+  (`frames/t00284.jpg`, `t00299.jpg`, `t00302.jpg`); a passing horse and trap drives through him at
+  6:38 (`t00398.jpg`). Likely `core/src/sim/cars.rs` (avoid traps and people in the road),
+  `core/src/animals.rs`. Fixed when: traffic stops for a standing trap and a man beside it.
+- [ ] **P7 The hour jumps in view when one scene follows another.** `continuous-try1` 6:34 (01 to
+  02, 8.5 to 9.5: his shadow swings between frames, `frames/t00394.jpg`), 11:55 (9.5 to 13), 18:37
+  (13 to 17.5); worst at 26:27-26:28 in `continuous`, 05 to 06: evening sun to flat morning in the
+  same shot, one second apart (19.5 to 8.0, `frames/t01587.jpg`, `t01588.jpg`), and at plain cuts
+  04 to 05, market day to the fair (8 to 15) and the fair to 07 (15 to 7.5). Likely `core/src/story/director.rs` (a follow-on scene's `time`). Fixed when: the
+  hour changes behind a fade, a cut or out of sight, or eases.
+- [ ] **P8 03's ride stage teleports him 190 m onto the trap.** `continuous-try1` 16:58: after the
+  work he is on Gorse Avenue; when `shops` starts he is sat on the trap at The Green in one frame
+  (`frames/t01018.jpg`) (the scenario's `story mount cart`; a player would have no way there but
+  the walk, and nothing says so). The trap is drawn by another horse while the recovered cob
+  grazes beside it (`t01022.jpg`). Likely `story/scenes/03-graft.txt` (where `shops` starts),
+  `core/src/story/director.rs`. Fixed when: the stage asks him to go to the trap, or begins where it is.
+- [ ] **P9 Cast left on a vehicle across a hand-over pops off it.** `continuous-try1` 18:49: Garbo
+  stays seated beside Ladjo on the trap through 04's opening narration, then appears standing on
+  the pavement in view (`frames/t01129.jpg`). In the scene itself Garbo stands inside the trap's
+  body (`gpu-1/03-graft/ev/e003535.jpg`, P15). Likely `core/src/story/director.rs` (cast at scene
+  end), `director/sight.rs`. Fixed when: 03's cast leaves out of sight.
+- [ ] **P10 Traps pop in and out near him.** The log's horse and trap counts change at once with one
+  within 60 m in most runs (`01-out` 0:10, `02-the-green-try1` 5:51 x9, `07-the-approach` 9:42-10:35,
+  `08` 4:44, `09` 0:39 x4, `10` 2:11 x7); the frames show most leave the frame edge first, so
+  check each with the video. Trees pop in at mid distance on Viaduct Road in 07 (8:33,
+  `frames/t00513.jpg` vs `t00514.jpg`), and stand in the lake. Likely `core/src/animals.rs`
+  (ambient traps despawning near), `core/src/town/dress.rs` (tree LOD). Fixed when: `popin`
+  findings for traps are gone from the report.
+
+## Cut scenes and conversations badly staged
+
+- [ ] **P11 The game's first shots are of a wall.** `gpu-1/01-out` release cut shots #0 (0:00-0:09,
+  `ev/e000015.jpg`) and #4 "Nobody came" (0:33-0:38, `ev/e000341.jpg`): the camera
+  (`angle 160`) is in the prison yard and Ladjo is behind the wall; same on WebGL. Shot #1 puts the
+  camera flat on the wall end with Ladjo small, back turned, under the title (`ev/e000105.jpg`).
+  No fade-in at 0 although the cut says `fade in 3`. Likely `story/scenes/01-out.txt` cut
+  `release`, and `core/src/story/director.rs` (no check that the subject is visible). Fixed when:
+  Ladjo is in every release shot on the lines sheet.
+- [ ] **P12 The bus cut has no bus.** `gpu-1/01-out` 0:46-0:58 (`ev/e000465.jpg`, `ev/e000491.jpg`):
+  shot #0 is Ladjo on a verge by the coast road, shot #1 "The bus station, half past eight" has him
+  standing on the yellow line in the carriageway, no bus or station in view. Likely
+  `story/scenes/01-out.txt` cut `bus`, mark `busdoor`. Fixed when: a bus is in the cut and he
+  stands on the pavement or platform.
+- [ ] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
+  6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
+  (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both
+  "close on abraham" shots frame Ladjo; "Say something, old man" is said to nobody. Two men (WebGL: a
+  constable and a workman) stand by the kiosk through the call and the silent cut, one inside
+  Ladjo (`ev/e003441.jpg`, `e004344.jpg`). Likely `core/src/story/director.rs` (`put abraham`
+  walking in from out of sight too late for a cut), `core/src/crowd.rs` (clear a cut's set).
+  Fixed when: Abraham is in shots #0, #1, #3 and nobody else stands at the box.
+- [ ] **P14 08's call: the close-up crops his face, no receiver; the camera ends inside the kiosk.**
+  `gpu-1/08-the-ordeal` 5:49 (`ev/e003495.jpg`) and 7:24 (`ev/e004441.jpg`), `gl-1` the same:
+  the mclose cuts the top of his head at the letterbox (WebGL: his eyes), his hand holds nothing,
+  and after the call the play camera sits inside the red box through `found` and `after`.
+  Likely `story/scenes/08-the-ordeal.txt` cut `call`, a phone prop, `core/src/sim/camera.rs`.
+  Fixed when: his eyes are in the call close-up and the camera is outside the box after.
+- [ ] **P15 03's offer: Garbo's key close-up shows Ladjo's waistcoat; Garbo stands inside the trap.**
+  `gpu-1/03-graft` 5:08-5:53: "mclose on garbo" for o6 is a full-frame waistcoat (`ev/e003414.jpg`);
+  "close on ladjo" shows the back of his head (`ev/e003198.jpg`); the opening wide has the trap on
+  the pavement and no Garbo (`ev/e003083.jpg`); Garbo stands in the trap's body behind the seat
+  and rides off in it (`ev/e003535.jpg`, `e003703.jpg`). Likely `story/scenes/03-graft.txt` (mark
+  `lean`, `park cart`, shot angles), `core/src/story/director.rs` (occlusion). Fixed when: Garbo's
+  face is in his close-ups and he stands beside the trap.
+- [ ] **P16 Horses walk through the cast and the camera in conversations.** `gpu-1/02-the-green`:
+  the mare's neck through Maureen (0:22, `ev/e000225.jpg`) and her head sweeping across the camera
+  over Maureen's line (0:31-0:33, `frames/t00032.jpg`); `07-the-approach` 13:27 the mare's head
+  over Ladjo's (`ev/e008074.jpg`); `06-the-horse-fair` 0:18 Ladjo inside the mare's flank
+  (`ev/e000188.jpg`). Likely `core/src/animals.rs` (keep horses clear of a talk), marks in
+  `story/scenes/02-the-green.txt`, `06-the-horse-fair.txt`. Fixed when: no horse overlaps a cast
+  member in the lines sheets of those runs.
+- [ ] **P17 Cast sit on thin air.** `gpu-1/07-the-approach` 0:16 Abraham "on the wagon step" sits on
+  nothing metres from the wagon (`ev/e000160.jpg`); 12:53 at the camp he sits on air, no bale
+  although the scene puts `prop bale at abseat` (`ev/e007806.jpg`); in the fire talk he is seated in
+  one shot and standing in the reverse (`ev/e008040.jpg`, `e008129.jpg`); 06-the-horse-fair 1:22
+  the counted-out dealer stands fresh where the note says sat on the grass. Likely
+  `story/scenes/07-the-approach.txt` marks, `core/src/story/director.rs` (props, poses kept into a
+  talk). Fixed when: he sits on the step and the bale in those shots.
+- [ ] **P18 Talks shot through a vehicle or from behind.** `gpu-1/06-market-day` 4:05-4:22: in
+  `paid` Sophi is on the far side of her van and every shot of her lines is Ladjo staring at the
+  van's blank side (`ev/e002459.jpg`, `e002522.jpg`); she is pressed into the van's side at 0:29
+  (`ev/e000293.jpg`). `05-crossing-over` 1:31: both of Maureen's lines framed from behind them both
+  (`ev/e000917.jpg`). `08-the-ordeal` 0:17: Ladjo's lines framed on a bystander's head standing in
+  Brenda's stall (`ev/e000172.jpg`, both clients). `01-out` 5:30: the constable sunk into a parked
+  car and the camera pressed on the Gazette board (`ev/e003304.jpg`). Likely
+  `core/src/story/director.rs` talk camera (sides, occlusion, people off the marks),
+  `story/scenes/06-market-day.txt`. Fixed when: each speaker's face is in their lines' shots.
+- [ ] **P19 Cut shots that miss their subject.** `gpu-1/06-the-horse-fair` 1:37 after#3 "medium on
+  ladjo+mare" shows neither (`ev/e000974.jpg`); 1:30 after#2 the pair 8 m apart split by a pole
+  (`ev/e000900.jpg`); `04-the-old-man` 0:31 "mclose" two-shot plays as a wide with a shed between
+  (`ev/e000318.jpg`); `09-the-exchange` 8:17 "full on sophi+garbo" crops Garbo's head
+  (`frames/t00497.jpg`). Likely the cut's marks and `director.rs` framing. Fixed when: the
+  lines sheets show the named subjects.
+- [ ] **P20 Objective markers and job rings drawn in cut scenes and close to the camera.**
+  `05-crossing-over` 0:11 and 0:39 (`ev/e000113.jpg`, `e000393.jpg`), `06-the-horse-fair` 0:04,
+  0:09, 1:37, `07-the-approach` 0:10; the objective beam filling half the screen in 04 (1:27,
+  `frames/t00087.jpg`); a giant job ring by Garth Road in `gl-1/02-the-green` 1:52
+  (`frames/t00112.jpg`). Likely `executor-wasm/main.js`, `webgpu/src/mirror.rs` (hide markers in a
+  cut, fade near the camera). Fixed when: no marker in any cut frame.
+
+## The story's things missing
+
+- [ ] **P21 Props the lines are about are not there.** `gpu-1/04-the-old-man` 1:27: no kettle,
+  brazier or water butt; the ring stands on empty grass and the word labels float in the sky
+  (`frames/t00089.jpg`, `ev/e000604.jpg`; see `story.md` S6). `07-the-approach` 9:58: no patrin on
+  the gatepost or at the turning, only a floating label (`frames/t00598.jpg`, `t00629.jpg`); 12:53
+  the camp fire has no flame, smoke or glow (`ev/e007733.jpg`). `08-the-ordeal` 3:25: The Ship
+  Launch has no pub at its door marker (`frames/t00205.jpg`, both clients). Fixed when: each is in
+  its frames.
+- [ ] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
+  him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
+  Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
+  cob). Fixed when: neither is in the burning shots.
+- [ ] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
+  up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
+  (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
+  when: the place matches the line.
+- [ ] **P24 08: a burning pile-up with a police car on the High Street during the search.**
+  `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
+  (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
+  wreck burns there in a re-run.
+- [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
+  the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
+  back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
+  search is on the way, in sight of home.
+
+## The town as he walks it
+
+- [ ] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
+  1:43-1:58 (`frames/t00104.jpg`), `08-the-ordeal` 1:59 and both WebGL runs: the gable reaches the
+  kerb at (-496, -573) and he walks into it for 12-24 s (the report's `blocked on the way` finding).
+  Likely `core/src/town/graph.rs` (a plot or building over the pavement). Fixed when: `blocked`
+  findings there are gone.
+- [ ] **P27 Vehicles parked on pavements and in odd places.** `01-out` 3:32 Herring Street, two cars
+  wholly on the pavement (`frames/t00212.jpg`); `gl-1/01-out` 2:01 a van across the pavement nose
+  to a wall; `04-the-old-man` a purple hatch on the allotment path (`ev/e000007.jpg`); `06-market-day`
+  3:38 a saloon in the middle of the Market Place, which the stall job's "stock from the van"
+  marker points at (`frames/t00218.jpg`); Sophi's van with wheels on the pavement (0:32, 4:04).
+  Re-check after the parked-cars merge. Fixed when: none of these in a re-run.
+- [ ] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
+  `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
+  every fingerpost stands on a pavement or verge.
+- [ ] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
+  `frames/t00116.jpg`), tree foliage (`05` 2:07, `t00127.jpg`), a stall awning (`06-market-day`
+  3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an
+  escorting constable (`09` 7:28). Likely `core/src/sim/camera.rs` (collide with props, trees and
+  people). Fixed when: none of these frames show the inside of a thing.
+- [ ] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
+  the ride's lines end at 0:52; the van passes Skelby Market Place at 2:18 and drops him on Lowther
+  Street at 3:22 (`frames/t00138.jpg`, `t00202.jpg`). Likely `story/scenes/06-market-day.txt` mark
+  `drop`, `core/src/driven.rs`. Fixed when: the ride ends at the market soon after the lines.
+- [ ] **P31 Getting stuck on the way.** The ride home from the fair stops against the Fair Field
+  hedge for 30 s (`06-the-horse-fair` 1:58-2:28, `frames/t00125.jpg`; the run jumped); the trap
+  backs and fills by a bench on The Green (`03-graft` 4:42); the `cover1` mark in 10 is behind the
+  racking (0:44-1:06, `frames/t00050.jpg`); he walks into the wall beside the store-room door
+  (`10` 0:28). Some may be the driver; check each with the video. Fixed when: no `travel` findings
+  in those runs.
+- [ ] **P32 He walks through the trap's wheel and shafts to board it.** `gpu-1/02-the-green` 2:54
+  (`frames/t00174.jpg`), `02-the-green-try1` 4:15 (`t00255.jpg`). Likely `core/src/sim.rs`
+  boarding point for traps. Fixed when: he walks round to the seat.
+
+## Light, materials and the WebGL client
+
+- [ ] **P33 WebGL: white octahedra float over the Savemore car park and the High Street; cars
+  unpainted.** `gl-1/08-the-ordeal` 2:02-4:44 (`frames/t00282.jpg`, `t00122.jpg`); a pale one also on
+  WebGPU by the market (`gpu-1/08-the-ordeal/ev/e000007.jpg`). Looks like a fallback mesh where a
+  model failed. Likely `game/src/backend.rs`, `core/src/meshgen.rs` (a newly shipped model).
+  Fixed when: none in `gl-1` 08.
+- [ ] **P34 WebGL: far tower blocks are see-through streaked ghosts over the sky.**
+  `gl-1/02-the-green` 0:22 (`ev/e000228.jpg`), also 01 and 08. Likely `game/src/backend.rs` far
+  stand-in material. Fixed when: the towers are solid on WebGL.
+- [ ] **P35 The prison gate is a flat black slab** (both clients). `gpu-1/01-out` 0:19
+  (`ev/e000190.jpg`), `gl-1/01-out` (`ev/e000187.jpg`). Fixed when: the gate has a material.
+- [ ] **P36 Night: too dark to see him, windows blown white, faces blown out.** `08-the-ordeal`
+  3:27-3:44 black but one lamp (`ev/e002073.jpg`); `09-the-exchange` first minute (`frames/t00004.jpg`);
+  shop windows flat white at night (`08` 4:16); his face white then black under a passing light at
+  the warehouse (`09` 8:02, `frames/t00482.jpg`). The warehouse floor at 1:30 am lit evenly like
+  day, nowhere to keep out of the light (`10` 0:44, `frames/t00050.jpg`). Likely
+  `webgpu/src/sky.rs`, `lights.rs`, `mats.rs`, `core/src/docks.rs` lights. Fixed when: he can be
+  seen at night and the warehouse has dark lanes.
+- [ ] **P37 Small model and texture faults.** Abraham's bowler floats over his head (`04` 0:47,
+  `ev/e000473.jpg`); a dealer knocked down floats a metre above the grass (`06-the-horse-fair` 0:44,
+  `frames/t00044.jpg`); speaking mouths gape in a wide O (Ladjo, the constable, Maureen, Garbo:
+  `01-out/ev/e000313.jpg`); a red cube and blue slabs on High Street walls (`01` 2:08); the bus
+  station parade repeats KEBAB KING and one graffiti (`01` 0:49); puddles with white rims (`06` 2:44);
+  Raven Gill Lane a glowing lime ribbon (`07` 10:30). Fixed when: each is gone from its frame.
+
+## HUD and sound
+
+- [ ] **P38 The subtitle runs into the minimap; prompts and banners on top of subtitles; the
+  objective's second line prints over the job line.** The automatic `overlap` finding (subtitle over
+  `#map` and `#district`) in 02, 03, 04, 05, 06, 07, 08, 09, 10; the NICKED banner over a cut's
+  subtitle (`09` 7:33); "F Get down" and "F Enter vehicle" on narration (`03` 6:10, `09` 0:04); in
+  03 the objective wraps and overprints the job line through the whole work stage
+  (`03-graft/frames/t00116.jpg`); the job toast over the objective (`02` 1:28). Likely
+  `executor-wasm/styles.css` (#sub, #sobj, #job, #toast), `core/src/app.rs` (no banners or prompts
+  in cuts and narration). Fixed when: no `overlap` finding and no overprinting in a re-run.
+- [ ] **P39 The score plays on into play.** `02-the-green` 1:28 "Take What Is Yours" through the
+  cob job; `05-crossing-over` 1:52 "The Boot..." through the chase; `08-the-ordeal` 3:44 "Gigatronic
+  Message" after the call; `10-the-warehouse` 1:37 "Darkest Night" into the getaway, where the car
+  radio also comes on over it (2:42). The author's rule: score only over staged moments. Likely
+  the scenes' `music` and `stop` cues, `core/src/story/director.rs`, the radio in `main.js`. Fixed
+  when: no `music` findings.
+- [ ] **P40 Voice takes cut off, and long silences in cuts.** Take `04-the-old-man.k9` cut by `w1`
+  (0:56); `07.n3` by `a1` (13:00); `08.c6` by `c7` (6:22); `09.n3` by the next scene's `10.n1`;
+  7.9 and 8.2 s silences in 08's `silent` cut; 3.3 s in 01's release. Likely the cut timelines in
+  `story/scenes/` against the takes' lengths (`story linedur`). Fixed when: no `voice` findings.
+- [ ] **P41 Toasts that are wrong for the moment.** "MUSKRA'S LOST" in a chase against Mallone's
+  motors (`05` 2:42, 3:12); "OUT. THE PURSE IS YOURS" when the stake is the mare (`06-the-horse-fair`
+  1:18); "NEW PATCH" and "LOOKING FOR WORK?" over the captive narration and the stage title toasted
+  at every stage (`10` 0:02); district names toggling at a boundary ("THE GREEN" / "BACK GREEN"
+  four times in 30 s, `05` 2:04); a 10 s empty objective at 04's start in continuous play;
+  "gry (horse)s" splitting a plural (`gl-1/08` 7:08); "They took his money" with £142 on the HUD
+  (`09` 9:01). Fixed when: each reads right in a re-run.
+
+## The road back, the viaduct and home (11, 12)
+
+- [ ] **P42 The police are not stood down for the story's beats.** `continuous` 26:14-26:21: 05's
+  `safe` narration ("They followed him as far as the allotments...") plays while two armed officers
+  keep shooting at his stopped car; it burns and he is FLOGGED as the narration says he got away
+  (`frames/t01576.jpg`, `t01580.jpg`). `11-the-road-back-try1` 0:32-0:46: in Mallone's chase the
+  police ram him (HEAT x2, armed response) until the car blows up (`frames/t00033.jpg`,
+  `t00045.jpg`). See also P1 (10) and P2 (09). Likely `core/src/story/director.rs` (a stage or cut
+  holds or clears heat), `core/src/sim/police.rs`. Fixed when: no heat or police in those beats in
+  a re-run.
+- [ ] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
+  FLOGGED ("JOB LOST: you were in no state to finish it") `story_n` stays 1 with the same objective;
+  Mallone's lads beat him, he is NICKED at 1:25, and three gang cars stand parked with nobody
+  chasing (2:10-4:48, `frames/t00047.jpg`). The stage only finished when the run drove to its mark
+  with no pursuers. Same family as P1. Likely `core/src/story/director.rs` (a stage's job failing).
+  Fixed when: a failed chase restarts with its motors.
+- [ ] **P44 Going down: no fade, back on the street beside the wreck, and cash jumps.** FLOGGED
+  ("Patched up at the General") puts him 82-92 m away on the street with no fade (`continuous`
+  26:25 and 71:18, `frames/t01585.jpg`, `t04279.jpg`; `11-the-road-back-try1` 0:50 inside Mallone's
+  ground, beaten again); cash goes from £129 to £2,908 (`10` 1:59-2:07) and from £141 to £1,533
+  (`11` 0:51) while the hospital charges £14-£122. Likely `core/src/sim.rs` (respawn, cash from
+  wrecks). Fixed when: he wakes at the General behind a fade and his cash only goes down.
+- [ ] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
+  `11-the-road-back-try1` 20:12 (`frames/t01213.jpg`): for m4 and m8 the camera sits behind the
+  constable at the Garth Road roadblock with the LADJO subtitle and no Ladjo. Likely
+  `core/src/story/director.rs` (talk shot speaker lookup picks the cast `constable`). Fixed when:
+  his lines are shot on him.
+- [ ] **P46 11's marks: no way out the back, Number 31's door on a fence.** The `ginnel` target is
+  25 m away across a garden fence with no gap (`11-the-road-back-try1` 21:02, `frames/t01262.jpg`;
+  the run jumped in both runs); `door31` puts the beam on the party fence between two gardens
+  (10:36, `t00636.jpg`). Likely `story/scenes/11-the-road-back.txt` marks, `core/src/town` back
+  gardens. Fixed when: he can walk both.
+- [ ] **P47 The viaduct: he cannot walk onto the deck, and the deck is not cleared for the scene.**
+  `11-the-viaduct` 0:25-1:10: the walk from `approach` drops him onto the field under the arches
+  (y 22 to 12), stuck in the dark until the run jumps (`frames/t00025.jpg`); in the confrontation a
+  horse and trap ("Get on the trap" in the cut), two strangers and a queue of cars, one driving
+  between him and Mallone (`t00071.jpg`, `t00093.jpg`, `t00140.jpg`); Mallone's car is along the
+  kerb, not across the road; after the fight Ladjo stands inside Mallone, who lies flat, then stands
+  at the parapet during "he left Mallone sat on the road" (`t00122.jpg`, `t00155.jpg`); the fight is
+  over in 10 s at 100 hp. Likely `story/scenes/11-the-viaduct.txt` (marks, vehicle),
+  `core/src/story/director.rs` (clear the set; after-fight placement), `core/src/fight.rs`. Fixed
+  when: the lines sheet shows an empty deck with the car across it and Mallone sat on the road.
+- [ ] **P48 The sky at 03:00 is a lavender dusk, and first light reads as hazy noon.**
+  `11-the-road-back-try1` 24:32 and `11-the-viaduct` throughout (`frames/t00155.jpg`): no "town lights
+  below, moor dark behind him"; `12-home` 3:06 the camp milky white and bleached (`ev/e001867.jpg`).
+  Likely `webgpu/src/sky.rs` (hours 3 and 5). Fixed when: 03:00 is night and 05:00 a warm low light.
+- [ ] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
+  `12-home` 3:28 "xwide on horses" is an empty fence (`ev/e002087.jpg`; reused in 12-the-papers);
+  Abraham sits on nothing (`ev/e002179.jpg`, the bale is there in 12-the-papers); the fire is a dark
+  slab with a kettle box floating on a post (`ev/e002009.jpg`); horses stand behind the fire and at
+  his shoulder; the closing crane shot has a black blob in front (`ev/e002263.jpg`); "close on
+  sophi" puts her face at the bottom edge (`ev/e000177.jpg`); the last drive's HUD is English
+  though beat 12 has it all in Romanes (`frames/t00036.jpg`); no patrin on the gatepost. Likely
+  `story/scenes/12-home.txt`, `core/src/animals.rs` (the camp herd), the camp's fire. Fixed when:
+  each shows in the lines sheet.
+- [ ] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
+  `12-the-papers` 0:40 (`ev/e000399.jpg`): cream text with no page, pale sub-lines on a pale sky,
+  "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
+  camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
+  `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
+
+## Hand-overs (only seen in `--continuous`)
+
+- [ ] **P51 What one scene leaves behind shows in the next.** `continuous` 31:39-31:46: market day
+  to the horse fair, Sophi still stands in her van's door seven hours later with a passer-by
+  inside her (`frames/t01900.jpg`); 54:37: her van still parked at the market as 08 says she is
+  gone (`t03277.jpg`); 07 to 08 (`start pitch teleport`) is a 2 km jump and an hour change on a
+  plain camera cut with no fade (`t03276.jpg`); 08 to 09 the camera stays jammed against the phone
+  box for 40 s (`t03725.jpg`); 09's last narration is cut 9.6 s into its take by 10's first line
+  (`t04146.jpg`); 10 opens with him standing while the narration says he sat (`t04164.jpg`). With
+  P3, P5, P7, P8 and P9. Likely `core/src/story/director.rs` (follow-on start: clear the last
+  scene's cast and vehicles out of sight, fade a teleport, wait for the last take),
+  `director/sight.rs`. Fixed when: `--continuous` shows none of these.
+
+## Notes on the tool's own limits (not game bugs)
+
+- The driver follows the road graph and can be blocked where a player would steer round; a
+  blocked journey falls back to the scenario's jump and shows as a `travel` finding. Those in this
+  batch that are game bugs are tasks above (P26, P31, P46, P47); the rest are the driver.
+- `story mount` (as the scenarios do) puts him on a scene vehicle wherever he is: the 190 m jump of
+  P8 and the jump back onto the trap at 07's `camp` stage come from that, not from the game alone.
+- `02-the-green-try1` and `11-the-road-back-try1` are runs where the tool itself went wrong (it
+  stopped short of the trap; it took a failed stage for a finished one) and fell a stage behind;
+  their videos still show the game bugs cited, but their timeouts and "stage took" findings are
+  the tool's. `continuous-try1` stopped in 04 on P3 before the tool learned to get down.
