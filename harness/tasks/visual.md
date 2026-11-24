@@ -26,7 +26,18 @@ are not listed here.
   Likely `roads/ground.rs` (beck cut stopped by the road grading) and `town/graph.rs` `bridges`
   (water crossings get no deck or culvert). Fixed when: each beck runs under the road in a
   culvert or under a small bridge with parapets, water continuous, and Skel Beck reaches the basin.
-- [ ] **V3 Untextured boxes: plain beige tower blocks and flat panels on terrace gables.** Some
+- [x] **V3 Untextured boxes: plain beige tower blocks and flat panels on terrace gables.** Done:
+  they were the far map's stand-ins (`graph::far_tile`), which are drawn whether or not the tile
+  is loaded and so must lie inside the real building, and did not: a plot of flats always got a
+  30 m box 24 by 18, which round a 3-4 storey deck-access slab (two in five plots of flats) is a
+  windowless beige tower, and a cottage's or guest house's box was centred on its own width while
+  the builder starts at the plot's left end, so it stood 0.1 m out of the end gable, with the
+  roof box as the dark band over it (the roof boxes also poked out of the hipped ends of every
+  pair of semis). Now `far_tile` uses the builder's own frame (left end of the frontage, inset,
+  `shift`), the flats' stand-in is the block or slab actually built (`flats_on`, shared with
+  `build_plot`), and the roofs are the real roof's pitch half a metre lower (`far_roof`). After:
+  `harness/out/webgpu/patrol-flat-boxes/` (`02-168-eye-b`, `04-178-eye-b`, `05-heights-overview`).
+  Original task: Some
   towers at The Heights are windowless beige boxes beside the textured ones (an aerial camera
   ends up inside one), and terrace end gables on The Front, Gill Head, Cold Keld and Low Ings
   carry a flat beige or terracotta rectangle with a dark band above. Both clients show them (the

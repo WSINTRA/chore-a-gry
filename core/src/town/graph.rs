@@ -1158,14 +1158,33 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
         }
         PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0),
-        PlotKind::Flats => {
-            if he % 5 < 3 {
-                g.tower(&frame(8.0).shift(3.0), 9 + (hash(i as i32, 1, 79) % 8) as usize);
-            } else {
-                g.deck_flats(&frame(10.0).shift(1.0), 4, 3 + (he % 2) as usize);
-            }
-        }
+        PlotKind::Flats => match flats_on(n, i) {
+            Flats::Tower(floors) => g.tower(&frame(FLATS_TOWER.0).shift(FLATS_TOWER.1), floors),
+            Flats::Deck(floors) => g.deck_flats(&frame(FLATS_DECK.0).shift(FLATS_DECK.1), 4, floors),
+        },
         PlotKind::Place => build_site(g, n, p.place as usize),
+    }
+}
+
+/// What stands on a plot of flats: a point block of so many floors, or a deck-access slab.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Flats {
+    Tower(usize),
+    Deck(usize),
+}
+
+/// (set back from the pavement, moved along the frontage) of a point block and of a deck-access
+/// slab on their plot, as `build_plot` places them and `far_tile` stands in for them.
+const FLATS_TOWER: (f32, f32) = (8.0, 3.0);
+const FLATS_DECK: (f32, f32) = (10.0, 1.0);
+
+/// Which flats a plot of flats has (by hash, so the tile and its far stand-in agree).
+fn flats_on(n: &Net, i: u32) -> Flats {
+    let he = hash(n.plots[i as usize].edge as i32, 3, 78);
+    if he % 5 < 3 {
+        Flats::Tower(9 + (hash(i as i32, 1, 79) % 8) as usize)
+    } else {
+        Flats::Deck(3 + (he % 2) as usize)
     }
 }
 
@@ -2137,6 +2156,23 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
     }
 }
 
+/// The roof of a stand-in house (`far_tile`): the real roof's pitch (`rise` over half the depth,
+/// ridge along the frontage, hipped or gabled) on a box `w` by `d` drawn half a metre in from the
+/// real walls, its eaves at `ye`, so that it stays inside the real roof.
+fn far_roof(g: &mut crate::meshgen::Geo, f: &F, w: f32, d: f32, ye: f32, rise: f32, hip: bool) {
+    let half = d * 0.5;
+    let t = half - 0.5;
+    let yr = ye + rise * t / half;
+    let (a, b) = (0.5, w - 0.5);
+    let (ra, rb) = if hip { ((a + t).min(w * 0.5), (b - t).max(w * 0.5)) } else { (a, b) };
+    let (z0, z1) = (0.5, d - 0.5);
+    let v = |x: f32, y: f32, z: f32| f.v(x, y, z);
+    g.quad([v(a, ye, z0), v(ra, yr, half), v(rb, yr, half), v(b, ye, z0)], [(0.0, 0.0); 4]);
+    g.quad([v(b, ye, z1), v(rb, yr, half), v(ra, yr, half), v(a, ye, z1)], [(0.0, 0.0); 4]);
+    g.quad([v(a, ye, z0), v(a, ye, z1), v(ra, yr, half), v(ra, yr, half)], [(0.0, 0.0); 4]);
+    g.quad([v(b, ye, z1), v(b, ye, z0), v(rb, yr, half), v(rb, yr, half)], [(0.0, 0.0); 4]);
+}
+
 /// The far map's stand-in for a tile: its houses as plain boxes with roofs, its woods as blobs,
 /// and after dark its lit windows and street lamps as specks.
 pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
@@ -2146,29 +2182,40 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
     for i in n.plots_in(x0, z0, x0 + CELL, z0 + CELL) {
         let p = &n.plots[i as usize];
         let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
-        // (frontage, depth, set back from the pavement, height, wall, roof)
-        let (w, d, back, h, wall, roof) = match p.kind {
-            PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55),
-            PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
-            PlotKind::Row => (p.w, 7.5, 5.3, 5.4, 0xb9a48c, 0x8a4a34),
-            PlotKind::Garages => (18.0, 6.0, 8.5, 2.4, 0x8a5a48, 0x3a3a3a),
-            PlotKind::Shop => (6.0, 10.0, 0.0, 6.6, 0x8a5a48, 0x55524c),
-            PlotKind::Guest => (6.0, 10.0, 0.0, 8.4, 0xb8a090, 0x4a4e55),
-            PlotKind::Shed => (24.0, 20.0, 6.0, 7.0, 0x8d9aa0, 0x6f777c),
-            PlotKind::Flats => (24.0, 18.0, 8.0, 30.0, 0x9a9890, 0x55524c),
+        // The stand-in is drawn whatever is loaded, so it must lie wholly inside the real
+        // building: the box half a metre in from its walls and under its eaves, the roof the
+        // real roof's shape half a metre lower. Every builder's frame starts at the left end of
+        // the plot's frontage (`build_plot`), and so does this one.
+        // (frontage, depth, set back from the pavement, moved along the frontage, height to the
+        // eaves, wall, roof, the roof's rise (0: flat) and whether it is hipped)
+        let flats = |s: (f32, f32), d: f32, h: f32| (24.0, d, s.0, s.1, h, 0x9a9890, 0x55524c, 0.0, false);
+        let (w, d, back, shift, h, wall, roof, rise, hip) = match p.kind {
+            PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55, 2.4, false),
+            PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 0.0, 5.4, 0xb9a48c, 0x8a4a34, 2.5, true),
+            PlotKind::Row => (6.0 * (p.w / 6.0).round(), 7.5, 5.3, 0.0, 5.4, 0xb9a48c, 0x8a4a34, 2.5, true),
+            PlotKind::Garages => (18.0, 6.0, 8.5, 0.0, 2.4, 0x8a5a48, 0x3a3a3a, 0.0, false),
+            PlotKind::Shop => (6.0, 10.0, 0.0, 0.0, 6.6, 0x8a5a48, 0x55524c, 0.0, false),
+            PlotKind::Guest => (6.0, 10.0, 0.0, 0.0, 8.4, 0xb8a090, 0x4a4e55, 3.0, false),
+            PlotKind::Shed => (24.0, 20.0, 6.0, 0.0, 6.0, 0x8d9aa0, 0x6f777c, 2.2, false),
+            PlotKind::Flats => match flats_on(n, i) {
+                Flats::Tower(floors) => flats(FLATS_TOWER, 18.0, 3.2 + floors as f32 * 2.8),
+                Flats::Deck(floors) => flats(FLATS_DECK, 9.0, floors as f32 * 2.8),
+            },
             PlotKind::Place => {
                 place_far(&mut out, &n.layout.places[p.place as usize]);
                 continue;
             }
         };
-        let f = F::free(p.x - ex.0 * w * 0.5 + ez.0 * back, p.z - ex.1 * w * 0.5 + ez.1 * back, ex.0, ex.1);
+        let f = F::free(p.x - ex.0 * p.w * 0.5 + ez.0 * back, p.z - ex.1 * p.w * 0.5 + ez.1 * back, ex.0, ex.1).shift(shift);
         let (mx, mz) = f.p(w * 0.5, d * 0.5);
         let gy = ground_y(mx, mz);
         let g = &mut out.hard;
         g.uv_fix = Some(pal_uv(wall));
         g.cuboid_m(&f.mat(w * 0.5, gy + h * 0.5 - 0.5, d * 0.5), v3(w - 1.0, h, d - 1.0), (1.0, 1.0, 1.0));
-        g.uv_fix = Some(pal_uv(roof));
-        g.cuboid_m(&f.mat(w * 0.5, gy + h + 0.4, d * 0.5), v3(w - 0.6, 1.6, d * 0.55), (1.0, 1.0, 1.0));
+        if rise > 0.0 {
+            g.uv_fix = Some(pal_uv(roof));
+            far_roof(g, &f, w, d, gy + h - 0.5, rise, hip);
+        }
         // lit windows, on the front of the box (which is half a metre behind the real front, so
         // the specks are inside the real house once it is there): one in three or so, by hash;
         // a shop's whole window, the works' floodlights over their doors
@@ -2176,7 +2223,7 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             PlotKind::Terrace | PlotKind::Cottage | PlotKind::Guest => (4.8, &[1.6, 4.3], 0x7a6040),
             PlotKind::Semi | PlotKind::Detached | PlotKind::Row => (6.0, &[1.5, 4.1], 0x7a6040),
             PlotKind::Shop => (6.0, &[1.6], 0x8a7a5a),
-            PlotKind::Flats => (4.0, &[4.5, 9.0, 13.5, 18.0, 22.5, 27.0], 0x6a6050),
+            PlotKind::Flats => (4.0, &[4.5, 9.0, 13.5, 18.0, 22.5, 27.0][..((h / 4.5) as usize).min(6)], 0x6a6050),
             PlotKind::Shed => (12.0, &[6.4], 0xc08040),
             _ => (0.0, &[], 0),
         };

@@ -220,7 +220,10 @@ is still read for what the network does not say:
 
 `core/src/town/graph.rs`, `far_tile` and `far_ground_graph`, give for any tile a cheap stand-in
 for what will be built there: its ground textures, its roads as strips, its houses as boxes,
-the cooling towers and the gas holder (`place_far`), its woods as blobs; the low landmarks
+the cooling towers and the gas holder (`place_far`), its woods as blobs; (the house boxes are
+drawn whether or not the tile is loaded, so each lies wholly inside its real building: half a
+metre in from the walls, under the eaves, its roof the real roof's pitch half a metre lower,
+from the same frame the builder uses, `far_tile`, `far_roof`, `flats_on`); the low landmarks
 (church, market, shops, pubs, post office, bus station) as boxes drawn only where their tile is
 not loaded, so they neither pop in at 320 m nor show through the real building; and after dark
 (`FarCell::lit`, `lit_soft`, shown only when the lamps are on) the lit windows on the houses'
