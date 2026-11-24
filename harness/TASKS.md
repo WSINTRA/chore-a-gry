@@ -154,6 +154,14 @@ Next rendering tasks, in priority order:
      14, 30-31 (walls). Not done: a ribbon mesh along the spline (the lattice squares keep the
      shoreline exact and carry the flow as well); P1-C, re-cutting the channel (with the stone
      banks the town reach no longer reads as a grassy V).
+   - [x] Phase 3: pools and falls on the steeper becks (Hagg Beck, Whinney Gill, Ings Beck), white
+     water below each fall; surf and swash at the sea's edge and a band of wet sand
+     (`T_WETSAND`). `water` 36-39 (falls), 16 and 40-42 (surf). Not done: white-water sprites
+     (the shader's white water stands in), Gerstner swell (no story scene is close to the sea).
+   - [ ] Still wrong: Hagg Beck is narrow for the 4 m lattice, so its water shows in threads
+     between the bank texture; the water vanishes under a road crossing on the level (no
+     culvert mouth or bridge face is drawn); the flow is not shown on the distant becks; a
+     swimmer's view from under the surface (single-sided) is untouched.
 
 Done since:
 
