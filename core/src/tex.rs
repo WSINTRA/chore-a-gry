@@ -52,16 +52,16 @@ fn nz(x: f32, y: f32, scale: f32, s: u32) -> f32 {
 }
 
 pub(crate) struct Img {
-    pub w: usize,
-    pub h: usize,
-    pub c: Vec<C3>,
-    pub hg: Vec<f32>,
-    pub a: Vec<f32>,
-    pub em: Vec<C3>,
-    pub has_em: bool,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
+    pub(crate) c: Vec<C3>,
+    pub(crate) hg: Vec<f32>,
+    pub(crate) a: Vec<f32>,
+    pub(crate) em: Vec<C3>,
+    pub(crate) has_em: bool,
     /// Roughness per texel where it differs from the texture's uniform value (0 = the uniform
     /// value, else roughness x 255): window glass, damp patches. Empty when nothing differs.
-    pub rg: Vec<u8>,
+    pub(crate) rg: Vec<u8>,
 }
 
 impl Img {
@@ -213,11 +213,11 @@ fn out(im: &Img, nstr: f32, wrap: bool, rough: f32) -> TexOut {
 // ---------------------------------------------------------------------------------------------
 
 pub(crate) struct BrickPal {
-    pub a: u32,
-    pub b: u32,
-    pub dark: u32,
-    pub light: u32,
-    pub mortar: u32,
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    pub(crate) dark: u32,
+    pub(crate) light: u32,
+    pub(crate) mortar: u32,
 }
 pub(crate) const BRICK_RED: BrickPal = BrickPal { a: 0x8a4633, b: 0xa55a41, dark: 0x5e3227, light: 0xbd8262, mortar: 0x9a9284 };
 pub(crate) const BRICK_SOOT: BrickPal = BrickPal { a: 0x6e4234, b: 0x83503d, dark: 0x45302a, light: 0x95705a, mortar: 0x7b756b };

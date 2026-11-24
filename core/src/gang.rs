@@ -19,16 +19,16 @@ use crate::math::{hash, wrap_angle};
 
 /// A piece of the town that is Mallone's.
 pub(crate) struct Turf {
-    pub key: &'static str,
-    pub name: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) name: &'static str,
     /// The lieutenant who runs it, how he fights and what he looks like.
-    pub boss: &'static str,
-    pub style: Style,
-    pub look: u32,
-    pub polys: Vec<Vec<P>>,
-    pub bb: (f32, f32, f32, f32),
+    pub(crate) boss: &'static str,
+    pub(crate) style: Style,
+    pub(crate) look: u32,
+    pub(crate) polys: Vec<Vec<P>>,
+    pub(crate) bb: (f32, f32, f32, f32),
     /// Corners a lookout stands on: where, and the heading he faces.
-    pub corners: Vec<(f32, f32, f32)>,
+    pub(crate) corners: Vec<(f32, f32, f32)>,
 }
 
 impl Turf {
@@ -42,15 +42,15 @@ impl Turf {
 
 /// One of Mallone's respectable businesses.
 pub struct Front {
-    pub key: &'static str,
-    pub name: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) name: &'static str,
     /// What its board says under the name.
-    pub line: &'static str,
+    pub(crate) line: &'static str,
     /// The pavement in front of it, and the way its board faces (a unit vector, towards the road).
-    pub x: f32,
-    pub z: f32,
-    pub face: P,
-    pub turf: usize,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) face: P,
+    pub(crate) turf: usize,
 }
 
 const DEFS: [(&str, &str, &str, Style, u32, &[&str]); 4] = [
@@ -160,46 +160,202 @@ struct Lookout {
 /// The organisation's state in the simulation (`Sim::gang`).
 pub struct Gang {
     /// 0..5: how much of Mallone's attention the player has. Its whole part is the level.
-    pub threat: f32,
+    pub(crate) threat: f32,
     /// Turfs the player knows are his (bit per turf): shown on the map.
-    pub known: u8,
-    pub on_turf: Option<usize>,
+    pub(crate) known: u8,
+    pub(crate) on_turf: Option<usize>,
     /// Seconds since he was last on Mallone's ground, and since a lookout last had sight of him.
-    pub off_t: f32,
-    pub unseen: f32,
+    pub(crate) off_t: f32,
+    pub(crate) unseen: f32,
     lookouts: Vec<Lookout>,
     corner_cd: std::collections::HashMap<(usize, usize), f32>,
     /// A lookout has him in sight and is on the phone.
-    pub seen: bool,
+    pub(crate) seen: bool,
     spawn_t: f32,
     /// Lads sent and beaten since the threat last rose from nothing.
     sent: u32,
     beaten: u32,
     cool: f32,
     /// They are letting him go (off their ground, or the police are here).
-    pub backing: bool,
+    pub(crate) backing: bool,
     back_said: bool,
     /// A story scene's chase: this many of his motors come whatever ground it is.
-    pub forced: Option<u32>,
+    pub(crate) forced: Option<u32>,
     /// Seconds the player's vehicle has been boxed in at a standstill.
     boxed: f32,
     /// Lieutenants put on the floor: seconds until each is about again.
-    pub boss_down: [f32; 4],
-    pub calls: u32,
-    pub last: String,
+    pub(crate) boss_down: [f32; 4],
+    pub(crate) calls: u32,
+    pub(crate) last: String,
     /// The map needs telling again what is known.
-    pub dirty: bool,
+    pub(crate) dirty: bool,
     /// Seconds his motors have all been well off without getting nearer (lost in the streets).
     lost_t: f32,
+    /// Mallone's motors, by car id (`motor`): asked by car, never walked.
+    motors: std::collections::BTreeMap<u32, u8>,
+    /// His lookouts' phones, by human id (`signal`: 1 on the phone, ringing ahead).
+    signals: std::collections::BTreeMap<u32, u8>,
 }
 
 impl Default for Gang {
     fn default() -> Self {
-        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0 }
+        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0, motors: Default::default(), signals: Default::default() }
     }
 }
 
 impl Gang {
+    /// Whether car `id` is one of Mallone's motors: 1 after the player, 2 called off (ordinary
+    /// traffic again), 0 not his.
+    pub(crate) fn motor(&self, id: u32) -> u8 {
+        self.motors.get(&id).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn set_motor(&mut self, id: u32, m: u8) {
+        self.motors.insert(id, m);
+    }
+
+    /// Person `id` on the phone (1), a lookout ringing ahead, or not (0).
+    pub(crate) fn signal(&self, id: u32) -> u8 {
+        self.signals.get(&id).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn set_signal(&mut self, id: u32, s: u8) {
+        self.signals.insert(id, s);
+    }
+
+    /// Raises the threat to at least `level` (from nothing, his lads are counted afresh), and
+    /// learns `turf` is his. Says whether that ground is newly known.
+    fn alert(&mut self, level: f32, turf: Option<usize>) -> bool {
+        if self.threat < 1.0 && level >= 1.0 {
+            self.sent = 0;
+            self.beaten = 0;
+            self.cool = 0.0;
+        }
+        self.threat = self.threat.max(level).min(5.0);
+        self.back_said = false;
+        if let Some(t) = turf {
+            if self.known & (1 << t) == 0 {
+                self.known |= 1 << t;
+                self.dirty = true;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// A story scene's chase: `cars` of his motors, until called off.
+    fn chase(&mut self, cars: u32) {
+        self.forced = Some(cars.clamp(1, 3));
+        self.alert(2.0, None);
+        self.backing = false;
+        self.spawn_t = 0.0;
+    }
+
+    /// The chase called off and the threat gone (his men are then told to back off).
+    fn call_off(&mut self) {
+        self.forced = None;
+        self.threat = 0.0;
+    }
+
+    /// Says, once, that his lot have backed off. Whether it is to be said now.
+    fn say_backed_off(&mut self) -> bool {
+        if self.back_said {
+            return false;
+        }
+        self.back_said = true;
+        self.last = "backed-off".into();
+        true
+    }
+
+    /// The boss of turf `t` put down: he is off his ground for a while.
+    fn boss_beaten(&mut self, t: usize) {
+        self.boss_down[t] = 600.0;
+        self.last = format!("boss:{}", turfs()[t].key);
+    }
+
+    /// Every one of the lads sent dealt with: that is the end of it, for a while.
+    fn seen_off(&mut self) {
+        self.threat = (self.threat - 2.0).max(0.0);
+        self.cool = 40.0;
+        self.last = "seen-off".into();
+    }
+
+    /// The clocks run: which turf he is on (`on`), how long off it, unseen, cooling off, and
+    /// the bosses who are down.
+    fn clocks(&mut self, on: Option<usize>, dt: f32) {
+        self.on_turf = on;
+        self.off_t = if on.is_some() { 0.0 } else { self.off_t + dt };
+        self.unseen += dt;
+        self.cool = (self.cool - dt).max(0.0);
+        for b in self.boss_down.iter_mut() {
+            *b = (*b - dt).max(0.0);
+        }
+    }
+
+    /// He is held at the warehouse: the guards watch for him, and unless they have raised the
+    /// alarm the threat is nothing.
+    fn held(&mut self, alarm: bool) {
+        self.lookouts.clear();
+        if !alarm {
+            self.threat = 0.0;
+        }
+    }
+
+    /// The threat wears off: quickly off his ground, slowly on it when nobody has eyes on him.
+    fn wear_off(&mut self, on: Option<usize>, dt: f32) {
+        if self.forced.is_none() {
+            let fall = if on.is_none() { 1.0 / 12.0 } else if self.unseen > 30.0 { 1.0 / 45.0 } else { 0.0 };
+            self.threat = (self.threat - fall * dt).max(0.0);
+        }
+    }
+
+    /// Whether it is time to send somebody (every 1.6 s).
+    fn send_due(&mut self, dt: f32) -> bool {
+        self.spawn_t -= dt;
+        if self.spawn_t <= 0.0 {
+            self.spawn_t = 1.6;
+            return true;
+        }
+        false
+    }
+
+    /// His motors all well off and getting no nearer (`lost`) or not: whether it is time to call
+    /// one back (after 12 s lost).
+    fn lost(&mut self, lost: bool, dt: f32) -> bool {
+        if !lost {
+            self.lost_t = 0.0;
+            return false;
+        }
+        self.lost_t += dt;
+        if self.lost_t > 12.0 {
+            self.lost_t = 0.0;
+            return true;
+        }
+        false
+    }
+
+    /// A lookout's call got through from turf `t`.
+    fn rang(&mut self, t: usize) {
+        self.calls += 1;
+        self.last = format!("call:{}", turfs()[t].key);
+    }
+
+    /// Boxed in at a standstill (`stuck`) or not, by his motors: how long, so far.
+    fn boxing_in(&mut self, stuck: bool, dt: f32) -> f32 {
+        if stuck {
+            self.boxed += dt;
+        } else {
+            self.boxed = (self.boxed - dt).max(0.0);
+        }
+        self.boxed
+    }
+
+    /// They have had him out of the seat.
+    fn dragged_out(&mut self) {
+        self.boxed = 0.0;
+        self.last = "dragged-out".into();
+    }
+
     pub fn level(&self) -> u8 {
         self.threat.floor().clamp(0.0, 5.0) as u8
     }
@@ -207,51 +363,39 @@ impl Gang {
 
 impl Sim {
     fn gang_lads(&self) -> usize {
-        self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.gang && f.hostile && !f.out && !f.leave)).count()
+        self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out && !f.leave)).count()
     }
 
     fn gang_cars(&self) -> Vec<usize> {
-        (0..self.cars.len()).filter(|i| self.cars[*i].gang == 1 && !self.cars[*i].wreck).collect()
+        (0..self.cars.len()).filter(|i| self.gang.motor(self.cars[*i].id) == 1 && !self.cars[*i].wreck).collect()
     }
 
     /// Raises the threat to at least a level (a lookout's call, a story effect, the harness).
     pub fn gang_alert(&mut self, level: f32, turf: Option<usize>) {
-        if self.gang.threat < 1.0 && level >= 1.0 {
-            self.gang.sent = 0;
-            self.gang.beaten = 0;
-            self.gang.cool = 0.0;
-        }
-        self.gang.threat = self.gang.threat.max(level).min(5.0);
-        self.gang.back_said = false;
-        if let Some(t) = turf {
-            if self.gang.known & (1 << t) == 0 {
-                self.gang.known |= 1 << t;
-                self.gang.dirty = true;
-                self.jobs.dirty = true;
-            }
+        if self.gang.alert(level, turf) {
+            self.jobs.dirty = true;
         }
     }
 
     /// A story scene's chase: `cars` of his motors come for the player wherever he is, until
     /// `gang_call_off`.
     pub fn gang_chase(&mut self, cars: u32) {
-        self.gang.forced = Some(cars.clamp(1, 3));
-        self.gang_alert(2.0, None);
-        self.gang.backing = false;
-        self.gang.spawn_t = 0.0;
+        self.gang.chase(cars);
     }
 
     pub fn gang_call_off(&mut self) {
-        self.gang.forced = None;
-        self.gang.threat = 0.0;
+        self.gang.call_off();
         self.gang_back_off("");
     }
 
     fn gang_back_off(&mut self, why: &str) {
         self.gang.backing = true;
-        for c in self.cars.iter_mut().filter(|c| c.gang == 1) {
+        for c in self.cars.iter_mut() {
+            if self.gang.motor(c.id) != 1 {
+                continue;
+            }
             // back to being a motor on the road: it drives off and is tidied away
-            c.gang = 2;
+            self.gang.set_motor(c.id, 2);
             if let Some(ai) = c.ai.as_mut() {
                 ai.chase = false;
                 ai.direct = false;
@@ -259,13 +403,11 @@ impl Sim {
             }
         }
         for h in self.humans.iter_mut() {
-            if let Some(f) = h.fight.as_mut().filter(|f| f.gang && f.hostile && !f.bout) {
+            if let Some(f) = self.boxing.fighter_mut(h.id).filter(|f| f.gang && f.hostile && !f.bout) {
                 f.leave = true;
             }
         }
-        if !why.is_empty() && !self.gang.back_said {
-            self.gang.back_said = true;
-            self.gang.last = "backed-off".into();
+        if !why.is_empty() && self.gang.say_backed_off() {
             self.fx.push(Fx::Toast(why.to_string()));
         }
     }
@@ -273,19 +415,16 @@ impl Sim {
     /// GANG HOOK (`fight::knock_down`): one of his has been put on the floor for good.
     pub(crate) fn gang_lad_beaten(&mut self, i: usize) {
         self.gang.beaten += 1;
-        let name = self.humans[i].fight.as_ref().map_or("", |f| f.name);
+        let name = self.boxing.fighter(self.humans[i].id).map_or("", |f| f.name);
         if let Some(t) = turfs().iter().position(|t| !name.is_empty() && t.boss == name) {
-            self.gang.boss_down[t] = 600.0;
-            self.gang.last = format!("boss:{}", turfs()[t].key);
+            self.gang.boss_beaten(t);
             self.jobs.rep += 2;
             self.jobs.dirty = true;
             self.fx.push(Fx::Toast(format!("{} WON'T FORGET THAT. NOR WILL {}", name.to_uppercase(), turfs()[t].name.to_uppercase())));
         }
         // every one of them dealt with: that is the end of it, for a while
         if self.gang.beaten >= self.gang.sent && self.gang.sent > 0 && self.gang_lads() == 0 && self.gang.forced.is_none() {
-            self.gang.threat = (self.gang.threat - 2.0).max(0.0);
-            self.gang.cool = 40.0;
-            self.gang.last = "seen-off".into();
+            self.gang.seen_off();
             self.fx.push(Fx::Toast("THAT'S HIS LADS SEEN OFF. FOR NOW".into()));
         }
     }
@@ -295,29 +434,17 @@ impl Sim {
     pub(crate) fn update_gang(&mut self, dt: f32) {
         let (px, pz) = (self.player.x, self.player.z);
         let on = turfs().iter().position(|t| t.contains(px, pz));
-        self.gang.on_turf = on;
-        self.gang.off_t = if on.is_some() { 0.0 } else { self.gang.off_t + dt };
-        self.gang.unseen += dt;
-        self.gang.cool = (self.gang.cool - dt).max(0.0);
-        for b in self.gang.boss_down.iter_mut() {
-            *b = (*b - dt).max(0.0);
-        }
+        self.gang.clocks(on, dt);
         // STEALTH HOOK: while he is held at the warehouse it is the guards who watch for him, and
         // the threat is theirs to raise (`stealth.rs`, the alarm)
         if self.stealth.active() {
-            self.gang.lookouts.clear();
-            if !self.stealth.alarm {
-                self.gang.threat = 0.0;
-            }
+            self.gang.held(self.stealth.alarm);
         } else {
             self.gang_lookouts(dt);
         }
 
         // the threat wears off: quickly off his ground, slowly on it when nobody has eyes on him
-        if self.gang.forced.is_none() {
-            let fall = if on.is_none() { 1.0 / 12.0 } else if self.gang.unseen > 30.0 { 1.0 / 45.0 } else { 0.0 };
-            self.gang.threat = (self.gang.threat - fall * dt).max(0.0);
-        }
+        self.gang.wear_off(on, dt);
         let lvl = self.gang.level() as usize;
 
         // letting him go: off their ground a few seconds, or the police have come
@@ -338,9 +465,7 @@ impl Sim {
         // who is sent: lads on foot first, then his motors
         let want_lads = [0, 2, 2, 3, 4, 4][lvl];
         let want_cars = self.gang.forced.map_or([0, 0, 1, 2, 3, 3][lvl], |c| c as usize);
-        self.gang.spawn_t -= dt;
-        if self.gang.spawn_t <= 0.0 {
-            self.gang.spawn_t = 1.6;
+        if self.gang.send_due(dt) {
             let cars = self.gang_cars();
             if cars.len() < want_cars {
                 self.gang_send_car(cars.len());
@@ -351,17 +476,13 @@ impl Sim {
         // a motor that has lost its way in the estates is called back and another sent
         let cars = self.gang_cars();
         let far = cars.iter().map(|i| (*i, (self.cars[*i].x - px).hypot(self.cars[*i].z - pz))).max_by(|a, b| a.1.total_cmp(&b.1));
-        if far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) > 50.0) {
-            self.gang.lost_t += dt;
-            if self.gang.lost_t > 12.0 {
-                self.gang.lost_t = 0.0;
-                if let Some((i, _)) = far {
-                    self.cars[i].dead = true;
-                    self.cars[i].gang = 2;
-                }
+        let lost = far.is_some_and(|f| f.1 > 70.0) && cars.iter().all(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) > 50.0);
+        if self.gang.lost(lost, dt) {
+            if let Some((i, _)) = far {
+                self.cars[i].dead = true;
+                let id = self.cars[i].id;
+                self.gang.set_motor(id, 2);
             }
-        } else {
-            self.gang.lost_t = 0.0;
         }
         self.gang_boxed(dt);
     }
@@ -393,7 +514,7 @@ impl Sim {
                 h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { 8 } else { 20 } + 10 * (ci as u32 % 3);
                 h.heading = c.2;
                 h.y = ground_y(c.0, c.1);
-                h.stay = Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15 }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+                self.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15 }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = h.id;
                 self.gang.lookouts.push(Lookout { turf: ti, corner: ci, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
                 self.gang.corner_cd.insert((ti, ci), 90.0);
@@ -408,7 +529,7 @@ impl Sim {
             l.cd -= dt;
             let (hx, hz, fit) = {
                 let h = &self.humans[hi];
-                (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && h.fight.as_ref().map_or(true, |f| !f.out && f.daze < 0.3))
+                (h.x, h.z, !h.dead && h.rag.is_none() && h.panic <= 0.0 && self.boxing.fighter(h.id).map_or(true, |f| !f.out && f.daze < 0.3))
             };
             let d = (hx - px).hypot(hz - pz);
             l.los_t -= dt;
@@ -431,7 +552,7 @@ impl Sim {
             } else {
                 l.call = (l.call - dt * 0.7).max(0.0);
             }
-            self.humans[hi].signal = if calling || l.call > 0.3 { 1 } else { 0 };
+            self.gang.set_signal(self.humans[hi].id, if calling || l.call > 0.3 { 1 } else { 0 });
         }
         self.gang.lookouts = louts;
         self.gang.seen = seen;
@@ -439,8 +560,7 @@ impl Sim {
             let new = self.gang.known & (1 << t) == 0;
             let to = (self.gang.threat.floor() + 1.0).min(5.0);
             self.gang_alert(to, Some(t));
-            self.gang.calls += 1;
-            self.gang.last = format!("call:{}", turfs()[t].key);
+            self.gang.rang(t);
             let tf = &turfs()[t];
             self.fx.push(Fx::Toast(if new { format!("{}: MALLONE'S GROUND. A LOOKOUT'S RUNG AHEAD", tf.name.to_uppercase()) } else { format!("A LOOKOUT'S RUNG AHEAD. {}'S LADS ARE COMING", tf.boss.to_uppercase()) }));
             self.fx.push(Fx::Sound { name: "heat", vol: 0.5 });
@@ -469,14 +589,14 @@ impl Sim {
             break;
         }
         let Some(p) = pick else { return };
-        let boss = turf.filter(|t| lvl >= 3 && self.gang.boss_down[*t] <= 0.0 && !self.humans.iter().any(|h| h.fight.as_ref().is_some_and(|f| f.name == turfs()[*t].boss)));
+        let boss = turf.filter(|t| lvl >= 3 && self.gang.boss_down[*t] <= 0.0 && !self.humans.iter().any(|h| self.boxing.fighter(h.id).is_some_and(|f| f.name == turfs()[*t].boss)));
         let style = match boss {
             Some(t) => turfs()[t].style,
             None => [Style::Brawler, Style::Brawler, Style::Boxer, Style::Coward, Style::BigLad][(self.gang.sent as usize + self.rng.idx(2)) % 5],
         };
         let i = self.spawn_fighter(style, p[0], p[1]);
         let h = &mut self.humans[i];
-        let f = h.fight.as_mut().unwrap();
+        let f = self.boxing.fighter_mut(h.id).unwrap();
         f.gang = true;
         if let Some(t) = boss {
             f.name = turfs()[t].boss;
@@ -537,10 +657,10 @@ impl Sim {
         c.hb = false;
         c.pristine = false;
         c.officers = 2;
-        c.gang = 1;
         c.vx = hd.sin() * 12.0;
         c.vz = hd.cos() * 12.0;
         c.ai = Some(ai);
+        self.gang.set_motor(id, 1);
     }
 
     /// GANG HOOK (`car_ai`, close to the player and in sight of him): one of Mallone's motors
@@ -549,7 +669,7 @@ impl Sim {
     /// player on foot they pull up short of him and the lads get out. Returns (throttle, steer,
     /// handbrake, the lads get out).
     pub(crate) fn gang_drive(&mut self, i: usize) -> (f32, f32, bool, bool) {
-        let slot = self.cars[..i].iter().filter(|c| c.gang == 1 && !c.wreck).count();
+        let slot = self.cars[..i].iter().filter(|c| self.gang.motor(c.id) == 1 && !c.wreck).count();
         let (cx, cz, ch, vf, cvx, cvz) = {
             let c = &self.cars[i];
             (c.x, c.z, c.h, c.fwd(), c.vx, c.vz)
@@ -637,7 +757,7 @@ impl Sim {
             let j = self.spawn_fighter(style, x + lx * 2.0 * side, z + lz * 2.0 * side);
             let hm = &mut self.humans[j];
             hm.look = [8, 0, 18, 9, 30][(hm.id % 5) as usize];
-            hm.fight.as_mut().unwrap().gang = true;
+            self.boxing.fighter_mut(hm.id).unwrap().gang = true;
             self.gang.sent += 1;
         }
         self.snd("door", x, z, 0.8);
@@ -652,21 +772,16 @@ impl Sim {
         };
         let (px, pz) = (self.cars[pi].x, self.cars[pi].z);
         let near: Vec<usize> = self.gang_cars().into_iter().filter(|i| (self.cars[*i].x - px).hypot(self.cars[*i].z - pz) < 15.0).collect();
-        if self.cars[pi].speed() < 2.0 && !near.is_empty() {
-            self.gang.boxed += dt;
-        } else {
-            self.gang.boxed = (self.gang.boxed - dt).max(0.0);
-        }
-        if self.gang.boxed > 2.0 {
+        let boxed = self.gang.boxing_in(self.cars[pi].speed() < 2.0 && !near.is_empty(), dt);
+        if boxed > 2.0 {
             for i in near {
                 if self.cars[i].officers > 0 && self.cars[i].speed() < 3.0 {
                     self.gang_deploy(i);
                 }
             }
         }
-        if self.gang.boxed > 5.0 && self.humans.iter().any(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
-            self.gang.boxed = 0.0;
-            self.gang.last = "dragged-out".into();
+        if self.gang.boxed > 5.0 && self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.gang && f.hostile && !f.out) && (h.x - px).hypot(h.z - pz) < 4.5) {
+            self.gang.dragged_out();
             self.fx.push(Fx::Toast("THEY HAVE YOU OUT OF THE SEAT".into()));
             self.exit_car();
             self.player.board = None;
@@ -771,7 +886,7 @@ impl Sim {
                 hm.look = 8;
                 hm.y = ground_y(x, z);
                 hm.heading = (px - x).atan2(pz - z);
-                hm.stay = Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15 }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+                self.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15 }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = hm.id;
                 self.gang.lookouts.push(Lookout { turf, corner: usize::MAX, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
             }
@@ -1000,8 +1115,8 @@ mod tests {
             let hp0 = s.cars.iter().find(|c| c.id == id).map_or(0.0, |c| c.hp);
             s.step(&inp, 1.0 / 30.0);
             // (nothing else on the road)
-            s.cars.retain(|c| c.id == id || c.gang > 0);
-            s.humans.retain(|h| h.fight.is_some());
+            s.cars.retain(|c| c.id == id || s.gang.motor(c.id) > 0);
+            s.humans.retain(|h| s.boxing.fighter(h.id).is_some());
             let cars = s.gang_cars();
             let (hp1, me) = s.cars.iter().find(|c| c.id == id).map_or((0.0, (0.0, 0.0)), |c| (c.hp, (c.x, c.z)));
             if cars.iter().any(|i| (s.cars[*i].x - me.0).hypot(s.cars[*i].z - me.1) < 6.5) {

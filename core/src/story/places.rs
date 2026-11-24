@@ -6,14 +6,14 @@
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
     /// The middle of the place.
-    pub cx: f32,
-    pub cz: f32,
+    pub(crate) cx: f32,
+    pub(crate) cz: f32,
     /// The pavement in front of it, where `place <name>` stands the player.
-    pub x: f32,
-    pub z: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
     /// Unit vector from that spot towards the place (the way someone stood there looks).
-    pub fx: f32,
-    pub fz: f32,
+    pub(crate) fx: f32,
+    pub(crate) fz: f32,
 }
 
 impl Spot {

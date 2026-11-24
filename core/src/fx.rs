@@ -49,22 +49,22 @@ pub const WIND_DIR: [f32; 2] = [-0.83, 0.56];
 #[derive(Clone, Debug)]
 pub struct Tune {
     /// how many puffs of smoke a fire gives off (1 = as chosen)
-    pub smoke: f32,
+    pub(crate) smoke: f32,
     /// how long a puff lives, and how big it grows (multiples)
-    pub smoke_life: f32,
-    pub smoke_size: f32,
+    pub(crate) smoke_life: f32,
+    pub(crate) smoke_size: f32,
     /// how tall and wide the flames stand (multiple)
-    pub flame: f32,
+    pub(crate) flame: f32,
     /// how many embers fly (multiple)
-    pub embers: f32,
+    pub(crate) embers: f32,
     /// wind, metres a second well above the ground (less near it)
-    pub wind: f32,
+    pub(crate) wind: f32,
     /// out to this distance from the camera a fire is at full detail; beyond, fewer larger puffs
-    pub lod: f32,
+    pub(crate) lod: f32,
     /// at most this many sprites at once
-    pub max: f32,
+    pub(crate) max: f32,
     /// how strongly a fire lights its surroundings (multiple of `power`)
-    pub light: f32,
+    pub(crate) light: f32,
 }
 
 impl Default for Tune {
@@ -172,7 +172,7 @@ const GROUPS: [(u32, bool, usize); 8] = [
 ];
 
 pub struct Effects {
-    pub tune: Tune,
+    pub(crate) tune: Tune,
     parts: Vec<P>,
     burning: HashMap<u32, Burning>,
     flashes: Vec<(V3, f32, f32)>,

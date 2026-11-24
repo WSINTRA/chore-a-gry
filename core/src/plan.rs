@@ -219,12 +219,12 @@ impl Kind {
 
 #[derive(Clone, Debug)]
 pub struct Landmark {
-    pub kind: Kind,
-    pub ci: i32,
-    pub cj: i32,
+    pub(crate) kind: Kind,
+    pub(crate) ci: i32,
+    pub(crate) cj: i32,
     /// Which way its front faces, as `town::F` turns: 0 north, 1 south, 2 west, 3 east.
     pub rot: u8,
-    pub name: String,
+    pub(crate) name: String,
 }
 
 impl Landmark {
@@ -241,10 +241,10 @@ pub struct Plan {
     /// Index into `names`, or `u8::MAX` for none.
     area: Vec<u8>,
     names: Vec<String>,
-    pub landmarks: Vec<Landmark>,
+    pub(crate) landmarks: Vec<Landmark>,
     /// The landmark that builds or changes each cell (labels are not in here).
     lm_at: Vec<u16>,
-    pub streets: Vec<String>,
+    pub(crate) streets: Vec<String>,
 }
 
 fn idx(ci: i32, cj: i32) -> Option<usize> {

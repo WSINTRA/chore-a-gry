@@ -1,0 +1,633 @@
+//! The cars' figures: their surfaces (glass, doors, lamps, beams, a lower detail far off), the car
+//! built from them, who sits at the wheel of a car in traffic, and the loads packed on a deck.
+//! Moved out of `render.rs` as it was (AGILE.md 10.2).
+use super::*;
+
+/// One front door of a car: the panel with its trim, its paint and its glass, hinged at `pivot`.
+pub(super) struct DoorSurf {
+    pub(super) mesh: Mesh,
+    pub(super) paint: Option<Mesh>,
+    pub(super) glass: Option<Mesh>,
+    pub(super) pivot: V3,
+}
+
+/// The meshes of one kind of car (assets/CARS.md), shared by every car of that kind. They are in
+/// the model's frame: +x ahead, +z the driver's side.
+pub(super) struct CarSurf {
+    pub(super) tex: usize,
+    pub(super) body: Mesh,
+    pub(super) paint: Option<Mesh>,
+    pub(super) glass: Option<Mesh>,
+    /// [nearside, driver's]
+    pub(super) doors: [Option<DoorSurf>; 2],
+    /// mesh, hub, and whether it steers
+    pub(super) wheels: Vec<(Mesh, V3, bool)>,
+    /// roof-light lenses of the police kinds: the lens, the same lens lit, where it is
+    pub(super) lights: Vec<(Mesh, Mesh, V3)>,
+    /// the van's roof rack
+    pub(super) rack: Option<(Mesh, V3)>,
+    /// head and tail lamps as glowing discs, in the car's own frame
+    pub(super) lamps: Option<Mesh>,
+    /// the middle of the headlamps and of the tail lamps, in the car's own frame
+    pub(super) beams: Option<(V3, V3)>,
+    pub(super) wheel_r: f32,
+    pub(super) door_open: f32,
+    /// height of the roof, for what is carried on it
+    pub(super) roof: f32,
+    /// The whole car as three coarsened meshes (everything unpainted, the paint, the glass) with
+    /// its doors shut and wheels straight: how it is drawn from a distance, where nothing on it
+    /// moves.
+    pub(super) far: (Mesh, Option<Mesh>, Option<Mesh>),
+}
+
+pub(super) fn car_surf(kind: CarKind) -> CarSurf {
+    let i = kind as usize;
+    let models = meshgen::car_models(i);
+    let find = |name: &str| models.iter().find(|m| m.name == name);
+    let whole = |name: &str| find(name).map(|m| (m.geo.clone().build(), m.pivot));
+    // the parts that have windows, each without its glass, and the glass
+    let panes: Vec<(&str, Geo, Geo)> = models
+        .iter()
+        .filter(|m| m.name == "body" || (m.name.starts_with("door_") && !m.name.ends_with("_paint")))
+        .map(|m| {
+            let (rest, glass) = meshgen::split_glass(&m.geo, m.pivot);
+            (m.name.as_str(), rest, glass)
+        })
+        .collect();
+    let split = |name: &str| {
+        let m = find(name)?;
+        let (_, rest, glass) = panes.iter().find(|p| p.0 == name)?;
+        Some((rest.clone().build(), (!glass.is_empty()).then(|| glass.clone().build()), m.pivot))
+    };
+    let (body, glass, _) = split("body").unwrap_or_else(|| panic!("{} has no body", meshgen::MODEL_FILES[7 + i]));
+    let far = {
+        let (mut plain, mut paint, mut pane) = (Geo::default(), Geo::default(), Geo::default());
+        for m in models.iter().filter(|m| m.name != "rack" && !m.name.starts_with("light_")) {
+            let at = Matrix4::new_translation(&m.pivot);
+            if m.name.ends_with("_paint") {
+                paint.append(&m.geo, &at);
+            } else if let Some((_, rest, glass)) = panes.iter().find(|p| p.0 == m.name) {
+                plain.append(rest, &at);
+                pane.append(glass, &at);
+            } else {
+                plain.append(&m.geo, &at);
+            }
+        }
+        // coarsened: at the distance this is drawn from, 11 cm is a pixel or two, and a street
+        // of cars is a quarter of the triangles
+        let mut place = HashMap::new();
+        let (plain, paint, pane) = (meshgen::coarse(&plain, FAR_CELL, 1.0 / 24.0, &mut place), meshgen::coarse(&paint, FAR_CELL, 1.0 / 8.0, &mut place), meshgen::coarse(&pane, FAR_CELL, 1.0, &mut place));
+        (plain.build(), (!paint.is_empty()).then(|| paint.build()), (!pane.is_empty()).then(|| pane.build()))
+    };
+    let door = |name: &str| split(name).map(|(mesh, glass, pivot)| DoorSurf { mesh, paint: whole(&format!("{name}_paint")).map(|p| p.0), glass, pivot });
+    let mut wheels = vec![];
+    for (name, front) in [("wheel_fl", true), ("wheel_fr", true), ("wheel_rl", false), ("wheel_rr", false)] {
+        if let Some((m, p)) = whole(name) {
+            wheels.push((m, p, front));
+        }
+    }
+    let mut lights = vec![];
+    for m in models.iter().filter(|m| m.name.starts_with("light_")) {
+        let mut lit = m.geo.clone();
+        let uv = meshgen::pal_uv(0x2f7bff);
+        for v in &mut lit.v {
+            v.tex_coord = nalgebra::Vector2::new(uv.0, uv.1);
+        }
+        lights.push((m.geo.clone().build(), lit.build(), m.pivot));
+    }
+    let info = meshgen::car_info(i);
+    let lamps = info.filter(|n| !n.headlamps.is_empty() || !n.taillamps.is_empty()).map(|n| {
+        let mut g = Geo::default();
+        for (pts, col, face) in [(&n.headlamps, 0xfff3d0, 1.0f32), (&n.taillamps, 0xff2a1a, -1.0)] {
+            g.uv_fix = Some(meshgen::pal_uv(col));
+            for p in pts.iter() {
+                // a disc just proud of the lens, facing out along the car
+                let m = Matrix4::new_translation(&v3(p.x, p.y, p.z + face * 0.012)) * rot_x(face * PI / 2.0).to_homogeneous();
+                g.prism(&m, 0.075, 0.075, 0.012, 10, true);
+            }
+        }
+        g.build()
+    });
+    let mean = |pts: &[V3]| pts.iter().fold(V3::zeros(), |a, p| a + p) / pts.len().max(1) as f32;
+    let beams = info.filter(|n| !n.headlamps.is_empty() && !n.taillamps.is_empty()).map(|n| (mean(&n.headlamps), mean(&n.taillamps)));
+    let top = |name: &str| find(name).map(|m| m.geo.v.iter().fold(0.0f32, |a, v| a.max(v.position.y)) + m.pivot.y);
+    let roof = info.map(|n| n.height).or_else(|| top("body_paint")).unwrap_or(1.4);
+    CarSurf {
+        tex: meshgen::car_tex(i),
+        body,
+        paint: whole("body_paint").map(|p| p.0),
+        glass,
+        doors: [door("door_fl"), door("door_fr")],
+        wheels,
+        lights,
+        rack: whole("rack"),
+        lamps,
+        beams,
+        wheel_r: info.map_or(0.3, |n| n.wheel_radius),
+        door_open: info.map_or(1.08, |n| n.door_open),
+        roof,
+        far,
+    }
+}
+
+pub(super) struct CarGfx {
+    pub(super) root: H,
+    /// the model's frame under `root`: a quarter turn, and sunk on its tyres when burnt out
+    pub(super) frame: H,
+    pub(super) wheels: Vec<(H, bool)>,
+    /// [nearside, driver's], hinged at their front edges
+    pub(super) doors: [Option<H>; 2],
+    /// the lit copies of the roof-light lenses
+    pub(super) lights: Vec<H>,
+    pub(super) lamps: Option<H>,
+    pub(super) rack: Option<H>,
+    /// what a job has put on the roof
+    pub(super) load: Vec<H>,
+    /// an NPC at the wheel, drawn only when the car is near the camera
+    pub(super) driver: Option<HumanGfx>,
+    pub(super) wreck: bool,
+    /// built in full, with wheels and doors that move; a car a long way off is three meshes
+    pub(super) detail: bool,
+    pub(super) wheel_r: f32,
+    pub(super) door_open: f32,
+    pub(super) roof: f32,
+    /// what the wheels and doors were last set to, so they are only touched when they move
+    pub(super) steer: f32,
+    pub(super) posed: (f32, f32),
+    pub(super) door: [f32; 2],
+}
+
+/// NPC drivers are drawn within this distance of the camera.
+pub(super) const DRIVER_VIEW: f32 = 45.0;
+
+/// Cars are built in full (wheels that roll and steer, doors that open) within this distance of
+/// the camera, and go back to the simple form a little further out.
+pub(super) const DETAIL_VIEW: f32 = 55.0;
+
+/// Size of the cubes the far form of a car is coarsened to (`meshgen::coarse`), metres.
+pub(super) const FAR_CELL: f32 = 0.11;
+
+/// Which townsperson drives a vehicle.
+pub(super) fn driver_look(id: u32) -> u32 {
+    id.wrapping_mul(2654435761) >> 8
+}
+
+/// The surfaces of one of the Blender-built props: its parts as they stand, the `_paint` part (the
+/// wheelie bin's tub) multiplied by `color`.
+/// Where a vehicle carries a load (`Render::load_deck`), in its own frame: from `x0` (back) to
+/// `x1` along it, `half` either side of the middle, standing on `y`; lots on it are drawn at
+/// `scale`, at most `layers` high.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LoadDeck {
+    pub(super) x0: f32,
+    pub(super) x1: f32,
+    pub(super) half: f32,
+    pub(super) y: f32,
+    pub(super) scale: f32,
+    pub(super) layers: usize,
+}
+
+/// The model a lot of a job's load is drawn with.
+pub(super) fn load_model(kind: PropKind) -> PropModel {
+    match kind {
+        PropKind::Fridge => PropModel::Fridge,
+        PropKind::Cooker => PropModel::Cooker,
+        PropKind::Bale => PropModel::Bale,
+        _ => PropModel::Washer,
+    }
+}
+
+/// The box round a prop model, in its own frame.
+pub(super) fn prop_bounds(m: PropModel) -> (V3, V3) {
+    let (mut lo, mut hi) = (v3(f32::MAX, f32::MAX, f32::MAX), v3(f32::MIN, f32::MIN, f32::MIN));
+    for part in meshgen::prop_models(m) {
+        for v in &part.geo.v {
+            let p = v.position + part.pivot;
+            lo = lo.inf(&p);
+            hi = hi.sup(&p);
+        }
+    }
+    if lo.x > hi.x {
+        return (v3(-0.3, 0.0, -0.3), v3(0.3, 0.9, 0.3));
+    }
+    (lo, hi)
+}
+
+impl Render {
+    pub(super) fn build_car(&mut self, scene: &mut Scene, c: &Car, detail: bool) -> CarGfx {
+        let s = self.car_surf.entry(c.kind).or_insert_with(|| Rc::new(car_surf(c.kind))).clone();
+        let t = s.tex;
+        // a wreck is burnt black all over, with no glass or lamps left in it
+        let (plain, paint) = if c.wreck { (Mat::Burnt(t), Mat::Burnt(t)) } else { (Mat::Tex(t), Mat::Tint(t, c.color)) };
+        let root = pivot(scene);
+        let frame = pivot(scene);
+        scene.link(frame, root);
+        let quarter = rot_y(-PI / 2.0);
+        if c.wreck {
+            // down on its flat tyres, and not quite level
+            let k = (c.id % 7) as f32 / 6.0 - 0.5;
+            scene.node(frame).set_position(v3(0.0, -0.3 * s.wheel_r, 0.0)).set_rotation(quarter * rot_x(0.05 * k) * rot_z(0.025 - 0.03 * k));
+        } else {
+            scene.node(frame).set_rotation(quarter);
+        }
+        let panel = |mesh: &Mesh, paint_mesh: &Option<Mesh>, glass: &Option<Mesh>| {
+            let mut surfs = vec![(mesh.clone(), plain)];
+            if let Some(p) = paint_mesh {
+                surfs.push((p.clone(), paint));
+            }
+            if let (Some(g), false) = (glass, c.wreck) {
+                surfs.push((g.clone(), Mat::Glass(t)));
+            }
+            surfs
+        };
+        let body = mesh_node(scene, if detail { panel(&s.body, &s.paint, &s.glass) } else { panel(&s.far.0, &s.far.1, &s.far.2) }, true);
+        scene.link(body, frame);
+        let child = |scene: &mut Scene, surfs: Surfs, at: V3| {
+            let h = mesh_node(scene, surfs, false);
+            scene.node(h).set_position(at);
+            scene.link(h, frame);
+            h
+        };
+        let wheels = if detail { s.wheels.iter().map(|(m, p, front)| (child(scene, vec![(m.clone(), plain)], *p), *front)).collect() } else { vec![] };
+        let mut doors = [None, None];
+        for (k, d) in s.doors.iter().enumerate() {
+            let (Some(d), true) = (d, detail) else { continue };
+            let h = child(scene, panel(&d.mesh, &d.paint, &d.glass), d.pivot);
+            if c.wreck && (c.id + k as u32) % 3 == 0 {
+                // left hanging open
+                scene.node(h).set_rotation(rot_y(if k == 1 { 0.5 } else { -0.35 }));
+            }
+            doors[k] = Some(h);
+        }
+        let mut lights = vec![];
+        if !c.wreck {
+            for (lens, lit, at) in &s.lights {
+                child(scene, vec![(lens.clone(), plain)], *at);
+                let h = child(scene, vec![(lit.clone(), Mat::Glow)], *at);
+                scene.node(h).set_scale(v3(1.04, 1.04, 1.04)).set_visibility(false);
+                lights.push(h);
+            }
+        }
+        let rack = s.rack.as_ref().map(|(m, at)| {
+            let h = child(scene, vec![(m.clone(), plain)], *at);
+            scene.node(h).set_visibility(c.id % 3 == 0);
+            h
+        });
+        let lamps = s.lamps.as_ref().filter(|_| !c.wreck).map(|m| {
+            let h = mesh_node(scene, vec![(m.clone(), Mat::CarLamp)], false);
+            scene.node(h).set_visibility(false);
+            scene.link(h, root);
+            h
+        });
+        CarGfx { root, frame, wheels, doors, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2] }
+    }
+
+    /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
+    /// for it) or behind the seat of a trap, hay bales stacked the same way.
+    pub(super) fn sync_load(&mut self, scene: &mut Scene, c: &Car, load: &LoadView) {
+        let items: &[PropKind] = if load.car == Some(c.id) && !c.wreck { &load.load } else { &[] };
+        let trap = c.kind == CarKind::Trap;
+        let (root, have) = match (trap, self.cars.get(&c.id), self.traps.get(&c.id)) {
+            (false, Some(g), _) => (g.frame, g.load.len()),
+            (true, _, Some(g)) => (g.root, g.load.len()),
+            _ => return,
+        };
+        if have == items.len() {
+            return;
+        }
+        let mut nodes = vec![];
+        let deck = Self::load_deck(c.kind, if trap { 0.0 } else { self.cars[&c.id].roof });
+        let placed = Self::pack_load(&deck, items, c.id as usize);
+        for (kind, at) in items.iter().zip(placed) {
+            let surf = self.load_surf.entry(*kind).or_insert_with(|| model_surfs(load_model(*kind), 0)).clone();
+            let h = mesh_node(scene, surf, !trap);
+            match at {
+                Some((pos, rot)) => {
+                    scene.node(h).set_position(pos).set_rotation(rot).set_scale(v3(deck.scale, deck.scale, deck.scale));
+                }
+                // more than the deck holds, even stacked: carried, but not drawn
+                None => {
+                    scene.node(h).set_visibility(false);
+                }
+            }
+            scene.link(h, root);
+            nodes.push(h);
+        }
+        let old = if trap {
+            std::mem::replace(&mut self.traps.get_mut(&c.id).unwrap().load, nodes)
+        } else {
+            let g = self.cars.get_mut(&c.id).unwrap();
+            if let Some(r) = g.rack {
+                scene.node(r).set_visibility(c.id % 3 == 0 || !items.is_empty());
+            }
+            std::mem::replace(&mut g.load, nodes)
+        };
+        for h in old {
+            scene.remove(h);
+        }
+    }
+
+    /// Where a vehicle carries a load, in its own frame (+x ahead, +z to the right): the van's
+    /// rack, the flat of a car's roof (the vertices of the body within 10 cm of the roof
+    /// height `roof`, so that an aerial does not count), the bed behind a trap's seat.
+    pub(super) fn load_deck(kind: CarKind, roof: f32) -> LoadDeck {
+        if kind == CarKind::Trap {
+            return LoadDeck { x0: -0.78, x1: -0.08, half: 0.6, y: 0.98, scale: 0.8, layers: 3 };
+        }
+        let models = meshgen::car_models(kind as usize);
+        let bounds = |pick: &dyn Fn(&V3) -> bool, names: &[&str]| {
+            let (mut lo, mut hi) = (v3(f32::MAX, f32::MAX, f32::MAX), v3(f32::MIN, f32::MIN, f32::MIN));
+            for m in models.iter().filter(|m| names.contains(&m.name.as_str())) {
+                for v in &m.geo.v {
+                    let p = v.position + m.pivot;
+                    if pick(&p) {
+                        lo = lo.inf(&p);
+                        hi = hi.sup(&p);
+                    }
+                }
+            }
+            (lo.x < hi.x).then_some((lo, hi))
+        };
+        if let Some((lo, hi)) = bounds(&|_| true, &["rack"]) {
+            // inside the rails, on the bars
+            return LoadDeck { x0: lo.x + 0.05, x1: hi.x - 0.05, half: (-lo.z).min(hi.z) - 0.05, y: roof + 0.13, scale: 1.0, layers: 3 };
+        }
+        match bounds(&|p| p.y > roof - 0.1 && p.y < roof + 0.01, &["body", "body_paint"]) {
+            Some((lo, hi)) => LoadDeck { x0: lo.x, x1: hi.x, half: (-lo.z).min(hi.z), y: roof + 0.02, scale: 1.0, layers: 3 },
+            None => LoadDeck { x0: -0.9, x1: 0.4, half: 0.55, y: roof + 0.02, scale: 1.0, layers: 3 },
+        }
+    }
+
+    /// How a lot lies on a deck: its turn, the middle of its model's box (in the model's frame),
+    /// and the size of the box it then takes up in the vehicle's frame (x along, y up, z
+    /// across), all unscaled.
+    pub(super) fn load_pose(kind: PropKind, deck: &LoadDeck) -> (UnitQuaternion<f32>, V3, V3) {
+        let (lo, hi) = prop_bounds(load_model(kind));
+        let mid = (lo + hi) * 0.5;
+        let turn = |r: UnitQuaternion<f32>| {
+            let d = r * (hi - lo);
+            (r, mid, v3(d.x.abs(), d.y.abs(), d.z.abs()))
+        };
+        // a fridge goes on its back anywhere it fits along; on a roof everything does, which keeps
+        // the stack low (behind a trap's seat the washers and cookers stand)
+        let flat = (kind == PropKind::Fridge || deck.scale == 1.0) && (hi.y - lo.y) * deck.scale <= deck.x1 - deck.x0 + 0.1;
+        match kind {
+            // across the roof, end to end
+            PropKind::Bale => turn(rot_y(PI / 2.0)),
+            // on its back with its top ahead
+            _ if flat => turn(rot_y(-PI / 2.0) * rot_x(-PI / 2.0)),
+            // stood up, door to the side
+            _ => turn(rot_y(PI / 2.0)),
+        }
+    }
+
+    /// Lays out the lots on a deck in the order they were put on (an earlier lot never moves
+    /// for a later one, except to stay centred in its row): side by side across the deck while
+    /// they fit, row behind row while the rows fit along it, then a second layer on top of the
+    /// first, and so on up to the deck's number of layers; what is left over is not drawn.
+    /// Each lot is turned about its own middle and set down on what is under it. Returns the
+    /// position and turn of each lot's node (the scale is the deck's), `None` for one not drawn.
+    pub(super) fn pack_load(deck: &LoadDeck, items: &[PropKind], seed: usize) -> Vec<Option<(V3, UnitQuaternion<f32>)>> {
+        const GAP: f32 = 0.04;
+        let (len, wide) = (deck.x1 - deck.x0, deck.half * 2.0);
+        let s = deck.scale;
+        // first which layer and row each lot goes in
+        struct Row {
+            layer: usize,
+            along: f32,
+            across: f32,
+            lots: Vec<usize>,
+        }
+        let mut rows: Vec<Row> = vec![];
+        let mut slot: Vec<Option<usize>> = vec![None; items.len()];
+        let (mut layer, mut used) = (0usize, 0.0f32);
+        for (k, kind) in items.iter().enumerate() {
+            let (_, _, size) = Self::load_pose(*kind, deck);
+            let (al, ac) = (size.x * s + GAP, size.z * s + GAP);
+            // beside the others in a row of this layer it is no longer than
+            if let Some(r) = rows.iter().position(|r| r.layer == layer && r.across + ac <= wide + GAP && al <= r.along + 0.05) {
+                rows[r].across += ac;
+                rows[r].lots.push(k);
+                slot[k] = Some(r);
+                continue;
+            }
+            // a new row behind (a lot longer than the deck has a row of its own)
+            let room = |used: f32| used == 0.0 || used + al <= len + GAP;
+            if !room(used) {
+                layer += 1;
+                used = 0.0;
+            }
+            if layer >= deck.layers {
+                continue;
+            }
+            rows.push(Row { layer, along: al, across: ac, lots: vec![k] });
+            used += al;
+            slot[k] = Some(rows.len() - 1);
+        }
+        // then where: each layer's rows centred along the deck, each row's lots across it, each
+        // lot set down on the deck or on the highest of the lots under it
+        let mut out: Vec<Option<(V3, UnitQuaternion<f32>)>> = vec![None; items.len()];
+        let mut boxes: Vec<(V3, V3)> = vec![];
+        for l in 0..deck.layers {
+            let mine: Vec<usize> = (0..rows.len()).filter(|r| rows[*r].layer == l).collect();
+            let total: f32 = mine.iter().map(|r| rows[*r].along).sum();
+            let mut x = (deck.x0 + deck.x1) * 0.5 + total * 0.5;
+            let mut placed = vec![];
+            for r in mine {
+                let row = &rows[r];
+                let cx = x - row.along * 0.5;
+                x -= row.along;
+                let mut z = -row.across * 0.5;
+                for &k in &row.lots {
+                    let (turn, mid, size) = Self::load_pose(items[k], deck);
+                    let half = size * s * 0.5;
+                    let cz = z + half.z + GAP * 0.5;
+                    z += size.z * s + GAP;
+                    let lo = v3(cx - half.x, 0.0, cz - half.z);
+                    let hi = v3(cx + half.x, 0.0, cz + half.z);
+                    // what it rests on
+                    let base = boxes.iter().filter(|b| b.0.x < hi.x - 0.02 && b.1.x > lo.x + 0.02 && b.0.z < hi.z - 0.02 && b.1.z > lo.z + 0.02).fold(deck.y, |a, b| a.max(b.1.y));
+                    // a slight twist, the same each time for this lot on this vehicle
+                    let jig = ((seed + k * 7) % 5) as f32 * 0.02 - 0.04;
+                    let rot = rot_y(jig) * turn;
+                    let centre = v3(cx, base + half.y, cz);
+                    out[k] = Some((centre - rot * (mid * s), rot));
+                    placed.push((v3(lo.x, base, lo.z), v3(hi.x, base + size.y * s, hi.z)));
+                }
+            }
+            boxes.extend(placed);
+        }
+        out
+    }
+}
+
+/// Where the player sits, as the cars step of `Render::sync` found him: on a trap's box (the hip,
+/// the heading, the trap), beside a driver, or at the wheel (the car's frame, kind and steering).
+pub(super) struct Seats {
+    pub(super) seat: Option<(V3, f32, u32)>,
+    pub(super) in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)>,
+    pub(super) passenger: Option<((V3, UnitQuaternion<f32>), CarKind)>,
+}
+
+impl Render {
+    /// The cars and the traps: built, rebuilt or dropped, placed, their wheels, doors and lights, and
+    /// the drivers in traffic. Says where the player sits, if he is in one.
+    pub(super) fn sync_cars(&mut self, scene: &mut Scene, sim: &Sim, lamps_on: bool, board: Option<BoardView>, rider: &Option<crate::jobs::RiderView>, load: &LoadView, dt: f32) -> Seats {
+        // cars
+        let mut seen: HashSet<u32> = HashSet::with_capacity(sim.cars.len());
+        let flash = (self.time * 6.0) as i32 % 2 == 0;
+        let mut seat: Option<(V3, f32, u32)> = None;
+        // the car the player is sat in: its place, attitude, kind and steering
+        let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
+        let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
+        // doors that somebody is using: the player's, and a passenger's
+        let mut open: Vec<(u32, usize, f32)> = vec![];
+        if let Some(b) = board.as_ref().filter(|b| !b.trap) {
+            open.push((b.car, if b.side > 0.0 { 1 } else { 0 }, sim.door_open(b.car)));
+        }
+        if let Some((car, r)) = rider.as_ref().and_then(|r| r.car.map(|c| (c, r))) {
+            let k = match r.state {
+                RiderState::Reach => smooth(r.k, 0.0, 1.0),
+                RiderState::In => 1.0 - smooth(r.k, 0.75, 1.0),
+                _ => 0.0,
+            };
+            open.push((car, 0, k));
+        }
+        let cam = sim.cam.pos;
+        for c in &sim.cars {
+            seen.insert(c.id);
+            if c.kind == CarKind::Trap {
+                let (hip, h) = self.sync_trap(scene, c, self.time, dt);
+                if c.driver == Driver::Player {
+                    seat = Some((hip, h, c.id));
+                }
+                self.sync_load(scene, c, &load);
+                continue;
+            }
+            let near = (c.x - cam.x).hypot(c.z - cam.z);
+            let was = self.cars.get(&c.id).map(|g| g.detail);
+            let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
+            let rebuild = match self.cars.get(&c.id) {
+                Some(g) => g.wreck != c.wreck || g.detail != detail,
+                None => true,
+            };
+            if rebuild {
+                if let Some(old) = self.cars.remove(&c.id) {
+                    scene.remove(old.root);
+                    if let Some(d) = old.driver {
+                        scene.remove(d.root);
+                    }
+                }
+                let g = self.build_car(scene, c, detail);
+                self.cars.insert(c.id, g);
+            }
+            // sit the car on the slope
+            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+            let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+            // somebody at the wheel of a car in traffic, when it is close enough to see them
+            let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
+            if want_driver != self.cars[&c.id].driver.is_some() {
+                let d = if want_driver {
+                    // (DRIVEN HOOK: the story's driver when somebody is taking the player somewhere)
+                    let look = sim.driven_car().filter(|d| d.0 == c.id).map_or(driver_look(c.id), |d| d.1);
+                    let (hs, size) = if c.kind.is_cop() { self.human_surf(if c.kind == CarKind::Swat { HKind::Swat } else { HKind::Cop }, c.id) } else { self.ped_surf(look) };
+                    Some(build_human(scene, &hs, size).with_hunch(look_hunch(look)))
+                } else {
+                    None
+                };
+                if let Some(old) = std::mem::replace(&mut self.cars.get_mut(&c.id).unwrap().driver, d) {
+                    scene.remove(old.root);
+                }
+            }
+            let show = self.show.filter(|_| c.driver == Driver::None);
+            let time = self.time;
+            let g = self.cars.get_mut(&c.id).unwrap();
+            set(scene, g.root, frame.0, frame.1);
+            if c.driver == Driver::Player {
+                in_car = Some((frame, c.kind, g.steer));
+            } else if sim.player.car == Some(c.id) {
+                // DRIVEN HOOK: sat beside whoever is driving
+                passenger = Some((frame, c.kind));
+            }
+            if !g.wreck {
+                // wheels roll with the ground covered; the front pair steer
+                let lock = show.map_or(c.steer, |s| s.1).clamp(-1.0, 1.0) * 0.52;
+                g.steer += (lock - g.steer) * (dt * 9.0).min(1.0);
+                if (g.steer - g.posed.1).abs() > 2e-3 || (c.odo - g.posed.0).abs() > 1e-4 {
+                    g.posed = (c.odo, g.steer);
+                    // (the model's wheels turn forward with a negative angle about their axle)
+                    let roll = rot_z(-(c.odo / g.wheel_r).rem_euclid(2.0 * PI));
+                    for (h, front) in &g.wheels {
+                        scene.node(*h).set_rotation(if *front { rot_y(g.steer) * roll } else { roll });
+                    }
+                }
+                for k in 0..2 {
+                    let Some(h) = g.doors[k] else { continue };
+                    let want = open.iter().find(|o| o.0 == c.id && o.1 == k).map(|o| o.2).or(show.map(|s| if k == 1 { s.0 } else { s.0 * 0.55 })).unwrap_or(0.0);
+                    if (want - g.door[k]).abs() > 1e-3 {
+                        g.door[k] = want;
+                        // the driver's door opens with a positive turn about the hinge, the nearside one negative
+                        scene.node(h).set_rotation(rot_y(if k == 1 { g.door_open } else { -g.door_open } * want));
+                    }
+                }
+                if !g.lights.is_empty() {
+                    let on = c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0);
+                    for (k, h) in g.lights.iter().enumerate() {
+                        let lit = on && (flash == (k % 2 == 0));
+                        if scene.get(*h).is_some_and(|n| n.visible != lit) {
+                            scene.node(*h).set_visibility(lit);
+                        }
+                    }
+                }
+                if !g.lights.is_empty() && self.caps.lights && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
+                    roof_light(scene, frame, g.roof, flash);
+                }
+                if let Some(h) = g.lamps {
+                    let lit = lamps_on && c.driver != Driver::None;
+                    if scene.get(h).is_some_and(|n| n.visible != lit) {
+                        scene.node(h).set_visibility(lit);
+                    }
+                    if let (true, Some((head, tail))) = (lit && near < LIGHT_VIEW, self.car_surf.get(&c.kind).and_then(|s| s.beams)) {
+                        beam_lights(scene, frame, head, tail, c.driver == Driver::Player);
+                    }
+                }
+                if let Some(d) = g.driver.as_mut() {
+                    let mut gait = seated_gait(c.kind, seat_local(c.kind).0, Some(g.steer), frame, time + c.id as f32);
+                    gait.look = (g.steer * 0.5, 0.0);
+                    gait.grip = [crate::gesture::H_REINS; 2];
+                    gait.near = near < crate::face::NEAR;
+                    pose_human(scene, d, &gait, dt);
+                }
+            }
+            self.sync_load(scene, c, &load);
+        }
+        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.cars.remove(&k) {
+                scene.remove(g.root);
+                if let Some(d) = g.driver {
+                    scene.remove(d.root);
+                }
+            }
+        }        let gone: Vec<u32> = self.cars.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.cars.remove(&k) {
+                scene.remove(g.root);
+            }
+        }
+        let gone: Vec<u32> = self.traps.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.traps.remove(&k) {
+                scene.remove(g.root);
+                scene.remove(g.horse.rig.root);
+                for r in g.reins {
+                    scene.remove(r);
+                }
+                if let Some(d) = g.driver {
+                    scene.remove(d.root);
+                }
+            }
+        }
+        Seats { seat, in_car, passenger }
+    }
+}

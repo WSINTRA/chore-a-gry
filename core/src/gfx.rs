@@ -71,11 +71,11 @@ impl WaterKind {
 
 /// The material ids, under the names the renderer has always used for them.
 pub struct Mats {
-    pub solid: Mat,
-    pub glow: Mat,
-    pub gloss: Mat,
-    pub lamp: Mat,
-    pub tex: Vec<Mat>,
+    pub(crate) solid: Mat,
+    pub(crate) glow: Mat,
+    pub(crate) gloss: Mat,
+    pub(crate) lamp: Mat,
+    pub(crate) tex: Vec<Mat>,
 }
 
 impl Mats {

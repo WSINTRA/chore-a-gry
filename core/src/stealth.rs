@@ -89,16 +89,16 @@ impl Aware {
 /// What a guard has of the man he might be looking at.
 #[derive(Clone, Copy, Debug)]
 pub struct Seen {
-    pub dist: f32,
+    pub(crate) dist: f32,
     /// Angle between where the guard faces and the man, radians.
-    pub off: f32,
+    pub(crate) off: f32,
     /// Light on the man, 0..1 (`docks::light_at`).
-    pub light: f32,
-    pub crouch: bool,
+    pub(crate) light: f32,
+    pub(crate) crouch: bool,
     /// Running (faster than a walk).
-    pub fast: bool,
+    pub(crate) fast: bool,
     /// Nothing solid between the guard's eyes and some part of him.
-    pub clear: bool,
+    pub(crate) clear: bool,
 }
 
 /// How far a guard can make a man out in this light, crouched or not, running or not.
@@ -239,93 +239,95 @@ pub(crate) fn item_spec(name: &str) -> (f32, f32, &'static str) {
 #[derive(Clone, Debug)]
 pub(crate) struct Guard {
     /// `Human::id` of the man.
-    pub id: u32,
+    pub(crate) id: u32,
     /// Which of `docks::ROUNDS` he walks (`usize::MAX`: he stands at `post`), where he is in it,
     /// and how long he stops there.
-    pub round: usize,
-    pub leg: usize,
-    pub wait: f32,
-    pub post: (f32, f32, f32),
-    pub state: Aware,
-    pub sus: f32,
+    pub(crate) round: usize,
+    pub(crate) leg: usize,
+    pub(crate) wait: f32,
+    pub(crate) post: (f32, f32, f32),
+    pub(crate) state: Aware,
+    pub(crate) sus: f32,
     /// Where he last saw or heard something, and what.
-    pub last: (f32, f32),
-    pub cause: &'static str,
+    pub(crate) last: (f32, f32),
+    pub(crate) cause: &'static str,
     /// The way he is walking (points of the map), and when it was last worked out.
-    pub path: Vec<(f32, f32)>,
-    pub path_t: f32,
+    pub(crate) path: Vec<(f32, f32)>,
+    pub(crate) path_t: f32,
     /// Seconds since he last saw him; time spent looking round where he got to.
-    pub unseen: f32,
-    pub look: f32,
+    pub(crate) unseen: f32,
+    pub(crate) look: f32,
     /// What his eyes did this step: the rate (0 = nothing) and whether he sees him now.
-    pub rate: f32,
-    pub sees: bool,
+    pub(crate) rate: f32,
+    pub(crate) sees: bool,
     /// Seconds he has had him in sight while alert, all told.
-    pub seen_alert: f32,
-    pub style: crate::boxing::Style,
+    pub(crate) seen_alert: f32,
+    pub(crate) style: crate::boxing::Style,
 }
 
 /// A guard dog: penned in the kennel until it is let out, then loose in the yard.
 #[derive(Clone, Debug)]
 pub(crate) struct Dog {
-    pub x: f32,
-    pub z: f32,
-    pub h: f32,
-    pub speed: f32,
-    pub stride: f32,
-    pub free: bool,
-    pub to: (f32, f32),
-    pub t: f32,
-    pub bark: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) h: f32,
+    pub(crate) speed: f32,
+    pub(crate) stride: f32,
+    pub(crate) free: bool,
+    pub(crate) to: (f32, f32),
+    pub(crate) t: f32,
+    pub(crate) bark: f32,
     /// On to the player (smelt him).
-    pub on: bool,
+    pub(crate) on: bool,
 }
 
 /// A fire he has started: where, and seconds left.
 #[derive(Clone, Copy, Debug)]
 pub struct Fire {
-    pub x: f32,
-    pub z: f32,
-    pub left: f32,
-    pub puff: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) left: f32,
+    pub(crate) puff: f32,
 }
 
 #[derive(Default)]
 pub struct Stealth {
     pub(crate) guards: Vec<Guard>,
+    /// Who is one of the warehouse's guards (and so moved here), by human id (`is_guard`).
+    guard_ids: std::collections::BTreeSet<u32>,
     pub(crate) dogs: Vec<Dog>,
     /// Noises this step (cleared once the guards have heard them).
-    pub noises: Vec<(NoiseKind, f32, f32)>,
+    pub(crate) noises: Vec<(NoiseKind, f32, f32)>,
     /// The last noise: what, and how many guards heard it.
-    pub last_noise: &'static str,
-    pub heard_by: u32,
+    pub(crate) last_noise: &'static str,
+    pub(crate) heard_by: u32,
     /// Held in the store room (the captivity start).
-    pub captive: bool,
+    pub(crate) captive: bool,
     /// The store room's door: locked, and how far open (0..1: the client swings it).
-    pub locked: bool,
-    pub door: f32,
+    pub(crate) locked: bool,
+    pub(crate) door: f32,
     /// What he has been given to get out with, and when it comes (game seconds).
-    pub item: Option<String>,
-    pub item_at: f32,
-    pub given: Option<String>,
+    pub(crate) item: Option<String>,
+    pub(crate) item_at: f32,
+    pub(crate) given: Option<String>,
     /// At the door with it: seconds of work done.
-    pub opening: f32,
-    pub lighter: bool,
-    pub lights_off: bool,
-    pub fires: Vec<Fire>,
-    pub dropped: bool,
-    pub alarm: bool,
-    pub chased: bool,
-    pub caught: u32,
-    pub recaught: u32,
-    pub swum: bool,
-    pub escape: &'static str,
+    pub(crate) opening: f32,
+    pub(crate) lighter: bool,
+    pub(crate) lights_off: bool,
+    pub(crate) fires: Vec<Fire>,
+    pub(crate) dropped: bool,
+    pub(crate) alarm: bool,
+    pub(crate) chased: bool,
+    pub(crate) caught: u32,
+    pub(crate) recaught: u32,
+    pub(crate) swum: bool,
+    pub(crate) escape: &'static str,
     /// The van at the bays (`Car::id`).
-    pub van: Option<u32>,
+    pub(crate) van: Option<u32>,
     /// The light on him, the most any guard has on him, how many see him now.
-    pub light: f32,
-    pub detect: f32,
-    pub seen_by: u32,
+    pub(crate) light: f32,
+    pub(crate) detect: f32,
+    pub(crate) seen_by: u32,
     step_t: f32,
     throw_cd: f32,
     was_air: bool,
@@ -334,6 +336,138 @@ pub struct Stealth {
 }
 
 impl Stealth {
+    /// Person `id` is one of the warehouse's guards (`stealth.rs` moves them).
+    pub(crate) fn is_guard(&self, id: u32) -> bool {
+        self.guard_ids.contains(&id)
+    }
+
+    pub(crate) fn set_guard(&mut self, id: u32, on: bool) {
+        if on {
+            self.guard_ids.insert(id);
+        } else {
+            self.guard_ids.remove(&id);
+        }
+    }
+
+    /// Shut in the store room for the start of the captivity.
+    fn lock_in(&mut self) {
+        self.captive = true;
+        self.locked = true;
+        self.door = 0.0;
+    }
+
+    /// Back in the store room: the door shut and locked, the alarm and the chase over, and every
+    /// guard still on his feet back on his rounds knowing nothing.
+    fn put_back(&mut self) {
+        self.locked = true;
+        self.door = 0.0;
+        self.opening = 0.0;
+        self.alarm = false;
+        self.chased = false;
+        for g in self.guards.iter_mut() {
+            if g.state != Aware::Down {
+                g.state = Aware::Unaware;
+                g.sus = 0.0;
+                g.path.clear();
+            }
+        }
+    }
+
+    /// What he was given comes, once its time (`item_at`) is here at `time`: it is his now.
+    fn item_arrives(&mut self, time: f32) -> Option<String> {
+        if let (Some(g), true) = (self.given.clone(), time >= self.item_at) {
+            self.item = Some(g.clone());
+            self.given = None;
+            return Some(g);
+        }
+        None
+    }
+
+    /// Working at the door (`at_door`: there and still) with something that takes `secs`. Says
+    /// whether it has just come open.
+    fn work_door(&mut self, at_door: bool, secs: f32, dt: f32) -> bool {
+        if !at_door {
+            self.opening = 0.0;
+            return false;
+        }
+        self.opening += dt;
+        if self.opening >= secs {
+            self.locked = false;
+            self.opening = 0.0;
+            return true;
+        }
+        false
+    }
+
+    /// The door swings towards shut or open.
+    fn swing_door(&mut self, dt: f32) {
+        let want = if self.locked { 0.0 } else { 1.0 };
+        self.door += (want - self.door).clamp(-dt * 1.5, dt * 0.8);
+    }
+
+    /// Beaten by the guards (`beaten`): after a while on the floor he is dragged back. Says
+    /// whether that is now.
+    fn dragged_back(&mut self, beaten: bool, dt: f32) -> bool {
+        if !beaten {
+            self.down_t = 0.0;
+            return false;
+        }
+        self.down_t += dt;
+        if self.down_t > 2.5 {
+            self.down_t = 0.0;
+            self.recaught += 1;
+            return true;
+        }
+        false
+    }
+
+    /// An engine's noise every half second while it runs.
+    fn engine(&mut self, x: f32, z: f32, dt: f32) {
+        self.step_t -= dt;
+        if self.step_t <= 0.0 {
+            self.step_t = 0.5;
+            self.noise(NoiseKind::Engine, x, z);
+        }
+    }
+
+    /// His feet: a landing after being in the air (`air` now, landing as hard as `impact`), and
+    /// steps of `kind` every 0.35 s.
+    fn feet(&mut self, air: bool, impact: f32, kind: Option<NoiseKind>, x: f32, z: f32, dt: f32) {
+        if self.was_air && !air && impact > 0.3 {
+            self.noise(NoiseKind::Land, x, z);
+        }
+        self.was_air = air;
+        self.step_t -= dt;
+        if let Some(k) = kind {
+            if self.step_t <= 0.0 {
+                self.step_t = 0.35;
+                self.noise(k, x, z);
+            }
+        }
+    }
+
+    /// A punch landing or taken in a fight (`blows`, the count of both so far) is heard.
+    fn blows(&mut self, blows: u32, x: f32, z: f32) {
+        if blows != self.landed {
+            self.landed = blows;
+            self.noise(NoiseKind::Fight, x, z);
+        }
+    }
+
+    /// What the guards made of this step: the noise heard (and by how many), how near he is
+    /// to being seen, and by how many.
+    fn heard(&mut self, heard_any: Option<(&'static str, u32)>, last: Option<NoiseKind>, detect: f32, seen_by: u32) {
+        if let Some((what, n)) = heard_any {
+            self.last_noise = what;
+            self.heard_by = n;
+        } else if let Some(k) = last {
+            self.last_noise = k.name();
+            self.heard_by = 0;
+        }
+        self.detect = detect;
+        self.seen_by = seen_by;
+    }
+
     pub fn noise(&mut self, kind: NoiseKind, x: f32, z: f32) {
         self.noises.push((kind, x, z));
     }
@@ -383,7 +517,7 @@ impl Sim {
     /// fight's slip, not a crouch.
     pub(crate) fn hands_up(&self) -> bool {
         let (px, pz) = (self.player.x, self.player.z);
-        self.boxing.lock || self.boxing.me.up || self.humans.iter().any(|h| h.rag.is_none() && h.fight.as_ref().is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
+        self.boxing.lock || self.boxing.me.up || self.humans.iter().any(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 9.0)
     }
 
     /// Puts one guard on the floor at a point of the warehouse's frame, walking a round or
@@ -398,7 +532,7 @@ impl Sim {
         h.y = ground_y(x, z);
         h.node = None;
         h.heading = heading;
-        h.guard = true;
+        self.stealth.set_guard(h.id, true);
         let id = h.id;
         self.stealth.guards.push(Guard { id, round, leg: 0, wait: 1.0, post: (x, z, heading), state: Aware::Unaware, sus: 0.0, last: (x, z), cause: "", path: vec![], path_t: 0.0, unseen: 99.0, look: 0.0, rate: 0.0, sees: false, seen_alert: 0.0, style });
         self.stealth.guards.len() - 1
@@ -423,9 +557,9 @@ impl Sim {
     pub(crate) fn stealth_clear(&mut self) {
         let ids: Vec<u32> = self.stealth.guards.iter().map(|g| g.id).collect();
         for h in self.humans.iter_mut() {
-            if ids.contains(&h.id) || h.guard {
+            if ids.contains(&h.id) || self.stealth.is_guard(h.id) {
                 h.remove = true;
-                h.guard = false;
+                self.stealth.set_guard(h.id, false);
             }
         }
         self.humans.retain(|h| !h.remove);
@@ -438,9 +572,7 @@ impl Sim {
     /// on their rounds, the dogs penned, the van at the bays.
     pub(crate) fn stealth_captive(&mut self) {
         self.stealth_patrols();
-        self.stealth.captive = true;
-        self.stealth.locked = true;
-        self.stealth.door = 0.0;
+        self.stealth.lock_in();
         self.gang_call_off();
         self.stealth_put_back();
         // the van at the bays, keys in it
@@ -478,18 +610,7 @@ impl Sim {
         self.cam.yaw = h;
         self.player.moves.crouch = false;
         self.boxing.lock = false;
-        self.stealth.locked = true;
-        self.stealth.door = 0.0;
-        self.stealth.opening = 0.0;
-        self.stealth.alarm = false;
-        self.stealth.chased = false;
-        for g in self.stealth.guards.iter_mut() {
-            if g.state != Aware::Down {
-                g.state = Aware::Unaware;
-                g.sus = 0.0;
-                g.path.clear();
-            }
-        }
+        self.stealth.put_back();
         self.world.ensure(x, z, 10_000);
         self.absorb_fresh_cells();
     }
@@ -635,32 +756,23 @@ impl Sim {
         }
         let (px, pz) = (self.player.x, self.player.z);
         // the thing to get out with arrives
-        if let (Some(g), true) = (self.stealth.given.clone(), self.time >= self.stealth.item_at) {
-            self.stealth.item = Some(g.clone());
-            self.stealth.given = None;
+        if let Some(g) = self.stealth.item_arrives(self.time) {
             self.fx.push(Fx::Sound { name: "pickup", vol: 0.8 });
             self.fx.push(Fx::Toast(format!("SHE LEFT YOU SOMETHING: {}", g.to_uppercase())));
         }
         // working at the door
         if self.stealth.opening > 0.0 && self.stealth.locked {
             let (secs, noise, _) = item_spec(self.stealth.item.as_deref().unwrap_or("key"));
-            if !self.near_store_door(px, pz) || self.player.speed > 0.6 {
-                self.stealth.opening = 0.0;
-            } else {
-                self.stealth.opening += dt;
-                if self.stealth.opening >= secs {
-                    self.stealth.locked = false;
-                    self.stealth.opening = 0.0;
-                    self.fx.push(Fx::Sound { name: "latch", vol: 1.0 });
-                    if noise > 0.0 {
-                        let r = docks::store_door();
-                        self.stealth.noise(NoiseKind::Door, (r.0 + r.2) * 0.5, (r.1 + r.3) * 0.5);
-                    }
+            let at_door = self.near_store_door(px, pz) && !(self.player.speed > 0.6);
+            if self.stealth.work_door(at_door, secs, dt) {
+                self.fx.push(Fx::Sound { name: "latch", vol: 1.0 });
+                if noise > 0.0 {
+                    let r = docks::store_door();
+                    self.stealth.noise(NoiseKind::Door, (r.0 + r.2) * 0.5, (r.1 + r.3) * 0.5);
                 }
             }
         }
-        let want = if self.stealth.locked { 0.0 } else { 1.0 };
-        self.stealth.door += (want - self.stealth.door).clamp(-dt * 1.5, dt * 0.8);
+        self.stealth.swing_door(dt);
         // the noises he makes
         self.player_noise(dt);
         // fires: flames and smoke (`fx.rs`), a crackle the guards hear
@@ -718,22 +830,15 @@ impl Sim {
         // beaten by them: dragged back to the store room
         if self.stealth.captive {
             let beaten = self.player.rag.is_some() && self.stealth.guards.iter().any(|g| g.state == Aware::Fighting);
-            if beaten {
-                self.stealth.down_t += dt;
-                if self.stealth.down_t > 2.5 {
-                    self.stealth.down_t = 0.0;
-                    self.stealth.recaught += 1;
-                    for g in self.stealth.guards.clone() {
-                        if let Some(i) = self.guard_index(g.id) {
-                            self.humans[i].fight = None;
-                        }
+            if self.stealth.dragged_back(beaten, dt) {
+                for g in self.stealth.guards.clone() {
+                    if let Some(i) = self.guard_index(g.id) {
+                        self.boxing.set_fighter(self.humans[i].id, None);
                     }
-                    self.boxing.lock = false;
-                    self.stealth_put_back();
-                    self.fx.push(Fx::Toast("THEY PUT YOU BACK IN THE STORE ROOM".into()));
                 }
-            } else {
-                self.stealth.down_t = 0.0;
+                self.boxing.lock = false;
+                self.stealth_put_back();
+                self.fx.push(Fx::Toast("THEY PUT YOU BACK IN THE STORE ROOM".into()));
             }
         }
     }
@@ -744,20 +849,13 @@ impl Sim {
         if let Some(i) = self.player_car() {
             let c = &self.cars[i];
             if c.throttle.abs() > 0.1 || c.speed() > 2.0 {
-                self.stealth.step_t -= dt;
-                if self.stealth.step_t <= 0.0 {
-                    self.stealth.step_t = 0.5;
-                    self.stealth.noise(NoiseKind::Engine, px, pz);
-                }
+                self.stealth.engine(px, pz, dt);
             }
             return;
         }
         let m = &p.moves;
         let air = m.state == crate::sim::moves::Move::Air;
-        if self.stealth.was_air && !air && m.impact > 0.3 {
-            self.stealth.noise(NoiseKind::Land, px, pz);
-        }
-        self.stealth.was_air = air;
+        let impact = m.impact;
         let kind = if m.crouch || m.swim || p.speed < 0.5 {
             None
         } else if p.speed > crate::sim::moves::WALK + 0.8 {
@@ -765,19 +863,10 @@ impl Sim {
         } else {
             Some(NoiseKind::Step)
         };
-        self.stealth.step_t -= dt;
-        if let Some(k) = kind {
-            if self.stealth.step_t <= 0.0 {
-                self.stealth.step_t = 0.35;
-                self.stealth.noise(k, px, pz);
-            }
-        }
+        self.stealth.feet(air, impact, kind, px, pz, dt);
         // a punch landing or taken in a fight
         let blows = self.boxing.landed + self.boxing.taken;
-        if blows != self.stealth.landed {
-            self.stealth.landed = blows;
-            self.stealth.noise(NoiseKind::Fight, px, pz);
-        }
+        self.stealth.blows(blows, px, pz);
     }
 
     fn update_dogs(&mut self, dt: f32) {
@@ -884,9 +973,9 @@ impl Sim {
             // in a fight, or on the floor
             {
                 let h = &self.humans[hi];
-                if h.dead || h.fight.as_ref().is_some_and(|f| f.out) {
+                if h.dead || self.boxing.fighter(h.id).is_some_and(|f| f.out) {
                     g.state = Aware::Down;
-                } else if h.fight.as_ref().is_some_and(|f| f.hostile && !f.leave) {
+                } else if self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.leave) {
                     g.state = Aware::Fighting;
                 } else if g.state == Aware::Fighting {
                     // the fight is over and he is still up: back to looking for him
@@ -1090,15 +1179,7 @@ impl Sim {
         for gi in gone.into_iter().rev() {
             self.stealth.guards.remove(gi);
         }
-        if let Some((what, n)) = heard_any {
-            self.stealth.last_noise = what;
-            self.stealth.heard_by = n;
-        } else if let Some((k, _, _)) = noises.last() {
-            self.stealth.last_noise = k.name();
-            self.stealth.heard_by = 0;
-        }
-        self.stealth.detect = detect;
-        self.stealth.seen_by = seen_by;
+        self.stealth.heard(heard_any, noises.last().map(|n| n.0), detect, seen_by);
         // the alarm: two of them on to him at once, or one who has had him in sight a good while
         if !self.stealth.alarm && (alerted_seeing >= 2 || self.stealth.guards.iter().any(|g| g.seen_alert > 7.0)) {
             self.stealth.alarm = true;
@@ -1121,7 +1202,7 @@ impl Sim {
                     let style = g.style;
                     self.make_hostile(id, style, "Mallone's lad");
                     if let Some(h) = self.humans.iter_mut().find(|h| h.id == id) {
-                        if let Some(f) = h.fight.as_mut() {
+                        if let Some(f) = self.boxing.fighter_mut(h.id) {
                             crate::gang::mark_gang(f);
                         }
                     }

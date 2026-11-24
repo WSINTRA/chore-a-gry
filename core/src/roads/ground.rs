@@ -26,15 +26,15 @@ pub(crate) const BASIN_Y: f32 = -2.4;
 
 pub struct Ground {
     /// Height of each edge's centre line at each of its points.
-    pub ys: Vec<Vec<f32>>,
+    pub(crate) ys: Vec<Vec<f32>>,
     /// Height of each junction.
-    pub node_y: Vec<f32>,
+    pub(crate) node_y: Vec<f32>,
     /// Where a road is carried over another road or the railway.
-    pub decks: Vec<Deck>,
+    pub(crate) decks: Vec<Deck>,
     wgrid: HashMap<(i32, i32), Vec<(u16, u32)>>,
     /// Each beck's water level at each point of its line (`None` up at its head, before it has
     /// begun to fall), and how deep its channel is cut there under the land on its centre line.
-    pub wlevel: Vec<Vec<Option<f32>>>,
+    pub(crate) wlevel: Vec<Vec<Option<f32>>>,
     wcut: Vec<Vec<f32>>,
     /// how fast each beck runs at each point, how broken it is there (below a pier or a road
     /// it passes under), and metres from its head (`flow`)
@@ -52,21 +52,21 @@ pub struct Ground {
 /// embankment, which the ground follows. The ground under the deck is graded to the road below
 /// as if the bridge were not there.
 pub struct Deck {
-    pub e: u32,
+    pub(crate) e: u32,
     /// Metres along the edge from `a` to where the two cross.
-    pub s: f32,
+    pub(crate) s: f32,
     /// Half the span along the edge: the abutments stand at `s - half` and `s + half`.
-    pub half: f32,
+    pub(crate) half: f32,
     /// Where the two cross, and the way the road underneath runs there.
-    pub at: P,
+    pub(crate) at: P,
     pub under_dir: P,
     /// Height of the road or rails underneath, at the crossing (for a viaduct, the lowest
     /// ground under it).
-    pub under_y: f32,
+    pub(crate) under_y: f32,
     /// A viaduct (`viaduct` in `network.txt`): the road runs level from one end of the span to
     /// the other over whatever is below, the deck is ground to everyone on it (`viaduct_y`) and
     /// `town::graph::viaducts` builds it on arches.
-    pub viaduct: bool,
+    pub(crate) viaduct: bool,
 }
 
 /// Headroom from the road (or rails) underneath to the deck's surface.
@@ -180,11 +180,11 @@ fn beck_levels(w: &layout::Water, cap: &[f32], mouth: Option<f32>) -> (Vec<Optio
 /// How a beck runs (`Ground::flow`).
 #[derive(Clone, Copy, Debug)]
 pub struct Flow {
-    pub dir: P,
-    pub speed: f32,
-    pub turb: f32,
-    pub along: f32,
-    pub off: f32,
+    pub(crate) dir: P,
+    pub(crate) speed: f32,
+    pub(crate) turb: f32,
+    pub(crate) along: f32,
+    pub(crate) off: f32,
 }
 
 /// Each beck's speed, broken water and distance along, point by point. It runs faster where it

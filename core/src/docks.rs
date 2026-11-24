@@ -297,9 +297,9 @@ fn seg_dist(px: f32, pz: f32, ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
 /// lights are on, and fires burning (map x, z).
 #[derive(Clone, Copy, Default)]
 pub struct Lighting<'a> {
-    pub hour: f32,
-    pub lights_off: bool,
-    pub fires: &'a [(f32, f32)],
+    pub(crate) hour: f32,
+    pub(crate) lights_off: bool,
+    pub(crate) fires: &'a [(f32, f32)],
 }
 
 /// How much light falls on a man stood at a point of the map, 0 (black) .. 1 (broad day or

@@ -9,9 +9,9 @@ use super::*;
 /// of travel from `a` to `b`, -1 the right).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
-    pub e: u32,
-    pub s: f32,
-    pub side: f32,
+    pub(crate) e: u32,
+    pub(crate) s: f32,
+    pub(crate) side: f32,
 }
 
 impl Net {

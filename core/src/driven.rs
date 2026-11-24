@@ -7,14 +7,14 @@ use crate::roads;
 use crate::sim::{Ai, Driver, Sim};
 
 pub struct Driven {
-    pub car: u32,
-    pub to: (f32, f32),
+    pub(crate) car: u32,
+    pub(crate) to: (f32, f32),
     /// Who is at the wheel (a townsperson look, `render::ped_model`).
-    pub look: u32,
+    pub(crate) look: u32,
     /// The junctions to pass, in order.
     path: Vec<u32>,
-    pub arrived: bool,
-    pub t: f32,
+    pub(crate) arrived: bool,
+    pub(crate) t: f32,
 }
 
 /// The quickest way along roads that carry traffic from junction `a` to junction `b`.

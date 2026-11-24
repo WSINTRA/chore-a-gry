@@ -288,9 +288,19 @@ on frame rate.
   Office's reaches Dorman Street and The Miners Arms stands across School Lane; and in the
   small town, adding a park and a pub made the authored roads and the district's streets drop
   out of the network altogether. Worth a look by whoever next works on the layout.)
-- [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
-  another branch; these tests would pin the old one. Do after that branch is merged.
-  - Done when the share of untested code is under 20%. (19% after 8.4a, without 8.4b.)
+- [x] **8.4b** `ragdoll` settling tests, against skeleton v2 (the back in four pieces,
+  collarbones, feet). (`ragdoll/tests.rs`, on the eight-point body: made standing as the figure
+  stood and facing its way; knocked over at a walk, a run and a car's speed it lies still for the
+  2.5 s after which the sim freezes a dead body, well inside the 9 s cap, lying down, near where
+  it fell, its links whole and its limbs not folded through it; the same knock falls the same to
+  the last bit; a blow wakes a settled body and it settles again; a parked car holds it off and
+  one driving into it shoves it along; thrown at a wall it lies at the wall's foot, not through
+  it. In `render`'s tests, `skeleton_v2_lies_in_one_piece_on_a_settled_ragdoll`: the shipped
+  player, bent and rolled by a run, is posed from the falling body every step: the back pieces,
+  collarbones, feet and toes lie at rest, every joint holds, and settled, every bone lies within
+  0.6 m of the ground and the ankles within 0.3 m of the body's feet. Checked by breaking the
+  wall collision, the car push and the trunk's relaxing: each fails its test.)
+  - Done when the share of untested code is under 20%. (18% before 8.4b, measured on main.)
 
 ## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
 
@@ -385,22 +395,269 @@ on frame rate.
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
 
-**On hold: do not start without checking in with the author.** The skeleton rework on another
-branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.rs` and
-`boxing.rs`, which 10.2 and 10.4 restructure.
-
-- [ ] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
-- [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
+- [x] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
+  *Split in six*, one commit per new file so that each move can be reviewed on its own, after
+  one that fixes the measure first:
+  - [x] **10.1a** *Measure first.* `cohesion.py` counted a write to a `Sim` field as outside
+    when it was in any file but `sim.rs`, so a pure split of `sim.rs` would have raised the
+    "outside writes" by every write the moved code makes, with nothing changed. It now treats
+    `sim.rs` and the five files split from it as `Sim`'s own (`SIM_OWN`); `sim/moves.rs` and
+    `sim/graph.rs`, which were always files of their own, stay outside as before. It prints the
+    old count beside the new one. Both 772 before the split.
+  - How each move is made and checked: the items and the `impl Sim` methods go as they were,
+    with their comments, into the new file under `use super::*;`, and `sim.rs` re-exports it
+    (`mod cars; pub use cars::*;`), so every path (`crate::sim::Car`) still works. These are
+    `sim`'s face, not shims to remove: the rest of the crate keeps naming `sim::`. A private item
+    gains `pub(super)`, which is the reach it had (private in `sim` is seen by `sim` and its
+    children); nothing else changes. A script checks each move: the old `sim.rs`'s lines are the
+    new `sim.rs`'s and the new file's, ignoring blank lines and the `pub(super) `, apart from the
+    new file's doc, its `use`, the `impl Sim {` around the methods and the `mod` lines.
+  - [x] **10.1b** `sim/cars.rs`: the kinds (and the trap's gaits), the AI, the car and its
+    seats and doors; spawning traffic and traps, damage, bailing out, steering, driving, physics,
+    wrecks and crashes (`car_ai`, `car_physics`, `collide_cars`). Getting in and out stays with
+    the player, as in `sim.rs`'s own sections (first tried in cars, it made a file of 1163 code
+    lines).
+  - [x] **10.1c** `sim/people.rs`: the townspeople and the player (`Human`, `Player`, `HKind`),
+    getting in and out of a vehicle (`Board`, `try_enter`, `exit_car`, `update_board`), the
+    player's update, walking, the peds, scaring the crowd, people against cars and each other.
+    Their damage goes with the other hazards (10.1e), the police's with the police (10.1d).
+  - [x] **10.1d** `sim/police.rs`: `Heat` (a crime raises it, it cools), dispatching police
+    cars, the officers on foot and their shooting, the helicopter.
+  - [x] **10.1e** `sim/hazards.rs`: what hurts. The weapons (`WEAPONS`) and the player's fire,
+    ray casting, explosions, harm to the player and the townspeople (knocked down, killed,
+    nicked, patched up: `sim.rs`'s "damage" section, less the cars'), rockets, pickups, and the
+    loose props and broken hydrants. (The script's first cut of `WEAPONS` stopped at the first
+    `{` inside the array; the compiler refused it and the script now ends a `const` at its `;`.
+    The check now also asks that each file's lines keep their old order, and the three moves
+    before were checked again with it.)
+  - [x] **10.1f** `sim/camera.rs`: `Cam` and `update_camera`.
+  - 10.1 done: `sim.rs` is 1129 lines (3917 before), 519 of them its tests; left in it are
+    `Input`, `Fx`, `Sim` and its making, the ids and lookups, standing the player somewhere,
+    taking in fresh cells, the population manager and the frame (`step`). The five files are
+    76 to 941 lines. Outside writes are 772 as before (932 if every file but `sim.rs` were
+    outside, see 10.1a); the files over 1000 code lines went from 11 holding 51% of the code to
+    10 holding 42%.
+- [x] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
-- [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
-  camera.
-- [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
+  *Split up* as 10.1 was, one commit per file, each checked the same way. The lights are not a
+  piece of `render.rs` yet: they are made inside `sync` (the cells' lamps, the police's roof
+  lights, the headlamps' beams), so `render/lights.rs` comes after `sync` is broken up.
+  `render`'s modules are re-exported `pub(crate)` (none of their items is `pub`).
+  - [x] **10.2a** `render/people.rs`: the figures, moved intact with skeleton v2 (the back's
+    four pieces, the collarbones, the feet: `Trunk`, `trunk_rig`, `relax_trunk`, `BACK*`,
+    `HUNCH*`), the skin rig and its helpers, `Gait` and `pose_human`, seated, boarding, the face,
+    the ragdoll, and the `Render` methods that pick a character's surfaces.
+  - [x] **10.2b** `render/cars.rs`: the car's surfaces (glass, doors, lamps, beams, the low
+    detail far off), `build_car`, the look of a driver in traffic, and the loads on a deck
+    (`sync_load` and its packing, moved intact). Its items are `pub(super)` at most, so
+    `render.rs` takes them with a private `use cars::*;`.
+  - [x] **10.2c** `render/traps.rs`: a trap and its horse, harness and reins, the driver on the
+    box, the loose horses and the coursing (`sync_trap`, `sync_reins`, `sync_animals`).
+  - [x] **10.2d** `render/far.rs`: `Far`, the map beyond the loaded cells. (The sea plane is
+    made in `Render::new` and stays there with it.)
+  - [x] **10.2e** `sync` broken up (533 lines, 35 now): each block is a step of its own
+    (`sync_cells`, `sync_lights`, `sync_cars`, `sync_humans`, `sync_rider`, `sync_player`,
+    `sync_props`, `sync_pickups`, `sync_rockets`, `sync_heli`, `sync_effects`), its lines as
+    they were, called where the block was. What changed inside them, and nothing else (a
+    line-by-line comparison of the file before and after shows only these): the shared `seen`
+    set is a fresh one in each step that cleared it (only membership is asked of it); a step
+    that used the cars block's `cam` takes its own (`sim.cam.pos`, unchanged between them); the
+    props step names `p = &sim.player` itself; the board, rider and load views are taken in
+    `sync` just before the cars step (they were its first lines after declarations with no
+    effect) and handed on; the cars step hands back where the player sits (`Seats`). The
+    largest step is `sync_cars`, 151 lines. Found and left, as it changes nothing: the cars
+    block drops the gone cars twice (a second loop joined on the first's closing line, a merge
+    leftover), the second finding none.
+  - [x] **10.2f** The cars step's two lights become functions of their own, so the lights can
+    go together: `roof_light` (the police car's lit roof light) and `beam_lights` (head and
+    tail lamps), their lines as they were, called where they were.
+  - [x] **10.2g** `render/lights.rs`: `LIGHT_VIEW`, `sync_lights` (the cells' lamps and the
+    warehouse's), `roof_light` and `beam_lights`.
+  - [x] **10.2h** The steps go to their files: `sync_cars` and `Seats` to `render/cars.rs`,
+    `sync_humans`, `sync_rider` and `sync_player` to `render/people.rs` (each appended as a
+    second `impl Render` block, as moved).
+  - 10.2 done: `render.rs` is 1084 lines (3192 before, 8.4b's test included), 460 of them its
+    tests: `Render`, `Render::new` (with the sea plane), the shared surface helpers, the effects
+    and `sync`, which now reads as its steps. The new files are 44 to 1181 lines
+    (`render/people.rs`, 914 code lines). Files over 1000 code lines: 9, holding 36% of the code
+    (11 and 51% before epic 10).
+  - *Full set at the end of 10.2* (`0d298fe`, built and run from a `git archive` of it stamped
+    now, in the Studio slot `epic10-full`): WebGPU 26 of 26 at 59 to 61 fps mean (49 to 60
+    lowest); `joints` failed its last check the first time (`expect ragdoll == false`: during
+    the shotgun and launcher shots he was thrown from (-60, -30) to (-52, -18), under a dip to
+    49 fps) and passed when run again, stood still through all four. WebGL `smoke people
+    stealth districts` 4 of 4 at 57 to 60 fps mean.
+- [x] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage
+  and camera. One commit per file split, checked as in 10.1.
+  - [x] **10.3a** `jobs/catalog.rs`: the kinds, targets, stages, `Job`, the boards and where
+    they stand, finding plots and places, `build_job`. `jobs/run.rs`: a job being done:
+    starting and ending it, its tick, the rider, `target_done`, `job_sync`, `update_jobs`,
+    `job_story`. Left in `jobs.rs`: the player's progress and owned vehicles, the board's menu
+    and yard, the harness helpers, the page's output, `Work` and the tests (1380 lines; 2985
+    before).
+  - [x] **10.3b** `story/director/stage.rs` (the frame: `update`, `step`, `enter`, the talk,
+    `tick`, with `Phase` and `Talk`), `story/director/cut.rs` (cut scenes played and sought,
+    and the actors' performance: lines, gestures, eyes, moving to marks) and
+    `story/director/camera.rs` (`lens_fov`, `GAME_FOV`, a shot's subject, the cut and talk
+    cameras). Left in `director.rs`: the story's state, the `Director`, input, starting and
+    ending, effects, text, the harness and the page (1072 lines; 2212 before). The one
+    reordering: `fade_at`, which stood after the `impl Director` block, comes before it in
+    `cut.rs`.
+  - 10.3 done: 7 files over 1000 code lines, holding 26% of the code.
+- [x] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
   `own`) into side tables owned by each feature, keyed by entity id. One feature per commit.
+  How: each table is a private `BTreeMap` keyed by the entity's id in the feature's own state,
+  read and written through a few methods. Nothing walks a table: the game still walks `humans`
+  and `cars` in their order and asks the table for each, so that the order of play, and with
+  it every golden, stays as it was. Ids are never reused (`Sim::id`), so an entry left behind
+  by an entity that has gone can never be taken for another.
+  - [x] **10.4a** `own` (which of the player's vehicles a car is) to `Jobs::own`
+    (`own_of`, `set_own`).
+  - [x] **10.4b** `gang` (one of Mallone's motors, or called off) to `Gang::motors` (`motor`,
+    `set_motor`). One loop that set it while picking cars by it now checks inside the loop, the
+    same cars in the same order. Touches `app.rs` (the map's blip for his motors): quick set
+    below.
+  - [x] **10.4c** `stay` (one of the people at a place: a stall, a bench, the touchline, a
+    fight's ring of watchers, Mallone's lookouts) to the crowd's own state: `Sim::crowd` and
+    `Sim::crowd_t` (the blocks filled and the timer) become `crowd::Crowd { cells, t, stays }`
+    (`stay`, `set_stay`, `take_stay`).
+  - [x] **10.4d** `perf` (how a story scene has a townsperson act) to `gesture::Acting`, a
+    `Sim` field as the director lives outside `Sim` and the renderer reads it; `stay_pose` is
+    handed the performance. The player's own `Player::perf` stays (it is not one of `Human`'s).
+  - [x] **10.4e** `fight` (squared up, been hit, fighting the player) to `fight::Boxing::fighters`
+    (`fighter`, `fighter_mut`, `take_fighter`, `set_fighter`), 69 places in eight files, made by
+    a script line by line and checked by the compiler and the goldens. Where the code took a
+    man's fighting state out for his update and put it back, it now takes it from the table and
+    puts it back, so that while he is being updated nobody else sees him as a fighter, as
+    before. `fight::human_pose` (for the renderer) is handed the fighter.
+  - [x] **10.4f** *Added, from the report's list of hooks on `Human`:* `signal` (a lookout on
+    the phone) to `Gang::signals` (`signal`, `set_signal`; `human_pose` is handed it) and
+    `guard` (one of the warehouse's guards) to `Stealth`'s `guard_ids` (`is_guard`,
+    `set_guard`). Two small features of the same kind in one commit.
+  - Left on `Human`, as they are not one feature's: `actor`, `gesture` and `pose` (a scene's
+    people and how they stand or sit: written by the story, the crowd, the fists and the
+    harness's puppets alike). `Human` has 39 fields (44 before 10.4), `Car` 39 (41).
+  - *Quick set for 10.4b* (`59dbe18`, slot `epic10-full`): WebGPU `smoke radio stealth` pass
+    (60 fps mean); WebGL `smoke` failed `until cops > 0 30` the first time (no police reached
+    him within 30 s: the chance noted under 1.4, while the Studio was also building this
+    epic's tests) and passed when run again (58 fps mean).
+  - *Full set at the end of 10.4* (`dfbd5e8`, slot `epic10-full`): WebGPU 26 of 26 at 59 to 61
+    fps mean (47 to 59 lowest), WebGL 4 of 4 at 57 to 60 fps mean, all the first time.
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
+  - *Measured first:* nearly every `impl Sim` method in the four files that changes its
+    feature's state also reads or changes the player, the people, the cars or the effects, so
+    no method can move as it is. What moves is the part of each that is the feature's own: the
+    runs of lines that change only the feature's state (its clocks, counters, flags, what it
+    shows) become methods of the feature's type, called where the lines were; `impl Sim` keeps
+    what joins the feature to the rest of the game. One feature per commit.
+  - [x] **10.5a** Mallone's gang (`impl Gang`): `alert`, `chase`, `call_off`,
+    `say_backed_off`, `boss_beaten`, `seen_off`, `clocks`, `held`, `wear_off`, `send_due`,
+    `lost`, `rang`, `boxing_in`, `dragged_out`. Outside writes 761 to 723.
+  - [x] **10.5b** The warehouse (`impl Stealth`): `lock_in`, `put_back`, `item_arrives`,
+    `work_door`, `swing_door`, `dragged_back`, `engine`, `feet`, `blows`, `heard`. Outside
+    writes 723 to 691.
+  - [x] **10.5c** The fists (`impl Boxing`): `lock_on`, `stand_down`, `presses`,
+    `auto_pressed`, `ko`, `clocks`, `losing_lock`, `street_on`, `street_over`, `street_quiet`,
+    `melt`, `begin_bout`. Outside writes 691 to 646.
+  - [x] **10.5d** The jobs (`impl Jobs`): `fresh_start`, `take_on`, `banner`, `lost`, `paid`,
+    `clocks`, `boards_near`, `hint_due`, `sync_due`, `close_board`. Outside writes 646 to 615.
+    (10.5a to 10.5d were written together and tested together (169 pass, goldens included);
+    each commit's own tree was then tested from a `git archive` of it.)
+  - [x] **10.5e** *Pub fields*, as 5.5a did for items: every `pub` field of a core struct
+    became `pub(crate)`, then the clients (`game` and `executor-wasm` for wasm, `webgpu`,
+    `tools/maps`) were compiled and `pub` put back on each field their compilers named, until
+    all built: 84 fields stay `pub` (the scene and its nodes, lights, sprites and skins, `Caps`,
+    `Changes`, `Camera`, meshes and their vertices, textures, and `App`'s input). 16 fields
+    that nothing reads at all, which `pub` had kept the compiler from pointing out, were left
+    `pub` so as not to add 16 warnings; they are for deleting in a chunk of their own:
+    `roads::Edge::gen`, `ground::Deck::under_dir`, two `name`s in `roads::layout`,
+    `Car::fx_t`, `check::Report::needed`, `data::Issue::source`, `data::Issue::line`,
+    `data::Story::id`, `FarCell::verge`, `world::Cell::kind`, and the five already `pub`
+    before (`Stay::idx`, `Bout::fair`, `Watcher::style`, `Job::origin`, `plan::Landmark::rot`).
+    Pub fields: 67% to 5%. *What this measures:* the core's surface to its clients. The core
+    is one crate, so inside it a `pub(crate)` field is as open as a `pub` one was; the
+    encapsulation inside the core is what the outside-writes count measures, not this.
+    *Found on the way:* `cohesion.py` found `Sim`'s fields with a pattern that knew only
+    `pub `, so it had never seen `Sim`'s `pub(crate)` fields (from epic 5) and would have seen
+    none after this chunk (it read 0 outside writes). It now takes any `pub(...)`; measured on
+    the tree before this chunk the count is the same, 615 (those fields had no outside writes),
+    but 31 files touch `Sim`'s fields, not the 22 it said.
+  - *Where 10.5 stands, left unticked:* pub fields 5% (target under 45%, met, with the caveat
+    above); outside writes 615 (772 at the start of the epic; target under 300, not met). By
+    field: the player 113, the effects asked for (`fx`) 95, the cars 58 and the people 51, the
+    camera 38, and the features' own state still written from outside their types: boxing 67,
+    jobs 63, stealth 40, prejudice 31, gang 23. By file: `fight.rs` 116, `stealth.rs` 94,
+    `prejudice.rs` 60, `jobs.rs` 58, `jobs/run.rs` 56, `app/commands.rs` 45, `gang.rs` 41, the
+    director 57. Of the features' own 193, most are the harness commands' arms (`box`,
+    `stealth`, `job`, `gang`: a field set from an argument), the director and the other
+    features writing into them (a scene sets a bout's purse, the fists tell the gang a lad is
+    down), and lines tangled with the world inside one condition. Some more could move as
+    10.5a-d did, perhaps 100; the other 300 or so are the features acting on the shared world
+    (moving the player, pushing effects, spawning and removing people and cars), which go only
+    if a feature asks for a change instead of making it: 10.6's question.
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
+  - [x] **10.6a** *Measure first, as 10.1a:* `tests.py` counted each file split out in this
+    epic as a module of its own with no tests, though its code is tested by its parent's tests
+    exactly as before, and the untested share read 37% (18% before the splits). The fifteen
+    split files now count with their parent (`SPLIT` in `tests.py`): 18%.
+  - **Re-measured** (`sh tools/maint/run_all.sh`, at `5447316`; before epic 10 = main
+    `9a2e2fb`):
+
+    | | before epic 10 | now |
+    |---|---|---|
+    | overall score | 5.3 | 6.2 |
+    | outside writes to `Sim` fields | 772 | 615 |
+    | pub share of struct fields | 67% | 5% |
+    | largest component cycle | 21 of 35 | 21 of 35 |
+    | mutual component pairs | 30 | 30 |
+    | files over 1000 code lines (share of code) | 11 (51%) | 7 (26%) |
+    | largest file, code lines | 3069 (`sim.rs`) | 2014 (`town/graph.rs`) |
+    | `Sim` methods (files with `impl Sim`) | 220 (12) | 220 (18) |
+    | hub files per feature | 7.8 of 9 | 7.8 of 9 |
+    | untested code | 18% | 18% |
+
+  - **Recommendation: not now.** Do two cheaper things first, and decide on events only when
+    something needs them. The evidence:
+    - *The order of play is already a list of systems.* `Sim::step` calls the features one
+      after another in a fixed order (`box_auto`, `update_player`, `update_boxing`,
+      `update_gang`, `update_prejudice`, `update_driven`, `update_stealth`, the props, the
+      helicopter, rockets, pickups, `manage`, `update_animals`, `update_jobs`, the prompts, the
+      camera). Making that a `System` list, as epic 9 did for the shell's features, is a small
+      change with no change in behaviour, and it would make the order a thing a feature
+      declares rather than a line in `step`.
+    - *What is left of the 615 is mostly features acting on the shared world*, not on each
+      other: the player 113 (of which about 90 are placing him: `x`, `z`, `y`, `heading`, at a
+      story's stage, a harness command, the warehouse; `Sim::stand` already does this), the
+      effects 95 (`Sim::fx` is already an event queue, drained by the renderer and the app: a
+      push is an event in all but name), the cars 58 and people 51 (spawning, removing,
+      knocking down: `spawn_human`, `knock_human` and the like exist for some), the camera 38
+      (the harness and the story placing it). A queue of requests would move these writes
+      into handlers but not remove the coupling: each feature would still need to know what
+      to ask for.
+    - *Deferring a change changes the game.* Today a change is made where it is decided, and
+      the code after it in the same step sees it. Applying requests at the end of a step, which
+      is what an event queue means, changes what happens within a frame: the goldens (the page,
+      the tiles), the 89 scenarios and their timing would move, and they would have to be
+      re-blessed and re-tuned, which this refactor's rules do not allow. Applying them at once
+      instead is only method calls under another name.
+    - *The merge pain it was meant to ease is elsewhere.* The hub files per feature are still
+      7.8 of 9 and the largest cycle still 21 of 35: a feature is wired into `sim.rs`'s `Sim`
+      (its field), `render.rs` (its posing), `lib.rs`, the page and the harness. Events
+      would not change that wiring.
+  - **What it would take, if wanted later:** (1) a `System` trait and the list in `step`
+    (small: one commit, golden-checked); (2) named changes to the shared world, applied at
+    once, in place of raw writes: `place_player` (from `stand`), `pay`, `spawn`/`remove` for
+    people and cars, `knock`, `say` for effects, `aim_camera`; about 300 of the 615 writes
+    would become calls, one place per kind of change for its rules (an estimate from the
+    counts above; it would also take the count under 300); (3) only then, if a need arises
+    (a replay log, a network game, features in parallel), a queue behind those same names,
+    with a frame's order decided once and the goldens re-blessed in a commit of their own.
+    Steps 1 and 2 are refactor-only and could be epic 11; step 3 is a design change for the
+    author to decide.
+  - Left unticked: the recommendation is written; the decision is the author's.
 
 ## Later
 
@@ -515,6 +772,41 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 - **Score.** The largest cycle has read 21/35 since epic 9 added `feature`, `radio` and `json`
   (the branch's own report says so); the log's 19/32 was not updated then.
 
+## Notes on the run of 8.4b and epic 10 (2026-11-23 to 24)
+
+- **Start.** The branch began at main `9a2e2fb` (skeleton v2, the water work, epics 6-9 merged).
+  Main was not merged in again: nothing in this run needed it.
+- **How it was checked.** Every commit: the core tests on the Studio (slot `epic10`), 162 at the
+  start and 169 from 8.4b on, the texture and tile goldens and the golden of what the page is
+  told among them; none changed. Every pure move was also checked line by line (the old file's
+  lines are the new files' lines, in the same order, but for the new files' doc, `use` and
+  wrappers and the `pub(super)` a moved private item gains). 10.5a-c were committed from a tree
+  tested with 10.5d, and then each tested from a `git archive` of its own commit. Full sets
+  and the final runs were built and run from `git archive`s stamped now (`tar -m`), in the slot
+  `epic10-full`, against cargo reusing an older build.
+- **Final runs** (`8a64d59`, the code as it stands; 10.6 is notes only): **every WebGPU
+  scenario**, 89: 87 passed the first time, 41 to 61 fps mean (`job-moor` 41, `job-chippy` 43
+  the slowest, as at epic 9; the rest 58 to 61). The other two:
+  - `border` failed `until x > -2950 30` and the two after it, the same way twice (to the
+    centimetre). A build of main `9a2e2fb` fails it the same way: not this epic's.
+  - `roof-loads` failed 6 of 82 checks twice (the hatch's hay round: `tap f` did not get him
+    back in, and the rounds after were out of step), then passed twice. Main fails it too:
+    three runs of a build of main failed 2, 0 and 6 of the same checks. Not this epic's; the
+    runs differ from each other from the first shot (positions a few centimetres apart), so
+    the scenario hangs on when the harness's steps land. Worth a task: the round's `tap f`
+    toggles in and out of the car, so one miss puts every later round out of step.
+  - **WebGL** `smoke people stealth districts`: 4 of 4, 58 to 60 fps mean.
+- **Flakes met on the way**, each passed when run again: `joints` (10.2's full set), WebGL
+  `smoke` (10.4b's quick set).
+- **Measures fixed** (each said where it was done): `cohesion.py` counts the files split from
+  `sim.rs` as `Sim`'s own (10.1a) and now sees `pub(crate)` fields (10.5e); `tests.py` counts
+  the split files with their parent (10.6a).
+- **Left for later, found on the way:** the 16 fields nothing reads (10.5e); the cars step's
+  second, empty pass over the gone cars (10.2e); `actor`, `gesture` and `pose` still on `Human`
+  (10.4); the 193 writes to the four features' own state from outside their types (10.5).
+- **Studio.** Slots used: `epic10` (tests), `epic10-full` (builds and runs), `epic10-main` (the
+  build of main for `border` and `roof-loads`); their `harness/out` deleted after fetching.
+
 ## Score log
 
 "(this)" is the commit the row was added in (`git log -S'<chunk>' AGILE.md` finds it).
@@ -565,3 +857,34 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 9.10c harness cameras to app/photo.rs (app.rs 452 lines; registration 7.8, code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | epic 9 checkpoint: stealth scenario places the player first; run notes | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | merged into main (skeleton v2, story places, beats 7-12, roof loads) | 5.3 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 8.4b ragdoll settling tests, skeleton v2 (untested code 18%; holds on 8.4b and epic 10 lifted) | 5.4 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1a cohesion.py counts the files split from sim.rs as Sim's own (old count 772 too) | 5.4 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1b sim/cars.rs (sim.rs 3917 -> 2984 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1c sim/people.rs (sim.rs 2162 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1d sim/police.rs (sim.rs 1865 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1e sim/hazards.rs (sim.rs 1200 lines; 10 files over 1000 code lines, 42% of code) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1f sim/camera.rs; 10.1 done (sim.rs 1129 lines, 519 of them tests) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2a render/people.rs (render.rs 3192 -> 2225 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2b render/cars.rs (render.rs 1774 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2c render/traps.rs (render.rs 1512 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2d render/far.rs (render.rs 1409 lines) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2e Render::sync broken into eleven steps (35 lines; largest step sync_cars 151) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2f roof_light, beam_lights out of the cars step | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2g render/lights.rs | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2h the steps to render/cars.rs and render/people.rs; 10.2 done (render.rs 1084 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.3a jobs/catalog.rs, jobs/run.rs (jobs.rs 1380 lines; 8 files over 1000 code lines, 31%); 10.2 full set | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.3b story/director/{stage,cut,camera}.rs; 10.3 done (7 files over 1000 code lines, 26%) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4a Car::own to Jobs::own | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4b Car::gang to Gang::motors | 5.6 | 21/35 | 771 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4c Human::stay to crowd::Crowd (with the blocks and timer) | 5.6 | 21/35 | 771 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4d Human::perf to gesture::Acting | 5.6 | 21/35 | 771 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4e Human::fight to Boxing::fighters | 5.6 | 21/35 | 762 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4f Human::signal to Gang, Human::guard to Stealth; 10.4 done | 5.7 | 21/35 | 761 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5a the gang owns its behaviour (impl Gang); 10.4 full set | 5.7 | 21/35 | 723 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5b the warehouse owns its behaviour (impl Stealth) | 5.7 | 21/35 | 691 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5c the fists own their behaviour (impl Boxing) | 5.8 | 21/35 | 646 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5d the jobs own their behaviour (impl Jobs) | 5.8 | 21/35 | 615 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5e fields no client names to pub(crate); cohesion.py sees pub(crate) Sim fields | 6.1 | 21/35 | 615 | 5% | 0 |
+| 2026-11-23 | (this) | 10.5 status: pub fields met, outside writes not (615) | 6.1 | 21/35 | 615 | 5% | 0 |
+| 2026-11-23 | (this) | 10.6a tests.py counts the split files with their parent (untested 18%, was read as 37%) | 6.2 | 21/35 | 615 | 5% | 0 |
+| 2026-11-24 | (this) | 10.6 re-measured; recommendation: systems and events not now (System list and named world changes first); final runs | 6.2 | 21/35 | 615 | 5% | 0 |

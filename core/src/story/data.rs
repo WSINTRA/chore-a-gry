@@ -7,11 +7,11 @@ use std::fmt;
 /// A problem found in a story file, with where it is.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Issue {
-    pub file: String,
-    pub line: usize,
+    pub(crate) file: String,
+    pub(crate) line: usize,
     /// true: the pipeline fails; false: a warning, printed but not fatal.
-    pub error: bool,
-    pub msg: String,
+    pub(crate) error: bool,
+    pub(crate) msg: String,
 }
 
 impl fmt::Display for Issue {
@@ -38,45 +38,45 @@ pub enum Look {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Cast {
-    pub id: String,
-    pub name: String,
-    pub look: Look,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) look: Look,
     /// Whose voice records this part (one script per voice in `voice/scripts/_by_actor/`).
-    pub voice: String,
+    pub(crate) voice: String,
     /// Subtitle colour of the speaker's name, `#rrggbb`.
-    pub colour: String,
-    pub line: usize,
+    pub(crate) colour: String,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug)]
 pub struct Word {
-    pub id: String,
+    pub(crate) id: String,
     /// As the wordbook spells it.
-    pub spelling: String,
-    pub meaning: String,
+    pub(crate) spelling: String,
+    pub(crate) meaning: String,
     /// How to say it, for the voice scripts.
-    pub respell: String,
-    pub theme: String,
+    pub(crate) respell: String,
+    pub(crate) theme: String,
     /// English words on the HUD this one replaces once it is known (lower case).
-    pub hud: Vec<String>,
+    pub(crate) hud: Vec<String>,
     /// Where the word comes from: `docs` (named in docs/STORY.md), `lav` (the Lav wordbook).
     pub source: String,
-    pub line: usize,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Rules {
     /// Words narration and HUD text must not contain.
-    pub ban_text: Vec<String>,
+    pub(crate) ban_text: Vec<String>,
     /// Words that draw a warning anywhere (mysticism, fortune-telling as plot machinery ...).
-    pub warn_all: Vec<String>,
+    pub(crate) warn_all: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
 pub struct Cue {
-    pub id: String,
+    pub(crate) id: String,
     /// Path under `assets/music/`.
-    pub file: String,
+    pub(crate) file: String,
     pub line: usize,
 }
 
@@ -84,10 +84,10 @@ pub struct Cue {
 /// `place <name>` does, with a stand-in for places the map does not have yet.
 #[derive(Clone, Debug)]
 pub(crate) struct PlaceRef {
-    pub alias: String,
-    pub name: String,
-    pub fallback: Option<String>,
-    pub line: usize,
+    pub(crate) alias: String,
+    pub(crate) name: String,
+    pub(crate) fallback: Option<String>,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,12 +100,12 @@ pub enum Frame {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Mark {
-    pub id: String,
-    pub place: String,
-    pub frame: Frame,
-    pub a: f32,
-    pub b: f32,
-    pub line: usize,
+    pub(crate) id: String,
+    pub(crate) place: String,
+    pub(crate) frame: Frame,
+    pub(crate) a: f32,
+    pub(crate) b: f32,
+    pub(crate) line: usize,
 }
 
 /// Which way somebody or something faces.
@@ -167,38 +167,38 @@ pub fn hand_sides(s: &str) -> Option<[bool; 2]> {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Placement {
-    pub cast: String,
-    pub mark: String,
-    pub face: Face,
-    pub pose: Pose,
-    pub gesture: String,
+    pub(crate) cast: String,
+    pub(crate) mark: String,
+    pub(crate) face: Face,
+    pub(crate) pose: Pose,
+    pub(crate) gesture: String,
     /// Expression (`face <name>`), one of `EXPRESSIONS`.
-    pub expr: String,
+    pub(crate) expr: String,
     /// Hand pose (`hand <pose>`), one of `HANDS`.
-    pub hand: String,
+    pub(crate) hand: String,
     /// Ladjo only: sat on this vehicle of the scene.
-    pub on: Option<String>,
-    pub line: usize,
+    pub(crate) on: Option<String>,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct VehicleDef {
-    pub id: String,
-    pub kind: String,
-    pub mark: String,
-    pub face: Face,
-    pub colour: u32,
-    pub line: usize,
+    pub(crate) id: String,
+    pub(crate) kind: String,
+    pub(crate) mark: String,
+    pub(crate) face: Face,
+    pub(crate) colour: u32,
+    pub(crate) line: usize,
 }
 
 /// A loose thing put down for a scene (a bale to sit on, a bench).
 #[derive(Clone, Debug)]
 pub struct PropDef {
     pub id: String,
-    pub kind: String,
-    pub mark: String,
-    pub face: Face,
-    pub line: usize,
+    pub(crate) kind: String,
+    pub(crate) mark: String,
+    pub(crate) face: Face,
+    pub(crate) line: usize,
 }
 
 pub const PROP_KINDS: [&str; 10] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall"];
@@ -296,40 +296,40 @@ impl Verb {
 
 #[derive(Clone, Debug)]
 pub struct StageDef {
-    pub id: String,
-    pub verb: Verb,
+    pub(crate) id: String,
+    pub(crate) verb: Verb,
     /// The objective shown on the HUD (may hold `{word}` markup).
-    pub text: String,
+    pub(crate) text: String,
     /// The line the `text` is on.
-    pub text_line: usize,
-    pub cond: Option<Cond>,
+    pub(crate) text_line: usize,
+    pub(crate) cond: Option<Cond>,
     /// Effects when the stage starts and when it is done.
-    pub start: Vec<Effect>,
-    pub then: Vec<Effect>,
-    pub line: usize,
+    pub(crate) start: Vec<Effect>,
+    pub(crate) then: Vec<Effect>,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug)]
 pub struct Line {
-    pub key: String,
-    pub speaker: String,
+    pub(crate) key: String,
+    pub(crate) speaker: String,
     /// As written, with `{word}` markup.
-    pub text: String,
-    pub note: String,
-    pub cond: Option<Cond>,
-    pub then: Vec<Effect>,
+    pub(crate) text: String,
+    pub(crate) note: String,
+    pub(crate) cond: Option<Cond>,
+    pub(crate) then: Vec<Effect>,
     /// The speaker's expression and gesture from this line on (`face <name>`, `gesture <g>`).
-    pub expr: Option<String>,
-    pub gesture: Option<String>,
-    pub line: usize,
+    pub(crate) expr: Option<String>,
+    pub(crate) gesture: Option<String>,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug)]
 pub struct Opt {
-    pub key: String,
-    pub label: String,
-    pub then: Vec<Effect>,
-    pub line: usize,
+    pub(crate) key: String,
+    pub(crate) label: String,
+    pub(crate) then: Vec<Effect>,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -341,9 +341,9 @@ pub enum DItem {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Dialogue {
-    pub id: String,
-    pub items: Vec<DItem>,
-    pub line: usize,
+    pub(crate) id: String,
+    pub(crate) items: Vec<DItem>,
+    pub(crate) line: usize,
 }
 
 pub const FRAMINGS: [(&str, f32); 7] = [("xclose", 0.32), ("close", 0.62), ("mclose", 0.95), ("medium", 1.35), ("full", 2.4), ("wide", 7.0), ("xwide", 26.0)];
@@ -359,19 +359,19 @@ pub enum CamMove {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shot {
-    pub dur: f32,
-    pub framing: String,
+    pub(crate) dur: f32,
+    pub(crate) framing: String,
     /// One subject, or two for a two-shot: cast members, marks or vehicles.
-    pub on: Vec<String>,
+    pub(crate) on: Vec<String>,
     /// Camera at a mark (looking at the subject) instead of round the subject.
-    pub from: Option<String>,
+    pub(crate) from: Option<String>,
     /// Focal length in mm on a 35 mm frame (sets the field of view).
-    pub lens: f32,
+    pub(crate) lens: f32,
     /// Camera height above the ground, m (-1 = by the framing).
-    pub height: f32,
+    pub(crate) height: f32,
     /// Degrees round the subject from in front of it (0 = facing it, 90 its left, 180 behind).
-    pub angle: f32,
-    pub mv: CamMove,
+    pub(crate) angle: f32,
+    pub(crate) mv: CamMove,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -398,19 +398,19 @@ pub enum Ev {
 
 #[derive(Clone, Debug)]
 pub(crate) struct CutEv {
-    pub t: f32,
-    pub ev: Ev,
-    pub line: usize,
+    pub(crate) t: f32,
+    pub(crate) ev: Ev,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug)]
 pub struct Cut {
-    pub id: String,
-    pub letterbox: bool,
+    pub(crate) id: String,
+    pub(crate) letterbox: bool,
     pub(crate) events: Vec<CutEv>,
     /// When the timeline ends (its `end` event).
-    pub end: f32,
-    pub line: usize,
+    pub(crate) end: f32,
+    pub(crate) line: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -430,27 +430,27 @@ pub enum Start {
 
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
-    pub id: String,
-    pub file: String,
-    pub title: String,
-    pub title_line: usize,
-    pub act: u32,
-    pub beat: u32,
-    pub draft: bool,
-    pub needs: Vec<(Need, usize)>,
-    pub hour: Option<f32>,
-    pub music: Option<String>,
-    pub start: Option<Start>,
+    pub(crate) id: String,
+    pub(crate) file: String,
+    pub(crate) title: String,
+    pub(crate) title_line: usize,
+    pub(crate) act: u32,
+    pub(crate) beat: u32,
+    pub(crate) draft: bool,
+    pub(crate) needs: Vec<(Need, usize)>,
+    pub(crate) hour: Option<f32>,
+    pub(crate) music: Option<String>,
+    pub(crate) start: Option<Start>,
     pub(crate) places: Vec<PlaceRef>,
     pub(crate) marks: Vec<Mark>,
     pub(crate) cast: Vec<Placement>,
     pub(crate) vehicles: Vec<VehicleDef>,
-    pub props: Vec<PropDef>,
-    pub stages: Vec<StageDef>,
+    pub(crate) props: Vec<PropDef>,
+    pub(crate) stages: Vec<StageDef>,
     pub(crate) dialogues: Vec<Dialogue>,
-    pub cuts: Vec<Cut>,
-    pub done: Vec<Effect>,
-    pub line: usize,
+    pub(crate) cuts: Vec<Cut>,
+    pub(crate) done: Vec<Effect>,
+    pub(crate) line: usize,
 }
 
 impl Scene {
@@ -486,12 +486,12 @@ impl Scene {
 #[derive(Clone, Debug, Default)]
 pub struct Story {
     pub(crate) cast: Vec<Cast>,
-    pub words: Vec<Word>,
+    pub(crate) words: Vec<Word>,
     pub(crate) rules: Rules,
-    pub music: Vec<Cue>,
-    pub scenes: Vec<Scene>,
+    pub(crate) music: Vec<Cue>,
+    pub(crate) scenes: Vec<Scene>,
     /// What could not be read (the checker adds what is wrong with what could).
-    pub issues: Vec<Issue>,
+    pub(crate) issues: Vec<Issue>,
 }
 
 impl Story {

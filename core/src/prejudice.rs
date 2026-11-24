@@ -36,8 +36,8 @@ pub(crate) enum SearchStage {
 
 pub struct Search {
     pub(crate) stage: SearchStage,
-    pub t: f32,
-    pub cop: u32,
+    pub(crate) t: f32,
+    pub(crate) cop: u32,
     /// The panda car that pulled up, and its driver's instructions while it waits.
     car: Option<(u32, Option<Ai>)>,
     /// Where he was when he was hailed.
@@ -46,11 +46,11 @@ pub struct Search {
 
 /// Somebody who keeps a shop: (place name, where the door is, the way they look out, standing to begin with).
 pub struct Shop {
-    pub name: String,
-    pub x: f32,
-    pub z: f32,
-    pub face: f32,
-    pub base: i32,
+    pub(crate) name: String,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) face: f32,
+    pub(crate) base: i32,
 }
 
 pub fn shops() -> &'static Vec<Shop> {
@@ -89,29 +89,29 @@ pub const HEADLINES: [&str; 5] = ["TRAVELLERS: THE MESS THEY LEAVE BEHIND", "HOR
 #[derive(Default)]
 pub struct Prejudice {
     /// Ordinary people he has hurt: the town does not forget.
-    pub mayhem: u32,
-    pub fair_wins: u32,
-    pub search: Option<Search>,
+    pub(crate) mayhem: u32,
+    pub(crate) fair_wins: u32,
+    pub(crate) search: Option<Search>,
     /// Seconds before the next one may happen.
-    pub search_cd: f32,
-    pub searches: u32,
-    pub found: u32,
+    pub(crate) search_cd: f32,
+    pub(crate) searches: u32,
+    pub(crate) found: u32,
     /// Hours for the clock to move on (the application takes them).
-    pub clock: f32,
+    pub(crate) clock: f32,
     /// A story scene has the player (a conversation, a cut scene): leave him be.
-    pub hold: bool,
+    pub(crate) hold: bool,
     /// What the story says has happened: out of prison, the fight on the Garth, the fair won;
     /// and his standing with the estate.
-    pub released: bool,
-    pub fought: bool,
-    pub fair_won: bool,
-    pub estate: i32,
+    pub(crate) released: bool,
+    pub(crate) fought: bool,
+    pub(crate) fair_won: bool,
+    pub(crate) estate: i32,
     /// The shop he is at, and whoever has come to its door.
-    pub shop: Option<usize>,
+    pub(crate) shop: Option<usize>,
     keeper: u32,
     shop_said: bool,
-    pub served: u32,
-    pub refused: u32,
+    pub(crate) served: u32,
+    pub(crate) refused: u32,
     bias_cd: f32,
     use_cd: f32,
     started: bool,
@@ -373,7 +373,7 @@ impl Sim {
             self.prej.shop = None;
             return;
         };
-        if self.humans[hi].rag.is_some() || self.humans[hi].fight.is_some() {
+        if self.humans[hi].rag.is_some() || self.boxing.fighter(self.humans[hi].id).is_some() {
             return;
         }
         let door_d = (px - s.x).hypot(pz - s.z);

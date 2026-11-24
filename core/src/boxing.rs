@@ -26,20 +26,20 @@ pub enum Move {
 }
 
 pub(crate) struct MoveSpec {
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Seconds from starting it to the moment it lands, and until the hand is back.
-    pub hit: f32,
-    pub total: f32,
+    pub(crate) hit: f32,
+    pub(crate) total: f32,
     /// How far off (middle to middle) it still lands, metres.
-    pub reach: f32,
+    pub(crate) reach: f32,
     /// What it adds to the other man's daze when it lands clean.
-    pub daze: f32,
+    pub(crate) daze: f32,
     /// What it takes out of the man who throws it.
-    pub stamina: f32,
+    pub(crate) stamina: f32,
     /// What it takes off a guard that blocks it.
-    pub guard: f32,
+    pub(crate) guard: f32,
     /// To the head (a guard stops it, a duck goes under it) or to the body.
-    pub high: bool,
+    pub(crate) high: bool,
 }
 
 impl Move {
@@ -72,27 +72,27 @@ pub enum Style {
 }
 
 pub(crate) struct StyleSpec {
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Walking speed in his stance, m/s.
-    pub speed: f32,
+    pub(crate) speed: f32,
     /// Seconds between decisions (his reactions).
-    pub think: f32,
+    pub(crate) think: f32,
     /// How far off he likes to stand.
-    pub range: f32,
+    pub(crate) range: f32,
     /// What a punch does to him, as a factor (the big lad takes them well).
-    pub hurt: f32,
+    pub(crate) hurt: f32,
     /// What his punches do, and how long they take, as factors.
-    pub power: f32,
-    pub pace: f32,
+    pub(crate) power: f32,
+    pub(crate) pace: f32,
     /// What a punch costs him, as a factor (the brawler burns himself out).
-    pub cost: f32,
+    pub(crate) cost: f32,
     /// Chance he slips, or failing that blocks, a punch he sees coming.
-    pub slip: f32,
-    pub block: f32,
+    pub(crate) slip: f32,
+    pub(crate) block: f32,
     /// Knockdowns he gets up from in a fair fight before he stays down.
-    pub ups: u8,
+    pub(crate) ups: u8,
     /// The townsperson model he is (`render::ped_model`).
-    pub look: u32,
+    pub(crate) look: u32,
 }
 
 impl Style {
@@ -132,81 +132,81 @@ pub(crate) const TIRED: f32 = 0.22;
 /// one when he squares up or is hit (`sim::Human::fight`).
 #[derive(Clone, Debug)]
 pub struct Fighter {
-    pub style: Style,
+    pub(crate) style: Style,
     /// He is fighting the player.
-    pub hostile: bool,
+    pub(crate) hostile: bool,
     /// One of Mallone's (`gang.rs`).
-    pub gang: bool,
+    pub(crate) gang: bool,
     /// The name he goes by, if he has one (a lieutenant, a man on the fair's bill).
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Hands up, 0..1 (eased).
-    pub stance: f32,
-    pub up: bool,
+    pub(crate) stance: f32,
+    pub(crate) up: bool,
     /// What his guard has left, 0..1: blocking a punch costs some, and at nothing it breaks.
-    pub guard: f32,
-    pub stamina: f32,
+    pub(crate) guard: f32,
+    pub(crate) stamina: f32,
     /// How near he is to going down, 0..1.
-    pub daze: f32,
+    pub(crate) daze: f32,
     /// The punch he is throwing, how far into it, whether it has had its moment.
-    pub mv: Option<Move>,
-    pub mv_t: f32,
-    pub mv_done: bool,
+    pub(crate) mv: Option<Move>,
+    pub(crate) mv_t: f32,
+    pub(crate) mv_done: bool,
     /// How much slower this punch is than the book (tired, or a slow man).
-    pub mv_slow: f32,
+    pub(crate) mv_slow: f32,
     /// Asked for while the last was still on its way back.
-    pub queue: Option<Move>,
+    pub(crate) queue: Option<Move>,
     /// Guard held tight.
-    pub block: bool,
+    pub(crate) block: bool,
     /// 0 none, 1 slipping to his left, 2 to his right, 3 ducking; and how far into it.
-    pub slip: u8,
-    pub slip_t: f32,
+    pub(crate) slip: u8,
+    pub(crate) slip_t: f32,
     /// Seconds he cannot act: rocked, or his guard broken.
-    pub stagger: f32,
-    pub broken: f32,
+    pub(crate) stagger: f32,
+    pub(crate) broken: f32,
     /// A hit showing in his body: seconds left, which side it came from (-1 his right, 1 his
     /// left, 0 straight on), and whether it was to the body.
-    pub react: f32,
-    pub react_side: f32,
-    pub react_body: bool,
+    pub(crate) react: f32,
+    pub(crate) react_side: f32,
+    pub(crate) react_body: bool,
     /// He has just missed: open to a counter for this long.
-    pub whiff: f32,
-    pub downs: u8,
+    pub(crate) whiff: f32,
+    pub(crate) downs: u8,
     /// He has had enough and will not fight on.
-    pub out: bool,
+    pub(crate) out: bool,
     /// Walking away from it (the police, the edge of the gang's ground).
-    pub leave: bool,
+    pub(crate) leave: bool,
     /// Getting up: seconds left of it.
-    pub rise: f32,
-    pub since_hit: f32,
+    pub(crate) rise: f32,
+    pub(crate) since_hit: f32,
     // --- an opponent's head ---
-    pub think: f32,
+    pub(crate) think: f32,
     /// It is his turn to come in (`fight.rs` hands the turns round).
-    pub token: bool,
-    pub turn_t: f32,
+    pub(crate) token: bool,
+    pub(crate) turn_t: f32,
     /// Where he stands in the circle round the player, and which way he drifts.
-    pub angle: f32,
-    pub drift: f32,
+    pub(crate) angle: f32,
+    pub(crate) drift: f32,
     /// Backing off to get his wind.
-    pub resting: bool,
-    pub strafe: f32,
-    pub strafe_t: f32,
+    pub(crate) resting: bool,
+    pub(crate) strafe: f32,
+    pub(crate) strafe_t: f32,
     /// What he has seen the player do lately: hold a guard up, slip.
-    pub saw_block: f32,
-    pub saw_slip: f32,
+    pub(crate) saw_block: f32,
+    pub(crate) saw_slip: f32,
     /// The next punch of a combination.
-    pub follow: Option<Move>,
+    pub(crate) follow: Option<Move>,
     /// One of the two men of a fair fight.
-    pub bout: bool,
-    pub calm: f32,
+    pub(crate) bout: bool,
+    pub(crate) calm: f32,
     /// Guard held up for this long (an opponent who saw a punch coming).
-    pub block_t: f32,
+    pub(crate) block_t: f32,
     /// His turn: how long it lasts, and how long before he may have another.
-    pub turn_len: f32,
-    pub turn_cd: f32,
+    pub(crate) turn_len: f32,
+    pub(crate) turn_cd: f32,
     /// He has taken his place in the circle.
-    pub placed: bool,
+    pub(crate) placed: bool,
     /// On the floor last step (so that getting up is noticed).
-    pub was_down: bool,
+    pub(crate) was_down: bool,
 }
 
 impl Fighter {
@@ -370,18 +370,18 @@ impl Fighter {
 /// space (feet at the origin, +x his left, +z ahead), as `render::Gait::hands`.
 #[derive(Clone, Copy, Debug)]
 pub struct BoxPose {
-    pub hands: [V3; 2],
-    pub w: [f32; 2],
+    pub(crate) hands: [V3; 2],
+    pub(crate) w: [f32; 2],
     /// Chest forward (radians), turned (positive: left shoulder back), leaned to his left.
-    pub lean: f32,
-    pub twist: f32,
-    pub side: f32,
+    pub(crate) lean: f32,
+    pub(crate) twist: f32,
+    pub(crate) side: f32,
     /// Knees bent to drop the body, roughly metres.
-    pub crouch: f32,
+    pub(crate) crouch: f32,
     /// Feet apart, the left leading, 0..1.
-    pub stance: f32,
+    pub(crate) stance: f32,
     /// Head turned (left positive) and tipped (up positive) on top of where he looks.
-    pub head: (f32, f32),
+    pub(crate) head: (f32, f32),
 }
 
 /// The pose of a fighter, or None when his hands are down and nothing is happening to him.

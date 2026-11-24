@@ -32,12 +32,12 @@ pub enum Pattern {
 const PATTERNS: [(&str, Pattern); 9] = [("avenues", Pattern::Avenues), ("terraces", Pattern::Terraces), ("centre", Pattern::Centre), ("estate", Pattern::Estate), ("closes", Pattern::Closes), ("works", Pattern::Works), ("towers", Pattern::Towers), ("village", Pattern::Village), ("front", Pattern::Front)];
 
 pub struct District {
-    pub pattern: Pattern,
-    pub name: String,
-    pub poly: Vec<P>,
-    pub bb: (f32, f32, f32, f32),
-    pub params: Vec<(String, f32)>,
-    pub seed: u32,
+    pub(crate) pattern: Pattern,
+    pub(crate) name: String,
+    pub(crate) poly: Vec<P>,
+    pub(crate) bb: (f32, f32, f32, f32),
+    pub(crate) params: Vec<(String, f32)>,
+    pub(crate) seed: u32,
 }
 
 impl District {
@@ -53,50 +53,50 @@ impl District {
 pub struct Area {
     /// `park green cemetery school field allotments wood works prison fair pasture basin docks
     /// market lot rec` ... (what fills it is decided by this word).
-    pub kind: String,
-    pub name: String,
-    pub poly: Vec<P>,
-    pub bb: (f32, f32, f32, f32),
+    pub(crate) kind: String,
+    pub(crate) name: String,
+    pub(crate) poly: Vec<P>,
+    pub(crate) bb: (f32, f32, f32, f32),
 }
 
 /// A named place: a landmark on a site of its own beside a road, or just a name on the map.
 pub struct Place {
     /// A `plan::Kind` key (`church`, `pub`, `farm` ...) or one of the new ones: `prison`,
     /// `warehouse`, `station`, `hide` (the camp in the hills).
-    pub kind: String,
-    pub name: String,
-    pub x: f32,
-    pub z: f32,
+    pub(crate) kind: String,
+    pub(crate) name: String,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
     /// Which way its front looks (unit vector), towards the road it stands on.
-    pub face: P,
+    pub(crate) face: P,
     /// Half the side of the square site it takes; 0 for a name only.
-    pub half: f32,
+    pub(crate) half: f32,
 }
 
 pub struct Water {
     pub name: String,
-    pub width: f32,
-    pub pts: Vec<P>,
+    pub(crate) width: f32,
+    pub(crate) pts: Vec<P>,
 }
 
 pub struct Rail {
     pub name: String,
-    pub pts: Vec<P>,
+    pub(crate) pts: Vec<P>,
 }
 
 #[derive(Default)]
 pub struct Layout {
-    pub districts: Vec<District>,
-    pub areas: Vec<Area>,
-    pub places: Vec<Place>,
-    pub water: Vec<Water>,
-    pub rail: Vec<Rail>,
+    pub(crate) districts: Vec<District>,
+    pub(crate) areas: Vec<Area>,
+    pub(crate) places: Vec<Place>,
+    pub(crate) water: Vec<Water>,
+    pub(crate) rail: Vec<Rail>,
     /// The shore from north to south.
-    pub coast: Vec<P>,
+    pub(crate) coast: Vec<P>,
     /// Where two roads cross without meeting.
-    pub bridges: Vec<P>,
+    pub(crate) bridges: Vec<P>,
     /// The two ends of each viaduct: the road between them is carried level over the land.
-    pub viaducts: Vec<(P, P)>,
+    pub(crate) viaducts: Vec<(P, P)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

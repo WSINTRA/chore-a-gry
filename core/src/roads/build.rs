@@ -7,13 +7,13 @@ use std::collections::HashMap;
 /// A road as drawn, before it is cut into edges.
 #[derive(Clone)]
 pub struct Raw {
-    pub pts: Vec<P>,
-    pub class: Class,
-    pub name: u16,
-    pub oneway: bool,
-    pub gen: bool,
+    pub(crate) pts: Vec<P>,
+    pub(crate) class: Class,
+    pub(crate) name: u16,
+    pub(crate) oneway: bool,
+    pub(crate) gen: bool,
     /// A dead end of this road gets a turning head.
-    pub head: bool,
+    pub(crate) head: bool,
 }
 
 /// Spacing of the points along every centre line, metres.
@@ -30,15 +30,15 @@ fn key(p: P, c: f32) -> (i32, i32) {
 
 #[derive(Default)]
 pub struct Ctx {
-    pub raws: Vec<Raw>,
+    pub(crate) raws: Vec<Raw>,
     grid: HashMap<(i32, i32), Vec<(u32, u32)>>,
-    pub names: Vec<String>,
+    pub(crate) names: Vec<String>,
     /// Lines generated roads may not cross (the railway, the dual carriageway, wide water), each
     /// with the distance to keep from it.
     barriers: Vec<(Vec<P>, f32)>,
     bgrid: HashMap<(i32, i32), Vec<(u32, u32)>>,
     /// Polygons generated roads keep out of (parks, the cemetery, school fields ...), with their boxes.
-    pub keep_out: Vec<(Vec<P>, (f32, f32, f32, f32))>,
+    pub(crate) keep_out: Vec<(Vec<P>, (f32, f32, f32, f32))>,
 }
 
 impl Ctx {
