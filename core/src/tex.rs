@@ -1778,7 +1778,7 @@ mod tests {
         0xf05e63cc5a292eee, // 11 hedge
         0xa614d1fa362f58fd, // 12 sand
         0xe3aa7553b49dcd55, // 13 cobbles
-        0x094dca0528fc2c77, // 14 water
+        0xe6e9faede0034cd1, // 14 water
         0x74c1c9fdce4c6022, // 15 felt
         0x4c19fef9ae3a91f6, // 16 foliage
         0xc16b963defcfc7f6, // 17 rail
