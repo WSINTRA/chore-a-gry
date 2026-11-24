@@ -16,6 +16,20 @@ pub struct Heat {
     pub(crate) busting: bool,
 }
 
+/// STORY HOOK: what a story scene under way asks of the town's answer to him, set by the
+/// director every frame (`Director::hold`). Outside a scene it is all off and the police are as
+/// they always are.
+#[derive(Default, Clone, Copy, Debug)]
+pub struct StoryHold {
+    /// The police (and Mallone's lookouts) are stood down: no heat is raised, any there was is
+    /// let go. A scene's own stages bring them in (`escape`, `chase`).
+    pub(crate) stand_down: bool,
+    /// He cannot be hurt, knocked down, arrested or put in hospital (a cut scene, a conversation).
+    pub(crate) shield: bool,
+    /// Where he is put back when he goes down: where the stage he was on began.
+    pub(crate) retry: Option<(f32, f32, f32)>,
+}
+
 #[derive(Default)]
 pub(crate) struct Heli {
     pub(crate) active: bool,
@@ -34,7 +48,8 @@ pub(crate) struct Heli {
 
 impl Sim {
     pub fn crime(&mut self, pts: f32, min_level: u8) {
-        if self.player.dead {
+        // STORY HOOK: stood down for a scene's beats (`StoryHold`)
+        if self.player.dead || self.story.stand_down {
             return;
         }
         // PREJUDICE HOOK: the same act counts for more when it is him
@@ -196,9 +211,11 @@ impl Sim {
                 hl.respawn = 30.0;
                 let pos = v3(hl.x, ground_y(hl.x, hl.z) + 1.0, hl.z);
                 self.explode(pos, 13.0, 200.0, true);
-                self.crime(60.0, 5);
-                self.player.cash += 2000;
-                self.fx.push(Fx::Toast("POLICE CHOPPER DOWN  +\u{a3}2000".into()));
+                if !self.player.dead {
+                    self.crime(60.0, 5);
+                    self.player.cash += 2000;
+                    self.fx.push(Fx::Toast("POLICE CHOPPER DOWN  +\u{a3}2000".into()));
+                }
             }
             return;
         }

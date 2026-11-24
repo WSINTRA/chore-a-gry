@@ -85,9 +85,15 @@ pub(super) fn ray_sphere(o: V3, d: V3, c: V3, r: f32) -> Option<f32> {
     (t > 0.0).then_some(t)
 }
 
+/// Going down: the screen goes black over the last this many seconds before he is back on his
+/// feet (of the 4.5 s `end_run` gives), and comes back over `WAKE` seconds after (`down_fade`).
+const DOWN_FADE: f32 = 1.5;
+const WAKE: f32 = 1.4;
+
 impl Sim {
-    pub(super) fn hurt_player(&mut self, dmg: f32) {
-        if self.player.dead {
+    pub(crate) fn hurt_player(&mut self, dmg: f32) {
+        // STORY HOOK: nothing hurts him in a cut scene or a conversation (`StoryHold::shield`)
+        if self.player.dead || self.story.shield {
             return;
         }
         let a = self.player.armor.min(dmg);
@@ -104,7 +110,8 @@ impl Sim {
     }
 
     pub(super) fn end_run(&mut self, busted: bool) {
-        if self.player.dead {
+        // STORY HOOK: never arrested or put in hospital in a cut scene or a conversation
+        if self.player.dead || self.story.shield {
             return;
         }
         self.player.dead = true;
@@ -125,7 +132,10 @@ impl Sim {
             let p = &mut self.player;
             p.rag = Some(Box::new(Ragdoll::new(p.x, p.y, p.z, p.heading, v3(p.kx, p.vy.max(0.5), p.kz), &mut self.rng)));
         }
-        let loss = self.player.cash / 10;
+        // the fine or the bill is taken now, the sum the message says (not a tenth of whatever
+        // he has by the time he is back on his feet)
+        let loss = self.player.cash.max(0) / 10;
+        self.player.cash -= loss;
         if busted {
             self.fx.push(Fx::Big("NICKED".into(), format!("The muskra's took \u{a3}{} off you", loss)));
         } else {
@@ -135,42 +145,66 @@ impl Sim {
     }
 
     pub(super) fn respawn(&mut self) {
+        // (out of any vehicle he was put in while down: the harness's `mount`)
+        if let Some(i) = self.player_car() {
+            self.cars[i].driver = Driver::None;
+            self.player.car = None;
+        }
+        let retry = self.story.retry;
         let p = &mut self.player;
-        p.cash -= p.cash / 10;
         p.dead = false;
         p.rag = None;
         p.hp = 100.0;
         p.armor = 0.0;
         // on the pavement of a street a little way from where it ended (south of it when the
         // police took him, north when he was knocked down)
-        let n = crate::roads::net();
-        let want = [p.x, p.z + if self.busted { 90.0 } else { -90.0 }];
-        if let Some(sp) = n.spot_near(want, 2000.0) {
-            let q = n.pave(sp);
-            p.x = q[0];
-            p.z = q[1];
+        // STORY HOOK: in a scene, back where the stage he was on began (its retry point)
+        if let Some((x, z, h)) = retry {
+            p.x = x;
+            p.z = z;
+            p.heading = h;
+        } else {
+            let n = crate::roads::net();
+            let want = [p.x, p.z + if self.busted { 90.0 } else { -90.0 }];
+            if let Some(sp) = n.spot_near(want, 2000.0) {
+                let q = n.pave(sp);
+                p.x = q[0];
+                p.z = q[1];
+            }
+            p.heading = -PI / 2.0;
         }
         p.y = ground_y(p.x, p.z);
         p.kx = 0.0;
         p.kz = 0.0;
-        p.heading = -PI / 2.0;
         p.ammo = [-1, p.ammo[1].max(200), p.ammo[2].max(20), p.ammo[3].max(4)];
-        self.cam.yaw = -PI / 2.0;
+        self.cam.yaw = self.player.heading;
         self.clear_heat(None);
+        // the police go (a story scene's own constable and police car stay: they are its cast)
         for h in self.humans.iter_mut() {
-            if h.kind != HKind::Ped {
+            if h.kind != HKind::Ped && !h.actor {
                 h.remove = true;
             }
         }
         for c in self.cars.iter_mut() {
-            if c.kind.is_cop() {
+            if c.kind.is_cop() && !c.job {
                 c.dead = true;
             }
         }
         self.heli.active = false;
         self.heli.down = false;
         self.heli.respawn = 0.0;
+        self.wake_t = WAKE;
         self.fx.push(Fx::ClearBig);
+    }
+
+    /// How black the screen is for going down: it fades out over the last moments before he is
+    /// put back on his feet and in again after, so the move is never seen.
+    pub fn down_fade(&self) -> f32 {
+        if self.player.dead && self.respawn_t > 0.0 {
+            ((DOWN_FADE - self.respawn_t) / (DOWN_FADE - 0.3)).clamp(0.0, 1.0)
+        } else {
+            (self.wake_t / (WAKE - 0.4)).clamp(0.0, 1.0)
+        }
     }
 
     pub(super) fn hurt_human(&mut self, i: usize, dmg: f32, by_player: bool, kx: f32, kz: f32) {
@@ -221,7 +255,7 @@ impl Sim {
                 if by_player {
                     self.crime(14.0, 1);
                 }
-            } else if by_player {
+            } else if by_player && !self.player.dead {
                 self.crime(35.0, 3);
                 self.player.cash += 200;
             }
@@ -241,6 +275,9 @@ impl Sim {
     }
 
     pub fn knock_player(&mut self, secs: f32) {
+        if self.story.shield {
+            return;
+        }
         self.player.board = None;
         let p = &mut self.player;
         if p.car.is_some() || p.rag.is_some() {

@@ -253,3 +253,84 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
+
+/// 10's getaway (P1, P42, P44): the police are stood down for the scene's beats, so a knock on
+/// the way raises no heat; and with the van wrecked under him he goes down behind a fade and
+/// comes back where the stage began, the stage set up again with the van back on its mark, his
+/// cash only down by the bill.
+#[test]
+fn a_wrecked_getaway_goes_down_and_retries_the_stage_with_the_police_stood_down() {
+    let id = "10-the-warehouse";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.update(&mut sim, DT);
+    for _ in 0..20 {
+        if field(&d, "story_stage_id") == "away" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "away", "{}", d.snapshot());
+    run(&mut d, &mut sim, 0.5);
+    let start = (sim.player.x, sim.player.z);
+    d.mount(&mut sim, "getaway");
+    run(&mut d, &mut sim, 1.0);
+    assert!(sim.player.car.is_some(), "not on the van");
+    // what would have called them: running someone down, ramming a police car
+    sim.crime(40.0, 3);
+    run(&mut d, &mut sim, 0.5);
+    assert_eq!(sim.heat.level, 0, "the police came for a story beat");
+    sim.player.cash = 129;
+    let van = sim.player.car.unwrap();
+    let vi = sim.cars.iter().position(|c| c.id == van).unwrap();
+    sim.explode_car(vi);
+    assert!(sim.player.dead, "the van blew up and he was fine");
+    let paid = sim.player.cash;
+    assert!(paid <= 129, "cash went up to {paid} going down");
+    let mut fade: f32 = 0.0;
+    for _ in 0..(8.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        fade = fade.max(sim.down_fade());
+        if let Some(u) = d.ui(&sim) {
+            if sim.down_fade() > 0.5 {
+                assert!(!u.contains("\"fade\":0.00"), "the page is not told to fade: {u}");
+            }
+        }
+    }
+    assert!(fade > 0.99, "no fade going down");
+    assert!(!sim.player.dead);
+    assert!((sim.player.x - start.0).hypot(sim.player.z - start.1) < 1.0, "not back where the stage began");
+    assert_eq!(field(&d, "story_stage_id"), "away", "the stage moved on");
+    let job_car = sim.jobs.active.as_ref().filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
+    assert!(job_car.is_some_and(|c| c != van && sim.cars.iter().any(|v| v.id == c && !v.wreck && v.burn < 0.0)), "the stage is not set up again on a sound van: {:?}", sim.jobs.last);
+    assert!(sim.player.cash <= paid, "cash went up after going down");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// A cut scene shields him (P2): an arrest or a beating in it does not happen, and after the
+/// scene the police are as ever.
+#[test]
+fn a_cut_scene_shields_him_and_a_finished_scene_lets_the_police_back() {
+    let id = "09-the-exchange";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    skip_to(&mut d, &mut sim, "cut");
+    d.update(&mut sim, DT);
+    assert!(sim.story.shield && sim.story.stand_down);
+    sim.heat.level = 1;
+    sim.heat.busting = true;
+    sim.heat.bust_t = 5.0;
+    sim.hurt_player(500.0);
+    run(&mut d, &mut sim, 1.0);
+    assert!(!sim.player.dead, "nicked or flogged in a cut scene");
+    assert_eq!(sim.heat.level, 0);
+    d.stop(&mut sim);
+    d.update(&mut sim, DT);
+    assert!(!sim.story.shield && !sim.story.stand_down && sim.story.retry.is_none());
+    sim.crime(0.0, 1);
+    assert_eq!(sim.heat.level, 1, "outside a scene a crime calls them");
+}

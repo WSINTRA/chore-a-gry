@@ -774,7 +774,7 @@ function bookHtml(words) {
   return words.map((w) => `<li class="${w[4] >= 3 ? '' : 'heard'}"><b>${escHtml(w[0])}</b>${escHtml(w[1])}${w[4] >= 3 ? '' : ' \u00b7 heard'}</li>`).join('')
 }
 function drawStory(j) {
-  st.root.style.display = j.on || j.book || (j.lab && j.lab.length) ? 'block' : 'none'
+  st.root.style.display = j.on || j.book || j.fade > 0 || (j.lab && j.lab.length) ? 'block' : 'none'
   st.root.classList.toggle('lb', !!j.lb)
   el.hud.classList.toggle('cine', !!j.lb || !!j.hint)
   st.fade.style.opacity = j.fade || 0

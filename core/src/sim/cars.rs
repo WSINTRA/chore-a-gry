@@ -861,7 +861,7 @@ impl Sim {
         }
     }
 
-    pub(super) fn explode_car(&mut self, i: usize) {
+    pub(crate) fn explode_car(&mut self, i: usize) {
         let (x, z, p_hit, cop, was_player) = {
             let c = &mut self.cars[i];
             c.wreck = true;
@@ -875,7 +875,8 @@ impl Sim {
             self.hurt_player(250.0);
         }
         self.explode(v3(x, ground_y(x, z) + 1.0, z), 9.0, 140.0, p_hit);
-        if p_hit {
+        // (nothing is paid for what burns after he has gone down)
+        if p_hit && !self.player.dead {
             if cop {
                 self.crime(40.0, 3);
                 self.player.cash += 500;
@@ -933,6 +934,8 @@ impl Sim {
                 if rel >= 0.0 {
                     continue;
                 }
+                // (n points from b to a: how fast each was going into the other)
+                let (a_in, b_in) = ((-(ca.vx * nx + ca.vz * nz)).max(0.0), (cb.vx * nx + cb.vz * nz).max(0.0));
                 let j = -(1.3) * rel / (1.0 / ma + 1.0 / mb);
                 ca.vx += j / ma * nx;
                 ca.vz += j / ma * nz;
@@ -964,8 +967,10 @@ impl Sim {
                     let dmg = (imp - 4.0) * 1.3;
                     // ramming favours the player a little so chases last
                     let (fa, fb) = (if pa { 0.6 } else { 1.0 }, if pb { 0.6 } else { 1.0 });
-                    self.hurt_car(a, dmg * wa * 2.0 * fa, pb);
-                    self.hurt_car(b, dmg * (1.0 - wa) * 2.0 * fb, pa);
+                    // the wreck is his (and its bounty: `explode_car`) when he drove into it, not
+                    // when it drove into him (a police car ramming him, a roadblock)
+                    self.hurt_car(a, dmg * wa * 2.0 * fa, pb && b_in >= a_in);
+                    self.hurt_car(b, dmg * (1.0 - wa) * 2.0 * fb, pa && a_in >= b_in);
                     self.fx.push(Fx::Spark { p: v3(mx, ground_y(mx, mz) + 0.8, mz) });
                     if pa || pb {
                         self.fx.push(Fx::Sound { name: "crash", vol: (imp / 22.0).min(1.0) });

@@ -18,7 +18,7 @@ from `report.html` and from the frames.
 
 ## Scenes that cannot be finished or break as played
 
-- [ ] **P1 The getaway in 10 ends in a police shoot-out and the scene soft-locks.** `gpu-1/10-the-warehouse`
+- [x] **P1 The getaway in 10 ends in a police shoot-out and the scene soft-locks.** `gpu-1/10-the-warehouse`
   stage `away`, 1:41-2:07: taking Mallone's van (`story mount getaway`) counts as a theft
   ("KUSHTI +£89", "MUSKRA'S CALLED"), a knock on Dock Road brings armed response, a roadblock on
   Staithe Road burns the van and a police car explodes: heat 1 to 5 in 18 s (chopper, riot vans),
@@ -30,7 +30,19 @@ from `report.html` and from the frames.
   destroyed or whose rider goes down must put the vehicle back, as the pipeline doc promises),
   `core/src/sim/police.rs`, `core/src/sim.rs` (cash from wrecks). Fixed when: `--scene 10` finishes
   with `warehouse.out` set, and a run where the van is wrecked retries the stage.
-- [ ] **P2 The police arrest him one second into the exchange cut (09).** `gpu-1/09-the-exchange`
+  **Done.** Causes: the police (P42: a pedestrian run down at 1:41 called them, a roadblock and
+  the cars that rammed him burned it all up to heat 5), the bounties and the bill (P44), and going
+  down put him on a street far from the stage, which the journey never went back from. Fix: P42,
+  P44 and the stage retry point: going down in a stage he wakes where it began, behind a fade, as
+  its job is set up again with the van back on its mark (`ready_vehicle`). Proof:
+  `fix-police/10-the-warehouse` finishes at 2:21 with `warehouse.out`, `wooder` and `praster`, heat
+  and cops 0 the whole way (the getaway 1:35-2:19, `sheets/play-002.jpg`; a pedestrian run down at
+  1:55 called nobody). Wrecked: test `a_wrecked_getaway_goes_down_and_retries_the_stage_with_the_police_stood_down`,
+  and on WebGPU `remote.sh do` (`out/webgpu/police-wreck-retry`): the van mounted at heat 0
+  (`heat 3` raised nothing), written off and blown up with him in it, FLOGGED £12 (cash 129 to
+  117 and no more), the screen black, awake where the stage began on stage `away` with its job
+  set up again and a new van on the mark, mounted.
+- [x] **P2 The police arrest him one second into the exchange cut (09).** `gpu-1/09-the-exchange`
   6:56-7:38: on the walk in Mallone's lads start fist fights (lookout toasts, boxing HUD), the fight
   raises heat 1, two constables follow him through the side door, and 1.2 s into the `exchange` cut
   NICKED (-£12) fires over Garbo's "Hands, Ladjo" (`frames/t00455.jpg`, `ev/e004534.jpg`); he is
@@ -41,6 +53,17 @@ from `report.html` and from the frames.
   `core/src/story/director.rs` (a cut suspends heat and arrests, and pins the cast to its marks
   each shot). Fixed when: `--scene 09` shows no fight, no police in the warehouse and Ladjo with
   Sophi in shot 11.
+  **Done.** Cause: the walk in raised Mallone's threat (`gang.rs` `gang_lookouts`: a lookout's call
+  sends lads, the fight raises heat 1), and nothing kept the police out of a cut: at heat 1 an
+  officer within 2.4 m sets `heat.busting` (`sim/police.rs` `cop_update`) and `Sim::step` calls
+  `end_run(true)` 1.3 s later, which moves him out of the car park and off the cut's marks.
+  Fix: the stand-down of P42 (no lookout calls or heat in a scene) and `StoryHold::shield`
+  (set while the director has control: cut scenes and conversations): `hurt_player`,
+  `knock_player` and `end_run` (`sim/hazards.rs`) do nothing, so he is never hurt, knocked down,
+  arrested or put in hospital in one. Proof: `fix-police/09-the-exchange` heat 0, gang threat 0,
+  no fight (`box_foes` 0) and no NICKED for the whole run; the `exchange` cut 7:19-8:47 plays with
+  him on his marks: "Got him" on him (`ev/e004910.jpg`), shot 11 Sophi with Ladjo at 8:17
+  (`ev/e004970.jpg`); scene done at 8:48.
 - [ ] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
   the last scene's trap.** `continuous-try1` 20:45-29:54: 04 began with him still on 03's trap
   (parked across the pavement; pulling out it hit a car: "HEAT x1" at the scene's start, 18:50,
@@ -199,6 +222,9 @@ from `report.html` and from the frames.
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
   wreck burns there in a re-run.
+  **Not the police (checked with P42):** heat and cops are 0 for the whole of `gpu-1/08-the-ordeal`
+  and the explosions at 1:46-1:52 are traffic crashing into itself (`frames/t00106.jpg`); left for
+  the traffic and vehicles work (`core/src/sim/cars.rs`).
 - [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
@@ -295,7 +321,7 @@ from `report.html` and from the frames.
 
 ## The road back, the viaduct and home (11, 12)
 
-- [ ] **P42 The police are not stood down for the story's beats.** `continuous` 26:14-26:21: 05's
+- [x] **P42 The police are not stood down for the story's beats.** `continuous` 26:14-26:21: 05's
   `safe` narration ("They followed him as far as the allotments...") plays while two armed officers
   keep shooting at his stopped car; it burns and he is FLOGGED as the narration says he got away
   (`frames/t01576.jpg`, `t01580.jpg`). `11-the-road-back-try1` 0:32-0:46: in Mallone's chase the
@@ -303,18 +329,48 @@ from `report.html` and from the frames.
   `t00045.jpg`). See also P1 (10) and P2 (09). Likely `core/src/story/director.rs` (a stage or cut
   holds or clears heat), `core/src/sim/police.rs`. Fixed when: no heat or police in those beats in
   a re-run.
+  **Done.** Cause: nothing in a story scene held the police: `Sim::crime` (`core/src/sim/police.rs`)
+  raised heat for anything the scene's driving or fights did, and `cop_update`, `dispatch` and the
+  chopper answered it as in free play; Mallone's lookouts (`gang.rs` `gang_lookouts`) rang ahead
+  on any walk onto his ground. Fix: `StoryHold` (`sim/police.rs`), set every frame by
+  `Director::hold` (`story/director/stage.rs`): while a scene runs the police are stood down
+  (`crime` raises nothing; `Sim::step` lets any heat there was go quietly, so the cars stop
+  chasing, officers go back to walking, the chopper leaves) and the lookouts are held
+  (`gang.rs`, as in captivity), except in a stage built on them (`escape` for the police; a
+  `chase` forces Mallone's motors as before). Outside a scene nothing changes (tests
+  `the_police_stand_down_for_a_story_and_come_as_ever_outside_one`;
+  smoke, escape, stealth and gang pass).
+  Proof: `fix-police-b/05-crossing-over`: heat 0 and no police for the whole run, the chase
+  1:52-3:00 and the `safe` narration from 3:00 (`frames/t00180.jpg`); `fix-police-b/11-the-road-back`:
+  heat 0, cops 0 through Mallone's chase 0:18-2:07 and the rest of the scene (`frames/t00060.jpg`).
 - [ ] **P43 A failed story chase is never set up again (11).** `11-the-road-back-try1` 0:46: after
   FLOGGED ("JOB LOST: you were in no state to finish it") `story_n` stays 1 with the same objective;
   Mallone's lads beat him, he is NICKED at 1:25, and three gang cars stand parked with nobody
   chasing (2:10-4:48, `frames/t00047.jpg`). The stage only finished when the run drove to its mark
   with no pursuers. Same family as P1. Likely `core/src/story/director.rs` (a stage's job failing).
   Fixed when: a failed chase restarts with its motors.
-- [ ] **P44 Going down: no fade, back on the street beside the wreck, and cash jumps.** FLOGGED
+- [x] **P44 Going down: no fade, back on the street beside the wreck, and cash jumps.** FLOGGED
   ("Patched up at the General") puts him 82-92 m away on the street with no fade (`continuous`
   26:25 and 71:18, `frames/t01585.jpg`, `t04279.jpg`; `11-the-road-back-try1` 0:50 inside Mallone's
   ground, beaten again); cash goes from £129 to £2,908 (`10` 1:59-2:07) and from £141 to £1,533
   (`11` 0:51) while the hospital charges £14-£122. Likely `core/src/sim.rs` (respawn, cash from
   wrecks). Fixed when: he wakes at the General behind a fade and his cash only goes down.
+  **Done.** Causes: `respawn` (`sim/hazards.rs`) moved him 90 m to a street with no fade, and
+  charged a tenth of the cash he had on waking, not the sum `end_run` had shown; and bounties were
+  paid for wrecks that were not his and while he was down: a car that rammed him was marked his
+  (`collide_cars`, `sim/cars.rs`: `p_hit` for any car touching his), so a roadblock burning paid
+  £500 a police car (`explode_car`), £200 an officer caught in it (`hurt_human`) and £2,000 for a
+  chopper brought down by any blast (`update_heli`): the £129 to £2,908 in 10 (about £1,220 at the
+  FLOGGED, more burning after). Fix: the bill or fine is taken in `end_run`, the sum it says;
+  nothing is paid while he is down; a collision is his only when he drove into the other car;
+  the screen fades out over the last 1.5 s before he is moved and back in after (`Sim::down_fade`,
+  told to the page as the story's fade, in a scene or not; `executor-wasm/main.js` shows it); in a
+  story scene he wakes where the stage he was on began (`StoryHold::retry`, recorded when a stage
+  begins), and the scene's own police car and constable are left. Outside a scene he still wakes
+  on a street near by: the town has no General to put him at yet. Proof: tests
+  `going_down_fades_costs_what_it_says_and_puts_him_back_at_the_retry`, `a_car_that_rams_him_is_not_his_wreck`;
+  `fix-police-b/11-the-road-back` 7:46 FLOGGED (£39) with the screen going down to black
+  (`frames/t00466.jpg`, `t00469.jpg`); the wrecked-van run under P1.
 - [ ] **P45 In 11's hide talk Ladjo's lines cut to the constable 126 m away.**
   `11-the-road-back-try1` 20:12 (`frames/t01213.jpg`): for m4 and m8 the camera sits behind the
   constable at the Garth Road roadblock with the LADJO subtitle and no Ladjo. Likely
