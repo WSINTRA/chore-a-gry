@@ -314,7 +314,7 @@ from `report.html` and from the frames.
   constable at the Garth Road roadblock with the LADJO subtitle and no Ladjo. Likely
   `core/src/story/director.rs` (talk shot speaker lookup picks the cast `constable`). Fixed when:
   his lines are shot on him.
-- [ ] **P46 11's marks: no way out the back, Number 31's door on a fence.** The `ginnel` target is
+- [x] **P46 11's marks: no way out the back, Number 31's door on a fence.** The `ginnel` target is
   25 m away across a garden fence with no gap (`11-the-road-back-try1` 21:02, `frames/t01262.jpg`;
   the run jumped in both runs); `door31` puts the beam on the party fence between two gardens
   (10:36, `t00636.jpg`). Likely `story/scenes/11-the-road-back.txt` marks, `core/src/town` back
