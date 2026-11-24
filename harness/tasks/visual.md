@@ -72,11 +72,17 @@ are not listed here.
   also `139`, `140`, `173`). Likely `town/graph.rs` `node_surface` (the give-way fan for oneway and
   dual arms meeting at shallow angles). Fixed when: slips merge as tapers with edge and lane
   lines, and no black sliver.
-- [ ] **V7 Turning-head tarmac spills past its kerb ring.** At the cul-de-sac by Langrigg School
+- [x] **V7 Turning-head tarmac spills past its kerb ring.** At the cul-de-sac by Langrigg School
   Field the tarmac under the kerbed semicircle is a larger square running onto the verge and field.
   `patrol-turning-head` (`gpu-1/shots/075-place-langrigg-school-field-aerial.jpg`). Likely
   `town/graph.rs` `node_surface` (turning head patch not clipped to the ring). Fixed when: the
   tarmac stops at the kerb all round.
+  Done: not the turning head but the ground under it. `town/graph.rs` `under_road` (the ground is
+  tarmac under a road, so grass tufts do not grow through it) measured a point across the nearest
+  stretch of road only, so a road ran on as tarmac ground for 22 m past its end, a corridor wide:
+  out of every cul-de-sac, a lane's end, a junction's corners. Now a point must be square to some
+  stretch of road; past a dead end it is not, and inside a junction only within a road's
+  carriageway. After: `harness/out/vfix-after/patrol-turning-head/`.
 - [ ] **V8 Harbour basin edge is a staircase of square steps.** The west edge of Skelby Harbour by
   the Coast Road is a run of 4 m square steps of grass bank and water. `patrol-harbour-steps`
   (`gpu-1/shots/020-place-beckfoot-bridge-aerial.jpg`). Likely `town/graph.rs` `water_square` /

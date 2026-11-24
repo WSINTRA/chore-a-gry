@@ -8,7 +8,7 @@
 use super::*;
 use crate::plan::Landmark;
 use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
-use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, sub, unit, Class, Net, NodeKind, Surface, P};
+use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, seg_dist, sub, unit, Class, Net, NodeKind, Surface, P};
 use std::fmt::Write;
 use crate::grid::{CELL, cell_of, road_x, road_z};
 use crate::math::{Rng, hash, smooth01};
@@ -192,9 +192,37 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
             _ => {}
         }
     }
-    let Some(h) = n.nearest(p[0], p[1], 22.0) else { return false };
-    let c = n.edges[h.edge as usize].class;
-    h.off.abs() < c.corridor() - IN && !gr.on_span(h.edge, h.s)
+    // within the corridor of some stretch of road, square to it, and never beyond the end of a
+    // road: a dead end stops square at its end, and where roads meet only the junction's middle
+    // (within the carriageway of a road into it) is, its corners are the arms' own. (Measured
+    // across the nearest stretch alone, a road ran on for 22 m past its end as a strip of tarmac
+    // ground, out of a cul-de-sac, a lane's end and across a junction's corners.)
+    let mut hit = false;
+    n.segs_near(p[0], p[1], 22.0, |e, k| {
+        if hit {
+            return;
+        }
+        let ed = &n.edges[e as usize];
+        let c = ed.class;
+        let (k, last) = (k as usize, ed.pts.len() - 2);
+        let (d, t) = seg_dist(p, ed.pts[k], ed.pts[k + 1]);
+        if d >= c.corridor() - IN {
+            return;
+        }
+        let s = ed.cum[k] + (ed.cum[k + 1] - ed.cum[k]) * t;
+        let end = if t <= 0.0 && k == 0 { Some(ed.a) } else if t >= 1.0 && k == last { Some(ed.b) } else { None };
+        let ok = match end {
+            None => true,
+            // (where one road runs on into the next, round the outside of the bend)
+            Some(ni) => match n.nodes[ni as usize].out.len() {
+                0 | 1 => false,
+                2 => true,
+                _ => d < c.half(),
+            },
+        };
+        hit = ok && !gr.on_span(e, s);
+    });
+    hit
 }
 
 /// One square of the ground whose corners are covered with different things (`kq`, in the order
