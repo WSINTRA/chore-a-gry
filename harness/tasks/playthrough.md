@@ -18,7 +18,7 @@ from `report.html` and from the frames.
 
 ## Scenes that cannot be finished or break as played
 
-- [ ] **P1 The getaway in 10 ends in a police shoot-out and the scene soft-locks.** `gpu-1/10-the-warehouse`
+- [x] **P1 The getaway in 10 ends in a police shoot-out and the scene soft-locks.** `gpu-1/10-the-warehouse`
   stage `away`, 1:41-2:07: taking Mallone's van (`story mount getaway`) counts as a theft
   ("KUSHTI +£89", "MUSKRA'S CALLED"), a knock on Dock Road brings armed response, a roadblock on
   Staithe Road burns the van and a police car explodes: heat 1 to 5 in 18 s (chopper, riot vans),
@@ -30,6 +30,18 @@ from `report.html` and from the frames.
   destroyed or whose rider goes down must put the vehicle back, as the pipeline doc promises),
   `core/src/sim/police.rs`, `core/src/sim.rs` (cash from wrecks). Fixed when: `--scene 10` finishes
   with `warehouse.out` set, and a run where the van is wrecked retries the stage.
+  **Done.** Causes: the police (P42: a pedestrian run down at 1:41 called them, a roadblock and
+  the cars that rammed him burned it all up to heat 5), the bounties and the bill (P44), and going
+  down put him on a street far from the stage, which the journey never went back from. Fix: P42,
+  P44 and the stage retry point: going down in a stage he wakes where it began, behind a fade, as
+  its job is set up again with the van back on its mark (`ready_vehicle`). Proof:
+  `fix-police/10-the-warehouse` finishes at 2:21 with `warehouse.out`, `wooder` and `praster`, heat
+  and cops 0 the whole way (the getaway 1:35-2:19, `sheets/play-002.jpg`; a pedestrian run down at
+  1:55 called nobody). Wrecked: test `a_wrecked_getaway_goes_down_and_retries_the_stage_with_the_police_stood_down`,
+  and on WebGPU `remote.sh do` (`out/webgpu/police-wreck-retry`): the van mounted at heat 0
+  (`heat 3` raised nothing), written off and blown up with him in it, FLOGGED £12 (cash 129 to
+  117 and no more), the screen black, awake where the stage began on stage `away` with its job
+  set up again and a new van on the mark, mounted.
 - [x] **P2 The police arrest him one second into the exchange cut (09).** `gpu-1/09-the-exchange`
   6:56-7:38: on the walk in Mallone's lads start fist fights (lookout toasts, boxing HUD), the fight
   raises heat 1, two constables follow him through the side door, and 1.2 s into the `exchange` cut
