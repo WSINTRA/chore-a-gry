@@ -423,6 +423,13 @@ on frame rate.
     Their damage goes with the other hazards (10.1e), the police's with the police (10.1d).
   - [x] **10.1d** `sim/police.rs`: `Heat` (a crime raises it, it cools), dispatching police
     cars, the officers on foot and their shooting, the helicopter.
+  - [x] **10.1e** `sim/hazards.rs`: what hurts. The weapons (`WEAPONS`) and the player's fire,
+    ray casting, explosions, harm to the player and the townspeople (knocked down, killed,
+    nicked, patched up: `sim.rs`'s "damage" section, less the cars'), rockets, pickups, and the
+    loose props and broken hydrants. (The script's first cut of `WEAPONS` stopped at the first
+    `{` inside the array; the compiler refused it and the script now ends a `const` at its `;`.
+    The check now also asks that each file's lines keep their old order, and the three moves
+    before were checked again with it.)
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
@@ -603,3 +610,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.1b sim/cars.rs (sim.rs 3917 -> 2984 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1c sim/people.rs (sim.rs 2162 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1d sim/police.rs (sim.rs 1865 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1e sim/hazards.rs (sim.rs 1200 lines; 10 files over 1000 code lines, 42% of code) | 5.5 | 21/35 | 772 | 67% | 0 |
