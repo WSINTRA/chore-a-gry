@@ -383,6 +383,11 @@ impl Sim {
     /// (`world::neighbors`); ordinary traffic keeps out of dead ends and turns back only when
     /// there is no other way on.
     pub(crate) fn pick_next(&mut self, ai: &Ai, chase: bool) -> (i32, i32) {
+        self.pick_next_to(ai, chase, false)
+    }
+
+    /// The same for a horse and trap (`trap`), kept off roads closed to traps as well.
+    pub(crate) fn pick_next_to(&mut self, ai: &Ai, chase: bool, trap: bool) -> (i32, i32) {
         let (nb, n) = neighbors(ai.ti, ai.tj);
         if n == 0 {
             return (ai.fi, ai.fj);
@@ -424,7 +429,7 @@ impl Sim {
             }
             // STORY HOOK: not on to a road a story scene keeps clear while there is another way
             if !self.closed.is_empty() {
-                let open: Vec<(i32, i32)> = on[..m].iter().copied().filter(|k| !self.closed_between(ai.ti, k.0)).collect();
+                let open: Vec<(i32, i32)> = on[..m].iter().copied().filter(|k| !self.closed_between_to(ai.ti, k.0, trap)).collect();
                 if !open.is_empty() && open.len() < m {
                     return open[self.rng.idx(open.len())];
                 }
@@ -560,7 +565,7 @@ impl Sim {
                     // DRIVEN HOOK: somebody taking the player somewhere goes the shortest way
                     None => match self.driven_next(i, &ai) {
                         Some(n) => n,
-                        None => self.pick_next(&ai, false),
+                        None => self.pick_next_to(&ai, false, kind == CarKind::Trap),
                     },
                 };
                 ai.ni = n.0;

@@ -134,26 +134,42 @@ pub(super) fn cruise(ai: &Ai) -> f32 {
 }
 
 impl Sim {
-    /// STORY HOOK: does edge `e` run through a stretch a story scene keeps clear (`Sim::closed`)?
+    /// STORY HOOK: does edge `e` run through a stretch a story scene keeps clear of everything
+    /// (`Sim::closed`)?
     pub(crate) fn closed_edge(&self, e: u32) -> bool {
+        self.closed_edge_to(e, false)
+    }
+
+    /// The same for a vehicle: `trap` is a horse and trap, kept off the stretches closed to traps
+    /// only as well.
+    pub(crate) fn closed_edge_to(&self, e: u32, trap: bool) -> bool {
         if self.closed.is_empty() {
             return false;
         }
         let ed = &roads::net().edges[e as usize];
-        self.closed.iter().any(|&(x, z, r)| ed.pts.iter().any(|p| (p[0] - x).hypot(p[1] - z) < r))
+        self.closed.iter().any(|&(x, z, r, only)| (trap || !only) && ed.pts.iter().any(|p| (p[0] - x).hypot(p[1] - z) < r))
     }
 
     /// The same for the road from junction `a` to junction `b`.
     pub(crate) fn closed_between(&self, a: i32, b: i32) -> bool {
+        self.closed_between_to(a, b, false)
+    }
+
+    pub(crate) fn closed_between_to(&self, a: i32, b: i32, trap: bool) -> bool {
         if self.closed.is_empty() || a < 0 || b < 0 {
             return false;
         }
-        roads::net().edge_between(a as u32, b as u32).is_some_and(|e| self.closed_edge(e))
+        roads::net().edge_between(a as u32, b as u32).is_some_and(|e| self.closed_edge_to(e, trap))
     }
 
-    /// Is a point in a stretch kept clear?
+    /// Is a point in a stretch kept clear of everything?
     pub(crate) fn in_closed(&self, x: f32, z: f32) -> bool {
-        self.closed.iter().any(|&(cx, cz, r)| (x - cx).hypot(z - cz) < r)
+        self.in_closed_to(x, z, false)
+    }
+
+    /// Is a point in a stretch kept clear (of traps too, for `trap`)?
+    pub(crate) fn in_closed_to(&self, x: f32, z: f32, trap: bool) -> bool {
+        self.closed.iter().any(|&(cx, cz, r, only)| (trap || !only) && (x - cx).hypot(z - cz) < r)
     }
 
     /// Should car `i` wait at the mouth of the junction ahead? It gives way when it is about
@@ -214,7 +230,8 @@ impl Sim {
             let lanes = matches!(ed.class, Class::Lane);
             let none_about = !self.cars.iter().any(|c| c.is_trap() && c.driver == Driver::Ai);
             let p_trap = if ed.class == Class::Dual { 0.0 } else if lanes { 0.32 } else if none_about { 0.16 } else { 0.067 };
-            let trap = self.rng.chance(p_trap) || self.force_trap;
+            // (a road a story scene keeps clear of traps gets a car instead: `clear ... traps`)
+            let trap = self.rng.chance(p_trap) && !self.closed_edge_to(e, true) || self.force_trap;
             let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
             let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
             let id = self.spawn_car(kind, p[0], p[1], hd, col);
@@ -225,8 +242,8 @@ impl Sim {
                 next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
             }
             // (not on to a road a story scene keeps clear, when there is another way)
-            if self.closed_between(to as i32, next.0) {
-                if let Some(k) = nn[..nc].iter().find(|k| k.0 != from as i32 && !self.closed_between(to as i32, k.0)) {
+            if self.closed_between_to(to as i32, next.0, trap) {
+                if let Some(k) = nn[..nc].iter().find(|k| k.0 != from as i32 && !self.closed_between_to(to as i32, k.0, trap)) {
                     next = *k;
                 }
             }

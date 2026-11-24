@@ -332,7 +332,7 @@ impl Director {
 /// passers-by on it go, out of sight (`all`: at once, the picture has changed): the cars and
 /// traps the town drives, and the people walking. The scene's own people and vehicles, whatever
 /// he has driven there and left, the cars at the kerbs, anybody fighting and the police on foot
-/// stay.
+/// stay. A road kept clear of traps only (`clear <mark> <radius> traps`) loses only its traps.
 pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
     if sim.closed.is_empty() {
         return;
@@ -342,7 +342,11 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         .cars
         .iter()
         // (on it, or on the way on to it where there is no other way: a bend before the deck)
-        .filter(|c| !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && sim.jobs.own_of(c.id) == 0 && (sim.in_closed(c.x, c.z) || c.ai.as_ref().is_some_and(|ai| sim.closed_between(ai.fi, ai.ti) || sim.closed_between(ai.ti, ai.ni))) && (all || !sim.in_sight(c.x, c.z, 3.0)))
+        // (a horse and trap also off a road kept clear of traps only: `clear ... traps`)
+        .filter(|c| {
+            let t = c.is_trap();
+            !mine.contains(&c.id) && c.driver == Driver::Ai && !c.job && sim.jobs.own_of(c.id) == 0 && (sim.in_closed_to(c.x, c.z, t) || c.ai.as_ref().is_some_and(|ai| sim.closed_between_to(ai.fi, ai.ti, t) || sim.closed_between_to(ai.ti, ai.ni, t))) && (all || !sim.in_sight(c.x, c.z, 3.0))
+        })
         .map(|c| c.id)
         .collect();
     sim.cars.retain(|c| !cars.contains(&c.id));

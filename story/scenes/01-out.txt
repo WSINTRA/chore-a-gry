@@ -41,6 +41,11 @@ mark home     green   centre -16 -10
 
 cast constable at copmark face corner gesture fold face wary
 
+# the prison road is cars only (the town's horses and traps are kept off it): over every shot
+# of the release, the long lens from wallend 80 m up the verge and the shots from over the road,
+# and the walk to the stop; the bus takes him out of it into town
+clear kerb 250 traps
+
 # ------------------------------------------------------------------ stages
 
 # the cob has been gone a fortnight (scene 02 finds him): off his tether from the start, so he is

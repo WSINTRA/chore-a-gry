@@ -317,7 +317,7 @@ impl Director {
         }
         // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
         // on it go once out of sight (or at the first cut: `sight.rs`)
-        sim.closed = sc.clear.iter().filter_map(|(m, r, _)| marks.get(m).map(|p| (p.0, p.1, *r))).collect();
+        sim.closed = sc.clear.iter().filter_map(|(m, r, traps, _)| marks.get(m).map(|p| (p.0, p.1, *r, *traps))).collect();
         let start = match &sc.start {
             Some(Start::Teleport(m)) => Some(m),
             Some(Start::At(m)) if jump => Some(m),

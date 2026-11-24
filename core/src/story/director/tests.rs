@@ -518,3 +518,36 @@ fn a_scene_keeps_its_road_clear_of_traffic() {
     d.stop(&mut sim);
     assert!(sim.closed.is_empty(), "the road is not opened again");
 }
+
+/// A road kept clear of traps only (`clear <mark> <radius> traps`, 01-out's prison road): a
+/// horse and trap on it goes at the cut, a car stays, and the traffic sent there is cars.
+#[test]
+fn a_road_kept_clear_of_traps_keeps_its_cars() {
+    let id = "01-out";
+    let mut sim = Sim::new(20267);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.update(&mut sim, DT);
+    assert!(sim.closed.len() == 1 && sim.closed[0].3, "not closed to traps only: {:?}", sim.closed);
+    let (kx, kz, _) = d.mark("kerb").unwrap();
+    let e = crate::roads::net().nearest(kx, kz, 30.0).unwrap().edge;
+    assert!(sim.closed_edge_to(e, true) && !sim.closed_edge(e), "the prison road is closed to cars too");
+    let trap = sim.spawn_car(CarKind::Trap, kx + 20.0, kz, 0.0, 0);
+    let car = sim.spawn_car(CarKind::Sedan, kx - 20.0, kz, 0.0, 0);
+    for c in sim.cars.iter_mut().filter(|c| c.id == trap || c.id == car) {
+        c.driver = Driver::Ai;
+    }
+    d.flush(&mut sim);
+    assert!(!sim.cars.iter().any(|c| c.id == trap), "the trap is left on the prison road");
+    assert!(sim.cars.iter().any(|c| c.id == car), "a car went with the traps");
+    // traffic keeps coming, none of it traps on the prison road
+    let mut cars = 0;
+    for _ in 0..60 {
+        run(&mut d, &mut sim, 0.5);
+        assert!(!sim.cars.iter().any(|c| c.is_trap() && c.driver == Driver::Ai && sim.in_closed_to(c.x, c.z, true)), "a trap on the prison road");
+        cars = cars.max(sim.cars.iter().filter(|c| !c.is_trap() && c.driver == Driver::Ai && sim.in_closed_to(c.x, c.z, true)).count());
+    }
+    assert!(cars > 0, "no cars on the prison road");
+    d.stop(&mut sim);
+    assert!(sim.closed.is_empty());
+}

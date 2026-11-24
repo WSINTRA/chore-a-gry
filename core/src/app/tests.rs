@@ -271,8 +271,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // `cool`, the fight panel's `bias`, the siren in `audio`), so the police and the gang lad
     // they would have sent never come (`humans`, `cars`, `nodes`) and the traffic drawn after
     // that differs (a horse and trap at frame 610: `traps`, `trap_dist`, `hooves`); frames
-    // before the scene are told as they were)
-    const GOLDEN: u64 = 0xc7fcc262ace888f2;
+    // before the scene are told as they were. 01-out keeps the prison road clear of traps
+    // (`clear kerb 250 traps`): that trap, drawn 202 m from him on the Coast Road, is a car
+    // instead (the same draws: `cars` as before; `traps`, `trap_dist`, `hooves`, `nodes`))
+    const GOLDEN: u64 = 0xc30f3e6ac1571089;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

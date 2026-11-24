@@ -449,9 +449,10 @@ pub struct Scene {
     pub(crate) cast: Vec<Placement>,
     pub(crate) vehicles: Vec<VehicleDef>,
     pub(crate) props: Vec<PropDef>,
-    /// `clear <mark> <radius>`: the road round a mark kept clear of traffic, traps and passers-by
-    /// while the scene runs: (mark, radius, line).
-    pub(crate) clear: Vec<(String, f32, usize)>,
+    /// `clear <mark> <radius> [traps]`: the road round a mark kept clear of traffic, traps and
+    /// passers-by while the scene runs, or with `traps` of horses and traps only: (mark, radius,
+    /// traps only, line).
+    pub(crate) clear: Vec<(String, f32, bool, usize)>,
     pub(crate) stages: Vec<StageDef>,
     pub(crate) dialogues: Vec<Dialogue>,
     pub(crate) cuts: Vec<Cut>,
@@ -1149,7 +1150,17 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 }
                 s.vehicles.push(v);
             }
-            "clear" if t.len() >= 3 => s.clear.push((a(1), num(t.get(2)).unwrap_or(0.0), n)),
+            "clear" if t.len() >= 3 => {
+                let traps = match t.get(3).map(|w| w.as_str()) {
+                    None => false,
+                    Some("traps") => true,
+                    Some(_) => {
+                        p.err(n, "clear is `clear <mark> <radius>` or `clear <mark> <radius> traps`");
+                        false
+                    }
+                };
+                s.clear.push((a(1), num(t.get(2)).unwrap_or(0.0), traps, n))
+            }
             "prop" if t.len() >= 5 && t[3] == "at" => {
                 let face = if a(5) == "face" { parse_face(&t, 6).unwrap_or(Face::Place) } else { Face::Place };
                 s.props.push(PropDef { id: a(1), kind: a(2), mark: a(4), face, line: n });

@@ -389,7 +389,7 @@ pub fn check(story: &Story) -> Report {
             }
             c.face(sc, pr.line, &pr.face);
         }
-        for (m, r, line) in &sc.clear {
+        for (m, r, _, line) in &sc.clear {
             if sc.mark(m).is_none() {
                 c.err(f, *line, format!("unknown mark \"{}\"", m));
             }
