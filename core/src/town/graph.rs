@@ -1638,11 +1638,18 @@ fn quay_square(p: &mut Parts, n: &Net, gr: &ground::Ground, v: [V3; 4]) {
 }
 
 /// The harbour's walls: a stone face down into the water along every side of the basin and a
-/// coping along its top, but where the docks' own quay is, across its mouth to the sea, and
-/// where a beck comes in.
+/// coping along its top, but where the docks' own quay is (`town::docks` builds its edge),
+/// across its mouth to the sea, and where a beck comes in. The coping is a kerb to a vehicle:
+/// its wheels meet it as a low wall, so nothing is driven over the edge to hang there (a man on
+/// foot steps up on it and off). Where a working quay's paving (`quay`, `docks`) comes to the
+/// edge, cast-iron bollards stand back from it every ten metres, as on the docks' own quay; not
+/// by the Coble Landing, where the cobles are hauled up.
 fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
     let lay = &n.layout;
     let is = |q: P, k: &str| lay.area_at(q).is_some_and(|a| lay.areas[a].kind == k);
+    // the stretch `town::docks` gives its own coping, bollards and ladders
+    let docks_quay = |q: P| crate::docks::local(q[0], q[1]).is_some_and(|(lx, lz)| (lz - crate::docks::QUAY_Z).abs() < 2.0 && lx > crate::docks::QUAY_X.0 - 1.0 && lx < crate::docks::QUAY_X.1 + 1.0);
+    let landing: Vec<P> = lay.places.iter().filter(|p| p.kind == "harbour").map(|p| [p.x, p.z]).collect();
     for a in lay.areas.iter().filter(|a| a.kind == "basin") {
         let m = a.poly.len();
         for k in 0..m {
@@ -1660,7 +1667,7 @@ fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 let (a0, a1) = (add(p0, mul(d, s0)), add(p0, mul(d, s1)));
                 let c = lerp(a0, a1, 0.5);
                 let out = add(c, mul(into, -3.0));
-                if !inside(x0, z0, c) || c[0] > lay.shore(c[1]) - 0.5 || is(out, "docks") || matches!(ground::water_level(out[0], out[1]), Some((_, ground::Body::Beck))) {
+                if !inside(x0, z0, c) || c[0] > lay.shore(c[1]) - 0.5 || docks_quay(c) || matches!(ground::water_level(out[0], out[1]), Some((_, ground::Body::Beck))) {
                     continue;
                 }
                 let top = |q: P| ground::quay_y(q[0] - into[0] * 0.3, q[1] - into[1] * 0.3);
@@ -1672,18 +1679,45 @@ fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 let face = [fb, fa, v3(a0[0], t0, a0[1]), v3(a1[0], t1, a1[1])];
                 let uv = [(ub, -fb.y / tv), (ua, -fa.y / tv), (ua, -t0 / tv), (ub, -t1 / tv)];
                 g.p.tex(T_STONE).quad2(face, uv);
-                // the coping: dressed stone a hand proud, a little over the water
+                // the coping: dressed stone a kerb's height proud, a little over the water, its
+                // landward face showing above the quay
                 let (c0, c1) = (add(a0, mul(into, 0.25)), add(a1, mul(into, 0.25)));
                 let (b0, b1) = (add(a0, mul(into, -0.45)), add(a1, mul(into, -0.45)));
-                let h = 0.12;
+                let h = COPING_H;
                 let top_q = [v3(c0[0], t0 + h, c0[1]), v3(c1[0], t1 + h, c1[1]), v3(b1[0], t1 + h, b1[1]), v3(b0[0], t0 + h, b0[1])];
                 g.p.col(0x8a857a).quad2(top_q, [(0.0, 0.0); 4]);
                 let lip = [v3(c1[0], t1 - 0.05, c1[1]), v3(c0[0], t0 - 0.05, c0[1]), v3(c0[0], t0 + h, c0[1]), v3(c1[0], t1 + h, c1[1])];
                 g.p.col(0x77736a).quad2(lip, [(0.0, 0.0); 4]);
+                let back = [v3(b0[0], t0 - 0.05, b0[1]), v3(b1[0], t1 - 0.05, b1[1]), v3(b1[0], t1 + h, b1[1]), v3(b0[0], t0 + h, b0[1])];
+                g.p.col(0x6e6a62).quad2(back, [(0.0, 0.0); 4]);
+                // solid to wheels across the edge (centred on it, so the tile that draws a
+                // piece keeps its collider); a man's step clears it
+                g.c.obbs.push(Obb { cx: c[0], cz: c[1], ax: d[0], az: d[1], hx: (s1 - s0) * 0.5 + 0.05, hz: 0.45, h: t0.max(t1) + h, los: false });
+            }
+            // bollards on the working quays
+            let mut s = 5.0;
+            while s < len - 2.0 {
+                let e = add(p0, mul(d, s));
+                let b = add(e, mul(into, -1.1));
+                s += 10.0;
+                // (where the quay's paving comes to the edge, not on a strip of grass or sand)
+                let w = add(e, mul(into, -2.5));
+                let working = is(w, "quay") || is(w, "docks");
+                if !inside(x0, z0, b) || !working || b[0] > lay.shore(b[1]) - 2.0 || docks_quay(e) || landing.iter().any(|l| dist(*l, e) < 30.0) {
+                    continue;
+                }
+                let y = ground::quay_y(b[0], b[1]);
+                g.p.col(0x2a2c2e).prism(&tr(b[0], y, b[1]), 0.22, 0.17, 0.75, 8, true);
+                g.p.col(0x2a2c2e).prism(&tr(b[0], y + 0.62, b[1]), 0.3, 0.3, 0.12, 8, true);
+                g.c.obbs.push(Obb { cx: b[0], cz: b[1], ax: d[0], az: d[1], hx: 0.25, hz: 0.25, h: y + 0.75, los: false });
             }
         }
     }
 }
+
+/// How far the harbour's coping stands proud of the quay: a kerb to a wheel, a step to a man
+/// (`sim::moves::STEP`).
+const COPING_H: f32 = 0.2;
 
 /// The kind of water a body is drawn as.
 pub(crate) fn water_kind(b: ground::Body) -> crate::gfx::WaterKind {

@@ -141,9 +141,28 @@ pub fn road_normal(x: f32, z: f32, upper: bool) -> Vector3<f32> {
     if !upper {
         return ground_normal(x, z);
     }
-    let e = 1.5;
-    let dx = (road_y(x + e, z, true) - road_y(x - e, z, true)) / (2.0 * e);
-    let dz = (road_y(x, z + e, true) - road_y(x, z - e, true)) / (2.0 * e);
+    normal_of(|x, z| road_y(x, z, true), x, z)
+}
+
+/// The normal a vehicle at a point takes from a surface, sampled 1.5 m either way. Where the
+/// two sides disagree by more than a slope can (a step: the harbour's edge, a wall's foot), the
+/// vehicle stands on the nearer level, so it takes the slope of the side that stays near its
+/// own height and is never stood on its nose over a drop it has not gone down.
+fn normal_of(y: impl Fn(f32, f32) -> f32, x: f32, z: f32) -> Vector3<f32> {
+    const E: f32 = 1.5;
+    /// More change in slope than this over 1.5 m is a step, not a slope.
+    const STEP: f32 = 0.5;
+    let y0 = y(x, z);
+    let slope = |lo: f32, hi: f32| {
+        let (a, b) = (y0 - lo, hi - y0);
+        if (a - b).abs() > STEP {
+            if a.abs() < b.abs() { a / E } else { b / E }
+        } else {
+            (a + b) / (2.0 * E)
+        }
+    };
+    let dx = slope(y(x - E, z), y(x + E, z));
+    let dz = slope(y(x, z - E), y(x, z + E));
     Vector3::new(-dx, 1.0, -dz).normalize()
 }
 
@@ -160,10 +179,7 @@ pub fn level(x: f32, z: f32, upper: bool, was_y: f32) -> bool {
 
 /// Unit normal of the ground (for tilting vehicles).
 pub(crate) fn ground_normal(x: f32, z: f32) -> Vector3<f32> {
-    let e = 1.5;
-    let dx = (ground_y(x + e, z) - ground_y(x - e, z)) / (2.0 * e);
-    let dz = (ground_y(x, z + e) - ground_y(x, z - e)) / (2.0 * e);
-    Vector3::new(-dx, 1.0, -dz).normalize()
+    normal_of(ground_y, x, z)
 }
 
 /// The deck of the pier at a point, if the plan has a pier there: a ramp up from the promenade,
