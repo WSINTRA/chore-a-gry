@@ -288,9 +288,19 @@ on frame rate.
   Office's reaches Dorman Street and The Miners Arms stands across School Lane; and in the
   small town, adding a park and a pub made the authored roads and the district's streets drop
   out of the network altogether. Worth a look by whoever next works on the layout.)
-- [ ] **8.4b** `ragdoll` settling tests. **On hold:** the character skeleton is being reworked on
-  another branch; these tests would pin the old one. Do after that branch is merged.
-  - Done when the share of untested code is under 20%. (19% after 8.4a, without 8.4b.)
+- [x] **8.4b** `ragdoll` settling tests, against skeleton v2 (the back in four pieces,
+  collarbones, feet). (`ragdoll/tests.rs`, on the eight-point body: made standing as the figure
+  stood and facing its way; knocked over at a walk, a run and a car's speed it lies still for the
+  2.5 s after which the sim freezes a dead body, well inside the 9 s cap, lying down, near where
+  it fell, its links whole and its limbs not folded through it; the same knock falls the same to
+  the last bit; a blow wakes a settled body and it settles again; a parked car holds it off and
+  one driving into it shoves it along; thrown at a wall it lies at the wall's foot, not through
+  it. In `render`'s tests, `skeleton_v2_lies_in_one_piece_on_a_settled_ragdoll`: the shipped
+  player, bent and rolled by a run, is posed from the falling body every step: the back pieces,
+  collarbones, feet and toes lie at rest, every joint holds, and settled, every bone lies within
+  0.6 m of the ground and the ankles within 0.3 m of the body's feet. Checked by breaking the
+  wall collision, the car push and the trunk's relaxing: each fails its test.)
+  - Done when the share of untested code is under 20%. (18% before 8.4b, measured on main.)
 
 ## Epic 9: Feature registry in the app shell (report task 9) — *checkpoint*
 
@@ -384,10 +394,6 @@ on frame rate.
     counting code only (6.9 before).
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
-
-**On hold: do not start without checking in with the author.** The skeleton rework on another
-branch touches `render.rs`, `render/moves.rs`, `models.rs`, `face.rs`, `gesture.rs` and
-`boxing.rs`, which 10.2 and 10.4 restructure.
 
 - [ ] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
@@ -565,3 +571,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 9.10c harness cameras to app/photo.rs (app.rs 452 lines; registration 7.8, code only 6.2) | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | epic 9 checkpoint: stealth scenario places the player first; run notes | 5.1 | 19/32 | 772 | 68% | 0 |
 | 2026-11-23 | (this) | merged into main (skeleton v2, story places, beats 7-12, roof loads) | 5.3 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 8.4b ragdoll settling tests, skeleton v2 (untested code 18%; holds on 8.4b and epic 10 lifted) | 5.4 | 21/35 | 772 | 67% | 0 |

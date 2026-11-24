@@ -198,3 +198,6 @@ impl Ragdoll {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

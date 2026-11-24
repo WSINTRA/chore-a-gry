@@ -2979,6 +2979,61 @@ mod tests {
         assert!(bent > 0.04, "the back hardly bends: {bent}");
     }
 
+    /// Skeleton v2 under the ragdoll: knocked over from a run, the shipped player falls and
+    /// settles (`ragdoll/tests.rs` tests the fall itself), and posed from the body at every step
+    /// the four pieces of the back, the collarbones and the feet lie as they rest (the ragdoll has
+    /// no back or ankles of its own), every joint holds, and once settled the whole figure lies on
+    /// the ground with its ankles at the body's feet.
+    #[test]
+    fn skeleton_v2_lies_in_one_piece_on_a_settled_ragdoll() {
+        let bones = meshgen::player_bones();
+        let ix = |n: &str| bones.iter().position(|b| b.name == n).unwrap_or_else(|| panic!("the player has no bone {n}"));
+        let hs = person_surf(meshgen::player_models(), bones, Mat::Solid, vec![]);
+        let mut scene = Scene::new();
+        let mut g = build_human(&mut scene, &hs, 1.0);
+        assert!(g.trunk.is_some(), "the shipped player has skeleton v2");
+        // bent and rolled by a run first, so that the ragdoll's posing has to undo it
+        for i in 0..20 {
+            let mut gait = Gait::on_foot(30.0, crate::world::ground_y(30.0, -12.0), -12.0, 0.4, i as f32 * 0.4, 6.5);
+            gait.t = i as f32 * 0.9;
+            pose_human(&mut scene, &mut g, &gait, 1.0 / 30.0);
+        }
+        let joints = [("thigh_l", "body"), ("thigh_r", "body"), ("spine", "body"), ("spine2", "spine"), ("chest", "spine2"), ("chest2", "chest"), ("clav_l", "chest2"), ("clav_r", "chest2"), ("head", "chest2"), ("upper_l", "clav_l"), ("upper_r", "clav_r"), ("shin_l", "thigh_l"), ("shin_r", "thigh_r"), ("foot_l", "shin_l"), ("foot_r", "shin_r"), ("toe_l", "foot_l"), ("toe_r", "foot_r")];
+        let world = crate::world::World::default();
+        let gy = crate::world::ground_y(30.0, -12.0);
+        let mut rd = Ragdoll::new(30.0, gy, -12.0, 0.4, v3(6.5 * 0.4f32.sin(), 1.0, 6.5 * 0.4f32.cos()), &mut crate::math::Rng(11));
+        let mut t = 0.0;
+        while t < 9.0 && rd.rest <= 2.5 {
+            rd.step(&world, &[], 1.0 / 60.0);
+            t += 1.0 / 60.0;
+            pose_ragdoll(&mut scene, &g, &rd, false);
+            let tr = g.trunk.as_ref().unwrap();
+            for h in tr.back.iter().chain(&tr.clav).chain(&tr.foot).chain(&tr.toe) {
+                assert!(scene.get(*h).unwrap().rot.angle() < 1e-4, "{t:.2}s: a piece of the trunk is not at rest under the ragdoll");
+            }
+            let m = skin_matrices(&scene, &g);
+            let at = |k: usize, p: V3| m[k].transform_point(&nalgebra::Point3::from(p)).coords;
+            for (c, p) in joints {
+                let (c, p) = (ix(c), ix(p));
+                assert!((at(c, bones[c].pivot) - at(p, bones[c].pivot)).norm() < 1e-4, "{t:.2}s: {} has come off {}", bones[c].name, bones[p].name);
+            }
+        }
+        assert!(rd.rest > 2.5 && t < 7.0, "the ragdoll took {t:.1}s to settle");
+        let m = skin_matrices(&scene, &g);
+        let at = |k: usize, p: V3| m[k].transform_point(&nalgebra::Point3::from(p)).coords;
+        let above = |p: V3| p.y - crate::world::ground_y(p.x, p.z);
+        for (k, b) in bones.iter().enumerate() {
+            let p = at(k, b.pivot);
+            assert!(above(p) > -0.1 && above(p) < 0.6, "settled, bone {} is {:.2} above the ground", b.name, above(p));
+            assert!((p - rd.hips()).norm() < 1.6, "settled, bone {} is {:.2} from the hips", b.name, (p - rd.hips()).norm());
+        }
+        for (k, (foot, pt)) in [("foot_l", ragdoll::FOOT_L), ("foot_r", ragdoll::FOOT_R)].into_iter().enumerate() {
+            let ankle = at(ix(foot), bones[ix(foot)].pivot);
+            let d = (ankle - rd.p[pt]).norm();
+            assert!(d < 0.3, "settled, the {} ankle is {d:.2} from the body's foot", ["left", "right"][k]);
+        }
+    }
+
     /// A cell is a pure function of its coordinates: made twice, it is the same to the last vertex.
     #[test]
     fn a_cell_generated_twice_is_identical() {
