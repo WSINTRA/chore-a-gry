@@ -51,6 +51,12 @@ impl Hash {
             self.n(*t as i64);
             self.geo(g);
         }
+        // (nothing for a tile without glass, so those hash as they did before there was any)
+        for (t, g) in &p.glass {
+            self.bytes(b"glass");
+            self.n(*t as i64);
+            self.geo(g);
+        }
         for l in &p.lights {
             self.bytes(format!("{:?}", l.kind).as_bytes());
             [l.pos.x, l.pos.y, l.pos.z].map(|x| self.m(x));
@@ -155,10 +161,10 @@ const TILES: &[(&str, f32, f32)] = &[
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xa24bcb48829a4478, 0x71c00a0ca4c3a903),
     ("the green", 0xc547a572e6f231e1, 0x5de201514f25819c),
-    ("high street", 0xd94133afe86bb00b, 0x6be9c5547863f193),
+    ("high street", 0x5224c084cf9c494f, 0x6be9c5547863f193),
     ("staithe bank terraces", 0x5b67401605fe4261, 0xf891ce7a31897423),
     ("the heights", 0xb817d9ae0cb02690, 0x630a36685f551b66),
-    ("howe bank estate", 0x76817f2f42c7826c, 0x25ffbbe639286c07),
+    ("howe bank estate", 0x77f8e2031589448e, 0x25ffbbe639286c07),
     ("bypass bridge", 0xd36228b18bfef089, 0x2f13f61a3b0c16dc),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x902fa702b7bac038, 0x51522236395725a5),

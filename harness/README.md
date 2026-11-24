@@ -248,7 +248,8 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
       rsync -az -e "ssh -p 2323 -o BatchMode=yes" ws@192.168.1.120:eggbox/cag-work/<yours>/game/assets-webgpu/ game/assets-webgpu/
 - How a client shades them is the material id on each surface (`gfx::Mat`): `Tex` (the atlas),
   `Tint` (atlas times a colour: car paint, bins), `Glass` (see-through on WebGPU, the painted pane
-  on WebGL), `Burnt` (wrecks), `CarLamp` (head and tail lamps after dark), `Beam` (the light column
+  on WebGL: car windows, and the phone kiosk's part `glass`, kept apart from the rest of the
+  model by `Gen::model0`), `Burnt` (wrecks), `CarLamp` (head and tail lamps after dark), `Beam` (the light column
   over a job marker; WebGPU only).
 
 ## Coordinates

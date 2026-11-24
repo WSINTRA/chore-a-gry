@@ -154,6 +154,7 @@ impl Gen {
         self.lift = gy;
         let n = (self.p.solid.v.len(), self.p.glow.v.len(), self.p.gloss.v.len(), self.p.lamp.v.len());
         let nt: Vec<(usize, usize)> = self.p.tex.iter().map(|t| (t.0, t.1.v.len())).collect();
+        let ng: Vec<(usize, usize)> = self.p.glass.iter().map(|t| (t.0, t.1.v.len())).collect();
         let (nc, no) = (self.c.colliders.len(), self.c.obbs.len());
         let (nl, ntr) = (self.p.lights.len(), [0, 1, 2].map(|k| self.p.trees[k].v.len()));
         f(self);
@@ -183,6 +184,12 @@ impl Gen {
         }
         for (id, g) in self.p.tex.iter_mut() {
             let start = nt.iter().find(|t| t.0 == *id).map_or(0, |t| t.1);
+            for v in &mut g.v[start..] {
+                v.position.y += delta;
+            }
+        }
+        for (id, g) in self.p.glass.iter_mut() {
+            let start = ng.iter().find(|t| t.0 == *id).map_or(0, |t| t.1);
             for v in &mut g.v[start..] {
                 v.position.y += delta;
             }
@@ -466,8 +473,11 @@ impl Gen {
     /// (see `lifted`): its origin on the ground at (x, z), its front turned by `yaw` from +z.
     fn model0(&mut self, m: PropModel, x: f32, z: f32, yaw: f32) {
         let mat = tr(x, 0.0, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
+        let t = crate::meshgen::prop_tex(m);
         for part in crate::meshgen::prop_models(m) {
-            self.p.tex(crate::meshgen::prop_tex(m)).append(&part.geo, &(mat * tr(part.pivot.x, part.pivot.y, part.pivot.z)));
+            // window glass (the kiosk's panes) is its own surface, so that only it is see-through
+            let g = if part.name == "glass" { self.p.glass(t) } else { self.p.tex(t) };
+            g.append(&part.geo, &(mat * tr(part.pivot.x, part.pivot.y, part.pivot.z)));
         }
     }
 

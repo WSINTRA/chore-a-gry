@@ -125,10 +125,9 @@ fn fragment(
     let mesh_n = normalize(pbr_input.world_normal);
     pbr_input.clearcoat_N = mesh_n;
 
-    // 1: all glass (car windows); 2: a glazed atlas (the phone box), glass only where the texture
-    // is see-through, the rest the model's own surface
-    let glazed = lacquer.params.z > 1.5;
-    let glass = select(lacquer.params.z > 0.5, pbr_input.material.base_color.a < 0.98, glazed);
+    // window glass: car windows, and the panes of a Blender-built model (the phone kiosk's, a
+    // surface of their own, tinted and made see-through by their atlas's alpha)
+    let glass = lacquer.params.z > 0.5;
     var alpha = pbr_input.material.base_color.a;
     if glass {
         pbr_input.N = mesh_n;
