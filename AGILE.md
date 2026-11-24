@@ -481,8 +481,20 @@ on frame rate.
     and `sync`, which now reads as its steps. The new files are 44 to 1181 lines
     (`render/people.rs`, 914 code lines). Files over 1000 code lines: 9, holding 36% of the code
     (11 and 51% before epic 10).
-- [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
-  camera.
+  - *Full set at the end of 10.2* (`0d298fe`, built and run from a `git archive` of it stamped
+    now, in the Studio slot `epic10-full`): WebGPU 26 of 26 at 59 to 61 fps mean (49 to 60
+    lowest); `joints` failed its last check the first time (`expect ragdoll == false`: during
+    the shotgun and launcher shots he was thrown from (-60, -30) to (-52, -18), under a dip to
+    49 fps) and passed when run again, stood still through all four. WebGL `smoke people
+    stealth districts` 4 of 4 at 57 to 60 fps mean.
+- [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage
+  and camera. One commit per file split, checked as in 10.1.
+  - [x] **10.3a** `jobs/catalog.rs`: the kinds, targets, stages, `Job`, the boards and where
+    they stand, finding plots and places, `build_job`. `jobs/run.rs`: a job being done:
+    starting and ending it, its tick, the rider, `target_done`, `job_sync`, `update_jobs`,
+    `job_story`. Left in `jobs.rs`: the player's progress and owned vehicles, the board's menu
+    and yard, the harness helpers, the page's output, `Work` and the tests (1380 lines; 2985
+    before).
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
   `own`) into side tables owned by each feature, keyed by entity id. One feature per commit.
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
@@ -669,3 +681,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2f roof_light, beam_lights out of the cars step | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2g render/lights.rs | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2h the steps to render/cars.rs and render/people.rs; 10.2 done (render.rs 1084 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.3a jobs/catalog.rs, jobs/run.rs (jobs.rs 1380 lines; 8 files over 1000 code lines, 31%); 10.2 full set | 5.6 | 21/35 | 772 | 67% | 0 |
