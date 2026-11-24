@@ -828,7 +828,7 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let ed = &n.edges[e as usize];
                 gr.profile(n, e, if at_b { ed.len - ed.tb } else { ed.ta })
             }).collect();
-            let mid = ends.iter().sum::<f32>() / ends.len() as f32;
+            let mid = gr.node_mid[ni as usize];
             let mut rim: Vec<(P, f32)> = vec![];
             let mut corners: Vec<(Vec<(P, f32)>, Vec<P>, bool)> = vec![];
             for k in 0..arms.len() {
@@ -838,7 +838,17 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let (ka, kb) = (add(pa, mul(la, -ca.half())), add(pb, mul(lb, cb.half())));
                 let kerb = fillet(ka, da, kb, db);
                 let m = kerb.len() - 1;
-                let kerb: Vec<(P, f32)> = kerb.into_iter().enumerate().map(|(i, q)| (q, ya + (yb - ya) * smooth01(i as f32 / m as f32))).collect();
+                // (never under the ground, which is graded to the roads either side and on a
+                // slope may stand a little over a line between them; the ends stay exactly at
+                // the roads' own heights)
+                let kerb: Vec<(P, f32)> = kerb
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, q)| {
+                        let y = ya + (yb - ya) * smooth01(i as f32 / m as f32);
+                        (q, if i == 0 || i == m { y } else { y.max(ground_y(q[0], q[1])) })
+                    })
+                    .collect();
                 rim.push((add(pa, mul(la, ca.half())), ya));
                 rim.extend(kerb.iter().copied());
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
@@ -846,9 +856,31 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
                 corners.push((kerb, fillet(ba, da, bb, db), paved));
             }
+            // the fan from the middle to the rim in rings, each point no lower than the ground
+            // (as the kerb's), so that the ground does not come up through it between them
+            const RINGS: usize = 3;
+            let mid = mid.max(ground_y(c[0], c[1]));
+            let at = |q: P, y: f32, r: usize| -> (P, f32) {
+                if r == 0 {
+                    return (c, mid + SKIN);
+                }
+                let f = r as f32 / RINGS as f32;
+                let p = lerp(c, q, f);
+                let y = mid + (y - mid) * f;
+                (p, if r == RINGS { y } else { y.max(ground_y(p[0], p[1])) } + SKIN)
+            };
             for k in 0..rim.len() {
                 let (a, b) = (rim[k], rim[(k + 1) % rim.len()]);
-                g.tri_y(T_TARMAC, [(c, mid + SKIN), (a.0, a.1 + SKIN), (b.0, b.1 + SKIN)]);
+                if dist(a.0, b.0) < 0.01 {
+                    continue;
+                }
+                for r in 0..RINGS {
+                    let (a0, b0, a1, b1) = (at(a.0, a.1, r), at(b.0, b.1, r), at(a.0, a.1, r + 1), at(b.0, b.1, r + 1));
+                    if r > 0 {
+                        g.tri_y(T_TARMAC, [a0, a1, b0]);
+                    }
+                    g.tri_y(T_TARMAC, [b0, a1, b1]);
+                }
             }
             for (kerb, back, paved) in &corners {
                 if !*paved {

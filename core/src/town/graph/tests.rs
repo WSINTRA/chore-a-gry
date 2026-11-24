@@ -159,11 +159,11 @@ const TILES: &[(&str, f32, f32)] = &[
 
 /// What each tile hashed to when this was written (see `check` to update it).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xf1e3ecaf181fe2e1, 0xd16e3608fc2a8853),
-    ("the green", 0x1691851110058844, 0xf2937345bbc4eb8c),
-    ("high street", 0x57aa3e46f5bb5644, 0x6be9c5547863f193),
-    ("staithe bank terraces", 0x22a2d3f1ea11388e, 0x1d48fb139df83a7b),
-    ("the heights", 0x1f32eb93704b17f4, 0x630a36685f551b66),
+    ("start", 0xe344988430f85ad7, 0xd16e3608fc2a8853),
+    ("the green", 0x6776076a1a63c29a, 0xf2937345bbc4eb8c),
+    ("high street", 0xc119d49d9412a458, 0x6be9c5547863f193),
+    ("staithe bank terraces", 0xadc42857258081ae, 0x1d48fb139df83a7b),
+    ("the heights", 0xf3d94e21e44a0427, 0x630a36685f551b66),
     ("howe bank estate", 0xb17a9b96ef769b92, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8d9cfc37c96cf8c3, 0x2f13f61a3b0c16dc),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),

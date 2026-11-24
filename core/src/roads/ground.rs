@@ -29,6 +29,10 @@ pub struct Ground {
     pub(crate) ys: Vec<Vec<f32>>,
     /// Height of each junction.
     pub(crate) node_y: Vec<f32>,
+    /// Height of the middle of each junction's surface as it is drawn: a plain junction's is the
+    /// mean of its roads' heights where their strips begin (`town::graph::node_surface`), any
+    /// other's is `node_y`.
+    pub(crate) node_mid: Vec<f32>,
     /// Where a road is carried over another road or the railway.
     pub(crate) decks: Vec<Deck>,
     wgrid: HashMap<(i32, i32), Vec<(u16, u32)>>,
@@ -455,7 +459,20 @@ impl Ground {
                 (i, [b0, b1, b2, b3])
             })
             .collect();
-        let mut g = Ground { ys, node_y, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox };
+        let node_mid = node_y.clone();
+        let mut g = Ground { ys, node_y, node_mid, decks, wgrid, wlevel: vec![], wcut: vec![], wspeed: vec![], wturb: vec![], walong: vec![], pitches, vbox };
+        g.node_mid = net
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(ni, n)| {
+                let ends: Vec<f32> = n.out.iter().filter(|&&(e, _)| { let ed = &net.edges[e as usize]; ed.ta < ed.len - ed.tb }).map(|&(e, at_b)| {
+                    let ed = &net.edges[e as usize];
+                    g.strip_y(net, e, if at_b { ed.len - ed.tb } else { ed.ta })
+                }).collect();
+                if n.r > 0.0 || n.out.len() < 3 || ends.is_empty() { g.node_y[ni] } else { ends.iter().sum::<f32>() / ends.len() as f32 }
+            })
+            .collect();
         (g.wlevel, g.wcut) = all_beck_levels(net, &g);
         (g.wspeed, g.wturb, g.walong) = beck_flows(net, &g);
         g
@@ -504,13 +521,32 @@ impl Ground {
 
     /// Height of an edge's centre line `s` metres along it.
     pub fn profile(&self, net: &Net, e: u32, s: f32) -> f32 {
-        // (between the points by their distance along, as the road's strips are drawn, and
-        // exactly at its junctions' heights where its strip begins at each end)
+        // Inside a plain junction (short of where the road's strip begins) the junction's
+        // surface is drawn straight from its middle to the road's end (`node_surface`), and the
+        // road is taken to be the same, so that the ground graded to it lies just under that
+        // surface and does not come up through it.
+        let ed = &net.edges[e as usize];
+        let s = s.clamp(0.0, ed.len);
+        let (ta, tb) = ends(net, ed);
+        let (ia, ib) = (ed.ta.max(0.0), ed.len - ed.tb.max(0.0));
+        if ta == 0.0 && s < ia && ia < ib {
+            let (y0, y1) = (self.node_mid[ed.a as usize], self.strip_y(net, e, ia));
+            return y0 + (y1 - y0) * s / ia;
+        }
+        if tb == ed.len && s > ib && ia < ib {
+            let (y0, y1) = (self.node_mid[ed.b as usize], self.strip_y(net, e, ib));
+            return y0 + (y1 - y0) * (ed.len - s) / (ed.len - ib);
+        }
+        self.strip_y(net, e, s)
+    }
+
+    /// `profile` along the road's own strip: between its points by their distance along (as the
+    /// strips are drawn), and exactly at a junction's height where it is pinned to it.
+    fn strip_y(&self, net: &Net, e: u32, s: f32) -> f32 {
         let ed = &net.edges[e as usize];
         let ys = &self.ys[e as usize];
         let (ta, tb) = ends(net, ed);
         let (ya, yb) = (self.node_y[ed.a as usize], self.node_y[ed.b as usize]);
-        let s = s.clamp(0.0, ed.len);
         if s <= ta {
             return ya;
         }

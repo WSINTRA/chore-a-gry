@@ -51,11 +51,20 @@ are not listed here.
   Likely `roads/ground.rs` `Deck` (embankment next to the lower road), `town/graph.rs` `bridges` and
   `country` (field polygons not cut by the road under a deck). Fixed when: the road under the deck
   is clear tarmac between clean brick abutments, no grass or field showing through.
-- [ ] **V5 Jagged paved slab spills across a terrace junction.** In Staithe Bank a large area of
+- [x] **V5 Jagged paved slab spills across a terrace junction.** In Staithe Bank a large area of
   flags with a stepped outline lies across the mouth of a terrace street, following no kerb.
   `patrol-alley-slab` (`gpu-1/shots/094-streets-staithe-bank-4-eye-a.jpg`). Likely `town/graph.rs`
   `node_surface` (corner fill) or the back alley's `edge_surface` running into the street. Fixed
   when: the junction is tarmac to clean kerb lines and the alley meets it at its own width.
+  Done: the slab was the ground (the district's paved ground) coming up through the junction: on
+  a slope the ground under a junction, graded to the roads' lines running on into it, stood over
+  the junction's flat surface (V1). `town/graph.rs` `node_surface` now draws the carriageway in
+  three rings from the middle, each point and each corner kerb point no lower than the ground,
+  and `roads/ground.rs` `profile` takes a road inside a plain junction as running straight from
+  the junction's drawn middle (`Ground::node_mid`) to its end, so the ground graded to it lies
+  under the surface. After: `harness/out/vfix-after/patrol-alley-slab/`, from above
+  `harness/out/vfix-after/slab-down/` (a 5 cm sliver of ground still shows at one corner where a
+  road's own strip begins).
 - [ ] **V6 Country A-road and slip-road junctions are shapeless unmarked tarmac blobs.** Where the
   bypass slips join the dual carriageway and where Moor Road meets Raven Howe Road the junction is
   a large irregular apron with no markings, the central reservation simply stops, and a black
