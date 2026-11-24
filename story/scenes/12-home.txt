@@ -7,7 +7,7 @@
 #
 # DRAFT: every line here is a first draft for the author to revise.
 # The HUD "entirely in Romanes" is only the drive's objective written in known words (harness/
-# TASKS.md S15); the moor lane is not on the map, so the lane end stands at the mast on Raven Howe
+# tasks/story.md S15); the moor lane is not on the map, so the lane end stands at the mast on Raven Howe
 # (S5), and the patrin on the gatepost is a label over a mark (S6, S10).
 
 scene 12-home

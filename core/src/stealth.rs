@@ -31,7 +31,7 @@
 //!   building, by the van at the loading bays (`escape` = "vehicle") or into the harbour and
 //!   away (`escape` = "water").
 //!
-//! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/README.md), the
+//! The harness drives it with `stealth ...` (`Sim::stealth_command`, harness/docs/stealth.md), the
 //! snapshot carries `stealth_snapshot`, and the HUD a small mark for each guard near him.
 use crate::docks::{self, Lighting, Spot};
 use crate::math::v3;
@@ -1176,7 +1176,7 @@ impl Sim {
         o
     }
 
-    /// Snapshot fields (harness/README.md, "Stealth").
+    /// Snapshot fields (harness/docs/stealth.md).
     pub fn stealth_snapshot(&self) -> String {
         let s = &self.stealth;
         let states: Vec<&str> = s.guards.iter().map(|g| g.state.name()).collect();
@@ -1225,7 +1225,7 @@ impl Sim {
 
     /// Harness: `stealth captive | patrols | off | guard <lx> <lz> <heading> [round] | at <lx> <lz>
     /// [heading] | give <item> [delay] | noise <kind> [lx lz] | throw | dogs | fire | drop |
-    /// lighter | lights on|off | crouch on|off | unlock | alert` (harness/README.md).
+    /// lighter | lights on|off | crouch on|off | unlock | alert` (harness/docs/stealth.md).
     pub fn stealth_command(&mut self, args: &[&str]) {
         let a = |i: usize| args.get(i).copied().unwrap_or("");
         let num = |i: usize, d: f32| a(i).parse::<f32>().unwrap_or(d);
@@ -1326,6 +1326,53 @@ fn push_out(x: &mut f32, z: &mut f32, rect: docks::Rect, r: f32) {
             2 => *z = rect.1 - r,
             _ => *z = rect.3 + r,
         }
+    }
+}
+
+/// The warehouse in the app shell (`feature::Feature`): the `stealth` commands, its snapshot
+/// fields, the guards' marks and the light on him in the fight panel (its `fight` panel, `hw.panel`).
+pub(crate) struct Warehouse;
+
+/// The snapshot fields of `Sim::stealth_snapshot`, the guards' for the first four
+/// (harness/docs/stealth.md).
+const SNAPSHOT_KEYS: &[&str] = &[
+    "stealth", "guards", "guard_states", "guard_sus", "detect", "seen_by", "light", "crouch", "swim", "room", "indoor", "door_locked", "door_open", "item", "lighter", "lights_off", "fires", "dogs_free", "dogs_on", "alarm", "caught", "recaught", "escape", "swum", "noise", "heard_by", "alerted", "suspicious",
+    "g0_state", "g0_sus", "g0_dist", "g0_lx", "g0_lz", "g0_cause", "g1_state", "g1_sus", "g1_dist", "g1_lx", "g1_lz", "g1_cause",
+    "g2_state", "g2_sus", "g2_dist", "g2_lx", "g2_lz", "g2_cause", "g3_state", "g3_sus", "g3_dist", "g3_lx", "g3_lz", "g3_cause",
+];
+
+impl crate::feature::Feature for Warehouse {
+    fn name(&self) -> &'static str {
+        "stealth"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["stealth"]
+    }
+
+    /// `stealth cam <lx> <ly> <lz> <tx> <ty> <tz>`: a fixed camera in the warehouse's frame
+    /// (heights above the ground); the rest is `Sim::stealth_command`.
+    fn command(&mut self, cx: &mut crate::feature::Cx, _line: &str, args: &[&str]) {
+        let a: Vec<f32> = args.iter().filter_map(|v| v.parse().ok()).collect();
+        if args.first() == Some(&"cam") && a.len() >= 6 {
+            let (px, pz) = crate::docks::world(a[0], a[2]);
+            let (tx, tz) = crate::docks::world(a[3], a[5]);
+            cx.camera = Some(([px, a[1], pz], [tx, a[4], tz]));
+        } else {
+            cx.sim.stealth_command(args);
+        }
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+        sim.stealth_snapshot()
+    }
+
+    fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
+        page.panel("fight").raw("stealth", &cx.sim.stealth_json());
     }
 }
 

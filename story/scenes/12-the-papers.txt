@@ -8,7 +8,7 @@
 # printed who put Ladjo away. Words: rashai, luller.
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# The front pages are cut-scene titles until there is a front-page element (harness/TASKS.md S24).
+# The front pages are cut-scene titles until there is a front-page element (harness/tasks/story.md S24).
 
 scene 12-the-papers
 title "The papers"

@@ -2376,6 +2376,99 @@ impl Sim {
         }
         o
     }
+
+    /// The harness's `job ...`, `rep <n>`, `own <thing>` and `progress save|reset`
+    /// (harness/docs/jobs.md): `name` the first word of `line`, `args` the rest.
+    pub(crate) fn jobs_command(&mut self, name: &str, line: &str, args: &[&str]) {
+        let a: Vec<f32> = args.iter().filter_map(|v| v.parse().ok()).collect();
+        let g = |i: usize, d: f32| a.get(i).copied().unwrap_or(d);
+        let (word, arg) = (args.first().copied().unwrap_or(""), args.get(1).copied().unwrap_or(""));
+        match name {
+            "job" => match word {
+                "start" => {
+                    if let Some(kind) = JobKind::from_key(arg) {
+                        self.job_start(kind, g(0, 1.0) as u32, None);
+                    }
+                }
+                "goto" => self.job_goto(),
+                "approach" => self.job_approach(g(0, 130.0)),
+                "cancel" => self.job_cancel(),
+                // `job board`: the nearest board; `job board camp`: the wagon's; `job board
+                // <name>`: the board of the named place (any part of its name)
+                "board" => {
+                    let rest = line.splitn(3, ' ').nth(2).unwrap_or("").trim().to_lowercase();
+                    let named = (!rest.is_empty() && rest != "camp").then(|| boards().iter().find(|b| !b.camp && b.name.to_lowercase().contains(&rest))).flatten();
+                    let (x, z, f) = match named {
+                        Some(b) => (b.stand().0, b.stand().1, b.face),
+                        None if arg == "camp" => (CAMP_BOARD.0, CAMP_BOARD.1 - 1.5, (0.0, 1.0)),
+                        None => {
+                            let (x, z) = self.nearest_board();
+                            let b = boards().iter().find(|b| (b.stand().0 - x).abs() < 0.01 && (b.stand().1 - z).abs() < 0.01);
+                            (x, z, b.map_or((0.0, 1.0), |b| b.face))
+                        }
+                    };
+                    if let Some(i) = self.player_car() {
+                        self.cars[i].driver = Driver::None;
+                        self.cars[i].hb = true;
+                    }
+                    self.stand(x, z, f.0.atan2(f.1));
+                }
+                "timer" => {
+                    if let Some(j) = self.jobs.active.as_mut() {
+                        j.timer = Some(g(0, 5.0));
+                    }
+                }
+                _ => {}
+            },
+            "rep" => self.jobs.rep = g(0, 0.0) as i32,
+            "own" => self.grant(word),
+            "progress" => match word {
+                "reset" => self.reset_progress(),
+                "save" => self.jobs.dirty = true,
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+}
+
+/// Jobs and progression in the app shell (`feature::Feature`): the `job`, `rep`, `own` and
+/// `progress` commands, the job fields of the snapshot, the job panel (`hw.panel`).
+pub(crate) struct Work;
+
+/// The snapshot fields of `Sim::jobs_snapshot` (harness/docs/jobs.md).
+const SNAPSHOT_KEYS: &[&str] = &[
+    "rep", "tier", "jobs_done", "owned", "upgrades", "at_board", "offers", "job_last", "job_last_pay", "job", "job_stage", "job_stages", "job_text", "job_tx", "job_tz", "job_dist", "job_left", "job_timer", "job_cond", "job_items", "job_blocked", "job_lent", "job_in_car", "job_place",
+];
+
+impl crate::feature::Feature for Work {
+    fn name(&self) -> &'static str {
+        "job"
+    }
+
+    fn commands(&self) -> &'static [&'static str] {
+        &["job", "rep", "own", "progress"]
+    }
+
+    fn command(&mut self, cx: &mut crate::feature::Cx, line: &str, args: &[&str]) {
+        let name = line.split_whitespace().next().unwrap_or("");
+        cx.sim.jobs_command(name, line, args);
+    }
+
+    fn snapshot_keys(&self) -> &'static [&'static str] {
+        SNAPSHOT_KEYS
+    }
+
+    fn snapshot(&self, sim: &Sim, _story: &crate::story::Director) -> String {
+        sim.jobs_snapshot()
+    }
+
+    /// The job panel, the board's list and the map's markers; the Romanes words he knows take
+    /// the place of the English ones (STORY HOOK).
+    fn hud(&mut self, cx: &mut crate::feature::Cx, page: &mut crate::feature::Page) {
+        let json = cx.story.swap_hud(&cx.sim.jobs_json());
+        page.panel("job").fields(json.strip_prefix('{').and_then(|j| j.strip_suffix('}')).unwrap_or(&json));
+    }
 }
 
 #[cfg(test)]

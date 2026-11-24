@@ -15,7 +15,8 @@ from collections import Counter
 
 from common import OUT, REPO, md_table, read, tracked
 
-DOCS = ['CLAUDE.md', 'core/MAP.md', 'harness/README.md', 'docs/STORY_PIPELINE.md', 'README.md', 'assets/CARS.md', 'assets/PEOPLE.md']
+DOCS = ['CLAUDE.md', 'core/MAP.md', 'harness/README.md', 'docs/STORY_PIPELINE.md', 'README.md', 'assets/CARS.md', 'assets/PEOPLE.md'] + \
+    sorted(os.path.relpath(f, REPO) for f in glob.glob(os.path.join(REPO, 'harness/docs/*.md')))
 
 
 def rust_names():

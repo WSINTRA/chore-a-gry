@@ -6,7 +6,7 @@
 # Words: jal-avree; kek (used again).
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# Staged with what exists (harness/TASKS.md S23): the set piece is the game's street fight
+# Staged with what exists (harness/tasks/story.md S23): the set piece is the game's street fight
 # (`fight mallone:big`, Mallone's own style "big" for a heavy-set man), not yet its own one-on-one
 # on the viaduct's deck with a "he does not finish him" ending of its own.
 
@@ -24,7 +24,7 @@ place viaduct "Skelby Viaduct"
 # The viaduct carries the railway over Skel Beck (the line runs north-south through the place's
 # middle, the beck east-west a few metres south of it) and no road goes near it: the meeting is
 # on the north bank beside the piers, east of them, from the place's middle (centre <east>
-# <south>). On the deck itself when there is a way up (harness/TASKS.md S23).
+# <south>). On the deck itself when there is a way up (harness/tasks/story.md S23).
 mark approach  viaduct centre  48  -16
 mark meet      viaduct centre  19  -15
 mark car       viaduct centre   6  -22
@@ -109,7 +109,7 @@ cut confront
 
 cut after
   # (after `fight` Mallone is no longer the scene's to move: he lies where he went down, so every
-  # shot is on Ladjo stood over him; harness/TASKS.md S23)
+  # shot is on Ladjo stood over him; harness/tasks/story.md S23)
   0    shot 6 medium on ladjo angle 150 lens 40 height 2.6
   0.5  line w1
   6    shot 6 close on ladjo angle 20 lens 85

@@ -11,7 +11,7 @@ use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
 use crate::tex::{sun_dir, tile_m, T_SKY, T_WATER};
 use crate::world::{ground_y, surface_y, PropKind};
-use crate::gfx::{Mesh, Scene};
+use crate::gfx::{Caps, Mesh, Scene};
 use crate::gesture::Perform;
 pub(crate) use crate::gfx::{Surf, Surfs, H};
 use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
@@ -1273,8 +1273,8 @@ pub struct Render {
     markers: HashMap<u32, (H, H)>,
     beacon_surf: Mesh,
     beam_surf: Mesh,
-    /// the client lights the world by the hour (`hour`), so lamps come on after dark
-    time_of_day: bool,
+    /// what the client draws (`gfx::Caps`)
+    caps: Caps,
     /// Hour of the day, 0-24: set by the app before `sync`.
     pub hour: f32,
     /// Harness: hold every parked car's doors this far open (0..1) and its wheels at this lock
@@ -1481,9 +1481,9 @@ impl Far {
 }
 
 impl Render {
-    /// `sky_dome`: also build the painted sky (texture `T_SKY`) on a dome that follows the camera.
-    /// A client with a sky of its own (the WebGPU one has a physical atmosphere) passes false.
-    pub fn new(scene: &mut Scene, sky_dome: bool) -> Self {
+    /// `caps`: what the client draws (`gfx::Caps`); with `sky_dome` the painted sky (texture
+    /// `T_SKY`) is built on a dome that follows the camera.
+    pub fn new(scene: &mut Scene, caps: Caps) -> Self {
         let mats = Mats::new();
         let sd = sun_dir();
         let dir = -v3(sd[0], sd[1], sd[2]);
@@ -1502,7 +1502,7 @@ impl Render {
                 sg.quad_n([pt(a1, e1), pt(a0, e1), pt(a0, e0), pt(a1, e0)], [(u1, v1), (u0, v1), (u0, v0), (u1, v0)], [dir; 4]);
             }
         }
-        let sky = sky_dome.then(|| mesh_node(scene, vec![(sg.build(), mats.tex[T_SKY].clone())], false));
+        let sky = caps.sky_dome.then(|| mesh_node(scene, vec![(sg.build(), mats.tex[T_SKY].clone())], false));
 
         // endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
         // Tiled so no triangle is huge; it follows the player in whole tiles.
@@ -1630,7 +1630,7 @@ impl Render {
             markers: HashMap::new(),
             beacon_surf,
             beam_surf,
-            time_of_day: !sky_dome,
+            caps,
             hour: crate::sun::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
@@ -1651,8 +1651,7 @@ impl Render {
             heli,
             heli_rotor,
             heli_tail,
-            // the client with an atmosphere of its own (WebGPU) draws sprites and lights by the hour
-            fx: crate::fx::Effects::new(!sky_dome, !sky_dome),
+            fx: crate::fx::Effects::new(caps.sprites, caps.lights),
             tracers,
             tracers_cop,
             tr_next: 0,
@@ -2250,7 +2249,7 @@ impl Render {
             self.cell_lights.insert(k, std::mem::take(&mut parts.lights));
             // a client with levels of detail gets the cell's trees three times over, each drawn
             // over its own range of distances; the other gets the middle form with the rest
-            let trees = if self.time_of_day { std::mem::take(&mut parts.trees) } else { Default::default() };
+            let trees = if self.caps.lod { std::mem::take(&mut parts.trees) } else { Default::default() };
             let h = parts_node(scene, &self.mats, parts, true);
             let ranges = [(0.0, TREE_LOD[0]), (TREE_LOD[0], TREE_LOD[1]), (TREE_LOD[1], f32::MAX)];
             for (g, range) in trees.into_iter().zip(ranges).filter(|(g, _)| !g.is_empty()) {
@@ -2269,7 +2268,7 @@ impl Render {
             }
         }
         scene.lights.clear();
-        if self.time_of_day {
+        if self.caps.lights {
             let cam = sim.cam.pos;
             // (STEALTH HOOK: the warehouse floor's strips go out with the fuse; the office lamp,
             // a strip of power under 1, does not)
@@ -2289,7 +2288,7 @@ impl Render {
         self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
 
         // ground and sky follow the player and the camera (the client places its own camera
-        // from `sim.cam`)
+        // from `App::camera`, which is `sim.cam`)
         let cam = &sim.cam;
         let gz = (sim.player.z / 160.0).round() * 160.0;
         let gx = ((sim.player.x + 900.0).min(0.0) / 160.0).round() * 160.0;
@@ -2298,7 +2297,7 @@ impl Render {
             scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
         }
         // lamps are on from dusk to dawn, on a client that has a dusk
-        let lamps_on = self.time_of_day && !(5.2..20.2).contains(&self.hour);
+        let lamps_on = self.caps.time_of_day && !(5.2..20.2).contains(&self.hour);
         self.far.sync(scene, &self.mats, sim, moved, lamps_on);
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
         self.extra.sync(scene, &self.mats, sim);
@@ -2412,7 +2411,7 @@ impl Render {
                         }
                     }
                 }
-                if !g.lights.is_empty() && self.time_of_day && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
+                if !g.lights.is_empty() && self.caps.lights && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
                     // the roof light that is lit this instant, as a light on the street
                     let side = if flash { 0.45 } else { -0.45 };
                     scene.lights.push(Light { kind: LightKind::Blue, pos: frame.0 + frame.1 * v3(side, g.roof + 0.35, 0.0), dir: v3(0.0, -1.0, 0.0), color: 0x2a6bff, power: 1.0 });
@@ -2991,7 +2990,7 @@ mod tests {
     fn the_distant_map_agrees_with_the_cells() {
         let mut s = Sim::new(27);
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, false);
+        let mut r = Render::new(&mut scene, Caps::FULL);
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
         assert!(r.far.cells.len() > 1000);
@@ -3016,7 +3015,7 @@ mod tests {
     fn the_scene_can_be_posed_through_cars_wrecks_people_and_jobs() {
         let mut s = Sim::new(26);
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, false);
+        let mut r = Render::new(&mut scene, Caps::FULL);
         r.hour = 22.0;
         r.show = Some((1.0, 0.7));
         let (x, z) = (s.player.x, s.player.z);

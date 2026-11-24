@@ -7,7 +7,7 @@
 # Words: grigatem, chikni (heard), patrin, tem, atch.
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# Patrin are labels over empty marks until there is a patrin prop (harness/TASKS.md S10).
+# Patrin are labels over empty marks until there is a patrin prop (harness/tasks/story.md S10).
 
 scene 07-the-approach
 title "The approach"

@@ -7,7 +7,7 @@
 # Words: none new (muskra, gry, known by now).
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# Staged with what exists (harness/TASKS.md S21, S22): the chase is Mallone's motors only (the
+# Staged with what exists (harness/tasks/story.md S21, S22): the chase is Mallone's motors only (the
 # police are a car and a constable across Garth Road, not a pursuit), and Maureen's door opens
 # whatever his standing. Maureen's house is not on the map: it stands in front of The Green (S5).
 

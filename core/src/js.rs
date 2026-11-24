@@ -51,9 +51,13 @@ mod imp {
         /// Publishes a JSON snapshot of the simulation for the harness.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn snapshot(s: &str);
-        /// Job panel, board list and map markers as JSON (see `Sim::jobs_json`).
+        /// One of the features' panels on the page, by name, as JSON (`feature::Page`): `job`
+        /// (the job panel, the board's list, the map's markers), `fight` (the fists, Mallone,
+        /// the constable, the warehouse), `story` (letterbox, subtitles, choices, the wordbook),
+        /// `radio` (every frame: in a motor, near a pub door) and `radioList` (the station's
+        /// files, at the start). main.js draws each with its own function (`PANELS`).
         #[wasm_bindgen(js_namespace = hw)]
-        pub fn job(s: &str);
+        pub fn panel(name: &str, json: &str);
         /// The plan's landmarks and main roads as JSON, once at start-up, for the map.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn places(s: &str);
@@ -63,10 +67,6 @@ mod imp {
         /// Saved progress, or "" when there is none.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn load() -> String;
-        /// STORY HOOK: what the story shows (letterbox, subtitles, choices, titles, the wordbook)
-        /// as JSON (`story::Director::ui`).
-        #[wasm_bindgen(js_namespace = hw)]
-        pub fn story(s: &str);
         /// STORY HOOK: play a recorded take by its id if `voice/manifest.json` lists it.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn voice(take: &str);
@@ -77,17 +77,6 @@ mod imp {
         /// STORY HOOK: play a music file from `assets/music/` ("" stops the music).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn music(file: &str);
-        /// BOXING HOOK: the fight panel, Mallone's threat and ground, the stop-and-search and the
-        /// Gazette's headline, as JSON (`Sim::fight_json`, `gang_json`, `prej_json`).
-        #[wasm_bindgen(js_namespace = hw)]
-        pub fn fight(s: &str);
-        /// The car radio's files (a JSON list of paths under `assets/music/`), once at start-up.
-        #[wasm_bindgen(js_namespace = hw, js_name = radioList)]
-        pub fn radio_list(json: &str);
-        /// The car radio, every frame: is he in a motor (1 or 0), and how near the open door of
-        /// a pub (0..1).
-        #[wasm_bindgen(js_namespace = hw)]
-        pub fn radio(motor: f32, near: f32);
         /// Fixed-step mode (`?auto=test`): every frame is 1/60 s of game time (`App::fixed_step`).
         #[wasm_bindgen(js_namespace = hw, js_name = fixedStep)]
         pub fn fixed_step() -> bool;
@@ -102,8 +91,38 @@ mod imp {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod imp {
+    #[cfg(test)]
+    thread_local! {
+        /// What the game has told the page on this thread since `record(true)`, a call a line.
+        static TOLD: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// Under a test that records (`record`), keeps one call to the page.
+    #[inline]
+    fn tell(_line: impl FnOnce() -> String) {
+        #[cfg(test)]
+        TOLD.with(|t| {
+            if let Some(v) = t.borrow_mut().as_mut() {
+                v.push(_line());
+            }
+        });
+    }
+
+    /// Starts keeping every call the game makes to the page on this thread (or stops and forgets).
+    #[cfg(test)]
+    pub(crate) fn record(on: bool) {
+        TOLD.with(|t| *t.borrow_mut() = on.then(Vec::new));
+    }
+
+    /// The calls kept since the last time, as `name args`.
+    #[cfg(test)]
+    pub(crate) fn told() -> Vec<String> {
+        TOLD.with(|t| t.borrow_mut().as_mut().map(std::mem::take).unwrap_or_default())
+    }
+
     pub fn error(s: &str) {
         eprintln!("{s}");
+        tell(|| format!("error {s}"));
     }
     pub fn keys() -> u32 {
         0
@@ -123,42 +142,72 @@ mod imp {
     pub fn active() -> bool {
         true
     }
-    pub fn hud(_s: &str) {}
-    pub fn toast(_s: &str) {}
-    pub fn big(_a: &str, _b: &str) {}
-    pub fn hurt() {}
-    pub fn sfx(_name: &str, _vol: f32) {}
-    pub fn audio(_engine: f32, _speed: f32, _siren: f32, _heli: f32, _skid: f32, _level: f32) {}
-    pub fn hooves(_speed: f32, _vol: f32) {}
-    pub fn ready() {}
-    pub fn loading(_p: f32) {}
+    pub fn hud(s: &str) {
+        tell(|| format!("hud {s}"));
+    }
+    pub fn toast(s: &str) {
+        tell(|| format!("toast {s}"));
+    }
+    pub fn big(a: &str, b: &str) {
+        tell(|| format!("big {a}|{b}"));
+    }
+    pub fn hurt() {
+        tell(|| "hurt".into());
+    }
+    pub fn sfx(name: &str, vol: f32) {
+        tell(|| format!("sfx {name} {vol}"));
+    }
+    pub fn audio(engine: f32, speed: f32, siren: f32, heli: f32, skid: f32, level: f32) {
+        tell(|| format!("audio {engine} {speed} {siren} {heli} {skid} {level}"));
+    }
+    pub fn hooves(speed: f32, vol: f32) {
+        tell(|| format!("hooves {speed} {vol}"));
+    }
+    pub fn ready() {
+        tell(|| "ready".into());
+    }
+    pub fn loading(p: f32) {
+        tell(|| format!("loading {p}"));
+    }
     pub fn dbg(_i: u32) -> f32 {
         0.0
     }
     pub fn cmd() -> String {
         String::new()
     }
-    pub fn snapshot(_s: &str) {}
-    pub fn job(_s: &str) {}
-    pub fn places(_s: &str) {}
-    pub fn save(_s: &str) {}
+    pub fn snapshot(s: &str) {
+        tell(|| format!("snapshot {s}"));
+    }
+    pub fn panel(name: &str, json: &str) {
+        tell(|| format!("panel {name} {json}"));
+    }
+    pub fn places(s: &str) {
+        tell(|| format!("places {s}"));
+    }
+    pub fn save(s: &str) {
+        tell(|| format!("save {s}"));
+    }
     pub fn load() -> String {
         String::new()
     }
-    pub fn story(_s: &str) {}
-    pub fn voice(_take: &str) {}
+    pub fn voice(take: &str) {
+        tell(|| format!("voice {take}"));
+    }
     pub fn voice_level() -> f32 {
         -1.0
     }
-    pub fn music(_file: &str) {}
-    pub fn fight(_s: &str) {}
-    pub fn radio_list(_json: &str) {}
-    pub fn radio(_motor: f32, _near: f32) {}
+    pub fn music(file: &str) {
+        tell(|| format!("music {file}"));
+    }
     pub fn fixed_step() -> bool {
         false
     }
-    pub fn clock(_t: f64) {}
-    pub fn key_table(_json: &str) {}
+    pub fn clock(t: f64) {
+        tell(|| format!("clock {t}"));
+    }
+    pub fn key_table(json: &str) {
+        tell(|| format!("keyTable {json}"));
+    }
 }
 
 pub use imp::*;

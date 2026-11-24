@@ -1,0 +1,28 @@
+# The moveset on foot
+
+`core/src/sim/moves.rs`, posed by `core/src/render/moves.rs`. Part of the harness's reference: `harness/README.md`.
+
+## Commands
+
+| Command | Meaning |
+| --- | --- |
+| `goto wall [height] [back]` | stand `back` m (3.4) out from the face of the nearest wall (within 150 m) about `height` m high (0.95: a garden wall; 1.35 a hedge), square to it with open ground between, the follow camera behind him so that W walks at it (scenario `moves`; walls move when the town is re-laid, so find them this way) |
+| `goto open [r]` | the nearest flat open ground with nothing solid and no vehicle within `r` m (8) |
+| `rush <dist> <speed>` | a driverless hatchback `dist` m in front of the player coming straight at him at `speed` m/s, a touch of throttle on (for dodging it; scenario `moves`) |
+
+## Snapshot fields
+
+The moveset on foot (`core/src/sim/moves.rs`, posed by `core/src/render/moves.rs`; scenario
+`moves`): `move` (`ground crouch air land roll rollout`, `""` in a vehicle, getting in, or a
+ragdoll), `stamina` (0..1, breath for sprinting) and `blown` (ran it out: a slower sprint until a
+third is back), `air_h` (feet above the ground under him), `jump_peak` (the last jump's highest
+point above where he took off), `land` (how the last landing went: `land rollout fall`), `on`
+(`ground built vehicle`: what he stands on), `dodge` (in the part of a roll that shots tend to
+miss), `roll_dist` (metres the last roll covered), `roll_side` (`left right forward`), `fov` (the
+follow camera's field of view as a multiple of the usual), `ahead` (metres to the nearest solid
+thing or vehicle straight in front of him at knee height, 10 if nothing is that close: `until ahead
+< 1.0` jumps at a wall or a car wherever it is). Keys: Shift sprint (8.6 m/s for 5.5 s of
+breath, back in 3.2 s; walking pace is 4.2), Space jump (2.2 m standing, 2.9 m from a sprint; onto
+a wall, a shed or a car he jumps at, and along it; a drop of 7.5 m or more still ends in the
+ragdoll), Z rolls: left with A held, right with D, forward otherwise (or a double tap of A or D; 3.4 m in 0.62 s, a fifth
+of the usual chance of being shot for the first 0.45 s). Left and right are the camera's.

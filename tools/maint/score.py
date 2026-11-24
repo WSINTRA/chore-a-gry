@@ -35,7 +35,7 @@ def main():
     top_all = top_pub + sum(v['priv_items'] + v['crate_items'] for v in m.values())
     # the string contracts are checked by tests (AGILE.md epic 2): the command list, the snapshot
     # key list and the page bridge
-    app_rs, js_rs = read('core/src/app.rs'), read('core/src/js.rs')
+    app_rs, js_rs = read('core/src/app.rs') + read('core/src/app/commands.rs'), read('core/src/js.rs')
     schema = ' const COMMANDS: ' in app_rs and ' const SNAPSHOT_KEYS: ' in app_rs and 'fn the_page_bridge_agrees_with_main_js' in js_rs
     mismatches = len(ct['ignored']) + len(ct['undoc_arms']) + len(ct['asserted_missing']) + len(ct['bridge_missing']) + len(ct['bridge_extra'])
     code_lines = cx['summary']['code_lines']

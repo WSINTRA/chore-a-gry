@@ -35,7 +35,22 @@ def core_module(rel):
     return p.replace('/', '::')
 
 
-TEST_FILES = {'roads::tests', 'roads::tests_graph'}
+class _TestFiles:
+    """Core files that hold only tests: roads' two, and any `<module>::tests` (a module's
+    tests in a file of their own, `core/src/<module>/tests.rs`). Their tests count for the
+    module they belong to (`test_owner`)."""
+    NAMED = {'roads::tests', 'roads::tests_graph'}
+
+    def __contains__(self, mod):
+        return mod in self.NAMED or mod.endswith('::tests')
+
+
+TEST_FILES = _TestFiles()
+
+
+def test_owner(mod):
+    """The module whose tests a core module holds: itself, or for a test file its parent."""
+    return mod.rsplit('::', 1)[0] if mod in TEST_FILES else (mod or '(lib)')
 
 
 def core_files():

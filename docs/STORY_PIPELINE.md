@@ -54,7 +54,7 @@ same recorded takes): everything is generated in a fixed order from the files al
 6. Tell the author the scene's voice script is ready (`voice/scripts/<scene>.txt`). Recordings
    come back as `voice/takes/<take>.wav` (or `.ogg .opus .mp3 .m4a .flac`); run the pipeline
    again so the manifest lists them.
-7. Add or close the scene's task in `harness/TASKS.md` ("Story").
+7. Add or close the scene's task in `harness/tasks/story.md`.
 
 ## The files
 
@@ -284,7 +284,7 @@ hands (the mug, the cigarette and the reins are hand poses round nothing), the
 narrator's voice over the title screen, stealth, props for scenes beyond the few loose
 things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
 cutting a conversation's camera between more than two people, lines that play while walking.
-See `harness/TASKS.md`, "Story".
+See `harness/tasks/story.md`.
 
 ## Harness
 
@@ -307,11 +307,11 @@ story_text story_flags story_known story_words story_done story_control story_er
   ids, the same output every time, the director playing scenes through their stages, HUD words,
   saves); `story/data.rs` the files read; `story/check.rs` step (a); `story/gen.rs` steps (c) and
   (d); `story/places.rs` places by name; `story/director.rs` the runtime.
-- Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, commands, snapshot, HUD
-  words, the save, the take's loudness), `sim.rs` (`Human::actor`, `Human::gesture`,
+- Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD
+  words, the save, the take's loudness), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
   (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
-  `executor-wasm/main.js` (`hw.story`, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
+  `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
   `game/src/lib.rs` and `webgpu/src/lib.rs` (the field of view).
 - `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build
   machine.

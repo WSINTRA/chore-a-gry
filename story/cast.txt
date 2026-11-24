@@ -29,7 +29,7 @@ maureen       "Maureen"                person:maureen    maureen     #c8e6a0
 # Mallone's lieutenant: Garbo, Steve Garbit (decided 2026-11-23). Grew up on the Garth.
 garbo         "Garbo"                  person:lieutenant garbo       #ff8a6a
 # Heavy-set (decided 2026-11-23); "Skin and Bone" is ironic. TO DO (the character models, not the
-# story): person:mallone is still the gaunt model and is to be reworked heavy-set (harness/TASKS.md S18).
+# story): person:mallone is still the gaunt model and is to be reworked heavy-set (harness/tasks/story.md S18).
 mallone       "Skin and Bone Mallone"  person:mallone    mallone     #d6d6d6
 # Decide (open question 2): Mallone's lads have no names yet. Two of them set the trap alight
 # (beat 5) and grab Ladjo at the exchange, where lad-one drops the store room's key (beat 9).

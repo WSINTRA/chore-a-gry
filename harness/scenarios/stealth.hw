@@ -2,8 +2,10 @@
 time 23
 wait 1
 # (1) the light: a guard at the west end of the lit middle aisle, looking along it; Ladjo stood nine metres off
-stealth guard -19 -6 1.571
+# (Ladjo first: a guard put down while he is still at the start, a kilometre off, can be cleared
+# away with the far people before he gets there)
 stealth at -10 -6 -1.571
+stealth guard -19 -6 1.571
 until g0_sus > 0.3 3
 expect g0_state != patrol
 expect light > 0.6
