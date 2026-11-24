@@ -198,6 +198,14 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
     g.build()
 }
 
+/// Where the player sits, as the cars step of `Render::sync` found him: on a trap's box (the hip,
+/// the heading, the trap), beside a driver, or at the wheel (the car's frame, kind and steering).
+struct Seats {
+    seat: Option<(V3, f32, u32)>,
+    in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)>,
+    passenger: Option<((V3, UnitQuaternion<f32>), CarKind)>,
+}
+
 impl Render {
     /// `caps`: what the client draws (`gfx::Caps`); with `sky_dome` the painted sky (texture
     /// `T_SKY`) is built on a dome that follows the camera.
@@ -476,6 +484,43 @@ impl Render {
     pub fn sync(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         self.time += dt;
         self.cam = sim.cam.pos;
+        let moved = self.sync_cells(scene, sim);
+        self.sync_lights(scene, sim);
+        // how far indoors the camera is: a client takes the sky's light down under a roof
+        scene.indoor = crate::docks::indoor(sim.cam.pos.x, sim.cam.pos.z);
+        self.sync_animals(scene, sim, dt);
+        let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
+        self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
+
+        // the sky follows the camera (the client places its own camera from `App::camera`,
+        // which is `sim.cam`)
+        let cam = &sim.cam;
+        if let Some(sky) = self.sky {
+            scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
+        }
+        // lamps are on from dusk to dawn, on a client that has a dusk
+        let lamps_on = self.caps.time_of_day && !(5.2..20.2).contains(&self.hour);
+        self.far.sync(scene, &self.mats, sim, moved, lamps_on);
+        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
+        self.extra.sync(scene, &self.mats, sim);
+
+        let board = sim.board_view();
+        let rider = sim.rider_view();
+        let load = sim.load_view();
+        let seats = self.sync_cars(scene, sim, lamps_on, board, &rider, &load, dt);
+        self.sync_humans(scene, sim, dt);
+        self.sync_rider(scene, sim, rider, dt);
+        self.sync_player(scene, sim, seats, board, &load, dt);
+        self.sync_props(scene, sim);
+        self.sync_pickups(scene, sim);
+        self.sync_rockets(scene, sim);
+        self.sync_heli(scene, sim);
+        self.sync_effects(scene, sim, dt);
+    }
+
+    /// The map's cells: new ones made into nodes, dropped ones taken away. Says whether any came
+    /// or went.
+    fn sync_cells(&mut self, scene: &mut Scene, sim: &mut Sim) -> bool {
         // map cells
         let moved = !sim.world.new_geo.is_empty() || !sim.world.dropped.is_empty();
         for (k, mut parts) in std::mem::take(&mut sim.world.new_geo) {
@@ -503,6 +548,12 @@ impl Render {
                 scene.remove(h);
             }
         }
+        moved
+    }
+
+    /// The light sources the client is given this frame: the loaded cells' near the camera, and the
+    /// warehouse's.
+    fn sync_lights(&mut self, scene: &mut Scene, sim: &Sim) {
         scene.lights.clear();
         if self.caps.lights {
             let cam = sim.cam.pos;
@@ -517,24 +568,11 @@ impl Render {
             }
             stealthgfx::StealthGfx::lights(sim, scene, self.time);
         }
-        // how far indoors the camera is: a client takes the sky's light down under a roof
-        scene.indoor = crate::docks::indoor(sim.cam.pos.x, sim.cam.pos.z);
-        self.sync_animals(scene, sim, dt);
-        let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
-        self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
+    }
 
-        // the sky follows the camera (the client places its own camera from `App::camera`,
-        // which is `sim.cam`)
-        let cam = &sim.cam;
-        if let Some(sky) = self.sky {
-            scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
-        }
-        // lamps are on from dusk to dawn, on a client that has a dusk
-        let lamps_on = self.caps.time_of_day && !(5.2..20.2).contains(&self.hour);
-        self.far.sync(scene, &self.mats, sim, moved, lamps_on);
-        // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
-        self.extra.sync(scene, &self.mats, sim);
-
+    /// The cars and the traps: built, rebuilt or dropped, placed, their wheels, doors and lights, and
+    /// the drivers in traffic. Says where the player sits, if he is in one.
+    fn sync_cars(&mut self, scene: &mut Scene, sim: &Sim, lamps_on: bool, board: Option<BoardView>, rider: &Option<crate::jobs::RiderView>, load: &LoadView, dt: f32) -> Seats {
         // cars
         let mut seen: HashSet<u32> = HashSet::with_capacity(sim.cars.len());
         let flash = (self.time * 6.0) as i32 % 2 == 0;
@@ -543,9 +581,6 @@ impl Render {
         let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
         let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
         // doors that somebody is using: the player's, and a passenger's
-        let board = sim.board_view();
-        let rider = sim.rider_view();
-        let load = sim.load_view();
         let mut open: Vec<(u32, usize, f32)> = vec![];
         if let Some(b) = board.as_ref().filter(|b| !b.trap) {
             open.push((b.car, if b.side > 0.0 { 1 } else { 0 }, sim.door_open(b.car)));
@@ -697,9 +732,14 @@ impl Render {
                 }
             }
         }
+        Seats { seat, in_car, passenger }
+    }
 
+    /// The townspeople, the police and everyone else on foot.
+    fn sync_humans(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
         // humans
-        seen.clear();
+        let cam = sim.cam.pos;
+        let mut seen: HashSet<u32> = HashSet::new();
         for h in &sim.humans {
             seen.insert(h.id);
             if !self.humans.contains_key(&h.id) {
@@ -740,7 +780,11 @@ impl Render {
                 scene.remove(g.root);
             }
         }
+    }
 
+    /// Whoever is being given a lift.
+    fn sync_rider(&mut self, scene: &mut Scene, sim: &Sim, rider: Option<crate::jobs::RiderView>, dt: f32) {
+        let cam = sim.cam.pos;
         // whoever is being given a lift: waiting, walking round, getting in at the nearside door, sat
         match rider {
             Some(r) => {
@@ -784,7 +828,11 @@ impl Render {
                 }
             }
         }
+    }
 
+    /// The player, wherever he is (`seats`: where the cars step found him sitting).
+    fn sync_player(&mut self, scene: &mut Scene, sim: &Sim, seats: Seats, board: Option<BoardView>, load: &LoadView, dt: f32) {
+        let Seats { seat, in_car, passenger } = seats;
         // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
         let p = &sim.player;
         let mut player_hands: Option<(u32, [V3; 2])> = None;
@@ -881,9 +929,13 @@ impl Render {
                 self.sync_reins(scene, id, Some(hands), &pts);
             }
         }
+    }
 
+    /// The street props near the player.
+    fn sync_props(&mut self, scene: &mut Scene, sim: &Sim) {
         // street props (only the ones near the player get scene nodes)
-        seen.clear();
+        let p = &sim.player;
+        let mut seen: HashSet<u32> = HashSet::new();
         let (px, pz) = (p.x, p.z);
         for pr in &sim.props {
             let near = (pr.x - px).abs() < 150.0 && (pr.z - pz).abs() < 150.0;
@@ -910,10 +962,13 @@ impl Render {
                 scene.remove(h);
             }
         }
+    }
 
+    /// The pickups, the job markers and the work boards' markers.
+    fn sync_pickups(&mut self, scene: &mut Scene, sim: &Sim) {
         // pickups, and the markers that are kept in the same list: job destinations (tag 1) and
         // work boards (tag 2)
-        seen.clear();
+        let mut seen: HashSet<u32> = HashSet::new();
         for pk in &sim.pickups {
             seen.insert(pk.id);
             if pk.tag == 1 {
@@ -958,9 +1013,12 @@ impl Render {
                 scene.remove(h);
             }
         }
+    }
 
+    /// The rockets in flight.
+    fn sync_rockets(&mut self, scene: &mut Scene, sim: &Sim) {
         // rockets
-        seen.clear();
+        let mut seen: HashSet<u32> = HashSet::new();
         for r in &sim.rockets {
             seen.insert(r.id);
             if !self.rockets.contains_key(&r.id) {
@@ -976,7 +1034,10 @@ impl Render {
                 scene.remove(h);
             }
         }
+    }
 
+    /// The police helicopter.
+    fn sync_heli(&mut self, scene: &mut Scene, sim: &Sim) {
         // helicopter
         let hl = &sim.heli;
         scene.node(self.heli).set_visibility(hl.active);
@@ -986,7 +1047,10 @@ impl Render {
             scene.node(self.heli_rotor).set_rotation(rot_y(hl.spin));
             scene.node(self.heli_tail).set_rotation(rot_x(hl.spin * 1.3));
         }
+    }
 
+    /// The effects the sim asked for this frame, and the tracers fading.
+    fn sync_effects(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         // effects
         let fx = std::mem::take(&mut sim.fx);
         for f in &fx {

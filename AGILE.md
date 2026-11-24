@@ -455,6 +455,19 @@ on frame rate.
     box, the loose horses and the coursing (`sync_trap`, `sync_reins`, `sync_animals`).
   - [x] **10.2d** `render/far.rs`: `Far`, the map beyond the loaded cells. (The sea plane is
     made in `Render::new` and stays there with it.)
+  - [x] **10.2e** `sync` broken up (533 lines, 35 now): each block is a step of its own
+    (`sync_cells`, `sync_lights`, `sync_cars`, `sync_humans`, `sync_rider`, `sync_player`,
+    `sync_props`, `sync_pickups`, `sync_rockets`, `sync_heli`, `sync_effects`), its lines as
+    they were, called where the block was. What changed inside them, and nothing else (a
+    line-by-line comparison of the file before and after shows only these): the shared `seen`
+    set is a fresh one in each step that cleared it (only membership is asked of it); a step
+    that used the cars block's `cam` takes its own (`sim.cam.pos`, unchanged between them); the
+    props step names `p = &sim.player` itself; the board, rider and load views are taken in
+    `sync` just before the cars step (they were its first lines after declarations with no
+    effect) and handed on; the cars step hands back where the player sits (`Seats`). The
+    largest step is `sync_cars`, 151 lines. Found and left, as it changes nothing: the cars
+    block drops the gone cars twice (a second loop joined on the first's closing line, a merge
+    leftover), the second finding none.
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -639,3 +652,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2b render/cars.rs (render.rs 1774 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2c render/traps.rs (render.rs 1512 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2d render/far.rs (render.rs 1409 lines) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2e Render::sync broken into eleven steps (35 lines; largest step sync_cars 151) | 5.6 | 21/35 | 772 | 67% | 0 |
