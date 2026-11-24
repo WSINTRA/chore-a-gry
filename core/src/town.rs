@@ -34,7 +34,7 @@ const FURN_LAMPS: bool = true;
 const FURN_RAILINGS: bool = true;
 /// Green roadside cabinets: the telephone network's along the streets, a controller at each set
 /// of signals.
-const FURN_CABINETS: bool = false;
+const FURN_CABINETS: bool = true;
 /// Wooden telephone poles with their wires along the lanes and terraced streets.
 const FURN_POLES: bool = false;
 /// 3-aspect signal heads on grey poles with push-button units, at signalled junctions.
