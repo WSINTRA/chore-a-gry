@@ -30,7 +30,7 @@ from `report.html` and from the frames.
   destroyed or whose rider goes down must put the vehicle back, as the pipeline doc promises),
   `core/src/sim/police.rs`, `core/src/sim.rs` (cash from wrecks). Fixed when: `--scene 10` finishes
   with `warehouse.out` set, and a run where the van is wrecked retries the stage.
-- [ ] **P2 The police arrest him one second into the exchange cut (09).** `gpu-1/09-the-exchange`
+- [x] **P2 The police arrest him one second into the exchange cut (09).** `gpu-1/09-the-exchange`
   6:56-7:38: on the walk in Mallone's lads start fist fights (lookout toasts, boxing HUD), the fight
   raises heat 1, two constables follow him through the side door, and 1.2 s into the `exchange` cut
   NICKED (-£12) fires over Garbo's "Hands, Ladjo" (`frames/t00455.jpg`, `ev/e004534.jpg`); he is
@@ -41,6 +41,17 @@ from `report.html` and from the frames.
   `core/src/story/director.rs` (a cut suspends heat and arrests, and pins the cast to its marks
   each shot). Fixed when: `--scene 09` shows no fight, no police in the warehouse and Ladjo with
   Sophi in shot 11.
+  **Done.** Cause: the walk in raised Mallone's threat (`gang.rs` `gang_lookouts`: a lookout's call
+  sends lads, the fight raises heat 1), and nothing kept the police out of a cut: at heat 1 an
+  officer within 2.4 m sets `heat.busting` (`sim/police.rs` `cop_update`) and `Sim::step` calls
+  `end_run(true)` 1.3 s later, which moves him out of the car park and off the cut's marks.
+  Fix: the stand-down of P42 (no lookout calls or heat in a scene) and `StoryHold::shield`
+  (set while the director has control: cut scenes and conversations): `hurt_player`,
+  `knock_player` and `end_run` (`sim/hazards.rs`) do nothing, so he is never hurt, knocked down,
+  arrested or put in hospital in one. Proof: `fix-police/09-the-exchange` heat 0, gang threat 0,
+  no fight (`box_foes` 0) and no NICKED for the whole run; the `exchange` cut 7:19-8:47 plays with
+  him on his marks: "Got him" on him (`ev/e004910.jpg`), shot 11 Sophi with Ladjo at 8:17
+  (`ev/e004970.jpg`); scene done at 8:48.
 - [ ] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
   the last scene's trap.** `continuous-try1` 20:45-29:54: 04 began with him still on 03's trap
   (parked across the pavement; pulling out it hit a car: "HEAT x1" at the scene's start, 18:50,

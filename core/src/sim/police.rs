@@ -24,6 +24,8 @@ pub struct StoryHold {
     /// The police (and Mallone's lookouts) are stood down: no heat is raised, any there was is
     /// let go. A scene's own stages bring them in (`escape`, `chase`).
     pub(crate) stand_down: bool,
+    /// He cannot be hurt, knocked down, arrested or put in hospital (a cut scene, a conversation).
+    pub(crate) shield: bool,
 }
 
 #[derive(Default)]

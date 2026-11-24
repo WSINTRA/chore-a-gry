@@ -255,3 +255,27 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
 }
 
 
+/// A cut scene shields him (P2): an arrest or a beating in it does not happen, and after the
+/// scene the police are as ever.
+#[test]
+fn a_cut_scene_shields_him_and_a_finished_scene_lets_the_police_back() {
+    let id = "09-the-exchange";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    skip_to(&mut d, &mut sim, "cut");
+    d.update(&mut sim, DT);
+    assert!(sim.story.shield && sim.story.stand_down);
+    sim.heat.level = 1;
+    sim.heat.busting = true;
+    sim.heat.bust_t = 5.0;
+    sim.hurt_player(500.0);
+    run(&mut d, &mut sim, 1.0);
+    assert!(!sim.player.dead, "nicked or flogged in a cut scene");
+    assert_eq!(sim.heat.level, 0);
+    d.stop(&mut sim);
+    d.update(&mut sim, DT);
+    assert!(!sim.story.shield && !sim.story.stand_down);
+    sim.crime(0.0, 1);
+    assert_eq!(sim.heat.level, 1, "outside a scene a crime calls them");
+}

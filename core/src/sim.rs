@@ -83,7 +83,7 @@ pub struct Sim {
     scream_cd: f32,
     pub(crate) heli: Heli,
     pub(crate) heat: Heat,
-    /// STORY HOOK: the police stood down for a story scene (police.rs).
+    /// STORY HOOK: the police stood down, him shielded (police.rs).
     pub(crate) story: StoryHold,
     pub(crate) cam: Cam,
     pub(crate) fx: Vec<Fx>,
@@ -1171,5 +1171,18 @@ mod tests {
     }
 
 
+    /// Shielded (a cut scene, a conversation), nothing hurts him and he is neither arrested
+    /// nor put in hospital.
+    #[test]
+    fn shielded_he_is_not_hurt_nicked_or_flogged() {
+        let mut s = Sim::new(12);
+        s.story.shield = true;
+        s.hurt_player(500.0);
+        s.end_run(true);
+        assert!(!s.player.dead && s.player.hp == 100.0);
+        s.story.shield = false;
+        s.hurt_player(500.0);
+        assert!(s.player.dead);
+    }
 
 }

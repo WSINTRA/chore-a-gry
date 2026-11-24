@@ -86,8 +86,9 @@ pub(super) fn ray_sphere(o: V3, d: V3, c: V3, r: f32) -> Option<f32> {
 }
 
 impl Sim {
-    pub(super) fn hurt_player(&mut self, dmg: f32) {
-        if self.player.dead {
+    pub(crate) fn hurt_player(&mut self, dmg: f32) {
+        // STORY HOOK: nothing hurts him in a cut scene or a conversation (`StoryHold::shield`)
+        if self.player.dead || self.story.shield {
             return;
         }
         let a = self.player.armor.min(dmg);
@@ -104,7 +105,8 @@ impl Sim {
     }
 
     pub(super) fn end_run(&mut self, busted: bool) {
-        if self.player.dead {
+        // STORY HOOK: never arrested or put in hospital in a cut scene or a conversation
+        if self.player.dead || self.story.shield {
             return;
         }
         self.player.dead = true;
@@ -241,6 +243,9 @@ impl Sim {
     }
 
     pub fn knock_player(&mut self, secs: f32) {
+        if self.story.shield {
+            return;
+        }
         self.player.board = None;
         let p = &mut self.player;
         if p.car.is_some() || p.rag.is_some() {
