@@ -584,6 +584,19 @@ on frame rate.
     none after this chunk (it read 0 outside writes). It now takes any `pub(...)`; measured on
     the tree before this chunk the count is the same, 615 (those fields had no outside writes),
     but 31 files touch `Sim`'s fields, not the 22 it said.
+  - *Where 10.5 stands, left unticked:* pub fields 5% (target under 45%, met, with the caveat
+    above); outside writes 615 (772 at the start of the epic; target under 300, not met). By
+    field: the player 113, the effects asked for (`fx`) 95, the cars 58 and the people 51, the
+    camera 38, and the features' own state still written from outside their types: boxing 67,
+    jobs 63, stealth 40, prejudice 31, gang 23. By file: `fight.rs` 116, `stealth.rs` 94,
+    `prejudice.rs` 60, `jobs.rs` 58, `jobs/run.rs` 56, `app/commands.rs` 45, `gang.rs` 41, the
+    director 57. Of the features' own 193, most are the harness commands' arms (`box`,
+    `stealth`, `job`, `gang`: a field set from an argument), the director and the other
+    features writing into them (a scene sets a bout's purse, the fists tell the gang a lad is
+    down), and lines tangled with the world inside one condition. Some more could move as
+    10.5a-d did, perhaps 100; the other 300 or so are the features acting on the shared world
+    (moving the player, pushing effects, spawning and removing people and cars), which go only
+    if a feature asks for a change instead of making it: 10.6's question.
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
 
@@ -778,3 +791,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.5c the fists own their behaviour (impl Boxing) | 5.8 | 21/35 | 646 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5d the jobs own their behaviour (impl Jobs) | 5.8 | 21/35 | 615 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5e fields no client names to pub(crate); cohesion.py sees pub(crate) Sim fields | 6.1 | 21/35 | 615 | 5% | 0 |
+| 2026-11-23 | (this) | 10.5 status: pub fields met, outside writes not (615) | 6.1 | 21/35 | 615 | 5% | 0 |
