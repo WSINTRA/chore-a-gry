@@ -63,18 +63,20 @@ wait 0.4
 tap space
 until story_mode != cut 5
 until story_n >= 3 60
-# stage walk (go 4)
+# stage arrive (wait 4)
+until story_n >= 4 60
+# stage walk (go 5)
 wait 0.5
-shot 04-walk-objective
+shot 05-walk-objective
 story goto
 wait 1.2
-shot 04-walk-there
-until story_n >= 4 60
-# stage search (talk 5)
+shot 05-walk-there
+until story_n >= 5 60
+# stage search (talk 6)
 story goto
 until story_control == true 10
 wait 0.9
-shot 05-search-talk
+shot 06-search-talk
 wait 0.7
 story next
 wait 0.7
@@ -87,7 +89,7 @@ wait 0.7
 story next
 until story_mode == choose 60
 wait 0.5
-shot 05-search-choice1
+shot 06-search-choice1
 tap 1
 wait 0.7
 story next
@@ -101,17 +103,17 @@ wait 0.7
 story next
 wait 0.7
 story next
-until story_n >= 5 60
-# stage home (go 6)
+until story_n >= 6 60
+# stage home (go 7)
 wait 0.5
-shot 06-home-objective
+shot 07-home-objective
 story goto
 wait 1.2
-shot 06-home-there
+shot 07-home-there
 # the scene is done and has left its mark
 until story_done ~ 01-out 20
 wait 1.0
-shot 07-end
+shot 08-end
 expect story_flags ~ search.pockets
 expect story_flags ~ out.home
 expect story_flags ~ cob.gone

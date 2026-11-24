@@ -43,6 +43,11 @@ stage tostop go stop 4
 
 stage bus cut bus
 
+# the score carries the release and the bus ride; once he is off the bus and walking it fades
+# (two seconds in), and from then on music is the radio's, in the car
+stage arrive wait 2
+  then music stop
+
 stage walk go corner 5
   text "Walk home to Whinney Garth"
 
