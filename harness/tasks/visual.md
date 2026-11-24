@@ -175,7 +175,12 @@ are not listed here.
   map, entrance away from the road). Fixed when: the shop front or car park faces the road.
 - [ ] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.
   Likely `town/places.rs` `enginehouse`. Fixed when: textured stone and spoil.
-- [ ] **V22 A loose strip of tarmac lies in the field beside the end of Ings Lane.** Both clients.
+- [x] **V22 A loose strip of tarmac lies in the field beside the end of Ings Lane.** Both clients.
   `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely
   `roads/layout.rs` lanes (an overshoot stub kept) or `graph.rs` `edge_surface`. Fixed when: no
   disconnected piece.
+  Done with V7: the loose piece with the jog in it was the tarmac ground `under_road` ran on for
+  22 m past the end of Ings Lane. The lane now ends square on its own strip. It still stops 22 m
+  short of the generated lane south of it (Keld Green Lane): running it on in `network.txt` re-cut
+  the generated lane into a hook and a junction too close to another, so it is left as a dead end.
+  Scenario `patrol-ings-lane-stub` (new). After: `harness/out/vfix-after/patrol-ings-lane-stub/`.

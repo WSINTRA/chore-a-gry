@@ -1,0 +1,22 @@
+# Patrol repro: Ings Lane (lane) (country), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 5042
+photo off
+tp -860.3 2896.9 0.084
+wait 3
+hud on
+photo -831.6 30 2856.3 -850.3 0 2896
+wait 0.6
+shot 236-aerial
+hud off
+# Patrol repro: Ings Lane (lane) (country), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 5042
+photo off
+tp -860.3 2896.9 0.084
+wait 3
+photo -849.3 1.6 2895.9 -846 1.2 2935.8
+wait 0.6
+shot 236-eye-a
