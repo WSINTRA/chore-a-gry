@@ -1,0 +1,14 @@
+# Patrol repro: Langrigg School Field (Langrigg Estate), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 4141
+photo off
+place langrigg school field
+wait 3
+tp -1064.8 -144 1.376
+wait 0.5
+hud on
+photo -1070.1 30 -106.4 -1041.2 0 -139.4
+wait 0.6
+shot 075-aerial
+hud off

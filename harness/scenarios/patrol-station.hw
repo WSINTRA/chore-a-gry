@@ -1,0 +1,12 @@
+# Patrol repro: Skelby Station (country), front; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 3202
+photo off
+place skelby station
+wait 3
+tp -1331.3 -550.2 -0.48
+wait 0.5
+photo -1334.5 1.7 -544 -1348.3 3 -517.4
+wait 0.6
+shot 148-front

@@ -1,0 +1,10 @@
+# Patrol repro: Coast Road (a) (country), low; from batch gl-1 on webgl
+hud off
+time 11
+seed 8893
+photo off
+tp 33.5 -1386.4 -0.023
+wait 3
+photo 45.3 0.4 -1386.1 47.6 0.3 -1366
+wait 0.6
+shot 007-low

@@ -1,0 +1,10 @@
+# Patrol repro: Skelby Bypass over the Skelby and Moors Line (under, along the line) (country), eye-b; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 7429
+photo off
+tp -1299.1 270.7 -3.099
+wait 3
+photo -1308.1 1.6 271.1 -1306.4 1.2 311
+wait 0.6
+shot 143-eye-b

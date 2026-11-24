@@ -1,0 +1,12 @@
+# Patrol repro: a x Skelby Bypass (country), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 7257
+photo off
+tp -663.4 614.9 1.392
+wait 3
+hud on
+photo -673.5 30 580.6 -640 0 609
+wait 0.6
+shot 130-aerial
+hud off

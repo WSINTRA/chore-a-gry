@@ -1,0 +1,10 @@
+# Patrol repro: Howe Lane (lane) (country), eye-b; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 7348
+photo off
+tp -1090.8 -2366.7 3.092
+wait 3
+photo -1099.8 1.6 -2367.1 -1101.8 1.2 -2327.2
+wait 0.6
+shot 183-eye-b

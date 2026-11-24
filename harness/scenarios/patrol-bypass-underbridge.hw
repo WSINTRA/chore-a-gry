@@ -1,0 +1,10 @@
+# Patrol repro: Skelby Bypass x Langrigg Road (under) (country), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 3001
+photo off
+tp -897.5 568.5 3.034
+wait 3
+photo -909.2 1.6 567.2 -904.9 1.2 527.4
+wait 0.6
+shot 136-eye-a

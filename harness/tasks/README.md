@@ -21,3 +21,4 @@ area's file; a new area gets a file of its own and a line here.
 | [gameplay.md](gameplay.md) | Gameplay |
 | [map.md](map.md) | The map |
 | [story.md](story.md) | Story |
+| [visual.md](visual.md) | Visual bugs found by the map patrol (`patrol.mjs`) |
