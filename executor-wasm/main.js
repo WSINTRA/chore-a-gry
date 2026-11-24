@@ -353,7 +353,11 @@ function drawJobs(j) {
     setText(el.mark.lastElementChild, 'mkd', fmtDist(job.dist))
   }
   const menu = j.menu
-  if (last.menuOn !== !!menu) { last.menuOn = !!menu; el.work.style.display = menu ? 'block' : 'none' }
+  if (last.menuOn !== !!menu) {
+    last.menuOn = !!menu; el.work.style.display = menu ? 'block' : 'none'
+    // sit the board above whatever the bottom-left block (map, place, street, bars) measures now
+    if (menu) { const bl = document.getElementById('bl'); if (bl) { const b = 22 + bl.getBoundingClientRect().height + 14; el.work.style.bottom = b + 'px'; el.work.style.maxHeight = Math.max(160, innerHeight - b - 140) + 'px' } }
+  }
   if (menu) {
     const key = JSON.stringify(menu)
     if (last.menuKey !== key) {
