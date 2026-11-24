@@ -233,9 +233,14 @@ impl Gen {
 
     /// Wall whose foot follows the ground from a to b, standing from `h0` to `h1` above it.
     fn gwall(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h0: f32, h1: f32) {
+        self.gwall_step(f, t, a, b, h0, h1, 8.0);
+    }
+
+    /// `gwall` in pieces of at most `step` metres, each meeting the ground at its ends.
+    fn gwall_step(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h0: f32, h1: f32, step: f32) {
         let (tu, tv) = tile_m(t);
         let len = (b.0 - a.0).hypot(b.1 - a.1);
-        let n = (len / 8.0).ceil().max(1.0) as usize;
+        let n = (len / step).ceil().max(1.0) as usize;
         let l = self.lift;
         for k in 0..n {
             let (s0, s1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
@@ -539,13 +544,22 @@ impl Gen {
             _ => (T_STONE, 1.25, 0.28, 0x6e6a60),
         };
         let along_x = (x1 - x0).abs() > (z1 - z0).abs();
+        // a dry-stone field wall follows the ground closely, metre by metre, goes down a little
+        // into it (so that it never stands on air where the ground falls between two samples),
+        // and is closed at its ends
+        let (step, sink) = if kind == 5 { (2.0, 0.3) } else { (8.0, 0.0) };
         // the two faces, wound to look outwards
         let (a, b, c, d) = if along_x { ((x1, z0 - w), (x0, z0 - w), (x0, z0 + w), (x1, z0 + w)) } else { ((x0 - w, z0), (x0 - w, z1), (x0 + w, z1), (x0 + w, z0)) };
-        self.gwall(f, t, a, b, 0.0, h);
-        self.gwall(f, t, c, d, 0.0, h);
+        self.gwall_step(f, t, a, b, -sink, h, step);
+        self.gwall_step(f, t, c, d, -sink, h, step);
+        if kind == 5 {
+            // the ends: from b to c and from d to a
+            self.gwall_step(f, t, b, c, -sink, h, step);
+            self.gwall_step(f, t, d, a, -sink, h, step);
+        }
         // capping strip
         let len = if along_x { (x1 - x0).abs() } else { (z1 - z0).abs() };
-        let n = (len / 8.0).ceil().max(1.0) as usize;
+        let n = (len / step).ceil().max(1.0) as usize;
         let l = self.lift;
         for k in 0..n {
             let (s0, s1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);

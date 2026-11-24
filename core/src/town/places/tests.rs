@@ -41,7 +41,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("coble landing", 0x3dce54029701f607, 0x334e0eb79fe5ab34),
     ("mallone's warehouse", 0x22dded00a9528c8d, 0x3feba9b90be94513),
     ("fair field", 0xb55c282d802c5fed, 0x51522236395725a5),
-    ("cemetery", 0x009400a2a7e5b513, 0x51522236395725a5),
+    ("cemetery", 0x6657c7646cab6254, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.

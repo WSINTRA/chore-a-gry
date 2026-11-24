@@ -8,3 +8,15 @@ wait 3
 photo -1099.8 1.6 -2367.1 -1101.8 1.2 -2327.2
 wait 0.6
 shot 183-eye-b
+# and: Patrol repro: Howe Top (country), eye-a; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 2699
+photo off
+place howe top
+wait 3
+tp -1559.5 -1226 -3.108
+wait 0.5
+photo -1559.7 1.6 -1232.5 -1599.7 1.2 -1231.2
+wait 0.6
+shot 157-eye-a

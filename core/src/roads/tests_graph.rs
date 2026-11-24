@@ -99,6 +99,19 @@ fn graph_the_bypass_goes_over_langrigg_road_on_a_bridge() {
     let below = crate::world::ground_y(d.at[0], d.at[1]);
     assert!(deck - below > ground::DECK_CLEAR - 0.8, "deck {deck:.1} over road {below:.1}");
     assert!((below - d.under_y).abs() < 1.0, "the road under is at {below:.1}, its profile {:.1}", d.under_y);
+    // and runs on at its own level right through and out from under it, to the back of its
+    // pavements: the embankments stop at the abutments and do not come out over it
+    for t in [-40.0f32, -25.0, -14.0, -6.0, 0.0, 6.0, 14.0, 25.0, 40.0] {
+        let p = add(d.at, mul(d.under_dir, t));
+        let h = n.nearest_where(p[0], p[1], 8.0, |k, _| k != d.e).expect("no road under the bridge");
+        let (q, dir) = n.edges[h.edge as usize].at(h.s);
+        let c = n.edges[h.edge as usize].class;
+        for o in [-c.corridor(), 0.0, c.corridor()] {
+            let r = add(q, mul(left(dir), o));
+            let (y, want) = (crate::world::ground_y(r[0], r[1]), g.profile(n, h.edge, h.s));
+            assert!((y - want).abs() < 0.3, "the ground {t} m along the road under the bridge, {o:.1} m across, is {:.2} off the road", y - want);
+        }
+    }
     // a car on the deck is held to it; one under it stays on the road; the embankment either
     // side leads up to the deck's height
     assert!((crate::world::road_y(d.at[0], d.at[1], true) - deck).abs() < 0.3);

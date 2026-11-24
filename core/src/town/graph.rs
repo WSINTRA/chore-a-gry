@@ -147,8 +147,10 @@ fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
     // a beck's banks up to a little over its water: mud and shingle in the country, stone
     // where it runs through a district
     if let Some((l, ground::Body::Beck)) = ground::water_level(p[0], p[1]) {
-        let h = ground::height(p[0], p[1]);
-        if gr.water(n, p[0], p[1]) > 0.05 && h < l + BANK_BAND && off_road(n, p, 0.5) {
+        // (the ground itself, under a bridge's deck too: the terrain is drawn from it)
+        let h = ground::land(p[0], p[1]);
+        let bridged = || n.nearest(p[0], p[1], 22.0).is_some_and(|h| gr.over_beck(h.edge, h.s));
+        if gr.water(n, p[0], p[1]) > 0.05 && h < l + BANK_BAND && (off_road(n, p, 0.5) || bridged()) {
             // (under the water a stone-faced bank is mud like any other)
             return if h > l - 0.3 && matches!(n.layout.land(p), Use2::District(_)) { T_STONE } else { T_BANK };
         }
@@ -158,7 +160,12 @@ fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
     if t == T_SAND && p[0] > n.layout.shore(p[1]) - 12.0 && ground::height(p[0], p[1]) < ground::SEA_Y + 0.28 {
         return T_WETSAND;
     }
-    let t = if matches!(t, T_CROP | T_FIELD | T_MOOR) {
+    // (an embankment, wherever the ground stands well over the land: the side of a bridge's
+    // approach beside the road under it, whose nearest road is that lower one)
+    let raised = || matches!(n.layout.land(p), Use2::Country) && ground::land(p[0], p[1]) - ground::base(p[0], p[1]) > 1.2;
+    let t = if matches!(t, T_CROP | T_FIELD | T_MOOR) && raised() {
+        T_GRASS
+    } else if matches!(t, T_CROP | T_FIELD | T_MOOR) {
         match n.nearest_where(p[0], p[1], 34.0, |_, e| !matches!(e.class, Class::Track | Class::Path | Class::Alley)) {
             Some(h) => {
                 let c = n.edges[h.edge as usize].class;
@@ -192,9 +199,15 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
             _ => {}
         }
     }
-    let Some(h) = n.nearest(p[0], p[1], 22.0) else { return false };
+    let Some(mut h) = n.nearest(p[0], p[1], 22.0) else { return false };
+    // under a bridge, the road below is the one (the deck over it may be the nearer centre line)
+    if gr.under_deck(h.edge, h.s, p) {
+        let over = h.edge;
+        let Some(below) = n.nearest_where(p[0], p[1], 22.0, |k, _| k != over) else { return false };
+        h = below;
+    }
     let c = n.edges[h.edge as usize].class;
-    h.off.abs() < c.corridor() - IN && !gr.on_span(h.edge, h.s)
+    h.off.abs() < c.corridor() - IN && !gr.under_deck(h.edge, h.s, p) && !gr.over_beck(h.edge, h.s)
 }
 
 /// One square of the ground whose corners are covered with different things (`kq`, in the order
@@ -283,6 +296,41 @@ fn mixed_ground(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], nq: [V3; 
                     emit(p, kind, &poly);
                 }
             }
+        }
+    }
+}
+
+/// A square of the ground cut by a bridge's abutment line (`ground::abutment_line`: a point on
+/// it and its normal): the two pieces either side, each with its own side's ground
+/// (`ground::land_as`) and cover, so that the ground steps down from the embankment to the way
+/// under the deck exactly at the abutment and its wing walls, rather than sloping out in front
+/// of them across the four-metre square. `sink`: how far under the true ground (the far map's).
+fn abutment_square(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], (o, nrm): (P, P), sink: f32) {
+    let sd = |q: P| dot(sub(q, o), nrm);
+    let corners = v.map(|c| [c.x, c.z]);
+    for side in [-1.0f32, 1.0] {
+        let mut poly: Vec<P> = vec![];
+        for k in 0..4 {
+            let (a, b) = (corners[k], corners[(k + 1) % 4]);
+            let (da, db) = (sd(a) * side, sd(b) * side);
+            if da >= 0.0 {
+                poly.push(a);
+            }
+            if (da >= 0.0) != (db >= 0.0) {
+                poly.push(lerp(a, b, da / (da - db)));
+            }
+        }
+        if poly.len() < 3 {
+            continue;
+        }
+        let c = poly.iter().fold([0.0f32; 2], |s, q| add(s, mul(*q, 1.0 / poly.len() as f32)));
+        let t = cover(c);
+        let (tu, tv) = tile_m(t);
+        let pts: Vec<V3> = poly.iter().map(|q| v3(q[0], ground::land_as(q[0], q[1], c) - sink, q[1])).collect();
+        let g = p.tex(t);
+        for i in 1..pts.len() - 1 {
+            let q = [pts[0], pts[i], pts[i + 1], pts[i + 1]];
+            g.quad(q, q.map(|q| (q.x / tu, q.z / tv)));
         }
     }
 }
@@ -541,7 +589,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         match c {
             Class::Dual => {
                 // (on a bridge the reservation and the verges are concrete)
-                let green = if gr.on_span(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
                 g.ribbon(green, a, b, -med, med, 0.16);
                 for s in [-1.0f32, 1.0] {
                     g.ribbon(T_TARMAC, a, b, (s * med).min(s * half), (s * med).max(s * half), SKIN);
@@ -568,7 +616,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                     if verge > 0.0 {
                         // an estate's verge is kerbed; a lane's or an A-road's is just the bank
                         let up = if c == Class::Estate { PAVE_Y + SKIN } else { 0.03 };
-                        let green = if gr.on_span(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                        let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
                         g.ribbon(green, a, b, k0.min(k1), k0.max(k1), up);
                         if c == Class::Estate {
                             g.kerb(a, b, k0, PAVE_Y + SKIN);
@@ -654,7 +702,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     let run = ed.len - ed.ta - ed.tb;
     // a zebra crossing with its beacons on the longer streets, here and there
     let zs = ed.ta + run * 0.5;
-    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs);
+    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs) && !gr.over_beck(e, zs);
     if zebra {
         let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
         if inside(x0, z0, sa.p) {
@@ -957,33 +1005,73 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
     }
 }
 
-/// Track of the railway through the tile: ballast, two rails.
+/// Track of the railway through the tile: a bed of ballast with its shoulders sloping down into
+/// the ground either side, sleepers bedded in it every metre, and two rails standing on them.
+/// The bed's top is the highest ground under the track at each point (sampled across it), so
+/// the ground never comes up through it, and its shoulders reach down to below the ground at
+/// their foot, so it never stands on nothing.
 fn rails(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
+    // across the bed: the top, the shoulders' foot; the sleepers and rails over the top
+    const TOP: f32 = 1.6;
+    const FOOT: f32 = 2.5;
+    const BED: f32 = 0.14;
+    const SLEEPER: (f32, f32, f32) = (1.3, 0.13, 0.08);
+    const GAUGE: f32 = 0.72;
+    let ground_at = |p: P, l: P, o: f32| ground_y(p[0] + l[0] * o, p[1] + l[1] * o);
     for r in &n.layout.rail {
         for w in r.pts.windows(2) {
             let mid = lerp(w[0], w[1], 0.5);
             if !inside(x0, z0, mid) {
                 continue;
             }
-            let l = left(unit(sub(w[1], w[0])));
-            let (a, b) = (Sec { p: w[0], l, y: ground_y(w[0][0], w[0][1]), s: 0.0 }, Sec { p: w[1], l, y: ground_y(w[1][0], w[1][1]), s: 0.0 });
-            let q = [g.at(&a, 1.9, 0.12), g.at(&a, -1.9, 0.12), g.at(&b, -1.9, 0.12), g.at(&b, 1.9, 0.12)];
+            let dir = unit(sub(w[1], w[0]));
+            let l = left(dir);
+            let bed = |p: P| [-TOP, -TOP * 0.5, 0.0, TOP * 0.5, TOP].iter().map(|o| ground_at(p, l, *o)).fold(f32::MIN, f32::max);
+            let (a, b) = (Sec { p: w[0], l, y: bed(w[0]), s: 0.0 }, Sec { p: w[1], l, y: bed(w[1]), s: 0.0 });
+            // the top of the bed, and its shoulders down to a little under the ground
+            let q = [g.at(&a, TOP, BED), g.at(&a, -TOP, BED), g.at(&b, -TOP, BED), g.at(&b, TOP, BED)];
             g.p.col(0x6b6860).quad(q, [(0.0, 0.0); 4]);
-            for o in [-0.72f32, 0.72] {
-                let q = [g.at(&a, o + 0.06, 0.26), g.at(&a, o - 0.06, 0.26), g.at(&b, o - 0.06, 0.26), g.at(&b, o + 0.06, 0.26)];
-                g.p.col(0x3a3a3e).quad(q, [(0.0, 0.0); 4]);
+            for side in [-1.0f32, 1.0] {
+                let (fa, fb) = (ground_at(a.p, l, side * FOOT) - a.y - 0.15, ground_at(b.p, l, side * FOOT) - b.y - 0.15);
+                let q = [g.at(&a, side * FOOT, fa), g.at(&a, side * TOP, BED), g.at(&b, side * TOP, BED), g.at(&b, side * FOOT, fb)];
+                let q = if side > 0.0 { q } else { [q[3], q[2], q[1], q[0]] };
+                g.p.col(0x5f5c55).quad(q, [(0.0, 0.0); 4]);
             }
-            let q = [g.at(&a, 1.25, 0.2), g.at(&a, -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.15), -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.15), 1.25, 0.2)];
-            g.p.col(0x4a3d30).quad(q, [(0.0, 0.0); 4]);
-            let q = [g.at(&lerp_sec(&a, &b, 0.5), 1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.5), -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.65), -1.25, 0.2), g.at(&lerp_sec(&a, &b, 0.65), 1.25, 0.2)];
-            g.p.col(0x4a3d30).quad(q, [(0.0, 0.0); 4]);
+            // sleepers every metre along the line (counted from the start of the segment's
+            // metre, so they run on evenly from one segment to the next)
+            let len = dist(w[0], w[1]);
+            let (sx, sy, sz) = SLEEPER;
+            let mut s = 0.5;
+            while s < len {
+                let m = lerp_sec(&a, &b, s / len);
+                let c = g.at(&m, 0.0, BED + sy * 0.5 - 0.03);
+                let yaw = dir[0].atan2(dir[1]);
+                let at = nalgebra::Matrix4::new_translation(&c) * nalgebra::Matrix4::new_rotation(Vector3::y() * yaw);
+                g.p.col(0x4a3d30).cuboid_m(&at, v3(sx * 2.0, sy, sz * 2.0), (1.0, 1.0, 1.0));
+                s += 1.0;
+            }
+            // the rails, on the sleepers
+            for o in [-GAUGE, GAUGE] {
+                let y0 = BED + sy - 0.03;
+                let top = [g.at(&a, o + 0.04, y0 + 0.13), g.at(&a, o - 0.04, y0 + 0.13), g.at(&b, o - 0.04, y0 + 0.13), g.at(&b, o + 0.04, y0 + 0.13)];
+                g.p.col(0x8a8a8c).quad(top, [(0.0, 0.0); 4]);
+                for side in [-1.0f32, 1.0] {
+                    let q = [g.at(&a, o + side * 0.04, y0), g.at(&b, o + side * 0.04, y0), g.at(&b, o + side * 0.04, y0 + 0.13), g.at(&a, o + side * 0.04, y0 + 0.13)];
+                    let q = if side > 0.0 { [q[1], q[0], q[3], q[2]] } else { q };
+                    g.p.col(0x3a3a3e).quad(q, [(0.0, 0.0); 4]);
+                }
+            }
         }
     }
 }
 
 /// The bridges whose crossing is in the tile: the deck's soffit and fascias under the road it
-/// carries, a parapet each side, and an abutment at each end of the span facing the road (or
-/// the railway) underneath, solid to whatever is down there.
+/// carries, a parapet each side, and an abutment each side of the road (or the railway)
+/// underneath, solid to whatever is down there. The abutments run along the road below, at the
+/// edge of the way kept clear for it (`Deck::clear`), however skew the crossing, and their wing
+/// walls go on along the same line, holding the embankment back from it for as long as the
+/// embankment stands over the ground beside the road below (the ground stops square to them:
+/// `Ground::under_deck`).
 fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
     for d in &gr.decks {
         if d.viaduct || !inside(x0, z0, d.at) {
@@ -992,40 +1080,151 @@ fn bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
         let ed = &n.edges[d.e as usize];
         let c = ed.class;
         let w = c.half() + c.verge();
-        let sec = |s: f32| {
+        // across the way below (`b`, metres from its middle, along `nu`) and across the deck
+        // (`o`, metres left of the deck's centre line): the point there, the deck's height
+        let nu = left(d.under_dir);
+        let t0 = dot(ed.at(d.s).1, nu);
+        let t0 = if t0.abs() < 0.3 { 0.3f32.copysign(t0) } else { t0 };
+        let pt = |b: f32, o: f32| -> (P, f32) {
+            let mut s = d.s + b / t0;
+            for _ in 0..4 {
+                let (p, dir) = ed.at(s);
+                let q = add(p, mul(left(dir), o));
+                s += (b - dot(sub(q, d.at), nu)) / t0;
+            }
             let (p, dir) = ed.at(s);
-            Sec { p, l: left(dir), y: gr.profile(n, d.e, s), s }
+            (add(p, mul(left(dir), o)), gr.profile(n, d.e, s))
         };
-        let (s0, s1) = (d.s - d.half - 1.0, d.s + d.half + 1.0);
-        let steps = ((s1 - s0) / 3.0).ceil().max(2.0) as usize;
-        let secs: Vec<Sec> = (0..=steps).map(|k| sec(s0 + (s1 - s0) * k as f32 / steps as f32)).collect();
-        for p in secs.windows(2) {
-            let (a, b) = (&p[0], &p[1]);
+        let lift = g.lift;
+        let v = |p: P, y: f32| v3(p[0], y - lift, p[1]);
+        let bmax = d.clear + 1.0;
+        let steps = ((2.0 * bmax / t0.abs()) / 3.0).ceil().max(2.0) as usize;
+        let bs: Vec<f32> = (0..=steps).map(|k| -bmax + 2.0 * bmax * k as f32 / steps as f32).collect();
+        for p in bs.windows(2) {
+            let (b0, b1) = (p[0], p[1]);
             // the soffit, seen from below
-            g.ribbon(T_CONCRETE, a, b, w, -w, -ground::DECK_DEPTH);
+            let ((p0, y0), (p1, y1), (p2, y2), (p3, y3)) = (pt(b0, w), pt(b0, -w), pt(b1, -w), pt(b1, w));
+            let dd = ground::DECK_DEPTH;
+            let q = [v(p0, y0 - dd), v(p1, y1 - dd), v(p2, y2 - dd), v(p3, y3 - dd)];
+            let (tu, tv) = tile_m(T_CONCRETE);
+            g.p.tex(T_CONCRETE).quad2(q, q.map(|c| (c.x / tu, c.z / tv)));
             for side in [-1.0f32, 1.0] {
-                let (pa, pb) = (add(a.p, mul(a.l, side * w)), add(b.p, mul(b.l, side * w)));
                 // the fascia, and the parapet on it
-                g.upright(T_PANEL, pa, pb, (a.y - ground::DECK_DEPTH, b.y - ground::DECK_DEPTH), (a.y + 1.1, b.y + 1.1));
-                let (qa, qb) = (add(a.p, mul(a.l, side * (w - 0.3))), add(b.p, mul(b.l, side * (w - 0.3))));
-                g.upright(T_PANEL, qa, qb, (a.y, b.y), (a.y + 1.1, b.y + 1.1));
-                g.ribbon(T_CONCRETE, a, b, (side * w).min(side * (w - 0.3)), (side * w).max(side * (w - 0.3)), 1.1);
+                let ((pa, ya), (pb, yb)) = (pt(b0, side * w), pt(b1, side * w));
+                g.upright(T_PANEL, pa, pb, (ya - dd, yb - dd), (ya + 1.1, yb + 1.1));
+                let ((qa, _), (qb, _)) = (pt(b0, side * (w - 0.3)), pt(b1, side * (w - 0.3)));
+                g.upright(T_PANEL, qa, qb, (ya, yb), (ya + 1.1, yb + 1.1));
+                let top = [v(pa, ya + 1.1), v(pb, yb + 1.1), v(qb, yb + 1.1), v(qa, ya + 1.1)];
+                g.p.tex(T_CONCRETE).quad2(top, top.map(|c| (c.x / tu, c.z / tv)));
             }
         }
         for end in [-1.0f32, 1.0] {
-            let m = sec(d.s + end * d.half);
-            let (a, b) = (add(m.p, mul(m.l, -(w + 1.5))), add(m.p, mul(m.l, w + 1.5)));
-            let foot = ground_y(a[0], a[1]).min(ground_y(b[0], b[1])).min(ground_y(m.p[0], m.p[1])).min(d.under_y) - 0.6;
-            g.upright(T_BRICK, a, b, (foot, foot), (m.y - ground::DECK_DEPTH + 0.05, m.y - ground::DECK_DEPTH + 0.05));
-            // a cap along its top, and its wing walls back into the embankment
-            let out = mul([-m.l[1], m.l[0]], end);
-            for side in [-1.0f32, 1.0] {
-                let p = add(m.p, mul(m.l, side * (w + 1.5)));
-                let q = add(p, mul(out, 9.0));
-                g.upright(T_BRICK, p, q, (foot, ground_y(q[0], q[1]) - 0.4), (m.y - ground::DECK_DEPTH + 0.05, ground_y(q[0], q[1]) + 0.6));
+            let bk = end * d.clear;
+            let ((a, ya), (b, yb)) = (pt(bk, -(w + 1.5)), pt(bk, w + 1.5));
+            let along = unit(sub(b, a));
+            // the ground in front of it (the way below) and behind it (the embankment)
+            let front = |p: P| ground::land(p[0] - nu[0] * end * 0.5, p[1] - nu[1] * end * 0.5);
+            let behind = |p: P| ground::land(p[0] + nu[0] * end * 1.0, p[1] + nu[1] * end * 1.0);
+            let foot = front(a).min(front(b)).min(front(lerp(a, b, 0.5))).min(d.under_y) - 0.6;
+            let head = |y: f32| y - ground::DECK_DEPTH + 0.05;
+            g.upright(T_BRICK, a, b, (foot, foot), (head(ya), head(yb)));
+            let mid = lerp(a, b, 0.5);
+            let cx = add(mid, mul(nu, end * 0.7));
+            g.c.obbs.push(Obb { cx: cx[0], cz: cx[1], ax: along[0], az: along[1], hx: dist(a, b) * 0.5, hz: 0.7, h: (ya + yb) * 0.5, los: true });
+            // the wing walls: on along the same line, out from each end of it, stepping down
+            // with the embankment behind until it is no higher than the ground in front
+            for (from, y, dir) in [(a, ya, mul(along, -1.0)), (b, yb, along)] {
+                let mut len = 0.0f32;
+                while len < 40.0 {
+                    let q = add(from, mul(dir, len + 1.0));
+                    if behind(q) - front(q) < 0.25 {
+                        break;
+                    }
+                    len += 1.0;
+                }
+                let len = len + 1.0;
+                let pieces = (len / 2.0).ceil().max(1.0) as usize;
+                for k in 0..pieces {
+                    let (l0, l1) = (len * k as f32 / pieces as f32, len * (k + 1) as f32 / pieces as f32);
+                    let (p, q) = (add(from, mul(dir, l0)), add(from, mul(dir, l1)));
+                    let top = |r: P, l: f32| if l < 0.01 { head(y) } else { (behind(r) + 0.5).min(head(y)) };
+                    g.upright(T_BRICK, p, q, (front(p).min(d.under_y) - 0.6, front(q).min(d.under_y) - 0.6), (top(p, l0), top(q, l1)));
+                }
+                let c = add(from, mul(dir, len * 0.5));
+                let cx = add(c, mul(nu, end * 0.3));
+                g.c.obbs.push(Obb { cx: cx[0], cz: cx[1], ax: dir[0], az: dir[1], hx: len * 0.5, hz: 0.3, h: behind(c) + 0.5, los: true });
             }
-            let cx = add(m.p, mul(out, 0.7));
-            g.c.obbs.push(Obb { cx: cx[0], cz: cx[1], ax: m.l[0], az: m.l[1], hx: w + 1.5, hz: 0.7, h: m.y, los: true });
+        }
+    }
+}
+
+/// The small bridges over the becks whose crossing is in the tile (`ground::BeckSpan`): under
+/// the road its stone slab, a stone parapet each side with a coping, outside the pavements, solid
+/// to anyone on the deck; and at each end an abutment down into the bank. The road, its verges
+/// and pavements are the edge's own (`edge_surface`), at the road's height; the channel and its
+/// water go on underneath.
+fn beck_bridges(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+    let (tu, tv) = tile_m(T_STONE);
+    for b in &gr.spans {
+        if !inside(x0, z0, b.at) {
+            continue;
+        }
+        let ed = &n.edges[b.e as usize];
+        let c = ed.class.corridor();
+        let out = c + ground::BECK_PARAPET;
+        let ph = ground::BECK_PARAPET_H;
+        let sec = |s: f32| {
+            let (p, dir) = ed.at(s);
+            Sec { p, l: left(dir), y: gr.profile(n, b.e, s), s }
+        };
+        let steps = ((b.s1 - b.s0) / 2.0).ceil().max(2.0) as usize;
+        let secs: Vec<Sec> = (0..=steps).map(|k| sec(b.s0 + (b.s1 - b.s0) * k as f32 / steps as f32)).collect();
+        let lift = g.lift;
+        let at = |m: &Sec, o: f32, dy: f32| v3(m.p[0] + m.l[0] * o, m.y + dy - lift, m.p[1] + m.l[1] * o);
+        // a stone face along the bridge at offset `o`, from `lo` to `hi` over the road
+        let face = |g: &mut Gen, a: &Sec, bb: &Sec, o: f32, lo: f32, hi: f32| {
+            let q = [at(a, o, lo), at(bb, o, lo), at(bb, o, hi), at(a, o, hi)];
+            let uv = [(a.s / tu, -(a.y + lo) / tv), (bb.s / tu, -(bb.y + lo) / tv), (bb.s / tu, -(bb.y + hi) / tv), (a.s / tu, -(a.y + hi) / tv)];
+            g.p.tex(T_STONE).quad2(q, uv);
+            g.p.tex(T_STONE).quad2([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+        };
+        for w in secs.windows(2) {
+            let (a, bb) = (&w[0], &w[1]);
+            // the slab's underside
+            let q = [at(a, out, -ground::BECK_SLAB), at(a, -out, -ground::BECK_SLAB), at(bb, -out, -ground::BECK_SLAB), at(bb, out, -ground::BECK_SLAB)];
+            g.p.tex(T_STONE).quad2(q, q.map(|v| (v.x / tu, v.z / tv)));
+            for side in [-1.0f32, 1.0] {
+                // the outer face from the slab's underside to the coping, the inner face over the
+                // pavement, and the coping on top
+                face(g, a, bb, side * out, -ground::BECK_SLAB, ph);
+                face(g, a, bb, side * c, 0.0, ph);
+                let (o0, o1) = ((side * (c - 0.05)).min(side * (out + 0.05)), (side * (c - 0.05)).max(side * (out + 0.05)));
+                let top = [at(a, o1, ph + 0.1), at(a, o0, ph + 0.1), at(bb, o0, ph + 0.1), at(bb, o1, ph + 0.1)];
+                g.p.col(0x8a8578).quad2(top, [(0.0, 0.0); 4]);
+                for o in [o0, o1] {
+                    let q = [at(a, o, ph), at(bb, o, ph), at(bb, o, ph + 0.1), at(a, o, ph + 0.1)];
+                    g.p.col(0x8a8578).quad2(q, [(0.0, 0.0); 4]);
+                    g.p.col(0x8a8578).quad2([q[1], q[0], q[3], q[2]], [(0.0, 0.0); 4]);
+                }
+                // nobody walks or drives through the parapet
+                let m = lerp_sec(a, bb, 0.5);
+                let dir = [-a.l[1], a.l[0]];
+                let cpt = add(m.p, mul(a.l, side * (c + ground::BECK_PARAPET * 0.5)));
+                g.c.obbs.push(Obb { cx: cpt[0], cz: cpt[1], ax: dir[0], az: dir[1], hx: dist(a.p, bb.p) * 0.5 + 0.05, hz: ground::BECK_PARAPET * 0.5 + 0.05, h: m.y + ph + 0.1, los: false });
+            }
+        }
+        // the abutments, down into the banks at either end, and the parapets' ends
+        for m in [&secs[0], &secs[secs.len() - 1]] {
+            let foot = [-out, 0.0, out].iter().map(|o| ground::land(m.p[0] + m.l[0] * o, m.p[1] + m.l[1] * o)).fold(m.y, f32::min) - 0.5 - m.y;
+            let q = [at(m, -out, foot), at(m, out, foot), at(m, out, -ground::BECK_SLAB), at(m, -out, -ground::BECK_SLAB)];
+            let uv = q.map(|v| (((v.x - m.p[0]) * m.l[0] + (v.z - m.p[1]) * m.l[1]) / tu, -v.y / tv));
+            g.p.tex(T_STONE).quad2(q, uv);
+            g.p.tex(T_STONE).quad2([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+            for side in [-1.0f32, 1.0] {
+                let q = [at(m, side * c, 0.0), at(m, side * out, 0.0), at(m, side * out, ph), at(m, side * c, ph)];
+                g.p.tex(T_STONE).quad2(q, [(0.0, 0.0), (0.1, 0.0), (0.1, 0.3), (0.0, 0.3)]);
+                g.p.tex(T_STONE).quad2([q[1], q[0], q[3], q[2]], [(0.1, 0.0), (0.0, 0.0), (0.0, 0.3), (0.1, 0.3)]);
+            }
         }
     }
 }
@@ -1865,7 +2064,10 @@ fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 let (a0, a1) = (add(p0, mul(d, s0)), add(p0, mul(d, s1)));
                 let c = lerp(a0, a1, 0.5);
                 let out = add(c, mul(into, -3.0));
-                if !inside(x0, z0, c) || c[0] > lay.shore(c[1]) - 0.5 || docks_quay(c) || matches!(ground::water_level(out[0], out[1]), Some((_, ground::Body::Beck))) {
+                // (a beck comes in only where its channel is under its water: its level reaches
+                // well over its banks, `ground::water_level`, and the wall goes on along those)
+                let beck = matches!(ground::water_level(out[0], out[1]), Some((l, ground::Body::Beck)) if ground::land(out[0], out[1]) < l);
+                if !inside(x0, z0, c) || c[0] > lay.shore(c[1]) - 0.5 || docks_quay(c) || beck {
                     continue;
                 }
                 let top = |q: P| ground::quay_y(q[0] - into[0] * 0.3, q[1] - into[1] * 0.3);
@@ -2002,7 +2204,9 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, h_at(k.0, k.1), z0 + k.1 as f32 * ground::STEP));
             let nq = q.map(|k| nm(k.0, k.1));
             let kq = q.map(|k| k_at(k.0, k.1));
-            if v.iter().any(|p| p.y == ground::BASIN_Y) && !v.iter().all(|p| p.y == ground::BASIN_Y) {
+            if let Some(line) = ground::abutment_line(&v.map(|p| [p.x, p.z])) {
+                abutment_square(&mut g.p, &|p| ground_cover(n, gr, p), v, line, 0.0);
+            } else if v.iter().any(|p| p.y == ground::BASIN_Y) && !v.iter().all(|p| p.y == ground::BASIN_Y) {
                 quay_square(&mut g.p, n, gr, v);
             } else if kq.iter().all(|k| *k == kq[0]) {
                 let (tu, tv) = tile_m(kq[0]);
@@ -2039,6 +2243,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     rails(&mut g, n, x0, z0);
     quay_walls(&mut g, n, x0, z0);
     bridges(&mut g, n, gr, x0, z0);
+    beck_bridges(&mut g, n, gr, x0, z0);
     viaducts(&mut g, n, gr, x0, z0);
     signs::tile_signs(&mut g, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
@@ -2168,7 +2373,10 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
             let (xa, za) = (x0 + i as f32 * H, z0 + j as f32 * H);
             // where a beck runs, on the four-metre lattice, so that the land does not bridge its
             // channel (and cover it, and its water, from close to), with the water in them
-            let m = if gr.near_beck(n, xa + H * 0.5, za + H * 0.5, H * 0.75) { (H / ground::STEP) as usize } else { 1 };
+            // and by a bridge, so that the embankments do not reach out over the way under it
+            // (a 40 m square from the top of an embankment to the road below stood over that road)
+            let by_bridge = gr.decks.iter().any(|d| !d.viaduct && dist(d.at, [xa + H * 0.5, za + H * 0.5]) < d.half + 60.0 + H);
+            let m = if by_bridge || gr.near_beck(n, xa + H * 0.5, za + H * 0.5, H * 0.75) { (H / ground::STEP) as usize } else { 1 };
             let s = H / m as f32;
             let at = |a: usize, b: usize| (xa + a as f32 * s, za + b as f32 * s);
             let ys: Vec<f32> = (0..(m + 1) * (m + 1)).map(|k| { let (x, z) = at(k % (m + 1), k / (m + 1)); ground::land(x, z) }).collect();
@@ -2179,7 +2387,10 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
                     let t = ground_tex(n, c);
                     let (tu, tv) = tile_m(t);
                     let v = q.map(|k| { let (x, z) = at(k.0, k.1); v3(x, ys[k.1 * (m + 1) + k.0] - sink, z) });
-                    p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
+                    match ground::abutment_line(&v.map(|q| [q.x, q.z])).filter(|_| m > 1) {
+                        Some(line) => abutment_square(p, &|q| ground_tex(n, q), v, line, sink),
+                        None => p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv))),
+                    }
                     // the harbour's water and the becks' (the sea is the renderer's, from the
                     // shore out)
                     if c[0] < n.layout.shore(c[1]) {
