@@ -9,6 +9,9 @@ kept in voice/raw/ (ignored by git), and a take that is recorded again moves to 
     pip install -r tools/voicebooth/requirements.txt
     python tools/voicebooth/app.py          # http://127.0.0.1:4180/
 
+A take that tools/voicebooth/fx.py has re-made through its post-production presets
+(voice/fx/<preset>/<take>.opus) gets a Compare row on the page to A/B them.
+
 Afterwards run the story pipeline (node harness/story.mjs) so voice/manifest.json lists the new
 takes and the game plays them.
 """
@@ -17,6 +20,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -24,6 +28,8 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import fx  # noqa: E402  (the post-production presets; stdlib only)
 REPO = HERE.parent.parent
 SCRIPTS = REPO / "voice" / "scripts"
 TAKES = REPO / "voice" / "takes"
@@ -72,6 +78,29 @@ def timings(scene_id: str):
         return {}
 
 
+def fx_versions(take: str, index=None):
+    """The fx presets made for a take: [{id, name, words, chain, url, lufs, true_peak}], and whether they are
+    stale (made from an older raw upload than the take's newest one)."""
+    if index is None:
+        try:
+            index = json.loads(fx.INDEX.read_text())
+        except (OSError, ValueError):
+            index = {}
+    entry = index.get(take, {})
+    out = []
+    for pid, p in fx.PRESETS.items():
+        f = fx.FX / pid / f"{take}.opus"
+        if not f.exists():
+            continue
+        m = entry.get("presets", {}).get(pid, {})
+        out.append({"id": pid, "name": p["name"], "words": p["words"], "chain": fx.chain_text(pid),
+                    "url": f"/api/takes/{take}/fx/{pid}?v={int(f.stat().st_mtime)}",
+                    "lufs": m.get("lufs"), "true_peak": m.get("true_peak")})
+    raw = fx.newest_raw(take)
+    stale = bool(out) and (raw is None or entry.get("raw") != raw.name)
+    return out, stale
+
+
 def scenes():
     return [parse_script(p) for p in sorted(SCRIPTS.glob("*.txt"))]
 
@@ -102,11 +131,16 @@ def get_scene(scene_id: str):
         raise HTTPException(404, "no such scene")
     s = parse_script(path)
     tm = timings(scene_id)
+    try:
+        index = json.loads(fx.INDEX.read_text())
+    except (OSError, ValueError):
+        index = {}
     for t in s["takes"]:
         r = recorded(t["take"])
         t["recorded"] = r.name if r else None
         t["recorded_at"] = datetime.datetime.fromtimestamp(r.stat().st_mtime).isoformat(timespec="seconds") if r else None
         t["window"] = tm.get(t["take"])
+        t["fx"], t["fx_stale"] = fx_versions(t["take"], index) if r else ([], False)
     s["video"] = f"/cutscenes/{scene_id}.mp4" if (CUTS / f"{scene_id}.mp4").exists() else None
     return s
 
@@ -119,6 +153,24 @@ def take_audio(take: str):
     if not r:
         raise HTTPException(404, "not recorded")
     return FileResponse(r, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/takes/{take}/fx")
+def take_fx(take: str):
+    if not TAKE_RE.match(take):
+        raise HTTPException(400, "bad take id")
+    presets, stale = fx_versions(take)
+    return {"take": take, "stale": stale, "target_lufs": fx.TARGET_LUFS, "presets": presets}
+
+
+@app.get("/api/takes/{take}/fx/{preset}")
+def take_fx_audio(take: str, preset: str):
+    if not TAKE_RE.match(take) or preset not in fx.PRESETS:
+        raise HTTPException(400, "bad take or preset id")
+    f = fx.FX / preset / f"{take}.opus"
+    if not f.exists():
+        raise HTTPException(404, "not made: run tools/voicebooth/fx.py")
+    return FileResponse(f, media_type="audio/ogg", headers={"Cache-Control": "max-age=3600"})  # url carries ?v=mtime
 
 
 @app.post("/api/takes/{take}")

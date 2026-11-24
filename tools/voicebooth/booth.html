@@ -24,9 +24,12 @@ button.rec{background:var(--rec);color:#fff;border-color:var(--rec)}
 .who{font-weight:600}.who small{display:block;font-weight:400;color:var(--mute);font-family:ui-monospace,Menlo,monospace;font-size:11.5px;word-break:break-all}
 .line{font-size:17px}.meta{color:var(--mute);font-size:13px}.meta b{color:var(--fg);font-weight:600}
 .ctl{grid-column:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ctl audio{height:32px}
+.fx{grid-column:2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.fx button{padding:3px 9px;font-size:12.5px}.fx button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.fx .fxcap{flex-basis:100%;color:var(--mute)}
 .status{font-size:12.5px;color:var(--mute)}.status.err{color:var(--rec)}
 .hint{color:var(--mute);font-size:13px}kbd{font:12px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
-@media (max-width:860px){nav{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{margin:0;padding:16px}.take{grid-template-columns:1fr}.ctl{grid-column:1}}
+@media (max-width:860px){nav{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{margin:0;padding:16px}.take{grid-template-columns:1fr}.ctl,.fx{grid-column:1}}
 </style>
 </head>
 <body>
@@ -41,7 +44,7 @@ button.rec{background:var(--rec);color:#fff;border-color:var(--rec)}
     <select id="device" hidden></select>
     <span class="meter" title="input level"><span id="lvl"></span></span>
     <span id="micstate" class="hint">Microphone off. Recordings are kept on this machine only.</span>
-    <span class="hint"><kbd>R</kbd> record / stop the selected line · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>W</kbd> watch its moment</span>
+    <span class="hint"><kbd>R</kbd> record / stop the selected line · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>W</kbd> watch its moment · <kbd>1</kbd>–<kbd>5</kbd> compare versions</span>
   </div>
   <div id="scene"><p class="hint">Pick a scene on the left.</p></div>
 </main>
@@ -105,14 +108,51 @@ async function showScene(id) {
         <button class="recbtn" ${stream ? '' : 'disabled'}>● Record</button>
         ${t.recorded ? `<audio controls preload="none" src="/api/takes/${t.take}/audio?v=${encodeURIComponent(t.recorded_at)}"></audio>` : ''}
         <span class="status">${t.recorded ? 'recorded ' + t.recorded_at.replace('T', ' ') : 'not recorded'}</span>
-      </div></div>`).join('')}`;
+      </div>
+      ${t.recorded && t.fx && t.fx.length ? `<div class="fx"><span class="hint">Compare:</span>
+        <button data-id="saved" data-src="/api/takes/${t.take}/audio?v=${encodeURIComponent(t.recorded_at)}"
+          title="The take as the booth saved it (voice/takes): 70 Hz high-pass, silence trim, loudnorm to -18 LUFS.">saved</button>
+        ${t.fx.map(p => `<button data-id="${p.id}" data-src="${p.url}" title="${esc(p.words)}">${esc(p.name)}</button>`).join('')}
+        ${t.fx_stale ? '<span class="status err">made from an older recording: run tools/voicebooth/fx.py ' + current.id + '</span>' : ''}
+        <span class="fxcap"></span></div>` : ''}
+      </div>`).join('')}`;
   current.shown = takes;
   document.querySelectorAll('.take').forEach((el, i) => {
     el.onclick = () => select(i, false);
     el.querySelector('.recbtn').onclick = ev => { ev.stopPropagation(); select(i, false); toggle(el, takes[i]); };
     const w = el.querySelector('.watch'); if (w) w.onclick = ev => { ev.stopPropagation(); watch(takes[i]); };
+    el.querySelectorAll('.fx button').forEach(b => b.onclick = () => setFx(b.dataset.id));
+    applyFx(el);
   });
   select(0, false);
+}
+// Compare: one version is chosen for every take ("saved" = voice/takes as recorded, or an fx preset).
+// Switching swaps the take's one <audio> element to the other file at the same position, so a take that
+// is playing (on its own or under "Watch + listen") carries on in the new version.
+let fxPick = localStorageGet('fx') || 'saved';
+const warmed = new Set();
+function setFx(id) {
+  fxPick = id; localStorageSet('fx', id);
+  document.querySelectorAll('.take').forEach(applyFx);
+}
+function applyFx(el) {
+  const row = el.querySelector('.fx'), a = el.querySelector('audio'); if (!row || !a) return;
+  const b = row.querySelector(`button[data-id="${fxPick}"]`) || row.querySelector('button[data-id="saved"]');
+  row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  row.querySelector('.fxcap').textContent = b.title;
+  if (!el.dataset.warm) {                         // on first play, fetch every version so switching is instant
+    el.dataset.warm = '1';
+    a.addEventListener('play', () => { if (warmed.has(el.dataset.take)) return; warmed.add(el.dataset.take);
+      row.querySelectorAll('button').forEach(x => { const w = new Audio(); w.preload = 'auto'; w.src = x.dataset.src; }); });
+  }
+  if (a.getAttribute('src') === b.dataset.src) return;
+  const t = a.currentTime, playing = !a.paused && !a.ended;
+  a.src = b.dataset.src;
+  if (t > 0 || playing) {
+    a.preload = 'auto';
+    a.addEventListener('loadedmetadata', () => { a.currentTime = Math.min(t, a.duration || t); if (playing) a.play().catch(() => {}); }, {once: true});
+    a.load();
+  }
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function select(i, scroll) {
@@ -178,6 +218,9 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowUp') { e.preventDefault(); select(active - 1, true); }
   else if ((e.key === 'r' || e.key === 'R') && els[active]) { e.preventDefault(); toggle(els[active], current.shown[active]); }
   else if ((e.key === 'w' || e.key === 'W') && current) { watch(current.shown[active]); }
+  else if (/^[1-9]$/.test(e.key) && els[active]) {
+    const b = els[active].querySelectorAll('.fx button')[+e.key - 1]; if (b) { e.preventDefault(); setFx(b.dataset.id); }
+  }
 });
 window.addEventListener('hashchange', () => location.hash && showScene(location.hash.slice(1)));
 loadScenes().then(() => showScene(location.hash ? location.hash.slice(1) : '01-out'));
