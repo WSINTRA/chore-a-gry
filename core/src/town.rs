@@ -322,6 +322,38 @@ impl Gen {
         self.p.tex(t).quad([v3(a, y, d), v3(c, y, d), v3(c, y, b), v3(a, y, b)], [(a / tu, d / tv), (c / tu, d / tv), (c / tu, b / tv), (a / tu, b / tv)]);
     }
 
+    /// A flat roof over the rectangle: felt laid at `h`, and round its edge a concrete coping
+    /// (`hex`) `up` high, overhanging the walls a little. The felt shows inside the coping.
+    fn flat_roof(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, up: f32) {
+        self.slab(f, T_FELT, x0, z0, x1, z1, h);
+        let (o, t) = (0.15, 0.3);
+        for (a, b, c, d) in [(x0 - o, z0 - o, x1 + o, z0 + t), (x0 - o, z1 - t, x1 + o, z1 + o), (x0 - o, z0 + t, x0 + t, z1 - t), (x1 - t, z0 + t, x1 + o, z1 - t)] {
+            self.cbox(f, hex, a, b, c, d, h - 0.12, h + up);
+        }
+    }
+
+    /// What stands on a flat roof: the soil-vent pipes of the flats under it, here and there a
+    /// cowled extract, and on a long roof the tank room, rendered, under felt of its own.
+    fn roof_plant(&mut self, f: &F, x0: f32, z0: f32, x1: f32, z1: f32, h: f32) {
+        let (w, d) = (x1 - x0, z1 - z0);
+        for k in 0..((w / 6.0).round() as usize).max(1) {
+            let x = x0 + (k as f32 + self.rng.range(0.25, 0.75)) * w / (w / 6.0).round().max(1.0);
+            let z = z0 + d * self.rng.range(0.55, 0.8);
+            self.cbox(f, 0x2a2c2e, x - 0.06, z - 0.06, x + 0.06, z + 0.06, h, h + 0.9);
+            if self.rng.chance(0.3) {
+                self.cbox(f, 0x8f9499, x + 0.6, z - 0.3, x + 1.2, z + 0.3, h, h + 0.5);
+                self.cbox(f, 0x6a6e73, x + 0.5, z - 0.4, x + 1.3, z + 0.4, h + 0.5, h + 0.58);
+            }
+        }
+        if w > 14.0 && d > 6.0 {
+            let cx = x0 + w * self.rng.range(0.3, 0.7);
+            let cz = z0 + d * 0.5;
+            self.boxw(f, T_RENDER, cx - 1.8, cz - 1.3, cx + 1.8, cz + 1.3, h, h + 2.1);
+            self.flat_roof(f, 0x8d8b84, cx - 1.8, cz - 1.3, cx + 1.8, cz + 1.3, h + 2.1, 0.12);
+            self.cbox(f, 0x3d4a57, cx - 0.45, cz - 1.34, cx + 0.45, cz - 1.3, h, h + 1.9);
+        }
+    }
+
     /// Collider whose top is `h` above the ground at its middle.
     fn gcoll(&mut self, f: &F, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, los: bool) {
         let top = self.gy(f, (x0 + x1) / 2.0, (z0 + z1) / 2.0) + h - self.lift;
@@ -774,8 +806,8 @@ impl Gen {
         let h = floors as f32 * 2.8;
         self.wall(f, T_BRICK_BUFF, (0.0, 0.0), (0.0, d), 0.0, h);
         self.wall(f, T_BRICK_BUFF, (w, d), (w, 0.0), 0.0, h);
-        self.slab(f, T_FELT, 0.0, 0.0, w, d, h);
-        self.cbox(f, 0x8d8b84, -0.15, -0.15, w + 0.15, d + 0.15, h, h + 0.3);
+        self.flat_roof(f, 0x8d8b84, 0.0, 0.0, w, d, h, 0.3);
+        self.roof_plant(f, 0.0, 0.0, w, d, h);
         // stair tower
         self.boxw(f, T_PANEL, w, 1.5, w + 4.0, 7.5, 0.0, h + 2.0);
         self.slab(f, T_FELT, w, 1.5, w + 4.0, 7.5, h + 2.0);
@@ -803,8 +835,7 @@ impl Gen {
         }
         self.wall(f, T_BRICK_BUFF, (0.0, 0.0), (0.0, 5.5), 0.0, 2.6);
         self.wall(f, T_BRICK_BUFF, (w, 5.5), (w, 0.0), 0.0, 2.6);
-        self.slab(f, T_FELT, -0.1, -0.2, w + 0.1, 5.6, 2.6);
-        self.cbox(f, 0x55524c, -0.1, -0.2, w + 0.1, 5.6, 2.5, 2.6);
+        self.flat_roof(f, 0x55524c, -0.05, -0.1, w + 0.05, 5.55, 2.6, 0.12);
         self.coll(f, 0.0, 0.0, w, 5.5, 2.7, true);
     }
 
@@ -836,8 +867,13 @@ impl Gen {
         self.wall(f, T_BRICK, (0.0, d), (w, d), 0.0, 3.6);
         self.wall(f, T_BRICK, (0.0, 0.0), (0.0, d), 0.0, h);
         self.wall(f, T_BRICK, (w, d), (w, 0.0), 0.0, h);
-        self.slab(f, T_FELT, 0.0, 0.0, w, d, h);
-        self.cbox(f, 0x8a877f, -0.15, -0.15, w + 0.15, d + 0.15, h, h + 0.35);
+        self.flat_roof(f, 0x8a877f, 0.0, 0.0, w, d, h, 0.35);
+        // the flats' chimney stacks on the party walls, and the vents
+        for b in (0..=bays).step_by(2) {
+            let x = (b as f32 * 6.0).clamp(0.6, w - 0.6);
+            self.chimney(f, x, d * 0.62, h - 0.2, h + 1.4, T_BRICK);
+        }
+        self.roof_plant(f, 0.0, 0.0, w, d, h);
         // concrete canopy over the pavement
         self.cbox(f, 0x9a978f, -0.2, -2.2, w + 0.2, 0.0, 3.5, 3.68);
         // yard doors and bins behind

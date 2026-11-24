@@ -473,8 +473,8 @@ fn bus_station(g: &mut Gen, c: &F) {
         g.wall(&o, T_BRICK_BUFF, (0.0, 0.0), (0.0, 10.0), 0.0, 3.6);
         g.wall(&o, T_BRICK_BUFF, (0.0, 10.0), (16.0, 10.0), 0.0, 3.6);
         g.wall(&o, T_BRICK_BUFF, (16.0, 10.0), (16.0, 0.0), 0.0, 3.6);
-        g.slab(&o, T_FELT, 0.0, 0.0, 16.0, 10.0, 3.6);
-        g.cbox(&o, 0x8a877f, -0.15, -0.15, 16.15, 10.15, 3.6, 3.9);
+        g.flat_roof(&o, 0x8a877f, 0.0, 0.0, 16.0, 10.0, 3.6, 0.3);
+        g.roof_plant(&o, 0.0, 0.0, 16.0, 10.0, 3.6);
         g.coll(&o, 0.0, 0.0, 16.0, 10.0, 3.9, true);
     });
     let (px, pz) = c.p(-28.0, 12.0);
@@ -917,16 +917,15 @@ fn school(g: &mut Gen, c: &F) {
         }
         g.wall(&m, T_BRICK_BUFF, (0.0, 0.0), (0.0, d), 0.0, h);
         g.wall(&m, T_BRICK_BUFF, (w, d), (w, 0.0), 0.0, h);
-        g.slab(&m, T_FELT, 0.0, 0.0, w, d, h);
-        g.cbox(&m, 0x8d8b84, -0.15, -0.15, w + 0.15, d + 0.15, h, h + 0.35);
+        g.flat_roof(&m, 0x8d8b84, 0.0, 0.0, w, d, h, 0.35);
+        g.roof_plant(&m, 0.0, 0.0, w, d, h);
         g.cbox(&m, 0x8d8b84, 17.0, -2.4, 25.0, 0.0, 2.95, 3.12);
         g.cbox(&m, 0x2c4a6a, 7.0, -0.12, 35.0, -0.02, 6.45, 7.15);
         g.sign(&m, "LANGRIGG SCHOOL", 21.0, 6.58, -0.14, 0.066, 0xf2efe2);
         g.coll(&m, 0.0, 0.0, w, d, h + 0.3, true);
         // the hall: taller, blank brick with a strip of high windows, and the boiler chimney
         g.boxw(&m, T_BRICK_BUFF, w, 0.0, w + 13.0, 16.0, 0.0, 8.0);
-        g.slab(&m, T_FELT, w, 0.0, w + 13.0, 16.0, 8.0);
-        g.cbox(&m, 0x8d8b84, w - 0.1, -0.1, w + 13.1, 16.1, 8.0, 8.3);
+        g.flat_roof(&m, 0x8d8b84, w, 0.0, w + 13.0, 16.0, 8.0, 0.3);
         g.glass(&m, 0x2c3a44, w + 1.0, -0.05, w + 12.0, 0.0, 5.6, 7.2);
         g.glass(&m, 0x2c3a44, w + 13.0, 1.5, w + 13.05, 14.5, 5.6, 7.2);
         g.coll(&m, w, 0.0, w + 13.0, 16.0, 8.3, true);
@@ -1240,8 +1239,7 @@ fn mast(g: &mut Gen, cx: f32, cz: f32) {
     let hb = g.level(&h, 0.0, 0.0, 5.5, 4.0);
     g.lifted(hb, |g| {
         g.boxw(&h, T_BRICK_BUFF, 0.0, 0.0, 5.5, 4.0, 0.0, 3.0);
-        g.slab(&h, T_FELT, -0.2, -0.2, 5.7, 4.2, 3.0);
-        g.cbox(&h, 0x55524c, -0.2, -0.2, 5.7, 4.2, 2.92, 3.0);
+        g.flat_roof(&h, 0x55524c, -0.05, -0.05, 5.55, 4.05, 3.0, 0.12);
         g.cbox(&h, 0x4d5952, 1.0, -0.05, 2.0, 0.0, 0.0, 2.1);
         g.coll(&h, 0.0, 0.0, 5.5, 4.0, 3.0, true);
     });

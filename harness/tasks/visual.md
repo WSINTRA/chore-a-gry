@@ -159,7 +159,13 @@ are not listed here.
 - [ ] **V18 Pasture and greens show a regular grid of brown dots from above.** `gpu-1/shots/047-...-aerial.jpg`,
   `075-...-aerial.jpg`, `117-place-hare-ings-aerial.jpg`. Likely `tex.rs` (grass / pasture) and
   `graph.rs` `ground_cover`. Fixed when: no visible repeat from the 30 m aerial.
-- [ ] **V19 Flat roofs of flats, parades and shops are plain untextured beige.** `gpu-1/shots/061-...-aerial.jpg`,
+- [x] **V19 Flat roofs of flats, parades and shops are plain untextured beige.** Done: the felt
+  was there, but the "parapet" over it was one solid box the size of the whole roof
+  (`parade0`, `deck_flats0`, the bus station's office, the school; `garage_row0`'s sat flush
+  with the felt and fought it). Now `Gen::flat_roof` lays the felt inside a coping of four
+  strips, and `roof_plant` puts soil-vent pipes, cowled extracts and on a long roof a rendered
+  tank room on it; the parades' flats have chimney stacks on their party walls. After:
+  `harness/out/webgpu/patrol-flat-roofs/` (all three). `gpu-1/shots/061-...-aerial.jpg`,
   `064-place-skelby-market-place-aerial.jpg`, `072-...-aerial.jpg`. Likely `town.rs` flat-roof
   builders. Fixed when: roofing felt, edges or plant on the roofs.
 - [ ] **V20 Supermarkets turn a blank wall to the road.** `gpu-1/shots/081-place-kwik-valu-front.jpg`,
