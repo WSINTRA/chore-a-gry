@@ -132,3 +132,32 @@ fn stopping_and_resetting_the_story() {
     d.reset(&mut sim);
     assert!(d.st.done.is_empty() && d.st.flags.is_empty() && d.st.scene.is_none());
 }
+
+/// A stage ridden on one of the scene's vehicles, with that vehicle gone (taken off on a job
+/// and cleared away): the stage is set up with the scene's vehicle put back on its mark, and
+/// its job runs; it is not lost "the motor is gone" every time it is set up again.
+#[test]
+fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_over() {
+    let id = "03-graft";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.update(&mut sim, DT);
+    let cart = d.vehicle("cart").expect("03-graft has a cart");
+    sim.cars.retain(|c| c.id != cart);
+    sim.jobs.rep = 40;
+    for _ in 0..10 {
+        if field(&d, "story_stage_id") == "shops" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "shops", "{}", d.snapshot());
+    run(&mut d, &mut sim, 7.0);
+    let job_car = sim.jobs.active.as_ref().filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
+    assert!(job_car.is_some_and(|c| sim.cars.iter().any(|v| v.id == c && !v.wreck)), "the ride's job is not running on a live vehicle: last {:?}", sim.jobs.last);
+    assert_ne!(sim.jobs.last, "failed:story");
+    assert_eq!(sim.jobs.rep, 40, "the stage failed {} times", (40 - sim.jobs.rep) / 2);
+    assert_eq!(field(&d, "story_stage_id"), "shops");
+}
