@@ -10,6 +10,8 @@ mod cars;
 pub use cars::*;
 mod people;
 pub use people::*;
+mod police;
+pub use police::*;
 pub(crate) mod graph;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
@@ -62,16 +64,6 @@ pub(crate) const WEAPONS: [Weapon; 4] = [
     Weapon { name: "Launcher", snd: "launcher", dmg: 160.0, rate: 1.1, spread: 0.0, pellets: 1, auto: false },
 ];
 
-#[derive(Default)]
-pub struct Heat {
-    pub points: f32,
-    pub level: u8,
-    pub unseen: f32,
-    pub seen: bool,
-    pub bust_t: f32,
-    pub busting: bool,
-}
-
 pub struct Cam {
     pub yaw: f32,
     pub pitch: f32,
@@ -108,22 +100,6 @@ pub struct Pickup {
     pub amount: i64,
     /// 0 = an ordinary pickup. 1 = job marker, 2 = work board: markers only, never collected.
     pub tag: u8,
-}
-
-#[derive(Default)]
-pub(crate) struct Heli {
-    pub active: bool,
-    pub down: bool,
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
-    pub vy: f32,
-    pub yaw: f32,
-    pub hp: f32,
-    pub ang: f32,
-    pub fire_cd: f32,
-    pub respawn: f32,
-    pub spin: f32,
 }
 
 /// Loose street object that can be knocked over and thrown around.
@@ -448,58 +424,6 @@ impl Sim {
             c.map_or(false, |c| c.hare_out),
             c.map_or(0.0, |c| c.dog.speed * 3.6),
         )
-    }
-
-    // ---------------- heat ----------------
-
-    pub fn crime(&mut self, pts: f32, min_level: u8) {
-        if self.player.dead {
-            return;
-        }
-        // PREJUDICE HOOK: the same act counts for more when it is him
-        let pts = self.prej_heat(pts);
-        self.heat.points += pts;
-        const T: [f32; 6] = [0.0, 1.0, 40.0, 110.0, 220.0, 380.0];
-        let mut lvl = 0u8;
-        for (i, t) in T.iter().enumerate() {
-            if self.heat.points >= *t {
-                lvl = i as u8;
-            }
-        }
-        lvl = lvl.max(min_level).max(self.heat.level).min(5);
-        if lvl > self.heat.level {
-            if self.heat.level == 0 {
-                self.heat.unseen = 0.0;
-                for c in self.cars.iter_mut() {
-                    if c.kind.is_cop() && !c.wreck {
-                        if let Some(ai) = c.ai.as_mut() {
-                            ai.chase = true;
-                        }
-                    }
-                }
-            }
-            self.heat.level = lvl;
-            self.heat.points = self.heat.points.max(T[lvl as usize]);
-            self.fx.push(Fx::Sound { name: "heat", vol: 1.0 });
-            let msg = ["", "HEAT x1 - MUSKRA'S CALLED", "HEAT x2 - ARMED RESPONSE", "HEAT x3 - EVERY PANDA IN TOWN", "HEAT x4 - CHOPPER UP", "HEAT x5 - RIOT VANS"][lvl as usize];
-            self.fx.push(Fx::Toast(msg.to_string()));
-        }
-    }
-
-    fn clear_heat(&mut self, msg: Option<&str>) {
-        if self.heat.level > 0 {
-            if let Some(m) = msg {
-                self.fx.push(Fx::Toast(m.to_string()));
-                self.fx.push(Fx::Sound { name: "evade", vol: 1.0 });
-            }
-        }
-        self.heat = Heat::default();
-        for c in self.cars.iter_mut() {
-            if let Some(ai) = c.ai.as_mut() {
-                ai.chase = false;
-                ai.direct = false;
-            }
-        }
     }
 
     // ---------------- damage ----------------
@@ -866,95 +790,7 @@ impl Sim {
         self.crime(1.5, 1);
     }
 
-    fn cop_shoot(&mut self, from: V3, dist: f32, acc: f32, dmg: f32) {
-        let car = self.player_car();
-        let ps = self.player.vx.hypot(self.player.vz);
-        // MOVES HOOK: a dodge roll throws their aim
-        let mut chance = (0.55 - dist / 110.0).clamp(0.08, 0.5) * acc * moves::hit_scale(&self.player.moves);
-        chance *= if ps > 12.0 { 0.45 } else if ps > 5.0 { 0.7 } else { 1.0 };
-        let target = v3(self.player.x, self.player.y + 1.1, self.player.z);
-        self.snd("copshot", from.x, from.z, 0.7);
-        if self.rng.chance(chance) {
-            self.fx.push(Fx::Tracer { a: from, b: target, cop: true });
-            if let Some(ci) = car {
-                self.hurt_car(ci, dmg * 0.6, false);
-                self.hurt_player(dmg * 0.45);
-            } else {
-                self.hurt_player(dmg);
-            }
-        } else {
-            let miss = target + v3(self.rng.range(-1.5, 1.5), self.rng.range(-0.8, 1.2), self.rng.range(-1.5, 1.5));
-            let d = (miss - from).normalize();
-            self.fx.push(Fx::Tracer { a: from, b: from + d * (dist + 12.0), cop: true });
-        }
-    }
-
     // ---------------- humans ----------------
-
-    fn cop_update(&mut self, h: &mut Human, dt: f32) {
-        let lvl = self.heat.level;
-        if lvl == 0 || self.player.dead {
-            h.aiming = false;
-            h.armed = false;
-            h.panic = 0.0;
-            self.ped_update(h, dt);
-            return;
-        }
-        let (px, pz) = (self.player.x, self.player.z);
-        let (dx, dz) = (px - h.x, pz - h.z);
-        let d = dx.hypot(dz).max(0.01);
-        h.los_t -= dt;
-        if h.los_t <= 0.0 {
-            h.los_t = 0.3;
-            h.see = d < 75.0 && !self.world.los_blocked(h.x, h.z, px, pz);
-        }
-        if h.see {
-            self.heat.seen = true;
-        }
-        let armed = lvl >= 2;
-        h.armed = true;
-        let stop = if armed { if h.see { 13.0 } else { 0.0 } } else { 1.3 };
-        h.stuck_t += dt;
-        if h.stuck_t > 0.8 {
-            h.stuck_t = 0.0;
-            if d > stop && (h.x - h.lx).hypot(h.z - h.lz) < 0.4 {
-                h.turn = self.rng.sign();
-                h.turn_t = 0.9;
-            }
-            h.lx = h.x;
-            h.lz = h.z;
-        }
-        h.turn_t -= dt;
-        if d > stop {
-            let sp = if h.see { 5.6 } else { 6.8 };
-            let (mut mx, mut mz) = (dx / d, dz / d);
-            if h.turn_t > 0.0 {
-                let (ox, oz) = (mx, mz);
-                mx = -oz * h.turn;
-                mz = ox * h.turn;
-            }
-            Self::move_human(&self.world, h, mx * sp, mz * sp, dt);
-        } else {
-            Self::move_human(&self.world, h, 0.0, 0.0, dt);
-            h.heading = lerp_angle(h.heading, dx.atan2(dz), 10.0 * dt);
-        }
-        h.aiming = armed && h.see && d < 50.0;
-        if h.aiming {
-            if d <= stop + 2.0 {
-                h.heading = lerp_angle(h.heading, dx.atan2(dz), 10.0 * dt);
-            }
-            h.fire_cd -= dt;
-            if h.fire_cd <= 0.0 {
-                let fast = lvl >= 4 || h.kind == HKind::Swat;
-                h.fire_cd = if fast { 0.32 } else { 0.85 } + self.rng.range(0.0, 0.3);
-                self.cop_shoot(v3(h.x, h.y + 1.45, h.z), d, 1.0, if h.kind == HKind::Swat { 9.0 } else { 7.0 });
-            }
-        }
-        // arrest when cornered at low heat
-        if lvl == 1 && d < 2.4 && self.player.vx.hypot(self.player.vz) < 2.5 && self.player.rag.is_none() {
-            self.heat.busting = true;
-        }
-    }
 
     fn update_props(&mut self, dt: f32) {
         // broken hydrants
@@ -1101,78 +937,6 @@ impl Sim {
 
     // ---------------- helicopter, rockets, pickups ----------------
 
-    fn update_heli(&mut self, dt: f32) {
-        let lvl = self.heat.level;
-        let (px, pz) = (self.player.x, self.player.z);
-        let hl = &mut self.heli;
-        hl.respawn -= dt;
-        hl.spin += dt * 28.0;
-        if !hl.active {
-            if lvl >= 4 && hl.respawn <= 0.0 && !self.player.dead {
-                *hl = Heli { active: true, x: px - 160.0, y: 70.0, z: pz + 160.0, hp: 320.0, fire_cd: 3.0, ..Default::default() };
-                self.fx.push(Fx::Toast("POLICE CHOPPER INBOUND".into()));
-            }
-            return;
-        }
-        if hl.down {
-            hl.vy -= 12.0 * dt;
-            hl.y += hl.vy * dt;
-            hl.yaw += dt * 7.0;
-            let p = v3(hl.x, hl.y, hl.z);
-            self.fx.push(Fx::Smoke { p, dark: true });
-            if hl.y <= ground_y(hl.x, hl.z) + 1.2 {
-                hl.active = false;
-                hl.down = false;
-                hl.respawn = 30.0;
-                let pos = v3(hl.x, ground_y(hl.x, hl.z) + 1.0, hl.z);
-                self.explode(pos, 13.0, 200.0, true);
-                self.crime(60.0, 5);
-                self.player.cash += 2000;
-                self.fx.push(Fx::Toast("POLICE CHOPPER DOWN  +\u{a3}2000".into()));
-            }
-            return;
-        }
-        if hl.hp <= 0.0 {
-            hl.down = true;
-            hl.vy = 0.0;
-            let p = v3(hl.x, hl.y, hl.z);
-            self.fx.push(Fx::Explosion { p, size: 0.8 });
-            self.snd("boom", p.x, p.z, 1.0);
-            return;
-        }
-        if lvl == 0 {
-            hl.y += 14.0 * dt;
-            hl.x -= 20.0 * dt;
-            if hl.y > ground_y(hl.x, hl.z) + 130.0 {
-                hl.active = false;
-            }
-            return;
-        }
-        hl.ang += dt * 0.35;
-        let roof = self.world.max_height(hl.x, hl.z, 14.0).max(self.world.max_height(px + hl.ang.cos() * 22.0, pz + hl.ang.sin() * 22.0, 14.0));
-        let (tx, ty, tz) = (px + hl.ang.cos() * 22.0, (roof + 9.0).max(ground_y(px, pz) + 27.0), pz + hl.ang.sin() * 22.0);
-        let (dx, dy, dz) = (tx - hl.x, ty - hl.y, tz - hl.z);
-        let d = (dx * dx + dy * dy + dz * dz).sqrt().max(0.01);
-        let sp = (d * 1.4).min(48.0);
-        hl.x += dx / d * sp * dt;
-        hl.y += dy / d * sp * dt;
-        hl.z += dz / d * sp * dt;
-        hl.yaw = lerp_angle(hl.yaw, (px - hl.x).atan2(pz - hl.z), 3.0 * dt);
-        let hd = (px - hl.x).hypot(pz - hl.z);
-        if hd < 90.0 {
-            self.heat.seen = true;
-        }
-        hl.fire_cd -= dt;
-        if hl.fire_cd <= 0.0 && hd < 48.0 {
-            hl.fire_cd = if lvl >= 5 { 1.1 } else { 1.7 };
-            let from = v3(hl.x, hl.y - 1.0, hl.z);
-            let dist = (from - v3(px, ground_y(px, pz) + 1.0, pz)).norm();
-            for _ in 0..3 {
-                self.cop_shoot(from, dist, 0.55, 6.0);
-            }
-        }
-    }
-
     fn update_rockets(&mut self, dt: f32) {
         let car = self.player_car();
         let mut i = 0;
@@ -1248,67 +1012,6 @@ impl Sim {
     }
 
     // ---------------- population ----------------
-
-    fn dispatch(&mut self) {
-        let lvl = self.heat.level as usize;
-        if lvl == 0 || self.player.dead {
-            return;
-        }
-        let active = self.cars.iter().filter(|c| !c.wreck && c.driver == Driver::Ai && c.ai.as_ref().map_or(false, |a| a.chase)).count();
-        let want = [0, 2, 3, 4, 5, 6][lvl];
-        if active >= want {
-            return;
-        }
-        let (px, pz) = (self.player.x, self.player.z);
-        // a junction 90 to 210 m off, out of sight if one can be found
-        let n = crate::roads::net();
-        let mut cand: Vec<u32> = vec![];
-        n.nodes_near(px, pz, 210.0, |k| {
-            let nd = &n.nodes[k as usize];
-            let d = (nd.x - px).hypot(nd.z - pz);
-            if (90.0..=210.0).contains(&d) && neighbors(k as i32, 0).1 > 0 && n.nodes[k as usize].out.iter().any(|o| n.edges[o.0 as usize].class.traffic()) {
-                cand.push(k);
-            }
-        });
-        let mut pick = None;
-        for attempt in 0..14 {
-            if cand.is_empty() {
-                break;
-            }
-            let k = cand[self.rng.idx(cand.len())];
-            let (x, z) = node_pos(k as i32, 0);
-            if self.cars.iter().any(|c| (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) {
-                continue;
-            }
-            if attempt < 9 && !self.world.los_blocked(x, z, px, pz) {
-                continue;
-            }
-            pick = Some(k as i32);
-            break;
-        }
-        let Some(i) = pick else { return };
-        let mut ai = Ai { chase: true, fi: i, fj: 0, ti: i, tj: 0, ..Default::default() };
-        let t = self.pick_next(&ai, true);
-        ai.ti = t.0;
-        ai.tj = t.1;
-        if ai.ti == ai.fi {
-            return;
-        }
-        let n2 = self.pick_next(&ai, true);
-        ai.ni = n2.0;
-        ai.nj = n2.1;
-        let kind = if lvl >= 5 && self.rng.chance(0.45) { CarKind::Swat } else { CarKind::Police };
-        let (p, hd) = graph::leave(ai.fi as u32, ai.ti as u32, 10.0);
-        let id = self.spawn_car(kind, p[0], p[1], hd, 0);
-        let c = self.car_mut(id).unwrap();
-        c.driver = Driver::Ai;
-        c.hb = false;
-        c.pristine = false;
-        c.officers = if kind == CarKind::Swat { 4 } else { 2 };
-        c.vx = hd.sin() * 15.0;
-        c.vz = hd.cos() * 15.0;
-        c.ai = Some(ai);
-    }
 
     fn manage(&mut self, dt: f32) {
         self.crowd_manage(dt);

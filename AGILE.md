@@ -421,6 +421,8 @@ on frame rate.
     getting in and out of a vehicle (`Board`, `try_enter`, `exit_car`, `update_board`), the
     player's update, walking, the peds, scaring the crowd, people against cars and each other.
     Their damage goes with the other hazards (10.1e), the police's with the police (10.1d).
+  - [x] **10.1d** `sim/police.rs`: `Heat` (a crime raises it, it cools), dispatching police
+    cars, the officers on foot and their shooting, the helicopter.
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
@@ -600,3 +602,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.1a cohesion.py counts the files split from sim.rs as Sim's own (old count 772 too) | 5.4 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1b sim/cars.rs (sim.rs 3917 -> 2984 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1c sim/people.rs (sim.rs 2162 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1d sim/police.rs (sim.rs 1865 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
