@@ -467,7 +467,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(50;
+shipped!(57;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -475,6 +475,8 @@ shipped!(50;
     "person_abraham", "person_sophi", "person_maureen", "person_lieutenant", "person_mallone", "person_constable",
     "prop_fridge", "prop_washer", "prop_cooker", "prop_bale", "prop_roundbale", "prop_roundbale_hay", "prop_stall", "prop_board",
     "prop_phonebox", "prop_postbox", "prop_wheelie", "prop_trolley", "prop_cone", "prop_bench", "prop_skip", "prop_beacon",
+    // street furniture of our own (assets/furniture.py; each family has parts, `Gen::model0_part`)
+    "prop_lamp", "prop_railing", "prop_cabinet", "prop_pole", "prop_signal", "prop_armco", "prop_signs",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
@@ -514,7 +516,20 @@ pub enum PropModel {
     Bench,
     Skip,
     Beacon,
+    // street furniture (assets/furniture.py): parts steel, concrete
+    Lamp,
+    // parts panel, post
+    Railing,
+    // parts bt, signal
+    Cabinet,
+    Pole,
+    Signal,
+    Armco,
+    // parts roundabout, school, limit30, mini, primary
+    Signs,
 }
+/// How many props there are (`PropModel`), each with its texture id from `tex::T_PROPS`.
+pub(crate) const PROP_COUNT: usize = PropModel::Signs as usize + 1;
 
 /// Hands over the bytes of `<name>.hwm`. Later calls for the same name are ignored.
 pub fn provide_model(name: &str, bytes: &[u8]) {

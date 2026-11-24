@@ -1,0 +1,18 @@
+{
+ "parts": [
+  "concrete",
+  "steel"
+ ],
+ "pivots": {
+  "concrete": [
+   3.5,
+   0.0,
+   -0.0
+  ],
+  "steel": [
+   0.0,
+   0.0,
+   -0.0
+  ]
+ }
+}

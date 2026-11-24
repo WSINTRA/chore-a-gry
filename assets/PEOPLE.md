@@ -203,6 +203,21 @@ depth z, game space).
 | `prop_beacon` | 832 | 256 | 3.00, 0.70, 3.00 | job destination marker: ground ring 3 m across with four short posts, one flat amber colour |
 <!-- /props -->
 
+Street furniture of our own (`assets/furniture.py`, placed by `core/src/town/furniture.rs`, each
+family behind a `FURN_*` switch in `core/src/town.rs`). A family with several kinds keeps each as a
+part about its own foot; the game places one part at a time (`Gen::model0_part`). Front (+z game)
+as above: the lantern's reach, the signal's lenses, the sign faces, the cabinet doors.
+
+| model | tris by part | atlas | size x, y, z (m) | what |
+|---|---|---|---|---|
+| `prop_lamp` | steel 466, concrete 378 | 512 | 0.30, 8.21, 1.45; 0.50, 7.58, 1.37 | `steel`: 8 m galvanised column, bitumen root, door, upswept bracket, a 90s low-pressure sodium side-entry lantern (its lit bowl is the game's); `concrete`: a 1960s precast octagonal column with a cast swan neck and an older hooded lantern, stained and lichened |
+| `prop_railing` | panel 240, post 24 | 256 | 2.01, 1.10, 0.06 | pedestrian guard railing: 2 m painted steel panel, post at its -x end, flat bars between the bottom and mid rails, the band under the top rail left open (the visibility gap); `post` closes a run |
+| `prop_cabinet` | bt 233, signal 179 | 512 | 1.11, 1.19, 0.48; 0.88, 1.40, 0.58 | `bt`: dark green telephone cross-connection cabinet, hipped lid, two doors, louvres, stencilled "PCP 14", a scrap of fly-poster, no badge; `signal`: the olive signal controller, louvred sides, a label "J 3" |
+| `prop_pole` | 738 | 256 | 1.30, 8.86, 0.31 | creosoted wooden telephone pole weathering grey, crossarm with four white insulators (wires leave the outer two at 8.33 m), distribution point and ring at 7.6 m, steps from 2.6 m, cable duct, number plate |
+| `prop_signal` | 514 | 256 | 0.62, 3.67, 0.48 | 3-aspect signal head on a grey pole: hooded aspects (lenses at 3.25, 2.95, 2.65 m, dark: the game lights them), black backboard with a white border, push-button unit with WAIT on the pavement side (-x) |
+| `prop_armco` | 160 | 256 | 4.05, 0.79, 0.36 | 4 m of double-sided corrugated steel beam on two posts, galvanised and road-dirtied (central reservation) |
+| `prop_signs` | roundabout 105, school 153, limit30 213, mini 209, primary 603 | 512 | 0.75, 2.30, 0.09 ... 2.60, 2.85, 0.11 | road signs on grey posts with aluminium backs: roundabout ahead (red triangle), school with its plate, 30 limit roundel, blue mini-roundabout roundel, a green primary-route map-type direction sign ("Skelby / Town Centre", "Howe Bank", "Langrigg", a yellow "(A1099)"); lettering in Blender's built-in font, an approximation of the road-sign alphabet in mixed case |
+
 Tinting: only `prop_wheelie` is made for it. Its part `body_paint` (tub, lid, ribs, axle housing) is
 a neutral 50% grey with grime and scuffs baked in: multiply it by the council's bin colour. Its part
 `body` (wheels, hubs, axle, handle bar, hinges) is finished black rubber and plastic and should not

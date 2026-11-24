@@ -1,0 +1,36 @@
+{
+ "parts": [
+  "limit30",
+  "mini",
+  "primary",
+  "roundabout",
+  "school"
+ ],
+ "pivots": {
+  "limit30": [
+   7.0,
+   0.0,
+   -0.0
+  ],
+  "mini": [
+   10.5,
+   0.0,
+   -0.0
+  ],
+  "primary": [
+   14.0,
+   0.0,
+   -0.0
+  ],
+  "roundabout": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "school": [
+   3.5,
+   0.0,
+   -0.0
+  ]
+ }
+}

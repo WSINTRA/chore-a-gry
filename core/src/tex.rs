@@ -1210,7 +1210,7 @@ pub const T_CARS: usize = 36;
 pub(crate) const T_PEOPLE: usize = T_CARS + 8;
 pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
 /// A beck's banks at the waterline: mud and shingle (generated; after the shipped atlases).
-pub const T_BANK: usize = T_PROPS + 16;
+pub const T_BANK: usize = T_PROPS + crate::meshgen::PROP_COUNT;
 /// The sand the tide has just left: darker and glossy (generated).
 pub const T_WETSAND: usize = T_BANK + 1;
 /// Surfaces the town needed besides the first generated set (each backed by a photographic set,
