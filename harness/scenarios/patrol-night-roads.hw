@@ -1,0 +1,32 @@
+# Patrol repro V14: town roads at 22:30 between lamps (gpu-1 009, 013, 125 night)
+hud off
+time 11
+seed 7736
+photo off
+tp 90.2 -390.9 -0.041
+wait 3
+time 22.5
+photo 102 1.6 -390.4 100.4 1.2 -350.5
+wait 1.5
+shot 009-night
+time 11
+seed 9062
+photo off
+place the ship launch
+wait 3
+tp -217.2 -565.3 -2.33
+wait 0.5
+time 22.5
+photo -221.9 1.6 -569.8 -249.4 1.2 -540.8
+wait 1.5
+shot 013-night
+time 11
+seed 2634
+photo off
+tp -409.8 6.9 0.076
+wait 3
+time 22.5
+photo -398.2 1.6 6 -395.2 1.2 45.9
+wait 1.5
+shot 125-night
+time 11

@@ -92,35 +92,80 @@ are not listed here.
   `006`, `017`, `022`, `027`). Likely `game/src/backend.rs` (the sky dome's material / draw order
   against depth) or the dome texture the core paints (`render.rs`, `tex.rs`). Fixed when: a clean
   sky on WebGL in that shot and the `smoke` scenario.
-- [ ] **W2 WebGL: tarmac reads as rippled water at grazing angles; blocky light patches on roads.**
+- [x] **W2 WebGL: tarmac reads as rippled water at grazing angles; blocky light patches on roads.**
   From low down the road on WebGL is a field of glossy ripples, eye-level views show bright
   specular sheets, and square lighter patches (shadow texels) lie on the carriageway.
   `patrol-webgl-tarmac` with `--client webgl` (`gl-1/shots/007-road-coast-road-0-43-1386-low.jpg`,
   `011`, `021` low, `030-...-eye-a.jpg`). Likely `game/src/backend.rs` road material (filtering,
   specular) and the shadow settings in `game/src/lib.rs`. Fixed when: the low shot reads as matt
   tarmac like the WebGPU one.
+  Done: the WebGL client bound every generated texture's flat roughness (0.5 for tarmac, under a
+  normal map of strength 3.5) and ignored the per-texel roughness map the WebGPU client uses
+  (tarmac ~0.9). `backend.rs` `Backend::new` now binds that map as the roughness texture. The
+  "light patches" were the same gloss: a specular sheet of sky inside the house shadows, not
+  shadow texels; with the road matt the shadows are solid (the CSM settings were not the cause).
+  After: `out/patrol-webgl-tarmac/01-007-low.png`, `02-030-eye-a.png` (scenario extended with the
+  030 eye-level view and 011 low).
 - [ ] **V9 Van floor is one-sided.** A camera that ended under the back of a van sees up into the cab
   through the floor (no downward faces). Only a camera under a vehicle sees it (low chase cameras,
   wrecks on their side). `gpu-1/shots/049-road-north-lane-39-104-1474-low.jpg`. Likely `assets/cars.py`
   (van underbody), `render.rs` `build_car`. Fixed when: the underside is closed from below.
-- [ ] **V14 Town roads at night are nearly black between lamps.** At 22:30 long stretches of the
+  Found (not fixed): the underside is closed. The van's (and every car's) underside faces down at
+  0.31 m and the WebGPU client draws vehicle atlases from both sides (`mats.rs` `make_shipped`);
+  test `render::tests::every_car_is_closed_from_below` checks it for all eight. The patrol's low
+  camera is 0.4 m up, and the van's floor is at 0.35 m (`assets/cars.py`: the floor sits a few
+  centimetres over the underside, at the wheels' hub height), so that camera was inside the cab,
+  above the floor: what it saw was the cab from within. Twin down-facing faces were tried and
+  dropped (they z-fight on the double-sided WebGPU materials). What is left is a model question:
+  a van's load floor ought to be ~0.55 m up with the underside ~0.2 m (`cars.py` `floor_h` and the
+  body's bottom for the van, a re-bake), or the patrol's low view could stay out of vehicles.
+  Repro: `patrol-van-floor` (a van parked on Hare Ings, cameras under it at 0.22 and 0.4 m).
+- [x] **V14 Town roads at night are nearly black between lamps.** At 22:30 long stretches of the
   Coast Road, Church Street and estate streets show almost nothing outside small lamp pools.
   `gpu-1/shots/009-road-coast-road-2-100-391-night.jpg`, `013-place-the-ship-launch-night.jpg`,
   `125-...-night.jpg`. Likely `webgpu/src/lights.rs` (budget, range), `sky.rs` `ambient_night`.
   Fixed when: kerbs, house fronts and the road are readable between lamps on a lit street.
-- [ ] **V15 Wet ground reflections: orange "lava" puddles, dark smears under kerbs, ghosted cars.**
+  Done: mostly there were no lamps. `town/graph.rs` put one every fifth 6 m step, counted afresh
+  from each junction, so a stretch under ~45 m between junctions (a terrace grid, and the Coast
+  Road and other main roads through one) got none. `lamp_spots` now spaces them about 30 m by
+  length with at least one a stretch, on alternate sides, also where a road runs along a district
+  edge with houses either hand; the far stand-ins use the same spots. `webgpu/src/lights.rs`: a
+  lamp's range 30 -> 40 m and its cone 0.75/1.38 -> 1.0/1.45 rad, so neighbouring pools meet.
+  No change to exposure, tonemapping or the ambient fill. Repro `patrol-night-roads`; after:
+  `out/webgpu/patrol-night-roads/`.
+- [x] **V15 Wet ground reflections: orange "lava" puddles, dark smears under kerbs, ghosted cars.**
   `gpu-1/shots/007-streets-the-front-10-eye-a.jpg`, `014-...-eye-b.jpg`, `069-...-eye-b.jpg`,
   `067-place-the-wagon-and-horses-rain.jpg`. Likely `webgpu/src/surfaces.rs` + `ground.wesl` (SSR),
   TAA in `sky.rs`. Fixed when: puddles reflect brick as brick, no dark band under kerbs, no ghost.
+  Done: `ground.wesl` swapped the sky's reflection for the scene's with Schlick's Fresnel at full
+  strength, but the lighting had added the sky with Bevy's split-sum term times the ambient
+  occlusion's specular occlusion. Where the occlusion dimmed it (near kerbs, walls, everywhere a
+  little) more sky was taken away than had been put there: the blue went below zero and was
+  clipped, leaving the brick's red as "lava" (measured: puddle R/B ~34 in linear against the
+  wall's ~3.5) and the road by the kerbs dark. The swap now uses the same term
+  (`F_AB`, `calculate_F0_dielectric`, `specular_occlusion`). Also (`reflect.wesl`): a hit on a
+  surface that does not face the ray is refused (normal prepass), and wet ground looks its hit up
+  where it was last frame by the motion vectors (`mirror_scene_late`), so a passing car is not
+  mirrored a frame behind itself; the ground's march thickness is a third of `ssr_thick`
+  (`surfaces.rs` `GROUND_THICK`; water unchanged). Note the default `wet` is 0.3, so puddles show by
+  day. Repro `patrol-wet-puddles`; after: `out/webgpu/patrol-wet-puddles/`.
 - [ ] **V16 Corner pavements at estate junctions are faceted polygons.** `gpu-1/shots/004-streets-whinney-garth-estate-11-eye-a.jpg`,
   `039-junction-beck-lane-x-howe-lane-rain.jpg`. Likely `town/graph.rs` `node_surface` (corner fan
   with few segments). Fixed when: corners are smooth radii.
-- [ ] **V17 Field hedges cut back from lanes leave orphan stubs.** `gpu-1/shots/047-road-north-lane-39-350-1387-aerial.jpg`.
+- [x] **V17 Field hedges cut back from lanes leave orphan stubs.** `gpu-1/shots/047-road-north-lane-39-350-1387-aerial.jpg`.
   Likely `town/graph.rs` `country` (boundaries trimmed by `off_road`). Fixed when: hedges run to
   the lane verge or end at a gate, no free-standing pieces.
-- [ ] **V18 Pasture and greens show a regular grid of brown dots from above.** `gpu-1/shots/047-...-aerial.jpg`,
+  Done: `country` dropped whole 8 m pieces whose middle was near a road and always one more for the
+  gate, leaving lone pieces between the gap and the lane. `boundary_runs` now finds where a
+  boundary may stand (every 2 m, its ends to 25 cm), so a hedge or wall runs to the verge, puts a
+  4 m gate only where 6 m stand either side, and drops a length under 6 m joined to neither
+  corner. Repro `patrol-fields-above`; after: `out/webgpu/patrol-fields-above/01-047-aerial.png`.
+- [x] **V18 Pasture and greens show a regular grid of brown dots from above.** `gpu-1/shots/047-...-aerial.jpg`,
   `075-...-aerial.jpg`, `117-place-hare-ings-aerial.jpg`. Likely `tex.rs` (grass / pasture) and
   `graph.rs` `ground_cover`. Fixed when: no visible repeat from the 30 m aerial.
+  Done: the `T_GRASS` tile (`tex.rs` `grass`, 5 m) had dark "worn muddy patches" where its noise
+  was low: the same spots in every repeat. Taken out, and the tile's light/dark spread narrowed.
+  After: `out/webgpu/patrol-fields-above/02-075-aerial.png`, `03-117-aerial.png`.
 - [ ] **V19 Flat roofs of flats, parades and shops are plain untextured beige.** `gpu-1/shots/061-...-aerial.jpg`,
   `064-place-skelby-market-place-aerial.jpg`, `072-...-aerial.jpg`. Likely `town.rs` flat-roof
   builders. Fixed when: roofing felt, edges or plant on the roofs.

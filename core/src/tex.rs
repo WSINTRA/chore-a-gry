@@ -1390,11 +1390,10 @@ fn grass() -> TexOut {
         let g = h2(x as i32, y as i32, 31);
         let blade = h2(x as i32, (y / 3.0) as i32, 32);
         let big = fbm(u, v, 3, 4, 33);
-        let mut c = mix3(hx(0x3e5a26), hx(0x6f8a3a), 0.25 + 0.5 * big + 0.25 * blade);
-        // worn muddy patches, dandelions
-        if big < 0.34 {
-            c = mix3(c, hx(0x5b4a34), ((0.34 - big) * 6.0).min(0.7));
-        }
+        // (no worn patches: anything that stands out in one 5 m repeat is a grid of spots across
+        // a green or a pasture seen from above; the variation is kept low and fine)
+        let mut c = mix3(hx(0x3e5a26), hx(0x6f8a3a), 0.4 + 0.2 * big + 0.4 * blade);
+        // dandelions
         if h2((x / 2.0) as i32, (y / 2.0) as i32, 34) > 0.996 {
             c = hx(0xe6d43a);
         }
@@ -1871,7 +1870,7 @@ mod tests {
     const GOLDEN: [u64; 33] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
-        0x8dd8ab20b8ca303c, // 2 grass
+        0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
         0x99e4419942944959, // 3 brick: photo, brick_estate
         0x60c96f997534a1b0, // 4 buff brick
         0xbd54b2cc65b9f7a8, // 5 pebble dash

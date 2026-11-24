@@ -94,8 +94,13 @@ const WIND: Vec2 = Vec2::new(-0.83, 0.56);
 /// Grass tufts sink into the ground between these distances from the camera.
 pub const GRASS_FADE: (f32, f32) = (26.0, 40.0);
 
+/// How thick things in the depth buffer are taken to be for wet ground, as a part of `ssr_thick`
+/// (open water takes three times it): thin, so that a ray skimming the road that passes behind
+/// a kerb, a car or a lamp column is not taken to meet it (the dark smears along the kerbs).
+const GROUND_THICK: f32 = 0.33;
+
 fn wet_of(tune: &Tune) -> Wet {
-    Wet { params: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.puddles, if tune.ssr > 0.5 { 1.0 } else { 0.0 }, tune.rain.clamp(0.0, 1.0)), more: Vec4::new(tune.ssr_steps.clamp(4.0, 64.0), tune.ssr_thick, tune.ssr_reach, 0.0) }
+    Wet { params: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.puddles, if tune.ssr > 0.5 { 1.0 } else { 0.0 }, tune.rain.clamp(0.0, 1.0)), more: Vec4::new(tune.ssr_steps.clamp(4.0, 64.0), tune.ssr_thick * GROUND_THICK, tune.ssr_reach, 0.0) }
 }
 
 fn leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
