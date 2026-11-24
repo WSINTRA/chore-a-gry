@@ -193,11 +193,13 @@ pub struct Gang {
     lost_t: f32,
     /// Mallone's motors, by car id (`motor`): asked by car, never walked.
     motors: std::collections::BTreeMap<u32, u8>,
+    /// His lookouts' phones, by human id (`signal`: 1 on the phone, ringing ahead).
+    signals: std::collections::BTreeMap<u32, u8>,
 }
 
 impl Default for Gang {
     fn default() -> Self {
-        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0, motors: Default::default() }
+        Gang { threat: 0.0, known: 0, on_turf: None, off_t: 99.0, unseen: 99.0, lookouts: vec![], corner_cd: Default::default(), seen: false, spawn_t: 0.0, sent: 0, beaten: 0, cool: 0.0, backing: false, back_said: false, forced: None, boxed: 0.0, boss_down: [0.0; 4], calls: 0, last: String::new(), dirty: true, lost_t: 0.0, motors: Default::default(), signals: Default::default() }
     }
 }
 
@@ -210,6 +212,15 @@ impl Gang {
 
     pub(crate) fn set_motor(&mut self, id: u32, m: u8) {
         self.motors.insert(id, m);
+    }
+
+    /// Person `id` on the phone (1), a lookout ringing ahead, or not (0).
+    pub(crate) fn signal(&self, id: u32) -> u8 {
+        self.signals.get(&id).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn set_signal(&mut self, id: u32, s: u8) {
+        self.signals.insert(id, s);
     }
 
     pub fn level(&self) -> u8 {
@@ -447,7 +458,7 @@ impl Sim {
             } else {
                 l.call = (l.call - dt * 0.7).max(0.0);
             }
-            self.humans[hi].signal = if calling || l.call > 0.3 { 1 } else { 0 };
+            self.gang.set_signal(self.humans[hi].id, if calling || l.call > 0.3 { 1 } else { 0 });
         }
         self.gang.lookouts = louts;
         self.gang.seen = seen;

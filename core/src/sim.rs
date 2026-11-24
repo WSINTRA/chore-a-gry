@@ -520,7 +520,7 @@ impl Sim {
                 // STORY HOOK: a story scene's people are moved by the director (story/director.rs)
             } else if self.boxing.fighter(h.id).is_some() && self.fighter_update(&mut h, dt) {
                 // BOXING HOOK: squared up or fighting (fight.rs)
-            } else if h.guard {
+            } else if self.stealth.is_guard(h.id) {
                 // STEALTH HOOK: the warehouse's guards are moved by stealth.rs
             } else if h.kind == HKind::Ped {
                 self.ped_update(&mut h, dt);

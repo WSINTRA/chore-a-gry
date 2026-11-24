@@ -1776,13 +1776,13 @@ fn e_half(e: u32) -> f32 {
 
 /// What the renderer needs to pose somebody who is fighting, or a lookout on his phone:
 /// `boxing::pose` of their state. BOXING HOOK (`render.rs`).
-pub fn human_pose(h: &Human, fighter: Option<&Fighter>, t: f32) -> Option<crate::boxing::BoxPose> {
+pub fn human_pose(h: &Human, fighter: Option<&Fighter>, signal: u8, t: f32) -> Option<crate::boxing::BoxPose> {
     if let Some(f) = fighter {
         if let Some(p) = crate::boxing::pose(f, t) {
             return Some(p);
         }
     }
-    (h.signal == 1 && h.speed < 0.1).then(|| crate::boxing::phone_pose(t))
+    (signal == 1 && h.speed < 0.1).then(|| crate::boxing::phone_pose(t))
 }
 
 pub fn v3z() -> V3 {

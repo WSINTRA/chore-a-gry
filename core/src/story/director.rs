@@ -632,7 +632,7 @@ impl Director {
             sim.boxing.set_fighter(h.id, None);
             h.actor = true;
             h.panic = 0.0;
-            h.signal = 0;
+            sim.gang.set_signal(h.id, 0);
             a.to = (h.x, h.z);
             a.speed = 0.0;
             a.face = Face::To("ladjo".into());

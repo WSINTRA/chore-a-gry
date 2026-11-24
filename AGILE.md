@@ -504,7 +504,7 @@ on frame rate.
     reordering: `fade_at`, which stood after the `impl Director` block, comes before it in
     `cut.rs`.
   - 10.3 done: 7 files over 1000 code lines, holding 26% of the code.
-- [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
+- [x] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
   `own`) into side tables owned by each feature, keyed by entity id. One feature per commit.
   How: each table is a private `BTreeMap` keyed by the entity's id in the feature's own state,
   read and written through a few methods. Nothing walks a table: the game still walks `humans`
@@ -530,6 +530,13 @@ on frame rate.
     man's fighting state out for his update and put it back, it now takes it from the table and
     puts it back, so that while he is being updated nobody else sees him as a fighter, as
     before. `fight::human_pose` (for the renderer) is handed the fighter.
+  - [x] **10.4f** *Added, from the report's list of hooks on `Human`:* `signal` (a lookout on
+    the phone) to `Gang::signals` (`signal`, `set_signal`; `human_pose` is handed it) and
+    `guard` (one of the warehouse's guards) to `Stealth`'s `guard_ids` (`is_guard`,
+    `set_guard`). Two small features of the same kind in one commit.
+  - Left on `Human`, as they are not one feature's: `actor`, `gesture` and `pose` (a scene's
+    people and how they stand or sit: written by the story, the crowd, the fists and the
+    harness's puppets alike). `Human` has 39 fields (44 before 10.4), `Car` 39 (41).
   - *Quick set for 10.4b* (`59dbe18`, slot `epic10-full`): WebGPU `smoke radio stealth` pass
     (60 fps mean); WebGL `smoke` failed `until cops > 0 30` the first time (no police reached
     him within 30 s: the chance noted under 1.4, while the Studio was also building this
@@ -725,3 +732,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.4c Human::stay to crowd::Crowd (with the blocks and timer) | 5.6 | 21/35 | 771 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4d Human::perf to gesture::Acting | 5.6 | 21/35 | 771 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4e Human::fight to Boxing::fighters | 5.6 | 21/35 | 762 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4f Human::signal to Gang, Human::guard to Stealth; 10.4 done | 5.7 | 21/35 | 761 | 67% | 0 |

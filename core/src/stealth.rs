@@ -293,6 +293,8 @@ pub struct Fire {
 #[derive(Default)]
 pub struct Stealth {
     pub(crate) guards: Vec<Guard>,
+    /// Who is one of the warehouse's guards (and so moved here), by human id (`is_guard`).
+    guard_ids: std::collections::BTreeSet<u32>,
     pub(crate) dogs: Vec<Dog>,
     /// Noises this step (cleared once the guards have heard them).
     pub noises: Vec<(NoiseKind, f32, f32)>,
@@ -334,6 +336,19 @@ pub struct Stealth {
 }
 
 impl Stealth {
+    /// Person `id` is one of the warehouse's guards (`stealth.rs` moves them).
+    pub(crate) fn is_guard(&self, id: u32) -> bool {
+        self.guard_ids.contains(&id)
+    }
+
+    pub(crate) fn set_guard(&mut self, id: u32, on: bool) {
+        if on {
+            self.guard_ids.insert(id);
+        } else {
+            self.guard_ids.remove(&id);
+        }
+    }
+
     pub fn noise(&mut self, kind: NoiseKind, x: f32, z: f32) {
         self.noises.push((kind, x, z));
     }
@@ -398,7 +413,7 @@ impl Sim {
         h.y = ground_y(x, z);
         h.node = None;
         h.heading = heading;
-        h.guard = true;
+        self.stealth.set_guard(h.id, true);
         let id = h.id;
         self.stealth.guards.push(Guard { id, round, leg: 0, wait: 1.0, post: (x, z, heading), state: Aware::Unaware, sus: 0.0, last: (x, z), cause: "", path: vec![], path_t: 0.0, unseen: 99.0, look: 0.0, rate: 0.0, sees: false, seen_alert: 0.0, style });
         self.stealth.guards.len() - 1
@@ -423,9 +438,9 @@ impl Sim {
     pub(crate) fn stealth_clear(&mut self) {
         let ids: Vec<u32> = self.stealth.guards.iter().map(|g| g.id).collect();
         for h in self.humans.iter_mut() {
-            if ids.contains(&h.id) || h.guard {
+            if ids.contains(&h.id) || self.stealth.is_guard(h.id) {
                 h.remove = true;
-                h.guard = false;
+                self.stealth.set_guard(h.id, false);
             }
         }
         self.humans.retain(|h| !h.remove);

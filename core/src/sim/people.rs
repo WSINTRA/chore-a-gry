@@ -168,10 +168,6 @@ pub struct Human {
     pub actor: bool,
     /// STORY HOOK: what their hands are doing, an index into `story::data::GESTURES` (0 none).
     pub gesture: u8,
-    /// GANG HOOK: 1 = on the phone (a lookout ringing ahead).
-    pub signal: u8,
-    /// STEALTH HOOK: one of the warehouse's guards (`stealth.rs` moves them).
-    pub guard: bool,
 }
 
 pub struct Player {

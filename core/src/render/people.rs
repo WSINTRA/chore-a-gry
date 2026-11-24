@@ -1007,7 +1007,7 @@ impl Render {
                     gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
                     stay_pose(&mut gait, h, sim.acting.perf(h.id));
                     // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
-                    if let Some(b) = crate::fight::human_pose(h, sim.boxing.fighter(h.id), gait.t).filter(|_| !h.dead) {
+                    if let Some(b) = crate::fight::human_pose(h, sim.boxing.fighter(h.id), sim.gang.signal(h.id), gait.t).filter(|_| !h.dead) {
                         gait.boxing = Some(b);
                         gait.grip = [crate::gesture::H_FIST; 2];
                         gait.hands = Some((b.hands, b.w));
