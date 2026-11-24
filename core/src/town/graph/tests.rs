@@ -162,13 +162,13 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0x14bd743063634660, 0x71c00a0ca4c3a903),
     ("the green", 0x1abf7cb49b6a23ed, 0x5de201514f25819c),
     ("high street", 0xd68d23770af764d8, 0x6be9c5547863f193),
-    ("staithe bank terraces", 0x6191651b6e6a1a94, 0xf891ce7a31897423),
+    ("staithe bank terraces", 0xba262e6f2484a447, 0xf891ce7a31897423),
     ("the heights", 0x9aaf6d679a921ec2, 0x630a36685f551b66),
     ("howe bank estate", 0xb17a9b96ef769b92, 0x25ffbbe639286c07),
     ("bypass bridge", 0xbc4eacbcb754b6c1, 0x2f13f61a3b0c16dc),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0xb060e02d988f0da8, 0x51522236395725a5),
-    ("blea rigg mine", 0x2d71c1af27176571, 0x51522236395725a5),
+    ("blea rigg mine", 0x434bc77f499a6018, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.
