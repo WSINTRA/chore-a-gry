@@ -217,6 +217,58 @@ impl Gen {
         self.plinth(f, a, b, y0);
     }
 
+    /// `wall` with a sloping top: `ya` high at a, `yb` at b (the side of a lean-to, up to its roof).
+    fn slope_wall(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), y0: f32, ya: f32, yb: f32) {
+        let (tu, tv) = tile_m(t);
+        let u1 = (b.0 - a.0).hypot(b.1 - a.1) / tu;
+        let (va, vb) = ((ya - y0) / tv, (yb - y0) / tv);
+        self.p.tex(t).quad([f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), f.v(b.0, yb, b.1), f.v(a.0, ya, a.1)], [(0.0, va), (u1, vb), (u1, 0.0), (0.0, 0.0)]);
+        self.plinth(f, a, b, y0);
+    }
+
+    /// A brick yard wall from a to b (local; along x or along z), `h` high and 0.22 thick, its
+    /// foot on the ground: both faces and both ends closed, a concrete coping a little proud of
+    /// it, and solid. Two that meet at a corner should butt (one runs to the other's face).
+    pub(crate) fn yard_wall(&mut self, f: &F, a: (f32, f32), b: (f32, f32), h: f32) {
+        const W: f32 = 0.11;
+        let along_x = (b.0 - a.0).abs() > (b.1 - a.1).abs();
+        let (x0, z0, x1, z1) = if along_x { (a.0.min(b.0), a.1 - W, a.0.max(b.0), a.1 + W) } else { (a.0 - W, a.1.min(b.1), a.0 + W, a.1.max(b.1)) };
+        if x1 - x0 < 0.05 || z1 - z0 < 0.05 {
+            return;
+        }
+        // four faces wound outwards (as `boxw`), from a little below the ground
+        let faces = |x0: f32, z0: f32, x1: f32, z1: f32| [((x1, z0), (x0, z0)), ((x0, z0), (x0, z1)), ((x0, z1), (x1, z1)), ((x1, z1), (x1, z0))];
+        for (p, q) in faces(x0, z0, x1, z1) {
+            // the bricks laid from a point fixed in the world, so walls in line run on
+            let (wp, wq) = (f.p(p.0, p.1), f.p(q.0, q.1));
+            let l = (wq.0 - wp.0).hypot(wq.1 - wp.1).max(1e-4);
+            let u0 = (wp.0 * (wq.0 - wp.0) + wp.1 * (wq.1 - wp.1)) / l;
+            self.gwall_u(f, T_BRICK, p, q, -0.25, h, u0.rem_euclid(tile_m(T_BRICK).0 * 40.0));
+        }
+        // the coping: proud by 3 cm each side, 6 cm deep, its top following the wall's
+        const C: f32 = 0.03;
+        let (cx0, cz0, cx1, cz1) = (x0 - C, z0 - C, x1 + C, z1 + C);
+        for (p, q) in faces(cx0, cz0, cx1, cz1) {
+            self.gwall(f, T_CONCRETE, p, q, h, h + 0.06);
+        }
+        let len = if along_x { cx1 - cx0 } else { cz1 - cz0 };
+        let n = (len / 8.0).ceil().max(1.0) as usize;
+        let l = self.lift;
+        for k in 0..n {
+            let (s0, s1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
+            let q = if along_x {
+                let (xa, xb) = (cx0 + len * s0, cx0 + len * s1);
+                [(xa, cz1), (xb, cz1), (xb, cz0), (xa, cz0)]
+            } else {
+                let (za, zb) = (cz0 + len * s0, cz0 + len * s1);
+                [(cx0, zb), (cx1, zb), (cx1, za), (cx0, za)]
+            };
+            let p = q.map(|p| f.v(p.0, self.gy(f, p.0, p.1) + h + 0.06 - l, p.1));
+            self.p.col(0x7a756b).quad(p, [(0.0, 0.0); 4]);
+        }
+        self.gcoll(f, x0, z0, x1, z1, h, true);
+    }
+
     /// Foundation under a ground-level wall, so buildings on a slope do not hang in the air.
     fn plinth(&mut self, f: &F, a: (f32, f32), b: (f32, f32), y0: f32) {
         if y0 > 0.11 {
@@ -238,6 +290,12 @@ impl Gen {
 
     /// Wall whose foot follows the ground from a to b, standing from `h0` to `h1` above it.
     fn gwall(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h0: f32, h1: f32) {
+        self.gwall_u(f, t, a, b, h0, h1, 0.0);
+    }
+
+    /// `gwall` with its texture starting `u0` metres along (so that walls in line, built
+    /// apiece, run on without a seam).
+    fn gwall_u(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), h0: f32, h1: f32, u0: f32) {
         let (tu, tv) = tile_m(t);
         let len = (b.0 - a.0).hypot(b.1 - a.1);
         let n = (len / 8.0).ceil().max(1.0) as usize;
@@ -246,7 +304,7 @@ impl Gen {
             let (s0, s1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
             let (pa, pb) = ((a.0 + (b.0 - a.0) * s0, a.1 + (b.1 - a.1) * s0), (a.0 + (b.0 - a.0) * s1, a.1 + (b.1 - a.1) * s1));
             let (ya, yb) = (self.gy(f, pa.0, pa.1) - l, self.gy(f, pb.0, pb.1) - l);
-            let (ua, ub, v1) = (len * s0 / tu, len * s1 / tu, (h1 - h0) / tv);
+            let (ua, ub, v1) = ((u0 + len * s0) / tu, (u0 + len * s1) / tu, (h1 - h0) / tv);
             self.p.tex(t).quad([f.v(pa.0, ya + h0, pa.1), f.v(pb.0, yb + h0, pb.1), f.v(pb.0, yb + h1, pb.1), f.v(pa.0, ya + h1, pa.1)], [(ua, v1), (ub, v1), (ub, 0.0), (ua, 0.0)]);
         }
     }
@@ -569,8 +627,12 @@ impl Gen {
     // ----- houses -----
 
     /// Victorian terrace: `n` houses with yards behind. Each house takes its own floor level, so
-    /// the row steps down a slope the way hillside terraces do.
-    fn terrace_row(&mut self, f: &F, n: usize, yard: f32) {
+    /// the row steps down a slope the way hillside terraces do. Each yard has its own wall on the
+    /// left (the local x = 0 side) and the one on its right is the next house's: `ends` says how
+    /// far back the first house's left wall runs (a deeper yard beside it: the wall they share
+    /// goes to the back of the deeper), and whether the last house closes its right side itself
+    /// (nobody beside it has a yard wall of their own there).
+    pub(crate) fn terrace_row(&mut self, f: &F, n: usize, yard: f32, ends: (f32, bool)) {
         const W: f32 = 4.8;
         const D: f32 = 8.0;
         const H: f32 = 5.6;
@@ -594,27 +656,32 @@ impl Gen {
                 }
                 g.coll(f, x0, 0.0, x1, D, H + 2.4, true);
                 if yard > 0.0 {
-                    g.boxw(f, T_BRICK, x0 + 2.6, D, x1 - 0.2, D + 3.2, 0.1, 2.9);
-                    g.lean_roof(f, T_SLATE, x0 + 2.5, D, x1 - 0.1, D + 3.4, 3.8, 2.85);
+                    g.scullery(f, x0 + 2.6, x1 - 0.11, D, 3.2);
                 }
             });
             if yard > 0.0 {
-                // the yard follows the ground behind the house
-                let yb = self.level(f, x0, D, x1, D + yard);
+                // the yard follows the ground behind the house: a wall on its left (the
+                // neighbour's right), its back wall to the alley with the gate in it, butting
+                // into the side walls' faces
+                let zb = D + yard;
+                let yb = self.level(f, x0, D, x1, zb);
+                let left_to = if k == 0 { ends.0.max(zb) } else { zb };
+                let right = k + 1 == n && ends.1;
+                let gate = [0x2f4f3a, 0x6a2a22, 0x2b3f5c, 0x4a4a48][self.rng.idx(4)];
+                let gx = if flip { x0 + 1.1 } else { x1 - 1.1 };
+                let bin = [0x2f5a3a, 0x33363a, 0x5a4630][self.rng.idx(3)];
+                self.yard_wall(f, (x0, D), (x0, left_to + 0.11), 1.8);
+                if right {
+                    self.yard_wall(f, (x1, D), (x1, zb + 0.11), 1.8);
+                }
+                self.yard_wall(f, (x0 + 0.11, zb), (gx - 0.46, zb), 1.9);
+                self.yard_wall(f, (gx + 0.46, zb), (x1 - if right { 0.11 } else { 0.0 }, zb), 1.9);
+                let gb = self.gy(f, gx, zb);
+                self.lifted(gb, |g| g.yard_gate(f, gx, zb, gate));
                 self.lifted(yb, |g| {
-                    g.boxw(f, T_BRICK, x0 - 0.1, D, x0 + 0.1, D + yard, 0.0, 1.8);
-                    g.boxw(f, T_BRICK, x0, D + yard - 0.11, x1, D + yard + 0.11, 0.0, 1.9);
-                    g.cbox(f, 0x6a655c, x0 - 0.03, D + yard - 0.15, x1 + 0.03, D + yard + 0.15, 1.9, 1.96);
-                    g.slab(f, T_CONCRETE, x0, D, x1, D + yard, 0.02);
-                    let gate = [0x2f4f3a, 0x6a2a22, 0x2b3f5c, 0x4a4a48][g.rng.idx(4)];
-                    let gx = if flip { x0 + 1.1 } else { x1 - 1.1 };
-                    g.cbox(f, gate, gx - 0.42, D + yard - 0.14, gx + 0.42, D + yard + 0.14, 0.0, 1.78);
-                    let bin = [0x2f5a3a, 0x33363a, 0x5a4630][g.rng.idx(3)];
-                    g.cbox(f, bin, gx - 1.5, D + yard - 0.85, gx - 0.95, D + yard - 0.25, 0.0, 1.1);
-                    if k + 1 == n {
-                        g.boxw(f, T_BRICK, x1 - 0.1, D, x1 + 0.1, D + yard, 0.0, 1.8);
-                    }
-                    g.coll(f, x0, D, x1, D + yard + 0.11, 1.9, true);
+                    g.slab(f, T_CONCRETE, x0, D, x1, zb, 0.02);
+                    g.cbox(f, bin, gx - 1.5, zb - 0.85, gx - 0.95, zb - 0.25, 0.0, 1.1);
+                    g.coll(f, x0, D, x1, zb + 0.11, 1.9, true);
                 });
                 if self.rng.chance(0.45) {
                     let lx = if flip { x1 - 1.3 } else { x0 + 1.3 };
@@ -622,6 +689,62 @@ impl Gen {
                 }
             }
         }
+    }
+
+    /// The scullery of a terraced house: a brick outrigger from `x0` to `x1`, `d` out from the
+    /// back wall at local z = `z0`, under a slate lean-to flashed into the back wall. Its sides
+    /// rise as gables up to the roof's slope and its front to the eaves, so no gap shows under
+    /// the roof; a fascia closes the eaves and the roof has an underside.
+    fn scullery(&mut self, f: &F, x0: f32, x1: f32, z0: f32, d: f32) {
+        let (yh, yl, ze) = (3.8, 2.85, z0 + d + 0.2);
+        let roof = |z: f32| yh + (yl - yh) * (z - z0) / (ze - z0);
+        let z1 = z0 + d;
+        let yf = roof(z1) - 0.02;
+        self.wall(f, T_BRICK, (x0, z1), (x1, z1), 0.1, yf);
+        self.slope_wall(f, T_BRICK, (x0, z0), (x0, z1), 0.1, yh - 0.02, yf);
+        self.slope_wall(f, T_BRICK, (x1, z1), (x1, z0), 0.1, yf, yh - 0.02);
+        // the roof overhangs at the front and on the open (left) side
+        let (rx0, rx1) = (x0 - 0.12, x1);
+        self.lean_roof(f, T_SLATE, rx0, z0, rx1, ze, yh, yl);
+        let (tu, tv) = tile_m(T_SLATE);
+        let vl = (ze - z0).hypot(yh - yl) / tv;
+        let dy = 0.05;
+        self.p.tex(T_SLATE).quad([f.v(rx0, yh - dy, z0), f.v(rx1, yh - dy, z0), f.v(rx1, yl - dy, ze), f.v(rx0, yl - dy, ze)], [(rx0 / tu, 0.0), (rx1 / tu, 0.0), (rx1 / tu, vl), (rx0 / tu, vl)]);
+        // fascia board along the eaves, and the lead flashing where it meets the house
+        self.cbox(f, 0x3d3833, rx0, ze - 0.03, rx1, ze, yl - 0.16, yl + 0.01);
+        self.cbox(f, 0x62676b, rx0, z0, rx1, z0 + 0.16, yh - 0.05, yh + 0.05);
+        // the roof's two ends, its thickness
+        let e = |x: f32| [f.v(x, yh - dy, z0), f.v(x, yl - dy, ze), f.v(x, yl, ze), f.v(x, yh, z0)];
+        let [a, b, c, d] = e(rx0);
+        self.p.col(0x3d3833).quad([a, b, c, d], [(0.0, 0.0); 4]);
+        let [a, b, c, d] = e(rx1);
+        self.p.col(0x3d3833).quad([d, c, b, a], [(0.0, 0.0); 4]);
+    }
+
+    /// A planked yard door in the back wall at local x = `gx` (the wall's line at z = `zb`, the
+    /// yard on the low-z side): timber posts either side of the opening and a head under the
+    /// coping, six vertical boards set back in the wall, two ledges on the yard side and a latch
+    /// on the alley side.
+    fn yard_gate(&mut self, f: &F, gx: f32, zb: f32, col: u32) {
+        let shade = |c: u32, k: f32| {
+            let ch = |s: u32| ((((c >> s) & 0xff) as f32 * k).min(255.0) as u32) << s;
+            ch(16) | ch(8) | ch(0)
+        };
+        let frame = shade(col, 0.7);
+        for (a, b) in [(gx - 0.46, gx - 0.4), (gx + 0.4, gx + 0.46)] {
+            self.cbox(f, frame, a, zb - 0.11, b, zb + 0.11, -0.1, 1.84);
+        }
+        self.cbox(f, frame, gx - 0.46, zb - 0.11, gx + 0.46, zb + 0.11, 1.8, 1.9);
+        let bw = 0.8 / 6.0;
+        for k in 0..6 {
+            let a = gx - 0.4 + k as f32 * bw;
+            let c = shade(col, if k % 2 == 0 { 1.0 } else { 0.86 });
+            self.cbox(f, c, a + 0.004, zb - 0.01, a + bw - 0.004, zb + 0.03, 0.03, 1.79);
+        }
+        for y in [0.3f32, 1.42] {
+            self.cbox(f, frame, gx - 0.38, zb - 0.045, gx + 0.38, zb - 0.01, y, y + 0.12);
+        }
+        self.cbox(f, 0x1c1c1e, gx - 0.33, zb + 0.03, gx - 0.25, zb + 0.06, 1.0, 1.05);
     }
 
     /// A block of `n` council houses under one hipped roof: a pair of semis (2) or a short
@@ -1235,7 +1358,7 @@ pub fn hedge_trees(ci: i32, cj: i32) -> Vec<(usize, f32, f32)> {
 }
 
 fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
-    Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![] }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
+    Gen { p: Parts::default(), c: Cell { horses: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
 }
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {

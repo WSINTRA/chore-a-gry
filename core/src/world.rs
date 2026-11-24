@@ -434,6 +434,28 @@ pub struct Cell {
     pub kind: CellKind,
     /// Solid things that stand at an angle (the houses along a curving street).
     pub(crate) obbs: Vec<Obb>,
+    /// How far, in metres, its solid things reach beyond its own square: a collider belongs to
+    /// the cell its middle is in (`town/graph.rs`, `keep_own`), so a long yard wall or a house
+    /// may stand over the edge, and a search from the neighbour must still find it (`near`).
+    pub(crate) spill: f32,
+}
+
+impl Cell {
+    /// Works out `spill` for the cell (`ci`, `cj`) from what it holds.
+    pub(crate) fn measure_spill(&mut self, ci: i32, cj: i32) {
+        let (x0, z0) = (road_x(ci), road_z(cj));
+        let (x1, z1) = (x0 + CELL, z0 + CELL);
+        let over = |a: f32, b: f32, c: f32, d: f32| (x0 - a).max(c - x1).max(z0 - b).max(d - z1).max(0.0);
+        let mut s = 0.0f32;
+        for c in &self.colliders {
+            s = s.max(over(c.min_x, c.min_z, c.max_x, c.max_z));
+        }
+        for o in &self.obbs {
+            let r = o.reach();
+            s = s.max(over(o.cx - r, o.cz - r, o.cx + r, o.cz + r));
+        }
+        self.spill = s;
+    }
 }
 
 #[derive(Default)]
@@ -483,16 +505,27 @@ impl World {
         }
     }
 
+    /// The cells whose solid things may reach the rectangle: those it lies in (and within a
+    /// metre of), and the neighbours round them whose things spill over their edge as far as it.
+    fn near_cells<'a>(&'a self, x0: f32, z0: f32, x1: f32, z1: f32) -> impl Iterator<Item = &'a Cell> + 'a {
+        let (lx, lz, hx, hz) = (x0.min(x1) - 1.0, z0.min(z1) - 1.0, x0.max(x1) + 1.0, z0.max(z1) + 1.0);
+        let a = cell_of(lx, lz);
+        let b = cell_of(hx, hz);
+        ((a.0 - 1)..=(b.0 + 1)).flat_map(move |i| ((a.1 - 1)..=(b.1 + 1)).map(move |j| (i, j))).filter_map(move |k| {
+            let c = self.cells.get(&k)?;
+            let inner = k.0 >= a.0 && k.0 <= b.0 && k.1 >= a.1 && k.1 <= b.1;
+            let (cx0, cz0) = (road_x(k.0) - c.spill, road_z(k.1) - c.spill);
+            let (cx1, cz1) = (road_x(k.0) + CELL + c.spill, road_z(k.1) + CELL + c.spill);
+            (inner || (c.spill > 0.0 && hx >= cx0 && lx <= cx1 && hz >= cz0 && lz <= cz1)).then_some(c)
+        })
+    }
+
     fn near<'a>(&'a self, x0: f32, z0: f32, x1: f32, z1: f32) -> impl Iterator<Item = &'a Collider> + 'a {
-        let a = cell_of(x0.min(x1) - 1.0, z0.min(z1) - 1.0);
-        let b = cell_of(x0.max(x1) + 1.0, z0.max(z1) + 1.0);
-        (a.0..=b.0).flat_map(move |i| (a.1..=b.1).map(move |j| (i, j))).filter_map(move |k| self.cells.get(&k)).flat_map(|c| c.colliders.iter())
+        self.near_cells(x0, z0, x1, z1).flat_map(|c| c.colliders.iter())
     }
 
     fn near_obbs<'a>(&'a self, x0: f32, z0: f32, x1: f32, z1: f32) -> impl Iterator<Item = &'a Obb> + 'a {
-        let a = cell_of(x0.min(x1) - 1.0, z0.min(z1) - 1.0);
-        let b = cell_of(x0.max(x1) + 1.0, z0.max(z1) + 1.0);
-        (a.0..=b.0).flat_map(move |i| (a.1..=b.1).map(move |j| (i, j))).filter_map(move |k| self.cells.get(&k)).flat_map(|c| c.obbs.iter())
+        self.near_cells(x0, z0, x1, z1).flat_map(|c| c.obbs.iter())
     }
 
     /// Pushes circle out of static geometry. Returns the last contact normal.
@@ -629,6 +662,45 @@ impl World {
             }
         }
         best
+    }
+
+    /// Is the point (a person's middle) inside a solid box that stands on the ground, by more
+    /// than `margin`? (Walls, sheds, houses: what nobody should ever be found standing in.)
+    pub fn inside_solid(&self, x: f32, z: f32, margin: f32) -> bool {
+        for c in self.near(x, z, x, z) {
+            if x > c.min_x + margin && x < c.max_x - margin && z > c.min_z + margin && z < c.max_z - margin && c.h > ground_y(x, z) + 0.3 {
+                return true;
+            }
+        }
+        for o in self.near_obbs(x, z, x, z) {
+            let (lx, lz) = o.local(x, z);
+            if lx.abs() < o.hx - margin && lz.abs() < o.hz - margin && o.h > ground_y(x, z) + 0.3 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Would a circle of radius `r` at the point touch a solid box standing on the ground? (A
+    /// walker's feeler: `sim/people.rs`, `Sim::steer_clear`.)
+    pub fn blocked(&self, x: f32, z: f32, r: f32) -> bool {
+        for c in self.near(x - r, z - r, x + r, z + r) {
+            let (qx, qz) = (x.clamp(c.min_x, c.max_x), z.clamp(c.min_z, c.max_z));
+            if (x - qx).hypot(z - qz) < r && c.h > ground_y(qx, qz) + 0.3 {
+                return true;
+            }
+        }
+        for o in self.near_obbs(x - r, z - r, x + r, z + r) {
+            if (x - o.cx).abs() > o.reach() + r || (z - o.cz).abs() > o.reach() + r {
+                continue;
+            }
+            let (lx, lz) = o.local(x, z);
+            let (qx, qz) = (lx.clamp(-o.hx, o.hx), lz.clamp(-o.hz, o.hz));
+            if (lx - qx).hypot(lz - qz) < r && o.h > ground_y(o.cx, o.cz) + 0.3 {
+                return true;
+            }
+        }
+        false
     }
 
     /// Tallest collider within `r` of a point.

@@ -133,3 +133,13 @@ are not listed here.
   `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely
   `roads/layout.rs` lanes (an overshoot stub kept) or `graph.rs` `edge_surface`. Fixed when: no
   disconnected piece.
+- [x] **V23 Back yards: broken yard walls and coal houses, open lean-tos, people through the walls.**
+  Behind the High Street parade on Coble Row (Kiln Garth) the last yard of the row had no wall on
+  its open side, its coal house stood clear of the walls with no collider (a passer-by walked in
+  and through it), the walls were hollow slabs with unjoined copings; along the terrace alleys the
+  sculleries' lean-tos floated over their walls. Done: `town.rs` `yard_wall` (closed, coped,
+  solid, butting), `scullery` (gables to the roof line, flashing, fascia), `yard_gate` (planked
+  door in a frame); `town/graph.rs` `row_neighbours`/`yard_ends` (one shared wall, rows closed at
+  their ends), the coal house built into the corner and solid; `world.rs` `Cell::spill` (a wall
+  over a tile's edge is solid from the next tile too); `sim/people.rs` `steer_clear` (walkers go
+  round walls). Scenario `backyards` (`humans_in_walls == 0`).
