@@ -453,6 +453,8 @@ on frame rate.
     `render.rs` takes them with a private `use cars::*;`.
   - [x] **10.2c** `render/traps.rs`: a trap and its horse, harness and reins, the driver on the
     box, the loose horses and the coursing (`sync_trap`, `sync_reins`, `sync_animals`).
+  - [x] **10.2d** `render/far.rs`: `Far`, the map beyond the loaded cells. (The sea plane is
+    made in `Render::new` and stays there with it.)
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -636,3 +638,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2a render/people.rs (render.rs 3192 -> 2225 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2b render/cars.rs (render.rs 1774 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2c render/traps.rs (render.rs 1512 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2d render/far.rs (render.rs 1409 lines) | 5.6 | 21/35 | 772 | 67% | 0 |
