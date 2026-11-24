@@ -409,7 +409,7 @@ impl Sim {
                 h.look = if hash(ti as i32, ci as i32, 912) % 2 == 0 { 8 } else { 20 } + 10 * (ci as u32 % 3);
                 h.heading = c.2;
                 h.y = ground_y(c.0, c.1);
-                h.stay = Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15 }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+                self.crowd.set_stay(h.id, Some(Stay { cell: cell_of(c.0, c.1), idx: u16::MAX - 1, spot: Spot { x: c.0, z: c.1, face: c.2, act: Act::Lean, r: 1.0, when: 15 }, to: (c.0, c.1), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = h.id;
                 self.gang.lookouts.push(Lookout { turf: ti, corner: ci, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
                 self.gang.corner_cd.insert((ti, ci), 90.0);
@@ -787,7 +787,7 @@ impl Sim {
                 hm.look = 8;
                 hm.y = ground_y(x, z);
                 hm.heading = (px - x).atan2(pz - z);
-                hm.stay = Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15 }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+                self.crowd.set_stay(hm.id, Some(Stay { cell: cell_of(x, z), idx: u16::MAX - 1, spot: Spot { x, z, face: hm.heading, act: Act::Stand, r: 1.0, when: 15 }, to: (x, z), t: 2.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                 let id = hm.id;
                 self.gang.lookouts.push(Lookout { turf, corner: usize::MAX, id, call: 0.0, cd: 0.0, los_t: 0.0, sees: false });
             }

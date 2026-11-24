@@ -65,6 +65,40 @@ pub struct Spot {
     pub when: u8,
 }
 
+/// The people at places: which blocks are filled, and who stays where.
+#[derive(Default)]
+pub struct Crowd {
+    /// Blocks whose people at places are there: the part of the day they were filled for, and
+    /// whether in full.
+    pub(crate) cells: std::collections::HashMap<(i32, i32), (u8, bool)>,
+    pub(crate) t: f32,
+    /// Who is at a place, by human id: asked by person (`stay`), never walked.
+    stays: std::collections::BTreeMap<u32, Stay>,
+}
+
+impl Crowd {
+    /// Where person `id` stays, if they are one of the people at a place.
+    pub(crate) fn stay(&self, id: u32) -> Option<Stay> {
+        self.stays.get(&id).copied()
+    }
+
+    pub(crate) fn set_stay(&mut self, id: u32, st: Option<Stay>) {
+        match st {
+            Some(st) => {
+                self.stays.insert(id, st);
+            }
+            None => {
+                self.stays.remove(&id);
+            }
+        }
+    }
+
+    /// Takes person `id`'s stay away, giving back what it was.
+    pub(crate) fn take_stay(&mut self, id: u32) -> Option<Stay> {
+        self.stays.remove(&id)
+    }
+}
+
 /// What a pedestrian at a place carries.
 #[derive(Clone, Copy, Debug)]
 pub struct Stay {
@@ -345,23 +379,23 @@ impl Sim {
     /// Fills the spots of the blocks round the player and empties those left behind. Blocks two
     /// away get every other spot, so the cost falls with distance.
     pub(crate) fn crowd_manage(&mut self, dt: f32) {
-        self.crowd_t -= dt;
-        if self.crowd_t > 0.0 {
+        self.crowd.t -= dt;
+        if self.crowd.t > 0.0 {
             return;
         }
-        self.crowd_t = 0.6;
+        self.crowd.t = 0.6;
         let (pc, now) = (cell_of(self.player.x, self.player.z), band(self.hour));
         // blocks left behind
-        let far: Vec<(i32, i32)> = self.crowd.keys().filter(|k| (k.0 - pc.0).abs().max((k.1 - pc.1).abs()) > FILL_R + 1 || !self.world.cells.contains_key(k)).copied().collect();
+        let far: Vec<(i32, i32)> = self.crowd.cells.keys().filter(|k| (k.0 - pc.0).abs().max((k.1 - pc.1).abs()) > FILL_R + 1 || !self.world.cells.contains_key(k)).copied().collect();
         for k in far {
-            self.crowd.remove(&k);
+            self.crowd.cells.remove(&k);
             for h in self.humans.iter_mut() {
-                if h.stay.is_some_and(|s| s.cell == k) {
+                if self.crowd.stay(h.id).is_some_and(|s| s.cell == k) {
                     h.remove = true;
                 }
             }
         }
-        let mut count = self.humans.iter().filter(|h| h.stay.is_some() && !h.dead).count();
+        let mut count = self.humans.iter().filter(|h| self.crowd.stay(h.id).is_some() && !h.dead).count();
         for r in 0..=FILL_R {
             for di in -r..=r {
                 for dj in -r..=r {
@@ -374,18 +408,18 @@ impl Sim {
                     }
                     // a block is filled when it comes into range, and again when the part of
                     // the day changes (whoever is shot or run down is not replaced meanwhile)
-                    let prev = self.crowd.get(&k).copied();
+                    let prev = self.crowd.cells.get(&k).copied();
                     let near = r < FILL_R || prev.is_some_and(|p| p.1);
                     if prev == Some((now, near)) {
                         continue;
                     }
-                    self.crowd.insert(k, (now, near));
+                    self.crowd.cells.insert(k, (now, near));
                     let list = spots(k.0, k.1);
                     // those whose time is over go back to being passers-by
                     for h in self.humans.iter_mut() {
-                        if let Some(s) = h.stay {
+                        if let Some(s) = self.crowd.stay(h.id) {
                             if s.cell == k && s.spot.when & now == 0 {
-                                h.stay = None;
+                                self.crowd.set_stay(h.id, None);
                                 h.pose = 0;
                                 h.node = None;
                             }
@@ -404,7 +438,7 @@ impl Sim {
                         let h = &mut self.humans[i];
                         h.heading = s.face;
                         h.y = ground_y(s.x, s.z);
-                        h.stay = Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+                        self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
                         count += 1;
                     }
                 }
@@ -414,7 +448,7 @@ impl Sim {
 
     /// One step of somebody at a place. Returns the velocity they want.
     pub(crate) fn stay_update(&mut self, h: &mut Human, dt: f32) {
-        let Some(mut st) = h.stay else { return };
+        let Some(mut st) = self.crowd.stay(h.id) else { return };
         let s = st.spot;
         st.t -= dt;
         h.pose = 0;
@@ -517,7 +551,7 @@ impl Sim {
             st.to = (s.x, s.z);
         }
         Sim::move_human(&self.world, h, vx, vz, dt);
-        h.stay = Some(st);
+        self.crowd.set_stay(h.id, Some(st));
     }
 }
 
@@ -557,7 +591,7 @@ mod tests {
     }
 
     fn people_at(s: &Sim, cell: (i32, i32)) -> Vec<&Human> {
-        s.humans.iter().filter(|h| h.stay.is_some_and(|q| q.cell == cell)).collect()
+        s.humans.iter().filter(|h| s.crowd.stay(h.id).is_some_and(|q| q.cell == cell)).collect()
     }
 
     #[test]
@@ -577,14 +611,14 @@ mod tests {
         }
         let n0 = people_at(&s, (m.ci, m.cj)).len();
         assert!(n0 >= 10, "{n0} people at the market");
-        assert!(s.humans.iter().filter(|h| h.stay.is_some()).count() <= CROWD_MAX);
+        assert!(s.humans.iter().filter(|h| s.crowd.stay(h.id).is_some()).count() <= CROWD_MAX);
         for _ in 0..(120 * 30) {
             s.step(&inp, 1.0 / 30.0);
         }
         let there = people_at(&s, (m.ci, m.cj));
         assert_eq!(there.len(), n0, "the same people are at the market");
         for h in there {
-            let q = h.stay.unwrap().spot;
+            let q = s.crowd.stay(h.id).unwrap().spot;
             let d = (h.x - q.x).hypot(h.z - q.z);
             assert!(d <= q.r + 2.5, "somebody ({:?}) has strayed {:.1} m from their spot", q.act, d);
             assert!((h.x - cx).abs() < 41.0 && (h.z - cz).abs() < 41.0, "somebody has left the market place");
@@ -607,7 +641,7 @@ mod tests {
             s.heat.points = 0.0;
             s.step(&inp, 1.0 / 30.0);
         }
-        let back = people_at(&s, (m.ci, m.cj)).iter().filter(|h| !h.dead && (h.x - h.stay.unwrap().spot.x).hypot(h.z - h.stay.unwrap().spot.z) <= h.stay.unwrap().spot.r + 2.5).count();
+        let back = people_at(&s, (m.ci, m.cj)).iter().filter(|h| !h.dead && (h.x - s.crowd.stay(h.id).unwrap().spot.x).hypot(h.z - s.crowd.stay(h.id).unwrap().spot.z) <= s.crowd.stay(h.id).unwrap().spot.r + 2.5).count();
         assert!(back * 10 >= n0 * 7, "{back} of {n0} are back at their spots");
     }
 
@@ -644,7 +678,8 @@ mod tests {
         let (x, z) = (-80.0, 60.0);
         let i = s.spawn_human(HKind::Ped, x, z);
         let spot = Spot { x, z, face: 0.0, act: Act::Stand, r: 1.0, when: 255 };
-        s.humans[i].stay = Some(Stay { cell: cell_of(x, z), idx: 999, spot, to: (x, z), t: 1.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+        let id = s.humans[i].id;
+        s.crowd.set_stay(id, Some(Stay { cell: cell_of(x, z), idx: 999, spot, to: (x, z), t: 1.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
         let id = s.spawn_car(crate::sim::CarKind::Sedan, x, z - 22.0, 0.0, 0);
         let k = s.car_index(id).unwrap();
         s.cars[k].vz = 9.0;

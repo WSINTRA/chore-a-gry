@@ -101,10 +101,8 @@ pub struct Sim {
     force_trap: bool,
     /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
     pub hour: f32,
-    /// Blocks whose people at places are there: the part of the day they were filled for, and
-    /// whether in full.
-    pub crowd: std::collections::HashMap<(i32, i32), (u8, bool)>,
-    pub crowd_t: f32,
+    /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
+    pub crowd: crate::crowd::Crowd,
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
     pub boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
@@ -187,7 +185,6 @@ impl Sim {
             force_trap: false,
             hour: 6.25,
             crowd: Default::default(),
-            crowd_t: 0.0,
             boxing: Default::default(),
             gang: Default::default(),
             prej: Default::default(),
@@ -348,7 +345,7 @@ impl Sim {
                 self.spawn_traffic(false);
             }
             self.bus_manage();
-            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && h.stay.is_none() && !h.actor).count();
+            let peds = self.humans.iter().filter(|h| h.kind == HKind::Ped && !h.dead && self.crowd.stay(h.id).is_none() && !h.actor).count();
             if peds < 34 {
                 self.spawn_ped(false);
             }
@@ -384,7 +381,7 @@ impl Sim {
             for h in self.humans.iter_mut() {
                 let d = (h.x - px).hypot(h.z - pz);
                 // (people at places are kept and let go block by block: `crowd_manage`)
-                let lim = if h.stay.is_some() || h.actor { 1.0e9 } else if h.kind == HKind::Ped { 230.0 } else { 130.0 };
+                let lim = if self.crowd.stay(h.id).is_some() || h.actor { 1.0e9 } else if h.kind == HKind::Ped { 230.0 } else { 130.0 };
                 if d > lim || (h.dead && h.dead_t > 25.0) || (!h.actor && !self.world.cells.contains_key(&cell_of(h.x, h.z))) {
                     h.remove = true;
                 }

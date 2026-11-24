@@ -162,7 +162,6 @@ pub struct Human {
     pub armed: bool,
     pub rag: Option<Box<Ragdoll>>,
     /// Somebody at a place (`crowd.rs`): where they belong and what they do there.
-    pub stay: Option<crate::crowd::Stay>,
     /// How they hold themselves when stood still at their place: 0 standing, 1 sat, 2 leaning.
     pub pose: u8,
     /// STORY HOOK: one of a story scene's people (`story::Director` moves them; no AI of their own).
@@ -659,7 +658,7 @@ impl Sim {
     }
 
     pub(super) fn ped_update(&mut self, h: &mut Human, dt: f32) {
-        if h.stay.is_some() && h.panic <= 0.0 {
+        if self.crowd.stay(h.id).is_some() && h.panic <= 0.0 {
             return self.stay_update(h, dt);
         }
         h.stuck_t += dt;

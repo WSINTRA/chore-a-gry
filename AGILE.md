@@ -517,6 +517,10 @@ on frame rate.
     `set_motor`). One loop that set it while picking cars by it now checks inside the loop, the
     same cars in the same order. Touches `app.rs` (the map's blip for his motors): quick set
     below.
+  - [x] **10.4c** `stay` (one of the people at a place: a stall, a bench, the touchline, a
+    fight's ring of watchers, Mallone's lookouts) to the crowd's own state: `Sim::crowd` and
+    `Sim::crowd_t` (the blocks filled and the timer) become `crowd::Crowd { cells, t, stays }`
+    (`stay`, `set_stay`, `take_stay`).
 - [ ] **10.5** `Boxing`, `Jobs`, `Gang` and `Stealth` own their behaviour, instead of
   `impl Sim` blocks spread across files.
   - Done when outside `Sim` writes are under 300 and pub fields are under 45%.
@@ -705,3 +709,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.3b story/director/{stage,cut,camera}.rs; 10.3 done (7 files over 1000 code lines, 26%) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4a Car::own to Jobs::own | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.4b Car::gang to Gang::motors | 5.6 | 21/35 | 771 | 67% | 0 |
+| 2026-11-23 | (this) | 10.4c Human::stay to crowd::Crowd (with the blocks and timer) | 5.6 | 21/35 | 771 | 67% | 0 |

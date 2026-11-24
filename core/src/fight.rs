@@ -1141,8 +1141,8 @@ impl Sim {
         for (i, _) in near {
             let (x, z, face) = place(k, total);
             let h = &mut self.humans[i];
-            let old = h.stay.take();
-            h.stay = Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+            let old = self.crowd.take_stay(h.id);
+            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old });
             k += 1;
         }
@@ -1153,7 +1153,7 @@ impl Sim {
             let i = self.spawn_human(HKind::Ped, sx, sz);
             let h = &mut self.humans[i];
             h.y = ground_y(sx, sz);
-            h.stay = Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) });
+            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old: None });
             k += 1;
         }
@@ -1163,7 +1163,7 @@ impl Sim {
     fn watchers_release(&mut self) {
         for w in std::mem::take(&mut self.boxing.watchers) {
             if let Some(h) = self.humans.iter_mut().find(|h| h.id == w.id) {
-                h.stay = w.old;
+                self.crowd.set_stay(h.id, w.old);
                 h.node = None;
                 h.pose = 0;
             }
@@ -1820,7 +1820,7 @@ mod tests {
             s.step(&i, 1.0 / 60.0);
             // (the population comes back by itself: keep the test to the men in it)
             // (people at places are let go: only a fair fight's ring of onlookers stays)
-            s.humans.retain(|h| h.fight.is_some() || h.actor || h.stay.as_ref().is_some_and(|st| st.idx == u16::MAX));
+            s.humans.retain(|h| h.fight.is_some() || h.actor || s.crowd.stay(h.id).as_ref().is_some_and(|st| st.idx == u16::MAX));
         }
     }
 
