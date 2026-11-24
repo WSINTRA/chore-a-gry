@@ -410,7 +410,9 @@ impl Sim {
     pub fn step(&mut self, inp: &Input, dt: f32) {
         let dt = dt.clamp(0.0005, 0.05);
         self.time += dt;
-        self.heat.seen = false;
+        // (while a reported crime is fresh the police know where he is: `heat` harness command)
+        self.heat.told = (self.heat.told - dt).max(0.0);
+        self.heat.seen = self.heat.told > 0.0;
         self.heat.busting = false;
 
         self.world.ensure(self.player.x, self.player.z, 2);

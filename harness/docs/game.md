@@ -28,7 +28,7 @@ The player, the camera, the hour, vehicles and people, fire (`core/src/app/comma
 | `goto plate\|fingerpost\|stop\|townsign\|board` | stand 2.6 m in front of the nearest street name plate, fingerpost, 12 Circular bus stop flag, town sign or work board (within 2 km), facing it |
 | `goto parked\|wreck` | stand at the driver's door of the nearest car still at the kerb as it was left (`parked`), or of the nearest burnt-out one (`wreck`), facing it (`core/src/sim/parking.rs`) |
 | `ped [cop\|swat] [look]` | put a character 3 m in front of the player (several are stood side by side); `look` picks who: for pedestrians `look % 10` is the model (0 tracksuit, 1 shell suit, 2 black-and-white shirt, 3 red-and-white shirt and shorts, 4 old lad, 5 puffer jacket, 6 long coat, 7 workman, 8 hoodie, 9 denim) and the tens pick one of eight heights; for `cop` 0 is the hi-vis jacket and 1 the jumper |
-| `heat <1-5>` | raise the police heat level |
+| `heat <1-5> [secs]` | raise the police heat level; with `secs`, the police know where he is for that long before the heat can cool unseen (a reported crime: `smoke` uses it, so that whether they come does not hang on chance) |
 | `knock <vx> <vz> <vy>` | knock the player over (ragdoll) |
 | `hp <n>` | set the player's health |
 | `cash <n>` | set the player's cash |

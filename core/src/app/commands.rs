@@ -331,7 +331,16 @@ impl App {
                     s.humans[i].look = crate::sim::NAMED_LOOK | crate::meshgen::CAST_MODELS.iter().position(|n| *n == name).unwrap_or(0) as u32;
                 }
             }
-            "heat" => s.crime(0.0, g(0, 1.0) as u8),
+            "heat" => {
+                s.crime(0.0, g(0, 1.0) as u8);
+                // `heat <level> <secs>`: the police know where he is for that long (a reported
+                // crime), so a scenario that waits for them does not hang on whether a car
+                // happened to see him before the heat cooled (unseen, it is lost after 7 s and
+                // 3 s a level)
+                if let Some(t) = a.get(1) {
+                    s.heat.told = *t;
+                }
+            }
             "knock" => {
                 s.player.kx = g(0, 4.0);
                 s.player.kz = g(1, 0.0);

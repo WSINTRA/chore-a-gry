@@ -18,11 +18,16 @@ wait 1.5
 tap f
 until in_car == false 4
 # on the open ground of The Green, where the police see him: on Garth Road, among the houses,
-# they could lose him (heat cleared) before they got to him, as chance had it
+# they could lose him (heat cleared) before they got to him, as chance had it. Even here, unseen
+# for 13 s the heat cools, and whether a car sees him in time hangs on the state of the town
+# (which junction they are sent from), which hangs on how many frames ran before this: the
+# page's load and the harness's round trips are real time. So the call is a reported crime, and
+# they know where he is for 45 s (in the slowest town state of the sweep in
+# `police_come_to_a_reported_crime_whatever_the_town_state`, the first officer is out after 29 s).
 tp -40 -44 0
 weapon 1
 fire 1.0
-heat 2
-until cops > 0 30
+heat 2 45
+until cops > 0 45
 shot police
 expect dead == false

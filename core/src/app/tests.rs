@@ -344,3 +344,40 @@ fn the_same_seed_gives_the_same_game() {
     assert_eq!(first, run(7), "the same seed, a different game");
     assert_ne!(first, run(8), "the seed changes nothing");
 }
+
+/// `smoke`'s end, whatever state the town is in: on The Green with a gun out, `heat 2 45` (a
+/// reported crime), an officer is on foot within 45 s. The town's state when the heat goes up
+/// hangs on how many frames ran before, which in a browser run hangs on real time (the page's
+/// load, the harness's round trips), so this sweeps it. Without the report, the heat went cold in
+/// 3 of 86 states before anyone came (a car saw him, lost him, 13 s unseen). Slow: run with
+/// `--ignored`.
+#[test]
+#[ignore]
+fn police_come_to_a_reported_crime_whatever_the_town_state() {
+    let mut slow = vec![];
+    let mut worst = 0usize;
+    for pre in (0..600).step_by(7) {
+        let mut a = App::new(Caps::FULL);
+        a.fixed_step = true;
+        for _ in 0..pre {
+            a.frame(FIXED_DT);
+        }
+        a.command("tp -40 -44 0");
+        a.frame(FIXED_DT);
+        a.command("weapon 1");
+        for _ in 0..5 {
+            a.frame(FIXED_DT);
+        }
+        a.command("heat 2 45");
+        let f = (0..60 * 45).find(|_| {
+            a.frame(FIXED_DT);
+            a.sim.humans.iter().any(|h| h.kind != HKind::Ped)
+        });
+        match f {
+            Some(f) => worst = worst.max(f),
+            None => slow.push((pre, a.sim.heat.level)),
+        }
+    }
+    println!("the first officer on foot after {:.1} s at worst", worst as f32 * FIXED_DT);
+    assert!(slow.is_empty(), "no officer within 45 s (frames run before, heat left): {slow:?}");
+}

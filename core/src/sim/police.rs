@@ -9,6 +9,9 @@ pub struct Heat {
     pub(crate) level: u8,
     pub(crate) unseen: f32,
     pub(crate) seen: bool,
+    /// Seconds the police still know where he is without seeing him (a reported crime; the
+    /// harness's `heat <level> <secs>`).
+    pub(crate) told: f32,
     pub(crate) bust_t: f32,
     pub(crate) busting: bool,
 }

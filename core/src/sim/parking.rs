@@ -21,7 +21,8 @@
 //!   (back-alley mouths are junctions of the graph), 20 m round a bus stop, 16 m round a zebra, a
 //!   bridge's deck, bends tighter than a car can sit on, dropped kerbs (one place in eleven), and,
 //!   when a car is made (`Sim::parking_tick`), anything solid (a lamp column, a wall), a bin or a
-//!   postbox, another car, a story's marks and the harness's fixed camera's line of sight.
+//!   postbox, another car, room round a job's or a scene's vehicle, a story's marks and the
+//!   harness's fixed camera's line of sight.
 use super::*;
 use crate::grid::cell_of;
 use crate::roads::layout::Pattern;
@@ -32,6 +33,8 @@ use std::collections::{BTreeMap, HashMap};
 pub(crate) const SPAWN_R: f32 = 150.0;
 /// ... and an untouched one is taken away again beyond this.
 pub(crate) const DROP_R: f32 = 185.0;
+/// No kerb car stands within this of a job's or a scene's vehicle (and its own half length).
+const JOB_BERTH: f32 = 6.0;
 /// Seconds between looks at the spots.
 const TICK: f32 = 0.25;
 
@@ -321,10 +324,13 @@ impl Sim {
         // the other cars standing about (a story's motor, the starter car, a spawned one; not the
         // traffic): a kerb car never shares a place with one
         let others: Vec<[f32; 5]> = self.cars.iter().filter(|c| !c.kerb && !c.dead && c.driver != Driver::Ai && c.speed() < 0.5).map(|c| [c.x, c.z, c.h, c.off, c.rad]).collect();
+        // a job's or a scene's vehicle (the chored gry's trap, a motor to fetch) gets room round
+        // it: the car he walks up to and gets into must be that one, not a van at the kerb beside it
+        let jobs: Vec<(f32, f32)> = self.cars.iter().filter(|c| c.job && !c.kerb && !c.dead).map(|c| (c.x, c.z)).collect();
         let near = |sp: &KerbSpot| {
             let s = sp.kind.spec();
             let me = [sp.x, sp.z, sp.h, s.len * 0.5 - s.w * 0.56, s.w * 0.56];
-            others.iter().any(|o| overlap(o, &me))
+            others.iter().any(|o| overlap(o, &me)) || jobs.iter().any(|j| (j.0 - sp.x).hypot(j.1 - sp.z) < JOB_BERTH + s.len * 0.5)
         };
         let (pi, pj) = cell_of(px, pz);
         let reach = (DROP_R / crate::grid::CELL).ceil() as i32 + 1;
