@@ -1,93 +1,93 @@
 VOICE SCRIPT: 05-crossing-over "Crossing over" (act 2, beat 5)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/05-crossing-over.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-14 takes, 0 recorded.
+14 takes, 14 recorded.
 
 take     05-crossing-over.n1
 speaker  The Puro, years on (narrator)
 line     A week before the fair, Mallone stopped waiting for an answer.
 note     flat; the smell of it is in the line
-file     voice/takes/05-crossing-over.n1.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.n1.opus  (recorded)
 
 take     05-crossing-over.b1
 speaker  Mallone's lad (lad-one)
 line     Evening, Ladjo. Mr Mallone's sorry about your trap.
 note     grinning, a can still in his hand
-file     voice/takes/05-crossing-over.b1.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b1.opus  (recorded)
 
 take     05-crossing-over.b3
 speaker  Ladjo (ladjo)
 line     Where's the gry?
 romanes  gry = GRY, to rhyme with dry (horse)
 note     not looking at the fire
-file     voice/takes/05-crossing-over.b3.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b3.opus  (recorded)
 
 take     05-crossing-over.b4
 speaker  Maureen (maureen)
 line     I've got him! He's with my mare. They never got near him!
 note     shouted across The Green
-file     voice/takes/05-crossing-over.b4.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b4.opus  (recorded)
 
 take     05-crossing-over.b5
 speaker  Mallone's other lad (lad-two)
 line     Next time it's the wagon. With you in it.
 note     brave because his mate is there
-file     voice/takes/05-crossing-over.b5.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b5.opus  (recorded)
 
 take     05-crossing-over.b6
 speaker  Ladjo (ladjo)
 line     My dadus fought on this green. His dadus before him.
 romanes  dadus = DAD-us (father)
 note     quiet; taking his cap off
-file     voice/takes/05-crossing-over.b6.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b6.opus  (recorded)
 
 take     05-crossing-over.b7
 speaker  Mallone's lad (lad-one)
 line     So they say.
 note     squaring up
-file     voice/takes/05-crossing-over.b7.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b7.opus  (recorded)
 
 take     05-crossing-over.m1
 speaker  Maureen (maureen)
 line     Look at the state of you. Look at the state of them.
 note     half laughing, half shaking
-file     voice/takes/05-crossing-over.m1.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.m1.opus  (recorded)
 
 take     05-crossing-over.l1
 speaker  Ladjo (ladjo)
 line     They can pogger the trap. They'll not have the gry.
 romanes  pogger = POG-er (to break)
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/05-crossing-over.l1.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.l1.opus  (recorded)
 
 take     05-crossing-over.m2
 speaker  Maureen (maureen)
 line     Your dadus was a kóraméngro an' all. Never went looking for it either.
 romanes  dadus = DAD-us (father)
 romanes  kóraméngro = KOR-a-MENG-ro (fighter, boxer)
-file     voice/takes/05-crossing-over.m2.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.m2.opus  (recorded)
 
 take     05-crossing-over.m3
 speaker  Maureen (maureen)
 line     They'll be back with the motors. Take them off the Garth before they come down here.
-file     voice/takes/05-crossing-over.m3.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.m3.opus  (recorded)
 
 take     05-crossing-over.l2
 speaker  Ladjo (ladjo)
 line     Keep the gry in with your mare.
 romanes  gry = GRY, to rhyme with dry (horse)
 note     already walking
-file     voice/takes/05-crossing-over.l2.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.l2.opus  (recorded)
 
 take     05-crossing-over.n2
 speaker  The Puro, years on (narrator)
 line     They followed him as far as the allotments, and then they didn't. Mallone's lads have never been up Pigeon Bank.
 note     a breath out
-file     voice/takes/05-crossing-over.n2.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.n2.opus  (recorded)
 
 take     05-crossing-over.n3
 speaker  The Puro, years on (narrator)
 line     He wasn't trash, he told himself. He was angry, and that was worse.
 romanes  trash = TRASH (fear, afraid)
-file     voice/takes/05-crossing-over.n3.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.n3.opus  (recorded)
 

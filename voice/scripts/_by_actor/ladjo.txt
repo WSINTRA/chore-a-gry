@@ -1,26 +1,26 @@
 VOICE: ladjo (parts: Ladjo)
 Made by the story pipeline. Do not edit.
-61 takes, 0 recorded.
+61 takes, 61 recorded.
 
 take     01-out.l1
 scene    01-out "Out"
 speaker  Ladjo (ladjo)
 line     Nobody, then.
 note     to himself; dry, not sorry for himself
-file     voice/takes/01-out.l1.wav  (not recorded yet)
+file     voice/takes/01-out.l1.opus  (recorded)
 
 take     01-out.l2
 scene    01-out "Out"
 speaker  Ladjo (ladjo)
 line     Home.
 note     flat
-file     voice/takes/01-out.l2.wav  (not recorded yet)
+file     voice/takes/01-out.l2.opus  (recorded)
 
 take     01-out.l3
 scene    01-out "Out"
 speaker  Ladjo (ladjo)
 line     The Green. Same as the last time you asked.
-file     voice/takes/01-out.l3.wav  (not recorded yet)
+file     voice/takes/01-out.l3.opus  (recorded)
 
 take     01-out.l4
 scene    01-out "Out"
@@ -28,7 +28,7 @@ speaker  Ladjo (ladjo)
 line     Discharge papers. Bus ticket. Fourteen pound.
 note     laying each thing down, slowly
 only     on one branch of a choice
-file     voice/takes/01-out.l4.wav  (not recorded yet)
+file     voice/takes/01-out.l4.opus  (recorded)
 
 take     01-out.l5
 scene    01-out "Out"
@@ -36,33 +36,33 @@ speaker  Ladjo (ladjo)
 line     What for?
 note     quiet; he knows the answer
 only     on one branch of a choice
-file     voice/takes/01-out.l5.wav  (not recorded yet)
+file     voice/takes/01-out.l5.opus  (recorded)
 
 take     02-the-green.l1
 scene    02-the-green "The Green"
 speaker  Ladjo (ladjo)
 line     Where's the gry, Maureen?
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/02-the-green.l1.wav  (not recorded yet)
+file     voice/takes/02-the-green.l1.opus  (recorded)
 
 take     02-the-green.l2
 scene    02-the-green "The Green"
 speaker  Ladjo (ladjo)
 line     There's no mess.
-file     voice/takes/02-the-green.l2.wav  (not recorded yet)
+file     voice/takes/02-the-green.l2.opus  (recorded)
 
 take     02-the-green.l3
 scene    02-the-green "The Green"
 speaker  Ladjo (ladjo)
 line     How's your mare?
 note     changing the subject on purpose
-file     voice/takes/02-the-green.l3.wav  (not recorded yet)
+file     voice/takes/02-the-green.l3.opus  (recorded)
 
 take     02-the-green.l4
 scene    02-the-green "The Green"
 speaker  Ladjo (ladjo)
 line     Tied up behind the garages on the Garth, like he'd been left out for collecting.
-file     voice/takes/02-the-green.l4.wav  (not recorded yet)
+file     voice/takes/02-the-green.l4.opus  (recorded)
 
 take     02-the-green.l5
 scene    02-the-green "The Green"
@@ -70,28 +70,28 @@ speaker  Ladjo (ladjo)
 line     He's sound, though. kushti lad.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     to the horse more than to her
-file     voice/takes/02-the-green.l5.wav  (not recorded yet)
+file     voice/takes/02-the-green.l5.opus  (recorded)
 
 take     02-the-green.l6
 scene    02-the-green "The Green"
 speaker  Ladjo (ladjo)
 line     Somebody did.
 note     he knows who
-file     voice/takes/02-the-green.l6.wav  (not recorded yet)
+file     voice/takes/02-the-green.l6.opus  (recorded)
 
 take     03-graft.o3
 scene    03-graft "Graft"
 speaker  Ladjo (ladjo)
 line     I've got work.
 note     eyes on the road
-file     voice/takes/03-graft.o3.wav  (not recorded yet)
+file     voice/takes/03-graft.o3.opus  (recorded)
 
 take     03-graft.o5
 scene    03-graft "Graft"
 speaker  Ladjo (ladjo)
 line     The last time I said no to him, the muskras came for me in the morning.
 romanes  muskra = MUSK-ra (policeman)
-file     voice/takes/03-graft.o5.wav  (not recorded yet)
+file     voice/takes/03-graft.o5.opus  (recorded)
 
 take     03-graft.a1
 scene    03-graft "Graft"
@@ -99,21 +99,21 @@ speaker  Ladjo (ladjo)
 line     Take your hand off my trap, Garbo.
 note     still not looking at him
 only     on one branch of a choice
-file     voice/takes/03-graft.a1.wav  (not recorded yet)
+file     voice/takes/03-graft.a1.opus  (recorded)
 
 take     03-graft.a4
 scene    03-graft "Graft"
 speaker  Ladjo (ladjo)
 line     I'll earn my poshes straight. Same as I always did.
 romanes  poshes = POSH-iz (money)
-file     voice/takes/03-graft.a4.wav  (not recorded yet)
+file     voice/takes/03-graft.a4.opus  (recorded)
 
 take     03-graft.a5
 scene    03-graft "Graft"
 speaker  Ladjo (ladjo)
 line     And tell him I don't sell for gorjers. Not his sort.
 romanes  gorjer = GOR-jer (non-Gypsy, outsider)
-file     voice/takes/03-graft.a5.wav  (not recorded yet)
+file     voice/takes/03-graft.a5.opus  (recorded)
 
 take     04-the-old-man.k2
 scene    04-the-old-man "The old man"
@@ -121,19 +121,19 @@ speaker  Ladjo (ladjo)
 line     kushti bak, old man.
 romanes  kushti bak = KUSH-tee BAK (good luck)
 note     trying it out; proud of it
-file     voice/takes/04-the-old-man.k2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k2.opus  (recorded)
 
 take     04-the-old-man.k5
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     Nobody taught me. My dad had a few words. He kept them to himself.
-file     voice/takes/04-the-old-man.k5.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k5.opus  (recorded)
 
 take     04-the-old-man.k7
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     They got their wish.
-file     voice/takes/04-the-old-man.k7.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k7.opus  (recorded)
 
 take     04-the-old-man.w3
 scene    04-the-old-man "The old man"
@@ -142,21 +142,21 @@ line     pani. yog.
 romanes  pani = PAH-nee (water)
 romanes  yog = YOG, to rhyme with dog (fire; gun)
 note     testing them
-file     voice/takes/04-the-old-man.w3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w3.opus  (recorded)
 
 take     04-the-old-man.w5
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     The yog's going out.
 romanes  yog = YOG, to rhyme with dog (fire; gun)
-file     voice/takes/04-the-old-man.w5.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w5.opus  (recorded)
 
 take     04-the-old-man.t2
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     I've got time.
 note     first time he has said it and meant it
-file     voice/takes/04-the-old-man.t2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.t2.opus  (recorded)
 
 take     05-crossing-over.b3
 scene    05-crossing-over "Crossing over"
@@ -164,7 +164,7 @@ speaker  Ladjo (ladjo)
 line     Where's the gry?
 romanes  gry = GRY, to rhyme with dry (horse)
 note     not looking at the fire
-file     voice/takes/05-crossing-over.b3.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b3.opus  (recorded)
 
 take     05-crossing-over.b6
 scene    05-crossing-over "Crossing over"
@@ -172,7 +172,7 @@ speaker  Ladjo (ladjo)
 line     My dadus fought on this green. His dadus before him.
 romanes  dadus = DAD-us (father)
 note     quiet; taking his cap off
-file     voice/takes/05-crossing-over.b6.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b6.opus  (recorded)
 
 take     05-crossing-over.l1
 scene    05-crossing-over "Crossing over"
@@ -180,7 +180,7 @@ speaker  Ladjo (ladjo)
 line     They can pogger the trap. They'll not have the gry.
 romanes  pogger = POG-er (to break)
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/05-crossing-over.l1.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.l1.opus  (recorded)
 
 take     05-crossing-over.l2
 scene    05-crossing-over "Crossing over"
@@ -188,50 +188,50 @@ speaker  Ladjo (ladjo)
 line     Keep the gry in with your mare.
 romanes  gry = GRY, to rhyme with dry (horse)
 note     already walking
-file     voice/takes/05-crossing-over.l2.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.l2.opus  (recorded)
 
 take     06-market-day.l1
 scene    06-market-day "Market day"
 speaker  Ladjo (ladjo)
 line     He makes it strong.
-file     voice/takes/06-market-day.l1.wav  (not recorded yet)
+file     voice/takes/06-market-day.l1.opus  (recorded)
 
 take     06-market-day.l2
 scene    06-market-day "Market day"
 speaker  Ladjo (ladjo)
 line     Why?
 only     on one branch of a choice
-file     voice/takes/06-market-day.l2.wav  (not recorded yet)
+file     voice/takes/06-market-day.l2.opus  (recorded)
 
 take     06-market-day.r2
 scene    06-market-day "Market day"
 speaker  Ladjo (ladjo)
 line     I'm used to it.
-file     voice/takes/06-market-day.r2.wav  (not recorded yet)
+file     voice/takes/06-market-day.r2.opus  (recorded)
 
 take     06-market-day.r5
 scene    06-market-day "Market day"
 speaker  Ladjo (ladjo)
 line     Only Mallone's.
-file     voice/takes/06-market-day.r5.wav  (not recorded yet)
+file     voice/takes/06-market-day.r5.opus  (recorded)
 
 take     06-market-day.p2
 scene    06-market-day "Market day"
 speaker  Ladjo (ladjo)
 line     The lot. Watched me count it, mind.
-file     voice/takes/06-market-day.p2.wav  (not recorded yet)
+file     voice/takes/06-market-day.p2.opus  (recorded)
 
 take     06-the-horse-fair.f3
 scene    06-the-horse-fair "The horse fair"
 speaker  Ladjo (ladjo)
 line     Lads off Beckfoot never owned a horse in their lives.
-file     voice/takes/06-the-horse-fair.f3.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f3.opus  (recorded)
 
 take     06-the-horse-fair.f7
 scene    06-the-horse-fair "The horse fair"
 speaker  Ladjo (ladjo)
 line     For the mare.
-file     voice/takes/06-the-horse-fair.f7.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f7.opus  (recorded)
 
 take     06-the-horse-fair.a4
 scene    06-the-horse-fair "The horse fair"
@@ -239,7 +239,7 @@ speaker  Ladjo (ladjo)
 line     Come here, girl. Come on, my grasni.
 romanes  grasni = GRASS-nee (mare)
 note     to the mare; nothing guarded about it
-file     voice/takes/06-the-horse-fair.a4.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a4.opus  (recorded)
 
 take     07-the-approach.d1
 scene    07-the-approach "The approach"
@@ -248,38 +248,38 @@ line     I'm getting out, Abraham. Off the Garth. The grys, the varder. You an' 
 romanes  gry = GRY, to rhyme with dry (horse)
 romanes  varder = VAR-der (wagon)
 note     he has been rehearsing it on the way over
-file     voice/takes/07-the-approach.d1.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d1.opus  (recorded)
 
 take     07-the-approach.d4
 scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     Somewhere Mallone's never heard of.
-file     voice/takes/07-the-approach.d4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d4.opus  (recorded)
 
 take     07-the-approach.d7
 scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     And you?
-file     voice/takes/07-the-approach.d7.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d7.opus  (recorded)
 
 take     07-the-approach.a2
 scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     I stopped at every one of your patrin.
 romanes  patrin = PAT-rin (leaf; a trail-sign)
-file     voice/takes/07-the-approach.a2.wav  (not recorded yet)
+file     voice/takes/07-the-approach.a2.opus  (recorded)
 
 take     07-the-approach.a4
 scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     Nobody comes up here?
-file     voice/takes/07-the-approach.a4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.a4.opus  (recorded)
 
 take     07-the-approach.h1
 scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     Why keep it quiet? It's a field.
-file     voice/takes/07-the-approach.h1.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h1.opus  (recorded)
 
 take     07-the-approach.h6
 scene    07-the-approach "The approach"
@@ -288,60 +288,60 @@ line     Then I'll atch here. Me and the grys.
 romanes  atch = ATCH, to rhyme with catch (to stay, to stop)
 romanes  gry = GRY, to rhyme with dry (horse)
 note     the first time he has said where he will be
-file     voice/takes/07-the-approach.h6.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h6.opus  (recorded)
 
 take     08-the-ordeal.b2
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     Which way?
-file     voice/takes/08-the-ordeal.b2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b2.opus  (recorded)
 
 take     08-the-ordeal.b6
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     Ta, Brenda.
 note     already moving
-file     voice/takes/08-the-ordeal.b6.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b6.opus  (recorded)
 
 take     08-the-ordeal.c2
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     Where is she?
-file     voice/takes/08-the-ordeal.c2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c2.opus  (recorded)
 
 take     08-the-ordeal.c5
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     What do you want?
-file     voice/takes/08-the-ordeal.c5.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c5.opus  (recorded)
 
 take     08-the-ordeal.c8
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     I'll come.
 note     after a long breath; quiet
-file     voice/takes/08-the-ordeal.c8.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c8.opus  (recorded)
 
 take     08-the-ordeal.s1
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     Mallone's got her. He wants me for her. Tomorrow night, on the staithe.
 note     he cannot keep still
-file     voice/takes/08-the-ordeal.s1.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.s1.opus  (recorded)
 
 take     08-the-ordeal.s2
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     Say something, old man.
 note     almost asking for help, which he never does
-file     voice/takes/08-the-ordeal.s2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.s2.opus  (recorded)
 
 take     08-the-ordeal.s3
 scene    08-the-ordeal "The ordeal"
 speaker  Ladjo (ladjo)
 line     When she's out she'll come to you. Take the rest of the grys up the moor tonight. Don't wait for me.
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/08-the-ordeal.s3.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.s3.opus  (recorded)
 
 take     09-the-exchange.x6
 scene    09-the-exchange "The exchange"
@@ -349,34 +349,34 @@ speaker  Ladjo (ladjo)
 line     kek.
 romanes  kek = KEK (no, not)
 note     one word, flat
-file     voice/takes/09-the-exchange.x6.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x6.opus  (recorded)
 
 take     09-the-exchange.x9
 scene    09-the-exchange "The exchange"
 speaker  Ladjo (ladjo)
 line     Let her go.
-file     voice/takes/09-the-exchange.x9.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x9.opus  (recorded)
 
 take     11-the-road-back.m4
 scene    11-the-road-back "The road back"
 speaker  Ladjo (ladjo)
 line     The grys?
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/11-the-road-back.m4.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m4.opus  (recorded)
 
 take     11-the-road-back.m8
 scene    11-the-road-back "The road back"
 speaker  Ladjo (ladjo)
 line     Ta, Maureen.
 note     it means a great deal more than that
-file     voice/takes/11-the-road-back.m8.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m8.opus  (recorded)
 
 take     11-the-viaduct.v2
 scene    11-the-viaduct "The viaduct"
 speaker  Ladjo (ladjo)
 line     It's on Beckfoot Bridge. I left the keys in. I'm not a thief.
 note     dead pan; the charge sheet, answered
-file     voice/takes/11-the-viaduct.v2.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.v2.opus  (recorded)
 
 take     11-the-viaduct.v7
 scene    11-the-viaduct "The viaduct"
@@ -384,13 +384,13 @@ speaker  Ladjo (ladjo)
 line     jal avree, Mallone. Go home.
 romanes  jal avree = JAL a-VREE (go away)
 note     he means it: the last chance, offered
-file     voice/takes/11-the-viaduct.v7.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.v7.opus  (recorded)
 
 take     11-the-viaduct.v9
 scene    11-the-viaduct "The viaduct"
 speaker  Ladjo (ladjo)
 line     I know. I've seen your club.
-file     voice/takes/11-the-viaduct.v9.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.v9.opus  (recorded)
 
 take     11-the-viaduct.w2
 scene    11-the-viaduct "The viaduct"
@@ -398,27 +398,27 @@ speaker  Ladjo (ladjo)
 line     kek.
 romanes  kek = KEK (no, not)
 note     quiet
-file     voice/takes/11-the-viaduct.w2.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.w2.opus  (recorded)
 
 take     11-the-viaduct.w3
 scene    11-the-viaduct "The viaduct"
 speaker  Ladjo (ladjo)
 line     I'm going home.
-file     voice/takes/11-the-viaduct.w3.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.w3.opus  (recorded)
 
 take     12-home.d2
 scene    12-home "Home"
 speaker  Ladjo (ladjo)
 line     You went back for the grys.
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/12-home.d2.wav  (not recorded yet)
+file     voice/takes/12-home.d2.opus  (recorded)
 
 take     12-home.d4
 scene    12-home "Home"
 speaker  Ladjo (ladjo)
 line     The key.
 note     all the thanks he has words for
-file     voice/takes/12-home.d4.wav  (not recorded yet)
+file     voice/takes/12-home.d4.opus  (recorded)
 
 take     12-home.h2
 scene    12-home "Home"
@@ -428,5 +428,5 @@ romanes  misto = MIS-toe (well, all right)
 romanes  puro = POO-ro (old; the old man)
 romanes  atchava = ATCH-a-va (I stay)
 note     without thinking; it comes out of him like breath
-file     voice/takes/12-home.h2.wav  (not recorded yet)
+file     voice/takes/12-home.h2.opus  (recorded)
 

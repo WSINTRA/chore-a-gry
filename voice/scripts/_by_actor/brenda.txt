@@ -1,30 +1,30 @@
 VOICE: brenda (parts: Brenda)
 Made by the story pipeline. Do not edit.
-4 takes, 0 recorded.
+4 takes, 4 recorded.
 
 take     08-the-ordeal.b1
 scene    08-the-ordeal "The ordeal"
 speaker  Brenda (stallholder)
 line     You're too late, pet. White van, two lads, twenty minutes since.
 note     shaken, and furious about being shaken
-file     voice/takes/08-the-ordeal.b1.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b1.opus  (recorded)
 
 take     08-the-ordeal.b3
 scene    08-the-ordeal "The ordeal"
 speaker  Brenda (stallholder)
 line     Up past the church. She went for one of them with a frying pan off her own stall. Caught him a beauty, an' all.
-file     voice/takes/08-the-ordeal.b3.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b3.opus  (recorded)
 
 take     08-the-ordeal.b4
 scene    08-the-ordeal "The ordeal"
 speaker  Brenda (stallholder)
 line     Nobody else lifted a finger. Somebody said she was only a Gypsy lass, and they all went back to their tea towels.
 note     ashamed of them, and of herself
-file     voice/takes/08-the-ordeal.b4.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b4.opus  (recorded)
 
 take     08-the-ordeal.b5
 scene    08-the-ordeal "The ordeal"
 speaker  Brenda (stallholder)
 line     I rang the police. They asked was she a Traveller. I said I thought so, and they said she'll have gone off with her own.
-file     voice/takes/08-the-ordeal.b5.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b5.opus  (recorded)
 

@@ -1,90 +1,90 @@
 VOICE: garbo (parts: Garbo)
 Made by the story pipeline. Do not edit.
-13 takes, 0 recorded.
+13 takes, 13 recorded.
 
 take     03-graft.o1
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     Now then, Ladjo. Good to see you out.
 note     soft, friendly, a man leaning on someone else's property
-file     voice/takes/03-graft.o1.wav  (not recorded yet)
+file     voice/takes/03-graft.o1.opus  (recorded)
 
 take     03-graft.o2
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     Mr Mallone sends his regards. He's got work for a lad who knows the Garth.
-file     voice/takes/03-graft.o2.wav  (not recorded yet)
+file     voice/takes/03-graft.o2.opus  (recorded)
 
 take     03-graft.o4
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     Hay and scrap. I'm talking proper money. Selling, for us, round the estate.
-file     voice/takes/03-graft.o4.wav  (not recorded yet)
+file     voice/takes/03-graft.o4.opus  (recorded)
 
 take     03-graft.o6
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     So you know how it goes. Sell for us, or get yourself and that wagon off the Garth.
-file     voice/takes/03-graft.o6.wav  (not recorded yet)
+file     voice/takes/03-graft.o6.opus  (recorded)
 
 take     03-graft.a2
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     Easy. I'll tell him you're thinking about it.
 only     on one branch of a choice
-file     voice/takes/03-graft.a2.wav  (not recorded yet)
+file     voice/takes/03-graft.a2.opus  (recorded)
 
 take     03-graft.a3
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     Not a talker. He'll like that.
 only     on one branch of a choice
-file     voice/takes/03-graft.a3.wav  (not recorded yet)
+file     voice/takes/03-graft.a3.opus  (recorded)
 
 take     03-graft.a6
 scene    03-graft "Graft"
 speaker  Garbo (garbo)
 line     Your choice, pal. You've got till the fair.
 note     pats the trap as he goes
-file     voice/takes/03-graft.a6.wav  (not recorded yet)
+file     voice/takes/03-graft.a6.opus  (recorded)
 
 take     09-the-exchange.x1
 scene    09-the-exchange "The exchange"
 speaker  Garbo (garbo)
 line     Hands, Ladjo. Sorry, like.
 note     almost apologetic; they were at school together
-file     voice/takes/09-the-exchange.x1.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x1.opus  (recorded)
 
 take     09-the-exchange.x3
 scene    09-the-exchange "The exchange"
 speaker  Garbo (garbo)
 line     You did, Mr Mallone.
-file     voice/takes/09-the-exchange.x3.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x3.opus  (recorded)
 
 take     09-the-exchange.x8
 scene    09-the-exchange "The exchange"
 speaker  Garbo (garbo)
 line     It's no, Mr Mallone.
 note     he grew up on the Garth; he knows
-file     voice/takes/09-the-exchange.x8.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x8.opus  (recorded)
 
 take     09-the-exchange.x15
 scene    09-the-exchange "The exchange"
 speaker  Garbo (garbo)
 line     Out you go, pet. Go on.
 note     not unkind
-file     voice/takes/09-the-exchange.x15.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x15.opus  (recorded)
 
 take     11-the-viaduct.v4
 scene    11-the-viaduct "The viaduct"
 speaker  Garbo (garbo)
 line     Nah.
 note     a long time coming
-file     voice/takes/11-the-viaduct.v4.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.v4.opus  (recorded)
 
 take     11-the-viaduct.v5
 scene    11-the-viaduct "The viaduct"
 speaker  Garbo (garbo)
 line     I grew up on the Garth with him, Mr Mallone. You don't pay me enough for this.
-file     voice/takes/11-the-viaduct.v5.wav  (not recorded yet)
+file     voice/takes/11-the-viaduct.v5.opus  (recorded)
 

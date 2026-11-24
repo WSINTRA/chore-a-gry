@@ -1,58 +1,58 @@
 VOICE SCRIPT: 06-the-horse-fair "The horse fair" (act 2, beat 6)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/06-the-horse-fair.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-12 takes, 0 recorded.
+12 takes, 12 recorded.
 
 take     06-the-horse-fair.f1
 speaker  Abraham (abraham)
 line     That's your grasni in his shafts, Ladjo. I'd know her in the dark.
 romanes  grasni = GRASS-nee (mare)
 note     low, not to be overheard
-file     voice/takes/06-the-horse-fair.f1.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f1.opus  (recorded)
 
 take     06-the-horse-fair.f2
 speaker  The dealer (dealer)
 line     Bought and paid for. Couple of lads off Beckfoot.
 note     he has said it before today
-file     voice/takes/06-the-horse-fair.f2.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f2.opus  (recorded)
 
 take     06-the-horse-fair.f3
 speaker  Ladjo (ladjo)
 line     Lads off Beckfoot never owned a horse in their lives.
-file     voice/takes/06-the-horse-fair.f3.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f3.opus  (recorded)
 
 take     06-the-horse-fair.f4
 speaker  The dealer (dealer)
 line     Prove it, then.
-file     voice/takes/06-the-horse-fair.f4.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f4.opus  (recorded)
 
 take     06-the-horse-fair.f5
 speaker  Abraham (abraham)
 line     We'll not prove it. We'll settle it the old way.
 note     to the dealer, kindly, as if it were his idea
-file     voice/takes/06-the-horse-fair.f5.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f5.opus  (recorded)
 
 take     06-the-horse-fair.f6
 speaker  The dealer (dealer)
 line     A fair fight? For the mare?
 note     looking at the size of Ladjo
-file     voice/takes/06-the-horse-fair.f6.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f6.opus  (recorded)
 
 take     06-the-horse-fair.f7
 speaker  Ladjo (ladjo)
 line     For the mare.
-file     voice/takes/06-the-horse-fair.f7.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f7.opus  (recorded)
 
 take     06-the-horse-fair.a1
 speaker  The dealer (dealer)
 line     Fair's fair. She's yours.
 note     sat on the grass, getting his breath
-file     voice/takes/06-the-horse-fair.a1.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a1.opus  (recorded)
 
 take     06-the-horse-fair.a2
 speaker  The dealer (dealer)
 line     I never liked the look of them lads anyway.
-file     voice/takes/06-the-horse-fair.a2.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a2.opus  (recorded)
 
 take     06-the-horse-fair.a3
 speaker  Abraham (abraham)
@@ -60,18 +60,18 @@ line     Your dadus was a kóraméngro on this field. You box like him. You drop
 romanes  dadus = DAD-us (father)
 romanes  kóraméngro = KOR-a-MENG-ro (fighter, boxer)
 note     pleased, and teasing
-file     voice/takes/06-the-horse-fair.a3.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a3.opus  (recorded)
 
 take     06-the-horse-fair.a4
 speaker  Ladjo (ladjo)
 line     Come here, girl. Come on, my grasni.
 romanes  grasni = GRASS-nee (mare)
 note     to the mare; nothing guarded about it
-file     voice/takes/06-the-horse-fair.a4.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a4.opus  (recorded)
 
 take     06-the-horse-fair.a5
 speaker  Abraham (abraham)
 line     Take her home. I'll walk.
 note     he will not
-file     voice/takes/06-the-horse-fair.a5.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a5.opus  (recorded)
 

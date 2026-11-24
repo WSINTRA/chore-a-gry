@@ -1,81 +1,81 @@
 VOICE SCRIPT: 03-graft "Graft" (act 1, beat 3)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/03-graft.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-13 takes, 0 recorded.
+13 takes, 13 recorded.
 
 take     03-graft.n1
 speaker  The Puro, years on (narrator)
 line     He did the work and they paid him short. For the risk, the man said. He never said what the risk was.
 note     even; the injustice is in the facts
-file     voice/takes/03-graft.n1.wav  (not recorded yet)
+file     voice/takes/03-graft.n1.opus  (recorded)
 
 take     03-graft.o1
 speaker  Garbo (garbo)
 line     Now then, Ladjo. Good to see you out.
 note     soft, friendly, a man leaning on someone else's property
-file     voice/takes/03-graft.o1.wav  (not recorded yet)
+file     voice/takes/03-graft.o1.opus  (recorded)
 
 take     03-graft.o2
 speaker  Garbo (garbo)
 line     Mr Mallone sends his regards. He's got work for a lad who knows the Garth.
-file     voice/takes/03-graft.o2.wav  (not recorded yet)
+file     voice/takes/03-graft.o2.opus  (recorded)
 
 take     03-graft.o3
 speaker  Ladjo (ladjo)
 line     I've got work.
 note     eyes on the road
-file     voice/takes/03-graft.o3.wav  (not recorded yet)
+file     voice/takes/03-graft.o3.opus  (recorded)
 
 take     03-graft.o4
 speaker  Garbo (garbo)
 line     Hay and scrap. I'm talking proper money. Selling, for us, round the estate.
-file     voice/takes/03-graft.o4.wav  (not recorded yet)
+file     voice/takes/03-graft.o4.opus  (recorded)
 
 take     03-graft.o5
 speaker  Ladjo (ladjo)
 line     The last time I said no to him, the muskras came for me in the morning.
 romanes  muskra = MUSK-ra (policeman)
-file     voice/takes/03-graft.o5.wav  (not recorded yet)
+file     voice/takes/03-graft.o5.opus  (recorded)
 
 take     03-graft.o6
 speaker  Garbo (garbo)
 line     So you know how it goes. Sell for us, or get yourself and that wagon off the Garth.
-file     voice/takes/03-graft.o6.wav  (not recorded yet)
+file     voice/takes/03-graft.o6.opus  (recorded)
 
 take     03-graft.a1
 speaker  Ladjo (ladjo)
 line     Take your hand off my trap, Garbo.
 note     still not looking at him
 only     on one branch of a choice
-file     voice/takes/03-graft.a1.wav  (not recorded yet)
+file     voice/takes/03-graft.a1.opus  (recorded)
 
 take     03-graft.a2
 speaker  Garbo (garbo)
 line     Easy. I'll tell him you're thinking about it.
 only     on one branch of a choice
-file     voice/takes/03-graft.a2.wav  (not recorded yet)
+file     voice/takes/03-graft.a2.opus  (recorded)
 
 take     03-graft.a3
 speaker  Garbo (garbo)
 line     Not a talker. He'll like that.
 only     on one branch of a choice
-file     voice/takes/03-graft.a3.wav  (not recorded yet)
+file     voice/takes/03-graft.a3.opus  (recorded)
 
 take     03-graft.a4
 speaker  Ladjo (ladjo)
 line     I'll earn my poshes straight. Same as I always did.
 romanes  poshes = POSH-iz (money)
-file     voice/takes/03-graft.a4.wav  (not recorded yet)
+file     voice/takes/03-graft.a4.opus  (recorded)
 
 take     03-graft.a5
 speaker  Ladjo (ladjo)
 line     And tell him I don't sell for gorjers. Not his sort.
 romanes  gorjer = GOR-jer (non-Gypsy, outsider)
-file     voice/takes/03-graft.a5.wav  (not recorded yet)
+file     voice/takes/03-graft.a5.opus  (recorded)
 
 take     03-graft.a6
 speaker  Garbo (garbo)
 line     Your choice, pal. You've got till the fair.
 note     pats the trap as he goes
-file     voice/takes/03-graft.a6.wav  (not recorded yet)
+file     voice/takes/03-graft.a6.opus  (recorded)
 

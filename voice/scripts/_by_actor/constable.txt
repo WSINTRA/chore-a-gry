@@ -1,43 +1,43 @@
 VOICE: constable (parts: The constable)
 Made by the story pipeline. Do not edit.
-6 takes, 0 recorded.
+6 takes, 6 recorded.
 
 take     01-out.c1
 scene    01-out "Out"
 speaker  The constable (constable)
 line     Hang on, pal. Where are you off to?
 note     bored, not friendly
-file     voice/takes/01-out.c1.wav  (not recorded yet)
+file     voice/takes/01-out.c1.opus  (recorded)
 
 take     01-out.c2
 scene    01-out "Out"
 speaker  The constable (constable)
 line     Home being?
-file     voice/takes/01-out.c2.wav  (not recorded yet)
+file     voice/takes/01-out.c2.opus  (recorded)
 
 take     01-out.c3
 scene    01-out "Out"
 speaker  The constable (constable)
 line     Turn your pockets out for me.
-file     voice/takes/01-out.c3.wav  (not recorded yet)
+file     voice/takes/01-out.c3.opus  (recorded)
 
 take     01-out.c4
 scene    01-out "Out"
 speaker  The constable (constable)
 line     Right. Keep your nose clean.
 only     on one branch of a choice
-file     voice/takes/01-out.c4.wav  (not recorded yet)
+file     voice/takes/01-out.c4.opus  (recorded)
 
 take     01-out.c5
 scene    01-out "Out"
 speaker  The constable (constable)
 line     Because I'm asking. Arms out.
 only     on one branch of a choice
-file     voice/takes/01-out.c5.wav  (not recorded yet)
+file     voice/takes/01-out.c5.opus  (recorded)
 
 take     01-out.c6
 scene    01-out "Out"
 speaker  The constable (constable)
 line     Go on, then.
-file     voice/takes/01-out.c6.wav  (not recorded yet)
+file     voice/takes/01-out.c6.opus  (recorded)
 

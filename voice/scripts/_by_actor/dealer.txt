@@ -1,37 +1,37 @@
 VOICE: dealer (parts: The dealer)
 Made by the story pipeline. Do not edit.
-5 takes, 0 recorded.
+5 takes, 5 recorded.
 
 take     06-the-horse-fair.f2
 scene    06-the-horse-fair "The horse fair"
 speaker  The dealer (dealer)
 line     Bought and paid for. Couple of lads off Beckfoot.
 note     he has said it before today
-file     voice/takes/06-the-horse-fair.f2.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f2.opus  (recorded)
 
 take     06-the-horse-fair.f4
 scene    06-the-horse-fair "The horse fair"
 speaker  The dealer (dealer)
 line     Prove it, then.
-file     voice/takes/06-the-horse-fair.f4.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f4.opus  (recorded)
 
 take     06-the-horse-fair.f6
 scene    06-the-horse-fair "The horse fair"
 speaker  The dealer (dealer)
 line     A fair fight? For the mare?
 note     looking at the size of Ladjo
-file     voice/takes/06-the-horse-fair.f6.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f6.opus  (recorded)
 
 take     06-the-horse-fair.a1
 scene    06-the-horse-fair "The horse fair"
 speaker  The dealer (dealer)
 line     Fair's fair. She's yours.
 note     sat on the grass, getting his breath
-file     voice/takes/06-the-horse-fair.a1.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a1.opus  (recorded)
 
 take     06-the-horse-fair.a2
 scene    06-the-horse-fair "The horse fair"
 speaker  The dealer (dealer)
 line     I never liked the look of them lads anyway.
-file     voice/takes/06-the-horse-fair.a2.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a2.opus  (recorded)
 

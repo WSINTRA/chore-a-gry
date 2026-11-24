@@ -1,30 +1,30 @@
 VOICE SCRIPT: 10-the-warehouse "The warehouse" (act 3, beat 10)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/10-the-warehouse.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-4 takes, 0 recorded.
+4 takes, 4 recorded.
 
 take     10-the-warehouse.n1
 speaker  The Puro, years on (narrator)
 line     They'd taken his belt and his bootlaces and his money. Nobody had thought to look in his coat.
 note     dry; enjoying it
-file     voice/takes/10-the-warehouse.n1.wav  (not recorded yet)
+file     voice/takes/10-the-warehouse.n1.opus  (recorded)
 
 take     10-the-warehouse.n2
 speaker  The Puro, years on (narrator)
 line     Out on the floor one of Mallone's lads was turning his pockets out for the third time, and keeping very quiet about it.
 note     drier still
-file     voice/takes/10-the-warehouse.n2.wav  (not recorded yet)
+file     voice/takes/10-the-warehouse.n2.opus  (recorded)
 
 take     10-the-warehouse.n3
 speaker  The Puro, years on (narrator)
 line     Ladjo sat in the dark among Mallone's product, and waited for the rarti to get old.
 romanes  rarti = RAR-tee (night)
 note     slow
-file     voice/takes/10-the-warehouse.n3.wav  (not recorded yet)
+file     voice/takes/10-the-warehouse.n3.opus  (recorded)
 
 take     10-the-warehouse.n4
 speaker  The Puro, years on (narrator)
 line     He'd have gone round him if there'd been a way round. There wasn't.
 note     flat
-file     voice/takes/10-the-warehouse.n4.wav  (not recorded yet)
+file     voice/takes/10-the-warehouse.n4.opus  (recorded)
 

@@ -1,35 +1,35 @@
 VOICE SCRIPT: 12-home "Home" (act 3, beat 12)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/12-home.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-17 takes, 0 recorded.
+17 takes, 17 recorded.
 
 take     12-home.d1
 speaker  Sophi (sophi)
 line     You look terrible.
 note     she has been stood here all night and will not say so
-file     voice/takes/12-home.d1.wav  (not recorded yet)
+file     voice/takes/12-home.d1.opus  (recorded)
 
 take     12-home.d2
 speaker  Ladjo (ladjo)
 line     You went back for the grys.
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/12-home.d2.wav  (not recorded yet)
+file     voice/takes/12-home.d2.opus  (recorded)
 
 take     12-home.d3
 speaker  Sophi (sophi)
 line     Somebody had to. You were busy.
-file     voice/takes/12-home.d3.wav  (not recorded yet)
+file     voice/takes/12-home.d3.opus  (recorded)
 
 take     12-home.d4
 speaker  Ladjo (ladjo)
 line     The key.
 note     all the thanks he has words for
-file     voice/takes/12-home.d4.wav  (not recorded yet)
+file     voice/takes/12-home.d4.opus  (recorded)
 
 take     12-home.d5
 speaker  Sophi (sophi)
 line     I know. Don't.
-file     voice/takes/12-home.d5.wav  (not recorded yet)
+file     voice/takes/12-home.d5.opus  (recorded)
 
 take     12-home.d6
 speaker  Sophi (sophi)
@@ -37,13 +37,13 @@ line     Get up on the trap. dadus has put a patrin on the stiggerus for you, li
 romanes  dadus = DAD-us (father)
 romanes  patrin = PAT-rin (leaf; a trail-sign)
 romanes  stiggerus = STIG-er-us (gate)
-file     voice/takes/12-home.d6.wav  (not recorded yet)
+file     voice/takes/12-home.d6.opus  (recorded)
 
 take     12-home.d7
 speaker  Sophi (sophi)
 line     I'll walk. Go slow, mind. The grasni's had a long night an' all.
 romanes  grasni = GRASS-nee (mare)
-file     voice/takes/12-home.d7.wav  (not recorded yet)
+file     voice/takes/12-home.d7.opus  (recorded)
 
 take     12-home.h1
 speaker  Abraham (abraham)
@@ -53,7 +53,7 @@ romanes  divvus = DIV-us (day)
 romanes  chavo = CHAV-o (boy, lad)
 romanes  av akai = AV a-KYE (come here)
 note     getting up off the bale, which costs him; he has sat there since three
-file     voice/takes/12-home.h1.wav  (not recorded yet)
+file     voice/takes/12-home.h1.opus  (recorded)
 
 take     12-home.h2
 speaker  Ladjo (ladjo)
@@ -62,55 +62,55 @@ romanes  misto = MIS-toe (well, all right)
 romanes  puro = POO-ro (old; the old man)
 romanes  atchava = ATCH-a-va (I stay)
 note     without thinking; it comes out of him like breath
-file     voice/takes/12-home.h2.wav  (not recorded yet)
+file     voice/takes/12-home.h2.opus  (recorded)
 
 take     12-home.h3
 speaker  Abraham (abraham)
 line     Listen to him.
 note     to Sophi and the fire; so proud he can hardly stand
-file     voice/takes/12-home.h3.wav  (not recorded yet)
+file     voice/takes/12-home.h3.opus  (recorded)
 
 take     12-home.h4
 speaker  Sophi (sophi)
 line     dadus. Sit down before you fall down.
 romanes  dadus = DAD-us (father)
 note     his own line, from the allotments, given back to him
-file     voice/takes/12-home.h4.wav  (not recorded yet)
+file     voice/takes/12-home.h4.opus  (recorded)
 
 take     12-home.h5
 speaker  Abraham (abraham)
 line     I'll sit when I'm ready.
 note     sitting
-file     voice/takes/12-home.h5.wav  (not recorded yet)
+file     voice/takes/12-home.h5.opus  (recorded)
 
 take     12-home.n1
 speaker  The Puro, years on (narrator)
 line     He answered me in our own words, without stopping to think, and I knew then he'd atch.
 romanes  atch = ATCH, to rhyme with catch (to stay, to stop)
 note     old Abraham, years on; quiet
-file     voice/takes/12-home.n1.wav  (not recorded yet)
+file     voice/takes/12-home.n1.opus  (recorded)
 
 take     12-home.n2
 speaker  The Puro, years on (narrator)
 line     The town's gone now, the way most of the towns went. The Gazette, the warehouse, the viaduct. The moor's still there. The moor never cared.
 note     a hint, not an explanation
-file     voice/takes/12-home.n2.wav  (not recorded yet)
+file     voice/takes/12-home.n2.opus  (recorded)
 
 take     12-home.n3
 speaker  The Puro, years on (narrator)
 line     I tell it on the road, to whoever'll sit down for it. Children, mostly. They like the bit with the frying pan.
 note     warm
-file     voice/takes/12-home.n3.wav  (not recorded yet)
+file     voice/takes/12-home.n3.opus  (recorded)
 
 take     12-home.n4
 speaker  The Puro, years on (narrator)
 line     They ask me what became of Ladjo. He bred horses. He was left alone, which is all he ever asked for. That's the end of it.
 note     plain; let it land
-file     voice/takes/12-home.n4.wav  (not recorded yet)
+file     voice/takes/12-home.n4.opus  (recorded)
 
 take     12-home.n5
 speaker  The Puro, years on (narrator)
 line     And then they ask me what became of Mallone.
 note     a grin in the voice: the epilogue is coming
-file     voice/takes/12-home.n5.wav  (not recorded yet)
+file     voice/takes/12-home.n5.opus  (recorded)
 

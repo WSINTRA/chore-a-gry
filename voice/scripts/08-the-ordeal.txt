@@ -1,147 +1,147 @@
 VOICE SCRIPT: 08-the-ordeal "The ordeal" (act 2, beat 8)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/08-the-ordeal.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-25 takes, 0 recorded.
+25 takes, 25 recorded.
 
 take     08-the-ordeal.n1
 speaker  The Puro, years on (narrator)
 line     He'd been up the moor and back three times that week, a few horses at a time. On the Saturday he came down to the market to fetch Sophi, and she wasn't there.
 note     even; the dread is in the facts
-file     voice/takes/08-the-ordeal.n1.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n1.opus  (recorded)
 
 take     08-the-ordeal.b1
 speaker  Brenda (stallholder)
 line     You're too late, pet. White van, two lads, twenty minutes since.
 note     shaken, and furious about being shaken
-file     voice/takes/08-the-ordeal.b1.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b1.opus  (recorded)
 
 take     08-the-ordeal.b2
 speaker  Ladjo (ladjo)
 line     Which way?
-file     voice/takes/08-the-ordeal.b2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b2.opus  (recorded)
 
 take     08-the-ordeal.b3
 speaker  Brenda (stallholder)
 line     Up past the church. She went for one of them with a frying pan off her own stall. Caught him a beauty, an' all.
-file     voice/takes/08-the-ordeal.b3.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b3.opus  (recorded)
 
 take     08-the-ordeal.b4
 speaker  Brenda (stallholder)
 line     Nobody else lifted a finger. Somebody said she was only a Gypsy lass, and they all went back to their tea towels.
 note     ashamed of them, and of herself
-file     voice/takes/08-the-ordeal.b4.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b4.opus  (recorded)
 
 take     08-the-ordeal.b5
 speaker  Brenda (stallholder)
 line     I rang the police. They asked was she a Traveller. I said I thought so, and they said she'll have gone off with her own.
-file     voice/takes/08-the-ordeal.b5.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b5.opus  (recorded)
 
 take     08-the-ordeal.b6
 speaker  Ladjo (ladjo)
 line     Ta, Brenda.
 note     already moving
-file     voice/takes/08-the-ordeal.b6.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.b6.opus  (recorded)
 
 take     08-the-ordeal.n2
 speaker  The Puro, years on (narrator)
 line     He looked till the rarti came down. The bus station, the pubs, every ginnel she might have run down. Nobody had seen a thing. In Skelby, nobody ever had.
 romanes  rarti = RAR-tee (night)
 note     faster; the search in one breath
-file     voice/takes/08-the-ordeal.n2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n2.opus  (recorded)
 
 take     08-the-ordeal.n3
 speaker  The Puro, years on (narrator)
 line     Then the phone in the box across from the market started ringing, and kept on.
 note     slow again
-file     voice/takes/08-the-ordeal.n3.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n3.opus  (recorded)
 
 take     08-the-ordeal.c1
 speaker  Skin and Bone Mallone (mallone)
 line     Ladjo. I was starting to think you'd never pick up.
 note     soft, pleasant, a man with a cup of tea at his elbow
-file     voice/takes/08-the-ordeal.c1.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c1.opus  (recorded)
 
 take     08-the-ordeal.c2
 speaker  Ladjo (ladjo)
 line     Where is she?
-file     voice/takes/08-the-ordeal.c2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c2.opus  (recorded)
 
 take     08-the-ordeal.c3
 speaker  Skin and Bone Mallone (mallone)
 line     Safe. Warm. She's been calling my lads some names, mind. She's her father's daughter.
-file     voice/takes/08-the-ordeal.c3.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c3.opus  (recorded)
 
 take     08-the-ordeal.c4
 speaker  Skin and Bone Mallone (mallone)
 line     You've been moving horses up the moor. A few at a time. Did you think nobody watches the moor road?
-file     voice/takes/08-the-ordeal.c4.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c4.opus  (recorded)
 
 take     08-the-ordeal.c5
 speaker  Ladjo (ladjo)
 line     What do you want?
-file     voice/takes/08-the-ordeal.c5.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c5.opus  (recorded)
 
 take     08-the-ordeal.c6
 speaker  Skin and Bone Mallone (mallone)
 line     You. Tomorrow night, my warehouse on the staithe. On your own, nothing in your hands. You walk in, she walks out.
-file     voice/takes/08-the-ordeal.c6.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c6.opus  (recorded)
 
 take     08-the-ordeal.c7
 speaker  Skin and Bone Mallone (mallone)
 line     And don't bother ringing the police, son. Who do you think they'd believe?
 note     genuinely curious
-file     voice/takes/08-the-ordeal.c7.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c7.opus  (recorded)
 
 take     08-the-ordeal.c8
 speaker  Ladjo (ladjo)
 line     I'll come.
 note     after a long breath; quiet
-file     voice/takes/08-the-ordeal.c8.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c8.opus  (recorded)
 
 take     08-the-ordeal.c9
 speaker  Skin and Bone Mallone (mallone)
 line     I know you will. That's the thing with your lot. Family.
 note     as if it were a weakness he has found in a machine
-file     voice/takes/08-the-ordeal.c9.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.c9.opus  (recorded)
 
 take     08-the-ordeal.n7
 speaker  The Puro, years on (narrator)
 line     I'd been looking too, the other end of town. I found him stood by that box with the phone still swinging.
 note     old Abraham; quiet
-file     voice/takes/08-the-ordeal.n7.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n7.opus  (recorded)
 
 take     08-the-ordeal.s1
 speaker  Ladjo (ladjo)
 line     Mallone's got her. He wants me for her. Tomorrow night, on the staithe.
 note     he cannot keep still
-file     voice/takes/08-the-ordeal.s1.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.s1.opus  (recorded)
 
 take     08-the-ordeal.s2
 speaker  Ladjo (ladjo)
 line     Say something, old man.
 note     almost asking for help, which he never does
-file     voice/takes/08-the-ordeal.s2.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.s2.opus  (recorded)
 
 take     08-the-ordeal.s3
 speaker  Ladjo (ladjo)
 line     When she's out she'll come to you. Take the rest of the grys up the moor tonight. Don't wait for me.
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/08-the-ordeal.s3.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.s3.opus  (recorded)
 
 take     08-the-ordeal.n4
 speaker  The Puro, years on (narrator)
 line     He asked me what to say, and I'd nothing. All that summer I'd had a word for everything.
 note     slow; old Abraham, and it still costs him
-file     voice/takes/08-the-ordeal.n4.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n4.opus  (recorded)
 
 take     08-the-ordeal.n5
 speaker  The Puro, years on (narrator)
 line     I've been on the road a lot of years since. I still haven't found one for that night.
-file     voice/takes/08-the-ordeal.n5.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n5.opus  (recorded)
 
 take     08-the-ordeal.n6
 speaker  The Puro, years on (narrator)
 line     Mallone thought family was a weakness of ours. He never had one he'd have crossed the road for.
 note     the answer to c9, years late and certain
-file     voice/takes/08-the-ordeal.n6.wav  (not recorded yet)
+file     voice/takes/08-the-ordeal.n6.opus  (recorded)
 

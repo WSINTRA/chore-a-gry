@@ -1,70 +1,70 @@
 VOICE: maureen (parts: Maureen)
 Made by the story pipeline. Do not edit.
-19 takes, 0 recorded.
+19 takes, 19 recorded.
 
 take     02-the-green.m1
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     Ladjo. They let you out, then.
 note     glad, and trying not to show it
-file     voice/takes/02-the-green.m1.wav  (not recorded yet)
+file     voice/takes/02-the-green.m1.opus  (recorded)
 
 take     02-the-green.m2
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     Gone a fortnight back. Trap and all. I rang the police.
 note     she did, and it did nothing
-file     voice/takes/02-the-green.m2.wav  (not recorded yet)
+file     voice/takes/02-the-green.m2.opus  (recorded)
 
 take     02-the-green.m3
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     It was in the Gazette, your wagon. The mess they leave behind, it said.
-file     voice/takes/02-the-green.m3.wav  (not recorded yet)
+file     voice/takes/02-the-green.m3.opus  (recorded)
 
 take     02-the-green.m4
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     I know, love. I told them. They didn't print that bit.
-file     voice/takes/02-the-green.m4.wav  (not recorded yet)
+file     voice/takes/02-the-green.m4.opus  (recorded)
 
 take     02-the-green.m5
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     And two lads in a white van have been asking after you. Not the sort that bring flowers.
-file     voice/takes/02-the-green.m5.wav  (not recorded yet)
+file     voice/takes/02-the-green.m5.opus  (recorded)
 
 take     02-the-green.m6
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     Thin. I've not had the money for hay, not this month.
-file     voice/takes/02-the-green.m6.wav  (not recorded yet)
+file     voice/takes/02-the-green.m6.opus  (recorded)
 
 take     02-the-green.m7
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     You found him, then.
-file     voice/takes/02-the-green.m7.wav  (not recorded yet)
+file     voice/takes/02-the-green.m7.opus  (recorded)
 
 take     02-the-green.m8
 scene    02-the-green "The Green"
 speaker  Maureen (maureen)
 line     Somebody chored him, then.
-file     voice/takes/02-the-green.m8.wav  (not recorded yet)
+file     voice/takes/02-the-green.m8.opus  (recorded)
 
 take     05-crossing-over.b4
 scene    05-crossing-over "Crossing over"
 speaker  Maureen (maureen)
 line     I've got him! He's with my mare. They never got near him!
 note     shouted across The Green
-file     voice/takes/05-crossing-over.b4.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.b4.opus  (recorded)
 
 take     05-crossing-over.m1
 scene    05-crossing-over "Crossing over"
 speaker  Maureen (maureen)
 line     Look at the state of you. Look at the state of them.
 note     half laughing, half shaking
-file     voice/takes/05-crossing-over.m1.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.m1.opus  (recorded)
 
 take     05-crossing-over.m2
 scene    05-crossing-over "Crossing over"
@@ -72,56 +72,56 @@ speaker  Maureen (maureen)
 line     Your dadus was a kóraméngro an' all. Never went looking for it either.
 romanes  dadus = DAD-us (father)
 romanes  kóraméngro = KOR-a-MENG-ro (fighter, boxer)
-file     voice/takes/05-crossing-over.m2.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.m2.opus  (recorded)
 
 take     05-crossing-over.m3
 scene    05-crossing-over "Crossing over"
 speaker  Maureen (maureen)
 line     They'll be back with the motors. Take them off the Garth before they come down here.
-file     voice/takes/05-crossing-over.m3.wav  (not recorded yet)
+file     voice/takes/05-crossing-over.m3.opus  (recorded)
 
 take     11-the-road-back.m1
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     Get in. Get in, you daft beggar, before the whole Garth sees you.
 note     a whisper that is nearly a shout
-file     voice/takes/11-the-road-back.m1.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m1.opus  (recorded)
 
 take     11-the-road-back.m2
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     There's police all up Garth Road, and Mallone's lot an' all. Never seen them on the same side of the street before.
-file     voice/takes/11-the-road-back.m2.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m2.opus  (recorded)
 
 take     11-the-road-back.m3
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     Well. Not where you could see.
 note     she has lived here forty years
-file     voice/takes/11-the-road-back.m3.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m3.opus  (recorded)
 
 take     11-the-road-back.m5
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     Sophi was here not two hours since, with a horsebox off a farmer at Gill Head. Took your cob. Took my mare an' all, says she'll bring her back fat.
-file     voice/takes/11-the-road-back.m5.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m5.opus  (recorded)
 
 take     11-the-road-back.m6
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     She said tell you the moor road. She said you'd know.
-file     voice/takes/11-the-road-back.m6.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m6.opus  (recorded)
 
 take     11-the-road-back.m7
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     Out the back, over the wall, down the ginnel. They've not the brains to watch the back.
-file     voice/takes/11-the-road-back.m7.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m7.opus  (recorded)
 
 take     11-the-road-back.m9
 scene    11-the-road-back "The road back"
 speaker  Maureen (maureen)
 line     Go on. And don't you come back here, d'you hear me? Not ever. Go and be happy somewhere.
 note     crying a bit and cross about it
-file     voice/takes/11-the-road-back.m9.wav  (not recorded yet)
+file     voice/takes/11-the-road-back.m9.opus  (recorded)
 

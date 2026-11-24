@@ -1,6 +1,6 @@
 VOICE: sophi (parts: Sophi)
 Made by the story pipeline. Do not edit.
-21 takes, 0 recorded.
+21 takes, 21 recorded.
 
 take     06-market-day.s1
 scene    06-market-day "Market day"
@@ -8,46 +8,46 @@ speaker  Sophi (sophi)
 line     You'll be Ladjo. My dadus says you've been up the allotments drinking all his tea.
 romanes  dadus = DAD-us (father)
 note     dry; she has decided to like him and not to show it
-file     voice/takes/06-market-day.s1.wav  (not recorded yet)
+file     voice/takes/06-market-day.s1.opus  (recorded)
 
 take     06-market-day.s2
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     There's a pitch going on the market. The bloke's put his back out. Pans and tea towels.
-file     voice/takes/06-market-day.s2.wav  (not recorded yet)
+file     voice/takes/06-market-day.s2.opus  (recorded)
 
 take     06-market-day.s3
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     bickin. Selling. You'll hate it. It pays.
 romanes  bickin = BIK-in (selling)
-file     voice/takes/06-market-day.s3.wav  (not recorded yet)
+file     voice/takes/06-market-day.s3.opus  (recorded)
 
 take     06-market-day.s4
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     Because he asked me to. And because nobody else on that market will give you the time of day.
 only     on one branch of a choice
-file     voice/takes/06-market-day.s4.wav  (not recorded yet)
+file     voice/takes/06-market-day.s4.opus  (recorded)
 
 take     06-market-day.s5
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     Get in, then. I'm not waiting.
-file     voice/takes/06-market-day.s5.wav  (not recorded yet)
+file     voice/takes/06-market-day.s5.opus  (recorded)
 
 take     06-market-day.r1
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     They'll watch you, the other stallholders. Let them.
 note     eyes on the road
-file     voice/takes/06-market-day.r1.wav  (not recorded yet)
+file     voice/takes/06-market-day.r1.opus  (recorded)
 
 take     06-market-day.r3
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     I know. I pass, mostly. You don't. That's the whole difference.
-file     voice/takes/06-market-day.r3.wav  (not recorded yet)
+file     voice/takes/06-market-day.r3.opus  (recorded)
 
 take     06-market-day.r4
 scene    06-market-day "Market day"
@@ -55,26 +55,26 @@ speaker  Sophi (sophi)
 line     And don't thump anybody. dadus says you thump people.
 romanes  dadus = DAD-us (father)
 note     a sideways look
-file     voice/takes/06-market-day.r4.wav  (not recorded yet)
+file     voice/takes/06-market-day.r4.opus  (recorded)
 
 take     06-market-day.r6
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     That's what worries him.
-file     voice/takes/06-market-day.r6.wav  (not recorded yet)
+file     voice/takes/06-market-day.r6.opus  (recorded)
 
 take     06-market-day.p1
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     Well? Did he pay you?
-file     voice/takes/06-market-day.p1.wav  (not recorded yet)
+file     voice/takes/06-market-day.p1.opus  (recorded)
 
 take     06-market-day.p3
 scene    06-market-day "Market day"
 speaker  Sophi (sophi)
 line     That's how you know it's been a good day.
 note     the first real smile
-file     voice/takes/06-market-day.p3.wav  (not recorded yet)
+file     voice/takes/06-market-day.p3.opus  (recorded)
 
 take     06-market-day.p4
 scene    06-market-day "Market day"
@@ -82,14 +82,14 @@ speaker  Sophi (sophi)
 line     Go and kin yourself something hot. I'll tell dadus you behaved.
 romanes  kin = KIN (to buy)
 romanes  dadus = DAD-us (father)
-file     voice/takes/06-market-day.p4.wav  (not recorded yet)
+file     voice/takes/06-market-day.p4.opus  (recorded)
 
 take     09-the-exchange.x11
 scene    09-the-exchange "The exchange"
 speaker  Sophi (sophi)
 line     Get your hand off me. I can walk.
 note     to Garbo, shaking him off
-file     voice/takes/09-the-exchange.x11.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x11.opus  (recorded)
 
 take     09-the-exchange.x13
 scene    09-the-exchange "The exchange"
@@ -98,33 +98,33 @@ line     dadus says kushti bak.
 romanes  dadus = DAD-us (father)
 romanes  kushti bak = KUSH-tee BAK (good luck)
 note     out loud, for all of them; she hugs him hard. It is the old man's joke: you say it to a man who's going
-file     voice/takes/09-the-exchange.x13.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x13.opus  (recorded)
 
 take     09-the-exchange.x14
 scene    09-the-exchange "The exchange"
 speaker  Sophi (sophi)
 line     That lad's dropped his keys. They're in your coat.
 note     a whisper into his collar; only Ladjo hears it
-file     voice/takes/09-the-exchange.x14.wav  (not recorded yet)
+file     voice/takes/09-the-exchange.x14.opus  (recorded)
 
 take     12-home.d1
 scene    12-home "Home"
 speaker  Sophi (sophi)
 line     You look terrible.
 note     she has been stood here all night and will not say so
-file     voice/takes/12-home.d1.wav  (not recorded yet)
+file     voice/takes/12-home.d1.opus  (recorded)
 
 take     12-home.d3
 scene    12-home "Home"
 speaker  Sophi (sophi)
 line     Somebody had to. You were busy.
-file     voice/takes/12-home.d3.wav  (not recorded yet)
+file     voice/takes/12-home.d3.opus  (recorded)
 
 take     12-home.d5
 scene    12-home "Home"
 speaker  Sophi (sophi)
 line     I know. Don't.
-file     voice/takes/12-home.d5.wav  (not recorded yet)
+file     voice/takes/12-home.d5.opus  (recorded)
 
 take     12-home.d6
 scene    12-home "Home"
@@ -133,14 +133,14 @@ line     Get up on the trap. dadus has put a patrin on the stiggerus for you, li
 romanes  dadus = DAD-us (father)
 romanes  patrin = PAT-rin (leaf; a trail-sign)
 romanes  stiggerus = STIG-er-us (gate)
-file     voice/takes/12-home.d6.wav  (not recorded yet)
+file     voice/takes/12-home.d6.opus  (recorded)
 
 take     12-home.d7
 scene    12-home "Home"
 speaker  Sophi (sophi)
 line     I'll walk. Go slow, mind. The grasni's had a long night an' all.
 romanes  grasni = GRASS-nee (mare)
-file     voice/takes/12-home.d7.wav  (not recorded yet)
+file     voice/takes/12-home.d7.opus  (recorded)
 
 take     12-home.h4
 scene    12-home "Home"
@@ -148,5 +148,5 @@ speaker  Sophi (sophi)
 line     dadus. Sit down before you fall down.
 romanes  dadus = DAD-us (father)
 note     his own line, from the allotments, given back to him
-file     voice/takes/12-home.h4.wav  (not recorded yet)
+file     voice/takes/12-home.h4.opus  (recorded)
 

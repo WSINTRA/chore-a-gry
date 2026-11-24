@@ -1,20 +1,20 @@
 VOICE: abraham (parts: Abraham)
 Made by the story pipeline. Do not edit.
-34 takes, 0 recorded.
+34 takes, 34 recorded.
 
 take     04-the-old-man.k1
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     You'll be Ladjo. Sit down before you fall down.
 note     not getting up
-file     voice/takes/04-the-old-man.k1.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k1.opus  (recorded)
 
 take     04-the-old-man.k3
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Good luck, is it? You say that to a man who's going, not one who's just sat down.
 note     laughing at him, not unkindly
-file     voice/takes/04-the-old-man.k3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k3.opus  (recorded)
 
 take     04-the-old-man.k6
 scene    04-the-old-man "The old man"
@@ -22,14 +22,14 @@ speaker  Abraham (abraham)
 line     Ladjo. Like ladged. Ashamed. Somebody wanted you that way.
 romanes  ladged = LADJD (ashamed, embarrassed)
 note     the name, noticed; quiet
-file     voice/takes/04-the-old-man.k6.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k6.opus  (recorded)
 
 take     04-the-old-man.k8
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     We'll see. I'm Abraham. Up here they call me the puro. It means old, which I am.
 romanes  puro = POO-ro (old; the old man)
-file     voice/takes/04-the-old-man.k8.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k8.opus  (recorded)
 
 take     04-the-old-man.k9
 scene    04-the-old-man "The old man"
@@ -37,7 +37,7 @@ speaker  Abraham (abraham)
 line     The kettle's on the yog. Sit.
 romanes  yog = YOG, to rhyme with dog (fire; gun)
 note     end of the matter
-file     voice/takes/04-the-old-man.k9.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.k9.opus  (recorded)
 
 take     04-the-old-man.w1
 scene    04-the-old-man "The old man"
@@ -45,7 +45,7 @@ speaker  Abraham (abraham)
 line     First lesson. dik. Look.
 romanes  dik = DIK (to look, to see)
 note     pointing with his mug
-file     voice/takes/04-the-old-man.w1.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w1.opus  (recorded)
 
 take     04-the-old-man.w2
 scene    04-the-old-man "The old man"
@@ -54,14 +54,14 @@ line     That's pani in the butt. That's yog under the kettle. And I'm the puro.
 romanes  pani = PAH-nee (water)
 romanes  yog = YOG, to rhyme with dog (fire; gun)
 romanes  puro = POO-ro (old; the old man)
-file     voice/takes/04-the-old-man.w2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w2.opus  (recorded)
 
 take     04-the-old-man.w4
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Now rokker. Talk. Say something with them in.
 romanes  rokker = ROCK-er (to talk)
-file     voice/takes/04-the-old-man.w4.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w4.opus  (recorded)
 
 take     04-the-old-man.w6
 scene    04-the-old-man "The old man"
@@ -69,20 +69,20 @@ speaker  Abraham (abraham)
 line     It is. Fetch us some pani for the kettle, then.
 romanes  pani = PAH-nee (water)
 note     pleased
-file     voice/takes/04-the-old-man.w6.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w6.opus  (recorded)
 
 take     04-the-old-man.w7
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     You'll not jin it all in a day. Nobody does.
 romanes  jin = JIN (to know)
-file     voice/takes/04-the-old-man.w7.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.w7.opus  (recorded)
 
 take     04-the-old-man.t1
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Now. While that boils I'll tell you where we come from. It's a long road, mind.
-file     voice/takes/04-the-old-man.t1.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.t1.opus  (recorded)
 
 take     04-the-old-man.t3
 scene    04-the-old-man "The old man"
@@ -90,7 +90,7 @@ speaker  Abraham (abraham)
 line     kushti.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     a smile in it
-file     voice/takes/04-the-old-man.t3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.t3.opus  (recorded)
 
 take     06-the-horse-fair.f1
 scene    06-the-horse-fair "The horse fair"
@@ -98,14 +98,14 @@ speaker  Abraham (abraham)
 line     That's your grasni in his shafts, Ladjo. I'd know her in the dark.
 romanes  grasni = GRASS-nee (mare)
 note     low, not to be overheard
-file     voice/takes/06-the-horse-fair.f1.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f1.opus  (recorded)
 
 take     06-the-horse-fair.f5
 scene    06-the-horse-fair "The horse fair"
 speaker  Abraham (abraham)
 line     We'll not prove it. We'll settle it the old way.
 note     to the dealer, kindly, as if it were his idea
-file     voice/takes/06-the-horse-fair.f5.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.f5.opus  (recorded)
 
 take     06-the-horse-fair.a3
 scene    06-the-horse-fair "The horse fair"
@@ -114,34 +114,34 @@ line     Your dadus was a kóraméngro on this field. You box like him. You drop
 romanes  dadus = DAD-us (father)
 romanes  kóraméngro = KOR-a-MENG-ro (fighter, boxer)
 note     pleased, and teasing
-file     voice/takes/06-the-horse-fair.a3.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a3.opus  (recorded)
 
 take     06-the-horse-fair.a5
 scene    06-the-horse-fair "The horse fair"
 speaker  Abraham (abraham)
 line     Take her home. I'll walk.
 note     he will not
-file     voice/takes/06-the-horse-fair.a5.wav  (not recorded yet)
+file     voice/takes/06-the-horse-fair.a5.opus  (recorded)
 
 take     07-the-approach.d2
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Me? I'm not a horse.
 note     delighted
-file     voice/takes/07-the-approach.d2.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d2.opus  (recorded)
 
 take     07-the-approach.d3
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Where were you thinking? Whitby? They'll have the council out before you've got the kettle on.
-file     voice/takes/07-the-approach.d3.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d3.opus  (recorded)
 
 take     07-the-approach.d5
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     There's a place. The families have kept it since before you were born. Beyond Raven Howe, in a fold of the grígatem, where the moor drops to the gill.
 romanes  grígatem = GRIG-a-tem (heath, moor)
-file     voice/takes/07-the-approach.d5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d5.opus  (recorded)
 
 take     07-the-approach.d6
 scene    07-the-approach "The approach"
@@ -149,81 +149,81 @@ speaker  Abraham (abraham)
 line     Nobody writes it down. You find it by the patrin: leaves and twigs left at the turnings. You'll see them now you know to dik.
 romanes  patrin = PAT-rin (leaf; a trail-sign)
 romanes  dik = DIK (to look, to see)
-file     voice/takes/07-the-approach.d6.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d6.opus  (recorded)
 
 take     07-the-approach.d8
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     I'll be there before you. The farmer at Gill Head owes me a lift.
 note     smug
-file     voice/takes/07-the-approach.d8.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d8.opus  (recorded)
 
 take     07-the-approach.d9
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Sophi'll fetch the rest of the stock up after, a few at a time. My chikni can get a horse into a van that wouldn't go in for me.
 romanes  chikni = CHIK-nee (daughter)
-file     voice/takes/07-the-approach.d9.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d9.opus  (recorded)
 
 take     07-the-approach.d10
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Take the grasni. She knows a hill when she sees one.
 romanes  grasni = GRASS-nee (mare)
-file     voice/takes/07-the-approach.d10.wav  (not recorded yet)
+file     voice/takes/07-the-approach.d10.opus  (recorded)
 
 take     07-the-approach.a1
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     You took your time.
 note     not getting up
-file     voice/takes/07-the-approach.a1.wav  (not recorded yet)
+file     voice/takes/07-the-approach.a1.opus  (recorded)
 
 take     07-the-approach.a3
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     I said follow them. I never said stop and admire them.
-file     voice/takes/07-the-approach.a3.wav  (not recorded yet)
+file     voice/takes/07-the-approach.a3.opus  (recorded)
 
 take     07-the-approach.a5
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Them that need to. Sit down.
-file     voice/takes/07-the-approach.a5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.a5.opus  (recorded)
 
 take     07-the-approach.h2
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Because every field we ever stopped on, somebody wanted us off it.
 note     not bitter; a man stating the weather
-file     voice/takes/07-the-approach.h2.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h2.opus  (recorded)
 
 take     07-the-approach.h3
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     When I was a lad there were commons and green lanes and old stopping places all over. They ditched them, fenced them, put boulders across the gateways.
-file     voice/takes/07-the-approach.h3.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h3.opus  (recorded)
 
 take     07-the-approach.h4
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Then the councils had to find us sites. A duty, they called it. In ninety-four Parliament took the duty away. Now nobody has to find us anywhere.
 note     plain fact, no self-pity; this is the history he lived
-file     voice/takes/07-the-approach.h4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h4.opus  (recorded)
 
 take     07-the-approach.h5
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     So we keep this one to ourselves. Out in the tem, nobody counts you.
 romanes  tem = TEM (the countryside)
-file     voice/takes/07-the-approach.h5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h5.opus  (recorded)
 
 take     07-the-approach.h7
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     kushti. Now go and fetch the rest of them before Mallone notices you've gone.
 romanes  kushti = KUSH-tee, the u as in push (good)
-file     voice/takes/07-the-approach.h7.wav  (not recorded yet)
+file     voice/takes/07-the-approach.h7.opus  (recorded)
 
 take     12-home.h1
 scene    12-home "Home"
@@ -234,19 +234,19 @@ romanes  divvus = DIV-us (day)
 romanes  chavo = CHAV-o (boy, lad)
 romanes  av akai = AV a-KYE (come here)
 note     getting up off the bale, which costs him; he has sat there since three
-file     voice/takes/12-home.h1.wav  (not recorded yet)
+file     voice/takes/12-home.h1.opus  (recorded)
 
 take     12-home.h3
 scene    12-home "Home"
 speaker  Abraham (abraham)
 line     Listen to him.
 note     to Sophi and the fire; so proud he can hardly stand
-file     voice/takes/12-home.h3.wav  (not recorded yet)
+file     voice/takes/12-home.h3.opus  (recorded)
 
 take     12-home.h5
 scene    12-home "Home"
 speaker  Abraham (abraham)
 line     I'll sit when I'm ready.
 note     sitting
-file     voice/takes/12-home.h5.wav  (not recorded yet)
+file     voice/takes/12-home.h5.opus  (recorded)
 
