@@ -147,6 +147,13 @@ Next rendering tasks, in priority order:
      the scene mirrored through `reflect.wesl`, which the wet ground now shares); WebGL the new
      colours. +0.45 ms a frame on the water tour (`--uncapped`). `water` 13, 18, 19 (cranes and
      warehouse in the harbour at noon, dusk, night), 03 (bed and foam), 22-23 (rings).
+   - [x] Phase 2: the becks' squares carry their flow (tangents, flow-aligned uv; flow mapping in
+     `water.wesl`, white below roads and piers); mud and shingle banks (`T_BANK`), stone in
+     town; stone quay walls round the whole basin, the ground stepping down at its edge
+     (`ground::land`, `graph::quay_square`). `water` 26-27 (ripples downstream), 28-29 (banks),
+     14, 30-31 (walls). Not done: a ribbon mesh along the spline (the lattice squares keep the
+     shoreline exact and carry the flow as well); P1-C, re-cutting the channel (with the stone
+     banks the town reach no longer reads as a grassy V).
 
 Done since:
 
