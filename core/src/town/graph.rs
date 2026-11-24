@@ -470,7 +470,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             }
             Class::Alley => g.ribbon(T_COBBLE, a, b, -half, half, SKIN),
             Class::Track => g.ribbon(T_FIELD, a, b, -half, half, SKIN),
-            Class::Path => g.ribbon(T_PAVE, a, b, -half, half, SKIN),
+            Class::Path => path_surface(g, a, b, half),
             _ => {
                 g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
                 let paved = pave > 0.0 && (town || !matches!(c, Class::A));
@@ -1079,6 +1079,64 @@ fn viaducts(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
     }
 }
 
+/// Rise of one step of a footpath that climbs (`path_surface`).
+const PATH_RISE: f32 = 0.12;
+
+/// A footpath between two cross-sections: flags with a stone edging each side, and wherever it
+/// climbs, steps: every tread level, at the ground's height rounded up to a whole number of
+/// risers, so that a gentle slope is long treads with a step every few metres and a steep one a
+/// flight (with a low stone wall each side where it is steeper than one in twelve). The treads
+/// are worked out from the height alone, so they meet across sections and tiles.
+fn path_surface(g: &mut Gen, a: &Sec, b: &Sec, half: f32) {
+    let len = dist(a.p, b.p);
+    let dy = b.y - a.y;
+    for s in [-1.0f32, 1.0] {
+        g.ribbon(T_CONCRETE, a, b, (s * half).min(s * (half + 0.25)), (s * half).max(s * (half + 0.25)), SKIN + 0.04);
+    }
+    if len < 0.05 || (dy / len).abs() < 1.0 / 60.0 {
+        g.ribbon(T_PAVE, a, b, -half, half, SKIN);
+        return;
+    }
+    // where the ground crosses a whole number of risers: a riser there, a level tread between
+    let (lo, hi) = (a.y.min(b.y), a.y.max(b.y));
+    let mut cuts = vec![0.0f32];
+    let mut m = (lo / PATH_RISE).floor() + 1.0;
+    while m * PATH_RISE < hi {
+        cuts.push((m * PATH_RISE - a.y) / dy);
+        m += 1.0;
+    }
+    cuts.push(1.0);
+    cuts.sort_by(|x, y| x.total_cmp(y));
+    for w in cuts.windows(2) {
+        let (sa, sb) = (lerp_sec(a, b, w[0]), lerp_sec(a, b, w[1]));
+        let top = (((sa.y + sb.y) * 0.5) / PATH_RISE).ceil() * PATH_RISE;
+        g.ribbon(T_PAVE, &Sec { y: top, ..sa }, &Sec { y: top, ..sb }, -half, half, SKIN);
+        // the tread's ends, down to the edging
+        for o in [-half, half] {
+            let (pa, pb) = (add(sa.p, mul(sa.l, o)), add(sb.p, mul(sb.l, o)));
+            g.upright(T_CONCRETE, pa, pb, (sa.y + SKIN, sb.y + SKIN), (top + SKIN, top + SKIN));
+        }
+    }
+    for c in &cuts[1..cuts.len() - 1] {
+        let s = lerp_sec(a, b, *c);
+        let y = (s.y / PATH_RISE).round() * PATH_RISE;
+        let (pl, pr) = (add(s.p, mul(s.l, half)), add(s.p, mul(s.l, -half)));
+        g.upright(T_CONCRETE, pl, pr, (y + SKIN - 0.02, y + SKIN - 0.02), (y + PATH_RISE + SKIN, y + PATH_RISE + SKIN));
+    }
+    if (dy / len).abs() < 1.0 / 12.0 {
+        return;
+    }
+    // the walls up a flight
+    for s in [-1.0f32, 1.0] {
+        let o = s * (half + 0.4);
+        let (pa, pb) = (add(a.p, mul(a.l, o)), add(b.p, mul(b.l, o)));
+        g.upright(T_STONE, pa, pb, (a.y - 0.3, b.y - 0.3), (a.y + 0.7, b.y + 0.7));
+        let (qa, qb) = (add(a.p, mul(a.l, s * (half + 0.15))), add(b.p, mul(b.l, s * (half + 0.15))));
+        g.upright(T_STONE, qa, qb, (a.y - 0.3, b.y - 0.3), (a.y + 0.7, b.y + 0.7));
+        g.ribbon(T_STONE, &Sec { y: a.y + 0.7, ..*a }, &Sec { y: b.y + 0.7, ..*b }, (s * (half + 0.15)).min(s * (half + 0.4)), (s * (half + 0.15)).max(s * (half + 0.4)), 0.0);
+    }
+}
+
 fn lerp_sec(a: &Sec, b: &Sec, t: f32) -> Sec {
     Sec { p: lerp(a.p, b.p, t), l: a.l, y: a.y + (b.y - a.y) * t, s: 0.0 }
 }
@@ -1120,7 +1178,21 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
     let frame = |inset: f32| F::free(p.x - ex.0 * p.w * 0.5 + ez.0 * inset, p.z - ex.1 * p.w * 0.5 + ez.1 * inset, ex.0, ex.1);
     let he = hash(p.edge as i32, 3, 78);
     match p.kind {
-        PlotKind::Terrace | PlotKind::Cottage => g.terrace_row(&frame(0.0), 1, 6.0),
+        PlotKind::Terrace | PlotKind::Cottage => {
+            let garden = terrace_garden(n, i);
+            if garden > 0.0 {
+                // a little front garden to the path: a low wall with a gap for the gate, the
+                // wall between it and the next, grass and a flagged path to the door
+                let f = frame(0.0);
+                let gate = if i % 2 == 0 { (3.3, 4.3) } else { (0.5, 1.5) };
+                g.boundary(&f, 0, 0.0, 0.15, gate.0, 0.15, true);
+                g.boundary(&f, 0, gate.1, 0.15, 4.8, 0.15, true);
+                g.boundary(&f, 0, 0.11, 0.15, 0.11, garden, true);
+                g.top(&f, T_GRASS, 0.25, 0.3, 4.8, garden, 0.04);
+                g.top(&f, T_PAVE, gate.0, 0.25, gate.1, garden, 0.06);
+            }
+            g.terrace_row(&frame(garden), 1, 6.0 - garden)
+        }
         PlotKind::Semi | PlotKind::Detached | PlotKind::Row => {
             let f = frame(5.3);
             let houses = if p.kind == PlotKind::Row { (p.w / 6.0).round() as usize } else { 2 };
@@ -1164,6 +1236,13 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
         },
         PlotKind::Place => build_site(g, n, p.place as usize),
     }
+}
+
+/// How far a terraced house stands back from its plot's front: on a footpath behind a little
+/// front garden, on a street at the back of the pavement.
+fn terrace_garden(n: &Net, i: u32) -> f32 {
+    let p = &n.plots[i as usize];
+    if n.edges.get(p.edge as usize).is_some_and(|e| e.class == Class::Path) { 2.2 } else { 0.0 }
 }
 
 /// What stands on a plot of flats: a point block of so many floors, or a deck-access slab.
@@ -1447,7 +1526,10 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                 let mid = add(p, mul(d, (s0 + s1) * 0.5));
                 // a gap in the middle of each side (the docks' fence has only its gates, where
                 // the roads go through, and none along the quay's edge)
-                if !inside(x0, z0, mid) || (pieces > 2 && i == pieces / 2 && kind != "docks") || !off_road(n, mid, 0.4) {
+                // (and none across a road or a path: the whole piece is looked along, not only
+                // its middle, or a footpath crossing a park meets the railings)
+                let crosses = (0..=8).any(|k| !off_road(n, add(p, mul(d, s0 + (s1 - s0) * k as f32 / 8.0)), 0.4));
+                if !inside(x0, z0, mid) || (pieces > 2 && i == pieces / 2 && kind != "docks") || crosses {
                     continue;
                 }
                 if kind == "docks" && [-3.0f32, 3.0].iter().any(|s| lay.area_at(add(mid, mul([-d[1], d[0]], *s))).is_some_and(|k| lay.areas[k].kind == "basin")) {
@@ -2190,7 +2272,7 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         // eaves, wall, roof, the roof's rise (0: flat) and whether it is hipped)
         let flats = |s: (f32, f32), d: f32, h: f32| (24.0, d, s.0, s.1, h, 0x9a9890, 0x55524c, 0.0, false);
         let (w, d, back, shift, h, wall, roof, rise, hip) = match p.kind {
-            PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, 0.0, 0.0, 5.6, 0x8a5a48, 0x4a4e55, 2.4, false),
+            PlotKind::Terrace | PlotKind::Cottage => (4.8, 8.0, terrace_garden(n, i), 0.0, 5.6, 0x8a5a48, 0x4a4e55, 2.4, false),
             PlotKind::Semi | PlotKind::Detached => (12.0, 7.5, 5.3, 0.0, 5.4, 0xb9a48c, 0x8a4a34, 2.5, true),
             PlotKind::Row => (6.0 * (p.w / 6.0).round(), 7.5, 5.3, 0.0, 5.4, 0xb9a48c, 0x8a4a34, 2.5, true),
             PlotKind::Garages => (18.0, 6.0, 8.5, 0.0, 2.4, 0x8a5a48, 0x3a3a3a, 0.0, false),

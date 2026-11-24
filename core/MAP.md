@@ -71,7 +71,9 @@ street does), then from word lists.
 ### Plots: what stands along the roads
 
 Plots are laid along both sides of every edge by its district's kind (`layout::plots`):
-terraced houses (with a corner shop at one street end in three), shops on main roads and in the
+terraced houses (with a corner shop at one street end in three; along a footpath through the
+terraces, such as Staithe Steps, facing it over little walled front gardens, the path stepped
+wherever it climbs: `graph::path_surface`), shops on main roads and in the
 centre (flats over, two or three floors in the centre, a walled yard behind), guest houses on the
 front, works units, flats, village cottages, and on the council estates pairs of semis, short
 terraces of four or six (about every other block) and now and then a garage court of six

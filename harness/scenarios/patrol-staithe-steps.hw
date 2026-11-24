@@ -8,3 +8,24 @@ wait 3
 photo -27.3 1.6 -657.1 12.7 1.2 -656.2
 wait 0.6
 shot 015-eye-a
+# and: the aerial (015-aerial)
+hud on
+photo -64.8 30 -679.5 -27.3 0 -656.6
+wait 0.6
+shot 015-aerial
+hud off
+# and the upper end, from Church Street down (where it climbs, steps)
+tp -372 -644.5 1.45
+wait 3
+photo -385 2.0 -642.5 -345 0.5 -647.5
+wait 0.6
+shot steps-top
+tp -250 -652 1.55
+wait 3
+photo -262 1.6 -651.6 -222 1.0 -653
+wait 0.6
+shot steps-middle
+# looking up the path, at the risers
+photo -205 1.5 -654.4 -250 1.0 -652
+wait 0.6
+shot steps-up

@@ -85,7 +85,17 @@ are not listed here.
   beside it; the line ends short of it. `patrol-station` (`gpu-1/shots/148-place-skelby-station-front.jpg`,
   `148-...-aerial.jpg`). Likely `town/places.rs` station builder, `graph.rs` `build_site`. Fixed
   when: a platform with the track alongside, the apron no bigger than a forecourt.
-- [ ] **V12 Staithe Steps is a 50 m wide plain of flags.** The path is a flat paved corridor tens of
+- [x] **V12 Staithe Steps is a 50 m wide plain of flags.** Done: nothing was laid along a footpath
+  (`layout::plot_kind` and `plots` skipped `Class::Path`), so the 2 m path ran down the middle
+  of the gap the terraces grid left for it, all of it the district's concrete. Now a path through
+  the terraces gets terraced houses facing it on both sides behind little walled front gardens
+  with grass and a flagged path to the door (`build_plot`, `terrace_garden`, the yard 2.2 m
+  shorter), and the path itself (`graph::path_surface`) has a stone edging and is stepped
+  wherever it climbs (level treads at the ground's height rounded up to whole 12 cm risers, so
+  they meet across tiles; a walled flight where steeper than 1 in 12); a park's railings no
+  longer run across it (`areas` looks along the whole piece). After:
+  `harness/out/webgpu/patrol-staithe-steps/` (`01-015-eye-a`, `02-015-aerial`, `05-steps-up`).
+  Original task: The path is a flat paved corridor tens of
   metres wide with no steps, walls or rails. `patrol-staithe-steps` (`gpu-1/shots/015-road-staithe-steps-37-27-657-eye-a.jpg`).
   Likely `town/graph.rs` `edge_surface` for `Class::Path` and `roads/layout.rs` plots (nothing laid
   along a path). Fixed when: a path a few metres wide with steps where it climbs, walls or the
