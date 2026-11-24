@@ -38,7 +38,7 @@ const FURN_CABINETS: bool = true;
 /// Wooden telephone poles with their wires along the lanes and terraced streets.
 const FURN_POLES: bool = true;
 /// 3-aspect signal heads on grey poles with push-button units, at signalled junctions.
-const FURN_SIGNALS: bool = false;
+const FURN_SIGNALS: bool = true;
 /// Corrugated beam barrier down the bypass's central reservation.
 const FURN_ARMCO: bool = false;
 /// Road signs: roundabout and school warnings, speed limit and mini-roundabout roundels, the
