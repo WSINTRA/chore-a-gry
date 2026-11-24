@@ -206,7 +206,9 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
         let c = ed.class;
         let (k, last) = (k as usize, ed.pts.len() - 2);
         let (d, t) = seg_dist(p, ed.pts[k], ed.pts[k + 1]);
-        if d >= c.corridor() - IN {
+        // (an A-road out of town draws its verges and no pavements: `edge_surface`)
+        let drawn = if c == Class::A && !in_town(n, p) { c.half() + c.verge() } else { c.corridor() };
+        if d >= drawn - IN {
             return;
         }
         let s = ed.cum[k] + (ed.cum[k + 1] - ed.cum[k]) * t;
@@ -906,7 +908,9 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 rim.extend(kerb.iter().copied());
                 let (wa, wb) = (ca.verge() + ca.pavement(), cb.verge() + cb.pavement());
                 let paved = !((wa <= 0.0 && wb <= 0.0) || !(town || matches!(ca, Class::Estate | Class::Street | Class::Terrace | Class::Main)));
-                let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa.max(1.6)))), add(pb, mul(lb, cb.half() + wb.max(1.6))));
+                // (out in the country a corner is the roads' grass verges, as wide as theirs)
+                let (wa, wb) = if paved { (wa.max(1.6), wb.max(1.6)) } else { (ca.verge(), cb.verge()) };
+                let (ba, bb) = (add(pa, mul(la, -(ca.half() + wa))), add(pb, mul(lb, cb.half() + wb)));
                 let back = if curved.is_some() { back_round(ba, da, bb, db) } else { straight(ba, bb) };
                 corners.push((kerb, back, paved));
             }
@@ -938,6 +942,17 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             }
             for (kerb, back, paved) in &corners {
                 if !*paved {
+                    // a grass verge round the corner (V6: nothing was drawn there, and the ground
+                    // showed through as tarmac in squares)
+                    for i in 0..kerb.len() - 1 {
+                        let ((ka, ya), (kb, yb)) = (kerb[i], kerb[i + 1]);
+                        if dist(ka, kb) < 0.02 || dist(ka, back[i]) < 0.05 {
+                            continue;
+                        }
+                        let (ta, tb) = (ya + 0.03, yb + 0.03);
+                        g.tri_y(T_GRASS, [(ka, ta), (back[i], ta), (back[i + 1], tb)]);
+                        g.tri_y(T_GRASS, [(ka, ta), (back[i + 1], tb), (kb, tb)]);
+                    }
                     continue;
                 }
                 let l = g.lift;
@@ -954,6 +969,39 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 }
             }
             let y = mid;
+            // where slip roads leave or join a dual carriageway, its central reservation, its
+            // kerbs and the lines along it run on through (V6: the reservation stopped either
+            // side and the junction was a shapeless unmarked apron)
+            let duals: Vec<usize> = (0..arms.len()).filter(|&k| arms[k].2 == Class::Dual).collect();
+            if duals.len() == 2 && dot(arms[duals[0]].1, arms[duals[1]].1) < -0.9 && nd.out.iter().enumerate().all(|(k, &(e, _))| duals.contains(&k) || n.edges[e as usize].oneway) {
+                let (k0, k1) = (duals[0], duals[1]);
+                let (p0, p1) = (arms[k0].0, arms[k1].0);
+                let dir = unit(sub(p1, p0));
+                let (med, half) = (Class::Dual.median(), Class::Dual.half());
+                const STEPS: usize = 6;
+                let secs: Vec<Sec> = (0..=STEPS)
+                    .map(|i| {
+                        let f = i as f32 / STEPS as f32;
+                        let p = lerp(p0, p1, f);
+                        let y = ends[k0] + (ends[k1] - ends[k0]) * f;
+                        let y = if i == 0 || i == STEPS { y } else { y.max(ground_y(p[0], p[1])) };
+                        Sec { p, l: left(dir), y, s: dist(p0, p) }
+                    })
+                    .collect();
+                for w in secs.windows(2) {
+                    let (a, b) = (&w[0], &w[1]);
+                    g.ribbon(T_GRASS, a, b, -med, med, 0.16);
+                    for sg in [-1.0f32, 1.0] {
+                        g.kerb(a, b, sg * med, 0.16);
+                        let o = sg * (med + 0.35);
+                        g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
+                        if ((a.s + b.s) * 0.5).rem_euclid(12.0) < 4.0 {
+                            let o = sg * (med + half) * 0.5;
+                            g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
+                        }
+                    }
+                }
+            }
             match nd.kind {
                 NodeKind::Mini => {
                     g.disc_paint(WHITE, c, 1.6, y + PAINT);
@@ -1917,7 +1965,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             let kq = q.map(|k| k_at(k.0, k.1));
             if v.iter().any(|p| p.y == ground::BASIN_Y) && !v.iter().all(|p| p.y == ground::BASIN_Y) {
                 quay_square(&mut g.p, n, gr, v);
-            } else if kq.iter().all(|k| *k == kq[0]) {
+            } else if kq.iter().all(|k| *k == kq[0]) && ground_cover(n, gr, c) == kq[0] {
                 let (tu, tv) = tile_m(kq[0]);
                 g.p.tex(kq[0]).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), nq);
             } else {

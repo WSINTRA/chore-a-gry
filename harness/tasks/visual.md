@@ -65,13 +65,31 @@ are not listed here.
   under the surface. After: `harness/out/vfix-after/patrol-alley-slab/`, from above
   `harness/out/vfix-after/slab-down/` (a 5 cm sliver of ground still shows at one corner where a
   road's own strip begins).
-- [ ] **V6 Country A-road and slip-road junctions are shapeless unmarked tarmac blobs.** Where the
+- [x] **V6 Country A-road and slip-road junctions are shapeless unmarked tarmac blobs.** Where the
   bypass slips join the dual carriageway and where Moor Road meets Raven Howe Road the junction is
   a large irregular apron with no markings, the central reservation simply stops, and a black
   sliver triangle shows at one edge. `patrol-slip-blob` (`gpu-1/shots/130-junction-a-x-skelby-bypass-aerial.jpg`,
   also `139`, `140`, `173`). Likely `town/graph.rs` `node_surface` (the give-way fan for oneway and
   dual arms meeting at shallow angles). Fixed when: slips merge as tapers with edge and lane
   lines, and no black sliver.
+  Done (in part: the tapers are V6b): `town/graph.rs` `node_surface` drew nothing round a
+  country junction's corners, so the ground showed there, as tarmac in four-metre squares
+  (`under_road` counted an A-road's undrawn pavements, and a ground square whose corners agreed
+  was one kind all over whatever its middle). Now a country corner is the roads' grass verge,
+  `under_road` stops at what an A-road draws, a square whose middle differs is cut along the true
+  line, and where slip roads leave or join a dual carriageway its central reservation, kerbs, edge
+  lines and lane lines run on through the junction. The black sliver was V1's step. After:
+  `harness/out/vfix-after/patrol-slip-blob/` (130, 173, 139), eye level at 139
+  `harness/out/vfix-after/v6-139/`.
+- [ ] **V6b Slip roads run beside the dual carriageway at their own height, with no taper.** Where
+  a slip leaves or joins the bypass the two run side by side for tens of metres as separate roads,
+  each graded to its own smoothed line: their verges meet a step apart (a long dark wedge from
+  above), and the slip's mouth is a wide apron where the two kerb lines meet at a shallow angle,
+  with no nearside edge line or taper marking. `patrol-slip-blob` (`03-139-aerial`),
+  `harness/out/vfix-after/v6-139/01-a.png`. Likely `roads/ground.rs` `Ground::new` (grade a
+  oneway slip to the dual's height where they run within a corridor of each other) and
+  `town/graph.rs` `node_surface` (a merge drawn as a taper with a broken edge line rather than as a
+  junction fan). Fixed when: the slip and the dual share one surface along the taper, with lines.
 - [x] **V7 Turning-head tarmac spills past its kerb ring.** At the cul-de-sac by Langrigg School
   Field the tarmac under the kerbed semicircle is a larger square running onto the verge and field.
   `patrol-turning-head` (`gpu-1/shots/075-place-langrigg-school-field-aerial.jpg`). Likely

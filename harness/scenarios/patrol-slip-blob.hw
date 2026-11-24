@@ -10,3 +10,27 @@ photo -673.5 30 580.6 -640 0 609
 wait 0.6
 shot 130-aerial
 hud off
+# Patrol repro: Moor Road x Raven Howe Road (country), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 1001
+photo off
+tp -1782.9 -572.3 1.468
+wait 3
+hud on
+photo -1795.6 30 -605.8 -1760 0 -580
+wait 0.6
+shot 173-aerial
+hud off
+# Patrol repro: Skelby Bypass x a (country), aerial; from batch gpu-1 on webgpu
+hud off
+time 11
+seed 9456
+photo off
+tp -1132.8 435.7 0.955
+wait 3
+hud on
+photo -1127.4 30 400.3 -1109.1 0 440.2
+wait 0.6
+shot 139-aerial
+hud off
