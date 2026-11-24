@@ -1580,6 +1580,87 @@ fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
 /// the ground at any corner is under that corner's level (each corner at its own level, and a
 /// corner outside the channel at the mean of the others), so that the surface is one sheet from
 /// bank to bank and the ground cuts the shoreline. The heights of the corners, and which water.
+/// A square of the ground across the edge of the harbour (its corners `v`, the basin's at
+/// `BASIN_Y`): in half-metre pieces, the quay level out to the edge and the basin's floor
+/// beyond it, so that the ground steps down at the edge where its wall stands (`quay_walls`)
+/// and does not slope out into the water. `ground::land` gives the same heights.
+fn quay_square(p: &mut Parts, n: &Net, gr: &ground::Ground, v: [V3; 4]) {
+    const M: usize = 8;
+    let lay = &n.layout;
+    let basin = |q: P| lay.area_at(q).is_some_and(|a| lay.areas[a].kind == "basin");
+    // v is (x0, z1), (x1, z1), (x1, z0), (x0, z0); the quay's level at each corner
+    let dry = v.map(|c| if c.y == ground::BASIN_Y { ground::quay_y(c.x, c.z) } else { c.y });
+    let at = |a: f32, b: f32| -> V3 {
+        let y = (dry[3] * (1.0 - a) + dry[2] * a) * (1.0 - b) + (dry[0] * (1.0 - a) + dry[1] * a) * b;
+        v3(v[3].x + (v[2].x - v[3].x) * a, y, v[3].z + (v[0].z - v[3].z) * b)
+    };
+    for jb in 0..M {
+        for ia in 0..M {
+            let (a0, a1, b0, b1) = (ia as f32 / M as f32, (ia + 1) as f32 / M as f32, jb as f32 / M as f32, (jb + 1) as f32 / M as f32);
+            let mid = at((a0 + a1) * 0.5, (b0 + b1) * 0.5);
+            let mut q = [at(a0, b1), at(a1, b1), at(a1, b0), at(a0, b0)];
+            let t = if basin([mid.x, mid.z]) {
+                for c in &mut q {
+                    c.y = ground::BASIN_Y;
+                }
+                T_SAND
+            } else {
+                ground_cover(n, gr, [mid.x, mid.z])
+            };
+            let (tu, tv) = tile_m(t);
+            p.tex(t).quad_n(q, q.map(|c| (c.x / tu, c.z / tv)), [Vector3::y(); 4]);
+        }
+    }
+}
+
+/// The harbour's walls: a stone face down into the water along every side of the basin and a
+/// coping along its top, but where the docks' own quay is, across its mouth to the sea, and
+/// where a beck comes in.
+fn quay_walls(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
+    let lay = &n.layout;
+    let is = |q: P, k: &str| lay.area_at(q).is_some_and(|a| lay.areas[a].kind == k);
+    for a in lay.areas.iter().filter(|a| a.kind == "basin") {
+        let m = a.poly.len();
+        for k in 0..m {
+            let (p0, p1) = (a.poly[k], a.poly[(k + 1) % m]);
+            let len = dist(p0, p1);
+            let d = unit(sub(p1, p0));
+            // which side the water is
+            let mid = lerp(p0, p1, 0.5);
+            let side = if is(add(mid, mul(left(d), 1.0)), "basin") { 1.0 } else { -1.0 };
+            let into = mul(left(d), side);
+            let pieces = (len / 2.0).ceil().max(1.0) as usize;
+            let (tu, tv) = tile_m(T_STONE);
+            for i in 0..pieces {
+                let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
+                let (a0, a1) = (add(p0, mul(d, s0)), add(p0, mul(d, s1)));
+                let c = lerp(a0, a1, 0.5);
+                let out = add(c, mul(into, -3.0));
+                if !inside(x0, z0, c) || c[0] > lay.shore(c[1]) - 0.5 || is(out, "docks") || matches!(ground::water_level(out[0], out[1]), Some((_, ground::Body::Beck))) {
+                    continue;
+                }
+                let top = |q: P| ground::quay_y(q[0] - into[0] * 0.3, q[1] - into[1] * 0.3);
+                let (t0, t1) = (top(a0), top(a1));
+                // the face, seen from the water
+                let fa = v3(a0[0], ground::BASIN_Y - 0.3, a0[1]);
+                let fb = v3(a1[0], ground::BASIN_Y - 0.3, a1[1]);
+                let (ua, ub) = (s0 / tu, s1 / tu);
+                let face = [fb, fa, v3(a0[0], t0, a0[1]), v3(a1[0], t1, a1[1])];
+                let uv = [(ub, -fb.y / tv), (ua, -fa.y / tv), (ua, -t0 / tv), (ub, -t1 / tv)];
+                g.p.tex(T_STONE).quad2(face, uv);
+                // the coping: dressed stone a hand proud, a little over the water
+                let (c0, c1) = (add(a0, mul(into, 0.25)), add(a1, mul(into, 0.25)));
+                let (b0, b1) = (add(a0, mul(into, -0.45)), add(a1, mul(into, -0.45)));
+                let h = 0.12;
+                let top_q = [v3(c0[0], t0 + h, c0[1]), v3(c1[0], t1 + h, c1[1]), v3(b1[0], t1 + h, b1[1]), v3(b0[0], t0 + h, b0[1])];
+                g.p.col(0x8a857a).quad2(top_q, [(0.0, 0.0); 4]);
+                let lip = [v3(c1[0], t1 - 0.05, c1[1]), v3(c0[0], t0 - 0.05, c0[1]), v3(c0[0], t0 + h, c0[1]), v3(c1[0], t1 + h, c1[1])];
+                g.p.col(0x77736a).quad2(lip, [(0.0, 0.0); 4]);
+            }
+        }
+    }
+}
+
 /// The kind of water a body is drawn as.
 pub(crate) fn water_kind(b: ground::Body) -> crate::gfx::WaterKind {
     match b {
@@ -1601,6 +1682,32 @@ pub(crate) fn water_square(c: P, corners: [(Option<(f32, ground::Body)>, f32); 4
     let (sum, n) = lv.iter().flatten().fold((0.0f32, 0.0f32), |a, l| (a.0 + l, a.1 + 1.0));
     let body = if corners.iter().any(|(l, _)| l.is_some_and(|l| l.1 == ground::Body::Beck)) { ground::Body::Beck } else { ground::Body::Harbour };
     Some((lv.map(|l| l.unwrap_or(sum / n)), body))
+}
+
+/// A square of a beck's water that carries the way it runs: each corner's tangent is the
+/// direction it flows (x, z), lifted by how broken it is there (y: the shader reads it back as
+/// y over the length of x and z), with its speed in m/s in w; its texture runs along the beck
+/// (u across, v downstream, a repeat every 16 m), so that even a client that does not animate it
+/// shows ripples that follow the bends.
+fn water_flowing(geo: &mut crate::meshgen::Geo, v: [V3; 4]) {
+    let fl = v.map(|p| ground::flow(p.x, p.z));
+    let Some(r) = (0..4).find(|k| fl[*k].is_some()) else {
+        let (wu, wv) = tile_m(T_WATER);
+        geo.quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+        return;
+    };
+    // a corner outside the channel takes the flow of one inside it, its texture carried on in
+    // the same frame
+    let fr = fl[r].unwrap();
+    let f = std::array::from_fn::<_, 4, _>(|k| {
+        fl[k].unwrap_or_else(|| {
+            let d = [v[k].x - v[r].x, v[k].z - v[r].z];
+            ground::Flow { off: fr.off + dot(d, left(fr.dir)), along: fr.along + dot(d, fr.dir), ..fr }
+        })
+    });
+    let uv = f.map(|f| (f.off / 16.0, f.along / 16.0));
+    let tan = f.map(|f| nalgebra::Vector4::new(f.dir[0], f.turb * 0.6, f.dir[1], f.speed));
+    geo.quad_t(v, uv, [Vector3::y(); 4], tan);
 }
 
 pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
@@ -1639,7 +1746,9 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             let v = q.map(|k| v3(x0 + k.0 as f32 * ground::STEP, h_at(k.0, k.1), z0 + k.1 as f32 * ground::STEP));
             let nq = q.map(|k| nm(k.0, k.1));
             let kq = q.map(|k| k_at(k.0, k.1));
-            if kq.iter().all(|k| *k == kq[0]) {
+            if v.iter().any(|p| p.y == ground::BASIN_Y) && !v.iter().all(|p| p.y == ground::BASIN_Y) {
+                quay_square(&mut g.p, n, gr, v);
+            } else if kq.iter().all(|k| *k == kq[0]) {
                 let (tu, tv) = tile_m(kq[0]);
                 g.p.tex(kq[0]).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), nq);
             } else {
@@ -1672,6 +1781,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         }
     }
     rails(&mut g, n, x0, z0);
+    quay_walls(&mut g, n, x0, z0);
     bridges(&mut g, n, gr, x0, z0);
     viaducts(&mut g, n, gr, x0, z0);
     signs::tile_signs(&mut g, x0, z0);
@@ -1700,32 +1810,6 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     // the docks on the staithe: Mallone's warehouse, inside and out (`town/docks.rs`)
     if crate::docks::origin().is_some_and(|o| inside(x0, z0, [o.0, o.1])) {
         docks::build(&mut g);
-/// A square of a beck's water that carries the way it runs: each corner's tangent is the
-/// direction it flows (x, z), lifted by how broken it is there (y: the shader reads it back as
-/// y over the length of x and z), with its speed in m/s in w; its texture runs along the beck
-/// (u across, v downstream, a repeat every 16 m), so that even a client that does not animate it
-/// shows ripples that follow the bends.
-fn water_flowing(geo: &mut crate::meshgen::Geo, v: [V3; 4]) {
-    let fl = v.map(|p| ground::flow(p.x, p.z));
-    let Some(r) = (0..4).find(|k| fl[*k].is_some()) else {
-        let (wu, wv) = tile_m(T_WATER);
-        geo.quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
-        return;
-    };
-    // a corner outside the channel takes the flow of one inside it, its texture carried on in
-    // the same frame
-    let fr = fl[r].unwrap();
-    let f = std::array::from_fn::<_, 4, _>(|k| {
-        fl[k].unwrap_or_else(|| {
-            let d = [v[k].x - v[r].x, v[k].z - v[r].z];
-            ground::Flow { off: fr.off + dot(d, left(fr.dir)), along: fr.along + dot(d, fr.dir), ..fr }
-        })
-    });
-    let uv = f.map(|f| (f.off / 16.0, f.along / 16.0));
-    let tan = f.map(|f| nalgebra::Vector4::new(f.dir[0], f.turb * 0.6, f.dir[1], f.speed));
-    geo.quad_t(v, uv, [Vector3::y(); 4], tan);
-}
-
     }
     keep_own(&mut g.c, x0, z0);
     let mut scratch = new_gen(ci, cj, kind);

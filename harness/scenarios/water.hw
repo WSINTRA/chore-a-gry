@@ -112,3 +112,60 @@ wait 1.5
 shot works-reach-grazing-rain
 burst works-reach-motion 2 0.5
 photo off
+# dry again: the banks at the waterline, the harbour's walls, the beck under the viaduct and
+# where it comes out from under Beck Lane, the falls on Hagg Beck and Whinney Gill, the surf
+gfx wet 0.3
+gfx rain 0
+tp -1185 -878 3.14
+wait 5
+photo -1190 2.2 -890 -1172 0 -903
+wait 1.5
+shot banks-in-the-fields
+tp -125 120 3.14
+wait 5
+photo -140 2.5 112 -170 0 128
+wait 1.5
+shot banks-in-the-estate
+photo off
+tp 120 -880 3.14
+wait 5
+photo 95 3 -900 60 -1 -930
+wait 1.5
+shot harbour-west-walls
+photo 160 3 -935 110 -1 -905
+wait 1.5
+shot harbour-south-walls
+photo off
+tp -1328 -950 0
+wait 5
+aerial 22 14 0
+wait 1.5
+shot under-the-viaduct
+burst under-the-viaduct-motion 2 0.5
+aerial off
+tp -835 -930 3.14
+wait 5
+photo -830 2.5 -940 -800 0 -942
+wait 1.5
+shot below-beck-lane
+photo off
+tp -1700 -1090 3.14
+wait 5
+photo -1695 2.5 -1085 -1725 0 -1150
+wait 1.5
+shot hagg-beck-falls
+burst hagg-beck-falls-motion 2 0.5
+photo off
+tp -600 75 3.14
+wait 5
+photo -590 2.5 70 -650 0 45
+wait 1.5
+shot whinney-gill-falls
+photo off
+tp 205 -520 1.571
+wait 5
+photo 250 1.6 -540 300 0 -545
+wait 1.5
+shot surf-close
+burst surf-motion 2 0.7
+photo off

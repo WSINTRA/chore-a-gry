@@ -568,6 +568,12 @@ impl Ground {
         if lay.area_at([x, z]).is_some_and(|a| lay.areas[a].kind == "basin") {
             return BASIN_Y;
         }
+        self.exact_dry(net, x, z)
+    }
+
+    /// `exact` as if there were no harbour basin: the quay's level at the edge of it.
+    fn exact_dry(&self, net: &Net, x: f32, z: f32) -> f32 {
+        let lay = &net.layout;
         let shore = lay.shore(z);
         if x > shore - 12.0 {
             return -(x - (shore - 12.0)) * 0.04;
@@ -583,7 +589,7 @@ impl Ground {
             let w = if poly_contains(&a.poly, [x, z]) { 1.0 } else { 1.0 - smooth01(poly_dist(&a.poly, [x, z]) / BANK) };
             land += (y - land) * w;
         }
-        let (cut, _, floor) = self.beck_at(net, x, z);
+        let (cut, _, floor, _) = self.beck_at(net, x, z);
         land -= cut;
         if let Some(f) = floor {
             land = land.max(f);
@@ -847,22 +853,29 @@ pub fn land(x: f32, z: f32) -> f32 {
     let (fx, fz) = (((x - x0) / STEP).clamp(0.0, N as f32 - 1.0), ((z - z0) / STEP).clamp(0.0, N as f32 - 1.0));
     let (i, j) = ((fx as usize).min(N - 2), (fz as usize).min(N - 2));
     let (a, b) = (fx - i as f32, fz - j as f32);
-    let cached = TILES.with(|t| {
-        t.borrow().get(&(ci, cj)).map(|v| {
-            let at = |i: usize, j: usize| v[j * N + i];
-            let top = at(i, j) + (at(i + 1, j) - at(i, j)) * a;
-            let bot = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * a;
-            top + (bot - top) * b
-        })
-    });
-    if let Some(h) = cached {
-        return h;
-    }
+    let cached = TILES.with(|t| t.borrow().get(&(ci, cj)).map(|v| [v[j * N + i], v[j * N + i + 1], v[(j + 1) * N + i], v[(j + 1) * N + i + 1]]));
     let (g, n) = (ground(), net());
-    let at = |i: usize, j: usize| g.exact(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP);
-    let top = at(i, j) + (at(i + 1, j) - at(i, j)) * a;
-    let bot = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * a;
+    let mut c = cached.unwrap_or_else(|| [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)].map(|(i, j)| g.exact(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP)));
+    // a square across the edge of the harbour: the quay goes on level to the edge, and the
+    // floor of the basin starts under its wall (`town::graph::quay_square`)
+    if c.iter().any(|h| *h == BASIN_Y) && !c.iter().all(|h| *h == BASIN_Y) {
+        if n.layout.area_at([x, z]).is_some_and(|a| n.layout.areas[a].kind == "basin") {
+            return BASIN_Y;
+        }
+        for (k, (i, j)) in [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)].into_iter().enumerate() {
+            if c[k] == BASIN_Y {
+                c[k] = g.exact_dry(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP);
+            }
+        }
+    }
+    let top = c[0] + (c[1] - c[0]) * a;
+    let bot = c[2] + (c[3] - c[2]) * a;
     top + (bot - top) * b
+}
+
+/// The quay's level at a point by the harbour, as if the basin were not dug there.
+pub fn quay_y(x: f32, z: f32) -> f32 {
+    ground().exact_dry(net(), x, z)
 }
 
 /// Which water a point is over, whether or not the ground there is under it.
@@ -888,6 +901,11 @@ pub fn water_level(x: f32, z: f32) -> Option<(f32, Body)> {
     ground().beck(n, x, z).1.map(|l| (l, Body::Beck))
 }
 
+/// How a beck runs at a point of its channel (see `Ground::flow`).
+pub fn flow(x: f32, z: f32) -> Option<Flow> {
+    ground().flow(net(), x, z)
+}
+
 /// Height of the still water at a point, if the point is in it: the sea, the harbour, or a beck
 /// where the ground is under its level.
 pub fn water_y(x: f32, z: f32) -> Option<f32> {
@@ -900,11 +918,6 @@ pub fn water_y(x: f32, z: f32) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-/// How a beck runs at a point of its channel (see `Ground::flow`).
-pub fn flow(x: f32, z: f32) -> Option<Flow> {
-    ground().flow(net(), x, z)
-}
 
     /// Along every beck, one level across each cross-section (to 2 cm) that never rises
     /// downstream, a shoreline where the ground meets that level (to 0.1 m), and every road and
