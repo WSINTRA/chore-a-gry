@@ -100,6 +100,11 @@ pub struct Sim {
     dispatch_t: f32,
     clean_t: f32,
     force_trap: bool,
+    /// Horses and traps in traffic the camera saw last step, the newest vehicle id then, and how
+    /// many have come or gone in sight (`Sim::watch_traps`: the harness's `trap_pops`).
+    pub(crate) trap_seen: Vec<u32>,
+    pub(crate) trap_max: u32,
+    pub(crate) trap_pops: u32,
     /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
     pub(crate) hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
@@ -186,6 +191,9 @@ impl Sim {
             busted: false,
             spawn_t: 0.0,
             dispatch_t: 0.0,
+            trap_seen: vec![],
+            trap_max: 0,
+            trap_pops: 0,
             clean_t: 0.0,
             force_trap: false,
             hour: 6.25,
@@ -321,7 +329,7 @@ impl Sim {
         let near_horse = self.horses.iter().filter(|h| !h.away).map(|h| (h.x - px).hypot(h.z - pz)).fold(-1.0f32, |m, d| if m < 0.0 || d < m { d } else { m });
         let c = self.nearest_course().map(|i| &self.courses[i]);
         format!(
-            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
             self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::bus::bus_stop_at).map_or("", |s| s.name),
@@ -336,6 +344,7 @@ impl Sim {
             self.horses.len(),
             self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
             near_horse,
+            self.trap_pops,
             c.map_or("", |c| c.phase.key()),
             c.map_or(0, |c| c.runs),
             c.map_or(0.0, |c| c.closest),
@@ -616,6 +625,7 @@ impl Sim {
         self.update_camera(inp, dt);
         // BOXING HOOK: squared up, the camera holds the two of them
         self.box_camera(inp, dt);
+        self.watch_traps();
     }
 }
 
@@ -1108,6 +1118,19 @@ mod tests {
             }
         }
         assert!(made > 10, "only {made} came on");
+        // and over two minutes of the town going about its business, with him turning round, no
+        // horse and trap comes or goes where he can see it (`trap_pops`)
+        let mut s = Sim::new(22);
+        for f in 0..(60 * 120) {
+            if f % 600 == 0 {
+                s.cam.yaw += 2.1;
+            }
+            s.step(&Input::default(), 1.0 / 60.0);
+            if f == 60 {
+                s.trap_pops = 0;
+            }
+        }
+        assert_eq!(s.trap_pops, 0, "horses and traps came or went in view");
     }
 
     #[test]

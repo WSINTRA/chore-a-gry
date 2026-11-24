@@ -265,8 +265,8 @@ fn what_the_page_is_told_is_as_it_was() {
     // the first frame, now 156) and with them their random draws on cell load, so traffic,
     // traps and people differ from there on. P10: once under way, traffic comes on only out of
     // sight, so the motors and traps about, and the random draws after them, differ from the
-    // first one that would have come on in view)
-    const GOLDEN: u64 = 0x8ef0f6af8067a89e;
+    // first one that would have come on in view; and the snapshot's new `trap_pops`)
+    const GOLDEN: u64 = 0x1f97aeeebcd0a10a;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
