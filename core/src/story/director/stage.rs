@@ -16,13 +16,18 @@ pub(super) struct Talk {
     pub(super) control: bool,
 }
 
+/// How near, in metres, he pulls up to someone to talk or to a place to do something on foot
+/// before he gets down of his own accord.
+pub(super) const GET_DOWN: f32 = 9.0;
+
 #[derive(Clone, Debug)]
 pub(super) enum Phase {
     Enter,
     /// Waiting on a job of the jobs machinery: the story's own target, or one of the game's kinds.
     Job { kind: String, retry: f32 },
-    /// Walking up to someone, then talking.
-    Approach,
+    /// Walking up to someone, then talking. `down`: he has got down off what he came in to
+    /// talk to them, so the talk begins where he stands.
+    Approach { down: bool },
     Talk(Talk),
     Cut(Box<CutRun>),
     Wait(f32),
@@ -254,7 +259,7 @@ impl Director {
             Verb::Talk { cast, .. } => match self.actor_pos(sim, cast) {
                 Some((x, z, _)) if (x - sim.player.x).hypot(z - sim.player.z) > 3.2 => {
                     self.story_job(sim, st, (x, z), 2.8, Mode::Foot, None, 0.0);
-                    Phase::Approach
+                    Phase::Approach { down: false }
                 }
                 _ => self.talk(sim, st, true),
             },
@@ -264,6 +269,17 @@ impl Director {
                 let sc = &story().scenes[self.run.as_ref().unwrap().sc];
                 match sc.cuts.iter().position(|c| &c.id == cut) {
                     Some(ci) => {
+                        // a cut scene that walks him somewhere has him on foot: if he came on a
+                        // trap or in a motor he is stood down beside it (the cut frames it)
+                        let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == "ladjo"));
+                        if let Some(i) = sim.player_car().filter(|_| walks) {
+                            let c = &sim.cars[i];
+                            let d = crate::sim::door_local(c.kind, 1.0);
+                            let (mut x, mut z) = c.local(d.0 + 0.4, d.1);
+                            sim.world.collide_circle(&mut x, &mut z, 0.4);
+                            let h = c.h;
+                            teleport(sim, x, z, h);
+                        }
                         let run = self.run.as_ref().unwrap();
                         let start = run.actors.iter().enumerate().filter_map(|(i, a)| sim.humans.iter().find(|h| h.id == a.id).map(|h| (i, h.x, h.z, h.heading))).collect();
                         Phase::Cut(Box::new(CutRun { cut: ci, t: 0.0, paused: false, next: 0, shot: None, start, player0: (sim.player.x, sim.player.z, sim.player.heading), line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0 }))
@@ -436,6 +452,17 @@ impl Director {
         let sc = &story().scenes[self.run.as_ref().unwrap().sc];
         match phase {
             Phase::Job { kind, mut retry } => {
+                // a stage done on foot (fetch, deliver), and he has pulled up at it on a trap or
+                // in a motor: he gets down
+                let foot = match &st.verb {
+                    Verb::Fetch { mark, .. } | Verb::Deliver { mark, .. } => self.mark(mark),
+                    _ => None,
+                };
+                if let Some((x, z, _)) = foot {
+                    if sim.player.car.is_some() && (x - sim.player.x).hypot(z - sim.player.z) < GET_DOWN && sim.player.speed.abs() < 2.5 {
+                        sim.exit_car();
+                    }
+                }
                 let key = if kind == "story" { "story" } else { kind.as_str() };
                 let running = sim.jobs.active.as_ref().is_some_and(|j| j.kind.key() == key);
                 if !running {
@@ -452,8 +479,8 @@ impl Director {
                 }
                 (Phase::Job { kind, retry }, false)
             }
-            Phase::Approach => {
-                let Verb::Talk { cast, .. } = &st.verb else { return (Phase::Approach, true) };
+            Phase::Approach { mut down } => {
+                let Verb::Talk { cast, .. } = &st.verb else { return (Phase::Approach { down }, true) };
                 let pos = self.actor_pos(sim, cast);
                 // the marker follows them if they move
                 if let (Some((x, z, _)), Some(j)) = (pos, sim.jobs.active.as_mut()) {
@@ -464,16 +491,24 @@ impl Director {
                         }
                     }
                 }
-                let close = pos.is_some_and(|(x, z, _)| (x - sim.player.x).hypot(z - sim.player.z) < 3.3);
+                let d = pos.map_or(f32::MAX, |(x, z, _)| (x - sim.player.x).hypot(z - sim.player.z));
+                // pulled up by them on a trap or in a motor: he gets down to talk, and the talk
+                // begins once he is down (nobody talks to a man through a windscreen)
+                if sim.player.car.is_some() && d < GET_DOWN && sim.player.speed.abs() < 2.5 {
+                    sim.exit_car();
+                    down = true;
+                }
+                let getting_down = sim.player.car.is_some() || sim.player.board.is_some();
+                let close = !getting_down && d < if down { GET_DOWN + 2.0 } else { 3.3 };
                 let job_done = sim.jobs.active.as_ref().map_or(true, |j| j.kind != JobKind::Story);
-                if close || job_done {
+                if close || (job_done && !getting_down) {
                     if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                         sim.job_cancel();
                     }
                     sim.jobs.last.clear();
                     return (self.talk(sim, st, true), false);
                 }
-                (Phase::Approach, false)
+                (Phase::Approach { down }, false)
             }
             Phase::Talk(mut t) => {
                 self.control = t.control;

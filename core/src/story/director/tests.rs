@@ -253,3 +253,61 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
+
+/// Pulled up on a trap by someone he is to talk to, he gets down of his own accord and the talk
+/// begins once he is down; a cut scene that walks him somewhere stands him down off the trap.
+#[test]
+fn he_gets_down_off_a_trap_to_talk() {
+    let id = "04-the-old-man";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..10 {
+        if field(&d, "story_stage_id") == "arrive" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    let seat = |sim: &mut Sim, x: f32, z: f32| {
+        let t = sim.spawn_car(CarKind::Trap, x, z, 0.0, 0);
+        let c = sim.cars.iter_mut().find(|c| c.id == t).unwrap();
+        c.driver = Driver::Player;
+        c.hb = false;
+        sim.player.car = Some(t);
+        sim.player.x = x;
+        sim.player.z = z;
+    };
+    // on a trap at the gate as the lesson begins
+    assert_eq!(field(&d, "story_stage_id"), "arrive");
+    let gate = d.mark("gate").unwrap();
+    seat(&mut sim, gate.0, gate.1);
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("lesson".to_string(), "cut".to_string()));
+    assert!(sim.player.car.is_none(), "the lesson walks him to Abraham with him sat on the trap");
+    // the talk: he comes back up to Abraham on a trap, and pulls up a few metres off
+    d.skip(&mut sim);
+    let (ax, az, _) = d.actor_pos(&sim, "abraham").unwrap();
+    sim.player.x = ax + 25.0;
+    sim.player.z = az;
+    for _ in 0..4 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_mode") == "approach" {
+            break;
+        }
+    }
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("words".to_string(), "approach".to_string()));
+    seat(&mut sim, ax + 5.0, az + 3.0);
+    let mut talked = false;
+    for _ in 0..(5.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        if field(&d, "story_mode") == "talk" {
+            talked = true;
+            break;
+        }
+    }
+    assert!(talked, "the talk never began with him pulled up on the trap: {}", d.snapshot());
+    assert!(sim.player.car.is_none() && sim.player.board.is_none(), "he talks from the trap");
+}

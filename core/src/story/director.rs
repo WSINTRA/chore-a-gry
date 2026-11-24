@@ -888,7 +888,7 @@ impl Director {
                     }
                     Phase::Talk(t) if t.choosing.is_some() => ("choose", String::new(), -1, String::new()),
                     Phase::Talk(t) => (if t.control { "talk" } else { "narrate" }, String::new(), -1, t.line.as_ref().map(|l| l.1.clone()).unwrap_or_default()),
-                    Phase::Approach => ("approach", String::new(), -1, String::new()),
+                    Phase::Approach { .. } => ("approach", String::new(), -1, String::new()),
                     Phase::Job { .. } => ("job", String::new(), -1, String::new()),
                     Phase::Fight { .. } => ("fight", String::new(), -1, String::new()),
                     Phase::Bout { .. } => ("bout", String::new(), -1, String::new()),
@@ -961,7 +961,8 @@ impl Director {
                     }
                 }
                 Phase::Ride { talk: Some(t), .. } => sub = t.line.as_ref().and_then(|l| line(&l.0, &l.1)),
-                Phase::Job { .. } | Phase::Approach | Phase::Chase { .. } => obj.clear(),
+                // (the job's panel says it; a stage waiting to set its job up again says it here)
+                Phase::Job { .. } | Phase::Approach { .. } | Phase::Chase { .. } if sim.jobs.active.is_some() => obj.clear(),
                 _ => {}
             }
         }
