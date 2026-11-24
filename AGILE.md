@@ -437,7 +437,7 @@ on frame rate.
     76 to 941 lines. Outside writes are 772 as before (932 if every file but `sim.rs` were
     outside, see 10.1a); the files over 1000 code lines went from 11 holding 51% of the code to
     10 holding 42%.
-- [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
+- [x] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
   *Split up* as 10.1 was, one commit per file, each checked the same way. The lights are not a
   piece of `render.rs` yet: they are made inside `sync` (the cells' lamps, the police's roof
@@ -473,6 +473,14 @@ on frame rate.
     tail lamps), their lines as they were, called where they were.
   - [x] **10.2g** `render/lights.rs`: `LIGHT_VIEW`, `sync_lights` (the cells' lamps and the
     warehouse's), `roof_light` and `beam_lights`.
+  - [x] **10.2h** The steps go to their files: `sync_cars` and `Seats` to `render/cars.rs`,
+    `sync_humans`, `sync_rider` and `sync_player` to `render/people.rs` (each appended as a
+    second `impl Render` block, as moved).
+  - 10.2 done: `render.rs` is 1084 lines (3192 before, 8.4b's test included), 460 of them its
+    tests: `Render`, `Render::new` (with the sea plane), the shared surface helpers, the effects
+    and `sync`, which now reads as its steps. The new files are 44 to 1181 lines
+    (`render/people.rs`, 914 code lines). Files over 1000 code lines: 9, holding 36% of the code
+    (11 and 51% before epic 10).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
   camera.
 - [ ] **10.4** Feature state comes out of `Human` and `Car` (`fight`, `stay`, `perf`, `gang`,
@@ -660,3 +668,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.2e Render::sync broken into eleven steps (35 lines; largest step sync_cars 151) | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2f roof_light, beam_lights out of the cars step | 5.6 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.2g render/lights.rs | 5.6 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.2h the steps to render/cars.rs and render/people.rs; 10.2 done (render.rs 1084 lines; 9 files over 1000 code lines, 36%) | 5.6 | 21/35 | 772 | 67% | 0 |

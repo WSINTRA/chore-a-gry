@@ -981,3 +981,201 @@ impl Render {
         }
     }
 }
+
+impl Render {
+    /// The townspeople, the police and everyone else on foot.
+    pub(super) fn sync_humans(&mut self, scene: &mut Scene, sim: &Sim, dt: f32) {
+        // humans
+        let cam = sim.cam.pos;
+        let mut seen: HashSet<u32> = HashSet::new();
+        for h in &sim.humans {
+            seen.insert(h.id);
+            if !self.humans.contains_key(&h.id) {
+                let (hs, size) = self.human_surf(h.kind, h.look);
+                let g = build_human(scene, &hs, size).with_hunch(look_hunch(h.look));
+                self.humans.insert(h.id, g);
+            }
+            let g = self.humans.get_mut(&h.id).unwrap();
+            match h.rag.as_ref() {
+                Some(rd) => pose_ragdoll(scene, g, rd, false),
+                None => {
+                    let mut gait = Gait::on_foot(h.x, h.y.max(surface_y(h.x, h.z)), h.z, h.heading, h.phase, h.speed);
+                    gait.aiming = h.aiming;
+                    gait.armed = h.armed && h.kind != HKind::Ped;
+                    gait.t = self.time + h.id as f32;
+                    gait.dead = h.dead;
+                    gait.near = (h.x - cam.x).hypot(h.z - cam.z) < crate::face::NEAR;
+                    stay_pose(&mut gait, h);
+                    // BOXING HOOK: squared up, punching, hit, getting up; a lookout on his phone
+                    if let Some(b) = crate::fight::human_pose(h, gait.t).filter(|_| !h.dead) {
+                        gait.boxing = Some(b);
+                        gait.grip = [crate::gesture::H_FIST; 2];
+                        gait.hands = Some((b.hands, b.w));
+                    } else if gait.near && gait.perf.look.is_none() && !h.actor && !h.dead && h.speed < 2.0 && sim.player.car.is_none() {
+                        // somebody in the street looks at the player as he comes close
+                        let d = (sim.player.x - h.x).hypot(sim.player.z - h.z);
+                        if d < 4.5 && (h.id % 3 != 0 || d < 2.5) {
+                            gait.perf.look = Some([sim.player.x, sim.player.y + 1.62, sim.player.z]);
+                        }
+                    }
+                    pose_human(scene, g, &gait, dt)
+                }
+            }
+        }
+        let gone: Vec<u32> = self.humans.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(g) = self.humans.remove(&k) {
+                scene.remove(g.root);
+            }
+        }
+    }
+
+    /// Whoever is being given a lift.
+    pub(super) fn sync_rider(&mut self, scene: &mut Scene, sim: &Sim, rider: Option<crate::jobs::RiderView>, dt: f32) {
+        let cam = sim.cam.pos;
+        // whoever is being given a lift: waiting, walking round, getting in at the nearside door, sat
+        match rider {
+            Some(r) => {
+                if self.rider.as_ref().is_some_and(|g| g.0 != r.look) {
+                    if let Some((_, old)) = self.rider.take() {
+                        scene.remove(old.root);
+                    }
+                }
+                if self.rider.is_none() {
+                    let (hs, size) = self.ped_surf(r.look);
+                    self.rider = Some((r.look, build_human(scene, &hs, size).with_hunch(look_hunch(r.look))));
+                }
+                let car = r.car.and_then(|id| sim.cars.iter().find(|c| c.id == id));
+                let g = &mut self.rider.as_mut().unwrap().1;
+                let mut gait = Gait::on_foot(r.x, surface_y(r.x, r.z), r.z, r.heading, r.phase, r.speed);
+                gait.t = self.time + 5.0;
+                gait.near = (r.x - cam.x).hypot(r.z - cam.z) < crate::face::NEAR;
+                match (r.state, car) {
+                    (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
+                        let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+                        let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
+                        gait = seated_gait(c.kind, -seat_local(c.kind).0, None, frame, self.time);
+                    }
+                    (RiderState::Seated, Some(c)) => {
+                        // on the box of a trap, beside the driver
+                        gait.sit = [1.0, 1.0];
+                        gait.seat = seat_local(c.kind).2;
+                        gait.hands = Some(([v3(0.1, HIP_Y + 0.12, 0.2), v3(-0.1, HIP_Y + 0.12, 0.2)], [1.0, 1.0]));
+                    }
+                    (RiderState::Reach | RiderState::In, Some(c)) => {
+                        let stage = if r.state == RiderState::Reach { BoardStage::Reach } else { BoardStage::In };
+                        board_pose(&mut gait, &BoardView { car: c.id, stage, k: r.k, trap: c.kind == CarKind::Trap, side: -1.0, seat_y: seat_local(c.kind).2 });
+                    }
+                    _ => {}
+                }
+                pose_human(scene, g, &gait, dt);
+            }
+            None => {
+                if let Some((_, old)) = self.rider.take() {
+                    scene.remove(old.root);
+                }
+            }
+        }
+    }
+
+    /// The player, wherever he is (`seats`: where the cars step found him sitting).
+    pub(super) fn sync_player(&mut self, scene: &mut Scene, sim: &Sim, seats: Seats, board: Option<BoardView>, load: &LoadView, dt: f32) {
+        let Seats { seat, in_car, passenger } = seats;
+        // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
+        let p = &sim.player;
+        let mut player_hands: Option<(u32, [V3; 2])> = None;
+        let carrying = load.carrying && p.car.is_none() && p.rag.is_none() && board.is_none();
+        if scene.get(self.bale).is_some_and(|n| n.visible != carrying) {
+            scene.node(self.bale).set_visibility(carrying);
+        }
+        if let Some((hip, h, id)) = seat {
+            // driving the trap: sat on the box with the reins, looking where the camera looks
+            let mut gait = Gait::on_foot(hip.x, hip.y, hip.z, h, 0.0, 0.0);
+            gait.sit = [1.0, 1.0];
+            gait.seat = seat_local(CarKind::Trap).2;
+            gait.duck = 0.06;
+            gait.t = self.time;
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - h), 0.0);
+            let hands = rein_hands(self.time);
+            gait.hands = Some(hands);
+            gait.grip = [crate::gesture::H_REINS; 2];
+            gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
+            gait.near = self.cam_near(hip);
+            pose_human(scene, &mut self.player, &gait, dt);
+            player_hands = Some((id, hand_world(&gait, &hands.0)));
+        } else if let Some((frame, kind)) = passenger {
+            // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
+            let mut gait = seated_gait(kind, -seat_local(kind).0, None, frame, self.time);
+            let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            pose_human(scene, &mut self.player, &gait, dt);
+        } else if let Some((frame, kind, steer)) = in_car {
+            // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
+            let mut gait = seated_gait(kind, seat_local(kind).0, Some(steer), frame, self.time);
+            let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            gait.grip = [crate::gesture::H_REINS; 2];
+            gait.perf = Perform { gesture: 0, pose: 0, ..sim.player.perf };
+            gait.near = self.cam_near(frame.0);
+            pose_human(scene, &mut self.player, &gait, dt);
+        } else if p.car.is_none() {
+            match p.rag.as_ref() {
+                Some(rd) => pose_ragdoll(scene, &self.player, rd, true),
+                None => {
+                    // the camera looks down on the player, so the line of fire drops by its pitch
+                    let elev = (0.04 - sim.cam.pitch).clamp(-1.0, 0.6);
+                    let mut gait = Gait::on_foot(p.x, p.y.max(surface_y(p.x, p.z)), p.z, p.heading, p.phase, p.speed);
+                    gait.aiming = p.aim_t > 0.0 && board.is_none() && !carrying;
+                    gait.elev = elev;
+                    // (a man in the middle of a gesture or sat down has put the gun away; BOXING HOOK:
+                    // nothing in his hands unless he has drawn a gun)
+                    gait.armed = board.is_none() && !carrying && !self.story_unarmed && !sim.boxing.fists && (p.perf.gesture == 0 && p.perf.pose == 0 || p.aim_t > 0.0);
+                    gait.weapon = p.weapon;
+                    gait.dead = p.dead;
+                    // STEALTH HOOK: crouched (not while swimming: then he is low in the water)
+                    gait.sneak = if p.moves.crouch && !p.moves.swim { 1.0 } else { 0.0 };
+                    gait.look = (wrap_angle_euclid(sim.cam.yaw - p.heading), elev);
+                    gait.t = self.time;
+                    gait.near = self.cam_near(v3(p.x, p.y, p.z));
+                    // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
+                    gait.perf = p.perf;
+                    if board.is_none() && p.speed < 0.1 {
+                        seat_pose(&mut gait, p.perf.pose);
+                    } else {
+                        gait.perf.gesture = 0;
+                    }
+                    if let Some(b) = board {
+                        board_pose(&mut gait, &b);
+                        gait.grip = [crate::gesture::H_OPEN; 2];
+                    }
+                    if carrying {
+                        // both arms round the bale against his chest
+                        gait.hands = Some(([v3(0.33, 1.06, 0.36), v3(-0.33, 1.06, 0.36)], [1.0, 1.0]));
+                        gait.duck = -0.06;
+                        gait.grip = [crate::gesture::H_OPEN; 2];
+                        gait.perf.gesture = 0;
+                    } else if let Some(b) = crate::boxing::pose(&sim.boxing.me, self.time).filter(|_| board.is_none() && !p.dead && sim.boxing.fists) {
+                        // BOXING HOOK: his hands up, the punch he is throwing, a slip, a hit
+                        gait.boxing = Some(b);
+                        gait.grip = [crate::gesture::H_FIST; 2];
+                        gait.hands = Some((b.hands, b.w));
+                        gait.armed = false;
+                        gait.aiming = false;
+                    }
+                    pose_human(scene, &mut self.player, &gait, dt);
+                    // MOVES HOOK: sprint, jump and rolls over the walk (render/moves.rs)
+                    if board.is_none() && !p.dead {
+                        moves::pose(scene, &mut self.player, &mut self.moves_gfx, p, (gait.x, gait.y, gait.z, gait.heading), dt);
+                    }
+                }
+            }
+        }
+        if let Some((id, hands)) = player_hands {
+            // (the horse was posed with the trap above; its points are recomputed cheaply here)
+            if let Some(g) = self.traps.get(&id) {
+                let pts = g.horse_points.clone();
+                self.sync_reins(scene, id, Some(hands), &pts);
+            }
+        }
+    }
+}
