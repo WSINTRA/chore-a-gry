@@ -16,16 +16,23 @@ time 6.0
 music north-wind-saviour
 start gate teleport
 
-# the prison gate: HMP North Sands on the north shore (its gate lodge faces the coast road)
+# the prison gate: HMP North Sands on the north shore (its gatehouse faces the coast road:
+# core/src/town/gatehouse.rs; the gates stand 2.4 m back in its arch, the wicket in the right leaf)
 place prison  "HMP North Sands"
 place station "Skelby Bus Station"
 place shops   "Whinney Garth Shops"
 place green   "The Green"
 
 # marks: front <right> <forward> is metres from the pavement in front of the place, facing it
-mark gate     prison  front   0   0
-mark kerb     prison  front   0  -5
-mark wallend  prison  front -38   1.5
+# (gate: just out of the wicket, in the arch; out: on the forecourt in front of the gates;
+# wallend: up the Coast Road beside the perimeter wall, for the long lens down it; road and
+# across: over the road from the gatehouse)
+mark gate     prison  front   0.95  3.45
+mark out      prison  front  -0.3   0.2
+mark kerb     prison  front   0   -5
+mark wallend  prison  front -80   -5
+mark road     prison  front   0   -22
+mark across   prison  front  14   -24
 mark stop     prison  front  30  -5
 mark busdoor  station front   0   2
 mark corner   shops   front -14   0
@@ -71,12 +78,16 @@ dialogue opening
   say l1 ladjo "Nobody, then." note "to himself; dry, not sorry for himself" face wary
   say n3 narrator "Nobody came. He hadn't expected them to." note "let it sit"
 
+# docs/STORY.md section 8: a long lens down the wall; the gate; he stands; no one comes. All
+# from the road side: he steps out of the wicket into the long lens, the gatehouse square on under
+# the title, then him, then the empty road
 cut release
   0    fade in 3
-  0    face ladjo stop
-  0    shot 9 xwide on ladjo angle 160 height 9 lens 24 pull 3
+  0    face ladjo kerb
+  0    shot 9 xwide on ladjo from wallend lens 135 height 1.7
+  0.6  move ladjo to out stroll
   0.8  line n0
-  9    shot 9 wide on ladjo from wallend lens 135 height 1.5
+  9    shot 9 xwide on ladjo from road lens 24 height 1.4
   9    title "CHORE-A-GRY" "" 4.5
   9.8  line n1
   18   shot 9 full on ladjo angle 0 lens 50
@@ -85,7 +96,7 @@ cut release
   27.5 move ladjo to kerb stroll
   30.6 line l1
   31.8 gesture ladjo tab
-  33   shot 6 xwide on ladjo angle 160 height 7 lens 24 rise 3
+  33   shot 6 xwide on ladjo from across lens 28 height 3 rise 4
   33.4 line n3
   37   fade out 2
   39   end

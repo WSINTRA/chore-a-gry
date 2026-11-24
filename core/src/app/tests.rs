@@ -263,8 +263,11 @@ fn what_the_page_is_told_is_as_it_was() {
     // snapshot's new `humans_in_walls`. Kerb parking in the simulation: the snapshot's new
     // `parked`, `parked_wrecks`, `car_parked`; the tiles' old kerb cars are gone (207 cars at
     // the first frame, now 156) and with them their random draws on cell load, so traffic,
-    // traps and people differ from there on)
-    const GOLDEN: u64 = 0xf6c8f3364897a357;
+    // traps and people differ from there on. HMP North Sands' gatehouse: 01-out starts him at
+    // the wicket in its arch, so from the story's start at frame 530 on where he is, what is
+    // ahead of him, the cut's camera and what follows differ; the 530 frames before are told as
+    // they were)
+    const GOLDEN: u64 = 0x57e20c4624a6fe30;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

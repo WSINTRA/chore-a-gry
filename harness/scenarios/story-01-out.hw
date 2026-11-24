@@ -14,7 +14,7 @@ story seek 14.40
 wait 0.3
 story seek 14.40
 wait 0.9
-shot 01-release-release-02-wide-ladjo
+shot 01-release-release-02-xwide-ladjo
 story seek 23.40
 wait 0.3
 story seek 23.40
