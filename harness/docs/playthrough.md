@@ -43,15 +43,17 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
   is blocked it jumps, sidesteps or reverses; when that fails, or it takes too long, or he stands
   on the target and the stage does not finish, it falls back to the scenario's jump and logs why
   (`travel_fallback`). As a player would, it gets down from a vehicle when a stage will not finish
-  with him on it (`dismount`), mounts the scene's vehicle again for a `ride` stage, takes a car
+  with him on it (`dismount`), walks to the scene's vehicle and gets up on it (F) for the
+  scenario's `story mount` (the stage's job points at the vehicle; `story mount` only if F does
+  not take), mounts the scene's vehicle again for a `ride` stage, takes a car
   (`spawn hatch; mount`, as the scenarios do) for a `chase` or `drive` stage with none
   (`remount`), and goes after the new target when a stage's job fails and is set up again
   (`stage_retry`).
 - A `passenger` stage is ridden to the end at real speed (the scenario jumps).
 - `expect` and `until` that fail are logged and the run goes on; `until` waits up to four times
   as long (cut scenes up to 900 s).
-- Kept as the scenarios have them: `box auto on` for fights, `story mount <vehicle>` onto a
-  scene vehicle, `spawn hatch; mount` for the chases.
+- Kept as the scenarios have them: `box auto on` for fights, `spawn hatch; mount` for the
+  chases. `story mount <vehicle>` is a walk to the vehicle and F (above).
 
 `--continuous` plays from the first scene asked for and lets each next scene begin by itself
 when the last is done, with Ladjo where it left him; if it does not begin within 30 s the run
@@ -134,8 +136,8 @@ weather or place wrong for the scene; anything against `docs/STORY.md`. Write ea
   class); it does not know about parked cars, kerbs or bollards, so it can be blocked where a
   player would steer round; a blocked journey is logged and jumped, not counted as a game bug
   unless the frames show one.
-- Box fights are fought by `box auto on`, scene vehicles are mounted with `story mount` and the
-  chases start in a spawned hatch, as in the scenarios.
+- Box fights are fought by `box auto on` and the chases start in a spawned hatch, as in the
+  scenarios; scene vehicles are walked to and mounted with F.
 - Frame rates are measured while filming, so they are lower than in play; the `fps` check is
   relative to the run's median for that reason.
 - The sound track is rebuilt from what the page was asked to play; the car radio and the

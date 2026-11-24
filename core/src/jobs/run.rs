@@ -667,6 +667,12 @@ impl Sim {
         job.giver = title.to_string();
         job.car = car;
         job.rep = 0;
+        // a stage on the scene's vehicle with him not on it: first, get up on it (the marker on
+        // the trap, not on the far end of the ride: he walks to it)
+        if let Some(c) = car.filter(|c| self.player.car != Some(*c)).and_then(|c| self.cars.iter().find(|v| v.id == c)) {
+            let get = if c.is_trap() { "Get up on the trap" } else { "Get in the motor" };
+            job.stages.push(Stage::new(get, vec![Target::at(c.x, c.z, 0.0, Mode::Enter)]));
+        }
         let mut t = Target::at(x, z, r, mode).dwell(dwell);
         t.stop = mode == Mode::Drive;
         job.stages.push(Stage::new(text, vec![t]));

@@ -26,7 +26,8 @@
 // and every `story goto` / `job goto` (the scenarios' jump to where the stage wants him) becomes a
 // journey: a route over the town's road network (the page's own map data) walked, driven or ridden
 // with the keys and the mouse, in real time. A journey that cannot get there falls back to the
-// jump and says so in the log. Box fights keep `box auto on`, scene vehicles keep `story mount`.
+// jump and says so in the log. Box fights keep `box auto on`; a `story mount` is a walk to the
+// scene's vehicle and F.
 //
 // It touches neither hw.mjs, the page nor the core: an init script wraps the page's `window.hw`
 // bridge (clock, story panel, toasts, voice, music, console) and logs the snapshot every N frames.
@@ -116,6 +117,8 @@ function playSteps(text, scene, opts) {
       }
       if (op === 'tap' && /^[1-4]$/.test(args[0])) steps.push({ op: 'wait', args: ['3.0'], raw: 'wait 3.0 (the choice on screen)' })
       if (!noTravel && op === 'story' && args[0] === 'goto') { steps.push({ op: verb === 'passenger' ? 'ridealong' : 'travel', args: ['story', verb], raw: l }); continue }
+      // getting on the scene's vehicle: walk to it and get up, as a player would (the scenario sits him on it wherever he is)
+      if (!noTravel && op === 'story' && args[0] === 'mount') { steps.push({ op: 'mountwalk', args: [args[1]], raw: l }); continue }
       if (!noTravel && op === 'job' && args[0] === 'goto') { steps.push({ op: 'travel', args: ['job', verb], raw: l }); continue }
       steps.push({ op, args, raw: l })
     }
@@ -590,7 +593,7 @@ async function play(browser, base, todo, dir, label) {
     // a ride stage on the scene's vehicle with him not on it (the scenario's `story mount` did not
     // take, or a follow-on left him elsewhere): mount it again, as the scenario does
     const stg = curScene && curScene.stages.find((x) => x.id === s.story_stage_id)
-    if (stg && stg.verb === 'ride' && !s.in_car) {
+    if (kind !== 'mount' && stg && stg.verb === 'ride' && !s.in_car) {
       const veh = stg.args.split(/\s+/)[0]
       await ev('remount', { vehicle: veh, stage: stg.id })
       console.log(`     not on the ${veh} for a ride stage: story mount ${veh}`)
@@ -599,7 +602,7 @@ async function play(browser, base, todo, dir, label) {
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
     // a chase or drive stage with no motor (it was wrecked, or he was pulled out): another one, as the scenario gets its first
-    if (stg && (stg.verb === 'chase' || stg.verb === 'drive') && !s.in_car) {
+    if (kind !== 'mount' && stg && (stg.verb === 'chase' || stg.verb === 'drive') && !s.in_car) {
       await ev('remount', { vehicle: 'hatch (spawned)', stage: stg.id })
       console.log(`     no motor for a ${stg.verb} stage: spawn hatch; mount`)
       await call('cmd', 'spawn hatch'); await wait(0.3); await call('cmd', 'mount')
@@ -612,7 +615,7 @@ async function play(browser, base, todo, dir, label) {
     if (mode === 'foot' && radPerPx === null) await calibrate()
     s = await snap()
     let route = planRoute(graph, [s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
-    const r = kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
+    const r = kind === 'mount' ? 2.6 : kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
     const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r]) => { window.__pt.ap = { pts, mode, vehicle, r, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r])
     await setAp(route)
     const start = await call('clock')
@@ -649,6 +652,7 @@ async function play(browser, base, todo, dir, label) {
           arrivedAt = null
         }
         const st = await page.evaluate(() => window.__pt.ap ? window.__pt.ap.status : 'none')
+        if (kind === 'mount' && (s.in_car || st === 'arrived' || Math.hypot(tgt[0] - s.x, tgt[1] - s.z) < 3.2)) { outcome = 'arrived'; break }
         if (st === 'arrived') {
           // a job's target may be a horse or a trap that has moved on: arrived only within reach of it
           const near = s.job_tx === undefined || Math.hypot(s.job_tx - s.x, s.job_tz - s.z) <= r + 1.0
@@ -723,6 +727,21 @@ async function play(browser, base, todo, dir, label) {
           case 'mouse': { const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]; const k = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) } break }
           case 'release': await call('releaseAll'); break
           case 'travel': await travel(a[0], a[1], st.raw); break
+          case 'mountwalk': {
+            // the stage's job asks him to get up on its vehicle (its target is the vehicle): walk there, F to get up
+            let s = await snap()
+            const lim0 = (await call('clock')) + 4
+            while (!s.in_car && (!s.job || s.job_tx === undefined) && (await call('clock')) < lim0) { await wait(0.25); s = await snap() }
+            if (!s.in_car && s.job && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) > 3.2) await travel('mount', 'mount', st.raw)
+            s = await snap()
+            if (!s.in_car && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) < 5) {
+              await call('tap', 'f')
+              const lim = (await call('clock')) + 5
+              do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+            }
+            if (!s.in_car) { await ev('cmd', st.raw); await call('cmd', st.raw); await wait(0.3) }
+            break
+          }
           case 'ridealong': {
             // somebody else drives: let them, at real speed (the scenario jumps to the end of the ride)
             const start = await call('clock')
