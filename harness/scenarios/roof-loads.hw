@@ -39,9 +39,8 @@ shot jeep-scrap-6-quarter
 orbit off
 job cancel
 # --- scrap on the van's rack (another seed, another mix)
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn van
 mount
 until in_car == true 4
@@ -72,9 +71,8 @@ shot van-scrap-6-quarter
 orbit off
 job cancel
 # --- scrap behind the trap's seat
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn trap
 mount
 until on_trap == true 4
@@ -97,10 +95,12 @@ wait 0.3
 shot trap-scrap-4-quarter
 orbit off
 job cancel
-tap f
-until in_car == false 4
-# --- three bales of hay on each car (any motor will do for the hay)
+# --- three bales of hay on each car (any motor will do for the hay). After the last bale he is
+# sat back in with `mount`, and each round is left by the next round's `tp` (which leaves any
+# car), not `tap f`: one `tap f` that missed (he was stood on the car's own spot after stowing,
+# or a passing car was nearer) put every later round's `tap f` out of step
 tp -72.7 32 0
+until in_car == false 4
 spawn hatch
 mount
 until in_car == true 4
@@ -108,6 +108,7 @@ job start hay 1
 until job == hay 4
 job goto
 until job_stage == 1 5
+wait 0.3
 tap f
 until in_car == false 4
 job goto
@@ -122,7 +123,8 @@ job goto
 wait 0.5
 job goto
 until job_items == 3 4
-tap f
+wait 0.5
+mount
 until in_car == true 4
 orbit 90 6.5 2.2 1.2
 wait 0.3
@@ -135,9 +137,8 @@ wait 0.3
 shot hatch-hay-quarter
 orbit off
 job cancel
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn mini
 mount
 until in_car == true 4
@@ -145,6 +146,7 @@ job start hay 1
 until job == hay 4
 job goto
 until job_stage == 1 5
+wait 0.3
 tap f
 until in_car == false 4
 job goto
@@ -159,7 +161,8 @@ job goto
 wait 0.5
 job goto
 until job_items == 3 4
-tap f
+wait 0.5
+mount
 until in_car == true 4
 orbit 90 6.5 2.2 1.2
 wait 0.3
@@ -172,9 +175,8 @@ wait 0.3
 shot mini-hay-quarter
 orbit off
 job cancel
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn sedan
 mount
 until in_car == true 4
@@ -182,6 +184,7 @@ job start hay 1
 until job == hay 4
 job goto
 until job_stage == 1 5
+wait 0.3
 tap f
 until in_car == false 4
 job goto
@@ -196,7 +199,8 @@ job goto
 wait 0.5
 job goto
 until job_items == 3 4
-tap f
+wait 0.5
+mount
 until in_car == true 4
 orbit 90 6.5 2.2 1.2
 wait 0.3
@@ -209,9 +213,8 @@ wait 0.3
 shot sedan-hay-quarter
 orbit off
 job cancel
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn sports
 mount
 until in_car == true 4
@@ -219,6 +222,7 @@ job start hay 1
 until job == hay 4
 job goto
 until job_stage == 1 5
+wait 0.3
 tap f
 until in_car == false 4
 job goto
@@ -233,7 +237,8 @@ job goto
 wait 0.5
 job goto
 until job_items == 3 4
-tap f
+wait 0.5
+mount
 until in_car == true 4
 orbit 90 6.5 2.2 1.2
 wait 0.3
@@ -246,9 +251,8 @@ wait 0.3
 shot sports-hay-quarter
 orbit off
 job cancel
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn jeep
 mount
 until in_car == true 4
@@ -256,6 +260,7 @@ job start hay 1
 until job == hay 4
 job goto
 until job_stage == 1 5
+wait 0.3
 tap f
 until in_car == false 4
 job goto
@@ -270,7 +275,8 @@ job goto
 wait 0.5
 job goto
 until job_items == 3 4
-tap f
+wait 0.5
+mount
 until in_car == true 4
 orbit 90 7 2.4 1.4
 wait 0.3
@@ -280,9 +286,8 @@ wait 0.3
 shot jeep-hay-quarter
 orbit off
 job cancel
-tap f
-until in_car == false 4
 tp -72.7 32 0
+until in_car == false 4
 spawn van
 mount
 until in_car == true 4
@@ -290,6 +295,7 @@ job start hay 1
 until job == hay 4
 job goto
 until job_stage == 1 5
+wait 0.3
 tap f
 until in_car == false 4
 job goto
@@ -304,7 +310,8 @@ job goto
 wait 0.5
 job goto
 until job_items == 3 4
-tap f
+wait 0.5
+mount
 until in_car == true 4
 orbit 90 8 2.6 1.6
 wait 0.3
