@@ -565,6 +565,25 @@ on frame rate.
     `clocks`, `boards_near`, `hint_due`, `sync_due`, `close_board`. Outside writes 646 to 615.
     (10.5a to 10.5d were written together and tested together (169 pass, goldens included);
     each commit's own tree was then tested from a `git archive` of it.)
+  - [x] **10.5e** *Pub fields*, as 5.5a did for items: every `pub` field of a core struct
+    became `pub(crate)`, then the clients (`game` and `executor-wasm` for wasm, `webgpu`,
+    `tools/maps`) were compiled and `pub` put back on each field their compilers named, until
+    all built: 84 fields stay `pub` (the scene and its nodes, lights, sprites and skins, `Caps`,
+    `Changes`, `Camera`, meshes and their vertices, textures, and `App`'s input). 16 fields
+    that nothing reads at all, which `pub` had kept the compiler from pointing out, were left
+    `pub` so as not to add 16 warnings; they are for deleting in a chunk of their own:
+    `roads::Edge::gen`, `ground::Deck::under_dir`, two `name`s in `roads::layout`,
+    `Car::fx_t`, `check::Report::needed`, `data::Issue::source`, `data::Issue::line`,
+    `data::Story::id`, `FarCell::verge`, `world::Cell::kind`, and the five already `pub`
+    before (`Stay::idx`, `Bout::fair`, `Watcher::style`, `Job::origin`, `plan::Landmark::rot`).
+    Pub fields: 67% to 5%. *What this measures:* the core's surface to its clients. The core
+    is one crate, so inside it a `pub(crate)` field is as open as a `pub` one was; the
+    encapsulation inside the core is what the outside-writes count measures, not this.
+    *Found on the way:* `cohesion.py` found `Sim`'s fields with a pattern that knew only
+    `pub `, so it had never seen `Sim`'s `pub(crate)` fields (from epic 5) and would have seen
+    none after this chunk (it read 0 outside writes). It now takes any `pub(...)`; measured on
+    the tree before this chunk the count is the same, 615 (those fields had no outside writes),
+    but 31 files touch `Sim`'s fields, not the 22 it said.
 - [ ] **10.6** *Decide after re-measuring:* systems and events (`Sim` as an entity store plus an
   event queue).
 
@@ -758,3 +777,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.5b the warehouse owns its behaviour (impl Stealth) | 5.7 | 21/35 | 691 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5c the fists own their behaviour (impl Boxing) | 5.8 | 21/35 | 646 | 67% | 0 |
 | 2026-11-23 | (this) | 10.5d the jobs own their behaviour (impl Jobs) | 5.8 | 21/35 | 615 | 67% | 0 |
+| 2026-11-23 | (this) | 10.5e fields no client names to pub(crate); cohesion.py sees pub(crate) Sim fields | 6.1 | 21/35 | 615 | 5% | 0 |

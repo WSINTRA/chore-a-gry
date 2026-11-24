@@ -165,7 +165,7 @@ def sim_field_matrix():
     s = stripped('core/src/sim.rs')
     m = re.search(r'pub struct Sim\s*\{', s)
     body = s[m.end():match_brace(s, m.end() - 1)]
-    fields = re.findall(r'^\s*(?:pub\s+)?(\w+)\s*:', body, re.M)
+    fields = re.findall(r'^\s*(?:pub(?:\([^)]*\))?\s+)?(\w+)\s*:', body, re.M)
     mat = defaultdict(lambda: defaultdict(int))
     writes = defaultdict(lambda: defaultdict(int))
     for rel in CORE + client_files():

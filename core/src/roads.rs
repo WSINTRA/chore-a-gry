@@ -296,40 +296,40 @@ pub enum NodeKind {
 }
 
 pub struct Node {
-    pub x: f32,
-    pub z: f32,
-    pub kind: NodeKind,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) kind: NodeKind,
     /// Radius of the junction: for a roundabout the outside of the carriageway, for a turning
     /// head its circle, otherwise 0.
-    pub r: f32,
+    pub(crate) r: f32,
     /// The edges that meet here, clockwise on the map from north; `true` when this is the
     /// edge's `b` end.
-    pub out: Vec<(u32, bool)>,
+    pub(crate) out: Vec<(u32, bool)>,
 }
 
 pub struct Edge {
-    pub a: u32,
-    pub b: u32,
-    pub class: Class,
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    pub(crate) class: Class,
     /// Index into `Net::names` (0 is no name).
-    pub name: u16,
+    pub(crate) name: u16,
     /// Traffic runs from `a` to `b` only.
-    pub oneway: bool,
+    pub(crate) oneway: bool,
     /// Made by a generator, not drawn in `network.txt`.
     pub gen: bool,
     /// Centre line from node `a` to node `b`, a point every four metres or so.
-    pub pts: Vec<P>,
-    pub cum: Vec<f32>,
-    pub len: f32,
+    pub(crate) pts: Vec<P>,
+    pub(crate) cum: Vec<f32>,
+    pub(crate) len: f32,
     /// How much of each end lies inside its junction (where the carriageways of the roads that
     /// meet there overlap): the lanes, kerbs and plots of this edge run from `ta` to `len - tb`.
-    pub ta: f32,
-    pub tb: f32,
+    pub(crate) ta: f32,
+    pub(crate) tb: f32,
     /// Where the kerb line of the road it meets crosses each end (from `a`, and back from `b`):
     /// the mouth of the junction, where a give-way line is painted. The stretch from there to
     /// `ta` / `len - tb` is where the kerbs curve round the corners.
-    pub ma: f32,
-    pub mb: f32,
+    pub(crate) ma: f32,
+    pub(crate) mb: f32,
 }
 
 impl Edge {
@@ -344,12 +344,12 @@ impl Edge {
 /// The nearest road to a point.
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
-    pub edge: u32,
+    pub(crate) edge: u32,
     /// Metres along the edge from `a`.
-    pub s: f32,
+    pub(crate) s: f32,
     /// Metres off the centre line: positive on the left of travel from `a` to `b`.
-    pub off: f32,
-    pub d: f32,
+    pub(crate) off: f32,
+    pub(crate) d: f32,
 }
 
 /// What is underfoot.
@@ -367,22 +367,22 @@ pub enum Surface {
 #[derive(Clone, Copy, Debug)]
 pub struct Plot {
     /// Middle of the front boundary, at the back of the pavement.
-    pub x: f32,
-    pub z: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
     /// Unit vector from the road into the plot.
-    pub nx: f32,
-    pub nz: f32,
+    pub(crate) nx: f32,
+    pub(crate) nz: f32,
     /// Frontage and depth, metres.
-    pub w: f32,
-    pub d: f32,
-    pub kind: layout::PlotKind,
-    pub edge: u32,
+    pub(crate) w: f32,
+    pub(crate) d: f32,
+    pub(crate) kind: layout::PlotKind,
+    pub(crate) edge: u32,
     /// Position in a run of joined houses: 0 the first, counting up.
-    pub run: u16,
+    pub(crate) run: u16,
     /// Index of the district (or `u16::MAX` for the country).
-    pub district: u16,
+    pub(crate) district: u16,
     /// Index into `Layout::places` when a named place stands here.
-    pub place: u16,
+    pub(crate) place: u16,
 }
 
 impl Plot {
@@ -400,13 +400,13 @@ impl Plot {
 const GRID: f32 = 32.0;
 
 pub struct Net {
-    pub nodes: Vec<Node>,
-    pub edges: Vec<Edge>,
-    pub names: Vec<String>,
-    pub layout: layout::Layout,
-    pub plots: Vec<Plot>,
+    pub(crate) nodes: Vec<Node>,
+    pub(crate) edges: Vec<Edge>,
+    pub(crate) names: Vec<String>,
+    pub(crate) layout: layout::Layout,
+    pub(crate) plots: Vec<Plot>,
     /// Blocks: the faces of the graph as closed outlines (the unbounded outside is left out).
-    pub blocks: Vec<Vec<P>>,
+    pub(crate) blocks: Vec<Vec<P>>,
     // spatial index: per 32 m square, the edge segments and nodes that touch it
     gx0: f32,
     gz0: f32,

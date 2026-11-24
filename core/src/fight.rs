@@ -18,9 +18,9 @@ use crate::math::wrap_angle;
 
 /// Somewhere a fair fight can be had: the Fair Field, the yard behind a pub.
 pub struct Venue {
-    pub name: String,
-    pub x: f32,
-    pub z: f32,
+    pub(crate) name: String,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
     pub fair: bool,
 }
 
@@ -74,23 +74,23 @@ impl BoutStage {
 }
 
 pub struct Bout {
-    pub x: f32,
-    pub z: f32,
-    pub place: String,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) place: String,
     pub(crate) stage: BoutStage,
-    pub t: f32,
-    pub opp: u32,
-    pub referee: u32,
-    pub purse: i64,
+    pub(crate) t: f32,
+    pub(crate) opp: u32,
+    pub(crate) referee: u32,
+    pub(crate) purse: i64,
     pub style: Style,
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// The count so far, in seconds, and whether it is the player on the floor.
-    pub count: f32,
-    pub player_down: bool,
+    pub(crate) count: f32,
+    pub(crate) player_down: bool,
     /// Seconds the player has been out of the ring.
-    pub away: f32,
+    pub(crate) away: f32,
     /// Set up by a story scene: no purse of its own, and the scene reads the result.
-    pub story: bool,
+    pub(crate) story: bool,
 }
 
 struct Watcher {
@@ -101,43 +101,43 @@ struct Watcher {
 /// The fighting state of the simulation (`Sim::boxing`).
 pub struct Boxing {
     /// The player as a fighter.
-    pub me: Fighter,
+    pub(crate) me: Fighter,
     /// Nothing in his hands: the fire button punches. False once he has drawn a gun.
-    pub fists: bool,
+    pub(crate) fists: bool,
     /// He has a gun on him (found one, or the harness gave it).
-    pub has_gun: bool,
+    pub(crate) has_gun: bool,
     /// Squared up to somebody, and to whom (`Human::id`).
-    pub lock: bool,
-    pub target: u32,
+    pub(crate) lock: bool,
+    pub(crate) target: u32,
     lock_lost: f32,
     nolock: f32,
     /// Seconds his hands stay up after a punch thrown at nobody in particular.
     up_t: f32,
     /// The player's nudge of the fight camera round the pair, radians.
-    pub orbit: f32,
+    pub(crate) orbit: f32,
     cam_k: f32,
     /// Harness and tests: the player fights by himself (advances, jabs and crosses, blocks).
-    pub auto: bool,
+    pub(crate) auto: bool,
     auto_n: u32,
     auto_t: f32,
     /// Harness: what the player's punches are worth, as a factor.
-    pub edge: f32,
+    pub(crate) edge: f32,
     /// Opponents' punches whose moment came this step: (who, what).
-    pub pending: Vec<(u32, Move)>,
-    pub bout: Option<Bout>,
+    pub(crate) pending: Vec<(u32, Move)>,
+    pub(crate) bout: Option<Bout>,
     /// How the last fair fight went: "won", "lost", "" (a story scene reads it).
-    pub result: &'static str,
-    pub wins: u32,
-    pub losses: u32,
+    pub(crate) result: &'static str,
+    pub(crate) wins: u32,
+    pub(crate) losses: u32,
     /// Men the player has put on the floor, and punches landed and taken.
-    pub kos: u32,
-    pub landed: u32,
-    pub taken: u32,
+    pub(crate) kos: u32,
+    pub(crate) landed: u32,
+    pub(crate) taken: u32,
     /// What last happened, for the harness: "jab:clean", "cross:blocked", "hook:slipped", "ko".
-    pub last: String,
+    pub(crate) last: String,
     /// A street fight: how long it has gone on, and whether somebody has rung the police.
-    pub street_t: f32,
-    pub called: bool,
+    pub(crate) street_t: f32,
+    pub(crate) called: bool,
     quiet: f32,
     action: f32,
     melted: bool,
@@ -149,7 +149,7 @@ pub struct Boxing {
     /// Clear ground found for each venue, once its cells are there.
     spots: std::collections::HashMap<usize, (f32, f32)>,
     /// Friends of a coward who have gone down: he sees it and loses heart.
-    pub fallen: u32,
+    pub(crate) fallen: u32,
     /// Who is squared up, been hit, or fighting the player, by human id (`fighter`): asked by
     /// person, never walked.
     fighters: std::collections::BTreeMap<u32, Box<Fighter>>,

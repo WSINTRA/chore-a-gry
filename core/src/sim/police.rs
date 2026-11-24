@@ -5,28 +5,28 @@ use super::*;
 
 #[derive(Default)]
 pub struct Heat {
-    pub points: f32,
-    pub level: u8,
-    pub unseen: f32,
-    pub seen: bool,
-    pub bust_t: f32,
-    pub busting: bool,
+    pub(crate) points: f32,
+    pub(crate) level: u8,
+    pub(crate) unseen: f32,
+    pub(crate) seen: bool,
+    pub(crate) bust_t: f32,
+    pub(crate) busting: bool,
 }
 
 #[derive(Default)]
 pub(crate) struct Heli {
-    pub active: bool,
-    pub down: bool,
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
-    pub vy: f32,
-    pub yaw: f32,
-    pub hp: f32,
-    pub ang: f32,
-    pub fire_cd: f32,
-    pub respawn: f32,
-    pub spin: f32,
+    pub(crate) active: bool,
+    pub(crate) down: bool,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) z: f32,
+    pub(crate) vy: f32,
+    pub(crate) yaw: f32,
+    pub(crate) hp: f32,
+    pub(crate) ang: f32,
+    pub(crate) fire_cd: f32,
+    pub(crate) respawn: f32,
+    pub(crate) spin: f32,
 }
 
 impl Sim {

@@ -24,7 +24,7 @@ use photo::Photo;
 pub struct App {
     /// (The clients see the game only through `scene`, `camera` and the fields below.)
     pub(crate) sim: Sim,
-    pub render: render::Render,
+    pub(crate) render: render::Render,
     pub scene: Scene,
     /// Input gathered by the client itself (the desktop executor's window events); the page's
     /// input arrives through `js` and is added to it.
@@ -47,20 +47,20 @@ pub struct App {
     /// wall-clock seconds since the last snapshot, for `fps`
     wall_t: f32,
     frames: u32,
-    pub fps: f32,
+    pub(crate) fps: f32,
     /// Fixed-step mode (the harness's `?auto=test`): every `frame` advances exactly `FIXED_DT`
     /// of game time, whatever `real_dt` is, so that a run does not depend on the frame rate.
     /// Only `fps` still follows the wall clock. Off in normal play.
-    pub fixed_step: bool,
+    pub(crate) fixed_step: bool,
     /// The game clock: seconds of frames the game has run while it was active, not slowed or
     /// stopped by `speed`. The harness's `wait`, `until` and the other timed steps count it
     /// (snapshot field `clock`), so that with `fixed_step` a scenario does not depend on the
     /// frame rate.
-    pub clock: f64,
+    pub(crate) clock: f64,
     /// STORY HOOK: the story director (core/src/story/).
-    pub story: crate::story::Director,
+    pub(crate) story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
-    pub puppets: crate::gesture::Puppets,
+    pub(crate) puppets: crate::gesture::Puppets,
     /// The features wired in through `feature::Feature` (`feature::all`).
     features: crate::feature::Features,
 }

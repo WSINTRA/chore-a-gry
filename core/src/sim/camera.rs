@@ -3,15 +3,15 @@
 use super::*;
 
 pub struct Cam {
-    pub yaw: f32,
-    pub pitch: f32,
-    pub pos: V3,
-    pub target: V3,
-    pub dist: f32,
-    pub idle: f32,
-    pub shake: f32,
+    pub(crate) yaw: f32,
+    pub(crate) pitch: f32,
+    pub(crate) pos: V3,
+    pub(crate) target: V3,
+    pub(crate) dist: f32,
+    pub(crate) idle: f32,
+    pub(crate) shake: f32,
     /// Vertical field of view, radians (the game's 58 degrees; a story shot's lens changes it).
-    pub fov: f32,
+    pub(crate) fov: f32,
 }
 
 impl Sim {

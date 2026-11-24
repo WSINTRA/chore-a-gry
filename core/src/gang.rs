@@ -19,16 +19,16 @@ use crate::math::{hash, wrap_angle};
 
 /// A piece of the town that is Mallone's.
 pub(crate) struct Turf {
-    pub key: &'static str,
-    pub name: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) name: &'static str,
     /// The lieutenant who runs it, how he fights and what he looks like.
-    pub boss: &'static str,
-    pub style: Style,
-    pub look: u32,
-    pub polys: Vec<Vec<P>>,
-    pub bb: (f32, f32, f32, f32),
+    pub(crate) boss: &'static str,
+    pub(crate) style: Style,
+    pub(crate) look: u32,
+    pub(crate) polys: Vec<Vec<P>>,
+    pub(crate) bb: (f32, f32, f32, f32),
     /// Corners a lookout stands on: where, and the heading he faces.
-    pub corners: Vec<(f32, f32, f32)>,
+    pub(crate) corners: Vec<(f32, f32, f32)>,
 }
 
 impl Turf {
@@ -42,15 +42,15 @@ impl Turf {
 
 /// One of Mallone's respectable businesses.
 pub struct Front {
-    pub key: &'static str,
-    pub name: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) name: &'static str,
     /// What its board says under the name.
-    pub line: &'static str,
+    pub(crate) line: &'static str,
     /// The pavement in front of it, and the way its board faces (a unit vector, towards the road).
-    pub x: f32,
-    pub z: f32,
-    pub face: P,
-    pub turf: usize,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) face: P,
+    pub(crate) turf: usize,
 }
 
 const DEFS: [(&str, &str, &str, Style, u32, &[&str]); 4] = [
@@ -160,35 +160,35 @@ struct Lookout {
 /// The organisation's state in the simulation (`Sim::gang`).
 pub struct Gang {
     /// 0..5: how much of Mallone's attention the player has. Its whole part is the level.
-    pub threat: f32,
+    pub(crate) threat: f32,
     /// Turfs the player knows are his (bit per turf): shown on the map.
-    pub known: u8,
-    pub on_turf: Option<usize>,
+    pub(crate) known: u8,
+    pub(crate) on_turf: Option<usize>,
     /// Seconds since he was last on Mallone's ground, and since a lookout last had sight of him.
-    pub off_t: f32,
-    pub unseen: f32,
+    pub(crate) off_t: f32,
+    pub(crate) unseen: f32,
     lookouts: Vec<Lookout>,
     corner_cd: std::collections::HashMap<(usize, usize), f32>,
     /// A lookout has him in sight and is on the phone.
-    pub seen: bool,
+    pub(crate) seen: bool,
     spawn_t: f32,
     /// Lads sent and beaten since the threat last rose from nothing.
     sent: u32,
     beaten: u32,
     cool: f32,
     /// They are letting him go (off their ground, or the police are here).
-    pub backing: bool,
+    pub(crate) backing: bool,
     back_said: bool,
     /// A story scene's chase: this many of his motors come whatever ground it is.
-    pub forced: Option<u32>,
+    pub(crate) forced: Option<u32>,
     /// Seconds the player's vehicle has been boxed in at a standstill.
     boxed: f32,
     /// Lieutenants put on the floor: seconds until each is about again.
-    pub boss_down: [f32; 4],
-    pub calls: u32,
-    pub last: String,
+    pub(crate) boss_down: [f32; 4],
+    pub(crate) calls: u32,
+    pub(crate) last: String,
     /// The map needs telling again what is known.
-    pub dirty: bool,
+    pub(crate) dirty: bool,
     /// Seconds his motors have all been well off without getting nearer (lost in the streets).
     lost_t: f32,
     /// Mallone's motors, by car id (`motor`): asked by car, never walked.

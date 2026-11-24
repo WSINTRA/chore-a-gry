@@ -9,13 +9,13 @@ use crate::story::Director;
 
 /// What a feature may reach while it runs.
 pub(crate) struct Cx<'a> {
-    pub sim: &'a mut Sim,
-    pub story: &'a mut Director,
+    pub(crate) sim: &'a mut Sim,
+    pub(crate) story: &'a mut Director,
     /// Hour of the day, 0-24 (`App::hour`).
-    pub hour: &'a mut f32,
+    pub(crate) hour: &'a mut f32,
     /// Set by a command to fix the harness's camera at a point looking at a point, each y a
     /// height above the ground there (as `photo` does).
-    pub camera: Option<([f32; 3], [f32; 3])>,
+    pub(crate) camera: Option<([f32; 3], [f32; 3])>,
 }
 
 pub(crate) trait Feature {

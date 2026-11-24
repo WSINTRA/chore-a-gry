@@ -19,8 +19,8 @@ pub(crate) fn rig_surf(models: &[Model]) -> RigSurf {
 
 /// A model in rigid parts: every part is a node positioned at its pivot under its parent.
 pub(crate) struct Rig {
-    pub root: H,
-    pub parts: HashMap<String, H>,
+    pub(crate) root: H,
+    pub(crate) parts: HashMap<String, H>,
 }
 
 impl Rig {
@@ -85,34 +85,34 @@ fn foot_y(py: f32, knee: (f32, f32), foot: (f32, f32), th: f32, fl: f32) -> f32 
 // ---------------------------------------------------------------------------------------------
 
 pub(crate) struct HorseGfx {
-    pub rig: Rig,
+    pub(crate) rig: Rig,
     seed: f32,
     /// eased speed and gait (1 walk, 2 trot, 3 canter) so the legs never snap between paces
     sp: f32,
     gait: f32,
-    pub scale: f32,
+    pub(crate) scale: f32,
 }
 
 /// What a horse is doing this frame.
 pub(crate) struct HorseAnim {
-    pub x: f32,
-    pub z: f32,
-    pub heading: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) heading: f32,
     /// ground speed, m/s, and the stride count (`sim::horse_stride`)
-    pub speed: f32,
-    pub stride: f32,
-    pub t: f32,
+    pub(crate) speed: f32,
+    pub(crate) stride: f32,
+    pub(crate) t: f32,
     /// in the shafts: head carried up, never grazing
-    pub harness: bool,
+    pub(crate) harness: bool,
     /// turning, radians a second (left positive): the neck bends into it
-    pub turn: f32,
+    pub(crate) turn: f32,
 }
 
 /// Points on the horse in world space that the reins run through.
 #[derive(Clone)]
 pub(crate) struct HorsePoints {
-    pub bit: [V3; 2],
-    pub terret: [V3; 2],
+    pub(crate) bit: [V3; 2],
+    pub(crate) terret: [V3; 2],
 }
 
 /// Collar, hames and driving pad for a horse in the shafts, in the horse model's space.

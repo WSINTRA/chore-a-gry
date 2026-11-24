@@ -54,15 +54,15 @@ pub fn band(hour: f32) -> u8 {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
-    pub x: f32,
-    pub z: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
     /// Heading they face (0 = +z).
-    pub face: f32,
-    pub act: Act,
+    pub(crate) face: f32,
+    pub(crate) act: Act,
     /// How far they may be from the spot: the reach of a browse, a walk or a kick-about, and
     /// the leash they come back on.
-    pub r: f32,
-    pub when: u8,
+    pub(crate) r: f32,
+    pub(crate) when: u8,
 }
 
 /// The people at places: which blocks are filled, and who stays where.
@@ -102,16 +102,16 @@ impl Crowd {
 /// What a pedestrian at a place carries.
 #[derive(Clone, Copy, Debug)]
 pub struct Stay {
-    pub cell: (i32, i32),
+    pub(crate) cell: (i32, i32),
     pub idx: u16,
-    pub spot: Spot,
+    pub(crate) spot: Spot,
     /// Where they are heading at the moment (browse, walk, kick).
-    pub to: (f32, f32),
+    pub(crate) to: (f32, f32),
     /// Time until they next do something.
-    pub t: f32,
+    pub(crate) t: f32,
     /// Stepping out of a vehicle's way: seconds left, and which way.
-    pub dodge: f32,
-    pub dodge_dir: (f32, f32),
+    pub(crate) dodge: f32,
+    pub(crate) dodge_dir: (f32, f32),
 }
 
 /// A point of a landmark's own frame (front at local -z, x along it) in the world, for a

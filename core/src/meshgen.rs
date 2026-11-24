@@ -39,13 +39,13 @@ use crate::math::{v3, V3};
 
 #[derive(Default, Clone)]
 pub struct Geo {
-    pub v: Vec<Vertex>,
-    pub t: Vec<TriangleDefinition>,
+    pub(crate) v: Vec<Vertex>,
+    pub(crate) t: Vec<TriangleDefinition>,
     /// When set, every vertex gets this UV (palette lookup).
-    pub uv_fix: Option<(f32, f32)>,
+    pub(crate) uv_fix: Option<(f32, f32)>,
     /// Bone influences, one per vertex, of a skinned mesh read from a file; empty otherwise. The
     /// shape-building functions here know nothing of it.
-    pub w: Vec<Influence>,
+    pub(crate) w: Vec<Influence>,
 }
 
 impl Geo {
@@ -272,13 +272,13 @@ impl Geo {
 // ---------------------------------------------------------------------------------------------
 
 pub struct Model {
-    pub name: String,
+    pub(crate) name: String,
     /// When the part is skinned (`geo.w` is not empty) the positions are in the model's space in
     /// its rest pose and `pivot` is zero.
-    pub geo: Geo,
-    pub height: f32,
+    pub(crate) geo: Geo,
+    pub(crate) height: f32,
     /// Where the part hinges, in the model's space; vertices are stored relative to it.
-    pub pivot: V3,
+    pub(crate) pivot: V3,
 }
 
 /// A bone of a skinned model ("HWM3"). A skinned vertex goes where its bones take it:
@@ -286,24 +286,24 @@ pub struct Model {
 /// `pivot`) x rest position.
 #[derive(Clone, Debug)]
 pub struct Bone {
-    pub name: String,
+    pub(crate) name: String,
     /// Index of the bone it hangs from, -1 for none.
-    pub parent: i32,
+    pub(crate) parent: i32,
     /// The joint it turns about, in the model's space in the rest pose.
-    pub pivot: V3,
+    pub(crate) pivot: V3,
     /// 0: driven by the game's part of the same name. 1: a helper the game derives, which sits
     /// at bone `b`'s joint turned exactly halfway between bones `a` and `b`, pushed out by
     /// `bulge` (metres in its own frame) times the sine of half the angle between them.
-    pub kind: u32,
-    pub a: i32,
-    pub b: i32,
-    pub bulge: V3,
+    pub(crate) kind: u32,
+    pub(crate) a: i32,
+    pub(crate) b: i32,
+    pub(crate) bulge: V3,
 }
 
 /// What a mesh file holds: its parts and, for a skinned one, its bones.
 pub(crate) struct Hwm {
-    pub models: Vec<Model>,
-    pub bones: Vec<Bone>,
+    pub(crate) models: Vec<Model>,
+    pub(crate) bones: Vec<Bone>,
 }
 
 /// The parts of a mesh file (see `parse_hwm_file`).
@@ -573,14 +573,14 @@ pub(crate) fn prop_tex(p: PropModel) -> usize {
 #[derive(Clone, Debug)]
 pub(crate) struct CarInfo {
     /// hip point of the driver
-    pub seat: V3,
-    pub headlamps: Vec<V3>,
-    pub taillamps: Vec<V3>,
-    pub wheel_radius: f32,
+    pub(crate) seat: V3,
+    pub(crate) headlamps: Vec<V3>,
+    pub(crate) taillamps: Vec<V3>,
+    pub(crate) wheel_radius: f32,
     /// how far a front door swings, radians
-    pub door_open: f32,
+    pub(crate) door_open: f32,
     /// height of the roof
-    pub height: f32,
+    pub(crate) height: f32,
 }
 
 /// Every number after `"key"` up to the bracket that closes its value.
@@ -943,20 +943,20 @@ pub fn pal_uv(hex: u32) -> (f32, f32) {
 /// Geometry buckets for one object or map cell.
 #[derive(Default)]
 pub struct Parts {
-    pub solid: Geo,
-    pub glow: Geo,
-    pub gloss: Geo,
+    pub(crate) solid: Geo,
+    pub(crate) glow: Geo,
+    pub(crate) gloss: Geo,
     /// street lamps: lit like `glow`, but a client may bring them up at dusk
-    pub lamp: Geo,
-    pub tex: Vec<(usize, Geo)>,
+    pub(crate) lamp: Geo,
+    pub(crate) tex: Vec<(usize, Geo)>,
     /// where the light comes from after dark: street lamps, shop fronts, lit windows
-    pub lights: Vec<crate::gfx::Light>,
+    pub(crate) lights: Vec<crate::gfx::Light>,
     /// the trees of a map cell (texture `T_TREES`) at three levels of detail, nearest first.
     /// Kept apart from `tex` so that the renderer can draw one of them by distance, or just
     /// the middle one on a client without levels of detail.
-    pub trees: [Geo; 3],
+    pub(crate) trees: [Geo; 3],
     /// open water (`gfx::Mat::Water`), by kind
-    pub water: Vec<(crate::gfx::WaterKind, Geo)>,
+    pub(crate) water: Vec<(crate::gfx::WaterKind, Geo)>,
 }
 
 impl Parts {

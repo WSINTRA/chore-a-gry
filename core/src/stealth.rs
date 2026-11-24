@@ -89,16 +89,16 @@ impl Aware {
 /// What a guard has of the man he might be looking at.
 #[derive(Clone, Copy, Debug)]
 pub struct Seen {
-    pub dist: f32,
+    pub(crate) dist: f32,
     /// Angle between where the guard faces and the man, radians.
-    pub off: f32,
+    pub(crate) off: f32,
     /// Light on the man, 0..1 (`docks::light_at`).
-    pub light: f32,
-    pub crouch: bool,
+    pub(crate) light: f32,
+    pub(crate) crouch: bool,
     /// Running (faster than a walk).
-    pub fast: bool,
+    pub(crate) fast: bool,
     /// Nothing solid between the guard's eyes and some part of him.
-    pub clear: bool,
+    pub(crate) clear: bool,
 }
 
 /// How far a guard can make a man out in this light, crouched or not, running or not.
@@ -239,55 +239,55 @@ pub(crate) fn item_spec(name: &str) -> (f32, f32, &'static str) {
 #[derive(Clone, Debug)]
 pub(crate) struct Guard {
     /// `Human::id` of the man.
-    pub id: u32,
+    pub(crate) id: u32,
     /// Which of `docks::ROUNDS` he walks (`usize::MAX`: he stands at `post`), where he is in it,
     /// and how long he stops there.
-    pub round: usize,
-    pub leg: usize,
-    pub wait: f32,
-    pub post: (f32, f32, f32),
-    pub state: Aware,
-    pub sus: f32,
+    pub(crate) round: usize,
+    pub(crate) leg: usize,
+    pub(crate) wait: f32,
+    pub(crate) post: (f32, f32, f32),
+    pub(crate) state: Aware,
+    pub(crate) sus: f32,
     /// Where he last saw or heard something, and what.
-    pub last: (f32, f32),
-    pub cause: &'static str,
+    pub(crate) last: (f32, f32),
+    pub(crate) cause: &'static str,
     /// The way he is walking (points of the map), and when it was last worked out.
-    pub path: Vec<(f32, f32)>,
-    pub path_t: f32,
+    pub(crate) path: Vec<(f32, f32)>,
+    pub(crate) path_t: f32,
     /// Seconds since he last saw him; time spent looking round where he got to.
-    pub unseen: f32,
-    pub look: f32,
+    pub(crate) unseen: f32,
+    pub(crate) look: f32,
     /// What his eyes did this step: the rate (0 = nothing) and whether he sees him now.
-    pub rate: f32,
-    pub sees: bool,
+    pub(crate) rate: f32,
+    pub(crate) sees: bool,
     /// Seconds he has had him in sight while alert, all told.
-    pub seen_alert: f32,
-    pub style: crate::boxing::Style,
+    pub(crate) seen_alert: f32,
+    pub(crate) style: crate::boxing::Style,
 }
 
 /// A guard dog: penned in the kennel until it is let out, then loose in the yard.
 #[derive(Clone, Debug)]
 pub(crate) struct Dog {
-    pub x: f32,
-    pub z: f32,
-    pub h: f32,
-    pub speed: f32,
-    pub stride: f32,
-    pub free: bool,
-    pub to: (f32, f32),
-    pub t: f32,
-    pub bark: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) h: f32,
+    pub(crate) speed: f32,
+    pub(crate) stride: f32,
+    pub(crate) free: bool,
+    pub(crate) to: (f32, f32),
+    pub(crate) t: f32,
+    pub(crate) bark: f32,
     /// On to the player (smelt him).
-    pub on: bool,
+    pub(crate) on: bool,
 }
 
 /// A fire he has started: where, and seconds left.
 #[derive(Clone, Copy, Debug)]
 pub struct Fire {
-    pub x: f32,
-    pub z: f32,
-    pub left: f32,
-    pub puff: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) left: f32,
+    pub(crate) puff: f32,
 }
 
 #[derive(Default)]
@@ -297,37 +297,37 @@ pub struct Stealth {
     guard_ids: std::collections::BTreeSet<u32>,
     pub(crate) dogs: Vec<Dog>,
     /// Noises this step (cleared once the guards have heard them).
-    pub noises: Vec<(NoiseKind, f32, f32)>,
+    pub(crate) noises: Vec<(NoiseKind, f32, f32)>,
     /// The last noise: what, and how many guards heard it.
-    pub last_noise: &'static str,
-    pub heard_by: u32,
+    pub(crate) last_noise: &'static str,
+    pub(crate) heard_by: u32,
     /// Held in the store room (the captivity start).
-    pub captive: bool,
+    pub(crate) captive: bool,
     /// The store room's door: locked, and how far open (0..1: the client swings it).
-    pub locked: bool,
-    pub door: f32,
+    pub(crate) locked: bool,
+    pub(crate) door: f32,
     /// What he has been given to get out with, and when it comes (game seconds).
-    pub item: Option<String>,
-    pub item_at: f32,
-    pub given: Option<String>,
+    pub(crate) item: Option<String>,
+    pub(crate) item_at: f32,
+    pub(crate) given: Option<String>,
     /// At the door with it: seconds of work done.
-    pub opening: f32,
-    pub lighter: bool,
-    pub lights_off: bool,
-    pub fires: Vec<Fire>,
-    pub dropped: bool,
-    pub alarm: bool,
-    pub chased: bool,
-    pub caught: u32,
-    pub recaught: u32,
-    pub swum: bool,
-    pub escape: &'static str,
+    pub(crate) opening: f32,
+    pub(crate) lighter: bool,
+    pub(crate) lights_off: bool,
+    pub(crate) fires: Vec<Fire>,
+    pub(crate) dropped: bool,
+    pub(crate) alarm: bool,
+    pub(crate) chased: bool,
+    pub(crate) caught: u32,
+    pub(crate) recaught: u32,
+    pub(crate) swum: bool,
+    pub(crate) escape: &'static str,
     /// The van at the bays (`Car::id`).
-    pub van: Option<u32>,
+    pub(crate) van: Option<u32>,
     /// The light on him, the most any guard has on him, how many see him now.
-    pub light: f32,
-    pub detect: f32,
-    pub seen_by: u32,
+    pub(crate) light: f32,
+    pub(crate) detect: f32,
+    pub(crate) seen_by: u32,
     step_t: f32,
     throw_cd: f32,
     was_air: bool,

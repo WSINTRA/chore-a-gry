@@ -33,26 +33,26 @@ const POINT_R: f32 = 0.1;
 /// What a ragdoll needs to know about a vehicle.
 #[derive(Clone, Copy)]
 pub struct CarSnap {
-    pub x: f32,
-    pub z: f32,
-    pub sh: f32,
-    pub ch: f32,
-    pub off: f32,
-    pub rad: f32,
-    pub vx: f32,
-    pub vz: f32,
-    pub top: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) sh: f32,
+    pub(crate) ch: f32,
+    pub(crate) off: f32,
+    pub(crate) rad: f32,
+    pub(crate) vx: f32,
+    pub(crate) vz: f32,
+    pub(crate) top: f32,
 }
 
 pub struct Ragdoll {
-    pub p: [V3; 8],
+    pub(crate) p: [V3; 8],
     prev: [V3; 8],
     len: [f32; 10],
     /// Minimum time left before the character may get back up.
-    pub t: f32,
+    pub(crate) t: f32,
     /// How long the body has been lying still.
-    pub rest: f32,
-    pub frozen: bool,
+    pub(crate) rest: f32,
+    pub(crate) frozen: bool,
     ldt: f32,
 }
 

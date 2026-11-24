@@ -55,21 +55,21 @@ impl Acting {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Perform {
     /// A point in the world to look at (a speaker's face, the player).
-    pub look: Option<[f32; 3]>,
+    pub(crate) look: Option<[f32; 3]>,
     /// Expression, an index into `face::EXPRESSIONS`.
-    pub face: u8,
+    pub(crate) face: u8,
     /// How far speech has the mouth open, 0..1, and how wide (-1 pursed .. 1 spread).
-    pub talk: f32,
-    pub wide: f32,
+    pub(crate) talk: f32,
+    pub(crate) wide: f32,
     /// Hand poses (left, right), indices into `HANDS`; 0 leaves it to the gesture.
-    pub hands: [u8; 2],
+    pub(crate) hands: [u8; 2],
     /// The gesture (index into `GESTURES`) and the seconds since it was asked for.
-    pub gesture: u8,
-    pub gesture_t: f32,
+    pub(crate) gesture: u8,
+    pub(crate) gesture_t: f32,
     /// How they hold themselves, an index into `POSES`.
-    pub pose: u8,
+    pub(crate) pose: u8,
     /// Eyes shut (asleep, or a harness close-up of the lids).
-    pub shut: bool,
+    pub(crate) shut: bool,
 }
 
 /// What a gesture asks of the body.
@@ -77,17 +77,17 @@ pub struct Perform {
 pub struct Body {
     /// Hand targets (left, right) in the figure's own space, feet at the origin and +z ahead,
     /// and how strongly each is wanted, 0..1.
-    pub hands: Option<([V3; 2], [f32; 2])>,
+    pub(crate) hands: Option<([V3; 2], [f32; 2])>,
     /// Hand poses (left, right).
-    pub hand: [u8; 2],
+    pub(crate) hand: [u8; 2],
     /// How far each hand is turned about the forearm (palm up positive), radians.
-    pub wrist: [f32; 2],
+    pub(crate) wrist: [f32; 2],
     /// Added to the head: yaw (left positive), pitch (up positive), roll.
-    pub head: (f32, f32, f32),
+    pub(crate) head: (f32, f32, f32),
     /// Shoulders raised, metres.
-    pub shrug: f32,
+    pub(crate) shrug: f32,
     /// Chest leant forward, radians.
-    pub lean: f32,
+    pub(crate) lean: f32,
 }
 
 impl Default for Body {
@@ -283,7 +283,7 @@ pub fn idle(t: f32) -> (f32, f32, f32) {
 /// The finger bones of one hand of a skinned figure.
 pub struct HandRig {
     /// The hand itself, when it is not one of the game's parts (the left).
-    pub hand: Option<H>,
+    pub(crate) hand: Option<H>,
     idx: [H; 2],
     fng: [H; 2],
     thumb: H,
@@ -360,19 +360,19 @@ pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wr
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Puppet {
     /// Whom: 0 the player, otherwise a `Human::id`.
-    pub id: u32,
-    pub perf: Perform,
+    pub(crate) id: u32,
+    pub(crate) perf: Perform,
     /// What they look at: `player`, `cam`, `ped` (the newest of the others), `left`, `right`,
     /// `up`, `down`, `ahead`; empty for whatever the game does.
-    pub look: String,
+    pub(crate) look: String,
     /// A line being spoken (text, seconds into it, seconds it takes), or a held mouth opening.
-    pub say: Option<(String, f32, f32)>,
-    pub open: Option<f32>,
+    pub(crate) say: Option<(String, f32, f32)>,
+    pub(crate) open: Option<f32>,
     /// A camera on them: its bearing from them (radians), metres off, and the height above
     /// their feet it looks at and from.
-    pub cam: Option<(f32, f32, f32)>,
+    pub(crate) cam: Option<(f32, f32, f32)>,
     /// What the camera looks at, from their feet in their own frame (x their left, z ahead).
-    pub cam_at: (f32, f32, f32),
+    pub(crate) cam_at: (f32, f32, f32),
 }
 
 /// Everybody the harness has made act.

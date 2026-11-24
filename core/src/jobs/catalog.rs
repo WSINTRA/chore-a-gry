@@ -118,22 +118,22 @@ pub enum Act {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Target {
-    pub x: f32,
-    pub z: f32,
-    pub r: f32,
-    pub mode: Mode,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) r: f32,
+    pub(crate) mode: Mode,
     /// Drive targets: has to be (nearly) stopped.
-    pub stop: bool,
+    pub(crate) stop: bool,
     /// Seconds to stay in place.
-    pub dwell: f32,
-    pub act: Act,
-    pub done: bool,
+    pub(crate) dwell: f32,
+    pub(crate) act: Act,
+    pub(crate) done: bool,
     /// Follows the job vehicle (bale stowing).
-    pub follow_car: bool,
+    pub(crate) follow_car: bool,
     /// Search area (centre x, z, radius) shown instead of the exact place until you are close.
-    pub hid: Option<(f32, f32, f32)>,
+    pub(crate) hid: Option<(f32, f32, f32)>,
     /// Index into `Job::props`.
-    pub prop: Option<usize>,
+    pub(crate) prop: Option<usize>,
 }
 
 impl Target {
@@ -152,12 +152,12 @@ impl Target {
 
 #[derive(Clone, Debug)]
 pub struct Stage {
-    pub text: String,
+    pub(crate) text: String,
     pub(crate) targets: Vec<Target>,
     /// Cannot be completed while the police are after you.
-    pub clean: bool,
+    pub(crate) clean: bool,
     /// Starts (or restarts) the clock when the stage begins.
-    pub timer: Option<f32>,
+    pub(crate) timer: Option<f32>,
 }
 
 impl Stage {
@@ -168,55 +168,55 @@ impl Stage {
 
 #[derive(Clone, Debug)]
 pub(crate) struct JobProp {
-    pub kind: PropKind,
-    pub color: u32,
-    pub x: f32,
-    pub z: f32,
-    pub yaw: f32,
-    pub id: u32,
-    pub gone: bool,
+    pub(crate) kind: PropKind,
+    pub(crate) color: u32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) yaw: f32,
+    pub(crate) id: u32,
+    pub(crate) gone: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct Job {
-    pub kind: JobKind,
+    pub(crate) kind: JobKind,
     /// STORY HOOK: the title shown for a story stage (the scene's); empty for the other kinds.
-    pub label: String,
-    pub seed: u32,
-    pub giver: String,
-    pub place: String,
+    pub(crate) label: String,
+    pub(crate) seed: u32,
+    pub(crate) giver: String,
+    pub(crate) place: String,
     pub origin: (f32, f32),
     /// Metres of travel the job was priced on.
-    pub dist: f32,
-    pub stages: Vec<Stage>,
-    pub stage: usize,
-    pub timer: Option<f32>,
-    pub timer_total: f32,
+    pub(crate) dist: f32,
+    pub(crate) stages: Vec<Stage>,
+    pub(crate) stage: usize,
+    pub(crate) timer: Option<f32>,
+    pub(crate) timer_total: f32,
     /// Load / patience / stock / bodywork, 0..100.
-    pub cond: Option<f32>,
-    pub cond_label: &'static str,
-    pub cond_rate: f32,
-    pub cond_min: f32,
-    pub cond_from: usize,
-    pub heat_drain: f32,
-    pub items: u32,
-    pub carrying: bool,
-    pub car: Option<u32>,
-    pub lent: bool,
-    pub car_dmg: f32,
-    pub pay: i64,
-    pub stake: i64,
-    pub rep: i32,
-    pub earned: i64,
+    pub(crate) cond: Option<f32>,
+    pub(crate) cond_label: &'static str,
+    pub(crate) cond_rate: f32,
+    pub(crate) cond_min: f32,
+    pub(crate) cond_from: usize,
+    pub(crate) heat_drain: f32,
+    pub(crate) items: u32,
+    pub(crate) carrying: bool,
+    pub(crate) car: Option<u32>,
+    pub(crate) lent: bool,
+    pub(crate) car_dmg: f32,
+    pub(crate) pay: i64,
+    pub(crate) stake: i64,
+    pub(crate) rep: i32,
+    pub(crate) earned: i64,
     pub(crate) props: Vec<JobProp>,
     /// What is on the vehicle, in the order it went on: lots of scrap, bales.
-    pub load: Vec<PropKind>,
+    pub(crate) load: Vec<PropKind>,
     /// Whoever is being given a lift.
     pub(crate) rider: Option<Rider>,
-    pub time: f32,
-    pub dwell_t: f32,
-    pub dwell_i: usize,
-    pub blocked: bool,
+    pub(crate) time: f32,
+    pub(crate) dwell_t: f32,
+    pub(crate) dwell_i: usize,
+    pub(crate) blocked: bool,
     pub(super) drop_t: f32,
     /// Vehicle to spawn for a Fetch job: kind and colour index.
     pub(super) fetch: (CarKind, usize),
@@ -301,15 +301,15 @@ impl Job {
 
 pub struct Board {
     /// Where to stand to read it.
-    pub x: f32,
-    pub z: f32,
-    pub camp: bool,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) camp: bool,
     /// Unit vector from there to the board itself.
-    pub face: (f32, f32),
+    pub(crate) face: (f32, f32),
     /// What sort of place posts it (`None` at the wagon).
-    pub kind: Option<plan::Kind>,
+    pub(crate) kind: Option<plan::Kind>,
     /// The place's name.
-    pub name: String,
+    pub(crate) name: String,
 }
 
 impl Board {

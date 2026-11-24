@@ -4,13 +4,13 @@
 use super::*;
 
 pub(crate) struct Weapon {
-    pub name: &'static str,
-    pub snd: &'static str,
-    pub dmg: f32,
-    pub rate: f32,
-    pub spread: f32,
-    pub pellets: u32,
-    pub auto: bool,
+    pub(crate) name: &'static str,
+    pub(crate) snd: &'static str,
+    pub(crate) dmg: f32,
+    pub(crate) rate: f32,
+    pub(crate) spread: f32,
+    pub(crate) pellets: u32,
+    pub(crate) auto: bool,
 }
 
 pub(crate) const WEAPONS: [Weapon; 4] = [
@@ -21,10 +21,10 @@ pub(crate) const WEAPONS: [Weapon; 4] = [
 ];
 
 pub(crate) struct Rocket {
-    pub id: u32,
-    pub p: V3,
-    pub d: V3,
-    pub life: f32,
+    pub(crate) id: u32,
+    pub(crate) p: V3,
+    pub(crate) d: V3,
+    pub(crate) life: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -36,33 +36,33 @@ pub enum PickKind {
 }
 
 pub struct Pickup {
-    pub id: u32,
-    pub kind: PickKind,
-    pub x: f32,
-    pub z: f32,
-    pub ttl: f32,
-    pub amount: i64,
+    pub(crate) id: u32,
+    pub(crate) kind: PickKind,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) ttl: f32,
+    pub(crate) amount: i64,
     /// 0 = an ordinary pickup. 1 = job marker, 2 = work board: markers only, never collected.
-    pub tag: u8,
+    pub(crate) tag: u8,
 }
 
 /// Loose street object that can be knocked over and thrown around.
 #[derive(Default)]
 pub struct Prop {
-    pub id: u32,
-    pub kind: PropKind,
-    pub color: u32,
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
-    pub vx: f32,
-    pub vy: f32,
-    pub vz: f32,
-    pub yaw: f32,
-    pub tumble: f32,
-    pub spin: f32,
+    pub(crate) id: u32,
+    pub(crate) kind: PropKind,
+    pub(crate) color: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) z: f32,
+    pub(crate) vx: f32,
+    pub(crate) vy: f32,
+    pub(crate) vz: f32,
+    pub(crate) yaw: f32,
+    pub(crate) tumble: f32,
+    pub(crate) spin: f32,
     /// 0 standing, 1 airborne, 2 lying
-    pub state: u8,
+    pub(crate) state: u8,
 }
 
 pub(super) enum Hit {

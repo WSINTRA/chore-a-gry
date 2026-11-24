@@ -143,14 +143,14 @@ pub struct Render {
     /// what the client draws (`gfx::Caps`)
     caps: Caps,
     /// Hour of the day, 0-24: set by the app before `sync`.
-    pub hour: f32,
+    pub(crate) hour: f32,
     /// Harness: hold every parked car's doors this far open (0..1) and its wheels at this lock
     /// (-1..1), for looking at them.
-    pub show: Option<(f32, f32)>,
+    pub(crate) show: Option<(f32, f32)>,
     /// STORY HOOK: a cut scene or a conversation: Ladjo's hands are empty.
-    pub story_unarmed: bool,
+    pub(crate) story_unarmed: bool,
     /// BOXING HOOK: the ring, Mallone's boards, the Gazette's billboards (`render/fightgfx.rs`).
-    pub extra: fightgfx::Extra,
+    pub(crate) extra: fightgfx::Extra,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
@@ -170,7 +170,7 @@ pub struct Render {
     heli_rotor: H,
     heli_tail: H,
     /// fire, smoke, sparks and the rest (`fx.rs`); its settings are `gfx fx_<name>`
-    pub fx: crate::fx::Effects,
+    pub(crate) fx: crate::fx::Effects,
     tracers: Vec<(H, f32)>,
     tracers_cop: Vec<(H, f32)>,
     tr_next: usize,

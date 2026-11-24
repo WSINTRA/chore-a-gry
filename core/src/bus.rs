@@ -27,19 +27,19 @@ const STOPS: [(&str, P); 7] = [("Bus Station", [-700.0, -552.0]), ("High Street"
 
 pub(crate) struct Stop {
     /// The junction (node of the road graph) the route goes to next.
-    pub at: (i32, i32),
+    pub(crate) at: (i32, i32),
     /// The stop on the approach to this junction, if there is one.
-    pub stop: Option<BusStop>,
+    pub(crate) stop: Option<BusStop>,
 }
 
 /// A stop beside the bus's lane on the way in to a junction of the route.
 #[derive(Clone, Debug)]
 pub(crate) struct BusStop {
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Where it is: on the bus's near side of its edge.
-    pub spot: Spot,
+    pub(crate) spot: Spot,
     /// Metres along the edge from the junction the bus comes from (the way it travels).
-    pub s: f32,
+    pub(crate) s: f32,
 }
 
 /// The 12 Circular as a loop of junctions: every junction on the way, in order; the last leads

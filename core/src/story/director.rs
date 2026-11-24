@@ -29,13 +29,13 @@ pub(crate) const KNOWN: u8 = 3;
 /// What persists in a save.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
-    pub done: BTreeSet<String>,
-    pub flags: BTreeSet<String>,
-    pub words: BTreeMap<String, u8>,
-    pub standing: BTreeMap<String, i32>,
-    pub items: BTreeMap<String, i32>,
+    pub(crate) done: BTreeSet<String>,
+    pub(crate) flags: BTreeSet<String>,
+    pub(crate) words: BTreeMap<String, u8>,
+    pub(crate) standing: BTreeMap<String, i32>,
+    pub(crate) items: BTreeMap<String, i32>,
     /// The scene being played (it restarts from its beginning after a reload).
-    pub scene: Option<String>,
+    pub(crate) scene: Option<String>,
 }
 
 impl State {
@@ -153,18 +153,18 @@ struct Label {
 }
 
 pub struct Director {
-    pub st: State,
+    pub(crate) st: State,
     run: Option<Run>,
-    pub out: Vec<Out>,
+    pub(crate) out: Vec<Out>,
     labels: Vec<Label>,
     /// The page's wordbook overlay (`story book on`).
-    pub book: bool,
+    pub(crate) book: bool,
     /// The camera this frame: position, target, vertical field of view (radians).
-    pub camera: Option<([f32; 3], [f32; 3], f32)>,
+    pub(crate) camera: Option<([f32; 3], [f32; 3], f32)>,
     /// Movement and weapons are taken away (a cut scene or a conversation).
-    pub control: bool,
+    pub(crate) control: bool,
     /// Begin the first scene of a fresh game on its own.
-    pub autostart: bool,
+    pub(crate) autostart: bool,
     ui_last: String,
     /// Durations the page reported for takes it is playing.
     takes: BTreeMap<String, f32>,
@@ -176,11 +176,11 @@ pub struct Director {
     pick_cmd: Option<usize>,
     next_req: bool,
     /// Problems running the story (a place that is not there ...): shown in the snapshot.
-    pub errors: Vec<String>,
+    pub(crate) errors: Vec<String>,
     time: f32,
     /// How loud the take that is playing is just now, 0..1 as the page measures it; below zero
     /// when none is playing (the mouth then follows the words of the line).
-    pub voice_level: f32,
+    pub(crate) voice_level: f32,
     /// A scene has set Ladjo's performance (it is cleared when the scene is over).
     acted: bool,
 }

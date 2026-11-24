@@ -11,19 +11,19 @@ use crate::math::{Rng, hash, wrap_angle};
 pub const COURSE_MEN: [(f32, f32); 3] = [(0.75, 0.35), (-1.7, 1.3), (2.3, 1.6)];
 
 pub struct Horse {
-    pub id: u32,
-    pub cell: (i32, i32),
-    pub spot: HorseSpot,
-    pub x: f32,
-    pub z: f32,
-    pub h: f32,
-    pub speed: f32,
+    pub(crate) id: u32,
+    pub(crate) cell: (i32, i32),
+    pub(crate) spot: HorseSpot,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) h: f32,
+    pub(crate) speed: f32,
     /// Stride count, as for a horse in harness (`sim::horse_stride`).
-    pub stride: f32,
+    pub(crate) stride: f32,
     /// Head up and looking: somebody is close.
-    pub alert: bool,
+    pub(crate) alert: bool,
     /// Not there at the moment (the player's cob while it has been chored).
-    pub away: bool,
+    pub(crate) away: bool,
     /// Seconds left grazing where it stands.
     t: f32,
     tx: f32,
@@ -35,12 +35,12 @@ pub struct Horse {
 /// Something that runs: the dog or the hare.
 #[derive(Clone, Copy, Default, Debug)]
 pub(crate) struct Runner {
-    pub x: f32,
-    pub z: f32,
-    pub h: f32,
-    pub speed: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) h: f32,
+    pub(crate) speed: f32,
     /// Stride count; the fraction is the place in the gallop.
-    pub stride: f32,
+    pub(crate) stride: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -70,22 +70,22 @@ impl CoursePhase {
 }
 
 pub struct Course {
-    pub id: u32,
-    pub cell: (i32, i32),
-    pub spot: CourseSpot,
-    pub phase: CoursePhase,
-    pub t: f32,
+    pub(crate) id: u32,
+    pub(crate) cell: (i32, i32),
+    pub(crate) spot: CourseSpot,
+    pub(crate) phase: CoursePhase,
+    pub(crate) t: f32,
     pub(crate) dog: Runner,
     pub(crate) hare: Runner,
     /// The hare is in the field (she is out of sight in the hedge otherwise).
-    pub hare_out: bool,
+    pub(crate) hare_out: bool,
     /// The hare's line, in the field's own frame: (metres up the field, metres to the right).
     path: Vec<(f32, f32)>,
     wp: usize,
     /// Courses run since the field was loaded.
-    pub runs: u32,
+    pub(crate) runs: u32,
     /// Closest the dog got to the hare in the last course, metres.
-    pub closest: f32,
+    pub(crate) closest: f32,
 }
 
 const HARE_SPEED: f32 = 12.5;

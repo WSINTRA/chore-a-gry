@@ -86,46 +86,46 @@ impl Move {
 
 #[derive(Clone, Debug)]
 pub struct Moves {
-    pub state: Move,
+    pub(crate) state: Move,
     /// Seconds in the present state.
-    pub t: f32,
+    pub(crate) t: f32,
     /// Ground velocity he is carrying, m/s.
-    pub vx: f32,
-    pub vz: f32,
+    pub(crate) vx: f32,
+    pub(crate) vz: f32,
     /// Breath for sprinting, 0..1, and whether he has run it out.
-    pub stamina: f32,
-    pub blown: bool,
-    pub sprinting: bool,
+    pub(crate) stamina: f32,
+    pub(crate) blown: bool,
+    pub(crate) sprinting: bool,
     rest: f32,
     /// A roll: the world direction it goes, which way that is for him (-1 left, 1 right, 0
     /// ahead), and the run-up velocity it carries on with.
-    pub rdx: f32,
-    pub rdz: f32,
-    pub side: f32,
+    pub(crate) rdx: f32,
+    pub(crate) rdz: f32,
+    pub(crate) side: f32,
     carry: (f32, f32),
     roll_from: (f32, f32),
     /// Metres the last roll covered.
-    pub roll_dist: f32,
+    pub(crate) roll_dist: f32,
     /// The jump: where he took off, the highest the feet got, and the last one's peak above
     /// the take-off; whether it was from a sprint.
-    pub takeoff_y: f32,
-    pub peak_y: f32,
-    pub last_peak: f32,
+    pub(crate) takeoff_y: f32,
+    pub(crate) peak_y: f32,
+    pub(crate) last_peak: f32,
     /// How hard the last landing was, 0..1 (1 = a roll-out), and how it went.
-    pub impact: f32,
-    pub last_land: &'static str,
+    pub(crate) impact: f32,
+    pub(crate) last_land: &'static str,
     /// What he stands on: 0 the ground, 1 the top of something built (a wall, a shed), 2 a vehicle.
-    pub on: u8,
-    pub on_car: Option<u32>,
+    pub(crate) on: u8,
+    pub(crate) on_car: Option<u32>,
     /// How much of a sprint he is in, 0..1, smoothed (for the camera and the body).
-    pub sprint_k: f32,
+    pub(crate) sprint_k: f32,
     /// Field of view as a multiple of the usual, smoothed (the kick of a sprint).
-    pub fov: f32,
+    pub(crate) fov: f32,
     jump_latch: bool,
     /// STEALTH: crouched (C), sneaking along low and quiet (`stealth.rs`).
-    pub crouch: bool,
+    pub(crate) crouch: bool,
     /// In water too deep to stand in: swimming, head and shoulders out.
-    pub swim: bool,
+    pub(crate) swim: bool,
     /// Double taps of A and D: seconds since each was last let go, and whether it is down.
     tap: [f32; 2],
     held: [bool; 2],

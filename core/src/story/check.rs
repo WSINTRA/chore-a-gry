@@ -35,15 +35,15 @@ pub(crate) fn place_known(name: &str, known: &[String]) -> bool {
 /// A place a scene needs that a town does not have yet, with what stands in for it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Needed {
-    pub scene: String,
-    pub name: String,
-    pub fallback: String,
+    pub(crate) scene: String,
+    pub(crate) name: String,
+    pub(crate) fallback: String,
     /// Which town lacks it: "lattice", "network" or "both".
-    pub missing_in: String,
+    pub(crate) missing_in: String,
 }
 
 pub struct Report {
-    pub issues: Vec<Issue>,
+    pub(crate) issues: Vec<Issue>,
     pub needed: Vec<Needed>,
 }
 

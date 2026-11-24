@@ -63,13 +63,13 @@ pub(crate) fn horse_gait(v: f32) -> u8 {
 }
 
 pub(crate) struct Spec {
-    pub len: f32,
-    pub w: f32,
-    pub h: f32,
-    pub max: f32,
-    pub acc: f32,
-    pub hp: f32,
-    pub mass: f32,
+    pub(crate) len: f32,
+    pub(crate) w: f32,
+    pub(crate) h: f32,
+    pub(crate) max: f32,
+    pub(crate) acc: f32,
+    pub(crate) hp: f32,
+    pub(crate) mass: f32,
 }
 
 impl CarKind {
@@ -120,79 +120,79 @@ pub enum Driver {
 
 #[derive(Clone, Default)]
 pub struct Ai {
-    pub chase: bool,
-    pub fi: i32,
-    pub fj: i32,
-    pub ti: i32,
-    pub tj: i32,
-    pub ni: i32,
-    pub nj: i32,
-    pub panic: f32,
-    pub ignore: f32,
-    pub blocked_t: f32,
-    pub los_t: f32,
-    pub see: bool,
-    pub direct: bool,
-    pub fire_cd: f32,
-    pub replan: f32,
+    pub(crate) chase: bool,
+    pub(crate) fi: i32,
+    pub(crate) fj: i32,
+    pub(crate) ti: i32,
+    pub(crate) tj: i32,
+    pub(crate) ni: i32,
+    pub(crate) nj: i32,
+    pub(crate) panic: f32,
+    pub(crate) ignore: f32,
+    pub(crate) blocked_t: f32,
+    pub(crate) los_t: f32,
+    pub(crate) see: bool,
+    pub(crate) direct: bool,
+    pub(crate) fire_cd: f32,
+    pub(crate) replan: f32,
     /// The town bus (`bus.rs`): the place on its route of the junction it is heading for.
-    pub bus: Option<u8>,
+    pub(crate) bus: Option<u8>,
     /// How long it has stood at the stop it is at (0 when it is not at one).
-    pub wait: f32,
+    pub(crate) wait: f32,
 }
 
 #[derive(Default)]
 pub struct Car {
-    pub id: u32,
+    pub(crate) id: u32,
     /// On the deck of a bridge rather than the road under it (`world::level`).
-    pub upper: bool,
-    pub kind: CarKind,
-    pub color: u32,
-    pub x: f32,
-    pub z: f32,
-    pub h: f32,
-    pub vx: f32,
-    pub vz: f32,
-    pub hp: f32,
-    pub throttle: f32,
-    pub steer: f32,
-    pub hb: bool,
-    pub driver: Driver,
-    pub ai: Option<Ai>,
-    pub officers: u8,
-    pub wreck: bool,
-    pub burn: f32,
-    pub wreck_t: f32,
-    pub stuck: f32,
-    pub rev: f32,
-    pub rev_steer: f32,
+    pub(crate) upper: bool,
+    pub(crate) kind: CarKind,
+    pub(crate) color: u32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) h: f32,
+    pub(crate) vx: f32,
+    pub(crate) vz: f32,
+    pub(crate) hp: f32,
+    pub(crate) throttle: f32,
+    pub(crate) steer: f32,
+    pub(crate) hb: bool,
+    pub(crate) driver: Driver,
+    pub(crate) ai: Option<Ai>,
+    pub(crate) officers: u8,
+    pub(crate) wreck: bool,
+    pub(crate) burn: f32,
+    pub(crate) wreck_t: f32,
+    pub(crate) stuck: f32,
+    pub(crate) rev: f32,
+    pub(crate) rev_steer: f32,
     pub fx_t: f32,
-    pub p_hit: bool,
-    pub pristine: bool,
-    pub dead: bool,
-    pub roll: f32,
-    pub rad: f32,
-    pub off: f32,
+    pub(crate) p_hit: bool,
+    pub(crate) pristine: bool,
+    pub(crate) dead: bool,
+    pub(crate) roll: f32,
+    pub(crate) rad: f32,
+    pub(crate) off: f32,
     /// In use by the current job: never tidied away.
-    pub job: bool,
+    pub(crate) job: bool,
     /// Extra top speed and pull as a fraction (engine tune).
-    pub boost: f32,
+    pub(crate) boost: f32,
     /// Distance travelled along its own heading, metres (wheels turn by it).
-    pub odo: f32,
+    pub(crate) odo: f32,
     /// Turn rate, radians a second.
-    pub yaw_rate: f32,
+    pub(crate) yaw_rate: f32,
     // --- horse and trap only ---
     /// Driver is asking for more than a trot (Shift for the player, fright for others).
-    pub push: bool,
+    pub(crate) push: bool,
     /// Wind left for cantering, 0..1; `blown` until it has some back.
-    pub wind: f32,
-    pub blown: bool,
+    pub(crate) wind: f32,
+    pub(crate) blown: bool,
     /// Seconds the horse will run on whatever the driver wants: it has taken fright.
-    pub bolt: f32,
+    pub(crate) bolt: f32,
     /// Speed the driver is holding the horse to (0 = whatever the pace allows).
-    pub pace: f32,
+    pub(crate) pace: f32,
     /// Stride count (see `horse_stride`); the fraction is where the legs are in the stride.
-    pub stride: f32,
+    pub(crate) stride: f32,
 }
 
 impl Car {

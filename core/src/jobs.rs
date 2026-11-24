@@ -48,16 +48,16 @@ pub(crate) const GRY_HOME: (f32, f32) = (-75.0, -46.0);
 /// front door when the motor pulls up, get in and sit.
 #[derive(Clone, Debug)]
 pub(crate) struct Rider {
-    pub x: f32,
-    pub z: f32,
-    pub heading: f32,
-    pub phase: f32,
-    pub speed: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) heading: f32,
+    pub(crate) phase: f32,
+    pub(crate) speed: f32,
     /// which townsperson (as `Human::look`)
-    pub look: u32,
-    pub state: RiderState,
+    pub(crate) look: u32,
+    pub(crate) state: RiderState,
     /// seconds into `Reach` or `In`
-    pub t: f32,
+    pub(crate) t: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -75,38 +75,38 @@ const RIDER_IN: f32 = 0.75;
 /// What the renderer needs to draw the passenger.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RiderView {
-    pub x: f32,
-    pub z: f32,
-    pub heading: f32,
-    pub phase: f32,
-    pub speed: f32,
-    pub look: u32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) heading: f32,
+    pub(crate) phase: f32,
+    pub(crate) speed: f32,
+    pub(crate) look: u32,
     /// the vehicle they are getting into or sat in
-    pub car: Option<u32>,
-    pub state: RiderState,
+    pub(crate) car: Option<u32>,
+    pub(crate) state: RiderState,
     /// how far through `Reach` or `In`, 0..1
-    pub k: f32,
+    pub(crate) k: f32,
 }
 
 /// What the job has put on a vehicle, and what the player has in his arms.
 #[derive(Clone, Debug, Default)]
 pub struct LoadView {
-    pub car: Option<u32>,
-    pub load: Vec<PropKind>,
-    pub carrying: bool,
+    pub(crate) car: Option<u32>,
+    pub(crate) load: Vec<PropKind>,
+    pub(crate) carrying: bool,
 }
 
 pub(crate) struct Offer {
-    pub job: Job,
-    pub locked: bool,
+    pub(crate) job: Job,
+    pub(crate) locked: bool,
 }
 
 /// One line of the list shown at a board.
 pub struct Row {
-    pub title: String,
-    pub desc: String,
-    pub pay: String,
-    pub lock: String,
+    pub(crate) title: String,
+    pub(crate) desc: String,
+    pub(crate) pay: String,
+    pub(crate) lock: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -120,37 +120,37 @@ enum Yard {
 }
 
 pub struct Jobs {
-    pub active: Option<Job>,
-    pub rep: i32,
-    pub done: u32,
-    pub owned: u8,
-    pub upgrades: u8,
+    pub(crate) active: Option<Job>,
+    pub(crate) rep: i32,
+    pub(crate) done: u32,
+    pub(crate) owned: u8,
+    pub(crate) upgrades: u8,
     /// Board the player is standing at.
-    pub at_board: Option<usize>,
+    pub(crate) at_board: Option<usize>,
     pub(crate) offers: Vec<Offer>,
     offers_key: (i32, i32, u32, usize),
-    pub page: u8,
-    pub rows: Vec<Row>,
-    pub menu_title: String,
-    pub menu_note: String,
+    pub(crate) page: u8,
+    pub(crate) rows: Vec<Row>,
+    pub(crate) menu_title: String,
+    pub(crate) menu_note: String,
     yard: Vec<Yard>,
     /// Result of the last job: "done:scrap", "failed:lift".
-    pub last: String,
-    pub last_pay: i64,
-    pub banner: (String, String, bool),
-    pub banner_t: f32,
+    pub(crate) last: String,
+    pub(crate) last_pay: i64,
+    pub(crate) banner: (String, String, bool),
+    pub(crate) banner_t: f32,
     /// Progress changed and wants saving (the page keeps it in localStorage).
-    pub dirty: bool,
+    pub(crate) dirty: bool,
     save_t: f32,
     saved: (i64, usize),
     track: (u32, f32),
     cancel_t: f32,
     sync_t: f32,
-    pub boards: Vec<(f32, f32, bool)>,
+    pub(crate) boards: Vec<(f32, f32, bool)>,
     boards_cell: (i32, i32),
     hint_t: f32,
     /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
-    pub cob_away: bool,
+    pub(crate) cob_away: bool,
     /// The player's own vehicles, by car id: the slot each fills (1 hot hatch, 2 van, 3 4x4).
     /// They are never tidied away. Asked by car (`own_of`), never walked.
     own: std::collections::BTreeMap<u32, u8>,

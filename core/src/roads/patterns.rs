@@ -75,17 +75,17 @@ fn near_base(ctx: &Ctx, base: usize, p: P, max: f32) -> f32 {
 }
 
 pub struct GridOpt {
-    pub angle: f32,
-    pub row: f32,
-    pub block: f32,
-    pub alleys: bool,
-    pub long: Class,
-    pub cross: Class,
+    pub(crate) angle: f32,
+    pub(crate) row: f32,
+    pub(crate) block: f32,
+    pub(crate) alleys: bool,
+    pub(crate) long: Class,
+    pub(crate) cross: Class,
     /// Streets keep this far inside the outline and from the roads round it (a plot's depth).
-    pub margin: f32,
+    pub(crate) margin: f32,
     /// ... and then run on to join a road within this distance.
-    pub reach: f32,
-    pub theme: Theme,
+    pub(crate) reach: f32,
+    pub(crate) theme: Theme,
 }
 
 pub fn grid(ctx: &mut Ctx, d: &District, o: GridOpt) {
@@ -240,19 +240,19 @@ impl Field {
 
 pub struct RingOpt {
     /// Distance of the first loop from the outline and the roads round it.
-    pub first: f32,
+    pub(crate) first: f32,
     /// ... and of each loop from the one outside it.
-    pub spacing: f32,
-    pub class: Class,
-    pub theme: Theme,
+    pub(crate) spacing: f32,
+    pub(crate) class: Class,
+    pub(crate) theme: Theme,
     /// How many loops at most.
-    pub max: usize,
+    pub(crate) max: usize,
     /// Roughly how many ways in.
-    pub gates: usize,
+    pub(crate) gates: usize,
     /// How far from a road the bare edge of the district counts as being.
-    pub edge: f32,
+    pub(crate) edge: f32,
     /// Culs-de-sac are run into any land left further than this from a road (0: none).
-    pub infill: f32,
+    pub(crate) infill: f32,
 }
 
 pub fn rings(ctx: &mut Ctx, d: &District, o: RingOpt) {

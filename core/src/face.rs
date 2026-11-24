@@ -80,14 +80,14 @@ pub struct Rig {
 /// What a face is asked to do this frame.
 #[derive(Clone, Copy, Default)]
 pub struct Want {
-    pub expr: u8,
+    pub(crate) expr: u8,
     /// Where the eyes should point in the head's own space: yaw (left positive) and pitch.
-    pub gaze: (f32, f32),
+    pub(crate) gaze: (f32, f32),
     /// Speech: mouth open 0..1 and spread -1..1.
-    pub talk: f32,
-    pub wide: f32,
+    pub(crate) talk: f32,
+    pub(crate) wide: f32,
     /// Eyes shut (the dead, the knocked out).
-    pub shut: bool,
+    pub(crate) shut: bool,
 }
 
 /// Finds the face bones among a skinned figure's bones (`nodes` are their scene nodes, in the

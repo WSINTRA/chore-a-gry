@@ -282,28 +282,28 @@ pub fn cell_kind(ci: i32, cj: i32) -> CellKind {
 
 #[derive(Clone, Copy)]
 pub struct Collider {
-    pub min_x: f32,
-    pub max_x: f32,
-    pub min_z: f32,
-    pub max_z: f32,
+    pub(crate) min_x: f32,
+    pub(crate) max_x: f32,
+    pub(crate) min_z: f32,
+    pub(crate) max_z: f32,
     /// Absolute height of the top.
-    pub h: f32,
-    pub los: bool,
+    pub(crate) h: f32,
+    pub(crate) los: bool,
 }
 
 /// Something solid standing at an angle to the map: a box of half-sizes `hx` by `hz` about
 /// (`cx`, `cz`), its local x axis along the unit vector (`ax`, `az`).
 #[derive(Clone, Copy)]
 pub struct Obb {
-    pub cx: f32,
-    pub cz: f32,
-    pub ax: f32,
-    pub az: f32,
-    pub hx: f32,
-    pub hz: f32,
+    pub(crate) cx: f32,
+    pub(crate) cz: f32,
+    pub(crate) ax: f32,
+    pub(crate) az: f32,
+    pub(crate) hx: f32,
+    pub(crate) hz: f32,
     /// Absolute height of the top.
-    pub h: f32,
-    pub los: bool,
+    pub(crate) h: f32,
+    pub(crate) los: bool,
 }
 
 impl Obb {
@@ -370,65 +370,65 @@ impl PropKind {
 
 #[derive(Clone, Copy)]
 pub struct PropSpawn {
-    pub kind: PropKind,
-    pub x: f32,
-    pub z: f32,
-    pub yaw: f32,
-    pub color: u32,
+    pub(crate) kind: PropKind,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) yaw: f32,
+    pub(crate) color: u32,
 }
 
 /// A horse that lives in a cell (the simulation gives it life, see animals.rs).
 #[derive(Clone, Copy, Debug)]
 pub struct HorseSpot {
-    pub x: f32,
-    pub z: f32,
-    pub yaw: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) yaw: f32,
     /// 0 piebald, 1 bay, 2 skewbald, 3 grey.
-    pub coat: u8,
+    pub(crate) coat: u8,
     /// Size against the standard 14.2 hand cob.
-    pub scale: f32,
+    pub(crate) scale: f32,
     /// How far it wanders from its spot, metres; 0 = tethered.
-    pub roam: f32,
+    pub(crate) roam: f32,
     /// The player's own cob, on the green by the wagon.
-    pub home: bool,
+    pub(crate) home: bool,
 }
 
 /// A coursing field: where the men stand with the dog, and the line the hare is run on.
 #[derive(Clone, Copy, Debug)]
 pub struct CourseSpot {
     /// The slip: where the dog is held.
-    pub x: f32,
-    pub z: f32,
+    pub(crate) x: f32,
+    pub(crate) z: f32,
     /// Heading of the run, up the field from the slip.
-    pub yaw: f32,
+    pub(crate) yaw: f32,
     /// Distance to the far hedge.
-    pub len: f32,
+    pub(crate) len: f32,
     /// Room either side of the line.
-    pub half: f32,
+    pub(crate) half: f32,
 }
 
 pub struct Cell {
     /// Horses standing or loose in this cell.
-    pub horses: Vec<HorseSpot>,
-    pub coursing: Vec<CourseSpot>,
-    pub props: Vec<PropSpawn>,
-    pub colliders: Vec<Collider>,
-    pub parked: Vec<(f32, f32, f32)>,
-    pub pickups: Vec<(f32, f32)>,
+    pub(crate) horses: Vec<HorseSpot>,
+    pub(crate) coursing: Vec<CourseSpot>,
+    pub(crate) props: Vec<PropSpawn>,
+    pub(crate) colliders: Vec<Collider>,
+    pub(crate) parked: Vec<(f32, f32, f32)>,
+    pub(crate) pickups: Vec<(f32, f32)>,
     pub kind: CellKind,
     /// Solid things that stand at an angle (the houses along a curving street).
-    pub obbs: Vec<Obb>,
+    pub(crate) obbs: Vec<Obb>,
 }
 
 #[derive(Default)]
 pub struct World {
-    pub cells: HashMap<(i32, i32), Cell>,
+    pub(crate) cells: HashMap<(i32, i32), Cell>,
     /// Geometry of freshly generated cells, waiting for the renderer.
-    pub new_geo: Vec<((i32, i32), Parts)>,
+    pub(crate) new_geo: Vec<((i32, i32), Parts)>,
     /// Cells generated since last drained (sim spawns parked cars / pickups).
-    pub fresh: Vec<(i32, i32)>,
+    pub(crate) fresh: Vec<(i32, i32)>,
     /// Cells dropped since last drained.
-    pub dropped: Vec<(i32, i32)>,
+    pub(crate) dropped: Vec<(i32, i32)>,
 }
 
 impl World {

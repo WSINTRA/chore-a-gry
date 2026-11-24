@@ -5,9 +5,9 @@ use super::layout::{Land, PlotKind};
 use super::*;
 
 pub struct Image {
-    pub w: usize,
-    pub h: usize,
-    pub px: Vec<u8>,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
+    pub(crate) px: Vec<u8>,
     x0: f32,
     z0: f32,
     s: f32,

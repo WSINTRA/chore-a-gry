@@ -26,29 +26,29 @@ pub mod moves;
 
 #[derive(Default, Clone, Copy)]
 pub struct Input {
-    pub fwd: f32,
-    pub strafe: f32,
-    pub sprint: bool,
-    pub jump: bool,
-    pub fire: bool,
-    pub use_pressed: bool,
-    pub weapon: Option<usize>,
-    pub wheel: i32,
-    pub mdx: f32,
-    pub mdy: f32,
+    pub(crate) fwd: f32,
+    pub(crate) strafe: f32,
+    pub(crate) sprint: bool,
+    pub(crate) jump: bool,
+    pub(crate) fire: bool,
+    pub(crate) use_pressed: bool,
+    pub(crate) weapon: Option<usize>,
+    pub(crate) wheel: i32,
+    pub(crate) mdx: f32,
+    pub(crate) mdy: f32,
     /// Abandon the current job (X).
-    pub cancel: bool,
+    pub(crate) cancel: bool,
     // BOXING HOOK: the fighting keys (`fight.rs`): the rear hand (held), square up (Q), slip or
     // duck (C), shove (V), put a gun away (G). The last four are presses.
-    pub alt: bool,
-    pub lock: bool,
-    pub slip: bool,
-    pub shove: bool,
-    pub holster: bool,
+    pub(crate) alt: bool,
+    pub(crate) lock: bool,
+    pub(crate) slip: bool,
+    pub(crate) shove: bool,
+    pub(crate) holster: bool,
     /// MOVES: a roll asked for this frame: 1 left, 2 right, 4 the roll key Z (left or right with A or D held, else forward).
-    pub roll: u8,
+    pub(crate) roll: u8,
     /// STEALTH: T throws a bolt where he looks (`stealth.rs`). (C, `slip`, crouches when his hands are down.)
-    pub throw: bool,
+    pub(crate) throw: bool,
 }
 
 pub enum Fx {
@@ -67,31 +67,31 @@ pub enum Fx {
 }
 
 pub struct Sim {
-    pub world: World,
-    pub rng: Rng,
-    pub time: f32,
-    pub player: Player,
-    pub cars: Vec<Car>,
-    pub humans: Vec<Human>,
+    pub(crate) world: World,
+    pub(crate) rng: Rng,
+    pub(crate) time: f32,
+    pub(crate) player: Player,
+    pub(crate) cars: Vec<Car>,
+    pub(crate) humans: Vec<Human>,
     pub(crate) rockets: Vec<Rocket>,
-    pub pickups: Vec<Pickup>,
-    pub props: Vec<Prop>,
+    pub(crate) pickups: Vec<Pickup>,
+    pub(crate) props: Vec<Prop>,
     /// Broken hydrants: (x, z, seconds left)
-    pub jets: Vec<(f32, f32, f32)>,
-    pub skid: f32,
+    pub(crate) jets: Vec<(f32, f32, f32)>,
+    pub(crate) skid: f32,
     scream_cd: f32,
     pub(crate) heli: Heli,
-    pub heat: Heat,
-    pub cam: Cam,
-    pub fx: Vec<Fx>,
-    pub prompt: &'static str,
-    pub district: String,
-    pub discovered: std::collections::HashSet<String>,
+    pub(crate) heat: Heat,
+    pub(crate) cam: Cam,
+    pub(crate) fx: Vec<Fx>,
+    pub(crate) prompt: &'static str,
+    pub(crate) district: String,
+    pub(crate) discovered: std::collections::HashSet<String>,
     /// Jobs and progression (see jobs.rs).
-    pub jobs: crate::jobs::Jobs,
+    pub(crate) jobs: crate::jobs::Jobs,
     /// Horses on greens and in pastures, and the coursing fields (see animals.rs).
-    pub horses: Vec<crate::animals::Horse>,
-    pub courses: Vec<crate::animals::Course>,
+    pub(crate) horses: Vec<crate::animals::Horse>,
+    pub(crate) courses: Vec<crate::animals::Course>,
     next_id: u32,
     respawn_t: f32,
     busted: bool,
@@ -100,21 +100,21 @@ pub struct Sim {
     clean_t: f32,
     force_trap: bool,
     /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
-    pub hour: f32,
+    pub(crate) hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
-    pub crowd: crate::crowd::Crowd,
+    pub(crate) crowd: crate::crowd::Crowd,
     /// STORY HOOK: how a story scene has the townspeople act (`gesture.rs`).
     pub(crate) acting: crate::gesture::Acting,
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
-    pub boxing: crate::fight::Boxing,
+    pub(crate) boxing: crate::fight::Boxing,
     /// GANG HOOK: Mallone's organisation (`gang.rs`).
-    pub gang: crate::gang::Gang,
+    pub(crate) gang: crate::gang::Gang,
     /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
-    pub prej: crate::prejudice::Prejudice,
+    pub(crate) prej: crate::prejudice::Prejudice,
     /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
-    pub driven: Option<crate::driven::Driven>,
+    pub(crate) driven: Option<crate::driven::Driven>,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
-    pub stealth: crate::stealth::Stealth,
+    pub(crate) stealth: crate::stealth::Stealth,
 }
 
 use crate::math::lerp_angle;
