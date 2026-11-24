@@ -32,6 +32,8 @@ until in_car == false 6
 tp -3160 -640 1.571
 wait 1
 spawn hatch
+# stand beside the hatch (spawned 5 m ahead) so `mount` takes it, not a trap going past
+tp -3156.5 -640 1.571
 mount
 cartp lane -3150 -640 1.571
 wait 0.5
