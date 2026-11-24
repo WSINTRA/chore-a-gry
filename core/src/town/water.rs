@@ -72,7 +72,7 @@ pub(super) fn outfall(g: &mut Gen, cz: f32) {
     while x < 262.0 {
         let xb = x + 3.0;
         let (ya, yb) = (ground_y(x, cz) + 0.035, ground_y(xb, cz) + 0.035);
-        g.p.tex(T_WATER).quad([v3(x, ya, mid(x) + fan(x)), v3(xb, yb, mid(xb) + fan(xb)), v3(xb, yb, mid(xb) - fan(xb)), v3(x, ya, mid(x) - fan(x))], [(x / wu, (mid(x) + fan(x)) / wv), (xb / wu, (mid(xb) + fan(xb)) / wv), (xb / wu, (mid(xb) - fan(xb)) / wv), (x / wu, (mid(x) - fan(x)) / wv)]);
+        g.p.water(crate::gfx::WaterKind::Beck).quad([v3(x, ya, mid(x) + fan(x)), v3(xb, yb, mid(xb) + fan(xb)), v3(xb, yb, mid(xb) - fan(xb)), v3(x, ya, mid(x) - fan(x))], [(x / wu, (mid(x) + fan(x)) / wv), (xb / wu, (mid(xb) + fan(xb)) / wv), (xb / wu, (mid(xb) - fan(xb)) / wv), (x / wu, (mid(x) - fan(x)) / wv)]);
         x = xb;
     }
     // the slip, and its gap in the railings is the steps' gap north of it

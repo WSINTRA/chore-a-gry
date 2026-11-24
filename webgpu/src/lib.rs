@@ -14,6 +14,7 @@ mod rain;
 mod sky;
 mod stars;
 mod surfaces;
+mod water;
 
 use bevy::{asset::AssetMetaCheck, light::atmosphere::ScatteringMedium, light::GlobalAmbientLight, post_process::bloom::Bloom, prelude::*};
 use chore_core::{app::App as Game, js, meshgen, tex};

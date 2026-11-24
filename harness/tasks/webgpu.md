@@ -130,7 +130,32 @@ Next rendering tasks, in priority order:
    but bare terrain. Wants low-detail cell stand-ins out to the horizon (the mist then only has to
    soften them), `VisibilityRange` on props and people, and shadow casters limited by distance.
 7. **G16 Water.** The sea is a flat glossy plane; it wants waves (see Bevy's `atmosphere` example,
-   which animates normals in a material extension) and foam at the shore.
+   which animates normals in a material extension) and foam at the shore. Scenario `water`.
+   - [x] Phase 0: one level across each beck (`ground::beck_levels`, `water_level`), never rising
+     downstream, the ground cutting the shoreline; the distant land on the 4 m lattice where a
+     beck runs (it covered the water close to); the sea plane starts at the shore and no longer
+     lies under the harbour. Test `becks_have_one_level_across_and_never_rise_downstream`.
+     `water` 01, 04, 08, 11: one surface bank to bank.
+   - [x] Phase 1: `Mat::Water(kind)`; WebGPU `water.wesl` (see-through by depth: peaty beck,
+     grey-green harbour and sea, bed in the shallows, edge foam, drifting ripples, rain rings,
+     the scene mirrored through `reflect.wesl`, which the wet ground now shares); WebGL the new
+     colours. +0.45 ms a frame on the water tour (`--uncapped`). `water` 13, 18, 19 (cranes and
+     warehouse in the harbour at noon, dusk, night), 03 (bed and foam), 22-23 (rings).
+   - [x] Phase 2: the becks' squares carry their flow (tangents, flow-aligned uv; flow mapping in
+     `water.wesl`, white below roads and piers); mud and shingle banks (`T_BANK`), stone in
+     town; stone quay walls round the whole basin, the ground stepping down at its edge
+     (`ground::land`, `graph::quay_square`). `water` 26-27 (ripples downstream), 28-29 (banks),
+     14, 30-31 (walls). Not done: a ribbon mesh along the spline (the lattice squares keep the
+     shoreline exact and carry the flow as well); P1-C, re-cutting the channel (with the stone
+     banks the town reach no longer reads as a grassy V).
+   - [x] Phase 3: pools and falls on the steeper becks (Hagg Beck, Whinney Gill, Ings Beck), white
+     water below each fall; surf and swash at the sea's edge and a band of wet sand
+     (`T_WETSAND`). `water` 36-39 (falls), 16 and 40-42 (surf). Not done: white-water sprites
+     (the shader's white water stands in), Gerstner swell (no story scene is close to the sea).
+   - [ ] Still wrong: Hagg Beck is narrow for the 4 m lattice, so its water shows in threads
+     between the bank texture; the water vanishes under a road crossing on the level (no
+     culvert mouth or bridge face is drawn); the flow is not shown on the distant becks; a
+     swimmer's view from under the surface (single-sided) is untouched.
 
 Done since:
 

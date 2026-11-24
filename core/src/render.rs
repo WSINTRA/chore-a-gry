@@ -53,6 +53,11 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
             s.push((g.build(), mats.tex[id].clone()));
         }
     }
+    for (k, g) in p.water {
+        if !g.is_empty() {
+            s.push((g.build(), Mat::Water(k)));
+        }
+    }
     s
 }
 
@@ -1243,6 +1248,8 @@ pub struct Render {
     mats: Mats,
     /// where the camera was this frame (faces near it are animated)
     cam: V3,
+    /// The sea from the shore out (it stays where it is).
+    #[allow(dead_code)]
     ground: H,
     /// The map beyond the loaded cells, at low detail (see `Far`).
     far: Far,
@@ -1505,20 +1512,32 @@ impl Render {
         let sky = caps.sky_dome.then(|| mesh_node(scene, vec![(sg.build(), mats.tex[T_SKY].clone())], false));
 
         // endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
-        // Tiled so no triangle is huge; it follows the player in whole tiles.
+        // Tiled so no triangle is huge.
         let mut g = Parts::default();
         let t = 160.0;
         let flat = |g: &mut Geo, tm: f32, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32| {
             g.quad([v3(x0, y0, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y0, z0)], [(x0 / tm, z1 / tm), (x1 / tm, z1 / tm), (x1 / tm, z0 / tm), (x0 / tm, z0 / tm)]);
         };
         let water_m = tile_m(T_WATER).0;
-        for k in -7..7 {
+        // the tiles bring their own sands, and the harbour's water and the becks'; the sea is
+        // the rest: from the shore out, starting on each four-metre strip of the ground's lattice
+        // at the first square whose middle is past the shore, as the tiles stop theirs, so that
+        // no water lies on other water. It stays where it is: the sea is the same everywhere.
+        let lay = &crate::roads::net().layout;
+        let step = crate::roads::ground::STEP;
+        for k in -28..28 {
             let (z0, z1) = (k as f32 * t, (k + 1) as f32 * t);
-            // the tiles bring their own sands; only the sea is endless, and it reaches in under
-            // the land so that the harbour and a curving coast are wet
-            for i in 0..16 {
-                let x0 = -80.0 + i as f32 * t;
-                flat(g.tex(T_WATER), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
+            let strips: Vec<f32> = (0..(t / step) as usize).map(|s| ((lay.shore(z0 + (s as f32 + 0.5) * step) - step * 0.5) / step).ceil() * step).collect();
+            let xt = (strips.iter().fold(f32::MIN, |a, b| a.max(*b)) / t).ceil() * t;
+            for (s, xs) in strips.iter().enumerate() {
+                if *xs < xt {
+                    let za = z0 + s as f32 * step;
+                    flat(g.water(crate::gfx::WaterKind::Sea), water_m, *xs, xt, crate::roads::ground::SEA_Y, crate::roads::ground::SEA_Y, za, za + step);
+                }
+            }
+            for i in 0..((3600.0 - xt) / t).ceil() as i32 {
+                let x0 = xt + i as f32 * t;
+                flat(g.water(crate::gfx::WaterKind::Sea), water_m, x0, x0 + t, -0.5, -0.5, z0, z1);
             }
         }
         let ground = parts_node(scene, &mats, g, false);
@@ -2287,12 +2306,9 @@ impl Render {
         let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
         self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
 
-        // ground and sky follow the player and the camera (the client places its own camera
-        // from `App::camera`, which is `sim.cam`)
+        // the sky follows the camera (the client places its own camera from `App::camera`,
+        // which is `sim.cam`)
         let cam = &sim.cam;
-        let gz = (sim.player.z / 160.0).round() * 160.0;
-        let gx = ((sim.player.x + 900.0).min(0.0) / 160.0).round() * 160.0;
-        scene.node(self.ground).set_position(v3(gx, 0.0, gz));
         if let Some(sky) = self.sky {
             scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
         }
@@ -2967,7 +2983,7 @@ mod tests {
     #[test]
     fn a_cell_generated_twice_is_identical() {
         let sum = |p: &Parts| {
-            let geos = [&p.solid, &p.glow, &p.gloss, &p.lamp].into_iter().chain(p.tex.iter().map(|t| &t.1));
+            let geos = [&p.solid, &p.glow, &p.gloss, &p.lamp].into_iter().chain(p.tex.iter().map(|t| &t.1)).chain(p.water.iter().map(|t| &t.1));
             geos.map(|g| (g.v.len(), g.t.len(), g.v.iter().map(|v| (v.position.x as f64 + 3.0 * v.position.y as f64 + 7.0 * v.position.z as f64 + 11.0 * v.tex_coord.x as f64).to_bits()).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)))).collect::<Vec<_>>()
         };
         // the whole planned heartland, and a few blocks of the procedural land round it

@@ -1209,7 +1209,11 @@ pub(crate) const T_HARE: usize = 35;
 pub const T_CARS: usize = 36;
 pub(crate) const T_PEOPLE: usize = T_CARS + 8;
 pub(crate) const T_PROPS: usize = T_PEOPLE + crate::meshgen::PERSON_COUNT;
-pub const T_COUNT: usize = T_PROPS + 16;
+/// A beck's banks at the waterline: mud and shingle (generated; after the shipped atlases).
+pub const T_BANK: usize = T_PROPS + 16;
+/// The sand the tide has just left: darker and glossy (generated).
+pub const T_WETSAND: usize = T_BANK + 1;
+pub const T_COUNT: usize = T_WETSAND + 1;
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.
 pub fn tint_gain(t: usize) -> f32 {
@@ -1244,6 +1248,8 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_CROP => (6.0, 6.0),
         T_MOOR => (7.0, 7.0),
         T_STONE => (2.4, 1.2),
+        T_BANK => (5.0, 5.0),
+        T_WETSAND => (8.0, 8.0),
         _ => (1.0, 1.0),
     }
 }
@@ -1471,11 +1477,11 @@ fn water_tile() -> TexOut {
         let a = fbm(u, v * 2.0, 6, 4, 141);
         let b = fbm(u + 0.37, v * 2.0 + 0.11, 12, 3, 142);
         let h = a * 0.6 + b * 0.4;
-        let c = mix3(hx(0x2c4a52), hx(0x5d7c7e), h);
-        // foam flecks on the crests
-        (if h > 0.7 { mix3(c, hx(0xd2dcd8), (h - 0.7) * 2.5) } else { c }, h)
+        // a near-white that each kind of water's colour multiplies (`gfx::Mat::Water`), a little
+        // darker in the troughs; no foam painted on: that is the shader's, where it is shallow
+        (mix3(hx(0xd8d8d8), hx(0xffffff), h), h)
     });
-    out(&im, 6.0, true, 0.22)
+    out(&im, 1.5, true, 0.08)
 }
 
 fn felt_tile() -> TexOut {
@@ -1590,6 +1596,40 @@ fn moor_tile() -> TexOut {
     out(&im, 3.5, true, 0.95)
 }
 
+fn wet_sand_tile() -> TexOut {
+    // the same sand, darkened and smoothed by the water standing in it
+    let mut o = sand_tile();
+    for px in o.rgba.chunks_exact_mut(4) {
+        for c in &mut px[..3] {
+            *c = (*c as f32 * 0.62) as u8;
+        }
+    }
+    o.rough = 0.3;
+    o
+}
+
+fn bank_tile() -> TexOut {
+    // a beck's edge: dark peaty mud, shingle washed out of it, a few tussocks of grass
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 241);
+        let mud = fbm(u, v, 5, 4, 242);
+        let peb = fbm(u, v, 22, 2, 243);
+        let tuft = fbm(u + 0.3, v, 7, 3, 244);
+        let mut c = mul(mix3(hx(0x2e251b), hx(0x4a3d2d), mud), 0.85 + 0.25 * g);
+        let mut h = 0.35 + 0.2 * mud;
+        if peb > 0.64 {
+            let r = h2(x as i32 / 3, y as i32 / 3, 245);
+            c = mul(mix3(hx(0x57524a), hx(0x76716a), r), 0.75 + 0.3 * g);
+            h = 0.6 + 0.3 * (peb - 0.6);
+        }
+        if tuft > 0.68 {
+            c = mix3(c, mul(hx(0x5d6b34), 0.8 + 0.3 * g), 0.8);
+        }
+        (c, h)
+    });
+    out(&im, 3.0, true, 0.75)
+}
+
 fn stone_tile() -> TexOut {
     // dry-stone walling: irregular courses, no mortar
     let im = tile(256, |x, y, u, v| {
@@ -1686,6 +1726,8 @@ pub fn generate(t: usize) -> TexOut {
         T_CROP => crop_tile(),
         T_MOOR => moor_tile(),
         T_STONE => stone_tile(),
+        T_BANK => bank_tile(),
+        T_WETSAND => wet_sand_tile(),
         _ => sky(),
     }
 }

@@ -60,6 +60,17 @@ impl Geo {
     }
 
     /// Quad with explicit vertex normals (smooth shading, foliage cards).
+    /// A quad with its own tangents (open water carries the way it runs in them: see
+    /// `town::graph::water_square`).
+    pub fn quad_t(&mut self, p: [V3; 4], uv: [(f32, f32); 4], nm: [V3; 4], tan: [Vector4<f32>; 4]) {
+        let b = self.v.len() as u32;
+        for i in 0..4 {
+            self.v.push(Vertex { position: p[i], tex_coord: Vector2::new(uv[i].0, uv[i].1), normal: nm[i], tangent: tan[i] });
+        }
+        self.t.push(TriangleDefinition([b, b + 1, b + 2]));
+        self.t.push(TriangleDefinition([b, b + 2, b + 3]));
+    }
+
     pub fn quad_n(&mut self, p: [V3; 4], uv: [(f32, f32); 4], nm: [V3; 4]) {
         // tangent frame from the UV gradient so normal maps light correctly
         let (e1, e2) = (p[1] - p[0], p[3] - p[0]);
@@ -859,7 +870,7 @@ fn atlas_file(t: usize) -> Option<usize> {
         T_CART => 2,
         T_HOUND => 3,
         T_HARE => 4,
-        _ if (T_CARS..T_COUNT).contains(&t) => M_CARS + (t - T_CARS),
+        _ if (T_CARS..T_BANK).contains(&t) => M_CARS + (t - T_CARS),
         _ => return None,
     })
 }
@@ -944,6 +955,8 @@ pub struct Parts {
     /// Kept apart from `tex` so that the renderer can draw one of them by distance, or just
     /// the middle one on a client without levels of detail.
     pub trees: [Geo; 3],
+    /// open water (`gfx::Mat::Water`), by kind
+    pub water: Vec<(crate::gfx::WaterKind, Geo)>,
 }
 
 impl Parts {
@@ -970,8 +983,15 @@ impl Parts {
         self.tex.push((id, Geo::default()));
         &mut self.tex.last_mut().unwrap().1
     }
+    pub fn water(&mut self, k: crate::gfx::WaterKind) -> &mut Geo {
+        if let Some(i) = self.water.iter().position(|w| w.0 == k) {
+            return &mut self.water[i].1;
+        }
+        self.water.push((k, Geo::default()));
+        &mut self.water.last_mut().unwrap().1
+    }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty())
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty())
     }
 }
 

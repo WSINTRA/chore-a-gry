@@ -241,6 +241,14 @@ fn medium(haze: f32, haze_h: f32, fog: f32, fog_h: f32) -> ScatteringMedium {
 
 /// Haze and valley fog per metre for an hour. The haze is a little thicker at dawn and dusk;
 /// the fog gathers overnight, is at its thickest at first light and has burnt off by mid-morning.
+/// How much the air takes out per metre just over the water at an hour, for the water's own
+/// haze (it is drawn after the sky pass that hazes everything else): the haze and the fog (which
+/// lies thickest on the low ground the water is on), and a little for the air itself.
+pub fn water_haze(hour: f32, tune: &Tune) -> f32 {
+    let (haze, fog) = mist_at(hour, tune);
+    haze + fog + 1.2e-5
+}
+
 fn mist_at(hour: f32, tune: &Tune) -> (f32, f32) {
     let off_noon = ((hour - 13.0).abs() / 7.0).clamp(0.0, 1.0);
     let haze = tune.mist * 1e-3 * (1.0 + (tune.mist_dawn - 1.0) * off_noon * off_noon);
