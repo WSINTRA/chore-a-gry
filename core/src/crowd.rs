@@ -276,9 +276,11 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             put(cx - 8.0, cz + 11.0, PI, Act::Stand, 1.0, MORNING | DAY);
         }
         Some(Kind::Station) => {
-            put(cx + 15.0, cz + 1.9, PI / 2.0, Act::Stand, 1.0, MORNING | EVENING);
-            put(cx + 15.2, cz + 4.0, PI / 2.0, Act::Lean, 0.8, LIGHT);
-            put(cx + 17.0, cz - 4.0, -PI / 2.0, Act::Stand, 1.5, MORNING);
+            // on the forecourt by the booking hall's door (`town::station_spots`)
+            let acts = [(Act::Stand, 1.0, MORNING | EVENING), (Act::Lean, 0.8, LIGHT), (Act::Stand, 1.5, MORNING)];
+            for ((x, z, f), (act, r, when)) in crate::town::station_spots(cx, cz).into_iter().zip(acts) {
+                put(x, z, f, act, r, when);
+            }
         }
         Some(Kind::Pier) => {
             // anglers at the rail of the pier head, and somebody taking the air

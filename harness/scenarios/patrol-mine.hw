@@ -1,0 +1,17 @@
+# Patrol repro (V21): Blea Rigg Mine, front and aerial (221); from batch gpu-1 on webgpu
+hud off
+time 11
+seed 7222
+photo off
+place blea rigg mine
+wait 3
+tp -1612.5 852.3 -1.991
+wait 0.5
+photo -1618.9 1.7 849.4 -1646.3 3 837.2
+wait 0.6
+shot 221-front
+hud on
+photo -1598.8 30 816.8 -1634.4 0 842.5
+wait 0.6
+shot 221-aerial
+hud off

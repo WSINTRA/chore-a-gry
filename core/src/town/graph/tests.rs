@@ -159,16 +159,16 @@ const TILES: &[(&str, f32, f32)] = &[
 
 /// What each tile hashed to when this was written (see `check` to update it).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xc6537748af73a43f, 0x985db3a67b4525e7),
-    ("the green", 0x71e919b1635d9bb7, 0x2731d615c0e600fc),
+    ("start", 0xc6537748af73a43f, 0x9d486c5f6c542075),
+    ("the green", 0xf57a71620e6a07a7, 0x2731d615c0e600fc),
     ("high street", 0x255da8154b26c279, 0xc3c28b2dd2b0144a),
-    ("staithe bank terraces", 0x930d9c92f642550e, 0x11507828690b2007),
-    ("the heights", 0xed34777dff5b2813, 0x630a36685f551b66),
-    ("howe bank estate", 0x1a5d3081980e7bb8, 0x25ffbbe639286c07),
+    ("staithe bank terraces", 0xb479310d77cb4d69, 0x3bdb1a849ec562d2),
+    ("the heights", 0x3a98e8f20fb5f396, 0xe7a05a0397f69f2a),
+    ("howe bank estate", 0x17ca6430af5205ad, 0x25ffbbe639286c07),
     ("bypass bridge", 0xee5d8c38d6ee5cce, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0xb060e02d988f0da8, 0x51522236395725a5),
-    ("blea rigg mine", 0x2d71c1af27176571, 0x51522236395725a5),
+    ("blea rigg mine", 0xe5d841411870a805, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

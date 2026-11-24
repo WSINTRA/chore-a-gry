@@ -26,7 +26,18 @@ are not listed here.
   Likely `roads/ground.rs` (beck cut stopped by the road grading) and `town/graph.rs` `bridges`
   (water crossings get no deck or culvert). Fixed when: each beck runs under the road in a
   culvert or under a small bridge with parapets, water continuous, and Skel Beck reaches the basin.
-- [ ] **V3 Untextured boxes: plain beige tower blocks and flat panels on terrace gables.** Some
+- [x] **V3 Untextured boxes: plain beige tower blocks and flat panels on terrace gables.** Done:
+  they were the far map's stand-ins (`graph::far_tile`), which are drawn whether or not the tile
+  is loaded and so must lie inside the real building, and did not: a plot of flats always got a
+  30 m box 24 by 18, which round a 3-4 storey deck-access slab (two in five plots of flats) is a
+  windowless beige tower, and a cottage's or guest house's box was centred on its own width while
+  the builder starts at the plot's left end, so it stood 0.1 m out of the end gable, with the
+  roof box as the dark band over it (the roof boxes also poked out of the hipped ends of every
+  pair of semis). Now `far_tile` uses the builder's own frame (left end of the frontage, inset,
+  `shift`), the flats' stand-in is the block or slab actually built (`flats_on`, shared with
+  `build_plot`), and the roofs are the real roof's pitch half a metre lower (`far_roof`). After:
+  `harness/out/webgpu/patrol-flat-boxes/` (`02-168-eye-b`, `04-178-eye-b`, `05-heights-overview`).
+  Original task: Some
   towers at The Heights are windowless beige boxes beside the textured ones (an aerial camera
   ends up inside one), and terrace end gables on The Front, Gill Head, Cold Keld and Low Ings
   carry a flat beige or terracotta rectangle with a dark band above. Both clients show them (the
@@ -70,11 +81,38 @@ are not listed here.
   `157-place-howe-top-eye-a.jpg`). Likely `town.rs` `boundary` (kind 5: one height per segment)
   and `town/graph.rs` `country` (walls cut back from the road). Fixed when: walls follow the ground
   and end on it.
-- [ ] **V11 Skelby Station is a lone house on a vast concrete apron.** No platform, canopy or track
+- [x] **V11 Skelby Station is a lone house on a vast concrete apron.** Done: `build_site` built
+  the station as a pub (`pub_house`, "THE COBLE" on it) on the paved 64 m square every site gets
+  plus a second concrete square, and nothing knew the line was there. Now `town/station.rs`
+  builds it from the end of the nearest `rail`: the track (shingle ballast, concrete sleepers,
+  rails) runs on from the line's drawn end to buffer stops 10 m short of Moor Road, a 4.8 m
+  platform along it on the site's side (brick face, white coping, yellow line, flags, a ramp at
+  the road end), a canopy on green columns with a valance, the station building at the road end
+  (brick under slate, doors and windows to the platform, "SKELBY STATION" over the door to the
+  forecourt, steps down), running-in boards, platform lamps, a bench, palisade fencing behind the
+  platform, along the far side of the line and across behind the buffers, and a tarmac forecourt
+  off the road with a lamp and a taxi, and at the country end a ramp off the platform down to a
+  boarded foot crossing over the line (a gate in the far fence, a STOP LOOK LISTEN board; a
+  terminus with one platform has no call for a footbridge). The rest of the site is grass and is walked at ground
+  level (`graph::site_unpaved`); the crowd waits on the forecourt (`station_spots`). After:
+  `harness/out/webgpu/patrol-station/` (`02-148-aerial`, `03-station-above`,
+  `04-station-platform`, `05-station-across`, `06-station-forecourt`, `07-station-crossing`,
+  `08-station-crossing-above`). What is left is V23.
+  Original task: No platform, canopy or track
   beside it; the line ends short of it. `patrol-station` (`gpu-1/shots/148-place-skelby-station-front.jpg`,
   `148-...-aerial.jpg`). Likely `town/places.rs` station builder, `graph.rs` `build_site`. Fixed
   when: a platform with the track alongside, the apron no bigger than a forecourt.
-- [ ] **V12 Staithe Steps is a 50 m wide plain of flags.** The path is a flat paved corridor tens of
+- [x] **V12 Staithe Steps is a 50 m wide plain of flags.** Done: nothing was laid along a footpath
+  (`layout::plot_kind` and `plots` skipped `Class::Path`), so the 2 m path ran down the middle
+  of the gap the terraces grid left for it, all of it the district's concrete. Now a path through
+  the terraces gets terraced houses facing it on both sides behind little walled front gardens
+  with grass and a flagged path to the door (`build_plot`, `terrace_garden`, the yard 2.2 m
+  shorter), and the path itself (`graph::path_surface`) has a stone edging and is stepped
+  wherever it climbs (level treads at the ground's height rounded up to whole 12 cm risers, so
+  they meet across tiles; a walled flight where steeper than 1 in 12); a park's railings no
+  longer run across it (`areas` looks along the whole piece). After:
+  `harness/out/webgpu/patrol-staithe-steps/` (`01-015-eye-a`, `02-015-aerial`, `05-steps-up`).
+  Original task: The path is a flat paved corridor tens of
   metres wide with no steps, walls or rails. `patrol-staithe-steps` (`gpu-1/shots/015-road-staithe-steps-37-27-657-eye-a.jpg`).
   Likely `town/graph.rs` `edge_surface` for `Class::Path` and `roads/layout.rs` plots (nothing laid
   along a path). Fixed when: a path a few metres wide with steps where it climbs, walls or the
@@ -166,15 +204,46 @@ are not listed here.
   Done: the `T_GRASS` tile (`tex.rs` `grass`, 5 m) had dark "worn muddy patches" where its noise
   was low: the same spots in every repeat. Taken out, and the tile's light/dark spread narrowed.
   After: `out/webgpu/patrol-fields-above/02-075-aerial.png`, `03-117-aerial.png`.
-- [ ] **V19 Flat roofs of flats, parades and shops are plain untextured beige.** `gpu-1/shots/061-...-aerial.jpg`,
+- [x] **V19 Flat roofs of flats, parades and shops are plain untextured beige.** Done: the felt
+  was there, but the "parapet" over it was one solid box the size of the whole roof
+  (`parade0`, `deck_flats0`, the bus station's office, the school; `garage_row0`'s sat flush
+  with the felt and fought it). Now `Gen::flat_roof` lays the felt inside a coping of four
+  strips, and `roof_plant` puts soil-vent pipes, cowled extracts and on a long roof a rendered
+  tank room on it; the parades' flats have chimney stacks on their party walls. After:
+  `harness/out/webgpu/patrol-flat-roofs/` (all three). `gpu-1/shots/061-...-aerial.jpg`,
   `064-place-skelby-market-place-aerial.jpg`, `072-...-aerial.jpg`. Likely `town.rs` flat-roof
   builders. Fixed when: roofing felt, edges or plant on the roofs.
-- [ ] **V20 Supermarkets turn a blank wall to the road.** `gpu-1/shots/081-place-kwik-valu-front.jpg`,
+- [x] **V20 Supermarkets turn a blank wall to the road.** Done: `town::supermarket` built the shop
+  in a frame that always faced south (`F::new(.., 1)`), whichever side its road was. Now it is
+  built in the site's own frame: the car park (three rows of bays, lamps, trolleys) between the
+  road and the shop, the shop at the back facing it and the road with its glazed front, an
+  entrance canopy, a trolley shelter and the place's name on a red board over the roof; the
+  facade's fascia says "OPEN 7 DAYS" rather than another shop's name. After:
+  `harness/out/webgpu/patrol-supermarket/` (all four). `gpu-1/shots/081-place-kwik-valu-front.jpg`,
   `095-place-savemore-supermarket-front.jpg`. Likely `town/places.rs` supermarket (square to the
   map, entrance away from the road). Fixed when: the shop front or car park faces the road.
-- [ ] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.
+- [x] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** Done: `places::engine_house`
+  drew the stack as a palette-coloured tube and the heaps as palette balls. Now the stack is
+  rubble stone (`T_STONE`, as the engine house) on a square plinth with a string course and a
+  brick top (`Gen::shaft`), and the heaps are rough domes of shale and stone (`T_BANK`) sunk into
+  the ground (`Gen::heap`). After: `harness/out/webgpu/patrol-mine/` (both).
+  `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.
   Likely `town/places.rs` `enginehouse`. Fixed when: textured stone and spoil.
 - [ ] **V22 A loose strip of tarmac lies in the field beside the end of Ings Lane.** Both clients.
   `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely
   `roads/layout.rs` lanes (an overshoot stub kept) or `graph.rs` `edge_surface`. Fixed when: no
   disconnected piece.
+- [ ] **V23 Skelby Station: what V11 left.** The station now has its track, platform, canopy,
+  building, boards, lamps, fences and forecourt (`town/station.rs`, scenario `patrol-station`).
+  Still to do: (1) a train: a two-car diesel unit stood at the platform part of the day, and now
+  and then one arriving or leaving (it would need the line drawn properly first: `graph::rails`
+  draws each authored segment as one flat quad, hundreds of metres long, with two sleepers, V13);
+  (2) people on the platform (`crowd::place_spots` puts them on the forecourt, because the
+  crowd test and `collide_circle` take the platform's collider for a wall); (3) the forecourt has
+  no dropped kerb or bellmouth from Moor Road, and the same goes for the supermarkets' car parks
+  (the site's kerb runs right round); (4) a signal at the platform end and a lamp hut, and lit
+  windows after dark (the far map has the building and platform as plain boxes,
+  `station_far`); (5) the station is a terminus with one platform and a barrow crossing: if the line is ever
+  run on north again, a second platform and a footbridge. Fixed
+  when: `patrol-station` shows a train at the platform in its morning shot and waiting
+  passengers on the platform.

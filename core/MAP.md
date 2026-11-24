@@ -71,7 +71,9 @@ street does), then from word lists.
 ### Plots: what stands along the roads
 
 Plots are laid along both sides of every edge by its district's kind (`layout::plots`):
-terraced houses (with a corner shop at one street end in three), shops on main roads and in the
+terraced houses (with a corner shop at one street end in three; along a footpath through the
+terraces, such as Staithe Steps, facing it over little walled front gardens, the path stepped
+wherever it climbs: `graph::path_surface`), shops on main roads and in the
 centre (flats over, two or three floors in the centre, a walled yard behind), guest houses on the
 front, works units, flats, village cottages, and on the council estates pairs of semis, short
 terraces of four or six (about every other block) and now and then a garage court of six
@@ -101,7 +103,8 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 | Kind | What is built |
 | --- | --- |
 | `church` `market` `busstation` `scrapyard` `football` `allotments` `cemetery` `school` `field` `pub` `postoffice` `chippy` `shops` | the landmark on its site |
-| `supermarket` `power` `gasworks` `warehouse` `station` | the same, square to the map |
+| `supermarket` `power` `gasworks` `warehouse` | the same, square to the map; a supermarket's car park is on the road side of its site and the shop at the back faces it and the road, under its name board |
+| `station` | built from the end of the nearest `rail` line (`town/station.rs`), not from the site: the track runs on past the line's drawn end to buffer stops 10 m short of the road, a platform along it on the site's side with a canopy, the station building at the road end, running-in boards, lamps, palisade fencing, a ramp off the country end to a boarded foot crossing, and a forecourt off the road; the rest of the site is left as grass, unpaved and walked at ground level (`graph::site_unpaved`) |
 | `amusements` | the guest houses within 70 m of it on the front are arcades and bingo |
 | `pier` | the pier (still where `landmarks.txt` puts it, off the promenade) |
 | `harbour` | the Coble Landing: cobles drawn up on the quay with their pots |
@@ -220,7 +223,10 @@ is still read for what the network does not say:
 
 `core/src/town/graph.rs`, `far_tile` and `far_ground_graph`, give for any tile a cheap stand-in
 for what will be built there: its ground textures, its roads as strips, its houses as boxes,
-the cooling towers and the gas holder (`place_far`), its woods as blobs; the low landmarks
+the cooling towers and the gas holder (`place_far`), its woods as blobs; (the house boxes are
+drawn whether or not the tile is loaded, so each lies wholly inside its real building: half a
+metre in from the walls, under the eaves, its roof the real roof's pitch half a metre lower,
+from the same frame the builder uses, `far_tile`, `far_roof`, `flats_on`); the low landmarks
 (church, market, shops, pubs, post office, bus station) as boxes drawn only where their tile is
 not loaded, so they neither pop in at 320 m nor show through the real building; and after dark
 (`FarCell::lit`, `lit_soft`, shown only when the lamps are on) the lit windows on the houses'

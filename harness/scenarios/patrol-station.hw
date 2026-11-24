@@ -10,3 +10,31 @@ wait 0.5
 photo -1334.5 1.7 -544 -1348.3 3 -517.4
 wait 0.6
 shot 148-front
+# and: the aerial (148-aerial)
+hud on
+photo -1365.8 30 -566 -1342.3 0 -528.9
+wait 0.6
+shot 148-aerial
+hud off
+# and the station close to: from above the north-east, along the platform to the buffers, across
+# the line from the far side, and from Moor Road at the forecourt
+photo -1296 24 -562 -1326 0 -505
+wait 0.6
+shot station-above
+photo -1323.8 2.6 -478 -1324 2.0 -522
+wait 0.6
+shot station-platform
+photo -1307 1.7 -492 -1326 1.8 -506
+wait 0.6
+shot station-across
+photo -1338 1.7 -546 -1330 2.2 -516
+wait 0.6
+shot station-forecourt
+# the country end: the ramp down off the platform to the boarded foot crossing, from above the
+# platform side and from overhead
+photo -1312 6 -478 -1328 0 -466
+wait 0.6
+shot station-crossing
+photo -1300 40 -470 -1326 0 -470
+wait 0.6
+shot station-crossing-above

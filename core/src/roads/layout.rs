@@ -654,6 +654,8 @@ fn overlap(a: &[P; 4], b: &[P; 4]) -> bool {
 /// What a district builds on a frontage of a given class of road.
 fn plot_kind(pattern: Pattern, class: Class) -> Option<PlotKind> {
     Some(match (pattern, class) {
+        // a footpath through the terraces has houses facing it over little front gardens
+        (Pattern::Terraces, Class::Path) => PlotKind::Terrace,
         (_, Class::Alley | Class::Path | Class::Track | Class::Dual) => return None,
         (Pattern::Centre, _) => PlotKind::Shop,
         (Pattern::Terraces, Class::Main) => PlotKind::Shop,
@@ -793,7 +795,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
     order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), *e));
     for e in order {
         let ed = &net.edges[e as usize];
-        if matches!(ed.class, Class::Alley | Class::Path | Class::Track | Class::Dual) {
+        if matches!(ed.class, Class::Alley | Class::Track | Class::Dual) {
             continue;
         }
         let corridor = ed.class.corridor() + 0.4;
@@ -829,7 +831,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                 }
                 // a corner shop at the end of a terraced street where it meets another, one
                 // corner in three
-                if kind == PlotKind::Terrace && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(e as i32, side as i32, 87) % 3 == 0 {
+                if kind == PlotKind::Terrace && ed.class != Class::Path && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(e as i32, side as i32, 87) % 3 == 0 {
                     kind = PlotKind::Shop;
                 }
                 let (mut w, _, mut gap) = kind.size();

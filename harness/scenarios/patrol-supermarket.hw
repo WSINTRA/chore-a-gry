@@ -1,0 +1,31 @@
+# Patrol repro (V20): the supermarkets from their road, front and aerial (081, 095); from batch gpu-1 on webgpu
+hud off
+time 11
+seed 8574
+photo off
+place kwik valu
+wait 3
+tp -1081.4 -561.1 0.003
+wait 0.5
+photo -1081.4 1.7 -554.1 -1081.3 3 -524.1
+wait 0.6
+shot 081-front
+hud on
+photo -1119.4 30 -559 -1081.3 0 -537.1
+wait 0.6
+shot 081-aerial
+hud off
+seed 101
+photo off
+place savemore supermarket
+wait 3
+tp -432.6 -567 -0.013
+wait 0.5
+photo -432.7 1.7 -560 -433.1 3 -530
+wait 0.6
+shot 095-front
+hud on
+photo -470.6 30 -565.5 -432.9 0 -543
+wait 0.6
+shot 095-aerial
+hud off

@@ -29,11 +29,13 @@ mod graph;
 mod places;
 mod dress;
 mod signs;
+mod station;
 mod water;
 pub use far::{far_cell, FarCell};
 pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph, verge_horses};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
+pub(crate) use station::station_spots;
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).
@@ -202,13 +204,6 @@ impl Gen {
         }
     }
 
-    /// Painted marking lying on the ground (world coordinates).
-    fn flat(&mut self, hex: u32, x: f32, z: f32, sx: f32, sz: f32, y: f32) {
-        let l = self.lift;
-        let h = |x: f32, z: f32| ground_y(x, z) + y - l;
-        self.p.col(hex).quad([v3(x - sx, h(x - sx, z + sz), z + sz), v3(x + sx, h(x + sx, z + sz), z + sz), v3(x + sx, h(x + sx, z - sz), z - sz), v3(x - sx, h(x - sx, z - sz), z - sz)], [(0.0, 0.0); 4]);
-    }
-
     /// Tiled wall from a to b (local); visible from the side where a is on the left.
     fn wall(&mut self, f: &F, t: usize, a: (f32, f32), b: (f32, f32), y0: f32, y1: f32) {
         let (tu, tv) = tile_m(t);
@@ -318,6 +313,38 @@ impl Gen {
         }
         let (a, b, c, d) = f.aabb(x0, z0, x1, z1);
         self.p.tex(t).quad([v3(a, y, d), v3(c, y, d), v3(c, y, b), v3(a, y, b)], [(a / tu, d / tv), (c / tu, d / tv), (c / tu, b / tv), (a / tu, b / tv)]);
+    }
+
+    /// A flat roof over the rectangle: felt laid at `h`, and round its edge a concrete coping
+    /// (`hex`) `up` high, overhanging the walls a little. The felt shows inside the coping.
+    fn flat_roof(&mut self, f: &F, hex: u32, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, up: f32) {
+        self.slab(f, T_FELT, x0, z0, x1, z1, h);
+        let (o, t) = (0.15, 0.3);
+        for (a, b, c, d) in [(x0 - o, z0 - o, x1 + o, z0 + t), (x0 - o, z1 - t, x1 + o, z1 + o), (x0 - o, z0 + t, x0 + t, z1 - t), (x1 - t, z0 + t, x1 + o, z1 - t)] {
+            self.cbox(f, hex, a, b, c, d, h - 0.12, h + up);
+        }
+    }
+
+    /// What stands on a flat roof: the soil-vent pipes of the flats under it, here and there a
+    /// cowled extract, and on a long roof the tank room, rendered, under felt of its own.
+    fn roof_plant(&mut self, f: &F, x0: f32, z0: f32, x1: f32, z1: f32, h: f32) {
+        let (w, d) = (x1 - x0, z1 - z0);
+        for k in 0..((w / 6.0).round() as usize).max(1) {
+            let x = x0 + (k as f32 + self.rng.range(0.25, 0.75)) * w / (w / 6.0).round().max(1.0);
+            let z = z0 + d * self.rng.range(0.55, 0.8);
+            self.cbox(f, 0x2a2c2e, x - 0.06, z - 0.06, x + 0.06, z + 0.06, h, h + 0.9);
+            if self.rng.chance(0.3) {
+                self.cbox(f, 0x8f9499, x + 0.6, z - 0.3, x + 1.2, z + 0.3, h, h + 0.5);
+                self.cbox(f, 0x6a6e73, x + 0.5, z - 0.4, x + 1.3, z + 0.4, h + 0.5, h + 0.58);
+            }
+        }
+        if w > 14.0 && d > 6.0 {
+            let cx = x0 + w * self.rng.range(0.3, 0.7);
+            let cz = z0 + d * 0.5;
+            self.boxw(f, T_RENDER, cx - 1.8, cz - 1.3, cx + 1.8, cz + 1.3, h, h + 2.1);
+            self.flat_roof(f, 0x8d8b84, cx - 1.8, cz - 1.3, cx + 1.8, cz + 1.3, h + 2.1, 0.12);
+            self.cbox(f, 0x3d4a57, cx - 0.45, cz - 1.34, cx + 0.45, cz - 1.3, h, h + 1.9);
+        }
     }
 
     /// Collider whose top is `h` above the ground at its middle.
@@ -772,8 +799,8 @@ impl Gen {
         let h = floors as f32 * 2.8;
         self.wall(f, T_BRICK_BUFF, (0.0, 0.0), (0.0, d), 0.0, h);
         self.wall(f, T_BRICK_BUFF, (w, d), (w, 0.0), 0.0, h);
-        self.slab(f, T_FELT, 0.0, 0.0, w, d, h);
-        self.cbox(f, 0x8d8b84, -0.15, -0.15, w + 0.15, d + 0.15, h, h + 0.3);
+        self.flat_roof(f, 0x8d8b84, 0.0, 0.0, w, d, h, 0.3);
+        self.roof_plant(f, 0.0, 0.0, w, d, h);
         // stair tower
         self.boxw(f, T_PANEL, w, 1.5, w + 4.0, 7.5, 0.0, h + 2.0);
         self.slab(f, T_FELT, w, 1.5, w + 4.0, 7.5, h + 2.0);
@@ -801,8 +828,7 @@ impl Gen {
         }
         self.wall(f, T_BRICK_BUFF, (0.0, 0.0), (0.0, 5.5), 0.0, 2.6);
         self.wall(f, T_BRICK_BUFF, (w, 5.5), (w, 0.0), 0.0, 2.6);
-        self.slab(f, T_FELT, -0.1, -0.2, w + 0.1, 5.6, 2.6);
-        self.cbox(f, 0x55524c, -0.1, -0.2, w + 0.1, 5.6, 2.5, 2.6);
+        self.flat_roof(f, 0x55524c, -0.05, -0.1, w + 0.05, 5.55, 2.6, 0.12);
         self.coll(f, 0.0, 0.0, w, 5.5, 2.7, true);
     }
 
@@ -834,8 +860,13 @@ impl Gen {
         self.wall(f, T_BRICK, (0.0, d), (w, d), 0.0, 3.6);
         self.wall(f, T_BRICK, (0.0, 0.0), (0.0, d), 0.0, h);
         self.wall(f, T_BRICK, (w, d), (w, 0.0), 0.0, h);
-        self.slab(f, T_FELT, 0.0, 0.0, w, d, h);
-        self.cbox(f, 0x8a877f, -0.15, -0.15, w + 0.15, d + 0.15, h, h + 0.35);
+        self.flat_roof(f, 0x8a877f, 0.0, 0.0, w, d, h, 0.35);
+        // the flats' chimney stacks on the party walls, and the vents
+        for b in (0..=bays).step_by(2) {
+            let x = (b as f32 * 6.0).clamp(0.6, w - 0.6);
+            self.chimney(f, x, d * 0.62, h - 0.2, h + 1.4, T_BRICK);
+        }
+        self.roof_plant(f, 0.0, 0.0, w, d, h);
         // concrete canopy over the pavement
         self.cbox(f, 0x9a978f, -0.2, -2.2, w + 0.2, 0.0, 3.5, 3.68);
         // yard doors and bins behind
@@ -1089,46 +1120,89 @@ pub fn park_trees(ci: i32, cj: i32) -> Vec<(f32, f32, f32)> {
         .collect()
 }
 
-fn supermarket(g: &mut Gen, cx: f32, cz: f32) {
-    g.top(&WORLD, T_TARMAC, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-    let f = F::new(cx + 18.0, cz - 12.0, 1);
-    let base = g.level(&f, 0.0, 0.0, 36.0, 16.0);
-    g.lifted(base, |g| {
-        for b in 0..3 {
-            g.fac(&f, F_SUPER, ((b + 1) as f32 * 12.0, 0.0), (b as f32 * 12.0, 0.0), 0.0, 5.0, false);
-        }
-        g.wall(&f, T_BRICK_BUFF, (0.0, 0.0), (0.0, 16.0), 0.0, 5.0);
-        g.wall(&f, T_BRICK_BUFF, (0.0, 16.0), (36.0, 16.0), 0.0, 5.0);
-        g.wall(&f, T_BRICK_BUFF, (36.0, 16.0), (36.0, 0.0), 0.0, 5.0);
-        g.gable_roof(&f, T_CORRUG, T_BRICK_BUFF, 0.0, 0.0, 36.0, 16.0, 5.0, 2.0, 0.3);
-        g.coll(&f, 0.0, 0.0, 36.0, 16.0, 7.0, true);
-    });
-    for r in [0.0f32, 14.0] {
-        for k in -3..=3 {
-            let x = cx + k as f32 * 6.0;
-            g.flat(0xdcdcd4, x + 3.0, cz + 6.0 + r, 0.06, 2.6, 0.135);
-            if g.rng.chance(0.5) {
-                g.c.parked.push((x, cz + 6.0 + r, if r > 0.0 { 0.0 } else { PI }));
+/// A supermarket on its site, in the site's frame (`f`: the middle of the site, its front at
+/// local z = -32 on the road): the car park between the road and the shop, the shop at the back
+/// of the site with its glazed front, entrance canopy and name board to the car park and the
+/// road, a trolley shelter by the door, bottle banks in the corner.
+fn supermarket(g: &mut Gen, f: &F, name: &str) {
+    // the car park, kerb to kerb across the site, and the walk along the shop front
+    g.top(f, T_TARMAC, -31.0, -31.0, 31.0, -2.0, PAVE_Y + 0.012);
+    let (sx0, sx1, sz0, sz1) = (-18.0, 18.0, 6.0, 28.0);
+    // two rows of bays back to back and one along the walk, cars nose in
+    for (z0, z1, toward) in [(-27.0f32, -22.0f32, -1.0f32), (-22.0, -17.0, 1.0), (-8.0, -3.0, 1.0)] {
+        let mut x = -27.0;
+        while x <= 27.0 {
+            g.gline(f, 0xdcdcd4, (x, z0 + 0.3), (x, z1 - 0.1), 0.1, PAVE_Y + 0.03);
+            if x + 2.5 <= 27.0 && g.rng.chance(0.45) {
+                let (px, pz) = f.p(x + 1.25, (z0 + z1) * 0.5);
+                let h = if toward > 0.0 { f.heading() + PI } else { f.heading() };
+                g.c.parked.push((px, pz, h));
             }
+            x += 2.5;
         }
     }
-    for _ in 0..4 {
-        let (x, z) = (cx + g.rng.range(-24.0, 24.0), cz + 13.0 + g.rng.range(-2.0, 2.0));
+    // arrows and the way in off the road
+    g.gline(f, 0xdcdcd4, (-1.6, -31.0), (-1.6, -13.0), 0.1, PAVE_Y + 0.03);
+    for (x, z) in [(-14.0f32, -12.5f32), (14.0, -12.5)] {
+        let (lx, lz) = f.p(x, z);
+        g.lamp(lx, lz);
+    }
+    let base = g.level(f, sx0, sz0, sx1, sz1);
+    g.lifted(base, |g| {
+        for b in 0..3 {
+            let (x0, x1) = (sx0 + b as f32 * 12.0, sx0 + (b + 1) as f32 * 12.0);
+            g.fac(f, F_SUPER, (x1, sz0), (x0, sz0), 0.0, 5.0, false);
+        }
+        g.wall(f, T_BRICK_BUFF, (sx0, sz0), (sx0, sz1), 0.0, 5.0);
+        g.wall(f, T_BRICK_BUFF, (sx0, sz1), (sx1, sz1), 0.0, 5.0);
+        g.wall(f, T_BRICK_BUFF, (sx1, sz1), (sx1, sz0), 0.0, 5.0);
+        g.gable_roof(f, T_CORRUG, T_BRICK_BUFF, sx0, sz0, sx1, sz1, 5.0, 2.2, 0.3);
+        // the name on a board standing up in front of the roof, to the car park and the road
+        let text = name.to_uppercase();
+        let px = (14.0 / (text.chars().count() as f32 * 6.0)).min(0.13);
+        let bw = text.chars().count() as f32 * 6.0 * px * 0.5 + 0.8;
+        g.cbox(f, 0xd0281e, -bw, sz0 - 0.5, bw, sz0 - 0.3, 4.9, 6.6);
+        g.cbox(f, 0x55585c, -bw + 0.5, sz0 - 0.3, -bw + 0.65, sz0 + 1.0, 4.9, 6.4);
+        g.cbox(f, 0x55585c, bw - 0.65, sz0 - 0.3, bw - 0.5, sz0 + 1.0, 4.9, 6.4);
+        g.sign(f, &text, 0.0, 5.75 - 3.5 * px, sz0 - 0.52, px, 0xf2efe2);
+        // the entrance: a canopy on posts over glazed doors
+        g.cbox(f, 0xe8e6de, -5.0, sz0 - 3.4, 5.0, sz0, 2.9, 3.25);
+        g.cbox(f, 0xd0281e, -5.02, sz0 - 3.42, 5.02, sz0 - 3.3, 2.95, 3.2);
+        for x in [-4.7f32, 4.7] {
+            g.cbox(f, 0x8a8d90, x - 0.1, sz0 - 3.3, x + 0.1, sz0 - 3.1, 0.0, 2.9);
+        }
+        g.glass(f, 0x2c3a44, -2.2, sz0 - 0.08, 2.2, sz0 - 0.02, 0.0, 2.4);
+        g.cbox(f, 0x8a8d90, -0.04, sz0 - 0.1, 0.04, sz0 - 0.01, 0.0, 2.4);
+        // the trolley shelter
+        g.cbox(f, 0x8a8d90, 8.0, sz0 - 4.6, 13.5, sz0 - 2.6, 2.2, 2.3);
+        for (x, z) in [(8.1f32, -4.5f32), (13.4, -4.5), (8.1, -2.7), (13.4, -2.7)] {
+            g.cbox(f, 0x55585c, x - 0.05, sz0 + z - 0.05, x + 0.05, sz0 + z + 0.05, 0.0, 2.2);
+        }
+        g.coll(f, sx0, sz0, sx1, sz1, 7.2, true);
+    });
+    for k in 0..4 {
+        let (x, z) = f.p(8.8 + k as f32 * 1.1, sz0 - 3.6);
+        g.prop(PropKind::Trolley, x, z, f.heading(), 0x9a9da0);
+    }
+    for _ in 0..2 {
+        let (x, z) = f.p(g.rng.range(-24.0, 24.0), g.rng.range(-16.0, -9.0));
         let yaw = g.rng.range(0.0, TAU);
         g.prop(PropKind::Trolley, x, z, yaw, 0x9a9da0);
     }
     for k in 0..3 {
-        g.prop(PropKind::Cone, cx - 26.0 + k as f32 * 1.4, cz - 6.0, 0.0, 0xff6a1a);
+        let (x, z) = f.p(-29.0 + k as f32 * 1.4, -12.5);
+        g.prop(PropKind::Cone, x, z, 0.0, 0xff6a1a);
     }
-    // bottle banks
+    // bottle banks in the corner by the walk
     for (k, c) in [0x2f6a3f, 0x6a4a2a, 0xdedede].iter().enumerate() {
-        let (x, z) = (cx - 26.0, cz + 20.0 + k as f32 * 2.6);
+        let (x, z) = f.p(-28.5 + k as f32 * 2.6, 2.0);
         on_ground(g, x, z, |g| {
             g.p.col(*c).prism(&tr(x, -0.5, z), 1.1, 0.9, 2.5, 8, true);
             g.c.colliders.push(Collider { min_x: x - 1.0, max_x: x + 1.0, min_z: z - 1.0, max_z: z + 1.0, h: 2.0, los: false });
         });
     }
-    g.c.pickups.push((cx + 20.0, cz + 26.0));
+    let (x, z) = f.p(22.0, 2.0);
+    g.c.pickups.push((x, z));
 }
 
 // ---------------------------------------------------------------------------------------------

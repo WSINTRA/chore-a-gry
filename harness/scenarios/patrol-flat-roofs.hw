@@ -1,0 +1,32 @@
+# Patrol repro (V19): flat roofs of flats, parades and shops from the air (061, 064, 072 aerial); from batch gpu-1 on webgpu
+hud off
+time 11
+seed 6274
+photo off
+tp -527.1 -780.6 -1.629
+wait 3
+hud on
+photo -491 30 -746.5 -527.7 0 -770.7
+wait 0.6
+shot 061-aerial
+hud off
+seed 1436
+photo off
+place skelby market place
+wait 3
+tp -594.7 -555.4 -3.035
+wait 0.5
+hud on
+photo -557.1 30 -561.5 -597.2 0 -579.3
+wait 0.6
+shot 064-aerial
+hud off
+seed 1054
+photo off
+tp -878.5 -445 3.077
+wait 3
+hud on
+photo -912.9 30 -409.1 -888.4 0 -445.6
+wait 0.6
+shot 072-aerial
+hud off
