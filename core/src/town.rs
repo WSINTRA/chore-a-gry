@@ -29,11 +29,13 @@ mod graph;
 mod places;
 mod dress;
 mod signs;
+mod station;
 mod water;
 pub use far::{far_cell, FarCell};
 pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph, verge_horses};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
+pub(crate) use station::station_spots;
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).

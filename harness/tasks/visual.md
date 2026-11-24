@@ -81,7 +81,24 @@ are not listed here.
   `157-place-howe-top-eye-a.jpg`). Likely `town.rs` `boundary` (kind 5: one height per segment)
   and `town/graph.rs` `country` (walls cut back from the road). Fixed when: walls follow the ground
   and end on it.
-- [ ] **V11 Skelby Station is a lone house on a vast concrete apron.** No platform, canopy or track
+- [x] **V11 Skelby Station is a lone house on a vast concrete apron.** Done: `build_site` built
+  the station as a pub (`pub_house`, "THE COBLE" on it) on the paved 64 m square every site gets
+  plus a second concrete square, and nothing knew the line was there. Now `town/station.rs`
+  builds it from the end of the nearest `rail`: the track (shingle ballast, concrete sleepers,
+  rails) runs on from the line's drawn end to buffer stops 10 m short of Moor Road, a 4.8 m
+  platform along it on the site's side (brick face, white coping, yellow line, flags, a ramp at
+  the road end), a canopy on green columns with a valance, the station building at the road end
+  (brick under slate, doors and windows to the platform, "SKELBY STATION" over the door to the
+  forecourt, steps down), running-in boards, platform lamps, a bench, palisade fencing behind the
+  platform, along the far side of the line and across behind the buffers, and a tarmac forecourt
+  off the road with a lamp and a taxi, and at the country end a ramp off the platform down to a
+  boarded foot crossing over the line (a gate in the far fence, a STOP LOOK LISTEN board; a
+  terminus with one platform has no call for a footbridge). The rest of the site is grass and is walked at ground
+  level (`graph::site_unpaved`); the crowd waits on the forecourt (`station_spots`). After:
+  `harness/out/webgpu/patrol-station/` (`02-148-aerial`, `03-station-above`,
+  `04-station-platform`, `05-station-across`, `06-station-forecourt`, `07-station-crossing`,
+  `08-station-crossing-above`). What is left is V23.
+  Original task: No platform, canopy or track
   beside it; the line ends short of it. `patrol-station` (`gpu-1/shots/148-place-skelby-station-front.jpg`,
   `148-...-aerial.jpg`). Likely `town/places.rs` station builder, `graph.rs` `build_site`. Fixed
   when: a platform with the track alongside, the apron no bigger than a forecourt.
@@ -154,3 +171,17 @@ are not listed here.
   `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely
   `roads/layout.rs` lanes (an overshoot stub kept) or `graph.rs` `edge_surface`. Fixed when: no
   disconnected piece.
+- [ ] **V23 Skelby Station: what V11 left.** The station now has its track, platform, canopy,
+  building, boards, lamps, fences and forecourt (`town/station.rs`, scenario `patrol-station`).
+  Still to do: (1) a train: a two-car diesel unit stood at the platform part of the day, and now
+  and then one arriving or leaving (it would need the line drawn properly first: `graph::rails`
+  draws each authored segment as one flat quad, hundreds of metres long, with two sleepers, V13);
+  (2) people on the platform (`crowd::place_spots` puts them on the forecourt, because the
+  crowd test and `collide_circle` take the platform's collider for a wall); (3) the forecourt has
+  no dropped kerb or bellmouth from Moor Road, and the same goes for the supermarkets' car parks
+  (the site's kerb runs right round); (4) a signal at the platform end and a lamp hut, and lit
+  windows after dark (the far map has the building and platform as plain boxes,
+  `station_far`); (5) the station is a terminus with one platform and a barrow crossing: if the line is ever
+  run on north again, a second platform and a footbridge. Fixed
+  when: `patrol-station` shows a train at the platform in its morning shot and waiting
+  passengers on the platform.

@@ -1292,10 +1292,13 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
     } else {
         3
     };
-    // the paved square the builders expect a block to be, with its kerb
-    g.top(&f, T_PAVE, -32.0, -32.0, 32.0, 32.0, PAVE_Y);
-    for (a, b) in [((-32.0, -32.0), (-32.0, 32.0)), ((-32.0, 32.0), (32.0, 32.0)), ((32.0, 32.0), (32.0, -32.0)), ((32.0, -32.0), (-32.0, -32.0))] {
-        g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
+    // the paved square the builders expect a block to be, with its kerb (not the station's: its
+    // site is railway land, grass but for the forecourt it lays itself)
+    if !site_unpaved(&pl.kind) {
+        g.top(&f, T_PAVE, -32.0, -32.0, 32.0, 32.0, PAVE_Y);
+        for (a, b) in [((-32.0, -32.0), (-32.0, 32.0)), ((-32.0, 32.0), (32.0, 32.0)), ((32.0, 32.0), (32.0, -32.0)), ((32.0, -32.0), (-32.0, -32.0))] {
+            g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
+        }
     }
     match (pl.kind.as_str(), crate::plan::kind_of(&pl.kind)) {
         ("supermarket", _) => supermarket(g, cx, cz),
@@ -1330,14 +1333,15 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
             });
             g.coll(&f, -16.0, -30.0, 16.0, -22.0, 7.0, true);
         }
-        ("station", _) => {
-            g.pub_house(&F::new(cx - 6.0, cz - 5.0, rot));
-            // the platform along the line
-            g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-        }
+        ("station", _) => station::station(g, n, pl),
         (_, Some(kind)) => places::build(g, &Landmark { kind, ci: g.ci, cj: g.cj, rot, name: pl.name.clone() }, &f),
         _ => {}
     }
+}
+
+/// Is a named place's site left as the land it is on (and walked at ground level), not paved?
+fn site_unpaved(kind: &str) -> bool {
+    kind == "station"
 }
 
 /// Things that stand at a named point without taking a site: the wagon on the green, the mast,
@@ -2012,7 +2016,7 @@ pub fn surface_y_graph(x: f32, z: f32) -> f32 {
         (Surface::Off, _) => {
             if n.layout.places.iter().any(|p| {
                 let (dx, dz) = (x - p.x, z - p.z);
-                p.half > 0.0 && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
+                p.half > 0.0 && !site_unpaved(&p.kind) && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
             }) {
                 gy + PAVE_Y
             } else {
@@ -2179,6 +2183,7 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
         "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
         "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
+        "station" => station::station_far(out, pl.x, pl.z),
         // the places without a site of their own (`far_tile` asks for those in its tile)
         "viaduct" => {
             // the deck as a slab and the piers as posts, inside the real ones; its lamps

@@ -103,7 +103,8 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 | Kind | What is built |
 | --- | --- |
 | `church` `market` `busstation` `scrapyard` `football` `allotments` `cemetery` `school` `field` `pub` `postoffice` `chippy` `shops` | the landmark on its site |
-| `supermarket` `power` `gasworks` `warehouse` `station` | the same, square to the map |
+| `supermarket` `power` `gasworks` `warehouse` | the same, square to the map |
+| `station` | built from the end of the nearest `rail` line (`town/station.rs`), not from the site: the track runs on past the line's drawn end to buffer stops 10 m short of the road, a platform along it on the site's side with a canopy, the station building at the road end, running-in boards, lamps, palisade fencing, a ramp off the country end to a boarded foot crossing, and a forecourt off the road; the rest of the site is left as grass, unpaved and walked at ground level (`graph::site_unpaved`) |
 | `amusements` | the guest houses within 70 m of it on the front are arcades and bingo |
 | `pier` | the pier (still where `landmarks.txt` puts it, off the promenade) |
 | `harbour` | the Coble Landing: cobles drawn up on the quay with their pots |
