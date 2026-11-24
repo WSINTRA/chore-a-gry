@@ -198,6 +198,22 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
     g.build()
 }
 
+/// A police car's roof light that is lit this instant (`flash` picks the side), as a light on
+/// the street; the car stands at `frame` and its roof is at `roof`.
+fn roof_light(scene: &mut Scene, frame: (V3, UnitQuaternion<f32>), roof: f32, flash: bool) {
+    // the roof light that is lit this instant, as a light on the street
+    let side = if flash { 0.45 } else { -0.45 };
+    scene.lights.push(Light { kind: LightKind::Blue, pos: frame.0 + frame.1 * v3(side, roof + 0.35, 0.0), dir: v3(0.0, -1.0, 0.0), color: 0x2a6bff, power: 1.0 });
+}
+
+/// A car's headlamps and tail lamps as lights on the street, from its lamps at `head` and `tail`
+/// (in the car's own frame); the player's headlamps are brighter.
+fn beam_lights(scene: &mut Scene, frame: (V3, UnitQuaternion<f32>), head: V3, tail: V3, player: bool) {
+    let ahead = frame.1 * v3(0.0, -0.07, 1.0).normalize();
+    scene.lights.push(Light { kind: LightKind::Head, pos: frame.0 + frame.1 * (head + v3(0.0, 0.0, 0.12)), dir: ahead, color: 0xfff0cc, power: if player { 1.3 } else { 1.0 } });
+    scene.lights.push(Light { kind: LightKind::Tail, pos: frame.0 + frame.1 * (tail + v3(0.0, 0.0, -0.3)), dir: -ahead, color: 0xff2a1a, power: 1.0 });
+}
+
 /// Where the player sits, as the cars step of `Render::sync` found him: on a trap's box (the hip,
 /// the heading, the trap), beside a driver, or at the wheel (the car's frame, kind and steering).
 struct Seats {
@@ -680,9 +696,7 @@ impl Render {
                     }
                 }
                 if !g.lights.is_empty() && self.caps.lights && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
-                    // the roof light that is lit this instant, as a light on the street
-                    let side = if flash { 0.45 } else { -0.45 };
-                    scene.lights.push(Light { kind: LightKind::Blue, pos: frame.0 + frame.1 * v3(side, g.roof + 0.35, 0.0), dir: v3(0.0, -1.0, 0.0), color: 0x2a6bff, power: 1.0 });
+                    roof_light(scene, frame, g.roof, flash);
                 }
                 if let Some(h) = g.lamps {
                     let lit = lamps_on && c.driver != Driver::None;
@@ -690,9 +704,7 @@ impl Render {
                         scene.node(h).set_visibility(lit);
                     }
                     if let (true, Some((head, tail))) = (lit && near < LIGHT_VIEW, self.car_surf.get(&c.kind).and_then(|s| s.beams)) {
-                        let ahead = frame.1 * v3(0.0, -0.07, 1.0).normalize();
-                        scene.lights.push(Light { kind: LightKind::Head, pos: frame.0 + frame.1 * (head + v3(0.0, 0.0, 0.12)), dir: ahead, color: 0xfff0cc, power: if c.driver == Driver::Player { 1.3 } else { 1.0 } });
-                        scene.lights.push(Light { kind: LightKind::Tail, pos: frame.0 + frame.1 * (tail + v3(0.0, 0.0, -0.3)), dir: -ahead, color: 0xff2a1a, power: 1.0 });
+                        beam_lights(scene, frame, head, tail, c.driver == Driver::Player);
                     }
                 }
                 if let Some(d) = g.driver.as_mut() {
