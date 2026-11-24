@@ -251,6 +251,17 @@ impl App {
                     s.cam.yaw = h;
                 }
             }
+            // `goto parked` / `goto wreck`: beside the driver's door of the nearest car still at
+            // the kerb as it was left (or the nearest burnt-out one), facing it
+            "goto" if matches!(word, "parked" | "wreck") => {
+                if let Some(i) = s.nearest_kerb(word == "wreck") {
+                    let c = &s.cars[i];
+                    let (dx, dz) = crate::sim::door_local(c.kind, 1.0);
+                    let (x, z) = c.local(dx + 0.4, dz);
+                    let h = (c.x - x).atan2(c.z - z);
+                    s.stand(x, z, h);
+                }
+            }
             "goto" if matches!(word, "fingerpost" | "plate" | "stop" | "townsign" | "board") => {
                 if let Some((x, z, h)) = sign_stand(s.player.x, s.player.z, word) {
                     s.stand(x, z, h);

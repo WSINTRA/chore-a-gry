@@ -5,6 +5,16 @@
   spawn hits a parked van after about 27 m. Also the world holds about 260 cars at start, which is
   far more than is ever visible. Fixed when: `smoke` passes and the car count is sane (under ~120)
   without streets looking empty.
+- [x] **V0 Terraced streets lined with parked cars.** (`core/src/sim/parking.rs`: kerb spots
+  worked out from the road graph by cell, made real cars within 150 m of the player and taken
+  away past 185 m, asleep until touched: no AI, no physics, no pairs in `collide_cars`, posed once;
+  enterable and stealable; a cold burnt-out wreck on about one terraced street in four. Terraces
+  nose to tail both sides, two wheels up on the flags; estates few; the centre some; main roads
+  fewer. Traffic steers off them. The tiles no longer carry kerb cars.) Scenario `parked`.
+  Still to do: people on a terrace's pavement squeeze past the cars (they are pushed round them,
+  `humans_vs_cars`, not routed); a car pulled off the kerb leaves its place empty until the cell is
+  loaded again; cars pop in at 150 m (no fade); wrecks are ordinary kinds burnt (no stripped
+  wheels on bricks); parked cars never have a driver come back for them.
 - [x] **V2 Cars are the Blender models** (`assets/cars.py`, `CARS.md`; `render.rs` `car_surf`,
   `build_car`): all eight kinds, paint tinted by the car's colour (`Mat::Tint`: one material per
   kind and colour), real glass you can see the cabin and the driver through on WebGPU (the panes

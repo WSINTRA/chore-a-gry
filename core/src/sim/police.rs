@@ -268,7 +268,7 @@ impl Sim {
             }
             let k = cand[self.rng.idx(cand.len())];
             let (x, z) = node_pos(k as i32, 0);
-            if self.cars.iter().any(|c| (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) {
+            if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 10.0 && (c.z - z).abs() < 10.0) {
                 continue;
             }
             if attempt < 9 && !self.world.los_blocked(x, z, px, pz) {

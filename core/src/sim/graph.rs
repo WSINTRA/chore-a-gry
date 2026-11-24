@@ -184,7 +184,8 @@ impl Sim {
             if d < if initial { 25.0 } else { 80.0 } || d > 230.0 {
                 continue;
             }
-            if self.cars.iter().any(|c| (c.x - p[0]).abs() < 12.0 && (c.z - p[1]).abs() < 12.0) {
+            // (cars asleep at the kerb are out of the lane)
+            if self.cars.iter().any(|c| !c.asleep && (c.x - p[0]).abs() < 12.0 && (c.z - p[1]).abs() < 12.0) {
                 continue;
             }
             let r = self.rng.f();

@@ -538,7 +538,7 @@ fn in_town(n: &Net, p: P) -> bool {
 }
 
 /// How far from the middle of a road its street lamps stand.
-fn lamp_off(c: Class) -> f32 {
+pub(crate) fn lamp_off(c: Class) -> f32 {
     if c == Class::Dual { c.half() + 1.2 } else { c.half() + c.verge() + 0.5 }
 }
 
@@ -549,7 +549,7 @@ fn lamp_off(c: Class) -> f32 {
 /// none at all and lay dark between the lamps of the side streets); lit where the road runs
 /// through the town or houses stand along it on either hand, and all along a dual carriageway.
 /// The near tile (`edge_surface`) and the far stand-in (`far_tile`) both put them here.
-fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
+pub(crate) fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
     let ed = &n.edges[e as usize];
     let c = ed.class;
     let lit = ed.len - ed.ta - ed.tb - 10.0;
@@ -570,7 +570,7 @@ fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// The surface, kerbs, markings, lamps, parked cars and bins of the stretches of one edge whose
+/// The surface, kerbs, markings, lamps and bins of the stretches of one edge whose
 /// middle is in the tile.
 fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) {
     let ed = &n.edges[e as usize];
@@ -769,7 +769,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.15, 0.2, 0.15));
         }
     }
-    // lamps, parked cars and bins: one place every few metres along, decided by hash
+    // the street lamps (`lamp_spots`)
     for (at, side) in lamp_spots(n, e) {
         let m = sec_at(at);
         if inside(x0, z0, m.p) {
@@ -778,6 +778,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             g.lamp_to(p[0], p[1], mul(m.l, -side), matches!(c, Class::Estate | Class::Terrace));
         }
     }
+    // bins and postboxes: one place every few metres along, decided by hash
     let mut k = 0;
     let mut s = ed.ta + 5.0;
     while s < ed.len - ed.tb - 5.0 {
@@ -792,20 +793,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
         if !town || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
             continue;
         }
-        if let Some(off) = c.parking() {
-            let busy = match c {
-                Class::Terrace => 9,
-                Class::Estate => 7,
-                _ => 12,
-            };
-            if h % 100 < busy {
-                let side = if (h >> 8) % 2 == 0 { 1.0 } else { -1.0 };
-                let p = add(m.p, mul(m.l, side * off));
-                // facing the way the traffic on that side goes
-                let d = mul([-m.l[1], m.l[0]], side);
-                g.c.parked.push((p[0], p[1], d[0].atan2(d[1])));
-            }
-        }
+        // (the cars at the kerb are the simulation's: `sim/parking.rs`)
         if pave > 0.0 && (h >> 12) % 100 < 5 {
             let side = if (h >> 20) % 2 == 0 { 1.0 } else { -1.0 };
             let p = add(m.p, mul(m.l, side * (half + verge + pave - 0.5)));

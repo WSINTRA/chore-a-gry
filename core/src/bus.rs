@@ -114,7 +114,8 @@ impl Sim {
             if !(90.0..=220.0).contains(&d) || !self.world.cells.contains_key(&cell_of(x, z)) {
                 continue;
             }
-            if self.cars.iter().any(|c| (c.x - x).abs() < 12.0 && (c.z - z).abs() < 12.0) {
+            // (cars asleep at the kerb are out of the lane)
+            if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 12.0 && (c.z - z).abs() < 12.0) {
                 continue;
             }
             let id = self.spawn_car(CarKind::Van, x, z, hd, BUS_COLOR);

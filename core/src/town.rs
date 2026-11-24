@@ -53,7 +53,7 @@ const LAMP_CONCRETE_Z: f32 = 6.95;
 mod docks;
 mod far;
 mod furniture;
-mod graph;
+pub(crate) mod graph;
 mod places;
 mod dress;
 mod signs;

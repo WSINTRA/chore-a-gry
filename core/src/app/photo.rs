@@ -28,6 +28,7 @@ impl App {
     /// Puts the camera where the harness's camera (`Photo`), if one is set, has it; after the
     /// simulation, before the story's shots.
     pub(super) fn harness_camera(&mut self) {
+        self.sim.parking.sight = None;
         match self.photo {
             Photo::Off => {}
             Photo::Orbit(ang, dist, h, th) => {
@@ -77,6 +78,8 @@ impl App {
                 self.sim.cam.pos = Vector3::new(p.x - b.sin() * back, gy + h, p.z + b.cos() * back);
             }
             Photo::Fixed(p, t) => {
+                // no car left at the kerb stands in front of the lens (`sim/parking.rs`)
+                self.sim.parking.sight = Some([p[0], p[2], t[0], t[2]]);
                 // heights are above the ground at each point, so shots keep working on hills
                 self.sim.cam.pos = Vector3::new(p[0], p[1] + world::ground_y(p[0], p[2]), p[2]);
                 self.sim.cam.target = Vector3::new(t[0], t[1] + world::ground_y(t[0], t[2]), t[2]);
