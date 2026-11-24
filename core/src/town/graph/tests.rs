@@ -168,7 +168,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("bypass bridge", 0x78462d463b5b75d0, 0x2f13f61a3b0c16dc),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0xb060e02d988f0da8, 0x51522236395725a5),
-    ("blea rigg mine", 0x2d71c1af27176571, 0x51522236395725a5),
+    ("blea rigg mine", 0xe5d841411870a805, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

@@ -177,7 +177,12 @@ are not listed here.
   `harness/out/webgpu/patrol-supermarket/` (all four). `gpu-1/shots/081-place-kwik-valu-front.jpg`,
   `095-place-savemore-supermarket-front.jpg`. Likely `town/places.rs` supermarket (square to the
   map, entrance away from the road). Fixed when: the shop front or car park faces the road.
-- [ ] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.
+- [x] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** Done: `places::engine_house`
+  drew the stack as a palette-coloured tube and the heaps as palette balls. Now the stack is
+  rubble stone (`T_STONE`, as the engine house) on a square plinth with a string course and a
+  brick top (`Gen::shaft`), and the heaps are rough domes of shale and stone (`T_BANK`) sunk into
+  the ground (`Gen::heap`). After: `harness/out/webgpu/patrol-mine/` (both).
+  `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.
   Likely `town/places.rs` `enginehouse`. Fixed when: textured stone and spoil.
 - [ ] **V22 A loose strip of tarmac lies in the field beside the end of Ings Lane.** Both clients.
   `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely

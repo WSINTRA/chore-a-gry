@@ -32,6 +32,52 @@ impl Gen {
         self.slab(f, t, x0, z0, x1, z1, y1);
     }
 
+    /// A round shaft standing at (x, z) in the lifted frame, faced with a tiling texture: `sec`
+    /// is (height, radius) from the foot up, so it may taper.
+    pub(super) fn shaft(&mut self, t: usize, x: f32, z: f32, sec: &[(f32, f32)], sides: usize) {
+        let (tu, tv) = tile_m(t);
+        let g = self.p.tex(t);
+        for w in sec.windows(2) {
+            let ((y0, r0), (y1, r1)) = (w[0], w[1]);
+            let lean = (r0 - r1) / (y1 - y0).max(1e-3);
+            let circ = TAU * (r0 + r1) * 0.5;
+            for i in 0..sides {
+                let (a0, a1) = (i as f32 / sides as f32 * TAU, (i + 1) as f32 / sides as f32 * TAU);
+                let p = |a: f32, r: f32, y: f32| v3(x + a.sin() * r, y, z + a.cos() * r);
+                let n = |a: f32| v3(a.sin(), lean, a.cos()).normalize();
+                let (u0, u1) = (circ * i as f32 / sides as f32 / tu, circ * (i + 1) as f32 / sides as f32 / tu);
+                g.quad_n([p(a0, r0, y0), p(a1, r0, y0), p(a1, r1, y1), p(a0, r1, y1)], [(u0, -y0 / tv), (u1, -y0 / tv), (u1, -y1 / tv), (u0, -y1 / tv)], [n(a0), n(a1), n(a1), n(a0)]);
+            }
+        }
+    }
+
+    /// A heap tipped at (x, z) in the lifted frame: a rough dome `rx` by `rz` across and `h`
+    /// high, its foot sunk a metre to meet the ground round it, faced with a tiling texture laid
+    /// flat over it (as the ground is) so that it runs on into whatever it is tipped on.
+    pub(super) fn heap(&mut self, t: usize, x: f32, z: f32, rx: f32, rz: f32, h: f32, seed: u32) {
+        let (tu, tv) = tile_m(t);
+        const SIDES: usize = 14;
+        const RINGS: usize = 6;
+        // each spoke a little longer or shorter, so the heap is not a turned bowl
+        let jit: Vec<f32> = (0..SIDES).map(|i| 0.82 + (hash(i as i32, seed as i32, 917) % 100) as f32 * 0.0036).collect();
+        let at = |i: usize, j: usize| -> (V3, V3) {
+            let a = (i % SIDES) as f32 / SIDES as f32 * TAU;
+            let e = j as f32 / RINGS as f32 * PI * 0.5;
+            let s = if j == 0 { 1.12 } else { jit[i % SIDES] + (1.0 - jit[i % SIDES]) * (j as f32 / RINGS as f32) };
+            let (px, pz) = (a.sin() * e.cos() * rx * s, a.cos() * e.cos() * rz * s);
+            let y = if j == 0 { -1.0 } else { e.sin() * h - 0.3 };
+            let n = v3(px / (rx * rx), (y + 0.3).max(0.0) / (h * h) + 0.02, pz / (rz * rz)).normalize();
+            (v3(x + px, y, z + pz), n)
+        };
+        let g = self.p.tex(t);
+        for j in 0..RINGS {
+            for i in 0..SIDES {
+                let q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+                g.quad_n(q.map(|k| k.0), q.map(|k| (k.0.x / tu, k.0.z / tv)), q.map(|k| k.1));
+            }
+        }
+    }
+
     /// Painted line on the ground from a to b (frame coordinates), `w` wide.
     pub(super) fn gline(&mut self, f: &F, hex: u32, a: (f32, f32), b: (f32, f32), w: f32, y: f32) {
         let (dx, dz) = (b.0 - a.0, b.1 - a.1);
@@ -1338,17 +1384,20 @@ fn engine_house(g: &mut Gen, cx: f32, cz: f32) {
     // the stack beside it, round and tapering, its top course gone
     let (sx, sz) = (cx + 9.0, cz + 2.0);
     on_ground(g, sx, sz, |g| {
-        let n = 9;
-        let sec: Vec<(f32, f32, f32, f32)> = (0..=n).map(|k| (-1.0 + k as f32 / n as f32 * 23.0, 1.9 - 0.8 * k as f32 / n as f32, 1.9 - 0.8 * k as f32 / n as f32, 0.0)).collect();
-        let cols = [0x6e6a60, 0x77736a, 0x66625a, 0x7d796f];
-        g.p.solid.tube(&tr(sx, 0.0, sz), &sec, 10, |s, i| Some(pal_uv(cols[(s + i / 3) % 4])), (None, None));
+        // rubble stone like the house, a square plinth, and the top in brick (as they finished
+        // them), with a band of stone below it
+        g.tblock(&F::new(sx, sz, 0), T_STONE, -2.1, -2.1, 2.1, 2.1, -1.0, 1.6);
+        let stone: Vec<(f32, f32)> = (0..=6).map(|k| (1.6 + k as f32 / 6.0 * 16.4, 1.9 - 0.62 * k as f32 / 6.0)).collect();
+        g.shaft(T_STONE, sx, sz, &stone, 14);
+        g.shaft(T_STONE, sx, sz, &[(18.0, 1.28), (18.0, 1.4), (18.4, 1.4), (18.4, 1.28)], 14);
+        g.shaft(T_BRICK, sx, sz, &[(18.4, 1.28), (21.7, 1.14)], 14);
         g.p.col(0x1c1c1e).prism(&tr(sx, 21.6, sz), 0.8, 0.8, 0.1, 10, true);
         g.c.colliders.push(Collider { min_x: sx - 1.7, max_x: sx + 1.7, min_z: sz - 1.7, max_z: sz + 1.7, h: 22.0, los: true });
     });
-    // spoil heaps, a capped shaft in a fence
-    for (x, z, r) in [(cx - 16.0, cz + 10.0, 7.0f32), (cx - 21.0, cz - 2.0, 5.0), (cx + 4.0, cz + 19.0, 6.0)] {
+    // spoil heaps of shale and stone, a capped shaft in a fence
+    for (k, (x, z, r)) in [(cx - 16.0, cz + 10.0, 7.0f32), (cx - 21.0, cz - 2.0, 5.0), (cx + 4.0, cz + 19.0, 6.0)].into_iter().enumerate() {
         on_ground(g, x, z, |g| {
-            g.p.solid.ball(v3(x, -0.4, z), v3(r, r * 0.4, r * 0.85), 9, 5, pal_uv(0x5d584e));
+            g.heap(T_BANK, x, z, r, r * 0.85, r * 0.4, k as u32);
             g.c.colliders.push(Collider { min_x: x - r * 0.6, max_x: x + r * 0.6, min_z: z - r * 0.5, max_z: z + r * 0.5, h: r * 0.3, los: false });
         });
     }
