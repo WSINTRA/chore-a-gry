@@ -253,3 +253,62 @@ fn people_needed_in_view_walk_in_and_a_put_in_view_walks() {
     let (x, z, _) = d.actor_pos(&sim, "maureen").unwrap();
     assert!((x - hearth.0).hypot(z - hearth.1) < 0.1);
 }
+
+/// Beat 5's street fight (`fight lad-one:brawler lad-two:coward`), fought by the harness's
+/// fighter a shade harder than a player (`box edge 2`, as the scene's scenario has it): it
+/// runs to several exchanges, both lads have a go, and when they have had enough the stage ends
+/// and they let him be: not squared up to, walking off or on the floor, never stood on him.
+#[test]
+fn a_story_fight_has_exchanges_and_the_losers_leave_him_be() {
+    let id = "05-crossing-over";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    skip_to(&mut d, &mut sim, "fight");
+    let men: Vec<u32> = match &d.run.as_ref().unwrap().phase {
+        Phase::Fight { men, .. } => men.iter().map(|a| a.id).collect(),
+        _ => unreachable!(),
+    };
+    assert_eq!(men.len(), 2);
+    sim.boxing.auto = true;
+    sim.boxing.edge = 2.0;
+    let n = num(&d, "story_n");
+    let (mut t, mut hit) = (0.0, std::collections::BTreeSet::new());
+    while num(&d, "story_n") == n && t < 150.0 {
+        let before: Vec<f32> = men.iter().map(|m| sim.boxing.fighter(*m).map_or(0.0, |f| f.daze)).collect();
+        run(&mut d, &mut sim, DT);
+        for (k, m) in men.iter().enumerate() {
+            if sim.boxing.fighter(*m).is_some_and(|f| f.daze > before[k] + 0.02) {
+                hit.insert(*m);
+            }
+        }
+        t += DT;
+    }
+    assert!(num(&d, "story_n") > n, "the fight did not end in {t:.0} s: landed {} taken {}", sim.boxing.landed, sim.boxing.taken);
+    eprintln!("the fight: {t:.1} s, {} landed, {} taken, {} down", sim.boxing.landed, sim.boxing.taken, sim.boxing.kos);
+    assert!(t > 8.0, "over in {t:.1} s");
+    assert!(sim.boxing.landed >= 6, "only {} punches landed in {t:.0} s", sim.boxing.landed);
+    assert_eq!(hit.len(), 2, "one of them was never touched");
+    // it is over for them: he is not squared up, and they go off or stay down
+    run(&mut d, &mut sim, 1.5);
+    assert!(!sim.boxing.lock, "still squared up to {}", sim.boxing.target);
+    let (px, pz) = (sim.player.x, sim.player.z);
+    let at = |sim: &Sim| men.iter().map(|m| sim.humans.iter().find(|h| h.id == *m).map(|h| ((h.x - px).hypot(h.z - pz), h.rag.is_some()))).collect::<Vec<_>>();
+    let a0 = at(&sim);
+    for _ in 0..30 {
+        run(&mut d, &mut sim, 0.5);
+        for (k, q) in at(&sim).iter().enumerate() {
+            if let Some((dist, _)) = q {
+                assert!(*dist > 1.2, "a lad is on him {:.1} m away", dist);
+                assert!(sim.boxing.fighter(men[k]).is_none_or(|f| !f.hostile || f.out), "a lad is still after him");
+            }
+        }
+    }
+    for (k, q) in at(&sim).iter().enumerate() {
+        if let (Some((d1, down)), Some((d0, _))) = (q, a0[k]) {
+            // (one who ran off is already well away)
+            assert!(*down || d0 > 30.0 || *d1 > d0 + 6.0, "lad {k} stood his ground: {d0:.1} m then {d1:.1} m");
+        }
+    }
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

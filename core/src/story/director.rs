@@ -646,16 +646,55 @@ impl Director {
         }
     }
 
+    /// A man a street fight is over for, back to the director, and done with Ladjo: one on the
+    /// floor stays down a good while (whatever the scene says next is said over him), then gets
+    /// up; and he, or one still on his feet, walks off from Ladjo the way that is clear, slowly,
+    /// as a man who has had enough does. Not squared up to any more, and not facing up to him.
+    fn send_off(&mut self, sim: &mut Sim, a: Actor) {
+        let id = a.id;
+        self.give_actor(sim, a);
+        sim.boxing_release(id);
+        let (px, pz) = (sim.player.x, sim.player.z);
+        let Some(h) = sim.humans.iter_mut().find(|h| h.id == id) else { return };
+        if let Some(rd) = h.rag.as_mut() {
+            rd.t = rd.t.max(25.0);
+        }
+        let (hx, hz) = (h.x, h.z);
+        let away = (hx - px).atan2(hz - pz);
+        let world = &sim.world;
+        let clear = |ang: f32| {
+            let mut d = 0.0;
+            while d < 20.0 {
+                let s = d + 1.0;
+                if world.blocked(hx + ang.sin() * s, hz + ang.cos() * s, 0.35) {
+                    break;
+                }
+                d = s;
+            }
+            d
+        };
+        let best = [0.0f32, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6].iter().map(|o| (away + o, clear(away + o))).fold((away, 0.0f32), |b, q| if q.1 > b.1 + 2.0 { q } else { b });
+        if best.1 < 4.0 {
+            return;
+        }
+        if let Some(a) = self.run.as_mut().and_then(|r| r.actors.iter_mut().find(|a| a.id == id)) {
+            a.to = (hx + best.0.sin() * best.1, hz + best.0.cos() * best.1);
+            a.speed = 1.1;
+            a.face = Face::Bearing((PI - best.0).to_degrees());
+        }
+    }
+
     /// What a stage leaves behind when it is over (done, skipped or the scene stopped).
     fn leave_phase(&mut self, sim: &mut Sim, ph: Phase) {
         match ph {
             Phase::Fight { men, .. } => {
                 for a in men {
-                    self.give_actor(sim, a);
+                    self.send_off(sim, a);
                 }
             }
             Phase::Bout { man, .. } => {
                 sim.end_bout();
+                sim.boxing_release(man.id);
                 self.give_actor(sim, man);
             }
             Phase::Chase { .. } => {

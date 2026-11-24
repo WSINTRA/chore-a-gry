@@ -41,7 +41,7 @@ shot 06-seen-narration
 until story_n >= 6 60
 # stage cornered (fight 7)
 box auto on
-box edge 4
+box edge 2
 until box_lock == true 10
 wait 1.5
 shot 07-cornered-squared-up

@@ -51,7 +51,7 @@ from `report.html` and from the frames.
   down. Likely `core/src/story/director.rs` (talk approach and `go` with a vehicle), `jobs.rs`
   `Sim::job_story`. Fixed when: `--continuous --scene 03 --until 04` finishes 04 without the run
   having to get down (`dismount` events), or the objective says to.
-- [ ] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
+- [x] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
   `gpu-1/05-crossing-over` 0:44-1:26: one lad down within a second, the stage moves on with the
   other untouched (`frames/t00044.jpg`, `t00045.jpg`); lad-two then stays chest to chest with
   Ladjo, bodies through each other, pushing him across The Green into the road and a parked car
@@ -59,6 +59,19 @@ from `report.html` and from the frames.
   her fell back to a jump). The fight HUD stays up throughout. Likely `core/src/fight.rs` (street
   fight end and release). Fixed when: the fight runs several exchanges and both lads back off when
   it ends; the walk to Maureen needs no jump.
+  (Done. Over in a second: the scenarios fought story fights at `box edge 4` (a cross put a man
+  down), a street man stays down the first time, and the coward ran the moment his mate fell,
+  untouched. Now `box edge 2`, a story's man gets up once if his style has it in him and its
+  coward has his go before he runs, and the harness's fighter goes for the scene's men first.
+  Locked on: a man the stage gave back to the director kept the lock (`box_lock` only let go of
+  a fighter who was out), so the lock, the fight camera and W walked Ladjo into him. Now the
+  lock lets go of anybody the director has, the stage stands down from them
+  (`Sim::boxing_release`), and when it ends they let him be: one on the floor stays down a good
+  while, the rest walk off the way that is clear (`Director::send_off`); a fight the police break
+  up ends there instead of "they're not done with you". `story::director::tests::a_story_fight_has_exchanges_and_the_losers_leave_him_be`;
+  batch `fix-fights` 05: 18 s of exchanges, the walk to Maureen 1 s, no jump. What still spoils
+  05 is the police: the fight rings them after 11 s and a panda runs Ladjo down on The Green
+  (`fix-fights/05-crossing-over` 1:02), P1/P2.)
 
 ## Things vanishing, popping and jumping in view
 
