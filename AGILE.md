@@ -395,7 +395,7 @@ on frame rate.
 
 ## Epic 10: Split the god files and encapsulate entities (report task 10)
 
-- [ ] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
+- [x] **10.1** Split `sim.rs` into `sim/{cars,people,police,hazards,camera}.rs`: pure moves.
   *Split in six*, one commit per new file so that each move can be reviewed on its own, after
   one that fixes the measure first:
   - [x] **10.1a** *Measure first.* `cohesion.py` counted a write to a `Sim` field as outside
@@ -430,6 +430,13 @@ on frame rate.
     `{` inside the array; the compiler refused it and the script now ends a `const` at its `;`.
     The check now also asks that each file's lines keep their old order, and the three moves
     before were checked again with it.)
+  - [x] **10.1f** `sim/camera.rs`: `Cam` and `update_camera`.
+  - 10.1 done: `sim.rs` is 1129 lines (3917 before), 519 of them its tests; left in it are
+    `Input`, `Fx`, `Sim` and its making, the ids and lookups, standing the player somewhere,
+    taking in fresh cells, the population manager and the frame (`step`). The five files are
+    76 to 941 lines. Outside writes are 772 as before (932 if every file but `sim.rs` were
+    outside, see 10.1a); the files over 1000 code lines went from 11 holding 51% of the code to
+    10 holding 42%.
 - [ ] **10.2** Split `render.rs` into cars, people, traps, far and lights, then break up `sync`
   (470 lines).
 - [ ] **10.3** Split `jobs.rs` into catalog and run; split `story/director.rs` into cut, stage and
@@ -611,3 +618,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-23 | (this) | 10.1c sim/people.rs (sim.rs 2162 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1d sim/police.rs (sim.rs 1865 lines) | 5.5 | 21/35 | 772 | 67% | 0 |
 | 2026-11-23 | (this) | 10.1e sim/hazards.rs (sim.rs 1200 lines; 10 files over 1000 code lines, 42% of code) | 5.5 | 21/35 | 772 | 67% | 0 |
+| 2026-11-23 | (this) | 10.1f sim/camera.rs; 10.1 done (sim.rs 1129 lines, 519 of them tests) | 5.5 | 21/35 | 772 | 67% | 0 |
