@@ -540,7 +540,8 @@ from `report.html` and from the frames.
   station parade repeats KEBAB KING and one graffiti (`01` 0:49); puddles with white rims (`06` 2:44);
   Raven Gill Lane a glowing lime ribbon (`07` 10:30). Fixed when: each is gone from its frame.
   (Done but the mouths, which go with the face work. The hat sits 1.5 cm lower (`person_kit.trilby`,
-  re-baked); the ragdoll no longer starts with its feet in the ground, which flung a man knocked
+  re-baked; checked again 2026-11-25 after the 65-bone mouth rebake: `faces` 01-abraham-neutral and
+  02-abraham-3q have it down on his head, the brim a finger over the brows); the ragdoll no longer starts with its feet in the ground, which flung a man knocked
   down into the air; the red cube and blue slabs were a parade's bins and yard doors built at its
   front floor and hung on the lower back wall, now on the ground (`Gen::parade_backs`); shop
   plots take the parade's fronts in order along their row (`row_shop`); WebGPU puddles have no

@@ -9,7 +9,9 @@
 #                    of eight heights (as `ped` in harness/README.md)
 #         cop:<n>    a police officer: 0 the hi-vis jacket, 1 the jumper
 #         person:<name>  a model of their own (assets/people.py): abraham sophi maureen lieutenant
-#                    mallone constable
+#                    mallone constable lad_one lad_two dealer brenda. Everyone who is named and seen
+#                    has one: a ped:<n> look is a townsperson's, and a stranger in the street
+#                    would wear it too.
 #         none       heard, not seen (the narrator)
 # voice:  the name the voice scripts are filed under (voice/scripts/_by_actor/<voice>.txt); the
 #         author records every part
@@ -28,16 +30,16 @@ sophi         "Sophi"                  person:sophi      sophi       #ffb3d1
 maureen       "Maureen"                person:maureen    maureen     #c8e6a0
 # Mallone's lieutenant: Garbo, Steve Garbit (decided 2026-11-23). Grew up on the Garth.
 garbo         "Garbo"                  person:lieutenant garbo       #ff8a6a
-# Heavy-set (decided 2026-11-23); "Skin and Bone" is ironic. TO DO (the character models, not the
-# story): person:mallone is still the gaunt model and is to be reworked heavy-set (harness/tasks/story.md S18).
+# Heavy-set (decided 2026-11-23); "Skin and Bone" is ironic. person:mallone is the big, soft man in
+# the camel overcoat (harness/tasks/story.md S18, done 2026-11-25).
 mallone       "Skin and Bone Mallone"  person:mallone    mallone     #d6d6d6
 # Decide (open question 2): Mallone's lads have no names yet. Two of them set the trap alight
 # (beat 5) and grab Ladjo at the exchange, where lad-one drops the store room's key (beat 9).
-lad-one       "Mallone's lad"          ped:8    lad-one     #ff9e7a
-lad-two       "Mallone's other lad"    ped:31   lad-two     #ffb38f
+lad-one       "Mallone's lad"          person:lad_one    lad-one     #ff9e7a
+lad-two       "Mallone's other lad"    person:lad_two    lad-two     #ffb38f
 # a horse-dealer at the fair, a gorjer who bought Ladjo's mare off Beckfoot lads (beat 6)
-dealer        "The dealer"             ped:47   dealer      #e0c89a
+dealer        "The dealer"             person:dealer     dealer      #e0c89a
 # Decide (open question 3): whether there is a decent sergeant. This one is not him.
 constable     "The constable"          person:constable  constable   #a8c4ff
 # a stallholder on Skelby market, the pitch next to Sophi's; she saw Sophi taken (beat 8)
-stallholder   "Brenda"                 ped:26   brenda      #f0b48a
+stallholder   "Brenda"                 person:brenda     brenda      #f0b48a
