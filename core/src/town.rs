@@ -61,7 +61,7 @@ mod signs;
 mod station;
 mod water;
 pub use far::{far_cell, FarCell};
-pub use graph::{district_graph, district_name_graph, far_ground_graph, map_json, surface_y_graph, verge_horses};
+pub use graph::{district_graph, district_name_graph, drawn_road_y, far_ground_graph, map_json, surface_y_graph, verge_horses};
 pub(crate) use graph::{flocks_near, graze_ok, hard_ground, GRAZE_CLEAR, GRAZE_HARD};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;

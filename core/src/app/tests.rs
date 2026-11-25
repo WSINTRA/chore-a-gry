@@ -278,7 +278,14 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
     // + the lip-sync assessment: the snapshot's read-only `mouth` and `mouth_other` fields; nothing else
     // + P33/P37: the snapshot's new `fx_stand_ins` (0 all run); diffing TOLD_DUMP against the last golden's stream, that field is the only change (the knockdown, shop and hat changes tell nothing here)
-    const GOLDEN: u64 = 0xe47d5fdf4a80b263;
+    // + V27/V28 kerb cars (`fit_line` leaves one spot by him empty, none taken away in view): the
+    // snapshot's new `parked_seen` and `cars_gone_in_sight` (0 all run); `parked` 32 -> 31 and
+    // `cars` one fewer at the start, one node fewer, and the random draws after differ: a trap
+    // fewer from frame 253 (`traps`, `trap_dist`, `hooves`), a person fewer from 379 (`humans`),
+    // the HUD's `blips`, the audio's mix. The branch's own TOLD_DUMP against its base differs in
+    // exactly these fields, and this stream without main's `fx_stand_ins`, `mouth`,
+    // `mouth_other` is byte-identical to the branch's
+    const GOLDEN: u64 = 0x682c6828ade07bd2;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

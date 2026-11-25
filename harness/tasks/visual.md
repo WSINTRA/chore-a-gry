@@ -390,3 +390,33 @@ are not listed here.
   patches.** Seen from above (`patrol-author-junctions` area; `gpu-1/shots/081-place-kwik-valu-aerial.jpg`
   shows it too). Likely `town/places.rs` supermarket car park drawn flat over ground that
   follows the land. Fixed when: one car park surface.
+- [x] **V27 Parked cars' tyres sink into the pavement and the kerb.** From the author, 01-out's
+  stop-and-search by Whinney Garth Shops: a parked hatchback's rear tyre disappears into the kerb
+  and the flags, the body level at road height. Measured (`kerb_wheels_stand_on_what_is_under_them`,
+  every wheel of every kerb car in Staithe Bank, Kiln Garth, Whinney Garth Estate and the town
+  centre rayed against the tiles' triangles): every kerb car sat 4-5 cm into what is drawn
+  (median -4.8 cm), and 83 wheels stood in a kerb's face, sunk up to 19 cm.
+  Cause: a kerb car was posed on the ground height plus a fixed perch (+5 cm, roll PAVE_Y / 1.45),
+  but the tiles draw the carriageway a skin (4 cm) and the pavement a kerb (14 cm) above the road's
+  profile; and its line across the road ignored where its tyres fall: vans on the streets had
+  their kerb-side tyres in the kerb's face, 4x4s and wrecks turned from vans on the terraces their
+  road-side ones, and a pub's paved site laid over the end of a street sank others.
+  Done: `parking::rest_pose` fits each untouched kerb car's height, pitch and roll by least squares
+  to the drawn surface (`town::drawn_road_y`) under its four treads (wheels read from the model),
+  and both clients pose it by that (`Car::rest`, `render::car_frame`); a wreck sits on its rims,
+  each flat tyre a little different. `fit_line` keeps every tread 2 cm clear of the kerb line and
+  the outer one clear of the back of the pavement (a van on a street goes two up on the kerb, or
+  the spot stays empty), a spot on a bend where a tread would still cross a kerb is left empty,
+  and none where a place's paved site runs over the road. Now every wheel is within -2.0..+0.6 cm
+  (median -0.7) and none is on a kerb's face. Shots (WebGPU, same steps before and after):
+  `out/webgpu/vfix-wheels-before/`, `out/webgpu/vfix-wheels/` (the author's hatchback low at the kerb, Milbank Street's terrace, a
+  wreck).
+- [x] **V28 Parked cars vanish as he drives the gry's trap past them.** From the author, the cob
+  job ("Someone's chored the gry") on Whinney Lane: a parked hatchback and a saloon gone between
+  two shots, in plain view. Cause: a kerb car kept 6 m plus half its length clear of any job's
+  vehicle, and that took away cars already standing, so the trap he drove cleared every kerb it
+  came near. Done: a job's vehicle clears its room once, when it is put down; while he drives it,
+  none; and an untouched kerb car is otherwise taken away (too far, on a scene's mark, beside a
+  job's vehicle) only when the camera is off it (`Sim::in_sight`). Snapshot `parked_seen`,
+  `cars_gone_in_sight` (expected 0 in `job-gry`, which now drives on past the kerbs, and `parked`).
+
