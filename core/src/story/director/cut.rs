@@ -8,6 +8,9 @@ pub(super) struct CutRun {
     pub(super) cut: usize,
     pub(super) t: f32,
     pub(super) paused: bool,
+    /// Seconds the last picture has been held past the end for a take still playing (the
+    /// timeline's own clock stops at its end).
+    pub(super) over: f32,
     pub(super) next: usize,
     pub(super) shot: Option<(f32, Shot)>,
     /// Where everyone was when it began, to play it again from the start (`story seek`).
@@ -29,7 +32,7 @@ pub(super) struct CutRun {
 
 impl CutRun {
     pub(super) fn new(cut: usize, start: Vec<(usize, f32, f32, f32)>, player0: (f32, f32, f32)) -> CutRun {
-        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None }
+        CutRun { cut, t: 0.0, paused: false, over: 0.0, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None }
     }
 }
 

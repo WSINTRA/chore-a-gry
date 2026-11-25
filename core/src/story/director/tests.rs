@@ -1204,3 +1204,30 @@ fn a_led_horse_walks_up_into_the_box_and_stays_away() {
     assert!(cob(&sim).2, "the cob came back out");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
+
+/// A recorded take that runs on past the end of its cut scene holds the last picture for a few
+/// seconds at most: the timeline's clock stops at its end, and the hold has its own (09's last
+/// line, the narrator's, outlasted the cut and held it for ever in a playthrough).
+#[test]
+fn a_take_longer_than_its_cut_holds_it_a_few_seconds_only() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "09-the-exchange", true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_mode") == "cut" {
+            break;
+        }
+        d.goto(&mut sim);
+        run(&mut d, &mut sim, 1.0);
+        if field(&d, "story_mode") != "cut" {
+            d.skip(&mut sim);
+            d.update(&mut sim, DT);
+        }
+    }
+    assert_eq!(field(&d, "story_mode"), "cut", "{}", d.snapshot());
+    d.take_length("09-the-exchange.n3", 30.0);
+    d.seek(&mut sim, 80.0);
+    d.play();
+    run(&mut d, &mut sim, 8.0 + 4.0 + 1.0);
+    assert!(d.st.done.contains("09-the-exchange"), "the cut is still held: {}", d.snapshot());
+}
