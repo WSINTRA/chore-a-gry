@@ -651,9 +651,16 @@ impl Sim {
                         check(x, z)
                     })
                 };
+                // (V29: a car left at the kerb square in its way stops it even then: pushing on in
+                // a dead end it drove into them)
+                let square = |o: &Car| {
+                    let (rx, rz) = (o.x - cx, o.z - cz);
+                    let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
+                    ahead > 0.5 && ahead < 4.5 && lat.abs() < 1.0
+                };
                 for (k, o) in self.cars.iter().enumerate() {
                     let standing = o.driver != Driver::Ai && o.speed() < 1.0 && !o.asleep;
-                    if pushy && !standing {
+                    if pushy && !standing && !(o.asleep && square(o)) {
                         continue;
                     }
                     if k != i && in_way(o) {
