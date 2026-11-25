@@ -10,6 +10,9 @@ edition = "2021"
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 flate2 = "1"
+# block compression into KTX2 (ktx.rs): Intel's ISPC encoder for BC7/BC5 (prebuilt kernels),
+# ARM's astcenc for ASTC, zstd supercompression
+ctt = { version = "0.6", default-features = false, features = ["encoder-intel", "encoder-astcenc", "ispc-prebuilt", "rayon"] }
 
 [profile.release]
 opt-level = 3

@@ -7,6 +7,7 @@
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --full  # maps at the delivered size, occlusion kept (for comparing)
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf  # only the photographic surface sets
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --grade # only the colour grades
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --ktx   # only the KTX2 copies (ktx.rs)
 //!
 //! What it writes, per model `<name>`:
 //!
@@ -24,6 +25,10 @@
 //!
 //! The colour atlases are downloaded as delivered (`assets/<name>.png`).
 //!
+//! Then it block-compresses the colour atlases and these maps into KTX2 files beside them
+//! (`ktx.rs`: BC7/BC5 and ASTC, in `game/assets-webgpu/ktx2/`), which the client prefers to the
+//! PNGs where the GPU can sample them.
+//!
 //! It writes the colour grades the WebGPU client compiles in (`grade.rs`: `grade_neutral.png`,
 //! `grade_print.png`).
 //!
@@ -32,6 +37,7 @@
 //! `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
 mod grade;
 mod ids;
+mod ktx;
 mod surf;
 
 use image::{codecs::png::{CompressionType, FilterType, PngEncoder}, ExtendedColorType, ImageEncoder};
@@ -119,6 +125,12 @@ fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (src, dst) = (root.join("game/assets"), root.join("game/assets-webgpu"));
     fs::create_dir_all(&dst).expect("output folder");
+    let ktx_only = args.iter().any(|a| a == "--ktx");
+    if ktx_only {
+        let k = ktx::run(&root, all);
+        println!("KTX2             PNG {:6.2} MB -> BC {:6.2} MB, ASTC {:6.2} MB", k[0] as f64 / 1e6, k[1] as f64 / 1e6, k[2] as f64 / 1e6);
+        return;
+    }
     if args.iter().any(|a| a == "--grade") {
         println!("colour grades                  {:>8} bytes", grade::run(&dst));
         return;
@@ -186,4 +198,7 @@ fn main() {
     }
     let s = surf::run(&root, all);
     println!("surfaces         colour {:5.2} MB, normal {:5.2} MB, roughness {:5.2} MB", mb(s[0]), mb(s[1]), mb(s[2]));
+    // (after the maps and surfaces, which it compresses)
+    let k = ktx::run(&root, all);
+    println!("KTX2             PNG {:6.2} MB -> BC {:6.2} MB, ASTC {:6.2} MB", mb(k[0]), mb(k[1]), mb(k[2]));
 }
