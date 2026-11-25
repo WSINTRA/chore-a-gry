@@ -896,6 +896,29 @@ pub fn vardo_models() -> &'static [Model] {
     model(0)
 }
 
+/// The wagon without the hearth it is baked with (the fire ring, kettle iron, water jack, bucket
+/// and seats beside its nearside front, model x > 1.75 and z < -1.08): for a camp that has a fire
+/// of its own (`town::camp`).
+pub fn vardo_bare() -> &'static Geo {
+    static BARE: std::sync::OnceLock<Geo> = std::sync::OnceLock::new();
+    BARE.get_or_init(|| {
+        let mut g = Geo::default();
+        for part in vardo_models() {
+            let src = &part.geo;
+            let b = g.v.len() as u32;
+            g.v.extend(src.v.iter().copied());
+            for t in &src.t {
+                let c = t.0.iter().map(|&i| src.v[i as usize].position).sum::<V3>() / 3.0;
+                if c.x > 1.75 && c.z < -1.08 {
+                    continue;
+                }
+                g.t.push(TriangleDefinition([t.0[0] + b, t.0[1] + b, t.0[2] + b]));
+            }
+        }
+        g
+    })
+}
+
 /// The cob, as rigid parts with pivots (assets/horse.py): body, neck, head, ear_l, ear_r,
 /// {fl,fr,hl,hr}_{u,l} and tail.
 pub fn horse_models() -> &'static [Model] {

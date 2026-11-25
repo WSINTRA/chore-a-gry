@@ -392,10 +392,11 @@ impl Sim {
                 continue;
             }
             // kept to the middle of its block (a field fills one), or, for a horse put out by a
-            // place in the next block (the cobs in Raven Gill Intake, put out with the camp 65 m
-            // off), to its own ground round where it was put: else it walks off to the camp
+            // place in the next block or put to stand somewhere (the cobs in Raven Gill Intake,
+            // put out with the camp 65 m off on the top of the ridge, roaming a few metres), to
+            // its own ground round where it was put: else it walks off to the camp
             let (bx, bz) = block_center(h.cell.0, h.cell.1);
-            let ((cx, cz), half) = if (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
+            let ((cx, cz), half) = if h.spot.roam > 6.0 && (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
             let keep = |v: f32, c: f32| v.clamp(c - half, c + half);
             // a motor coming close sends it trotting off
             let near = self.cars.iter().filter(|c| c.speed() > 2.0 && !c.is_trap()).map(|c| (c.x, c.z, (c.x - h.x).hypot(c.z - h.z))).filter(|c| c.2 < 9.0).min_by(|a, b| a.2.total_cmp(&b.2));

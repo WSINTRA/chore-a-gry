@@ -26,9 +26,10 @@ mark fire      camp  centre  -7.9  -4.3
 mark abseat    camp  centre  -5.6  -5.8
 mark stand     camp  centre  -6.9  -2.3
 mark sophicamp camp  centre  -9.3  -1.5
-mark horses    camp  centre -62    -2
-# low in the intake by its east fence, looking up at the cobs against the sky
-mark horsecam  camp  centre -40    -2
+# the cobs on the top of the intake, the ridge behind the camp (network.txt, the fold at Raven Gill)
+mark horses    camp  centre -64    -2
+# on the far side of the ridge, just under its top, looking over it at the cobs against the dawn (north-east)
+mark horsecam  camp  centre -77    9
 mark campwide  camp  centre  10     5
 mark camfire   camp  centre  -0.9  -3.8
 
@@ -70,7 +71,7 @@ cut papers
   15.4 line p2
   23   shot 6.5 mclose on ladjo angle 25 lens 60
   23.4 line p3
-  29.5 shot 9.5 xwide on horses from horsecam lens 35 height 0.7
+  29.5 shot 9.5 xwide on horses from horsecam lens 35 height 1.4
   29.8 paper "JAILBIRD 'PROPHET'" "Ex-con packs church hall; collection 'not compulsory, but noted'" 9
   29.8 line p4
   39   shot 8 close on abraham angle 10 lens 85

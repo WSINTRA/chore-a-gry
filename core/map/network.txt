@@ -131,7 +131,13 @@ area quay "Fish Quay" : 70,-900 215,-895 262,-895 262,-850 160,-850 70,-868
 area prison "HMP North Sands" : 128,-2230 215,-2230 218,-2030 126,-2030
 # the camp at Raven Gill: a level stopping place at the end of the moor lane, the grazing beside it
 area pitch "Raven Gill" : -2585,-1590 -2532,-1592 -2526,-1548 -2580,-1540
-area paddock "Raven Gill Intake" : -2652,-1602 -2593,-1600 -2591,-1536 -2650,-1530
+area paddock "Raven Gill Intake" : -2662,-1604 -2601,-1602 -2599,-1534 -2660,-1528
+# the fold it lies in (scenario ending-camp): the moor dished round the pitch, a ridge behind it
+# to the west that the intake climbs (the cobs stand on its top against the sky at first light),
+# and a bank to the north where the land would otherwise fall away
+rise -3 70 : -2560,-1568
+rise 13 40 : -2624,-1660 -2620,-1600 -2620,-1560 -2624,-1520 -2634,-1470
+rise 5 22 : -2576,-1614 -2540,-1616 -2500,-1608
 
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
