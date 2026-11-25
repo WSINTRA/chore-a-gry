@@ -10,10 +10,10 @@ use super::*;
 pub(super) const ESTATE_SHOPS: [usize; 11] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_SHOP_NEWS, F_SHOP_BOOKIES, F_KEBAB, F_SHOP_SHUT, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
 
 /// The High Street.
-pub(super) const HIGH_STREET_SHOPS: [usize; 11] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_BOOKIES_B, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
+pub(super) const HIGH_STREET_SHOPS: [usize; 12] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
-pub(super) const TOWN_SHOPS: [usize; 8] = [F_SHOP_NEWS, F_CRYSTALS, F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES];
+pub(super) const TOWN_SHOPS: [usize; 9] = [F_BOOKS, F_SHOP_NEWS, F_CRYSTALS, F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES];
 
 /// The list for a row of shops on a road of this name in this district.
 pub(super) fn shop_list(road: &str, district: Option<&crate::roads::layout::District>) -> &'static [usize] {
@@ -46,6 +46,7 @@ impl Gen {
             let x1 = (b + 1) as f32 * 6.0;
             match s {
                 F_BARBER => self.lifted(base, |g| g.barber_pole(f, x1 - 0.12, -0.17, 1.5)),
+                F_BOOKS => self.book_box(f, x1 - 1.6, base),
                 F_BOOKIES_B => self.swing_board(f, x1 - 3.9, base, 0x5e1420, 0xf2e8c8, ["RACING", "TODAY"]),
                 F_BOOKIES_C => self.swing_board(f, x1 - 3.9, base, 0x14244e, 0xf07a1a, ["LIVE", "RACING"]),
                 F_CRYSTALS => self.swing_board(f, x1 - 3.9, base, 0x4a2266, 0x3ad0c0, ["COME IN", "& BROWSE"]),
@@ -77,6 +78,43 @@ impl Gen {
         for y in [y0 - 0.06, y0 + h + 0.04] {
             self.cbox(f, 0x8a8e92, x - 0.02, z, x + 0.02, 0.0, y - 0.02, y + 0.02);
         }
+    }
+
+    /// A box of paperbacks on a trestle in front of the bookshop's window, `x` its middle, with
+    /// a card stuck up on a stick saying what they cost.
+    fn book_box(&mut self, f: &F, x: f32, base: f32) {
+        let z = -0.55;
+        let (wx, wz) = f.p(x, z);
+        if !room_out_front(wx, wz, base) {
+            return;
+        }
+        on_ground(self, wx, wz, |g| {
+            for s in [-1.0f32, 1.0] {
+                g.cbox(f, 0x5a3a1e, x + s * 0.4 - 0.03, z - 0.2, x + s * 0.4 + 0.03, z + 0.2, 0.0, 0.62);
+            }
+            g.cbox(f, 0x8a6236, x - 0.5, z - 0.24, x + 0.5, z + 0.24, 0.62, 0.66);
+            g.cbox(f, 0x9a7040, x - 0.5, z - 0.24, x + 0.5, z - 0.21, 0.66, 0.86);
+            g.cbox(f, 0x9a7040, x - 0.5, z + 0.21, x + 0.5, z + 0.24, 0.66, 0.86);
+            g.cbox(f, 0x9a7040, x - 0.5, z - 0.21, x - 0.47, z + 0.21, 0.66, 0.86);
+            g.cbox(f, 0x9a7040, x + 0.47, z - 0.21, x + 0.5, z + 0.21, 0.66, 0.86);
+            // the paperbacks standing in it, spines up
+            let cols = [0xd85a2a, 0x1e3a6a, 0xe8e0c8, 0x2a5a2a, 0x7a1e1e, 0xe8b830, 0x3a2a1a, 0x5a8ac8];
+            let mut bx = x - 0.45;
+            let mut k = 0usize;
+            while bx < x + 0.44 {
+                let w = 0.022 + 0.012 * ((k * 7) % 3) as f32;
+                let top = 0.8 + 0.03 * ((k * 5) % 4) as f32;
+                g.cbox(f, cols[(k * 3 + k / 4) % cols.len()], bx, z - 0.17, (bx + w - 0.003).min(x + 0.46), z + 0.17, 0.66, top);
+                bx += w;
+                k += 1;
+            }
+            // the card
+            g.cbox(f, 0x5a3a1e, x + 0.38, z - 0.25, x + 0.4, z - 0.23, 0.86, 1.08);
+            g.cbox(f, 0xf6f0dc, x + 0.18, z - 0.27, x + 0.5, z - 0.26, 1.0, 1.22);
+            g.sign(f, "ALL", x + 0.34, 1.12, -0.28 + z, 0.012, 0x7a1e1e);
+            g.sign(f, "50p", x + 0.34, 1.02, -0.28 + z, 0.012, 0x7a1e1e);
+        });
+        self.gcoll(f, x - 0.5, z - 0.25, x + 0.5, z + 0.25, 0.9, false);
     }
 
     /// A swing board on the pavement before the door: a board between two posts on splayed
@@ -129,7 +167,7 @@ mod tests {
         for s in [F_BARBER, F_BOOKIES_B, F_BOOKIES_C, F_SHOP_BOOKIES] {
             assert!(HIGH_STREET_SHOPS.contains(&s) && ESTATE_SHOPS.contains(&s), "{s}");
         }
-        for s in [F_CRYSTALS] {
+        for s in [F_BOOKS, F_CRYSTALS] {
             assert!(HIGH_STREET_SHOPS.contains(&s) && TOWN_SHOPS.contains(&s) && !ESTATE_SHOPS.contains(&s), "{s}");
         }
     }

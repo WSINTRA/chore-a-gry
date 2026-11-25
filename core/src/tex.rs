@@ -681,6 +681,7 @@ pub(crate) const F_BARBER: usize = 32;
 pub(crate) const F_BOOKIES_B: usize = 33;
 pub(crate) const F_BOOKIES_C: usize = 34;
 pub(crate) const F_CRYSTALS: usize = 35;
+pub(crate) const F_BOOKS: usize = 36;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -1929,7 +1930,7 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0x491d6e59a6de4a50, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
+        0xc1356e95f1d6f1ca, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look

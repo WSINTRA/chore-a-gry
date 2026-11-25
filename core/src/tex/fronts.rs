@@ -374,6 +374,55 @@ fn crystals(im: &mut Img) {
     p.weather(0.6);
 }
 
+fn books(im: &mut Img) {
+    let mut p = painter(im, F_BOOKS, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_SOOT, fascia: 0x1a3a26, pilaster: 0x1a3a26, riser: 0x1a3a26, door: 0x1a3a26, inside: 0x8a6a3a, lit: true });
+    p.rect(0.12, 0.15, 5.76, 0.02, 0xe8dcb0, 0.66);
+    p.rect(0.12, 0.8, 5.76, 0.02, 0xe8dcb0, 0.66);
+    p.script("Dog-Eared Books", 3.0, 0.42, 4.8, 0.36, 0xf2e8c8, 0x0a1a10, 0.0);
+    p.script("secondhand  bought & sold", 3.0, 0.72, 2.8, 0.1, 0xe8dcb0, 0x0a1a10, 0.0);
+    let (wx, wy, ww, wh) = WIN;
+    p.backdrop(wx, wy, ww, wh, 0x5a4026, 0x2a1e12, 0.3);
+    // shelves of spines, and piles laid flat on the window bed
+    let seed = p.seed;
+    let spines = [0x7a1e1e, 0x1e3a6a, 0x2a5a2a, 0xc8a870, 0x3a2a1a, 0xe8e0c8, 0x8a5a2a, 0x5a1e4a, 0xd85a2a, 0x2a2a2a];
+    for s in 0..4 {
+        let y1 = wy + 0.5 + s as f32 * 0.42;
+        p.rect(wx, y1, ww, 0.04, 0x4a3218, 0.6);
+        let mut x = wx + 0.05;
+        let mut k = 0;
+        while x < wx + ww - 0.08 {
+            let w = 0.035 + 0.05 * h2(k, s, seed);
+            let h = 0.22 + 0.12 * h2(k, s + 7, seed);
+            let c = spines[(hash(k, s, seed) % spines.len() as u32) as usize];
+            p.rect(x, y1 - h, w - 0.006, h, c, 0.5);
+            if h2(k, s + 3, seed) > 0.6 {
+                p.rect(x, y1 - h * 0.8, w - 0.006, 0.012, 0xd8b048, 0.6);
+            }
+            x += w;
+            k += 1;
+            // now and then a pile laid flat
+            if h2(k, s + 20, seed) > 0.9 {
+                for j in 0..5 {
+                    let c = spines[((k + j) % 10) as usize];
+                    p.rect(x + 0.01 * (j % 2) as f32, y1 - 0.045 * (j + 1) as f32, 0.28, 0.04, c, 0.5);
+                }
+                x += 0.32;
+            }
+        }
+    }
+    // the card in the window
+    p.rect(wx + ww - 1.5, wy + wh - 0.42, 1.1, 0.36, 0xf6f0dc, 0.5);
+    p.script("Paperbacks 50p", wx + ww - 0.95, wy + wh - 0.24, 1.0, 0.13, 0x7a1e1e, 0xf6f0dc, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.45);
+    // small panes: the old shop window's glazing bars
+    for k in 1..4 {
+        p.rect(wx + ww * k as f32 / 4.0 - 0.025, wy, 0.05, wh, 0x1a3a26, 0.6);
+    }
+    p.rect(wx, wy + 0.5, ww, 0.05, 0x1a3a26, 0.6);
+    p.weather(0.8);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
@@ -381,5 +430,6 @@ pub(super) fn atlas3() -> TexOut {
     bookies_b(&mut im);
     bookies_c(&mut im);
     crystals(&mut im);
+    books(&mut im);
     out(&im, 5.0, false, 0.85)
 }
