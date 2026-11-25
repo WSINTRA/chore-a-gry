@@ -174,7 +174,7 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed: the new shop fronts (`town/shopfronts.rs`, `tex/fronts.rs`): howe bank estate's
 /// near tile (Howe Bank Parade's fronts drawn from the estates' list, and what they put out:
 /// the barber's pole, the bookies' swing boards); its far stand-in as it was.
-/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos joining the lists, no two takeaways
+/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos and Cedar Grill joining the lists, no two takeaways
 /// side by side): howe bank estate's near tile (Howe Bank Parade's fronts); far as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xcdc17c150e125a35, 0x8ffbad1a8d41385b),
@@ -182,7 +182,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("high street", 0x4a59e174652ed617, 0xc3c28b2dd2b0144a),
     ("staithe bank terraces", 0xc563175694ea612f, 0xf69fa5444eee50f2),
     ("the heights", 0xf460c48921b78a08, 0x7860c082e07728d8),
-    ("howe bank estate", 0xa28412a4f278475c, 0x25ffbbe639286c07),
+    ("howe bank estate", 0x6dd864210c307bdb, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),

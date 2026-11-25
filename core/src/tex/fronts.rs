@@ -726,6 +726,175 @@ fn parmos(im: &mut Img) {
     p.weather(0.5);
 }
 
+/// A shawarma spit as it turns before its burner: a stack of meat on a steel skewer, wider at the
+/// top, browned at the edges where the burner has caught it, the slices' layers across it.
+fn spit(p: &mut P, cx: f32, top: f32, bottom: f32, wt: f32, wb: f32, col: u32) {
+    let (seed, c) = (p.seed, hx(col));
+    let (pcx, y0) = p.px(cx, top);
+    let (_, y1) = p.px(cx, bottom);
+    for y in y0.round() as i32..y1.round() as i32 {
+        let t = (y as f32 - y0) / (y1 - y0);
+        let hw = (wt + (wb - wt) * t) * p.sx;
+        for x in (pcx - hw).round() as i32..(pcx + hw).round() as i32 {
+            let u = (x as f32 + 0.5 - pcx) / hw;
+            let layer = 0.88 + 0.12 * (y as f32 * 0.9 + 3.0 * h2(y, 1, seed)).sin();
+            let burnt = (u.abs() - 0.55).max(0.0) * 1.1 + 0.25 * (h2(x / 2, y / 2, seed + 61) - 0.7).max(0.0);
+            let k = layer * (1.08 - 0.25 * u * u) * (1.0 - burnt);
+            p.im.fill(x as f32, y as f32, x as f32 + 1.0, y as f32 + 1.0, |_, _| (mul(c, k), 0.55));
+        }
+    }
+    // the skewer through it, its cap, the tray it drips into
+    p.rect(cx - 0.012, top - 0.08, 0.024, bottom - top + 0.16, 0xc8ccd0, 0.7);
+    p.dot(cx, top - 0.08, 0.025, 0xd8dcdc, 0.0);
+    p.rect(cx - 0.22, bottom + 0.02, 0.44, 0.04, 0xb8bcc0, 0.7);
+    p.rect(cx - 0.18, bottom + 0.06, 0.36, 0.09, 0x6a6e72, 0.6);
+}
+
+/// A photograph on the shawarma shop's menu: a wrap, a plate of falafel or a mixed grill, on a
+/// dark wooden board.
+fn dish_photo(p: &mut P, x: f32, y: f32, w: f32, h: f32, dish: usize) {
+    let seed = p.seed;
+    p.backdrop(x, y, w, h, 0x6a4628, 0x3a2414, 0.35);
+    let (cx, cy) = (x + w / 2.0, y + h * 0.55);
+    if dish == 0 {
+        // two halves of a wrap, cut on the slant, the filling showing at the cut
+        for (k, (ax, ay, bx, by)) in [(0.12, 0.8, 0.62, 0.38), (0.42, 0.9, 0.9, 0.5)].iter().enumerate() {
+            let (a, b) = ((x + w * ax, y + h * ay), (x + w * bx, y + h * by));
+            p.line(a, b, 0.17, 0xb8884a);
+            p.line(a, b, 0.13, 0xecd29a);
+            for j in 0..14 {
+                let (dx, dy) = ((h2(j, k as i32, seed) - 0.5) * 0.12, (h2(j, k as i32 + 5, seed) - 0.5) * 0.1);
+                let c = [0x8a4a20, 0x4a9a3a, 0xc83a2a, 0xf6f2e6, 0x9a5a28][(j % 5) as usize];
+                p.dot(b.0 + dx, b.1 + dy, 0.022, c, 0.0);
+            }
+            for j in 0..5 {
+                let t = 0.15 + j as f32 * 0.15;
+                p.dot(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t - 0.03, 0.012, 0xa87838, 0.0);
+            }
+        }
+        return;
+    }
+    p.oval(cx, cy, w * 0.42, h * 0.38, 0xf8f6f0, 0xd8d4cc);
+    if dish == 1 {
+        // falafel round a dish of houmous
+        p.oval(cx + w * 0.12, cy - h * 0.02, w * 0.13, h * 0.13, 0xe8d0a0, 0xc8a870);
+        p.dot(cx + w * 0.12, cy - h * 0.02, 0.015, 0x8a8a2a, 0.0);
+        for k in 0..6 {
+            let a = k as f32 / 6.0 * TAU;
+            let (fx, fy) = (cx - w * 0.14 + 0.1 * a.cos(), cy + 0.07 * a.sin());
+            p.dot(fx, fy, 0.05, 0x5a3412, 0.0);
+            p.dot(fx - 0.01, fy - 0.01, 0.035, 0x8a5a26, 0.0);
+        }
+    } else {
+        // yellow rice, lamb and chicken off the grill, a kofta
+        p.oval(cx - w * 0.17, cy, w * 0.16, h * 0.22, 0xf0cc50, 0xd8a838);
+        for k in 0..7 {
+            let (mx, my) = (cx + w * 0.02 + (k % 4) as f32 * 0.06, cy - 0.06 + (k / 4) as f32 * 0.08);
+            p.rect(mx, my, 0.05, 0.04, [0x7a3a18, 0xc88a3a][k % 2], 0.55);
+        }
+        p.line((cx + w * 0.02, cy + 0.11), (cx + w * 0.3, cy + 0.08), 0.045, 0x6a3014);
+        p.dot(cx + w * 0.3, cy - 0.05, 0.03, 0x4a9a3a, 0.0);
+        p.dot(cx + w * 0.33, cy - 0.02, 0.025, 0xc83a2a, 0.0);
+    }
+    // salad, and a wedge of lemon
+    for k in 0..5 {
+        p.dot(cx + (h2(k, 9, seed) - 0.5) * w * 0.5, cy + h * 0.26, 0.022, [0x4a9a3a, 0xc83a2a, 0x5aa83a][(k % 3) as usize], 0.0);
+    }
+    p.dot(cx - w * 0.3, cy + h * 0.2, 0.03, 0xf2e050, 0.0);
+}
+
+/// The shop's emblem: the stepped tiers of a cedar on a cream disc ringed in gold.
+fn cedar(p: &mut P, cx: f32, cy: f32) {
+    p.dot(cx, cy, 0.29, 0xd8b048, 0.0);
+    p.dot(cx, cy, 0.26, 0xf4eedc, 0.0);
+    p.rect(cx - 0.025, cy - 0.18, 0.05, 0.38, 0x6a4022, 0.6);
+    for t in 0..3 {
+        // broad flat tiers, the trunk showing between them
+        let (y, w) = (cy - 0.14 + t as f32 * 0.1, 0.09 + t as f32 * 0.055);
+        p.rect(cx - w, y, 2.0 * w, 0.045, 0x1e6a3a, 0.6);
+        p.rect(cx - w + 0.04, y - 0.025, 2.0 * w - 0.08, 0.03, 0x1e6a3a, 0.6);
+    }
+}
+
+fn shawarma(im: &mut Img) {
+    let mut p = painter(im, F_SHAWARMA, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_LBC, fascia: 0x1a5a3a, pilaster: 0xece4cc, riser: 0x1a5a3a, door: 0x1a5a3a, inside: 0xfff0d8, lit: true });
+    p.rect(0.12, 0.14, 5.76, 0.025, 0xd8b048, 0.66);
+    p.rect(0.12, 0.8, 5.76, 0.025, 0xd8b048, 0.66);
+    cedar(&mut p, 0.75, 0.47);
+    cedar(&mut p, 5.25, 0.47);
+    let board = |p: &mut P| {
+        p.text_edged("CEDAR GRILL", 3.0, 0.4, 3.8, 0.38, 0xf6f2e6, 0x0a2a18, 0.9);
+        p.text("SHAWARMA  FALAFEL  MIXED GRILL", 3.0, 0.7, 3.4, 0.13, 0xe0b850, 0.9);
+    };
+    board(&mut p);
+    p.glow(0.0, 0.11, 6.0, 0.72, 0.22);
+    board(&mut p);
+    let (wx, wy, ww, wh) = WIN;
+    let (tx, ty) = p.px(wx, wy);
+    let tile = 0.2 * p.sx;
+    p.fill(wx, wy, ww, wh, |px, py| {
+        let grout = ((px - tx) % tile) < 1.5 || ((py - ty) % tile) < 1.5;
+        (if grout { hx(0xb8ac94) } else { hx(0xf0e6d0) }, 0.4)
+    });
+    // the lit menu across the back: three photographs, each dish's name and price under it
+    p.rect(wx + 0.06, wy + 0.04, ww - 0.12, 0.9, 0x1a1a1c, 0.6);
+    let dishes = [("SHAWARMA", "WRAP  \u{a3}3.20"), ("FALAFEL", "PLATE  \u{a3}2.80"), ("MIXED GRILL", "PLATE  \u{a3}5.50")];
+    for (k, (name, price)) in dishes.iter().enumerate() {
+        let x = wx + 0.12 + k as f32 * 1.28;
+        p.rect(x, wy + 0.08, 1.22, 0.82, 0xf8f6f0, 0.5);
+        dish_photo(&mut p, x + 0.06, wy + 0.12, 1.1, 0.44, k);
+        p.text(name, x + 0.61, wy + 0.65, 1.2, 0.13, 0x1a5a3a, 0.0);
+        p.text(price, x + 0.61, wy + 0.8, 1.12, 0.13, 0xb01818, 0.0);
+    }
+    // the spits before their burners: chicken, and lamb
+    for (k, col) in [0xd8a048u32, 0x9a5a2a].iter().enumerate() {
+        let bx = wx + 0.3 + k as f32 * 0.95;
+        p.rect(bx, wy + 1.0, 0.64, 0.72, 0x2a2a2c, 0.6);
+        for b in 0..7 {
+            p.rect(bx + 0.06, wy + 1.06 + b as f32 * 0.09, 0.52, 0.035, 0xff6a1a, 0.5);
+        }
+        spit(&mut p, bx + 0.32, wy + 1.1, wy + 1.56, 0.2, 0.11, *col);
+    }
+    // the salad bar on the right: a steel rim, trays of salad and pickles, flatbreads stacked
+    let sy = wy + 1.3;
+    let seed = p.seed;
+    p.rect(wx + 2.3, sy, 1.7, 0.05, 0xd8dcdc, 0.7);
+    for (k, c) in [0x5aa83a, 0xd03a2a, 0x7a2a6a, 0xece6d8, 0xe86a9a, 0x3a7a2a].iter().enumerate() {
+        let x = wx + 2.34 + k as f32 * 0.27;
+        p.rect(x, sy + 0.05, 0.25, 0.14, 0xb8bcc0, 0.7);
+        for j in 0..10 {
+            p.dot(x + 0.03 + h2(j, k as i32, seed) * 0.19, sy + 0.08 + h2(j, k as i32 + 9, seed) * 0.08, 0.025, *c, 0.0);
+        }
+    }
+    for j in 0..6 {
+        p.oval(wx + 3.55, sy - 0.03 - j as f32 * 0.025, 0.3, 0.035, 0xecd8a8, 0xc8a870);
+    }
+    p.rect(wx + 2.3, sy + 0.19, 1.7, 0.53, 0xa8acb0, 0.7);
+    // the counter along the front
+    let cy = wy + 1.74;
+    p.rect(wx, cy, ww, 0.04, 0xd8dcdc, 0.7);
+    p.rect(wx, cy + 0.04, ww, wy + wh - cy - 0.04, 0x1a5a3a, 0.45);
+    p.rect(wx, cy + 0.07, ww, 0.02, 0xd8b048, 0.5);
+    p.text("EAT IN OR TAKE AWAY", wx + ww / 2.0, wy + 1.92, 3.0, 0.14, 0xf4eedc, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.55);
+    // the menu's lightbox and the burners brighter than the shop
+    p.glow(wx + 0.06, wy + 0.04, ww - 0.12, 0.9, 0.85);
+    for k in 0..2 {
+        let bx = wx + 0.3 + k as f32 * 0.95;
+        for b in 0..7 {
+            let y = wy + 1.06 + b as f32 * 0.09;
+            p.glow(bx + 0.06, y, 0.06, 0.035, 1.4);
+            p.glow(bx + 0.52, y, 0.06, 0.035, 1.4);
+        }
+    }
+    p.text("OPEN", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.4, 0.5, 0.1, 0xe83a2a, 0.8);
+    p.rect(DOOR.0 + 0.12, WIN.1 + 0.6, DOOR.1 - 0.24, 0.38, 0xf4eedc, 0.5);
+    p.text("HALAL", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.7, 0.7, 0.12, 0x1a5a3a, 0.0);
+    p.text("OPEN TIL LATE", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.88, 0.72, 0.09, 0x1a1a1c, 0.0);
+    p.weather(0.6);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
@@ -738,5 +907,6 @@ pub(super) fn atlas3() -> TexOut {
     video(&mut im);
     charity(&mut im);
     parmos(&mut im);
+    shawarma(&mut im);
     out(&im, 5.0, false, 0.85)
 }

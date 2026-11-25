@@ -8,7 +8,7 @@ use super::*;
 
 /// The fronts that sell hot food to take away: never two of them side by side.
 pub(super) fn takeaway(s: usize) -> bool {
-    matches!(s, F_SHOP_CHIPPY | F_KEBAB | F_PARMOS)
+    matches!(s, F_SHOP_CHIPPY | F_KEBAB | F_PARMOS | F_SHAWARMA)
 }
 
 /// May fronts `a` and `b` stand side by side?
@@ -17,13 +17,13 @@ pub(super) fn neighbours_ok(a: usize, b: usize) -> bool {
 }
 
 /// Estate parades and the shops on the main roads out of the centre.
-pub(super) const ESTATE_SHOPS: [usize; 14] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_PARMOS, F_SHOP_NEWS, F_LAUNDERETTE, F_SHOP_BOOKIES, F_KEBAB, F_VIDEO, F_SHOP_SHUT, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
+pub(super) const ESTATE_SHOPS: [usize; 15] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_PARMOS, F_SHOP_NEWS, F_LAUNDERETTE, F_SHOP_BOOKIES, F_KEBAB, F_VIDEO, F_SHOP_SHUT, F_SHAWARMA, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
 
 /// The High Street.
-pub(super) const HIGH_STREET_SHOPS: [usize; 16] = [F_SHOP_BOOKIES, F_BARBER, F_PARMOS, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_SHOP_SHUT];
+pub(super) const HIGH_STREET_SHOPS: [usize; 17] = [F_SHOP_BOOKIES, F_BARBER, F_PARMOS, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHAWARMA, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
-pub(super) const TOWN_SHOPS: [usize; 13] = [F_BOOKS, F_SHOP_NEWS, F_CRYSTALS, F_PARMOS, F_CHARITY, F_SHOP_CHIPPY, F_LAUNDERETTE, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_VIDEO, F_TAXI, F_SHOP_BOOKIES];
+pub(super) const TOWN_SHOPS: [usize; 14] = [F_BOOKS, F_SHOP_NEWS, F_CRYSTALS, F_PARMOS, F_CHARITY, F_SHOP_CHIPPY, F_LAUNDERETTE, F_SHOP_OFFY, F_SHAWARMA, F_SHOP_SHUT, F_KEBAB, F_VIDEO, F_TAXI, F_SHOP_BOOKIES];
 
 /// The list for a row of shops on a road of this name in this district.
 pub(super) fn shop_list(road: &str, district: Option<&crate::roads::layout::District>) -> &'static [usize] {
@@ -62,6 +62,7 @@ impl Gen {
                 F_CRYSTALS => self.swing_board(f, x1 - 3.9, base, 0x4a2266, 0x3ad0c0, ["COME IN", "& BROWSE"]),
                 F_VIDEO => self.swing_board(f, x1 - 3.9, base, 0x111114, 0xf2d230, ["NEW", "IN"]),
                 F_PARMOS => self.swing_board(f, x1 - 3.9, base, 0xd0201a, 0xf6c41a, ["PARMOS", "OPEN"]),
+                F_SHAWARMA => self.swing_board(f, x1 - 3.9, base, 0x1a5a3a, 0xf4eedc, ["SHAWARMA", "& FALAFEL"]),
                 _ => {}
             }
         }
@@ -177,7 +178,7 @@ mod tests {
     #[test]
     fn the_takeaways_are_where_they_belong() {
         for l in [&ESTATE_SHOPS[..], &HIGH_STREET_SHOPS[..], &TOWN_SHOPS[..]] {
-            for s in [F_SHOP_CHIPPY, F_KEBAB, F_PARMOS] {
+            for s in [F_SHOP_CHIPPY, F_KEBAB, F_PARMOS, F_SHAWARMA] {
                 assert!(l.contains(&s), "{s} not in {l:?}");
             }
         }
