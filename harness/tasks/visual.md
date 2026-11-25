@@ -420,3 +420,9 @@ are not listed here.
   job's vehicle) only when the camera is off it (`Sim::in_sight`). Snapshot `parked_seen`,
   `cars_gone_in_sight` (expected 0 in `job-gry`, which now drives on past the kerbs, and `parked`).
 
+
+- [ ] **V29 Kerb cars hit at Back Staithe Street's dead end on some seeds.** After integration A
+  (town P24 sends traffic out of dead ends; parked V27/V28), `kerb_cars_come_and_go…` still fails on
+  seeds 14 and 15 of 16: a car turning round in the dead end of Back Staithe Street hits kerb cars.
+  The town branch alone failed 6 of 16; the parked branch alone none. Fixed when: all 16 seeds pass
+  and no kerb car is hit by traffic turning in a dead end.

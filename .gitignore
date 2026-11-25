@@ -14,7 +14,6 @@ __pycache__/
 *.log
 .DS_Store
 /tools/maps/target
-/assets/music
 /.claude/worktrees
 /tools/maint/out
 /tools/maint/report.html
