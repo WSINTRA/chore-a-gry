@@ -417,7 +417,22 @@ fn what_the_page_is_told_is_as_it_was() {
     // snapshot's new `story_mouth_px`, 0.0 all run, and in nothing else)
     // + integration D, polish over the camp: TOLD_DUMP against the camp merge's differs in that
     // `story_mouth_px` field only
-    const GOLDEN: u64 = 0x37d73e79bb161392;
+    // + townsfolk and the busker: the page is told a new `busker` panel every frame (`vol` 0,
+    // `pan` 0: nobody is busking where this run goes) and the snapshot carries `busker_d` (-1),
+    // `busker_vol`, `busker_pan`; passers-by and people at places are now and then one of the
+    // townsfolk of their district (`sim::folk_look`: their look, no random draw), so `nodes`
+    // differs (a pram, a trolley or a guitar on some), and the pensioners and mums walk slower
+    // (`sim::walk_pace`), so from the first such walker the people's places, the traffic that
+    // waits for them and the draws after differ (`humans`, `cars`, `traps`, the HUD's `blips`,
+    // the audio). The V29 fix (a pushing car stops for a kerb car square ahead) tells nothing new
+    // here: the hash is the same with and without it
+    // + integration D, the townsfolk over the shop fronts and Mallone's cast (the townsfolk's
+    // person models offset past the cast's, `PERSON_FOLK`; the V29 kerb-car rule kept as the
+    // traffic fix's own, every car right ahead stopping a pushing car): TOLD_DUMP against the shop
+    // merge's differs in the fields the branch's own differs in against its base (`busker` panel,
+    // `busker_*`, `nodes`, `cars`, `humans`, `blips`) and, as its note says, the audio: the siren's
+    // loudness for 14 frames from 316, the chasing police car held otherwise by the slower walkers
+    const GOLDEN: u64 = 0xac6929c6d5887582;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -61,6 +61,8 @@ pub struct App {
     pub(crate) story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
     pub(crate) puppets: crate::gesture::Puppets,
+    /// The last person put down by the harness's `ped` (`watch ped` follows them).
+    pub(crate) last_ped: Option<u32>,
     /// The features wired in through `feature::Feature` (`feature::all`).
     features: crate::feature::Features,
 }
@@ -321,7 +323,7 @@ impl App {
             f.start(&mut Cx { sim: &mut sim, story: &mut story, hour: &mut hour, camera: None });
         }
         js::key_table(&js::keys_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default(), features }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features }
     }
 
     /// Runs `f` on every feature with what they may reach.

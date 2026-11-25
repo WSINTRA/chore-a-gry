@@ -27,6 +27,8 @@ pub mod models;
 pub mod plan;
 pub mod prejudice;
 mod radio;
+/// The busker's tune, heard near him in the market place.
+mod busker;
 pub mod ragdoll;
 pub mod record;
 pub mod render;

@@ -392,6 +392,8 @@ impl Sim {
             let (mut x, mut z) = (p[0], p[1]);
             self.world.collide_circle(&mut x, &mut z, 0.45);
             let i = self.spawn_human(HKind::Ped, x, z);
+            // (who walks here: the townsfolk of this part of the town)
+            self.humans[i].look = super::folk_look(self.humans[i].look, x, z);
             let toward_b = self.rng.chance(0.5) as i32;
             self.humans[i].node = Some((e as i32, side, toward_b, s as i32));
             self.humans[i].beach = false;

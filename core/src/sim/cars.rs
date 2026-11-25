@@ -688,6 +688,8 @@ impl Sim {
                         check(x, z)
                     })
                 };
+                // (V29: a car left at the kerb square in its way stops it even when pushing on, as
+                // every car does: pushing on in a dead end, it once drove into one)
                 for (k, o) in self.cars.iter().enumerate() {
                     if k != i && in_way(o) {
                         // something slower going the same way (a trap, as often as not): sit

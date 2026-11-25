@@ -70,6 +70,10 @@ pub(super) struct HumanGfx {
     /// How much of `HUNCH` this one carries: 1 for the player, each townsperson their own
     /// (`look_hunch`).
     pub(super) hunch: f32,
+    /// What one of the townsfolk carries (`folk.rs`), and the busker's nod: the seconds since he
+    /// last nodded, and until he may again.
+    pub(super) carry: Option<super::folk::Carry>,
+    pub(super) nod: (f32, f32),
 }
 
 impl HumanGfx {
@@ -192,6 +196,14 @@ pub(super) fn person_surf(models: &[Model], bones: &[Bone], tex: Mat, guns: Vec<
 /// Which model a pedestrian look is, and how tall they stand. There are ten models; the look
 /// also picks one of eight heights so that two of the same do not match.
 pub(super) fn ped_model(look: u32) -> (usize, f32) {
+    // one of the townsfolk (`sim::folk_look`), at one of eight heights; the pensioner a little
+    // smaller than the other women
+    if let Some(k) = crate::sim::folk_of(look) {
+        let m = meshgen::PERSON_FOLK + k;
+        let vary = 0.965 + 0.01 * ((look >> 8) % 8) as f32;
+        let base = if k == meshgen::FOLK_PENSIONER { 0.90 } else if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 };
+        return (m, base * vary);
+    }
     // one of the story's named people (`sim::NAMED_LOOK`): their own model, their own height
     if look & crate::sim::NAMED_LOOK != 0 {
         let m = meshgen::cast_person((look & 0xff) as usize % meshgen::CAST_MODELS.len());
@@ -279,7 +291,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
         scene.link(node, root);
         SkinRig { node, helpers }
     });
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0 }
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0) }
 }
 
 /// Finds skeleton v2's bones among a skinned figure's, and hangs the head from the chest (at the
@@ -998,12 +1010,21 @@ impl Render {
             seen.insert(h.id);
             if !self.humans.contains_key(&h.id) {
                 let (hs, size) = self.human_surf(h.kind, h.look);
-                let g = build_human(scene, &hs, size).with_hunch(look_hunch(h.look));
+                // (the busker stands up straight to play)
+                let hunch = if crate::sim::folk_of(h.look) == Some(meshgen::FOLK_BUSKER) { 0.2 } else { look_hunch(h.look) };
+                let mut g = build_human(scene, &hs, size).with_hunch(hunch);
+                if h.kind == HKind::Ped {
+                    self.dress_folk(scene, &mut g, h.look);
+                }
                 self.humans.insert(h.id, g);
             }
             let g = self.humans.get_mut(&h.id).unwrap();
             match h.rag.as_ref() {
-                Some(rd) => pose_ragdoll(scene, g, rd, false),
+                Some(rd) => {
+                    pose_ragdoll(scene, g, rd, false);
+                    // (whatever they carried is not drawn while they fall)
+                    super::folk::hold_folk(scene, g, &mut Gait::on_foot(h.x, h.y, h.z, h.heading, 0.0, 0.0), h, (sim.player.x, sim.player.z), dt);
+                }
                 None => {
                     let mut gait = Gait::on_foot(h.x, h.y.max(surface_y(h.x, h.z)), h.z, h.heading, h.phase, h.speed);
                     gait.aiming = h.aiming;
@@ -1024,6 +1045,8 @@ impl Render {
                             gait.perf.look = Some([sim.player.x, sim.player.y + 1.62, sim.player.z]);
                         }
                     }
+                    // the townsfolk's things in their hands, the busker's guitar and nod
+                    super::folk::hold_folk(scene, g, &mut gait, h, (sim.player.x, sim.player.z), dt);
                     pose_human(scene, g, &gait, dt)
                 }
             }

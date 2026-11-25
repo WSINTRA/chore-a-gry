@@ -1267,7 +1267,11 @@ pub const T_CAST_MORE: usize = T_BUS + 1;
 /// The third facade atlas: the shop fronts that came after the first two were full (`fronts.rs`),
 /// after every other slot so that adding it renumbered nothing.
 pub const T_ATLAS3: usize = T_CAST_MORE + crate::meshgen::CAST_MORE;
-pub const T_COUNT: usize = T_ATLAS3 + 1;
+/// The townsfolk's atlases (`meshgen::FOLK`, assets/people.py) and what they carry
+/// (`meshgen::folk_props`), after every other slot.
+pub const T_FOLK: usize = T_ATLAS3 + 1;
+pub const T_FOLK_PROP: usize = T_FOLK + crate::meshgen::FOLK_COUNT;
+pub const T_COUNT: usize = T_FOLK_PROP + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///

@@ -1,0 +1,97 @@
+# The townsfolk (assets/PEOPLE.md, `meshgen::FOLK`): the pensioner with her tartan trolley, the mum with the pram, the postman, the woman in the headscarf with her shopping, the goth girl with her Walkman, each close and walking; the town centre's mix at midday; the busker in Skelby Market Place by day (close, and wide in the square) heard near and not across the square; the square at dusk once he has packed up and gone
+hud off
+time 11.5
+street high street
+wait 1.5
+# each of the five, close from the front as they set off, then walking (followed, from the side)
+ped folk pensioner 2
+wait 1.2
+watch ped -30 1.9 1.55
+wait 0.6
+shot pensioner-close
+watch ped 60 3.6 1.6
+wait 2.5
+shot pensioner-walking
+ped folk mum 4
+wait 1.2
+watch ped -30 2.2 1.6
+wait 0.6
+shot mum-close
+watch ped 55 4.0 1.7
+wait 2.5
+shot mum-walking
+ped folk postie 3
+wait 1.2
+watch ped -30 1.9 1.6
+wait 0.6
+shot postie-close
+watch ped 60 3.6 1.6
+wait 2.5
+shot postie-walking
+ped folk headscarf 5
+wait 1.2
+watch ped -30 1.9 1.55
+wait 0.6
+shot headscarf-close
+watch ped 60 3.6 1.6
+wait 2.5
+shot headscarf-walking
+ped folk goth 1
+wait 1.2
+watch ped -30 1.8 1.55
+wait 0.6
+shot goth-close
+watch ped 60 3.6 1.6
+wait 2.5
+shot goth-walking
+photo off
+# the busker by day: close, playing, heard; then wide in the square
+time 14
+busker 3.2 0.6
+wait 4
+expect busker_d < 6
+expect busker_vol > 0.5
+expect busker_pan > -1.01
+until busker_gain > 0.2 4
+expect busker_playing == true
+expect busker_rec == true
+watch busker 15 2.4 1.55
+wait 0.8
+shot busker-close
+watch busker 60 2.2 1.3
+wait 0.3
+shot busker-hands
+placecam 15 30 5 1 market
+wait 1
+shot busker-square
+photo off
+# heard across the square, quieter; not at all from the far side of the street beyond
+busker 14
+wait 1
+expect busker_vol > 0.05
+expect busker_vol < 0.4
+busker 32
+wait 1
+expect busker_vol == 0
+expect busker_d > 25
+# dusk: he packs up and goes, the square quiet
+time 20.7
+busker 4
+wait 4
+expect busker_d == -1
+expect busker_vol == 0
+placecam 15 30 5 1 market
+wait 1
+shot square-dusk
+# the town centre at midday, as it fills: who walks and stands about here (`sim::folk_look`)
+reload
+hud off
+time 11.5
+placecam 40 16 2.0 1.3 market
+wait 6
+shot street-mix
+placecam 130 20 2.4 1.2 market
+wait 1
+shot street-mix-2
+expect humans > 15
+expect fps > 20

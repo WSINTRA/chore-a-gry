@@ -17,6 +17,8 @@ pub(super) enum Photo {
     Bus(f32, f32, f32),
     /// The same round a sheep (by id): angle from her heading, distance, height.
     Sheep(u32, f32, f32, f32),
+    /// `watch ped`: round a person on foot by id, (angle from their front, distance, height)
+    Ped(u32, f32, f32, f32),
     /// High over the player looking down at them: height, how far back, compass bearing looked along (degrees).
     Aerial(f32, f32, f32),
 }
@@ -55,6 +57,13 @@ impl App {
                 if let Some(c) = self.sim.sheep.iter().find(|q| q.id == id) {
                     let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
                     self.sim.cam.target = Vector3::new(c.x, gy + 0.5 * c.spot.scale, c.z);
+                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                }
+            }
+            Photo::Ped(id, ang, dist, h) => {
+                if let Some(c) = self.sim.humans.iter().find(|q| q.id == id) {
+                    let (a, gy) = (c.heading + ang, world::ground_y(c.x, c.z));
+                    self.sim.cam.target = Vector3::new(c.x, gy + 1.15, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
             }
