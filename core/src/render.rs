@@ -192,7 +192,9 @@ impl Render {
     /// Read only.
     pub(crate) fn mouths(&self) -> (f32, f32) {
         let jaw = |g: &HumanGfx| g.face.as_ref().map_or(0.0, |f| f.jaw_now.to_degrees());
-        (jaw(&self.player), self.humans.values().map(jaw).fold(0.0, f32::max))
+        // (the drivers too: the story's driver speaks at the wheel)
+        let drivers = self.cars.values().filter_map(|c| c.driver.as_ref());
+        (jaw(&self.player), self.humans.values().chain(drivers).map(jaw).fold(0.0, f32::max))
     }
 }
 

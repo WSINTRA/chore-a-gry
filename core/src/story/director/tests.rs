@@ -709,3 +709,31 @@ fn a_recorded_line_moves_the_mouth_only_while_its_take_plays() {
     d.update(&mut sim, DT);
     assert_eq!(sim.acting.perf(sophi).talk, 0.0);
 }
+
+/// The lines of a conversation over a ride move the mouths too: hers at the wheel, his in the
+/// passenger seat (06's ride to the market, harness/tasks/mouth.md M9).
+#[test]
+fn whoever_speaks_on_a_ride_moves_their_mouth() {
+    let id = "06-market-day";
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    skip_to(&mut d, &mut sim, "ride");
+    let mut seen = vec![];
+    for _ in 0..3000 {
+        let line = field(&d, "story_line");
+        if let Some(take) = d.speaking_take().filter(|_| !seen.contains(&line)) {
+            d.voice = (take.clone(), loudest(&take));
+            d.update(&mut sim, DT);
+            let talk = if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf.talk } else { sim.driven.as_ref().expect("she is driving").perf.talk };
+            assert!(talk > 0.6, "{take}: the mouth at {talk} where the take is loudest");
+            seen.push(line);
+        }
+        d.voice = (String::new(), -1.0);
+        d.update(&mut sim, DT);
+        if seen.len() == 6 {
+            break;
+        }
+    }
+    assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
+}

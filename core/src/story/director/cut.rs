@@ -356,7 +356,8 @@ impl Director {
         let run = self.run.as_ref()?;
         let sc = &story().scenes[run.sc];
         match &run.phase {
-            Phase::Talk(t) => {
+            // (a conversation, or one over a ride: she talks as she drives)
+            Phase::Talk(t) | Phase::Ride { talk: Some(t), .. } => {
                 let (_, key) = t.line.as_ref()?;
                 Some((sc.line_by_key(key)?, t.t))
             }
@@ -452,6 +453,11 @@ impl Director {
         for a in run.actors.iter().filter(|a| a.id != 0).chain(std::iter::once(&run.ladjo)) {
             let (talk, wide) = mouth(&a.cast);
             out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+        }
+        // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
+        if let (Phase::Ride { driver, .. }, Some(dv)) = (&run.phase, sim.driven.as_mut()) {
+            let (talk, wide) = mouth(&driver.cast);
+            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, ..Default::default() };
         }
         for (id, mut p) in out {
             if id == 0 {
