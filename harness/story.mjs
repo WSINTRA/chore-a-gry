@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The story pipeline in one command (docs/STORY_PIPELINE.md). Run from the repository root:
 //
-//   node harness/story.mjs [all|<scene>...] [--client webgpu|webgl] [--no-build] [--no-run] [--local]
+//   node harness/story.mjs [all|<scene>...] [--client webgpu] [--no-build] [--no-run] [--local]
 //       (a) check every story file, (b) build the game with the story compiled in, (c) write the
 //       voice scripts, (d) write a harness scenario per scene, (e) run the scenes' scenarios and
 //       gather their contact sheets, (f) write the status table harness/out/story/status.md.
@@ -66,7 +66,7 @@ function status() {
   for (const s of list) {
     const runs = []
     const lookedAt = []
-    for (const c of ['webgpu', 'webgl']) {
+    for (const c of ['webgpu']) {
       const r = readJson(path.join(scenarioDir(c, s.id), 'report.json'))
       if (!r) continue
       const ok = r.failed ? 'FAILED' : 'pass'
@@ -110,7 +110,7 @@ if (cmd === 'status') {
   const p = path.join(ROOT, 'story', 'looked.txt')
   let lines = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter((l) => l.trim()) : ['# scene client contact-sheet-hash: someone looked at this contact sheet (node harness/story.mjs looked <scene>)']
   for (const id of rest) {
-    for (const c of ['webgpu', 'webgl']) {
+    for (const c of ['webgpu']) {
       const h = fileHash(path.join(scenarioDir(c, id), 'contact.png'))
       if (!h) continue
       lines = lines.filter((l) => !l.startsWith(`${id} ${c} `))
@@ -134,13 +134,13 @@ if (cmd === 'status') {
     const ok = local ? sh('node', ['hw.mjs', 'build', '--client', client, '--no-test'], { cwd: HERE }) : sh('harness/remote.sh', ['build', '--client', client, '--no-test'])
     if (!ok) { console.error('the build failed'); process.exit(1) }
     const b = readJson(path.join(OUT, 'build.json')) || {}
-    for (const c of client === 'all' ? ['webgl', 'webgpu'] : [client]) b[c] = storyHash()
+    b[client] = storyHash()
     fs.writeFileSync(path.join(OUT, 'build.json'), JSON.stringify(b, null, 1) + '\n')
   }
   // (e) play every scene, and its contact sheet
   let failed = false
   if (!noRun && want.length) {
-    const runClient = client === 'all' ? 'webgpu' : client
+    const runClient = client
     const names = want.map((id) => 'story-' + id)
     const ok = local ? sh('node', ['hw.mjs', 'run', ...names, '--client', runClient], { cwd: HERE }) : sh('harness/remote.sh', ['run', ...names, '--client', runClient])
     failed = !ok

@@ -10,7 +10,7 @@
 //                                            new voice script, or with takes recorded: re-render
 //                                            the scenes instead to put the takes on the sound track)
 //
-// Options: --client webgpu|webgl (webgpu), --size 1280x720, --hud (keep the game's HUD),
+// Options: --client webgpu (webgpu), --size 1280x720, --hud (keep the game's HUD),
 //          --keep-frames (leave the captured frames in out/cutscenes/.work/)
 // Output: out/cutscenes/<scene>.mp4, <scene>.vtt, <scene>.json (timings) and index.html.
 // Run it on the build machine after a build:
@@ -594,12 +594,12 @@ if (!pageOnly) {
   const all = readScenes().filter((s) => fs.existsSync(path.join(HERE, 'scenarios', `story-${s.id}.hw`)))
   const todo = wanted.length ? all.filter((s) => wanted.some((w) => s.id === w || s.id.startsWith(w))) : all
   if (!todo.length) { console.error('no such scene: ' + wanted.join(' ')); process.exit(2) }
-  const wasm = client === 'webgpu' ? path.join('pkg-webgpu', 'chore_client_bg.wasm') : path.join('pkg', 'executor_wasm_bg.wasm')
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build --client ${client}\` first`); process.exit(2) }
+  const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')
+  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build\` first`); process.exit(2) }
   if (spawnSync('ffmpeg', ['-version']).status !== 0) { console.error('ffmpeg is needed'); process.exit(2) }
   const { server, port } = await serve()
   const { chromium } = await import('playwright')
-  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : [])] })
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
   let failed = 0
   for (const sc of todo) {
     console.log(`== ${sc.id} "${sc.title}"`)

@@ -22,28 +22,28 @@ Where things live:
   `graph::place_far` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
   data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
   of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
-  shell both clients run (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness
+  shell the client runs (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness
   commands; `feature.rs`: the features wired into it, each from its own file; `js.rs`: the page bridge).
   All unit tests are here: `cargo test -p chore_core --release`.
-- `game/` (`heatwave`) + `executor-wasm/` + `executor/`: the Fyrox client (WebGL2 in the browser,
-  the default and the reference). Only Fyrox-specific code: `game/src/backend.rs` mirrors the core
-  scene into Fyrox nodes and owns its materials.
-- `webgpu/` (`chore_client`, its own cargo workspace and `target/`): the Bevy client on WebGPU.
+- `game/assets/`, `game/assets-webgpu/`: the baked models and textures only. The Fyrox (WebGL2)
+  client that lived in `game/`, `executor/` and `executor-wasm/src` is retired: do not bring it back
+  or keep fallbacks for it.
+- `webgpu/` (`chore_client`, its own cargo workspace and `target/`): the client, Bevy on WebGPU,
+  the only one and the reference.
   `mirror.rs` mirrors the core scene into entities, `mats.rs` builds PBR materials, `sky.rs` is the
   atmosphere, sun by time of day, mist, shadows and post-processing, `paint.wesl` is car paint and glass, `assets.rs` downloads
   `game/assets/*` (colour atlases) and `game/assets-webgpu/*` (normal and roughness maps,
   compressed meshes: made by `tools/maps` from the delivered files, re-run it after a bake) at start-up. Bevy 0.20 is newer than you remember: read
   `~/.cargo/registry/src/*/bevy-0.20.1/examples/` before using an API.
-- `executor-wasm/` is also the one web page both clients share (`index.html`, `main.js`,
-  `styles.css`); `?client=webgpu` picks the Bevy build in `pkg-webgpu/`.
+- `executor-wasm/` is the web page (`index.html`, `main.js`, `styles.css`); the client is built
+  into `pkg-webgpu/` there.
 
-A change to how something moves or what exists goes in `core/` and shows in both clients; a change
-to how it is lit or shaded goes in one client.
+A change to how something moves or what exists goes in `core/`; a change to how it is lit or shaded
+goes in `webgpu/`.
 
 Judge visual and gameplay changes with the play-test harness, not by reading code:
 
     cd harness && node hw.mjs build && node hw.mjs run smoke
-    cd harness && node hw.mjs build --client webgpu && node hw.mjs run smoke --client webgpu
 
 `harness/README.md` documents the scenario steps, game commands, snapshot fields and where things
 live (the commands and fields one subsystem to a file in `harness/docs/`). `harness/tasks/` is the

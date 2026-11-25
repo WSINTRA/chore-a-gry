@@ -1,36 +1,30 @@
 # Play-test harness
 
-Drives the real WebAssembly builds in headless Chromium (either client: the Fyrox/WebGL2 one, which
-is the default, or the Bevy/WebGPU one with `--client webgpu`): scripted keys and mouse, camera control,
+Drives the real WebAssembly build (the Bevy/WebGPU client) in headless Chromium: scripted keys and mouse, camera control,
 slow motion, screenshots, a contact sheet per run, and a JSON snapshot of the simulation to assert on.
 It exists so that changes can be judged by looking at the game, not by reading the code.
 
     cd harness
     npm install                      # once (Playwright)
-    node hw.mjs build                # cargo test (core) + wasm-pack build of the WebGL client (--no-test to skip the tests)
-    node hw.mjs build --client webgpu   # ... of the WebGPU client (about 4 minutes); --client all for both
+    node hw.mjs build                # cargo test (core) + wasm-pack build of the client, about 4 minutes (--no-test to skip the tests)
     node hw.mjs list                 # scenarios
-    node hw.mjs run player walkcycle # run scenarios -> out/<name>/
+    node hw.mjs run player walkcycle # run scenarios -> out/webgpu/<name>/
     node hw.mjs do "tp -40 -30 0; orbit 0 2 1.6 1.5; shot face" --name face
-    node hw.mjs run smoke --client webgpu   # the same scenario on the WebGPU client -> out/webgpu/smoke/
-    node hw.mjs serve 4173           # play by hand at http://127.0.0.1:4173  (add ?client=webgpu)
+    node hw.mjs serve 4173           # play by hand at http://127.0.0.1:4173
 
 `run`/`do` start their own web server on a free port, so nothing else needs to be running. Exit code
 is 1 if an `expect`/`until` fails, a step fails, or the page logs an error.
 
-## Two clients, one set of scenarios
+## One client
 
-Both clients run the same `chore_core::app::App` (simulation, animation, commands, snapshot), so every
-scenario, step, command and snapshot field works on either. `--client webgl` (default) runs the
-Fyrox build in `executor-wasm/pkg/` and writes to `out/<scenario>/`; `--client webgpu` runs the Bevy
-build in `executor-wasm/pkg-webgpu/` (the page is opened with `?client=webgpu`, Chromium gets
-`--enable-unsafe-webgpu --enable-features=WebGPU` on top of the Metal ANGLE flags) and writes to
-`out/webgpu/<scenario>/`, so the two can be laid side by side. `out/reference-webgl/` holds the WebGL
-shots taken before the WebGPU client existed. Each run prints the mean and lowest frame rate over
-its shots (also `fps` in `report.json`). `HW_CLIENT=webgpu` in the environment is the same as the flag.
+The game has one client, Bevy on WebGPU, built into `executor-wasm/pkg-webgpu/`. Chromium gets
+`--enable-unsafe-webgpu --enable-features=WebGPU` on top of the Metal ANGLE flags, and runs write to
+`out/webgpu/<scenario>/`. The Fyrox/WebGL2 client is retired: `--client webgpu` is still accepted,
+for old command lines, and any other value is refused. Each run prints the mean and lowest frame
+rate over its shots (also `fps` in `report.json`). Notes below that say "on WebGL" are about that
+retired client and are kept for the history of a fault.
 
-Two things exist only on the WebGPU client: `time <0-24>` changes the light (the WebGL client keeps
-its one morning and just records the hour), and `gfx <name> <value>` tunes the renderer live.
+`time <0-24>` changes the light, and `gfx <name> <value>` tunes the renderer live.
 `ladjo-ref` shows the player full length and close up at 11:00 and 17:00 for review against the concept art, and the noon framings milestone 1 is judged by (`node ladjo-sheet.mjs [--concept <image>] [--before <folder>]` lays them out; the concept stays outside the repository). Scenarios `haze` and `dusk` show them off, and `materials` is for judging surfaces: close views
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
 slate at morning, noon and dusk; `photo-mats` shows the surfaces backed by photographic texture sets
@@ -48,7 +42,7 @@ and 80 m, toward and away from the low sun, smouldering a minute later, at noon,
 at once at night (it checks the frame rate with three burning in view). `small-faults` goes back to
 the small model and texture faults of the playthrough, each where it was seen (a damaged engine's
 smoke with no stand-in diamonds on WebGL, `fx_stand_ins == 0`; Abraham's hat; the shops' backs and
-fronts; a knockdown; puddles; a moor track): run it on both clients.
+fronts; a knockdown; puddles; a moor track).
 
 The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
 default); `--quality low` runs a scenario with it. Low turns off: reflections of the scene in wet
@@ -57,7 +51,7 @@ grass, grass tufts and flowers, headlamp shadows and contact shadows, and all bu
 of the lights after dark (high: 86). `--uncapped` lifts the browser's 60 frames a second so that
 a run shows what frames cost (`fps` in the report is then the real rate).
 
-`node load.mjs [--client webgpu|webgl] [--runs 3] [--pkg <folder>]` measures start-up: megabytes
+`node load.mjs [--runs 3] [--pkg <folder>]` measures start-up: megabytes
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
 cached (`--pkg` serves another build in place of the present one, to compare).
 
@@ -109,7 +103,7 @@ angles; the coping stops them on the quay, upright (`car_tilt`, `car_wet`).
 1. Pick a task from `tasks/` (one file per area; `tasks/README.md` lists them) (or write one: what is wrong, which shot shows it, how to tell it is fixed).
 2. Run the scenario named in the task and look at `contact.png`, then individual shots.
 3. Change the code (`core/src/*.rs` for what happens and how things move, `webgpu/src/*.rs` or
-   `game/src/backend.rs` for how a client draws it, `executor-wasm/main.js` for the page).
+   `webgpu/src/mirror.rs` and `mats.rs` for how the client draws it, `executor-wasm/main.js` for the page).
 4. `node hw.mjs build`, re-run the same scenario, compare the shots with what the task describes.
 5. Run `node hw.mjs run smoke` before finishing; it must pass.
 6. Update the area's file in `tasks/`: mark the task done with one line on what changed, and add any new problems you saw.
@@ -340,8 +334,7 @@ Shared by both clients (`core/src/`):
 - `app.rs` - the frame loop, snapshot, HUD and audio feeds, `app/commands.rs` its harness commands, `feature.rs` the features wired into it (each in its own file: `fight::Fists`, `jobs::Work` ...); `js.rs` - the `window.hw` bridge
 - `story.rs`, `story/*.rs` - the story pipeline (parse, check, voice scripts, scenarios) and the director that plays `story/` scenes
 
-Per client:
+The client and the page:
 
-- `game/src/lib.rs`, `backend.rs` - Fyrox plugin: camera, the one sun, materials, scene mirror
 - `webgpu/src/lib.rs` (boot, loading, frame, the quality setting), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, haze and fog, time of day, post-processing, every `gfx` setting), `lights.rs` (street lamps, shop fronts, headlamps as real lights), `surfaces.rs` + `ground.wesl` (wet ground that mirrors the scene) + `leaf.wesl` (foliage in the wind), `grass.rs` (tufts near the camera), `rain.rs`, `paint.wesl`, `fire.rs` + `fire.wesl` + `heat.wesl` (the sprites of `fx.rs`: flames, lit smoke, embers, soot, heat shimmer), `assets.rs`
-- `executor-wasm/main.js` - HUD, audio, input, choosing the client, the `window.hwTest` hooks this harness calls
+- `executor-wasm/main.js` - HUD, audio, input, loading the client, the `window.hwTest` hooks this harness calls

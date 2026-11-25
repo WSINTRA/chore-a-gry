@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Skelby play-test harness. See README.md in this folder.
 //
-//   node hw.mjs build [--no-test] [--client webgl|webgpu|all]
+//   node hw.mjs build [--no-test]
 //                                          rebuild the WebAssembly (and run the core's tests)
 //   node hw.mjs list                       list scenarios
 //   node hw.mjs run <scenario...>          run scenario files from ./scenarios (or a path)
 //   node hw.mjs do "<step>; <step>; ..."   run steps given on the command line
 //   node hw.mjs serve [port]               serve the game for playing by hand
 //
-// Options for run/do: --size 1280x720  --name <out folder>  --headed  --client webgl|webgpu
-// (webgl, the Fyrox build, is the default; webgpu runs write to out/webgpu/<scenario>/)
+// Options for run/do: --size 1280x720  --name <out folder>  --headed
+// (the game is the WebGPU client; runs write to out/webgpu/<scenario>/. `--client webgpu` is still
+// taken, for old command lines; the WebGL client is retired)
 import { chromium } from 'playwright'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -60,7 +61,7 @@ function serve(port = 0) {
 }
 
 // ------------------------------------------------------------------ build
-function build(withTests, client) {
+function build(withTests) {
   const run = (cmd, args, cwd) => {
     console.log(`$ ${cmd} ${args.join(' ')}`)
     const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' })
@@ -71,9 +72,8 @@ function build(withTests, client) {
     return true
   }
   if (withTests && !run('cargo', ['test', '-p', 'chore_core', '--release'], ROOT)) return false
-  // the two clients are separate cargo workspaces (see README.md), built one after the other
-  if (client !== 'webgpu' && !run('wasm-pack', ['build', '--target', 'web', '--release'], WEB)) return false
-  if (client !== 'webgl' && !run('wasm-pack', ['build', '--target', 'web', '--release', '--out-dir', path.join(WEB, 'pkg-webgpu')], path.join(ROOT, 'webgpu'))) return false
+  // the client is its own cargo workspace (see README.md)
+  if (!run('wasm-pack', ['build', '--target', 'web', '--release', '--out-dir', path.join(WEB, 'pkg-webgpu')], path.join(ROOT, 'webgpu'))) return false
   return true
 }
 
@@ -253,8 +253,8 @@ async function runScenario(browser, base, name, steps, size, client) {
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
-const client = flag('client', process.env.HW_CLIENT || 'webgl')
-if (!['webgl', 'webgpu', 'all'].includes(client)) { console.error('--client is webgl, webgpu or (for build) all'); process.exit(2) }
+const client = flag('client', process.env.HW_CLIENT || 'webgpu')
+if (client !== 'webgpu') { console.error(`--client ${client}: the WebGL (Fyrox) client is retired; the game is the WebGPU client`); process.exit(2) }
 // --quality low|high: the WebGPU client's quality setting (the page's ?quality=)
 const quality = flag('quality', process.env.HW_QUALITY || '')
 // --uncapped: let the browser draw as fast as it can, to measure what a frame costs
@@ -262,7 +262,7 @@ const uncapped = has('uncapped')
 const [command, ...rest] = argv
 
 if (command === 'build') {
-  process.exit(build(!has('no-test'), client) ? 0 : 1)
+  process.exit(build(!has('no-test')) ? 0 : 1)
 } else if (command === 'list') {
   for (const f of fs.readdirSync(path.join(HERE, 'scenarios')).filter((f) => f.endsWith('.hw'))) {
     const first = fs.readFileSync(path.join(HERE, 'scenarios', f), 'utf8').split('\n')[0].replace(/^#\s*/, '')
@@ -277,11 +277,10 @@ if (command === 'build') {
   const outName = flag('name', null)
   const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')) }] : rest.map((s) => ({ name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(fs.readFileSync(findScenario(s), 'utf8')) }))
   if (!jobs.length) { console.error('nothing to run'); process.exit(2) }
-  if (client === 'all') { console.error('run one client at a time: --client webgl or --client webgpu'); process.exit(2) }
-  const wasm = client === 'webgpu' ? path.join('pkg-webgpu', 'chore_client_bg.wasm') : path.join('pkg', 'executor_wasm_bg.wasm')
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build --client ${client}\` first`); process.exit(2) }
+  const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')
+  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build\` first`); process.exit(2) }
   const { server, port } = await serve()
-  const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : []), ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] })
+  const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU', ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] })
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)

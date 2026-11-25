@@ -6,7 +6,7 @@
 // subset at night and in rain), then lays the shots out on contact sheets with a manifest.
 // See docs/patrol.md.
 //
-//   node patrol.mjs [--client webgpu|webgl] [--batch name] [--only text] [--limit N]
+//   node patrol.mjs [--client webgpu] [--batch name] [--only text] [--limit N]
 //                   [--size 1280x720] [--jpeg 80] [--per-sheet 4] [--no-weather] [--headed]
 //   node patrol.mjs --list [--only text] [--limit N]        the locations, without running
 //   node patrol.mjs --report <batch>                        findings.json -> report.html
@@ -296,12 +296,12 @@ async function sweep(opts) {
   const dir = path.join(PATROL, opts.batch)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(path.join(dir, 'shots'), { recursive: true })
-  const wasm = client === 'webgpu' ? 'pkg-webgpu/chore_client_bg.wasm' : 'pkg/executor_wasm_bg.wasm'
+  const wasm = 'pkg-webgpu/chore_client_bg.wasm'
   if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no ${client} build: node hw.mjs build --client ${client}`); process.exit(2) }
   const t0 = Date.now()
   const { server, port } = await serve()
   const base = `http://127.0.0.1:${port}`
-  const browser = await chromium.launch({ headless: !opts.headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : [])] })
+  const browser = await chromium.launch({ headless: !opts.headed, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
   const manifest = { batch: opts.batch, client, size: opts.size, started: new Date().toISOString(), command: process.argv.slice(2).join(' '), locations: [], shots: [] }
   let log = [], g = null, sinceLoad = 0
   const save = () => fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 1))
@@ -479,7 +479,7 @@ else if (sh) {
   await browser.close(); server.close()
 } else {
   const client = flag('client', process.env.HW_CLIENT || 'webgpu')
-  if (!['webgl', 'webgpu'].includes(client)) { console.error('--client webgl|webgpu'); process.exit(2) }
+  if (client !== 'webgpu') { console.error('--client webgpu (the WebGL client is retired)'); process.exit(2) }
   const [w, h] = flag('size', '1280x720').split('x').map(Number)
   const opts = { client, batch: flag('batch', null), only: flag('only', null), limit: Number(flag('limit', 0)), size: { width: w, height: h }, jpeg: Number(flag('jpeg', 80)), perSheet: Number(flag('per-sheet', 4)), reloadEvery: Number(flag('reload-every', 40)), weather: !has('no-weather'), headed: has('headed'), listOnly: has('list') }
   opts.batch ||= `${client}-${new Date().toISOString().slice(0, 10)}`

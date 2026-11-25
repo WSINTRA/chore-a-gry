@@ -26,7 +26,7 @@ pub struct App {
     pub(crate) sim: Sim,
     pub(crate) render: render::Render,
     pub scene: Scene,
-    /// Input gathered by the client itself (the desktop executor's window events); the page's
+    /// Input gathered by the client itself, should one have its own window events; the page's
     /// input arrives through `js` and is added to it.
     pub keys: u32,
     pub pressed: u32,

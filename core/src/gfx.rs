@@ -1,7 +1,7 @@
 //! The description of what must be drawn: a small retained scene of nodes (a transform, a
 //! visibility flag, a parent and some meshes with materials) that the simulation's renderer
-//! (`render.rs`, `beasts.rs`) poses every frame. It knows nothing about any engine: each client
-//! (Fyrox/WebGL2 in `game/`, Bevy/WebGPU in `webgpu/`) mirrors it into its own scene graph by
+//! (`render.rs`, `beasts.rs`) poses every frame. It knows nothing about any engine: the client
+//! (Bevy/WebGPU in `webgpu/`) mirrors it into its own scene graph by
 //! draining `Scene::take_changes` once a frame.
 //!
 //! A node is one of three things: a pivot (a transform only), a mesh (rigid: its surfaces move

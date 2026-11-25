@@ -203,7 +203,7 @@ def main():
            f'- defined in main.js but not imported: {sorted(jb - rb) or "none"}', '']
     vals_r = set(kr.values())
     vals_t = set(kt.values())
-    md += ['### Key bits (js.rs K_* and the table js::KEYS, which main.js builds its key map and hwTest.bits from; the Fyrox desktop mapping uses the K_* constants)', '',
+    md += ['### Key bits (js.rs K_* and the table js::KEYS, which main.js builds its key map and hwTest.bits from)', '',
            f'- K_* constants: {len(kr)}; hwTest.bits: {len(kt)}',
            f'- bits in hwTest with no K_* constant (used via numeric literals or not at all): {sorted(v for v in vals_t - vals_r)}',
            f'- K_* bits not drivable from a scenario: {sorted(k for k, v in kr.items() if v not in vals_t) or "none"}', '']
