@@ -670,6 +670,101 @@ def head_post(co, no, h):
     co[:, 1] += 0.003 * h["jawline"] * up
 
 
+def mouth(head, ly, scaled, stripes=0.0):
+    """Parts the lips of `head` (a life-size head of the kit `k`): cuts a slit along the line of
+    the mouth that opens into a cavity behind the lips, and puts teeth and a tongue in it. The
+    lips are weighted to the corners `lip_l`/`lip_r` and the middles `lip_u`/`lip_d`, everything
+    below the cut follows the jaw (hwm.HumanSkeleton, "face"), so the mouth opens when the jaw
+    drops; the game closes the slit at rest (core/src/face.rs). The inside of the cut is its own
+    material, `mouth`: wet and pink at the lips, dark red over the gums, near black down the
+    throat, and lit as if the bake's occlusion were mostly not there (`hwm_ao`: the sun never
+    reaches it, and the bake would make it a black hole). `ly` moves the front of the cut forward
+    for a fuller muzzle, `scaled` maps painted layers onto the enlarged head, `stripes` the gaps
+    between the teeth (metres; 0 none). Returns the cutter (scale it with the head)."""
+    zm, cx = hwm.HumanSkeleton.MOUTH_Z, hwm.HumanSkeleton.CORNER[0]
+    # sections from in front of the lips to the back of the mouth: (y, half width, up, down); the
+    # lips are parted by 0.8 mm, which the game closes
+    secs = [(-0.125, cx, 0.0004, 0.0004), (-0.0905 + ly, cx, 0.0004, 0.0004), (-0.0860 + ly, cx - 0.0010, 0.0035, 0.0040), (-0.0800 + ly, cx - 0.0020, 0.0080, 0.0095),
+            (-0.0680, cx - 0.0035, 0.0090, 0.0110), (-0.0540, cx - 0.0080, 0.0060, 0.0075)]
+    bm = bmesh.new()
+    N = 9
+    rings = []
+    for y, a, up, dn in secs:
+        ring = []
+        for i in range(2 * N):
+            # round the section: along the top from his right to his left, back along the bottom
+            if i < N:
+                x = -a + 2 * a * i / N
+                z = up * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+            else:
+                x = a - 2 * a * (i - N) / N
+                z = -dn * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+            ring.append(bm.verts.new((x, y, zm + z)))
+        rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(2 * N):
+            bm.faces.new((r0[i], r0[(i + 1) % (2 * N)], r1[(i + 1) % (2 * N)], r1[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # the cut's own faces become the head's second material (the boolean keeps their index)
+    for f in bm.faces:
+        f.material_index = 1
+    me = bpy.data.meshes.new("mouth_cut")
+    bm.to_mesh(me)
+    bm.free()
+    inside = paint("mouth", (0.20, 0.040, 0.034), scaled([
+        # the wet inside of the lips, then the gums, then the throat
+        {"c": (0, -0.100, zm), "r": (0.034, 0.017, 0.018), "col": (0.46, 0.16, 0.13), "a": 1.0, "soft": 0.8},
+        {"c": (0, -0.050, zm - 0.002), "r": (0.030, 0.016, 0.030), "col": (0.035, 0.007, 0.007), "a": 1.0, "soft": 1.0},
+    ]), mottle=0.04, mottle_scale=300.0, rough=0.6, surf="gloss")
+    inside["hwm_ao"] = 0.15
+    head.data.materials.append(inside)
+    me.materials.append(head.data.materials[0])
+    me.materials.append(inside)
+    cut = bpy.data.objects.new("mouth_cut", me)
+    scene.collection.objects.link(cut)
+    cut.hide_render = True
+    cut.display_type = "WIRE"
+    md = head.modifiers.new("mouth", "BOOLEAN")
+    md.operation = "DIFFERENCE"
+    md.object = cut
+    md.solver = "EXACT"
+    md.material_mode = "INDEX"
+    # teeth: an arch above, a little in front of the one below, which is the jaw's; the upper
+    # edge shows under the lip when the mouth opens
+    tooth = paint("teeth", (0.62, 0.58, 0.47), stripes=[dict(axis="x", period=stripes, duty=0.10, col=(0.20, 0.13, 0.10), a=0.8, phase=0.45)] if stripes else [],
+                  mottle=0.03, rough=0.3, surf="gloss")
+    tooth["hwm_ao"] = 0.45
+    ty = -0.0842 + ly
+
+    def arch(z0, z1, r, y0):
+        def f(a, b, inset):
+            th = (a * 2 - 1) * 1.15
+            return Vector((r * math.sin(th), y0 + 0.016 * (1 - math.cos(th)) + inset * 2.0, lerp(z0, z1, b)))
+        return f
+    k.set_part("head", NECK)
+    surface("teeth_u", arch(zm - 0.0006, zm + 0.0085, 0.0195, ty - 0.0015), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
+    k.set_part("jaw", hwm.HumanSkeleton.JAW)
+    surface("teeth_d", arch(zm - 0.0075, zm - 0.0012, 0.0180, ty), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
+    # the tongue: flat, lying on the floor of the mouth behind the lower teeth, on its own bone
+    # (the game lifts its tip for an l or a th)
+    k.set_part("tongue", hwm.HumanSkeleton.TONGUE)
+    tb = bmesh.new()
+    bmesh.ops.create_uvsphere(tb, u_segments=12, v_segments=7, radius=1.0,
+                              matrix=Matrix.Translation(Vector((0, -0.0655 + ly * 0.5, zm - 0.0058))) @ Matrix.Diagonal((0.0125, 0.0150, 0.0040, 1.0)))
+    # a little fuller at the back, the tip thinner and drawn down
+    for v in tb.verts:
+        t = (v.co.y + 0.0655 - ly * 0.5) / 0.0150          # -1 tip .. 1 root
+        v.co.z -= 0.0012 * max(0.0, -t) ** 2
+        v.co.x *= 0.85 + 0.15 * (t + 1) / 2
+    tongue = paint("tongue", (0.30, 0.075, 0.065), mottle=0.10, mottle_scale=900.0, rough=0.4, surf="gloss")
+    tongue["hwm_ao"] = 0.35
+    k._add("tongue", tb, tongue)
+    k.set_part("head", NECK)
+    return cut
+
+
 class Head:
     """One head: `sculpt` is a key of HEADS; `tone` the skin colour (linear); `hair` the hair
     colour; `face` options for the painted layers (see skin_layers)."""
@@ -845,62 +940,8 @@ class Head:
         k.set_part("head", NECK)
 
     def mouth(self, head):
-        """Parts the lips: cuts a slit along the line of the mouth that opens into a cavity
-        behind the lips, and puts teeth in it. Everything below the cut follows the jaw
-        (hwm.HumanSkeleton, "face"), so the mouth opens when the jaw drops."""
-        zm, cx = hwm.HumanSkeleton.MOUTH_Z, hwm.HumanSkeleton.CORNER[0]
-        ly = 0.014 * (1 - self.h["muzzle"])
-        # sections from in front of the lips to the back of the mouth: (y, half width, up, down)
-        secs = [(-0.125, cx, 0.0007, 0.0007), (-0.0905 + ly, cx, 0.0007, 0.0007), (-0.0860 + ly, cx - 0.0010, 0.0035, 0.0040), (-0.0800 + ly, cx - 0.0020, 0.0080, 0.0095),
-                (-0.0680, cx - 0.0035, 0.0090, 0.0110), (-0.0540, cx - 0.0080, 0.0060, 0.0075)]
-        bm = bmesh.new()
-        N = 9
-        rings = []
-        for y, a, up, dn in secs:
-            ring = []
-            for i in range(2 * N):
-                # round the section: along the top from his right to his left, back along the bottom
-                u = i / N if i < N else 2.0 - (i - N) / N - 1.0 / N * 0
-                if i < N:
-                    x = -a + 2 * a * i / N
-                    z = up * math.sqrt(max(0.0, 1 - (x / a) ** 2))
-                else:
-                    x = a - 2 * a * (i - N) / N
-                    z = -dn * math.sqrt(max(0.0, 1 - (x / a) ** 2))
-                ring.append(bm.verts.new((x, y, zm + z)))
-            rings.append(ring)
-        for r0, r1 in zip(rings, rings[1:]):
-            for i in range(2 * N):
-                bm.faces.new((r0[i], r0[(i + 1) % (2 * N)], r1[(i + 1) % (2 * N)], r1[i]))
-        bm.faces.new(rings[0])
-        bm.faces.new(list(reversed(rings[-1])))
-        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-        me = bpy.data.meshes.new("mouth_cut")
-        bm.to_mesh(me)
-        bm.free()
-        cut = bpy.data.objects.new("mouth_cut", me)
-        scene.collection.objects.link(cut)
-        cut.hide_render = True
-        cut.display_type = "WIRE"
-        self.cutters.append(cut)
-        md = head.modifiers.new("mouth", "BOOLEAN")
-        md.operation = "DIFFERENCE"
-        md.object = cut
-        md.solver = "EXACT"
-        # teeth: an arch above and one below, just behind the lips; the lower one is the jaw's
-        tooth = paint("teeth", (0.62, 0.58, 0.47), stripes=[dict(axis="x", period=0.0072 * self.S, duty=0.10, col=(0.20, 0.13, 0.10), a=0.8, phase=0.45)], mottle=0.03, rough=0.3, surf="gloss")
-        ty = -0.0842 + ly
-
-        def arch(z0, z1, r):
-            def f(a, b, inset):
-                th = (a * 2 - 1) * 1.15
-                return Vector((r * math.sin(th), ty + 0.016 * (1 - math.cos(th)) + inset * 2.0, lerp(z0, z1, b)))
-            return f
-        k.set_part("head", NECK)
-        surface("teeth_u", arch(zm + 0.0004, zm + 0.0085, 0.0195), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
-        k.set_part("jaw", hwm.HumanSkeleton.JAW)
-        surface("teeth_d", arch(zm - 0.0075, zm - 0.0012, 0.0180), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
-        k.set_part("head", NECK)
+        """The lips, teeth, tongue and the inside of the mouth (`mouth`)."""
+        self.cutters.append(mouth(head, 0.014 * (1 - self.h["muzzle"]), self.scaled, stripes=0.0072 * self.S))
 
     def build(self, extras=None, tris=2000):
         """Builds the head part; `extras()` adds hats and hair in life-size coordinates, which are

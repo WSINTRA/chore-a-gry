@@ -324,7 +324,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // so the cast models' extra parts are gone from the people who wore them: `nodes` only,
     // 2 to 19 fewer from frame 1 as such people come and go; nothing else told changes. The
     // branch's own TOLD_DUMP against its base differs in `nodes` only too
-    const GOLDEN: u64 = 0x3e502a6f48cfc031;
+    // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
+    // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
+    // nothing else told changes
+    const GOLDEN: u64 = 0xf65fda438a5dd64c;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

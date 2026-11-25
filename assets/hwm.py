@@ -1037,6 +1037,19 @@ class Kit:
         # half the samples it used to take, and a light blur instead: less grain for half the time
         for ax in (0, 1):
             ao = (np.roll(ao, 1, axis=ax) + 2.0 * ao + np.roll(ao, -1, axis=ax)) / 4.0
+        # a material may take less of the occlusion than the rest (`m["hwm_ao"]`: its own
+        # strength): the inside of a mouth, which the sun never reaches and the bake would make black
+        ao_str = None
+        if any(m is not None and "hwm_ao" in m for m in me.materials):
+            def ao_of(nt, bsdf):
+                v = nt.nodes.new("ShaderNodeValue")
+                m = next((m for m in me.materials if m.node_tree == nt), None)
+                v.outputs[0].default_value = float(m.get("hwm_ao", ao_strength)) if m is not None else ao_strength
+                return v.outputs[0]
+            restore = emit(ao_of)
+            _, ao_str = bake("EMIT", "aostr", samples=1, data=True)
+            restore()
+            ao_str = np.where(ao_str[:, :, 3:4] > 0.5, ao_str[:, :, :1], ao_strength)
         nrm_img = orm = None
         if maps:
             nsize = normal_tex or tex
@@ -1077,7 +1090,7 @@ class Kit:
             # the shared hair strip is baked from overlapping pieces: its occlusion is noise, and
             # the clients shade the locks' real relief anyway
             ao[:, int(ao.shape[1] * (1.0 - STRIP)) - 2:, :] = 1.0
-        shade = 1.0 - ao_strength * (1.0 - ao[:, :, :1])
+        shade = 1.0 - (ao_strength if ao_str is None else ao_str) * (1.0 - ao[:, :, :1])
         col[:, :, :3] *= shade
         if opacity is not None:
             col[:, :, 3] = np.where(opacity[:, :, 3] > 0.5, opacity[:, :, 0], 1.0)
@@ -1746,8 +1759,10 @@ class HumanSkeleton:
       face            (a piece of the head marked `k.face(ob)`: the head's own skin) as `head`,
                       and then: below the line of the mouth it follows `jaw` (a step across the
                       mouth itself, a widening blend out over the cheeks), round each corner of
-                      the mouth `lip_l` / `lip_r`, over each eye `brow_l` / `brow_r`
+                      the mouth `lip_l` / `lip_r`, the middle of the upper lip `lip_u` and of the
+                      lower `lip_d` (a child of the jaw), over each eye `brow_l` / `brow_r`
       eye_*, jaw      rigid on that bone (eyeballs; the lower teeth)
+      tongue          rigid on the tongue (a child of the jaw)
       lidu_*, lidd_*  an upper or lower eyelid: its edge follows the lid bone (which turns about
                       the middle of the eye), its root stays with the head
       hand_*          the palm: wrist helper at the top, the hand below
@@ -1778,6 +1793,8 @@ class HumanSkeleton:
     BROW = (0.031, -0.086, 1.678)
     JAW = (0.0, 0.010, 1.630)
     MOUTH_Z, CORNER = 1.5846, (0.0245, -0.088, 1.5846)
+    # the middle of the upper and the lower lip, and the root of the tongue (skeleton v3)
+    LIP_U, LIP_D, TONGUE = (0.0, -0.096, 1.5905), (0.0, -0.094, 1.5785), (0.0, -0.056, 1.5766)
     # the hand, from the wrist (person_kit.hand): knuckle line, second joints, the root of the thumb
     KNUCKLE, JOINT2, THUMB, THUMB_DIR = -0.086, -0.120, (-0.006, -0.031, -0.024), (-0.30, -0.42, -0.86)
     IDX_Y, FNG_Y = -0.029, 0.009
@@ -1792,7 +1809,7 @@ class HumanSkeleton:
     CLAV = (0.03, -0.04, 1.40)
     ANKLE, ANKLE_BAND = (0.015, 0.085), 0.045
     BALL, BALL_BAND = (-0.115, 0.025), 0.02
-    RIGID = ("eye_l", "eye_r", "jaw")
+    RIGID = ("eye_l", "eye_r", "jaw", "tongue")
     FLEX = ("head", "face", "lidu", "lidd", "hand", "idx", "fng", "thumb")
 
     def __init__(self, neck_r=0.060, knee=0.065, elbow=0.050, hip=(0.07, 0.13), shoulder=(0.05, 0.11), small=0.13, bulge=None, head=1.0, hand=1.0):
@@ -1885,6 +1902,11 @@ class HumanSkeleton:
             bone("ball_" + t, foot[t], B[toe[t]]["pivot"], 1, foot[t], toe[t])
         # the neck now turns halfway from the top of the back, a shoulder from its collarbone
         at = {b["name"]: i for i, b in enumerate(B)}
+        # skeleton v3: the middle of each lip, the upper on the head and the lower riding the jaw,
+        # and the tongue on the jaw (core/src/face.rs: they close, press, round and tuck the lips)
+        bone("lip_u", 1, self.hs(self.LIP_U))
+        bone("lip_d", at["jaw"], self.hs(self.LIP_D))
+        bone("tongue", at["jaw"], self.hs(self.TONGUE))
         B[at["neck"]]["a"] = ch
         for t in "lr":
             B[at["shoulder_" + t]]["a"] = clav[t]
@@ -1967,10 +1989,19 @@ class HumanSkeleton:
                 jw = _ss(0.5 + (self.MOUTH_Z - fz) / (2.0 * band)) * front
                 lips = [0.85 * np.exp(-((fx - sd * self.CORNER[0]) ** 2 + 0.5 * (fy - self.CORNER[1]) ** 2 + (fz - self.CORNER[2]) ** 2) / 0.010 ** 2) for sd in (1, -1)]
                 brows = [0.9 * np.exp(-((fx - sd * self.BROW[0]) / 0.024) ** 2 - ((fz - self.BROW[2]) / 0.0105) ** 2) * _ss((-0.045 - fy) / 0.02) for sd in (1, -1)]
+                # the middle of each lip (flat across, giving way to the corners), from the parting
+                # to the nose above and to the dip over the chin below, and from the front back to
+                # the start of the mouth's inside
+                mid = np.exp(-(fx / 0.019) ** 4) * _ss((-0.078 - fy) / 0.010)
+                up = mid * (1.0 - _ss((fz - self.MOUTH_Z - 0.003) / 0.009))
+                dn = mid * (1.0 - _ss((self.MOUTH_Z - 0.003 - fz) / 0.010))
                 rest = head * (1.0 - lips[0] - lips[1])
                 W[:, I["lip_l"]], W[:, I["lip_r"]] = head * lips[0], head * lips[1]
-                W[:, I["jaw"]] = rest * jw
+                W[:, I["jaw"]] = rest * jw * (1.0 - dn)
+                W[:, I["lip_d"]] = rest * jw * dn
                 rest = rest * (1.0 - jw)
+                W[:, I["lip_u"]] = rest * up
+                rest = rest * (1.0 - up)
                 W[:, I["brow_l"]], W[:, I["brow_r"]] = rest * brows[0], rest * brows[1]
                 W[:, I["head"]] = rest * (1.0 - brows[0] - brows[1])
         elif limb in ("lidu", "lidd"):

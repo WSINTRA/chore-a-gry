@@ -1,9 +1,10 @@
-//! Faces: the bones a skinned character's file carries for its eyes, eyelids, brows, jaw and the
-//! corners of its mouth (`assets/hwm.py`, HumanSkeleton), and what moves them: where the eyes
-//! look (the lids follow), blinking, an expression blended over time, and speech (the jaw and
-//! mouth from how loud the voice is, or from the rhythm of the line's words when there is no
-//! recording). A file without the bones (the first skinned files, rigid figures) has no rig
-//! and nothing here runs for it.
+//! Faces: the bones a skinned character's file carries for its eyes, eyelids, brows, jaw, the
+//! corners and the middles of its lips and its tongue (`assets/hwm.py`, HumanSkeleton), and what
+//! moves them: where the eyes look (the lids follow), blinking, an expression blended over time,
+//! and speech (the jaw and mouth from how loud the voice is, or from the rhythm of the line's
+//! words when there is no recording, and the mouth's shape from a `Viseme`). A file without the
+//! bones (the first skinned files, rigid figures) has no rig and nothing here runs for it; one
+//! without the lips' middles and the tongue (before skeleton v3) opens and shuts as a hinge.
 //!
 //! Beyond `NEAR` metres from the camera a face is left at rest and costs nothing.
 use crate::gfx::{Scene, H};
@@ -13,8 +14,133 @@ use crate::math::{rot_x, rot_y, rot_z, smooth};
 
 /// The expressions of the story syntax (`face <cast> <name>`), by index (`Perform::face`).
 pub const EXPRESSIONS: [&str; 7] = ["neutral", "wary", "warm", "amused", "angry", "afraid", "grief"];
-/// The bones of a face (each of `eye lidu lidd brow lip` has a `_l` and an `_r`).
-pub const BONES: [&str; 6] = ["eye", "lidu", "lidd", "brow", "lip", "jaw"];
+/// The bones of a face (each of `eye lidu lidd brow lip` has a `_l` and an `_r`; `lip_u` and
+/// `lip_d` are the middles of the upper and lower lip, the lower and the tongue hang from the jaw).
+pub const BONES: [&str; 9] = ["eye", "lidu", "lidd", "brow", "lip", "jaw", "lip_u", "lip_d", "tongue"];
+/// The jaw's turn (radians) at the full opening of speech (`Want::talk` 1, `Shape::jaw` 1).
+pub const TALK_JAW: f32 = 0.24;
+
+// How far the lips go at 1 of each `Shape` channel (metres, the figure's own space).
+/// each lip towards the other when the mouth is shut (the bake parts them by 0.8 mm)
+const SEAL: f32 = 0.00048;
+const LIP_UP: f32 = 0.0018;
+const LIP_DOWN: f32 = 0.0022;
+const ROUND: f32 = 0.0028;
+const TUCK: f32 = 0.0032;
+/// the tongue's tip up (radians)
+const TONGUE_UP: f32 = 0.42;
+
+/// What the jaw, the lips and the tongue are asked to do, beside an expression: a target that
+/// speech blends to (`Viseme::shape`). Each channel is 0 at rest.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shape {
+    /// the jaw, 0..1 of the full opening of speech (`TALK_JAW`)
+    pub jaw: f32,
+    /// the middle of the upper lip up (showing the upper teeth) -1..1
+    pub lip_u: f32,
+    /// the middle of the lower lip up (+) or down showing the lower teeth (-), -1..1
+    pub lip_d: f32,
+    /// the lips pressed together whatever the jaw is doing (m, b, p), 0..1
+    pub press: f32,
+    /// the lower lip drawn up and in under the upper teeth (f, v), 0..1
+    pub tuck: f32,
+    /// the lips pushed forward (oo, w), 0..1
+    pub round: f32,
+    /// the corners out (spread, +) or in (narrowed, -), -1..1
+    pub wide: f32,
+    /// the tongue's tip up behind the upper teeth (l, th), 0..1
+    pub tongue: f32,
+}
+
+impl Shape {
+    /// `t` of the way from `a` to `b`.
+    pub fn mix(a: Shape, b: Shape, t: f32) -> Shape {
+        let m = |x: f32, y: f32| x + (y - x) * t;
+        Shape { jaw: m(a.jaw, b.jaw), lip_u: m(a.lip_u, b.lip_u), lip_d: m(a.lip_d, b.lip_d), press: m(a.press, b.press), tuck: m(a.tuck, b.tuck), round: m(a.round, b.round), wide: m(a.wide, b.wide), tongue: m(a.tongue, b.tongue) }
+    }
+}
+
+/// The mouth shapes speech is made of (after Preston Blair's, as Rhubarb Lip Sync names them),
+/// each a `Shape` for the jaw, the lips' middles, their corners and the tongue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum Viseme {
+    /// the mouth at rest: lips together, jaw shut
+    #[default]
+    Rest,
+    /// m, b, p: the lips pressed together with the jaw a little open
+    Closed,
+    /// ee, s, and most consonants: teeth just apart, lips spread and drawn back off them
+    Teeth,
+    /// ah: open, the upper teeth showing
+    Open,
+    /// oo, w: the lips pushed out and drawn in round a small opening
+    Round,
+    /// f, v: the lower lip up under the upper teeth
+    Fv,
+    /// l, th: the mouth part open and the tongue's tip up
+    Tongue,
+}
+
+impl Viseme {
+    pub const ALL: [Viseme; 7] = [Viseme::Rest, Viseme::Closed, Viseme::Teeth, Viseme::Open, Viseme::Round, Viseme::Fv, Viseme::Tongue];
+
+    /// Its name in the harness (`act <who> viseme <name>`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Viseme::Rest => "rest",
+            Viseme::Closed => "mbp",
+            Viseme::Teeth => "ee",
+            Viseme::Open => "ah",
+            Viseme::Round => "oo",
+            Viseme::Fv => "fv",
+            Viseme::Tongue => "l",
+        }
+    }
+
+    pub fn from_name(n: &str) -> Option<Viseme> {
+        Viseme::ALL.into_iter().find(|v| v.name() == n)
+    }
+
+    /// From a Rhubarb Lip Sync shape letter: A (m, b, p), B (teeth, most consonants), C and D
+    /// (open), E (rounded), F (oo, w), G (f, v), H (l), X (rest); `amount` says how far.
+    pub fn from_rhubarb(c: char) -> Option<Viseme> {
+        Some(match c.to_ascii_uppercase() {
+            'A' => Viseme::Closed,
+            'B' => Viseme::Teeth,
+            'C' | 'D' => Viseme::Open,
+            'E' | 'F' => Viseme::Round,
+            'G' => Viseme::Fv,
+            'H' => Viseme::Tongue,
+            'X' => Viseme::Rest,
+            _ => return None,
+        })
+    }
+
+    /// How far toward its viseme's `shape` a Rhubarb letter goes (C is a smaller "ah" than D,
+    /// E a rounded vowel short of F's pursed oo).
+    pub fn amount(c: char) -> f32 {
+        match c.to_ascii_uppercase() {
+            'C' => 0.6,
+            'E' => 0.55,
+            _ => 1.0,
+        }
+    }
+
+    /// The shape it asks of the face.
+    pub fn shape(self) -> Shape {
+        let z = Shape::default();
+        match self {
+            Viseme::Rest => z,
+            // the jaw at 3 degrees and the lips still together
+            Viseme::Closed => Shape { jaw: 0.22, press: 1.0, ..z },
+            Viseme::Teeth => Shape { jaw: 0.16, lip_u: 0.8, lip_d: -0.7, wide: 0.8, ..z },
+            Viseme::Open => Shape { jaw: 0.75, lip_u: 1.0, lip_d: -0.2, wide: 0.15, ..z },
+            Viseme::Round => Shape { jaw: 0.28, lip_u: 0.3, lip_d: -0.3, round: 1.0, wide: -1.0, ..z },
+            Viseme::Fv => Shape { jaw: 0.15, tuck: 1.0, lip_u: 1.0, wide: 0.2, ..z },
+            Viseme::Tongue => Shape { jaw: 0.35, tongue: 1.0, lip_u: 0.4, wide: 0.2, ..z },
+        }
+    }
+}
 /// Faces further than this from the camera are not animated.
 pub const NEAR: f32 = 25.0;
 
@@ -56,12 +182,16 @@ pub struct Rig {
     brow: [H; 2],
     lip: [H; 2],
     jaw: H,
+    /// the middles of the lips and the tongue (skeleton v3: not in older files)
+    mid: Option<Mid>,
     /// where the brows and mouth corners sit at rest, under the head
     brow0: [V3; 2],
     lip0: [V3; 2],
     /// each mouth corner from the jaw's hinge
     from_jaw: [V3; 2],
     cur: [f32; N],
+    /// the mouth's shape as it has got to (`Want::shape`)
+    shape: Shape,
     /// the eyes' turn in the head: yaw (left positive), pitch (up positive)
     gaze: (f32, f32),
     want: (f32, f32),
@@ -79,6 +209,17 @@ pub struct Rig {
     pub(crate) jaw_now: f32,
 }
 
+/// The middle of the upper lip (on the head) and of the lower (on the jaw), and the tongue (on
+/// the jaw), with where each sits at rest under its parent.
+struct Mid {
+    up: H,
+    down: H,
+    tongue: H,
+    up0: V3,
+    down0: V3,
+    tongue0: V3,
+}
+
 /// What a face is asked to do this frame.
 #[derive(Clone, Copy, Default)]
 pub struct Want {
@@ -88,6 +229,9 @@ pub struct Want {
     /// Speech: mouth open 0..1 and spread -1..1.
     pub(crate) talk: f32,
     pub(crate) wide: f32,
+    /// The mouth's shape (a `Viseme`'s, or a blend of them): the jaw opens to the larger of
+    /// `talk` and `shape.jaw`, the lips do as the shape says.
+    pub(crate) shape: Shape,
     /// Eyes shut (the dead, the knocked out).
     pub(crate) shut: bool,
 }
@@ -101,8 +245,12 @@ pub fn rig(scene: &Scene, bones: &[Bone], nodes: &[H], seed: u32) -> Option<Rig>
     let at = |h: H| scene.get(h).map_or(V3::zeros(), |n| n.pos);
     let (brow0, lip0) = ([at(brow[0]), at(brow[1])], [at(lip[0]), at(lip[1])]);
     let from_jaw = [lip0[0] - at(jaw), lip0[1] - at(jaw)];
+    let mid = match (find("lip_u"), find("lip_d"), find("tongue")) {
+        (Some(up), Some(down), Some(tongue)) => Some(Mid { up, down, tongue, up0: at(up), down0: at(down), tongue0: at(tongue) }),
+        _ => None,
+    };
     let rng = seed.wrapping_mul(747796405).wrapping_add(2891336453) | 1;
-    Some(Rig { eye, lidu, lidd, brow, lip, jaw, brow0, lip0, from_jaw, cur: [0.0; N], gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0 })
+    Some(Rig { eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(), gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0 })
 }
 
 impl Rig {
@@ -129,7 +277,13 @@ impl Rig {
             scene.node(self.lip[k]).set_position(self.lip0[k]).set_rotation(id);
         }
         scene.node(self.jaw).set_rotation(id);
+        if let Some(m) = &self.mid {
+            scene.node(m.up).set_position(m.up0);
+            scene.node(m.down).set_position(m.down0).set_rotation(id);
+            scene.node(m.tongue).set_position(m.tongue0).set_rotation(id);
+        }
         self.cur = [0.0; N];
+        self.shape = Shape::default();
         self.gaze = (0.0, 0.0);
         self.blink = 0.0;
         self.open = 0.0;
@@ -187,7 +341,14 @@ impl Rig {
         let ks = (dt * 22.0).min(1.0);
         self.open += (w.talk.clamp(0.0, 1.0) - self.open) * ks;
         self.wide += (w.wide.clamp(-1.0, 1.0) - self.wide) * (dt * 10.0).min(1.0);
-        let jaw = (c[JAW] * 0.30).max(self.open * 0.24 + c[JAW] * 0.08);
+        self.shape = Shape::mix(self.shape, w.shape, ks);
+        let sp = self.shape;
+        let say = self.open.max(sp.jaw.clamp(0.0, 1.0));
+        let jaw = (c[JAW] * 0.30).max(say * TALK_JAW + c[JAW] * 0.08);
+        // speaking takes the corners from a tight-lipped expression (wary, angry), which would
+        // otherwise squeeze the open mouth into a small round hole
+        let speak = smooth(say, 0.04, 0.3);
+        let tight = c[TIGHT] * (1.0 - 0.85 * speak);
 
         let (yaw, pitch) = self.gaze;
         // the upper lid rides the eye: up with a look up, well down with a look down
@@ -206,12 +367,44 @@ impl Rig {
             // a corner of the mouth goes half way with the jaw, so the mouth opens as a mouth
             // and not as a hinge; a smile takes it up and out, speech spreads or purses it
             let drop = half * self.from_jaw[k] - self.from_jaw[k];
-            let out = 0.0060 * c[SMILE] - 0.0035 * c[TIGHT] + 0.0030 * self.wide * self.open.min(0.6) / 0.6;
-            let m = v3(s * out, 0.0065 * c[SMILE] - 0.0055 * c[DOWN], -0.0030 * c[SMILE] - 0.002 * out.max(0.0) / 0.0060);
+            let spread = self.wide * self.open.min(0.6) / 0.6 + sp.wide;
+            // (rounded lips draw the corners well in: an oo is about two thirds the width of rest)
+            let out = (0.0060 * c[SMILE] - 0.0035 * tight + 0.0030 * spread - 0.0050 * sp.round).clamp(-0.0085, 0.0075);
+            let m = v3(s * out, 0.0065 * c[SMILE] - 0.0055 * c[DOWN], -0.0030 * c[SMILE] - 0.002 * out.max(0.0) / 0.0060 + 0.0015 * sp.round);
             scene.node(self.lip[k]).set_position(self.lip0[k] + drop + m).set_rotation(half * rot_z(s * (0.22 * c[SMILE] - 0.2 * c[DOWN])));
         }
         scene.node(self.jaw).set_rotation(rot_x(jaw));
+        if let Some(m) = &self.mid {
+            let (l_up, l_down) = lips(&sp, jaw, self.open, tight * (1.0 - speak), m.down0);
+            scene.node(m.up).set_position(m.up0 + l_up);
+            // (the lower lip's bone hangs from the jaw: its move, in the jaw's frame)
+            scene.node(m.down).set_position(m.down0 + rot_x(jaw).inverse() * l_down).set_rotation(rot_x(-0.35 * sp.tuck));
+            scene.node(m.tongue).set_position(m.tongue0 + v3(0.0, 0.0, 0.002 * sp.tongue)).set_rotation(rot_x(-TONGUE_UP * sp.tongue));
+        }
         self.jaw_now = jaw;
+    }
+}
+
+/// How far the middles of the upper and the lower lip move from where the head and the jaw
+/// (turned `jaw`) would put them, in the head's frame, for shape `sp` with speech open `open`
+/// and the lips held together by an expression `pressed` 0..1. `down0` is the lower lip's rest
+/// place from the jaw's hinge. Shut (at rest, pressed, or tight-lipped) the lips close over the
+/// bake's parting; pressed they meet half way however far the jaw has dropped them apart, and
+/// tucked the lower one comes all the way up and in, under the upper teeth.
+fn lips(sp: &Shape, jaw: f32, open: f32, pressed: f32, down0: V3) -> (V3, V3) {
+    let drop = rot_x(jaw) * down0 - down0;
+    let shut = (1.0 - smooth(jaw, 0.0, 0.035)).max(sp.press).max(pressed);
+    let (cu, cd) = (0.5 * sp.press, (0.5 * sp.press).max(sp.tuck));
+    let (up, fwd) = (v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0));
+    let u = drop * cu + up * (LIP_UP * (sp.lip_u + 0.4 * open) - SEAL * shut) + fwd * (ROUND * sp.round);
+    let d = -drop * cd + up * (LIP_DOWN * sp.lip_d + SEAL * shut + 0.0008 * sp.tuck) + fwd * (ROUND * sp.round - TUCK * sp.tuck);
+    (u, d)
+}
+
+impl Rig {
+    /// The shape the mouth has got to (for the harness).
+    pub fn shape(&self) -> Shape {
+        self.shape
     }
 }
 
@@ -331,6 +524,43 @@ mod tests {
         assert_eq!(rhythm("", 0.5, 2.0), (0.0, 0.0));
         // Romanes markup is not spoken as braces, and the English gloss is part of the run
         assert!((0..100).any(|i| rhythm("{kushti-bak}, old man.", i as f32 * 0.02, 2.0).0 > 0.5));
+    }
+
+    #[test]
+    fn the_visemes_are_different_mouths_and_the_lips_meet_on_m_b_p() {
+        for (i, a) in Viseme::ALL.iter().enumerate() {
+            assert_eq!(Viseme::from_name(a.name()), Some(*a));
+            for b in &Viseme::ALL[i + 1..] {
+                assert_ne!(a.shape(), b.shape(), "{a:?} and {b:?}");
+            }
+        }
+        assert_eq!(Viseme::Rest.shape(), Shape::default());
+        for c in "ABCDEFGHX".chars() {
+            assert!(Viseme::from_rhubarb(c).is_some(), "{c}");
+        }
+        // the lower lip from the jaw's hinge, about as Ladjo's (game space: y up, z forward)
+        let down0 = v3(0.0, -0.057, 0.115);
+        let gap = |sp: &Shape, open: f32| {
+            let jaw = sp.jaw.max(open) * TALK_JAW;
+            let (u, d) = lips(sp, jaw, open, 0.0, down0);
+            // the lower lip's place (from the jaw) less the upper's, against the rest pose
+            (rot_x(jaw) * down0 - down0 + d - u).y
+        };
+        let rest = gap(&Shape::default(), 0.0);
+        assert!((rest - 2.0 * SEAL).abs() < 1e-5, "shut at rest: {rest}");
+        let mbp = Viseme::Closed.shape();
+        assert!((mbp.jaw * TALK_JAW).to_degrees() > 2.9, "the jaw is open on an m");
+        let m = gap(&mbp, 0.0);
+        assert!((m - rest).abs() < 2e-4, "the lips meet on an m: {m} against {rest} at rest");
+        assert!(gap(&Viseme::Open.shape(), 0.0) < -0.012, "ah opens");
+        assert!(gap(&Viseme::Teeth.shape(), 0.0) < -0.004, "ee parts the lips");
+        // speech by loudness alone still opens the mouth as before
+        assert!(gap(&Shape::default(), 1.0) < -0.015);
+        let (_, fv) = lips(&Viseme::Fv.shape(), 0.15 * TALK_JAW, 0.0, 0.0, down0);
+        let fv = rot_x(0.15 * TALK_JAW) * down0 - down0 + fv;
+        assert!(fv.z < -0.002 && fv.y > 0.0, "the lower lip comes up and in on an f: {fv:?}");
+        let (u, d) = lips(&Viseme::Round.shape(), 0.28 * TALK_JAW, 0.0, 0.0, down0);
+        assert!(u.z > 0.002 && d.z > 0.002, "oo pushes the lips out");
     }
 
     #[test]

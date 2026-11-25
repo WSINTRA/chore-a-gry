@@ -133,7 +133,7 @@ even if visemes (M3, M8) wait.
 
 ### Rig
 
-- [ ] **M4 The lips cannot close: no lips of their own, and Ladjo rests with them parted.** The
+- [x] **M4 The lips cannot close: no lips of their own, and Ladjo rests with them parted.** The
   rig has a jaw and two corners and nothing else, so the lips meet only when the jaw is shut, and
   Ladjo's do not even then: at rest his mouth is a slit with the upper teeth showing
   (`webgpu/lips` `ladjo-front-open0`; `mouth/img/ladjo-open-ladder.jpg`, left), where Abraham,
@@ -146,7 +146,13 @@ even if visemes (M3, M8) wait.
   `press` and a `tuck` channel. Rebake every skinned file. Fixed when: `lips` shot
   `ladjo-front-open0` has closed lips, a new shot with `press` shows the lips together with the jaw
   at 3 degrees, and nothing tears at the corners in `ladjo-3q-open100` and `ladjo-side-open100`.
-- [ ] **M5 The open mouth is a black hole.** Open, the mouth is flat black with the lower teeth a
+  Done (skeleton v3, 65 bones): `lip_u` on the head and `lip_d` on the jaw weighted over the middle
+  of each lip (`HumanSkeleton.weights`, "face"), and `tongue` on the jaw, in the shared kit, so every
+  speaker has them (Ladjo's head now cuts its mouth with `person_kit.mouth` too). The slit is
+  0.8 mm and `face.rs` closes it whenever the jaw is shut; `Shape::press` meets the lips half way
+  with the jaw open (`ladjo-viseme-mbp-*`: jaw 3 degrees, lips together), `tuck` brings the lower
+  lip up and in. Every skinned file rebaked.
+- [x] **M5 The open mouth is a black hole.** Open, the mouth is flat black with the lower teeth a
   thin white arc at the bottom; the upper teeth hide behind the upper lip, and there is no tongue and
   no colour inside (`ladjo-front-open100`, `ladjo-3q-open100`, `mouth/img/ladjo-angles.jpg`;
   the others are the same). `assets/player.py` says the cavity is "dark, redder towards the lips",
@@ -154,7 +160,13 @@ even if visemes (M3, M8) wait.
   the lip when open, and give the cavity a lit dark red (an emissive floor or a baked gradient,
   since the sun never reaches it). Do the same in `assets/person_kit.py` for the others. Fixed when:
   `ladjo-front-open50` shows upper teeth, a tongue and a red-brown inside on both clients.
-- [ ] **M6 Every opening is the same round "O", and too wide for talk.** The corners go half way
+  Done in `person_kit.mouth` (everybody, Ladjo included): the cut's faces are a material of their
+  own, `mouth` (pink inside the lips, dark red over the gums, near black down the throat), which
+  takes only 15 % of the bake's occlusion (`hwm.Kit.finish`, `m["hwm_ao"]`; teeth 45 %, tongue
+  35 %) so it is lit by the sky in the game; the upper teeth come 1 mm lower and 1.5 mm forward
+  of the lower ones and show as the upper lip lifts with the opening; a tongue (144 triangles) on
+  its own bone. 184 to 206 triangles more a figure (3,866 over the 20 files, +1.2 %).
+- [x] **M6 Every opening is the same round "O", and too wide for talk.** The corners go half way
   with the jaw and only the spread's slow sine moves them sideways, so each opening is a gasp
   (`mouth/img/ladjo-open-ladder.jpg`, `close-04-the-old-man.k2_0.3.jpg`). And talk drives the jaw to
   its full 13.75 degrees most of the time, which reads as shouting. Give speech a range: ordinary
@@ -162,6 +174,14 @@ even if visemes (M3, M8) wait.
   and oo rounded) rather than a sine. Likely `face.rs` (`Rig::pose`, `loudness`). Fixed when: the
   `lips` bursts show wide, round and closed shapes on "Take your hand off my trap, Garbo", and
   the jaw stays under 9 degrees for most of a calm line.
+  The rig half is done: `face::Viseme` (rest, mbp, ee, ah, oo, fv, l; `from_rhubarb` maps the
+  Rhubarb letters) names a `face::Shape` (jaw, `lip_u`, `lip_d`, press, tuck, round, the corners'
+  spread, tongue) that `Want::shape` / `Perform::mouth` carry and `Rig::pose` blends to; the jaw
+  opens to the larger of `talk` and the shape's, so the loudness path works as before. `act <who>
+  viseme <name>` holds one; scenario `lips` shoots each, front and three-quarter at 0.7 m. A
+  tight-lipped expression (wary, angry) gives up its pull on the corners while the mouth is open
+  (the small round hole is gone: `ladjo-wary-open60`, `ladjo-angry-open60`), and keeps the lips
+  sealed when it is not. Driving the shapes from the takes and the speech range of the jaw are M8.
 
 ### Playback
 

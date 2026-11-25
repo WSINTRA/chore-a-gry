@@ -1,4 +1,4 @@
-# Lips close up (harness/tasks/mouth.md): Ladjo's mouth held open in steps (0, 0.25, 0.5, 0.75, 1) from the front, three-quarter and side; talking (slowed, 30-60 pictures a second of face time) on lines with plosives and open vowels (the syllable rhythm: no take plays here, `node mouth.mjs` films the takes); talking under each expression; Abraham, the constable and Garbo the same (core/src/face.rs; snapshot field `mouth` in each shot's report entry)
+# Lips close up (harness/tasks/mouth.md): Ladjo's mouth held open in steps (0, 0.25, 0.5, 0.75, 1) from the front, three-quarter and side; each viseme held (front and three-quarter, 0.7 m); talking (slowed, 30-60 pictures a second of face time) on lines with plosives and open vowels (the syllable rhythm: no take plays here, `node mouth.mjs` films the takes); talking under each expression; Abraham, the constable and Garbo the same (core/src/face.rs; snapshot field `mouth` in each shot's report entry)
 hud off
 time 12
 # Ladjo, close on the mouth
@@ -36,6 +36,54 @@ shot ladjo-side-open0
 act player open 1
 wait 0.5
 shot ladjo-side-open100
+act player shut
+# the visemes (core/src/face.rs Viseme: rest, mbp = m b p pressed with the jaw at 3 degrees, ee, ah,
+# oo, fv = the lower lip under the upper teeth, l = the tongue up), each held, front and
+# three-quarter, 0.7 m off
+act player cam 0 0.7 1.6
+act player viseme rest
+wait 0.5
+shot ladjo-viseme-rest-front
+act player viseme mbp
+wait 0.5
+shot ladjo-viseme-mbp-front
+act player viseme ee
+wait 0.5
+shot ladjo-viseme-ee-front
+act player viseme ah
+wait 0.5
+shot ladjo-viseme-ah-front
+act player viseme oo
+wait 0.5
+shot ladjo-viseme-oo-front
+act player viseme fv
+wait 0.5
+shot ladjo-viseme-fv-front
+act player viseme l
+wait 0.5
+shot ladjo-viseme-l-front
+act player cam 35 0.7 1.6
+act player viseme rest
+wait 0.5
+shot ladjo-viseme-rest-3q
+act player viseme mbp
+wait 0.5
+shot ladjo-viseme-mbp-3q
+act player viseme ee
+wait 0.5
+shot ladjo-viseme-ee-3q
+act player viseme ah
+wait 0.5
+shot ladjo-viseme-ah-3q
+act player viseme oo
+wait 0.5
+shot ladjo-viseme-oo-3q
+act player viseme fv
+wait 0.5
+shot ladjo-viseme-fv-3q
+act player viseme l
+wait 0.5
+shot ladjo-viseme-l-3q
 act player shut
 # talking, about 60 pictures a second of the face's time: a clipped shot takes about a tenth of a
 # second of the game clock (the game runs on while the picture is read back), so the world is

@@ -440,7 +440,7 @@ impl Director {
         let mut out: Vec<(u32, crate::gesture::Perform)> = Vec::new();
         for a in run.actors.iter().filter(|a| a.id != 0).chain(std::iter::once(&run.ladjo)) {
             let (talk, wide) = mouth(&a.cast);
-            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: Default::default(), hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
         }
         for (id, mut p) in out {
             if id == 0 {
