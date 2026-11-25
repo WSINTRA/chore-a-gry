@@ -75,6 +75,8 @@ pub struct Rig {
     wide: f32,
     rng: u32,
     resting: bool,
+    /// the jaw's turn this frame in radians (0 at rest): read by the harness (`mouth`)
+    pub(crate) jaw_now: f32,
 }
 
 /// What a face is asked to do this frame.
@@ -100,7 +102,7 @@ pub fn rig(scene: &Scene, bones: &[Bone], nodes: &[H], seed: u32) -> Option<Rig>
     let (brow0, lip0) = ([at(brow[0]), at(brow[1])], [at(lip[0]), at(lip[1])]);
     let from_jaw = [lip0[0] - at(jaw), lip0[1] - at(jaw)];
     let rng = seed.wrapping_mul(747796405).wrapping_add(2891336453) | 1;
-    Some(Rig { eye, lidu, lidd, brow, lip, jaw, brow0, lip0, from_jaw, cur: [0.0; N], gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true })
+    Some(Rig { eye, lidu, lidd, brow, lip, jaw, brow0, lip0, from_jaw, cur: [0.0; N], gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0 })
 }
 
 impl Rig {
@@ -131,6 +133,7 @@ impl Rig {
         self.gaze = (0.0, 0.0);
         self.blink = 0.0;
         self.open = 0.0;
+        self.jaw_now = 0.0;
     }
 
     /// One frame of the face.
@@ -208,6 +211,7 @@ impl Rig {
             scene.node(self.lip[k]).set_position(self.lip0[k] + drop + m).set_rotation(half * rot_z(s * (0.22 * c[SMILE] - 0.2 * c[DOWN])));
         }
         scene.node(self.jaw).set_rotation(rot_x(jaw));
+        self.jaw_now = jaw;
     }
 }
 

@@ -1,0 +1,222 @@
+# Mouth (lip sync: Ladjo's and everyone's mouth when they speak)
+
+Found by `node mouth.mjs` and scenario `lips` (`harness/docs/story.md`, "Lip sync") on the build
+machine, 2026-11-24, on main as of the fights and travel merge, on WebGPU and WebGL. The recorded
+takes (`voice/takes/*.opus`) are the ground truth for timing. Paths are under `harness/out/`
+(not in the repository; re-run to get them): `mouth/report.html` has every measured line with
+its plot (the take's loudness over the jaw), a strip of frames and a clip with the take on the
+sound track; `mouth/summary.json` has the numbers; `mouth/img/` the frames quoted below;
+`webgpu/lips/` and `lips/` are the scenario's shots on each client (`NN-label.png`; the
+labels are quoted, the numbers move when the scenario changes).
+
+Repro: `CAG_SLOT=<yours> harness/remote.sh sh 'cd harness && node mouth.mjs 01-out 04-the-old-man
+&& node mouth.mjs --analyse && node mouth.mjs --report'` (about 10 minutes a scene), and
+`CAG_SLOT=<yours> harness/remote.sh run lips --client webgpu`. Each task says which number or
+shot shows it fixed.
+
+## How it works today
+
+The face rig (`core/src/face.rs`, bones from `assets/hwm.py` `HumanSkeleton`) has a jaw (`jaw`,
+a hinge), the two mouth corners (`lip_l`, `lip_r`: they go half way down with the jaw, up and out
+for a smile, out for a spread vowel, in for a round one or pressed lips), brows, eyelids and eyes.
+Nothing else of the mouth moves: no upper or lower lip of its own, no tongue, no blend shapes
+(the clients have none). The player's head (`assets/player.py` `mouth`) has the lips parted by a
+boolean cut into a dark cavity, upper teeth fixed to the head and lower teeth on the jaw.
+
+Speech sets `Want::talk` 0..1 and `wide` -1..1, and `Rig::pose` turns the jaw `talk * 0.24` rad
+(13.75 degrees, plus up to 4 more from an expression), low-passed at 22 a second. A story line
+drives it in `story/director/cut.rs` `perform` (`mouth`):
+
+- while the page says a take is playing (`hw.voiceLevel` >= 0; `executor-wasm/main.js`
+  `media.level`: an AnalyserNode's RMS over the last 512 samples as `(dB + 50) / 38`, instant
+  attack, a release of 0.82 a frame), from that loudness (`face::loudness`:
+  `smooth(level, 0.03, 0.42)`; the spread wanders on a slow sine, loudness says nothing of shape);
+- otherwise (no take; the take not playing yet; the take ended while the line is still held up)
+  from the text (`face::rhythm`: one opening per vowel group, wider for a, rounder for o and u,
+  shut at punctuation, at most five a second) spread over `line_secs(text)` from the line's start.
+
+Line start and end come from the director (`line_secs`, held longer for a longer take); the
+amplitude from the page; nothing is random but the blinks, the eye darts and the spread's sine.
+Faces more than 25 m from the camera rest. Scenario `act <who> say` uses the text rhythm only.
+WebGL and WebGPU skin the same core bones, so the face moves the same on both.
+
+Snapshot fields `mouth` (Ladjo's jaw, degrees) and `mouth_other` (the widest other face) were
+added for this (read only).
+
+## Measured
+
+On WebGPU, close on the face (`mouth/webgpu-close/`), 39 line plays from 01-out (cut line l1,
+the constable conversation), 02 (Maureen), 04 (the lesson cut and the words conversation) and 05
+(the burning cut); 14 of them Ladjo's (01 and 04 were filmed twice, the first films lost to a clash of
+output folders: the numbers held to within 10 ms and a few per cent). One of the others' lines,
+Maureen's `05-crossing-over.b4`, had her more than 25 m from the camera, so her face rested. The page did play every take (headless Chromium, its
+analyser working: the level the game read matches the take). 60 frames a second throughout.
+
+| | Ladjo (14 lines) | the others (25) |
+| --- | --- | --- |
+| lag of the jaw behind the take (best shift, ms) | 100 (80 to 130) | 100 (80 to 130) |
+| correlation of jaw and loudness at that shift | 0.84 | 0.75 |
+| speech frames with the jaw at 85 % or more of full speech opening | 92 % (82 to 97) | 94 % |
+| speech frames with the mouth shut (under 2 degrees) | 3 % | 1 % |
+| frames in the take's own pauses (closures, breaths) with the mouth open over 3 degrees | 50 % | 67 % |
+| jaw openings / syllables | 20 / 94 | 56 / 297 |
+| lines whose mouth goes on after the take has ended (more than 0.2 s) | 3 (up to 1.05 s, to 9.6 degrees) | 19 (up to 2.1 s, to 13.5 degrees) |
+| the take's start against the line's start | 19 ms early to 2 ms late | 19 ms early to 13 ms late |
+
+So the mouth opens once (sometimes twice or three times) a line and stays wide open: a gate on
+loudness, about a tenth of a second late, not syllables. The takes are trimmed (about 0.12 s of
+lead-in, 0.1 s of tail) and normalised to about -18 dBFS RMS; the page's mapping is full open at
+-34 dBFS, so anything voiced is "wide open" (worked from the takes alone: 74-88 % of each take's
+10 ms frames give a full opening). Even the closure of a b or a p, a 10 dB dip lasting 50-80 ms,
+does not show through the release and the low-pass. Through the game's own cameras
+(`mouth/webgpu-game/`) the same numbers hold; his full opening is about 21 px tall in 01's mclose
+(720p) and 9 px in a conversation (40 mm lens at 3.75 m), so in conversations only "open" and
+"shut" read; the cut-scene close-ups are where shapes would show. WebGL (`mouth/webgl-close/`,
+01 and 04, 9 of Ladjo's lines) measures the same: lag 100 ms (80 to 120), wide open for 93 % of
+speech, 13 openings for 62 syllables, two lines talking on after the take. Its shots (`lips/`)
+show the same geometry, the same slit at rest and the same black hole open
+(`mouth/img/webgl-vs-webgpu.jpg`: WebGL shut, open and three-quarter, then WebGPU open), so
+nothing below is for one client only.
+
+The text rhythm (no take, `act ... say`, the `lips` bursts) articulates more than the takes do:
+"Take your hand off my trap, Garbo" opens and closes on most syllables
+(`mouth/img/rhythm-trap-strip.jpg`), though the lips still never meet.
+
+## Tasks, in the order to do them
+
+The sequence: stop the worst of it now (M1), give every take a track made once, offline (M2,
+M3), give the rig lips that can close and a mouth that is not a hole (M4-M6), then play the tracks
+(M7-M9), then the acting round it (M10-M12). M1 alone, and M2 + M7 together, are each worth doing
+even if visemes (M3, M8) wait.
+
+### Data
+
+- [ ] **M1 The mouth goes on talking after the take has ended.** When the take ends the page's
+  level goes to -1 and `perform` falls back to the text rhythm while the line is still held up
+  (`line_secs` is longer than most takes), so the speaker mouths words nobody says. 3 of Ladjo's 14
+  lines and 19 of the others' 25: `01-out.l3` 0.99 s after the take (to 9.6 degrees),
+  `04-the-old-man.k5` 1.05 s, `05-crossing-over.b6` 0.6 s, Abraham's `04-the-old-man.w2` 2.1 s,
+  Maureen's `02-the-green.m5` 1.9 s. Frames: `mouth/img/close-01-out.l3_2.8.jpg` (0.35 s after
+  the take: mouth half open), `close-04-the-old-man.k5_4.2.jpg`; the plots in `mouth/report.html`
+  (the blue line after "take ends"). The same fallback runs for the frames before a take starts
+  playing (none here on a local server; on a slow host the mouth would start on the rhythm and jump
+  to the take). Likely `core/src/story/director/cut.rs` `perform` (`mouth`): when the line has a
+  take (`self.takes` knows its length, or the page has been asked to play it) use only the take,
+  shut before it starts and after it ends; `executor-wasm/main.js` `media.level` could return 0,
+  not -1, for a take that is loading or has ended. Fixed when: `node mouth.mjs --analyse` gives
+  `movesAfterEnd` under 0.15 s for every line with a take.
+- [ ] **M2 A loudness track per take, made when the takes come in.** The jaw is a gate: the
+  page's mapping (`(dB + 50) / 38`, full at 0.42, which is -34 dBFS) is fixed while the takes sit at
+  about -18 dBFS RMS, so the jaw is at 85 % or more of full for 92 % of Ladjo's speech, shut for
+  3 %, and opens 20 times in 94 syllables (`01-out.l1` "Nobody, then.": once for 4; `01-out.l4`:
+  once for 11; the strip `mouth/webgpu-close/04-the-old-man/clips/04-the-old-man.k5-strip.jpg`,
+  twelve frames across "Nobody taught me. My dad had a few words...", is the same black O in ten
+  of them). Make the envelope offline in the story pipeline (the voice step in `core/src/story`,
+  or a small script it calls; ffmpeg is on the build machine): per take, the RMS every 10 ms over
+  20 ms windows, scaled to the take's own range (open from about 26 dB under its peak, full at about
+  4 under), one byte a frame (a 3 s take is 300 bytes), in `voice/manifest.json` (`env` per take,
+  base64) or a `voice/tracks/<take>.bin` beside it. The orange dashed line in each plot of
+  `mouth/report.html` is that envelope read 50 ms ahead with a 30 ms attack and 60 ms release: it
+  already gives 3 openings for "Nobody, then." where the game gives 1. Fixed when: the manifest
+  carries a track for every take and the pipeline makes it again when a take changes.
+- [ ] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
+  m, b, p (an m is as loud as a vowel) or round them on oo and w. Rhubarb Lip Sync is MIT-licensed
+  (its dependencies MIT, BSD or alike; the macOS release is 87 MB with its English models). It reads
+  a WAV or Ogg Vorbis file (convert the opus with ffmpeg) and, given the line's text (`-d`, with the
+  voice script's respelling for the Romanes words), writes the Preston Blair mouth shapes A-F plus
+  G, H, X with their times (`-f json` or `tsv`). Run it in the same pipeline step as M2, on the build
+  machine, and store a compact track per take: (time in 10 ms, shape letter) pairs, a few dozen per
+  line. Not run in this assessment: running the downloaded binary on the build machine was not
+  permitted, so its speed and quality on these takes are still to be seen. Try it first on
+  `01-out.l1`, `03-graft.a1` and `04-the-old-man.k5`, and check the shapes against the words.
+  Fixed when: every take has a track and the pipeline makes it on its own.
+
+### Rig
+
+- [ ] **M4 The lips cannot close: no lips of their own, and Ladjo rests with them parted.** The
+  rig has a jaw and two corners and nothing else, so the lips meet only when the jaw is shut, and
+  Ladjo's do not even then: at rest his mouth is a slit with the upper teeth showing
+  (`webgpu/lips` `ladjo-front-open0`; `mouth/img/ladjo-open-ladder.jpg`, left), where Abraham,
+  the constable and Garbo rest with closed lips (`mouth/img/others-open0-100.jpg`). An m, b or p
+  needs the lips pressed with the jaw a little open, and an f or v the lower lip under the upper
+  teeth. Add an upper and a lower lip bone in the middle (`lip_u`, `lip_d`: up and down, out and
+  in) to `HumanSkeleton` in `assets/hwm.py`, with their weights in the face rule (today the step
+  across the mouth goes wholly to `jaw`), and close Ladjo's slit at rest in `assets/player.py`
+  `mouth` (the cut parts the lips by 0.7 mm at the corners and more in the middle). `face.rs` gets a
+  `press` and a `tuck` channel. Rebake every skinned file. Fixed when: `lips` shot
+  `ladjo-front-open0` has closed lips, a new shot with `press` shows the lips together with the jaw
+  at 3 degrees, and nothing tears at the corners in `ladjo-3q-open100` and `ladjo-side-open100`.
+- [ ] **M5 The open mouth is a black hole.** Open, the mouth is flat black with the lower teeth a
+  thin white arc at the bottom; the upper teeth hide behind the upper lip, and there is no tongue and
+  no colour inside (`ladjo-front-open100`, `ladjo-3q-open100`, `mouth/img/ladjo-angles.jpg`;
+  the others are the same). `assets/player.py` says the cavity is "dark, redder towards the lips",
+  but under the game's light it renders black. Add a tongue on the jaw, show the upper teeth below
+  the lip when open, and give the cavity a lit dark red (an emissive floor or a baked gradient,
+  since the sun never reaches it). Do the same in `assets/person_kit.py` for the others. Fixed when:
+  `ladjo-front-open50` shows upper teeth, a tongue and a red-brown inside on both clients.
+- [ ] **M6 Every opening is the same round "O", and too wide for talk.** The corners go half way
+  with the jaw and only the spread's slow sine moves them sideways, so each opening is a gasp
+  (`mouth/img/ladjo-open-ladder.jpg`, `close-04-the-old-man.k2_0.3.jpg`). And talk drives the jaw to
+  its full 13.75 degrees most of the time, which reads as shouting. Give speech a range: ordinary
+  talk 4-8 degrees, open vowels and raised voices more; the width from the viseme (E and C wide, F
+  and oo rounded) rather than a sine. Likely `face.rs` (`Rig::pose`, `loudness`). Fixed when: the
+  `lips` bursts show wide, round and closed shapes on "Take your hand off my trap, Garbo", and
+  the jaw stays under 9 degrees for most of a calm line.
+
+### Playback
+
+- [ ] **M7 Play the tracks by the take's own clock.** Today the jaw follows the page's analyser
+  through three smoothers (the analyser's window, the page's release of 0.82 a frame, the rig's
+  22 a second) and comes out about 100 ms (80 to 130) behind the sound; on real hardware the sound
+  reaches the ear later still. With M2 the game reads the track at the take's position (the page
+  reports `currentTime` instead of a level, or the game counts from when the page says the take
+  started playing) plus a lead of 40-60 ms, with a short attack and release in `face.rs` only. This
+  also removes the guesswork about loading (M1). Likely `executor-wasm/main.js` (`media.level`
+  becomes the position), `core/src/js.rs`, `app.rs` (`voice_level`), `story/director/cut.rs`.
+  Fixed when: `lag` in `summary.json` is between -20 and +40 ms for every line, the jaw is wide
+  for under 40 % of speech, and it opens at least once for every two of three syllables.
+- [ ] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
+  for the jaw, the lips' press and tuck, and the width (A: lips pressed for m, b, p; B: teeth just
+  apart; C, D: open; E: rounded; F: oo, pursed; G: f, v; H: l; X: rest), blended over about 60 ms
+  and read at the take's clock (M7). The loudness track (M2) can still scale how far, so that a
+  shout opens further. The text rhythm stays for lines with no take. Likely `face.rs` (a viseme
+  target beside `Want::talk`) and `story/director/cut.rs`. Fixed when: in the `mouth.mjs` clips the
+  lips meet on the b of "Nobody" (`01-out.l1`) and on the m and p of "My dad" and "papers"
+  (`04-the-old-man.k5`, `01-out.l4`), and the strips show more than two different shapes a line.
+- [ ] **M9 Nobody's mouth moves in passenger conversations.** `Director::speaking` knows only
+  `Phase::Talk` and `Phase::Cut`. The lines of a `passenger` stage's dialogue (a `Phase::Ride` with
+  a talk: Sophi driving Ladjo in `06-market-day`) show their subtitles and play their takes with
+  every mouth shut. Measured: `mouth/webgpu-close/06-market-day`, lines r1-r6 (Sophi's and
+  Ladjo's own r2 and r5, the camera on him) all played their takes with the jaw at 0 throughout,
+  where the same scene's conversation lines s1-s5 and l1 open to 14 degrees (`summary.json`,
+  `maxJaw`). Likely `core/src/story/director/cut.rs` `speaking` (add the ride's talk). Fixed
+  when: `node mouth.mjs 06-market-day` gives `06-market-day.r1` to `r6` a `maxJaw` over 5.
+
+### Polish
+
+- [ ] **M10 Expressions and speech fight over the corners.** Talking under `wary` or `angry` (the
+  expression's `TIGHT`) pulls the corners in while the jaw drops, so the mouth becomes a small
+  round hole and the two read alike; `warm` and `grief` barely change the talking mouth
+  (`mouth/img/ladjo-expressions-open60.jpg`: wary, angry, warm and grief at 0.6 open, then amused
+  shut). Let speech take the corners' in and out, keep the expression's up and down with the brows
+  and lids, and let a pressed-lip expression narrow the jaw rather than the corners. Likely
+  `face.rs` `Rig::pose`. Fixed when: the `lips` shots `ladjo-*-open60` read as five different
+  moods while talking.
+- [ ] **M11 The head and eyes do not speak with him.** Blinks (every 2-6 s, sometimes a double),
+  eye darts and the eyes turning to the speaker are there (`face.rs`; blinks show in the
+  `mouth.mjs` strips).
+  But the head holds still through a line and the brows never move with stress, which, with a jaw
+  that only gates, leaves him a ventriloquist's doll in close-ups. With M2 or M3: small nods and
+  brow lifts on the loudest syllables, a blink at the end of a phrase, and a breath before a line
+  (a slight lift of the chest and a parting of the lips). Likely `face.rs`, `gesture.rs` (`Body`)
+  and `story/director/cut.rs`. Fixed when: a close-up line in `mouth.mjs` shows the head moving with
+  the phrase and a blink at its end.
+- [ ] **M12 How close the cameras get.** Through the game's cameras his whole speaking range is
+  about 21 px tall in 01's `mclose` cut shot (`mouth/img/game-cameras-l1-l3.jpg`, left) and 9 px in
+  a conversation (right: a 40 mm lens 3.75 m off, over the constable's shoulder). In conversations
+  nobody can see lips, only an open or a shut mouth, so M4-M8 matter for the cut scenes' `close`
+  and `mclose` shots and for the `faces` and `lips` close-ups. If the author wants the
+  conversations to show acting, a longer lens on the speaker (60-85 mm) in `talk_camera`
+  (`core/src/story/director/camera.rs`) would double it. Decide first; no code until then. (The
+  orbit camera at 0.5 m in `mouth.mjs` also cuts into his cap at the near plane, as in
+  `close-01-out.l3_0.5.jpg`: a harness framing, not a game bug.)

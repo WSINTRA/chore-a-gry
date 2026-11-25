@@ -186,6 +186,16 @@ pub struct Render {
     time: f32,
 }
 
+impl Render {
+    /// Harness: how far open the player's mouth is (his jaw's turn, degrees) and the widest open
+    /// of anybody else's whose face is being animated (snapshot fields `mouth`, `mouth_other`).
+    /// Read only.
+    pub(crate) fn mouths(&self) -> (f32, f32) {
+        let jaw = |g: &HumanGfx| g.face.as_ref().map_or(0.0, |f| f.jaw_now.to_degrees());
+        (jaw(&self.player), self.humans.values().map(jaw).fold(0.0, f32::max))
+    }
+}
+
 fn model_surfs(m: PropModel, color: u32) -> Surfs {
     let t = meshgen::prop_tex(m);
     meshgen::prop_models(m)

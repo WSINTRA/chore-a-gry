@@ -16,7 +16,34 @@ story_cut story_shot story_line story_text story_flags story_known story_words s
 story_control story_errors` (see `docs/STORY_PIPELINE.md`). Scenarios `story-<scene>` are made by
 the story pipeline (`node harness/story.mjs`); edit the scene file, not the scenario.
 
-`node cutscenes.mjs [scene...]` films those scenarios as videos for voice auditions (cut scenes and
+Faces (`core/src/face.rs`, read only): `mouth` is how far Ladjo's jaw is turned open this frame,
+in degrees (0 shut or at rest; speech reaches about 14, an expression's open mouth adds to it),
+and `mouth_other` the widest open of anybody else's face being animated (within 25 m of the
+camera). `node mouth.mjs` reads them every frame to measure lip sync (below).
+
+Lip sync (`harness/tasks/mouth.md`). Scenario `lips` holds Ladjo's mouth open in steps from the
+front, three-quarter and side, films him talking close on the mouth (the syllable rhythm of `act
+... say`, no take), under each expression, and Abraham, the constable and Garbo the same; each
+shot's `mouth` / `mouth_other` is in `report.json`. A shot takes game time (the game runs on
+while the picture is read back: about a tenth of a second of the clock for a clipped shot), so
+its bursts are clipped to the face and slow the world with `speed` (0.15 for Ladjo, about 60
+pictures a second of face time over the first second or so of each line; 0.3 for the others).
+
+`node mouth.mjs [scene...] [--cam close|game] [--client webgpu|webgl]` plays story scenes with
+their recorded takes (cut scenes from a moment before their first recorded line, conversations at
+their own pace, stopping after the last stage with lines), logs every frame the mouths, the level
+the page measured from the take (`hw.voiceLevel`, wrapped) and where the take is (its
+`currentTime`), and films it with the DevTools screencast. `close` puts an orbit camera 0.7 m in
+front of Ladjo's face (nearer, the near plane cuts into his cap and nose); `game` keeps the
+scene's own cameras. `--analyse` then measures each line against its take's loudness (the lag of
+the jaw behind the take, how much of the speech the jaw is wide open or shut, open in the take's
+pauses, moving after the take ends, openings against syllables) and cuts a clip with the take on
+its sound track and a strip of frames per line; `--report` writes `out/mouth/report.html`
+(with `out/mouth/findings.html` put in, if there is one). About ten minutes a scene. On the
+build machine: `CAG_SLOT=mouth harness/remote.sh sh 'cd harness && node mouth.mjs && node
+mouth.mjs --analyse'`, then fetch `harness/out/mouth/` without `frames/`.
+
+`node cutscenes.mjs [scene...]` films the `story-<scene>` scenarios as videos for voice auditions (cut scenes and
 conversations at real speed, the rest fast-forwarded, subtitles burned in, recorded takes on the
 sound track) and writes `out/cutscenes/index.html` with every line under its video; `--page`
 only rebuilds the page. Run it on the build machine: `CAG_SLOT=cutscenes harness/remote.sh sh

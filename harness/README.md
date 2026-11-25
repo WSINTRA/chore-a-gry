@@ -156,7 +156,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_playing`; scenario `radio` |
 | `map big\|small\|<px per m>` | the page's map: `big` is the whole-town map in the middle of the screen (the `M` key), `small` the round one, a number its scale (1.15 is the game's) |
 | `shot <label> [x y w h]` | screenshot, optionally clipped to a rectangle in pixels |
-| `burst <label> <count> <gap s> [x y w h]` | a series of shots, for looking at motion |
+| `burst <label> <count> <gap s> [x y w h]` | a series of shots, for looking at motion. A shot itself takes game time (the game runs on while the picture is read back): about 0.28 s of the clock for a full 1280x720 shot on WebGPU, about 0.1 s clipped, so for faster motion slow the world with `speed` first (scenario `lips`) |
 | `state [label]` | record the snapshot in the report and print it |
 | `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains). A field the snapshot does not carry fails, whatever the op (`app::SNAPSHOT_KEYS` lists them all; some, like the `job_*` fields, are only there at times) |
 | `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
@@ -178,7 +178,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [game.md](docs/game.md) | the player, the camera, the hour: `tp face look orbit photo aerial place street placecam speed seed time gfx`; vehicles and people: `spawn mount cartp carhp show burn ignite lineup ped heat knock hp cash weapon`; `goto plate` and the other signs | where he is, his health, cash and car, heat, counts, the camera, the hour, `place`, `street` |
 | [animals.md](docs/animals.md) | `spawn trap`, `spawn bus`, `traffic`, `watch`, `bolt`, `goto loose` and the other fields, `goto sheep`, `sheep`, `course` | the trap and horse, horses, sheep, coursing, the bus |
 | [jobs.md](docs/jobs.md) | `job rep own progress` | `rep`, the boards, the `job_*` fields |
-| [story.md](docs/story.md) | `story act` | the `story_*` fields |
+| [story.md](docs/story.md) | `story act`; `node cutscenes.mjs` (cut-scene videos) and `node mouth.mjs` (lip sync measured against the takes; scenario `lips`) | the `story_*` fields, `mouth` and `mouth_other` |
 | [fight.md](docs/fight.md) | `box` | `fists`, the `box_*` fields, `bout` |
 | [gang.md](docs/gang.md) | `gang` | the `gang_*` fields |
 | [stealth.md](docs/stealth.md) | `stealth` | the guards (`g0_*` ..), noise, the door, the ways out |
