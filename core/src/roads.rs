@@ -611,11 +611,48 @@ impl Net {
     /// `to`: from the end of its lane on the one to the start of its lane on the other, as a
     /// curve of points about two metres apart. Round a roundabout it goes clockwise.
     pub fn turn(&self, n: u32, from: u32, to: u32) -> Vec<P> {
+        self.turn_back(n, from, to, 0.0)
+    }
+
+    /// How far back from a bend each lane leaves off for the curve through it: where two roads
+    /// simply join end to end (a node of two, no junction drawn: `town::graph` `node_surface`)
+    /// the lanes run right up to the joint, and through a sharp one, Dorman Street turning into
+    /// Lowther Street at a right angle, the curve between them was a quarter circle under three
+    /// metres across: no car could hold it, and cars ran wide into the other lane and into each
+    /// other there, crashed and panicked (P24). The curve is eased to a radius of 9 m (less where
+    /// the roads are too short for it). None at a junction of three or more, whose arms are cut
+    /// back for their corners already.
+    pub fn bend_back(&self, n: u32, from: u32, to: u32) -> f32 {
+        let node = &self.nodes[n as usize];
+        if node.out.len() != 2 || node.r > 0.0 || from == to {
+            return 0.0;
+        }
+        let way = |e: u32, arriving: bool| -> P {
+            let ed = &self.edges[e as usize];
+            let at_b = ed.b == n;
+            let (_, d) = ed.at(if at_b { ed.len - ed.tb } else { ed.ta });
+            if at_b == arriving { d } else { mul(d, -1.0) }
+        };
+        let (d0, d1) = (way(from, true), way(to, false));
+        let turn = dot(d0, d1).clamp(-1.0, 1.0).acos();
+        if turn < 0.2 {
+            return 0.0;
+        }
+        let room = |e: u32| {
+            let ed = &self.edges[e as usize];
+            (ed.len - ed.ta - ed.tb) * 0.4
+        };
+        (9.0 * (turn * 0.5).tan()).min(room(from)).min(room(to)).min(20.0).max(0.0)
+    }
+
+    /// `turn`, with the lanes leaving off `back` metres short of the junction's mouth on either
+    /// side (`bend_back`).
+    pub fn turn_back(&self, n: u32, from: u32, to: u32, back: f32) -> Vec<P> {
         let node = &self.nodes[n as usize];
         let end = |e: u32, arriving: bool| -> (P, P) {
             let ed = &self.edges[e as usize];
             let at_b = ed.b == n;
-            let s = if at_b { ed.len - ed.tb } else { ed.ta };
+            let s = if at_b { ed.len - ed.tb - back } else { ed.ta + back };
             let (p, d) = ed.at(s);
             // direction of travel: towards the node when arriving, away when leaving
             let d = if at_b == arriving { d } else { mul(d, -1.0) };

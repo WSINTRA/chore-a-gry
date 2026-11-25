@@ -218,9 +218,28 @@ pub fn neighbors(i: i32, _j: i32) -> ([(i32, i32); 4], usize) {
     crate::roads::net().drive_neighbors(i)
 }
 
-/// The junctions ordinary traffic may go on to from one: `neighbors` less the dead ends.
+/// The junctions ordinary traffic may go on to from one: `neighbors` less the dead ends (it was
+/// all of them: traffic turned into the stub of Chapel Street, which ends without a turning
+/// head, and turned round and round at its end into whatever came in after it, P24). All of
+/// them where every way on is a dead end.
 pub fn through_neighbors(i: i32, j: i32) -> ([(i32, i32); 4], usize) {
-    neighbors(i, j)
+    let (nb, n) = neighbors(i, j);
+    let mut out = [(i, j); 4];
+    let mut m = 0;
+    for k in &nb[..n] {
+        if *k != (i, j) && !dead_end(k.0, i) {
+            out[m] = *k;
+            m += 1;
+        }
+    }
+    if m == 0 { (nb, n) } else { (out, m) }
+}
+
+/// Is junction `k` a dead end to traffic coming from junction `from`: is the way back the only
+/// way on from it?
+pub fn dead_end(k: i32, from: i32) -> bool {
+    let (nb, n) = neighbors(k, 0);
+    nb[..n].iter().all(|q| q.0 == from || q.0 == k)
 }
 
 /// The name of the street a point is on or beside: the nearest road line's segment, if it

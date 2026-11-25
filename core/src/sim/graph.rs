@@ -47,10 +47,15 @@ fn path_progress(p: &[P], q: P) -> f32 {
 struct Leg {
     e: u32,
     fwd: bool,
-    /// Where the edge ends for this traffic (the mouth of the junction ahead), measured the way it travels.
+    /// Where the edge ends for this traffic (the mouth of the junction ahead, or where the
+    /// curve round a bend begins), measured the way it travels.
     end: f32,
     /// The way through the junction ahead to the next edge, if there is one.
     turn: Option<(Vec<P>, u32)>,
+    /// How far into the next edge, past its mouth, the way through comes out (`Net::bend_back`).
+    back: f32,
+    /// Where the junction's mouth is: where a car on the lesser road gives way.
+    mouth: f32,
 }
 
 fn leg(ai: &Ai) -> Option<Leg> {
@@ -62,9 +67,11 @@ fn leg(ai: &Ai) -> Option<Leg> {
     let e = n.edge_between(f, t)?;
     let ed = &n.edges[e as usize];
     let fwd = ed.a == f;
-    let end = ed.len - if fwd { ed.tb } else { ed.ta };
-    let turn = if (nx as usize) < n.nodes.len() { n.edge_between(t, nx).map(|e2| (n.turn(t, e, e2), e2)) } else { None };
-    Some(Leg { e, fwd, end, turn })
+    let mouth = ed.len - if fwd { ed.tb } else { ed.ta };
+    let e2 = if (nx as usize) < n.nodes.len() { n.edge_between(t, nx) } else { None };
+    let back = e2.map_or(0.0, |e2| n.bend_back(t, e, e2));
+    let turn = e2.map(|e2| (n.turn_back(t, e, e2, back), e2));
+    Some(Leg { e, fwd, end: mouth - back, turn, back, mouth })
 }
 
 /// What `Sim::lane_steer` answers on the lattice, on the graph: the steering error towards a
@@ -100,7 +107,7 @@ pub(super) fn lane_steer(x: f32, z: f32, h: f32, vf: f32, ai: &Ai) -> (f32, f32,
                 // past the turn: along the next edge from its mouth
                 let nd = &n.edges[*e2 as usize];
                 let fwd2 = nd.a == ai.ti as u32;
-                let d = (if fwd2 { nd.ta } else { nd.tb }) + st - lg.end - tlen;
+                let d = (if fwd2 { nd.ta } else { nd.tb }) + lg.back + st - lg.end - tlen;
                 n.lane(*e2, if fwd2 { d } else { nd.len - d }, fwd2).0
             }
             None => on_edge(lg.end),
@@ -190,10 +197,10 @@ impl Sim {
         }
         let Some(hit) = n.nearest_where(c.x, c.z, 30.0, |k, _| k == lg.e) else { return false };
         let s = if lg.fwd { hit.s } else { ed.len - hit.s };
-        if s < lg.end - 9.0 || s > lg.end + 0.5 {
+        if s < lg.mouth - 9.0 || s > lg.mouth + 0.5 {
             return false;
         }
-        let r = if node.kind == NodeKind::Roundabout { node.r + 4.0 } else { (ed.len - lg.end) + 9.0 };
+        let r = if node.kind == NodeKind::Roundabout { node.r + 4.0 } else { (ed.len - lg.mouth) + 9.0 };
         let mine = (c.x - node.x).hypot(c.z - node.z);
         self.cars.iter().enumerate().any(|(k, o)| k != i && o.driver != Driver::None && o.vx.hypot(o.vz) > 1.5 && (o.x - node.x).hypot(o.z - node.z) < r.min(mine - 1.0))
     }
@@ -216,6 +223,8 @@ impl Sim {
                 continue;
             }
             let fwd = ed.oneway || self.rng.chance(0.5);
+            // (out of a dead end, not into it: there is nowhere to turn at the end of one)
+            let fwd = if !ed.oneway && crate::world::dead_end(if fwd { ed.b } else { ed.a } as i32, if fwd { ed.a } else { ed.b } as i32) { !fwd } else { fwd };
             let s = self.rng.range(ed.ta + 8.0, ed.len - ed.tb - 8.0);
             let (p, hd) = n.lane(e, s, fwd);
             let d = (p[0] - px).hypot(p[1] - pz);

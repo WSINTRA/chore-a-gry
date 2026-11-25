@@ -246,13 +246,29 @@ from `report.html` and from the frames.
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
   when: the place matches the line.
-- [ ] **P24 08: a burning pile-up with a police car on the High Street during the search.**
+- [x] **P24 08: a burning pile-up with a police car on the High Street during the search.**
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
   wreck burns there in a re-run.
   **Not the police (checked with P42):** heat and cops are 0 for the whole of `gpu-1/08-the-ordeal`
   and the explosions at 1:46-1:52 are traffic crashing into itself (`frames/t00106.jpg`); left for
   the traffic and vehicles work (`core/src/sim/cars.rs`).
+  **Done.** Three causes, none the police. The Post Office's two parades (`town::centre_block`)
+  were square to the map whatever the angle of its site: the back one stood across Dorman Street's
+  carriageway by the High Street and the front one's gable came to the High Street's kerb, and
+  the traffic ran into them (the pile-up of `frames/t00106.jpg`, `t00135.jpg`). Traffic went into
+  dead ends (`world::through_neighbors` was all the ways on) and was spawned heading into them:
+  at the stub of Chapel Street, which ends without a turning head, cars turned round and round
+  into each other. And where two roads join end to end at a sharp bend (Dorman Street into
+  Lowther Street, a right angle) the way through was a quarter circle under 3 m across: cars ran
+  wide into the other lane and into each other, and a car that is hit panics off at 24 m/s.
+  Fix: the parades turn with the site's frame; traffic keeps out of dead ends and is started out
+  of them; a bend's lanes leave off short of it for a 9 m curve (`Net::bend_back`). Test
+  `sim::tests::the_traffic_runs_by_the_post_office_without_crashing` (3 min, two seeds, round the
+  Post Office: 15 cars hurt at Dorman Street, the High Street and Chapel Street before, none
+  after; a brush with a kerb car on Lowther Street is told apart, `sim/parking.rs`'s). Shots:
+  scenario `fix-town`, `out/fix-town-before/fix-town/07-p24-dorman-street-traffic.png` (smoking
+  wrecks) against `out/webgpu/fix-town/07-...` (none, `fires == 0`).
 - [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the

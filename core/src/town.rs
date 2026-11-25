@@ -1327,9 +1327,13 @@ fn on_ground(g: &mut Gen, x: f32, z: f32, f: impl FnOnce(&mut Gen)) {
 /// a parade of shops on the front and another, or a shorter one and a pub, on the back, with the
 /// service yard between. `first` picks the shop on the front's first bay.
 fn centre_block(g: &mut Gen, c: &F, first: Option<usize>) {
+    // (turned with the block's frame at whatever angle it stands: these were square to the map
+    // whatever the site's angle, and the Post Office's front parade stood out of its site across
+    // the High Street's pavement to the kerb, P26, and its back one across Dorman Street, where
+    // the traffic ran into it, P24)
     let sub = |x: f32, z: f32, turn: bool| {
-        let (a, b) = c.p(x, z);
-        F::new(a, b, if turn { c.rot ^ 1 } else { c.rot })
+        let f = places::sub(c, x, z);
+        if turn { f.turned() } else { f }
     };
     let up = 1 + g.rng.idx(2);
     g.parade(&sub(-24.0, -28.5, false), 8, up, first);
@@ -1345,7 +1349,8 @@ fn centre_block(g: &mut Gen, c: &F, first: Option<usize>) {
     for k in 0..2 {
         let (x, z) = c.p(-14.0 + k as f32 * 22.0 + g.rng.range(-3.0, 3.0), g.rng.range(-8.0, 8.0));
         // builder's skip
-        let along = c.rot >= 2;
+        let ax = c.p(1.0, 0.0);
+        let along = (ax.1 - c.oz).abs() > (ax.0 - c.ox).abs();
         on_ground(g, x, z, |g| {
             g.model0(PropModel::Skip, x, z, if along { PI / 2.0 } else { 0.0 });
             let (hx, hz) = if along { (0.95, 1.75) } else { (1.75, 0.95) };
@@ -1361,7 +1366,7 @@ fn centre_block(g: &mut Gen, c: &F, first: Option<usize>) {
     let (x, z) = c.p(-27.0, -26.0);
     g.phone_box(x, z);
     let (x, z) = c.p(6.0, -31.0);
-    g.bus_shelter(&F::new(x, z, c.rot), 0.0, 0.0, false);
+    g.bus_shelter(&places::sub(c, x, z), 0.0, 0.0, false);
     let (x, z) = c.p(30.5, g.rng.range(-14.0, 14.0));
     g.c.pickups.push((x, z));
 }

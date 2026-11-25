@@ -154,8 +154,11 @@ the greens (`crowd::spots`).
   given a frame at any angle (`F::free`); what they make solid is an oriented box (`world::Obb`).
 - **Traffic and people** (`sim/graph.rs`): the AI's three junctions are node numbers; a car
   steers for a point ahead on the left-hand lane of its edge (`Net::lane`), follows the turn
-  path through a junction (`Net::turn`, clockwise round a roundabout), and waits at the mouth
-  when it is on the lesser road or entering a roundabout and something is moving through.
+  path through a junction (`Net::turn`, clockwise round a roundabout; round a sharp bend
+  where two roads join end to end the lanes leave off short of it for a curve of 9 m,
+  `Net::bend_back`), and waits at the mouth when it is on the lesser road or entering a
+  roundabout and something is moving through. Ordinary traffic keeps out of dead ends
+  (`world::through_neighbors`) and is never started heading into one.
   People walk the pavements edge by edge and cross at junctions. The police come from a
   junction 90 to 210 m off, out of sight if they can.
 - **The bus** (`bus.rs`): the 12 Circular is a named sequence of roads (High Street, Staithe
