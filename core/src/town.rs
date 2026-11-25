@@ -1086,7 +1086,7 @@ impl Gen {
         self.parade_backs(f, bays);
     }
     fn parade0(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>) {
-        const SHOPS: [usize; 9] = [F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_BOOKIES, F_SHOP_NEWS, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES, F_SHOP_SHUT];
+        const SHOPS: [usize; 9] = PARADE_SHOPS;
         let (w, d) = (bays as f32 * 6.0, 10.0);
         let h = 3.6 + uppers as f32 * 3.0;
         let start = self.rng.idx(9);
@@ -1695,3 +1695,6 @@ mod horse_tree_tests {
         }
     }
 }
+
+/// The shop fronts of a parade in the order they come along it: no two the same side by side.
+const PARADE_SHOPS: [usize; 9] = [F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_BOOKIES, F_SHOP_NEWS, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES, F_SHOP_SHUT];

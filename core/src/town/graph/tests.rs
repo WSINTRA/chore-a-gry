@@ -282,3 +282,25 @@ fn sheep_are_only_put_down_on_grass() {
     // none on the prison's apron, whatever the field beyond it
     assert!(!graze_ok([124.0, -2160.0], field_at([124.0, -2160.0]).0, false, 0.0));
 }
+
+/// P37: the shops of a High Street row never show the same front side by side (the bus station
+/// parade read KEBAB KING, KEBAB KING; the shuttered ones showed one graffiti over and over).
+#[test]
+fn no_two_shops_side_by_side_have_the_same_front() {
+    let n = crate::roads::net();
+    let (mut pairs, mut same) = (0, vec![]);
+    for (i, p) in n.plots.iter().enumerate() {
+        if p.kind != crate::roads::layout::PlotKind::Shop {
+            continue;
+        }
+        if let Some(l) = super::row_neighbours(n, i as u32).0.filter(|l| l.kind == p.kind) {
+            let k = n.plots.iter().position(|q| std::ptr::eq(q, l)).unwrap() as u32;
+            pairs += 1;
+            if super::row_shop(n, i as u32) == super::row_shop(n, k) {
+                same.push((p.x, p.z));
+            }
+        }
+    }
+    assert!(pairs > 100, "only {pairs} shops beside shops");
+    assert!(same.is_empty(), "the same front side by side at {same:?}");
+}
