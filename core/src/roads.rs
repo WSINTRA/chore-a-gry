@@ -10,6 +10,7 @@
 //! joins the pieces into the graph. `core/MAP.md` describes the file.
 pub mod build;
 pub mod ground;
+pub mod hill;
 pub mod layout;
 pub mod patterns;
 pub mod picture;

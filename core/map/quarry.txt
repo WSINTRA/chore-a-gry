@@ -1,0 +1,34 @@
+# The Quarry: the shape of the hill on the west fields (network.txt `hill "The Quarry" ... quarry`).
+# Modelled on Roseberry Topping at 0.55 scale, turned +70 degrees (docs/ROSEBERRY.md 6.4), so that
+# its collapsed face looks north at Moor Road and the town sees the crooked cone.
+# Bearings are degrees clockwise from north (-z); distances are metres from the summit; heights are
+# metres above sea level. Read by `roads::hill`.
+
+# the distances the rays give heights at
+dist   0   28   55   82  110  165  220  275  385  550
+# one ray every 45 degrees, clockwise (the real ray it comes from in brackets). The south and
+# south-west shoulders are cut short of the research's (which run on at 70 to 80 m) so that they come
+# down to the fields before Cold Keld and Keld Lane
+ray   25  146  130  116  106   93   69   53   42   31   26      # (NW) the face's east end, Moor Road
+ray   70  146  137  124  104   94   80   64   54   38   36      # (N) towards the town
+ray  115  146  141  129  113  106   94   84   78   70   60      # (NE) the jet pits
+ray  160  146  143  137  120  114  103   99   97   96   90      # (E) the summit ridge, the steps, the col; Blea Rigg is the plan's
+ray  205  146  139  126  114  108   98   90   82   70   55      # (SE)
+ray  250  146  137  121  106  100   94   88   80   58   38      # (S) the shoulder, the shooting box
+ray  295  146  134  119  108  101   89   76   60   42   32      # (SW) towards Keld Lane
+ray  340  146  129  115  104   94   75   55   42   31   27      # (W) Newton Wood, the face's west end
+
+# the collapsed face: from bearing, to bearing; the top of the crag, its foot and the foot of the
+# scree (metres out) and their heights. The rock meshes stand between the top and the foot.
+crag 330 40   20 31 140   140 127 80
+
+# where the rays stop counting: beyond `free` metres the hill sinks under the land at `fall` in
+# one, and it is nothing beyond `reach`
+free 400 0.45 760
+
+# the cover (roads::hill::Cover): the intake wall's height (fields below), the top (heather and bare
+# sandstone above), and Newton Wood: from bearing, to bearing, nearest and furthest out, lowest
+# and highest
+intake 62
+top 120
+wood 320 55   140 340   38 92

@@ -139,6 +139,13 @@ rise -3 70 : -2560,-1568
 rise 13 40 : -2624,-1660 -2620,-1600 -2620,-1560 -2624,-1520 -2634,-1470
 rise 5 22 : -2576,-1614 -2540,-1616 -2500,-1608
 
+# ---------------------------------------------------------------- the hill
+# The Quarry on the west fields (scenario quarry): Roseberry Topping at 0.55 scale, turned +70
+# degrees (docs/ROSEBERRY.md), its summit at 146 m, the collapsed face looking north at Moor Road,
+# a saddle at about 100 m joining it to the raised north end of Blea Rigg. Its shape is the table
+# of rays in core/map/quarry.txt; no generated lane or farm track crosses it
+hill "The Quarry" -1950,250 quarry
+
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
 district centre "Skelby Town Centre" angle=-6 : -625,-545 -325,-540 -335,-250 -470,-268 -606,-285
@@ -211,9 +218,9 @@ place trig "Blea Rigg Top" -1500,780
 place farm "Howe Farm" -1090,-1500
 place farm "Gill Head Farm" -2200,-880
 place farm "Low Carr Farm" -1650,-500
-place farm "High Rigg Farm" -1960,40
+place farm "High Rigg Farm" -1720,-180
 place farm "Cold Keld Farm" -2440,700
-place farm "Rigg Foot Farm" -1800,440
+place farm "Rigg Foot Farm" -2440,170
 place farm "Carr House Farm" -1050,720
 place farm "Nab Farm" -120,590
 place farm "Ings Farm" -680,700

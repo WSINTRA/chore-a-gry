@@ -126,6 +126,8 @@ pub struct Layout {
     pub(crate) viaducts: Vec<(P, P)>,
     /// Shapes put on the land (`Rise`).
     pub(crate) rises: Vec<Rise>,
+    /// Authored hills on the land (`hill::Hill`): The Quarry.
+    pub(crate) hills: Vec<super::hill::Hill>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -374,6 +376,12 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
                 let reach: f32 = w.get(2).and_then(|t| t.parse().ok()).filter(|r: &f32| *r > 0.0).ok_or_else(|| err("rise needs a reach in metres"))?;
                 out.layout.rises.push(Rise { h, reach, bb: bbox(&pts), pts });
             }
+            "hill" => {
+                let name = w.get(1).ok_or_else(|| err("a hill needs a name"))?;
+                let p = w.get(2).and_then(|t| pt(t)).ok_or_else(|| err("a hill needs its summit's point"))?;
+                let profile = w.get(3).ok_or_else(|| err("a hill needs a profile (core/map/<profile>.txt)"))?;
+                out.layout.hills.push(super::hill::Hill::new(name, p, profile).map_err(|e| err(&e))?);
+            }
             "area" => {
                 need(3)?;
                 out.layout.areas.push(Area { kind: w.get(1).ok_or_else(|| err("an area needs a kind"))?.clone(), name: w.get(2).cloned().unwrap_or_default(), bb: bbox(&pts), poly: pts });
@@ -414,6 +422,10 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
         if layout.districts.iter().any(|d| d.contains(p) || (p[0] > d.bb.0 - 60.0 && p[0] < d.bb.2 + 60.0 && p[1] > d.bb.1 - 60.0 && p[1] < d.bb.3 + 60.0 && poly_dist(&d.poly, p) < 60.0)) || layout.area_at(p).is_some() {
             return None;
         }
+        // (no lane over a hill: its point is moved off, or dropped)
+        if layout.hills.iter().any(|hl| hl.keeps(p, 160.0)) {
+            return None;
+        }
         if crate::world::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
             return None;
         }
@@ -442,7 +454,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
                 let mut run: Vec<P> = vec![];
                 let n = line.len();
                 for (i, pp) in line.iter().enumerate() {
-                    let inside = layout.district_at(*pp).is_some();
+                    let inside = layout.district_at(*pp).is_some() || layout.hills.iter().any(|hl| hl.keeps(*pp, 0.0));
                     if !inside {
                         run.push(*pp);
                     }
