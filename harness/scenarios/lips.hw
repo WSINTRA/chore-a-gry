@@ -1,0 +1,138 @@
+# Lips close up (harness/tasks/mouth.md): Ladjo's mouth held open in steps (0, 0.25, 0.5, 0.75, 1) from the front, three-quarter and side; talking (slowed, 30-60 pictures a second of face time) on lines with plosives and open vowels (the syllable rhythm: no take plays here, `node mouth.mjs` films the takes); talking under each expression; Abraham, the constable and Garbo the same (core/src/face.rs; snapshot field `mouth` in each shot's report entry)
+hud off
+time 12
+# Ladjo, close on the mouth
+tp -40 -44 0
+weapon 0
+wait 0.6
+act player look cam
+act player cam 0 0.5 1.6
+wait 1.2
+shot ladjo-front-open0
+act player open 0.25
+wait 0.5
+shot ladjo-front-open25
+act player open 0.5
+wait 0.5
+shot ladjo-front-open50
+act player open 0.75
+wait 0.5
+shot ladjo-front-open75
+act player open 1
+wait 0.5
+shot ladjo-front-open100
+act player cam 35 0.5 1.6
+wait 0.5
+shot ladjo-3q-open100
+act player open 0.5
+wait 0.5
+shot ladjo-3q-open50
+act player open 0
+wait 0.5
+shot ladjo-3q-open0
+act player cam 90 0.5 1.6
+wait 0.5
+shot ladjo-side-open0
+act player open 1
+wait 0.5
+shot ladjo-side-open100
+act player shut
+# talking, about 60 pictures a second of the face's time: a clipped shot takes about a tenth of a
+# second of the game clock (the game runs on while the picture is read back), so the world is
+# slowed to 0.15 for the bursts (they cover the first second or so of each line). "Nobody, then." (01-out l1: n, b, open o) and a line full of m, b, p and
+# open a (03-graft a1), close on the mouth
+act player cam 0 0.5 1.6
+wait 0.6
+speed 0.15
+act player say "Nobody, then."
+burst ladjo-nobody- 55 0.001 400 220 480 320
+act player say "Take your hand off my trap, Garbo."
+burst ladjo-trap- 80 0.001 400 220 480 320
+speed 1
+# talking under an expression: the expression's mouth and the speech together
+act player face wary
+act player open 0.6
+wait 0.7
+shot ladjo-wary-open60
+act player face angry
+wait 0.7
+shot ladjo-angry-open60
+act player face warm
+wait 0.7
+shot ladjo-warm-open60
+act player face grief
+wait 0.7
+shot ladjo-grief-open60
+act player face afraid
+wait 0.7
+shot ladjo-afraid-open60
+act player face amused
+act player shut
+wait 0.7
+shot ladjo-amused-shut
+act player face angry
+speed 0.15
+act player say "What for?"
+burst ladjo-angry-say- 40 0.001 400 220 480 320
+speed 1
+act player face neutral
+act off
+# the others: Abraham, the constable, Garbo (the lieutenant's model)
+tp -40 -30 3.14
+wait 0.6
+ped cast abraham
+wait 0.4
+act ped look cam
+act ped cam 0 0.5 1.58
+wait 1.2
+shot abraham-open0
+act ped open 0.5
+wait 0.5
+shot abraham-open50
+act ped open 1
+wait 0.5
+shot abraham-open100
+speed 0.3
+act ped say "Kushti-bak. Who taught you that?"
+burst abraham-say- 30 0.001 400 220 480 320
+speed 1
+act off
+tp -56 -30 3.14
+wait 0.6
+ped cast constable
+wait 0.4
+act ped look cam
+act ped cam 0 0.5 1.58
+wait 1.2
+shot constable-open0
+act ped open 0.5
+wait 0.5
+shot constable-open50
+act ped open 1
+wait 0.5
+shot constable-open100
+speed 0.3
+act ped say "Hang on, pal. Where are you off to?"
+burst constable-say- 30 0.001 400 220 480 320
+speed 1
+act off
+tp -40 -58 3.14
+wait 0.6
+ped cast lieutenant
+wait 0.4
+act ped look cam
+act ped cam 0 0.5 1.58
+wait 1.2
+shot garbo-open0
+act ped open 0.5
+wait 0.5
+shot garbo-open50
+act ped open 1
+wait 0.5
+shot garbo-open100
+speed 0.3
+act ped say "Mr Mallone sends his regards. He's got work for you."
+burst garbo-say- 30 0.001 400 220 480 320
+speed 1
+act off
+expect fps > 20
