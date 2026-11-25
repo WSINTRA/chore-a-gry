@@ -52,6 +52,83 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Mats>();
 }
 
+/// Which copies of the shipped textures are downloaded (harness/tasks/gpu.md, GP5): the PNGs, or
+/// the block-compressed KTX2 files `tools/maps` makes of them (`ktx2/<stem>.bc.ktx2`,
+/// `.astc.ktx2`), which the GPU samples as they are (a quarter of the memory of a decoded PNG,
+/// half for a normal map, and no decoding or mip-making in wasm at start-up).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TexFamily {
+    #[default]
+    Png,
+    /// BC7 (colour, roughness) and BC5 (normal maps): desktop GPUs
+    Bc,
+    /// ASTC 4 x 4: phones and tablets
+    Astc,
+}
+
+impl TexFamily {
+    pub fn ext(self) -> &'static str {
+        match self {
+            TexFamily::Png => "png",
+            TexFamily::Bc => "bc.ktx2",
+            TexFamily::Astc => "astc.ktx2",
+        }
+    }
+}
+
+/// Picks the family at start-up: `?tex=png|bc|astc` in the page's address, or else BC where the
+/// GPU samples it (desktops, and Macs with Apple silicon, whose browsers offer both), ASTC where
+/// it samples only that (iPhones, iPads, Android), and the PNGs where it samples neither. (The
+/// browser does not say whose GPU it is to wgpu, so an Apple GPU cannot be told apart to give it
+/// ASTC; on one the two cost the same: 8 bits a texel.)
+pub fn choose_family(mut mats: ResMut<Mats>, support: Option<Res<bevy::image::CompressedImageFormatSupport>>) {
+    let formats = support.map(|s| s.0).unwrap_or(CompressedImageFormats::NONE);
+    let search = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
+    let asked = search.trim_start_matches('?').split('&').find_map(|kv| kv.strip_prefix("tex=")).unwrap_or("");
+    let (bc, astc) = (formats.contains(CompressedImageFormats::BC), formats.contains(CompressedImageFormats::ASTC_LDR));
+    mats.family = match asked {
+        "png" => TexFamily::Png,
+        "bc" if bc => TexFamily::Bc,
+        "astc" if astc => TexFamily::Astc,
+        _ if bc => TexFamily::Bc,
+        _ if astc => TexFamily::Astc,
+        _ => TexFamily::Png,
+    };
+    mats.formats = formats;
+    info!("textures: {:?} (the GPU samples {formats:?})", mats.family);
+}
+
+/// What `tools/maps` says about one compressed texture (`ktx2/index.txt`): a colour atlas with
+/// cut-out texels, and whether those are window glass.
+#[derive(Clone, Copy, Default)]
+pub struct KtxFlags {
+    pub cut: bool,
+    pub glass: bool,
+}
+
+/// Parses `ktx2/index.txt`: one stem a line, a colour atlas's followed by `cut` and `glass`.
+pub fn parse_index(text: &str) -> std::collections::HashMap<String, KtxFlags> {
+    text.lines()
+        .filter_map(|l| {
+            let mut w = l.split_whitespace();
+            let stem = w.next()?.to_string();
+            let mut f = KtxFlags::default();
+            for t in w {
+                f.cut |= t == "cut";
+                f.glass |= t == "glass";
+            }
+            Some((stem, f))
+        })
+        .collect()
+}
+
+/// A compressed texture from its KTX2 bytes, with its mips as made by `tools/maps`.
+fn ktx2(bytes: &[u8], srgb: bool, formats: CompressedImageFormats, aniso: u16) -> Result<Image, String> {
+    let mut img = Image::from_buffer(bytes, ImageType::Extension("ktx2"), formats, srgb, ImageSampler::linear(), RenderAssetUsages::RENDER_WORLD).map_err(|e| format!("{e}"))?;
+    img.sampler = sampler(false, aniso);
+    Ok(img)
+}
+
 /// Where the models' normal and roughness maps and the compressed meshes are downloaded from,
 /// beside the page: the folder `tools/maps` writes (`game/assets-webgpu/`). The colour atlases
 /// come from `assets/` as delivered.
@@ -138,6 +215,10 @@ pub struct Mats {
     water_plain: HashMap<WaterKind, Handle<StandardMaterial>>,
     /// low quality: wetness is only a darker, glossier road (no puddles, no reflections)
     pub plain_wet: bool,
+    /// which copies of the shipped textures are downloaded (`choose_family`), and the compressed
+    /// formats the GPU samples
+    pub family: TexFamily,
+    pub formats: CompressedImageFormats,
 }
 
 /// Is this paint colour one of the metallics (silver, gunmetal: little colour, not black or
@@ -680,14 +761,22 @@ fn apply_maps(m: &mut StandardMaterial, maps: Option<&Maps>, t: usize, tune: &Tu
 
 /// The material for an atlas baked in Blender, from the bytes of its colour PNG, and whether the
 /// atlas has window glass in it. Its maps are added by `add_maps` when they have been decoded.
-pub fn make_shipped(t: usize, png: &[u8], materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> Result<(Handle<StandardMaterial>, bool), String> {
-    let (w, h, rgba) = decode(png, true)?;
-    let cut = has_cutout(&rgba);
-    // glass (a good few texels well above nothing and under a half) rather than a cut-out. The
-    // glass is a surface of its own (`Mat::Glass`, `atlas_glass_of`), so the atlas's own
-    // material is opaque: the panes' alpha, spread by the mips over the edges of the parts next
-    // to them in the atlas, must not make the solid body see-through
-    let glass = cut && rgba.chunks_exact(4).filter(|p| (24..128).contains(&p[3])).count() > 64;
+/// `ktx`: the bytes are a compressed copy (`TexFamily`) and these are what `tools/maps` found in
+/// its texels; otherwise they are the PNG, and that is looked at here.
+pub fn make_shipped(t: usize, bytes: &[u8], ktx: Option<(KtxFlags, CompressedImageFormats)>, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> Result<(Handle<StandardMaterial>, bool), String> {
+    let (img, cut, glass) = match ktx {
+        Some((flags, formats)) => (ktx2(bytes, true, formats, 8)?, flags.cut, flags.glass),
+        None => {
+            let (w, h, rgba) = decode(bytes, true)?;
+            let cut = has_cutout(&rgba);
+            // glass (a good few texels well above nothing and under a half) rather than a
+            // cut-out. The glass is a surface of its own (`Mat::Glass`, `atlas_glass_of`), so the
+            // atlas's own material is opaque: the panes' alpha, spread by the mips over the edges
+            // of the parts next to them in the atlas, must not make the solid body see-through
+            let glass = cut && rgba.chunks_exact(4).filter(|p| (24..128).contains(&p[3])).count() > 64;
+            (image(w, h, rgba, true, false), cut, glass)
+        }
+    };
     let alpha_mode = if cut && !glass { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque };
     // A vehicle is a shell, lined only round the seats: through its see-through windows the
     // inside of the shell (a van's load space, the sills and wheel arches, the underside under
@@ -695,7 +784,7 @@ pub fn make_shipped(t: usize, png: &[u8], materials: &mut Assets<StandardMateria
     // vehicle's atlas, and the paint made from it, is drawn from both sides.
     let both = tex::is_car(t);
     let mut m = StandardMaterial {
-        base_color_texture: Some(images.add(image(w, h, rgba, true, false))),
+        base_color_texture: Some(images.add(img)),
         alpha_mode,
         double_sided: both,
         cull_mode: if both { None } else { Some(bevy::render::render_resource::Face::Back) },
@@ -706,14 +795,23 @@ pub fn make_shipped(t: usize, png: &[u8], materials: &mut Assets<StandardMateria
 }
 
 /// Decodes the normal map and the occlusion / roughness / metallic map of a Blender-built atlas
-/// (`<name>_n.png`, `<name>_r.png`: linear data).
-pub fn make_maps(normal_png: &[u8], orm_png: &[u8], images: &mut Assets<Image>) -> Result<Maps, String> {
-    let (w, h, n) = decode(normal_png, false)?;
-    let (normal, spread) = normal_image(w, h, &n);
-    drop(n);
-    let (w, h, r) = decode(orm_png, false)?;
+/// (`<name>_n.png`, `<name>_r.png`: linear data), or loads their compressed copies (each `true`
+/// in `ktx`: their mips were made, and the roughness's roughened, by `tools/maps`). A roughness
+/// map with material IDs in its red is always a PNG.
+pub fn make_maps(normal: &[u8], orm: &[u8], ktx: [bool; 2], formats: CompressedImageFormats, images: &mut Assets<Image>) -> Result<Maps, String> {
+    let (normal, spread) = if ktx[0] {
+        (ktx2(normal, false, formats, 8)?, None)
+    } else {
+        let (w, h, n) = decode(normal, false)?;
+        let (img, spread) = normal_image(w, h, &n);
+        (img, Some(spread))
+    };
+    if ktx[1] {
+        return Ok(Maps { normal: images.add(normal), orm: images.add(ktx2(orm, false, formats, 2)?), id: None });
+    }
+    let (w, h, r) = decode(orm, false)?;
     let id = crate::character::id_image(w, h, &r).map(|i| images.add(i));
-    Ok(Maps { normal: images.add(normal), orm: images.add(orm_image(w, h, r, Some(&spread))), id })
+    Ok(Maps { normal: images.add(normal), orm: images.add(orm_image(w, h, r, spread.as_ref())), id })
 }
 
 /// Gives the material of texture `t` its maps.

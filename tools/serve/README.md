@@ -18,8 +18,9 @@ What it does:
   way the harness does, so the radio asks only for tracks that are present.
 - **Compressed copies.** It makes copies of wasm, js, json, css, html and txt files of 1 KB or more:
   brotli at quality 11 (quality 9 above 48 MB, where 11 takes 14 times as long for 3% less) and
-  gzip at level 9 (none above 64 MB). A copy is kept only if it saves 5%. Images, audio and the
-  `.hwm.z` meshes are compressed already, so they get no copies. Neither client downloads the plain
+  gzip at level 9 (none above 64 MB). A copy is kept only if it saves 5%. Images (the WebGPU client's
+  `.ktx2` textures among them: block-compressed and zstd-packed, sent as `image/ktx2`), audio and
+  the `.hwm.z` meshes are compressed already, so they get no copies. Neither client downloads the plain
   `.hwm` meshes, so they get none either. The copies live in `~/Library/Caches/chore-a-gry-serve`
   (`$XDG_CACHE_HOME/chore-a-gry-serve` if that is set), outside the repository. They take about
   85 MB, 70 MB of which is the WebGL wasm. Each copy is checked against its file's size and mtime.

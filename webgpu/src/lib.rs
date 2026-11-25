@@ -7,11 +7,13 @@
 mod assets;
 mod character;
 mod fire;
+mod grade;
 mod grass;
 mod lights;
 mod mats;
 mod mirror;
 mod rain;
+mod screen;
 mod sky;
 mod stars;
 mod surfaces;
@@ -67,6 +69,8 @@ struct Client {
     mirror: mirror::Mirror,
     load: Loading,
     told_ready: bool,
+    /// the render resolution's cap last asked of the page (`screen.rs`)
+    cap: (f32, f32),
     frames: u32,
     steady: u32,
 }
@@ -78,10 +82,16 @@ struct Loading {
     started: bool,
     /// procedural textures still to generate
     generate: Vec<usize>,
-    /// downloaded atlases waiting to be decoded, by texture id
-    decode: Vec<(usize, Vec<u8>)>,
-    /// downloaded normal (0) and roughness (1) maps, by the name they share; decoded as a pair
-    maps: HashMap<String, [Option<Vec<u8>>; 2]>,
+    /// downloaded atlases waiting to be decoded, by texture id (with what `tools/maps` said of
+    /// it, for a compressed copy)
+    decode: Vec<(usize, Vec<u8>, Option<mats::KtxFlags>)>,
+    /// downloaded normal (0) and roughness (1) maps, by the name they share, each with whether it
+    /// is a compressed copy; decoded as a pair
+    maps: HashMap<String, [Option<(Vec<u8>, bool)>; 2]>,
+    /// the textures that have compressed copies (`ktx2/index.txt`), and whether that is still
+    /// awaited
+    ktx: HashMap<String, mats::KtxFlags>,
+    index_wait: bool,
     waiting: usize,
     models: HashMap<String, Vec<u8>>,
     total: usize,
@@ -98,6 +108,50 @@ fn fail(what: &str) {
     js::loading(-1.0);
 }
 
+/// The URL of a shipped texture (`<stem>` is its PNG's name without `.png`): its compressed copy
+/// where there is one in the family the GPU takes, else the PNG (`dir` is where that is).
+fn texture_url(l: &Loading, family: mats::TexFamily, dir: &str, stem: &str) -> String {
+    if family != mats::TexFamily::Png && l.ktx.contains_key(stem) {
+        format!("{}/ktx2/{stem}.{}", mats::MAPS_DIR, family.ext())
+    } else {
+        format!("{dir}/{stem}.png")
+    }
+}
+
+/// Starts every download.
+fn request(l: &mut Loading, family: mats::TexFamily) {
+    for t in 0..tex::T_COUNT {
+        match meshgen::shipped_png(t) {
+            Some(file) => {
+                assets::fetch(texture_url(l, family, "assets", file.trim_end_matches(".png")));
+                l.waiting += 1;
+                // its normal map and roughness/metallic map (the horse's coats share one pair)
+                if let Some(name) = mats::maps_name(t).filter(|n| !l.maps.contains_key(*n)) {
+                    l.maps.insert(name.to_string(), [None, None]);
+                    assets::fetch(texture_url(l, family, mats::MAPS_DIR, &format!("{name}_n")));
+                    assets::fetch(texture_url(l, family, mats::MAPS_DIR, &format!("{name}_r")));
+                    l.waiting += 2;
+                }
+            }
+            // the painted sky is for the client without an atmosphere
+            None if t == tex::T_SKY => {}
+            None => l.generate.push(t),
+        }
+    }
+    for name in meshgen::MODEL_FILES {
+        // (zlib-compressed by tools/maps: the meshes are plain floats and halve)
+        assets::fetch(format!("{}/{name}.hwm.z", mats::MAPS_DIR));
+        l.waiting += 1;
+    }
+    // the vehicles' delivery notes: where the seat and the lamps are
+    for name in meshgen::car_json_files() {
+        assets::fetch(format!("assets/{name}.json"));
+        l.waiting += 1;
+    }
+    // one step for each download, decode and generated texture, and one for building the world
+    l.total = l.waiting + (0..tex::T_COUNT).filter(|t| meshgen::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + 1;
+}
+
 fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) {
     let l = &mut c.load;
     if l.failed {
@@ -109,41 +163,27 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         mats.tex = vec![Handle::default(); tex::T_COUNT];
         mats.lit = vec![false; tex::T_COUNT];
         mats.maps = vec![None; tex::T_COUNT];
-        for t in 0..tex::T_COUNT {
-            match meshgen::shipped_png(t) {
-                Some(file) => {
-                    assets::fetch(format!("assets/{file}"));
-                    l.waiting += 1;
-                    // its normal map and roughness/metallic map (the horse's coats share one pair)
-                    if let Some(name) = mats::maps_name(t).filter(|n| !l.maps.contains_key(*n)) {
-                        l.maps.insert(name.to_string(), [None, None]);
-                        assets::fetch(format!("{}/{name}_n.png", mats::MAPS_DIR));
-                        assets::fetch(format!("{}/{name}_r.png", mats::MAPS_DIR));
-                        l.waiting += 2;
-                    }
-                }
-                // the painted sky is for the client without an atmosphere
-                None if t == tex::T_SKY => {}
-                None => l.generate.push(t),
-            }
+        // which textures have compressed copies is said by their index, fetched first
+        if mats.family == mats::TexFamily::Png {
+            request(l, mats.family);
+        } else {
+            assets::fetch(format!("{}/ktx2/index.txt", mats::MAPS_DIR));
+            l.index_wait = true;
         }
-        for name in meshgen::MODEL_FILES {
-            // (zlib-compressed by tools/maps: the meshes are plain floats and halve)
-            assets::fetch(format!("{}/{name}.hwm.z", mats::MAPS_DIR));
-            l.waiting += 1;
-        }
-        // the vehicles' delivery notes: where the seat and the lamps are
-        for name in meshgen::car_json_files() {
-            assets::fetch(format!("assets/{name}.json"));
-            l.waiting += 1;
-        }
-        // one step for each download, decode and generated texture, and one for building the world
-        l.total = l.waiting + (0..tex::T_COUNT).filter(|t| meshgen::shipped_png(*t).is_some()).count() + l.maps.len() + l.generate.len() + 1;
         js::loading(0.0);
         return;
     }
     for (file, r) in assets::arrived() {
         let t_in = js_sys::Date::now();
+        if l.index_wait && file.ends_with("ktx2/index.txt") {
+            // (no index, or none for this build: the PNGs)
+            l.index_wait = false;
+            if let Ok(bytes) = r {
+                l.ktx = mats::parse_index(&String::from_utf8_lossy(&bytes));
+            }
+            request(l, mats.family);
+            continue;
+        }
         l.waiting -= 1;
         l.done += 1;
         match r {
@@ -166,12 +206,15 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
                     meshgen::provide_car_json(file.rsplit('/').next().unwrap_or("").trim_end_matches(".json"), &String::from_utf8_lossy(&bytes));
                 }
                 None => {
-                    let name = file.rsplit('/').next().unwrap_or("");
+                    // a texture, known by the name of its PNG whichever copy came
+                    let leaf = file.rsplit('/').next().unwrap_or("");
+                    let ktx = leaf.strip_suffix(&format!(".{}", mats.family.ext())).filter(|_| file.contains("/ktx2/"));
+                    let name = ktx.map_or(leaf.to_string(), |stem| format!("{stem}.png"));
                     let map = [("_n.png", 0), ("_r.png", 1)].into_iter().find_map(|(suffix, k)| Some((name.strip_suffix(suffix)?, k)));
                     if let Some((slot, k)) = map.and_then(|(n, k)| Some((l.maps.get_mut(n)?, k))) {
-                        slot[k] = Some(bytes);
-                    } else if let Some(t) = (0..tex::T_COUNT).find(|t| meshgen::shipped_png(*t) == Some(name)) {
-                        l.decode.push((t, bytes));
+                        slot[k] = Some((bytes, ktx.is_some()));
+                    } else if let Some(t) = (0..tex::T_COUNT).find(|t| meshgen::shipped_png(*t) == Some(name.as_str())) {
+                        l.decode.push((t, bytes, ktx.and_then(|stem| l.ktx.get(stem).copied())));
                     }
                 }
             },
@@ -187,8 +230,8 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
     if t1 - t0 > 10.0 {
         break;
     }
-    if let Some((t, png)) = l.decode.pop() {
-        match mats::make_shipped(t, &png, materials, images) {
+    if let Some((t, bytes, ktx)) = l.decode.pop() {
+        match mats::make_shipped(t, &bytes, ktx.map(|f| (f, mats.formats)), materials, images) {
             Ok((h, glass)) => {
                 mats.tex[t] = h;
                 if glass {
@@ -211,7 +254,8 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
     } else if let Some(name) = l.maps.iter().find(|(n, m)| m[0].is_some() && m[1].is_some() && (0..tex::T_COUNT).filter(|t| mats::maps_name(*t) == Some(n.as_str())).all(|t| mats.tex[t] != Handle::default())).map(|(n, _)| n.clone()) {
         // a pair of maps whose atlas (or atlases) are already materials
         let [n, r] = l.maps.remove(&name).unwrap_or_default();
-        match mats::make_maps(&n.unwrap_or_default(), &r.unwrap_or_default(), images) {
+        let ((n, nk), (r, rk)) = (n.unwrap_or_default(), r.unwrap_or_default());
+        match mats::make_maps(&n, &r, [nk, rk], mats.formats, images) {
             Ok(maps) => {
                 for t in (0..tex::T_COUNT).filter(|t| mats::maps_name(*t) == Some(name.as_str())) {
                     mats::add_maps(mats, t, &maps, materials);
@@ -224,7 +268,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         }
         l.done += 1;
         l.ms[2] += js_sys::Date::now() - t1;
-    } else if l.waiting == 0 {
+    } else if l.waiting == 0 && !l.index_wait {
         for (name, bytes) in l.models.drain() {
             meshgen::provide_model(&name, &bytes);
         }
@@ -284,7 +328,11 @@ fn frame(
         }
     }
     mats.retune(&tune, materials, paints);
-    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
+    if (tune.dpr, tune.mpix) != c.cap {
+        c.cap = (tune.dpr, tune.mpix);
+        screen::set(tune.dpr, tune.mpix);
+    }
+    c.mirror.apply(&mut game.scene, tune.shadow_cull > 0.5, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
     grass.note(&mut c.mirror.seen);
     let cam = game.camera();
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
@@ -315,6 +363,8 @@ fn frame(
 /// reported through `hw.loading`.
 #[wasm_bindgen]
 pub fn boot() {
+    let quality = Quality::from_page();
+    screen::install(!quality.high);
     App::new()
         .add_plugins(
             DefaultPlugins
@@ -325,13 +375,13 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin))
         .insert_non_send(Client::default())
-        .insert_resource(Quality::from_page())
+        .insert_resource(quality)
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
-        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, character::update, frame, (lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), mats::choose_family, lights::setup, rain::setup, stars::setup, fire::setup))
+        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, grade::apply, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 

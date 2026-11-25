@@ -7,13 +7,13 @@
 //! `gfx <name> <value>` (see `Tune`), which is how they were chosen.
 use crate::mats::Mats;
 use bevy::{
-    anti_alias::taa::TemporalAntiAliasing,
+    anti_alias::{contrast_adaptive_sharpening::ContrastAdaptiveSharpening, taa::TemporalAntiAliasing},
     camera::Exposure,
     core_pipeline::tonemapping::Tonemapping,
     light::{
         atmosphere::{Falloff, PhaseFunction, ScatteringMedium, ScatteringTerm},
         light_consts::lux,
-        Atmosphere, AtmosphereEnvironmentMapLight, CascadeShadowConfigBuilder, DirectionalLightShadowMap, GlobalAmbientLight, SunDisk,
+        Atmosphere, AtmosphereEnvironmentMapLight, CascadeShadowConfigBuilder, DirectionalLightShadowMap, GeneratedEnvironmentMapLight, GlobalAmbientLight, SunDisk,
     },
     pbr::{AtmosphereSettings, ContactShadows, ScreenSpaceAmbientOcclusion},
     render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection},
@@ -144,9 +144,15 @@ tune! {
     strip_lm: 160000.0,
     indoor_fill: 0.12,
     indoor_ev: 0.7,
-    /// the nearest headlamps cast shadows; near lamps cast screen-space contact shadows
+    /// the nearest headlamps cast shadows; near lamps cast screen-space contact shadows, the
+    /// nearest `contact_n` of them (lamps and headlamps within 40 m)
     head_shadow: 1.0,
     contact: 1.0,
+    contact_n: 2.0,
+    /// how far a street lamp's and a lit shop front's light reaches, metres (a lamp's reaches
+    /// the next lamp's pool: they stand 30 m apart along a street, on alternate sides)
+    lamp_range: 40.0,
+    spill_range: 11.0,
     /// the weather on the ground (`ground.wesl`): how wet (0 dry .. 1 just rained on: darker,
     /// glossier, puddles in the low spots), how readily puddles form, and rain falling now
     /// (rings on the puddles, streaks in the air)
@@ -196,6 +202,25 @@ tune! {
     leather_coat: 0.1,
     metal_rough: 0.8,
     eye_coat: 1.0,
+    /// the render resolution (`screen.rs`): at most this many device pixels to a CSS pixel and
+    /// this many million pixels in all (0 = the page's: `?dpr=`, `?mpix=`, or the defaults)
+    dpr: 0.0,
+    mpix: 0.0,
+    /// sun shadows: 1 = the flat ground, things that glow and the far forms of trees cast none
+    /// (`mirror::shadow_free`), 0 = everything the core says casts one does
+    shadow_cull: 1.0,
+    /// small things (people, cars, street furniture: `mirror::SmallCaster`) cast sun shadows
+    /// only this near the camera, metres (0 = at any distance)
+    shadow_small: 60.0,
+    /// the sky's light probe (`probe_gate`): 1 = filtered again only when the sky changes,
+    /// 0 = every frame
+    probe_gate: 1.0,
+    /// sharpening after the temporal anti-aliasing (AMD's contrast-adaptive sharpening; 0 = off,
+    /// 1 = the most), and the colour grade (`grade.rs`: 0 off, 1 the neutral table, 2 the
+    /// late-90s print) and how much of it
+    cas: 0.5,
+    grade: 2.0,
+    grade_k: 1.0,
 }
 
 pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
@@ -328,6 +353,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         Msaa::Off,
         TemporalAntiAliasing::default(),
         ScreenSpaceAmbientOcclusion::default(),
+        ContrastAdaptiveSharpening { enabled: tune.cas > 0.0, sharpening_strength: tune.cas, denoise: false },
     )).id();
     if quality.high {
         commands.entity(camera).insert(ContactShadows::default());
@@ -409,6 +435,7 @@ pub fn apply(
             if tune.ssao > 0.5 { c.insert(ScreenSpaceAmbientOcclusion::default()); } else { c.remove::<ScreenSpaceAmbientOcclusion>(); }
             if tune.taa > 0.5 { c.insert(TemporalAntiAliasing::default()); } else { c.remove::<TemporalAntiAliasing>(); }
             c.insert(if tune.agx > 0.5 { Tonemapping::AgX } else { Tonemapping::AcesFitted });
+            c.insert(ContrastAdaptiveSharpening { enabled: tune.cas > 0.0, sharpening_strength: tune.cas, denoise: false });
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black
@@ -442,5 +469,51 @@ pub fn apply(
         if mats.lit[t] {
             set(materials, h, tune.window_day + (tune.window_night - tune.window_day) * dark);
         }
+    }
+}
+
+/// What the sky light probe was last filtered for, and how many more frames it is filtered.
+#[derive(Default)]
+pub struct ProbeGate {
+    key: Option<[f32; 6]>,
+    hold: u32,
+    frames: u32,
+    /// the generator, while it is taken off the camera
+    parked: Option<GeneratedEnvironmentMapLight>,
+}
+
+/// The sky's light on everything (`AtmosphereEnvironmentMapLight`) is a cube map of the sky that
+/// Bevy draws every frame and then filters into a blurred map for reflections and a map of the
+/// light from each direction, at ~2 ms of GPU a frame (`lightprobe_radiance_map`,
+/// `lightprobe_irradiance_map`), whether or not the sky changed. Bevy has no setting for that,
+/// but the filtering is driven by the camera's `GeneratedEnvironmentMapLight` and writes into
+/// the images of its `EnvironmentMapLight`: with the generator taken off the camera the
+/// filtered maps stay as they were last made and keep lighting the scene. So the generator is on
+/// the camera only for a few frames after the sky changes (the hour, the haze and fog, a big
+/// change in the camera's height), and for a few frames every two seconds in case a change was
+/// missed or the filter's pipelines were not ready the first time (harness/tasks/gpu.md, GP4).
+/// The sky's own cube map is still drawn every frame (cheap), so a refilter is never stale.
+pub fn probe_gate(tune: Res<Tune>, sky: Res<Sky>, feed: Res<crate::Feed>, mut st: Local<ProbeGate>, mut commands: Commands, cam: Query<(Entity, Option<&GeneratedEnvironmentMapLight>, Has<bevy::light::EnvironmentMapLight>), With<Camera3d>>) {
+    let Ok((e, gen, filtered)) = cam.single() else { return };
+    st.frames += 1;
+    let key = [(feed.hour * 50.0).round(), (sky.mist_applied.0 * 1e7).round(), (sky.mist_applied.1 * 1e7).round(), tune.mist_h, tune.fog_h, (feed.cam.y / 40.0).round()];
+    let changed = st.key.replace(key) != Some(key);
+    // until the world is up (the filter's pipelines compile while it loads), and whenever
+    // something changed or every two seconds: on for a few frames
+    if tune.probe_gate < 0.5 || st.frames < 600 || !filtered {
+        st.hold = st.hold.max(1);
+    } else if changed || st.frames % 120 == 0 {
+        st.hold = 3;
+    }
+    if st.hold > 0 {
+        st.hold -= 1;
+        if gen.is_none() {
+            if let Some(g) = st.parked.take() {
+                commands.entity(e).insert(g);
+            }
+        }
+    } else if let Some(g) = gen {
+        st.parked = Some(g.clone());
+        commands.entity(e).remove::<GeneratedEnvironmentMapLight>();
     }
 }

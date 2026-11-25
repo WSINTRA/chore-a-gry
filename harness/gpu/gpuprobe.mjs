@@ -6,6 +6,14 @@
 //
 //   node gpu/gpuprobe.mjs [--spots a,b] [--toggles] [--secs 4] [--size 1280x720] [--quality low]
 //                         [--out out/gpu/data] [--tag name] [--no-shots]
+//                         [--dpr 2] [--url http://127.0.0.1:4173] [--channel chrome] [--query k=v&..]
+//                         [--pre "gfx dpr 2; ..."] [--toggle-list a,b]
+//
+// --dpr: the window's device pixel ratio (Playwright's deviceScaleFactor: a Retina window is
+// --size in CSS pixels, drawn at --dpr times that by default). --url: measure the page another
+// server serves (tools/serve/serve.mjs) instead of this file's own. --channel chrome: the
+// installed Chrome rather than Playwright's Chromium. --query: more of the page's address
+// (`tex=png`, `dpr=1`). --pre: game commands run once before the first spot.
 //
 // Run it on the build machine after a WebGPU build:
 //   CAG_SLOT=gpuperf harness/remote.sh sh 'cd harness && node gpu/gpuprobe.mjs --toggles'
@@ -26,7 +34,7 @@ const SECS = Number(flag('secs', '4'))
 const [W, H] = flag('size', '1280x720').split('x').map(Number)
 const QUALITY = flag('quality', '')
 const OUT = path.resolve(HARNESS, flag('out', 'out/gpu/data'))
-const TAG = flag('tag', `${W}x${H}${QUALITY ? '-' + QUALITY : ''}`)
+const TAG = flag('tag', `${W}x${H}${QUALITY ? '-' + QUALITY : ''}${argv.includes('--dpr') ? '@' + argv[argv.indexOf('--dpr') + 1] + 'x' : ''}`)
 const TOGGLES = has('toggles')
 const SHOTS = !has('no-shots')
 const CAPPED = has('capped')
@@ -35,6 +43,12 @@ const PKG = flag('pkg', '')
 // --profile: sample the main thread (Chrome's profiler) at each spot and say where the wasm frame goes
 const PROFILE = has('profile')
 const REPEAT = Number(flag('repeat', '1'))
+const DPR = Number(flag('dpr', '1'))
+const URL_BASE = flag('url', '')
+const CHANNEL = flag('channel', '')
+const QUERY = flag('query', '')
+const PRE = flag('pre', '')
+const HEADED = has('headed')
 
 // Where a sampled stack's time goes. Self time by the crate of the innermost function; inclusive
 // time by stage, for a stack with any frame matching the pattern (first match of each stage).
@@ -135,6 +149,17 @@ const TOGGLE_LIST = [
   ['char', 'gfx char 0', 'gfx char 1'],
   ['wet+puddles', 'gfx wet 0; gfx puddles 0', 'gfx wet 0.3; gfx puddles 1'],
   ['stars', 'gfx stars 0', 'gfx stars 1'],
+  // the quick wins of harness/tasks/gpu.md, each put back as it was before (so the change
+  // measured is the cost of not having it): GP2 the render resolution uncapped (with --dpr 2),
+  // GP3 every sun-shadow caster the core asks for, GP18 contact shadows from every lamp within
+  // 40 m and the old lamp reach, GP4 the sky probe filtered every frame, GP6 no sharpening, no grade
+  ['dpr uncapped', 'gfx dpr 4; gfx mpix 99', 'gfx dpr 0; gfx mpix 0'],
+  ['all casters', 'gfx shadow_cull 0; gfx shadow_small 0', 'gfx shadow_cull 1; gfx shadow_small 60'],
+  ['contact all', 'gfx contact_n 99', 'gfx contact_n 2'],
+  ['lamp reach 30', 'gfx lamp_range 30; gfx spill_range 8', 'gfx lamp_range 40; gfx spill_range 11'],
+  ['probe every frame', 'gfx probe_gate 0', 'gfx probe_gate 1'],
+  ['no cas', 'gfx cas 0', 'gfx cas 0.5'],
+  ['no grade', 'gfx grade 0', 'gfx grade 2'],
 ]
 // which toggles mean anything where (night-only things only at night, and so on)
 const TOGGLES_AT = {
@@ -147,8 +172,10 @@ const TOGGLES_AT = {
 }
 // --toggle-spots a,b: only toggle at these spots (the rest are measured as they stand)
 const TOGGLE_SPOTS = flag('toggle-spots', '')
+// --toggle-list a,b: only these toggles (at every spot toggled), in place of TOGGLES_AT
+const TOGGLE_ONLY = flag('toggle-list', '')
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json' }
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json', '.ktx2': 'image/ktx2' }
 function serve() {
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
@@ -205,12 +232,13 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true })
   const shotDir = path.join(OUT, '..', 'shots')
   if (SHOTS) fs.mkdirSync(shotDir, { recursive: true })
-  const { server, port } = await serve()
+  const { server, port } = URL_BASE ? { server: { close() {} }, port: 0 } : await serve()
   const browser = await chromium.launch({
-    headless: true,
+    headless: !HEADED,
+    ...(CHANNEL ? { channel: CHANNEL } : {}),
     args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--enable-webgpu-developer-features', ...(CAPPED ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync'])],
   })
-  const page = await browser.newPage({ viewport: { width: W, height: H } })
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR })
   const errors = []
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || /panicked|RuntimeError|lost/i.test(m.text())) errors.push(`[${m.type()}] ${m.text().slice(0, 400)}`) })
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + String(e).slice(0, 300)))
@@ -226,7 +254,7 @@ async function main() {
     } catch (e) { /* redirects, aborted */ }
   })
   const t0 = Date.now()
-  await page.goto(`http://127.0.0.1:${port}/?auto=test&client=webgpu${QUALITY ? '&quality=' + QUALITY : ''}`)
+  await page.goto(`${URL_BASE || 'http://127.0.0.1:' + port}/?auto=test&client=webgpu${QUALITY ? '&quality=' + QUALITY : ''}${QUERY ? '&' + QUERY : ''}`)
   await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
   const loadSecs = (Date.now() - t0) / 1000
   await page.evaluate(() => document.getElementById('hud') && (document.getElementById('hud').style.visibility = 'hidden'))
@@ -258,10 +286,11 @@ async function main() {
     return t
   }
   const measure = async () => { const counted = await plainWindow(); const timed = await timedWindow(); return { plain: counted, counted, timed } }
-  const result = { tag: TAG, size: { w: W, h: H }, quality: QUALITY || 'high', loadSecs, when: new Date().toISOString(), adapter: null, spots: {} }
-  result.adapter = await page.evaluate(() => ({ ...window.__gp.adapter, deviceFeatures: window.__gp.deviceFeatures, hasTimestamps: window.__gp.hasTimestamps, requested: window.__gp.requested, ua: navigator.userAgent, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, crossOriginIsolated: self.crossOriginIsolated, sab: typeof SharedArrayBuffer !== 'undefined' }))
+  const result = { tag: TAG, size: { w: W, h: H }, dpr: DPR, query: QUERY, pre: PRE, quality: QUALITY || 'high', loadSecs, when: new Date().toISOString(), adapter: null, spots: {} }
+  result.adapter = await page.evaluate(() => ({ ...window.__gp.adapter, deviceFeatures: window.__gp.deviceFeatures, hasTimestamps: window.__gp.hasTimestamps, requested: window.__gp.requested, ua: navigator.userAgent, dpr: devicePixelRatio, realDpr: window.__cagRealDpr ?? devicePixelRatio, cores: navigator.hardwareConcurrency, crossOriginIsolated: self.crossOriginIsolated, sab: typeof SharedArrayBuffer !== 'undefined' }))
   result.download = Object.fromEntries(Object.entries(dl).map(([k, b]) => [k, r2(b / 2 ** 20)]))
   console.log(`ready in ${loadSecs}s; adapter ${JSON.stringify(result.adapter.info)}; timestamps ${result.adapter.hasTimestamps}`)
+  if (PRE) await steps(PRE + '; wait 1')
   for (const [name, spot] of spots) {
     console.log(`== ${name}: ${spot.what}`)
     try { await runSpot(name, spot) } catch (e) {
@@ -275,6 +304,8 @@ async function main() {
   async function runSpot(name, spot) {
     await steps(spot.steps)
     const snap = await page.evaluate(() => window.hwTest.snapshot())
+    // the size the game draws at (the canvas's own pixels) and the size it is shown at
+    const canvas = await page.evaluate(() => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]; return c ? { w: c.width, h: c.height, cssW: c.clientWidth, cssH: c.clientHeight } : null })
     if (SHOTS) await page.screenshot({ path: path.join(shotDir, `${name}${QUALITY ? '-' + QUALITY : ''}.png`) })
     // other work on the build machine slows some windows: keep the fastest of `--repeat` windows
     let base = await measure()
@@ -285,7 +316,7 @@ async function main() {
       if (b.plain.frameMs.mean < base.plain.frameMs.mean) base = b
     }
     base.repeats = repeats
-    const rec = { what: spot.what, steps: spot.steps, snap: { nodes: snap.nodes, cells: snap.cells, humans: snap.humans, cars: snap.cars, props: snap.props, hour: snap.hour, x: snap.x, z: snap.z }, ...base, toggles: {} }
+    const rec = { what: spot.what, steps: spot.steps, canvas, snap: { nodes: snap.nodes, cells: snap.cells, humans: snap.humans, cars: snap.cars, props: snap.props, hour: snap.hour, x: snap.x, z: snap.z }, ...base, toggles: {} }
     if (PROFILE) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Profiler.enable')
@@ -301,12 +332,12 @@ async function main() {
       console.log(`  profile over ${w.frames} frames: ` + rec.profile.stages.filter(([, ms]) => ms).map(([n, ms]) => `${n.trim()} ${r2(ms / Math.max(1, w.frames))}`).join(', '))
       await cdp.detach()
     }
-    console.log(`  plain ${base.plain.fps} fps (${base.plain.frameMs.mean} ms, p95 ${base.plain.frameMs.p95}); wasm ${base.counted.wasmMs && base.counted.wasmMs.mean} ms; gpu ${base.timed.gpuMs} ms; draws ${base.counted.draws}; tris ${base.counted.tris}; passes ${base.counted.passesPerFrame}; tex ${base.counted.mem.texMB} MB`)
+    console.log(`  canvas ${canvas && canvas.w}x${canvas && canvas.h}; plain ${base.plain.fps} fps (${base.plain.frameMs.mean} ms, p95 ${base.plain.frameMs.p95}); wasm ${base.counted.wasmMs && base.counted.wasmMs.mean} ms; gpu ${base.timed.gpuMs} ms; draws ${base.counted.draws}; tris ${base.counted.tris}; passes ${base.counted.passesPerFrame}; tex ${base.counted.mem.texMB} MB`)
     if (TOGGLES && (!TOGGLE_SPOTS || TOGGLE_SPOTS.split(',').includes(name))) {
       // A/B/A: the spot as it stands just before and just after each change, so that the load
       // other work puts on the machine drifts out of the difference
       const best = async () => { let p = await plainWindow(); for (let i = 1; i < REPEAT; i++) { const x = await plainWindow(); if (x.frameMs.mean < p.frameMs.mean) p = x } return p }
-      for (const [label, off, on] of TOGGLE_LIST.filter(([l]) => (TOGGLES_AT[name] || []).includes(l))) {
+      for (const [label, off, on] of TOGGLE_LIST.filter(([l]) => (TOGGLE_ONLY ? TOGGLE_ONLY.split(',') : TOGGLES_AT[name] || []).includes(l))) {
         const pre = await best()
         await steps(off + '; wait 1.5')
         const plain = await best()

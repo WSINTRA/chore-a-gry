@@ -55,7 +55,13 @@ a run shows what frames cost (`fps` in the report is then the real rate).
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
 cached (`--pkg` serves another build in place of the present one, to compare).
 
-`node gpu/gpuprobe.mjs [--toggles] [--profile] [--size WxH] [--repeat N]` measures what a frame of
+The page's address also takes `?dpr=<ratio>` and `?mpix=<millions>` (the WebGPU client's render
+resolution: by default a Retina window is drawn at its CSS size, `webgpu/src/screen.rs`) and
+`?tex=png|bc|astc` (which copies of the shipped textures it downloads: by default the
+block-compressed KTX2 files `tools/maps` makes, BC where the GPU takes it, else ASTC, else PNG).
+
+`node gpu/gpuprobe.mjs [--toggles] [--profile] [--size WxH] [--repeat N] [--dpr 2] [--url <page>]`
+`[--toggle-list a,b] [--query k=v] [--pre <commands>]` measures what a frame of
 the WebGPU client costs at eight heavy spots: frame and wasm time, GPU time per pass (timestamp
 queries it adds itself), draws, triangles, GPU memory, and each renderer feature turned off in
 turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` from it
