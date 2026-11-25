@@ -7,7 +7,7 @@
 //! `gfx <name> <value>` (see `Tune`), which is how they were chosen.
 use crate::mats::Mats;
 use bevy::{
-    anti_alias::taa::TemporalAntiAliasing,
+    anti_alias::{contrast_adaptive_sharpening::ContrastAdaptiveSharpening, taa::TemporalAntiAliasing},
     camera::Exposure,
     core_pipeline::tonemapping::Tonemapping,
     light::{
@@ -215,6 +215,12 @@ tune! {
     /// the sky's light probe (`probe_gate`): 1 = filtered again only when the sky changes,
     /// 0 = every frame
     probe_gate: 1.0,
+    /// sharpening after the temporal anti-aliasing (AMD's contrast-adaptive sharpening; 0 = off,
+    /// 1 = the most), and the colour grade (`grade.rs`: 0 off, 1 the neutral table, 2 the
+    /// late-90s print) and how much of it
+    cas: 0.5,
+    grade: 2.0,
+    grade_k: 1.0,
 }
 
 pub fn smooth(x: f32, a: f32, b: f32) -> f32 {
@@ -347,6 +353,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         Msaa::Off,
         TemporalAntiAliasing::default(),
         ScreenSpaceAmbientOcclusion::default(),
+        ContrastAdaptiveSharpening { enabled: tune.cas > 0.0, sharpening_strength: tune.cas, denoise: false },
     )).id();
     if quality.high {
         commands.entity(camera).insert(ContactShadows::default());
@@ -428,6 +435,7 @@ pub fn apply(
             if tune.ssao > 0.5 { c.insert(ScreenSpaceAmbientOcclusion::default()); } else { c.remove::<ScreenSpaceAmbientOcclusion>(); }
             if tune.taa > 0.5 { c.insert(TemporalAntiAliasing::default()); } else { c.remove::<TemporalAntiAliasing>(); }
             c.insert(if tune.agx > 0.5 { Tonemapping::AgX } else { Tonemapping::AcesFitted });
+            c.insert(ContrastAdaptiveSharpening { enabled: tune.cas > 0.0, sharpening_strength: tune.cas, denoise: false });
         }
     }
     // a little cool fill, so the far side of things and moonless nights are never plain black

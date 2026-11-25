@@ -7,6 +7,7 @@
 mod assets;
 mod character;
 mod fire;
+mod grade;
 mod grass;
 mod lights;
 mod mats;
@@ -334,13 +335,13 @@ pub fn boot() {
                 // nothing is loaded through Bevy's asset server, and it must not go looking for .meta files
                 .set(AssetPlugin { meta_check: AssetMetaCheck::Never, ..default() }),
         )
-        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin))
+        .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin, grade::plugin))
         .insert_non_send(Client::default())
         .insert_resource(quality)
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, grade::apply, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 

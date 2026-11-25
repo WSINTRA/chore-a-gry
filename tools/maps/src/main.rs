@@ -6,6 +6,7 @@
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --all   # everything
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --full  # maps at the delivered size, occlusion kept (for comparing)
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf  # only the photographic surface sets
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --grade # only the colour grades
 //!
 //! What it writes, per model `<name>`:
 //!
@@ -23,9 +24,13 @@
 //!
 //! The colour atlases are downloaded as delivered (`assets/<name>.png`).
 //!
+//! It writes the colour grades the WebGPU client compiles in (`grade.rs`: `grade_neutral.png`,
+//! `grade_print.png`).
+//!
 //! It also makes the files of the photographic surface sets in `assets/textures/<set>/`
 //! (`surf.rs`; assets/MAPS.md, "Photographic surfaces"): `game/assets/surf_<set>.png` and
 //! `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
+mod grade;
 mod ids;
 mod surf;
 
@@ -114,6 +119,10 @@ fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (src, dst) = (root.join("game/assets"), root.join("game/assets-webgpu"));
     fs::create_dir_all(&dst).expect("output folder");
+    if args.iter().any(|a| a == "--grade") {
+        println!("colour grades                  {:>8} bytes", grade::run(&dst));
+        return;
+    }
     let mut names: Vec<String> = fs::read_dir(&src).expect("game/assets").filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
     names.sort();
     let (mut before, mut after, mut made) = ([0u64; 3], [0u64; 3], 0);
@@ -171,6 +180,9 @@ fn main() {
     if all || !lut.exists() {
         let bytes = save(&lut, ids::LUT as u32, ids::LUT as u32, &ids::skin_lut());
         println!("skin_lut.png                   {} x {}  {bytes:>8} bytes", ids::LUT, ids::LUT);
+    }
+    if all || !dst.join("grade_print.png").exists() {
+        println!("colour grades                  {:>8} bytes", grade::run(&dst));
     }
     let s = surf::run(&root, all);
     println!("surfaces         colour {:5.2} MB, normal {:5.2} MB, roughness {:5.2} MB", mb(s[0]), mb(s[1]), mb(s[2]));
