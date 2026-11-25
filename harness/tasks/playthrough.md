@@ -74,7 +74,7 @@ from `report.html` and from the frames.
   down. Likely `core/src/story/director.rs` (talk approach and `go` with a vehicle), `jobs.rs`
   `Sim::job_story`. Fixed when: `--continuous --scene 03 --until 04` finishes 04 without the run
   having to get down (`dismount` events), or the objective says to.
-- [ ] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
+- [x] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
   `gpu-1/05-crossing-over` 0:44-1:26: one lad down within a second, the stage moves on with the
   other untouched (`frames/t00044.jpg`, `t00045.jpg`); lad-two then stays chest to chest with
   Ladjo, bodies through each other, pushing him across The Green into the road and a parked car
@@ -82,6 +82,19 @@ from `report.html` and from the frames.
   her fell back to a jump). The fight HUD stays up throughout. Likely `core/src/fight.rs` (street
   fight end and release). Fixed when: the fight runs several exchanges and both lads back off when
   it ends; the walk to Maureen needs no jump.
+  (Done. Over in a second: the scenarios fought story fights at `box edge 4` (a cross put a man
+  down), a street man stays down the first time, and the coward ran the moment his mate fell,
+  untouched. Now `box edge 2`, a story's man gets up once if his style has it in him and its
+  coward has his go before he runs, and the harness's fighter goes for the scene's men first.
+  Locked on: a man the stage gave back to the director kept the lock (`box_lock` only let go of
+  a fighter who was out), so the lock, the fight camera and W walked Ladjo into him. Now the
+  lock lets go of anybody the director has, the stage stands down from them
+  (`Sim::boxing_release`), and when it ends they let him be: one on the floor stays down a good
+  while, the rest walk off the way that is clear (`Director::send_off`); a fight the police break
+  up ends there instead of "they're not done with you". `story::director::tests::a_story_fight_has_exchanges_and_the_losers_leave_him_be`;
+  batch `fix-fights` 05: 18 s of exchanges, the walk to Maureen 1 s, no jump. What still spoils
+  05 is the police: the fight rings them after 11 s and a panda runs Ladjo down on The Green
+  (`fix-fights/05-crossing-over` 1:02), P1/P2.)
 
 ## Things vanishing, popping and jumping in view
 
@@ -251,19 +264,40 @@ from `report.html` and from the frames.
   3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an
   escorting constable (`09` 7:28). Likely `core/src/sim/camera.rs` (collide with props, trees and
   people). Fixed when: none of these frames show the inside of a thing.
-- [ ] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
+- [x] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
   the ride's lines end at 0:52; the van passes Skelby Market Place at 2:18 and drops him on Lowther
   Street at 3:22 (`frames/t00138.jpg`, `t00202.jpg`). Likely `story/scenes/06-market-day.txt` mark
   `drop`, `core/src/driven.rs`. Fixed when: the ride ends at the market soon after the lines.
-- [ ] **P31 Getting stuck on the way.** The ride home from the fair stops against the Fair Field
+  (Done: the ride arrived only within 11 m of the mark, and `drop` is 5 m back from the market's
+  front on its own ground, 12 m and more from the lane; the van passed it, drove on with no route
+  left and came back round by chance. It now pulls up at the point of the road it is driving
+  along that is nearest the mark (`Driven::stop`), the first time it gets there:
+  `driven::tests::she_pulls_up_at_the_market_the_first_time_she_gets_there`.)
+- [x] **P31 Getting stuck on the way.** The ride home from the fair stops against the Fair Field
   hedge for 30 s (`06-the-horse-fair` 1:58-2:28, `frames/t00125.jpg`; the run jumped); the trap
   backs and fills by a bench on The Green (`03-graft` 4:42); the `cover1` mark in 10 is behind the
   racking (0:44-1:06, `frames/t00050.jpg`); he walks into the wall beside the store-room door
   (`10` 0:28). Some may be the driver; check each with the video. Fixed when: no `travel` findings
   in those runs.
-- [ ] **P32 He walks through the trap's wheel and shafts to board it.** `gpu-1/02-the-green` 2:54
+  (Done. All four were the driver steering a straight line off the road graph: into the Fair
+  Field's hedge (the nearest road is across it), at a bench, at the store room's wall beside its
+  door and behind the racking. The game now finds a way round what is solid (`Sim::clear_way`,
+  `core/src/sim/way.rs`, harness command `way` and snapshot field `way`): through a field's
+  gate or a doorway; the driver follows it for the stretches off the road graph, asks it again
+  when stuck, and starts a journey over when he is pulled out of the seat. `sim::way::tests`
+  (a gateway in a thin wall, from the open and hard against it; out of the store room by its
+  door). The way round off the road is taken at a walk (at a trot over the pavement the mare ran a
+  walker down and brought the police). Batches `fix-fights` (06-market-day, 10: the floor stage
+  4 s, was 44 s) and `fix-fights-b` (03, 06-the-horse-fair: the ride home walks across the Fair
+  Field to its gate and on home, 164 s): no `travel` finding.)
+- [x] **P32 He walks through the trap's wheel and shafts to board it.** `gpu-1/02-the-green` 2:54
   (`frames/t00174.jpg`), `02-the-green-try1` 4:15 (`t00255.jpg`). Likely `core/src/sim.rs`
   boarding point for traps. Fixed when: he walks round to the seat.
+  (Done: `Sim::try_enter` took anybody closer in than the door's line as being on the wrong side
+  and sent him round the far corner, across the trap; a trap's step is always on his side, so he
+  went through the wheel or the shafts. Now one on the right side steps out to the door's line
+  and goes along it, or round the near corner from off an end; `sim::tests::he_walks_round_to_the_trap_step_not_through_the_wheel_or_the_shafts`
+  tries 144 starts round a trap; scenario `mount-trap`.)
 
 ## Light, materials and the WebGL client
 

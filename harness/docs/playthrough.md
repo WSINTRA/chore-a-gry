@@ -39,8 +39,12 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
   `map_json`, edges joined at their ends), on the pavement on foot and on the left in a vehicle,
   steered with W/A/S/D, Shift and the mouse in real time. On foot the mouse turns the follow
   camera toward the next point of the route; at the wheel or the reins A/D steer (which way is
-  tried once the vehicle is rolling) and the speed is kept to what the turns ahead allow. When it
-  is blocked it jumps, sidesteps or reverses; when that fails, or it takes too long, or he stands
+  tried once the vehicle is rolling) and the speed is kept to what the turns ahead allow. The
+  stretches off the road graph (from where he stands to the road, out of a field, from the road
+  to a mark behind racking) follow the game's way round what is solid (`way`,
+  `core/src/sim/way.rs`: through a field's gate or a doorway, round a bench). When it is blocked
+  it jumps, sidesteps or reverses and asks the game for a way round to a point further on
+  (`ap_way`); when that fails, or it takes too long, or he stands
   on the target and the stage does not finish, it falls back to the scenario's jump and logs why
   (`travel_fallback`). As a player would, it gets down from a vehicle when a stage will not finish
   with him on it (`dismount`), mounts the scene's vehicle again for a `ride` stage, takes a car
@@ -76,7 +80,7 @@ Per run (`<scene>/`, or `continuous/`):
   subtitle box over a HUD element), `field` (`story_flags` and the other long fields when they
   change), `console.error`, `console.warn`, `pageerror`, `http` (a 404 or a failed request),
   `cmd`, `stage_step`, `travel_start`, `dismount`, `remount`, `stage_retry` / `travel_end` / `travel_fallback`, `ap_stuck`, `ap_cal`,
-  `timeout`, `check`, `scene`, `followed_on`, `continuity_jump`.
+  `ap_way` (a way round asked for: why, found), `timeout`, `check`, `scene`, `followed_on`, `continuity_jump`.
 - `frames/tNNNNN.jpg`: a frame a second (640 wide; `t00042.jpg` is 0:42).
 - `ev/eNNNNNN.jpg`: a full-size frame just after every line and every cut-scene shot begins
   (tenths of a second).
@@ -131,9 +135,10 @@ weather or place wrong for the scene; anything against `docs/STORY.md`. Write ea
 ## Known limits
 
 - The driver follows the road graph's centre lines (offset to a pavement or lane by the road's
-  class); it does not know about parked cars, kerbs or bollards, so it can be blocked where a
-  player would steer round; a blocked journey is logged and jumped, not counted as a game bug
-  unless the frames show one.
+  class); off them, and when it is blocked, it follows the game's way round what is solid
+  (`way`), which knows walls, hedges, fences and props with colliders but not moving traffic;
+  a journey still blocked is logged and jumped, not counted as a game bug unless the frames show
+  one.
 - Box fights are fought by `box auto on`, scene vehicles are mounted with `story mount` and the
   chases start in a spawned hatch, as in the scenarios.
 - Frame rates are measured while filming, so they are lower than in play; the `fps` check is

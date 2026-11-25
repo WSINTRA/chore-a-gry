@@ -9,6 +9,9 @@ use crate::sim::{Ai, Driver, Sim};
 pub struct Driven {
     pub(crate) car: u32,
     pub(crate) to: (f32, f32),
+    /// Where it pulls up: the point of the road it is driving along nearest `to` (a place's
+    /// front can be well back from the kerb, so `to` itself may never be passed close).
+    pub(crate) stop: (f32, f32),
     /// Who is at the wheel (a townsperson look, `render::ped_model`).
     pub(crate) look: u32,
     /// The junctions to pass, in order.
@@ -123,12 +126,14 @@ impl Sim {
             c.vz = 0.0;
         }
         let next = path.get(2).copied().unwrap_or(path[1]);
+        let at = dd.at(there.s).0;
+        let stop = (at[0], at[1]);
         let c = &mut self.cars[ci];
         c.driver = Driver::Ai;
         c.hb = false;
         c.ai = Some(Ai { fi: path[0] as i32, ti: path[1] as i32, ni: next as i32, ..Default::default() });
         self.player.car = Some(car);
-        self.driven = Some(Driven { car, to, look, path, arrived: false, t: 0.0 });
+        self.driven = Some(Driven { car, to, stop, look, path, arrived: false, t: 0.0 });
         true
     }
 
@@ -156,7 +161,9 @@ impl Sim {
             self.driven = None;
             return;
         }
-        if (c.x - d.to.0).hypot(c.z - d.to.1) < 11.0 {
+        // there: alongside the place on the road it was making for (the lane is a few metres off
+        // the centre line, a pull-in a few more)
+        if (c.x - d.stop.0).hypot(c.z - d.stop.1) < 9.0 || (c.x - d.to.0).hypot(c.z - d.to.1) < 11.0 {
             d.arrived = true;
         }
         // (a story scene must end: a van that has got itself lost is put where it was going)
@@ -239,6 +246,43 @@ mod tests {
         assert_eq!(s.player.car, Some(id), "he rode in it");
         s.driven_end();
         assert!(s.player.car.is_none() && (s.player.x - c_pos(&s, id).0).hypot(s.player.z - c_pos(&s, id).1) < 3.0, "and gets down beside it");
+    }
+
+    /// Beat 6: Sophi drives him from the shops to the market (`story/scenes/06-market-day.txt`,
+    /// marks `van` and `drop`). The drop is on the market's own ground, back from the road: she
+    /// pulls up on the road beside it, the first time she comes to it, rather than driving on.
+    #[test]
+    fn she_pulls_up_at_the_market_the_first_time_she_gets_there() {
+        let mut s = Sim::new(4);
+        let n = roads::net();
+        let shops = crate::story::places::find("Whinney Garth Shops").expect("the shops");
+        let market = crate::story::places::find("Skelby Market Place").expect("the market");
+        let (vx, vz) = shops.front(-13.0, -6.5);
+        let to = market.front(0.0, -5.0);
+        let h = n.nearest_where(vx, vz, 40.0, |_, e| e.class.traffic()).expect("a road by the shops");
+        let (p, hd) = n.lane(h.edge, h.s, true);
+        s.cars.clear();
+        s.humans.clear();
+        let id = s.spawn_car(CarKind::Van, p[0], p[1], hd, 0);
+        s.player.x = p[0] + 1.0;
+        s.player.z = p[1];
+        s.mount_nearest();
+        assert!(s.driven_start(id, to, 5));
+        let inp = Input::default();
+        let (mut t, mut closest) = (0.0, f32::MAX);
+        while !s.driven_done() && t < 200.0 {
+            s.step(&inp, 1.0 / 30.0);
+            s.humans.clear();
+            s.cars.retain(|c| c.id == id);
+            t += 1.0 / 30.0;
+            let (x, z) = c_pos(&s, id);
+            closest = closest.min((x - to.0).hypot(z - to.1));
+        }
+        let (x, z) = c_pos(&s, id);
+        let d = (x - to.0).hypot(z - to.1);
+        assert!(d < 16.0, "she pulled up {d:.0} m from the market after {t:.0} s");
+        assert!(d < closest + 6.0, "she drove past it ({closest:.0} m off) and came back round to {d:.0} m");
+        assert!(t < 150.0, "and drove there rather than being put there: {t:.0} s");
     }
 
     fn c_pos(s: &Sim, id: u32) -> (f32, f32) {

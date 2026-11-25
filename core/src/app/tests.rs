@@ -274,7 +274,8 @@ fn what_the_page_is_told_is_as_it_was() {
     // before the scene are told as they were. 01-out keeps the prison road clear of traps
     // (`clear kerb 250 traps`): that trap, drawn 202 m from him on the Coast Road, is a car
     // instead (the same draws: `cars` as before; `traps`, `trap_dist`, `hooves`, `nodes`))
-    const GOLDEN: u64 = 0xc30f3e6ac1571089;
+    // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
+    const GOLDEN: u64 = 0x23b11702f8e98e79;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

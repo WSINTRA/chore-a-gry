@@ -242,11 +242,47 @@ function initScript(every) {
   const KEYS = ['w', 'a', 's', 'd', 'shift']
   P.keys = {}
   const setKeys = (want) => { const T = window.hwTest; for (const k of KEYS) { const on = want.has(k); if (on !== !!P.keys[k]) { P.keys[k] = on; on ? T.down(k) : T.up(k) } } }
-  P.stopDriving = () => { setKeys(new Set()); P.ap = null }
+  P.stopDriving = () => { setKeys(new Set()); P.ap = null; P.wayQ = null }
+  // the game's way round what is solid (\`way\`, core/src/sim/way.rs): asked, and answered in a
+  // later snapshot's \`way\` (points \`x,z;x,z\`, or \`none\`)
+  const parseWay = (w) => !w || w === 'none' ? null : w.split(';').map((q) => q.split(',').map(Number))
+  const askWay = (s, a, b, r, cb) => {
+    if (P.wayQ) return false
+    P.wayQ = { prev: s.way, t: P.clock, cb }
+    window.hwTest.cmd(\`way \${a[0].toFixed(1)} \${a[1].toFixed(1)} \${b[0].toFixed(1)} \${b[1].toFixed(1)} \${r}\`)
+    return true
+  }
+  const wayAnswer = (s) => {
+    const q = P.wayQ
+    if (!q || (s.way === q.prev && P.clock - q.t < 0.6)) return
+    P.wayQ = null
+    try { q.cb(parseWay(s.way)) } catch (e) { ev('ap_error', String(e).slice(0, 200)) }
+  }
+  // a stretch of the route from point \`i\` to point \`j\` replaced by a way round (the vehicle
+  // or the walker is \`r\` wide)
+  const reroute = (ap, x, z, j, why) => {
+    const s = window.__hwSnap, r = ap.mode === 'foot' ? 0.45 : ap.vehicle === 'horse' ? 1.0 : 1.2
+    const to = ap.pts[j]
+    return askWay(s, [x, z], to, r, (w) => {
+      if (P.ap !== ap) return
+      if (!w || w.length < 2) { ev('ap_way', { why, found: false }); return }
+      ap.pts = [...w, ...ap.pts.slice(j + 1)]
+      ap.slow = w.length
+      ap.i = 0
+      ap.trail = []
+      ev('ap_way', { why, found: true, pts: w.length, to: to.map(Math.round) })
+    })
+  }
   const drive = (s) => {
     const ap = P.ap, T = window.hwTest
     if (!s || !T || ap.status !== 'go') return
-    const now = P.clock, x = s.x, z = s.z, pts = ap.pts
+    wayAnswer(s)
+    const now = P.clock, x = s.x, z = s.z
+    // the last stretch, off the road (a mark behind racking, a door): the way round, once the
+    // ground there is built
+    { const e = ap.pts[ap.pts.length - 1], n = ap.pts.length
+      if (!ap.tailWay && n >= 2 && Math.hypot(e[0] - x, e[1] - z) < 70) { const k = Math.max(0, n - 2), from = k === 0 ? [x, z] : ap.pts[k]; ap.tailWay = true; if (k > 0) askWay(s, from, e, ap.mode === 'foot' ? 0.45 : ap.vehicle === 'horse' ? 1.0 : 1.2, (w) => { if (P.ap === ap && w && w.length > 2) { ap.pts = [...ap.pts.slice(0, k), ...w]; ev('ap_way', { why: 'last stretch', found: true, pts: w.length }) } }) } }
+    const pts = ap.pts
     const want = new Set()
     const v = s.in_car ? (s.car_kmh || 0) / 3.6 : (s.speed || 0)
     // where along the route he is (the nearest segment a little way back or ahead)
@@ -297,6 +333,10 @@ function initScript(every) {
       ap.trail = []
       P.evf('ap_stuck', { x: Math.round(x), z: Math.round(z), tries: ap.tries, mode: ap.mode })
       if (ap.tries > (s.in_car ? 6 : 8)) { setKeys(new Set()); ap.status = 'stuck'; return }
+      // a way round what is in the way, to a point of the route 25 m or more on (further each try)
+      { let j = bi + 1, d = 0; const want = 25 + 10 * (ap.tries - 1)
+        while (j < pts.length - 1 && d < want) { d += Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]); j++ }
+        reroute(ap, x, z, Math.min(j, pts.length - 1), 'stuck') }
       if (s.in_car) { const sd = (ap.tries % 2) ? 'a' : 'd'; ap.rec = { until: now + 1.6, keys: ['s', sd] } }
       else {
         const seq = [{ keys: ['w'], jump: true, t: 0.8 }, { keys: ['a', 'w'], t: 1.0 }, { keys: ['d', 'w'], t: 1.4 }, { keys: ['s', 'a'], t: 1.0 }, { keys: ['d'], t: 1.6 }, { keys: ['w'], jump: true, t: 0.8 }, { keys: ['a'], t: 2.0 }, { keys: ['s', 'd'], t: 1.2 }]
@@ -339,6 +379,8 @@ function initScript(every) {
       if (turn > 1.0) vt = horse ? 4 : 5.5; else if (turn > 0.5) vt = horse ? 6 : 8.5
       if (Math.abs(err) > 1.2) vt = 4
       if (left < 30) vt = Math.min(vt, Math.max(3, left * 0.35))
+      // a way round off the road (out of a field's gate, over the pavement): at a walk
+      if (bi < (ap.slow || 0) - 1) vt = Math.min(vt, horse ? 2.2 : 3)
       const steer = err * ap.sign
       if (Math.abs(steer) > 0.05) { if (Math.abs(steer) > 0.2 || (P.n % 2)) want.add(steer > 0 ? 'd' : 'a') }
       if (v < vt) want.add('w')
@@ -582,7 +624,30 @@ async function play(browser, base, todo, dir, label) {
     await ev('ap_cal', { radPerPx })
   }
 
+  // ---- the game's way round what is solid (`way`, core/src/sim/way.rs) for the first stretch of
+  // a route, off the road graph (out of a field by its gate, round a bench, out of a doorway)
+  const askWay = async (a, b, r) => {
+    const prev = (await snap()).way
+    await call('cmd', `way ${a[0].toFixed(1)} ${a[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)} ${r}`)
+    let s
+    for (let k = 0; k < 12; k++) { await wait(0.05); s = await snap(); if (s.way !== prev) break }
+    return !s.way || s.way === 'none' ? null : s.way.split(';').map((q) => q.split(',').map(Number))
+  }
+  const plan = async (from, to, m) => {
+    const route = planRoute(graph, from, to, m)
+    const pts = route.pts
+    if (pts.length < 2 || Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) < 1.5) return route
+    const w = await askWay(pts[0], pts[1], m === 'foot' ? 0.45 : m === 'horse' ? 1.0 : 1.2)
+    if (!w || w.length <= 2) return route
+    const out = [...w, ...pts.slice(2)]
+    let len = 0
+    for (let i = 1; i < out.length; i++) len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1])
+    // (off the road, over the verge and the pavement: at a walk, as a player would)
+    return { pts: out, len, how: route.how + ' + a way round', slow: w.length }
+  }
+
   // ---- a journey to where the stage wants him (what `story goto` / `job goto` would jump to)
+  let outOfSeat = 0
   const travel = async (kind, verb, raw, again = false) => {
     let s = await snap()
     const n0 = s.story_n, st0 = s.job_stage, jl0 = s.job_last, job0 = s.job, sc0 = s.story_scene, mode0 = s.story_mode
@@ -611,15 +676,15 @@ async function play(browser, base, todo, dir, label) {
     const vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
     if (mode === 'foot' && radPerPx === null) await calibrate()
     s = await snap()
-    let route = planRoute(graph, [s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
+    let route = await plan([s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
     const r = kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
-    const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r]) => { window.__pt.ap = { pts, mode, vehicle, r, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r])
+    const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r, slow]) => { window.__pt.ap = { pts, mode, vehicle, r, slow, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r, rt.slow || 0])
     await setAp(route)
     const start = await call('clock')
     const budget = start + 45 + route.len / (mode === 'foot' ? 3.2 : vehicle === 'horse' ? 4 : 6) * 2.2
     await ev('travel_start', { kind, verb, mode, vehicle, from: [Math.round(s.x), Math.round(s.z)], to: tgt.map(Math.round), len: Math.round(route.len), how: route.how, stage: s.story_stage_id, budget: Math.round(budget - start) })
     console.log(`   travel ${kind}/${verb} ${mode}${vehicle ? ' ' + vehicle : ''} ${Math.round(route.len)} m (${route.how}) stage ${s.story_stage_id}`)
-    let outcome = null, arrivedAt = null, replans = 0
+    let outcome = null, arrivedAt = null, replans = 0, outAt = null
     try {
       for (;;) {
         await wait(0.25)
@@ -644,7 +709,7 @@ async function play(browser, base, todo, dir, label) {
           if (kind === 'job' && Math.hypot(s.job_tx - tgt[0], s.job_tz - tgt[1]) > 25) { outcome = 'done'; break }
           tgt = [s.job_tx, s.job_tz]
           if (++replans > 40) { outcome = 'target kept moving'; break }
-          route = planRoute(graph, [s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
+          route = await plan([s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
           await setAp(route)
           arrivedAt = null
         }
@@ -655,7 +720,7 @@ async function play(browser, base, todo, dir, label) {
           if (kind === 'job' && !near && ++replans <= 40) {
             await wait(0.3); s = await snap()
             tgt = [s.job_tx, s.job_tz]
-            route = planRoute(graph, [s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
+            route = await plan([s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
             await setAp(route)
             continue
           }
@@ -666,6 +731,12 @@ async function play(browser, base, todo, dir, label) {
         if (st === 'stuck') { outcome = 'stuck'; break }
         if (s.clock > budget) { outcome = 'took too long'; break }
         if (s.dead) { outcome = 'dead'; break }
+        // driving and out of the seat (pulled out by Mallone's lads, thrown off): on his feet
+        // again, start over, which gets him back in a vehicle as a player would
+        if (mode === 'drive' && !s.in_car && !s.boarding && !s.ragdoll) {
+          outAt ??= s.clock
+          if (s.clock - outAt > 2.5 && outOfSeat < 3) { outcome = 'out of the seat'; break }
+        } else outAt = null
       }
     } finally {
       await page.evaluate(() => window.__pt.stopDriving())
@@ -681,6 +752,11 @@ async function play(browser, base, todo, dir, label) {
       console.log('     dismounting to finish the stage on foot')
       await call('tap', 'f'); await wait(2.5)
       return travel(kind, verb, raw, true)
+    }
+    if (outcome === 'out of the seat') {
+      outOfSeat++
+      await ev('remount', { stage: s.story_stage_id, why: 'out of the seat' })
+      return travel(kind, verb, raw, again)
     }
     if (!['done', 'arrived'].includes(outcome)) {
       await ev('travel_fallback', { kind, verb, why: outcome, at: [Math.round(s.x), Math.round(s.z)], left, cmd: raw })

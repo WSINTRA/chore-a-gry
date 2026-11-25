@@ -63,7 +63,7 @@ until story_mode != cut 5
 until story_n >= 2 60
 # stage fight (fight 3)
 box auto on
-box edge 4
+box edge 2
 until box_lock == true 10
 wait 1.5
 shot 03-fight-squared-up

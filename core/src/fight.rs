@@ -498,7 +498,9 @@ impl Sim {
             return o;
         }
         let (px, pz) = (self.player.x, self.player.z);
-        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), self.boxing.fighter(h.id).map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| a.1.total_cmp(&b.1));
+        // (the men a story scene set on him first: the fight it waits on; then the nearest)
+        let story = |id: u32| self.boxing.fighter(id).is_some_and(|f| f.story);
+        let near = self.humans.iter().filter(|h| h.rag.is_none() && !h.dead && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave)).map(|h| (h.id, (h.x - px).hypot(h.z - pz), self.boxing.fighter(h.id).map(|f| (f.mv.is_some() && !f.mv_done, f.token)).unwrap())).filter(|q| q.1 < 12.0).min_by(|a, b| (a.1 - if story(a.0) { 8.0 } else { 0.0 }).total_cmp(&(b.1 - if story(b.0) { 8.0 } else { 0.0 })));
         let Some((id, d, (coming, _))) = near else { return o };
         if !self.boxing.lock || self.boxing.target != id {
             self.boxing.lock_on(id);
@@ -767,8 +769,9 @@ impl Sim {
     pub(crate) fn knock_down(&mut self, i: usize, dx: f32, dz: f32) {
         let Some(mut f) = self.boxing.take_fighter(self.humans[i].id) else { return };
         // in a fair fight a man gets up to box on as often as he has it in him (and once more);
-        // in the street most stay down the first time
-        let ups = if f.bout { f.style.spec().ups + 1 } else { f.style.spec().ups.saturating_sub(1) };
+        // a story's man, who came for him on purpose, once if he has it in him at all; in the
+        // street most stay down the first time
+        let ups = if f.bout { f.style.spec().ups + 1 } else if f.story { f.style.spec().ups.min(1) } else { f.style.spec().ups.saturating_sub(1) };
         f.downs += 1;
         f.daze = 0.5;
         f.mv = None;
@@ -1015,8 +1018,9 @@ impl Sim {
                     }
                 }
             }
-            // a coward who sees the others go down, or has been caught, wants out
-            if f.style == Style::Coward && !f.bout && (f.daze > 0.3 || self.boxing.fallen > 0) {
+            // a coward who sees the others go down, or has been caught, wants out (a story's
+            // coward, egged on, only once he has been caught himself: he has his go first)
+            if f.style == Style::Coward && !f.bout && (f.daze > 0.3 || (self.boxing.fallen > 0 && !f.story)) {
                 f.out = true;
                 h.panic = 9.0;
                 h.threat = (px, pz);
@@ -1102,7 +1106,8 @@ impl Sim {
         let after = |h: &Human| live(h) && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave);
         let nearest = self.humans.iter().filter(|h| after(h)).map(|h| (h.id, (h.x - px).hypot(h.z - pz))).min_by(|a, b| a.1.total_cmp(&b.1));
         if self.boxing.lock {
-            let ok = self.human_index(self.boxing.target).map(|i| &self.humans[i]).is_some_and(|h| live(h) && (h.x - px).hypot(h.z - pz) < 15.0 && !self.boxing.fighter(h.id).is_some_and(|f| f.out || f.leave));
+            // (one a story scene has back, whose fight is over, lets him go too)
+            let ok = self.human_index(self.boxing.target).map(|i| &self.humans[i]).is_some_and(|h| live(h) && !h.actor && (h.x - px).hypot(h.z - pz) < 15.0 && !self.boxing.fighter(h.id).is_some_and(|f| f.out || f.leave));
             if ok {
                 self.boxing.lock_lost = 0.0;
             } else if let Some((id, _)) = nearest.filter(|n| n.1 < 10.0) {
@@ -1684,6 +1689,20 @@ impl Sim {
         h.heading = (self.player.x - x).atan2(self.player.z - z);
         self.boxing.set_fighter(h.id, Some(Box::new(Fighter::hostile(style))));
         i
+    }
+
+    /// The police came and whoever was fighting him walked off (`box_street`): the fight is over.
+    pub fn police_broke_it_up(&self) -> bool {
+        self.boxing.melted
+    }
+
+    /// Somebody is out of the fight for good (a story scene has him back): not squared up to
+    /// any more, and the fight camera and the fists' HUD let go of him.
+    pub fn boxing_release(&mut self, id: u32) {
+        self.boxing.set_fighter(id, None);
+        if self.boxing.lock && self.boxing.target == id {
+            self.boxing.stand_down();
+        }
     }
 
     /// Turns somebody already in the world (a story scene's man) into an opponent.

@@ -137,6 +137,9 @@ pub struct Fighter {
     pub(crate) hostile: bool,
     /// One of Mallone's (`gang.rs`).
     pub(crate) gang: bool,
+    /// A story scene's man in a street fight (`fight` stage): he came for him on purpose, so
+    /// he gets up once if he has it in him and does not lose heart before he has had a go.
+    pub(crate) story: bool,
     /// The name he goes by, if he has one (a lieutenant, a man on the fair's bill).
     pub(crate) name: &'static str,
     /// Hands up, 0..1 (eased).
@@ -215,6 +218,7 @@ impl Fighter {
             style,
             hostile: false,
             gang: false,
+            story: false,
             name: "",
             stance: 0.0,
             up: false,

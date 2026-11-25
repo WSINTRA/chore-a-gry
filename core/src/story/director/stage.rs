@@ -334,6 +334,9 @@ impl Director {
                     let Some(a) = self.take_actor(cast) else { continue };
                     let name = story().cast(cast).map_or("", |k| k.name.as_str());
                     sim.make_hostile(a.id, crate::boxing::Style::from_key(style).unwrap_or(crate::boxing::Style::Brawler), name);
+                    if let Some(f) = sim.boxing.fighter_mut(a.id) {
+                        f.story = true;
+                    }
                     // (a story's men are not the gang's own lot: off his ground they do not walk away)
                     if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {
                         h.actor = false;
@@ -590,9 +593,12 @@ impl Director {
                 // done when every one of them has had enough (on the floor for good, or run)
                 let (px, pz) = (sim.player.x, sim.player.z);
                 let state = |id: u32| sim.humans.iter().find(|h| h.id == id).map(|h| (sim.boxing.fighter(h.id).map_or((true, false), |f| (f.out, f.leave)), (h.x - px).hypot(h.z - pz)));
-                let done = men.iter().all(|a| state(a.id).map_or(true, |((out, _), d)| out || d > 45.0));
+                // (or the police came and they walked off from it: that is the end of it too)
+                let melted = sim.police_broke_it_up();
+                let gone = men.iter().all(|a| state(a.id).map_or(true, |((out, leave), _)| out || leave));
+                let done = men.iter().all(|a| state(a.id).map_or(true, |((out, _), d)| out || d > 45.0)) || (melted && gone);
                 // they left him on the floor: a little later they come again
-                let beaten = !done && men.iter().all(|a| state(a.id).map_or(true, |((out, leave), _)| out || leave));
+                let beaten = !done && gone;
                 if beaten {
                     lost += dt;
                     if lost > 5.0 && sim.player.rag.is_none() {

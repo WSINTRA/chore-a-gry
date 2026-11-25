@@ -384,9 +384,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 let _ = writeln!(o, "shot {}-worked", label);
             }
             Verb::Fight { .. } => {
-                // he fights it out by himself (`box auto`), a little harder than a player would
+                // he fights it out by himself (`box auto`), a shade harder than a player would:
+                // enough to win it, not so much that it is over in two punches
                 let _ = writeln!(o, "box auto on");
-                let _ = writeln!(o, "box edge 4");
+                let _ = writeln!(o, "box edge 2");
                 let _ = writeln!(o, "until box_lock == true 10");
                 let _ = writeln!(o, "wait 1.5");
                 let _ = writeln!(o, "shot {}-squared-up", label);
