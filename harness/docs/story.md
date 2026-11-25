@@ -6,7 +6,7 @@ The story director (`core/src/story/director.rs`, `docs/STORY_PIPELINE.md`) and 
 
 | Command | Meaning |
 | --- | --- |
-| `act <who> <what> ...` | make a figure perform, for close-ups (`core/src/gesture.rs`, `Puppets`). `who`: `player`, `ped` (the townsperson nearest the player, who then stands still), `all` (everyone made to act so far), `off` (let them all go). `what`: `face <expression>`, `gesture <g>` (again from its start), `hand <pose> [left\|right]`, `pose <pose>`, `look player\|cam\|ped\|left\|right\|up\|down\|ahead\|off`, `say "<text>" [secs]` (the mouth to the line's rhythm), `open <0-1>` / `shut` (the mouth), `eyes shut\|open`, `cam <deg> <dist> [height] [x z]` (a camera on them: 0 in front, 90 their left; height above their feet, 1.62 the eyes; `x z` moves what it looks at off their middle, x to their left and z ahead, for a hand; `cam off`). Names as in `docs/STORY_PIPELINE.md`, "Performance" |
+| `act <who> <what> ...` | make a figure perform, for close-ups (`core/src/gesture.rs`, `Puppets`). `who`: `player`, `ped` (the townsperson nearest the player, who then stands still), `all` (everyone made to act so far), `off` (let them all go). `what`: `face <expression>`, `gesture <g>` (again from its start), `hand <pose> [left\|right]`, `pose <pose>`, `look player\|cam\|ped\|left\|right\|up\|down\|ahead\|off`, `say "<text>" [secs]` (the mouth to the line's rhythm), `open <0-1>` / `shut` (the mouth), `viseme rest\|mbp\|ee\|ah\|oo\|fv\|l` (a mouth shape held: `core/src/face.rs` `Viseme`; `shut` lets go), `eyes shut\|open`, `cam <deg> <dist> [height] [x z]` (a camera on them: 0 in front, 90 their left; height above their feet, 1.62 the eyes; `x z` moves what it looks at off their middle, x to their left and z ahead, for a hand; `cam off`). Names as in `docs/STORY_PIPELINE.md`, "Performance" |
 | `story start\|reset\|stop\|skip\|seek <s>\|play\|next\|choose <n>\|goto\|mount <vehicle>\|flag <f> [0]\|learn <word>\|book on\|off` | the story director (`docs/STORY_PIPELINE.md`, "Harness"): jump to a scene, skip a stage, hold a cut scene at a time, answer, go where the stage wants |
 
 ## Snapshot fields
@@ -22,7 +22,7 @@ and `mouth_other` the widest open of anybody else's face being animated (within 
 camera). `node mouth.mjs` reads them every frame to measure lip sync (below).
 
 Lip sync (`harness/tasks/mouth.md`). Scenario `lips` holds Ladjo's mouth open in steps from the
-front, three-quarter and side, films him talking close on the mouth (the syllable rhythm of `act
+front, three-quarter and side, holds each viseme (`ladjo-viseme-<name>-front`, `-3q`, 0.7 m off), films him talking close on the mouth (the syllable rhythm of `act
 ... say`, no take), under each expression, and Abraham, the constable and Garbo the same; each
 shot's `mouth` / `mouth_other` is in `report.json`. A shot takes game time (the game runs on
 while the picture is read back: about a tenth of a second of the clock for a clipped shot), so

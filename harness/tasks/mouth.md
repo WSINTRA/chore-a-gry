@@ -166,7 +166,7 @@ even if visemes (M3, M8) wait.
   35 %) so it is lit by the sky in the game; the upper teeth come 1 mm lower and 1.5 mm forward
   of the lower ones and show as the upper lip lifts with the opening; a tongue (144 triangles) on
   its own bone. 184 to 206 triangles more a figure (3,866 over the 20 files, +1.2 %).
-- [ ] **M6 Every opening is the same round "O", and too wide for talk.** The corners go half way
+- [x] **M6 Every opening is the same round "O", and too wide for talk.** The corners go half way
   with the jaw and only the spread's slow sine moves them sideways, so each opening is a gasp
   (`mouth/img/ladjo-open-ladder.jpg`, `close-04-the-old-man.k2_0.3.jpg`). And talk drives the jaw to
   its full 13.75 degrees most of the time, which reads as shouting. Give speech a range: ordinary
@@ -174,6 +174,14 @@ even if visemes (M3, M8) wait.
   and oo rounded) rather than a sine. Likely `face.rs` (`Rig::pose`, `loudness`). Fixed when: the
   `lips` bursts show wide, round and closed shapes on "Take your hand off my trap, Garbo", and
   the jaw stays under 9 degrees for most of a calm line.
+  The rig half is done: `face::Viseme` (rest, mbp, ee, ah, oo, fv, l; `from_rhubarb` maps the
+  Rhubarb letters) names a `face::Shape` (jaw, `lip_u`, `lip_d`, press, tuck, round, the corners'
+  spread, tongue) that `Want::shape` / `Perform::mouth` carry and `Rig::pose` blends to; the jaw
+  opens to the larger of `talk` and the shape's, so the loudness path works as before. `act <who>
+  viseme <name>` holds one; scenario `lips` shoots each, front and three-quarter at 0.7 m. A
+  tight-lipped expression (wary, angry) gives up its pull on the corners while the mouth is open
+  (the small round hole is gone: `ladjo-wary-open60`, `ladjo-angry-open60`), and keeps the lips
+  sealed when it is not. Driving the shapes from the takes and the speech range of the jaw are M8.
 
 ### Playback
 
