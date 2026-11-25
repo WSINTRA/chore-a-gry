@@ -31,7 +31,8 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 const WEB = path.join(ROOT, 'executor-wasm')
-const OUT = path.join(HERE, 'out', 'mouth')
+// --dir <name>: runs, metrics and report under out/mouth/<name>/ (to keep a before and an after)
+const OUT = path.join(HERE, 'out', 'mouth', ...(() => { const i = process.argv.indexOf('--dir'); return i < 0 ? [] : [process.argv.splice(i, 2)[1]] })())
 const W = 1280, H = 720, FPS = 30
 // the jaw's turn at a full speech opening (face.rs: open * 0.24 rad)
 const FULL = 0.24 * 180 / Math.PI
@@ -208,7 +209,7 @@ async function film(browser, base, scene, story, dir) {
       const k = M.audio.length - 1, a = M.audio[k]
       M.log.push([performance.timeOrigin + performance.now(), window.hwTest.clock(), s.mouth, s.mouth_other, s.story_mode || '', s.story_line || '', s.story_scene || '', Math.round(s.fps || 0),
         s.cam ? s.cam.map((v) => Math.round(v * 100) / 100) : null, [Math.round(s.x * 100) / 100, Math.round(s.y * 100) / 100, Math.round(s.z * 100) / 100], Math.round(M.lvl * 1000) / 1000,
-        k, a ? Math.round(a.currentTime * 1000) / 1000 : -1, a ? (a.paused || a.ended ? 0 : 1) : 0])
+        k, a ? Math.round(a.currentTime * 1000) / 1000 : -1, a ? (a.paused || a.ended ? 0 : 1) : 0, s.lips ?? null, s.lips_other ?? null])
       requestAnimationFrame(f)
     }
     requestAnimationFrame(f)
@@ -303,6 +304,24 @@ const SR = 48000
 const rmsDb = (pcm, end, n) => { let s = 0, c = 0; for (let i = Math.max(0, end - n); i < Math.min(pcm.length, end); i++) { s += pcm[i] * pcm[i]; c++ } return 20 * Math.log10(Math.sqrt(c ? s / c : 0) + 1e-6) }
 // the take's loudness every 10 ms (RMS over 20 ms, dBFS)
 function envelope(pcm) { const out = []; for (let t = 0; t * SR / 100 < pcm.length + SR / 50; t++) out.push(rmsDb(pcm, Math.round((t + 1) * SR / 100), SR / 50)); return out }
+// the closures of the lips a line asks for: each run of m, b and p in a word ("jump", "climb" and
+// "mm" are one), from the text as spoken
+const closuresIn = (text) => (text.replace(/\{([^}|]*)(\|[^}]*)?\}/g, '$1').toLowerCase().match(/[mbp]+/g) || []).length
+// Rhubarb's A shapes (lips together) for each take, from story/mouth/visemes.txt: [start, end] seconds
+function visemeA() {
+  const f = path.join(ROOT, 'story', 'mouth', 'visemes.txt'), out = {}
+  if (!fs.existsSync(f)) return out
+  for (const l of fs.readFileSync(f, 'utf8').split('\n')) {
+    const [id, , t] = l.split(' ')
+    if (!t || l.startsWith('#')) continue
+    const pairs = [...t.matchAll(/(\d+)([A-HX])/g)].map((m) => [Number(m[1]) / 100, m[2]])
+    out[id] = pairs.map((p, i) => [p[0], pairs[i + 1] ? pairs[i + 1][0] : p[0] + 0.1, p[1]]).filter((p) => p[2] === 'A').map((p) => [p[0], p[1]])
+  }
+  return out
+}
+const VA = visemeA()
+// lips counted closed under this gap between their middles (mm), open again over OPEN
+const SHUT = 0.25, OPEN = 1.0
 const syllables = (text) => (text.replace(/[{}]/g, '').replace(/\|[^}]*/g, '').toLowerCase().match(/[aeiouy]+/g) || []).length
 
 function measure(run, story) {
@@ -346,7 +365,7 @@ function measure(run, story) {
       else if (t0 != null) a = (e[0] - t0) / 1000
       const inTake = a != null && a >= 0 && a <= dur
       const db = inTake ? env[Math.min(env.length - 1, Math.max(0, Math.round(a * 100)))] : -100
-      return { tl, wall: e[0], a, db, jaw: e[col] ?? 0, lvl: e[10], g: e[1], fps: e[7], cam: e[8], pos: e[9] }
+      return { tl, wall: e[0], a, db, jaw: e[col] ?? 0, lips: e[mine ? 14 : 15] ?? null, lvl: e[10], g: e[1], fps: e[7], cam: e[8], pos: e[9] }
     })
     const speech = (p) => p.db > Math.max(-45, peak - 28)
     const sp = pts.filter((p) => p.a != null && p.a >= 0 && p.a <= dur && speech(p))
@@ -369,6 +388,15 @@ function measure(run, story) {
     // openings: rises of the jaw by 3 degrees or more from a low
     let opens = 0, lo = 99, up = false
     for (const p of pts.filter((q) => q.a != null && q.a >= -0.1 && q.a <= dur + 0.3)) { if (!up && p.jaw > lo + 3) { opens++; up = true; lo = p.jaw } else if (up && p.jaw < lo - 3) { up = false; lo = p.jaw } lo = up ? Math.max(lo, p.jaw) : Math.min(lo, p.jaw) }
+    // the lips: closures (shut after being open) between the take's first and last speech, and
+    // how many of Rhubarb's A shapes (m, b, p) they meet (shut within 60 ms of one)
+    const voiced = pts.filter((p) => p.a != null && p.a >= 0 && p.a <= dur && speech(p))
+    const s0 = voiced.length ? voiced[0].a : 0, s1 = voiced.length ? voiced[voiced.length - 1].a : -1
+    const lp = pts.filter((p) => p.a != null && p.a >= s0 && p.a <= s1 && p.lips != null && p.lips >= 0)
+    let closures = 0, opened = false
+    for (const p of lp) { if (p.lips > OPEN) opened = true; else if (opened && p.lips <= SHUT) { closures++; opened = false } }
+    const aSegs = (VA[take] || []).filter(([a, b]) => b >= s0 - 0.05 && a <= s1 + 0.05)
+    const aHit = aSegs.filter(([a, b]) => lp.some((p) => p.a + 0.06 >= a && p.a - 0.06 <= b && p.lips <= SHUT)).length
     const fps = pts.map((p) => p.fps).filter(Boolean)
     // how big the mouth is on screen: the distance from the camera to his mouth, the frame's height there
     let screen = null
@@ -392,10 +420,10 @@ function measure(run, story) {
       openBefore: round2(before.filter((p) => p.jaw > 3).length / Math.max(1, before.length)),
       movesAfterEnd: lastMove.length ? Math.round(Math.max(...lastMove) * 100) / 100 : 0,
       maxAfterEnd: after.length ? Math.round(Math.max(...after.map((p) => p.jaw)) * 10) / 10 : 0,
-      opens, syllables: syllables(info.text), maxJaw: Math.round(Math.max(...pts.map((p) => p.jaw)) * 10) / 10,
+      opens, syllables: syllables(info.text), mbp: closuresIn(info.text), rhubarbA: aSegs.length, closures, aHit, lipsLogged: lp.length, maxJaw: Math.round(Math.max(...pts.map((p) => p.jaw)) * 10) / 10,
       fps: fps.length ? Math.round(fps.reduce((a, b) => a + b, 0) / fps.length) : null,
       screen,
-      pts: pts.map((p) => [Math.round(p.tl * 1000) / 1000, p.a == null ? null : Math.round(p.a * 1000) / 1000, Math.round(p.db * 10) / 10, Math.round(p.jaw * 100) / 100, p.lvl]),
+      pts: pts.map((p) => [Math.round(p.tl * 1000) / 1000, p.a == null ? null : Math.round(p.a * 1000) / 1000, Math.round(p.db * 10) / 10, Math.round(p.jaw * 100) / 100, p.lvl, p.lips == null ? null : Math.round(p.lips * 100) / 100]),
       env: env.map((d) => Math.round(d * 10) / 10), t0, lineWall,
     })
   }
@@ -579,8 +607,91 @@ s.addEventListener('mouseleave',()=>{h.style.display='none';tip.style.display='n
 }
 const pct = (v) => (v == null ? '' : `${Math.round(v * 100)} %`)
 
+// ------------------------------------------------------------------ before and after (visemes)
+// `--compare <before> <after>`: two `--dir` runs, analysed, line by line: the lips' closures
+// against the m, b and p of the words and Rhubarb's A shapes, the lag, the movement after the
+// take; a plot (the take's loudness, the jaw and the lips' gap before and after, the visemes
+// under them) and both strips per line. Writes out/mouth/visemes.html.
+function compareRuns(bName, aName) {
+  const BASE = path.join(HERE, 'out', 'mouth')
+  const load = (n) => JSON.parse(fs.readFileSync(path.join(BASE, n, 'metrics.json'), 'utf8')).filter((m) => m.cam === 'close')
+  const B = load(bName), A = load(aName)
+  const shapes = {}
+  const vf = path.join(ROOT, 'story', 'mouth', 'visemes.txt')
+  for (const l of fs.readFileSync(vf, 'utf8').split('\n')) { const [id, , t] = l.split(' '); if (t && !l.startsWith('#')) shapes[id] = [...t.matchAll(/(\d+)([A-HX])/g)].map((m) => [Number(m[1]) / 100, m[2]]) }
+  const pairs = A.map((a) => [B.find((b) => b.take === a.take && b.client === a.client), a]).filter(([b]) => b)
+  const sum = (xs, f) => xs.reduce((s, x) => s + (f(x) || 0), 0)
+  const med = (xs) => { const s = xs.filter((v) => v != null).sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : null }
+  // when the lips come together against the start of each of Rhubarb's A shapes they meet (ms)
+  const closeTimes = (m) => (VA[m.take] || []).flatMap(([a0, a1]) => { const p = m.pts.find((q) => q[1] != null && q[1] >= a0 - 0.1 && q[1] <= a1 + 0.06 && q[5] != null && q[5] >= 0 && q[5] <= SHUT); return p ? [Math.round((p[1] - a0) * 1000)] : [] })
+  const group = (who) => {
+    const ps = pairs.filter(([, a]) => (who === 'ladjo') === (a.speaker === 'ladjo') && a.lipsLogged > 0)
+    const side = (k) => { const ms = ps.map((p) => p[k]); const tm = ms.flatMap(closeTimes); return { lines: ms.length, lipOpens: sum(ms, (m) => opensOf(m.pts.map((p) => p[5] ?? 0), m.pts.map((p) => p[1]), m.dur)), closeAt: med(tm), closeLate: tm.length ? Math.max(...tm) : null, mbp: sum(ms, (m) => m.mbp), rA: sum(ms, (m) => m.rhubarbA), closures: sum(ms, (m) => m.closures), aHit: sum(ms, (m) => m.aHit), lag: med(ms.map((m) => m.lag)), lagMax: Math.max(...ms.map((m) => Math.abs(m.lag))), after: Math.max(...ms.map((m) => m.movesAfterEnd)), opens: sum(ms, (m) => m.opens), syl: sum(ms, (m) => m.syllables), jaw: med(ms.map((m) => m.maxJaw)) } }
+    return { b: side(0), a: side(1) }
+  }
+  const G = { ladjo: group('ladjo'), others: group('others') }
+  const W = 680, P = 36, h1 = 46, h2 = 80, h3 = 60, h4 = 18
+  const plot = (b, a) => {
+    const t1 = Math.max(a.dur, b.dur) + 0.4
+    const x = (t) => P + ((t + 0.2) / (t1 + 0.2)) * (W - P - 8)
+    const y0 = 6, y1 = y0 + h1 + 10, y2 = y1 + h2 + 10, y3 = y2 + h3 + 6, H = y3 + h4 + 26
+    const env = a.env.map((d, i) => `${i ? 'L' : 'M'}${x(i / 100).toFixed(1)},${(y0 + h1 - ((Math.max(-60, Math.min(0, d)) + 60) / 60) * h1).toFixed(1)}`).join('')
+    const line = (m, col, ymax, y, hh) => m.pts.filter((p) => p[1] != null && p[1] > -0.2 && p[1] < t1 && p[col] != null && p[col] >= 0).map((p, i) => `${i ? 'L' : 'M'}${x(p[1]).toFixed(1)},${(y + hh - (Math.min(ymax, p[col]) / ymax) * hh).toFixed(1)}`).join('')
+    const sh = shapes[a.take] || []
+    const band = sh.map(([t, c], i) => { const e = sh[i + 1] ? sh[i + 1][0] : t + 0.1; return `<rect x="${x(t).toFixed(1)}" y="${y3}" width="${Math.max(0.5, x(e) - x(t)).toFixed(1)}" height="${h4}" class="${c === 'A' ? 'va' : c === 'X' ? 'vx' : 'vo'}"/>${x(e) - x(t) > 9 ? `<text x="${((x(t) + x(e)) / 2).toFixed(1)}" y="${y3 + 13}" class="vl" text-anchor="middle">${c}</text>` : ''}` }).join('')
+    const aBands = sh.map(([t, c], i) => c === 'A' ? `<rect x="${x(t).toFixed(1)}" y="${y1}" width="${(x(sh[i + 1] ? sh[i + 1][0] : t + 0.1) - x(t)).toFixed(1)}" height="${h2 + 10 + h3}" class="aband"/>` : '').join('')
+    const ticks = []
+    for (let t = 0; t <= t1; t += 0.5) ticks.push(`<line x1="${x(t)}" x2="${x(t)}" y1="${y0}" y2="${y3 + h4}" class="grid"/><text x="${x(t)}" y="${H - 12}" class="ax" text-anchor="middle">${t.toFixed(1)}</text>`)
+    return `<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(a.take)}: loudness, jaw and lips before and after, with the visemes">
+${aBands}${ticks.join('')}
+<text x="2" y="${y0 + h1 / 2}" class="ax">dB</text><text x="2" y="${y1 + h2 / 2}" class="ax">jaw°</text><text x="2" y="${y2 + h3 / 2}" class="ax">lips mm</text><text x="2" y="${y3 + 13}" class="ax">shape</text>
+<path d="${env}" class="env"/>
+<path d="${line(b, 3, 16, y1, h2)}" class="bef"/><path d="${line(a, 3, 16, y1, h2)}" class="aft"/>
+<path d="${line(b, 5, 16, y2, h3)}" class="bef"/><path d="${line(a, 5, 16, y2, h3)}" class="aft"/>
+${band}
+<text x="${W / 2}" y="${H - 1}" class="ax" text-anchor="middle">seconds into the take</text></svg>`
+  }
+  const row = (k, b, a) => `<tr><td>${k}</td><td class="n">${b}</td><td class="n">${a}</td></tr>`
+  const table = (g, label) => `<h3>${label} (${g.a.lines} lines)</h3><table><thead><tr><th></th><th>before</th><th>after</th></tr></thead><tbody>
+${row('m, b, p in the words (runs)', g.b.mbp, g.a.mbp)}${row("Rhubarb's A shapes (lips together)", g.b.rA, g.a.rA)}${row('closures of the lips in speech', g.b.closures, g.a.closures)}${row('A shapes the lips met (within 60 ms)', `${g.b.aHit} of ${g.b.rA}`, `${g.a.aHit} of ${g.a.rA}`)}${row('when the lips meet against the start of an A (median; latest) ms', g.b.closeAt == null ? '-' : `${g.b.closeAt}; ${g.b.closeLate}`, `${g.a.closeAt}; ${g.a.closeLate}`)}${row('lag of the jaw behind the loudness (median; worst line) ms', `${g.b.lag}; ${g.b.lagMax}`, `${g.a.lag}; ${g.a.lagMax}`)}${row('moving after the take ends (longest) s', g.b.after, g.a.after)}${row('jaw openings (3° or more) / syllables', `${g.b.opens} / ${g.b.syl}`, `${g.a.opens} / ${g.a.syl}`)}${row('lip openings (3 mm or more) / syllables', `${g.b.lipOpens} / ${g.b.syl}`, `${g.a.lipOpens} / ${g.a.syl}`)}${row('widest jaw (median of lines) °', g.b.jaw, g.a.jaw)}</tbody></table>`
+  const cards = pairs.map(([b, a]) => `<section class="card"><h3>${esc(a.take)} <small>${esc(a.speaker)}</small></h3><p class="line">“${esc(a.text)}”</p>
+<p class="kv">m/b/p ${a.mbp} · A shapes ${a.rhubarbA} · closures ${b.closures} → ${a.closures} · A met ${b.aHit} → ${a.aHit} · lag ${b.lag} → ${a.lag} ms · after the take ${b.movesAfterEnd} → ${a.movesAfterEnd} s · widest ${b.maxJaw}° → ${a.maxJaw}°</p>
+${plot(b, a)}
+${b.strip ? `<figure><img class="strip" src="${esc(bName + '/' + b.strip)}" alt="Before: twelve frames across the take" loading="lazy"><figcaption>before (loudness only)</figcaption></figure>` : ''}
+${a.strip ? `<figure><img class="strip" src="${esc(aName + '/' + a.strip)}" alt="After: twelve frames across the take" loading="lazy"><figcaption>after (visemes)</figcaption></figure>` : ''}</section>`)
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Visemes Before After</title>
+<style>
+:root{--bg:#fcfcfb;--fg:#0b0b0b;--fg2:#52514e;--grid:#e4e3df;--s1:#2a78d6;--s0:#9a9992;--env:#d4d3cd;--card:#f4f3f0;--va:#eb6834;--vo:#c9c8c1;--vx:#ecebe6;--ab:rgba(235,104,52,.12)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1a1a19;--fg:#f0efec;--fg2:#c3c2b7;--grid:#33322f;--s1:#3987e5;--s0:#7d7c76;--env:#45443f;--card:#232321;--va:#d95926;--vo:#55544f;--vx:#2c2c2a;--ab:rgba(217,89,38,.16)}}
+:root[data-theme="dark"]{--bg:#1a1a19;--fg:#f0efec;--fg2:#c3c2b7;--grid:#33322f;--s1:#3987e5;--s0:#7d7c76;--env:#45443f;--card:#232321;--va:#d95926;--vo:#55544f;--vx:#2c2c2a;--ab:rgba(217,89,38,.16)}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,Helvetica,Arial,sans-serif;margin:0 auto;max-width:1100px;padding:16px}
+h1{font-size:26px;margin:8px 0}h2{margin-top:32px;border-bottom:1px solid var(--grid)}h3 small{color:var(--fg2);font-weight:normal}
+table{border-collapse:collapse;font-size:13px;margin:6px 0 16px}td,th{border-bottom:1px solid var(--grid);padding:3px 8px;text-align:left}.n{text-align:right;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:8px;padding:8px 14px;margin:14px 0}.line{font-style:italic}.kv{color:var(--fg2);font-size:13px}
+.plot{width:100%;max-width:680px;display:block}.grid{stroke:var(--grid)}.ax{fill:var(--fg2);font-size:10px}.env{fill:none;stroke:var(--env);stroke-width:1.5}
+.bef{fill:none;stroke:var(--s0);stroke-width:1.5;stroke-dasharray:3 2}.aft{fill:none;stroke:var(--s1);stroke-width:2}
+.va{fill:var(--va)}.vo{fill:var(--vo)}.vx{fill:var(--vx)}.vl{fill:var(--fg);font-size:9px}.aband{fill:var(--ab)}
+.legend span{display:inline-block;margin-right:16px;font-size:13px}.sw{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+.strip{width:100%;max-width:1060px;display:block}figure{margin:6px 0}figcaption{color:var(--fg2);font-size:12px}
+</style></head><body>
+<h1>Visemes: the lips before and after</h1>
+<p>harness/tasks/mouth.md M3 and M8. Both runs: <code>node harness/mouth.mjs --cam close</code> on WebGPU over 01-out, 02-the-green, 04-the-old-man and 06-market-day, ${new Date().toISOString().slice(0, 10)}. <b>Before</b>: the jaw from each take's loudness track only (M2, M7). <b>After</b>: the mouth shapes Rhubarb Lip Sync heard in the take (<code>story/mouth/visemes.txt</code>), blended over 70 ms and read at the take's clock 50 ms ahead, the loudness scaling the jaw. The lips' gap is the rig's own (snapshot <code>lips</code>, <code>lips_other</code>): a closure is the gap under ${SHUT} mm after being over ${OPEN} mm, within the take's speech.</p>
+${table(G.ladjo, 'Ladjo')}${table(G.others, 'The others')}
+${fs.existsSync(path.join(BASE, 'visemes-findings.html')) ? fs.readFileSync(path.join(BASE, 'visemes-findings.html'), 'utf8') : ''}
+<h2>Line by line</h2>
+<p class="legend"><span><i class="sw" style="background:var(--env)"></i>the take's loudness</span><span><i class="sw" style="background:var(--s0)"></i>before</span><span><i class="sw" style="background:var(--s1)"></i>after</span><span><i class="sw" style="background:var(--va);height:10px"></i>Rhubarb A (m, b, p), shaded across the plots</span></p>
+${cards.join('\n')}
+</body></html>`
+  fs.writeFileSync(path.join(BASE, 'visemes.html'), html)
+  fs.writeFileSync(path.join(BASE, 'visemes.json'), JSON.stringify(G, null, 1))
+  console.log(JSON.stringify(G, null, 1))
+  console.log(`-> ${path.join(BASE, 'visemes.html')}`)
+}
+
 // ------------------------------------------------------------------ main
-if (has('report')) report()
+const cmpAt = argv.indexOf('--compare')
+if (cmpAt >= 0) compareRuns(argv[cmpAt + 1], argv[cmpAt + 2])
+else if (has('report')) report()
 else if (analyseOnly) {
   const story = readStory()
   const all = []

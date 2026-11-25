@@ -129,7 +129,7 @@ even if visemes (M3, M8) wait.
   (or 30 dB under its peak) to 2 dB under its peak, one printable character a frame (`'0'`..`'o'`),
   about 300 bytes a take (91 KB for 231 takes). `remote.sh story` fetches it back; the test
   `the_compiled_tracks_read` fails if a take in the manifest has no track.
-- [ ] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
+- [x] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
   m, b, p (an m is as loud as a vowel) or round them on oo and w. Rhubarb Lip Sync is MIT-licensed
   (its dependencies MIT, BSD or alike; the macOS release is 87 MB with its English models). It reads
   a WAV or Ogg Vorbis file (convert the opus with ffmpeg) and, given the line's text (`-d`, with the
@@ -140,6 +140,18 @@ even if visemes (M3, M8) wait.
   permitted, so its speed and quality on these takes are still to be seen. Try it first on
   `01-out.l1`, `03-graft.a1` and `04-the-old-man.k5`, and check the shapes against the words.
   Fixed when: every take has a track and the pipeline makes it on its own.
+  **Done** (2026-11-25): `harness/remote.sh lipsync` (`harness/README.md`) fetches Rhubarb
+  1.13.0 for macOS once on the build machine, checks the zip's pinned SHA-256, and runs
+  `harness/lipsync.mjs`: each take to 16 kHz WAV, its line from the voice script (Romanes words by
+  their respelling) as the dialogue, `rhubarb -q -f tsv --extendedShapes GHX`, into
+  `story/mouth/visemes.txt` (231 of 231 takes, 26 KB; each line keeps the hash of the recording it
+  was made from, so a new take is done again on the next run and `--check` finds a stale one).
+  About 12 minutes for all, 8 at a time. Compiled in beside `tracks.txt`, in the story hash;
+  the story pipeline's step (c) names any take without one; test `every_take_has_a_viseme_track`.
+  The three named takes read right: `01-out.l1` "Nobody, then." has its A (lips together) at
+  0.41 s on the b; `04-the-old-man.k5` has five A (Nobody, me, kept, them, himself; it misses the
+  m of "My"), G on the f of "few" and "himself", F on its w; `03-graft.a1` "Take your hand off my trap, Garbo." G on the f of "off", then A
+  on the m of "my", the p of "trap" and the b of "Garbo".
 
 ### Rig
 
@@ -212,7 +224,7 @@ even if visemes (M3, M8) wait.
   of the take's range, then the square of the rest: ordinary talk 4-8 degrees, the loudest
   syllables about 13), through the rig's own low-pass only. A take recorded since the tracks were
   made follows its text over its length by the same clock. Measured numbers: under M9.
-- [ ] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
+- [x] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
   for the jaw, the lips' press and tuck, and the width (A: lips pressed for m, b, p; B: teeth just
   apart; C, D: open; E: rounded; F: oo, pursed; G: f, v; H: l; X: rest), blended over about 60 ms
   and read at the take's clock (M7). The loudness track (M2) can still scale how far, so that a
@@ -220,6 +232,30 @@ even if visemes (M3, M8) wait.
   target beside `Want::talk`) and `story/director/cut.rs`. Fixed when: in the `mouth.mjs` clips the
   lips meet on the b of "Nobody" (`01-out.l1`) and on the m and p of "My dad" and "papers"
   (`04-the-old-man.k5`, `01-out.l4`), and the strips show more than two different shapes a line.
+  **Done** (2026-11-25): while a take with a viseme track plays, `perform` reads
+  `story::mouth::viseme` at the take's clock plus `LEAD` (50 ms): each Rhubarb letter's
+  `face::Viseme` (`from_rhubarb`, as far as `Viseme::amount`), blended into the next over 70 ms
+  centred on the change, except that an A (m, b, p) is held whole: the blend into it ends as it
+  begins and the blend out starts as it ends, and the rig presses the lips at 45 a second (the
+  rest of the shape follows at 22). The loudness track scales the shape's jaw (`face::loud_jaw`:
+  0.55 to 1.3 times, and a little more on each loud syllable unless the lips are pressed) so a
+  loud syllable opens wider. A take without a viseme track keeps the loudness path; a line with
+  no take, the text rhythm. Snapshot `lips` / `lips_other` (the gap between the middles of the
+  lips, mm) and `mouth.mjs`'s `closures`, `mbp`, `aHit` and `--compare` measure it.
+  Measured (`harness/out/mouth/visemes.html`, `mouth.mjs --cam close` on 01, 02, 04 and
+  06-market-day on WebGPU, before and after line by line; Ladjo's 13 lines; the others' 24 after
+  the semicolon): the lips meet on 19 of his 21 A shapes (1 before) and 44 of their 45 (2), a
+  median 4 ms (10 ms) after the A begins, the latest 25 ms; the lips close 21 (48) times in
+  speech against 22 (55) runs of m, b and p in the words: 4 (11) before. "Nobody" (`01-out.l1`) closes on its b,
+  `04-the-old-man.k5` on Nobody, me, kept, them and himself (Rhubarb missed the m of "My"),
+  `01-out.l4` on 2 of its 3 A (the third, 40 ms long, comes to 0.27 mm). The jaw's lag behind
+  the loudness is unchanged (median -10 ms; every line -30 to +40), nothing moves after a take
+  that did not before (Ladjo 0 s; the others' held expressions as before), and the strips show
+  closed, spread, open and rounded mouths in one line. The cost: fewer openings (his jaw 39 for
+  84 syllables against 58, his lips 56 against 71; the others' lips 188 for 300 against 250), as
+  Rhubarb's shapes run longer than a syllable, and the widest jaw a median 11.7 degrees (13.2).
+  In 04 the lesson cut never ended in either run (held on k9 for 13 minutes with its take over:
+  `until story_mode != cut` timed out), not a mouth matter.
 - [x] **M9 Nobody's mouth moves in passenger conversations.** `Director::speaking` knows only
   `Phase::Talk` and `Phase::Cut`. The lines of a `passenger` stage's dialogue (a `Phase::Ride` with
   a talk: Sophi driving Ladjo in `06-market-day`) show their subtitles and play their takes with

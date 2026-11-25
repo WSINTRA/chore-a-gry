@@ -421,17 +421,39 @@ impl Director {
                 // a line with a take moves the mouth only while the take plays: shut before
                 // it starts and after it ends; one with none follows its text
                 // (by the take's own clock, a little ahead, as a mouth moves before its sound)
+                use crate::story::mouth;
                 let take = sc.take_id(&l.key);
                 let pos = if self.voice.0 == take { self.voice.1 } else { -1.0 };
-                match (crate::story::mouth::level(&take, pos + crate::story::mouth::LEAD), self.takes.get(&take)) {
-                    (Some(v), _) if pos >= 0.0 => crate::face::track(v, self.time),
+                let at = pos + mouth::LEAD;
+                let none = Default::default();
+                match (mouth::level(&take, at), self.takes.get(&take)) {
+                    // the shapes Rhubarb heard in the take (M8), the loudness opening the jaw
+                    // further on the loud syllables and less on the quiet
+                    (level, _) if pos >= 0.0 && mouth::has_visemes(&take) => {
+                        let mut s = mouth::viseme(&take, at).unwrap_or_default();
+                        // (at rest, where Rhubarb heard no speech, it stays at rest)
+                        if s != crate::face::Shape::default() {
+                            s.jaw = crate::face::loud_jaw(s.jaw, s.press, level.unwrap_or(0.6));
+                        }
+                        (0.0, 0.0, s)
+                    }
+                    (Some(v), _) if pos >= 0.0 => {
+                        let (o, w) = crate::face::track(v, self.time);
+                        (o, w, none)
+                    }
                     // a take recorded since the tracks were made: its words over its length
-                    (None, Some(d)) if pos >= 0.0 => crate::face::rhythm(&l.text, pos, *d),
-                    (Some(_), _) | (_, Some(_)) => (0.0, 0.0),
-                    (None, None) => crate::face::rhythm(&l.text, t, line_secs(&l.text)),
+                    (None, Some(d)) if pos >= 0.0 => {
+                        let (o, w) = crate::face::rhythm(&l.text, pos, *d);
+                        (o, w, none)
+                    }
+                    (Some(_), _) | (_, Some(_)) => (0.0, 0.0, none),
+                    (None, None) => {
+                        let (o, w) = crate::face::rhythm(&l.text, t, line_secs(&l.text));
+                        (o, w, none)
+                    }
                 }
             }
-            _ => (0.0, 0.0),
+            _ => (0.0, 0.0, Default::default()),
         };
         // whom Ladjo is with: the last to speak, or whoever is nearest
         let near = run.actors.iter().filter(|a| a.id != 0).filter_map(|a| sim.humans.iter().find(|h| h.id == a.id).map(|h| ((h.x - px).hypot(h.z - pz), a.cast.as_str()))).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, c)| c);
@@ -454,13 +476,13 @@ impl Director {
         };
         let mut out: Vec<(u32, crate::gesture::Perform)> = Vec::new();
         for a in run.actors.iter().filter(|a| a.id != 0).chain(std::iter::once(&run.ladjo)) {
-            let (talk, wide) = mouth(&a.cast);
-            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: Default::default(), hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+            let (talk, wide, shape) = mouth(&a.cast);
+            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: shape, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
         }
         // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
         if let (Phase::Ride { driver, .. }, Some(dv)) = (&run.phase, sim.driven.as_mut()) {
-            let (talk, wide) = mouth(&driver.cast);
-            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, ..Default::default() };
+            let (talk, wide, shape) = mouth(&driver.cast);
+            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, mouth: shape, ..Default::default() };
         }
         for (id, mut p) in out {
             if id == 0 {

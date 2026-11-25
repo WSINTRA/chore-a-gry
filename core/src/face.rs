@@ -23,6 +23,8 @@ pub const TALK_JAW: f32 = 0.24;
 // How far the lips go at 1 of each `Shape` channel (metres, the figure's own space).
 /// each lip towards the other when the mouth is shut (the bake parts them by 0.8 mm)
 const SEAL: f32 = 0.00048;
+/// how far apart the bake leaves the middles of the lips at rest (`assets/person_kit.py` `mouth`)
+const PARTING: f32 = 0.0008;
 const LIP_UP: f32 = 0.0018;
 const LIP_DOWN: f32 = 0.0022;
 const ROUND: f32 = 0.0028;
@@ -207,6 +209,12 @@ pub struct Rig {
     resting: bool,
     /// the jaw's turn this frame in radians (0 at rest): read by the harness (`mouth`)
     pub(crate) jaw_now: f32,
+    /// how far apart the middles of the lips are this frame, metres (0 when they meet): read by
+    /// the harness (`lips`)
+    pub(crate) gap_now: f32,
+    /// seconds since speech last moved this mouth (a talk or a shape asked for), for the
+    /// harness to know the speaker (`lips_other`)
+    pub(crate) quiet_for: f32,
 }
 
 /// The middle of the upper lip (on the head) and of the lower (on the jaw), and the tongue (on
@@ -250,7 +258,7 @@ pub fn rig(scene: &Scene, bones: &[Bone], nodes: &[H], seed: u32) -> Option<Rig>
         _ => None,
     };
     let rng = seed.wrapping_mul(747796405).wrapping_add(2891336453) | 1;
-    Some(Rig { eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(), gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0 })
+    Some(Rig { eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(), gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0, gap_now: 0.0, quiet_for: 99.0 })
 }
 
 impl Rig {
@@ -288,6 +296,8 @@ impl Rig {
         self.blink = 0.0;
         self.open = 0.0;
         self.jaw_now = 0.0;
+        self.gap_now = 0.0;
+        self.quiet_for = 99.0;
     }
 
     /// One frame of the face.
@@ -341,7 +351,12 @@ impl Rig {
         let ks = (dt * 22.0).min(1.0);
         self.open += (w.talk.clamp(0.0, 1.0) - self.open) * ks;
         self.wide += (w.wide.clamp(-1.0, 1.0) - self.wide) * (dt * 10.0).min(1.0);
+        let press = self.shape.press;
         self.shape = Shape::mix(self.shape, w.shape, ks);
+        // the lips press together quickly (an m, b or p is over in 60-100 ms) and part as the rest
+        if w.shape.press > press {
+            self.shape.press = press + (w.shape.press - press) * (dt * 45.0).min(1.0);
+        }
         let sp = self.shape;
         let say = self.open.max(sp.jaw.clamp(0.0, 1.0));
         let jaw = (c[JAW] * 0.30).max(say * TALK_JAW + c[JAW] * 0.08);
@@ -374,8 +389,12 @@ impl Rig {
             scene.node(self.lip[k]).set_position(self.lip0[k] + drop + m).set_rotation(half * rot_z(s * (0.22 * c[SMILE] - 0.2 * c[DOWN])));
         }
         scene.node(self.jaw).set_rotation(rot_x(jaw));
+        self.quiet_for = if w.talk > 0.0 || w.shape != Shape::default() { 0.0 } else { self.quiet_for + dt };
+        self.gap_now = 0.0;
         if let Some(m) = &self.mid {
             let (l_up, l_down) = lips(&sp, jaw, self.open, tight * (1.0 - speak), m.down0);
+            // (the bake parts the middles by `PARTING`; the lower lip also drops with the jaw)
+            self.gap_now = (PARTING + l_up.y - (rot_x(jaw) * m.down0 - m.down0).y - l_down.y).max(0.0);
             scene.node(m.up).set_position(m.up0 + l_up);
             // (the lower lip's bone hangs from the jaw: its move, in the jaw's frame)
             scene.node(m.down).set_position(m.down0 + rot_x(jaw).inverse() * l_down).set_rotation(rot_x(-0.35 * sp.tuck));
@@ -497,6 +516,16 @@ pub fn rhythm(text: &str, t: f32, dur: f32) -> (f32, f32) {
 pub fn track(level: f32, clock: f32) -> (f32, f32) {
     let x = ((level - 0.3) / 0.7).clamp(0.0, 1.0);
     (x * x, 0.6 * (clock * 5.3).sin() * (clock * 2.1 + 1.0).cos())
+}
+
+/// A viseme's jaw (`Shape::jaw`) for the take's loudness there (`story/mouth.rs`, 0..1 of the
+/// take's own range): the shape's own opening for ordinary talk (about 0.6), a little less for
+/// the quiet syllables and a third more for the loudest, so a shout opens wider than a mutter;
+/// and, unless the lips are pressed (`press`, an m, b or p), a little more on each loud
+/// syllable, as `track` would open it, so a long shape still moves with the syllables in it.
+pub fn loud_jaw(jaw: f32, press: f32, level: f32) -> f32 {
+    let l = level.clamp(0.0, 1.0);
+    jaw * (0.55 + 0.75 * l) + 0.35 * (1.0 - press.clamp(0.0, 1.0)) * track(l, 0.0).0
 }
 
 #[cfg(test)]

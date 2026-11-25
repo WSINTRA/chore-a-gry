@@ -192,13 +192,16 @@ pub struct Render {
 
 impl Render {
     /// Harness: how far open the player's mouth is (his jaw's turn, degrees) and the widest open
-    /// of anybody else's whose face is being animated (snapshot fields `mouth`, `mouth_other`).
-    /// Read only.
-    pub(crate) fn mouths(&self) -> (f32, f32) {
+    /// of anybody else's whose face is being animated (snapshot fields `mouth`, `mouth_other`);
+    /// how far apart the middles of his lips are (mm) and those of whoever else spoke last, in
+    /// the last half second (`lips`, `lips_other`; -1 for nobody). Read only.
+    pub(crate) fn mouths(&self) -> (f32, f32, f32, f32) {
         let jaw = |g: &HumanGfx| g.face.as_ref().map_or(0.0, |f| f.jaw_now.to_degrees());
         // (the drivers too: the story's driver speaks at the wheel)
-        let drivers = self.cars.values().filter_map(|c| c.driver.as_ref());
-        (jaw(&self.player), self.humans.values().chain(drivers).map(jaw).fold(0.0, f32::max))
+        let others = || self.humans.values().chain(self.cars.values().filter_map(|c| c.driver.as_ref()));
+        let speaker = others().filter_map(|g| g.face.as_ref()).filter(|f| f.quiet_for < 0.5).min_by(|a, b| a.quiet_for.total_cmp(&b.quiet_for));
+        let gap = self.player.face.as_ref().map_or(0.0, |f| f.gap_now * 1000.0);
+        (jaw(&self.player), others().map(jaw).fold(0.0, f32::max), gap, speaker.map_or(-1.0, |f| f.gap_now * 1000.0))
     }
 }
 

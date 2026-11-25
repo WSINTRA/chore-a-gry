@@ -9,6 +9,7 @@
 #   harness/remote.sh blender run assets/<script>.py [k=v ...]        sync, bake there, fetch game/assets and assets/out back
 #   harness/remote.sh test                                            cargo test for the core, there
 #   harness/remote.sh sh '<command>'                                  run a shell command in the remote work folder
+#   harness/remote.sh lipsync [--take <id>] [--all] [--check]         viseme tracks with Rhubarb Lip Sync, slot "lipsync" (below)
 #
 # Each "slot" is a separate folder on the remote machine with its own build output, so agents that
 # use different slots can build at the same time without waiting for, or breaking, each other:
@@ -66,7 +67,7 @@ sync_up() {
     [ -n "$common" ] && music="$(dirname "$common")/assets/music"
   fi
   if [ -d "$music" ]; then "${RSYNC[@]}" --delete "$music/" "$HOST:$WORK/assets/music/"; fi
-  remote '[ -d harness/node_modules ] || (cd harness && npm install --no-audit --no-fund >/dev/null 2>&1)'
+  [ "${1:-}" = nonpm ] || remote '[ -d harness/node_modules ] || (cd harness && npm install --no-audit --no-fund >/dev/null 2>&1)'
 }
 
 fetch_out() { "${RSYNC[@]}" "$HOST:$WORK/harness/out/" "$HERE/harness/out/"; }
@@ -126,6 +127,48 @@ case "$cmd" in
     fetch_out
     exit $code
     ;;
+  lipsync)
+    # Viseme tracks from the takes with Rhubarb Lip Sync (harness/tasks/mouth.md M3), always in
+    # slot "lipsync" (CAG_SLOT is not read). Rhubarb's macOS release is fetched once into a cache
+    # outside the work folders, its SHA-256 checked against the value pinned here on every run,
+    # then harness/lipsync.mjs runs it on each take and story/mouth/visemes.txt comes back.
+    #   harness/remote.sh lipsync                 the takes with no track, or a track of another recording
+    #   harness/remote.sh lipsync --all           every take again
+    #   harness/remote.sh lipsync --take <id>     only that take (repeatable)
+    #   harness/remote.sh lipsync --check         every take has a track (exit 1 if not); runs nothing
+    SLOT=lipsync
+    WORK=${CAG_REMOTE_DIR:-eggbox/cag-work}/lipsync
+    RB_VER=1.13.0
+    RB_NAME=Rhubarb-Lip-Sync-$RB_VER-macOS
+    RB_URL=https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v$RB_VER/$RB_NAME.zip
+    # The release publishes no checksum: this is the SHA-256 of the zip as first downloaded
+    # (2026-11-25), with the size the GitHub release lists (87170783 bytes).
+    RB_SHA256=2d25c0ad89c0435d864a0f9ddb9d44757def8bf354b86be28eb3b5e7e9d78f62
+    RB_SIZE=87170783
+    RB_CACHE='$HOME/eggbox/cag-cache/rhubarb-'$RB_VER
+    sync_up nonpm
+    args=$(printf '%q ' "$@")
+    set +e
+    case " $* " in
+      *" --check "*) remote "node harness/lipsync.mjs --check" ;;
+      *) remote "set -e; c=$RB_CACHE; mkdir -p \"\$c\"
+        if [ ! -f \"\$c/$RB_NAME.zip\" ]; then echo 'fetching $RB_URL'; curl -fsSL --retry 3 -o \"\$c/$RB_NAME.zip.part\" '$RB_URL'; mv \"\$c/$RB_NAME.zip.part\" \"\$c/$RB_NAME.zip\"; fi
+        sum=\$(shasum -a 256 \"\$c/$RB_NAME.zip\" | cut -d' ' -f1); size=\$(stat -f %z \"\$c/$RB_NAME.zip\")
+        if [ -n '$RB_SHA256' ]; then
+          [ \"\$sum\" = '$RB_SHA256' ] || { echo \"$RB_NAME.zip: SHA-256 \$sum is not the pinned $RB_SHA256: not run\"; exit 3; }
+        else
+          [ \"\$size\" = '$RB_SIZE' ] || { echo \"$RB_NAME.zip: \$size bytes, not the release's $RB_SIZE: not run\"; exit 3; }
+          echo \"$RB_NAME.zip: SHA-256 \$sum (no checksum pinned yet: pin it as RB_SHA256 in harness/remote.sh)\"
+        fi
+        if [ ! -x \"\$c/$RB_NAME/rhubarb\" ]; then rm -rf \"\$c/$RB_NAME\"; (cd \"\$c\" && unzip -q $RB_NAME.zip); fi
+        xattr -dr com.apple.quarantine \"\$c/$RB_NAME\" 2>/dev/null || true
+        node harness/lipsync.mjs --rhubarb \"\$c/$RB_NAME/rhubarb\" $args" ;;
+    esac
+    code=$?
+    set -e
+    "${RSYNC[@]}" "$HOST:$WORK/story/mouth/visemes.txt" "$HERE/story/mouth/visemes.txt" 2>/dev/null || true
+    exit $code
+    ;;
   sh) sync_up; remote "$*" ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -327,7 +327,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + visemes M3/M8: the snapshot's new read-only `lips` and `lips_other` (the gap between the
+    // middles of the lips, mm); with those two taken out of the snapshot the stream hashes to
+    // the last golden (0xf65fda438a5dd64c), so nothing else told changes (no take plays here)
+    const GOLDEN: u64 = 0x0f915b1447ff1f46;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
