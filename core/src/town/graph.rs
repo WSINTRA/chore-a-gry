@@ -827,7 +827,14 @@ pub(crate) fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
             let (p, d) = ed.at(at);
             let l = left(d);
             let built = |k: f32| in_town(n, add(p, mul(l, k * reach)));
-            (c == Class::Dual || in_town(n, p) || built(1.0) || built(-1.0)).then_some((at, if (i + he) % 2 == 0 { 1.0 } else { -1.0 }))
+            if !(c == Class::Dual || in_town(n, p) || built(1.0) || built(-1.0)) {
+                return None;
+            }
+            // on the side the count gives it, or the other if that one stands in another road
+            // by a junction (the sides hung on the edge's number, and a road added anywhere in
+            // the network moved one onto Seam Row's kerb); neither, none
+            let side = if (i + he) % 2 == 0 { 1.0 } else { -1.0 };
+            [side, -side].into_iter().find(|s| super::signs::off_carriageway(n, add(p, mul(l, s * lamp_off(c))), 0.2)).map(|s| (at, s))
         })
         .collect()
 }

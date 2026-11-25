@@ -330,7 +330,15 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the ending's camp (the Raven Gill fold, the intake moved 8 m west up the ridge): the
     // map's `places` outline of "Raven Gill Intake" only. The branch's own TOLD_DUMP against
     // its base differs in that one line, frame 1's `places`; nothing else told changes
-    const GOLDEN: u64 = 0xe743e22ed6630d61;
+    // + The Quarry (harness/tasks/roseberry.md): frame 1's `places` (the hill's places, paths,
+    // car park and terrace; the farms moved; the lanes kept off the hill), and five authored
+    // roads more renumber the network's edges, on whose numbers the kerb cars, the traffic's
+    // routes and the lamps hang, so the run's draws differ from the first frames: the traffic
+    // and people about (`cars`, `nodes`, `humans`, `g*_dist`, `horse_dist`, `sheep_dist`,
+    // `bus_dist`, `parked_seen`, HUD `blips`, audio, `hooves`, radio), the spar (`box_*`, the
+    // fight panel, `sfx` thud and step) and one call more (3884). The branch's TOLD_DUMP against
+    // its base differs in those kinds of field
+    const GOLDEN: u64 = 0xe80f28f66ffb1b5c;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

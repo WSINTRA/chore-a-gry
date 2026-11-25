@@ -36,18 +36,22 @@ const TILES: &[(&str, f32, f32)] = &[
 /// reach the tile), hartwell's yard (edge numbers). The first three also carry P37's parade
 /// backs and fronts, so their near hashes are new to this merge; hartwell's yard is the town
 /// branch's own.
+/// Re-blessed: The Quarry (roseberry.md): whinney garth shops, market place, st hilda's church,
+/// bus station, hartwell's yard, power station, station: edge numbers (five authored roads more:
+/// lamps' sides, bins, postboxes), the fingerposts' arm for The Quarry, and a lamp kept out of
+/// another road (`lamp_spots`).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x8517d35f0520803e, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0xd57d84a50f039ec9, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0xa116b9793f17d5b0, 0x55e797b26807b89a),
-    ("st hilda's church", 0xc18cf4b7e3725872, 0x3095a52080dc4d15),
-    ("bus station", 0x095e522427c3c678, 0x0eb119ac4e798ce7),
-    ("hartwell's yard", 0xc3de48929dc9eca9, 0xc54cc7e0c9bbbc70),
-    ("power station", 0xab8a1a476a62544e, 0x9b01721fb81c6710),
+    ("market place", 0x98992bfe9ca7ce92, 0xfbd33c210d2a0cc3),
+    ("st hilda's church", 0x10054b472a8f6749, 0x75fd22d0e6b13e64),
+    ("bus station", 0x5d8f7a8230226f7c, 0x573bf759e5556992),
+    ("hartwell's yard", 0x7dfe20915d35bf03, 0x51522236395725a5),
+    ("power station", 0xa6d95bb2714b30e0, 0x8ce9d446b6b2fe35),
     ("gas works", 0x6891d8dee41c5e8b, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),
     ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
-    ("station", 0xd2ccdc694e95ba0e, 0x205c757a2e5c2e5d),
+    ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),
     ("coble landing", 0x1690547375e03956, 0xd860dbe58cf1e6ec),
     ("mallone's warehouse", 0xfd39cf616b635c52, 0x3feba9b90be94513),
