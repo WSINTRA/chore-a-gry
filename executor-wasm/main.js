@@ -187,6 +187,10 @@ class Sfx {
       case 'crash': this.burst(0.3, 1700, 0.7 * v, 'bandpass', 0.7); this.tone(130, 45, 0.18, 0.4 * v, 'square'); for (const f of [830, 1310, 2140]) this.tone(f, f * 0.96, 0.22, 0.07 * v, 'square'); this.burst(0.5, 4500, 0.2 * v, 'highpass', 1, 0.05); break
       case 'clank': for (const f of [640, 1010, 1730, 2480]) this.tone(f * (0.9 + Math.random() * 0.2), f * 0.9, 0.2, 0.09 * v, 'square'); this.burst(0.08, 2500, 0.3 * v, 'bandpass', 2); this.burst(0.12, 1800, 0.12 * v, 'bandpass', 2, 0.35); break
       case 'thud': this.tone(105, 40, 0.18, 0.6 * v); this.burst(0.12, 500, 0.35 * v); break
+      // the fists (core/src/fight.rs): a punch that lands is a short smack of knuckles on a man,
+      // over the thud; a blocked one only a dull knock on forearms, no crack
+      case 'punch': this.burst(0.035, 2600, 0.42 * v, 'bandpass', 1.1); this.burst(0.06, 1100, 0.3 * v, 'bandpass', 1.4, 0.005); break
+      case 'block': this.burst(0.07, 380, 0.42 * v, 'lowpass', 1.6); this.tone(150, 95, 0.07, 0.22 * v, 'sine'); break
       case 'scream': this.scream(v); break
       case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
       // the moves: a push off the ground, boots coming down, a shoulder going over on the flags
@@ -685,20 +689,31 @@ const PANELS = {
 // him while his hands are up; a fair fight's stage and count; Mallone's threat (a level of its own,
 // red, under the police heat), whose ground this is, a lookout on the phone; the ground he knows
 // and Mallone's fronts for the map; the stop and search.
-const fx = { root: $('fight'), bout: $('fbout'), me: $('fme'), foe: $('ffoe'), gang: $('gang'), search: $('search') }
-const fbars = (n) => [...n.querySelectorAll('.bar div')]
+const fx = { root: $('fight'), bout: $('fbout'), me: $('fme'), foe: $('ffoe'), keys: $('fkeys'), gang: $('gang'), search: $('search') }
 let fightState = { turfs: [], fronts: [], threat: 0 }
+// One bar each, the wind (red and blinking when he is blown); the guard, the hurt and the
+// breathing are on the bodies. The key strip only when the game says (his first fight, or after a
+// long gap). A story's fight leaves the map and the rest of the HUD out (`sfight`), its set piece
+// the stage's line too (`fset`).
 function drawFight(j) {
-  fx.root.style.display = j.on && !el.hud.classList.contains('cine') ? 'block' : 'none'
+  const cine = el.hud.classList.contains('cine')
+  fx.root.style.display = j.on && !cine ? 'block' : 'none'
+  const sfight = !!(j.on && j.story)
+  if (el.hud.classList.contains('sfight') !== sfight) el.hud.classList.toggle('sfight', sfight)
+  document.body.classList.toggle('fset', !!(sfight && j.set))
   if (j.on) {
-    const [w, g, d] = fbars(fx.me)
-    w.style.width = (j.st * 100) + '%'; g.style.width = (j.gd * 100) + '%'; d.style.width = (j.dz * 100) + '%'
-    fx.foe.style.display = j.foe ? 'inline-grid' : 'none'
+    // his bar beside the map block, or in the corner when there is none
+    const bl = !sfight && visible($('bl')) ? rectOf($('bl')).r + 18 : 22
+    fx.root.style.setProperty('--fl', Math.round(bl) + 'px')
+    fx.me.querySelector('.bar div').style.width = (j.st * 100) + '%'
+    fx.me.classList.toggle('blown', j.st < 0.22)
+    fx.foe.style.display = j.foe ? 'block' : 'none'
     if (j.foe) {
       fx.foe.firstElementChild.textContent = j.foe.down ? j.foe.name.toUpperCase() + ' (DOWN)' : j.foe.name.toUpperCase()
-      const [fw, fg, fd] = fbars(fx.foe)
-      fw.style.width = (j.foe.st * 100) + '%'; fg.style.width = (j.foe.gd * 100) + '%'; fd.style.width = (j.foe.dz * 100) + '%'
+      fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
+      fx.foe.classList.toggle('blown', j.foe.st < 0.22)
     }
+    fx.keys.style.display = j.keys ? 'block' : 'none'
   }
   let bout = ''
   if (j.bout) {

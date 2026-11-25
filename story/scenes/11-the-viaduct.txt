@@ -49,9 +49,16 @@ mark camwest   viaduct centre  -7.8   4
 mark cameast   viaduct centre   7.6  -4
 mark camsouth  viaduct centre   4.5   9
 
-# the deck is the scene's: no traffic, traps or passers-by on it while it runs
+# the deck is the scene's: no traffic, traps or passers-by on it while it runs (11-the-road-back
+# already keeps it clear as he drives up)
 mark deck      viaduct centre   0     0
 clear deck 170
+
+# the fight is the set piece: its camera, low and close, looks south-east past the nearer man, to
+# the lit flats of The Heights and the town beyond, so that they stand behind the far one
+# (docs/STORY.md 8: "Town lights below, moor dark behind him")
+mark town      viaduct centre 300   220
+backdrop town
 
 vehicle motor sedan at car face bearing 90 colour 2
 cast mallone at mallone face meet gesture pockets face angry

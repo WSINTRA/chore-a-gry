@@ -397,6 +397,14 @@ pub fn check(story: &Story) -> Report {
             }
             c.face(sc, pr.line, &pr.face);
         }
+        if let Some((m, line)) = &sc.backdrop {
+            if sc.mark(m).is_none() {
+                c.err(f, *line, format!("unknown mark \"{}\"", m));
+            }
+            if !sc.stages.iter().any(|st| matches!(st.verb, Verb::Fight { .. } | Verb::Bout { .. })) {
+                c.warn(f, *line, "`backdrop` is for a scene's fight, and this scene has none".to_string());
+            }
+        }
         for (m, r, _, line) in &sc.clear {
             if sc.mark(m).is_none() {
                 c.err(f, *line, format!("unknown mark \"{}\"", m));

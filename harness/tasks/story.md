@@ -194,6 +194,11 @@ file says which of these it stands in for):
   is done, and an ending where he is down and Ladjo chooses to walk (no knock-out count). Fixed
   when: the fight shots of `story-11-the-viaduct` show it on the deck and the `after` cut frames
   Mallone sat on the road on his own.
+  Done so far (2026-11-25, fight readability): the fight's camera is a set piece (`backdrop town`:
+  low, close, looking east past the nearer man so the town's lights are behind the far one), no
+  map and only the two wind bars in a story fight, the deck kept clear from 11-the-road-back on;
+  scenario `viaduct-fight`. Still wanted: the one-on-one rules, no onlookers, the men handed back,
+  the "he chooses to walk" ending.
 - [ ] **S24 Gazette front pages in cut scenes** (`12-the-papers`, and beat 2's page on the wind).
   Today the headlines are `title` cards over the camp. Fixed when: a timeline event (say `paper
   "<headline>" "<standfirst>" <secs>`) shows a Gazette front page in the paper's own masthead and
