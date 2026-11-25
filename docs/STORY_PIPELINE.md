@@ -22,7 +22,7 @@ The heavy work runs on the build machine (`harness/remote.sh`, slot `CAG_SLOT`, 
 | --- | --- | --- |
 | (a) check | Reads every file of `story/` and stops the pipeline with `file:line: error: ...` for anything wrong: unknown characters, places, marks, words, dialogue or cuts; a stage that can never be reached; a `needs` on a scene that does not exist or comes later, or on a flag nothing sets; dialogue spoken by someone who is not in the scene; a cut-scene timeline whose shots leave a gap or overlap or do not end with it; banned words in narration or HUD text (`story/rules.txt`); a scene file not compiled in. Warnings (not fatal): a Romanes spelling used without its `{word}` markup, words that suggest mysticism, dialogue or cuts nothing plays. | `harness/out/story/check.txt` |
 | (b) compile | Builds the game. The story files are compiled in with `include_str!` (`core/src/story/data.rs`, `embedded`), so a build always carries the files as they are. | `executor-wasm/pkg*`, `harness/out/story/build.json` |
-| (c) voice scripts | One script per scene, one block per line of dialogue: its take id and file name, speaker, the line as spoken, a respelling for each Romanes word, the delivery note, whether it is recorded. And one per voice across all scenes. Take ids are `<scene>.<line key>`: never a number from the order, so adding, cutting or moving lines leaves the other takes matched. Also `voice/manifest.json`, the list of recorded takes and music files the game may play, and a mouth track per take (its loudness every 10 ms from ffmpeg, scaled to the take's own range, one character a frame; compiled in, `story/mouth.rs`): run the pipeline again when a take changes. | `voice/scripts/<scene>.txt`, `voice/scripts/_by_actor/<voice>.txt`, `voice/manifest.json`, `story/mouth/tracks.txt` |
+| (c) voice scripts | One script per scene, one block per line of dialogue: its take id and file name, speaker, the line as spoken, a respelling for each Romanes word, the delivery note, whether it is recorded. And one per voice across all scenes. Take ids are `<scene>.<line key>`: never a number from the order, so adding, cutting or moving lines leaves the other takes matched. Also `voice/manifest.json`, the list of recorded takes and music files the game may play, and a mouth track per take (its loudness every 10 ms from ffmpeg, scaled to the take's own range, one character a frame; compiled in, `story/mouth.rs`): run the pipeline again when a take changes. The viseme tracks beside them (the mouth shapes of each take, from Rhubarb Lip Sync) are made by `harness/remote.sh lipsync` (`harness/README.md`), not by this step, which says which takes lack one; run it after new takes come in. | `voice/scripts/<scene>.txt`, `voice/scripts/_by_actor/<voice>.txt`, `voice/manifest.json`, `story/mouth/tracks.txt` (and `story/mouth/visemes.txt` by `remote.sh lipsync`) |
 | (d) scenarios | One harness scenario per scene that plays it start to finish with scripted input (the first option of each choice), shoots every cut-scene shot and every stage, and checks that the scene is done, that its flags are set and its words learned, and that the director met no errors. | `harness/scenarios/story-<scene>.hw` |
 | (e) run | Plays the scenarios on the build machine. Each makes a contact sheet. | `harness/out/[webgpu/]story-<scene>/`, `harness/out/story/<scene>.png` |
 | (f) report | The status table: per scene, validated, compiled into which client, scenario passing, lines recorded, shots looked at; the places the story needs that the map lacks; the checker's output. | `harness/out/story/status.md` |
@@ -244,9 +244,12 @@ standing when the scene ends goes once it is out of sight (`sight.rs`).
 Everybody in a scene, Ladjo included, acts on their own without being told: their head and eyes
 turn to whoever is speaking (the speaker to whom he speaks to, Ladjo to the last to speak), within
 what a neck allows and easing there, the eyes leading and the lids following them; they blink;
-stood still they breathe and shift their weight; the speaker's jaw and lips move, with the
-loudness of the take as it plays (measured on the page) or, with no recording, to the rhythm of
-the line's syllables. A scene says the rest:
+stood still they breathe and shift their weight; the speaker's jaw and lips move: with a
+recording, to the mouth shapes Rhubarb heard in the take (`story/mouth/visemes.txt`: lips
+pressed on m, b and p, rounded on oo and w, the lower lip tucked on f and v, blended over 70 ms),
+read at the take's own clock 50 ms ahead, the jaw opening further on its loud syllables (its
+loudness track); a take with no viseme track yet follows its loudness alone; with no recording,
+the rhythm of the line's syllables. Shut before a take starts and after it ends. A scene says the rest:
 
 | Word | Values | Where |
 | --- | --- | --- |
@@ -366,8 +369,7 @@ A short example (beat 3's offer, abridged):
   through play until a `music stop` or the next cue (01-out holds the release's track over the
   walk to the bus stop and the ride). From then on music is the car radio's.
 
-Not yet: lip shapes from the sounds of a take (the mouth follows its loudness track only, read
-at the take's own clock 50 ms ahead; shut before a take starts and after it ends), props in
+Not yet: props in
 hands (the mug, the cigarette and the reins are hand poses round nothing; only the call box's
 receiver is in his hand, gesture `phone`), the
 narrator's voice over the title screen, stealth, props for scenes beyond the few loose
@@ -395,8 +397,8 @@ story_text story_flags story_known story_words story_done story_control story_er
 - `core/src/story.rs` the module and its tests (parser, checker errors with lines, stable take
   ids, the same output every time, the director playing scenes through their stages, HUD words,
   saves); `story/data.rs` the files read; `story/check.rs` step (a); `story/gen.rs` steps (c) and
-  (d); `story/places.rs` places by name; `story/mouth.rs` the takes' mouth tracks (made in step
-  (c), read while a take plays); `story/director.rs` the runtime.
+  (d); `story/places.rs` places by name; `story/mouth.rs` the takes' mouth tracks (loudness made in
+  step (c), visemes by `harness/remote.sh lipsync`; read while a take plays); `story/director.rs` the runtime.
 - Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD
   words, the save, where the page is in the take), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`

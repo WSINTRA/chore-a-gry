@@ -485,6 +485,10 @@ cut look
             Ok(n) => println!("mouth tracks: {n} takes -> story/mouth/tracks.txt"),
             Err(e) => println!("mouth tracks not made ({e}): story/mouth/tracks.txt left as it was"),
         }
+        // the viseme tracks are made by Rhubarb (harness/remote.sh lipsync), not here: say which takes lack one
+        let ids: Vec<&str> = takes.iter().filter_map(|f| f.rsplit_once('.')).filter(|(id, ext)| !id.contains('/') && ["wav", "ogg", "opus", "mp3", "m4a", "flac"].contains(ext)).map(|p| p.0).collect();
+        let missing: Vec<&&str> = ids.iter().filter(|id| !mouth::has_visemes(id)).collect();
+        println!("viseme tracks: {} of {} takes{}", ids.len() - missing.len(), ids.len(), if missing.is_empty() { String::new() } else { format!(" (run harness/remote.sh lipsync for {})", missing.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(" ")) });
         println!("story: {} scenes, {} lines, {} takes recorded, {} files written, {} warnings", story.scenes.len(), story.scenes.iter().map(|s| s.lines().len()).sum::<usize>(), takes.len(), outputs.len(), report.issues.len());
     }
 }

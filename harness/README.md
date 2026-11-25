@@ -133,6 +133,27 @@ the command, and brings the results back (`harness/out/`, the built clients, `ga
     CAG_SLOT=<yours> harness/remote.sh test                                # core unit tests
     CAG_SLOT=<yours> harness/remote.sh blender run assets/vardo.py         # bake there, assets come back
 
+Viseme tracks (`harness/tasks/mouth.md` M3) come from Rhubarb Lip Sync (MIT), which runs only
+through its own subcommand, always in slot `lipsync` (no `CAG_SLOT`):
+
+    harness/remote.sh lipsync                 # the takes with no track, or one made from another recording
+    harness/remote.sh lipsync --take 01-out.l1  # only that take (repeatable)
+    harness/remote.sh lipsync --all           # every take again
+    harness/remote.sh lipsync --check         # every take in voice/manifest.json has a track (exit 1 if not)
+
+On the build machine it fetches the 1.13.0 macOS release from the project's GitHub release once
+into `~/eggbox/cag-cache/rhubarb-1.13.0/` (outside every work folder), checks the zip's SHA-256
+against the value pinned in `remote.sh` on every run (the release publishes none: it was taken at
+the first download, the size matching the release's), unpacks it and takes the quarantine
+attribute off that folder only. Then `harness/lipsync.mjs` decodes each take to 16 kHz WAV with
+ffmpeg, writes its line (from `voice/scripts/`, each Romanes word by its respelling) to a
+dialogue file, runs `rhubarb -q -f tsv --extendedShapes GHX -d <txt> <wav>`, 8 takes at a time,
+and writes `story/mouth/visemes.txt`, which comes back here: one line a take, `<take> <first 8
+hex of the take file's SHA-1> <time in 1/100 s><shape>...` (`0X14B19C31A...`). The hash says
+which recording a track was made from, so a re-recorded take is done again on the next run. Commit
+the file; the game compiles it in (`core/src/story/mouth.rs`). All 231 takes take about twelve
+minutes.
+
 Each slot is its own folder and build output on the remote machine, so agents working at the same
 time should each pick a slot name and keep to it: their builds then run in parallel and never see
 each other's half-built output. Always run scenarios through `remote.sh run` after a remote build

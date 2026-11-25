@@ -1121,19 +1121,32 @@ fn a_recorded_line_moves_the_mouth_only_while_its_take_plays() {
     assert_eq!(take, "06-market-day.s1");
     assert!(crate::story::mouth::has(&take), "no track for {take}");
     let sophi = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "sophi").unwrap().id;
-    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| {
+    let perf = |d: &mut Director, sim: &mut Sim, pos: f32| {
         d.voice = (take.clone(), pos);
         d.update(sim, DT);
         assert_eq!(field(d, "story_line"), "s1");
-        sim.acting.perf(sophi).talk
+        sim.acting.perf(sophi)
     };
+    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| opening(&perf(d, sim, pos));
     assert_eq!(talk(&mut d, &mut sim, -1.0), 0.0, "shut before the take plays");
-    assert!(talk(&mut d, &mut sim, loudest(&take)) > 0.6, "open where the take is loudest");
+    assert!((0..80).any(|i| talk(&mut d, &mut sim, i as f32 * 0.05) > 0.35), "open (5 degrees or more) in the take");
+    // the take's shapes (M8): where Rhubarb heard an m, b or p the lips are pressed together
+    use crate::story::mouth;
+    assert!(mouth::has_visemes(&take));
+    let a = (0..600).map(|i| i as f32 / 100.0).find(|t| mouth::viseme(&take, t + mouth::LEAD).unwrap().press == 1.0).expect("an m, b or p in the take");
+    let p = perf(&mut d, &mut sim, a);
+    assert!(p.mouth.press == 1.0 && p.talk == 0.0, "{:?}", p.mouth);
     assert_eq!(talk(&mut d, &mut sim, 30.0), 0.0, "shut after it has ended");
+    assert_eq!(perf(&mut d, &mut sim, 30.0).mouth, Default::default());
     // the page playing some other take says nothing of this one
     d.voice = ("06-market-day.l1".into(), loudest(&take));
     d.update(&mut sim, DT);
-    assert_eq!(sim.acting.perf(sophi).talk, 0.0);
+    assert_eq!(opening(&sim.acting.perf(sophi)), 0.0);
+}
+
+/// How far speech has a mouth open: by loudness or by the shape of a viseme.
+fn opening(p: &crate::gesture::Perform) -> f32 {
+    p.talk.max(p.mouth.jaw)
 }
 
 /// The lines of a conversation over a ride move the mouths too: hers at the wheel, his in the
@@ -1149,10 +1162,13 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
     for _ in 0..3000 {
         let line = field(&d, "story_line");
         if let Some(take) = d.speaking_take().filter(|_| !seen.contains(&line)) {
-            d.voice = (take.clone(), loudest(&take));
-            d.update(&mut sim, DT);
-            let talk = if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf.talk } else { sim.driven.as_ref().expect("she is driving").perf.talk };
-            assert!(talk > 0.6, "{take}: the mouth at {talk} where the take is loudest");
+            let mut talk = 0.0f32;
+            for i in 0..30 {
+                d.voice = (take.clone(), i as f32 * 0.05);
+                d.update(&mut sim, DT);
+                talk = talk.max(opening(&if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf } else { sim.driven.as_ref().expect("she is driving").perf }));
+            }
+            assert!(talk > 0.25, "{take}: the mouth no more than {talk} open in its first 1.5 s");
             seen.push(line);
         }
         d.voice = (String::new(), -1.0);

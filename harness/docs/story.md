@@ -23,7 +23,9 @@ the story pipeline (`node harness/story.mjs`); edit the scene file, not the scen
 Faces (`core/src/face.rs`, read only): `mouth` is how far Ladjo's jaw is turned open this frame,
 in degrees (0 shut or at rest; speech reaches about 14, an expression's open mouth adds to it),
 and `mouth_other` the widest open of anybody else's face being animated (within 25 m of the
-camera). `node mouth.mjs` reads them every frame to measure lip sync (below).
+camera); `lips` is how far apart the middles of Ladjo's lips are (mm, from the rig: 0 when they
+meet, as at rest and on an m, b or p) and `lips_other` the same for whoever else's mouth speech
+moved in the last half second (-1 for nobody). `node mouth.mjs` reads them every frame to measure lip sync (below).
 
 Lip sync (`harness/tasks/mouth.md`). Scenario `lips` holds Ladjo's mouth open in steps from the
 front, three-quarter and side, holds each viseme (`ladjo-viseme-<name>-front`, `-3q`, 0.7 m off), films him talking close on the mouth (the syllable rhythm of `act
@@ -41,9 +43,13 @@ the page told the game it was in the take (`hw.voicePos`, wrapped) and where the
 front of Ladjo's face (nearer, the near plane cuts into his cap and nose); `game` keeps the
 scene's own cameras. `--analyse` then measures each line against its take's loudness (the lag of
 the jaw behind the take, how much of the speech the jaw is wide open or shut, open in the take's
-pauses, moving after the take ends, openings against syllables) and cuts a clip with the take on
+pauses, moving after the take ends, openings against syllables, and the lips: `closures`, the
+times they come together under 0.25 mm after being over 1 mm apart within the take's speech,
+against `mbp`, the runs of m, b and p in the line's words, and `aHit`, how many of the take's
+Rhubarb A shapes in `story/mouth/visemes.txt` they meet within 60 ms) and cuts a clip with the take on
 its sound track and a strip of frames per line; `--report` writes `out/mouth/report.html`
-(with `out/mouth/findings.html` put in, if there is one). About ten minutes a scene. On the
+(with `out/mouth/findings.html` put in, if there is one). `--dir <name>` keeps a run's films,
+metrics and report under `out/mouth/<name>/` (a before and an after). About ten minutes a scene. On the
 build machine: `CAG_SLOT=mouth harness/remote.sh sh 'cd harness && node mouth.mjs && node
 mouth.mjs --analyse'`, then fetch `harness/out/mouth/` without `frames/`.
 

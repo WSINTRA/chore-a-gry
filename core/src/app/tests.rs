@@ -440,7 +440,12 @@ fn what_the_page_is_told_is_as_it_was() {
     // the people are byte-identical (the strays' own ids and dice draw nothing from theirs)
     // + integration D, the strays over the townsfolk: TOLD_DUMP against the townsfolk merge's
     // differs in the twelve new stray fields only, as the branch's own does against its base
-    const GOLDEN: u64 = 0x38182e4664efb0ca;
+    // + visemes M3/M8: the snapshot's new read-only `lips` and `lips_other` (the gap between the
+    // middles of the lips, mm); with those two taken out of the snapshot the stream hashes to
+    // the last golden (0xf65fda438a5dd64c), so nothing else told changes (no take plays here)
+    // + integration D, the visemes over the tellings: TOLD_DUMP against the tellings merge's
+    // differs in the two new fields `lips` and `lips_other` only, as the branch's own does
+    const GOLDEN: u64 = 0xf5e44857f4883cee;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
