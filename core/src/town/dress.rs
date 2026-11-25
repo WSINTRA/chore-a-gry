@@ -36,6 +36,7 @@ pub(super) fn front_light(p: &mut Parts, slot: usize, a: V3, b: V3, h: f32) {
         F_VIDEO => (0xc0c8ff, 1.0, 1.0),
         F_PARMOS => (0xffe4b0, 1.3, 1.0),
         F_SHAWARMA => (0xffc890, 1.2, 1.0),
+        F_CHEGGS => (0xffe4b0, 0.9, 1.0),
         F_PUB => (0xffc070, 1.1, 1.0),
         F_SUPER => (0xe6f2ff, 1.8, 1.0),
         F_BINGO => (0xff78b0, 1.6, 1.0),

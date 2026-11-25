@@ -40,14 +40,14 @@ const TILES: &[(&str, f32, f32)] = &[
 /// market place and st hilda's church near tiles (the parades' fronts drawn from the estates' and
 /// the town's lists, the High Street rows' from the High Street's, and what they put out: the
 /// barber's pole, the bookshop's box, the swing boards); far stand-ins as they were.
-/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos and Cedar Grill joining the lists,
-/// no two takeaways side by side): whinney garth shops, market place and st hilda's church near tiles (their
-/// parades' fronts move along the longer lists); far stand-ins as they were.
+/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos, Cedar Grill and Cheggs joining the
+/// lists, no two takeaways side by side): whinney garth shops, market place and st hilda's church
+/// near tiles (their parades' fronts move along the longer lists); far stand-ins as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x6ba5d855b6f34687, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0xc83d00970414d406, 0x55e797b26807b89a),
-    ("st hilda's church", 0xaff2bf2ce4fb6bac, 0x3095a52080dc4d15),
+    ("market place", 0xf8d191eaa7f40009, 0x55e797b26807b89a),
+    ("st hilda's church", 0x57dbe583ce6937ad, 0x3095a52080dc4d15),
     ("bus station", 0x095e522427c3c678, 0x0eb119ac4e798ce7),
     ("hartwell's yard", 0xc3de48929dc9eca9, 0xc54cc7e0c9bbbc70),
     ("power station", 0xab8a1a476a62544e, 0x9b01721fb81c6710),

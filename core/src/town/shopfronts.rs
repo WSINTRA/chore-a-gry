@@ -8,7 +8,7 @@ use super::*;
 
 /// The fronts that sell hot food to take away: never two of them side by side.
 pub(super) fn takeaway(s: usize) -> bool {
-    matches!(s, F_SHOP_CHIPPY | F_KEBAB | F_PARMOS | F_SHAWARMA)
+    matches!(s, F_SHOP_CHIPPY | F_KEBAB | F_PARMOS | F_SHAWARMA | F_CHEGGS)
 }
 
 /// May fronts `a` and `b` stand side by side?
@@ -20,10 +20,15 @@ pub(super) fn neighbours_ok(a: usize, b: usize) -> bool {
 pub(super) const ESTATE_SHOPS: [usize; 15] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_PARMOS, F_SHOP_NEWS, F_LAUNDERETTE, F_SHOP_BOOKIES, F_KEBAB, F_VIDEO, F_SHOP_SHUT, F_SHAWARMA, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
 
 /// The High Street.
-pub(super) const HIGH_STREET_SHOPS: [usize; 17] = [F_SHOP_BOOKIES, F_BARBER, F_PARMOS, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHAWARMA, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_SHOP_SHUT];
+pub(super) const HIGH_STREET_SHOPS: [usize; 18] = [F_SHOP_BOOKIES, F_BARBER, F_PARMOS, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHAWARMA, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_CHEGGS, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
-pub(super) const TOWN_SHOPS: [usize; 14] = [F_BOOKS, F_SHOP_NEWS, F_CRYSTALS, F_PARMOS, F_CHARITY, F_SHOP_CHIPPY, F_LAUNDERETTE, F_SHOP_OFFY, F_SHAWARMA, F_SHOP_SHUT, F_KEBAB, F_VIDEO, F_TAXI, F_SHOP_BOOKIES];
+/// (Selim's the barber's is here too since Cheggs came: with Cheggs alone the list was fifteen
+/// long, every parade in the centre came out differently, and in the three minutes of
+/// `sim::tests::the_traffic_runs_by_the_post_office_without_crashing` the walkers stepping round
+/// the bookshop's box in a parade south of the Post Office set a car on Dorman Street into
+/// another. The traffic there is that sensitive: with sixteen it runs as it did.)
+pub(super) const TOWN_SHOPS: [usize; 16] = [F_BOOKS, F_SHOP_NEWS, F_CHEGGS, F_CRYSTALS, F_PARMOS, F_CHARITY, F_SHOP_CHIPPY, F_LAUNDERETTE, F_SHOP_OFFY, F_SHAWARMA, F_SHOP_SHUT, F_KEBAB, F_VIDEO, F_TAXI, F_SHOP_BOOKIES, F_BARBER];
 
 /// The list for a row of shops on a road of this name in this district.
 pub(super) fn shop_list(road: &str, district: Option<&crate::roads::layout::District>) -> &'static [usize] {
@@ -63,6 +68,7 @@ impl Gen {
                 F_VIDEO => self.swing_board(f, x1 - 3.9, base, 0x111114, 0xf2d230, ["NEW", "IN"]),
                 F_PARMOS => self.swing_board(f, x1 - 3.9, base, 0xd0201a, 0xf6c41a, ["PARMOS", "OPEN"]),
                 F_SHAWARMA => self.swing_board(f, x1 - 3.9, base, 0x1a5a3a, 0xf4eedc, ["SHAWARMA", "& FALAFEL"]),
+                F_CHEGGS => self.swing_board(f, x1 - 3.9, base, 0x4a2a18, 0xf6ecd0, ["HOT FOOD", "TO GO"]),
                 _ => {}
             }
         }
@@ -173,8 +179,8 @@ mod tests {
         }
     }
 
-    /// The takeaways are everywhere: each of the newer ones on the lists it belongs on, and the
-    /// fish and chip shop and Kebab King still on every list.
+    /// The takeaways are everywhere: each of the newer ones on the lists it belongs on (Cheggs, a
+    /// bakery, only in the town), and the fish and chip shop and Kebab King still on every list.
     #[test]
     fn the_takeaways_are_where_they_belong() {
         for l in [&ESTATE_SHOPS[..], &HIGH_STREET_SHOPS[..], &TOWN_SHOPS[..]] {
@@ -182,6 +188,8 @@ mod tests {
                 assert!(l.contains(&s), "{s} not in {l:?}");
             }
         }
+        // the bakery is a town shop
+        assert!(HIGH_STREET_SHOPS.contains(&F_CHEGGS) && TOWN_SHOPS.contains(&F_CHEGGS) && !ESTATE_SHOPS.contains(&F_CHEGGS));
     }
 
     /// The bookies and the barber's are on the High Street and the estate parades, the

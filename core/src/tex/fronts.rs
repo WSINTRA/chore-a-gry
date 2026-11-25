@@ -895,6 +895,154 @@ fn shawarma(im: &mut Img) {
     p.weather(0.6);
 }
 
+/// A finger bun on a tray, `x` its middle and `y` the tray: white icing, or pink with a cherry.
+fn iced_bun(p: &mut P, x: f32, y: f32, pink: bool) {
+    p.oval(x, y - 0.055, 0.135, 0.055, 0xd89a58, 0xa86a30);
+    p.oval(x, y - 0.085, 0.12, 0.035, if pink { 0xf2a8c0 } else { 0xfaf6ee }, if pink { 0xe890b0 } else { 0xe0dcd4 });
+    if pink {
+        p.dot(x, y - 0.125, 0.025, 0xc8102a, 0.0);
+    }
+}
+
+/// A sausage roll lying on a tray, its left-hand end at `x`: the flaky pastry scored across the
+/// top, the meat showing at the cut ends.
+fn sausage_roll(p: &mut P, x: f32, y: f32) {
+    p.oval(x + 0.13, y - 0.045, 0.13, 0.045, 0xecbc68, 0xb87a30);
+    p.oval(x + 0.02, y - 0.045, 0.016, 0.03, 0xc08070, 0x9a5a48);
+    p.oval(x + 0.24, y - 0.045, 0.016, 0.03, 0xc08070, 0x9a5a48);
+    for k in 0..3 {
+        let sx = x + 0.07 + k as f32 * 0.06;
+        p.line((sx, y - 0.08), (sx + 0.025, y - 0.03), 0.012, 0x9a5a20);
+    }
+}
+
+/// A pasty on its tray, `x` its middle: a half moon crimped along the top.
+fn pasty(p: &mut P, x: f32, y: f32) {
+    p.oval(x, y, 0.15, 0.12, 0xe0a858, 0xb0742a);
+    for a in 0..10 {
+        let t = PI + (a as f32 + 0.5) / 10.0 * PI;
+        p.dot(x + 0.145 * t.cos(), y + 0.115 * t.sin(), 0.022, 0x9a6024, 0.0);
+        p.dot(x + 0.14 * t.cos(), y + 0.11 * t.sin(), 0.014, 0xecbc68, 0.0);
+    }
+}
+
+/// A steak bake, its left-hand end at `x`: a slab of puff pastry scored in a lattice.
+fn steak_bake(p: &mut P, x: f32, y: f32) {
+    p.rect(x, y - 0.12, 0.27, 0.12, 0xd89a48, 0.6);
+    p.rect(x, y - 0.12, 0.27, 0.02, 0xecc070, 0.62);
+    for k in 0..5 {
+        let lx = x + 0.02 + k as f32 * 0.06;
+        p.line((lx, y - 0.1), (lx + 0.05, y - 0.02), 0.008, 0xa86a28);
+        p.line((lx + 0.05, y - 0.1), (lx, y - 0.02), 0.008, 0xa86a28);
+    }
+}
+
+/// A shelf of the bakery's window: the tray's lip, and its ticket strip with what is on it and
+/// what it costs.
+fn bake_shelf(p: &mut P, y: f32, ticket: &str) {
+    let (wx, _, ww, _) = WIN;
+    p.rect(wx + 0.05, y - 0.02, ww - 0.1, 0.03, 0xf4f0e6, 0.6);
+    for k in 0..40 {
+        p.dot(wx + 0.1 + k as f32 * (ww - 0.2) / 39.0, y + 0.01, 0.02, 0xf8f4ea, 0.0);
+    }
+    p.rect(wx, y + 0.02, ww, 0.15, 0xf2e6c8, 0.55);
+    p.rect(wx, y + 0.165, ww, 0.015, 0x4a2a18, 0.55);
+    p.text(ticket, wx + ww / 2.0, y + 0.095, ww - 0.2, 0.13, 0x4a2a18, 0.0);
+}
+
+/// A star-shaped card: yellow, its points round it, the offer in red.
+fn starburst(p: &mut P, cx: f32, cy: f32, r: f32, lines: [&str; 3]) {
+    for k in 0..18 {
+        let a = k as f32 / 18.0 * TAU;
+        p.line((cx, cy), (cx + (r + 0.06) * a.cos(), cy + (r + 0.06) * a.sin()), 0.07, 0xc8102a);
+    }
+    for k in 0..18 {
+        let a = k as f32 / 18.0 * TAU;
+        p.line((cx, cy), (cx + (r + 0.03) * a.cos(), cy + (r + 0.03) * a.sin()), 0.05, 0xf6d23a);
+    }
+    p.dot(cx, cy, r, 0xf6d23a, 0.0);
+    p.text(lines[0], cx, cy - r * 0.52, r * 1.4, 0.1, 0xc8102a, 0.0);
+    p.text(lines[1], cx, cy - r * 0.08, r * 1.65, 0.14, 0xc8102a, 0.0);
+    p.text(lines[2], cx, cy + r * 0.48, r * 1.4, 0.21, 0xc8102a, 0.0);
+}
+
+/// A wheatsheaf: three stalks fanned out, their ears up.
+fn wheatsheaf(p: &mut P, cx: f32, foot: f32) {
+    for k in 0..3 {
+        let lean = (k as f32 - 1.0) * 0.12;
+        let top = (cx + lean, foot - 0.42 + (k as f32 - 1.0).abs() * 0.04);
+        p.line((cx, foot), top, 0.02, 0xc89838);
+        for j in 0..5 {
+            let t = j as f32 / 5.0;
+            let (ex, ey) = (top.0 - lean * 0.15 * t, top.1 + t * 0.15);
+            p.oval(ex - 0.022, ey, 0.02, 0.03, 0xe8c060, 0xb88a30);
+            p.oval(ex + 0.022, ey, 0.02, 0.03, 0xe8c060, 0xb88a30);
+        }
+        p.oval(top.0, top.1 - 0.02, 0.018, 0.03, 0xe8c060, 0xb88a30);
+    }
+    p.rect(cx - 0.06, foot - 0.13, 0.12, 0.03, 0xc8102a, 0.6);
+}
+
+fn cheggs(im: &mut Img) {
+    let mut p = painter(im, F_CHEGGS, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_RED, fascia: 0x4a2a18, pilaster: 0xf2e6c8, riser: 0x4a2a18, door: 0xf2e6c8, inside: 0xffe8c0, lit: true });
+    // a chocolate-brown board, the name hand-lettered in cream edged with gold, a wheatsheaf
+    // at each end
+    p.rect(0.12, 0.14, 5.76, 0.02, 0xd8b048, 0.66);
+    p.rect(0.12, 0.79, 5.76, 0.02, 0xd8b048, 0.66);
+    wheatsheaf(&mut p, 0.75, 0.74);
+    wheatsheaf(&mut p, 5.25, 0.74);
+    let board = |p: &mut P, em: f32| {
+        p.script("Cheggs", 3.0, 0.4, 3.0, 0.46, 0xf6ecd0, 0xc89838, em);
+        p.script("family bakers", 3.0, 0.71, 2.4, 0.12, 0xe8d8a8, 0x2a160c, em);
+    };
+    board(&mut p, 0.0);
+    p.glow(0.0, 0.11, 6.0, 0.72, 0.2);
+    board(&mut p, 0.9);
+    // a striped blind rolled up in its box over the window
+    p.rect(0.3, 0.89, 4.17, 0.12, 0x3a2012, 0.6);
+    for k in 0..28 {
+        p.rect(0.32 + k as f32 * 0.148, 0.91, 0.074, 0.08, 0xf2e6c8, 0.6);
+    }
+    let (wx, wy, ww, wh) = WIN;
+    p.backdrop(wx, wy, ww, wh, 0xc8965e, 0x8a5a32, 0.25);
+    // the top shelf: iced buns, and the offer
+    let s1 = wy + 0.62;
+    for k in 0..9 {
+        iced_bun(&mut p, wx + 0.28 + k as f32 * 0.3, s1, k % 3 == 1);
+    }
+    bake_shelf(&mut p, s1, "ICED BUNS 25p");
+    // the middle: sausage rolls stacked two deep
+    let s2 = wy + 1.17;
+    for k in 0..13 {
+        sausage_roll(&mut p, wx + 0.12 + k as f32 * 0.29, s2);
+    }
+    for k in 0..12 {
+        sausage_roll(&mut p, wx + 0.26 + k as f32 * 0.29, s2 - 0.09);
+    }
+    bake_shelf(&mut p, s2, "SAUSAGE ROLL 45p");
+    // the bottom: pasties, and steak bakes
+    let s3 = wy + 1.72;
+    for k in 0..6 {
+        pasty(&mut p, wx + 0.28 + k as f32 * 0.31, s3);
+    }
+    for k in 0..6 {
+        steak_bake(&mut p, wx + 2.15 + k as f32 * 0.3, s3);
+    }
+    bake_shelf(&mut p, s3, "PASTY 55p        STEAK BAKE 70p");
+    starburst(&mut p, wx + ww - 0.5, wy + 0.36, 0.28, ["PASTIES", "2 FOR", "\u{a3}1"]);
+    // sign-written across the top of the glass
+    p.text_edged("HOT FOOD TO GO", wx + 1.6, wy + 0.17, 2.8, 0.2, 0xf6ecd0, 0x3a2012, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.5);
+    p.script("fresh baked every morning", wx + ww / 2.0, SILL + 0.27, 3.6, 0.17, 0xf6ecd0, 0x2a160c, 0.0);
+    p.text("OPEN", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.4, 0.5, 0.1, 0xc8102a, 0.6);
+    p.rect(DOOR.0 + 0.12, WIN.1 + 0.6, DOOR.1 - 0.24, 0.4, 0xfaf6ee, 0.5);
+    p.text("BREAD", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.68, 0.7, 0.09, 0x4a2a18, 0.0);
+    p.text("CAKES", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.8, 0.7, 0.09, 0x4a2a18, 0.0);
+    p.text("SANDWICHES", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.92, 0.72, 0.09, 0x4a2a18, 0.0);
+    p.weather(0.6);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
@@ -908,5 +1056,6 @@ pub(super) fn atlas3() -> TexOut {
     charity(&mut im);
     parmos(&mut im);
     shawarma(&mut im);
+    cheggs(&mut im);
     out(&im, 5.0, false, 0.85)
 }
