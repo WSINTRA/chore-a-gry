@@ -61,6 +61,8 @@ pub struct Perform {
     /// How far speech has the mouth open, 0..1, and how wide (-1 pursed .. 1 spread).
     pub(crate) talk: f32,
     pub(crate) wide: f32,
+    /// The mouth's shape (`face::Viseme`, `face::Shape`): the default leaves it to `talk`.
+    pub(crate) mouth: crate::face::Shape,
     /// Hand poses (left, right), indices into `HANDS`; 0 leaves it to the gesture.
     pub(crate) hands: [u8; 2],
     /// The gesture (index into `GESTURES`) and the seconds since it was asked for.

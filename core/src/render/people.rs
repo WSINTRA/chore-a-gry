@@ -867,7 +867,7 @@ pub(super) fn pose_face(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, gaze: (f3
     use crate::gesture::*;
     if let Some(f) = g.face.as_mut() {
         if p.near {
-            let w = crate::face::Want { expr: p.perf.face, gaze, talk: p.perf.talk, wide: p.perf.wide, shut: p.dead || p.perf.shut };
+            let w = crate::face::Want { expr: p.perf.face, gaze, talk: p.perf.talk, wide: p.perf.wide, shape: p.perf.mouth, shut: p.dead || p.perf.shut };
             f.pose(scene, &w, dt);
         } else {
             f.rest(scene);

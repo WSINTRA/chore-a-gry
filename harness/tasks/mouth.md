@@ -133,7 +133,7 @@ even if visemes (M3, M8) wait.
 
 ### Rig
 
-- [ ] **M4 The lips cannot close: no lips of their own, and Ladjo rests with them parted.** The
+- [x] **M4 The lips cannot close: no lips of their own, and Ladjo rests with them parted.** The
   rig has a jaw and two corners and nothing else, so the lips meet only when the jaw is shut, and
   Ladjo's do not even then: at rest his mouth is a slit with the upper teeth showing
   (`webgpu/lips` `ladjo-front-open0`; `mouth/img/ladjo-open-ladder.jpg`, left), where Abraham,
@@ -146,6 +146,12 @@ even if visemes (M3, M8) wait.
   `press` and a `tuck` channel. Rebake every skinned file. Fixed when: `lips` shot
   `ladjo-front-open0` has closed lips, a new shot with `press` shows the lips together with the jaw
   at 3 degrees, and nothing tears at the corners in `ladjo-3q-open100` and `ladjo-side-open100`.
+  Done (skeleton v3, 65 bones): `lip_u` on the head and `lip_d` on the jaw weighted over the middle
+  of each lip (`HumanSkeleton.weights`, "face"), and `tongue` on the jaw, in the shared kit, so every
+  speaker has them (Ladjo's head now cuts its mouth with `person_kit.mouth` too). The slit is
+  0.8 mm and `face.rs` closes it whenever the jaw is shut; `Shape::press` meets the lips half way
+  with the jaw open (`ladjo-viseme-mbp-*`: jaw 3 degrees, lips together), `tuck` brings the lower
+  lip up and in. Every skinned file rebaked.
 - [ ] **M5 The open mouth is a black hole.** Open, the mouth is flat black with the lower teeth a
   thin white arc at the bottom; the upper teeth hide behind the upper lip, and there is no tongue and
   no colour inside (`ladjo-front-open100`, `ladjo-3q-open100`, `mouth/img/ladjo-angles.jpg`;
