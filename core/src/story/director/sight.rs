@@ -525,7 +525,7 @@ fn hand_back_camera(sim: &mut Sim) {
 
 /// A point someone is to stand on, moved out of any vehicle standing over it (a trap parked
 /// where they lean, a mark on the horse itself): to the side of the vehicle nearest `from`, a
-/// step clear of it. (Not the one he is in, nor one going by.)
+/// step clear of it (not the one he is in, nor one going by); and out of a tethered horse.
 pub(super) fn off_vehicles(sim: &Sim, to: (f32, f32), from: (f32, f32)) -> (f32, f32) {
     let mut p = to;
     for c in sim.cars.iter().filter(|c| Some(c.id) != sim.player.car && c.speed() < 0.5) {
@@ -543,5 +543,21 @@ pub(super) fn off_vehicles(sim: &Sim, to: (f32, f32), from: (f32, f32)) -> (f32,
         let (nr, nf) = if out_side <= out_end + 0.8 { (if fr >= 0.0 { hw } else { -hw }, f) } else { (r, if ff >= 0.0 { hl } else { -hl }) };
         p = c.local(nr, nf);
     }
+    // nor in a tethered horse (one on The Green by Maureen's mark): out of its body, away from it
+    // (the loose ones keep out of the way of the scene's people themselves: `Sim::keep_clear`)
+    for hs in sim.horses.iter().filter(|h| !h.away && h.spot.roam <= 0.0) {
+        for f in [1.25f32, 0.3, -0.8] {
+            let (qx, qz) = (hs.x + hs.h.sin() * f * hs.spot.scale, hs.z + hs.h.cos() * f * hs.spot.scale);
+            let (dx, dz) = (p.0 - qx, p.1 - qz);
+            let d = dx.hypot(dz);
+            if d < HORSE_CLEAR {
+                let (ux, uz) = if d > 1e-3 { (dx / d, dz / d) } else { (hs.h.cos(), -hs.h.sin()) };
+                p = (qx + ux * HORSE_CLEAR, qz + uz * HORSE_CLEAR);
+            }
+        }
+    }
     p
 }
+
+/// How far from the middle of each part of a horse (head, body, quarters) somebody stands.
+const HORSE_CLEAR: f32 = 0.85;

@@ -636,7 +636,8 @@ impl Render {
             // a board's marker floats over its little roof
             let y = surface_y(pk.x, pk.z) + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
             set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(self.time * 2.0 + pk.id as f32));
-            scene.node(self.pickups[&pk.id]).set_visibility(!(staged && pk.tag == 2));
+            // (the pickups' glowing tokens and the boards' markers are the game's, not the scene's)
+            scene.node(self.pickups[&pk.id]).set_visibility(!staged);
         }
         let gone: Vec<u32> = self.pickups.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
