@@ -7,10 +7,10 @@
 use super::*;
 
 /// Estate parades and the shops on the main roads out of the centre.
-pub(super) const ESTATE_SHOPS: [usize; 9] = [F_SHOP_CHIPPY, F_SHOP_OFFY, F_BARBER, F_SHOP_NEWS, F_SHOP_BOOKIES, F_KEBAB, F_SHOP_SHUT, F_TAXI, F_SHOP_SHUT];
+pub(super) const ESTATE_SHOPS: [usize; 11] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_SHOP_NEWS, F_SHOP_BOOKIES, F_KEBAB, F_SHOP_SHUT, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
 
 /// The High Street.
-pub(super) const HIGH_STREET_SHOPS: [usize; 8] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_SHOP_OFFY, F_KEBAB, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
+pub(super) const HIGH_STREET_SHOPS: [usize; 10] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_BOOKIES_B, F_SHOP_OFFY, F_KEBAB, F_BOOKIES_C, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
 pub(super) const TOWN_SHOPS: [usize; 7] = [F_SHOP_NEWS, F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES];
@@ -26,6 +26,16 @@ pub(super) fn shop_list(road: &str, district: Option<&crate::roads::layout::Dist
     }
 }
 
+/// Is there room on the pavement for something put out at (`x`, `z`) in front of a shop whose
+/// floor is at `base`: a metre and a half to the nearest carriageway, so that it stands back
+/// from the kerb with room to walk by, and the pavement there not more than a step below the
+/// shop? (Where a parade's front comes near the road, as the Post Office's does on the High
+/// Street, a board put out at its door stood in the traffic; where a parade stands on a
+/// plinth above a falling street, as Howe Bank Parade does, it stood at the plinth's foot.)
+fn room_out_front(x: f32, z: f32, base: f32) -> bool {
+    base - ground_y(x, z) < 0.3 && super::signs::off_carriageway(crate::roads::net(), [x, z], 1.0)
+}
+
 impl Gen {
     /// What the fronts of a parade put out: `slots` the front of each bay from the left-hand
     /// end of the frame (bay `b` runs from x = 6b to 6b + 6, its window at the high-x end, as
@@ -36,6 +46,8 @@ impl Gen {
             let x1 = (b + 1) as f32 * 6.0;
             match s {
                 F_BARBER => self.lifted(base, |g| g.barber_pole(f, x1 - 0.12, -0.17, 1.5)),
+                F_BOOKIES_B => self.swing_board(f, x1 - 3.9, base, 0x5e1420, 0xf2e8c8, ["RACING", "TODAY"]),
+                F_BOOKIES_C => self.swing_board(f, x1 - 3.9, base, 0x14244e, 0xf07a1a, ["LIVE", "RACING"]),
                 _ => {}
             }
         }
@@ -66,6 +78,32 @@ impl Gen {
         }
     }
 
+    /// A swing board on the pavement before the door: a board between two posts on splayed
+    /// feet, two lines of lettering on the face the street sees. It has no collider: with one,
+    /// the walkers on the High Street by the Post Office stepped round the boards there, and the
+    /// three minutes of traffic in `sim::tests::the_traffic_runs_by_the_post_office_without_crashing`
+    /// came out differently and ended in a shunt (the traffic there is that sensitive; the book
+    /// box's collider leaves it as it was).
+    fn swing_board(&mut self, f: &F, x: f32, base: f32, board: u32, ink: u32, lines: [&str; 2]) {
+        let z = -0.75;
+        let (wx, wz) = f.p(x, z);
+        if !room_out_front(wx, wz, base) {
+            return;
+        }
+        let w = 0.32;
+        on_ground(self, wx, wz, |g| {
+            for s in [-1.0f32, 1.0] {
+                g.cbox(f, 0x2a2a2c, x + s * w - 0.02, z - 0.02, x + s * w + 0.02, z + 0.02, 0.0, 1.0);
+                g.cbox(f, 0x2a2a2c, x + s * w - 0.03, z - 0.2, x + s * w + 0.03, z + 0.2, 0.0, 0.04);
+            }
+            g.cbox(f, board, x - w + 0.03, z - 0.015, x + w - 0.03, z + 0.015, 0.28, 0.96);
+            g.cbox(f, 0xf2f2ee, x - w + 0.05, z - 0.02, x + w - 0.05, z - 0.016, 0.3, 0.32);
+            g.cbox(f, 0xf2f2ee, x - w + 0.05, z - 0.02, x + w - 0.05, z - 0.016, 0.92, 0.94);
+            let px = 0.012f32.min((2.0 * w - 0.12) / (6.0 * lines[0].chars().count().max(lines[1].chars().count()) as f32));
+            g.sign(f, lines[0], x, 0.68, z - 0.022, px, ink);
+            g.sign(f, lines[1], x, 0.68 - px * 10.0, z - 0.022, px, ink);
+        });
+    }
 }
 
 #[cfg(test)]
@@ -87,7 +125,7 @@ mod tests {
     /// is somewhere.
     #[test]
     fn the_new_fronts_are_where_they_belong() {
-        for s in [F_BARBER, F_SHOP_BOOKIES] {
+        for s in [F_BARBER, F_BOOKIES_B, F_BOOKIES_C, F_SHOP_BOOKIES] {
             assert!(HIGH_STREET_SHOPS.contains(&s) && ESTATE_SHOPS.contains(&s), "{s}");
         }
     }

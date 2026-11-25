@@ -92,6 +92,15 @@ impl<'a> P<'a> {
         self.im.disc(cx, cy, r, hx(c), 0.6, em);
     }
 
+    /// A line a few pixels wide from one point to another (metres).
+    fn line(&mut self, a: (f32, f32), b: (f32, f32), width: f32, c: u32) {
+        let n = (((b.0 - a.0).hypot(b.1 - a.1)) * self.sx / 1.5).ceil().max(1.0) as i32;
+        for k in 0..=n {
+            let t = k as f32 / n as f32;
+            self.dot(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, width * 0.5, c, 0.0);
+        }
+    }
+
     /// A smooth fill behind the glass: `top` to `bottom` down the window, with some noise.
     fn backdrop(&mut self, x: f32, y: f32, w: f32, h: f32, top: u32, bottom: u32, noise: f32) {
         let (_, y0) = self.px(x, y);
@@ -166,9 +175,105 @@ fn barber(im: &mut Img) {
     p.weather(0.6);
 }
 
+/// The frosted, postered window of a bookmaker's, its race and football boards in it.
+fn odds_board(p: &mut P, x: f32, y: f32, w: f32, head: &str, head_col: u32, rows: &[&str]) {
+    p.rect(x - 0.03, y - 0.03, w + 0.06, 0.2 + rows.len() as f32 * 0.14 + 0.1, 0x1a1a1c, 0.5);
+    p.rect(x, y, w, 0.2, head_col, 0.5);
+    p.text(head, x + w / 2.0, y + 0.1, w - 0.1, 0.12, 0xffffff, 0.0);
+    p.rect(x, y + 0.2, w, rows.len() as f32 * 0.14 + 0.04, 0xf6f4ec, 0.5);
+    for (k, r) in rows.iter().enumerate() {
+        p.text(r, x + w / 2.0, y + 0.29 + k as f32 * 0.14, w - 0.12, 0.09, 0x1a1a1c, 0.0);
+    }
+}
+
+fn frosted(p: &mut P, tint: u32) {
+    let (wx, wy, ww, wh) = WIN;
+    let (seed, t) = (p.seed, hx(tint));
+    p.fill(wx, wy, ww, wh, |px, py| {
+        let n = nz(px, py, 6.0, seed + 12);
+        (mul(t, 0.86 + 0.14 * n), 0.42)
+    });
+}
+
+fn bookies_b(im: &mut Img) {
+    // an old independent: the family name and "Turf Accountant", maroon and cream
+    let mut p = painter(im, F_BOOKIES_B, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_RED, fascia: 0x5e1420, pilaster: 0x5e1420, riser: 0x5e1420, door: 0x5e1420, inside: 0x6a6450, lit: false });
+    p.rect(0.12, 0.14, 5.76, 0.025, 0xe8d8a8, 0.66);
+    p.rect(0.12, 0.8, 5.76, 0.025, 0xe8d8a8, 0.66);
+    p.text_edged("J.R. HEWITSON", 3.0, 0.38, 4.6, 0.32, 0xf2e8c8, 0x2a0a10, 0.0);
+    p.text("TURF ACCOUNTANT", 3.0, 0.68, 3.0, 0.14, 0xe8d8a8, 0.0);
+    let (wx, wy, ww, wh) = WIN;
+    frosted(&mut p, 0xd8dcd8);
+    // an etched band and the boards stuck to the glass
+    p.rect(wx, wy + 0.08, ww, 0.04, 0xc8ccc8, 0.4);
+    p.rect(wx, wy + wh - 0.12, ww, 0.04, 0xc8ccc8, 0.4);
+    p.text("LICENSED BETTING OFFICE", wx + ww / 2.0, wy + wh - 0.28, 3.2, 0.11, 0x5e1420, 0.0);
+    odds_board(&mut p, wx + 0.15, wy + 0.25, 1.2, "REDCAR 2.15", 0x5e1420, &["Dun Lad   5/2", "Sea Fret  7/2", "Kirk Belle  4/1", "Coble Boy  9/1"]);
+    odds_board(&mut p, wx + 1.45, wy + 0.25, 1.2, "CATTERICK 3.05", 0x1d3f6a, &["Moor Mist  2/1", "Gill Run  11/4", "Long Tom  6/1", "Ironstone  12/1"]);
+    odds_board(&mut p, wx + 2.75, wy + 0.25, 1.15, "FOOTBALL", 0x1e6a3a, &["Home  6/4", "Draw  9/4", "Away  7/4", "1-0  11/2"]);
+    p.text("EACH WAY 1/4 ODDS", wx + ww / 2.0, wy + 1.3, 2.6, 0.13, 0x5e1420, 0.0);
+    p.glaze(wx, wy, ww, wh, false, 0.0);
+    for k in 1..3 {
+        p.rect(wx + ww * k as f32 / 3.0 - 0.025, wy, 0.05, wh, 0x5e1420, 0.6);
+    }
+    p.weather(0.9);
+}
+
+fn bookies_c(im: &mut Img) {
+    // a newer shop: navy and orange, the window all posters
+    let mut p = painter(im, F_BOOKIES_C, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_BUFF, fascia: 0x14244e, pilaster: 0x3a3a3c, riser: 0x14244e, door: 0x3a3a3c, inside: 0x50607a, lit: true });
+    for k in 0..6 {
+        let x = 0.15 + k as f32 * 0.14;
+        p.rect(x, 0.2, 0.07, 0.6, 0xf07a1a, 0.66);
+        p.rect(6.0 - x - 0.07, 0.2, 0.07, 0.6, 0xf07a1a, 0.66);
+    }
+    p.text("FURLONGS", 3.0, 0.4, 3.8, 0.36, 0xffffff, 0.9);
+    p.text("BOOKMAKERS", 3.0, 0.72, 2.4, 0.1, 0xf07a1a, 0.9);
+    p.glow(0.0, 0.11, 6.0, 0.74, 0.25);
+    p.text("FURLONGS", 3.0, 0.4, 3.8, 0.36, 0xffffff, 0.9);
+    let (wx, wy, ww, wh) = WIN;
+    frosted(&mut p, 0x23345e);
+    // the posters: the football coupon, the day's racing, the dogs
+    p.rect(wx + 0.12, wy + 0.12, 1.5, 1.75, 0xf07a1a, 0.45);
+    p.text("FOOTBALL", wx + 0.87, wy + 0.28, 1.3, 0.17, 0x14244e, 0.0);
+    p.text("COUPONS", wx + 0.87, wy + 0.5, 1.3, 0.17, 0xffffff, 0.0);
+    p.rect(wx + 0.22, wy + 0.68, 1.3, 1.05, 0xffffff, 0.45);
+    for (k, r) in ["SKELBY   6/4", "DRAW     9/4", "AWAY     7/4", "2-1     15/2", "FIRST GOAL", "ANY TIME 3/1"].iter().enumerate() {
+        p.text(r, wx + 0.87, wy + 0.8 + k as f32 * 0.16, 1.2, 0.1, 0x14244e, 0.0);
+    }
+    p.rect(wx + 1.75, wy + 0.12, 1.15, 0.85, 0xf6f4ec, 0.45);
+    p.rect(wx + 1.75, wy + 0.12, 1.15, 0.22, 0xc81e2a, 0.45);
+    p.text("RACING", wx + 2.32, wy + 0.23, 1.0, 0.13, 0xffffff, 0.0);
+    p.text("LIVE ON", wx + 2.32, wy + 0.48, 1.0, 0.12, 0x14244e, 0.0);
+    p.text("SATELLITE", wx + 2.32, wy + 0.66, 1.0, 0.12, 0x14244e, 0.0);
+    p.text("FROM 1.30", wx + 2.32, wy + 0.84, 1.0, 0.11, 0xc81e2a, 0.0);
+    p.rect(wx + 1.75, wy + 1.07, 1.15, 0.8, 0xf2d230, 0.45);
+    p.text("DOGS", wx + 2.32, wy + 1.27, 0.9, 0.2, 0x14244e, 0.0);
+    p.text("EVERY NIGHT", wx + 2.32, wy + 1.55, 1.0, 0.1, 0x14244e, 0.0);
+    // a football on the third
+    p.rect(wx + 3.02, wy + 0.12, 0.9, 1.75, 0x1e6a3a, 0.45);
+    let (bx, by) = (wx + 3.47, wy + 0.75);
+    p.dot(bx, by, 0.3, 0x0a0a0a, 0.0);
+    p.dot(bx, by, 0.28, 0xf6f6f2, 0.0);
+    p.dot(bx, by, 0.08, 0x1a1a1c, 0.0);
+    for k in 0..5 {
+        let a = k as f32 / 5.0 * TAU - PI / 2.0;
+        p.line((bx + 0.09 * a.cos(), by + 0.09 * a.sin()), (bx + 0.19 * a.cos(), by + 0.19 * a.sin()), 0.02, 0x1a1a1c);
+        p.dot(bx + 0.23 * a.cos(), by + 0.23 * a.sin(), 0.045, 0x1a1a1c, 0.0);
+    }
+    p.text("ODDS ON", wx + 3.47, wy + 1.4, 0.8, 0.13, 0xffffff, 0.0);
+    p.text("EVERY MATCH", wx + 3.47, wy + 1.6, 0.8, 0.09, 0xf2d230, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.18);
+    p.weather(0.7);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
     barber(&mut im);
+    bookies_b(&mut im);
+    bookies_c(&mut im);
     out(&im, 5.0, false, 0.85)
 }
