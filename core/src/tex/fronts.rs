@@ -110,6 +110,43 @@ impl<'a> P<'a> {
         }
     }
 
+    /// Lettering `mh` metres high at most, its left-hand end at `x` (a menu's dish).
+    fn text_l(&mut self, s: &str, x: f32, cy: f32, mh: f32, col: u32, em: f32) {
+        let w = self.text_w(s, mh);
+        self.text(s, x + w / 2.0, cy, w + 0.5 / self.sx, mh, col, em);
+    }
+
+    /// Lettering `mh` metres high at most, its right-hand end at `x` (a menu's price).
+    fn text_r(&mut self, s: &str, x: f32, cy: f32, mh: f32, col: u32, em: f32) {
+        let w = self.text_w(s, mh);
+        self.text(s, x - w / 2.0, cy, w + 0.5 / self.sx, mh, col, em);
+    }
+
+    /// How wide `text` draws a line `mh` metres high, when the width does not limit it.
+    fn text_w(&self, s: &str, mh: f32) -> f32 {
+        let dot = (mh * self.sy / 7.0).floor().max(1.0);
+        (s.chars().count() as f32 * 6.0 - 1.0) * dot / self.sx
+    }
+
+    /// An ellipse in metres, `c` at the middle shading to `edge` at the rim.
+    fn oval(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, c: u32, edge: u32) {
+        let (pcx, pcy) = self.px(cx, cy);
+        let (prx, pry) = (rx * self.sx, ry * self.sy);
+        let (a, b, seed) = (hx(c), hx(edge), self.seed);
+        let (x0, y0) = self.px(cx - rx, cy - ry);
+        let (x1, y1) = self.px(cx + rx, cy + ry);
+        for y in y0.floor() as i32..y1.ceil() as i32 {
+            for x in x0.floor() as i32..x1.ceil() as i32 {
+                let (u, v) = ((x as f32 + 0.5 - pcx) / prx, (y as f32 + 0.5 - pcy) / pry);
+                let d = u * u + v * v;
+                if d <= 1.0 {
+                    let k = 0.92 + 0.1 * h2(x, y, seed + 51);
+                    self.im.fill(x as f32, y as f32, x as f32 + 1.0, y as f32 + 1.0, |_, _| (mul(mix3(a, b, d * d), k), 0.55));
+                }
+            }
+        }
+    }
+
     /// A disc in metres.
     fn dot(&mut self, x: f32, y: f32, r: f32, c: u32, em: f32) {
         let (cx, cy) = self.px(x, y);
@@ -567,6 +604,128 @@ fn charity(im: &mut Img) {
     p.weather(0.8);
 }
 
+/// A lit menu board: a band across the top with `head` in it, then a dish to a line, its name
+/// on the left and its price on the right.
+fn menu(p: &mut P, x: f32, y: f32, w: f32, board: u32, band: u32, head: &str, head_ink: u32, ink: u32, price_ink: u32, rows: &[(&str, &str)]) {
+    let h = 0.24 + rows.len() as f32 * 0.145;
+    p.rect(x - 0.04, y - 0.04, w + 0.08, h + 0.08, 0xb8bcc0, 0.7);
+    p.rect(x, y, w, h, board, 0.5);
+    p.rect(x, y, w, 0.2, band, 0.5);
+    p.text(head, x + w / 2.0, y + 0.1, w - 0.2, 0.15, head_ink, 0.0);
+    for (k, (dish, price)) in rows.iter().enumerate() {
+        let cy = y + 0.31 + k as f32 * 0.145;
+        p.text_l(dish, x + 0.1, cy, 0.13, ink, 0.0);
+        p.text_r(price, x + w - 0.1, cy, 0.13, price_ink, 0.0);
+    }
+}
+
+/// A parmo in its box as the menu's photograph shows it: the breaded escalope under browned
+/// bechamel and cheese, chips at its side.
+fn parmo_photo(p: &mut P, x: f32, y: f32, w: f32, h: f32) {
+    let seed = p.seed;
+    p.backdrop(x, y, w, h, 0x3a2418, 0x1e120c, 0.3);
+    // the box: the lid up behind, the base in front
+    p.rect(x + 0.06, y + 0.04, w - 0.12, h * 0.3, 0xc8a070, 0.5);
+    p.rect(x + 0.06, y + h * 0.34, w - 0.12, h * 0.62, 0xd8b484, 0.5);
+    let (cx, cy) = (x + w * 0.42, y + h * 0.64);
+    p.oval(cx, cy, w * 0.3, h * 0.25, 0xa8601e, 0x7a3e10);
+    p.oval(cx, cy - h * 0.01, w * 0.27, h * 0.21, 0xf6dc78, 0xe8b448);
+    for k in 0..14 {
+        let (dx, dy) = ((h2(k, 1, seed) - 0.5) * w * 0.44, (h2(k, 2, seed) - 0.5) * h * 0.3);
+        p.dot(cx + dx, cy + dy, 0.012 + 0.014 * h2(k, 3, seed), 0xb8742a, 0.0);
+    }
+    for k in 0..9 {
+        let cxk = x + w * 0.78 + (h2(k, 4, seed) - 0.5) * w * 0.16;
+        let cyk = y + h * 0.5 + k as f32 * h * 0.045;
+        p.rect(cxk - 0.05, cyk, 0.12, 0.022, [0xf2c850, 0xe8b440, 0xf6d468][(k % 3) as usize], 0.55);
+    }
+}
+
+fn parmos(im: &mut Img) {
+    let mut p = painter(im, F_PARMOS, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_BUFF, fascia: 0xf6c41a, pilaster: 0xd0201a, riser: 0xf4f2ec, door: 0xd0201a, inside: 0xfff0d0, lit: true });
+    // a bright yellow board ruled in red, red and white chequers at the ends, the name in red
+    p.rect(0.0, 0.12, 6.0, 0.05, 0xd0201a, 0.68);
+    p.rect(0.0, 0.76, 6.0, 0.05, 0xd0201a, 0.68);
+    for k in 0..12 {
+        let (i, j) = (k % 4, k / 4);
+        let c = if (i + j) % 2 == 0 { 0xd0201a } else { 0xf6f4ee };
+        p.rect(0.2 + i as f32 * 0.15, 0.24 + j as f32 * 0.15, 0.15, 0.15, c, 0.68);
+        p.rect(5.2 + i as f32 * 0.15, 0.24 + j as f32 * 0.15, 0.15, 0.15, c, 0.68);
+    }
+    let board = |p: &mut P| {
+        p.text_edged("PARMOS", 3.0, 0.4, 3.6, 0.45, 0xd0201a, 0x5a0a08, 0.9);
+        p.text("TEESSIDE'S FAMOUS PARMO", 3.0, 0.69, 3.0, 0.14, 0x5a0a08, 0.9);
+    };
+    board(&mut p);
+    p.glow(0.0, 0.11, 6.0, 0.72, 0.28);
+    board(&mut p);
+    // inside: a white-tiled back wall, the menu board up on it and a photograph of the dish,
+    // the fryers glowing behind the counter, the counter across the front
+    let (wx, wy, ww, wh) = WIN;
+    let (tx, ty) = p.px(wx, wy);
+    let tile = 0.15 * p.sx;
+    p.fill(wx, wy, ww, wh, |px, py| {
+        let grout = ((px - tx) % tile) < 1.5 || ((py - ty) % tile) < 1.5;
+        (if grout { hx(0xc8c4b8) } else { hx(0xf6f4ec) }, 0.4)
+    });
+    menu(&mut p, wx + 0.12, wy + 0.06, 2.5, 0x141416, 0xd0201a, "PARMOS MENU", 0xf6c41a, 0xf6f4ee, 0xf6c41a, &[
+        ("Parmo", "\u{a3}3.80"),
+        ("Half parmo", "\u{a3}2.60"),
+        ("Chicken parmo", "\u{a3}3.80"),
+        ("Parmo & chips", "\u{a3}4.50"),
+        ("Garlic parmo", "\u{a3}4.20"),
+        ("Hotshot parmo", "\u{a3}4.40"),
+    ]);
+    let (fx, fw) = (wx + 2.78, 1.15);
+    p.rect(fx - 0.04, wy + 0.02, fw + 0.08, 1.12, 0xb8bcc0, 0.7);
+    p.rect(fx, wy + 0.06, fw, 1.04, 0xf6f4ee, 0.5);
+    parmo_photo(&mut p, fx + 0.05, wy + 0.11, fw - 0.1, 0.7);
+    p.text("PARMO & CHIPS", fx + fw / 2.0, wy + 0.92, fw - 0.1, 0.13, 0xd0201a, 0.0);
+    p.text("\u{a3}4.50", fx + fw / 2.0, wy + 1.04, fw - 0.1, 0.1, 0x141416, 0.0);
+    // the fryers: a stainless range, its baskets hooked up, the oil lit orange under the hood
+    let ry = wy + 1.19;
+    p.rect(wx + 2.65, ry, 1.35, 0.22, 0xa8acb0, 0.7);
+    for k in 0..3 {
+        let x = wx + 2.72 + k as f32 * 0.43;
+        p.rect(x, ry + 0.03, 0.36, 0.07, 0xff9a2a, 0.4);
+        p.rect(x + 0.04, ry + 0.1, 0.28, 0.1, 0x3a3a3c, 0.5);
+        p.rect(x + 0.17, ry - 0.05, 0.02, 0.1, 0x2a2a2c, 0.6);
+    }
+    // a hot cabinet on the counter, chips and parmos in it
+    p.rect(wx + 0.2, ry + 0.02, 1.4, 0.2, 0xffd890, 0.4);
+    for k in 0..6 {
+        p.oval(wx + 0.33 + k as f32 * 0.23, ry + 0.14, 0.1, 0.05, if k % 2 == 0 { 0xf2d468 } else { 0xe8b440 }, 0xb8742a);
+    }
+    p.rect(wx + 0.18, ry, 1.44, 0.025, 0xd8dcdc, 0.7);
+    // the counter: a steel top, a red front, a band of red and white tiles along its foot
+    let cy = wy + 1.38;
+    p.rect(wx, cy, ww, 0.05, 0xd8dcdc, 0.7);
+    p.rect(wx, cy + 0.05, ww, 0.45, 0xc81e1a, 0.45);
+    p.rect(wx, cy + 0.08, ww, 0.03, 0xf6f4ee, 0.45);
+    let (cx0, cy0) = p.px(wx, cy + 0.5);
+    let t2 = 0.07 * p.sx;
+    p.fill(wx, cy + 0.5, ww, wy + wh - cy - 0.5, |px, py| {
+        let (i, j) = (((px - cx0) / t2) as i32, ((py - cy0) / t2) as i32);
+        (if (i + j) % 2 == 0 { hx(0xc81e1a) } else { hx(0xf6f4ee) }, 0.45)
+    });
+    // sign-written on the glass
+    p.text_edged("OPEN TIL 2AM FRI & SAT", wx + ww / 2.0, wy + 1.76, 3.4, 0.2, 0xf6c41a, 0x3a0a08, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.55);
+    // the menu's lightbox and the fryers brighter than the shop
+    p.glow(wx + 0.12, wy + 0.06, 2.5, 1.11, 0.85);
+    p.glow(fx, wy + 0.06, fw, 1.04, 0.8);
+    p.glow(wx + 2.72, ry + 0.03, 1.25, 0.07, 1.3);
+    p.glow(wx + 0.2, ry + 0.02, 1.4, 0.2, 0.9);
+    // the riser and the door
+    p.text("FREE DELIVERY OVER \u{a3}8", wx + ww / 2.0, SILL + 0.3, 3.8, 0.24, 0xd0201a, 0.0);
+    p.text("OPEN", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.4, 0.5, 0.1, 0xf6c41a, 0.8);
+    p.rect(DOOR.0 + 0.12, WIN.1 + 0.62, DOOR.1 - 0.24, 0.34, 0xf6c41a, 0.5);
+    p.text("PHONE", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.71, 0.7, 0.09, 0xd0201a, 0.0);
+    p.text("YOUR ORDER", DOOR.0 + DOOR.1 / 2.0, WIN.1 + 0.86, 0.7, 0.09, 0xd0201a, 0.0);
+    p.weather(0.5);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
@@ -578,5 +737,6 @@ pub(super) fn atlas3() -> TexOut {
     launderette(&mut im);
     video(&mut im);
     charity(&mut im);
+    parmos(&mut im);
     out(&im, 5.0, false, 0.85)
 }

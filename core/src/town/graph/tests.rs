@@ -174,13 +174,15 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed: the new shop fronts (`town/shopfronts.rs`, `tex/fronts.rs`): howe bank estate's
 /// near tile (Howe Bank Parade's fronts drawn from the estates' list, and what they put out:
 /// the barber's pole, the bookies' swing boards); its far stand-in as it was.
+/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos joining the lists, no two takeaways
+/// side by side): howe bank estate's near tile (Howe Bank Parade's fronts); far as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xcdc17c150e125a35, 0x8ffbad1a8d41385b),
     ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
     ("high street", 0x4a59e174652ed617, 0xc3c28b2dd2b0144a),
     ("staithe bank terraces", 0xc563175694ea612f, 0xf69fa5444eee50f2),
     ("the heights", 0xf460c48921b78a08, 0x7860c082e07728d8),
-    ("howe bank estate", 0x2f7de1736c0d56b8, 0x25ffbbe639286c07),
+    ("howe bank estate", 0xa28412a4f278475c, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
@@ -295,7 +297,8 @@ fn sheep_are_only_put_down_on_grass() {
 }
 
 /// P37: the shops of a High Street row never show the same front side by side (the bus station
-/// parade read KEBAB KING, KEBAB KING; the shuttered ones showed one graffiti over and over).
+/// parade read KEBAB KING, KEBAB KING; the shuttered ones showed one graffiti over and over), nor
+/// two takeaways.
 #[test]
 fn no_two_shops_side_by_side_have_the_same_front() {
     let n = crate::roads::net();
@@ -307,13 +310,13 @@ fn no_two_shops_side_by_side_have_the_same_front() {
         if let Some(l) = super::row_neighbours(n, i as u32).0.filter(|l| l.kind == p.kind) {
             let k = n.plots.iter().position(|q| std::ptr::eq(q, l)).unwrap() as u32;
             pairs += 1;
-            if super::row_shop(n, i as u32) == super::row_shop(n, k) {
+            if !crate::town::shopfronts::neighbours_ok(super::row_shop(n, i as u32), super::row_shop(n, k)) {
                 same.push((p.x, p.z));
             }
         }
     }
     assert!(pairs > 100, "only {pairs} shops beside shops");
-    assert!(same.is_empty(), "the same front side by side at {same:?}");
+    assert!(same.is_empty(), "the same front, or two takeaways, side by side at {same:?}");
 }
 
 /// Where the shop fronts of the single-shop plots are: how many of each front in each district

@@ -685,6 +685,7 @@ pub(crate) const F_BOOKS: usize = 36;
 pub(crate) const F_LAUNDERETTE: usize = 37;
 pub(crate) const F_VIDEO: usize = 38;
 pub(crate) const F_CHARITY: usize = 39;
+pub(crate) const F_PARMOS: usize = 40;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -1899,6 +1900,7 @@ mod tests {
     /// and copy the table it prints.
     /// Grown: the third facade atlas was added (`T_ATLAS3`, `tex/fronts.rs`), after the newer
     /// surface slots; every other line as it was (the first two atlases are drawn as before).
+    /// Re-blessed: T_ATLAS3's line as takeaways join its free slots (Parmos), nothing else.
     const GOLDEN: [u64; 34] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
@@ -1933,7 +1935,7 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0x5aa9b24707c0318d, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
+        0x3bf60bcb9c88a4c3, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look

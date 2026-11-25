@@ -1092,7 +1092,14 @@ impl Gen {
     fn parade0(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>, shops: &[usize]) -> Vec<usize> {
         let (w, d) = (bays as f32 * 6.0, 10.0);
         let h = 3.6 + uppers as f32 * 3.0;
-        let start = self.rng.idx(shops.len());
+        let mut start = self.rng.idx(shops.len());
+        // a shop put in the first bay is not followed by one that may not stand beside it (the
+        // same front again, or a second takeaway: `shopfronts::neighbours_ok`)
+        if let Some(s) = first {
+            while bays > 1 && !shopfronts::neighbours_ok(s, shops[(start + 1) % shops.len()]) {
+                start += 1;
+            }
+        }
         let mut slots = Vec::with_capacity(bays);
         for b in 0..bays {
             let (x0, x1) = (b as f32 * 6.0, (b + 1) as f32 * 6.0);
