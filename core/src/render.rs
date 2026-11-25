@@ -423,6 +423,10 @@ impl Render {
                 PropKind::Bale => model_surfs(PropModel::Bale, 0),
                 PropKind::Stall => model_surfs(PropModel::Stall, 0),
                 PropKind::Board => model_surfs(PropModel::Board, 0),
+                PropKind::Brazier => parts_surfaces(mats, crate::models::brazier_parts()),
+                PropKind::Butt => parts_surfaces(mats, crate::models::butt_parts()),
+                PropKind::Patrin => parts_surfaces(mats, crate::models::patrin_parts()),
+                PropKind::Campfire => parts_surfaces(mats, crate::models::campfire_parts()),
             })
             .clone()
     }

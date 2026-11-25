@@ -26,6 +26,9 @@ mark brazier allot front  4.6 10.4
 mark view    allot front -3.0  6.0
 
 prop bale bale at seat
+# the brazier with the kettle on, and the water butt the water comes from (the lines are about them)
+prop brazier brazier at brazier
+prop butt butt at butt
 cast abraham at seat face stand pose sit-bale gesture mug face warm
 
 # ------------------------------------------------------------------ stages

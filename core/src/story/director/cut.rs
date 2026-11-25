@@ -516,7 +516,26 @@ impl Director {
                 h.pose = if speed > 0.0 { 0 } else { a.pose.code() };
                 h.gesture = if speed > 0.0 { 0 } else { a.gesture };
                 h.panic = 0.0;
+                if speed == 0.0 && a.pose == Pose::SitBale {
+                    self.seat_bale(sim, (nx, nz), nh);
+                }
             }
+        }
+    }
+
+    /// Somebody sat on a bale has one under them: if the scene put none there, one is put down
+    /// now (while the camera is the scene's, or out of sight: it does not appear in front of him).
+    fn seat_bale(&mut self, sim: &mut Sim, (x, z): (f32, f32), heading: f32) {
+        if sim.props.iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
+            return;
+        }
+        if !self.control && sim.in_sight(x, z, 1.0) {
+            return;
+        }
+        let id = sim.id();
+        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: ground_y(x, z), z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
+        if let Some(run) = self.run.as_mut() {
+            run.props.push(id);
         }
     }
 }

@@ -63,6 +63,9 @@ pub struct Prop {
     pub(crate) spin: f32,
     /// 0 standing, 1 airborne, 2 lying
     pub(crate) state: u8,
+    /// STORY HOOK: a scene's own (`prop` in a scene): kept while the scene runs, wherever he
+    /// goes, not dropped with the map cell it stands in.
+    pub(crate) keep: bool,
 }
 
 pub(super) enum Hit {

@@ -363,6 +363,13 @@ pub enum PropKind {
     Stall,
     /// Work noticeboard.
     Board,
+    /// STORY HOOK: things a scene's lines are about, built in code (`models::brazier_parts` ...):
+    /// an allotment brazier with the kettle on, a water butt, a patrin (a trail-sign of sticks),
+    /// a camp fire.
+    Brazier,
+    Butt,
+    Patrin,
+    Campfire,
 }
 
 impl PropKind {
@@ -380,6 +387,10 @@ impl PropKind {
             PropKind::Bale => (0.4, 0.42),
             PropKind::Stall => (0.7, 1.19),
             PropKind::Board => (0.5, 2.14),
+            PropKind::Brazier => (0.3, 0.9),
+            PropKind::Butt => (0.34, 1.07),
+            PropKind::Patrin => (0.1, 0.95),
+            PropKind::Campfire => (0.5, 0.3),
         }
     }
 }

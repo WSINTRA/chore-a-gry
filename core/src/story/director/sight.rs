@@ -113,11 +113,15 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
         "washer" => K::Washer,
         "cooker" => K::Cooker,
         "stall" => K::Stall,
+        "brazier" => K::Brazier,
+        "butt" => K::Butt,
+        "patrin" => K::Patrin,
+        "fire" => K::Campfire,
         _ => K::Bale,
     };
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);
     let id = sim.id();
-    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: ground_y(x, z), z, yaw, ..Default::default() });
+    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: ground_y(x, z), z, yaw, keep: true, ..Default::default() });
     run.props.push(id);
 }
 

@@ -424,7 +424,7 @@ impl Sim {
                 }
             }
             self.pickups.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
-            self.props.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
+            self.props.retain(|p| p.keep || self.world.cells.contains_key(&cell_of(p.x, p.z)));
         }
         self.cars.retain(|c| !c.dead);
         self.humans.retain(|h| !h.remove);

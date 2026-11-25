@@ -629,6 +629,30 @@ impl Director {
 
     /// BOXING HOOK: the flames and smoke of whatever is burning.
     fn burn(&mut self, sim: &mut Sim, dt: f32) {
+        // a scene's camp fire and brazier are alight: small flames and pale smoke off them
+        if let Some(run) = self.run.as_ref() {
+            let tick = (self.time / 0.11).floor() != ((self.time - dt) / 0.11).floor();
+            let (px, pz) = (sim.player.x, sim.player.z);
+            let lit: Vec<(f32, f32, f32, bool)> = sim.props.iter().filter(|p| run.props.contains(&p.id) && (p.x - px).hypot(p.z - pz) < 80.0).filter_map(|p| match p.kind {
+                crate::world::PropKind::Campfire => Some((p.x, p.z, 0.15, true)),
+                crate::world::PropKind::Brazier => Some((p.x, p.z, 0.66, false)),
+                _ => None,
+            }).collect();
+            if tick {
+                for (x, z, up, big) in lit {
+                    let y = ground_y(x, z) + up;
+                    let a = self.time * 9.1;
+                    // (a brazier's coals glow and smoke: a flame would stand a metre over it)
+                    if big {
+                        sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) });
+                    }
+                    // (a thin smoke, now and then: a brazier's less than a fire's)
+                    if (self.time / if big { 0.7 } else { 1.8 }).fract() < 0.1 {
+                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false });
+                    }
+                }
+            }
+        }
         let Some(run) = self.run.as_mut() else { return };
         let mut fires = std::mem::take(&mut run.fires);
         for f in fires.iter_mut() {
