@@ -25,3 +25,4 @@ area's file; a new area gets a file of its own and a line here.
 | [visual.md](visual.md) | Visual bugs found by the map patrol (`patrol.mjs`) |
 | [playthrough.md](playthrough.md) | Bugs found by playing the story through (`playthrough.mjs`) |
 | [mouth.md](mouth.md) | Lip sync: mouths when they speak (`mouth.mjs`, scenario `lips`) |
+| [roseberry.md](roseberry.md) | Roseberry Topping: the replica hill on the west fields (research in `docs/ROSEBERRY.md`, scenario `topping`) |
