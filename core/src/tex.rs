@@ -1236,7 +1236,11 @@ pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
 pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
 /// The town bus's atlas (assets/bus.py, `meshgen::car_tex`), after every other slot.
 pub const T_BUS: usize = T_SHEEP + 4;
-pub const T_COUNT: usize = T_BUS + 1;
+/// The townsfolk's atlases (`meshgen::FOLK`, assets/people.py) and what they carry
+/// (`meshgen::folk_props`), after every other slot.
+pub const T_FOLK: usize = T_BUS + 1;
+pub const T_FOLK_PROP: usize = T_FOLK + crate::meshgen::FOLK_COUNT;
+pub const T_COUNT: usize = T_FOLK_PROP + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///

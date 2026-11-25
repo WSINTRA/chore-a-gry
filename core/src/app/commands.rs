@@ -302,6 +302,26 @@ impl App {
                 self.photo = match word {
                     "trap" => Photo::Trap(g(0, 70.0).to_radians(), g(1, 8.0), g(2, 2.0)),
                     "bus" => Photo::Bus(g(0, 150.0).to_radians(), g(1, 12.0), g(2, 4.0)),
+                    // `watch busker [deg dist height]`: round the busker nearest the player
+                    "busker" => {
+                        let (px, pz) = (s.player.x, s.player.z);
+                        let b = s.humans.iter().filter(|h| crate::sim::folk_of(h.look) == Some(crate::meshgen::FOLK_BUSKER)).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz)));
+                        match b {
+                            Some(h) => Photo::Ped(h.id, g(0, 20.0).to_radians(), g(1, 3.0), g(2, 1.6)),
+                            None => Photo::Off,
+                        }
+                    }
+                    // `watch ped [deg dist height]`: round the last person put down with `ped`
+                    // (or else the nearest on foot), from their front, followed as they walk
+                    "ped" => {
+                        let (px, pz) = (s.player.x, s.player.z);
+                        let last = self.last_ped.filter(|id| s.humans.iter().any(|h| h.id == *id));
+                        let near = s.humans.iter().filter(|h| h.kind == HKind::Ped).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).map(|h| h.id);
+                        match last.or(near) {
+                            Some(id) => Photo::Ped(id, g(0, 25.0).to_radians(), g(1, 3.2), g(2, 1.5)),
+                            None => Photo::Off,
+                        }
+                    }
                     // `watch sheep [deg dist height k]`: round the `k`th nearest sheep to the
                     // player (0 the nearest), followed as she moves
                     "sheep" => {
@@ -348,10 +368,19 @@ impl App {
                 let across = ((s.humans.len() % 7) as f32 - 3.0) * 0.85;
                 let i = s.spawn_human(kind, x + h.sin() * 3.0 + h.cos() * across, z + h.cos() * 3.0 - h.sin() * across);
                 s.humans[i].look = g(0, 0.0) as u32;
+                self.last_ped = Some(s.humans[i].id);
                 // `ped cast <name>`: one of the story's people with a model of their own
                 if word == "cast" {
                     let name = line.split_whitespace().nth(2).unwrap_or("");
                     s.humans[i].look = crate::sim::NAMED_LOOK | crate::meshgen::CAST_MODELS.iter().position(|n| *n == name).unwrap_or(0) as u32;
+                }
+                // `ped folk <name|index> [height 0-7]`: one of the townsfolk (`meshgen::FOLK`; the
+                // busker among them, who walks about like anyone when he is not at his place)
+                if word == "folk" {
+                    let what = line.split_whitespace().nth(2).unwrap_or("0");
+                    let k = crate::meshgen::FOLK.iter().position(|n| *n == what).or_else(|| what.parse().ok()).unwrap_or(0);
+                    let tall = if what.parse::<usize>().is_ok() { g(1, 3.0) } else { g(0, 3.0) };
+                    s.humans[i].look = crate::sim::folk(k, (tall as u32) << 8);
                 }
             }
             "heat" => {

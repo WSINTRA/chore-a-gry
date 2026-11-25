@@ -1,0 +1,176 @@
+//! The townsfolk's things (`meshgen::folk_props`, assets/props.py `folk`): the pram and the
+//! shopping trolley in their hands, the busker's guitar (played across him in the market place,
+//! slung on his back when he goes) and his case open on the pavement, and his nod to somebody who
+//! comes close.
+use super::*;
+
+/// The townsfolk's things, made once (by part name), and the busker's case on the pavement (by
+/// his id).
+#[derive(Default)]
+pub(super) struct FolkGfx {
+    surf: HashMap<&'static str, Surfs>,
+    cases: HashMap<u32, H>,
+}
+
+/// What one of the townsfolk carries (`HumanGfx::carry`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Thing {
+    /// pushed ahead, both hands on the bar
+    Pram,
+    /// pulled behind on its wheels, by the right hand
+    Trolley,
+    /// played, or slung on his back
+    Guitar,
+}
+
+pub(super) struct Carry {
+    pub(super) thing: Thing,
+    node: H,
+    /// (the guitar) its node's parent's pivot in the figure's space: the top of the back
+    at: V3,
+}
+
+/// Where the pram's bar (its origin on the ground under it) and the trolley's grip are, in the
+/// figure's space (feet at the origin, +z ahead), and where the wrists go to hold them.
+const PRAM_AT: [f32; 3] = [0.0, 0.0, 0.42];
+const PRAM_HANDS: [[f32; 3]; 2] = [[0.19, 1.05, 0.37], [-0.19, 1.05, 0.37]];
+const TROLLEY_AT: [f32; 3] = [-0.23, 0.0, -0.13];
+const TROLLEY_HAND: [f32; 3] = [-0.23, 0.84, -0.11];
+
+/// How near he must come for the busker to give him a nod, metres, and how long before he nods
+/// again, seconds.
+const NOD_R: f32 = 4.0;
+const NOD_AGAIN: f32 = 25.0;
+
+impl Render {
+    fn folk_part(&mut self, name: &'static str) -> Surfs {
+        let tex = self.mats.tex[crate::tex::T_FOLK_PROP];
+        self.folk.surf.entry(name).or_insert_with(|| meshgen::folk_props().iter().filter(|m| m.name == name).map(|m| (m.geo.clone().build(), tex)).collect()).clone()
+    }
+
+    /// Gives a new figure of one of the townsfolk what they carry (nothing for the others).
+    pub(super) fn dress_folk(&mut self, scene: &mut Scene, g: &mut HumanGfx, look: u32) {
+        let (thing, name) = match crate::sim::folk_of(look) {
+            Some(meshgen::FOLK_MUM) => (Thing::Pram, "pram"),
+            Some(meshgen::FOLK_PENSIONER) => (Thing::Trolley, "shoptrolley"),
+            Some(meshgen::FOLK_BUSKER) => (Thing::Guitar, "guitar"),
+            _ => return,
+        };
+        let node = mesh_node(scene, self.folk_part(name), true);
+        let at = match thing {
+            Thing::Guitar => {
+                // on the top of the back, so it moves with his chest; built in the figure's space
+                let (parent, at) = g.trunk.as_ref().map_or((g.body, V3::zeros()), |t| (t.back[3], t.at_back[3]));
+                scene.link(node, parent);
+                scene.node(node).set_position(-at);
+                at
+            }
+            Thing::Pram | Thing::Trolley => {
+                let p = if thing == Thing::Pram { PRAM_AT } else { TROLLEY_AT };
+                scene.link(node, g.root);
+                scene.node(node).set_position(v3(p[0], p[1], p[2]));
+                V3::zeros()
+            }
+        };
+        g.carry = Some(Carry { thing, node, at });
+    }
+}
+
+/// The pose's part of what the townsfolk carry: hands on the pram or the trolley (shown unless
+/// they are down), the guitar across him while he plays and on his back otherwise, and the
+/// busker's nod (the seconds since it began go to the strum as its `t`).
+pub(super) fn hold_folk(scene: &mut Scene, g: &mut HumanGfx, gait: &mut Gait, h: &Human, player: (f32, f32), dt: f32) {
+    let Some((thing, node, at)) = g.carry.as_ref().map(|c| (c.thing, c.node, c.at)) else { return };
+    let down = h.dead || h.rag.is_some();
+    if scene.get(node).is_some_and(|n| n.visible == down) {
+        scene.node(node).set_visibility(!down);
+    }
+    if down {
+        return;
+    }
+    let free = gait.hands.is_none() && gait.boxing.is_none() && gait.sit == [0.0; 2];
+    let p = |a: [f32; 3]| v3(a[0], a[1], a[2]);
+    match thing {
+        Thing::Pram if free => {
+            gait.hands = Some(([p(PRAM_HANDS[0]), p(PRAM_HANDS[1])], [1.0, 1.0]));
+            gait.grip = [crate::gesture::H_REINS; 2];
+        }
+        Thing::Trolley if free => {
+            gait.hands = Some(([v3(0.2, 0.86, 0.05), p(TROLLEY_HAND)], [0.0, 1.0]));
+            gait.grip[1] = crate::gesture::H_REINS;
+        }
+        Thing::Guitar => {
+            let playing = gait.perf.gesture == crate::gesture::STRUM;
+            let r = if playing { UnitQuaternion::identity() } else { rot_y(PI) };
+            set(scene, node, -(r * at) + if playing { V3::zeros() } else { v3(0.0, 0.0, -0.05) }, r);
+            // a nod to him as he comes up (and not again for a while)
+            g.nod.0 += dt;
+            g.nod.1 -= dt;
+            let d = (player.0 - h.x).hypot(player.1 - h.z);
+            if playing && d < NOD_R && g.nod.1 <= 0.0 {
+                g.nod = (0.0, NOD_AGAIN);
+            }
+            if d > NOD_R + 2.0 {
+                g.nod.1 = g.nod.1.min(2.0);
+            }
+            if playing {
+                gait.perf.gesture_t = g.nod.0;
+            }
+        }
+        _ => {}
+    }
+}
+
+impl Render {
+    /// The busker's case, open on the pavement in front of him while he is at his place, and
+    /// gone with him.
+    pub(super) fn sync_cases(&mut self, scene: &mut Scene, sim: &Sim) {
+        let mut seen = vec![];
+        for h in &sim.humans {
+            let Some(st) = sim.crowd.stay(h.id).filter(|s| s.spot.act == crate::crowd::Act::Busk) else { continue };
+            seen.push(h.id);
+            if !self.folk.cases.contains_key(&h.id) {
+                let node = mesh_node(scene, self.folk_part("case"), true);
+                let (x, z, face) = crate::crowd::busk_case(&st.spot);
+                set(scene, node, v3(x, ground_y(x, z), z), rot_y(face));
+                self.folk.cases.insert(h.id, node);
+            }
+        }
+        let gone: Vec<u32> = self.folk.cases.keys().filter(|k| !seen.contains(k)).copied().collect();
+        for k in gone {
+            if let Some(n) = self.folk.cases.remove(&k) {
+                scene.remove(n);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each of the townsfolk is drawn with their own model and what they carry: the busker's
+    /// guitar on the top of his back, the pram and the trolley on the figure.
+    #[test]
+    fn the_townsfolk_carry_their_things() {
+        let mut scene = Scene::new();
+        let mut r = Render::new(&mut scene, Caps::FULL);
+        for (k, thing) in [(meshgen::FOLK_MUM, Some(Thing::Pram)), (meshgen::FOLK_PENSIONER, Some(Thing::Trolley)), (meshgen::FOLK_BUSKER, Some(Thing::Guitar)), (meshgen::FOLK_GOTH, None)] {
+            let look = crate::sim::folk(k, 0x1234_5600);
+            let (m, size) = ped_model(look);
+            assert_eq!(m, meshgen::PERSON_COUNT + k);
+            assert!((0.85..1.1).contains(&size));
+            let (hs, size) = r.ped_surf(look);
+            let mut g = build_human(&mut scene, &hs, size);
+            r.dress_folk(&mut scene, &mut g, look);
+            assert_eq!(g.carry.as_ref().map(|c| c.thing), thing);
+            if thing == Some(Thing::Guitar) {
+                assert_eq!(scene.get(g.carry.as_ref().unwrap().node).unwrap().parent, Some(g.trunk.as_ref().unwrap().back[3]));
+            }
+        }
+        // no random look is one of them
+        for look in [0u32, 7, 0xffff_ffff & !NAMED_LOOK, 0x2000_0000, 0xdead_beef & !NAMED_LOOK] {
+            assert!(crate::sim::folk_of(look).is_none());
+        }
+    }
+}

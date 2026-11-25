@@ -27,6 +27,8 @@ mod moves;
 mod stealthgfx;
 mod people;
 pub(crate) use people::*;
+/// The townsfolk's things: the pram, the trolley, the busker's guitar and case.
+mod folk;
 mod cars;
 use cars::*;
 pub(crate) use cars::{car_frame, model_set};
@@ -163,6 +165,8 @@ pub struct Render {
     pub(crate) story_unarmed: bool,
     /// BOXING HOOK: the ring, Mallone's boards, the Gazette's billboards (`render/fightgfx.rs`).
     pub(crate) extra: fightgfx::Extra,
+    /// what the townsfolk carry (`render/folk.rs`)
+    folk: folk::FolkGfx,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
@@ -393,6 +397,7 @@ impl Render {
             show: None,
             story_unarmed: false,
             extra: Default::default(),
+            folk: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
             sky,
@@ -533,6 +538,7 @@ impl Render {
         let load = sim.load_view();
         let seats = self.sync_cars(scene, sim, lamps_on, board, &rider, &load, dt);
         self.sync_humans(scene, sim, dt);
+        self.sync_cases(scene, sim);
         self.sync_rider(scene, sim, rider, dt);
         self.sync_player(scene, sim, seats, board, &load, dt);
         self.sync_props(scene, sim);
@@ -848,7 +854,7 @@ mod tests {
     #[test]
     fn every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose() {
         let mut all: Vec<(&[Model], &[Bone])> = vec![(meshgen::player_models(), meshgen::player_bones())];
-        all.extend((0..meshgen::PERSON_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
+        all.extend((0..meshgen::PERSON_COUNT + meshgen::FOLK_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
         for (i, (models, bones)) in all.into_iter().enumerate() {
             let hs = person_surf(models, bones, Mat::Solid, vec![]);
             let mut scene = Scene::new();

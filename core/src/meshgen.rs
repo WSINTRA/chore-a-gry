@@ -464,7 +464,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(64;
+shipped!(71;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -483,12 +483,18 @@ shipped!(64;
     "sheep",
     // the town bus (assets/bus.py), a vehicle like the others but last, so nothing renumbers
     "car_bus",
+    // more townsfolk and the busker (assets/people.py `FOLK`), and what they carry (assets/props.py
+    // `folk`): last, so nothing renumbers
+    "person_pensioner", "person_mum", "person_postie", "person_headscarf", "person_goth", "person_busker",
+    "prop_folk",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
 const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
 const M_SHEEP: usize = M_PROPS + PROP_COUNT + BLENDSWAP_COUNT;
 const M_BUS: usize = M_SHEEP + 1;
+const M_FOLK: usize = M_BUS + 1;
+const M_FOLK_PROP: usize = M_FOLK + FOLK_COUNT;
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
 pub(crate) const CAR_COUNT: usize = 8;
@@ -514,10 +520,25 @@ pub const PERSON_COUNT: usize = 19;
 pub const PERSON_CAST: usize = 13;
 /// The story's people who have a model of their own (`story/cast.txt`, look `person:<name>`).
 pub const CAST_MODELS: [&str; 6] = ["abraham", "sophi", "maureen", "lieutenant", "mallone", "constable"];
+/// The townsfolk after those (`FOLK`): person models `PERSON_COUNT..PERSON_COUNT + FOLK_COUNT`,
+/// whose files come after every other (`M_FOLK`).
+pub const FOLK_COUNT: usize = 6;
+/// The townsfolk by name, in the order of their files: the five that walk the town
+/// (`sim::folk_look`) and the busker, who only plays in the market place.
+pub const FOLK: [&str; FOLK_COUNT] = ["pensioner", "mum", "postie", "headscarf", "goth", "busker"];
+pub const FOLK_PENSIONER: usize = 0;
+pub const FOLK_MUM: usize = 1;
+pub const FOLK_POSTIE: usize = 2;
+pub const FOLK_HEADSCARF: usize = 3;
+pub const FOLK_GOTH: usize = 4;
+pub const FOLK_BUSKER: usize = 5;
+/// How many of the townsfolk a passer-by may be (the busker is not one).
+pub const FOLK_WALKERS: usize = 5;
 pub(crate) const PERSON_BOBBY: usize = 10;
 pub(crate) const PERSON_ARMED: usize = 12;
 /// The two women (puffer jacket, long coat) are built on the men's joints: draw them smaller.
-pub const PERSON_WOMEN: [usize; 4] = [5, 6, 14, 15];
+/// (and so are the pensioner, the mum, the woman in the headscarf and the goth girl)
+pub const PERSON_WOMEN: [usize; 8] = [5, 6, 14, 15, PERSON_COUNT + FOLK_PENSIONER, PERSON_COUNT + FOLK_MUM, PERSON_COUNT + FOLK_HEADSCARF, PERSON_COUNT + FOLK_GOTH];
 
 /// Props, in the order of the files above.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -601,13 +622,25 @@ pub fn car_name(i: usize) -> &'static str {
 
 /// A townsperson or officer, on the player's parts and pivots (assets/PEOPLE.md): either the
 /// eleven rigid parts or one skinned mesh `skin` with the bones of `person_bones`.
+/// `i` from `PERSON_COUNT` on is one of the townsfolk (`FOLK`).
 pub fn person_models(i: usize) -> &'static [Model] {
-    model(M_PEOPLE + i)
+    model(person_file(i))
 }
 
 /// The bones of a townsperson's skinned mesh; empty when the model is rigid parts.
 pub fn person_bones(i: usize) -> &'static [Bone] {
-    &file(M_PEOPLE + i).bones
+    &file(person_file(i)).bones
+}
+
+/// Index into `MODEL_FILES` of person model `i` (the townsfolk's files come after every other).
+fn person_file(i: usize) -> usize {
+    if i < PERSON_COUNT { M_PEOPLE + i } else { M_FOLK + (i - PERSON_COUNT) }
+}
+
+/// What the townsfolk carry that the game holds for them (assets/props.py `folk`): parts `pram`,
+/// `shoptrolley`, `guitar`, `case`, each about its own origin (assets/PEOPLE.md).
+pub fn folk_props() -> &'static [Model] {
+    model(M_FOLK_PROP)
 }
 
 pub fn prop_models(p: PropModel) -> &'static [Model] {
@@ -621,7 +654,7 @@ pub fn car_tex(i: usize) -> usize {
     crate::tex::T_CARS + i
 }
 pub(crate) fn person_tex(i: usize) -> usize {
-    crate::tex::T_PEOPLE + i
+    if i < PERSON_COUNT { crate::tex::T_PEOPLE + i } else { crate::tex::T_FOLK + (i - PERSON_COUNT) }
 }
 pub(crate) fn prop_tex(p: PropModel) -> usize {
     match p as usize {
@@ -956,6 +989,8 @@ fn atlas_file(t: usize) -> Option<usize> {
         _ if (T_BLENDSWAP..T_SHEEP).contains(&t) => M_PROPS + PROP_COUNT + (t - T_BLENDSWAP),
         T_SHEEP => M_SHEEP,
         T_BUS => M_BUS,
+        _ if (T_FOLK..T_FOLK + FOLK_COUNT).contains(&t) => M_FOLK + (t - T_FOLK),
+        T_FOLK_PROP => M_FOLK_PROP,
         _ => return None,
     })
 }
@@ -1166,7 +1201,7 @@ pub(crate) fn synthetic_hwm3() -> Vec<u8> {
 /// file has bones.
 #[cfg(test)]
 pub(crate) fn shipped_skinned() -> Vec<(&'static str, &'static Hwm)> {
-    std::iter::once(5).chain(M_PEOPLE..M_PEOPLE + PERSON_COUNT).map(|i| (MODEL_FILES[i], file(i))).filter(|(_, f)| !f.bones.is_empty()).collect()
+    std::iter::once(5).chain(M_PEOPLE..M_PEOPLE + PERSON_COUNT).chain(M_FOLK..M_FOLK + FOLK_COUNT).map(|i| (MODEL_FILES[i], file(i))).filter(|(_, f)| !f.bones.is_empty()).collect()
 }
 
 #[cfg(test)]
@@ -1391,7 +1426,7 @@ mod tests {
 
     #[test]
     fn people_and_props_are_all_there() {
-        for i in 0..PERSON_COUNT {
+        for i in 0..PERSON_COUNT + FOLK_COUNT {
             let m = person_models(i);
             // one skinned mesh, or the eleven rigid parts
             if m.iter().any(|p| !p.geo.w.is_empty()) {
@@ -1399,12 +1434,21 @@ mod tests {
                 continue;
             }
             for n in ["body", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "upper_l", "upper_r", "fore_l", "fore_r", "hand_r"] {
-                assert!(m.iter().any(|p| p.name == n), "{} has no {n}", MODEL_FILES[M_PEOPLE + i]);
+                assert!(m.iter().any(|p| p.name == n), "{} has no {n}", MODEL_FILES[person_file(i)]);
             }
         }
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsPrison as usize], "bs_prison");
-        assert_eq!(M_BUS + 1, MODEL_FILES.len());
+        assert_eq!(M_FOLK_PROP + 1, MODEL_FILES.len());
+        for (i, n) in FOLK.iter().enumerate() {
+            assert_eq!(MODEL_FILES[person_file(PERSON_COUNT + i)], format!("person_{n}"));
+            assert_eq!(shipped_png(person_tex(PERSON_COUNT + i)), Some(PNG_FILES[person_file(PERSON_COUNT + i)]));
+            assert!(person_models(PERSON_COUNT + i).iter().any(|p| !p.geo.w.is_empty()), "person_{n} is skinned");
+        }
+        assert_eq!(shipped_png(crate::tex::T_FOLK_PROP), Some("prop_folk.png"));
+        for p in ["pram", "shoptrolley", "guitar", "case"] {
+            assert!(folk_props().iter().any(|m| m.name == p), "prop_folk has no {p}");
+        }
         assert_eq!(shipped_png(crate::tex::T_BUS), Some("car_bus.png"));
         assert_eq!(car_name(CAR_BUS), "car_bus");
         assert_eq!(shipped_png(crate::tex::T_SHEEP), Some("sheep.png"));

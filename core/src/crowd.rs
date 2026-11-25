@@ -33,6 +33,21 @@ pub enum Act {
     Walk,
     /// Runs about within reach: a kick-about.
     Kick,
+    /// Plays the guitar for coins, the case open in front (the busker in the market place, by day
+    /// until dusk: `busking`).
+    Busk,
+}
+
+/// Is it the busker's time to play: from eight in the morning until dusk (the sun under four
+/// degrees, about eight in the evening in August)? He packs up then and goes.
+pub fn busking(hour: f32) -> bool {
+    hour >= 8.0 && (hour < 13.0 || crate::sun::sun_at(hour)[1] > 0.07)
+}
+
+/// Where the busker's case lies open: a metre in front of where he stands (`Spot`), its length
+/// across his front, the lid's hinge on his side (x, z, and the heading the case is turned to).
+pub fn busk_case(s: &Spot) -> (f32, f32, f32) {
+    (s.x + s.face.sin() * 0.95, s.z + s.face.cos() * 0.95, s.face)
 }
 
 /// Parts of the day, as bits of `Spot::when`.
@@ -169,6 +184,8 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             for x in [-6.0f32, 6.0] {
                 loc(x, -4.6, o, Act::Sit, 0.8, LIGHT);
             }
+            // the busker, in the open middle of the square, playing to the benches
+            loc(-1.5, -10.2, o + PI, Act::Busk, 0.6, LIGHT);
             loc(0.0, -9.5, o + PI, Act::Stand, 1.5, EVENING | NIGHT);
         }
         Some(Kind::BusStation) => {
@@ -430,7 +447,7 @@ impl Sim {
                     for (idx, s) in list.iter().enumerate() {
                         // (STORY HOOK: nobody is put to stand about where a story scene keeps
                         // the place its own: a `clear`, or a cut scene's set)
-                        if s.when & now == 0 || (!near && idx % 2 == 1) || count >= CROWD_MAX || self.in_closed(s.x, s.z) {
+                        if s.when & now == 0 || (!near && idx % 2 == 1) || count >= CROWD_MAX || self.in_closed(s.x, s.z) || (s.act == Act::Busk && !busking(self.hour)) {
                             continue;
                         }
                         // filled already when the block came into range or the day last turned
@@ -440,6 +457,17 @@ impl Sim {
                         let i = self.spawn_human(HKind::Ped, s.x, s.z);
                         let t = self.rng.range(1.0, 8.0);
                         let h = &mut self.humans[i];
+                        // the busker is himself; anybody else is somebody of this part of the
+                        // town (nobody with a pram or a trolley sits on a bench or plays football)
+                        h.look = match s.act {
+                            Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
+                            Act::Kick => h.look,
+                            _ => {
+                                let l = crate::sim::folk_look(h.look, s.x, s.z);
+                                let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
+                                if s.act == Act::Sit && carts { h.look } else { l }
+                            }
+                        };
                         h.heading = s.face;
                         h.y = ground_y(s.x, s.z);
                         self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
@@ -482,11 +510,29 @@ impl Sim {
         };
         let home_d = (h.x - s.x).hypot(h.z - s.z);
         let idle = |h: &mut Human, face: f32, dt: f32| h.heading = crate::math::lerp_angle(h.heading, face, (4.0 * dt).min(1.0));
+        let pace = crate::sim::walk_pace(h.look);
+        // the busker at dusk: he packs up and goes, a passer-by from now on
+        if s.act == Act::Busk && !busking(self.hour) {
+            h.gesture = 0;
+            h.node = None;
+            self.crowd.set_stay(h.id, None);
+            return;
+        }
         if st.dodge > 0.0 {
             st.dodge -= dt;
             (vx, vz) = (st.dodge_dir.0 * 3.4, st.dodge_dir.1 * 3.4);
         } else {
             match s.act {
+                Act::Busk => {
+                    if home_d > 0.35 {
+                        h.gesture = 0;
+                        let w = walk_to(h, (s.x, s.z), 1.5);
+                        (vx, vz) = (w.0, w.1);
+                    } else {
+                        idle(h, s.face, dt);
+                        h.gesture = crate::gesture::STRUM;
+                    }
+                }
                 Act::Stand | Act::Queue | Act::Sit | Act::Lean => {
                     if home_d > 0.5 {
                         let w = walk_to(h, (s.x, s.z), 1.7);
@@ -522,7 +568,7 @@ impl Sim {
                     }
                 }
                 Act::Walk => {
-                    let w = walk_to(h, st.to, 1.35 + (h.id % 4) as f32 * 0.1);
+                    let w = walk_to(h, st.to, (1.35 + (h.id % 4) as f32 * 0.1) * pace);
                     if w.2 < 0.35 || st.t < -40.0 {
                         // the other end of the line
                         let (ux, uz) = (s.face.sin(), s.face.cos());
