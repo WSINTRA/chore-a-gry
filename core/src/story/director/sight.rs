@@ -444,6 +444,8 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         .map(|h| h.id)
         .collect();
     sim.humans.retain(|h| !people.contains(&h.id));
+    // and the stray dogs on it
+    sim.strays_clear(&[], 0.0, all);
 }
 
 fn put_waiting(run: &mut Run, sim: &mut Sim, w: Waiting) {
@@ -499,6 +501,7 @@ impl Director {
         clear_set(run, sim, true);
         let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
         sim.humans.retain(|h| !gone.contains(&h.id));
+        sim.strays_clear(&pts, SET_R, true);
     }
 
     /// The cut scene is over: the roads through its set are open again (those the scene keeps

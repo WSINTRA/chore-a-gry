@@ -268,7 +268,8 @@ impl App {
                 }
             }
             "goto" => {
-                if let Some((x, z, h)) = s.find_place(word) {
+                let found = if word == "strays" { s.stray_stand() } else { s.find_place(word) };
+                if let Some((x, z, h)) = found {
                     if let Some(i) = s.player_car() {
                         s.cars[i].driver = Driver::None;
                         s.cars[i].hb = true;
@@ -310,6 +311,16 @@ impl App {
                         by.sort_by(|a, b| a.0.total_cmp(&b.0));
                         match by.get(g(3, 0.0) as usize) {
                             Some(&(_, id)) => Photo::Sheep(id, g(0, 60.0).to_radians(), g(1, 3.5), g(2, 1.2)),
+                            None => Photo::Off,
+                        }
+                    }
+                    // `watch stray [deg dist height k]`: round the `k`th nearest stray dog
+                    "stray" => {
+                        let (px, pz) = (s.player.x, s.player.z);
+                        let mut by: Vec<(f32, u32)> = s.strays.dogs().map(|q| ((q.x - px).hypot(q.z - pz), q.id)).collect();
+                        by.sort_by(|a, b| a.0.total_cmp(&b.0));
+                        match by.get(g(3, 0.0) as usize) {
+                            Some(&(_, id)) => Photo::Stray(id, g(0, 60.0).to_radians(), g(1, 3.0), g(2, 1.0)),
                             None => Photo::Off,
                         }
                     }

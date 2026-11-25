@@ -64,6 +64,8 @@ pub enum Fx {
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
     Sound { name: &'static str, vol: f32 },
+    /// A sound from somewhere about: how loud, and from which side of the camera (-1 left, 1 right).
+    SoundAt { name: &'static str, vol: f32, pan: f32 },
     Toast(String),
     Big(String, String),
     ClearBig,
@@ -101,6 +103,8 @@ pub struct Sim {
     pub(crate) horses: Vec<crate::animals::Horse>,
     pub(crate) sheep: Vec<crate::animals::Sheep>,
     pub(crate) courses: Vec<crate::animals::Course>,
+    /// The stray dogs of the terraces (see strays.rs).
+    pub(crate) strays: crate::strays::Strays,
     next_id: u32,
     /// STORY HOOK: stretches of road a story scene keeps clear (x, z, radius, traps only): no
     /// traffic is sent onto a road through one, nor passers-by, while it runs; with `traps only`,
@@ -212,6 +216,7 @@ impl Sim {
             horses: vec![],
             sheep: vec![],
             courses: vec![],
+            strays: Default::default(),
             next_id: 1,
             closed: vec![],
             keep_clear: vec![],

@@ -327,7 +327,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + the stray dogs (`strays.rs`): the snapshot's twelve new fields (`strays`, `stray_dist`,
+    // `strays_off`, `strays_hit`, `stray_pops`, `stray_act`, `strays_barking`, `strays_chasing`,
+    // `strays_moving`, `stray_barks`, `stray_scatters`, `stray_chases`); no pack's haunt is near
+    // where this run goes, so they read 0 (-1, "") all run. TOLD_DUMP against its base (164e4be),
+    // line by line and field by field, differs in exactly these fields: `nodes`, the traffic and
+    // the people are byte-identical (the strays' own ids and dice draw nothing from theirs)
+    const GOLDEN: u64 = 0xb9fa841587d9eb64;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

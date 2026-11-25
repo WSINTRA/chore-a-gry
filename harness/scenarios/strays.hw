@@ -1,0 +1,115 @@
+# Stray dogs (core/src/strays.rs, beasts::animate_stray, render/strays.rs): a little pack on the back streets of the nearest haunt trotting on the pavement, close up sniffing, sitting, scratching and lying out in the sun; crossing the road while a car comes (they sit at the kerb till it has gone by, and it brakes for any dog in its way); the pack from far off (one mesh each beyond 55 m); a horse and trap sent down their street, chased and barked at and given up (the horse never bolts); Ladjo walking up to them (barked at, kept off) and running at them (they scatter, and come back). `strays_off` (dogs on a carriageway or in a building for over 2 s), `strays_hit` and `stray_pops` stay 0.
+time 13
+hud off
+goto strays
+wait 2
+state start
+expect strays >= 1
+expect stray_dist < 60
+expect strays_off == 0
+# (he stands well back, out of their way: they bark at him only within 7 m)
+strays meet 28
+wait 0.5
+# ---- trotting on the pavement
+strays trot
+watch stray 140 9 2.6 0
+wait 2
+shot trotting-wide
+watch stray 70 2.8 0.9 0
+wait 1
+shot trotting-close
+wait 0.6
+shot trotting-close-b
+# ---- close up: sniffing, sitting, scratching, lying out
+strays sniff
+watch stray 50 1.8 0.6 0
+wait 1.2
+shot close-sniffing
+strays sit
+watch stray 30 2.0 0.7 0
+wait 1.2
+shot close-sitting
+strays scratch
+watch stray 300 1.9 0.7 0
+wait 1
+shot close-scratching
+strays lie
+watch stray 90 2.2 1.1 0
+wait 1.5
+shot close-lying
+expect strays_off == 0
+# ---- over the road while a car comes: they sit at the kerb till it is by
+strays trot
+wait 1
+strays car 26
+strays cross
+watch stray 100 7 2.4 0
+wait 1.5
+shot crossing-car-coming
+wait 2
+shot crossing-car-by
+until strays_moving >= 1 25
+wait 0.6
+shot crossing-over
+wait 0.6
+shot crossing-over-b
+wait 1.5
+shot crossing-over-c
+expect strays_hit == 0
+expect strays_off == 0
+# ---- from far off: one mesh each
+watch stray 180 62 6 0
+wait 1
+shot far
+watch off
+# ---- a horse and trap down their street: after it, barking, then given up
+strays meet 30
+strays trot
+strays trap 32
+watch stray 110 8 2.6 0
+until strays_chasing >= 1 12
+shot chasing-a
+wait 0.8
+shot chasing-b
+watch trap 80 9 2.6
+wait 0.6
+shot chasing-the-trap
+expect bolting == false
+until strays_chasing == 0 25
+state after-chase
+expect stray_chases >= 1
+expect strays_hit == 0
+watch off
+# ---- Ladjo walks up to them: barked at, kept off
+wait 3
+strays sit
+strays meet 10
+wait 0.3
+hold w 1.0
+until strays_barking >= 1 6
+orbit 160 4.5 1.8 0.8
+wait 0.6
+shot barking
+wait 0.8
+shot barking-b
+state barking
+expect stray_dist > 3.2
+expect stray_barks >= 1
+orbit off
+# ---- he runs at them: they scatter
+hold w+shift 1.6
+orbit 180 5 2.2 0.8
+shot scattering
+wait 0.5
+shot scattering-b
+orbit off
+expect stray_scatters >= 1
+# he goes off; they come back
+hold s 3
+wait 16
+state came-back
+expect strays >= 1
+expect strays_off == 0
+expect strays_hit == 0
+expect stray_pops == 0
+expect fps > 20

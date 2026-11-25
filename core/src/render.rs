@@ -25,6 +25,7 @@ pub mod fightgfx;
 /// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
 mod moves;
 mod stealthgfx;
+mod strays;
 mod people;
 pub(crate) use people::*;
 mod cars;
@@ -167,6 +168,8 @@ pub struct Render {
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
     stealth: stealthgfx::StealthGfx,
+    /// The stray dogs of the terraces (`render/strays.rs`).
+    strays: strays::StraysGfx,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
@@ -395,6 +398,7 @@ impl Render {
             extra: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
+            strays: Default::default(),
             sky,
             humans: HashMap::new(),
             cam: V3::zeros(),
@@ -515,6 +519,7 @@ impl Render {
         self.sync_animals(scene, sim, dt);
         let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
         self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
+        self.strays.sync(scene, sim, &self.mats, &self.hound_surf, sim.cam.pos, self.time, dt);
 
         // the sky follows the camera (the client places its own camera from `App::camera`,
         // which is `sim.cam`)

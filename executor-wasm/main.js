@@ -131,7 +131,7 @@ class Sfx {
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q
     f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.2), t + dur)
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * 0.5, dur + 0.05)
+    s.connect(f); f.connect(g); g.connect(this.dest || this.master); s.start(t, Math.random() * 0.5, dur + 0.05)
   }
   tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
     if (!this.ctx) return
@@ -139,7 +139,14 @@ class Sfx {
     const o = c.createOscillator(); o.type = type
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur)
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02)
+    o.connect(g); g.connect(this.dest || this.master); o.start(t); o.stop(t + dur + 0.02)
+  }
+  // a sound from one side of the camera (pan -1 left .. 1 right): the strays' barks
+  playAt(name, v, pan) {
+    if (!this.ctx) return
+    const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master)
+    this.dest = p
+    try { this.play(name, v) } finally { this.dest = null }
   }
   // gunshot = sharp crack + body thump + a short slap-back off the buildings
   gun(v, crack, body, tail) {
@@ -201,6 +208,8 @@ class Sfx {
       case 'click': this.tone(1200, 900, 0.03, 0.2, 'square'); break
       case 'door': this.burst(0.07, 420, 0.5, 'lowpass', 2); this.tone(140, 80, 0.07, 0.3); break
       case 'latch': this.tone(1500, 900, 0.025, 0.18 * v, 'square'); this.burst(0.04, 1800, 0.25 * v, 'bandpass', 3); this.burst(0.05, 600, 0.2 * v, 'lowpass', 1, 0.05); break
+      // a small dog's yap: higher, shorter, three to the bark's two
+      case 'yap': for (let k = 0; k < 3; k++) { this.tone(780 + Math.random() * 140, 480, 0.055, 0.24 * v, 'sawtooth', k * 0.12); this.burst(0.05, 1700, 0.18 * v, 'bandpass', 2, k * 0.12) } break
       case 'bark': for (let k = 0; k < 2; k++) { this.tone(420 + Math.random() * 80, 230, 0.09, 0.32 * v, 'sawtooth', k * 0.16); this.burst(0.08, 900, 0.25 * v, 'bandpass', 1.5, k * 0.16) } break
       case 'splash': this.burst(0.6, 1400, 0.7 * v, 'lowpass', 0.7); this.burst(0.35, 3500, 0.25 * v, 'highpass', 1, 0.05); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
@@ -659,6 +668,7 @@ window.hw = {
   },
   hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160) },
   sfx: (name, vol) => sfx.play(name, vol),
+  sfxAt: (name, vol, pan) => sfx.playAt(name, vol, pan),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
   // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
