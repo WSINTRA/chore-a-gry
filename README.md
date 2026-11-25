@@ -4,10 +4,9 @@
 games, set in Skelby, a fictional North East English town, where the prize ride is a cob and a trap.
 
 An original open-world sandbox set in a fictional North East English coastal town in the late 1990s,
-written in Rust and compiled to WebAssembly. One engine-free core (`core/`) holds the game; two
-clients draw it: [Fyrox](https://fyrox.rs) on WebGL2 (the default, and the reference) and
-[Bevy](https://bevyengine.org) on WebGPU (physically based sky, sun by time of day, mist, sharper
-shadows; see "The two clients" below). You play a Romanichal lad in a flat cap, waistcoat and red neckerchief whose wagon and
+written in Rust and compiled to WebAssembly. One engine-free core (`core/`) holds the game; the
+client draws it with [Bevy](https://bevyengine.org) on WebGPU (physically based sky, sun by time of day, mist, sharp
+shadows; see "The client" below). You play a Romanichal lad in a flat cap, waistcoat and red neckerchief whose wagon and
 piebald cob are on the green by the estate. (The crate and folder are still called `heatwave`.)
 
 The map is a designed place: Skelby, a North East coast town of about 3 km with the country round
@@ -36,7 +35,7 @@ is modelled in Blender by the scripts in `assets/` and shipped as baked meshes a
 and steer, doors that open, an interior you can see the driver in), ten townspeople, two bobbies and
 an armed officer, the street furniture and the things the jobs are about. The player and the people
 are skinned: each is one mesh weighted to the joints the animation already drives (`assets/MAPS.md`,
-"Skinned characters"), so knees, hips, elbows, shoulders and necks bend as one body in both clients.
+"Skinned characters"), so knees, hips, elbows, shoulders and necks bend as one body .
 Traffic drives on the left.
 
 ## What you need to install
@@ -47,9 +46,9 @@ To build and play it yourself (macOS, Linux or Windows):
 | --- | --- | --- |
 | **Git** | to clone this repo | from your OS, or https://git-scm.com |
 | **Rust** (stable, via rustup) | the game is Rust | https://rustup.rs, then `rustup target add wasm32-unknown-unknown` |
-| **wasm-pack** | builds the two browser clients | `cargo install wasm-pack` (or https://rustwasm.github.io/wasm-pack/installer/) |
+| **wasm-pack** | builds the browser client | `cargo install wasm-pack` (or https://rustwasm.github.io/wasm-pack/installer/) |
 | **Node.js** 20 or newer | the build-and-serve script (`harness/hw.mjs`) and `tools/serve` | https://nodejs.org |
-| **A browser** | Chrome or Edge for WebGPU (`?client=webgpu`); any recent browser for WebGL | |
+| **A browser** | one with WebGPU: Chrome or Edge 113+, Safari 26+, Firefox 141+ (Windows; other platforms behind a flag) | |
 
 Developed on Rust 1.100, wasm-pack 0.15 and Node 26; anything recent should do. The first build
 downloads and compiles the dependencies, so allow 10–20 minutes and a few GB of disk; later builds
@@ -61,14 +60,11 @@ voice pipeline (`harness/story.mjs`, ffmpeg) and the author's tools (`tools/sign
 ## Play
 
     cd harness && npm install                      # once
-    node hw.mjs build                              # the WebGL client (about a minute after the first build)
-    node hw.mjs build --client webgpu              # the WebGPU client (about four minutes)
+    node hw.mjs build                              # the core's tests, then the client (about four minutes)
     node hw.mjs serve 4173
-    # open http://127.0.0.1:4173            (WebGL)
-    # open http://127.0.0.1:4173/?client=webgpu
+    # open http://127.0.0.1:4173
 
-or by hand: `wasm-pack build --target web --release` in `executor-wasm/` (WebGL) and
-`wasm-pack build --target web --release --out-dir ../executor-wasm/pkg-webgpu` in `webgpu/`, then
+or by hand: `wasm-pack build --target web --release --out-dir ../executor-wasm/pkg-webgpu` in `webgpu/`, then
 serve the `executor-wasm/` folder with any static server (`python3 -m http.server 4173 --bind
 127.0.0.1`). To share it with a play-tester over Tailscale Funnel, use `node tools/serve/serve.mjs`
 instead: it sends brotli copies (`tools/serve/README.md`). `executor-wasm/assets` and `executor-wasm/assets-webgpu` are links to `game/assets`
@@ -77,9 +73,12 @@ the sizes shipped, and compressed meshes: made from the delivered files by `tool
 `harness/README.md`), which the WebGPU client downloads
 from; a host that does not follow links needs that folder copied there.
 
-The hosted copy sits behind `gate/`, a tongue-in-cheek bitcoin turnstile (a free first hour, 20p
-an hour, or £1 for good). Running it yourself as above has no paywall at all; `gate/README.md` says
-how the gate works and how to host it.
+The hosted copy sits behind the gate, a tongue-in-cheek bitcoin turnstile (a free first hour, 20p
+an hour, or £1 for good), which is a separate project in its own repository (`chore-a-gry-gate`).
+Running the game yourself as above has no paywall at all.
+
+The code and the project's own assets are under the MIT licence (`LICENSE`); `CREDITS.md` lists
+the files that come from other people and keep their own licences.
 
 | Input | Action |
 | --- | --- |
@@ -110,29 +109,25 @@ is no radio on the horse and trap, and none at all when the music folder is miss
 Work is found at the wagon on the green and at noticeboards round the town. Money and your name are
 kept in the browser (localStorage); "Reset saved progress" on the title screen wipes them.
 
-## The two clients
+## The client
 
-| | WebGL (`?client=webgl`, default) | WebGPU (`?client=webgpu`) |
-| --- | --- | --- |
-| Engine | Fyrox 1.0, `game/` + `executor-wasm/` | Bevy 0.20, `webgpu/` |
-| Browser | anything with WebGL2 | needs WebGPU: Chrome/Edge 113+, Safari 26+, Firefox 141+ (Windows; other platforms behind a flag). Without `navigator.gpu` the page falls back to the WebGL client |
-| Assets | compiled into the wasm (73 MB; colour atlases and meshes only) | colour atlases (32 MB) from `assets/`, normal and roughness/metallic maps (15 MB) and zlib-compressed meshes (9 MB) from `assets-webgpu/`, downloaded behind a progress bar on the title screen and cached by the browser, procedural textures generated behind the same bar; the wasm is 28 MB (7 MB gzipped) |
-| Cars and people | the same models, colour only; window glass is the painted pane, no lamps at night, no light column on job markers | the models' normal, roughness and metallic maps (cloth, leather, brass, iron, coat and chrome answer the light differently), lacquered paint with metallic flake on the silver, see-through glass that mirrors the sky with the driver visible behind it, head and tail lamps after dark, a column of light over job destinations |
-| Light | one fixed morning sun, painted sky | physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, haze and morning fog on the low ground, cascaded shadows, bloom, TAA, SSAO; after dark street lamps, shop fronts, headlamps, tail lamps and police lights light the street |
-| Weather and green things | dry; trees at one level of detail | wet roads with puddles that mirror the scene (`gfx wet`), rain (`gfx rain`), trees at three levels of detail that move in the wind, hedges with sprays, grass tufts and flowers near the camera |
-| Quality | - | `?quality=low` drops reflections, puddles, wind, grass tufts, light shadows and most lights (see `harness/README.md`) |
+The game is drawn by one client, Bevy 0.20 on WebGPU (`webgpu/`). It needs a browser with WebGPU
+(Chrome/Edge 113+, Safari 26+, Firefox 141+ on Windows; other platforms behind a flag); without
+`navigator.gpu` the title screen says so. An earlier Fyrox client on WebGL2 has been retired.
 
-Both run the same simulation, animation, HUD, audio, input and saved progress: the page
-(`executor-wasm/index.html`, `main.js`, `styles.css`) is shared and only chooses which wasm to load.
-Headless Chromium needs `--enable-unsafe-webgpu --use-angle=metal --enable-gpu --ignore-gpu-blocklist
---enable-features=WebGPU` for WebGPU (the harness passes them).
+- **Assets**: colour atlases (32 MB) from `assets/`, normal and roughness/metallic maps (15 MB) and zlib-compressed meshes (9 MB) from `assets-webgpu/`, downloaded behind a progress bar on the title screen and cached by the browser, procedural textures generated behind the same bar; the wasm is 28 MB (7 MB gzipped).
+- **Cars and people**: the models' normal, roughness and metallic maps (cloth, leather, brass, iron, coat and chrome answer the light differently), lacquered paint with metallic flake on the silver, see-through glass that mirrors the sky with the driver visible behind it, head and tail lamps after dark, a column of light over job destinations.
+- **Light**: physical atmosphere and sun for any hour (`time <0-24>` in the harness), sky-lit shadows, haze and morning fog on the low ground, cascaded shadows, bloom, TAA, SSAO; after dark street lamps, shop fronts, headlamps, tail lamps and police lights light the street.
+- **Weather and green things**: wet roads with puddles that mirror the scene (`gfx wet`), rain (`gfx rain`), trees at three levels of detail that move in the wind, hedges with sprays, grass tufts and flowers near the camera.
+- **Quality**: `?quality=low` drops reflections, puddles, wind, grass tufts, light shadows and most lights (see `harness/README.md`).
 
-The WebGPU client is a separate cargo workspace (`webgpu/Cargo.toml`, its own `Cargo.lock` and
-`target/`): Fyrox and Bevy bring different versions of the same large dependencies, so one lock
-file and one target directory would couple their upgrades and slow both builds for no shared
-compiled code. The core is a path dependency of both. It uses `nalgebra` (the version Fyrox
-re-exports), so nothing in the simulation had to change; the Bevy client converts to `glam` in one
-file (`webgpu/src/mirror.rs`).
+The page (`executor-wasm/index.html`, `main.js`, `styles.css`) holds the HUD, audio, input and saved
+progress and loads the wasm. Headless Chromium needs `--enable-unsafe-webgpu --use-angle=metal
+--enable-gpu --ignore-gpu-blocklist --enable-features=WebGPU` (the harness passes them).
+
+The client is a separate cargo workspace (`webgpu/Cargo.toml`, its own `Cargo.lock` and `target/`),
+so the core's tests build without Bevy. The core is a path dependency of it and uses `nalgebra`;
+the client converts to `glam` in one file (`webgpu/src/mirror.rs`).
 
 ## Layout
 
@@ -150,9 +145,8 @@ file (`webgpu/src/mirror.rs`).
   - `gfx.rs` - the description of what must be drawn: a scene of nodes with meshes and material ids
   - `render.rs`, `beasts.rs` - pose that scene from the simulation every frame (all animation)
   - `app.rs`, `js.rs` - the frame loop, harness commands and snapshot, and the bridge to the page
-- `game/` - the Fyrox client (`lib.rs` plugin, `backend.rs` materials and scene mirror); `game/assets/` - shipped models and atlases
-- `executor-wasm/` - Fyrox browser entry point, and the page both clients share: HUD, minimap, synthesized audio (`main.js`)
-- `executor/` - desktop executor (`cargo run -p executor --release`; no HUD or audio there)
+- `game/assets/` - shipped models and atlases (the folder's name is left from the retired Fyrox client)
+- `executor-wasm/` - the web page: HUD, minimap, synthesized audio (`main.js`); the client is built into `pkg-webgpu/` there
 - `webgpu/` - the Bevy client (`lib.rs`, `mirror.rs`, `mats.rs`, `paint.wesl`, `sky.rs`, `lights.rs`, `surfaces.rs`, `ground.wesl`, `leaf.wesl`, `grass.rs`, `rain.rs`, `assets.rs`)
 - `tools/maps/` - makes `game/assets-webgpu/` from the delivered assets (run it after a Blender bake)
 - `harness/` - the play-test harness (`README.md` there), scenarios and the backlog (`tasks/`, one file per area)

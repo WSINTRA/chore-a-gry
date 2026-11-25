@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-# the same major version Fyrox re-exports as `fyrox::core::algebra`, so the types are identical
 nalgebra = "0.34"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -12,8 +11,6 @@ wasm-bindgen = "0.2"
 
 [features]
 default = ["embed-models"]
-# Compile the shipped .hwm models into the binary (native tests, the Fyrox client). Without it
+# Compile the shipped .hwm models into the binary (native tests). Without it
 # they must be handed over with `meshgen::provide_model` before the simulation is made.
 embed-models = []
-# Also compile in the PNG atlases (`meshgen::embedded_png`): the Fyrox client, which downloads nothing.
-embed-textures = []

@@ -1244,18 +1244,12 @@ pub const T_COUNT: usize = T_BUS + 1;
 /// (OpenGL convention), `rough` and optionally `ao`, `metal` maps and a `set.txt`), and the
 /// metres one repeat of the set covers across and down. `tools/maps` turns the folder into
 /// `game/assets/surf_<set>.png` (colour) and `game/assets-webgpu/surf_<set>_n.png`, `_r.png`
-/// (normal; roughness and metallic), which both clients load in place of `generate(t)`. A slot
+/// (normal; roughness and metallic), which the client loads in place of `generate(t)`. A slot
 /// without a line here stays generated. `assets/MAPS.md`, "Photographic surfaces".
 macro_rules! photo {
     ($($t:ident => $set:literal, $u:expr, $v:expr;)*) => {
         /// (slot, set, colour file in `game/assets/`, metres across, metres down)
         pub const PHOTO: &[(usize, &str, &str, f32, f32)] = &[$(($t, $set, concat!("surf_", $set, ".png"), $u, $v)),*];
-        /// The colour and normal map of each line of `PHOTO`, compiled in for the WebGL client.
-        #[cfg(feature = "embed-textures")]
-        static PHOTO_BYTES: &[(&[u8], &[u8])] = &[$((
-            include_bytes!(concat!("../../game/assets/surf_", $set, ".png")),
-            include_bytes!(concat!("../../game/assets-webgpu/surf_", $set, "_n.png")),
-        )),*];
     };
 }
 
@@ -1282,11 +1276,6 @@ pub fn photo_png(t: usize) -> Option<&'static str> {
     Some(PHOTO[photo_line(t)?].2)
 }
 
-/// The colour PNG and the normal map PNG of a photographic slot, as compiled in.
-#[cfg(feature = "embed-textures")]
-pub fn photo_embedded(t: usize) -> Option<(&'static [u8], &'static [u8])> {
-    Some(PHOTO_BYTES[photo_line(t)?])
-}
 /// What a `gfx::Mat::Tint` colour is multiplied by besides the texture: the tinted parts are
 /// baked in a neutral grey (0.8 on the cars, about 0.6 on the wheelie bin), not white.
 pub fn tint_gain(t: usize) -> f32 {

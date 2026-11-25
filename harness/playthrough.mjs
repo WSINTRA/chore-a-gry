@@ -11,7 +11,7 @@
 //   node playthrough.mjs --report <batch>             rebuild report.html only (after editing visual.json)
 //   node playthrough.mjs --sheets <batch>             redo the frames and contact sheets from the videos
 //
-// Options: --client webgpu|webgl (webgpu), --batch <name> (<client>-<date>), --every N (log every
+// Options: --client webgpu (webgpu), --batch <name> (<client>-<date>), --every N (log every
 //          N frames, 3), --max-minutes M (wall-clock limit per scene, 45; continuous 300),
 //          --no-travel (jump with `story goto` as the scenarios do, for comparison),
 //          --keep-frames (leave the captured frames), --size 1280x720
@@ -1700,7 +1700,7 @@ function writeTasksDraft(bdir, all) {
 // ------------------------------------------------------------------ main
 async function launch() {
   const { chromium } = await import('playwright')
-  return chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : [])] })
+  return chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
 }
 
 async function finish(browser, base, bdir, d, label, shot, extra) {
@@ -1743,8 +1743,8 @@ if (analyseBatch || reportBatch || sheetsBatch) {
     todo = ids.slice(from, to + 1).map(sceneInfo)
   } else todo = (wantList.length ? ids.filter((id) => wantList.some((w) => id.startsWith(w))) : ids).map(sceneInfo)
   if (!todo.length) { console.error('no such scene: ' + sceneArg); process.exit(2) }
-  const wasm = client === 'webgpu' ? path.join('pkg-webgpu', 'chore_client_bg.wasm') : path.join('pkg', 'executor_wasm_bg.wasm')
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build --client ${client}\` first`); process.exit(2) }
+  const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')
+  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build\` first`); process.exit(2) }
   if (spawnSync('ffmpeg', ['-version']).status !== 0) { console.error('ffmpeg is needed'); process.exit(2) }
   const bdir = path.join(OUT, batch)
   fs.mkdirSync(bdir, { recursive: true })

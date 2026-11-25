@@ -12,7 +12,7 @@
 //   node mouth.mjs --report                out/mouth/report.html from metrics.json (with
 //                                          out/mouth/findings.html put in, if there is one)
 //
-// Options: --client webgpu|webgl (webgpu), --cam close|game (close: an orbit camera 0.75 m in front
+// Options: --client webgpu (webgpu), --cam close|game (close: an orbit camera 0.75 m in front
 // of Ladjo's face for the whole run; game: the cut scene's and the conversation's own cameras).
 // Output: out/mouth/<client>-<cam>/<scene>/log.json and frames/ (only round the lines), then
 // clips/<take>.mp4 (30 fps, the take on the sound track), strip-<take>.jpg and report.html.
@@ -602,10 +602,10 @@ else if (analyseOnly) {
   const { chromium } = await import('playwright')
   const story = readStory()
   const scenes = wanted.length ? wanted : DEFAULT
-  const wasm = client === 'webgpu' ? path.join('pkg-webgpu', 'chore_client_bg.wasm') : path.join('pkg', 'executor_wasm_bg.wasm')
-  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build --client ${client}\` first`); process.exit(2) }
+  const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')
+  if (!fs.existsSync(path.join(WEB, wasm))) { console.error(`no build found: run \`node hw.mjs build\` first`); process.exit(2) }
   const { server, port } = await serve()
-  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : [])] })
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
   for (const sc of scenes) {
     console.log(`== ${sc} (${client}, ${cam} camera)`)
     const dir = path.join(OUT, `${client}-${cam}`, sc)

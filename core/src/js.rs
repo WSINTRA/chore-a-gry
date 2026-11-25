@@ -1,5 +1,5 @@
 //! Bridge to the page: input, HUD and synthesized audio live in JavaScript (see executor-wasm/main.js).
-//! On native builds these are no-ops so the game still runs in the desktop executor.
+//! On native builds these are no-ops, so the game still runs in the unit tests.
 
 #[cfg(target_arch = "wasm32")]
 mod imp {
@@ -240,8 +240,7 @@ pub const K_HOLSTER: u32 = 4194304;
 pub const K_THROW: u32 = 8388608;
 
 /// Every key bit the game reads, by the name the harness gives it (`key`, `hold`, `tap`). The
-/// page builds its keyboard map and `hwTest.bits` from this table (`hw.keyTable`); the Fyrox
-/// desktop client maps its keys to the same constants.
+/// page builds its keyboard map and `hwTest.bits` from this table (`hw.keyTable`).
 pub(crate) const KEYS: &[(&str, u32)] = &[
     ("w", K_W), ("s", K_S), ("a", K_A), ("d", K_D), ("shift", K_SHIFT), ("space", K_SPACE), ("fire", K_FIRE), ("f", K_USE),
     ("1", K_1), ("2", K_2), ("3", K_3), ("4", K_4), ("x", K_CANCEL), ("z", K_ROLL_F), ("rollleft", K_ROLL_L), ("rollright", K_ROLL_R),

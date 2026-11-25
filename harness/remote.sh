@@ -3,7 +3,7 @@
 # SSH, while files are still edited and screenshots still read on this one.
 #
 #   harness/remote.sh status
-#   harness/remote.sh build [--client webgl|webgpu|all] [--no-test]   sync, build there, fetch the built clients back
+#   harness/remote.sh build [--no-test]                                 sync, build there, fetch the built clients back
 #   harness/remote.sh run <scenario...> [--client webgpu]             sync, run there, fetch out/ back
 #   harness/remote.sh do "<steps>" [--name x] [--client webgpu]       same, for inline steps
 #   harness/remote.sh blender run assets/<script>.py [k=v ...]        sync, bake there, fetch game/assets and assets/out back

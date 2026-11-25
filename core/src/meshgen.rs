@@ -453,7 +453,7 @@ fn hwm_tangents(geo: &mut Geo) {
 }
 
 /// The shipped model files (`game/assets/<name>.hwm` with the atlas `<name>.png`), parsed once.
-/// Native builds and the Fyrox client compile the files in (feature `embed-models`); the WebGPU
+/// Native builds compile the files in (feature `embed-models`); the WebGPU
 /// client downloads them and hands them over with `provide_model` before the simulation is made.
 macro_rules! shipped {
     ($n:literal; $($name:literal),* $(,)?) => {
@@ -461,9 +461,6 @@ macro_rules! shipped {
         const PNG_FILES: [&str; $n] = [$(concat!($name, ".png")),*];
         #[cfg(feature = "embed-models")]
         static EMBEDDED: [&[u8]; $n] = [$(include_bytes!(concat!("../../game/assets/", $name, ".hwm"))),*];
-        /// The atlases as PNG files, for a client that compiles its assets in.
-        #[cfg(feature = "embed-textures")]
-        static EMBEDDED_PNG: [&[u8]; $n] = [$(include_bytes!(concat!("../../game/assets/", $name, ".png"))),*];
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
@@ -983,24 +980,6 @@ pub fn shipped_png(t: usize) -> Option<&'static str> {
     })
 }
 
-/// The bytes of that PNG, for a client that compiles its assets in (feature `embed-textures`).
-#[cfg(feature = "embed-textures")]
-pub fn embedded_png(t: usize) -> Option<&'static [u8]> {
-    use crate::tex::*;
-    Some(match t {
-        T_HORSE_BAY => include_bytes!("../../game/assets/horse_bay.png"),
-        T_HORSE_SKEW => include_bytes!("../../game/assets/horse_skewbald.png"),
-        T_HORSE_GREY => include_bytes!("../../game/assets/horse_grey.png"),
-        T_SHEEP_SWALE => include_bytes!("../../game/assets/sheep_swale.png"),
-        T_SHEEP_DARK => include_bytes!("../../game/assets/sheep_dark.png"),
-        T_SHEEP_LAMB => include_bytes!("../../game/assets/sheep_lamb.png"),
-        _ => match atlas_file(t) {
-            Some(i) => EMBEDDED_PNG[i],
-            None => photo_embedded(t)?.0,
-        },
-    })
-}
-
 /// Uniform roughness of a shipped atlas (the generated textures carry their own, `TexOut::rough`).
 pub fn shipped_rough(t: usize) -> f32 {
     if crate::tex::photo_png(t).is_some() {
@@ -1194,15 +1173,12 @@ pub(crate) fn shipped_skinned() -> Vec<(&'static str, &'static Hwm)> {
 mod tests {
     use super::*;
 
-    /// The WebGL client (game/src/backend.rs) has no table of models: it binds, for every texture
-    /// id, the PNG compiled in by `embedded_png` (which names the same files as `shipped_png`), or
-    /// else what `tex::generate` makes, which for an id it does not know is the sky. So a model
-    /// shipped without its atlas in that list (a new Blendswap model, the sheep, the bus) would be
-    /// drawn in pale sky on WebGL while WebGPU, which downloads it, looks right. Every id must
-    /// have one or the other, every shipped file must be in `game/assets/`, and every model file
-    /// must have its atlas.
+    /// A client binds, for every texture id, the PNG `shipped_png` names, or else what
+    /// `tex::generate` makes, which for an id it does not know is the sky. Every id must have one
+    /// or the other, every shipped file must be in `game/assets/`, and every model file must
+    /// have its atlas.
     #[test]
-    fn every_model_and_texture_the_core_draws_has_a_source_on_webgl() {
+    fn every_model_and_texture_the_core_draws_has_a_source() {
         let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../game/assets");
         let sky = crate::tex::generate(crate::tex::T_SKY).rgba;
         let mut missing = vec![];
@@ -1211,7 +1187,7 @@ mod tests {
                 Some(f) if !assets.join(f).is_file() => missing.push(format!("{t}: {f} not in game/assets")),
                 Some(_) => {}
                 None if t != crate::tex::T_SKY && crate::tex::generate(t).rgba == sky => {
-                    missing.push(format!("{t}: neither shipped nor generated (WebGL would draw it in the sky texture)"))
+                    missing.push(format!("{t}: neither shipped nor generated (it would be drawn in the sky texture)"))
                 }
                 None => {}
             }

@@ -1,6 +1,6 @@
 """The job `#![warn(unreachable_pub)]` would do if the core's modules were not all `pub mod`: a
 top-level item of the core should be `pub` only when something outside the crate names it (a
-client: the Fyrox or WebGPU client, the executors, tools/maps), or when it is the type of a `pub`
+client: the WebGPU client, tools/maps), or when it is the type of a `pub`
 field or result that a client reaches. Lists the `pub` items no client names, and checks the
 targets of AGILE.md 5.5 (pub share of top-level items <= 55%, <= 40 pub items never named
 outside their file).

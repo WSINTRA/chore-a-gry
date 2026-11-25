@@ -2,7 +2,7 @@
 // Start-up cost of a client: what it downloads before the game can be played, and how long
 // that takes on a local server with nothing cached.
 //
-//   node load.mjs [--client webgpu|webgl] [--runs 3] [--pkg <folder>]
+//   node load.mjs [--client webgpu] [--runs 3] [--pkg <folder>]
 //
 // --pkg serves another build in place of executor-wasm/pkg-webgpu (or pkg), to compare an old
 // build with the present one. Prints, per run, seconds to ready and megabytes by kind of file,
@@ -20,7 +20,7 @@ const opt = (name, d) => { const i = argv.indexOf('--' + name); return i >= 0 ? 
 const client = opt('client', 'webgpu')
 const runs = Number(opt('runs', 3))
 const pkg = opt('pkg', null)
-const pkgName = client === 'webgpu' ? '/pkg-webgpu/' : '/pkg/'
+const pkgName = '/pkg-webgpu/'
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json' }
 
 let sent = {}
@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
   })
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(client === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=WebGPU'] : [])] })
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
 const times = []
 for (let i = 0; i < runs; i++) {
   sent = {}

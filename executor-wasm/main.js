@@ -1,5 +1,5 @@
 // Chore-A-Gry - page side: input, HUD, minimap and synthesized audio.
-// The game itself is a Rust WebAssembly module: Fyrox/WebGL2 in ./pkg or Bevy/WebGPU in ./pkg-webgpu.
+// The game itself is a Rust WebAssembly module: the Bevy/WebGPU client in ./pkg-webgpu.
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -1026,12 +1026,10 @@ function autoPressed() {
 function autoMouse() { return AUTO === 'rampage' ? 1.2 : 0 }
 
 // ---------------------------------------------------------------- boot
-// Two clients share this page: the Fyrox/WebGL2 build in ./pkg (the default) and the Bevy/WebGPU
-// build in ./pkg-webgpu (?client=webgpu). Both use the same window.hw bridge above. The WebGPU
-// client downloads its models and textures before play can start and reports how far it has got
-// through hw.loading(0..1); the WebGL one has everything compiled in.
-let CLIENT = params.get('client') === 'webgpu' ? 'webgpu' : 'webgl'
-if (CLIENT === 'webgpu' && !navigator.gpu) { console.warn('this browser has no WebGPU: using the WebGL client'); CLIENT = 'webgl' }
+// The game is the Bevy/WebGPU build in ./pkg-webgpu (the WebGL client is retired; ?client= is
+// ignored). It downloads its models and textures before play can start and reports how far it
+// has got through hw.loading(0..1). A browser without WebGPU cannot run it and is told so.
+const CLIENT = 'webgpu'
 window.__hwClient = CLIENT
 let loaded
 const whenLoaded = new Promise((resolve) => { loaded = resolve })
@@ -1043,8 +1041,10 @@ window.hw.loading = (p) => {
 }
 // winit leaves the wasm entry point by throwing; that is not a failure
 const notAnError = (e) => String(e && e.message || e).includes('Using exceptions for control flow')
-const moduleGame = CLIENT === 'webgpu'
-  ? import('./pkg-webgpu/chore_client.js').then(async ({ default: init, boot, main }) => {
+const NO_WEBGPU = 'THIS BROWSER HAS NO WEBGPU'
+const moduleGame = !navigator.gpu
+  ? Promise.reject(new Error(NO_WEBGPU))
+  : import('./pkg-webgpu/chore_client.js').then(async ({ default: init, boot, main }) => {
       await init()
       $('go').classList.add('loading')
       window.hw.loading(0)
@@ -1053,8 +1053,7 @@ const moduleGame = CLIENT === 'webgpu'
       $('go').classList.remove('loading')
       return main
     })
-  : import('./pkg/executor_wasm.js').then(({ default: init, main }) => init().then(() => main))
-moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY' }, (e) => { $('go').textContent = 'FAILED TO LOAD'; console.error(e) })
+moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY' }, (e) => { $('go').textContent = e && e.message === NO_WEBGPU ? NO_WEBGPU : 'FAILED TO LOAD'; console.error(e) })
 
 async function start() {
   sfx.init()

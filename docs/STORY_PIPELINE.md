@@ -11,7 +11,6 @@ One command runs them all, in order, from the repository root:
 
     node harness/story.mjs                 # every scene, on the WebGPU client
     node harness/story.mjs 03-graft        # the same, playing only that scene's scenario
-    node harness/story.mjs --client webgl  # play on the WebGL client
     node harness/story.mjs --no-build      # story files unchanged since the last build
     node harness/story.mjs status          # only the status table, from what is on disk
     node harness/story.mjs looked 03-graft # you have looked at that scene's contact sheet

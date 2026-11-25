@@ -14,14 +14,14 @@ Features are frozen until the epics marked *checkpoint* are done.
 - **Every commit:** `cargo test -p chore_core --release` passes on the Studio
   (`harness/remote.sh test`).
 - **Quick set:** for any chunk that touches `app.rs`, `js.rs`, `main.js` or `hw.mjs`, run
-  `smoke radio stealth` on `--client webgpu` and `smoke` on `--client webgl`.
+  `smoke radio stealth`. (The WebGL client was retired on 2026-11-25: the WebGL runs named in
+  this file's chunks and notes are history, and nothing replaces them.)
 - **Full set:** at the end of every epic run the regression set, on the Studio with its own
   `CAG_SLOT`.
   - `--client webgpu`: `smoke districts night people people-places joints boxing gang moves
     stealth escape docks radio fire trap enter-car job-scrap story-01-out story-02-the-green
     story-03-graft story-04-the-old-man story-05-crossing-over story-06-market-day
     story-06-the-horse-fair`
-  - `--client webgl`: `smoke people stealth districts`
 - **After each chunk:** re-run `sh tools/maint/run_all.sh` and add a row to the score log at the
   bottom. Tick the chunk here in the same commit.
 - **Mechanical moves stay separate.** A file moved or split goes in its own commit, apart from
