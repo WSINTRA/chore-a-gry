@@ -405,7 +405,12 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration D, fights over P53 and the run record: TOLD_DUMP against the run record
     // merge's differs in exactly the fields the fights branch's own dump differs in against its
     // base (from frame 91; the saves carry `bk=`, `bg=` and `rr=`, 6 -> 7 with the record's)
-    const GOLDEN: u64 = 0xd0c13848db1fe133;
+    // + the ending's camp (the Raven Gill fold, the intake moved 8 m west up the ridge): the
+    // map's `places` outline of "Raven Gill Intake" only. The branch's own TOLD_DUMP against
+    // its base differs in that one line, frame 1's `places`; nothing else told changes
+    // + integration D, the camp over the fights: TOLD_DUMP against the fights merge's differs in
+    // that one `places` outline only
+    const GOLDEN: u64 = 0xc5fd236d1e175944;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
