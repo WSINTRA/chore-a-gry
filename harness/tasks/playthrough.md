@@ -172,7 +172,7 @@ from `report.html` and from the frames.
   now (`assets/bus.py`, `CarKind::Bus`: a 9 m Arrayva midibus with big windows, a folding
   entrance, the 12 on its blind, its driver in the cab and seats behind the glass), the 12
   Circular's buses too; the marks moved for its length, so he gets on and off at its entrance.
-- [ ] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
+- [x] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
   6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
   (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both
   "close on abraham" shots frame Ladjo; "Say something, old man" is said to nobody. Two men (WebGL: a
@@ -180,34 +180,63 @@ from `report.html` and from the frames.
   Ladjo (`ev/e003441.jpg`, `e004344.jpg`). Likely `core/src/story/director.rs` (`put abraham`
   walking in from out of sight too late for a cut), `core/src/crowd.rs` (clear a cut's set).
   Fixed when: Abraham is in shots #0, #1, #3 and nobody else stands at the box.
-- [ ] **P14 08's call: the close-up crops his face, no receiver; the camera ends inside the kiosk.**
+  **Done.** Cause: Abraham was lost on the way (the actor removed while Ladjo searched the town;
+  nothing put him back), and nothing cleared a cut's set, so the crowd's people waiting at the
+  kiosk stood in the shots. Fix (director, `sight.rs`): one of the scene's people who has gone is
+  put back where wanted (`restore_cast`: out of sight, or at once when a cut begins); a cut scene
+  closes the roads within 14 m of its set while it plays and clears the passers-by, traps and
+  people standing about there (`clear_cut_set`, the same machinery as `clear`), and the crowd puts
+  nobody at a place inside a closed set (`crowd.rs`). Proof: `fix-stage/08-the-ordeal` 6:37-6:44
+  (`sheets/lines-002.jpg`): Abraham in "full on ladjo+abraham" and "close on abraham", nobody else
+  at the box; story-08 shots 15-19 on both clients; test `a_cut_scene_has_its_cast_and_its_set_to_itself`.
+- [x] **P14 08's call: the close-up crops his face, no receiver; the camera ends inside the kiosk.**
   `gpu-1/08-the-ordeal` 5:49 (`ev/e003495.jpg`) and 7:24 (`ev/e004441.jpg`), `gl-1` the same:
   the mclose cuts the top of his head at the letterbox (WebGL: his eyes), his hand holds nothing,
   and after the call the play camera sits inside the red box through `found` and `after`.
   Likely `story/scenes/08-the-ordeal.txt` cut `call`, a phone prop, `core/src/sim/camera.rs`.
   Fixed when: his eyes are in the call close-up and the camera is outside the box after.
-- [ ] **P15 03's offer: Garbo's key close-up shows Ladjo's waistcoat; Garbo stands inside the trap.**
+  **Done.** New held gesture `phone` (hand to the right ear) with the call box's receiver in his
+  hand (`models::receiver_geo`, under the palm pivot); the close-up no longer pushes in, and
+  close/mclose framings aim higher for the letterbox; when a cut ends the game camera is turned to
+  a side of him with room (`hand_back_camera`). Proof: `fix-stage/08-the-ordeal` 5:43-6:21 (receiver
+  at his ear, eyes in frame) and 6:30 `found` (camera on the street, the kiosk beside it), `sheets/lines-002.jpg`.
+- [x] **P15 03's offer: Garbo's key close-up shows Ladjo's waistcoat; Garbo stands inside the trap.**
   `gpu-1/03-graft` 5:08-5:53: "mclose on garbo" for o6 is a full-frame waistcoat (`ev/e003414.jpg`);
   "close on ladjo" shows the back of his head (`ev/e003198.jpg`); the opening wide has the trap on
   the pavement and no Garbo (`ev/e003083.jpg`); Garbo stands in the trap's body behind the seat
   and rides off in it (`ev/e003535.jpg`, `e003703.jpg`). Likely `story/scenes/03-graft.txt` (mark
   `lean`, `park cart`, shot angles), `core/src/story/director.rs` (occlusion). Fixed when: Garbo's
   face is in his close-ups and he stands beside the trap.
-- [ ] **P16 Horses walk through the cast and the camera in conversations.** `gpu-1/02-the-green`:
+  **Done.** Cut shots check their line of sight when they begin and go round to where they see the
+  subject (`clear_view`, `Aim`): Ladjo up on the trap counts as in the way; a mark under a parked
+  vehicle is a step clear of it (`off_vehicles`), so Garbo stands beside the trap; "close on ladjo"
+  at 40 degrees, not 90. Proof: `fix-stage/03-graft` 5:46 and 5:59 Garbo's face in both close-ups,
+  6:11-6:24 Garbo beside the trap (`sheets/lines-001.jpg`, `lines-002.jpg`).
+- [x] **P16 Horses walk through the cast and the camera in conversations.** `gpu-1/02-the-green`:
   the mare's neck through Maureen (0:22, `ev/e000225.jpg`) and her head sweeping across the camera
   over Maureen's line (0:31-0:33, `frames/t00032.jpg`); `07-the-approach` 13:27 the mare's head
   over Ladjo's (`ev/e008074.jpg`); `06-the-horse-fair` 0:18 Ladjo inside the mare's flank
   (`ev/e000188.jpg`). Likely `core/src/animals.rs` (keep horses clear of a talk), marks in
   `story/scenes/02-the-green.txt`, `06-the-horse-fair.txt`. Fixed when: no horse overlaps a cast
   member in the lines sheets of those runs.
-- [ ] **P17 Cast sit on thin air.** `gpu-1/07-the-approach` 0:16 Abraham "on the wagon step" sits on
+  **Done.** The loose horses keep out of `Sim::keep_clear` (the scene's people, him and the camera,
+  set each frame); nobody's mark is inside a parked vehicle (06's `move ladjo to mare` stops at
+  its side) or a tethered horse. Proof: `fix-stage/06-the-horse-fair` 1:37 Ladjo beside the mare
+  (`sheets/lines-002.jpg`); `fix-stage/02-the-green` lines sheet (the tethered mare beside Maureen,
+  not through her; the last fix moves her mark out of it, story-02 on WebGPU).
+- [x] **P17 Cast sit on thin air.** `gpu-1/07-the-approach` 0:16 Abraham "on the wagon step" sits on
   nothing metres from the wagon (`ev/e000160.jpg`); 12:53 at the camp he sits on air, no bale
   although the scene puts `prop bale at abseat` (`ev/e007806.jpg`); in the fire talk he is seated in
   one shot and standing in the reverse (`ev/e008040.jpg`, `e008129.jpg`); 06-the-horse-fair 1:22
   the counted-out dealer stands fresh where the note says sat on the grass. Likely
   `story/scenes/07-the-approach.txt` marks, `core/src/story/director.rs` (props, poses kept into a
   talk). Fixed when: he sits on the step and the bale in those shots.
-- [ ] **P18 Talks shot through a vehicle or from behind.** `gpu-1/06-market-day` 4:05-4:22: in
+  **Done** (step, bale, dealer). The step mark is on the wagon's bottom tread; a scene's props
+  are kept while it runs (the bale had gone with its map cell); `sit-bale` with no bale gets one;
+  06's dealer sits on the grass after the bout. Proof: `fix-stage/07-the-approach` 0:15-1:05 on
+  the step (`sheets/lines-001.jpg`), story-07 shots 12, 16 on the bale; story-06 shot 15. Not
+  fixed: in 07's fire talk Abraham still looks stood in the reverse shots (13:27, `lines-003.jpg`).
+- [x] **P18 Talks shot through a vehicle or from behind.** `gpu-1/06-market-day` 4:05-4:22: in
   `paid` Sophi is on the far side of her van and every shot of her lines is Ladjo staring at the
   van's blank side (`ev/e002459.jpg`, `e002522.jpg`); she is pressed into the van's side at 0:29
   (`ev/e000293.jpg`). `05-crossing-over` 1:31: both of Maureen's lines framed from behind them both
@@ -216,28 +245,44 @@ from `report.html` and from the frames.
   car and the camera pressed on the Gazette board (`ev/e003304.jpg`). Likely
   `core/src/story/director.rs` talk camera (sides, occlusion, people off the marks),
   `story/scenes/06-market-day.txt`. Fixed when: each speaker's face is in their lines' shots.
-- [ ] **P19 Cut shots that miss their subject.** `gpu-1/06-the-horse-fair` 1:37 after#3 "medium on
+  **Done.** The talk camera tries both shoulders, closer, higher and side-on, keeping the one that
+  sees the speaker's face clear of vehicles, walls and people; those who speak turn to him and he to
+  them. Proof: `fix-stage/06-market-day` 3:21-3:25 Sophi's face against her van (`sheets/lines-002.jpg`);
+  story-05 shot 14 Maureen's face.
+- [x] **P19 Cut shots that miss their subject.** `gpu-1/06-the-horse-fair` 1:37 after#3 "medium on
   ladjo+mare" shows neither (`ev/e000974.jpg`); 1:30 after#2 the pair 8 m apart split by a pole
   (`ev/e000900.jpg`); `04-the-old-man` 0:31 "mclose" two-shot plays as a wide with a shed between
   (`ev/e000318.jpg`); `09-the-exchange` 8:17 "full on sophi+garbo" crops Garbo's head
   (`frames/t00497.jpg`). Likely the cut's marks and `director.rs` framing. Fixed when: the
   lines sheets show the named subjects.
-- [ ] **P20 Objective markers and job rings drawn in cut scenes and close to the camera.**
+  **Done.** Line-of-sight aim for every cut shot, and 06's `after` re-staged (`abafter`, no pole
+  between them). Proof: `fix-stage/06-the-horse-fair` 1:30 the pair together, 1:37 Ladjo and the
+  mare (`sheets/lines-002.jpg`); `fix-stage/04-the-old-man` 0:31 both in the two-shot (the shed is
+  behind them now).
+- [x] **P20 Objective markers and job rings drawn in cut scenes and close to the camera.**
   `05-crossing-over` 0:11 and 0:39 (`ev/e000113.jpg`, `e000393.jpg`), `06-the-horse-fair` 0:04,
   0:09, 1:37, `07-the-approach` 0:10; the objective beam filling half the screen in 04 (1:27,
   `frames/t00087.jpg`); a giant job ring by Garth Road in `gl-1/02-the-green` 1:52
   (`frames/t00112.jpg`). Likely `executor-wasm/main.js`, `webgpu/src/mirror.rs` (hide markers in a
   cut, fade near the camera). Fixed when: no marker in any cut frame.
+  **Done.** While a cut or talk holds the camera (`StoryHold::shield`) the job markers, the boards'
+  markers and the pickups are not drawn and `jobs_json` sends no `mk` (the page draws no marker);
+  a job marker within 3.5 m of the camera is not drawn. Proof: no marker in the cut frames of
+  `fix-stage` (the pickup token in 06 at 1:37 is hidden by the last fix, story-06 on WebGPU).
 
 ## The story's things missing
 
-- [ ] **P21 Props the lines are about are not there.** `gpu-1/04-the-old-man` 1:27: no kettle,
+- [x] **P21 Props the lines are about are not there.** `gpu-1/04-the-old-man` 1:27: no kettle,
   brazier or water butt; the ring stands on empty grass and the word labels float in the sky
   (`frames/t00089.jpg`, `ev/e000604.jpg`; see `story.md` S6). `07-the-approach` 9:58: no patrin on
   the gatepost or at the turning, only a floating label (`frames/t00598.jpg`, `t00629.jpg`); 12:53
   the camp fire has no flame, smoke or glow (`ev/e007733.jpg`). `08-the-ordeal` 3:25: The Ship
   Launch has no pub at its door marker (`frames/t00205.jpg`, both clients). Fixed when: each is in
   its frames.
+  **Done** for the scenes' things: new prop kinds `brazier` (with the kettle), `butt`, `patrin`,
+  `fire` (alight), built in code; 04 puts out its brazier and butt, 07 its patrin and camp fire.
+  Proof: `fix-stage/04-the-old-man` 0:16 the brazier and kettle (`sheets/lines-001.jpg`); story-07
+  shots 11, 16 the fire. Not fixed (town, others own): The Ship Launch has no pub building.
 - [ ] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
   him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
   Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
