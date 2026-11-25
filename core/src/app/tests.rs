@@ -327,7 +327,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + the ending's camp (the Raven Gill fold, the intake moved 8 m west up the ridge): the
+    // map's `places` outline of "Raven Gill Intake" only. The branch's own TOLD_DUMP against
+    // its base differs in that one line, frame 1's `places`; nothing else told changes
+    const GOLDEN: u64 = 0xe743e22ed6630d61;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

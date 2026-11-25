@@ -1019,10 +1019,17 @@ fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
     run(&mut d, &mut sim, 40.0);
     let (fx, fz, _) = d.mark("fire").unwrap();
     let (hx, hz, _) = d.mark("horses").unwrap();
-    let near: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - hx).hypot(h.z - hz) < 120.0).map(|h| (h.x, h.z)).collect();
-    assert!(near.len() >= 2, "no cobs about the camp: {near:?}");
-    for (x, z) in near {
-        assert!((x - hx).hypot(z - hz) < 25.0, "a cob {:.0} m from the intake, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
+    // the loose cobs stay up on the ridge by their mark; the tethered ones graze the pitch's
+    // edges, clear of the fire
+    let loose: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam > 0.0).map(|h| (h.x, h.z)).collect();
+    assert!(loose.len() >= 2, "no cobs out on the ridge: {loose:?}");
+    for (x, z) in loose {
+        assert!((x - hx).hypot(z - hz) < 25.0, "a loose cob {:.0} m from its mark, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
+    }
+    let tethered: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam == 0.0).map(|h| (h.x, h.z)).collect();
+    assert!(!tethered.is_empty(), "no cobs on their tethers at the camp");
+    for (x, z) in tethered {
+        assert!((x - fx).hypot(z - fz) > 4.0, "a tethered cob {:.1} m from the fire", (x - fx).hypot(z - fz));
     }
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }

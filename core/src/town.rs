@@ -50,6 +50,7 @@ const LAMP_STEEL_Z: f32 = 7.95;
 const LAMP_CONCRETE_REACH: f32 = 1.0;
 const LAMP_CONCRETE_Z: f32 = 6.95;
 
+mod camp;
 mod docks;
 mod far;
 mod furniture;

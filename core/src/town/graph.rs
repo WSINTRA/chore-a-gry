@@ -118,7 +118,7 @@ fn ground_tex(n: &Net, p: P) -> usize {
         Use2::Area(a) => match lay.areas[a as usize].kind.as_str() {
             "basin" => T_SAND,
             "docks" | "quay" | "prison" | "works" | "lot" | "market" | "station" => T_CONCRETE,
-            "pitch" => T_FIELD,
+            "pitch" => T_GRASS,
             _ => T_GRASS,
         },
         Use2::District(d) => match lay.districts[d as usize].pattern {
@@ -2166,7 +2166,7 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
                 water::pots(g, cx + 3.0, cz - 3.5, 3 + k);
             }
         }
-        "hide" => camp(g, n, k),
+        "hide" => super::camp::camp(g, n, k),
         "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),
         "prison" => {
@@ -2179,61 +2179,6 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
         }
         _ => {}
     }
-}
-
-/// The atching-place the families keep (a `hide`): a level stopping place (its `pitch` area,
-/// left bare: room for a varder or two to draw up), a fire spot of blackened stones with a kettle
-/// iron over it and logs to sit on, and the families' cobs loose in the fenced grazing beside it
-/// (its `paddock` area).
-fn camp(g: &mut Gen, n: &Net, k: usize) {
-    let pl = &n.layout.places[k];
-    let (x, z) = (pl.x, pl.z);
-    // the fire: towards the back of the pitch, away from the lane
-    let (fx, fz) = (x - pl.face[0] * 9.0, z - pl.face[1] * 9.0);
-    let gy = ground_y(fx, fz);
-    // a round bed of grey ash, charcoal in the middle of it, in a ring of stones
-    g.p.col(0x4a4640).prism(&tr(fx, gy, fz), 1.0, 0.96, 0.05, 14, true);
-    g.p.col(0x1a1714).prism(&tr(fx, gy + 0.04, fz), 0.62, 0.5, 0.04, 12, true);
-    for i in 0..9 {
-        let a = i as f32 * TAU / 9.0;
-        let (sx, sz) = (fx + a.cos() * 1.05, fz + a.sin() * 1.05);
-        g.p.col(if i % 3 == 0 { 0x5a5650 } else { 0x8a857c }).cuboid(v3(sx, gy + 0.08, sz), v3(0.26, 0.16, 0.22));
-    }
-    // the fire laid on it: four split logs leant together over the middle, charred black
-    for k in 0..4 {
-        let a = k as f32 * TAU / 4.0 + 0.4;
-        let m = tr(fx + a.cos() * 0.22, gy + 0.16, fz + a.sin() * 0.22) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), -a).to_homogeneous() * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), 0.42).to_homogeneous();
-        g.p.col(if k % 2 == 0 { 0x2a2119 } else { 0x3a2c20 }).cuboid_m(&m, v3(0.62, 0.09, 0.1), (1.0, 1.0, 1.0));
-    }
-    // the kettle iron: an upright driven in by the fire, its arm out over it, and the black kettle
-    // hung from the arm by a hook, its spout and handle, over the flames
-    g.p.col(0x1a1a1c).prism(&tr(fx + 1.4, gy, fz), 0.03, 0.03, 1.15, 6, false);
-    g.p.col(0x1a1a1c).cuboid(v3(fx + 0.75, gy + 1.12, fz), v3(1.3, 0.04, 0.04));
-    let (kx, ky) = (fx + 0.15, gy + 0.62);
-    g.p.col(0x1a1a1c).cuboid(v3(kx, ky + 0.39, fz), v3(0.02, 0.22, 0.02));
-    g.p.col(0x1a1a1c).prism(&(tr(kx, ky + 0.29, fz) * UnitQuaternion::from_axis_angle(&Vector3::x_axis(), std::f32::consts::FRAC_PI_2).to_homogeneous() * tr(0.0, -0.01, 0.0)), 0.13, 0.13, 0.02, 10, false);
-    g.p.col(0x202022).prism(&tr(kx, ky - 0.12, fz), 0.13, 0.17, 0.08, 12, true);
-    g.p.col(0x202022).prism(&tr(kx, ky - 0.04, fz), 0.17, 0.1, 0.14, 12, true);
-    g.p.col(0x2a2a2c).prism(&tr(kx, ky + 0.1, fz), 0.05, 0.03, 0.04, 8, true);
-    let spout = tr(kx + 0.15, ky - 0.02, fz) * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), -0.9).to_homogeneous();
-    g.p.col(0x202022).prism(&spout, 0.035, 0.018, 0.16, 6, true);
-    // logs to sit on, round it
-    for (dx, dz, along) in [(2.6f32, 1.4f32, true), (-2.4, 1.8, false), (-0.6, -2.7, true)] {
-        let size = if along { v3(1.8, 0.36, 0.36) } else { v3(0.36, 0.36, 1.8) };
-        let (lx, lz) = (fx + dx, fz + dz);
-        g.p.col(0x4a3a2a).cuboid(v3(lx, ground_y(lx, lz) + 0.18, lz), size);
-        g.c.colliders.push(Collider { min_x: lx - size.x * 0.5, max_x: lx + size.x * 0.5, min_z: lz - size.z * 0.5, max_z: lz + size.z * 0.5, h: ground_y(lx, lz) + 0.36, los: false });
-    }
-    // the cobs, in the grazing nearest
-    if let Some(c) = paddock_near(n, [x, z]) {
-        g.loose_horse(c[0] - 7.0, c[1] + 4.0, 7.0);
-        g.loose_horse(c[0] + 8.0, c[1] - 5.0, 7.0);
-    }
-}
-
-/// The middle of the nearest fenced grazing (`paddock`) within 200 m of a point.
-fn paddock_near(n: &Net, p: P) -> Option<P> {
-    n.layout.areas.iter().filter(|a| a.kind == "paddock").map(|a| roads::poly_centroid(&a.poly)).filter(|c| dist(*c, p) < 200.0).min_by(|a, b| dist(*a, p).total_cmp(&dist(*b, p)))
 }
 
 /// A red telephone kiosk at the back of the pavement, its door to the road (`face`), lit inside
@@ -2337,7 +2282,7 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                         g.gcoll(&f, 0.0, 0.0, s1 - s0, 0.3, 5.5, true);
                     }
                     "pasture" | "fair" => g.boundary(&f, 4, 0.0, 0.0, s1 - s0, 0.0, true),
-                    "paddock" => g.boundary(&f, 2, 0.0, 0.0, s1 - s0, 0.0, true),
+                    "paddock" => super::camp::post_and_rail(g, &f, s1 - s0),
                     "docks" => docks::chain_fence(g, &f, (0.0, 0.0), (s1 - s0, 0.0), 2.2, true),
                     _ => {}
                 }
@@ -3079,6 +3024,7 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
             }
         }
         "hide" => {
+            super::camp::far(out, pl.x, pl.z, pl.face);
             // the fence round its grazing, as low strips where the real tile is not
             let n = roads::net();
             for a in n.layout.areas.iter().filter(|a| a.kind == "paddock" && dist(roads::poly_centroid(&a.poly), [pl.x, pl.z]) < 200.0) {
@@ -3087,7 +3033,7 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
                     let m = lerp(p, q, 0.5);
                     let d = unit(sub(q, p));
                     let fr = F::free(m[0], m[1], d[0], d[1]);
-                    far::col(&mut out.soft, 0x6b5236).cuboid_m(&fr.mat(0.0, ground_y(m[0], m[1]) + 0.55, 0.0), v3(dist(p, q), 1.1, 0.1), (1.0, 1.0, 1.0));
+                    far::col(&mut out.soft, 0x6b5236).cuboid_m(&fr.mat(0.0, ground_y(m[0], m[1]) + 0.8, 0.0), v3(dist(p, q), 0.5, 0.08), (1.0, 1.0, 1.0));
                 }
             }
         }

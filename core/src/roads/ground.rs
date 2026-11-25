@@ -120,10 +120,11 @@ pub fn viaduct_half(c: Class) -> f32 {
 }
 
 
-/// The land before water or roads: the plan's surface, moved east or west with the coast.
+/// The land before water or roads: the plan's surface, moved east or west with the coast, with
+/// the network's `rise` shapes on it.
 pub fn base(x: f32, z: f32) -> f32 {
     let lay = &net().layout;
-    crate::world::terrain_base(x - (lay.shore(z) - SHORE), z)
+    crate::world::terrain_base(x - (lay.shore(z) - SHORE), z) + lay.rises.iter().map(|r| r.at([x, z])).sum::<f32>()
 }
 
 const WCELL: f32 = 48.0;

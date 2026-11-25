@@ -59,6 +59,33 @@ pub struct Area {
     pub(crate) bb: (f32, f32, f32, f32),
 }
 
+/// A shape put on the lie of the land (`rise <metres> <reach> : points`): the ground raised by
+/// `h` metres along the line through the points (lowered where `h` is negative), easing to
+/// nothing `reach` metres either side, with a rounded crest; one point makes a knoll or a dip.
+/// The fold in the moor at Raven Gill is made of these.
+#[derive(Clone, Debug)]
+pub struct Rise {
+    pub(crate) h: f32,
+    pub(crate) reach: f32,
+    pub(crate) pts: Vec<P>,
+    pub(crate) bb: (f32, f32, f32, f32),
+}
+
+impl Rise {
+    /// How much it raises the land at a point.
+    pub(crate) fn at(&self, p: P) -> f32 {
+        let r = self.reach;
+        if p[0] < self.bb.0 - r || p[0] > self.bb.2 + r || p[1] < self.bb.1 - r || p[1] > self.bb.3 + r {
+            return 0.0;
+        }
+        let d = if self.pts.len() == 1 { dist(p, self.pts[0]) } else { self.pts.windows(2).map(|w| seg_dist(p, w[0], w[1]).0).fold(f32::MAX, f32::min) };
+        if d >= r {
+            return 0.0;
+        }
+        self.h * (1.0 - crate::math::smooth01(d / r))
+    }
+}
+
 /// A named place: a landmark on a site of its own beside a road, or just a name on the map.
 pub struct Place {
     /// A `plan::Kind` key (`church`, `pub`, `farm` ...) or one of the new ones: `prison`,
@@ -97,6 +124,8 @@ pub struct Layout {
     pub(crate) bridges: Vec<P>,
     /// The two ends of each viaduct: the road between them is carried level over the land.
     pub(crate) viaducts: Vec<(P, P)>,
+    /// Shapes put on the land (`Rise`).
+    pub(crate) rises: Vec<Rise>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -338,6 +367,12 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
                 }
                 let seed = name.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619));
                 out.layout.districts.push(District { pattern, bb: bbox(&pts), name, poly: pts, params, seed });
+            }
+            "rise" => {
+                need(1)?;
+                let h: f32 = w.get(1).and_then(|t| t.parse().ok()).ok_or_else(|| err("rise needs a height in metres"))?;
+                let reach: f32 = w.get(2).and_then(|t| t.parse().ok()).filter(|r: &f32| *r > 0.0).ok_or_else(|| err("rise needs a reach in metres"))?;
+                out.layout.rises.push(Rise { h, reach, bb: bbox(&pts), pts });
             }
             "area" => {
                 need(3)?;
