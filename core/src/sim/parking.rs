@@ -109,14 +109,30 @@ pub(crate) fn wreck_sink(id: u32, wheel: usize, r: f32) -> f32 {
 
 /// The height under one wheel: the highest the drawn road is across its tread's footprint.
 fn under(x: f32, z: f32, h: f32, w: &Wheel) -> f32 {
+    footprint(x, z, h, w).1
+}
+
+/// The lowest and the highest the drawn road is across one wheel's tread (a kerb's face inside
+/// it makes them differ by the kerb).
+fn footprint(x: f32, z: f32, h: f32, w: &Wheel) -> (f32, f32) {
     let (sh, ch) = (h.sin(), h.cos());
-    let mut y = f32::MIN;
-    for (l, a) in [(0.0f32, 0.0f32), (-0.9, 0.0), (0.9, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for (l, a) in [(0.0f32, 0.0f32), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0)] {
         let (left, ahead) = (w.left + l * w.hw, w.ahead + a * 0.12);
         // (`Car::local`: the car's left is minus its right)
-        y = y.max(crate::town::drawn_road_y(x + ahead * sh + left * ch, z + ahead * ch - left * sh));
+        let y = crate::town::drawn_road_y(x + ahead * sh + left * ch, z + ahead * ch - left * sh);
+        (lo, hi) = (lo.min(y), hi.max(y));
     }
-    y
+    (lo, hi)
+}
+
+/// Some tyre of a car of this kind standing there would be on a kerb's face (on a bend the
+/// wheels are not all on the line `fit_line` took).
+fn on_a_kerb(kind: CarKind, x: f32, z: f32, h: f32) -> bool {
+    wheels(kind).iter().any(|w| {
+        let (lo, hi) = footprint(x, z, h, w);
+        hi - lo > 0.05
+    })
 }
 
 /// A car standing at (x, z) facing `h`, on the drawn road under its wheels (each let down by
@@ -139,7 +155,7 @@ pub(crate) fn rest_pose(kind: CarKind, x: f32, z: f32, h: f32, sink: impl Fn(usi
 }
 
 /// Where across the road a car of this kind stands, nearest the class's line `want`, with no
-/// tyre on a kerb's face (each tread 4 cm clear of the kerb line), the outer one on the flags
+/// tyre on a kerb's face (each tread 2 cm clear of the kerb line), the outer one on the flags
 /// clear of the back of the pavement, and the car clear of the lane (`clear_line`). None: there
 /// is no such place.
 fn fit_line(class: Class, want: f32, kind: CarKind) -> Option<f32> {
@@ -147,10 +163,12 @@ fn fit_line(class: Class, want: f32, kind: CarKind) -> Option<f32> {
     let (t, hw) = ws.iter().fold((0.0f32, 0.0f32), |a, w| (a.0.max(w.left.abs()), a.1.max(w.hw)));
     let kerb = class.half();
     let back = class.corridor();
-    let least = clear_line(class) + kind.spec().w * 0.56;
+    // (`clear_line` has 30 cm to spare for the van going by: a few of them may go to keep a
+    // terrace's car two wheels up rather than four)
+    let least = clear_line(class) + kind.spec().w * 0.56 - 0.04;
     let ok = |l: f32| {
-        l >= least - 0.01
-            && [l - t, l + t].iter().all(|o| (o - kerb).abs() >= hw + 0.04)
+        l >= least
+            && [l - t, l + t].iter().all(|o| (o - kerb).abs() >= hw + 0.02)
             && l + t + hw <= back - 0.05
     };
     (0..=60).flat_map(|k| [k as f32 * 0.01, -(k as f32) * 0.01]).map(|d| want + d).find(|&l| ok(l))
@@ -177,8 +195,11 @@ pub(crate) struct Parking {
     /// Harness: how many parked cars and traffic have been taken away while in view of the
     /// camera (`Sim::in_sight`); there should never be any.
     pub(crate) gone_in_sight: u32,
-    /// Kerb cars just taken away from in front of the harness's fixed camera (not counted).
+    /// Kerb cars just taken away from in front of the harness's fixed camera or for a job's
+    /// vehicle just put down (not counted).
     pub(crate) lens: Vec<u32>,
+    /// The job's and scenes' vehicles already given their room.
+    pub(crate) berthed: Vec<u32>,
     /// The harness's fixed camera (`photo`, `placecam`): from (x, z) to (x, z). No kerb car stands
     /// in the first 30 m of its line of sight, so a patrol shot is never taken from inside one.
     pub(crate) sight: Option<[f32; 4]>,
@@ -347,10 +368,13 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             if prev.is_some_and(|(r, l)| roads::dist(q, r) < (l + sp.len) * 0.5 + 0.6) {
                 continue;
             }
-            prev = Some((q, sp.len));
             // facing the way the traffic on that side goes, or now and then the other way
             let with = (h >> 4) % 100 >= 14;
             let f = if with { mul(d, side) } else { mul(d, -side) };
+            if on_a_kerb(kind, q[0], q[1], f[0].atan2(f[1])) {
+                continue;
+            }
+            prev = Some((q, sp.len));
             let r2 = hash(e as i32, k as i32, 80);
             let color = TIRED_COLORS[(r2 % TIRED_COLORS.len() as u32) as usize];
             let panel = if (r2 >> 8) % 9 == 0 { PANEL_COLORS[((r2 >> 12) % PANEL_COLORS.len() as u32) as usize] } else { 0 };
@@ -441,13 +465,17 @@ impl Sim {
         // traffic): a kerb car never shares a place with one
         let others: Vec<[f32; 5]> = self.cars.iter().filter(|c| !c.kerb && !c.dead && c.driver != Driver::Ai && c.speed() < 0.5).map(|c| [c.x, c.z, c.h, c.off, c.rad]).collect();
         // a job's or a scene's vehicle (the chored gry's trap, a motor to fetch) gets room round
-        // it where it is left: the car he walks up to and gets into must be that one, not a van at
-        // the kerb beside it. Not once somebody drives it: the kerbs it goes by keep their cars.
-        let jobs: Vec<(f32, f32)> = self.cars.iter().filter(|c| c.job && !c.kerb && !c.dead && c.driver == Driver::None && c.speed() < 0.5).map(|c| (c.x, c.z)).collect();
+        // it: the car he walks up to and gets into must be that one, not a van at the kerb beside
+        // it. One just put there clears its room at once (that is where the job's picture starts);
+        // after that a kerb car beside it goes only out of view, and none at all while he drives
+        // it: the kerbs it goes by keep their cars.
+        let jobs: Vec<(f32, f32, bool)> = self.cars.iter().filter(|c| c.job && !c.kerb && !c.dead && c.driver != Driver::Player).map(|c| (c.x, c.z, !self.parking.berthed.contains(&c.id))).collect();
+        self.parking.berthed = self.cars.iter().filter(|c| c.job && !c.kerb && !c.dead).map(|c| c.id).collect();
+        let berth = |sp: &KerbSpot, fresh: bool| jobs.iter().any(|j| (fresh <= j.2) && (j.0 - sp.x).hypot(j.1 - sp.z) < JOB_BERTH + sp.kind.spec().len * 0.5);
         let near = |sp: &KerbSpot| {
             let s = sp.kind.spec();
             let me = [sp.x, sp.z, sp.h, s.len * 0.5 - s.w * 0.56, s.w * 0.56];
-            others.iter().any(|o| overlap(o, &me)) || jobs.iter().any(|j| (j.0 - sp.x).hypot(j.1 - sp.z) < JOB_BERTH + s.len * 0.5)
+            others.iter().any(|o| overlap(o, &me)) || berth(sp, false)
         };
         let (pi, pj) = cell_of(px, pz);
         let reach = (DROP_R / crate::grid::CELL).ceil() as i32 + 1;
@@ -469,8 +497,9 @@ impl Sim {
                         };
                         if !self.cars[i].asleep || self.cars[i].dead {
                             *st = State::Gone;
-                        } else if self.parking.before_lens(sp.x, sp.z) {
-                            // (the harness's own camera is put down: that is a new picture)
+                        } else if self.parking.before_lens(sp.x, sp.z) || berth(sp, true) {
+                            // (the harness's own camera put down, a job's vehicle put there: a
+                            // new picture)
                             self.cars[i].dead = true;
                             self.parking.lens.push(id);
                             *st = State::Idle;
