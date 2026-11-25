@@ -208,7 +208,7 @@ async function film(browser, base, scene, story, dir) {
       const k = M.audio.length - 1, a = M.audio[k]
       M.log.push([performance.timeOrigin + performance.now(), window.hwTest.clock(), s.mouth, s.mouth_other, s.story_mode || '', s.story_line || '', s.story_scene || '', Math.round(s.fps || 0),
         s.cam ? s.cam.map((v) => Math.round(v * 100) / 100) : null, [Math.round(s.x * 100) / 100, Math.round(s.y * 100) / 100, Math.round(s.z * 100) / 100], Math.round(M.lvl * 1000) / 1000,
-        k, a ? Math.round(a.currentTime * 1000) / 1000 : -1, a ? (a.paused || a.ended ? 0 : 1) : 0])
+        k, a ? Math.round(a.currentTime * 1000) / 1000 : -1, a ? (a.paused || a.ended ? 0 : 1) : 0, Math.round((s.story_mouth_px || 0) * 10) / 10])
       requestAnimationFrame(f)
     }
     requestAnimationFrame(f)
@@ -346,7 +346,7 @@ function measure(run, story) {
       else if (t0 != null) a = (e[0] - t0) / 1000
       const inTake = a != null && a >= 0 && a <= dur
       const db = inTake ? env[Math.min(env.length - 1, Math.max(0, Math.round(a * 100)))] : -100
-      return { tl, wall: e[0], a, db, jaw: e[col] ?? 0, lvl: e[10], g: e[1], fps: e[7], cam: e[8], pos: e[9] }
+      return { tl, wall: e[0], a, db, jaw: e[col] ?? 0, lvl: e[10], g: e[1], fps: e[7], cam: e[8], pos: e[9], px: e[14] }
     })
     const speech = (p) => p.db > Math.max(-45, peak - 28)
     const sp = pts.filter((p) => p.a != null && p.a >= 0 && p.a <= dur && speech(p))
@@ -372,7 +372,12 @@ function measure(run, story) {
     const fps = pts.map((p) => p.fps).filter(Boolean)
     // how big the mouth is on screen: the distance from the camera to his mouth, the frame's height there
     let screen = null
-    if (mine && run.cam === 'game') {
+    // the game's own measure (snapshot `story_mouth_px`: the speaker's full opening through the
+    // story's camera, any speaker), the median over the take
+    const pxs = pts.filter((p) => p.a != null && p.a >= 0 && p.a <= dur && p.px > 0).map((p) => p.px).sort((a, b) => a - b)
+    const gamePx = pxs.length ? pxs[Math.floor(pxs.length / 2)] : null
+    if (run.cam === 'game' && gamePx != null) screen = { px: Math.round(gamePx), shot: 'story camera', dist: null, game: true }
+    else if (mine && run.cam === 'game') {
       const mid = pts[Math.floor(pts.length / 3)]
       if (mid && mid.cam && mid.pos) {
         const d = Math.hypot(mid.cam[0] - mid.pos[0], mid.cam[1] - (mid.pos[1] + 1.56), mid.cam[2] - mid.pos[2])
@@ -516,7 +521,7 @@ function report() {
     const prop = proposal(m)
     m.propOpens = opensOf(prop, m.pts.map((p) => p[1]), m.dur)
     // how big his mouth's opening is on screen through the game's camera (a full speech opening is about 2.8 cm)
-    if (m.cam === 'game' && m.speaker === 'ladjo' && m.screen) {
+    if (m.cam === 'game' && m.speaker === 'ladjo' && m.screen && !m.screen.game) {
       const cut = Object.entries(story.cuts).find(([k, ls]) => k.startsWith(m.scene + '/') && ls.some(([, key]) => key === m.key))
       if (cut) {
         const t = cut[1].find(([, key]) => key === m.key)[0]
@@ -529,7 +534,7 @@ function report() {
         m.screen.shot = 'conversation (40 mm)'
       }
     }
-    rows.push(`<tr><td>${esc(m.take)}</td><td>${esc(m.client)} ${esc(m.cam)}</td><td>${esc(m.speaker)}</td><td class="n">${m.dur}</td><td class="n">${m.lineSecs}</td><td class="n">${m.lag}</td><td class="n">${m.r}</td><td class="n">${pct(m.wideInSpeech)}</td><td class="n">${pct(m.shutInSpeech)}</td><td class="n">${pct(m.openInPauses)}</td><td class="n">${m.movesAfterEnd}</td><td class="n">${m.maxAfterEnd}</td><td class="n">${m.opens} / ${m.syllables}</td><td class="n">${m.propOpens}</td><td>${m.screen && m.screen.px != null ? `${m.screen.px} px (${esc(m.screen.shot)}, ${m.screen.dist} m)` : ''}</td></tr>`)
+    rows.push(`<tr><td>${esc(m.take)}</td><td>${esc(m.client)} ${esc(m.cam)}</td><td>${esc(m.speaker)}</td><td class="n">${m.dur}</td><td class="n">${m.lineSecs}</td><td class="n">${m.lag}</td><td class="n">${m.r}</td><td class="n">${pct(m.wideInSpeech)}</td><td class="n">${pct(m.shutInSpeech)}</td><td class="n">${pct(m.openInPauses)}</td><td class="n">${m.movesAfterEnd}</td><td class="n">${m.maxAfterEnd}</td><td class="n">${m.opens} / ${m.syllables}</td><td class="n">${m.propOpens}</td><td>${m.screen && m.screen.px != null ? `${m.screen.px} px (${esc(m.screen.shot)}${m.screen.dist != null ? `, ${m.screen.dist} m` : ''})` : ''}</td></tr>`)
     if (m.cam === 'close' || (m.cam === 'game' && m.speaker === 'ladjo')) {
       cards.push(`<section class="card" id="${esc(m.client + '-' + m.cam + '-' + m.take)}"><h3>${esc(m.take)} <small>${esc(m.speaker)} · ${esc(m.client)}, ${esc(m.cam)} camera</small></h3><p class="line">“${esc(m.text)}”</p>
 <p class="kv">take ${m.dur} s · line held ${m.lineSecs} s · lag ${m.lag} ms (r ${m.r}) · wide open ${pct(m.wideInSpeech)} of speech · open in the take's pauses ${pct(m.openInPauses)} · moving ${m.movesAfterEnd} s after the take (up to ${m.maxAfterEnd}°) · openings ${m.opens} for ${m.syllables} syllables (from the take worked out beforehand: ${m.propOpens})</p>

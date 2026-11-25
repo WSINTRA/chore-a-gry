@@ -573,9 +573,11 @@ impl Sim {
             let pr = &mut self.props[pi];
             match pr.state {
                 0 => {
-                    // people walk around standing objects
+                    // people walk around standing objects (but whoever is sat on a bench or a
+                    // bale stays on it: `crowd.rs` `bench_seat`)
+                    let seat = matches!(pr.kind, PropKind::Bench | PropKind::Bale);
                     for h in self.humans.iter_mut() {
-                        if h.rag.is_some() {
+                        if h.rag.is_some() || (seat && h.pose != 0 && h.speed < 0.1) {
                             continue;
                         }
                         let (dx, dz) = (h.x - pr.x, h.z - pr.z);

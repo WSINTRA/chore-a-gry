@@ -350,6 +350,10 @@ impl Director {
     /// from the side of him that sees the speaker's face clear (not through a vehicle, a wall or
     /// somebody else), else from closer in or higher, else from the side of the two of them.
     /// The way it is chosen is kept while the same one speaks to the same one (`Talk::aim`).
+    /// While a line is being said the lens is long enough for a medium close-up of the speaker
+    /// (`TALK_FRAME` tall at their face: the mouth reads, `talk_lens`); between the exchanges (the
+    /// opening of a talk, a pause after a take that has ended, a choice) it is the wider 40 mm
+    /// from the same place.
     pub(super) fn talk_camera(&mut self, sim: &Sim, t: &mut Talk) {
         if !t.control || self.run.is_none() {
             return;
@@ -415,6 +419,68 @@ impl Director {
             }
         };
         t.aim = Some((from, to, pick));
-        self.camera = Some((tries[pick], target, lens_fov(40.0)));
+        let eye = tries[pick];
+        if speaker.is_some() && !self.talk_wide(t) {
+            // closer on the line: the face a little above the middle of the frame
+            let at = [target[0], target[1] - 0.1, target[2]];
+            let d = ((eye[0] - at[0]).powi(2) + (eye[1] - at[1]).powi(2) + (eye[2] - at[2]).powi(2)).sqrt();
+            self.camera = Some((eye, at, lens_fov(talk_lens(d))));
+        } else if b.3 < 0.9 {
+            // a speaker who is sat: the wider shot takes in what they sit on (aimed at their eyes
+            // it cut them off at the waist, and they read as stood: P17)
+            self.camera = Some((eye, [target[0], ground_y(b.0, b.1) + b.3 + 0.25, target[2]], lens_fov(40.0)));
+        } else {
+            self.camera = Some((eye, target, lens_fov(40.0)));
+        }
     }
+
+    /// The wider shot of a conversation, between its exchanges: its first line opening (all of
+    /// it when short), the quiet after a take has ended when the line holds on a while after
+    /// it, and a choice.
+    fn talk_wide(&self, t: &Talk) -> bool {
+        let Some(run) = self.run.as_ref() else { return true };
+        if t.choosing.is_some() {
+            return true;
+        }
+        let sc = &story().scenes[run.sc];
+        let d = &sc.dialogues[t.dlg];
+        let first = !d.items[..t.item.min(d.items.len())].iter().any(|i| matches!(i, DItem::Line(l) if self.st.holds(&l.cond)));
+        if first && (t.t < TALK_OPEN || t.dur < 2.0 * TALK_OPEN) {
+            return true;
+        }
+        // (judged on the whole pause, not on what is left of it: the shot does not flick back)
+        let take = t.line.as_ref().and_then(|l| self.takes.get(&sc.take_id(&l.1)).copied());
+        take.is_some_and(|len| t.t > len + 0.25 && t.dur - (len + 0.25) >= TALK_PAUSE)
+    }
+
+    /// How tall the speaker's full speech opening is on a 720-line picture through the story's
+    /// camera this frame, in pixels (`story_mouth_px`): 0 with nobody speaking or no story
+    /// camera.
+    pub(super) fn note_mouth(&mut self, sim: &Sim) {
+        let speaker = self.speaking().map(|(l, _)| l.speaker.clone()).filter(|s| s != "narrator");
+        self.mouth_px = match (self.camera, speaker.and_then(|s| self.eyes(sim, &s))) {
+            (Some((eye, _, fov)), Some(f)) => {
+                // (the mouth is about 8 cm under the eyes)
+                let d = ((eye[0] - f[0]).powi(2) + (eye[1] - f[1] + 0.08).powi(2) + (eye[2] - f[2]).powi(2)).sqrt().max(0.1);
+                MOUTH_OPEN * 720.0 / (2.0 * d * (fov / 2.0).tan())
+            }
+            _ => 0.0,
+        };
+    }
+}
+
+/// How tall a conversation's close shot is at the speaker's face, metres: a medium close-up
+/// (head and shoulders, the top of the chest), which makes a full speech opening about 22 px of a
+/// 720-line picture.
+pub(super) const TALK_FRAME: f32 = 0.92;
+/// A full speech opening, metres (`face::TALK_JAW` at Ladjo's jaw).
+const MOUTH_OPEN: f32 = 0.028;
+/// Seconds a conversation opens on its wider shot before it goes in on the first speaker.
+const TALK_OPEN: f32 = 1.6;
+/// The quiet after a take, seconds, worth going wide for (a shorter one stays close: no flicker).
+const TALK_PAUSE: f32 = 1.2;
+
+/// The lens (mm) that frames `TALK_FRAME` at `dist` metres: from 40 mm (close in) to 110.
+pub(super) fn talk_lens(dist: f32) -> f32 {
+    (dist * 24.0 / TALK_FRAME).clamp(40.0, 110.0)
 }

@@ -848,7 +848,9 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
             _ => ((p.look.0.clamp(-1.6, 1.6) * 0.85 - g.look.0) * 0.5, 0.0),
         };
         // the chest already leans and twists; the head stays level and steady over it
-        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8) * rot_z(-0.10 * aim + act.head.2) * rot_y(-0.10 * aim);
+        // (and nods with what he says: `face::Rig::nod`, a stressed syllable)
+        let nod = if p.near { g.face.as_ref().map_or(0.0, |f| f.nod()) } else { 0.0 };
+        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2) * rot_y(-0.10 * aim);
         // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
         scene.node(h).set_rotation(chest_f.1.inverse() * head_ref * q);
     }

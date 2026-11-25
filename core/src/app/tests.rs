@@ -410,7 +410,14 @@ fn what_the_page_is_told_is_as_it_was() {
     // its base differs in that one line, frame 1's `places`; nothing else told changes
     // + integration D, the camp over the fights: TOLD_DUMP against the fights merge's differs in
     // that one `places` outline only
-    const GOLDEN: u64 = 0xc5fd236d1e175944;
+    // + re-blessed on the polish branch (M10-M12, bench sitting): the merged base it starts from
+    // (integration B and the GPU quick wins) already told this; the branch's own TOLD_DUMP is
+    // byte for byte its base's (3,884 calls), so nothing here changes what is told
+    // (that note is wrong: the branch's TOLD_DUMP against its base 164e4be differs in the
+    // snapshot's new `story_mouth_px`, 0.0 all run, and in nothing else)
+    // + integration D, polish over the camp: TOLD_DUMP against the camp merge's differs in that
+    // `story_mouth_px` field only
+    const GOLDEN: u64 = 0x37d73e79bb161392;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

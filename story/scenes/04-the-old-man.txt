@@ -86,7 +86,7 @@ cut lesson
   32.4 look ladjo ahead
   32.5 shot 3.5 close on ladjo angle 30 lens 85
   32.7 line k7
-  36   shot 10 medium on abraham angle -25 lens 40
+  36   shot 10 full on abraham angle -25 lens 40 height 1.7
   36   look ladjo auto
   36.2 line k8
   37   do label yog brazier 8

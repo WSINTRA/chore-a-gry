@@ -59,7 +59,7 @@ story seek 42.00
 wait 0.3
 story seek 42.00
 wait 0.9
-shot 03-lesson-lesson-08-medium-abraham
+shot 03-lesson-lesson-08-full-abraham
 story play
 wait 0.4
 tap space

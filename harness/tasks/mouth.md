@@ -258,7 +258,7 @@ syllables together; visemes (M3, M8) are the next step.
 
 ### Polish
 
-- [ ] **M10 Expressions and speech fight over the corners.** Talking under `wary` or `angry` (the
+- [x] **M10 Expressions and speech fight over the corners.** Talking under `wary` or `angry` (the
   expression's `TIGHT`) pulls the corners in while the jaw drops, so the mouth becomes a small
   round hole and the two read alike; `warm` and `grief` barely change the talking mouth
   (`mouth/img/ladjo-expressions-open60.jpg`: wary, angry, warm and grief at 0.6 open, then amused
@@ -266,7 +266,16 @@ syllables together; visemes (M3, M8) are the next step.
   and lids, and let a pressed-lip expression narrow the jaw rather than the corners. Likely
   `face.rs` `Rig::pose`. Fixed when: the `lips` shots `ladjo-*-open60` read as five different
   moods while talking.
-- [ ] **M11 The head and eyes do not speak with him.** Blinks (every 2-6 s, sometimes a double),
+  **Done** (2026-11-25, `face.rs` `Rig::pose`): while talking, speech owns the corners' in and
+  out (a smile's pull out eases by half, a tight expression's pull in by 85 %), the expression
+  keeps their up and down (a smile's lift and a grief's droop each hold a third more against the
+  jaw's pull), its brows and its lids; a pressed-lip expression narrows the jaw instead (by up to
+  a third: `wary` and `angry` talk through their teeth); talking angry lifts the upper lip off the
+  teeth, a smile shows them, grief draws the lower lip down. `webgpu/lips` 160-165
+  (`ladjo-{wary,angry,warm,grief,afraid}-open60`, `ladjo-amused-shut`): wary narrow-eyed with a
+  part-open mouth, angry a narrow jaw and bared teeth under the frown, warm a broad open smile,
+  grief the corners down under raised inner brows, afraid wide-eyed and open. All subtle.
+- [x] **M11 The head and eyes do not speak with him.** Blinks (every 2-6 s, sometimes a double),
   eye darts and the eyes turning to the speaker are there (`face.rs`; blinks show in the
   `mouth.mjs` strips).
   But the head holds still through a line and the brows never move with stress, which, with a jaw
@@ -275,7 +284,14 @@ syllables together; visemes (M3, M8) are the next step.
   (a slight lift of the chest and a parting of the lips). Likely `face.rs`, `gesture.rs` (`Body`)
   and `story/director/cut.rs`. Fixed when: a close-up line in `mouth.mjs` shows the head moving with
   the phrase and a blink at its end.
-- [ ] **M12 How close the cameras get.** Through the game's cameras his whole speaking range is
+  **Done** (2026-11-25, `face.rs` `Beat`, read by `render/people.rs`): the stress of the syllable
+  now is the opening run well past what the speech has been running at (a slow follower over
+  0.4 s); on it the head nods down up to 2.6 degrees (`Rig::nod`, added to the head's tip) and
+  the brows lift 2.6 mm, coming on in about 0.1 s and going in a third of a second; at the end
+  of a phrase (0.9 s of speech or more, then 0.16 s of quiet) the eyes blink, unless a blink has
+  just been. Works from either mouth driver (track or text rhythm), so for every speaker near the
+  camera. The breath before a line is not done (no chest bone of the face to lift; left).
+- [x] **M12 How close the cameras get.** Through the game's cameras his whole speaking range is
   about 21 px tall in 01's `mclose` cut shot (`mouth/img/game-cameras-l1-l3.jpg`, left) and 9 px in
   a conversation (right: a 40 mm lens 3.75 m off, over the constable's shoulder). In conversations
   nobody can see lips, only an open or a shut mouth, so M4-M8 matter for the cut scenes' `close`
@@ -284,3 +300,15 @@ syllables together; visemes (M3, M8) are the next step.
   (`core/src/story/director/camera.rs`) would double it. Decide first; no code until then. (The
   orbit camera at 0.5 m in `mouth.mjs` also cuts into his cap at the near plane, as in
   `close-01-out.l3_0.5.jpg`: a harness framing, not a game bug.)
+  **Done** (2026-11-25; the author chose "closer on lines"): `talk_camera` keeps its places (both
+  shoulders, closer, higher, side-on; the choice kept while the same one speaks to the same one;
+  the line-of-sight checks), and while a line is being said it frames a medium close-up of the
+  speaker: the lens is chosen for 0.92 m of picture at their face (`TALK_FRAME`, `talk_lens`,
+  40-110 mm; about 85-95 mm from over a shoulder), the face a little above the middle. Between
+  the exchanges it is the wider 40 mm from the same place: the first 1.6 s of a talk (all of a
+  short first line), the quiet after a take that has ended when the line holds on 1.2 s or more
+  after it, and a choice; a sat speaker's wider shot takes in the seat (P17). New snapshot field
+  `story_mouth_px` (the speaker's full opening on a 720-line picture through the story's camera)
+  and `mouth.mjs` reports it for every speaker in `--cam game` runs. Test
+  `a_talk_goes_in_close_on_whoever_speaks` (11's hide talk: opens wide, every later line closer
+  than 40 mm with the mouth 20 px or more). The mouth.mjs numbers through the game camera on 02 and 04 are still to be measured (the Studio disk was full).
