@@ -1,0 +1,75 @@
+# The HUD's layout at several window sizes, phones' among them: with every panel that can be up at once shown together with long text (a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; a conversation's line and its choices; a cut's line under its title), no box sits on another, nor on the map block, the money or the speedometer (executor-wasm/main.js layoutHud; harness/tasks/playthrough.md P38)
+wait 1
+size 1280 720
+layout play
+wait 0.5
+shot play-1280x720
+expect hud_overlap == none
+layout talk
+wait 0.5
+shot talk-1280x720
+expect hud_overlap == none
+layout cut
+wait 0.5
+expect hud_overlap == none
+size 1920 1080
+layout play
+wait 0.5
+expect hud_overlap == none
+layout talk
+wait 0.5
+expect hud_overlap == none
+size 1024 768
+layout play
+wait 0.5
+expect hud_overlap == none
+layout talk
+wait 0.5
+expect hud_overlap == none
+size 800 600
+layout play
+wait 0.5
+shot play-800x600
+expect hud_overlap == none
+layout talk
+wait 0.5
+expect hud_overlap == none
+layout cut
+wait 0.5
+expect hud_overlap == none
+size 844 390
+layout play
+wait 0.5
+shot play-phone-landscape
+expect hud_overlap == none
+layout talk
+wait 0.5
+shot talk-phone-landscape
+expect hud_overlap == none
+layout cut
+wait 0.5
+expect hud_overlap == none
+size 390 844
+layout play
+wait 0.5
+shot play-phone
+expect hud_overlap == none
+layout talk
+wait 0.5
+shot talk-phone
+expect hud_overlap == none
+layout cut
+wait 0.5
+shot cut-phone
+expect hud_overlap == none
+size 360 640
+layout play
+wait 0.5
+expect hud_overlap == none
+layout talk
+wait 0.5
+expect hud_overlap == none
+layout off
+size 1280 720
+wait 1
+expect hud_overlap == none

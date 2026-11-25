@@ -179,6 +179,8 @@ async function runScenario(browser, base, name, steps, size, client) {
         }
         case 'cmd': await call('cmd', a.join(' ')); await wait(0.08); break
         case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break
+        case 'layout': await call('layout', a[0] ?? 'off'); await page.waitForTimeout(150); break
+        case 'size': await page.setViewportSize({ width: Number(a[0]), height: Number(a[1]) }); await page.waitForTimeout(400); break
         case 'map': await call('map', a[0] ?? 'small'); await page.waitForTimeout(250); break
         case 'hud': await page.evaluate((on) => { for (const id of ['hud']) document.getElementById(id).style.visibility = on ? 'visible' : 'hidden' }, a[0] !== 'off'); break
         case 'shot': await shot(a[0] || 'shot', a.length >= 5 ? { x: +a[1], y: +a[2], width: +a[3], height: +a[4] } : undefined); break

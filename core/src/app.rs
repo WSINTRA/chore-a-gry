@@ -193,7 +193,8 @@ impl App {
             car.is_some(),
             car.map_or(0.0, |c| c.speed() * 3.6),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            crate::json::string(&self.story.swap_hud(s.prompt)),
+            // (no F prompt while a cut scene or a conversation has him: F moves the talk on)
+            crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(s.prompt) }),
             crate::json::string(&s.district.to_string()),
             p.x,
             p.z,

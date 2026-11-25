@@ -228,7 +228,8 @@ function initScript(every) {
     for (const id of HUD_IDS) {
       const e = document.getElementById(id)
       if (!e || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
-      const b = e.getBoundingClientRect()
+      // (the WASTED / BUSTED message is a screen-wide tint: what is in the way is its words)
+      const b = id === 'big' && e.firstElementChild ? [...e.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 1).reduce((u, r) => ({ left: Math.min(u.left, r.left), top: Math.min(u.top, r.top), right: Math.max(u.right, r.right), bottom: Math.max(u.bottom, r.bottom), width: 9, height: 9 }), { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9, width: 0, height: 0 }) : e.getBoundingClientRect()
       if (b.width < 2 || b.height < 2) continue
       const ix = Math.min(a.right, b.right) - Math.max(a.left, b.left), iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
       if (ix > 4 && iy > 4) hits.push(id)
