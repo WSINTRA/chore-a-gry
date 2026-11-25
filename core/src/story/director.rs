@@ -487,6 +487,7 @@ impl Director {
         if let Some(run) = self.run.take() {
             sim.keep_marks_clear(vec![]);
             sim.closed.clear();
+            sim.boxing.backdrop = None;
             self.leave_behind(sim, &run, linger);
             if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
                 sim.job_cancel();

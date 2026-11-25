@@ -163,17 +163,27 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #gang i.on { background:#c8231a; border-color:#ffb0a0; box-shadow:0 0 8px #ff3a2a; }
 #gang em { font-style:normal; color:#ffb0a0; margin-left:6px; }
 #gang.seen em { animation:blink .5s steps(2) infinite; }
-#fight { position:absolute; left:50%; bottom:6%; transform:translateX(-50%); display:none; text-align:center; font-weight:700; }
-#fight .fside { display:inline-grid; grid-template-columns:auto 120px; gap:3px 8px; align-items:center; background:rgba(13,16,32,.6); padding:8px 12px; border-radius:8px; margin:0 8px; vertical-align:bottom; font-size:11px; }
-#fight .fside b { grid-column:1 / span 2; font-size:13px; letter-spacing:1px; }
-#fight .fside label { text-align:right; opacity:.8; }
-#fight .bar { height:7px; background:rgba(0,0,0,.45); border-radius:4px; overflow:hidden; }
-#fight .bar div { height:100%; background:linear-gradient(90deg,#3dd6a0,#c8f06a); width:100%; }
-#fight .bar.dz div { background:linear-gradient(90deg,#ffb020,#ff3a2a); }
-#ffoe { display:none; }
-#fbout { font-size:22px; font-weight:900; letter-spacing:2px; margin-bottom:8px; text-shadow:0 2px 6px #000; }
-#fkeys { margin-top:8px; font-size:11px; opacity:.85; }
+/* the fight: one small bar each in the bottom corners (his beside the map block, or in the corner
+   when a story's fight leaves the map out: main.js sets --fl), his wind and the other man's; the
+   guard, the hurt and the breathing are on the bodies */
+#fight { position:absolute; inset:0; display:none; font-weight:700; }
+#fight .fside { position:absolute; bottom:24px; font-size:11px; letter-spacing:1.5px; opacity:.92; }
+#fme { left:var(--fl,22px); }
+#ffoe { right:24px; text-align:right; display:none; }
+#fight .fside b { display:block; font-size:11px; font-weight:800; margin-bottom:3px; }
+#fight .bar { width:130px; height:5px; margin:0; background:rgba(0,0,0,.5); border-radius:3px; overflow:hidden; }
+#fight .bar div { height:100%; background:linear-gradient(90deg,#d9e6ea,#ffffff); width:100%; border-radius:3px; }
+#ffoe .bar div { margin-left:auto; }
+#fight .fside.blown .bar div { background:linear-gradient(90deg,#ff7a45,#ffb38f); }
+#fight .fside.blown b { animation:blink .9s steps(2) infinite; }
+#fmid { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); text-align:center; width:max-content; max-width:min(560px,calc(100vw - 420px)); }
+#fbout { font-size:20px; font-weight:900; letter-spacing:2px; text-shadow:0 2px 6px #000; }
+#fkeys { margin-bottom:8px; font-size:11px; line-height:1.9; opacity:.85; display:none; }
 #fkeys kbd { background:#fff; color:#111; border-radius:4px; padding:0 5px; margin:0 3px 0 8px; font-family:inherit; }
+/* a story's fight (main.js: #hud.sfight): no map, no money or job, only the fight's bars; its set
+   piece (body.fset) leaves out the stage's line too */
+#hud.sfight #bl, #hud.sfight #tr, #hud.sfight #job, #hud.sfight #work, #hud.sfight #radio, #hud.sfight #cross, #hud.sfight #mark { visibility:hidden; }
+body.fset #sobj { visibility:hidden; }
 #search { position:absolute; left:50%; top:24%; transform:translateX(-50%); display:none; text-align:center; font-weight:800; background:rgba(13,16,32,.7); padding:8px 16px; border-radius:10px; }
 #search .bar { height:6px; width:260px; margin-top:6px; background:rgba(0,0,0,.45); border-radius:3px; overflow:hidden; }
 #search .bar div { height:100%; width:0; background:#8fb4ff; }

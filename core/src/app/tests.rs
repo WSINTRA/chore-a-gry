@@ -45,6 +45,58 @@ fn fixed_step_runs_the_same_whatever_the_frame_rate() {
     assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
 }
 
+/// The hit-pause in fixed-step mode (`?auto=test`): a heavy blow's three frames hold the world
+/// exactly three frames, whatever the frames really took, and the fourth steps it again; under
+/// `speed` it holds as much longer; and a real fight's clean blows set it (2 to 4 frames).
+#[test]
+fn the_hit_pause_holds_the_world_for_its_frames() {
+    let mut a = App::new(Caps::FULL);
+    a.fixed_step = true;
+    for _ in 0..3 {
+        a.frame(1.0 / 60.0);
+    }
+    let held = |a: &mut App, frames: usize, dt: f32| {
+        a.sim.boxing.hitstop = 3.0 * crate::fight::HITSTOP_FRAME;
+        let t0 = a.sim.time;
+        let mut still = 0;
+        for _ in 0..frames {
+            let t = a.sim.time;
+            a.frame(dt);
+            if a.sim.time == t {
+                still += 1;
+            }
+        }
+        assert!(a.sim.time > t0);
+        still
+    };
+    assert_eq!(held(&mut a, 6, 1.0 / 60.0), 3);
+    assert_eq!(held(&mut a, 6, 0.1), 3, "fixed step: the frame's real length does not matter");
+    a.time_scale = 0.25;
+    assert_eq!(held(&mut a, 20, 1.0 / 60.0), 12, "a quarter speed holds it four times as many frames");
+    a.time_scale = 1.0;
+    // a fight: every clean blow landed or taken holds it, none longer than four frames
+    a.command("box spar brawler 1");
+    a.command("box auto on");
+    a.command("box edge 2");
+    let (mut most, mut held_frames, mut blows) = (0.0f32, 0, 0);
+    let mut last = (0, 0);
+    for _ in 0..(60 * 25) {
+        a.frame(1.0 / 60.0);
+        most = most.max(a.sim.boxing.hitstop);
+        let now = (a.sim.boxing.landed, a.sim.boxing.taken);
+        if now != last {
+            blows += 1;
+            last = now;
+        }
+        if a.sim.boxing.hitstop > 0.0 {
+            held_frames += 1;
+        }
+    }
+    assert!(blows >= 3, "{blows} clean blows in 25 s");
+    assert!(held_frames >= blows, "{held_frames} frames held for {blows} blows");
+    assert!(most <= 4.0 * crate::fight::HITSTOP_FRAME + 1e-6 && most >= 2.0 * crate::fight::HITSTOP_FRAME - 1e-6, "the longest pause {} frames", most / crate::fight::HITSTOP_FRAME);
+}
+
 const HW_MJS: &str = include_str!("../../../harness/hw.mjs");
 
 /// The harness's reference, one file per subsystem (`harness/docs/*.md`): (file, text).
@@ -339,7 +391,21 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration D, the two merged: with P53's `staged` the stream is the run record's plus
     // that field (diffing TOLD_DUMP against P53's: the four snapshot fields, `;rr=` and the save
     // at 262, nothing else)
-    const GOLDEN: u64 = 0xa5a49e2439c5ab3f;
+    // + fight readability (harness/tasks: the creative review's #15): the 530 frames up to the
+    // spar at frame 90 are told as they were; from frame 91 the fight camera is the new, closer
+    // one (`cam`, `cam_yaw`), the snapshot's new `box_foe_move box_foe_wind box_hitstop box_keys
+    // box_keys_shown box_story box_set` and the fight panel's `keys story set` are there all run,
+    // the cross and body shot wind up longer and a clean blow holds the world for 2-4 frames (so
+    // the snapshot's `t` runs that much behind the clock from the first one landed), the spar goes
+    // otherwise (`box_*`, the fight panel's `foe` and `gd`, `sfx` gains `punch` and `block`), the
+    // first fight's key strip marks the save dirty once more (`save` 5 -> 6, each with the new
+    // `bk=` and `bg=`), and the random draws after differ (`humans`, `cars`, `nodes`, `traps`,
+    // `trap_dist`, `parked_seen`, `bus_dist`, HUD `blips`, audio, radio, hooves). Compared
+    // field by field against the base's TOLD_DUMP: nothing differs before frame 91
+    // + integration D, fights over P53 and the run record: TOLD_DUMP against the run record
+    // merge's differs in exactly the fields the fights branch's own dump differs in against its
+    // base (from frame 91; the saves carry `bk=`, `bg=` and `rr=`, 6 -> 7 with the record's)
+    const GOLDEN: u64 = 0xd0c13848db1fe133;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

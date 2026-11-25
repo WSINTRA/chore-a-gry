@@ -418,6 +418,9 @@ impl Director {
                 }
                 sim.boxing.me.downs = 0;
                 sim.boxing.fists = true;
+                // (the scene's set piece: the fight camera looks towards its backdrop)
+                let backdrop = story().scenes[self.run.as_ref().unwrap().sc].backdrop.as_ref().map(|b| b.0.clone());
+                sim.boxing.backdrop = backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z));
                 Phase::Fight { men, lost: 0.0 }
             }
             Verb::Bout { cast, style, mark } => match (self.mark(mark), self.take_actor(cast)) {

@@ -84,7 +84,10 @@ doing two stops), `boards` (every work board), `estate` (a dense council estate,
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up), `backyards` (shop yards and coal houses on Coble Row, sculleries and yard doors along a back alley, nobody inside a wall). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
-behind a pub and on the Fair Field, the bill, the count, the purse), `gang` (a lookout ringing
+behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
+bar each and the key strip in his first fight only, a heavy punch's wind-up, the hit-pause, a
+blocked one), `viaduct-fight` (11-the-viaduct's fight as a set piece: its camera, the town behind
+the far man, no map), `gang` (a lookout ringing
 ahead, Mallone's ground on the map, his lads, his fronts, his motors boxing a car in, backing off).
 The docks and the warehouse escape (`core/src/docks.rs`, `core/src/stealth.rs`): `docks` (Mallone's
 warehouse on the staithe from the road and the air, the gate, the north yard, the quay and cranes,

@@ -399,7 +399,18 @@ impl App {
         if self.story.control {
             inp.roll = 0;
         }
-        if js::active() && dt > 0.0 {
+        // BOXING HOOK: the hit-pause. A blow that landed clean holds the picture for a frame or
+        // two (`Boxing::hitstop`, seconds of game time: in fixed-step mode exactly that many
+        // frames, and under `speed` as much longer as everything else): the world is not
+        // stepped and nothing in it moves, while the page, the story and the sound go on
+        let frozen = self.sim.boxing.hitstop > 0.0 && dt > 0.0;
+        if frozen {
+            // (what is left of it under a frame's worth is not held another frame)
+            let left = self.sim.boxing.hitstop - dt;
+            self.sim.boxing.hitstop = if left < dt * 0.25 { 0.0 } else { left };
+        }
+        let dt_world = if frozen { 0.0 } else { dt };
+        if js::active() && dt > 0.0 && !frozen {
             // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
             let n = ((dt * 75.0).ceil() as usize).clamp(1, 4);
             let mut sub = inp;
@@ -420,7 +431,7 @@ impl App {
             }
         }
         self.harness_camera();
-        self.puppets.update(&mut self.sim, dt);
+        self.puppets.update(&mut self.sim, dt_world);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
             // (where the page is in the take of the line being spoken: the mouth follows it; with
@@ -443,7 +454,7 @@ impl App {
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
-        self.render.sync(&mut self.scene, &mut self.sim, dt);
+        self.render.sync(&mut self.scene, &mut self.sim, dt_world);
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),

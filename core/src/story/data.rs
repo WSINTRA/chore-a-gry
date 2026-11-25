@@ -476,6 +476,9 @@ pub struct Scene {
     /// passers-by while the scene runs, or with `traps` of horses and traps only: (mark, radius,
     /// traps only, line).
     pub(crate) clear: Vec<(String, f32, bool, usize)>,
+    /// `backdrop <mark>`: the scene's fights are a set piece, the fight camera looking towards
+    /// the mark so that what is there stands behind the far man: (mark, line).
+    pub(crate) backdrop: Option<(String, usize)>,
     pub(crate) stages: Vec<StageDef>,
     pub(crate) dialogues: Vec<Dialogue>,
     pub(crate) cuts: Vec<Cut>,
@@ -1209,6 +1212,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 };
                 s.clear.push((a(1), num(t.get(2)).unwrap_or(0.0), traps, n))
             }
+            "backdrop" if t.len() == 2 => s.backdrop = Some((a(1), n)),
             "prop" if t.len() >= 5 && t[3] == "at" => {
                 let face = if a(5) == "face" { parse_face(&t, 6).unwrap_or(Face::Place) } else { Face::Place };
                 s.props.push(PropDef { id: a(1), kind: a(2), mark: a(4), face, line: n });
