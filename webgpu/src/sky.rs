@@ -196,6 +196,10 @@ tune! {
     leather_coat: 0.1,
     metal_rough: 0.8,
     eye_coat: 1.0,
+    /// the render resolution (`screen.rs`): at most this many device pixels to a CSS pixel and
+    /// this many million pixels in all (0 = the page's: `?dpr=`, `?mpix=`, or the defaults)
+    dpr: 0.0,
+    mpix: 0.0,
 }
 
 pub fn smooth(x: f32, a: f32, b: f32) -> f32 {

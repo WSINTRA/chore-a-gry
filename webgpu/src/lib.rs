@@ -12,6 +12,7 @@ mod lights;
 mod mats;
 mod mirror;
 mod rain;
+mod screen;
 mod sky;
 mod stars;
 mod surfaces;
@@ -67,6 +68,8 @@ struct Client {
     mirror: mirror::Mirror,
     load: Loading,
     told_ready: bool,
+    /// the render resolution's cap last asked of the page (`screen.rs`)
+    cap: (f32, f32),
     frames: u32,
     steady: u32,
 }
@@ -284,6 +287,10 @@ fn frame(
         }
     }
     mats.retune(&tune, materials, paints);
+    if (tune.dpr, tune.mpix) != c.cap {
+        c.cap = (tune.dpr, tune.mpix);
+        screen::set(tune.dpr, tune.mpix);
+    }
     c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
     grass.note(&mut c.mirror.seen);
     let cam = game.camera();
@@ -315,6 +322,8 @@ fn frame(
 /// reported through `hw.loading`.
 #[wasm_bindgen]
 pub fn boot() {
+    let quality = Quality::from_page();
+    screen::install(!quality.high);
     App::new()
         .add_plugins(
             DefaultPlugins
@@ -327,7 +336,7 @@ pub fn boot() {
         )
         .add_plugins((mats::plugin, surfaces::plugin, fire::plugin, character::plugin))
         .insert_non_send(Client::default())
-        .insert_resource(Quality::from_page())
+        .insert_resource(quality)
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup, fire::setup))
