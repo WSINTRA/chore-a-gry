@@ -1,7 +1,7 @@
 VOICE SCRIPT: 12-the-papers "The papers" (act 3, beat 12)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/12-the-papers.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-31 takes, 9 recorded.
+31 takes, 31 recorded.
 
 take     12-the-papers.p1
 speaker  The Puro, years on (narrator)
@@ -61,131 +61,131 @@ take     12-the-papers.g0
 speaker  The Puro, years on (narrator)
 line     The Gazette wrote him up all that summer. I kept the pages. Most folk only ever read these.
 note     the frame; a box of old newspapers by the fire
-file     voice/takes/12-the-papers.g0.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g0.opus  (recorded)
 
 take     12-the-papers.g-release-work
 speaker  The Puro, years on (narrator)
 line     The horse he went down for was his own. And all that summer he carted hay and scrap and fish suppers for anybody who'd pay him. The Gazette never found room for any of that.
 note     dry; the honest work the paper ignored
-file     voice/takes/12-the-papers.g-release-work.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-release-work.opus  (recorded)
 
 take     12-the-papers.g-release-some
 speaker  The Puro, years on (narrator)
 line     The horse he went down for was his own. He did what honest graft anybody would give him, which wasn't much. That never made the paper either.
 note     dry
-file     voice/takes/12-the-papers.g-release-some.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-release-some.opus  (recorded)
 
 take     12-the-papers.g-release-none
 speaker  The Puro, years on (narrator)
 line     The horse he went down for was his own. That's the first thing they got wrong, and they carried on from there.
 note     dry
-file     voice/takes/12-the-papers.g-release-none.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-release-none.opus  (recorded)
 
 take     12-the-papers.g-green
 speaker  The Puro, years on (narrator)
 line     It was no feud. Two of Mallone's lads set fire to his trap on the Green, and he put them both on the grass for it. The paper never mentioned the trap.
 note     flat, certain
-file     voice/takes/12-the-papers.g-green.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-green.opus  (recorded)
 
 take     12-the-papers.g-green-more
 speaker  The Puro, years on (narrator)
 line     Two of Mallone's lads set fire to his trap, and he put them on the grass for it. Fair enough. But it wasn't only Mallone's lads he hit that summer, and the paper knew that an' all.
 note     fair to both; not pleased with him
-file     voice/takes/12-the-papers.g-green-more.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-green-more.opus  (recorded)
 
 take     12-the-papers.g-mess
 speaker  The Puro, years on (narrator)
 line     That mess on the verge was tipped off the estate by folk who'd never have it in their own gardens. It was Ladjo picked it up. Nobody took a picture of that.
 note     dry
-file     voice/takes/12-the-papers.g-mess.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-mess.opus  (recorded)
 
 take     12-the-papers.g-letters
 speaker  The Puro, years on (narrator)
 line     There was always a letters page. Nobody who wrote to it ever came up the Green to say it to his face.
 note     a little amused
-file     voice/takes/12-the-papers.g-letters.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-letters.opus  (recorded)
 
 take     12-the-papers.g-site
 speaker  The Puro, years on (narrator)
 line     Every summer the council said no to a site, and every summer the paper asked why we stopped on the verges. They never did put the two together.
 note     deadpan
-file     voice/takes/12-the-papers.g-site.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-site.opus  (recorded)
 
 take     12-the-papers.g-fair
 speaker  The Puro, years on (narrator)
 line     It was a fair fight, for his own mare, that Mallone's lads had sold on. He won her back on his feet, and the dealer shook his hand. Nobody was robbed but Ladjo.
 note     proud of him
-file     voice/takes/12-the-papers.g-fair.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-fair.opus  (recorded)
 
 take     12-the-papers.g-fair-again
 speaker  The Puro, years on (narrator)
 line     It was a fair fight, for a mare that was his. He got put down the first time, and he got up and asked for another. That's the bit I'd have printed.
 note     proud of him, and amused
-file     voice/takes/12-the-papers.g-fair-again.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-fair-again.opus  (recorded)
 
 take     12-the-papers.g-police-ran
 speaker  The Puro, years on (narrator)
 line     He ran from the police that summer, more than once. Some of it he'd earned. Some of it was a panda car that had made its mind up about him before he'd done anything.
 note     even; no excuses, no apology either
-file     voice/takes/12-the-papers.g-police-ran.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-police-ran.opus  (recorded)
 
 take     12-the-papers.g-police-wrecks
 speaker  The Puro, years on (narrator)
 line     He wrecked motors that summer that weren't his, and somebody paid for every one. I'll not stand up for that. He was a horseman. He should have stuck to horses.
 note     rueful
-file     voice/takes/12-the-papers.g-police-wrecks.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-police-wrecks.opus  (recorded)
 
 take     12-the-papers.g-police-nicked
 speaker  The Puro, years on (narrator)
 line     They nicked him, and that time they'd cause. I'll not pretend otherwise. He knew what they'd say about him, and he went and gave them it.
 note     rueful
-file     voice/takes/12-the-papers.g-police-nicked.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-police-nicked.opus  (recorded)
 
 take     12-the-papers.g-harm-hurt
 speaker  The Puro, years on (narrator)
 line     They had that one mostly right, and I wish they hadn't. He hurt folk that summer who'd done nothing to him. Being treated like a villain gives no man leave to act like one. He knew that, after.
 note     rueful; no whitewash
-file     voice/takes/12-the-papers.g-harm-hurt.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-harm-hurt.opus  (recorded)
 
 take     12-the-papers.g-harm-killed
 speaker  The Puro, years on (narrator)
 line     That one they had right, near enough. People died that summer who'd done him no harm, and it was his doing. They put Gypsy on it, as if that was the reason. It wasn't. The reason was him.
 note     heavy; the paper is right about what, wrong about why
-file     voice/takes/12-the-papers.g-harm-killed.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-harm-killed.opus  (recorded)
 
 take     12-the-papers.g-harm-motor
 speaker  The Puro, years on (narrator)
 line     That one they had right, near enough. He drove through that town like it owed him, and folk died under the wheels. They put Gypsy on it, as if that was why. It wasn't. It was him, and he carried it.
 note     heavy; no whitewash
-file     voice/takes/12-the-papers.g-harm-motor.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-harm-motor.opus  (recorded)
 
 take     12-the-papers.g-harm-gun
 speaker  The Puro, years on (narrator)
 line     That one they had right. He'd a gun that summer, and he used it, and people died who'd done nothing to him. They put Gypsy on it, as if that explained it. Nothing explains it.
 note     heavy; quiet
-file     voice/takes/12-the-papers.g-harm-gun.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-harm-gun.opus  (recorded)
 
 take     12-the-papers.g-van
 speaker  The Puro, years on (narrator)
 line     Mallone's van, out of Mallone's warehouse, where Mallone had him locked in a store room with Mallone's heroin. He left it on Beckfoot Bridge with the keys in.
 note     relishing every Mallone
-file     voice/takes/12-the-papers.g-van.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-van.opus  (recorded)
 
 take     12-the-papers.g-viaduct
 speaker  The Puro, years on (narrator)
 line     He beat him fair, with his hands, and then he walked away. He could have done anything he liked to that man on that road. He walked away. That's the whole of it.
 note     plain; the heart of it
-file     voice/takes/12-the-papers.g-viaduct.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-viaduct.opus  (recorded)
 
 take     12-the-papers.g-viaduct-late
 speaker  The Puro, years on (narrator)
 line     He walked away from Mallone. It was the one time that summer he did, and it was the time that mattered. I'd give a lot for it to have been the first.
 note     rueful, tender
-file     voice/takes/12-the-papers.g-viaduct-late.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g-viaduct-late.opus  (recorded)
 
 take     12-the-papers.g9
 speaker  The Puro, years on (narrator)
 line     That was the bit in the paper. Now you've had the other bit.
 note     warm; turning the page
-file     voice/takes/12-the-papers.g9.wav  (not recorded yet)
+file     voice/takes/12-the-papers.g9.opus  (recorded)
 
