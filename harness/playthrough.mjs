@@ -201,6 +201,7 @@ function initScript(every) {
     const ch = j.ch ? j.ch.join(' | ') : ''; if (ch !== P.st.ch) { P.st.ch = ch; ev('choices', ch) }
     const ti = j.title ? j.title.join(' / ') : ''; if (ti !== P.st.ti) { P.st.ti = ti; if (ti) ev('title', ti) }
     const lb = !!j.lb; if (lb !== P.st.lb) { P.st.lb = lb; ev('letterbox', lb) }
+    P.st.fadeV = j.fade || 0
     const fd = (j.fade || 0) > 0.5; if (fd !== P.st.fd) { P.st.fd = fd; ev('fade', fd) }
     const hint = j.hint || ''; if (hint !== P.st.hint) { P.st.hint = hint; if (hint) ev('hint', hint) }
   }
@@ -270,12 +271,20 @@ function initScript(every) {
       ap.slow = w.length
       ap.i = 0
       ap.trail = []
+      // (the way round is better than a guess at a side; and following it is progress)
+      ap.dodge = null
+      ap.prog = P.clock
+      ap.bestLeft = undefined
       ev('ap_way', { why, found: true, pts: w.length, to: to.map(Math.round) })
     })
   }
   const drive = (s) => {
     const ap = P.ap, T = window.hwTest
     if (!s || !T || ap.status !== 'go') return
+    // down (knocked down, the car burnt out) or behind a fade (going down, a stage set up
+    // again, a teleport): hands off; the journey is planned again from where he comes to
+    if (s.dead || (P.st.fadeV || 0) > 0.3) { setKeys(new Set()); ap.rec = null; ap.trail = []; ap.held = P.clock; return }
+    if (ap.held) { if (P.clock - ap.held < 0.6) return; ap.held = 0; ap.prog = P.clock }
     wayAnswer(s)
     const now = P.clock, x = s.x, z = s.z
     // the last stretch, off the road (a mark behind racking, a door): the way round, once the
@@ -315,30 +324,55 @@ function initScript(every) {
     }
     // off the route by a lot (knocked aside, a wrong turn): head back to it first
     if (best > 14) { lx = px; lz = pz }
+    // steering round what stopped it (a stopped car, a post): the point to head for moved to one
+    // side of the route for a few seconds (right first, the overtaking side, then left)
+    if (ap.dodge && now < ap.dodge.until) {
+      const fx = pts[bi + 1][0] - pts[bi][0], fz = pts[bi + 1][1] - pts[bi][1], L = Math.hypot(fx, fz) || 1
+      // (left of the way along the route is (fz, -fx), as the lanes are offset)
+      lx += (fz / L) * ap.dodge.side * 3.0; lz += (-fx / L) * ap.dodge.side * 3.0
+    } else ap.dodge = null
     const bear = Math.atan2(lx - x, lz - z)
     // unstuck manoeuvres
     if (ap.rec && now < ap.rec.until) {
-      for (const k of ap.rec.keys) want.add(k)
+      const ks = ap.rec.then && now > ap.rec.switchAt ? ap.rec.then : ap.rec.keys
+      // (backing up: at a crawl, a few metres, not back down the road)
+      for (const k of ks) if (!(ap.rec.crawl && k === 's' && (s.car_kmh || 0) > 9)) want.add(k)
       if (ap.rec.jump && !ap.rec.jumped) { ap.rec.jumped = true; T.tap('space') }
       setKeys(want); return
     }
     ap.rec = null
-    // stuck: keys on and going nowhere for a while
+    // stuck: keys on and going nowhere for a while; at the wheel a knock (the speed gone at
+    // once, or the car hurt) counts at once, and so does a crawl against something for 1.5 s
     ap.trail = ap.trail || []
     if (!ap.trail.length || now - ap.trail[ap.trail.length - 1][0] >= 0.5) { ap.trail.push([now, x, z]); if (ap.trail.length > 8) ap.trail.shift() }
     const old = ap.trail[0]
     const moved = old ? Math.hypot(x - old[1], z - old[2]) : 99
-    if (old && now - old[0] >= 3 && moved < (s.in_car ? 1.5 : 0.9) && now - (ap.started || 0) > 3) {
+    let why = null
+    if (s.in_car) {
+      const hp = s.car_hp ?? 100
+      // (the speed and health of the last second: a knock spreads over a few snapshots)
+      ap.vh = (ap.vh || []).filter((q) => now - q[0] < 1.0); ap.vh.push([now, v, hp])
+      if (v < 1.6 && ap.vh.some((q) => q[1] > 5)) why = 'hit'
+      if (v < 3 && ap.vh.some((q) => q[2] > hp + 4)) why = 'hit'
+      if (P.keys.w && v < 1.0) { ap.crawl = ap.crawl || now; if (now - ap.crawl > 1.5) why = why || 'crawl' } else ap.crawl = 0
+    }
+    if (!why && old && now - old[0] >= 3 && moved < (s.in_car ? 1.5 : 0.9)) why = 'still'
+    if (why && now - (ap.started || 0) > 3) {
       ap.tries = (ap.tries || 0) + 1
-      ap.trail = []
-      P.evf('ap_stuck', { x: Math.round(x), z: Math.round(z), tries: ap.tries, mode: ap.mode })
-      if (ap.tries > (s.in_car ? 6 : 8)) { setKeys(new Set()); ap.status = 'stuck'; return }
+      ap.trail = []; ap.crawl = 0; ap.vh = []
+      P.evf(why === 'hit' ? 'ap_hit' : 'ap_stuck', { x: Math.round(x), z: Math.round(z), tries: ap.tries, mode: ap.mode, why, hp: s.car_hp })
+      if (ap.tries > (s.in_car ? 9 : 8)) { setKeys(new Set()); ap.status = 'stuck'; return }
       // a way round what is in the way, to a point of the route 25 m or more on (further each try)
-      { let j = bi + 1, d = 0; const want = 25 + 10 * (ap.tries - 1)
-        while (j < pts.length - 1 && d < want) { d += Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]); j++ }
-        reroute(ap, x, z, Math.min(j, pts.length - 1), 'stuck') }
-      if (s.in_car) { const sd = (ap.tries % 2) ? 'a' : 'd'; ap.rec = { until: now + 1.6, keys: ['s', sd] } }
-      else {
+      { let j = bi + 1, d = 0; const far = 25 + 10 * (ap.tries - 1)
+        while (j < pts.length - 1 && d < far) { d += Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]); j++ }
+        reroute(ap, x, z, Math.min(j, pts.length - 1), why) }
+      if (s.in_car) {
+        // back up straight (longer each try), then steer past on one side (right, the
+        // overtaking side, then left, ...) at a crawl
+        const side = (ap.tries % 2) ? -1 : 1, back = Math.min(2.6, 1.2 + 0.3 * ap.tries)
+        ap.rec = { until: now + back, keys: ['s'], crawl: true }
+        ap.dodge = { side, until: now + back + 4.5 }
+      } else {
         const seq = [{ keys: ['w'], jump: true, t: 0.8 }, { keys: ['a', 'w'], t: 1.0 }, { keys: ['d', 'w'], t: 1.4 }, { keys: ['s', 'a'], t: 1.0 }, { keys: ['d'], t: 1.6 }, { keys: ['w'], jump: true, t: 0.8 }, { keys: ['a'], t: 2.0 }, { keys: ['s', 'd'], t: 1.2 }]
         const r = seq[(ap.tries - 1) % seq.length]
         ap.rec = { until: now + r.t, keys: r.keys, jump: r.jump }
@@ -366,25 +400,34 @@ function initScript(every) {
         else want.add('w')
         setKeys(want); return
       }
-      // the sharpest turn in the next stretch
-      let turn = 0, d0 = 0, a0 = null
-      const span = Math.max(18, v * 3)
+      // the sharpest turn in the stretch it could still brake for
+      let turn = 0, d0 = 0, a0 = null, turnAt = 0
+      const span = Math.max(25, v * 3.5)
       for (let j = bi; j < pts.length - 1 && d0 < span; j++) {
         const a = Math.atan2(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1])
-        if (a0 !== null) turn = Math.max(turn, Math.abs(wrapA(a - a0)))
+        if (a0 !== null) { const t = Math.abs(wrapA(a - a0)); if (t > turn) { turn = t; turnAt = d0 } }
         a0 = a; d0 += Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1])
       }
       const horse = ap.vehicle === 'horse'
-      let vt = horse ? 9 : (ap.fast ? 17 : 13)
-      if (turn > 1.0) vt = horse ? 4 : 5.5; else if (turn > 0.5) vt = horse ? 6 : 8.5
+      const top = horse ? 9 : (ap.fast ? 16 : 12.5)
+      let vt = top
+      if (turn > 1.0) vt = horse ? 4 : 5.5; else if (turn > 0.6) vt = horse ? 5.5 : 7.5; else if (turn > 0.3) vt = horse ? 7 : 10
+      // (a bend further off allows a little more now: there is room to brake for it)
+      if (turn > 0.3 && turnAt > 12) vt = Math.min(top, vt + (turnAt - 12) * 0.25)
+      // slow for a junction ahead (traffic crossing, a car turning out)
+      for (const jn of ap.junc || []) {
+        const dx = jn[0] - x, dz = jn[1] - z, d = Math.hypot(dx, dz)
+        if (d < 30 && (dx * Math.sin(s.heading) + dz * Math.cos(s.heading)) > -2) vt = Math.min(vt, horse ? 6 : (d < 12 ? 7 : 8.5))
+      }
       if (Math.abs(err) > 1.2) vt = 4
       if (left < 30) vt = Math.min(vt, Math.max(3, left * 0.35))
+      if (ap.dodge) vt = Math.min(vt, 4.5)
       // a way round off the road (out of a field's gate, over the pavement): at a walk
       if (bi < (ap.slow || 0) - 1) vt = Math.min(vt, horse ? 2.2 : 3)
       const steer = err * ap.sign
       if (Math.abs(steer) > 0.05) { if (Math.abs(steer) > 0.2 || (P.n % 2)) want.add(steer > 0 ? 'd' : 'a') }
       if (v < vt) want.add('w')
-      else if (v > vt + 2.5) want.add('s')
+      else if (v > vt + 1.5) want.add('s')
     }
     setKeys(want)
   }
@@ -535,6 +578,9 @@ function planRoute(g, from, to, mode) {
   if (S.ei === T.ei) direct = Math.abs(S.s - T.s) * cs
   if (!isFinite(Math.min(endA, endB, direct))) return { pts: [from, to], len: straight, how: 'straight (no route)' }
   const parts = [] // [points, cls]
+  // the junctions passed (three or more roads it may use meet), to slow for
+  const junc = []
+  const isJunc = (n) => g.nodes[n].adj.filter((ei) => isFinite(classCost(g.edges[ei].cls, mode)) && g.edges[ei].cls !== 9).length >= 3
   if (direct <= Math.min(endA, endB)) parts.push([edgePart(es, S.s, T.s), es.cls])
   else {
     const endNode = endA <= endB ? et.a : et.b
@@ -542,6 +588,7 @@ function planRoute(g, from, to, mode) {
     let n = endNode
     while (prev[n] >= 0) { chain.push([via[n], prev[n], n]); n = prev[n] }
     chain.reverse()
+    for (const m of [n, ...chain.map((c) => c[2])]) if (isJunc(m)) junc.push([g.nodes[m].x, g.nodes[m].z])
     parts.push([prev[n] === -2 ? edgePart(es, S.s, 0) : edgePart(es, S.s, es.len), es.cls])
     for (const [ei, a] of chain) { const e = g.edges[ei]; parts.push([e.a === a ? e.pts : [...e.pts].reverse(), e.cls]) }
     parts.push([endNode === et.a ? edgePart(et, 0, T.s) : edgePart(et, et.len, T.s), et.cls])
@@ -554,7 +601,7 @@ function planRoute(g, from, to, mode) {
   pts.push(to)
   let len = 0
   for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
-  return { pts, len, how: `road (${parts.length} edges)` }
+  return { pts, len, how: `road (${parts.length} edges)`, junc }
 }
 
 // ------------------------------------------------------------------ playing one scene (or a run of them) on a page
@@ -574,7 +621,9 @@ async function play(browser, base, todo, dir, label) {
   await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
   const loadSeconds = (Date.now() - t0) / 1000
 
-  const snap = () => page.evaluate(() => window.hwTest.snapshot())
+  // the snapshot, with `_fade` (how black the story panel has the screen: going down, a stage
+  // set up again, a cut's fade)
+  const snap = () => page.evaluate(() => { const s = window.hwTest.snapshot(); if (s && typeof s === 'object') s._fade = (window.__pt && window.__pt.st.fadeV) || 0; return s })
   const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
   const wait = async (secs) => { if (!(await call('after', secs, 90))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
   const ev = (type, data) => page.evaluate(([t, d]) => window.__pt.evf(t, d), [type, data])
@@ -643,84 +692,207 @@ async function play(browser, base, todo, dir, label) {
     let len = 0
     for (let i = 1; i < out.length; i++) len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1])
     // (off the road, over the verge and the pavement: at a walk, as a player would)
-    return { pts: out, len, how: route.how + ' + a way round', slow: w.length }
+    return { ...route, pts: out, len, how: route.how + ' + a way round', slow: w.length }
   }
 
-  // ---- a journey to where the stage wants him (what `story goto` / `job goto` would jump to)
-  let outOfSeat = 0
-  const travel = async (kind, verb, raw, again = false) => {
+  // ---- going down: he is knocked down, or the car burns out under him, the screen fades and he
+  // wakes where the stage began (its retry point). Hands off while he is down: no keys, no
+  // commands; then the journey is planned again from where he wakes.
+  const isDown = (s) => !!s && (s.dead || (s._fade || 0) > 0.3)
+  const awaitUp = async (why) => {
     let s = await snap()
+    if (!isDown(s)) return s
+    await page.evaluate(() => window.__pt.stopDriving())
+    await call('releaseAll')
+    const from = [Math.round(s.x), Math.round(s.z)], t0 = await call('clock')
+    await ev('down', { why, dead: !!s.dead, fade: +(s._fade || 0).toFixed(2), at: from, stage: s.story_stage_id })
+    console.log(`     down (${why}${s.dead ? ', dead' : ', faded'}) at ${from}: waiting for him to come to`)
+    while (isDown(s) && (await call('clock')) - t0 < 30) { await wait(0.25); s = await snap() }
+    await wait(0.3); s = await snap()
+    const at = [Math.round(s.x), Math.round(s.z)]
+    await ev('woke', { why, secs: Math.round((await call('clock')) - t0), at, moved: Math.round(Math.hypot(at[0] - from[0], at[1] - from[1])), down: isDown(s), stage: s.story_stage_id, in_car: !!s.in_car })
+    console.log(`     came to at ${at} (${Math.round(Math.hypot(at[0] - from[0], at[1] - from[1]))} m from where he went down)`)
+    return s
+  }
+  // ---- what the tool does that a player could not (a jump, a mount, a spawned car, a scene
+  // started): logged as `tool_fallback`, so that the checks can tell the tool's findings from the
+  // game's; never sent while he is down
+  let toolFallbacks = 0
+  const toolFallback = async (what, why, cmds, extra = {}) => {
+    const s = await awaitUp('before a fallback')
+    toolFallbacks++
+    await ev('tool_fallback', { what, why, cmd: cmds || '', stage: s.story_stage_id, n: s.story_n, at: [Math.round(s.x), Math.round(s.z)], ...extra })
+    console.log(`     tool fallback (${what}): ${why}${cmds ? ' -> ' + cmds : ''}`)
+    for (const c of (cmds || '').split(';').map((x) => x.trim()).filter(Boolean)) { await call('cmd', c); await wait(0.3) }
+  }
+
+  // ---- where a car stops for a target off the road: the kerb of the nearest road it may drive
+  // on, on the target's side (`off`: the target is not on that road's carriageway)
+  const kerbFor = (tgt) => {
+    if (!graph) return null
+    const T = nearestOnNet(graph, tgt[0], tgt[1], 'car')
+    if (!T) return null
+    const half = (ROAD_W[graph.edges[T.ei].cls] ?? 6) / 2
+    const dx = tgt[0] - T.q[0], dz = tgt[1] - T.q[1], L = Math.hypot(dx, dz) || 1, k = Math.max(0, Math.min(T.d, half - 1.4))
+    return { off: T.d > half + 0.6, d: T.d, kerb: [T.q[0] + dx / L * k, T.q[1] + dz / L * k] }
+  }
+  // brake to a stand and get out (F), as a player parks
+  const getOut = async (why) => {
+    let s = await snap()
+    if (!s.in_car) return s
+    await page.evaluate(() => window.__pt.stopDriving())
+    await call('releaseAll')
+    let lim = (await call('clock')) + 5
+    if ((s.car_kmh || 0) > 2) { await call('down', 's'); while ((s.car_kmh || 0) > 2 && (await call('clock')) < lim) { await wait(0.1); s = await snap() } await call('up', 's') }
+    await ev('park_walk', { why, at: [Math.round(s.x), Math.round(s.z)], stage: s.story_stage_id })
+    console.log(`     parked (${why}): getting out to walk`)
+    for (let k = 0; k < 2 && s.in_car; k++) {
+      await call('tap', 'f')
+      lim = (await call('clock')) + 4
+      do { await wait(0.25); s = await snap() } while (s.in_car && (await call('clock')) < lim)
+    }
+    await wait(0.6)
+    return snap()
+  }
+  const nextStage = (id) => { const st = curScene ? curScene.stages : []; const i = st.findIndex((x) => x.id === id); return i >= 0 ? st[i + 1] : null }
+  const FOOT_VERBS = new Set(['go', 'fetch', 'deliver', 'talk'])
+
+  // ---- a journey to where the stage wants him (what `story goto` / `job goto` would jump to)
+  let outOfSeat = 0, drainedAt = 0
+  const travel = async (kind, verb, raw, again = false, depth = 0) => {
+    let s = await awaitUp('before a journey')
     const n0 = s.story_n, st0 = s.job_stage, jl0 = s.job_last, job0 = s.job, sc0 = s.story_scene, mode0 = s.story_mode
-    if (s.job_tx === undefined || !s.job) { await ev('travel_skip', { kind, verb, why: 'no target in the snapshot' }); await call('cmd', raw); await wait(0.3); return }
+    if (depth > 12) { await toolFallback('jump', 'the journey was planned again 12 times', raw); return }
+    // (a stage failed and is being set up again: its target comes back after a moment)
+    if ((s.job_tx === undefined || !s.job) && kind === 'story' && ['job', 'approach', 'play'].includes(s.story_mode)) {
+      const lim = (await call('clock')) + 6
+      while ((s.job_tx === undefined || !s.job) && s.story_n === n0 && (await call('clock')) < lim) { await wait(0.5); s = await snap() }
+      if (s.story_n !== n0) return
+    }
+    if (s.job_tx === undefined || !s.job) {
+      // a talk that began at once (he was close enough), a cut, a line: nothing to go to
+      if (kind === 'story' && !['job', 'approach', 'play'].includes(s.story_mode)) { await ev('travel_skip', { kind, verb, why: `no target: the stage is under way (${s.story_mode})` }); return }
+      // (the scenarios send a `job goto` for each stage a job might have: once it is done there
+      // is none, and the jump would do nothing)
+      if (kind === 'job' && !s.job) { await ev('travel_skip', { kind, verb, why: `no job under way (last ${s.job_last || 'none'})` }); return }
+      await ev('travel_skip', { kind, verb, why: 'no target in the snapshot' })
+      await toolFallback('jump', 'no target in the snapshot', raw)
+      return
+    }
     // a ride stage on the scene's vehicle with him not on it (the scenario's `story mount` did not
     // take, or a follow-on left him elsewhere): mount it again, as the scenario does
     const stg = curScene && curScene.stages.find((x) => x.id === s.story_stage_id)
     if (stg && stg.verb === 'ride' && !s.in_car) {
       const veh = stg.args.split(/\s+/)[0]
       await ev('remount', { vehicle: veh, stage: stg.id })
-      console.log(`     not on the ${veh} for a ride stage: story mount ${veh}`)
-      await call('cmd', `story mount ${veh}`)
+      await toolFallback('mount', `not on the ${veh} for a ride stage`, `story mount ${veh}`)
       const lim = (await call('clock')) + 8
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
-    // a chase or drive stage with no motor (it was wrecked, or he was pulled out): another one, as the scenario gets its first
+    // a chase or drive stage with no motor (it was wrecked, or he was pulled out, or he woke on
+    // foot): another one, as the scenario gets its first
     if (stg && (stg.verb === 'chase' || stg.verb === 'drive') && !s.in_car) {
       await ev('remount', { vehicle: 'hatch (spawned)', stage: stg.id })
-      console.log(`     no motor for a ${stg.verb} stage: spawn hatch; mount`)
-      await call('cmd', 'spawn hatch'); await wait(0.3); await call('cmd', 'mount')
+      await toolFallback('spawn', `no motor for a ${stg.verb} stage`, 'spawn hatch; mount')
       const lim = (await call('clock')) + 8
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
-    let tgt = [s.job_tx, s.job_tz]
-    const mode = s.in_car ? 'drive' : 'foot'
-    const vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
+    let goal = [s.job_tx, s.job_tz]
+    let mode = s.in_car ? 'drive' : 'foot'
+    let vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
+    // a stage he finishes on foot (a door, a talk, a fetch) with the target off the road, or a
+    // talk next: as a player would, park at the kerb nearest it (or here, when it is close),
+    // get out and walk the rest (talks are never through a windscreen)
+    let leg = 'goal', aim = goal
+    const sv = stg ? stg.verb : verb
+    if (kind === 'story' && mode === 'drive' && vehicle === 'car' && FOOT_VERBS.has(sv)) {
+      const k = kerbFor(goal), nx = nextStage(s.story_stage_id)
+      if (sv === 'talk' || (nx && nx.verb === 'talk') || !k || k.off) {
+        if (!k || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 70 || Math.hypot(k.kerb[0] - s.x, k.kerb[1] - s.z) < 25) {
+          s = await getOut(sv === 'talk' ? 'a talk' : nx && nx.verb === 'talk' ? 'a talk next' : 'the target is off the road')
+          if (!s.in_car) { mode = 'foot'; vehicle = '' }
+        } else { leg = 'kerb'; aim = k.kerb }
+      }
+    }
     if (mode === 'foot' && radPerPx === null) await calibrate()
     s = await snap()
-    let route = await plan([s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
-    const r = kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
-    const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r, slow]) => { window.__pt.ap = { pts, mode, vehicle, r, slow, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r, rt.slow || 0])
+    const rFor = () => leg === 'kerb' ? 3.5 : kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
+    let r = rFor()
+    let route = await plan([s.x, s.z], aim, mode === 'foot' ? 'foot' : vehicle)
+    const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r, slow, junc]) => { window.__pt.ap = { pts, mode, vehicle, r, slow, junc, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r, rt.slow || 0, rt.junc || []])
     await setAp(route)
     const start = await call('clock')
-    const budget = start + 45 + route.len / (mode === 'foot' ? 3.2 : vehicle === 'horse' ? 4 : 6) * 2.2
-    await ev('travel_start', { kind, verb, mode, vehicle, from: [Math.round(s.x), Math.round(s.z)], to: tgt.map(Math.round), len: Math.round(route.len), how: route.how, stage: s.story_stage_id, budget: Math.round(budget - start) })
-    console.log(`   travel ${kind}/${verb} ${mode}${vehicle ? ' ' + vehicle : ''} ${Math.round(route.len)} m (${route.how}) stage ${s.story_stage_id}`)
-    let outcome = null, arrivedAt = null, replans = 0, outAt = null
+    const legBudget = (len) => 45 + len / (mode === 'foot' ? 3.2 : vehicle === 'horse' ? 4 : 6) * 2.2
+    let budget = start + legBudget(route.len)
+    await ev('travel_start', { kind, verb, mode, vehicle, from: [Math.round(s.x), Math.round(s.z)], to: goal.map(Math.round), leg, aim: aim.map(Math.round), len: Math.round(route.len), how: route.how, stage: s.story_stage_id, budget: Math.round(budget - start), depth })
+    console.log(`   travel ${kind}/${verb} ${mode}${vehicle ? ' ' + vehicle : ''} ${Math.round(route.len)} m (${route.how})${leg === 'kerb' ? ' to the kerb' : ''} stage ${s.story_stage_id}${depth ? ' (again ' + depth + ')' : ''}`)
+    let outcome = null, arrivedAt = null, replans = 0, outAt = null, replanWhy = null
+    let last = [s.x, s.z, s.in_car]
     try {
       for (;;) {
         await wait(0.25)
+        // (the log on disk kept up to date on a long journey)
+        if (Date.now() - drainedAt > 3000) { drainedAt = Date.now(); await drain() }
         s = await snap()
         if (Date.now() - wallStart > MAX_MIN * 60000) { outcome = 'wall-clock limit'; break }
         if (s.story_n !== n0 || s.story_scene !== sc0) { outcome = 'done'; break }
         if (kind === 'story' && ['cut', 'talk', 'choose'].includes(s.story_mode) && s.story_mode !== mode0) { outcome = 'done'; break }
-        // a story stage is done only when the story moves on; its job failing (wrecked, flogged,
-        // nicked) and being set up again is not that: go after the new target once there is one
+        // down, or a fade (going down, the stage set up again): wait, then plan again from where he is
+        if (isDown(s)) {
+          s = await awaitUp('on the way')
+          if (s.story_n !== n0 || s.story_scene !== sc0) { outcome = 'done'; break }
+          outcome = 'replan'; replanWhy = 'went down or faded'; break
+        }
+        // a jump in position (a story teleport, a stage put him somewhere): plan again from there
+        if (Math.hypot(s.x - last[0], s.z - last[1]) > 25 && s.in_car === last[2]) { outcome = 'replan'; replanWhy = `moved ${Math.round(Math.hypot(s.x - last[0], s.z - last[1]))} m at once`; break }
+        last = [s.x, s.z, s.in_car]
+        // a job's stage moving on is done; a story stage is done only when the story moves on:
+        // its job failing (wrecked, flogged, nicked) and being set up again is not that: go
+        // after the new target once there is one
         if (kind === 'job' && (s.job_stage !== st0 || s.job_last !== jl0 || s.job !== job0)) { outcome = 'done'; break }
         if (kind === 'story' && (s.job_last !== jl0 || !s.job)) {
+          await page.evaluate(() => window.__pt.stopDriving())
+          await call('releaseAll')
+          s = await awaitUp('the stage failed')
           await ev('stage_retry', { stage: s.story_stage_id, job_last: s.job_last })
           const lim = (await call('clock')) + 20
           while ((!s.job || s.job_tx === undefined) && s.story_n === n0 && (await call('clock')) < lim) { await wait(0.5); s = await snap() }
           if (s.story_n !== n0) { outcome = 'done'; break }
           if (!s.job || s.job_tx === undefined) { outcome = 'the stage was not set up again'; break }
-          await page.evaluate(() => window.__pt.stopDriving())
-          return travel(kind, verb, raw, again)
+          outcome = 'replan'; replanWhy = 'the stage was set up again'; break
         }
-        if (s.job_tx !== undefined && Math.hypot(s.job_tx - tgt[0], s.job_tz - tgt[1]) > 6) {
+        if (s.job_tx !== undefined && Math.hypot(s.job_tx - goal[0], s.job_tz - goal[1]) > 6) {
           // the target moved: someone walking (a talk stage) or the next one of a job
-          if (kind === 'job' && Math.hypot(s.job_tx - tgt[0], s.job_tz - tgt[1]) > 25) { outcome = 'done'; break }
-          tgt = [s.job_tx, s.job_tz]
+          if (kind === 'job' && Math.hypot(s.job_tx - goal[0], s.job_tz - goal[1]) > 25) { outcome = 'done'; break }
+          goal = [s.job_tx, s.job_tz]
           if (++replans > 40) { outcome = 'target kept moving'; break }
-          route = await plan([s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
+          if (leg === 'kerb') { const k = kerbFor(goal); if (k) aim = k.kerb } else aim = goal
+          route = await plan([s.x, s.z], aim, mode === 'foot' ? 'foot' : vehicle)
           await setAp(route)
           arrivedAt = null
         }
         const st = await page.evaluate(() => window.__pt.ap ? window.__pt.ap.status : 'none')
+        if (st === 'arrived' && leg === 'kerb') {
+          // at the kerb: out, and walk the rest
+          s = await getOut('at the kerb')
+          if (!s.in_car) { mode = 'foot'; vehicle = '' }
+          leg = 'goal'; aim = goal; r = rFor()
+          if (mode === 'foot' && radPerPx === null) await calibrate()
+          s = await snap()
+          route = await plan([s.x, s.z], aim, mode === 'foot' ? 'foot' : vehicle)
+          await setAp(route)
+          budget = (await call('clock')) + legBudget(route.len)
+          await ev('travel_start', { kind, verb, mode, vehicle, from: [Math.round(s.x), Math.round(s.z)], to: goal.map(Math.round), leg, aim: aim.map(Math.round), len: Math.round(route.len), how: route.how, stage: s.story_stage_id, budget: Math.round(budget - (await call('clock'))), depth, walk: true })
+          last = [s.x, s.z, s.in_car]
+          continue
+        }
         if (st === 'arrived') {
           // a job's target may be a horse or a trap that has moved on: arrived only within reach of it
           const near = s.job_tx === undefined || Math.hypot(s.job_tx - s.x, s.job_tz - s.z) <= r + 1.0
           if (kind === 'job' && !near && ++replans <= 40) {
             await wait(0.3); s = await snap()
-            tgt = [s.job_tx, s.job_tz]
-            route = await plan([s.x, s.z], tgt, mode === 'foot' ? 'foot' : vehicle)
+            goal = aim = [s.job_tx, s.job_tz]
+            route = await plan([s.x, s.z], aim, mode === 'foot' ? 'foot' : vehicle)
             await setAp(route)
             continue
           }
@@ -730,7 +902,6 @@ async function play(browser, base, todo, dir, label) {
         }
         if (st === 'stuck') { outcome = 'stuck'; break }
         if (s.clock > budget) { outcome = 'took too long'; break }
-        if (s.dead) { outcome = 'dead'; break }
         // driving and out of the seat (pulled out by Mallone's lads, thrown off): on his feet
         // again, start over, which gets him back in a vehicle as a player would
         if (mode === 'drive' && !s.in_car && !s.boarding && !s.ragdoll) {
@@ -744,23 +915,27 @@ async function play(browser, base, todo, dir, label) {
     }
     s = await snap()
     const left = s.job_tx !== undefined ? Math.round(Math.hypot(s.job_tx - s.x, s.job_tz - s.z)) : null
-    await ev('travel_end', { kind, verb, outcome, secs: Math.round(s.clock - start), at: [Math.round(s.x), Math.round(s.z)], left })
-    console.log(`     -> ${outcome} after ${Math.round(s.clock - start)} s${left !== null ? `, ${left} m left` : ''}`)
+    await ev('travel_end', { kind, verb, outcome, why: replanWhy || undefined, secs: Math.round(s.clock - start), at: [Math.round(s.x), Math.round(s.z)], left, leg })
+    console.log(`     -> ${outcome}${replanWhy ? ' (' + replanWhy + ')' : ''} after ${Math.round(s.clock - start)} s${left !== null ? `, ${left} m left` : ''}`)
+    if (outcome === 'replan') {
+      await ev('travel_replan', { why: replanWhy, stage: s.story_stage_id, at: [Math.round(s.x), Math.round(s.z)], depth: depth + 1 })
+      return travel(kind, verb, raw, again, depth + 1)
+    }
     // there in a vehicle and the stage wants him on foot (a talk, a fetch): get down and walk it, as a player would
     if (outcome === 'arrived, the stage did not complete' && s.in_car && !again) {
       await ev('dismount', { stage: s.story_stage_id, verb, at: [Math.round(s.x), Math.round(s.z)] })
       console.log('     dismounting to finish the stage on foot')
       await call('tap', 'f'); await wait(2.5)
-      return travel(kind, verb, raw, true)
+      return travel(kind, verb, raw, true, depth + 1)
     }
     if (outcome === 'out of the seat') {
       outOfSeat++
       await ev('remount', { stage: s.story_stage_id, why: 'out of the seat' })
-      return travel(kind, verb, raw, again)
+      return travel(kind, verb, raw, again, depth + 1)
     }
     if (!['done', 'arrived'].includes(outcome)) {
       await ev('travel_fallback', { kind, verb, why: outcome, at: [Math.round(s.x), Math.round(s.z)], left, cmd: raw })
-      await call('cmd', raw); await wait(0.3)
+      await toolFallback('jump', `journey ${outcome}`, raw, { left })
     }
   }
 
@@ -807,7 +982,7 @@ async function play(browser, base, todo, dir, label) {
             while (s.in_car && (await call('clock')) - start < 600) {
               await wait(0.5); s = await snap()
               still = (s.car_kmh || 0) < 1 ? still + 0.5 : 0
-              if (still > 40) { await ev('travel_fallback', { kind: 'passenger', why: 'the ride stood still for 40 s', at: [Math.round(s.x), Math.round(s.z)], cmd: st.raw }); await call('cmd', st.raw); await wait(0.3); break }
+              if (still > 40) { await ev('travel_fallback', { kind: 'passenger', why: 'the ride stood still for 40 s', at: [Math.round(s.x), Math.round(s.z)], cmd: st.raw }); await toolFallback('jump', 'the ride stood still for 40 s', st.raw); break }
             }
             await ev('ride_end', { secs: Math.round((await call('clock')) - start), in_car: s.in_car })
             break
@@ -820,7 +995,7 @@ async function play(browser, base, todo, dir, label) {
             if (s.story_scene !== a[0]) {
               await ev('continuity_jump', { want: a[0], was: s.story_scene, done: s.story_done })
               chapter.warnings.push(`${a[0]} did not follow on by itself (story_scene "${s.story_scene}"): jumped with story start`)
-              await call('cmd', `story start ${a[0]}`); await wait(0.3)
+              await toolFallback('start', `${a[0]} did not follow on by itself`, `story start ${a[0]}`)
             } else await ev('followed_on', { scene: a[0], at: [Math.round(s.x), Math.round(s.z)] })
             break
           }
@@ -854,7 +1029,12 @@ async function play(browser, base, todo, dir, label) {
             break
           }
           default:
-            if (PASS_THROUGH.has(st.op)) { await ev('cmd', st.raw); await call('cmd', st.raw); await wait(0.08) }
+            if (PASS_THROUGH.has(st.op)) {
+              // (never while he is down: a `spawn` or a `mount` then lands at the wreck, and he
+              // wakes somewhere else)
+              if ((await snap()).dead) await awaitUp(`before "${st.raw}"`)
+              await ev('cmd', st.raw); await call('cmd', st.raw); await wait(0.08)
+            }
             else chapter.warnings.push(`step not understood: ${st.raw}`)
         }
       } catch (e) {
@@ -878,7 +1058,7 @@ async function play(browser, base, todo, dir, label) {
   await page.close()
   await Promise.all(writes)
   fs.closeSync(logFile)
-  return { frames, clk, clock0, endClock, warnings, chapters, loadSeconds, realSeconds: Math.round((Date.now() - t0) / 1000) }
+  return { frames, clk, clock0, endClock, warnings, chapters, loadSeconds, realSeconds: Math.round((Date.now() - t0) / 1000), toolFallbacks }
 }
 
 // ------------------------------------------------------------------ the log
@@ -1098,6 +1278,39 @@ const CODE = {
   hud: 'core/src/app.rs (toasts, place and district names), core/src/jobs.rs (patches)',
 }
 
+// Which findings are the tool's and which the game's (`source`, with `sourceWhy`): the tool's own
+// journeys that failed or were blocked, its fallbacks, what a fallback jump left behind (a jump,
+// a camera cut, things popping) and what follows in a stage it jumped (a timeout, a failed
+// check, a long stage); a crash, a burnt-out car or going down after the driver hit things
+// again and again. The rest is the game's. A journey that arrived and the stage did not finish,
+// or a scene vehicle not there for a ride stage, stays the game's. (Logs from before the tool
+// logged `tool_fallback` are read from `travel_fallback`.)
+function tagSources(F, events, snaps) {
+  const tools = events.filter((e) => e.type === 'tool_fallback')
+  if (!tools.length) for (const e of events) if (e.type === 'travel_fallback') tools.push({ vt: e.vt, data: { what: 'jump', why: 'journey ' + e.data.why, n: stateAt(snaps, e.vt).story_n ?? null } })
+  const jumpSpans = tools.filter((e) => e.data.what !== 'spawn').map((e) => [e.vt - 1, e.vt + 5, e.data.why])
+  const notGame = (why) => !/did not complete/.test(why || '')
+  // the stages (by story_n) that had a tool jump, and the time of the first in each
+  const jumpedStage = new Map()
+  for (const e of tools) if (e.data.what !== 'spawn' && notGame(e.data.why) && e.data.n !== null && !jumpedStage.has(e.data.n)) jumpedStage.set(e.data.n, [e.vt, e.data.why])
+  const knocks = events.filter((e) => (e.type === 'ap_hit' || e.type === 'ap_stuck') && e.data.mode === 'drive').map((e) => e.vt)
+  for (const f of F) {
+    let why = null
+    if (f.category === 'tool') why = 'a tool fallback'
+    else if (f.category === 'travel' && !/did not complete|when ride stage/.test(f.title)) why = /^blocked/.test(f.title) ? 'the driver was blocked (look at the frames for a game obstacle)' : 'a journey of the tool failed'
+    else if (['teleport', 'camera', 'popin'].includes(f.category)) { const j = jumpSpans.find(([a, b]) => f.vt >= a && f.vt <= b); if (j) why = `the tool's jump (${j[2]})` }
+    else if (['timeout', 'check', 'stuck', 'objective'].includes(f.category)) {
+      const j = jumpedStage.get(f.n)
+      if (j) why = `the tool jumped in this stage (${j[1]})`
+      else if (f.category === 'objective' && /did not go down/.test(f.title) && knocks.some((t) => t >= f.vt - 5 && t <= f.vt + 65)) why = 'the driver was blocked'
+    } else if (['death', 'joblost', 'car', 'geometry'].includes(f.category)) {
+      if (knocks.filter((t) => t <= f.vt + 1 && t >= f.vt - 45).length >= 2) why = 'the driver hit things again and again just before'
+    }
+    f.source = why ? 'tool' : 'game'
+    if (why) f.sourceWhy = why
+  }
+}
+
 function analyse(dir, sceneLabel) {
   const meta = fs.existsSync(path.join(dir, 'meta.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) : {}
   const { snaps, events } = readLog(dir)
@@ -1112,7 +1325,7 @@ function analyse(dir, sceneLabel) {
   // spans of things that explain a jump: commands, fallbacks, scene starts, cuts, stage changes
   const explained = []
   for (const e of events) {
-    if (['cmd', 'travel_fallback', 'scene', 'continuity_jump', 'start'].includes(e.type)) explained.push([e.vt - 0.4, e.vt + 2.0])
+    if (['cmd', 'travel_fallback', 'tool_fallback', 'scene', 'continuity_jump', 'start'].includes(e.type)) explained.push([e.vt - 0.4, e.vt + 2.0])
     if (e.type === 'letterbox' || e.type === 'fade') explained.push([e.vt - 0.6, e.vt + 0.8])
   }
   let prev = null
@@ -1153,7 +1366,7 @@ function analyse(dir, sceneLabel) {
     add({ t: e.vt, severity: sev, category: e.type === 'http' ? 'http' : 'console', title: `${e.type}: ${msg.slice(0, 140)}`, detail: msg.slice(0, 600), key, counter: seen[key] })
   }
   for (const e of events) if (e.type === 'dismount') add({ t: e.vt, severity: 'low', category: 'objective', title: `stage ${e.data.stage} (${e.data.verb}) did not finish with him there in a vehicle`, detail: `at (${e.data.at}); the run got down and walked it. If it needs him on foot, the objective should say so`, key: `dismount ${e.data.stage}` })
-  for (const e of events) if (e.type === 'remount') add({ t: e.vt, severity: 'med', category: 'travel', title: `not on the ${e.data.vehicle} when ride stage ${e.data.stage} began`, detail: '`story mount` did not take (or he had got down): the run mounted again. Check the frames: is the vehicle where the stage expects it?', key: `remount ${e.data.stage}` })
+  for (const e of events) if (e.type === 'remount' && e.data.vehicle && !/spawned/.test(e.data.vehicle)) add({ t: e.vt, severity: 'med', category: 'travel', title: `not on the ${e.data.vehicle} when ride stage ${e.data.stage} began`, detail: '`story mount` did not take (or he had got down): the run mounted again. Check the frames: is the vehicle where the stage expects it?', key: `remount ${e.data.stage}` })
   // -- travel that had to jump
   for (const x of travels) if (x.end && !['done', 'arrived'].includes(x.end.outcome)) add({ t: x.b, severity: x.end.outcome === 'arrived, the stage did not complete' ? 'med' : 'low', category: 'travel', title: `${x.data.kind} journey ${x.end.outcome} (stage ${x.data.stage}, ${x.data.mode}${x.data.vehicle ? ' ' + x.data.vehicle : ''})`, detail: `from ${x.data.from} to ${x.data.to}, route ${x.data.len} m (${x.data.how}); after ${x.end.secs} s at ${x.end.at}, ${x.end.left} m left; fell back to the jump. ${x.end.outcome === 'arrived, the stage did not complete' ? 'He stood on the target and the stage did not finish.' : 'Look at the frames: a wall, a fence, a parked car, or the driver.'}`, key: `travel ${x.data.stage}` })
   // -- blocked on the way (the driver jumping, sidestepping or reversing at one spot), even when it got there in the end
@@ -1309,6 +1522,14 @@ function analyse(dir, sceneLabel) {
       lastEnd = null
     }
   }
+  // -- what the tool did that a player could not (a jump, a mount, a spawned car, a scene
+  // started): each is a finding of its own, and marks what followed from it as the tool's
+  const tools = events.filter((e) => e.type === 'tool_fallback')
+  for (const e of tools) {
+    if (e.data.what === 'jump' && /^journey /.test(e.data.why)) continue // (the travel finding says it)
+    add({ t: e.vt, severity: e.data.what === 'spawn' ? 'low' : 'med', category: 'tool', title: `tool fallback (${e.data.what}): ${e.data.why}`, detail: `${e.data.cmd ? 'sent `' + e.data.cmd + '`' : ''} at (${e.data.at}), stage ${e.data.stage}`, key: `tool ${e.data.what} ${e.data.stage}`, code: 'harness/playthrough.mjs' })
+  }
+  tagSources(F, events, snaps)
   // group repeats of the same thing
   const out = []
   const byKey = {}
@@ -1353,6 +1574,12 @@ function timeline(dir) {
       case 'travel_start': T.push([e.vt, 'travel', `${d.kind} ${d.mode}${d.vehicle ? ' ' + d.vehicle : ''} ${d.len} m to ${d.to} (${d.how})`]); break
       case 'travel_end': T.push([e.vt, 'travel', `${d.outcome} after ${d.secs} s${d.left != null ? ', ' + d.left + ' m left' : ''}`]); break
       case 'travel_fallback': T.push([e.vt, 'fallback', `${d.why}: ${d.cmd}`]); break
+      case 'tool_fallback': T.push([e.vt, 'tool', `${d.what}: ${d.why}${d.cmd ? ' (' + d.cmd + ')' : ''}`]); break
+      case 'travel_replan': T.push([e.vt, 'travel', `planned again: ${d.why}`]); break
+      case 'park_walk': T.push([e.vt, 'travel', `parked to walk (${d.why})`]); break
+      case 'down': T.push([e.vt, 'down', `down (${d.why}) at ${d.at}`]); break
+      case 'woke': T.push([e.vt, 'down', `came to at ${d.at}, ${d.moved} m away, after ${d.secs} s`]); break
+      case 'ap_hit': T.push([e.vt, 'travel', `hit something at (${d.x}, ${d.z}), try ${d.tries}`]); break
       case 'ride_start': case 'ride_end': T.push([e.vt, 'ride', e.type === 'ride_start' ? 'driven' : `out after ${d.secs} s`]); break
       case 'timeout': T.push([e.vt, 'timeout', d.step]); break
       case 'check': T.push([e.vt, d.ok ? 'check' : 'FAILED', d.check]); break
@@ -1383,35 +1610,42 @@ function writeReport(bdir) {
     const T = timeline(path.join(bdir, d))
     const vid = `v-${d}`
     const seek = (t, text) => `<a class="seek" href="#${esc(d)}" data-v="${vid}" data-t="${Math.max(0, t - 1).toFixed(1)}">${text ?? mmss(t)}</a>`
-    const rows = fs_.map((f) => `<tr class="sev-${f.severity}"><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${seek(f.vt)}${f.repeats && f.repeats.length ? `<div class="muted">+${f.repeats.length}: ${f.repeats.slice(0, 6).map((r) => seek(r.t, r.at)).join(' ')}</div>` : ''}</td>
+    const isTool = (f) => f.source === 'tool'
+    const row = (f) => `<tr class="sev-${f.severity}"><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${seek(f.vt)}${f.repeats && f.repeats.length ? `<div class="muted">+${f.repeats.length}: ${f.repeats.slice(0, 6).map((r) => seek(r.t, r.at)).join(' ')}</div>` : ''}</td>
       <td><a href="${esc(d)}/${esc(f.frame)}" target="_blank"><img loading="lazy" src="${esc(d)}/${esc(f.frame)}"></a></td>
-      <td><b>${esc(f.title)}</b>${f.visual ? ' <span class="tag">seen</span>' : ''}<div>${esc(f.detail || '')}</div><div class="muted">${esc(f.category)} · ${esc(f.storyScene || '')} stage <code>${esc(f.stage)}</code> ${f.pos ? '· (' + f.pos.join(', ') + ')' : ''} ${esc(f.place || '')}</div><div class="muted">code: ${esc(f.code || '')}</div>${f.task ? `<div class="muted">task: ${esc(f.task)}</div>` : ''}<details><summary>repro</summary><pre>${esc(repro(f, meta))}</pre></details></td></tr>`).join('\n')
+      <td><b>${esc(f.title)}</b>${f.visual ? ' <span class="tag">seen</span>' : ''}<div>${esc(f.detail || '')}</div><div class="muted">${esc(f.category)} · ${esc(f.storyScene || '')} stage <code>${esc(f.stage)}</code> ${f.pos ? '· (' + f.pos.join(', ') + ')' : ''} ${esc(f.place || '')}</div><div class="muted">code: ${esc(f.code || '')}</div>${f.task ? `<div class="muted">task: ${esc(f.task)}</div>` : ''}${f.sourceWhy ? `<div class="muted">tool: ${esc(f.sourceWhy)}</div>` : ''}<details><summary>repro</summary><pre>${esc(repro(f, meta))}</pre></details></td></tr>`
+    const gameF = fs_.filter((f) => !isTool(f)), toolF = fs_.filter(isTool)
+    const rows = gameF.map(row).join('\n'), toolRows = toolF.map(row).join('\n')
     const tl = T.map(([t, k, v]) => `<tr class="k-${esc(k)}"><td>${seek(t)}</td><td>${esc(k)}</td><td>${esc(String(v).slice(0, 220))}</td></tr>`).join('\n')
     const counts = { high: 0, med: 0, low: 0 }
-    for (const f of fs_) counts[f.severity]++
+    for (const f of gameF) counts[f.severity]++
     const sheetsList = fs.existsSync(path.join(bdir, d, 'sheets')) ? fs.readdirSync(path.join(bdir, d, 'sheets')).filter((f) => f.endsWith('.jpg')).sort() : []
     sections.push(`<section id="${esc(d)}"><h2>${esc(d)} <span class="muted">${esc(meta.title || '')}</span></h2>
-<p class="meta">${meta.continuous ? 'continuous: ' + esc((meta.chapters || []).map((c) => c.scene + (c.finished ? '' : ' (not finished)')).join(' → ')) + ' · ' : ''}${mmss(meta.seconds)} played · ${meta.realSeconds} s to film · ${meta.client} · ${esc(meta.audio || '')} · ${meta.finished ? 'finished' : '<b>not finished</b>'} · <span class="sev high">${counts.high}</span> <span class="sev med">${counts.med}</span> <span class="sev low">${counts.low}</span></p>
+<p class="meta">${meta.continuous ? 'continuous: ' + esc((meta.chapters || []).map((c) => c.scene + (c.finished ? '' : ' (not finished)')).join(' → ')) + ' · ' : ''}${mmss(meta.seconds)} played · ${meta.realSeconds} s to film · ${meta.client} · ${esc(meta.audio || '')} · ${meta.finished ? 'finished' : '<b>not finished</b>'} · <span class="sev high">${counts.high}</span> <span class="sev med">${counts.med}</span> <span class="sev low">${counts.low}</span> game · ${toolF.length} the tool's${meta.toolFallbacks ? ` · ${meta.toolFallbacks} tool fallbacks` : ''}</p>
 <video id="${vid}" controls preload="metadata"><source src="${esc(d)}/video.mp4" type="video/mp4"><source src="${esc(d)}/video-small.mp4" type="video/mp4"></video>
 ${(meta.chapters || []).length > 1 ? `<p>Chapters: ${meta.chapters.map((c) => seek(c.start, esc(c.scene))).join(' · ')}</p>` : ''}
 ${meta.warnings && meta.warnings.length ? `<details class="warn" open><summary>${meta.warnings.length} notes from the run</summary><ul>${meta.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
-<h3>Findings (${fs_.length})</h3>${fs_.length ? `<table class="find"><thead><tr><th>sev</th><th>at</th><th>frame</th><th>what</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">none</p>'}
+<h3>Findings in the game (${gameF.length})</h3>${gameF.length ? `<table class="find"><thead><tr><th>sev</th><th>at</th><th>frame</th><th>what</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">none</p>'}
+<details class="toolf"${toolF.length ? '' : ' hidden'}><summary>Caused by the tool (${toolF.length}): its fallbacks and failed journeys, and what followed from them</summary><table class="find"><tbody>${toolRows}</tbody></table></details>
 <details><summary>Timeline (${T.length} events)</summary><div class="tl"><table><tbody>${tl}</tbody></table></div></details>
 <details><summary>Contact sheets (${sheetsList.length})</summary>${sheetsList.map((f) => `<a href="${esc(d)}/sheets/${esc(f)}" target="_blank">${esc(f)}</a>`).join(' · ')}</details>
 <p class="muted">Files: <a href="${esc(d)}/log.jsonl">log.jsonl</a> · <a href="${esc(d)}/findings.json">findings.json</a> · <a href="${esc(d)}/meta.json">meta.json</a></p></section>`)
   }
   const counts = { high: 0, med: 0, low: 0 }
   const byCat = {}
-  for (const f of all) { counts[f.severity]++; byCat[f.category] = (byCat[f.category] || 0) + 1 }
+  const toolAll = all.filter((f) => f.source === 'tool'), gameAll = all.filter((f) => f.source !== 'tool')
+  for (const f of gameAll) { counts[f.severity]++; byCat[f.category] = (byCat[f.category] || 0) + 1 }
+  const toolCounts = { high: 0, med: 0, low: 0 }, toolCat = {}
+  for (const f of toolAll) { toolCounts[f.severity]++; toolCat[f.category] = (toolCat[f.category] || 0) + 1 }
   // the worst five: by severity, then what breaks play first, at most one from a run (a failed
   // run of the tool itself, `-try`, is left out)
   const W = { gameplay: 9, death: 8, check: 7, teleport: 7, popin: 6, joblost: 6, staging: 5, camera: 4, story: 4, continuity: 4, timeout: 3 }
   const worst = []
-  for (const f of [...all].filter((f) => !/-try\d/.test(f.dir)).sort((a, b) => SEV[b.severity] - SEV[a.severity] || (W[b.category] || 1) - (W[a.category] || 1) || (b.visual ? 1 : 0) - (a.visual ? 1 : 0) || (b.count || 1) - (a.count || 1))) {
+  for (const f of gameAll.filter((f) => !/-try\d/.test(f.dir)).sort((a, b) => SEV[b.severity] - SEV[a.severity] || (W[b.category] || 1) - (W[a.category] || 1) || (b.visual ? 1 : 0) - (a.visual ? 1 : 0) || (b.count || 1) - (a.count || 1))) {
     if (worst.length < 5 && !worst.some((w) => w.dir === f.dir)) worst.push(f)
   }
   const worstHtml = worst.map((f) => `<li><span class="sev ${f.severity}">${f.severity}</span> <a href="#${esc(f.dir)}">${esc(f.dir)}</a> ${`<a class="seek" href="#${esc(f.dir)}" data-v="v-${esc(f.dir)}" data-t="${Math.max(0, f.vt - 1).toFixed(1)}">${f.at}</a>`} <b>${esc(f.title)}</b> <span class="muted">${esc(f.category)}</span></li>`).join('')
-  fs.writeFileSync(path.join(bdir, 'findings.json'), JSON.stringify({ batch: name, made: new Date().toISOString(), counts, byCategory: byCat, findings: all }, null, 1))
+  fs.writeFileSync(path.join(bdir, 'findings.json'), JSON.stringify({ batch: name, made: new Date().toISOString(), counts, byCategory: byCat, tool: { counts: toolCounts, byCategory: toolCat }, findings: all }, null, 1))
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Playthrough ${esc(name)}</title>
 <style>
 :root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--line:#e3e0d8;--card:#fff;--accent:#9a5b13;--hi:#c0392b;--med:#d98b10;--lo:#6c7a89}
@@ -1430,9 +1664,10 @@ pre{white-space:pre-wrap;font-size:.8em;background:rgba(127,127,127,.12);padding
 @media (max-width:700px){.find img{width:120px}}
 </style></head><body><main>
 <h1>Playthrough: ${esc(name)}</h1>
-<p class="muted">Every story scene played through in the game at real speed by <code>harness/playthrough.mjs</code>: walked, driven and ridden over the road network, fights, choices and cut scenes as they play. Automatic findings come from the log; findings marked <span class="tag">seen</span> come from looking at the frames (<code>visual.json</code>). Click a time to jump the video there.</p>
-<div class="summary"><div><b>${all.length}</b> findings<br><span class="sev high">${counts.high} high</span> <span class="sev med">${counts.med} med</span> <span class="sev low">${counts.low} low</span></div>
+<p class="muted">Every story scene played through in the game at real speed by <code>harness/playthrough.mjs</code>: walked, driven and ridden over the road network, fights, choices and cut scenes as they play. Automatic findings come from the log; those the tool caused (its fallback jumps, its failed journeys and what followed from them) are counted apart and listed under each run's findings in the game; findings marked <span class="tag">seen</span> come from looking at the frames (<code>visual.json</code>). Click a time to jump the video there.</p>
+<div class="summary"><div><b>${gameAll.length}</b> findings in the game<br><span class="sev high">${counts.high} high</span> <span class="sev med">${counts.med} med</span> <span class="sev low">${counts.low} low</span></div>
 <div>By category: ${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</div>
+<div><b>${toolAll.length}</b> caused by the tool<br><span class="muted">${Object.entries(toolCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ${v}`).join(' · ') || 'none'}</span></div>
 <div>Runs: ${dirs.map((d) => `<a href="#${esc(d)}">${esc(d)}</a>`).join(' · ')}</div></div>
 <h3>The worst five</h3><ol>${worstHtml}</ol>
 ${sections.join('\n')}
@@ -1441,8 +1676,8 @@ ${sections.join('\n')}
 document.addEventListener('click', (e) => { const a = e.target.closest('a.seek'); if (!a) return; const v = document.getElementById(a.dataset.v); if (!v) return; e.preventDefault(); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); v.currentTime = Number(a.dataset.t); v.play().catch(() => {}) })
 </script></body></html>`
   fs.writeFileSync(path.join(bdir, 'report.html'), html)
-  writeTasksDraft(bdir, all)
-  return { counts, byCat, n: all.length, dirs }
+  writeTasksDraft(bdir, gameAll)
+  return { counts, byCat, n: gameAll.length, tool: toolAll.length, dirs }
 }
 
 function repro(f, meta) {
@@ -1471,7 +1706,7 @@ async function launch() {
 async function finish(browser, base, bdir, d, label, shot, extra) {
   const dir = path.join(bdir, d)
   const enc = encode(dir, shot)
-  const meta = { label, client, size: `${W}x${H}`, made: new Date().toISOString(), seconds: Math.round(enc.total * 10) / 10, realSeconds: shot.realSeconds, loadSeconds: shot.loadSeconds, frames: enc.frames, audio: enc.audioNote, warnings: shot.warnings, chapters: shot.chapters, finished: shot.chapters.length > 0 && shot.chapters.every((c) => c.finished), travel: !noTravel, every: EVERY, ...extra }
+  const meta = { label, client, size: `${W}x${H}`, made: new Date().toISOString(), seconds: Math.round(enc.total * 10) / 10, realSeconds: shot.realSeconds, loadSeconds: shot.loadSeconds, frames: enc.frames, audio: enc.audioNote, warnings: shot.warnings, chapters: shot.chapters, finished: shot.chapters.length > 0 && shot.chapters.every((c) => c.finished), travel: !noTravel, every: EVERY, toolFallbacks: shot.toolFallbacks, ...extra }
   meta.mb = Math.round((fs.statSync(path.join(dir, 'video.mp4')).size / 1048576) * 10) / 10
   meta.mbSmall = fs.existsSync(path.join(dir, 'video-small.mp4')) ? Math.round((fs.statSync(path.join(dir, 'video-small.mp4')).size / 1048576) * 10) / 10 : 0
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta, null, 1))
@@ -1481,7 +1716,7 @@ async function finish(browser, base, bdir, d, label, shot, extra) {
   const f = analyse(dir, d)
   fs.writeFileSync(path.join(dir, 'findings.json'), JSON.stringify(f, null, 1))
   writeReport(bdir)
-  console.log(`   ${d}: ${meta.seconds} s of video, ${meta.mb} MB (${meta.mbSmall} MB small), ${enc.frames} frames, ${enc.audioNote}; ${f.length} findings (${f.filter((x) => x.severity === 'high').length} high); ${meta.realSeconds} s to film`)
+  console.log(`   ${d}: ${meta.seconds} s of video, ${meta.mb} MB (${meta.mbSmall} MB small), ${enc.frames} frames, ${enc.audioNote}; ${f.filter((x) => x.source !== 'tool').length} findings in the game (${f.filter((x) => x.source !== 'tool' && x.severity === 'high').length} high), ${f.filter((x) => x.source === 'tool').length} the tool's; ${meta.toolFallbacks ?? '?'} tool fallbacks; ${meta.realSeconds} s to film`)
 }
 
 if (analyseBatch || reportBatch || sheetsBatch) {
@@ -1494,9 +1729,9 @@ if (analyseBatch || reportBatch || sheetsBatch) {
     for (const d of dirs) { extractFrames(path.join(bdir, d)); await sheets(browser, `http://127.0.0.1:${port}`, path.join(bdir, d), `${path.basename(bdir)}/${d}`) }
     await browser.close(); server.close()
   }
-  if (analyseBatch) for (const d of dirs) { const f = analyse(path.join(bdir, d), d); fs.writeFileSync(path.join(bdir, d, 'findings.json'), JSON.stringify(f, null, 1)); console.log(`${d}: ${f.length} findings`) }
+  if (analyseBatch) for (const d of dirs) { const f = analyse(path.join(bdir, d), d); fs.writeFileSync(path.join(bdir, d, 'findings.json'), JSON.stringify(f, null, 1)); console.log(`${d}: ${f.filter((x) => x.source !== 'tool').length} findings in the game, ${f.filter((x) => x.source === 'tool').length} the tool's`) }
   const r = writeReport(bdir)
-  console.log(`report: ${path.join(bdir, 'report.html')} (${r.n} findings: ${r.counts.high} high, ${r.counts.med} med, ${r.counts.low} low)`)
+  console.log(`report: ${path.join(bdir, 'report.html')} (${r.n} findings in the game: ${r.counts.high} high, ${r.counts.med} med, ${r.counts.low} low; ${r.tool} the tool's)`)
 } else {
   const ids = sceneIds()
   const wantList = sceneArg ? sceneArg.split(',').map((s) => s.trim()).filter(Boolean) : []
@@ -1531,7 +1766,7 @@ if (analyseBatch || reportBatch || sheetsBatch) {
   await browser.close()
   server.close()
   const r = writeReport(bdir)
-  console.log(`batch ${batch}: ${jobs.length} runs in ${Math.round((Date.now() - T0) / 60000)} min; ${r.n} findings (${r.counts.high} high, ${r.counts.med} med, ${r.counts.low} low)`)
+  console.log(`batch ${batch}: ${jobs.length} runs in ${Math.round((Date.now() - T0) / 60000)} min; ${r.n} findings in the game (${r.counts.high} high, ${r.counts.med} med, ${r.counts.low} low); ${r.tool} the tool's`)
   console.log(`report: ${path.join(bdir, 'report.html')}`)
   process.exit(failed ? 1 : 0)
 }

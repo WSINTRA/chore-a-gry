@@ -45,7 +45,10 @@ damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and 
 (Hagg Wood, a hedgerow lane and the grass of The Green at boot height, with bursts for the wind). `fire` sets cars alight on The Green
 and films them through the burn: the engine catching, the explosion, the wreck ablaze near, at 30 m
 and 80 m, toward and away from the low sun, smouldering a minute later, at noon, at dusk, and three
-at once at night (it checks the frame rate with three burning in view).
+at once at night (it checks the frame rate with three burning in view). `small-faults` goes back to
+the small model and texture faults of the playthrough, each where it was seen (a damaged engine's
+smoke with no stand-in diamonds on WebGL, `fx_stand_ins == 0`; Abraham's hat; the shops' backs and
+fronts; a knockdown; puddles; a moor track): run it on both clients.
 
 The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
 default); `--quality low` runs a scenario with it. Low turns off: reflections of the scene in wet
@@ -57,6 +60,12 @@ a run shows what frames cost (`fps` in the report is then the real rate).
 `node load.mjs [--client webgpu|webgl] [--runs 3] [--pkg <folder>]` measures start-up: megabytes
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
 cached (`--pkg` serves another build in place of the present one, to compare).
+
+`node gpu/gpuprobe.mjs [--toggles] [--profile] [--size WxH] [--repeat N]` measures what a frame of
+the WebGPU client costs at eight heavy spots: frame and wasm time, GPU time per pass (timestamp
+queries it adds itself), draws, triangles, GPU memory, and each renderer feature turned off in
+turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` from it
+(`tasks/gpu.md`).
 
 ## The town and where to stand in it
 

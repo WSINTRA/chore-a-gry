@@ -110,3 +110,5 @@ shot parked-driven-off
 key w up
 hold space 1.5
 state driven-off
+# nothing parked or driving was taken away in view all run
+expect cars_gone_in_sight == 0

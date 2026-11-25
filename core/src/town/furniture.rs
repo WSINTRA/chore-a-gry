@@ -59,8 +59,15 @@ impl Gen {
         let u = unit(sub(b, a));
         let a = add(a, mul(u, (len - n as f32 * RAIL_PANEL) * 0.5));
         let yaw = yaw_along(u);
+        // (a panel that would stand in a carriageway is left out: a run along a road that
+        // curves, or into the next road at a junction, came off the pavement)
+        let net = roads::net();
+        let kerb = |p: P| net.clearance(p, |e| e.class.traffic(), |c| c.half()) >= 0.3;
         for i in 0..n {
             let c = add(a, mul(u, (i as f32 + 0.5) * RAIL_PANEL));
+            if !kerb(add(c, mul(u, -RAIL_PANEL * 0.5))) || !kerb(add(c, mul(u, RAIL_PANEL * 0.5))) {
+                continue;
+            }
             let y = ground_y(c[0], c[1]) + PAVE_Y;
             self.lifted(y, |g| {
                 g.model0_part(PropModel::Railing, "panel", c[0], c[1], yaw);

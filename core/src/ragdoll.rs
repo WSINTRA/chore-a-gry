@@ -64,6 +64,14 @@ impl Ragdoll {
             // model +x (left) maps to world (cos, 0, -sin); +z (forward) to (sin, 0, cos)
             p[i] = v3(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c);
         }
+        // no point starts in the ground: the feet (3 cm up, their radius 10 cm) were pushed out of
+        // it on the first step with nothing taken off their speed, which the integration read as
+        // 4 m/s upwards, and a man punched down was flung feet first a metre into the air (P37,
+        // the dealer at the horse fair). The whole body is raised, so its proportions hold.
+        let lift = p.iter().map(|q| ground_y(q.x, q.z) + POINT_R - q.y).fold(0.0f32, f32::max);
+        for q in p.iter_mut() {
+            q.y += lift;
+        }
         let mut len = [0.0; 10];
         for (k, (a, b)) in LINKS.iter().enumerate() {
             len[k] = (p[*a] - p[*b]).norm();

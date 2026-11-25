@@ -1,4 +1,4 @@
-# WebGPU look: a car's headlamps on a dark country lane at 23:00, from behind, from the verge as it passes, and from in front; then the tail lamps on the road behind it (the WebGL client ignores `time`)
+# WebGPU look: a car's headlamps on a dark country lane at 23:00, from behind, from the verge as it passes, and from in front; then the tail lamps on the road behind it (the WebGL client follows `time` with its one light, fill and painted sky only)
 hud off
 time 23
 tp -1786 -760 3.142

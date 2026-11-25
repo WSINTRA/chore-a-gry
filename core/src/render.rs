@@ -29,6 +29,7 @@ mod people;
 pub(crate) use people::*;
 mod cars;
 use cars::*;
+pub(crate) use cars::{car_frame, model_set};
 mod traps;
 use traps::*;
 mod far;
@@ -510,8 +511,8 @@ impl Render {
         if let Some(sky) = self.sky {
             scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
         }
-        // lamps are on from dusk to dawn, on a client that has a dusk
-        let lamps_on = self.caps.time_of_day && !(5.2..20.2).contains(&self.hour);
+        // lamps are on from dusk to dawn (the sun under 3 degrees), on a client that has a dusk
+        let lamps_on = self.caps.time_of_day && crate::sun::sun_at(self.hour)[1] < 0.052;
         self.far.sync(scene, &self.mats, sim, moved, lamps_on);
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
         self.extra.sync(scene, &self.mats, sim);

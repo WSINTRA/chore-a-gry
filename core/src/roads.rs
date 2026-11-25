@@ -21,6 +21,41 @@ use std::sync::OnceLock;
 /// A point on the map: `[x, z]` in metres (x east, z south).
 pub type P = [f32; 2];
 
+/// The points of the curve of a kerb round a junction's corner, less its two ends.
+pub(crate) const KERB_ARC: usize = 14;
+
+/// The corner two kerb lines make (each from a point `pa`, `pb` along a unit way `da`, `db`), as
+/// metres along each from its point: negative is back towards the junction.
+pub(crate) fn kerb_meet(pa: P, da: P, pb: P, db: P) -> Option<(f32, f32)> {
+    let den = cross(da, db);
+    (den.abs() > 0.2).then(|| (cross(sub(pb, pa), db) / den, cross(sub(pb, pa), da) / den))
+}
+
+/// The straight kerb from one arm's end to the next, as many points as a curve has.
+pub(crate) fn kerb_straight(pa: P, pb: P) -> Vec<P> {
+    (0..KERB_ARC + 3).map(|k| lerp(pa, pb, k as f32 / (KERB_ARC + 2) as f32)).collect()
+}
+
+/// The kerb round the corner between two arms of a junction: the two kerb lines run on from the
+/// arms' ends to the corner where they would meet, and the curve leaves each at the same
+/// distance from that corner; none where the lines do not meet behind the ends.
+pub(crate) fn kerb_fillet(pa: P, da: P, pb: P, db: P) -> Option<Vec<P>> {
+    let (t, u) = kerb_meet(pa, da, pb, db)?;
+    if !(t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0) {
+        return None;
+    }
+    let x = add(pa, mul(da, t));
+    let len = (-t).min(-u);
+    let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
+    let mut v = vec![pa];
+    for k in 0..=KERB_ARC {
+        let s = k as f32 / KERB_ARC as f32;
+        v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
+    }
+    v.push(pb);
+    Some(v)
+}
+
 pub fn sub(a: P, b: P) -> P {
     [a[0] - b[0], a[1] - b[1]]
 }
@@ -611,11 +646,48 @@ impl Net {
     /// `to`: from the end of its lane on the one to the start of its lane on the other, as a
     /// curve of points about two metres apart. Round a roundabout it goes clockwise.
     pub fn turn(&self, n: u32, from: u32, to: u32) -> Vec<P> {
+        self.turn_back(n, from, to, 0.0)
+    }
+
+    /// How far back from a bend each lane leaves off for the curve through it: where two roads
+    /// simply join end to end (a node of two, no junction drawn: `town::graph` `node_surface`)
+    /// the lanes run right up to the joint, and through a sharp one, Dorman Street turning into
+    /// Lowther Street at a right angle, the curve between them was a quarter circle under three
+    /// metres across: no car could hold it, and cars ran wide into the other lane and into each
+    /// other there, crashed and panicked (P24). The curve is eased to a radius of 9 m (less where
+    /// the roads are too short for it). None at a junction of three or more, whose arms are cut
+    /// back for their corners already.
+    pub fn bend_back(&self, n: u32, from: u32, to: u32) -> f32 {
+        let node = &self.nodes[n as usize];
+        if node.out.len() != 2 || node.r > 0.0 || from == to {
+            return 0.0;
+        }
+        let way = |e: u32, arriving: bool| -> P {
+            let ed = &self.edges[e as usize];
+            let at_b = ed.b == n;
+            let (_, d) = ed.at(if at_b { ed.len - ed.tb } else { ed.ta });
+            if at_b == arriving { d } else { mul(d, -1.0) }
+        };
+        let (d0, d1) = (way(from, true), way(to, false));
+        let turn = dot(d0, d1).clamp(-1.0, 1.0).acos();
+        if turn < 0.2 {
+            return 0.0;
+        }
+        let room = |e: u32| {
+            let ed = &self.edges[e as usize];
+            (ed.len - ed.ta - ed.tb) * 0.4
+        };
+        (9.0 * (turn * 0.5).tan()).min(room(from)).min(room(to)).min(20.0).max(0.0)
+    }
+
+    /// `turn`, with the lanes leaving off `back` metres short of the junction's mouth on either
+    /// side (`bend_back`).
+    pub fn turn_back(&self, n: u32, from: u32, to: u32, back: f32) -> Vec<P> {
         let node = &self.nodes[n as usize];
         let end = |e: u32, arriving: bool| -> (P, P) {
             let ed = &self.edges[e as usize];
             let at_b = ed.b == n;
-            let s = if at_b { ed.len - ed.tb } else { ed.ta };
+            let s = if at_b { ed.len - ed.tb - back } else { ed.ta + back };
             let (p, d) = ed.at(s);
             // direction of travel: towards the node when arriving, away when leaving
             let d = if at_b == arriving { d } else { mul(d, -1.0) };
@@ -685,6 +757,93 @@ impl Net {
             Surface::Off
         };
         (s, Some(h))
+    }
+
+    /// The outline of the carriageway of a plain junction of three or more roads (as
+    /// `town::graph` surfaces it): round it clockwise, each arm's end from kerb to kerb and the
+    /// kerb round the corner to the next. Empty for a roundabout, a turning head, a bend or an end.
+    pub fn junction_rim(&self, ni: u32) -> Vec<P> {
+        self.junction_rim_where(ni, |_| true)
+    }
+
+    /// The same, of the roads `keep` passes only (none if fewer than three): the junction of two
+    /// streets and an alley is, to the traffic, a street running on.
+    pub fn junction_rim_where(&self, ni: u32, keep: impl Fn(&Edge) -> bool) -> Vec<P> {
+        let nd = &self.nodes[ni as usize];
+        if matches!(nd.kind, NodeKind::Roundabout | NodeKind::Head) || nd.out.iter().filter(|o| keep(&self.edges[o.0 as usize])).count() < 3 {
+            return vec![];
+        }
+        let arms: Vec<(P, P, Class)> = nd
+            .out
+            .iter()
+            .filter(|o| keep(&self.edges[o.0 as usize]))
+            .map(|&(e, at_b)| {
+                let ed = &self.edges[e as usize];
+                let (p, d) = ed.at(if at_b { ed.len - ed.tb } else { ed.ta });
+                (p, if at_b { mul(d, -1.0) } else { d }, ed.class)
+            })
+            .collect();
+        let mut rim = vec![];
+        for k in 0..arms.len() {
+            let ((pa, da, ca), (pb, db, cb)) = (arms[k], arms[(k + 1) % arms.len()]);
+            let (ka, kb) = (add(pa, mul(left(da), -ca.half())), add(pb, mul(left(db), cb.half())));
+            rim.push(add(pa, mul(left(da), ca.half())));
+            rim.extend(kerb_fillet(ka, da, kb, db).unwrap_or_else(|| kerb_straight(ka, kb)));
+        }
+        rim
+    }
+
+    /// How far a point stands outside the roads near it: the least, over every edge within reach
+    /// that `keep` passes, of its distance from the centre line less `width(class)` (the kerb is
+    /// `Class::half`, the back of the pavement `Class::corridor`), and over every roundabout and
+    /// turning head, of its distance from the outside of the circle. Negative: how far in. The
+    /// central reservation of a dual carriageway and the island of a roundabout are not in the
+    /// road. Edges that run over or under the point on a deck (`ground::Deck`) count like any
+    /// other.
+    pub fn clearance(&self, p: P, keep: impl Fn(&Edge) -> bool, width: impl Fn(Class) -> f32) -> f32 {
+        // the nearest each edge comes, between its junctions (inside them, the junction's own
+        // outline is the carriageway: a roundabout's ring, a plain junction's rim)
+        let mut near: Vec<(u32, f32)> = vec![];
+        self.segs_near(p[0], p[1], 30.0, |e, k| {
+            let ed = &self.edges[e as usize];
+            if keep(ed) {
+                let (s0, s1) = (ed.cum[k as usize], ed.cum[k as usize + 1]);
+                let (lo, hi) = (s0.max(ed.ta), s1.min(ed.len - ed.tb));
+                if hi <= lo || s1 <= s0 {
+                    return;
+                }
+                let (a, b) = (ed.pts[k as usize], ed.pts[k as usize + 1]);
+                let (d, _) = seg_dist(p, lerp(a, b, (lo - s0) / (s1 - s0)), lerp(a, b, (hi - s0) / (s1 - s0)));
+                match near.iter_mut().find(|n| n.0 == e) {
+                    Some(n) => n.1 = n.1.min(d),
+                    None => near.push((e, d)),
+                }
+            }
+        });
+        let mut best = 30.0f32;
+        for (e, d) in near {
+            let c = self.edges[e as usize].class;
+            let (w, m) = (width(c), c.median());
+            // on the reservation: as far from the carriageway either side
+            best = best.min(if d < m && w > m { m - d } else { d - w });
+        }
+        self.nodes_near(p[0], p[1], 30.0, |ni| {
+            let nd = &self.nodes[ni as usize];
+            if !nd.out.iter().any(|o| keep(&self.edges[o.0 as usize])) {
+                return;
+            }
+            if nd.r > 0.0 {
+                let d = dist([nd.x, nd.z], p);
+                let island = if nd.kind == NodeKind::Roundabout { nd.r - 7.5 } else { 0.0 };
+                best = best.min(if d < island { island - d } else { d - nd.r });
+            } else if dist([nd.x, nd.z], p) < 40.0 {
+                let rim = self.junction_rim_where(ni, &keep);
+                if rim.len() >= 3 && poly_contains(&rim, p) {
+                    best = best.min(-poly_dist(&rim, p));
+                }
+            }
+        });
+        best
     }
 
     pub fn name(&self, e: u32) -> &str {

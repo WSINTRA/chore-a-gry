@@ -246,13 +246,29 @@ from `report.html` and from the frames.
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
   when: the place matches the line.
-- [ ] **P24 08: a burning pile-up with a police car on the High Street during the search.**
+- [x] **P24 08: a burning pile-up with a police car on the High Street during the search.**
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
   wreck burns there in a re-run.
   **Not the police (checked with P42):** heat and cops are 0 for the whole of `gpu-1/08-the-ordeal`
   and the explosions at 1:46-1:52 are traffic crashing into itself (`frames/t00106.jpg`); left for
   the traffic and vehicles work (`core/src/sim/cars.rs`).
+  **Done.** Three causes, none the police. The Post Office's two parades (`town::centre_block`)
+  were square to the map whatever the angle of its site: the back one stood across Dorman Street's
+  carriageway by the High Street and the front one's gable came to the High Street's kerb, and
+  the traffic ran into them (the pile-up of `frames/t00106.jpg`, `t00135.jpg`). Traffic went into
+  dead ends (`world::through_neighbors` was all the ways on) and was spawned heading into them:
+  at the stub of Chapel Street, which ends without a turning head, cars turned round and round
+  into each other. And where two roads join end to end at a sharp bend (Dorman Street into
+  Lowther Street, a right angle) the way through was a quarter circle under 3 m across: cars ran
+  wide into the other lane and into each other, and a car that is hit panics off at 24 m/s.
+  Fix: the parades turn with the site's frame; traffic keeps out of dead ends and is started out
+  of them; a bend's lanes leave off short of it for a 9 m curve (`Net::bend_back`). Test
+  `sim::tests::the_traffic_runs_by_the_post_office_without_crashing` (3 min, two seeds, round the
+  Post Office: 15 cars hurt at Dorman Street, the High Street and Chapel Street before, none
+  after; a brush with a kerb car on Lowther Street is told apart, `sim/parking.rs`'s). Shots:
+  scenario `fix-town`, `out/fix-town-before/fix-town/07-p24-dorman-street-traffic.png` (smoking
+  wrecks) against `out/webgpu/fix-town/07-...` (none, `fires == 0`).
 - [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
@@ -260,25 +276,70 @@ from `report.html` and from the frames.
 
 ## The town as he walks it
 
-- [ ] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
+- [x] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
   1:43-1:58 (`frames/t00104.jpg`), `08-the-ordeal` 1:59 and both WebGL runs: the gable reaches the
   kerb at (-496, -573) and he walks into it for 12-24 s (the report's `blocked on the way` finding).
   Likely `core/src/town/graph.rs` (a plot or building over the pavement). Fixed when: `blocked`
   findings there are gone.
+  **Done.** The gable was the Post Office's front parade, square to the map instead of to its
+  site (P24's fix turns it). Checking every site and building against the roads found more: the
+  sites are stood back from the authored roads only at 20 points round their edge before the
+  districts' streets are laid out, and those streets keep only their centre lines 3 m off a
+  site. The Post Office's site reached over Dorman Street, The Miners Arms' stood across School
+  Lane (its walls in the carriageway), six more over streets; Cold Keld Farm's barn stood on Keld
+  Lane and Carr House Farm's house on a lane. Fix: a site an authored road runs deep into is
+  searched clear of every authored road's pavement before the streets (`layout::build`); after
+  them it is moved a little if it can be (`layout::resite`: the Post Office 4 m, The Ship Launch
+  8 m; nothing else moves) and otherwise is paved and kerbed only off the roads
+  (`graph::site_paving`: St Hilda's, the Wagon and Horses, Savemore, Whinney Garth Shops, the
+  Drovers Arms, Langrigg School, The Miners Arms), and a railing that would cross a carriageway
+  is left open there (Langrigg School's fence across Moss Road); farms face their nearest road,
+  stand back from every road and take their track from the gate (`layout::stand_farms_back`).
+  Tests `town::graph::tests::no_building_stands_on_a_road_or_its_pavement` (4,700 buildings over
+  the town's 631 tiles) and `every_named_site_is_paved_off_the_roads`. Shots: `fix-town`
+  01/02/05/06, before in `out/fix-town-before/fix-town/`, after on both clients
+  (`out/webgpu/fix-town/`, `out/fix-town/`).
 - [ ] **P27 Vehicles parked on pavements and in odd places.** `01-out` 3:32 Herring Street, two cars
   wholly on the pavement (`frames/t00212.jpg`); `gl-1/01-out` 2:01 a van across the pavement nose
   to a wall; `04-the-old-man` a purple hatch on the allotment path (`ev/e000007.jpg`); `06-market-day`
   3:38 a saloon in the middle of the Market Place, which the stall job's "stock from the van"
   marker points at (`frames/t00218.jpg`); Sophi's van with wheels on the pavement (0:32, 4:04).
   Re-check after the parked-cars merge. Fixed when: none of these in a re-run.
-- [ ] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
+- [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
-- [ ] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
+  **Done.** The post went 6 m along the first road out from the junction, on its right; where
+  that road's corner is still the junction's (Garth Road coming up to Staithe Bank, five arms) it
+  stood on the junction's tarmac. Fix: `Net::clearance` (how far a point is outside every
+  carriageway, roundabout ring and plain junction's rim, `Net::junction_rim`); the fingerpost
+  takes the first spot along the roads out that is half a metre clear (`signs::off_carriageway`),
+  so do the name plates; guard-rail panels in a carriageway are left out (Langrigg School's gate,
+  the High Street signals by Coble Row), the promenade lamps on The Front stand clear of its kerb
+  and the town signs' boards half a metre from the kerb. Tests
+  `town::signs::tests::fingerposts_and_name_plates_stand_off_the_carriageway` and
+  `town::graph::tests::every_sign_and_post_keeps_off_the_carriageway` (every post, sign, lamp,
+  pole, cabinet and railing panel in the town). Shots: `fix-town` 03/04 before and after.
+- [x] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
   `frames/t00116.jpg`), tree foliage (`05` 2:07, `t00127.jpg`), a stall awning (`06-market-day`
   3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an
   escorting constable (`09` 7:28). Likely `core/src/sim/camera.rs` (collide with props, trees and
   people). Fixed when: none of these frames show the inside of a thing.
+  **Done** for what is solid and for people (the other agents' cut shots are theirs). The camera
+  cast a ray back from him and stopped 0.4 m short of what it hit: a ray slips past a post or a
+  lamp column by a hand's breadth, and a fingerpost's arms were not solid at all. Now a 0.3 m
+  ball is cast (`World::cast_sphere`), against buildings, walls, posts, lamps, signs, the
+  fingerposts' arms (`Cell::screens`: the camera keeps out of them, nobody walking under bumps
+  into them) and the people about; with no room behind him it looks down from higher over him
+  (`Cam::lift`); it comes in at once and eases back out (2.5/s), so a post passing behind him
+  does not make it jump. The over-the-shoulder point keeps out of a wall beside him. Tree
+  foliage, stall awnings, the fair's tent and racking are not solid and are not covered. Test
+  `sim::camera::tests::the_follow_camera_keeps_out_of_posts_arms_and_walls`; scenario
+  `follow-camera` (walking by the fingerpost, along the High Street's lamps, back to a yard wall,
+  driving), before `out/fix-town-before/follow-camera/`, after `out/webgpu/follow-camera/`.
+  Playthrough `fix-town` (01, 03, 08 on WebGPU): all three finish, no fires, heat 0, no
+  `blocked` at the Post Office (08 walks past it at 2:00 without a stop). Left: walking under a
+  glass bus shelter the camera stops above its roof, which then fills the view
+  (`fix-town/08-the-ordeal/frames/t00116.jpg`).
 - [x] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
   the ride's lines end at 0:52; the van passes Skelby Market Place at 2:18 and drops him on Lowther
   Street at 3:22 (`frames/t00138.jpg`, `t00202.jpg`). Likely `story/scenes/06-market-day.txt` mark
@@ -316,30 +377,65 @@ from `report.html` and from the frames.
 
 ## Light, materials and the WebGL client
 
-- [ ] **P33 WebGL: white octahedra float over the Savemore car park and the High Street; cars
+- [x] **P33 WebGL: white octahedra float over the Savemore car park and the High Street; cars
   unpainted.** `gl-1/08-the-ordeal` 2:02-4:44 (`frames/t00282.jpg`, `t00122.jpg`); a pale one also on
   WebGPU by the market (`gpu-1/08-the-ordeal/ev/e000007.jpg`). Looks like a fallback mesh where a
   model failed. Likely `game/src/backend.rs`, `core/src/meshgen.rs` (a newly shipped model).
   Fixed when: none in `gl-1` 08.
+  (Done. Not a model: the WebGL client draws no sprites, and `fx.rs` stood a plain diamond in for
+  each one; a damaged engine's steam (white) and smoke (black) puffs were octahedra metres across
+  over every car the traffic and the driver had knocked about. Smoke has no stand-in now (flames,
+  embers, debris and drops keep theirs). Snapshot field `fx_stand_ins` counts the stand-ins
+  showing; it stayed 0 through `fix-gl/08-the-ordeal`, with no octahedra in its frames; scenario
+  `small-faults`. A test checks every texture and model the core draws has a source on WebGL
+  (shipped PNG in `game/assets/` or a generator of its own, not the sky fallback). The pale one
+  on WebGPU by the market is a job marker, as meant. No unpainted cars were found in either run.)
 - [ ] **P34 WebGL: far tower blocks are see-through streaked ghosts over the sky.**
   `gl-1/02-the-green` 0:22 (`ev/e000228.jpg`), also 01 and 08. Likely `game/src/backend.rs` far
   stand-in material. Fixed when: the towers are solid on WebGL.
 - [x] **P35 The prison gate is a flat black slab** (both clients). `gpu-1/01-out` 0:19
   (`ev/e000190.jpg`), `gl-1/01-out` (`ev/e000187.jpg`). Fixed when: the gate has a material.
   Done: HMP North Sands' gatehouse (`town/gatehouse.rs`, `prop_prisongate`): stone arch, dark green studded gates with a wicket, lit at night; `prison-gate` scenario.
-- [ ] **P36 Night: too dark to see him, windows blown white, faces blown out.** `08-the-ordeal`
+- [x] **P36 Night: too dark to see him, windows blown white, faces blown out.** `08-the-ordeal`
   3:27-3:44 black but one lamp (`ev/e002073.jpg`); `09-the-exchange` first minute (`frames/t00004.jpg`);
   shop windows flat white at night (`08` 4:16); his face white then black under a passing light at
   the warehouse (`09` 8:02, `frames/t00482.jpg`). The warehouse floor at 1:30 am lit evenly like
   day, nowhere to keep out of the light (`10` 0:44, `frames/t00050.jpg`). Likely
   `webgpu/src/sky.rs`, `lights.rs`, `mats.rs`, `core/src/docks.rs` lights. Fixed when: he can be
   seen at night and the warehouse has dark lanes.
+  **Done (the street at night; the warehouse's lanes are left to the stealth work).** Causes on
+  WebGPU: emission ignores the exposure, so lit windows at 6x white and lamp-lit far windows at 20x
+  were clipped white whatever the night; away from the lamps the only light was a 6 lux moon and a
+  4.5% fill, black at the night exposure; a 6M lm headlamp and 1.4M lm lamp blew out anyone within
+  a few metres; and the deep dusk (sun 6-12 degrees down) was exposed a stop darker than the night.
+  Fix (`webgpu/src/sky.rs`, tuning only): `window_night` 6 -> 2.2, `lamp_night` 20 -> 10, `moon`
+  6 -> 40 lux (and up until sunrise, filling the dawn), `ambient_night` 0.045 -> 0.15, `lamp_lm`
+  1.4M -> 0.9M, `spill_lm` 220k -> 110k, `head_lm` 6M -> 2M, the eye fully open once the sun is 10
+  degrees down. AgX was tried (`gfx agx 1`): it holds faces under lamps better but greys and
+  flattens the whole day, so ACES stays the default. On WebGL (which had no night at all: one
+  fixed morning) the hour now drives its one light (sun, then a cool moon), the fill, the painted
+  dome's tint and the lit windows, and the core's lamps come on after dark (`game/src/lib.rs`
+  `Lighting`). Proof: `out/sheets/tod-webgpu.jpg`, `tod-webgl.jpg` (before over after, hourly
+  00-07 and 18-23 at the Green, High Street, the estate and the viaduct), `out/webgpu/night`,
+  `headlamps`, `story-08-the-ordeal` (the phone box and Abraham's face, warm windows),
+  `story-11-the-viaduct`; the cuts re-rendered with `cutscenes.mjs`: `08-the-ordeal.mp4`,
+  `11-the-viaduct.mp4`, `11-the-road-back.mp4` (on the build machine, slot `fxlight`,
+  `harness/out/cutscenes/`; a frame every 6 s in `out/sheets/cut-*.jpg`). Left: a lamp-material
+  stand-in façade beside the High Street (`tod-sweep` highst, right edge) still glows pastel-white
+  at night; the warehouse floor's even lighting is unchanged.
 - [ ] **P37 Small model and texture faults.** Abraham's bowler floats over his head (`04` 0:47,
   `ev/e000473.jpg`); a dealer knocked down floats a metre above the grass (`06-the-horse-fair` 0:44,
   `frames/t00044.jpg`); speaking mouths gape in a wide O (Ladjo, the constable, Maureen, Garbo:
   `01-out/ev/e000313.jpg`); a red cube and blue slabs on High Street walls (`01` 2:08); the bus
   station parade repeats KEBAB KING and one graffiti (`01` 0:49); puddles with white rims (`06` 2:44);
   Raven Gill Lane a glowing lime ribbon (`07` 10:30). Fixed when: each is gone from its frame.
+  (Done but the mouths, which go with the face work. The hat sits 1.5 cm lower (`person_kit.trilby`,
+  re-baked); the ragdoll no longer starts with its feet in the ground, which flung a man knocked
+  down into the air; the red cube and blue slabs were a parade's bins and yard doors built at its
+  front floor and hung on the lower back wall, now on the ground (`Gen::parade_backs`); shop
+  plots take the parade's fronts in order along their row (`row_shop`); WebGPU puddles have no
+  roughness band at the shore (`ground.wesl`); tracks are mud and shingle (`T_BANK`). Scenario
+  `small-faults`, before and after on both clients.)
 
 ## HUD and sound
 
@@ -441,10 +537,19 @@ from `report.html` and from the frames.
   over in 10 s at 100 hp. Likely `story/scenes/11-the-viaduct.txt` (marks, vehicle),
   `core/src/story/director.rs` (clear the set; after-fight placement), `core/src/fight.rs`. Fixed
   when: the lines sheet shows an empty deck with the car across it and Mallone sat on the road.
-- [ ] **P48 The sky at 03:00 is a lavender dusk, and first light reads as hazy noon.**
+- [x] **P48 The sky at 03:00 is a lavender dusk, and first light reads as hazy noon.**
   `11-the-road-back-try1` 24:32 and `11-the-viaduct` throughout (`frames/t00155.jpg`): no "town lights
   below, moor dark behind him"; `12-home` 3:06 the camp milky white and bleached (`ev/e001867.jpg`).
   Likely `webgpu/src/sky.rs` (hours 3 and 5). Fixed when: 03:00 is night and 05:00 a warm low light.
+  **Done.** Cause: the sun was midsummer's at 54.6 N on solar time (`core/src/sun.rs`), which never
+  goes more than 12 degrees down: 03:00 was 3 degrees down (twilight) and 06:00 nineteen degrees
+  up. Fix: mid-August (declination 15) on summer time: 03:00 16 degrees down (night, stars), 05:00
+  4 down (first light), sunrise about 05:30, 06:00 4 up, noon 50 up at 13:00, sunset about 20:30;
+  the compass turned so the opening hour's sun keeps the painted sky's bearing. The lamps follow
+  the sun (on below 3 degrees) instead of fixed hours. WebGPU's early morning (sunrise till 20
+  degrees up) is graded a little cooler and softer (`morning_cool`, `morning_soft`). Proof:
+  `out/sheets/tod-webgpu.jpg` and `tod-webgl.jpg`; `story-11-the-viaduct` (night, town lights
+  below); test `default_hour_puts_the_sun_where_the_painted_sky_has_it` checks the hours.
 - [ ] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
   `12-home` 3:28 "xwide on horses" is an empty fence (`ev/e002087.jpg`; reused in 12-the-papers);
   Abraham sits on nothing (`ev/e002179.jpg`, the bale is there in 12-the-papers); the fire is a dark
@@ -459,6 +564,28 @@ from `report.html` and from the frames.
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
   camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
   `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
+- [x] **P52 School Lane is shut by something solid 18 m past its bend by The Miners Arms.** The
+  drive to the viaduct in `int5/11-the-road-back` and `int5b/11-the-road-back` (7:07 and 7:27):
+  at 47 km/h westbound on the middle of School Lane the car stops dead at x = -1018.5 (z -340 to
+  -347) every time, slides along it, and backing up and driving at it again burns the car out
+  until he goes down. The road graph (`core/map/network.txt` School Lane `-898,-240 -1000,-335
+  -1120,-380`) runs straight through there, but the game's own `way -1004 -336 -1040 -350 1.2`
+  goes round it by (-1022, -335), and a hatch put in the lane there (`cartp lane -1005 -337
+  -1.93`, W for 4 s) ends against it at (-1018.4, -350) with 27 damage, on a pavement by a
+  hedged green (scenario steps below, shots `sl-aerial`, `sl-drove`). From the air the bend is
+  laid as the pub's car park (bays and lamp posts on the road's line), with a hedge and a
+  green beyond it where the lane should carry on. Likely `core/src/town/graph.rs` /
+  `town/places.rs` (the pub's lot over the road) or the road's tile at the bend. Repro:
+  `harness/remote.sh do "tp -1006 -337 -1.93; wait 4; aerial 30 20 250; wait 1.5; shot sl-aerial; aerial off; spawn hatch; wait 0.4; mount; wait 2; cartp lane -1005 -337 -1.93; wait 1; key w down; wait 4; key w up; state drove; shot sl-drove"`.
+  Fixed when: a car driven west along School Lane's middle from the bend passes x -1030 with
+  no damage, and `way` between those points is a straight line.
+  **Done** by the town's P26 (merge `ec02d81`): The Miners Arms' site stood across School Lane
+  with its walls in the carriageway; it is now paved and walled only off the roads
+  (`graph::site_paving`, it could not be moved clear), and no building stands in a road
+  (`no_building_stands_on_a_road_or_its_pavement`). The repro on WebGL (slot `intA`, `p52b`):
+  from (-1006, -337) heading west, the hatch passes x -1029 at 85 km/h and -1048 at 108 km/h
+  with `car_hp` 85 throughout (3 knocked off further on at 108 km/h, past -1060); `way -1004
+  -336 -1040 -350 1.2` is the straight line `-1004.0,-336.0;-1040.0,-350.0`.
 
 ## Hand-overs (only seen in `--continuous`)
 
@@ -484,3 +611,11 @@ from `report.html` and from the frames.
   stopped short of the trap; it took a failed stage for a finished one) and fell a stage behind;
   their videos still show the game bugs cited, but their timeouts and "stage took" findings are
   the tool's. `continuous-try1` stopped in 04 on P3 before the tool learned to get down.
+- Fixed in the tool (batch `fix-tool`): in `int5`/`int5b` 11-the-road-back the tool sent its
+  `story goto` while he was down after the School Lane crashes (P52), which did nothing, and
+  never travelled again; it drove onto the garden paths of the door stages (n31, n14, door) and
+  up to Maureen's door, so the hide talk was shot through the car. It now waits out going down
+  and plans again from where he wakes, sends nothing while he is down, slows for bends and
+  junctions and backs up and steers past what it hits, parks at the kerb and walks to a target
+  off the road or a talk, and logs `tool_fallback`; the report counts the tool's findings apart
+  from the game's (`harness/docs/playthrough.md`).

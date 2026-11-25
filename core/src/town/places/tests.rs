@@ -28,13 +28,21 @@ const TILES: &[(&str, f32, f32)] = &[
 ];
 
 /// What each tile hashed to when this was written (see `graph::tests::check` to update it).
+/// Re-blessed: P37: whinney garth shops, market place and st hilda's church near tiles (the
+/// parades' yard doors and bins on the ground, `Gen::parade_backs`; st hilda's also its shops'
+/// fronts, `row_shop`); far stand-ins as they were.
+/// Re-blessed: P24/P26: whinney garth shops and st hilda's church (paved off Chapel Road,
+/// Lowther Street; whinney's far stand-in too), market place (the Post Office moved, its walls
+/// reach the tile), hartwell's yard (edge numbers). The first three also carry P37's parade
+/// backs and fronts, so their near hashes are new to this merge; hartwell's yard is the town
+/// branch's own.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x6c98968c6e320a66, 0xc23cb087618e9de2),
+    ("whinney garth shops", 0x8517d35f0520803e, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0x8297ed7c7221ddc6, 0x55e797b26807b89a),
-    ("st hilda's church", 0x20913cbc7beb64d6, 0x3095a52080dc4d15),
+    ("market place", 0xa116b9793f17d5b0, 0x55e797b26807b89a),
+    ("st hilda's church", 0xc18cf4b7e3725872, 0x3095a52080dc4d15),
     ("bus station", 0x095e522427c3c678, 0x0eb119ac4e798ce7),
-    ("hartwell's yard", 0x1b859409e3d7c55b, 0xc54cc7e0c9bbbc70),
+    ("hartwell's yard", 0xc3de48929dc9eca9, 0xc54cc7e0c9bbbc70),
     ("power station", 0xab8a1a476a62544e, 0x9b01721fb81c6710),
     ("gas works", 0x6891d8dee41c5e8b, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),

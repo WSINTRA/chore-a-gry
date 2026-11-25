@@ -160,15 +160,16 @@ struct Diamonds {
     groups: Vec<(Vec<H>, usize)>,
 }
 
-const GROUPS: [(u32, bool, usize); 8] = [
+/// The stand-ins' groups: colour, lit, how many at most. Smoke has none: an opaque diamond
+/// cannot thin out as a puff does, and the steam and smoke of every damaged engine in the street
+/// stood over the cars as rows of white and black octahedra metres across (P33).
+const GROUPS: [(u32, bool, usize); 6] = [
     (0xff7a1a, true, 90),  // 0 flame
     (0xffc83d, true, 50),  // 1 fireball
     (0xffe9a8, true, 80),  // 2 ember, spark
-    (0x242424, false, 140), // 3 dark smoke
-    (0xa4a4a4, false, 70), // 4 pale smoke
-    (0x332a22, false, 40), // 5 debris
-    (0xb01020, false, 30), // 6 blood
-    (0xbfe6ff, false, 60), // 7 water
+    (0x332a22, false, 40), // 3 debris
+    (0xb01020, false, 30), // 4 blood
+    (0xbfe6ff, false, 60), // 5 water
 ];
 
 pub struct Effects {
@@ -257,6 +258,20 @@ fn car_fires(c: &Car, out: &mut Vec<Fire>) {
         }
         out.push(Fire { at: at(engine + 0.2, 0.0, 0.85), spread: hw * 0.5, h: 0.0, i: 0.4 + 0.6 * bad, smoke: 3.5, dark, slot: 9 });
     }
+}
+
+/// Which group of `GROUPS` stands in for a sprite on a client that cannot draw sprites, if any.
+/// Every kind is decided here (the match has no catch-all): smoke, soot and shimmer are left out.
+fn stand_in_group(s: &Sprite) -> Option<usize> {
+    Some(match s.kind {
+        SpriteKind::Flame => 0,
+        SpriteKind::Fireball => 1,
+        SpriteKind::Ember | SpriteKind::Spark => 2,
+        SpriteKind::Debris => 3,
+        SpriteKind::Drop if s.color[0] > s.color[1] * 2.0 => 4,
+        SpriteKind::Drop => 5,
+        SpriteKind::Smoke | SpriteKind::Scorch | SpriteKind::Heat => return None,
+    })
 }
 
 impl Effects {
@@ -719,19 +734,9 @@ impl Effects {
                 })
                 .collect(),
         });
-        let mut used = [0usize; 8];
+        let mut used = [0usize; GROUPS.len()];
         for s in sprites {
-            let g = match s.kind {
-                SpriteKind::Flame => 0,
-                SpriteKind::Fireball => 1,
-                SpriteKind::Ember | SpriteKind::Spark => 2,
-                SpriteKind::Smoke if s.color[0] < 0.2 => 3,
-                SpriteKind::Smoke => 4,
-                SpriteKind::Debris => 5,
-                SpriteKind::Drop if s.color[0] > s.color[1] * 2.0 => 6,
-                SpriteKind::Drop => 7,
-                SpriteKind::Scorch | SpriteKind::Heat => continue,
-            };
+            let Some(g) = stand_in_group(s) else { continue };
             let (nodes, _) = &ds.groups[g];
             if used[g] >= nodes.len() {
                 continue;
@@ -739,7 +744,6 @@ impl Effects {
             let h = nodes[used[g]];
             used[g] += 1;
             let (w, l) = match s.kind {
-                SpriteKind::Smoke => (s.size * 0.75 * s.color[3].sqrt().max(0.3), s.size * 0.75 * s.color[3].sqrt().max(0.3)),
                 // (a flat ball of fire would cover everything: shrink it as it cools)
                 SpriteKind::Fireball => (s.size * 0.9 * (1.0 - s.age), s.size * 0.9 * (1.0 - s.age)),
                 SpriteKind::Ember | SpriteKind::Spark => (0.12, 0.12 + s.axis.norm() * 2.0),
@@ -754,6 +758,11 @@ impl Effects {
             }
             *shown = used[g];
         }
+    }
+
+    /// How many stand-in diamonds are showing (on a client without sprites).
+    pub fn stand_ins(&self) -> usize {
+        self.diamonds.as_ref().map_or(0, |d| d.groups.iter().map(|g| g.1).sum())
     }
 
     /// How many particles are alive (for tests and the frame-rate budget).
@@ -848,5 +857,30 @@ mod tests {
         assert!(scene.sprites.is_empty());
         let ch = scene.take_changes();
         assert!(ch.created.len() > 100);
+        assert!(fx.stand_ins() > 0, "the burning wreck's flames stand in as diamonds");
+    }
+
+    /// P33: on WebGL every damaged car in the street stood under a column of white (steam) or
+    /// black (smoke) octahedra metres across, the stand-ins for its puffs. Smoke has no stand-in.
+    #[test]
+    fn a_damaged_engine_shows_no_stand_ins_on_a_client_without_sprites() {
+        for hp in [40.0, 20.0, 12.0] {
+            let mut fx = Effects::new(false, false);
+            let mut scene = Scene::new();
+            let mut c = car(9);
+            c.hp = hp;
+            for _ in 0..(10 * 30) {
+                fx.update(&mut scene, std::slice::from_ref(&c), v3(0.0, 2.0, 0.0), 1.0 / 30.0);
+            }
+            assert!(fx.count() > 4, "hp {hp}: the engine smokes ({} puffs)", fx.count());
+            assert_eq!(fx.stand_ins(), 0, "hp {hp}: no diamonds stand in for its smoke");
+        }
+        // a sprite of every kind is either drawn by a group or left out on purpose
+        for kind in [SpriteKind::Smoke, SpriteKind::Flame, SpriteKind::Spark, SpriteKind::Ember, SpriteKind::Fireball, SpriteKind::Debris, SpriteKind::Drop, SpriteKind::Scorch, SpriteKind::Heat] {
+            let s = Sprite { kind, pos: V3::zeros(), axis: V3::zeros(), size: 1.0, rot: 0.0, age: 0.0, seed: 0.0, color: [1.0; 4], glow: [0.0; 4] };
+            let g = stand_in_group(&s);
+            assert_eq!(g.is_none(), matches!(kind, SpriteKind::Smoke | SpriteKind::Scorch | SpriteKind::Heat), "{kind:?}");
+            assert!(g.is_none_or(|g| g < GROUPS.len()));
+        }
     }
 }

@@ -2121,7 +2121,8 @@ mod tests {
         }
         let mut most = 0;
         let mut turns = std::collections::HashSet::new();
-        for _ in 0..(30 * 60) {
+        let mut waiting: Vec<f32> = vec![];
+        for f in 0..(30 * 60) {
             let mut inp = Input::default();
             inp.jump = true;
             s.step(&inp, 1.0 / 60.0);
@@ -2132,15 +2133,21 @@ mod tests {
             let holders: Vec<u32> = s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some_and(|f| f.token && f.hostile && !f.out)).map(|h| h.id).collect();
             most = most.max(holders.len());
             turns.extend(holders);
+            // the others stand off: how far the men waiting their turn are, over the last 3 s
+            if f >= 27 * 60 {
+                let (px, pz) = (s.player.x, s.player.z);
+                for h in s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some_and(|f| !f.token)) {
+                    waiting.push((h.x - px).hypot(h.z - pz));
+                }
+            }
         }
         assert_eq!(most, 1, "three men: one comes in at a time");
         assert!(turns.len() >= 2, "and the turn goes round: {} of them had it", turns.len());
-        // the others stand off
-        let (px, pz) = (s.player.x, s.player.z);
-        let waiting: Vec<f32> = s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some_and(|f| !f.token)).map(|h| (h.x - px).hypot(h.z - pz)).collect();
-        // (one whose turn has just ended may still be stepping back)
+        // (one whose turn has just ended may still be stepping back: over three seconds, not at
+        // one instant, which put a man stepping back at 1.9 m as the traffic about drew otherwise)
         let mean = waiting.iter().sum::<f32>() / waiting.len().max(1) as f32;
-        assert!(mean > 2.2 && waiting.iter().all(|d| *d > 1.0), "the waiting men keep their distance: {waiting:?}");
+        let near = waiting.iter().fold(f32::MAX, |a, b| a.min(*b));
+        assert!(mean > 2.2 && near > 1.0, "the waiting men keep their distance: {mean} on average, {near} at the nearest");
     }
 
     #[test]

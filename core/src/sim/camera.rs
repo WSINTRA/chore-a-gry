@@ -12,7 +12,15 @@ pub struct Cam {
     pub(crate) shake: f32,
     /// Vertical field of view, radians (the game's 58 degrees; a story shot's lens changes it).
     pub(crate) fov: f32,
+    /// How much higher than `pitch` the follow camera looks down from, for want of room behind
+    /// him (`update_camera`).
+    pub(crate) lift: f32,
 }
+
+/// How far the follow camera keeps from anything solid (the reach of its near plane, and a
+/// little), and how close it may come to what it looks at.
+const CAM_R: f32 = 0.3;
+const CAM_MIN: f32 = 0.6;
 
 impl Sim {
     pub(super) fn update_camera(&mut self, inp: &Input, dt: f32) {
@@ -41,8 +49,11 @@ impl Sim {
             }
         }
         if !in_car && self.player.rag.is_none() {
-            // over the shoulder
-            target += v3(-cam.yaw.cos(), 0.0, cam.yaw.sin()) * 0.55;
+            // over the shoulder, as far as there is room beside him (against a wall on that
+            // side the point looked at came inside it, and the camera with it)
+            let side = v3(-cam.yaw.cos(), 0.0, cam.yaw.sin());
+            let room = self.world.cast_sphere(target, side, 0.55 + CAM_R, CAM_R).map_or(0.55, |t| (t - 0.05).clamp(0.0, 0.55));
+            target += side * room;
         }
         // STEALTH HOOK: under a roof (the warehouse, `docks.rs`) the camera comes in closer and
         // stays under the ceiling
@@ -50,11 +61,35 @@ impl Sim {
         if roof.is_some() {
             want = want.min(3.6);
         }
-        let dir = v3(-cam.yaw.sin() * cam.pitch.cos(), cam.pitch.sin(), -cam.yaw.cos() * cam.pitch.cos());
-        let mut dist = want;
-        if let Some(t) = self.world.ray_boxes(target, dir, want + 0.4) {
-            dist = (t - 0.4).max(0.8);
+        // a ball the size of the lens's near reach sent back from what it looks at: it stops
+        // short of anything solid, the thinnest post included (a ray slipped past a fingerpost
+        // or a lamp column by a hand's breadth and left the camera inside it), and of what only
+        // the camera keeps out of (a fingerpost's arms). Where that leaves no room at all (he
+        // stands with his back to a post) it looks down from higher over him instead. It comes
+        // in at once and goes back out gently, so that a post passing behind him does not make
+        // it jump in and out.
+        let at = |pitch: f32| v3(-cam.yaw.sin() * pitch.cos(), pitch.sin(), -cam.yaw.cos() * pitch.cos());
+        let cast = |d: V3| self.world.cast_sphere(target, d, want, CAM_R).unwrap_or(want);
+        let need = [0.0f32, 0.3, 0.6, 0.9, 1.2].into_iter().find(|lift| cast(at((cam.pitch + lift).min(1.45))) >= CAM_MIN).unwrap_or(0.0);
+        cam.lift = if need >= cam.lift { need } else { cam.lift + (need - cam.lift) * (1.5 * dt).min(1.0) };
+        let dir = at((cam.pitch + cam.lift).min(1.45));
+        let mut dist = cast(dir).max(0.15);
+        // (and of the people about: a constable walking him in stood in the lens)
+        for h in self.humans.iter().filter(|h| !h.dead && h.rag.is_none()) {
+            let rel = v3(h.x, 0.0, h.z) - v3(target.x, 0.0, target.z);
+            let along = rel.x * dir.x + rel.z * dir.z;
+            let flat = (dir.x * dir.x + dir.z * dir.z).max(1e-4);
+            let t = along / flat;
+            if t <= 0.3 || t >= dist {
+                continue;
+            }
+            let p = target + dir * t;
+            let gy = ground_y(h.x, h.z);
+            if (p.x - h.x).hypot(p.z - h.z) < 0.35 + CAM_R && p.y < gy + 1.9 + CAM_R {
+                dist = (t - 0.35 - CAM_R).max(CAM_MIN);
+            }
         }
+        dist = if dist < cam.dist || cam.dist <= 0.0 { dist } else { cam.dist + (dist - cam.dist) * (2.5 * dt).min(1.0) };
         if let Some(top) = roof {
             if dir.y > 1e-3 && target.y + dir.y * dist > top {
                 dist = ((top - target.y) / dir.y).max(0.6);
@@ -72,5 +107,50 @@ impl Sim {
         cam.dist = dist;
         cam.pos = pos;
         cam.target = target;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The follow camera never ends up inside anything: stood a step from the fingerpost at the
+    /// foot of Staithe Bank, from a lamp column and with his back to a shop's wall, it is turned
+    /// all the way round him at three pitches and is never within a hand's breadth of anything
+    /// solid or of the fingerpost's arms; and turned slowly it never jumps back out more than
+    /// a few centimetres a frame (P29: in `03-graft` it sat inside the fingerpost's arms and in
+    /// lamp posts).
+    #[test]
+    fn the_follow_camera_keeps_out_of_posts_arms_and_walls() {
+        let n = crate::roads::net();
+        let ni = n.nearest_node(-125.0, -559.0, 20.0).unwrap();
+        let (fp, _) = crate::town::fingerpost_at(ni).unwrap();
+        let mut s = Sim::new(5);
+        // a lamp column and a big wall near the Post Office
+        s.stand(-496.0, -573.0, 0.0);
+        s.world.ensure(-496.0, -573.0, 10_000);
+        let lamp = s.world.cells.values().flat_map(|c| c.colliders.iter()).filter(|k| (k.max_x - k.min_x - 0.32).abs() < 0.01 && k.h - ground_y(k.min_x, k.min_z) > 6.0).map(|k| ((k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5)).min_by(|a, b| (a.0 + 496.0).hypot(a.1 + 573.0).total_cmp(&(b.0 + 496.0).hypot(b.1 + 573.0))).unwrap();
+        let wall = s.world.cells.values().flat_map(|c| c.obbs.iter()).filter(|o| o.hx > 4.0 && o.hz > 3.0 && o.h - ground_y(o.cx, o.cz) > 6.0).min_by(|a, b| (a.cx + 496.0).hypot(a.cz + 573.0).total_cmp(&(b.cx + 496.0).hypot(b.cz + 573.0))).map(|o| (o.cx + o.az * (o.hz + 0.45), o.cz - o.ax * (o.hz + 0.45))).unwrap();
+        let mut checked = 0;
+        for (what, (x, z)) in [("the fingerpost", (fp[0] + 0.9, fp[1] + 0.3)), ("the fingerpost", (fp[0] - 0.4, fp[1] - 0.9)), ("a lamp", (lamp.0 + 0.8, lamp.1)), ("a shop's wall", wall)] {
+            s.stand(x, z, 0.0);
+            s.world.ensure(x, z, 10_000);
+            for pitch in [0.05f32, 0.3, 0.7] {
+                s.cam.pitch = pitch;
+                s.cam.dist = 0.0;
+                let mut last = 0.0f32;
+                for k in 0..360 {
+                    s.cam.yaw = k as f32 * std::f32::consts::TAU / 360.0;
+                    s.update_camera(&Input::default(), 1.0 / 60.0);
+                    assert!(!s.world.solid_at(s.cam.pos, 0.12), "by {what} at yaw {k} pitch {pitch}: the camera at {:.2}, {:.2}, {:.2} is inside something", s.cam.pos.x, s.cam.pos.y, s.cam.pos.z);
+                    if k > 0 {
+                        assert!(s.cam.dist - last < 0.25, "by {what} at yaw {k}: the camera jumped out {:.2} m in a frame", s.cam.dist - last);
+                    }
+                    last = s.cam.dist;
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 4 * 3 * 360);
     }
 }
