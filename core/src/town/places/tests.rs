@@ -36,11 +36,24 @@ const TILES: &[(&str, f32, f32)] = &[
 /// reach the tile), hartwell's yard (edge numbers). The first three also carry P37's parade
 /// backs and fronts, so their near hashes are new to this merge; hartwell's yard is the town
 /// branch's own.
+/// Re-blessed: the new shop fronts (`town/shopfronts.rs`, `tex/fronts.rs`): whinney garth shops,
+/// market place and st hilda's church near tiles (the parades' fronts drawn from the estates' and
+/// the town's lists, the High Street rows' from the High Street's, and what they put out: the
+/// barber's pole, the bookshop's box, the swing boards); far stand-ins as they were.
+/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos, Cedar Grill and Cheggs joining the
+/// lists, no two takeaways side by side): whinney garth shops, market place and st hilda's church
+/// near tiles (their parades' fronts move along the longer lists); far stand-ins as they were.
+/// Re-blessed: the swing boards solid again (`Gen::swing_board`'s collider, taken off while the
+/// traffic by the Post Office was chaotic): whinney garth shops, market place and st hilda's
+/// church near tiles (one collider box more per board); far stand-ins as they were.
+/// Re-blessed (integration D): the third facade atlas's slot number moved from T_BUS + 1 to after
+/// the named cast's atlases (T_CAST_MORE, merged first); with T_ATLAS3 put back at T_BUS + 1 these
+/// near tiles hash to the shop branch's values exactly. Nothing else differs.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x8517d35f0520803e, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0x0bbfdfd0e9fb9cab, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0xa116b9793f17d5b0, 0x55e797b26807b89a),
-    ("st hilda's church", 0xc18cf4b7e3725872, 0x3095a52080dc4d15),
+    ("market place", 0xfbb8fe4ff682b2a3, 0x55e797b26807b89a),
+    ("st hilda's church", 0xa6fff08a58bb952c, 0x3095a52080dc4d15),
     ("bus station", 0x095e522427c3c678, 0x0eb119ac4e798ce7),
     ("hartwell's yard", 0xc3de48929dc9eca9, 0xc54cc7e0c9bbbc70),
     ("power station", 0xab8a1a476a62544e, 0x9b01721fb81c6710),

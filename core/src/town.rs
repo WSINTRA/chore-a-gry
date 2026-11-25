@@ -58,6 +58,7 @@ mod gatehouse;
 pub(crate) mod graph;
 mod places;
 mod dress;
+mod shopfronts;
 mod signs;
 mod station;
 mod water;
@@ -1079,24 +1080,35 @@ impl Gen {
         self.coll(f, 0.0, 0.0, w, 5.5, 2.7, true);
     }
 
-    /// Parade of shops with flats over.
-    /// `first`: the shop in the first bay, when it matters which (the rest follow at random).
-    fn parade(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>) {
+    /// Parade of shops with flats over, its fronts in the order of `shops` (`shopfronts.rs`)
+    /// from a place of its own in the list.
+    /// `first`: the shop in the first bay, when it matters which.
+    fn parade(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>, shops: &'static [usize]) {
         let base = self.level(f, 0.0, 0.0, bays as f32 * 6.0, 10.0);
-        self.lifted(base, |g| g.parade0(f, bays, uppers, first));
+        let mut slots = vec![];
+        self.lifted(base, |g| slots = g.parade0(f, bays, uppers, first, shops));
         self.parade_backs(f, bays);
+        self.shop_extras(f, base, &slots);
     }
-    fn parade0(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>) {
-        const SHOPS: [usize; 9] = PARADE_SHOPS;
+    fn parade0(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>, shops: &[usize]) -> Vec<usize> {
         let (w, d) = (bays as f32 * 6.0, 10.0);
         let h = 3.6 + uppers as f32 * 3.0;
-        let start = self.rng.idx(9);
+        let mut start = self.rng.idx(shops.len());
+        // a shop put in the first bay is not followed by one that may not stand beside it (the
+        // same front again, or a second takeaway: `shopfronts::neighbours_ok`)
+        if let Some(s) = first {
+            while bays > 1 && !shopfronts::neighbours_ok(s, shops[(start + 1) % shops.len()]) {
+                start += 1;
+            }
+        }
+        let mut slots = Vec::with_capacity(bays);
         for b in 0..bays {
             let (x0, x1) = (b as f32 * 6.0, (b + 1) as f32 * 6.0);
             let s = match first {
                 Some(s) if b == 0 => s,
-                _ => SHOPS[(start + b) % 9],
+                _ => shops[(start + b) % shops.len()],
             };
+            slots.push(s);
             self.fac(f, s, (x1, 0.0), (x0, 0.0), 0.0, 3.6, false);
             for u in 0..uppers {
                 let (y0, y1) = (3.6 + u as f32 * 3.0, 3.6 + (u + 1) as f32 * 3.0);
@@ -1118,6 +1130,7 @@ impl Gen {
         // concrete canopy over the pavement
         self.cbox(f, 0x9a978f, -0.2, -2.2, w + 0.2, 0.0, 3.5, 3.68);
         self.coll(f, 0.0, 0.0, w, d, h + 0.3, true);
+        slots
     }
 
     /// The yard doors and bins behind a parade, each on the ground where it stands: the parade
@@ -1369,12 +1382,12 @@ fn centre_block(g: &mut Gen, c: &F, first: Option<usize>) {
         if turn { f.turned() } else { f }
     };
     let up = 1 + g.rng.idx(2);
-    g.parade(&sub(-24.0, -28.5, false), 8, up, first);
+    g.parade(&sub(-24.0, -28.5, false), 8, up, first, &shopfronts::TOWN_SHOPS);
     if g.rng.chance(0.5) {
         let up2 = 1 + g.rng.idx(2);
-        g.parade(&sub(24.0, 28.5, true), 8, up2, None);
+        g.parade(&sub(24.0, 28.5, true), 8, up2, None, &shopfronts::TOWN_SHOPS);
     } else {
-        g.parade(&sub(24.0, 28.5, true), 5, 1, None);
+        g.parade(&sub(24.0, 28.5, true), 5, 1, None, &shopfronts::TOWN_SHOPS);
         g.pub_house(&sub(-14.0, 28.5, true));
     }
     // service yard between the parades
@@ -1728,6 +1741,3 @@ mod horse_tree_tests {
         }
     }
 }
-
-/// The shop fronts of a parade in the order they come along it: no two the same side by side.
-const PARADE_SHOPS: [usize; 9] = [F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_BOOKIES, F_SHOP_NEWS, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES, F_SHOP_SHUT];

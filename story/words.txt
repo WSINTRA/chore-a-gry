@@ -8,7 +8,8 @@
 #
 # HUD words: English words on the HUD this one takes the place of once the player knows it
 # ("Horse" becomes "Gry"), comma-separated, "-" for none. source: docs (named in docs/STORY.md),
-# lav (checked against the Lav wordbook).
+# lav (checked against the Lav wordbook), kratylos (the Angloromani dictionary at
+# kratylos.org/~raphael/romani/angloromani/dictionary.html, for a word the wordbook lacks).
 
 gry          "gry"          "horse"                    "GRY, to rhyme with dry"        animals   "horse,cob"   docs
 groiengro    "groiéngro"    "horse-dealer"             "GROY-ENG-ro"                   people    "-"           docs
@@ -22,6 +23,11 @@ muskra       "muskra"       "policeman"                "MUSK-ra"                
 poshes       "poshes"       "money"                    "POSH-iz"                       money     "money"       docs
 bickin       "bickin"       "selling"                  "BIK-in"                        money     "-"           docs
 kin          "kin"          "to buy"                   "KIN"                           money     "-"           docs
+# bar: the author's word for the cash Ladjo picks up off somebody downed ("A FEW BAR +£N", in
+# `sim/hazards.rs`). Not in the Lav wordbook. The kratylos dictionary has it only inside
+# "posh-bar" ['pʰɒʃ ba:] (listed under "penny", from paš 'half' and bar 'stone'), with no entry of
+# its own for a pound (its "one pound" is "ballans"). TO CHECK with the Romani reviewers.
+bar          "bar"          "a pound (money)"          "BAR"                           money     "-"           kratylos
 chor         "chor"         "to steal"                 "CHOR, as in chore"             doing     "-"           docs
 puro         "puro"         "old; the old man"         "POO-ro"                        people    "-"           docs
 tem          "tem"          "the countryside"          "TEM"                           nature    "-"           docs

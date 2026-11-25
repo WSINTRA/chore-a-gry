@@ -699,8 +699,10 @@ impl Sim {
                         Some(if first { "A GUN. THE NUMBER KEYS DRAW IT, G PUTS IT AWAY".to_string() } else { "AMMO".to_string() })
                     }
                     PickKind::Cash => {
+                        // (cash dropped by somebody downed: "a few bar", bar a pound in
+                        // Angloromani, story/words.txt; "KUSHTI" is for honest pay, `jobs/run.rs`)
                         p.cash += pk.amount;
-                        Some(format!("KUSHTI  +\u{a3}{}", pk.amount))
+                        Some(format!("A FEW BAR  +\u{a3}{}", pk.amount))
                     }
                     _ => None,
                 };
