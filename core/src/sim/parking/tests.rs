@@ -143,6 +143,49 @@ fn a_kerb_car_can_be_taken_and_its_place_stays_empty() {
     assert!(!s.cars.iter().any(|c| c.id != id && c.kerb && (c.x - x0).hypot(c.z - z0) < 1.5), "nothing is put in its place");
 }
 
+/// A job's vehicle being driven past (the chored gry's trap taken home) leaves the kerb cars it
+/// goes by where they are; one left standing gets room only from cars made after it, and no
+/// parked car is ever taken away in view.
+#[test]
+fn a_job_vehicle_going_by_takes_no_kerb_car_away() {
+    let mut s = Sim::new(7);
+    s.stand(-200.0, -650.0, 0.0);
+    run(&mut s, 0.5);
+    let k = (0..s.cars.len()).filter(|&i| s.cars[i].kerb && s.cars[i].asleep).min_by(|&a, &b| (s.cars[a].x + 200.0).hypot(s.cars[a].z + 650.0).total_cmp(&(s.cars[b].x + 200.0).hypot(s.cars[b].z + 650.0))).expect("a kerb car");
+    let (kid, kx, kz, kh) = (s.cars[k].id, s.cars[k].x, s.cars[k].z, s.cars[k].h);
+    // a job's van driven along beside it, 3 m out in the road, the camera with it
+    let (rx, rz) = (-kh.cos() * 3.0, kh.sin() * 3.0);
+    let id = s.spawn_car(CarKind::Van, kx + rx, kz + rz, kh, 0xe8e6de);
+    let j = s.cars.iter().position(|c| c.id == id).unwrap();
+    s.cars[j].job = true;
+    s.cars[j].driver = Driver::Player;
+    s.player.x = kx + rx;
+    s.player.z = kz + rz;
+    for _ in 0..60 {
+        s.parking_tick(0.25, false);
+        s.cars.retain(|c| !c.dead);
+    }
+    assert!(s.cars.iter().any(|c| c.id == kid), "the kerb car it went by is still there");
+    // left standing, it gets its room, but only once the camera is off the kerb car
+    let j = s.cars.iter().position(|c| c.id == id).unwrap();
+    s.cars[j].driver = Driver::None;
+    s.cam.pos = v3(kx, 2.0, kz + 30.0);
+    s.cam.target = v3(kx, 1.0, kz);
+    s.parking_tick(0.25, false);
+    s.cars.retain(|c| !c.dead);
+    assert!(s.cars.iter().any(|c| c.id == kid), "not while it is in view");
+    s.cam.pos = v3(kx, 2.0, kz + 30.0);
+    s.cam.target = v3(kx, 1.0, kz + 60.0);
+    s.parking_tick(0.25, false);
+    s.cars.retain(|c| !c.dead);
+    assert!(!s.cars.iter().any(|c| c.id == kid), "a job's vehicle left standing gets room");
+    // (the shell moves the camera; here it is put where he is, looking along the street)
+    s.cam.pos = v3(s.player.x, 2.0, s.player.z);
+    s.cam.target = v3(s.player.x + kh.sin(), 1.0, s.player.z + kh.cos());
+    run(&mut s, 2.0);
+    assert_eq!(s.parking.gone_in_sight, 0);
+}
+
 #[test]
 fn a_kerb_wreck_is_cold_and_stays() {
     let mut s = Sim::new(7);

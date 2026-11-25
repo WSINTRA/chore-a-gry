@@ -426,6 +426,12 @@ impl Sim {
             self.pickups.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
             self.props.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
         }
+        // (the harness counts parked cars and traffic taken away in view within 150 m of him:
+        // there should be none. Farther, a teleport leaves the camera behind for a frame.)
+        let (px, pz) = (self.player.x, self.player.z);
+        let lens = std::mem::take(&mut self.parking.lens);
+        let gone = self.cars.iter().filter(|c| c.dead && !c.wreck && ((c.kerb && c.asleep) || c.driver == Driver::Ai) && !lens.contains(&c.id) && (c.x - px).hypot(c.z - pz) < 150.0 && self.in_sight(c.x, c.z, c.kind.spec().len * 0.5)).count();
+        self.parking.gone_in_sight += gone as u32;
         self.cars.retain(|c| !c.dead);
         self.humans.retain(|h| !h.remove);
     }
@@ -1064,7 +1070,8 @@ mod tests {
         finite(&s);
         assert!(seen > 20, "a trap was about for only {} s of 90", seen);
         // they keep to a horse's pace and keep going
-        assert!(s.spawn_npc_trap());
+        // (each try is eight random places on the roads about: any of them may be taken)
+        assert!((0..20).any(|_| s.spawn_npc_trap()));
         let id = s.cars.last().unwrap().id;
         let (x0, z0) = (s.cars.last().unwrap().x, s.cars.last().unwrap().z);
         let mut top = 0.0f32;

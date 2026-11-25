@@ -46,7 +46,7 @@ the simulation's time, slowed by `speed`; `clock` = the game clock the timed ste
 scene nodes being drawn; `district` is the plan's named area inside the heartland; `place` the
 landmark the player is at, `""` if none; `street` the named road, lane or path he is on or beside (`world::street_at`); `humans` counts the people at places as well as passers-by; `humans_in_walls` how many of them, living and on their feet, stand inside a wall, a shed or a house (`world::inside_solid`): it should always be 0, scenario `backyards`) - refreshed four times a second (`App::snapshot`, `core/src/app.rs`). Add fields there when a task needs to assert on something new.
 
-Cars at the kerb (`core/src/sim/parking.rs`): `parked` (how many cars stand at the kerbs as they were left: they are made within 150 m of the player and taken away past 185 m, so this is what is about him, not the town's), `parked_wrecks` (how many of those are burnt-out shells), `car_parked` (the vehicle he is in came off a kerb). Scenario `parked`.
+Cars at the kerb (`core/src/sim/parking.rs`): `parked` (how many cars stand at the kerbs as they were left: they are made within 150 m of the player and taken away past 185 m, so this is what is about him, not the town's), `parked_wrecks` (how many of those are burnt-out shells), `car_parked` (the vehicle he is in came off a kerb), `parked_seen` (how many of those cars may be in the picture: `Sim::in_sight`), `cars_gone_in_sight` (how many parked cars and traffic have been taken away while in view since the start: an untouched kerb car is taken away only once the camera is off it, so this should stay 0). Scenario `parked`.
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
 

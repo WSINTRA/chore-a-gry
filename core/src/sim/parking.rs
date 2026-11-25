@@ -174,6 +174,11 @@ pub(crate) struct Parking {
     t: f32,
     /// STORY HOOK: the running scene's marks; no kerb car stands within 4.5 m of one.
     pub(crate) marks: Vec<(f32, f32)>,
+    /// Harness: how many parked cars and traffic have been taken away while in view of the
+    /// camera (`Sim::in_sight`); there should never be any.
+    pub(crate) gone_in_sight: u32,
+    /// Kerb cars just taken away from in front of the harness's fixed camera (not counted).
+    pub(crate) lens: Vec<u32>,
     /// The harness's fixed camera (`photo`, `placecam`): from (x, z) to (x, z). No kerb car stands
     /// in the first 30 m of its line of sight, so a patrol shot is never taken from inside one.
     pub(crate) sight: Option<[f32; 4]>,
@@ -398,9 +403,11 @@ impl Parking {
 
     /// A kerb car may not stand here now: on a story's mark or in the fixed camera's view.
     fn kept_clear(&self, x: f32, z: f32) -> bool {
-        if self.marks.iter().any(|m| (m.0 - x).hypot(m.1 - z) < 4.5) {
-            return true;
-        }
+        self.marks.iter().any(|m| (m.0 - x).hypot(m.1 - z) < 4.5) || self.before_lens(x, z)
+    }
+
+    /// In front of the harness's fixed camera.
+    fn before_lens(&self, x: f32, z: f32) -> bool {
         self.sight.is_some_and(|s| {
             // the first 30 m of the line from the camera to what it looks at
             let (dx, dz) = (s[2] - s[0], s[3] - s[1]);
@@ -434,8 +441,9 @@ impl Sim {
         // traffic): a kerb car never shares a place with one
         let others: Vec<[f32; 5]> = self.cars.iter().filter(|c| !c.kerb && !c.dead && c.driver != Driver::Ai && c.speed() < 0.5).map(|c| [c.x, c.z, c.h, c.off, c.rad]).collect();
         // a job's or a scene's vehicle (the chored gry's trap, a motor to fetch) gets room round
-        // it: the car he walks up to and gets into must be that one, not a van at the kerb beside it
-        let jobs: Vec<(f32, f32)> = self.cars.iter().filter(|c| c.job && !c.kerb && !c.dead).map(|c| (c.x, c.z)).collect();
+        // it where it is left: the car he walks up to and gets into must be that one, not a van at
+        // the kerb beside it. Not once somebody drives it: the kerbs it goes by keep their cars.
+        let jobs: Vec<(f32, f32)> = self.cars.iter().filter(|c| c.job && !c.kerb && !c.dead && c.driver == Driver::None && c.speed() < 0.5).map(|c| (c.x, c.z)).collect();
         let near = |sp: &KerbSpot| {
             let s = sp.kind.spec();
             let me = [sp.x, sp.z, sp.h, s.len * 0.5 - s.w * 0.56, s.w * 0.56];
@@ -459,11 +467,17 @@ impl Sim {
                             *st = State::Gone;
                             continue;
                         };
-                        let c = &mut self.cars[i];
-                        if !c.asleep || c.dead {
+                        if !self.cars[i].asleep || self.cars[i].dead {
                             *st = State::Gone;
-                        } else if d > DROP_R || self.parking.kept_clear(sp.x, sp.z) || near(sp) {
-                            c.dead = true;
+                        } else if self.parking.before_lens(sp.x, sp.z) {
+                            // (the harness's own camera is put down: that is a new picture)
+                            self.cars[i].dead = true;
+                            self.parking.lens.push(id);
+                            *st = State::Idle;
+                        } else if (d > DROP_R || self.parking.kept_clear(sp.x, sp.z) || near(sp)) && (now || !self.in_sight(sp.x, sp.z, sp.kind.spec().len * 0.5)) {
+                            // never in view: it waits until the camera is off it (a scene's
+                            // start, `now`, is a change of picture)
+                            self.cars[i].dead = true;
                             *st = State::Idle;
                         }
                     }
