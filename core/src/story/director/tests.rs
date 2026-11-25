@@ -668,3 +668,14 @@ fn the_bus_cut_takes_him_into_town_on_the_bus() {
     assert!(held(&sim).is_empty(), "the bus was left about");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
+
+/// 05: the cob is with Maureen's mare while his trap burns, not on his tether by the fire.
+#[test]
+fn the_cob_is_off_the_green_while_the_trap_burns() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "05-crossing-over", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 0.5);
+    assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

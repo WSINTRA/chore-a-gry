@@ -238,10 +238,18 @@ from `report.html` and from the frames.
   the camp fire has no flame, smoke or glow (`ev/e007733.jpg`). `08-the-ordeal` 3:25: The Ship
   Launch has no pub at its door marker (`frames/t00205.jpg`, both clients). Fixed when: each is in
   its frames.
-- [ ] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
+- [x] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
   him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
   Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
   cob). Fixed when: neither is in the burning shots.
+  **Done.** Causes: the constable was no policeman (cops 0 all run) but a townsperson whose random
+  look had bit 30 set, `sim::NAMED_LOOK`, so `render::ped_model` drew him as one of the story's
+  own people (`CAST_MODELS[look % 6]`): half the town walked about as Abraham, Sophi, Maureen,
+  Garbo, Mallone or the constable. And 05 never took the cob off his tether. Fix:
+  `Sim::spawn_human` never gives a random look that bit; 05 sets `cob.gone` as it begins (out of
+  sight) and unsets it when done. Proof: `fix-cont/05-crossing-over` `ev/e000114.jpg`,
+  `e000344.jpg`, `e000394.jpg` (no constable, the tether empty; her mare by Maureen); test
+  `the_cob_is_off_the_green_while_the_trap_burns`.
 - [x] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed

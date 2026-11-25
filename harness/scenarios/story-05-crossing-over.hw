@@ -112,6 +112,7 @@ shot 07-safe-narration
 until story_done ~ 05-crossing-over 20
 wait 1.0
 shot 08-end
+expect story_flags ~ cob.gone
 expect story_flags ~ crossing.fought
 expect story_flags ~ trap.burnt
 expect story_known ~ pogger

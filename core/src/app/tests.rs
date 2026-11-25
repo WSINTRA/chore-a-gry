@@ -276,7 +276,11 @@ fn what_the_page_is_told_is_as_it_was() {
     // instead (the same draws: `cars` as before; `traps`, `trap_dist`, `hooves`, `nodes`))
     // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
-    const GOLDEN: u64 = 0xce0f1817915b493b;
+    // + P22: no townsperson's random look carries the named-cast bit any more (half of them were
+    // drawn as the story's own people, a constable by the burning trap among them): 3 nodes fewer
+    // in the snapshot's `nodes` from the first frame on (the cast models' extra parts); nothing
+    // else told changes
+    const GOLDEN: u64 = 0x2cfec867278d50b9;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
