@@ -51,6 +51,24 @@ pub fn rest_joints() -> [(&'static str, [f32; 3]); 11] {
 /// How many weapons have a shape: `sim::WEAPONS` order (pistol, SMG, shotgun, launcher).
 pub const WEAPON_SHAPES: usize = 4;
 
+/// STORY HOOK: the shape after the weapons is a telephone receiver, held to the ear with the
+/// gesture `phone` (`gesture.rs`); only Ladjo has it (`render/people.rs`).
+pub const RECEIVER: usize = WEAPON_SHAPES;
+
+/// The receiver of a call-box telephone in the right hand, held to the ear: it lies along the
+/// forearm (y), the ear piece just past the fingers at the ear and the mouth piece back towards
+/// the elbow at the mouth, with a stub of its cord.
+pub fn receiver_geo() -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(pal_uv(0x141416));
+    g.cuboid(v3(0.0, 0.03, 0.0), v3(0.034, 0.17, 0.036));
+    for y in [-0.065f32, 0.125] {
+        g.cuboid(v3(0.0, y, 0.0), v3(0.06, 0.05, 0.055));
+    }
+    g.prism(&tr(0.0, 0.15, 0.0), 0.006, 0.006, 0.08, 5, false);
+    g
+}
+
 /// A weapon as held in the right hand: the origin is the middle of the palm, the barrel runs
 /// along -y (the forearm's own axis, which the aim pose lays along the line of fire) and the top
 /// of the weapon is +z. Simple distinct shapes, no model: a pistol, a stubby SMG with a long

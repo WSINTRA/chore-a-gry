@@ -789,8 +789,10 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
         }
         wrist_q[kx] = gq;
     }
-    for (i, (_, h)) in g.guns.iter().enumerate() {
-        let want = p.armed && !p.dead && i == p.weapon;
+    // (STORY HOOK: the receiver of a call box, held to the ear, `gesture::PHONE`)
+    let phone = p.perf.gesture == crate::gesture::PHONE && !p.dead;
+    for (i, (w, h)) in g.guns.iter().enumerate() {
+        let want = if *w == crate::models::RECEIVER { phone } else { p.armed && !p.dead && !phone && i == p.weapon };
         if scene.get(*h).is_some_and(|n| n.visible != want) {
             scene.node(*h).set_visibility(want);
         }

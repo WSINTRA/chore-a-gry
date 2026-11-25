@@ -271,7 +271,9 @@ impl Render {
             g.build()
         };
         let gun_surf: Vec<Mesh> = (0..WEAPON_SHAPES).map(|w| weapon_geo(w).build()).collect();
-        let ps = person_surf(meshgen::player_models(), meshgen::player_bones(), mats.tex[crate::tex::T_PLAYER], gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).collect());
+        // (and the receiver he holds to his ear at a call box: STORY HOOK)
+        let held = gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).chain(std::iter::once((crate::models::RECEIVER, (crate::models::receiver_geo().build(), mats.solid)))).collect();
+        let ps = person_surf(meshgen::player_models(), meshgen::player_bones(), mats.tex[crate::tex::T_PLAYER], held);
         let player = build_human(scene, &ps, 1.0);
         let bale = mesh_node(scene, model_surfs(PropModel::Bale, 0), true);
         scene.node(bale).set_position(v3(0.0, 1.13, 0.37)).set_rotation(rot_x(0.12)).set_scale(v3(0.86, 0.86, 0.86)).set_visibility(false);

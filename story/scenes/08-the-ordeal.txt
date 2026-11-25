@@ -136,9 +136,9 @@ cut call
   0    do teleport box
   0    face ladjo bearing 290
   0    shot 5 wide on ladjo from boxwide lens 35 height 2.2
-  5    shot 52 mclose on ladjo from glass lens 50 height 1.7 push 0.4
+  3.6  gesture ladjo phone
+  5    shot 52 mclose on ladjo from glass lens 50 height 1.7
   5.4  line c1
-  6    gesture ladjo search
   10   line c2
   12.4 line c3
   19.2 line c4
