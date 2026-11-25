@@ -828,7 +828,9 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                 }
             }
             Class::Alley => g.ribbon(T_COBBLE, a, b, -half, half, SKIN),
-            Class::Track => g.ribbon(T_FIELD, a, b, -half, half, SKIN),
+            // an unmade track: peaty mud, shingle and a tussock or two (in pasture's meadow grass
+            // it read as a glowing lime ribbon across the moor, and grew the grass of a field)
+            Class::Track => g.ribbon(T_BANK, a, b, -half, half, SKIN),
             Class::Path => path_surface(g, a, b, half),
             _ => {
                 g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
