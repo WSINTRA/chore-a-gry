@@ -10,6 +10,7 @@ area's file; a new area gets a file of its own and a line here.
 | File | Area |
 | --- | --- |
 | [webgpu.md](webgpu.md) | WebGPU |
+| [gpu.md](gpu.md) | GPU headroom: the WebGPU frame budget, quick wins to long-term bets (`harness/gpu/`, report in `harness/out/gpu/report.html`) |
 | [player.md](player.md) | Player character |
 | [characters.md](characters.md) | Other characters |
 | [vehicles.md](vehicles.md) | Vehicles |
