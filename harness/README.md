@@ -11,6 +11,7 @@ It exists so that changes can be judged by looking at the game, not by reading t
     node hw.mjs run player walkcycle # run scenarios -> out/webgpu/<name>/
     node hw.mjs do "tp -40 -30 0; orbit 0 2 1.6 1.5; shot face" --name face
     node hw.mjs serve 4173           # play by hand at http://127.0.0.1:4173
+    node title.mjs --name after      # the title screen through tools/serve (compressed), loading and ready, at 1280x720, 1920x1080, 390x844 -> out/title/<name>/
 
 `run`/`do` start their own web server on a free port, so nothing else needs to be running. Exit code
 is 1 if an `expect`/`until` fails, a step fails, or the page logs an error.
@@ -162,7 +163,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `release` | release every held key |
 | `reload` | reload the page in the same browser context: saved progress (localStorage) survives, everything else restarts |
 | `hud on\|off` | show or hide the HUD overlay in screenshots |
-| `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_playing`; scenario `radio` |
+| `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_quiet` (the story has the floor or its score is on: the radio is silent and shows no caption, `radio_heard` is 0) `radio_caption` (the caption is up) `radio_playing`, and the story's score: `score_cue` (the file the game last asked for, `""` once stopped) `score_on score_playing`; scenarios `radio`, `radio-story` |
 | `layout play\|talk\|cut\|off` | the HUD's layout (`executor-wasm/main.js` `layoutHud`): every panel that can be up at once in that kind of moment shown together with long text (`play`: a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; `talk`: a line and its choices over the HUD; `cut`: a letterboxed line under a title with SPACE SKIPS); `off` gives the HUD back to the game. The page's snapshot field `hud_overlap` names the pairs of HUD boxes that sit on each other (`none`); scenario `hud-layout` |
 | `size <w> <h>` | resize the window (the page's viewport) to `w` by `h` pixels |
 | `map big\|small\|<px per m>` | the page's map: `big` is the whole-town map in the middle of the screen (the `M` key), `small` the round one, a number its scale (1.15 is the game's) |

@@ -560,7 +560,7 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -801,6 +801,7 @@ function drawStory(j) {
   }
   st.sub.style.display = j.sub ? 'block' : 'none'
   radio.duck = !!j.sub && !j.sub.narr
+  radio.staged = !!(j.staged || j.sub || j.ch || j.lb)
   if (j.sub) {
     st.sub.classList.toggle('narr', !!j.sub.narr)
     const b = st.sub.firstElementChild
@@ -976,7 +977,7 @@ function hudOverlap() {
 // author's music (assets/music, served as music/). Only what the manifest lists is asked for.
 const media = {
   manifest: { takes: {}, music: [] },
-  cur: null, curTake: '', track: null,
+  cur: null, curTake: '', track: null, cue: '',
   async init() { try { const r = await fetch('voice/manifest.json'); if (r.ok) this.manifest = await r.json() } catch (e) { /* no manifest: subtitles only */ } },
   voice(take) {
     const f = this.manifest.takes && this.manifest.takes[take]
@@ -998,6 +999,7 @@ const media = {
     return a && this.curTake === take && !a.paused && !a.ended && a.readyState > 2 ? a.currentTime : -1
   },
   music(file) {
+    this.cue = file || ''
     if (this.track) { const t = this.track; this.track = null; let v = t.volume; const iv = setInterval(() => { v -= 0.05; if (v <= 0) { t.pause(); clearInterval(iv) } else t.volume = v }, 80) }
     if (!file || !(this.manifest.music || []).includes(file)) return
     const a = new Audio('music/' + file.split('/').map(encodeURIComponent).join('/'))
@@ -1005,6 +1007,11 @@ const media = {
     a.play().catch(() => {})
     this.track = a
   },
+  // a take is playing now (`cur` is the last one asked for, kept when it ends)
+  speaking() { const a = this.cur; return !!a && !a.paused && !a.ended },
+  // for the harness's snapshot: the score cue the game last asked for ('' once it is stopped,
+  // whether or not this machine has the file) and whether a track is playing
+  state() { return { score_cue: this.cue, score_on: !!this.cue, score_playing: !!this.track && !this.track.paused } },
 }
 media.init()
 
@@ -1019,7 +1026,7 @@ media.init()
 const RADIO = { name: 'SKEL FM', freq: '96.4', line: 'the sound of the Skel coast', gap: 5, car: 0.5, pub: 0.2 }
 const radio = {
   files: [], list: [], ready: false, probing: false, tone: false,
-  on: true, skip: 0, motor: false, near: 0, duck: false,
+  on: true, skip: 0, motor: false, near: 0, duck: false, staged: false, quiet: false,
   a: null, node: null, cur: -1, vol: 0, last: 0, osc: null, seek: false,
   shownTrack: -1, hud: '', hudT: 0, was: 0,
   // the game's list of files (story/music.txt), in the order they are written there
@@ -1084,7 +1091,7 @@ const radio = {
   next() { const w = this.now(); if (w) { this.skip += w.left; this.shownTrack = -1; this.hudT = Math.min(this.hudT, 0.01) } },
   toggle() { this.on = !this.on; this.show(this.on ? `${RADIO.freq} ${RADIO.name}` : 'RADIO OFF', this.on ? RADIO.line : '', 2.5); if (this.on) this.shownTrack = -1 },
   show(a, b, secs) {
-    const e = $('radio'); if (!e) return
+    const e = $('radio'); if (!e || this.quiet) return
     e.firstElementChild.textContent = a; e.lastElementChild.textContent = b
     e.classList.add('on'); this.hud = b ? a + ' | ' + b : a; this.hudT = secs
   },
@@ -1111,15 +1118,20 @@ const radio = {
     if (!this.probing && input.started) this.probe()
     if (this.hudT > 0) { this.hudT -= dt; if (this.hudT <= 0) this.hide() }
     const w = this.ready ? this.now() : null
-    const heard = !w ? 0 : this.motor && this.on ? 1 : !this.motor && near > 0.02 ? 2 : 0
+    // while the story has the floor (a cut, a conversation, narration: `staged`) or its score is
+    // on, the radio is silent and its caption stays down; as play comes back it fades up again,
+    // with the ident in a motor
+    const storyMusic = media.track && !media.track.paused
+    this.quiet = this.staged || !!storyMusic
+    if (this.quiet && this.hud) this.hide()
+    const heard = !w || this.quiet ? 0 : this.motor && this.on ? 1 : !this.motor && near > 0.02 ? 2 : 0
     // getting into a motor: the ident, then what is on
     if (heard === 1 && this.was !== 1) { this.show(`${RADIO.freq} ${RADIO.name}`, RADIO.line, 3.5); this.shownTrack = -1 }
     if (heard === 1 && w.pos >= 0 && this.shownTrack !== w.i && this.hudT <= 0) { this.shownTrack = w.i; this.show(this.list[w.i].title, `${RADIO.freq} ${RADIO.name}`, 6) }
     if (heard !== 1 && this.was === 1 && this.on) this.hide()
     this.was = heard
-    // under talk it drops; under the story's own music it is off
-    const storyMusic = media.track && !media.track.paused
-    const target = !heard || w.pos < 0 || storyMusic ? 0 : (heard === 1 ? RADIO.car : RADIO.pub * near) * (this.duck || media.cur ? 0.3 : 1)
+    // under a voice take or a line it drops (`duck`); under the story or its music it is off (`quiet`, above)
+    const target = !heard || w.pos < 0 ? 0 : (heard === 1 ? RADIO.car : RADIO.pub * near) * (this.duck || media.speaking() ? 0.3 : 1)
     this.vol += (target - this.vol) * Math.min(1, dt * 5)
     if (Math.abs(target - this.vol) < 0.002) this.vol = target
     if (!heard || w.pos < 0) { if (this.vol <= 0.004) { this.silence(); this.cur = -1 } }
@@ -1145,7 +1157,7 @@ const radio = {
   // for the harness's snapshot
   state() {
     const w = this.ready ? this.now() : null
-    return { radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was, radio_track: w && w.pos >= 0 ? this.list[w.i].title : '', radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1, radio_vol: +this.vol.toFixed(3), radio_hud: this.hud, radio_duck: this.duck || !!media.cur, radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused }
+    return { radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was, radio_track: w && w.pos >= 0 ? this.list[w.i].title : '', radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1, radio_vol: +this.vol.toFixed(3), radio_hud: this.hud, radio_duck: this.duck || media.speaking(), radio_quiet: this.quiet, radio_caption: !!$('radio') && $('radio').classList.contains('on'), radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused }
   },
 }
 addEventListener('keydown', (e) => {
@@ -1200,7 +1212,7 @@ const moduleGame = !navigator.gpu
       $('go').classList.remove('loading')
       return main
     })
-moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY' }, (e) => { $('go').textContent = e && e.message === NO_WEBGPU ? NO_WEBGPU : 'FAILED TO LOAD'; console.error(e) })
+moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY'; if (!input.started) $('go').focus() }, (e) => { $('go').textContent = e && e.message === NO_WEBGPU ? NO_WEBGPU : 'FAILED TO LOAD'; console.error(e) })
 
 async function start() {
   sfx.init()
@@ -1208,11 +1220,18 @@ async function start() {
     input.started = true
     const main = await moduleGame
     $('menu').style.display = 'none'
+    // (Enter or Space on PLAY are the game's keys too: they are not carried into it)
+    input.keys = 0; input.pressed = 0
     main()
   }
   if (!AUTO) document.body.requestPointerLock()
 }
 $('menu').addEventListener('click', start)
+// The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
+// but not one on "More controls", the credits link or the reset
+;(function titleScreen() {
+  for (const e of [$('more'), ...document.querySelectorAll('#menu .credits a')]) if (e) e.addEventListener('click', (ev) => ev.stopPropagation())
+})()
 $('reset').addEventListener('click', (e) => {
   e.stopPropagation()
   if (!confirm('Wipe your money, name and motors and start again?')) return

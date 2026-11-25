@@ -1213,6 +1213,11 @@ impl Director {
         if let Some(c) = choices {
             let _ = write!(o, ",\"ch\":[{}]", c);
         }
+        // the story has the floor (a cut, a conversation or narration, talk on a ride), between
+        // its lines as well: the page keeps the car radio quiet and its caption down
+        if matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_) | Phase::Talk(_) | Phase::Ride { talk: Some(_), .. })) {
+            o.push_str(",\"staged\":1");
+        }
         if self.control {
             o.push_str(",\"hint\":\"");
             o.push_str(match self.run.as_ref().map(|r| &r.phase) {

@@ -327,7 +327,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + the story panel's `"staged":1` through a cut, a conversation or narration (the radio is
+    // silent under it, P53): 3 story panels in 01-out's opening cut carry it; with the field
+    // taken out of the dump the hash is the one before (0xf65fda438a5dd64c)
+    const GOLDEN: u64 = 0x069d7e3577bdc9f1;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
