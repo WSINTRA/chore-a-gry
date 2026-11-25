@@ -220,6 +220,9 @@ struct Score {
     ended: bool,
 }
 
+/// How a new word's toast begins (the app shows it as it is, its meaning in English).
+pub(crate) const NEW_WORD: &str = "A NEW WORD: ";
+
 /// Seconds the score plays on into play before it fades.
 pub(crate) const SCORE_TAIL: f32 = 2.0;
 
@@ -538,7 +541,7 @@ impl Director {
             sim.jobs.dirty = true;
             if level == KNOWN {
                 if let Some(word) = story().word(w) {
-                    sim.fx.push(Fx::Toast(format!("A NEW WORD: {}, {}", word.spelling.to_uppercase(), word.meaning.to_uppercase())));
+                    sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
                     sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
                 }
             }
