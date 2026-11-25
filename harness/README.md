@@ -58,6 +58,12 @@ a run shows what frames cost (`fps` in the report is then the real rate).
 downloaded by kind of file and seconds until the game is ready, on a local server with nothing
 cached (`--pkg` serves another build in place of the present one, to compare).
 
+`node gpu/gpuprobe.mjs [--toggles] [--profile] [--size WxH] [--repeat N]` measures what a frame of
+the WebGPU client costs at eight heavy spots: frame and wasm time, GPU time per pass (timestamp
+queries it adds itself), draws, triangles, GPU memory, and each renderer feature turned off in
+turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` from it
+(`tasks/gpu.md`).
+
 ## The town and where to stand in it
 
 The town is built on the road network of `core/map/network.txt` (`core/MAP.md`), which moves
