@@ -560,7 +560,7 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...busker.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -678,6 +678,7 @@ const PANELS = {
   story: (j) => drawStory(j),
   radioList: (files) => radio.setFiles(files),
   radio: (j) => radio.frame(j.motor, j.near),
+  busker: (j) => busker.frame(j.vol, j.pan),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -1153,6 +1154,136 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') radio.toggle()
   else if (e.code === 'KeyN' && radio.on) radio.next()
 }, true)
+
+// ---------------------------------------------------------------- the busker
+// The busker in the market place (core/src/busker.rs tells us every frame how loud he is from where
+// the player stands, 0..1, and his side in the camera's view, -1..1). What he plays is the author's
+// own recording, "Acoustic In Kitchen" (Will R. Simpson; assets/music/busker, CREDITS.md): one
+// continuous set of about 33 minutes, looped, and joined where the day has got to (a start of its
+// own each day, then running on with the clock, so walking away and back finds him further on and
+// it is not always the same song). It is not one of the radio's tracks (story/music.txt). Quiet,
+// fading in as he starts and out as he packs up, down under dialogue as the radio is.
+// If the file is not there, a stand-in is made here once: eight bars of a strummed guitar at 96 to
+// the minute (G, E minor, C, D, twice), each string a plucked string (Karplus-Strong: a burst of
+// noise round a delay line one period long, averaged as it goes round), through a soft body.
+const BUSKER = { bpm: 96, gain: 0.32, file: 'music/busker/acoustic-in-kitchen.opus', fade: 1.2 }
+const busker = {
+  buf: null, src: null, out: null, pan: null, vol: 0, want: 0, idle: 0, last: 0, rec: null, missing: false,
+  // where in the set he is now: a start of the day's own, then on with the clock
+  at(dur) {
+    const day = Math.floor(Date.now() / 86400000)
+    const start = ((Math.imul(day, 2654435761) >>> 0) % 100000) / 100000 * dur
+    return (start + Date.now() / 1000) % dur
+  },
+  // the loop, as a buffer: about 20 seconds
+  make(c) {
+    const sr = c.sampleRate, beat = 60 / BUSKER.bpm, bar = beat * 4, bars = 8
+    const len = Math.ceil(bar * bars * sr), out = new Float32Array(len)
+    const midi = (n) => 440 * Math.pow(2, (n - 69) / 12)
+    const CH = { G: [43, 47, 50, 55, 59, 67], Em: [40, 47, 52, 55, 59, 64], C: [48, 52, 55, 60, 64], D: [50, 57, 62, 66] }
+    const seq = ['G', 'Em', 'C', 'D', 'G', 'Em', 'C', 'D']
+    // (eighths of the bar, down or up, how hard)
+    const pattern = [[0, 1, 1.0], [2, 1, 0.75], [3, -1, 0.5], [5, -1, 0.55], [6, 1, 0.7], [7, -1, 0.45]]
+    let seed = 12345
+    const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296 * 2 - 1 }
+    const pluck = (t0, f, amp, dur) => {
+      const n = Math.max(2, Math.round(sr / f)), ring = new Float32Array(n)
+      // a pick's noise, softened (a thumb, not a plectrum)
+      let p = 0
+      for (let i = 0; i < n; i++) { p = p * 0.55 + rnd() * 0.45; ring[i] = p }
+      const s0 = Math.floor(t0 * sr), m = Math.min(len - s0, Math.floor(dur * sr))
+      const loss = 0.4991 - Math.min(0.0012, f / 600000)
+      let k = 0, prev = ring[n - 1]
+      for (let i = 0; i < m; i++) {
+        const y = ring[k]
+        const next = loss * (y + prev)
+        prev = y; ring[k] = next; k = (k + 1) % n
+        // let go of at the end of its time, as the next strum stops it
+        const env = i > m - 400 ? (m - i) / 400 : 1
+        out[s0 + i] += y * amp * env
+      }
+    }
+    for (let b = 0; b < bars; b++) {
+      const notes = CH[seq[b]]
+      for (let s = 0; s < pattern.length; s++) {
+        const [e, dir, hard] = pattern[s]
+        const t = b * bar + e * beat / 2
+        const tNext = s + 1 < pattern.length ? b * bar + pattern[s + 1][0] * beat / 2 : (b + 1) * bar
+        const dur = tNext - t + 0.05
+        // a down strum from the bass up, an up strum on the top strings only, a hair apart
+        const strings = dir > 0 ? notes : notes.slice(-3).reverse()
+        strings.forEach((n, i) => pluck(t + i * 0.011 + Math.abs(rnd()) * 0.004, midi(n), hard * (dir > 0 && i === 0 && e === 0 ? 0.42 : 0.24), dur))
+      }
+    }
+    // fade the ends into each other so the loop does not click
+    const fade = Math.floor(0.02 * sr)
+    for (let i = 0; i < fade; i++) { const k = i / fade; out[i] *= k; out[len - 1 - i] *= k }
+    let peak = 0
+    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]))
+    const buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = out[i] / (peak || 1) * 0.9
+    return buf
+  },
+  start() {
+    // (the harness never clicks to play: its page makes the sound graph, silent, for the snapshot)
+    if (!sfx.ctx && TEST) sfx.init()
+    const c = sfx.ctx
+    if (!c || this.src) return
+    if (!this.out) {
+      // panned to where he is; the stand-in through a soft lift round 110 Hz (the guitar's body)
+      // with the top rolled off
+      this.pan = c.createStereoPanner ? c.createStereoPanner() : null
+      this.out = c.createGain(); this.out.gain.value = 0
+      if (this.pan) this.pan.connect(this.out)
+      this.out.connect(sfx.master)
+      this.in = this.pan || this.out
+      const body = c.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 110; body.Q.value = 1.2; body.gain.value = 4
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200
+      body.connect(lp); lp.connect(this.in)
+      this.body = body
+    }
+    if (BUSKER.file && !this.missing) {
+      if (!this.rec) {
+        const a = (this.rec = new Audio(BUSKER.file)); a.loop = true; a.preload = 'auto'
+        a.addEventListener('error', () => { this.missing = true; if (this.src === a) this.src = null })
+        a.addEventListener('loadedmetadata', () => { try { a.currentTime = this.at(a.duration) } catch (e) { /* not seekable yet */ } })
+        try { c.createMediaElementSource(a).connect(this.in) } catch (e) { this.missing = true; return }
+      } else if (isFinite(this.rec.duration) && this.rec.duration > 0) {
+        // back after a while: where the set has got to
+        try { this.rec.currentTime = this.at(this.rec.duration) } catch (e) { /* not seekable */ }
+      }
+      this.rec.play().catch(() => {}); this.src = this.rec; return
+    }
+    if (!this.buf) this.buf = this.make(c)
+    const s = c.createBufferSource(); s.buffer = this.buf; s.loop = true
+    s.connect(this.body)
+    s.start(0, this.at(this.buf.duration))
+    this.src = s
+  },
+  stop() {
+    if (!this.src) return
+    if (this.src === this.rec) this.rec.pause(); else try { this.src.stop() } catch (e) { /* stopped */ }
+    this.src = null
+  },
+  // every frame, from the game
+  frame(vol, pan) {
+    const t = performance.now() / 1000, dt = Math.min(0.2, Math.max(0, t - this.last)); this.last = t
+    // under a line of dialogue or the story's music, as the radio
+    const talk = radio.duck || !!media.cur || (media.track && !media.track.paused)
+    this.want = vol > 0 ? vol * BUSKER.gain * (talk ? 0.3 : 1) : 0
+    // (a fade of BUSKER.fade seconds in as he starts, and out as he packs up or is left behind)
+    const step = BUSKER.gain / BUSKER.fade * dt
+    this.vol += Math.max(-step, Math.min(step, this.want - this.vol))
+    if (this.want > 0) { this.idle = 0; this.start() } else if ((this.idle += dt) > 3 && this.vol < 0.001) this.stop()
+    if (this.out && sfx.ctx) {
+      this.out.gain.setTargetAtTime(this.vol, sfx.ctx.currentTime, 0.05)
+      if (this.pan) this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan * 0.8)), sfx.ctx.currentTime, 0.1)
+    }
+  },
+  // for the harness's snapshot: the level the page plays him at (after the ducking), whether he is
+  // playing, and whether it is the recording (not the stand-in)
+  state() { return { busker_gain: +this.vol.toFixed(3), busker_playing: !!this.src, busker_rec: !!this.src && this.src === this.rec } },
+}
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()
