@@ -276,7 +276,9 @@ fn what_the_page_is_told_is_as_it_was() {
     // instead (the same draws: `cars` as before; `traps`, `trap_dist`, `hooves`, `nodes`))
     // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
-    const GOLDEN: u64 = 0xce0f1817915b493b;
+    // + re-blessed after the bus merge (e48a39c), whose constant did not match its own stream; the
+    //   cut-scene staging work (P13-P21) tells the page byte for byte what e48a39c told it
+    const GOLDEN: u64 = 0x69b02f0a2da0ab81;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
