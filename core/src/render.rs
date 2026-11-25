@@ -81,6 +81,9 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
 const TREE_LOD: [f32; 2] = [85.0, 200.0];
 /// Width of the cross-fade between two levels.
 const TREE_FADE: f32 = 10.0;
+/// A job marker whose middle the camera is this near (metres, on the ground) is not drawn: its
+/// beacon and column of light would fill the screen.
+const MARKER_CLEAR: f32 = 3.5;
 
 fn parts_node(scene: &mut Scene, mats: &Mats, p: Parts, shadows: bool) -> H {
     let s = parts_surfaces(mats, p);
@@ -591,6 +594,10 @@ impl Render {
         // pickups, and the markers that are kept in the same list: job destinations (tag 1) and
         // work boards (tag 2)
         let mut seen: HashSet<u32> = HashSet::new();
+        // STORY HOOK: while a cut scene or a conversation holds the camera the markers are not
+        // part of the picture; nor is one the camera stands in (its beacon and column of light
+        // would fill the screen)
+        let staged = sim.story.shield;
         for pk in &sim.pickups {
             seen.insert(pk.id);
             if pk.tag == 1 {
@@ -599,8 +606,9 @@ impl Render {
                     self.markers.insert(pk.id, m);
                 }
                 let (root, beacon) = self.markers[&pk.id];
+                let near = (sim.cam.pos.x - pk.x).hypot(sim.cam.pos.z - pk.z) < MARKER_CLEAR;
                 // (a marker over a vehicle moves with it)
-                scene.node(root).set_position(v3(pk.x, surface_y(pk.x, pk.z), pk.z));
+                scene.node(root).set_position(v3(pk.x, surface_y(pk.x, pk.z), pk.z)).set_visibility(!staged && !near);
                 let pulse = 1.0 + 0.07 * (self.time * 3.2).sin();
                 scene.node(beacon).set_rotation(rot_y(self.time * 0.6)).set_scale(v3(pulse, 1.0 + 0.5 * (pulse - 1.0), pulse));
                 continue;
@@ -622,6 +630,7 @@ impl Render {
             // a board's marker floats over its little roof
             let y = surface_y(pk.x, pk.z) + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
             set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(self.time * 2.0 + pk.id as f32));
+            scene.node(self.pickups[&pk.id]).set_visibility(!(staged && pk.tag == 2));
         }
         let gone: Vec<u32> = self.pickups.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {
