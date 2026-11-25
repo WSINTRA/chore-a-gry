@@ -79,9 +79,10 @@ pub fn set(ratio: f32, mpix: f32) {
         // (winit's canvas carries the raw window handle; the page has other canvases)
         const c = document.querySelector('canvas[data-raw-handle]') || [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
         if (!c) return;
-        const was = c.style.width;
-        c.style.width = 'calc(100% - 1px)';
-        requestAnimationFrame(() => requestAnimationFrame(() => {{ c.style.width = was; }}));
+        // (the page's stylesheet sizes the canvas with !important, so the nudge must be too)
+        const was = c.style.getPropertyValue('width'), pri = c.style.getPropertyPriority('width');
+        c.style.setProperty('width', 'calc(100vw - 1px)', 'important');
+        requestAnimationFrame(() => requestAnimationFrame(() => {{ c.style.setProperty('width', was, pri); }}));
         "#
     );
     let _ = js_sys::Function::new_no_args(&code).call0(&JsValue::NULL);
