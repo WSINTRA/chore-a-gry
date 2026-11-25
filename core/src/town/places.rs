@@ -408,11 +408,11 @@ fn market(g: &mut Gen, c: &F) {
     g.top(c, T_COBBLE, -31.0, -31.0, 31.0, 21.0, 0.115);
     // shops along the back of the square and down one side of it, so that it is one place
     // closed in by shop fronts with flats over (the traders' vans stand down the other)
-    g.parade(&sub(c, -24.0, 20.5), 8, 2, Some(F_SHOP_OFFY));
+    g.parade(&sub(c, -24.0, 20.5), 8, 2, Some(F_SHOP_OFFY), &super::shopfronts::TOWN_SHOPS);
     let (o, ux) = (c.p(0.0, 0.0), c.p(1.0, 0.0));
     let ux = [ux.0 - o.0, ux.1 - o.1];
     let (lx, lz) = c.p(-21.0, -24.0);
-    g.parade(&F::facing(lx, lz, ux), 7, 2, None);
+    g.parade(&F::facing(lx, lz, ux), 7, 2, None, &super::shopfronts::TOWN_SHOPS);
     // the market cross
     let (mx, mz) = c.p(0.0, -4.0);
     on_ground(g, mx, mz, |g| {
@@ -1125,7 +1125,7 @@ fn shops(g: &mut Gen, c: &F) {
             g.c.parked.push((wx, wz, c.heading() + PI));
         }
     }
-    g.parade(&sub(c, -24.0, -14.0), 8, 1, Some(F_SHOP_CHIPPY));
+    g.parade(&sub(c, -24.0, -14.0), 8, 1, Some(F_SHOP_CHIPPY), &super::shopfronts::ESTATE_SHOPS);
     g.top(c, T_GRASS, -30.0, 2.0, 30.0, 30.0, 0.12);
     g.garage_row(&sub(c, -26.0, 20.0), 3, true);
     for (k, col) in [0x2f6a3f, 0x6a4a2a, 0xdedede].iter().enumerate() {

@@ -677,7 +677,7 @@ fn roughness(t: usize, rough: f32) -> f32 {
         tex::T_CORRUG => 0.5,
         tex::T_SAND => 0.85,
         // the house and shop fronts: masonry; their panes are in the roughness map
-        tex::T_ATLAS1 | tex::T_ATLAS2 => 0.88,
+        tex::T_ATLAS1 | tex::T_ATLAS2 | tex::T_ATLAS3 => 0.88,
         _ => rough.clamp(0.08, 1.0),
     }
 }

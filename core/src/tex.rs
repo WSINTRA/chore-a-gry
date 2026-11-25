@@ -8,6 +8,8 @@
 use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
+mod fronts;
+
 pub(crate) type C3 = [f32; 3];
 
 pub fn hx(hex: u32) -> C3 {
@@ -335,6 +337,7 @@ fn glyph(ch: char) -> Option<&'static [u8; 7]> {
         ',' => Some(&FONT_MARKS[3]),
         '/' => Some(&FONT_MARKS[4]),
         ':' => Some(&FONT_MARKS[5]),
+        '\u{a3}' => Some(&FONT_MARKS[6]),
         _ => None,
     }
 }
@@ -381,14 +384,15 @@ const FONT_DIGITS: [[u8; 7]; 10] = [
     [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
     [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
 ];
-/// Apostrophe, hyphen, full stop, comma, stroke, colon.
-const FONT_MARKS: [[u8; 7]; 6] = [
+/// Apostrophe, hyphen, full stop, comma, stroke, colon, pound sign.
+const FONT_MARKS: [[u8; 7]; 7] = [
     [0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00],
     [0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00],
     [0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C],
     [0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x08],
     [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
     [0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00],
+    [0x06, 0x09, 0x08, 0x1E, 0x08, 0x08, 0x1F],
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -671,6 +675,9 @@ pub(crate) const F_TAXI: usize = 28;
 pub(crate) const F_BINGO: usize = 29;
 pub(crate) const F_BILLBOARD: usize = 30;
 pub(crate) const F_TOWER_BASE: usize = 31;
+/// Atlas 3 (`T_ATLAS3`, `fronts.rs`): 3 x 5 slots of 682.7 x 409.6, one shop front of 6 x 3.6 m
+/// each at 114 px to the metre both ways, so that lettering is square.
+pub(crate) const F_BARBER: usize = 32;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -678,6 +685,10 @@ pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
     if slot < 16 {
         let (c, r) = ((slot % 4) as f32, (slot / 4) as f32);
         (T_ATLAS1, c * 0.25 + e, r * 0.25 + e, c * 0.25 + 0.25 - e, r * 0.25 + 0.25 - e)
+    } else if slot >= F_BARBER {
+        let s = slot - F_BARBER;
+        let (c, r) = ((s % 3) as f32 / 3.0, (s / 3) as f32 / 5.0);
+        (T_ATLAS3, c + e, r + e, c + 1.0 / 3.0 - e, r + 0.2 - e)
     } else {
         let s = slot - 16;
         let (c, r) = ((s % 4) as f32, (s / 4) as f32);
@@ -688,6 +699,10 @@ pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
 fn painter<'a>(im: &'a mut Img, slot: usize, wm: f32, hm: f32) -> P<'a> {
     let (ox, oy, pw, ph) = if slot < 16 {
         ((slot % 4) as f32 * 512.0, (slot / 4) as f32 * 512.0, 512.0, 512.0)
+    } else if slot >= F_BARBER {
+        let s = slot - F_BARBER;
+        let (pw, ph) = (2048.0 / 3.0, 2048.0 / 5.0);
+        ((s % 3) as f32 * pw, (s / 3) as f32 * ph, pw, ph)
     } else {
         let s = slot - 16;
         ((s % 4) as f32 * 512.0, (s / 4) as f32 * 256.0, 512.0, 256.0)
@@ -1236,7 +1251,10 @@ pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
 pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
 /// The town bus's atlas (assets/bus.py, `meshgen::car_tex`), after every other slot.
 pub const T_BUS: usize = T_SHEEP + 4;
-pub const T_COUNT: usize = T_BUS + 1;
+/// The third facade atlas: the shop fronts that came after the first two were full (`fronts.rs`),
+/// after every other slot so that adding it renumbered nothing.
+pub const T_ATLAS3: usize = T_BUS + 1;
+pub const T_COUNT: usize = T_ATLAS3 + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1799,6 +1817,7 @@ pub fn generate(t: usize) -> TexOut {
         T_PIEBALD => piebald_tile(),
         T_ATLAS1 => atlas1(),
         T_ATLAS2 => atlas2(),
+        T_ATLAS3 => fronts::atlas3(),
         T_FIELD => field_tile(),
         T_CROP => crop_tile(),
         T_MOOR => moor_tile(),
@@ -1860,9 +1879,10 @@ mod tests {
     }
 
     /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
-    /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`).
+    /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
+    /// facade atlas.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -1870,7 +1890,9 @@ mod tests {
     /// added, replaced or re-graded, updates its line: run
     /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
     /// and copy the table it prints.
-    const GOLDEN: [u64; 33] = [
+    /// Grown: the third facade atlas was added (`T_ATLAS3`, `tex/fronts.rs`), after the newer
+    /// surface slots; every other line as it was (the first two atlases are drawn as before).
+    const GOLDEN: [u64; 34] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
@@ -1904,7 +1926,32 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
+        0xdf9ff5c6edbdc1f7, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
     ];
+
+    /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look
+    /// at: `TEX_DUMP=<id or atlasN> TEX_DUMP_TO=<file.ppm> cargo test -p chore_core --release dump_texture -- --ignored`.
+    #[test]
+    #[ignore]
+    fn dump_texture() {
+        let (Ok(id), Ok(to)) = (std::env::var("TEX_DUMP"), std::env::var("TEX_DUMP_TO")) else { return };
+        let id = match id.as_str() {
+            "atlas1" => T_ATLAS1,
+            "atlas2" => T_ATLAS2,
+            "atlas3" => T_ATLAS3,
+            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3"),
+        };
+        let o = generate(id);
+        let ppm = |b: &[u8]| {
+            let mut v = format!("P6 {} {} 255\n", o.w, o.h).into_bytes();
+            v.extend(b.chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
+            v
+        };
+        std::fs::write(&to, ppm(&o.rgba)).unwrap();
+        if let Some(e) = &o.emission {
+            std::fs::write(format!("{to}.em.ppm"), ppm(e)).unwrap();
+        }
+    }
 
     /// Characterisation: every texture slot is drawn with what it was (the files of the
     /// photographic sets, or what `generate` makes).

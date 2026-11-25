@@ -1852,7 +1852,8 @@ fn yard_ends(n: &Net, i: u32, back: f32) -> (f32, bool) {
     (l.and_then(yard_back).map_or(back, |b| b.max(back)), r.and_then(yard_back).is_none())
 }
 
-/// The shop front of a one-bay shop plot: the next of `PARADE_SHOPS` after its left-hand
+/// The shop front of a one-bay shop plot: the next of its row's list (`shopfronts::shop_list`:
+/// the High Street's, the town centre's and Kiln Garth's, or the estates') after its left-hand
 /// neighbour's, counted from the first shop of its row (`row_neighbours`), where the list starts
 /// at a point of the row's own, so that a High Street of single shops never puts the same front
 /// twice side by side (each drew its own at random, and the bus station parade read KEBAB KING,
@@ -1865,7 +1866,10 @@ fn row_shop(n: &Net, i: u32) -> usize {
         first = ((l as *const roads::Plot as usize - n.plots.as_ptr() as usize) / std::mem::size_of::<roads::Plot>()) as u32;
         along += 1;
     }
-    PARADE_SHOPS[(along + hash(first as i32, 41, 6) as usize) % PARADE_SHOPS.len()]
+    let p = &n.plots[first as usize];
+    let road = n.names.get(n.edges[p.edge as usize].name as usize).map_or("", |s| s.as_str());
+    let list = super::shopfronts::shop_list(road, n.layout.districts.get(p.district as usize));
+    list[(along + hash(first as i32, 41, 6) as usize) % list.len()]
 }
 
 fn build_plot(g: &mut Gen, n: &Net, i: u32) {
@@ -1913,7 +1917,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             let centre = n.layout.districts.get(p.district as usize).is_some_and(|d| d.pattern == Pattern::Centre);
             let uppers = if centre { 2 + (hash(i as i32, 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
             let f = frame(0.0);
-            g.parade(&f, 1, uppers, Some(row_shop(n, i)));
+            g.parade(&f, 1, uppers, Some(row_shop(n, i)), &super::shopfronts::ESTATE_SHOPS);
             if let Some(zb) = yard_back(p) {
                 // the yard: its own wall on the left (to the back of the deeper of it and the
                 // yard beside it), the right one the neighbour's unless it ends the row, the back

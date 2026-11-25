@@ -171,13 +171,16 @@ const TILES: &[(&str, f32, f32)] = &[
 /// paved off Chapel Street, the Post Office moved 4 m), staithe bank terraces (The Ship Launch
 /// moved 8 m; near and far), the heights (edge numbers; near and far): each the town branch's
 /// own hash.
+/// Re-blessed: the new shop fronts (`town/shopfronts.rs`, `tex/fronts.rs`): howe bank estate's
+/// near tile (Howe Bank Parade's fronts drawn from the estates' list, and what they put out:
+/// the barber's pole, the bookies' swing boards); its far stand-in as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xcdc17c150e125a35, 0x8ffbad1a8d41385b),
     ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
     ("high street", 0x4a59e174652ed617, 0xc3c28b2dd2b0144a),
     ("staithe bank terraces", 0xc563175694ea612f, 0xf69fa5444eee50f2),
     ("the heights", 0xf460c48921b78a08, 0x7860c082e07728d8),
-    ("howe bank estate", 0x6415e2aadbc38aff, 0x25ffbbe639286c07),
+    ("howe bank estate", 0xadb2b1fab75e91be, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
@@ -311,6 +314,42 @@ fn no_two_shops_side_by_side_have_the_same_front() {
     }
     assert!(pairs > 100, "only {pairs} shops beside shops");
     assert!(same.is_empty(), "the same front side by side at {same:?}");
+}
+
+/// Where the shop fronts of the single-shop plots are: how many of each front in each district
+/// (the High Street apart), and the first few of each with a point on the pavement before it and
+/// the way it faces, for framing a shot (`harness/scenarios/shopfronts.hw`). Prints only:
+/// `cargo test -p chore_core --release shop_fronts_where -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn shop_fronts_where() {
+    use std::collections::BTreeMap;
+    let n = crate::roads::net();
+    let mut count: BTreeMap<(usize, String), usize> = BTreeMap::new();
+    let mut seen: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    for (i, p) in n.plots.iter().enumerate() {
+        if p.kind != crate::roads::layout::PlotKind::Shop {
+            continue;
+        }
+        let s = super::row_shop(n, i as u32);
+        let road = n.names.get(n.edges[p.edge as usize].name as usize).cloned().unwrap_or_default();
+        let district = n.layout.districts.get(p.district as usize).map_or("-".to_string(), |d| d.name.clone());
+        let at = if road == "High Street" { "High Street".to_string() } else { district.clone() };
+        *count.entry((s, at)).or_default() += 1;
+        // the front's middle is 3 m along from the plot's left-hand end; stand 6 m out
+        let (cx, cz) = (p.x, p.z);
+        let yaw = (-p.nx).atan2(-p.nz).to_degrees();
+        seen.entry(s).or_default().push(format!("({cx:.1}, {cz:.1}) out ({:.2}, {:.2}) yaw {yaw:.0} {road} / {district}", -p.nx, -p.nz));
+    }
+    for ((s, at), c) in &count {
+        println!("front {s:2} {at}: {c}");
+    }
+    for (s, v) in &seen {
+        println!("front {s:2}:");
+        for l in v.iter().take(12) {
+            println!("    {l}");
+        }
+    }
 }
 
 /// The tiles over the town and the named places' sites: every district's box and every site,

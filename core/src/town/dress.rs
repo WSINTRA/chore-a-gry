@@ -27,6 +27,8 @@ pub(super) fn front_light(p: &mut Parts, slot: usize, a: V3, b: V3, h: f32) {
         F_SHOP_NEWS => (0xfff4dc, 0.9, 1.0),
         F_KEBAB => (0xffa060, 1.2, 1.0),
         F_TAXI => (0xffe070, 0.9, 1.0),
+        // (the old bookies and the charity shop are shut after dark: no light)
+        F_BARBER => (0xfff2dc, 1.0, 1.0),
         F_PUB => (0xffc070, 1.1, 1.0),
         F_SUPER => (0xe6f2ff, 1.8, 1.0),
         F_BINGO => (0xff78b0, 1.6, 1.0),

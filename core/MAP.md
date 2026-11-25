@@ -74,7 +74,9 @@ Plots are laid along both sides of every edge by its district's kind (`layout::p
 terraced houses (with a corner shop at one street end in three; along a footpath through the
 terraces, such as Staithe Steps, facing it over little walled front gardens, the path stepped
 wherever it climbs: `graph::path_surface`), shops on main roads and in the
-centre (flats over, two or three floors in the centre, a walled yard behind), guest houses on the
+centre (flats over, two or three floors in the centre, a walled yard behind; which front each
+shop has goes by where it is, the High Street's, the town centre's and Kiln Garth's, or the
+estates' list: `town/shopfronts.rs`), guest houses on the
 front, works units, flats, village cottages, and on the council estates pairs of semis, short
 terraces of four or six (about every other block) and now and then a garage court of six
 lock-ups, with a pair set across each corner of an estate junction facing it. A council house is
