@@ -23,6 +23,9 @@ pub enum CarKind {
     Jeep,
     /// A cob in the shafts of a two-wheeled trap. `Car::color` is the horse's coat (0-3).
     Trap,
+    /// The town's bus: a 9 m single-deck midibus in Arrayva's livery (assets/bus.py; baked in
+    /// its colours, `Car::color` is not used). Last, so nothing before it renumbers.
+    Bus,
 }
 
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
@@ -84,6 +87,7 @@ impl CarKind {
             CarKind::Mini => Spec { len: 3.4, w: 1.56, h: 0.52, max: 26.0, acc: 12.0, hp: 70.0, mass: 0.7 },
             CarKind::Jeep => Spec { len: 4.45, w: 1.82, h: 0.94, max: 33.0, acc: 15.0, hp: 190.0, mass: 1.7 },
             CarKind::Trap => Spec { len: 4.5, w: 1.6, h: 0.9, max: TRAP_CANTER, acc: 3.2, hp: 80.0, mass: 0.75 },
+            CarKind::Bus => Spec { len: 9.0, w: 2.4, h: 2.1, max: 22.0, acc: 6.5, hp: 600.0, mass: 5.0 },
         }
     }
     pub fn is_cop(self) -> bool {
@@ -175,6 +179,12 @@ pub struct Car {
     pub(crate) off: f32,
     /// In use by the current job: never tidied away.
     pub(crate) job: bool,
+    /// STORY HOOK: a scene's bus (`story/director/sight.rs`): its driver stays at the wheel
+    /// with the traffic AI off, nobody else gets in (F passes it by), and it moves only when a
+    /// cut scene drives it.
+    pub(crate) held: bool,
+    /// STORY HOOK: how far a cut scene holds its nearside front door open, 0..1.
+    pub(crate) door: f32,
     /// Extra top speed and pull as a fraction (engine tune).
     pub(crate) boost: f32,
     /// Distance travelled along its own heading, metres (wheels turn by it).
@@ -248,11 +258,25 @@ pub fn seat_local(kind: CarKind) -> (f32, f32, f32) {
     }
 }
 
+/// Where a passenger sits, in the vehicle's frame as `seat_local`: beside the driver, or (the
+/// bus) in the saloon.
+pub fn passenger_local(kind: CarKind) -> (f32, f32, f32) {
+    if let Some(p) = crate::meshgen::car_info(kind as usize).and_then(|i| i.passenger) {
+        return (-p.x, p.z, p.y);
+    }
+    let s = seat_local(kind);
+    (-s.0, s.1, s.2)
+}
+
 /// Where somebody stands to get in: outside a front door (`side` 1 = the right-hand side, the
 /// driver's; -1 = the left), or at the trap's step. The doors are hinged at the front and swing
 /// out about a metre, so he stands level with the door's back edge, clear of its sweep.
 pub fn door_local(kind: CarKind, side: f32) -> (f32, f32) {
     let sp = kind.spec();
+    // (the bus has one way in: the doorway at the nearside front)
+    if let Some(d) = crate::meshgen::car_info(kind as usize).and_then(|i| i.door) {
+        return (-d.x.abs(), d.z);
+    }
     match kind {
         CarKind::Trap => (side * 1.22, 0.47 - TRAP_AXLE_BACK),
         _ => (side * (sp.w / 2.0 + 0.45), seat_local(kind).1 - 0.42),
@@ -606,7 +630,8 @@ impl Sim {
             let mut blocked = !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
             if !panic && ai.ignore <= 0.0 {
                 let (fx, fz) = (ch.sin(), ch.cos());
-                let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 };
+                // (measured from the middle: a bus looks as far past its own nose as a van does)
+                let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 } + (sp.len - 4.8).max(0.0) * 0.5;
                 let mut check = |ox: f32, oz: f32| {
                     let (rx, rz) = (ox - cx, oz - cz);
                     let ahead = rx * fx + rz * fz;

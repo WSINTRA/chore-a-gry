@@ -467,7 +467,7 @@ macro_rules! shipped {
         static MODELS: [std::sync::OnceLock<Hwm>; $n] = [const { std::sync::OnceLock::new() }; $n];
     };
 }
-shipped!(63;
+shipped!(64;
     "vardo", "horse", "cart", "hound", "hare", "player", "trees",
     "car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep",
     "person_trackie", "person_shell", "person_stripes", "person_redwhite", "person_oldlad", "person_puffer", "person_coat",
@@ -484,14 +484,31 @@ shipped!(63;
     "prop_prisongate",
     // more animals, after the rest so that adding them renumbered nothing
     "sheep",
+    // the town bus (assets/bus.py), a vehicle like the others but last, so nothing renumbers
+    "car_bus",
 );
 const M_CARS: usize = 7;
 const M_PEOPLE: usize = M_CARS + 8;
 const M_PROPS: usize = M_PEOPLE + PERSON_COUNT;
 const M_SHEEP: usize = M_PROPS + PROP_COUNT + BLENDSWAP_COUNT;
+const M_BUS: usize = M_SHEEP + 1;
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
 pub(crate) const CAR_COUNT: usize = 8;
+/// `CarKind::Bus as usize`: the bus comes after the trap, and its model and atlas after every
+/// other (`car_file`, `car_tex`).
+pub(crate) const CAR_BUS: usize = 9;
+/// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
+const CAR_SLOTS: usize = CAR_BUS + 1;
+
+/// Index into `MODEL_FILES` of vehicle `i` (`CarKind as usize`), if it is a Blender-built one.
+fn car_file(i: usize) -> Option<usize> {
+    match i {
+        _ if i < CAR_COUNT => Some(M_CARS + i),
+        CAR_BUS => Some(M_BUS),
+        _ => None,
+    }
+}
 /// The townspeople and police: the ten pedestrian looks in the order the game has always
 /// numbered them, then the two beat bobbies and the armed officer, then the story's named cast
 /// (`CAST_MODELS`).
@@ -577,7 +594,12 @@ fn model(i: usize) -> &'static [Model] {
 /// their `_paint`, on the police kinds `light_l`/`light_r`, on the van `rack`. +x is forward, +z
 /// the driver's side. `i` is `CarKind as usize`.
 pub fn car_models(i: usize) -> &'static [Model] {
-    model(M_CARS + i)
+    model(car_file(i).unwrap_or_else(|| panic!("vehicle {i} has no model")))
+}
+
+/// The file name of vehicle `i`'s model (`car_<kind>`).
+pub fn car_name(i: usize) -> &'static str {
+    car_file(i).map_or("?", |f| MODEL_FILES[f])
 }
 
 /// A townsperson or officer, on the player's parts and pivots (assets/PEOPLE.md): either the
@@ -596,6 +618,9 @@ pub fn prop_models(p: PropModel) -> &'static [Model] {
 }
 
 pub fn car_tex(i: usize) -> usize {
+    if i == CAR_BUS {
+        return crate::tex::T_BUS;
+    }
     crate::tex::T_CARS + i
 }
 pub(crate) fn person_tex(i: usize) -> usize {
@@ -623,6 +648,10 @@ pub(crate) struct CarInfo {
     pub(crate) door_open: f32,
     /// height of the roof
     pub(crate) height: f32,
+    /// where somebody stands to get in at the nearside door (the bus: its entrance)
+    pub(crate) door: Option<V3>,
+    /// hip point of a passenger, when it is not beside the driver (the bus: a seat in the saloon)
+    pub(crate) passenger: Option<V3>,
 }
 
 /// Every number after `"key"` up to the bracket that closes its value.
@@ -666,20 +695,20 @@ fn parse_car_info(text: &str) -> Option<CarInfo> {
     let pts = |key: &str| -> Vec<V3> { json_numbers(text, key).chunks_exact(3).map(|c| v3(-c[2], c[1], c[0])).collect() };
     let seat = *pts("driver_seat").first()?;
     let one = |key: &str, or: f32| json_numbers(text, key).first().copied().unwrap_or(or);
-    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4) })
+    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4), door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied() })
 }
 
-static CAR_INFO: [std::sync::OnceLock<Option<CarInfo>>; CAR_COUNT] = [const { std::sync::OnceLock::new() }; CAR_COUNT];
+static CAR_INFO: [std::sync::OnceLock<Option<CarInfo>>; CAR_SLOTS] = [const { std::sync::OnceLock::new() }; CAR_SLOTS];
 
 /// Hands over the text of `car_<kind>.json` (the WebGPU client downloads it with the model).
 pub fn provide_car_json(name: &str, text: &str) {
-    if let Some(i) = MODEL_FILES[M_CARS..M_PEOPLE].iter().position(|n| *n == name) {
+    if let Some(i) = (0..CAR_SLOTS).find(|i| car_file(*i).is_some_and(|f| MODEL_FILES[f] == name)) {
         let _ = CAR_INFO[i].set(parse_car_info(text));
     }
 }
 
 #[cfg(feature = "embed-models")]
-static CAR_JSON: [&str; CAR_COUNT] = [
+static CAR_JSON: [&str; CAR_SLOTS] = [
     include_str!("../../game/assets/car_sedan.json"),
     include_str!("../../game/assets/car_sports.json"),
     include_str!("../../game/assets/car_van.json"),
@@ -688,6 +717,9 @@ static CAR_JSON: [&str; CAR_COUNT] = [
     include_str!("../../game/assets/car_hatch.json"),
     include_str!("../../game/assets/car_mini.json"),
     include_str!("../../game/assets/car_jeep.json"),
+    // (the trap has none)
+    "",
+    include_str!("../../game/assets/car_bus.json"),
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.
@@ -701,7 +733,7 @@ pub(crate) fn car_info(i: usize) -> Option<&'static CarInfo> {
 
 /// The files besides the models and atlases that a downloading client must fetch.
 pub fn car_json_files() -> impl Iterator<Item = &'static str> {
-    MODEL_FILES[M_CARS..M_PEOPLE].iter().copied()
+    (0..CAR_SLOTS).filter_map(car_file).map(|f| MODEL_FILES[f])
 }
 
 /// A coarse copy of a mesh for drawing from a distance: every vertex in a cube of side `cell` is
@@ -926,6 +958,7 @@ fn atlas_file(t: usize) -> Option<usize> {
         _ if (T_CARS..T_BANK).contains(&t) => M_CARS + (t - T_CARS),
         _ if (T_BLENDSWAP..T_SHEEP).contains(&t) => M_PROPS + PROP_COUNT + (t - T_BLENDSWAP),
         T_SHEEP => M_SHEEP,
+        T_BUS => M_BUS,
         _ => return None,
     })
 }
@@ -1301,6 +1334,32 @@ mod tests {
     }
 
     #[test]
+    fn the_bus_has_its_parts_its_notes_and_glass() {
+        let models = car_models(CAR_BUS);
+        for n in ["body", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "door_fl", "door_fl2"] {
+            assert!(models.iter().any(|m| m.name == n), "car_bus has no {n}");
+        }
+        // baked in its livery: nothing to tint
+        assert!(!models.iter().any(|m| m.name.ends_with("_paint")));
+        let tris: usize = models.iter().map(|m| m.geo.t.len()).sum();
+        assert!(tris < 8000, "car_bus has {tris} triangles");
+        let info = car_info(CAR_BUS).expect("car_bus.json");
+        // the driver on the right at the front, a passenger on the left behind the door
+        assert!(info.seat.x < -0.3 && info.seat.z > 3.0 && info.seat.y > 1.0, "seat {:?}", info.seat);
+        let (door, pass) = (info.door.expect("door"), info.passenger.expect("passenger seat"));
+        assert!(door.x > 1.2 && door.z > 3.0 && pass.x > 0.3 && pass.z < door.z, "door {door:?}, passenger {pass:?}");
+        // the leaves fold inwards: the front one turns the other way from a car's nearside door
+        assert!(info.door_open < -1.2 && (2.5..3.2).contains(&info.height) && (0.4..0.5).contains(&info.wheel_radius));
+        let body = models.iter().find(|m| m.name == "body").unwrap();
+        let area = |g: &Geo| g.t.iter().map(|t| (g.v[t.0[1] as usize].position - g.v[t.0[0] as usize].position).cross(&(g.v[t.0[2] as usize].position - g.v[t.0[0] as usize].position)).norm() * 0.5).sum::<f32>();
+        let glass = area(&split_glass(&body.geo, body.pivot).1);
+        // both faces of the windscreen, the rear window and thirteen side windows
+        assert!((25.0..45.0).contains(&glass), "car_bus body glass {glass} m2");
+        let leaf = models.iter().find(|m| m.name == "door_fl").unwrap();
+        assert!(area(&split_glass(&leaf.geo, leaf.pivot).1) > 0.5);
+    }
+
+    #[test]
     fn shipped_models_have_tangents_in_the_baked_frame() {
         // a flat panel facing +z with u along +x and v running DOWN the image (down = -y):
         // the bitangent must point up the image, so cross(n, t) = +y gives w = +1
@@ -1336,7 +1395,9 @@ mod tests {
         }
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::Beacon as usize], "prop_beacon");
         assert_eq!(MODEL_FILES[M_PROPS + PropModel::BsPrison as usize], "bs_prison");
-        assert_eq!(M_SHEEP + 1, MODEL_FILES.len());
+        assert_eq!(M_BUS + 1, MODEL_FILES.len());
+        assert_eq!(shipped_png(crate::tex::T_BUS), Some("car_bus.png"));
+        assert_eq!(car_name(CAR_BUS), "car_bus");
         assert_eq!(shipped_png(crate::tex::T_SHEEP), Some("sheep.png"));
         assert_eq!(shipped_png(crate::tex::T_SHEEP_LAMB), Some("sheep_lamb.png"));
         for n in ["body", "neck", "head", "ear_l", "ear_r", "horns", "fl", "fr", "hl", "hr", "tail"] {

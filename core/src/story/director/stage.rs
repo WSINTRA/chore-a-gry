@@ -320,7 +320,7 @@ impl Director {
                     Some(ci) => {
                         let run = self.run.as_ref().unwrap();
                         let start = run.actors.iter().enumerate().filter_map(|(i, a)| sim.humans.iter().find(|h| h.id == a.id).map(|h| (i, h.x, h.z, h.heading))).collect();
-                        Phase::Cut(Box::new(CutRun { cut: ci, t: 0.0, paused: false, next: 0, shot: None, start, player0: (sim.player.x, sim.player.z, sim.player.heading), line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0 }))
+                        Phase::Cut(Box::new(CutRun::new(ci, start, (sim.player.x, sim.player.z, sim.player.heading))))
                     }
                     None => Phase::Wait(0.0),
                 }
@@ -580,6 +580,8 @@ impl Director {
                     let to = c.t + dt;
                     self.cut_advance(sim, sc, &mut c, to, true);
                 }
+                // (held where the timeline has them while it is held)
+                super::cut::cut_vehicles(sim, &c);
                 self.cut_camera(sim, &c);
                 let done = c.t >= cut.end && !c.paused;
                 (Phase::Cut(c), done)

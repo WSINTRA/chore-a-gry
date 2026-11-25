@@ -28,7 +28,7 @@ fn left_at(sim: &Sim, k: Left, id: u32) -> Option<(f32, f32)> {
     match k {
         Left::Human => sim.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)),
         Left::Prop => sim.props.iter().find(|p| p.id == id).map(|p| (p.x, p.z)),
-        Left::Car => sim.cars.iter().find(|c| c.id == id && c.driver == Driver::None && sim.player.car != Some(c.id)).map(|c| (c.x, c.z)),
+        Left::Car => sim.cars.iter().find(|c| c.id == id && (c.driver == Driver::None || c.held) && sim.player.car != Some(c.id)).map(|c| (c.x, c.z)),
     }
 }
 
@@ -44,7 +44,7 @@ pub(super) fn clear(sim: &mut Sim, k: Left, id: u32) {
     match k {
         Left::Human => sim.humans.retain(|h| h.id != id),
         Left::Prop => sim.props.retain(|p| p.id != id),
-        Left::Car => sim.cars.retain(|c| c.id != id || c.driver != Driver::None),
+        Left::Car => sim.cars.retain(|c| c.id != id || !(c.driver == Driver::None || c.held)),
     }
 }
 
@@ -121,10 +121,18 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
     run.props.push(id);
 }
 
-/// Puts one of the scene's vehicles on its mark (the kerb cleared for it).
+/// Puts one of the scene's vehicles on its mark (the kerb cleared for it). A `bus` is the town's
+/// bus (`bus.rs`: the 12, a midibus in Arrayva's livery) with its driver at the wheel, held for
+/// the scene: nobody else gets in, and it goes only where a cut scene drives it (`drive`).
 pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
+    put_vehicle_at(run, sim, k, None);
+}
+
+/// The same, on a point facing a heading instead of on its mark.
+fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, f32)>) {
     let v = &story().scenes[run.sc].vehicles[k];
-    let Some(&(x, z, h)) = run.marks.get(&v.mark) else { return };
+    let Some(&(mx, mz, mh)) = run.marks.get(&v.mark) else { return };
+    let (x, z) = at.map_or((mx, mz), |a| (a.0, a.1));
     // (a stage that needed it may have put it out already: `ready_vehicle`)
     if run.vehicles.iter().any(|q| q.0 == v.id && q.1 != 0 && sim.cars.iter().any(|c| c.id == q.1)) {
         return;
@@ -139,18 +147,24 @@ pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
         "van" => Van,
         "police" => Police,
         "swat" => Swat,
+        "bus" => Bus,
         _ => Trap,
     };
+    let bus = v.kind == "bus";
     sim.world.ensure(x, z, 10_000);
     sim.absorb_fresh_cells();
     // clear the kerb for it
     sim.cars.retain(|c| !(c.driver == Driver::None && sim.jobs.own_of(c.id) == 0 && !c.job && (c.x - x).abs() < 5.0 && (c.z - z).abs() < 5.0));
-    let yaw = face_heading(run, sim, &v.face, (x, z), h);
-    let colour = if kind == Trap { v.colour } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
+    let yaw = at.map_or_else(|| face_heading(run, sim, &v.face, (x, z), mh), |a| a.2);
+    let colour = if kind == Trap { v.colour } else if bus { crate::bus::BUS_COLOR } else { crate::sim::CAR_COLORS[(v.colour as usize) % 12] };
     let id = sim.spawn_car(kind, x, z, yaw, colour);
     if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
         c.pristine = false;
         c.job = true;
+        if bus {
+            c.driver = Driver::Ai;
+            c.held = true;
+        }
     }
     match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
         Some(q) => q.1 = id,
@@ -241,6 +255,21 @@ impl Director {
         put_cast(run, sim, k, None, Some(from));
     }
 
+    /// A cut scene drives one of the scene's vehicles: one not out yet (a bus comes on only now,
+    /// or one still waiting) is put out on `at` (or its own mark). Its car, if it has one.
+    pub(super) fn bring_vehicle(&mut self, sim: &mut Sim, id: &str, at: Option<(f32, f32, f32)>) -> Option<u32> {
+        let have = self.vehicle(id).filter(|v| *v != 0 && sim.cars.iter().any(|c| c.id == *v));
+        if have.is_some() {
+            return have;
+        }
+        let run = self.run.as_mut()?;
+        let sc = &story().scenes[run.sc];
+        let k = sc.vehicles.iter().position(|v| v.id == id)?;
+        run.waiting.retain(|w| *w != Waiting::Vehicle(k));
+        put_vehicle_at(run, sim, k, at);
+        self.vehicle(id).filter(|v| *v != 0)
+    }
+
     /// A stage needs one of the scene's vehicles that is still waiting: it is put out now.
     fn need_vehicle(&mut self, sim: &mut Sim, id: &str) {
         let Some(run) = self.run.as_mut() else { return };
@@ -311,6 +340,18 @@ impl Director {
             if !keep(sim, Left::Prop, id, "") {
                 drop.push((Left::Prop, id));
             }
+        }
+        // (still aboard a bus the scene held: he gets off it, on its nearside)
+        if let Some(i) = sim.player_car().filter(|i| sim.cars[*i].held) {
+            let c = &sim.cars[i];
+            let d = crate::sim::door_local(c.kind, -1.0);
+            let (x, z) = c.local(d.0, d.1);
+            let p = &mut sim.player;
+            p.car = None;
+            p.x = x;
+            p.z = z;
+            p.y = ground_y(x, z);
+            p.speed = 0.0;
         }
         let pc = sim.player.car;
         for (_, id) in &run.vehicles {

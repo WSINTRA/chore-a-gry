@@ -1,0 +1,130 @@
+{
+ "parts": [
+  "body",
+  "door_fl",
+  "door_fl2",
+  "wheel_fl",
+  "wheel_fr",
+  "wheel_rl",
+  "wheel_rr"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "door_fl": [
+   4.245,
+   0.0,
+   -1.1635
+  ],
+  "door_fl2": [
+   3.215,
+   0.0,
+   -1.1635
+  ],
+  "wheel_fl": [
+   2.55,
+   0.46,
+   -1.02
+  ],
+  "wheel_fr": [
+   2.55,
+   0.46,
+   1.02
+  ],
+  "wheel_rl": [
+   -2.25,
+   0.46,
+   -1.02
+  ],
+  "wheel_rr": [
+   -2.25,
+   0.46,
+   1.02
+  ]
+ },
+ "tris": {
+  "body": 4426,
+  "door_fl": 104,
+  "door_fl2": 104,
+  "wheel_fl": 208,
+  "wheel_fr": 208,
+  "wheel_rl": 208,
+  "wheel_rr": 208
+ },
+ "total_tris": 5466,
+ "atlas": 2048,
+ "marks": {
+  "headlamps": [
+   [
+    4.53,
+    0.7,
+    -0.8
+   ],
+   [
+    4.53,
+    0.7,
+    0.8
+   ]
+  ],
+  "taillamps": [
+   [
+    -4.53,
+    0.8,
+    -1.02
+   ],
+   [
+    -4.53,
+    0.8,
+    1.02
+   ]
+  ],
+  "exhaust": [
+   [
+    -4.62,
+    0.3,
+    0.75
+   ]
+  ],
+  "driver_seat": [
+   [
+    3.6,
+    1.23,
+    0.64
+   ]
+  ],
+  "passenger_seat": [
+   [
+    1.75,
+    1.1,
+    -0.87
+   ]
+  ],
+  "door": [
+   [
+    3.73,
+    0.0,
+    -1.65
+   ]
+  ]
+ },
+ "kind": "bus",
+ "wheel_radius": 0.46,
+ "tyre_width": 0.28,
+ "half_track": 1.02,
+ "axle_front": 2.55,
+ "axle_rear": -2.25,
+ "door_open_deg": -85,
+ "tinted": false,
+ "operator": "Arrayva",
+ "route": "12",
+ "size": {
+  "length": 9.16,
+  "width": 2.4,
+  "height": 2.95,
+  "front": 4.58,
+  "rear": -4.58
+ }
+}

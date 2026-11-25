@@ -20,6 +20,9 @@ pub(super) struct CarSurf {
     pub(super) glass: Option<Mesh>,
     /// [nearside, driver's]
     pub(super) doors: [Option<DoorSurf>; 2],
+    /// the bus's entrance folds in two: its rear leaf (`door_fl2`), which turns the other way
+    /// from the front one (`door_fl`)
+    pub(super) leaf: Option<DoorSurf>,
     /// mesh, hub, and whether it steers
     pub(super) wheels: Vec<(Mesh, V3, bool)>,
     /// roof-light lenses of the police kinds: the lens, the same lens lit, where it is
@@ -59,7 +62,7 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
         let (_, rest, glass) = panes.iter().find(|p| p.0 == name)?;
         Some((rest.clone().build(), (!glass.is_empty()).then(|| glass.clone().build()), m.pivot))
     };
-    let (body, glass, _) = split("body").unwrap_or_else(|| panic!("{} has no body", meshgen::MODEL_FILES[7 + i]));
+    let (body, glass, _) = split("body").unwrap_or_else(|| panic!("{} has no body", meshgen::car_name(i)));
     let far = {
         let (mut plain, mut paint, mut pane) = (Geo::default(), Geo::default(), Geo::default());
         for m in models.iter().filter(|m| m.name != "rack" && !m.name.starts_with("light_")) {
@@ -118,6 +121,7 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
         paint: whole("body_paint").map(|p| p.0),
         glass,
         doors: [door("door_fl"), door("door_fr")],
+        leaf: door("door_fl2"),
         wheels,
         lights,
         rack: whole("rack"),
@@ -137,6 +141,8 @@ pub(super) struct CarGfx {
     pub(super) wheels: Vec<(H, bool)>,
     /// [nearside, driver's], hinged at their front edges
     pub(super) doors: [Option<H>; 2],
+    /// the second leaf of a folding door (`CarSurf::leaf`), posed with the nearside door
+    pub(super) leaf: Option<H>,
     /// the lit copies of the roof-light lenses
     pub(super) lights: Vec<H>,
     pub(super) lamps: Option<H>,
@@ -264,6 +270,7 @@ impl Render {
             }
             doors[k] = Some(h);
         }
+        let leaf = s.leaf.as_ref().filter(|_| detail).map(|d| child(scene, panel_of(&d.mesh, &d.paint, &d.glass, door_paint), d.pivot));
         let mut lights = vec![];
         if !c.wreck {
             for (lens, lit, at) in &s.lights {
@@ -284,7 +291,7 @@ impl Render {
             scene.link(h, root);
             h
         });
-        CarGfx { root, frame, wheels, doors, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
+        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
     }
 
     /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
@@ -498,6 +505,10 @@ impl Render {
             };
             open.push((car, 0, k));
         }
+        // (STORY HOOK: a cut scene's bus at a stop)
+        for c in sim.cars.iter().filter(|c| c.door > 0.0) {
+            open.push((c.id, 0, c.door));
+        }
         let cam = sim.cam.pos;
         for c in &sim.cars {
             seen.insert(c.id);
@@ -579,6 +590,9 @@ impl Render {
                         g.door[k] = want;
                         // the driver's door opens with a positive turn about the hinge, the nearside one negative
                         scene.node(h).set_rotation(rot_y(if k == 1 { g.door_open } else { -g.door_open } * want));
+                        if let (0, Some(l)) = (k, g.leaf) {
+                            scene.node(l).set_rotation(rot_y(g.door_open * want));
+                        }
                     }
                 }
                 if !g.lights.is_empty() {
@@ -603,7 +617,7 @@ impl Render {
                     }
                 }
                 if let Some(d) = g.driver.as_mut() {
-                    let mut gait = seated_gait(c.kind, seat_local(c.kind).0, Some(g.steer), frame, time + c.id as f32);
+                    let mut gait = seated_gait(seat_local(c.kind), Some(g.steer), frame, time + c.id as f32);
                     gait.look = (g.steer * 0.5, 0.0);
                     gait.grip = [crate::gesture::H_REINS; 2];
                     gait.near = near < crate::face::NEAR;

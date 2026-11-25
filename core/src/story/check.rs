@@ -143,8 +143,16 @@ impl C<'_> {
                     self.subject(sc, line, on);
                 }
                 Effect::Burn(on, _) => self.subject(sc, line, on),
+                Effect::Board(v) => self.vehicle(sc, line, v),
                 _ => {}
             }
+        }
+    }
+
+    /// One of the scene's vehicles.
+    fn vehicle(&mut self, sc: &Scene, line: usize, id: &str) {
+        if !sc.vehicles.iter().any(|x| x.id == id) {
+            self.err(&sc.file, line, format!("unknown vehicle \"{}\"", id));
         }
     }
 
@@ -372,7 +380,7 @@ pub fn check(story: &Story) -> Report {
 
         // cast and vehicles
         for v in &sc.vehicles {
-            if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap"].contains(&v.kind.as_str()) {
+            if !["hatch", "mini", "sedan", "sports", "jeep", "van", "police", "swat", "trap", "bus"].contains(&v.kind.as_str()) {
                 c.err(f, v.line, format!("unknown vehicle kind \"{}\"", v.kind));
             }
             if sc.mark(&v.mark).is_none() {
@@ -555,6 +563,15 @@ pub fn check(story: &Story) -> Report {
                         c.text(f, e.line, a, true);
                         c.text(f, e.line, b, true);
                     }
+                    Ev::Drive { vehicle, from, to, .. } => {
+                        c.vehicle(sc, e.line, vehicle);
+                        for m in from.iter().chain(std::iter::once(to)) {
+                            if sc.mark(m).is_none() {
+                                c.err(f, e.line, format!("unknown mark \"{}\"", m));
+                            }
+                        }
+                    }
+                    Ev::Door { vehicle, .. } => c.vehicle(sc, e.line, vehicle),
                     Ev::Do(fx) => c.effects(sc, e.line, fx),
                     _ => {}
                 }

@@ -1039,10 +1039,10 @@ mod tests {
     /// van's floor is 0.35 m up, under the camera.
     #[test]
     fn every_car_is_closed_from_below() {
-        for kind in [CarKind::Sedan, CarKind::Sports, CarKind::Van, CarKind::Police, CarKind::Swat, CarKind::Hatch, CarKind::Mini, CarKind::Jeep] {
+        for kind in [CarKind::Sedan, CarKind::Sports, CarKind::Van, CarKind::Police, CarKind::Swat, CarKind::Hatch, CarKind::Mini, CarKind::Jeep, CarKind::Bus] {
             let s = cars::car_surf(kind);
             let mut tris: Vec<[V3; 3]> = vec![];
-            for (m, at) in [&s.body].into_iter().chain(&s.paint).map(|m| (m, V3::zeros())).chain(s.doors.iter().flatten().map(|d| (&d.mesh, d.pivot))) {
+            for (m, at) in [&s.body].into_iter().chain(&s.paint).map(|m| (m, V3::zeros())).chain(s.doors.iter().chain([&s.leaf]).flatten().map(|d| (&d.mesh, d.pivot))) {
                 tris.extend(m.t.iter().map(|t| t.0.map(|i| m.v[i as usize].position + at)));
             }
             let hubs: Vec<V3> = s.wheels.iter().map(|w| w.1).collect();

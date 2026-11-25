@@ -1,6 +1,6 @@
-//! The town bus: a minibus (the panel van in the corporation's green) that runs the 12 Circular
-//! round the main roads and pulls up at its stops. It is ordinary traffic in every other way: it
-//! can be hit, held up and taken.
+//! The town bus: a 9 m midibus in the livery of Arrayva (`CarKind::Bus`, assets/bus.py) that
+//! runs the 12 Circular round the main roads and pulls up at its stops. It is ordinary traffic in
+//! every other way: it can be hit, held up and taken.
 //!
 //! The route is a named sequence of roads (`ROUTE`) joined into a list of junctions of the road
 //! graph, with a stop on the approach to some of them (`route`); the stops stand where `STOPS`
@@ -12,7 +12,7 @@ use crate::sim::{Ai, CarKind, Driver, Sim};
 use std::sync::OnceLock;
 use crate::grid::cell_of;
 
-/// The bus's livery.
+/// The 12's livery green: the colour its cars carry (the model's livery is baked in, not tinted).
 pub(crate) const BUS_COLOR: u32 = 0x2a8a5a;
 /// Seconds it stands at a stop.
 pub const BUS_WAIT: f32 = 7.0;
@@ -24,6 +24,20 @@ const ROUTE: [(&str, P); 5] = [("High Street", [-320.0, -552.0]), ("Staithe Bank
 
 /// Its stops, in order round the route: the name on the flag and about where it stands.
 const STOPS: [(&str, P); 7] = [("Bus Station", [-700.0, -552.0]), ("High Street", [-500.0, -560.0]), ("Bank Top", [-200.0, -560.0]), ("The Pier", [90.0, -640.0]), ("Coble Landing", [55.0, -960.0]), ("Hartwell's Yard", [-300.0, -1045.0]), ("Beck Lane Ground", [-700.0, -1080.0])];
+
+/// Stops off the route that the 12 runs out to now and then (the long way round, docs/STORY.md
+/// beat 1): the routes on the flag and about where the stop stands, on the side of the road
+/// nearest the point. The bus in the game never calls there; the story's does.
+const OUT_STOPS: [(&str, P); 1] = [("12", [116.0, -2099.0])];
+
+/// The stops off the route: (edge of the road graph, metres along it, side, routes).
+pub(crate) fn out_stops() -> &'static Vec<(u32, f32, f32, &'static str)> {
+    static S: OnceLock<Vec<(u32, f32, f32, &'static str)>> = OnceLock::new();
+    S.get_or_init(|| {
+        let n = roads::net();
+        OUT_STOPS.iter().filter_map(|(routes, p)| n.nearest_where(p[0], p[1], 60.0, |_, e| e.class.traffic()).map(|h| (h.edge, h.s, if h.off > 0.0 { 1.0 } else { -1.0 }, *routes))).collect()
+    })
+}
 
 pub(crate) struct Stop {
     /// The junction (node of the road graph) the route goes to next.
@@ -118,7 +132,7 @@ impl Sim {
             if self.cars.iter().any(|c| !c.asleep && (c.x - x).abs() < 12.0 && (c.z - z).abs() < 12.0) {
                 continue;
             }
-            let id = self.spawn_car(CarKind::Van, x, z, hd, BUS_COLOR);
+            let id = self.spawn_car(CarKind::Bus, x, z, hd, BUS_COLOR);
             let car = self.cars.iter_mut().find(|c| c.id == id).unwrap();
             car.driver = Driver::Ai;
             car.hb = false;
@@ -150,7 +164,7 @@ impl Sim {
         let k0 = (k + m - back) % m;
         let (a, b, c) = (r[k0].at, r[(k0 + 1) % m].at, r[(k0 + 2) % m].at);
         let (p, hd) = crate::sim::graph::leave(a.0 as u32, b.0 as u32, 6.0);
-        let id = self.spawn_car(CarKind::Van, p[0], p[1], hd, BUS_COLOR);
+        let id = self.spawn_car(CarKind::Bus, p[0], p[1], hd, BUS_COLOR);
         let car = self.cars.iter_mut().find(|c| c.id == id).unwrap();
         car.driver = Driver::Ai;
         car.hb = false;
@@ -213,7 +227,7 @@ mod tests {
             let Some(b) = s.bus() else { continue };
             let ai = b.ai.as_ref().unwrap();
             seen += 1;
-            assert_eq!((b.kind, b.color), (CarKind::Van, BUS_COLOR));
+            assert_eq!(b.kind, CarKind::Bus);
             assert!(on_route((ai.ti, ai.tj)) && on_route((ai.ni, ai.nj)), "the bus has left its route for {},{}", ai.ti, ai.tj);
             if let Some((id, x, z)) = last {
                 if id == b.id {

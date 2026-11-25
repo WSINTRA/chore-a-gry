@@ -18,6 +18,69 @@ pub(super) struct CutRun {
     pub(super) fade: (f32, f32, f32, f32),
     /// Events whose effects have happened (they happen once, however often it is sought through).
     pub(super) fx_done: usize,
+    /// The scene's vehicles it is driving (`drive`), one way each.
+    pub(super) drives: Vec<Drive>,
+    /// Doors it has swung (`door`): the vehicle, when, open or shut.
+    pub(super) doors: Vec<(u32, f32, bool)>,
+}
+
+impl CutRun {
+    pub(super) fn new(cut: usize, start: Vec<(usize, f32, f32, f32)>, player0: (f32, f32, f32)) -> CutRun {
+        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![] }
+    }
+}
+
+/// A vehicle a timeline drives in a straight line from one point to another.
+#[derive(Clone, Debug)]
+pub(super) struct Drive {
+    car: u32,
+    from: (f32, f32),
+    to: (f32, f32),
+    t0: f32,
+    secs: f32,
+    /// At a steady speed through the mark, rather than slowing to a stop on it.
+    on: bool,
+}
+
+/// Seconds a door takes to swing.
+const DOOR_SECS: f32 = 0.7;
+
+/// Puts the vehicles a timeline drives where they are at its time now, moving as they would be
+/// (their wheels turn with it), with Ladjo in his seat if he is aboard; and their doors.
+pub(super) fn cut_vehicles(sim: &mut Sim, c: &CutRun) {
+    for d in &c.drives {
+        let Some(car) = sim.cars.iter_mut().find(|q| q.id == d.car) else { continue };
+        let k = ((c.t - d.t0) / d.secs).clamp(0.0, 1.0);
+        // how far along, and the speed as a share of the average: steady, or braking evenly
+        let (f, v) = if d.on { (k, if k < 1.0 { 1.0 } else { 0.0 }) } else { (1.0 - (1.0 - k) * (1.0 - k), 2.0 * (1.0 - k)) };
+        let (dx, dz) = (d.to.0 - d.from.0, d.to.1 - d.from.1);
+        let len = dx.hypot(dz);
+        if len < 1e-3 {
+            continue;
+        }
+        let speed = v * len / d.secs;
+        car.x = d.from.0 + dx * f;
+        car.z = d.from.1 + dz * f;
+        car.h = dx.atan2(dz);
+        car.vx = dx / len * speed;
+        car.vz = dz / len * speed;
+        car.yaw_rate = 0.0;
+        car.steer = 0.0;
+        car.throttle = 0.0;
+        car.hb = speed < 0.01;
+        let (x, z, upper) = (car.x, car.z, car.upper);
+        if sim.player.car == Some(d.car) {
+            sim.player.x = x;
+            sim.player.z = z;
+            sim.player.y = crate::world::road_y(x, z, upper);
+        }
+    }
+    for &(vid, t0, open) in &c.doors {
+        if let Some(car) = sim.cars.iter_mut().find(|q| q.id == vid) {
+            let k = ease((c.t - t0) / DOOR_SECS);
+            car.door = if open { k } else { 1.0 - k };
+        }
+    }
 }
 
 pub(super) fn fade_at(f: &(f32, f32, f32, f32), t: f32) -> f32 {
@@ -135,11 +198,38 @@ impl Director {
                     c.fade = (from, if *out { 1.0 } else { 0.0 }, e.t, *secs);
                 }
                 Ev::Title { a, b, secs } => c.title = Some((a.clone(), b.clone(), e.t + secs)),
+                Ev::Drive { vehicle, from, to, secs, on } => {
+                    if let Some((tx, tz, _)) = self.mark(to) {
+                        // (from where the drives so far have it now)
+                        cut_vehicles(sim, c);
+                        let at = from.as_ref().and_then(|m| self.mark(m)).map(|(x, z, _)| {
+                            // (a new place, maybe across town: the ground there is made)
+                            sim.world.ensure(x, z, 10_000);
+                            sim.absorb_fresh_cells();
+                            (x, z, (tx - x).atan2(tz - z))
+                        });
+                        let vid = self.bring_vehicle(sim, vehicle, at);
+                        let start = match at {
+                            Some((x, z, _)) => Some((x, z)),
+                            None => vid.and_then(|vid| sim.cars.iter().find(|q| q.id == vid)).map(|q| (q.x, q.z)),
+                        };
+                        if let (Some(vid), Some(from)) = (vid, start) {
+                            c.drives.retain(|d| d.car != vid);
+                            c.drives.push(Drive { car: vid, from, to: (tx, tz), t0: e.t, secs: *secs, on: *on });
+                        }
+                    }
+                }
+                Ev::Door { vehicle, open } => {
+                    if let Some(vid) = self.vehicle(vehicle) {
+                        c.doors.retain(|d| d.0 != vid);
+                        c.doors.push((vid, e.t, *open));
+                    }
+                }
                 Ev::Do(fx) => {
                     // a teleport is where people stand, so it happens again when sought through
                     self.in_cut = true;
                     for f in fx.clone() {
-                        if first || matches!(f, Effect::Teleport(_) | Effect::Put(..)) {
+                        if first || matches!(f, Effect::Teleport(_) | Effect::Put(..) | Effect::Board(_)) {
                             self.apply(sim, &f);
                         }
                     }
@@ -152,6 +242,7 @@ impl Director {
             self.sim_actors(sim, to - c.t);
         }
         c.t = c.t.max(to);
+        cut_vehicles(sim, c);
         // a recorded take holds the line up as long as it lasts
         if let Some((_, key, until)) = c.line.as_mut() {
             if let Some(d) = self.takes.get(&sc.take_id(key)) {
@@ -186,8 +277,8 @@ impl Director {
             sim.player.z = c.player0.1;
             sim.player.heading = c.player0.2;
         }
-        let keep = (c.cut, c.start.clone(), c.player0, c.fx_done);
-        *c = CutRun { cut: keep.0, t: 0.0, paused: true, next: 0, shot: None, start: keep.1, player0: keep.2, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: keep.3 };
+        let fx_done = c.fx_done;
+        *c = CutRun { paused: true, fx_done, ..CutRun::new(c.cut, c.start.clone(), c.player0) };
         self.cut_advance(sim, sc, &mut c, t.max(0.0), false);
         self.cut_camera(sim, &c);
         self.control = true;
@@ -286,7 +377,8 @@ impl Director {
         if cast == "ladjo" {
             if let Some(i) = sim.player_car() {
                 let c = &sim.cars[i];
-                let s = crate::sim::seat_local(c.kind);
+                // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
+                let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
                 return Some([x, crate::world::road_y(c.x, c.z, c.upper) + s.2 + 0.74, z]);
             }

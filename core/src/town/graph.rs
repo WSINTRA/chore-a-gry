@@ -952,6 +952,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     // here and there for the routes out of town; the cage at the kerb, the shelter behind it, the
     // flag a little on, the way the bus goes
     let mut stops: Vec<(f32, f32, &str)> = crate::bus::stops().filter(|b| b.spot.e == e).map(|b| (b.spot.s, b.spot.side, "12 Circular")).collect();
+    // (and the 12's stops off its route: the one outside HMP North Sands)
+    stops.extend(crate::bus::out_stops().iter().filter(|b| b.0 == e).map(|b| (b.1, b.2, b.3)));
     if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
         stops.push((ed.ta + run * 0.28, 1.0, if (he >> 6) % 2 == 0 { "7 Moor Road - The Front" } else { "9 Langrigg - Howe Bank" }));
     }

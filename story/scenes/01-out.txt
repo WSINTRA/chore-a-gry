@@ -34,17 +34,42 @@ mark wallend  prison  front -80   -5
 mark road     prison  front   0   -22
 mark across   prison  front  14   -24
 mark stop     prison  front  30  -5
-mark busdoor  station front   0   2
+# the bus (docs/STORY.md beat 1; the stop's shelter and flag: core/src/bus.rs, OUT_STOPS): it
+# comes down the Coast Road past the gate (busin) and pulls up at the stop (busstop), its door
+# by queue, where he waits on the verge; on the road into town it runs from road1 to road2
+# under the long lens of roadcam; at the bus station it pulls onto a stand (from standin to
+# stand, filmed from stationcam on the apron under the sign), he steps down at alight and up
+# onto the platform at busdoor (the platform is local z 1 to 9 of the station: fwd 32 to 40).
+# The bus is 9 m long: busstop and stand are where its middle stops, and its entrance is 3.7 m
+# ahead of that and 1.65 m out on the nearside, where busstep and alight are
+mark queue     prison  front  33    -10.8
+mark busin     prison  front -21.6  -10.4
+mark busstop   prison  front  30    -14.55
+mark busstep   prison  front  33.7  -12.95
+mark stopcam   prison  front  48    -25
+mark road1     prison  front 218.6  -31.1
+mark road2     prison  front 338    -43
+mark roadcam   prison  front 345    -51
+mark standin   station front 10.09  13.92
+mark stand     station front  5.53  27.15
+mark alight    station front  2.75  30.1
+mark busdoor   station front  2.1   33.4
+mark stationcam station front -10    9
 mark corner   shops   front -14   0
 mark copmark  shops   front -10   1.2
 mark home     green   centre -16 -10
 
 cast constable at copmark face corner gesture fold face wary
+# the 12: it comes on only when the bus cut drives it up the road (held: nobody else gets in);
+# it stays on its stand at the bus station once he is off, and goes when he has gone
+vehicle bus bus at busin face busstop
 
 # the prison road is cars only (the town's horses and traps are kept off it): over every shot
 # of the release, the long lens from wallend 80 m up the verge and the shots from over the road,
 # and the walk to the stop; the bus takes him out of it into town
 clear kerb 250 traps
+# and the Coast Road the bus takes into town (road1 to roadcam, and what the long lens sees)
+clear road2 220 traps
 
 # ------------------------------------------------------------------ stages
 
@@ -111,15 +136,36 @@ cut release
 dialogue busride
   say n4 narrator "The twelve took him into town the long way round, past everything he'd missed and nothing that had missed him." note "a little wry"
 
+# the 12 comes down the Coast Road past the gate and pulls up at the stop; he gets on; along the
+# Coast Road into town (the camera keeping pace beside it, him up front by the driver; then the
+# long lens; WebGL's glass is not clear, so no shot through the window); at the bus station it pulls onto
+# its stand under the title and he steps off onto the platform
 cut bus
-  0    shot 2 medium on ladjo angle 30 lens 40
-  0    fade out 1.5
-  1.8  do teleport busdoor; clock 2.5
-  2    shot 9 wide on ladjo angle 20 height 2.5 lens 28
-  2.2  fade in 1.5
-  2.2  title "SKELBY" "The bus station, half past eight" 4
-  2.6  line n4
-  11   end
+  0    shot 7.5 wide on bus from stopcam lens 35 height 1.7
+  0    do teleport queue
+  0    face ladjo busin
+  0    drive bus from busin to busstop 7
+  7    door bus open
+  7.5  shot 3 full on ladjo angle 200 lens 35
+  7.6  move ladjo to busstep
+  10.5 shot 4 wide on bus angle 50 lens 35 height 1.8
+  10.5 do board bus
+  10.5 door bus shut
+  10.5 drive bus from road1 to road2 10 on
+  11   line n4
+  14.5 shot 5.5 wide on bus from roadcam lens 50 height 2.5
+  18.8 fade out 1.2
+  20   shot 6.5 wide on bus from stationcam lens 28 height 2.4
+  20   do clock 2.5
+  20   drive bus from standin to stand 5.5
+  20.2 fade in 1.5
+  20.4 title "SKELBY" "The bus station, half past eight" 4.5
+  25.6 door bus open
+  26.5 shot 5 full on ladjo angle 15 lens 35
+  26.5 do teleport alight
+  26.8 move ladjo to busdoor
+  29.8 door bus shut
+  31.5 end
 
 # ------------------------------------------------------------------ stop and search
 
