@@ -1,4 +1,4 @@
-# WebGPU look after dark (22:00): a walk down an estate street under the sodium lamps, the High Street and its shop fronts, the Front with the amusements and the pier, and the police arriving (the WebGL client ignores `time`)
+# WebGPU look after dark (22:00): a walk down an estate street under the sodium lamps, the High Street and its shop fronts, the Front with the amusements and the pier, and the police arriving (the WebGL client follows `time` with its one light, fill and painted sky only)
 hud off
 time 22
 tp -70 14 0

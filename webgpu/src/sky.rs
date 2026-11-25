@@ -68,10 +68,10 @@ tune! {
     glow: 0.9,
     /// emission of lit windows and signs by day and after dark
     window_day: 0.7,
-    window_night: 6.0,
+    window_night: 2.2,
     /// emission of street lamps by day and after dark
     lamp_day: 0.5,
-    lamp_night: 20.0,
+    lamp_night: 10.0,
     /// how far shadows reach, and where the first (sharpest) cascade ends, metres
     shadow_far: 240.0,
     shadow_near: 14.0,
@@ -79,7 +79,7 @@ tune! {
     env: 1.0,
     /// flat fill light, as a fraction of white after exposure, by day and added after dark
     ambient: 0.012,
-    ambient_night: 0.045,
+    ambient_night: 0.15,
     /// the colour of that fill by day: 0 the cool blue of the open sky, 1 the grey of a sky
     /// with cloud in it and of light bounced off brick and paving (after dark it is always cool)
     fill_grey: 1.0,
@@ -91,14 +91,19 @@ tune! {
     /// daylight line rather than towards magenta)
     wb_g: 0.06,
     shade_sat: 0.8,
+    /// the early morning (sunrise till the sun is 20 degrees up): white balance taken this much
+    /// cooler, and contrast this much lower (a little fog in the air)
+    morning_cool: 0.04,
+    morning_soft: 0.1,
     ssao: 1.0,
     taa: 1.0,
     /// car paint and glass: roughness, reflectance and clear coat
     gloss_rough: 0.42,
     gloss_refl: 0.4,
     gloss_coat: 0.0,
-    /// moonlight, lux (far more than the real thing: this is film night)
-    moon: 6.0,
+    /// moonlight, lux (far more than the real thing: this is film night, where a face away from
+    /// the lamps can still be read)
+    moon: 40.0,
     /// the stars and the moon's disc after dark (`stars.rs`; 0 = none)
     stars: 1.0,
     /// the Blender-built models' normal and roughness/metallic maps (0 = colour only, as before
@@ -129,9 +134,9 @@ tune! {
     /// (Bevy's lumens: chosen by eye against the night exposure, not from a catalogue)
     lights: 1.0,
     light_n: 1.0,
-    lamp_lm: 1400000.0,
-    spill_lm: 220000.0,
-    head_lm: 6000000.0,
+    lamp_lm: 900000.0,
+    spill_lm: 110000.0,
+    head_lm: 2000000.0,
     tail_lm: 12000.0,
     blue_lm: 700000.0,
     /// indoors (the warehouse, `chore_core::docks`): a strip light's strength, how much of the
@@ -160,7 +165,9 @@ tune! {
     leaf_glow: 1.0,
     grass: 1.0,
     /// tone mapping: 0 = ACES (fitted), 1 = AgX (rolls bright skin and sky off more gently, with
-    /// less of ACES's push to yellow; not the default: it changes the look of the whole game)
+    /// less of ACES's push to yellow; not the default: by day it greys and flattens the whole
+    /// picture, which reads as haze. The night is held under ACES's shoulder by its levels
+    /// instead: lamps, headlamps and windows modest, the moon and the fill raised)
     agx: 0.0,
     /// the characters' material (`character.rs`, `character.wesl`; 0 = the standard one): skin's
     /// specular reflectance (0.5 = 4%; skin is nearer 0.35), its oily second lobe and that lobe's
@@ -302,7 +309,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         Transform::default(),
         Sun,
     ));
-    // high in the south all night; no shadows of its own
+    // high in the south all night (up until the sun is: it fills the dawn); no shadows of its own
     commands.spawn((
         DirectionalLight { illuminance: 0.0, color: Color::srgb(0.62, 0.74, 1.0), shadow_maps_enabled: false, ..default() },
         Transform::default().looking_to(Vec3::new(0.35, -0.8, -0.5), Vec3::Y),
@@ -316,7 +323,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         AtmosphereSettings { aerial_view_lut_max_distance: 6000.0, ..default() },
         AtmosphereEnvironmentMapLight::default(),
         Exposure { ev100: 13.0 },
-        Tonemapping::AcesFitted,
+        if tune.agx > 0.5 { Tonemapping::AgX } else { Tonemapping::AcesFitted },
         Bloom { intensity: tune.bloom, ..Bloom::NATURAL },
         Msaa::Off,
         TemporalAntiAliasing::default(),
@@ -360,7 +367,7 @@ pub fn apply(
     // once the sun is under the horizon nothing on the ground should catch it, and the afterglow goes
     let up = smooth(el, -7.0, -0.5);
     for mut m in moon.iter_mut() {
-        m.illuminance = tune.moon * (1.0 - smooth(el, -9.0, -3.0));
+        m.illuminance = tune.moon * (1.0 - smooth(el, -4.0, 3.0));
     }
     for (e, mut t, mut light) in sun.iter_mut() {
         *t = Transform::default().looking_to(-Vec3::new(s[0], s[1], s[2]), Vec3::Y);
@@ -372,8 +379,10 @@ pub fn apply(
     }
     // exposure follows the light the way an eye does: wide open at night, stopped down at noon
     // (chosen by eye through dusk with the lamps on: twilight is held open longer than the light
-    // falls, so the sky keeps its colour over streets that are already lamp-lit)
-    let ev_out = 4.6 + 1.2 * smooth(el, -16.0, -6.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
+    // falls, so the sky keeps its colour over streets that are already lamp-lit; but once the
+    // sky's own light has gone, by 10 degrees down, the eye is fully open: the deep dusk between
+    // used to be darker than the night after it)
+    let ev_out = 4.6 + 1.2 * smooth(el, -10.0, -5.0) + 5.3 * smooth(el, -6.0, 6.0) + 1.5 * smooth(el, 4.0, 35.0) + tune.ev;
     let ev = ev_out - tune.indoor_ev * indoor * smooth(el, -6.0, 6.0);
     let dark = dark_at(hour);
     for (e, mut x, mut bloom, mut env) in cam.iter_mut() {
@@ -383,9 +392,13 @@ pub fn apply(
         if tune_changed || (hour - sky.graded).abs() > 0.05 {
             sky.graded = hour;
             let day = 1.0 - dark;
-            let section = |k: f32| ColorGradingSection { saturation: 1.0 + (tune.shade_sat - 1.0) * k * day, ..default() };
+            // the early morning, from sunrise till the sun is well up: cool and soft (the evening,
+            // the same height of sun, keeps its warmth)
+            let morning = if hour < 12.0 { smooth(el, -3.0, 3.0) * (1.0 - smooth(el, 16.0, 28.0)) } else { 0.0 };
+            let soft = 1.0 - tune.morning_soft * morning;
+            let section = |k: f32| ColorGradingSection { saturation: 1.0 + (tune.shade_sat - 1.0) * k * day, contrast: soft, ..default() };
             commands.entity(e).insert(ColorGrading {
-                global: ColorGradingGlobal { temperature: tune.wb * day, tint: -tune.wb_g * day, ..default() },
+                global: ColorGradingGlobal { temperature: tune.wb * day - tune.morning_cool * morning, tint: -tune.wb_g * day * (1.0 - morning), ..default() },
                 shadows: section(1.0),
                 midtones: section(0.7),
                 highlights: section(0.0),

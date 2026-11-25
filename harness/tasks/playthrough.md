@@ -396,13 +396,33 @@ from `report.html` and from the frames.
 - [x] **P35 The prison gate is a flat black slab** (both clients). `gpu-1/01-out` 0:19
   (`ev/e000190.jpg`), `gl-1/01-out` (`ev/e000187.jpg`). Fixed when: the gate has a material.
   Done: HMP North Sands' gatehouse (`town/gatehouse.rs`, `prop_prisongate`): stone arch, dark green studded gates with a wicket, lit at night; `prison-gate` scenario.
-- [ ] **P36 Night: too dark to see him, windows blown white, faces blown out.** `08-the-ordeal`
+- [x] **P36 Night: too dark to see him, windows blown white, faces blown out.** `08-the-ordeal`
   3:27-3:44 black but one lamp (`ev/e002073.jpg`); `09-the-exchange` first minute (`frames/t00004.jpg`);
   shop windows flat white at night (`08` 4:16); his face white then black under a passing light at
   the warehouse (`09` 8:02, `frames/t00482.jpg`). The warehouse floor at 1:30 am lit evenly like
   day, nowhere to keep out of the light (`10` 0:44, `frames/t00050.jpg`). Likely
   `webgpu/src/sky.rs`, `lights.rs`, `mats.rs`, `core/src/docks.rs` lights. Fixed when: he can be
   seen at night and the warehouse has dark lanes.
+  **Done (the street at night; the warehouse's lanes are left to the stealth work).** Causes on
+  WebGPU: emission ignores the exposure, so lit windows at 6x white and lamp-lit far windows at 20x
+  were clipped white whatever the night; away from the lamps the only light was a 6 lux moon and a
+  4.5% fill, black at the night exposure; a 6M lm headlamp and 1.4M lm lamp blew out anyone within
+  a few metres; and the deep dusk (sun 6-12 degrees down) was exposed a stop darker than the night.
+  Fix (`webgpu/src/sky.rs`, tuning only): `window_night` 6 -> 2.2, `lamp_night` 20 -> 10, `moon`
+  6 -> 40 lux (and up until sunrise, filling the dawn), `ambient_night` 0.045 -> 0.15, `lamp_lm`
+  1.4M -> 0.9M, `spill_lm` 220k -> 110k, `head_lm` 6M -> 2M, the eye fully open once the sun is 10
+  degrees down. AgX was tried (`gfx agx 1`): it holds faces under lamps better but greys and
+  flattens the whole day, so ACES stays the default. On WebGL (which had no night at all: one
+  fixed morning) the hour now drives its one light (sun, then a cool moon), the fill, the painted
+  dome's tint and the lit windows, and the core's lamps come on after dark (`game/src/lib.rs`
+  `Lighting`). Proof: `out/sheets/tod-webgpu.jpg`, `tod-webgl.jpg` (before over after, hourly
+  00-07 and 18-23 at the Green, High Street, the estate and the viaduct), `out/webgpu/night`,
+  `headlamps`, `story-08-the-ordeal` (the phone box and Abraham's face, warm windows),
+  `story-11-the-viaduct`; the cuts re-rendered with `cutscenes.mjs`: `08-the-ordeal.mp4`,
+  `11-the-viaduct.mp4`, `11-the-road-back.mp4` (on the build machine, slot `fxlight`,
+  `harness/out/cutscenes/`; a frame every 6 s in `out/sheets/cut-*.jpg`). Left: a lamp-material
+  stand-in façade beside the High Street (`tod-sweep` highst, right edge) still glows pastel-white
+  at night; the warehouse floor's even lighting is unchanged.
 - [ ] **P37 Small model and texture faults.** Abraham's bowler floats over his head (`04` 0:47,
   `ev/e000473.jpg`); a dealer knocked down floats a metre above the grass (`06-the-horse-fair` 0:44,
   `frames/t00044.jpg`); speaking mouths gape in a wide O (Ladjo, the constable, Maureen, Garbo:
@@ -517,10 +537,19 @@ from `report.html` and from the frames.
   over in 10 s at 100 hp. Likely `story/scenes/11-the-viaduct.txt` (marks, vehicle),
   `core/src/story/director.rs` (clear the set; after-fight placement), `core/src/fight.rs`. Fixed
   when: the lines sheet shows an empty deck with the car across it and Mallone sat on the road.
-- [ ] **P48 The sky at 03:00 is a lavender dusk, and first light reads as hazy noon.**
+- [x] **P48 The sky at 03:00 is a lavender dusk, and first light reads as hazy noon.**
   `11-the-road-back-try1` 24:32 and `11-the-viaduct` throughout (`frames/t00155.jpg`): no "town lights
   below, moor dark behind him"; `12-home` 3:06 the camp milky white and bleached (`ev/e001867.jpg`).
   Likely `webgpu/src/sky.rs` (hours 3 and 5). Fixed when: 03:00 is night and 05:00 a warm low light.
+  **Done.** Cause: the sun was midsummer's at 54.6 N on solar time (`core/src/sun.rs`), which never
+  goes more than 12 degrees down: 03:00 was 3 degrees down (twilight) and 06:00 nineteen degrees
+  up. Fix: mid-August (declination 15) on summer time: 03:00 16 degrees down (night, stars), 05:00
+  4 down (first light), sunrise about 05:30, 06:00 4 up, noon 50 up at 13:00, sunset about 20:30;
+  the compass turned so the opening hour's sun keeps the painted sky's bearing. The lamps follow
+  the sun (on below 3 degrees) instead of fixed hours. WebGPU's early morning (sunrise till 20
+  degrees up) is graded a little cooler and softer (`morning_cool`, `morning_soft`). Proof:
+  `out/sheets/tod-webgpu.jpg` and `tod-webgl.jpg`; `story-11-the-viaduct` (night, town lights
+  below); test `default_hour_puts_the_sun_where_the_painted_sky_has_it` checks the hours.
 - [ ] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
   `12-home` 3:28 "xwide on horses" is an empty fence (`ev/e002087.jpg`; reused in 12-the-papers);
   Abraham sits on nothing (`ev/e002179.jpg`, the bale is there in 12-the-papers); the fire is a dark
