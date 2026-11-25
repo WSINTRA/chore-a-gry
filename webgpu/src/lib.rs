@@ -291,7 +291,7 @@ fn frame(
         c.cap = (tune.dpr, tune.mpix);
         screen::set(tune.dpr, tune.mpix);
     }
-    c.mirror.apply(&mut game.scene, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
+    c.mirror.apply(&mut game.scene, tune.shadow_cull > 0.5, &mut mats, materials, paints, &mut commands, meshes, binds, &mut nodes);
     grass.note(&mut c.mirror.seen);
     let cam = game.camera();
     let (pos, target) = (mirror::v3(&cam.pos), mirror::v3(&cam.target));
@@ -340,7 +340,7 @@ pub fn boot() {
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, character::update, frame, (lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 

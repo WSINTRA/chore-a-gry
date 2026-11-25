@@ -200,6 +200,12 @@ tune! {
     /// this many million pixels in all (0 = the page's: `?dpr=`, `?mpix=`, or the defaults)
     dpr: 0.0,
     mpix: 0.0,
+    /// sun shadows: 1 = the flat ground, things that glow and the far forms of trees cast none
+    /// (`mirror::shadow_free`), 0 = everything the core says casts one does
+    shadow_cull: 1.0,
+    /// small things (people, cars, street furniture: `mirror::SmallCaster`) cast sun shadows
+    /// only this near the camera, metres (0 = at any distance)
+    shadow_small: 60.0,
 }
 
 pub fn smooth(x: f32, a: f32, b: f32) -> f32 {

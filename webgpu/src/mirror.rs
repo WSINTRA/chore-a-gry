@@ -22,6 +22,87 @@ use std::sync::{Arc, Weak};
 #[derive(Component)]
 pub struct NodeTag;
 
+/// A surface the core asks to cast a sun shadow that this client does not let cast one
+/// (`shadow_free`), so that `gfx shadow_cull 0` can give it back.
+#[derive(Component)]
+pub struct ShadowCulled;
+
+/// Surfaces whose sun shadow nobody would miss, and that each cost a draw in every cascade they
+/// reach (harness/tasks/gpu.md, GP3: the four cascades were ~60% of the town centre's draws):
+/// - the flat ground of a map cell (roads, pavements, setts, verges, fields, sand, the beck's
+///   banks, water): it lies on the terrain, which casts none itself, and a kerb's shadow is a
+///   few centimetres;
+/// - things that glow (lamp lanterns, police lights, a job's column of light): small, and lit;
+/// - the middle and far forms of a cell's trees (drawn from 85 m out, where a tree's shadow is a
+///   blur at the cascade's resolution; the near form, within 85 m, still casts).
+fn shadow_free(mat: &gfx::Mat, range: Option<(f32, f32)>) -> bool {
+    use chore_core::tex;
+    if range.is_some_and(|(near, _)| near > 0.0) {
+        return true;
+    }
+    match mat {
+        gfx::Mat::Glow | gfx::Mat::Lamp | gfx::Mat::CarLamp | gfx::Mat::Beam => true,
+        gfx::Mat::Tex(t) => matches!(*t, tex::T_TARMAC | tex::T_PAVE | tex::T_GRASS | tex::T_SAND | tex::T_COBBLE | tex::T_WATER | tex::T_FIELD | tex::T_BANK | tex::T_WETSAND),
+        _ => false,
+    }
+}
+
+/// A small thing (no side of its box over `SMALL` metres: a person, a car, a bench, a bin, a
+/// sign; not a map cell's merged buildings, nor a bus) that casts a sun shadow only within
+/// `shadow_small` metres of the camera (`far_casters`). Beyond that its shadow is a few texels of
+/// the last cascade, and each costs a draw or more in it (GP3: "small street furniture beyond
+/// ~60 m"; the fair's hundred people).
+#[derive(Component)]
+pub struct SmallCaster;
+
+/// On a `SmallCaster` while it is too far away to cast.
+#[derive(Component)]
+pub struct FarNoShadow;
+
+const SMALL: f32 = 6.0;
+
+fn small(aabb: &Aabb, scale: Vec3) -> bool {
+    (Vec3::from(aabb.half_extents) * scale.abs()).max_element() * 2.0 <= SMALL
+}
+
+/// Turns the sun shadows of small things off beyond `gfx shadow_small` metres (0 = never), and
+/// on again within (5 m either side, so that one walking about the line does not flicker).
+/// Every eighth frame: things move a few metres in that time.
+pub fn far_casters(tune: Res<crate::sky::Tune>, feed: Res<crate::Feed>, mut frame: Local<u32>, mut commands: Commands, q: Query<(Entity, &GlobalTransform, &Aabb, Has<FarNoShadow>), With<SmallCaster>>) {
+    *frame += 1;
+    if *frame % 8 != 0 {
+        return;
+    }
+    let reach = tune.shadow_small;
+    for (e, gt, aabb, off) in q.iter() {
+        let d = gt.transform_point(Vec3::from(aabb.center)).distance(feed.cam);
+        let want = reach > 0.0 && if off { d > reach - 5.0 } else { d > reach + 5.0 };
+        if want != off {
+            if want {
+                commands.entity(e).insert((NotShadowCaster, FarNoShadow));
+            } else {
+                commands.entity(e).remove::<(NotShadowCaster, FarNoShadow)>();
+            }
+        }
+    }
+}
+
+/// Gives back (or takes again) the sun shadows of the culled surfaces when `gfx shadow_cull`
+/// changes.
+pub fn recull(tune: Res<crate::sky::Tune>, mut was: Local<Option<bool>>, mut commands: Commands, culled: Query<Entity, With<ShadowCulled>>) {
+    let on = tune.shadow_cull > 0.5;
+    if was.replace(on).is_none_or(|w| w == on) {
+        return;
+    }
+    for e in culled.iter() {
+        if on {
+            commands.entity(e).insert(NotShadowCaster);
+        } else {
+            commands.entity(e).remove::<NotShadowCaster>();
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Mirror {
     ents: Vec<Option<Entity>>,
@@ -110,7 +191,7 @@ impl Mirror {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn apply(&mut self, scene: &mut gfx::Scene, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, commands: &mut Commands, meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
+    pub fn apply(&mut self, scene: &mut gfx::Scene, cull: bool, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, commands: &mut Commands, meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
         let Changes { removed, created, relinked, dirty } = scene.take_changes();
         for h in &removed {
             self.seen.gone.push(h.0);
@@ -148,6 +229,13 @@ impl Mirror {
                 mats.get(n.surfs[0].1, materials, paints).insert(&mut e);
                 if !n.shadows {
                     e.insert(NotShadowCaster);
+                } else if shadow_free(&n.surfs[0].1, n.range) {
+                    e.insert(ShadowCulled);
+                    if cull {
+                        e.insert(NotShadowCaster);
+                    }
+                } else if small(&aabb, v3(&n.scale)) {
+                    e.insert(SmallCaster);
                 }
             }
             let id = e.id();
@@ -161,6 +249,13 @@ impl Mirror {
                     mats.get(*mat, materials, paints).insert(&mut c);
                     if !n.shadows {
                         c.insert(NotShadowCaster);
+                    } else if shadow_free(mat, n.range) {
+                        c.insert(ShadowCulled);
+                        if cull {
+                            c.insert(NotShadowCaster);
+                        }
+                    } else if small(&aabb, v3(&n.scale)) {
+                        c.insert(SmallCaster);
                     }
                 }
             }
