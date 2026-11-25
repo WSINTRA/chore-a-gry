@@ -3,6 +3,9 @@ time 9
 place bus station
 wait 2
 goto stop
+# (`goto stop` stands him in the road facing the flag: up onto the pavement, out of the bus's
+# way, since a driver no longer pushes on into somebody stood in the road)
+hold w 1.6
 wait 2
 spawn bus
 watch bus 220 15 5
