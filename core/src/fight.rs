@@ -704,6 +704,9 @@ impl Sim {
                 _ => self.crime(18.0, 2),
             }
             self.prej.mayhem += 1;
+            // RECORD HOOK: somebody who had done nothing to him, hurt with his fists
+            let hid = self.humans[i].id;
+            self.record.harm(hid, kind != HKind::Ped, crate::record::Harm::Fists, false);
             self.scare(px, pz, 9.0);
         }
         self.boxing.set_fighter(self.humans[i].id, Some(vf));

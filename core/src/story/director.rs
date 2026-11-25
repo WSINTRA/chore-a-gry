@@ -696,6 +696,18 @@ impl Director {
                 self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs });
                 self.learn(sim, w, MET);
             }
+            Effect::Gazette => {
+                // RECORD HOOK: as many `gazette.<n>` flags as the run has front pages
+                let n = sim.record.pages().len();
+                for k in 1..=crate::record::MAX_PAGES {
+                    let f = format!("gazette.{k}");
+                    if k <= n {
+                        self.st.flags.insert(f);
+                    } else {
+                        self.st.flags.remove(&f);
+                    }
+                }
+            }
             Effect::Burn(on, secs, low) => {
                 // BOXING HOOK: a trap burnt is a trap with a wheel off; a car is a wreck
                 if let Some(vid) = self.vehicle(on).filter(|_| !*low) {

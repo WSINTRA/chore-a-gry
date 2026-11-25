@@ -64,6 +64,8 @@ impl Sim {
         }
         lvl = lvl.max(min_level).max(self.heat.level).min(5);
         if lvl > self.heat.level {
+            // RECORD HOOK: a police chase begins (or gets worse)
+            self.record.heat(self.heat.level, lvl);
             if self.heat.level == 0 {
                 self.heat.unseen = 0.0;
                 for c in self.cars.iter_mut() {

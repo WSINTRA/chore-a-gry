@@ -114,13 +114,18 @@ impl Sim {
         }
     }
 
-    pub(super) fn end_run(&mut self, busted: bool) {
+    pub(crate) fn end_run(&mut self, busted: bool) {
         // STORY HOOK: never arrested or put in hospital in a cut scene or a conversation
         if self.player.dead || self.story.shield {
             return;
         }
         self.player.dead = true;
         self.busted = busted;
+        // RECORD HOOK: nicked
+        if busted {
+            self.record.arrests += 1;
+            self.record.dirty = true;
+        }
         self.job_fail(if busted { "Nicked, and the muskra's kept the lot" } else { "You were in no state to finish it" });
         self.respawn_t = 4.5;
         self.player.board = None;
@@ -212,7 +217,8 @@ impl Sim {
         }
     }
 
-    pub(super) fn hurt_human(&mut self, i: usize, dmg: f32, by_player: bool, kx: f32, kz: f32) {
+    /// `how`: what did it (for the run record, when it was him).
+    pub(crate) fn hurt_human(&mut self, i: usize, dmg: f32, by_player: bool, kx: f32, kz: f32, how: crate::record::Harm) {
         let (kind, x, y, z, dead_now, id);
         {
             let h = &mut self.humans[i];
@@ -245,6 +251,10 @@ impl Sim {
             }
         }
         self.fx.push(Fx::Blood { p: v3(x, y + 1.2, z) });
+        // RECORD HOOK: the town's people and police he hurt, and how
+        if by_player && !self.player.dead && !self.story.stand_down {
+            self.record.harm(id, kind != HKind::Ped, how, dead_now);
+        }
         if by_player {
             if kind == HKind::Ped {
                 self.crime(8.0, 1);
@@ -305,7 +315,7 @@ impl Sim {
                 let f = 1.0 - d / radius;
                 let n = d.max(0.3);
                 self.humans[i].vy = 4.0 + 5.0 * f;
-                self.hurt_human(i, dmg * f, by_player, dx / n * 12.0 * f, dz / n * 12.0 * f);
+                self.hurt_human(i, dmg * f, by_player, dx / n * 12.0 * f, dz / n * 12.0 * f, crate::record::Harm::Blast);
                 self.knock_human(i, 2.0);
             }
         }
@@ -459,7 +469,7 @@ impl Sim {
                 let pt = o + d * t;
                 self.fx.push(Fx::Tracer { a: muzzle, b: pt, cop: false });
                 match hit {
-                    Hit::Human(i) => self.hurt_human(i, w.dmg, true, d.x * 2.0, d.z * 2.0),
+                    Hit::Human(i) => self.hurt_human(i, w.dmg, true, d.x * 2.0, d.z * 2.0, crate::record::Harm::Gun),
                     Hit::Car(i) => {
                         self.fx.push(Fx::Spark { p: pt });
                         self.hurt_car(i, w.dmg * 0.55, true);

@@ -330,7 +330,16 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the story panel's `"staged":1` through a cut, a conversation or narration (the radio is
     // silent under it, P53): 3 story panels in 01-out's opening cut carry it; with the field
     // taken out of the dump the hash is the one before (0xf65fda438a5dd64c)
-    const GOLDEN: u64 = 0x069d7e3577bdc9f1;
+    // + the run record (`record.rs`, the two narrators): the snapshot's new `record`,
+    // `gazette_n`, `gazette_pages`, `gazette_answers`, and the save's new `;rr=` (the record);
+    // and one save more, at frame 262, when his heat first rises from nothing (a police chase is
+    // recorded, and a change to the record is saved). With those four fields and `;rr=` taken out
+    // and that save not made, the stream hashes to the last golden (0xf65fda438a5dd64c) exactly;
+    // nothing else told changes
+    // + integration D, the two merged: with P53's `staged` the stream is the run record's plus
+    // that field (diffing TOLD_DUMP against P53's: the four snapshot fields, `;rr=` and the save
+    // at 262, nothing else)
+    const GOLDEN: u64 = 0xa5a49e2439c5ab3f;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

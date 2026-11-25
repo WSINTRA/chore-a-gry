@@ -7,6 +7,10 @@
 # no accents, no caricature), and the faith itself is left alone. And the papers, which never
 # printed who put Ladjo away. Words: rashai, luller.
 #
+# First, before Mallone's: the Gazette's write-up of the player's own run, four to six front pages
+# made from the run record (core/src/record.rs), slanted and often wrong, each answered by old
+# Abraham with what really happened ("most folk only knew the bit in the paper", 01-out).
+#
 # DRAFT: every line here is a first draft for the author to revise.
 # The front pages are `paper`s: the Gazette's front page over the picture (executor-wasm, #spaper),
 # each up for its own shot.
@@ -38,6 +42,23 @@ prop bale bale at abseat
 
 # ------------------------------------------------------------------ stages
 
+# Two narrators (the creative review's bold idea, recommendation 21): before Mallone's epilogue,
+# the Gazette's own write-up of the summer the player gave Ladjo, four to six front pages made up
+# from the run record (core/src/record.rs: the fight on The Green, the fair, the police, the harm
+# he did, Mallone's van, the viaduct), each answered by old Abraham at the fire. The pages and
+# which answer each gets are the record's choice (`gazette <n>`, `answer <n>`); the fifth and
+# sixth are shown only when the run has them (`gazette` sets the flags gazette.1 to gazette.<n>).
+stage gz1 cut gz1
+  start gazette; burn fire 300 low
+stage gz2 cut gz2
+stage gz3 cut gz3
+stage gz4 cut gz4
+stage gz5 cut gz5
+  if gazette.5
+stage gz6 cut gz6
+  if gazette.6
+stage gzend cut gzend
+
 stage papers cut papers
   start burn fire 120 low
 
@@ -55,6 +76,87 @@ dialogue papers
   say p7 narrator "The dignitaries were as bent as the ministers, and the ministers were as bent as him. Bent's the same in every language. I should know, I speak two." note "even-handed: corruption, not any people"
   say p8 narrator "They {luller}ed the lot of them. The Gazette had it on the front page for a week. It was nearly the last front page it ever had." note "the frame, glimpsed and let go" then learn luller
   say p9 narrator "Right. The fire's low. Who wants to hear about the horses?" note "warm; the end"
+
+# The answers to the Gazette's pages (core/src/record.rs picks one for each page by what the run
+# really did). Where the paper is wrong, he says what happened; where the player did harm, the
+# paper is near enough right and he says so, and answers only the reason it gives (his people).
+dialogue gazette
+  say g0 narrator "The Gazette wrote him up all that summer. I kept the pages. Most folk only ever read these." note "the frame; a box of old newspapers by the fire"
+  say g-release-work narrator "The horse he went down for was his own. And all that summer he carted hay and scrap and fish suppers for anybody who'd pay him. The Gazette never found room for any of that." note "dry; the honest work the paper ignored"
+  say g-release-some narrator "The horse he went down for was his own. He did what honest graft anybody would give him, which wasn't much. That never made the paper either." note "dry"
+  say g-release-none narrator "The horse he went down for was his own. That's the first thing they got wrong, and they carried on from there." note "dry"
+  say g-green narrator "It was no feud. Two of Mallone's lads set fire to his trap on the Green, and he put them both on the grass for it. The paper never mentioned the trap." note "flat, certain"
+  say g-green-more narrator "Two of Mallone's lads set fire to his trap, and he put them on the grass for it. Fair enough. But it wasn't only Mallone's lads he hit that summer, and the paper knew that an' all." note "fair to both; not pleased with him"
+  say g-mess narrator "That mess on the verge was tipped off the estate by folk who'd never have it in their own gardens. It was Ladjo picked it up. Nobody took a picture of that." note "dry"
+  say g-letters narrator "There was always a letters page. Nobody who wrote to it ever came up the Green to say it to his face." note "a little amused"
+  say g-site narrator "Every summer the council said no to a site, and every summer the paper asked why we stopped on the verges. They never did put the two together." note "deadpan"
+  say g-fair narrator "It was a fair fight, for his own mare, that Mallone's lads had sold on. He won her back on his feet, and the dealer shook his hand. Nobody was robbed but Ladjo." note "proud of him"
+  say g-fair-again narrator "It was a fair fight, for a mare that was his. He got put down the first time, and he got up and asked for another. That's the bit I'd have printed." note "proud of him, and amused"
+  say g-police-ran narrator "He ran from the police that summer, more than once. Some of it he'd earned. Some of it was a panda car that had made its mind up about him before he'd done anything." note "even; no excuses, no apology either"
+  say g-police-wrecks narrator "He wrecked motors that summer that weren't his, and somebody paid for every one. I'll not stand up for that. He was a horseman. He should have stuck to horses." note "rueful"
+  say g-police-nicked narrator "They nicked him, and that time they'd cause. I'll not pretend otherwise. He knew what they'd say about him, and he went and gave them it." note "rueful"
+  say g-harm-hurt narrator "They had that one mostly right, and I wish they hadn't. He hurt folk that summer who'd done nothing to him. Being treated like a villain gives no man leave to act like one. He knew that, after." note "rueful; no whitewash"
+  say g-harm-killed narrator "That one they had right, near enough. People died that summer who'd done him no harm, and it was his doing. They put Gypsy on it, as if that was the reason. It wasn't. The reason was him." note "heavy; the paper is right about what, wrong about why"
+  say g-harm-motor narrator "That one they had right, near enough. He drove through that town like it owed him, and folk died under the wheels. They put Gypsy on it, as if that was why. It wasn't. It was him, and he carried it." note "heavy; no whitewash"
+  say g-harm-gun narrator "That one they had right. He'd a gun that summer, and he used it, and people died who'd done nothing to him. They put Gypsy on it, as if that explained it. Nothing explains it." note "heavy; quiet"
+  say g-van narrator "Mallone's van, out of Mallone's warehouse, where Mallone had him locked in a store room with Mallone's heroin. He left it on Beckfoot Bridge with the keys in." note "relishing every Mallone"
+  say g-viaduct narrator "He beat him fair, with his hands, and then he walked away. He could have done anything he liked to that man on that road. He walked away. That's the whole of it." note "plain; the heart of it"
+  say g-viaduct-late narrator "He walked away from Mallone. It was the one time that summer he did, and it was the time that mattered. I'd give a lot for it to have been the first." note "rueful, tender"
+  say g9 narrator "That was the bit in the paper. Now you've had the other bit." note "warm; turning the page"
+
+# ------------------------------------------------------------------ the Gazette's pages and the answers
+# A page up over the fire (`gazette <n>`), then old Abraham's answer to it (`answer <n>`), each
+# its own cut so that a run with four pages leaves the fifth and sixth out.
+
+cut gz1
+  0    face ladjo fire
+  0    shot 7.6 wide on ladjo+abraham from camfire lens 35 height 1.6
+  0.4  line g0
+  7.6  shot 6.5 full on fire angle 30 lens 35 height 1.2
+  7.8  gazette 1 6.1
+  14.1 shot 9.8 mclose on abraham angle -20 lens 60
+  14.3 answer 1
+  23.9 end
+
+cut gz2
+  0    shot 6.5 full on fire angle -40 lens 35 height 1.4
+  0.2  gazette 2 6.1
+  6.5  shot 9.8 medium on sophi+abraham angle 40 lens 40
+  6.7  answer 2
+  16.3 end
+
+cut gz3
+  0    shot 6.5 xwide on horses from horsecam lens 35 height 0.7
+  0.2  gazette 3 6.1
+  6.5  shot 9.8 close on abraham angle 10 lens 85
+  6.7  answer 3
+  16.3 end
+
+cut gz4
+  0    shot 6.5 xwide on fire from campwide lens 24 height 7 rise 2
+  0.2  gazette 4 6.1
+  6.5  shot 9.8 mclose on ladjo angle 25 lens 60
+  6.7  answer 4
+  16.3 end
+
+cut gz5
+  0    shot 6.5 full on fire angle 30 lens 35 height 1.2
+  0.2  gazette 5 6.1
+  6.5  shot 9.8 medium on abraham angle -70 lens 45
+  6.7  answer 5
+  16.3 end
+
+cut gz6
+  0    shot 6.5 wide on ladjo+abraham from camfire lens 35 height 1.6
+  0.2  gazette 6 6.1
+  6.5  shot 9.8 close on abraham angle 10 lens 85
+  6.7  answer 6
+  16.3 end
+
+cut gzend
+  0    shot 6 full on fire angle -40 lens 35 height 1.4
+  0.3  line g9
+  6    end
 
 # ------------------------------------------------------------------ the epilogue over the front pages
 
