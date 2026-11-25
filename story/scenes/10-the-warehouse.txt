@@ -41,6 +41,7 @@ cast lad-two at lad2 face bearing 0 gesture tab face neutral
 # ------------------------------------------------------------------ stages
 
 stage dark narrate dark
+  start music darkest-night
 
 stage door go storein 1.5
   text "The key in his coat. The store room {wooder|door}, quiet as you can"
@@ -62,10 +63,10 @@ stage cornered fight lad-two:big
 
 stage away ride getaway out 10
   text "Mallone's van, at the bays. {praster|Run} for it: out over Beckfoot Bridge"
-  start music darkest-night
   then learn praster
 
-# the escape's track carries the getaway; two seconds after he is clear of the docks it fades
+# the escape's track is over the dark of the store room, as the narration has him waiting there;
+# it fades two seconds after he moves (the director's rule), and this stop is kept for certain
 stage clear wait 2
   then music stop
 

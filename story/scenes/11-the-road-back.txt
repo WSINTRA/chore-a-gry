@@ -57,11 +57,10 @@ cast maureen at maureen face door gesture fold face afraid
 # ------------------------------------------------------------------ stages
 
 stage tipoff narrate tipoff
+  start music the-boot
 
 stage chase chase 3 garth 12
   text "Mallone's motors. Lose them in the estates, back to the Garth"
-  start music the-boot
-  then music stop
 
 stage n31 go door31 1.5
   text "Number 31. They used to wave to him"

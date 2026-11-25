@@ -202,14 +202,33 @@ pub struct Director {
     in_cut: bool,
     /// Seconds of the fade up from black left after a stage was set up again (`chase_again`).
     veil: f32,
+    /// The score a scene started, while it plays (`Score`).
+    score: Option<Score>,
 }
+
+/// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
+/// cut scenes, conversations and narration, and fades `SCORE_TAIL` seconds after play comes back
+/// (he has the controls and nothing is being said: a `go`, a `job`, a chase, a `wait`, the
+/// walk up to someone, the end of the scene), unless it was started with `hold`, when it plays
+/// on until a `music stop` or the next cue. From then on music is the car radio's.
+#[derive(Clone, Copy, Debug)]
+struct Score {
+    hold: bool,
+    /// Seconds of play since the last staged moment.
+    play: f32,
+    /// The scene that started it has ended: it fades whatever comes next.
+    ended: bool,
+}
+
+/// Seconds the score plays on into play before it fades.
+pub(crate) const SCORE_TAIL: f32 = 2.0;
 
 /// How long the screen takes to come up from black when a stage is set up again.
 const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, score: None }
     }
 }
 
@@ -435,6 +454,9 @@ impl Director {
         self.control = false;
         self.labels.clear();
         self.st.scene = None;
+        if let Some(s) = self.score.as_mut().filter(|s| !s.hold) {
+            s.ended = true;
+        }
     }
 
     /// Forgets the whole story (harness `story reset`).
@@ -445,6 +467,7 @@ impl Director {
         }
         self.st = State::default();
         self.out.push(Out::Music(String::new()));
+        self.score = None;
         sim.jobs.dirty = true;
     }
 
@@ -475,10 +498,34 @@ impl Director {
     // ------------------------------------------------------------------ effects
 
     fn music(&mut self, cue: &str) {
-        if cue == "stop" {
+        let (id, hold) = split_cue(cue);
+        if id == "stop" {
             self.out.push(Out::Music(String::new()));
-        } else if let Some(c) = story().cue(cue) {
+            self.score = None;
+        } else if let Some(c) = story().cue(id) {
             self.out.push(Out::Music(c.file.clone()));
+            self.score = Some(Score { hold, play: 0.0, ended: false });
+        }
+    }
+
+    /// Once a frame: the score fades `SCORE_TAIL` seconds into play (`Score`).
+    pub(super) fn score_clock(&mut self, dt: f32) {
+        let staged = match self.run.as_ref().map(|r| &r.phase) {
+            Some(Phase::Cut(_) | Phase::Talk(_) | Phase::Ride { .. }) => true,
+            _ => false,
+        };
+        let Some(s) = self.score.as_mut() else { return };
+        if s.hold {
+            return;
+        }
+        if staged && !s.ended {
+            s.play = 0.0;
+            return;
+        }
+        s.play += dt;
+        if s.play >= SCORE_TAIL {
+            self.score = None;
+            self.out.push(Out::Music(String::new()));
         }
     }
 

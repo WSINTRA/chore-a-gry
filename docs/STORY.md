@@ -300,6 +300,13 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
   *Take What Is Yours* for the cob job (beat 2), *The Boot That Kicks In Your Face* for Mallone's
   motors (beats 5 and 11), *North Wind Saviour* again at the horse fair (beat 6, chosen before the
   release took it). `story/music.txt` lists the cues.
+  **The rule (2026-11-24):** the score plays only over staged moments (cut scenes, conversations,
+  narration) and fades two seconds after play comes back; otherwise music is the car radio's. A
+  scene can hold a track over play on purpose (`music <cue> hold`: the release's, over the walk to
+  the bus and the ride). So the cues sit on the staged moment nearest the beat: *Take What Is
+  Yours* on Maureen's "You found him, then" (02), *The Boot...* over the trap burning (05) and the
+  tip-off (11), *Gigatronic Message* over the call (08), *Darkest Night* over the dark of the store
+  room (10), *Only Your Self To Blame* over the homecoming at the fire (12).
   Still needed: a road tune for the trap, fair-day music played in the world, and silence used
   on purpose.
 - **The town.** Gulls and surf at the front, the works hum, hooves and iron tyres, estate dogs,

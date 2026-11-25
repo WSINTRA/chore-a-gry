@@ -13,7 +13,7 @@ act 1
 beat 1
 draft
 time 6.0
-music north-wind-saviour
+music north-wind-saviour hold
 start gate teleport
 
 # the prison gate: HMP North Sands on the north shore (its gatehouse faces the coast road:

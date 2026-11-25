@@ -70,6 +70,7 @@ impl Director {
                 l.t -= dt;
                 l.t > 0.0
             });
+            self.score_clock(dt);
             self.hold(sim);
             return;
         }
@@ -108,6 +109,7 @@ impl Director {
         });
         self.next_req = false;
         self.pick = None;
+        self.score_clock(dt);
         self.hold(sim);
     }
 

@@ -77,9 +77,9 @@ stage dark narrate dark
 
 stage phone go box 2
   text "The phone box on Church Street, across from the market. It's ringing"
-  start music gigatronic-message
 
 stage call cut call
+  start music gigatronic-message
 
 stage found narrate found
 
