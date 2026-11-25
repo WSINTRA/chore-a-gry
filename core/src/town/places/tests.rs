@@ -29,10 +29,10 @@ const TILES: &[(&str, f32, f32)] = &[
 
 /// What each tile hashed to when this was written (see `graph::tests::check` to update it).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x6c98968c6e320a66, 0xc23cb087618e9de2),
+    ("whinney garth shops", 0x1f7888358dc29ffe, 0xc23cb087618e9de2),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0x8297ed7c7221ddc6, 0x55e797b26807b89a),
-    ("st hilda's church", 0x20913cbc7beb64d6, 0x3095a52080dc4d15),
+    ("market place", 0x7d5743a3150f65ea, 0x55e797b26807b89a),
+    ("st hilda's church", 0x6e78a87d4bf831f6, 0x3095a52080dc4d15),
     ("bus station", 0x095e522427c3c678, 0x0eb119ac4e798ce7),
     ("hartwell's yard", 0x1b859409e3d7c55b, 0xc54cc7e0c9bbbc70),
     ("power station", 0xab8a1a476a62544e, 0x9b01721fb81c6710),

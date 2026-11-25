@@ -1083,6 +1083,7 @@ impl Gen {
     fn parade(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>) {
         let base = self.level(f, 0.0, 0.0, bays as f32 * 6.0, 10.0);
         self.lifted(base, |g| g.parade0(f, bays, uppers, first));
+        self.parade_backs(f, bays);
     }
     fn parade0(&mut self, f: &F, bays: usize, uppers: usize, first: Option<usize>) {
         const SHOPS: [usize; 9] = [F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_BOOKIES, F_SHOP_NEWS, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES, F_SHOP_SHUT];
@@ -1115,16 +1116,24 @@ impl Gen {
         self.roof_plant(f, 0.0, 0.0, w, d, h);
         // concrete canopy over the pavement
         self.cbox(f, 0x9a978f, -0.2, -2.2, w + 0.2, 0.0, 3.5, 3.68);
-        // yard doors and bins behind
+        self.coll(f, 0.0, 0.0, w, d, h + 0.3, true);
+    }
+
+    /// The yard doors and bins behind a parade, each on the ground where it stands: the parade
+    /// stands on the highest ground of its footprint, and where the back is lower (a shop's back
+    /// on a side street) its doors hung on the wall and its bins floated head high off the flags.
+    fn parade_backs(&mut self, f: &F, bays: usize) {
+        let d = 10.0;
         for b in 0..bays {
             let x = b as f32 * 6.0 + 2.0;
-            self.cbox(f, 0x3d4a57, x, d, x + 1.0, d + 0.06, 0.1, 2.1);
+            let y = self.level(f, x, d, x + 1.0, d + 0.06);
+            self.lifted(y, |g| g.cbox(f, 0x3d4a57, x, d, x + 1.0, d + 0.06, 0.0, 2.0));
             if self.rng.chance(0.5) {
                 let bc = [0x2f5a3a, 0x33363a, 0x8a3028][self.rng.idx(3)];
-                self.cbox(f, bc, x + 2.0, d + 0.2, x + 3.2, d + 1.0, 0.1, 1.3);
+                let y = self.level(f, x + 2.0, d + 0.2, x + 3.2, d + 1.0);
+                self.lifted(y, |g| g.cbox(f, bc, x + 2.0, d + 0.2, x + 3.2, d + 1.0, 0.0, 1.2));
             }
         }
-        self.coll(f, 0.0, 0.0, w, d, h + 0.3, true);
     }
 
     fn pub_house(&mut self, f: &F) {
