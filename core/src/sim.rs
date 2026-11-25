@@ -417,6 +417,8 @@ impl Sim {
     // ---------------- main step ----------------
 
     pub fn step(&mut self, inp: &Input, dt: f32) {
+        // (with the camera the last frame was drawn from: a story shot's, not the follow camera's)
+        self.watch_traps();
         let dt = dt.clamp(0.0005, 0.05);
         self.time += dt;
         // (while a reported crime is fresh the police know where he is: `heat` harness command)
@@ -625,7 +627,6 @@ impl Sim {
         self.update_camera(inp, dt);
         // BOXING HOOK: squared up, the camera holds the two of them
         self.box_camera(inp, dt);
-        self.watch_traps();
     }
 }
 
