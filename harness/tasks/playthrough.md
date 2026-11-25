@@ -458,6 +458,21 @@ from `report.html` and from the frames.
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
   camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
   `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
+- [ ] **P52 School Lane is shut by something solid 18 m past its bend by The Miners Arms.** The
+  drive to the viaduct in `int5/11-the-road-back` and `int5b/11-the-road-back` (7:07 and 7:27):
+  at 47 km/h westbound on the middle of School Lane the car stops dead at x = -1018.5 (z -340 to
+  -347) every time, slides along it, and backing up and driving at it again burns the car out
+  until he goes down. The road graph (`core/map/network.txt` School Lane `-898,-240 -1000,-335
+  -1120,-380`) runs straight through there, but the game's own `way -1004 -336 -1040 -350 1.2`
+  goes round it by (-1022, -335), and a hatch put in the lane there (`cartp lane -1005 -337
+  -1.93`, W for 4 s) ends against it at (-1018.4, -350) with 27 damage, on a pavement by a
+  hedged green (scenario steps below, shots `sl-aerial`, `sl-drove`). From the air the bend is
+  laid as the pub's car park (bays and lamp posts on the road's line), with a hedge and a
+  green beyond it where the lane should carry on. Likely `core/src/town/graph.rs` /
+  `town/places.rs` (the pub's lot over the road) or the road's tile at the bend. Repro:
+  `harness/remote.sh do "tp -1006 -337 -1.93; wait 4; aerial 30 20 250; wait 1.5; shot sl-aerial; aerial off; spawn hatch; wait 0.4; mount; wait 2; cartp lane -1005 -337 -1.93; wait 1; key w down; wait 4; key w up; state drove; shot sl-drove"`.
+  Fixed when: a car driven west along School Lane's middle from the bend passes x -1030 with
+  no damage, and `way` between those points is a straight line.
 
 ## Hand-overs (only seen in `--continuous`)
 
@@ -483,3 +498,11 @@ from `report.html` and from the frames.
   stopped short of the trap; it took a failed stage for a finished one) and fell a stage behind;
   their videos still show the game bugs cited, but their timeouts and "stage took" findings are
   the tool's. `continuous-try1` stopped in 04 on P3 before the tool learned to get down.
+- Fixed in the tool (batch `fix-tool`): in `int5`/`int5b` 11-the-road-back the tool sent its
+  `story goto` while he was down after the School Lane crashes (P52), which did nothing, and
+  never travelled again; it drove onto the garden paths of the door stages (n31, n14, door) and
+  up to Maureen's door, so the hide talk was shot through the car. It now waits out going down
+  and plans again from where he wakes, sends nothing while he is down, slows for bends and
+  junctions and backs up and steers past what it hits, parks at the kerb and walks to a target
+  off the road or a talk, and logs `tool_fallback`; the report counts the tool's findings apart
+  from the game's (`harness/docs/playthrough.md`).
