@@ -419,6 +419,27 @@ impl Sim {
                     h.going = true;
                 }
             }
+            // STORY HOOK: not into a scene's people or its camera (`Sim::keep_clear`): a horse
+            // that comes near turns and walks off; one that is in the way is eased out of it
+            for &(kx, kz, kr) in &self.keep_clear {
+                let (cx2, cz2) = (h.x - kx, h.z - kz);
+                for f in [1.25f32, 0.3, -0.8] {
+                    let (qx, qz) = (h.x + h.h.sin() * f * h.spot.scale, h.z + h.h.cos() * f * h.spot.scale);
+                    let (dx, dz) = (qx - kx, qz - kz);
+                    let d = dx.hypot(dz);
+                    if d < kr + 1.2 && !(h.going && (h.tx - kx).hypot(h.tz - kz) > kr + 4.0) {
+                        let l = cx2.hypot(cz2).max(0.1);
+                        h.tx = keep(h.x + cx2 / l * 6.0, cx);
+                        h.tz = keep(h.z + cz2 / l * 6.0, cz);
+                        h.going = true;
+                    }
+                    if d < kr && d > 1e-3 {
+                        let push = ((kr - d) * 4.0 * dt).min(kr - d);
+                        h.x += dx / d * push;
+                        h.z += dz / d * push;
+                    }
+                }
+            }
             h.x += h.h.sin() * h.speed * dt;
             h.z += h.h.cos() * h.speed * dt;
             h.stride += h.speed * dt / horse_stride(h.speed);

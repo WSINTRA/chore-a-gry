@@ -107,7 +107,7 @@ Header lines:
 | `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
 | `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (below) it is the face they pull. `pose`, `gesture`, `hand`: see "Performance" below. `on`: Ladjo only, sat on a scene vehicle |
 | `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap bus`. A `bus` is the town's bus (the 12: a 9 m midibus, `assets/bus.py`; its entrance is 3.7 m ahead of its middle on the nearside) with a driver at the wheel, held for the scene: nobody else gets in, it moves only when a cut scene drives it, and it is not put out when the scene begins but when a cut scene first drives it (on the drive's `from`, or its mark) |
-| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
+| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall`, and things a scene's lines are about, built in code (`models.rs`): `brazier` (an allotment brazier with the kettle on), `butt` (a water butt), `patrin` (sticks laid pointing the way, `face` the way, and a stick with a red rag), `fire` (a camp fire, alight). A scene's props stay while it runs, wherever he goes |
 | `clear <mark> <radius>` | the road round a mark is the scene's while it runs: no traffic, traps or passers-by are sent onto a road that passes within `radius` metres of it, and those already there go once out of sight, or all at once when a cut scene begins (`Sim::closed`, `sight.rs`). The cars at the kerbs, his own motor and the scene's own stay |
 | `clear <mark> <radius> traps` | the same for horses and traps only: the town's traps are kept off the roads within `radius` metres and those on them go (out of sight, or at a cut); cars and people come and go as ever (01-out's prison road) |
 | `done <effects>` | when the last stage is done |
@@ -191,6 +191,18 @@ far off as the framing needs), `angle <deg>` round the subject from in front of 
 at the subject), and one move over the shot: `push <m>`, `pull <m>`, `pan <deg>`, `rise <m>`.
 `line <key>` shows a line of any dialogue of the scene and plays its take.
 
+A shot's camera must see its subject: where the shot puts it is checked when the shot begins
+(a wall or anything built, a vehicle, somebody else or a horse between it and the faces of the
+subjects, or the middle of a vehicle or mark), and if it cannot it goes further round the
+subject (20, 40, 60, 90, 125 degrees either way, and higher), or from a mark steps aside and
+up, to the first place that can, and keeps there for the shot (`camera.rs`, `clear_view`).
+When a cut scene begins its set is the scene's: the roads within 14 m of where he and the
+scene's people stand and of the marks it uses are closed while it plays (as `clear` does), and
+the traffic, traps and passers-by on them and anybody else stood about there go. Nobody stands
+in a vehicle: a mark under one parked there is a step clear of its side. The loose horses keep
+away from the scene's people and from the camera. When it is over the game's camera comes back
+on a side of him with room for it.
+
 `drive <vehicle> [from <mark>] to <mark> <secs> [on]` drives one of the scene's vehicles in a
 straight line to a mark, there `secs` later: braking evenly to a stop on it, or with `on` at a
 steady speed through it (it stops there when the time is up, so end the shot first). Its wheels
@@ -216,9 +228,9 @@ the line's syllables. A scene says the rest:
 | Word | Values | Where |
 | --- | --- | --- |
 | expression | `neutral wary warm amused angry afraid grief` (blended over a third of a second) | `cast ... face <e>`, `say ... face <e>`, timeline `face <cast> <e>` |
-| gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins`; played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
+| gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins` `phone` (a telephone receiver to his right ear: Ladjo has the receiver in his hand); played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
 | hand pose | `auto` (what the gesture or what he holds wants) `relaxed fist point open reins mug pockets` | `cast ... hand <h>`, timeline `hand <cast> <h> [left\|right]` |
-| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) `sit-ground` (on the ground itself, knees up) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
+| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees: put the mark on the step itself) `sit-bale` (a bale of hay: one is put under them if the scene has none there) `sit-seat` (up on a trap's box: put the mark on the seat) `sit-ground` (on the ground itself, knees up) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
 | look | a cast member, mark or vehicle; `ahead` (looks nowhere in particular); `auto` (back to the speaker) | timeline `look <cast> <at>` |
 
 Ladjo's gestures, hands and poses apply only while the scene has control of him (cut scenes,
@@ -298,9 +310,11 @@ A short example (beat 3's offer, abridged):
 - **Cut scenes**: the camera (position, target, field of view from the lens: both clients follow
   `Cam::fov`), moves, poses, gestures, subtitles, sounds, music, fades, titles and letterbox,
   played in the world itself. Space skips (everything still to happen happens at once).
-- **Conversations**: the player stops, the camera looks at whoever speaks over the other's
-  shoulder (when he speaks, over the shoulder of the last of the others in the conversation to
-  speak, else the nearest of them; on the other side, or closer in, where a wall is behind),
+- **Conversations**: the player stops, he and those who speak in it turn to each other, the
+  camera looks at whoever speaks over the other's shoulder (when he speaks, over the shoulder
+  of the last of the others in the conversation to speak, else the nearest of them; on the side
+  that sees the speaker's face clear of walls, vehicles and other people, else closer in, higher,
+  or from the side of the two of them),
   subtitles carry the speaker's name and colour and highlight the Romanes, choices on
   1-4. Narration plays over the game without taking it.
 - **Words**: known words replace their English on the HUD (prompts, the job panel, the board,
@@ -311,9 +325,10 @@ A short example (beat 3's offer, abridged):
   play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
 
 Not yet: lip shapes from the sounds of a take (the mouth follows its loudness only), props in
-hands (the mug, the cigarette and the reins are hand poses round nothing), the
+hands (the mug, the cigarette and the reins are hand poses round nothing; only the call box's
+receiver is in his hand, gesture `phone`), the
 narrator's voice over the title screen, stealth, props for scenes beyond the few loose
-things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
+things the game has (a newspaper),
 cutting a conversation's camera between more than two people, lines that play while walking.
 See `harness/tasks/story.md`.
 

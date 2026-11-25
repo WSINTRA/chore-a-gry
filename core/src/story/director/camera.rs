@@ -10,6 +10,141 @@ pub(crate) fn lens_fov(mm: f32) -> f32 {
 /// The game's own camera: 58 degrees.
 pub const GAME_FOV: f32 = 58.0 * PI / 180.0;
 
+/// Where a shot's camera stands, moved from where the shot puts it so that it sees its subject:
+/// `turn` further round the subject (radians), or from a mark `side` metres to its right; and
+/// `lift` metres higher. Chosen when the shot begins (`t0`) and kept for the shot.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Aim {
+    pub(super) t0: f32,
+    turn: f32,
+    side: f32,
+    lift: f32,
+}
+
+/// How high something in the road stands, for the camera to see over it or not.
+fn car_top(kind: CarKind) -> f32 {
+    match kind {
+        CarKind::Bus => 3.0,
+        CarKind::Van | CarKind::Swat => 2.1,
+        CarKind::Jeep => 1.8,
+        CarKind::Trap => 1.7,
+        _ => 1.45,
+    }
+}
+
+/// Whether the camera at `eye` sees `at`: no wall or anything built, no vehicle, nobody and no
+/// horse in between. `people` (`Human::id`, 0 for him) and `cars` are the subjects themselves,
+/// which do not count; nor does anything within a few centimetres of either end.
+pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32], cars: &[u32]) -> bool {
+    let o = crate::math::v3(eye[0], eye[1], eye[2]);
+    let d = crate::math::v3(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]);
+    let len = d.norm();
+    if len < 0.2 {
+        return true;
+    }
+    let n = d / len;
+    // (the end at the subject: its own vehicle or body is not in the way)
+    let far = len - 0.35;
+    if sim.world.ray_boxes(o, n, far).is_some() {
+        return false;
+    }
+    // the point of the line `t` along it, and how far along the line a point (x, z) is nearest
+    let at_t = |t: f32| (eye[0] + n.x * t, eye[1] + n.y * t, eye[2] + n.z * t);
+    let nearest = |x: f32, z: f32| {
+        let h2 = n.x * n.x + n.z * n.z;
+        if h2 < 1e-6 {
+            0.0
+        } else {
+            (((x - eye[0]) * n.x + (z - eye[2]) * n.z) / h2).clamp(0.0, far)
+        }
+    };
+    // somebody standing (or sat) in between: a post 0.28 m round from the feet to the head
+    let body = |x: f32, z: f32, y0: f32, top: f32, r: f32| {
+        let t = nearest(x, z);
+        if t < 0.15 {
+            return false;
+        }
+        let (px, py, pz) = at_t(t);
+        (px - x).hypot(pz - z) < r && py > y0 && py < y0 + top
+    };
+    if !people.contains(&0) {
+        match sim.player_car() {
+            None if body(sim.player.x, sim.player.z, sim.player.y, 1.8, 0.28) => return false,
+            // (sat up on a trap he stands over it: his body is in the way where it is not)
+            Some(i) => {
+                let c = &sim.cars[i];
+                let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
+                let (x, z) = c.local(s.0, s.1);
+                if body(x, z, crate::world::road_y(c.x, c.z, c.upper) + s.2 - 0.1, 1.05, 0.3) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    let reach = len + 6.0;
+    for h in sim.humans.iter().filter(|h| !h.dead && !people.contains(&h.id)) {
+        if (h.x - eye[0]).abs() > reach || (h.z - eye[2]).abs() > reach {
+            continue;
+        }
+        let top = if crate::gesture::seat(h.pose).is_some() { 1.35 } else { 1.8 };
+        if body(h.x, h.z, h.y, top, 0.28) {
+            return false;
+        }
+    }
+    for hs in sim.horses.iter().filter(|h| !h.away) {
+        if (hs.x - eye[0]).abs() > reach || (hs.z - eye[2]).abs() > reach {
+            continue;
+        }
+        let gy = ground_y(hs.x, hs.z);
+        // the body and the head and neck ahead of it
+        for f in [-0.6f32, 0.3, 1.1] {
+            let (x, z) = (hs.x + hs.h.sin() * f * hs.spot.scale, hs.z + hs.h.cos() * f * hs.spot.scale);
+            if body(x, z, gy + 0.5, 1.5 * hs.spot.scale, 0.45) {
+                return false;
+            }
+        }
+    }
+    // a vehicle: its box in its own frame, as high as it stands
+    for c in sim.cars.iter().filter(|c| !cars.contains(&c.id)) {
+        if (c.x - eye[0]).abs() > reach || (c.z - eye[2]).abs() > reach {
+            continue;
+        }
+        let sp = c.kind.spec();
+        let (hl, hw) = (sp.len * 0.5, sp.w * 0.5);
+        let (lx, lz) = c.to_local(eye[0], eye[2]);
+        let (ex, ez) = c.to_local(eye[0] + n.x * far, eye[2] + n.z * far);
+        let (dx, dz) = (ex - lx, ez - lz);
+        let (mut t0, mut t1) = (0.0f32, 1.0f32);
+        let mut miss = false;
+        for (o, d, lim) in [(lx, dx, hw), (lz, dz, hl)] {
+            if d.abs() < 1e-6 {
+                if o.abs() > lim {
+                    miss = true;
+                }
+            } else {
+                let (mut a, mut b) = ((-lim - o) / d, (lim - o) / d);
+                if a > b {
+                    std::mem::swap(&mut a, &mut b);
+                }
+                t0 = t0.max(a);
+                t1 = t1.min(b);
+            }
+        }
+        if miss || t0 > t1 {
+            continue;
+        }
+        // (in its box from above: the line's lowest point over it is under its roof)
+        let gy = crate::world::road_y(c.x, c.z, c.upper);
+        let y = eye[1] + n.y * far * t0.min(t1).max(0.0);
+        let y2 = eye[1] + n.y * far * t1;
+        if y.min(y2) < gy + car_top(c.kind) && t1 * far > 0.15 {
+            return false;
+        }
+    }
+    true
+}
+
 impl Director {
     /// Where a subject is: (x, z, heading, height of its middle above the ground).
     pub(super) fn subject(&self, sim: &Sim, id: &str) -> Option<(f32, f32, f32, f32)> {
@@ -42,14 +177,73 @@ impl Director {
         self.mark(id).map(|(x, z, h)| (x, z, h, 1.0))
     }
 
-    pub(super) fn cut_camera(&mut self, sim: &Sim, c: &CutRun) {
+    /// The camera of the cut scene's shot now. Where the shot first wants it is checked when the
+    /// shot begins: if a wall, a vehicle or somebody else stands between it and the subject, it
+    /// goes round the subject (or, on a mark, steps aside and up) to where it sees it, and keeps
+    /// there for the shot (`Aim`).
+    pub(super) fn cut_camera(&mut self, sim: &Sim, c: &mut CutRun) {
         let Some((t0, s)) = &c.shot else { return };
+        if c.aim.is_none_or(|a| a.t0 != *t0) {
+            c.aim = Some(self.aim_shot(sim, s, *t0));
+        }
         let k = ease((c.t - t0) / s.dur.max(0.01));
-        self.camera = self.shot_camera(sim, s, k);
+        self.camera = self.shot_camera_aimed(sim, s, k, c.aim.unwrap_or_default());
     }
 
-    /// The camera of a shot, `k` of the way through its move.
-    pub(crate) fn shot_camera(&self, sim: &Sim, s: &Shot, k: f32) -> Option<([f32; 3], [f32; 3], f32)> {
+    /// The subjects of a shot (their humans, his vehicle or the vehicle itself), which do not
+    /// block their own view, and the points the camera must see: their faces, or the middle of a
+    /// vehicle or a mark.
+    fn shot_sees(&self, sim: &Sim, s: &Shot) -> (Vec<u32>, Vec<u32>, Vec<[f32; 3]>) {
+        let (mut people, mut cars, mut pts) = (vec![], vec![], vec![]);
+        for o in &s.on {
+            if o == "ladjo" {
+                people.push(0);
+                cars.extend(sim.player.car);
+            } else if let Some(a) = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| &a.cast == o)) {
+                people.push(a.id);
+            } else if let Some(v) = self.vehicle(o) {
+                cars.push(v);
+            }
+            let close = matches!(s.framing.as_str(), "xclose" | "close" | "mclose" | "medium");
+            match self.eyes(sim, o) {
+                Some(e) if close || self.vehicle(o).is_none() => pts.push(if close { e } else { [e[0], e[1] - 0.5, e[2]] }),
+                _ => {
+                    if let Some((x, z, _, up)) = self.subject(sim, o) {
+                        pts.push([x, ground_y(x, z) + up, z]);
+                    }
+                }
+            }
+        }
+        (people, cars, pts)
+    }
+
+    /// Where a shot's camera sees its subjects from: the shot as written if it can, else the
+    /// nearest way round (or aside) that can.
+    fn aim_shot(&self, sim: &Sim, s: &Shot, t0: f32) -> Aim {
+        let (people, cars, pts) = self.shot_sees(sim, s);
+        let sees = |aim: Aim| -> bool {
+            [0.0f32, 1.0].iter().all(|&k| match self.shot_camera_aimed(sim, s, k, aim) {
+                Some((eye, _, _)) => pts.iter().all(|p| clear_view(sim, eye, *p, &people, &cars)),
+                None => true,
+            })
+        };
+        let tries: Vec<Aim> = if s.from.is_some() {
+            let mut v = vec![];
+            for lift in [0.0f32, 0.6, 1.3] {
+                for side in [0.0f32, 0.8, -0.8, 1.6, -1.6, 2.6, -2.6] {
+                    v.push(Aim { t0, turn: 0.0, side, lift });
+                }
+            }
+            v
+        } else {
+            [0.0f32, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 125.0, -125.0].iter().flat_map(|d| [0.0f32, 0.9].map(|lift| Aim { t0, turn: d.to_radians(), side: 0.0, lift })).collect()
+        };
+        tries.into_iter().find(|a| sees(*a)).unwrap_or(Aim { t0, ..Aim::default() })
+    }
+
+    /// The camera of a shot, `k` of the way through its move, turned round the subject or
+    /// stepped aside from its mark (`Aim`).
+    fn shot_camera_aimed(&self, sim: &Sim, s: &Shot, k: f32, aim: Aim) -> Option<([f32; 3], [f32; 3], f32)> {
         let subs: Vec<(f32, f32, f32, f32)> = s.on.iter().filter_map(|o| self.subject(sim, o)).collect();
         if subs.is_empty() {
             return None;
@@ -59,9 +253,10 @@ impl Director {
         let mid = subs.iter().map(|q| q.3).sum::<f32>() / n;
         let size = FRAMINGS.iter().find(|f| f.0 == s.framing).map_or(2.0, |f| f.1);
         // what is framed: a face is high on the figure, a wide shot is about the place
+        // (a little above the middle of the frame: the letterbox takes its top and bottom)
         let look_h = match s.framing.as_str() {
-            "xclose" | "close" => mid + 0.62,
-            "mclose" => mid + 0.5,
+            "xclose" | "close" => mid + 0.64,
+            "mclose" => mid + 0.56,
             "medium" => mid + 0.35,
             "full" => mid,
             "wide" => 1.3,
@@ -109,11 +304,13 @@ impl Director {
                 CamMove::Pan(deg) => (0.0, deg * k * 0.05),
                 _ => (0.0, 0.0),
             };
+            let side = side + aim.side;
             let (px, pz) = (mx + dx / d * push + dz / d * side, mz + dz / d * push - dx / d * side);
-            let h = if s.height < 0.0 { 1.6 } else { height };
+            let h = if s.height < 0.0 { 1.6 } else { height } + aim.lift;
             return Some(([px, ground_y(px, pz) + h, pz], target, fov));
         }
-        let a = facing + angle;
+        let height = height + aim.lift;
+        let a = facing + angle + aim.turn;
         let (mut px, mut pz) = (tx + a.sin() * dist, tz + a.cos() * dist);
         // keep the camera out of buildings: come in along the line to the subject
         let dir = crate::math::v3(px - tx, 0.0, pz - tz);
@@ -129,20 +326,35 @@ impl Director {
         Some(([px, cy, pz], target, fov))
     }
 
-    /// In a conversation the camera looks at whoever is speaking over the other one's shoulder.
-    pub(super) fn talk_camera(&mut self, sim: &Sim, t: &Talk) {
-        if !t.control {
-            return;
+    /// One of the scene's people as `Human::id` (0 for him).
+    fn person_id(&self, cast: &str) -> Option<u32> {
+        if cast == "ladjo" {
+            return Some(0);
         }
-        let Some(run) = self.run.as_ref() else { return };
-        // whom he is talking with: one of those who speak in this conversation (the last of them
-        // to speak, else the nearest), not just anybody in the scene (a constable up the road)
+        self.run.as_ref()?.actors.iter().find(|a| a.cast == cast).map(|a| a.id)
+    }
+
+    /// Whom he is talking with in a conversation: one of those who speak in it (the last of
+    /// them to speak, else the nearest), not just anybody in the scene (a constable up the road).
+    pub(super) fn talk_partner(&self, sim: &Sim, t: &Talk) -> Option<String> {
+        let run = self.run.as_ref()?;
         let sc = &story().scenes[run.sc];
         let speaks = |cast: &str| sc.dialogues[t.dlg].items.iter().any(|i| matches!(i, DItem::Line(l) if l.speaker == cast));
         let (px, pz) = (sim.player.x, sim.player.z);
         let dist = |cast: &str| self.actor_pos(sim, cast).map_or(f32::MAX, |p| (p.0 - px).hypot(p.1 - pz));
         let nearest = |want: &dyn Fn(&str) -> bool| run.actors.iter().filter(|a| a.cast != "ladjo" && want(&a.cast)).map(|a| (dist(&a.cast), a.cast.clone())).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1);
-        let other = run.spoke.clone().filter(|s| speaks(s) && run.actors.iter().any(|a| &a.cast == s)).or_else(|| nearest(&|c| speaks(c))).or_else(|| nearest(&|_| true));
+        run.spoke.clone().filter(|s| speaks(s) && run.actors.iter().any(|a| &a.cast == s)).or_else(|| nearest(&|c| speaks(c))).or_else(|| nearest(&|_| true))
+    }
+
+    /// In a conversation the camera looks at whoever is speaking over the other one's shoulder:
+    /// from the side of him that sees the speaker's face clear (not through a vehicle, a wall or
+    /// somebody else), else from closer in or higher, else from the side of the two of them.
+    /// The way it is chosen is kept while the same one speaks to the same one (`Talk::aim`).
+    pub(super) fn talk_camera(&mut self, sim: &Sim, t: &mut Talk) {
+        if !t.control || self.run.is_none() {
+            return;
+        }
+        let other = self.talk_partner(sim, t);
         let speaker = t.line.as_ref().map(|l| l.0.clone()).filter(|s| s != "narrator");
         let (from, to) = match (speaker.as_deref(), other) {
             (Some("ladjo"), Some(o)) => (o, "ladjo".to_string()),
@@ -159,24 +371,50 @@ impl Director {
         let up = a.3 > 1.2;
         let (back, side) = if up { (2.3, 1.0) } else { (1.5, 0.55) };
         let cam_h = if up { a.3 + 1.05 } else { 1.72 };
-        // (not inside a house behind the listener, stood at a door: the other shoulder, or
-        // in along the line to him)
-        let wall = |side: f32| -> (f32, f32, f32) {
+        let eye_h = if b.3 > 1.2 { b.3 + 0.45 } else { b.3 + 0.62 };
+        let target = [b.0, ground_y(b.0, b.1) + eye_h, b.1];
+        // (not inside a house behind the listener, stood at a door: in along the line to him)
+        let shoulder = |back: f32, side: f32, h: f32| -> [f32; 3] {
             let (qx, qz) = (-ux * back - uz * side, -uz * back + ux * side);
             let l = qx.hypot(qz);
             let dir = crate::math::v3(qx / l, 0.0, qz / l);
-            let from = crate::math::v3(a.0, ground_y(a.0, a.1) + cam_h, a.1);
+            let from = crate::math::v3(a.0, ground_y(a.0, a.1) + h, a.1);
             let k = sim.world.ray_boxes(from, dir, l + 0.35).map_or(1.0, |hit| ((hit - 0.35) / l).clamp(0.3, 1.0));
-            (a.0 + qx * k, a.1 + qz * k, k)
+            let (px, pz) = (a.0 + qx * k, a.1 + qz * k);
+            [px, ground_y(px, pz) + h, pz]
         };
-        let (mut px, mut pz, k) = wall(side);
-        if k < 1.0 {
-            let (ox, oz, ok) = wall(-side);
-            if ok > k {
-                (px, pz) = (ox, oz);
+        // from the side of the two of them, looking at the speaker
+        let profile = |s: f32| -> [f32; 3] {
+            let (mx, mz) = ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
+            let off = (d * 0.9 + 1.6).min(4.5);
+            let (px, pz) = (mx - uz * s * off - ux * 0.4, mz + ux * s * off - uz * 0.4);
+            [px, ground_y(px, pz) + 1.6, pz]
+        };
+        let tries = [
+            shoulder(back, side, cam_h),
+            shoulder(back, -side, cam_h),
+            shoulder(back * 0.6, side * 0.6, cam_h),
+            shoulder(back * 0.6, -side * 0.6, cam_h),
+            shoulder(back, side, cam_h + 0.8),
+            shoulder(back, -side, cam_h + 0.8),
+            profile(1.0),
+            profile(-1.0),
+        ];
+        let pick = match &t.aim {
+            Some((f, g, i)) if f == &from && g == &to => *i,
+            _ => {
+                let people: Vec<u32> = [&from, &to].iter().filter_map(|c| self.person_id(c)).collect();
+                let cars: Vec<u32> = sim.player.car.into_iter().collect();
+                // (the speaker's face, not the back of the head)
+                let facing = |eye: [f32; 3]| {
+                    let (cx, cz) = (eye[0] - b.0, eye[2] - b.1);
+                    (cx * b.2.sin() + cz * b.2.cos()) / cx.hypot(cz).max(0.01) > -0.2
+                };
+                let ok = |eye: [f32; 3]| clear_view(sim, eye, target, &people, &cars);
+                (0..tries.len()).find(|&i| ok(tries[i]) && facing(tries[i])).or_else(|| (0..tries.len()).find(|&i| ok(tries[i]))).unwrap_or(0)
             }
-        }
-        let eye = if b.3 > 1.2 { b.3 + 0.45 } else { b.3 + 0.62 };
-        self.camera = Some(([px, ground_y(px, pz) + cam_h, pz], [b.0, ground_y(b.0, b.1) + eye, b.1], lens_fov(40.0)));
+        };
+        t.aim = Some((from, to, pick));
+        self.camera = Some((tries[pick], target, lens_fov(40.0)));
     }
 }

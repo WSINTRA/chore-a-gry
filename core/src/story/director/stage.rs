@@ -14,6 +14,8 @@ pub(super) struct Talk {
     pub(super) choosing: Option<usize>,
     /// Takes the player's control and the camera (talk, say); narration does neither.
     pub(super) control: bool,
+    /// The way the camera looks at the one speaking (`talk_camera`): listener, speaker, which.
+    pub(super) aim: Option<(String, String, usize)>,
 }
 
 #[derive(Clone, Debug)]
@@ -120,6 +122,20 @@ impl Director {
             Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape), shield: self.control, retry: run.retry },
             None => StoryHold::default(),
         };
+        // the loose horses keep out of the way of the scene's people, him, and the camera that
+        // a cut scene or a conversation has (`animals.rs`)
+        sim.keep_clear.clear();
+        if let Some(run) = self.run.as_ref() {
+            for a in run.actors.iter().filter(|a| a.id != 0) {
+                if let Some(h) = sim.humans.iter().find(|h| h.id == a.id) {
+                    sim.keep_clear.push((h.x, h.z, 1.3));
+                }
+            }
+            sim.keep_clear.push((sim.player.x, sim.player.z, 1.3));
+            if let Some((eye, _, _)) = self.camera {
+                sim.keep_clear.push((eye[0], eye[2], 1.6));
+            }
+        }
     }
 
     /// Runs the current stage. Returns true when it ended (so the next can begin at once).
@@ -147,8 +163,12 @@ impl Director {
                 }
                 // a cut scene takes the camera: what waited for him to look away goes out now;
                 // anyone else the stage needs who is still waiting walks in (`sight.rs`)
-                if matches!(st.verb, Verb::Cut { .. }) {
+                if let Verb::Cut { cut } = &st.verb {
                     self.flush(sim);
+                    // (and its set is the scene's while it plays: nobody else on it)
+                    if let Some(c) = sc.cuts.iter().find(|c| &c.id == cut) {
+                        self.clear_cut_set(sim, c);
+                    }
                 } else {
                     self.call_in_for(sim, st);
                 }
@@ -401,7 +421,7 @@ impl Director {
                         if let Some(d) = dialogue {
                             let sc = &story().scenes[self.run.as_ref().unwrap().sc];
                             if let Some(dlg) = sc.dialogues.iter().position(|q| &q.id == d) {
-                                let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control: false };
+                                let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control: false, aim: None };
                                 self.talk_next(sim, sc, &mut t, false);
                                 talk = Some(t);
                             }
@@ -447,7 +467,7 @@ impl Director {
         if control && sim.player.car.is_none() {
             sim.player.speed = 0.0;
         }
-        let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control };
+        let mut t = Talk { dlg, item: 0, t: 0.0, dur: 0.0, line: None, choosing: None, control, aim: None };
         self.talk_next(sim, sc, &mut t, false);
         Phase::Talk(t)
     }
@@ -548,7 +568,7 @@ impl Director {
                             return (Phase::Talk(t), true);
                         }
                     }
-                    self.talk_camera(sim, &t);
+                    self.talk_camera(sim, &mut t);
                     return (Phase::Talk(t), false);
                 }
                 t.t += dt;
@@ -564,7 +584,16 @@ impl Director {
                 if next && !self.talk_next(sim, sc, &mut t, true) {
                     return (Phase::Talk(t), true);
                 }
-                self.talk_camera(sim, &t);
+                self.talk_camera(sim, &mut t);
+                // (and he turns to whom he is talking with, on foot)
+                if t.control && sim.player.car.is_none() && sim.player.rag.is_none() {
+                    if let Some((x, z, _)) = self.talk_partner(sim, &t).and_then(|o| self.actor_pos(sim, &o)) {
+                        let (dx, dz) = (x - sim.player.x, z - sim.player.z);
+                        if dx.hypot(dz) > 0.3 {
+                            sim.player.heading = lerp_angle(sim.player.heading, dx.atan2(dz), (4.0 * dt).min(1.0));
+                        }
+                    }
+                }
                 (Phase::Talk(t), false)
             }
             Phase::Cut(mut c) => {
@@ -582,7 +611,7 @@ impl Director {
                 }
                 // (held where the timeline has them while it is held)
                 super::cut::cut_vehicles(sim, &c);
-                self.cut_camera(sim, &c);
+                self.cut_camera(sim, &mut c);
                 let done = c.t >= cut.end && !c.paused;
                 (Phase::Cut(c), done)
             }

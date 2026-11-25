@@ -153,6 +153,9 @@ struct Run {
     /// Where he stood when the stage he is on began: he is put back there if he goes down
     /// (`Sim::respawn`), as its job is set up again.
     retry: Option<(f32, f32, f32)>,
+    /// How many of `Sim::closed` (the last ones) are the set of the cut scene playing
+    /// (`clear_cut_set`), closed only while it plays.
+    cut_set: usize,
 }
 
 /// A word floated over something in the world.
@@ -326,7 +329,7 @@ impl Director {
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None };
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None, cut_set: 0 };
         // following on from the last scene he is where it left him and the picture does not
         // change: what he could see going out waits until he cannot (`sight.rs`)
         let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
@@ -768,6 +771,7 @@ impl Director {
                 sim.boxing_release(man.id);
                 self.give_actor(sim, man);
             }
+            Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
                 sim.gang_call_off();
                 if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
