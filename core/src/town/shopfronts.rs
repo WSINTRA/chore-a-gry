@@ -7,13 +7,13 @@
 use super::*;
 
 /// Estate parades and the shops on the main roads out of the centre.
-pub(super) const ESTATE_SHOPS: [usize; 11] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_SHOP_NEWS, F_SHOP_BOOKIES, F_KEBAB, F_SHOP_SHUT, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
+pub(super) const ESTATE_SHOPS: [usize; 13] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_SHOP_NEWS, F_LAUNDERETTE, F_SHOP_BOOKIES, F_KEBAB, F_VIDEO, F_SHOP_SHUT, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
 
 /// The High Street.
-pub(super) const HIGH_STREET_SHOPS: [usize; 12] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
+pub(super) const HIGH_STREET_SHOPS: [usize; 15] = [F_SHOP_BOOKIES, F_BARBER, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
-pub(super) const TOWN_SHOPS: [usize; 9] = [F_BOOKS, F_SHOP_NEWS, F_CRYSTALS, F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES];
+pub(super) const TOWN_SHOPS: [usize; 12] = [F_BOOKS, F_SHOP_NEWS, F_CRYSTALS, F_CHARITY, F_SHOP_CHIPPY, F_LAUNDERETTE, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_VIDEO, F_TAXI, F_SHOP_BOOKIES];
 
 /// The list for a row of shops on a road of this name in this district.
 pub(super) fn shop_list(road: &str, district: Option<&crate::roads::layout::District>) -> &'static [usize] {
@@ -50,6 +50,7 @@ impl Gen {
                 F_BOOKIES_B => self.swing_board(f, x1 - 3.9, base, 0x5e1420, 0xf2e8c8, ["RACING", "TODAY"]),
                 F_BOOKIES_C => self.swing_board(f, x1 - 3.9, base, 0x14244e, 0xf07a1a, ["LIVE", "RACING"]),
                 F_CRYSTALS => self.swing_board(f, x1 - 3.9, base, 0x4a2266, 0x3ad0c0, ["COME IN", "& BROWSE"]),
+                F_VIDEO => self.swing_board(f, x1 - 3.9, base, 0x111114, 0xf2d230, ["NEW", "IN"]),
                 _ => {}
             }
         }
@@ -169,6 +170,9 @@ mod tests {
         }
         for s in [F_BOOKS, F_CRYSTALS] {
             assert!(HIGH_STREET_SHOPS.contains(&s) && TOWN_SHOPS.contains(&s) && !ESTATE_SHOPS.contains(&s), "{s}");
+        }
+        for s in [F_LAUNDERETTE, F_VIDEO, F_CHARITY] {
+            assert!(HIGH_STREET_SHOPS.contains(&s), "{s}");
         }
     }
 }

@@ -41,10 +41,10 @@ const TILES: &[(&str, f32, f32)] = &[
 /// the town's lists, the High Street rows' from the High Street's, and what they put out: the
 /// barber's pole, the bookshop's box, the swing boards); far stand-ins as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x7abe555cf0274133, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0xcb839d1172d28ab7, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0x985bf228eefac890, 0x55e797b26807b89a),
-    ("st hilda's church", 0x783e8be7da4d0499, 0x3095a52080dc4d15),
+    ("market place", 0xef09fdc4c653fe4d, 0x55e797b26807b89a),
+    ("st hilda's church", 0xd3f55a7fc9c9dc8a, 0x3095a52080dc4d15),
     ("bus station", 0x095e522427c3c678, 0x0eb119ac4e798ce7),
     ("hartwell's yard", 0xc3de48929dc9eca9, 0xc54cc7e0c9bbbc70),
     ("power station", 0xab8a1a476a62544e, 0x9b01721fb81c6710),

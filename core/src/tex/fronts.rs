@@ -423,6 +423,150 @@ fn books(im: &mut Img) {
     p.weather(0.8);
 }
 
+fn launderette(im: &mut Img) {
+    let mut p = painter(im, F_LAUNDERETTE, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_BUFF, fascia: 0xf4f4f0, pilaster: 0x2a6ab8, riser: 0x2a6ab8, door: 0xd8dcdc, inside: 0xe8f0f4, lit: true });
+    p.rect(0.0, 0.11, 6.0, 0.06, 0x2a6ab8, 0.68);
+    p.rect(0.0, 0.77, 6.0, 0.06, 0x2a6ab8, 0.68);
+    p.text("SUDS", 1.2, 0.47, 1.6, 0.4, 0x2a6ab8, 0.8);
+    p.text("LAUNDERETTE", 3.95, 0.47, 3.4, 0.26, 0x1a3a6a, 0.8);
+    for k in 0..6 {
+        let x = 2.1 + (k % 3) as f32 * 0.06;
+        p.dot(x + (k / 3) as f32 * 0.07, 0.3 + (k as f32 * 0.09), 0.025 + 0.01 * (k % 2) as f32, 0x8ac8f0, 0.0);
+    }
+    p.glow(0.0, 0.11, 6.0, 0.72, 0.3);
+    p.text("SUDS", 1.2, 0.47, 1.6, 0.4, 0x2a6ab8, 0.8);
+    p.text("LAUNDERETTE", 3.95, 0.47, 3.4, 0.26, 0x1a3a6a, 0.8);
+    let (wx, wy, ww, wh) = WIN;
+    p.backdrop(wx, wy, ww, wh, 0xf0f4f2, 0xc8d0cc, 0.15);
+    // the tumble dryers in the wall above, the washers below, the bench in front
+    for k in 0..4 {
+        let x = wx + 0.3 + k as f32 * 0.92;
+        p.rect(x, wy + 0.1, 0.8, 0.62, 0xd8dcdc, 0.6);
+        p.dot(x + 0.4, wy + 0.42, 0.22, 0x5a6066, 0.0);
+        p.dot(x + 0.4, wy + 0.42, 0.18, 0x2a2e32, 0.0);
+        p.rect(x + 0.1, wy + 0.14, 0.2, 0.05, 0x2a2e32, 0.6);
+    }
+    for k in 0..4 {
+        let x = wx + 0.3 + k as f32 * 0.92;
+        p.rect(x, wy + 0.85, 0.8, 0.9, 0xf4f4f0, 0.6);
+        p.rect(x, wy + 0.85, 0.8, 0.14, 0xc8ccd0, 0.6);
+        p.rect(x + 0.55, wy + 0.89, 0.18, 0.06, 0xd83a2a, 0.5);
+        p.dot(x + 0.4, wy + 1.32, 0.27, 0xa8b0b8, 0.0);
+        p.dot(x + 0.4, wy + 1.32, 0.22, 0x3a4a5a, 0.0);
+        // the washing going round in two of them
+        if k % 2 == 0 {
+            for j in 0..5 {
+                let a = j as f32 * 1.3 + k as f32;
+                p.dot(x + 0.4 + 0.1 * a.cos(), wy + 1.36 + 0.08 * a.sin(), 0.06, [0xd83a5a, 0x3a7ad8, 0xf2f2f0, 0xe8c83a, 0x5aa85a][j], 0.0);
+            }
+        }
+        p.dot(x + 0.33, wy + 1.24, 0.05, 0xe8f0f8, 0.0);
+    }
+    p.rect(wx + 0.2, wy + wh - 0.2, ww - 0.4, 0.06, 0x8a5a2a, 0.6);
+    p.text("SERVICE WASHES", wx + ww / 2.0, wy + wh - 0.45, 2.4, 0.13, 0x2a6ab8, 0.0);
+    p.text("OPEN 7 DAYS 8 TIL 8", wx + ww / 2.0, wy + 0.79, 2.4, 0.09, 0x1a3a6a, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.65);
+    p.weather(0.7);
+}
+
+fn video(im: &mut Img) {
+    let mut p = painter(im, F_VIDEO, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_LBC, fascia: 0x111114, pilaster: 0x111114, riser: 0xb01818, door: 0x111114, inside: 0x3a3a6a, lit: true });
+    let seed = p.seed;
+    for k in 0..10 {
+        let x = 0.25 + k as f32 * 0.6;
+        let y = 0.2 + 0.5 * h2(k, 4, seed);
+        if (x - 3.0).abs() > 2.25 || (y - 0.45).abs() > 0.22 {
+            p.dot(x, y, 0.03, 0xf2d230, 0.8);
+        }
+    }
+    p.text_edged("STARLIGHT", 3.0, 0.36, 3.8, 0.34, 0xf2d230, 0xb01818, 0.9);
+    p.text("VIDEO", 3.0, 0.7, 1.4, 0.14, 0xffffff, 0.9);
+    p.glow(0.0, 0.11, 6.0, 0.72, 0.2);
+    p.text_edged("STARLIGHT", 3.0, 0.36, 3.8, 0.34, 0xf2d230, 0xb01818, 0.9);
+    p.text("VIDEO", 3.0, 0.7, 1.4, 0.14, 0xffffff, 0.9);
+    let (wx, wy, ww, wh) = WIN;
+    p.backdrop(wx, wy, ww, wh, 0x2a2a4a, 0x14141e, 0.3);
+    // racks of cases behind
+    for s in 0..3 {
+        let y = wy + 0.55 + s as f32 * 0.5;
+        for k in 0..30 {
+            let c = [0x1a1a1a, 0xd8d8d0, 0x2a4a8a, 0xb01818, 0x2a2a2a][(hash(k, s, seed) % 5) as usize];
+            p.rect(wx + 0.05 + k as f32 * 0.133, y - 0.3, 0.11, 0.3, c, 0.5);
+        }
+    }
+    // made-up films' posters stuck to the glass
+    let posters: [(&str, u32, u32); 4] = [("NIGHT RUN", 0x1a2a4a, 0xf24a2a), ("DEEP WATER", 0x0e3a4a, 0x8ae0f0), ("LAST ROUND", 0x3a1a0e, 0xf2c23a), ("THE VISIT", 0x0e0e12, 0xd8d8d0)];
+    for (k, (title, bg, fg)) in posters.iter().enumerate() {
+        let x = wx + 0.12 + k as f32 * 0.98;
+        let y = wy + 0.12;
+        p.backdrop(x, y, 0.82, 1.15, *bg, 0x050508, 0.2);
+        // a figure, and a glare behind it
+        p.dot(x + 0.41, y + 0.4, 0.22, *fg, 0.0);
+        p.dot(x + 0.41, y + 0.4, 0.16, *bg, 0.0);
+        p.dot(x + 0.41, y + 0.45, 0.07, 0x0a0a0a, 0.0);
+        p.rect(x + 0.33, y + 0.52, 0.16, 0.35, 0x0a0a0a, 0.5);
+        p.text(title, x + 0.41, y + 0.98, 0.74, 0.1, *fg, 0.0);
+    }
+    p.rect(wx + 0.12, wy + 1.4, 1.9, 0.28, 0xf2d230, 0.5);
+    p.text("NEW RELEASES", wx + 1.07, wy + 1.54, 1.7, 0.14, 0xb01818, 0.0);
+    p.rect(wx + 2.2, wy + 1.4, 1.7, 0.28, 0xb01818, 0.5);
+    p.text("3 NIGHTS \u{a3}2", wx + 3.05, wy + 1.54, 1.5, 0.14, 0xffffff, 0.0);
+    p.text("MEMBERS WELCOME  OPEN TIL 10", wx + ww / 2.0, wy + wh - 0.14, 3.2, 0.09, 0xf2d230, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.55);
+    p.weather(0.8);
+}
+
+fn charity(im: &mut Img) {
+    let mut p = painter(im, F_CHARITY, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_RED, fascia: 0x1e7a5a, pilaster: 0xe8e8e2, riser: 0x1e7a5a, door: 0x1e7a5a, inside: 0xf0e8d8, lit: false });
+    p.text("SKELBY HOSPICE", 3.0, 0.38, 4.6, 0.3, 0xffffff, 0.0);
+    p.text("CHARITY SHOP", 3.0, 0.68, 2.4, 0.14, 0xd8f0e0, 0.0);
+    let (wx, wy, ww, wh) = WIN;
+    p.backdrop(wx, wy, ww, wh, 0xf0ece0, 0xd0c8b4, 0.2);
+    // a dummy in a frock and a cardigan, a hat on a stand, a shelf of china and a stack of
+    // jigsaws, a pair of shoes
+    let (mx, my) = (wx + 0.9, wy + 0.3);
+    p.dot(mx, my + 0.1, 0.1, 0xe8d8c0, 0.0);
+    p.rect(mx - 0.25, my + 0.22, 0.5, 0.5, 0x3a5a9a, 0.5);
+    p.rect(mx - 0.3, my + 0.22, 0.12, 0.45, 0x9a3a4a, 0.5);
+    p.rect(mx + 0.18, my + 0.22, 0.12, 0.45, 0x9a3a4a, 0.5);
+    let seed = p.seed;
+    let (dx0, dy0) = p.px(mx, my + 0.7);
+    let s = p.sx;
+    p.fill(mx - 0.4, my + 0.7, 0.8, 0.75, |px, py| {
+        let (u, v) = ((px - dx0) / s, (py - dy0) / s);
+        let inside = u.abs() < 0.22 + v * 0.25;
+        let c = if inside { if (((px / 8.0) as i32 + (py / 8.0) as i32) % 2) == 0 { hx(0x3a5a9a) } else { hx(0xe8e0d0) } } else { mul(hx(0xd8d0bc), 0.9 + 0.1 * nz(px, py, 20.0, seed)) };
+        (c, 0.45)
+    });
+    p.rect(mx - 0.03, my + 1.45, 0.06, 0.25, 0x5a5a5a, 0.6);
+    // shelf
+    p.rect(wx + 1.8, wy + 0.95, 2.0, 0.04, 0x8a6a3a, 0.6);
+    for k in 0..7 {
+        let x = wx + 1.95 + k as f32 * 0.27;
+        let c = [0xf4f4f0, 0x3a6a9a, 0xe8c070, 0x9a3a2a, 0x5a8a5a][k % 5];
+        if k % 2 == 0 {
+            p.rect(x, wy + 0.67, 0.12, 0.28, c, 0.6);
+            p.dot(x + 0.06, wy + 0.67, 0.06, c, 0.0);
+        } else {
+            p.dot(x + 0.06, wy + 0.82, 0.12, c, 0.0);
+            p.dot(x + 0.06, wy + 0.82, 0.07, 0xf4f4f0, 0.0);
+        }
+    }
+    for j in 0..4 {
+        p.rect(wx + 2.0 + 0.02 * (j % 2) as f32, wy + 1.75 - j as f32 * 0.09, 0.6, 0.08, [0xc83a2a, 0x2a6ab8, 0xe8c83a, 0x3a8a4a][j], 0.5);
+    }
+    p.rect(wx + 2.9, wy + 1.72, 0.22, 0.1, 0x3a1a0e, 0.5);
+    p.rect(wx + 3.15, wy + 1.72, 0.22, 0.1, 0x3a1a0e, 0.5);
+    p.rect(wx + 2.2, wy + 1.15, 1.4, 0.3, 0xffffff, 0.5);
+    p.text("VOLUNTEERS WANTED", wx + 2.9, wy + 1.3, 1.3, 0.1, 0x1e7a5a, 0.0);
+    p.text("Donations welcome - please do not leave bags outside", wx + ww / 2.0, wy + wh - 0.1, 3.8, 0.08, 0x1e7a5a, 0.0);
+    p.glaze(wx, wy, ww, wh, false, 0.0);
+    p.weather(0.8);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
@@ -431,5 +575,8 @@ pub(super) fn atlas3() -> TexOut {
     bookies_c(&mut im);
     crystals(&mut im);
     books(&mut im);
+    launderette(&mut im);
+    video(&mut im);
+    charity(&mut im);
     out(&im, 5.0, false, 0.85)
 }
