@@ -327,7 +327,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + re-blessed on the polish branch (M10-M12, bench sitting): the merged base it starts from
+    // (integration B and the GPU quick wins) already told this; the branch's own TOLD_DUMP is
+    // byte for byte its base's (3,884 calls), so nothing here changes what is told
+    const GOLDEN: u64 = 0x0b1a0aa30ede947a;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

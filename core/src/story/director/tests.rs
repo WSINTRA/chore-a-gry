@@ -508,6 +508,56 @@ fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
     assert!(shot, "never got to his line: {}", d.snapshot());
 }
 
+/// M12, "closer on lines": a conversation opens on its wider shot, then each line is a medium
+/// close-up of the speaker over the other's shoulder, long enough a lens for the mouth to read
+/// (a full speech opening 20 px or more of a 720-line picture), and a choice goes wide again.
+#[test]
+fn a_talk_goes_in_close_on_whoever_speaks() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_stage_id") == "hide" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    d.goto(&mut sim);
+    let (mut opening, mut close, mut lines) = (false, 0, std::collections::BTreeSet::new());
+    let (mut since, mut last, mut first) = (0.0, String::new(), None::<String>);
+    for _ in 0..900 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_mode") != "talk" {
+            continue;
+        }
+        let line = field(&d, "story_line");
+        if line.is_empty() {
+            continue;
+        }
+        since = if line == last { since + DT } else { 0.0 };
+        last = line.clone();
+        let first = first.get_or_insert_with(|| line.clone()).clone();
+        let Some((_, _, fov)) = d.camera else { continue };
+        let px: f32 = field(&d, "story_mouth_px").parse().unwrap();
+        if line == first && since < 1.0 {
+            assert!((fov - lens_fov(40.0)).abs() < 1e-3, "the talk opens wide");
+            opening = true;
+        }
+        if line != first && since > 0.3 {
+            assert!(fov < lens_fov(40.0) - 1e-3, "line {line} is not shot closer");
+            assert!(px >= 20.0, "line {line}: the mouth is {px:.0} px");
+            close += 1;
+            lines.insert(line);
+        }
+        if since > 1.5 {
+            d.next();
+        }
+    }
+    assert!(opening && close > 30 && lines.len() >= 3, "opening {opening}, {close} close frames over {} lines", lines.len());
+}
+
 /// A scene that keeps a road clear (`clear`, the viaduct's deck in 11, P47): no traffic is sent
 /// onto it while it runs, what is on it goes when a cut scene begins, and it is open again after.
 #[test]
@@ -1106,3 +1156,4 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
     }
     assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
 }
+

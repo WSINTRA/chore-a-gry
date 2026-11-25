@@ -221,6 +221,10 @@ pub struct Director {
     fade_shown: f32,
     /// The score a scene started, while it plays (`Score`).
     score: Option<Score>,
+    /// How tall the speaker's full speech opening is on a 720-line picture through the story's
+    /// camera this frame, in pixels (0: nobody speaking, or not the story's camera): snapshot
+    /// `story_mouth_px` (`camera.rs` `note_mouth`).
+    mouth_px: f32,
 }
 
 /// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
@@ -248,7 +252,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, mouth_px: 0.0 }
     }
 }
 
@@ -1134,7 +1138,7 @@ impl Director {
         let known: Vec<&String> = self.st.words.iter().filter(|w| *w.1 >= KNOWN).map(|w| w.0).collect();
         let esc = |s: &str| s.replace('\\', "").replace('"', "'");
         format!(
-            ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{}",
+            ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{},\"story_mouth_px\":{:.1}",
             scene,
             stage,
             sid,
@@ -1149,7 +1153,8 @@ impl Director {
             known.len(),
             join(self.st.done.iter().collect()),
             self.control,
-            self.errors.len()
+            self.errors.len(),
+            self.mouth_px
         )
     }
 

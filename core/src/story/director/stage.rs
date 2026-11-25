@@ -77,6 +77,7 @@ impl Director {
             }
             self.camera = None;
             self.control = false;
+            self.mouth_px = 0.0;
             self.labels.retain_mut(|l| {
                 l.t -= dt;
                 l.t > 0.0
@@ -115,6 +116,7 @@ impl Director {
             self.gesture_clock(dt);
         }
         self.perform(sim);
+        self.note_mouth(sim);
         self.labels.retain_mut(|l| {
             l.t -= dt;
             l.t > 0.0
