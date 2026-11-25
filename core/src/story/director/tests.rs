@@ -549,6 +549,11 @@ fn a_road_kept_clear_of_traps_keeps_its_cars() {
     let mut d = Director::default();
     assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
     d.update(&mut sim, DT);
+    // (past the release cut, whose set is closed to everything while it plays)
+    while field(&d, "story_mode") == "cut" {
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
     assert!(!sim.closed.is_empty() && sim.closed.iter().all(|c| c.3), "not closed to traps only: {:?}", sim.closed);
     let (kx, kz, _) = d.mark("kerb").unwrap();
     let e = crate::roads::net().nearest(kx, kz, 30.0).unwrap().edge;
@@ -884,4 +889,105 @@ fn a_scene_takes_the_vehicle_he_brought_as_its_own() {
     assert!(d.start(&mut sim, "07-the-approach", false));
     assert_eq!(d.vehicle("mare"), Some(t), "07 put out a mare of its own");
     assert_eq!(sim.cars.iter().filter(|c| c.is_trap() && (c.x - spot.0).hypot(c.z - spot.1) < 10.0).count(), 1, "two traps on the one spot");
+}
+
+
+/// 08's silent cut (P13): Abraham is in it even if he was lost on the way (run down and taken
+/// away), nobody else stands at the call box, the road there is closed while it plays and open
+/// again when it is over.
+#[test]
+fn a_cut_scene_has_its_cast_and_its_set_to_itself() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "08-the-ordeal", true), "{:?}", d.errors);
+    for _ in 0..30 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_stage_id") == "found" {
+            break;
+        }
+        d.skip(&mut sim);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "found", "{}", d.snapshot());
+    // Abraham is lost, and a stranger stands at the box
+    let id = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "abraham").unwrap().id;
+    sim.humans.retain(|h| h.id != id);
+    let (bx, bz, _) = d.mark("box").unwrap();
+    let i = sim.spawn_human(HKind::Ped, bx + 0.8, bz + 1.2);
+    let stranger = sim.humans[i].id;
+    let closed = sim.closed.len();
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("silent".into(), "cut".into()), "{}", d.snapshot());
+    d.seek(&mut sim, 8.0);
+    let (ox, oz, _) = d.mark("oldman").unwrap();
+    let (ax, az, _) = d.actor_pos(&sim, "abraham").expect("no Abraham in the cut");
+    assert!((ax - ox).hypot(az - oz) < 0.5, "Abraham is {:.1} m from his mark", (ax - ox).hypot(az - oz));
+    assert!(!sim.humans.iter().any(|h| h.id == stranger), "a stranger stands at the box");
+    assert!(sim.closed.len() > closed, "the street is not closed for the cut");
+    // "close on abraham" looks at Abraham, not at Ladjo
+    let cam = d.camera.unwrap();
+    assert!((cam.1[0] - ax).hypot(cam.1[2] - az) < 0.3, "the close shot looks at {:?}, not at Abraham", cam.1);
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_ne!(field(&d, "story_stage_id"), "silent");
+    assert_eq!(sim.closed.len(), closed, "the street is not opened again");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// The camera's line of sight (P15, P18, P19): a van parked between it and a face blocks it,
+/// somebody standing there does, and a clear line does not.
+#[test]
+fn the_camera_sees_past_nothing_in_the_way() {
+    let mut sim = Sim::new(20261);
+    let (x0, z0) = (sim.player.x, sim.player.z);
+    sim.cars.clear();
+    sim.humans.clear();
+    sim.horses.clear();
+    // looking along +x at a face 6 m off, over open ground (no walls there)
+    let open = |x: f32, z: f32| sim.world.ray_boxes(crate::math::v3(x, ground_y(x, z) + 1.6, z), crate::math::v3(1.0, 0.0, 0.0), 6.5).is_none();
+    let (x, z) = (0..80).map(|k| (x0 + (k % 9) as f32 * 4.0, z0 + (k / 9) as f32 * 4.0)).find(|&(x, z)| open(x, z)).expect("no open ground");
+    let gy = ground_y(x, z);
+    let (eye, face) = ([x, gy + 1.6, z], [x + 6.0, gy + 1.6, z]);
+    assert!(clear_view(&sim, eye, face, &[], &[]));
+    let van = sim.spawn_car(CarKind::Van, x + 3.0, z, 0.0, 0);
+    assert!(!clear_view(&sim, eye, face, &[], &[]), "seen through a van");
+    assert!(clear_view(&sim, eye, face, &[], &[van]), "its own vehicle is in the way");
+    sim.cars.clear();
+    let i = sim.spawn_human(HKind::Ped, x + 2.5, z + 0.1);
+    sim.humans[i].y = ground_y(x + 2.5, z + 0.1);
+    let id = sim.humans[i].id;
+    assert!(!clear_view(&sim, eye, face, &[], &[]), "seen through somebody");
+    assert!(clear_view(&sim, eye, face, &[id], &[]));
+}
+
+/// A scene's props stay while it runs (P17, P21): 07's bale at the camp, put out at The Green
+/// when the scene begins, is still there when he is far off across town; its patrin and camp
+/// fire are out; and 04's brazier and water butt are on their marks.
+#[test]
+fn a_scenes_props_are_kept_and_its_lines_things_are_there() {
+    use crate::world::PropKind;
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "07-the-approach", true), "{:?}", d.errors);
+    let (sx, sz, _) = d.mark("abseat").unwrap();
+    let bale = |sim: &Sim| sim.props.iter().any(|p| p.kind == PropKind::Bale && (p.x - sx).hypot(p.z - sz) < 0.5);
+    assert!(bale(&sim), "no bale at the camp");
+    for kind in [PropKind::Patrin, PropKind::Campfire] {
+        assert!(sim.props.iter().any(|p| p.kind == kind), "no {kind:?}");
+    }
+    // he goes off across town, and the camp's ground is dropped
+    let (ex, ez, _) = d.mark("edge").unwrap();
+    sim.player.x = ex + 400.0;
+    sim.player.z = ez;
+    sim.player.y = ground_y(sim.player.x, sim.player.z);
+    run(&mut d, &mut sim, 3.0);
+    assert!(bale(&sim), "the bale went with the map");
+    d.stop(&mut sim);
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "04-the-old-man", true), "{:?}", d.errors);
+    for (m, kind) in [("brazier", PropKind::Brazier), ("butt", PropKind::Butt)] {
+        let (x, z, _) = d.mark(m).unwrap();
+        assert!(sim.props.iter().any(|p| p.kind == kind && (p.x - x).hypot(p.z - z) < 0.2), "no {kind:?} at {m}");
+    }
 }

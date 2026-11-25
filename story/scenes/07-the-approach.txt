@@ -9,7 +9,8 @@
 # Words: grigatem, chikni (heard), patrin, tem, atch.
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# Patrin are labels over empty marks until there is a patrin prop (harness/tasks/story.md S10).
+# The patrin are props (sticks laid on the ground pointing the way, and a stick with a red rag),
+# with their word floated over them.
 
 scene 07-the-approach
 title "The approach"
@@ -26,7 +27,9 @@ place camp  "The Camp, Raven Gill"
 
 # The Green from its middle, as in 02 and 05
 mark edge      green front    0    3
-mark step      green centre -15.2 -13.6
+# the wagon's steps (the bow-top is 20 m west and 16 north of the middle; its steps come down to
+# the east, the lowest tread 4.3 m east of its middle): he sits on the bottom tread, facing out
+mark step      green centre -15.75 -16.0
 mark trapspot  green centre -19.5  -9.0
 # the moor top: the gateposts where Raven Gill Lane leaves Raven Howe Road, from between the
 # posts (centre <east> <south>; the lane runs on west, a little north, the road is 23 m behind
@@ -45,8 +48,12 @@ mark campedge  camp  centre  16     6
 mark campwide  camp  centre  10     5
 
 vehicle mare trap at trapspot face bearing 200 coat 1
-cast abraham at step face edge pose sit-step gesture mug face warm
+cast abraham at step face bearing 90 pose sit-step gesture mug face warm
 prop bale bale at abseat
+prop patrin1 patrin at sign1 face sign2
+prop patrin2 patrin at sign2 face campedge
+# the fire alight on its spot
+prop campfire fire at fire
 
 # ------------------------------------------------------------------ stages
 

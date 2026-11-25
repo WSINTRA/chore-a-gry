@@ -113,11 +113,15 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
         "washer" => K::Washer,
         "cooker" => K::Cooker,
         "stall" => K::Stall,
+        "brazier" => K::Brazier,
+        "butt" => K::Butt,
+        "patrin" => K::Patrin,
+        "fire" => K::Campfire,
         _ => K::Bale,
     };
     let yaw = face_heading(run, sim, &pr.face, (x, z), h);
     let id = sim.id();
-    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: ground_y(x, z), z, yaw, ..Default::default() });
+    sim.props.push(crate::sim::Prop { id, kind, color: 0, x, y: ground_y(x, z), z, yaw, keep: true, ..Default::default() });
     run.props.push(id);
 }
 
@@ -222,6 +226,7 @@ impl Director {
         for (k, id) in gone {
             clear(sim, k, id);
         }
+        self.restore_cast(sim, false);
         let Some(mut run) = self.run.take() else { return };
         clear_set(&run, sim, false);
         let waiting = std::mem::take(&mut run.waiting);
@@ -261,6 +266,7 @@ impl Director {
     /// `put` is done, and the cob is where the story says.
     pub(super) fn flush(&mut self, sim: &mut Sim) {
         self.settle = true;
+        self.restore_cast(sim, true);
         let Some(mut run) = self.run.take() else { return };
         clear_set(&run, sim, true);
         for w in std::mem::take(&mut run.waiting) {
@@ -446,3 +452,151 @@ fn put_waiting(run: &mut Run, sim: &mut Sim, w: Waiting) {
         Waiting::Vehicle(k) => put_vehicle(run, sim, k),
     }
 }
+
+/// How far round each point of a cut scene's set (where he and the scene's people stand, the
+/// marks it moves them to and shoots from) it is cleared of whoever else is there, metres.
+const SET_R: f32 = 14.0;
+
+impl Director {
+    /// A cut scene begins (the picture changes anyway): its set is made the scene's. The roads
+    /// through it are closed while it plays (as `clear` does, and the traffic, traps and
+    /// passers-by on them go now), and anybody else stood about in it (people waiting at a place,
+    /// a constable on his beat) goes. The scene's own people and vehicles, the cars at the kerbs,
+    /// and anybody fighting stay. The roads open again when it is over (`open_cut_set`).
+    pub(super) fn clear_cut_set(&mut self, sim: &mut Sim, cut: &Cut) {
+        let Some(run) = self.run.as_mut() else { return };
+        let mut pts: Vec<(f32, f32)> = vec![(sim.player.x, sim.player.z)];
+        for a in &run.actors {
+            if let Some(h) = sim.humans.iter().find(|h| h.id == a.id) {
+                pts.push((h.x, h.z));
+            }
+        }
+        let mut mark = |m: &str| {
+            if let Some(&(x, z, _)) = run.marks.get(m) {
+                pts.push((x, z));
+            }
+        };
+        for e in &cut.events {
+            match &e.ev {
+                Ev::Shot(s) => s.from.iter().chain(s.on.iter()).for_each(|m| mark(m)),
+                Ev::Move { mark: m, .. } => mark(m),
+                Ev::Do(fx) => {
+                    for f in fx {
+                        if let Effect::Teleport(m) | Effect::Put(_, m) = f {
+                            mark(m);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        // (a cut that drives a vehicle across town is shot where it goes: only its near points)
+        let (px, pz) = (sim.player.x, sim.player.z);
+        pts.retain(|p| (p.0 - px).hypot(p.1 - pz) < 120.0);
+        run.cut_set = pts.len();
+        sim.closed.extend(pts.iter().map(|p| (p.0, p.1, SET_R, false)));
+        clear_set(run, sim, true);
+        let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
+        sim.humans.retain(|h| !gone.contains(&h.id));
+    }
+
+    /// The cut scene is over: the roads through its set are open again (those the scene keeps
+    /// clear stay closed).
+    pub(super) fn open_cut_set(&mut self, sim: &mut Sim) {
+        let Some(run) = self.run.as_mut() else { return };
+        let n = std::mem::take(&mut run.cut_set);
+        let keep = sim.closed.len().saturating_sub(n);
+        sim.closed.truncate(keep);
+        hand_back_camera(sim);
+    }
+
+    /// One of the scene's people has gone (run down and taken away, cleared with a crowd): they
+    /// are put back where they were wanted, as they were, while nobody is looking, or at once
+    /// when the picture changes (`all`).
+    pub(super) fn restore_cast(&mut self, sim: &mut Sim, all: bool) {
+        let Some(run) = self.run.as_mut() else { return };
+        let sc = &story().scenes[run.sc];
+        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && a.cast != "ladjo" && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
+        for i in lost.into_iter().rev() {
+            let old = run.actors.remove(i);
+            sim.humans.retain(|h| h.id != old.id);
+            let Some(k) = sc.cast.iter().position(|p| p.cast == old.cast) else { continue };
+            put_cast(run, sim, k, None, Some(old.to));
+            let Some(new) = run.actors.pop() else { continue };
+            if let Some(h) = sim.humans.iter_mut().find(|h| h.id == new.id) {
+                h.pose = old.pose.code();
+                h.gesture = old.gesture;
+            }
+            run.actors.push(Actor { id: new.id, ..old });
+        }
+    }
+}
+
+/// The game's camera comes back after a cut scene: it is turned, if need be, to a side of him
+/// where it is not in a wall or in something he is stood by (the call box he has his back to), with
+/// room behind it (`Sim::update_camera` keeps it out of walls, but not when it starts in one).
+fn hand_back_camera(sim: &mut Sim) {
+    if sim.player.car.is_some() {
+        return;
+    }
+    let (px, py, pz) = (sim.player.x, sim.player.y, sim.player.z);
+    let head = crate::math::v3(px, py + 1.65, pz);
+    let pitch = sim.cam.pitch;
+    let room = |yaw: f32| -> f32 {
+        // (as `update_camera`: over his shoulder, then back along the yaw)
+        let target = head + crate::math::v3(-yaw.cos(), 0.0, yaw.sin()) * 0.55;
+        let side = target - head;
+        if sim.world.ray_boxes(head, side.normalize(), side.norm() + 0.2).is_some() {
+            return 0.0;
+        }
+        let dir = crate::math::v3(-yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
+        sim.world.ray_boxes(target, dir, 5.6).unwrap_or(5.6)
+    };
+    let yaw0 = sim.cam.yaw;
+    if room(yaw0) >= 3.0 {
+        return;
+    }
+    // the nearest turn that has room, else the one with the most
+    let tries: Vec<(f32, f32)> = (1..=12).flat_map(|k| [k as f32, -(k as f32)]).map(|k| yaw0 + k * PI / 12.0).map(|y| (y, room(y))).collect();
+    let best = tries.iter().find(|q| q.1 >= 3.0).or_else(|| tries.iter().max_by(|a, b| a.1.total_cmp(&b.1))).map_or(yaw0, |q| q.0);
+    sim.cam.yaw = crate::math::wrap_angle(best);
+}
+
+/// A point someone is to stand on, moved out of any vehicle standing over it (a trap parked
+/// where they lean, a mark on the horse itself): to the side of the vehicle nearest `from`, a
+/// step clear of it (not the one he is in, nor one going by); and out of a tethered horse.
+pub(super) fn off_vehicles(sim: &Sim, to: (f32, f32), from: (f32, f32)) -> (f32, f32) {
+    let mut p = to;
+    for c in sim.cars.iter().filter(|c| Some(c.id) != sim.player.car && c.speed() < 0.5) {
+        let sp = c.kind.spec();
+        let (hw, hl) = (sp.w * 0.5 + 0.35, sp.len * 0.5 + 0.3);
+        let (r, f) = c.to_local(p.0, p.1);
+        if r.abs() >= hw || f.abs() >= hl {
+            continue;
+        }
+        // out by the side he comes from (the side it is nearest, if he is in it already)
+        let (fr, ff) = c.to_local(from.0, from.1);
+        let (fr, ff) = if fr.abs() < hw && ff.abs() < hl { (r, f) } else { (fr, ff) };
+        let out_side = (hw - r.abs()) + if (fr >= 0.0) == (r >= 0.0) { 0.0 } else { 2.0 * r.abs() };
+        let out_end = (hl - f.abs()) + if (ff >= 0.0) == (f >= 0.0) { 0.0 } else { 2.0 * f.abs() };
+        let (nr, nf) = if out_side <= out_end + 0.8 { (if fr >= 0.0 { hw } else { -hw }, f) } else { (r, if ff >= 0.0 { hl } else { -hl }) };
+        p = c.local(nr, nf);
+    }
+    // nor in a tethered horse (one on The Green by Maureen's mark): out of its body, away from it
+    // (the loose ones keep out of the way of the scene's people themselves: `Sim::keep_clear`)
+    for hs in sim.horses.iter().filter(|h| !h.away && h.spot.roam <= 0.0) {
+        for f in [1.25f32, 0.3, -0.8] {
+            let (qx, qz) = (hs.x + hs.h.sin() * f * hs.spot.scale, hs.z + hs.h.cos() * f * hs.spot.scale);
+            let (dx, dz) = (p.0 - qx, p.1 - qz);
+            let d = dx.hypot(dz);
+            if d < HORSE_CLEAR {
+                let (ux, uz) = if d > 1e-3 { (dx / d, dz / d) } else { (hs.h.cos(), -hs.h.sin()) };
+                p = (qx + ux * HORSE_CLEAR, qz + uz * HORSE_CLEAR);
+            }
+        }
+    }
+    p
+}
+
+/// How far from the middle of each part of a horse (head, body, quarters) somebody stands.
+const HORSE_CLEAR: f32 = 0.85;

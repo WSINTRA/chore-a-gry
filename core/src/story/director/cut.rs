@@ -22,11 +22,13 @@ pub(super) struct CutRun {
     pub(super) drives: Vec<Drive>,
     /// Doors it has swung (`door`): the vehicle, when, open or shut.
     pub(super) doors: Vec<(u32, f32, bool)>,
+    /// Where the shot's camera stands to see its subject (`cut_camera`).
+    pub(super) aim: Option<Aim>,
 }
 
 impl CutRun {
     pub(super) fn new(cut: usize, start: Vec<(usize, f32, f32, f32)>, player0: (f32, f32, f32)) -> CutRun {
-        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![] }
+        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None }
     }
 }
 
@@ -280,7 +282,7 @@ impl Director {
         let fx_done = c.fx_done;
         *c = CutRun { paused: true, fx_done, ..CutRun::new(c.cut, c.start.clone(), c.player0) };
         self.cut_advance(sim, sc, &mut c, t.max(0.0), false);
-        self.cut_camera(sim, &c);
+        self.cut_camera(sim, &mut c);
         self.control = true;
         self.run.as_mut().unwrap().phase = Phase::Cut(c);
     }
@@ -466,8 +468,24 @@ impl Director {
     /// Walks each of the scene's people towards where they are wanted, and stands them as they
     /// should be once they are there.
     pub(super) fn move_actors(&mut self, sim: &mut Sim, dt: f32) {
+        // nobody stands in a vehicle: a mark under one (a trap parked where they lean, the horse
+        // itself) is a step clear of its side (up on a trap's box excepted)
+        if let Some(run) = self.run.as_mut() {
+            for a in run.actors.iter_mut().filter(|a| a.pose != Pose::SitSeat) {
+                let at = if a.cast == "ladjo" { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
+                if let Some(at) = at {
+                    a.to = off_vehicles(sim, a.to, at);
+                }
+            }
+        }
         let Some(run) = self.run.as_ref() else { return };
         let snapshot: Vec<Actor> = run.actors.clone();
+        // in a conversation that has him, those who speak in it turn to him (unless the scene
+        // has them turned away)
+        let talkers: Vec<String> = match &run.phase {
+            Phase::Talk(t) if t.control => story().scenes[run.sc].dialogues[t.dlg].items.iter().filter_map(|i| if let DItem::Line(l) = i { Some(l.speaker.clone()) } else { None }).collect(),
+            _ => vec![],
+        };
         for a in &snapshot {
             let player = a.cast == "ladjo";
             if player && sim.player.car.is_some() {
@@ -487,7 +505,8 @@ impl Director {
                 let step = (a.speed * dt).min(d);
                 (x + dx / d * step, z + dz / d * step, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
             } else {
-                let want = face_heading(self.run.as_ref().unwrap(), sim, &a.face, (x, z), heading);
+                let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To("ladjo".into()) } else { a.face.clone() };
+                let want = face_heading(self.run.as_ref().unwrap(), sim, &face, (x, z), heading);
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
             if player {
@@ -516,7 +535,26 @@ impl Director {
                 h.pose = if speed > 0.0 { 0 } else { a.pose.code() };
                 h.gesture = if speed > 0.0 { 0 } else { a.gesture };
                 h.panic = 0.0;
+                if speed == 0.0 && a.pose == Pose::SitBale {
+                    self.seat_bale(sim, (nx, nz), nh);
+                }
             }
+        }
+    }
+
+    /// Somebody sat on a bale has one under them: if the scene put none there, one is put down
+    /// now (while the camera is the scene's, or out of sight: it does not appear in front of him).
+    fn seat_bale(&mut self, sim: &mut Sim, (x, z): (f32, f32), heading: f32) {
+        if sim.props.iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
+            return;
+        }
+        if !self.control && sim.in_sight(x, z, 1.0) {
+            return;
+        }
+        let id = sim.id();
+        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: ground_y(x, z), z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
+        if let Some(run) = self.run.as_mut() {
+            run.props.push(id);
         }
     }
 }

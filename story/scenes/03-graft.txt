@@ -80,7 +80,7 @@ cut offer
   5    shot 5 medium on garbo angle 15 lens 50 height 2.3
   7.6  gesture garbo reach
   7.6  line o1
-  10   shot 6 close on ladjo angle 90 lens 85
+  10   shot 6 close on ladjo angle 40 lens 85
   10   look ladjo ahead
   11.4 line o2
   16   shot 4 mclose on ladjo+garbo angle 180 lens 40 height 2.6

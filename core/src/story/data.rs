@@ -204,7 +204,7 @@ pub struct PropDef {
     pub(crate) line: usize,
 }
 
-pub const PROP_KINDS: [&str; 10] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall"];
+pub const PROP_KINDS: [&str; 14] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall", "brazier", "butt", "patrin", "fire"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cond {

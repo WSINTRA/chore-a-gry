@@ -155,6 +155,9 @@ struct Run {
     /// Where he stood when the stage he is on began: he is put back there if he goes down
     /// (`Sim::respawn`), as its job is set up again.
     retry: Option<(f32, f32, f32)>,
+    /// How many of `Sim::closed` (the last ones) are the set of the cut scene playing
+    /// (`clear_cut_set`), closed only while it plays.
+    cut_set: usize,
 }
 
 /// A word floated over something in the world.
@@ -354,7 +357,7 @@ impl Director {
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None };
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None, cut_set: 0 };
         // following on from the last scene he is where it left him and the picture does not
         // change: what he could see going out waits until he cannot (`sight.rs`)
         let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && !blind && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
@@ -664,6 +667,30 @@ impl Director {
 
     /// BOXING HOOK: the flames and smoke of whatever is burning.
     fn burn(&mut self, sim: &mut Sim, dt: f32) {
+        // a scene's camp fire and brazier are alight: small flames and pale smoke off them
+        if let Some(run) = self.run.as_ref() {
+            let tick = (self.time / 0.11).floor() != ((self.time - dt) / 0.11).floor();
+            let (px, pz) = (sim.player.x, sim.player.z);
+            let lit: Vec<(f32, f32, f32, bool)> = sim.props.iter().filter(|p| run.props.contains(&p.id) && (p.x - px).hypot(p.z - pz) < 80.0).filter_map(|p| match p.kind {
+                crate::world::PropKind::Campfire => Some((p.x, p.z, 0.15, true)),
+                crate::world::PropKind::Brazier => Some((p.x, p.z, 0.66, false)),
+                _ => None,
+            }).collect();
+            if tick {
+                for (x, z, up, big) in lit {
+                    let y = ground_y(x, z) + up;
+                    let a = self.time * 9.1;
+                    // (a brazier's coals glow and smoke: a flame would stand a metre over it)
+                    if big {
+                        sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) });
+                    }
+                    // (a thin smoke, now and then: a brazier's less than a fire's)
+                    if (self.time / if big { 0.7 } else { 1.8 }).fract() < 0.1 {
+                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false });
+                    }
+                }
+            }
+        }
         let Some(run) = self.run.as_mut() else { return };
         let mut fires = std::mem::take(&mut run.fires);
         for f in fires.iter_mut() {
@@ -779,6 +806,7 @@ impl Director {
                 sim.boxing_release(man.id);
                 self.give_actor(sim, man);
             }
+            Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
                 sim.gang_call_off();
                 if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {

@@ -14,7 +14,9 @@ use std::f32::consts::PI;
 
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
 /// long as they are set; of the rest `nod shake shrug tab cap` play once and let go.
-pub const GESTURES: [&str; 17] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins"];
+pub const GESTURES: [&str; 18] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone"];
+/// A telephone receiver held to his right ear (Ladjo's hand has the receiver in it then).
+pub const PHONE: u8 = 17;
 /// Hand poses of the story syntax (`hand <cast> <pose>`); `auto` is whatever the gesture wants.
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
@@ -215,6 +217,13 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
             let give = 0.012 * (clock * 2.1).sin();
             b.hands = Some(([p(0.085, HIP_Y + 0.30 + give, 0.33), p(-0.085, HIP_Y + 0.31 - give, 0.34)], [on, on]));
             b.hand = [H_REINS; 2];
+        }
+        // a telephone receiver to the right ear, the head leaning a little into it
+        17 => {
+            b.hands = Some(([side[0], p(-0.1, 1.56, 0.13)], [0.0, on]));
+            b.hand = [H_RELAXED, H_MUG];
+            b.wrist = [0.0, 0.4];
+            b.head.2 = -0.08 * on;
         }
         _ => {}
     }

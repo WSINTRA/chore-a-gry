@@ -82,6 +82,9 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
 const TREE_LOD: [f32; 2] = [85.0, 200.0];
 /// Width of the cross-fade between two levels.
 const TREE_FADE: f32 = 10.0;
+/// A job marker whose middle the camera is this near (metres, on the ground) is not drawn: its
+/// beacon and column of light would fill the screen.
+const MARKER_CLEAR: f32 = 3.5;
 
 fn parts_node(scene: &mut Scene, mats: &Mats, p: Parts, shadows: bool) -> H {
     let s = parts_surfaces(mats, p);
@@ -279,7 +282,9 @@ impl Render {
             g.build()
         };
         let gun_surf: Vec<Mesh> = (0..WEAPON_SHAPES).map(|w| weapon_geo(w).build()).collect();
-        let ps = person_surf(meshgen::player_models(), meshgen::player_bones(), mats.tex[crate::tex::T_PLAYER], gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).collect());
+        // (and the receiver he holds to his ear at a call box: STORY HOOK)
+        let held = gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), mats.solid))).chain(std::iter::once((crate::models::RECEIVER, (crate::models::receiver_geo().build(), mats.solid)))).collect();
+        let ps = person_surf(meshgen::player_models(), meshgen::player_bones(), mats.tex[crate::tex::T_PLAYER], held);
         let player = build_human(scene, &ps, 1.0);
         let bale = mesh_node(scene, model_surfs(PropModel::Bale, 0), true);
         scene.node(bale).set_position(v3(0.0, 1.13, 0.37)).set_rotation(rot_x(0.12)).set_scale(v3(0.86, 0.86, 0.86)).set_visibility(false);
@@ -429,6 +434,10 @@ impl Render {
                 PropKind::Bale => model_surfs(PropModel::Bale, 0),
                 PropKind::Stall => model_surfs(PropModel::Stall, 0),
                 PropKind::Board => model_surfs(PropModel::Board, 0),
+                PropKind::Brazier => parts_surfaces(mats, crate::models::brazier_parts()),
+                PropKind::Butt => parts_surfaces(mats, crate::models::butt_parts()),
+                PropKind::Patrin => parts_surfaces(mats, crate::models::patrin_parts()),
+                PropKind::Campfire => parts_surfaces(mats, crate::models::campfire_parts()),
             })
             .clone()
     }
@@ -602,6 +611,10 @@ impl Render {
         // pickups, and the markers that are kept in the same list: job destinations (tag 1) and
         // work boards (tag 2)
         let mut seen: HashSet<u32> = HashSet::new();
+        // STORY HOOK: while a cut scene or a conversation holds the camera the markers are not
+        // part of the picture; nor is one the camera stands in (its beacon and column of light
+        // would fill the screen)
+        let staged = sim.story.shield;
         for pk in &sim.pickups {
             seen.insert(pk.id);
             if pk.tag == 1 {
@@ -610,8 +623,9 @@ impl Render {
                     self.markers.insert(pk.id, m);
                 }
                 let (root, beacon) = self.markers[&pk.id];
+                let near = (sim.cam.pos.x - pk.x).hypot(sim.cam.pos.z - pk.z) < MARKER_CLEAR;
                 // (a marker over a vehicle moves with it)
-                scene.node(root).set_position(v3(pk.x, surface_y(pk.x, pk.z), pk.z));
+                scene.node(root).set_position(v3(pk.x, surface_y(pk.x, pk.z), pk.z)).set_visibility(!staged && !near);
                 let pulse = 1.0 + 0.07 * (self.time * 3.2).sin();
                 scene.node(beacon).set_rotation(rot_y(self.time * 0.6)).set_scale(v3(pulse, 1.0 + 0.5 * (pulse - 1.0), pulse));
                 continue;
@@ -633,6 +647,8 @@ impl Render {
             // a board's marker floats over its little roof
             let y = surface_y(pk.x, pk.z) + if pk.tag == 2 { 2.75 } else if pk.kind == PickKind::Cash { 0.5 } else { 1.1 } + bob;
             set(scene, self.pickups[&pk.id], v3(pk.x, y, pk.z), rot_y(self.time * 2.0 + pk.id as f32));
+            // (the pickups' glowing tokens and the boards' markers are the game's, not the scene's)
+            scene.node(self.pickups[&pk.id]).set_visibility(!staged);
         }
         let gone: Vec<u32> = self.pickups.keys().filter(|k| !seen.contains(k)).copied().collect();
         for k in gone {

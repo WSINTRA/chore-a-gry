@@ -428,7 +428,9 @@ impl Sim {
                         }
                     }
                     for (idx, s) in list.iter().enumerate() {
-                        if s.when & now == 0 || (!near && idx % 2 == 1) || count >= CROWD_MAX {
+                        // (STORY HOOK: nobody is put to stand about where a story scene keeps
+                        // the place its own: a `clear`, or a cut scene's set)
+                        if s.when & now == 0 || (!near && idx % 2 == 1) || count >= CROWD_MAX || self.in_closed(s.x, s.z) {
                             continue;
                         }
                         // filled already when the block came into range or the day last turned

@@ -307,7 +307,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // `horse_dist`, `sheep_dist`, `bus_dist`, `parked_seen`, HUD `blips`, audio, radio). The
     // branch's own TOLD_DUMP against its base differs in the same kinds of field (38; the extra
     // here are main's `sheep_dist`, `bus_dist`, `parked_seen` and more of the spar's)
-    const GOLDEN: u64 = 0xc562dfeab24f277d;
+    // + cut staging P13-P21: `nodes` one more all run (the call box's receiver under Ladjo's
+    // palm, shown only with the `phone` gesture); 01's release cut closes its set (P13), so
+    // from frame 547 the car that came on by the prison road does not (`cars`), and the draws
+    // after put out a passer-by more from 589 (`humans`). The branch's own TOLD_DUMP against
+    // its base (e48a39c) differs in exactly these three fields (its note that it was
+    // byte-identical was wrong)
+    const GOLDEN: u64 = 0x7a35da453150de11;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

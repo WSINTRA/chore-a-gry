@@ -818,7 +818,8 @@ impl Sim {
                     }
                 }
                 let inside = self.player.car.is_some() && self.player.car == job.car && (st.targets[ti].mode == Mode::Enter || st.targets[ti].follow_car);
-                if !inside {
+                // (STORY HOOK: not over a cut scene or a conversation, which hold the camera)
+                if !inside && !self.story.shield {
                     let f = (self.cam.target - self.cam.pos).normalize();
                     let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).normalize();
                     let u = r.cross(&f);

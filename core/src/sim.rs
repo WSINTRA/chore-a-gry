@@ -104,6 +104,9 @@ pub struct Sim {
     /// traffic is sent onto a road through one, nor passers-by, while it runs; with `traps only`,
     /// no horse and trap, the cars and people as ever (`story::Director`).
     pub(crate) closed: Vec<(f32, f32, f32, bool)>,
+    /// STORY HOOK: where a scene's people stand and the camera of a cut scene or a conversation
+    /// is (x, z, radius): the loose horses keep out (animals.rs), set by the director each frame.
+    pub(crate) keep_clear: Vec<(f32, f32, f32)>,
     respawn_t: f32,
     busted: bool,
     pub(crate) spawn_t: f32,
@@ -206,6 +209,7 @@ impl Sim {
             courses: vec![],
             next_id: 1,
             closed: vec![],
+            keep_clear: vec![],
             respawn_t: 0.0,
             busted: false,
             spawn_t: 0.0,
@@ -440,7 +444,7 @@ impl Sim {
                 }
             }
             self.pickups.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
-            self.props.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
+            self.props.retain(|p| p.keep || self.world.cells.contains_key(&cell_of(p.x, p.z)));
         }
         // (the harness counts parked cars and traffic taken away in view within 150 m of him:
         // there should be none. Farther, a teleport leaves the camera behind for a frame.)
