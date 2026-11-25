@@ -189,7 +189,11 @@ the subject is a cast member, a mark or a vehicle, or two joined by `+` for a tw
 far off as the framing needs), `angle <deg>` round the subject from in front of it (90 its left,
 180 behind), `height <m>` above the ground, `from <mark>` (the camera stands on a mark and looks
 at the subject), and one move over the shot: `push <m>`, `pull <m>`, `pan <deg>`, `rise <m>`.
-`line <key>` shows a line of any dialogue of the scene and plays its take.
+`line <key>` shows a line of any dialogue of the scene and plays its take. A take is not cut
+short by the timeline: give the next line a time after the take has ended (step (a) warns, from
+the recorded file's length, when a line would start while the one before is still being said);
+a cut that ends while its last take plays holds its last picture until the take is done (up to
+four seconds), so the next stage does not talk over it.
 
 `drive <vehicle> [from <mark>] to <mark> <secs> [on]` drives one of the scene's vehicles in a
 straight line to a mark, there `secs` later: braking evenly to a stop on it, or with `on` at a
