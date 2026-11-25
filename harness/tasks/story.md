@@ -199,6 +199,10 @@ file says which of these it stands in for):
   "<headline>" "<standfirst>" <secs>`) shows a Gazette front page in the paper's own masthead and
   type, full frame or turning in, and each of the four headline shots of `story-12-the-papers`
   shows one.
+  **12-the-papers done (P50):** the cut event `paper "<headline>" "<standfirst>" <secs>` puts up
+  the Gazette's front page (`executor-wasm` `#spaper`: masthead, ears, headline, standfirst,
+  halftone picture and columns on newsprint, turning in) beside the shot; each of the four
+  headlines shows one. Still to do: beat 2's page on the wind (a prop in the world).
 - [ ] **S25 Heard and not seen** (`08-the-ordeal`). Mallone is only a voice on the phone, but a
   cast member has to stand somewhere, so he is put in his own office at the warehouse. Fixed
   when: `cast <id> voice` (in the scene, no model, no mark) is allowed and `08-the-ordeal` uses

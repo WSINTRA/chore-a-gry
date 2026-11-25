@@ -766,7 +766,7 @@ function drawSneak(j) {
 // subtitles (Romanes words as [[word|gloss]], highlighted, glossed until known), choices, the
 // objective of a stage that has no job panel, words floated over things, the wordbook.
 const st = {
-  root: $('story'), fade: $('sfade'), title: $('stitle'), sub: $('sub'), choices: $('choices'), hint: $('shint'),
+  root: $('story'), fade: $('sfade'), title: $('stitle'), paper: $('spaper'), pageNow: '', sub: $('sub'), choices: $('choices'), hint: $('shint'),
   obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'),
 }
 const romHtml = (t) => escHtml(t).replace(/\[\[([^|\]]*)\|([^\]]*)\]\]/g, (m, w, g) => `<span class="rom">${w}${g ? `<small>(${g})</small>` : ''}</span>`)
@@ -778,8 +778,21 @@ function drawStory(j) {
   st.root.classList.toggle('lb', !!j.lb)
   el.hud.classList.toggle('cine', !!j.lb || !!j.hint)
   st.fade.style.opacity = j.fade || 0
-  st.title.style.display = j.title ? 'block' : 'none'
-  if (j.title) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
+  st.title.style.display = j.title && !j.paper ? 'block' : 'none'
+  if (j.title && !j.paper) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
+  // a front page: the headline and the standfirst on the Gazette's page, which comes in tipped
+  const page = j.title && j.paper ? j.title.join('\n') : ''
+  if (page !== st.pageNow) {
+    st.pageNow = page
+    st.paper.style.display = page ? 'block' : 'none'
+    st.paper.classList.remove('in')
+    if (page) {
+      st.paper.querySelector('h1').textContent = j.title[0]
+      st.paper.querySelector('.sf').textContent = j.title[1]
+      void st.paper.offsetWidth
+      st.paper.classList.add('in')
+    }
+  }
   st.sub.style.display = j.sub ? 'block' : 'none'
   radio.duck = !!j.sub && !j.sub.narr
   if (j.sub) {

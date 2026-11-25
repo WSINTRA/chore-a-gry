@@ -1045,7 +1045,7 @@ impl Director {
                     let cut = &sc.cuts[c.cut];
                     lb = cut.letterbox;
                     fade = fade_at(&c.fade, c.t);
-                    title = c.title.as_ref().filter(|q| q.2 > c.t).map(|q| (q.0.clone(), q.1.clone()));
+                    title = c.title.as_ref().filter(|q| q.2 > c.t).map(|q| (q.0.clone(), q.1.clone(), q.3));
                     sub = c.line.as_ref().filter(|l| l.2 > c.t).and_then(|l| line(&l.0, &l.1));
                     obj.clear();
                 }
@@ -1069,8 +1069,11 @@ impl Director {
         // stage set up again (`chase_again`)
         let fade = fade.max(sim.down_fade()).max(self.veil / VEIL);
         let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some(), lb, fade, esc(&obj), self.book);
-        if let Some((a, b)) = title {
+        if let Some((a, b, paper)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));
+            if paper {
+                o.push_str(",\"paper\":1");
+            }
         }
         if let Some(s) = sub {
             let _ = write!(o, ",\"sub\":{}", s);

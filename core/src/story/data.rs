@@ -398,7 +398,10 @@ pub enum Ev {
     Sound { name: String },
     Music { cue: String },
     Fade { out: bool, secs: f32 },
-    Title { a: String, b: String, secs: f32 },
+    /// `title "<big>" "<small>" <secs>`, or `paper "<headline>" "<standfirst>" <secs>`: a
+    /// newspaper's front page held up over the picture (the page draws it: a masthead, the
+    /// headline and the columns under it).
+    Title { a: String, b: String, secs: f32, paper: bool },
     /// `drive <vehicle> [from <mark>] to <mark> <secs> [on]`: one of the scene's vehicles is
     /// driven in a straight line to a mark, there in `secs`: slowing to a stop on it, or (`on`)
     /// at a steady speed through it. `from`: put on that mark first, facing the way it goes.
@@ -980,9 +983,9 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
         "sound" if t.len() >= 3 => Ev::Sound { name: a(2) },
         "music" if t.len() >= 3 => Ev::Music { cue: a(2) },
         "fade" if t.len() >= 4 && (t[2] == "in" || t[2] == "out") => Ev::Fade { out: t[2] == "out", secs: num(t.get(3)).unwrap_or(1.0) },
-        "title" if t.len() >= 4 => {
+        "title" | "paper" if t.len() >= 4 => {
             let (b, secs) = if t.len() >= 5 { (a(3), num(t.get(4)).unwrap_or(3.0)) } else { (String::new(), num(t.get(3)).unwrap_or(3.0)) };
-            Ev::Title { a: a(2), b, secs }
+            Ev::Title { a: a(2), b, secs, paper: t[1] == "paper" }
         }
         "drive" if t.len() >= 6 => {
             let from = (t[3] == "from").then(|| a(4));

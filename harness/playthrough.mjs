@@ -181,7 +181,7 @@ const LOG_KEYS = ['t', 'fps', 'x', 'y', 'z', 'heading', 'speed', 'hp', 'dead', '
   'job', 'job_stage', 'job_stages', 'job_text', 'job_tx', 'job_tz', 'job_dist', 'job_last', 'job_in_car', 'job_timer', 'box_lock', 'box_foes', 'box_kos', 'box_landed', 'box_taken', 'bout', 'bout_result', 'gang_cars', 'gang_threat', 'gang_lads', 'search', 'searches', 'traps', 'horses', 'trap_dist', 'horse_dist', 'on_trap', 'gait', 'swim', 'stealth', 'alarm', 'caught', 'indoor', 'room', 'fov',
   'story_scene', 'story_stage', 'story_stage_id', 'story_n', 'story_mode', 'story_cut', 'story_shot', 'story_line', 'story_control', 'story_errors']
 const LONG_KEYS = ['story_flags', 'story_known', 'story_words', 'story_done', 'story_text']
-const HUD_IDS = ['map', 'job', 'prompt', 'toast', 'big', 'sobj', 'choices', 'fight', 'search', 'banner', 'heat', 'cash', 'weapon', 'rep', 'gang', 'radio', 'work', 'hp', 'ar', 'st', 'spd', 'carhp', 'district', 'street', 'stitle']
+const HUD_IDS = ['map', 'job', 'prompt', 'toast', 'big', 'sobj', 'choices', 'fight', 'search', 'banner', 'heat', 'cash', 'weapon', 'rep', 'gang', 'radio', 'work', 'hp', 'ar', 'st', 'spd', 'carhp', 'district', 'street', 'stitle', 'spaper']
 
 function initScript(every) {
   return `(() => {

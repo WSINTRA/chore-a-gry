@@ -491,11 +491,21 @@ from `report.html` and from the frames.
   smoke off the fire, the cobs in the intake); `fix-cont/12-the-papers` `ev/e000306.jpg`; test
   `the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake`. Left: "close on sophi"
   (cut framing, P13-P21), the drive's HUD in English (P38-P41), the patrin prop (story S6, S10).
-- [ ] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
+- [x] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
   `12-the-papers` 0:40 (`ev/e000399.jpg`): cream text with no page, pale sub-lines on a pale sky,
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
   camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
   `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
+  **Done.** Cause: the front pages were the cut's `title` (big cream text over the picture, the
+  paper's name in the small line). Fix: a cut event `paper "<headline>" "<standfirst>" <secs>`
+  puts up the Skelby Gazette's front page (`executor-wasm` `#spaper`, both clients): masthead and
+  ears, a dateline rule, the headline in heavy capitals, the standfirst, a halftone picture and
+  columns of print on newsprint, tipped and turning in, to the right of the shot's subject and
+  clear of the subtitles; each page is up for its own shot only. A made-up paper, no real
+  paper's name or masthead. Proof: `fix-cont/12-the-papers` `ev/e000162.jpg` ('SKIN AND BONE'
+  JAILED), `e000306.jpg` (JAILBIRD 'PROPHET' over the cobs), `e000400.jpg` (gone with its shot,
+  Abraham's face clear), `e000480.jpg` (CASH FOR ACCESS). The dark slab at the camp's edge
+  (`e000161.jpg`) is not looked into here.
 
 ## Hand-overs (only seen in `--continuous`)
 

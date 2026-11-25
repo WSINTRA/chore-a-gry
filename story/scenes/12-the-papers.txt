@@ -8,7 +8,8 @@
 # printed who put Ladjo away. Words: rashai, luller.
 #
 # DRAFT: every line here is a first draft for the author to revise.
-# The front pages are cut-scene titles until there is a front-page element (harness/tasks/story.md S24).
+# The front pages are `paper`s: the Gazette's front page over the picture (executor-wasm, #spaper),
+# each up for its own shot.
 
 scene 12-the-papers
 title "The papers"
@@ -62,20 +63,20 @@ cut papers
   0    shot 6 xwide on fire from campwide lens 24 height 7 rise 2
   0    title "CHORE-A-GRY" "" 5
   6    shot 9 full on fire angle 30 lens 35 height 1.2
-  6    title "AIRPORT DRUGS SWOOP" "The Skelby Gazette: Skelby businessman held as he flies home from Spain" 8.6
+  6    paper "AIRPORT DRUGS SWOOP" "Skelby businessman held as he flies home from Spain" 8.6
   6.2  line p1
   15   shot 8 medium on abraham angle -70 lens 45
-  15.4 title "'SKIN AND BONE' JAILED" "The Skelby Gazette: scrap and skips boss was the town's heroin king" 7.4
+  15.4 paper "'SKIN AND BONE' JAILED" "Scrap and skips boss was the town's heroin king" 7.4
   15.4 line p2
   23   shot 6.5 mclose on ladjo angle 25 lens 60
   23.4 line p3
   29.5 shot 9.5 xwide on horses from horsecam lens 35 height 0.7
-  29.8 title "JAILBIRD 'PROPHET'" "The Skelby Gazette: ex-con packs church hall; collection 'not compulsory, but noted'" 16.6
+  29.8 paper "JAILBIRD 'PROPHET'" "Ex-con packs church hall; collection 'not compulsory, but noted'" 9
   29.8 line p4
   39   shot 8 close on abraham angle 10 lens 85
   39.2 line p5
   47   shot 9.5 medium on sophi+abraham angle 40 lens 40
-  47.2 title "CASH FOR ACCESS" "The Skelby Gazette: 'prophet' sold time with ministers" 18.4
+  47.2 paper "CASH FOR ACCESS" "'Prophet' sold time with ministers" 9
   47.2 line p6
   56.5 shot 9 full on fire angle -40 lens 35 height 1.4
   56.6 line p7
