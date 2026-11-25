@@ -1581,7 +1581,7 @@ pub fn hedge_trees(ci: i32, cj: i32) -> Vec<(usize, f32, f32)> {
 }
 
 fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
-    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
+    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], screens: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
 }
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {

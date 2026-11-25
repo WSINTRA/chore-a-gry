@@ -2472,6 +2472,7 @@ fn promenade(cj: i32) -> bool {
 fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
     c.colliders.retain(|k| inside(x0, z0, [(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5]));
     c.obbs.retain(|k| inside(x0, z0, [k.cx, k.cz]));
+    c.screens.retain(|k| inside(x0, z0, [k.0.cx, k.0.cz]));
 }
 
 /// The water over one square of the ground lattice, west of the shore, from the level and the

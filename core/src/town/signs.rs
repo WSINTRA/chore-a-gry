@@ -77,6 +77,9 @@ impl Gen {
                 let m = 0.08 + len * 0.5;
                 let f = F::free(x + u[0] * m, z + u[1] * m, u[0], u[1]);
                 g.cbox(&f, 0xf2f0e6, -len * 0.5, -t, len * 0.5, t, y, y + 0.25);
+                // (the camera keeps out of it; whoever walks under it does not touch it)
+                let gy = ground_y(x, z);
+                g.c.screens.push((Obb { cx: x + u[0] * m, cz: z + u[1] * m, ax: u[0], az: u[1], hx: len * 0.5, hz: t, h: gy + y + 0.25, los: false }, gy + y));
                 for b in [f, f.turned()] {
                     g.sign(&b, text, 0.0, y + 0.03, -t - 0.006, px, 0x141416);
                 }

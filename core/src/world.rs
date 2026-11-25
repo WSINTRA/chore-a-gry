@@ -472,6 +472,10 @@ pub struct Cell {
     pub kind: CellKind,
     /// Solid things that stand at an angle (the houses along a curving street).
     pub(crate) obbs: Vec<Obb>,
+    /// What the follow camera keeps out of though nobody bumps into it, each with the height of
+    /// its underside: a fingerpost's arms, up over the heads of whoever walks under them
+    /// (`sim/camera.rs`, `World::cast_sphere`).
+    pub(crate) screens: Vec<(Obb, f32)>,
     /// How far, in metres, its solid things reach beyond its own square: a collider belongs to
     /// the cell its middle is in (`town/graph.rs`, `keep_own`), so a long yard wall or a house
     /// may stand over the edge, and a search from the neighbour must still find it (`near`).
@@ -488,7 +492,7 @@ impl Cell {
         for c in &self.colliders {
             s = s.max(over(c.min_x, c.min_z, c.max_x, c.max_z));
         }
-        for o in &self.obbs {
+        for o in self.obbs.iter().chain(self.screens.iter().map(|s| &s.0)) {
             let r = o.reach();
             s = s.max(over(o.cx - r, o.cz - r, o.cx + r, o.cz + r));
         }
@@ -824,6 +828,90 @@ impl World {
             }
             if t0 < best {
                 best = t0;
+                found = true;
+            }
+        }
+        found.then_some(best)
+    }
+
+    /// Is a point within `r` of anything solid, or of what the camera keeps out of (as
+    /// `cast_sphere` sees them)?
+    pub fn solid_at(&self, p: Vector3<f32>, r: f32) -> bool {
+        let inside = |lx: f32, lz: f32, hx: f32, hz: f32, lo: f32, hi: f32| lx.abs() < hx + r && lz.abs() < hz + r && p.y > lo - r && p.y < hi + r;
+        let (x0, z0, x1, z1) = (p.x - r, p.z - r, p.x + r, p.z + r);
+        self.near_obbs(x0, z0, x1, z1).any(|b| {
+            let (lx, lz) = b.local(p.x, p.z);
+            inside(lx, lz, b.hx, b.hz, -1000.0, b.h)
+        }) || self.near_cells(x0, z0, x1, z1).any(|c| {
+            c.screens.iter().any(|(b, lo)| {
+                let (lx, lz) = b.local(p.x, p.z);
+                inside(lx, lz, b.hx, b.hz, *lo, b.h)
+            })
+        }) || self.near(x0, z0, x1, z1).any(|c| inside(p.x - (c.min_x + c.max_x) * 0.5, p.z - (c.min_z + c.max_z) * 0.5, (c.max_x - c.min_x) * 0.5, (c.max_z - c.min_z) * 0.5, -1000.0, c.h))
+    }
+
+    /// A ball of radius `r` sent from `o` along unit `d`: how far it goes, up to `max_t`, before
+    /// it touches a building, a wall, a post, a lamp, a sign or anything else solid, or what the
+    /// camera keeps out of (`Cell::screens`). The follow camera's (`sim/camera.rs`): a ray alone
+    /// slipped past a fingerpost's post or a lamp column by a hand's breadth and left the camera
+    /// in it. Each box is grown by `r` (a box with square corners, near enough for a camera);
+    /// one the ball starts in, but not the box itself (he stands against a wall), is the box
+    /// alone, so that it may leave it.
+    pub fn cast_sphere(&self, o: Vector3<f32>, d: Vector3<f32>, max_t: f32, r: f32) -> Option<f32> {
+        // entry along the ray into the slab box (local o, d per axis), if it is entered before `best`
+        fn slabs(axes: [(f32, f32, f32, f32); 3], best: f32) -> Option<f32> {
+            let (mut t0, mut t1) = (f32::NEG_INFINITY, best);
+            for (o, d, mn, mx) in axes {
+                if d.abs() < 1e-7 {
+                    if o < mn || o > mx {
+                        return None;
+                    }
+                } else {
+                    let (mut a, mut c) = ((mn - o) / d, (mx - o) / d);
+                    if a > c {
+                        std::mem::swap(&mut a, &mut c);
+                    }
+                    t0 = t0.max(a);
+                    t1 = t1.min(c);
+                    if t0 > t1 || t1 < 0.0 {
+                        return None;
+                    }
+                }
+            }
+            Some(t0)
+        }
+        // a box about the ray's own frame: (o, d) on each axis, its half sizes, its top and underside
+        let hit = |axes: [(f32, f32); 3], (hx, hz): (f32, f32), (lo, hi): (f32, f32), best: f32| -> Option<f32> {
+            let grown = [(axes[0].0, axes[0].1, -hx - r, hx + r), (axes[1].0, axes[1].1, lo - r, hi + r), (axes[2].0, axes[2].1, -hz - r, hz + r)];
+            match slabs(grown, best)? {
+                t if t >= 0.0 => Some(t),
+                // (starting in the grown box: the box itself, if it is ahead)
+                _ => slabs([(axes[0].0, axes[0].1, -hx, hx), (axes[1].0, axes[1].1, lo, hi), (axes[2].0, axes[2].1, -hz, hz)], best).map(|t| t.max(0.0)).filter(|t| *t > 0.0),
+            }
+        };
+        let mut best = max_t;
+        let mut found = false;
+        let e = o + d * max_t;
+        let (x0, z0, x1, z1) = (o.x.min(e.x) - r, o.z.min(e.z) - r, o.x.max(e.x) + r, o.z.max(e.z) + r);
+        let mut obb = |b: &Obb, lo: f32, best: &mut f32| {
+            let (lp, ld) = (b.local(o.x, o.z), (d.x * b.ax + d.z * b.az, -d.x * b.az + d.z * b.ax));
+            if let Some(t) = hit([(lp.0, ld.0), (o.y, d.y), (lp.1, ld.1)], (b.hx, b.hz), (lo, b.h), *best) {
+                *best = t;
+                found = true;
+            }
+        };
+        for b in self.near_obbs(x0, z0, x1, z1) {
+            obb(b, -1000.0, &mut best);
+        }
+        for c in self.near_cells(x0, z0, x1, z1) {
+            for (b, lo) in &c.screens {
+                obb(b, *lo, &mut best);
+            }
+        }
+        for c in self.near(x0, z0, x1, z1) {
+            let (cx, cz) = ((c.min_x + c.max_x) * 0.5, (c.min_z + c.max_z) * 0.5);
+            if let Some(t) = hit([(o.x - cx, d.x), (o.y, d.y), (o.z - cz, d.z)], ((c.max_x - c.min_x) * 0.5, (c.max_z - c.min_z) * 0.5), (-1000.0, c.h), best) {
+                best = t;
                 found = true;
             }
         }

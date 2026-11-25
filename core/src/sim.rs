@@ -185,7 +185,7 @@ impl Sim {
             heat: Heat::default(),
             story: StoryHold::default(),
             wake_t: 0.0,
-            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians() },
+            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0 },
             fx: vec![],
             prompt: "",
             district: String::new(),

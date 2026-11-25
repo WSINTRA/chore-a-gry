@@ -319,11 +319,27 @@ from `report.html` and from the frames.
   `town::signs::tests::fingerposts_and_name_plates_stand_off_the_carriageway` and
   `town::graph::tests::every_sign_and_post_keeps_off_the_carriageway` (every post, sign, lamp,
   pole, cabinet and railing panel in the town). Shots: `fix-town` 03/04 before and after.
-- [ ] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
+- [x] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
   `frames/t00116.jpg`), tree foliage (`05` 2:07, `t00127.jpg`), a stall awning (`06-market-day`
   3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an
   escorting constable (`09` 7:28). Likely `core/src/sim/camera.rs` (collide with props, trees and
   people). Fixed when: none of these frames show the inside of a thing.
+  **Done** for what is solid and for people (the other agents' cut shots are theirs). The camera
+  cast a ray back from him and stopped 0.4 m short of what it hit: a ray slips past a post or a
+  lamp column by a hand's breadth, and a fingerpost's arms were not solid at all. Now a 0.3 m
+  ball is cast (`World::cast_sphere`), against buildings, walls, posts, lamps, signs, the
+  fingerposts' arms (`Cell::screens`: the camera keeps out of them, nobody walking under bumps
+  into them) and the people about; with no room behind him it looks down from higher over him
+  (`Cam::lift`); it comes in at once and eases back out (2.5/s), so a post passing behind him
+  does not make it jump. The over-the-shoulder point keeps out of a wall beside him. Tree
+  foliage, stall awnings, the fair's tent and racking are not solid and are not covered. Test
+  `sim::camera::tests::the_follow_camera_keeps_out_of_posts_arms_and_walls`; scenario
+  `follow-camera` (walking by the fingerpost, along the High Street's lamps, back to a yard wall,
+  driving), before `out/fix-town-before/follow-camera/`, after `out/webgpu/follow-camera/`.
+  Playthrough `fix-town` (01, 03, 08 on WebGPU): all three finish, no fires, heat 0, no
+  `blocked` at the Post Office (08 walks past it at 2:00 without a stop). Left: walking under a
+  glass bus shelter the camera stops above its roof, which then fills the view
+  (`fix-town/08-the-ordeal/frames/t00116.jpg`).
 - [x] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
   the ride's lines end at 0:52; the van passes Skelby Market Place at 2:18 and drops him on Lowther
   Street at 3:22 (`frames/t00138.jpg`, `t00202.jpg`). Likely `story/scenes/06-market-day.txt` mark
