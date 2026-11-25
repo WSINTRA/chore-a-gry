@@ -108,6 +108,11 @@ impl Director {
             clear(sim, k, id);
         }
         sim.job_leave_now();
+        // (and nothing is still on fire hours later: a motor set alight in the last scene's
+        // chase has burnt out and been towed; burnt-out wrecks left at the kerb stay)
+        let pc = sim.player.car;
+        let towed: Vec<u32> = sim.cars.iter().filter(|c| c.burn >= 0.0 && Some(c.id) != pc && !c.job && sim.jobs.own_of(c.id) == 0).map(|c| c.id).collect();
+        sim.cars.retain(|c| !towed.contains(&c.id));
     }
 
     /// How black the picture is (0 to 1).
