@@ -29,6 +29,7 @@ mod people;
 pub(crate) use people::*;
 mod cars;
 use cars::*;
+pub(crate) use cars::{car_frame, model_set};
 mod traps;
 use traps::*;
 mod far;

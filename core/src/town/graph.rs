@@ -2743,16 +2743,44 @@ pub fn surface_y_graph(x: f32, z: f32) -> f32 {
         (Surface::Verge, Some(h)) if n.edges[h.edge as usize].class == Class::Estate => gy + PAVE_Y,
         (Surface::Median, _) => gy + 0.16,
         (Surface::Off, _) => {
-            if n.layout.places.iter().any(|p| {
-                let (dx, dz) = (x - p.x, z - p.z);
-                p.half > 0.0 && !site_unpaved(&p.kind) && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
-            }) {
+            if on_paved_site(x, z) {
                 gy + PAVE_Y
             } else {
                 gy
             }
         }
         _ => gy,
+    }
+}
+
+/// On the paved square of a named place's site (where one runs over a road's edge, its paving is
+/// drawn over the road's).
+pub(crate) fn on_paved_site(x: f32, z: f32) -> bool {
+    roads::net().layout.places.iter().any(|p| {
+        let (dx, dz) = (x - p.x, z - p.z);
+        p.half > 0.0 && !site_unpaved(&p.kind) && (dx * p.face[0] + dz * p.face[1]).abs() < p.half && (dz * p.face[0] - dx * p.face[1]).abs() < p.half
+    })
+}
+
+/// Height of the road's surface as `edge_surface` draws it, for a wheel standing on it: the
+/// carriageway a skin above the road's profile, a pavement (or an estate's kerbed verge) a kerb
+/// above that, a lane's verge just proud of it; anywhere else the ground.
+pub fn drawn_road_y(x: f32, z: f32) -> f32 {
+    let n = roads::net();
+    let gr = ground::ground();
+    let (s, hit) = n.surface(x, z);
+    let Some(h) = hit else {
+        return ground_y(x, z) + if s == Surface::Carriageway { SKIN } else { 0.0 };
+    };
+    let c = n.edges[h.edge as usize].class;
+    let road = gr.profile(n, h.edge, h.s);
+    match s {
+        Surface::Carriageway => road + SKIN,
+        Surface::Pavement if !matches!(c, Class::Dual | Class::Alley | Class::Track | Class::Path) => road + PAVE_Y + SKIN,
+        Surface::Verge if c == Class::Estate => road + PAVE_Y + SKIN,
+        Surface::Verge => road + 0.03,
+        Surface::Median => road + 0.16,
+        _ => ground_y(x, z),
     }
 }
 

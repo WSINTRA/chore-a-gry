@@ -15,18 +15,23 @@
 //! - which roads: `Class::parking_at` gives the line a car stands on (on a terrace two wheels up on
 //!   the flags, on an estate up on the verge, kerb to kerb on the streets and main roads);
 //! - how many: `fill`, by the district's pattern and the road's class (terraces nose to tail);
+//! - where across it: as near that line as lets every tyre stand clear of the kerb's face, the
+//!   outer ones on the flags clear of the back of the pavement (`fit_line`; a van on a street goes
+//!   two up on the kerb, a 4x4 that cannot clear a terrace's kerb is not left there), and it
+//!   stands on the drawn road under its four wheels (`rest_pose`, `Car::rest`);
 //! - both sides when a van parked on each still leaves the lane clear for a van going by
 //!   (`both_sides`), otherwise one;
 //! - gaps: 10 m (14 on streets and main roads, where the yellow lines are) from a junction's kerb
 //!   (back-alley mouths are junctions of the graph), 20 m round a bus stop, 16 m round a zebra, a
-//!   bridge's deck, bends tighter than a car can sit on, dropped kerbs (one place in eleven), and,
+//!   bridge's deck, bends tighter than a car can sit on, dropped kerbs (one place in eleven), a
+//!   place's paved site where it runs over the road (`graph::on_paved_site`), and,
 //!   when a car is made (`Sim::parking_tick`), anything solid (a lamp column, a wall), a bin or a
 //!   postbox, another car, room round a job's or a scene's vehicle, a story's marks and the
 //!   harness's fixed camera's line of sight.
 use super::*;
 use crate::grid::cell_of;
 use crate::roads::layout::Pattern;
-use crate::roads::{self, add, left, mul, Class, P};
+use crate::roads::{self, add, left, mul, sub, Class, P};
 use std::collections::{BTreeMap, HashMap};
 
 /// A spot is made a car within this distance of the player ...
@@ -55,8 +60,100 @@ pub(crate) struct KerbSpot {
     /// A door of another colour (0: none).
     pub(crate) panel: u32,
     pub(crate) wreck: bool,
-    /// Metres its left side stands higher than its right (up on the kerb); negative, the right.
-    pub(crate) perch: f32,
+}
+
+/// One wheel of a kind of car, from its model: where the middle of its tread touches the ground
+/// in the car's frame (metres to its left, metres ahead), half the tread's width, its radius.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Wheel {
+    pub(crate) left: f32,
+    pub(crate) ahead: f32,
+    pub(crate) hw: f32,
+    pub(crate) r: f32,
+}
+
+/// The wheels of a kind of car (read from its model once: +x ahead, +z the driver's side).
+pub(crate) fn wheels(kind: CarKind) -> &'static [Wheel] {
+    static CACHE: std::sync::Mutex<BTreeMap<usize, &'static [Wheel]>> = std::sync::Mutex::new(BTreeMap::new());
+    let mut m = CACHE.lock().unwrap();
+    m.entry(kind as usize).or_insert_with(|| {
+        let mut out = vec![];
+        for part in crate::meshgen::car_models(kind as usize).iter().filter(|m| m.name.starts_with("wheel_")) {
+            let (mut lo, mut hi) = (V3::repeat(f32::MAX), V3::repeat(f32::MIN));
+            for v in &part.geo.v {
+                let p = v.position + part.pivot;
+                lo = lo.inf(&p);
+                hi = hi.sup(&p);
+            }
+            out.push(Wheel { left: -(lo.z + hi.z) * 0.5, ahead: (lo.x + hi.x) * 0.5, hw: (hi.z - lo.z) * 0.5, r: (hi.y - lo.y) * 0.5 });
+        }
+        Box::leak(out.into_boxed_slice())
+    })
+}
+
+/// How a car left at the kerb stands, from the heights of the surface under its four wheels:
+/// the height of its model's origin (the bottom of its wheels), its nose up and its left side up
+/// (radians).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Rest {
+    pub(crate) y: f32,
+    pub(crate) pitch: f32,
+    pub(crate) roll: f32,
+}
+
+/// How far down on its rim each flat tyre of a burnt-out wreck sits: not all alike, so it is not
+/// quite level.
+pub(crate) fn wreck_sink(id: u32, wheel: usize, r: f32) -> f32 {
+    r * (0.22 + 0.16 * (hash(id as i32, wheel as i32, 83) % 1000) as f32 / 1000.0)
+}
+
+/// The height under one wheel: the highest the drawn road is across its tread's footprint.
+fn under(x: f32, z: f32, h: f32, w: &Wheel) -> f32 {
+    let (sh, ch) = (h.sin(), h.cos());
+    let mut y = f32::MIN;
+    for (l, a) in [(0.0f32, 0.0f32), (-0.9, 0.0), (0.9, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+        let (left, ahead) = (w.left + l * w.hw, w.ahead + a * 0.12);
+        // (`Car::local`: the car's left is minus its right)
+        y = y.max(crate::town::drawn_road_y(x + ahead * sh + left * ch, z + ahead * ch - left * sh));
+    }
+    y
+}
+
+/// A car standing at (x, z) facing `h`, on the drawn road under its wheels (each let down by
+/// `sink`): the plane through the four, fitted by least squares.
+pub(crate) fn rest_pose(kind: CarKind, x: f32, z: f32, h: f32, sink: impl Fn(usize, &Wheel) -> f32) -> Rest {
+    let ws = wheels(kind);
+    if ws.is_empty() {
+        return Rest { y: crate::world::ground_y(x, z), ..Default::default() };
+    }
+    // y = y0 + left * tan(roll) + ahead * tan(pitch)
+    let (mut ata, mut atb) = (nalgebra::Matrix3::<f32>::zeros(), nalgebra::Vector3::<f32>::zeros());
+    for (i, w) in ws.iter().enumerate() {
+        let y = under(x, z, h, w) - sink(i, w);
+        let a = nalgebra::Vector3::new(1.0, w.left, w.ahead);
+        ata += a * a.transpose();
+        atb += a * y;
+    }
+    let s = ata.try_inverse().map_or(nalgebra::Vector3::new(atb[0] / ws.len() as f32, 0.0, 0.0), |m| m * atb);
+    Rest { y: s[0], pitch: s[2].atan(), roll: s[1].atan() }
+}
+
+/// Where across the road a car of this kind stands, nearest the class's line `want`, with no
+/// tyre on a kerb's face (each tread 4 cm clear of the kerb line), the outer one on the flags
+/// clear of the back of the pavement, and the car clear of the lane (`clear_line`). None: there
+/// is no such place.
+fn fit_line(class: Class, want: f32, kind: CarKind) -> Option<f32> {
+    let ws = wheels(kind);
+    let (t, hw) = ws.iter().fold((0.0f32, 0.0f32), |a, w| (a.0.max(w.left.abs()), a.1.max(w.hw)));
+    let kerb = class.half();
+    let back = class.corridor();
+    let least = clear_line(class) + kind.spec().w * 0.56;
+    let ok = |l: f32| {
+        l >= least - 0.01
+            && [l - t, l + t].iter().all(|o| (o - kerb).abs() >= hw + 0.04)
+            && l + t + hw <= back - 0.05
+    };
+    (0..=60).flat_map(|k| [k as f32 * 0.01, -(k as f32) * 0.01]).map(|d| want + d).find(|&l| ok(l))
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -190,6 +287,8 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
     // `lamp_off` from the centre line: on a terrace that is within a car up on the flags
     let lamp_at = crate::town::graph::lamp_off(c);
     let lamps = crate::town::graph::lamp_spots(n, e);
+    // each spot's place on the centre line, the way out to its kerb, and how far out it is
+    let mut lines: Vec<(P, P, f32)> = vec![];
     for &side in sides {
         // the last car put on this side (on the inside of a bend the kerb is shorter than the
         // centre line, so they are spaced by where they stand)
@@ -228,11 +327,18 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
                 continue;
             }
             let (p, d) = ed.at(at);
-            let line = kerb_line(c, off, kind);
+            // (one that cannot stand clear of the kerb's face is not left there)
+            let Some(line) = fit_line(c, kerb_line(c, off, kind), kind) else { continue };
             if (line - lamp_at).abs() < sp.w * 0.5 + 0.3 && lamps.iter().any(|l| l.1 == side && (l.0 - at).abs() < sp.len * 0.5 + 0.5) {
                 continue;
             }
             let q = add(p, mul(left(d), side * line));
+            // not where a place's paved site runs over the road (its paving is drawn over the kerb)
+            let reach = mul(d, sp.len * 0.5 + 0.3);
+            let side_r = mul(left(d), sp.w * 0.5 + 0.3);
+            if [add(q, add(reach, side_r)), add(q, sub(reach, side_r)), sub(q, sub(reach, side_r)), sub(q, add(reach, side_r))].iter().any(|k| crate::town::graph::on_paved_site(k[0], k[1])) {
+                continue;
+            }
             if prev.is_some_and(|(r, l)| roads::dist(q, r) < (l + sp.len) * 0.5 + 0.6) {
                 continue;
             }
@@ -240,25 +346,28 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             // facing the way the traffic on that side goes, or now and then the other way
             let with = (h >> 4) % 100 >= 14;
             let f = if with { mul(d, side) } else { mul(d, -side) };
-            // up on the kerb: the wheels on that side are on the flags (the kerb is on the car's
-            // left when it faces with the traffic)
-            let up = if line + sp.w * 0.5 > c.half() + 0.15 { crate::world::PAVE_Y } else { 0.0 };
-            let perch = if with { up } else { -up };
             let r2 = hash(e as i32, k as i32, 80);
             let color = TIRED_COLORS[(r2 % TIRED_COLORS.len() as u32) as usize];
             let panel = if (r2 >> 8) % 9 == 0 { PANEL_COLORS[((r2 >> 12) % PANEL_COLORS.len() as u32) as usize] } else { 0 };
             let panel = if panel == color { 0x7c7e7a } else { panel };
-            out.push(KerbSpot { x: q[0], z: q[1], h: f[0].atan2(f[1]), kind, color, panel, wreck: false, perch });
+            out.push(KerbSpot { x: q[0], z: q[1], h: f[0].atan2(f[1]), kind, color, panel, wreck: false });
+            lines.push((p, mul(left(d), side), line));
         }
     }
     // about one terraced street in four has a burnt-out shell left on it
     if c == Class::Terrace && pattern == Some(Pattern::Terraces) && hash(e as i32, 0, 81) % 4 == 0 && !out.is_empty() {
         let pick = (hash(e as i32, 1, 81) % out.len() as u32) as usize;
         let sp = &mut out[pick];
-        sp.wreck = true;
-        sp.panel = 0;
-        if !matches!(sp.kind, CarKind::Hatch | CarKind::Mini | CarKind::Sedan) {
-            sp.kind = CarKind::Hatch;
+        // a car, not a van: it stands where a car of its size stands
+        let line = if matches!(sp.kind, CarKind::Hatch | CarKind::Mini | CarKind::Sedan) { Some(lines[pick].2) } else { fit_line(c, kerb_line(c, off, CarKind::Hatch), CarKind::Hatch) };
+        if let Some(line) = line {
+            let q = add(lines[pick].0, mul(lines[pick].1, line));
+            (sp.x, sp.z) = (q[0], q[1]);
+            if !matches!(sp.kind, CarKind::Hatch | CarKind::Mini | CarKind::Sedan) {
+                sp.kind = CarKind::Hatch;
+            }
+            sp.wreck = true;
+            sp.panel = 0;
         }
     }
     out
@@ -401,13 +510,15 @@ impl Sim {
         c.kerb = true;
         c.asleep = true;
         c.panel = sp.panel;
-        c.perch = sp.perch;
         if sp.wreck {
             c.wreck = true;
             c.hp = 0.0;
             // long burnt out and cold: no flames, no smoke
             c.wreck_t = crate::fx::WRECK_SMOULDER;
         }
+        // on the road under its wheels: two up on the flags where it stands that far over, and
+        // a wreck down on its rims
+        c.rest = Some(rest_pose(sp.kind, sp.x, sp.z, sp.h, |i, w| if sp.wreck { wreck_sink(id, i, w.r) } else { 0.0 }));
         id
     }
 
