@@ -110,6 +110,9 @@ Header lines:
 | `clear <mark> <radius>` | the road round a mark is the scene's while it runs: no traffic, traps or passers-by are sent onto a road that passes within `radius` metres of it, and those already there go once out of sight, or all at once when a cut scene begins (`Sim::closed`, `sight.rs`). The cars at the kerbs, his own motor and the scene's own stay |
 | `clear <mark> <radius> traps` | the same for horses and traps only: the town's traps are kept off the roads within `radius` metres and those on them go (out of sight, or at a cut); cars and people come and go as ever (01-out's prison road) |
 | `done <effects>` | when the last stage is done |
+| `errand` | one of the things a day of the week before the fair offers (below, "The days before the fair"): it never begins on its own; it is offered while its `needs` hold, once a day, and begins when he presses F on its `start` mark (under a dip when its `time` is later) |
+| `hours <from> <to>` | an errand is offered only between these hours (the morning's chores: `hours 5 17`) |
+| `barks` | never played: its dialogues are lines said in passing, one per speaker and named after them (the boards' regulars, `days-neighbours`); no `start`, marks or stages |
 
 Stages run one after another (a stage whose `if` does not hold is passed over):
 
@@ -274,6 +277,29 @@ scene says, and its cast, props and vehicles are put out at once. A `clock` outs
 waits for the next cut scene or dip; an hour or more gets a dip of its own, after any
 conversation it was said in.
 
+### The days before the fair
+
+Garbo gives him "till the fair" (03); the player lives the days between, one at a time
+(`core/src/story/director/days.rs`). A calendar on the HUD under the money ("Tuesday, three days
+till the fair"): Monday is the day of the offer and of the old man (03, 04), the fair is on
+Friday. The day moves on only when he sleeps: F at the back of the varder (the chores' `bed`
+mark), a dip to black, seven in the morning at the varder. Turning in early just moves on. Each
+day offers, in any order or not at all, the `errand` scenes `story/scenes/days-*.txt`: the
+morning's chores at the hearth (`days-chores`: fire, water, hay for the cob, as in 02; a point
+of standing and "kushti"), a day's graft from the boards (the game's own jobs, no scene), and the
+evening with Abraham on its day (`days-tue`, `days-wed`, `days-thu`: one word each). The boards'
+regulars greet him once a day (`days-neighbours`, a `barks` scene; `jobs.rs` `REGULARS`).
+
+The calendar is flags, so scenes wait on it with `needs`: `days.on` (04 sets it as it ends),
+`today.<mon|tue|wed|thu>` (one at a time), `evening.<day>` (the hour has reached 17 that day, or
+he went to bed: the evening comes before the night), `days.out` (he has slept the last day). 05
+`needs ... flag:evening.wed` (Mallone stops waiting after Wednesday's lesson, or when he turns in
+without it); 06 `needs ... flag:days.out`. With no scene playing, a scene the calendar or an
+errand has made ready begins at once (or under the night's dip). Hooks: each evening with Abraham
+sets `hook.evening-<day>` as it ends, so a scene of its own (a telling) slots in after that
+evening with `needs flag:hook.evening-tue`; an errand added for a day is a new `days-*` file
+with `errand` and `needs flag:today.<day>`.
+
 A short example (beat 3's offer, abridged):
 
     scene 03-graft
@@ -365,13 +391,18 @@ Commands (`story ...` in a scenario or `do`): `start <scene>` (jump to it), `res
 story), `stop`, `flag <f> [0]`, `learn <word>`, `skip` (finish the stage, or play out a cut),
 `seek <secs>` (the cut scene from its start to that time, held there), `play` (let it run on),
 `next` (the next line), `choose <n>`, `goto` (to what the stage wants), `mount <vehicle>` (onto a
-scene vehicle), `book on|off` (the wordbook in the game), `linedur <take> <secs>`. Outside a scene
+scene vehicle), `book on|off` (the wordbook in the game), `linedur <take> <secs>`; for the days
+before the fair `days <mon|tue|wed|thu>` (the calendar on that morning, 01 to 04 done), `errand
+<id>` and `sleep` (as F at their places does, where he stands), `want <errand|bed|board>` (where
+`goto` goes with no scene on). Scenario `days` plays the week. Outside a scene
 the game command `act` makes anybody perform for a close-up (`harness/README.md`; scenario
 `faces`).
 
 Snapshot fields: `story_scene story_stage story_stage_id story_n` (stages done in this scene)
 `story_mode` (`none play job approach talk narrate choose cut`) `story_cut story_shot story_line
-story_text story_flags story_known story_words story_done story_control story_errors`.
+story_text story_flags story_known story_words story_done story_control story_errors`, and for the
+days `story_day story_daytext story_offer story_offers story_want story_want_x story_want_z
+story_bark`.
 
 ## Where the code is
 

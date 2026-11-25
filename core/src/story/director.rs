@@ -24,6 +24,9 @@ mod sight;
 use sight::*;
 mod dip;
 use dip::*;
+mod days;
+use days::*;
+pub(crate) use days::calendar_flags;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
 pub(crate) const HEARD: u8 = 1;
@@ -221,6 +224,9 @@ pub struct Director {
     fade_shown: f32,
     /// The score a scene started, while it plays (`Score`).
     score: Option<Score>,
+    /// The week before the fair: what is offered where he stands, the regulars' greetings
+    /// (`days.rs`).
+    days: Days,
 }
 
 /// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
@@ -248,7 +254,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None, days: Days::default() }
     }
 }
 
@@ -304,6 +310,8 @@ impl Director {
         self.use_key = false;
         self.skip_key = false;
         self.pick = self.pick_cmd.take();
+        // (F at an errand's place or the bed, in the week before the fair: `days.rs`)
+        self.days_input(inp);
         if !self.control {
             return;
         }
@@ -529,13 +537,8 @@ impl Director {
 
     /// The next scene whose needs are met and that is not done yet.
     pub(crate) fn next_scene(&self) -> Option<&'static Scene> {
-        story().scenes.iter().find(|s| {
-            !self.st.done.contains(&s.id)
-                && s.needs.iter().all(|(n, _)| match n {
-                    Need::Scene(id) => self.st.done.contains(id),
-                    Need::Flag(f) => self.st.flags.contains(f),
-                })
-        })
+        // (an errand begins only when he chooses it, and barks are never played: `days.rs`)
+        story().scenes.iter().find(|s| !s.errand && !s.barks && !self.st.done.contains(&s.id) && self.needs_met(s))
     }
 
     // ------------------------------------------------------------------ effects
@@ -1015,6 +1018,14 @@ impl Director {
 
     /// `story goto`: put the player (and what he is driving) at what the stage wants.
     pub fn goto(&mut self, sim: &mut Sim) {
+        if self.run.is_none() {
+            // (no scene on: where `story want` points, in the week before the fair)
+            if let Some((x, z)) = self.days.want_at {
+                let h = (x - sim.player.x).atan2(z - sim.player.z);
+                teleport(sim, x, z, h);
+            }
+            return;
+        }
         let Some(run) = self.run.as_ref() else { return };
         let sc = &story().scenes[run.sc];
         let Some(st) = sc.stages.get(run.stage) else { return };
@@ -1133,8 +1144,9 @@ impl Director {
         let join = |v: Vec<&String>| v.into_iter().cloned().collect::<Vec<_>>().join(",");
         let known: Vec<&String> = self.st.words.iter().filter(|w| *w.1 >= KNOWN).map(|w| w.0).collect();
         let esc = |s: &str| s.replace('\\', "").replace('"', "'");
+        let days = self.days_snapshot();
         format!(
-            ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{}",
+            ",\"story_scene\":\"{}\",\"story_stage\":{},\"story_stage_id\":\"{}\",\"story_n\":{},\"story_mode\":\"{}\",\"story_cut\":\"{}\",\"story_shot\":{},\"story_line\":\"{}\",\"story_text\":\"{}\",\"story_flags\":\"{}\",\"story_known\":\"{}\",\"story_words\":{},\"story_done\":\"{}\",\"story_control\":{},\"story_errors\":{}{}",
             scene,
             stage,
             sid,
@@ -1149,7 +1161,8 @@ impl Director {
             known.len(),
             join(self.st.done.iter().collect()),
             self.control,
-            self.errors.len()
+            self.errors.len(),
+            days
         )
     }
 
@@ -1196,11 +1209,22 @@ impl Director {
                 _ => {}
             }
         }
+        // a regular's greeting at a board, said in passing (`days.rs`)
+        let mut bark = false;
+        if sub.is_none() && self.run.is_none() {
+            if let Some(l) = self.bark_line() {
+                let who = story().cast(&l.speaker);
+                sub = Some(format!("{{\"who\":\"{}\",\"col\":\"{}\",\"narr\":false,\"text\":\"{}\"}}", esc(&who.map_or(l.speaker.clone(), |k| k.name.clone())), who.map_or("#ffffff", |k| k.colour.as_str()), esc(&self.render_sub(&l.text))));
+                bark = true;
+            }
+        }
         // going down (in a scene or not) is behind a fade too (`Sim::down_fade`), and so is a
         // stage set up again (`chase_again`) and a dip to black (`dip.rs`)
         let fade = fade.max(sim.down_fade()).max(self.veil / VEIL).max(self.dip_fade());
         self.fade_shown = fade;
-        let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some() || self.dip.is_some(), lb, fade, esc(&obj), self.book);
+        let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some() || self.dip.is_some() || bark, lb, fade, esc(&obj), self.book);
+        // the calendar of the week before the fair (`days.rs`)
+        let _ = write!(o, ",\"day\":\"{}\"", esc(&self.day_text().unwrap_or_default()));
         if let Some((a, b, paper)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));
             if paper {

@@ -772,6 +772,10 @@ impl Sim {
         let mut impact = 0.0f32;
         let mut explode = false;
         let is_player;
+        // what he has bought for his cob at the wagon's yard (`jobs.rs`, G7): fed, his wind
+        // lasts longer; a new harness, it comes back quicker; a better wheel, a knocked trap
+        // does not go lame
+        let kit = self.jobs.kit;
         {
             let c = &mut self.cars[i];
             let sp = c.kind.spec();
@@ -796,18 +800,20 @@ impl Sim {
                 c.bolt = (c.bolt - dt).max(0.0);
                 let bolting = c.bolt > 0.0 && !c.broken();
                 let canter = (c.push && !c.blown) || bolting;
+                let mine = c.driver == Driver::Player;
+                let kit = if mine { kit } else { 0 };
                 if vf > TRAP_TROT + 0.8 && !bolting {
-                    c.wind = (c.wind - dt / 9.0).max(0.0);
+                    c.wind = (c.wind - dt / if kit & crate::jobs::KIT_FEED != 0 { 13.0 } else { 9.0 }).max(0.0);
                     if c.wind <= 0.0 {
                         c.blown = true;
                     }
                 } else {
-                    c.wind = (c.wind + dt / 16.0).min(1.0);
+                    c.wind = (c.wind + dt / if kit & crate::jobs::KIT_HARNESS != 0 { 10.0 } else { 16.0 }).min(1.0);
                     if c.wind > 0.4 {
                         c.blown = false;
                     }
                 }
-                let hold = if c.hp < sp.hp * 0.4 { TRAP_TROT * 0.75 } else { TRAP_CANTER } * if on_sand { 0.8 } else { 1.0 };
+                let hold = if c.hp < sp.hp * 0.4 && kit & crate::jobs::KIT_WHEEL == 0 { TRAP_TROT * 0.75 } else { TRAP_CANTER } * if on_sand { 0.8 } else { 1.0 };
                 let (tgt, rate) = if c.broken() {
                     (0.0, 8.0)
                 } else if bolting {

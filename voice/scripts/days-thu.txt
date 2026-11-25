@@ -1,0 +1,41 @@
+VOICE SCRIPT: days-thu "An evening with Abraham" (act 1, beat 4)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/days-thu.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+6 takes, 0 recorded.
+
+take     days-thu.f1
+speaker  Abraham (abraham)
+line     Tomorrow's the fair. You'll want your wits about you.
+file     voice/takes/days-thu.f1.wav  (not recorded yet)
+
+take     days-thu.f2
+speaker  Ladjo (ladjo)
+line     And the gry shod, and the trap...
+romanes  gry = GRY, to rhyme with dry (horse)
+note     the trap is burnt; he stops
+file     voice/takes/days-thu.f2.wav  (not recorded yet)
+
+take     days-thu.f3
+speaker  Abraham (abraham)
+line     There'll be traps at the fair. And grys. And men who chored both.
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/days-thu.f3.wav  (not recorded yet)
+
+take     days-thu.f4
+speaker  Abraham (abraham)
+line     Go on, then. kushti bak.
+romanes  kushti bak = KUSH-tee BAK (good luck)
+note     the phrase from the first night, said right
+file     voice/takes/days-thu.f4.wav  (not recorded yet)
+
+take     days-thu.f5
+speaker  Ladjo (ladjo)
+line     You say that to a man who's going.
+note     his own words given back to him
+file     voice/takes/days-thu.f5.wav  (not recorded yet)
+
+take     days-thu.f6
+speaker  Abraham (abraham)
+line     I do.
+file     voice/takes/days-thu.f6.wav  (not recorded yet)
+

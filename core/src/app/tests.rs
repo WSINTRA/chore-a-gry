@@ -327,7 +327,12 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + "Till the fair" (story/director/days.rs, G7, G8): the snapshot's new `story_day
+    // story_daytext story_offer story_offers story_want story_want_x story_want_z story_bark`
+    // (empty or 0 all run) and `kit` (0); the save's new `kit=0`; the story panel's new `day`
+    // (""); the lent van's toast no longer names a giver ("HOT LOAD: A VAN LENT FOR 30% OF THE
+    // TAKE"). TOLD_DUMP against its base differs in exactly these and nothing else
+    const GOLDEN: u64 = 0x51543586c3c19f55;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

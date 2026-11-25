@@ -1,6 +1,6 @@
 VOICE: abraham-old (parts: The Puro, years on)
 Made by the story pipeline. Do not edit.
-46 takes, 46 recorded.
+48 takes, 46 recorded.
 
 take     01-out.n0
 scene    01-out "Out"
@@ -326,4 +326,20 @@ speaker  The Puro, years on (narrator)
 line     Right. The fire's low. Who wants to hear about the horses?
 note     warm; the end
 file     voice/takes/12-the-papers.p9.opus  (recorded)
+
+take     days-chores.k-tue
+scene    days-chores "Morning chores"
+speaker  The Puro, years on (narrator)
+line     Every morning that week he did the camp before the Garth was up. Fire, water, hay. A man's yard tells you about him.
+note     fond; this is how he knew him
+only     on one branch of a choice
+file     voice/takes/days-chores.k-tue.wav  (not recorded yet)
+
+take     days-chores.k-thu
+scene    days-chores "Morning chores"
+speaker  The Puro, years on (narrator)
+line     The morning after, he fed the cob and kept his back to where the trap had stood.
+note     quiet; let it sit
+only     on one branch of a choice
+file     voice/takes/days-chores.k-thu.wav  (not recorded yet)
 

@@ -52,7 +52,8 @@ stage kettle deliver water brazier
 
 stage tea say tea
 
-done flag slice.done
+# (and the week before the fair begins: the days, director/days.rs)
+done flag slice.done; flag days.on
 
 # ------------------------------------------------------------------ dialogue
 

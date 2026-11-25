@@ -33,6 +33,8 @@ pub(super) struct Dip {
     clock: f32,
     /// Seconds waited for a take to finish before fading.
     waited: f32,
+    /// The night: he has gone to bed in the varder (`days.rs`).
+    sleep: bool,
 }
 
 /// Hours between two times of day, either way round the clock.
@@ -49,10 +51,15 @@ impl Director {
         let teleport = matches!(sc.start, Some(Start::Teleport(_)));
         let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && hours_apart(self.hour, h) > SAME_HOUR);
         if teleport || later || self.clock != 0.0 {
-            self.dip = Some(Dip { t: OUT * self.fade_shown.clamp(0.0, 1.0), black: false, scene: Some(id.to_string()), clock: 0.0, waited: 0.0 });
+            self.dip = Some(Dip { t: OUT * self.fade_shown.clamp(0.0, 1.0), black: false, scene: Some(id.to_string()), clock: 0.0, waited: 0.0, sleep: false });
         } else {
             self.start(sim, id, false);
         }
+    }
+
+    /// A dip of the days' own (`days.rs`): to an errand at a later hour, or the night.
+    pub(super) fn dip_to(&mut self, scene: Option<String>, sleep: bool) {
+        self.dip = Some(Dip { t: 0.0, black: false, scene, clock: 0.0, waited: 0.0, sleep });
     }
 
     /// Each frame: the dip under way, or one for a `clock` that has been waiting.
@@ -62,7 +69,7 @@ impl Director {
             let busy = matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Cut(_))) || matches!(self.run.as_ref().map(|r| &r.phase), Some(Phase::Talk(t)) if t.control);
             if !busy {
                 let clock = std::mem::take(&mut self.clock);
-                self.dip = Some(Dip { t: 0.0, black: false, scene: None, clock, waited: 0.0 });
+                self.dip = Some(Dip { t: 0.0, black: false, scene: None, clock, waited: 0.0, sleep: false });
             }
         }
         let Some(mut d) = self.dip.take() else { return };
@@ -92,6 +99,11 @@ impl Director {
             self.out.push(Out::Clock(clock));
         }
         self.clear_left(sim);
+        if d.sleep {
+            self.night(sim);
+            self.settle = true;
+            return;
+        }
         match &d.scene {
             Some(id) => {
                 self.start_at(sim, id, false, true);

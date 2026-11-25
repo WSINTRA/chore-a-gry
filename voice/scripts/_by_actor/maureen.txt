@@ -1,6 +1,6 @@
 VOICE: maureen (parts: Maureen)
 Made by the story pipeline. Do not edit.
-19 takes, 19 recorded.
+20 takes, 19 recorded.
 
 take     02-the-green.m1
 scene    02-the-green "The Green"
@@ -124,4 +124,11 @@ speaker  Maureen (maureen)
 line     Go on. And don't you come back here, d'you hear me? Not ever. Go and be happy somewhere.
 note     crying a bit and cross about it
 file     voice/takes/11-the-road-back.m9.opus  (recorded)
+
+take     days-neighbours.g-maureen
+scene    days-neighbours "The regulars"
+speaker  Maureen (maureen)
+line     There's work on the board if you want it, love. Hay, mostly. Same as ever.
+note     over the fence, pegging washing
+file     voice/takes/days-neighbours.g-maureen.wav  (not recorded yet)
 

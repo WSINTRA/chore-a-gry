@@ -60,6 +60,15 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
         "mount" => d.mount(sim, a(1)),
         "book" => d.book = a(1) != "off",
         "linedur" => d.take_length(a(1), a(2).parse().unwrap_or(0.0)),
+        // the week before the fair (director/days.rs): the calendar on a day, an errand begun or
+        // the night slept where he stands (as F at its place does), where `story goto` goes
+        "days" => d.set_day(sim, a(1)),
+        "errand" => match data::story().scene_index(a(1)).filter(|i| data::story().scenes[*i].errand) {
+            Some(i) => d.begin_errand(sim, i),
+            None => d.errors.push(format!("story errand: no errand {}", a(1))),
+        },
+        "sleep" => d.sleep(),
+        "want" => d.set_want(sim, a(1)),
         _ => return false,
     }
     true
@@ -72,7 +81,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
 pub(crate) struct Scenes;
 
 /// The snapshot fields of `Director::snapshot` (harness/docs/story.md).
-const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors"];
+const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors", "story_day", "story_daytext", "story_offer", "story_offers", "story_want", "story_want_x", "story_want_z", "story_bark"];
 
 impl crate::feature::Feature for Scenes {
     fn name(&self) -> &'static str {

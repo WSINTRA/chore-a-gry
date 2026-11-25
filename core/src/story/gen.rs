@@ -478,7 +478,8 @@ pub fn outputs(story: &Story, takes: &[String], music: &[String]) -> Vec<(String
         v.push((format!("voice/scripts/_by_actor/{}.txt", voice), text));
     }
     v.push(("voice/manifest.json".into(), manifest(story, takes, music)));
-    for sc in &story.scenes {
+    // (barks are never played as a scene: no scenario)
+    for sc in story.scenes.iter().filter(|s| !s.barks) {
         v.push((format!("harness/scenarios/story-{}.hw", sc.id), scenario(story, sc)));
     }
     v

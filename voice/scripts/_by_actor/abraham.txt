@@ -1,6 +1,6 @@
 VOICE: abraham (parts: Abraham)
 Made by the story pipeline. Do not edit.
-34 takes, 34 recorded.
+45 takes, 34 recorded.
 
 take     04-the-old-man.k1
 scene    04-the-old-man "The old man"
@@ -249,4 +249,80 @@ speaker  Abraham (abraham)
 line     I'll sit when I'm ready.
 note     sitting
 file     voice/takes/12-home.h5.opus  (recorded)
+
+take     days-thu.f1
+scene    days-thu "An evening with Abraham"
+speaker  Abraham (abraham)
+line     Tomorrow's the fair. You'll want your wits about you.
+file     voice/takes/days-thu.f1.wav  (not recorded yet)
+
+take     days-thu.f3
+scene    days-thu "An evening with Abraham"
+speaker  Abraham (abraham)
+line     There'll be traps at the fair. And grys. And men who chored both.
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/days-thu.f3.wav  (not recorded yet)
+
+take     days-thu.f4
+scene    days-thu "An evening with Abraham"
+speaker  Abraham (abraham)
+line     Go on, then. kushti bak.
+romanes  kushti bak = KUSH-tee BAK (good luck)
+note     the phrase from the first night, said right
+file     voice/takes/days-thu.f4.wav  (not recorded yet)
+
+take     days-thu.f6
+scene    days-thu "An evening with Abraham"
+speaker  Abraham (abraham)
+line     I do.
+file     voice/takes/days-thu.f6.wav  (not recorded yet)
+
+take     days-tue.e1
+scene    days-tue "An evening with Abraham"
+speaker  Abraham (abraham)
+line     You came back, then. Sit down, the kettle's on.
+file     voice/takes/days-tue.e1.wav  (not recorded yet)
+
+take     days-tue.e2
+scene    days-tue "An evening with Abraham"
+speaker  Abraham (abraham)
+line     That red thing round your neck. That's a diklo.
+romanes  diklo = DIK-lo (neckerchief)
+note     pointing with his mug
+file     voice/takes/days-tue.e2.wav  (not recorded yet)
+
+take     days-tue.e4
+scene    days-tue "An evening with Abraham"
+speaker  Abraham (abraham)
+line     Then wear it like he did. Knot to the side, not under your chin like a cowboy.
+note     amused, and meaning it
+file     voice/takes/days-tue.e4.wav  (not recorded yet)
+
+take     days-tue.e6
+scene    days-tue "An evening with Abraham"
+speaker  Abraham (abraham)
+line     One word a night, mind. Same as the tea: too much and you'll not sleep.
+file     voice/takes/days-tue.e6.wav  (not recorded yet)
+
+take     days-wed.w1
+scene    days-wed "An evening with Abraham"
+speaker  Abraham (abraham)
+line     Give us that harness. The trace is going. Pass us the churi.
+romanes  churi = CHOO-ree (knife)
+note     holding his hand out without looking up
+file     voice/takes/days-wed.w1.wav  (not recorded yet)
+
+take     days-wed.w3
+scene    days-wed "An evening with Abraham"
+speaker  Abraham (abraham)
+line     The churi. A man with a churi and some waxed thread can mend anything but a marriage.
+romanes  churi = CHOO-ree (knife)
+note     pleased with that one
+file     voice/takes/days-wed.w3.wav  (not recorded yet)
+
+take     days-wed.w5
+scene    days-wed "An evening with Abraham"
+speaker  Abraham (abraham)
+line     My mother. In the same words, near enough. She'd have had that trace off and on again by now.
+file     voice/takes/days-wed.w5.wav  (not recorded yet)
 
