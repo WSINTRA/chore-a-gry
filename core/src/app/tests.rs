@@ -277,7 +277,8 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
     // + the lip-sync assessment: the snapshot's read-only `mouth` and `mouth_other` fields; nothing else
-    const GOLDEN: u64 = 0xc5675690313e15eb;
+    // + P33/P37: the snapshot's new `fx_stand_ins` (0 all run); diffing TOLD_DUMP against the last golden's stream, that field is the only change (the knockdown, shop and hat changes tell nothing here)
+    const GOLDEN: u64 = 0xe47d5fdf4a80b263;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

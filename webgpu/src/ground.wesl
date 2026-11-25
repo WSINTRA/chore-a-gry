@@ -65,10 +65,18 @@ fn fragment(
     color = color * mix(1.0, 0.58, damp);
     color = mix(color, color * 0.72, puddle);
     pbr_input.material.base_color = vec4<f32>(color, pbr_input.material.base_color.a);
+    // At the shore the water first fills the surface's relief (the normal goes flat), and then
+    // each speck of the surface (2.5 cm) is either under standing water or not: its roughness is
+    // the damp road's or the mirror's, never one between. A roughness ramped from 0.34 down to
+    // 0.05 passed through the 0.1-0.25 whose highlight is the broadest bright one for a low sun,
+    // and every puddle had a white rim round it (P37); the specks average the two looks instead.
+    let filled = smoothstep(0.0, 0.4, puddle);
+    let still = smoothstep(0.3, 1.0, puddle);
+    let deep = select(0.0, 1.0, hash2(floor(p * 40.0)) < still);
     var rough = mix(rough_in, min(rough_in, 0.34), damp);
-    rough = mix(rough, 0.05, puddle);
+    rough = mix(rough, 0.05, deep);
     pbr_input.material.perceptual_roughness = rough;
-    var n = normalize(mix(pbr_input.N, mesh_n, puddle));
+    var n = normalize(mix(pbr_input.N, mesh_n, filled));
     if wet.params.w > 0.0 && puddle > 0.01 {
         let tilt = rain_rings(p, view_bindings::globals.time) * 0.25 * wet.params.w * puddle;
         n = normalize(n + vec3<f32>(tilt.x, 0.0, tilt.y));

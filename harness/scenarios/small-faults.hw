@@ -1,0 +1,81 @@
+# The small model and texture faults of the playthrough (harness/tasks/playthrough.md, P33, P37), each where it was seen: run on both clients
+# P33: a damaged engine smokes; on WebGL its puffs stood over the car as white and black octahedra (fallback nodes; now none)
+time 16
+tp -483.4 -557.3 -1.625
+wait 3
+spawn hatch
+mount
+carhp 30
+wait 1
+tap f
+until in_car == false 4
+wait 6
+orbit 30 9 4 1
+wait 1
+shot steam
+orbit off
+mount
+carhp 15
+wait 0.5
+tap f
+until in_car == false 4
+wait 5
+orbit 30 9 4 1
+wait 1
+shot smoke
+expect fx_stand_ins == 0
+orbit off
+# P37: Abraham's hat sits on his head, not over it (seen from below, as in 04's close-ups)
+time 15
+tp -40 -30 3.14
+wait 0.6
+ped cast abraham
+wait 0.4
+act ped look cam
+act ped cam 20 1.2 1.45
+wait 1.2
+shot abraham-hat
+act ped cam 90 0.9 1.65
+wait 0.6
+shot abraham-hat-side
+act off
+# P37: the backs of the High Street shops on the side street: doors and bins on the flags, not on the wall
+time 8.5
+tp -452.5 -571.3 -4.788
+wait 3
+orbit 130 7 2.2 1
+wait 1
+shot shop-backs
+orbit off
+# P37: the bus station parade: no two shop fronts the same side by side
+photo -688.3 4 -530.5 -691.4 3 -560
+wait 2
+shot parade
+photo off
+# P37: a man knocked down goes over backwards; he is not flung a metre into the air
+time 15
+box venue fair
+cash 0
+wait 2.5
+tap f
+until bout == gather 5
+wait 2
+box auto on
+box edge 4
+until bout == count 90
+burst knockdown 6 0.15
+box auto off
+box edge 1
+# P37: puddles after rain without white rims (WebGPU)
+time 8
+tp -849.1 -588.7 2.326
+wait 3
+orbit 180 11 8 0
+wait 2
+shot puddles
+orbit off
+# P37: Raven Gill Lane, an unmade track over the moor (was a lime-green ribbon)
+time 7.5
+tp -1978.6 -1304.2 -2.05
+wait 4
+shot raven-gill-lane

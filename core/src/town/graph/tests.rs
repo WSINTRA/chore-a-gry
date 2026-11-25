@@ -163,13 +163,15 @@ const TILES: &[(&str, f32, f32)] = &[
 ];
 
 /// What each tile hashed to when this was written (see `check` to update it).
+/// Re-blessed: P37 (`Gen::parade_backs`): howe bank estate's near tile, its parade's yard doors
+/// and bins stood on the ground; its far stand-in as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0x0bd9e27f60bf37d4, 0xb11b95e9caa4f209),
     ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
     ("high street", 0x6d7a55054da7821f, 0xc3c28b2dd2b0144a),
     ("staithe bank terraces", 0x5076a88581ba9a54, 0x4482c1aef16c2e6a),
     ("the heights", 0xed50350ca6f4a708, 0xe7a05a0397f69f2a),
-    ("howe bank estate", 0xcea58ab328633f8f, 0x25ffbbe639286c07),
+    ("howe bank estate", 0x6415e2aadbc38aff, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
@@ -281,4 +283,26 @@ fn sheep_are_only_put_down_on_grass() {
     assert!(coats.iter().filter(|c| **c > 0).count() >= 3, "coats {coats:?}");
     // none on the prison's apron, whatever the field beyond it
     assert!(!graze_ok([124.0, -2160.0], field_at([124.0, -2160.0]).0, false, 0.0));
+}
+
+/// P37: the shops of a High Street row never show the same front side by side (the bus station
+/// parade read KEBAB KING, KEBAB KING; the shuttered ones showed one graffiti over and over).
+#[test]
+fn no_two_shops_side_by_side_have_the_same_front() {
+    let n = crate::roads::net();
+    let (mut pairs, mut same) = (0, vec![]);
+    for (i, p) in n.plots.iter().enumerate() {
+        if p.kind != crate::roads::layout::PlotKind::Shop {
+            continue;
+        }
+        if let Some(l) = super::row_neighbours(n, i as u32).0.filter(|l| l.kind == p.kind) {
+            let k = n.plots.iter().position(|q| std::ptr::eq(q, l)).unwrap() as u32;
+            pairs += 1;
+            if super::row_shop(n, i as u32) == super::row_shop(n, k) {
+                same.push((p.x, p.z));
+            }
+        }
+    }
+    assert!(pairs > 100, "only {pairs} shops beside shops");
+    assert!(same.is_empty(), "the same front side by side at {same:?}");
 }

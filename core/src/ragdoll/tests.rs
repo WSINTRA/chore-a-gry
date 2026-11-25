@@ -40,8 +40,13 @@ fn check_whole(rd: &Ragdoll, t: f32) {
 fn a_new_body_stands_as_the_figure_did_facing_its_way() {
     for h in [0.0f32, 0.4, 1.7, -2.6] {
         let rd = knocked(h, V3::zeros(), 1);
+        // raised as a whole (by what the ground under the lower foot asks, about 7 cm) so that
+        // the feet, points of radius POINT_R, start on the ground and not in it
         let gy = ground_y(AT.0, AT.1);
-        assert!((rd.hips() - v3(AT.0, gy + 0.82, AT.1)).norm() < 1e-4 && (rd.chest().y - gy - 1.45).abs() < 1e-4);
+        let lift = rd.hips().y - gy - 0.82;
+        assert!((0.0..0.12).contains(&lift), "raised {lift}");
+        assert!((rd.hips() - v3(AT.0, gy + lift + 0.82, AT.1)).norm() < 1e-4 && (rd.chest().y - gy - lift - 1.45).abs() < 1e-4);
+        assert!(rd.p[6].y.min(rd.p[7].y) >= ground_y(rd.p[6].x, rd.p[6].z).min(ground_y(rd.p[7].x, rd.p[7].z)) + POINT_R - 1e-4);
         let d = crate::math::wrap_angle(rd.heading() - h);
         assert!(d.abs() < 1e-4, "made facing {h}, reads {}", rd.heading());
         for (k, (a, b)) in LINKS.iter().enumerate() {
@@ -177,5 +182,24 @@ fn a_body_thrown_at_a_wall_stops_at_it() {
 impl Ragdoll {
     fn clone_for_test(&self) -> Ragdoll {
         Ragdoll { p: self.p, prev: self.prev, len: self.len, t: self.t, rest: self.rest, frozen: self.frozen, ldt: self.ldt }
+    }
+}
+
+/// P37: a man knocked down where he stands goes over backwards; he is not flung feet first a
+/// metre into the air (the feet began in the ground and were shot out of it).
+#[test]
+fn a_man_knocked_down_where_he_stands_is_not_thrown_up() {
+    let world = World::default();
+    for (h, seed) in [(0.0f32, 1), (1.2, 7), (-2.0, 19), (2.9, 33)] {
+        // the fists' knockdown: backwards off his feet, a little up
+        let back = v3(-h.sin(), 0.0, -h.cos());
+        let mut rd = knocked(h, back * 2.2 + v3(0.0, 0.35, 0.0), seed);
+        let gy = ground_y(AT.0, AT.1);
+        let mut top_feet = 0.0f32;
+        for _ in 0..90 {
+            rd.step(&world, &[], DT);
+            top_feet = top_feet.max(rd.p[6].y.min(rd.p[7].y) - gy);
+        }
+        assert!(top_feet < 0.18, "heading {h}: both feet went {top_feet:.2} m up");
     }
 }

@@ -316,11 +316,19 @@ from `report.html` and from the frames.
 
 ## Light, materials and the WebGL client
 
-- [ ] **P33 WebGL: white octahedra float over the Savemore car park and the High Street; cars
+- [x] **P33 WebGL: white octahedra float over the Savemore car park and the High Street; cars
   unpainted.** `gl-1/08-the-ordeal` 2:02-4:44 (`frames/t00282.jpg`, `t00122.jpg`); a pale one also on
   WebGPU by the market (`gpu-1/08-the-ordeal/ev/e000007.jpg`). Looks like a fallback mesh where a
   model failed. Likely `game/src/backend.rs`, `core/src/meshgen.rs` (a newly shipped model).
   Fixed when: none in `gl-1` 08.
+  (Done. Not a model: the WebGL client draws no sprites, and `fx.rs` stood a plain diamond in for
+  each one; a damaged engine's steam (white) and smoke (black) puffs were octahedra metres across
+  over every car the traffic and the driver had knocked about. Smoke has no stand-in now (flames,
+  embers, debris and drops keep theirs). Snapshot field `fx_stand_ins` counts the stand-ins
+  showing; it stayed 0 through `fix-gl/08-the-ordeal`, with no octahedra in its frames; scenario
+  `small-faults`. A test checks every texture and model the core draws has a source on WebGL
+  (shipped PNG in `game/assets/` or a generator of its own, not the sky fallback). The pale one
+  on WebGPU by the market is a job marker, as meant. No unpainted cars were found in either run.)
 - [ ] **P34 WebGL: far tower blocks are see-through streaked ghosts over the sky.**
   `gl-1/02-the-green` 0:22 (`ev/e000228.jpg`), also 01 and 08. Likely `game/src/backend.rs` far
   stand-in material. Fixed when: the towers are solid on WebGL.
@@ -340,6 +348,13 @@ from `report.html` and from the frames.
   `01-out/ev/e000313.jpg`); a red cube and blue slabs on High Street walls (`01` 2:08); the bus
   station parade repeats KEBAB KING and one graffiti (`01` 0:49); puddles with white rims (`06` 2:44);
   Raven Gill Lane a glowing lime ribbon (`07` 10:30). Fixed when: each is gone from its frame.
+  (Done but the mouths, which go with the face work. The hat sits 1.5 cm lower (`person_kit.trilby`,
+  re-baked); the ragdoll no longer starts with its feet in the ground, which flung a man knocked
+  down into the air; the red cube and blue slabs were a parade's bins and yard doors built at its
+  front floor and hung on the lower back wall, now on the ground (`Gen::parade_backs`); shop
+  plots take the parade's fronts in order along their row (`row_shop`); WebGPU puddles have no
+  roughness band at the shore (`ground.wesl`); tracks are mud and shingle (`T_BANK`). Scenario
+  `small-faults`, before and after on both clients.)
 
 ## HUD and sound
 

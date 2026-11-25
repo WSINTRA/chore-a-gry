@@ -828,7 +828,9 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
                 }
             }
             Class::Alley => g.ribbon(T_COBBLE, a, b, -half, half, SKIN),
-            Class::Track => g.ribbon(T_FIELD, a, b, -half, half, SKIN),
+            // an unmade track: peaty mud, shingle and a tussock or two (in pasture's meadow grass
+            // it read as a glowing lime ribbon across the moor, and grew the grass of a field)
+            Class::Track => g.ribbon(T_BANK, a, b, -half, half, SKIN),
             Class::Path => path_surface(g, a, b, half),
             _ => {
                 g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
@@ -1865,6 +1867,22 @@ fn yard_ends(n: &Net, i: u32, back: f32) -> (f32, bool) {
     (l.and_then(yard_back).map_or(back, |b| b.max(back)), r.and_then(yard_back).is_none())
 }
 
+/// The shop front of a one-bay shop plot: the next of `PARADE_SHOPS` after its left-hand
+/// neighbour's, counted from the first shop of its row (`row_neighbours`), where the list starts
+/// at a point of the row's own, so that a High Street of single shops never puts the same front
+/// twice side by side (each drew its own at random, and the bus station parade read KEBAB KING,
+/// KEBAB KING).
+fn row_shop(n: &Net, i: u32) -> usize {
+    let (mut first, mut along) = (i, 0usize);
+    while along < 64 {
+        let Some(l) = row_neighbours(n, first).0.filter(|l| l.kind == PlotKind::Shop) else { break };
+        // (the neighbour's index: where it lies in `plots`)
+        first = ((l as *const roads::Plot as usize - n.plots.as_ptr() as usize) / std::mem::size_of::<roads::Plot>()) as u32;
+        along += 1;
+    }
+    PARADE_SHOPS[(along + hash(first as i32, 41, 6) as usize) % PARADE_SHOPS.len()]
+}
+
 fn build_plot(g: &mut Gen, n: &Net, i: u32) {
     let p = &n.plots[i as usize];
     g.rng = Rng(hash(i as i32, 77, 5));
@@ -1910,7 +1928,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             let centre = n.layout.districts.get(p.district as usize).is_some_and(|d| d.pattern == Pattern::Centre);
             let uppers = if centre { 2 + (hash(i as i32, 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
             let f = frame(0.0);
-            g.parade(&f, 1, uppers, None);
+            g.parade(&f, 1, uppers, Some(row_shop(n, i)));
             if let Some(zb) = yard_back(p) {
                 // the yard: its own wall on the left (to the back of the deeper of it and the
                 // yard beside it), the right one the neighbour's unless it ends the row, the back
