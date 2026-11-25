@@ -324,8 +324,9 @@ from `report.html` and from the frames.
 - [ ] **P34 WebGL: far tower blocks are see-through streaked ghosts over the sky.**
   `gl-1/02-the-green` 0:22 (`ev/e000228.jpg`), also 01 and 08. Likely `game/src/backend.rs` far
   stand-in material. Fixed when: the towers are solid on WebGL.
-- [ ] **P35 The prison gate is a flat black slab** (both clients). `gpu-1/01-out` 0:19
+- [x] **P35 The prison gate is a flat black slab** (both clients). `gpu-1/01-out` 0:19
   (`ev/e000190.jpg`), `gl-1/01-out` (`ev/e000187.jpg`). Fixed when: the gate has a material.
+  Done: HMP North Sands' gatehouse (`town/gatehouse.rs`, `prop_prisongate`): stone arch, dark green studded gates with a wicket, lit at night; `prison-gate` scenario.
 - [ ] **P36 Night: too dark to see him, windows blown white, faces blown out.** `08-the-ordeal`
   3:27-3:44 black but one lamp (`ev/e002073.jpg`); `09-the-exchange` first minute (`frames/t00004.jpg`);
   shop windows flat white at night (`08` 4:16); his face white then black under a passing light at
