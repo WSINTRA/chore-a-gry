@@ -49,6 +49,13 @@ impl Director {
     /// One frame of the story, after the simulation has stepped.
     pub fn update(&mut self, sim: &mut Sim, dt: f32) {
         self.time += dt;
+        // what is in sight is what the last frame showed: a shot of the scene's, while it has
+        // one, not the follow camera the simulation has just moved (`sight.rs`)
+        if let Some((p, t, fov)) = self.camera {
+            sim.cam.pos = crate::math::v3(p[0], p[1], p[2]);
+            sim.cam.target = crate::math::v3(t[0], t[1], t[2]);
+            sim.cam.fov = fov;
+        }
         // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
         self.unseen(sim);
