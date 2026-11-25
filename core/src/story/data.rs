@@ -524,7 +524,7 @@ impl Story {
         self.scenes.iter().position(|s| s.id == id)
     }
     pub fn cue(&self, id: &str) -> Option<&Cue> {
-        self.music.iter().find(|c| c.id == id)
+        self.music.iter().find(|c| c.id == split_cue(id).0)
     }
 }
 
@@ -736,6 +736,15 @@ pub(crate) fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Ru
     r
 }
 
+/// A music cue as a scene gives it: `<cue>` or `<cue> hold` (the score is not faded when play
+/// comes back: it plays on until a `music stop` or another cue). Returns the cue and the hold.
+pub(crate) fn split_cue(s: &str) -> (&str, bool) {
+    match s.strip_suffix(" hold") {
+        Some(c) => (c, true),
+        None => (s, false),
+    }
+}
+
 pub(crate) fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
     let mut p = P { file, issues };
     let mut v = vec![];
@@ -802,6 +811,7 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "cash" if g.len() == 2 => Effect::Cash(num(g.get(1)).unwrap_or(0)),
             "rep" if g.len() == 2 => Effect::Rep(num(g.get(1)).unwrap_or(0)),
             "music" if g.len() == 2 => Effect::Music(a(1)),
+            "music" if g.len() == 3 && g[2] == "hold" => Effect::Music(format!("{} hold", g[1])),
             "goto" if g.len() == 2 => Effect::Goto(a(1)),
             "toast" if g.len() == 2 => Effect::Toast(a(1)),
             "clock" if g.len() == 2 => Effect::Clock(num(g.get(1)).unwrap_or(0.0)),
@@ -977,7 +987,7 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
         "gesture" if t.len() >= 4 => Ev::Gesture { cast: a(2), gesture: a(3) },
         "line" if t.len() >= 3 => Ev::Line { key: a(2) },
         "sound" if t.len() >= 3 => Ev::Sound { name: a(2) },
-        "music" if t.len() >= 3 => Ev::Music { cue: a(2) },
+        "music" if t.len() >= 3 => Ev::Music { cue: if t.get(3).is_some_and(|h| h == "hold") { format!("{} hold", t[2]) } else { a(2) } },
         "fade" if t.len() >= 4 && (t[2] == "in" || t[2] == "out") => Ev::Fade { out: t[2] == "out", secs: num(t.get(3)).unwrap_or(1.0) },
         "title" if t.len() >= 4 => {
             let (b, secs) = if t.len() >= 5 { (a(3), num(t.get(4)).unwrap_or(3.0)) } else { (String::new(), num(t.get(3)).unwrap_or(3.0)) };
@@ -1088,7 +1098,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 }
             }
             "time" => s.hour = num(t.get(1)),
-            "music" => s.music = Some(a(1)),
+            "music" => s.music = Some(if t.get(2).is_some_and(|h| h == "hold") { format!("{} hold", a(1)) } else { a(1) }),
             "start" => {
                 s.start = Some(match t.get(2).map(|s| s.as_str()) {
                     Some("teleport") => Start::Teleport(a(1)),

@@ -313,7 +313,14 @@ fn what_the_page_is_told_is_as_it_was() {
     // after put out a passer-by more from 589 (`humans`). The branch's own TOLD_DUMP against
     // its base (e48a39c) differs in exactly these three fields (its note that it was
     // byte-identical was wrong)
-    const GOLDEN: u64 = 0x7a35da453150de11;
+    // + HUD and sound P38-P41 (no free-play toasts in a story scene, the stand-down set as the
+    // scene begins): 01-out begins (frame 530) with him in Marshby Bank, no longer found then
+    // (no NEW PATCH toast and no district toasts: `toast` 13 -> 10, no `sfx discover`, the
+    // `audio` call's last value 0, `cash` 60 not 80 in the HUD, snapshot and save's `disc=`);
+    // the heat and lookouts are let go a frame sooner (`heat`, `heat_points`,
+    // `gang_lookouts` at 531); two map `blips` a metre off. The branch's own TOLD_DUMP against
+    // its base differs in exactly these fields
+    const GOLDEN: u64 = 0xea8a79c05be6bdee;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

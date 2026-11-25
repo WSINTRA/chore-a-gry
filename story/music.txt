@@ -10,6 +10,8 @@
 # Still guesses from the titles (docs/STORY.md section 7): take-what-is-yours for the cob job
 # (02), the-boot for Mallone's motors (05, 11-the-road-back), north-wind-saviour at the horse
 # fair (06, chosen before the release took it).
+# The score plays over staged moments only and fades two seconds into play (`music <cue> hold`
+# keeps it): each cue is started on the cut, narration or line nearest its beat.
 #
 #   cue   "file under assets/music"
 

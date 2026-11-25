@@ -35,7 +35,7 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #cross { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-5px 0 0 -5px; border:2px solid #fff; border-radius:50%; box-shadow:0 0 3px #000, inset 0 0 2px #000; }
 #prompt { position:absolute; left:50%; bottom:22%; transform:translateX(-50%); font-size:20px; font-weight:700; background:rgba(13,16,32,.7); padding:7px 16px; border-radius:20px; display:none; }
 #prompt kbd { background:#fff; color:#111; border-radius:5px; padding:1px 8px; margin-right:8px; text-shadow:none; font-family:inherit; }
-#toast { position:absolute; left:50%; top:15%; transform:translateX(-50%); font-size:26px; font-weight:800; font-style:italic; letter-spacing:1px; opacity:0; transition:opacity .3s; text-align:center; white-space:nowrap; }
+#toast { position:absolute; left:50%; top:15%; transform:translateX(-50%); font-size:26px; font-weight:800; font-style:italic; letter-spacing:1px; opacity:0; transition:opacity .3s; text-align:center; width:max-content; max-width:calc(100vw - 40px); }
 #big { position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; background:rgba(10,8,20,.45); }
 #big h1 { font-size:clamp(48px,9vw,120px); margin:0; font-style:italic; font-weight:900; letter-spacing:4px; color:var(--pink); text-shadow:0 5px 0 #000, 0 0 40px rgba(255,63,164,.6); }
 #big p { font-size:24px; margin:8px 0 0; font-weight:600; }
@@ -122,7 +122,25 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #sbook li, #book li { font-size:16px; padding:2px 0; break-inside:avoid; }
 #sbook li b, #book li b { color:var(--gold); font-size:18px; margin-right:6px; }
 #sbook li.heard, #book li.heard { opacity:.55; }
-#hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #banner { visibility:hidden; }
+#hud.cine #job, #hud.cine #mark, #hud.cine #prompt, #hud.cine #cross, #hud.cine #bl, #hud.cine #tr, #hud.cine #br, #hud.cine #radio, #hud.cine #work, #hud.cine #toast, #hud.cine #banner, #hud.cine #big { visibility:hidden; }
+/* where the panels that come and go sit is measured every frame (main.js layoutHud); on a small
+   screen the corner blocks are smaller to leave the middle room */
+@media (max-width:640px), (max-height:480px) {
+  #map { width:120px; height:120px; }
+  #bl { max-width:38vw; }
+  #bl .bar, #br .bar { width:120px; }
+  #district { font-size:13px; letter-spacing:1px; }
+  #radio { max-width:calc(50vw - 34px); }
+  #radio b { font-size:16px; }
+  #cash { font-size:26px; }
+  #spd { font-size:40px; }
+  #toast { font-size:20px; }
+  #sub { font-size:20px; }
+  #banner h2 { font-size:28px; }
+  #choices li { font-size:17px; padding:5px 12px; margin-top:4px; }
+  #prompt { font-size:16px; }
+  #sobj, #job p { font-size:16px; }
+}
 
 /* the fight panel, Mallone's threat, stop and search (core/src/fight.rs, gang.rs, prejudice.rs) */
 #gang { display:none; justify-content:flex-end; align-items:center; gap:6px; margin-top:8px; font-size:12px; font-weight:800; letter-spacing:1px; }

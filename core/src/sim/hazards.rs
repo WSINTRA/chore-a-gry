@@ -663,7 +663,8 @@ impl Sim {
                 pk.ttl -= dt;
                 gone = pk.ttl <= 0.0;
             }
-            if !gone && pk.tag == 0 && (pk.x - px).abs() < 2.4 && (pk.z - pz).abs() < 2.4 {
+            // (not while a cut scene or a conversation has him: he is not looking at the ground)
+            if !gone && pk.tag == 0 && !self.story.shield && (pk.x - px).abs() < 2.4 && (pk.z - pz).abs() < 2.4 {
                 let p = &mut self.player;
                 let msg = match pk.kind {
                     PickKind::Health if p.hp < 100.0 => {

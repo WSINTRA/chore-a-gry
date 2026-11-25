@@ -130,7 +130,7 @@ cut arrive
   0    shot 8 xwide on fire from campwide lens 38 height 4 rise 1
   0.6  line n3
   8    shot 5 full on abraham angle 25 lens 40 height 1.3
-  8.3  line a1
+  11.3 line a1
   13   shot 5 mclose on ladjo angle 30 lens 60
   13.2 line a2
   18   shot 5 close on abraham angle 10 lens 75

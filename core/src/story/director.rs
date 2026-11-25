@@ -217,14 +217,36 @@ pub struct Director {
     /// How black the page was last told the picture is (a dip after a cut that faded out starts
     /// there).
     fade_shown: f32,
+    /// The score a scene started, while it plays (`Score`).
+    score: Option<Score>,
 }
+
+/// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
+/// cut scenes, conversations and narration, and fades `SCORE_TAIL` seconds after play comes back
+/// (he has the controls and nothing is being said: a `go`, a `job`, a chase, a `wait`, the
+/// walk up to someone, the end of the scene), unless it was started with `hold`, when it plays
+/// on until a `music stop` or the next cue. From then on music is the car radio's.
+#[derive(Clone, Copy, Debug)]
+struct Score {
+    hold: bool,
+    /// Seconds of play since the last staged moment.
+    play: f32,
+    /// The scene that started it has ended: it fades whatever comes next.
+    ended: bool,
+}
+
+/// How a new word's toast begins (the app shows it as it is, its meaning in English).
+pub(crate) const NEW_WORD: &str = "A NEW WORD: ";
+
+/// Seconds the score plays on into play before it fades.
+pub(crate) const SCORE_TAIL: f32 = 2.0;
 
 /// How long the screen takes to come up from black when a stage is set up again.
 const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None }
     }
 }
 
@@ -441,6 +463,8 @@ impl Director {
         self.st.scene = Some(sc.id.clone());
         sim.jobs.dirty = true;
         self.run = Some(run);
+        // (the town knows a scene is on from this frame: no free-play toasts as it begins)
+        self.hold(sim);
         true
     }
 
@@ -470,6 +494,9 @@ impl Director {
         self.control = false;
         self.labels.clear();
         self.st.scene = None;
+        if let Some(s) = self.score.as_mut().filter(|s| !s.hold) {
+            s.ended = true;
+        }
     }
 
     /// Forgets the whole story (harness `story reset`).
@@ -481,6 +508,7 @@ impl Director {
         self.st = State::default();
         self.clock = 0.0;
         self.out.push(Out::Music(String::new()));
+        self.score = None;
         sim.jobs.dirty = true;
     }
 
@@ -511,10 +539,34 @@ impl Director {
     // ------------------------------------------------------------------ effects
 
     fn music(&mut self, cue: &str) {
-        if cue == "stop" {
+        let (id, hold) = split_cue(cue);
+        if id == "stop" {
             self.out.push(Out::Music(String::new()));
-        } else if let Some(c) = story().cue(cue) {
+            self.score = None;
+        } else if let Some(c) = story().cue(id) {
             self.out.push(Out::Music(c.file.clone()));
+            self.score = Some(Score { hold, play: 0.0, ended: false });
+        }
+    }
+
+    /// Once a frame: the score fades `SCORE_TAIL` seconds into play (`Score`).
+    pub(super) fn score_clock(&mut self, dt: f32) {
+        let staged = match self.run.as_ref().map(|r| &r.phase) {
+            Some(Phase::Cut(_) | Phase::Talk(_) | Phase::Ride { .. }) => true,
+            _ => false,
+        };
+        let Some(s) = self.score.as_mut() else { return };
+        if s.hold {
+            return;
+        }
+        if staged && !s.ended {
+            s.play = 0.0;
+            return;
+        }
+        s.play += dt;
+        if s.play >= SCORE_TAIL {
+            self.score = None;
+            self.out.push(Out::Music(String::new()));
         }
     }
 
@@ -525,7 +577,7 @@ impl Director {
             sim.jobs.dirty = true;
             if level == KNOWN {
                 if let Some(word) = story().word(w) {
-                    sim.fx.push(Fx::Toast(format!("A NEW WORD: {}, {}", word.spelling.to_uppercase(), word.meaning.to_uppercase())));
+                    sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
                     sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
                 }
             }
@@ -859,19 +911,33 @@ impl Director {
 
     /// Subtitle text for the page: Romanes words as `[[spelling|gloss]]`, the gloss empty once
     /// the word is known.
-    fn render_sub(&self, text: &str) -> String {
+    /// An ending written on after the braces (`{gry}s`) goes inside, on the word and its gloss
+    /// alike: "grys (horses)", not "gry (horse)s".
+    pub(crate) fn render_sub(&self, text: &str) -> String {
         let mut o = String::new();
-        for seg in segments(text) {
-            match seg {
-                Seg::Text(t) => o.push_str(&t),
-                Seg::Word { id, english } => match story().word(&id) {
+        let segs = segments(text);
+        let mut i = 0;
+        while i < segs.len() {
+            match &segs[i] {
+                Seg::Text(t) => o.push_str(t),
+                Seg::Word { id, english } => match story().word(id) {
                     Some(w) => {
-                        let gloss = if self.st.known(&id) { String::new() } else { english.unwrap_or_else(|| w.meaning.clone()) };
-                        let _ = write!(o, "[[{}|{}]]", w.spelling, gloss);
+                        let tail: String = match segs.get(i + 1) {
+                            Some(Seg::Text(t)) => t.chars().take_while(|c| c.is_alphabetic()).collect(),
+                            _ => String::new(),
+                        };
+                        let gloss = if self.st.known(id) { String::new() } else { english.clone().unwrap_or_else(|| w.meaning.clone()) };
+                        let gloss = if gloss.is_empty() { gloss } else { format!("{}{}", gloss, tail) };
+                        let _ = write!(o, "[[{}{}|{}]]", w.spelling, tail, gloss);
+                        if let Some(Seg::Text(t)) = segs.get(i + 1) {
+                            o.push_str(&t[tail.len()..]);
+                            i += 1;
+                        }
                     }
-                    None => o.push_str(&id),
+                    None => o.push_str(id),
                 },
             }
+            i += 1;
         }
         o
     }

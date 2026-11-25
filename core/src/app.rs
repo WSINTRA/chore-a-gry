@@ -200,7 +200,8 @@ impl App {
             car.is_some(),
             car.map_or(0.0, |c| c.speed() * 3.6),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            crate::json::string(&self.story.swap_hud(s.prompt)),
+            // (no F prompt while a cut scene or a conversation has him: F moves the talk on)
+            crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(s.prompt) }),
             crate::json::string(&s.district.to_string()),
             p.x,
             p.z,
@@ -442,6 +443,8 @@ impl App {
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
+                // (a new word's toast gives its meaning in English: not swapped for the word itself)
+                Fx::Toast(s) if s.starts_with(crate::story::director::NEW_WORD) => js::toast(&s),
                 Fx::Toast(s) => js::toast(&self.story.swap_hud(&s)),
                 Fx::Big(a, b) => js::big(&a, &b),
                 Fx::ClearBig => js::big("", ""),

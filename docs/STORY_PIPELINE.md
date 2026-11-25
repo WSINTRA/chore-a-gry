@@ -100,7 +100,7 @@ Header lines:
 | `draft` | the lines are a first draft (the voice script says so) |
 | `needs <scene-id>... flag:<flag>...` | what must be done first; the scene starts on its own once it is |
 | `time <hour>` | the hour the scene begins at |
-| `music <cue>` | music when it begins |
+| `music <cue> [hold]` | music when it begins (the score: it fades two seconds into play, or with `hold` plays on until a `music stop`; see "Voice and music" below) |
 | `start <mark> [teleport]` | where the player is put when the scene is jumped to (harness, reload); with `teleport`, also when it follows on in play |
 | `place <alias> "<name>" [fallback "<name>"]` | a named place, found at run time exactly as `place <name>` finds it (any part of the name). Never coordinates. A place the map lacks needs a fallback and is listed in the status table |
 | `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it (for a front door, a `door` place, the pavement straight out from the door past its front garden, 6.5 m from it: `front 0 5` is on its path a step from the door) |
@@ -178,7 +178,7 @@ Cut scenes are timelines. Every line starts with its time in seconds:
       7    hand abraham mug left            # a hand pose: left, right or (no word) both
       7    look ladjo ahead                 # whom they look at: a cast member, mark or vehicle, ahead, or auto
       8    sound creak
-      8    music <cue>|stop
+      8    music <cue> [hold]|stop
       9    fade out 1.5    /    fade in 1.5
       9    title "<big>" "<small>" 4
       9    do <effects>
@@ -193,7 +193,11 @@ the subject is a cast member, a mark or a vehicle, or two joined by `+` for a tw
 far off as the framing needs), `angle <deg>` round the subject from in front of it (90 its left,
 180 behind), `height <m>` above the ground, `from <mark>` (the camera stands on a mark and looks
 at the subject), and one move over the shot: `push <m>`, `pull <m>`, `pan <deg>`, `rise <m>`.
-`line <key>` shows a line of any dialogue of the scene and plays its take.
+`line <key>` shows a line of any dialogue of the scene and plays its take. A take is not cut
+short by the timeline: give the next line a time after the take has ended (step (a) warns, from
+the recorded file's length, when a line would start while the one before is still being said);
+a cut that ends while its last take plays holds its last picture until the take is done (up to
+four seconds), so the next stage does not talk over it.
 
 A shot's camera must see its subject: where the shot puts it is checked when the shot begins
 (a wall or anything built, a vehicle, somebody else or a horse between it and the faces of the
@@ -244,7 +248,7 @@ face rests and the fingers hold still (`core/src/face.rs`, `core/src/gesture.rs`
 
 Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <word>`,
 `standing <who> <+n>`, `item <name> <+n>`, `unlock <what>`, `cash <+n>`, `rep <+n>`,
-`music <cue>|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
+`music <cue> [hold]|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
 `put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` above), `burn <subject> [secs]` (flames and smoke for that long
@@ -336,6 +340,14 @@ A short example (beat 3's offer, abridged):
 - **Voice and music**: a line whose take is listed in `voice/manifest.json` plays it (music ducks
   under it, and the subtitle stays up as long as the take); otherwise subtitles only. Music cues
   play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
+  The score is for staged moments (`docs/STORY.md` section 7): a cue plays over cut scenes,
+  conversations, narration and a `passenger` ride, and fades two seconds after play comes back
+  (he has the controls and nothing is being said: a `go`, `job`, `chase`, `fight`, `ride`, `wait`,
+  the walk up to someone a `talk` begins with, or the scene's end), whichever stage or line
+  started it (`Director::score_clock`, `SCORE_TAIL`). So start a cue on a cut, a narration or a
+  line (`say ... then music <cue>`), not on a stage he plays. `music <cue> hold` keeps it playing
+  through play until a `music stop` or the next cue (01-out holds the release's track over the
+  walk to the bus stop and the ride). From then on music is the car radio's.
 
 Not yet: lip shapes from the sounds of a take (the mouth follows its loudness only), props in
 hands (the mug, the cigarette and the reins are hand poses round nothing; only the call box's

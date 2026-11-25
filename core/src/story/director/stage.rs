@@ -48,6 +48,9 @@ pub(super) enum Phase {
     Follow,
 }
 
+/// The longest a cut scene's last picture is held for a take still playing at its end.
+const TAKE_HOLD: f32 = 4.0;
+
 impl Director {
     /// One frame of the story, after the simulation has stepped.
     pub fn update(&mut self, sim: &mut Sim, dt: f32) {
@@ -78,6 +81,7 @@ impl Director {
                 l.t -= dt;
                 l.t > 0.0
             });
+            self.score_clock(dt);
             self.hold(sim);
             return;
         }
@@ -117,6 +121,7 @@ impl Director {
         });
         self.next_req = false;
         self.pick = None;
+        self.score_clock(dt);
         self.hold(sim);
     }
 
@@ -124,7 +129,7 @@ impl Director {
     /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`);
     /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
-    fn hold(&self, sim: &mut Sim) {
+    pub(super) fn hold(&self, sim: &mut Sim) {
         sim.story = match self.run.as_ref() {
             Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape), shield: self.control, retry: run.retry },
             None => StoryHold::default(),
@@ -677,7 +682,14 @@ impl Director {
                 // (held where the timeline has them while it is held)
                 super::cut::cut_vehicles(sim, &c);
                 self.cut_camera(sim, &mut c);
-                let done = c.t >= cut.end && !c.paused;
+                // a recorded take still playing at the end holds the last picture until it is
+                // done (never more than a few seconds): the next stage does not talk over it
+                let take_left = c.line.as_ref().and_then(|(_, key, _)| {
+                    let from = cut.events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
+                    self.takes.get(&sc.take_id(key)).map(|d| from + d - c.t)
+                });
+                let held = take_left.is_some_and(|l| l > 0.0) && c.t < cut.end + TAKE_HOLD;
+                let done = c.t >= cut.end && !c.paused && !held;
                 (Phase::Cut(c), done)
             }
             Phase::Wait(mut s) => {

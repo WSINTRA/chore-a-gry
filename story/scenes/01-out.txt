@@ -13,7 +13,7 @@ act 1
 beat 1
 draft
 time 6.0
-music north-wind-saviour
+music north-wind-saviour hold
 start gate teleport
 
 # the prison gate: HMP North Sands on the north shore (its gatehouse faces the coast road:
@@ -124,7 +124,7 @@ cut release
   18.3 line n2
   27   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
   27.5 move ladjo to kerb stroll
-  30.6 line l1
+  29.4 line l1
   31.8 gesture ladjo tab
   33   shot 6 xwide on ladjo from across lens 28 height 3 rise 4
   33.4 line n3
