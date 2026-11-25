@@ -85,6 +85,31 @@ impl<'a> P<'a> {
         self.text(s, cx, cy, mw, mh, col, em);
     }
 
+    /// Hand-painted lettering: round dots, each letter a little off the line.
+    fn script(&mut self, s: &str, cx: f32, cy: f32, max_w: f32, max_h: f32, col: u32, edge: u32, em: f32) {
+        let n = s.chars().count() as f32;
+        let dot = ((max_w * self.sx) / (n * 6.0 - 1.0)).min(max_h * self.sy / 7.0).max(1.0);
+        let (x0, y0) = self.px(cx, cy);
+        let (sx0, sy0) = (x0 - (n * 6.0 - 1.0) * dot / 2.0, y0 - 3.5 * dot);
+        for pass in 0..2 {
+            let (c, r) = if pass == 0 { (hx(edge), dot * 0.95) } else { (hx(col), dot * 0.68) };
+            for (i, ch) in s.chars().enumerate() {
+                let Some(g) = glyph(ch) else { continue };
+                let wob = (h2(i as i32, 5, self.seed) - 0.5) * dot * 0.9;
+                let lean = (h2(i as i32, 6, self.seed) - 0.5) * 0.25;
+                for (row, bits) in g.iter().enumerate() {
+                    for b in 0..5 {
+                        if bits & (0x10 >> b) != 0 {
+                            let gx = sx0 + (i as f32 * 6.0 + b as f32 + 0.5 + lean * (3.0 - row as f32)) * dot;
+                            let gy = sy0 + (row as f32 + 0.5) * dot + wob;
+                            self.im.disc(gx + if pass == 0 { dot * 0.18 } else { 0.0 }, gy + if pass == 0 { dot * 0.18 } else { 0.0 }, r, c, 0.68, if pass == 1 { em } else { 0.0 });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// A disc in metres.
     fn dot(&mut self, x: f32, y: f32, r: f32, c: u32, em: f32) {
         let (cx, cy) = self.px(x, y);
@@ -269,11 +294,92 @@ fn bookies_c(im: &mut Img) {
     p.weather(0.7);
 }
 
+fn crystals(im: &mut Img) {
+    let mut p = painter(im, F_CRYSTALS, 6.0, 3.6);
+    p.front(&Front { brick: &BRICK_LBC, fascia: 0x4a2266, pilaster: 0x1e6a6a, riser: 0x4a2266, door: 0x1e6a6a, inside: 0x6a3a7a, lit: true });
+    // a hand-painted board: stars and a moon on the purple, the name in teal edged gold
+    let seed = p.seed;
+    for k in 0..18 {
+        let (x, y) = (0.2 + h2(k, 1, seed) * 5.6, 0.18 + h2(k, 2, seed) * 0.6);
+        if (x - 3.0).abs() > 2.1 || y > 0.7 {
+            p.dot(x, y, 0.018 + 0.02 * h2(k, 3, seed), 0xf2d880, 0.0);
+        }
+    }
+    p.dot(0.55, 0.45, 0.2, 0xf2e6a8, 0.0);
+    p.dot(0.63, 0.41, 0.17, 0x4a2266, 0.0);
+    p.script("Moonstone", 3.0, 0.38, 3.6, 0.34, 0x3ad0c0, 0xd8b048, 0.0);
+    p.script("CRYSTALS  GEMS  INCENSE", 3.0, 0.72, 3.4, 0.11, 0xf2e6a8, 0x2a1040, 0.0);
+    let (wx, wy, ww, wh) = WIN;
+    p.backdrop(wx, wy, ww, wh, 0x3a1a52, 0x1e0e2e, 0.4);
+    // three glass shelves of crystals: amethyst, rose quartz, clear quartz, citrine
+    for s in 0..3 {
+        let y = wy + 0.85 + s as f32 * 0.45;
+        p.rect(wx + 0.1, y, ww - 0.2, 0.03, 0xc8e8f0, 0.7);
+        for k in 0..14 {
+            let x = wx + 0.25 + k as f32 * (ww - 0.5) / 13.0 + (h2(k, s, seed) - 0.5) * 0.08;
+            let c = [0x8a4ac8, 0xe8a0b8, 0xe8f2f6, 0xe8b830, 0x5ac8b8][((k * 7 + s * 3) % 5) as usize];
+            let h = 0.12 + 0.18 * h2(k, s + 10, seed);
+            for j in 0..3 {
+                let (dx, hh) = ((j as f32 - 1.0) * 0.04, h * [0.7, 1.0, 0.8][j as usize]);
+                p.line((x + dx, y), (x + dx * 1.6, y - hh), 0.035, c);
+            }
+            p.dot(x, y - h * 0.95, 0.012, 0xffffff, 0.0);
+        }
+    }
+    // dreamcatchers hung from the top of the window: a hoop, its web, beads and feathers
+    for (k, &x) in [wx + 0.6, wx + 2.0, wx + 3.4].iter().enumerate() {
+        let (cx, cy, r) = (x, wy + 0.42, 0.2 + 0.03 * k as f32);
+        p.line((cx, wy), (cx, cy - r), 0.012, 0xd8d0c0);
+        for a in 0..40 {
+            let t = a as f32 / 40.0 * TAU;
+            p.dot(cx + r * t.cos(), cy + r * t.sin(), 0.016, 0xc89a5a, 0.0);
+        }
+        for a in 0..8 {
+            let t = a as f32 / 8.0 * TAU;
+            let t2 = (a + 3) as f32 / 8.0 * TAU;
+            p.line((cx + r * t.cos(), cy + r * t.sin()), (cx + r * 0.45 * t2.cos(), cy + r * 0.45 * t2.sin()), 0.006, 0xeae4d8);
+        }
+        for f in 0..3 {
+            let fx = cx + (f as f32 - 1.0) * r * 0.7;
+            let fy = cy + r * 0.8;
+            p.line((fx, fy), (fx, fy + 0.14), 0.008, 0xeae4d8);
+            p.dot(fx, fy + 0.1, 0.02, [0xe83a7a, 0x3ad0c0, 0xf2d230][f], 0.0);
+            p.line((fx, fy + 0.15), (fx + 0.02, fy + 0.3), 0.04, 0xf2ece0);
+        }
+    }
+    // wind chimes: a disc and tubes of different lengths
+    for &x in &[wx + 1.3, wx + 2.7] {
+        p.line((x, wy), (x, wy + 0.18), 0.01, 0xd8d0c0);
+        p.rect(x - 0.12, wy + 0.18, 0.24, 0.03, 0xb88a4a, 0.6);
+        for t in 0..5 {
+            let tx = x - 0.1 + t as f32 * 0.05;
+            p.rect(tx, wy + 0.23, 0.018, 0.18 + 0.05 * ((t * 3) % 5) as f32, 0xd8dce0, 0.75);
+        }
+    }
+    // incense: a holder at the front, its sticks, a curl of smoke
+    let (ix, iy) = (wx + ww - 0.5, wy + wh - 0.1);
+    p.rect(ix - 0.2, iy - 0.04, 0.4, 0.04, 0x6a4a2a, 0.6);
+    for s in 0..3 {
+        let x = ix - 0.08 + s as f32 * 0.08;
+        p.line((x, iy - 0.04), (x + 0.03, iy - 0.32), 0.008, 0x5a2a1a);
+        p.dot(x + 0.03, iy - 0.32, 0.007, 0xff6a2a, 1.0);
+        for k in 0..20 {
+            let t = k as f32 / 20.0;
+            p.dot(x + 0.03 + 0.04 * (t * 9.0 + s as f32).sin(), iy - 0.34 - t * 0.5, 0.006, 0xa89ab8, 0.0);
+        }
+    }
+    p.script("Oils  Candles  Joss sticks", wx + ww / 2.0 - 0.3, wy + wh - 0.12, 2.6, 0.1, 0xf2e6a8, 0x1e0e2e, 0.0);
+    p.glaze(wx, wy, ww, wh, true, 0.5);
+    p.rect(wx + ww * 0.5 - 0.025, wy, 0.05, wh, 0x1e6a6a, 0.58);
+    p.weather(0.6);
+}
+
 /// Atlas 3: 2048 x 2048, the slots in rows of three (`slot_uv`).
 pub(super) fn atlas3() -> TexOut {
     let mut im = Img::new(2048, 2048).with_em();
     barber(&mut im);
     bookies_b(&mut im);
     bookies_c(&mut im);
+    crystals(&mut im);
     out(&im, 5.0, false, 0.85)
 }

@@ -10,10 +10,10 @@ use super::*;
 pub(super) const ESTATE_SHOPS: [usize; 11] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_SHOP_NEWS, F_SHOP_BOOKIES, F_KEBAB, F_SHOP_SHUT, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
 
 /// The High Street.
-pub(super) const HIGH_STREET_SHOPS: [usize; 10] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_BOOKIES_B, F_SHOP_OFFY, F_KEBAB, F_BOOKIES_C, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
+pub(super) const HIGH_STREET_SHOPS: [usize; 11] = [F_SHOP_BOOKIES, F_BARBER, F_SHOP_NEWS, F_BOOKIES_B, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_SHOP_CHIPPY, F_TAXI, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
-pub(super) const TOWN_SHOPS: [usize; 7] = [F_SHOP_NEWS, F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES];
+pub(super) const TOWN_SHOPS: [usize; 8] = [F_SHOP_NEWS, F_CRYSTALS, F_SHOP_CHIPPY, F_SHOP_OFFY, F_SHOP_SHUT, F_KEBAB, F_TAXI, F_SHOP_BOOKIES];
 
 /// The list for a row of shops on a road of this name in this district.
 pub(super) fn shop_list(road: &str, district: Option<&crate::roads::layout::District>) -> &'static [usize] {
@@ -48,6 +48,7 @@ impl Gen {
                 F_BARBER => self.lifted(base, |g| g.barber_pole(f, x1 - 0.12, -0.17, 1.5)),
                 F_BOOKIES_B => self.swing_board(f, x1 - 3.9, base, 0x5e1420, 0xf2e8c8, ["RACING", "TODAY"]),
                 F_BOOKIES_C => self.swing_board(f, x1 - 3.9, base, 0x14244e, 0xf07a1a, ["LIVE", "RACING"]),
+                F_CRYSTALS => self.swing_board(f, x1 - 3.9, base, 0x4a2266, 0x3ad0c0, ["COME IN", "& BROWSE"]),
                 _ => {}
             }
         }
@@ -127,6 +128,9 @@ mod tests {
     fn the_new_fronts_are_where_they_belong() {
         for s in [F_BARBER, F_BOOKIES_B, F_BOOKIES_C, F_SHOP_BOOKIES] {
             assert!(HIGH_STREET_SHOPS.contains(&s) && ESTATE_SHOPS.contains(&s), "{s}");
+        }
+        for s in [F_CRYSTALS] {
+            assert!(HIGH_STREET_SHOPS.contains(&s) && TOWN_SHOPS.contains(&s) && !ESTATE_SHOPS.contains(&s), "{s}");
         }
     }
 }
