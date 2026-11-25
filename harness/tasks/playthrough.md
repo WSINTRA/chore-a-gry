@@ -607,6 +607,24 @@ from `report.html` and from the frames.
   "grys (horses)". The 04 empty objective is its opening narration (no stage to do yet). Not
   done: "They took his money" with cash on the HUD needs a scene effect that takes it (09/10's
   story owner).
+- [x] **P53 The radio's caption over story narration; the title screen sells the genre.** The
+  review (consultant report, #4 and #6): "North Wind Saviour" captioned under 11's tip-off
+  narration after 10's getaway; the title screen a synthwave gradient with guns in its key list.
+  **Done.** Cause: the page ducked the radio only under a named speaker's line (`!j.sub.narr`)
+  and always showed its caption; a take that had ended still ducked it (`media.cur` was kept).
+  Fix: the director's story panel says `staged` through a cut, a conversation, narration or talk
+  on a ride (`Director::ui`); while that or the score is on the radio is silent, shows no caption
+  and counts as not heard, so it comes back with its ident; only a playing take ducks it. The
+  title screen (`index.html` #menu, `styles.css`): the hook line first, a red-top masthead
+  lettered in wagon gold over a still of the wagon on the green at first light
+  (`executor-wasm/title/`, scenario `title-still`), five lines of controls (walking, the trap,
+  talking) with the rest and the guns under "More controls", "Free. In your browser." and the
+  credits; PLAY is a button with the focus. The loading count no longer shows 99% before the
+  texture index is in (`webgpu/src/lib.rs`). Proof: `radio-story` (no caption, silent through
+  the tip-off in a motor; the score off 2 s into the chase; then the ident), `radio`,
+  `hud-layout`, `smoke`, `story-10-the-warehouse`; `harness/title.mjs` (through tools/serve,
+  compressed) at 1280x720, 1920x1080 and 390x844. Seen, not done: "F Exit vehicle" shows over
+  narration in a motor (`01-tipoff-narration-in-a-motor`).
 
 ## The road back, the viaduct and home (11, 12)
 
