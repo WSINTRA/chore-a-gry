@@ -58,6 +58,8 @@ pub enum Fx {
     Explosion { p: V3, size: f32 },
     Smoke { p: V3, dark: bool },
     Fire { p: V3 },
+    /// A small flame: a camp fire in its hearth (`story` `burn ... low`).
+    Hearth { p: V3 },
     Spark { p: V3 },
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
@@ -424,7 +426,7 @@ impl Sim {
                 }
             }
             self.pickups.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
-            self.props.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
+            self.props.retain(|p| p.keep || self.world.cells.contains_key(&cell_of(p.x, p.z)));
         }
         self.cars.retain(|c| !c.dead);
         self.humans.retain(|h| !h.remove);

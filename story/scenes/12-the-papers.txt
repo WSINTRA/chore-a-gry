@@ -26,6 +26,8 @@ mark abseat    camp  centre  -5.6  -5.8
 mark stand     camp  centre  -6.9  -2.3
 mark sophicamp camp  centre  -9.3  -1.5
 mark horses    camp  centre -62    -2
+# low in the intake by its east fence, looking up at the cobs against the sky
+mark horsecam  camp  centre -40    -2
 mark campwide  camp  centre  10     5
 mark camfire   camp  centre  -0.9  -3.8
 
@@ -36,6 +38,7 @@ prop bale bale at abseat
 # ------------------------------------------------------------------ stages
 
 stage papers cut papers
+  start burn fire 120 low
 
 done flag story.epilogue
 
@@ -66,7 +69,7 @@ cut papers
   15.4 line p2
   23   shot 6.5 mclose on ladjo angle 25 lens 60
   23.4 line p3
-  29.5 shot 9.5 xwide on horses angle 180 lens 50 height 3
+  29.5 shot 9.5 xwide on horses from horsecam lens 35 height 0.7
   29.8 title "JAILBIRD 'PROPHET'" "The Skelby Gazette: ex-con packs church hall; collection 'not compulsory, but noted'" 16.6
   29.8 line p4
   39   shot 8 close on abraham angle 10 lens 85

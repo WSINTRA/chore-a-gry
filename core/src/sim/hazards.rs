@@ -63,6 +63,10 @@ pub struct Prop {
     pub(crate) spin: f32,
     /// 0 standing, 1 airborne, 2 lying
     pub(crate) state: u8,
+    /// A story scene's own (`story::Director`): kept while its block is not loaded (a scene put
+    /// out far off, as 12-home's bale at the camp while he is still on the moor road), and taken
+    /// away by the director when the scene is done with it.
+    pub(crate) keep: bool,
 }
 
 pub(super) enum Hit {

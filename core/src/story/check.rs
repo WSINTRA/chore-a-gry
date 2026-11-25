@@ -142,7 +142,7 @@ impl C<'_> {
                     }
                     self.subject(sc, line, on);
                 }
-                Effect::Burn(on, _) => self.subject(sc, line, on),
+                Effect::Burn(on, ..) => self.subject(sc, line, on),
                 Effect::Board(v) => self.vehicle(sc, line, v),
                 _ => {}
             }

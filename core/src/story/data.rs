@@ -240,8 +240,9 @@ pub enum Effect {
     /// passenger); a `teleport` gets him out again.
     Board(String),
     /// BOXING HOOK: sets something alight for some seconds: a vehicle (a trap is left with a
-    /// wheel off, a car a burnt-out wreck), a mark or a cast member's place.
-    Burn(String, f32),
+    /// wheel off, a car a burnt-out wreck), a mark or a cast member's place. With `low` (the
+    /// third word), a camp fire: low flames in a hearth and pale wood smoke.
+    Burn(String, f32, bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -810,7 +811,7 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
             "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
             "board" if g.len() == 2 => Effect::Board(a(1)),
-            "burn" if g.len() == 2 || g.len() == 3 => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0)),
+            "burn" if (2..=4).contains(&g.len()) && (g.len() < 4 || g[3] == "low") => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0), g.len() == 4),
             _ => {
                 p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
                 continue;

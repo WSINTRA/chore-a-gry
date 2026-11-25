@@ -232,7 +232,8 @@ Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <wor
 `put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` above), `burn <subject> [secs]` (flames and smoke for that long
-over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck).
+over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck;
+`burn <mark> <secs> low` is a camp fire lit in a hearth, low flames and pale smoke, nothing harmed).
 
 Nothing pops in or out in view (`core/src/story/director/sight.rs`). A scene that follows on from
 the last one, with Ladjo where it left him, puts out its cast, props and vehicles only where he

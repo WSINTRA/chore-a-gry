@@ -458,7 +458,7 @@ impl Render {
 
     fn apply_fx(&mut self, scene: &mut Scene, fx: &Fx) {
         match fx {
-            Fx::Explosion { .. } | Fx::Smoke { .. } | Fx::Fire { .. } | Fx::Spark { .. } | Fx::Water { .. } | Fx::Blood { .. } => self.fx.event(fx),
+            Fx::Explosion { .. } | Fx::Smoke { .. } | Fx::Fire { .. } | Fx::Hearth { .. } | Fx::Spark { .. } | Fx::Water { .. } | Fx::Blood { .. } => self.fx.event(fx),
             Fx::Tracer { a, b, cop } => {
                 let (list, next) = if *cop { (&mut self.tracers_cop, &mut self.trc_next) } else { (&mut self.tracers, &mut self.tr_next) };
                 let n = list.len();

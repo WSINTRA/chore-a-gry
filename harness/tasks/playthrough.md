@@ -466,7 +466,7 @@ from `report.html` and from the frames.
   `11-the-road-back-try1` 24:32 and `11-the-viaduct` throughout (`frames/t00155.jpg`): no "town lights
   below, moor dark behind him"; `12-home` 3:06 the camp milky white and bleached (`ev/e001867.jpg`).
   Likely `webgpu/src/sky.rs` (hours 3 and 5). Fixed when: 03:00 is night and 05:00 a warm low light.
-- [ ] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
+- [x] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
   `12-home` 3:28 "xwide on horses" is an empty fence (`ev/e002087.jpg`; reused in 12-the-papers);
   Abraham sits on nothing (`ev/e002179.jpg`, the bale is there in 12-the-papers); the fire is a dark
   slab with a kettle box floating on a post (`ev/e002009.jpg`); horses stand behind the fire and at
@@ -475,6 +475,22 @@ from `report.html` and from the frames.
   though beat 12 has it all in Romanes (`frames/t00036.jpg`); no patrin on the gatepost. Likely
   `story/scenes/12-home.txt`, `core/src/animals.rs` (the camp herd), the camp's fire. Fixed when:
   each shows in the lines sheet.
+  **Done (the staging: horses, bale, fire; the rest is others').** Causes: the camp's two cobs are
+  put out in Raven Gill Intake, 65 m from the camp, by the camp's own block, and a loose horse
+  kept to the middle of its block, so they walked over to the fire (one was the black blob under
+  the crane shot); a scene's props were dropped with the rest when their block was not loaded,
+  and 12-home starts 750 m off on the moor road, so the bale went before he got there; and the
+  fire was never lit, a flat black square with a box for a kettle. Fix: a horse put out away from
+  its block's middle keeps to its own ground (`animals.rs`); story props are kept (`Prop::keep`);
+  `burn <mark> <secs> low` lights a camp fire (low flames, `Fx::Hearth`, pale smoke) and 12-home
+  and 12-the-papers light it; the hearth is a round bed of ash with charcoal, four logs leant
+  together and a round kettle with lid, spout and hook (`town/graph.rs` `camp`); the horses shot
+  is from low in the intake (`horsecam`) so the cobs stand against the sky. Proof:
+  `fix-cont/12-home` `ev/e002088.jpg` (the cobs against the sky), `e002010.jpg` and `e002180.jpg`
+  (the fire lit, Abraham on the bale, no horse in the camp), `e002264.jpg` (crane shot clear,
+  smoke off the fire, the cobs in the intake); `fix-cont/12-the-papers` `ev/e000306.jpg`; test
+  `the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake`. Left: "close on sophi"
+  (cut framing, P13-P21), the drive's HUD in English (P38-P41), the patrin prop (story S6, S10).
 - [ ] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
   `12-the-papers` 0:40 (`ev/e000399.jpg`): cream text with no page, pale sub-lines on a pale sky,
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
