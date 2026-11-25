@@ -104,7 +104,12 @@ pub struct Sim {
     /// many have come or gone in sight (`Sim::watch_traps`: the harness's `trap_pops`).
     pub(crate) trap_seen: Vec<u32>,
     pub(crate) trap_max: u32,
+    /// Where the camera was then: a cut to another shot is a new picture, not a pop.
+    pub(crate) trap_cam: (V3, V3),
     pub(crate) trap_pops: u32,
+    /// The camera the last frame was drawn from (position, target, field of view): what
+    /// `in_sight` asks about. Set by the app each frame; the follow camera when not set (tests).
+    pub(crate) view: Option<(V3, V3, f32)>,
     /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
     pub(crate) hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
@@ -193,7 +198,9 @@ impl Sim {
             dispatch_t: 0.0,
             trap_seen: vec![],
             trap_max: 0,
+            trap_cam: (v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0)),
             trap_pops: 0,
+            view: None,
             clean_t: 0.0,
             force_trap: false,
             hour: 6.25,

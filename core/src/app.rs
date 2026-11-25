@@ -426,6 +426,8 @@ impl App {
             self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
             self.sim.cam.fov = fov;
         }
+        // (what this frame shows is what "in sight" means until the next: `Sim::in_sight`)
+        self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
