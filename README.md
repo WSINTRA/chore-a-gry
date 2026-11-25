@@ -39,6 +39,25 @@ are skinned: each is one mesh weighted to the joints the animation already drive
 "Skinned characters"), so knees, hips, elbows, shoulders and necks bend as one body in both clients.
 Traffic drives on the left.
 
+## What you need to install
+
+To build and play it yourself (macOS, Linux or Windows):
+
+| Tool | Why | Install |
+| --- | --- | --- |
+| **Git** | to clone this repo | from your OS, or https://git-scm.com |
+| **Rust** (stable, via rustup) | the game is Rust | https://rustup.rs, then `rustup target add wasm32-unknown-unknown` |
+| **wasm-pack** | builds the two browser clients | `cargo install wasm-pack` (or https://rustwasm.github.io/wasm-pack/installer/) |
+| **Node.js** 20 or newer | the build-and-serve script (`harness/hw.mjs`) and `tools/serve` | https://nodejs.org |
+| **A browser** | Chrome or Edge for WebGPU (`?client=webgpu`); any recent browser for WebGL | |
+
+Developed on Rust 1.100, wasm-pack 0.15 and Node 26; anything recent should do. The first build
+downloads and compiles the dependencies, so allow 10–20 minutes and a few GB of disk; later builds
+take a minute or four. You do not need Blender, ffmpeg or Python to play: the models, textures and
+music are already in the repo. Those are only for re-baking models (`assets/*.py`), the story and
+voice pipeline (`harness/story.mjs`, ffmpeg) and the author's tools (`tools/signoff`,
+`tools/voicebooth`, Python).
+
 ## Play
 
     cd harness && npm install                      # once
@@ -83,8 +102,7 @@ tethered on greens and verges and turned out loose in some pastures, and on othe
 course a hare with a running dog (she always gets away).
 
 In anything with an engine the radio is on: Skel FM, 96.4, playing the author's own tracks
-(`assets/music/`, kept out of git and served as `executor-wasm/music`; `story/music.txt` names
-them). It is broadcast, so what is on goes by the clock and a second motor finds the same track
+(`assets/music/`, served as `executor-wasm/music`; `story/music.txt` names them). It is broadcast, so what is on goes by the clock and a second motor finds the same track
 further on; the station ident and the track's title come up as words on the screen, the music
 drops under dialogue, and of an evening it can be heard, muffled, outside the pubs' doors. There
 is no radio on the horse and trap, and none at all when the music folder is missing.
