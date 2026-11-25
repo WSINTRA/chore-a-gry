@@ -432,7 +432,15 @@ fn what_the_page_is_told_is_as_it_was() {
     // merge's differs in the fields the branch's own differs in against its base (`busker` panel,
     // `busker_*`, `nodes`, `cars`, `humans`, `blips`) and, as its note says, the audio: the siren's
     // loudness for 14 frames from 316, the chasing police car held otherwise by the slower walkers
-    const GOLDEN: u64 = 0xac6929c6d5887582;
+    // + the stray dogs (`strays.rs`): the snapshot's twelve new fields (`strays`, `stray_dist`,
+    // `strays_off`, `strays_hit`, `stray_pops`, `stray_act`, `strays_barking`, `strays_chasing`,
+    // `strays_moving`, `stray_barks`, `stray_scatters`, `stray_chases`); no pack's haunt is near
+    // where this run goes, so they read 0 (-1, "") all run. TOLD_DUMP against its base (164e4be),
+    // line by line and field by field, differs in exactly these fields: `nodes`, the traffic and
+    // the people are byte-identical (the strays' own ids and dice draw nothing from theirs)
+    // + integration D, the strays over the townsfolk: TOLD_DUMP against the townsfolk merge's
+    // differs in the twelve new stray fields only, as the branch's own does against its base
+    const GOLDEN: u64 = 0x38182e4664efb0ca;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

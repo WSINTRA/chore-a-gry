@@ -508,6 +508,7 @@ impl Sim {
                 c.step(rng, dt);
             }
         }
+        self.update_strays(dt);
     }
 
     fn update_sheep(&mut self, dt: f32) {

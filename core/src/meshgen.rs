@@ -1062,6 +1062,9 @@ pub fn shipped_png(t: usize) -> Option<&'static str> {
         T_SHEEP_SWALE => "sheep_swale.png",
         T_SHEEP_DARK => "sheep_dark.png",
         T_SHEEP_LAMB => "sheep_lamb.png",
+        T_STRAY_BRINDLE => "hound_brindle.png",
+        T_STRAY_TERRIER => "hound_blacktan.png",
+        T_STRAY_GREY => "hound_grey.png",
         _ => match atlas_file(t) {
             Some(i) => PNG_FILES[i],
             // a tiling surface backed by a photographic set (`tex::PHOTO`)

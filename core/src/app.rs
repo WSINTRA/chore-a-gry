@@ -460,6 +460,7 @@ impl App {
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
+                Fx::SoundAt { name, vol, pan } => js::sfx_at(name, vol, pan),
                 // (a new word's toast gives its meaning in English: not swapped for the word itself)
                 Fx::Toast(s) if s.starts_with(crate::story::director::NEW_WORD) => js::toast(&s),
                 Fx::Toast(s) => js::toast(&self.story.swap_hud(&s)),

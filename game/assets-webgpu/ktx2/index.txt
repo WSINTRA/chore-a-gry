@@ -18,6 +18,9 @@ horse_bay
 horse_grey
 horse_skewbald
 hound
+hound_blacktan
+hound_brindle
+hound_grey
 person_abraham
 person_armed
 person_bobby_hivis

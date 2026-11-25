@@ -1,4 +1,4 @@
-//! The harness's cameras (`orbit`, `photo`, `placecam`, `aerial`, `watch`, `course cam`,
+//! The harness's cameras (`orbit`, `photo`, `placecam`, `aerial`, `watch` (a trap, the bus, a sheep, a stray), `course cam`,
 //! `stealth cam`): where each puts the camera, every frame, in place of the follow camera.
 use super::*;
 
@@ -19,6 +19,8 @@ pub(super) enum Photo {
     Sheep(u32, f32, f32, f32),
     /// `watch ped`: round a person on foot by id, (angle from their front, distance, height)
     Ped(u32, f32, f32, f32),
+    /// The same round a stray dog (by id).
+    Stray(u32, f32, f32, f32),
     /// High over the player looking down at them: height, how far back, compass bearing looked along (degrees).
     Aerial(f32, f32, f32),
 }
@@ -65,6 +67,13 @@ impl App {
                     let (a, gy) = (c.heading + ang, world::ground_y(c.x, c.z));
                     self.sim.cam.target = Vector3::new(c.x, gy + 1.15, c.z);
                     self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
+                }
+            }
+            Photo::Stray(id, ang, dist, h) => {
+                if let Some(d) = self.sim.strays.dogs().find(|d| d.id == id) {
+                    let (a, gy) = (d.h + ang, world::ground_y(d.x, d.z));
+                    self.sim.cam.target = Vector3::new(d.x, gy + 0.45 * d.scale, d.z);
+                    self.sim.cam.pos = Vector3::new(d.x + a.sin() * dist, gy + h, d.z + a.cos() * dist);
                 }
             }
             Photo::Bus(ang, dist, h) => {

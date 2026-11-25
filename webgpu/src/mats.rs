@@ -823,13 +823,16 @@ pub fn add_maps(mats: &mut Mats, t: usize, maps: &Maps, materials: &mut Assets<S
 }
 
 /// The name (without `_n.png` / `_r.png`) of the maps that go with a shipped atlas: the coat
-/// variants of the horse share the piebald's, and the beacon has none.
+/// variants of the horse share the piebald's (the sheep's and the stray dogs' coats likewise), and
+/// the beacon has none.
 pub fn maps_name(t: usize) -> Option<&'static str> {
     let file = chore_core::meshgen::shipped_png(t)?;
     match file.strip_suffix(".png")? {
         "prop_beacon" => None,
         n if n.starts_with("horse_") => Some("horse"),
         n if n.starts_with("sheep_") => Some("sheep"),
+        // (the stray dogs' coats: the running dog's maps)
+        n if n.starts_with("hound_") => Some("hound"),
         n => Some(n),
     }
 }

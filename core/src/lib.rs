@@ -36,6 +36,7 @@ pub mod roads;
 pub mod sim;
 pub mod stealth;
 pub mod story;
+pub mod strays;
 pub mod sun;
 pub mod tex;
 pub mod town;

@@ -707,7 +707,7 @@ impl Sim {
                     }
                 }
                 if !blocked {
-                    blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz));
+                    blocked = self.humans.iter().any(|h| !h.dead && check(h.x, h.z)) || (self.player.car.is_none() && check(px, pz)) || self.stray_in(check);
                 }
                 if !pushy {
                     blocked |= self.gives_way(i, &ai);

@@ -1271,7 +1271,13 @@ pub const T_ATLAS3: usize = T_CAST_MORE + crate::meshgen::CAST_MORE;
 /// (`meshgen::folk_props`), after every other slot.
 pub const T_FOLK: usize = T_ATLAS3 + 1;
 pub const T_FOLK_PROP: usize = T_FOLK + crate::meshgen::FOLK_COUNT;
-pub const T_COUNT: usize = T_FOLK_PROP + 1;
+/// The stray dogs' coats (assets/hound.py's variants, on the running dog's mesh and unwrap): a
+/// brindle mongrel, a black-and-tan terrier cross, a scruffy grey (`STRAY_COATS`), after every
+/// other slot.
+pub(crate) const T_STRAY_BRINDLE: usize = T_FOLK_PROP + 1;
+pub(crate) const T_STRAY_TERRIER: usize = T_FOLK_PROP + 2;
+pub(crate) const T_STRAY_GREY: usize = T_FOLK_PROP + 3;
+pub const T_COUNT: usize = T_FOLK_PROP + 4;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1324,6 +1330,8 @@ pub fn is_car(t: usize) -> bool {
 pub const HORSE_COATS: [usize; 4] = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY];
 /// Sheep colours, indexed by `world::SheepSpot::coat`: Mule, Swaledale, muddy, lamb.
 pub const SHEEP_COATS: [usize; 4] = [T_SHEEP, T_SHEEP_SWALE, T_SHEEP_DARK, T_SHEEP_LAMB];
+/// The stray dogs' coats, indexed by `strays::Stray::coat`.
+pub const STRAY_COATS: [usize; 3] = [T_STRAY_BRINDLE, T_STRAY_TERRIER, T_STRAY_GREY];
 
 /// Metres covered by one repeat of each tiling texture (u, v).
 pub fn tile_m(t: usize) -> (f32, f32) {
