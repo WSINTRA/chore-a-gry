@@ -66,7 +66,7 @@ impl Director {
             }
         }
         let Some(mut d) = self.dip.take() else { return };
-        if d.t == 0.0 && self.voice_level >= 0.0 && d.waited < TAKE_WAIT {
+        if d.t == 0.0 && self.voice.1 >= 0.0 && d.waited < TAKE_WAIT {
             // (the last line is still being said: let it finish)
             d.waited += dt;
             self.dip = Some(d);

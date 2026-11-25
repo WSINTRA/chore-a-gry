@@ -1037,3 +1037,72 @@ fn the_cob_is_off_the_green_while_the_trap_burns() {
     assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
+
+/// Where a take is loudest (seconds), to stand the page's clock there.
+fn loudest(take: &str) -> f32 {
+    let lv = |s: f32| crate::story::mouth::level(take, s + crate::story::mouth::LEAD).unwrap_or(0.0);
+    (0..600).map(|i| i as f32 / 100.0).max_by(|a, b| lv(*a).total_cmp(&lv(*b))).unwrap()
+}
+
+/// A recorded line moves the speaker's mouth by the take's own clock and only while it plays:
+/// shut before the page starts it, open where the take is loud, shut once it has ended (lip
+/// sync, harness/tasks/mouth.md M1, M7).
+#[test]
+fn a_recorded_line_moves_the_mouth_only_while_its_take_plays() {
+    let id = "06-market-day";
+    let mut sim = Sim::new(20267);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.goto(&mut sim);
+    for _ in 0..600 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_line") == "s1" {
+            break;
+        }
+    }
+    let take = d.speaking_take().unwrap_or_else(|| panic!("nobody speaks: {}", d.snapshot()));
+    assert_eq!(take, "06-market-day.s1");
+    assert!(crate::story::mouth::has(&take), "no track for {take}");
+    let sophi = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "sophi").unwrap().id;
+    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| {
+        d.voice = (take.clone(), pos);
+        d.update(sim, DT);
+        assert_eq!(field(d, "story_line"), "s1");
+        sim.acting.perf(sophi).talk
+    };
+    assert_eq!(talk(&mut d, &mut sim, -1.0), 0.0, "shut before the take plays");
+    assert!(talk(&mut d, &mut sim, loudest(&take)) > 0.6, "open where the take is loudest");
+    assert_eq!(talk(&mut d, &mut sim, 30.0), 0.0, "shut after it has ended");
+    // the page playing some other take says nothing of this one
+    d.voice = ("06-market-day.l1".into(), loudest(&take));
+    d.update(&mut sim, DT);
+    assert_eq!(sim.acting.perf(sophi).talk, 0.0);
+}
+
+/// The lines of a conversation over a ride move the mouths too: hers at the wheel, his in the
+/// passenger seat (06's ride to the market, harness/tasks/mouth.md M9).
+#[test]
+fn whoever_speaks_on_a_ride_moves_their_mouth() {
+    let id = "06-market-day";
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    skip_to(&mut d, &mut sim, "ride");
+    let mut seen = vec![];
+    for _ in 0..3000 {
+        let line = field(&d, "story_line");
+        if let Some(take) = d.speaking_take().filter(|_| !seen.contains(&line)) {
+            d.voice = (take.clone(), loudest(&take));
+            d.update(&mut sim, DT);
+            let talk = if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf.talk } else { sim.driven.as_ref().expect("she is driving").perf.talk };
+            assert!(talk > 0.6, "{take}: the mouth at {talk} where the take is loudest");
+            seen.push(line);
+        }
+        d.voice = (String::new(), -1.0);
+        d.update(&mut sim, DT);
+        if seen.len() == 6 {
+            break;
+        }
+    }
+    assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
+}

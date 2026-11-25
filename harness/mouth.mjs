@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Lip sync, measured (harness/tasks/mouth.md, harness/docs/story.md): plays story scenes with their
 // recorded takes and logs, every frame, how far open the mouths are (snapshot `mouth`, Ladjo's
-// jaw in degrees, and `mouth_other`, the widest of anybody else's), the level the page measured
-// from the take (`hw.voiceLevel`, wrapped here) and where the take is (its `currentTime`); films
+// jaw in degrees, and `mouth_other`, the widest of anybody else's), where the page told the game
+// it was in the take (`hw.voicePos`, wrapped here) and where the take is (its `currentTime`); films
 // the frames; then compares each line's mouth with the take's loudness and writes a report.
 //
 //   node mouth.mjs                         film the default scenes (01-out 02-the-green 04-the-old-man 05-crossing-over)
@@ -165,7 +165,7 @@ function serve() {
 }
 
 // ------------------------------------------------------------------ filming one scene
-// (wraps window.Audio and hw.voiceLevel in the page: read only, for the log)
+// (wraps window.Audio and hw.voicePos in the page: read only, for the log)
 const SPY = () => {
   window.__mouth = { audio: [], ev: [], lvl: -2 }
   const A = window.Audio
@@ -200,8 +200,8 @@ async function film(browser, base, scene, story, dir) {
   // every frame: wall time, game clock, the mouths, the story, the camera, the level the game was given, the take
   await page.evaluate(() => {
     const M = window.__mouth
-    const lv = window.hw.voiceLevel
-    window.hw.voiceLevel = () => { const v = lv(); M.lvl = v; return v }
+    const lv = window.hw.voicePos
+    window.hw.voicePos = (take) => { const v = lv(take); M.lvl = v; return v }
     M.log = []
     const f = () => {
       const s = window.__hwSnap || {}

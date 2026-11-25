@@ -1112,6 +1112,9 @@ impl Render {
             let mut gait = seated_gait(passenger_local(kind), None, frame, self.time);
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
+            // (his face as the story has it: he talks on the way)
+            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
+            gait.near = self.cam_near(frame.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks

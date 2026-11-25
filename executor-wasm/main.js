@@ -662,7 +662,7 @@ window.hw = {
   hooves: (speed, vol) => sfx.hooves(speed, vol),
   // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
-  voiceLevel: () => media.level(),
+  voicePos: (take) => media.pos(take),
   music: (file) => media.music(file),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
 }
@@ -976,7 +976,7 @@ function hudOverlap() {
 // author's music (assets/music, served as music/). Only what the manifest lists is asked for.
 const media = {
   manifest: { takes: {}, music: [] },
-  cur: null, track: null,
+  cur: null, curTake: '', track: null,
   async init() { try { const r = await fetch('voice/manifest.json'); if (r.ok) this.manifest = await r.json() } catch (e) { /* no manifest: subtitles only */ } },
   voice(take) {
     const f = this.manifest.takes && this.manifest.takes[take]
@@ -987,33 +987,15 @@ const media = {
     a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) test.cmds.push(`story linedur ${take} ${a.duration.toFixed(2)}`) })
     if (this.track) this.track.volume = 0.18
     a.addEventListener('ended', () => { if (this.track) this.track.volume = 0.5 })
-    // the speaker's mouth follows how loud the take is (hw.voiceLevel, read every frame)
-    try {
-      this.ctx = this.ctx || new AudioContext()
-      const src = this.ctx.createMediaElementSource(a)
-      this.an = this.ctx.createAnalyser()
-      this.an.fftSize = 512
-      src.connect(this.an)
-      this.an.connect(this.ctx.destination)
-      this.buf = new Float32Array(this.an.fftSize)
-    } catch (e) { this.an = null }
     a.play().catch(() => {})
     this.cur = a
+    this.curTake = take
   },
-  // 0..1, or -1 when no take is playing: the level of the last few hundredths of a second,
-  // rising fast and falling a little slower, as a mouth does
-  env: 0,
-  level() {
+  // where the page is in take `take` (seconds), or -1 when that take is not playing: the
+  // speaker's mouth follows the take's track (compiled into the game) by this clock
+  pos(take) {
     const a = this.cur
-    if (!a || a.paused || a.ended) { this.env = 0; return -1 }
-    if (!this.an) return -1
-    this.an.getFloatTimeDomainData(this.buf)
-    let s = 0
-    for (let i = 0; i < this.buf.length; i++) s += this.buf[i] * this.buf[i]
-    const db = 20 * Math.log10(Math.sqrt(s / this.buf.length) + 1e-6)
-    const v = Math.max(0, Math.min(1, (db + 50) / 38))
-    this.env = v > this.env ? v : this.env * 0.82 + v * 0.18
-    return this.env
+    return a && this.curTake === take && !a.paused && !a.ended && a.readyState > 2 ? a.currentTime : -1
   },
   music(file) {
     if (this.track) { const t = this.track; this.track = null; let v = t.volume; const iv = setInterval(() => { v -= 0.05; if (v <= 0) { t.pause(); clearInterval(iv) } else t.volume = v }, 80) }

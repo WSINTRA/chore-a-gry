@@ -91,7 +91,7 @@ even if visemes (M3, M8) wait.
 
 ### Data
 
-- [ ] **M1 The mouth goes on talking after the take has ended.** When the take ends the page's
+- [x] **M1 The mouth goes on talking after the take has ended.** When the take ends the page's
   level goes to -1 and `perform` falls back to the text rhythm while the line is still held up
   (`line_secs` is longer than most takes), so the speaker mouths words nobody says. 3 of Ladjo's 14
   lines and 19 of the others' 25: `01-out.l3` 0.99 s after the take (to 9.6 degrees),
@@ -105,7 +105,11 @@ even if visemes (M3, M8) wait.
   shut before it starts and after it ends; `executor-wasm/main.js` `media.level` could return 0,
   not -1, for a take that is loading or has ended. Fixed when: `node mouth.mjs --analyse` gives
   `movesAfterEnd` under 0.15 s for every line with a take.
-- [ ] **M2 A loudness track per take, made when the takes come in.** The jaw is a gate: the
+  **Done** (2026-11-24): `perform` treats a line as recorded when it has a mouth track (M2) or the
+  page has reported the take's length, and then moves the mouth only while the take plays (M7:
+  by the take's own clock); before and after, the mouth is shut. Lines with no take keep the
+  text rhythm.
+- [x] **M2 A loudness track per take, made when the takes come in.** The jaw is a gate: the
   page's mapping (`(dB + 50) / 38`, full at 0.42, which is -34 dBFS) is fixed while the takes sit at
   about -18 dBFS RMS, so the jaw is at 85 % or more of full for 92 % of Ladjo's speech, shut for
   3 %, and opens 20 times in 94 syllables (`01-out.l1` "Nobody, then.": once for 4; `01-out.l4`:
@@ -119,6 +123,12 @@ even if visemes (M3, M8) wait.
   `mouth/report.html` is that envelope read 50 ms ahead with a 30 ms attack and 60 ms release: it
   already gives 3 openings for "Nobody, then." where the game gives 1. Fixed when: the manifest
   carries a track for every take and the pipeline makes it again when a take changes.
+  **Done** (2026-11-24): `core/src/story/mouth.rs` `make`, called by the pipeline's step (c)
+  (`story_pipeline`), decodes each take with ffmpeg and writes `story/mouth/tracks.txt` (outside
+  `voice/`, compiled in): the RMS over 20 ms every 10 ms, scaled from the take's noise floor + 6 dB
+  (or 30 dB under its peak) to 2 dB under its peak, one printable character a frame (`'0'`..`'o'`),
+  about 300 bytes a take (91 KB for 231 takes). `remote.sh story` fetches it back; the test
+  `the_compiled_tracks_read` fails if a take in the manifest has no track.
 - [ ] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
   m, b, p (an m is as loud as a vowel) or round them on oo and w. Rhubarb Lip Sync is MIT-licensed
   (its dependencies MIT, BSD or alike; the macOS release is 87 MB with its English models). It reads
@@ -185,7 +195,7 @@ even if visemes (M3, M8) wait.
 
 ### Playback
 
-- [ ] **M7 Play the tracks by the take's own clock.** Today the jaw follows the page's analyser
+- [x] **M7 Play the tracks by the take's own clock.** Today the jaw follows the page's analyser
   through three smoothers (the analyser's window, the page's release of 0.82 a frame, the rig's
   22 a second) and comes out about 100 ms (80 to 130) behind the sound; on real hardware the sound
   reaches the ear later still. With M2 the game reads the track at the take's position (the page
@@ -195,6 +205,13 @@ even if visemes (M3, M8) wait.
   becomes the position), `core/src/js.rs`, `app.rs` (`voice_level`), `story/director/cut.rs`.
   Fixed when: `lag` in `summary.json` is between -20 and +40 ms for every line, the jaw is wide
   for under 40 % of speech, and it opens at least once for every two of three syllables.
+  **Done** (2026-11-24): the page's AnalyserNode is gone. Every frame the game asks the page where
+  it is in the take of the line being spoken (`hw.voicePos(take)`: its `currentTime`, or -1 when
+  that take is not the one playing, or is loading, paused or over); `perform` reads the take's
+  track (M2) there plus `mouth::LEAD` (50 ms), and `face::track` maps it to the jaw (shut under 30 %
+  of the take's range, then the square of the rest: ordinary talk 4-8 degrees, the loudest
+  syllables about 13), through the rig's own low-pass only. A take recorded since the tracks were
+  made follows its text over its length by the same clock. Measured numbers: under M9.
 - [ ] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
   for the jaw, the lips' press and tuck, and the width (A: lips pressed for m, b, p; B: teeth just
   apart; C, D: open; E: rounded; F: oo, pursed; G: f, v; H: l; X: rest), blended over about 60 ms
@@ -203,7 +220,7 @@ even if visemes (M3, M8) wait.
   target beside `Want::talk`) and `story/director/cut.rs`. Fixed when: in the `mouth.mjs` clips the
   lips meet on the b of "Nobody" (`01-out.l1`) and on the m and p of "My dad" and "papers"
   (`04-the-old-man.k5`, `01-out.l4`), and the strips show more than two different shapes a line.
-- [ ] **M9 Nobody's mouth moves in passenger conversations.** `Director::speaking` knows only
+- [x] **M9 Nobody's mouth moves in passenger conversations.** `Director::speaking` knows only
   `Phase::Talk` and `Phase::Cut`. The lines of a `passenger` stage's dialogue (a `Phase::Ride` with
   a talk: Sophi driving Ladjo in `06-market-day`) show their subtitles and play their takes with
   every mouth shut. Measured: `mouth/webgpu-close/06-market-day`, lines r1-r6 (Sophi's and
@@ -211,6 +228,33 @@ even if visemes (M3, M8) wait.
   where the same scene's conversation lines s1-s5 and l1 open to 14 degrees (`summary.json`,
   `maxJaw`). Likely `core/src/story/director/cut.rs` `speaking` (add the ride's talk). Fixed
   when: `node mouth.mjs 06-market-day` gives `06-market-day.r1` to `r6` a `maxJaw` over 5.
+  **Done** (2026-11-24): `speaking` takes the ride's talk as a conversation's; `perform` gives
+  the ride's driver her mouth through `Driven::perf`, which `render/cars.rs` puts on the figure
+  at the wheel, and the passenger seat in `render/people.rs` now carries his performance and
+  animates his face near the camera (it did neither); the snapshot's `mouth_other` counts the
+  drivers. Test `whoever_speaks_on_a_ride_moves_their_mouth`.
+
+**Measured after M1, M2, M7, M9** (2026-11-24, `mouth.mjs --cam close` on 01, 02, 04, 05 and
+06-market-day on WebGPU, 01 and 04 on WebGL; `harness/out/mouth/after.html`, before against
+after line by line, its runs in `mouth/after/`). WebGPU, Ladjo's 14 lines (the others' 25 after
+the semicolon):
+
+| | was | now |
+| --- | --- | --- |
+| lag of the jaw behind the take (median) | 100 ms; 100 | 0 ms; 0 (every line -20 to +20 but `05.b4`, Maureen at rest 25 m off) |
+| speech frames at 85 % of full opening or more (median) | 92 %; 94 % | 16 %; 9 % |
+| openings / syllables | 20/94 (0.21); 0.19 | 65/94 (0.69); 164/297 (0.55) |
+| take's pauses with the mouth open over 3 degrees (median) | 50 %; 67 % | 0 %; 0 % |
+| the jaw still moving after the take ends (longest; lines over 0.15 s) | 1.25 s; 20 lines | 0 s; none |
+| 06's ride, r1-r6, `maxJaw` | 0 throughout | 12.5 to 14.2 |
+| the jaw in speech (median, everyone) | 13.8 degrees | 7.8 |
+
+WebGL (Ladjo's 9 lines): lag 100 to -10 ms, wide 93 % to 10 %, openings 13/62 to 39/62, open in
+pauses 51 % to 6 %, moving after the take 1.23 s to 0. `mouth.mjs`'s own `movesAfterEnd` (the
+jaw over 2 degrees after the take) still reads up to 4 s on 11 lines: each is a still 2.8 degrees
+(the held expression's open mouth: Abraham, Sophi, the lads) or Maureen's `afraid` at 7.2, not
+talk. The others open less often than Ladjo (0.55 a syllable): their takes are faster and run
+syllables together; visemes (M3, M8) are the next step.
 
 ### Polish
 

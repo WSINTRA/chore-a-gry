@@ -490,11 +490,13 @@ pub fn rhythm(text: &str, t: f32, dur: f32) -> (f32, f32) {
     (0.0, 0.0)
 }
 
-/// The same from the loudness of a recording as the page measures it (0..1): the mouth follows
-/// the envelope, and spreads and purses on a slow wander since the sound does not say which.
-pub fn loudness(level: f32, clock: f32) -> (f32, f32) {
-    let open = smooth(level, 0.03, 0.42);
-    (open, 0.6 * (clock * 5.3).sin() * (clock * 2.1 + 1.0).cos())
+/// The same from a recording's loudness track (`story/mouth.rs`: 0..1 of the take's own range,
+/// read at the take's clock): the quiet of a closure or a breath leaves the mouth shut, ordinary
+/// talk opens it a third to a half (4-8 degrees), only the loudest syllables all the way; it
+/// spreads and purses on a slow wander since the loudness does not say which.
+pub fn track(level: f32, clock: f32) -> (f32, f32) {
+    let x = ((level - 0.3) / 0.7).clamp(0.0, 1.0);
+    (x * x, 0.6 * (clock * 5.3).sin() * (clock * 2.1 + 1.0).cos())
 }
 
 #[cfg(test)]

@@ -18,6 +18,9 @@ pub struct Driven {
     path: Vec<u32>,
     pub(crate) arrived: bool,
     pub(crate) t: f32,
+    /// What the driver is doing with her face (the story's director: she speaks in the ride's
+    /// dialogue).
+    pub(crate) perf: crate::gesture::Perform,
 }
 
 /// The quickest way along roads that carry traffic from junction `a` to junction `b`.
@@ -133,7 +136,7 @@ impl Sim {
         c.hb = false;
         c.ai = Some(Ai { fi: path[0] as i32, ti: path[1] as i32, ni: next as i32, ..Default::default() });
         self.player.car = Some(car);
-        self.driven = Some(Driven { car, to, stop, look, path, arrived: false, t: 0.0 });
+        self.driven = Some(Driven { car, to, stop, look, path, arrived: false, t: 0.0, perf: Default::default() });
         true
     }
 
