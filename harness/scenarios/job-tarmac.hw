@@ -14,8 +14,10 @@ shot load-aboard
 key w down
 until job_dist < 120 30
 shot on-the-way
-# (braking from 18 m stops him 2 to 7 m short of the drive, inside its 9 m)
-until job_dist < 18 30
+# (braking from 12 m stops him inside the drive's 9 m: since the town's P26 the job's drive is on
+# Jubilee Street, only 38 m on from where `job approach` can put the van, and from that run-up
+# braking at 18 m left him 10.4 m short; on Herring Street, 65 m on, 18 m left him 4.8 m short)
+until job_dist < 12 30
 key w up
 hold space 2.5
 state stopped
