@@ -51,7 +51,8 @@ Traffic drives on the left.
 or by hand: `wasm-pack build --target web --release` in `executor-wasm/` (WebGL) and
 `wasm-pack build --target web --release --out-dir ../executor-wasm/pkg-webgpu` in `webgpu/`, then
 serve the `executor-wasm/` folder with any static server (`python3 -m http.server 4173 --bind
-127.0.0.1`). `executor-wasm/assets` and `executor-wasm/assets-webgpu` are links to `game/assets`
+127.0.0.1`). To share it with a play-tester over Tailscale Funnel, use `node tools/serve/serve.mjs`
+instead: it sends brotli copies (`tools/serve/README.md`). `executor-wasm/assets` and `executor-wasm/assets-webgpu` are links to `game/assets`
 (the delivered models and colour atlases) and `game/assets-webgpu` (normal and roughness maps at
 the sizes shipped, and compressed meshes: made from the delivered files by `tools/maps`, see
 `harness/README.md`), which the WebGPU client downloads
