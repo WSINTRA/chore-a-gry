@@ -22,6 +22,8 @@ mod camera;
 pub use camera::*;
 mod sight;
 use sight::*;
+mod dip;
+use dip::*;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
 pub(crate) const HEARD: u8 = 1;
@@ -202,6 +204,16 @@ pub struct Director {
     in_cut: bool,
     /// Seconds of the fade up from black left after a stage was set up again (`chase_again`).
     veil: f32,
+    /// The game's hour as the shell last told it (below zero: not known, as in tests).
+    pub(crate) hour: f32,
+    /// A dip to black under which the hour changes, a scene following on begins, and what the
+    /// last one left about goes (`dip.rs`).
+    dip: Option<Dip>,
+    /// Hours a stage's `clock` moves the day on by, waiting for the next dip.
+    clock: f32,
+    /// How black the page was last told the picture is (a dip after a cut that faded out starts
+    /// there).
+    fade_shown: f32,
 }
 
 /// How long the screen takes to come up from black when a stage is set up again.
@@ -209,7 +221,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0 }
     }
 }
 
@@ -292,11 +304,25 @@ impl Director {
     /// Starts a scene from its beginning. `jump`: put the player on its start mark (the harness,
     /// a reload, the first scene); otherwise he is wherever the last scene left him.
     pub fn start(&mut self, sim: &mut Sim, id: &str, jump: bool) -> bool {
+        self.start_at(sim, id, jump, false)
+    }
+
+    /// `blind`: the picture is black (`dip.rs`): the scene follows on with Ladjo where he is,
+    /// but everything is put out at once, as on a jump.
+    pub(super) fn start_at(&mut self, sim: &mut Sim, id: &str, jump: bool, blind: bool) -> bool {
         let Some(si) = story().scene_index(id) else {
             self.errors.push(format!("no scene {}", id));
             return false;
         };
-        self.stop(sim);
+        if jump {
+            self.dip = None;
+            self.clock = 0.0;
+        }
+        self.end_run(sim, false);
+        if jump {
+            // a new picture: whatever the last scene or a job left about goes with the old one
+            self.clear_left(sim);
+        }
         let sc = &story().scenes[si];
         let mut marks = BTreeMap::new();
         for m in &sc.marks {
@@ -312,7 +338,9 @@ impl Director {
             };
             marks.insert(m.id.clone(), (x, z, spot.heading()));
         }
-        if let Some(h) = sc.hour {
+        // (following on in view, the hour is left as it is: it differs by little, or the scene
+        // would have begun under a dip)
+        if let Some(h) = sc.hour.filter(|_| jump || blind || self.hour < 0.0) {
             self.out.push(Out::Hour(h));
         }
         // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
@@ -329,7 +357,7 @@ impl Director {
         let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None };
         // following on from the last scene he is where it left him and the picture does not
         // change: what he could see going out waits until he cannot (`sight.rs`)
-        let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
+        let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && !blind && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
         for (k, v) in sc.vehicles.iter().enumerate() {
             if !run.marks.contains_key(&v.mark) {
                 continue;
@@ -337,6 +365,9 @@ impl Director {
             if v.kind == "bus" {
                 // (the bus comes on when a cut scene first drives it: `bring_vehicle`)
                 run.vehicles.push((v.id.clone(), 0));
+                continue;
+            }
+            if !jump && adopt_vehicle(&mut run, sim, k) {
                 continue;
             }
             if seen(sim, &run, &v.mark, 3.0) {
@@ -380,7 +411,7 @@ impl Director {
                 continue;
             }
             // someone the last scene left standing in view walks over to their new mark
-            let left = if jump { None } else { self.leftovers.iter().position(|l| l.0 == Left::Human && l.2 == p.cast) };
+            let left = if jump || blind { None } else { self.leftovers.iter().position(|l| l.0 == Left::Human && l.2 == p.cast) };
             if let Some(i) = left {
                 let (_, id, _) = self.leftovers.remove(i);
                 put_cast(&mut run, sim, k, Some(id), None);
@@ -396,9 +427,9 @@ impl Director {
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
         // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
         sim.keep_marks_clear(run.marks.values().map(|m| (m.0, m.1)).collect());
-        let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
+        let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
         sim.humans.retain(|h| !off.contains(&h.id));
-        if jump {
+        if jump || blind {
             self.settle = true;
         }
         if let Some(m) = &sc.music {
@@ -413,6 +444,7 @@ impl Director {
     /// Ends whatever scene is running without finishing it: its people and vehicles go, its
     /// job is dropped, the camera comes back.
     pub fn stop(&mut self, sim: &mut Sim) {
+        self.dip = None;
         self.end_run(sim, false);
     }
 
@@ -444,6 +476,7 @@ impl Director {
             clear(sim, k, id);
         }
         self.st = State::default();
+        self.clock = 0.0;
         self.out.push(Out::Music(String::new()));
         sim.jobs.dirty = true;
     }
@@ -523,7 +556,9 @@ impl Director {
                 let t = self.render_hud(t);
                 sim.fx.push(Fx::Toast(t.to_uppercase()));
             }
-            Effect::Clock(h) => self.out.push(Out::Clock(*h)),
+            // (in a cut scene the cut frames it; otherwise it waits for a dip to black)
+            Effect::Clock(h) if self.in_cut || self.hour < 0.0 => self.out.push(Out::Clock(*h)),
+            Effect::Clock(h) => self.clock += h,
             Effect::Teleport(m) => {
                 if let Some(&(x, z, h)) = self.run.as_ref().and_then(|r| r.marks.get(m)) {
                     teleport(sim, x, z, h);
@@ -974,7 +1009,7 @@ impl Director {
                     }
                     Phase::Talk(t) if t.choosing.is_some() => ("choose", String::new(), -1, String::new()),
                     Phase::Talk(t) => (if t.control { "talk" } else { "narrate" }, String::new(), -1, t.line.as_ref().map(|l| l.1.clone()).unwrap_or_default()),
-                    Phase::Approach => ("approach", String::new(), -1, String::new()),
+                    Phase::Approach { .. } => ("approach", String::new(), -1, String::new()),
                     Phase::Job { .. } => ("job", String::new(), -1, String::new()),
                     Phase::Fight { .. } => ("fight", String::new(), -1, String::new()),
                     Phase::Bout { .. } => ("bout", String::new(), -1, String::new()),
@@ -1047,14 +1082,16 @@ impl Director {
                     }
                 }
                 Phase::Ride { talk: Some(t), .. } => sub = t.line.as_ref().and_then(|l| line(&l.0, &l.1)),
-                Phase::Job { .. } | Phase::Approach | Phase::Chase { .. } => obj.clear(),
+                // (the job's panel says it; a stage waiting to set its job up again says it here)
+                Phase::Job { .. } | Phase::Approach { .. } | Phase::Chase { .. } if sim.jobs.active.is_some() => obj.clear(),
                 _ => {}
             }
         }
         // going down (in a scene or not) is behind a fade too (`Sim::down_fade`), and so is a
-        // stage set up again (`chase_again`)
-        let fade = fade.max(sim.down_fade()).max(self.veil / VEIL);
-        let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some(), lb, fade, esc(&obj), self.book);
+        // stage set up again (`chase_again`) and a dip to black (`dip.rs`)
+        let fade = fade.max(sim.down_fade()).max(self.veil / VEIL).max(self.dip_fade());
+        self.fade_shown = fade;
+        let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some() || self.dip.is_some(), lb, fade, esc(&obj), self.book);
         if let Some((a, b)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));
         }

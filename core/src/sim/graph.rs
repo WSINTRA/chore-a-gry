@@ -238,6 +238,11 @@ impl Sim {
             if d < if initial { 25.0 } else { 80.0 } || d > 230.0 {
                 continue;
             }
+            // (once the town is under way, a motor or a horse and trap comes on only where he
+            // cannot see it: nothing pops into the road in front of him, `Sim::in_sight`)
+            if !initial && self.in_sight(p[0], p[1], 3.0) {
+                continue;
+            }
             // (cars asleep at the kerb are out of the lane)
             if self.cars.iter().any(|c| !c.asleep && (c.x - p[0]).abs() < 12.0 && (c.z - p[1]).abs() < 12.0) {
                 continue;

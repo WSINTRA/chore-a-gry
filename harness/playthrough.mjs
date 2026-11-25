@@ -26,7 +26,8 @@
 // and every `story goto` / `job goto` (the scenarios' jump to where the stage wants him) becomes a
 // journey: a route over the town's road network (the page's own map data) walked, driven or ridden
 // with the keys and the mouse, in real time. A journey that cannot get there falls back to the
-// jump and says so in the log. Box fights keep `box auto on`, scene vehicles keep `story mount`.
+// jump and says so in the log. Box fights keep `box auto on`; a `story mount` is a walk to the
+// scene's vehicle and F.
 //
 // It touches neither hw.mjs, the page nor the core: an init script wraps the page's `window.hw`
 // bridge (clock, story panel, toasts, voice, music, console) and logs the snapshot every N frames.
@@ -116,6 +117,8 @@ function playSteps(text, scene, opts) {
       }
       if (op === 'tap' && /^[1-4]$/.test(args[0])) steps.push({ op: 'wait', args: ['3.0'], raw: 'wait 3.0 (the choice on screen)' })
       if (!noTravel && op === 'story' && args[0] === 'goto') { steps.push({ op: verb === 'passenger' ? 'ridealong' : 'travel', args: ['story', verb], raw: l }); continue }
+      // getting on the scene's vehicle: walk to it and get up, as a player would (the scenario sits him on it wherever he is)
+      if (!noTravel && op === 'story' && args[0] === 'mount') { steps.push({ op: 'mountwalk', args: [args[1]], raw: l }); continue }
       if (!noTravel && op === 'job' && args[0] === 'goto') { steps.push({ op: 'travel', args: ['job', verb], raw: l }); continue }
       steps.push({ op, args, raw: l })
     }
@@ -178,7 +181,7 @@ function serve() {
 // (an init script: it runs before main.js, wraps window.hw when main.js sets it, and steers the
 // player when a journey is under way)
 const LOG_KEYS = ['t', 'fps', 'x', 'y', 'z', 'heading', 'speed', 'hp', 'dead', 'ragdoll', 'in_car', 'car_kmh', 'car_hp', 'car_tilt', 'car_wet', 'car_upper', 'boarding', 'heat', 'cops', 'cars', 'humans', 'humans_in_walls', 'props', 'cells', 'nodes', 'district', 'place', 'street', 'cam', 'cam_yaw', 'hour', 'move', 'on', 'air_h', 'ahead', 'stamina', 'prompt', 'time_scale',
-  'job', 'job_stage', 'job_stages', 'job_text', 'job_tx', 'job_tz', 'job_dist', 'job_last', 'job_in_car', 'job_timer', 'box_lock', 'box_foes', 'box_kos', 'box_landed', 'box_taken', 'bout', 'bout_result', 'gang_cars', 'gang_threat', 'gang_lads', 'search', 'searches', 'traps', 'horses', 'trap_dist', 'horse_dist', 'on_trap', 'gait', 'swim', 'stealth', 'alarm', 'caught', 'indoor', 'room', 'fov',
+  'job', 'job_stage', 'job_stages', 'job_text', 'job_tx', 'job_tz', 'job_dist', 'job_last', 'job_in_car', 'job_timer', 'box_lock', 'box_foes', 'box_kos', 'box_landed', 'box_taken', 'bout', 'bout_result', 'gang_cars', 'gang_threat', 'gang_lads', 'search', 'searches', 'traps', 'horses', 'trap_dist', 'horse_dist', 'trap_pops', 'on_trap', 'gait', 'swim', 'stealth', 'alarm', 'caught', 'indoor', 'room', 'fov',
   'story_scene', 'story_stage', 'story_stage_id', 'story_n', 'story_mode', 'story_cut', 'story_shot', 'story_line', 'story_control', 'story_errors']
 const LONG_KEYS = ['story_flags', 'story_known', 'story_words', 'story_done', 'story_text']
 const HUD_IDS = ['map', 'job', 'prompt', 'toast', 'big', 'sobj', 'choices', 'fight', 'search', 'banner', 'heat', 'cash', 'weapon', 'rep', 'gang', 'radio', 'work', 'hp', 'ar', 'st', 'spd', 'carhp', 'district', 'street', 'stitle']
@@ -782,7 +785,7 @@ async function play(browser, base, todo, dir, label) {
     // a ride stage on the scene's vehicle with him not on it (the scenario's `story mount` did not
     // take, or a follow-on left him elsewhere): mount it again, as the scenario does
     const stg = curScene && curScene.stages.find((x) => x.id === s.story_stage_id)
-    if (stg && stg.verb === 'ride' && !s.in_car) {
+    if (kind !== 'mount' && stg && stg.verb === 'ride' && !s.in_car) {
       const veh = stg.args.split(/\s+/)[0]
       await ev('remount', { vehicle: veh, stage: stg.id })
       await toolFallback('mount', `not on the ${veh} for a ride stage`, `story mount ${veh}`)
@@ -791,7 +794,7 @@ async function play(browser, base, todo, dir, label) {
     }
     // a chase or drive stage with no motor (it was wrecked, or he was pulled out, or he woke on
     // foot): another one, as the scenario gets its first
-    if (stg && (stg.verb === 'chase' || stg.verb === 'drive') && !s.in_car) {
+    if (kind !== 'mount' && stg && (stg.verb === 'chase' || stg.verb === 'drive') && !s.in_car) {
       await ev('remount', { vehicle: 'hatch (spawned)', stage: stg.id })
       await toolFallback('spawn', `no motor for a ${stg.verb} stage`, 'spawn hatch; mount')
       const lim = (await call('clock')) + 8
@@ -816,7 +819,7 @@ async function play(browser, base, todo, dir, label) {
     }
     if (mode === 'foot' && radPerPx === null) await calibrate()
     s = await snap()
-    const rFor = () => leg === 'kerb' ? 3.5 : kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
+    const rFor = () => leg === 'kerb' ? 3.5 : kind === 'mount' ? 2.6 : kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
     let r = rFor()
     let route = await plan([s.x, s.z], aim, mode === 'foot' ? 'foot' : vehicle)
     const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r, slow, junc]) => { window.__pt.ap = { pts, mode, vehicle, r, slow, junc, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r, rt.slow || 0, rt.junc || []])
@@ -872,6 +875,7 @@ async function play(browser, base, todo, dir, label) {
           arrivedAt = null
         }
         const st = await page.evaluate(() => window.__pt.ap ? window.__pt.ap.status : 'none')
+        if (kind === 'mount' && (s.in_car || st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 3.2)) { outcome = 'arrived'; break }
         if (st === 'arrived' && leg === 'kerb') {
           // at the kerb: out, and walk the rest
           s = await getOut('at the kerb')
@@ -974,6 +978,21 @@ async function play(browser, base, todo, dir, label) {
           case 'mouse': { const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]; const k = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) } break }
           case 'release': await call('releaseAll'); break
           case 'travel': await travel(a[0], a[1], st.raw); break
+          case 'mountwalk': {
+            // the stage's job asks him to get up on its vehicle (its target is the vehicle): walk there, F to get up
+            let s = await snap()
+            const lim0 = (await call('clock')) + 4
+            while (!s.in_car && (!s.job || s.job_tx === undefined) && (await call('clock')) < lim0) { await wait(0.25); s = await snap() }
+            if (!s.in_car && s.job && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) > 3.2) await travel('mount', 'mount', st.raw)
+            s = await snap()
+            if (!s.in_car && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) < 5) {
+              await call('tap', 'f')
+              const lim = (await call('clock')) + 5
+              do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+            }
+            if (!s.in_car) await toolFallback('mount', 'walking to the vehicle and F did not get him up', st.raw)
+            break
+          }
           case 'ridealong': {
             // somebody else drives: let them, at real speed (the scenario jumps to the end of the ride)
             const start = await call('clock')
@@ -1415,7 +1434,11 @@ function analyse(dir, sceneLabel) {
   for (let si = 0; si < snaps.length; si++) {
     const s = snaps[si]
     if (prev && s.c - prev.c < 0.4 && !isExplained(s.vt)) {
+      // (traps: the game counts those that come or go in sight, `trap_pops`; the count of traps
+      // about changes with one far off and out of sight as often as not)
+      if (s.trap_pops !== undefined && prev.trap_pops !== undefined && s.trap_pops > prev.trap_pops) add({ t: s.vt, severity: 'med', category: 'popin', title: `a horse and trap came or went in sight (trap_pops ${prev.trap_pops} -> ${s.trap_pops})`, detail: `traps ${prev.traps} -> ${s.traps}, nearest ${s.trap_dist} m; check the frame`, key: `trappop ${s.story_stage_id}` })
       for (const [k, dk, near] of [['horses', 'horse_dist', 60], ['traps', 'trap_dist', 60]]) {
+        if (k === 'traps' && s.trap_pops !== undefined) continue
         if (s[k] !== undefined && prev[k] !== undefined && s[k] !== prev[k]) {
           const dn = Math.min(prev[dk] ?? 999, s[dk] ?? 999)
           if (dn >= 0 && dn < near) add({ t: s.vt, severity: 'med', category: 'popin', title: `${k} ${prev[k]} -> ${s[k]} at once with one ${Math.round(dn)} m away`, detail: `${dk} ${prev[dk]} -> ${s[dk]}; check the frame: did it vanish or appear in view?`, key: `${k} ${s.story_stage_id}` })

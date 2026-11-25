@@ -299,7 +299,15 @@ fn what_the_page_is_told_is_as_it_was() {
     // after (`humans`, `nodes`, `traps`, `trap_dist`, `bus_dist`, `g*_dist`, `sheep_dist`,
     // `horse_dist`, HUD `blips`, audio, radio). The branch's own TOLD_DUMP against its base
     // differs in the same 45 fields; only `parked_seen` (the kerb cars' field) is new here
-    const GOLDEN: u64 = 0x61ca134b9b171b8a;
+    // + the hand-overs (P10: once under way, traffic comes on only out of sight; the snapshot's
+    // new `trap_pops`, 0 all run): from frame 22 one car fewer comes on (`cars`, `nodes`), a trap
+    // later (`traps`, `trap_dist`, `hooves`), and the random draws after differ: the spar goes
+    // otherwise (`box_*`, the fight panel, `hurt`, `sfx` thud, `onlookers`), the camera and his
+    // position by hundredths, the people and the traffic about (`humans`, `g*_dist`,
+    // `horse_dist`, `sheep_dist`, `bus_dist`, `parked_seen`, HUD `blips`, audio, radio). The
+    // branch's own TOLD_DUMP against its base differs in the same kinds of field (38; the extra
+    // here are main's `sheep_dist`, `bus_dist`, `parked_seen` and more of the spar's)
+    const GOLDEN: u64 = 0xc562dfeab24f277d;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

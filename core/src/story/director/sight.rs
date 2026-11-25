@@ -121,6 +121,47 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
     run.props.push(id);
 }
 
+fn vehicle_kind(kind: &str) -> CarKind {
+    use CarKind::*;
+    match kind {
+        "hatch" => Hatch,
+        "mini" => Mini,
+        "sedan" => Sedan,
+        "sports" => Sports,
+        "jeep" => Jeep,
+        "van" => Van,
+        "police" => Police,
+        "swat" => Swat,
+        "bus" => Bus,
+        _ => Trap,
+    }
+}
+
+/// The scene's vehicle is already there: he is sat on (or has just left) one of its kind on or
+/// by its mark, brought there by the last scene (06's mare driven home to the very spot where 07
+/// keeps her). That one is the scene's: nothing is put out beside it, and nothing is cleared.
+pub(super) fn adopt_vehicle(run: &mut Run, sim: &mut Sim, k: usize) -> bool {
+    let v = &story().scenes[run.sc].vehicles[k];
+    let Some(&(x, z, _)) = run.marks.get(&v.mark) else { return false };
+    let kind = vehicle_kind(&v.kind);
+    let pc = sim.player.car;
+    let near = |c: &crate::sim::Car| c.kind == kind && !c.wreck && c.burn < 0.0 && !c.broken() && !c.job && sim.jobs.own_of(c.id) == 0 && (c.x - x).hypot(c.z - z) < 8.0;
+    let pick = sim.cars.iter().filter(|c| near(c) && (Some(c.id) == pc || c.driver == Driver::None)).min_by_key(|c| (Some(c.id) != pc, ((c.x - x).hypot(c.z - z) * 10.0) as i32)).map(|c| c.id);
+    let Some(id) = pick else { return false };
+    if run.vehicles.iter().any(|q| q.1 == id) {
+        return false;
+    }
+    if let Some(c) = sim.cars.iter_mut().find(|c| c.id == id) {
+        c.job = true;
+        c.pristine = false;
+    }
+    match run.vehicles.iter_mut().find(|q| q.0 == v.id) {
+        Some(q) => q.1 = id,
+        None => run.vehicles.push((v.id.clone(), id)),
+    }
+    true
+}
+
 /// Puts one of the scene's vehicles on its mark (the kerb cleared for it). A `bus` is the town's
 /// bus (`bus.rs`: the 12, a midibus in Arrayva's livery) with its driver at the wheel, held for
 /// the scene: nobody else gets in, and it goes only where a cut scene drives it (`drive`).
@@ -137,19 +178,12 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
     if run.vehicles.iter().any(|q| q.0 == v.id && q.1 != 0 && sim.cars.iter().any(|c| c.id == q.1)) {
         return;
     }
+    // (or the last scene brought one there: `adopt_vehicle`)
+    if at.is_none() && adopt_vehicle(run, sim, k) {
+        return;
+    }
+    let kind = vehicle_kind(&v.kind);
     use CarKind::*;
-    let kind = match v.kind.as_str() {
-        "hatch" => Hatch,
-        "mini" => Mini,
-        "sedan" => Sedan,
-        "sports" => Sports,
-        "jeep" => Jeep,
-        "van" => Van,
-        "police" => Police,
-        "swat" => Swat,
-        "bus" => Bus,
-        _ => Trap,
-    };
     let bus = v.kind == "bus";
     sim.world.ensure(x, z, 10_000);
     sim.absorb_fresh_cells();
@@ -270,11 +304,16 @@ impl Director {
         self.vehicle(id).filter(|v| *v != 0)
     }
 
-    /// A stage needs one of the scene's vehicles that is still waiting: it is put out now.
-    fn need_vehicle(&mut self, sim: &mut Sim, id: &str) {
+    /// A stage needs one of the scene's vehicles that is still waiting: it is put out now (with
+    /// `unseen`, only if its mark is out of sight: a `ride` stage waits for it, `ready_vehicle`).
+    fn need_vehicle(&mut self, sim: &mut Sim, id: &str, unseen: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
         let Some(i) = run.waiting.iter().position(|w| matches!(w, Waiting::Vehicle(k) if sc.vehicles[*k].id == id)) else { return };
+        let Waiting::Vehicle(k) = run.waiting[i] else { return };
+        if unseen && run.marks.get(&sc.vehicles[k].mark).is_some_and(|m| sim.in_sight(m.0, m.1, 3.0)) {
+            return;
+        }
         let w = run.waiting.remove(i);
         put_waiting(run, sim, w);
     }
@@ -285,9 +324,9 @@ impl Director {
             Verb::Talk { cast, .. } | Verb::Follow { cast, .. } | Verb::Bout { cast, .. } => self.call_in(sim, cast),
             Verb::Passenger { driver, vehicle, .. } => {
                 self.call_in(sim, driver);
-                self.need_vehicle(sim, vehicle);
+                self.need_vehicle(sim, vehicle, false);
             }
-            Verb::Ride { vehicle, .. } => self.need_vehicle(sim, vehicle),
+            Verb::Ride { vehicle, .. } => self.need_vehicle(sim, vehicle, true),
             Verb::Fight { who } => {
                 for (cast, _) in who {
                     self.call_in(sim, cast);

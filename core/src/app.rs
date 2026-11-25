@@ -85,7 +85,7 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // faces (`face.rs`, read through `Render::mouths`): the player's jaw, and the widest other
     "mouth", "mouth_other",
     // Sim::animals_snapshot
-    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
+    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
 
 impl App {
@@ -433,6 +433,8 @@ impl App {
             self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
             self.sim.cam.fov = fov;
         }
+        // (what this frame shows is what "in sight" means until the next: `Sim::in_sight`)
+        self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;

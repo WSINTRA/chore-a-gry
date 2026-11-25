@@ -64,7 +64,7 @@ from `report.html` and from the frames.
   no fight (`box_foes` 0) and no NICKED for the whole run; the `exchange` cut 7:19-8:47 plays with
   him on his marks: "Got him" on him (`ev/e004910.jpg`), shot 11 Sophi with Ladjo at 8:17
   (`ev/e004970.jpg`); scene done at 8:48.
-- [ ] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
+- [x] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
   the last scene's trap.** `continuous-try1` 20:45-29:54: 04 began with him still on 03's trap
   (parked across the pavement; pulling out it hit a car: "HEAT x1" at the scene's start, 18:50,
   `frames/t01130.jpg`), the `lesson` cut showed him on foot at the gate though he sat on the trap
@@ -74,6 +74,15 @@ from `report.html` and from the frames.
   down. Likely `core/src/story/director.rs` (talk approach and `go` with a vehicle), `jobs.rs`
   `Sim::job_story`. Fixed when: `--continuous --scene 03 --until 04` finishes 04 without the run
   having to get down (`dismount` events), or the objective says to.
+  Done: on a vehicle within 9 m of whoever he is to talk to, or of a fetch or deliver mark, he
+  gets down himself (`exit_car`) and the talk begins once he is down; a cut that walks him
+  (`move ladjo`) stands him down off it; a story `go` counts a vehicle pulled up 3 m beyond its
+  radius (07's `sign1`); a scene following on takes the vehicle he brought onto its mark as its
+  own (07's mare, which 06 leaves on that very spot: a second trap was put out on it).
+  `fix-handover/continuous` 19:09-22:02: 04 follows on with him on 03's trap, the lesson stands
+  him down, the talk and the rest need no `dismount`; `fix-handover-3/continuous` (05 to 08): 07
+  rides its own mare from the follow-on, `sign1` is done on the trap, no `dismount`, `remount`
+  or `story mount` jump.
 - [x] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
   `gpu-1/05-crossing-over` 0:44-1:26: one lad down within a second, the stage moves on with the
   other untouched (`frames/t00044.jpg`, `t00045.jpg`); lad-two then stays chest to chest with
@@ -98,7 +107,7 @@ from `report.html` and from the frames.
 
 ## Things vanishing, popping and jumping in view
 
-- [ ] **P5 The cob and trap vanish in view when the cob job ends (02).** `gpu-1/02-the-green` 4:07
+- [x] **P5 The cob and trap vanish in view when the cob job ends (02).** `gpu-1/02-the-green` 4:07
   (`frames/t00246.jpg`, `t00247.jpg`) and `gl-1/02-the-green` 4:07: the drop-off ring is on Garth
   Road short of The Green; a second after "Get down" cob and trap are gone in front of him, he is
   55 m from Maureen, and "You found him, then" is said with no cob there (`gl-1/02-the-green/ev/e002822.jpg`).
@@ -106,30 +115,51 @@ from `report.html` and from the frames.
   of the old vanishing horse. Likely `core/src/jobs.rs` (gry job end), `core/src/animals.rs`,
   `core/src/story/director/sight.rs`. Fixed when: the cob and trap stay until out of sight and the
   cob is at The Green for the talk.
-- [ ] **P6 Traffic drives into the standing cob and trap and into him; the job horse is lost.**
+  Done: `job_paid` no longer removes the gry (and fair) job's trap: he gets down, it stands where
+  he pulled up and goes once out of sight (`Jobs::left`, `Sim::job_leave`); the cob is back on
+  his tether only after that. `fix-handover-3/02-the-green` 4:09 (`frames/t00249.jpg`): Garth
+  Road, "Tell Maureen 60 m", down beside the cob and trap, which stay; also
+  `fix-handover/02-the-green` 4:06-4:08 (`t00247.jpg`, `t00248.jpg`), 4:40-4:56 the talk.
+- [x] **P6 Traffic drives into the standing cob and trap and into him; the job horse is lost.**
   `gpu-1/02-the-green-try1` 4:44-5:02: a car hits him (hp 100 to 93), a saloon drives into the
   standing cob and trap (shafts through its bonnet) and knocks him down, and cob and trap disappear
   (`frames/t00284.jpg`, `t00299.jpg`, `t00302.jpg`); a passing horse and trap drives through him at
   6:38 (`t00398.jpg`). Likely `core/src/sim/cars.rs` (avoid traps and people in the road),
   `core/src/animals.rs`. Fixed when: traffic stops for a standing trap and a man beside it.
-- [ ] **P7 The hour jumps in view when one scene follows another.** `continuous-try1` 6:34 (01 to
+  Done: drivers look for a vehicle ahead along its length (a trap's horse is its nose), and the
+  6 s give-up at a jam never takes them into somebody in the road or a vehicle stood still with
+  nobody driving it (`car_ai`; test `traps_join_the_traffic_and_cars_sit_behind_them`). No
+  `joblost` in `fix-handover/02-the-green` or in 02 of `fix-handover/continuous`.
+- [x] **P7 The hour jumps in view when one scene follows another.** `continuous-try1` 6:34 (01 to
   02, 8.5 to 9.5: his shadow swings between frames, `frames/t00394.jpg`), 11:55 (9.5 to 13), 18:37
   (13 to 17.5); worst at 26:27-26:28 in `continuous`, 05 to 06: evening sun to flat morning in the
   same shot, one second apart (19.5 to 8.0, `frames/t01587.jpg`, `t01588.jpg`), and at plain cuts
   04 to 05, market day to the fair (8 to 15) and the fair to 07 (15 to 7.5). Likely `core/src/story/director.rs` (a follow-on scene's `time`). Fixed when: the
   hour changes behind a fade, a cut or out of sight, or eases.
-- [ ] **P8 03's ride stage teleports him 190 m onto the trap.** `continuous-try1` 16:58: after the
+  Done: a scene that follows on at another hour, or with `start <mark> teleport`, begins under a
+  dip to black (`story/director/dip.rs`): the hour is set at black; a stage's `clock` waits for
+  the next cut or dip (an hour or more has its own). `fix-handover/continuous`: all 15 hour
+  changes from 01 to 12-the-papers fall inside a fade (e.g. 27:00 05 into 06,
+  `frames/t01619.jpg` evening, `t01621.jpg` black, `t01623.jpg` morning).
+- [x] **P8 03's ride stage teleports him 190 m onto the trap.** `continuous-try1` 16:58: after the
   work he is on Gorse Avenue; when `shops` starts he is sat on the trap at The Green in one frame
   (`frames/t01018.jpg`) (the scenario's `story mount cart`; a player would have no way there but
   the walk, and nothing says so). The trap is drawn by another horse while the recovered cob
   grazes beside it (`t01022.jpg`). Likely `story/scenes/03-graft.txt` (where `shops` starts),
   `core/src/story/director.rs`. Fixed when: the stage asks him to go to the trap, or begins where it is.
-- [ ] **P9 Cast left on a vehicle across a hand-over pops off it.** `continuous-try1` 18:49: Garbo
+  Done: a ride stage with him off its vehicle first asks him to get up on it (a `Mode::Enter`
+  stage, the marker on the trap); the playthrough walks to it and presses F instead of `story
+  mount`. `fix-handover/03-graft` 4:29-5:28 (walked 287 m to the cart, got up, rode on: no jump).
+- [x] **P9 Cast left on a vehicle across a hand-over pops off it.** `continuous-try1` 18:49: Garbo
   stays seated beside Ladjo on the trap through 04's opening narration, then appears standing on
   the pavement in view (`frames/t01129.jpg`). In the scene itself Garbo stands inside the trap's
   body (`gpu-1/03-graft/ev/e003535.jpg`, P15). Likely `core/src/story/director.rs` (cast at scene
   end), `director/sight.rs`. Fixed when: 03's cast leaves out of sight.
-- [ ] **P10 Traps pop in and out near him.** The log's horse and trap counts change at once with one
+  Done: under the hand-over's dip everything the last scene left goes at black (`clear_left`).
+  `fix-handover/continuous` 19:07 Garbo with him at the trap (`frames/t01147.jpg`), 19:12 04
+  under way, Garbo gone, Ladjo still on the trap (`t01152.jpg`); test
+  `the_last_scenes_people_go_under_the_dip`.
+- [x] **P10 Traps pop in and out near him.** The log's horse and trap counts change at once with one
   within 60 m in most runs (`01-out` 0:10, `02-the-green-try1` 5:51 x9, `07-the-approach` 9:42-10:35,
   `08` 4:44, `09` 0:39 x4, `10` 2:11 x7); the frames show most leave the frame edge first, so
   check each with the video. Trees pop in at mid distance on Viaduct Road in 07 (8:33,
@@ -137,6 +167,12 @@ from `report.html` and from the frames.
   (ambient traps despawning near), `core/src/town/dress.rs` (tree LOD). Fixed when: `popin`
   findings for traps are gone from the report.
 
+  Done: traffic (and its horses and traps) comes on only out of sight; the snapshot's
+  `trap_pops` counts traps coming or going where the drawn camera could see them, and the
+  playthrough reports that instead of the count with one near (which a trap 260 m off going set
+  off). `in_sight` reads the camera the frame was drawn from (`Sim::view`). Test
+  `traffic_comes_on_out_of_sight`; `fix-handover-3` has no trap `popin`. Not this rule, left as
+  it was: the trees popping in on Viaduct Road (07) are the town's tree detail (`town/dress.rs`).
 ## Cut scenes and conversations badly staged
 
 - [x] **P11 The game's first shots are of a wall.** `gpu-1/01-out` release cut shots #0 (0:00-0:09,
@@ -589,7 +625,7 @@ from `report.html` and from the frames.
 
 ## Hand-overs (only seen in `--continuous`)
 
-- [ ] **P51 What one scene leaves behind shows in the next.** `continuous` 31:39-31:46: market day
+- [x] **P51 What one scene leaves behind shows in the next.** `continuous` 31:39-31:46: market day
   to the horse fair, Sophi still stands in her van's door seven hours later with a passer-by
   inside her (`frames/t01900.jpg`); 54:37: her van still parked at the market as 08 says she is
   gone (`t03277.jpg`); 07 to 08 (`start pitch teleport`) is a 2 km jump and an hour change on a
@@ -600,6 +636,13 @@ from `report.html` and from the frames.
   scene's cast and vehicles out of sight, fade a teleport, wait for the last take),
   `director/sight.rs`. Fixed when: `--continuous` shows none of these.
 
+  Done: at the dip's black the last scene's leftovers, what jobs left and cars still burning go;
+  a teleport follow-on happens at black; the dip waits for a take still playing.
+  `fix-handover/continuous` 32:04-32:08 market day into the fair: Sophi and her van gone
+  (`frames/t01924.jpg`, `t01928.jpg`); 63:33-63:38 07 into 08's 2 km move under the fade
+  (`t03813.jpg`, `t03818.jpg`). Not changed: 08's van is 08's own ("Her van's still here"); the
+  camera in the phone box at 08 into 09 is the follow camera inside a prop (P29); 10 opening on
+  him standing is 10's staging.
 ## Notes on the tool's own limits (not game bugs)
 
 - The driver follows the road graph and can be blocked where a player would steer round; a

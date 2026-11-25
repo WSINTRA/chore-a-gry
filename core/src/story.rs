@@ -105,6 +105,8 @@ impl crate::feature::Feature for Scenes {
                 Out::Sound(n) => crate::js::sfx(n, 0.8),
             }
         }
+        // (the director changes the hour only under a fade or a cut: it needs to know it)
+        cx.story.hour = *cx.hour;
     }
 
     /// Its page, when something on it has changed.

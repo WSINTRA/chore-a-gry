@@ -143,7 +143,11 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 
 A failed or abandoned job target is set up again after two seconds: every stage is its own retry
 point. A `ride` whose vehicle has gone or is a write-off gets the scene's vehicle back on its mark
-when it is set up again, so it fails once, not on every retry.
+when it is set up again, so it fails once, not on every retry (once he cannot see the mark: until
+then the stage waits). A `ride` with him not on its vehicle first asks him to get up on it (the
+marker on the vehicle). A `talk` he drives or rides up to, or a `fetch` or `deliver` he pulls up
+at, gets him down of his own accord once he has stopped within 9 m; the talk begins when he is
+down. A cut scene that walks him (`move ladjo`) stands him down off a vehicle first.
 
 Dialogue:
 
@@ -242,7 +246,16 @@ away. `put` on someone in view is a walk, finished once out of sight (in a cut s
 once: the cut frames it, and someone knocked down is lifted off the floor onto the mark, for
 the cut to pose: a man beaten in a `fight` sat up on the road with `pose <cast> sit-ground`). A cut scene, a `teleport` or a jump puts everything out at once. The
 cob's tether (`flag cob.gone`, the gry job) changes only out of sight too, so set the flag before
-he can see the wagon (01 sets it as it begins).
+he can see the wagon (01 sets it as it begins). The cob and trap he brings home on the gry job
+stand where he got down until out of sight, and the cob is back on his tether only after that.
+
+The hour never changes in view (`core/src/story/director/dip.rs`). A scene that follows on at
+another hour (more than a quarter of an hour from the game's), or with `start <mark> teleport`,
+begins under a dip to black (1 s out, held, 1.2 s in; after a take still playing has finished):
+at black the hour is set, everything finished scenes and jobs left about goes, he is moved if the
+scene says, and its cast, props and vehicles are put out at once. A `clock` outside a cut scene
+waits for the next cut scene or dip; an hour or more gets a dip of its own, after any
+conversation it was said in.
 
 A short example (beat 3's offer, abridged):
 
