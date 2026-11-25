@@ -46,8 +46,10 @@ fn graph_roads_are_level_across_and_not_too_steep() {
             }
         }
         // camber-free: the ground at either kerb is at the centre line's height
-        if e.len - e.ta - e.tb > 30.0 && i % 7 == 0 {
-            let s = e.ta + (e.len - e.ta - e.tb) * 0.5;
+        let s = e.ta + (e.len - e.ta - e.tb) * 0.5;
+        // (not on a deck or where the road eases onto one: the ground there is the land under it)
+        let decked = g.decks.iter().any(|d| d.e == i as u32 && (s - d.s).abs() < d.half + 60.0);
+        if e.len - e.ta - e.tb > 30.0 && i % 7 == 0 && !decked {
             let (p, d) = e.at(s);
             let y = g.profile(n, i as u32, s);
             for side in [-1.0f32, 1.0] {

@@ -22,7 +22,12 @@ expect on_trap == true
 until job_stage == 1 3
 hold w 3
 shot driving-him-home
+# (the kerbs he goes by keep their cars: nothing parked or driving is taken away in view)
+hold w 5
+shot driving-past-the-kerb
 release
+expect parked_seen > 0
+expect cars_gone_in_sight == 0
 job goto
 until job_last == done:gry 8
 wait 0.8

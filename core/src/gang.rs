@@ -1052,6 +1052,9 @@ mod tests {
             s.step(&Input::default(), 1.0 / 30.0);
             s.gang.threat = s.gang.threat.max(3.0);
             s.boxing.me.daze = 0.0;
+            // (nor a police car passing in the traffic and seeing the fight: that lets him go too,
+            // and it is the ground this is about)
+            (s.heat.points, s.heat.level) = (0.0, 0);
             lads = lads.max(s.gang_lads());
         }
         assert!(lads >= 2, "lads come on foot: {lads}");

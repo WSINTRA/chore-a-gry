@@ -1,4 +1,4 @@
-# WebGPU look: the low morning sun through ground mist, over the moor, the fields, the town and the sea (the WebGL client ignores `time`)
+# WebGPU look: the low morning sun through ground mist, over the moor, the fields, the town and the sea (the WebGL client follows `time` with its one light, fill and painted sky only)
 hud off
 tp -1880 -1280 1.2
 wait 4

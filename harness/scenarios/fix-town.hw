@@ -1,0 +1,45 @@
+# The town where the playthrough found it wrong (harness/tasks/playthrough.md): the Post Office's gable
+# across the High Street's pavement (P26) and its back parade across Dorman Street; the fingerpost in the
+# junction at the foot of Staithe Bank (P28); the sites that stood over streets (The Miners Arms on School
+# Lane, Langrigg School's fence on Moss Road); and the traffic after three minutes at Dorman Street, the
+# bend from Dorman Street into Lowther Street and the stub of Chapel Street, where 08's pile-up burned (P24)
+time 11
+tp -510 -562 90
+wait 4
+photo -528 1.8 -568 -480 2.0 -574
+wait 1
+shot p26-post-office-gable
+photo -462 16 -548 -486 1 -582
+wait 1
+shot p26-dorman-street-aerial
+tp -112 -540 180
+wait 4
+photo -112 1.8 -528 -120 1.8 -560
+wait 1
+shot p28-staithe-bank-junction
+photo -150 16 -530 -112 1 -556
+wait 1
+shot p28-staithe-bank-aerial
+tp -985 -320 90
+wait 4
+photo -1050 26 -300 -1010 1 -345
+wait 1
+shot p26-miners-arms-school-lane
+tp -940 -150 0
+wait 4
+photo -975 22 -125 -952 1 -165
+wait 1
+shot p26-langrigg-school-moss-road
+photo off
+tp -496 -573 90
+wait 180
+photo -462 24 -548 -484 1 -585
+wait 1
+shot p24-dorman-street-traffic
+photo -452 24 -632 -478 1 -656
+wait 1
+shot p24-dorman-lowther-bend
+photo -536 20 -490 -556 1 -508
+wait 1
+shot p24-chapel-street-stub
+expect fires == 0

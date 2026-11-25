@@ -39,19 +39,41 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
   `map_json`, edges joined at their ends), on the pavement on foot and on the left in a vehicle,
   steered with W/A/S/D, Shift and the mouse in real time. On foot the mouse turns the follow
   camera toward the next point of the route; at the wheel or the reins A/D steer (which way is
-  tried once the vehicle is rolling) and the speed is kept to what the turns ahead allow. The
+  tried once the vehicle is rolling) and the speed is kept to what the road ahead allows: it
+  slows for a bend it could not take (a sharper one sooner) and for every junction it passes
+  (the road graph's nodes where three roads meet). A knock at the wheel (the speed gone at
+  once, or the car hurt), or a crawl against something for 1.5 s, makes it back up a few
+  metres at a crawl and ask the game for a way round (`ap_hit`, `ap_stuck`, `ap_way`); until a
+  way comes back (or when there is none) it steers past at a crawl to one side of the route,
+  the right first (the overtaking side), then the left. The
   stretches off the road graph (from where he stands to the road, out of a field, from the road
   to a mark behind racking) follow the game's way round what is solid (`way`,
   `core/src/sim/way.rs`: through a field's gate or a doorway, round a bench). When it is blocked
   it jumps, sidesteps or reverses and asks the game for a way round to a point further on
   (`ap_way`); when that fails, or it takes too long, or he stands
   on the target and the stage does not finish, it falls back to the scenario's jump and logs why
-  (`travel_fallback`). As a player would, it gets down from a vehicle when a stage will not finish
+  (`travel_fallback`).
+- A stage finished on foot (`go`, `fetch`, `deliver`, `talk`) whose target is off the road (a
+  door, a garden path, the pavement; further from the nearest drivable road's middle than half
+  its width), or with a `talk` next, is not driven up to: in a car it drives to the kerb of that
+  road nearest the target (or stops where it is, when the target is within 70 m), gets out
+  (`park_walk`) and walks the rest with the game's `way`. A talk is never shot through a car.
+- Going down (knocked down, the car burnt out: `dead`) and the fade after it (`down_fade`, the
+  story panel's `fade`), a stage set up again behind a fade, or a jump of over 25 m in one
+  step: it takes its hands off (no keys, and no command is sent while he is down: a fallback
+  or a scenario command waits until he is up), logs `down` and `woke` (where he came to, how
+  far from where he went down), reads the stage again and plans the journey from there
+  (`travel_replan`), taking a car again if the stage needs one.
+- As a player would, it gets down from a vehicle when a stage will not finish
   with him on it (`dismount`), mounts the scene's vehicle again for a `ride` stage, takes a car
   (`spawn hatch; mount`, as the scenarios do) for a `chase` or `drive` stage with none
   (`remount`), and goes after the new target when a stage's job fails and is set up again
   (`stage_retry`).
 - A `passenger` stage is ridden to the end at real speed (the scenario jumps).
+- Whatever it does that a player could not, it logs as `tool_fallback` (`what`: `jump`, a
+  `story goto`; `mount`, a `story mount`; `spawn`, a car spawned for a drive or chase stage;
+  `start`, a `story start` when a scene did not follow on; `why`, `cmd`, the stage and
+  `story_n`), so that the checks can tell the tool's findings from the game's.
 - `expect` and `until` that fail are logged and the run goes on; `until` waits up to four times
   as long (cut scenes up to 900 s).
 - Kept as the scenarios have them: `box auto on` for fights, `story mount <vehicle>` onto a
@@ -79,7 +101,8 @@ Per run (`<scene>/`, or `continuous/`):
   `fade`, `toast`, `big`, `voice` (a take), `music` (a cue, `""` to stop), `sfx`, `overlap` (the
   subtitle box over a HUD element), `field` (`story_flags` and the other long fields when they
   change), `console.error`, `console.warn`, `pageerror`, `http` (a 404 or a failed request),
-  `cmd`, `stage_step`, `travel_start`, `dismount`, `remount`, `stage_retry` / `travel_end` / `travel_fallback`, `ap_stuck`, `ap_cal`,
+  `cmd`, `stage_step`, `travel_start` (`leg`: `kerb` or `goal`), `dismount`, `remount`, `park_walk`, `stage_retry`, `travel_end`, `travel_replan`,
+  `travel_fallback`, `tool_fallback`, `down`, `woke`, `ap_hit`, `ap_stuck`, `ap_cal`,
   `ap_way` (a way round asked for: why, found), `timeout`, `check`, `scene`, `followed_on`, `continuity_jump`.
 - `frames/tNNNNN.jpg`: a frame a second (640 wide; `t00042.jpg` is 0:42).
 - `ev/eNNNNNN.jpg`: a full-size frame just after every line and every cut-scene shot begins
@@ -87,10 +110,11 @@ Per run (`<scene>/`, or `continuous/`):
 - `sheets/play-NNN.jpg` (a frame every 2 s, a minute a sheet, captioned with the time, stage,
   mode, shot, speed, place and line) and `sheets/lines-NNN.jpg` (the line and shot frames, 12 a
   sheet, with the line): look at these first.
-- `meta.json` (times, sizes, chapters, the run's notes) and `findings.json`.
+- `meta.json` (times, sizes, chapters, the run's notes, `toolFallbacks`) and `findings.json`
+  (each finding has `source`, `game` or `tool`, and for the tool's `sourceWhy`).
 
-Per batch: `report.html`, `findings.json` (every finding, with counts), `tasks-draft.md` (the
-high and medium findings worded as tasks) and `visual.json` (written by whoever looks at the
+Per batch: `report.html`, `findings.json` (every finding; `counts` and `byCategory` are the
+game's, `tool` the tool's), `tasks-draft.md` (the game's high and medium findings worded as tasks) and `visual.json` (written by whoever looks at the
 frames; merged into the report as findings marked *seen*):
 
 ```json
@@ -121,7 +145,18 @@ frames; merged into the report as findings marked *seen*):
 | `voice` | a take cut off by the next; more than 3 s of silence between lines of one conversation or cut |
 | `police` | heat 2 or more for 3 s |
 
+| `tool` | each `tool_fallback` (a journey's jump is the `travel` finding) |
+
 Repeats of the same finding (same category and subject) are grouped, with every time listed.
+
+Each finding is the game's or the tool's (`source`). The tool's: every `tool` finding; `travel`
+findings (a journey that failed, the driver blocked at one spot: look at the frames, it may be
+a game obstacle), except a journey that arrived without the stage finishing and a scene vehicle
+missing for a ride, which are the game's; a `teleport`, `camera` or `popin` within 5 s of a
+fallback; a `timeout`, `check`, `stuck` or `objective` finding in a stage the tool jumped; a
+`death`, `joblost`, `car` or `geometry` finding after the driver hit things twice in the 45 s
+before. The report lists the tool's apart under each run, keeps them out of the worst five and
+out of `tasks-draft.md`, and counts them apart. A batch should be judged on the game's.
 
 ## Looking at the frames
 
@@ -136,9 +171,10 @@ weather or place wrong for the scene; anything against `docs/STORY.md`. Write ea
 
 - The driver follows the road graph's centre lines (offset to a pavement or lane by the road's
   class); off them, and when it is blocked, it follows the game's way round what is solid
-  (`way`), which knows walls, hedges, fences and props with colliders but not moving traffic;
-  a journey still blocked is logged and jumped, not counted as a game bug unless the frames show
-  one.
+  (`way`), which knows walls, hedges, fences and props with colliders but not vehicles; it cannot
+  see other cars (the snapshot's `ahead` is 0 at the wheel), so it steers round one only after
+  it has hit it. A journey still blocked is logged and jumped, and counted as the tool's unless
+  the frames show a game obstacle.
 - Box fights are fought by `box auto on`, scene vehicles are mounted with `story mount` and the
   chases start in a spawned hatch, as in the scenarios.
 - Frame rates are measured while filming, so they are lower than in play; the `fps` check is

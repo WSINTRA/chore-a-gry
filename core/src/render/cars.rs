@@ -134,6 +134,30 @@ pub(super) fn car_surf(kind: CarKind) -> CarSurf {
     }
 }
 
+/// Where a car stands and how it is turned: one left at the kerb as the simulation found the road
+/// under its four wheels (`Car::rest`: two up on the flags, a wreck down on its rims), any other
+/// on the slope under it.
+pub(crate) fn car_frame(c: &Car) -> (V3, UnitQuaternion<f32>) {
+    if let Some(r) = c.rest {
+        return (v3(c.x, r.y, c.z), rot_y(c.h) * rot_z(r.roll) * rot_x(-r.pitch));
+    }
+    let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
+    (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll))
+}
+
+/// The model's place under `car_frame`: a quarter turn (its +x ahead), and a wreck that has been
+/// moved down on its flat tyres and not quite level (one still at the kerb is posed on its rims
+/// by `Car::rest`).
+pub(crate) fn model_set(c: &Car, wheel_r: f32) -> (V3, UnitQuaternion<f32>) {
+    let quarter = rot_y(-PI / 2.0);
+    if c.wreck && c.rest.is_none() {
+        let k = (c.id % 7) as f32 / 6.0 - 0.5;
+        (v3(0.0, -0.3 * wheel_r, 0.0), quarter * rot_x(0.05 * k) * rot_z(0.025 - 0.03 * k))
+    } else {
+        (V3::zeros(), quarter)
+    }
+}
+
 pub(super) struct CarGfx {
     pub(super) root: H,
     /// the model's frame under `root`: a quarter turn, and sunk on its tyres when burnt out
@@ -152,6 +176,8 @@ pub(super) struct CarGfx {
     /// an NPC at the wheel, drawn only when the car is near the camera
     pub(super) driver: Option<HumanGfx>,
     pub(super) wreck: bool,
+    /// built as it was left at the kerb (`Car::rest`): a wreck sits differently once moved
+    pub(super) rested: bool,
     /// built in full, with wheels and doors that move; a car a long way off is three meshes
     pub(super) detail: bool,
     pub(super) wheel_r: f32,
@@ -230,14 +256,8 @@ impl Render {
         let root = pivot(scene);
         let frame = pivot(scene);
         scene.link(frame, root);
-        let quarter = rot_y(-PI / 2.0);
-        if c.wreck {
-            // down on its flat tyres, and not quite level
-            let k = (c.id % 7) as f32 / 6.0 - 0.5;
-            scene.node(frame).set_position(v3(0.0, -0.3 * s.wheel_r, 0.0)).set_rotation(quarter * rot_x(0.05 * k) * rot_z(0.025 - 0.03 * k));
-        } else {
-            scene.node(frame).set_rotation(quarter);
-        }
+        let (at, turn) = model_set(c, s.wheel_r);
+        scene.node(frame).set_position(at).set_rotation(turn);
         // a door off another car, or in primer (`Car::panel`)
         let door_paint = if c.panel != 0 && !c.wreck { Mat::Tint(t, c.panel) } else { paint };
         let panel_of = |mesh: &Mesh, paint_mesh: &Option<Mesh>, glass: &Option<Mesh>, paint: Mat| {
@@ -291,7 +311,7 @@ impl Render {
             scene.link(h, root);
             h
         });
-        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
+        CarGfx { root, frame, wheels, doors, leaf, lights, lamps, rack, load: vec![], driver: None, wreck: c.wreck, rested: c.rest.is_some(), detail, wheel_r: s.wheel_r, door_open: s.door_open, roof: s.roof, steer: 0.0, posed: (f32::MAX, 0.0), door: [0.0; 2], placed: false }
     }
 
     /// What a job has put on a vehicle: lots of scrap roped on the roof (the van's rack comes out
@@ -524,7 +544,7 @@ impl Render {
             let was = self.cars.get(&c.id).map(|g| g.detail);
             let detail = near < if was == Some(true) { DETAIL_VIEW + 12.0 } else { DETAIL_VIEW } || c.driver == Driver::Player || sim.player.car == Some(c.id) || open.iter().any(|o| o.0 == c.id);
             let rebuild = match self.cars.get(&c.id) {
-                Some(g) => g.wreck != c.wreck || g.detail != detail,
+                Some(g) => g.wreck != c.wreck || g.detail != detail || (c.wreck && g.rested != c.rest.is_some()),
                 None => true,
             };
             if rebuild {
@@ -542,9 +562,7 @@ impl Render {
             if still && self.cars[&c.id].placed {
                 continue;
             }
-            // sit the car on the slope (and one at the kerb with two wheels up on it)
-            let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
-            let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper) + c.perch.abs() * 0.5, c.z), tilt * rot_y(c.h) * rot_z(c.roll + c.perch / 1.45));
+            let frame = car_frame(c);
             // somebody at the wheel of a car in traffic, when it is close enough to see them
             let want_driver = c.driver == Driver::Ai && !c.wreck && near < if self.cars[&c.id].driver.is_some() { DRIVER_VIEW + 8.0 } else { DRIVER_VIEW };
             if want_driver != self.cars[&c.id].driver.is_some() {

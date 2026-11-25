@@ -185,7 +185,7 @@ impl Sim {
             heat: Heat::default(),
             story: StoryHold::default(),
             wake_t: 0.0,
-            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians() },
+            cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0 },
             fx: vec![],
             prompt: "",
             district: String::new(),
@@ -426,6 +426,12 @@ impl Sim {
             self.pickups.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
             self.props.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
         }
+        // (the harness counts parked cars and traffic taken away in view within 150 m of him:
+        // there should be none. Farther, a teleport leaves the camera behind for a frame.)
+        let (px, pz) = (self.player.x, self.player.z);
+        let lens = std::mem::take(&mut self.parking.lens);
+        let gone = self.cars.iter().filter(|c| c.dead && !c.wreck && ((c.kerb && c.asleep) || c.driver == Driver::Ai) && !lens.contains(&c.id) && (c.x - px).hypot(c.z - pz) < 150.0 && self.in_sight(c.x, c.z, c.kind.spec().len * 0.5)).count();
+        self.parking.gone_in_sight += gone as u32;
         self.cars.retain(|c| !c.dead);
         self.humans.retain(|h| !h.remove);
     }
@@ -1064,7 +1070,8 @@ mod tests {
         finite(&s);
         assert!(seen > 20, "a trap was about for only {} s of 90", seen);
         // they keep to a horse's pace and keep going
-        assert!(s.spawn_npc_trap());
+        // (each try is eight random places on the roads about: any of them may be taken)
+        assert!((0..20).any(|_| s.spawn_npc_trap()));
         let id = s.cars.last().unwrap().id;
         let (x0, z0) = (s.cars.last().unwrap().x, s.cars.last().unwrap().z);
         let mut top = 0.0f32;
@@ -1305,5 +1312,49 @@ mod tests {
         s.cars[ci].h = 0.0;
         s.collide_cars();
         assert!(s.cars[ci].p_hit, "he drove into it and it is not his");
+    }
+
+    /// The traffic runs past the Post Office and round the streets behind it without crashing:
+    /// three minutes of it, from two seeds, watched from where he walks by in 08's search, and
+    /// none of it hurt by a wall or by another car on the move. A pile-up burned there over the
+    /// search (P24) with heat and cops at 0. The Post Office's two parades were square to the
+    /// map, not to its site (`town::centre_block`): the back one stood across Dorman Street's
+    /// carriageway by the High Street and the front one's gable reached the High Street's kerb,
+    /// and the traffic ran into them. Cars spawned heading into the stub of Chapel Street
+    /// (`world::through_neighbors` let any car into a dead end) turned round and round at its
+    /// end into each other, and at the right-angled bend from Dorman Street into Lowther Street
+    /// the way through was a quarter circle under three metres across that no car could hold
+    /// (`Net::bend_back`): they ran wide into the other lane and into each other, and a car
+    /// that is hit panics and races off at 24 m/s into the next. (A brush with a car left at
+    /// the kerb is `sim/parking.rs`'s, and is told apart.)
+    #[test]
+    fn the_traffic_runs_by_the_post_office_without_crashing() {
+        let (x, z) = (-496.0f32, -573.0f32);
+        let mut hits: Vec<(u32, f32, f32)> = vec![];
+        let mut kerb: Vec<(u32, f32, f32)> = vec![];
+        for seed in [8u32, 24] {
+            let mut s = Sim::new(seed);
+            s.stand(x, z, 0.0);
+            let inp = Input::default();
+            for _ in 0..180 * 60 {
+                s.step(&inp, 1.0 / 60.0);
+                // (hurt: knocked below what it was built with, burning or burnt out)
+                for c in s.cars.iter().filter(|c| c.driver == Driver::Ai && (c.hp < c.kind.spec().hp - 0.5 || c.burn >= 0.0 || c.wreck) && (c.x - x).hypot(c.z - z) < 90.0) {
+                    let id = c.id + seed * 100_000;
+                    if hits.iter().chain(&kerb).any(|h| h.0 == id) {
+                        continue;
+                    }
+                    let at_kerb = s.cars.iter().any(|o| o.asleep && o.id != c.id && (o.x - c.x).hypot(o.z - c.z) < 4.0);
+                    if at_kerb { kerb.push((id, c.x, c.z)) } else { hits.push((id, c.x, c.z)) }
+                }
+            }
+        }
+        for h in &kerb {
+            println!("brushed a car at the kerb at {:.1}, {:.1} ({:?})", h.1, h.2, crate::world::street_at(h.1, h.2));
+        }
+        for h in &hits {
+            println!("a car hurt at {:.1}, {:.1} ({:?})", h.1, h.2, crate::world::street_at(h.1, h.2));
+        }
+        assert!(hits.is_empty(), "{} cars of the traffic hurt by the Post Office", hits.len());
     }
 }
