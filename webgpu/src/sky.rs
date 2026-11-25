@@ -144,9 +144,15 @@ tune! {
     strip_lm: 160000.0,
     indoor_fill: 0.12,
     indoor_ev: 0.7,
-    /// the nearest headlamps cast shadows; near lamps cast screen-space contact shadows
+    /// the nearest headlamps cast shadows; near lamps cast screen-space contact shadows, the
+    /// nearest `contact_n` of them (lamps and headlamps within 40 m)
     head_shadow: 1.0,
     contact: 1.0,
+    contact_n: 2.0,
+    /// how far a street lamp's and a lit shop front's light reaches, metres (a lamp's reaches
+    /// the next lamp's pool: they stand 30 m apart along a street, on alternate sides)
+    lamp_range: 40.0,
+    spill_range: 11.0,
     /// the weather on the ground (`ground.wesl`): how wet (0 dry .. 1 just rained on: darker,
     /// glossier, puddles in the low spots), how readily puddles form, and rain falling now
     /// (rings on the puddles, streaks in the air)

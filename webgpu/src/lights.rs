@@ -12,7 +12,11 @@
 //! - none of the street lamps casts a shadow (a wide downward cone needs a shadow map each, and
 //!   at night the sun's cascades are the saving that pays for the lights); the nearest pair of
 //!   headlamps does, at high quality, because a beam with people and cars cutting it is the one
-//!   place a shadow is missed.
+//!   place a shadow is missed;
+//! - screen-space contact shadows (a march through the depth buffer for every pixel a light
+//!   reaches) come only from the nearest two lamps or headlamps (`contact_n`): from every light
+//!   within 40 m they cost ~6 ms of a 4K frame at night, and only the nearest show
+//!   (harness/tasks/gpu.md, GP18).
 //!
 //! Entities are pooled and rewritten every frame; which lamp a pooled light stands for does not
 //! matter, since none of them owns anything.
@@ -83,6 +87,20 @@ pub fn apply(
     let mut order: Vec<(f32, &Light)> = Vec::new();
     let mut shadow_given = false;
     let mut fire_shadow_left = fire.light_shadow > 0.5;
+    // contact shadows: the distance of the `contact_n`th nearest lamp or headlamp within 40 m
+    let contact_within = if q.high && tune.contact > 0.5 && tune.contact_n >= 1.0 {
+        let mut near: Vec<f32> = feed
+            .lights
+            .iter()
+            .filter(|l| matches!(l.kind, LightKind::Lamp | LightKind::Head) && (l.kind != LightKind::Lamp || on > 0.0))
+            .map(|l| (crate::mirror::v3(&l.pos) - feed.cam).length())
+            .filter(|d| *d < 40.0)
+            .collect();
+        near.sort_by(f32::total_cmp);
+        near.get((tune.contact_n as usize).min(near.len()).saturating_sub(1)).copied().unwrap_or(-1.0)
+    } else {
+        -1.0
+    };
     for kind in KINDS {
         let (n, far) = budget(kind, &q);
         let n = ((n as f32 * tune.light_n) as usize).min(n * 2);
@@ -90,8 +108,8 @@ pub fn apply(
         let (lumens, range) = match kind {
             // (a lamp's light reaches the next lamp's pool: they stand 30 m apart along a
             // street, on alternate sides, so the road between is lit by both)
-            LightKind::Lamp => (tune.lamp_lm, 40.0),
-            LightKind::Spill => (tune.spill_lm, 11.0),
+            LightKind::Lamp => (tune.lamp_lm, tune.lamp_range),
+            LightKind::Spill => (tune.spill_lm, tune.spill_range),
             LightKind::Head => (tune.head_lm, 60.0),
             LightKind::Tail => (tune.tail_lm, 7.0),
             LightKind::Blue => (tune.blue_lm, 26.0),
@@ -151,7 +169,7 @@ pub fn apply(
                         inner_angle: inner,
                         outer_angle: outer,
                         shadow_maps_enabled: shadow,
-                        contact_shadows_enabled: q.high && tune.contact > 0.5 && *d < 40.0 && !matches!(kind, LightKind::Spill | LightKind::Strip),
+                        contact_shadows_enabled: *d <= contact_within && matches!(kind, LightKind::Lamp | LightKind::Head),
                         ..default()
                     };
                     *v = Visibility::Visible;
