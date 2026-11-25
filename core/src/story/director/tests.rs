@@ -1106,3 +1106,101 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
     }
     assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
 }
+
+/// PLAY-AS: the horsebox is played as Sophi, on her own model with his controls; Ladjo is kept
+/// (his money, his guns, where he was) and is himself again, as he was, when it is over.
+#[test]
+fn the_horsebox_is_played_as_sophi_and_ladjo_comes_back_as_he_was() {
+    let mut sim = Sim::new(20261);
+    let (x0, z0) = (sim.player.x, sim.player.z);
+    sim.player.cash = 55;
+    sim.player.weapon = 2;
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "09-the-horsebox", true), "{:?}", d.errors);
+    assert_eq!(d.me(), "sophi");
+    let sophi = look_of("sophi");
+    assert!(sophi.is_some());
+    assert_eq!(sim.player.look, sophi, "not played as Sophi");
+    assert_eq!((sim.player.cash, sim.player.weapon), (0, 0), "she has his money or his gun");
+    assert!((sim.player.x - x0).hypot(sim.player.z - z0) > 500.0, "not at Gill Head");
+    // stopped, he is Ladjo where he was
+    d.stop(&mut sim);
+    assert_eq!(sim.player.look, None);
+    assert_eq!((sim.player.cash, sim.player.weapon), (55, 2));
+    assert!((sim.player.x - x0).hypot(sim.player.z - z0) < 0.01, "not back where he was");
+    // played through, the horses are off The Green and the next scene has him back under its dip
+    // (what comes before it taken as done, as `story start` does)
+    for sc in story().scenes.iter().take_while(|s| s.id != "09-the-horsebox") {
+        d.st.done.insert(sc.id.clone());
+    }
+    assert!(d.start(&mut sim, "09-the-horsebox", true));
+    for _ in 0..80 {
+        if d.st.done.contains("09-the-horsebox") {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert!(d.st.done.contains("09-the-horsebox"), "{}", d.snapshot());
+    assert_eq!(sim.player.look, sophi, "Ladjo came back before the dip");
+    for _ in 0..200 {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        if d.scene_id() == Some("10-the-warehouse") {
+            break;
+        }
+    }
+    assert_eq!(d.scene_id(), Some("10-the-warehouse"));
+    assert_eq!(sim.player.look, None, "still Sophi in the store room");
+    assert_eq!(d.me(), "ladjo");
+    assert_eq!((sim.player.cash, sim.player.weapon), (55, 2));
+    assert!(d.st.flags.contains("cob.gone") && d.st.flags.contains("mare.gone"));
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// `lead`: the cob walks off his tether up to the horsebox at a walk and is shut in, and stays
+/// away with `cob.gone`.
+#[test]
+fn a_led_horse_walks_up_into_the_box_and_stays_away() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "09-the-horsebox", true), "{:?}", d.errors);
+    for _ in 0..40 {
+        if field(&d, "story_stage_id") == "cob" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    // (on The Green, by his tether)
+    d.goto(&mut sim);
+    for _ in 0..90 {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        if field(&d, "story_stage_id") == "loadcob" {
+            break;
+        }
+    }
+    assert_eq!(field(&d, "story_stage_id"), "loadcob");
+    let cob = |sim: &Sim| sim.horses.iter().find(|h| h.spot.home).map(|h| (h.x, h.z, h.away, h.speed)).unwrap();
+    let (x0, z0, away0, _) = cob(&sim);
+    assert!(!away0, "the cob is not on his tether to begin with");
+    let (bx, bz, _) = d.mark("boxin").unwrap();
+    let mut top = 0.0f32;
+    for _ in 0..(30.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        let (_, _, away, speed) = cob(&sim);
+        top = top.max(speed);
+        if away {
+            break;
+        }
+    }
+    let (x, z, away, _) = cob(&sim);
+    assert!(away, "the cob never got into the box");
+    assert!((x - bx).hypot(z - bz) < 0.6 && (x - x0).hypot(z - z0) > 10.0, "he was shut in at {x:.1},{z:.1}, not at the box");
+    assert!(top > 0.8 && top < 2.0, "not a walk: {top}");
+    run(&mut d, &mut sim, 3.0);
+    assert!(cob(&sim).2, "the cob came back out");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

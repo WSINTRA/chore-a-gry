@@ -144,8 +144,28 @@ impl C<'_> {
                 }
                 Effect::Burn(on, ..) => self.subject(sc, line, on),
                 Effect::Board(v) => self.vehicle(sc, line, v),
+                Effect::Play(who) => self.playable(f, line, who),
+                Effect::Lead(horse, m) => {
+                    if !["cob", "mare"].contains(&horse.as_str()) {
+                        self.err(f, line, format!("lead: a horse of The Green is `cob` or `mare`, not \"{}\"", horse));
+                    }
+                    if sc.mark(m).is_none() {
+                        self.err(f, line, format!("unknown mark \"{}\"", m));
+                    }
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// PLAY-AS HOOK: someone the player can be: Ladjo, or a cast member with a model of their own
+    /// (`person:<name>`), who is on the shared rig and moves as he does.
+    fn playable(&mut self, file: &str, line: usize, id: &str) {
+        match self.story.cast(id).map(|k| &k.look) {
+            Some(Look::Player) => {}
+            Some(Look::Ped(l)) if l & crate::sim::NAMED_LOOK != 0 => {}
+            Some(_) => self.err(file, line, format!("play: \"{}\" has no model of their own to play as (a `person:<name>` look in story/cast.txt)", id)),
+            None => self.err(file, line, format!("play: unknown character \"{}\" (story/cast.txt)", id)),
         }
     }
 
@@ -156,9 +176,10 @@ impl C<'_> {
         }
     }
 
-    /// A cast member who must be in the scene (placed on a mark); Ladjo always is.
+    /// A cast member who must be in the scene (placed on a mark); Ladjo always is, and so is
+    /// whoever the scene is played as (`play`).
     fn placed(&mut self, sc: &Scene, line: usize, id: &str) {
-        if id == "ladjo" {
+        if id == "ladjo" || id == sc.me() {
             return;
         }
         if self.story.cast(id).is_none() {
@@ -170,7 +191,7 @@ impl C<'_> {
 
     /// Something a shot or a label can be on: a character in the scene, a mark or a vehicle.
     fn subject(&mut self, sc: &Scene, line: usize, id: &str) {
-        let ok = id == "ladjo" || sc.cast.iter().any(|p| p.cast == id) || sc.mark(id).is_some() || sc.vehicles.iter().any(|v| v.id == id);
+        let ok = id == "ladjo" || id == sc.me() || sc.cast.iter().any(|p| p.cast == id) || sc.mark(id).is_some() || sc.vehicles.iter().any(|v| v.id == id);
         if !ok {
             self.err(&sc.file, line, format!("\"{}\" is not a character in the scene, a mark or a vehicle", id));
         }
@@ -348,6 +369,9 @@ pub fn check(story: &Story) -> Report {
                 c.err(f, sc.line, format!("unknown music cue \"{}\"", m));
             }
         }
+        if let Some((who, line)) = &sc.play {
+            c.playable(f, *line, who);
+        }
         match &sc.start {
             Some(Start::At(m) | Start::Teleport(m)) if sc.mark(m).is_none() => c.err(f, sc.line, format!("start: unknown mark \"{}\"", m)),
             None => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
@@ -425,8 +449,8 @@ pub fn check(story: &Story) -> Report {
             }
             c.face(sc, p.line, &p.face);
             if let Some(v) = &p.on {
-                if p.cast != "ladjo" {
-                    c.err(f, p.line, "only Ladjo can be sat on a vehicle (`on`)");
+                if p.cast != "ladjo" && p.cast != sc.me() {
+                    c.err(f, p.line, "only the player (Ladjo, or whom the scene is played as) can be sat on a vehicle (`on`)");
                 }
                 if !sc.vehicles.iter().any(|x| &x.id == v) {
                     c.err(f, p.line, format!("unknown vehicle \"{}\"", v));

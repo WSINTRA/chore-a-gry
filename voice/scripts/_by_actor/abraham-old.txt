@@ -1,6 +1,6 @@
 VOICE: abraham-old (parts: The Puro, years on)
 Made by the story pipeline. Do not edit.
-46 takes, 46 recorded.
+50 takes, 46 recorded.
 
 take     01-out.n0
 scene    01-out "Out"
@@ -169,6 +169,34 @@ speaker  The Puro, years on (narrator)
 line     He told me after he counted the bolts going across. Three. I've heard a lot of doors shut on our people. That one I wasn't there for, and I still hear it.
 note     slow
 file     voice/takes/09-the-exchange.n3.opus  (recorded)
+
+take     09-the-horsebox.n1
+scene    09-the-horsebox "The horsebox"
+speaker  The Puro, years on (narrator)
+line     Mallone let her go at the bottom of the staithe with her bus fare, like a gentleman. She was to come straight up to the camp and wait with me.
+note     dry
+file     voice/takes/09-the-horsebox.n1.wav  (not recorded yet)
+
+take     09-the-horsebox.n2
+scene    09-the-horsebox "The horsebox"
+speaker  The Puro, years on (narrator)
+line     There's a farmer at Gill Head owed me a favour from nineteen seventy-one. She called it in on her way. I never asked her how.
+note     proud, and not saying so
+file     voice/takes/09-the-horsebox.n2.wav  (not recorded yet)
+
+take     09-the-horsebox.n3
+scene    09-the-horsebox "The horsebox"
+speaker  The Puro, years on (narrator)
+line     If it had been Ladjo in that cab, they'd have had the horses out on the road and him face down beside them. She knew it. So did the constable, if he'd stopped to think, which he didn't.
+note     flat
+file     voice/takes/09-the-horsebox.n3.wav  (not recorded yet)
+
+take     09-the-horsebox.n4
+scene    09-the-horsebox "The horsebox"
+speaker  The Puro, years on (narrator)
+line     She told me that was the worst of the night. Not Mallone. Four words to a policeman, and her own people in the back listening.
+note     quiet; let it sit
+file     voice/takes/09-the-horsebox.n4.wav  (not recorded yet)
 
 take     10-the-warehouse.n1
 scene    10-the-warehouse "The warehouse"

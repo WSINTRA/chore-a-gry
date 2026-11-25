@@ -2121,7 +2121,7 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
     match pl.kind.as_str() {
         "camp" => {
             g.vardo(x - 20.0, z - 16.0);
-            g.horse(HorseSpot { x: x + 19.0, z: z - 20.0, yaw: 4.1, coat: 2, scale: 0.94, roam: 0.0, home: false });
+            g.horse(HorseSpot { x: x + 19.0, z: z - 20.0, yaw: 4.1, coat: 2, scale: 0.94, roam: 0.0, home: false, mare: true });
         }
         "mast" => places::moor_top(g, Kind::Mast, x, z),
         "trig" => places::moor_top(g, Kind::Trig, x, z),

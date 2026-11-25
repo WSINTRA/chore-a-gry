@@ -72,7 +72,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
 pub(crate) struct Scenes;
 
 /// The snapshot fields of `Director::snapshot` (harness/docs/story.md).
-const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors"];
+const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors", "story_me"];
 
 impl crate::feature::Feature for Scenes {
     fn name(&self) -> &'static str {
@@ -91,8 +91,10 @@ impl crate::feature::Feature for Scenes {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, _sim: &Sim, story: &Director) -> String {
-        story.snapshot()
+    fn snapshot(&self, sim: &Sim, story: &Director) -> String {
+        // (PLAY-AS HOOK: whom the player is: the cast member with his look, Ladjo by default)
+        let me = sim.player.look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Ped(l))).map_or("ladjo", |c| c.id.as_str());
+        format!("{},\"story_me\":\"{}\"", story.snapshot(), me)
     }
 
     /// What the director asked for this frame: the hour, a take, music, a sound.

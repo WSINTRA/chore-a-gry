@@ -56,8 +56,10 @@ impl Director {
     pub fn update(&mut self, sim: &mut Sim, dt: f32) {
         self.time += dt;
         self.veil = (self.veil - dt).max(0.0);
-        // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
+        // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does),
+        // and `mare.gone` Maureen's mare off hers
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
         self.unseen(sim);
         self.dip_tick(sim, dt);
         if self.run.is_none() {
@@ -98,6 +100,9 @@ impl Director {
                 if let Some(s) = self.next_scene() {
                     let id = s.id.clone();
                     self.follow_on(sim, &id);
+                } else {
+                    // (PLAY-AS HOOK: with no scene to follow, the player is Ladjo again)
+                    sim.play_as(None);
                 }
                 break;
             }
@@ -105,6 +110,7 @@ impl Director {
         // (a flag set by a stage that has just begun counts from this frame; and on a jump or a
         // cut, when the picture changes anyway, the cob is put where the story says at once)
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
         if std::mem::take(&mut self.settle) {
             sim.settle_cob();
         }
@@ -222,7 +228,7 @@ impl Director {
     }
 
     pub(super) fn actor_pos(&self, sim: &Sim, cast: &str) -> Option<(f32, f32, f32)> {
-        if cast == "ladjo" {
+        if cast == self.me() {
             return Some((sim.player.x, sim.player.z, sim.player.heading));
         }
         let a = self.run.as_ref()?.actors.iter().find(|a| a.cast == cast)?;
@@ -379,7 +385,8 @@ impl Director {
                     Some(ci) => {
                         // a cut scene that walks him somewhere has him on foot: if he came on a
                         // trap or in a motor he is stood down beside it (the cut frames it)
-                        let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == "ladjo"));
+                        let me = self.me();
+                        let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == me));
                         if let Some(i) = sim.player_car().filter(|_| walks) {
                             let c = &sim.cars[i];
                             let d = crate::sim::door_local(c.kind, 1.0);

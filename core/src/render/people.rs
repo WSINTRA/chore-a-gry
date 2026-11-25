@@ -1082,8 +1082,39 @@ impl Render {
         }
     }
 
+    /// PLAY-AS HOOK: the player drawn as whom he is now (`Player::look`): Ladjo's model, or a
+    /// story character's own on the same rig, with the same things to hold. The one he was is
+    /// hidden and kept for when he is that one again.
+    fn play_look(&mut self, scene: &mut Scene, look: Option<u32>) {
+        if look == self.player_look {
+            return;
+        }
+        let g = match self.player_others.iter().position(|o| o.0 == look) {
+            Some(i) => self.player_others.remove(i).1,
+            None => {
+                let held: Vec<(usize, Surf)> = self.gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), self.mats.solid))).chain(std::iter::once((crate::models::RECEIVER, (crate::models::receiver_geo().build(), self.mats.solid)))).collect();
+                let (models, bones, tex, scale) = match look {
+                    Some(l) => {
+                        let (m, scale) = ped_model(l);
+                        (meshgen::person_models(m), meshgen::person_bones(m), self.mats.tex[meshgen::person_tex(m)], scale)
+                    }
+                    None => (meshgen::player_models(), meshgen::player_bones(), self.mats.tex[crate::tex::T_PLAYER], 1.0),
+                };
+                build_human(scene, &person_surf(models, bones, tex, held), scale)
+            }
+        };
+        let old = std::mem::replace(&mut self.player, g);
+        scene.node(old.root).set_visibility(false);
+        scene.node(self.player.root).set_visibility(true);
+        // (the bale he carries goes with him)
+        scene.link(self.bale, self.player.body);
+        self.player_others.push((self.player_look, old));
+        self.player_look = look;
+    }
+
     /// The player, wherever he is (`seats`: where the cars step found him sitting).
     pub(super) fn sync_player(&mut self, scene: &mut Scene, sim: &Sim, seats: Seats, board: Option<BoardView>, load: &LoadView, dt: f32) {
+        self.play_look(scene, sim.player.look);
         let Seats { seat, in_car, passenger } = seats;
         // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
         let p = &sim.player;

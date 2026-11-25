@@ -1,6 +1,6 @@
 VOICE: abraham (parts: Abraham)
 Made by the story pipeline. Do not edit.
-34 takes, 34 recorded.
+37 takes, 34 recorded.
 
 take     04-the-old-man.k1
 scene    04-the-old-man "The old man"
@@ -224,6 +224,26 @@ speaker  Abraham (abraham)
 line     kushti. Now go and fetch the rest of them before Mallone notices you've gone.
 romanes  kushti = KUSH-tee, the u as in push (good)
 file     voice/takes/07-the-approach.h7.opus  (recorded)
+
+take     09-the-horsebox.a1
+scene    09-the-horsebox "The horsebox"
+speaker  Abraham (abraham)
+line     You were to come straight here.
+note     up off the bale the moment the lights come down the lane
+file     voice/takes/09-the-horsebox.a1.wav  (not recorded yet)
+
+take     09-the-horsebox.a3
+scene    09-the-horsebox "The horsebox"
+speaker  Abraham (abraham)
+line     And him?
+file     voice/takes/09-the-horsebox.a3.wav  (not recorded yet)
+
+take     09-the-horsebox.a5
+scene    09-the-horsebox "The horsebox"
+speaker  Abraham (abraham)
+line     Then put the kettle on. We'll wait up.
+note     he sits back down; his hands are not quite steady
+file     voice/takes/09-the-horsebox.a5.wav  (not recorded yet)
 
 take     12-home.h1
 scene    12-home "Home"

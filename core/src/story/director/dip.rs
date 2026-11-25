@@ -6,7 +6,8 @@
 //! (the last scene's last line) before it fades, and starts as black as the picture already is (a
 //! cut scene that ended on a fade out). A stage's `clock` outside a cut scene waits for the next
 //! cut scene or dip; an hour or more gets a dip of its own (after any conversation it was said
-//! in). A cut scene changes the hour as it likes: it frames its own picture.
+//! in). A cut scene changes the hour as it likes: it frames its own picture. A scene played as
+//! somebody else (`play`), or as Ladjo again after one, begins under one too.
 use super::*;
 
 /// Seconds of fading out, held black, fading in.
@@ -48,7 +49,9 @@ impl Director {
         let Some(sc) = story().scene(id) else { return };
         let teleport = matches!(sc.start, Some(Start::Teleport(_)));
         let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && hours_apart(self.hour, h) > SAME_HOUR);
-        if teleport || later || self.clock != 0.0 {
+        // (PLAY-AS HOOK: and when the player is to be somebody else: never in front of him)
+        let other = look_of(sc.me()) != sim.player.look;
+        if teleport || later || other || self.clock != 0.0 {
             self.dip = Some(Dip { t: OUT * self.fade_shown.clamp(0.0, 1.0), black: false, scene: Some(id.to_string()), clock: 0.0, waited: 0.0 });
         } else {
             self.start(sim, id, false);

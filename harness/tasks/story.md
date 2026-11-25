@@ -115,6 +115,15 @@ To do, in the order of `docs/STORY.md` section 10:
   let go, the lads grab him and one drops the store room's key, Sophi gets it into his coat
   (decided: a key), the door. Word kek. Still needs: Mallone's model heavy-set (S18), a walk that
   fails only on turning back (S19), the key as `stealth give key` (S20).
+- [ ] **S12b The horsebox, played as Sophi** (`09-the-horsebox.txt`, `story-09-the-horsebox`;
+  the creative review's recommendation 12): written, draft lines, between 09 and 10 while he is in
+  the store room. `play sophi` (her own model on the shared rig, his controls; Ladjo kept and given
+  back under 10's dip), the farmer's horsebox from Gill Head to The Green, Maureen with a torch, the
+  cob and the mare led up into the box (`lead`), the constable on Garth Road (a choice; he lets
+  her by either way, "Do I look like I'd know?"), the moor road to Raven Gill and her father at the
+  fire. Still needs: a horsebox of its own (it is the panel van: no model, no ramp; the horses
+  are shut in as the shot changes), the author's lines and a music cue if any, the cob and mare out
+  in the intake (they are only off The Green; the intake's own cobs stand in).
 - [ ] **S13 Beat 10 "The warehouse"** (`10-the-warehouse.txt`, `story-10-the-warehouse`): written,
   draft lines: the store room in the dark, the key, across the floor in `go` stages, a fight with
   the lad at the bay, Mallone's van out over Beckfoot Bridge (`Darkest Night`). Words wooder,

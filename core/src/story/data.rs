@@ -243,6 +243,13 @@ pub enum Effect {
     /// wheel off, a car a burnt-out wreck), a mark or a cast member's place. With `low` (the
     /// third word), a camp fire: low flames in a hearth and pale wood smoke.
     Burn(String, f32, bool),
+    /// PLAY-AS HOOK: the player is now this cast member (`ladjo` to come back to him): the scene
+    /// header `play <cast>` does it as the scene begins, under its dip.
+    Play(String),
+    /// A horse of The Green (`cob`, his; `mare`, Maureen's) walks off its tether to a mark at a
+    /// walk and is shut in there (a horsebox: it is away from then on, until the flag that keeps
+    /// it away, `cob.gone` / `mare.gone`, is unset and nobody is looking).
+    Lead(String, String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -457,6 +464,9 @@ pub struct Scene {
     pub(crate) hour: Option<f32>,
     pub(crate) music: Option<String>,
     pub(crate) start: Option<Start>,
+    /// PLAY-AS HOOK: `play <cast>`: the scene is played as this cast member (its line), not as
+    /// Ladjo.
+    pub(crate) play: Option<(String, usize)>,
     pub(crate) places: Vec<PlaceRef>,
     pub(crate) marks: Vec<Mark>,
     pub(crate) cast: Vec<Placement>,
@@ -474,6 +484,10 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// Whom the player plays in this scene (`play`): Ladjo unless it says.
+    pub(crate) fn me(&self) -> &str {
+        self.play.as_ref().map_or("ladjo", |p| p.0.as_str())
+    }
     pub(crate) fn mark(&self, id: &str) -> Option<&Mark> {
         self.marks.iter().find(|m| m.id == id)
     }
@@ -824,9 +838,11 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
             "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
             "board" if g.len() == 2 => Effect::Board(a(1)),
+            "play" if g.len() == 2 => Effect::Play(a(1)),
+            "lead" if g.len() == 3 => Effect::Lead(a(1), a(2)),
             "burn" if (2..=4).contains(&g.len()) && (g.len() < 4 || g[3] == "low") => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0), g.len() == 4),
             _ => {
-                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
+                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn, play, lead: see docs/STORY_PIPELINE.md)", g.join(" ")));
                 continue;
             }
         };
@@ -1102,6 +1118,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 }
             }
             "time" => s.hour = num(t.get(1)),
+            "play" if t.len() == 2 => s.play = Some((a(1), n)),
             "music" => s.music = Some(if t.get(2).is_some_and(|h| h == "hold") { format!("{} hold", a(1)) } else { a(1) }),
             "start" => {
                 s.start = Some(match t.get(2).map(|s| s.as_str()) {
@@ -1243,6 +1260,7 @@ pub mod embedded {
         ("story/scenes/07-the-approach.txt", include_str!("../../../story/scenes/07-the-approach.txt")),
         ("story/scenes/08-the-ordeal.txt", include_str!("../../../story/scenes/08-the-ordeal.txt")),
         ("story/scenes/09-the-exchange.txt", include_str!("../../../story/scenes/09-the-exchange.txt")),
+        ("story/scenes/09-the-horsebox.txt", include_str!("../../../story/scenes/09-the-horsebox.txt")),
         ("story/scenes/10-the-warehouse.txt", include_str!("../../../story/scenes/10-the-warehouse.txt")),
         ("story/scenes/11-the-road-back.txt", include_str!("../../../story/scenes/11-the-road-back.txt")),
         ("story/scenes/11-the-viaduct.txt", include_str!("../../../story/scenes/11-the-viaduct.txt")),

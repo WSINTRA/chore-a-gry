@@ -517,7 +517,7 @@ impl Director {
     pub(super) fn restore_cast(&mut self, sim: &mut Sim, all: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
-        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && a.cast != "ladjo" && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
+        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
         for i in lost.into_iter().rev() {
             let old = run.actors.remove(i);
             sim.humans.retain(|h| h.id != old.id);

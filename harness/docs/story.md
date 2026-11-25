@@ -13,7 +13,8 @@ The story director (`core/src/story/director.rs`, `docs/STORY_PIPELINE.md`) and 
 
 The story (`core/src/story/director.rs`): `story_scene story_stage story_stage_id story_n story_mode
 story_cut story_shot story_line story_text story_flags story_known story_words story_done
-story_control story_errors` (see `docs/STORY_PIPELINE.md`). Scenarios `story-<scene>` are made by
+story_control story_errors story_me` (see `docs/STORY_PIPELINE.md`; `story_me` is whom the player
+is, `ladjo` or the cast member a scene has him play, `play`). Scenarios `story-<scene>` are made by
 the story pipeline (`node harness/story.mjs`); edit the scene file, not the scenario.
 
 Faces (`core/src/face.rs`, read only): `mouth` is how far Ladjo's jaw is turned open this frame,
