@@ -276,11 +276,29 @@ from `report.html` and from the frames.
 
 ## The town as he walks it
 
-- [ ] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
+- [x] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
   1:43-1:58 (`frames/t00104.jpg`), `08-the-ordeal` 1:59 and both WebGL runs: the gable reaches the
   kerb at (-496, -573) and he walks into it for 12-24 s (the report's `blocked on the way` finding).
   Likely `core/src/town/graph.rs` (a plot or building over the pavement). Fixed when: `blocked`
   findings there are gone.
+  **Done.** The gable was the Post Office's front parade, square to the map instead of to its
+  site (P24's fix turns it). Checking every site and building against the roads found more: the
+  sites are stood back from the authored roads only at 20 points round their edge before the
+  districts' streets are laid out, and those streets keep only their centre lines 3 m off a
+  site. The Post Office's site reached over Dorman Street, The Miners Arms' stood across School
+  Lane (its walls in the carriageway), six more over streets; Cold Keld Farm's barn stood on Keld
+  Lane and Carr House Farm's house on a lane. Fix: a site an authored road runs deep into is
+  searched clear of every authored road's pavement before the streets (`layout::build`); after
+  them it is moved a little if it can be (`layout::resite`: the Post Office 4 m, The Ship Launch
+  8 m; nothing else moves) and otherwise is paved and kerbed only off the roads
+  (`graph::site_paving`: St Hilda's, the Wagon and Horses, Savemore, Whinney Garth Shops, the
+  Drovers Arms, Langrigg School, The Miners Arms), and a railing that would cross a carriageway
+  is left open there (Langrigg School's fence across Moss Road); farms face their nearest road,
+  stand back from every road and take their track from the gate (`layout::stand_farms_back`).
+  Tests `town::graph::tests::no_building_stands_on_a_road_or_its_pavement` (4,700 buildings over
+  the town's 631 tiles) and `every_named_site_is_paved_off_the_roads`. Shots: `fix-town`
+  01/02/05/06, before in `out/fix-town-before/fix-town/`, after on both clients
+  (`out/webgpu/fix-town/`, `out/fix-town/`).
 - [ ] **P27 Vehicles parked on pavements and in odd places.** `01-out` 3:32 Herring Street, two cars
   wholly on the pavement (`frames/t00212.jpg`); `gl-1/01-out` 2:01 a van across the pavement nose
   to a wall; `04-the-old-man` a purple hatch on the allotment path (`ev/e000007.jpg`); `06-market-day`

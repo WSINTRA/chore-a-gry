@@ -164,11 +164,11 @@ const TILES: &[(&str, f32, f32)] = &[
 
 /// What each tile hashed to when this was written (see `check` to update it).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0x0bd9e27f60bf37d4, 0xb11b95e9caa4f209),
+    ("start", 0xcdc17c150e125a35, 0x8ffbad1a8d41385b),
     ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
-    ("high street", 0x6d7a55054da7821f, 0xc3c28b2dd2b0144a),
-    ("staithe bank terraces", 0x5076a88581ba9a54, 0x4482c1aef16c2e6a),
-    ("the heights", 0xed50350ca6f4a708, 0xe7a05a0397f69f2a),
+    ("high street", 0x4a59e174652ed617, 0xc3c28b2dd2b0144a),
+    ("staithe bank terraces", 0xc563175694ea612f, 0xf69fa5444eee50f2),
+    ("the heights", 0xf460c48921b78a08, 0x7860c082e07728d8),
     ("howe bank estate", 0xcea58ab328633f8f, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
@@ -281,4 +281,131 @@ fn sheep_are_only_put_down_on_grass() {
     assert!(coats.iter().filter(|c| **c > 0).count() >= 3, "coats {coats:?}");
     // none on the prison's apron, whatever the field beyond it
     assert!(!graze_ok([124.0, -2160.0], field_at([124.0, -2160.0]).0, false, 0.0));
+}
+
+/// The tiles over the town and the named places' sites: every district's box and every site,
+/// as tile numbers.
+pub(crate) fn town_tiles() -> Vec<(i32, i32)> {
+    use super::*;
+    let n = roads::net();
+    let mut v = vec![];
+    let mut add_box = |x0: f32, z0: f32, x1: f32, z1: f32| {
+        let (a, b) = crate::grid::cell_of(x0, z0);
+        let (c, d) = crate::grid::cell_of(x1, z1);
+        for j in b..=d {
+            for i in a..=c {
+                v.push((i, j));
+            }
+        }
+    };
+    for d in &n.layout.districts {
+        add_box(d.bb.0, d.bb.1, d.bb.2, d.bb.3);
+    }
+    for pl in &n.layout.places {
+        add_box(pl.x - 50.0, pl.z - 50.0, pl.x + 50.0, pl.z + 50.0);
+    }
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+/// Builds the tiles on all the machine's threads: (tile, what it holds).
+pub(crate) fn build_tiles(tiles: &[(i32, i32)]) -> Vec<((i32, i32), Cell)> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let chunk = tiles.len().div_ceil(threads).max(1);
+    std::thread::scope(|s| {
+        let hs: Vec<_> = tiles.chunks(chunk).map(|ch| s.spawn(move || ch.iter().map(|&(i, j)| ((i, j), gen_cell(i, j).0)).collect::<Vec<_>>())).collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    })
+}
+
+/// No named place's site is paved over a road or its pavement: each landmark's square is moved
+/// clear of every road's corridor and every roundabout, generated streets included
+/// (`layout::resite`), and where it could be moved nowhere clear only the part of it off the
+/// roads is paved and kerbed (`site_paving`). (Not the station's: railway land, grass round what
+/// `station.rs` builds.) The Post Office's site reached across Dorman Street, The Miners Arms'
+/// stood across School Lane (P26).
+#[test]
+fn every_named_site_is_paved_off_the_roads() {
+    use super::*;
+    let n = roads::net();
+    let mut bad = vec![];
+    let mut clipped = vec![];
+    for pl in n.layout.places.iter().filter(|p| p.half > 0.0 && !site_unpaved(&p.kind)) {
+        let f = F::facing(pl.x, pl.z, pl.face);
+        let (paving, kerbs) = site_paving(n, pl);
+        if paving.len() > 1 {
+            clipped.push(pl.name.clone());
+        }
+        let mut worst = (f32::MAX, [0.0; 2]);
+        let pts = paving.iter().flat_map(|r| [(r.0, r.1), (r.2, r.1), (r.2, r.3), (r.0, r.3)]).chain(kerbs.iter().flat_map(|k| [k.0, k.1]));
+        for (u, v) in pts {
+            let (x, z) = f.p(u, v);
+            let c = n.clearance([x, z], |_| true, |c| c.corridor());
+            if c < worst.0 {
+                worst = (c, [x, z]);
+            }
+        }
+        if worst.0 < -SITE_SLACK - 0.01 {
+            let hit = n.nearest(worst.1[0], worst.1[1], 30.0).map(|h| (n.name(h.edge).to_string(), n.edges[h.edge as usize].class, n.edges[h.edge as usize].gen));
+            println!("{} ({}) at {:.0}, {:.0}: paved {:.2} m over the road at {:.1}, {:.1} {:?}", pl.name, pl.kind, pl.x, pl.z, -worst.0, worst.1[0], worst.1[1], hit);
+            bad.push(pl.name.clone());
+        }
+    }
+    println!("paved only off the roads: {clipped:?}");
+    assert!(bad.is_empty(), "{} sites paved over a road: {bad:?}", bad.len());
+    // the Post Office is clear of Dorman Street and the High Street, and paved whole
+    let po = n.layout.places.iter().find(|p| p.kind == "postoffice").unwrap();
+    assert_eq!(site_paving(n, po).0.len(), 1, "the Post Office's site is not clear");
+}
+
+/// No building stands in a road or on its pavement: every solid box of the town at least
+/// 2.5 m each way and 2.5 m tall (a house, a shop, a landmark, a shed) keeps out of every
+/// road's corridor (`Class::corridor`, the back of the pavement) and every roundabout. A gable
+/// of the shops by the Post Office stood across the High Street's pavement to the kerb (P26).
+#[test]
+fn no_building_stands_on_a_road_or_its_pavement() {
+    use super::*;
+    let n = roads::net();
+    let cells = build_tiles(&town_tiles());
+    let mut bad = vec![];
+    let mut count = 0;
+    for (t, c) in &cells {
+        let mut boxes: Vec<(P, P, f32, f32, f32)> = c.obbs.iter().map(|o| ([o.cx, o.cz], [o.ax, o.az], o.hx, o.hz, o.h)).collect();
+        boxes.extend(c.colliders.iter().map(|k| ([(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5], [1.0, 0.0], (k.max_x - k.min_x) * 0.5, (k.max_z - k.min_z) * 0.5, k.h)));
+        for (o, a, hx, hz, h) in boxes {
+            if hx < 1.25 || hz < 1.25 || h - crate::world::ground_y(o[0], o[1]) < 2.5 {
+                continue;
+            }
+            count += 1;
+            let b = [-a[1], a[0]];
+            let mut worst = (f32::MAX, o);
+            // a grid over it, 0.3 m in from its sides
+            for i in 0..=6 {
+                for j in 0..=6 {
+                    let (u, v) = ((hx - 0.3) * (i as f32 / 3.0 - 1.0), (hz - 0.3) * (j as f32 / 3.0 - 1.0));
+                    let p = add(o, add(mul(a, u), mul(b, v)));
+                    let c = n.clearance(p, |_| true, |c| c.corridor());
+                    if c < worst.0 {
+                        worst = (c, p);
+                    }
+                }
+            }
+            // (a terraced house's front corner on the inside of a bend may touch the back of the
+            // pavement by a hand's breadth, as `layout::plot_ok` lets it)
+            if worst.0 < -0.25 {
+                bad.push((worst.0, worst.1, *t, hx, hz, h, o));
+            }
+        }
+    }
+    bad.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for b in &bad {
+        let hit = n.nearest(b.1[0], b.1[1], 30.0).map(|h| (n.name(h.edge).to_string(), n.edges[h.edge as usize].class));
+        // what it belongs to: the plot or the named place's site it stands in
+        let owner = n.plots_in(b.6[0] - 40.0, b.6[1] - 40.0, b.6[0] + 40.0, b.6[1] + 40.0).into_iter().map(|i| &n.plots[i as usize]).find(|p| roads::poly_contains(&p.corners(), b.6)).map(|p| format!("{:?} of {}", p.kind, if p.edge == u32::MAX { n.layout.places[p.place as usize].name.clone() } else { n.name(p.edge).to_string() }));
+        let owner = owner.or_else(|| n.layout.places.iter().filter(|p| p.half > 0.0).find(|p| roads::poly_contains(&roads::layout::site_corners(p), b.6)).map(|p| format!("{} at {:.1}, {:.1} facing {:.2}, {:.2}", p.name, p.x, p.z, p.face[0], p.face[1])));
+        println!("{:.2} m in at {:.1}, {:.1} (tile {:?}, box {:.1} x {:.1} about {:.1}, {:.1}, top {:.1}) road {:?}, {}", -b.0, b.1[0], b.1[1], b.2, b.3 * 2.0, b.4 * 2.0, b.6[0], b.6[1], b.5, hit, owner.unwrap_or_default());
+    }
+    println!("{} tiles, {count} buildings, {} in a road", cells.len(), bad.len());
+    assert!(bad.is_empty(), "{} buildings stand in a road or on its pavement", bad.len());
 }

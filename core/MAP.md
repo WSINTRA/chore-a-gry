@@ -92,8 +92,13 @@ Estate loops are 52 m in from the edge and 60 m apart by default (`first`, `spac
 
     place <kind> "<name>" x,z
 
-Kinds with a builder take a 64 m site beside the nearest authored road, stood back until no
-part of it is in a road. The church, market, bus station, scrapyard, football ground,
+Kinds with a builder take a 64 m site beside the nearest authored road, stood back (or slid
+along it) until none of it is on any authored road's pavement. Once the districts' streets are
+laid out round it, a site one of them still comes over is moved again, a little, if there is
+somewhere clear (`layout::resite`; it moves nothing else), and otherwise is paved and kerbed
+only where it is off the roads (`graph::site_paving`); a railing that would cross a carriageway
+is left open there. Tests: no site paved over a road, no building on a road or its pavement
+(`town::graph::tests`). The church, market, bus station, scrapyard, football ground,
 allotments, cemetery, school, playing field, pubs, post office, chippy and shops
 (`layout::free_site`) face their road square on at whatever angle it runs; the supermarkets,
 the power station, the gas works, the warehouse and the station are square to the map. Their
@@ -112,7 +117,7 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 | `mast` `trig` `enginehouse` | on the point |
 | `fair` `coursing` `horses` | the horse fair; a coursing field; cobs turned out loose |
 | `camp` | the wagon and the player's cob |
-| `farm` | the farmyard: house, barn, the farmer's car, a track to the road |
+| `farm` | the farmyard: house, barn, the farmer's car, a track to the road from the gate; the yard's open side faces its nearest road and stands back from every road (`layout::farm_yard`) |
 | `green` `bridge` `place` `prison` | a name on the map (a green may have a tethered cob; the prison its gate lodge) |
 | `hide` | the atching-place the families keep: on its `pitch` area, left bare for a varder or two, a fire spot (blackened stones, a kettle iron, logs to sit on) towards the back away from the lane, and two cobs loose in the nearest `paddock` |
 | `gate` | gateposts: moved onto the nearest road's centre line (a lane, where it leaves a bigger road), two stone pillars either side of it with a few yards of dry-stone wall off each; its face looks along the lane, away from the road |

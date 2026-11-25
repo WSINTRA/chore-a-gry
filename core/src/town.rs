@@ -1241,15 +1241,38 @@ impl Gen {
         let len = (b.0 - a.0).hypot(b.1 - a.1);
         let n = (len / 8.0).ceil().max(1.0) as usize;
         let l = self.lift;
+        // (a length that would stand across a road's carriageway is left out, so that a street
+        // laid out over the edge of a named place's site runs on through its fence: Langrigg
+        // School's stood across Moss Road and Gasworks Road, `graph::site_paving`)
+        let net = crate::roads::net();
+        let on_road = |p: (f32, f32)| {
+            let (x, z) = f.p(p.0, p.1);
+            net.clearance([x, z], |e| e.class.traffic(), |c| c.half()) < 0.3
+        };
+        let piece = |k: usize| {
+            let (s0, s1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
+            ((a.0 + (b.0 - a.0) * s0, a.1 + (b.1 - a.1) * s0), (a.0 + (b.0 - a.0) * s1, a.1 + (b.1 - a.1) * s1))
+        };
+        let cut: Vec<bool> = (0..n).map(|k| {
+            let (pa, pb) = piece(k);
+            on_road(pa) || on_road(pb) || on_road(((pa.0 + pb.0) * 0.5, (pa.1 + pb.1) * 0.5))
+        }).collect();
+        let gap = cut.iter().any(|c| *c);
         for k in 0..n {
             let (s0, s1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
-            let (pa, pb) = ((a.0 + (b.0 - a.0) * s0, a.1 + (b.1 - a.1) * s0), (a.0 + (b.0 - a.0) * s1, a.1 + (b.1 - a.1) * s1));
+            let (pa, pb) = piece(k);
+            if cut[k] {
+                continue;
+            }
             let (ya, yb) = (self.gy(f, pa.0, pa.1) - l + 0.05, self.gy(f, pb.0, pb.1) - l + 0.05);
             let (ua, ub) = ((len * s0 / 2.0).round(), (len * s1 / 2.0).round().max((len * s0 / 2.0).round() + 1.0));
             let q = [f.v(pa.0, ya, pa.1), f.v(pb.0, yb, pb.1), f.v(pb.0, yb + h, pb.1), f.v(pa.0, ya + h, pa.1)];
             self.p.tex(T_RAIL).quad2(q, [(ua, 1.0), (ub, 1.0), (ub, 0.0), (ua, 0.0)]);
+            if solid && gap {
+                self.gcoll(f, pa.0.min(pb.0) - 0.08, pa.1.min(pb.1) - 0.08, pa.0.max(pb.0) + 0.08, pa.1.max(pb.1) + 0.08, h, false);
+            }
         }
-        if solid {
+        if solid && !gap {
             self.gcoll(f, a.0.min(b.0) - 0.08, a.1.min(b.1) - 0.08, a.0.max(b.0) + 0.08, a.1.max(b.1) + 0.08, h, false);
         }
     }
