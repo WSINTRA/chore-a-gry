@@ -14,7 +14,8 @@ pub(super) struct CutRun {
     pub(super) start: Vec<(usize, f32, f32, f32)>,
     pub(super) player0: (f32, f32, f32),
     pub(super) line: Option<(String, String, f32)>,
-    pub(super) title: Option<(String, String, f32)>,
+    /// The title or front page up (`paper`), until when.
+    pub(super) title: Option<(String, String, f32, bool)>,
     pub(super) fade: (f32, f32, f32, f32),
     /// Events whose effects have happened (they happen once, however often it is sought through).
     pub(super) fx_done: usize,
@@ -22,11 +23,13 @@ pub(super) struct CutRun {
     pub(super) drives: Vec<Drive>,
     /// Doors it has swung (`door`): the vehicle, when, open or shut.
     pub(super) doors: Vec<(u32, f32, bool)>,
+    /// Where the shot's camera stands to see its subject (`cut_camera`).
+    pub(super) aim: Option<Aim>,
 }
 
 impl CutRun {
     pub(super) fn new(cut: usize, start: Vec<(usize, f32, f32, f32)>, player0: (f32, f32, f32)) -> CutRun {
-        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![] }
+        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None }
     }
 }
 
@@ -197,7 +200,7 @@ impl Director {
                     let from = fade_at(&c.fade, e.t);
                     c.fade = (from, if *out { 1.0 } else { 0.0 }, e.t, *secs);
                 }
-                Ev::Title { a, b, secs } => c.title = Some((a.clone(), b.clone(), e.t + secs)),
+                Ev::Title { a, b, secs, paper } => c.title = Some((a.clone(), b.clone(), e.t + secs, *paper)),
                 Ev::Drive { vehicle, from, to, secs, on } => {
                     if let Some((tx, tz, _)) = self.mark(to) {
                         // (from where the drives so far have it now)
@@ -280,7 +283,7 @@ impl Director {
         let fx_done = c.fx_done;
         *c = CutRun { paused: true, fx_done, ..CutRun::new(c.cut, c.start.clone(), c.player0) };
         self.cut_advance(sim, sc, &mut c, t.max(0.0), false);
-        self.cut_camera(sim, &c);
+        self.cut_camera(sim, &mut c);
         self.control = true;
         self.run.as_mut().unwrap().phase = Phase::Cut(c);
     }
@@ -356,7 +359,8 @@ impl Director {
         let run = self.run.as_ref()?;
         let sc = &story().scenes[run.sc];
         match &run.phase {
-            Phase::Talk(t) => {
+            // (a conversation, or one over a ride: she talks as she drives)
+            Phase::Talk(t) | Phase::Ride { talk: Some(t), .. } => {
                 let (_, key) = t.line.as_ref()?;
                 Some((sc.line_by_key(key)?, t.t))
             }
@@ -370,6 +374,12 @@ impl Director {
             }
             _ => None,
         }
+    }
+
+    /// The take of the line being spoken, for the page to say where it is in it (`voice`).
+    pub fn speaking_take(&self) -> Option<String> {
+        let (l, _) = self.speaking()?;
+        Some(story().scenes[self.run.as_ref()?.sc].take_id(&l.key))
     }
 
     /// Where somebody's eyes are, for the others to look at.
@@ -405,12 +415,20 @@ impl Director {
         let speaker = speak.map(|(l, _)| l.speaker.as_str());
         let directed = self.control;
         let (px, pz) = (sim.player.x, sim.player.z);
+        let sc = &story().scenes[run.sc];
         let mouth = |cast: &str| match speak {
             Some((l, t)) if l.speaker == cast => {
-                if self.voice_level >= 0.0 {
-                    crate::face::loudness(self.voice_level, self.time)
-                } else {
-                    crate::face::rhythm(&l.text, t, line_secs(&l.text))
+                // a line with a take moves the mouth only while the take plays: shut before
+                // it starts and after it ends; one with none follows its text
+                // (by the take's own clock, a little ahead, as a mouth moves before its sound)
+                let take = sc.take_id(&l.key);
+                let pos = if self.voice.0 == take { self.voice.1 } else { -1.0 };
+                match (crate::story::mouth::level(&take, pos + crate::story::mouth::LEAD), self.takes.get(&take)) {
+                    (Some(v), _) if pos >= 0.0 => crate::face::track(v, self.time),
+                    // a take recorded since the tracks were made: its words over its length
+                    (None, Some(d)) if pos >= 0.0 => crate::face::rhythm(&l.text, pos, *d),
+                    (Some(_), _) | (_, Some(_)) => (0.0, 0.0),
+                    (None, None) => crate::face::rhythm(&l.text, t, line_secs(&l.text)),
                 }
             }
             _ => (0.0, 0.0),
@@ -437,7 +455,12 @@ impl Director {
         let mut out: Vec<(u32, crate::gesture::Perform)> = Vec::new();
         for a in run.actors.iter().filter(|a| a.id != 0).chain(std::iter::once(&run.ladjo)) {
             let (talk, wide) = mouth(&a.cast);
-            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: Default::default(), hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+        }
+        // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
+        if let (Phase::Ride { driver, .. }, Some(dv)) = (&run.phase, sim.driven.as_mut()) {
+            let (talk, wide) = mouth(&driver.cast);
+            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, ..Default::default() };
         }
         for (id, mut p) in out {
             if id == 0 {
@@ -466,8 +489,24 @@ impl Director {
     /// Walks each of the scene's people towards where they are wanted, and stands them as they
     /// should be once they are there.
     pub(super) fn move_actors(&mut self, sim: &mut Sim, dt: f32) {
+        // nobody stands in a vehicle: a mark under one (a trap parked where they lean, the horse
+        // itself) is a step clear of its side (up on a trap's box excepted)
+        if let Some(run) = self.run.as_mut() {
+            for a in run.actors.iter_mut().filter(|a| a.pose != Pose::SitSeat) {
+                let at = if a.cast == "ladjo" { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
+                if let Some(at) = at {
+                    a.to = off_vehicles(sim, a.to, at);
+                }
+            }
+        }
         let Some(run) = self.run.as_ref() else { return };
         let snapshot: Vec<Actor> = run.actors.clone();
+        // in a conversation that has him, those who speak in it turn to him (unless the scene
+        // has them turned away)
+        let talkers: Vec<String> = match &run.phase {
+            Phase::Talk(t) if t.control => story().scenes[run.sc].dialogues[t.dlg].items.iter().filter_map(|i| if let DItem::Line(l) = i { Some(l.speaker.clone()) } else { None }).collect(),
+            _ => vec![],
+        };
         for a in &snapshot {
             let player = a.cast == "ladjo";
             if player && sim.player.car.is_some() {
@@ -487,7 +526,8 @@ impl Director {
                 let step = (a.speed * dt).min(d);
                 (x + dx / d * step, z + dz / d * step, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
             } else {
-                let want = face_heading(self.run.as_ref().unwrap(), sim, &a.face, (x, z), heading);
+                let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To("ladjo".into()) } else { a.face.clone() };
+                let want = face_heading(self.run.as_ref().unwrap(), sim, &face, (x, z), heading);
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
             if player {
@@ -516,7 +556,26 @@ impl Director {
                 h.pose = if speed > 0.0 { 0 } else { a.pose.code() };
                 h.gesture = if speed > 0.0 { 0 } else { a.gesture };
                 h.panic = 0.0;
+                if speed == 0.0 && a.pose == Pose::SitBale {
+                    self.seat_bale(sim, (nx, nz), nh);
+                }
             }
+        }
+    }
+
+    /// Somebody sat on a bale has one under them: if the scene put none there, one is put down
+    /// now (while the camera is the scene's, or out of sight: it does not appear in front of him).
+    fn seat_bale(&mut self, sim: &mut Sim, (x, z): (f32, f32), heading: f32) {
+        if sim.props.iter().any(|p| p.kind == crate::world::PropKind::Bale && (p.x - x).hypot(p.z - z) < 0.8) {
+            return;
+        }
+        if !self.control && sim.in_sight(x, z, 1.0) {
+            return;
+        }
+        let id = sim.id();
+        sim.props.push(crate::sim::Prop { id, kind: crate::world::PropKind::Bale, x, y: ground_y(x, z), z, yaw: heading + PI / 2.0, keep: true, ..Default::default() });
+        if let Some(run) = self.run.as_mut() {
+            run.props.push(id);
         }
     }
 }

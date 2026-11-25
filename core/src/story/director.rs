@@ -22,6 +22,8 @@ mod camera;
 pub use camera::*;
 mod sight;
 use sight::*;
+mod dip;
+use dip::*;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.
 pub(crate) const HEARD: u8 = 1;
@@ -143,8 +145,9 @@ struct Run {
     vehicles: Vec<(String, u32)>,
     props: Vec<u32>,
     goto: Option<usize>,
-    /// BOXING HOOK: things set alight (`burn`): what, seconds left, until the next flame.
-    fires: Vec<(String, f32, f32)>,
+    /// BOXING HOOK: things set alight (`burn`): what, seconds left, until the next flame, and
+    /// whether it is a camp fire (`low`).
+    fires: Vec<(String, f32, f32, bool)>,
     /// The scene's people, props and vehicles not put out yet: their marks were in view when it
     /// began (`sight.rs`).
     waiting: Vec<Waiting>,
@@ -153,6 +156,9 @@ struct Run {
     /// Where he stood when the stage he is on began: he is put back there if he goes down
     /// (`Sim::respawn`), as its job is set up again.
     retry: Option<(f32, f32, f32)>,
+    /// How many of `Sim::closed` (the last ones) are the set of the cut scene playing
+    /// (`clear_cut_set`), closed only while it plays.
+    cut_set: usize,
 }
 
 /// A word floated over something in the world.
@@ -188,9 +194,10 @@ pub struct Director {
     /// Problems running the story (a place that is not there ...): shown in the snapshot.
     pub(crate) errors: Vec<String>,
     time: f32,
-    /// How loud the take that is playing is just now, 0..1 as the page measures it; below zero
-    /// when none is playing (the mouth then follows the words of the line).
-    pub(crate) voice_level: f32,
+    /// Where the page is in a take (its id, seconds into it, below zero when it is not playing):
+    /// the take of the line being spoken (`speaking_take`), asked for every frame. The speaker's
+    /// mouth follows the take's track at that point (`story/mouth.rs`).
+    pub(crate) voice: (String, f32),
     /// A scene has set Ladjo's performance (it is cleared when the scene is over).
     acted: bool,
     /// The picture has jumped (a fresh start, a jump to a scene, a cut): the cob is put where the
@@ -202,14 +209,46 @@ pub struct Director {
     in_cut: bool,
     /// Seconds of the fade up from black left after a stage was set up again (`chase_again`).
     veil: f32,
+    /// The game's hour as the shell last told it (below zero: not known, as in tests).
+    pub(crate) hour: f32,
+    /// A dip to black under which the hour changes, a scene following on begins, and what the
+    /// last one left about goes (`dip.rs`).
+    dip: Option<Dip>,
+    /// Hours a stage's `clock` moves the day on by, waiting for the next dip.
+    clock: f32,
+    /// How black the page was last told the picture is (a dip after a cut that faded out starts
+    /// there).
+    fade_shown: f32,
+    /// The score a scene started, while it plays (`Score`).
+    score: Option<Score>,
 }
+
+/// The score is for staged moments (docs/STORY.md section 7): a cue a scene starts plays over its
+/// cut scenes, conversations and narration, and fades `SCORE_TAIL` seconds after play comes back
+/// (he has the controls and nothing is being said: a `go`, a `job`, a chase, a `wait`, the
+/// walk up to someone, the end of the scene), unless it was started with `hold`, when it plays
+/// on until a `music stop` or the next cue. From then on music is the car radio's.
+#[derive(Clone, Copy, Debug)]
+struct Score {
+    hold: bool,
+    /// Seconds of play since the last staged moment.
+    play: f32,
+    /// The scene that started it has ended: it fades whatever comes next.
+    ended: bool,
+}
+
+/// How a new word's toast begins (the app shows it as it is, its meaning in English).
+pub(crate) const NEW_WORD: &str = "A NEW WORD: ";
+
+/// Seconds the score plays on into play before it fades.
+pub(crate) const SCORE_TAIL: f32 = 2.0;
 
 /// How long the screen takes to come up from black when a stage is set up again.
 const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0, hour: -1.0, dip: None, clock: 0.0, fade_shown: 0.0, score: None }
     }
 }
 
@@ -292,11 +331,25 @@ impl Director {
     /// Starts a scene from its beginning. `jump`: put the player on its start mark (the harness,
     /// a reload, the first scene); otherwise he is wherever the last scene left him.
     pub fn start(&mut self, sim: &mut Sim, id: &str, jump: bool) -> bool {
+        self.start_at(sim, id, jump, false)
+    }
+
+    /// `blind`: the picture is black (`dip.rs`): the scene follows on with Ladjo where he is,
+    /// but everything is put out at once, as on a jump.
+    pub(super) fn start_at(&mut self, sim: &mut Sim, id: &str, jump: bool, blind: bool) -> bool {
         let Some(si) = story().scene_index(id) else {
             self.errors.push(format!("no scene {}", id));
             return false;
         };
-        self.stop(sim);
+        if jump {
+            self.dip = None;
+            self.clock = 0.0;
+        }
+        self.end_run(sim, false);
+        if jump {
+            // a new picture: whatever the last scene or a job left about goes with the old one
+            self.clear_left(sim);
+        }
         let sc = &story().scenes[si];
         let mut marks = BTreeMap::new();
         for m in &sc.marks {
@@ -312,7 +365,9 @@ impl Director {
             };
             marks.insert(m.id.clone(), (x, z, spot.heading()));
         }
-        if let Some(h) = sc.hour {
+        // (following on in view, the hour is left as it is: it differs by little, or the scene
+        // would have begun under a dip)
+        if let Some(h) = sc.hour.filter(|_| jump || blind || self.hour < 0.0) {
             self.out.push(Out::Hour(h));
         }
         // the road the scene keeps clear: no traffic or passers-by are sent through it, and those
@@ -326,10 +381,10 @@ impl Director {
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None };
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None, cut_set: 0 };
         // following on from the last scene he is where it left him and the picture does not
         // change: what he could see going out waits until he cannot (`sight.rs`)
-        let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
+        let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && !blind && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
         for (k, v) in sc.vehicles.iter().enumerate() {
             if !run.marks.contains_key(&v.mark) {
                 continue;
@@ -337,6 +392,9 @@ impl Director {
             if v.kind == "bus" {
                 // (the bus comes on when a cut scene first drives it: `bring_vehicle`)
                 run.vehicles.push((v.id.clone(), 0));
+                continue;
+            }
+            if !jump && adopt_vehicle(&mut run, sim, k) {
                 continue;
             }
             if seen(sim, &run, &v.mark, 3.0) {
@@ -380,7 +438,7 @@ impl Director {
                 continue;
             }
             // someone the last scene left standing in view walks over to their new mark
-            let left = if jump { None } else { self.leftovers.iter().position(|l| l.0 == Left::Human && l.2 == p.cast) };
+            let left = if jump || blind { None } else { self.leftovers.iter().position(|l| l.0 == Left::Human && l.2 == p.cast) };
             if let Some(i) = left {
                 let (_, id, _) = self.leftovers.remove(i);
                 put_cast(&mut run, sim, k, Some(id), None);
@@ -396,9 +454,9 @@ impl Director {
         let spots: Vec<(f32, f32)> = sc.cast.iter().filter_map(|p| run.marks.get(&p.mark).map(|m| (m.0, m.1))).collect();
         // no car left at the kerb on any of the scene's marks while it runs (`sim/parking.rs`)
         sim.keep_marks_clear(run.marks.values().map(|m| (m.0, m.1)).collect());
-        let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
+        let off: Vec<u32> = sim.humans.iter().filter(|h| !(h.actor || h.kind != HKind::Ped || sim.boxing.fighter(h.id).is_some()) && spots.iter().any(|q| (h.x - q.0).hypot(h.z - q.1) < 5.0) && (jump || blind || !sim.in_sight(h.x, h.z, 1.0))).map(|h| h.id).collect();
         sim.humans.retain(|h| !off.contains(&h.id));
-        if jump {
+        if jump || blind {
             self.settle = true;
         }
         if let Some(m) = &sc.music {
@@ -407,12 +465,15 @@ impl Director {
         self.st.scene = Some(sc.id.clone());
         sim.jobs.dirty = true;
         self.run = Some(run);
+        // (the town knows a scene is on from this frame: no free-play toasts as it begins)
+        self.hold(sim);
         true
     }
 
     /// Ends whatever scene is running without finishing it: its people and vehicles go, its
     /// job is dropped, the camera comes back.
     pub fn stop(&mut self, sim: &mut Sim) {
+        self.dip = None;
         self.end_run(sim, false);
     }
 
@@ -435,6 +496,9 @@ impl Director {
         self.control = false;
         self.labels.clear();
         self.st.scene = None;
+        if let Some(s) = self.score.as_mut().filter(|s| !s.hold) {
+            s.ended = true;
+        }
     }
 
     /// Forgets the whole story (harness `story reset`).
@@ -444,7 +508,9 @@ impl Director {
             clear(sim, k, id);
         }
         self.st = State::default();
+        self.clock = 0.0;
         self.out.push(Out::Music(String::new()));
+        self.score = None;
         sim.jobs.dirty = true;
     }
 
@@ -475,10 +541,34 @@ impl Director {
     // ------------------------------------------------------------------ effects
 
     fn music(&mut self, cue: &str) {
-        if cue == "stop" {
+        let (id, hold) = split_cue(cue);
+        if id == "stop" {
             self.out.push(Out::Music(String::new()));
-        } else if let Some(c) = story().cue(cue) {
+            self.score = None;
+        } else if let Some(c) = story().cue(id) {
             self.out.push(Out::Music(c.file.clone()));
+            self.score = Some(Score { hold, play: 0.0, ended: false });
+        }
+    }
+
+    /// Once a frame: the score fades `SCORE_TAIL` seconds into play (`Score`).
+    pub(super) fn score_clock(&mut self, dt: f32) {
+        let staged = match self.run.as_ref().map(|r| &r.phase) {
+            Some(Phase::Cut(_) | Phase::Talk(_) | Phase::Ride { .. }) => true,
+            _ => false,
+        };
+        let Some(s) = self.score.as_mut() else { return };
+        if s.hold {
+            return;
+        }
+        if staged && !s.ended {
+            s.play = 0.0;
+            return;
+        }
+        s.play += dt;
+        if s.play >= SCORE_TAIL {
+            self.score = None;
+            self.out.push(Out::Music(String::new()));
         }
     }
 
@@ -489,7 +579,7 @@ impl Director {
             sim.jobs.dirty = true;
             if level == KNOWN {
                 if let Some(word) = story().word(w) {
-                    sim.fx.push(Fx::Toast(format!("A NEW WORD: {}, {}", word.spelling.to_uppercase(), word.meaning.to_uppercase())));
+                    sim.fx.push(Fx::Toast(format!("{}{}, {}", NEW_WORD, word.spelling.to_uppercase(), word.meaning.to_uppercase())));
                     sim.fx.push(Fx::Sound { name: "discover", vol: 0.8 });
                 }
             }
@@ -523,7 +613,9 @@ impl Director {
                 let t = self.render_hud(t);
                 sim.fx.push(Fx::Toast(t.to_uppercase()));
             }
-            Effect::Clock(h) => self.out.push(Out::Clock(*h)),
+            // (in a cut scene the cut frames it; otherwise it waits for a dip to black)
+            Effect::Clock(h) if self.in_cut || self.hour < 0.0 => self.out.push(Out::Clock(*h)),
+            Effect::Clock(h) => self.clock += h,
             Effect::Teleport(m) => {
                 if let Some(&(x, z, h)) = self.run.as_ref().and_then(|r| r.marks.get(m)) {
                     teleport(sim, x, z, h);
@@ -604,9 +696,9 @@ impl Director {
                 self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs });
                 self.learn(sim, w, MET);
             }
-            Effect::Burn(on, secs) => {
+            Effect::Burn(on, secs, low) => {
                 // BOXING HOOK: a trap burnt is a trap with a wheel off; a car is a wreck
-                if let Some(vid) = self.vehicle(on) {
+                if let Some(vid) = self.vehicle(on).filter(|_| !*low) {
                     if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
                         if c.kind == CarKind::Trap {
                             // (charred when the fire is out: `burn`)
@@ -620,7 +712,7 @@ impl Director {
                 }
                 if let Some(run) = self.run.as_mut() {
                     run.fires.retain(|f| &f.0 != on);
-                    run.fires.push((on.clone(), *secs, 0.0));
+                    run.fires.push((on.clone(), *secs, 0.0, *low));
                 }
             }
         }
@@ -629,6 +721,30 @@ impl Director {
 
     /// BOXING HOOK: the flames and smoke of whatever is burning.
     fn burn(&mut self, sim: &mut Sim, dt: f32) {
+        // a scene's camp fire and brazier are alight: small flames and pale smoke off them
+        if let Some(run) = self.run.as_ref() {
+            let tick = (self.time / 0.11).floor() != ((self.time - dt) / 0.11).floor();
+            let (px, pz) = (sim.player.x, sim.player.z);
+            let lit: Vec<(f32, f32, f32, bool)> = sim.props.iter().filter(|p| run.props.contains(&p.id) && (p.x - px).hypot(p.z - pz) < 80.0).filter_map(|p| match p.kind {
+                crate::world::PropKind::Campfire => Some((p.x, p.z, 0.15, true)),
+                crate::world::PropKind::Brazier => Some((p.x, p.z, 0.66, false)),
+                _ => None,
+            }).collect();
+            if tick {
+                for (x, z, up, big) in lit {
+                    let y = ground_y(x, z) + up;
+                    let a = self.time * 9.1;
+                    // (a brazier's coals glow and smoke: a flame would stand a metre over it)
+                    if big {
+                        sim.fx.push(Fx::Fire { p: crate::math::v3(x + a.sin() * 0.22, y, z + a.cos() * 0.22) });
+                    }
+                    // (a thin smoke, now and then: a brazier's less than a fire's)
+                    if (self.time / if big { 0.7 } else { 1.8 }).fract() < 0.1 {
+                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + if big { 1.0 } else { 0.5 }, z), dark: false });
+                    }
+                }
+            }
+        }
         let Some(run) = self.run.as_mut() else { return };
         let mut fires = std::mem::take(&mut run.fires);
         for f in fires.iter_mut() {
@@ -641,6 +757,19 @@ impl Director {
                 }
             }
             if f.2 > 0.0 {
+                continue;
+            }
+            if f.3 {
+                // a camp fire: small flames low in the hearth and a thread of pale wood smoke
+                f.2 = 0.12;
+                if let Some((x, z, _, _)) = self.subject(sim, &f.0) {
+                    let y = ground_y(x, z);
+                    let a = self.time * 5.1;
+                    sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22) });
+                    if (self.time * 1.3).fract() < 0.16 {
+                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false });
+                    }
+                }
                 continue;
             }
             f.2 = 0.09;
@@ -744,6 +873,7 @@ impl Director {
                 sim.boxing_release(man.id);
                 self.give_actor(sim, man);
             }
+            Phase::Cut(_) => self.open_cut_set(sim),
             Phase::Chase { .. } => {
                 sim.gang_call_off();
                 if sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story) {
@@ -796,19 +926,33 @@ impl Director {
 
     /// Subtitle text for the page: Romanes words as `[[spelling|gloss]]`, the gloss empty once
     /// the word is known.
-    fn render_sub(&self, text: &str) -> String {
+    /// An ending written on after the braces (`{gry}s`) goes inside, on the word and its gloss
+    /// alike: "grys (horses)", not "gry (horse)s".
+    pub(crate) fn render_sub(&self, text: &str) -> String {
         let mut o = String::new();
-        for seg in segments(text) {
-            match seg {
-                Seg::Text(t) => o.push_str(&t),
-                Seg::Word { id, english } => match story().word(&id) {
+        let segs = segments(text);
+        let mut i = 0;
+        while i < segs.len() {
+            match &segs[i] {
+                Seg::Text(t) => o.push_str(t),
+                Seg::Word { id, english } => match story().word(id) {
                     Some(w) => {
-                        let gloss = if self.st.known(&id) { String::new() } else { english.unwrap_or_else(|| w.meaning.clone()) };
-                        let _ = write!(o, "[[{}|{}]]", w.spelling, gloss);
+                        let tail: String = match segs.get(i + 1) {
+                            Some(Seg::Text(t)) => t.chars().take_while(|c| c.is_alphabetic()).collect(),
+                            _ => String::new(),
+                        };
+                        let gloss = if self.st.known(id) { String::new() } else { english.clone().unwrap_or_else(|| w.meaning.clone()) };
+                        let gloss = if gloss.is_empty() { gloss } else { format!("{}{}", gloss, tail) };
+                        let _ = write!(o, "[[{}{}|{}]]", w.spelling, tail, gloss);
+                        if let Some(Seg::Text(t)) = segs.get(i + 1) {
+                            o.push_str(&t[tail.len()..]);
+                            i += 1;
+                        }
                     }
-                    None => o.push_str(&id),
+                    None => o.push_str(id),
                 },
             }
+            i += 1;
         }
         o
     }
@@ -974,7 +1118,7 @@ impl Director {
                     }
                     Phase::Talk(t) if t.choosing.is_some() => ("choose", String::new(), -1, String::new()),
                     Phase::Talk(t) => (if t.control { "talk" } else { "narrate" }, String::new(), -1, t.line.as_ref().map(|l| l.1.clone()).unwrap_or_default()),
-                    Phase::Approach => ("approach", String::new(), -1, String::new()),
+                    Phase::Approach { .. } => ("approach", String::new(), -1, String::new()),
                     Phase::Job { .. } => ("job", String::new(), -1, String::new()),
                     Phase::Fight { .. } => ("fight", String::new(), -1, String::new()),
                     Phase::Bout { .. } => ("bout", String::new(), -1, String::new()),
@@ -1031,7 +1175,7 @@ impl Director {
                     let cut = &sc.cuts[c.cut];
                     lb = cut.letterbox;
                     fade = fade_at(&c.fade, c.t);
-                    title = c.title.as_ref().filter(|q| q.2 > c.t).map(|q| (q.0.clone(), q.1.clone()));
+                    title = c.title.as_ref().filter(|q| q.2 > c.t).map(|q| (q.0.clone(), q.1.clone(), q.3));
                     sub = c.line.as_ref().filter(|l| l.2 > c.t).and_then(|l| line(&l.0, &l.1));
                     obj.clear();
                 }
@@ -1047,16 +1191,21 @@ impl Director {
                     }
                 }
                 Phase::Ride { talk: Some(t), .. } => sub = t.line.as_ref().and_then(|l| line(&l.0, &l.1)),
-                Phase::Job { .. } | Phase::Approach | Phase::Chase { .. } => obj.clear(),
+                // (the job's panel says it; a stage waiting to set its job up again says it here)
+                Phase::Job { .. } | Phase::Approach { .. } | Phase::Chase { .. } if sim.jobs.active.is_some() => obj.clear(),
                 _ => {}
             }
         }
         // going down (in a scene or not) is behind a fade too (`Sim::down_fade`), and so is a
-        // stage set up again (`chase_again`)
-        let fade = fade.max(sim.down_fade()).max(self.veil / VEIL);
-        let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some(), lb, fade, esc(&obj), self.book);
-        if let Some((a, b)) = title {
+        // stage set up again (`chase_again`) and a dip to black (`dip.rs`)
+        let fade = fade.max(sim.down_fade()).max(self.veil / VEIL).max(self.dip_fade());
+        self.fade_shown = fade;
+        let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some() || self.dip.is_some(), lb, fade, esc(&obj), self.book);
+        if let Some((a, b, paper)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));
+            if paper {
+                o.push_str(",\"paper\":1");
+            }
         }
         if let Some(s) = sub {
             let _ = write!(o, ",\"sub\":{}", s);

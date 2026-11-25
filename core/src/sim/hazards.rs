@@ -63,6 +63,11 @@ pub struct Prop {
     pub(crate) spin: f32,
     /// 0 standing, 1 airborne, 2 lying
     pub(crate) state: u8,
+    /// STORY HOOK: a scene's own (`prop` in a scene, a seat put under someone sat): kept while
+    /// the scene runs wherever he goes, not dropped with the map cell it stands in (a scene put
+    /// out far off, as 12-home's bale at the camp while he is still on the moor road), and taken
+    /// away by the director when the scene is done with it.
+    pub(crate) keep: bool,
 }
 
 pub(super) enum Hit {
@@ -660,7 +665,8 @@ impl Sim {
                 pk.ttl -= dt;
                 gone = pk.ttl <= 0.0;
             }
-            if !gone && pk.tag == 0 && (pk.x - px).abs() < 2.4 && (pk.z - pz).abs() < 2.4 {
+            // (not while a cut scene or a conversation has him: he is not looking at the ground)
+            if !gone && pk.tag == 0 && !self.story.shield && (pk.x - px).abs() < 2.4 && (pk.z - pz).abs() < 2.4 {
                 let p = &mut self.player;
                 let msg = match pk.kind {
                     PickKind::Health if p.hp < 100.0 => {

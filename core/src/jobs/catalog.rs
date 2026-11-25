@@ -220,6 +220,8 @@ pub struct Job {
     pub(super) drop_t: f32,
     /// Vehicle to spawn for a Fetch job: kind and colour index.
     pub(super) fetch: (CarKind, usize),
+    /// The way it stands, when it matters (the cob tied up in a garage court); else any way.
+    pub(super) fetch_h: Option<f32>,
 }
 
 impl Job {
@@ -260,6 +262,7 @@ impl Job {
             blocked: false,
             drop_t: 0.0,
             fetch: (CarKind::Sedan, 0),
+            fetch_h: None,
         }
     }
     pub(super) fn prop(&mut self, kind: PropKind, color: u32, x: f32, z: f32) -> usize {
@@ -484,6 +487,29 @@ pub(super) fn lot_spot(i: usize, salt: u32) -> (Spot, (f32, f32), (f32, f32), (f
     let sp = n.slide(sp, ((hash(i as i32, 3, salt) % 5) as f32 - 2.0) * 0.8);
     let (k, a, d) = (n.kerb(sp), n.pave(sp), n.door(sp));
     (sp, (k[0], k[1]), (a[0], a[1]), (d[0], d[1]))
+}
+
+/// A garage court (`PlotKind::Garages`, `town::Gen::garages`: lock-ups behind a concrete apron)
+/// between `r0` and `r1` metres off, one of the nearest by the seed, on a street a vehicle can get
+/// down; and where a horse and trap stand tucked up on its apron at the far end of the row,
+/// along it: (plot, x, z, heading).
+pub(super) fn garage_court(o: (f32, f32), r0: f32, r1: f32, seed: u32) -> Option<(usize, f32, f32, f32)> {
+    let n = net();
+    let mut c: Vec<(f32, usize)> = (0..n.plots.len())
+        .filter(|i| n.plots[*i].kind == PlotKind::Garages && n.plots[*i].edge != u32::MAX && n.edges[n.plots[*i].edge as usize].class.traffic())
+        .map(|i| ((n.plots[i].x - o.0).hypot(n.plots[i].z - o.1), i))
+        .filter(|q| q.0 >= r0 && q.0 <= r1)
+        .collect();
+    c.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let i = c.get((hash(seed as i32, c.len() as i32, 63) % c.len().max(1) as u32) as usize)?.1;
+    let p = &n.plots[i];
+    // the frame `build_plot` lays the court in: along the frontage (ex) and back from the
+    // pavement (ez), from its left end; the apron runs 0..w along and 0.5..8.5 back
+    let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
+    let (ox, oz) = (p.x - ex.0 * p.w * 0.5, p.z - ex.1 * p.w * 0.5);
+    let (along, back) = (p.w - 4.5, 5.3);
+    // (facing back along the row, the horse's head to the near end)
+    Some((i, ox + ex.0 * along + ez.0 * back, oz + ex.1 * along + ez.1 * back, (-ex.0).atan2(-ex.1)))
 }
 
 /// What a plot is called when a job sends you there: its street, or its district.
@@ -884,15 +910,26 @@ pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usiz
             j.rep = 8;
         }
         JobKind::Gry => {
-            // the Fetch job with the motor swapped for the player's own horse and trap: left
-            // on a kerb somewhere not too far off, to be driven home quietly
-            let dest = find_plot(origin, 160.0, 480.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 160.0, 720.0, seed, Lot::Any, None))?;
-            let (_, (x, z), _, _) = lot_spot(dest, seed + 9);
+            // the Fetch job with the motor swapped for the player's own horse and trap: tied up
+            // out of the way on one of the estates' garage courts not too far off (the lock-ups
+            // nobody uses, where a stolen cob is left for collecting: 02-the-green's "tied up
+            // behind the garages on the Garth"), or else left on a kerb, to be driven home quietly
+            let (x, z, dest, court) = match garage_court(origin, 120.0, 480.0, seed) {
+                Some((i, x, z, h)) => {
+                    j.fetch_h = Some(h);
+                    (x, z, i, true)
+                }
+                None => {
+                    let dest = find_plot(origin, 160.0, 480.0, seed, Lot::Home, None).or_else(|| find_plot(origin, 160.0, 720.0, seed, Lot::Any, None))?;
+                    let (_, (x, z), _, _) = lot_spot(dest, seed + 9);
+                    (x, z, dest, false)
+                }
+            };
             let h = hash(dest as i32, 4, seed + 9);
             let mut t = Target::at(x, z, 0.0, Mode::Enter);
             t.hid = Some((x + (h % 70) as f32 - 35.0, z + ((h >> 8) % 70) as f32 - 35.0, 70.0));
             j.fetch = (CarKind::Trap, 0);
-            j.place = lot_name(dest);
+            j.place = if court { format!("the garages on {}", lot_name(dest)) } else { lot_name(dest) };
             j.giver = "the cob".into();
             j.dist = road_dist(GRY_HOME, (x, z));
             j.stages.push(Stage::new(format!("Somebody's had the cob away, trap and all. He was seen round {}", j.place), vec![t]));

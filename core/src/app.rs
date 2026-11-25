@@ -85,7 +85,7 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // faces (`face.rs`, read through `Render::mouths`): the player's jaw, and the widest other
     "mouth", "mouth_other",
     // Sim::animals_snapshot
-    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
+    "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
 
 impl App {
@@ -200,7 +200,8 @@ impl App {
             car.is_some(),
             car.map_or(0.0, |c| c.speed() * 3.6),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
-            crate::json::string(&self.story.swap_hud(s.prompt)),
+            // (no F prompt while a cut scene or a conversation has him: F moves the talk on)
+            crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(s.prompt) }),
             crate::json::string(&s.district.to_string()),
             p.x,
             p.z,
@@ -422,7 +423,11 @@ impl App {
         self.puppets.update(&mut self.sim, dt);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
-            self.story.voice_level = js::voice_level();
+            // (where the page is in the take of the line being spoken: the mouth follows it; with
+            // no line being spoken, the last take still, so that a dip waits for it to finish)
+            let take = self.story.speaking_take().unwrap_or_else(|| std::mem::take(&mut self.story.voice.0));
+            let pos = if take.is_empty() { -1.0 } else { js::voice_pos(&take) };
+            self.story.voice = (take, pos);
             self.story.update(&mut self.sim, dt);
         }
         self.each_feature(|f, cx| f.after_story(cx));
@@ -433,6 +438,8 @@ impl App {
             self.sim.cam.target = Vector3::new(t[0], t[1], t[2]);
             self.sim.cam.fov = fov;
         }
+        // (what this frame shows is what "in sight" means until the next: `Sim::in_sight`)
+        self.sim.view = Some((self.sim.cam.pos, self.sim.cam.target, self.sim.cam.fov));
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
@@ -440,6 +447,8 @@ impl App {
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
+                // (a new word's toast gives its meaning in English: not swapped for the word itself)
+                Fx::Toast(s) if s.starts_with(crate::story::director::NEW_WORD) => js::toast(&s),
                 Fx::Toast(s) => js::toast(&self.story.swap_hud(&s)),
                 Fx::Big(a, b) => js::big(&a, &b),
                 Fx::ClearBig => js::big("", ""),

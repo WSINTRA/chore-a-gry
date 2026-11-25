@@ -151,6 +151,10 @@ pub struct Jobs {
     hint_t: f32,
     /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
     pub(crate) cob_away: bool,
+    /// Vehicles a finished job has given back (the cob and trap brought home, the cob sold at
+    /// the fair): each stands where it was left until nobody can see it, then goes
+    /// (`Sim::job_leave`). `true`: it is the player's cob, who is not on his tether meanwhile.
+    pub(crate) left: Vec<(u32, bool)>,
     /// The player's own vehicles, by car id: the slot each fills (1 hot hatch, 2 van, 3 4x4).
     /// They are never tidied away. Asked by car (`own_of`), never walked.
     own: std::collections::BTreeMap<u32, u8>,
@@ -186,6 +190,7 @@ impl Default for Jobs {
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
             cob_away: false,
+            left: vec![],
             own: Default::default(),
         }
     }
@@ -306,7 +311,8 @@ impl Sim {
     /// True while the player's own cob has been made off with (the Gry job): it is not on its
     /// tether by the wagon.
     pub fn gry_chored(&self) -> bool {
-        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry)
+        // (and while the trap he came home in still stands about: he is in its shafts)
+        self.jobs.cob_away || self.jobs.active.as_ref().map_or(false, |j| j.kind == JobKind::Gry) || self.jobs.left.iter().any(|l| l.1)
     }
 
     fn toast(&mut self, s: impl Into<String>) {
@@ -812,7 +818,8 @@ impl Sim {
                     }
                 }
                 let inside = self.player.car.is_some() && self.player.car == job.car && (st.targets[ti].mode == Mode::Enter || st.targets[ti].follow_car);
-                if !inside {
+                // (STORY HOOK: not over a cut scene or a conversation, which hold the camera)
+                if !inside && !self.story.shield {
                     let f = (self.cam.target - self.cam.pos).normalize();
                     let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).normalize();
                     let u = r.cross(&f);
@@ -1228,6 +1235,24 @@ mod tests {
     }
 
     #[test]
+    fn a_story_place_is_reached_pulled_up_by_it_on_a_trap() {
+        // 07's sign in a gateway: 3 m on foot, but a trap's middle stops 4 to 5 m off at the road
+        let mut s = Sim::new(31);
+        let (x, z) = (s.player.x, s.player.z);
+        seat(&mut s, CarKind::Trap);
+        s.cars.retain(|c| c.driver != Driver::Ai);
+        s.job_story("A", "The sign", x + 5.0, z, 3.0, Mode::Any, None, 0.0);
+        run(&mut s, 0.5);
+        assert_eq!(s.jobs.last, "done:story", "pulled up 5 m from it on the trap does not count");
+        // on foot it is still 3 m
+        let mut s = Sim::new(31);
+        let (x, z) = (s.player.x, s.player.z);
+        s.job_story("A", "The sign", x + 5.0, z, 3.0, Mode::Any, None, 0.0);
+        run(&mut s, 0.5);
+        assert!(s.jobs.active.is_some(), "5 m off on foot counted");
+    }
+
+    #[test]
     fn a_scrap_round_can_be_done_off_a_trap_and_the_gry_comes_home() {
         // rag and bone: sat on a trap, the round uses it and nobody lends a van
         let mut s = Sim::new(31);
@@ -1253,9 +1278,24 @@ mod tests {
         let car = s.jobs.active.as_ref().unwrap().car.expect("the trap has been put out");
         assert!(s.cars.iter().any(|c| c.id == car && c.is_trap()));
         assert_eq!(play(&mut s, 200.0), "done:gry");
-        run(&mut s, 0.2);
+        // he gets down; the cob and trap stand where he pulled up while he can see them, and
+        // the cob is not on his tether as well meanwhile
+        let (tx, tz) = s.cars.iter().find(|c| c.id == car).map(|c| (c.x, c.z)).expect("the trap vanished as the job ended");
+        s.cam.pos = crate::math::v3(tx + 6.0, ground_y(tx, tz) + 1.7, tz + 6.0);
+        s.cam.target = crate::math::v3(tx, ground_y(tx, tz) + 1.0, tz);
+        s.job_leave();
+        assert!(s.cars.iter().any(|c| c.id == car), "the trap vanished in view");
+        assert!(s.player.car.is_none() || s.player.board.is_some(), "he is still sat on the trap");
+        assert!(s.gry_chored(), "the cob is on his tether and in the trap at once");
+        // he is down; he looks away: the trap goes, and the cob is home
+        run(&mut s, 3.0);
+        assert!(s.player.car.is_none() && s.player.board.is_none());
+        s.cam.pos = crate::math::v3(tx + 400.0, 0.0, tz + 400.0);
+        s.cam.target = crate::math::v3(tx + 800.0, 0.0, tz + 800.0);
+        s.job_leave();
         assert!(s.cars.iter().all(|c| c.id != car), "the trap is still about");
-        assert!(s.player.car.is_none());
+        assert!(!s.gry_chored());
+        s.settle_cob();
         assert!(s.horses.iter().any(|h| h.spot.home && !h.away), "the cob is not back on its tether");
         // the wagon hands it out every third job
         assert_eq!(board_kinds(0, 2)[2], JobKind::Gry);
@@ -1474,6 +1514,28 @@ mod overview {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_chored_gry_is_tied_up_on_a_garage_court_on_the_garth() {
+        // 02-the-green: "Tied up behind the garages on the Garth": off the road, on the apron of
+        // one of Whinney Garth's garage courts, along the row
+        let n = roads::net();
+        for seed in [1u32, 2, 3, 4] {
+            let j = build_job(JobKind::Gry, seed, CAMP_BOARD, 0).unwrap();
+            let t = &j.stages[0].targets[0];
+            let near = |i: &usize| (n.plots[*i].x - t.x).hypot(n.plots[*i].z - t.z);
+            let k = (0..n.plots.len()).filter(|i| n.plots[*i].kind == PlotKind::Garages).min_by(|a, b| near(a).total_cmp(&near(b))).unwrap();
+            let p = &n.plots[k];
+            let (dx, dz) = (t.x - p.x, t.z - p.z);
+            let back = dx * p.nx + dz * p.nz;
+            let along = dx * p.nz - dz * p.nx;
+            assert!(back > 3.5 && back < 7.5 && along.abs() < p.w * 0.5, "seed {}: not on the court's apron ({:.1} back, {:.1} along)", seed, back, along);
+            assert_eq!(n.layout.districts[p.district as usize].name, "Whinney Garth Estate");
+            assert!(j.place.starts_with("the garages on "), "{}", j.place);
+            let h = j.fetch_h.expect("stood along the row");
+            assert!((h.sin() * p.nx + h.cos() * p.nz).abs() < 0.05, "not along the row");
         }
     }
 }

@@ -13,14 +13,13 @@ act 1
 beat 1
 draft
 time 6.0
-music north-wind-saviour
+music north-wind-saviour hold
 start gate teleport
 
 # the prison gate: HMP North Sands on the north shore (its gatehouse faces the coast road:
 # core/src/town/gatehouse.rs; the gates stand 2.4 m back in its arch, the wicket in the right leaf)
 place prison  "HMP North Sands"
 place station "Skelby Bus Station"
-place shops   "Whinney Garth Shops"
 place green   "The Green"
 
 # marks: front <right> <forward> is metres from the pavement in front of the place, facing it
@@ -55,8 +54,12 @@ mark stand     station front  5.53  27.15
 mark alight    station front  2.75  30.1
 mark busdoor   station front  2.1   33.4
 mark stationcam station front -10    9
-mark corner   shops   front -14   0
-mark copmark  shops   front -10   1.2
+# the stop and search: on Garth Road as he comes down it from Herring Street, 70 m short of The
+# Green with the wagon in sight ahead (green front: the pavement of Garth Road in front of it,
+# facing it; right is south, the way he walks; Garth Road bends a little, so 72 m up it the
+# pavement is 6 m further forward), so home is on from it, not back
+mark corner   green   front -72   6
+mark copmark  green   front -68   7.2
 mark home     green   centre -16 -10
 
 cast constable at copmark face corner gesture fold face wary
@@ -124,7 +127,7 @@ cut release
   18.3 line n2
   27   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
   27.5 move ladjo to kerb stroll
-  30.6 line l1
+  29.4 line l1
   31.8 gesture ladjo tab
   33   shot 6 xwide on ladjo from across lens 28 height 3 rise 4
   33.4 line n3

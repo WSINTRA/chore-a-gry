@@ -64,7 +64,7 @@ from `report.html` and from the frames.
   no fight (`box_foes` 0) and no NICKED for the whole run; the `exchange` cut 7:19-8:47 plays with
   him on his marks: "Got him" on him (`ev/e004910.jpg`), shot 11 Sophi with Ladjo at 8:17
   (`ev/e004970.jpg`); scene done at 8:48.
-- [ ] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
+- [x] **P3 A talk or go stage will not finish with him on a vehicle; follow-on scenes start him on
   the last scene's trap.** `continuous-try1` 20:45-29:54: 04 began with him still on 03's trap
   (parked across the pavement; pulling out it hit a car: "HEAT x1" at the scene's start, 18:50,
   `frames/t01130.jpg`), the `lesson` cut showed him on foot at the gate though he sat on the trap
@@ -74,6 +74,15 @@ from `report.html` and from the frames.
   down. Likely `core/src/story/director.rs` (talk approach and `go` with a vehicle), `jobs.rs`
   `Sim::job_story`. Fixed when: `--continuous --scene 03 --until 04` finishes 04 without the run
   having to get down (`dismount` events), or the objective says to.
+  Done: on a vehicle within 9 m of whoever he is to talk to, or of a fetch or deliver mark, he
+  gets down himself (`exit_car`) and the talk begins once he is down; a cut that walks him
+  (`move ladjo`) stands him down off it; a story `go` counts a vehicle pulled up 3 m beyond its
+  radius (07's `sign1`); a scene following on takes the vehicle he brought onto its mark as its
+  own (07's mare, which 06 leaves on that very spot: a second trap was put out on it).
+  `fix-handover/continuous` 19:09-22:02: 04 follows on with him on 03's trap, the lesson stands
+  him down, the talk and the rest need no `dismount`; `fix-handover-3/continuous` (05 to 08): 07
+  rides its own mare from the follow-on, `sign1` is done on the trap, no `dismount`, `remount`
+  or `story mount` jump.
 - [x] **P4 The fight in 05 is over in a second and the loser stays locked to him.**
   `gpu-1/05-crossing-over` 0:44-1:26: one lad down within a second, the stage moves on with the
   other untouched (`frames/t00044.jpg`, `t00045.jpg`); lad-two then stays chest to chest with
@@ -98,7 +107,7 @@ from `report.html` and from the frames.
 
 ## Things vanishing, popping and jumping in view
 
-- [ ] **P5 The cob and trap vanish in view when the cob job ends (02).** `gpu-1/02-the-green` 4:07
+- [x] **P5 The cob and trap vanish in view when the cob job ends (02).** `gpu-1/02-the-green` 4:07
   (`frames/t00246.jpg`, `t00247.jpg`) and `gl-1/02-the-green` 4:07: the drop-off ring is on Garth
   Road short of The Green; a second after "Get down" cob and trap are gone in front of him, he is
   55 m from Maureen, and "You found him, then" is said with no cob there (`gl-1/02-the-green/ev/e002822.jpg`).
@@ -106,30 +115,51 @@ from `report.html` and from the frames.
   of the old vanishing horse. Likely `core/src/jobs.rs` (gry job end), `core/src/animals.rs`,
   `core/src/story/director/sight.rs`. Fixed when: the cob and trap stay until out of sight and the
   cob is at The Green for the talk.
-- [ ] **P6 Traffic drives into the standing cob and trap and into him; the job horse is lost.**
+  Done: `job_paid` no longer removes the gry (and fair) job's trap: he gets down, it stands where
+  he pulled up and goes once out of sight (`Jobs::left`, `Sim::job_leave`); the cob is back on
+  his tether only after that. `fix-handover-3/02-the-green` 4:09 (`frames/t00249.jpg`): Garth
+  Road, "Tell Maureen 60 m", down beside the cob and trap, which stay; also
+  `fix-handover/02-the-green` 4:06-4:08 (`t00247.jpg`, `t00248.jpg`), 4:40-4:56 the talk.
+- [x] **P6 Traffic drives into the standing cob and trap and into him; the job horse is lost.**
   `gpu-1/02-the-green-try1` 4:44-5:02: a car hits him (hp 100 to 93), a saloon drives into the
   standing cob and trap (shafts through its bonnet) and knocks him down, and cob and trap disappear
   (`frames/t00284.jpg`, `t00299.jpg`, `t00302.jpg`); a passing horse and trap drives through him at
   6:38 (`t00398.jpg`). Likely `core/src/sim/cars.rs` (avoid traps and people in the road),
   `core/src/animals.rs`. Fixed when: traffic stops for a standing trap and a man beside it.
-- [ ] **P7 The hour jumps in view when one scene follows another.** `continuous-try1` 6:34 (01 to
+  Done: drivers look for a vehicle ahead along its length (a trap's horse is its nose), and the
+  6 s give-up at a jam never takes them into somebody in the road or a vehicle stood still with
+  nobody driving it (`car_ai`; test `traps_join_the_traffic_and_cars_sit_behind_them`). No
+  `joblost` in `fix-handover/02-the-green` or in 02 of `fix-handover/continuous`.
+- [x] **P7 The hour jumps in view when one scene follows another.** `continuous-try1` 6:34 (01 to
   02, 8.5 to 9.5: his shadow swings between frames, `frames/t00394.jpg`), 11:55 (9.5 to 13), 18:37
   (13 to 17.5); worst at 26:27-26:28 in `continuous`, 05 to 06: evening sun to flat morning in the
   same shot, one second apart (19.5 to 8.0, `frames/t01587.jpg`, `t01588.jpg`), and at plain cuts
   04 to 05, market day to the fair (8 to 15) and the fair to 07 (15 to 7.5). Likely `core/src/story/director.rs` (a follow-on scene's `time`). Fixed when: the
   hour changes behind a fade, a cut or out of sight, or eases.
-- [ ] **P8 03's ride stage teleports him 190 m onto the trap.** `continuous-try1` 16:58: after the
+  Done: a scene that follows on at another hour, or with `start <mark> teleport`, begins under a
+  dip to black (`story/director/dip.rs`): the hour is set at black; a stage's `clock` waits for
+  the next cut or dip (an hour or more has its own). `fix-handover/continuous`: all 15 hour
+  changes from 01 to 12-the-papers fall inside a fade (e.g. 27:00 05 into 06,
+  `frames/t01619.jpg` evening, `t01621.jpg` black, `t01623.jpg` morning).
+- [x] **P8 03's ride stage teleports him 190 m onto the trap.** `continuous-try1` 16:58: after the
   work he is on Gorse Avenue; when `shops` starts he is sat on the trap at The Green in one frame
   (`frames/t01018.jpg`) (the scenario's `story mount cart`; a player would have no way there but
   the walk, and nothing says so). The trap is drawn by another horse while the recovered cob
   grazes beside it (`t01022.jpg`). Likely `story/scenes/03-graft.txt` (where `shops` starts),
   `core/src/story/director.rs`. Fixed when: the stage asks him to go to the trap, or begins where it is.
-- [ ] **P9 Cast left on a vehicle across a hand-over pops off it.** `continuous-try1` 18:49: Garbo
+  Done: a ride stage with him off its vehicle first asks him to get up on it (a `Mode::Enter`
+  stage, the marker on the trap); the playthrough walks to it and presses F instead of `story
+  mount`. `fix-handover/03-graft` 4:29-5:28 (walked 287 m to the cart, got up, rode on: no jump).
+- [x] **P9 Cast left on a vehicle across a hand-over pops off it.** `continuous-try1` 18:49: Garbo
   stays seated beside Ladjo on the trap through 04's opening narration, then appears standing on
   the pavement in view (`frames/t01129.jpg`). In the scene itself Garbo stands inside the trap's
   body (`gpu-1/03-graft/ev/e003535.jpg`, P15). Likely `core/src/story/director.rs` (cast at scene
   end), `director/sight.rs`. Fixed when: 03's cast leaves out of sight.
-- [ ] **P10 Traps pop in and out near him.** The log's horse and trap counts change at once with one
+  Done: under the hand-over's dip everything the last scene left goes at black (`clear_left`).
+  `fix-handover/continuous` 19:07 Garbo with him at the trap (`frames/t01147.jpg`), 19:12 04
+  under way, Garbo gone, Ladjo still on the trap (`t01152.jpg`); test
+  `the_last_scenes_people_go_under_the_dip`.
+- [x] **P10 Traps pop in and out near him.** The log's horse and trap counts change at once with one
   within 60 m in most runs (`01-out` 0:10, `02-the-green-try1` 5:51 x9, `07-the-approach` 9:42-10:35,
   `08` 4:44, `09` 0:39 x4, `10` 2:11 x7); the frames show most leave the frame edge first, so
   check each with the video. Trees pop in at mid distance on Viaduct Road in 07 (8:33,
@@ -137,6 +167,12 @@ from `report.html` and from the frames.
   (ambient traps despawning near), `core/src/town/dress.rs` (tree LOD). Fixed when: `popin`
   findings for traps are gone from the report.
 
+  Done: traffic (and its horses and traps) comes on only out of sight; the snapshot's
+  `trap_pops` counts traps coming or going where the drawn camera could see them, and the
+  playthrough reports that instead of the count with one near (which a trap 260 m off going set
+  off). `in_sight` reads the camera the frame was drawn from (`Sim::view`). Test
+  `traffic_comes_on_out_of_sight`; `fix-handover-3` has no trap `popin`. Not this rule, left as
+  it was: the trees popping in on Viaduct Road (07) are the town's tree detail (`town/dress.rs`).
 ## Cut scenes and conversations badly staged
 
 - [x] **P11 The game's first shots are of a wall.** `gpu-1/01-out` release cut shots #0 (0:00-0:09,
@@ -172,7 +208,7 @@ from `report.html` and from the frames.
   now (`assets/bus.py`, `CarKind::Bus`: a 9 m Arrayva midibus with big windows, a folding
   entrance, the 12 on its blind, its driver in the cab and seats behind the glass), the 12
   Circular's buses too; the marks moved for its length, so he gets on and off at its entrance.
-- [ ] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
+- [x] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
   6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
   (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both
   "close on abraham" shots frame Ladjo; "Say something, old man" is said to nobody. Two men (WebGL: a
@@ -180,34 +216,63 @@ from `report.html` and from the frames.
   Ladjo (`ev/e003441.jpg`, `e004344.jpg`). Likely `core/src/story/director.rs` (`put abraham`
   walking in from out of sight too late for a cut), `core/src/crowd.rs` (clear a cut's set).
   Fixed when: Abraham is in shots #0, #1, #3 and nobody else stands at the box.
-- [ ] **P14 08's call: the close-up crops his face, no receiver; the camera ends inside the kiosk.**
+  **Done.** Cause: Abraham was lost on the way (the actor removed while Ladjo searched the town;
+  nothing put him back), and nothing cleared a cut's set, so the crowd's people waiting at the
+  kiosk stood in the shots. Fix (director, `sight.rs`): one of the scene's people who has gone is
+  put back where wanted (`restore_cast`: out of sight, or at once when a cut begins); a cut scene
+  closes the roads within 14 m of its set while it plays and clears the passers-by, traps and
+  people standing about there (`clear_cut_set`, the same machinery as `clear`), and the crowd puts
+  nobody at a place inside a closed set (`crowd.rs`). Proof: `fix-stage/08-the-ordeal` 6:37-6:44
+  (`sheets/lines-002.jpg`): Abraham in "full on ladjo+abraham" and "close on abraham", nobody else
+  at the box; story-08 shots 15-19 on both clients; test `a_cut_scene_has_its_cast_and_its_set_to_itself`.
+- [x] **P14 08's call: the close-up crops his face, no receiver; the camera ends inside the kiosk.**
   `gpu-1/08-the-ordeal` 5:49 (`ev/e003495.jpg`) and 7:24 (`ev/e004441.jpg`), `gl-1` the same:
   the mclose cuts the top of his head at the letterbox (WebGL: his eyes), his hand holds nothing,
   and after the call the play camera sits inside the red box through `found` and `after`.
   Likely `story/scenes/08-the-ordeal.txt` cut `call`, a phone prop, `core/src/sim/camera.rs`.
   Fixed when: his eyes are in the call close-up and the camera is outside the box after.
-- [ ] **P15 03's offer: Garbo's key close-up shows Ladjo's waistcoat; Garbo stands inside the trap.**
+  **Done.** New held gesture `phone` (hand to the right ear) with the call box's receiver in his
+  hand (`models::receiver_geo`, under the palm pivot); the close-up no longer pushes in, and
+  close/mclose framings aim higher for the letterbox; when a cut ends the game camera is turned to
+  a side of him with room (`hand_back_camera`). Proof: `fix-stage/08-the-ordeal` 5:43-6:21 (receiver
+  at his ear, eyes in frame) and 6:30 `found` (camera on the street, the kiosk beside it), `sheets/lines-002.jpg`.
+- [x] **P15 03's offer: Garbo's key close-up shows Ladjo's waistcoat; Garbo stands inside the trap.**
   `gpu-1/03-graft` 5:08-5:53: "mclose on garbo" for o6 is a full-frame waistcoat (`ev/e003414.jpg`);
   "close on ladjo" shows the back of his head (`ev/e003198.jpg`); the opening wide has the trap on
   the pavement and no Garbo (`ev/e003083.jpg`); Garbo stands in the trap's body behind the seat
   and rides off in it (`ev/e003535.jpg`, `e003703.jpg`). Likely `story/scenes/03-graft.txt` (mark
   `lean`, `park cart`, shot angles), `core/src/story/director.rs` (occlusion). Fixed when: Garbo's
   face is in his close-ups and he stands beside the trap.
-- [ ] **P16 Horses walk through the cast and the camera in conversations.** `gpu-1/02-the-green`:
+  **Done.** Cut shots check their line of sight when they begin and go round to where they see the
+  subject (`clear_view`, `Aim`): Ladjo up on the trap counts as in the way; a mark under a parked
+  vehicle is a step clear of it (`off_vehicles`), so Garbo stands beside the trap; "close on ladjo"
+  at 40 degrees, not 90. Proof: `fix-stage/03-graft` 5:46 and 5:59 Garbo's face in both close-ups,
+  6:11-6:24 Garbo beside the trap (`sheets/lines-001.jpg`, `lines-002.jpg`).
+- [x] **P16 Horses walk through the cast and the camera in conversations.** `gpu-1/02-the-green`:
   the mare's neck through Maureen (0:22, `ev/e000225.jpg`) and her head sweeping across the camera
   over Maureen's line (0:31-0:33, `frames/t00032.jpg`); `07-the-approach` 13:27 the mare's head
   over Ladjo's (`ev/e008074.jpg`); `06-the-horse-fair` 0:18 Ladjo inside the mare's flank
   (`ev/e000188.jpg`). Likely `core/src/animals.rs` (keep horses clear of a talk), marks in
   `story/scenes/02-the-green.txt`, `06-the-horse-fair.txt`. Fixed when: no horse overlaps a cast
   member in the lines sheets of those runs.
-- [ ] **P17 Cast sit on thin air.** `gpu-1/07-the-approach` 0:16 Abraham "on the wagon step" sits on
+  **Done.** The loose horses keep out of `Sim::keep_clear` (the scene's people, him and the camera,
+  set each frame); nobody's mark is inside a parked vehicle (06's `move ladjo to mare` stops at
+  its side) or a tethered horse. Proof: `fix-stage/06-the-horse-fair` 1:37 Ladjo beside the mare
+  (`sheets/lines-002.jpg`); `fix-stage/02-the-green` lines sheet (the tethered mare beside Maureen,
+  not through her; the last fix moves her mark out of it, story-02 on WebGPU).
+- [x] **P17 Cast sit on thin air.** `gpu-1/07-the-approach` 0:16 Abraham "on the wagon step" sits on
   nothing metres from the wagon (`ev/e000160.jpg`); 12:53 at the camp he sits on air, no bale
   although the scene puts `prop bale at abseat` (`ev/e007806.jpg`); in the fire talk he is seated in
   one shot and standing in the reverse (`ev/e008040.jpg`, `e008129.jpg`); 06-the-horse-fair 1:22
   the counted-out dealer stands fresh where the note says sat on the grass. Likely
   `story/scenes/07-the-approach.txt` marks, `core/src/story/director.rs` (props, poses kept into a
   talk). Fixed when: he sits on the step and the bale in those shots.
-- [ ] **P18 Talks shot through a vehicle or from behind.** `gpu-1/06-market-day` 4:05-4:22: in
+  **Done** (step, bale, dealer). The step mark is on the wagon's bottom tread; a scene's props
+  are kept while it runs (the bale had gone with its map cell); `sit-bale` with no bale gets one;
+  06's dealer sits on the grass after the bout. Proof: `fix-stage/07-the-approach` 0:15-1:05 on
+  the step (`sheets/lines-001.jpg`), story-07 shots 12, 16 on the bale; story-06 shot 15. Not
+  fixed: in 07's fire talk Abraham still looks stood in the reverse shots (13:27, `lines-003.jpg`).
+- [x] **P18 Talks shot through a vehicle or from behind.** `gpu-1/06-market-day` 4:05-4:22: in
   `paid` Sophi is on the far side of her van and every shot of her lines is Ladjo staring at the
   van's blank side (`ev/e002459.jpg`, `e002522.jpg`); she is pressed into the van's side at 0:29
   (`ev/e000293.jpg`). `05-crossing-over` 1:31: both of Maureen's lines framed from behind them both
@@ -216,36 +281,68 @@ from `report.html` and from the frames.
   car and the camera pressed on the Gazette board (`ev/e003304.jpg`). Likely
   `core/src/story/director.rs` talk camera (sides, occlusion, people off the marks),
   `story/scenes/06-market-day.txt`. Fixed when: each speaker's face is in their lines' shots.
-- [ ] **P19 Cut shots that miss their subject.** `gpu-1/06-the-horse-fair` 1:37 after#3 "medium on
+  **Done.** The talk camera tries both shoulders, closer, higher and side-on, keeping the one that
+  sees the speaker's face clear of vehicles, walls and people; those who speak turn to him and he to
+  them. Proof: `fix-stage/06-market-day` 3:21-3:25 Sophi's face against her van (`sheets/lines-002.jpg`);
+  story-05 shot 14 Maureen's face.
+- [x] **P19 Cut shots that miss their subject.** `gpu-1/06-the-horse-fair` 1:37 after#3 "medium on
   ladjo+mare" shows neither (`ev/e000974.jpg`); 1:30 after#2 the pair 8 m apart split by a pole
   (`ev/e000900.jpg`); `04-the-old-man` 0:31 "mclose" two-shot plays as a wide with a shed between
   (`ev/e000318.jpg`); `09-the-exchange` 8:17 "full on sophi+garbo" crops Garbo's head
   (`frames/t00497.jpg`). Likely the cut's marks and `director.rs` framing. Fixed when: the
   lines sheets show the named subjects.
-- [ ] **P20 Objective markers and job rings drawn in cut scenes and close to the camera.**
+  **Done.** Line-of-sight aim for every cut shot, and 06's `after` re-staged (`abafter`, no pole
+  between them). Proof: `fix-stage/06-the-horse-fair` 1:30 the pair together, 1:37 Ladjo and the
+  mare (`sheets/lines-002.jpg`); `fix-stage/04-the-old-man` 0:31 both in the two-shot (the shed is
+  behind them now).
+- [x] **P20 Objective markers and job rings drawn in cut scenes and close to the camera.**
   `05-crossing-over` 0:11 and 0:39 (`ev/e000113.jpg`, `e000393.jpg`), `06-the-horse-fair` 0:04,
   0:09, 1:37, `07-the-approach` 0:10; the objective beam filling half the screen in 04 (1:27,
   `frames/t00087.jpg`); a giant job ring by Garth Road in `gl-1/02-the-green` 1:52
   (`frames/t00112.jpg`). Likely `executor-wasm/main.js`, `webgpu/src/mirror.rs` (hide markers in a
   cut, fade near the camera). Fixed when: no marker in any cut frame.
+  **Done.** While a cut or talk holds the camera (`StoryHold::shield`) the job markers, the boards'
+  markers and the pickups are not drawn and `jobs_json` sends no `mk` (the page draws no marker);
+  a job marker within 3.5 m of the camera is not drawn. Proof: no marker in the cut frames of
+  `fix-stage` (the pickup token in 06 at 1:37 is hidden by the last fix, story-06 on WebGPU).
 
 ## The story's things missing
 
-- [ ] **P21 Props the lines are about are not there.** `gpu-1/04-the-old-man` 1:27: no kettle,
+- [x] **P21 Props the lines are about are not there.** `gpu-1/04-the-old-man` 1:27: no kettle,
   brazier or water butt; the ring stands on empty grass and the word labels float in the sky
   (`frames/t00089.jpg`, `ev/e000604.jpg`; see `story.md` S6). `07-the-approach` 9:58: no patrin on
   the gatepost or at the turning, only a floating label (`frames/t00598.jpg`, `t00629.jpg`); 12:53
   the camp fire has no flame, smoke or glow (`ev/e007733.jpg`). `08-the-ordeal` 3:25: The Ship
   Launch has no pub at its door marker (`frames/t00205.jpg`, both clients). Fixed when: each is in
   its frames.
-- [ ] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
+  **Done** for the scenes' things: new prop kinds `brazier` (with the kettle), `butt`, `patrin`,
+  `fire` (alight), built in code; 04 puts out its brazier and butt, 07 its patrin and camp fire.
+  Proof: `fix-stage/04-the-old-man` 0:16 the brazier and kettle (`sheets/lines-001.jpg`); story-07
+  shots 11, 16 the fire. Not fixed (town, others own): The Ship Launch has no pub building.
+- [x] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
   him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
   Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
   cob). Fixed when: neither is in the burning shots.
-- [ ] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
+  **Done.** Causes: the constable was no policeman (cops 0 all run) but a townsperson whose random
+  look had bit 30 set, `sim::NAMED_LOOK`, so `render::ped_model` drew him as one of the story's
+  own people (`CAST_MODELS[look % 6]`): half the town walked about as Abraham, Sophi, Maureen,
+  Garbo, Mallone or the constable. And 05 never took the cob off his tether. Fix:
+  `Sim::spawn_human` never gives a random look that bit; 05 sets `cob.gone` as it begins (out of
+  sight) and unsets it when done. Proof: `fix-cont/05-crossing-over` `ev/e000114.jpg`,
+  `e000344.jpg`, `e000394.jpg` (no constable, the tether empty; her mare by Maureen); test
+  `the_cob_is_off_the_green_while_the_trap_burns`.
+- [x] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
   when: the place matches the line.
+  **Done.** Cause: the gry job left the trap on the kerb of any house plot 160-480 m off, at any
+  heading. Fix: it is tied up on one of the estates' garage courts (`PlotKind::Garages`, the
+  lock-ups behind a concrete apron) when one is in reach, on the apron at the far end of the row
+  and along it (`jobs/catalog.rs` `garage_court`, `Job::fetch_h`), and the stage says "seen round
+  the garages on <street>"; from the wagon all three in reach are on Whinney Garth. (The coat is
+  his own cob's, coat 0 as on the tether; Maureen's mare is the skewbald.) Proof:
+  `fix-cont/02-the-green` 2:40-2:50, "the garages on Blea Rigg Road" (`frames/t00160.jpg`,
+  `t00168.jpg`); test `the_chored_gry_is_tied_up_on_a_garage_court_on_the_garth`.
 - [x] **P24 08: a burning pile-up with a police car on the High Street during the search.**
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
@@ -269,10 +366,16 @@ from `report.html` and from the frames.
   after; a brush with a kerb car on Lowther Street is told apart, `sim/parking.rs`'s). Shots:
   scenario `fix-town`, `out/fix-town-before/fix-town/07-p24-dorman-street-traffic.png` (smoking
   wrecks) against `out/webgpu/fix-town/07-...` (none, `fires == 0`).
-- [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
+- [x] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
   search is on the way, in sight of home.
+  **Done.** Cause: the search's marks were at Whinney Garth Shops, which lie past The Green from
+  the bus station. Fix: `corner` and `copmark` are on Garth Road 70 m short of The Green, on the
+  pavement he walks down (`green front -72 6`, `-68 7.2`), the green ahead of him; `home` then
+  goes on 74 m the way he was going. Proof: `fix-cont/01-out` 6:20 the walk stops on the pavement
+  with the constable ahead (`frames/t00378.jpg`), 6:22 the search with The Green behind them
+  (`ev/e003852.jpg`), 7:02 on to the wagon (`frames/t00422.jpg`); `story_done` at 7:08.
 
 ## The town as he walks it
 
@@ -439,7 +542,7 @@ from `report.html` and from the frames.
 
 ## HUD and sound
 
-- [ ] **P38 The subtitle runs into the minimap; prompts and banners on top of subtitles; the
+- [x] **P38 The subtitle runs into the minimap; prompts and banners on top of subtitles; the
   objective's second line prints over the job line.** The automatic `overlap` finding (subtitle over
   `#map` and `#district`) in 02, 03, 04, 05, 06, 07, 08, 09, 10; the NICKED banner over a cut's
   subtitle (`09` 7:33); "F Get down" and "F Enter vehicle" on narration (`03` 6:10, `09` 0:04); in
@@ -447,23 +550,63 @@ from `report.html` and from the frames.
   (`03-graft/frames/t00116.jpg`); the job toast over the objective (`02` 1:28). Likely
   `executor-wasm/styles.css` (#sub, #sobj, #job, #toast), `core/src/app.rs` (no banners or prompts
   in cuts and narration). Fixed when: no `overlap` finding and no overprinting in a re-run.
-- [ ] **P39 The score plays on into play.** `02-the-green` 1:28 "Take What Is Yours" through the
+  **Done.** Cause: the page placed everything by fixed CSS: the subtitle 900 px wide at 13vh ran
+  into the 180 px map block, the prompt (22%) and choices sat at fixed heights over a two-line
+  subtitle, the objective (`#sobj`) at the job panel's own corner, the toast unwrapped across the
+  top. Fix: `executor-wasm/main.js` `layoutHud` measures the fixed blocks every frame and places
+  the rest round them (objective under the job panel; toasts, banner, search below what is in their
+  way; subtitle narrowed between the corner blocks or lifted above them; choices and prompt stacked
+  above it; on a too-small screen the job panel, objective, toast or banner give way); smaller
+  corner blocks under 640 px; no F prompt while a cut or conversation has him (`app.rs`); the big
+  WASTED/BUSTED message hidden in cuts. Proof: scenario `hud-layout` (`layout play|talk|cut` at
+  1280x720, 1920x1080, 1024x768, 800x600, 844x390, 390x844, 360x640; `hud_overlap == none`) passes
+  on WebGPU and WebGL; `fix-hud` (02, 05, 08, 10): no `overlap` finding (gpu-1 had one in each).
+- [x] **P39 The score plays on into play.** `02-the-green` 1:28 "Take What Is Yours" through the
   cob job; `05-crossing-over` 1:52 "The Boot..." through the chase; `08-the-ordeal` 3:44 "Gigatronic
   Message" after the call; `10-the-warehouse` 1:37 "Darkest Night" into the getaway, where the car
   radio also comes on over it (2:42). The author's rule: score only over staged moments. Likely
   the scenes' `music` and `stop` cues, `core/src/story/director.rs`, the radio in `main.js`. Fixed
   when: no `music` findings.
-- [ ] **P40 Voice takes cut off, and long silences in cuts.** Take `04-the-old-man.k9` cut by `w1`
+  **Done.** Cause: the cues were started on stages he plays (the cob job, the chases, the walk to
+  the phone box, the getaway) or as a scene began (12), and only 01, 06 and 10 stopped theirs
+  after a `wait 2`. Fix: a general rule in the director (`Director::score_clock`, `SCORE_TAIL`):
+  the score plays over cuts, conversations, narration and a passenger ride and fades 2 s after
+  play comes back or its scene ends; `music <cue> hold` keeps it (01-out's release track over the
+  walk and the bus). Cues moved to the nearest staged moment: 02 on "You found him, then", 05 the
+  burning cut, 08 the call, 10 the store-room narration, 11 the tip-off, 12 the homecoming cut
+  (docs/STORY.md section 7, docs/STORY_PIPELINE.md). The radio already stays off under the score.
+  Proof: `fix-hud`: no `music` findings (02 plays 282-302 s over the talk; 05 11-45 s, faded 2 s
+  into the fight; 08 334-399 s, call to the `silent` cut; 10 0-25 s).
+- [x] **P40 Voice takes cut off, and long silences in cuts.** Take `04-the-old-man.k9` cut by `w1`
   (0:56); `07.n3` by `a1` (13:00); `08.c6` by `c7` (6:22); `09.n3` by the next scene's `10.n1`;
   7.9 and 8.2 s silences in 08's `silent` cut; 3.3 s in 01's release. Likely the cut timelines in
   `story/scenes/` against the takes' lengths (`story linedur`). Fixed when: no `voice` findings.
-- [ ] **P41 Toasts that are wrong for the moment.** "MUSKRA'S LOST" in a chase against Mallone's
+  **Done.** Cause: a cut's lines start on fixed times and a take stops when the next starts; a
+  cut ended on its time with its last take still playing (04.k9, 09.n3), and 07's a1 and 08's
+  c4 and c7 were timed before the take before them was done. Fix: a cut holds its last picture
+  until its last take is done (`stage.rs`, at most 4 s); 07 a1 11.3 s, 08 c4 19.5 s and c7 39.6 s,
+  01 l1 29.4 s; the pipeline's step (a) reads each Opus take's length and warns of a cut line
+  that would cut one off (`check::take_timing`, now clean). Proof: `fix-hud`: no cut-off takes.
+  Left, as staged: 08's `call` 4.1 s (the fade to black before `found`) and the `silent` cut's
+  7.9 and 8.2 s (the old man with nothing to say: the cut's point); 09's exchange and
+  11-viaduct's gaps are action under the camera owners' shots (P13-P21).
+- [x] **P41 Toasts that are wrong for the moment.** "MUSKRA'S LOST" in a chase against Mallone's
   motors (`05` 2:42, 3:12); "OUT. THE PURSE IS YOURS" when the stake is the mare (`06-the-horse-fair`
   1:18); "NEW PATCH" and "LOOKING FOR WORK?" over the captive narration and the stage title toasted
   at every stage (`10` 0:02); district names toggling at a boundary ("THE GREEN" / "BACK GREEN"
   four times in 30 s, `05` 2:04); a 10 s empty objective at 04's start in continuous play;
   "gry (horse)s" splitting a plural (`gl-1/08` 7:08); "They took his money" with £142 on the HUD
   (`09` 9:01). Fixed when: each reads right in a re-run.
+  **Done** (but the last). Cause: the sim's free-play toasts ran through the story, and a few
+  texts were wrong. Fix: while a scene runs no district toasts, no work hint, no job toast naming
+  the scene at every stage, no pickups during a cut or conversation; a district's name changes
+  only 8 m into it (no flicking at a boundary); a purse-less bout is "OUT. HE STAYS DOWN";
+  `{gry}s` is "grys (horses)"; a new word's toast keeps its English meaning ("VARDER, WAGON", not
+  "VARDER, VARDER"). MUSKRA'S LOST went with P42's stand-down. Proof: `fix-hud`: 05 and 10 toast
+  only story things (words, the scene's own lines, DONE, money picked up in play); 08 shows
+  "grys (horses)". The 04 empty objective is its opening narration (no stage to do yet). Not
+  done: "They took his money" with cash on the HUD needs a scene effect that takes it (09/10's
+  story owner).
 
 ## The road back, the viaduct and home (11, 12)
 
@@ -550,7 +693,7 @@ from `report.html` and from the frames.
   degrees up) is graded a little cooler and softer (`morning_cool`, `morning_soft`). Proof:
   `out/sheets/tod-webgpu.jpg` and `tod-webgl.jpg`; `story-11-the-viaduct` (night, town lights
   below); test `default_hour_puts_the_sun_where_the_painted_sky_has_it` checks the hours.
-- [ ] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
+- [x] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
   `12-home` 3:28 "xwide on horses" is an empty fence (`ev/e002087.jpg`; reused in 12-the-papers);
   Abraham sits on nothing (`ev/e002179.jpg`, the bale is there in 12-the-papers); the fire is a dark
   slab with a kettle box floating on a post (`ev/e002009.jpg`); horses stand behind the fire and at
@@ -559,11 +702,37 @@ from `report.html` and from the frames.
   though beat 12 has it all in Romanes (`frames/t00036.jpg`); no patrin on the gatepost. Likely
   `story/scenes/12-home.txt`, `core/src/animals.rs` (the camp herd), the camp's fire. Fixed when:
   each shows in the lines sheet.
-- [ ] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
+  **Done (the staging: horses, bale, fire; the rest is others').** Causes: the camp's two cobs are
+  put out in Raven Gill Intake, 65 m from the camp, by the camp's own block, and a loose horse
+  kept to the middle of its block, so they walked over to the fire (one was the black blob under
+  the crane shot); a scene's props were dropped with the rest when their block was not loaded,
+  and 12-home starts 750 m off on the moor road, so the bale went before he got there; and the
+  fire was never lit, a flat black square with a box for a kettle. Fix: a horse put out away from
+  its block's middle keeps to its own ground (`animals.rs`); story props are kept (`Prop::keep`);
+  `burn <mark> <secs> low` lights a camp fire (low flames, `Fx::Hearth`, pale smoke) and 12-home
+  and 12-the-papers light it; the hearth is a round bed of ash with charcoal, four logs leant
+  together and a round kettle with lid, spout and hook (`town/graph.rs` `camp`); the horses shot
+  is from low in the intake (`horsecam`) so the cobs stand against the sky. Proof:
+  `fix-cont/12-home` `ev/e002088.jpg` (the cobs against the sky), `e002010.jpg` and `e002180.jpg`
+  (the fire lit, Abraham on the bale, no horse in the camp), `e002264.jpg` (crane shot clear,
+  smoke off the fire, the cobs in the intake); `fix-cont/12-the-papers` `ev/e000306.jpg`; test
+  `the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake`. Left: "close on sophi"
+  (cut framing, P13-P21), the drive's HUD in English (P38-P41), the patrin prop (story S6, S10).
+- [x] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
   `12-the-papers` 0:40 (`ev/e000399.jpg`): cream text with no page, pale sub-lines on a pale sky,
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
   camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
   `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
+  **Done.** Cause: the front pages were the cut's `title` (big cream text over the picture, the
+  paper's name in the small line). Fix: a cut event `paper "<headline>" "<standfirst>" <secs>`
+  puts up the Skelby Gazette's front page (`executor-wasm` `#spaper`, both clients): masthead and
+  ears, a dateline rule, the headline in heavy capitals, the standfirst, a halftone picture and
+  columns of print on newsprint, tipped and turning in, to the right of the shot's subject and
+  clear of the subtitles; each page is up for its own shot only. A made-up paper, no real
+  paper's name or masthead. Proof: `fix-cont/12-the-papers` `ev/e000162.jpg` ('SKIN AND BONE'
+  JAILED), `e000306.jpg` (JAILBIRD 'PROPHET' over the cobs), `e000400.jpg` (gone with its shot,
+  Abraham's face clear), `e000480.jpg` (CASH FOR ACCESS). The dark slab at the camp's edge
+  (`e000161.jpg`) is not looked into here.
 - [x] **P52 School Lane is shut by something solid 18 m past its bend by The Miners Arms.** The
   drive to the viaduct in `int5/11-the-road-back` and `int5b/11-the-road-back` (7:07 and 7:27):
   at 47 km/h westbound on the middle of School Lane the car stops dead at x = -1018.5 (z -340 to
@@ -589,7 +758,7 @@ from `report.html` and from the frames.
 
 ## Hand-overs (only seen in `--continuous`)
 
-- [ ] **P51 What one scene leaves behind shows in the next.** `continuous` 31:39-31:46: market day
+- [x] **P51 What one scene leaves behind shows in the next.** `continuous` 31:39-31:46: market day
   to the horse fair, Sophi still stands in her van's door seven hours later with a passer-by
   inside her (`frames/t01900.jpg`); 54:37: her van still parked at the market as 08 says she is
   gone (`t03277.jpg`); 07 to 08 (`start pitch teleport`) is a 2 km jump and an hour change on a
@@ -600,6 +769,13 @@ from `report.html` and from the frames.
   scene's cast and vehicles out of sight, fade a teleport, wait for the last take),
   `director/sight.rs`. Fixed when: `--continuous` shows none of these.
 
+  Done: at the dip's black the last scene's leftovers, what jobs left and cars still burning go;
+  a teleport follow-on happens at black; the dip waits for a take still playing.
+  `fix-handover/continuous` 32:04-32:08 market day into the fair: Sophi and her van gone
+  (`frames/t01924.jpg`, `t01928.jpg`); 63:33-63:38 07 into 08's 2 km move under the fade
+  (`t03813.jpg`, `t03818.jpg`). Not changed: 08's van is 08's own ("Her van's still here"); the
+  camera in the phone box at 08 into 09 is the follow camera inside a prop (P29); 10 opening on
+  him standing is 10's staging.
 ## Notes on the tool's own limits (not game bugs)
 
 - The driver follows the road graph and can be blocked where a player would steer round; a

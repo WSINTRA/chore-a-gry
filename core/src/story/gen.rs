@@ -216,6 +216,8 @@ fn eff_done(sc: &Scene, flags: &mut Vec<String>, learned: &mut Vec<String>) {
     for e in &sc.done {
         match e {
             Effect::Flag(f) if !flags.contains(f) => flags.push(f.clone()),
+            // (a flag the scene sets for itself and lets go of at its end is not expected)
+            Effect::Unflag(f) => flags.retain(|x| x != f),
             Effect::Learn(w) if !learned.contains(w) => learned.push(w.clone()),
             _ => {}
         }

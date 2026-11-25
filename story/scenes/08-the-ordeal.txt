@@ -77,9 +77,9 @@ stage dark narrate dark
 
 stage phone go box 2
   text "The phone box on Church Street, across from the market. It's ringing"
-  start music gigatronic-message
 
 stage call cut call
+  start music gigatronic-message
 
 stage found narrate found
 
@@ -136,16 +136,16 @@ cut call
   0    do teleport box
   0    face ladjo bearing 290
   0    shot 5 wide on ladjo from boxwide lens 35 height 2.2
-  5    shot 52 mclose on ladjo from glass lens 50 height 1.7 push 0.4
+  3.6  gesture ladjo phone
+  5    shot 52 mclose on ladjo from glass lens 50 height 1.7
   5.4  line c1
-  6    gesture ladjo search
   10   line c2
   12.4 line c3
-  19.2 line c4
+  19.5 line c4
   27.2 face ladjo angry
   27.4 line c5
   30.2 line c6
-  39   line c7
+  39.6 line c7
   45.3 face ladjo grief
   45.6 line c8
   48   line c9

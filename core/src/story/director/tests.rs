@@ -135,7 +135,9 @@ fn stopping_and_resetting_the_story() {
 
 /// A stage ridden on one of the scene's vehicles, with that vehicle gone (taken off on a job
 /// and cleared away): the stage is set up with the scene's vehicle put back on its mark, and
-/// its job runs; it is not lost "the motor is gone" every time it is set up again.
+/// its job runs; it is not lost "the motor is gone" every time it is set up again. It is put
+/// back only once he is not looking at the mark (nothing pops in), and the stage's job first
+/// asks him to get up on it.
 #[test]
 fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_over() {
     let id = "03-graft";
@@ -146,6 +148,9 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
     let cart = d.vehicle("cart").expect("03-graft has a cart");
     sim.cars.retain(|c| c.id != cart);
     sim.jobs.rep = 40;
+    // (he is looking at the cart's mark as the stage begins)
+    let mark = d.mark("kerbgreen").unwrap();
+    look(&mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1));
     for _ in 0..10 {
         if field(&d, "story_stage_id") == "shops" {
             break;
@@ -154,8 +159,22 @@ fn a_ride_stage_whose_vehicle_has_gone_gets_it_back_and_does_not_fail_over_and_o
         d.update(&mut sim, DT);
     }
     assert_eq!(field(&d, "story_stage_id"), "shops", "{}", d.snapshot());
-    run(&mut d, &mut sim, 7.0);
+    // looking at the cart's mark: it is not put back in front of him
+    let watch = |d: &mut Director, sim: &mut Sim, from: (f32, f32), at: (f32, f32), secs: f32| {
+        for _ in 0..(secs / DT).round() as usize {
+            sim.step(&Input::default(), DT);
+            look(sim, from, at);
+            d.update(sim, DT);
+        }
+    };
+    watch(&mut d, &mut sim, (mark.0 + 12.0, mark.1 + 12.0), (mark.0, mark.1), 4.0);
+    assert!(!sim.cars.iter().any(|c| c.is_trap() && (c.x - mark.0).hypot(c.z - mark.1) < 2.0), "the cart popped back onto its mark in view");
+    assert!(!sim.jobs.active.as_ref().is_some_and(|j| j.kind == JobKind::Story), "the ride was set up without its cart");
+    // he looks away: it is put back, and the stage is set up on it
+    watch(&mut d, &mut sim, (mark.0 + 300.0, mark.1 + 300.0), (mark.0 + 600.0, mark.1 + 600.0), 3.0);
     let job_car = sim.jobs.active.as_ref().filter(|j| j.kind == JobKind::Story).and_then(|j| j.car);
+    let first = sim.jobs.active.as_ref().map(|j| j.stages[0].text.clone()).unwrap_or_default();
+    assert_eq!(first, "Get up on the trap", "the ride does not ask him to get on the trap first");
     assert!(job_car.is_some_and(|c| sim.cars.iter().any(|v| v.id == c && !v.wreck)), "the ride's job is not running on a live vehicle: last {:?}", sim.jobs.last);
     assert_ne!(sim.jobs.last, "failed:story");
     assert_eq!(sim.jobs.rep, 40, "the stage failed {} times", (40 - sim.jobs.rep) / 2);
@@ -177,6 +196,8 @@ fn scenes_following_on_put_nothing_out_in_view() {
     let mut sim = Sim::new(20262);
     let mut d = Director::default();
     assert!(d.start(&mut sim, "01-out", true));
+    // (the game's hour, as the shell tells it, is near 02's: it follows on without a dip)
+    d.hour = 9.4;
     run(&mut d, &mut sim, 0.2);
     assert!(d.st.flags.contains("cob.gone"), "the cob is gone from the start");
     // he is at the prison: the cob goes at once, nobody sees it
@@ -528,6 +549,11 @@ fn a_road_kept_clear_of_traps_keeps_its_cars() {
     let mut d = Director::default();
     assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
     d.update(&mut sim, DT);
+    // (past the release cut, whose set is closed to everything while it plays)
+    while field(&d, "story_mode") == "cut" {
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
     assert!(!sim.closed.is_empty() && sim.closed.iter().all(|c| c.3), "not closed to traps only: {:?}", sim.closed);
     let (kx, kz, _) = d.mark("kerb").unwrap();
     let e = crate::roads::net().nearest(kx, kz, 30.0).unwrap().edge;
@@ -667,4 +693,416 @@ fn the_bus_cut_takes_him_into_town_on_the_bus() {
     d.stop(&mut sim);
     assert!(held(&sim).is_empty(), "the bus was left about");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+
+/// The hour never changes in view: a scene following on at another time of day begins under a
+/// dip to black. Until the picture is black nothing changes (no hour, no new scene); at black the
+/// hour is set and the new scene's people and props are put out at once; then it fades in.
+#[test]
+fn a_scene_at_another_hour_follows_on_under_a_dip_to_black() {
+    let mut sim = Sim::new(20262);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "01-out", true));
+    d.hour = 8.5;
+    for _ in 0..12 {
+        if field(&d, "story_stage_id") == "home" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "home");
+    d.goto(&mut sim);
+    let eye = |sim: &Sim| (sim.player.x - 6.0, sim.player.z + 4.0);
+    let step = |d: &mut Director, sim: &mut Sim| {
+        sim.step(&Input::default(), DT);
+        let e = eye(sim);
+        look(sim, e, (-21.0, -60.0));
+        d.update(sim, DT);
+    };
+    for _ in 0..60 {
+        step(&mut d, &mut sim);
+        if d.st.done.contains("01-out") {
+            break;
+        }
+    }
+    assert!(d.st.done.contains("01-out"));
+    d.out.clear();
+    let fade = |d: &mut Director, sim: &Sim| -> f32 {
+        let u = d.ui(sim).unwrap_or_else(|| d.ui_last.clone());
+        let f = u.split("\"fade\":").nth(1).unwrap().to_string();
+        f[..f.find(',').unwrap()].parse().unwrap()
+    };
+    // fading out: the old picture, the old hour
+    let mut last = 0.0;
+    for _ in 0..25 {
+        step(&mut d, &mut sim);
+        assert_eq!(d.scene_id(), None, "02 began before the picture was black");
+        assert!(!d.out.iter().any(|o| matches!(o, Out::Hour(_) | Out::Clock(_))), "the hour changed in view");
+        let f = fade(&mut d, &sim);
+        assert!(f >= last, "the fade went back: {f} after {last}");
+        last = f;
+    }
+    assert!(last > 0.5, "not fading out: {last}");
+    // black: 02 begins at its hour, everything put out at once
+    for _ in 0..10 {
+        step(&mut d, &mut sim);
+    }
+    assert_eq!(d.scene_id(), Some("02-the-green"));
+    assert!(d.out.iter().any(|o| matches!(o, Out::Hour(h) if (*h - 9.5).abs() < 1e-3)), "02's hour was not set: {:?}", d.out);
+    assert!(fade(&mut d, &sim) > 0.99);
+    assert!(d.run.as_ref().unwrap().waiting.is_empty(), "something still waits to be put out under the black");
+    assert!(d.actor_pos(&sim, "maureen").is_some());
+    // and it fades in
+    run(&mut d, &mut sim, 2.5);
+    assert!(fade(&mut d, &sim) < 0.01);
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// Pulled up on a trap by someone he is to talk to, he gets down of his own accord and the talk
+/// begins once he is down; a cut scene that walks him somewhere stands him down off the trap.
+#[test]
+fn he_gets_down_off_a_trap_to_talk() {
+    let id = "04-the-old-man";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..10 {
+        if field(&d, "story_stage_id") == "arrive" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    let seat = |sim: &mut Sim, x: f32, z: f32| {
+        let t = sim.spawn_car(CarKind::Trap, x, z, 0.0, 0);
+        let c = sim.cars.iter_mut().find(|c| c.id == t).unwrap();
+        c.driver = Driver::Player;
+        c.hb = false;
+        sim.player.car = Some(t);
+        sim.player.x = x;
+        sim.player.z = z;
+    };
+    // on a trap at the gate as the lesson begins
+    assert_eq!(field(&d, "story_stage_id"), "arrive");
+    let gate = d.mark("gate").unwrap();
+    seat(&mut sim, gate.0, gate.1);
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("lesson".to_string(), "cut".to_string()));
+    assert!(sim.player.car.is_none(), "the lesson walks him to Abraham with him sat on the trap");
+    // the talk: he comes back up to Abraham on a trap, and pulls up a few metres off
+    d.skip(&mut sim);
+    let (ax, az, _) = d.actor_pos(&sim, "abraham").unwrap();
+    sim.player.x = ax + 25.0;
+    sim.player.z = az;
+    for _ in 0..4 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_mode") == "approach" {
+            break;
+        }
+    }
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("words".to_string(), "approach".to_string()));
+    seat(&mut sim, ax + 5.0, az + 3.0);
+    let mut talked = false;
+    for _ in 0..(5.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        if field(&d, "story_mode") == "talk" {
+            talked = true;
+            break;
+        }
+    }
+    assert!(talked, "the talk never began with him pulled up on the trap: {}", d.snapshot());
+    assert!(sim.player.car.is_none() && sim.player.board.is_none(), "he talks from the trap");
+}
+
+/// What a scene leaves about does not outlast the hand-over: 03 ends with Garbo leaning on the
+/// trap beside him in view; 04, four hours later, begins under a dip, and he is gone at black,
+/// not before (in view) and not after (popping off the trap later). He is still on his trap.
+#[test]
+fn the_last_scenes_people_go_under_the_dip() {
+    let mut sim = Sim::new(20264);
+    let mut d = Director::default();
+    d.st.done.extend(["01-out".to_string(), "02-the-green".to_string()]);
+    assert!(d.start(&mut sim, "03-graft", true));
+    d.hour = 13.0;
+    for _ in 0..12 {
+        if field(&d, "story_stage_id") == "shops" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    d.mount(&mut sim, "cart");
+    let garbo = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "garbo").map(|a| a.id).expect("garbo");
+    // through the stages to the end, looking at Garbo
+    let watch = |d: &mut Director, sim: &mut Sim| {
+        sim.step(&Input::default(), DT);
+        if let Some(h) = sim.humans.iter().find(|h| h.id == garbo) {
+            let at = (h.x, h.z);
+            look(sim, (at.0 + 6.0, at.1 + 6.0), at);
+        }
+        d.update(sim, DT);
+    };
+    for _ in 0..40 {
+        if d.st.done.contains("03-graft") {
+            break;
+        }
+        d.goto(&mut sim);
+        d.skip(&mut sim);
+        for _ in 0..3 {
+            watch(&mut d, &mut sim);
+        }
+    }
+    assert!(d.st.done.contains("03-graft"), "{}", d.snapshot());
+    assert!(sim.humans.iter().any(|h| h.id == garbo), "Garbo vanished in view as 03 ended");
+    for _ in 0..60 {
+        watch(&mut d, &mut sim);
+        if d.scene_id().is_some() {
+            break;
+        }
+        assert!(sim.humans.iter().any(|h| h.id == garbo), "Garbo vanished in view before the black");
+    }
+    assert_eq!(d.scene_id(), Some("04-the-old-man"));
+    assert!(!sim.humans.iter().any(|h| h.id == garbo), "Garbo outlasts the hand-over");
+    assert!(sim.player.car.is_some(), "he was taken off his trap");
+}
+
+/// A scene whose vehicle he has brought with him: 06 ends with the mare driven home to the very
+/// spot where 07 keeps her. Following on, 07 takes the one he is sat on as its own (no second
+/// trap put out on top of it), and its ride asks for that one.
+#[test]
+fn a_scene_takes_the_vehicle_he_brought_as_its_own() {
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "07-the-approach", true));
+    let spot = d.mark("trapspot").unwrap();
+    d.stop(&mut sim);
+    sim.cars.retain(|c| !c.is_trap());
+    let t = sim.spawn_car(CarKind::Trap, spot.0 + 1.5, spot.1, 0.0, 1);
+    sim.cars.iter_mut().find(|c| c.id == t).unwrap().driver = Driver::Player;
+    sim.player.car = Some(t);
+    sim.player.x = spot.0 + 1.5;
+    sim.player.z = spot.1;
+    assert!(d.start(&mut sim, "07-the-approach", false));
+    assert_eq!(d.vehicle("mare"), Some(t), "07 put out a mare of its own");
+    assert_eq!(sim.cars.iter().filter(|c| c.is_trap() && (c.x - spot.0).hypot(c.z - spot.1) < 10.0).count(), 1, "two traps on the one spot");
+}
+
+
+/// 08's silent cut (P13): Abraham is in it even if he was lost on the way (run down and taken
+/// away), nobody else stands at the call box, the road there is closed while it plays and open
+/// again when it is over.
+#[test]
+fn a_cut_scene_has_its_cast_and_its_set_to_itself() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "08-the-ordeal", true), "{:?}", d.errors);
+    for _ in 0..30 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_stage_id") == "found" {
+            break;
+        }
+        d.skip(&mut sim);
+    }
+    assert_eq!(field(&d, "story_stage_id"), "found", "{}", d.snapshot());
+    // Abraham is lost, and a stranger stands at the box
+    let id = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "abraham").unwrap().id;
+    sim.humans.retain(|h| h.id != id);
+    let (bx, bz, _) = d.mark("box").unwrap();
+    let i = sim.spawn_human(HKind::Ped, bx + 0.8, bz + 1.2);
+    let stranger = sim.humans[i].id;
+    let closed = sim.closed.len();
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("silent".into(), "cut".into()), "{}", d.snapshot());
+    d.seek(&mut sim, 8.0);
+    let (ox, oz, _) = d.mark("oldman").unwrap();
+    let (ax, az, _) = d.actor_pos(&sim, "abraham").expect("no Abraham in the cut");
+    assert!((ax - ox).hypot(az - oz) < 0.5, "Abraham is {:.1} m from his mark", (ax - ox).hypot(az - oz));
+    assert!(!sim.humans.iter().any(|h| h.id == stranger), "a stranger stands at the box");
+    assert!(sim.closed.len() > closed, "the street is not closed for the cut");
+    // "close on abraham" looks at Abraham, not at Ladjo
+    let cam = d.camera.unwrap();
+    assert!((cam.1[0] - ax).hypot(cam.1[2] - az) < 0.3, "the close shot looks at {:?}, not at Abraham", cam.1);
+    d.skip(&mut sim);
+    d.update(&mut sim, DT);
+    assert_ne!(field(&d, "story_stage_id"), "silent");
+    assert_eq!(sim.closed.len(), closed, "the street is not opened again");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// The camera's line of sight (P15, P18, P19): a van parked between it and a face blocks it,
+/// somebody standing there does, and a clear line does not.
+#[test]
+fn the_camera_sees_past_nothing_in_the_way() {
+    let mut sim = Sim::new(20261);
+    let (x0, z0) = (sim.player.x, sim.player.z);
+    sim.cars.clear();
+    sim.humans.clear();
+    sim.horses.clear();
+    // looking along +x at a face 6 m off, over open ground (no walls there)
+    let open = |x: f32, z: f32| sim.world.ray_boxes(crate::math::v3(x, ground_y(x, z) + 1.6, z), crate::math::v3(1.0, 0.0, 0.0), 6.5).is_none();
+    let (x, z) = (0..80).map(|k| (x0 + (k % 9) as f32 * 4.0, z0 + (k / 9) as f32 * 4.0)).find(|&(x, z)| open(x, z)).expect("no open ground");
+    let gy = ground_y(x, z);
+    let (eye, face) = ([x, gy + 1.6, z], [x + 6.0, gy + 1.6, z]);
+    assert!(clear_view(&sim, eye, face, &[], &[]));
+    let van = sim.spawn_car(CarKind::Van, x + 3.0, z, 0.0, 0);
+    assert!(!clear_view(&sim, eye, face, &[], &[]), "seen through a van");
+    assert!(clear_view(&sim, eye, face, &[], &[van]), "its own vehicle is in the way");
+    sim.cars.clear();
+    let i = sim.spawn_human(HKind::Ped, x + 2.5, z + 0.1);
+    sim.humans[i].y = ground_y(x + 2.5, z + 0.1);
+    let id = sim.humans[i].id;
+    assert!(!clear_view(&sim, eye, face, &[], &[]), "seen through somebody");
+    assert!(clear_view(&sim, eye, face, &[id], &[]));
+}
+
+/// A scene's props stay while it runs (P17, P21): 07's bale at the camp, put out at The Green
+/// when the scene begins, is still there when he is far off across town; its patrin and camp
+/// fire are out; and 04's brazier and water butt are on their marks.
+#[test]
+fn a_scenes_props_are_kept_and_its_lines_things_are_there() {
+    use crate::world::PropKind;
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "07-the-approach", true), "{:?}", d.errors);
+    let (sx, sz, _) = d.mark("abseat").unwrap();
+    let bale = |sim: &Sim| sim.props.iter().any(|p| p.kind == PropKind::Bale && (p.x - sx).hypot(p.z - sz) < 0.5);
+    assert!(bale(&sim), "no bale at the camp");
+    for kind in [PropKind::Patrin, PropKind::Campfire] {
+        assert!(sim.props.iter().any(|p| p.kind == kind), "no {kind:?}");
+    }
+    // he goes off across town, and the camp's ground is dropped
+    let (ex, ez, _) = d.mark("edge").unwrap();
+    sim.player.x = ex + 400.0;
+    sim.player.z = ez;
+    sim.player.y = ground_y(sim.player.x, sim.player.z);
+    run(&mut d, &mut sim, 3.0);
+    assert!(bale(&sim), "the bale went with the map");
+    d.stop(&mut sim);
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "04-the-old-man", true), "{:?}", d.errors);
+    for (m, kind) in [("brazier", PropKind::Brazier), ("butt", PropKind::Butt)] {
+        let (x, z, _) = d.mark(m).unwrap();
+        assert!(sim.props.iter().any(|p| p.kind == kind && (p.x - x).hypot(p.z - z) < 0.2), "no {kind:?} at {m}");
+    }
+}
+
+/// 12-home: the camp is staged though he starts 750 m off on the moor road: the bale Abraham sits
+/// on is still there when he gets down to it (a scene's props are kept while their block is not
+/// loaded), the camp's cobs graze in Raven Gill Intake (the horses on the skyline), not about the
+/// fire, and the fire is lit.
+#[test]
+fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "12-home", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 1.0);
+    let (bx, bz, _) = d.mark("abseat").unwrap();
+    assert!(sim.props.iter().any(|p| (p.x - bx).hypot(p.z - bz) < 0.1), "no bale on its mark");
+    // the cut at the lane end played, and the drive under way, up on the moor
+    skip_to(&mut d, &mut sim, "job");
+    run(&mut d, &mut sim, 20.0);
+    assert!(sim.props.iter().any(|p| (p.x - bx).hypot(p.z - bz) < 0.1), "the bale went while he was away");
+    sim.fx.clear();
+    run(&mut d, &mut sim, 0.5);
+    assert!(sim.fx.iter().any(|f| matches!(f, Fx::Hearth { .. })), "the fire is not lit");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+    // and at the camp (12-the-papers begins there), the cobs out in the intake
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "12-the-papers", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 40.0);
+    let (fx, fz, _) = d.mark("fire").unwrap();
+    let (hx, hz, _) = d.mark("horses").unwrap();
+    let near: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - hx).hypot(h.z - hz) < 120.0).map(|h| (h.x, h.z)).collect();
+    assert!(near.len() >= 2, "no cobs about the camp: {near:?}");
+    for (x, z) in near {
+        assert!((x - hx).hypot(z - hz) < 25.0, "a cob {:.0} m from the intake, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
+    }
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// 05: the cob is with Maureen's mare while his trap burns, not on his tether by the fire.
+#[test]
+fn the_cob_is_off_the_green_while_the_trap_burns() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "05-crossing-over", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 0.5);
+    assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// Where a take is loudest (seconds), to stand the page's clock there.
+fn loudest(take: &str) -> f32 {
+    let lv = |s: f32| crate::story::mouth::level(take, s + crate::story::mouth::LEAD).unwrap_or(0.0);
+    (0..600).map(|i| i as f32 / 100.0).max_by(|a, b| lv(*a).total_cmp(&lv(*b))).unwrap()
+}
+
+/// A recorded line moves the speaker's mouth by the take's own clock and only while it plays:
+/// shut before the page starts it, open where the take is loud, shut once it has ended (lip
+/// sync, harness/tasks/mouth.md M1, M7).
+#[test]
+fn a_recorded_line_moves_the_mouth_only_while_its_take_plays() {
+    let id = "06-market-day";
+    let mut sim = Sim::new(20267);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.goto(&mut sim);
+    for _ in 0..600 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_line") == "s1" {
+            break;
+        }
+    }
+    let take = d.speaking_take().unwrap_or_else(|| panic!("nobody speaks: {}", d.snapshot()));
+    assert_eq!(take, "06-market-day.s1");
+    assert!(crate::story::mouth::has(&take), "no track for {take}");
+    let sophi = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "sophi").unwrap().id;
+    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| {
+        d.voice = (take.clone(), pos);
+        d.update(sim, DT);
+        assert_eq!(field(d, "story_line"), "s1");
+        sim.acting.perf(sophi).talk
+    };
+    assert_eq!(talk(&mut d, &mut sim, -1.0), 0.0, "shut before the take plays");
+    assert!(talk(&mut d, &mut sim, loudest(&take)) > 0.6, "open where the take is loudest");
+    assert_eq!(talk(&mut d, &mut sim, 30.0), 0.0, "shut after it has ended");
+    // the page playing some other take says nothing of this one
+    d.voice = ("06-market-day.l1".into(), loudest(&take));
+    d.update(&mut sim, DT);
+    assert_eq!(sim.acting.perf(sophi).talk, 0.0);
+}
+
+/// The lines of a conversation over a ride move the mouths too: hers at the wheel, his in the
+/// passenger seat (06's ride to the market, harness/tasks/mouth.md M9).
+#[test]
+fn whoever_speaks_on_a_ride_moves_their_mouth() {
+    let id = "06-market-day";
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    skip_to(&mut d, &mut sim, "ride");
+    let mut seen = vec![];
+    for _ in 0..3000 {
+        let line = field(&d, "story_line");
+        if let Some(take) = d.speaking_take().filter(|_| !seen.contains(&line)) {
+            d.voice = (take.clone(), loudest(&take));
+            d.update(&mut sim, DT);
+            let talk = if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf.talk } else { sim.driven.as_ref().expect("she is driving").perf.talk };
+            assert!(talk > 0.6, "{take}: the mouth at {talk} where the take is loudest");
+            seen.push(line);
+        }
+        d.voice = (String::new(), -1.0);
+        d.update(&mut sim, DT);
+        if seen.len() == 6 {
+            break;
+        }
+    }
+    assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
 }

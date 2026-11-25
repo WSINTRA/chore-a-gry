@@ -204,7 +204,7 @@ pub struct PropDef {
     pub(crate) line: usize,
 }
 
-pub const PROP_KINDS: [&str; 10] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall"];
+pub const PROP_KINDS: [&str; 14] = ["bin", "postbox", "cone", "bench", "trolley", "fridge", "washer", "cooker", "bale", "stall", "brazier", "butt", "patrin", "fire"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cond {
@@ -240,8 +240,9 @@ pub enum Effect {
     /// passenger); a `teleport` gets him out again.
     Board(String),
     /// BOXING HOOK: sets something alight for some seconds: a vehicle (a trap is left with a
-    /// wheel off, a car a burnt-out wreck), a mark or a cast member's place.
-    Burn(String, f32),
+    /// wheel off, a car a burnt-out wreck), a mark or a cast member's place. With `low` (the
+    /// third word), a camp fire: low flames in a hearth and pale wood smoke.
+    Burn(String, f32, bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -397,7 +398,10 @@ pub enum Ev {
     Sound { name: String },
     Music { cue: String },
     Fade { out: bool, secs: f32 },
-    Title { a: String, b: String, secs: f32 },
+    /// `title "<big>" "<small>" <secs>`, or `paper "<headline>" "<standfirst>" <secs>`: a
+    /// newspaper's front page held up over the picture (the page draws it: a masthead, the
+    /// headline and the columns under it).
+    Title { a: String, b: String, secs: f32, paper: bool },
     /// `drive <vehicle> [from <mark>] to <mark> <secs> [on]`: one of the scene's vehicles is
     /// driven in a straight line to a mark, there in `secs`: slowing to a stop on it, or (`on`)
     /// at a steady speed through it. `from`: put on that mark first, facing the way it goes.
@@ -524,7 +528,7 @@ impl Story {
         self.scenes.iter().position(|s| s.id == id)
     }
     pub fn cue(&self, id: &str) -> Option<&Cue> {
-        self.music.iter().find(|c| c.id == id)
+        self.music.iter().find(|c| c.id == split_cue(id).0)
     }
 }
 
@@ -736,6 +740,15 @@ pub(crate) fn parse_rules(file: &str, text: &str, issues: &mut Vec<Issue>) -> Ru
     r
 }
 
+/// A music cue as a scene gives it: `<cue>` or `<cue> hold` (the score is not faded when play
+/// comes back: it plays on until a `music stop` or another cue). Returns the cue and the hold.
+pub(crate) fn split_cue(s: &str) -> (&str, bool) {
+    match s.strip_suffix(" hold") {
+        Some(c) => (c, true),
+        None => (s, false),
+    }
+}
+
 pub(crate) fn parse_music(file: &str, text: &str, issues: &mut Vec<Issue>) -> Vec<Cue> {
     let mut p = P { file, issues };
     let mut v = vec![];
@@ -802,6 +815,7 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "cash" if g.len() == 2 => Effect::Cash(num(g.get(1)).unwrap_or(0)),
             "rep" if g.len() == 2 => Effect::Rep(num(g.get(1)).unwrap_or(0)),
             "music" if g.len() == 2 => Effect::Music(a(1)),
+            "music" if g.len() == 3 && g[2] == "hold" => Effect::Music(format!("{} hold", g[1])),
             "goto" if g.len() == 2 => Effect::Goto(a(1)),
             "toast" if g.len() == 2 => Effect::Toast(a(1)),
             "clock" if g.len() == 2 => Effect::Clock(num(g.get(1)).unwrap_or(0.0)),
@@ -810,7 +824,7 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
             "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
             "board" if g.len() == 2 => Effect::Board(a(1)),
-            "burn" if g.len() == 2 || g.len() == 3 => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0)),
+            "burn" if (2..=4).contains(&g.len()) && (g.len() < 4 || g[3] == "low") => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0), g.len() == 4),
             _ => {
                 p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
                 continue;
@@ -977,11 +991,11 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
         "gesture" if t.len() >= 4 => Ev::Gesture { cast: a(2), gesture: a(3) },
         "line" if t.len() >= 3 => Ev::Line { key: a(2) },
         "sound" if t.len() >= 3 => Ev::Sound { name: a(2) },
-        "music" if t.len() >= 3 => Ev::Music { cue: a(2) },
+        "music" if t.len() >= 3 => Ev::Music { cue: if t.get(3).is_some_and(|h| h == "hold") { format!("{} hold", t[2]) } else { a(2) } },
         "fade" if t.len() >= 4 && (t[2] == "in" || t[2] == "out") => Ev::Fade { out: t[2] == "out", secs: num(t.get(3)).unwrap_or(1.0) },
-        "title" if t.len() >= 4 => {
+        "title" | "paper" if t.len() >= 4 => {
             let (b, secs) = if t.len() >= 5 { (a(3), num(t.get(4)).unwrap_or(3.0)) } else { (String::new(), num(t.get(3)).unwrap_or(3.0)) };
-            Ev::Title { a: a(2), b, secs }
+            Ev::Title { a: a(2), b, secs, paper: t[1] == "paper" }
         }
         "drive" if t.len() >= 6 => {
             let from = (t[3] == "from").then(|| a(4));
@@ -1088,7 +1102,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 }
             }
             "time" => s.hour = num(t.get(1)),
-            "music" => s.music = Some(a(1)),
+            "music" => s.music = Some(if t.get(2).is_some_and(|h| h == "hold") { format!("{} hold", a(1)) } else { a(1) }),
             "start" => {
                 s.start = Some(match t.get(2).map(|s| s.as_str()) {
                     Some("teleport") => Start::Teleport(a(1)),

@@ -58,6 +58,8 @@ pub enum Fx {
     Explosion { p: V3, size: f32 },
     Smoke { p: V3, dark: bool },
     Fire { p: V3 },
+    /// A small flame: a camp fire in its hearth (`story` `burn ... low`).
+    Hearth { p: V3 },
     Spark { p: V3 },
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
@@ -104,12 +106,25 @@ pub struct Sim {
     /// traffic is sent onto a road through one, nor passers-by, while it runs; with `traps only`,
     /// no horse and trap, the cars and people as ever (`story::Director`).
     pub(crate) closed: Vec<(f32, f32, f32, bool)>,
+    /// STORY HOOK: where a scene's people stand and the camera of a cut scene or a conversation
+    /// is (x, z, radius): the loose horses keep out (animals.rs), set by the director each frame.
+    pub(crate) keep_clear: Vec<(f32, f32, f32)>,
     respawn_t: f32,
     busted: bool,
-    spawn_t: f32,
+    pub(crate) spawn_t: f32,
     dispatch_t: f32,
     clean_t: f32,
     force_trap: bool,
+    /// Horses and traps in traffic the camera saw last step, the newest vehicle id then, and how
+    /// many have come or gone in sight (`Sim::watch_traps`: the harness's `trap_pops`).
+    pub(crate) trap_seen: Vec<u32>,
+    pub(crate) trap_max: u32,
+    /// Where the camera was then: a cut to another shot is a new picture, not a pop.
+    pub(crate) trap_cam: (V3, V3),
+    pub(crate) trap_pops: u32,
+    /// The camera the last frame was drawn from (position, target, field of view): what
+    /// `in_sight` asks about. Set by the app each frame; the follow camera when not set (tests).
+    pub(crate) view: Option<(V3, V3, f32)>,
     /// Hour of the day, 0-24 (the application sets it; it decides who is about, `crowd.rs`).
     pub(crate) hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
@@ -132,6 +147,9 @@ pub struct Sim {
 
 use crate::math::lerp_angle;
 use crate::math::smooth01;
+
+/// Metres he must be into a district, every way round, before its name comes up.
+const DISTRICT_MARGIN: f32 = 8.0;
 
 // ---------------------------------------------------------------------------------------------
 // Simulation
@@ -196,10 +214,16 @@ impl Sim {
             courses: vec![],
             next_id: 1,
             closed: vec![],
+            keep_clear: vec![],
             respawn_t: 0.0,
             busted: false,
             spawn_t: 0.0,
             dispatch_t: 0.0,
+            trap_seen: vec![],
+            trap_max: 0,
+            trap_cam: (v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0)),
+            trap_pops: 0,
+            view: None,
             clean_t: 0.0,
             force_trap: false,
             hour: 6.25,
@@ -346,7 +370,7 @@ impl Sim {
             off,
         );
         sheep + &format!(
-            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
             self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::bus::bus_stop_at).map_or("", |s| s.name),
@@ -361,6 +385,7 @@ impl Sim {
             self.horses.len(),
             self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
             near_horse,
+            self.trap_pops,
             c.map_or("", |c| c.phase.key()),
             c.map_or(0, |c| c.runs),
             c.map_or(0.0, |c| c.closest),
@@ -424,7 +449,7 @@ impl Sim {
                 }
             }
             self.pickups.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
-            self.props.retain(|p| self.world.cells.contains_key(&cell_of(p.x, p.z)));
+            self.props.retain(|p| p.keep || self.world.cells.contains_key(&cell_of(p.x, p.z)));
         }
         // (the harness counts parked cars and traffic taken away in view within 150 m of him:
         // there should be none. Farther, a teleport leaves the camera behind for a frame.)
@@ -439,6 +464,8 @@ impl Sim {
     // ---------------- main step ----------------
 
     pub fn step(&mut self, inp: &Input, dt: f32) {
+        // (with the camera the last frame was drawn from: a story shot's, not the follow camera's)
+        self.watch_traps();
         let dt = dt.clamp(0.0005, 0.05);
         self.time += dt;
         // (while a reported crime is fresh the police know where he is: `heat` harness command)
@@ -636,11 +663,22 @@ impl Sim {
                 }
             }
         }
-        let (ci, cj) = cell_of(self.player.x, self.player.z);
-        let name = district_name(ci.min(5), cj);
-        if name != self.district {
+        // a new patch once he is properly in it: the name where he stands and a few metres round
+        // him all agree (no flicking back and forth along a boundary); and no toasts while a
+        // story scene is on (a new patch is found when he comes back to it in his own time)
+        let at = |x: f32, z: f32| {
+            let (ci, cj) = cell_of(x, z);
+            district_name(ci.min(5), cj)
+        };
+        let (px, pz) = (self.player.x, self.player.z);
+        let name = at(px, pz);
+        let m = DISTRICT_MARGIN;
+        let settled = || self.district.is_empty() || [(m, 0.0), (-m, 0.0), (0.0, m), (0.0, -m)].iter().all(|(dx, dz)| at(px + dx, pz + dz) == name);
+        if name != self.district && settled() {
             self.district = name.clone();
-            if self.discovered.insert(name.clone()) {
+            if self.story.stand_down {
+                // (quiet)
+            } else if self.discovered.insert(name.clone()) {
                 let bonus = 20;
                 self.player.cash += bonus;
                 self.fx.push(Fx::Toast(format!("NEW PATCH: {}  +\u{a3}{}", name.to_uppercase(), bonus)));
@@ -1124,6 +1162,84 @@ mod tests {
         }
         assert!(closest > 4.2, "the car ran into the trap: {} m", closest);
         assert_eq!(car_hp, CarKind::Sedan.spec().hp);
+        // a horse and trap stood in the road with nobody on it (a job's, he has got down) and him
+        // stood beside it: the car stops behind, and waits, and does not push on into the trap or
+        // him when it tires of waiting (it gives up on a jammed junction after 6 s)
+        {
+            let c = s.cars.iter_mut().find(|c| c.id == trap).unwrap();
+            c.driver = Driver::None;
+            c.ai = None;
+            c.hb = true;
+            c.vx = 0.0;
+            c.vz = 0.0;
+            c.h = 0.0;
+            c.x = tx;
+            c.z = tz;
+        }
+        let (bx, bz) = s.cars.iter().find(|c| c.id == trap).map(|c| c.local(c.kind.spec().w / 2.0 + 0.7, 0.4)).unwrap();
+        s.player.x = bx;
+        s.player.z = bz;
+        s.player.y = ground_y(bx, bz);
+        let car2 = s.spawn_car(CarKind::Sedan, tx, tz - 26.0, 0.0, 0);
+        {
+            let c = s.cars.iter_mut().find(|c| c.id == car2).unwrap();
+            c.driver = Driver::Ai;
+            c.hb = false;
+            c.ai = Some(mk());
+        }
+        s.cars.retain(|c| c.id == trap || c.id == car2);
+        let hp0 = s.player.hp;
+        let mut closest = f32::MAX;
+        for _ in 0..(60 * 16) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            let (t, c) = (s.cars.iter().find(|c| c.id == trap).unwrap(), s.cars.iter().find(|c| c.id == car2).unwrap());
+            closest = closest.min((t.x - c.x).hypot(t.z - c.z));
+        }
+        let (t, c) = (s.cars.iter().find(|c| c.id == trap).unwrap(), s.cars.iter().find(|c| c.id == car2).unwrap());
+        assert!(closest > 4.4, "the car drove into the standing trap: {} m", closest);
+        assert_eq!((c.hp, t.hp), (CarKind::Sedan.spec().hp, CarKind::Trap.spec().hp), "something was hit");
+        assert_eq!(s.player.hp, hp0, "the car hit him");
+        assert!(c.speed() < 0.5, "it is not waiting: {} m/s", c.speed());
+    }
+
+    #[test]
+    fn traffic_comes_on_out_of_sight() {
+        // once the town is under way, a motor or a horse and trap never appears in the road in
+        // front of him: it comes on only where the camera cannot see it
+        let mut s = Sim::new(21);
+        for _ in 0..60 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        let mut made = 0;
+        for k in 0..600 {
+            if k % 50 == 0 {
+                // turn round now and then
+                s.cam.yaw += 1.3;
+                for _ in 0..10 {
+                    s.step(&Input::default(), 1.0 / 60.0);
+                }
+            }
+            let before: Vec<u32> = s.cars.iter().map(|c| c.id).collect();
+            if s.spawn_traffic(false) {
+                let c = s.cars.iter().find(|c| !before.contains(&c.id)).unwrap();
+                assert!(!s.in_sight(c.x, c.z, 3.0), "a {:?} came on in view at {:.0}, {:.0}", c.kind, c.x, c.z);
+                made += 1;
+            }
+        }
+        assert!(made > 10, "only {made} came on");
+        // and over two minutes of the town going about its business, with him turning round, no
+        // horse and trap comes or goes where he can see it (`trap_pops`)
+        let mut s = Sim::new(22);
+        for f in 0..(60 * 120) {
+            if f % 600 == 0 {
+                s.cam.yaw += 2.1;
+            }
+            s.step(&Input::default(), 1.0 / 60.0);
+            if f == 60 {
+                s.trap_pops = 0;
+            }
+        }
+        assert_eq!(s.trap_pops, 0, "horses and traps came or went in view");
     }
 
     #[test]

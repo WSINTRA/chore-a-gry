@@ -57,8 +57,7 @@ stage feed deliver hay mareside
 
 stage cob job gry 1
   text "Find the {gry|cob}"
-  start music take-what-is-yours; unflag cob.gone
-  then music stop
+  start unflag cob.gone
 
 stage back talk maureen back
   text "Tell Maureen"
@@ -79,7 +78,7 @@ dialogue gone
   say m6 maureen "Thin. I've not had the money for hay, not this month." face grief
 
 dialogue back
-  say m7 maureen "You found him, then." face warm
+  say m7 maureen "You found him, then." face warm then music take-what-is-yours
   say l4 ladjo "Tied up behind the garages on the Garth, like he'd been left out for collecting." face wary gesture point
   say l5 ladjo "He's sound, though. {kushti} lad." note "to the horse more than to her" face warm gesture cap then learn kushti
   say m8 maureen "Somebody chored him, then." face wary

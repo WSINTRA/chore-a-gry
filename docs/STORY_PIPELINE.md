@@ -22,7 +22,7 @@ The heavy work runs on the build machine (`harness/remote.sh`, slot `CAG_SLOT`, 
 | --- | --- | --- |
 | (a) check | Reads every file of `story/` and stops the pipeline with `file:line: error: ...` for anything wrong: unknown characters, places, marks, words, dialogue or cuts; a stage that can never be reached; a `needs` on a scene that does not exist or comes later, or on a flag nothing sets; dialogue spoken by someone who is not in the scene; a cut-scene timeline whose shots leave a gap or overlap or do not end with it; banned words in narration or HUD text (`story/rules.txt`); a scene file not compiled in. Warnings (not fatal): a Romanes spelling used without its `{word}` markup, words that suggest mysticism, dialogue or cuts nothing plays. | `harness/out/story/check.txt` |
 | (b) compile | Builds the game. The story files are compiled in with `include_str!` (`core/src/story/data.rs`, `embedded`), so a build always carries the files as they are. | `executor-wasm/pkg*`, `harness/out/story/build.json` |
-| (c) voice scripts | One script per scene, one block per line of dialogue: its take id and file name, speaker, the line as spoken, a respelling for each Romanes word, the delivery note, whether it is recorded. And one per voice across all scenes. Take ids are `<scene>.<line key>`: never a number from the order, so adding, cutting or moving lines leaves the other takes matched. Also `voice/manifest.json`, the list of recorded takes and music files the game may play. | `voice/scripts/<scene>.txt`, `voice/scripts/_by_actor/<voice>.txt`, `voice/manifest.json` |
+| (c) voice scripts | One script per scene, one block per line of dialogue: its take id and file name, speaker, the line as spoken, a respelling for each Romanes word, the delivery note, whether it is recorded. And one per voice across all scenes. Take ids are `<scene>.<line key>`: never a number from the order, so adding, cutting or moving lines leaves the other takes matched. Also `voice/manifest.json`, the list of recorded takes and music files the game may play, and a mouth track per take (its loudness every 10 ms from ffmpeg, scaled to the take's own range, one character a frame; compiled in, `story/mouth.rs`): run the pipeline again when a take changes. | `voice/scripts/<scene>.txt`, `voice/scripts/_by_actor/<voice>.txt`, `voice/manifest.json`, `story/mouth/tracks.txt` |
 | (d) scenarios | One harness scenario per scene that plays it start to finish with scripted input (the first option of each choice), shoots every cut-scene shot and every stage, and checks that the scene is done, that its flags are set and its words learned, and that the director met no errors. | `harness/scenarios/story-<scene>.hw` |
 | (e) run | Plays the scenarios on the build machine. Each makes a contact sheet. | `harness/out/[webgpu/]story-<scene>/`, `harness/out/story/<scene>.png` |
 | (f) report | The status table: per scene, validated, compiled into which client, scenario passing, lines recorded, shots looked at; the places the story needs that the map lacks; the checker's output. | `harness/out/story/status.md` |
@@ -99,14 +99,14 @@ Header lines:
 | `draft` | the lines are a first draft (the voice script says so) |
 | `needs <scene-id>... flag:<flag>...` | what must be done first; the scene starts on its own once it is |
 | `time <hour>` | the hour the scene begins at |
-| `music <cue>` | music when it begins |
+| `music <cue> [hold]` | music when it begins (the score: it fades two seconds into play, or with `hold` plays on until a `music stop`; see "Voice and music" below) |
 | `start <mark> [teleport]` | where the player is put when the scene is jumped to (harness, reload); with `teleport`, also when it follows on in play |
 | `place <alias> "<name>" [fallback "<name>"]` | a named place, found at run time exactly as `place <name>` finds it (any part of the name). Never coordinates. A place the map lacks needs a fallback and is listed in the status table |
 | `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it (for a front door, a `door` place, the pavement straight out from the door past its front garden, 6.5 m from it: `front 0 5` is on its path a step from the door) |
 | `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
 | `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (below) it is the face they pull. `pose`, `gesture`, `hand`: see "Performance" below. `on`: Ladjo only, sat on a scene vehicle |
 | `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap bus`. A `bus` is the town's bus (the 12: a 9 m midibus, `assets/bus.py`; its entrance is 3.7 m ahead of its middle on the nearside) with a driver at the wheel, held for the scene: nobody else gets in, it moves only when a cut scene drives it, and it is not put out when the scene begins but when a cut scene first drives it (on the drive's `from`, or its mark) |
-| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
+| `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall`, and things a scene's lines are about, built in code (`models.rs`): `brazier` (an allotment brazier with the kettle on), `butt` (a water butt), `patrin` (sticks laid pointing the way, `face` the way, and a stick with a red rag), `fire` (a camp fire, alight). A scene's props stay while it runs, wherever he goes |
 | `clear <mark> <radius>` | the road round a mark is the scene's while it runs: no traffic, traps or passers-by are sent onto a road that passes within `radius` metres of it, and those already there go once out of sight, or all at once when a cut scene begins (`Sim::closed`, `sight.rs`). The cars at the kerbs, his own motor and the scene's own stay |
 | `clear <mark> <radius> traps` | the same for horses and traps only: the town's traps are kept off the roads within `radius` metres and those on them go (out of sight, or at a cut); cars and people come and go as ever (01-out's prison road) |
 | `done <effects>` | when the last stage is done |
@@ -142,7 +142,11 @@ Stages run one after another (a stage whose `if` does not hold is passed over):
 
 A failed or abandoned job target is set up again after two seconds: every stage is its own retry
 point. A `ride` whose vehicle has gone or is a write-off gets the scene's vehicle back on its mark
-when it is set up again, so it fails once, not on every retry.
+when it is set up again, so it fails once, not on every retry (once he cannot see the mark: until
+then the stage waits). A `ride` with him not on its vehicle first asks him to get up on it (the
+marker on the vehicle). A `talk` he drives or rides up to, or a `fetch` or `deliver` he pulls up
+at, gets him down of his own accord once he has stopped within 9 m; the talk begins when he is
+down. A cut scene that walks him (`move ladjo`) stands him down off a vehicle first.
 
 Dialogue:
 
@@ -173,9 +177,10 @@ Cut scenes are timelines. Every line starts with its time in seconds:
       7    hand abraham mug left            # a hand pose: left, right or (no word) both
       7    look ladjo ahead                 # whom they look at: a cast member, mark or vehicle, ahead, or auto
       8    sound creak
-      8    music <cue>|stop
+      8    music <cue> [hold]|stop
       9    fade out 1.5    /    fade in 1.5
       9    title "<big>" "<small>" 4
+      9    paper "<headline>" "<standfirst>" 4   # the Skelby Gazette's front page over the picture
       9    do <effects>
       9    drive bus from busin to busstop 7  # a vehicle of the scene, in a straight line
       9    door bus open|shut
@@ -188,7 +193,23 @@ the subject is a cast member, a mark or a vehicle, or two joined by `+` for a tw
 far off as the framing needs), `angle <deg>` round the subject from in front of it (90 its left,
 180 behind), `height <m>` above the ground, `from <mark>` (the camera stands on a mark and looks
 at the subject), and one move over the shot: `push <m>`, `pull <m>`, `pan <deg>`, `rise <m>`.
-`line <key>` shows a line of any dialogue of the scene and plays its take.
+`line <key>` shows a line of any dialogue of the scene and plays its take. A take is not cut
+short by the timeline: give the next line a time after the take has ended (step (a) warns, from
+the recorded file's length, when a line would start while the one before is still being said);
+a cut that ends while its last take plays holds its last picture until the take is done (up to
+four seconds), so the next stage does not talk over it.
+
+A shot's camera must see its subject: where the shot puts it is checked when the shot begins
+(a wall or anything built, a vehicle, somebody else or a horse between it and the faces of the
+subjects, or the middle of a vehicle or mark), and if it cannot it goes further round the
+subject (20, 40, 60, 90, 125 degrees either way, and higher), or from a mark steps aside and
+up, to the first place that can, and keeps there for the shot (`camera.rs`, `clear_view`).
+When a cut scene begins its set is the scene's: the roads within 14 m of where he and the
+scene's people stand and of the marks it uses are closed while it plays (as `clear` does), and
+the traffic, traps and passers-by on them and anybody else stood about there go. Nobody stands
+in a vehicle: a mark under one parked there is a step clear of its side. The loose horses keep
+away from the scene's people and from the camera. When it is over the game's camera comes back
+on a side of him with room for it.
 
 `drive <vehicle> [from <mark>] to <mark> <secs> [on]` drives one of the scene's vehicles in a
 straight line to a mark, there `secs` later: braking evenly to a stop on it, or with `on` at a
@@ -215,9 +236,9 @@ the line's syllables. A scene says the rest:
 | Word | Values | Where |
 | --- | --- | --- |
 | expression | `neutral wary warm amused angry afraid grief` (blended over a third of a second) | `cast ... face <e>`, `say ... face <e>`, timeline `face <cast> <e>` |
-| gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins`; played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
+| gesture | held: `none pockets fold point mug reach wave explain search horse` (a hand on a horse's neck in front of him) `gate` (leaning on a gate, forearms on the rail) `reins` `phone` (a telephone receiver to his right ear: Ladjo has the receiver in his hand); played once and let go: `nod shake shrug tab` (lights a cigarette) `cap` (tips his cap) | `cast ... gesture <g>`, `say ... gesture <g>`, timeline `gesture <cast> <g>` |
 | hand pose | `auto` (what the gesture or what he holds wants) `relaxed fist point open reins mug pockets` | `cast ... hand <h>`, timeline `hand <cast> <h> [left\|right]` |
-| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees) `sit-bale` (a bale of hay) `sit-seat` (up on a trap's box: put the mark on the seat) `sit-ground` (on the ground itself, knees up) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
+| pose | `stand sit` (a bench or a chair; also `sit-bench`) `lean sit-step` (a low step, forearms on his knees: put the mark on the step itself) `sit-bale` (a bale of hay: one is put under them if the scene has none there) `sit-seat` (up on a trap's box: put the mark on the seat) `sit-ground` (on the ground itself, knees up) | `cast ... pose <p>`, timeline `pose <cast> <p>` |
 | look | a cast member, mark or vehicle; `ahead` (looks nowhere in particular); `auto` (back to the speaker) | timeline `look <cast> <at>` |
 
 Ladjo's gestures, hands and poses apply only while the scene has control of him (cut scenes,
@@ -227,11 +248,12 @@ face rests and the fingers hold still (`core/src/face.rs`, `core/src/gesture.rs`
 
 Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <word>`,
 `standing <who> <+n>`, `item <name> <+n>`, `unlock <what>`, `cash <+n>`, `rep <+n>`,
-`music <cue>|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
+`music <cue> [hold]|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
 `put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` above), `burn <subject> [secs]` (flames and smoke for that long
-over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck).
+over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck;
+`burn <mark> <secs> low` is a camp fire lit in a hearth, low flames and pale smoke, nothing harmed).
 
 Nothing pops in or out in view (`core/src/story/director/sight.rs`). A scene that follows on from
 the last one, with Ladjo where it left him, puts out its cast, props and vehicles only where he
@@ -241,7 +263,16 @@ away. `put` on someone in view is a walk, finished once out of sight (in a cut s
 once: the cut frames it, and someone knocked down is lifted off the floor onto the mark, for
 the cut to pose: a man beaten in a `fight` sat up on the road with `pose <cast> sit-ground`). A cut scene, a `teleport` or a jump puts everything out at once. The
 cob's tether (`flag cob.gone`, the gry job) changes only out of sight too, so set the flag before
-he can see the wagon (01 sets it as it begins).
+he can see the wagon (01 sets it as it begins). The cob and trap he brings home on the gry job
+stand where he got down until out of sight, and the cob is back on his tether only after that.
+
+The hour never changes in view (`core/src/story/director/dip.rs`). A scene that follows on at
+another hour (more than a quarter of an hour from the game's), or with `start <mark> teleport`,
+begins under a dip to black (1 s out, held, 1.2 s in; after a take still playing has finished):
+at black the hour is set, everything finished scenes and jobs left about goes, he is moved if the
+scene says, and its cast, props and vehicles are put out at once. A `clock` outside a cut scene
+waits for the next cut scene or dip; an hour or more gets a dip of its own, after any
+conversation it was said in.
 
 A short example (beat 3's offer, abridged):
 
@@ -297,9 +328,11 @@ A short example (beat 3's offer, abridged):
 - **Cut scenes**: the camera (position, target, field of view from the lens: both clients follow
   `Cam::fov`), moves, poses, gestures, subtitles, sounds, music, fades, titles and letterbox,
   played in the world itself. Space skips (everything still to happen happens at once).
-- **Conversations**: the player stops, the camera looks at whoever speaks over the other's
-  shoulder (when he speaks, over the shoulder of the last of the others in the conversation to
-  speak, else the nearest of them; on the other side, or closer in, where a wall is behind),
+- **Conversations**: the player stops, he and those who speak in it turn to each other, the
+  camera looks at whoever speaks over the other's shoulder (when he speaks, over the shoulder
+  of the last of the others in the conversation to speak, else the nearest of them; on the side
+  that sees the speaker's face clear of walls, vehicles and other people, else closer in, higher,
+  or from the side of the two of them),
   subtitles carry the speaker's name and colour and highlight the Romanes, choices on
   1-4. Narration plays over the game without taking it.
 - **Words**: known words replace their English on the HUD (prompts, the job panel, the board,
@@ -308,11 +341,21 @@ A short example (beat 3's offer, abridged):
 - **Voice and music**: a line whose take is listed in `voice/manifest.json` plays it (music ducks
   under it, and the subtitle stays up as long as the take); otherwise subtitles only. Music cues
   play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
+  The score is for staged moments (`docs/STORY.md` section 7): a cue plays over cut scenes,
+  conversations, narration and a `passenger` ride, and fades two seconds after play comes back
+  (he has the controls and nothing is being said: a `go`, `job`, `chase`, `fight`, `ride`, `wait`,
+  the walk up to someone a `talk` begins with, or the scene's end), whichever stage or line
+  started it (`Director::score_clock`, `SCORE_TAIL`). So start a cue on a cut, a narration or a
+  line (`say ... then music <cue>`), not on a stage he plays. `music <cue> hold` keeps it playing
+  through play until a `music stop` or the next cue (01-out holds the release's track over the
+  walk to the bus stop and the ride). From then on music is the car radio's.
 
-Not yet: lip shapes from the sounds of a take (the mouth follows its loudness only), props in
-hands (the mug, the cigarette and the reins are hand poses round nothing), the
+Not yet: lip shapes from the sounds of a take (the mouth follows its loudness track only, read
+at the take's own clock 50 ms ahead; shut before a take starts and after it ends), props in
+hands (the mug, the cigarette and the reins are hand poses round nothing; only the call box's
+receiver is in his hand, gesture `phone`), the
 narrator's voice over the title screen, stealth, props for scenes beyond the few loose
-things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
+things the game has (a newspaper),
 cutting a conversation's camera between more than two people, lines that play while walking.
 See `harness/tasks/story.md`.
 
@@ -336,12 +379,13 @@ story_text story_flags story_known story_words story_done story_control story_er
 - `core/src/story.rs` the module and its tests (parser, checker errors with lines, stable take
   ids, the same output every time, the director playing scenes through their stages, HUD words,
   saves); `story/data.rs` the files read; `story/check.rs` step (a); `story/gen.rs` steps (c) and
-  (d); `story/places.rs` places by name; `story/director.rs` the runtime.
+  (d); `story/places.rs` places by name; `story/mouth.rs` the takes' mouth tracks (made in step
+  (c), read while a take plays); `story/director.rs` the runtime.
 - Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD
-  words, the save, the take's loudness), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
+  words, the save, where the page is in the take), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
   (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
-  `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
+  `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voicePos`, `hw.music`, the overlay, the wordbook),
   `game/src/lib.rs` and `webgpu/src/lib.rs` (the field of view).
 - `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build
   machine.

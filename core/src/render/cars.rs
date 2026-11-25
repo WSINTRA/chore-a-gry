@@ -639,6 +639,10 @@ impl Render {
                     gait.look = (g.steer * 0.5, 0.0);
                     gait.grip = [crate::gesture::H_REINS; 2];
                     gait.near = near < crate::face::NEAR;
+                    // (DRIVEN HOOK: the story's driver speaks as she drives)
+                    if let Some(dv) = sim.driven.as_ref().filter(|dv| dv.car == c.id) {
+                        gait.perf = crate::gesture::Perform { gesture: 0, pose: 0, hands: [0; 2], ..dv.perf };
+                    }
                     pose_human(scene, d, &gait, dt);
                 }
             }

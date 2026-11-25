@@ -30,7 +30,9 @@ and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap),
 horse has left for cantering), `bolting`, `car_broken` (the trap has shed a wheel), `boarding`
 (`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
 cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
-= none), `horses`, `horses_loose`, `horse_dist`, and for the nearest coursing field `course`
+= none), `trap_pops` (how many NPC traps have come or gone where the camera could see them:
+traffic comes on and is cleared away out of sight, so it stays 0), `horses`, `horses_loose`,
+`horse_dist`, and for the nearest coursing field `course`
 (`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
 last course, metres), `hare_out`, `dog_kmh`.
 

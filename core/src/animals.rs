@@ -6,6 +6,13 @@ use crate::world::*;
 use std::f32::consts::PI;
 use crate::math::{Rng, hash, wrap_angle};
 
+/// A camera as `Sim::in_sight` reads it.
+struct Seen {
+    pos: crate::math::V3,
+    target: crate::math::V3,
+    fov: f32,
+}
+
 /// How far off anything is drawn, metres (the horses' `render::traps::HORSE_VIEW`, the people's
 /// a little more): beyond it nothing pops in or out in view.
 pub(crate) const SIGHT: f32 = 230.0;
@@ -384,8 +391,12 @@ impl Sim {
                 h.speed = 0.0;
                 continue;
             }
-            let (cx, cz) = block_center(h.cell.0, h.cell.1);
-            let keep = |v: f32, c: f32| v.clamp(c - 27.5, c + 27.5);
+            // kept to the middle of its block (a field fills one), or, for a horse put out by a
+            // place in the next block (the cobs in Raven Gill Intake, put out with the camp 65 m
+            // off), to its own ground round where it was put: else it walks off to the camp
+            let (bx, bz) = block_center(h.cell.0, h.cell.1);
+            let ((cx, cz), half) = if (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
+            let keep = |v: f32, c: f32| v.clamp(c - half, c + half);
             // a motor coming close sends it trotting off
             let near = self.cars.iter().filter(|c| c.speed() > 2.0 && !c.is_trap()).map(|c| (c.x, c.z, (c.x - h.x).hypot(c.z - h.z))).filter(|c| c.2 < 9.0).min_by(|a, b| a.2.total_cmp(&b.2));
             if let Some((ox, oz, d)) = near {
@@ -417,6 +428,27 @@ impl Sim {
                     h.tx = keep(h.spot.x + a.cos() * r, cx);
                     h.tz = keep(h.spot.z + a.sin() * r, cz);
                     h.going = true;
+                }
+            }
+            // STORY HOOK: not into a scene's people or its camera (`Sim::keep_clear`): a horse
+            // that comes near turns and walks off; one that is in the way is eased out of it
+            for &(kx, kz, kr) in &self.keep_clear {
+                let (cx2, cz2) = (h.x - kx, h.z - kz);
+                for f in [1.25f32, 0.3, -0.8] {
+                    let (qx, qz) = (h.x + h.h.sin() * f * h.spot.scale, h.z + h.h.cos() * f * h.spot.scale);
+                    let (dx, dz) = (qx - kx, qz - kz);
+                    let d = dx.hypot(dz);
+                    if d < kr + 1.2 && !(h.going && (h.tx - kx).hypot(h.tz - kz) > kr + 4.0) {
+                        let l = cx2.hypot(cz2).max(0.1);
+                        h.tx = keep(h.x + cx2 / l * 6.0, cx);
+                        h.tz = keep(h.z + cz2 / l * 6.0, cz);
+                        h.going = true;
+                    }
+                    if d < kr && d > 1e-3 {
+                        let push = ((kr - d) * 4.0 * dt).min(kr - d);
+                        h.x += dx / d * push;
+                        h.z += dz / d * push;
+                    }
                 }
             }
             h.x += h.h.sin() * h.speed * dt;
@@ -611,7 +643,10 @@ impl Sim {
     /// should not pop in or out in view (the cob going off his tether, a scene's people and props
     /// coming and going) wait until this is false.
     pub(crate) fn in_sight(&self, x: f32, z: f32, r: f32) -> bool {
-        let c = &self.cam;
+        // (the camera the last frame was drawn from: a story shot's, or the follow camera as it
+        // was then, not as a later sub-step of the simulation has moved it)
+        let (pos, target, fov) = self.view.unwrap_or((self.cam.pos, self.cam.target, self.cam.fov));
+        let c = Seen { pos, target, fov };
         let (dx, dz) = (x - c.pos.x, z - c.pos.z);
         let d = dx.hypot(dz);
         if d < r + 8.0 {
@@ -630,6 +665,33 @@ impl Sim {
         let half = ((c.fov * 0.5).tan() * 2.4).atan() + (r / d).min(1.0).asin() + 0.15;
         let cos = (dx * f.x + dz * f.z) / (d * flat);
         half >= PI || cos > half.cos()
+    }
+
+    /// Counts horses and traps in traffic that come or go while the camera can see where they
+    /// are (a new one there, or one seen last step and gone now): the harness's `trap_pops`,
+    /// which should stay 0. (One that stops being driven, or is taken, is not counted.)
+    pub(crate) fn watch_traps(&mut self) {
+        let max = self.cars.iter().map(|c| c.id).max().unwrap_or(0);
+        // (a cut to another shot, or a jump, is a new picture: nothing popped in it)
+        let (pos, target, _) = self.view.unwrap_or((self.cam.pos, self.cam.target, self.cam.fov));
+        let (p0, t0) = self.trap_cam;
+        let cut = (pos - p0).norm() > 6.0 || ((target - pos).normalize() - (t0 - p0).normalize()).norm() > 0.35;
+        self.trap_cam = (pos, target);
+        for id in std::mem::take(&mut self.trap_seen) {
+            if !cut && !self.cars.iter().any(|c| c.id == id) {
+                self.trap_pops += 1;
+            }
+        }
+        let seen: Vec<(u32, bool)> = self.cars.iter().filter(|c| c.is_trap() && c.driver == crate::sim::Driver::Ai).map(|c| (c.id, self.in_sight(c.x, c.z, 3.0))).collect();
+        for (id, s) in seen {
+            if s {
+                if id > self.trap_max && self.trap_max > 0 && !cut {
+                    self.trap_pops += 1;
+                }
+                self.trap_seen.push(id);
+            }
+        }
+        self.trap_max = self.trap_max.max(max);
     }
 
     /// The coursing field nearest the player, if one is loaded.

@@ -70,10 +70,10 @@ mod imp {
         /// STORY HOOK: play a recorded take by its id if `voice/manifest.json` lists it.
         #[wasm_bindgen(js_namespace = hw)]
         pub fn voice(take: &str);
-        /// STORY HOOK: how loud the take that is playing is just now, 0..1 (the page follows its
-        /// envelope); below zero when none is playing. The speaker's mouth moves with it.
-        #[wasm_bindgen(js_namespace = hw, js_name = voiceLevel)]
-        pub fn voice_level() -> f32;
+        /// STORY HOOK: how far into take `take` the page is (its `currentTime`, seconds); below
+        /// zero when that take is not playing. The speaker's mouth follows its track from there.
+        #[wasm_bindgen(js_namespace = hw, js_name = voicePos)]
+        pub fn voice_pos(take: &str) -> f32;
         /// STORY HOOK: play a music file from `assets/music/` ("" stops the music).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn music(file: &str);
@@ -193,7 +193,7 @@ mod imp {
     pub fn voice(take: &str) {
         tell(|| format!("voice {take}"));
     }
-    pub fn voice_level() -> f32 {
+    pub fn voice_pos(_take: &str) -> f32 {
         -1.0
     }
     pub fn music(file: &str) {

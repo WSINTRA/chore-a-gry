@@ -26,6 +26,8 @@ mark dealer   fair centre  -9   11
 mark mare     fair centre   4   15
 mark ring     fair centre -16   14
 mark wide     fair centre   8    2
+# where Abraham stands after the bout: by Ladjo at the meeting place, nothing between them
+mark abafter  fair centre  -0.4  7.8
 # where the trap stood on The Green before it was burnt
 mark home     green centre -19.5 -9.0
 
@@ -100,7 +102,8 @@ cut seen
 
 cut after
   # (the ring has broken up: everyone is back where they met)
-  0    do teleport meet; put abraham abraham; put dealer dealer
+  0    do teleport meet; put abraham abafter; put dealer dealer
+  0    pose dealer sit-ground
   0    shot 4.5 medium on dealer angle 20 lens 45 height 1.4
   0.1  face ladjo abraham
   0.2  line a1

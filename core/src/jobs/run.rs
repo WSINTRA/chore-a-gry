@@ -10,6 +10,9 @@ pub(super) enum Tick {
     Fail(String),
 }
 
+/// How much further off a story's place may be when he pulls up by it in a vehicle, metres.
+const STORY_PULL_UP: f32 = 3.0;
+
 impl Sim {
     /// Starts a job. `origin` defaults to where the player stands.
     pub fn job_start(&mut self, kind: JobKind, seed: u32, origin: Option<(f32, f32)>) -> bool {
@@ -64,7 +67,10 @@ impl Sim {
             (JobKind::Boot, _) => format!("{}: \u{a3}{} OF STOCK IN THE BACK", job.kind.title().to_uppercase(), job.stake),
             _ => job.title().to_uppercase(),
         };
-        self.toast(line);
+        // (a story stage's target is not a job taken on: the scene's objective says what it is)
+        if job.kind != JobKind::Story {
+            self.toast(line);
+        }
         self.jobs.take_on(job);
     }
 
@@ -144,29 +150,19 @@ impl Sim {
             JobKind::Fetch | JobKind::Gry | JobKind::Fair => (job.pay as f32 * c) as i64,
             JobKind::Hay | JobKind::Story => job.pay,
         };
-        if job.kind == JobKind::Fair {
-            // the dealer takes the cob and the trap: he is stood down beside where he pulled up
+        if matches!(job.kind, JobKind::Fair | JobKind::Gry) {
+            // the dealer takes the cob and the trap, or the cob is home and goes back on his
+            // tether: he gets down, and the trap stands where he pulled up until nobody can see
+            // it (`job_leave`): nothing vanishes in front of him
             if let Some(id) = job.car {
                 if self.player.car == Some(id) {
-                    let (x, z) = self.cars.iter().find(|c| c.id == id).map_or((self.player.x, self.player.z), |c| (c.x, c.z));
-                    self.player.car = None;
-                    self.player.board = None;
-                    self.player.x = x;
-                    self.player.z = z;
+                    self.exit_car();
                 }
-                self.cars.retain(|c| c.id != id);
-            }
-        }
-        if job.kind == JobKind::Gry {
-            // the trap is put away and the cob goes back on his tether (animals.rs)
-            if let Some(id) = job.car {
-                if self.player.car == Some(id) {
-                    self.player.car = None;
-                    self.player.board = None;
-                    self.player.x = GRY_HOME.0 + 2.2;
-                    self.player.z = GRY_HOME.1;
+                if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+                    c.hb = true;
+                    c.throttle = 0.0;
+                    self.jobs.left.push((id, job.kind == JobKind::Gry));
                 }
-                self.cars.retain(|c| c.id != id);
             }
         }
         if job.lent {
@@ -312,6 +308,9 @@ impl Sim {
             let (tx, tz) = self.target_pos(job, t);
             let d = (tx - px).hypot(tz - pz);
             let ok = match t.mode {
+                // (a story's place reached in anything: pulled up by it counts, the vehicle being
+                // as long as it is; a sign in a gateway is no nearer than the road)
+                Mode::Any if job.kind == JobKind::Story && pcar.is_some() => d < t.r + STORY_PULL_UP,
                 Mode::Any => d < t.r,
                 Mode::Foot => pcar.is_none() && d < t.r,
                 Mode::Drive => pcar.is_some() && (job.car.is_none() || pcar == job.car) && d < t.r && (!t.stop || self.player.speed < 2.5),
@@ -577,7 +576,7 @@ impl Sim {
                     }
                 }
                 self.cars.retain(|c| !c.dead);
-                let h = (hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0;
+                let h = job.fetch_h.unwrap_or((hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0);
                 let trap = job.fetch.0 == CarKind::Trap;
                 let id = self.spawn_car(job.fetch.0, x, z, h, if trap { 0 } else { crate::sim::CAR_COLORS[job.fetch.1] });
                 let c = self.cars.iter_mut().find(|c| c.id == id).unwrap();
@@ -613,11 +612,42 @@ impl Sim {
         }
     }
 
+    /// What finished jobs gave back goes once it is out of sight (and nobody is sat in it); the
+    /// cob is back on his tether (animals.rs) only after that.
+    pub(crate) fn job_leave(&mut self) {
+        if self.jobs.left.is_empty() {
+            return;
+        }
+        let pcar = self.player.car;
+        let board = self.player.board.as_ref().map(|b| b.car);
+        let mut left = std::mem::take(&mut self.jobs.left);
+        let mut gone = vec![];
+        left.retain(|&(id, _)| match self.cars.iter().find(|c| c.id == id) {
+            None => false,
+            Some(c) if Some(id) == pcar || Some(id) == board || c.driver != Driver::None || self.in_sight(c.x, c.z, 3.0) => true,
+            Some(_) => {
+                gone.push(id);
+                false
+            }
+        });
+        self.jobs.left = left;
+        self.cars.retain(|c| !gone.contains(&c.id));
+    }
+
+    /// The picture changes (a fade to black, a jump): what jobs left about goes at once.
+    pub(crate) fn job_leave_now(&mut self) {
+        let pcar = self.player.car;
+        let ids: Vec<u32> = std::mem::take(&mut self.jobs.left).into_iter().map(|l| l.0).filter(|id| Some(*id) != pcar).collect();
+        self.cars.retain(|c| !ids.contains(&c.id));
+    }
+
     pub fn update_jobs(&mut self, inp: &Input, dt: f32) {
+        self.job_leave();
         self.jobs.clocks((self.player.cash, self.discovered.len()), dt);
         let cell = cell_of(self.player.x, self.player.z);
         self.jobs.boards_near(cell, self.player.x, self.player.z);
-        if self.jobs.hint_due(dt) {
+        // (not while a story scene is on: it has work of its own for him)
+        if !self.story.stand_down && self.jobs.hint_due(dt) {
             self.toast("LOOKING FOR WORK? TRY THE WAGON ON THE GREEN");
         }
         let sync = self.jobs.sync_due(dt);
@@ -647,6 +677,12 @@ impl Sim {
         job.giver = title.to_string();
         job.car = car;
         job.rep = 0;
+        // a stage on the scene's vehicle with him not on it: first, get up on it (the marker on
+        // the trap, not on the far end of the ride: he walks to it)
+        if let Some(c) = car.filter(|c| self.player.car != Some(*c)).and_then(|c| self.cars.iter().find(|v| v.id == c)) {
+            let get = if c.is_trap() { "Get up on the trap" } else { "Get in the motor" };
+            job.stages.push(Stage::new(get, vec![Target::at(c.x, c.z, 0.0, Mode::Enter)]));
+        }
         let mut t = Target::at(x, z, r, mode).dwell(dwell);
         t.stop = mode == Mode::Drive;
         job.stages.push(Stage::new(text, vec![t]));

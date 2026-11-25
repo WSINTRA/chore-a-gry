@@ -69,13 +69,29 @@ about the neck and the hand's scale about the wrist (`HumanSkeleton.fit`):
 Last come the trunk and the feet (skeleton v2; bones, pivots and weights in `assets/MAPS.md`
 "Skinned characters"): the back in four (`spine`, `spine2`, `chest`, `chest2`), `clav_l/r`,
 `foot_l/r`, `toe_l/r` and the helpers `waist`, `mid`, `back`, `upback`, `ankle_l/r`, `ball_l/r`,
-62 bones in all. Nothing in a builder changes: the trunk is shared out over the pelvis, the four
+Nothing in a builder changes: the trunk is shared out over the pelvis, the four
 pieces of the back and the collarbones by height, and the shoe, still built
 under `shin_*`, over shin, foot and toe. Until the game drives them they hang from their parents.
 
+Then the mouth (skeleton v3, `harness/tasks/mouth.md` M4-M6), 65 bones in all:
+
+| bone | parent | pivot (life size) | what follows it |
+|---|---|---|---|
+| `lip_u` | `head` | 0, -0.096, 1.5905 (the middle of the upper lip) | the upper lip between the corners, fading out under the nose; moved up (the upper teeth show), down (pressed) and forward (rounded) |
+| `lip_d` | `jaw` | 0, -0.094, 1.5785 (the middle of the lower lip) | the lower lip, fading out over the chin; it rides the jaw and is moved in the jaw's frame: up to meet the upper lip with the jaw open (m, b, p), up and in under the upper teeth (f, v), down off the lower teeth |
+| `tongue` | `jaw` | 0, -0.056, 1.5766 (its root) | the tongue, rigid; a turn about x (negative) lifts its tip behind the upper teeth (l, th) |
+
+`core/src/face.rs` drives them from a `Shape` (jaw, `lip_u`, `lip_d`, press, tuck, round, the
+corners' spread, tongue), which each `Viseme` names (rest, m-b-p, ee, ah, oo, f-v, l).
+
 The head's own skin is built as a piece marked `k.face(ob)` and weighted as "face": to the jaw
-below a slit cut along the mouth (`Head.mouth`, which also puts in a dark cavity and teeth),
-to the corners and brows round them, to the head elsewhere. `hwm.face_preview(name)` renders the
+below a slit cut along the mouth (`person_kit.mouth`, which Ladjo's head shares), to the corners
+and the lips' middles and the brows round them, to the head elsewhere. The slit parts the lips
+by 0.8 mm, which the game closes at rest (they meet). Behind it the cut opens into a cavity of its
+own material, `mouth` (pink inside the lips, dark red over the gums, near black down the throat,
+and taking 15 % of the bake's occlusion, `m["hwm_ao"]`, so it does not bake black), with an
+upper arch of teeth on the head whose edge shows under the lip when the mouth opens, a lower arch
+on the jaw a little behind it, and a tongue on its own bone (about 170 triangles in all). `hwm.face_preview(name)` renders the
 exported file in the poses of `hwm.FACE_POSES` (rest, blink, look left, look down, mouth open,
 smile, frown, brows up) and `HAND_POSES` (rest, fist, point, open, wrists turned):
 `assets/out/<name>_face_{front,3q}.png`, `<name>_hands_{l,r}.png`. Every bake ends with them.

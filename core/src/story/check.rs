@@ -142,7 +142,7 @@ impl C<'_> {
                     }
                     self.subject(sc, line, on);
                 }
-                Effect::Burn(on, _) => self.subject(sc, line, on),
+                Effect::Burn(on, ..) => self.subject(sc, line, on),
                 Effect::Board(v) => self.vehicle(sc, line, v),
                 _ => {}
             }
@@ -706,4 +706,58 @@ pub fn check(story: &Story) -> Report {
     needed.sort();
     needed.dedup();
     Report { issues, needed }
+}
+
+/// The length in seconds of a recorded take, read from the file itself: an Ogg Opus stream's last
+/// page gives its end (48000 positions a second, less the encoder's pre-skip). Other formats:
+/// `None` (the timing check passes them over).
+pub(crate) fn take_secs(bytes: &[u8]) -> Option<f32> {
+    let page = |i: usize| bytes.get(i..i + 4) == Some(b"OggS".as_slice());
+    let last = (0..bytes.len().saturating_sub(27)).rev().find(|&i| page(i))?;
+    let granule = u64::from_le_bytes(bytes[last + 6..last + 14].try_into().ok()?);
+    let head = bytes.windows(8).position(|w| w == b"OpusHead")?;
+    let pre_skip = u16::from_le_bytes(bytes.get(head + 10..head + 12)?.try_into().ok()?) as u64;
+    (granule > pre_skip && granule < 48000 * 3600).then(|| (granule - pre_skip) as f32 / 48000.0)
+}
+
+/// Step (a), with the takes: a cut scene's line whose recorded take is still playing when the
+/// timeline's next line begins is cut off by it (the director starts a line on its time, and a
+/// take stops when the next begins). `lens`: take id to seconds, for the takes there are. A cut
+/// that ends while its last take plays is not an issue: the director holds the last picture
+/// until the take is done.
+pub fn take_timing(story: &Story, lens: &BTreeMap<String, f32>) -> Vec<Issue> {
+    let mut out = vec![];
+    for sc in &story.scenes {
+        for cut in &sc.cuts {
+            let lines: Vec<(f32, &str, usize)> = cut
+                .events
+                .iter()
+                .filter_map(|e| match &e.ev {
+                    Ev::Line { key } => Some((e.t, key.as_str(), e.line)),
+                    _ => None,
+                })
+                .collect();
+            for w in lines.windows(2) {
+                let ((t, key, _), (t2, next, line2)) = (w[0], w[1]);
+                let Some(d) = lens.get(&sc.take_id(key)) else { continue };
+                if t + d > t2 + 0.05 {
+                    let msg = format!("in the cut \"{}\", line {} at {}s cuts off the take of {} (at {}s, {:.1} s long): start it at {:.1}s or later", cut.id, next, t2, key, t, d, t + d + 0.1);
+                    out.push(Issue { file: sc.file.clone(), line: line2, error: false, msg });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The lengths of the recorded takes in `dir` (file names as `takes` lists them), by take id.
+pub fn take_lengths(dir: &std::path::Path, takes: &[String]) -> BTreeMap<String, f32> {
+    let mut m = BTreeMap::new();
+    for f in takes {
+        let Some((stem, _)) = f.rsplit_once('.') else { continue };
+        if let Some(s) = std::fs::read(dir.join(f)).ok().and_then(|b| take_secs(&b)) {
+            m.insert(stem.to_string(), s);
+        }
+    }
+    m
 }

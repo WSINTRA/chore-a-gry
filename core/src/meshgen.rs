@@ -1258,7 +1258,8 @@ mod tests {
         for (name, f) in shipped_skinned() {
             let skins: Vec<&Model> = f.models.iter().filter(|m| !m.geo.w.is_empty()).collect();
             assert!(skins.len() == 1 && skins[0].name == "skin" && skins[0].pivot.norm() < 1e-6, "{name}: one skinned mesh called skin with no pivot");
-            assert!(f.bones.len() <= 64, "{name}: {} bones", f.bones.len());
+            // (Bevy skins with up to 256 bone matrices: room to spare)
+            assert!(f.bones.len() <= 96, "{name}: {} bones", f.bones.len());
             for (j, p) in joints {
                 let b = f.bones.iter().find(|b| b.name == j).unwrap_or_else(|| panic!("{name} has no bone {j}"));
                 assert!(b.kind == 0 && (b.pivot - v3(p[0], p[1], p[2])).norm() < 1e-3, "{name}: bone {j} at {:?}, the game's joint is at {p:?}", b.pivot);

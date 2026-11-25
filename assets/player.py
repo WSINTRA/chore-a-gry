@@ -471,56 +471,9 @@ CUTTERS = []
 
 
 def mouth(head):
-    """Parts the lips (as person_kit.Head.mouth): a slit along the line of the mouth opening into a
-    cavity behind the lips, with teeth in it; below the cut the face follows the jaw."""
-    zm, cx = hwm.HumanSkeleton.MOUTH_Z, hwm.HumanSkeleton.CORNER[0]
-    secs = [(-0.125, cx, 0.0007, 0.0007), (-0.0905, cx, 0.0007, 0.0007), (-0.0860, cx - 0.0010, 0.0035, 0.0040), (-0.0800, cx - 0.0020, 0.0080, 0.0095),
-            (-0.0680, cx - 0.0035, 0.0090, 0.0110), (-0.0540, cx - 0.0080, 0.0060, 0.0075)]
-    bm = bmesh.new()
-    N = 9
-    rings = []
-    for y, a, up, dn in secs:
-        ring = []
-        for i in range(2 * N):
-            if i < N:
-                x = -a + 2 * a * i / N
-                z = up * math.sqrt(max(0.0, 1 - (x / a) ** 2))
-            else:
-                x = a - 2 * a * (i - N) / N
-                z = -dn * math.sqrt(max(0.0, 1 - (x / a) ** 2))
-            ring.append(bm.verts.new((x, y, zm + z)))
-        rings.append(ring)
-    for r0, r1 in zip(rings, rings[1:]):
-        for i in range(2 * N):
-            bm.faces.new((r0[i], r0[(i + 1) % (2 * N)], r1[(i + 1) % (2 * N)], r1[i]))
-    bm.faces.new(rings[0])
-    bm.faces.new(list(reversed(rings[-1])))
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    me = bpy.data.meshes.new("mouth_cut")
-    bm.to_mesh(me)
-    bm.free()
-    cut = bpy.data.objects.new("mouth_cut", me)
-    scene.collection.objects.link(cut)
-    cut.hide_render = True
-    cut.display_type = "WIRE"
-    CUTTERS.append(cut)
-    md = head.modifiers.new("mouth", "BOOLEAN")
-    md.operation = "DIFFERENCE"
-    md.object = cut
-    md.solver = "EXACT"
-    tooth = k.mat_paint("teeth", (0.62, 0.58, 0.47), [], rough=0.3, mottle=0.03, mottle_scale=300.0, surf="gloss")
-    ty = -0.0842
-
-    def arch(z0, z1, r):
-        def f(a, b, inset):
-            th = (a * 2 - 1) * 1.15
-            return Vector((r * math.sin(th), ty + 0.016 * (1 - math.cos(th)) + inset * 2.0, lerp(z0, z1, b)))
-        return f
-    k.set_part("head", NECK)
-    surface("teeth_u", arch(zm + 0.0004, zm + 0.0085, 0.0195), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
-    k.set_part("jaw", hwm.HumanSkeleton.JAW)
-    surface("teeth_d", arch(zm - 0.0075, zm - 0.0012, 0.0180), 8, 1, tooth, (0, -0.05, zm), rim=0.0012)
-    k.set_part("head", NECK)
+    """The lips, teeth, tongue and inside of the mouth, as everybody's (person_kit.mouth)."""
+    pk.k, pk.scene = k, scene
+    CUTTERS.append(pk.mouth(head, 0.014 * (1 - HEAD["muzzle"]), scaled))
 
 
 def peak_at(top):

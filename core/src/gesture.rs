@@ -14,7 +14,9 @@ use std::f32::consts::PI;
 
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
 /// long as they are set; of the rest `nod shake shrug tab cap` play once and let go.
-pub const GESTURES: [&str; 17] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins"];
+pub const GESTURES: [&str; 18] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone"];
+/// A telephone receiver held to his right ear (Ladjo's hand has the receiver in it then).
+pub const PHONE: u8 = 17;
 /// Hand poses of the story syntax (`hand <cast> <pose>`); `auto` is whatever the gesture wants.
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
@@ -61,6 +63,8 @@ pub struct Perform {
     /// How far speech has the mouth open, 0..1, and how wide (-1 pursed .. 1 spread).
     pub(crate) talk: f32,
     pub(crate) wide: f32,
+    /// The mouth's shape (`face::Viseme`, `face::Shape`): the default leaves it to `talk`.
+    pub(crate) mouth: crate::face::Shape,
     /// Hand poses (left, right), indices into `HANDS`; 0 leaves it to the gesture.
     pub(crate) hands: [u8; 2],
     /// The gesture (index into `GESTURES`) and the seconds since it was asked for.
@@ -215,6 +219,13 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
             let give = 0.012 * (clock * 2.1).sin();
             b.hands = Some(([p(0.085, HIP_Y + 0.30 + give, 0.33), p(-0.085, HIP_Y + 0.31 - give, 0.34)], [on, on]));
             b.hand = [H_REINS; 2];
+        }
+        // a telephone receiver to the right ear, the head leaning a little into it
+        17 => {
+            b.hands = Some(([side[0], p(-0.1, 1.56, 0.13)], [0.0, on]));
+            b.hand = [H_RELAXED, H_MUG];
+            b.wrist = [0.0, 0.4];
+            b.head.2 = -0.08 * on;
         }
         _ => {}
     }
@@ -373,6 +384,8 @@ pub(crate) struct Puppet {
     /// A line being spoken (text, seconds into it, seconds it takes), or a held mouth opening.
     pub(crate) say: Option<(String, f32, f32)>,
     pub(crate) open: Option<f32>,
+    /// A mouth shape held (`viseme <name>`).
+    pub(crate) viseme: Option<crate::face::Viseme>,
     /// A camera on them: its bearing from them (radians), metres off, and the height above
     /// their feet it looks at and from.
     pub(crate) cam: Option<(f32, f32, f32)>,
@@ -395,7 +408,8 @@ impl Puppets {
     /// `all` (every puppet so far) or `off` (let everybody go). `what`: `face <expression>`,
     /// `gesture <g>` (played again from its start), `hand <pose> [left|right]`, `pose <pose>`,
     /// `look <player|cam|ped|left|right|up|down|ahead|off>`, `say "<text>" [secs]`,
-    /// `open <0..1>` (the mouth held open), `shut` (stop talking), `eyes shut|open`, `cam <deg> <dist> [height]`
+    /// `open <0..1>` (the mouth held open), `viseme <rest|mbp|ee|ah|oo|fv|l|off>` (a mouth shape
+    /// held, `face::Viseme`), `shut` (stop talking), `eyes shut|open`, `cam <deg> <dist> [height]`
     /// (a camera on them, 0 in front, 90 their left; `cam off`).
     pub fn command(&mut self, sim: &mut crate::sim::Sim, line: &str) {
         let words: Vec<String> = {
@@ -471,8 +485,10 @@ impl Puppets {
                     let secs = w(4).parse().unwrap_or_else(|_| crate::story::director::line_secs(w(3)));
                     p.say = Some((w(3).to_string(), 0.0, secs));
                     p.open = None;
+                    p.viseme = None;
                 }
                 "open" => p.open = w(3).parse().ok(),
+                "viseme" => p.viseme = crate::face::Viseme::from_name(w(3)),
                 "eyes" => p.perf.shut = w(3) == "shut",
                 "cam" => {
                     // (the bearing is fixed now, from the way they face: it does not swing round
@@ -487,6 +503,7 @@ impl Puppets {
                 "shut" => {
                     p.say = None;
                     p.open = None;
+                    p.viseme = None;
                 }
                 _ => {}
             }
@@ -533,6 +550,7 @@ impl Puppets {
             };
             p.perf.talk = talk;
             p.perf.wide = wide;
+            p.perf.mouth = p.viseme.map_or_else(Default::default, |v| v.shape());
             let Some(me) = eyes(sim, p.id) else { continue };
             let heading = if p.id == 0 { sim.player.heading } else { sim.humans.iter().find(|h| h.id == p.id).map_or(0.0, |h| h.heading) };
             let ahead = |yaw: f32, pitch: f32| Some([me[0] + (heading + yaw).sin() * 3.0, me[1] + pitch * 3.0, me[2] + (heading + yaw).cos() * 3.0]);

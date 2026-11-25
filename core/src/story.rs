@@ -5,6 +5,7 @@
 //! - `gen`: steps (c) and (d), the voice scripts and the harness scenarios.
 //! - `places`: places by name at run time (the harness's `place` lookup).
 //! - `director`: the scenes played in the game.
+//! - `mouth`: the takes' loudness tracks the speakers' jaws follow (made with step (c)).
 //!
 //! `cargo test -p chore_core --release --lib story_pipeline -- --ignored --nocapture` runs steps
 //! (a), (c) and (d) on the files on disk (`node harness/story.mjs` runs it on the build machine).
@@ -12,6 +13,7 @@ pub mod check;
 pub mod data;
 pub mod director;
 pub mod gen;
+pub mod mouth;
 pub mod places;
 
 pub use director::Director;
@@ -105,6 +107,8 @@ impl crate::feature::Feature for Scenes {
                 Out::Sound(n) => crate::js::sfx(n, 0.8),
             }
         }
+        // (the director changes the hour only under a fade or a cut: it needs to know it)
+        cx.story.hour = *cx.hour;
     }
 
     /// Its page, when something on it has changed.
@@ -369,6 +373,41 @@ cut look
         assert_eq!(d.render_hud("Feed the {gry|cob}"), "Feed the gry");
         d.st.words.clear();
         assert_eq!(d.render_hud("Feed the {gry|cob}"), "Feed the cob");
+        // a plural's ending goes on the word and on its gloss, inside the highlight
+        assert_eq!(d.render_sub("The {gry}s, all of them."), "The [[grys|horses]], all of them.");
+        assert_eq!(d.render_sub("A {gry}."), "A [[gry|horse]].");
+        d.st.words.insert("gry".into(), KNOWN);
+        assert_eq!(d.render_sub("The {gry}s"), "The [[grys|]]");
+    }
+
+    /// A take's length is read from the Ogg Opus file; a cut's line that starts while the last
+    /// take still plays is a warning, with the time it should start at.
+    #[test]
+    fn a_cut_line_that_cuts_off_a_take_is_a_warning() {
+        // an Ogg Opus file in outline: the header page with OpusHead (pre-skip 312), and a last
+        // page whose granule position is 312 + 3 s
+        let mut b = vec![];
+        b.extend_from_slice(b"OggS\0\x02");
+        b.extend_from_slice(&0u64.to_le_bytes());
+        b.extend_from_slice(&[0; 13]);
+        b.extend_from_slice(b"OpusHead\x01\x01");
+        b.extend_from_slice(&312u16.to_le_bytes());
+        b.extend_from_slice(&[0; 40]);
+        b.extend_from_slice(b"OggS\0\x04");
+        b.extend_from_slice(&(312u64 + 3 * 48000).to_le_bytes());
+        b.extend_from_slice(&[0; 30]);
+        assert!((check::take_secs(&b).unwrap() - 3.0).abs() < 1e-3);
+        let story = data::story();
+        let sc = story.scenes.iter().find(|s| s.cuts.iter().any(|c| c.events.iter().filter(|e| matches!(e.ev, Ev::Line { .. })).count() >= 2)).unwrap();
+        let cut = sc.cuts.iter().find(|c| c.events.iter().filter(|e| matches!(e.ev, Ev::Line { .. })).count() >= 2).unwrap();
+        let lines: Vec<(f32, String)> = cut.events.iter().filter_map(|e| if let Ev::Line { key } = &e.ev { Some((e.t, key.clone())) } else { None }).collect();
+        let gap = lines[1].0 - lines[0].0;
+        let mut lens = std::collections::BTreeMap::new();
+        lens.insert(sc.take_id(&lines[0].1), gap - 0.5);
+        assert!(check::take_timing(story, &lens).is_empty(), "a take that ends in time is fine");
+        lens.insert(sc.take_id(&lines[0].1), gap + 1.0);
+        let w = check::take_timing(story, &lens);
+        assert!(w.iter().any(|i| !i.error && i.file == sc.file && i.msg.contains(&format!("cuts off the take of {} ", lines[0].1))), "{:?}", w);
     }
 
     /// Steps (a), (c) and (d) on the story files on disk: check them, and if they are clean,
@@ -413,6 +452,8 @@ cut look
         };
         let takes = list("voice/takes");
         let music = list("assets/music");
+        // a cut's lines against the real lengths of their takes
+        report.issues.extend(check::take_timing(&story, &check::take_lengths(&root.join("voice/takes"), &takes)));
         for i in &report.issues {
             println!("{}", i);
         }
@@ -438,6 +479,11 @@ cut look
             let full = root.join(p);
             fs::create_dir_all(full.parent().unwrap()).unwrap();
             fs::write(&full, text).unwrap();
+        }
+        // the mouth tracks, from the takes (mouth.rs)
+        match mouth::make(&root, &takes) {
+            Ok(n) => println!("mouth tracks: {n} takes -> story/mouth/tracks.txt"),
+            Err(e) => println!("mouth tracks not made ({e}): story/mouth/tracks.txt left as it was"),
         }
         println!("story: {} scenes, {} lines, {} takes recorded, {} files written, {} warnings", story.scenes.len(), story.scenes.iter().map(|s| s.lines().len()).sum::<usize>(), takes.len(), outputs.len(), report.issues.len());
     }

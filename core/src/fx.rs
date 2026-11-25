@@ -372,6 +372,14 @@ impl Effects {
                 let v = v3(self.rs() * 0.5, 2.0 + self.r() * 2.0, self.rs() * 0.5);
                 self.tongue(*p, v, 0.5, 0.35, 1.0);
             }
+            Fx::Hearth { p } => {
+                // two or three tongues a knee high, licking up off the logs
+                for _ in 0..2 {
+                    let v = v3(self.rs() * 0.25, 0.9 + self.r() * 0.8, self.rs() * 0.25);
+                    let q = *p + v3(self.rs() * 0.2, 0.0, self.rs() * 0.2);
+                    self.tongue(q, v, 0.42, 0.2, 0.9);
+                }
+            }
             Fx::Spark { p } => {
                 for _ in 0..5 {
                     let v = self.dir(0.5) * self.range(2.0, 6.0);

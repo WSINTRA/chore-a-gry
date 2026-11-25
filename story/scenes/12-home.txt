@@ -18,7 +18,6 @@ beat 12
 draft
 needs 11-the-viaduct
 time 5.0
-music only-your-self
 start lanefoot teleport
 
 place lane "The Moor Lane"
@@ -40,6 +39,8 @@ mark stand     camp  centre  -6.9  -2.3
 mark sophicamp camp  centre  -9.3  -1.5
 mark campedge  camp  centre  16     6
 mark horses    camp  centre -62    -2
+# low in the intake by its east fence, looking up at the cobs against the sky
+mark horsecam  camp  centre -40    -2
 mark campwide  camp  centre  10     5
 mark camfire   camp  centre  -0.9  -3.8
 # the end of the lane, above the pitch
@@ -56,10 +57,11 @@ stage waiting cut waiting
 
 stage drive ride cart campedge 8
   text "{kushti}. The {grasni|mare}, the {patrin|sign} on the {stiggerus|gate}, the {yog|fire}, the {puro|old man}. No hurry"
-  start label patrin gatepost 14
+  start label patrin gatepost 14; burn fire 900 low
   then learn stiggerus; put sophi sophicamp
 
 stage home cut home
+  start music only-your-self
 
 stage rest wait 2
 
@@ -129,7 +131,7 @@ cut home
   24.8 pose abraham sit-bale
   27   shot 8 wide on ladjo+abraham from camfire lens 35 height 1.6
   27.4 line n1
-  35   shot 9 xwide on horses angle 180 lens 50 height 3
+  35   shot 9 xwide on horses from horsecam lens 35 height 0.7
   35.2 line n2
   44   shot 8 full on fire angle 30 lens 35 height 1.2
   44.4 line n3

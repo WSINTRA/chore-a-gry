@@ -299,7 +299,35 @@ fn what_the_page_is_told_is_as_it_was() {
     // after (`humans`, `nodes`, `traps`, `trap_dist`, `bus_dist`, `g*_dist`, `sheep_dist`,
     // `horse_dist`, HUD `blips`, audio, radio). The branch's own TOLD_DUMP against its base
     // differs in the same 45 fields; only `parked_seen` (the kerb cars' field) is new here
-    const GOLDEN: u64 = 0x61ca134b9b171b8a;
+    // + the hand-overs (P10: once under way, traffic comes on only out of sight; the snapshot's
+    // new `trap_pops`, 0 all run): from frame 22 one car fewer comes on (`cars`, `nodes`), a trap
+    // later (`traps`, `trap_dist`, `hooves`), and the random draws after differ: the spar goes
+    // otherwise (`box_*`, the fight panel, `hurt`, `sfx` thud, `onlookers`), the camera and his
+    // position by hundredths, the people and the traffic about (`humans`, `g*_dist`,
+    // `horse_dist`, `sheep_dist`, `bus_dist`, `parked_seen`, HUD `blips`, audio, radio). The
+    // branch's own TOLD_DUMP against its base differs in the same kinds of field (38; the extra
+    // here are main's `sheep_dist`, `bus_dist`, `parked_seen` and more of the spar's)
+    // + cut staging P13-P21: `nodes` one more all run (the call box's receiver under Ladjo's
+    // palm, shown only with the `phone` gesture); 01's release cut closes its set (P13), so
+    // from frame 547 the car that came on by the prison road does not (`cars`), and the draws
+    // after put out a passer-by more from 589 (`humans`). The branch's own TOLD_DUMP against
+    // its base (e48a39c) differs in exactly these three fields (its note that it was
+    // byte-identical was wrong)
+    // + HUD and sound P38-P41 (no free-play toasts in a story scene, the stand-down set as the
+    // scene begins): 01-out begins (frame 530) with him in Marshby Bank, no longer found then
+    // (no NEW PATCH toast and no district toasts: `toast` 13 -> 10, no `sfx discover`, the
+    // `audio` call's last value 0, `cash` 60 not 80 in the HUD, snapshot and save's `disc=`);
+    // the heat and lookouts are let go a frame sooner (`heat`, `heat_points`,
+    // `gang_lookouts` at 531); two map `blips` a metre off. The branch's own TOLD_DUMP against
+    // its base differs in exactly these fields
+    // + continuity P22-P50: no townsperson's random look carries the named-cast bit any more,
+    // so the cast models' extra parts are gone from the people who wore them: `nodes` only,
+    // 2 to 19 fewer from frame 1 as such people come and go; nothing else told changes. The
+    // branch's own TOLD_DUMP against its base differs in `nodes` only too
+    // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
+    // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
+    // nothing else told changes
+    const GOLDEN: u64 = 0xf65fda438a5dd64c;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

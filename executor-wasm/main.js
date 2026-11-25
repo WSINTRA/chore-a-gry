@@ -560,7 +560,12 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), hud_overlap: hudOverlap() } : null },
+  // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
+  layout(what) {
+    lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
+    if (!lay.fill) { last = {}; el.toast.style.opacity = 0; st.hint.textContent = ''; st.root.classList.remove('lb'); el.hud.classList.remove('cine'); $('radio').classList.remove('on'); for (const e of [st.sub, st.choices, st.title, el.prompt, el.banner, st.obj, el.job, el.br]) e.style.display = 'none' }
+  },
   // the game clock (`App::clock`: seconds of frames run, not slowed by `speed`)
   clock() { return gameClock },
   // resolves once the game clock has gone on `secs` (true), or after `cap` real seconds if the
@@ -657,7 +662,7 @@ window.hw = {
   hooves: (speed, vol) => sfx.hooves(speed, vol),
   // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
-  voiceLevel: () => media.level(),
+  voicePos: (take) => media.pos(take),
   music: (file) => media.music(file),
   audio: (engine, speed, siren, heli, skid, level) => sfx.frame(engine > 0, speed, siren, heli, Math.max(0, 1 - Math.abs(px - 250) / 110), skid, level),
 }
@@ -698,7 +703,7 @@ function drawFight(j) {
   let bout = ''
   if (j.bout) {
     const b = j.bout
-    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` : b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` : b.stage === 'won' ? 'OUT. THE PURSE IS YOURS' : b.stage === 'lost' ? 'COUNTED OUT' : (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
+    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` : b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` : b.stage === 'won' ? (b.purse > 0 ? 'OUT. THE PURSE IS YOURS' : 'OUT. HE STAYS DOWN') : b.stage === 'lost' ? 'COUNTED OUT' : (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
     if (!j.on) fx.root.style.display = 'block'
   }
   fx.bout.textContent = bout
@@ -766,7 +771,7 @@ function drawSneak(j) {
 // subtitles (Romanes words as [[word|gloss]], highlighted, glossed until known), choices, the
 // objective of a stage that has no job panel, words floated over things, the wordbook.
 const st = {
-  root: $('story'), fade: $('sfade'), title: $('stitle'), sub: $('sub'), choices: $('choices'), hint: $('shint'),
+  root: $('story'), fade: $('sfade'), title: $('stitle'), paper: $('spaper'), pageNow: '', sub: $('sub'), choices: $('choices'), hint: $('shint'),
   obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'),
 }
 const romHtml = (t) => escHtml(t).replace(/\[\[([^|\]]*)\|([^\]]*)\]\]/g, (m, w, g) => `<span class="rom">${w}${g ? `<small>(${g})</small>` : ''}</span>`)
@@ -774,12 +779,26 @@ function bookHtml(words) {
   return words.map((w) => `<li class="${w[4] >= 3 ? '' : 'heard'}"><b>${escHtml(w[0])}</b>${escHtml(w[1])}${w[4] >= 3 ? '' : ' \u00b7 heard'}</li>`).join('')
 }
 function drawStory(j) {
+  if (lay.fill) return
   st.root.style.display = j.on || j.book || j.fade > 0 || (j.lab && j.lab.length) ? 'block' : 'none'
   st.root.classList.toggle('lb', !!j.lb)
   el.hud.classList.toggle('cine', !!j.lb || !!j.hint)
   st.fade.style.opacity = j.fade || 0
-  st.title.style.display = j.title ? 'block' : 'none'
-  if (j.title) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
+  st.title.style.display = j.title && !j.paper ? 'block' : 'none'
+  if (j.title && !j.paper) { st.title.firstElementChild.textContent = j.title[0]; st.title.lastElementChild.textContent = j.title[1] }
+  // a front page: the headline and the standfirst on the Gazette's page, which comes in tipped
+  const page = j.title && j.paper ? j.title.join('\n') : ''
+  if (page !== st.pageNow) {
+    st.pageNow = page
+    st.paper.style.display = page ? 'block' : 'none'
+    st.paper.classList.remove('in')
+    if (page) {
+      st.paper.querySelector('h1').textContent = j.title[0]
+      st.paper.querySelector('.sf').textContent = j.title[1]
+      void st.paper.offsetWidth
+      st.paper.classList.add('in')
+    }
+  }
   st.sub.style.display = j.sub ? 'block' : 'none'
   radio.duck = !!j.sub && !j.sub.narr
   if (j.sub) {
@@ -807,11 +826,157 @@ function drawStory(j) {
   st.book.classList.toggle('some', words.length > 0)
 }
 
+// ---------------------------------------------------------------- where the HUD's boxes go
+// The panels that come and go (the subtitle, the choices, the prompt, toasts, the result banner,
+// the stage objective, the stop and search) are placed every frame round the ones that stay put
+// (the map block bottom left, the speedometer and the radio bottom right, the money top right, the
+// job panel top left, SPACE SKIPS), measured as they are drawn, so that none sits on another at
+// any window size: the objective goes under the job panel; toasts, the banner and the search go
+// down below whatever is at the top in their way; the subtitle narrows to fit between the corner
+// blocks, or where there is no room for it there (a phone) goes up above them; the choices and
+// the prompt stack on top of it. Scenario `hud-layout` checks it at several sizes (`layout play`,
+// snapshot field `hud_overlap`).
+const lay = { fill: false, gap: 10 }
+const visible = (e) => !!e && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 1
+const rectOf = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } }
+const meets = (a, b, m = 0) => a.l < b.r + m && b.l < a.r + m && a.t < b.b + m && b.t < a.b + m
+// a box centred across the screen, `w` wide and `h` high, its top at `t`
+const centred = (w, h, t) => ({ l: innerWidth / 2 - w / 2, r: innerWidth / 2 + w / 2, t, b: t + h })
+const SQUEEZE = () => [el.job, st.obj, el.toast, el.banner, fx.search]
+function layoutHud() {
+  if (lay.fill) fillHud()
+  const W = innerWidth, H = innerHeight, G = lay.gap
+  for (const e of SQUEEZE()) e.style.visibility = ''
+  const boxes = (ids) => ids.map($).filter(visible).map(rectOf)
+  // top left: the job panel, and the stage objective under it, short of the money top right
+  const tr = boxes(['tr'])[0]
+  const leftW = Math.min(430, 0.44 * W, (tr ? tr.l : W) - 22 - G - 36)
+  el.job.style.width = Math.round(leftW) + 'px'
+  st.obj.style.maxWidth = Math.round(leftW + 8) + 'px'
+  const job = boxes(['job'])[0]
+  const objTop = job ? job.b + 8 : 18
+  st.obj.style.top = objTop + 'px'
+  // top middle: each one below whatever is in its way (the corners' blocks, then each other)
+  const top = boxes(['tr', 'job', 'sbook'])
+  if (visible(st.obj)) top.push(rectOf(st.obj))
+  for (const [e, frac] of [[el.toast, 0.15], [el.banner, 0.23], [fx.search, 0.24]]) {
+    if (!e) continue
+    const w = e.offsetWidth, h = e.offsetHeight
+    let t = frac * H
+    for (let pass = 0; pass < 8; pass++) {
+      const hit = top.find((o) => meets(centred(w, h, t), o, 6))
+      if (!hit) break
+      t = hit.b + 8
+    }
+    e.style.top = Math.round(t) + 'px'
+    if (visible(e)) top.push(centred(w, h, t))
+  }
+  // bottom: the corner blocks stay where they are; the rest stacks up from the subtitle
+  const corners = boxes(['bl', 'br', 'radio', 'shint', 'work'])
+  const want = Math.min(900, W * 0.86), pref = 0.13 * H
+  const subH = st.sub.offsetHeight || 60
+  // as low as it can go and still be wide enough (300 px, or what it wants if less) between the
+  // corner blocks beside it: where it wants to be, else just above one corner block, then the next
+  const room = (b) => {
+    let half = want / 2
+    for (const o of corners) {
+      if (o.t >= H - b || o.b <= H - b - subH) continue
+      half = o.r <= W / 2 ? Math.min(half, W / 2 - o.r - G) : o.l >= W / 2 ? Math.min(half, o.l - W / 2 - G) : -1
+    }
+    return half * 2
+  }
+  let subB = pref, subW = room(pref)
+  for (const b of [pref, ...corners.map((o) => H - o.t + G).filter((b) => b > pref).sort((x, y) => x - y)]) {
+    subB = b; subW = room(b)
+    if (subW >= Math.min(want, 300)) break
+  }
+  subW = Math.max(subW, Math.min(want, 300))
+  st.sub.style.width = Math.round(subW) + 'px'
+  st.sub.style.bottom = Math.round(subB) + 'px'
+  // the choices, then the prompt, above it: narrowed to fit between the corner blocks, or above
+  // a corner block when there is no room for them beside it
+  let floor = visible(st.sub) ? subB + st.sub.offsetHeight + 8 : pref
+  for (const [e, min, need] of [[st.choices, 0, Math.min(520, 0.8 * W)], [el.prompt, 0.22 * H, 0]]) {
+    const h = e.offsetHeight
+    let b = Math.max(floor, min), w = Math.max(need, e.offsetWidth)
+    for (let pass = 0; pass < 6; pass++) {
+      let half = w / 2
+      for (const o of corners) {
+        if (o.t >= H - b || o.b <= H - b - h) continue
+        half = o.r <= W / 2 ? Math.min(half, W / 2 - o.r - G) : o.l >= W / 2 ? Math.min(half, o.l - W / 2 - G) : -1
+      }
+      if (half * 2 >= Math.min(w, need ? 260 : w)) { w = Math.min(w, half * 2); break }
+      const hit = corners.find((o) => meets(centred(w, h, H - b - h), o, 4))
+      if (!hit) break
+      b = H - hit.t + G
+    }
+    if (need) e.style.minWidth = Math.round(w) + 'px'
+    e.style.bottom = Math.round(b) + 'px'
+    if (visible(e)) floor = b + h + 8
+  }
+  // on a screen too small for all of it, what matters least gives way: the job panel, the
+  // objective, a toast, the banner are left out for as long as they would sit on the subtitle,
+  // the choices, the prompt, the corner blocks or what is kept above them
+  const kept = boxes(['sub', 'choices', 'prompt', 'bl', 'br', 'radio', 'shint', 'tr', 'work'])
+  for (const e of SQUEEZE()) {
+    if (!visible(e)) continue
+    const r = rectOf(e)
+    if (kept.some((o) => meets(r, o, 2))) e.style.visibility = 'hidden'
+    else kept.push(r)
+  }
+}
+// `layout play|talk|cut` (harness): every panel that can be up at once in that kind of moment shown
+// at once, with long text, to check the layout. `play`: a narration over play, with the prompt, a
+// toast, the result banner, the objective under the job panel, the speedometer and the radio;
+// `talk`: a conversation's line and its choices over the HUD; `cut`: a cut scene's line under its
+// title, letterboxed, with SPACE SKIPS
+function fillHud() {
+  const m = lay.fill, set = (e, html) => { if (e.innerHTML !== html) e.innerHTML = html }
+  const show = (e, on, how = 'block') => { e.style.display = on ? how : 'none' }
+  st.root.style.display = 'block'
+  st.root.classList.toggle('lb', m === 'cut')
+  el.hud.classList.toggle('cine', m === 'cut')
+  show(st.sub, true)
+  st.sub.classList.toggle('narr', m === 'play')
+  set(st.sub, `<b>${m === 'play' ? '' : 'Skin and Bone Mallone'}</b><span>You could've been working for me, you know. Nice car. Nice house. Instead of a <span class="rom">varder<small>(wagon)</small></span> on a field.</span>`)
+  st.sub.firstElementChild.style.display = m === 'play' ? 'none' : 'block'
+  show(st.choices, m === 'talk')
+  set(st.choices, "<li><kbd>1</kbd>Yes, all right. I'll do it</li><li><kbd>2</kbd>Not for you, Garbo</li><li><kbd>3</kbd>Say nothing</li>")
+  show(el.prompt, m === 'play')
+  set(el.prompt, '<kbd>F</kbd>Enter vehicle')
+  el.toast.style.opacity = m === 'cut' ? 0 : 1
+  set(el.toast, 'A NEW WORD: KÓRAMÉNGRO, FIGHTER, BOXER')
+  show(el.banner, m === 'play')
+  set(el.banner, '<h2>KUSHTI  +£140</h2><p>On time · not a scratch on it · the regulars noticed</p>')
+  show(st.obj, m !== 'cut')
+  set(st.obj, "Mallone's van, at the bays. Run for it: out over Beckfoot Bridge and up the moor road")
+  // (the result banner comes up as a job ends: the job panel has gone)
+  show(el.job, m === 'talk')
+  show(el.br, m === 'play')
+  $('radio').classList.toggle('on', m === 'play')
+  set($('radio'), '<b>The Boot That Kicks In Your Face</b><span>96.4 SKEL FM</span>')
+  st.hint.textContent = m === 'cut' ? 'SPACE SKIPS' : ''
+  show(st.title, m === 'cut')
+  set(st.title, '<h1>CHORE-A-GRY</h1><p>SKELBY, 1998</p>')
+  setText(el.jobTitle, 'jt', 'SUPPERS')
+  setText(el.jobText, 'jx', 'Suppers to the doors before they go cold')
+  setText(el.district, 'district', 'Whinney Garth Estate')
+}
+// `hud_overlap` (harness snapshot): the pairs of HUD boxes that sit on each other now, or "none"
+const LAYOUT_IDS = ['sub', 'choices', 'prompt', 'toast', 'banner', 'search', 'sobj', 'job', 'work', 'bl', 'br', 'radio', 'tr', 'shint', 'sbook', 'stitle']
+function hudOverlap() {
+  const b = LAYOUT_IDS.map((id) => [id, $(id)]).filter(([, e]) => visible(e)).map(([id, e]) => [id, rectOf(e)])
+  const out = []
+  for (let i = 0; i < b.length; i++) for (let k = i + 1; k < b.length; k++) if (meets(b[i][1], b[k][1], -2)) out.push(b[i][0] + '/' + b[k][0])
+  return out.length ? out.join(',') : 'none'
+}
+;(function layoutLoop() { try { layoutHud() } catch (e) { /* not drawn yet */ } requestAnimationFrame(layoutLoop) })()
+
 // Recorded takes (voice/takes, listed in voice/manifest.json by the story pipeline) and the
 // author's music (assets/music, served as music/). Only what the manifest lists is asked for.
 const media = {
   manifest: { takes: {}, music: [] },
-  cur: null, track: null,
+  cur: null, curTake: '', track: null,
   async init() { try { const r = await fetch('voice/manifest.json'); if (r.ok) this.manifest = await r.json() } catch (e) { /* no manifest: subtitles only */ } },
   voice(take) {
     const f = this.manifest.takes && this.manifest.takes[take]
@@ -822,33 +987,15 @@ const media = {
     a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) test.cmds.push(`story linedur ${take} ${a.duration.toFixed(2)}`) })
     if (this.track) this.track.volume = 0.18
     a.addEventListener('ended', () => { if (this.track) this.track.volume = 0.5 })
-    // the speaker's mouth follows how loud the take is (hw.voiceLevel, read every frame)
-    try {
-      this.ctx = this.ctx || new AudioContext()
-      const src = this.ctx.createMediaElementSource(a)
-      this.an = this.ctx.createAnalyser()
-      this.an.fftSize = 512
-      src.connect(this.an)
-      this.an.connect(this.ctx.destination)
-      this.buf = new Float32Array(this.an.fftSize)
-    } catch (e) { this.an = null }
     a.play().catch(() => {})
     this.cur = a
+    this.curTake = take
   },
-  // 0..1, or -1 when no take is playing: the level of the last few hundredths of a second,
-  // rising fast and falling a little slower, as a mouth does
-  env: 0,
-  level() {
+  // where the page is in take `take` (seconds), or -1 when that take is not playing: the
+  // speaker's mouth follows the take's track (compiled into the game) by this clock
+  pos(take) {
     const a = this.cur
-    if (!a || a.paused || a.ended) { this.env = 0; return -1 }
-    if (!this.an) return -1
-    this.an.getFloatTimeDomainData(this.buf)
-    let s = 0
-    for (let i = 0; i < this.buf.length; i++) s += this.buf[i] * this.buf[i]
-    const db = 20 * Math.log10(Math.sqrt(s / this.buf.length) + 1e-6)
-    const v = Math.max(0, Math.min(1, (db + 50) / 38))
-    this.env = v > this.env ? v : this.env * 0.82 + v * 0.18
-    return this.env
+    return a && this.curTake === take && !a.paused && !a.ended && a.readyState > 2 ? a.currentTime : -1
   },
   music(file) {
     if (this.track) { const t = this.track; this.track = null; let v = t.volume; const iv = setInterval(() => { v -= 0.05; if (v <= 0) { t.pause(); clearInterval(iv) } else t.volume = v }, 80) }
