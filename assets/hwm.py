@@ -1037,6 +1037,19 @@ class Kit:
         # half the samples it used to take, and a light blur instead: less grain for half the time
         for ax in (0, 1):
             ao = (np.roll(ao, 1, axis=ax) + 2.0 * ao + np.roll(ao, -1, axis=ax)) / 4.0
+        # a material may take less of the occlusion than the rest (`m["hwm_ao"]`: its own
+        # strength): the inside of a mouth, which the sun never reaches and the bake would make black
+        ao_str = None
+        if any(m is not None and "hwm_ao" in m for m in me.materials):
+            def ao_of(nt, bsdf):
+                v = nt.nodes.new("ShaderNodeValue")
+                m = next((m for m in me.materials if m.node_tree == nt), None)
+                v.outputs[0].default_value = float(m.get("hwm_ao", ao_strength)) if m is not None else ao_strength
+                return v.outputs[0]
+            restore = emit(ao_of)
+            _, ao_str = bake("EMIT", "aostr", samples=1, data=True)
+            restore()
+            ao_str = np.where(ao_str[:, :, 3:4] > 0.5, ao_str[:, :, :1], ao_strength)
         nrm_img = orm = None
         if maps:
             nsize = normal_tex or tex
@@ -1077,7 +1090,7 @@ class Kit:
             # the shared hair strip is baked from overlapping pieces: its occlusion is noise, and
             # the clients shade the locks' real relief anyway
             ao[:, int(ao.shape[1] * (1.0 - STRIP)) - 2:, :] = 1.0
-        shade = 1.0 - ao_strength * (1.0 - ao[:, :, :1])
+        shade = 1.0 - (ao_strength if ao_str is None else ao_str) * (1.0 - ao[:, :, :1])
         col[:, :, :3] *= shade
         if opacity is not None:
             col[:, :, 3] = np.where(opacity[:, :, 3] > 0.5, opacity[:, :, 0], 1.0)

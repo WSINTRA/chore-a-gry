@@ -277,7 +277,8 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
     // + the lip-sync assessment: the snapshot's read-only `mouth` and `mouth_other` fields; nothing else
-    const GOLDEN: u64 = 0xc5675690313e15eb;
+    // + the lips and tongue (skeleton v3, harness/tasks/mouth.md M4-M6): three more bones on every skinned figure, so `nodes` is 3 a figure higher; nothing else
+    const GOLDEN: u64 = 0x0e1b97b2e0163bf3;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

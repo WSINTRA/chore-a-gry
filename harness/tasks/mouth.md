@@ -152,7 +152,7 @@ even if visemes (M3, M8) wait.
   0.8 mm and `face.rs` closes it whenever the jaw is shut; `Shape::press` meets the lips half way
   with the jaw open (`ladjo-viseme-mbp-*`: jaw 3 degrees, lips together), `tuck` brings the lower
   lip up and in. Every skinned file rebaked.
-- [ ] **M5 The open mouth is a black hole.** Open, the mouth is flat black with the lower teeth a
+- [x] **M5 The open mouth is a black hole.** Open, the mouth is flat black with the lower teeth a
   thin white arc at the bottom; the upper teeth hide behind the upper lip, and there is no tongue and
   no colour inside (`ladjo-front-open100`, `ladjo-3q-open100`, `mouth/img/ladjo-angles.jpg`;
   the others are the same). `assets/player.py` says the cavity is "dark, redder towards the lips",
@@ -160,6 +160,12 @@ even if visemes (M3, M8) wait.
   the lip when open, and give the cavity a lit dark red (an emissive floor or a baked gradient,
   since the sun never reaches it). Do the same in `assets/person_kit.py` for the others. Fixed when:
   `ladjo-front-open50` shows upper teeth, a tongue and a red-brown inside on both clients.
+  Done in `person_kit.mouth` (everybody, Ladjo included): the cut's faces are a material of their
+  own, `mouth` (pink inside the lips, dark red over the gums, near black down the throat), which
+  takes only 15 % of the bake's occlusion (`hwm.Kit.finish`, `m["hwm_ao"]`; teeth 45 %, tongue
+  35 %) so it is lit by the sky in the game; the upper teeth come 1 mm lower and 1.5 mm forward
+  of the lower ones and show as the upper lip lifts with the opening; a tongue (144 triangles) on
+  its own bone. 184 to 206 triangles more a figure (3,866 over the 20 files, +1.2 %).
 - [ ] **M6 Every opening is the same round "O", and too wide for talk.** The corners go half way
   with the jaw and only the spread's slow sine moves them sideways, so each opening is a gasp
   (`mouth/img/ladjo-open-ladder.jpg`, `close-04-the-old-man.k2_0.3.jpg`). And talk drives the jaw to
