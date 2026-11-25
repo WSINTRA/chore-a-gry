@@ -564,7 +564,7 @@ from `report.html` and from the frames.
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
   camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
   `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
-- [ ] **P52 School Lane is shut by something solid 18 m past its bend by The Miners Arms.** The
+- [x] **P52 School Lane is shut by something solid 18 m past its bend by The Miners Arms.** The
   drive to the viaduct in `int5/11-the-road-back` and `int5b/11-the-road-back` (7:07 and 7:27):
   at 47 km/h westbound on the middle of School Lane the car stops dead at x = -1018.5 (z -340 to
   -347) every time, slides along it, and backing up and driving at it again burns the car out
@@ -579,6 +579,13 @@ from `report.html` and from the frames.
   `harness/remote.sh do "tp -1006 -337 -1.93; wait 4; aerial 30 20 250; wait 1.5; shot sl-aerial; aerial off; spawn hatch; wait 0.4; mount; wait 2; cartp lane -1005 -337 -1.93; wait 1; key w down; wait 4; key w up; state drove; shot sl-drove"`.
   Fixed when: a car driven west along School Lane's middle from the bend passes x -1030 with
   no damage, and `way` between those points is a straight line.
+  **Done** by the town's P26 (merge `ec02d81`): The Miners Arms' site stood across School Lane
+  with its walls in the carriageway; it is now paved and walled only off the roads
+  (`graph::site_paving`, it could not be moved clear), and no building stands in a road
+  (`no_building_stands_on_a_road_or_its_pavement`). The repro on WebGL (slot `intA`, `p52b`):
+  from (-1006, -337) heading west, the hatch passes x -1029 at 85 km/h and -1048 at 108 km/h
+  with `car_hp` 85 throughout (3 knocked off further on at 108 km/h, past -1060); `way -1004
+  -336 -1040 -350 1.2` is the straight line `-1004.0,-336.0;-1040.0,-350.0`.
 
 ## Hand-overs (only seen in `--continuous`)
 
