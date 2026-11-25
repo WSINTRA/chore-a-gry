@@ -690,7 +690,12 @@ impl Director {
                     let from = cut.events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
                     self.takes.get(&sc.take_id(key)).map(|d| from + d - c.t)
                 });
-                let held = take_left.is_some_and(|l| l > 0.0) && c.t < cut.end + TAKE_HOLD;
+                // (timed on its own: the timeline's clock stops at its end, so a take longer
+                // than the time left after its line once held the picture for good)
+                if c.t >= cut.end && !c.paused {
+                    c.held += dt;
+                }
+                let held = take_left.is_some_and(|l| l - c.held > 0.0) && c.held < TAKE_HOLD;
                 let done = c.t >= cut.end && !c.paused && !held;
                 (Phase::Cut(c), done)
             }

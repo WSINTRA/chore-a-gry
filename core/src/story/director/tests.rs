@@ -1107,6 +1107,20 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
     assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
 }
 
+/// A recorded take longer than its cut scene has left after its line holds the last picture a
+/// few seconds (`TAKE_HOLD`), never for good: the timeline's clock stops at its end, and the hold
+/// once counted on it (the continuous playthrough sat in 04's last shot for half an hour).
+#[test]
+fn a_long_last_take_holds_the_cut_a_while_and_no_longer() {
+    let mut sim = Sim::new(20270);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "04-the-old-man", true), "{:?}", d.errors);
+    d.take_length("04-the-old-man.k9", 30.0);
+    skip_to(&mut d, &mut sim, "cut");
+    run(&mut d, &mut sim, 60.0);
+    assert_ne!(field(&d, "story_mode"), "cut", "{}", d.snapshot());
+}
+
 /// The game's hour as the shell keeps it: what the director asks for (`Out::Hour`, `Out::Clock`)
 /// told back to it, as `story::Scenes::after_story` does.
 fn shell_hour(d: &mut Director) {

@@ -25,11 +25,14 @@ pub(super) struct CutRun {
     pub(super) doors: Vec<(u32, f32, bool)>,
     /// Where the shot's camera stands to see its subject (`cut_camera`).
     pub(super) aim: Option<Aim>,
+    /// Seconds its last picture has been held past its end for a take still playing (the
+    /// timeline's own clock stops at the end).
+    pub(super) held: f32,
 }
 
 impl CutRun {
     pub(super) fn new(cut: usize, start: Vec<(usize, f32, f32, f32)>, player0: (f32, f32, f32)) -> CutRun {
-        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None }
+        CutRun { cut, t: 0.0, paused: false, next: 0, shot: None, start, player0, line: None, title: None, fade: (0.0, 0.0, 0.0, 0.0), fx_done: 0, drives: vec![], doors: vec![], aim: None, held: 0.0 }
     }
 }
 
