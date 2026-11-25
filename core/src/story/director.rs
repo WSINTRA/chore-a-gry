@@ -188,9 +188,10 @@ pub struct Director {
     /// Problems running the story (a place that is not there ...): shown in the snapshot.
     pub(crate) errors: Vec<String>,
     time: f32,
-    /// How loud the take that is playing is just now, 0..1 as the page measures it; below zero
-    /// when none is playing (the mouth then follows the words of the line).
-    pub(crate) voice_level: f32,
+    /// Where the page is in a take (its id, seconds into it, below zero when it is not playing):
+    /// the take of the line being spoken (`speaking_take`), asked for every frame. The speaker's
+    /// mouth follows the take's track at that point (`story/mouth.rs`).
+    pub(crate) voice: (String, f32),
     /// A scene has set Ladjo's performance (it is cleared when the scene is over).
     acted: bool,
     /// The picture has jumped (a fresh start, a jump to a scene, a cut): the cob is put where the
@@ -209,7 +210,7 @@ const VEIL: f32 = 1.2;
 
 impl Default for Director {
     fn default() -> Self {
-        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice_level: -1.0, acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
+        Director { st: State::default(), run: None, out: vec![], labels: vec![], book: false, camera: None, control: false, autostart: false, ui_last: String::new(), takes: BTreeMap::new(), use_key: false, skip_key: false, pick: None, pick_cmd: None, next_req: false, errors: vec![], time: 0.0, voice: (String::new(), -1.0), acted: false, settle: true, leftovers: vec![], in_cut: false, veil: 0.0 }
     }
 }
 

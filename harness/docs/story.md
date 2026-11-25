@@ -31,8 +31,8 @@ pictures a second of face time over the first second or so of each line; 0.3 for
 
 `node mouth.mjs [scene...] [--cam close|game] [--client webgpu|webgl]` plays story scenes with
 their recorded takes (cut scenes from a moment before their first recorded line, conversations at
-their own pace, stopping after the last stage with lines), logs every frame the mouths, the level
-the page measured from the take (`hw.voiceLevel`, wrapped) and where the take is (its
+their own pace, stopping after the last stage with lines), logs every frame the mouths, where
+the page told the game it was in the take (`hw.voicePos`, wrapped) and where the take is (its
 `currentTime`), and films it with the DevTools screencast. `close` puts an orbit camera 0.7 m in
 front of Ladjo's face (nearer, the near plane cuts into his cap and nose); `game` keeps the
 scene's own cameras. `--analyse` then measures each line against its take's loudness (the lag of

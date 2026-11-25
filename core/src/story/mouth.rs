@@ -13,6 +13,9 @@ use std::sync::OnceLock;
 
 /// Frames a second.
 pub const RATE: f32 = 100.0;
+/// How far ahead of the take's clock the mouth is read: in film the lips lead the sound a
+/// little, and the jaw's own smoothing (`face::Rig::pose`) takes about as long again to follow.
+pub const LEAD: f32 = 0.05;
 /// Levels a frame (one character from `'0'`).
 const LEVELS: u8 = 64;
 

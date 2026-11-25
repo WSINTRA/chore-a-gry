@@ -310,7 +310,8 @@ A short example (beat 3's offer, abridged):
   under it, and the subtitle stays up as long as the take); otherwise subtitles only. Music cues
   play the author's files from `assets/music/` (served as `music/`) when the manifest lists them.
 
-Not yet: lip shapes from the sounds of a take (the mouth follows its loudness only), props in
+Not yet: lip shapes from the sounds of a take (the mouth follows its loudness track only, read
+at the take's own clock 50 ms ahead; shut before a take starts and after it ends), props in
 hands (the mug, the cigarette and the reins are hand poses round nothing), the
 narrator's voice over the title screen, stealth, props for scenes beyond the few loose
 things the game has (a kettle, a newspaper), a camera that avoids every wall in a `from` shot,
@@ -340,10 +341,10 @@ story_text story_flags story_known story_words story_done story_control story_er
   (d); `story/places.rs` places by name; `story/mouth.rs` the takes' mouth tracks (made in step
   (c), read while a take plays); `story/director.rs` the runtime.
 - Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD
-  words, the save, the take's loudness), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
+  words, the save, where the page is in the take), `story.rs` (`Scenes`: the commands, the snapshot, its page, what the director asks for), `sim.rs` (`Human::actor`, `Human::gesture`,
   `Human::perf`, `Player::perf`, `Cam::fov`), `jobs.rs`
   (`JobKind::Story`, `Job::label`, `Sim::job_story`), `render.rs` (`stay_pose`, `pose_face`), `js.rs` and
-  `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voiceLevel`, `hw.music`, the overlay, the wordbook),
+  `executor-wasm/main.js` (`hw.panel` with the `story` panel, `hw.voice`, `hw.voicePos`, `hw.music`, the overlay, the wordbook),
   `game/src/lib.rs` and `webgpu/src/lib.rs` (the field of view).
 - `harness/story.mjs` the command; `harness/remote.sh story` steps (a), (c), (d) on the build
   machine.

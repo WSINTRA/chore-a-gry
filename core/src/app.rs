@@ -419,7 +419,10 @@ impl App {
         self.puppets.update(&mut self.sim, dt);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
-            self.story.voice_level = js::voice_level();
+            // (where the page is in the take of the line being spoken: the mouth follows it)
+            let take = self.story.speaking_take().unwrap_or_default();
+            let pos = if take.is_empty() { -1.0 } else { js::voice_pos(&take) };
+            self.story.voice = (take, pos);
             self.story.update(&mut self.sim, dt);
         }
         self.each_feature(|f, cx| f.after_story(cx));

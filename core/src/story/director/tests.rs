@@ -668,3 +668,44 @@ fn the_bus_cut_takes_him_into_town_on_the_bus() {
     assert!(held(&sim).is_empty(), "the bus was left about");
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
+
+/// Where a take is loudest (seconds), to stand the page's clock there.
+fn loudest(take: &str) -> f32 {
+    let lv = |s: f32| crate::story::mouth::level(take, s + crate::story::mouth::LEAD).unwrap_or(0.0);
+    (0..600).map(|i| i as f32 / 100.0).max_by(|a, b| lv(*a).total_cmp(&lv(*b))).unwrap()
+}
+
+/// A recorded line moves the speaker's mouth by the take's own clock and only while it plays:
+/// shut before the page starts it, open where the take is loud, shut once it has ended (lip
+/// sync, harness/tasks/mouth.md M1, M7).
+#[test]
+fn a_recorded_line_moves_the_mouth_only_while_its_take_plays() {
+    let id = "06-market-day";
+    let mut sim = Sim::new(20267);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    d.goto(&mut sim);
+    for _ in 0..600 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_line") == "s1" {
+            break;
+        }
+    }
+    let take = d.speaking_take().unwrap_or_else(|| panic!("nobody speaks: {}", d.snapshot()));
+    assert_eq!(take, "06-market-day.s1");
+    assert!(crate::story::mouth::has(&take), "no track for {take}");
+    let sophi = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "sophi").unwrap().id;
+    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| {
+        d.voice = (take.clone(), pos);
+        d.update(sim, DT);
+        assert_eq!(field(d, "story_line"), "s1");
+        sim.acting.perf(sophi).talk
+    };
+    assert_eq!(talk(&mut d, &mut sim, -1.0), 0.0, "shut before the take plays");
+    assert!(talk(&mut d, &mut sim, loudest(&take)) > 0.6, "open where the take is loudest");
+    assert_eq!(talk(&mut d, &mut sim, 30.0), 0.0, "shut after it has ended");
+    // the page playing some other take says nothing of this one
+    d.voice = ("06-market-day.l1".into(), loudest(&take));
+    d.update(&mut sim, DT);
+    assert_eq!(sim.acting.perf(sophi).talk, 0.0);
+}

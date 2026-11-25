@@ -372,6 +372,12 @@ impl Director {
         }
     }
 
+    /// The take of the line being spoken, for the page to say where it is in it (`voice`).
+    pub fn speaking_take(&self) -> Option<String> {
+        let (l, _) = self.speaking()?;
+        Some(story().scenes[self.run.as_ref()?.sc].take_id(&l.key))
+    }
+
     /// Where somebody's eyes are, for the others to look at.
     pub(super) fn eyes(&self, sim: &Sim, cast: &str) -> Option<[f32; 3]> {
         if cast == "ladjo" {
@@ -410,13 +416,15 @@ impl Director {
             Some((l, t)) if l.speaker == cast => {
                 // a line with a take moves the mouth only while the take plays: shut before
                 // it starts and after it ends; one with none follows its text
+                // (by the take's own clock, a little ahead, as a mouth moves before its sound)
                 let take = sc.take_id(&l.key);
-                if self.voice_level >= 0.0 {
-                    crate::face::loudness(self.voice_level, self.time)
-                } else if crate::story::mouth::has(&take) || self.takes.contains_key(&take) {
-                    (0.0, 0.0)
-                } else {
-                    crate::face::rhythm(&l.text, t, line_secs(&l.text))
+                let pos = if self.voice.0 == take { self.voice.1 } else { -1.0 };
+                match (crate::story::mouth::level(&take, pos + crate::story::mouth::LEAD), self.takes.get(&take)) {
+                    (Some(v), _) if pos >= 0.0 => crate::face::track(v, self.time),
+                    // a take recorded since the tracks were made: its words over its length
+                    (None, Some(d)) if pos >= 0.0 => crate::face::rhythm(&l.text, pos, *d),
+                    (Some(_), _) | (_, Some(_)) => (0.0, 0.0),
+                    (None, None) => crate::face::rhythm(&l.text, t, line_secs(&l.text)),
                 }
             }
             _ => (0.0, 0.0),

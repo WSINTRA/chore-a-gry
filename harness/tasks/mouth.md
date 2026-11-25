@@ -175,7 +175,7 @@ even if visemes (M3, M8) wait.
 
 ### Playback
 
-- [ ] **M7 Play the tracks by the take's own clock.** Today the jaw follows the page's analyser
+- [x] **M7 Play the tracks by the take's own clock.** Today the jaw follows the page's analyser
   through three smoothers (the analyser's window, the page's release of 0.82 a frame, the rig's
   22 a second) and comes out about 100 ms (80 to 130) behind the sound; on real hardware the sound
   reaches the ear later still. With M2 the game reads the track at the take's position (the page
@@ -185,6 +185,13 @@ even if visemes (M3, M8) wait.
   becomes the position), `core/src/js.rs`, `app.rs` (`voice_level`), `story/director/cut.rs`.
   Fixed when: `lag` in `summary.json` is between -20 and +40 ms for every line, the jaw is wide
   for under 40 % of speech, and it opens at least once for every two of three syllables.
+  **Done** (2026-11-24): the page's AnalyserNode is gone. Every frame the game asks the page where
+  it is in the take of the line being spoken (`hw.voicePos(take)`: its `currentTime`, or -1 when
+  that take is not the one playing, or is loading, paused or over); `perform` reads the take's
+  track (M2) there plus `mouth::LEAD` (50 ms), and `face::track` maps it to the jaw (shut under 30 %
+  of the take's range, then the square of the rest: ordinary talk 4-8 degrees, the loudest
+  syllables about 13), through the rig's own low-pass only. A take recorded since the tracks were
+  made follows its text over its length by the same clock. Measured numbers: under M9.
 - [ ] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
   for the jaw, the lips' press and tuck, and the width (A: lips pressed for m, b, p; B: teeth just
   apart; C, D: open; E: rounded; F: oo, pursed; G: f, v; H: l; X: rest), blended over about 60 ms
