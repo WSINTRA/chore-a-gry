@@ -151,6 +151,8 @@ pub struct Jobs {
     hint_t: f32,
     /// STORY HOOK: the story has the cob away from his tether (`story::Director`, flag `cob.gone`).
     pub(crate) cob_away: bool,
+    /// STORY HOOK: the story has Maureen's mare away from her tether on The Green (`mare.gone`).
+    pub(crate) mare_away: bool,
     /// Vehicles a finished job has given back (the cob and trap brought home, the cob sold at
     /// the fair): each stands where it was left until nobody can see it, then goes
     /// (`Sim::job_leave`). `true`: it is the player's cob, who is not on his tether meanwhile.
@@ -190,6 +192,7 @@ impl Default for Jobs {
             boards_cell: (i32::MAX, 0),
             hint_t: 6.0,
             cob_away: false,
+            mare_away: false,
             left: vec![],
             own: Default::default(),
         }
@@ -388,7 +391,9 @@ impl Sim {
     pub fn save_string(&self) -> String {
         let mut disc: Vec<&str> = self.discovered.iter().map(|s| s.as_str()).collect();
         disc.sort();
-        format!("v1;cash={};rep={};done={};own={};up={};disc={}", self.player.cash, self.jobs.rep, self.jobs.done, self.jobs.owned, self.jobs.upgrades, disc.join(","))
+        // (PLAY-AS HOOK: the money saved is Ladjo's, also while somebody else is played)
+        let cash = self.kept.as_ref().map_or(self.player.cash, |k| k.cash);
+        format!("v1;cash={};rep={};done={};own={};up={};disc={}", cash, self.jobs.rep, self.jobs.done, self.jobs.owned, self.jobs.upgrades, disc.join(","))
     }
 
     /// Restores saved progress (a string from `save_string`). Unknown or broken input is ignored.

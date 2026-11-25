@@ -1428,7 +1428,7 @@ pub(super) fn fair(g: &mut Gen, cx: f32, cz: f32) {
     for k in 0..5 {
         let coat = [0u8, 2, 1, 0, 3][k];
         let (x, z) = (cx - 16.0 + k as f32 * 8.0, cz - 2.0 + (k % 2) as f32 * 1.5);
-        g.horse(HorseSpot { x, z, yaw: 0.4 + k as f32 * 1.3, coat, scale: [1.0, 0.92, 1.04, 0.88, 0.97][k], roam: 0.0, home: false });
+        g.horse(HorseSpot { x, z, yaw: 0.4 + k as f32 * 1.3, coat, scale: [1.0, 0.92, 1.04, 0.88, 0.97][k], roam: 0.0, home: false, mare: false });
     }
     // two traps stood on their props
     for (x, z, yaw) in [(cx + 22.0, cz - 8.0, 0.3f32), (cx + 19.0, cz + 2.0, -0.5)] {

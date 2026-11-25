@@ -92,6 +92,8 @@ pub struct Sim {
     pub(crate) heat: Heat,
     /// STORY HOOK: the police stood down, him shielded, and where he goes back to (police.rs).
     pub(crate) story: StoryHold,
+    /// PLAY-AS HOOK: Ladjo, put by while the player is somebody else (`Sim::play_as`).
+    pub(crate) kept: Option<Box<people::Kept>>,
     /// Seconds of the fade back in after going down (`down_fade`).
     wake_t: f32,
     pub(crate) cam: Cam,
@@ -198,6 +200,7 @@ impl Sim {
                 board: None,
                 perf: Default::default(),
                 moves: Default::default(),
+                look: None,
             },
             cars: vec![],
             humans: vec![],
@@ -210,6 +213,7 @@ impl Sim {
             heli: Heli::default(),
             heat: Heat::default(),
             story: StoryHold::default(),
+            kept: None,
             wake_t: 0.0,
             cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0 },
             fx: vec![],

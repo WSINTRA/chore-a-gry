@@ -445,7 +445,11 @@ fn what_the_page_is_told_is_as_it_was() {
     // the last golden (0xf65fda438a5dd64c), so nothing else told changes (no take plays here)
     // + integration D, the visemes over the tellings: TOLD_DUMP against the tellings merge's
     // differs in the two new fields `lips` and `lips_other` only, as the branch's own does
-    const GOLDEN: u64 = 0xf5e44857f4883cee;
+    // + play-as (09-the-horsebox, Sophi): the snapshot's new `story_me` ("ladjo" all run); the
+    // TOLD_DUMP against its base differs in that field only, in each of the 640 snapshots
+    // + integration D, the horsebox over the visemes: TOLD_DUMP against the visemes merge's
+    // differs in the new `story_me` ("ladjo" all run) only, as the branch's own does
+    const GOLDEN: u64 = 0xc4ad043055db57b8;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

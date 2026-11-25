@@ -138,8 +138,12 @@ struct Run {
     phase: Phase,
     marks: BTreeMap<String, (f32, f32, f32)>,
     actors: Vec<Actor>,
-    /// Ladjo's own performance (he is the player: only the acting fields are used).
+    /// Ladjo's own performance (he is the player: only the acting fields are used). PLAY-AS
+    /// HOOK: the player's, whoever the scene has him play (its `cast` is `me`).
     ladjo: Actor,
+    /// PLAY-AS HOOK: the cast member the player is (`ladjo`, or the scene's `play`): the
+    /// scene's lines, moves and shots of that id are the player's.
+    me: String,
     /// Who spoke last, other than Ladjo: whom he answers.
     spoke: Option<String>,
     vehicles: Vec<(String, u32)>,
@@ -295,7 +299,12 @@ impl Director {
         self.run.is_some()
     }
 
-    pub fn scene_id(&self) -> Option<&str> {
+    /// PLAY-AS HOOK: the cast member the player is in the scene under way (Ladjo outside one).
+    pub(crate) fn me(&self) -> &str {
+        self.run.as_ref().map_or("ladjo", |r| r.me.as_str())
+    }
+
+        pub fn scene_id(&self) -> Option<&str> {
         self.run.as_ref().map(|r| story().scenes[r.sc].id.as_str())
     }
 
@@ -382,10 +391,14 @@ impl Director {
             Some(Start::At(m)) if jump => Some(m),
             _ => None,
         };
+        // PLAY-AS HOOK: whom the scene is played as (Ladjo unless it says `play`), before he is
+        // moved: Ladjo is kept where he was while somebody else is played
+        sim.play_as(look_of(sc.me()));
         if let Some(&(x, z, h)) = start.and_then(|m| marks.get(m)) {
             teleport(sim, x, z, h);
         }
-        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new("ladjo", 0, (0.0, 0.0), Face::Place), spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None, cut_set: 0 };
+        let me = sc.me().to_string();
+        let mut run = Run { sc: si, stage: 0, n: 0, phase: Phase::Enter, marks, actors: vec![], ladjo: Actor::new(&me, 0, (0.0, 0.0), Face::Place), me, spoke: None, vehicles: vec![], props: vec![], goto: None, fires: vec![], waiting: vec![], puts: vec![], retry: None, cut_set: 0 };
         // following on from the last scene he is where it left him and the picture does not
         // change: what he could see going out waits until he cannot (`sight.rs`)
         let seen = |sim: &Sim, run: &Run, mark: &str, r: f32| !jump && !blind && run.marks.get(mark).is_some_and(|m| sim.in_sight(m.0, m.1, r));
@@ -420,7 +433,7 @@ impl Director {
         }
         for (k, p) in sc.cast.iter().enumerate() {
             let Some(&(x, z, h)) = run.marks.get(&p.mark) else { continue };
-            if p.cast == "ladjo" {
+            if p.cast == run.me {
                 run.ladjo.pose = p.pose;
                 run.ladjo.gesture = gesture_code(&p.gesture);
                 run.ladjo.base = run.ladjo.gesture;
@@ -479,6 +492,8 @@ impl Director {
     pub fn stop(&mut self, sim: &mut Sim) {
         self.dip = None;
         self.end_run(sim, false);
+        // (PLAY-AS HOOK: and the player is Ladjo again, where he was)
+        sim.play_as(None);
     }
 
     /// Ends the scene; `linger`: what is in view of its people, props and vehicles stays until
@@ -693,10 +708,24 @@ impl Director {
                     p.vz = 0.0;
                     // (not walking anywhere now)
                     if let Some(run) = self.run.as_mut() {
-                        run.actors.retain(|a| a.cast != "ladjo");
+                        run.actors.retain(|a| a.id != 0);
                     }
                 }
             }
+            Effect::Play(who) => {
+                // PLAY-AS HOOK: the player is somebody else from now (or Ladjo again): best under
+                // a fade or a dip, as Ladjo comes back where he was
+                sim.play_as(look_of(who));
+                if let Some(run) = self.run.as_mut() {
+                    run.me = who.clone();
+                    run.ladjo.cast = who.clone();
+                    run.actors.retain(|a| a.id != 0);
+                }
+            }
+            Effect::Lead(horse, m) => match self.mark(m) {
+                Some((x, z, _)) if sim.lead_horse(horse, x, z) => {}
+                _ => self.errors.push(format!("lead: no {} to lead to {}", horse, m)),
+            },
             Effect::Label(w, on, secs) => {
                 self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs });
                 self.learn(sim, w, MET);
@@ -832,8 +861,8 @@ impl Director {
             sim.gang.set_signal(h.id, 0);
             a.to = (h.x, h.z);
             a.speed = 0.0;
-            a.face = Face::To("ladjo".into());
             if let Some(run) = self.run.as_mut() {
+                a.face = Face::To(run.me.clone());
                 run.actors.push(a);
             }
         }
@@ -1285,6 +1314,15 @@ impl Director {
 /// Sounds a timeline may play (the page's synthesised ones).
 pub(crate) const SOUNDS: [&str; 12] = ["door", "latch", "creak", "clank", "thud", "click", "pickup", "discover", "evade", "heat", "crash", "fail"];
 
+/// PLAY-AS HOOK: the look the player has as a cast member (`None` for Ladjo, or anyone without
+/// a model of their own: the checker allows only those who have one).
+pub(crate) fn look_of(who: &str) -> Option<u32> {
+    match story().cast(who).map(|k| &k.look) {
+        Some(Look::Ped(l)) if l & crate::sim::NAMED_LOOK != 0 => Some(*l),
+        _ => None,
+    }
+}
+
 fn teleport(sim: &mut Sim, x: f32, z: f32, h: f32) {
     // (out of whatever he is in; a bus he rode keeps its driver)
     if let Some(i) = sim.player_car() {
@@ -1315,7 +1353,7 @@ fn face_heading(run: &Run, sim: &Sim, f: &Face, at: (f32, f32), place: f32) -> f
         Face::Away => wrap(place + PI),
         Face::Bearing(b) => wrap(PI - b.to_radians()),
         Face::To(id) => {
-            if id == "ladjo" {
+            if *id == run.me {
                 return toward(sim.player.x, sim.player.z);
             }
             if let Some(a) = run.actors.iter().find(|a| &a.cast == id) {

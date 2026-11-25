@@ -198,6 +198,12 @@ spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
    - Scene: the exchange itself; Mallone in person; the door shutting.
    - Where: Mallone's warehouse at the docks on Skel Beck staithe (**Build**: docks, warehouse
      interior).
+   - Interlude, played as Sophi (`09-the-horsebox`, draft; added 2026-11-25 from the creative
+     review): while he is in the store room she takes a horsebox off a farmer at Gill Head,
+     loads his cob and Maureen's mare on The Green, gets past a constable on Garth Road because
+     she passes ("Do I look like I'd know?"), and drives up to the camp. It goes between 9 and
+     10, not after 10: Maureen's "not two hours since" in 11 puts it near midnight, and the
+     police are only the estate's weather until Mallone's tip-off.
 
 **Act three: out**
 

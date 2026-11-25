@@ -251,6 +251,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
     }
     let _ = writeln!(o, "story start {}", sc.id);
     let _ = writeln!(o, "until story_scene == {} 10", sc.id);
+    // (played as somebody else: the player is them from the start)
+    if let Some((who, _)) = &sc.play {
+        let _ = writeln!(o, "expect story_me == {}", who);
+    }
     let _ = writeln!(o, "wait 1.5");
     for (k, &i) in path.iter().enumerate() {
         let st = &sc.stages[i];
@@ -485,6 +489,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
         let _ = writeln!(o, "expect story_known ~ {}", w);
     }
     let _ = writeln!(o, "expect story_errors == 0");
+    if sc.play.is_some() {
+        let _ = writeln!(o, "# and he is Ladjo again as the next scene begins, under its dip, where he was");
+        let _ = writeln!(o, "until story_me == ladjo 20");
+    }
     o
 }
 

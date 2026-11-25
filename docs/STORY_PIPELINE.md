@@ -100,6 +100,7 @@ Header lines:
 | `needs <scene-id>... flag:<flag>...` | what must be done first; the scene starts on its own once it is |
 | `time <hour>` | the hour the scene begins at |
 | `music <cue> [hold]` | music when it begins (the score: it fades two seconds into play, or with `hold` plays on until a `music stop`; see "Voice and music" below) |
+| `play <cast>` | the scene is played as this cast member (one with a model of their own, `person:<name>`), not as Ladjo: she walks, drives and is the HUD's, the camera's and the stages' as he is, and her lines, moves and shots are the player's (`ladjo` in the scene's lines is then nobody). The switch is made as the scene begins, under its dip to black (a scene played as somebody else, or the first as Ladjo again after one, always begins under one); Ladjo's money, guns, health, police heat and place are kept and given back when the next scene is his (`Sim::play_as`). A `cast` line for her only sets her start pose, as one for Ladjo does. Used by `09-the-horsebox` (Sophi) |
 | `start <mark> [teleport]` | where the player is put when the scene is jumped to (harness, reload); with `teleport`, also when it follows on in play |
 | `place <alias> "<name>" [fallback "<name>"]` | a named place, found at run time exactly as `place <name>` finds it (any part of the name). Never coordinates. A place the map lacks needs a fallback and is listed in the status table |
 | `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it (for a front door, a `door` place, the pavement straight out from the door past its front garden, 6.5 m from it: `front 0 5` is on its path a step from the door) |
@@ -267,7 +268,10 @@ face rests and the fingers hold still (`core/src/face.rs`, `core/src/gesture.rs`
 Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <word>`,
 `standing <who> <+n>`, `item <name> <+n>`, `unlock <what>`, `cash <+n>`, `rep <+n>`,
 `music <cue> [hold]|stop`, `goto <stage>`, `toast "<text>"`, `clock <hours>`, `teleport <mark>`,
-`put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
+`put <cast> <mark>`, `play <cast>` (the player is somebody else from now, or `play ladjo` himself
+again where he was: under a fade, as he comes back where he was), `lead cob|mare <mark>` (his cob
+or Maureen's mare walks off its tether on The Green to the mark, a horsebox's back, and is shut
+in there; `flag cob.gone` / `flag mare.gone` keep it away after), `label <word> <subject> <secs>` (the word floats over the thing and is
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` above), `burn <subject> [secs]` (flames and smoke for that long
 over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck;
@@ -389,7 +393,8 @@ the game command `act` makes anybody perform for a close-up (`harness/README.md`
 
 Snapshot fields: `story_scene story_stage story_stage_id story_n` (stages done in this scene)
 `story_mode` (`none play job approach talk narrate choose cut`) `story_cut story_shot story_line
-story_text story_flags story_known story_words story_done story_control story_errors`.
+story_text story_flags story_known story_words story_done story_control story_errors story_me`
+(whom the player is: `ladjo`, or whom the scene is played as).
 
 ## Where the code is
 

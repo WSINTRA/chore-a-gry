@@ -437,6 +437,8 @@ pub struct HorseSpot {
     pub(crate) roam: f32,
     /// The player's own cob, on the green by the wagon.
     pub(crate) home: bool,
+    /// Maureen's mare, on the green by the wagon (the story's `mare`).
+    pub(crate) mare: bool,
 }
 
 /// A sheep that lives in a cell, one of a little flock grazing a pasture or the moor (the

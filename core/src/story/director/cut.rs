@@ -119,9 +119,9 @@ impl Director {
                 Ev::Shot(s) => c.shot = Some((e.t, s.clone())),
                 Ev::Move { cast, mark, speed } => {
                     if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
-                        if cast == "ladjo" {
-                            run.actors.retain(|a| a.cast != "ladjo");
-                            run.actors.push(Actor { speed: *speed, ..Actor::new("ladjo", 0, (x, z), Face::Place) });
+                        if *cast == run.me {
+                            run.actors.retain(|a| a.id != 0);
+                            run.actors.push(Actor { speed: *speed, ..Actor::new(cast, 0, (x, z), Face::Place) });
                         } else if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                             a.to = (x, z);
                             a.speed = *speed;
@@ -132,7 +132,7 @@ impl Director {
                     if let Some(run) = self.run.as_mut() {
                         if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                             a.face = face.clone();
-                        } else if cast == "ladjo" {
+                        } else if *cast == run.me {
                             let (x, z) = (sim.player.x, sim.player.z);
                             let h = face_heading(run, sim, face, (x, z), sim.player.heading);
                             sim.player.heading = h;
@@ -290,7 +290,7 @@ impl Director {
                 }
             }
         }
-        run.actors.retain(|a| a.cast != "ladjo");
+        run.actors.retain(|a| a.id != 0);
         if sim.player.car.is_none() {
             sim.player.x = c.player0.0;
             sim.player.z = c.player0.1;
@@ -325,7 +325,7 @@ impl Director {
     /// One of the scene's people by name, Ladjo among them, to change how they act.
     pub(super) fn act_mut(&mut self, cast: &str) -> Option<&mut Actor> {
         let run = self.run.as_mut()?;
-        if cast == "ladjo" {
+        if cast == run.me {
             return Some(&mut run.ladjo);
         }
         run.actors.iter_mut().find(|a| a.cast == cast)
@@ -345,8 +345,8 @@ impl Director {
                 a.gesture_t = 0.0;
             }
         }
-        if l.speaker != "ladjo" && l.speaker != "narrator" {
-            if let Some(run) = self.run.as_mut() {
+        if l.speaker != "narrator" {
+            if let Some(run) = self.run.as_mut().filter(|r| r.me != l.speaker) {
                 run.spoke = Some(l.speaker.clone());
             }
         }
@@ -399,7 +399,7 @@ impl Director {
 
     /// Where somebody's eyes are, for the others to look at.
     pub(super) fn eyes(&self, sim: &Sim, cast: &str) -> Option<[f32; 3]> {
-        if cast == "ladjo" {
+        if cast == self.me() {
             if let Some(i) = sim.player_car() {
                 let c = &sim.cars[i];
                 // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
@@ -480,7 +480,7 @@ impl Director {
                 (None, Some(s)) if s != a.cast => s,
                 // the speaker looks at whom he is speaking to; with nobody speaking they
                 // look at Ladjo when he is by, and he at them when the scene has him
-                (None, _) if a.cast != "ladjo" => "ladjo",
+                (None, _) if a.cast != run.me => run.me.as_str(),
                 (None, Some(_)) => company?,
                 (None, None) if directed => company?,
                 _ => return None,
@@ -530,7 +530,7 @@ impl Director {
         // itself) is a step clear of its side (up on a trap's box excepted)
         if let Some(run) = self.run.as_mut() {
             for a in run.actors.iter_mut().filter(|a| a.pose != Pose::SitSeat) {
-                let at = if a.cast == "ladjo" { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
+                let at = if a.id == 0 { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
                 if let Some(at) = at {
                     a.to = off_vehicles(sim, a.to, at);
                 }
@@ -545,7 +545,7 @@ impl Director {
             _ => vec![],
         };
         for a in &snapshot {
-            let player = a.cast == "ladjo";
+            let player = a.id == 0;
             if player && sim.player.car.is_some() {
                 continue;
             }
@@ -563,7 +563,7 @@ impl Director {
                 let step = (a.speed * dt).min(d);
                 (x + dx / d * step, z + dz / d * step, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
             } else {
-                let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To("ladjo".into()) } else { a.face.clone() };
+                let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To(self.me().to_string()) } else { a.face.clone() };
                 let want = face_heading(self.run.as_ref().unwrap(), sim, &face, (x, z), heading);
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
@@ -580,7 +580,7 @@ impl Director {
                 if speed == 0.0 && d <= 0.08 {
                     // arrived: Ladjo is the player again
                     if let Some(run) = self.run.as_mut() {
-                        run.actors.retain(|q| q.cast != "ladjo");
+                        run.actors.retain(|q| q.id != 0);
                     }
                 }
             } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {

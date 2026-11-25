@@ -148,7 +148,7 @@ pub(crate) fn clear_view(sim: &Sim, eye: [f32; 3], at: [f32; 3], people: &[u32],
 impl Director {
     /// Where a subject is: (x, z, heading, height of its middle above the ground).
     pub(super) fn subject(&self, sim: &Sim, id: &str) -> Option<(f32, f32, f32, f32)> {
-        if id == "ladjo" {
+        if id == self.me() {
             if let Some(i) = sim.player_car() {
                 // where he sits
                 let c = &sim.cars[i];
@@ -196,7 +196,7 @@ impl Director {
     fn shot_sees(&self, sim: &Sim, s: &Shot) -> (Vec<u32>, Vec<u32>, Vec<[f32; 3]>) {
         let (mut people, mut cars, mut pts) = (vec![], vec![], vec![]);
         for o in &s.on {
-            if o == "ladjo" {
+            if o == self.me() {
                 people.push(0);
                 cars.extend(sim.player.car);
             } else if let Some(a) = self.run.as_ref().and_then(|r| r.actors.iter().find(|a| &a.cast == o)) {
@@ -328,7 +328,7 @@ impl Director {
 
     /// One of the scene's people as `Human::id` (0 for him).
     fn person_id(&self, cast: &str) -> Option<u32> {
-        if cast == "ladjo" {
+        if cast == self.me() {
             return Some(0);
         }
         self.run.as_ref()?.actors.iter().find(|a| a.cast == cast).map(|a| a.id)
@@ -342,7 +342,7 @@ impl Director {
         let speaks = |cast: &str| sc.dialogues[t.dlg].items.iter().any(|i| matches!(i, DItem::Line(l) if l.speaker == cast));
         let (px, pz) = (sim.player.x, sim.player.z);
         let dist = |cast: &str| self.actor_pos(sim, cast).map_or(f32::MAX, |p| (p.0 - px).hypot(p.1 - pz));
-        let nearest = |want: &dyn Fn(&str) -> bool| run.actors.iter().filter(|a| a.cast != "ladjo" && want(&a.cast)).map(|a| (dist(&a.cast), a.cast.clone())).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1);
+        let nearest = |want: &dyn Fn(&str) -> bool| run.actors.iter().filter(|a| a.id != 0 && want(&a.cast)).map(|a| (dist(&a.cast), a.cast.clone())).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1);
         run.spoke.clone().filter(|s| speaks(s) && run.actors.iter().any(|a| &a.cast == s)).or_else(|| nearest(&|c| speaks(c))).or_else(|| nearest(&|_| true))
     }
 
@@ -360,10 +360,11 @@ impl Director {
         }
         let other = self.talk_partner(sim, t);
         let speaker = t.line.as_ref().map(|l| l.0.clone()).filter(|s| s != "narrator");
+        let me = self.me().to_string();
         let (from, to) = match (speaker.as_deref(), other) {
-            (Some("ladjo"), Some(o)) => (o, "ladjo".to_string()),
-            (Some(s), _) if s != "ladjo" => ("ladjo".to_string(), s.to_string()),
-            (_, Some(o)) => ("ladjo".to_string(), o),
+            (Some(s), Some(o)) if s == me => (o, me),
+            (Some(s), _) if s != me => (me, s.to_string()),
+            (_, Some(o)) => (me, o),
             _ => return,
         };
         let (Some(a), Some(b)) = (self.subject(sim, &from), self.subject(sim, &to)) else { return };

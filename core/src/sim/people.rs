@@ -274,6 +274,22 @@ pub struct Player {
     pub(crate) perf: crate::gesture::Perform,
     /// MOVES: sprint, jump and roll state (`sim/moves.rs`).
     pub(crate) moves: moves::Moves,
+    /// PLAY-AS HOOK: whom the player is: `None` Ladjo, else a story character's own look
+    /// (`NAMED_LOOK | model`), drawn on the shared rig with the same controls (`Sim::play_as`).
+    pub(crate) look: Option<u32>,
+}
+
+/// PLAY-AS HOOK: what is kept of Ladjo while the player is somebody else, and given back to him
+/// when he is Ladjo again: where he was, his health, his money, his guns, the police's
+/// interest in him. (Whoever he plays begins with none of it: no money, no guns, no heat.)
+pub(crate) struct Kept {
+    at: (f32, f32, f32, f32),
+    hp: f32,
+    armor: f32,
+    pub(crate) cash: i64,
+    weapon: usize,
+    ammo: [i32; 4],
+    heat: Heat,
 }
 
 /// Walk-cycle phase advance in radians per metre: short quick steps at a stroll, long strides at a
@@ -289,6 +305,61 @@ pub fn gait_rate(speed: f32) -> f32 {
 }
 
 impl Sim {
+    /// PLAY-AS HOOK: the player becomes somebody else (`Some(look)`, a story character's own
+    /// look) or Ladjo again (`None`), with the same controls, HUD and camera. Ladjo's own state
+    /// is kept (`Kept`) the first time he is left and given back, where he was, when he is
+    /// played again. Out of any vehicle either way. (The story's director does this under a dip
+    /// to black: `play` in a scene.)
+    pub fn play_as(&mut self, look: Option<u32>) {
+        if look == self.player.look {
+            return;
+        }
+        if let Some(i) = self.player_car() {
+            if self.cars[i].driver == Driver::Player {
+                self.cars[i].driver = Driver::None;
+            }
+            self.cars[i].hb = true;
+        }
+        let p = &mut self.player;
+        p.car = None;
+        p.rag = None;
+        p.board = None;
+        p.dead = false;
+        p.speed = 0.0;
+        p.aim_t = 0.0;
+        p.perf = Default::default();
+        match (p.look.is_none(), look) {
+            // Ladjo leaves: his things are put by
+            (true, Some(_)) => {
+                self.kept = Some(Box::new(Kept { at: (p.x, p.z, p.y, p.heading), hp: p.hp, armor: p.armor, cash: p.cash, weapon: p.weapon, ammo: p.ammo, heat: std::mem::take(&mut self.heat) }));
+                p.hp = 100.0;
+                p.armor = 0.0;
+                p.cash = 0;
+                p.weapon = 0;
+                p.ammo = [-1, 0, 0, 0];
+            }
+            // back to him: as he was, where he was
+            (false, None) => {
+                if let Some(k) = self.kept.take() {
+                    (p.x, p.z, p.y, p.heading) = k.at;
+                    p.hp = k.hp;
+                    p.armor = k.armor;
+                    p.cash = k.cash;
+                    p.weapon = k.weapon;
+                    p.ammo = k.ammo;
+                    self.heat = k.heat;
+                    self.world.ensure(p.x, p.z, 10_000);
+                    self.absorb_fresh_cells();
+                } else {
+                    self.heat = Heat::default();
+                }
+            }
+            // one somebody else to another: only the look changes
+            _ => {}
+        }
+        self.player.look = look;
+    }
+
     pub fn spawn_human(&mut self, kind: HKind, x: f32, z: f32) -> usize {
         let id = self.id();
         // (never with the named-cast bit: half the town walked about as the story's people, a
