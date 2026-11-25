@@ -426,3 +426,10 @@ are not listed here.
   seeds 14 and 15 of 16: a car turning round in the dead end of Back Staithe Street hits kerb cars.
   The town branch alone failed 6 of 16; the parked branch alone none. Fixed when: all 16 seeds pass
   and no kerb car is hit by traffic turning in a dead end.
+- [ ] **V30 The police car's light bar throws a white wedge of light up the house wall at night.**
+  The GPU probe's estate-night shot (Keld Road at 22:00, a police car beside his hatchback:
+  `node gpu/gpuprobe.mjs`, spot `estate-night`), `harness/out/gpu/base720/shots/estate-night.png`:
+  a hard-edged white wedge or shaft rises from the light bar up the wall of the house behind. It
+  is there both before and after the GPU quick wins (GP2-GP6, GP18), so it does not come from the
+  colour grade. Fixed when: the light bar glows and flashes without a wedge or shaft on nearby
+  walls.
