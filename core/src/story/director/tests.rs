@@ -1106,3 +1106,33 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
     }
     assert_eq!(seen, ["r1", "r2", "r3", "r4", "r5", "r6"], "{}", d.snapshot());
 }
+
+/// A cut scene whose last take runs on past its end holds its last picture for that take, but
+/// never more than TAKE_HOLD: 04's lesson ends at 46 s with k9 (4.3 s) said from 42.2 s, and
+/// once held there for good (its timeline stops at its end, so the time held was never counted).
+#[test]
+fn a_cut_held_for_its_last_take_ends_when_the_take_does() {
+    let id = "04-the-old-man";
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..10 {
+        if field(&d, "story_stage_id") == "lesson" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert_eq!((field(&d, "story_stage_id"), field(&d, "story_mode")), ("lesson".to_string(), "cut".to_string()));
+    let take = format!("{id}.k9");
+    d.take_length(&take, 4.3);
+    let mut t = 0.0;
+    while field(&d, "story_stage_id") == "lesson" && t < 120.0 {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        t += DT;
+    }
+    assert_ne!(field(&d, "story_stage_id"), "lesson", "the lesson is still held after {t:.0} s: {}", d.snapshot());
+    // (it ran its 46 s and held about half a second more for k9: at most TAKE_HOLD)
+    assert!((46.3..50.5).contains(&t), "the lesson took {t:.1} s");
+}
