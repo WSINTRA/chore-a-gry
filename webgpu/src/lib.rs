@@ -340,7 +340,7 @@ pub fn boot() {
         .init_resource::<Feed>()
         .init_resource::<grass::Grass>()
         .add_systems(Startup, ((sky::setup, surfaces::setup).chain(), lights::setup, rain::setup, stars::setup, fire::setup))
-        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
+        .add_systems(Update, (surfaces::update, character::update, frame, (mirror::recull, mirror::far_casters, sky::probe_gate, lights::apply, grass::update, rain::update, stars::update, fire::update)).chain())
         .run();
 }
 
