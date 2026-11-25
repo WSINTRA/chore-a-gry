@@ -23,11 +23,10 @@ pub(super) const ESTATE_SHOPS: [usize; 15] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP
 pub(super) const HIGH_STREET_SHOPS: [usize; 18] = [F_SHOP_BOOKIES, F_BARBER, F_PARMOS, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHAWARMA, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_CHEGGS, F_SHOP_SHUT];
 
 /// The town centre's other streets and Kiln Garth's corner shops.
-/// (Selim's the barber's is here too since Cheggs came: with Cheggs alone the list was fifteen
-/// long, every parade in the centre came out differently, and in the three minutes of
-/// `sim::tests::the_traffic_runs_by_the_post_office_without_crashing` the walkers stepping round
-/// the bookshop's box in a parade south of the Post Office set a car on Dorman Street into
-/// another. The traffic there is that sensitive: with sixteen it runs as it did.)
+/// (Selim's the barber's is here too since Cheggs came. It first came to make the list sixteen
+/// long because with fifteen the traffic by the Post Office crashed; the traffic is mended
+/// (`sim::traffic_tests`) and runs clean with either, and the barber's stays: the town centre
+/// should have one.)
 pub(super) const TOWN_SHOPS: [usize; 16] = [F_BOOKS, F_SHOP_NEWS, F_CHEGGS, F_CRYSTALS, F_PARMOS, F_CHARITY, F_SHOP_CHIPPY, F_LAUNDERETTE, F_SHOP_OFFY, F_SHAWARMA, F_SHOP_SHUT, F_KEBAB, F_VIDEO, F_TAXI, F_SHOP_BOOKIES, F_BARBER];
 
 /// The list for a row of shops on a road of this name in this district.
@@ -137,11 +136,10 @@ impl Gen {
     }
 
     /// A swing board on the pavement before the door: a board between two posts on splayed
-    /// feet, two lines of lettering on the face the street sees. It has no collider: with one,
-    /// the walkers on the High Street by the Post Office stepped round the boards there, and the
-    /// three minutes of traffic in `sim::tests::the_traffic_runs_by_the_post_office_without_crashing`
-    /// came out differently and ended in a shunt (the traffic there is that sensitive; the book
-    /// box's collider leaves it as it was).
+    /// feet, two lines of lettering on the face the street sees, solid to walk into. (It went
+    /// without a collider for a while: the walkers stepping round the boards on the High Street
+    /// changed the traffic by the Post Office enough to end in a shunt. The traffic was what was
+    /// wrong, and is mended: `sim::traffic_tests`.)
     fn swing_board(&mut self, f: &F, x: f32, base: f32, board: u32, ink: u32, lines: [&str; 2]) {
         let z = -0.75;
         let (wx, wz) = f.p(x, z);
@@ -161,6 +159,7 @@ impl Gen {
             g.sign(f, lines[0], x, 0.68, z - 0.022, px, ink);
             g.sign(f, lines[1], x, 0.68 - px * 10.0, z - 0.022, px, ink);
         });
+        self.gcoll(f, x - w - 0.03, z - 0.2, x + w + 0.03, z + 0.2, 1.0, false);
     }
 }
 

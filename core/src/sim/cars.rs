@@ -97,6 +97,15 @@ impl CarKind {
 
 pub const CAR_COLORS: [u32; 12] = [0xb01c1c, 0xe8e6de, 0xb4b8bc, 0x1f2f5a, 0x1f4a34, 0x1f6a6a, 0x5a2a6a, 0xd8b81e, 0x18191c, 0x6a1a26, 0xc4b488, 0x3a6aa8];
 
+/// How much faster than the road is driven a frightened driver goes, and the most it goes, m/s.
+const PANIC_HURRY: f32 = 4.0;
+const PANIC_MAX: f32 = 15.0;
+/// How fast a driver pushing on past what holds it up creeps, and one backing out of trouble
+/// goes, m/s: slow enough that a bump at it hurts nothing (`collide_cars` hurts a car from 4 m/s
+/// into another, `car_physics` from 5 m/s into a wall).
+const PUSH_CRAWL: f32 = 3.0;
+const REV_CRAWL: f32 = 3.0;
+
 /// What is parked or driving about: mostly small hatchbacks.
 pub(super) fn civilian_kind(r: f32) -> CarKind {
     if r < 0.27 {
@@ -452,6 +461,18 @@ impl Sim {
                     }
                 }
             }
+            // no hairpin turns while there is another way on (`graph::hairpin`)
+            let easy = on[..m].iter().filter(|k| !graph::hairpin(ai.fi, ai.ti, k.0)).count();
+            if easy > 0 && easy < m {
+                let mut j = 0;
+                for q in 0..m {
+                    if !graph::hairpin(ai.fi, ai.ti, on[q].0) {
+                        on[j] = on[q];
+                        j += 1;
+                    }
+                }
+                m = j;
+            }
             // STORY HOOK: not on to a road a story scene keeps clear while there is another way
             if !self.closed.is_empty() {
                 let open: Vec<(i32, i32)> = on[..m].iter().copied().filter(|k| !self.closed_between_to(ai.ti, k.0, trap)).collect();
@@ -480,6 +501,7 @@ impl Sim {
         let (px, pz) = (self.player.x, self.player.z);
         let (mut throttle, mut steer, mut hb) = (0.0f32, 0.0f32, false);
         let mut deploy = false;
+        let mut back_off = false;
         // the speed a trap's driver holds the horse to
         let mut pace = 0.0f32;
         ai.panic -= dt;
@@ -600,21 +622,22 @@ impl Sim {
             steer = (err * 2.2).clamp(-1.0, 1.0);
             let panic = ai.panic > 0.0;
             let trap = kind == CarKind::Trap;
+            // (a frightened driver hurries, a good bit over what the road is driven at, but still
+            // drives: slows for the turn, brakes for what is in front and gives way. Racing off
+            // at 24 m/s past everything, one car shunted at a junction ran into the next and the
+            // pile-up spread down the street: `sim::traffic_tests`)
             let mut tgt: f32 = if trap {
                 if panic { TRAP_CANTER } else { TRAP_TROT }
             } else if panic {
-                24.0
+                (graph::cruise(&ai) + PANIC_HURRY).min(PANIC_MAX)
             } else {
-                11.0
+                graph::cruise(&ai)
             };
-            if !panic && !trap {
-                tgt = graph::cruise(&ai);
-            }
             if err.abs() > 0.35 {
                 tgt = tgt.min(if trap { 2.6 } else { 6.0 });
             }
-            if s > l - 24.0 && !panic {
-                tgt = tgt.min(if trap { 3.4 } else { 7.5 });
+            if s > l - 24.0 {
+                tgt = tgt.min(if trap { 3.4 } else if panic { 9.0 } else { 7.5 });
             }
             // the bus pulls up at its stop on the way in to a junction, and stands a while
             let mut halt = false;
@@ -628,15 +651,29 @@ impl Sim {
                     }
                 }
             }
-            let mut blocked = !panic && ai.ignore <= 0.0 && self.gives_way(i, &ai);
+            let mut blocked = false;
+            // (held up by a car right in front of it rather than by a person or the give-way:
+            // one that nobody is driving, or one that it is in the way of in turn, and that one
+            // the newer of the two, so that only one of them backs off)
+            let mut stuck_on = false;
             // (after waiting a while it pushes on past whatever holds it up, as drivers do at a
-            // jammed junction; but never into somebody stood in the road, or into a motor or a
-            // horse and trap stood still that nobody is driving: it waits behind those)
-            if !panic {
+            // jammed junction: it no longer gives way, and edges past what is moving about in
+            // front of it at a crawl. But it never drives into anything right in front of it, a
+            // car or a person: pushing on at whatever speed past every car the traffic was
+            // driving, it ran into the car it had been waiting behind (`sim::traffic_tests`))
+            {
                 let pushy = ai.ignore > 0.0;
+                if pushy {
+                    tgt = tgt.min(PUSH_CRAWL);
+                }
                 let (fx, fz) = (ch.sin(), ch.cos());
-                // (measured from the middle: a bus looks as far past its own nose as a van does)
-                let reach = 5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 } + (sp.len - 4.8).max(0.0) * 0.5;
+                // (measured from the middle: a bus looks as far past its own nose as a van does;
+                // pushing on, only as far as just past its nose)
+                let reach = if pushy {
+                    sp.len * 0.5 + 1.6
+                } else {
+                    5.5 + vf.max(0.0) * 0.9 + if trap { 1.5 } else { 0.0 } + (sp.len - 4.8).max(0.0) * 0.5
+                };
                 let check = |ox: f32, oz: f32| {
                     let (rx, rz) = (ox - cx, oz - cz);
                     let ahead = rx * fx + rz * fz;
@@ -652,10 +689,6 @@ impl Sim {
                     })
                 };
                 for (k, o) in self.cars.iter().enumerate() {
-                    let standing = o.driver != Driver::Ai && o.speed() < 1.0 && !o.asleep;
-                    if pushy && !standing {
-                        continue;
-                    }
                     if k != i && in_way(o) {
                         // something slower going the same way (a trap, as often as not): sit
                         // behind it at its pace instead of braking and surging
@@ -666,6 +699,8 @@ impl Sim {
                             continue;
                         }
                         blocked = true;
+                        let mutual = graph::in_front_of(o, &self.cars[i]);
+                        stuck_on = o.driver != Driver::Ai || mutual && o.id < self.cars[i].id;
                         break;
                     }
                 }
@@ -704,6 +739,10 @@ impl Sim {
                 if ai.blocked_t > 6.0 {
                     ai.blocked_t = 0.0;
                     ai.ignore = 2.5;
+                    // nose to nose with a car that will not move (two turned round at a dead
+                    // end, two met across a junction, one left stood across the way): it backs
+                    // off a little to get round it
+                    back_off = stuck_on;
                 }
                 throttle = if vf > 0.5 { -1.0 } else { 0.0 };
             } else {
@@ -730,9 +769,15 @@ impl Sim {
         }
         let rs = self.rng.sign();
         let c = &mut self.cars[i];
+        if back_off && c.rev <= 0.0 {
+            c.rev = 1.5;
+            c.rev_steer = rs;
+        }
         if c.rev > 0.0 {
+            // backing out of trouble, it cannot see much behind it: it goes slowly (backing
+            // out at nearly 8 m/s, it hurt itself on the walls at the dead ends)
             c.rev -= dt;
-            throttle = -1.0;
+            throttle = if vf > -REV_CRAWL { -1.0 } else { 0.0 };
             steer = c.rev_steer;
             hb = false;
         } else if throttle > 0.5 && vf.abs() < 0.8 {
