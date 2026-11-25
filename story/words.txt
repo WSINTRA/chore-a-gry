@@ -61,3 +61,18 @@ divvus       "divvus"       "day"                      "DIV-us"                 
 stiggerus    "stiggerus"    "gate"                     "STIG-er-us"                    home      "-"           lav
 luller       "luller"       "to arrest"                "LULL-er"                       doing     "-"           lav
 rashai       "rashái"       "priest, minister"         "rash-EYE"                      people    "-"           lav
+# Abraham's two tellings (04 `road`, 07 `war`; DRAFT, docs/TELLINGS_SOURCES.md): the counting words
+# he uses to show the road from India in the language, and the few others they need. Spellings from
+# story/lav-wordbook.txt; respellings are guesses for the author and the Romani reviewers to correct.
+yeck         "yeck"         "one"                      "YECK"                          numbers   "-"           lav
+dui          "dui"          "two"                      "DOO-ee"                        numbers   "-"           lav
+trin         "trin"         "three"                    "TRIN"                          numbers   "-"           lav
+stor         "stor"         "four"                     "STOR"                          numbers   "-"           lav
+pansh        "pansh"        "five"                     "PANSH"                         numbers   "-"           lav
+shoav        "shoav"        "six"                      "SHOH-av"                       numbers   "-"           lav
+efta         "efta"         "seven"                    "EF-ta"                         numbers   "-"           lav
+oito         "oito"         "eight"                    "OY-toe"                        numbers   "-"           lav
+inneon       "inneon"       "nine"                     "IN-ee-on"                      numbers   "-"           lav
+bok          "bok"          "luck"                     "BOCK"                          feeling   "-"           lav
+kavvi        "kavvi"        "kettle"                   "KAV-ee"                        home      "-"           lav
+dai          "dai"          "mother"                   "DYE"                           people    "-"           lav

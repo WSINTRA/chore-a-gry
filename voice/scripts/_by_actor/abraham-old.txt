@@ -1,6 +1,6 @@
 VOICE: abraham-old (parts: The Puro, years on)
 Made by the story pipeline. Do not edit.
-68 takes, 68 recorded.
+73 takes, 68 recorded.
 
 take     01-out.n0
 scene    01-out "Out"
@@ -58,6 +58,21 @@ line     Maureen said there was an old man up at the allotments who'd been askin
 note     light; amused at himself
 file     voice/takes/04-the-old-man.n1.opus  (recorded)
 
+take     04-the-old-man.n2
+scene    04-the-old-man "The old man"
+speaker  The Puro, years on (narrator)
+line     I told him the way my dadus told me: over a kettle, leaving out the bits nobody can prove.
+romanes  dadus = DAD-us (father)
+note     old Abraham; fond of the memory, and of the kettle
+file     voice/takes/04-the-old-man.n2.wav  (not recorded yet)
+
+take     04-the-old-man.n3
+scene    04-the-old-man "The old man"
+speaker  The Puro, years on (narrator)
+line     The hanging laws stayed in the books till seventeen-eighty-three. I looked it up, after. The words are still going.
+note     a small, satisfied full stop
+file     voice/takes/04-the-old-man.n3.wav  (not recorded yet)
+
 take     05-crossing-over.n1
 scene    05-crossing-over "Crossing over"
 speaker  The Puro, years on (narrator)
@@ -99,6 +114,28 @@ speaker  The Puro, years on (narrator)
 line     I'd told him where to look. I hadn't told him what it was like to find it. A fire nobody would move him on from. Grass nobody would charge him for.
 note     quiet; the old man remembering his own first time
 file     voice/takes/07-the-approach.n3.opus  (recorded)
+
+take     07-the-approach.n4
+scene    07-the-approach "The approach"
+speaker  The Puro, years on (narrator)
+line     I told him to go and fetch the rest of them. He didn't. Not that night.
+note     old Abraham; fond
+file     voice/takes/07-the-approach.n4.wav  (not recorded yet)
+
+take     07-the-approach.n5
+scene    07-the-approach "The approach"
+speaker  The Puro, years on (narrator)
+line     He sat on by the fire till the light went, and I told him about my mother's people.
+note     and now he is careful
+file     voice/takes/07-the-approach.n5.wav  (not recorded yet)
+
+take     07-the-approach.n6
+scene    07-the-approach "The approach"
+speaker  The Puro, years on (narrator)
+line     He didn't say anything after. That was right. There's nothing to say to it. You sit with it, and you put the kavvi on.
+romanes  kavvi = KAV-ee (kettle)
+note     old Abraham, years on; quiet
+file     voice/takes/07-the-approach.n6.wav  (not recorded yet)
 
 take     08-the-ordeal.n1
 scene    08-the-ordeal "The ordeal"

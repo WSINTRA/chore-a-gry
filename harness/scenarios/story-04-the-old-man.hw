@@ -55,9 +55,9 @@ wait 0.3
 story seek 34.60
 wait 0.9
 shot 03-lesson-lesson-07-close-ladjo
-story seek 42.00
+story seek 42.60
 wait 0.3
-story seek 42.00
+story seek 42.60
 wait 0.9
 shot 03-lesson-lesson-08-full-abraham
 story play
@@ -109,10 +109,132 @@ wait 0.7
 story next
 wait 0.7
 story next
+until story_n >= 7 60
+# stage road (cut 8)
+until story_mode == cut 10
+story seek 0.16
+wait 0.3
+story seek 0.16
+wait 0.9
+shot 08-road-road-01-wide-brazier
+story seek 7.42
+wait 0.3
+story seek 7.42
+wait 0.9
+shot 08-road-road-02-wide-ladjo-abraham
+story seek 14.06
+wait 0.3
+story seek 14.06
+wait 0.9
+shot 08-road-road-03-medium-abraham
+story seek 17.82
+wait 0.3
+story seek 17.82
+wait 0.9
+shot 08-road-road-04-medium-ladjo
+story seek 22.52
+wait 0.3
+story seek 22.52
+wait 0.9
+shot 08-road-road-05-medium-abraham
+story seek 32.90
+wait 0.3
+story seek 32.90
+wait 0.9
+shot 08-road-road-06-close-abraham
+story seek 40.34
+wait 0.3
+story seek 40.34
+wait 0.9
+shot 08-road-road-07-medium-ladjo
+story seek 51.66
+wait 0.3
+story seek 51.66
+wait 0.9
+shot 08-road-road-08-close-abraham
+story seek 65.98
+wait 0.3
+story seek 65.98
+wait 0.9
+shot 08-road-road-09-full-brazier
+story seek 82.26
+wait 0.3
+story seek 82.26
+wait 0.9
+shot 08-road-road-10-close-abraham
+story seek 91.56
+wait 0.3
+story seek 91.56
+wait 0.9
+shot 08-road-road-11-medium-ladjo
+story seek 95.80
+wait 0.3
+story seek 95.80
+wait 0.9
+shot 08-road-road-12-medium-abraham
+story seek 106.50
+wait 0.3
+story seek 106.50
+wait 0.9
+shot 08-road-road-13-wide-ladjo-abraham
+story seek 124.78
+wait 0.3
+story seek 124.78
+wait 0.9
+shot 08-road-road-14-close-abraham
+story seek 139.58
+wait 0.3
+story seek 139.58
+wait 0.9
+shot 08-road-road-15-medium-abraham
+story seek 150.38
+wait 0.3
+story seek 150.38
+wait 0.9
+shot 08-road-road-16-close-abraham
+story seek 157.10
+wait 0.3
+story seek 157.10
+wait 0.9
+shot 08-road-road-17-medium-ladjo
+story seek 161.40
+wait 0.3
+story seek 161.40
+wait 0.9
+shot 08-road-road-18-close-abraham
+story seek 170.22
+wait 0.3
+story seek 170.22
+wait 0.9
+shot 08-road-road-19-full-brazier
+story seek 184.98
+wait 0.3
+story seek 184.98
+wait 0.9
+shot 08-road-road-20-close-abraham
+story seek 194.04
+wait 0.3
+story seek 194.04
+wait 0.9
+shot 08-road-road-21-medium-ladjo
+story seek 198.54
+wait 0.3
+story seek 198.54
+wait 0.9
+shot 08-road-road-22-medium-abraham
+story seek 206.68
+wait 0.3
+story seek 206.68
+wait 0.9
+shot 08-road-road-23-wide-ladjo-abraham
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
 # the scene is done and has left its mark
 until story_done ~ 04-the-old-man 20
 wait 1.0
-shot 08-end
+shot 09-end
 expect story_flags ~ lesson.one
 expect story_flags ~ slice.done
 expect story_known ~ dik
