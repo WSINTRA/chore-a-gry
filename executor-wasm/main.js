@@ -387,7 +387,7 @@ let cashShown = 0
 let places = { lm: [] }
 const mapView = { scale: 1.15, big: false }
 const LM_COLORS = { church: '#fff', market: '#ffd23f', busstation: '#4aa3ff', scrapyard: '#c8661e', football: '#fff', pub: '#ffb45a', postoffice: '#ff5a4a', chippy: '#ffd23f', shops: '#ffd23f',
-  pier: '#f3b0c6', amusements: '#f3b0c6', viaduct: '#d79c80', mast: '#ff5a4a', trig: '#fff', enginehouse: '#c7b5a3', fair: '#ffd23f', coursing: '#cfe8a0', horses: '#cfe8a0', farm: '#e8cf9a' }
+  pier: '#f3b0c6', amusements: '#f3b0c6', viaduct: '#d79c80', mast: '#ff5a4a', trig: '#fff', enginehouse: '#c7b5a3', folly: '#e8d8b0', fair: '#ffd23f', coursing: '#cfe8a0', horses: '#cfe8a0', farm: '#e8cf9a' }
 
 function setMap(big, scale) {
   mapView.big = big; mapView.scale = scale

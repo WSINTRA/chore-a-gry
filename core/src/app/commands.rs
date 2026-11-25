@@ -99,7 +99,7 @@ pub(super) fn lineup(sim: &mut Sim) {
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "sheep", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
+    "tp", "face", "look", "speed", "seed", "time", "cap", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "sheep", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
 ];
 
 impl App {
@@ -160,6 +160,9 @@ impl App {
                 self.render.fx.reseed(n);
             }
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
+            // `cap on|rain|off`: the cloud on The Quarry's top, and the rain in town after it
+            // (`weather::Cap`)
+            "cap" => self.cap.command(word),
             // renderer tuning, for the client to pick up (`gfx <name> <value>`; see webgpu/src/sky.rs)
             // (`fx_<name>` settings are the core's own: fire and smoke, `fx.rs`)
             "gfx" if !word.is_empty() => {

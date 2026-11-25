@@ -122,6 +122,7 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 | `farm` | the farmyard: house, barn, the farmer's car, a track to the road from the gate; the yard's open side faces its nearest road and stands back from every road (`layout::farm_yard`) |
 | `green` `bridge` `place` `prison` | a name on the map (a green may have a tethered cob; the prison its gate lodge) |
 | `hide` | the atching-place the families keep (`town/camp.rs`): on its `pitch` area, a fire spot (blackened stones, a kettle iron with the kettle on, logs to sit on) towards the back away from the lane, two bow-top wagons drawn up behind it, a 90s touring caravan beside them, two cobs on tethers, harness over a rail, washing on a line, a wood pile, crates and a garden chair round the fire, and three cobs on the top of the nearest `paddock` (its highest ground through its middle), which is fenced post-and-rail; stand-ins for the wagons and the caravan in `place_far` |
+| `folly` | the shooting box (`places::folly`): a little domed stone prospect house on the point, its doorway down its hill (away from the nearest `hill`'s summit), dark inside, door and shutters gone; it wants a `pitch` area for its terrace; a stand-in always drawn in `place_far` |
 | `gate` | gateposts: moved onto the nearest road's centre line (a lane, where it leaves a bigger road), two stone pillars either side of it with a few yards of dry-stone wall off each; its face looks along the lane, away from the road |
 | `phonebox` | a red kiosk (the `PhoneBox` prop), lit after dark by its own ceiling lamp and a spill of light from the door (its panes are real glass, their own surface: `assets/MAPS.md` "Glass"): moved to the back of the pavement of the nearest road that traffic uses, its door to the road |
 | `door` | a name on somebody's front door: moved onto the front door of the nearest council house (`Semi`, `Row` plots), its face to the road; nothing is built (`place` stands you on the pavement looking at it) |
@@ -256,7 +257,9 @@ not loaded, so they neither pop in at 320 m nor show through the real building; 
 (`FarCell::lit`, `lit_soft`, shown only when the lamps are on) the lit windows on the houses'
 fronts, every street lamp with its pool of orange on the road, the illuminations along the
 Front and the red lights on the power station. The renderer draws these out to 1.9 km
-(`render.rs`, `Far`). A new kind of place wants a line in `place_far` as well as its builder, or
+(`render.rs`, `Far`); and wherever the camera is, the tiles a `hill` covers (`town::hill_cells`,
+so The Quarry stands on the skyline from the pier, 2.3 km off) with its crag's blocks as stand-ins
+always drawn a little inside the real ones (`quarry::far`). A new kind of place wants a line in `place_far` as well as its builder, or
 it will pop in at 320 m: `far_tile` asks it for the sites in a tile and for the places without a
 site whose point is in it (the viaduct's deck and piers and its lamps, the kiosk and its light,
 the gateposts, the camp's paddock fence).
@@ -272,4 +275,5 @@ The second half of `docs/STORY.md` is played at these (scenes name them in `plac
 | `The Phone Box, Kiln Garth` | `phonebox` | the back of Church Street's west pavement at the corner of the Kiln Garth terraces, across from the market (-667, -645) | `phone-box` |
 | `The Moor Lane` | `gate` | the gateposts where Raven Gill Lane (a track) leaves Raven Howe Road below the mast (-1858, -1254) | `moor-camp` |
 | `The Camp, Raven Gill` | `hide` | the end of Raven Gill Lane in the fold beyond Raven Howe (-2556, -1566), on its pitch `Raven Gill`, the grazing `Raven Gill Intake` beside it climbing the ridge to the west (the fold is the `rise` lines: a dip 3 m deep round the pitch, the ridge 13 m high 64 m west of the camp's point, a bank 5 m high to the north) | `moor-camp`, `ending-camp` |
+| `The Quarry`, `The Shooting Box`, `Quarry Car Park`, `Keld Wood Gate` | `trig`, `folly`, `place`, `gate` | the summit of The Quarry (-1950, 250), 146 m; the shooting box on its south-west shoulder; the car park off Keld Lane (-2051, -310) on its `pitch` with the trust's board ("National Trust Me Bro"); the gate where Quarry Lane meets Keld Wood Path. The hill's paths: Quarry Lane, Keld Wood Path, Quarry Steps (from the col), Folly Path, Rigg Path (on over Blea Rigg past the mine). Its rock, gates, boards and the mine's traces are `town/quarry.rs`; the cap of cloud before rain is `weather.rs` (harness `cap`) | `quarry` |
 | `Maureen's door`, `Number 14 Garth Road`, `Number 31 Garth Road` | `door` | front doors on Garth Road, the first two on the west side facing The Green and Back Green, the third on the east side south of The Green | `safe-houses` |

@@ -22,9 +22,9 @@ wait 3
 shot quarry-from-the-pier
 # (R12) the town's open places with a clear view west: Carr Lane Rec, Bank Top Gardens at the
 # top of Staithe Bank, the market itself
-tp -695 -35 0
+tp -695 -27 0
 wait 4
-photo -695 2 -35 -1950 0 250
+photo -695 2 -27 -1950 0 250
 wait 3
 shot quarry-from-carr-lane-rec
 tp -280 -645 0
@@ -113,6 +113,48 @@ wait 4
 placecam 25 14 2.2 2.6 shooting box
 wait 3
 shot quarry-shooting-box
+photo off
+# --- the old workings (R14): the mine's drift mouth and magazine, the jet pits below the col
+tp -1670 860 0
+wait 4
+photo -1660 2 858 -1680 1.5 880
+wait 3
+shot quarry-mine-drift-mouth
+photo -1645 2 925 -1658 1 912
+wait 2
+shot quarry-mine-magazine
+tp -1697 462 0
+wait 4
+photo -1730 4 430 -1697 0 462
+wait 3
+shot quarry-jet-pits
+photo off
+# --- the cap (R16): the cloud gathers on the top, the slopes below clear; then rain in town
+tp -695 -27 0
+wait 3
+cap on
+wait 22
+photo -695 2 -27 -1950 0 250
+wait 2
+shot quarry-cap-cloud
+cap rain
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -700 2 -600
+wait 3
+shot quarry-cap-rain-in-town
+cap off
+photo off
+# --- the view from the top after dark (R17)
+time 22
+tp -1950 250 0
+wait 4
+photo -1950 2 250 -600 0 -600
+wait 3
+shot quarry-summit-to-town-night
+photo -1950 2 250 -40 30 -1090
+wait 2
+shot quarry-summit-to-works-night
 photo off
 # --- dawn and dusk
 time 6.25

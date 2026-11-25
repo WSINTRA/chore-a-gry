@@ -155,6 +155,19 @@ road path "Keld Wood Path" : -1902,58 -1880,95 -1852,111 -1838,150 -1843,175 -18
 road path "Quarry Steps" : -1856,508 -1872,462 -1888,420 -1903,379 -1916,335 -1928,300 -1937,276 -1941,252
 # on from the col over Blea Rigg's north end, past the jet pits and the old mine, to Mine Road
 road path "Rigg Path" : -1856,508 -1810,580 -1760,660 -1700,760 -1630,850
+# the old workings (R14): Blea Rigg Mine plays the hill's ironstone mine. Its spoil heap, the bank
+# its blocked drift mouth is cut into (town/quarry.rs MINE), the trackbed of its tramway running
+# down towards the line, and the hummocky jet pits below the col
+rise 5 24 : -1598,902
+rise 4 16 : -1688,890
+rise 1.1 7 : -1612,812 -1540,775 -1440,705 -1350,640 -1306,612
+rise -1.6 6 : -1705,455
+rise -1.4 5 : -1690,470
+rise -1.8 6 : -1714,476
+rise -1.3 5 : -1682,447
+rise 1.0 5 : -1697,446
+rise 0.9 4 : -1721,462
+rise 1.1 5 : -1678,462
 road path "Folly Path" : -1937,276 -1960,288 -2000,282 -2045,268 -2090,246 -2120,232 -2150,200 -2190,120 -2240,0
 # the shooting box on its terrace below the path down the south-west shoulder
 area pitch "The Shooting Box" : -2152,216 -2136,216 -2136,232 -2152,232

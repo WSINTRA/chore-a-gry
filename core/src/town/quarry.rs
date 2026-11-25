@@ -49,6 +49,46 @@ pub(super) fn build(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
         gates(g, n, h, x0, z0);
     }
     car_park(g, n, x0, z0);
+    mine_traces(g, x0, z0);
+}
+
+/// The old mine's traces (with Blea Rigg Mine's engine house, `places::engine_house`): the
+/// blocked drift mouth in its bank (a `rise` in `network.txt`), looking out from it, and the
+/// ruined powder magazine, where they stand.
+pub(crate) const MINE: [(f32, f32); 2] = [(-1680.0, 879.0), (-1658.0, 912.0)];
+
+fn mine_traces(g: &mut Gen, x0: f32, z0: f32) {
+    let (m, mag) = (MINE[0], MINE[1]);
+    if mine(x0, z0, [m.0, m.1]) {
+        // the portal: a stone face set into the bank, piers and a lintel round an opening
+        // boarded up long since, looking away from the bank's middle
+        let out = unit(sub([m.0, m.1], [-1688.0, 890.0]));
+        let f = F::facing(m.0, m.1, out);
+        let gy = ground_y(m.0, m.1);
+        g.lifted(gy, |g| {
+            g.tblock(&f, T_STONE, -3.0, -0.3, 3.0, 1.5, -1.0, 3.6);
+            g.cbox(&f, 0x14120e, -1.1, -0.34, 1.1, -0.28, 0.0, 2.3);
+            for k in 0..6 {
+                let y = 0.1 + k as f32 * 0.37;
+                g.cbox(&f, [0x4a3a2a, 0x5a4632, 0x3e3024][k % 3], -1.05, -0.4, 1.05, -0.34, y, y + 0.32);
+            }
+            g.tblock(&f, T_STONE, -1.4, -0.5, 1.4, -0.3, 2.3, 2.8);
+            g.coll(&f, -3.0, -0.3, 3.0, 1.5, 3.6, true);
+        });
+    }
+    if mine(x0, z0, [mag.0, mag.1]) {
+        // the powder magazine: a little square of thick stone walls, roofless, broken down
+        // unevenly, its doorway away from the mine
+        let f = F::new(mag.0, mag.1, 1);
+        let gy = g.level(&f, -1.8, -1.8, 1.8, 1.8);
+        g.lifted(gy, |g| {
+            let t = 0.45;
+            for (x0, z0, x1, z1, top) in [(-1.8f32, -1.8f32, -0.5f32, -1.8 + t, 2.1f32), (0.5, -1.8, 1.8, -1.8 + t, 1.5), (-1.8, 1.8 - t, 1.8, 1.8, 2.4), (-1.8, -1.8 + t, -1.8 + t, 1.8 - t, 1.9), (1.8 - t, -1.8 + t, 1.8, 1.8 - t, 1.2)] {
+                g.tblock(&f, T_STONE, x0, z0, x1, z1, -0.6, top);
+                g.coll(&f, x0, z0, x1, z1, top, true);
+            }
+        });
+    }
 }
 
 /// The crag: its blocks (`hill::crag_blocks`), each standing on the scree with its face looking
@@ -332,7 +372,7 @@ fn trust_board(g: &mut Gen, p: P, face: P, big: bool) {
         for x in [-0.85f32 * k, 0.85 * k] {
             g.cbox(&f, 0x3a2416, x - 0.05, -0.05, x + 0.05, 0.05, 0.0, 2.0 * k);
         }
-        let (y0, y1) = (0.95 * k, 2.0 * k);
+        let (y0, y1) = (if big { 0.62 } else { 0.95 * k }, 2.0 * k);
         g.cbox(&f, brown, -1.0 * k, -0.06, 1.0 * k, -0.02, y0, y1);
         g.cbox(&f, 0xe8e2d0, -0.98 * k, -0.065, 0.98 * k, -0.06, y1 - 0.03 * k, y1 - 0.02 * k);
         // the emblem: the roundel as four crossed bars, and the hill stepped in from the left
@@ -352,6 +392,10 @@ fn trust_board(g: &mut Gen, p: P, face: P, big: bool) {
         g.sign(&f, "NATIONAL TRUST ME BRO", 0.0, y1 - 0.72 * k, -0.075, 0.0115 * k, txt);
         if big {
             g.sign(&f, "CAR PARK", 0.0, y1 - 0.92 * k, -0.075, 0.009, txt);
+            // and the old saying, under a rule
+            g.cbox(&f, 0xe8e2d0, -0.7, -0.065, 0.7, -0.06, 0.99, 1.0);
+            g.sign(&f, "WHEN THE QUARRY WEARS A CAP,", 0.0, 0.84, -0.075, 0.0078, txt);
+            g.sign(&f, "LET SKELBY BEWARE OF A CLAP", 0.0, 0.7, -0.075, 0.0078, txt);
         }
         g.coll(&f, -1.0 * k, -0.1, 1.0 * k, 0.1, 2.0 * k, false);
     });

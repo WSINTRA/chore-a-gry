@@ -35,6 +35,7 @@ pub mod stealth;
 pub mod story;
 pub mod sun;
 pub mod tex;
+pub mod weather;
 pub mod town;
 pub mod world;
 

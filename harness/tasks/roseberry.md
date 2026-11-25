@@ -45,7 +45,7 @@ side for each task.
 
   Fixed when the scenario runs to the end on the WebGPU client and gives every shot listed.
 
-- [ ] **R2 Make room for the hill.**
+- [x] **R2 Make room for the hill.** Done: High Rigg Farm to (-1720,-180), Rigg Foot Farm to (-2440,170) west of Keld Lane (Cold Keld's outline reaches z 280, so not (-2450,300)); generated lanes kept 370 m off the summit (`Hill::keeps`); the hill's blocks in landuse.txt and areas.txt (The Quarry, Keld Wood); the fields on the hill take their kind from `Hill::cover`.
   - Move High Rigg Farm (−1960, 40). It would stand in Newton Wood.
   - Move Rigg Foot Farm (−1800, 440). It would stand on the col. Put it on the south-west
     shoulder as the Airey Holme farm, about (−2450, 300), clear of Cold Keld's outline, facing
@@ -64,7 +64,7 @@ side for each task.
   - `cargo test roads:: plan` passes;
   - the two farms' jobs (hay, horses) still work (`job-hay`).
 
-- [ ] **R3 The shape of the hill.**
+- [x] **R3 The shape of the hill.** Done: `hill "The Quarry" -1950,250 quarry` (`roads/hill.rs`, `core/map/quarry.txt`), the south and south-west shoulders cut short so they come down before Cold Keld; Blea Rigg's north end 118-124 m; tests `the_quarry_stands_where_the_research_puts_it` (146 +- 3, col 100 +- 5, plain 22-42).
   - Add an authored hill on top of `world::terrain_base` (`roads/ground.rs`). Use the `rise` line
     if that work has landed on main. Otherwise add a new `network.txt` line, something like
     `hill "<name>" -1950,250 bearing=70 scale=0.55`, documented in `core/MAP.md`, that reads the
@@ -86,7 +86,7 @@ side for each task.
   - `cargo test -p chore_core --release` passes, including the plan's height tests and
     `town_streets_are_gentle_and_the_front_is_flat`.
 
-- [ ] **R4 The collapsed face.**
+- [x] **R4 The collapsed face.** Done (`hill::crag_blocks`, `town/quarry.rs`): shots `quarry-face-from-the-scree`, `quarry-face-close`.
   - The crag runs from game bearing 330° to 40°, 15 to 35 m from the summit, falling from about
     140 to 125 m. Below it is a scree apron at about 35° down to about 80 m, 140 m out.
   - Limit the heightfield to about 50° (5 m per 4 m cell) and stand rock meshes along the line for
@@ -101,7 +101,7 @@ side for each task.
   - the player cannot walk up through the crag, but can come down the scree slowly;
   - no stretched or torn ground triangles show in `topping-face-close`.
 
-- [ ] **R5 The sandstone cap and the summit.**
+- [x] **R5 The sandstone cap and the summit.** Done: `place trig "The Quarry"`, outcrops and beds, the pit a `rise`.
   - The narrow summit ridge running game 160° from the summit (to (−1903, 379)) with sandstone
     slabs and outcrops.
   - The summit quarry pit at (−1930, 259).
@@ -114,7 +114,7 @@ side for each task.
   - `map_overview` lists the place;
   - `every_named_place_can_be_reached` passes.
 
-- [ ] **R6 The vegetation zones.**
+- [x] **R6 The vegetation zones.** Done (`Hill::cover`; T_BRACKEN, T_SCAR, T_CRAG).
 
   | Height | Cover |
   | --- | --- |
@@ -129,7 +129,7 @@ side for each task.
   (fields, dark wood, bracken green, brown-purple top), and the near shots show the right ground
   under foot.
 
-- [ ] **R7 Newton Wood.**
+- [x] **R7 Newton Wood.** Done as Keld Wood (the name keeps to Cold Keld, which plays Newton).
   - Broadleaved wood (oak, birch) on the lower north and west slopes. It runs about from game
     bearing 330° to 50°, 150 to 330 m from the summit, between about 40 and 90 m up. The middle is
     about (−1928, 3).
@@ -140,7 +140,7 @@ side for each task.
   wood on its steep side, the trees cover the toe of the scree, and the `far` scenario shows the
   wood as a blob.
 
-- [ ] **R8 Paths and steps.** Add `road path` lines for:
+- [x] **R8 Paths and steps.** Done: Quarry Lane, Keld Wood Path, Quarry Steps, Folly Path, Rigg Path (`graph::hill_path_surface`). Add `road path` lines for:
   - **the west path:** from the car park up the lane (R11), through the wood gate and the wood, out
     onto the open flank, up beside the crag (on its south side) to the ridge;
   - **the east steps:** from the col (−1856, 508) up the summit ridge's east end to the summit, as
@@ -160,7 +160,7 @@ side for each task.
   - the paths show as pale lines in `topping-from-the-bypass`;
   - `cargo test roads::` passes.
 
-- [ ] **R9 The shooting box.**
+- [x] **R9 The shooting box.** Done: kind `folly`, `places::folly`, `place_far`.
   - A new place kind (`folly`) at (−2131, 218), on a small levelled terrace (like `pitch`) about
     90 m up.
   - The building: about 4.5 m square, single storey, coursed dressed sandstone on a plinth, a
@@ -172,7 +172,7 @@ side for each task.
   Fixed when `topping-shooting-box` shows the domed folly on its terrace below the summit, the
   far shots show it as a small light box on the slope, and it does not pop in at 320 m.
 
-- [ ] **R10 Walls, fields and gates.**
+- [x] **R10 Walls, fields and gates.** Done: intake and wood walls from the fields, kissing gates, the col's moor wall and gate, the south fence.
   - A dry-stone intake wall round the hill at about 60 to 70 m, with the generated fields below
     it.
   - Kissing gates or stiles where the paths cross the walls.
@@ -183,7 +183,7 @@ side for each task.
   path crosses a wall, and the patrol (`patrol-fields-above`) finds no wall or hedge floating on
   the steep ground.
 
-- [ ] **R11 The car park and the village approach.**
+- [x] **R11 The car park and the village approach.** Done: Quarry Car Park with the "National Trust Me Bro" board (our own emblem) and the saying under it; the fingerpost arm "The Quarry".
   - A small gravel car park off Keld Lane at about (−2080, −290). Make it an `area` like `pitch`,
     levelled, with a low stone wall, a bin and an estate or National Trust board (the author
     decides which), and parked cars.
@@ -201,7 +201,7 @@ side for each task.
   Fixed when the hill is clearly seen as the crooked cone from at least the Market Place, The
   Green and the pier.
 
-- [ ] **R13 The skyline stand-in.**
+- [x] **R13 The skyline stand-in.** Done: `town::hill_cells` drawn by the far map from anywhere, the crag's blocks as stand-ins, the far plane 3.2 km.
   - Add a `graph::place_far` line for the hill: a low-poly silhouette with the crag, the cap and
     the trig, made from the same ray table.
   - Draw it beyond the far map's ring as well: `FAR_R` is about 1.9 km, and the camera's far plane
@@ -216,7 +216,7 @@ side for each task.
   - driving west on Moor Road from the town centre, it never pops in;
   - `topping-dusk-from-market-place` shows it dark against the afterglow.
 
-- [ ] **R14 Traces of the mine and the jet workings.**
+- [x] **R14 Traces of the mine and the jet workings.** Done: drift mouth, magazine, spoil heap, tramway trackbed, jet pits (`network.txt` rises, `quarry::mine_traces`).
   - Use Blea Rigg Mine (−1640, 840) as the Topping's ironstone mine.
   - Add a blocked drift mouth, a spoil heap and a ruined powder magazine on the moor side.
   - Add hummocky jet pits near the col at about (−1697, 462).
@@ -226,7 +226,7 @@ side for each task.
   Fixed when there is a shot of each (add them to `topping`) and the patrol finds nothing
   floating.
 
-- [ ] **R15 (Needs the author's say) The monument on the neighbouring moor.**
+- [-] **R15 (Needs the author's say) The monument on the neighbouring moor.** The author said no (no Cook's monument echo): skipped.
   - An obelisk, about 15 m, on Blea Rigg's top near the trig (−1500, 780): the Cook's Monument
     echo.
   - It is a real man's memorial. The author decides whether it is Cook's, a generic "navigator's
@@ -236,7 +236,7 @@ side for each task.
   Fixed when the summit shot looking south-east (add `topping-summit-to-blea-rigg`) shows it on
   the skyline.
 
-- [ ] **R16 The cap cloud.** "When Roseberry Topping wears a cap, let Cleveland then beware of a
+- [x] **R16 The cap cloud.** Done: `weather.rs`, harness `cap on|rain|off`; the saying on the car park board. "When Roseberry Topping wears a cap, let Cleveland then beware of a
   clap."
   - Now and then, a cloud cap sits on the summit: a soft cloud puff or a local band of fog round
     the top 20 m (WebGPU `sky.rs`, or a billboard in the scene).
@@ -246,7 +246,7 @@ side for each task.
   Fixed when a `topping-cap-cloud` shot from the Market Place shows the summit hidden in a cap of
   cloud while the slopes below are clear, and a later shot shows rain in town.
 
-- [ ] **R17 The summit view.**
+- [x] **R17 The summit view.** Done: shots at noon and 22:00; the haze left as it is (see the report).
   - From the trig, the whole town should be in view: the works, the power station's towers, the
     sea and the pier, Raven Howe's mast, Blea Rigg.
   - After dark: the lit windows, the lamps and the red lights on the towers.
@@ -265,7 +265,18 @@ side for each task.
   Fixed when the job or scene can be done start to finish in its own scenario, and the story
   pipeline checks pass (`node harness/story.mjs`).
 
-- [ ] **R19 On the map and in the names.**
+  **Proposal (not built; the author decides):** an optional walk with Abraham after his first
+  lessons, "Up the Quarry". He asks for a lift to Quarry Car Park (the trap or a motor, a
+  `Net::place_spot` there already), and the two walk up Keld Wood Path to the trig. At the top he
+  points out what is below and gives the Romanes for it (water and the sea, the houses, the
+  roads, the country beyond, the horses on Blea Rigg: words checked against the Lav wordbook
+  and kratylos.org first), and Ladjo says one plain line about the town that has him down as dirt
+  looking small from up here. If the cap is on (`weather::Cap`), Abraham reads the weather, not
+  fate: "It's wearing its cap. We'll be wet before we're down." No legend, no Odin: weather lore
+  and the view. Reward: the words learnt, nothing else. A scene file in `story/`, a scenario that
+  walks it, the lines to the voice scripts.
+
+- [x] **R19 On the map and in the names.** Done: the places on `M` and in `map_overview`, the area names, MAP.md and map.md.
   - The hill's name on the `M` map and in `map_overview`.
   - The area name shows when you stand on it (`world::street_at`).
   - The car park on the page's map.
