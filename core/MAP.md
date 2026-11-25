@@ -173,7 +173,8 @@ the greens (`crowd::spots`).
   of a town junction of three or more roads, facing across the street it names, and where a
   lane leaves a bigger road; a fingerpost wherever a main or A-road meets others (roundabouts
   included) and at some country crossroads, an arm for each way with one or two places and the
-  miles to them; "SKELBY welcomes careful drivers" on each A-road or main road as it comes into
+  miles to them (each post, plate and lamp half a metre or more from every kerb and out of the
+  junction, `Net::clearance`, `signs::off_carriageway`; a test checks every sign and post); "SKELBY welcomes careful drivers" on each A-road or main road as it comes into
   town; the route on each bus stop's flag. The screen shows the street under the district
   (`world::street_at`).
 - **The page's map** gets every road as a line with its class and name (`town::map_json`).

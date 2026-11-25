@@ -305,9 +305,20 @@ from `report.html` and from the frames.
   3:38 a saloon in the middle of the Market Place, which the stall job's "stock from the van"
   marker points at (`frames/t00218.jpg`); Sophi's van with wheels on the pavement (0:32, 4:04).
   Re-check after the parked-cars merge. Fixed when: none of these in a re-run.
-- [ ] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
+- [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
+  **Done.** The post went 6 m along the first road out from the junction, on its right; where
+  that road's corner is still the junction's (Garth Road coming up to Staithe Bank, five arms) it
+  stood on the junction's tarmac. Fix: `Net::clearance` (how far a point is outside every
+  carriageway, roundabout ring and plain junction's rim, `Net::junction_rim`); the fingerpost
+  takes the first spot along the roads out that is half a metre clear (`signs::off_carriageway`),
+  so do the name plates; guard-rail panels in a carriageway are left out (Langrigg School's gate,
+  the High Street signals by Coble Row), the promenade lamps on The Front stand clear of its kerb
+  and the town signs' boards half a metre from the kerb. Tests
+  `town::signs::tests::fingerposts_and_name_plates_stand_off_the_carriageway` and
+  `town::graph::tests::every_sign_and_post_keeps_off_the_carriageway` (every post, sign, lamp,
+  pole, cabinet and railing panel in the town). Shots: `fix-town` 03/04 before and after.
 - [ ] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
   `frames/t00116.jpg`), tree foliage (`05` 2:07, `t00127.jpg`), a stall awning (`06-market-day`
   3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an

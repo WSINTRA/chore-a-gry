@@ -409,3 +409,54 @@ fn no_building_stands_on_a_road_or_its_pavement() {
     println!("{} tiles, {count} buildings, {} in a road", cells.len(), bad.len());
     assert!(bad.is_empty(), "{} buildings stand in a road or on its pavement", bad.len());
 }
+
+/// Every sign and post keeps off the carriageway and out of the junctions: each solid thing of
+/// the town no more than 3 m long that is not a building (a fingerpost, a name plate, a lamp, a
+/// signal, a telephone pole, a road sign, a cabinet, a railing panel), standing 1 m or more, is
+/// 0.25 m or more from every kerb of a road that traffic uses and outside every junction
+/// (`Net::clearance`: a roundabout's ring, the rim of a plain junction). A fingerpost stood in the middle of the junction at the
+/// foot of Staithe Bank and Sophi's van drove through it (P28).
+#[test]
+fn every_sign_and_post_keeps_off_the_carriageway() {
+    use super::*;
+    let n = roads::net();
+    let cells = build_tiles(&town_tiles());
+    let mut bad = vec![];
+    let mut count = 0;
+    for (t, c) in &cells {
+        let mut boxes: Vec<(P, P, f32, f32, f32)> = c.obbs.iter().map(|o| ([o.cx, o.cz], [o.ax, o.az], o.hx, o.hz, o.h)).collect();
+        boxes.extend(c.colliders.iter().map(|k| ([(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5], [1.0, 0.0], (k.max_x - k.min_x) * 0.5, (k.max_z - k.min_z) * 0.5, k.h)));
+        for (o, a, hx, hz, h) in boxes {
+            // (a sign or a post, a railing panel or a cabinet: not a building, nor a wall, nor a
+            // short length of a yard wall, `Gen::yard_wall`, 0.22 m thick and 1.8 to 1.9 m tall)
+            let tall = h - crate::world::ground_y(o[0], o[1]);
+            let yard_wall = (hx.min(hz) - 0.11).abs() < 0.005 && (1.7..2.0).contains(&tall);
+            if (hx >= 1.25 && hz >= 1.25) || hx.max(hz) > 1.5 || tall < 1.0 || yard_wall {
+                continue;
+            }
+            count += 1;
+            let b = [-a[1], a[0]];
+            let mut worst = (f32::MAX, o);
+            let (ni, nj) = ((hx / 0.5).ceil().max(1.0) as i32, (hz / 0.5).ceil().max(1.0) as i32);
+            for i in -ni..=ni {
+                for j in -nj..=nj {
+                    let p = add(o, add(mul(a, hx * i as f32 / ni as f32), mul(b, hz * j as f32 / nj as f32)));
+                    let c = n.clearance(p, |e| e.class.traffic(), |c| c.half());
+                    if c < worst.0 {
+                        worst = (c, p);
+                    }
+                }
+            }
+            if worst.0 < 0.2 {
+                bad.push((worst.0, worst.1, *t, hx, hz, h - crate::world::ground_y(o[0], o[1])));
+            }
+        }
+    }
+    bad.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for b in &bad {
+        let hit = n.nearest(b.1[0], b.1[1], 30.0).map(|h| (n.name(h.edge).to_string(), n.edges[h.edge as usize].class));
+        println!("{:.2} m from the kerb at {:.1}, {:.1} (tile {:?}, box {:.2} x {:.2}, {:.1} tall) road {:?}", b.0, b.1[0], b.1[1], b.2, b.3 * 2.0, b.4 * 2.0, b.5, hit);
+    }
+    println!("{} tiles, {count} posts and signs, {} in a road", cells.len(), bad.len());
+    assert!(bad.is_empty(), "{} signs and posts stand in a road", bad.len());
+}

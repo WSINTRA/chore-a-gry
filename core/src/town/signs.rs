@@ -247,7 +247,9 @@ pub fn town_signs() -> &'static Vec<(P, P)> {
                     let at = s - into * 35.0;
                     if at > ed.ta + 2.0 && at < ed.len - ed.tb - 2.0 {
                         let sp = Spot { e: e as u32, s: at, side: into };
-                        let p = n.out(sp, ed.class.half() + ed.class.verge().max(1.4) * 0.7 + 0.4);
+                        // (its board, 2.4 m wide, faces the traffic: its near end half a metre
+                        // from the kerb at least)
+                        let p = n.out(sp, (ed.class.half() + ed.class.verge().max(1.4) * 0.7 + 0.4).max(ed.class.half() + 1.75));
                         if !town(p) && !v.iter().any(|q| dist(q.0, p) < 300.0) {
                             v.push((p, mul(n.lane_dir(sp), -1.0)));
                         }
@@ -287,9 +289,22 @@ pub fn plates_at(ni: u32) -> Vec<(P, P, &'static str)> {
             _ => continue,
         };
         let l = left(arm.d);
-        out.push((add(add(arm.p, mul(arm.d, 3.5)), mul(l, o)), mul(l, -1.0), name));
+        // just round the corner, or further along where the corner is still the junction's
+        let Some(p) = [3.5, 6.0, 9.0, 13.0].iter().map(|s| add(add(arm.p, mul(arm.d, *s)), mul(l, o))).find(|p| off_carriageway(n, *p, PLATE_REACH)) else { continue };
+        out.push((p, mul(l, -1.0), name));
     }
     out
+}
+
+/// How far from its middle a name plate reaches (its posts, or the end of the plate), and a
+/// fingerpost's post.
+const PLATE_REACH: f32 = 0.8;
+const POST_REACH: f32 = 0.15;
+
+/// Does something standing at `p`, reaching `r` metres from it, keep half a metre off every
+/// carriageway that traffic uses, out of every junction and roundabout (`Net::clearance`)?
+pub(crate) fn off_carriageway(n: &Net, p: P, r: f32) -> bool {
+    n.clearance(p, |e| e.class.traffic(), |c| c.half()) >= r + 0.5
 }
 
 /// The fingerpost at a junction, if it has one: where it stands (on the pavement or verge of
@@ -302,11 +317,20 @@ pub fn fingerpost_at(ni: u32) -> Option<(P, Vec<(P, String)>)> {
     }
     let nd = &n.nodes[ni as usize];
     let town = n.layout.district_at([nd.x, nd.z]).is_some();
+    // on the first road out that has a place for it clear of the carriageways: 6 m past the
+    // corner, or further along (the first road's corner may still be the junction itself, or the
+    // next road's carriageway where two meet at a narrow angle: one stood in the middle of the
+    // junction at the foot of Staithe Bank, P28)
     let a = arms(n, ni);
-    let arm = a.iter().find(|a| a.class.traffic() && !n.edges[a.e as usize].oneway)?;
-    let c = arm.class;
-    let o = if c.pavement() > 0.0 && (town || c != Class::A) { c.corridor() - 1.0 } else { c.half() + c.verge().max(1.2) * 0.7 + 0.3 };
-    Some((add(add(arm.p, mul(arm.d, 6.0)), mul(left(arm.d), -o)), fp))
+    a.iter()
+        .filter(|a| a.class.traffic() && !n.edges[a.e as usize].oneway)
+        .flat_map(|arm| {
+            let c = arm.class;
+            let o = if c.pavement() > 0.0 && (town || c != Class::A) { c.corridor() - 1.0 } else { c.half() + c.verge().max(1.2) * 0.7 + 0.3 };
+            [6.0, 9.0, 12.0, 16.0].map(|s| add(add(arm.p, mul(arm.d, s)), mul(left(arm.d), -o)))
+        })
+        .find(|p| off_carriageway(n, *p, POST_REACH))
+        .map(|p| (p, fp))
 }
 
 /// Everything a tile owns in the way of signs: the name plates and the fingerposts of the
@@ -332,5 +356,41 @@ pub(super) fn tile_signs(g: &mut Gen, x0: f32, z0: f32) {
             g.town_sign(&F::facing(p[0], p[1], *f));
             super::furniture::limit_sign(g, *p, *f);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every fingerpost and name plate stands off the carriageway and out of the junction: its
+    /// post half a metre and more from every kerb of a road that traffic uses, outside every
+    /// roundabout's ring and every plain junction's rim (`Net::clearance`). The fingerpost at the
+    /// foot of Staithe Bank, where Garth Road comes up to it, stood in the middle of the junction
+    /// and Sophi's van drove through it (P28).
+    #[test]
+    fn fingerposts_and_name_plates_stand_off_the_carriageway() {
+        let n = roads::net();
+        let (mut posts, mut plates) = (0, 0);
+        for ni in 0..n.nodes.len() as u32 {
+            if let Some((p, _)) = fingerpost_at(ni) {
+                let c = n.clearance(p, |e| e.class.traffic(), |c| c.half());
+                assert!(c >= POST_REACH + 0.5, "the fingerpost at {:.1}, {:.1} is {c:.2} m from the carriageway", p[0], p[1]);
+                posts += 1;
+            }
+            for (p, _, name) in plates_at(ni) {
+                let c = n.clearance(p, |e| e.class.traffic(), |c| c.half());
+                assert!(c >= PLATE_REACH + 0.5, "the {name} plate at {:.1}, {:.1} is {c:.2} m from the carriageway", p[0], p[1]);
+                plates += 1;
+            }
+        }
+        println!("{posts} fingerposts, {plates} name plates");
+        assert!(posts > 20 && plates > 300, "{posts} fingerposts, {plates} name plates");
+        // the one at the foot of Staithe Bank: on the pavement, not in the junction
+        let ni = n.nearest_node(-125.0, -559.0, 20.0).unwrap();
+        let (p, arms) = fingerpost_at(ni).expect("a fingerpost where Garth Road meets Staithe Bank");
+        let nd = &n.nodes[ni as usize];
+        println!("foot of Staithe Bank: node {:.1}, {:.1}, the post at {:.1}, {:.1}, {} arms", nd.x, nd.z, p[0], p[1], arms.len());
+        assert!(n.clearance(p, |e| e.class.traffic(), |c| c.half()) >= 0.65);
     }
 }

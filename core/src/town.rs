@@ -1613,8 +1613,12 @@ fn gen_beach(g: &mut Gen, ci: i32, cj: i32, cz: f32) {
         }
         at = b;
     }
+    // (on the promenade, half a metre clear of The Front's kerb, which runs a little east of
+    // the promenade's own edge here and there)
+    let n = crate::roads::net();
     for k in [10.0f32, 40.0, 70.0] {
-        g.lamp(170.0, z0 + k);
+        let clear = [-0.2f32, 0.2].iter().map(|dz| n.clearance([169.8, z0 + k + dz], |e| e.class.traffic(), |c| c.half())).fold(f32::MAX, f32::min);
+        g.lamp(170.0 + (0.45 - clear).max(0.0), z0 + k);
     }
     // seafront shelter
     if hash(ci, cj, 36) % 2 == 0 && !pier {
