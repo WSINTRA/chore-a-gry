@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose() {
         let mut all: Vec<(&[Model], &[Bone])> = vec![(meshgen::player_models(), meshgen::player_bones())];
-        all.extend((0..meshgen::PERSON_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
+        all.extend((0..meshgen::PERSON_COUNT + meshgen::CAST_MORE).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
         for (i, (models, bones)) in all.into_iter().enumerate() {
             let hs = person_surf(models, bones, Mat::Solid, vec![]);
             let mut scene = Scene::new();

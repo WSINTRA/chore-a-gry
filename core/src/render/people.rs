@@ -194,7 +194,7 @@ pub(super) fn person_surf(models: &[Model], bones: &[Bone], tex: Mat, guns: Vec<
 pub(super) fn ped_model(look: u32) -> (usize, f32) {
     // one of the story's named people (`sim::NAMED_LOOK`): their own model, their own height
     if look & crate::sim::NAMED_LOOK != 0 {
-        let m = meshgen::PERSON_CAST + (look & 0xff) as usize % meshgen::CAST_MODELS.len();
+        let m = meshgen::cast_person((look & 0xff) as usize % meshgen::CAST_MODELS.len());
         return (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 });
     }
     let m = (look % 10) as usize;
@@ -964,7 +964,7 @@ impl Render {
             .entry(model)
             .or_insert_with(|| {
                 // the bobbies carry a pistol, armed response an SMG
-                let held = if model == meshgen::PERSON_ARMED { vec![1] } else if model >= meshgen::PERSON_BOBBY { vec![0] } else { vec![] };
+                let held = if model == meshgen::PERSON_ARMED { vec![1] } else if (meshgen::PERSON_BOBBY..meshgen::PERSON_COUNT).contains(&model) { vec![0] } else { vec![] };
                 person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().map(|w| (w, (guns[w].clone(), mats.solid))).collect())
             })
             .clone()

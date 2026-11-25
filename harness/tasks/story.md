@@ -158,10 +158,14 @@ To do, in the order of `docs/STORY.md` section 10:
 Beats 7-12 are staged with what the story system has today; what they need from it (each scene
 file says which of these it stands in for):
 
-- [ ] **S18 Mallone heavy-set** (decided 2026-11-23; `docs/STORY.md` section 3, `story/cast.txt`).
+- [x] **S18 Mallone heavy-set** (decided 2026-11-23; `docs/STORY.md` section 3, `story/cast.txt`).
   The `mallone` model is the gaunt one (S7d); "Skin and Bone" is now ironic. For the character
   models' rework, not the story. Fixed when: `faces` and the `story-09-the-exchange` shots on
   Mallone show a big, heavy, soft-handed man, and `story-11-the-viaduct` his fight.
+  (Done 2026-11-25: `people.mallone` rebuilt big and soft all through, a fleshier `mallone` head,
+  short greying hair, the suit jacket open over the belly, a gold watch and signet ring; same 65
+  bones, 23070 triangles. The named cast who wore townspeople's models, the two lads, the dealer
+  and Brenda, have their own now: `meshgen::cast_person`.)
 - [ ] **S19 A walk with no fail state but turning back** (beat 9). Today two `go` stages; nothing
   happens if he turns round, and he can walk in armed. Fixed when: a stage (say `walk <mark>
   unarmed`) holds his hands empty (no gun drawn, no weapon in hand), and walking more than ~40 m

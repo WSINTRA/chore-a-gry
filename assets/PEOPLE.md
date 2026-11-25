@@ -152,7 +152,10 @@ Six sculpts are shared across the townspeople: `lad` (lean young man, short nose
 cheeks, strong nose with a bump), `bloke` (broad jaw, full cheeks, broad nose, thick neck), `old`
 (jowls, double chin, big nose and ears, bags under the eyes), `lass` (young woman: narrow jaw, full
 high cheeks, small nose), `woman` (middle-aged woman, rounder). The named cast of the story
-(`abraham sophi maureen lieutenant mallone constable`, after `armed` in `people.PEOPLE`) each have
+(`abraham sophi maureen lieutenant mallone constable`, after `armed` in `people.PEOPLE`, and
+`lad_one lad_two dealer brenda` after them: Mallone's two lads, the horse-dealer and Brenda the
+stallholder, who wore townspeople's models until 2026-11-25, so a stranger in the street looked
+like them; their files come last in `meshgen::MODEL_FILES`, see `meshgen::cast_person`) each have
 a sculpt of their own, keyed by their name; `person_kit.trilby` is Abraham's hat. Skin tone, hair,
 stubble, freckles, lines, lipstick and eye colour are painted per character; every face also has
 blotches of warmer and cooler skin, and `weather=` (Abraham, the workman, the old lad, the
@@ -181,8 +184,12 @@ dark; the first set were all one pink that burnt out to white in the sun.
 | `person_sophi` | 16110 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | `bun`: locks swept from the parting to a bun of wound locks, a strand loose at the temple | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
 | `person_maureen` | 16806 | `maureen` | pale, rosy, lined; grey hair set in soft curls | `curls`: curled locks over a close layer | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
 | `person_lieutenant` | 14354 | `lieutenant` | sallow, high colour, stubbled; brown number-two crop | `number2`: a close layer with short flat tufts | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
-| `person_mallone` | 22541 | `mallone` | pale with high colour; thinning fair-grey hair combed back; fair brows with volume | `back`: locks combed straight back from a high hairline | heavy-set: a deep gut and chest, thick neck and limbs, soft hands | long camel cashmere overcoat (skirt halves on the thighs) open over a charcoal suit and an open-necked pale blue shirt; heavy gold chain at the throat, gold watch (left) and bracelet (right); polished black shoes |
+| `person_mallone` | 23070 | `mallone` | pale with high colour, a full fleshy face, jowls, a soft double chin; short greying hair going back at the temples; brows with volume | `crop`: short back and sides, a little more on top | big and soft all through (waist 1.16, hips 1.12, depth 1.42, a 16.5 cm belly, chest, seat): the width in the flanks, against which the arms hang on the shared skeleton, and the rest forward; thick neck and limbs, soft hands | long camel cashmere overcoat (skirt halves on the thighs) open over a charcoal suit whose jacket no longer meets over the belly, and a pale blue shirt with a fine stripe and buttons, open at the neck; gold chain at the throat, heavy gold watch (left wrist), gold signet ring (right hand, third finger, on its bone); polished black shoes |
 | `person_constable` | 15783 | `constable` | ruddy; brown crop | custodian helmet; locks under it | solid | as `person_bobby_hivis` |
+| `person_lad_one` | 13476 | `lad_one` | fair, freckled; bleached number-two crop | `number2` | slim | bottle-green and navy two-tone cagoule zipped to a stand collar; grey joggers; black trainers |
+| `person_lad_two` | 14821 | `lad_two` | ruddy-fair, stubbled; dark brown crop | `crop` | average, a little chest | black leather jacket open over a burgundy polo shirt; stonewashed jeans; white trainers |
+| `person_dealer` | 15960 | `dealer` | ruddy, weathered, lined; grey, receding | brown check flat cap; grey locks under it; grey brows with volume | solid, a little belly | olive-brown waxed cotton jacket with bellows pockets, buttons and a corduroy collar over a green-check shirt; fawn cords; brown boots |
+| `person_brenda` | 19240 | `brenda` | fair, rosy, lined; dyed auburn bob | `bob` | female, fuller | navy quilted body-warmer over a raspberry fleece with a stand collar; canvas money pouch at the waist; dark slacks; black flat shoes |
 <!-- /people -->
 
 Bodies (`person_kit.Body`): `sh`, `waist`, `hip` scale shoulder, waist and hip widths of the
