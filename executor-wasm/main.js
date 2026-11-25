@@ -798,7 +798,7 @@ function drawSneak(j) {
 // objective of a stage that has no job panel, words floated over things, the wordbook.
 const st = {
   root: $('story'), fade: $('sfade'), title: $('stitle'), paper: $('spaper'), pageNow: '', sub: $('sub'), choices: $('choices'), hint: $('shint'),
-  obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'),
+  obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'), day: $('day'),
 }
 const romHtml = (t) => escHtml(t).replace(/\[\[([^|\]]*)\|([^\]]*)\]\]/g, (m, w, g) => `<span class="rom">${w}${g ? `<small>(${g})</small>` : ''}</span>`)
 function bookHtml(words) {
@@ -839,6 +839,8 @@ function drawStory(j) {
   st.hint.textContent = j.hint || ''
   st.obj.style.display = j.obj ? 'block' : 'none'
   st.obj.textContent = j.obj || ''
+  // the calendar of the week before the fair, under the money (days.rs)
+  if (st.day && st.day.textContent !== (j.day || '')) { st.day.textContent = j.day || ''; st.day.classList.toggle('on', !!j.day) }
   // words over the things they name: camera-space points, projected as the job marker is
   const W = innerWidth, H = innerHeight, tv = Math.tan((j.fov || (58 * Math.PI) / 180) / 2)
   st.labels.innerHTML = (j.lab || []).filter((l) => l[4] > 0.5).map((l) => {

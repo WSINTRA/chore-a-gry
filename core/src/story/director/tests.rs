@@ -1334,3 +1334,132 @@ fn a_take_longer_than_its_cut_holds_it_a_few_seconds_only() {
     run(&mut d, &mut sim, 8.0 + 4.0 + 1.0);
     assert!(d.st.done.contains("09-the-exchange"), "the cut is still held: {}", d.snapshot());
 }
+
+/// The game's hour as the shell keeps it: what the director asks for (`Out::Hour`, `Out::Clock`)
+/// told back to it, as `story::Scenes::after_story` does.
+fn shell_hour(d: &mut Director) {
+    for o in std::mem::take(&mut d.out) {
+        match o {
+            Out::Hour(h) => d.hour = h.rem_euclid(24.0),
+            Out::Clock(h) => d.hour = (d.hour + h).rem_euclid(24.0),
+            _ => {}
+        }
+    }
+}
+
+/// Runs the director and the game, the hour kept as the shell keeps it.
+fn live(d: &mut Director, sim: &mut Sim, secs: f32) {
+    for _ in 0..(secs / DT).round() as usize {
+        sim.step(&Input::default(), DT);
+        d.update(sim, DT);
+        shell_hour(d);
+    }
+}
+
+/// Skips the scene under way to its end.
+fn skip_out(d: &mut Director, sim: &mut Sim, id: &str) {
+    for _ in 0..120 {
+        if d.st.done.contains(id) {
+            return;
+        }
+        d.skip(sim);
+        d.update(sim, DT);
+        shell_hour(d);
+    }
+    panic!("{id} not done: {}", d.snapshot());
+}
+
+/// "Till the fair" (days.rs): the calendar from the day of the offer to the fair, a day moved on
+/// only by sleeping at the varder; each day's errands offered (chores of a morning, the evening
+/// with Abraham on its day) and begun with F where they start; 05 on Wednesday's evening (after
+/// the lesson, or when he turns in without it); 06 once the days have run out; the wagon's
+/// regular greets him at her board once a day.
+#[test]
+fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days() {
+    let mut sim = Sim::new(20269);
+    let mut d = Director::default();
+    d.hour = 12.0;
+    d.set_day(&mut sim, "mon");
+    shell_hour(&mut d);
+    live(&mut d, &mut sim, 0.2);
+    assert_eq!(d.day_text().as_deref(), Some("Monday, four days till the fair"));
+    assert_eq!(field(&d, "story_day"), "mon");
+    assert!(d.ui(&sim).unwrap_or_else(|| d.ui_last.clone()).contains("\"day\":\"Monday, four days till the fair\""));
+    // no scene waits on a Monday: 05 and 06 hold to their days
+    assert_eq!(d.scene_id(), None);
+    assert!(field(&d, "story_offers").contains("days-chores") && !field(&d, "story_offers").contains("days-tue"));
+    // Maureen greets him at the wagon's board, once a day
+    teleport(&mut sim, crate::jobs::CAMP_BOARD.0, crate::jobs::CAMP_BOARD.1 - 1.0, 0.0);
+    d.out.clear();
+    live(&mut d, &mut sim, 0.3);
+    assert_eq!(field(&d, "story_bark"), "g-maureen", "{}", d.snapshot());
+    assert!(d.ui(&sim).unwrap_or_else(|| d.ui_last.clone()).contains("Maureen"));
+    // F at the hearth begins the morning's chores; done, they are not offered again today
+    d.set_want(&sim, "days-chores");
+    d.goto(&mut sim);
+    live(&mut d, &mut sim, 0.2);
+    assert_eq!(field(&d, "story_offer"), "days-chores", "{}", d.snapshot());
+    assert_eq!(sim.prompt, "Morning chores");
+    let mut f = Input { use_pressed: true, ..Default::default() };
+    d.input(&mut f, 0);
+    assert!(!f.use_pressed, "F went to the game as well");
+    sim.step(&f, DT);
+    d.update(&mut sim, DT);
+    assert_eq!(d.scene_id(), Some("days-chores"));
+    let standing = d.st.standing.get("estate").copied().unwrap_or(0);
+    skip_out(&mut d, &mut sim, "days-chores");
+    assert_eq!(d.st.standing.get("estate").copied().unwrap_or(0), standing + 1);
+    live(&mut d, &mut sim, 0.2);
+    assert!(!field(&d, "story_offers").contains("days-chores"));
+    // the bed: F at the back of the varder; the night passes under a dip, and it is Tuesday
+    // morning at the varder, the chores offered again and Tuesday's evening with Abraham
+    d.set_want(&sim, "bed");
+    d.goto(&mut sim);
+    live(&mut d, &mut sim, 0.2);
+    assert_eq!(field(&d, "story_offer"), "bed");
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.day_text().as_deref(), Some("Tuesday, three days till the fair"));
+    assert!((d.hour - 7.0).abs() < 1e-3, "woke at {}", d.hour);
+    assert!(d.st.flags.contains("evening.mon"));
+    let offers = field(&d, "story_offers");
+    assert!(offers.contains("days-chores") && offers.contains("days-tue"), "{offers}");
+    // the evening with Abraham begins under a dip to its hour, and teaches its word
+    d.begin_errand(&mut sim, story().scene_index("days-tue").unwrap());
+    assert_eq!(d.scene_id(), None, "the evening began in front of him");
+    live(&mut d, &mut sim, 1.5);
+    assert_eq!(d.scene_id(), Some("days-tue"));
+    assert!((d.hour - 18.5).abs() < 1e-3);
+    // (played, not skipped: the word is learned on a line)
+    for _ in 0..400 {
+        if d.st.done.contains("days-tue") {
+            break;
+        }
+        d.goto(&mut sim);
+        d.next();
+        live(&mut d, &mut sim, 0.1);
+    }
+    assert!(d.st.known("diklo") && d.st.flags.contains("hook.evening-tue"));
+    live(&mut d, &mut sim, 0.2);
+    assert!(!field(&d, "story_offers").contains("days-chores"), "chores offered in the evening");
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(field(&d, "story_day"), "wed");
+    // Wednesday: turning in early brings the evening, and with it 05, under the same dip
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.scene_id(), Some("05-crossing-over"), "{}", d.snapshot());
+    assert_eq!(field(&d, "story_day"), "wed");
+    skip_out(&mut d, &mut sim, "05-crossing-over");
+    live(&mut d, &mut sim, 0.5);
+    assert_eq!(d.scene_id(), None, "something followed 05 before the fair");
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.day_text().as_deref(), Some("Thursday, the fair's tomorrow"));
+    // Thursday night: the days run out, and the fair's day begins with 06
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.scene_id(), Some("06-market-day"), "{}", d.snapshot());
+    assert_eq!(d.day_text().as_deref(), Some("Friday, the day of the fair"));
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

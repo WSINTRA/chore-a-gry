@@ -1,0 +1,11 @@
+VOICE: bill (parts: Geordie Bill)
+Made by the story pipeline. Do not edit.
+1 takes, 0 recorded.
+
+take     days-neighbours.g-bill
+scene    days-neighbours "The regulars"
+speaker  Geordie Bill (bill)
+line     Howay, there's graft going. Pays the same whoever does it.
+note     a dig at the ones who pay him short, not at him
+file     voice/takes/days-neighbours.g-bill.wav  (not recorded yet)
+

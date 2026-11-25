@@ -65,7 +65,8 @@ stage tea say tea
 # DRAFT for the author and for Romani/Traveller review: the first telling
 stage road cut road
 
-done flag slice.done
+# (and the week before the fair begins: the days, director/days.rs)
+done flag slice.done; flag days.on
 
 # ------------------------------------------------------------------ dialogue
 

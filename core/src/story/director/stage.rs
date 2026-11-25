@@ -85,6 +85,8 @@ impl Director {
                 l.t > 0.0
             });
             self.score_clock(dt);
+            // the week before the fair: the calendar, what is offered, the regulars (`days.rs`)
+            self.days_tick(sim, dt);
             self.hold(sim);
             return;
         }

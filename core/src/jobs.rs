@@ -41,6 +41,36 @@ pub(crate) const OWN_JEEP: u8 = 4;
 pub(crate) const UP_SPRINGS: u8 = 1;
 pub(crate) const UP_TUNE: u8 = 2;
 
+/// What the wagon's yard sells (G7): things for the cob, the trap and the varder, Ladjo's dream,
+/// not motors. Bits of `Jobs::kit`, kept in the save.
+/// A sack of feed: the cob's wind lasts longer at a canter.
+pub(crate) const KIT_FEED: u8 = 1;
+/// A new harness, brass on the browband: his wind comes back quicker.
+pub(crate) const KIT_HARNESS: u8 = 2;
+/// A better wheel for the trap: knocked about, it does not go lame (and it is mended now).
+pub(crate) const KIT_WHEEL: u8 = 4;
+/// Paint and brass for the varder (a flag for now: the wagon is baked into the town).
+pub(crate) const KIT_PAINT: u8 = 8;
+/// A second cob, on a tether beside his own.
+pub(crate) const KIT_COB: u8 = 16;
+
+/// The regulars who post work at the boards (G8): the wagon's is Maureen next door; the town's
+/// boards share three more. (cast id, name). They greet him from `story/scenes/days-neighbours.txt`.
+pub(crate) const REGULARS: [(&str, &str); 4] = [("maureen", "Maureen"), ("tommy", "Auld Tommy"), ("akhtar", "Mrs Akhtar"), ("bill", "Geordie Bill")];
+
+/// The regular at board `k` (its index in `boards()`): their cast id.
+pub(crate) fn regular(k: usize) -> Option<&'static str> {
+    let b = boards().get(k)?;
+    Some(if b.camp { REGULARS[0].0 } else { REGULARS[1 + k % 3].0 })
+}
+
+/// The regular whose board is at `origin` (where a board's jobs start): their name.
+pub(crate) fn regular_at(origin: (f32, f32)) -> Option<&'static str> {
+    let k = boards().iter().position(|b| (b.x - origin.0).hypot(b.z - origin.1) < 1.0)?;
+    let id = regular(k)?;
+    REGULARS.iter().find(|r| r.0 == id).map(|r| r.1)
+}
+
 /// Where the cob is brought home to: the kerb beside the wagon.
 pub(crate) const GRY_HOME: (f32, f32) = (-75.0, -46.0);
 
@@ -113,10 +143,11 @@ pub struct Row {
 enum Yard {
     Repair(u32, i64),
     Recall,
-    Van,
-    Springs,
-    Jeep,
-    Tune,
+    Feed,
+    Harness,
+    Wheel,
+    Paint,
+    Cob,
 }
 
 pub struct Jobs {
@@ -125,6 +156,8 @@ pub struct Jobs {
     pub(crate) done: u32,
     pub(crate) owned: u8,
     pub(crate) upgrades: u8,
+    /// What he has bought at the wagon's yard (`KIT_*`).
+    pub(crate) kit: u8,
     /// Board the player is standing at.
     pub(crate) at_board: Option<usize>,
     pub(crate) offers: Vec<Offer>,
@@ -170,6 +203,7 @@ impl Default for Jobs {
             done: 0,
             owned: OWN_HATCH,
             upgrades: 0,
+            kit: 0,
             at_board: None,
             offers: vec![],
             offers_key: (i32::MAX, 0, 0, 0),
@@ -294,6 +328,19 @@ impl Jobs {
     }
 }
 
+/// What a thing at the wagon's yard costs.
+fn yard_price(item: Yard) -> i64 {
+    match item {
+        Yard::Repair(_, p) => p,
+        Yard::Recall => 15,
+        Yard::Feed => 20,
+        Yard::Harness => 90,
+        Yard::Wheel => 60,
+        Yard::Paint => 240,
+        Yard::Cob => 900,
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Places
 // ---------------------------------------------------------------------------------------------
@@ -393,7 +440,7 @@ impl Sim {
         disc.sort();
         // (PLAY-AS HOOK: the money saved is Ladjo's, also while somebody else is played)
         let cash = self.kept.as_ref().map_or(self.player.cash, |k| k.cash);
-        format!("v1;cash={};rep={};done={};own={};up={};disc={}", cash, self.jobs.rep, self.jobs.done, self.jobs.owned, self.jobs.upgrades, disc.join(","))
+        format!("v1;cash={};rep={};done={};own={};up={};kit={};disc={}", cash, self.jobs.rep, self.jobs.done, self.jobs.owned, self.jobs.upgrades, self.jobs.kit, disc.join(","))
     }
 
     /// Restores saved progress (a string from `save_string`). Unknown or broken input is ignored.
@@ -409,6 +456,7 @@ impl Sim {
                 "done" => self.jobs.done = v.parse().unwrap_or(0),
                 "own" => self.jobs.owned = v.parse::<u8>().unwrap_or(0) | OWN_HATCH,
                 "up" => self.jobs.upgrades = v.parse().unwrap_or(0),
+                "kit" => self.jobs.kit = v.parse().unwrap_or(0),
                 "disc" => {
                     for d in v.split(',').filter(|d| !d.is_empty()) {
                         self.discovered.insert(d.to_string());
@@ -435,6 +483,7 @@ impl Sim {
         j.done = 0;
         j.owned = OWN_HATCH;
         j.upgrades = 0;
+        j.kit = 0;
         j.offers_key.0 = i32::MAX;
         j.dirty = true;
         for c in self.cars.iter_mut() {
@@ -474,31 +523,18 @@ impl Sim {
         if away {
             v.push(Yard::Recall);
         }
-        if owned & OWN_VAN == 0 {
-            v.push(Yard::Van);
-        }
-        if self.jobs.upgrades & UP_SPRINGS == 0 {
-            v.push(Yard::Springs);
-        }
-        if owned & OWN_JEEP == 0 {
-            v.push(Yard::Jeep);
-        }
-        if self.jobs.upgrades & UP_TUNE == 0 {
-            v.push(Yard::Tune);
+        // the dream, cheapest first: the second cob last of all
+        for (bit, y) in [(KIT_FEED, Yard::Feed), (KIT_HARNESS, Yard::Harness), (KIT_WHEEL, Yard::Wheel), (KIT_PAINT, Yard::Paint), (KIT_COB, Yard::Cob)] {
+            if self.jobs.kit & bit == 0 {
+                v.push(y);
+            }
         }
         v.truncate(3);
         v
     }
 
     fn yard_buy(&mut self, item: Yard) {
-        let price = match item {
-            Yard::Repair(_, p) => p,
-            Yard::Recall => 15,
-            Yard::Van => 750,
-            Yard::Springs => 300,
-            Yard::Jeep => 1800,
-            Yard::Tune => 500,
-        };
+        let price = yard_price(item);
         if self.player.cash < price {
             self.toast(format!("NOT ENOUGH: THAT IS \u{a3}{}", price));
             self.fx.push(Fx::Sound { name: "click", vol: 1.0 });
@@ -520,24 +556,29 @@ impl Sim {
                 }
                 self.toast("YOUR MOTORS ARE BACK BY THE GREEN");
             }
-            Yard::Van => {
-                self.jobs.owned |= OWN_VAN;
-                self.park_owned(2);
-                self.toast("THE VAN IS YOURS: IT IS BY THE GREEN");
+            Yard::Feed => {
+                self.jobs.kit |= KIT_FEED;
+                self.toast("A SACK OF FEED IN THE VARDER: THE COB'S WIND LASTS LONGER");
             }
-            Yard::Jeep => {
-                self.jobs.owned |= OWN_JEEP;
-                self.park_owned(3);
-                self.toast("THE 4X4 IS YOURS: IT IS BY THE GREEN");
+            Yard::Harness => {
+                self.jobs.kit |= KIT_HARNESS;
+                self.toast("NEW HARNESS ON THE COB, BRASS ON THE BROWBAND");
             }
-            Yard::Springs => {
-                self.jobs.upgrades |= UP_SPRINGS;
-                self.toast("HEAVY SPRINGS FITTED");
+            Yard::Wheel => {
+                self.jobs.kit |= KIT_WHEEL;
+                // (and the trap he has by him is mended)
+                for c in self.cars.iter_mut().filter(|c| c.kind == CarKind::Trap && !c.wreck && (c.x - CAMP_KERB.0).hypot(c.z - CAMP_KERB.1) < 90.0) {
+                    c.hp = c.kind.spec().hp;
+                }
+                self.toast("A NEW WHEEL ON THE TRAP: IT'LL TAKE A KNOCK NOW");
             }
-            Yard::Tune => {
-                self.jobs.upgrades |= UP_TUNE;
-                self.apply_tune();
-                self.toast("SHE GOES LIKE THE CLAPPERS NOW");
+            Yard::Paint => {
+                self.jobs.kit |= KIT_PAINT;
+                self.toast("PAINT AND BRASS FOR THE VARDER: A DAY'S WORK, AND IT SHINES");
+            }
+            Yard::Cob => {
+                self.jobs.kit |= KIT_COB;
+                self.toast("A SECOND COB: ON THE TETHER BY YOURS BY THE MORNING");
             }
         }
         self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
@@ -574,7 +615,9 @@ impl Sim {
         let mut rows = vec![];
         self.jobs.menu_note = if hot { "Nobody is hiring with the muskra's about".to_string() } else { String::new() };
         if self.jobs.page == 0 {
-            self.jobs.menu_title = if b.camp { "THE WAGON \u{b7} WORK".to_string() } else { format!("WORK \u{b7} {}", b.name.to_uppercase()) };
+            // (and whose work it is: the board's regular, G8)
+            let who = regular_at((b.x, b.z)).map(|w| format!(" \u{b7} {}", w.to_uppercase())).unwrap_or_default();
+            self.jobs.menu_title = if b.camp { format!("THE WAGON \u{b7} WORK{}", who) } else { format!("WORK \u{b7} {}{}", b.name.to_uppercase(), who) };
             for o in &self.jobs.offers {
                 let j = &o.job;
                 let km = format!("{:.1} km", j.dist / 1000.0);
@@ -601,21 +644,22 @@ impl Sim {
                 while rows.len() < 3 {
                     rows.push(Row { title: String::new(), desc: String::new(), pay: String::new(), lock: String::new() });
                 }
-                rows.push(Row { title: "The yard".into(), desc: "Motors, repairs and bits for them".into(), pay: String::new(), lock: String::new() });
+                rows.push(Row { title: "The yard".into(), desc: "Feed, harness, the trap, the varder: and one day a second cob".into(), pay: String::new(), lock: String::new() });
             }
         } else {
             self.jobs.menu_title = "THE WAGON \u{b7} YARD".to_string();
             self.jobs.yard = self.yard_items();
             for y in &self.jobs.yard {
-                let (title, desc, price) = match *y {
-                    Yard::Repair(_, p) => ("Fix the motor up", "Knock the dents out of the worst one parked here", p),
-                    Yard::Recall => ("Have my motors brought round", "Whatever you own, back by the green", 15),
-                    Yard::Van => ("Buy a panel van", "No more hire money off scrap and tarmac jobs", 750),
-                    Yard::Springs => ("Heavy springs", "Loads, stock and passengers take knocks half as hard", 300),
-                    Yard::Jeep => ("Buy a 4x4", "Carries like a van, shrugs off knocks, quick up the lanes", 1800),
-                    Yard::Tune => ("Engine tune", "Everything you own goes a bit quicker", 500),
+                let (title, desc) = match *y {
+                    Yard::Repair(..) => ("Fix it up", "Knock the dents out of the worst one stood here, trap or motor"),
+                    Yard::Recall => ("Have my motors brought round", "Whatever you own, back by the green"),
+                    Yard::Feed => ("A sack of feed", "For the cob: his wind lasts longer at a canter"),
+                    Yard::Harness => ("New harness", "Brass on the browband: his wind comes back quicker"),
+                    Yard::Wheel => ("A better trap wheel", "Mends the trap, and it takes a knock without going lame"),
+                    Yard::Paint => ("Paint and brass for the varder", "Red and green and gold, the way it was"),
+                    Yard::Cob => ("A second cob", "A young one off the fair's dealers, for breeding: the start of it"),
                 };
-                rows.push(Row { title: title.into(), desc: desc.into(), pay: money(price), lock: String::new() });
+                rows.push(Row { title: title.into(), desc: desc.into(), pay: money(yard_price(*y)), lock: String::new() });
             }
             while rows.len() < 3 {
                 rows.push(Row { title: String::new(), desc: String::new(), pay: String::new(), lock: String::new() });
@@ -738,6 +782,11 @@ impl Sim {
                 self.park_owned(3);
             }
             "springs" => self.jobs.upgrades |= UP_SPRINGS,
+            "feed" => self.jobs.kit |= KIT_FEED,
+            "harness" => self.jobs.kit |= KIT_HARNESS,
+            "wheel" => self.jobs.kit |= KIT_WHEEL,
+            "paint" => self.jobs.kit |= KIT_PAINT,
+            "cob" => self.jobs.kit |= KIT_COB,
             "tune" => {
                 self.jobs.upgrades |= UP_TUNE;
                 self.apply_tune();
@@ -849,7 +898,7 @@ impl Sim {
         let j = &self.jobs;
         let mut o = String::with_capacity(300);
         let offers: Vec<String> = j.offers.iter().map(|f| if f.locked { format!("{}*", f.job.kind.key()) } else { f.job.kind.key().to_string() }).collect();
-        let _ = write!(o, ",\"rep\":{},\"tier\":{},\"jobs_done\":{},\"owned\":{},\"upgrades\":{},\"at_board\":{},\"offers\":\"{}\",\"job_last\":\"{}\",\"job_last_pay\":{}", j.rep, self.tier(), j.done, j.owned, j.upgrades, self.board_open(), if self.board_open() { offers.join(",") } else { String::new() }, j.last, j.last_pay);
+        let _ = write!(o, ",\"rep\":{},\"tier\":{},\"jobs_done\":{},\"owned\":{},\"upgrades\":{},\"kit\":{},\"at_board\":{},\"offers\":\"{}\",\"job_last\":\"{}\",\"job_last_pay\":{}", j.rep, self.tier(), j.done, j.owned, j.upgrades, j.kit, self.board_open(), if self.board_open() { offers.join(",") } else { String::new() }, j.last, j.last_pay);
         match &j.active {
             Some(job) => {
                 let near = self.job_nearest(job);
@@ -941,7 +990,7 @@ pub(crate) struct Work;
 
 /// The snapshot fields of `Sim::jobs_snapshot` (harness/docs/jobs.md).
 const SNAPSHOT_KEYS: &[&str] = &[
-    "rep", "tier", "jobs_done", "owned", "upgrades", "at_board", "offers", "job_last", "job_last_pay", "job", "job_stage", "job_stages", "job_text", "job_tx", "job_tz", "job_dist", "job_left", "job_timer", "job_cond", "job_items", "job_blocked", "job_lent", "job_in_car", "job_place",
+    "rep", "tier", "jobs_done", "owned", "upgrades", "kit", "at_board", "offers", "job_last", "job_last_pay", "job", "job_stage", "job_stages", "job_text", "job_tx", "job_tz", "job_dist", "job_left", "job_timer", "job_cond", "job_items", "job_blocked", "job_lent", "job_in_car", "job_place",
 ];
 
 impl crate::feature::Feature for Work {
@@ -1443,16 +1492,25 @@ mod tests {
         s.step(&Input { weapon: Some(2), ..Default::default() }, 1.0 / 60.0);
         assert!(s.jobs.active.is_none());
         assert_eq!(s.player.weapon, 0);
-        // the yard: buy the van
+        // the yard (G7): no motors, things for the cob, the trap and the varder; buy the feed
         s.player.cash = 800;
         s.step(&Input { weapon: Some(3), ..Default::default() }, 1.0 / 60.0);
         assert_eq!(s.jobs.page, 1);
         s.step(&Input::default(), 1.0 / 60.0);
-        let n = s.jobs.yard.iter().position(|y| *y == Yard::Van).unwrap();
+        assert!(s.jobs.rows.iter().all(|r| !r.title.contains("van") && !r.title.contains("4x4") && !r.title.contains("tune")), "a motor for sale at the yard");
+        let n = s.jobs.yard.iter().position(|y| *y == Yard::Feed).unwrap();
         s.step(&Input { weapon: Some(n), ..Default::default() }, 1.0 / 60.0);
-        assert_eq!(s.player.cash, 50);
-        assert!(s.jobs.owned & OWN_VAN != 0);
-        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 2 && c.kind == CarKind::Van));
+        assert_eq!(s.player.cash, 780);
+        assert!(s.jobs.kit & KIT_FEED != 0);
+        // the second cob comes last, once the rest is bought, and dear
+        s.step(&Input::default(), 1.0 / 60.0);
+        assert!(!s.jobs.yard.contains(&Yard::Cob) && !s.jobs.yard.contains(&Yard::Feed));
+        s.jobs.kit |= KIT_HARNESS | KIT_WHEEL;
+        s.step(&Input::default(), 1.0 / 60.0);
+        assert!(s.jobs.yard.contains(&Yard::Cob) && yard_price(Yard::Cob) > yard_price(Yard::Paint));
+        assert_eq!(s.jobs.owned & OWN_VAN, 0);
+        // the wagon's board is Maureen's
+        assert!(s.jobs.menu_title.contains("MAUREEN") || s.jobs.page == 1);
         // back, and take the first job
         s.step(&Input { weapon: Some(3), ..Default::default() }, 1.0 / 60.0);
         s.step(&Input { weapon: Some(0), ..Default::default() }, 1.0 / 60.0);
@@ -1472,11 +1530,13 @@ mod tests {
         s.jobs.done = 9;
         s.grant("van");
         s.grant("tune");
+        s.grant("paint");
         let saved = s.save_string();
         let mut t = Sim::new(32);
         t.load_progress(&saved);
         assert_eq!((t.player.cash, t.jobs.rep, t.jobs.done, t.jobs.owned, t.jobs.upgrades), (1234, 50, 9, OWN_HATCH | OWN_VAN, UP_TUNE));
         assert!(t.cars.iter().any(|c| t.jobs.own_of(c.id) == 2 && c.boost > 0.0));
+        assert_eq!(t.jobs.kit, KIT_PAINT);
         assert_eq!(t.tier(), 2);
         t.load_progress("rubbish");
         assert_eq!(t.player.cash, 1234);

@@ -8,6 +8,9 @@ canvas:not(#map) { position:fixed !important; inset:0; width:100vw !important; h
 #heat i.on { background:linear-gradient(135deg,var(--gold),var(--pink)); border-color:#fff; box-shadow:0 0 12px var(--pink); }
 #heat.cool i.on { animation:blink .5s steps(2) infinite; }
 @keyframes blink { 50% { opacity:.25; } }
+/* the calendar of the week before the fair: a line in a pocket diary, plain, under the money */
+#day { display:none; margin-top:4px; font:italic 600 15px/1.2 Georgia,"Times New Roman",serif; color:#f4ecd6; letter-spacing:.3px; text-shadow:0 1px 3px rgba(0,0,0,.85); }
+#day.on { display:block; }
 #cash { font-size:34px; font-weight:800; font-style:italic; color:#8dffb0; letter-spacing:.5px; }
 #weapon { font-size:20px; font-weight:700; margin-top:2px; }
 #weapon b { color:var(--gold); }

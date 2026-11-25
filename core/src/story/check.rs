@@ -184,7 +184,7 @@ impl C<'_> {
         }
         if self.story.cast(id).is_none() {
             self.err(&sc.file, line, format!("unknown character \"{}\" (story/cast.txt)", id));
-        } else if !sc.cast.iter().any(|p| p.cast == id) {
+        } else if !sc.barks && !sc.cast.iter().any(|p| p.cast == id) {
             self.err(&sc.file, line, format!("\"{}\" is not in this scene: add a `cast {} at <mark>` line", id, id));
         }
     }
@@ -248,6 +248,8 @@ pub(crate) fn flags_set(story: &Story) -> BTreeSet<String> {
             }
         }
     }
+    // (and the calendar of the week before the fair sets its own: `director/days.rs`)
+    v.extend(super::director::calendar_flags());
     for sc in &story.scenes {
         for d in &sc.dialogues {
             for it in &d.items {
@@ -379,7 +381,7 @@ pub fn check(story: &Story) -> Report {
         }
         match &sc.start {
             Some(Start::At(m) | Start::Teleport(m)) if sc.mark(m).is_none() => c.err(f, sc.line, format!("start: unknown mark \"{}\"", m)),
-            None => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
+            None if !sc.barks => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
             _ => {}
         }
 
@@ -654,7 +656,7 @@ pub fn check(story: &Story) -> Report {
         let mut sids = BTreeSet::new();
         let mut used_d = BTreeSet::new();
         let mut used_c = BTreeSet::new();
-        if sc.stages.is_empty() {
+        if sc.stages.is_empty() && !sc.barks {
             c.err(f, sc.line, "the scene has no stages");
         }
         for st in &sc.stages {
@@ -745,7 +747,12 @@ pub fn check(story: &Story) -> Report {
         }
         for d in &sc.dialogues {
             let in_cut = d.items.iter().all(|it| matches!(it, DItem::Line(l) if used_lines.contains(&l.key)));
-            if !used_d.contains(&d.id) && !in_cut {
+            if sc.barks {
+                // (a bark is said by the one it is named after: `director/days.rs`)
+                if story.cast(&d.id).is_none() {
+                    c.err(f, d.line, format!("barks: the dialogue \"{}\" must be named after who says it (story/cast.txt)", d.id));
+                }
+            } else if !used_d.contains(&d.id) && !in_cut {
                 c.warn(f, d.line, format!("the dialogue \"{}\" is not played by any stage or cut", d.id));
             }
         }

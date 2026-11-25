@@ -41,5 +41,10 @@ lad-two       "Mallone's other lad"    person:lad_two    lad-two     #ffb38f
 dealer        "The dealer"             person:dealer     dealer      #e0c89a
 # Decide (open question 3): whether there is a decent sergeant. This one is not him.
 constable     "The constable"          person:constable  constable   #a8c4ff
+# The regulars who post work at the town's boards (G8, jobs.rs `REGULARS`; Maureen has the wagon's).
+# Neighbours: decent, busy, with their own lives; heard greeting him (days-neighbours), not yet seen.
+tommy         "Auld Tommy"             ped:4    tommy       #d9c7a0
+akhtar        "Mrs Akhtar"             ped:16   akhtar      #b8d8c8
+bill          "Geordie Bill"           ped:37   bill        #c9b8e8
 # a stallholder on Skelby market, the pitch next to Sophi's; she saw Sophi taken (beat 8)
 stallholder   "Brenda"                 person:brenda     brenda      #f0b48a

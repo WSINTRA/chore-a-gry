@@ -237,6 +237,7 @@ wait 1.0
 shot 09-end
 expect story_flags ~ lesson.one
 expect story_flags ~ slice.done
+expect story_flags ~ days.on
 expect story_known ~ dik
 expect story_known ~ puro
 expect story_known ~ rokker

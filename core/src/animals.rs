@@ -392,6 +392,18 @@ impl Sim {
         // comes back, only while nobody can see the tether (never in front of the player)
         // (and Maureen's mare likewise, while the story has her away: `mare.gone`)
         let chored = self.gry_chored();
+        // the second cob bought at the wagon's yard (G7, `jobs::KIT_COB`): tethered beside his
+        // own, put there while nobody can see the spot
+        if self.jobs.kit & crate::jobs::KIT_COB != 0 {
+            if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
+                let (x, z) = (home.x - 2.6, home.z + 1.6);
+                if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !self.in_sight(x, z, 1.5) {
+                    let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, scale: 0.92, roam: 0.0, home: false, mare: false };
+                    let id = self.id();
+                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
+                }
+            }
+        }
         let gone = (chored, self.jobs.mare_away);
         let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !self.in_sight(h.x, h.z, 1.5)).collect();
         let rng = &mut self.rng;

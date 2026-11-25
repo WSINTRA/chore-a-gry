@@ -470,6 +470,15 @@ pub struct Scene {
     pub(crate) act: u32,
     pub(crate) beat: u32,
     pub(crate) draft: bool,
+    /// `errand`: something the player may do on a day of the week before the fair (the days,
+    /// `director/days.rs`): it never begins on its own; it is offered while its `needs` hold,
+    /// once a day, and begins when he presses F on its `start` mark.
+    pub(crate) errand: bool,
+    /// `barks`: never played as a scene; its dialogues are lines said in passing (a regular at a
+    /// job board greets him: `director/days.rs`), one dialogue per speaker, named after them.
+    pub(crate) barks: bool,
+    /// `hours <from> <to>`: an errand is offered only between these hours.
+    pub(crate) hours: Option<(f32, f32)>,
     pub(crate) needs: Vec<(Need, usize)>,
     pub(crate) hour: Option<f32>,
     pub(crate) music: Option<String>,
@@ -1124,6 +1133,9 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
             "act" => s.act = num(t.get(1)).unwrap_or(0),
             "beat" => s.beat = num(t.get(1)).unwrap_or(0),
             "draft" => s.draft = true,
+            "errand" => s.errand = true,
+            "barks" => s.barks = true,
+            "hours" => s.hours = num(t.get(1)).zip(num(t.get(2))),
             "needs" => {
                 for w in &t[1..] {
                     let need = match w.strip_prefix("flag:") {
@@ -1271,6 +1283,12 @@ pub mod embedded {
         ("story/scenes/02-the-green.txt", include_str!("../../../story/scenes/02-the-green.txt")),
         ("story/scenes/03-graft.txt", include_str!("../../../story/scenes/03-graft.txt")),
         ("story/scenes/04-the-old-man.txt", include_str!("../../../story/scenes/04-the-old-man.txt")),
+        // the week before the fair (director/days.rs): the errands of its days, and the regulars at the boards
+        ("story/scenes/days-chores.txt", include_str!("../../../story/scenes/days-chores.txt")),
+        ("story/scenes/days-tue.txt", include_str!("../../../story/scenes/days-tue.txt")),
+        ("story/scenes/days-wed.txt", include_str!("../../../story/scenes/days-wed.txt")),
+        ("story/scenes/days-thu.txt", include_str!("../../../story/scenes/days-thu.txt")),
+        ("story/scenes/days-neighbours.txt", include_str!("../../../story/scenes/days-neighbours.txt")),
         ("story/scenes/05-crossing-over.txt", include_str!("../../../story/scenes/05-crossing-over.txt")),
         ("story/scenes/06-market-day.txt", include_str!("../../../story/scenes/06-market-day.txt")),
         ("story/scenes/06-the-horse-fair.txt", include_str!("../../../story/scenes/06-the-horse-fair.txt")),

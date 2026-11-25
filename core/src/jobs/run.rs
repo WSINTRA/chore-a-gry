@@ -63,7 +63,7 @@ impl Sim {
         self.jobs.fresh_start();
         self.fx.push(Fx::Sound { name: "pickup", vol: 1.0 });
         let line = match (job.kind, job.lent) {
-            (_, true) => format!("{}: {} lends the van for 30% of the take", job.kind.title().to_uppercase(), job.giver.to_uppercase()),
+            (_, true) => format!("{}: A VAN LENT FOR 30% OF THE TAKE", job.kind.title().to_uppercase()),
             (JobKind::Boot, _) => format!("{}: \u{a3}{} OF STOCK IN THE BACK", job.kind.title().to_uppercase(), job.stake),
             _ => job.title().to_uppercase(),
         };

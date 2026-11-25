@@ -449,7 +449,16 @@ fn what_the_page_is_told_is_as_it_was() {
     // TOLD_DUMP against its base differs in that field only, in each of the 640 snapshots
     // + integration D, the horsebox over the visemes: TOLD_DUMP against the visemes merge's
     // differs in the new `story_me` ("ladjo" all run) only, as the branch's own does
-    const GOLDEN: u64 = 0xc4ad043055db57b8;
+    // + "Till the fair" (story/director/days.rs, G7, G8): the snapshot's new `story_day
+    // story_daytext story_offer story_offers story_want story_want_x story_want_z story_bark`
+    // (empty or 0 all run) and `kit` (0); the save's new `kit=0`; the story panel's new `day`
+    // (""); the lent van's toast no longer names a giver ("HOT LOAD: A VAN LENT FOR 30% OF THE
+    // TAKE"). TOLD_DUMP against its base differs in exactly these and nothing else
+    // + integration D, the days over the horsebox: TOLD_DUMP against the horsebox merge's differs
+    // in the fields the branch's own differs in against its base (the snapshot's `story_day
+    // story_daytext story_offer story_offers story_want story_want_x story_want_z story_bark kit`,
+    // the story panel's `day`, the saves' `kit=`, the lent van's toast) and nothing else
+    const GOLDEN: u64 = 0xc2d3b30cedf92bf1;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
