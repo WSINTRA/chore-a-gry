@@ -703,7 +703,7 @@ function drawFight(j) {
   let bout = ''
   if (j.bout) {
     const b = j.bout
-    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` : b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` : b.stage === 'won' ? 'OUT. THE PURSE IS YOURS' : b.stage === 'lost' ? 'COUNTED OUT' : (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
+    bout = b.stage === 'gather' ? `${b.name.toUpperCase()} · ${b.place.toUpperCase()}` : b.stage === 'count' ? `${b.you ? 'YOU ARE DOWN' : b.name.toUpperCase() + ' IS DOWN'} · ${b.count}` : b.stage === 'won' ? (b.purse > 0 ? 'OUT. THE PURSE IS YOURS' : 'OUT. HE STAYS DOWN') : b.stage === 'lost' ? 'COUNTED OUT' : (b.purse > 0 ? `A FAIR FIGHT · PURSE £${b.purse}` : 'A FAIR FIGHT')
     if (!j.on) fx.root.style.display = 'block'
   }
   fx.bout.textContent = bout

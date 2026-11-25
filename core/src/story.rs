@@ -369,6 +369,11 @@ cut look
         assert_eq!(d.render_hud("Feed the {gry|cob}"), "Feed the gry");
         d.st.words.clear();
         assert_eq!(d.render_hud("Feed the {gry|cob}"), "Feed the cob");
+        // a plural's ending goes on the word and on its gloss, inside the highlight
+        assert_eq!(d.render_sub("The {gry}s, all of them."), "The [[grys|horses]], all of them.");
+        assert_eq!(d.render_sub("A {gry}."), "A [[gry|horse]].");
+        d.st.words.insert("gry".into(), KNOWN);
+        assert_eq!(d.render_sub("The {gry}s"), "The [[grys|]]");
     }
 
     /// A take's length is read from the Ogg Opus file; a cut's line that starts while the last

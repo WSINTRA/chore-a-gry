@@ -120,7 +120,7 @@ impl Director {
     /// police and Mallone's lookouts are stood down, except in a stage built on them (`escape`);
     /// a cut scene or a conversation shields him (no hurt, no arrest, no hospital); and going
     /// down he is put back where the stage began. Outside a scene, nothing: the town as ever.
-    fn hold(&self, sim: &mut Sim) {
+    pub(super) fn hold(&self, sim: &mut Sim) {
         sim.story = match self.run.as_ref() {
             Some(run) => StoryHold { stand_down: !matches!(run.phase, Phase::Escape), shield: self.control, retry: run.retry },
             None => StoryHold::default(),

@@ -133,6 +133,9 @@ pub struct Sim {
 use crate::math::lerp_angle;
 use crate::math::smooth01;
 
+/// Metres he must be into a district, every way round, before its name comes up.
+const DISTRICT_MARGIN: f32 = 8.0;
+
 // ---------------------------------------------------------------------------------------------
 // Simulation
 // ---------------------------------------------------------------------------------------------
@@ -630,11 +633,22 @@ impl Sim {
                 }
             }
         }
-        let (ci, cj) = cell_of(self.player.x, self.player.z);
-        let name = district_name(ci.min(5), cj);
-        if name != self.district {
+        // a new patch once he is properly in it: the name where he stands and a few metres round
+        // him all agree (no flicking back and forth along a boundary); and no toasts while a
+        // story scene is on (a new patch is found when he comes back to it in his own time)
+        let at = |x: f32, z: f32| {
+            let (ci, cj) = cell_of(x, z);
+            district_name(ci.min(5), cj)
+        };
+        let (px, pz) = (self.player.x, self.player.z);
+        let name = at(px, pz);
+        let m = DISTRICT_MARGIN;
+        let settled = || self.district.is_empty() || [(m, 0.0), (-m, 0.0), (0.0, m), (0.0, -m)].iter().all(|(dx, dz)| at(px + dx, pz + dz) == name);
+        if name != self.district && settled() {
             self.district = name.clone();
-            if self.discovered.insert(name.clone()) {
+            if self.story.stand_down {
+                // (quiet)
+            } else if self.discovered.insert(name.clone()) {
                 let bonus = 20;
                 self.player.cash += bonus;
                 self.fx.push(Fx::Toast(format!("NEW PATCH: {}  +\u{a3}{}", name.to_uppercase(), bonus)));

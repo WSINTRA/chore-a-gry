@@ -426,6 +426,8 @@ impl Director {
         self.st.scene = Some(sc.id.clone());
         sim.jobs.dirty = true;
         self.run = Some(run);
+        // (the town knows a scene is on from this frame: no free-play toasts as it begins)
+        self.hold(sim);
         true
     }
 
@@ -843,19 +845,33 @@ impl Director {
 
     /// Subtitle text for the page: Romanes words as `[[spelling|gloss]]`, the gloss empty once
     /// the word is known.
-    fn render_sub(&self, text: &str) -> String {
+    /// An ending written on after the braces (`{gry}s`) goes inside, on the word and its gloss
+    /// alike: "grys (horses)", not "gry (horse)s".
+    pub(crate) fn render_sub(&self, text: &str) -> String {
         let mut o = String::new();
-        for seg in segments(text) {
-            match seg {
-                Seg::Text(t) => o.push_str(&t),
-                Seg::Word { id, english } => match story().word(&id) {
+        let segs = segments(text);
+        let mut i = 0;
+        while i < segs.len() {
+            match &segs[i] {
+                Seg::Text(t) => o.push_str(t),
+                Seg::Word { id, english } => match story().word(id) {
                     Some(w) => {
-                        let gloss = if self.st.known(&id) { String::new() } else { english.unwrap_or_else(|| w.meaning.clone()) };
-                        let _ = write!(o, "[[{}|{}]]", w.spelling, gloss);
+                        let tail: String = match segs.get(i + 1) {
+                            Some(Seg::Text(t)) => t.chars().take_while(|c| c.is_alphabetic()).collect(),
+                            _ => String::new(),
+                        };
+                        let gloss = if self.st.known(id) { String::new() } else { english.clone().unwrap_or_else(|| w.meaning.clone()) };
+                        let gloss = if gloss.is_empty() { gloss } else { format!("{}{}", gloss, tail) };
+                        let _ = write!(o, "[[{}{}|{}]]", w.spelling, tail, gloss);
+                        if let Some(Seg::Text(t)) = segs.get(i + 1) {
+                            o.push_str(&t[tail.len()..]);
+                            i += 1;
+                        }
                     }
-                    None => o.push_str(&id),
+                    None => o.push_str(id),
                 },
             }
+            i += 1;
         }
         o
     }

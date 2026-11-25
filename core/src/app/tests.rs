@@ -276,7 +276,8 @@ fn what_the_page_is_told_is_as_it_was() {
     // instead (the same draws: `cars` as before; `traps`, `trap_dist`, `hooves`, `nodes`))
     // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
-    const GOLDEN: u64 = 0xce0f1817915b493b;
+    // + P41, no free-play toasts in a story scene: 01-out begins (frame 530) with him in Marshby Bank, which is no longer found then (no `toast NEW PATCH: MARSHBY BANK +£20`, no `sfx discover`, the `audio` call's last value 0, `cash` 60 not 80 and `disc=` without it in the save, the HUD and the snapshot); nothing else
+    const GOLDEN: u64 = 0x403cf44ed37f912b;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
