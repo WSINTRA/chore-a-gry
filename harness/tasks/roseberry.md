@@ -24,7 +24,8 @@ use a Skelby name (`docs/ROSEBERRY.md` section 8). These tasks say "the Topping"
 The scenario `topping` (R1) holds every shot named below. Keep the before and after shots side by
 side for each task.
 
-- [ ] **R1 Scenario `topping.hw` and its shots.** There is no hill yet, so the shots show the
+- [x] **R1 Scenario `topping.hw` and its shots.** (Built as `quarry.hw`, the shots named
+  `quarry-*`: the author named the hill The Quarry.) There is no hill yet, so the shots show the
   empty fields; that is the "before". Add these at `time 13` unless a time is given (`photo`
   heights are above the ground at each point; `harness/docs/game.md`):
   - `topping-from-market-place`: `photo -600 2 -560 -1950 0 250`

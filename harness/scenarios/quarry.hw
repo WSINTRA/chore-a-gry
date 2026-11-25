@@ -1,0 +1,85 @@
+# The Quarry: the hill on the west fields modelled on Roseberry Topping (harness/tasks/roseberry.md,
+# docs/ROSEBERRY.md). Summit (-1950, 250); the collapsed face looks north at Moor Road. Every shot
+# the tasks name, at noon unless a time is given; the player is stood at each viewpoint first so
+# that it is loaded.
+hud off
+time 13
+# --- from the town
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -1950 0 250
+wait 3
+shot quarry-from-market-place
+tp -40 -40 0
+wait 4
+photo -40 2 -40 -1950 0 250
+wait 3
+shot quarry-from-the-green
+tp 140 -520 0
+wait 4
+photo 230 3 -520 -1950 0 250
+wait 3
+shot quarry-from-the-pier
+tp -1430 80 0
+wait 4
+photo -1430 2 80 -1950 0 250
+wait 3
+shot quarry-from-the-bypass
+# --- the face
+tp -1800 -585 0
+wait 4
+photo -1800 2 -585 -1950 -10 228
+wait 3
+shot quarry-face-from-moor-road
+tp -1905 -110 0
+wait 4
+photo -1905 2 -110 -1950 -8 228
+wait 3
+shot quarry-face-close
+# --- the top
+tp -1950 250 0
+wait 4
+photo -1950 2 250 -600 0 -600
+wait 3
+shot quarry-summit-to-town
+photo -1950 2 250 -40 30 -1090
+wait 2
+shot quarry-summit-to-works
+photo off
+tp -1950 262 0
+wait 2
+orbit 200 8 2 1.2
+wait 2
+shot quarry-summit-trig
+orbit off
+# --- the paths and places on it
+tp -1856 508 0
+wait 4
+photo -1856 2 508 -1903 0 379
+wait 3
+shot quarry-steps-from-col
+tp -2080 -290 0
+wait 4
+photo -2070 2 -282 -1950 0 250
+wait 3
+shot quarry-car-park
+tp -2150 230 0
+wait 4
+photo -2156 2 236 -2131 1 218
+wait 3
+shot quarry-shooting-box
+photo off
+# --- dawn and dusk
+time 6.25
+tp -1560 -1240 0
+wait 4
+photo -1560 5 -1240 -1950 0 250
+wait 3
+shot quarry-dawn-from-howe-top
+time 21.3
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -1950 0 250
+wait 3
+shot quarry-dusk-from-market-place
+photo off
