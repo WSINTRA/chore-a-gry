@@ -2191,17 +2191,32 @@ fn camp(g: &mut Gen, n: &Net, k: usize) {
     // the fire: towards the back of the pitch, away from the lane
     let (fx, fz) = (x - pl.face[0] * 9.0, z - pl.face[1] * 9.0);
     let gy = ground_y(fx, fz);
-    g.p.col(0x1c1a18).quad_n([v3(fx - 1.1, gy + 0.04, fz + 1.1), v3(fx + 1.1, gy + 0.04, fz + 1.1), v3(fx + 1.1, gy + 0.04, fz - 1.1), v3(fx - 1.1, gy + 0.04, fz - 1.1)], [(0.0, 0.0); 4], [Vector3::y(); 4]);
+    // a round bed of grey ash, charcoal in the middle of it, in a ring of stones
+    g.p.col(0x4a4640).prism(&tr(fx, gy, fz), 1.0, 0.96, 0.05, 14, true);
+    g.p.col(0x1a1714).prism(&tr(fx, gy + 0.04, fz), 0.62, 0.5, 0.04, 12, true);
     for i in 0..9 {
         let a = i as f32 * TAU / 9.0;
         let (sx, sz) = (fx + a.cos() * 1.05, fz + a.sin() * 1.05);
         g.p.col(if i % 3 == 0 { 0x5a5650 } else { 0x8a857c }).cuboid(v3(sx, gy + 0.08, sz), v3(0.26, 0.16, 0.22));
     }
-    // the kettle iron: an upright driven in by the fire, its arm out over it, a black kettle
+    // the fire laid on it: four split logs leant together over the middle, charred black
+    for k in 0..4 {
+        let a = k as f32 * TAU / 4.0 + 0.4;
+        let m = tr(fx + a.cos() * 0.22, gy + 0.16, fz + a.sin() * 0.22) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), -a).to_homogeneous() * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), 0.42).to_homogeneous();
+        g.p.col(if k % 2 == 0 { 0x2a2119 } else { 0x3a2c20 }).cuboid_m(&m, v3(0.62, 0.09, 0.1), (1.0, 1.0, 1.0));
+    }
+    // the kettle iron: an upright driven in by the fire, its arm out over it, and the black kettle
+    // hung from the arm by a hook, its spout and handle, over the flames
     g.p.col(0x1a1a1c).prism(&tr(fx + 1.4, gy, fz), 0.03, 0.03, 1.15, 6, false);
     g.p.col(0x1a1a1c).cuboid(v3(fx + 0.75, gy + 1.12, fz), v3(1.3, 0.04, 0.04));
-    g.p.col(0x202022).cuboid(v3(fx + 0.15, gy + 0.62, fz), v3(0.34, 0.3, 0.34));
-    g.p.col(0x202022).cuboid(v3(fx + 0.15, gy + 0.85, fz), v3(0.05, 0.44, 0.05));
+    let (kx, ky) = (fx + 0.15, gy + 0.62);
+    g.p.col(0x1a1a1c).cuboid(v3(kx, ky + 0.39, fz), v3(0.02, 0.22, 0.02));
+    g.p.col(0x1a1a1c).prism(&(tr(kx, ky + 0.29, fz) * UnitQuaternion::from_axis_angle(&Vector3::x_axis(), std::f32::consts::FRAC_PI_2).to_homogeneous() * tr(0.0, -0.01, 0.0)), 0.13, 0.13, 0.02, 10, false);
+    g.p.col(0x202022).prism(&tr(kx, ky - 0.12, fz), 0.13, 0.17, 0.08, 12, true);
+    g.p.col(0x202022).prism(&tr(kx, ky - 0.04, fz), 0.17, 0.1, 0.14, 12, true);
+    g.p.col(0x2a2a2c).prism(&tr(kx, ky + 0.1, fz), 0.05, 0.03, 0.04, 8, true);
+    let spout = tr(kx + 0.15, ky - 0.02, fz) * UnitQuaternion::from_axis_angle(&Vector3::z_axis(), -0.9).to_homogeneous();
+    g.p.col(0x202022).prism(&spout, 0.035, 0.018, 0.16, 6, true);
     // logs to sit on, round it
     for (dx, dz, along) in [(2.6f32, 1.4f32, true), (-2.4, 1.8, false), (-0.6, -2.7, true)] {
         let size = if along { v3(1.8, 0.36, 0.36) } else { v3(0.36, 0.36, 1.8) };

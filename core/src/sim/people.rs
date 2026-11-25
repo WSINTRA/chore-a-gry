@@ -219,7 +219,9 @@ pub fn gait_rate(speed: f32) -> f32 {
 impl Sim {
     pub fn spawn_human(&mut self, kind: HKind, x: f32, z: f32) -> usize {
         let id = self.id();
-        let look = self.rng.0 ^ id.wrapping_mul(2654435761);
+        // (never with the named-cast bit: half the town walked about as the story's people, a
+        // constable among them by the trap burning in 05)
+        let look = (self.rng.0 ^ id.wrapping_mul(2654435761)) & !NAMED_LOOK;
         let hp = match kind {
             HKind::Ped => 40.0,
             HKind::Cop => 75.0,

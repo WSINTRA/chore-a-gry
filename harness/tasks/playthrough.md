@@ -319,14 +319,30 @@ from `report.html` and from the frames.
   `fire` (alight), built in code; 04 puts out its brazier and butt, 07 its patrin and camp fire.
   Proof: `fix-stage/04-the-old-man` 0:16 the brazier and kettle (`sheets/lines-001.jpg`); story-07
   shots 11, 16 the fire. Not fixed (town, others own): The Ship Launch has no pub building.
-- [ ] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
+- [x] **P22 05: a constable watches the trap burn; the cob stands by the fire though Maureen "has
   him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
   Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
   cob). Fixed when: neither is in the burning shots.
-- [ ] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
+  **Done.** Causes: the constable was no policeman (cops 0 all run) but a townsperson whose random
+  look had bit 30 set, `sim::NAMED_LOOK`, so `render::ped_model` drew him as one of the story's
+  own people (`CAST_MODELS[look % 6]`): half the town walked about as Abraham, Sophi, Maureen,
+  Garbo, Mallone or the constable. And 05 never took the cob off his tether. Fix:
+  `Sim::spawn_human` never gives a random look that bit; 05 sets `cob.gone` as it begins (out of
+  sight) and unsets it when done. Proof: `fix-cont/05-crossing-over` `ev/e000114.jpg`,
+  `e000344.jpg`, `e000394.jpg` (no constable, the tether empty; her mare by Maureen); test
+  `the_cob_is_off_the_green_while_the_trap_burns`.
+- [x] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
   when: the place matches the line.
+  **Done.** Cause: the gry job left the trap on the kerb of any house plot 160-480 m off, at any
+  heading. Fix: it is tied up on one of the estates' garage courts (`PlotKind::Garages`, the
+  lock-ups behind a concrete apron) when one is in reach, on the apron at the far end of the row
+  and along it (`jobs/catalog.rs` `garage_court`, `Job::fetch_h`), and the stage says "seen round
+  the garages on <street>"; from the wagon all three in reach are on Whinney Garth. (The coat is
+  his own cob's, coat 0 as on the tether; Maureen's mare is the skewbald.) Proof:
+  `fix-cont/02-the-green` 2:40-2:50, "the garages on Blea Rigg Road" (`frames/t00160.jpg`,
+  `t00168.jpg`); test `the_chored_gry_is_tied_up_on_a_garage_court_on_the_garth`.
 - [x] **P24 08: a burning pile-up with a police car on the High Street during the search.**
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
@@ -350,10 +366,16 @@ from `report.html` and from the frames.
   after; a brush with a kerb car on Lowther Street is told apart, `sim/parking.rs`'s). Shots:
   scenario `fix-town`, `out/fix-town-before/fix-town/07-p24-dorman-street-traffic.png` (smoking
   wrecks) against `out/webgpu/fix-town/07-...` (none, `fires == 0`).
-- [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
+- [x] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
   search is on the way, in sight of home.
+  **Done.** Cause: the search's marks were at Whinney Garth Shops, which lie past The Green from
+  the bus station. Fix: `corner` and `copmark` are on Garth Road 70 m short of The Green, on the
+  pavement he walks down (`green front -72 6`, `-68 7.2`), the green ahead of him; `home` then
+  goes on 74 m the way he was going. Proof: `fix-cont/01-out` 6:20 the walk stops on the pavement
+  with the constable ahead (`frames/t00378.jpg`), 6:22 the search with The Green behind them
+  (`ev/e003852.jpg`), 7:02 on to the wagon (`frames/t00422.jpg`); `story_done` at 7:08.
 
 ## The town as he walks it
 
@@ -671,7 +693,7 @@ from `report.html` and from the frames.
   degrees up) is graded a little cooler and softer (`morning_cool`, `morning_soft`). Proof:
   `out/sheets/tod-webgpu.jpg` and `tod-webgl.jpg`; `story-11-the-viaduct` (night, town lights
   below); test `default_hour_puts_the_sun_where_the_painted_sky_has_it` checks the hours.
-- [ ] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
+- [x] **P49 12's homecoming: no horses on the skyline, no bale, no fire, horses in the camp.**
   `12-home` 3:28 "xwide on horses" is an empty fence (`ev/e002087.jpg`; reused in 12-the-papers);
   Abraham sits on nothing (`ev/e002179.jpg`, the bale is there in 12-the-papers); the fire is a dark
   slab with a kettle box floating on a post (`ev/e002009.jpg`); horses stand behind the fire and at
@@ -680,11 +702,37 @@ from `report.html` and from the frames.
   though beat 12 has it all in Romanes (`frames/t00036.jpg`); no patrin on the gatepost. Likely
   `story/scenes/12-home.txt`, `core/src/animals.rs` (the camp herd), the camp's fire. Fixed when:
   each shows in the lines sheet.
-- [ ] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
+  **Done (the staging: horses, bale, fire; the rest is others').** Causes: the camp's two cobs are
+  put out in Raven Gill Intake, 65 m from the camp, by the camp's own block, and a loose horse
+  kept to the middle of its block, so they walked over to the fire (one was the black blob under
+  the crane shot); a scene's props were dropped with the rest when their block was not loaded,
+  and 12-home starts 750 m off on the moor road, so the bale went before he got there; and the
+  fire was never lit, a flat black square with a box for a kettle. Fix: a horse put out away from
+  its block's middle keeps to its own ground (`animals.rs`); story props are kept (`Prop::keep`);
+  `burn <mark> <secs> low` lights a camp fire (low flames, `Fx::Hearth`, pale smoke) and 12-home
+  and 12-the-papers light it; the hearth is a round bed of ash with charcoal, four logs leant
+  together and a round kettle with lid, spout and hook (`town/graph.rs` `camp`); the horses shot
+  is from low in the intake (`horsecam`) so the cobs stand against the sky. Proof:
+  `fix-cont/12-home` `ev/e002088.jpg` (the cobs against the sky), `e002010.jpg` and `e002180.jpg`
+  (the fire lit, Abraham on the bale, no horse in the camp), `e002264.jpg` (crane shot clear,
+  smoke off the fire, the cobs in the intake); `fix-cont/12-the-papers` `ev/e000306.jpg`; test
+  `the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake`. Left: "close on sophi"
+  (cut framing, P13-P21), the drive's HUD in English (P38-P41), the patrin prop (story S6, S10).
+- [x] **P50 12-the-papers: the Gazette front pages are faint title text over the scene.**
   `12-the-papers` 0:40 (`ev/e000399.jpg`): cream text with no page, pale sub-lines on a pale sky,
   "JAILBIRD PROPHET" across Abraham's face and on past its line; a dark untextured slab at the
   camp's edge (`ev/e000161.jpg`). Likely the cut's titles in `executor-wasm/main.js` (a front page),
   `story/scenes/12-the-papers.txt` durations. Fixed when: each headline reads as a front page.
+  **Done.** Cause: the front pages were the cut's `title` (big cream text over the picture, the
+  paper's name in the small line). Fix: a cut event `paper "<headline>" "<standfirst>" <secs>`
+  puts up the Skelby Gazette's front page (`executor-wasm` `#spaper`, both clients): masthead and
+  ears, a dateline rule, the headline in heavy capitals, the standfirst, a halftone picture and
+  columns of print on newsprint, tipped and turning in, to the right of the shot's subject and
+  clear of the subtitles; each page is up for its own shot only. A made-up paper, no real
+  paper's name or masthead. Proof: `fix-cont/12-the-papers` `ev/e000162.jpg` ('SKIN AND BONE'
+  JAILED), `e000306.jpg` (JAILBIRD 'PROPHET' over the cobs), `e000400.jpg` (gone with its shot,
+  Abraham's face clear), `e000480.jpg` (CASH FOR ACCESS). The dark slab at the camp's edge
+  (`e000161.jpg`) is not looked into here.
 - [x] **P52 School Lane is shut by something solid 18 m past its bend by The Miners Arms.** The
   drive to the viaduct in `int5/11-the-road-back` and `int5b/11-the-road-back` (7:07 and 7:27):
   at 47 km/h westbound on the middle of School Lane the car stops dead at x = -1018.5 (z -340 to

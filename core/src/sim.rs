@@ -58,6 +58,8 @@ pub enum Fx {
     Explosion { p: V3, size: f32 },
     Smoke { p: V3, dark: bool },
     Fire { p: V3 },
+    /// A small flame: a camp fire in its hearth (`story` `burn ... low`).
+    Hearth { p: V3 },
     Spark { p: V3 },
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },

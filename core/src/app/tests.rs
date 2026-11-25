@@ -320,7 +320,11 @@ fn what_the_page_is_told_is_as_it_was() {
     // the heat and lookouts are let go a frame sooner (`heat`, `heat_points`,
     // `gang_lookouts` at 531); two map `blips` a metre off. The branch's own TOLD_DUMP against
     // its base differs in exactly these fields
-    const GOLDEN: u64 = 0xea8a79c05be6bdee;
+    // + continuity P22-P50: no townsperson's random look carries the named-cast bit any more,
+    // so the cast models' extra parts are gone from the people who wore them: `nodes` only,
+    // 2 to 19 fewer from frame 1 as such people come and go; nothing else told changes. The
+    // branch's own TOLD_DUMP against its base differs in `nodes` only too
+    const GOLDEN: u64 = 0x3e502a6f48cfc031;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

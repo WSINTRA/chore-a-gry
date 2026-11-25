@@ -181,6 +181,7 @@ Cut scenes are timelines. Every line starts with its time in seconds:
       8    music <cue> [hold]|stop
       9    fade out 1.5    /    fade in 1.5
       9    title "<big>" "<small>" 4
+      9    paper "<headline>" "<standfirst>" 4   # the Skelby Gazette's front page over the picture
       9    do <effects>
       9    drive bus from busin to busstop 7  # a vehicle of the scene, in a straight line
       9    door bus open|shut
@@ -252,7 +253,8 @@ Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <wor
 `put <cast> <mark>`, `label <word> <subject> <secs>` (the word floats over the thing and is
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` above), `burn <subject> [secs]` (flames and smoke for that long
-over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck).
+over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck;
+`burn <mark> <secs> low` is a camp fire lit in a hearth, low flames and pale smoke, nothing harmed).
 
 Nothing pops in or out in view (`core/src/story/director/sight.rs`). A scene that follows on from
 the last one, with Ladjo where it left him, puts out its cast, props and vehicles only where he

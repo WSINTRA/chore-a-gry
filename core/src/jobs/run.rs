@@ -576,7 +576,7 @@ impl Sim {
                     }
                 }
                 self.cars.retain(|c| !c.dead);
-                let h = (hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0;
+                let h = job.fetch_h.unwrap_or((hash(job.seed as i32, 3, 5) % 628) as f32 / 100.0);
                 let trap = job.fetch.0 == CarKind::Trap;
                 let id = self.spawn_car(job.fetch.0, x, z, h, if trap { 0 } else { crate::sim::CAR_COLORS[job.fetch.1] });
                 let c = self.cars.iter_mut().find(|c| c.id == id).unwrap();

@@ -14,7 +14,8 @@ pub(super) struct CutRun {
     pub(super) start: Vec<(usize, f32, f32, f32)>,
     pub(super) player0: (f32, f32, f32),
     pub(super) line: Option<(String, String, f32)>,
-    pub(super) title: Option<(String, String, f32)>,
+    /// The title or front page up (`paper`), until when.
+    pub(super) title: Option<(String, String, f32, bool)>,
     pub(super) fade: (f32, f32, f32, f32),
     /// Events whose effects have happened (they happen once, however often it is sought through).
     pub(super) fx_done: usize,
@@ -199,7 +200,7 @@ impl Director {
                     let from = fade_at(&c.fade, e.t);
                     c.fade = (from, if *out { 1.0 } else { 0.0 }, e.t, *secs);
                 }
-                Ev::Title { a, b, secs } => c.title = Some((a.clone(), b.clone(), e.t + secs)),
+                Ev::Title { a, b, secs, paper } => c.title = Some((a.clone(), b.clone(), e.t + secs, *paper)),
                 Ev::Drive { vehicle, from, to, secs, on } => {
                     if let Some((tx, tz, _)) = self.mark(to) {
                         // (from where the drives so far have it now)

@@ -40,8 +40,10 @@ cast lad-two at lad2 face cart gesture none face wary
 
 # ------------------------------------------------------------------ stages
 
+# the cob is with Maureen's mare, not on his tether by the wagon (b4: "I've got him"): he is off
+# it from the start of the scene, while The Green is out of sight, and back once it is over
 stage smoke narrate smoke
-  start burn cart 150
+  start burn cart 150; flag cob.gone
 
 stage run go arrive 3
   text "Smoke over The Green. Get to the {varder|wagon}"
@@ -61,7 +63,7 @@ stage chase chase 2 safe 12
 
 stage safe narrate safe
 
-done flag trap.burnt; standing mallone -2; standing estate 1
+done flag trap.burnt; standing mallone -2; standing estate 1; unflag cob.gone
 
 # ------------------------------------------------------------------ dialogue
 

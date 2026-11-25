@@ -1516,4 +1516,26 @@ mod overview {
             }
         }
     }
+
+    #[test]
+    fn the_chored_gry_is_tied_up_on_a_garage_court_on_the_garth() {
+        // 02-the-green: "Tied up behind the garages on the Garth": off the road, on the apron of
+        // one of Whinney Garth's garage courts, along the row
+        let n = roads::net();
+        for seed in [1u32, 2, 3, 4] {
+            let j = build_job(JobKind::Gry, seed, CAMP_BOARD, 0).unwrap();
+            let t = &j.stages[0].targets[0];
+            let near = |i: &usize| (n.plots[*i].x - t.x).hypot(n.plots[*i].z - t.z);
+            let k = (0..n.plots.len()).filter(|i| n.plots[*i].kind == PlotKind::Garages).min_by(|a, b| near(a).total_cmp(&near(b))).unwrap();
+            let p = &n.plots[k];
+            let (dx, dz) = (t.x - p.x, t.z - p.z);
+            let back = dx * p.nx + dz * p.nz;
+            let along = dx * p.nz - dz * p.nx;
+            assert!(back > 3.5 && back < 7.5 && along.abs() < p.w * 0.5, "seed {}: not on the court's apron ({:.1} back, {:.1} along)", seed, back, along);
+            assert_eq!(n.layout.districts[p.district as usize].name, "Whinney Garth Estate");
+            assert!(j.place.starts_with("the garages on "), "{}", j.place);
+            let h = j.fetch_h.expect("stood along the row");
+            assert!((h.sin() * p.nx + h.cos() * p.nz).abs() < 0.05, "not along the row");
+        }
+    }
 }

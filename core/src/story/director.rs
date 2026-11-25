@@ -145,8 +145,9 @@ struct Run {
     vehicles: Vec<(String, u32)>,
     props: Vec<u32>,
     goto: Option<usize>,
-    /// BOXING HOOK: things set alight (`burn`): what, seconds left, until the next flame.
-    fires: Vec<(String, f32, f32)>,
+    /// BOXING HOOK: things set alight (`burn`): what, seconds left, until the next flame, and
+    /// whether it is a camp fire (`low`).
+    fires: Vec<(String, f32, f32, bool)>,
     /// The scene's people, props and vehicles not put out yet: their marks were in view when it
     /// began (`sight.rs`).
     waiting: Vec<Waiting>,
@@ -694,9 +695,9 @@ impl Director {
                 self.labels.push(Label { word: w.clone(), on: on.clone(), t: *secs });
                 self.learn(sim, w, MET);
             }
-            Effect::Burn(on, secs) => {
+            Effect::Burn(on, secs, low) => {
                 // BOXING HOOK: a trap burnt is a trap with a wheel off; a car is a wreck
-                if let Some(vid) = self.vehicle(on) {
+                if let Some(vid) = self.vehicle(on).filter(|_| !*low) {
                     if let Some(c) = sim.cars.iter_mut().find(|c| c.id == vid) {
                         if c.kind == CarKind::Trap {
                             // (charred when the fire is out: `burn`)
@@ -710,7 +711,7 @@ impl Director {
                 }
                 if let Some(run) = self.run.as_mut() {
                     run.fires.retain(|f| &f.0 != on);
-                    run.fires.push((on.clone(), *secs, 0.0));
+                    run.fires.push((on.clone(), *secs, 0.0, *low));
                 }
             }
         }
@@ -755,6 +756,19 @@ impl Director {
                 }
             }
             if f.2 > 0.0 {
+                continue;
+            }
+            if f.3 {
+                // a camp fire: small flames low in the hearth and a thread of pale wood smoke
+                f.2 = 0.12;
+                if let Some((x, z, _, _)) = self.subject(sim, &f.0) {
+                    let y = ground_y(x, z);
+                    let a = self.time * 5.1;
+                    sim.fx.push(Fx::Hearth { p: crate::math::v3(x + a.sin() * 0.25, y + 0.12, z + a.cos() * 0.22) });
+                    if (self.time * 1.3).fract() < 0.16 {
+                        sim.fx.push(Fx::Smoke { p: crate::math::v3(x, y + 0.9, z), dark: false });
+                    }
+                }
                 continue;
             }
             f.2 = 0.09;
@@ -1160,7 +1174,7 @@ impl Director {
                     let cut = &sc.cuts[c.cut];
                     lb = cut.letterbox;
                     fade = fade_at(&c.fade, c.t);
-                    title = c.title.as_ref().filter(|q| q.2 > c.t).map(|q| (q.0.clone(), q.1.clone()));
+                    title = c.title.as_ref().filter(|q| q.2 > c.t).map(|q| (q.0.clone(), q.1.clone(), q.3));
                     sub = c.line.as_ref().filter(|l| l.2 > c.t).and_then(|l| line(&l.0, &l.1));
                     obj.clear();
                 }
@@ -1186,8 +1200,11 @@ impl Director {
         let fade = fade.max(sim.down_fade()).max(self.veil / VEIL).max(self.dip_fade());
         self.fade_shown = fade;
         let _ = write!(o, "\"on\":{},\"lb\":{},\"fade\":{:.2},\"obj\":\"{}\",\"book\":{}", self.run.is_some() || self.dip.is_some(), lb, fade, esc(&obj), self.book);
-        if let Some((a, b)) = title {
+        if let Some((a, b, paper)) = title {
             let _ = write!(o, ",\"title\":[\"{}\",\"{}\"]", esc(&a), esc(&b));
+            if paper {
+                o.push_str(",\"paper\":1");
+            }
         }
         if let Some(s) = sub {
             let _ = write!(o, ",\"sub\":{}", s);

@@ -991,3 +991,49 @@ fn a_scenes_props_are_kept_and_its_lines_things_are_there() {
         assert!(sim.props.iter().any(|p| p.kind == kind && (p.x - x).hypot(p.z - z) < 0.2), "no {kind:?} at {m}");
     }
 }
+
+/// 12-home: the camp is staged though he starts 750 m off on the moor road: the bale Abraham sits
+/// on is still there when he gets down to it (a scene's props are kept while their block is not
+/// loaded), the camp's cobs graze in Raven Gill Intake (the horses on the skyline), not about the
+/// fire, and the fire is lit.
+#[test]
+fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "12-home", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 1.0);
+    let (bx, bz, _) = d.mark("abseat").unwrap();
+    assert!(sim.props.iter().any(|p| (p.x - bx).hypot(p.z - bz) < 0.1), "no bale on its mark");
+    // the cut at the lane end played, and the drive under way, up on the moor
+    skip_to(&mut d, &mut sim, "job");
+    run(&mut d, &mut sim, 20.0);
+    assert!(sim.props.iter().any(|p| (p.x - bx).hypot(p.z - bz) < 0.1), "the bale went while he was away");
+    sim.fx.clear();
+    run(&mut d, &mut sim, 0.5);
+    assert!(sim.fx.iter().any(|f| matches!(f, Fx::Hearth { .. })), "the fire is not lit");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+    // and at the camp (12-the-papers begins there), the cobs out in the intake
+    let mut sim = Sim::new(20268);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "12-the-papers", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 40.0);
+    let (fx, fz, _) = d.mark("fire").unwrap();
+    let (hx, hz, _) = d.mark("horses").unwrap();
+    let near: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - hx).hypot(h.z - hz) < 120.0).map(|h| (h.x, h.z)).collect();
+    assert!(near.len() >= 2, "no cobs about the camp: {near:?}");
+    for (x, z) in near {
+        assert!((x - hx).hypot(z - hz) < 25.0, "a cob {:.0} m from the intake, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
+    }
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// 05: the cob is with Maureen's mare while his trap burns, not on his tether by the fire.
+#[test]
+fn the_cob_is_off_the_green_while_the_trap_burns() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "05-crossing-over", true), "{:?}", d.errors);
+    run(&mut d, &mut sim, 0.5);
+    assert!(sim.horses.iter().filter(|h| h.spot.home).all(|h| h.away), "the cob is on his tether");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}

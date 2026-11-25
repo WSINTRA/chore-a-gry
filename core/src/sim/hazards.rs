@@ -63,8 +63,10 @@ pub struct Prop {
     pub(crate) spin: f32,
     /// 0 standing, 1 airborne, 2 lying
     pub(crate) state: u8,
-    /// STORY HOOK: a scene's own (`prop` in a scene): kept while the scene runs, wherever he
-    /// goes, not dropped with the map cell it stands in.
+    /// STORY HOOK: a scene's own (`prop` in a scene, a seat put under someone sat): kept while
+    /// the scene runs wherever he goes, not dropped with the map cell it stands in (a scene put
+    /// out far off, as 12-home's bale at the camp while he is still on the moor road), and taken
+    /// away by the director when the scene is done with it.
     pub(crate) keep: bool,
 }
 
