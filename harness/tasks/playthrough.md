@@ -242,10 +242,18 @@ from `report.html` and from the frames.
   him".** `gpu-1/05-crossing-over` 0:11-1:31 (`ev/e000113.jpg`, `e000343.jpg`, `e000393.jpg`).
   Likely `core/src/crowd.rs` (police at story set pieces), `story/scenes/05-crossing-over.txt` (the
   cob). Fixed when: neither is in the burning shots.
-- [ ] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
+- [x] **P23 02: the stolen cob is found in the open road on Seam Terrace** while Ladjo then says "Tied
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
   when: the place matches the line.
+  **Done.** Cause: the gry job left the trap on the kerb of any house plot 160-480 m off, at any
+  heading. Fix: it is tied up on one of the estates' garage courts (`PlotKind::Garages`, the
+  lock-ups behind a concrete apron) when one is in reach, on the apron at the far end of the row
+  and along it (`jobs/catalog.rs` `garage_court`, `Job::fetch_h`), and the stage says "seen round
+  the garages on <street>"; from the wagon all three in reach are on Whinney Garth. (The coat is
+  his own cob's, coat 0 as on the tether; Maureen's mare is the skewbald.) Proof:
+  `fix-cont/02-the-green` 2:40-2:50, "the garages on Blea Rigg Road" (`frames/t00160.jpg`,
+  `t00168.jpg`); test `the_chored_gry_is_tied_up_on_a_garage_court_on_the_garth`.
 - [ ] **P24 08: a burning pile-up with a police car on the High Street during the search.**
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
