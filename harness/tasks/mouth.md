@@ -91,7 +91,7 @@ even if visemes (M3, M8) wait.
 
 ### Data
 
-- [ ] **M1 The mouth goes on talking after the take has ended.** When the take ends the page's
+- [x] **M1 The mouth goes on talking after the take has ended.** When the take ends the page's
   level goes to -1 and `perform` falls back to the text rhythm while the line is still held up
   (`line_secs` is longer than most takes), so the speaker mouths words nobody says. 3 of Ladjo's 14
   lines and 19 of the others' 25: `01-out.l3` 0.99 s after the take (to 9.6 degrees),
@@ -105,6 +105,10 @@ even if visemes (M3, M8) wait.
   shut before it starts and after it ends; `executor-wasm/main.js` `media.level` could return 0,
   not -1, for a take that is loading or has ended. Fixed when: `node mouth.mjs --analyse` gives
   `movesAfterEnd` under 0.15 s for every line with a take.
+  **Done** (2026-11-24): `perform` treats a line as recorded when it has a mouth track (M2) or the
+  page has reported the take's length, and then moves the mouth only while the take plays (M7:
+  by the take's own clock); before and after, the mouth is shut. Lines with no take keep the
+  text rhythm.
 - [x] **M2 A loudness track per take, made when the takes come in.** The jaw is a gate: the
   page's mapping (`(dB + 50) / 38`, full at 0.42, which is -34 dBFS) is fixed while the takes sit at
   about -18 dBFS RMS, so the jaw is at 85 % or more of full for 92 % of Ladjo's speech, shut for

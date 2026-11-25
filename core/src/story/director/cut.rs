@@ -405,10 +405,16 @@ impl Director {
         let speaker = speak.map(|(l, _)| l.speaker.as_str());
         let directed = self.control;
         let (px, pz) = (sim.player.x, sim.player.z);
+        let sc = &story().scenes[run.sc];
         let mouth = |cast: &str| match speak {
             Some((l, t)) if l.speaker == cast => {
+                // a line with a take moves the mouth only while the take plays: shut before
+                // it starts and after it ends; one with none follows its text
+                let take = sc.take_id(&l.key);
                 if self.voice_level >= 0.0 {
                     crate::face::loudness(self.voice_level, self.time)
+                } else if crate::story::mouth::has(&take) || self.takes.contains_key(&take) {
+                    (0.0, 0.0)
                 } else {
                     crate::face::rhythm(&l.text, t, line_secs(&l.text))
                 }
