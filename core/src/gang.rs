@@ -921,9 +921,10 @@ impl Sim {
         }
     }
 
-    /// What a save keeps of all this: the ground he knows, his fair-fight record.
+    /// What a save keeps of all this: the ground he knows, his fair-fight record; and the run
+    /// record (`record.rs`, RECORD HOOK).
     pub fn extra_save(&self) -> String {
-        format!("gk={};bw={};bl={};pm={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem)
+        format!("gk={};bw={};bl={};pm={};rr={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem, self.record.save())
     }
 
     pub fn extra_load(&mut self, s: &str) {
@@ -934,6 +935,7 @@ impl Sim {
                 "bw" => self.boxing.wins = v.parse().unwrap_or(0),
                 "bl" => self.boxing.losses = v.parse().unwrap_or(0),
                 "pm" => self.prej.mayhem = v.parse().unwrap_or(0),
+                "rr" => self.record = crate::record::RunRecord::load(v),
                 _ => {}
             }
         }

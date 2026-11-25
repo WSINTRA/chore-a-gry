@@ -13,7 +13,8 @@ pub(super) struct CutRun {
     /// Where everyone was when it began, to play it again from the start (`story seek`).
     pub(super) start: Vec<(usize, f32, f32, f32)>,
     pub(super) player0: (f32, f32, f32),
-    pub(super) line: Option<(String, String, f32)>,
+    /// The line showing: speaker, key, until when, and when it began.
+    pub(super) line: Option<(String, String, f32, f32)>,
     /// The title or front page up (`paper`), until when.
     pub(super) title: Option<(String, String, f32, bool)>,
     pub(super) fade: (f32, f32, f32, f32),
@@ -167,8 +168,15 @@ impl Director {
                         a.look = (at != "auto").then(|| at.clone());
                     }
                 }
-                Ev::Line { key } => {
-                    if let Some(l) = sc.line_by_key(key) {
+                Ev::Line { .. } | Ev::Answer { .. } => {
+                    // RECORD HOOK: an answer is the line its page's template chose
+                    let key = match &e.ev {
+                        Ev::Line { key } => Some(key.as_str()),
+                        Ev::Answer { n } => sim.record.pages().get(n.wrapping_sub(1)).map(|p| p.answer),
+                        _ => None,
+                    };
+                    if let Some(l) = key.and_then(|key| sc.line_by_key(key)) {
+                        let key = &l.key;
                         for w in words_in(&l.text) {
                             self.learn(sim, &w, HEARD);
                         }
@@ -177,7 +185,7 @@ impl Director {
                                 self.apply(sim, &fx);
                             }
                         }
-                        c.line = Some((l.speaker.clone(), key.clone(), e.t + line_secs(&l.text)));
+                        c.line = Some((l.speaker.clone(), key.clone(), e.t + line_secs(&l.text), e.t));
                         self.line_acts(l);
                         if live {
                             self.out.push(Out::Voice(sc.take_id(key)));
@@ -201,6 +209,12 @@ impl Director {
                     c.fade = (from, if *out { 1.0 } else { 0.0 }, e.t, *secs);
                 }
                 Ev::Title { a, b, secs, paper } => c.title = Some((a.clone(), b.clone(), e.t + secs, *paper)),
+                // RECORD HOOK: the Gazette's page for this run
+                Ev::Gazette { n, secs } => {
+                    if let Some(p) = sim.record.pages().get(n.wrapping_sub(1)) {
+                        c.title = Some((p.headline.clone(), p.standfirst.clone(), e.t + secs, true));
+                    }
+                }
                 Ev::Drive { vehicle, from, to, secs, on } => {
                     if let Some((tx, tz, _)) = self.mark(to) {
                         // (from where the drives so far have it now)
@@ -247,10 +261,9 @@ impl Director {
         c.t = c.t.max(to);
         cut_vehicles(sim, c);
         // a recorded take holds the line up as long as it lasts
-        if let Some((_, key, until)) = c.line.as_mut() {
+        if let Some((_, key, until, from)) = c.line.as_mut() {
             if let Some(d) = self.takes.get(&sc.take_id(key)) {
-                let from = cut.events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
-                *until = until.max(from + d);
+                *until = until.max(*from + d);
             }
         }
     }
@@ -365,11 +378,10 @@ impl Director {
                 Some((sc.line_by_key(key)?, t.t))
             }
             Phase::Cut(c) => {
-                let (_, key, until) = c.line.as_ref()?;
+                let (_, key, until, from) = c.line.as_ref()?;
                 if c.t >= *until {
                     return None;
                 }
-                let from = sc.cuts[c.cut].events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
                 Some((sc.line_by_key(key)?, c.t - from))
             }
             _ => None,

@@ -181,6 +181,8 @@ Cut scenes are timelines. Every line starts with its time in seconds:
       9    fade out 1.5    /    fade in 1.5
       9    title "<big>" "<small>" 4
       9    paper "<headline>" "<standfirst>" 4   # the Skelby Gazette's front page over the picture
+      9    gazette 2 6                       # the Gazette's 2nd front page about this run (below)
+      15   answer 2                          # Abraham's answer to it: the line the run chose
       9    do <effects>
       9    drive bus from busin to busstop 7  # a vehicle of the scene, in a straight line
       9    door bus open|shut
@@ -210,6 +212,18 @@ the traffic, traps and passers-by on them and anybody else stood about there go.
 in a vehicle: a mark under one parked there is a step clear of its side. The loose horses keep
 away from the scene's people and from the camera. When it is over the game's camera comes back
 on a side of him with room for it.
+
+**The two narrators** (12-the-papers): the game keeps a run record (`core/src/record.rs`: people
+he hurt or killed and by what, police chases, arrests, cars wrecked, honest and horse jobs, the
+fight on The Green, the fair, Mallone's van, the viaduct; saved with the game; harness `record`,
+`harness/docs/record.md`), and the Skelby Gazette makes four to six front pages of it from
+templates, slanted and often wrong (`RunRecord::pages`). `gazette <n> <secs>` puts up the run's
+n-th page as `paper` does (nothing if it has fewer); `answer <n>` plays the line of the scene the
+page's template chose for Abraham's answer, by what really happened. A scene with `answer` must
+have a line for every key in `record::ANSWER_KEYS`, with no `if` or `then` (the checker says
+which is missing). The effect `gazette` sets the flags `gazette.1` to `gazette.<n>` for the pages
+the run has, so that stages showing the fifth and sixth can be `if gazette.5`; the generated
+scenario sets up a six-page run first (`record demo chaotic`).
 
 `drive <vehicle> [from <mark>] to <mark> <secs> [on]` drives one of the scene's vehicles in a
 straight line to a mark, there `secs` later: braking evenly to a stop on it, or with `on` at a
@@ -253,7 +267,8 @@ Effects (separated by `;`): `flag <f>`, `unflag <f>`, `learn <word>`, `hear <wor
 *met*), `park <vehicle> <mark> <bearing>`, `board <vehicle>` (Ladjo gets in beside its driver:
 see `drive` above), `burn <subject> [secs]` (flames and smoke for that long
 over a vehicle, mark or cast member: a trap is left with a wheel off, a car a burnt-out wreck;
-`burn <mark> <secs> low` is a camp fire lit in a hearth, low flames and pale smoke, nothing harmed).
+`burn <mark> <secs> low` is a camp fire lit in a hearth, low flames and pale smoke, nothing harmed),
+`gazette` (the flags `gazette.1` .. `gazette.<n>` for the run's n front pages: see "The two narrators").
 
 Nothing pops in or out in view (`core/src/story/director/sight.rs`). A scene that follows on from
 the last one, with Ladjo where it left him, puts out its cast, props and vehicles only where he

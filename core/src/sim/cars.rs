@@ -933,6 +933,10 @@ impl Sim {
         self.explode(v3(x, ground_y(x, z) + 1.0, z), 9.0, 140.0, p_hit);
         // (nothing is paid for what burns after he has gone down)
         if p_hit && !self.player.dead {
+            // RECORD HOOK: a car he wrecked
+            self.record.wrecks += 1;
+            self.record.cop_wrecks += cop as u32;
+            self.record.dirty = true;
             if cop {
                 self.crime(40.0, 3);
                 self.player.cash += 500;

@@ -684,10 +684,7 @@ impl Director {
                 self.cut_camera(sim, &mut c);
                 // a recorded take still playing at the end holds the last picture until it is
                 // done (never more than a few seconds): the next stage does not talk over it
-                let take_left = c.line.as_ref().and_then(|(_, key, _)| {
-                    let from = cut.events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
-                    self.takes.get(&sc.take_id(key)).map(|d| from + d - c.t)
-                });
+                let take_left = c.line.as_ref().and_then(|(_, key, _, from)| self.takes.get(&sc.take_id(key)).map(|d| from + d - c.t));
                 let held = take_left.is_some_and(|l| l > 0.0) && c.t < cut.end + TAKE_HOLD;
                 let done = c.t >= cut.end && !c.paused && !held;
                 (Phase::Cut(c), done)

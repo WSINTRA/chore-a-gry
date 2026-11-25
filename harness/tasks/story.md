@@ -203,6 +203,18 @@ file says which of these it stands in for):
   the Gazette's front page (`executor-wasm` `#spaper`: masthead, ears, headline, standfirst,
   halftone picture and columns on newsprint, turning in) beside the shot; each of the four
   headlines shows one. Still to do: beat 2's page on the wind (a prop in the world).
+- [x] **S24b The two narrators** (the creative review's bold idea, recommendation 21;
+  `12-the-papers`, `core/src/record.rs`). The Gazette writes up the player's own run and Abraham
+  answers it before Mallone's epilogue. Done: a run record kept in the core and saved with the
+  game (people hurt and killed and by what, police chases, arrests, wrecks, jobs and horse jobs,
+  searches; the Green, the fair, the van, the viaduct from the story's flags); four to six front
+  pages from templates (`RunRecord::pages`), slanted and often wrong, right where the player did
+  harm; an answer for each chosen by what happened (`gazette <n>`, `answer <n>`, twenty DRAFT
+  narrator lines). Scenarios `gazette-peaceful` and `gazette-chaotic` shoot every page and answer.
+  Still to do: the author records the answers (`voice/scripts/12-the-papers.txt`); Romani readers
+  review the pages and answers with the rest of the script (STORY.md rule 6); the Gazette's
+  billboards in the world could follow the record too (they follow the story's flags and
+  `mayhem` only, `prejudice.rs`).
 - [ ] **S25 Heard and not seen** (`08-the-ordeal`). Mallone is only a voice on the phone, but a
   cast member has to stand somewhere, so he is put in his own office at the warehouse. Fixed
   when: `cast <id> voice` (in the scene, no model, no mark) is allowed and `08-the-ordeal` uses

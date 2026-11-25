@@ -191,8 +191,13 @@ pub(crate) fn flags_set(story: &Story) -> BTreeSet<String> {
     let mut v = BTreeSet::new();
     let mut add = |fx: &[Effect]| {
         for e in fx {
-            if let Effect::Flag(f) = e {
-                v.insert(f.clone());
+            match e {
+                Effect::Flag(f) => {
+                    v.insert(f.clone());
+                }
+                // (as many as the run has front pages: any of them)
+                Effect::Gazette => v.extend((1..=crate::record::MAX_PAGES).map(|k| format!("gazette.{k}"))),
+                _ => {}
             }
         }
     };
@@ -562,6 +567,25 @@ pub fn check(story: &Story) -> Report {
                     Ev::Title { a, b, .. } => {
                         c.text(f, e.line, a, true);
                         c.text(f, e.line, b, true);
+                    }
+                    // RECORD HOOK: the run's front pages and Abraham's answers (`record.rs`):
+                    // every answer a page may call for must be a line of the scene
+                    Ev::Gazette { n, secs } if !(1..=crate::record::MAX_PAGES).contains(n) || *secs <= 0.0 => {
+                        c.err(f, e.line, format!("gazette <n> <secs>: n is a page from 1 to {}, secs more than 0", crate::record::MAX_PAGES))
+                    }
+                    Ev::Answer { n } if !(1..=crate::record::MAX_PAGES).contains(n) => c.err(f, e.line, format!("answer <n>: n is a page from 1 to {}", crate::record::MAX_PAGES)),
+                    Ev::Answer { .. } => {
+                        for key in crate::record::ANSWER_KEYS {
+                            match sc.line_by_key(key) {
+                                None => c.err(f, e.line, format!("answer: the Gazette's pages may call for the line \"{}\", which this scene does not have (record::ANSWER_KEYS)", key)),
+                                Some(l) => {
+                                    if !l.then.is_empty() || l.cond.is_some() {
+                                        c.err(f, l.line, format!("the answer \"{}\" has an `if` or `then`: an answer is chosen by the run, not the story", key));
+                                    }
+                                    used_lines.insert(key.to_string());
+                                }
+                            }
+                        }
                     }
                     Ev::Drive { vehicle, from, to, .. } => {
                         c.vehicle(sc, e.line, vehicle);

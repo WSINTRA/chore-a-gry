@@ -159,6 +159,15 @@ pub fn default_path(sc: &Scene) -> (Vec<usize>, Vec<String>, Vec<String>) {
                     Effect::Unflag(f) => flags.retain(|x| x != f),
                     Effect::Learn(w) if !learned.contains(w) => learned.push(w.clone()),
                     Effect::Goto(s) => *goto = sc.stage_index(s),
+                    // (the scenario sets up a run with every page: `record demo chaotic`)
+                    Effect::Gazette => {
+                        for k in 1..=crate::record::MAX_PAGES {
+                            let f = format!("gazette.{k}");
+                            if !flags.contains(&f) {
+                                flags.push(f);
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -236,6 +245,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
     let mut o = String::new();
     let _ = writeln!(o, "# Story scene {} \"{}\": played start to finish (made by the story pipeline from {}; do not edit)", sc.id, sc.title, sc.file);
     let _ = writeln!(o, "story reset");
+    // RECORD HOOK: a scene of the Gazette's pages plays a whole run's worth (six pages)
+    if sc.stages.iter().any(|st| st.start.iter().chain(&st.then).any(|e| *e == Effect::Gazette)) {
+        let _ = writeln!(o, "record demo chaotic");
+    }
     let _ = writeln!(o, "story start {}", sc.id);
     let _ = writeln!(o, "until story_scene == {} 10", sc.id);
     let _ = writeln!(o, "wait 1.5");
@@ -272,7 +285,15 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 let _ = writeln!(o, "wait 0.4");
                 // skipped the way a player skips it
                 let _ = writeln!(o, "tap space");
-                let _ = writeln!(o, "until story_mode != cut 5");
+                // (a cut straight after a cut: the mode stays `cut`, the cut changes)
+                match path.get(k + 1).map(|n| &sc.stages[*n].verb) {
+                    Some(Verb::Cut { cut: next }) if next != cut => {
+                        let _ = writeln!(o, "until story_cut == {} 5", next);
+                    }
+                    _ => {
+                        let _ = writeln!(o, "until story_mode != cut 5");
+                    }
+                }
             }
             Verb::Talk { .. } | Verb::Say { .. } => {
                 if matches!(st.verb, Verb::Talk { .. }) {

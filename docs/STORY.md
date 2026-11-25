@@ -102,6 +102,14 @@ makes Abraham go quiet. Story scenes never require killing and Ladjo never kills
 are the default, guns are rare and ruinous. A player who rampages can still finish the story,
 with a harder road back and a colder welcome.
 
+**Two narrators** (built 2026-11-25, DRAFT lines): the game keeps a record of the player's run
+(`core/src/record.rs`), and before Mallone's epilogue (`12-the-papers`) the Gazette's own
+write-up of it comes out, four to six front pages, slanted and often wrong (the fight on The
+Green a "feud", Mallone a "respected businessman", the honest work never mentioned), and old
+Abraham answers each at the fire with what happened. Where the player did real harm the page is
+near enough right and the answer is rueful, not a whitewash: what he answers is only the reason
+the paper gives (his people).
+
 ## 3. People
 
 | Who | What they are | How they are played |

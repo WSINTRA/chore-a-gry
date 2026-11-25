@@ -327,7 +327,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + the run record (`record.rs`, the two narrators): the snapshot's new `record`,
+    // `gazette_n`, `gazette_pages`, `gazette_answers`, and the save's new `;rr=` (the record);
+    // and one save more, at frame 262, when his heat first rises from nothing (a police chase is
+    // recorded, and a change to the record is saved). With those four fields and `;rr=` taken out
+    // and that save not made, the stream hashes to the last golden (0xf65fda438a5dd64c) exactly;
+    // nothing else told changes
+    const GOLDEN: u64 = 0xada1c9f5c68fc366;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

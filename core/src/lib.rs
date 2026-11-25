@@ -28,6 +28,7 @@ pub mod plan;
 pub mod prejudice;
 mod radio;
 pub mod ragdoll;
+pub mod record;
 pub mod render;
 pub mod roads;
 pub mod sim;

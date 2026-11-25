@@ -137,6 +137,8 @@ pub struct Sim {
     pub(crate) gang: crate::gang::Gang,
     /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
     pub(crate) prej: crate::prejudice::Prejudice,
+    /// RECORD HOOK: what he did with his summer, for the Gazette and Abraham (`record.rs`).
+    pub(crate) record: crate::record::RunRecord,
     /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
     pub(crate) driven: Option<crate::driven::Driven>,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
@@ -232,6 +234,7 @@ impl Sim {
             boxing: Default::default(),
             gang: Default::default(),
             prej: Default::default(),
+            record: Default::default(),
             driven: None,
             stealth: Default::default(),
             parking: Default::default(),
