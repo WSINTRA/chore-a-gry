@@ -277,7 +277,7 @@ fn the_bus_cut_takes_him_into_town_on_the_bus() {
     let bus = held(&sim);
     assert_eq!(bus.len(), 1, "one bus");
     let c = sim.cars.iter().find(|c| c.id == bus[0]).unwrap();
-    assert_eq!((c.kind, c.color, c.driver), (CarKind::Van, crate::bus::BUS_COLOR, Driver::Ai));
+    assert_eq!((c.kind, c.driver), (CarKind::Bus, Driver::Ai));
     let (sx, sz, _) = d.mark("busstop").unwrap();
     assert!((c.x - sx).hypot(c.z - sz) < 6.0 && c.speed() > 0.5, "at ({:.1},{:.1}) going {:.1}", c.x, c.z, c.speed());
     // on the road into town: he is aboard

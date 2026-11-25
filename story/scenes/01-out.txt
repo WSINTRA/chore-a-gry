@@ -39,19 +39,21 @@ mark stop     prison  front  30  -5
 # by queue, where he waits on the verge; on the road into town it runs from road1 to road2
 # under the long lens of roadcam; at the bus station it pulls onto a stand (from standin to
 # stand, filmed from stationcam on the apron under the sign), he steps down at alight and up
-# onto the platform at busdoor (the platform is local z 1 to 9 of the station: fwd 32 to 40)
+# onto the platform at busdoor (the platform is local z 1 to 9 of the station: fwd 32 to 40).
+# The bus is 9 m long: busstop and stand are where its middle stops, and its entrance is 3.7 m
+# ahead of that and 1.65 m out on the nearside, where busstep and alight are
 mark queue     prison  front  33    -10.8
 mark busin     prison  front -21.6  -10.4
-mark busstop   prison  front  34    -14.55
-mark busstep   prison  front  34.4  -13
+mark busstop   prison  front  30    -14.55
+mark busstep   prison  front  33.7  -12.95
 mark stopcam   prison  front  48    -25
 mark road1     prison  front 218.6  -31.1
 mark road2     prison  front 338    -43
 mark roadcam   prison  front 345    -51
-mark standin   station front  9.31  16.19
-mark stand     station front  4.75  29.42
-mark alight    station front  3.29  29.29
-mark busdoor   station front  2.6   33.4
+mark standin   station front 10.09  13.92
+mark stand     station front  5.53  27.15
+mark alight    station front  2.75  30.1
+mark busdoor   station front  2.1   33.4
 mark stationcam station front -10    9
 mark corner   shops   front -14   0
 mark copmark  shops   front -10   1.2

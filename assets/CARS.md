@@ -19,6 +19,42 @@ badges, logos or model names anywhere.
 
 Sizes, triangle counts and pivots per kind are in the table at the end (generated from the `.json`).
 
+## The bus (`assets/bus.py`)
+
+A ninth vehicle, `car_bus`, is built by its own script on the same kit (`carkit.CarKit.finish`,
+the same files and conventions): the town's bus, the 12, run by **Arrayva** (an invented
+operator). A late-90s British step-entrance midibus of no real make: 9.16 m over the bumpers,
+2.40 m wide, 2.95 m to the roof, wheel radius 0.46, axles at x 2.55 and -2.25, half track 1.02.
+5466 triangles, a 2048 atlas (`node harness/blender.mjs run assets/bus.py --port 9878`, or
+`quick=1` for unbaked previews; views `near off rear side front open cabin top`).
+
+- The livery is baked in its colours (no `_paint` part, nothing tinted): dark green skirt, green
+  to the waist, cream above, a cream roof, the front's screen surround and the rear window's
+  band black. The fleet name "Arrayva" is on both sides between the axles and across the back,
+  in cream, in a plain bold sans drawn for it (stroke glyphs added to `carkit.GLYPHS` by the
+  script: no real operator's lettering or logo). The destination blind (an opaque black panel
+  set into the front, not glass) shows only the route number, 12, in amber; a small one at the
+  back the same. Plates P412 NVT.
+- The shell is flat bands round a rounded-rectangle plan with real holes: thirteen side windows,
+  the split windscreen, the rear window and the doorway; each glazed hole has the glass pair the
+  game splits off (`meshgen::split_glass`), so on WebGPU you see in. Behind them: a lined saloon
+  (floor, ceiling, strip lights, yellow poles and rails), fifteen double seats in a moquette, a
+  bench across the back, wheel boxes, the entrance steps, and the driver's cab on the offside
+  (raised floor, dash and dials, a near-flat steering wheel, his seat, the screen with the
+  ticket machine). The see-through bake paints the seats, poles and lining onto the glass, so
+  the windows read on WebGL too.
+- Parts: `body`, `wheel_fl` `wheel_fr` `wheel_rl` `wheel_rr` (as the cars'), and the entrance's
+  two folding leaves on the nearside front: `door_fl` (front leaf, hinged at the front of the
+  doorway) and `door_fl2` (rear leaf, hinged at its back). They fold **inwards**: the `.json`'s
+  `door_open_deg` is -85, so the game's usual nearside turn (`-door_open * k`) turns `door_fl`
+  in, and `door_fl2` turns by `+door_open * k` (`render/cars.rs`, `CarSurf::leaf`).
+- `marks`: as the cars' (`headlamps`, `taillamps`, `exhaust`, `driver_seat`), plus `door` (where
+  somebody stands to get in: outside the doorway, `sim::door_local`) and `passenger_seat` (the
+  hip point of the first nearside seat behind the entrance, `sim::passenger_local`).
+- In the game it is `CarKind::Bus` (after the trap, so nothing renumbers), the last model file
+  and the texture slot `tex::T_BUS` after every other. The 12 Circular's buses (`core/src/bus.rs`)
+  and a story scene's `bus` are this model.
+
 ## File format
 
 `HWM2`, exactly as written by `hwm.Kit.finish()` and read by `core/src/meshgen.rs` `parse_hwm`: u32 mesh

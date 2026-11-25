@@ -17,7 +17,8 @@ impl Director {
             if let Some(i) = sim.player_car() {
                 // where he sits
                 let c = &sim.cars[i];
-                let s = crate::sim::seat_local(c.kind);
+                // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
+                let s = if c.driver == crate::sim::Driver::Player { crate::sim::seat_local(c.kind) } else { crate::sim::passenger_local(c.kind) };
                 let (x, z) = c.local(s.0, s.1);
                 return Some((x, z, c.h, s.2 + 0.1));
             }

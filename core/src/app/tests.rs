@@ -266,8 +266,9 @@ fn what_the_page_is_told_is_as_it_was() {
     // traps and people differ from there on. HMP North Sands' gatehouse: 01-out starts him at
     // the wicket in its arch, so from the story's start at frame 530 on where he is, what is
     // ahead of him, the cut's camera and what follows differ; the 530 frames before are told as
-    // they were)
-    const GOLDEN: u64 = 0x5a743019857a76d4;
+    // they were. The 12 is a bus of its own now, not the van with its roof rack: once it is
+    // about the scene has one node fewer, `nodes` one less, and nothing else told changes)
+    const GOLDEN: u64 = 0xbb0fc26ed3fffb52;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

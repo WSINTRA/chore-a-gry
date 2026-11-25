@@ -13,8 +13,10 @@ pub(super) const SEAT_RECLINE: f32 = 0.42;
 
 /// Somebody sat in a car seat, in the car's own frame (x to its left, z ahead): `right` is the
 /// seat's place across the car, `wheel` the steering angle when they have one to hold.
-pub(super) fn seated_gait(kind: CarKind, right: f32, wheel: Option<f32>, frame: (V3, UnitQuaternion<f32>), t: f32) -> Gait {
-    let seat = seat_local(kind);
+/// Sat in a vehicle at `seat` (metres right of the centre line, ahead of the middle, hips above
+/// the road: `seat_local`, `passenger_local`), with his hands on the wheel or in his lap.
+pub(super) fn seated_gait(seat: (f32, f32, f32), wheel: Option<f32>, frame: (V3, UnitQuaternion<f32>), t: f32) -> Gait {
+    let right = seat.0;
     let mut g = Gait::on_foot(-right, 0.0, seat.1, 0.0, 0.0, 0.0);
     g.frame = Some(frame);
     g.sit = [1.0, 1.0];
@@ -1054,7 +1056,7 @@ impl Render {
                     (RiderState::Seated, Some(c)) if c.kind != CarKind::Trap => {
                         let tilt = UnitQuaternion::rotation_between(&Vector3::y(), &crate::world::road_normal(c.x, c.z, c.upper)).unwrap_or_else(UnitQuaternion::identity);
                         let frame = (v3(c.x, crate::world::road_y(c.x, c.z, c.upper), c.z), tilt * rot_y(c.h) * rot_z(c.roll));
-                        gait = seated_gait(c.kind, -seat_local(c.kind).0, None, frame, self.time);
+                        gait = seated_gait(passenger_local(c.kind), None, frame, self.time);
                     }
                     (RiderState::Seated, Some(c)) => {
                         // on the box of a trap, beside the driver
@@ -1105,13 +1107,13 @@ impl Render {
             player_hands = Some((id, hand_world(&gait, &hands.0)));
         } else if let Some((frame, kind)) = passenger {
             // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
-            let mut gait = seated_gait(kind, -seat_local(kind).0, None, frame, self.time);
+            let mut gait = seated_gait(passenger_local(kind), None, frame, self.time);
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
-            let mut gait = seated_gait(kind, seat_local(kind).0, Some(steer), frame, self.time);
+            let mut gait = seated_gait(seat_local(kind), Some(steer), frame, self.time);
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             gait.grip = [crate::gesture::H_REINS; 2];

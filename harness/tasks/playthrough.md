@@ -132,6 +132,10 @@ from `report.html` and from the frames.
   and the door shuts. The bus stays on its stand, and goes with the scene once out of sight.
   Found on the way: a cell made, dropped and made again in one frame (a jump across town and
   back) was drawn and then removed by the renderer, and stayed missing (`World::ensure`).
+  Then the bus was the panel van in the bus colour, which read as a van: it is a bus of its own
+  now (`assets/bus.py`, `CarKind::Bus`: a 9 m Arrayva midibus with big windows, a folding
+  entrance, the 12 on its blind, its driver in the cab and seats behind the glass), the 12
+  Circular's buses too; the marks moved for its length, so he gets on and off at its entrance.
 - [ ] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
   6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
   (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both

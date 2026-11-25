@@ -122,7 +122,7 @@ pub(super) fn put_prop(run: &mut Run, sim: &mut Sim, k: usize) {
 }
 
 /// Puts one of the scene's vehicles on its mark (the kerb cleared for it). A `bus` is the town's
-/// bus (`bus.rs`: the van in the corporation's livery) with its driver at the wheel, held for
+/// bus (`bus.rs`: the 12, a midibus in Arrayva's livery) with its driver at the wheel, held for
 /// the scene: nobody else gets in, and it goes only where a cut scene drives it (`drive`).
 pub(super) fn put_vehicle(run: &mut Run, sim: &mut Sim, k: usize) {
     put_vehicle_at(run, sim, k, None);
@@ -147,7 +147,7 @@ fn put_vehicle_at(run: &mut Run, sim: &mut Sim, k: usize, at: Option<(f32, f32, 
         "van" => Van,
         "police" => Police,
         "swat" => Swat,
-        "bus" => Van,
+        "bus" => Bus,
         _ => Trap,
     };
     let bus = v.kind == "bus";

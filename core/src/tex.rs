@@ -1234,7 +1234,9 @@ pub const T_SHEEP: usize = T_BLENDSWAP + crate::meshgen::BLENDSWAP_COUNT;
 pub(crate) const T_SHEEP_SWALE: usize = T_SHEEP + 1;
 pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
 pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
-pub const T_COUNT: usize = T_SHEEP + 4;
+/// The town bus's atlas (assets/bus.py, `meshgen::car_tex`), after every other slot.
+pub const T_BUS: usize = T_SHEEP + 4;
+pub const T_COUNT: usize = T_BUS + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1292,7 +1294,7 @@ pub fn tint_gain(t: usize) -> f32 {
 }
 /// Is this the atlas of a vehicle (painted metal: a client may give it a polished finish)?
 pub fn is_car(t: usize) -> bool {
-    (T_CARS..T_PEOPLE).contains(&t)
+    (T_CARS..T_PEOPLE).contains(&t) || t == T_BUS
 }
 /// Horse coat textures, indexed by `world::HorseSpot::coat`.
 pub const HORSE_COATS: [usize; 4] = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY];

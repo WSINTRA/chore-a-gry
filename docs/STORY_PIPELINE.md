@@ -106,7 +106,7 @@ Header lines:
 | `mark <id> <place> front <right> <forward>` | a point in metres from the pavement in front of the place, facing it |
 | `mark <id> <place> centre <east> <south>` | a point in metres from the place's middle (the green's wagon and horses are laid out this way in both towns) |
 | `cast <id> at <mark> [face <target>] [face <expression>] [pose <pose>] [gesture <g>] [hand <pose>] [on <vehicle>]` | someone in the scene, on a mark from its start. `face` followed by a target is where they turn: `place`, `away`, `bearing <deg>`, or a mark, cast member or vehicle; followed by an expression (below) it is the face they pull. `pose`, `gesture`, `hand`: see "Performance" below. `on`: Ladjo only, sat on a scene vehicle |
-| `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap bus`. A `bus` is the town's bus (the van in its livery) with a driver at the wheel, held for the scene: nobody else gets in, it moves only when a cut scene drives it, and it is not put out when the scene begins but when a cut scene first drives it (on the drive's `from`, or its mark) |
+| `vehicle <id> <kind> at <mark> [face <target>] [colour <n>\|coat <n>]` | a vehicle for the scene: `hatch mini sedan sports jeep van police swat trap bus`. A `bus` is the town's bus (the 12: a 9 m midibus, `assets/bus.py`; its entrance is 3.7 m ahead of its middle on the nearside) with a driver at the wheel, held for the scene: nobody else gets in, it moves only when a cut scene drives it, and it is not put out when the scene begins but when a cut scene first drives it (on the drive's `from`, or its mark) |
 | `prop <id> <kind> at <mark> [face <target>]` | a loose thing: `bin postbox cone bench trolley fridge washer cooker bale stall` |
 | `done <effects>` | when the last stage is done |
 
@@ -196,8 +196,8 @@ turn and it faces the way it goes. `from` puts it on that mark first (across tow
 the ground there is made), so a drive that starts a shot can jump it behind the cut; without
 it, it goes on from where it is. A shot `on` the vehicle follows it (a tracking shot, at `angle`
 round its heading); a shot `from` a mark watches it go by. `door <vehicle> open|shut` swings its
-nearside front door. With the effect `board <vehicle>` Ladjo is sat in it beside whoever is
-driving (a shot `on ladjo` then frames him in his seat; through the window at `angle 90` only on WebGPU, as WebGL's glass is not
+nearside front door (the bus's entrance folds in two). With the effect `board <vehicle>` Ladjo is sat in it beside whoever is
+driving, or on a bus in the first seat behind the entrance (a shot `on ladjo` then frames him in his seat; through the window at `angle 90` only on WebGPU, as WebGL's glass is not
 clear), and
 goes where it is driven; `teleport` gets him out again (a bus keeps its driver). A bus left
 standing when the scene ends goes once it is out of sight (`sight.rs`).
