@@ -100,7 +100,7 @@ fn the_towns_places_and_plots_keep_to_their_ground() {
     for pl in l.places.iter().filter(|p| p.half > 0.0) {
         assert!(((pl.face[0].hypot(pl.face[1])) - 1.0).abs() < 1e-3, "{} faces nowhere", pl.name);
         let front = [pl.x + pl.face[0] * pl.half, pl.z + pl.face[1] * pl.half];
-        assert!(net.nearest(front[0], front[1], 40.0).is_some(), "{}'s front is on no road", pl.name);
+        assert!(net.nearest(front[0], front[1], 40.0).is_some(), "{}'s front is on no road ({:?} at {:.1}, {:.1} facing {:?}; nearest {:?})", pl.name, pl.kind, pl.x, pl.z, pl.face, net.nearest(front[0], front[1], 200.0).map(|h| (net.name(h.edge).to_string(), h.d)));
     }
     assert!(net.plots.len() > 1000);
     for p in &net.plots {

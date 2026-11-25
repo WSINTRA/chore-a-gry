@@ -124,6 +124,24 @@ impl Ctx {
         best
     }
 
+    /// How far a point stands beyond the back of the pavement of the nearest road already drawn
+    /// (its distance from the centre line less `Class::corridor`), up to `max`.
+    pub fn clear_of_roads(&self, p: P, max: f32) -> f32 {
+        let (c0, c1) = (key([p[0] - max - 14.0, p[1] - max - 14.0], CELLG), key([p[0] + max + 14.0, p[1] + max + 14.0], CELLG));
+        let mut best = max;
+        for cj in c0.1..=c1.1 {
+            for ci in c0.0..=c1.0 {
+                if let Some(v) = self.grid.get(&(ci, cj)) {
+                    for &(r, k) in v {
+                        let raw = &self.raws[r as usize];
+                        best = best.min(seg_dist(p, raw.pts[k as usize], raw.pts[k as usize + 1]).0 - raw.class.corridor());
+                    }
+                }
+            }
+        }
+        best
+    }
+
     /// The first road a ray from `p` along unit `d` meets within `max`: the distance, the sine of
     /// the angle it meets it at, and that road's class.
     pub fn ray(&self, p: P, d: P, max: f32) -> Option<(f32, f32, Class)> {

@@ -285,7 +285,15 @@ fn what_the_page_is_told_is_as_it_was() {
     // the HUD's `blips`, the audio's mix. The branch's own TOLD_DUMP against its base differs in
     // exactly these fields, and this stream without main's `fx_stand_ins`, `mouth`,
     // `mouth_other` is byte-identical to the branch's
-    const GOLDEN: u64 = 0x682c6828ade07bd2;
+    // + P24/P26/P28/P29 town (sites cleared of the roads, traffic out of dead ends, bends
+    // curved, the follow camera's ball): the map's sites (`places` lm/net), the job boards and the
+    // job's place, `props`, `parked` 31 -> 40 with `parked_seen` and `cars` (kerb spots by the
+    // moved sites), `gang_lookouts`, the camera (`cam`, `cam_yaw`, `heading`, `x`, `z`, `y`,
+    // `ahead`), the fight there (`box_*`, `onlookers`, the fight panel) and the traffic's draws
+    // after (`humans`, `nodes`, `traps`, `trap_dist`, `bus_dist`, `g*_dist`, `sheep_dist`,
+    // `horse_dist`, HUD `blips`, audio, radio). The branch's own TOLD_DUMP against its base
+    // differs in the same 45 fields; only `parked_seen` (the kerb cars' field) is new here
+    const GOLDEN: u64 = 0x61ca134b9b171b8a;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -246,13 +246,29 @@ from `report.html` and from the frames.
   up behind the garages on the Garth"; it wears the same coat and rug as Maureen's mare
   (`gpu-1/02-the-green-try1/frames/t00215.jpg`). Likely `core/src/jobs.rs` gry job place. Fixed
   when: the place matches the line.
-- [ ] **P24 08: a burning pile-up with a police car on the High Street during the search.**
+- [x] **P24 08: a burning pile-up with a police car on the High Street during the search.**
   `gpu-1/08-the-ordeal` 1:50-2:15 (`frames/t00135.jpg`): traffic crashes by the pinched pavement
   (P25) and burns over the quiet of the search. Likely `core/src/sim/cars.rs`. Fixed when: no
   wreck burns there in a re-run.
   **Not the police (checked with P42):** heat and cops are 0 for the whole of `gpu-1/08-the-ordeal`
   and the explosions at 1:46-1:52 are traffic crashing into itself (`frames/t00106.jpg`); left for
   the traffic and vehicles work (`core/src/sim/cars.rs`).
+  **Done.** Three causes, none the police. The Post Office's two parades (`town::centre_block`)
+  were square to the map whatever the angle of its site: the back one stood across Dorman Street's
+  carriageway by the High Street and the front one's gable came to the High Street's kerb, and
+  the traffic ran into them (the pile-up of `frames/t00106.jpg`, `t00135.jpg`). Traffic went into
+  dead ends (`world::through_neighbors` was all the ways on) and was spawned heading into them:
+  at the stub of Chapel Street, which ends without a turning head, cars turned round and round
+  into each other. And where two roads join end to end at a sharp bend (Dorman Street into
+  Lowther Street, a right angle) the way through was a quarter circle under 3 m across: cars ran
+  wide into the other lane and into each other, and a car that is hit panics off at 24 m/s.
+  Fix: the parades turn with the site's frame; traffic keeps out of dead ends and is started out
+  of them; a bend's lanes leave off short of it for a 9 m curve (`Net::bend_back`). Test
+  `sim::tests::the_traffic_runs_by_the_post_office_without_crashing` (3 min, two seeds, round the
+  Post Office: 15 cars hurt at Dorman Street, the High Street and Chapel Street before, none
+  after; a brush with a kerb car on Lowther Street is told apart, `sim/parking.rs`'s). Shots:
+  scenario `fix-town`, `out/fix-town-before/fix-town/07-p24-dorman-street-traffic.png` (smoking
+  wrecks) against `out/webgpu/fix-town/07-...` (none, `fires == 0`).
 - [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
@@ -260,25 +276,70 @@ from `report.html` and from the frames.
 
 ## The town as he walks it
 
-- [ ] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
+- [x] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
   1:43-1:58 (`frames/t00104.jpg`), `08-the-ordeal` 1:59 and both WebGL runs: the gable reaches the
   kerb at (-496, -573) and he walks into it for 12-24 s (the report's `blocked on the way` finding).
   Likely `core/src/town/graph.rs` (a plot or building over the pavement). Fixed when: `blocked`
   findings there are gone.
+  **Done.** The gable was the Post Office's front parade, square to the map instead of to its
+  site (P24's fix turns it). Checking every site and building against the roads found more: the
+  sites are stood back from the authored roads only at 20 points round their edge before the
+  districts' streets are laid out, and those streets keep only their centre lines 3 m off a
+  site. The Post Office's site reached over Dorman Street, The Miners Arms' stood across School
+  Lane (its walls in the carriageway), six more over streets; Cold Keld Farm's barn stood on Keld
+  Lane and Carr House Farm's house on a lane. Fix: a site an authored road runs deep into is
+  searched clear of every authored road's pavement before the streets (`layout::build`); after
+  them it is moved a little if it can be (`layout::resite`: the Post Office 4 m, The Ship Launch
+  8 m; nothing else moves) and otherwise is paved and kerbed only off the roads
+  (`graph::site_paving`: St Hilda's, the Wagon and Horses, Savemore, Whinney Garth Shops, the
+  Drovers Arms, Langrigg School, The Miners Arms), and a railing that would cross a carriageway
+  is left open there (Langrigg School's fence across Moss Road); farms face their nearest road,
+  stand back from every road and take their track from the gate (`layout::stand_farms_back`).
+  Tests `town::graph::tests::no_building_stands_on_a_road_or_its_pavement` (4,700 buildings over
+  the town's 631 tiles) and `every_named_site_is_paved_off_the_roads`. Shots: `fix-town`
+  01/02/05/06, before in `out/fix-town-before/fix-town/`, after on both clients
+  (`out/webgpu/fix-town/`, `out/fix-town/`).
 - [ ] **P27 Vehicles parked on pavements and in odd places.** `01-out` 3:32 Herring Street, two cars
   wholly on the pavement (`frames/t00212.jpg`); `gl-1/01-out` 2:01 a van across the pavement nose
   to a wall; `04-the-old-man` a purple hatch on the allotment path (`ev/e000007.jpg`); `06-market-day`
   3:38 a saloon in the middle of the Market Place, which the stall job's "stock from the van"
   marker points at (`frames/t00218.jpg`); Sophi's van with wheels on the pavement (0:32, 4:04).
   Re-check after the parked-cars merge. Fixed when: none of these in a re-run.
-- [ ] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
+- [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
-- [ ] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
+  **Done.** The post went 6 m along the first road out from the junction, on its right; where
+  that road's corner is still the junction's (Garth Road coming up to Staithe Bank, five arms) it
+  stood on the junction's tarmac. Fix: `Net::clearance` (how far a point is outside every
+  carriageway, roundabout ring and plain junction's rim, `Net::junction_rim`); the fingerpost
+  takes the first spot along the roads out that is half a metre clear (`signs::off_carriageway`),
+  so do the name plates; guard-rail panels in a carriageway are left out (Langrigg School's gate,
+  the High Street signals by Coble Row), the promenade lamps on The Front stand clear of its kerb
+  and the town signs' boards half a metre from the kerb. Tests
+  `town::signs::tests::fingerposts_and_name_plates_stand_off_the_carriageway` and
+  `town::graph::tests::every_sign_and_post_keeps_off_the_carriageway` (every post, sign, lamp,
+  pole, cabinet and railing panel in the town). Shots: `fix-town` 03/04 before and after.
+- [x] **P29 Follow camera inside things.** A fingerpost and lamp posts (`03-graft` 1:56,
   `frames/t00116.jpg`), tree foliage (`05` 2:07, `t00127.jpg`), a stall awning (`06-market-day`
   3:42), the fair's tent and the varder (`06-the-horse-fair` 1:48, 2:30), racking (`10` 1:10), an
   escorting constable (`09` 7:28). Likely `core/src/sim/camera.rs` (collide with props, trees and
   people). Fixed when: none of these frames show the inside of a thing.
+  **Done** for what is solid and for people (the other agents' cut shots are theirs). The camera
+  cast a ray back from him and stopped 0.4 m short of what it hit: a ray slips past a post or a
+  lamp column by a hand's breadth, and a fingerpost's arms were not solid at all. Now a 0.3 m
+  ball is cast (`World::cast_sphere`), against buildings, walls, posts, lamps, signs, the
+  fingerposts' arms (`Cell::screens`: the camera keeps out of them, nobody walking under bumps
+  into them) and the people about; with no room behind him it looks down from higher over him
+  (`Cam::lift`); it comes in at once and eases back out (2.5/s), so a post passing behind him
+  does not make it jump. The over-the-shoulder point keeps out of a wall beside him. Tree
+  foliage, stall awnings, the fair's tent and racking are not solid and are not covered. Test
+  `sim::camera::tests::the_follow_camera_keeps_out_of_posts_arms_and_walls`; scenario
+  `follow-camera` (walking by the fingerpost, along the High Street's lamps, back to a yard wall,
+  driving), before `out/fix-town-before/follow-camera/`, after `out/webgpu/follow-camera/`.
+  Playthrough `fix-town` (01, 03, 08 on WebGPU): all three finish, no fires, heat 0, no
+  `blocked` at the Post Office (08 walks past it at 2:00 without a stop). Left: walking under a
+  glass bus shelter the camera stops above its roof, which then fills the view
+  (`fix-town/08-the-ordeal/frames/t00116.jpg`).
 - [x] **P30 The passenger ride in 06 overshoots the market by 2.5 minutes.** `gpu-1/06-market-day`:
   the ride's lines end at 0:52; the van passes Skelby Market Place at 2:18 and drops him on Lowther
   Street at 3:22 (`frames/t00138.jpg`, `t00202.jpg`). Likely `story/scenes/06-market-day.txt` mark

@@ -1,0 +1,70 @@
+# The follow camera against what is solid (P29, harness/tasks/playthrough.md): on foot by the fingerpost at
+# the foot of Staithe Bank, the camera turned round him with his back to the post and under its arms; along
+# the High Street pavement past the lamp columns, the camera low; with his back to a wall; then at the wheel
+# past the posts of the High Street. No shot may show the inside of a post, an arm, a lamp or a wall, and the
+# camera must not jump in and out as a post passes behind him
+time 11
+tp -105 -545 0
+wait 3
+goto fingerpost
+wait 1
+hold w 1.2
+look 0 0.15
+wait 0.5
+shot fingerpost-0
+mouse 160 0 0.4
+wait 0.3
+shot fingerpost-1
+mouse 160 0 0.4
+wait 0.3
+shot fingerpost-2
+mouse 160 0 0.4
+wait 0.3
+shot fingerpost-3
+mouse 160 0 0.4
+wait 0.3
+shot fingerpost-4
+mouse 160 -80 0.4
+wait 0.3
+shot fingerpost-arms-5
+mouse 160 0 0.4
+wait 0.3
+shot fingerpost-arms-6
+tp -560 -568 1.571
+wait 3
+look -1.571 0.05
+hold w 2
+shot high-street-lamps-0
+hold w 2
+shot high-street-lamps-1
+hold w 2
+shot high-street-lamps-2
+mouse 300 0 0.6
+wait 0.3
+shot high-street-lamps-turned
+goto wall 1.9 0.6
+wait 1
+mouse 420 0 0.8
+wait 0.3
+shot wall-0
+mouse 160 0 0.4
+wait 0.3
+shot wall-1
+mouse 160 0 0.4
+wait 0.3
+shot wall-2
+tp -600 -560 1.571
+wait 3
+spawn hatch
+mount
+wait 1
+look -1.571 0.2
+hold w 3
+shot driving-0
+hold w 2
+shot driving-1
+hold w+a 1
+shot driving-2
+hold s 1.5
+shot driving-reverse
+expect hp > 0

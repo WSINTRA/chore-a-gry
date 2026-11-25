@@ -24,7 +24,8 @@
 //! - gaps: 10 m (14 on streets and main roads, where the yellow lines are) from a junction's kerb
 //!   (back-alley mouths are junctions of the graph), 20 m round a bus stop, 16 m round a zebra, a
 //!   bridge's deck, bends tighter than a car can sit on, dropped kerbs (one place in eleven), a
-//!   place's paved site where it runs over the road (`graph::on_paved_site`), and,
+//!   place's paved site's square where it reaches the road (`graph::on_paved_site`, the whole
+//!   square even where `graph::site_paving` paves only its part off the roads), and,
 //!   when a car is made (`Sim::parking_tick`), anything solid (a lamp column, a wall), a bin or a
 //!   postbox, another car, room round a job's or a scene's vehicle, a story's marks and the
 //!   harness's fixed camera's line of sight.

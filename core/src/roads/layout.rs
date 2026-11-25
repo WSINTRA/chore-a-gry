@@ -423,6 +423,66 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
     }
 }
 
+/// A farmyard in its own frame (`town::graph` builds it): local x across, local -z its open
+/// front, which looks along the farm's `face` to its road; the house and the barn at the back.
+/// (x0, z0, x1, z1) about the farm's point.
+pub(crate) const FARM_YARD: (f32, f32, f32, f32) = (-22.0, -6.0, 20.0, 22.0);
+
+/// Points over a farmyard standing at `p` and looking along `face`, `grow` metres larger each
+/// way: a 3 x 3 grid, corners first along the front (indices 0, 2, 6, 8 are the corners), then
+/// every 4 m between for a closer look.
+pub(crate) fn farm_yard(p: P, face: P, grow: f32) -> Vec<P> {
+    let (x0, z0, x1, z1) = (FARM_YARD.0 - grow, FARM_YARD.1 - grow, FARM_YARD.2 + grow, FARM_YARD.3 + grow);
+    // as `F::facing` turns it: local +x along (-face.z, face.x), local +z along -face
+    let at = |x: f32, z: f32| add(p, add(mul([-face[1], face[0]], x), mul(face, -z)));
+    let mut v: Vec<P> = (0..9).map(|k| at(x0 + (x1 - x0) * (k % 3) as f32 / 2.0, z0 + (z1 - z0) * (k / 3) as f32 / 2.0)).collect();
+    let (nx, nz) = (((x1 - x0) / 4.0).ceil() as usize, ((z1 - z0) / 4.0).ceil() as usize);
+    for i in 0..=nx {
+        for j in 0..=nz {
+            v.push(at(x0 + (x1 - x0) * i as f32 / nx as f32, z0 + (z1 - z0) * j as f32 / nz as f32));
+        }
+    }
+    v
+}
+
+/// The nearest point of a road a track may join, and how far: every fourth metre or so of every
+/// road but the bypass, the alleys and the footpaths.
+fn nearest_for_track(ctx: &Ctx, p: P) -> Option<(f32, P)> {
+    let mut best: Option<(f32, P)> = None;
+    for r in &ctx.raws {
+        if matches!(r.class, Class::Dual | Class::Alley | Class::Path) {
+            continue;
+        }
+        for q in r.pts.iter().step_by(2) {
+            let d = dist(*q, p);
+            if best.map_or(true, |b| d < b.0) {
+                best = Some((d, *q));
+            }
+        }
+    }
+    best
+}
+
+/// Each farm, once every road but the tracks is laid out, turns its yard to the nearest road and
+/// stands back from it, or aside, until none of the yard (`farm_yard`) is on a road or its verge:
+/// Cold Keld Farm's barn stood on Keld Lane, and a lane ran through Carr House Farm's house.
+fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
+    for pl in layout.places.iter_mut().filter(|p| p.kind == "farm") {
+        let p = [pl.x, pl.z];
+        let Some((d, q)) = nearest_for_track(ctx, p) else { continue };
+        if d < 1.0 || d > 900.0 {
+            continue;
+        }
+        let f = unit(sub(q, p));
+        let ok = |c: P| farm_yard(c, f, 0.0).iter().all(|y| ctx.clear_of_roads(*y, 2.0) >= 0.5);
+        if let Some(c) = site_tries().into_iter().map(|t| add(p, add(mul(f, -t.0), mul([-f[1], f[0]], t.1)))).find(|c| ok(*c)) {
+            pl.face = f;
+            pl.x = c[0];
+            pl.z = c[1];
+        }
+    }
+}
+
 /// A track from each farm (and the like) to the nearest road.
 fn tracks(ctx: &mut Ctx, layout: &Layout) {
     for (k, pl) in layout.places.iter().enumerate() {
@@ -430,25 +490,15 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
             continue;
         }
         let p = [pl.x, pl.z];
-        let mut best: Option<(f32, P)> = None;
-        for r in &ctx.raws {
-            if matches!(r.class, Class::Dual | Class::Alley | Class::Path) {
-                continue;
-            }
-            for q in r.pts.iter().step_by(2) {
-                let d = dist(*q, p);
-                if best.map_or(true, |b| d < b.0) {
-                    best = Some((d, *q));
-                }
-            }
-        }
-        let Some((d, q)) = best else { continue };
+        let Some((d, q)) = nearest_for_track(ctx, p) else { continue };
         if d < 26.0 || d > 900.0 {
             continue;
         }
         let h = hash(k as i32, 7, 303);
         let perp = left(unit(sub(q, p)));
-        let start = add(p, mul(unit(sub(q, p)), 14.0));
+        // a farm's from the gate in front of its yard (it ran out through the barn when the
+        // road was behind it)
+        let start = if pl.kind == "farm" { add(p, mul(pl.face, FARM_YARD.1.abs() + 4.0)) } else { add(p, mul(unit(sub(q, p)), 14.0)) };
         let ctrl = [start, add(lerp(start, q, 0.5), mul(perp, ((h % 200) as f32 / 100.0 - 1.0) * 0.12 * d)), q];
         ctx.add_gen(Raw { pts: spline(&ctrl, STEP), class: Class::Track, name: 0, oneway: false, gen: true, head: false }, 16.0, 0.0);
     }
@@ -507,6 +557,23 @@ pub fn build(text: &str) -> Result<Net, String> {
                             break;
                         }
                         c = add(c, mul(pl.face, -2.0));
+                    }
+                    // that looks only at points 16 m apart round the edge and keeps every road
+                    // 10.4 m off whatever its width: The Miners Arms stood across School Lane,
+                    // which runs through its site from front to back. Unless the whole square is
+                    // clear of every authored road's pavement, it stands back further or slides
+                    // along its road (the nearest that is clear, up to 80 m back and 24 m either
+                    // way). Only a site an authored road runs deep into, though: one that comes a
+                    // few metres onto a pavement is left to `resite`, after the streets are laid
+                    // out round it, which moves nothing but the site (the streets keep away from
+                    // where a site stands, and moving it first moves them too).
+                    let hh = pl.half;
+                    let clear = |c: P, m: f32| (0..=16).all(|i| (0..=16).all(|j| ctx.clear_of_roads(add(c, add(mul(ta, hh * (i as f32 / 8.0 - 1.0)), mul(fa, hh * (j as f32 / 8.0 - 1.0)))), 2.0) >= m));
+                    if pl.kind != "station" && !clear(c, -3.0) {
+                        let start = add(q, mul(fa, -(class.corridor() + 0.5 + pl.half)));
+                        if let Some(t) = site_tries().into_iter().map(|t| add(start, add(mul(fa, -t.0), mul(ta, t.1)))).find(|c| clear(*c, 0.5)) {
+                            c = t;
+                        }
                     }
                     pl.x = c[0];
                     pl.z = c[1];
@@ -571,15 +638,61 @@ pub fn build(text: &str) -> Result<Net, String> {
         }
     }
     lanes(&mut ctx, &layout);
+    stand_farms_back(&ctx, &mut layout);
     tracks(&mut ctx, &layout);
     let (nodes, edges) = planarize(&ctx.raws, &layout.bridges, &tags);
     let names = std::mem::take(&mut ctx.names);
     let mut net = Net::new(nodes, edges, names, layout);
+    resite(&mut net);
     plots(&mut net, &ctx);
     net.index_plots();
     net.blocks = blocks(&net);
     snap_spots(&mut net);
     Ok(net)
+}
+
+/// Where a site that is not clear of the roads is tried, nearest first: (metres further back
+/// from its road, metres along it), up to 80 m back and 24 m either way.
+fn site_tries() -> Vec<(f32, f32)> {
+    let mut tries: Vec<(f32, f32)> = (0..40).flat_map(|b| (-6..=6).map(move |s| (b as f32 * 2.0, s as f32 * 4.0))).collect();
+    tries.sort_by(|x, y| (x.0 + x.1.abs()).total_cmp(&(y.0 + y.1.abs())));
+    tries
+}
+
+/// Every named place's site is moved, if it must be, until the whole of its square is clear of
+/// every road's pavement, generated streets included: the sites are stood back from the authored
+/// roads before the districts' streets are laid out (`build`), and the streets then keep only
+/// their centre lines 3 m off. The Post Office's site reached over Dorman Street, The Wagon and
+/// Horses' over Chapel Street (P26). It stands back further from its road, or slides along it, to the
+/// nearest place that is clear (up to 16 m back and 24 m either way); the streets are left as
+/// they are, so that nothing else in the town moves. (Not the station: `station.rs` builds it
+/// from the railway, and its site is grass.)
+fn resite(net: &mut Net) {
+    for k in 0..net.layout.places.len() {
+        let pl = &net.layout.places[k];
+        if pl.half == 0.0 || pl.kind == "station" {
+            continue;
+        }
+        let (fa, ta, h) = (pl.face, [-pl.face[1], pl.face[0]], pl.half);
+        let clear = |c: P, m: f32| {
+            (0..=16).all(|i| (0..=16).all(|j| net.clearance(add(c, add(mul(ta, h * (i as f32 / 8.0 - 1.0)), mul(fa, h * (j as f32 / 8.0 - 1.0)))), |_| true, |c| c.corridor()) >= m))
+        };
+        let at = [pl.x, pl.z];
+        // (a hand's breadth onto the back of a pavement is let be, `graph::SITE_SLACK`)
+        if clear(at, -0.3) {
+            continue;
+        }
+        // (no further back than 16 m, and its front no further from a road than it was, give
+        // or take a couple of metres: it still faces its road across its forecourt)
+        let front = |c: P| net.nearest(c[0] + fa[0] * h, c[1] + fa[1] * h, 80.0).map_or(80.0, |hit| hit.d);
+        let was = front(at);
+        let tries = site_tries();
+        if let Some(c) = tries.iter().filter(|t| t.0 <= 16.0).map(|t| add(at, add(mul(fa, -t.0), mul(ta, t.1)))).find(|c| clear(*c, 0.5) && front(*c) <= was + 2.0) {
+            let pl = &mut net.layout.places[k];
+            pl.x = c[0];
+            pl.z = c[1];
+        }
+    }
 }
 
 /// The places that stand on a road's furniture rather than beside it are moved onto it, so that

@@ -218,10 +218,16 @@ fn paved_list() -> &'static Vec<Paved> {
         };
         for pl in &n.layout.places {
             if pl.half > 0.0 && !site_unpaved(&pl.kind) {
-                push(&F::facing(pl.x, pl.z, pl.face), -pl.half, -pl.half, pl.half, pl.half);
+                let f = F::facing(pl.x, pl.z, pl.face);
+                for (x0, z0, x1, z1) in site_paving(n, pl).0 {
+                    push(&f, x0, z0, x1, z1);
+                }
             }
             match pl.kind.as_str() {
-                "farm" => push(&WORLD, pl.x - 20.0, pl.z - 22.0, pl.x + 22.0, pl.z + 6.0),
+                "farm" => {
+                    let y = roads::layout::FARM_YARD;
+                    push(&F::facing(pl.x, pl.z, pl.face), y.0, y.1, y.2, y.3)
+                }
                 "station" => {
                     if let Some((f, rects)) = station::forecourt(n, pl.x, pl.z) {
                         for (x0, z0, x1, z1) in rects {
@@ -1163,30 +1169,9 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             // the same distance from that corner (so its radius is what the arms were cut back
             // by: `Class::kerb_radius`). Where the lines do not meet (arms that run on into each
             // other) it is the straight line between the ends. Always the same number of points.
-            const ARC: usize = 14;
-            // (the corner the two lines make, as metres along each from its end: negative is
-            // back towards the junction)
-            let meet = |pa: P, da: P, pb: P, db: P| -> Option<(f32, f32)> {
-                let den = roads::cross(da, db);
-                (den.abs() > 0.2).then(|| (roads::cross(sub(pb, pa), db) / den, roads::cross(sub(pb, pa), da) / den))
-            };
-            let straight = |pa: P, pb: P| -> Vec<P> { (0..ARC + 3).map(|k| lerp(pa, pb, k as f32 / (ARC + 2) as f32)).collect() };
-            let fillet = |pa: P, da: P, pb: P, db: P| -> Option<Vec<P>> {
-                let (t, u) = meet(pa, da, pb, db)?;
-                if !(t < -0.25 && u < -0.25 && t > -40.0 && u > -40.0) {
-                    return None;
-                }
-                let x = add(pa, mul(da, t));
-                let len = (-t).min(-u);
-                let (qa, qb) = (add(x, mul(da, len)), add(x, mul(db, len)));
-                let mut v = vec![pa];
-                for k in 0..=ARC {
-                    let s = k as f32 / ARC as f32;
-                    v.push(lerp(lerp(qa, x, s), lerp(x, qb, s), s));
-                }
-                v.push(pb);
-                Some(v)
-            };
+            // (`roads::kerb_fillet`, which `Net::junction_rim` draws the same outline with)
+            const ARC: usize = roads::KERB_ARC;
+            let (meet, straight, fillet) = (roads::kerb_meet, roads::kerb_straight, roads::kerb_fillet);
             // The back of the pavement round a corner whose kerb curves: the same curve drawn
             // in by the pavement's width where that leaves it any radius, and otherwise the
             // sharp corner the two back lines make (which may lie a little out along either
@@ -2025,8 +2010,11 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
     // the paved square the builders expect a block to be, with its kerb (not the station's: its
     // site is railway land, grass but for the forecourt it lays itself)
     if !site_unpaved(&pl.kind) {
-        g.top(&f, T_PAVE, -32.0, -32.0, 32.0, 32.0, PAVE_Y);
-        for (a, b) in [((-32.0, -32.0), (-32.0, 32.0)), ((-32.0, 32.0), (32.0, 32.0)), ((32.0, 32.0), (32.0, -32.0)), ((32.0, -32.0), (-32.0, -32.0))] {
+        let (paving, kerbs) = site_paving(n, pl);
+        for (x0, z0, x1, z1) in paving {
+            g.top(&f, T_PAVE, x0, z0, x1, z1, PAVE_Y);
+        }
+        for (a, b) in kerbs {
             g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
         }
     }
@@ -2063,6 +2051,61 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         super::furniture::school(g, n, [gx, gz]);
     }
 }
+
+/// The paving of a named place's site, in its frame (`F::facing` its point and face, the front
+/// at local z = -half): the rectangles it is paved in and the kerbs round them. The whole square
+/// and its four sides where it is clear of every road; where a street laid out round it still
+/// crosses its edge (it could be moved nowhere clear, `layout::resite`), only the 2 m squares
+/// of it that are off every road and its pavement, in strips, kerbed only where they meet the
+/// land, so that it is not paved over the carriageway and kerbed across it.
+pub(crate) fn site_paving(n: &Net, pl: &roads::layout::Place) -> (Vec<(f32, f32, f32, f32)>, Vec<((f32, f32), (f32, f32))>) {
+    let h = pl.half;
+    let f = F::facing(pl.x, pl.z, pl.face);
+    const CELLS: usize = 32;
+    let step = 2.0 * h / CELLS as f32;
+    let clear = |x: f32, z: f32| {
+        let (a, b) = f.p(x, z);
+        n.clearance([a, b], |_| true, |c| c.corridor())
+    };
+    let at = |k: usize| -h + k as f32 * step;
+    // corners of the lattice that are off the roads (the whole square when none is more than a
+    // hand's breadth onto a pavement)
+    let c: Vec<f32> = (0..(CELLS + 1) * (CELLS + 1)).map(|k| clear(at(k % (CELLS + 1)), at(k / (CELLS + 1)))).collect();
+    let ok: Vec<bool> = c.iter().map(|c| *c >= 0.0).collect();
+    if c.iter().all(|c| *c >= -SITE_SLACK) {
+        return (vec![(-h, -h, h, h)], vec![((-h, -h), (-h, h)), ((-h, h), (h, h)), ((h, h), (h, -h)), ((h, -h), (-h, -h))]);
+    }
+    let cell = |i: usize, j: usize| ok[j * (CELLS + 1) + i] && ok[j * (CELLS + 1) + i + 1] && ok[(j + 1) * (CELLS + 1) + i] && ok[(j + 1) * (CELLS + 1) + i + 1];
+    let mut rects = vec![];
+    for j in 0..CELLS {
+        let mut i = 0;
+        while i < CELLS {
+            if !cell(i, j) {
+                i += 1;
+                continue;
+            }
+            let i0 = i;
+            while i < CELLS && cell(i, j) {
+                i += 1;
+            }
+            rects.push((at(i0), at(j), at(i), at(j + 1)));
+        }
+    }
+    // the kerb along each side of the square, where the squares inside it are paved
+    let mut kerbs = vec![];
+    for k in 0..CELLS {
+        let (a, b) = (at(k), at(k + 1));
+        for (paved, e) in [(cell(k, 0), ((a, -h), (b, -h))), (cell(k, CELLS - 1), ((b, h), (a, h))), (cell(0, k), ((-h, b), (-h, a))), (cell(CELLS - 1, k), ((h, a), (h, b)))] {
+            if paved {
+                kerbs.push(e);
+            }
+        }
+    }
+    (rects, kerbs)
+}
+
+/// How far a site's paving may come onto the back of a pavement (`site_paving`).
+pub(crate) const SITE_SLACK: f32 = 0.3;
 
 /// Is a named place's site left as the land it is on (and walked at ground level), not paved?
 fn site_unpaved(kind: &str) -> bool {
@@ -2103,11 +2146,16 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
             }
         }
         "farm" => {
-            // the house, a barn and the yard between, as the lattice's farm block has them
-            g.top(&WORLD, T_CONCRETE, x - 20.0, z - 22.0, x + 22.0, z + 6.0, 0.06);
-            g.terrace_row(&F::new(x - 18.0, z - 20.0, 1), 2, 0.0, (0.0, true));
-            g.shed(&F::new(x - 2.0, z - 20.0, 0), 2, 14.0);
-            g.c.parked.push((x + 6.0, z + 2.0, PI / 2.0));
+            // the house, a barn and the yard between, as the lattice's farm block has them,
+            // turned so that the yard's open side looks at the farm's road (`layout::farm_yard`;
+            // a farm whose road is to the south is as it always was)
+            let f = F::facing(x, z, pl.face);
+            let y = roads::layout::FARM_YARD;
+            g.top(&f, T_CONCRETE, y.0, y.1, y.2, y.3, 0.06);
+            g.terrace_row(&super::places::sub(&f, 18.0, 20.0), 2, 0.0, (0.0, true));
+            g.shed(&super::places::sub(&f, 2.0, 20.0).turned(), 2, 14.0);
+            let (px, pz) = f.p(-6.0, -2.0);
+            g.c.parked.push((px, pz, PI / 2.0 + f.heading()));
         }
         "harbour" => {
             // the cobles drawn up on the quay, keels on the setts, with their pots stacked by
@@ -2442,6 +2490,7 @@ fn promenade(cj: i32) -> bool {
 fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
     c.colliders.retain(|k| inside(x0, z0, [(k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5]));
     c.obbs.retain(|k| inside(x0, z0, [k.cx, k.cz]));
+    c.screens.retain(|k| inside(x0, z0, [k.0.cx, k.0.cz]));
 }
 
 /// The water over one square of the ground lattice, west of the shore, from the level and the
@@ -2771,8 +2820,11 @@ pub fn surface_y_graph(x: f32, z: f32) -> f32 {
     }
 }
 
-/// On the paved square of a named place's site (where one runs over a road's edge, its paving is
-/// drawn over the road's).
+/// On the square of a named place's paved site. `site_paving` paves all of it, or where a street
+/// still crosses it only its part off the roads; the whole square is asked here all the same, so
+/// that no kerb car stands by such a site (`sim/parking.rs`): the road's edge beside one is not
+/// kerbed, and its verge can stand above the carriageway (Chapel Street by The Wagon and Horses,
+/// 8 cm).
 pub(crate) fn on_paved_site(x: f32, z: f32) -> bool {
     roads::net().layout.places.iter().any(|p| {
         let (dx, dz) = (x - p.x, z - p.z);
