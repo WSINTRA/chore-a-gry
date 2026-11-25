@@ -105,7 +105,7 @@ even if visemes (M3, M8) wait.
   shut before it starts and after it ends; `executor-wasm/main.js` `media.level` could return 0,
   not -1, for a take that is loading or has ended. Fixed when: `node mouth.mjs --analyse` gives
   `movesAfterEnd` under 0.15 s for every line with a take.
-- [ ] **M2 A loudness track per take, made when the takes come in.** The jaw is a gate: the
+- [x] **M2 A loudness track per take, made when the takes come in.** The jaw is a gate: the
   page's mapping (`(dB + 50) / 38`, full at 0.42, which is -34 dBFS) is fixed while the takes sit at
   about -18 dBFS RMS, so the jaw is at 85 % or more of full for 92 % of Ladjo's speech, shut for
   3 %, and opens 20 times in 94 syllables (`01-out.l1` "Nobody, then.": once for 4; `01-out.l4`:
@@ -119,6 +119,12 @@ even if visemes (M3, M8) wait.
   `mouth/report.html` is that envelope read 50 ms ahead with a 30 ms attack and 60 ms release: it
   already gives 3 openings for "Nobody, then." where the game gives 1. Fixed when: the manifest
   carries a track for every take and the pipeline makes it again when a take changes.
+  **Done** (2026-11-24): `core/src/story/mouth.rs` `make`, called by the pipeline's step (c)
+  (`story_pipeline`), decodes each take with ffmpeg and writes `story/mouth/tracks.txt` (outside
+  `voice/`, compiled in): the RMS over 20 ms every 10 ms, scaled from the take's noise floor + 6 dB
+  (or 30 dB under its peak) to 2 dB under its peak, one printable character a frame (`'0'`..`'o'`),
+  about 300 bytes a take (91 KB for 231 takes). `remote.sh story` fetches it back; the test
+  `the_compiled_tracks_read` fails if a take in the manifest has no track.
 - [ ] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
   m, b, p (an m is as loud as a vowel) or round them on oo and w. Rhubarb Lip Sync is MIT-licensed
   (its dependencies MIT, BSD or alike; the macOS release is 87 MB with its English models). It reads

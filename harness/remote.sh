@@ -113,7 +113,7 @@ case "$cmd" in
     ;;
   story)
     # the story pipeline's check and generate steps (docs/STORY_PIPELINE.md): run there, and the
-    # files it writes (voice scripts, manifest, story scenarios, harness/out/story) come back
+    # files it writes (voice scripts, manifest, mouth tracks, story scenarios, harness/out/story) come back
     sync_up
     set +e
     remote "cargo test -p chore_core --release --lib story_pipeline -- --ignored --nocapture 2>&1 | grep -vE '^(running|test result|\s*Finished|\s*Running|\s*Compiling)' | grep -v '^$'; exit \${PIPESTATUS[0]}"
@@ -121,6 +121,7 @@ case "$cmd" in
     set -e
     "${RSYNC[@]}" --delete "$HOST:$WORK/voice/scripts/" "$HERE/voice/scripts/" 2>/dev/null || true
     "${RSYNC[@]}" "$HOST:$WORK/voice/manifest.json" "$HERE/voice/manifest.json" 2>/dev/null || true
+    "${RSYNC[@]}" "$HOST:$WORK/story/mouth/tracks.txt" "$HERE/story/mouth/tracks.txt" 2>/dev/null || true
     "${RSYNC[@]}" --include 'story-*.hw' --exclude '*' "$HOST:$WORK/harness/scenarios/" "$HERE/harness/scenarios/"
     fetch_out
     exit $code

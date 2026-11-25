@@ -5,6 +5,7 @@
 //! - `gen`: steps (c) and (d), the voice scripts and the harness scenarios.
 //! - `places`: places by name at run time (the harness's `place` lookup).
 //! - `director`: the scenes played in the game.
+//! - `mouth`: the takes' loudness tracks the speakers' jaws follow (made with step (c)).
 //!
 //! `cargo test -p chore_core --release --lib story_pipeline -- --ignored --nocapture` runs steps
 //! (a), (c) and (d) on the files on disk (`node harness/story.mjs` runs it on the build machine).
@@ -12,6 +13,7 @@ pub mod check;
 pub mod data;
 pub mod director;
 pub mod gen;
+pub mod mouth;
 pub mod places;
 
 pub use director::Director;
@@ -438,6 +440,11 @@ cut look
             let full = root.join(p);
             fs::create_dir_all(full.parent().unwrap()).unwrap();
             fs::write(&full, text).unwrap();
+        }
+        // the mouth tracks, from the takes (mouth.rs)
+        match mouth::make(&root, &takes) {
+            Ok(n) => println!("mouth tracks: {n} takes -> story/mouth/tracks.txt"),
+            Err(e) => println!("mouth tracks not made ({e}): story/mouth/tracks.txt left as it was"),
         }
         println!("story: {} scenes, {} lines, {} takes recorded, {} files written, {} warnings", story.scenes.len(), story.scenes.iter().map(|s| s.lines().len()).sum::<usize>(), takes.len(), outputs.len(), report.issues.len());
     }

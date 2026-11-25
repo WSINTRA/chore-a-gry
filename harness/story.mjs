@@ -35,7 +35,7 @@ function sh(cmd, args, opts = {}) {
 
 // The story files, as one hash: a build made from other files is not "compiled".
 function storyHash() {
-  const files = ['story/cast.txt', 'story/words.txt', 'story/rules.txt', 'story/music.txt', ...fs.readdirSync(path.join(ROOT, 'story/scenes')).filter((f) => f.endsWith('.txt')).sort().map((f) => 'story/scenes/' + f)]
+  const files = ['story/cast.txt', 'story/words.txt', 'story/rules.txt', 'story/music.txt', 'story/mouth/tracks.txt',...fs.readdirSync(path.join(ROOT, 'story/scenes')).filter((f) => f.endsWith('.txt')).sort().map((f) => 'story/scenes/' + f)]
   const h = crypto.createHash('sha1')
   for (const f of files) { h.update(f); h.update(fs.readFileSync(path.join(ROOT, f))) }
   return h.digest('hex').slice(0, 12)
