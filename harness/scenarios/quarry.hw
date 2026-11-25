@@ -20,6 +20,18 @@ wait 4
 photo 230 3 -520 -1950 0 250
 wait 3
 shot quarry-from-the-pier
+# (R12) the town's open places with a clear view west: Carr Lane Rec, Bank Top Gardens at the
+# top of Staithe Bank, the market itself
+tp -695 -35 0
+wait 4
+photo -695 2 -35 -1950 0 250
+wait 3
+shot quarry-from-carr-lane-rec
+tp -280 -645 0
+wait 4
+photo -280 2 -645 -1950 0 250
+wait 3
+shot quarry-from-bank-top-gardens
 tp -1430 80 0
 wait 4
 photo -1430 2 80 -1950 0 250
@@ -52,6 +64,26 @@ orbit 200 8 2 1.2
 wait 2
 shot quarry-summit-trig
 orbit off
+# the trig pillar from the ridge, the drop of the face beyond it
+photo -1944 1.7 266 -1951 0.9 246
+wait 2
+shot quarry-trig-close
+# the face from the foot of the scree, looking up
+tp -1926 110 0
+wait 4
+photo -1926 1.7 110 -1950 6 232
+wait 3
+shot quarry-face-from-the-scree
+# the whole hill from the air, from the north (the face towards us) and the south-east
+tp -1950 250 0
+wait 4
+aerial 420 520 180
+wait 3
+shot quarry-aerial-north
+aerial 380 480 315
+wait 3
+shot quarry-aerial-south-east
+aerial off
 # --- the paths and places on it
 tp -1856 508 0
 wait 4
@@ -60,12 +92,25 @@ wait 3
 shot quarry-steps-from-col
 tp -2080 -290 0
 wait 4
-photo -2070 2 -282 -1950 0 250
+photo -2090 2.2 -320 -1950 0 250
 wait 3
 shot quarry-car-park
+photo -2072 1.6 -296 -2040 1.3 -312
+wait 2
+shot quarry-car-park-board
+photo off
+# the fingerpost on Moor Road at Keld Lane, with its arm for The Quarry
+tp -2000 -590 0
+wait 3
+goto fingerpost
+wait 3
+orbit 145 5 2.4 2.2
+wait 1
+shot quarry-fingerpost
+orbit off
 tp -2150 230 0
 wait 4
-photo -2156 2 236 -2131 1 218
+placecam 25 14 2.2 2.6 shooting box
 wait 3
 shot quarry-shooting-box
 photo off

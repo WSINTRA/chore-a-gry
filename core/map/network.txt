@@ -145,6 +145,20 @@ rise 5 22 : -2576,-1614 -2540,-1616 -2500,-1608
 # a saddle at about 100 m joining it to the raised north end of Blea Rigg. Its shape is the table
 # of rays in core/map/quarry.txt; no generated lane or farm track crosses it
 hill "The Quarry" -1950,250 quarry
+# the old quarry pit on the summit ridge, 22 m out at bearing 115 (town/quarry.rs PIT)
+rise -5 13 : -1930,259
+# the way up: the walled lane from the car park on Keld Lane to the gate into Keld Wood, the
+# worn path on through the wood and up round the east end of the face to the top; the old steps
+# up the summit ridge from the col; the path down the south shoulder past the shooting box
+road track "Quarry Lane" : -2080,-300 -2045,-290 -2000,-240 -1960,-150 -1925,-40 -1902,58
+road path "Keld Wood Path" : -1902,58 -1880,95 -1852,111 -1838,150 -1843,175 -1856,205 -1863,227 -1884,240 -1900,246 -1922,251 -1941,252
+road path "Quarry Steps" : -1856,508 -1872,462 -1888,420 -1903,379 -1916,335 -1928,300 -1937,276 -1941,252
+# on from the col over Blea Rigg's north end, past the jet pits and the old mine, to Mine Road
+road path "Rigg Path" : -1856,508 -1810,580 -1760,660 -1700,760 -1630,850
+road path "Folly Path" : -1937,276 -1960,288 -2000,282 -2045,268 -2090,246 -2120,232 -2150,200 -2190,120 -2240,0
+# the shooting box on its terrace below the path down the south-west shoulder
+area pitch "The Shooting Box" : -2152,216 -2136,216 -2136,232 -2152,232
+area pitch "Quarry Car Park" : -2068,-322 -2034,-318 -2036,-299 -2066,-304
 
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
@@ -215,6 +229,10 @@ place mast "Raven Howe Mast" -1880,-1320
 place trig "Howe Top" -1560,-1240
 place enginehouse "Blea Rigg Mine" -1640,840
 place trig "Blea Rigg Top" -1500,780
+place trig "The Quarry" -1950,250
+place place "Quarry Car Park" -2051,-310
+place gate "Keld Wood Gate" -1902,58
+place folly "The Shooting Box" -2144,224
 place farm "Howe Farm" -1090,-1500
 place farm "Gill Head Farm" -2200,-880
 place farm "Low Carr Farm" -1650,-500

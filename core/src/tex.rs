@@ -1236,7 +1236,13 @@ pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
 pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
 /// The town bus's atlas (assets/bus.py, `meshgen::car_tex`), after every other slot.
 pub const T_BUS: usize = T_SHEEP + 4;
-pub const T_COUNT: usize = T_BUS + 1;
+/// The Quarry's cover (`roads::hill::Cover`, generated; after every other slot): bracken, high and
+/// green in August; bare trampled sandstone grit and peat (the top, the worn paths); the crag's
+/// jointed sandstone and its scree.
+pub const T_BRACKEN: usize = T_BUS + 1;
+pub const T_SCAR: usize = T_BUS + 2;
+pub const T_CRAG: usize = T_BUS + 3;
+pub const T_COUNT: usize = T_CRAG + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1317,6 +1323,9 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_STONE => (2.4, 1.2),
         T_BANK => (5.0, 5.0),
         T_WETSAND => (8.0, 8.0),
+        T_BRACKEN => (5.0, 5.0),
+        T_SCAR => (4.0, 4.0),
+        T_CRAG => (4.0, 4.0),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -1673,6 +1682,81 @@ fn moor_tile() -> TexOut {
     out(&im, 3.5, true, 0.95)
 }
 
+fn bracken_tile() -> TexOut {
+    // bracken in August: a deep tangle of green fronds, a few going rusty, dark gaps between
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 251);
+        let a = fbm(u, v, 6, 4, 252);
+        let b = fbm(u + 0.37, v, 14, 3, 253);
+        // fronds: little diagonal strokes
+        let frond = (((u * 64.0 + v * 40.0).fract() - 0.5).abs() * 2.0).powf(3.0) * h2((u * 32.0) as i32, (v * 48.0) as i32, 254);
+        let mut c = mix3(hx(0x2a3e12), hx(0x5c7826), 0.25 + 0.6 * a + 0.3 * frond);
+        if b > 0.66 {
+            c = mix3(c, hx(0x9a6a2e), ((b - 0.66) * 3.0).min(0.7));
+        }
+        if a < 0.28 {
+            c = mix3(c, hx(0x1e2a12), ((0.28 - a) * 4.0).min(0.8));
+        }
+        (mul(c, 0.78 + 0.35 * g), 0.25 + 0.55 * a + 0.2 * frond)
+    });
+    out(&im, 3.5, true, 0.9)
+}
+
+fn scar_tile() -> TexOut {
+    // a worn path or the trampled top: pale sandstone grit and broken flags, black peat between,
+    // tufts of grass hanging on
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 261);
+        let a = fbm(u, v, 5, 4, 262);
+        let grit = h2((x / 2.0) as i32, (y / 2.0) as i32, 263);
+        let flag = fbm(u + 0.5, v + 0.2, 9, 2, 264);
+        let mut c = mix3(hx(0x9a8a6c), hx(0xc8b896), a);
+        let mut h = 0.4 + 0.2 * a;
+        if a < 0.36 {
+            c = mix3(c, hx(0x2c241c), ((0.36 - a) * 5.0).min(0.9));
+            h = 0.25;
+        }
+        if flag > 0.62 {
+            c = mix3(c, hx(0xb8a888), 0.6);
+            h = 0.7 + 0.2 * (flag - 0.62);
+        }
+        if fbm(u, v + 0.6, 7, 3, 265) > 0.7 {
+            c = mix3(c, hx(0x6a7a3a), 0.7);
+        }
+        (mul(c, 0.8 + 0.25 * g + 0.1 * grit), h + 0.1 * grit)
+    });
+    out(&im, 3.0, true, 0.95)
+}
+
+fn crag_tile() -> TexOut {
+    // the crag's sandstone: buff and honey beds split by joints, weathered darker and greened at
+    // the edges, rusty iron staining down the faces
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 271);
+        let beds = 5.0;
+        let row = (v * beds).floor();
+        let fy = (v * beds).fract();
+        let wob = fbm(u, v, 4, 3, 272);
+        let n = 2.0 + (h2(row as i32, 1, 273) * 3.0).floor();
+        let bx = u * n + h2(row as i32, 2, 273) + wob * 0.2;
+        let fx = bx.fract();
+        let r = h2(bx.floor() as i32, row as i32, 274);
+        let mut c = mul(mix3(hx(0x9c8462), hx(0xc4aa80), r), 0.82 + 0.3 * wob);
+        let stain = fbm(u * 0.5, v * 3.0, 6, 3, 275);
+        if stain > 0.6 {
+            c = mix3(c, hx(0x8a5a32), ((stain - 0.6) * 2.5).min(0.6));
+        }
+        let lichen = fbm(u, v, 11, 2, 276);
+        if lichen > 0.68 {
+            c = mix3(c, hx(0x8a9070), 0.5);
+        }
+        let joint = fx < 0.035 || fy < 0.06;
+        let e = (fx - 0.035).min(1.0 - fx).min(fy - 0.06).min(1.0 - fy).max(0.0);
+        (mul(c, if joint { 0.35 } else { 0.85 + 0.25 * g }), if joint { 0.1 } else { 0.45 + 0.4 * (e * 5.0).min(1.0) + 0.1 * r })
+    });
+    out(&im, 5.0, true, 0.95)
+}
+
 fn wet_sand_tile() -> TexOut {
     // the same sand, darkened and smoothed by the water standing in it
     let mut o = sand_tile();
@@ -1805,6 +1889,9 @@ pub fn generate(t: usize) -> TexOut {
         T_STONE => stone_tile(),
         T_BANK => bank_tile(),
         T_WETSAND => wet_sand_tile(),
+        T_BRACKEN => bracken_tile(),
+        T_SCAR => scar_tile(),
+        T_CRAG => crag_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),

@@ -9,6 +9,7 @@ use super::*;
 use crate::plan::Landmark;
 use crate::roads::layout::{Land as Use2, Pattern, PlotKind};
 use crate::roads::{self, add, dist, dot, ground, left, lerp, mul, seg_dist, sub, unit, Class, Net, NodeKind, Surface, P};
+use crate::roads::hill::Cover;
 use std::fmt::Write;
 use crate::grid::{CELL, cell_of, road_x, road_z};
 use crate::math::{Rng, hash, smooth01};
@@ -36,7 +37,7 @@ fn field_seed(i: i32, j: i32) -> P {
 
 /// The field a point is in (fields are the cells of a jittered lattice of seeds, so no two are
 /// the same shape) and how far the point is from its nearest boundary.
-fn field_at(p: P) -> ((i32, i32), f32) {
+pub(crate) fn field_at(p: P) -> ((i32, i32), f32) {
     let (ci, cj) = ((p[0] / FIELD).floor() as i32, (p[1] / FIELD).floor() as i32);
     let mut best = ((0, 0), f32::MAX, [0.0, 0.0]);
     let mut second = (f32::MAX, [0.0, 0.0]);
@@ -56,8 +57,16 @@ fn field_at(p: P) -> ((i32, i32), f32) {
     (best.0, edge)
 }
 
-fn field_land(id: (i32, i32)) -> Land {
+pub(crate) fn field_land(id: (i32, i32)) -> Land {
     let s = field_seed(id.0, id.1);
+    // on a hill, above its intake wall: the open hill (bracken, heather, the crag) is moor, its
+    // wood a wood, whatever the plan's block says
+    match hill_cover(s) {
+        Some(Cover::Wood) => return Land::Wood,
+        Some(Cover::Field) => return Land::Pasture,
+        None => {}
+        Some(_) => return Land::Moor,
+    }
     let (ci, cj) = cell_of(s[0], s[1]);
     match land_of(ci, cj) {
         Land::Farm | Land::Beck => Land::Pasture,
@@ -102,6 +111,18 @@ fn field_poly(id: (i32, i32)) -> Vec<(P, (i32, i32))> {
     poly
 }
 
+/// What a hill (`roads::hill::Hill::cover`, The Quarry) has growing at a point, if the point is
+/// on one.
+pub(crate) fn hill_cover(p: P) -> Option<Cover> {
+    roads::net().layout.hills.iter().filter(|h| h.polar(p).0 < h.reach).find_map(|h| h.cover(p, ground::base_under_hills(p[0], p[1])))
+}
+
+/// Whether a point of a hill is in its wood, where the wood's own field lets it be (not over the
+/// intake wall in a pasture).
+fn hill_wood(p: P, land: Land) -> bool {
+    matches!(land, Land::Wood | Land::Moor) && hill_cover(p) == Some(Cover::Wood)
+}
+
 /// How far over a beck's water its bank is mud and shingle (or stone in town).
 const BANK_BAND: f32 = 0.9;
 
@@ -129,6 +150,14 @@ fn ground_tex(n: &Net, p: P) -> usize {
         Use2::Country => match field_land(field_at(p).0) {
             Land::Meadow => T_FIELD,
             Land::Crop => T_CROP,
+            // the open hill and its wood (`hill_cover`): bracken, heather, bare sandstone and
+            // peat at the top, the crag's grit and scree
+            l @ (Land::Moor | Land::Wood) if hill_cover(p).is_some() => match hill_cover(p) {
+                Some(Cover::Heather) => T_MOOR,
+                Some(Cover::Bare | Cover::Rock) => T_SCAR,
+                _ if l == Land::Wood => T_BRACKEN,
+                _ => T_BRACKEN,
+            },
             Land::Moor => T_MOOR,
             _ => T_GRASS,
         },
@@ -304,7 +333,12 @@ pub(crate) fn graze_ok(p: P, field: (i32, i32), moor: bool, m: f32) -> bool {
     } else if id != field || edge < m {
         return false;
     }
-    off_road(n, p, m) && !paved(p, m) && gr.water(n, p[0], p[1]) <= 0.1 && matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR)
+    // (and not on a hillside too steep to stand on: The Quarry's face and its upper slopes)
+    let steep = (0..4).any(|k| {
+        let d = [[2.0, 0.0], [0.0, 2.0], [-2.0, 0.0], [0.0, -2.0]][k];
+        (ground::height(p[0] + d[0], p[1] + d[1]) - ground::height(p[0], p[1])).abs() > 0.7
+    });
+    !steep && off_road(n, p, m) && !paved(p, m) && gr.water(n, p[0], p[1]) <= 0.1 && matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR | T_BRACKEN)
 }
 
 /// A little flock put down round `p` in a pasture (`field`) or on the moor: two to five ewes and,
@@ -837,6 +871,8 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
             // an unmade track: peaty mud, shingle and a tussock or two (in pasture's meadow grass
             // it read as a glowing lime ribbon across the moor, and grew the grass of a field)
             Class::Track => g.ribbon(T_BANK, a, b, -half, half, SKIN),
+            // on a hill (The Quarry): a worn 1990s scar, and rough steps up one called `... Steps`
+            Class::Path if hill_cover(lerp(a.p, b.p, 0.5)).is_some() => hill_path_surface(g, a, b, half, n.name(e).ends_with("Steps")),
             Class::Path => path_surface(g, a, b, half),
             _ => {
                 g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
@@ -1246,6 +1282,8 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 let y = mid + (y - mid) * f;
                 (p, if r == RINGS { y } else { y.max(ground_y(p[0], p[1])) } + SKIN)
             };
+            // (where paths meet on a hill, the worn ground of their scars)
+            let mid_tex = if arms.iter().all(|a| a.2 == Class::Path) && hill_cover(c).is_some() { T_SCAR } else { T_TARMAC };
             for k in 0..rim.len() {
                 let (a, b) = (rim[k], rim[(k + 1) % rim.len()]);
                 if dist(a.0, b.0) < 0.01 {
@@ -1254,9 +1292,9 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
                 for r in 0..RINGS {
                     let (a0, b0, a1, b1) = (at(a.0, a.1, r), at(b.0, b.1, r), at(a.0, a.1, r + 1), at(b.0, b.1, r + 1));
                     if r > 0 {
-                        g.tri_y(T_TARMAC, [a0, a1, b0]);
+                        g.tri_y(mid_tex, [a0, a1, b0]);
                     }
-                    g.tri_y(T_TARMAC, [b0, a1, b1]);
+                    g.tri_y(mid_tex, [b0, a1, b1]);
                 }
             }
             for (kerb, back, paved) in &corners {
@@ -1775,6 +1813,46 @@ fn path_surface(g: &mut Gen, a: &Sec, b: &Sec, half: f32) {
     }
 }
 
+/// A path over a hill as walkers had worn it by the late 1990s: no flags or edging, a wide scar
+/// of bare grit and peat graded with the path, with braids worn beside it where it is steep
+/// (where walkers stepped off onto the grass); with `steps`, rough sandstone steps set into it
+/// wherever it climbs (the old steps up The Quarry's summit ridge), their risers ragged.
+fn hill_path_surface(g: &mut Gen, a: &Sec, b: &Sec, half: f32, steps: bool) {
+    let len = dist(a.p, b.p);
+    let dy = b.y - a.y;
+    let w = half * 1.6;
+    g.ribbon(T_SCAR, a, b, -w, w, SKIN);
+    let steep = len > 0.05 && (dy / len).abs() > 0.12;
+    // the braids: worn strips beside it, coming and going
+    let hb = hash((a.p[0] * 0.5) as i32, (a.p[1] * 0.5) as i32, 961);
+    if steep || hb % 3 == 0 {
+        for s in [-1.0f32, 1.0] {
+            if (hb >> (if s > 0.0 { 4 } else { 8 })) % 3 != 0 {
+                let o = w + 0.6 + ((hb >> 12) % 4) as f32 * 0.3;
+                g.ribbon(T_SCAR, a, b, (s * o).min(s * (o + 0.8)), (s * o).max(s * (o + 0.8)), SKIN * 0.5);
+            }
+        }
+    }
+    if !steps || len < 0.05 || (dy / len).abs() < 1.0 / 30.0 {
+        return;
+    }
+    // risers about every 0.25 m of climb, the treads between them level, a sandstone face to
+    // each riser and its ends ragged
+    const RISE: f32 = 0.25;
+    let (lo, hi) = (a.y.min(b.y), a.y.max(b.y));
+    let mut m = (lo / RISE).floor() + 1.0;
+    while m * RISE < hi {
+        let t = (m * RISE - a.y) / dy;
+        let sc = lerp_sec(a, b, t);
+        let y = (sc.y / RISE).round() * RISE;
+        let r = hash(m as i32, 5, 962);
+        let (o0, o1) = (-half * (0.8 + (r % 5) as f32 * 0.1), half * (0.8 + ((r >> 4) % 5) as f32 * 0.1));
+        let (pl, pr) = (add(sc.p, mul(sc.l, o1)), add(sc.p, mul(sc.l, o0)));
+        g.upright(T_CRAG, pl, pr, (y + SKIN - 0.3, y + SKIN - 0.3), (y + SKIN + 0.09, y + SKIN + 0.09));
+        m += 1.0;
+    }
+}
+
 fn lerp_sec(a: &Sec, b: &Sec, t: f32) -> Sec {
     Sec { p: lerp(a.p, b.p, t), l: a.l, y: a.y + (b.y - a.y) * t, s: 0.0 }
 }
@@ -2169,6 +2247,7 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
         "hide" => super::camp::camp(g, n, k),
         "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),
+        "folly" => places::folly(g, x, z, folly_face(n, x, z)),
         "prison" => {
             // the gate lodge on the road side of its wall
             let f = F::new(x - 44.0, z - 16.0, 2);
@@ -2179,6 +2258,11 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
         }
         _ => {}
     }
+}
+
+/// Which way a folly's front (its doorway) looks: down its hill, away from the summit.
+fn folly_face(n: &Net, x: f32, z: f32) -> P {
+    n.layout.hills.iter().min_by(|a, b| a.polar([x, z]).0.total_cmp(&b.polar([x, z]).0)).map_or([-1.0, 0.0], |h| unit(sub([x, z], h.c)))
 }
 
 /// A red telephone kiosk at the back of the pavement, its door to the road (`face`), lit inside
@@ -2355,6 +2439,10 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
                 if me == Land::Moor && other == Land::Moor {
                     continue;
                 }
+                // (the wood on a hill runs out raggedly into the bracken above it: no wall)
+                if matches!((me, other), (Land::Moor, Land::Wood) | (Land::Wood, Land::Moor)) && (hill_cover(p).is_some() || hill_cover(q).is_some()) {
+                    continue;
+                }
                 let len = dist(p, q);
                 // (a piece belongs to the tile its middle is in, and none is longer than 8 m)
                 let near = p[0].max(q[0]) > x0 - 4.0 && p[0].min(q[0]) < x0 + CELL + 4.0 && p[1].max(q[1]) > z0 - 4.0 && p[1].min(q[1]) < z0 + CELL + 4.0;
@@ -2390,9 +2478,13 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
         }
         let (id, edge) = field_at(p);
         let land = field_land(id);
-        if !matches!(land, Land::Wood | Land::Pines) || edge < 3.0 || !off_road(n, p, 3.0) || gr.water(n, p[0], p[1]) > 0.2 || h % 100 < 12 {
+        // on a hill the wood is where its cover says (a ragged edge), not the field's
+        let on_hill = hill_cover(p).is_some();
+        let wooded = if on_hill { hill_wood(p, land) } else { matches!(land, Land::Wood | Land::Pines) };
+        if !wooded || (edge < 3.0 && !(on_hill && land == Land::Wood)) || !off_road(n, p, 3.0) || gr.water(n, p[0], p[1]) > 0.2 || h % 100 < 12 {
             return;
         }
+        let land = if on_hill { Land::Wood } else { land };
         if land == Land::Pines {
             g.tree_kind(p[0], p[1], 11.0 + (h % 6) as f32, 3);
         } else {
@@ -2709,6 +2801,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     }
     areas(&mut g, n, x0, z0);
     country(&mut g, n, gr, x0, z0);
+    super::quarry::build(&mut g, n, x0, z0);
     // buildings: this tile's plots and places; solid things are kept by the tile they stand in,
     // so those of the neighbours' plots that reach over the edge are worked out here too
     let own: Vec<u32> = n.plots_in(x0, z0, x0 + CELL, z0 + CELL);
@@ -3037,6 +3130,15 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
                 }
             }
         }
+        // the shooting box: its walls and dome, a little inside the real ones, always drawn
+        // (a light box on the hillside from the town; it must not pop in at 320 m)
+        "folly" => {
+            let f = F::facing(pl.x, pl.z, folly_face(roads::net(), pl.x, pl.z));
+            let gy = places::folly_base(&f);
+            far::col(&mut out.hard, 0xb0a07e).cuboid_m(&f.mat(0.0, gy + 1.7, 0.0), v3(4.3, 3.6, 4.3), (1.0, 1.0, 1.0));
+            let quarter = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous();
+            far::col(&mut out.hard, 0xa8987a).prism(&(f.mat(0.0, gy + 3.5, 0.0) * quarter), 2.8, 0.2, 2.1, 4, true);
+        }
         // a door is the house's, which has its own box
         _ => {}
     }
@@ -3132,6 +3234,9 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         }
     }
     // the places without a site: their stand-ins are worked out from their point
+    // a hill's crag (`quarry::far`): the far ground's 40 m squares turn the face to a smooth
+    // slope, so its rock stands in, always drawn, a little inside the real blocks
+    super::quarry::far(&mut out.hard, n, x0, z0);
     for pl in n.layout.places.iter().filter(|p| p.half == 0.0 && inside(x0, z0, [p.x, p.z])) {
         place_far(&mut out, pl);
     }
@@ -3186,7 +3291,9 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             return;
         }
         let land = field_land(field_at(p).0);
-        if matches!(land, Land::Wood | Land::Pines) {
+        // (on a hill, where its wood is: `hill_wood`, as the near tile plants it)
+        let wooded = if hill_cover(p).is_some() { hill_wood(p, land) } else { matches!(land, Land::Wood | Land::Pines) };
+        if wooded {
             far::blob(&mut out.soft, p[0], p[1], 10.0 + (h % 5) as f32, land == Land::Pines, h % 3);
         }
     });

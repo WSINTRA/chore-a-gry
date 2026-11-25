@@ -336,8 +336,11 @@ pub fn crag_blocks(h: &Hill) -> Vec<([f32; 2], f32, f32, f32, f32, P)> {
         for q in 0..courses {
             let f0 = q as f32 / courses as f32;
             let f1 = (q + 1) as f32 / courses as f32;
-            let out_r = rf + 1.5 - rr * f0 * 0.85;
-            let depth = 2.2 + ((r >> (4 + q)) % 3) as f32 * 0.8;
+            // each course set back from the one under it by half a metre or so, and reaching
+            // back into the hill to the top of the crag, so the face stands near sheer
+            let out_r = rf + 1.5 - f0 * (0.9 + ((r >> (4 + q)) % 3) as f32 * 0.3);
+            let depth = ((out_r - (rt - 1.0)) * 0.5).max(1.5);
+            let _ = rr;
             let mid_r = out_r - depth;
             let y0 = c.h_foot - 4.0 + (hf - c.h_foot) * f0 - 1.0;
             let y1 = c.h_foot + (hf - c.h_foot) * f1 + ((r >> (8 + q)) % 3) as f32 * 0.6 - 0.6;
@@ -385,7 +388,8 @@ mod tests {
     #[test]
     fn the_face_is_steep_and_the_far_side_is_not() {
         let h = quarry();
-        let g = |p: P| crate::world::ground_y(p[0], p[1]);
+        // (the land itself, before the paths are cut into it)
+        let g = |p: P| super::super::ground::base(p[0], p[1]);
         // across the face (bearing 10): over 30 m down in the 20 m from the cap's edge
         let (a, b) = (g(h.at(10.0, 16.0)), g(h.at(10.0, 40.0)));
         assert!(a - b > 15.0, "the face falls only {} m", a - b);

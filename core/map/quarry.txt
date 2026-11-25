@@ -20,7 +20,7 @@ ray  340  146  129  115  104   94   75   55   42   31   27      # (W) Newton Woo
 
 # the collapsed face: from bearing, to bearing; the top of the crag, its foot and the foot of the
 # scree (metres out) and their heights. The rock meshes stand between the top and the foot.
-crag 330 40   20 31 140   140 127 80
+crag 330 40   20 34 140   141 124 80
 
 # where the rays stop counting: beyond `free` metres the hill sinks under the land at `fall` in
 # one, and it is nothing beyond `reach`
