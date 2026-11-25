@@ -1132,13 +1132,18 @@ def custodian(mat, band_mat, silver):
     k.lathe("helmet_boss", [(0.0, 0.014), (0.007, 0.011), (0.010, 0.004), (0.016, 0.0)], (0, c[1], 1.852), silver, segs=8)
 
 
+TRILBY_DROP = 0.015
+
+
 def trilby(mat, band_mat):
     """A soft felt hat: a rounded crown with a band, a brim turned down at the front and up at
-    the back."""
-    c = (0, 0.012, 1.690)
+    the back. It sits down on the head, the brim a finger over the brows (`TRILBY_DROP` lower
+    than it was first built, when it perched on the crown and floated over his head)."""
+    z = -TRILBY_DROP
+    c = (0, 0.012, 1.690 + z)
     r = (0.087, 0.107, 0.090)
-    dome("hat", c, r, mat, lambda th: 1.712, nth=20, nphi=6, power=0.32, turn=0.0)
-    dome("hat_band", c, (r[0] + 0.0015, r[1] + 0.0015, r[2] + 0.0015), band_mat, lambda th: 1.7125, z_top=1.731, nth=20, nphi=1, power=0.32, turn=0.0)
+    dome("hat", c, r, mat, lambda th: 1.712 + z, nth=20, nphi=6, power=0.32, turn=0.0)
+    dome("hat_band", c, (r[0] + 0.0015, r[1] + 0.0015, r[2] + 0.0015), band_mat, lambda th: 1.7125 + z, z_top=1.731 + z, nth=20, nphi=1, power=0.32, turn=0.0)
     bm = bmesh.new()
     nth = 20
     rings = []
@@ -1152,7 +1157,7 @@ def trilby(mat, band_mat):
             if f > 1.0:
                 out -= 0.010
                 dz -= 0.004
-            ring.append(bm.verts.new((c[0] + (r[0] + out) * math.sin(th), c[1] - (r[1] + out) * math.cos(th), 1.713 + dz)))
+            ring.append(bm.verts.new((c[0] + (r[0] + out) * math.sin(th), c[1] - (r[1] + out) * math.cos(th), 1.713 + z + dz)))
         rings.append(ring)
     for i in range(len(rings) - 1):
         for j in range(nth):
@@ -1487,7 +1492,7 @@ RIM = {     # (lowest z of the hat's rim by angle) minus a little, so hair stays
     "flat_cap": [(0.0, 1.688), (1.0, 1.692), (PI / 2, 1.696), (2.2, 1.704), (PI, 1.708)],
     "beanie": [(0.0, 1.686), (1.0, 1.680), (PI / 2, 1.670), (2.2, 1.660), (PI, 1.652)],
     "helmet": [(0.0, 1.700), (PI, 1.700)],
-    "trilby": [(0.0, 1.708), (PI, 1.708)],
+    "trilby": [(0.0, 1.708 - TRILBY_DROP), (PI, 1.708 - TRILBY_DROP)],
     "ballistic": [(0.0, 1.700), (0.9, 1.690), (PI / 2, 1.665), (2.2, 1.652), (PI, 1.650)],
     "hood": [(0.0, 1.735), (0.5, 1.725), (0.9, 1.69), (PI / 2, 1.60), (PI, 1.50)],
 }

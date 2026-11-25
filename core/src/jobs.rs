@@ -1123,7 +1123,10 @@ mod tests {
         for p in n.layout.places.iter().filter(|p| p.kind == "farm") {
             let k = cell_of(p.x, p.z);
             let cell = crate::town::gen_cell(k.0, k.1).0;
-            assert!(cell.parked.iter().any(|q| (q.0 - p.x - 6.0).abs() < 0.1 && (q.1 - p.z - 2.0).abs() < 0.1), "no farmyard at {}", p.name);
+            // (in the yard, which looks along the farm's face: `town::graph` `build_spot`)
+            let (f0, f1) = (p.face[0], p.face[1]);
+            let car = (p.x + 6.0 * f1 + 2.0 * f0, p.z - 6.0 * f0 + 2.0 * f1);
+            assert!(cell.parked.iter().any(|q| (q.0 - car.0).abs() < 0.1 && (q.1 - car.1).abs() < 0.1), "no farmyard at {}", p.name);
             seen += 1;
         }
         assert!(seen > 3);

@@ -1194,6 +1194,38 @@ pub(crate) fn shipped_skinned() -> Vec<(&'static str, &'static Hwm)> {
 mod tests {
     use super::*;
 
+    /// The WebGL client (game/src/backend.rs) has no table of models: it binds, for every texture
+    /// id, the PNG compiled in by `embedded_png` (which names the same files as `shipped_png`), or
+    /// else what `tex::generate` makes, which for an id it does not know is the sky. So a model
+    /// shipped without its atlas in that list (a new Blendswap model, the sheep, the bus) would be
+    /// drawn in pale sky on WebGL while WebGPU, which downloads it, looks right. Every id must
+    /// have one or the other, every shipped file must be in `game/assets/`, and every model file
+    /// must have its atlas.
+    #[test]
+    fn every_model_and_texture_the_core_draws_has_a_source_on_webgl() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../game/assets");
+        let sky = crate::tex::generate(crate::tex::T_SKY).rgba;
+        let mut missing = vec![];
+        for t in 0..crate::tex::T_COUNT {
+            match shipped_png(t) {
+                Some(f) if !assets.join(f).is_file() => missing.push(format!("{t}: {f} not in game/assets")),
+                Some(_) => {}
+                None if t != crate::tex::T_SKY && crate::tex::generate(t).rgba == sky => {
+                    missing.push(format!("{t}: neither shipped nor generated (WebGL would draw it in the sky texture)"))
+                }
+                None => {}
+            }
+        }
+        for (i, name) in MODEL_FILES.iter().enumerate() {
+            for ext in ["hwm", "png"] {
+                if !assets.join(format!("{name}.{ext}")).is_file() {
+                    missing.push(format!("model {i} {name}.{ext} not in game/assets"));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "{missing:#?}");
+    }
+
     #[test]
     fn a_skinned_file_is_read_with_its_bones_and_the_older_formats_still_are() {
         let f = parse_hwm_file(&synthetic_hwm3());

@@ -211,8 +211,9 @@ pub struct Car {
     pub(crate) asleep: bool,
     /// A door of another colour (0: none).
     pub(crate) panel: u32,
-    /// Metres its left side stands higher than its right, up on a kerb (negative: the right).
-    pub(crate) perch: f32,
+    /// How it stands while it is as it was left: on the drawn road under its four wheels, two of
+    /// them up on the flags where it is that far over (`parking::rest_pose`). None once it moves.
+    pub(crate) rest: Option<super::parking::Rest>,
 }
 
 impl Car {
@@ -747,7 +748,7 @@ impl Sim {
                     return;
                 }
                 c.asleep = false;
-                c.perch = 0.0;
+                c.rest = None;
             }
         }
         let mut impact = 0.0f32;

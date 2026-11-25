@@ -5,12 +5,18 @@ use super::*;
 
 #[test]
 fn default_hour_puts_the_sun_where_the_painted_sky_has_it() {
+    // at the opening hour the sun is just up, on the painted sky's bearing (the painted sun stands
+    // higher: it is the WebGL client's one fixed morning)
     let (a, b) = (sun_at(DEFAULT_HOUR), crate::tex::sun_dir());
-    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    assert!(dot.acos().to_degrees() < 2.0, "sun {a:?} is {} degrees from {b:?}", dot.acos().to_degrees());
-    // up at noon, down at midnight, setting in the evening
-    assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
-    assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
+    let bearing = |v: [f32; 3]| v[0].atan2(-v[2]).to_degrees();
+    assert!((bearing(a) - bearing(b)).abs() < 2.0, "sun {a:?} is on bearing {}, the painted one on {}", bearing(a), bearing(b));
+    let el = |h: f32| sun_at(h)[1].asin().to_degrees();
+    assert!((2.0..10.0).contains(&el(DEFAULT_HOUR)), "sun {} degrees up at the opening hour", el(DEFAULT_HOUR));
+    // up at noon, night at 03:00 (not a twilight), first light at 05:00, just up at 06:00, setting
+    // in the evening
+    assert!(el(13.0) > 45.0 && el(0.0) < -15.0 && el(3.0) < -12.0);
+    assert!((-6.0..0.0).contains(&el(5.0)) && (0.0..8.0).contains(&el(6.0)));
+    assert!(el(20.0) > 0.0 && el(21.5) < 0.0);
 }
 
 /// The snapshot without `fps`, the one field that follows the wall clock.
@@ -277,7 +283,23 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the fights and travel merge: the snapshot's new `way` field (empty all run); with it taken out the stream is byte-identical
     // + the Arrayva bus: one node fewer with a route bus about (no van roof rack) and `bus_dist` as the longer bus looks further ahead to brake; nothing else
     // + the lip-sync assessment: the snapshot's read-only `mouth` and `mouth_other` fields; nothing else
-    const GOLDEN: u64 = 0xc5675690313e15eb;
+    // + P33/P37: the snapshot's new `fx_stand_ins` (0 all run); diffing TOLD_DUMP against the last golden's stream, that field is the only change (the knockdown, shop and hat changes tell nothing here)
+    // + V27/V28 kerb cars (`fit_line` leaves one spot by him empty, none taken away in view): the
+    // snapshot's new `parked_seen` and `cars_gone_in_sight` (0 all run); `parked` 32 -> 31 and
+    // `cars` one fewer at the start, one node fewer, and the random draws after differ: a trap
+    // fewer from frame 253 (`traps`, `trap_dist`, `hooves`), a person fewer from 379 (`humans`),
+    // the HUD's `blips`, the audio's mix. The branch's own TOLD_DUMP against its base differs in
+    // exactly these fields, and this stream without main's `fx_stand_ins`, `mouth`,
+    // `mouth_other` is byte-identical to the branch's
+    // + P24/P26/P28/P29 town (sites cleared of the roads, traffic out of dead ends, bends
+    // curved, the follow camera's ball): the map's sites (`places` lm/net), the job boards and the
+    // job's place, `props`, `parked` 31 -> 40 with `parked_seen` and `cars` (kerb spots by the
+    // moved sites), `gang_lookouts`, the camera (`cam`, `cam_yaw`, `heading`, `x`, `z`, `y`,
+    // `ahead`), the fight there (`box_*`, `onlookers`, the fight panel) and the traffic's draws
+    // after (`humans`, `nodes`, `traps`, `trap_dist`, `bus_dist`, `g*_dist`, `sheep_dist`,
+    // `horse_dist`, HUD `blips`, audio, radio). The branch's own TOLD_DUMP against its base
+    // differs in the same 45 fields; only `parked_seen` (the kerb cars' field) is new here
+    const GOLDEN: u64 = 0x61ca134b9b171b8a;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

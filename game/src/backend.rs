@@ -102,6 +102,8 @@ pub struct Backend {
     gloss: MaterialResource,
     /// One material per generated texture, indexed by `tex::T_*`.
     tex: Vec<MaterialResource>,
+    /// which of those emit light (lit windows, signs, the sky)
+    lit: Vec<bool>,
     /// The colour textures of the atlases baked in Blender, by texture id: the variants below are
     /// made from them when first asked for.
     atlas: HashMap<usize, TextureResource>,
@@ -136,6 +138,7 @@ impl Backend {
         gloss.bind("diffuseTexture", pal);
         gloss.bind("roughnessTexture", flat_tex(70));
         let mut atlas = HashMap::new();
+        let mut lit = vec![false; tex::T_COUNT];
         let tex = (0..tex::T_COUNT)
             .map(|t| {
                 if let Some(bytes) = chore_core::meshgen::embedded_png(t) {
@@ -164,6 +167,7 @@ impl Backend {
                     m.bind("normalTexture", tex_mip(o.w, o.h, n));
                 }
                 if let Some(e) = o.emission {
+                    lit[t] = true;
                     m.bind("emissionTexture", tex_mip(o.w, o.h, e));
                     let k = if t == tex::T_SKY { 1.25f32 } else { 1.7 };
                     m.set_property("emissionStrength", Vector3::new(k, k, k));
@@ -192,7 +196,29 @@ impl Backend {
             let n = o.normal.unwrap_or_else(|| vec![128, 128, 255, 255].repeat((o.w * o.h) as usize));
             (tex_mip(o.w, o.h, o.rgba), tex_mip(o.w, o.h, n))
         };
-        Self { solid: mk(solid), glow: mk(glow), gloss: mk(gloss), tex, atlas, tint: HashMap::new(), burnt: HashMap::new(), water: [None, None, None], water_tex, meshes: HashMap::new(), nodes: vec![] }
+        Self { solid: mk(solid), glow: mk(glow), gloss: mk(gloss), tex, lit, atlas, tint: HashMap::new(), burnt: HashMap::new(), water: [None, None, None], water_tex, meshes: HashMap::new(), nodes: vec![] }
+    }
+
+    /// The materials for the hour (`dark` 0 by day .. 1 at night, `glow` 0..1 the dawn or dusk
+    /// light low on the horizon). This renderer's sky is the painted morning dome: it is dimmed
+    /// to a blue-black after dark and warmed at dawn and dusk (its albedo is the tint: the engine
+    /// multiplies the emission by it). Lit windows are taken down a little after dark, so that
+    /// against the night they glow warm rather than white.
+    pub fn set_hour(&mut self, dark: f32, glow: f32) {
+        let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+        let tint = mix(mix([1.0, 1.0, 1.0], [1.0, 0.8, 0.7], glow * (1.0 - dark)), [0.09, 0.11, 0.22], dark);
+        let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0) as u8;
+        if let Some(m) = self.tex[tex::T_SKY].data_ref().as_loaded_mut() {
+            m.set_property("diffuseColor", Color::from_rgba(c(tint[0]), c(tint[1]), c(tint[2]), 255));
+        }
+        let k = 1.7 - 0.4 * dark;
+        for (t, m) in self.tex.iter().enumerate() {
+            if t != tex::T_SKY && self.lit[t] {
+                if let Some(m) = m.data_ref().as_loaded_mut() {
+                    m.set_property("emissionStrength", Vector3::new(k, k, k));
+                }
+            }
+        }
     }
 
     /// A material of atlas `t` multiplied by a colour. The shader multiplies before the texture
@@ -212,8 +238,8 @@ impl Backend {
         match m {
             Mat::Solid => self.solid.clone(),
             Mat::Gloss => self.gloss.clone(),
-            // this renderer has one time of day, so lamps are simply lit (the core never shows
-            // car lamps to it, and `apply` leaves the light columns out)
+            // lamps are simply lit, whatever the hour (the core shows car lamps and the far lamps
+            // only after dark, and `apply` leaves the light columns out)
             Mat::Glow | Mat::Lamp | Mat::CarLamp | Mat::Beam => self.glow.clone(),
             // no blending here: the glass keeps its painted-on view of the interior
             Mat::Tex(t) | Mat::Glass(t) => self.tex[t].clone(),

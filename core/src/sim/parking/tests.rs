@@ -138,9 +138,52 @@ fn a_kerb_car_can_be_taken_and_its_place_stays_empty() {
         s.step(&inp, 1.0 / 60.0);
     }
     let c = s.cars.iter().find(|c| c.id == id).unwrap();
-    assert!(!c.asleep && c.perch == 0.0 && (c.x - x0).hypot(c.z - z0) > 2.0, "it drives off the kerb");
+    assert!(!c.asleep && c.rest.is_none() && (c.x - x0).hypot(c.z - z0) > 2.0, "it drives off the kerb");
     run(&mut s, 1.0);
     assert!(!s.cars.iter().any(|c| c.id != id && c.kerb && (c.x - x0).hypot(c.z - z0) < 1.5), "nothing is put in its place");
+}
+
+/// A job's vehicle being driven past (the chored gry's trap taken home) leaves the kerb cars it
+/// goes by where they are; one left standing gets room only from cars made after it, and no
+/// parked car is ever taken away in view.
+#[test]
+fn a_job_vehicle_going_by_takes_no_kerb_car_away() {
+    let mut s = Sim::new(7);
+    s.stand(-200.0, -650.0, 0.0);
+    run(&mut s, 0.5);
+    let k = (0..s.cars.len()).filter(|&i| s.cars[i].kerb && s.cars[i].asleep).min_by(|&a, &b| (s.cars[a].x + 200.0).hypot(s.cars[a].z + 650.0).total_cmp(&(s.cars[b].x + 200.0).hypot(s.cars[b].z + 650.0))).expect("a kerb car");
+    let (kid, kx, kz, kh) = (s.cars[k].id, s.cars[k].x, s.cars[k].z, s.cars[k].h);
+    // a job's van driven along beside it, 3 m out in the road, the camera with it
+    let (rx, rz) = (-kh.cos() * 3.0, kh.sin() * 3.0);
+    let id = s.spawn_car(CarKind::Van, kx + rx, kz + rz, kh, 0xe8e6de);
+    let j = s.cars.iter().position(|c| c.id == id).unwrap();
+    s.cars[j].job = true;
+    s.cars[j].driver = Driver::Player;
+    s.player.x = kx + rx;
+    s.player.z = kz + rz;
+    for _ in 0..60 {
+        s.parking_tick(0.25, false);
+        s.cars.retain(|c| !c.dead);
+    }
+    assert!(s.cars.iter().any(|c| c.id == kid), "the kerb car it went by is still there");
+    // left standing, it gets its room, but only once the camera is off the kerb car
+    let j = s.cars.iter().position(|c| c.id == id).unwrap();
+    s.cars[j].driver = Driver::None;
+    s.cam.pos = v3(kx, 2.0, kz + 30.0);
+    s.cam.target = v3(kx, 1.0, kz);
+    s.parking_tick(0.25, false);
+    s.cars.retain(|c| !c.dead);
+    assert!(s.cars.iter().any(|c| c.id == kid), "not while it is in view");
+    s.cam.pos = v3(kx, 2.0, kz + 30.0);
+    s.cam.target = v3(kx, 1.0, kz + 60.0);
+    s.parking_tick(0.25, false);
+    s.cars.retain(|c| !c.dead);
+    assert!(!s.cars.iter().any(|c| c.id == kid), "a job's vehicle left standing gets room");
+    // (the shell moves the camera; here it is put where he is, looking along the street)
+    s.cam.pos = v3(s.player.x, 2.0, s.player.z);
+    s.cam.target = v3(s.player.x + kh.sin(), 1.0, s.player.z + kh.cos());
+    run(&mut s, 2.0);
+    assert_eq!(s.parking.gone_in_sight, 0);
 }
 
 #[test]
@@ -197,4 +240,190 @@ fn parked_streets() {
             println!("{dist:22} {:16} edge {e:5} {l:4.0} m  mid {:7.1} {:7.1}  start {:7.1} {:7.1}  heading {:.3}  spots {} wrecks {}", n.name(e), p[0], p[1], a[0], a[1], d[0].atan2(d[1]), sp.len(), sp.iter().filter(|s| s.wreck).count());
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Wheels on what is drawn under them
+// ---------------------------------------------------------------------------------------------
+
+/// The drawn surfaces of a tile (road, kerb, pavement, verge, sites) as triangles, for rays down.
+struct Drawn {
+    tris: Vec<[V3; 3]>,
+}
+
+impl Drawn {
+    fn of(ci: i32, cj: i32) -> Drawn {
+        let (_, p) = crate::town::gen_cell(ci, cj);
+        let mut tris = vec![];
+        let mut add = |g: &crate::meshgen::Geo| {
+            for t in &g.t {
+                tris.push(t.0.map(|k| g.v[k as usize].position));
+            }
+        };
+        add(&p.solid);
+        for (_, g) in &p.tex {
+            add(g);
+        }
+        Drawn { tris }
+    }
+
+    /// Only the triangles near (x, z).
+    fn near(&self, x: f32, z: f32, r: f32) -> Drawn {
+        let tris = self.tris.iter().filter(|[a, b, c]| a.x.min(b.x).min(c.x) < x + r && a.x.max(b.x).max(c.x) > x - r && a.z.min(b.z).min(c.z) < z + r && a.z.max(b.z).max(c.z) > z - r).copied().collect();
+        Drawn { tris }
+    }
+
+    /// The highest drawn surface at (x, z) no higher than `top`, or the ground if nothing is
+    /// drawn there.
+    fn y(&self, x: f32, z: f32, top: f32) -> f32 {
+        let mut best = f32::MIN;
+        for [a, b, c] in &self.tris {
+            let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+            if d.abs() < 1e-9 {
+                continue;
+            }
+            let l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+            let l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+            let l3 = 1.0 - l1 - l2;
+            if l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4 {
+                continue;
+            }
+            let y = l1 * a.y + l2 * b.y + l3 * c.y;
+            if y <= top && y > best {
+                best = y;
+            }
+        }
+        if best == f32::MIN { crate::world::ground_y(x, z) } else { best }
+    }
+}
+
+/// Each wheel of a kind of car in the model's frame: the middle of its tread at the bottom, its
+/// half width (across the car, along the model's z) and its radius.
+fn wheel_feet(kind: CarKind) -> Vec<(V3, f32, f32)> {
+    let models = crate::meshgen::car_models(kind as usize);
+    let mut out = vec![];
+    for m in models.iter().filter(|m| m.name.starts_with("wheel_")) {
+        let pts: Vec<V3> = m.geo.v.iter().map(|v| v.position + m.pivot).collect();
+        let lo = pts.iter().fold(V3::repeat(f32::MAX), |a, p| a.inf(p));
+        let hi = pts.iter().fold(V3::repeat(f32::MIN), |a, p| a.sup(p));
+        let mid = (lo + hi) * 0.5;
+        out.push((v3(mid.x, lo.y, mid.z), (hi.z - lo.z) * 0.5, (hi.y - lo.y) * 0.5));
+    }
+    out
+}
+
+/// One wheel's measure: how far the bottom of its tread is above the highest surface under its
+/// footprint (negative: sunk into it), how far that surface steps across the footprint (a
+/// kerb's face inside the tyre), and where it is.
+#[derive(Debug, Clone, Copy)]
+struct Foot {
+    gap: f32,
+    step: f32,
+    at: V3,
+}
+
+/// Measures every wheel of a car posed as the renderer poses it (a wreck by its rims: its tyres
+/// are flat).
+fn measure(c: &Car, d: &Drawn) -> Vec<Foot> {
+    let (pos, rot) = crate::render::car_frame(c);
+    let feet = wheel_feet(c.kind);
+    let r = feet.iter().map(|f| f.2).fold(0.0, f32::max);
+    let (at, turn) = crate::render::model_set(c, r);
+    let d = d.near(c.x, c.z, 4.0);
+    let mut out = vec![];
+    for (i, (w, hw, r)) in feet.into_iter().enumerate() {
+        // (a wreck still at the kerb is let down on its rims by `Car::rest`; a moved one by `model_set`)
+        let lift = if !c.wreck { 0.0 } else if c.rest.is_some() { wreck_sink(c.id, i, r) } else { 0.3 * r };
+        let mut ys = vec![];
+        let mut bottom = f32::MAX;
+        let mut mid = V3::zeros();
+        // the tread's footprint: across the tyre, and 12 cm fore and aft
+        for (dx, dz) in [(0.0f32, 0.0f32), (-0.12, -1.0), (0.12, -1.0), (-0.12, 1.0), (0.12, 1.0), (0.0, -1.0), (0.0, 1.0), (-0.12, 0.0), (0.12, 0.0)] {
+            let p = pos + rot * (at + turn * (w + v3(dx, lift, dz * hw * 0.9)));
+            if dx == 0.0 && dz == 0.0 {
+                mid = p;
+            }
+            bottom = bottom.min(p.y);
+            ys.push(d.y(p.x, p.z, p.y + r));
+        }
+        let top = ys.iter().fold(f32::MIN, |a, &b| a.max(b));
+        let low = ys.iter().fold(f32::MAX, |a, &b| a.min(b));
+        out.push(Foot { gap: bottom - top, step: top - low, at: mid });
+    }
+    out
+}
+
+/// Every kerb car of a district's cells, made as the simulation makes them.
+fn district_cars(name: &str) -> Vec<(Car, (i32, i32))> {
+    let n = roads::net();
+    let mut cells: Vec<(i32, i32)> = vec![];
+    for e in 0..n.edges.len() as u32 {
+        for sp in edge_spots(e) {
+            if n.layout.district_at([sp.x, sp.z]).is_some_and(|d| n.layout.districts[d].name == name) {
+                let k = cell_of(sp.x, sp.z);
+                if !cells.contains(&k) {
+                    cells.push(k);
+                }
+            }
+        }
+    }
+    let mut s = Sim::new(7);
+    let mut out = vec![];
+    for k in cells {
+        for sp in kerb_spots(k.0, k.1) {
+            s.cars.clear();
+            s.spawn_kerb_car(&sp);
+            out.push((s.cars.pop().unwrap(), k));
+        }
+    }
+    out
+}
+
+/// Every kerb car of a few districts, each wheel against what is drawn under it: the bottom of
+/// its tread within 3 cm of the surface, and no kerb's face inside the tyre.
+/// (`cargo test -p chore_core --release kerb_wheels -- --nocapture`)
+#[test]
+fn kerb_wheels_stand_on_what_is_under_them() {
+    let mut bad = vec![];
+    let mut all: Vec<f32> = vec![];
+    for k in [CarKind::Hatch, CarKind::Mini, CarKind::Sedan, CarKind::Van, CarKind::Sports, CarKind::Jeep] {
+        println!("{k:?} {:?}", wheel_feet(k).iter().map(|f| format!("{:.3},{:.3},{:.3} hw {:.3} r {:.3}", f.0.x, f.0.y, f.0.z, f.1, f.2)).collect::<Vec<_>>());
+    }
+    for dist in ["Staithe Bank", "Kiln Garth", "Whinney Garth Estate", "Skelby Town Centre"] {
+        let cars = district_cars(dist);
+        let mut tiles: HashMap<(i32, i32), Drawn> = HashMap::new();
+        let (mut worst, mut stepped, mut n) = (0.0f32, 0usize, 0usize);
+        for (c, k) in &cars {
+            // (a road's stretch is drawn by the tile its middle is in: the tiles round it too)
+            let mut d = Drawn { tris: vec![] };
+            for di in -1..=1 {
+                for dj in -1..=1 {
+                    let t = tiles.entry((k.0 + di, k.1 + dj)).or_insert_with(|| Drawn::of(k.0 + di, k.1 + dj));
+                    d.tris.extend(t.near(c.x, c.z, 4.0).tris);
+                }
+            }
+            for f in measure(c, &d) {
+                n += 1;
+                all.push(f.gap);
+                worst = if f.gap.abs() > worst.abs() { f.gap } else { worst };
+                let off = f.gap.abs() > 0.03;
+                let face = f.step > 0.03;
+                stepped += face as usize;
+                if off || face {
+                    let hit = roads::net().nearest(f.at.x, f.at.z, 22.0);
+                    let dbg = hit.map(|h| format!("e{} {:?} off {:.2} half {:.2} s {:.1}/{:.1}", h.edge, roads::net().edges[h.edge as usize].class, h.off, roads::net().edges[h.edge as usize].class.half(), h.s, roads::net().edges[h.edge as usize].len)).unwrap_or_default();
+                    bad.push((f.gap.abs().max(f.step), format!("{dist}: {:?}{} at {:.2},{:.2},{:.2} rest {:?}: tread {:+.3} m off the surface, a {:.3} m step under it; ground {:.3} walk {:.3} [{dbg}]", c.kind, if c.wreck { " wreck" } else { "" }, f.at.x, f.at.y, f.at.z, c.rest, f.gap, f.step, crate::world::ground_y(f.at.x, f.at.z) - f.at.y, crate::world::surface_y(f.at.x, f.at.z) - f.at.y)));
+                }
+            }
+        }
+        println!("{dist:22} {:4} cars {n:5} wheels: worst {worst:+.3} m, {stepped} on a kerb's face", cars.len());
+    }
+    all.sort_by(|a, b| a.total_cmp(b));
+    let q = |p: f32| all[((all.len() - 1) as f32 * p) as usize];
+    println!("tread to surface: min {:+.3} 5% {:+.3} median {:+.3} 95% {:+.3} max {:+.3}", q(0.0), q(0.05), q(0.5), q(0.95), q(1.0));
+    bad.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for b in bad.iter().take(40) {
+        println!("  {}", b.1);
+    }
+    assert!(bad.is_empty(), "{} wheels of {} off what is under them", bad.len(), all.len());
 }
