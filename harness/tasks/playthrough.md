@@ -269,10 +269,16 @@ from `report.html` and from the frames.
   **Not the police (checked with P42):** heat and cops are 0 for the whole of `gpu-1/08-the-ordeal`
   and the explosions at 1:46-1:52 are traffic crashing into itself (`frames/t00106.jpg`); left for
   the traffic and vehicles work (`core/src/sim/cars.rs`).
-- [ ] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
+- [x] **P25 01: the walk passes home to reach the search and turns back.** `gpu-1/01-out` 5:00:
   the wagon is in view before the stop-and-search at Number 31 Garth Road, then `home` walks 136 m
   back (`frames/t00300.jpg`). Likely `story/scenes/01-out.txt` (mark `corner`). Fixed when: the
   search is on the way, in sight of home.
+  **Done.** Cause: the search's marks were at Whinney Garth Shops, which lie past The Green from
+  the bus station. Fix: `corner` and `copmark` are on Garth Road 70 m short of The Green, on the
+  pavement he walks down (`green front -72 6`, `-68 7.2`), the green ahead of him; `home` then
+  goes on 74 m the way he was going. Proof: `fix-cont/01-out` 6:20 the walk stops on the pavement
+  with the constable ahead (`frames/t00378.jpg`), 6:22 the search with The Green behind them
+  (`ev/e003852.jpg`), 7:02 on to the wagon (`frames/t00422.jpg`); `story_done` at 7:08.
 
 ## The town as he walks it
 
