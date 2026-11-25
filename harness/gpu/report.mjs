@@ -9,6 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { esc, num, big, load, table, grouped, GROUPS } from './lib.mjs'
 import { SECTIONS } from './prose.mjs'
+import { quickWins } from './quickwins.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -206,6 +207,9 @@ const gallery = `<div class="shots">${shots.map((k) => `<figure><img src="shots/
 
 const ctx = { toggleDelta, sweep, D, base, tog, low, prof, S, spots, gpuFrame, num, big, sgn, esc, table, budgetTable, budgetChart, profileTable, topFunctions, gameFunctions, gpuTable, passTable, toggleTable, resTable, retinaTable, lowTable, memTable, adapterBlock, gallery, grouped }
 const body = SECTIONS(ctx)
+// the quick wins measured before and after, after the summary
+const after = quickWins(ctx)
+if (after) body.splice(1, 0, after)
 const toc = body.map((s) => `<li><a href="#${s.id}">${esc(s.title)}</a></li>`).join('')
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

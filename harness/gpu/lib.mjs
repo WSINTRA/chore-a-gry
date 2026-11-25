@@ -30,7 +30,7 @@ export const GROUPS = [
   ['TAA', /taa/],
   ['Clustering (lights)', /cluster/],
   ['Mesh preprocessing (GPU transforms)', /preprocess|bin unpacking|mesh_preprocessing/],
-  ['Tonemapping, upscaling, other post', /tonemapping|upscaling|post|fxaa|smaa|cas/],
+  ['Tonemapping, upscaling, other post', /tonemapping|upscaling|post|fxaa|smaa|cas|contrast_adaptive|colour_grade/],
 ]
 export function grouped(gpu) {
   const g = Object.fromEntries(GROUPS.map(([n]) => [n, 0]))

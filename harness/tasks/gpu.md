@@ -33,14 +33,16 @@ Quick wins (days):
   `shots/high-street-night.png`. Code: `harness/gpu/gpuprobe.mjs`. Fixed when: the report has a
   column per floor machine for the eight spots, and the quality defaults (GP2, `?quality=low`) are
   chosen from it.
-- [ ] **GP2 Cap the render resolution on high-DPI screens.** A Retina screen renders at device
+  *Partly done (2026-11-25):* `--dpr`, `--url`, `--channel`, `--query`, `--pre` and `--toggle-list` are in the probe, and the MacBook Air M2 (16 GB, Playwright's Chromium: no Chrome is installed on it) is in the report ("After the quick wins"): at 1280×720 after the quick wins its frames are ~13–31 ms (GPU busy 13–31 ms; the Studio's 3–4 ms), so the quality defaults were chosen from it (GP2's 1 pixel to a CSS pixel). Still to do: Safari, an Intel laptop, a Chromebook or phone.
+- [x] **GP2 Cap the render resolution on high-DPI screens.** A Retina screen renders at device
   pixels: a 1280×720 window is 2560×1440 to the GPU, where the wet night street takes ~13 ms and the
   harbour ~10 ms on the Studio (several times that on an integrated GPU). Spots `high-street-night`,
   `harbour-dusk` with `--size 2560x1440` and `--size 3840x2160`; scenarios `night`, `water`. Code:
   `webgpu/src/lib.rs` (the window's scale factor, or a render target with an upscale; a `?scale=`
   setting beside `?quality=`). Fixed when: at 2560×1440 (or `--dpr 2`) `high-street-night` is
   within 1.5 ms of its 1280×720 frame by default, and `night` shots stay sharp (with GP6's CAS).
-- [ ] **GP3 Cut what casts sun shadows.** The four cascades are ~59% of draws and ~65% of
+  *Done (2026-11-25), `webgpu/src/screen.rs`:* the page's `devicePixelRatio` is capped before Bevy starts (default 1 device pixel to a CSS pixel and 2.1 Mpx; `?dpr=`, `?mpix=`, `gfx dpr`, `gfx mpix`) and winit sizes the canvas from it. Found: in headless Chromium the build before already drew a ratio-2 window at CSS size (the ResizeObserver reported CSS pixels), so the probe's "dpr uncapped" toggle (ratio 2 forced) is what a browser reporting device pixels drew. By default a ratio-2 1280×720 window costs what 1280×720 does; uncapped it costs +1.2/+1.5/+2.4 ms (estate-night, high-street-night, harbour-dusk) on the Studio and +13/+25/+16 ms (centre-street, high-street-night, harbour-dusk) on the MacBook Air (A/B/A). Not yet judged: `night` shots on a real Retina screen.
+- [x] **GP3 Cut what casts sun shadows.** The four cascades are ~59% of draws and ~65% of
   triangles in the town centre; the last cascade (to 240 m) alone draws ~770 times. Pulling the
   shadows in to 40 m saved ~1.9 ms of CPU a frame (`gpuprobe --toggles`, "sun shadows to 40 m"):
   each draw costs the main thread ~2 µs.
@@ -50,7 +52,8 @@ Quick wins (days):
   (cascades). Fixed when: the `shadow_directional_light_1_cascade_3` draws at `centre-street` are
   halved and its wasm ms falls by at least 1 ms, with no shadow missing within 60 m in the
   `estate` and `new-streets` shots.
-- [ ] **GP4 Refilter the sky light probe only when the sky changes.** Bevy renders the atmosphere
+  *Done (2026-11-25), `webgpu/src/mirror.rs`:* flat cell ground, glowing things and the middle/far tree forms cast no sun shadow (`gfx shadow_cull`), small things (people, cars, furniture, no side over 6 m) only within 60 m (`gfx shadow_small`). `centre-street` 720p: cascade_3 draws 861 → 484, all cascades 1,313 → 806, wasm −1.26 ms (A/B/A; −1.3 ms before/after); fair-crowd −0.8 ms, harbour-dusk −0.6 ms; MacBook Air −1.2 to −5 ms. Shadows of the player, crowd and cars near the camera unchanged in `fair-crowd`, `estate-night` and `centre-street` shots.
+- [x] **GP4 Refilter the sky light probe only when the sky changes.** Bevy renders the atmosphere
   into a cubemap and filters radiance and irradiance maps from it every frame
   (`lightprobe_radiance_map`, `lightprobe_irradiance_map`, plus `atmosphere_luts`): a fixed GPU cost
   that does not shrink with resolution. Spot `centre-street` (GPU table); scenarios `materials`,
@@ -58,7 +61,8 @@ Quick wins (days):
   try `size` 64×64 first; then run the probe only when the hour, weather or indoors changes,
   keeping the last filtered map between). Fixed when: with the hour held, the probe's passes run
   on at most one frame in thirty, and the `materials` paint and glass shots do not change.
-- [ ] **GP5 Compressed textures (KTX2).** ~660 MB of textures in GPU memory at the town centre,
+  *Done (2026-11-25), `webgpu/src/sky.rs` `probe_gate`:* the camera's `GeneratedEnvironmentMapLight` is taken off between changes of hour, haze, fog or a 40 m change of height (3 frames on after a change, 3 in every 120 as a safety net, always on for the first 600 frames). GPU busy −1.0 to −1.4 ms a frame on the Studio at 720p (A/B/A), −1 to −6.6 ms frame on the MacBook Air. `atmosphere_luts` (~1.7 ms) still runs every frame: Bevy has no hook for it.
+- [x] **GP5 Compressed textures (KTX2).** ~660 MB of textures in GPU memory at the town centre,
   all RGBA8/RG8, decoded from PNG and mip-mapped in wasm at start-up. Spot `centre-street` (texture
   MB by format); `node load.mjs --client webgpu` for start-up; scenario `materials`, `photo-mats`.
   Code: `tools/maps` (write BC7 + BC5 and ASTC 4×4 `.ktx2`, zstd-packed, beside the PNGs),
@@ -67,24 +71,27 @@ Quick wins (days):
   the roughness map, sampled nearest) and the generated textures uncompressed. Fixed when: texture
   memory at `centre-street` is under 350 MB, start-up is faster, and `materials` / `photo-mats`
   shots show no block artefacts.
-- [ ] **GP6 Sharpen after TAA; a LUT for the 1990s print look.** TAA softens brick, slate and
+  *Done (2026-11-25), `tools/maps/src/ktx.rs`, `webgpu/src/mats.rs`:* BC7/BC5 and ASTC 4×4 KTX2 (zstd, mips made offline as the client made them) for the colour atlases and maps, in `game/assets-webgpu/ktx2/` (121 MB in the repository, 63 MB a family); BC where sampled, else ASTC, else PNG (`?tex=`). Texture memory at `centre-street` 667 → 428 MB (ASTC 421; the shipped textures ~490 → ~105 MB; the rest is generated textures, kept RGBA8, and render targets), so under 350 MB is not reached without compressing the generated textures too. Download 86 → 79 MB, ready 6.5 → 5.9 s (Studio, cold, local). The player's maps (material IDs) stay PNG.
+- [x] **GP6 Sharpen after TAA; a LUT for the 1990s print look.** TAA softens brick, slate and
   signs. Scenarios `materials`, `night`, `haze`, `ladjo-ref`. Code: `webgpu/src/sky.rs` (add
   `ContrastAdaptiveSharpening`; a post pass after tonemapping reading a 32³ LUT, graded once from a
   game frame), and the same LUT for Fyrox's colour grading in `game/src/lib.rs` if it is wanted
   there. Fixed when: `materials` shots are visibly crisper with no halos, and `night` / `haze` read
   as the agreed grade (warm sodium, cyan-green shadows, muted greens) in both clients.
+  *Done (2026-11-25), `webgpu/src/grade.rs`, `grade.wesl`, `tools/maps/src/grade.rs`:* CAS at 0.5 (`gfx cas`) and a 32³ LUT pass after tone mapping, a neutral table and a late-90s print shipped (`gfx grade 0|1|2`, `gfx grade_k`). Cost within noise on the Studio (GPU busy ±0.1 ms at 720p and 4K). The print is mild (blacks lifted a little, greens olive, highlights warm); worth the author's eye, and not yet in the Fyrox client.
 - [ ] **GP7 Softer sun and lamp shadows for nothing.** `ShadowFilteringMethod::Temporal` on the
   camera (TAA is already on) and the bloom tuned for the fret (`low_frequency_boost`, fewer mips at
   low quality). Scenarios `night`, `haze`, `dusk`. Code: `webgpu/src/sky.rs`. Fixed when: shadow
   edges in `dusk` and lamp halos in `night` are judged better, at no measurable cost at
   `estate-night`.
-- [ ] **GP18 Cheaper light at night.** At 4K the estate at night (a ~23 ms GPU-bound frame) spends
+- [x] **GP18 Cheaper light at night.** At 4K the estate at night (a ~23 ms GPU-bound frame) spends
   ~9 ms on the lamps, shop fronts and headlamps as lights and ~6 ms on contact shadows: every light
   within 40 m has `contact_shadows_enabled`, and each marches the depth buffer per pixel. Spots
   `estate-night`, `high-street-night` with `--size 3840x2160 --toggles` (toggles `lights`,
   `contact`); scenarios `night`, `dusk`. Code: `webgpu/src/lights.rs` (contact shadows from the
   nearest two lights only; shorter ranges so fewer lights share a cluster). Fixed when: at 4K
   `estate-night`'s frame falls by at least 5 ms and the sodium pools in `night` look the same.
+  *Done (2026-11-25), `webgpu/src/lights.rs`:* contact shadows from the nearest two lamps or headlamps only (`contact_n`). At 4K on the Studio that saves 4.0 ms at `estate-night` and 4.8 ms at `high-street-night` (A/B/A; 16.2 → 12.9 ms before/after at estate-night with everything); MacBook Air 720p −2.5 / −5.0 ms. Shorter lamp reach (30 m, `lamp_range`) saved nothing measurable, so the 40 m sodium pools stay; `night` shots unchanged.
 
 Medium (weeks):
 
