@@ -5,12 +5,18 @@ use super::*;
 
 #[test]
 fn default_hour_puts_the_sun_where_the_painted_sky_has_it() {
+    // at the opening hour the sun is just up, on the painted sky's bearing (the painted sun stands
+    // higher: it is the WebGL client's one fixed morning)
     let (a, b) = (sun_at(DEFAULT_HOUR), crate::tex::sun_dir());
-    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    assert!(dot.acos().to_degrees() < 2.0, "sun {a:?} is {} degrees from {b:?}", dot.acos().to_degrees());
-    // up at noon, down at midnight, setting in the evening
-    assert!(sun_at(12.0)[1] > 0.8 && sun_at(0.0)[1] < -0.1);
-    assert!(sun_at(20.0)[1] > 0.0 && sun_at(21.5)[1] < 0.0);
+    let bearing = |v: [f32; 3]| v[0].atan2(-v[2]).to_degrees();
+    assert!((bearing(a) - bearing(b)).abs() < 2.0, "sun {a:?} is on bearing {}, the painted one on {}", bearing(a), bearing(b));
+    let el = |h: f32| sun_at(h)[1].asin().to_degrees();
+    assert!((2.0..10.0).contains(&el(DEFAULT_HOUR)), "sun {} degrees up at the opening hour", el(DEFAULT_HOUR));
+    // up at noon, night at 03:00 (not a twilight), first light at 05:00, just up at 06:00, setting
+    // in the evening
+    assert!(el(13.0) > 45.0 && el(0.0) < -15.0 && el(3.0) < -12.0);
+    assert!((-6.0..0.0).contains(&el(5.0)) && (0.0..8.0).contains(&el(6.0)));
+    assert!(el(20.0) > 0.0 && el(21.5) < 0.0);
 }
 
 /// The snapshot without `fps`, the one field that follows the wall clock.

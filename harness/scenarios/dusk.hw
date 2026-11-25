@@ -1,4 +1,4 @@
-# WebGPU look: the same streets through the evening into night: windows and street lamps come up as the sun goes (the WebGL client ignores `time`)
+# WebGPU look: the same streets through the evening into night: windows and street lamps come up as the sun goes (the WebGL client follows `time` with its one light, fill and painted sky only)
 hud off
 tp -70 14 2.4
 wait 3
