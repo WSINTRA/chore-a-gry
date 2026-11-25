@@ -193,7 +193,12 @@ side for each task.
   Fixed when `topping-car-park` shows the car park with the hill above it, the fingerpost shows
   the arm (`signs` scenario), and the `car`/`trap` can be parked there (`Net::place_spot`).
 
-- [ ] **R12 Making it read from town.** The view from town is the reason for the whole hill.
+- [ ] **R12 Making it read from town.** Open, partly done: from the street-level spots named (the Market Place, The
+  Green, the pier) the hill is hidden: at 1.6 to 2.3 km its 120 m stands only 3 to 4.5 degrees
+  up, lower than the roofs within 100 m (the bus station's canopy, the semis round The Green, the
+  terraces behind the Front). It does read as the cone with the crag's pale notch from Carr Lane
+  Rec (`quarry-from-carr-lane-rec`, the town view to use), the bypass, Moor Road and Howe Top, and
+  the skyline stand-in (R13) draws it from anywhere. Bank Top Gardens is shut in by the terraces. The view from town is the reason for the whole hill.
   - Check the `topping-from-*` shots at noon, dawn and dusk.
   - If the Langrigg terraces or The Heights cut the outline off from the Market Place, choose a
     better spot for the town view: the top of Staithe Bank, or Carr Lane Rec.
