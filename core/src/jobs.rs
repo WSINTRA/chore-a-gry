@@ -1231,6 +1231,24 @@ mod tests {
     }
 
     #[test]
+    fn a_story_place_is_reached_pulled_up_by_it_on_a_trap() {
+        // 07's sign in a gateway: 3 m on foot, but a trap's middle stops 4 to 5 m off at the road
+        let mut s = Sim::new(31);
+        let (x, z) = (s.player.x, s.player.z);
+        seat(&mut s, CarKind::Trap);
+        s.cars.retain(|c| c.driver != Driver::Ai);
+        s.job_story("A", "The sign", x + 5.0, z, 3.0, Mode::Any, None, 0.0);
+        run(&mut s, 0.5);
+        assert_eq!(s.jobs.last, "done:story", "pulled up 5 m from it on the trap does not count");
+        // on foot it is still 3 m
+        let mut s = Sim::new(31);
+        let (x, z) = (s.player.x, s.player.z);
+        s.job_story("A", "The sign", x + 5.0, z, 3.0, Mode::Any, None, 0.0);
+        run(&mut s, 0.5);
+        assert!(s.jobs.active.is_some(), "5 m off on foot counted");
+    }
+
+    #[test]
     fn a_scrap_round_can_be_done_off_a_trap_and_the_gry_comes_home() {
         // rag and bone: sat on a trap, the round uses it and nobody lends a van
         let mut s = Sim::new(31);

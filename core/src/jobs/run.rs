@@ -10,6 +10,9 @@ pub(super) enum Tick {
     Fail(String),
 }
 
+/// How much further off a story's place may be when he pulls up by it in a vehicle, metres.
+const STORY_PULL_UP: f32 = 3.0;
+
 impl Sim {
     /// Starts a job. `origin` defaults to where the player stands.
     pub fn job_start(&mut self, kind: JobKind, seed: u32, origin: Option<(f32, f32)>) -> bool {
@@ -302,6 +305,9 @@ impl Sim {
             let (tx, tz) = self.target_pos(job, t);
             let d = (tx - px).hypot(tz - pz);
             let ok = match t.mode {
+                // (a story's place reached in anything: pulled up by it counts, the vehicle being
+                // as long as it is; a sign in a gateway is no nearer than the road)
+                Mode::Any if job.kind == JobKind::Story && pcar.is_some() => d < t.r + STORY_PULL_UP,
                 Mode::Any => d < t.r,
                 Mode::Foot => pcar.is_none() && d < t.r,
                 Mode::Drive => pcar.is_some() && (job.car.is_none() || pcar == job.car) && d < t.r && (!t.stop || self.player.speed < 2.5),
