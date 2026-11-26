@@ -531,7 +531,12 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration E, the stadium over the prams: TOLD_DUMP against the prams merge's differs in
     // frame 1's `places` `areas` and `lm` only, exactly as the branch's own TOLD_DUMP against its
     // base (2de5d66 -> 173e6eb)
-    const GOLDEN: u64 = 0xe42393a1813990a6;
+    // + the ground stood on is the ground drawn (`roads/tests_height.rs`): every snapshot gains
+    // `ground_rescues ground_rescue far_gap cam_ground hoof_sink`, and the heights it tells
+    // (`y`, `car_y`, `car_tilt`, `cam`) move by up to a few centimetres in town, the ground now
+    // being the lattice's two flat triangles a square and not the smooth surface through them
+    // (the base's value was 0xe42393a1813990a6)
+    const GOLDEN: u64 = 0xaead8c1623210249;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

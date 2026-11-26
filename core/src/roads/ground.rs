@@ -16,6 +16,9 @@ use std::sync::OnceLock;
 
 /// Spacing of the height lattice.
 pub const STEP: f32 = 4.0;
+/// The squares of the lattice across the harbour's edge are drawn in this many by this many
+/// (`town::graph::quay_square`), each the basin's floor or the quay.
+pub const QUAY_CUTS: usize = 8;
 const N: usize = (CELL / STEP) as usize + 1;
 /// Beyond a road's corridor the ground is still level this far (so that the lattice points
 /// either side of a kerb are), then meets the land over `SHOULDER`.
@@ -1185,9 +1188,15 @@ pub fn land(x: f32, z: f32) -> f32 {
     let (g, n) = (ground(), net());
     let mut c = cached.unwrap_or_else(|| [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)].map(|(i, j)| g.exact(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP)));
     // a square across the edge of the harbour: the quay goes on level to the edge, and the
-    // floor of the basin starts under its wall (`town::graph::quay_square`)
+    // floor of the basin starts under its wall (`town::graph::quay_square`, drawn in small
+    // squares across the quay's levels at the corners as here)
     if c.iter().any(|h| *h == BASIN_Y) && !c.iter().all(|h| *h == BASIN_Y) {
-        if n.layout.area_at([x, z]).is_some_and(|a| n.layout.areas[a].kind == "basin") {
+        // in eighths, each the basin's floor or the quay as its middle lies
+        const M: f32 = QUAY_CUTS as f32;
+        let (sa, sb) = (((a * M) as usize).min(QUAY_CUTS - 1) as f32, ((b * M) as usize).min(QUAY_CUTS - 1) as f32);
+        let (xa, za) = (x0 + i as f32 * STEP, z0 + j as f32 * STEP);
+        let mid = [xa + (sa + 0.5) / M * STEP, za + (sb + 0.5) / M * STEP];
+        if n.layout.area_at(mid).is_some_and(|a| n.layout.areas[a].kind == "basin") {
             return BASIN_Y;
         }
         for (k, (i, j)) in [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)].into_iter().enumerate() {
@@ -1195,18 +1204,130 @@ pub fn land(x: f32, z: f32) -> f32 {
                 c[k] = g.exact_dry(n, x0 + i as f32 * STEP, z0 + j as f32 * STEP);
             }
         }
+        let bi = |a: f32, b: f32| (c[0] + (c[1] - c[0]) * a) * (1.0 - b) + (c[2] + (c[3] - c[2]) * a) * b;
+        let (a0, a1, b0, b1) = (sa / M, (sa + 1.0) / M, sb / M, (sb + 1.0) / M);
+        return lattice_y([bi(a0, b0), bi(a1, b0), bi(a0, b1), bi(a1, b1)], (a - a0) * M, (b - b0) * M);
     }
     // a square cut by a bridge's abutment line: the ground steps there (`exact_as`), and does
-    // not slope out from the embankment in front of the abutment
+    // not slope out from the embankment in front of the abutment; each side is drawn as flat
+    // triangles fanned from the first corner of its piece (`town::graph::abutment_square`)
     if !g.decks.is_empty() {
         let (xa, za) = (x0 + i as f32 * STEP, z0 + j as f32 * STEP);
-        if g.abutment_line(&[[xa, za], [xa + STEP, za], [xa, za + STEP], [xa + STEP, za + STEP]]).is_some() {
+        let corners = [[xa, za + STEP], [xa + STEP, za + STEP], [xa + STEP, za], [xa, za]];
+        if let Some(line) = g.abutment_line(&corners) {
+            let side = if dot(sub([x, z], line.0), line.1) >= 0.0 { 1.0 } else { -1.0 };
+            let poly = abutment_piece(corners, line, side);
+            if poly.len() >= 3 {
+                let c = poly.iter().fold([0.0f32; 2], |s, q| add(s, mul(*q, 1.0 / poly.len() as f32)));
+                let ys: Vec<f32> = poly.iter().map(|q| g.exact_as(n, q[0], q[1], c)).collect();
+                for k in 1..poly.len() - 1 {
+                    let (p0, p1, p2) = (poly[0], poly[k], poly[k + 1]);
+                    let (u, v, w) = (sub(p1, p0), sub(p2, p0), sub([x, z], p0));
+                    let det = u[0] * v[1] - u[1] * v[0];
+                    if det.abs() < 1e-9 {
+                        continue;
+                    }
+                    let (s1, s2) = ((w[0] * v[1] - w[1] * v[0]) / det, (u[0] * w[1] - u[1] * w[0]) / det);
+                    if s1 >= -1e-4 && s2 >= -1e-4 && s1 + s2 <= 1.0 + 1e-4 {
+                        return ys[0] + (ys[k] - ys[0]) * s1 + (ys[k + 1] - ys[0]) * s2;
+                    }
+                }
+            }
             return g.exact_as(n, x, z, [x, z]);
         }
     }
-    let top = c[0] + (c[1] - c[0]) * a;
-    let bot = c[2] + (c[3] - c[2]) * a;
-    top + (bot - top) * b
+    lattice_y(c, a, b)
+}
+
+/// The height across one square of the four-metre lattice, from its corners `c` ((i, j),
+/// (i + 1, j), (i, j + 1), (i + 1, j + 1)) at `a`, `b` (each 0..1 along x and z): the two flat
+/// triangles the tile draws it as (`town::graph::gen_tile`, `Geo::quad_n`), split along the
+/// diagonal from (i, j + 1) to (i + 1, j). The ground everything stands on is the ground that is
+/// drawn: it was the smooth (bilinear) surface through the same corners, which bulges above or
+/// sags below the triangles by up to a quarter of the square's twist, a metre and more on the
+/// moor.
+pub fn lattice_y(c: [f32; 4], a: f32, b: f32) -> f32 {
+    if a + b <= 1.0 {
+        c[0] + (c[1] - c[0]) * a + (c[2] - c[0]) * b
+    } else {
+        c[3] + (c[2] - c[3]) * (1.0 - a) + (c[1] - c[3]) * (1.0 - b)
+    }
+}
+
+/// The side of a square of the far map's ground (`town::graph::far_ground_graph`), on the lines
+/// of the 80 m grid and halfway between them.
+pub const FAR_SQUARE: f32 = 40.0;
+
+thread_local! {
+    static FAR_BULGE: RefCell<HashMap<(i32, i32), f32>> = RefCell::new(HashMap::new());
+}
+
+/// How far a square of the far map's ground, drawn flat (as two triangles, as the tile's own
+/// squares are) between the land at its corners, stands above the land anywhere inside it; 0
+/// where it lies wholly under it. The land between the four-metre lattice points is flat too,
+/// so the lattice points are where it is highest above it.
+fn far_bulge(si: i32, sj: i32) -> f32 {
+    if let Some(v) = FAR_BULGE.with(|m| m.borrow().get(&(si, sj)).copied()) {
+        return v;
+    }
+    let (xa, za) = (si as f32 * FAR_SQUARE, sj as f32 * FAR_SQUARE);
+    let k = (FAR_SQUARE / STEP) as usize;
+    // (the lattice's own heights, as the tiles keep them: `exact`, not `land`, which would work
+    // out the four corners of a lattice square for each point of a tile not loaded)
+    let (g, n) = (ground(), net());
+    let ys: Vec<f32> = (0..(k + 1) * (k + 1)).map(|q| g.exact(n, xa + (q % (k + 1)) as f32 * STEP, za + (q / (k + 1)) as f32 * STEP)).collect();
+    let c = [ys[0], ys[k], ys[k * (k + 1)], ys[(k + 1) * (k + 1) - 1]];
+    let mut worst = 0.0f32;
+    for j in 0..=k {
+        for i in 0..=k {
+            worst = worst.max(lattice_y(c, i as f32 / k as f32, j as f32 / k as f32) - ys[j * (k + 1) + i]);
+        }
+    }
+    FAR_BULGE.with(|m| m.borrow_mut().insert((si, sj), worst));
+    worst
+}
+
+/// How much lower than the land less its sink the far map's ground is drawn at a point, so that
+/// it never stands up through the ground that is drawn close to (the far map lies under the
+/// loaded tiles as well as beyond them, `render::far`). At each corner of its forty-metre
+/// squares it is the most any square that meets there stands proud of the land, so a square
+/// with all four corners let down that far lies under the land everywhere; between the
+/// corners it is eased across, so neighbouring squares still meet.
+pub fn far_drop(x: f32, z: f32) -> f32 {
+    let (fx, fz) = (x / FAR_SQUARE, z / FAR_SQUARE);
+    let (si, sj) = (fx.floor() as i32, fz.floor() as i32);
+    let (a, b) = (fx - si as f32, fz - sj as f32);
+    let corner = |i: i32, j: i32| far_bulge(i - 1, j - 1).max(far_bulge(i, j - 1)).max(far_bulge(i - 1, j)).max(far_bulge(i, j));
+    let (c00, c10, c01, c11) = (corner(si, sj), corner(si + 1, sj), corner(si, sj + 1), corner(si + 1, sj + 1));
+    (c00 * (1.0 - a) + c10 * a) * (1.0 - b) + (c01 * (1.0 - a) + c11 * a) * b
+}
+
+/// The piece of a square of the ground (corners `corners`, in the order the tile draws them) on
+/// one side (`side`, 1 or -1 along its normal) of a bridge's abutment line `(o, nrm)`.
+pub fn abutment_piece(corners: [P; 4], (o, nrm): (P, P), side: f32) -> Vec<P> {
+    let sd = |q: P| dot(sub(q, o), nrm);
+    let mut poly: Vec<P> = vec![];
+    for k in 0..4 {
+        let (a, b) = (corners[k], corners[(k + 1) % 4]);
+        let (da, db) = (sd(a) * side, sd(b) * side);
+        if da >= 0.0 {
+            poly.push(a);
+        }
+        if (da >= 0.0) != (db >= 0.0) {
+            poly.push(lerp(a, b, da / (da - db)));
+        }
+    }
+    poly
+}
+
+/// The height of the far map's ground at a point, drawn `sink` under the land (the plain
+/// forty-metre squares of `town::far_ground_graph`; near a beck or a bridge it is drawn on the
+/// four-metre lattice, lower than this).
+pub fn far_y(x: f32, z: f32, sink: f32) -> f32 {
+    let (fx, fz) = (x / FAR_SQUARE, z / FAR_SQUARE);
+    let (xa, za) = (fx.floor() * FAR_SQUARE, fz.floor() * FAR_SQUARE);
+    let c = [[xa, za], [xa + FAR_SQUARE, za], [xa, za + FAR_SQUARE], [xa + FAR_SQUARE, za + FAR_SQUARE]].map(|q| land(q[0], q[1]) - far_drop(q[0], q[1]));
+    lattice_y(c, fx - fx.floor(), fz - fz.floor()) - sink
 }
 
 /// The ground at a point as it is on the side of a bridge's abutment line that `like` is on

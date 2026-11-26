@@ -994,3 +994,5 @@ pub fn net() -> &'static Net {
 mod tests;
 #[cfg(test)]
 mod tests_graph;
+#[cfg(test)]
+mod tests_height;

@@ -229,17 +229,22 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
 /// two branches' changes together (its garage courts' doors, its sites paved round their own
 /// surfaces); high street and every far stand-in the site paving branch's own values.
+/// Re-blessed: the ground stood on is the ground drawn (`roads/tests_height.rs`): every near
+/// tile, its ground's mixed squares now cut along the lattice square's diagonal and lying on its
+/// two flat triangles, and whatever stands on `ground_y` moved by up to a few centimetres with it
+/// (the smooth surface through the corners it was); the far stand-ins that stand on the ground
+/// (their boxes, drums and walls) likewise.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
-    ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
-    ("high street", 0xc773c9ece531d7eb, 0x6be9c5547863f193),
-    ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
-    ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
-    ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
-    ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
+    ("start", 0x86c8a4e1b53c2b5e, 0xa88d215d2742d813),
+    ("the green", 0x0b36169657030990, 0x6a22427e66cb412c),
+    ("high street", 0x92223e9b6e16a65f, 0x528d2905e1055dc3),
+    ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
+    ("the heights", 0x933330a90406c088, 0xca97f32f223de009),
+    ("howe bank estate", 0x56e9ea173f999804, 0x25ffbbe639286c07),
+    ("bypass bridge", 0x92cb77de0b49a05d, 0x521746757955cde4),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
-    ("blea rigg mine", 0x816548319cdff06e, 0x51522236395725a5),
+    ("howe top", 0x00bbeee16b6238b0, 0x51522236395725a5),
+    ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

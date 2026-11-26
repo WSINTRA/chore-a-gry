@@ -69,7 +69,7 @@ impl Render {
         if c.wreck {
             scene.node(horse.rig.root).set_visibility(false);
         }
-        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z] }, charred: c.wreck }
+        TrapGfx { root: rig.root, body: rig.parts["body"], wheels: [rig.parts["wheel_l"], rig.parts["wheel_r"]], horse, driver: None, load: vec![], reins, cart_h: c.h, lead: 0.0, horse_points: HorsePoints { bit: [z, z], terret: [z, z], hooves: [z; 4] }, charred: c.wreck }
     }
 
     /// Draws a horse and trap: the cart on its axle, the horse between the shafts a little ahead
@@ -136,6 +136,10 @@ impl Render {
         let anim = HorseAnim { x: hx, z: hz, heading: horse_h, speed: c.fwd().abs(), stride: c.stride, t: time, harness: true, turn: c.yaw_rate };
         let pts = animate_horse(scene, &mut g.horse, &anim, dt);
         g.horse_points = pts.clone();
+        if (v3(hx, cam.y, hz) - cam).norm() < 80.0 {
+            let sink = pts.hooves.iter().map(|h| ground_y(h.x, h.z) - h.y).fold(f32::MIN, f32::max);
+            self.hoof_sink = self.hoof_sink.max(sink);
+        }
         // the seat, on the right of the box
         let seat = seat_local(CarKind::Trap);
         let (fs, fc) = (g.cart_h.sin(), g.cart_h.cos());

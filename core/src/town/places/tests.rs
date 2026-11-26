@@ -117,27 +117,32 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Shif Launch"): whinney garth shops near (its name board, "Shops") and st hilda's church near
 /// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
 /// tile as they were.
+/// Re-blessed: the ground stood on is the ground drawn (`roads/tests_height.rs`): every near
+/// tile, its ground's mixed squares now cut along the lattice square's diagonal and lying on its
+/// two flat triangles, and whatever stands on `ground_y` moved by up to a few centimetres with it
+/// (the smooth surface through the corners it was); the far stand-ins that stand on the ground
+/// (their boxes, drums and walls) likewise.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
-    ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
-    ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
-    ("st hilda's church", 0x7941c6b4cfde2cfa, 0x355b10d72237b614),
-    ("bus station", 0x383b0f1379db7dde, 0x573bf759e5556992),
-    ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
-    ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),
-    ("gas works", 0xea67c253ac4bbc49, 0xbdc249c2eb5da3a5),
-    ("beck lane ground", 0x257700b36d941ad6, 0x93179a1eedcffb0b),
-    ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
-    ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),
-    ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),
-    ("coble landing", 0x1690547375e03956, 0xd860dbe58cf1e6ec),
-    ("mallone's warehouse", 0xfd39cf616b635c52, 0x3feba9b90be94513),
-    ("fair field", 0x7df7c025a18c2807, 0x51522236395725a5),
-    ("cemetery", 0xb894ae501e75aaba, 0x51522236395725a5),
-    ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
-    ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
-    ("kwik valu", 0xe6e9cfb5d749bcb6, 0x51522236395725a5),
-    ("savemore supermarket", 0xd226cf542cf53f7e, 0x51522236395725a5),
+    ("whinney garth shops", 0x5283a84d01f2d9b4, 0xf1b31008f230d542),
+    ("pigeon bank allotments", 0x1ef937cd84a0953d, 0x81c7bcf94f34144e),
+    ("market place", 0x4b9950098858edc1, 0xfbd33c210d2a0cc3),
+    ("st hilda's church", 0xeedddd3eef2e199a, 0x4d7f987f8d637920),
+    ("bus station", 0x6222d7780ef03977, 0x573bf759e5556992),
+    ("hartwell's yard", 0x3ad70f0b1f42a8ed, 0x51522236395725a5),
+    ("power station", 0x3bea6f8d2370a35b, 0x8ce9d446b6b2fe35),
+    ("gas works", 0xbf389e5a560d5c82, 0xbdc249c2eb5da3a5),
+    ("beck lane ground", 0xe84895ace53308f7, 0x9ef79ba7ca1832c7),
+    ("viaduct", 0xd708bbeaab063aaa, 0x38029809b5fb524d),
+    ("station", 0x177efc12b2abf640, 0x205c757a2e5c2e5d),
+    ("pier", 0x32173019606989ee, 0x51522236395725a5),
+    ("coble landing", 0xebaae83b5c039742, 0xe41d5b2acfe66974),
+    ("mallone's warehouse", 0x5134ddb7dc61a542, 0x3feba9b90be94513),
+    ("fair field", 0x6704d0f4a2527f3b, 0x51522236395725a5),
+    ("cemetery", 0xb72a834e5bf4d1d7, 0x51522236395725a5),
+    ("hmp north sands north wing", 0x34b3c6476032eda7, 0x51522236395725a5),
+    ("hmp north sands south wing", 0x62ec0914ecb45974, 0x51522236395725a5),
+    ("kwik valu", 0x65f05dda71807f23, 0x51522236395725a5),
+    ("savemore supermarket", 0x64ff43c85117a1eb, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.

@@ -102,7 +102,11 @@ bolt pulling a guard off his round and back, the dogs let out, the heap set alig
 being caught), `escape` (the captivity start, the door holding, the key, out by the van and out
 over the water, up a ladder). `quay-edge`: a hatch and a van driven at the harbour's edge (the
 Coble Landing, the docks' quay, the docks' yard, the harbour mouth) at several speeds and
-angles; the coping stops them on the quay, upright (`car_tilt`, `car_wet`).
+angles; the coping stops them on the quay, upright (`car_tilt`, `car_wet`). `moor-ground`: a
+jeep driven off Keld Lane onto the moor at Cold Keld and up and down The Quarry's slopes, and a
+horse and trap across the slopes by Rigg Foot Farm; the far map's ground stays under the ground
+drawn close to, the camera above it, no hoof in it (`far_gap`, `cam_ground`, `hoof_sink`,
+`ground_rescues`).
 
     CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
     CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_core --release graph_ -- --nocapture'

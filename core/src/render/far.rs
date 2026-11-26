@@ -14,7 +14,7 @@ pub(super) const FAR_R: i32 = 24;
 pub(super) const FAR_NEAR: i32 = 8;
 
 /// How far under the true ground the distant land lies, so loaded cells always cover it.
-pub(super) const FAR_SINK: f32 = 1.6;
+pub(crate) const FAR_SINK: f32 = 1.6;
 
 /// The map beyond the loaded cells, at low detail but from the same plan and rules: land in
 /// its own textures with the roads between the blocks, buildings as boxes, woods and hedges.
