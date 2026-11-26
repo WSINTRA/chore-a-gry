@@ -115,6 +115,15 @@ To do, in the order of `docs/STORY.md` section 10:
   let go, the lads grab him and one drops the store room's key, Sophi gets it into his coat
   (decided: a key), the door. Word kek. Still needs: Mallone's model heavy-set (S18), a walk that
   fails only on turning back (S19), the key as `stealth give key` (S20).
+- [ ] **S12b The horsebox, played as Sophi** (`09-the-horsebox.txt`, `story-09-the-horsebox`;
+  the creative review's recommendation 12): written, draft lines, between 09 and 10 while he is in
+  the store room. `play sophi` (her own model on the shared rig, his controls; Ladjo kept and given
+  back under 10's dip), the farmer's horsebox from Gill Head to The Green, Maureen with a torch, the
+  cob and the mare led up into the box (`lead`), the constable on Garth Road (a choice; he lets
+  her by either way, "Do I look like I'd know?"), the moor road to Raven Gill and her father at the
+  fire. Still needs: a horsebox of its own (it is the panel van: no model, no ramp; the horses
+  are shut in as the shot changes), the author's lines and a music cue if any, the cob and mare out
+  in the intake (they are only off The Green; the intake's own cobs stand in).
 - [ ] **S13 Beat 10 "The warehouse"** (`10-the-warehouse.txt`, `story-10-the-warehouse`): written,
   draft lines: the store room in the dark, the key, across the floor in `go` stages, a fight with
   the lad at the bay, Mallone's van out over Beckfoot Bridge (`Darkest Night`). Words wooder,
@@ -158,10 +167,14 @@ To do, in the order of `docs/STORY.md` section 10:
 Beats 7-12 are staged with what the story system has today; what they need from it (each scene
 file says which of these it stands in for):
 
-- [ ] **S18 Mallone heavy-set** (decided 2026-11-23; `docs/STORY.md` section 3, `story/cast.txt`).
+- [x] **S18 Mallone heavy-set** (decided 2026-11-23; `docs/STORY.md` section 3, `story/cast.txt`).
   The `mallone` model is the gaunt one (S7d); "Skin and Bone" is now ironic. For the character
   models' rework, not the story. Fixed when: `faces` and the `story-09-the-exchange` shots on
   Mallone show a big, heavy, soft-handed man, and `story-11-the-viaduct` his fight.
+  (Done 2026-11-25: `people.mallone` rebuilt big and soft all through, a fleshier `mallone` head,
+  short greying hair, the suit jacket open over the belly, a gold watch and signet ring; same 65
+  bones, 23070 triangles. The named cast who wore townspeople's models, the two lads, the dealer
+  and Brenda, have their own now: `meshgen::cast_person`.)
 - [ ] **S19 A walk with no fail state but turning back** (beat 9). Today two `go` stages; nothing
   happens if he turns round, and he can walk in armed. Fixed when: a stage (say `walk <mark>
   unarmed`) holds his hands empty (no gun drawn, no weapon in hand), and walking more than ~40 m
@@ -194,6 +207,11 @@ file says which of these it stands in for):
   is done, and an ending where he is down and Ladjo chooses to walk (no knock-out count). Fixed
   when: the fight shots of `story-11-the-viaduct` show it on the deck and the `after` cut frames
   Mallone sat on the road on his own.
+  Done so far (2026-11-25, fight readability): the fight's camera is a set piece (`backdrop town`:
+  low, close, looking east past the nearer man so the town's lights are behind the far one), no
+  map and only the two wind bars in a story fight, the deck kept clear from 11-the-road-back on;
+  scenario `viaduct-fight`. Still wanted: the one-on-one rules, no onlookers, the men handed back,
+  the "he chooses to walk" ending.
 - [ ] **S24 Gazette front pages in cut scenes** (`12-the-papers`, and beat 2's page on the wind).
   Today the headlines are `title` cards over the camp. Fixed when: a timeline event (say `paper
   "<headline>" "<standfirst>" <secs>`) shows a Gazette front page in the paper's own masthead and
@@ -203,6 +221,18 @@ file says which of these it stands in for):
   the Gazette's front page (`executor-wasm` `#spaper`: masthead, ears, headline, standfirst,
   halftone picture and columns on newsprint, turning in) beside the shot; each of the four
   headlines shows one. Still to do: beat 2's page on the wind (a prop in the world).
+- [x] **S24b The two narrators** (the creative review's bold idea, recommendation 21;
+  `12-the-papers`, `core/src/record.rs`). The Gazette writes up the player's own run and Abraham
+  answers it before Mallone's epilogue. Done: a run record kept in the core and saved with the
+  game (people hurt and killed and by what, police chases, arrests, wrecks, jobs and horse jobs,
+  searches; the Green, the fair, the van, the viaduct from the story's flags); four to six front
+  pages from templates (`RunRecord::pages`), slanted and often wrong, right where the player did
+  harm; an answer for each chosen by what happened (`gazette <n>`, `answer <n>`, twenty DRAFT
+  narrator lines). Scenarios `gazette-peaceful` and `gazette-chaotic` shoot every page and answer.
+  Still to do: the author records the answers (`voice/scripts/12-the-papers.txt`); Romani readers
+  review the pages and answers with the rest of the script (STORY.md rule 6); the Gazette's
+  billboards in the world could follow the record too (they follow the story's flags and
+  `mayhem` only, `prejudice.rs`).
 - [ ] **S25 Heard and not seen** (`08-the-ordeal`). Mallone is only a voice on the phone, but a
   cast member has to stand somewhere, so he is put in his own office at the warehouse. Fixed
   when: `cast <id> voice` (in the scene, no model, no mark) is allowed and `08-the-ordeal` uses

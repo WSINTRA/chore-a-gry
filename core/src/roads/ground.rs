@@ -120,8 +120,18 @@ pub fn viaduct_half(c: Class) -> f32 {
 }
 
 
-/// The land before water or roads: the plan's surface, moved east or west with the coast.
+/// The land before water or roads: the plan's surface, moved east or west with the coast, its
+/// hills (`hill::Hill`) over it, and the network's `rise` shapes on that (so a rise can dish the
+/// top of a hill: the old quarry pit on The Quarry's summit).
 pub fn base(x: f32, z: f32) -> f32 {
+    let lay = &net().layout;
+    let land = base_under_hills(x, z);
+    lay.hills.iter().fold(land, |y, h| h.on(y, [x, z])) + lay.rises.iter().map(|r| r.at([x, z])).sum::<f32>()
+}
+
+/// The plan's surface alone, without the hills or the rises (what `hill::Hill::cover` compares
+/// a hill with).
+pub fn base_under_hills(x: f32, z: f32) -> f32 {
     let lay = &net().layout;
     crate::world::terrain_base(x - (lay.shore(z) - SHORE), z)
 }

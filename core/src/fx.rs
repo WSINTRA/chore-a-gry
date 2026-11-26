@@ -188,7 +188,14 @@ pub struct Effects {
     fires: Vec<Fire>,
     /// light sources this frame, for the glow on the smoke: where, how strong
     glows: Vec<(V3, f32)>,
+    /// camp fires kept going (`Fx::Hearth`): where, and when it last had a flame
+    hearths: Vec<(V3, f32)>,
 }
+
+/// How strongly a camp fire lights the faces round it (a multiple of the fire light's `power`;
+/// a car well alight is up to 1.8). Its light stands this high over the fire.
+const HEARTH_LIGHT: f32 = 0.34;
+const HEARTH_LIGHT_Y: f32 = 0.55;
 
 fn lerp4(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
     [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]
@@ -276,7 +283,7 @@ fn stand_in_group(s: &Sprite) -> Option<usize> {
 
 impl Effects {
     pub fn new(native: bool, lights: bool) -> Self {
-        Effects { tune: Tune::default(), parts: Vec::with_capacity(4096), burning: HashMap::new(), flashes: vec![], scars: vec![], rng: 0x1234_5679, time: 0.0, native, lights, diamonds: None, fires: vec![], glows: vec![] }
+        Effects { tune: Tune::default(), parts: Vec::with_capacity(4096), burning: HashMap::new(), flashes: vec![], scars: vec![], rng: 0x1234_5679, time: 0.0, native, lights, diamonds: None, fires: vec![], glows: vec![], hearths: vec![] }
     }
 
     /// Starts the effects' random numbers again from a seed (the harness's `seed` command).
@@ -373,6 +380,12 @@ impl Effects {
                 self.tongue(*p, v, 0.5, 0.35, 1.0);
             }
             Fx::Hearth { p } => {
+                // the fire it is a flame of, which lights its surroundings while it burns
+                let t = self.time;
+                match self.hearths.iter_mut().find(|h| (h.0 - *p).xz().norm() < 1.5) {
+                    Some(h) => h.1 = t,
+                    None => self.hearths.push((*p, t)),
+                }
                 // two or three tongues a knee high, licking up off the logs
                 for _ in 0..2 {
                     let v = v3(self.rs() * 0.25, 0.9 + self.r() * 0.8, self.rs() * 0.25);
@@ -592,6 +605,17 @@ impl Effects {
             self.burning.insert(c.id, b);
         }
         self.burning.retain(|_, b| b.seen);
+
+        // camp fires: a low, warm light that flickers, for as long as they are fed flames
+        self.hearths.retain(|h| t - h.1 < 0.6);
+        for (k, &(p, _)) in self.hearths.iter().enumerate() {
+            let power = HEARTH_LIGHT * flicker(t * 1.3, 11.0 + k as f32 * 0.71) * self.tune.light;
+            let at = v3(p.x, p.y + HEARTH_LIGHT_Y, p.z);
+            self.glows.push((at, power));
+            if self.lights {
+                scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff9a48, power });
+            }
+        }
 
         // explosions' flashes and soot
         for f in self.flashes.iter_mut() {

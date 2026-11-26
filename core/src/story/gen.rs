@@ -159,6 +159,15 @@ pub fn default_path(sc: &Scene) -> (Vec<usize>, Vec<String>, Vec<String>) {
                     Effect::Unflag(f) => flags.retain(|x| x != f),
                     Effect::Learn(w) if !learned.contains(w) => learned.push(w.clone()),
                     Effect::Goto(s) => *goto = sc.stage_index(s),
+                    // (the scenario sets up a run with every page: `record demo chaotic`)
+                    Effect::Gazette => {
+                        for k in 1..=crate::record::MAX_PAGES {
+                            let f = format!("gazette.{k}");
+                            if !flags.contains(&f) {
+                                flags.push(f);
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -236,8 +245,16 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
     let mut o = String::new();
     let _ = writeln!(o, "# Story scene {} \"{}\": played start to finish (made by the story pipeline from {}; do not edit)", sc.id, sc.title, sc.file);
     let _ = writeln!(o, "story reset");
+    // RECORD HOOK: a scene of the Gazette's pages plays a whole run's worth (six pages)
+    if sc.stages.iter().any(|st| st.start.iter().chain(&st.then).any(|e| *e == Effect::Gazette)) {
+        let _ = writeln!(o, "record demo chaotic");
+    }
     let _ = writeln!(o, "story start {}", sc.id);
     let _ = writeln!(o, "until story_scene == {} 10", sc.id);
+    // (played as somebody else: the player is them from the start)
+    if let Some((who, _)) = &sc.play {
+        let _ = writeln!(o, "expect story_me == {}", who);
+    }
     let _ = writeln!(o, "wait 1.5");
     for (k, &i) in path.iter().enumerate() {
         let st = &sc.stages[i];
@@ -272,7 +289,15 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
                 let _ = writeln!(o, "wait 0.4");
                 // skipped the way a player skips it
                 let _ = writeln!(o, "tap space");
-                let _ = writeln!(o, "until story_mode != cut 5");
+                // (a cut straight after a cut: the mode stays `cut`, the cut changes)
+                match path.get(k + 1).map(|n| &sc.stages[*n].verb) {
+                    Some(Verb::Cut { cut: next }) if next != cut => {
+                        let _ = writeln!(o, "until story_cut == {} 5", next);
+                    }
+                    _ => {
+                        let _ = writeln!(o, "until story_mode != cut 5");
+                    }
+                }
             }
             Verb::Talk { .. } | Verb::Say { .. } => {
                 if matches!(st.verb, Verb::Talk { .. }) {
@@ -464,6 +489,10 @@ pub fn scenario(story: &Story, sc: &Scene) -> String {
         let _ = writeln!(o, "expect story_known ~ {}", w);
     }
     let _ = writeln!(o, "expect story_errors == 0");
+    if sc.play.is_some() {
+        let _ = writeln!(o, "# and he is Ladjo again as the next scene begins, under its dip, where he was");
+        let _ = writeln!(o, "until story_me == ladjo 20");
+    }
     o
 }
 
@@ -478,7 +507,8 @@ pub fn outputs(story: &Story, takes: &[String], music: &[String]) -> Vec<(String
         v.push((format!("voice/scripts/_by_actor/{}.txt", voice), text));
     }
     v.push(("voice/manifest.json".into(), manifest(story, takes, music)));
-    for sc in &story.scenes {
+    // (barks are never played as a scene: no scenario)
+    for sc in story.scenes.iter().filter(|s| !s.barks) {
         v.push((format!("harness/scenarios/story-{}.hw", sc.id), scenario(story, sc)));
     }
     v

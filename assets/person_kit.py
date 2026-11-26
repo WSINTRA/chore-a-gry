@@ -492,15 +492,27 @@ HEADS = {
     "lieutenant": dict(fw=1.05, jaw=1.15, chin=1.1, chin_w=1.15, cheek=0.6, brow=1.15, nose=1.05, nose_w=1.2, nose_bridge=1.25, nose_hump=0.7, nose_tip=-0.001, lips=0.9,
                        neck=1.15, crease=0.8, cheekbone=1.0, socket=1.0, temple=0.7, malar=1.0, jawline=1.0),
     # Skin and Bone Mallone (heavy-set, decided 2026-11-23: the nickname is ironic): a big, full,
-    # fleshy face in his late forties, broad through the cheeks and jaw, jowls and a soft double
+    # fleshy face in his fifties, broad through the cheeks and jaw, jowls and a soft double
     # chin over a thick neck; the menace is in what is small in it: small eyes under a heavy brow
     # (his lids are painted low: Head(eye_open=)), a thin, level mouth
-    "mallone": dict(scale=1.08, fw=1.10, cw=1.05, jaw=1.17, chin=1.0, chin_w=1.12, cheek=1.25, jowl=1.2, chin2=1.1, chin2_w=1.3, brow=1.12, nose=1.05, nose_w=1.14,
-                    nose_tip=-0.0005, lips=0.66, ear=1.04, neck=1.18, neck_r=1.30, crease=1.25, bags=0.75, cheekbone=0.9, temple=0.3, socket=0.75, muzzle=1.0, fore=1.02,
+    "mallone": dict(scale=1.08, fw=1.13, cw=1.08, jaw=1.20, chin=1.0, chin_w=1.14, cheek=1.40, jowl=1.38, chin2=1.30, chin2_w=1.40, brow=1.12, nose=1.05, nose_w=1.16,
+                    nose_tip=-0.0005, lips=0.66, ear=1.04, neck=1.26, neck_r=1.42, crease=1.25, bags=0.75, cheekbone=0.9, temple=0.3, socket=0.75, muzzle=1.0, fore=1.02,
                     malar=1.4, jawline=0.0),
     # the constable: an open, ordinary, middle-aged face; a fleshy nose
     "constable": dict(fw=1.03, jaw=1.06, chin=1.08, chin_w=1.05, cheek=0.9, jowl=0.35, brow=1.0, nose=1.02, nose_w=1.12, nose_tip=0.001, lips=0.95, ear=1.05, neck=1.06,
                       crease=0.9, cheekbone=0.9, bags=0.3, temple=0.4, socket=0.8, malar=1.15, jawline=0.6),
+    # Mallone's lad (lad-one): early twenties, a round, open face, a snub nose, big ears
+    "lad_one": dict(scale=1.08, fw=1.02, jaw=1.0, chin=0.96, cheek=0.75, brow=0.85, nose=0.92, nose_w=1.04, nose_tip=0.002, neck=1.02, crease=0.3, cheekbone=0.95, ear=1.08,
+                    temple=0.5, socket=0.8, malar=1.15, jawline=0.9),
+    # Mallone's other lad (lad-two): a long, narrow face, a long thin nose, a heavy brow
+    "lad_two": dict(fw=0.96, cw=0.97, jaw=1.03, chin=1.08, chin_w=0.95, cheek=0.35, brow=1.08, nose=1.08, nose_w=0.96, nose_len=0.003, nose_bridge=1.1, lips=0.85, neck=1.0,
+                    crease=1.0, cheekbone=1.1, temple=0.7, socket=1.05, malar=0.95, jawline=1.15),
+    # the horse-dealer at the fair: fifties, broad and weathered, a big nose, loose at the jaw
+    "dealer": dict(fw=1.05, jaw=1.08, chin=1.02, chin_w=1.06, cheek=0.85, jowl=0.6, chin2=0.4, brow=1.1, nose=1.12, nose_w=1.15, nose_tip=-0.001, nose_bridge=1.1, lips=0.85,
+                   ear=1.12, neck=1.08, crease=1.5, bags=0.7, cheekbone=1.0, temple=0.7, socket=0.9, malar=1.1, jawline=0.6),
+    # Brenda, the stallholder: a woman in her fifties, round and firm, smile lines
+    "brenda": dict(scale=1.06, fw=1.05, cw=1.02, jaw=0.96, chin=0.94, chin_w=0.98, cheek=1.05, jowl=0.45, chin2=0.4, brow=0.25, nose=0.92, nose_w=1.04, nose_len=-0.002,
+                   jaw_z=0.004, nostril=0.4, lips=0.9, ear=0.92, neck=0.88, crease=1.1, bags=0.5, cheekbone=0.95, temple=0.2, socket=0.6, muzzle=0.98, malar=1.25, jawline=0.4),
 }
 
 

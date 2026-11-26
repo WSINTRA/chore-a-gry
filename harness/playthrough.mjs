@@ -81,6 +81,24 @@ function sceneInfo(id) {
   }
   return info
 }
+// The week before the fair (core/src/story/director/days.rs) is lived between 04 and 05, and
+// between 05 and 06, with no scene playing: a continuous run plays it as chapters of their own,
+// the parts of scenarios/days.hw marked `#@ part <n>` (its `#@ standalone` lines, its own setting
+// up and short cuts, are left out). Each part ends where the scene after it begins by itself.
+const DAYS_PARTS = [
+  { id: 'days-1', after: '04-the-old-man', until: '05-crossing-over', title: 'The week before the fair: Monday evening to Wednesday' },
+  { id: 'days-2', after: '05-crossing-over', until: '06-market-day', title: 'The week before the fair: Wednesday night to Thursday' },
+]
+function daysPart(n) {
+  const out = []
+  let on = false
+  for (const l of fs.readFileSync(path.join(HERE, 'scenarios', 'days.hw'), 'utf8').split('\n')) {
+    const m = /^#@\s*(part\s+(\d+)|standalone)/.exec(l.trim())
+    if (m) { on = m[2] === String(n); continue }
+    if (on) out.push(l)
+  }
+  return out.join('\n')
+}
 function manifest() { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'voice', 'manifest.json'), 'utf8')) } catch (e) { return { takes: {}, music: [] } } }
 
 // ------------------------------------------------------------------ the scenario, changed for playing through
@@ -765,6 +783,9 @@ async function play(browser, base, todo, dir, label) {
   let outOfSeat = 0, drainedAt = 0
   const travel = async (kind, verb, raw, again = false, depth = 0) => {
     let s = await awaitUp('before a journey')
+    // no scene on, in the week before the fair: where `story want` points (an errand's start,
+    // the bed, the board), walked to as a player would; F there is the scenario's next step
+    if (kind === 'story' && s.story_mode === 'none' && s.story_want) kind = 'want'
     const n0 = s.story_n, st0 = s.job_stage, jl0 = s.job_last, job0 = s.job, sc0 = s.story_scene, mode0 = s.story_mode
     if (depth > 12) { await toolFallback('jump', 'the journey was planned again 12 times', raw); return }
     // (a stage failed and is being set up again: its target comes back after a moment)
@@ -773,7 +794,7 @@ async function play(browser, base, todo, dir, label) {
       while ((s.job_tx === undefined || !s.job) && s.story_n === n0 && (await call('clock')) < lim) { await wait(0.5); s = await snap() }
       if (s.story_n !== n0) return
     }
-    if (s.job_tx === undefined || !s.job) {
+    if (kind !== 'want' && (s.job_tx === undefined || !s.job)) {
       // a talk that began at once (he was close enough), a cut, a line: nothing to go to
       if (kind === 'story' && !['job', 'approach', 'play'].includes(s.story_mode)) { await ev('travel_skip', { kind, verb, why: `no target: the stage is under way (${s.story_mode})` }); return }
       // (the scenarios send a `job goto` for each stage a job might have: once it is done there
@@ -801,7 +822,7 @@ async function play(browser, base, todo, dir, label) {
       const lim = (await call('clock')) + 8
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
-    let goal = [s.job_tx, s.job_tz]
+    let goal = kind === 'want' ? [s.story_want_x, s.story_want_z] : [s.job_tx, s.job_tz]
     let mode = s.in_car ? 'drive' : 'foot'
     let vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
     // a stage he finishes on foot (a door, a talk, a fetch) with the target off the road, or a
@@ -877,6 +898,7 @@ async function play(browser, base, todo, dir, label) {
         }
         const st = await page.evaluate(() => window.__pt.ap ? window.__pt.ap.status : 'none')
         if (kind === 'mount' && (s.in_car || st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 3.2)) { outcome = 'arrived'; break }
+        if (kind === 'want' && (st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 1.6)) { outcome = 'arrived'; break }
         if (st === 'arrived' && leg === 'kerb') {
           // at the kerb: out, and walk the rest
           s = await getOut('at the kerb')
@@ -955,7 +977,7 @@ async function play(browser, base, todo, dir, label) {
   for (let si = 0; si < todo.length; si++) {
     const sc = todo[si]
     const followOn = continuous && si > 0
-    const steps = playSteps(fs.readFileSync(path.join(HERE, 'scenarios', `story-${sc.id}.hw`), 'utf8'), sc, { followOn })
+    const steps = playSteps(sc.days ? daysPart(sc.days) : fs.readFileSync(path.join(HERE, 'scenarios', `story-${sc.id}.hw`), 'utf8'), sc, { followOn })
     curScene = sc
     const chapter = { scene: sc.id, title: sc.title, start: (await call('clock')) - clock0, warnings: [] }
     chapters.push(chapter)
@@ -1065,7 +1087,8 @@ async function play(browser, base, todo, dir, label) {
     }
     const fin = await snap().catch(() => null)
     chapter.end = (fin ? fin.clock : lastClock) - clock0
-    chapter.finished = !!fin && String(fin.story_done || '').split(',').includes(sc.id)
+    // (a part of the days is done once the scene after it has begun)
+    chapter.finished = !!fin && (sc.days ? fin.story_scene === sc.until || String(fin.story_done || '').split(',').includes(sc.until) : String(fin.story_done || '').split(',').includes(sc.id))
     if (!chapter.finished) chapter.warnings.push(`the scene did not finish (story_done "${fin && fin.story_done}", stage "${fin && fin.story_stage_id}")`)
     for (const w of chapter.warnings) warnings.push(`${sc.id}: ${w}`)
     console.log(`   ${chapter.finished ? 'finished' : 'NOT finished'} in ${Math.round(chapter.end - chapter.start)} s of game time`)
@@ -1765,6 +1788,11 @@ if (analyseBatch || reportBatch || sheetsBatch) {
     const to = untilArg ? ids.findIndex((id) => id.startsWith(untilArg)) : ids.length - 1
     if (from < 0 || to < 0) { console.error('no such scene'); process.exit(2) }
     todo = ids.slice(from, to + 1).map(sceneInfo)
+    // the days before the fair, between the scenes they come between
+    for (const p of DAYS_PARTS) {
+      const i = todo.findIndex((s) => s.id === p.after)
+      if (i >= 0 && todo.some((s) => s.id === p.until)) todo.splice(i + 1, 0, { id: p.id, title: p.title, stages: [], days: Number(p.id.slice(-1)), until: p.until })
+    }
   } else todo = (wantList.length ? ids.filter((id) => wantList.some((w) => id.startsWith(w))) : ids).map(sceneInfo)
   if (!todo.length) { console.error('no such scene: ' + sceneArg); process.exit(2) }
   const wasm = path.join('pkg-webgpu', 'chore_client_bg.wasm')

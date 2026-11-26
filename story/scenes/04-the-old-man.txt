@@ -3,8 +3,15 @@
 # first lesson is a thing done together: naming what is in front of them, water for the kettle.
 # Cut scene: the first lesson ("two men and a kettle; the word over the thing").
 #
-# DRAFT: every line here is a first draft for the author to revise. The history Abraham tells
-# (the road out of India) is the next scene and needs the care of docs/STORY.md section 9.
+# DRAFT: every line here is a first draft for the author to revise.
+#
+# The first telling, "The road out of India" (docs/STORY.md sections 4, 8 and 9), is the cut
+# `road` at the end: over the kettle on the brazier as the evening comes on, staged on the old
+# man's face and hands, the kettle and Ladjo listening, with no flashback imagery.
+# DRAFT, NOT SIGNED OFF: the author's approval AND Romani/Traveller review (STORY.md rule 6) are
+# needed before it is recorded. Every fact in it is sourced in docs/TELLINGS_SOURCES.md; the
+# Romanes is from story/lav-wordbook.txt (the counting words, bok, kavvi). Sign-off:
+# tools/signoff/SIGNOFF.md section 6.
 
 scene 04-the-old-man
 title "The old man"
@@ -24,6 +31,9 @@ mark stand   allot front  1.5 10.3
 mark butt    allot front  6.5 14.5
 mark brazier allot front  4.6 10.4
 mark view    allot front -3.0  6.0
+# the telling: low in front of him for his hands, and past the kettle to him
+mark handcam   allot front  2.8  9.9
+mark kettlecam allot front  6.4 11.4
 
 prop bale bale at seat
 # the brazier with the kettle on, and the water butt the water comes from (the lines are about them)
@@ -52,7 +62,11 @@ stage kettle deliver water brazier
 
 stage tea say tea
 
-done flag slice.done
+# DRAFT for the author and for Romani/Traveller review: the first telling
+stage road cut road
+
+# (and the week before the fair begins: the days, director/days.rs)
+done flag slice.done; flag days.on
 
 # ------------------------------------------------------------------ dialogue
 
@@ -86,12 +100,15 @@ cut lesson
   32.4 look ladjo ahead
   32.5 shot 3.5 close on ladjo angle 30 lens 85
   32.7 line k7
-  36   shot 10 medium on abraham angle -25 lens 40
+  36   shot 11 full on abraham angle -25 lens 40 height 1.7
   36   look ladjo auto
   36.2 line k8
   37   do label yog brazier 8
   42.2 line k9
-  46   end
+  # (ends at 47, not 46: k9's take runs to 46.5, and a cut whose last take outlasts its end
+  # by more than that never finishes: `cut_advance` stops the clock at end + 0.01, so the
+  # `held` test in director/stage.rs never runs out)
+  47   end
 
 dialogue words
   say w1 abraham "First lesson. {dik}. Look." note "pointing with his mug" gesture point then label dik view 5; learn dik
@@ -106,3 +123,117 @@ dialogue tea
   say t1 abraham "Now. While that boils I'll tell you where we come from. It's a long road, mind." face warm gesture explain
   say t2 ladjo "I've got time." note "first time he has said it and meant it" face warm gesture nod
   say t3 abraham "{kushti}." note "a smile in it" face amused gesture mug
+
+# ------------------------------------------------------------------ the first telling: the road out of India
+#
+# DRAFT, for the author's approval and for Romani/Traveller review (docs/STORY.md rule 6). Not to
+# be recorded until both have read it. Sources for every fact: docs/TELLINGS_SOURCES.md.
+# Staged as one cut on the old man's face and hands, the kettle on the brazier, and Ladjo
+# listening: slow shots that push in, no cutaways, no flashback imagery (STORY.md section 8).
+# The hour moves on two behind a fade (the light going while the kettle boils).
+
+dialogue road
+  say n2 narrator "I told him the way my {dadus} told me: over a kettle, leaving out the bits nobody can prove." note "old Abraham; fond of the memory, and of the kettle"
+  say o1 abraham "Count to six for me. In the old words." note "settling in; he has told this before and likes telling it" face warm gesture explain
+  say o2 ladjo "I can't." face wary
+  say o3 abraham "{yeck}, {dui}, {trin}, {stor}, {pansh}, {shoav}." note "slowly, counting them off on his fingers"
+  say o4 abraham "Ask a man from Delhi. Ek, do, teen, char, panch, chhe. Near enough ours." note "the Hindi numbers, said plainly: AYK, DOH, TEEN, CHAAR, PAANCH, CHHEH" face amused
+  say o5 abraham "{pani}'s water there an' all. {dik}'s dekh, to look. And a {chor}'s a thief." note "dekh = DAYKH" face amused gesture explain
+  say o6 ladjo "We're from India?" note "not sure whether he is being had" face wary
+  say o7 abraham "The north of it. A thousand year ago, give or take. Nobody wrote down why we left." face neutral gesture mug
+  say o8 abraham "But the words tell you the road. Everywhere we stopped, some stuck to us, like burrs on a coat." gesture explain
+  say o9 abraham "Persia gave us {bok}. Luck. The same as in {kushti-bak}." note "a nod back to the day they met" face amused
+  say o10 abraham "We were long enough in Armenia to pick up a few words there an' all."
+  say o11 abraham "Then the Greek lands. Byzantium. We could count to six when we got there." face warm
+  say o12 abraham "They taught us seven, eight and nine. {efta}, {oito}, {inneon}." note "delighted with it, every time" face amused
+  say o13 abraham "And the {kavvi} on that fire. The kettle. That's Greek an' all." gesture point
+  say o14 ladjo "So we're Greek." note "dry"
+  say o15 abraham "We're us. We just don't travel light." face amused gesture shrug
+  say o16 abraham "Up through the Balkans into Europe, the best part of seven hundred year ago." face neutral gesture mug
+  say o17 abraham "Out west, our lot said they'd come from Little Egypt. So: Egyptians. Gyptians. Gypsies." gesture shrug
+  say o18 abraham "We were in Scotland by fifteen-oh-five. The king gave us money. Last time anybody in charge was glad to see us." face amused
+  say o19 abraham "In fifteen-thirty King Henry passed a law: Egyptians out of England in sixteen days." face neutral
+  say o20 abraham "We didn't go. Where would we go?" gesture shrug
+  say o21 abraham "In fifteen-fifty-four Queen Mary made it a hanging matter. Stop here, and stay one of us, and they could hang you for it." note "plain"
+  say o22 abraham "Up the road at Durham, in fifteen-ninety-two, they hanged five of ours. For being Egyptians. That was the whole charge." note "a man stating the weather" face grief gesture mug
+  say o23 ladjo "For being us." note "quiet" face grief
+  say o24 abraham "Aye."
+  say o25 abraham "So the old people kept their heads down, and kept the words. Hid them in the English, where nobody'd think to look." face warm
+  say o26 abraham "That's what you've got. {pani}, {yog}, {gry}. Angloromani, the professors call it. To us it's just how we {rokker}." face warm gesture explain
+  say o27 abraham "They passed laws to hang it out of us. And here's you, after more of it." note "pleased with him; this is the point of the whole lesson" face amused gesture mug
+  say o28 ladjo "Is that the {kavvi} boiling?" face warm
+  say o29 abraham "It is. You pour. I've done all the work." face amused gesture point
+  say n3 narrator "The hanging laws stayed in the books till seventeen-eighty-three. I looked it up, after. The words are still going." note "a small, satisfied full stop"
+
+cut road
+  0    shot 1.6 wide on brazier angle 200 lens 35 height 1.8
+  0    fade out 1.4
+  1.6  do clock 2; teleport stand; put abraham seat
+  1.6  face ladjo abraham
+  1.6  face abraham ladjo
+  1.6  pose abraham sit-bale
+  1.6  gesture abraham mug
+  1.6  gesture ladjo fold
+  1.6  fade in 2.2
+  1.6  shot 9.7 wide on ladjo+abraham angle 15 lens 35 height 1.7 push 1.2
+  1.8  line n2
+  11.3 shot 4.6 medium on abraham angle 10 lens 60 push 0.4
+  11.5 line o1
+  15.9 shot 3.2 medium on ladjo angle 15 lens 60
+  16.1 line o2
+  19.1 shot 5.7 medium on abraham from handcam lens 40 height 1.0 push 0.3
+  19.3 gesture abraham explain
+  19.3 hand abraham open
+  19.3 line o3
+  24.8 shot 13.5 close on abraham angle 15 lens 85 push 0.3
+  25   hand abraham auto
+  25   line o4
+  31.4 line o5
+  38.3 shot 3.4 medium on ladjo angle 20 lens 60
+  38.5 line o6
+  41.7 shot 16.6 close on abraham angle 0 lens 75 push 0.4
+  41.9 line o7
+  49.6 line o8
+  58.3 shot 12.8 full on brazier from kettlecam lens 50 height 1.1 push 0.4
+  58.5 line o9
+  63.9 line o10
+  71.1 shot 18.6 close on abraham angle 20 lens 85 push 0.3
+  71.3 line o11
+  77.8 gesture abraham explain
+  77.8 hand abraham open
+  77.8 line o12
+  83.6 hand abraham auto
+  83.6 line o13
+  89.7 shot 3.1 medium on ladjo angle 20 lens 60
+  89.9 line o14
+  92.8 shot 5 medium on abraham angle 10 lens 60 push 0.3
+  93   line o15
+  97.8 shot 14.5 wide on ladjo+abraham angle 0 lens 35 height 1.5 push 1.0
+  98   line o16
+  104.7 line o17
+  112.3 shot 20.8 close on abraham angle -15 lens 85 push 0.3
+  112.5 line o18
+  121.8 line o19
+  128.9 line o20
+  133.1 shot 10.8 medium on abraham from handcam lens 40 height 1.0 push 0.3
+  133.3 line o21
+  143.9 shot 10.8 close on abraham angle 0 lens 100 push 0.2
+  144.1 line o22
+  154.7 shot 4 medium on ladjo angle 15 lens 75 push 0.2
+  154.9 line o23
+  158.7 shot 4.5 close on abraham angle 0 lens 100
+  158.9 line o24
+  163.2 shot 11.7 full on brazier from kettlecam lens 50 height 1.1 push 0.3
+  164.9 line o25
+  174.9 shot 16.8 close on abraham angle 15 lens 85 push 0.3
+  175.1 line o26
+  184.2 line o27
+  191.7 shot 3.9 medium on ladjo angle 20 lens 60
+  191.9 face ladjo warm
+  191.9 line o28
+  195.6 shot 4.9 medium on abraham angle 10 lens 60
+  195.8 line o29
+  200.5 shot 10.3 wide on ladjo+abraham angle 30 lens 28 height 3 rise 1.5
+  200.7 gesture ladjo reach
+  200.7 line n3
+  210.8 end
