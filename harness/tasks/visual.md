@@ -447,3 +447,18 @@ are not listed here.
   where trains run. Fixed when: no tree trunk within ~3 m of a running line's centre (a test over
   all tiles), and a shot down the line at Langby Moor shows a clear cutting, or the line is
   deliberately dressed as disused.
+
+- [x] **V32 The garage doors are flat untextured panels.** Seen by the author in play
+  (2026-11-25) on the gry job's garage court on Beck Drive, Whinney Garth Estate: "Need some
+  material on those garage doors": grey, green and blue boxes stood on the brick. Done: a
+  generated atlas of sixteen doors (`T_GARAGE_DOOR`, `core/src/tex/garage.rs`): steel up-and-over
+  doors pressed with horizontal ribs, vertical ribs or vertical grooves in faded council greens,
+  greys, blues, a red and browns, chipped, rusting up from the bottom edge and down from the
+  handle, dented and kicked, three numbered by hand and two tagged; a bare rusted one and two
+  timber side-hung pairs. The relief is in the height field (normal map) and rust, wood, the lock
+  and spray paint have roughness of their own. `Gen::garage_front` builds the front of both kinds
+  of block (the estates' courts, `garages`; the row behind an estate parade, `garage_row0`):
+  brick piers and a course over each opening, the door set 0.1 m back between brick reveals, a
+  T-handle (or a padlock) as geometry; each door is picked by a hash of where it stands, never
+  the same twice side by side. Scenario `garages` (the three Beck Drive courts, the first the
+  gry job's, wide, close and after dark; Larch Walk; the row behind Whinney Garth Shops).

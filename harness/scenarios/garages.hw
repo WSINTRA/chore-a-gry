@@ -1,0 +1,64 @@
+# The council's lock-up garages (`town::Gen::garage_front`, the doors' atlas `core/src/tex/garage.rs`): the three courts on Beck Drive, Whinney Garth Estate (the first, `beck-a`, is the gry job's), from the road and close to the doors, by day and after dark, and one on Larch Walk, Langrigg Estate
+hud off
+time 11
+tp -268.9 -185.2
+wait 4
+photo -272.45 1.7 -190.89 -280.87 1.2 -201.21
+wait 1
+shot beck-a
+photo -278.08 1.5 -198.03 -278.87 1.0 -201.38
+wait 0.8
+shot beck-a-close
+photo -274.43 1.45 -199.95 -275.89 1.0 -201.73
+wait 0.8
+shot beck-a-door
+photo -283.19 1.2 -199.00 -284.86 0.6 -200.96
+wait 0.8
+shot beck-a-foot
+tp -345.5 -143.4
+wait 3
+photo -339.09 1.7 -145.26 -326.94 1.2 -150.70
+wait 1
+shot beck-b
+photo -330.72 1.5 -148.84 -327.29 1.0 -148.73
+wait 0.8
+shot beck-b-close
+tp -138.3 -149.2
+wait 3
+photo -144.28 1.7 -146.04 -155.11 1.2 -138.30
+wait 1
+shot beck-c
+photo -151.76 1.5 -140.87 -155.15 1.0 -140.30
+wait 0.8
+shot beck-c-close
+tp -932.8 33.4
+wait 4
+photo -926.88 1.7 30.20 -916.14 1.2 22.33
+wait 1
+shot larch
+photo -919.45 1.5 24.94 -916.07 1.0 24.33
+wait 0.8
+shot larch-close
+place whinney garth shops
+wait 3
+photo -126 1.7 41 -140 1.2 41
+wait 1
+shot shops-row
+photo -115 8 41 -140 1 41
+wait 0.8
+shot shops-row-above
+time 22.5
+tp -268.9 -185.2
+wait 4
+photo -272.45 1.7 -190.89 -280.87 1.2 -201.21
+wait 1.5
+shot beck-a-night
+photo -278.08 1.5 -198.03 -278.87 1.0 -201.38
+wait 0.8
+shot beck-a-close-night
+tp -345.5 -143.4
+wait 3
+photo -339.09 1.7 -145.26 -326.94 1.2 -150.70
+wait 1.5
+shot beck-b-night
+photo off

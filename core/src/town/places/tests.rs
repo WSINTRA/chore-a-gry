@@ -66,8 +66,13 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// value but whinney garth shops, market place and st hilda's church near, whose shops take their
 /// fronts from the shop fronts' lists keyed by `plot_key` (the values its author computed in a
 /// scratch merge, regenerated here).
+/// Re-blessed: the garage doors (`Gen::garage_front`, `tex/garage.rs`): whinney garth shops' near
+/// tile, whose row of lock-ups behind the parade is built with openings, doors from the doors'
+/// atlas and T-handles in place of the painted facade slot; its far stand-in as it was.
+/// Re-blessed (integration E, the garage doors over stable placement keys): whinney garth shops
+/// near only, the branch's own change (the lock-ups behind the parade) on the keyed fronts.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0xfcba601eb20fe8b8, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0x26b928d0c18a707e, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x1d7770584b1976cf, 0x51522236395725a5),
     ("market place", 0xf2d4819c8c91df6f, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x06b276d7689a3b0a, 0x355b10d72237b614),
