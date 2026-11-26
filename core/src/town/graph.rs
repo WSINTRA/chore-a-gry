@@ -2109,15 +2109,11 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         ("supermarket", _) => supermarket(g, &f, &pl.name),
         ("power", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-            g.cooling_tower(cx - 13.0, cz - 8.0, 11.0, 38.0);
-            g.cooling_tower(cx + 12.0, cz - 12.0, 11.0, 38.0);
-            g.stack(cx + 18.0, cz + 16.0, 55.0);
-            g.shed(&F::new(cx - 24.0, cz + 8.0, 0), 2, 14.0);
+            super::works::power_station(g, cx, cz, pl.face);
         }
         ("gasworks", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-            g.gas_holder(cx - 6.0, cz - 4.0);
-            g.shed(&F::new(cx + 4.0, cz + 12.0, 0), 2, 12.0);
+            super::works::gas_works(g, cx, cz, pl.face);
         }
         ("warehouse", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);

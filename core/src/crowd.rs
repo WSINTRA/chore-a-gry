@@ -573,15 +573,19 @@ impl Sim {
                             }
                         };
                         // going to the match: a plain townsperson's look (no prams), the scarf,
-                        // one in three in the striped shirt, home or away; the stewards in hi-vis
+                        // about one in six in the club's striped shirt and one in twelve in the
+                        // away side's, by where the fan stands (one in three, by the look, put
+                        // rows of fans walking up the road in the same shirt and shorts, V55);
+                        // the rest in their own clothes, in neither shirt; the stewards in hi-vis
                         match s.kit {
                             Kit::Fan => {
-                                h.look = match raw % 9 {
-                                    0 | 1 => raw - raw % 10 + 3,
-                                    2 => raw - raw % 10 + 2,
-                                    // (not in a workman's hi-vis: that is the stewards')
-                                    _ if raw % 10 == 7 => raw - 1,
-                                    _ => raw,
+                                let base = raw - raw % 10;
+                                h.look = match crate::math::hash((s.x * 4.0).round() as i32, (s.z * 4.0).round() as i32, 731) % 12 {
+                                    0 | 1 => base + 3,
+                                    2 => base + 2,
+                                    // (no shirt without the draw, nor a workman's hi-vis: that
+                                    // is the stewards')
+                                    _ => base + [0, 1, 8, 9, 4, 5, 6, 1, 8, 9][(raw % 10) as usize],
                                 };
                                 h.scarf = true;
                             }

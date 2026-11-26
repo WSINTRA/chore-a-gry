@@ -117,15 +117,21 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Shif Launch"): whinney garth shops near (its name board, "Shops") and st hilda's church near
 /// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
 /// tile as they were.
+/// Re-blessed: V47 (`town/works.rs`): power station near (cooling towers of weathered concrete
+/// on raked legs, the banded chimney with its lights, the turbine hall and boiler house, coal
+/// stock and conveyor, the switchyard and a pylon, the palisade) and gas works near (the gas
+/// holder in two lifts of riveted plate in its guide frame, the mains, valves and governor house,
+/// the palisade); V51: pigeon bank allotments near (the sheds' water butts ribbed, a lid and a
+/// tap). Far stand-ins and every other tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
-    ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
+    ("pigeon bank allotments", 0x8caafc6f816fb97d, 0x7a351a776a49365a),
     ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x7941c6b4cfde2cfa, 0x355b10d72237b614),
     ("bus station", 0x383b0f1379db7dde, 0x573bf759e5556992),
     ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
-    ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),
-    ("gas works", 0xea67c253ac4bbc49, 0xbdc249c2eb5da3a5),
+    ("power station", 0x1633359718c5f4ed, 0x8ce9d446b6b2fe35),
+    ("gas works", 0x567b958c2452ca13, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x257700b36d941ad6, 0x93179a1eedcffb0b),
     ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
     ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),

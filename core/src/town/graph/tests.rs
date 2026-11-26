@@ -229,6 +229,10 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
 /// two branches' changes together (its garage courts' doors, its sites paved round their own
 /// surfaces); high street and every far stand-in the site paving branch's own values.
+/// Re-blessed: V45/V54 (`town/drystone.rs`, `places::cairn`): howe top near, its trig point's
+/// windbreak (two ashlar blocks on a brick footing) now a battered dry-stone wall with coping on
+/// edge, a tumbled length and a shelter off it, and the cairn a heap of loose stones; its far
+/// stand-in and every other tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
     ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
@@ -238,7 +242,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
+    ("howe top", 0x881ee35c4b325653, 0x51522236395725a5),
     ("blea rigg mine", 0x816548319cdff06e, 0x51522236395725a5),
 ];
 

@@ -184,9 +184,9 @@ fn fragment(
             pbr_input.material.base_color = vec4<f32>(pbr_input.material.base_color.rgb * c, pbr_input.material.base_color.a);
         }
     } else if cls == LEATHER {
-        pbr_input.material.perceptual_roughness = clamp(pbr_input.material.perceptual_roughness * params.hard.x, 0.08, 1.0);
+        pbr_input.material.perceptual_roughness = clamp(pbr_input.material.perceptual_roughness * params.hard.x, 0.4, 1.0);
         pbr_input.material.clearcoat = params.hard.y;
-        pbr_input.material.clearcoat_perceptual_roughness = 0.35;
+        pbr_input.material.clearcoat_perceptual_roughness = 0.55;
     } else if cls == METAL {
         pbr_input.material.perceptual_roughness = clamp(pbr_input.material.perceptual_roughness * params.hard.z, 0.06, 1.0);
     } else if cls == EYE {

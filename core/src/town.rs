@@ -52,6 +52,7 @@ const LAMP_CONCRETE_Z: f32 = 6.95;
 
 mod camp;
 mod docks;
+mod drystone;
 mod far;
 mod furniture;
 mod gatehouse;
@@ -67,6 +68,7 @@ mod stadium;
 mod station;
 mod superstore;
 mod water;
+mod works;
 pub use far::{far_cell, skyline_cells, FarCell};
 #[cfg(test)]
 pub(crate) use far::skyline_of;
@@ -1281,57 +1283,6 @@ impl Gen {
         // ridge runs front to back on big sheds: build the roof in a frame turned a quarter
         self.gable_roof(f, sheet, sheet, 0.0, 0.0, w, d, 6.0, 2.2, 0.2);
         self.coll(f, 0.0, 0.0, w, d, 8.2, true);
-    }
-
-    fn cooling_tower(&mut self, x: f32, z: f32, r: f32, h: f32) {
-        let base = ground_y(x, z);
-        self.lifted(base, |g| g.cooling_tower0(x, z, r, h));
-    }
-    fn cooling_tower0(&mut self, x: f32, z: f32, r: f32, h: f32) {
-        let n = 12;
-        let sec: Vec<(f32, f32, f32, f32)> = (0..=n)
-            .map(|k| {
-                let t = k as f32 / n as f32;
-                let rr = r * (0.62 + 0.38 * ((t - 0.72) / 0.72).powi(2)).min(1.0) * if t > 0.72 { 1.0 + (t - 0.72) * 0.25 } else { 1.0 };
-                (t * h, rr, rr, 0.0)
-            })
-            .collect();
-        let cols = [0x8f8d86, 0x9a9890, 0x858379, 0x94928a];
-        self.p.solid.tube(&tr(x, 0.0, z), &sec, 20, |s, i| Some(pal_uv(cols[(s + i / 5) % 4])), (None, None));
-        // dark mouth
-        self.p.col(0x1c1c1e).prism(&tr(x, h - 0.4, z), r * 0.66, r * 0.66, 0.1, 20, true);
-        self.c.colliders.push(Collider { min_x: x - r * 0.78, max_x: x + r * 0.78, min_z: z - r * 0.78, max_z: z + r * 0.78, h, los: true });
-    }
-
-    fn stack(&mut self, x: f32, z: f32, h: f32) {
-        let base = ground_y(x, z);
-        self.lifted(base, |g| g.stack0(x, z, h));
-    }
-    fn stack0(&mut self, x: f32, z: f32, h: f32) {
-        let n = 10;
-        let sec: Vec<(f32, f32, f32, f32)> = (0..=n).map(|k| (k as f32 / n as f32 * h, 1.7 - 0.7 * k as f32 / n as f32, 1.7 - 0.7 * k as f32 / n as f32, 0.0)).collect();
-        self.p.solid.tube(&tr(x, 0.0, z), &sec, 12, |s, _| Some(pal_uv(if s >= 7 { [0xb8322a, 0xe8e6de, 0xb8322a][s - 7] } else { 0x7a4a3a })), (None, None));
-        self.p.glow(0xff3030).cuboid(v3(x, h + 0.3, z), v3(0.4, 0.4, 0.4));
-        self.c.colliders.push(Collider { min_x: x - 1.5, max_x: x + 1.5, min_z: z - 1.5, max_z: z + 1.5, h, los: true });
-    }
-
-    fn gas_holder(&mut self, x: f32, z: f32) {
-        let base = ground_y(x, z);
-        self.lifted(base, |g| g.gas_holder0(x, z));
-    }
-    fn gas_holder0(&mut self, x: f32, z: f32) {
-        let (r, h) = (11.0, 13.0);
-        self.p.col(0x4f6a5a).prism(&tr(x, 0.0, z), r, r, h, 24, true);
-        self.p.col(0x435a4c).prism(&tr(x, h, z), r, r * 0.3, 1.6, 24, true);
-        for k in 0..12 {
-            let a = k as f32 / 12.0 * TAU;
-            let (px, pz) = (x + a.sin() * (r + 0.7), z + a.cos() * (r + 0.7));
-            self.p.col(0x2f3f36).prism(&tr(px, 0.0, pz), 0.22, 0.18, h + 5.0, 5, false);
-        }
-        for y in [h * 0.5, h + 4.8] {
-            self.p.col(0x2f3f36).prism(&tr(x, y, z), r + 0.9, r + 0.9, 0.25, 24, false);
-        }
-        self.c.colliders.push(Collider { min_x: x - r * 0.8, max_x: x + r * 0.8, min_z: z - r * 0.8, max_z: z + r * 0.8, h: h + 2.0, los: true });
     }
 
     /// Run of railings (alpha-cut texture) following the ground, optionally solid.

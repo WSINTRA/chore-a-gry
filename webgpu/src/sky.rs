@@ -198,8 +198,10 @@ tune! {
     detail_col: 0.25,
     detail_scale: 0.5,
     /// leather's roughness multiplier and clear coat, metal's roughness multiplier, the eyes' wet coat
-    leather_rough: 0.9,
-    leather_coat: 0.1,
+    /// (leather: the maps bake a jacket at 0.35, which under the warehouse lamps was a mirror, wet
+    /// black rubber, V50; worn leather is about 0.55, with a soft sheen of a coat)
+    leather_rough: 1.6,
+    leather_coat: 0.06,
     metal_rough: 0.8,
     eye_coat: 1.0,
     /// the render resolution (`screen.rs`): at most this many device pixels to a CSS pixel and

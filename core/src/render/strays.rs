@@ -50,9 +50,10 @@ impl StraysGfx {
             }
             let g = self.dogs.entry(d.id).or_insert_with(|| {
                 let mat = &mats.tex[crate::tex::STRAY_COATS[(d.coat as usize).min(2)]];
-                // the terrier cross: short in the leg and stocky
+                // the terrier cross: short in the leg and stocky; the others shorter in the
+                // back and a little broader than the running dog they are built on (V49)
                 let s = d.scale;
-                let scale = if d.coat == COAT_TERRIER { v3(s * 0.95, s * 0.88, s * 1.15) } else { v3(s, s, s) };
+                let scale = if d.coat == COAT_TERRIER { v3(s * 0.95, s * 0.88, s * 1.15) } else { v3(s * 0.92, s, s * 1.08) };
                 build_stray(scene, mat, &self.whole, scale, d.x * 0.61 + d.z * 0.43)
             });
             let anim = StrayAnim {
