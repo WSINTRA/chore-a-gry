@@ -188,7 +188,7 @@ pub fn run(root: &Path, all: bool) -> [u64; 3] {
     names.sort();
     for f in &names {
         let stem = &f[..f.len() - 4];
-        if stem.ends_with("_n") || stem.ends_with("_r") || stem.ends_with("_id") {
+        if stem.ends_with("_n") || stem.ends_with("_r") || stem.ends_with("_id") || stem.ends_with("_mk") {
             continue;
         }
         jobs.push((stem.to_string(), Kind::Colour, assets.join(f), None));

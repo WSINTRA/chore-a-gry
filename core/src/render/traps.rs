@@ -57,8 +57,8 @@ impl Render {
         // (BOXING HOOK: a trap burnt out by Mallone's lads is charred, and the cob led away)
         let mat = if c.wreck { Mat::Burnt(crate::tex::T_CART) } else { self.mats.tex[crate::tex::T_CART].clone() };
         let rig = build_rig(scene, &mat, &self.cart_surf, true);
-        let coat = crate::tex::HORSE_COATS[(c.color as usize).min(3)];
-        let horse = build_horse(scene, &self.mats.tex[coat], &self.horse_surf, 1.0, c.id as f32 * 3.7, Some(&self.harness_surf));
+        let (coat, marks) = crate::coats::of_trap(c.color);
+        let horse = build_horse(scene, coat, marks, &self.horse_surf, 1.0, c.id as f32 * 3.7, Some(&self.harness_surf));
         let mut rein = || {
             let h = mesh_node(scene, vec![(self.line_surf.clone(), self.mats.solid.clone())], false);
             scene.node(h).set_visibility(false);
@@ -190,8 +190,7 @@ impl Render {
                 continue;
             }
             if !self.horses.contains_key(&h.id) {
-                let coat = crate::tex::HORSE_COATS[(h.spot.coat as usize).min(3)];
-                let g = build_horse(scene, &self.mats.tex[coat], &self.horse_surf, h.spot.scale, h.spot.x * 0.37 + h.spot.z * 0.11, None);
+                let g = build_horse(scene, h.spot.coat, h.spot.marks, &self.horse_surf, h.spot.scale, h.spot.x * 0.37 + h.spot.z * 0.11, None);
                 self.horses.insert(h.id, g);
             }
             let g = self.horses.get_mut(&h.id).unwrap();

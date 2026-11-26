@@ -429,8 +429,10 @@ pub struct HorseSpot {
     pub(crate) x: f32,
     pub(crate) z: f32,
     pub(crate) yaw: f32,
-    /// 0 piebald, 1 bay, 2 skewbald, 3 grey.
+    /// The coat (`coats`: 0 piebald, 1 bay, 2 skewbald, 3 grey, ...).
     pub(crate) coat: u8,
+    /// The white laid over it (`coats::Marks::NONE`: the coat's own).
+    pub(crate) marks: crate::coats::Marks,
     /// Size against the standard 14.2 hand cob.
     pub(crate) scale: f32,
     /// How far it wanders from its spot, metres; 0 = tethered.

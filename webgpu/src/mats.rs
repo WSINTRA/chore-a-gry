@@ -46,9 +46,44 @@ impl MaterialExtension for Lacquer {
     }
 }
 
+/// A cob's coat with its markings laid over it (`gfx::Mat::Marked`): see `marks.wesl`.
+pub type MarkedMat = ExtendedMaterial<StandardMaterial, Marking>;
+
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone, Default)]
+pub struct Marking {
+    /// x: the level, the mask's value under which the coat is white; y: 1 = on
+    #[uniform(100)]
+    pub params: Vec4,
+    /// the white, linear
+    #[uniform(100)]
+    pub white: Vec4,
+    /// the markings mask: the horse's roughness map, whose red `tools/maps` fills with it
+    #[texture(101)]
+    #[sampler(102)]
+    pub mask: Handle<Image>,
+}
+
+impl MaterialExtension for Marking {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://chore_client/marks.wesl".into()
+    }
+}
+
+/// The white of a cob's markings: a warm off-white, as the piebald's patches are baked
+/// (assets/horse.py `CREAM`, linear), a touch under it for the occlusion the bake multiplies in.
+const MARK_WHITE: Vec4 = Vec4::new(0.74, 0.715, 0.655, 0.0);
+
+/// The standard material under a marked coat: the coat's own, with the maps' red not taken for
+/// occlusion (it is the markings mask).
+fn marked_base(base: &StandardMaterial) -> StandardMaterial {
+    StandardMaterial { occlusion_texture: None, ..base.clone() }
+}
+
 pub fn plugin(app: &mut App) {
     embedded_asset!(app, "paint.wesl");
+    embedded_asset!(app, "marks.wesl");
     app.add_plugins(MaterialPlugin::<Paint>::default());
+    app.add_plugins(MaterialPlugin::<MarkedMat>::default());
     app.init_resource::<Mats>();
 }
 
@@ -147,6 +182,8 @@ pub enum MatHandle {
     Water(Handle<WaterMat>),
     /// a character shaded by what each texel is made of (`character.rs`)
     Character(Handle<CharacterMat>),
+    /// a cob's coat with its markings (`marks.wesl`)
+    Marked(Handle<MarkedMat>),
 }
 
 impl MatHandle {
@@ -159,6 +196,7 @@ impl MatHandle {
             MatHandle::Foliage(h) => e.insert(MeshMaterial3d(h)),
             MatHandle::Water(h) => e.insert((MeshMaterial3d(h), bevy::light::NotShadowCaster)),
             MatHandle::Character(h) => e.insert(MeshMaterial3d(h)),
+            MatHandle::Marked(h) => e.insert(MeshMaterial3d(h)),
         };
     }
 }
@@ -199,6 +237,8 @@ pub struct Mats {
     pub glazed: HashSet<usize>,
     atlas_glass: HashMap<usize, Handle<Paint>>,
     burnt: HashMap<usize, Handle<StandardMaterial>>,
+    /// a cob's coat and the level of its markings (`Mat::Marked`), made when first asked for
+    marked: HashMap<(usize, u8), Handle<MarkedMat>>,
     /// the renderer settings the materials were last set up for
     tuned: Option<Tune>,
     /// everything is downloaded and made (set by the loader)
@@ -284,7 +324,7 @@ fn atlas_glass_of(base: &StandardMaterial, tune: &Tune) -> Paint {
 }
 
 impl Mats {
-    pub fn get(&mut self, m: Mat, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>) -> MatHandle {
+    pub fn get(&mut self, m: Mat, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, marked: &mut Assets<MarkedMat>) -> MatHandle {
         let tune = self.tuned.clone().unwrap_or_default();
         MatHandle::Std(match m {
             Mat::Solid => self.solid.clone(),
@@ -339,6 +379,21 @@ impl Mats {
                 return MatHandle::Paint(self.atlas_glass.entry(t).or_insert_with(|| paints.add(atlas_glass_of(&base, &tune))).clone());
             }
             Mat::Glass(t) => return MatHandle::Paint(self.glass.entry(t).or_insert_with(|| paints.add(glass_of(&tune))).clone()),
+            Mat::Marked(t, level) => {
+                let (tex, maps) = (&self.tex, &self.maps);
+                return MatHandle::Marked(
+                    self.marked
+                        .entry((t, level))
+                        .or_insert_with(|| {
+                            let base = materials.get(&tex[t]).cloned().unwrap_or_default();
+                            let mask = maps.get(t).and_then(|m| m.as_ref()).map(|m| m.orm.clone()).unwrap_or_default();
+                            // (no maps, no mask: the coat as it is)
+                            let on = if mask == Handle::default() { 0.0 } else { 1.0 };
+                            marked.add(MarkedMat { base: marked_base(&base), extension: Marking { params: Vec4::new(level as f32 / 255.0, on, 0.0, 0.0), white: MARK_WHITE, mask } })
+                        })
+                        .clone(),
+                );
+            }
             Mat::Burnt(t) => {
                 let tex = &self.tex;
                 self.burnt
@@ -361,7 +416,7 @@ impl Mats {
 
     /// Brings every material into line with the renderer settings (`gfx <name> <value>`).
     /// Cheap when nothing changed.
-    pub fn retune(&mut self, tune: &Tune, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>) {
+    pub fn retune(&mut self, tune: &Tune, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, marked: &mut Assets<MarkedMat>) {
         if self.tuned.as_ref() == Some(tune) {
             return;
         }
@@ -415,7 +470,7 @@ impl Mats {
                     }
                 }
                 // (tints are never these)
-                MatHandle::Ground(_) | MatHandle::Foliage(_) | MatHandle::Water(_) | MatHandle::Character(_) => {}
+                MatHandle::Ground(_) | MatHandle::Foliage(_) | MatHandle::Water(_) | MatHandle::Character(_) | MatHandle::Marked(_) => {}
             }
         }
         for h in self.glass.values() {
@@ -427,6 +482,12 @@ impl Mats {
             let base = materials.get(&self.tex[*t]).cloned().unwrap_or_default();
             if let Some(mut m) = paints.get_mut(h) {
                 *m = atlas_glass_of(&base, tune);
+            }
+        }
+        for ((t, _), h) in &self.marked {
+            let base = materials.get(&self.tex[*t]).cloned().unwrap_or_default();
+            if let Some(mut m) = marked.get_mut(h) {
+                m.base = marked_base(&base);
             }
         }
     }
@@ -746,7 +807,8 @@ fn apply_maps(m: &mut StandardMaterial, maps: Option<&Maps>, t: usize, tune: &Tu
             m.metallic = 1.0;
             m.reflectance = 0.5;
             // the red channel is the raw occlusion bake; the colour already has it multiplied in
-            m.occlusion_texture = (tune.ao > 0.5).then(|| maps.orm.clone());
+            // (not the horse's: its red is the markings mask, `marks.wesl`)
+            m.occlusion_texture = (tune.ao > 0.5 && maps_name(t) != Some("horse")).then(|| maps.orm.clone());
         }
         None => {
             m.normal_map_texture = None;

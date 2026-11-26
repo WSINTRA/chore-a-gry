@@ -357,6 +357,16 @@ fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
 impl Sim {
     /// Brings the animals of freshly generated cells to life (and lets go of those whose cells
     /// have been dropped).
+    /// A horse stood still where it is put, of this coat and these markings (the harness's
+    /// `cobs`), belonging to the cell it stands in.
+    pub(crate) fn spawn_horse(&mut self, x: f32, z: f32, yaw: f32, coat: u8, marks: crate::coats::Marks) -> u32 {
+        let id = self.id();
+        let spot = crate::world::HorseSpot { x, z, yaw, coat, marks, scale: 1.0, roam: 0.0, home: false, mare: false };
+        let cell = crate::grid::cell_of(x, z);
+        self.horses.push(Horse { id, cell, spot, x, z, h: yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t: 1e6, tx: x, tz: z, going: false, hurry: false });
+        id
+    }
+
     pub(crate) fn animals_absorb(&mut self, k: (i32, i32)) {
         let Some(c) = self.world.cells.get(&k) else { return };
         let (horses, courses, sheep) = (c.horses.clone(), c.coursing.clone(), c.sheep.clone());
@@ -398,7 +408,7 @@ impl Sim {
             if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
                 let (x, z) = (home.x - 2.6, home.z + 1.6);
                 if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !self.in_sight(x, z, 1.5) {
-                    let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, scale: 0.92, roam: 0.0, home: false, mare: false };
+                    let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, marks: crate::coats::Marks::NONE, scale: 0.92, roam: 0.0, home: false, mare: false };
                     let id = self.id();
                     self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
                 }
@@ -849,6 +859,28 @@ mod tests {
         coats.dedup();
         assert!(coats.len() >= 2, "coats: {:?}", coats);
         assert!(s.horses.iter().any(|h| (h.spot.scale - 1.0).abs() > 0.03));
+        // ... the whole range of them at the Fair Field, and two of a coat seldom marked alike
+        let mut s = Sim::new(8);
+        let (fx, fz) = (-290.0, 432.0);
+        s.player.x = fx;
+        s.player.z = fz;
+        s.world.ensure(fx, fz, 10_000);
+        s.absorb_fresh_cells();
+        let fair: Vec<&Horse> = s.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 40.0).collect();
+        let mut coats: Vec<u8> = fair.iter().map(|h| h.spot.coat).collect();
+        coats.sort();
+        coats.dedup();
+        assert_eq!(coats.len(), crate::coats::COATS, "coats at the fair: {coats:?}");
+        let mut marks: Vec<u16> = fair.iter().map(|h| h.spot.marks.of(h.spot.coat).0).collect();
+        marks.sort();
+        marks.dedup();
+        assert!(marks.len() * 3 >= fair.len() * 2, "{} markings among {} cobs", marks.len(), fair.len());
+        // and the story's own keep their coats: the cob a piebald, Maureen's mare a skewbald
+        let s = Sim::new(8);
+        let home = s.horses.iter().find(|h| h.spot.home).expect("the cob");
+        assert_eq!((home.spot.coat, home.spot.marks), (crate::coats::PIEBALD, crate::coats::Marks::NONE));
+        let mare = s.horses.iter().find(|h| h.spot.mare).expect("the mare");
+        assert_eq!((mare.spot.coat, mare.spot.marks), (crate::coats::SKEWBALD, crate::coats::Marks::NONE));
     }
 
     #[test]

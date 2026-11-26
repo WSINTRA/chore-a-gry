@@ -1308,11 +1308,20 @@ pub(super) fn fair(g: &mut Gen, cx: f32, cz: f32) {
             g.coll(&f, 4.2, -2.6, 5.6, -1.0, 1.2, false);
         });
     }
-    // cobs tethered in a line down the middle for the dealers to look over
+    // cobs tethered in a line down the middle for the dealers to look over, and a second line
+    // behind it, so that every coat there is is shown at the fair; each with markings of its own
+    use crate::coats::{self, Marks};
+    let mark = |x: f32, z: f32, coat: u8| Marks::pick(coat, crate::math::hash(x.floor() as i32, z.floor() as i32, 0xfa1));
     for k in 0..5 {
-        let coat = [0u8, 2, 1, 0, 3][k];
+        let coat = [coats::PIEBALD, coats::SKEWBALD, coats::BAY, coats::PIEBALD, coats::GREY][k];
         let (x, z) = (cx - 16.0 + k as f32 * 8.0, cz - 2.0 + (k % 2) as f32 * 1.5);
-        g.horse(HorseSpot { x, z, yaw: 0.4 + k as f32 * 1.3, coat, scale: [1.0, 0.92, 1.04, 0.88, 0.97][k], roam: 0.0, home: false, mare: false });
+        g.horse(HorseSpot { x, z, yaw: 0.4 + k as f32 * 1.3, coat, marks: mark(x, z, coat), scale: [1.0, 0.92, 1.04, 0.88, 0.97][k], roam: 0.0, home: false, mare: false });
+    }
+    for k in 0..coats::COATS - 4 {
+        let coat = 4 + k as u8;
+        let (x, z) = (cx - 18.0 + k as f32 * 4.0, cz - 9.0 + (k % 2) as f32 * 0.8);
+        let scale = 0.9 + 0.03 * ((k * 5) % 6) as f32;
+        g.horse(HorseSpot { x, z, yaw: 1.2 + k as f32 * 0.9, coat, marks: mark(x, z, coat), scale, roam: 0.0, home: false, mare: false });
     }
     // two traps stood on their props
     for (x, z, yaw) in [(cx + 22.0, cz - 8.0, 0.3f32), (cx + 19.0, cz + 2.0, -0.5)] {

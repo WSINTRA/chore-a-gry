@@ -1316,7 +1316,12 @@ pub const T_SOIL: usize = T_ALLOT + 1;
 pub const T_CLAD: usize = T_SOIL + 1;
 pub const T_SEATS: usize = T_SOIL + 2;
 pub const T_PITCH: usize = T_SOIL + 3;
-pub const T_COUNT: usize = T_PITCH + 1;
+/// The cob's further coats (assets/horse.py, 2026-11-26; same mesh, unwrap and maps as
+/// T_HORSE), after every other slot: `HORSE_MORE` of them, in the order of `coats` from
+/// `coats::CHESTNUT` (`meshgen::HORSE_MORE_PNG` names their files).
+pub const T_HORSE_MORE: usize = T_PITCH + 1;
+pub const HORSE_MORE: usize = 9;
+pub const T_COUNT: usize = T_HORSE_MORE + HORSE_MORE;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1365,8 +1370,16 @@ pub fn tint_gain(t: usize) -> f32 {
 pub fn is_car(t: usize) -> bool {
     (T_CARS..T_PEOPLE).contains(&t) || t == T_BUS
 }
-/// Horse coat textures, indexed by `world::HorseSpot::coat`.
-pub const HORSE_COATS: [usize; 4] = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY];
+/// Horse coat textures, indexed by `world::HorseSpot::coat` (the numbers in `coats`).
+pub const HORSE_COATS: [usize; crate::coats::COATS] = {
+    let mut c = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut i = 0;
+    while i < HORSE_MORE {
+        c[4 + i] = T_HORSE_MORE + i;
+        i += 1;
+    }
+    c
+};
 /// Sheep colours, indexed by `world::SheepSpot::coat`: Mule, Swaledale, muddy, lamb.
 pub const SHEEP_COATS: [usize; 4] = [T_SHEEP, T_SHEEP_SWALE, T_SHEEP_DARK, T_SHEEP_LAMB];
 /// The stray dogs' coats, indexed by `strays::Stray::coat`.

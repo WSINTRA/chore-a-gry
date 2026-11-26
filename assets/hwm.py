@@ -826,7 +826,7 @@ class Kit:
         return out
 
     def finish(self, name, tex=2048, ao_strength=0.75, margin=0.004, previews=(), explode_ao=False, density=None, sharp=42, res=(1400, 900), ground=(0.13, 0.2, 0.07), sheet=0, bake_margin=6, variants=None, variant_tex=None,
-               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700), alpha=None, ids=False):
+               maps=True, normal_tex=None, orm_tex=None, maps_view=None, maps_res=(900, 700), alpha=None, ids=False, mask=None):
         """`explode_ao` moves the parts apart for the occlusion bake, so a part that moves in the
         game is not shadowed by its neighbours' rest pose. `density` = {part: factor} gives a part
         more (or less) than its share of the atlas. `variants` = {suffix: fn}: after the main bake
@@ -842,7 +842,12 @@ class Kit:
         materials get that opacity (window glass: under a half, so a client that only cuts out
         leaves the pane open and one that blends draws it as glass; see assets/MAPS.md), the
         rest 1. `ids` (with `maps`) also writes `<name>_id.png`, the ID pass (`bake_ids`), at the
-        size of `_r.png`."""
+        size of `_r.png`.
+        `mask` = (fn, material names): bakes where every texel is in model space (x forward, y
+        left, z up, metres) and whether it is on one of those materials, and writes
+        fn(position (h, w, 3), on (h, w) bools) -> (h, w) floats in 0..1 as the grey
+        `<name>_mk.png`, at twice the size of `_r.png` (`tools/maps` puts it in that map's
+        unused red: the horse's markings, assets/MAPS.md "Markings")."""
         scene = self.scene
         # 1. one joined mesh, remembering which part every face belongs to
         parts = sorted(set(p for _, p in self.objs), key=lambda p: (p != "body", p))
@@ -1022,6 +1027,38 @@ class Kit:
         for suffix, fn in (variants or {}).items():
             fn()
             variant_cols.append((suffix,) + bake_colour(suffix))
+        mask_png = None
+        if mask:
+            mfn, mnames = mask
+            msize = 2 * (orm_tex or min(tex, 1024))
+            mmargin = max(1, int(round(bake_margin * msize / tex)))
+
+            def pos_emit(nt, bsdf):
+                # (p + 2) / 5: positive, as an emitted colour must be
+                v = nt.nodes.new("ShaderNodeVectorMath")
+                v.operation = "MULTIPLY_ADD"
+                nt.links.new(self._pos(nt), v.inputs[0])
+                v.inputs[1].default_value = (0.2, 0.2, 0.2)
+                v.inputs[2].default_value = (0.4, 0.4, 0.4)
+                return v.outputs[0]
+
+            def on_emit(nt, bsdf):
+                v = nt.nodes.new("ShaderNodeValue")
+                m = next((m for m in me.materials if m.node_tree == nt), None)
+                v.outputs[0].default_value = 1.0 if m is not None and m.name.split(".")[0] in mnames else 0.0
+                return v.outputs[0]
+            t0 = time.time()
+            restore = emit(pos_emit)
+            _, mpos = bake_image(scene, me, name + "_mpos", "EMIT", msize, 1, mmargin, True, float_buffer=True)
+            restore()
+            restore = emit(on_emit)
+            _, mon = bake_image(scene, me, name + "_mon", "EMIT", msize, 1, mmargin, True)
+            restore()
+            times["mask"] = round(time.time() - t0, 1)
+            pos = mpos[:, :, :3] * 5.0 - 2.0
+            on = (mon[:, :, 0] > 0.5) & (mon[:, :, 3] > 0.5)
+            mk = np.clip(np.asarray(mfn(pos, on), dtype=np.float32), 0.0, 1.0)
+            mask_png = write_png(os.path.join(GAME, name + "_mk.png"), np.repeat(mk[:, :, None], 3, axis=2))
         shift = {}
         if explode_ao:
             pa = me.attributes["part"].data
@@ -1181,7 +1218,7 @@ class Kit:
         stats = {p: {"verts": len(buckets[p][1]), "tris": len(buckets[p][2])} for p in parts}
         if skin_stats:
             stats["skin"] = skin_stats
-        result = {"png": col_img.filepath_raw, "variants": variant_pngs, "hwm": os.path.join(GAME, name + ".hwm"), "previews": shots, "parts": stats, "total_tris": sum(len(buckets[p][2]) for p in parts), "bake_seconds": times}
+        result = {"png": col_img.filepath_raw, "variants": variant_pngs, "mask": mask_png, "hwm": os.path.join(GAME, name + ".hwm"), "previews": shots, "parts": stats, "total_tris": sum(len(buckets[p][2]) for p in parts), "bake_seconds": times}
         if debug:
             result["tilt_by_material"] = debug
         if maps:
@@ -1451,9 +1488,9 @@ class Kit:
         return out
 
 
-def bake_image(scene, me, label, kind, size, samples=4, margin=6, data=False):
+def bake_image(scene, me, label, kind, size, samples=4, margin=6, data=False, float_buffer=False):
     """One Cycles bake of the active object into a new image; returns (image, pixels (h, w, 4))."""
-    img = bpy.data.images.new(label, size, size, alpha=data)
+    img = bpy.data.images.new(label, size, size, alpha=data, float_buffer=float_buffer)
     if data:
         img.colorspace_settings.name = "Non-Color"
     for m in me.materials:

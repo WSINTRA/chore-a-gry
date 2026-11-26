@@ -316,7 +316,15 @@ impl Sim {
             // (a road a story scene keeps clear of traps gets a car instead: `clear ... traps`)
             let trap = self.rng.chance(p_trap) && !self.closed_edge_to(e, true) || self.force_trap;
             let kind = if trap { CarKind::Trap } else if r < 0.07 { CarKind::Police } else { civilian_kind((r - 0.07) / 0.93) };
-            let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
+            // (a trap's cob: a coat weighted to the coloured ones and markings of its own, by one
+            // draw, as the coat always took)
+            let col = if trap {
+                let key = (self.rng.f() * 16_777_216.0) as u32;
+                let coat = crate::coats::pick(key);
+                crate::coats::trap_color(coat, crate::coats::Marks::pick(coat, key))
+            } else {
+                CAR_COLORS[self.rng.idx(12)]
+            };
             let id = self.spawn_car(kind, p[0], p[1], hd, col);
             let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
             // (on to a road that goes somewhere, as `Sim::pick_next` chooses: given any way on,

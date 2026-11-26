@@ -41,6 +41,11 @@ pub enum Mat {
     Glass(usize),
     /// A texture burnt black: wrecks.
     Burnt(usize),
+    /// A horse's coat (one of `tex::HORSE_COATS`) with white laid over it where the markings
+    /// mask, `horse_mk.png` (carried in the red of the horse's roughness map, `horse_r.png`), is
+    /// under the level, in 255ths: a blaze on the head, socks on a leg (`coats::Marks::level`;
+    /// assets/MAPS.md, "Markings"). A client makes one material per pair in use.
+    Marked(usize, u8),
     /// Palette colour that emits light only after dark: headlamps and tail lamps. The core shows
     /// these nodes only when the lamps are on.
     CarLamp,

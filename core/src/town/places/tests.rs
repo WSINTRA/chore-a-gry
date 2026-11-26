@@ -117,6 +117,10 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Shif Launch"): whinney garth shops near (its name board, "Shops") and st hilda's church near
 /// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
 /// tile as they were.
+/// Re-blessed: more cobs (`core/src/coats.rs`): the fair field near 0x7df7c025a18c2807 -> new: a
+/// second tether line of nine cobs behind the first, one in each coat that line did not have,
+/// and every cob there with markings of its own (the tile hash now takes in each horse's
+/// markings); its far stand-in and every other tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
@@ -132,7 +136,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),
     ("coble landing", 0x1690547375e03956, 0xd860dbe58cf1e6ec),
     ("mallone's warehouse", 0xfd39cf616b635c52, 0x3feba9b90be94513),
-    ("fair field", 0x7df7c025a18c2807, 0x51522236395725a5),
+    ("fair field", 0x2b9a314618d11840, 0x51522236395725a5),
     ("cemetery", 0xb894ae501e75aaba, 0x51522236395725a5),
     ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
     ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),

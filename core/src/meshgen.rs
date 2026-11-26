@@ -1065,6 +1065,7 @@ pub fn shipped_png(t: usize) -> Option<&'static str> {
         T_STRAY_BRINDLE => "hound_brindle.png",
         T_STRAY_TERRIER => "hound_blacktan.png",
         T_STRAY_GREY => "hound_grey.png",
+        _ if (T_HORSE_MORE..T_HORSE_MORE + HORSE_MORE).contains(&t) => HORSE_MORE_PNG[t - T_HORSE_MORE],
         _ => match atlas_file(t) {
             Some(i) => PNG_FILES[i],
             // a tiling surface backed by a photographic set (`tex::PHOTO`)
@@ -1072,6 +1073,13 @@ pub fn shipped_png(t: usize) -> Option<&'static str> {
         },
     })
 }
+
+/// The files of the cob's further coats (`tex::T_HORSE_MORE..`), in the order of `coats` from
+/// `coats::CHESTNUT`.
+pub const HORSE_MORE_PNG: [&str; crate::tex::HORSE_MORE] = [
+    "horse_chestnut.png", "horse_chestnut_flaxen.png", "horse_black.png", "horse_blueroan.png", "horse_dun.png",
+    "horse_palomino.png", "horse_dapple.png", "horse_spotted.png", "horse_tricolour.png",
+];
 
 /// Uniform roughness of a shipped atlas (the generated textures carry their own, `TexOut::rough`).
 pub fn shipped_rough(t: usize) -> f32 {

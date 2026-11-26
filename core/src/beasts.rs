@@ -49,11 +49,16 @@ fn quadruped_parent(name: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn build_rig(scene: &mut Scene, mat: &Mat, surf: &RigSurf, shadows: bool) -> Rig {
+    build_rig_by(scene, |_| mat.clone(), surf, shadows)
+}
+
+/// `build_rig` with a material for each part, by its name.
+pub(crate) fn build_rig_by(scene: &mut Scene, mat_of: impl Fn(&str) -> Mat, surf: &RigSurf, shadows: bool) -> Rig {
     let root = pivot(scene);
     let pivot_of = |name: &str| surf.iter().find(|s| s.0 == name).map_or(v3(0.0, 0.0, 0.0), |s| s.2);
     let mut parts: HashMap<String, H> = HashMap::new();
     for (name, s, _) in surf {
-        let h = mesh_node(scene, vec![(s.clone(), mat.clone())], shadows);
+        let h = mesh_node(scene, vec![(s.clone(), mat_of(name))], shadows);
         parts.insert(name.clone(), h);
     }
     for (name, _, pv) in surf {
@@ -138,8 +143,15 @@ pub(crate) fn harness_surfs(mats: &Mats) -> Surfs {
     parts_surfaces(mats, p)
 }
 
-pub(crate) fn build_horse(scene: &mut Scene, mat: &Mat, surf: &RigSurf, scale: f32, seed: f32, harness: Option<&Surfs>) -> HorseGfx {
-    let rig = build_rig(scene, mat, surf, true);
+/// A cob in one of the coats (`coats`), with its markings laid over the coat part by part.
+pub(crate) fn build_horse(scene: &mut Scene, coat: u8, marks: crate::coats::Marks, surf: &RigSurf, scale: f32, seed: f32, harness: Option<&Surfs>) -> HorseGfx {
+    let t = crate::tex::HORSE_COATS[crate::coats::clamp(coat as u32) as usize];
+    let marks = marks.of(coat);
+    let mat_of = |part: &str| match (marks.level(part) * 255.0).round() as u8 {
+        0 => Mat::Tex(t),
+        l => Mat::Marked(t, l),
+    };
+    let rig = build_rig_by(scene, mat_of, surf, true);
     scene.node(rig.root).set_scale(v3(scale, scale, scale));
     if let (Some(s), Some(body)) = (harness, rig.parts.get("body")) {
         let h = mesh_node(scene, s.clone(), true);

@@ -10,8 +10,11 @@ next to the unchanged mesh file:
 | `<name>_r.png` | occlusion / roughness / metallic | **linear data** | R = ambient occlusion, G = roughness, B = metallic (the glTF packing) |
 | `<name>.hwm`, `<name>.json` | mesh and pivots: "HWM2" (rigid parts, unchanged) or, for the player and the people, "HWM3" (one skinned mesh and its skeleton, see "Skinned characters") | | |
 
-Coat variants (`horse_bay.png`, `horse_skewbald.png`, `horse_grey.png`) are colour only: they share
-`horse_n.png` and `horse_r.png`, because only the colour differs. The sheep's likewise
+Coat variants (`horse_bay.png`, `horse_skewbald.png`, `horse_grey.png`, and since 2026-11-26
+`horse_chestnut.png`, `horse_chestnut_flaxen.png`, `horse_black.png`, `horse_blueroan.png`,
+`horse_dun.png`, `horse_palomino.png`, `horse_dapple.png`, `horse_spotted.png`,
+`horse_tricolour.png`) are colour only: they share `horse_n.png` and `horse_r.png`, because only
+the colour differs; the horse's markings are laid over any of them (see "Markings"). The sheep's likewise
 (`sheep_swale.png`, `sheep_dark.png`, `sheep_lamb.png` share `sheep_n.png` and `sheep_r.png`). `trees.py` writes `trees_n.png`
 and `trees_r.png` in the layout of `trees.png` (see "Trees"). `prop_beacon` has no maps (one flat
 colour, meant to be drawn unlit). The cars are baked by `carkit.CarKit.finish()` (another script,
@@ -232,6 +235,28 @@ size keeping whole texels (the commonest class of each 2 x 2), never averaging. 
 client). The WebGPU client turns R and A into a nearest-sampled texture with class-preserving mips
 and shades the player with it (`webgpu/src/character.rs`, `character.wesl`); the WebGL client
 never loads the file. The ID pass adds about 0.1 MB to the player's download.
+
+## Markings (the horse, WebGPU)
+
+`finish(mask=(fn, materials))` (today only `horse.py`) bakes where every texel lies in model space
+and whether it is on one of those materials, and writes what `fn` makes of that as the grey
+`<name>_mk.png`, at twice the size of `_r.png`. The horse's (`marks_mask`) is one number a texel
+that the game compares with a level for each part, so white can be laid over any coat:
+
+| where | value | levels (`core/src/coats.rs`) |
+|---|---|---|
+| the legs, both pieces (on the coat and the lower legs' material) | height above the ground, metres, a little uneven round the leg | 0.13 coronet (and the feather over the hoof), 0.21 pastern, 0.31 sock, 0.42 half stocking, 0.6 stocking |
+| the face (coat and blaze strip on the head) | 0.1 in a star, 0.2 in a stripe, 0.3 in a blaze, 0.4 in a bald face, each a little bigger inside the next | the same numbers: a level of 0.2 is a star and stripe |
+| everything else, and the eyes, nostrils, muzzle, hooves, hair and head collar | 1 | never white |
+
+`tools/maps` halves it to the roughness map's size and puts it in the red of
+`assets-webgpu/horse_r.png` (in place of the occlusion, which the client did not read), so it
+costs no download or texture of its own and comes compressed with the map. The core gives a part
+with markings `gfx::Mat::Marked(coat, level)`; the WebGPU client draws it with the coat's
+material and `webgpu/src/marks.wesl`, which makes the coat white where the red is under the level
+(and never binds the horse's red as occlusion). The coats bake no white of their own on the face
+or legs except the coloured ones (piebald, skewbald, tri-coloured, spotted), whose white is the
+coat's; a bay or grey given no markings gets the blaze it used to have baked in.
 
 ## Where the detail comes from
 

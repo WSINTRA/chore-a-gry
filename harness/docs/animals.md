@@ -7,8 +7,9 @@
 | Command | Meaning |
 | --- | --- |
 | `spawn bus` | put the bus on its route a leg or so short of the stop nearest the player (any other bus goes) |
-| `spawn trap [coat]` | a horse and trap 5 m in front of the player, standing square across him, heading to his left. Coat: 0 piebald, 1 bay, 2 skewbald, 3 grey. Stand within 4.4 m of its middle for F to work (`tp` closer after spawning) |
+| `spawn trap [coat]` | a horse and trap 5 m in front of the player, standing square across him, heading to his left. Coat (`core/src/coats.rs`): 0 piebald, 1 bay, 2 skewbald, 3 grey, 4 chestnut, 5 chestnut with a flaxen mane, 6 black, 7 blue roan, 8 dun, 9 palomino, 10 dapple grey, 11 spotted, 12 tri-coloured, with the markings the coat has always had. Stand within 4.4 m of its middle for F to work (`tp` closer after spawning) |
 | `traffic trap [n]` | put `n` NPC horse-and-traps on lanes near the player |
+| `cobs [marks [coat]]` | stand cobs in a row 6 m to the player's right, along his heading, 3.2 m apart and side on: `cobs` one of every coat (`core/src/coats.rs`, in its order: piebald, bay, skewbald, grey, chestnut, chestnut with a flaxen mane, black, blue roan, dun, palomino, dapple grey, spotted, tri-coloured) with the markings each has always had; `cobs marks [coat]` eight of one coat (bay unless given) in eight markings: none; star and four coronets; stripe and white hind pasterns; blaze and four socks; bald face and four stockings; star and one stocking; blaze, an off-fore pastern and hind half stockings; bald face and four legs all different. Scenario `cobs` |
 | `watch trap [deg dist height]` | camera circles the nearest NPC trap: 0 = ahead of it, 90 = its left side, 180 = behind. `watch off` to stop |
 | `watch bus [deg dist height]` | the same round the bus |
 | `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |

@@ -1391,7 +1391,7 @@ impl Gen {
         self.coll(&f, -0.3, -1.15, 4.4, 1.15, 3.2, true);
         // hearth: fire ring, kettle iron and water jack
         self.coll(&f, 4.2, -2.6, 5.6, -1.0, 1.2, false);
-        self.horse(HorseSpot { x: x + 7.5, z: z + 4.5, yaw: 2.4, coat: 0, scale: 1.0, roam: 0.0, home: true, mare: false });
+        self.horse(HorseSpot { x: x + 7.5, z: z + 4.5, yaw: 2.4, coat: 0, marks: crate::coats::Marks::NONE, scale: 1.0, roam: 0.0, home: true, mare: false });
     }
     /// A tethered horse: the animal itself is an animated model drawn by the renderer; here it
     /// gets its place, something solid to bump into, and the tether peg.
@@ -1421,14 +1421,21 @@ impl Gen {
     /// from walking through it).
     fn loose_horse(&mut self, x: f32, z: f32, roam: f32) {
         let (x, z) = self.clear_of_trees(x, z);
-        let coat = [0u8, 1, 2, 3, 1, 0, 2, 1][self.rng.idx(8)];
+        let (coat, marks) = self.any_coat(x, z);
         let (yaw, scale) = (self.rng.range(0.0, TAU), self.rng.range(0.86, 1.08));
-        self.c.horses.push(HorseSpot { x, z, yaw, coat, scale, roam, home: false, mare: false });
+        self.c.horses.push(HorseSpot { x, z, yaw, coat, marks, scale, roam, home: false, mare: false });
     }
     fn tethered(&mut self, x: f32, z: f32) {
-        let coat = [1u8, 2, 3, 0, 2, 1][self.rng.idx(6)];
+        let (coat, marks) = self.any_coat(x, z);
         let (yaw, scale) = (self.rng.range(0.0, TAU), self.rng.range(0.88, 1.06));
-        self.horse(HorseSpot { x, z, yaw, coat, scale, roam: 0.0, home: false, mare: false });
+        self.horse(HorseSpot { x, z, yaw, coat, marks, scale, roam: 0.0, home: false, mare: false });
+    }
+    /// A coat and markings for a horse that is nobody in the story: the coat by the cell's own
+    /// draw (one, as it always took, so the rest of the cell is built as it was), weighted to
+    /// the coloured cobs, and the markings by where it stands.
+    fn any_coat(&mut self, x: f32, z: f32) -> (u8, crate::coats::Marks) {
+        let coat = crate::coats::pick((self.rng.f() * 16_777_216.0) as u32);
+        (coat, crate::coats::Marks::pick(coat, crate::math::hash(x.floor() as i32, z.floor() as i32, 0x0c0b)))
     }
 
     // ----- roads -----
