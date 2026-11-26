@@ -1402,6 +1402,111 @@ mod tests {
         }
     }
 
+    /// Pixels (`cell` metres square) of an orthographic view of `g` from the direction turned
+    /// `yaw` about y from the front (+z) and raised `pitch`, inside the figure's outline but with
+    /// no face turned towards the viewer: the game draws people with their backs culled, so there
+    /// it shows what is behind the figure. Only pixels whose nearest face is between heights
+    /// `y0` and `y1` are counted.
+    fn see_through(g: &Geo, yaw: f32, pitch: f32, cell: f32, y0: f32, y1: f32) -> usize {
+        let (cy, sy, cp, sp) = (yaw.cos(), yaw.sin(), pitch.cos(), pitch.sin());
+        let q: Vec<V3> = g
+            .v
+            .iter()
+            .map(|v| {
+                let p = v.position;
+                let (x, z) = (p.x * cy - p.z * sy, p.x * sy + p.z * cy);
+                v3(x, p.y * cp - z * sp, p.y * sp + z * cp)
+            })
+            .collect();
+        let (lo, hi) = q.iter().fold((v3(f32::MAX, f32::MAX, 0.0), v3(f32::MIN, f32::MIN, 0.0)), |(lo, hi), p| (lo.inf(p), hi.sup(p)));
+        let (nx, ny) = (((hi.x - lo.x) / cell) as usize + 2, ((hi.y - lo.y) / cell) as usize + 2);
+        // per pixel: depth and height of the nearest face, whether any face there is a front
+        let mut px = vec![(f32::MIN, 0.0f32, false, false); nx * ny];
+        for t in &g.t {
+            let [a, b, c] = t.0.map(|i| q[i as usize]);
+            let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+            if area.abs() < 1e-12 {
+                continue;
+            }
+            let front = area > 0.0;
+            let y = t.0.iter().map(|i| g.v[*i as usize].position.y).sum::<f32>() / 3.0;
+            let i0 = ((a.x.min(b.x).min(c.x) - lo.x) / cell).floor().max(0.0) as usize;
+            let i1 = (((a.x.max(b.x).max(c.x) - lo.x) / cell).ceil() as usize).min(nx - 1);
+            let j0 = ((a.y.min(b.y).min(c.y) - lo.y) / cell).floor().max(0.0) as usize;
+            let j1 = (((a.y.max(b.y).max(c.y) - lo.y) / cell).ceil() as usize).min(ny - 1);
+            for j in j0..=j1 {
+                let sy = lo.y + (j as f32 + 0.5) * cell;
+                for i in i0..=i1 {
+                    let sx = lo.x + (i as f32 + 0.5) * cell;
+                    let w0 = ((b.x - sx) * (c.y - sy) - (c.x - sx) * (b.y - sy)) / area;
+                    let w1 = ((c.x - sx) * (a.y - sy) - (a.x - sx) * (c.y - sy)) / area;
+                    if w0 < 0.0 || w1 < 0.0 || w0 + w1 > 1.0 {
+                        continue;
+                    }
+                    let d = w0 * a.z + w1 * b.z + (1.0 - w0 - w1) * c.z;
+                    let p = &mut px[j * nx + i];
+                    if !p.3 || d > p.0 {
+                        (p.0, p.1) = (d, y);
+                    }
+                    p.2 |= front;
+                    p.3 = true;
+                }
+            }
+        }
+        px.iter().filter(|p| p.3 && !p.2 && (y0..=y1).contains(&p.1)).count()
+    }
+
+    /// No shipped person shows what is behind them through their clothes: seen from all round,
+    /// level and from a little below, every pixel inside the outline from the hips up has a face
+    /// turned towards the viewer, but for a few along an outline. (Abraham showed the allotment
+    /// through his chest at the foot of his waistcoat's V, 152 pixels from in front, where his
+    /// shirt had been trimmed away too high; the inside of an open jacket past its front edge,
+    /// the inside of a collar and the underside of a hat's brim were missing the same way.) From
+    /// above more is allowed: looking down past a collar or the top of a jacket into the gap
+    /// round the neck, which no shot in the game does from close.
+    #[test]
+    fn shipped_people_are_not_see_through() {
+        const CELL: f32 = 0.004;
+        let mut bad = vec![];
+        for (name, f) in shipped_skinned() {
+            let Some(skin) = f.models.iter().find(|m| m.name == "skin") else { continue };
+            for (pitches, most, label) in [([-0.15f32, 0.0], 16, "level or below"), ([0.3, 0.3], 48, "from above")] {
+                let mut worst = (0, 0.0);
+                for yaw in [0.0f32, 0.7, -0.7, 1.57, -1.57, 2.4, -2.4, std::f32::consts::PI] {
+                    for pitch in pitches {
+                        let n = see_through(&skin.geo, yaw, pitch, CELL, 0.9, 2.0);
+                        if n > worst.0 {
+                            worst = (n, yaw);
+                        }
+                    }
+                }
+                println!("{name}: {label}, at most {} see-through pixels of {} mm (turned {})", worst.0, CELL * 1000.0, worst.1);
+                if worst.0 > most {
+                    bad.push(format!("{name}: {} pixels {label}, turned {}", worst.0, worst.1));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "see-through (assets/people.py `chest=1` shows where): {bad:#?}");
+    }
+
+    #[test]
+    fn see_through_finds_a_hole_and_not_a_closed_box() {
+        // a box of twelve triangles facing out, then the same with its front face taken away
+        let mut g = Geo::default();
+        let c = [(-1.0, 0.0, -1.0), (1.0, 0.0, -1.0), (1.0, 2.0, -1.0), (-1.0, 2.0, -1.0), (-1.0, 0.0, 1.0), (1.0, 0.0, 1.0), (1.0, 2.0, 1.0), (-1.0, 2.0, 1.0)];
+        g.v = c.iter().map(|&(x, y, z)| Vertex { position: v3(x * 0.2, y * 0.5 + 0.8, z * 0.2), tex_coord: Vector2::zeros(), normal: V3::zeros(), tangent: Vector4::zeros() }).collect();
+        let quads = [[4, 5, 6, 7], [1, 0, 3, 2], [0, 4, 7, 3], [5, 1, 2, 6], [7, 6, 2, 3], [0, 1, 5, 4]];
+        g.t = quads.iter().flat_map(|q| [TriangleDefinition([q[0], q[1], q[2]]), TriangleDefinition([q[0], q[2], q[3]])]).collect();
+        for (yaw, pitch) in [(0.0, 0.0), (0.7, -0.15), (std::f32::consts::PI, 0.3)] {
+            assert_eq!(see_through(&g, yaw, pitch, 0.01, 0.0, 2.0), 0);
+        }
+        g.t.drain(0..2);
+        let n = see_through(&g, 0.0, 0.0, 0.01, 0.0, 2.0);
+        assert!((3800..=4100).contains(&n), "{n}");
+        // (seen from behind, the front's absence does not show)
+        assert_eq!(see_through(&g, std::f32::consts::PI, 0.0, 0.01, 0.0, 2.0), 0);
+    }
+
     #[test]
     fn every_car_has_its_parts_its_notes_and_glass_that_can_be_told_apart() {
         for i in 0..CAR_COUNT {

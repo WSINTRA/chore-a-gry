@@ -386,9 +386,10 @@ def form(name, cur, mat, zs, nseg=14, off=0.0, p=2.0, cx=0.0, wr=None, caps=(Tru
     return ob
 
 
-def surface(name, fn, ns, nt, mat, centre, rim=None):
+def surface(name, fn, ns, nt, mat, centre, rim=None, lining=None):
     """Grid surface from fn(s, t, inset) -> point, s and t in 0..1. With `rim`, the border is
-    turned in by that much so the piece has a visible edge thickness."""
+    turned in by that much so the piece has a visible edge thickness. `lining` = [(s0, s1)]
+    lines those spans on the inside (`_lining`)."""
     bm = bmesh.new()
     si = list(range(ns + 1))
     ti = list(range(nt + 1))
@@ -410,7 +411,32 @@ def surface(name, fn, ns, nt, mat, centre, rim=None):
                 pass
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     orient(bm, Vector(centre))
-    return k._add(name, bm, mat)
+    ob = k._add(name, bm, mat)
+    if lining:
+        _lining(name, fn, ns, nt, mat, centre, rim or 0.0, lining)
+    return ob
+
+
+def _lining(name, fn, ns, nt, mat, centre, inset, spans):
+    """The inside of a surface over the spans of s in `spans` [(s0, s1)]: the same grid at the
+    rim's depth (`inset`), facing in. The game draws only the front of a face, so past the edge
+    of an open jacket or a collar its inside was not there at all, and what was behind the figure
+    showed through; the lining (a jacket's facing) is seen there instead, and from outside it
+    faces away and is not drawn."""
+    bm = bmesh.new()
+    for s0, s1 in spans:
+        n = max(1, int(math.ceil((s1 - s0) * ns - 1e-6)))
+        grid = [[bm.verts.new(fn(s0 + (s1 - s0) * j / n, i / nt, inset)) for j in range(n + 1)] for i in range(nt + 1)]
+        for i in range(nt):
+            for j in range(n):
+                try:
+                    bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+                except ValueError:
+                    pass
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    orient(bm, Vector(centre))
+    bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return k._add(name + "_in", bm, mat)
 
 
 def slab(name, pts, z0, z1, mat):
@@ -993,9 +1019,10 @@ class Head:
 # ------------------------------------------------------------------------------------------------
 # hats and hair (life-size head coordinates; call from Head.build(extras=...))
 # ------------------------------------------------------------------------------------------------
-def dome(name, c, r, mat, rim, z_top=None, nth=18, nphi=5, turn=0.008, power=1.0, top_in=0.0):
+def dome(name, c, r, mat, rim, z_top=None, nth=18, nphi=5, turn=0.008, power=1.0, top_in=0.0, cap=False):
     """Part of an ellipsoid above the height rim(th) (th = 0 at the front, pi/2 at his left),
-    up to the pole or to `z_top`. The rim is turned in underneath by `turn`."""
+    up to the pole or to `z_top`. The rim is turned in underneath by `turn`. `cap` closes the
+    top cut at `z_top` (a flat top seen from above was a hole)."""
     bm = bmesh.new()
     rings = []
     rows = [(-1, 0.0)] + [(i, i / nphi) for i in range(nphi + 1)]
@@ -1022,6 +1049,10 @@ def dome(name, c, r, mat, rim, z_top=None, nth=18, nphi=5, turn=0.008, power=1.0
                 bm.faces.new((rings[i][j], rings[i][(j + 1) % nth], rings[i + 1][(j + 1) % nth], rings[i + 1][j]))
             except ValueError:
                 pass
+    if cap and z_top is not None:
+        mid = bm.verts.new(sum((v.co for v in rings[-1]), Vector()) / nth)
+        for j in range(nth):
+            bm.faces.new((rings[-1][j], rings[-1][(j + 1) % nth], mid))
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     orient(bm, Vector(c))
@@ -1116,7 +1147,9 @@ def hood(mat, lining=None):
     psi1 = 0.70 * PI
     bm = bmesh.new()
     rings = []
-    rows = [(i / npsi, 0.0) for i in range(1, npsi + 1)] + [(1.0, 0.012), (0.9, 0.016)]
+    # (the edge turns in and the inside runs on back over the crown: past the face, from below,
+    # the inside of the hood is seen; it was not there, and showed the sky)
+    rows = [(i / npsi, 0.0) for i in range(1, npsi + 1)] + [(1.0, 0.012), (0.9, 0.016), (0.72, 0.016), (0.52, 0.016)]
     pole = bm.verts.new((c[0], c[1] + r[1], c[2] - 0.01))
     for f, inset in rows:
         ps = psi1 * f
@@ -1149,27 +1182,12 @@ def custodian(mat, band_mat, silver):
     rim = lambda th: 1.705
     dome("helmet", c, (0.088, 0.108, 0.152), mat, rim, nth=18, nphi=6, power=0.62, turn=0.0)
     # brim: flares out and down, a little deeper front and back
-    bm = bmesh.new()
-    nth = 18
-    rings = []
-    for f in (0.0, 0.5, 1.0, 1.0001):
-        ring = []
-        for j in range(nth):
-            th = j / nth * 2 * PI
-            fb = abs(math.cos(th)) ** 1.5
-            out = (0.014 + 0.012 * fb) * f
-            dz = -(0.012 + 0.016 * fb) * f ** 1.3
-            if f > 1.0:
-                out -= 0.012
-                dz += 0.002
-            ring.append(bm.verts.new((c[0] + (0.088 + out) * math.sin(th), c[1] - (0.108 + out) * math.cos(th), c[2] + dz)))
-        rings.append(ring)
-    for i in range(len(rings) - 1):
-        for j in range(nth):
-            bm.faces.new((rings[i][j], rings[i][(j + 1) % nth], rings[i + 1][(j + 1) % nth], rings[i + 1][j]))
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    orient(bm, Vector(c))
-    k._add("helmet_brim", bm, mat)
+    def pt(f, th):
+        fb = abs(math.cos(th)) ** 1.5
+        out = (0.014 + 0.012 * fb) * f
+        dz = -(0.012 + 0.016 * fb) * f ** 1.3
+        return (c[0] + (0.088 + out) * math.sin(th), c[1] - (0.108 + out) * math.cos(th), c[2] + dz)
+    brim("helmet_brim", mat, pt, 18)
     dome("helmet_band", c, (0.0895, 0.1095, 0.154), band_mat, lambda th: 1.707, z_top=1.722, nth=18, nphi=1, power=0.62, turn=0.0)
     # plate: an eight-pointed plain star with a domed centre
     pts = []
@@ -1185,6 +1203,34 @@ def custodian(mat, band_mat, silver):
     k.lathe("helmet_boss", [(0.0, 0.014), (0.007, 0.011), (0.010, 0.004), (0.016, 0.0)], (0, c[1], 1.852), silver, segs=8)
 
 
+def brim(name, mat, pt, nth, under=0.003):
+    """A hat's brim with an underside: `pt(f, th)` is the top at `f` (0 at the crown, 1 at the
+    edge) round the angle `th`; the edge is rounded and the underside runs back `under` lower.
+    The game draws only the front of a face, so a single sheet left the brim invisible from
+    below, wherever it turns up or flares out (the back and sides from eye height)."""
+    bm = bmesh.new()
+    rings = []
+    for f, low in ((0.0, 0.0), (0.5, 0.0), (1.0, 0.0), (None, under * 0.5), (1.0, under), (0.5, under), (0.0, under)):
+        ring = []
+        for j in range(nth):
+            th = j / nth * 2 * PI
+            p = Vector(pt(1.0 if f is None else f, th))
+            if f is None:       # the edge: a little further out, half way down
+                p += Vector((math.sin(th), -math.cos(th), 0.0)) * 0.0015
+            p.z -= low
+            ring.append(bm.verts.new(p))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for j in range(nth):
+            bm.faces.new((rings[i][j], rings[i][(j + 1) % nth], rings[i + 1][(j + 1) % nth], rings[i + 1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # (outward is up on the top sheet: `orient` cannot tell, the two sheets' normals cancel)
+    top = next(f for f in bm.faces if all(v in rings[0] or v in rings[1] for v in f.verts))
+    if top.normal.z < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return k._add(name, bm, mat)
+
+
 TRILBY_DROP = 0.015
 
 
@@ -1197,27 +1243,26 @@ def trilby(mat, band_mat):
     r = (0.087, 0.107, 0.090)
     dome("hat", c, r, mat, lambda th: 1.712 + z, nth=20, nphi=6, power=0.32, turn=0.0)
     dome("hat_band", c, (r[0] + 0.0015, r[1] + 0.0015, r[2] + 0.0015), band_mat, lambda th: 1.7125 + z, z_top=1.731 + z, nth=20, nphi=1, power=0.32, turn=0.0)
+    def pt(f, th):
+        cf, cb = max(math.cos(th), 0.0), max(-math.cos(th), 0.0)
+        out = (0.036 + 0.008 * cf) * f
+        dz = (-0.014 * cf ** 1.5 + 0.012 * cb ** 1.5 + 0.004 * abs(math.sin(th))) * f ** 1.4
+        return (c[0] + (r[0] + out) * math.sin(th), c[1] - (r[1] + out) * math.cos(th), 1.713 + z + dz)
+    brim("hat_brim", mat, pt, 20)
+    # the crown's lining, across the inside at the band: seen from below, between the brim's
+    # underside and his head, past the head it was open into the crown (inside the head it is
+    # hidden)
     bm = bmesh.new()
-    nth = 20
-    rings = []
-    for f in (0.0, 0.5, 1.0, 1.0001):
-        ring = []
-        for j in range(nth):
-            th = j / nth * 2 * PI
-            cf, cb = max(math.cos(th), 0.0), max(-math.cos(th), 0.0)
-            out = (0.036 + 0.008 * cf) * f
-            dz = (-0.014 * cf ** 1.5 + 0.012 * cb ** 1.5 + 0.004 * abs(math.sin(th))) * f ** 1.4
-            if f > 1.0:
-                out -= 0.010
-                dz -= 0.004
-            ring.append(bm.verts.new((c[0] + (r[0] + out) * math.sin(th), c[1] - (r[1] + out) * math.cos(th), 1.713 + z + dz)))
-        rings.append(ring)
-    for i in range(len(rings) - 1):
-        for j in range(nth):
-            bm.faces.new((rings[i][j], rings[i][(j + 1) % nth], rings[i + 1][(j + 1) % nth], rings[i + 1][j]))
+    ring = [bm.verts.new(pt(0.0, j / 20 * 2 * PI)) for j in range(20)]
+    for v in ring:
+        v.co.z -= 0.003
+    mid = bm.verts.new(sum((v.co for v in ring), Vector()) / 20)
+    for j in range(20):
+        bm.faces.new((ring[j], ring[(j + 1) % 20], mid))
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    orient(bm, Vector(c))
-    k._add("hat_brim", bm, mat)
+    if next(iter(bm.faces)).normal.z > 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    k._add("hat_lining", bm, mat)
 
 
 def ballistic_helmet(mat, trim):
@@ -1655,7 +1700,7 @@ def style(kind, mat, line=None, hat=None, count=None, length=None, seed=5, under
                          off=(0.004, 0.010), curl=kw.get("curl", 120.0), spin=PI, seed=seed, n=6, tip_out=0.002))
     elif kind == "flattop":
         c, r = (0, 0.016, 1.684), (0.0805, 0.1005, 0.090)
-        ob = dome("hair", c, r, mat, keyed(line), z_top=kw.get("top", 1.772), nth=28, nphi=4, power=0.55, turn=0.004, top_in=0.010)
+        ob = dome("hair", c, r, mat, keyed(line), z_top=kw.get("top", 1.772), nth=28, nphi=4, power=0.55, turn=0.004, top_in=0.010, cap=True)
         ob["hwm_dens"] = 0.5
         k.rigid(ob)
         out.append(ob)
@@ -1733,6 +1778,10 @@ TORSO_M = [
 ]
 
 
+# how far round an open top its facing runs inside each front edge (a share of the way round)
+FACING = 0.15
+
+
 class Body:
     """Build: `sh`, `waist`, `hip` scale the widths at the shoulders, waist and hips; `depth` scales
     front-to-back; `belly`, `bust`, `seat` add to the front or back (metres); `limb` scales arm and
@@ -1787,11 +1836,13 @@ class Body:
             rows = [(z0 - 0.01, w + flare, f + flare, b + flare, yc), (hang, w, f, b, yc)] + [r for r in rows if r[0] > hang + 0.01]
         return Curve(rows)
 
-    def garment(self, name, mat, z0, z1=1.462, off=0.008, a0=None, wr=None, ns=20, zs=None, rim=0.006, flare=0.0, a_max=None, yoke=0.03, hang=0.88, closed=False, part="body"):
+    def garment(self, name, mat, z0, z1=1.462, off=0.008, a0=None, wr=None, ns=20, zs=None, rim=0.006, flare=0.0, a_max=None, yoke=0.03, hang=0.88, closed=False, part="body", lip=0.012):
         """A top round the torso from hem `z0` to `z1`. Open garments run from one front edge to the
         other: `a0(z)` is the angle of the front edge (0 = the two edges meet as a zip). `closed`
-        makes a seamless pullover instead. `yoke` widens the shoulders so the sleeve head sits under
-        them; `flare` lets the hem stand off; `a_max` stops it short of the back."""
+        makes a seamless pullover instead, its ends turned in by `lip` (as far as the gap to what
+        is under it, or from below the inside shows past the hem: nothing). `yoke` widens the
+        shoulders so the sleeve head sits under them; `flare` lets the hem stand off; `a_max` stops
+        it short of the back."""
         k.set_part(part)
         cur = self.hung(z0, hang, flare)
         zs = zs or [z for z in (0.56, 0.64, 0.72, 0.80, 0.84, 0.88, 0.92, 0.96, 1.00, 1.06, 1.12, 1.18, 1.24, 1.29, 1.33, 1.37, 1.40, 1.425, 1.445, 1.462, 1.48) if z0 + 0.012 < z < z1 - 0.008]
@@ -1801,7 +1852,7 @@ class Body:
         def extra(ang, z):
             return yoke * bump(z, 1.405, 0.05) * math.sin(ang) ** 2 + (wr(ang, z) if wr else 0.0)
         if closed:
-            return form(name, cur, mat, zs, nseg=ns, off=off, p=TP, wr=extra, caps=(False, False), lip=(0.012, 0.012))
+            return form(name, cur, mat, zs, nseg=ns, off=off, p=TP, wr=extra, caps=(False, False), lip=(lip, lip))
 
         def f(a, b, inset):
             fi = b * nt
@@ -1811,7 +1862,8 @@ class Body:
             A1 = (2 * PI - A0) if a_max is None else a_max
             ang = lerp(A0, A1, a)
             return fpt(cur, z, ang, off + extra(ang, z) - inset, TP)
-        return surface(name, f, ns, nt, mat, (0, 0, (z0 + z1) / 2), rim=rim)
+        # (a facing down each front edge, so past the edge the inside of the far front is seen)
+        return surface(name, f, ns, nt, mat, (0, 0, (z0 + z1) / 2), rim=rim, lining=[(0.0, FACING), (1.0 - FACING, 1.0)])
 
     def skirts(self, mat, z0, z1=0.86, off=0.02, flare=0.035, n=8, rows=4, hang=0.88):
         """The part of a long coat below the hips, as two halves that swing with the thighs."""
@@ -1857,7 +1909,7 @@ class Body:
             if inset:
                 p = p + (Vector((0, 0.012, p.z)) - p).normalized() * inset
             return p
-        surface("collar", f, ns, 3, mat, (0, 0.012, 1.49), rim=rim)
+        surface("collar", f, ns, 3, mat, (0, 0.012, 1.49), rim=rim, lining=[(0.0, 1.0)])
 
     def fold_collar(self, mat, ztop=1.512, leaf=0.036, gap=0.36, off=0.0075, edge_off=0.0125, ns=16, point=0.020):
         """Shirt or jacket collar: stands at the neck and folds down on to the shoulders (after the
@@ -1879,7 +1931,7 @@ class Body:
             if inset:
                 p = p + (Vector((0, 0.012, p.z)) - p).normalized() * inset
             return p
-        surface("collar", f, ns, 3, mat, (0, 0.012, 1.47), rim=0.004)
+        surface("collar", f, ns, 3, mat, (0, 0.012, 1.47), rim=0.004, lining=[(0.0, 1.0)])
 
     # -- legs
     def leg(self, s, mat, kind="trouser", lw=1.0, shin_mat=None, short_mat=None, short_len=0.22, nseg=12, hem_z=0.078, crease=0.0):

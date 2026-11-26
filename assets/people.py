@@ -8,7 +8,7 @@
 #
 #   node harness/blender.mjs run assets/people.py --port 9879 skin=1 only=player,trackie   posed previews of the skinned files
 #
-# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1  skin=1 (skinviews=knees,arms,neck poses=walk,sit)  noskin=1
+# Arguments: only=a,b  quick=1  views=front,head_front  tex=1024  lineup=1 (pose=walk)  list=1  skin=1 (skinviews=knees,arms,neck poses=walk,sit)  chest=1 (poses=)  noskin=1
 import sys, os, importlib, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -695,7 +695,7 @@ def armed():
     # body armour: a stiff vest front and back, shoulder straps, pouches, lettering patches
     vest = paint("vest", (0.010, 0.011, 0.015), [zband(1.10, 1.105, (0.03, 0.03, 0.035), a=0.8, soft=0.5), zband(1.18, 1.185, (0.03, 0.03, 0.035), a=0.8, soft=0.5)],
                  weave=0.35, period=0.005, wear=0.1, rough=0.9)
-    B.garment("vest", vest, 1.02, z1=1.425, off=0.034, closed=True, yoke=0.0, ns=20, zs=[1.06, 1.15, 1.25, 1.33, 1.39])
+    B.garment("vest", vest, 1.02, z1=1.425, off=0.034, closed=True, yoke=0.0, ns=20, zs=[1.06, 1.15, 1.25, 1.33, 1.39], lip=0.028)
     for s in (1, -1):
         k.box("vstrap", (0.06, 0.11, 0.012), (s * 0.115, 0.004, 1.462), vest, rot=(0, s * 0.30, 0), bevel=0.003)
     white = paint("letter", (0.75, 0.75, 0.73), rough=0.7)
@@ -767,7 +767,10 @@ def abraham():
     B.neck()
     trous = (0.035, 0.033, 0.035)
     B.pelvis(paint("seat", trous, weave=0.3, period=0.004, wear=0.18))
-    B.under(shirt, keep=lambda a, z: z > 1.30 and (abs(wrap(a)) < 0.9 or z > 1.42), off=0.002)
+    # the shirt shows in the waistcoat's V, which opens from 1.27 up: it must reach below that
+    # (`keep` is asked at the middle of each band of the under-layer, and the band across the V's
+    # foot runs 1.24-1.33), or the V's foot is a hole onto whatever is behind him
+    B.under(shirt, keep=lambda a, z: z > 1.18 and (abs(wrap(a)) < 0.9 or z > 1.42), off=0.002)
     B.fold_collar(shirt, ztop=1.512, leaf=0.028, gap=0.22, off=0.007, edge_off=0.010, point=0.018)
     vw = lambda z: 0.0 if z < 1.27 else 0.40 * ((z - 1.27) / 0.18) ** 1.1
     B.garment("waistcoat", wc, 0.93, off=0.009, a0=vw, flare=0.004, yoke=0.0)
@@ -852,7 +855,9 @@ def maureen():
     B.neck()
     slate = (0.07, 0.075, 0.085)
     B.pelvis(paint("seat", slate, weave=0.25, period=0.004, wear=0.1))
-    B.under(blouse, keep=lambda a, z: z > 1.28 and (abs(wrap(a)) < 0.8 or z > 1.42), off=0.003)
+    # (the cardigan's fronts stand a little apart all the way down between the buttons, so the
+    # blouse is kept down the front from the waist, not only in the V)
+    B.under(blouse, keep=lambda a, z: abs(wrap(a)) < 0.8 or z > 1.42, off=0.003)
     B.fold_collar(blouse, ztop=1.505, leaf=0.034, gap=0.30, off=0.008, edge_off=0.012, point=0.03)
     v = lambda z: 0.04 if z < 1.24 else 0.04 + 0.42 * ((z - 1.24) / 0.22) ** 1.0
     B.garment("cardigan", card, 0.86, off=0.014, a0=v, flare=0.016, yoke=0.02,
@@ -887,7 +892,8 @@ def lieutenant():
     B.neck()
     blk = (0.02, 0.02, 0.024)
     B.pelvis(paint("seat", blk, weave=0.25, period=0.0035, wear=0.2))
-    B.under(polo, keep=lambda a, z: z > 1.30, off=0.002)
+    # (down to the band across the foot of the jacket's V, 1.24-1.33: the zip opens from 1.30)
+    B.under(polo, keep=lambda a, z: z > 1.30 or (z > 1.18 and abs(wrap(a)) < 0.9), off=0.002)
     B.fold_collar(polo, ztop=1.512, leaf=0.026, gap=0.12, off=0.007, edge_off=0.010, point=0.016)
     v = lambda z: 0.0 if z < 1.30 else 0.40 * ((z - 1.30) / 0.15) ** 1.2
     B.garment("bomber", jk, 0.93, off=0.022, a0=v, flare=0.0,
@@ -1467,6 +1473,21 @@ elif ARGS.get("skin"):
         if ARGS.get("skinviews"):
             kw.update(views=[v for v in SKIN_VIEWS if v[0] in str(ARGS["skinviews"]).split(",")], tag="skinc", res=(1400, 900))
         result[nm] = hwm.skin_preview(full, **kw)
+elif ARGS.get("chest"):
+    # the trunk close up, front, three quarters each way, back and from above in front, in a few
+    # poses side by side (backs of faces left out, as the game draws them, on a flat sky): any
+    # gap in the clothes shows as sky. chest=1 only=abraham [poses=rest,sit,flex,aim]
+    pk.begin()
+    result = {}
+    poses = tuple(str(ARGS.get("poses", "rest,sit,flex,aim")).split(","))
+    sp = 1.0
+    half = (len(poses) - 1) / 2 * sp
+    d = (half + 0.6) / (18.0 / 85.0)
+    views = [("front", (0.0, -d, 1.25), (0, 0, 1.2), 85), ("3q", (d * 0.5, -d * 0.87, 1.3), (0, 0, 1.2), 85), ("3qr", (-d * 0.5, -d * 0.87, 1.3), (0, 0, 1.2), 85),
+             ("back", (0.0, d, 1.25), (0, 0, 1.2), 85), ("above", (0.0, -d * 0.9, 1.2 + d * 0.35), (0, 0, 1.2), 85)]
+    for nm in (ONLY or ["player"] + list(PEOPLE)):
+        full = nm if nm == "player" else "person_" + nm
+        result[nm] = hwm.skin_preview(full, poses=poses, views=views, spacing=sp, res=(2400, 900), tag="chest", lift=False, samples=16)
 elif ARGS.get("lineup"):
     names = [n if n == "player" else "person_" + n for n in (ONLY or ["player"] + list(PEOPLE)) if n == "player" or os.path.exists(os.path.join(hwm.GAME, "person_%s.hwm" % n))]
     pose = pk.WALK if ARGS.get("pose") == "walk" else None
