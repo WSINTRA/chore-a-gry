@@ -1,0 +1,40 @@
+# Across the tiles' edges, walking and driving (playthrough intD: "props +63 in one frame" and "cars -14 in one frame" on Seam Row, "horses 10 -> 2" on Garth Road: each a tile made 320 m ahead or dropped 400 m behind, the counts being of the whole loaded town). Seam Row walked over the edge at x = -160 at 8:30, Garth Road driven north at dusk over the edges at z = 80 and z = 0 to The Green, the High Street driven east: nothing comes, goes or jumps within 80 m of the camera in sight (`pops`, `core/src/sim/pops.rs`), no horse and trap (`trap_pops`) and no parked car or traffic (`cars_gone_in_sight`) taken away in view
+hud off
+time 8.5
+# --- Seam Row, as the playthrough walked it in 01 (5:00-5:26)
+tp -185 -374 -2.14
+wait 2
+state seam-start
+hold w 20
+state seam-walked
+expect x > -160
+shot seam-row
+# --- Garth Road north to The Green, in a motor at dusk, as at 54:17 (the motor put down as he
+# lands there, a new picture: `spawn` in view is otherwise a pop, as it would be in play)
+time 19.5
+tp -84 125 0
+spawn hatch
+mount
+until in_car == true 4
+cartp lane -84 110 3.1416
+wait 1
+key w down
+wait 9
+key w up
+wait 3
+state garth-driven
+expect z < 0
+shot garth-road
+# --- the High Street, east
+time 12
+cartp lane -820 -556 1.5708
+wait 1
+key w down
+wait 10
+key w up
+wait 3
+state high-street
+shot high-street
+expect pops == 0
+expect trap_pops == 0
+expect cars_gone_in_sight == 0

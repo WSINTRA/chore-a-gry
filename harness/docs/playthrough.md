@@ -143,7 +143,7 @@ frames; merged into the report as findings marked *seen*):
 | `stuck` | not moving for 45 s while a stage waits; a stage that took over 5 minutes; a scene that did not follow on |
 | `fps` | the frame rate under 60% of the run's median (and under 40) for 2 s, with where and what was on screen |
 | `teleport`, `camera` | the player or the camera jumping further in one log step than he can move, with no command, cut, stage change, fade or getting in or out to explain it |
-| `popin` | the horses or traps count changing at once with one within 60 m; four people or cars or six props at once with no cells loading |
+| `popin` | the game's `pops` rising (med): a car, prop, horse, sheep or stray dog coming, going or jumping in one step within 80 m of the camera and in sight (`core/src/sim/pops.rs`, `pop_last` says which); `people_pops` rising (low), the same for a person; a horse and trap coming or going anywhere in sight (`trap_pops`). (Logs from before `pops`: the horses or traps count changing at once with one within 60 m; four people or cars or six props at once with no cells loading. Those counts are of the whole loaded town and change with every tile made or dropped 240 to 480 m off.) |
 | `walls` | `humans_in_walls` above 0 |
 | `geometry` | in the air over 2.5 s, on the floor over 6 s outside a fight, in the water |
 | `car` | on its side or roof, in the water, not moving with the throttle on |
