@@ -2433,6 +2433,15 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
     }
 }
 
+/// Within an allotments' site (and a metre round it): a field hedge does not run on through its
+/// plots (one ran up Pigeon Bank's middle path from the gate and across its plots).
+fn in_allotments(c: P) -> bool {
+    roads::net().layout.places.iter().any(|p| {
+        let (dx, dz) = (c[0] - p.x, c[1] - p.z);
+        p.kind == "allotments" && (dx * p.face[0] + dz * p.face[1]).abs() < p.half + 1.0 && (dz * p.face[0] - dx * p.face[1]).abs() < p.half + 1.0
+    })
+}
+
 /// Hedges and walls between the fields, trees in the woods and hedgerows, sheep, bales, boulders.
 fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
     let lay = &n.layout;
@@ -2469,7 +2478,7 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
                 let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
                 for (s0, s1) in boundary_runs(len, gh, |s| {
                     let c = add(p, mul(d, s));
-                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c)
                 }) {
                     let mid = add(p, mul(d, (s0 + s1) * 0.5));
                     if !inside(x0, z0, mid) {
@@ -3085,6 +3094,12 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
         "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
         "busstation" => site_box(&mut out.soft, &f, (-26.0, 1.0, 26.0, 9.0), 4.2, SLATE),
+        // the plots' sheds and lofts, and their bean rows and sunflowers, as low boxes
+        "allotments" => {
+            for (r, h, hex) in super::places::allot::far_boxes(&f) {
+                site_box(&mut out.soft, &f, r, h, hex);
+            }
+        }
         // the gatehouse (`town/gatehouse.rs`) and its lodge wings
         "prison" => {
             site_box(&mut out.soft, &f, (-8.6, -29.6, 8.6, -19.4), 10.0, STONE);

@@ -194,7 +194,7 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
         Kind::BusStation => bus_station(g, &c),
         Kind::Scrapyard => scrapyard(g, &c),
         Kind::Football => football(g, &c),
-        Kind::Allotments => allotments(g, &c),
+        Kind::Allotments => allot::allotments(g, &c),
         Kind::Cemetery => cemetery(g, &c),
         Kind::School => school(g, &c),
         Kind::Field => field(g, &c),
@@ -916,84 +916,23 @@ pub(super) fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pig
             let n = (w / 0.5) as usize;
             for k in 0..n {
                 if k % 2 == 0 {
-                    g.cbox(&s, [0x2a6a44, 0xb8322a, 0x2f5fa8][(x.abs() as usize) % 3], k as f32 * 0.5, -0.02, k as f32 * 0.5 + 0.5, 0.0, y0 + 0.2, y0 + 1.1);
+                    g.cbox(&s, [0x2a6a44, 0xb8322a, 0x2f5fa8][(s.ox.abs() as usize) % 3], k as f32 * 0.5, -0.02, k as f32 * 0.5 + 0.5, 0.0, y0 + 0.2, y0 + 1.1);
                 }
             }
             g.cbox(&s, 0x15161a, 0.3, -0.03, w - 0.3, 0.0, y0 + 1.25, y0 + 1.85);
         } else {
             g.boxw(&s, T_FENCE, 0.0, 0.0, w, d, 0.0, 2.0);
             g.cbox(&s, 0x3a2f24, w * 0.3, -0.03, w * 0.3 + 0.7, 0.0, 0.0, 1.8);
+            // a hasp and staple on the door's edge, and a brass padlock through it
+            let lx = w * 0.3 + 0.62;
+            g.cbox(&s, 0x4a4c4e, lx - 0.12, -0.045, lx + 0.05, -0.03, 1.02, 1.07);
+            g.cbox(&s, 0xb08a2c, lx - 0.03, -0.075, lx + 0.03, -0.045, 0.93, 1.0);
+            g.cbox(&s, 0x9a9ca0, lx - 0.02, -0.068, lx + 0.02, -0.052, 1.0, 1.04);
         }
         g.lean_roof(&s, T_FELT, -0.15, -0.15, w + 0.15, d + 0.15, y0 + 2.35, y0 + 2.0);
         g.cbox(&s, 0x33302c, -0.15, -0.15, w + 0.15, d + 0.15, y0 + 1.95, y0 + 2.02);
         g.coll(&s, 0.0, 0.0, w, d, y0 + 2.2, false);
     });
-}
-
-fn allotments(g: &mut Gen, c: &F) {
-    g.top(c, T_GRASS, -30.5, -30.5, 30.5, 30.5, 0.12);
-    for (a, b) in [((-30.0, -30.0), (-2.0, -30.0)), ((2.0, -30.0), (30.0, -30.0)), ((-30.0, 30.0), (30.0, 30.0))] {
-        g.boundary(c, 1, a.0, a.1, b.0, a.1, true);
-    }
-    for x in [-30.0f32, 30.0] {
-        g.boundary(c, 1, x, -30.0, x, 30.0, true);
-    }
-    gate(g, c, -2.0, 2.0, -30.0);
-    // cinder paths: one up the middle, one across
-    g.top(c, T_CONCRETE, -1.1, -30.0, 1.1, 29.0, 0.14);
-    g.top(c, T_CONCRETE, -29.0, -1.0, 29.0, 1.0, 0.14);
-    let butts = [0x2a4a36, 0x23384a, 0x1c1c1e];
-    for q in 0..4 {
-        let (sx, sz) = (if q % 2 == 0 { -1.0 } else { 1.0 }, if q < 2 { -1.0 } else { 1.0 });
-        for k in 0..3 {
-            // a plot: beds of turned earth, a shed at the far end, the odd greenhouse and bean row
-            let (x0, z0): (f32, f32) = (sx * (2.4 + k as f32 * 9.0), sz * 2.2);
-            let (xa, xb) = (x0.min(x0 + sx * 8.0), x0.max(x0 + sx * 8.0));
-            let (za, zb) = (z0.min(z0 + sz * 25.5), z0.max(z0 + sz * 25.5));
-            let beds = 2 + g.rng.idx(2);
-            for b in 0..beds {
-                let (ba, bb) = (za + 1.0 + b as f32 * 19.0 / beds as f32, za + 1.0 + (b + 1) as f32 * 19.0 / beds as f32 - 0.8);
-                let (ba, bb) = if sz < 0.0 { (ba + 5.5, bb + 5.5) } else { (ba, bb) };
-                let soil = if g.rng.chance(0.7) { T_CROP } else { T_FIELD };
-                g.top(c, soil, xa + 0.5, ba, xb - 0.5, bb.min(zb - 0.3), 0.15);
-            }
-            let far = if sz < 0.0 { za + 0.6 } else { zb - 3.0 };
-            let pigeon = g.rng.chance(0.22);
-            shed_small(g, c, xa + 0.8, far, if pigeon { 4.0 } else { 2.4 }, if pigeon { 2.4 } else { 1.9 }, pigeon);
-            if g.rng.chance(0.45) {
-                let (hx, hz) = (xa + 5.0, far + 0.2);
-                let (wx, wz) = c.p(hx + 1.0, hz + 1.5);
-                on_ground(g, wx, wz, |g| {
-                    g.glass(c, 0x9db8b0, hx, hz, hx + 2.0, hz + 3.0, 0.1, 1.7);
-                    g.cbox(c, 0xe9e7df, hx - 0.04, hz - 0.04, hx + 2.04, hz + 3.04, 1.7, 1.76);
-                    g.cbox(c, 0xe9e7df, hx + 0.94, hz - 0.04, hx + 1.06, hz + 3.04, 2.2, 2.26);
-                    g.glass(c, 0x9db8b0, hx + 0.1, hz, hx + 1.9, hz + 3.0, 1.76, 2.2);
-                    g.coll(c, hx, hz, hx + 2.0, hz + 3.0, 2.2, false);
-                });
-            }
-            if g.rng.chance(0.6) {
-                // bean canes
-                let (bx, bz) = (xa + 1.5 + g.rng.range(0.0, 4.0), (za + zb) / 2.0 + g.rng.range(-5.0, 5.0));
-                let (wx, wz) = c.p(bx, bz);
-                on_ground(g, wx, wz, |g| {
-                    for i in 0..6 {
-                        let (px, pz) = c.p(bx + i as f32 * 0.45, bz);
-                        for l in [-1.0f32, 1.0] {
-                            g.p.col(0x9a7a4a).prism(&(tr(px, 0.1, pz + l * 0.3) * UnitQuaternion::from_axis_angle(&Vector3::x_axis(), -l * 0.16).to_homogeneous()), 0.015, 0.015, 2.0, 4, false);
-                        }
-                        g.p.solid.ball(v3(px, 0.9, pz), v3(0.28, 0.75, 0.3), 5, 3, pal_uv(0x35602a));
-                    }
-                });
-            }
-            let (ux, uz) = c.p(xa + 3.6, far + 0.9);
-            on_ground(g, ux, uz, |g| {
-                g.p.col(butts[k % 3]).prism(&tr(ux, 0.1, uz), 0.3, 0.26, 0.95, 8, true);
-            });
-        }
-    }
-    let (x, z) = c.p(3.0, -27.5);
-    g.c.parked.push((x, z, c.heading() + PI));
-    g.name_board(c, "Pigeon Bank Allotments", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
 }
 
 fn cemetery(g: &mut Gen, c: &F) {
@@ -1660,5 +1599,6 @@ pub(super) fn folly(g: &mut Gen, cx: f32, cz: f32, face: [f32; 2]) {
     });
 }
 
+pub(crate) mod allot;
 #[cfg(test)]
 pub(crate) mod tests;
