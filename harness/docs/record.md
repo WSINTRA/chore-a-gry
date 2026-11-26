@@ -4,7 +4,7 @@
 what, police chases, arrests, cars wrecked, honest jobs and horse jobs done, stop-and-searches,
 and from the story the fight on The Green, the fair, Mallone's van and the viaduct), saved with
 the game, and the Skelby Gazette's front pages made from it for 12-the-papers (`gazette <n>`,
-`answer <n>` in a cut: `docs/STORY_PIPELINE.md`). Part of the harness's reference:
+`answer <n>` in a cut: `docs/story/narrators.md`). Part of the harness's reference:
 `harness/README.md`. Scenarios: `gazette-peaceful`, `gazette-chaotic`.
 
 ## Commands

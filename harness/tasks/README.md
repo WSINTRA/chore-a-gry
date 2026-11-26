@@ -5,7 +5,10 @@ scenario before and after. Keep the list ordered by how much the fix improves wh
 Mark finished tasks `[x]` with one line on what changed; add new findings at the bottom of a section.
 
 One file per area in this folder, in the order of the old single list. Add a task to its
-area's file; a new area gets a file of its own and a line here.
+area's file; a new area gets a file of its own and a line here. An area that many agents work
+on at once is a folder with a file per sub-area and a README listing them (`visual/`,
+`playthrough/`): add to the sub-area's file, so parallel work does not meet in one file. Task
+ids (V1, P31, ...) never change when a file is split or a task moves.
 
 | File | Area |
 | --- | --- |
@@ -22,7 +25,7 @@ area's file; a new area gets a file of its own and a line here.
 | [gameplay.md](gameplay.md) | Gameplay |
 | [map.md](map.md) | The map |
 | [story.md](story.md) | Story |
-| [visual.md](visual.md) | Visual bugs found by the map patrol (`patrol.mjs`) |
-| [playthrough.md](playthrough.md) | Bugs found by playing the story through (`playthrough.mjs`) |
+| [visual/](visual/README.md) | Visual bugs found by the map patrol (`patrol.mjs`): a file per batch and sub-area |
+| [playthrough/](playthrough/README.md) | Bugs found by playing the story through (`playthrough.mjs`): a file per section |
 | [mouth.md](mouth.md) | Lip sync: mouths when they speak (`mouth.mjs`, scenario `lips`) |
 | [roseberry.md](roseberry.md) | Roseberry Topping: the replica hill on the west fields (research in `docs/ROSEBERRY.md`, scenario `topping`) |

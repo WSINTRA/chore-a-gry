@@ -517,7 +517,7 @@ value per effort; dependencies are noted.
   - Unlocks: parallel features touch different lines.
   - Verify: core tests; told golden unchanged (the order of features in `all()` must not change
     unless the golden says so).
-- [ ] **M4 Take the golden chronicles out of the code.** *QW*
+- [x] **M4 Take the golden chronicles out of the code.** *QW*
   - Problem: 216 comment lines of re-bless history in `app/tests.rs:318-533`, and 13 + 20
     "Re-blessed" paragraphs in the tile tests. Each merge conflicts on prose.
   - Change: keep a three-line doc comment (what it pins, how to re-bless); the history lives in
@@ -526,6 +526,10 @@ value per effort; dependencies are noted.
   - Size S. Risk none.
   - Unlocks: halves `app/tests.rs` merge conflicts.
   - Verify: tests unchanged.
+  - Done: the told stream, both tile tables and the texture table keep a short doc comment (what
+    it pins, how to re-bless); 604 comment lines out, no golden value changed. The 37 notes no
+    commit message carried are kept, frozen, in `docs/GOLDEN_HISTORY.md`; CLAUDE.md says to
+    explain a re-bless in the commit.
 - [ ] **M5 Told golden by channel, with an automatic first-difference report.**
   - Problem: one hash over everything; re-blessed 37 times in two days; diffing is manual.
   - Change: hash per group (each feature's `snapshot_keys`, shell snapshot groups, HUD, each
@@ -650,7 +654,7 @@ value per effort; dependencies are noted.
     look-and-judge builds, and keep `codegen-units = 1` for the shipped build.
   - Size S. Risk low.
   - Verify: `load.mjs --runs 3`, `smoke`, `estate` fps.
-- [ ] **M18 Docs and task files out of the merge path.** *QW*
+- [x] **M18 Docs and task files out of the merge path.** *QW*
   - Problem: `harness/tasks/visual.md` was changed on both sides in 21 merges; `playthrough.md`
     in 16; `STORY_PIPELINE.md` and the README in 15.
   - Change: split the task files by sub-area (or one file per open task, an index generated);
@@ -658,6 +662,11 @@ value per effort; dependencies are noted.
     `docs/story/*.md`.
   - Size S. Risk none.
   - Verify: `docs.py` references resolve.
+  - Done: `harness/tasks/visual/` (a file per batch and sweep 1 sub-area) and
+    `harness/tasks/playthrough/` (a file per section), each with a README index; ids and ticks as
+    they were. `docs/STORY_PIPELINE.md` keeps the pipeline and the syntax and links
+    `docs/story/{cuts,performance,narrators,sight,days,runtime}.md`; `docs.py` reads those too.
+    References updated; `docs.py` resolves every reference but untracked output paths.
 - [ ] **M19 Split the core into crates** (after M12).
   - `chore_map` (plan, roads, world, town, tex, meshgen, gfx), `chore_sim` (sim and features),
     `chore_story`, `chore_core` (render, app).

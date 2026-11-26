@@ -4,7 +4,7 @@
 as an MP4 with the game's own subtitles and the recorded voice takes and score, logs the game
 every few frames, finds bugs in the log, and writes an HTML report with the videos, a timeline
 of each run and the findings, each tied to a time in the video and a frame. The findings become
-tasks in `harness/tasks/playthrough.md`.
+tasks in `harness/tasks/playthrough/` (a file per section).
 
     cd harness
     node playthrough.mjs --batch gpu-1                       # every scene, a fresh page each -> out/playthrough/gpu-1/

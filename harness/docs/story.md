@@ -18,7 +18,8 @@ The story director (`core/src/story/director.rs`, `docs/STORY_PIPELINE.md`) and 
 The story (`core/src/story/director.rs`): `story_scene story_stage story_stage_id story_n story_mode
 story_cut story_shot story_line story_text story_flags story_known story_words story_done
 story_control story_errors story_mouth_px story_me story_day story_daytext story_offer story_offers
-story_want story_want_x story_want_z story_bark` (see `docs/STORY_PIPELINE.md`). `story_mouth_px`
+story_want story_want_x story_want_z story_bark` (see `docs/STORY_PIPELINE.md`; the days' in
+`docs/story/days.md`). `story_mouth_px`
 is how tall the speaker's full speech opening (2.8 cm) is on a 720-line picture through the
 story's camera (cut shot or conversation) this frame, in pixels, worked out from the camera's
 distance to the speaker's face and its lens (0 with nobody speaking or with the game's own camera;

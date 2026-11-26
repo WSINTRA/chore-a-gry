@@ -1,4 +1,4 @@
-# The HUD's layout at several window sizes, phones' among them: with every panel that can be up at once shown together with long text (a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; a conversation's line and its choices; a cut's line under its title), no box sits on another, nor on the map block, the money or the speedometer (executor-wasm/main.js layoutHud; harness/tasks/playthrough.md P38)
+# The HUD's layout at several window sizes, phones' among them: with every panel that can be up at once shown together with long text (a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; a conversation's line and its choices; a cut's line under its title), no box sits on another, nor on the map block, the money or the speedometer (executor-wasm/main.js layoutHud; harness/tasks/playthrough/hud-sound.md P38)
 wait 1
 size 1280 720
 layout play

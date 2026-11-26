@@ -1348,7 +1348,7 @@ mod tests {
         }
     }
 
-    /// V9 (harness/tasks/visual.md): from under a vehicle its underside is closed: rays straight up
+    /// V9 (harness/tasks/visual/patrol-gpu1.md): from under a vehicle its underside is closed: rays straight up
     /// from the ground between and just beyond the wheels first meet a face turned down (the
     /// WebGL client culls faces turned away; the WebGPU one draws the vehicles' atlases from both
     /// sides). What the patrol's low view (0.4 m up) saw in a van was the cab from inside: the

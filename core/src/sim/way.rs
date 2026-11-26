@@ -172,7 +172,7 @@ mod tests {
 
     /// Beat 10: out of the warehouse's store room by its door (1.4 m wide) and across the
     /// floor, from wherever in the room he stands, the corner by the door included
-    /// (harness/tasks/playthrough.md P31: he walked into the wall beside it).
+    /// (harness/tasks/playthrough/town.md P31: he walked into the wall beside it).
     #[test]
     fn out_of_the_store_room_by_its_door() {
         let (ox, oz, _) = crate::docks::origin().expect("the docks");

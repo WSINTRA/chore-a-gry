@@ -11,7 +11,7 @@ What was run, at `175c09a`, on the build machine in slot `patrol` (WebGPU):
 - one check of my own (`verify1`: a level crossing close and from above, the landmarks station
   camera).
 
-The tasks are V36 to V55 in [visual.md](visual.md), section "Sweep 1".
+The tasks are V36 to V55 in [visual/](visual/README.md), the `sweep1-*.md` files.
 
 ## Counts
 

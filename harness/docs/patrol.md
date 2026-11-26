@@ -20,7 +20,7 @@ command line shoots the same frames.
 
 To re-shoot one spot: `--repro <batch> <location id or slug> [view]` prints its steps as a
 scenario; save it under `scenarios/` and run it with `hw.mjs` (the `patrol-*.hw` scenarios next to
-`tasks/visual.md` were made this way). `--only <slug>` re-runs one location with all its views.
+`tasks/visual/` were made this way). `--only <slug>` re-runs one location with all its views.
 
 On the build machine (build first; the full WebGPU sweep, 252 locations and ~1200 shots, takes
 about 35 minutes and ~160 MB; 30 locations on WebGL about 4 minutes):
@@ -111,13 +111,13 @@ The day is 11:00.
 { "id": "V3", "title": "Kerb floats over the verge", "category": "kerb-pavement", "severity": "med",
   "location": "edge-carr-lane-estate-15-2", "view": "low", "shot": "shots/091-...-low.jpg",
   "where": [ { "location": "...", "view": "...", "shot": "..." } ],
-  "description": "one line", "code": "core/src/town/graph.rs kerbs()", "task": "harness/tasks/visual.md V3",
+  "description": "one line", "code": "core/src/town/graph.rs kerbs()", "task": "harness/tasks/visual/patrol-gpu1.md V3",
   "scenario": "patrol-kerb-float" }
 ```
 
 Categories: `road-surface kerb-pavement z-fight floating buried see-through missing-geometry
 lod-pop texture lighting hud other`; severity `high med low`. `where` lists every shot of the
-same bug (repeats are grouped). The tasks they become are in `harness/tasks/visual.md`, each high
+same bug (repeats are grouped). The tasks they become are in `harness/tasks/visual/`, each high
 or medium one with a `harness/scenarios/patrol-<slug>.hw` made by `--repro`.
 
 `--repro <batch> <location> [view]` prints the steps that shot that location (all its views, or

@@ -2190,47 +2190,11 @@ mod tests {
     /// sets' files, the generated textures' pixels). A change meant to alter a texture, or a set
     /// added, replaced or re-graded, updates its line: run
     /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
-    /// and copy the table it prints.
-    /// Grown: the third facade atlas was added (`T_ATLAS3`, `tex/fronts.rs`), after the newer
-    /// surface slots; every other line as it was (the first two atlases are drawn as before).
-    /// Re-blessed: T_ATLAS3's line as takeaways join its free slots (Parmos, Cedar Grill,
-    /// Cheggs), nothing else.
-    /// Grown: the garage doors' atlas (`T_GARAGE_DOOR`, `tex/garage.rs`) at the end; every other
-    /// line as it was.
-    /// Grown: the allotments' atlas and soil (`T_ALLOT`, `T_SOIL`, `tex/allot.rs`) added at the
-    /// end of the slots and of the table; every other line as it was.
-    /// Re-blessed: the supermarkets' front (`tex/superstore.rs`): atlas 2's `F_SUPER` loses its
-    /// four house-style windows (curtains, a door-shaped shadow) for plain brick under the fascia,
-    /// and T_ATLAS3's four free slots take the two shop windows, the lobby's wall and the doors'
-    /// kit sheet; every other slot as it was.
-    /// Re-blessed: T_ATLAS3 only, for the lowercase `p` redrawn (Parmos' "Skelby's famous parmo" is
-    /// painted there); every other slot hashes as before.
-    /// Grown: the soft clocks' dial (`T_DIAL`, `tex/dial.rs`) at the end of the slots and of the
-    /// table; every other line as it was.
-    /// Re-blessed and grown (V46, V45, V47): the crop and the moor (23, 24) mottled finely, with
-    /// nothing in a repeat to stand out from above (the crop's rows soft, its canopy closed), and
-    /// three slots at the end: T_RUBBLE, T_HOLDER, T_TOWER (`tex/works.rs`); every other line as
-    /// it was.
-    /// Grown (integration F, the moor pass over the clocks and the cobs): T_RUBBLE, T_HOLDER and
-    /// T_TOWER after T_DIAL (the coats between are shipped, not in the table); every value is one
-    /// branch's own.
-    /// Grown (integration F): The Quarry's T_LIMESTONE and T_LIMESTONE_TOP, which its branch left
-    /// out of the table, after T_TOWER; every other line as it was.
-    /// Re-blessed and grown: V43, V41. Atlas 1: the empty shop's fascia loses its TO LET (a ghost
-    /// of the old name instead) and its shutter its two tags; atlas 2: `F_SHOP_UP_B` loses its red
-    /// TO LET board, `F_TOWER_BASE` its "NE" tag and `F_IND` its "DAZ" (the boards and the tags are their own now,
-    /// each picked by where it goes). Added at the end: `T_DECALS` (the boards and the graffiti,
-    /// `tex/decals.rs`) and `T_BURNT` (a burnt-out car's finish). Every other slot as it was.
-    /// Grown (integration F, the decals over the farms): T_DECALS and T_BURNT after
-    /// T_LIMESTONE_TOP; atlas 1 and 2 the decals branch's values; every other line as it was.
-    /// Grown: the field hedges' atlas (`T_HEDGEROW`, `tex/hedge.rs`) at the end of the slots and
-    /// of the table; every other line as it was.
-    /// Grown (integration F, the hedgerows over the rest): T_HEDGEROW after T_BURNT; every other
-    /// line as it was.
+    /// and copy the table it prints; say what changed and why in the commit message, not here.
     const GOLDEN: [u64; 46] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
-        0x044efecd7deffd0c, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots; V33: soft relief)
+        0x044efecd7deffd0c, // 2 grass
         0x99e4419942944959, // 3 brick: photo, brick_estate
         0x60c96f997534a1b0, // 4 buff brick
         0xbd54b2cc65b9f7a8, // 5 pebble dash
@@ -2247,12 +2211,12 @@ mod tests {
         0x4c19fef9ae3a91f6, // 16 foliage
         0xc16b963defcfc7f6, // 17 rail
         0xb01608d025397d1a, // 18 piebald
-        0x4542a4e69e237746, // 19 atlas 1 (V43: the empty shop's fascia and shutter bare)
-        0x69f1187253f32f0e, // 20 atlas 2 (the supermarket bay: brick under its fascia, no house windows; V43: no TO LET on the flats, no "NE" on the tower's foot, no "DAZ" on the industrial unit)
+        0x4542a4e69e237746, // 19 atlas 1
+        0x69f1187253f32f0e, // 20 atlas 2
         0x703dfbf1203bf632, // 21 sky
-        0xbde1b73dd4b0249c, // 22 field (V33: soft relief)
-        0x9a3ee8ea57245729, // 23 crop (V46: rows soft under a closing canopy, fine mottle)
-        0x494cb17c5b236593, // 24 moor (V46: heather and grass mottled finely, no blotches to repeat)
+        0xbde1b73dd4b0249c, // 22 field
+        0x9a3ee8ea57245729, // 23 crop
+        0x494cb17c5b236593, // 24 moor
         0xb7f96c2a551c56ca, // 25 stone
         0x25a6187bd6a8ae5b, // T_BRICK_EB: photo, brick_english
         0x7e3758040ab63335, // T_PRISON_STONE: photo, prison_stone
@@ -2261,7 +2225,7 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0xc8e2f583ded575b6, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; tex/superstore.rs in its last four slots; the lowercase p redrawn)
+        0xc8e2f583ded575b6, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; tex/superstore.rs in its last four slots)
         0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
         0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
         0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)

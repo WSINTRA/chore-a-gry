@@ -1,0 +1,392 @@
+# Visual: the first patrol (batches gpu-1 and gl-1)
+
+Found by the map patrol (`node patrol.mjs`, `harness/docs/patrol.md`): batch `gpu-1` (WebGPU, 252
+locations, 1194 shots) and `gl-1` (WebGL, 30 locations). Shot paths are under
+`harness/out/patrol/<batch>/` (not in the repository: re-run the batch or the scenario to get
+them); `findings.json` and `report.html` there list every shot of each bug. Each high and medium
+task has a scenario that re-shoots just that spot: `node hw.mjs run patrol-<name> --client webgpu`.
+Glass in vehicles and the phone box, and the bus station platform, are being fixed elsewhere and
+are not listed here.
+
+- [x] **V1 Step and black band where a street meets a junction.** At most estate and country
+  T-junctions the carriageway and pavement step by several centimetres where the street ends
+  and the junction surface begins, and the vertical face shows as a black band right across the
+  road (both clients). `patrol-junction-step` (`gpu-1/shots/107-junction-garth-road-x-ings-road-eye-a.jpg`,
+  also `004-...-low`, `036`, `043`, `062`, `074`, `077`, `098`, `108`, `112`, `122`, `124`, `199`, `202`, `203`).
+  Likely `town/graph.rs` `node_surface` (junction flat at `gr.node_y`) against `edge_surface` /
+  `sections` (street graded to the ground up to its trimmed end). Fixed when: the eye-level and
+  low shots of `patrol-junction-step` show one continuous surface with no band or lip, and a
+  re-run of `--only junction` shows none either.
+  Done: a plain junction was drawn flat at `node_y` while each road ran on following the land to
+  where its strip begins, up to 3.5 m off (896 road ends over 5 cm). `town/graph.rs`
+  `node_surface` now draws the junction (carriageway fan, corner pavements and kerbs) through
+  the height of each road's end, the corners easing from one to the next; a roundabout or turning
+  head stays level and its roads are pinned to its height where their strips begin
+  (`roads/ground.rs` `Ground::new`, `profile`, which now interpolates by distance along);
+  test `every_road_meets_its_junction_level`. After: `harness/out/vfix-after/patrol-junction-step/`
+  (before: `harness/out/vfix-before/`).
+  Also checked at the two junctions the author found it at in play (scenario
+  `patrol-author-junctions`: the Langrigg Road / Moor Road / High Street crossroads by the Turf
+  Betting parade, and Kiln Garth's Carr Lane / Church Street / High Street crossroads): level,
+  one corner pavement with a kerb face, no seam, the double yellows run on. Two things the
+  author saw there are fixed with it: the back edge of every pavement now has a face down under
+  the ground (`Gen::skirt`; where the ground beside it lay lower a dark gap showed), and a main
+  road's hatched centre strip is two edge lines with thin diagonal bars every 3 m (it was solid
+  white blocks 1.5 m by 4 m, which read as oversized give-way bars at junctions). After:
+  `harness/out/vfix-after/patrol-author-junctions/`.
+- [x] **V2 Becks stop in sealed trenches; no bridge or culvert where a road crosses.** Skel Beck,
+  Whinney Gill and Ings Beck end in closed earth trenches a few metres either side of every road
+  over them; the road runs on solid ground with no bridge, parapet or culvert, and Skel Beck never
+  reaches the harbour (Beckfoot Bridge and Beck Bridge stand you in the dry trench).
+  `patrol-beck-no-bridge` (`gpu-1/shots/020-place-beckfoot-bridge-aerial.jpg`, `034-place-beck-bridge-aerial.jpg`;
+  also `106`, `123`, `125`, `159`, `200`, `201`, `216`, `246`, and WebGL `gl-1/shots/005-place-beck-bridge-aerial.jpg`).
+  Likely `roads/ground.rs` (beck cut stopped by the road grading) and `town/graph.rs` `bridges`
+  (water crossings get no deck or culvert). Fixed when: each beck runs under the road in a
+  culvert or under a small bridge with parapets, water continuous, and Skel Beck reaches the basin.
+  **Done.** Cause: `roads/ground.rs` `Ground::exact` graded the ground level across every road's
+  corridor, filling the beck's channel there (the cut came back only outside the corridor, "on a
+  culvert" nobody built), and `quay_walls` left a 40 m gap round Skel Beck's mouth. Fix: every road
+  that crosses a beck off a deck now goes over on a small stone bridge (`ground::BeckSpan`, found
+  by `beck_spans` where the channel is more than 0.5 m under the road): the grading skips the
+  channel there so bed, banks and water run on under the road, the deck is ground to anyone on it
+  (`ground::span_y`, in `height`), and `graph::beck_bridges` draws the slab, a stone parapet with a
+  coping each side (solid) and the abutments. Skel Beck now runs under the Coast Road into the
+  basin. Test: `becks_have_one_level_across_and_never_rise_downstream` checks every crossing has a
+  bridge with water under it and that Skel Beck is wet all the way into the harbour. After:
+  `out/webgpu/patrol-beck-no-bridge/01-020-aerial.png`, `02-034-aerial.png`.
+- [x] **V3 Untextured boxes: plain beige tower blocks and flat panels on terrace gables.** Done:
+  they were the far map's stand-ins (`graph::far_tile`), which are drawn whether or not the tile
+  is loaded and so must lie inside the real building, and did not: a plot of flats always got a
+  30 m box 24 by 18, which round a 3-4 storey deck-access slab (two in five plots of flats) is a
+  windowless beige tower, and a cottage's or guest house's box was centred on its own width while
+  the builder starts at the plot's left end, so it stood 0.1 m out of the end gable, with the
+  roof box as the dark band over it (the roof boxes also poked out of the hipped ends of every
+  pair of semis). Now `far_tile` uses the builder's own frame (left end of the frontage, inset,
+  `shift`), the flats' stand-in is the block or slab actually built (`flats_on`, shared with
+  `build_plot`), and the roofs are the real roof's pitch half a metre lower (`far_roof`). After:
+  `harness/out/webgpu/patrol-flat-boxes/` (`02-168-eye-b`, `04-178-eye-b`, `05-heights-overview`).
+  Original task: Some
+  towers at The Heights are windowless beige boxes beside the textured ones (an aerial camera
+  ends up inside one), and terrace end gables on The Front, Gill Head, Cold Keld and Low Ings
+  carry a flat beige or terracotta rectangle with a dark band above. Both clients show them (the
+  WebGL client draws no far stand-ins), so they are near geometry.
+  `patrol-flat-boxes` (`gpu-1/shots/082-edge-langrigg-rows-8-2-eye-b.jpg`, `168-streets-gill-head-21-eye-b.jpg`,
+  `178-streets-the-heights-9-eye-b.jpg`, `177-edge-the-heights-9-4-aerial.jpg`; WebGL `gl-1/shots/022-edge-the-heights-9-4-eye-a.jpg`).
+  Likely `town.rs` `tower` (blocks built without a facade) and `terrace_row` / `gable_roof` (end
+  gable); check `town/graph.rs` `far_tile` / `place_far` in case stand-in boxes leak into the near
+  tile. Fixed when: every tower has its facade and no gable carries a flat box in `patrol-flat-boxes`.
+- [x] **V4 Under the bypass bridge: embankments poke through the abutments, a crop field covers Langrigg Road.**
+  Looking along Langrigg Road under the Skelby Bypass, green embankment mounds show in front of the
+  brick abutments and wing walls and a striped crop-field surface lies over half the carriageway.
+  `patrol-bypass-underbridge` (`gpu-1/shots/136-bridge-under-skelby-bypass-x-langrigg-road-eye-a.jpg`).
+  Likely `roads/ground.rs` `Deck` (embankment next to the lower road), `town/graph.rs` `bridges` and
+  `country` (field polygons not cut by the road under a deck). Fixed when: the road under the deck
+  is clear tarmac between clean brick abutments, no grass or field showing through.
+  **Done.** Cause: `roads/ground.rs` `Ground::exact` left the ground under a bridge ungraded only
+  where the nearest point of the road over was within the span measured along that road, so near
+  the abutments (and right along a skew crossing) the embankment's grading came out over the road
+  below; and the far map's 40 m ground squares (`graph::far_ground_graph`, 1.6 m under the true
+  ground) spanned from the top of the embankment to the road and stood over it, in the field's
+  crop. Fix: `Deck::clear` and `Ground::under_deck`: the way under a bridge is the strip of its
+  clear width either side of the road (or line) below, and the embankments stop square to it; a
+  ground square cut by that line is drawn as its two pieces with a step between
+  (`graph::abutment_square`, `ground::land` answers the same); the far ground is on the 4 m lattice
+  by bridges; `under_road` finds the road below under a deck (tarmac, not field), and
+  `ground_cover` makes any country ground standing 1.2 m over the land grass (an embankment's side
+  beside the road below was in crop rows, its nearest road being that lower one). Test: the bypass
+  bridge test walks Langrigg Road under the deck to the back of its pavements. After:
+  `out/webgpu/patrol-bypass-underbridge/01-136-eye-a.png`.
+- [x] **V5 Jagged paved slab spills across a terrace junction.** In Staithe Bank a large area of
+  flags with a stepped outline lies across the mouth of a terrace street, following no kerb.
+  `patrol-alley-slab` (`gpu-1/shots/094-streets-staithe-bank-4-eye-a.jpg`). Likely `town/graph.rs`
+  `node_surface` (corner fill) or the back alley's `edge_surface` running into the street. Fixed
+  when: the junction is tarmac to clean kerb lines and the alley meets it at its own width.
+  Done: the slab was the ground (the district's paved ground) coming up through the junction: on
+  a slope the ground under a junction, graded to the roads' lines running on into it, stood over
+  the junction's flat surface (V1). `town/graph.rs` `node_surface` now draws the carriageway in
+  three rings from the middle, each point and each corner kerb point no lower than the ground,
+  and `roads/ground.rs` `profile` takes a road inside a plain junction as running straight from
+  the junction's drawn middle (`Ground::node_mid`) to its end, so the ground graded to it lies
+  under the surface. After: `harness/out/vfix-after/patrol-alley-slab/`, from above
+  `harness/out/vfix-after/slab-down/` (a 5 cm sliver of ground still shows at one corner where a
+  road's own strip begins).
+- [x] **V6 Country A-road and slip-road junctions are shapeless unmarked tarmac blobs.** Where the
+  bypass slips join the dual carriageway and where Moor Road meets Raven Howe Road the junction is
+  a large irregular apron with no markings, the central reservation simply stops, and a black
+  sliver triangle shows at one edge. `patrol-slip-blob` (`gpu-1/shots/130-junction-a-x-skelby-bypass-aerial.jpg`,
+  also `139`, `140`, `173`). Likely `town/graph.rs` `node_surface` (the give-way fan for oneway and
+  dual arms meeting at shallow angles). Fixed when: slips merge as tapers with edge and lane
+  lines, and no black sliver.
+  Done (in part: the tapers are V6b): `town/graph.rs` `node_surface` drew nothing round a
+  country junction's corners, so the ground showed there, as tarmac in four-metre squares
+  (`under_road` counted an A-road's undrawn pavements, and a ground square whose corners agreed
+  was one kind all over whatever its middle). Now a country corner is the roads' grass verge,
+  `under_road` stops at what an A-road draws, a square whose middle differs is cut along the true
+  line, and where slip roads leave or join a dual carriageway its central reservation, kerbs, edge
+  lines and lane lines run on through the junction. The black sliver was V1's step. After:
+  `harness/out/vfix-after/patrol-slip-blob/` (130, 173, 139), eye level at 139
+  `harness/out/vfix-after/v6-139/`.
+- [ ] **V6b Slip roads run beside the dual carriageway at their own height, with no taper.** Where
+  a slip leaves or joins the bypass the two run side by side for tens of metres as separate roads,
+  each graded to its own smoothed line: their verges meet a step apart (a long dark wedge from
+  above), and the slip's mouth is a wide apron where the two kerb lines meet at a shallow angle,
+  with no nearside edge line or taper marking. `patrol-slip-blob` (`03-139-aerial`),
+  `harness/out/vfix-after/v6-139/01-a.png`. Likely `roads/ground.rs` `Ground::new` (grade a
+  oneway slip to the dual's height where they run within a corridor of each other) and
+  `town/graph.rs` `node_surface` (a merge drawn as a taper with a broken edge line rather than as a
+  junction fan). Fixed when: the slip and the dual share one surface along the taper, with lines.
+- [x] **V7 Turning-head tarmac spills past its kerb ring.** At the cul-de-sac by Langrigg School
+  Field the tarmac under the kerbed semicircle is a larger square running onto the verge and field.
+  `patrol-turning-head` (`gpu-1/shots/075-place-langrigg-school-field-aerial.jpg`). Likely
+  `town/graph.rs` `node_surface` (turning head patch not clipped to the ring). Fixed when: the
+  tarmac stops at the kerb all round.
+  Done: not the turning head but the ground under it. `town/graph.rs` `under_road` (the ground is
+  tarmac under a road, so grass tufts do not grow through it) measured a point across the nearest
+  stretch of road only, so a road ran on as tarmac ground for 22 m past its end, a corridor wide:
+  out of every cul-de-sac, a lane's end, a junction's corners. Now a point must be square to some
+  stretch of road; past a dead end it is not, and inside a junction only within a road's
+  carriageway. After: `harness/out/vfix-after/patrol-turning-head/`.
+- [x] **V8 Harbour basin edge is a staircase of square steps.** The west edge of Skelby Harbour by
+  the Coast Road is a run of 4 m square steps of grass bank and water. `patrol-harbour-steps`
+  (`gpu-1/shots/020-place-beckfoot-bridge-aerial.jpg`). Likely `town/graph.rs` `water_square` /
+  `quay_walls`. Fixed when: the basin has a smooth bank or a quay wall along that side.
+  **Done.** Cause: `town/graph.rs` `quay_walls` left out the wall wherever the point 3 m inland
+  belonged to a beck's level, which reaches 21 m from its line over the banks
+  (`Ground::beck_at`), so the west side of the basin had no wall for 40 m round Skel Beck's mouth
+  and the 4 m ground and water squares showed as steps. Fix: the wall is left out only where the
+  beck's channel is actually under its water (and, with V2, the beck now comes in there under the
+  Coast Road). After: `out/webgpu/patrol-harbour-steps/01-020-aerial.png`.
+- [x] **V10 Dry-stone wall ends float above falling ground.** Field walls on Howe Lane keep a level
+  top and hang in the air where the ground falls away at the lane, cap jutting out; the wall on
+  Howe Top is level across the slope. `patrol-wall-float` (`gpu-1/shots/183-road-howe-lane-38-1101-2367-eye-b.jpg`,
+  `157-place-howe-top-eye-a.jpg`). Likely `town.rs` `boundary` (kind 5: one height per segment)
+  and `town/graph.rs` `country` (walls cut back from the road). Fixed when: walls follow the ground
+  and end on it.
+  **Done.** Cause: `town.rs` `boundary` drew a wall's faces and capping in 8 m pieces each straight
+  between the ground at its ends (`gwall`), standing on it with nothing below, and open at the
+  ends; where the ground fell in between (a lane's cutting, the slope of Howe Top) the wall hung
+  over it. Fix: dry-stone walls (kind 5) go in 2 m pieces, 0.3 m into the ground, with closed
+  ends (`gwall_step`). After: `out/webgpu/patrol-wall-float/01-183-eye-b.png`, `02-157-eye-a.png`.
+  Left over: field walls are cut back from a lane by whole pieces in `graph::country` (V17's
+  hedges are the same code), so a wall can stop up to 4 m short of the verge with no gatepost.
+- [x] **V11 Skelby Station is a lone house on a vast concrete apron.** Done: `build_site` built
+  the station as a pub (`pub_house`, "THE COBLE" on it) on the paved 64 m square every site gets
+  plus a second concrete square, and nothing knew the line was there. Now `town/station.rs`
+  builds it from the end of the nearest `rail`: the track (shingle ballast, concrete sleepers,
+  rails) runs on from the line's drawn end to buffer stops 10 m short of Moor Road, a 4.8 m
+  platform along it on the site's side (brick face, white coping, yellow line, flags, a ramp at
+  the road end), a canopy on green columns with a valance, the station building at the road end
+  (brick under slate, doors and windows to the platform, "SKELBY STATION" over the door to the
+  forecourt, steps down), running-in boards, platform lamps, a bench, palisade fencing behind the
+  platform, along the far side of the line and across behind the buffers, and a tarmac forecourt
+  off the road with a lamp and a taxi, and at the country end a ramp off the platform down to a
+  boarded foot crossing over the line (a gate in the far fence, a STOP LOOK LISTEN board; a
+  terminus with one platform has no call for a footbridge). The rest of the site is grass and is walked at ground
+  level (`graph::site_unpaved`); the crowd waits on the forecourt (`station_spots`). After:
+  `harness/out/webgpu/patrol-station/` (`02-148-aerial`, `03-station-above`,
+  `04-station-platform`, `05-station-across`, `06-station-forecourt`, `07-station-crossing`,
+  `08-station-crossing-above`). What is left is V23.
+  Original task: No platform, canopy or track
+  beside it; the line ends short of it. `patrol-station` (`gpu-1/shots/148-place-skelby-station-front.jpg`,
+  `148-...-aerial.jpg`). Likely `town/places.rs` station builder, `graph.rs` `build_site`. Fixed
+  when: a platform with the track alongside, the apron no bigger than a forecourt.
+- [x] **V12 Staithe Steps is a 50 m wide plain of flags.** Done: nothing was laid along a footpath
+  (`layout::plot_kind` and `plots` skipped `Class::Path`), so the 2 m path ran down the middle
+  of the gap the terraces grid left for it, all of it the district's concrete. Now a path through
+  the terraces gets terraced houses facing it on both sides behind little walled front gardens
+  with grass and a flagged path to the door (`build_plot`, `terrace_garden`, the yard 2.2 m
+  shorter), and the path itself (`graph::path_surface`) has a stone edging and is stepped
+  wherever it climbs (level treads at the ground's height rounded up to whole 12 cm risers, so
+  they meet across tiles; a walled flight where steeper than 1 in 12); a park's railings no
+  longer run across it (`areas` looks along the whole piece). After:
+  `harness/out/webgpu/patrol-staithe-steps/` (`01-015-eye-a`, `02-015-aerial`, `05-steps-up`).
+  Original task: The path is a flat paved corridor tens of
+  metres wide with no steps, walls or rails. `patrol-staithe-steps` (`gpu-1/shots/015-road-staithe-steps-37-27-657-eye-a.jpg`).
+  Likely `town/graph.rs` `edge_surface` for `Class::Path` and `roads/layout.rs` plots (nothing laid
+  along a path). Fixed when: a path a few metres wide with steps where it climbs, walls or the
+  backs of plots either side.
+- [x] **V13 Railway under the bypass: a wing wall crosses the track, sleepers float.** Under the
+  bypass a brick wing wall cuts diagonally across the rails and the sleepers lie above the ballast
+  (both clients); under the Coast Road bridge the sleepers are sparse and float.
+  `patrol-rail-underbridge` (`gpu-1/shots/143-railbridge-under-skelby-bypass-eye-b.jpg`,
+  `054-railbridge-under-coast-road-eye-a.jpg`; WebGL `gl-1/shots/018-railbridge-under-skelby-bypass-eye-b.jpg`).
+  Likely `town/graph.rs` `bridges` (wing walls square to the upper road, not clear of the line)
+  and `rails`. Fixed when: the line runs clear between the abutments on sleepers bedded in ballast.
+  **Done.** Cause: `town/graph.rs` `bridges` built each abutment square to the road over it at
+  the span's end, with 9 m wing walls along that road, so at a skew crossing (the bypass meets the
+  line at about 35 degrees) the abutment and a wing wall ran across the track; and `rails` drew
+  flat strips (ballast at 0.12 m, sleepers at 0.2 m, rails at 0.26 m over the ground at the
+  4 m points) with no thickness. Fix: the abutments stand along the road or line below at its
+  clear width (`Deck::clear`), their wing walls go on along that line as long as the embankment
+  stands over the ground in front, and are solid; the track is a ballast bed at the highest
+  ground under it with shoulders down into the ground, sleepers (boxes) bedded in it every
+  metre, and rails standing on them. After: `out/webgpu/patrol-rail-underbridge/01-143-eye-b.png`,
+  `02-054-eye-a.png`.
+- [ ] **W1 WebGL: translucent streaky ghost boxes across the sky.** In nearly every WebGL shot the sky
+  carries pale, vertically streaked, semi-transparent shapes like tall boxes and roof slopes.
+  `patrol-webgl-sky` with `--client webgl` (`gl-1/shots/007-road-coast-road-0-43-1386-eye-a.jpg`,
+  `006`, `017`, `022`, `027`). Likely `game/src/backend.rs` (the sky dome's material / draw order
+  against depth) or the dome texture the core paints (`render.rs`, `tex.rs`). Fixed when: a clean
+  sky on WebGL in that shot and the `smoke` scenario.
+- [x] **W2 WebGL: tarmac reads as rippled water at grazing angles; blocky light patches on roads.**
+  From low down the road on WebGL is a field of glossy ripples, eye-level views show bright
+  specular sheets, and square lighter patches (shadow texels) lie on the carriageway.
+  `patrol-webgl-tarmac` with `--client webgl` (`gl-1/shots/007-road-coast-road-0-43-1386-low.jpg`,
+  `011`, `021` low, `030-...-eye-a.jpg`). Likely `game/src/backend.rs` road material (filtering,
+  specular) and the shadow settings in `game/src/lib.rs`. Fixed when: the low shot reads as matt
+  tarmac like the WebGPU one.
+  Done: the WebGL client bound every generated texture's flat roughness (0.5 for tarmac, under a
+  normal map of strength 3.5) and ignored the per-texel roughness map the WebGPU client uses
+  (tarmac ~0.9). `backend.rs` `Backend::new` now binds that map as the roughness texture. The
+  "light patches" were the same gloss: a specular sheet of sky inside the house shadows, not
+  shadow texels; with the road matt the shadows are solid (the CSM settings were not the cause).
+  After: `out/patrol-webgl-tarmac/01-007-low.png`, `02-030-eye-a.png` (scenario extended with the
+  030 eye-level view and 011 low).
+- [ ] **V9 Van floor is one-sided.** A camera that ended under the back of a van sees up into the cab
+  through the floor (no downward faces). Only a camera under a vehicle sees it (low chase cameras,
+  wrecks on their side). `gpu-1/shots/049-road-north-lane-39-104-1474-low.jpg`. Likely `assets/cars.py`
+  (van underbody), `render.rs` `build_car`. Fixed when: the underside is closed from below.
+  Found (not fixed): the underside is closed. The van's (and every car's) underside faces down at
+  0.31 m and the WebGPU client draws vehicle atlases from both sides (`mats.rs` `make_shipped`);
+  test `render::tests::every_car_is_closed_from_below` checks it for all eight. The patrol's low
+  camera is 0.4 m up, and the van's floor is at 0.35 m (`assets/cars.py`: the floor sits a few
+  centimetres over the underside, at the wheels' hub height), so that camera was inside the cab,
+  above the floor: what it saw was the cab from within. Twin down-facing faces were tried and
+  dropped (they z-fight on the double-sided WebGPU materials). What is left is a model question:
+  a van's load floor ought to be ~0.55 m up with the underside ~0.2 m (`cars.py` `floor_h` and the
+  body's bottom for the van, a re-bake), or the patrol's low view could stay out of vehicles.
+  Repro: `patrol-van-floor` (a van parked on Hare Ings, cameras under it at 0.22 and 0.4 m).
+- [x] **V14 Town roads at night are nearly black between lamps.** At 22:30 long stretches of the
+  Coast Road, Church Street and estate streets show almost nothing outside small lamp pools.
+  `gpu-1/shots/009-road-coast-road-2-100-391-night.jpg`, `013-place-the-ship-launch-night.jpg`,
+  `125-...-night.jpg`. Likely `webgpu/src/lights.rs` (budget, range), `sky.rs` `ambient_night`.
+  Fixed when: kerbs, house fronts and the road are readable between lamps on a lit street.
+  Done: mostly there were no lamps. `town/graph.rs` put one every fifth 6 m step, counted afresh
+  from each junction, so a stretch under ~45 m between junctions (a terrace grid, and the Coast
+  Road and other main roads through one) got none. `lamp_spots` now spaces them about 30 m by
+  length with at least one a stretch, on alternate sides, also where a road runs along a district
+  edge with houses either hand; the far stand-ins use the same spots. `webgpu/src/lights.rs`: a
+  lamp's range 30 -> 40 m and its cone 0.75/1.38 -> 1.0/1.45 rad, so neighbouring pools meet.
+  No change to exposure, tonemapping or the ambient fill. Repro `patrol-night-roads`; after:
+  `out/webgpu/patrol-night-roads/`.
+- [x] **V15 Wet ground reflections: orange "lava" puddles, dark smears under kerbs, ghosted cars.**
+  `gpu-1/shots/007-streets-the-front-10-eye-a.jpg`, `014-...-eye-b.jpg`, `069-...-eye-b.jpg`,
+  `067-place-the-wagon-and-horses-rain.jpg`. Likely `webgpu/src/surfaces.rs` + `ground.wesl` (SSR),
+  TAA in `sky.rs`. Fixed when: puddles reflect brick as brick, no dark band under kerbs, no ghost.
+  Done: `ground.wesl` swapped the sky's reflection for the scene's with Schlick's Fresnel at full
+  strength, but the lighting had added the sky with Bevy's split-sum term times the ambient
+  occlusion's specular occlusion. Where the occlusion dimmed it (near kerbs, walls, everywhere a
+  little) more sky was taken away than had been put there: the blue went below zero and was
+  clipped, leaving the brick's red as "lava" (measured: puddle R/B ~34 in linear against the
+  wall's ~3.5) and the road by the kerbs dark. The swap now uses the same term
+  (`F_AB`, `calculate_F0_dielectric`, `specular_occlusion`). Also (`reflect.wesl`): a hit on a
+  surface that does not face the ray is refused (normal prepass), and wet ground looks its hit up
+  where it was last frame by the motion vectors (`mirror_scene_late`), so a passing car is not
+  mirrored a frame behind itself; the ground's march thickness is a third of `ssr_thick`
+  (`surfaces.rs` `GROUND_THICK`; water unchanged). Note the default `wet` is 0.3, so puddles show by
+  day. Repro `patrol-wet-puddles`; after: `out/webgpu/patrol-wet-puddles/`.
+- [x] **V16 Corner pavements at estate junctions are faceted polygons.** `gpu-1/shots/004-streets-whinney-garth-estate-11-eye-a.jpg`,
+  `039-junction-beck-lane-x-howe-lane-rain.jpg`. Likely `town/graph.rs` `node_surface` (corner fan
+  with few segments). Fixed when: corners are smooth radii.
+  Done: `town/graph.rs` `node_surface`: a corner's kerb curve had 8 straight pieces, and the back
+  of its pavement, where the pavement was as wide as the kerb's radius or wider (terraces,
+  alleys), fell back to the straight line between the two ends, cutting in across the corner.
+  Now 15 pieces, and such a back is the sharp corner the two back lines make. Scenario
+  `patrol-corner-facets` (new). After: `harness/out/vfix-after/patrol-corner-facets/`.
+- [x] **V17 Field hedges cut back from lanes leave orphan stubs.** `gpu-1/shots/047-road-north-lane-39-350-1387-aerial.jpg`.
+  Likely `town/graph.rs` `country` (boundaries trimmed by `off_road`). Fixed when: hedges run to
+  the lane verge or end at a gate, no free-standing pieces.
+  Done: `country` dropped whole 8 m pieces whose middle was near a road and always one more for the
+  gate, leaving lone pieces between the gap and the lane. `boundary_runs` now finds where a
+  boundary may stand (every 2 m, its ends to 25 cm), so a hedge or wall runs to the verge, puts a
+  4 m gate only where 6 m stand either side, and drops a length under 6 m joined to neither
+  corner. Repro `patrol-fields-above`; after: `out/webgpu/patrol-fields-above/01-047-aerial.png`.
+- [x] **V18 Pasture and greens show a regular grid of brown dots from above.** `gpu-1/shots/047-...-aerial.jpg`,
+  `075-...-aerial.jpg`, `117-place-hare-ings-aerial.jpg`. Likely `tex.rs` (grass / pasture) and
+  `graph.rs` `ground_cover`. Fixed when: no visible repeat from the 30 m aerial.
+  Done: the `T_GRASS` tile (`tex.rs` `grass`, 5 m) had dark "worn muddy patches" where its noise
+  was low: the same spots in every repeat. Taken out, and the tile's light/dark spread narrowed.
+  After: `out/webgpu/patrol-fields-above/02-075-aerial.png`, `03-117-aerial.png`.
+- [x] **V19 Flat roofs of flats, parades and shops are plain untextured beige.** Done: the felt
+  was there, but the "parapet" over it was one solid box the size of the whole roof
+  (`parade0`, `deck_flats0`, the bus station's office, the school; `garage_row0`'s sat flush
+  with the felt and fought it). Now `Gen::flat_roof` lays the felt inside a coping of four
+  strips, and `roof_plant` puts soil-vent pipes, cowled extracts and on a long roof a rendered
+  tank room on it; the parades' flats have chimney stacks on their party walls. After:
+  `harness/out/webgpu/patrol-flat-roofs/` (all three). `gpu-1/shots/061-...-aerial.jpg`,
+  `064-place-skelby-market-place-aerial.jpg`, `072-...-aerial.jpg`. Likely `town.rs` flat-roof
+  builders. Fixed when: roofing felt, edges or plant on the roofs.
+- [x] **V20 Supermarkets turn a blank wall to the road.** Done: `town::supermarket` built the shop
+  in a frame that always faced south (`F::new(.., 1)`), whichever side its road was. Now it is
+  built in the site's own frame: the car park (three rows of bays, lamps, trolleys) between the
+  road and the shop, the shop at the back facing it and the road with its glazed front, an
+  entrance canopy, a trolley shelter and the place's name on a red board over the roof; the
+  facade's fascia says "OPEN 7 DAYS" rather than another shop's name. After:
+  `harness/out/webgpu/patrol-supermarket/` (all four). `gpu-1/shots/081-place-kwik-valu-front.jpg`,
+  `095-place-savemore-supermarket-front.jpg`. Likely `town/places.rs` supermarket (square to the
+  map, entrance away from the road). Fixed when: the shop front or car park faces the road.
+- [x] **V21 Blea Rigg Mine: spoil heaps and chimney untextured.** Done: `places::engine_house`
+  drew the stack as a palette-coloured tube and the heaps as palette balls. Now the stack is
+  rubble stone (`T_STONE`, as the engine house) on a square plinth with a string course and a
+  brick top (`Gen::shaft`), and the heaps are rough domes of shale and stone (`T_BANK`) sunk into
+  the ground (`Gen::heap`). After: `harness/out/webgpu/patrol-mine/` (both).
+  `gpu-1/shots/221-place-blea-rigg-mine-front.jpg`.
+  Likely `town/places.rs` `enginehouse`. Fixed when: textured stone and spoil.
+- [x] **V22 A loose strip of tarmac lies in the field beside the end of Ings Lane.** Both clients.
+  `gpu-1/shots/236-road-ings-lane-43-850-2896-aerial.jpg`, `gl-1/shots/029-...-aerial.jpg`. Likely
+  `roads/layout.rs` lanes (an overshoot stub kept) or `graph.rs` `edge_surface`. Fixed when: no
+  disconnected piece.
+- [ ] **V23 Skelby Station: what V11 left.** The station now has its track, platform, canopy,
+  building, boards, lamps, fences and forecourt (`town/station.rs`, scenario `patrol-station`).
+  Still to do: (1) a train: a two-car diesel unit stood at the platform part of the day, and now
+  and then one arriving or leaving (it would need the line drawn properly first: `graph::rails`
+  draws each authored segment as one flat quad, hundreds of metres long, with two sleepers, V13);
+  (2) people on the platform (`crowd::place_spots` puts them on the forecourt, because the
+  crowd test and `collide_circle` take the platform's collider for a wall); (3) the forecourt has
+  no dropped kerb or bellmouth from Moor Road, and the same goes for the supermarkets' car parks
+  (the site's kerb runs right round); (4) a signal at the platform end and a lamp hut, and lit
+  windows after dark (the far map has the building and platform as plain boxes,
+  `station_far`); (5) the station is a terminus with one platform and a barrow crossing: if the line is ever
+  run on north again, a second platform and a footbridge. Fixed
+  when: `patrol-station` shows a train at the platform in its morning shot and waiting
+  passengers on the platform.
+- [ ] **V2b The small beck bridges are plain slabs, and nobody can go under one.** (Left from V2,
+  a design job.) `graph::beck_bridges` builds every road-over-beck crossing alike: a flat stone
+  slab 0.45 m deep, plain parapets, square abutments, whatever the road (a country lane, the A-road
+  at Beckfoot, The Front, whose slab clears the water by only 0.15 m because the beck's level is
+  held 0.6 m under the road there). The span runs as far as the channel is 0.5 m under the road,
+  so a skew crossing gets a long bridge. The deck is the ground over the whole span
+  (`ground::span_y`), so to a man wading down the beck the ground under the bridge is the deck
+  (what that does to him has not been tried), and the water under it is not water to the
+  simulation (`water_y`). Wanted: a stone arch for the old
+  lanes and town streets, a concrete box culvert with headwalls for the narrow gills under the
+  A-roads, spans set by the channel's width, not its banks; and the way under open to a wader.
+  `patrol-beck-no-bridge`; `node patrol.mjs --only beck`. Fixed when: the crossings look like
+  the kind of road they carry, and the `beck` scenario can wade under one.
+- [x] **V24 Back yards: broken yard walls and coal houses, open lean-tos, people through the walls.**
+  Behind the High Street parade on Coble Row (Kiln Garth) the last yard of the row had no wall on
+  its open side, its coal house stood clear of the walls with no collider (a passer-by walked in
+  and through it), the walls were hollow slabs with unjoined copings; along the terrace alleys the
+  sculleries' lean-tos floated over their walls. Done: `town.rs` `yard_wall` (closed, coped,
+  solid, butting), `scullery` (gables to the roof line, flashing, fascia), `yard_gate` (planked
+  door in a frame); `town/graph.rs` `row_neighbours`/`yard_ends` (one shared wall, rows closed at
+  their ends), the coal house built into the corner and solid; `world.rs` `Cell::spill` (a wall
+  over a tile's edge is solid from the next tile too); `sim/people.rs` `steer_clear` (walkers go
+  round walls). Scenario `backyards` (`humans_in_walls == 0`).
+  Done with V7: the loose piece with the jog in it was the tarmac ground `under_road` ran on for
+  22 m past the end of Ings Lane. The lane now ends square on its own strip. It still stops 22 m
+  short of the generated lane south of it (Keld Green Lane): running it on in `network.txt` re-cut
+  the generated lane into a hook and a junction too close to another, so it is left as a dead end.
+  Scenario `patrol-ings-lane-stub` (new). After: `harness/out/vfix-after/patrol-ings-lane-stub/`.
+- [ ] **V25 The ground beside a pavement lies a step below it.** The ground is graded to the road's
+  own height right up to the back of the pavement, which stands a kerb (14 cm) above it, so a
+  forecourt, a district's paved ground or a verge meets the pavement's back edge a step down (now
+  with a concrete face, `Gen::skirt`, rather than a gap). Seen at Kiln Garth's crossroads
+  (`patrol-author-junctions`, `04-kiln-garth-sw-eye`). Likely `roads/ground.rs` `exact` (grade
+  beyond a paved road's corridor to the pavement's height; careful that the 4 m lattice does not
+  then lift the ground through the carriageway at the kerb). Fixed when: the ground meets the back
+  of the pavement level.
+- [ ] **V26 Kwik Valu's car park: the district's paved ground comes up through it in jagged
+  patches.** Seen from above (`patrol-author-junctions` area; `gpu-1/shots/081-place-kwik-valu-aerial.jpg`
+  shows it too). Likely `town/places.rs` supermarket car park drawn flat over ground that
+  follows the land. Fixed when: one car park surface.

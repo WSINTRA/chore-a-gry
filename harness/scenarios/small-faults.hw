@@ -1,4 +1,4 @@
-# The small model and texture faults of the playthrough (harness/tasks/playthrough.md, P33, P37), each where it was seen: run on both clients
+# The small model and texture faults of the playthrough (harness/tasks/playthrough/light.md, P33, P37), each where it was seen: run on both clients
 # P33: a damaged engine smokes; on WebGL its puffs stood over the car as white and black octahedra (fallback nodes; now none)
 time 16
 tp -483.4 -557.3 -1.625
