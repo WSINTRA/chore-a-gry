@@ -66,13 +66,18 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// value but whinney garth shops, market place and st hilda's church near, whose shops take their
 /// fronts from the shop fronts' lists keyed by `plot_key` (the values its author computed in a
 /// scratch merge, regenerated here).
+/// Re-blessed: the scrapyard's stacks (`scrap_stacks`): hartwell's yard near tile only. Its
+/// scrapped cars are whole shells now (panels and doors in faded colours, no wheels or glass), each
+/// lying on the roof of the one below by the shells' bounds and the bottom one on the concrete,
+/// drawn from where each stack stands instead of the tile's random sequence, the side stacks
+/// turned along their fences as their colliders always had them; far stand-in as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0xfcba601eb20fe8b8, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x1d7770584b1976cf, 0x51522236395725a5),
     ("market place", 0xf2d4819c8c91df6f, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x06b276d7689a3b0a, 0x355b10d72237b614),
     ("bus station", 0xd489bf913c6f0abd, 0x573bf759e5556992),
-    ("hartwell's yard", 0xe5cdd38a877e1c85, 0x51522236395725a5),
+    ("hartwell's yard", 0x0057543dc009cda2, 0x51522236395725a5),
     ("power station", 0xa6d95bb2714b30e0, 0x8ce9d446b6b2fe35),
     ("gas works", 0x6891d8dee41c5e8b, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),
@@ -91,4 +96,44 @@ const GOLDEN: &[(&str, u64, u64)] = &[
 #[test]
 fn every_golden_tile_of_the_landmarks_is_built_as_it_was() {
     check(&tile_hashes(TILES), GOLDEN);
+}
+
+/// Hartwell's Yard: every scrapped car in a stack lies on the one below it, by the shells' own
+/// bounds, and the bottom one on the concrete under it (no car in the air, none sunk in), and the
+/// stacks are not all alike.
+#[test]
+fn the_scrapyards_cars_lie_on_each_other_and_on_the_ground() {
+    use super::{scrap_floor, scrap_stacks, shell_bounds, shells, F};
+    let n = crate::roads::net();
+    let pl = n.layout.places.iter().find(|p| p.kind == "scrapyard").expect("Hartwell's Yard is on the map");
+    let stacks = scrap_stacks(&F::facing(pl.x, pl.z, pl.face));
+    let sh = shells();
+    assert!(stacks.len() >= 10, "{} stacks", stacks.len());
+    let (mut heights, mut flat) = (std::collections::BTreeSet::new(), 0);
+    for (x, z, _, cars) in &stacks {
+        assert!((2..=4).contains(&cars.len()), "a stack of {} at ({x:.0}, {z:.0})", cars.len());
+        heights.insert(cars.len());
+        let mut roof = None;
+        for (k, car) in cars.iter().enumerate() {
+            let s = &sh[car.shell];
+            let (bottom, top) = shell_bounds(s, &car.m);
+            if top - bottom < 0.85 {
+                flat += 1;
+            }
+            match roof {
+                None => {
+                    // its lowest points on the concrete: none in the air, none deep in the slab
+                    let gap = s.body.v.iter().chain(&s.paint.v).map(|v| car.m.transform_point(&nalgebra::Point3::from(v.position)).coords).map(|p| p.y - scrap_floor(p.x, p.z)).fold(f32::MAX, f32::min);
+                    assert!((-0.07..=0.02).contains(&gap), "the bottom car at ({x:.1}, {z:.1}) is {gap:.3} m off the concrete");
+                }
+                Some(r) => {
+                    let gap = bottom - r;
+                    assert!((-0.07..=0.03).contains(&gap), "car {k} of the stack at ({x:.1}, {z:.1}) is {gap:.3} m off the roof of the one below");
+                }
+            }
+            roof = Some(top);
+        }
+    }
+    assert!(heights.len() >= 2, "every stack as high: {heights:?}");
+    assert!(flat >= 1, "no car crushed flat");
 }
