@@ -24,6 +24,8 @@ pub mod moves;
 pub mod carry;
 pub use carry::{case_at, gear_at, Capsule, Give};
 mod way;
+/// POPS: what comes or goes near the camera in view (the harness's `pops`).
+pub(crate) mod pops;
 #[cfg(test)]
 mod traffic_tests;
 
@@ -133,6 +135,8 @@ pub struct Sim {
     /// Where the camera was then: a cut to another shot is a new picture, not a pop.
     pub(crate) trap_cam: (V3, V3),
     pub(crate) trap_pops: u32,
+    /// Anything that came, went or jumped within 80 m of the camera in view (`Sim::watch_pops`).
+    pub(crate) pops: pops::Pops,
     /// The camera the last frame was drawn from (position, target, field of view): what
     /// `in_sight` asks about. Set by the app each frame; the follow camera when not set (tests).
     pub(crate) view: Option<(V3, V3, f32)>,
@@ -241,6 +245,7 @@ impl Sim {
             trap_max: 0,
             trap_cam: (v3(0.0, 0.0, 0.0), v3(0.0, 0.0, 0.0)),
             trap_pops: 0,
+            pops: Default::default(),
             view: None,
             clean_t: 0.0,
             force_trap: false,
@@ -390,7 +395,7 @@ impl Sim {
             off,
         );
         sheep + &format!(
-            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
+            ",\"bus_dist\":{:.0},\"bus_wait\":{:.1},\"bus_stop\":\"{}\",\"on_trap\":{},\"gait\":{},\"wind\":{:.2},\"bolting\":{},\"car_broken\":{},\"boarding\":\"{}\",\"traps\":{},\"trap_dist\":{:.0},\"horses\":{},\"horses_loose\":{},\"horse_dist\":{:.0},\"horses_near\":{},\"trap_pops\":{},\"course\":\"{}\",\"course_runs\":{},\"course_gap\":{:.1},\"hare_out\":{},\"dog_kmh\":{:.0}",
             self.bus().map_or(-1.0, |b| (b.x - px).hypot(b.z - pz)),
             self.bus().and_then(|b| b.ai.as_ref()).map_or(0.0, |a| a.wait),
             self.bus().filter(|b| b.speed() < 0.6).and_then(|b| b.ai.as_ref()).filter(|a| a.wait > 0.0).and_then(|a| a.bus).and_then(crate::bus::bus_stop_at).map_or("", |s| s.name),
@@ -405,6 +410,7 @@ impl Sim {
             self.horses.len(),
             self.horses.iter().filter(|h| h.spot.roam > 0.0).count(),
             near_horse,
+            self.horses.iter().filter(|h| !h.away && (h.x - px).hypot(h.z - pz) < 100.0).count(),
             self.trap_pops,
             c.map_or("", |c| c.phase.key()),
             c.map_or(0, |c| c.runs),
@@ -715,6 +721,9 @@ impl Sim {
         self.update_camera(inp, dt);
         // BOXING HOOK: squared up, the camera holds the two of them
         self.box_camera(inp, dt);
+        // (at the end: what this step put down is seen under the same camera, so whatever a
+        // cut's step brought on is part of the new picture)
+        self.watch_pops();
     }
 }
 

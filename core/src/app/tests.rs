@@ -531,7 +531,15 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration E, the stadium over the prams: TOLD_DUMP against the prams merge's differs in
     // frame 1's `places` `areas` and `lm` only, exactly as the branch's own TOLD_DUMP against its
     // base (2de5d66 -> 173e6eb)
-    const GOLDEN: u64 = 0xe42393a1813990a6;
+    // + pops (playthrough.md P57, P58: `sim/pops.rs`, what comes, goes or jumps within 80 m of
+    // the camera in sight): the snapshot's new `pops` (0 all run), `pop_last`, `people_pops` (1
+    // from frame 166, the lad `gang lookout` puts down 16 m off; 6 from 461, where `stealth off`
+    // lets the docks' people back) and `horses_near` (0, 2 for the nine frames at The Green).
+    // TOLD_DUMP against its base (175c09a, 0xe42393a1813990a6) differs in those four fields
+    // only, in each of the 640 snapshots; with them taken out the lines are the same. (The
+    // crowd's wait for the camera to be off a spot when the day turns draws nothing and does
+    // not happen here: the hour is set once, at frame 0)
+    const GOLDEN: u64 = 0xebaf156d849b6acc;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -1,0 +1,45 @@
+# The horses on The Green stay while he is about, at dusk (playthrough intD "horses 10 -> 2 at once with one 59 m away": the count was of every horse in the loaded tiles, and the 8 that went were Cob Close's and the Fair Field's, in a tile dropped 440 m behind him). Stood and walked 40 to 80 m from the cob and the mare, on Garth Road, Crane Road and Back Green: `horses_near` (those within 100 m of him) stays 2, the nearest stays the same horse, and nothing comes, goes or jumps within 80 m of the camera in sight (`pops`)
+hud off
+time 19.5
+# Garth Road, 64 m from the cob, then north along it to 43 m and back
+tp -82 5 0
+wait 2
+state garth-start
+expect horses_near == 2
+expect horse_dist > 40
+hold w 10
+state garth-north
+expect horses_near == 2
+mouse 1309 0 1.5
+hold w 10
+state garth-back
+expect horses_near == 2
+# stood, turned to look over The Green at them (north-north-east), for 15 s
+mouse -1108 0 1
+wait 15
+state garth-stood
+shot garth-looking
+expect horses_near == 2
+# Crane Road, by Maureen's door, 48 m off: stood, then along it and back
+tp -100 -51 1.57
+wait 2
+state crane-start
+expect horses_near == 2
+wait 10
+hold w 8
+mouse 1309 0 1.5
+hold w 8
+state crane-back
+expect horses_near == 2
+# Back Green, south of them, 59 m off
+tp -52 -110 0
+wait 2
+hold w 8
+mouse 1309 0 1.5
+hold w 8
+state back-green
+shot back-green
+expect horses_near == 2
+expect horse_dist > 25
+expect pops == 0
+expect trap_pops == 0

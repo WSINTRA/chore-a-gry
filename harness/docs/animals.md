@@ -37,8 +37,8 @@ horse has left for cantering), `bolting`, `car_broken` (the trap has shed a whee
 (`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
 cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
 = none), `trap_pops` (how many NPC traps have come or gone where the camera could see them:
-traffic comes on and is cleared away out of sight, so it stays 0), `horses`, `horses_loose`,
-`horse_dist`, and for the nearest coursing field `course`
+traffic comes on and is cleared away out of sight, so it stays 0), `horses` (every horse in the loaded tiles, out to 400 m and more: it changes when a far tile with a field of horses is made or dropped), `horses_loose`,
+`horse_dist`, `horses_near` (those within 100 m of him and not away: the ones he could be looking at; scenario `green-horses`), and for the nearest coursing field `course`
 (`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
 last course, metres), `hare_out`, `dog_kmh`.
 

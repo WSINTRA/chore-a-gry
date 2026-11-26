@@ -199,7 +199,7 @@ function serve() {
 // (an init script: it runs before main.js, wraps window.hw when main.js sets it, and steers the
 // player when a journey is under way)
 const LOG_KEYS = ['t', 'fps', 'x', 'y', 'z', 'heading', 'speed', 'hp', 'dead', 'ragdoll', 'in_car', 'car_kmh', 'car_hp', 'car_tilt', 'car_wet', 'car_upper', 'boarding', 'heat', 'cops', 'cars', 'humans', 'humans_in_walls', 'props', 'cells', 'nodes', 'district', 'place', 'street', 'cam', 'cam_yaw', 'hour', 'move', 'on', 'air_h', 'ahead', 'stamina', 'prompt', 'time_scale',
-  'job', 'job_stage', 'job_stages', 'job_text', 'job_tx', 'job_tz', 'job_dist', 'job_last', 'job_in_car', 'job_timer', 'box_lock', 'box_foes', 'box_kos', 'box_landed', 'box_taken', 'bout', 'bout_result', 'gang_cars', 'gang_threat', 'gang_lads', 'search', 'searches', 'traps', 'horses', 'trap_dist', 'horse_dist', 'trap_pops', 'on_trap', 'gait', 'swim', 'stealth', 'alarm', 'caught', 'indoor', 'room', 'fov',
+  'job', 'job_stage', 'job_stages', 'job_text', 'job_tx', 'job_tz', 'job_dist', 'job_last', 'job_in_car', 'job_timer', 'box_lock', 'box_foes', 'box_kos', 'box_landed', 'box_taken', 'bout', 'bout_result', 'gang_cars', 'gang_threat', 'gang_lads', 'search', 'searches', 'traps', 'horses', 'trap_dist', 'horse_dist', 'horses_near', 'trap_pops', 'pops', 'pop_last', 'people_pops', 'on_trap', 'gait', 'swim', 'stealth', 'alarm', 'caught', 'indoor', 'room', 'fov',
   'story_scene', 'story_stage', 'story_stage_id', 'story_n', 'story_mode', 'story_cut', 'story_shot', 'story_line', 'story_control', 'story_errors']
 const LONG_KEYS = ['story_flags', 'story_known', 'story_words', 'story_done', 'story_text']
 const HUD_IDS = ['map', 'job', 'prompt', 'toast', 'big', 'sobj', 'choices', 'fight', 'search', 'banner', 'heat', 'cash', 'weapon', 'rep', 'gang', 'radio', 'work', 'hp', 'ar', 'st', 'spd', 'carhp', 'district', 'street', 'stitle', 'spaper']
@@ -1461,6 +1461,17 @@ function analyse(dir, sceneLabel) {
       // (traps: the game counts those that come or go in sight, `trap_pops`; the count of traps
       // about changes with one far off and out of sight as often as not)
       if (s.trap_pops !== undefined && prev.trap_pops !== undefined && s.trap_pops > prev.trap_pops) add({ t: s.vt, severity: 'med', category: 'popin', title: `a horse and trap came or went in sight (trap_pops ${prev.trap_pops} -> ${s.trap_pops})`, detail: `traps ${prev.traps} -> ${s.traps}, nearest ${s.trap_dist} m; check the frame`, key: `trappop ${s.story_stage_id}` })
+      // (anything within 80 m of the camera, in sight, coming, going or jumping in a step: the
+      // game watches for it itself, `pops` (core/src/sim/pops.rs). The counts of the whole
+      // loaded town change whenever a tile 240 to 480 m off is made or dropped, which is what
+      // the older checks below took for pops (intD: "horses 10 -> 2" was the Cob Close and Fair
+      // Field tile dropped 440 m behind him): they are only for logs from before the field.)
+      if (s.pops !== undefined && prev.pops !== undefined) {
+        if (s.pops > prev.pops) add({ t: s.vt, severity: 'med', category: 'popin', title: `${s.pop_last} in one frame, in sight of the camera (pops ${prev.pops} -> ${s.pops})`, detail: `${s.place || s.street || ''}; check the frame`, key: `pops ${(s.pop_last || '').split(' ').slice(0, 2).join(' ')} ${s.story_stage_id}` })
+        if (s.people_pops > prev.people_pops) add({ t: s.vt, severity: 'low', category: 'popin', title: `somebody came, went or jumped in one frame within 80 m in sight (people_pops ${prev.people_pops} -> ${s.people_pops})`, detail: `last: ${s.pop_last}; ${s.place || s.street || ''}`, key: `peoplepops ${s.story_stage_id}` })
+        prev = s
+        continue
+      }
       for (const [k, dk, near] of [['horses', 'horse_dist', 60], ['traps', 'trap_dist', 60]]) {
         if (k === 'traps' && s.trap_pops !== undefined) continue
         if (s[k] !== undefined && prev[k] !== undefined && s[k] !== prev[k]) {

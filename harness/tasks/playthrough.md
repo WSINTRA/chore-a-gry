@@ -173,6 +173,48 @@ from `report.html` and from the frames.
   off). `in_sight` reads the camera the frame was drawn from (`Sim::view`). Test
   `traffic_comes_on_out_of_sight`; `fix-handover-3` has no trap `popin`. Not this rule, left as
   it was: the trees popping in on Viaduct Road (07) are the town's tree detail (`town/dress.rs`).
+- [x] **P57 The horses at The Green go from 10 to 2 at once with him 59 m away.** Batch `intD`,
+  `continuous` 54:17, driving north up Garth Road at dusk past Number 31.
+  **Done (nothing went at The Green).** Cause: the log's `horses` counts every horse in the
+  loaded tiles. At that frame `cells` went from 100 to 95 as he crossed z = 0 and the row of tiles
+  at z 400 to 480 was dropped, 440 m behind him: Cob Close's loose cobs and the Fair Field's five.
+  `horse_dist` stayed 59 m (the cob on The Green) and The Green's two stayed. Horses are drawn
+  only within 210 m (`HORSE_VIEW`) and tiles go past 400 m, so none went in view. The finding was
+  the tool's: it took a whole-town count changing with a horse 59 m off for a pop. Fix: the game
+  now watches what comes, goes or jumps within 80 m of the camera in sight itself (`pops`,
+  `pop_last`, `core/src/sim/pops.rs`), and the playthrough reports that, not the counts.
+  `horses_near` (within 100 m of him) is for scenarios. Tests
+  `the_horses_on_the_green_stay_while_he_is_about` (stood 60 m off, then two laps 40 to 80 m
+  round them at dusk: the same two horses throughout, no pops) and
+  `nothing_pops_in_near_the_camera_across_the_tiles` (Garth Road to The Green as driven at
+  54:17: 8 horses come or go, the nearest 444 m off). Scenario `green-horses` (stood and walked
+  on Garth Road, Crane Road and Back Green, 25 to 64 m off at dusk: `horses_near` 2 at every
+  stand, `pops` 0).
+- [x] **P58 Seam Row: props +63 and cars -14 in one frame.** Batch `intD`, `continuous` 5:06
+  and 5:26 (01's walk). **Done (nothing popped near him).** Cause: tile edges, not the props'
+  detail ring, parked cars or the stable keys. At 5:06 he crossed x = -160. The props of the
+  column of tiles made 320 m ahead joined the list (props are drawn only inside 150 m of him,
+  `render::sync_props`). Then the half-second clean-up took away the cars and props standing in
+  the column dropped 400 m behind (car-park and site cars, `Cell::parked`; the kerb cars,
+  `parked`, did not change). `cells` stayed 99 because a column was made as one went, so the
+  tool's "no cells loading" was wrong. 5:26 is the same at z = -320. Checked across other edges
+  too: `nothing_pops_in_near_the_camera_across_the_tiles` walks and drives Seam Row, the
+  playthrough's own walk, Garth Road, the High Street, the Coast Road and Langrigg Road (88 tile
+  edges): no car, prop, horse, sheep or stray comes, goes or jumps within 80 m of the camera in
+  sight. Of everything that comes or goes, the nearest prop is 322 m off, horse 360 m, sheep
+  321 m, and car 75 m (out of sight: traffic and kerb cars behind him). Scenario `boundaries`
+  (Seam Row walked over x = -160, Garth Road driven at dusk, the High Street: `pops` 0,
+  `trap_pops` 0, `cars_gone_in_sight` 0). Playthrough batch `popin`, 01 played alone with the
+  new detector: 12 tiles crossed, `pops` 0, no `popin` finding.
+- [ ] **P59 Passers-by come on 55 m from him in view.** Seen by `people_pops` (low `popin` in
+  the playthrough). `spawn_ped_graph` (`core/src/sim/graph.rs`) puts a passer-by on any pavement
+  55 to 200 m from him, whichever way the camera looks. The routes of
+  `nothing_pops_in_near_the_camera_across_the_tiles` see up to 13 a drive, 50 to 79 m off. Leaving out spots within 100 m in sight (`Sim::seen_near`) fixes it, but it reshuffles the
+  town's random draws: `a_crowd_with_prams_never_overlaps_and_still_gets_about` then walks a pram
+  into a wall at (-604, -737) (frame 3133, seed 41). That is a pram-routing fault to fix first.
+  Done for the people at places: when the part of the day turns, a new one whose spot the camera
+  can see within 100 m waits until it cannot, or for a new picture (`crowd_manage`, test
+  `the_part_of_the_day_changes_who_is_about`).
 ## Cut scenes and conversations badly staged
 
 - [x] **P11 The game's first shots are of a wall.** `gpu-1/01-out` release cut shots #0 (0:00-0:09,

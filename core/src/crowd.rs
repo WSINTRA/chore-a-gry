@@ -107,6 +107,9 @@ pub struct Crowd {
     pub(crate) t: f32,
     /// Who is at a place, by human id: asked by person (`stay`), never walked.
     stays: std::collections::BTreeMap<u32, Stay>,
+    /// Spots (block, index) the turn of the day filled while the camera could see them: put
+    /// down once it cannot (`crowd_manage`).
+    pub(crate) waiting: Vec<((i32, i32), usize)>,
 }
 
 impl Crowd {
@@ -511,6 +514,27 @@ impl Sim {
             }
         }
         let mut count = self.humans.iter().filter(|h| self.crowd.stay(h.id).is_some() && !h.dead).count();
+        // a new picture: whoever is waiting may be put down where the camera can see
+        let fresh = self.new_picture();
+        // those waiting for the camera to be off their spot (the day turned while he was
+        // looking): put down once it is, if their block is still filled for this part of the day
+        // and nobody is there
+        let mut lists: std::collections::HashMap<(i32, i32), Vec<Spot>> = Default::default();
+        for (k, idx) in std::mem::take(&mut self.crowd.waiting) {
+            if self.crowd.cells.get(&k).map(|c| c.0) != Some(now) || count >= CROWD_MAX {
+                continue;
+            }
+            let Some(s) = lists.entry(k).or_insert_with(|| spots(k.0, k.1)).get(idx).copied() else { continue };
+            if s.when & now == 0 || self.in_closed(s.x, s.z) || self.humans.iter().any(|h| self.crowd.stay(h.id).is_some_and(|st| st.cell == k && st.idx as usize == idx)) {
+                continue;
+            }
+            if !fresh && self.seen_near(s.x, s.z) {
+                self.crowd.waiting.push((k, idx));
+                continue;
+            }
+            self.crowd_put(k, idx, &s);
+            count += 1;
+        }
         for r in 0..=FILL_R {
             for di in -r..=r {
                 for dj in -r..=r {
@@ -553,49 +577,62 @@ impl Sim {
                         if prev.is_some_and(|(b, n)| s.when & b != 0 && (n || idx % 2 == 0)) {
                             continue;
                         }
-                        let i = self.spawn_human(HKind::Ped, s.x, s.z);
-                        let t = self.rng.range(1.0, 8.0);
-                        let h = &mut self.humans[i];
-                        // the busker is himself; anybody else is somebody of this part of the
-                        // town (nobody with a pram or a trolley sits on a bench, stands in a
-                        // queue, where there is no room for it, or plays football)
-                        let raw = h.look;
-                        h.look = match s.act {
-                            Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
-                            Act::Kick => h.look,
-                            // the drinkers: ordinary townspeople, mostly men
-                            Act::Drink | Act::DrinkSat => crate::garden::drinker_look(h.look, s.x, s.z),
-                            _ => {
-                                let l = crate::sim::folk_look(h.look, s.x, s.z);
-                                let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
-                                let room = crate::sim::gear_at(l, s.x, s.z, s.face).map_or(true, |c| c.discs().iter().all(|d| !self.world.blocked(d.0, d.1, c.r)));
-                                if carts && (matches!(s.act, Act::Sit | Act::Queue) || !room) { h.look } else { l }
-                            }
-                        };
-                        // going to the match: a plain townsperson's look (no prams), the scarf,
-                        // one in three in the striped shirt, home or away; the stewards in hi-vis
-                        match s.kit {
-                            Kit::Fan => {
-                                h.look = match raw % 9 {
-                                    0 | 1 => raw - raw % 10 + 3,
-                                    2 => raw - raw % 10 + 2,
-                                    // (not in a workman's hi-vis: that is the stewards')
-                                    _ if raw % 10 == 7 => raw - 1,
-                                    _ => raw,
-                                };
-                                h.scarf = true;
-                            }
-                            Kit::Steward => h.look = raw - raw % 10 + 7,
-                            Kit::Plain => {}
+                        // the day turned: somebody new on a spot the camera can see within 100 m
+                        // waits until it is off it (`pops`), unless this is a new picture. (A
+                        // block coming into range, 160 m off and more, or filled in full at 80 m
+                        // and more, is filled at once.)
+                        if prev.is_some_and(|p| p.0 != now) && !fresh && self.seen_near(s.x, s.z) {
+                            self.crowd.waiting.push((k, idx));
+                            continue;
                         }
-                        h.heading = s.face;
-                        h.y = ground_y(s.x, s.z);
-                        self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+                        self.crowd_put(k, idx, s);
                         count += 1;
                     }
                 }
             }
         }
+    }
+
+    /// Somebody put down on spot `idx` of block `k` (`crowd_manage`).
+    fn crowd_put(&mut self, k: (i32, i32), idx: usize, s: &Spot) {
+        let i = self.spawn_human(HKind::Ped, s.x, s.z);
+        let t = self.rng.range(1.0, 8.0);
+        let h = &mut self.humans[i];
+        // the busker is himself; anybody else is somebody of this part of the
+        // town (nobody with a pram or a trolley sits on a bench, stands in a
+        // queue, where there is no room for it, or plays football)
+        let raw = h.look;
+        h.look = match s.act {
+            Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
+            Act::Kick => h.look,
+            // the drinkers: ordinary townspeople, mostly men
+            Act::Drink | Act::DrinkSat => crate::garden::drinker_look(h.look, s.x, s.z),
+            _ => {
+                let l = crate::sim::folk_look(h.look, s.x, s.z);
+                let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
+                let room = crate::sim::gear_at(l, s.x, s.z, s.face).map_or(true, |c| c.discs().iter().all(|d| !self.world.blocked(d.0, d.1, c.r)));
+                if carts && (matches!(s.act, Act::Sit | Act::Queue) || !room) { h.look } else { l }
+            }
+        };
+        // going to the match: a plain townsperson's look (no prams), the scarf,
+        // one in three in the striped shirt, home or away; the stewards in hi-vis
+        match s.kit {
+            Kit::Fan => {
+                h.look = match raw % 9 {
+                    0 | 1 => raw - raw % 10 + 3,
+                    2 => raw - raw % 10 + 2,
+                    // (not in a workman's hi-vis: that is the stewards')
+                    _ if raw % 10 == 7 => raw - 1,
+                    _ => raw,
+                };
+                h.scarf = true;
+            }
+            Kit::Steward => h.look = raw - raw % 10 + 7,
+            Kit::Plain => {}
+        }
+        h.heading = s.face;
+        h.y = ground_y(s.x, s.z);
+        self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
     }
 
     /// Where somebody sat at a spot near (`x`, `z`) sits on the bench there: on its seat (its
@@ -912,10 +949,22 @@ mod tests {
         s.player.x = cx + 20.0;
         s.player.z = cz - 38.0;
         let inp = Input::default();
+        // (the day turns while he looks at the pub: those it brings wait until the camera is
+        // off their spots, so he looks away for a few seconds and back; nobody comes or goes
+        // near the camera in view meanwhile)
         let mut count = |s: &mut Sim, hour: f32| {
             s.hour = hour;
-            for _ in 0..60 {
+            let p0 = s.pops.people;
+            for k in 0..240 {
+                if (60..150).contains(&k) {
+                    s.cam.yaw += std::f32::consts::PI / 90.0;
+                } else if k >= 150 {
+                    s.cam.yaw -= std::f32::consts::PI / 90.0;
+                }
                 s.step(&inp, 1.0 / 30.0);
+            }
+            if hour != 7.0 {
+                assert_eq!(s.pops.people, p0, "somebody came on in view at {hour}: {}", s.pops.last);
             }
             people_at(s, (p.ci, p.cj)).len()
         };

@@ -84,6 +84,7 @@ the High Street, a crescent, a close, a roundabout, the docks, the bypass), `new
 (the grade-separated junction from the air, driven over and under), `bus` (the 12 Circular
 doing two stops), `boards` (every work board), `estate` (a dense council estate, for the look
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up), `backyards` (shop yards and coal houses on Coble Row, sculleries and yard doors along a back alley, nobody inside a wall). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
+`boundaries`: walking and driving across the tiles' edges (Seam Row, Garth Road, the High Street), nothing coming or going near the camera in view (`pops`, `core/src/sim/pops.rs`); `green-horses`: the horses on The Green stay while he stands and walks 40 to 80 m from them (`horses_near`).
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
