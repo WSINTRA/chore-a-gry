@@ -1171,6 +1171,13 @@ async function play(browser, base, todo, dir, label) {
             const over = String(s.story_done || '').split(',').includes(sc.id)
             if (!ok && a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode') && s.story_n > n0))) ok = true
             if (ok || (await call('clock')) >= limit) break
+            // waiting for a job to be done with it still on and its next target away from him (a
+            // scenario writes as many `job goto` as its seed needed; a stall's sales are three
+            // to five): go on with it, as a player would
+            if (!noTravel && a[0] === 'job_last' && s.job && s.job !== 'story' && (s.job_dist ?? 0) > 3 && !(opts.days && !s.in_car && s.job_dist > 150)) {
+              await travel('job', 'job', 'job goto')
+              continue
+            }
             if (Date.now() - wallStart > MAX_MIN * 60000) break
             if (Date.now() - pollAt > 1500) { pollAt = Date.now(); await drain() }
             await wait(1 / 15)
@@ -1197,7 +1204,7 @@ async function play(browser, base, todo, dir, label) {
             if ((await snap()).dead) await awaitUp(`before "${st.raw}"`)
             await ev('cmd', st.raw); await call('cmd', st.raw); await wait(0.08)
           }
-          else chapter.warnings.push(`step not understood: ${st.raw}`)
+          else { chapter.warnings.push(`step not understood: ${st.raw}`); await ev('step_skipped', { step: st.raw, scene: sc.id }) }
       }
     } catch (e) {
       chapter.warnings.push(`step failed "${st.raw}": ${String(e).slice(0, 200)}`)
@@ -1616,6 +1623,10 @@ function tagSources(F, events, snaps) {
   const jumpedStage = new Map()
   for (const e of tools) if (moved(e) && notGame(e.data.why) && e.data.n !== null && !jumpedStage.has(e.data.n)) jumpedStage.set(e.data.n, [e.vt, e.data.why])
   const knocks = events.filter((e) => (e.type === 'ap_hit' || e.type === 'ap_stuck') && e.data.mode === 'drive').map((e) => e.vt)
+  // a scenario step the tool does not play (`record demo`: the scenario's own made-up record):
+  // what the scenario waits for after it, until the next scene, may hang on it
+  const scenes = events.filter((e) => e.type === 'scene').map((e) => e.vt)
+  const skipped = events.filter((e) => e.type === 'step_skipped').map((e) => [e.vt, scenes.find((t) => t > e.vt) ?? Infinity, e.data.step])
   for (const f of F) {
     let why = null
     if (f.presetSource) { f.source = f.presetSource; if (f.presetWhy) f.sourceWhy = f.presetWhy; delete f.presetSource; delete f.presetWhy; continue }
@@ -1623,8 +1634,9 @@ function tagSources(F, events, snaps) {
     else if (f.category === 'travel' && !/did not complete|when ride stage/.test(f.title)) why = /^blocked/.test(f.title) ? 'the driver was blocked (look at the frames for a game obstacle)' : 'a journey of the tool failed'
     else if (['teleport', 'camera', 'popin'].includes(f.category)) { const j = jumpSpans.find(([a, b]) => f.vt >= a && f.vt <= b); if (j) why = `the tool's jump (${j[2]})` }
     else if (['timeout', 'check', 'stuck', 'objective'].includes(f.category)) {
-      const j = jumpedStage.get(f.n)
+      const j = jumpedStage.get(f.n), sk = skipped.find(([a, b]) => f.vt >= a && f.vt <= b + 2)
       if (j) why = `the tool jumped in this stage (${j[1]})`
+      else if (sk && f.category !== 'stuck') why = `the tool did not play the scenario's \`${sk[2]}\` before it`
       else if (f.category === 'objective' && /did not go down/.test(f.title) && knocks.some((t) => t >= f.vt - 5 && t <= f.vt + 65)) why = 'the driver was blocked'
     } else if (['death', 'joblost', 'car', 'geometry'].includes(f.category)) {
       if (knocks.filter((t) => t <= f.vt + 1 && t >= f.vt - 45).length >= 2) why = 'the driver hit things again and again just before'
