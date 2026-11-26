@@ -95,11 +95,36 @@ pub(super) fn lineup(sim: &mut Sim) {
     }
 }
 
+/// Cobs stood in a row beside the player, side on: `cobs` one of every coat with the markings
+/// each has always had, `cobs marks [coat]` one coat (a bay unless given) in eight markings.
+pub(super) fn cobs(sim: &mut Sim, word: &str, coat: u8) {
+    use crate::coats::{self, Marks};
+    let (x, z, h) = (sim.player.x, sim.player.z, sim.player.heading);
+    // along the player's right, three metres off, each facing his way
+    let (fx, fz) = (h.sin(), h.cos());
+    let (rx, rz) = (-fz, fx);
+    let row: Vec<(u8, Marks)> = if word == "marks" {
+        let coat = coats::clamp(coat as u32);
+        [(0, [0, 0, 0, 0]), (1, [1, 1, 1, 1]), (2, [0, 0, 2, 2]), (3, [3, 3, 3, 3]), (4, [5, 5, 5, 5]), (1, [5, 0, 0, 0]), (3, [0, 2, 4, 4]), (4, [1, 3, 5, 2])]
+            .into_iter()
+            .map(|(f, l)| (coat, Marks::new(f, l)))
+            .collect()
+    } else {
+        (0..coats::COATS as u8).map(|c| (c, Marks::NONE)).collect()
+    };
+    let n = row.len() as f32;
+    for (k, (coat, marks)) in row.into_iter().enumerate() {
+        let along = (k as f32 - (n - 1.0) / 2.0) * 3.2;
+        let (hx, hz) = (x + fx * along + rx * 6.0, z + fz * along + rz * 6.0);
+        sim.spawn_horse(hx, hz, h, coat, marks);
+    }
+}
+
 /// Every harness command `App::command` knows, by its first word. The harness passes these
 /// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
 /// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "cap", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "sheep", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
+    "tp", "face", "look", "speed", "seed", "time", "cap", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "cobs", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "sheep", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
 ];
 
 impl App {
@@ -199,6 +224,7 @@ impl App {
                 }
             }
             "lineup" => lineup(s),
+            "cobs" => cobs(s, word, g(0, 1.0) as u8),
             "spawn" if word == "bus" => {
                 let (x, z) = (s.player.x, s.player.z);
                 s.bus_before_stop(x, z);
@@ -218,7 +244,8 @@ impl App {
                     _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
                 };
                 let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
-                // a trap takes a coat (0 piebald, 1 bay, 2 skewbald, 3 grey) and stands square across
+                // a trap takes a coat (`coats`: 0 piebald, 1 bay, 2 skewbald, 3 grey, ...) and
+                // stands square across
                 let (col, yaw) = if kind == Trap { (g(0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2) } else { (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2) };
                 s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
             }

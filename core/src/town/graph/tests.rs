@@ -107,7 +107,7 @@ impl Hash {
         for h in &c.horses {
             [h.x, h.z, h.roam].map(|x| self.m(x));
             [h.yaw, h.scale].map(|x| self.k(x));
-            self.n(h.coat as i64);
+            self.n(h.coat as i64 | (h.marks.0 as i64) << 8);
         }
         for s in &c.sheep {
             [s.x, s.z].map(|x| self.m(x));

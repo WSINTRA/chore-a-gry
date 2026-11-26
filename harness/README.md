@@ -220,7 +220,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | File | Commands | Snapshot fields |
 | --- | --- | --- |
 | [game.md](docs/game.md) | the player, the camera, the hour: `tp face look orbit photo aerial place street placecam speed seed time gfx`; vehicles and people: `spawn mount cartp carhp show burn ignite lineup ped heat knock hp cash weapon`; `goto plate` and the other signs | where he is, his health, cash and car, heat, counts, the camera, the hour, `place`, `street` |
-| [animals.md](docs/animals.md) | `spawn trap`, `spawn bus`, `traffic`, `watch`, `bolt`, `goto loose` and the other fields, `goto sheep`, `sheep`, `course` | the trap and horse, horses, sheep, coursing, the bus |
+| [animals.md](docs/animals.md) | `spawn trap`, `spawn bus`, `traffic`, `cobs`, `watch`, `bolt`, `goto loose` and the other fields, `goto sheep`, `sheep`, `course` | the trap and horse, horses, sheep, coursing, the bus |
 | [jobs.md](docs/jobs.md) | `job rep own progress` | `rep`, the boards, the `job_*` fields |
 | [story.md](docs/story.md) | `story act`; `node cutscenes.mjs` (cut-scene videos) and `node mouth.mjs` (lip sync measured against the takes; scenario `lips`) | the `story_*` fields, `mouth` and `mouth_other` |
 | [fight.md](docs/fight.md) | `box` | `fists`, the `box_*` fields, `bout` |
@@ -325,8 +325,9 @@ bridge at (-905, 548)). The player starts at (-72.7, 16) on Garth Road beside a 
 at (-75, 16). The Green, with the wagon and horse, is round (-40, -40). Horses: the player's cob
 (-52.5, -51.5) and a neighbour's skewbald mare (-21, -60) on The Green, a tethered cob on some
 greens and lane verges, loose cobs on Cob Close (-110, 456) and Lonnen Field (-1480, -440), five
-tethered at the Fair Field (-290, 432); coursing on Hare Ings (-1000, 205) (`goto loose`,
-`goto green`, `goto verge`, `goto course`).
+tethered at the Fair Field (-290, 432) and nine more in a line behind them, so that every coat
+(`core/src/coats.rs`) is there; coursing on Hare Ings (-1000, 205) (`goto loose`, `goto green`,
+`goto verge`, `goto course`).
 
 | Place | x, z | | Place | x, z |
 | --- | --- | --- | --- | --- |

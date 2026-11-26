@@ -191,7 +191,7 @@ impl Mirror {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn apply(&mut self, scene: &mut gfx::Scene, cull: bool, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, commands: &mut Commands, meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
+    pub fn apply(&mut self, scene: &mut gfx::Scene, cull: bool, mats: &mut Mats, materials: &mut Assets<StandardMaterial>, paints: &mut Assets<Paint>, marked: &mut Assets<crate::mats::MarkedMat>, commands: &mut Commands, meshes: &mut Assets<Mesh>, binds: &mut Assets<SkinnedMeshInverseBindposes>, nodes: &mut Query<(&mut Transform, &mut Visibility), With<NodeTag>>) {
         let Changes { removed, created, relinked, dirty } = scene.take_changes();
         for h in &removed {
             self.seen.gone.push(h.0);
@@ -226,7 +226,7 @@ impl Mirror {
                 if let Some(s) = skins.next() {
                     e.insert(s);
                 }
-                mats.get(n.surfs[0].1, materials, paints).insert(&mut e);
+                mats.get(n.surfs[0].1, materials, paints, marked).insert(&mut e);
                 if !n.shadows {
                     e.insert(NotShadowCaster);
                 } else if shadow_free(&n.surfs[0].1, n.range) {
@@ -246,7 +246,7 @@ impl Mirror {
                     if let Some(s) = skins.next() {
                         c.insert(s);
                     }
-                    mats.get(*mat, materials, paints).insert(&mut c);
+                    mats.get(*mat, materials, paints, marked).insert(&mut c);
                     if !n.shadows {
                         c.insert(NotShadowCaster);
                     } else if shadow_free(mat, n.range) {

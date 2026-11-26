@@ -1,0 +1,60 @@
+# The cobs' coats and markings (core/src/coats.rs, assets/horse.py, webgpu/src/marks.wesl): every
+# coat in a row, one coat in eight markings, the Fair Field's two tether lines (every coat), the
+# grazing mix in a pasture, and a trap's cob.
+time 11
+hud off
+# every coat, side on, in the open east of the Fair Field (-290, 432), from piebald at the south
+# end of the row (z 412.8) to tri-coloured at the north (z 451.2), 3.2 m apart
+tp -244 432 0
+wait 2
+cobs
+wait 2
+photo -241 1.5 416 -250 0.9 416
+shot coats-piebald-bay-skewbald
+photo -241 1.5 425.6 -250 0.9 425.6
+shot coats-grey-chestnut-flaxen
+photo -241 1.5 435.2 -250 0.9 435.2
+shot coats-black-roan-dun
+photo -241 1.5 446.4 -250 0.9 446.4
+shot coats-palomino-dapple-spotted-tri
+expect horses >= 26
+# one coat, a bay, in eight markings, in the open west of the field: none; star and coronets;
+# stripe and hind pasterns; blaze and socks; bald face and stockings; star and one stocking;
+# blaze, a pastern and hind half stockings; bald face and four legs different
+tp -324 432 0
+wait 2
+cobs marks 1
+wait 2
+photo -324 1.5 425.6 -330 0.9 425.6
+shot marks-1-2-3
+photo -324 1.5 433.6 -330 0.9 433.6
+shot marks-4-5-6
+photo -324 1.5 441.6 -330 0.9 441.6
+shot marks-7-8
+photo -326.8 1.2 435.6 -330 0.6 435.4
+shot marks-faces
+# the same on a chestnut, at the field's north-west
+tp -324 470 0
+wait 2
+cobs marks 4
+wait 2
+photo -324 1.5 468 -330 0.9 468
+shot marks-chestnut
+# the fair's own two lines, from the tea tent's side
+photo -290 2.2 442 -290 0.8 425
+shot fair-lines
+# the grazing mix in a pasture (the nearest with cobs loose in it)
+photo off
+goto loose
+wait 3
+shot pasture
+# a trap's cob on the lanes
+traffic trap 3
+wait 2
+watch trap 80 6 1.7
+wait 1.5
+shot trap-side
+watch trap 20 5 1.8
+wait 1
+shot trap-front
+expect fps > 15

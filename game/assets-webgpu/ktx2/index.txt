@@ -15,8 +15,17 @@ cart
 hare
 horse
 horse_bay
+horse_black
+horse_blueroan
+horse_chestnut
+horse_chestnut_flaxen
+horse_dapple
+horse_dun
 horse_grey
+horse_palomino
 horse_skewbald
+horse_spotted
+horse_tricolour
 hound
 hound_blacktan
 hound_brindle

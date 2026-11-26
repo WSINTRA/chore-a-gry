@@ -21,6 +21,8 @@
 //! - `<name>.hwm.z`: the mesh file, zlib-compressed (the static server does not compress).
 //! - a model baked with an ID pass (`<name>_id.png`, the skinned characters: `ids.rs`) gets its
 //!   material ID in the red of `<name>_r.png` instead, and a fourth channel: see `ids.rs`.
+//! - a model baked with a markings mask (`<name>_mk.png`, the horse: assets/MAPS.md, "Markings")
+//!   gets the mask in the red of `<name>_r.png` instead, halved to its size.
 //! - `skin_lut.png`: the skin's scattering table (`ids.rs`), compiled into the WebGPU client.
 //!
 //! The colour atlases are downloaded as delivered (`assets/<name>.png`).
@@ -148,7 +150,10 @@ fn main() {
         // the ID pass that goes into a roughness map (`ids.rs`)
         let id_src = src.join(file.replace("_r.png", "_id.png"));
         let ids = kind == 1 && !full && id_src.exists();
-        if all || newer(&from, &to) || (ids && newer(&id_src, &to)) {
+        // the markings mask that goes into a roughness map's red
+        let mk_src = src.join(file.replace("_r.png", "_mk.png"));
+        let mk = kind == 1 && !full && !ids && mk_src.exists();
+        if all || newer(&from, &to) || (ids && newer(&id_src, &to)) || (mk && newer(&mk_src, &to)) {
             made += 1;
             if kind == 2 {
                 let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
@@ -166,6 +171,16 @@ fn main() {
                 if !full || kind == 0 {
                     for t in px.chunks_exact_mut(3) {
                         t[if kind == 0 { 2 } else { 0 }] = 255;
+                    }
+                }
+                if mk {
+                    let (mut mw, mut mh, mut mp) = load(&mk_src);
+                    while mw.max(mh) > w.max(h) {
+                        (mw, mh, mp) = halve(mw, mh, &mp, false);
+                    }
+                    assert_eq!((mw, mh), (w, h), "{}: the markings mask is not the shape of the roughness map", mk_src.display());
+                    for (t, m) in px.chunks_exact_mut(3).zip(mp.chunks_exact(3)) {
+                        t[0] = m[0];
                     }
                 }
                 let bytes = if ids {

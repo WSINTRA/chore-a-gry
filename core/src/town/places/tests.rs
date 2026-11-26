@@ -142,6 +142,13 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// allotments, market place, st hilda's church, bus station, hartwell's yard, beck lane ground,
 /// station, mallone's warehouse, cemetery, savemore supermarket) take both changes; every other
 /// line, near and far, is the ground branch's own value.
+/// Re-blessed: more cobs (`core/src/coats.rs`): the fair field near 0x7df7c025a18c2807 -> new: a
+/// second tether line of nine cobs behind the first, one in each coat that line did not have,
+/// and every cob there with markings of its own (the tile hash now takes in each horse's
+/// markings); its far stand-in and every other tile as they were.
+/// Re-blessed (integration F, more cobs over one ground height): fair field near, both changes
+/// together (the second tether line and the markings; the lattice ground they stand on); every
+/// other line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0xa8f2cb07f25d6534, 0xf1b31008f230d542),
     ("pigeon bank allotments", 0x2b8f2507c7f112b3, 0x81c7bcf94f34144e),
@@ -157,7 +164,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("pier", 0x32173019606989ee, 0x51522236395725a5),
     ("coble landing", 0xebaae83b5c039742, 0xe41d5b2acfe66974),
     ("mallone's warehouse", 0x2252807f3decfd12, 0x3feba9b90be94513),
-    ("fair field", 0x6704d0f4a2527f3b, 0x51522236395725a5),
+    ("fair field", 0xb3f39119c041e5ac, 0x51522236395725a5),
     ("cemetery", 0x137e975263dab877, 0x51522236395725a5),
     ("hmp north sands north wing", 0x34b3c6476032eda7, 0x51522236395725a5),
     ("hmp north sands south wing", 0x62ec0914ecb45974, 0x51522236395725a5),

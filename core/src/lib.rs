@@ -7,6 +7,7 @@ pub mod app;
 mod beasts;
 pub mod boxing;
 pub mod bus;
+pub mod coats;
 pub mod crowd;
 pub mod docks;
 pub mod driven;

@@ -84,9 +84,9 @@ pub(super) fn camp(g: &mut Gen, n: &Net, k: usize) {
     gas_bottle(g, x, z);
     // two cobs on tethers, grazing the pitch's edges
     let (x, z) = at(2.0, -16.0);
-    g.horse(HorseSpot { x, z, yaw: 2.2, coat: 2, scale: 0.97, roam: 0.0, home: false, mare: false });
+    g.horse(HorseSpot { x, z, yaw: 2.2, coat: 2, marks: crate::coats::Marks::NONE, scale: 0.97, roam: 0.0, home: false, mare: false });
     let (x, z) = at(-21.0, 15.5);
-    g.horse(HorseSpot { x, z, yaw: 0.5, coat: 1, scale: 0.93, roam: 0.0, home: false, mare: false });
+    g.horse(HorseSpot { x, z, yaw: 0.5, coat: 1, marks: crate::coats::Marks::NONE, scale: 0.93, roam: 0.0, home: false, mare: false });
     // the families' cobs, up on the top of the grazing where they stand against the sky
     if let Some(top) = paddock_top(n, [pl.x, pl.z]) {
         for (dx, dz, roam) in [(0.0f32, 0.0f32, 3.0f32), (1.5, 6.5, 3.0), (-2.0, -7.0, 4.0)] {
