@@ -88,23 +88,7 @@ fn kerb_cars_come_and_go_with_the_player_and_the_traffic_goes_round_them() {
     assert!(s.cars.iter().filter(|c| c.kerb).all(|c| (c.x + 200.0).hypot(c.z + 650.0) < DROP_R + 1.0));
     assert!(s.cars.iter().filter(|c| c.kerb).all(|c| c.asleep), "nothing has touched them yet");
     // two minutes of traffic: it goes round them
-    let ids: Vec<u32> = s.cars.iter().filter(|c| c.kerb).map(|c| c.id).collect();
-    let mut told: Vec<u32> = vec![];
-    for f in 0..120 * 60 {
-        s.step(&Input::default(), 1.0 / 60.0);
-        if std::env::var("KERB_DEBUG").is_ok() {
-            if let Some(k) = s.cars.iter().find(|c| c.kerb && !c.asleep && ids.contains(&c.id) && !told.contains(&c.id)) {
-                told.push(k.id);
-                let (kx, kz) = (k.x, k.z);
-                println!("frame {f}: kerb car {} {:?} woke at {:.1},{:.1} h {:.2}", k.id, k.kind, kx, kz, k.h);
-                for c in s.cars.iter().filter(|c| !c.kerb && (c.x - kx).hypot(c.z - kz) < 9.0) {
-                    let a = c.ai.as_ref();
-                    println!("  {:?} {:?} at {:.1},{:.1} h {:.2} v {:.1} rev {:.1} ignore {:.1} panic {:.1} chase {:?} street {:?}", c.kind, c.driver, c.x, c.z, c.h, c.fwd(), c.rev, a.map_or(0.0, |a| a.ignore), a.map_or(0.0, |a| a.panic), a.map(|a| a.chase), crate::world::street_at(c.x, c.z));
-                }
-            }
-        }
-    }
-    let hit: Vec<(f32, f32)> = s.cars.iter().filter(|c| c.kerb && !c.asleep && ids.contains(&c.id)).map(|c| (c.x, c.z)).collect();
+    let hit = two_minutes_of_traffic(&mut s, 7, std::env::var("KERB_DEBUG").is_ok());
     assert!(hit.is_empty(), "traffic ran into kerb cars at {hit:?}");
     let ai = s.cars.iter().filter(|c| c.driver == Driver::Ai).count();
     assert!(ai >= 8, "the traffic still comes ({ai})");
@@ -112,6 +96,49 @@ fn kerb_cars_come_and_go_with_the_player_and_the_traffic_goes_round_them() {
     s.stand(-1000.0, 205.0, 0.0);
     run(&mut s, 1.0);
     assert!(s.cars.iter().filter(|c| c.kerb).all(|c| (c.x + 1000.0).hypot(c.z - 205.0) < SPAWN_R + 1.0));
+}
+
+/// Two minutes of traffic past the kerb cars standing now: where it woke (hit) any of them.
+fn two_minutes_of_traffic(s: &mut Sim, seed: u32, debug: bool) -> Vec<(f32, f32)> {
+    let ids: Vec<u32> = s.cars.iter().filter(|c| c.kerb).map(|c| c.id).collect();
+    let mut told: Vec<u32> = vec![];
+    for f in 0..120 * 60 {
+        s.step(&Input::default(), 1.0 / 60.0);
+        if debug {
+            if let Some(k) = s.cars.iter().find(|c| c.kerb && !c.asleep && ids.contains(&c.id) && !told.contains(&c.id)) {
+                told.push(k.id);
+                let (kx, kz) = (k.x, k.z);
+                println!("seed {seed} frame {f}: kerb car {} {:?} woke at {:.1},{:.1} h {:.2}", k.id, k.kind, kx, kz, k.h);
+                for c in s.cars.iter().filter(|c| !c.kerb && (c.x - kx).hypot(c.z - kz) < 9.0) {
+                    let a = c.ai.as_ref();
+                    println!("  {:?} {:?} at {:.1},{:.1} h {:.2} v {:.1} rev {:.1} ignore {:.1} panic {:.1} chase {:?} street {:?}", c.kind, c.driver, c.x, c.z, c.h, c.fwd(), c.rev, a.map_or(0.0, |a| a.ignore), a.map_or(0.0, |a| a.panic), a.map(|a| a.chase), crate::world::street_at(c.x, c.z));
+                }
+            }
+        }
+    }
+    s.cars.iter().filter(|c| c.kerb && !c.asleep && ids.contains(&c.id)).map(|c| (c.x, c.z)).collect()
+}
+
+/// V29: the same two minutes round Staithe Bank on sixteen seeds (slow: `-- --ignored`): no kerb
+/// car is hit, in Back Staithe Street's dead end or anywhere.
+#[test]
+#[ignore]
+fn kerb_cars_are_not_hit_on_any_of_sixteen_seeds() {
+    let debug = std::env::var("KERB_DEBUG").is_ok();
+    let mut bad = vec![];
+    // (KERB_SEEDS=a-b sweeps others)
+    let (a, b) = std::env::var("KERB_SEEDS").ok().and_then(|v| v.split_once('-').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or((0u32, 16u32));
+    for seed in a..b {
+        let mut s = Sim::new(seed);
+        s.stand(-200.0, -650.0, 0.0);
+        run(&mut s, 1.0);
+        let hit = two_minutes_of_traffic(&mut s, seed, debug);
+        println!("seed {seed}: {} hit {hit:?}", hit.len());
+        if !hit.is_empty() {
+            bad.push((seed, hit));
+        }
+    }
+    assert!(bad.is_empty(), "kerb cars hit: {bad:?}");
 }
 
 #[test]

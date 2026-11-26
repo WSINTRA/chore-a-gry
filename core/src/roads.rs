@@ -29,6 +29,8 @@ fn pkey(p: P) -> i32 {
 
 /// The points of the curve of a kerb round a junction's corner, less its two ends.
 pub(crate) const KERB_ARC: usize = 14;
+/// Width of the pavement round a turning head, outside its kerb (`Node::r`).
+pub(crate) const HEAD_PAVE: f32 = 1.8;
 
 /// The corner two kerb lines make (each from a point `pa`, `pb` along a unit way `da`, `db`), as
 /// metres along each from its point: negative is back towards the junction.
@@ -872,7 +874,11 @@ impl Net {
             if nd.r > 0.0 {
                 let d = dist([nd.x, nd.z], p);
                 let island = if nd.kind == NodeKind::Roundabout { nd.r - 7.5 } else { 0.0 };
-                best = best.min(if d < island { island - d } else { d - nd.r });
+                // (a turning head has its pavement round it: asked for the back of the road's
+                // pavement, that is the head's edge; a site paved up to its tarmac lay over it)
+                let c = self.edges[nd.out[0].0 as usize].class;
+                let r = if nd.kind == NodeKind::Head && width(c) > c.half() + 0.01 { nd.r + HEAD_PAVE } else { nd.r };
+                best = best.min(if d < island { island - d } else { d - r });
             } else if dist([nd.x, nd.z], p) < 40.0 {
                 let rim = self.junction_rim_where(ni, &keep);
                 if rim.len() >= 3 && poly_contains(&rim, p) {

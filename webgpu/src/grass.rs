@@ -85,7 +85,7 @@ impl Grass {
                         self.tiles.remove(&k);
                     }
                 }
-                self.stale.insert(k);
+                self.stale.extend((-1..=1).flat_map(|j| (-1..=1).map(move |i| (k.0 + i, k.1 + j))));
             }
         }
         for (node, surfs) in seen.made.drain(..) {
@@ -107,7 +107,8 @@ impl Grass {
                 }
             }
             if !keys.is_empty() {
-                self.stale.extend(keys.iter().copied());
+                // (and the tiles round them: where their grass stops may have changed)
+                self.stale.extend(keys.iter().flat_map(|k| (-1..=1).flat_map(move |j| (-1..=1).map(move |i| (k.0 + i, k.1 + j)))));
                 self.nodes.entry(node).or_default().extend(keys);
             }
         }
@@ -203,8 +204,70 @@ fn atlas() -> (u32, u32, Vec<u8>) {
     (w, h, px)
 }
 
-/// The tufts of one tile.
-fn build(key: (i32, i32), tris: &[Tri]) -> Option<(Mesh, Aabb)> {
+/// Is a point (x, z) under a triangle, seen from above?
+fn covers(t: &Tri, x: f32, z: f32) -> bool {
+    let [a, b, c] = t.p;
+    let side = |p: Vec3, q: Vec3| (q.x - p.x) * (z - p.z) - (q.z - p.z) * (x - p.x);
+    let (d0, d1, d2) = (side(a, b), side(b, c), side(c, a));
+    let (neg, pos) = (d0 < 0.0 || d1 < 0.0 || d2 < 0.0, d0 > 0.0 || d1 > 0.0 || d2 > 0.0);
+    !(neg && pos)
+}
+
+/// How far a tuft's card stays inside the grass's own edge, metres, and the least half-width it
+/// is narrowed to before it is left out.
+const EDGE_IN: f32 = 0.06;
+const MIN_WIDE: f32 = 0.05;
+
+/// Where the grass of a tile stops: the pieces of its triangles' sides (on the map) beyond which
+/// no other grass lies: a verge's kerb, the paving of a site, a garden path. (The sides two grass
+/// triangles share, and the seam where the ground's grass runs under a verge's, are not edges.)
+/// Each side is looked at in quarters, a few centimetres out from the middle of each.
+fn grass_edges(own: &[Tri], near: &[&Tri]) -> Vec<(Vec2, Vec2)> {
+    let mut out = vec![];
+    for t in own {
+        let (x0, x1) = (t.p.iter().map(|v| v.x).fold(f32::MAX, f32::min) - 0.1, t.p.iter().map(|v| v.x).fold(f32::MIN, f32::max) + 0.1);
+        let (z0, z1) = (t.p.iter().map(|v| v.z).fold(f32::MAX, f32::min) - 0.1, t.p.iter().map(|v| v.z).fold(f32::MIN, f32::max) + 0.1);
+        // (the grass that could lie beside it)
+        let by: Vec<&&Tri> = near
+            .iter()
+            .filter(|o| !std::ptr::eq(**o, t) && o.p.iter().any(|v| v.x >= x0) && o.p.iter().any(|v| v.x <= x1) && o.p.iter().any(|v| v.z >= z0) && o.p.iter().any(|v| v.z <= z1))
+            .collect();
+        for k in 0..3 {
+            let (a, b, c) = (t.p[k].xz(), t.p[(k + 1) % 3].xz(), t.p[(k + 2) % 3].xz());
+            let along = b - a;
+            if along.length_squared() < 1e-6 {
+                continue;
+            }
+            // out of the triangle, square to the side
+            let mut out_n = along.perp().normalize();
+            if out_n.dot(c - a) > 0.0 {
+                out_n = -out_n;
+            }
+            for q in 0..4 {
+                let (f0, f1) = (q as f32 / 4.0, (q + 1) as f32 / 4.0);
+                let m = a + along * ((f0 + f1) * 0.5) + out_n * 0.04;
+                if !by.iter().any(|o| covers(o, m.x, m.y)) {
+                    out.push((a + along * f0, a + along * f1));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn seg_dist(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_squared().max(1e-9)).clamp(0.0, 1.0);
+    p.distance(a + ab * t)
+}
+
+/// The tufts of one tile. A tuft's card is kept inside the grass: narrowed to its distance from
+/// the grass's edge (`grass_edges`) less `EDGE_IN`, and left out where that leaves too little,
+/// so that none hangs over the paving or a kerb beside a lawn or a verge (V33).
+fn build(key: (i32, i32), tiles: &HashMap<(i32, i32), Vec<Tri>>) -> Option<(Mesh, Aabb)> {
+    let tris = &tiles[&key];
+    let near: Vec<&Tri> = (-1..=1).flat_map(|j| (-1..=1).map(move |i| (key.0 + i, key.1 + j))).filter_map(|k| tiles.get(&k)).flatten().collect();
+    let edges = grass_edges(tris, &near);
     let mut rng = Rng((key.0 as u32).wrapping_mul(0x9e37_79b1) ^ (key.1 as u32).wrapping_mul(0x85eb_ca6b) | 1);
     let (mut pos, mut nor, mut uv, mut col, mut idx) = (vec![], vec![], vec![], vec![], vec![]);
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
@@ -234,6 +297,13 @@ fn build(key: (i32, i32), tris: &[Tri]) -> Option<(Mesh, Aabb)> {
             let kind = if flower { 3 + (r3 * 2.999) as usize } else { (r3 * 2.999) as usize };
             let tall = (0.07 + 0.22 * long * long * long + 0.05 * r4) * if flower { 1.2 } else { 1.0 };
             let wide = (tall * (0.9 + 0.5 * r3)).max(0.1);
+            // (inside the grass; the numbers are drawn the same either way, so the tufts away
+            // from an edge stay where they were)
+            let room = edges.iter().map(|(a, b)| seg_dist(p.xz(), *a, *b)).fold(f32::MAX, f32::min) - EDGE_IN;
+            let wide = wide.min(room);
+            if wide < MIN_WIDE {
+                continue;
+            }
             let yaw = r4 * std::f32::consts::TAU;
             let (u0, u1) = (kind as f32 / KINDS as f32, (kind + 1) as f32 / KINDS as f32);
             for turn in 0..2 {
@@ -333,7 +403,7 @@ pub fn update(
     }
     want.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (_, k) in want.into_iter().take(PER_FRAME) {
-        let entity = match build(k, &g.tiles[&k]) {
+        let entity = match build(k, &g.tiles) {
             Some((mesh, aabb)) => commands.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material.clone()), aabb, Transform::IDENTITY, NotShadowCaster)).id(),
             // nothing grows here: remember that with an empty entity
             None => commands.spawn(Transform::IDENTITY).id(),

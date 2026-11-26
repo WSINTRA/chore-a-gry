@@ -175,6 +175,23 @@ impl Layout {
             Land::Country
         }
     }
+    /// Distance from a point to the middle of the nearest railway line (any farther than `max`
+    /// may be answered as `max`). Both lines are running lines (the closed stretch north of the
+    /// station is Viaduct Road now): the town keeps trees, hedges and walls out of the track bed
+    /// and its cess (`town::RAIL_TREE_CLEAR`, `RAIL_HEDGE_CLEAR`).
+    pub fn rail_dist(&self, p: P, max: f32) -> f32 {
+        let mut best = max;
+        for r in &self.rail {
+            for w in r.pts.windows(2) {
+                // (a cheap box test first: the lines are kilometres of short segments)
+                if p[0] < w[0][0].min(w[1][0]) - best || p[0] > w[0][0].max(w[1][0]) + best || p[1] < w[0][1].min(w[1][1]) - best || p[1] > w[0][1].max(w[1][1]) + best {
+                    continue;
+                }
+                best = best.min(super::seg_dist(p, w[0], w[1]).0);
+            }
+        }
+        best
+    }
     pub fn place(&self, part: &str) -> Option<&Place> {
         let part = part.to_lowercase();
         self.places.iter().find(|p| p.name.to_lowercase().contains(&part))

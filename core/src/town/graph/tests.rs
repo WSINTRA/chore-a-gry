@@ -229,13 +229,18 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
 /// two branches' changes together (its garage courts' doors, its sites paved round their own
 /// surfaces); high street and every far stand-in the site paving branch's own values.
+/// Re-blessed: V31 (no tree, hedge or wall on the railway, `Gen::tree_kind`, `RAIL_TREE_CLEAR`):
+/// howe bank estate near only: the Beckfoot Branch runs through the tile, and a hedgerow tree
+/// that stood 0.6 m off the track's middle and the field walls that ran across the line are gone
+/// (the wall stops at `RAIL_HEDGE_CLEAR`); its turning heads and road ends lie in other tiles.
+/// The rest as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
     ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
     ("high street", 0xc773c9ece531d7eb, 0x6be9c5547863f193),
     ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
     ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
-    ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
+    ("howe bank estate", 0x56c6959be052651a, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
@@ -911,4 +916,104 @@ fn placement_is_stable_under_a_far_road() {
         }
     }
     assert!(moved.is_empty(), "a road 2.6 km off changed these tiles: {moved:?}");
+}
+
+/// V31: no tree stands on or over a railway line. Every tile along both lines is built and each
+/// tree's trunk (its collider: 0.6 m square, three metres or more tall) is measured to the
+/// nearest line's middle; none is nearer than `RAIL_TREE_CLEAR` (the wood at Langby Moor grew
+/// right across the Beckfoot Branch, a trunk between the rails).
+#[test]
+fn no_tree_stands_on_the_railway() {
+    use crate::grid::cell_of;
+    let n = crate::roads::net();
+    let mut tiles = vec![];
+    for r in &n.layout.rail {
+        for p in &r.pts {
+            for (dx, dz) in [(-12.0, -12.0), (12.0, -12.0), (-12.0, 12.0), (12.0, 12.0)] {
+                tiles.push(cell_of(p[0] + dx, p[1] + dz));
+            }
+        }
+    }
+    tiles.sort_unstable();
+    tiles.dedup();
+    let mut near = vec![];
+    let mut trees = 0;
+    for (_, c) in build_tiles(&tiles) {
+        for k in c.colliders.iter().filter(|k| ((k.max_x - k.min_x) - 0.6).abs() < 0.01 && ((k.max_z - k.min_z) - 0.6).abs() < 0.01) {
+            let (x, z) = ((k.min_x + k.max_x) * 0.5, (k.min_z + k.max_z) * 0.5);
+            if k.h - crate::world::ground_y(x, z) < 3.0 {
+                continue;
+            }
+            trees += 1;
+            let d = n.layout.rail_dist([x, z], 50.0);
+            if d < crate::town::RAIL_TREE_CLEAR - 0.05 {
+                near.push((x, z, d));
+            }
+        }
+    }
+    println!("{} tiles along the railway, {trees} trees, {} too near the line", tiles.len(), near.len());
+    assert!(trees > 100, "the woods along the line are still there ({trees})");
+    assert!(near.is_empty(), "trees on the railway (x, z, metres from its middle): {near:?}");
+}
+
+/// Every turning head and every town road that simply stops has a kerb, as a street's side
+/// has: the head's kerb face stands on its circle all the way round from one kerb of the street to
+/// the other (`head_kerb`), and a road's end has one across its carriageway (`end_kerb`). (At
+/// Langrigg School and by Whinney Garth Shops the head's tarmac met the pavement, and the site's
+/// paving, with no kerb at all.)
+#[test]
+fn every_turning_head_and_road_end_is_kerbed() {
+    use crate::roads::{left, NodeKind};
+    use crate::tex::T_CONCRETE;
+    use crate::town::graph::road_end_paved;
+    let n = crate::roads::net();
+    let mut ends = vec![];
+    for (i, nd) in n.nodes.iter().enumerate() {
+        let (e, at_b) = nd.out[0];
+        let ed = &n.edges[e as usize];
+        let want = match nd.kind {
+            NodeKind::Head => true,
+            NodeKind::End => road_end_paved(n, ed, [nd.x, nd.z]),
+            _ => false,
+        };
+        if want {
+            ends.push((i, crate::grid::cell_of(nd.x, nd.z), e, at_b));
+        }
+    }
+    let mut tiles: Vec<(i32, i32)> = ends.iter().map(|t| t.1).collect();
+    tiles.sort_unstable();
+    tiles.dedup();
+    let built: std::collections::HashMap<(i32, i32), crate::meshgen::Parts> = tiles.iter().map(|&(i, j)| ((i, j), gen_cell(i, j).1)).collect();
+    let (mut heads, mut stops, mut bad) = (0, 0, vec![]);
+    for &(ni, cell, e, at_b) in &ends {
+        let nd = &n.nodes[ni];
+        let ed = &n.edges[e as usize];
+        let kerb: Vec<[f32; 2]> = built[&cell].tex.iter().filter(|(t, _)| *t == T_CONCRETE).flat_map(|(_, g)| g.v.iter().map(|v| [v.position.x, v.position.z])).collect();
+        let ok = if nd.kind == NodeKind::Head {
+            heads += 1;
+            // on the circle all round, but for the street's mouth
+            let (_, d) = ed.at(if at_b { ed.len - 1.0 } else { 1.0 });
+            let d = if at_b { [-d[0], -d[1]] } else { d };
+            let l = left(d);
+            let phi = (ed.class.half() / nd.r).asin();
+            (0..18).all(|k| {
+                let a = phi + 0.05 + (std::f32::consts::TAU - 2.0 * phi - 0.1) * k as f32 / 17.0;
+                let q = [nd.x + (d[0] * a.cos() + l[0] * a.sin()) * nd.r, nd.z + (d[1] * a.cos() + l[1] * a.sin()) * nd.r];
+                // (the face's corners are about 2.8 m apart round the circle)
+                kerb.iter().any(|v| (v[0] - q[0]).hypot(v[1] - q[1]) < 1.6 && ((v[0] - nd.x).hypot(v[1] - nd.z) - nd.r).abs() < 0.05)
+            })
+        } else {
+            stops += 1;
+            let (p, d) = ed.at(if at_b { ed.len } else { 0.0 });
+            let l = left(d);
+            let h = ed.class.half();
+            [h, -h].iter().all(|o| kerb.iter().any(|v| (v[0] - (p[0] + l[0] * o)).hypot(v[1] - (p[1] + l[1] * o)) < 0.05))
+        };
+        if !ok {
+            bad.push((format!("{:?}", nd.kind), n.name(e).to_string(), nd.x as i32, nd.z as i32));
+        }
+    }
+    println!("{heads} turning heads, {stops} road ends");
+    assert!(heads > 30 && stops > 10, "{heads} heads, {stops} ends");
+    assert!(bad.is_empty(), "with no kerb: {bad:?}");
 }

@@ -1,0 +1,90 @@
+# Map and ground fixes (harness/tasks/visual.md V31, V33, and the turning heads and road ends):
+# the grass strip by Whinney Garth Shops from 03's Garbo talk (above at an angle, straight down,
+# low along it), a verge and a lawn; the turning heads at Whinney Garth Shops (Chapel Road),
+# Langrigg School (Moss Road, Gasworks Road), the Drovers Arms (Langrigg Way) and an estate close
+# (Carr Close); the ends of Chapel Street, Lamp Street and Keel Row; the Beckfoot Branch across
+# Langby Moor, west of HMP North Sands, along the line and from above.
+hud off
+time 15
+seed 4141
+tp -86 45
+wait 4
+photo -86.56 2.6 39.96 -88.5 1.0 42.6
+wait 1.5
+shot v33-garbo-angle
+photo -88.5 9 39 -89.5 0 43
+wait 1
+shot v33-garbo-down
+photo -84 1.2 44 -92 0 44
+wait 1
+shot v33-garbo-low
+photo -60 2.2 20 -66 0.5 12
+wait 1
+shot v33-garth-road-verge
+tp -40 -40
+wait 4
+photo -34 2.4 -46 -40 0.3 -40
+wait 1.5
+shot v33-green-lawn
+tp -136 4
+wait 4
+photo -122 26 -8 -136 0 4
+wait 1.5
+shot head-chapel-road-above
+photo -124 1.7 -4 -136 0.3 4
+wait 1
+shot head-chapel-road-eye
+tp -951 -173
+wait 4
+photo -937 24 -185 -951 0 -173
+wait 1.5
+shot head-moss-road-above
+photo -941 1.7 -166 -951 0.3 -173
+wait 1
+shot head-moss-road-eye
+tp -951 -101
+wait 4
+photo -937 24 -113 -951 0 -101
+wait 1.5
+shot head-gasworks-road-above
+tp -565 -156
+wait 4
+photo -551 24 -168 -565 0 -156
+wait 1.5
+shot head-langrigg-way-above
+tp -480 -66
+wait 4
+photo -466 24 -78 -480 0 -66
+wait 1.5
+shot head-carr-close-above
+photo -470 1.7 -60 -480 0.3 -66
+wait 1
+shot head-carr-close-eye
+tp -556 -508
+wait 4
+photo -546 20 -518 -556 0 -508
+wait 1.5
+shot end-chapel-street-above
+tp -1042 -487
+wait 4
+photo -1032 20 -497 -1042 0 -487
+wait 1.5
+shot end-lamp-street-above
+tp -972 -372
+wait 4
+photo -962 20 -382 -972 0 -372
+wait 1.5
+shot end-keel-row-above
+tp -140 -1890
+wait 5
+photo -150 2.4 -1900 -40 1.0 -2120
+wait 1.5
+shot v31-langby-moor-along
+photo -10 40 -2060 -80 0 -2010
+wait 1.5
+shot v31-langby-moor-above
+tp -1080 -1214
+wait 5
+photo -1000 2.2 -1206 -1180 1.0 -1207
+wait 1.5
+shot v31-howe-bank-along

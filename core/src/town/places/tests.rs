@@ -73,6 +73,11 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// atlas and T-handles in place of the painted facade slot; its far stand-in as it was.
 /// Re-blessed (integration E, the garage doors over stable placement keys): whinney garth shops
 /// near only, the branch's own change (the lock-ups behind the parade) on the keyed fronts.
+/// Re-blessed: turning heads and road ends kerbed (`graph::head_kerb`, `end_kerb`): whinney
+/// garth shops near (the turning heads in it, Chapel Road's by the shops among them: a kerb face round each, its pavement joined to the
+/// street's, the street's own strips stopped at the head, and the site paved only to the back of
+/// the head's pavement, `Net::clearance`) and kwik valu near (the end of Lamp Street: a kerb
+/// across it and the pavement round it); far stand-ins and every other tile as they were.
 /// Re-blessed: the scrapyard's stacks (`scrap_stacks`): hartwell's yard near tile only. Its
 /// scrapped cars are whole shells now (panels and doors in faded colours, no wheels or glass), each
 /// lying on the roof of the one below by the shells' bounds and the bottom one on the concrete,
@@ -118,7 +123,7 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
 /// tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0xa5c8aad85967dd24, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
     ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x7941c6b4cfde2cfa, 0x355b10d72237b614),
@@ -136,7 +141,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("cemetery", 0xb894ae501e75aaba, 0x51522236395725a5),
     ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
     ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
-    ("kwik valu", 0xe6e9cfb5d749bcb6, 0x51522236395725a5),
+    ("kwik valu", 0x7b208474ff2a28cd, 0x51522236395725a5),
     ("savemore supermarket", 0xd226cf542cf53f7e, 0x51522236395725a5),
 ];
 

@@ -168,6 +168,11 @@ struct Gen {
 
 /// Trees and standing horses keep at least this far apart (metres, trunk to horse's middle).
 const TREE_CLEAR: f32 = 2.6;
+/// No tree stands within this of a railway line's middle (metres): the track bed and its cess
+/// are kept clear, and a crown stands back from the line rather than hang over it (V31).
+pub(crate) const RAIL_TREE_CLEAR: f32 = 8.0;
+/// Nor a field's hedge or wall across or along the line within this: it stops at the fence.
+pub(crate) const RAIL_HEDGE_CLEAR: f32 = 4.5;
 
 // Third-party models (assets/blendswap/README.md, CREDITS.md), each behind its own switch: off,
 // the builder draws what it drew before. Placed by `Gen::bus_shelter0`, `docks::crane` and
@@ -610,6 +615,10 @@ impl Gen {
         let mat = tr(x, gy - 0.1, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous() * Matrix4::new_nonuniform_scaling(&v3(s * self.rng.range(0.9, 1.1), s, s * self.rng.range(0.9, 1.1)));
         // never grow a tree through a horse that is already standing here
         if self.c.horses.iter().any(|s| (s.x - x).hypot(s.z - z) < TREE_CLEAR) {
+            return;
+        }
+        // nor on or over the railway (every tree comes here: woods, hedgerows, parks, sites)
+        if crate::roads::net().layout.rail_dist([x, z], RAIL_TREE_CLEAR) < RAIL_TREE_CLEAR {
             return;
         }
         self.trees.push((x, z));

@@ -419,7 +419,7 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
         let d = (nd.x - p[0]).hypot(nd.z - p[1]);
         match nd.kind {
             NodeKind::Roundabout if d < nd.r + if in_town(n, p) { 2.4 } else { 0.0 } - IN => return d > nd.r - 7.5 + IN,
-            NodeKind::Head if d < nd.r + 1.8 - IN => return true,
+            NodeKind::Head if d < nd.r + roads::HEAD_PAVE - IN => return true,
             _ => {}
         }
     }
@@ -439,17 +439,25 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
         let (d, t) = seg_dist(p, ed.pts[k], ed.pts[k + 1]);
         // (an A-road out of town draws its verges and no pavements: `edge_surface`)
         let drawn = if c == Class::A && !in_town(n, p) { c.half() + c.verge() } else { c.corridor() };
-        if d >= drawn - IN {
+        // (past a road's end with the pavement across it, `end_kerb`, the corners of that too)
+        if d >= drawn.hypot(end_pave(c)) - IN {
             return;
         }
         let s = ed.cum[k] + (ed.cum[k + 1] - ed.cum[k]) * t;
         let end = if t <= 0.0 && k == 0 { Some(ed.a) } else if t >= 1.0 && k == last { Some(ed.b) } else { None };
         let ok = match end {
-            None => true,
+            None => d < drawn - IN,
             // (where one road runs on into the next, round the outside of the bend)
             Some(ni) => match n.nodes[ni as usize].out.len() {
+                1 if n.nodes[ni as usize].kind == NodeKind::End && road_end_paved(n, ed, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) => {
+                    let (a, b) = if k == 0 && t <= 0.0 { (ed.pts[1], ed.pts[0]) } else { (ed.pts[k], ed.pts[k + 1]) };
+                    let way = unit(sub(b, a));
+                    let on = dot(sub(p, b), way);
+                    let across = dot(sub(p, b), left(way)).abs();
+                    on < end_pave(c) - IN && across < c.corridor() - IN
+                }
                 0 | 1 => false,
-                2 => true,
+                2 => d < drawn - IN,
                 _ => d < c.half(),
             },
         };
@@ -770,7 +778,12 @@ fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -> Vec<Sec> 
     let m = ed.pts.len();
     let near = |p: P| p[0] > x0 - 12.0 && p[0] < x0 + CELL + 12.0 && p[1] > z0 - 12.0 && p[1] < z0 + CELL + 12.0;
     let (Some(k0), Some(k1)) = ((0..m).find(|k| near(ed.pts[*k])), (0..m).rev().find(|k| near(ed.pts[*k]))) else { return vec![] };
-    let (lo, hi) = (ed.ta, ed.len - ed.tb);
+    // (into a turning head, only to where its kerbs meet the head's: `head_kerb` goes on)
+    let cut = |ni: u32| {
+        let nd = &n.nodes[ni as usize];
+        if nd.kind == NodeKind::Head { head_cut(nd.r, ed.class).min(ed.len * 0.45) } else { 0.0 }
+    };
+    let (lo, hi) = (ed.ta.max(cut(ed.a)), ed.len - ed.tb.max(cut(ed.b)));
     let sec = |s: f32| {
         let (p, d) = ed.at(s);
         Sec { p, l: left(d), y: gr.profile(n, e, s), s }
@@ -1094,6 +1107,104 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     }
 }
 
+/// A triangle of surface given in either order: put clockwise on the map (as `Gen::tri_y` wants
+/// it, facing up).
+fn tri_up(g: &mut Gen, t: usize, q: [(P, f32); 3]) {
+    let ((a, _), (b, _), (c, _)) = (q[0], q[1], q[2]);
+    let cw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0.0;
+    g.tri_y(t, if cw { q } else { [q[0], q[2], q[1]] });
+}
+
+/// Where the street running into a turning head stops drawing its own strips: where its kerb
+/// lines meet the head's kerb (`head_kerb` goes on round from there).
+pub(crate) fn head_cut(r: f32, c: Class) -> f32 {
+    (r * r - c.half() * c.half()).max(0.0).sqrt()
+}
+
+/// The kerb and the pavement round a cul-de-sac's turning head, as a street has them: from where
+/// the street's left kerb meets the head's circle, round the far side, to where its right kerb
+/// does; a kerb face from the tarmac up to the pavement, the pavement (`roads::HEAD_PAVE` wide)
+/// and the back edge down under the ground. At the mouth the pavement runs into the street's
+/// own: the first and last of its outer points are the corners of the street's strips, which stop
+/// there (`sections`). (It had no kerb at all: a ring of flags a step up from the tarmac with a
+/// gap under it, and the street's pavements and verges ran on to the middle of the head.)
+fn head_kerb(g: &mut Gen, c: P, d: P, cl: Class, r: f32, y: f32, ys: (f32, f32)) {
+    let l = left(d);
+    let half = cl.half();
+    let w = cl.corridor();
+    let s = head_cut(r, cl);
+    let phi = (half / r).clamp(-1.0, 1.0).asin();
+    const STEPS: usize = 18;
+    let at = |a: f32, rad: f32| add(c, add(mul(d, a.cos() * rad), mul(l, a.sin() * rad)));
+    // the street's own height where its strips stop, either side, eased into the head's over the
+    // first and last stretches (it met the street's pavement a step up or down)
+    let y_at = |k: usize| match k {
+        0 => ys.0,
+        1 => (ys.0 + y) * 0.5,
+        k if k == STEPS => ys.1,
+        k if k + 1 == STEPS => (ys.1 + y) * 0.5,
+        _ => y,
+    };
+    let lift = g.lift;
+    let mut prev: Option<(P, P, f32)> = None;
+    for k in 0..=STEPS {
+        let a = phi + (TAU - 2.0 * phi) * k as f32 / STEPS as f32;
+        let inner = at(a, r);
+        let outer = match k {
+            0 => add(c, add(mul(d, s), mul(l, w))),
+            STEPS => add(c, add(mul(d, s), mul(l, -w))),
+            _ => at(a, r + roads::HEAD_PAVE),
+        };
+        let yk = y_at(k);
+        if let Some((pi, po, yp)) = prev {
+            let (ta, tb) = (yp + PAVE_Y + SKIN, yk + PAVE_Y + SKIN);
+            tri_up(g, T_PAVE, [(pi, ta), (po, ta), (outer, tb)]);
+            tri_up(g, T_PAVE, [(pi, ta), (outer, tb), (inner, tb)]);
+            let q = [v3(pi[0], yp - 0.05 - lift, pi[1]), v3(inner[0], yk - 0.05 - lift, inner[1]), v3(inner[0], tb - lift, inner[1]), v3(pi[0], ta - lift, pi[1])];
+            g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+            let q = [v3(po[0], ta - 0.7 - lift, po[1]), v3(outer[0], tb - 0.7 - lift, outer[1]), v3(outer[0], tb - lift, outer[1]), v3(po[0], ta - lift, po[1])];
+            g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+        }
+        prev = Some((inner, outer, yk));
+    }
+}
+
+/// Does a road that simply stops here (`NodeKind::End`) end in a kerb and a pavement across its
+/// end? Where it is a town road with pavements (as `edge_surface` draws them).
+pub(crate) fn road_end_paved(n: &Net, ed: &roads::Edge, at: P) -> bool {
+    let c = ed.class;
+    c.pavement() > 0.0 && c.traffic() && (in_town(n, at) || !matches!(c, Class::A))
+}
+
+/// The end of a road that simply stops (a terrace street or an estate road that runs up to a
+/// site, a works yard or the edge of the town): a kerb across the end of the carriageway and the
+/// pavement across it, joining the two sides' pavements, as wide as theirs, with its back edge
+/// down under the ground. `p` is the end of the road's middle and `d` the way on past it. (It
+/// stopped square in a raw edge of tarmac, its pavements cut off.)
+fn end_kerb(g: &mut Gen, p: P, d: P, cl: Class, y: f32) {
+    let l = left(d);
+    let (half, w, deep) = (cl.half(), cl.corridor(), end_pave(cl));
+    let (top, foot) = (y + PAVE_Y + SKIN, y - 0.05);
+    let lift = g.lift;
+    let pt = |a: f32, o: f32| add(p, add(mul(d, a), mul(l, o)));
+    let (a0, a1, b0, b1) = (pt(0.0, w), pt(0.0, -w), pt(deep, -w), pt(deep, w));
+    tri_up(g, T_PAVE, [(a0, top), (a1, top), (b0, top)]);
+    tri_up(g, T_PAVE, [(a0, top), (b0, top), (b1, top)]);
+    let v = |q: P, y: f32| v3(q[0], y - lift, q[1]);
+    // the kerb across the carriageway
+    let (k0, k1) = (pt(0.0, half), pt(0.0, -half));
+    g.p.tex(T_CONCRETE).quad2([v(k0, foot), v(k1, foot), v(k1, top), v(k0, top)], [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+    // the back edge, round the three open sides
+    for (q0, q1) in [(a0, b1), (b1, b0), (b0, a1)] {
+        g.p.tex(T_CONCRETE).quad2([v(q0, top - 0.7), v(q1, top - 0.7), v(q1, top), v(q0, top)], [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+    }
+}
+
+/// How deep the pavement across a road's end is.
+pub(crate) fn end_pave(c: Class) -> f32 {
+    c.pavement().max(1.8)
+}
+
 /// The surface of a junction: the carriageway between the ends of the roads that meet there and
 /// the pavement round its corners; a roundabout's ring and island; a cul-de-sac's turning head.
 fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
@@ -1194,16 +1305,23 @@ fn node_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, ni: u32) {
             let steps = 16;
             let rim: Vec<P> = (0..steps).map(|k| ring(nd.r, k, steps)).collect();
             g.fan(T_TARMAC, c, &rim, y + SKIN, true);
-            for k in 0..steps {
-                let open = arms.iter().any(|(p, d, cl)| {
-                    let m = ring(nd.r, k, steps * 2).map(|v| v);
-                    let _ = m;
-                    let mid = lerp(ring(nd.r, k, steps), ring(nd.r, k + 1, steps), 0.5);
-                    dot(sub(mid, *p), *d) > -2.0 && dot(sub(mid, c), *d) > 0.0 && (dot(sub(mid, c), left(*d))).abs() < cl.corridor() + 1.0
-                });
-                if !open {
-                    g.patch(T_PAVE, [ring(nd.r, k, steps), ring(nd.r + 1.8, k, steps), ring(nd.r + 1.8, k + 1, steps), ring(nd.r, k + 1, steps)], y + PAVE_Y + SKIN);
-                }
+            if let [(_, d, cl)] = arms[..] {
+                let (e, at_b) = nd.out[0];
+                let ed = &n.edges[e as usize];
+                let cut = head_cut(nd.r, cl).min(ed.len * 0.45);
+                let ys = gr.profile(n, e, if at_b { ed.len - cut } else { cut });
+                head_kerb(g, c, d, cl, nd.r, y, (ys, ys));
+            }
+        }
+        NodeKind::End => {
+            let (e, at_b) = nd.out[0];
+            let ed = &n.edges[e as usize];
+            if road_end_paved(n, ed, c) {
+                let s = if at_b { ed.len - ed.tb } else { ed.ta };
+                let (p, d) = ed.at(s);
+                // (the way on past the end)
+                let d = if at_b { d } else { mul(d, -1.0) };
+                end_kerb(g, p, d, ed.class, gr.profile(n, e, s));
             }
         }
         _ => {
@@ -2439,7 +2557,7 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
                 let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
                 for (s0, s1) in boundary_runs(len, gh, |s| {
                     let c = add(p, mul(d, s));
-                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c)
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR
                 }) {
                     let mid = add(p, mul(d, (s0 + s1) * 0.5));
                     if !inside(x0, z0, mid) {
@@ -3287,7 +3405,8 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
         let land = field_land(field_at(p).0);
         // (on a hill, where its wood is: `hill_wood`, as the near tile plants it)
         let wooded = if hill_cover(p).is_some() { hill_wood(p, land) } else { matches!(land, Land::Wood | Land::Pines) };
-        if wooded {
+        // (the stand-in keeps off the railway as the trees do, `Gen::tree_kind`)
+        if wooded && lay.rail_dist(p, RAIL_TREE_CLEAR + 4.0) >= RAIL_TREE_CLEAR + 4.0 {
             far::blob(&mut out.soft, p[0], p[1], 10.0 + (h % 5) as f32, land == Land::Pines, h % 3);
         }
     });

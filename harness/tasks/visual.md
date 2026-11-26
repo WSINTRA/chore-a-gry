@@ -421,7 +421,7 @@ are not listed here.
   `cars_gone_in_sight` (expected 0 in `job-gry`, which now drives on past the kerbs, and `parked`).
 
 
-- [ ] **V29 Kerb cars hit at Back Staithe Street's dead end on some seeds.** After integration A
+- [x] **V29 Kerb cars hit at Back Staithe Street's dead end on some seeds.** After integration A
   (town P24 sends traffic out of dead ends; parked V27/V28), `kerb_cars_come_and_go…` still fails on
   seeds 14 and 15 of 16: a car turning round in the dead end of Back Staithe Street hits kerb cars.
   The town branch alone failed 6 of 16; the parked branch alone none. Fixed when: all 16 seeds pass
@@ -430,6 +430,12 @@ are not listed here.
   a Mini pushing on (`Ai::ignore`) in the dead end into a Hatch at -93, -673. A car pushing past
   what holds it up now still stops for a kerb car square ahead of it (`sim/cars.rs`); the test
   passes again. The 16-seed sweep has not been re-run.)
+  **Done** (2026-11-26): the sweep is now a test, `kerb_cars_are_not_hit_on_any_of_sixteen_seeds`
+  (`sim/parking/tests.rs`, ignored for its 70 s: `cargo test -p chore_core --release kerb_cars_are
+  -- --ignored`; `KERB_SEEDS=a-b` sweeps others, `KERB_DEBUG=1` prints who was near each car
+  that woke). With the townsfolk change above (a car pushing past what holds it up still stops
+  for a kerb car square ahead), seeds 0-15 hit none, nor do 16-63: the cause was `Ai::ignore`
+  letting a car turning in the dead end push on into the parked cars; nothing more to change.
 - [ ] **V30 The police car's light bar throws a white wedge of light up the house wall at night.**
   The GPU probe's estate-night shot (Keld Road at 22:00, a police car beside his hatchback:
   `node gpu/gpuprobe.mjs`, spot `estate-night`), `harness/out/gpu/base720/shots/estate-night.png`:
@@ -438,7 +444,7 @@ are not listed here.
   colour grade. Fixed when: the light bar glows and flashes without a wedge or shaft on nearby
   walls.
 
-- [ ] **V31 Trees stand on the railway line across Langby Moor.** Seen by the author in play
+- [x] **V31 Trees stand on the railway line across Langby Moor.** Seen by the author in play
   (2026-11-25), driving off the Coast Road west of HMP North Sands: a mature tree's trunk stands
   between the rails, with more trees overhanging the track. The tree scatter (`town/dress.rs` /
   the countryside's woods) doesn't keep clear of the rail corridor (`town/rail.rs`). Not urgent:
@@ -447,6 +453,20 @@ are not listed here.
   where trains run. Fixed when: no tree trunk within ~3 m of a running line's centre (a test over
   all tiles), and a shot down the line at Langby Moor shows a clear cutting, or the line is
   deliberately dressed as disused.
+  **Done** (2026-11-26). Trains: none run anywhere in the game yet, but both lines are running
+  lines as drawn (`network.txt`: the Skelby and Moors Line to Skelby Station, where V23 plans a
+  train; the Beckfoot Branch is the coast line turning down to the works; the closed stretch north
+  of the station is Viaduct Road), so the line across Langby Moor (the Beckfoot Branch west of
+  HMP North Sands) is kept clear rather than dressed as abandoned. Cause: nothing that plants a
+  tree (the woods' ten-metre scatter, hedgerow trees, parks, sites) or a field boundary looked
+  for the railway: along both lines 1460 trees, 220 within 8 m of the track's middle and 86 with
+  their trunk within 3 m (between the rails at -1224,-1212, -1172,2528 ...). Now `Gen::tree_kind`
+  plants none within `RAIL_TREE_CLEAR` (8 m: the bed, the cess and a crown's overhang) of a line
+  (`Layout::rail_dist`), field hedges and walls stop `RAIL_HEDGE_CLEAR` (4.5 m) short of it, and
+  the far stand-in's wood blobs keep 12 m off. Test `no_tree_stands_on_the_railway` (every tile
+  along both lines: 1237 trees, none nearer than 8 m). Shots `mapfix` (WebGPU):
+  `v31-langby-moor-along`, `v31-langby-moor-above` (the wood stands back, the hedges stop at
+  the line), `v31-howe-bank-along`.
 
 - [x] **V32 The garage doors are flat untextured panels.** Seen by the author in play
   (2026-11-25) on the gry job's garage court on Beck Drive, Whinney Garth Estate: "Need some
@@ -462,7 +482,7 @@ are not listed here.
   T-handle (or a padlock) as geometry; each door is picked by a hash of where it stands, never
   the same twice side by side. Scenario `garages` (the three Beck Drive courts, the first the
   gry job's, wide, close and after dark; Larch Walk; the row behind Whinney Garth Shops).
-- [ ] **V33 Grass meets paving in a saw-tooth edge, seen from above at an angle.** From the author
+- [x] **V33 Grass meets paving in a saw-tooth edge, seen from above at an angle.** From the author
   (2026-11-25), 03's offer by Whinney Garth Shops (Garbo's "Hay and scrap" close-up): where the
   grass strip between Garth Road's pavement and the shops' paved site meets the paving, the edge
   reads as a jagged saw-tooth, not a straight kerb line. Investigated (talkcam): the ground is cut
@@ -478,6 +498,19 @@ are not listed here.
   `tools/maps` makes from it, and `grass.rs` (keep a tuft's card inside the grass: narrow it to
   its distance from an edge the grass shares with no other grass triangle). Fixed when: the same
   angled shot shows the grass meeting the paving along a straight line, the tufts stopping at it.
+  **Done** (2026-11-26). Relief: `tex::grass` (and the pasture's `field_tile`, which had the same)
+  drew its height a hash a texel (0.4-0.8 at a normal strength of 2.5), hard-edged pits and
+  plateaus; now soft, fine blades (smooth value noise two by four texels) over a gentle swell at
+  1.2, biased level everywhere rather than faded at the edge (the ground's triangles carry no
+  distance to an edge to fade by). Tufts: `grass.rs` finds where a tile's grass stops
+  (`grass_edges`: each side of a grass triangle, in quarters, beyond which no other grass
+  triangle lies, so the seam where the ground's grass runs under a verge's is not an edge) and
+  narrows each tuft's card to its distance from that edge less 6 cm, leaving out any narrower
+  than 5 cm; the random stream is drawn the same, so tufts away from an edge are where they were.
+  A tile is rebuilt when its neighbours' grass changes. Shots `mapfix` (WebGPU):
+  `v33-garbo-angle` (the task's angled shot: both edges of the strip straight, tufts stopping at
+  the kerb and the paving), `v33-garbo-down`, `v33-garbo-low`, `v33-garth-road-verge`,
+  `v33-green-lawn`; `story-03-graft`.
 - [x] **V34 Kwik Valu's doors are two black slabs, its windows a house's.** The author: "Better
   doors on Kwik Valu." Done: `town/superstore.rs` (the supermarket builder, moved out of
   `town.rs`) builds the entrance as automatic sliding doors: two glass leaves in brushed

@@ -1489,9 +1489,16 @@ fn grass() -> TexOut {
         if h2((x / 2.0) as i32, (y / 2.0) as i32, 34) > 0.996 {
             c = hx(0xe6d43a);
         }
-        (mul(c, 0.8 + 0.3 * g), 0.4 + 0.4 * blade * g)
+        // The relief is soft and fine: smooth blades a couple of centimetres across over a
+        // gentle swell. (It was a hash a texel, 0.4 to 0.8 at a strength of 2.5: hard-edged
+        // raised patches and pits that the low sun lit as little terraces, so that where the
+        // grass meets a kerb or the paving, seen from above at an angle, the straight edge
+        // read as a saw-tooth, V33.)
+        let soft = vnoise(x * 0.5, y * 0.25, 128, 64, 36);
+        let swell = fbm(u, v, 24, 2, 35);
+        (mul(c, 0.8 + 0.3 * g), 0.5 + 0.2 * (soft - 0.5) + 0.2 * (swell - 0.5))
     });
-    out(&im, 2.5, true, 0.95)
+    out(&im, 1.2, true, 0.95)
 }
 
 fn brick_tile(p: &BrickPal, seed: u32) -> TexOut {
@@ -1725,9 +1732,12 @@ fn field_tile() -> TexOut {
         } else if f < 0.012 {
             c = hx(0xd8d0b0);
         }
-        (mul(c, 0.82 + 0.3 * g), 0.4 + 0.5 * blade * g)
+        // (soft relief, as the grass's: `grass`, V33)
+        let soft = vnoise(x * 0.5, y * 0.25, 128, 64, 205);
+        let swell = fbm(u, v, 24, 2, 206);
+        (mul(c, 0.82 + 0.3 * g), 0.5 + 0.22 * (soft - 0.5) + 0.2 * (swell - 0.5))
     });
-    out(&im, 2.5, true, 0.95)
+    out(&im, 1.2, true, 0.95)
 }
 
 fn crop_tile() -> TexOut {
@@ -2125,7 +2135,7 @@ mod tests {
     const GOLDEN: [u64; 37] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
-        0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
+        0x044efecd7deffd0c, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots; V33: soft relief)
         0x99e4419942944959, // 3 brick: photo, brick_estate
         0x60c96f997534a1b0, // 4 buff brick
         0xbd54b2cc65b9f7a8, // 5 pebble dash
@@ -2145,7 +2155,7 @@ mod tests {
         0x2630b1ed6fb9faf7, // 19 atlas 1
         0x1752f6286fae1acd, // 20 atlas 2 (the supermarket bay: brick under its fascia, no house windows)
         0x703dfbf1203bf632, // 21 sky
-        0xa8160e433cd767a8, // 22 field
+        0xbde1b73dd4b0249c, // 22 field (V33: soft relief)
         0xa8770b431339ccd4, // 23 crop
         0xe8bf1847119959d0, // 24 moor
         0xb7f96c2a551c56ca, // 25 stone
