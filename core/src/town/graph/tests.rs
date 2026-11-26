@@ -229,14 +229,22 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
 /// two branches' changes together (its garage courts' doors, its sites paved round their own
 /// surfaces); high street and every far stand-in the site paving branch's own values.
+/// Re-blessed: the field hedges (`town/hedge.rs`, `tex/hedge.rs`): start, high street, howe bank
+/// estate near (their garden hedges' leaf sprays moved from the trees' atlas to the hedges',
+/// `Parts::veg`, matt; the sheep put down a little further from hedges and walls, `graze_ok`)
+/// and bypass bridge near (its field hedges as hedgerows on the new atlas at three levels, field
+/// gates, ditches, hedgerow oaks and ashes, footprint colliders); the far stand-ins of high
+/// street, howe bank estate and bypass bridge, which hold a few field boundaries' far ridges
+/// (`far_hedges`) where there were none. The green, staithe bank terraces, the heights, hare
+/// ings, howe top and blea rigg mine as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
+    ("start", 0xdb122d1c5bc341b3, 0x983b9fe192520ceb),
     ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
-    ("high street", 0xc773c9ece531d7eb, 0x6be9c5547863f193),
+    ("high street", 0x152f6c6bf63fce54, 0x5a549060ae7f4fef),
     ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
     ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
-    ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
-    ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
+    ("howe bank estate", 0x5087a295e30ed52e, 0x5a393a53c78c38c5),
+    ("bypass bridge", 0xb87e0112dd76ce63, 0xb57292c18b602526),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
     ("blea rigg mine", 0x816548319cdff06e, 0x51522236395725a5),
@@ -911,4 +919,72 @@ fn placement_is_stable_under_a_far_road() {
         }
     }
     assert!(moved.is_empty(), "a road 2.6 km off changed these tiles: {moved:?}");
+}
+
+/// The field hedges stay cheap (`town/hedge.rs`): over a square of farmland tiles, the triangles
+/// of their planting near to, from 85 m and from 200 m, a metre of hedge at each, and the far
+/// map's ridges. Near is the leaf cards and a body nine points round; the middle distance must be
+/// under a third of that, and far under a quarter of the middle.
+#[test]
+fn field_hedges_are_cheap() {
+    let mut tris = [0usize; 3];
+    let (mut far, mut solid) = (0usize, 0usize);
+    let (ci0, cj0) = crate::grid::cell_of(-1300.0, 380.0);
+    for cj in cj0..cj0 + 3 {
+        for ci in ci0..ci0 + 3 {
+            let (cell, parts) = gen_cell(ci, cj);
+            for (l, v) in parts.veg.iter().enumerate() {
+                tris[l] += v.iter().filter(|(t, _)| *t == crate::tex::T_HEDGEROW).map(|(_, g)| g.t.len()).sum::<usize>();
+            }
+            solid += cell.obbs.len();
+            far += far_cell(ci, cj).soft.t.len();
+        }
+    }
+    println!("field hedges over nine farmland tiles: triangles near / from 85 m / from 200 m {tris:?}, far map {far}, solid boxes {solid}");
+    assert!(tris[0] > 0, "no hedges in the fields");
+    assert!(tris[0] < 9 * 9000, "{tris:?}");
+    assert!(tris[1] * 3 < tris[0] && tris[2] * 4 < tris[1], "{tris:?}");
+}
+
+/// No sheep is put down in a hedge or a wall, or so close to one that her body is in it: every
+/// sheep of every tile over Whinney Ings (Cob Close's hedge and the fields round it, where one
+/// stood in a hedge's face) and two stretches of farmland to the west, her nose, middle and rump
+/// (0.6 m before and behind), 0.7 m round each (her body, and the sprays and brambles that
+/// stand out of a hedge's face), clear of the solid boxes of her own tile and
+/// the tiles round it (a hedge's are as wide as its body, `Gen::hedge_solid`).
+#[test]
+fn no_sheep_is_put_down_in_a_hedge() {
+    let mut cells = std::collections::HashMap::new();
+    let mut tiles = vec![];
+    for (x, z) in [(-300.0f32, 300.0f32), (-1300.0, 380.0), (-1700.0, -700.0)] {
+        let (ci, cj) = crate::grid::cell_of(x, z);
+        for dj in -3..=3 {
+            for di in -3..=3 {
+                tiles.push((ci + di, cj + dj));
+            }
+        }
+    }
+    for t in &tiles {
+        cells.entry(*t).or_insert_with(|| gen_cell(t.0, t.1).0);
+    }
+    let mut n = 0;
+    for t in &tiles {
+        for s in &cells[t].sheep {
+            n += 1;
+            for off in [0.6f32, 0.0, -0.6] {
+                let (px, pz) = (s.x + s.yaw.sin() * off, s.z + s.yaw.cos() * off);
+                for dj in -1..=1 {
+                    for di in -1..=1 {
+                        let Some(c) = cells.get(&(t.0 + di, t.1 + dj)) else { continue };
+                        for o in &c.obbs {
+                            let (dx, dz) = (px - o.cx, pz - o.cz);
+                            let (lx, lz) = (dx * o.ax + dz * o.az, -dx * o.az + dz * o.ax);
+                            assert!(!(lx.abs() < o.hx + 0.7 && lz.abs() < o.hz + 0.7), "a sheep in something solid at {px:.1}, {pz:.1}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(n > 40, "only {n} sheep looked at");
 }

@@ -481,7 +481,11 @@ impl Sim {
                     let (a, r) = (rng.range(0.0, 2.0 * PI), rng.range(2.5, h.spot.roam.max(3.0)));
                     h.tx = keep(h.spot.x + a.cos() * r, cx);
                     h.tz = keep(h.spot.z + a.sin() * r, cz);
-                    h.going = true;
+                    // (never to graze up against a hedge or a wall: try again in a moment)
+                    h.going = !self.world.blocked(h.tx, h.tz, 1.6);
+                    if !h.going {
+                        h.t = 1.5;
+                    }
                 }
             }
             // STORY HOOK: not into a scene's people or its camera (`Sim::keep_clear`): a horse
@@ -508,6 +512,18 @@ impl Sim {
             h.x += h.h.sin() * h.speed * dt;
             h.z += h.h.cos() * h.speed * dt;
             h.stride += h.speed * dt / horse_stride(h.speed);
+            // never into a hedge, a wall or a fence: nose, middle and rump pushed out of them
+            for off in [1.0f32, 0.0, -0.9] {
+                let (ox, oz) = (h.x + h.h.sin() * off * h.spot.scale, h.z + h.h.cos() * off * h.spot.scale);
+                let (mut qx, mut qz) = (ox, oz);
+                if self.world.collide_circle(&mut qx, &mut qz, 0.45).is_some() {
+                    h.x += qx - ox;
+                    h.z += qz - oz;
+                    if !h.hurry {
+                        h.going = false;
+                    }
+                }
+            }
             // round trees and posts, never through them
             if let Some(c) = self.world.cells.get(&h.cell) {
                 for t in c.colliders.iter().filter(|t| t.max_x - t.min_x < 1.0 && t.max_z - t.min_z < 1.0) {
@@ -629,7 +645,8 @@ impl Sim {
             s.stride += s.speed * dt / if s.hurry { SHEEP_STRIDE * 1.5 } else { SHEEP_STRIDE } / s.spot.scale.max(0.5);
             // (the way to the target was looked at; a step that leaves her grass all the same,
             // turning on the way, or strays too far from the flock, is not taken)
-            if s.speed > 0.0 && ((s.x - s.spot.x).hypot(s.z - s.spot.z) > SHEEP_ROAM + 6.0 || !crate::town::graze_ok([s.x, s.z], s.spot.field, s.spot.moor, crate::town::GRAZE_HARD)) {
+            // (nor into anything solid: an open gate, a hedgerow tree)
+            if s.speed > 0.0 && ((s.x - s.spot.x).hypot(s.z - s.spot.z) > SHEEP_ROAM + 6.0 || !crate::town::graze_ok([s.x, s.z], s.spot.field, s.spot.moor, crate::town::GRAZE_HARD) || self.world.blocked(s.x + s.h.sin() * 0.55, s.z + s.h.cos() * 0.55, 0.3)) {
                 s.x = ox;
                 s.z = oz;
                 s.going = false;
@@ -774,8 +791,9 @@ impl Sim {
     }
 
     /// Harness: where to stand to look at the nearest horse (`what` = "horse", a loose one with
-    /// "loose"), coursing field ("course") or horse and trap in traffic ("trap"). Searches the
-    /// map outwards, so it works before the place has been loaded.
+    /// "loose"), coursing field ("course"), horse and trap in traffic ("trap"), flock ("sheep"),
+    /// field hedge ("hedge"), corner of two hedges ("hedgecorner") or field gate ("fieldgate").
+    /// Searches the map outwards, so it works before the place has been loaded.
     pub fn find_place(&self, what: &str) -> Option<(f32, f32, f32)> {
         let (px, pz) = (self.player.x, self.player.z);
         if what == "trap" {
@@ -807,6 +825,10 @@ impl Sim {
                 }
             }
             return None;
+        }
+        if matches!(what, "hedge" | "hedgecorner" | "fieldgate") {
+            // a field hedge, a corner of two, a field gate (`town::hedge_view`)
+            return crate::town::hedge_view(px, pz, 900.0, what);
         }
         if what == "verge" {
             for (q, to_lane) in crate::town::verge_horses() {
@@ -921,6 +943,65 @@ mod tests {
         }
         assert!(fled > 1.5, "nobody ran: {fled} m/s");
         assert!(s.sheep.iter().any(|q| q.alert));
+    }
+
+    /// Where an animal's nose, middle or rump (`half` m before and behind its middle, `r` round
+    /// each) is inside anything solid standing at an angle (hedges, walls, gates), if anywhere.
+    fn in_solid(s: &Sim, x: f32, z: f32, h: f32, half: f32, r: f32) -> Option<(f32, f32)> {
+        for off in [half, 0.0, -half] {
+            let (px, pz) = (x + h.sin() * off, z + h.cos() * off);
+            for c in s.world.cells.values() {
+                for o in &c.obbs {
+                    let (dx, dz) = (px - o.cx, pz - o.cz);
+                    let (lx, lz) = (dx * o.ax + dz * o.az, -dx * o.az + dz * o.ax);
+                    if lx.abs() < o.hx + r && lz.abs() < o.hz + r && o.h > crate::world::ground_y(o.cx, o.cz) + 0.3 {
+                        return Some((px, pz));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn no_animal_stands_inside_a_hedge() {
+        // the flocks round Whinney Ings (by Cob Close, where one stood in its hedge), a hedgerow
+        // lane under Hagg Wood and the fields to the west, and the loose cobs: put down, left to
+        // graze, then walked up to and scattered; a sheep keeps her body 0.7 m off a hedge's
+        // solid box, clear of the sprays and brambles that stand out of its face
+        let mut seen = (0, 0);
+        for (x, z) in [(-185.0f32, 392.0f32), (-1782.0, -760.0), (-900.0, 600.0), (-1400.0, 200.0)] {
+            let mut s = Sim::new(8);
+            let Some(f) = crate::town::flocks_near(x, z, 1500.0).into_iter().next() else { continue };
+            s.player.x = f[0] + 30.0;
+            s.player.z = f[1];
+            s.world.ensure(f[0], f[1], 10_000);
+            s.absorb_fresh_cells();
+            for k in 0..(60 * 50) {
+                if k == 60 * 30 {
+                    // he walks in among them
+                    s.player.x = f[0] + 1.5;
+                }
+                s.step(&Input::default(), 1.0 / 60.0);
+                if k % 20 == 0 {
+                    for q in s.sheep.iter().filter(|q| (q.x - f[0]).hypot(q.z - f[1]) < 60.0) {
+                        seen.0 += 1;
+                        assert!(in_solid(&s, q.x, q.z, q.h, 0.55, 0.7).is_none(), "a sheep in a hedge at {:.1}, {:.1} (flock at {:?})", q.x, q.z, f);
+                    }
+                }
+            }
+        }
+        let mut s = at("loose");
+        for k in 0..(60 * 120) {
+            s.step(&Input::default(), 1.0 / 60.0);
+            if k % 20 == 0 {
+                for h in s.horses.iter().filter(|h| h.spot.roam > 0.0) {
+                    seen.1 += 1;
+                    assert!(in_solid(&s, h.x, h.z, h.h, 0.9 * h.spot.scale, 0.3).is_none(), "a cob in a hedge at {:.1}, {:.1}", h.x, h.z);
+                }
+            }
+        }
+        assert!(seen.0 > 200 && seen.1 > 100, "looked at only {seen:?}");
     }
 
     #[test]

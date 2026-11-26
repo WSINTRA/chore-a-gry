@@ -531,7 +531,11 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration E, the stadium over the prams: TOLD_DUMP against the prams merge's differs in
     // frame 1's `places` `areas` and `lm` only, exactly as the branch's own TOLD_DUMP against its
     // base (2de5d66 -> 173e6eb)
-    const GOLDEN: u64 = 0xe42393a1813990a6;
+    // + the field hedges (`town/hedge.rs`): TOLD_DUMP against the base differs in the snapshots'
+    // `sheep` (one to three fewer wherever the player is, e.g. 134 -> 132: put down clear of the
+    // hedges' reach, `graze_ok`) and `nodes` (a few dozen more, e.g. 1054 -> 1075: the hedges' levels
+    // of detail are nodes of the cells' planting) only
+    const GOLDEN: u64 = 0x24ef2ac2fa6ff74e;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -75,8 +75,10 @@ pub fn is_ground(t: usize) -> bool {
 #[derive(Resource, Default)]
 pub struct Surfaces {
     pub ground: HashMap<usize, Handle<Ground>>,
-    /// trees and hedge sprays
+    /// trees (and the garden hedges' sprays)
     pub trees: Option<Handle<Foliage>>,
+    /// the field hedges (`tex/hedge.rs`): their sprays sway, gently, their bodies stand still
+    pub hedges: Option<Handle<Foliage>>,
     /// grass tufts and flowers (`grass.rs` gives it its texture)
     pub grass: Option<Handle<Foliage>>,
     /// open water by kind, and the haze per metre it was last made for
@@ -105,6 +107,17 @@ fn wet_of(tune: &Tune) -> Wet {
 
 fn leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
     Leaf { params: Vec4::new(time, before, tune.wind, tune.leaf_glow), wind: Vec4::new(WIND.x, WIND.y, GRASS_FADE.0, GRASS_FADE.1) }
+}
+
+/// How much a hedge's sprays move to a tree's: a hedge is low, dense and out of the worst of it.
+const HEDGE_SWAY: f32 = 0.45;
+
+fn hedge_leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
+    let mut l = leaf_of(tune, time, before);
+    l.params.z *= HEDGE_SWAY;
+    // (less light through a hedge than through a crown: it is thick)
+    l.params.w *= 0.6;
+    l
 }
 
 pub fn plugin(app: &mut App) {
@@ -179,8 +192,12 @@ pub fn update(
         for k in WaterKind::ALL {
             s.water.insert(k, waters.add(water::material(k, &tune, s.haze)));
         }
+        if let Some(base) = materials.get(&mats.tex[tex::T_HEDGEROW]) {
+            s.hedges = Some(leaves.add(Foliage { base: hedge_base(base), extension: hedge_leaf_of(&tune, feed.time, feed.time) }));
+        }
         mats.ground = s.ground.clone();
         mats.trees = s.trees.clone();
+        mats.hedges = s.hedges.clone();
         mats.water = s.water.clone();
         s.tuned = Some(tune.clone());
     }
@@ -205,6 +222,9 @@ pub fn update(
         if let (Some(mut l), Some(base)) = (s.trees.as_ref().and_then(|h| leaves.get_mut(h)), materials.get(&mats.tex[tex::T_TREES])) {
             l.base = tree_base(base);
         }
+        if let (Some(mut l), Some(base)) = (s.hedges.as_ref().and_then(|h| leaves.get_mut(h)), materials.get(&mats.tex[tex::T_HEDGEROW])) {
+            l.base = hedge_base(base);
+        }
     }
     // the wind needs the time, every frame (two small uniform buffers)
     for h in s.trees.iter().chain(s.grass.iter()) {
@@ -212,7 +232,18 @@ pub fn update(
             l.extension = leaf_of(&tune, feed.time, s.last_time);
         }
     }
+    if let Some(mut l) = s.hedges.as_ref().and_then(|h| leaves.get_mut(h)) {
+        l.extension = hedge_leaf_of(&tune, feed.time, s.last_time);
+    }
     s.last_time = feed.time;
+}
+
+/// The field hedges' plain material: a little light through the sprays, and a dull sheen. (The
+/// sprays that stood on the old box hedges were the trees' leaves, glossy (their roughness map
+/// is about 0.46) and lit with a normal straight up, so seen low across the top they mirrored the
+/// sky: a row of bluish-grey tufts. These are matt, their normals out of the hedge.)
+fn hedge_base(base: &StandardMaterial) -> StandardMaterial {
+    StandardMaterial { diffuse_transmission: 0.15, reflectance: 0.25, ..base.clone() }
 }
 
 /// The trees' plain material, with light let through the leaves from behind.

@@ -204,9 +204,10 @@ pub struct Mats {
     /// everything is downloaded and made (set by the loader)
     pub loaded: bool,
     /// the extended materials that stand in for some textures at high quality (`surfaces.rs`):
-    /// wet ground by texture id, and the trees
+    /// wet ground by texture id, the trees, and the field hedges
     pub ground: HashMap<usize, Handle<Ground>>,
     pub trees: Option<Handle<Foliage>>,
+    pub hedges: Option<Handle<Foliage>>,
     /// open water at high quality, by kind (`surfaces.rs` makes them), and the plain materials
     /// that stand in for them at low quality
     pub water: HashMap<WaterKind, Handle<WaterMat>>,
@@ -301,6 +302,9 @@ impl Mats {
                     return MatHandle::Character(h.clone());
                 }
                 if let (tex::T_TREES, Some(h)) = (t, &self.trees) {
+                    return MatHandle::Foliage(h.clone());
+                }
+                if let (tex::T_HEDGEROW, Some(h)) = (t, &self.hedges) {
                     return MatHandle::Foliage(h.clone());
                 }
                 self.tex[t].clone()

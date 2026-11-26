@@ -178,7 +178,14 @@ the greens (`crowd::spots`).
   is in it, the signs of its junctions, the buildings of the plots and sites whose middle is in
   it, the open spaces' railings and trees, and the fields: fields are the cells of a jittered
   lattice of seeds (no two the same shape) with hedges or walls between them, taking their crop
-  from `landuse.txt` at the seed.
+  from `landuse.txt` at the seed. A hedge is a hedgerow (`town/hedge.rs`, on the atlas
+  `tex/hedge.rs`): trimmed along the roads, otherwise trimmed, overgrown, laid or gappy and
+  patched with post and wire by a key from where its boundary is; its height, width, lean,
+  shrubs (hawthorn, blackthorn, hazel, holly, elder, dog rose), thin places and holes go by how
+  far along it a point is; a ditch along some; a field gate stood open in each gateway; now and
+  then an oak or an ash. Drawn at three levels of detail like the trees, solid along its own
+  footprint; sheep keep `hedge::REACH` clear of its line besides their own clearance, and of the
+  boundary of any open space. Harness: scenario `hedges`, `goto hedge|hedgecorner|fieldgate`.
 - **Buildings**: the builders (`terrace_row`, `council_block`, `parade`, `shed`, `tower` ...)
   given a frame at any angle (`F::free`); what they make solid is an oriented box (`world::Obb`).
 - **Traffic and people** (`sim/graph.rs`): the AI's three junctions are node numbers; a car

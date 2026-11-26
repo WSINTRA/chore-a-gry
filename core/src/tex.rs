@@ -11,6 +11,7 @@ use std::f32::consts::{PI, TAU};
 pub(crate) mod allot;
 mod fronts;
 pub(crate) mod garage;
+pub(crate) mod hedge;
 mod superstore;
 pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
 
@@ -1316,7 +1317,11 @@ pub const T_SOIL: usize = T_ALLOT + 1;
 pub const T_CLAD: usize = T_SOIL + 1;
 pub const T_SEATS: usize = T_SOIL + 2;
 pub const T_PITCH: usize = T_SOIL + 3;
-pub const T_COUNT: usize = T_PITCH + 1;
+/// The field hedges' atlas (`tex/hedge.rs`, generated; after every other slot): the species'
+/// leaf sprays, the hedges' bodies, the verge's tall plants, a laid hedge's stems, and flat
+/// colours for gates, posts and wire. Drawn by `town/hedge.rs` in the cells' planting.
+pub const T_HEDGEROW: usize = T_PITCH + 1;
+pub const T_COUNT: usize = T_HEDGEROW + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -2042,6 +2047,7 @@ pub fn generate(t: usize) -> TexOut {
         T_CLAD => clad_tile(),
         T_SEATS => seats_tile(),
         T_PITCH => pitch_tile(),
+        T_HEDGEROW => hedge::hedge_atlas(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -2100,7 +2106,7 @@ mod tests {
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
     /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_HEDGEROW]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2122,7 +2128,9 @@ mod tests {
     /// kit sheet; every other slot as it was.
     /// Re-blessed: T_ATLAS3 only, for the lowercase `p` redrawn (Parmos' "Skelby's famous parmo" is
     /// painted there); every other slot hashes as before.
-    const GOLDEN: [u64; 37] = [
+    /// Grown: the field hedges' atlas (`T_HEDGEROW`, `tex/hedge.rs`) at the end of the slots and
+    /// of the table; every other line as it was.
+    const GOLDEN: [u64; 38] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
@@ -2160,6 +2168,7 @@ mod tests {
         0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
         0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
         0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
+        0xe8772287af090794, // T_HEDGEROW: generated, the field hedges' atlas (tex/hedge.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,
@@ -2176,7 +2185,8 @@ mod tests {
             "garage" => T_GARAGE_DOOR,
             "allot" => T_ALLOT,
             "soil" => T_SOIL,
-            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage, allot, soil"),
+            "hedge" => T_HEDGEROW,
+            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage, allot, soil, hedge"),
         };
         let o = generate(id);
         let ppm = |b: &[u8]| {
