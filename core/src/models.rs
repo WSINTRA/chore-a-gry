@@ -69,6 +69,56 @@ pub fn receiver_geo() -> Geo {
     g
 }
 
+/// STORY HOOK: the things of the gesture `tab` (`gesture::tab`, `render/people.rs`). A tab: a
+/// cigarette along +z from its filter end at the origin, 7.5 cm long.
+pub const TAB_LONG: f32 = 0.075;
+pub fn tab_geo() -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(pal_uv(0xc08048));
+    g.prism(&rx(std::f32::consts::FRAC_PI_2), 0.0042, 0.0042, 0.021, 6, true);
+    g.uv_fix = Some(pal_uv(0xece8de));
+    g.prism(&(tr(0.0, 0.0, 0.021) * rx(std::f32::consts::FRAC_PI_2)), 0.0042, 0.0042, TAB_LONG - 0.023, 6, true);
+    // a little ash at the end
+    g.uv_fix = Some(pal_uv(0x6e6862));
+    g.prism(&(tr(0.0, 0.0, TAB_LONG - 0.002) * rx(std::f32::consts::FRAC_PI_2)), 0.004, 0.0036, 0.002, 6, true);
+    g
+}
+
+/// The lit end of a tab, about the origin (drawn glowing).
+pub fn ember_geo() -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(pal_uv(0xff5a1c));
+    g.prism(&(tr(0.0, 0.0, -0.002) * rx(std::f32::consts::FRAC_PI_2)), 0.0043, 0.0034, 0.004, 6, true);
+    g
+}
+
+/// A plastic throwaway lighter standing on its base, its top at `LIGHTER_TOP` up +y.
+pub const LIGHTER_TOP: f32 = 0.038;
+pub fn lighter_geo() -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(pal_uv(0x2b62a8));
+    g.cuboid(v3(0.0, -0.006, 0.0), v3(0.024, 0.064, 0.012));
+    // the metal hood and the wheel
+    g.uv_fix = Some(pal_uv(0x8e9094));
+    g.cuboid(v3(0.0, 0.031, 0.0), v3(0.022, 0.014, 0.011));
+    g.uv_fix = Some(pal_uv(0x3a3a3c));
+    g.cuboid(v3(0.005, 0.036, 0.0), v3(0.007, 0.006, 0.008));
+    g
+}
+
+/// A lighter's flame standing up +y from its base at the origin (drawn glowing): a small bulb
+/// and a tongue 2.6 cm tall.
+pub fn flame_geo() -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(pal_uv(0xffb444));
+    g.prism(&Matrix4::identity(), 0.0015, 0.0055, 0.007, 7, false);
+    g.prism(&tr(0.0, 0.007, 0.0), 0.0055, 0.0, 0.019, 7, false);
+    g.uv_fix = Some(pal_uv(0xfff2c8));
+    g.prism(&tr(0.0, 0.001, 0.0), 0.001, 0.0028, 0.005, 5, false);
+    g.prism(&tr(0.0, 0.006, 0.0), 0.0028, 0.0, 0.009, 5, false);
+    g
+}
+
 /// A weapon as held in the right hand: the origin is the middle of the palm, the barrel runs
 /// along -y (the forearm's own axis, which the aim pose lays along the line of fire) and the top
 /// of the weapon is +z. Simple distinct shapes, no model: a pistol, a stubby SMG with a long

@@ -1,0 +1,523 @@
+# Every gesture of the story syntax (core/src/gesture.rs GESTURES) close up, from the front, his left
+# and his right (`<who>-<gesture>-<view>[-<s>]`; a gesture that plays once at its moments, held ones
+# once taken up): Ladjo, then the constable and Abraham in the ones the scenes give them. Look for
+# arms or hands through the body or each other, hands floating open, a hand at nothing
+# (render/people.rs `pose_human`; render::tests::every_gesture_keeps_the_hands_out_of_the_body)
+hud off
+time 10
+tp -40 -30 3.14
+weapon 0
+wait 0.8
+act player look ahead
+act player cam 20 1.35 1.25
+act player gesture pockets
+wait 1.1
+shot ladjo-pockets-front
+act player cam 95 1.25 1.25
+act player gesture pockets
+wait 1.1
+shot ladjo-pockets-left
+act player cam -80 1.25 1.25
+act player gesture pockets
+wait 1.1
+shot ladjo-pockets-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture fold
+wait 1.1
+shot ladjo-fold-front
+act player cam 95 1.25 1.25
+act player gesture fold
+wait 1.1
+shot ladjo-fold-left
+act player cam -80 1.25 1.25
+act player gesture fold
+wait 1.1
+shot ladjo-fold-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture point
+wait 1.1
+shot ladjo-point-front
+act player cam 95 1.25 1.25
+act player gesture point
+wait 1.1
+shot ladjo-point-left
+act player cam -80 1.25 1.25
+act player gesture point
+wait 1.1
+shot ladjo-point-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture mug
+wait 1.1
+shot ladjo-mug-front
+act player cam 95 1.25 1.25
+act player gesture mug
+wait 1.1
+shot ladjo-mug-left
+act player cam -80 1.25 1.25
+act player gesture mug
+wait 1.1
+shot ladjo-mug-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture reach
+wait 1.1
+shot ladjo-reach-front
+act player cam 95 1.25 1.25
+act player gesture reach
+wait 1.1
+shot ladjo-reach-left
+act player cam -80 1.25 1.25
+act player gesture reach
+wait 1.1
+shot ladjo-reach-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture wave
+wait 1.1
+shot ladjo-wave-front
+act player cam 95 1.25 1.25
+act player gesture wave
+wait 1.1
+shot ladjo-wave-left
+act player cam -80 1.25 1.25
+act player gesture wave
+wait 1.1
+shot ladjo-wave-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture explain
+wait 1.1
+shot ladjo-explain-front
+act player cam 95 1.25 1.25
+act player gesture explain
+wait 1.1
+shot ladjo-explain-left
+act player cam -80 1.25 1.25
+act player gesture explain
+wait 1.1
+shot ladjo-explain-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture search
+wait 1.1
+shot ladjo-search-front
+act player cam 95 1.25 1.25
+act player gesture search
+wait 1.1
+shot ladjo-search-left
+act player cam -80 1.25 1.25
+act player gesture search
+wait 1.1
+shot ladjo-search-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture nod
+wait 0.45
+shot ladjo-nod-front
+act player cam 95 1.25 1.25
+act player gesture nod
+wait 0.45
+shot ladjo-nod-left
+act player cam -80 1.25 1.25
+act player gesture nod
+wait 0.45
+shot ladjo-nod-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture shake
+wait 0.55
+shot ladjo-shake-front
+act player cam 95 1.25 1.25
+act player gesture shake
+wait 0.55
+shot ladjo-shake-left
+act player cam -80 1.25 1.25
+act player gesture shake
+wait 0.55
+shot ladjo-shake-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture shrug
+wait 0.8
+shot ladjo-shrug-front
+act player cam 95 1.25 1.25
+act player gesture shrug
+wait 0.8
+shot ladjo-shrug-left
+act player cam -80 1.25 1.25
+act player gesture shrug
+wait 0.8
+shot ladjo-shrug-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture horse
+wait 1.1
+shot ladjo-horse-front
+act player cam 95 1.25 1.25
+act player gesture horse
+wait 1.1
+shot ladjo-horse-left
+act player cam -80 1.25 1.25
+act player gesture horse
+wait 1.1
+shot ladjo-horse-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture gate
+wait 1.1
+shot ladjo-gate-front
+act player cam 95 1.25 1.25
+act player gesture gate
+wait 1.1
+shot ladjo-gate-left
+act player cam -80 1.25 1.25
+act player gesture gate
+wait 1.1
+shot ladjo-gate-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture tab
+wait 1.0
+shot ladjo-tab-front-1.0
+act player cam 20 1.35 1.25
+act player gesture tab
+wait 1.9
+shot ladjo-tab-front-1.9
+act player cam 20 1.35 1.25
+act player gesture tab
+wait 3.3
+shot ladjo-tab-front-3.3
+act player cam 20 1.35 1.25
+act player gesture tab
+wait 4.1
+shot ladjo-tab-front-4.1
+act player cam 20 1.35 1.25
+act player gesture tab
+wait 5.6
+shot ladjo-tab-front-5.6
+act player cam 95 1.25 1.25
+act player gesture tab
+wait 1.0
+shot ladjo-tab-left-1.0
+act player cam 95 1.25 1.25
+act player gesture tab
+wait 1.9
+shot ladjo-tab-left-1.9
+act player cam 95 1.25 1.25
+act player gesture tab
+wait 3.3
+shot ladjo-tab-left-3.3
+act player cam 95 1.25 1.25
+act player gesture tab
+wait 4.1
+shot ladjo-tab-left-4.1
+act player cam 95 1.25 1.25
+act player gesture tab
+wait 5.6
+shot ladjo-tab-left-5.6
+act player cam -80 1.25 1.25
+act player gesture tab
+wait 1.0
+shot ladjo-tab-right-1.0
+act player cam -80 1.25 1.25
+act player gesture tab
+wait 1.9
+shot ladjo-tab-right-1.9
+act player cam -80 1.25 1.25
+act player gesture tab
+wait 3.3
+shot ladjo-tab-right-3.3
+act player cam -80 1.25 1.25
+act player gesture tab
+wait 4.1
+shot ladjo-tab-right-4.1
+act player cam -80 1.25 1.25
+act player gesture tab
+wait 5.6
+shot ladjo-tab-right-5.6
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture cap
+wait 0.6
+shot ladjo-cap-front
+act player cam 95 1.25 1.25
+act player gesture cap
+wait 0.6
+shot ladjo-cap-left
+act player cam -80 1.25 1.25
+act player gesture cap
+wait 0.6
+shot ladjo-cap-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture reins
+wait 1.1
+shot ladjo-reins-front
+act player cam 95 1.25 1.25
+act player gesture reins
+wait 1.1
+shot ladjo-reins-left
+act player cam -80 1.25 1.25
+act player gesture reins
+wait 1.1
+shot ladjo-reins-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture phone
+wait 1.1
+shot ladjo-phone-front
+act player cam 95 1.25 1.25
+act player gesture phone
+wait 1.1
+shot ladjo-phone-left
+act player cam -80 1.25 1.25
+act player gesture phone
+wait 1.1
+shot ladjo-phone-right
+act player gesture none
+wait 0.6
+act player cam 20 1.35 1.25
+act player gesture strum
+wait 1.1
+shot ladjo-strum-front
+act player cam 95 1.25 1.25
+act player gesture strum
+wait 1.1
+shot ladjo-strum-left
+act player cam -80 1.25 1.25
+act player gesture strum
+wait 1.1
+shot ladjo-strum-right
+act player gesture none
+wait 0.6
+act player cam off
+act off
+# constable
+tp -40 -30 3.14
+wait 0.6
+ped cast constable
+wait 0.6
+act ped look ahead
+act ped cam 20 1.35 1.25
+act ped gesture fold
+wait 1.1
+shot constable-fold-front
+act ped cam 95 1.25 1.25
+act ped gesture fold
+wait 1.1
+shot constable-fold-left
+act ped cam -80 1.25 1.25
+act ped gesture fold
+wait 1.1
+shot constable-fold-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture pockets
+wait 1.1
+shot constable-pockets-front
+act ped cam 95 1.25 1.25
+act ped gesture pockets
+wait 1.1
+shot constable-pockets-left
+act ped cam -80 1.25 1.25
+act ped gesture pockets
+wait 1.1
+shot constable-pockets-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture point
+wait 1.1
+shot constable-point-front
+act ped cam 95 1.25 1.25
+act ped gesture point
+wait 1.1
+shot constable-point-left
+act ped cam -80 1.25 1.25
+act ped gesture point
+wait 1.1
+shot constable-point-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture explain
+wait 1.1
+shot constable-explain-front
+act ped cam 95 1.25 1.25
+act ped gesture explain
+wait 1.1
+shot constable-explain-left
+act ped cam -80 1.25 1.25
+act ped gesture explain
+wait 1.1
+shot constable-explain-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture search
+wait 1.1
+shot constable-search-front
+act ped cam 95 1.25 1.25
+act ped gesture search
+wait 1.1
+shot constable-search-left
+act ped cam -80 1.25 1.25
+act ped gesture search
+wait 1.1
+shot constable-search-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture mug
+wait 1.1
+shot constable-mug-front
+act ped cam 95 1.25 1.25
+act ped gesture mug
+wait 1.1
+shot constable-mug-left
+act ped cam -80 1.25 1.25
+act ped gesture mug
+wait 1.1
+shot constable-mug-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture shrug
+wait 0.8
+shot constable-shrug-front
+act ped cam 95 1.25 1.25
+act ped gesture shrug
+wait 0.8
+shot constable-shrug-left
+act ped cam -80 1.25 1.25
+act ped gesture shrug
+wait 0.8
+shot constable-shrug-right
+act ped gesture none
+wait 0.6
+act off
+# abraham
+tp -40 -30 3.14
+wait 0.6
+ped cast abraham
+wait 0.6
+act ped look ahead
+act ped cam 20 1.35 1.25
+act ped gesture fold
+wait 1.1
+shot abraham-fold-front
+act ped cam 95 1.25 1.25
+act ped gesture fold
+wait 1.1
+shot abraham-fold-left
+act ped cam -80 1.25 1.25
+act ped gesture fold
+wait 1.1
+shot abraham-fold-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture pockets
+wait 1.1
+shot abraham-pockets-front
+act ped cam 95 1.25 1.25
+act ped gesture pockets
+wait 1.1
+shot abraham-pockets-left
+act ped cam -80 1.25 1.25
+act ped gesture pockets
+wait 1.1
+shot abraham-pockets-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture point
+wait 1.1
+shot abraham-point-front
+act ped cam 95 1.25 1.25
+act ped gesture point
+wait 1.1
+shot abraham-point-left
+act ped cam -80 1.25 1.25
+act ped gesture point
+wait 1.1
+shot abraham-point-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture explain
+wait 1.1
+shot abraham-explain-front
+act ped cam 95 1.25 1.25
+act ped gesture explain
+wait 1.1
+shot abraham-explain-left
+act ped cam -80 1.25 1.25
+act ped gesture explain
+wait 1.1
+shot abraham-explain-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture search
+wait 1.1
+shot abraham-search-front
+act ped cam 95 1.25 1.25
+act ped gesture search
+wait 1.1
+shot abraham-search-left
+act ped cam -80 1.25 1.25
+act ped gesture search
+wait 1.1
+shot abraham-search-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture mug
+wait 1.1
+shot abraham-mug-front
+act ped cam 95 1.25 1.25
+act ped gesture mug
+wait 1.1
+shot abraham-mug-left
+act ped cam -80 1.25 1.25
+act ped gesture mug
+wait 1.1
+shot abraham-mug-right
+act ped gesture none
+wait 0.6
+act ped cam 20 1.35 1.25
+act ped gesture shrug
+wait 0.8
+shot abraham-shrug-front
+act ped cam 95 1.25 1.25
+act ped gesture shrug
+wait 0.8
+shot abraham-shrug-left
+act ped cam -80 1.25 1.25
+act ped gesture shrug
+wait 0.8
+shot abraham-shrug-right
+act ped gesture none
+wait 0.6
+act off

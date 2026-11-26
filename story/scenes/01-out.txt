@@ -128,7 +128,9 @@ cut release
   27   shot 6 mclose on ladjo angle 40 lens 85 push 0.6
   27.5 move ladjo to kerb stroll
   29.4 line l1
-  31.8 gesture ladjo tab
+  # he lights a tab as he gets to the kerb, the flame in the close shot (core/src/gesture.rs
+  # `tab`: in his lips at 1.2 s, lit 1.4 to 2.2 s, a drag, out of his lips at 4.05 s, done at 5)
+  30.5 gesture ladjo tab
   33   shot 6 xwide on ladjo from across lens 28 height 3 rise 4
   33.4 line n3
   37   fade out 2

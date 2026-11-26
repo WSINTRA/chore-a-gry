@@ -39,6 +39,10 @@ pub(crate) const H_OPEN: u8 = 4;
 pub(crate) const H_REINS: u8 = 5;
 pub(crate) const H_MUG: u8 = 6;
 pub(crate) const H_POCKETS: u8 = 7;
+/// (not in the story syntax: the gesture `tab`'s) a cigarette between the first two fingers;
+/// both hands cupped round a flame
+pub(crate) const H_TAB: u8 = 8;
+pub(crate) const H_CUP: u8 = 9;
 
 /// How a story scene has the townspeople act (`Perform`), by human id: asked by person, never
 /// walked. (The player's is `Player::perf`.)
@@ -88,27 +92,173 @@ pub struct Body {
     /// Hand targets (left, right) in the figure's own space, feet at the origin and +z ahead,
     /// and how strongly each is wanted, 0..1.
     pub(crate) hands: Option<([V3; 2], [f32; 2])>,
+    /// The hand targets are where they would be on the figure stood at rest, carried with the
+    /// chest wherever it leans, hunches or turns (so a hand meant for the mouth finds it).
+    pub(crate) chest: bool,
     /// Hand poses (left, right).
     pub(crate) hand: [u8; 2],
     /// How far each hand is turned about the forearm (palm up positive), radians.
     pub(crate) wrist: [f32; 2],
+    /// How far each hand is bent at the wrist towards the palm (back of the hand negative).
+    pub(crate) flex: [f32; 2],
     /// Added to the head: yaw (left positive), pitch (up positive), roll.
     pub(crate) head: (f32, f32, f32),
     /// Shoulders raised, metres.
     pub(crate) shrug: f32,
     /// Chest leant forward, radians.
     pub(crate) lean: f32,
+    /// How far the head's idle drift is held still, 0..1 (for something done at the mouth).
+    pub(crate) steady: f32,
+    /// Which way each elbow goes (left, right), in the figure's space (the chest's with `chest`),
+    /// instead of the usual down, out and a little back.
+    pub(crate) elbows: Option<[V3; 2]>,
+    /// What a figure that has them shows of a tab (`tab`): Ladjo's (`render/people.rs`).
+    pub(crate) tab: Option<Tab>,
 }
 
 impl Default for Body {
     fn default() -> Self {
-        Body { hands: None, hand: [H_RELAXED; 2], wrist: [0.0; 2], head: (0.0, 0.0, 0.0), shrug: 0.0, lean: 0.0 }
+        Body { hands: None, chest: false, hand: [H_RELAXED; 2], wrist: [0.0; 2], flex: [0.0; 2], head: (0.0, 0.0, 0.0), shrug: 0.0, lean: 0.0, steady: 0.0, elbows: None, tab: None }
     }
+}
+
+impl Body {
+    /// The gesture taken up only so far (`k` 0..1): the hands' pull, the head, the shoulders and
+    /// the lean scaled down (the hand poses, the wrists and the tab are as they are).
+    pub(crate) fn scaled(mut self, k: f32) -> Body {
+        if let Some((_, w)) = self.hands.as_mut() {
+            w[0] *= k;
+            w[1] *= k;
+        }
+        self.head = (self.head.0 * k, self.head.1 * k, self.head.2 * k);
+        self.shrug *= k;
+        self.lean *= k;
+        self.steady *= k;
+        self
+    }
+}
+
+/// The things of a tab being lit and smoked (gesture `tab`), as they are at a moment.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tab {
+    /// Where the cigarette is: 0 nowhere (still in the packet), 1 in his right hand, 2 in his lips.
+    pub(crate) cig: u8,
+    /// The lighter in his left hand.
+    pub(crate) lighter: bool,
+    /// The lighter's flame, 0..~1.3 (a flare as it catches).
+    pub(crate) flame: f32,
+    /// How bright the lit end glows, 0 (not lit) .. 1 (drawn on).
+    pub(crate) ember: f32,
+}
+
+/// The gesture `tab`: lighting a cigarette and smoking it.
+pub const TAB: u8 = 14;
+/// How long lighting it takes; after that he holds it, lit, in his right hand, his arm his own
+/// again (walking, it swings with him), for as long as the gesture is his.
+pub const TAB_LEN: f32 = 5.0;
+
+/// Whether a gesture is done as well walking as stood (the rest wait until he is still): a nod,
+/// a shake of the head, a shrug, lighting a tab, tipping the cap.
+pub fn walks(gesture: u8) -> bool {
+    matches!(gesture, 9 | 10 | 11 | TAB | 15)
 }
 
 /// 0 -> 1 -> 0 over `len` seconds, eased at both ends over `edge`.
 fn pulse(t: f32, len: f32, edge: f32) -> f32 {
     smooth(t, 0.0, edge) * (1.0 - smooth(t, len - edge, len))
+}
+
+/// A value `t` seconds in along `keys` (time, value): eased from each key to the next, held
+/// before the first and after the last.
+fn track<T: Copy + std::ops::Add<Output = T> + std::ops::Sub<Output = T> + std::ops::Mul<f32, Output = T>>(t: f32, keys: &[(f32, T)]) -> T {
+    let mut v = keys[0].1;
+    for w in keys.windows(2) {
+        if t >= w[0].0 {
+            v = w[0].1 + (w[1].1 - w[0].1) * smooth(t, w[0].0, w[1].0);
+        }
+    }
+    v
+}
+
+/// A point `t` seconds in along a path through `keys` (time, point): a smooth curve through
+/// each in turn (Catmull-Rom), at rest at the first and the last and wherever it waits (two keys
+/// at the same place).
+fn path(t: f32, keys: &[(f32, V3)]) -> V3 {
+    let n = keys.len();
+    if t <= keys[0].0 {
+        return keys[0].1;
+    }
+    if t >= keys[n - 1].0 {
+        return keys[n - 1].1;
+    }
+    let i = keys.windows(2).position(|w| t < w[1].0).unwrap_or(n - 2);
+    let (t0, t1) = (keys[i].0, keys[i + 1].0);
+    let (p0, p1) = (keys[i].1, keys[i + 1].1);
+    let tangent = |j: usize| -> V3 {
+        if j == 0 || j == n - 1 || keys[j - 1].1 == keys[j].1 || keys[j + 1].1 == keys[j].1 {
+            return V3::zeros();
+        }
+        (keys[j + 1].1 - keys[j - 1].1) / (keys[j + 1].0 - keys[j - 1].0)
+    };
+    let h = t1 - t0;
+    let (m0, m1) = (tangent(i) * h, tangent(i + 1) * h);
+    let u = (t - t0) / h;
+    let (u2, u3) = (u * u, u * u * u);
+    p0 * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + p1 * (-2.0 * u3 + 3.0 * u2) + m1 * (u3 - u2)
+}
+
+/// Lighting a tab, `t` seconds in (`TAB_LEN`; how the hands, the wrists and the props were
+/// placed: the shipped player's rest pose, his lips at (0, 1.588, 0.108), the right hand's pivot
+/// the middle of the palm with the fingers 0.1 m on along the forearm). The right hand goes to
+/// his trouser pocket and comes up with the tab between two fingers and puts it in his lips (at
+/// 1.2 s); the left has gone for the lighter meanwhile and holds it under the tab's end while the
+/// right cups round the flame and his head dips to it; the flame flares and the end catches as he
+/// draws (1.4 to 2.2 s); the lighter goes back in the pocket, both hands down; a drag, hands
+/// down; then the right hand takes the tab from his lips (4.05 s) and goes down by his side with
+/// it as he lets the smoke go, chin up. (The targets at his face were set by measuring the tab
+/// and the flame on the shipped player: `render::tests::ladjo_lights_a_tab_on_the_move...`.)
+fn tab(t: f32) -> Body {
+    let p = v3;
+    let (pocket_r, lips_r, cup_r, down_r) = (p(-0.19, 0.88, 0.08), p(-0.0435, 1.57, 0.134), p(-0.04, 1.568, 0.186), p(-0.21, 0.77, 0.035));
+    let (pocket_l, light_l) = (p(0.19, 0.88, 0.08), p(0.012, 1.505, 0.192));
+    // (the hands go up and down in front of him, by `up_r` and `up_l`, not through his chest)
+    let (up_r, down_by, up_l) = (p(-0.17, 1.22, 0.24), p(-0.18, 1.12, 0.22), p(0.15, 1.2, 0.24));
+    let r = path(t, &[(0.0, pocket_r), (0.55, pocket_r), (0.82, up_r), (1.05, lips_r), (1.25, lips_r), (1.6, cup_r), (2.45, cup_r), (2.8, down_by), (3.15, down_r), (3.45, down_r), (3.7, up_r), (3.95, lips_r), (4.15, lips_r), (4.5, down_by), (4.85, down_r)]);
+    let wr = track(t, &[(0.0, 0.0), (0.5, 1.0), (4.2, 1.0), (TAB_LEN, 0.0)]);
+    let l = path(t, &[(0.3, pocket_l), (0.85, pocket_l), (1.1, up_l), (1.35, light_l), (2.4, light_l), (2.62, up_l), (2.85, pocket_l)]);
+    let wl = track(t, &[(0.25, 0.0), (0.6, 1.0), (2.95, 1.0), (3.45, 0.0)]);
+    // the wrists: (left, right) turned about the forearm, and bent back
+    let twist_r = track(t, &[(0.55, 0.0), (1.05, -0.9), (1.25, -0.9), (1.6, -1.6), (2.45, -1.6), (3.15, 0.0), (3.45, 0.0), (3.95, -0.9), (4.15, -0.9), (4.85, 0.0)]);
+    let flex_r = track(t, &[(0.55, 0.0), (1.05, -0.8), (2.45, -0.8), (3.15, 0.0), (3.45, 0.0), (3.95, -0.8), (4.15, -0.8), (4.85, 0.0)]);
+    let twist_l = track(t, &[(0.85, 0.0), (1.35, -0.1), (2.4, -0.1), (2.85, 0.0)]);
+    let flex_l = track(t, &[(0.85, 0.0), (1.35, 0.1), (2.4, 0.1), (2.85, 0.0)]);
+    let hand_r = match t {
+        t if t < 0.45 => H_POCKETS,
+        t if t < 1.25 => H_TAB,
+        t if t < 1.45 => H_RELAXED,
+        t if t < 2.6 => H_CUP,
+        t if t < 3.7 => H_RELAXED,
+        _ => H_TAB,
+    };
+    let hand_l = if (0.85..2.9).contains(&t) { H_REINS } else if t > 0.3 && t < 3.1 { H_POCKETS } else { H_RELAXED };
+    // the head dips to the flame, lifts a little drawing on it, and lifts as he breathes out
+    let pitch = track(t, &[(1.05, 0.0), (1.45, -0.13), (2.35, -0.13), (2.8, 0.0), (3.0, 0.0), (3.5, 0.03), (3.9, 0.0), (4.2, 0.0), (4.6, 0.08), (TAB_LEN, 0.0)]);
+    let flame = if (1.4..2.2).contains(&t) { pulse(t - 1.4, 0.8, 0.06) * (1.0 + 0.35 * (1.0 - smooth(t, 1.4, 1.65))) } else { 0.0 };
+    let ember = if t < 1.75 { 0.0 } else { 0.45 + 0.55 * (pulse(t - 1.75, 0.5, 0.15) + pulse(t - 3.0, 0.7, 0.25)).min(1.0) };
+    let cig = if t < 0.5 { 0 } else if (1.2..4.05).contains(&t) { 2 } else { 1 };
+    Body {
+        hands: Some(([l, r], [wl, wr])),
+        chest: true,
+        hand: [hand_l, hand_r],
+        wrist: [twist_l, twist_r],
+        flex: [flex_l, flex_r],
+        head: (0.0, pitch, 0.0),
+        shrug: 0.012 * pulse(t - 2.95, 0.9, 0.3),
+        lean: 0.0,
+        steady: pulse(t, TAB_LEN, 0.3),
+        elbows: None,
+        tab: Some(Tab { cig, lighter: (0.8..2.9).contains(&t), flame, ember }),
+    }
 }
 
 /// The body for a gesture `t` seconds after it was asked for (`clock` runs on for the small
@@ -127,10 +277,17 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
             b.hands = Some(([p(0.2, 0.84, 0.07), p(-0.2, 0.84, 0.07)], [0.85 * on, 0.85 * on]));
             b.hand = [H_POCKETS; 2];
         }
-        // arms folded
+        // arms folded: the elbows forward, the right forearm over the left, the left hand tucked
+        // in behind the right elbow, the right hand on the left forearm by its elbow, the palms
+        // to him and the fingers curled round (placed by clearance on the shipped player: each
+        // forearm 3.8 cm off his chest, 7.5 cm between them, each hand 6 cm from the other arm;
+        // render::tests::every_gesture_keeps_the_hands_out_of_the_body). (They used to cross at
+        // the same depth, through each other and his chest, the hands open and palms up.)
         2 => {
-            b.hands = Some(([p(-0.07, 1.16, 0.2), p(0.09, 1.13, 0.21)], [on, on]));
-            b.wrist = [-0.5, -0.5];
+            b.hands = Some(([p(-0.18, 1.18, 0.14), p(0.12, 1.10, 0.26)], [on, on]));
+            b.elbows = Some([v3(0.3, -1.0, 1.0), v3(-0.3, -1.0, 1.0)]);
+            b.hand = [H_POCKETS; 2];
+            b.wrist = [-1.3, -1.3];
         }
         // pointing ahead
         3 => {
@@ -201,16 +358,8 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
             b.lean = 0.24 * on;
             b.head.1 = 0.12 * on;
         }
-        // lighting a tab: the right hand brings it to his mouth, the left cups the flame, the
-        // head dips to it; then the hands come away
-        14 => {
-            let k = pulse(t, 3.2, 0.5);
-            let cup = pulse(t - 0.3, 2.2, 0.45);
-            b.hands = Some(([p(0.03, 1.50, 0.19), p(-0.045, 1.535, 0.165)], [cup, k]));
-            b.hand = [H_OPEN, H_MUG];
-            b.wrist = [-0.6 * cup, 0.5 * k];
-            b.head.1 = -0.16 * cup;
-        }
+        // lighting a tab (`tab`)
+        TAB => b = tab(t),
         // tipping the cap: fingers to the peak, a small nod
         15 => {
             let k = pulse(t, 1.5, 0.35);
@@ -249,6 +398,14 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
         }
         _ => {}
     }
+    // the gestures of the arms against his body, his face or the air before him go with his
+    // chest as it hunches and leans (skeleton v2 carries the chest and head several centimetres
+    // forward of where they stand at rest: a hand placed in the figure's own space at his face
+    // ends up in it); those at things in the world (a pocket, a rail, a horse, a gate, reins, a
+    // guitar) stay where the things are
+    if matches!(gesture, 2 | 3 | 4 | 6 | 7 | 8 | 11 | 15 | PHONE) {
+        b.chest = true;
+    }
     b
 }
 
@@ -258,7 +415,7 @@ pub fn once(gesture: u8) -> Option<f32> {
         9 => Some(1.3),
         10 => Some(1.5),
         11 => Some(1.6),
-        14 => Some(3.2),
+        TAB => Some(TAB_LEN),
         15 => Some(1.5),
         _ => None,
     }
@@ -326,6 +483,7 @@ pub struct HandRig {
     /// index curl, the other fingers' curl, the thumb's, as they are now
     cur: [f32; 3],
     wrist: f32,
+    flex: f32,
     pose: u8,
 }
 
@@ -334,7 +492,7 @@ pub struct HandRig {
 pub fn hand_rig(bones: &[Bone], nodes: &[H], side: usize) -> Option<HandRig> {
     let t = ["l", "r"][side];
     let find = |n: &str| bones.iter().position(|b| b.name == format!("{n}_{t}")).map(|i| nodes[i]);
-    Some(HandRig { hand: find("hand"), idx: [find("idx1")?, find("idx2")?], fng: [find("fng1")?, find("fng2")?], thumb: find("thumb")?, cur: [0.0; 3], wrist: 0.0, pose: 0 })
+    Some(HandRig { hand: find("hand"), idx: [find("idx1")?, find("idx2")?], fng: [find("fng1")?, find("fng2")?], thumb: find("thumb")?, cur: [0.0; 3], wrist: 0.0, flex: 0.0, pose: 0 })
 }
 
 /// Curls (index, other fingers, thumb) of a hand pose, radians at the first joint.
@@ -346,14 +504,17 @@ fn curls(pose: u8) -> [f32; 3] {
         H_REINS => [1.05, 1.15, 0.45],
         H_MUG => [0.80, 0.90, 0.20],
         H_POCKETS => [0.45, 0.55, 0.25],
+        H_TAB => [0.18, 0.42, 0.30],
+        H_CUP => [0.30, 0.38, 0.10],
         _ => [0.10, 0.22, 0.05],
     }
 }
 
-/// Eases one hand towards a pose and a turn of the wrist. `base` is the rotation the hand's
-/// node already has from the pose of the arm (the wrist squared to a gun); the wrist's turn is
-/// added to it. `side` 0 left, 1 right.
-pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wrist: f32, hand: Option<H>, base: UnitQuaternion<f32>, dt: f32) {
+/// Eases one hand towards a pose, a turn of the wrist and a bend of it (`flex`, towards the
+/// palm). `base` is the rotation the hand's node already has from the pose of the arm (the wrist
+/// squared to a gun); the wrist's turn and bend are added to it. `side` 0 left, 1 right.
+#[allow(clippy::too_many_arguments)]
+pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wrist: f32, flex: f32, hand: Option<H>, base: UnitQuaternion<f32>, dt: f32) {
     let want = curls(pose);
     let k = (dt * 9.0).min(1.0);
     let mut moved = rig.pose != pose;
@@ -369,6 +530,12 @@ pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wr
         rig.wrist += dw * k;
         moved = true;
     }
+    let df = flex - rig.flex;
+    if df.abs() > 1e-3 {
+        rig.flex += df * k;
+    } else {
+        rig.flex = flex;
+    }
     rig.pose = pose;
     // the fingers of his left hand curl towards -x (the palm faces his thigh), of his right
     // towards +x
@@ -382,7 +549,7 @@ pub fn pose_hand(scene: &mut Scene, rig: &mut HandRig, side: usize, pose: u8, wr
         scene.node(rig.thumb).set_rotation(rot_y(s * t) * rot_z(s * t * 0.6));
     }
     if let Some(h) = hand.or(rig.hand) {
-        let q = base * rot_y(-s * rig.wrist);
+        let q = if rig.flex == 0.0 { base * rot_y(-s * rig.wrist) } else { base * rot_y(-s * rig.wrist) * rot_z(s * rig.flex) };
         if scene.get(h).is_some_and(|n| n.rot != q) {
             scene.node(h).set_rotation(q);
         }

@@ -474,7 +474,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // spar, the hit-pause clock `t`, `box_*`, the gang's call and a constable later on: features
     // the branch's base did not have. Every other field differs as in the branch's own TOLD_DUMP
     // against its base (the ending's 97b4005)
-    const GOLDEN: u64 = 0x71bcc91ff33c81f4;
+    // + Ladjo's tab (gesture `tab`: the tab in his hand and in his lips, their lit ends, the
+    // lighter and its flame are six nodes more on his figure): `nodes` is the only field that
+    // differs from the last golden's TOLD_DUMP
+    const GOLDEN: u64 = 0x3ca8fa9389e06626;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
