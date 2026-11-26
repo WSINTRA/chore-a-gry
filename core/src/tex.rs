@@ -9,6 +9,7 @@ use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
 mod fronts;
+pub(crate) mod garage;
 
 pub(crate) type C3 = [f32; 3];
 
@@ -1026,6 +1027,8 @@ fn industrial(im: &mut Img) {
     p.weather(1.4);
 }
 
+/// A row of four lock-ups painted flat. The town no longer draws it (`Gen::garage_front` builds
+/// the doors in their openings, from `garage.rs`'s atlas); it stays so that the atlas is as it was.
 fn garages(im: &mut Img) {
     let mut p = painter(im, F_GARAGES, 10.4, 2.6);
     p.brick(0.0, 0.0, 10.4, 2.6, &BRICK_BUFF);
@@ -1283,7 +1286,10 @@ pub(crate) const T_STRAY_GREY: usize = T_FOLK_PROP + 3;
 pub const T_BRACKEN: usize = T_STRAY_GREY + 1;
 pub const T_SCAR: usize = T_STRAY_GREY + 2;
 pub const T_CRAG: usize = T_STRAY_GREY + 3;
-pub const T_COUNT: usize = T_CRAG + 1;
+/// The council lock-ups' doors, sixteen to an atlas (`tex/garage.rs`: steel up-and-over, a bare
+/// rusted one, timber side-hung pairs), after every other slot.
+pub const T_GARAGE_DOOR: usize = T_CRAG + 1;
+pub const T_COUNT: usize = T_GARAGE_DOOR + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1936,6 +1942,7 @@ pub fn generate(t: usize) -> TexOut {
         T_BRACKEN => bracken_tile(),
         T_SCAR => scar_tile(),
         T_CRAG => crag_tile(),
+        T_GARAGE_DOOR => garage::atlas(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -1992,9 +1999,9 @@ mod tests {
 
     /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
-    /// facade atlas.
+    /// facade atlas and the garage doors' atlas.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2006,7 +2013,9 @@ mod tests {
     /// surface slots; every other line as it was (the first two atlases are drawn as before).
     /// Re-blessed: T_ATLAS3's line as takeaways join its free slots (Parmos, Cedar Grill,
     /// Cheggs), nothing else.
-    const GOLDEN: [u64; 34] = [
+    /// Grown: the garage doors' atlas (`T_GARAGE_DOOR`, `tex/garage.rs`) at the end; every other
+    /// line as it was.
+    const GOLDEN: [u64; 35] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
@@ -2041,9 +2050,11 @@ mod tests {
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
         0xe7f7d91ddf005a2e, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
+        0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
     ];
 
-    /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look
+    /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,
+    /// `<file>.n.ppm`; roughness map, `<file>.r.pgm`) as PPM files to look
     /// at: `TEX_DUMP=<id or atlasN> TEX_DUMP_TO=<file.ppm> cargo test -p chore_core --release dump_texture -- --ignored`.
     #[test]
     #[ignore]
@@ -2053,7 +2064,8 @@ mod tests {
             "atlas1" => T_ATLAS1,
             "atlas2" => T_ATLAS2,
             "atlas3" => T_ATLAS3,
-            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3"),
+            "garage" => T_GARAGE_DOOR,
+            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage"),
         };
         let o = generate(id);
         let ppm = |b: &[u8]| {
@@ -2064,6 +2076,14 @@ mod tests {
         std::fs::write(&to, ppm(&o.rgba)).unwrap();
         if let Some(e) = &o.emission {
             std::fs::write(format!("{to}.em.ppm"), ppm(e)).unwrap();
+        }
+        if let Some(n) = &o.normal {
+            std::fs::write(format!("{to}.n.ppm"), ppm(n)).unwrap();
+        }
+        if let Some(r) = &o.rough_map {
+            let mut v = format!("P5 {} {} 255\n", o.w, o.h).into_bytes();
+            v.extend(r.iter().map(|x| if *x == 0 { (o.rough * 255.0) as u8 } else { *x }));
+            std::fs::write(format!("{to}.r.pgm"), v).unwrap();
         }
     }
 

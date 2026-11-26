@@ -979,16 +979,73 @@ impl Gen {
         let base = self.level(f, 0.0, 0.0, w, 14.0);
         self.lifted(base, |g| {
             g.top(f, T_CONCRETE, -0.5, 0.0, w + 0.5, 8.0, 0.1);
-            g.boxw(f, T_BRICK, 0.0, 8.0, w, 14.0, 0.0, 2.4);
+            // the ends and the back; the front, with the doors, after
+            g.wall(f, T_BRICK, (0.0, 8.0), (0.0, 14.0), 0.0, 2.4);
+            g.wall(f, T_BRICK, (0.0, 14.0), (w, 14.0), 0.0, 2.4);
+            g.wall(f, T_BRICK, (w, 14.0), (w, 8.0), 0.0, 2.4);
             g.slab(f, T_FELT, -0.15, 7.85, w + 0.15, 14.15, 2.4);
-            let doors = [0x5a6a74, 0x7a4a3a, 0x4a5a3a, 0x8a8a80, 0x3a4a6a];
-            for k in 0..n {
-                let x0 = k as f32 * 3.0;
-                let hex = doors[g.rng.idx(doors.len())];
-                g.cbox(f, hex, x0 + 0.35, 7.92, x0 + 2.65, 8.0, 0.0, 2.1);
+            let doors: Vec<(f32, f32)> = (0..n).map(|k| (k as f32 * 3.0 + 0.35, k as f32 * 3.0 + 2.65)).collect();
+            for _ in 0..n {
+                // (the doors once took their colour from here: drawn still, so that what is built
+                // after them in the tile comes out as it did)
+                g.rng.idx(5);
             }
+            g.garage_front(f, T_BRICK, w, 8.0, 2.4, &doors);
             g.coll(f, 0.0, 8.0, w, 14.0, 2.6, true);
         });
+    }
+
+    /// The front of a row of lock-ups, from x = 0 to `w` along z = `z` and facing -z, `h` high in
+    /// brick `t`: piers and a course over each door opening `(x0, x1)`, the door set back in it
+    /// between brick reveals. Each door is one of `tex::garage`'s, chosen by where it stands (a
+    /// steel up-and-over door gets its T-handle, a timber pair its padlock).
+    fn garage_front(&mut self, f: &F, t: usize, w: f32, z: f32, h: f32, doors: &[(f32, f32)]) {
+        use crate::tex::garage::{door_for, door_uv, kind, Kind, DOORS, DOOR_H, HANDLE_Y};
+        const SET: f32 = 0.1;
+        let (tu, tv) = tile_m(t);
+        let mut last = DOORS;
+        // a piece of the face, its brick running on from x = w (where `wall` would start it)
+        let face = |g: &mut Gen, x0: f32, x1: f32, y0: f32| {
+            let (ua, ub, va, vb) = ((w - x1) / tu, (w - x0) / tu, (h - y0) / tv, 0.0);
+            g.p.tex(t).quad([f.v(x1, y0, z), f.v(x0, y0, z), f.v(x0, h, z), f.v(x1, h, z)], [(ua, va), (ub, va), (ub, vb), (ua, vb)]);
+        };
+        let mut x = 0.0;
+        for &(x0, x1) in doors {
+            if x0 > x {
+                face(self, x, x0, 0.0);
+                self.plinth(f, (x0, z), (x, z), 0.0);
+            }
+            face(self, x0, x1, DOOR_H);
+            // the reveals and the soffit
+            self.wall(f, t, (x0, z + SET), (x0, z), 0.0, DOOR_H);
+            self.wall(f, t, (x1, z), (x1, z + SET), 0.0, DOOR_H);
+            self.p.tex(t).quad([f.v(x0, DOOR_H, z), f.v(x1, DOOR_H, z), f.v(x1, DOOR_H, z + SET), f.v(x0, DOOR_H, z + SET)], [(x0 / tu, 0.0), (x1 / tu, 0.0), (x1 / tu, SET / tv), (x0 / tu, SET / tv)]);
+            // the door
+            let (zd, xc) = (z + SET, (x0 + x1) * 0.5);
+            let (wx, wz) = f.p(xc, zd);
+            let mut i = door_for(wx, wz);
+            if i == last {
+                // (never the same door twice side by side)
+                i = (i + 1) % DOORS;
+            }
+            last = i;
+            let (u0, v0, u1, v1) = door_uv(i);
+            self.p.tex(T_GARAGE_DOOR).quad([f.v(x1, 0.0, zd), f.v(x0, 0.0, zd), f.v(x0, DOOR_H, zd), f.v(x1, DOOR_H, zd)], [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]);
+            self.plinth(f, (x1, zd), (x0, zd), 0.0);
+            if kind(i) == Kind::Timber {
+                // a padlock on the hasp
+                self.cbox(f, 0x8a7438, xc - 0.025, zd - 0.03, xc + 0.025, zd - 0.008, HANDLE_Y, HANDLE_Y + 0.06);
+            } else {
+                // the T-handle: a stem out of the lock and the bar across it
+                self.cbox(f, 0x8c8e8a, xc - 0.011, zd - 0.045, xc + 0.011, zd, HANDLE_Y - 0.011, HANDLE_Y + 0.011);
+                self.cbox(f, 0x8c8e8a, xc - 0.075, zd - 0.06, xc + 0.075, zd - 0.04, HANDLE_Y - 0.012, HANDLE_Y + 0.012);
+            }
+            x = x1;
+        }
+        if w > x {
+            face(self, x, w, 0.0);
+            self.plinth(f, (w, z), (x, z), 0.0);
+        }
     }
 
     /// Point block of council flats.
@@ -1063,10 +1120,9 @@ impl Gen {
     }
     fn garage_row0(&mut self, f: &F, units: usize, graffiti_back: bool) {
         let w = units as f32 * 10.4;
-        for u in 0..units {
-            let (x0, x1) = (u as f32 * 10.4, (u + 1) as f32 * 10.4);
-            self.fac(f, F_GARAGES, (x1, 0.0), (x0, 0.0), 0.0, 2.6, u % 2 == 1);
-        }
+        // four lock-ups to a 10.4 m unit
+        let doors: Vec<(f32, f32)> = (0..units * 4).map(|k| (k / 4) as f32 * 10.4 + 0.15 + (k % 4) as f32 * 2.6).map(|x| (x, x + 2.3)).collect();
+        self.garage_front(f, T_BRICK_BUFF, w, 0.0, 2.6, &doors);
         if graffiti_back {
             let n = (w / 6.0).round().max(1.0) as usize;
             for k in 0..n {

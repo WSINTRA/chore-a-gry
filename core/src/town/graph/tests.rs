@@ -187,13 +187,17 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration D, The Quarry over the rest): start, the green, high street, staithe
 /// bank terraces, the heights and blea rigg mine hash to the Quarry branch's own values; howe bank
 /// estate keeps the shop fronts' (the Quarry left it as it was).
+/// Re-blessed: the garage doors (`Gen::garage_front`, `tex/garage.rs`): howe bank estate's near
+/// tile, whose garage courts now have openings with brick reveals, doors from the doors' atlas and
+/// T-handles in place of flat coloured boxes; its far stand-in as it was. Nothing else differs
+/// (the random draws the old door colours took are still made).
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xd1b0cefc092876a4, 0x578fa8dcda504d13),
     ("the green", 0x030c234d1591cd10, 0xea7fba6c3c9caa4c),
     ("high street", 0x0a5547deb1392174, 0x6be9c5547863f193),
     ("staithe bank terraces", 0x12e18a57a6a1a253, 0xe18d1efdfac83cf7),
     ("the heights", 0x2c364b539b8d81ac, 0x5349cbfef387cf19),
-    ("howe bank estate", 0x870e57be9effb147, 0x25ffbbe639286c07),
+    ("howe bank estate", 0x0ce229fb22c2b1f2, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),

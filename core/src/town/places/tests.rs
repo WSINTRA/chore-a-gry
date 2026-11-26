@@ -58,8 +58,11 @@ const TILES: &[(&str, f32, f32)] = &[
 /// and st hilda's church, changed by both the Quarry (edge numbers, the fingerposts' arm) and the
 /// shop fronts (the town's list, the third atlas), are new near hashes for the two together, their
 /// far stand-ins the Quarry's.
+/// Re-blessed: the garage doors (`Gen::garage_front`, `tex/garage.rs`): whinney garth shops' near
+/// tile, whose row of lock-ups behind the parade is built with openings, doors from the doors'
+/// atlas and T-handles in place of the painted facade slot; its far stand-in as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x005f9593afd39308, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0x60458548b2223d91, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
     ("market place", 0x19ccccca043a161d, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x143b43f891d99aa5, 0x75fd22d0e6b13e64),

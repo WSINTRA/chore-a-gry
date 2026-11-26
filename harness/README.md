@@ -30,7 +30,9 @@ retired client and are kept for the history of a fault.
 under raking light of the wagon, horse, player, townspeople, car paint, glass, road, brick and
 slate at morning, noon and dusk; `photo-mats` shows the surfaces backed by photographic texture sets
 (`assets/MAPS.md`, "Photographic surfaces": the prison, Mallone's warehouse outside and in, the quays, an
-estate street, a shed yard, a terrace) at morning, noon and dusk; `prison-gate` is HMP North Sands'
+estate street, a shed yard, a terrace) at morning, noon and dusk; `garages` shows the council's
+lock-up garages (the doors' atlas `core/src/tex/garage.rs`) on Beck Drive, Larch Walk and behind
+Whinney Garth Shops, wide, close and after dark; `prison-gate` is HMP North Sands'
 gatehouse, where the story opens (`core/src/town/gatehouse.rs`, `assets/prison_gate.py`), from
 across the road, close on the gates, at the visitors' door, down the wall and from the air at
 dawn, noon, dusk and night. For the light, weather and vegetation: `night` (an estate
