@@ -531,7 +531,11 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration E, the stadium over the prams: TOLD_DUMP against the prams merge's differs in
     // frame 1's `places` `areas` and `lm` only, exactly as the branch's own TOLD_DUMP against its
     // base (2de5d66 -> 173e6eb)
-    const GOLDEN: u64 = 0xe42393a1813990a6;
+    // + the soft clocks (`clocks.rs`): the snapshot's four new fields (`clocks_d`, `clocks_vol`,
+    // `clocks_tick`, `clocks_found`) and nothing else: TOLD_DUMP with those fields taken out of
+    // every snapshot hashes to the value before (0xe42393a1813990a6); the run never comes near
+    // the clearing, and the map's `lm` leaves the clocks out
+    const GOLDEN: u64 = 0x90c4a4f0e9e4e873;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

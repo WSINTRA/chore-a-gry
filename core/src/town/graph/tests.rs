@@ -176,6 +176,8 @@ const TILES: &[(&str, f32, f32)] = &[
     ("hare ings", -1000.0, 205.0),
     ("howe top", -1560.0, -1240.0),
     ("blea rigg mine", -1640.0, 840.0),
+    ("the soft hour", -2452.0, -1410.0),
+    ("raven gill lane deer track", -2430.0, -1470.0),
 ];
 
 /// What each tile hashed to when this was written (see `check` to update it).
@@ -229,6 +231,11 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
 /// two branches' changes together (its garage courts' doors, its sites paved round their own
 /// surfaces); high street and every far stand-in the site paving branch's own values.
+/// Grown: the soft clocks (`clocks.rs`, `town/clocks.rs`): the soft hour (the clearing, its dead
+/// oak, watches, stump and fallen limb, its trees taken out; far: the oak's grey pole) and raven
+/// gill lane deer track (the tile north of it, where the deer track leaves the lane: the track's
+/// pieces and the trees kept off it; far as before). Every other line as it was; hashing the 143
+/// tiles from (-34, -20) to (-22, -10) before and after, only these two differ.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
     ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
@@ -240,6 +247,8 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
     ("blea rigg mine", 0x816548319cdff06e, 0x51522236395725a5),
+    ("the soft hour", 0x5489c8deed5a39bc, 0x754301d8969697ca),
+    ("raven gill lane deer track", 0xe5a9162372a180b6, 0x28513ad3a7e5141a),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

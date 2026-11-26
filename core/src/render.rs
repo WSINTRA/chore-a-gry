@@ -43,6 +43,8 @@ use lights::*;
 mod doors;
 /// The match on a pub's outdoor screen (`garden.rs`).
 mod telly;
+/// The soft clocks' hands and ants (`clocks.rs`).
+mod clocks;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -177,6 +179,8 @@ pub struct Render {
     folk: folk::FolkGfx,
     /// the match on the pubs' outdoor screens (`render/telly.rs`)
     telly: telly::TellyGfx,
+    /// the soft clocks' hands and ants (`render/clocks.rs`)
+    clocks: clocks::ClocksGfx,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
@@ -419,6 +423,7 @@ impl Render {
             extra: Default::default(),
             folk: Default::default(),
             telly: Default::default(),
+            clocks: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
             strays: Default::default(),
@@ -566,6 +571,7 @@ impl Render {
         self.sync_humans(scene, sim, dt);
         self.sync_cases(scene, sim);
         self.telly.sync(scene, &self.mats, sim, sim.cam.pos);
+        self.clocks.sync(scene, &self.mats, sim);
         self.sync_rider(scene, sim, rider, dt);
         self.sync_player(scene, sim, seats, board, &load, dt);
         self.sync_props(scene, sim);

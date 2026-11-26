@@ -30,14 +30,19 @@ pub(crate) fn heard(s: &Sim) -> Option<(f32, f32, f32)> {
         .filter(|h| s.crowd.stay(h.id).is_some_and(|st| st.spot.act == crate::crowd::Act::Busk))
         .map(|h| ((h.x - px).hypot(h.z - pz), h.x, h.z))
         .min_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some((d, loudness(d), cam_pan(s, x, z)))
+}
+
+/// Which side of the camera's view a sound at (x, z) comes from: -1 left .. 1 right (the
+/// busker's tune, the soft clocks' ticking).
+pub(crate) fn cam_pan(s: &Sim, x: f32, z: f32) -> f32 {
     // the camera's right, flat on the ground (+x is to the left of somebody looking along +z)
     let (c, t) = (s.cam.pos, s.cam.target);
     let (fx, fz) = (t.x - c.x, t.z - c.z);
     let f = fx.hypot(fz).max(1e-4);
     let (rx, rz) = (-fz / f, fx / f);
     let (dx, dz) = (x - c.x, z - c.z);
-    let pan = ((dx * rx + dz * rz) / dx.hypot(dz).max(1.0)).clamp(-1.0, 1.0);
-    Some((d, loudness(d), pan))
+    ((dx * rx + dz * rz) / dx.hypot(dz).max(1.0)).clamp(-1.0, 1.0)
 }
 
 /// The busker's place in the market place (`crowd::place_spots`).
