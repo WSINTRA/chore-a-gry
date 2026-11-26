@@ -1143,6 +1143,20 @@ pub struct Parts {
     pub(crate) veg: [Vec<(usize, Geo)>; 3],
     /// open water (`gfx::Mat::Water`), by kind
     pub(crate) water: Vec<(crate::gfx::WaterKind, Geo)>,
+    /// the leaves of a map cell's automatic sliding doors (`town/superstore.rs`), each drawn as
+    /// a node of its own that the renderer slides open when someone comes near (`render/doors.rs`)
+    pub(crate) sliders: Vec<Slider>,
+}
+
+/// One leaf of an automatic sliding door: its geometry is written about `at` (where the leaf
+/// stands shut, in the world), and it slides `travel` metres along `dir` to open, while anyone
+/// is within a few metres of `sense` (the middle of the doorway, at the foot).
+pub struct Slider {
+    pub(crate) leaf: Parts,
+    pub(crate) at: V3,
+    pub(crate) dir: V3,
+    pub(crate) travel: f32,
+    pub(crate) sense: V3,
 }
 
 impl Parts {
@@ -1193,7 +1207,7 @@ impl Parts {
         &mut self.water.last_mut().unwrap().1
     }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty())
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty()) && self.sliders.is_empty()
     }
 }
 

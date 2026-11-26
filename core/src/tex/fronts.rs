@@ -60,7 +60,7 @@ impl<'a> P<'a> {
 
     /// Glass over what has been painted behind it: a sky sheen at the top, the polish, and the
     /// glow after dark.
-    fn glaze(&mut self, x: f32, y: f32, w: f32, h: f32, lit: bool, glow: f32) {
+    pub(super) fn glaze(&mut self, x: f32, y: f32, w: f32, h: f32, lit: bool, glow: f32) {
         let (_, y0) = self.px(x, y);
         let ph = h * self.sy;
         let seed = self.seed;
@@ -77,7 +77,7 @@ impl<'a> P<'a> {
     }
 
     /// Lettering with an edge round it (a sign-writer's shadow or outline).
-    fn text_edged(&mut self, s: &str, cx: f32, cy: f32, mw: f32, mh: f32, col: u32, edge: u32, em: f32) {
+    pub(super) fn text_edged(&mut self, s: &str, cx: f32, cy: f32, mw: f32, mh: f32, col: u32, edge: u32, em: f32) {
         let d = 1.5 / self.sx;
         for (ox, oy) in [(d, d), (-d, d), (d, -d), (-d, -d), (d * 1.6, d * 1.6)] {
             self.text(s, cx + ox, cy + oy, mw, mh, edge, 0.0);
@@ -129,7 +129,7 @@ impl<'a> P<'a> {
     }
 
     /// An ellipse in metres, `c` at the middle shading to `edge` at the rim.
-    fn oval(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, c: u32, edge: u32) {
+    pub(super) fn oval(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, c: u32, edge: u32) {
         let (pcx, pcy) = self.px(cx, cy);
         let (prx, pry) = (rx * self.sx, ry * self.sy);
         let (a, b, seed) = (hx(c), hx(edge), self.seed);
@@ -148,14 +148,14 @@ impl<'a> P<'a> {
     }
 
     /// A disc in metres.
-    fn dot(&mut self, x: f32, y: f32, r: f32, c: u32, em: f32) {
+    pub(super) fn dot(&mut self, x: f32, y: f32, r: f32, c: u32, em: f32) {
         let (cx, cy) = self.px(x, y);
         let r = r * self.sx;
         self.im.disc(cx, cy, r, hx(c), 0.6, em);
     }
 
     /// A line a few pixels wide from one point to another (metres).
-    fn line(&mut self, a: (f32, f32), b: (f32, f32), width: f32, c: u32) {
+    pub(super) fn line(&mut self, a: (f32, f32), b: (f32, f32), width: f32, c: u32) {
         let n = (((b.0 - a.0).hypot(b.1 - a.1)) * self.sx / 1.5).ceil().max(1.0) as i32;
         for k in 0..=n {
             let t = k as f32 / n as f32;
@@ -164,7 +164,7 @@ impl<'a> P<'a> {
     }
 
     /// A smooth fill behind the glass: `top` to `bottom` down the window, with some noise.
-    fn backdrop(&mut self, x: f32, y: f32, w: f32, h: f32, top: u32, bottom: u32, noise: f32) {
+    pub(super) fn backdrop(&mut self, x: f32, y: f32, w: f32, h: f32, top: u32, bottom: u32, noise: f32) {
         let (_, y0) = self.px(x, y);
         let ph = h * self.sy;
         let (a, b, seed) = (hx(top), hx(bottom), self.seed);
@@ -951,7 +951,7 @@ fn bake_shelf(p: &mut P, y: f32, ticket: &str) {
 }
 
 /// A star-shaped card: yellow, its points round it, the offer in red.
-fn starburst(p: &mut P, cx: f32, cy: f32, r: f32, lines: [&str; 3]) {
+pub(super) fn starburst(p: &mut P, cx: f32, cy: f32, r: f32, lines: [&str; 3]) {
     for k in 0..18 {
         let a = k as f32 / 18.0 * TAU;
         p.line((cx, cy), (cx + (r + 0.06) * a.cos(), cy + (r + 0.06) * a.sin()), 0.07, 0xc8102a);
@@ -1057,5 +1057,6 @@ pub(super) fn atlas3() -> TexOut {
     parmos(&mut im);
     shawarma(&mut im);
     cheggs(&mut im);
+    super::superstore::paint(&mut im);
     out(&im, 5.0, false, 0.85)
 }

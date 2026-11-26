@@ -1,0 +1,58 @@
+# Kwik Valu's and Savemore's fronts (tex/superstore.rs, town/superstore.rs): the automatic doors
+# shut and opening as the player walks up, the shop windows close to, the whole front, and at night
+hud off
+time 11
+photo off
+place kwik valu
+wait 3
+tp -1081.3 -528 0
+wait 1
+photo -1083.2 1.7 -513.5 -1081.3 1.5 -506.3
+wait 0.6
+shot kwik-entrance
+photo -1089.5 1.6 -510.5 -1092 1.5 -506.3
+wait 0.4
+shot kwik-window-a
+photo -1072.5 1.6 -510.5 -1070 1.5 -506.3
+wait 0.4
+shot kwik-window-b
+photo -1081.3 3.2 -538 -1081.3 3 -506.3
+wait 0.4
+shot kwik-front
+photo -1078.5 1.8 -513 -1081.3 1.3 -506.3
+tp -1081.3 -511.5 0
+wait 0.5
+tp -1081.3 -508.8 0
+wait 0.35
+shot kwik-doors-opening
+wait 1.5
+shot kwik-doors-open
+photo -1081.3 1.5 -508.2 -1081.3 1.3 -503
+wait 0.4
+shot kwik-lobby
+tp -1081.3 -528 0
+wait 2.5
+photo -1078.5 1.8 -513 -1081.3 1.3 -506.3
+wait 0.4
+shot kwik-doors-shut-again
+time 22.5
+photo -1083.2 1.7 -513.5 -1081.3 1.5 -506.3
+wait 1
+shot kwik-night-entrance
+photo -1081.3 3.2 -538 -1081.3 3 -506.3
+wait 0.5
+shot kwik-night-front
+time 11
+place savemore supermarket
+wait 3
+tp -433.2 -532 0
+wait 1
+photo -435.1 1.7 -517.4 -433.2 1.5 -510.2
+wait 0.6
+shot savemore-entrance
+photo -433.2 3.2 -542 -433.2 3 -510.2
+wait 0.4
+shot savemore-front
+time 22.5
+wait 1
+shot savemore-night-front

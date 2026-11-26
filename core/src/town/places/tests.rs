@@ -4,8 +4,8 @@ use crate::town::graph::tests::{check, tile_hashes};
 
 /// The landmarks: the market, the church, the bus and railway stations, the scrapyard, the
 /// works, the football ground, the viaduct, the pier, the quay and the warehouse, the fair
-/// field, the cemetery, the allotments, a parade of shops, and HMP North Sands' two cell blocks
-/// either side of its gate.
+/// field, the cemetery, the allotments, a parade of shops, HMP North Sands' two cell blocks
+/// either side of its gate, and the two supermarkets (the tiles their doors are in).
 pub(crate) const TILES: &[(&str, f32, f32)] = &[
     ("whinney garth shops", -125.0, 41.0),
     ("pigeon bank allotments", -110.0, 343.0),
@@ -25,6 +25,8 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
     ("cemetery", -424.0, 370.0),
     ("hmp north sands north wing", 174.0, -2168.0),
     ("hmp north sands south wing", 178.0, -2100.0),
+    ("kwik valu", -1081.3, -506.4),
+    ("savemore supermarket", -433.2, -510.3),
 ];
 
 /// What each tile hashed to when this was written (see `graph::tests::check` to update it).
@@ -83,6 +85,8 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the allotments over the garage doors): pigeon bank allotments near
 /// only, as T_ALLOT and T_SOIL moved one slot on (both branches took T_CRAG + 1; the garage doors
 /// kept it). With the branch's slot numbers the tile hashes to its own 0xac364dbb95ca9e0b.
+/// Grown: the two supermarkets' tiles (`town/superstore.rs`: the shop windows, the lobby and the
+/// automatic doors, whose leaves are hashed with the tile); every other tile as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x26b928d0c18a707e, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0xd32161afe5947ff4, 0x7a351a776a49365a),
@@ -102,6 +106,8 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("cemetery", 0x56dc09b9826bdb86, 0x51522236395725a5),
     ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
     ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
+    ("kwik valu", 0xa7c5a492cf18bb4e, 0x51522236395725a5),
+    ("savemore supermarket", 0x33a5a1bd35385a90, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.

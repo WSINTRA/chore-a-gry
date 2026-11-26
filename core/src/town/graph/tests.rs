@@ -72,6 +72,13 @@ impl Hash {
             [l.dir.x, l.dir.y, l.dir.z, l.power].map(|x| self.k(x));
             self.n(l.color as i64);
         }
+        // (nothing for a tile without sliding doors either)
+        for s in &p.sliders {
+            self.bytes(b"slider");
+            self.parts(&s.leaf);
+            [s.at.x, s.at.y, s.at.z, s.travel, s.sense.x, s.sense.y, s.sense.z].map(|x| self.m(x));
+            [s.dir.x, s.dir.z].map(|x| self.k(x));
+        }
     }
     pub(crate) fn cell(&mut self, c: &Cell) {
         self.bytes(format!("{:?}", c.kind).as_bytes());

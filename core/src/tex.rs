@@ -11,6 +11,8 @@ use std::f32::consts::{PI, TAU};
 pub(crate) mod allot;
 mod fronts;
 pub(crate) mod garage;
+mod superstore;
+pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
 
 pub(crate) type C3 = [f32; 3];
 
@@ -690,6 +692,12 @@ pub(crate) const F_CHARITY: usize = 39;
 pub(crate) const F_PARMOS: usize = 40;
 pub(crate) const F_SHAWARMA: usize = 41;
 pub(crate) const F_CHEGGS: usize = 42;
+/// The supermarkets' front (`tex/superstore.rs`, built by `town/superstore.rs`): two shop
+/// windows, the lobby behind the automatic doors, and a sheet of the doors' fittings.
+pub(crate) const F_SUPER_WIN_A: usize = 43;
+pub(crate) const F_SUPER_WIN_B: usize = 44;
+pub(crate) const F_SUPER_LOBBY: usize = 45;
+pub(crate) const F_SUPER_KIT: usize = 46;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -1063,10 +1071,11 @@ fn supermarket(im: &mut Img) {
     p.text("OPEN 7 DAYS", 6.0, 0.75, 9.0, 0.9, 0xd0281e, 0.9);
     p.glow(0.0, 0.0, 12.0, 1.45, 0.25);
     p.text("OPEN 7 DAYS", 6.0, 0.75, 9.0, 0.9, 0xd0281e, 0.9);
-    for k in 0..4 {
-        let w = Win { frame: 0x8a8d90, vb: &[0.5], hb: &[], net: false, lit: true, lintel: 0, sill: 0, blind: 0 };
-        p.window(0.5 + k as f32 * 2.85, 2.0, 2.5, 2.6, &w, k);
-    }
+    // (the windows and the doors under the fascia are their own pieces in front of the wall:
+    // `town/superstore.rs`, `tex/superstore.rs`; here it is brick, a darker course at the foot)
+    p.rect(0.0, 1.6, 12.0, 0.05, 0x8f8d86, 0.7);
+    p.shade(0.0, 1.65, 12.0, 0.1, 0.7);
+    p.brick(0.0, 4.7, 12.0, 0.3, &BRICK_SOOT);
     p.weather(0.8);
 }
 
@@ -2027,6 +2036,10 @@ mod tests {
     /// line as it was.
     /// Grown: the allotments' atlas and soil (`T_ALLOT`, `T_SOIL`, `tex/allot.rs`) added at the
     /// end of the slots and of the table; every other line as it was.
+    /// Re-blessed: the supermarkets' front (`tex/superstore.rs`): atlas 2's `F_SUPER` loses its
+    /// four house-style windows (curtains, a door-shaped shadow) for plain brick under the fascia,
+    /// and T_ATLAS3's four free slots take the two shop windows, the lobby's wall and the doors'
+    /// kit sheet; every other slot as it was.
     const GOLDEN: [u64; 37] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
@@ -2048,7 +2061,7 @@ mod tests {
         0xc16b963defcfc7f6, // 17 rail
         0xb01608d025397d1a, // 18 piebald
         0x2630b1ed6fb9faf7, // 19 atlas 1
-        0x20d3a0ed131e03bf, // 20 atlas 2
+        0x1752f6286fae1acd, // 20 atlas 2 (the supermarket bay: brick under its fascia, no house windows)
         0x703dfbf1203bf632, // 21 sky
         0xa8160e433cd767a8, // 22 field
         0xa8770b431339ccd4, // 23 crop
@@ -2061,7 +2074,7 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0xd6f173f2488fac87, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; Parmos reads "Skelby's famous parmo")
+        0xe8bb6ab6b9920435, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; tex/superstore.rs in its last four slots)
         0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
         0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
         0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
