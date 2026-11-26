@@ -13,7 +13,8 @@ pub(super) struct CutRun {
     /// Where everyone was when it began, to play it again from the start (`story seek`).
     pub(super) start: Vec<(usize, f32, f32, f32)>,
     pub(super) player0: (f32, f32, f32),
-    pub(super) line: Option<(String, String, f32)>,
+    /// The line showing: speaker, key, until when, and when it began.
+    pub(super) line: Option<(String, String, f32, f32)>,
     /// The title or front page up (`paper`), until when.
     pub(super) title: Option<(String, String, f32, bool)>,
     pub(super) fade: (f32, f32, f32, f32),
@@ -118,9 +119,9 @@ impl Director {
                 Ev::Shot(s) => c.shot = Some((e.t, s.clone())),
                 Ev::Move { cast, mark, speed } => {
                     if let (Some((x, z, _)), Some(run)) = (self.mark(mark), self.run.as_mut()) {
-                        if cast == "ladjo" {
-                            run.actors.retain(|a| a.cast != "ladjo");
-                            run.actors.push(Actor { speed: *speed, ..Actor::new("ladjo", 0, (x, z), Face::Place) });
+                        if *cast == run.me {
+                            run.actors.retain(|a| a.id != 0);
+                            run.actors.push(Actor { speed: *speed, ..Actor::new(cast, 0, (x, z), Face::Place) });
                         } else if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                             a.to = (x, z);
                             a.speed = *speed;
@@ -131,7 +132,7 @@ impl Director {
                     if let Some(run) = self.run.as_mut() {
                         if let Some(a) = run.actors.iter_mut().find(|a| &a.cast == cast) {
                             a.face = face.clone();
-                        } else if cast == "ladjo" {
+                        } else if *cast == run.me {
                             let (x, z) = (sim.player.x, sim.player.z);
                             let h = face_heading(run, sim, face, (x, z), sim.player.heading);
                             sim.player.heading = h;
@@ -170,8 +171,15 @@ impl Director {
                         a.look = (at != "auto").then(|| at.clone());
                     }
                 }
-                Ev::Line { key } => {
-                    if let Some(l) = sc.line_by_key(key) {
+                Ev::Line { .. } | Ev::Answer { .. } => {
+                    // RECORD HOOK: an answer is the line its page's template chose
+                    let key = match &e.ev {
+                        Ev::Line { key } => Some(key.as_str()),
+                        Ev::Answer { n } => sim.record.pages().get(n.wrapping_sub(1)).map(|p| p.answer),
+                        _ => None,
+                    };
+                    if let Some(l) = key.and_then(|key| sc.line_by_key(key)) {
+                        let key = &l.key;
                         for w in words_in(&l.text) {
                             self.learn(sim, &w, HEARD);
                         }
@@ -180,7 +188,7 @@ impl Director {
                                 self.apply(sim, &fx);
                             }
                         }
-                        c.line = Some((l.speaker.clone(), key.clone(), e.t + line_secs(&l.text)));
+                        c.line = Some((l.speaker.clone(), key.clone(), e.t + line_secs(&l.text), e.t));
                         self.line_acts(l);
                         if live {
                             self.out.push(Out::Voice(sc.take_id(key)));
@@ -204,6 +212,12 @@ impl Director {
                     c.fade = (from, if *out { 1.0 } else { 0.0 }, e.t, *secs);
                 }
                 Ev::Title { a, b, secs, paper } => c.title = Some((a.clone(), b.clone(), e.t + secs, *paper)),
+                // RECORD HOOK: the Gazette's page for this run
+                Ev::Gazette { n, secs } => {
+                    if let Some(p) = sim.record.pages().get(n.wrapping_sub(1)) {
+                        c.title = Some((p.headline.clone(), p.standfirst.clone(), e.t + secs, true));
+                    }
+                }
                 Ev::Drive { vehicle, from, to, secs, on } => {
                     if let Some((tx, tz, _)) = self.mark(to) {
                         // (from where the drives so far have it now)
@@ -250,10 +264,9 @@ impl Director {
         c.t = c.t.max(to);
         cut_vehicles(sim, c);
         // a recorded take holds the line up as long as it lasts
-        if let Some((_, key, until)) = c.line.as_mut() {
+        if let Some((_, key, until, from)) = c.line.as_mut() {
             if let Some(d) = self.takes.get(&sc.take_id(key)) {
-                let from = cut.events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
-                *until = until.max(from + d);
+                *until = until.max(*from + d);
             }
         }
     }
@@ -277,7 +290,7 @@ impl Director {
                 }
             }
         }
-        run.actors.retain(|a| a.cast != "ladjo");
+        run.actors.retain(|a| a.id != 0);
         if sim.player.car.is_none() {
             sim.player.x = c.player0.0;
             sim.player.z = c.player0.1;
@@ -312,7 +325,7 @@ impl Director {
     /// One of the scene's people by name, Ladjo among them, to change how they act.
     pub(super) fn act_mut(&mut self, cast: &str) -> Option<&mut Actor> {
         let run = self.run.as_mut()?;
-        if cast == "ladjo" {
+        if cast == run.me {
             return Some(&mut run.ladjo);
         }
         run.actors.iter_mut().find(|a| a.cast == cast)
@@ -332,8 +345,8 @@ impl Director {
                 a.gesture_t = 0.0;
             }
         }
-        if l.speaker != "ladjo" && l.speaker != "narrator" {
-            if let Some(run) = self.run.as_mut() {
+        if l.speaker != "narrator" {
+            if let Some(run) = self.run.as_mut().filter(|r| r.me != l.speaker) {
                 run.spoke = Some(l.speaker.clone());
             }
         }
@@ -368,11 +381,10 @@ impl Director {
                 Some((sc.line_by_key(key)?, t.t))
             }
             Phase::Cut(c) => {
-                let (_, key, until) = c.line.as_ref()?;
+                let (_, key, until, from) = c.line.as_ref()?;
                 if c.t >= *until {
                     return None;
                 }
-                let from = sc.cuts[c.cut].events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
                 Some((sc.line_by_key(key)?, c.t - from))
             }
             _ => None,
@@ -387,7 +399,7 @@ impl Director {
 
     /// Where somebody's eyes are, for the others to look at.
     pub(super) fn eyes(&self, sim: &Sim, cast: &str) -> Option<[f32; 3]> {
-        if cast == "ladjo" {
+        if cast == self.me() {
             if let Some(i) = sim.player_car() {
                 let c = &sim.cars[i];
                 // (at the wheel, or a passenger: beside the driver, or on a bus in the saloon)
@@ -424,17 +436,39 @@ impl Director {
                 // a line with a take moves the mouth only while the take plays: shut before
                 // it starts and after it ends; one with none follows its text
                 // (by the take's own clock, a little ahead, as a mouth moves before its sound)
+                use crate::story::mouth;
                 let take = sc.take_id(&l.key);
                 let pos = if self.voice.0 == take { self.voice.1 } else { -1.0 };
-                match (crate::story::mouth::level(&take, pos + crate::story::mouth::LEAD), self.takes.get(&take)) {
-                    (Some(v), _) if pos >= 0.0 => crate::face::track(v, self.time),
+                let at = pos + mouth::LEAD;
+                let none = Default::default();
+                match (mouth::level(&take, at), self.takes.get(&take)) {
+                    // the shapes Rhubarb heard in the take (M8), the loudness opening the jaw
+                    // further on the loud syllables and less on the quiet
+                    (level, _) if pos >= 0.0 && mouth::has_visemes(&take) => {
+                        let mut s = mouth::viseme(&take, at).unwrap_or_default();
+                        // (at rest, where Rhubarb heard no speech, it stays at rest)
+                        if s != crate::face::Shape::default() {
+                            s.jaw = crate::face::loud_jaw(s.jaw, s.press, level.unwrap_or(0.6));
+                        }
+                        (0.0, 0.0, s)
+                    }
+                    (Some(v), _) if pos >= 0.0 => {
+                        let (o, w) = crate::face::track(v, self.time);
+                        (o, w, none)
+                    }
                     // a take recorded since the tracks were made: its words over its length
-                    (None, Some(d)) if pos >= 0.0 => crate::face::rhythm(&l.text, pos, *d),
-                    (Some(_), _) | (_, Some(_)) => (0.0, 0.0),
-                    (None, None) => crate::face::rhythm(&l.text, t, line_secs(&l.text)),
+                    (None, Some(d)) if pos >= 0.0 => {
+                        let (o, w) = crate::face::rhythm(&l.text, pos, *d);
+                        (o, w, none)
+                    }
+                    (Some(_), _) | (_, Some(_)) => (0.0, 0.0, none),
+                    (None, None) => {
+                        let (o, w) = crate::face::rhythm(&l.text, t, line_secs(&l.text));
+                        (o, w, none)
+                    }
                 }
             }
-            _ => (0.0, 0.0),
+            _ => (0.0, 0.0, Default::default()),
         };
         // whom Ladjo is with: the last to speak, or whoever is nearest
         let near = run.actors.iter().filter(|a| a.id != 0).filter_map(|a| sim.humans.iter().find(|h| h.id == a.id).map(|h| ((h.x - px).hypot(h.z - pz), a.cast.as_str()))).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, c)| c);
@@ -446,7 +480,7 @@ impl Director {
                 (None, Some(s)) if s != a.cast => s,
                 // the speaker looks at whom he is speaking to; with nobody speaking they
                 // look at Ladjo when he is by, and he at them when the scene has him
-                (None, _) if a.cast != "ladjo" => "ladjo",
+                (None, _) if a.cast != run.me => run.me.as_str(),
                 (None, Some(_)) => company?,
                 (None, None) if directed => company?,
                 _ => return None,
@@ -457,13 +491,13 @@ impl Director {
         };
         let mut out: Vec<(u32, crate::gesture::Perform)> = Vec::new();
         for a in run.actors.iter().filter(|a| a.id != 0).chain(std::iter::once(&run.ladjo)) {
-            let (talk, wide) = mouth(&a.cast);
-            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: Default::default(), hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
+            let (talk, wide, shape) = mouth(&a.cast);
+            out.push((a.id, crate::gesture::Perform { look: look(a), face: a.expr, talk, wide, mouth: shape, hands: a.hands, gesture: a.gesture, gesture_t: a.gesture_t, pose: a.pose.code(), shut: false }));
         }
         // whoever drives him has her face at the wheel (`Driven::perf`, render/cars.rs)
         if let (Phase::Ride { driver, .. }, Some(dv)) = (&run.phase, sim.driven.as_mut()) {
-            let (talk, wide) = mouth(&driver.cast);
-            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, ..Default::default() };
+            let (talk, wide, shape) = mouth(&driver.cast);
+            dv.perf = crate::gesture::Perform { face: driver.expr, talk, wide, mouth: shape, ..Default::default() };
         }
         for (id, mut p) in out {
             if id == 0 {
@@ -496,7 +530,7 @@ impl Director {
         // itself) is a step clear of its side (up on a trap's box excepted)
         if let Some(run) = self.run.as_mut() {
             for a in run.actors.iter_mut().filter(|a| a.pose != Pose::SitSeat) {
-                let at = if a.cast == "ladjo" { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
+                let at = if a.id == 0 { Some((sim.player.x, sim.player.z)) } else { sim.humans.iter().find(|h| h.id == a.id).map(|h| (h.x, h.z)) };
                 if let Some(at) = at {
                     a.to = off_vehicles(sim, a.to, at);
                 }
@@ -511,7 +545,7 @@ impl Director {
             _ => vec![],
         };
         for a in &snapshot {
-            let player = a.cast == "ladjo";
+            let player = a.id == 0;
             if player && sim.player.car.is_some() {
                 continue;
             }
@@ -529,7 +563,7 @@ impl Director {
                 let step = (a.speed * dt).min(d);
                 (x + dx / d * step, z + dz / d * step, lerp_angle(heading, dx.atan2(dz), (10.0 * dt).min(1.0)), a.speed)
             } else {
-                let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To("ladjo".into()) } else { a.face.clone() };
+                let face = if talkers.contains(&a.cast) && !matches!(a.face, Face::Away) { Face::To(self.me().to_string()) } else { a.face.clone() };
                 let want = face_heading(self.run.as_ref().unwrap(), sim, &face, (x, z), heading);
                 (x, z, lerp_angle(heading, want, (5.0 * dt).min(1.0)), 0.0)
             };
@@ -546,7 +580,7 @@ impl Director {
                 if speed == 0.0 && d <= 0.08 {
                     // arrived: Ladjo is the player again
                     if let Some(run) = self.run.as_mut() {
-                        run.actors.retain(|q| q.cast != "ladjo");
+                        run.actors.retain(|q| q.id != 0);
                     }
                 }
             } else if let Some(h) = sim.humans.iter_mut().find(|h| h.id == a.id) {

@@ -1,0 +1,201 @@
+# Beat 9, an interlude after "The exchange" (docs/STORY.md section 4; the creative review's
+# recommendation 12): played as Sophi, while Ladjo is shut in Mallone's store room. Let go on the
+# staithe, she does not go straight up to the camp as she was told. She takes a horsebox off a
+# farmer at Gill Head, loads Ladjo's cob and Maureen's mare on The Green, gets past the police on
+# Garth Road because she passes ("I pass, mostly. You don't.", 06), and drives up the moor road to
+# the atching-place at Raven Gill, where her father is waiting. What Maureen tells Ladjo in 11
+# (m5: "Sophi was here not two hours since, with a horsebox off a farmer at Gill Head") and what
+# Sophi says at the lane end in 12 ("You went back for the gry's") are this scene, seen.
+# Between 09 and 10, not after 10's escape: Maureen's "not two hours since" at 2.0 puts it about
+# midnight, while he waits for the night to get old in the store room (10 begins at 1.5); and the
+# police on Garth Road are only the weather here, before Mallone's tip-off makes them a hunt (11).
+# Words: av-akai, dadus, gry, grasni (heard; Ladjo learns them at the fire in 12).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+# Staged with what exists: the horsebox is the panel van (the town has no horsebox or trailer);
+# the horses walk up to its back off their tethers (`lead`) and are shut in as the shot changes;
+# the constable is a conversation with a choice, not a stealth stretch, and lets her by either way.
+
+scene 09-the-horsebox
+title "The horsebox"
+act 2
+beat 9
+draft
+needs 09-the-exchange
+time 23.5
+start boxside teleport
+play sophi
+
+place farm   "Gill Head Farm"
+place green  "The Green"
+place n14    "Number 14 Garth Road"
+place camp   "The Camp, Raven Gill"
+
+# the farmyard at Gill Head, the farmer's horsebox stood in it
+mark boxfarm  farm  front   3    8
+mark boxside  farm  front   0.6  6.4
+# The Green (as in 02: the cob on his tether by the wagon, Maureen's mare by the east side, Maureen
+# out with a torch); the box pulled up on the grass between them, its back to the south, and the
+# camera up the green beyond its bonnet, which hides its back as each horse walks up into it
+mark boxspot  green centre   3   -27
+mark boxin    green centre   3   -25.3
+# where she walks to beside its back as each horse walks up (clear of the horse's way)
+mark boxeast  green centre   5.2 -24.0
+mark boxwest  green centre   0.8 -24.0
+mark tether   green centre -11.2  -9.4
+mark mareside green centre  16.8 -18.0
+mark maureen  green centre  21.4 -23.2
+mark camnorth green centre   3   -42
+mark camsouth green centre   6   -6
+# Garth Road outside Number 14 (the door's own frame: the road's middle is about 16 m east of it,
+# the way north up the road to the moor is -z): a panda car pulled in on the far side, a constable
+# out in the road with a torch, and where she pulls up for him
+mark copcar   n14   centre  19.5 -16
+mark cop      n14   centre  15   -10
+mark copstop  n14   centre  13.5  -2
+# the atching-place, as in 07 and 12: Abraham at the fire, the lane's end above the pitch
+mark fire     camp  centre  -7.9  -4.3
+mark abseat   camp  centre  -5.6  -5.8
+mark campedge camp  centre  16     6
+mark campwide camp  centre  10     5
+mark camlane  camp  centre  26    14
+
+clear copstop 45
+
+vehicle box   van    at boxfarm face away colour 4
+vehicle panda police at copcar face bearing 180
+cast maureen   at maureen face mareside gesture fold face afraid
+cast constable at cop face copstop gesture point face neutral
+cast abraham   at abseat face campedge pose sit-bale gesture mug face wary
+prop bale bale at abseat
+
+# ------------------------------------------------------------------ stages
+
+stage gillhead narrate gillhead
+
+stage green ride box boxspot 9
+  text "The farmer's horsebox. Down to The Green for the {gry|horse}s"
+
+stage maureen talk maureen torch
+  text "Maureen, out on the green with a torch"
+
+stage cob go tether 2.5
+  text "Ladjo's cob, on his tether by the {varder|wagon}"
+
+stage loadcob cut loadcob
+
+stage mare go mareside 2.5
+  text "Maureen's {grasni|mare}"
+
+stage loadmare cut loadmare
+
+stage garth ride box copstop 7
+  text "Up Garth Road and out to the moor. There's a police car on Garth Road: steady"
+
+stage stopped talk constable stopped
+  text "The constable"
+
+stage after narrate after
+
+stage moor ride box campedge 10
+  text "Up the moor road to Raven Gill: the gate below the mast, and down the lane"
+  start burn fire 900 low
+
+stage camp talk abraham camp
+  text "{dadus|Her father}, at the fire"
+
+stage unload cut unload
+
+done flag cob.gone; flag mare.gone; flag horsebox.moor; standing estate 1
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue gillhead
+  say n1 narrator "Mallone let her go at the bottom of the staithe with her bus fare, like a gentleman. She was to come straight up to the camp and wait with me." note "dry"
+  say n2 narrator "There's a farmer at Gill Head owed me a favour from nineteen seventy-one. She called it in on her way. I never asked her how." note "proud, and not saying so"
+
+dialogue torch
+  say t1 maureen "Is that you, Sophi? Coming on the green with your lights off. I nearly had the police on you." note "a whisper; dressing gown, wellies, a torch" face afraid gesture point
+  say t2 sophi "There's police enough on the Garth tonight, Maureen. I've come for the {gry}s." face wary
+  say t3 maureen "Where's Ladjo?"
+  say t4 sophi "Where he put himself. He'll be out." note "she believes it because she has to" face neutral
+  say t5 sophi "I'm taking yours an' all. Whatever Mallone can't have, he burns." gesture explain
+  say t6 maureen "Take her, then. She's had her tea, which is more than I have." face warm gesture shrug
+  say t7 sophi "I'll bring her back fat, Maureen." face warm
+  say t8 maureen "You'd better." note "fierce; then she turns the torch on the mare for her"
+
+dialogue loadcob
+  say l1 sophi "{av-akai}, then. Come on, lad. Nobody's burning you." note "low, to the cob, a hand on his neck"
+  say l2 sophi "Good lad." note "to herself as much as the horse"
+
+dialogue loadmare
+  say l3 sophi "And you, missus. Up you go." note "the mare is thin and willing"
+  say l4 maureen "Mind her near hind. She's soft on it." note "from the dark behind the torch"
+
+dialogue stopped
+  say c1 constable "Evening. Bit late to be shifting horses, isn't it, love?" note "a torch in her face, then lowered; more bored than suspicious" face neutral gesture point
+  choose answer
+    option calm "Smile. A farmer at Gill Head's horses; work in the morning"
+    option short "Ask him if there's a time on it"
+  say c2 sophi "They're the farmer's at Gill Head. I'm running them up for him, and I've work in the morning." if stopped.calm face warm
+  say c3 sophi "Is there a time on it?" if stopped.short face wary
+  say c4 constable "Less of the lip." if stopped.short face wary
+  say c5 constable "Only we get them Gypsies' horses loose up and down Garth Road all night. These aren't off the Garth, are they?" note "he looks at the box, not at her" gesture none
+  say c6 sophi "Do I look like I'd know?" note "light; it costs her more than anything Mallone did" face neutral
+  say c7 constable "No. No, you don't. Go on, then. Mind how you go." note "he has already stopped looking at her" gesture wave
+
+dialogue after
+  say n3 narrator "If it had been Ladjo in that cab, they'd have had the horses out on the road and him face down beside them. She knew it. So did the constable, if he'd stopped to think, which he didn't." note "flat"
+  say n4 narrator "She told me that was the worst of the night. Not Mallone. Four words to a policeman, and her own people in the back listening." note "quiet; let it sit"
+
+dialogue camp
+  say a1 abraham "You were to come straight here." note "up off the bale the moment the lights come down the lane" face angry gesture point
+  say a2 sophi "I went for the {gry}s, {dadus}." face neutral
+  say a3 abraham "And him?" face afraid
+  say a4 sophi "In Mallone's back room, with a key in his coat. He'll be out by morning." face warm
+  say a5 abraham "Then put the kettle on. We'll wait up." note "he sits back down; his hands are not quite steady" face warm gesture mug
+
+# ------------------------------------------------------------------ the cob, up into the box
+
+cut loadcob
+  0    do park box boxspot 0
+  0    face sophi bearing 120
+  0    shot 5 medium on sophi angle -35 lens 45
+  0    gesture sophi horse
+  0.6  line l1
+  4.4  do lead cob boxin; flag cob.gone
+  4.6  gesture sophi none
+  4.8  move sophi to boxeast walk
+  5    shot 12 wide on box from camnorth lens 35 height 2.6
+  14   sound clank
+  17   shot 4 mclose on sophi angle 20 lens 50
+  17.2 face sophi box
+  17.4 line l2
+  21   end
+
+# ------------------------------------------------------------------ the mare
+
+cut loadmare
+  0    face sophi bearing 250
+  0    shot 4.5 medium on sophi angle -30 lens 45
+  0    gesture sophi horse
+  0.5  line l3
+  4.2  do lead mare boxin; flag mare.gone
+  4.4  gesture sophi none
+  4.6  move sophi to boxwest walk
+  4.5  shot 11 wide on box from camnorth lens 35 height 2.6
+  9    line l4
+  15.5 shot 5.5 full on sophi from camsouth lens 40 height 1.6
+  16   sound door
+  16.4 sound clank
+  21   end
+
+# ------------------------------------------------------------------ the camp: the horses out into the intake, in the dark
+
+cut unload
+  0    shot 6 wide on box from campwide lens 35 height 2.2
+  0.4  move sophi to campedge walk
+  2.5  sound clank
+  6    shot 6 xwide on fire from camlane lens 24 height 8 rise 3
+  7    fade out 4
+  12   end

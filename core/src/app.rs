@@ -52,6 +52,8 @@ pub struct App {
     /// of game time, whatever `real_dt` is, so that a run does not depend on the frame rate.
     /// Only `fps` still follows the wall clock. Off in normal play.
     pub(crate) fixed_step: bool,
+    /// The cloud on The Quarry's top and the rain after it (`weather::Cap`; harness `cap`).
+    pub(crate) cap: crate::weather::Cap,
     /// The game clock: seconds of frames the game has run while it was active, not slowed or
     /// stopped by `speed`. The harness's `wait`, `until` and the other timed steps count it
     /// (snapshot field `clock`), so that with `fixed_step` a scenario does not depend on the
@@ -61,6 +63,8 @@ pub struct App {
     pub(crate) story: crate::story::Director,
     /// Figures the harness is making act (`act ...`).
     pub(crate) puppets: crate::gesture::Puppets,
+    /// The last person put down by the harness's `ped` (`watch ped` follows them).
+    pub(crate) last_ped: Option<u32>,
     /// The features wired in through `feature::Feature` (`feature::all`).
     features: crate::feature::Features,
 }
@@ -82,8 +86,9 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "fx_stand_ins", "place", "street",
     // the cars left at the kerb (`sim/parking.rs`)
     "parked", "parked_wrecks", "car_parked", "parked_seen", "cars_gone_in_sight",
-    // faces (`face.rs`, read through `Render::mouths`): the player's jaw, and the widest other
-    "mouth", "mouth_other",
+    // faces (`face.rs`, read through `Render::mouths`): the player's jaw, and the widest other;
+    // the gap between the middles of his lips, and of whoever else is speaking (mm, -1 nobody)
+    "mouth", "mouth_other", "lips", "lips_other",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
@@ -113,7 +118,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"mouth\":{:.2},\"mouth_other\":{:.2}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -163,6 +168,8 @@ impl App {
             s.parking.gone_in_sight,
             self.render.mouths().0,
             self.render.mouths().1,
+            self.render.mouths().2,
+            self.render.mouths().3,
             s.animals_snapshot(),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),
@@ -321,7 +328,7 @@ impl App {
             f.start(&mut Cx { sim: &mut sim, story: &mut story, hour: &mut hour, camera: None });
         }
         js::key_table(&js::keys_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default(), features }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features }
     }
 
     /// Runs `f` on every feature with what they may reach.
@@ -399,7 +406,18 @@ impl App {
         if self.story.control {
             inp.roll = 0;
         }
-        if js::active() && dt > 0.0 {
+        // BOXING HOOK: the hit-pause. A blow that landed clean holds the picture for a frame or
+        // two (`Boxing::hitstop`, seconds of game time: in fixed-step mode exactly that many
+        // frames, and under `speed` as much longer as everything else): the world is not
+        // stepped and nothing in it moves, while the page, the story and the sound go on
+        let frozen = self.sim.boxing.hitstop > 0.0 && dt > 0.0;
+        if frozen {
+            // (what is left of it under a frame's worth is not held another frame)
+            let left = self.sim.boxing.hitstop - dt;
+            self.sim.boxing.hitstop = if left < dt * 0.25 { 0.0 } else { left };
+        }
+        let dt_world = if frozen { 0.0 } else { dt };
+        if js::active() && dt > 0.0 && !frozen {
             // sub-step so fast objects cannot tunnel through thin obstacles on slow frames
             let n = ((dt * 75.0).ceil() as usize).clamp(1, 4);
             let mut sub = inp;
@@ -420,7 +438,7 @@ impl App {
             }
         }
         self.harness_camera();
-        self.puppets.update(&mut self.sim, dt);
+        self.puppets.update(&mut self.sim, dt_world);
         // STORY HOOK: the story runs after the simulation: its people, its stages, its camera
         if js::active() {
             // (where the page is in the take of the line being spoken: the mouth follows it; with
@@ -443,10 +461,19 @@ impl App {
         self.render.story_unarmed = self.story.control;
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
-        self.render.sync(&mut self.scene, &mut self.sim, dt);
+        self.render.sync(&mut self.scene, &mut self.sim, dt_world);
+        // the cap on The Quarry, and the rain that follows it
+        if let Some(rain) = self.cap.step(dt_world, self.hour, self.clock, !self.fixed_step) {
+            self.gfx.push(("rain".to_string(), rain));
+        }
+        for h in &crate::roads::net().layout.hills {
+            let top = [h.c[0], crate::world::ground_y(h.c[0], h.c[1]), h.c[1]];
+            self.cap.sprites(top, self.clock as f32, &mut self.scene.sprites);
+        }
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),
+                Fx::SoundAt { name, vol, pan } => js::sfx_at(name, vol, pan),
                 // (a new word's toast gives its meaning in English: not swapped for the word itself)
                 Fx::Toast(s) if s.starts_with(crate::story::director::NEW_WORD) => js::toast(&s),
                 Fx::Toast(s) => js::toast(&self.story.swap_hud(&s)),

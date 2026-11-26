@@ -1,6 +1,6 @@
-# Horses, sheep, traps, coursing and the bus
+# Horses, sheep, stray dogs, traps, coursing and the bus
 
-`core/src/animals.rs`, `core/src/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
+`core/src/animals.rs`, `core/src/strays.rs`, `core/src/bus.rs`; `Sim::animals_snapshot` in `core/src/sim.rs`. Part of the harness's reference: `harness/README.md`.
 
 ## Commands
 
@@ -16,6 +16,12 @@
 | `goto sheep` | stand sixteen metres off the nearest flock of sheep, on grass, facing it. Searches the map round the player, so the field need not be loaded yet |
 | `watch sheep [deg dist height k]` | camera circles the `k`th nearest sheep to the player (0, the nearest) and follows her: 0 = ahead of her, 90 = her left side, 180 = behind (defaults 60, 3.5, 1.2). `watch off` to stop |
 | `sheep walk` | the sheep being watched (else the nearest) walks off a few metres on to fresh grass now |
+| `goto strays` | stand on the street of the nearest stray dogs' haunt, eighteen metres along from its middle, looking along it (the pack comes on at once: a jump is a new picture) |
+| `watch stray [deg dist height k]` | camera circles the `k`th nearest stray dog to the player (0, the nearest) and follows it: 0 = ahead of it, 90 = its left side, 180 = behind (defaults 60, 3, 1). `watch off` to stop |
+| `strays meet [dist]` | him stood on the nearest pack's pavement `dist` m (9) along from its leader, facing it (W walks him up to them) |
+| `strays cross` | the nearest pack's leader goes over to the other side of its street (when the road is clear; the others follow) |
+| `strays sit\|lie\|sniff\|scratch\|trot` | the nearest pack sits, lies out, sniffs, scratches where it is (12 s), or trots on |
+| `strays car [dist]` / `strays trap [dist]` | a hatchback, or a horse and trap, driven along the nearest pack's street towards them from `dist` m (40) off, in the lane on their side |
 | `course` | start a course now at the nearest coursing field (a hare breaks, the dog is slipped) |
 | `course cam [side height]` | tracking camera beside the dog, looking at dog and hare. `photo off` to stop |
 
@@ -50,6 +56,36 @@ within 10 m on foot (18 m in a motor), walks a few steps on now and then, and tr
 any motor within 10 m, never off her grass. Within 55 m of the camera she is posed part by part
 (`beasts::animate_sheep`), out to 220 m drawn as one mesh standing or grazing. Scenario `sheep`. `horses` counts the cob even while he is away from
 his tether; `horse_dist` does not.
+
+Stray dogs (`core/src/strays.rs`, the `strays` feature): `strays` (dogs about), `stray_dist`
+(metres to the nearest, -1 = none), `stray_act` (what the nearest is at: `trot sniff scratch sit
+lie wait bark scatter hide chase back`), `strays_moving`, `strays_barking`, `strays_chasing`,
+`stray_barks` (barks heard since the start), `stray_scatters` and `stray_chases` (times a pack
+has scattered from him, and run after a trap), and three that stay 0: `strays_off` (dogs that
+have been on a carriageway, or inside a building, for more than two seconds), `strays_hit` (times
+a vehicle's outline was over a dog) and `stray_pops` (dogs that came or went where the camera
+could see them).
+
+Little packs of one to three dogs (a brindle lurcher-ish mongrel, a black-and-tan terrier cross
+drawn short and stocky, a scruffy grey: `assets/hound.py`'s coats `hound_brindle.png`,
+`hound_blacktan.png`, `hound_grey.png` on the running dog's mesh) live on 23 haunts, a terraced
+street, an estate road or a back alley each, in Staithe Bank, Kiln Garth, Langrigg Rows and the
+estates (`strays::haunts`: never the town centre, the front, the docks or the fields). A pack
+comes on within 200 m of him and is let go beyond 250 m, only out of sight (or at once on a jump);
+their own ids (`strays::ID_BASE` up) and dice, so the traffic and the people are the same. The
+leader trots the back half of the pavement or the middle of an alley, the others after it along
+its trail; it stops to sniff at a bin or a lamp post, to scratch, to sit, or lies out flat in a
+sunny spot (the sun up and no building between). They cross a road only when nothing is coming
+(sat at the kerb till it is), straight over at a brisk trot, never back and forth, never where a
+parked car is in the way. Within 7 m of him on foot they bark (`Fx::SoundAt`: a bark, a terrier's
+yap, louder near and panned to its side of the camera) and keep 4.6 m off; running at them
+scatters them along the street, and they come back after a while. A horse and trap going by on
+their street is run after on the pavement, barked at, and given up after a few seconds; nothing is
+done to the horse. Traffic brakes for a dog ahead of it (`car_ai`), and a dog hops out of the way
+of anything coming at it. A story scene's cut set and the road it keeps clear lose their strays
+(`Sim::strays_clear`), and they keep out of its people's and camera's ground. Within 55 m of the
+camera a dog is posed part by part (`beasts::animate_stray`), out to 170 m drawn as one mesh
+standing, mid-stride or lying (`beasts::dog_whole`). Scenario `strays`.
 
 The cob goes off his tether (the gry job, the story's `cob.gone`) and comes back to it only while
 the tether is out of sight (`Sim::in_sight`, `core/src/animals.rs`), or at once on a cut or a jump

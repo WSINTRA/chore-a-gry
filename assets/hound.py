@@ -1,5 +1,6 @@
 # A greyhound-type running dog (a lurcher, near enough), in rigid parts for a gallop:
-# body, neck, head, {fl,fr,hl,hr}_{u,l}, tail. About 0.7 m at the shoulder.
+# body, neck, head, {fl,fr,hl,hr}_{u,l}, tail. About 0.7 m at the shoulder. Recoloured (`variants`)
+# for the stray dogs of the terraces: hound_brindle.png, hound_blacktan.png, hound_grey.png.
 #
 #   node harness/blender.mjs run assets/hound.py --port 9877
 import sys, os, importlib, math
@@ -63,7 +64,51 @@ TAIL = (-0.47, 0, 0.66)
 k.set_part("tail", TAIL)
 k.skin("tail", [(-0.46, 0, 0.66, 0.022, 0.022), (-0.6, 0, 0.5, 0.015, 0.015), (-0.7, 0, 0.32, 0.011, 0.011), (-0.76, 0, 0.24, 0.008, 0.008), (-0.83, 0, 0.26, 0.006, 0.006)], [(0, 1), (1, 2), (2, 3), (3, 4)], coat, subdiv=1)
 
-result = k.finish("hound", tex=512, ao_strength=0.6, previews=(
+# ---- coats for the stray dogs of the terraces (core/src/strays.rs): the same mesh and unwrap,
+# baked again with other colours (hound_<coat>.png, sharing hound_n.png and hound_r.png)
+def _ramp(m):
+    return [n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeValToRGB"][0].color_ramp
+
+def _patches(m, a, b, threshold=None, scale=None, stretch=None):
+    r = _ramp(m)
+    r.elements[0].color = (a[0], a[1], a[2], 1)
+    r.elements[1].color = (b[0], b[1], b[2], 1)
+    if threshold is not None:
+        r.elements[1].position = threshold
+    nodes = m.node_tree.nodes
+    if scale is not None:
+        [n for n in nodes if n.bl_idname == "ShaderNodeTexNoise"][0].inputs["Scale"].default_value = scale
+    if stretch is not None:
+        [n for n in nodes if n.bl_idname == "ShaderNodeMapping"][0].inputs["Scale"].default_value = stretch
+
+def _plain(m, c):
+    for n in m.node_tree.nodes:
+        if n.bl_idname == "ShaderNodeRGB":
+            n.outputs[0].default_value = (c[0], c[1], c[2], 1)
+
+def coat_brindle():
+    # a brindle lurcher-ish mongrel: dark stripes down the flanks on a dull fawn, a dark head,
+    # grubby white toes
+    _patches(coat, (0.10, 0.065, 0.035), (0.30, 0.20, 0.11), threshold=0.52, scale=9.0, stretch=(6.0, 6.0, 0.7))
+    _plain(fawn, (0.16, 0.10, 0.06))
+    _plain(white, (0.50, 0.45, 0.37))
+    _plain(collar, (0.10, 0.17, 0.08))
+
+def coat_blacktan():
+    # a black-and-tan terrier cross: black over the back and head, tan on the legs and muzzle
+    _patches(coat, (0.02, 0.018, 0.016), (0.035, 0.028, 0.022), threshold=0.5, scale=2.4, stretch=(1.0, 1.0, 1.0))
+    _plain(fawn, (0.03, 0.026, 0.022))
+    _plain(white, (0.40, 0.20, 0.07))
+    _plain(collar, (0.06, 0.12, 0.38))
+
+def coat_grey():
+    # a scruffy grey: a wiry coat of steel and dirty pale grey, an old leather collar
+    _patches(coat, (0.10, 0.10, 0.095), (0.16, 0.155, 0.145), threshold=0.5, scale=14.0, stretch=(3.0, 3.0, 1.0))
+    _plain(fawn, (0.11, 0.105, 0.095))
+    _plain(white, (0.27, 0.26, 0.24))
+    _plain(collar, (0.20, 0.13, 0.07))
+
+result = k.finish("hound", tex=512, ao_strength=0.6, variants={"brindle": coat_brindle, "blacktan": coat_blacktan, "grey": coat_grey}, variant_tex=512, previews=(
     ("side", (0.05, -2.4, 0.65), (0.05, 0, 0.5), 45),
     ("front", (1.9, 1.1, 0.9), (0.2, 0, 0.55), 45),
 ))

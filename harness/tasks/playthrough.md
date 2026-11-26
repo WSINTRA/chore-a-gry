@@ -272,6 +272,13 @@ from `report.html` and from the frames.
   06's dealer sits on the grass after the bout. Proof: `fix-stage/07-the-approach` 0:15-1:05 on
   the step (`sheets/lines-001.jpg`), story-07 shots 12, 16 on the bale; story-06 shot 15. Not
   fixed: in 07's fire talk Abraham still looks stood in the reverse shots (13:27, `lines-003.jpg`).
+  **That too, 2026-11-25 (polish).** He was sat all along (`h.pose` 4 every frame, checked); the
+  shots framed him from his eyes down to his waist, with no bale in frame, so he read as stood:
+  the talk camera's wider shot of a sat speaker now takes in the seat (`talk_camera`, aimed at
+  the middle of the sat figure), and 04's lesson shot of him (`36 shot 10 full on abraham ...
+  height 1.7`, was `medium`) shows him on the bale. Proof: `webgpu/story-04-the-old-man` 11 and
+  17 (on the bale in the cut and in the tea talk), `story-07-the-approach` 17 (sat by the fire,
+  the fire talk's opening).
 - [x] **P18 Talks shot through a vehicle or from behind.** `gpu-1/06-market-day` 4:05-4:22: in
   `paid` Sophi is on the far side of her van and every shot of her lines is Ladjo staring at the
   van's blank side (`ev/e002459.jpg`, `e002522.jpg`); she is pressed into the van's side at 0:29
@@ -533,7 +540,8 @@ from `report.html` and from the frames.
   station parade repeats KEBAB KING and one graffiti (`01` 0:49); puddles with white rims (`06` 2:44);
   Raven Gill Lane a glowing lime ribbon (`07` 10:30). Fixed when: each is gone from its frame.
   (Done but the mouths, which go with the face work. The hat sits 1.5 cm lower (`person_kit.trilby`,
-  re-baked); the ragdoll no longer starts with its feet in the ground, which flung a man knocked
+  re-baked; checked again 2026-11-25 after the 65-bone mouth rebake: `faces` 01-abraham-neutral and
+  02-abraham-3q have it down on his head, the brim a finger over the brows); the ragdoll no longer starts with its feet in the ground, which flung a man knocked
   down into the air; the red cube and blue slabs were a parade's bins and yard doors built at its
   front floor and hung on the lower back wall, now on the ground (`Gen::parade_backs`); shop
   plots take the parade's fronts in order along their row (`row_shop`); WebGPU puddles have no
@@ -607,6 +615,24 @@ from `report.html` and from the frames.
   "grys (horses)". The 04 empty objective is its opening narration (no stage to do yet). Not
   done: "They took his money" with cash on the HUD needs a scene effect that takes it (09/10's
   story owner).
+- [x] **P53 The radio's caption over story narration; the title screen sells the genre.** The
+  review (consultant report, #4 and #6): "North Wind Saviour" captioned under 11's tip-off
+  narration after 10's getaway; the title screen a synthwave gradient with guns in its key list.
+  **Done.** Cause: the page ducked the radio only under a named speaker's line (`!j.sub.narr`)
+  and always showed its caption; a take that had ended still ducked it (`media.cur` was kept).
+  Fix: the director's story panel says `staged` through a cut, a conversation, narration or talk
+  on a ride (`Director::ui`); while that or the score is on the radio is silent, shows no caption
+  and counts as not heard, so it comes back with its ident; only a playing take ducks it. The
+  title screen (`index.html` #menu, `styles.css`): the hook line first, a red-top masthead
+  lettered in wagon gold over a still of the wagon on the green at first light
+  (`executor-wasm/title/`, scenario `title-still`), five lines of controls (walking, the trap,
+  talking) with the rest and the guns under "More controls", "Free. In your browser." and the
+  credits; PLAY is a button with the focus. The loading count no longer shows 99% before the
+  texture index is in (`webgpu/src/lib.rs`). Proof: `radio-story` (no caption, silent through
+  the tip-off in a motor; the score off 2 s into the chase; then the ident), `radio`,
+  `hud-layout`, `smoke`, `story-10-the-warehouse`; `harness/title.mjs` (through tools/serve,
+  compressed) at 1280x720, 1920x1080 and 390x844. Seen, not done: "F Exit vehicle" shows over
+  narration in a motor (`01-tipoff-narration-in-a-motor`).
 
 ## The road back, the viaduct and home (11, 12)
 
@@ -755,6 +781,39 @@ from `report.html` and from the frames.
   from (-1006, -337) heading west, the hatch passes x -1029 at 85 km/h and -1048 at 108 km/h
   with `car_hp` 85 throughout (3 knocked off further on at 108 km/h, past -1060); `way -1004
   -336 -1040 -350 1.2` is the straight line `-1004.0,-336.0;-1040.0,-350.0`.
+
+## Polish pass (batch `polish`, 2026-11-25)
+
+After the staging fixes (P13-P21), continuity (P49) and the closer conversation camera (mouth.md
+M12): STORY.md section 8's ten key shots looked at one by one, and scenes 02 to 08 played again.
+Paths under `harness/out/` (`webgpu/story-*`, `cutscenes/`, `playthrough/polish/`).
+
+- [ ] **P53 The call (08) is not one shot through the glass.** STORY.md section 8: "One shot through
+  the glass; Mallone only as a voice". The kiosk is solid (one 1 m collider), so the cut stands
+  him outside it in the doorway (`mark box`, 0.85 m east of its middle) and the close-up from the
+  north side frames the red door beside him. Tried here and taken out again: a hollow kiosk (back
+  and kick panels as `Obb`s, the door side open) with him inside at the phone and a small lamp
+  in its roof; he stood inside, but on WebGPU at night the panes read as near-opaque dark red and
+  he could not be seen through them (`webgpu/story-08-the-ordeal` 12-13 of that try: an empty
+  kiosk; a cap behind dark glass). Needs see-through kiosk glass at night (`webgpu/src/mats.rs`,
+  the `glass` surface of `PropModel::PhoneBox`) before the hollow kiosk is worth having. Fixed
+  when: story-08's call close-up shows his face through the panes.
+- [ ] **P54 The Green (02) has none of its three images.** STORY.md section 8: "Hand on the
+  wagon's paint; the empty tether; the newspaper". 02 has no cut scene: the tether is a bare stake
+  in a wide (`webgpu/story-02-the-green` 03-04), nobody touches the varder, and no paper is in
+  the scene (the Gazette board is 01's and 03's). A short cut at the `tether` stage (a `gesture`
+  of a hand to the paint, a close on the stake) is scene writing, not staging. Fixed when: the
+  lines sheet of 02 shows the hand on the paint and the empty tether close.
+- [ ] **P55 The offer (03): Garbo stands by the trap, not leaning on it.** STORY.md section 8: "Garbo
+  leans on the trap; cob shifts; Ladjo never looks at him". Since P15 he stands a step clear of it
+  (`off_vehicles`), there is no lean pose (`gesture::POSES` `lean` has none of its own), and the
+  cob stands still (`webgpu/story-03-graft` 08, 12). Ladjo's looking away holds. Likely a lean
+  pose with hands on the trap's rail (`render/people.rs`), let through `off_vehicles` for it.
+- [ ] **P56 07's decide talk loses Abraham on the wagon step.** Over his shoulder for Ladjo's
+  lines the camera stands against the wagon and he is out of frame; his own lines are far and
+  small (`webgpu/story-07-the-approach` 01; `cutscenes/07-the-approach`). The talk camera's
+  shoulder places are for two people standing; a sat listener needs the camera lower and nearer
+  his side. Likely `talk_camera` (`core/src/story/director/camera.rs`).
 
 ## Hand-overs (only seen in `--continuous`)
 

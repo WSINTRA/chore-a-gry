@@ -32,6 +32,9 @@ mod imp {
         pub fn hurt();
         #[wasm_bindgen(js_namespace = hw)]
         pub fn sfx(name: &str, vol: f32);
+        /// A sound from one side: `pan` -1 (left of the camera) to 1 (right).
+        #[wasm_bindgen(js_namespace = hw, js_name = sfxAt)]
+        pub fn sfx_at(name: &str, vol: f32, pan: f32);
         #[wasm_bindgen(js_namespace = hw)]
         pub fn audio(engine: f32, speed: f32, siren: f32, heli: f32, skid: f32, level: f32);
         /// Hoof beats and iron tyres for a horse and trap: its speed (m/s) and how loud (0..1).
@@ -156,6 +159,9 @@ mod imp {
     }
     pub fn sfx(name: &str, vol: f32) {
         tell(|| format!("sfx {name} {vol}"));
+    }
+    pub fn sfx_at(name: &str, vol: f32, pan: f32) {
+        tell(|| format!("sfxAt {name} {vol} {pan}"));
     }
     pub fn audio(engine: f32, speed: f32, siren: f32, heli: f32, skid: f32, level: f32) {
         tell(|| format!("audio {engine} {speed} {siren} {heli} {skid} {level}"));

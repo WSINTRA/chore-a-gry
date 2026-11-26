@@ -27,14 +27,19 @@ pub mod models;
 pub mod plan;
 pub mod prejudice;
 mod radio;
+/// The busker's tune, heard near him in the market place.
+mod busker;
 pub mod ragdoll;
+pub mod record;
 pub mod render;
 pub mod roads;
 pub mod sim;
 pub mod stealth;
 pub mod story;
+pub mod strays;
 pub mod sun;
 pub mod tex;
+pub mod weather;
 pub mod town;
 pub mod world;
 

@@ -14,17 +14,21 @@
       <div id="tr">
         <div id="heat"><i></i><i></i><i></i><i></i><i></i></div>
         <div id="cash">$0</div>
+        <!-- the week before the fair (core/src/story/director/days.rs): "Tuesday, three days till the fair" -->
+        <div id="day"></div>
         <div id="weapon"></div>
         <div id="rep"><span></span><div class="bar"><div></div></div></div>
         <!-- Mallone's attention (core/src/gang.rs): a threat of its own, not the police's -->
         <div id="gang"><span>MALLONE</span><i></i><i></i><i></i><i></i><i></i><em></em></div>
       </div>
-      <!-- the fight (core/src/fight.rs): his wind, guard and head, the man in front of him, a fair fight's count, the keys -->
+      <!-- the fight (core/src/fight.rs): one bar each, his wind and the man in front of him's, small in the bottom corners (guard and hurt show on the bodies); a fair fight's count; the keys, his first fight only and after a long gap -->
       <div id="fight">
-        <div id="fbout"></div>
-        <div class="fside" id="fme"><b>LADJO</b><label>WIND</label><div class="bar"><div></div></div><label>GUARD</label><div class="bar"><div></div></div><label>HEAD</label><div class="bar dz"><div></div></div></div>
-        <div class="fside" id="ffoe"><b></b><label>WIND</label><div class="bar"><div></div></div><label>GUARD</label><div class="bar"><div></div></div><label>HEAD</label><div class="bar dz"><div></div></div></div>
-        <div id="fkeys"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</div>
+        <div class="fside" id="fme"><b>LADJO</b><div class="bar"><div></div></div></div>
+        <div class="fside" id="ffoe"><b></b><div class="bar"><div></div></div></div>
+        <div id="fmid">
+          <div id="fkeys"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</div>
+          <div id="fbout"></div>
+        </div>
       </div>
       <!-- stop and search (core/src/prejudice.rs) -->
       <div id="search"><span></span><div class="bar"><div></div></div></div>
@@ -73,29 +77,42 @@
       <div id="sbook"><h3>THE WORDBOOK</h3><ol></ol></div>
       <div id="sfade"></div>
     </div>
+    <!-- the title screen, and the pause menu (main.js: titleScreen, start, the pointer lock) -->
     <div id="menu">
-      <h1>CHORE-A-GRY</h1>
-      <h2>SKELBY, NORTH EAST ENGLAND, SOMETIME IN THE LATE 90s</h2>
-      <div id="go">LOADING…</div>
-      <div id="keys">
-        <b>W A S D</b><span>Move / drive</span>
-        <b>Mouse</b><span>Look &amp; aim &nbsp;·&nbsp; left click to fire</span>
-        <b>Shift</b><span>Sprint while your breath lasts (the white bar) &nbsp;·&nbsp; Space is the handbrake in a car</span>
-        <b>Space</b><span>Jump: over a garden wall or a bonnet, onto a wall, a car roof or a shed, and run along it</span>
-        <b>Z</b><span>Roll: left with A, right with D, else forward (or tap A or D twice) &nbsp;·&nbsp; out of the way of a car or a shot</span>
-        <b>F</b><span>Get in or out of any vehicle, or up on a horse and trap &nbsp;·&nbsp; F again to think better of it</span>
-        <b>On the trap</b><span>W trots &nbsp;·&nbsp; Shift canters while his wind lasts &nbsp;·&nbsp; Space holds him to a walk or pulls up</span>
-        <b>Fists</b><span>Left click jab, Shift + left click hook &nbsp;·&nbsp; right click cross, Shift + right click body shot</span>
-        <b>Q / Space / C / V</b><span>Square up to a man (Q again stands down) &nbsp;·&nbsp; hold Space for a guard &nbsp;·&nbsp; C slips (with A or D) or ducks &nbsp;·&nbsp; V shoves</span>
-        <b>F at a ring</b><span>Take a fair fight for the purse: the Fair Field and behind the pubs</span>
-        <b>1 – 4 / Wheel</b><span>Draw a gun, if you have found one (pistol, SMG, shotgun, launcher) &nbsp;·&nbsp; G puts it away</span>
-        <b>1 – 4 at a board</b><span>Take work &nbsp;·&nbsp; boards are the blue squares on the map, the wagon is gold</span>
-        <b>M</b><span>The map of Skelby, on and off</span>
-        <b>X twice</b><span>Jack the current job in</span>
-        <b>Esc</b><span>Pause</span>
+      <div class="mcol">
+        <p class="hook">Sent down for stealing a horse. It was his own.</p>
+        <!-- the two Skelbys in one logo: the Gazette's red-top masthead, lettered like a wagon -->
+        <h1 class="logo"><span class="mast">Chore-A-Gry</span><span class="strap">Skelby &middot; the late nineties</span></h1>
+        <p class="gloss">Angloromani for &ldquo;steal a horse&rdquo;</p>
+        <button id="go" type="button">LOADING…</button>
+        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse, on a browser with WebGPU.</p>
+        <div id="keys" class="keys">
+          <b>W A S D, mouse</b><span>Walk, and look round</span>
+          <b>F</b><span>Up on the horse and trap, or into a motor &nbsp;·&nbsp; F again gets down</span>
+          <b>On the trap</b><span>W trots &nbsp;·&nbsp; Shift canters while his wind lasts &nbsp;·&nbsp; Space pulls him up</span>
+          <b>Talking</b><span>Walk up to someone &nbsp;·&nbsp; 1 – 4 answers &nbsp;·&nbsp; Space skips a scene</span>
+          <b>M &nbsp;·&nbsp; Esc</b><span>The map of Skelby &nbsp;·&nbsp; pause</span>
+        </div>
+        <details id="more">
+          <summary>More controls</summary>
+          <div class="keys">
+            <b>Shift</b><span>Run while your breath lasts (the white bar) &nbsp;·&nbsp; in a car, Space is the handbrake</span>
+            <b>Space</b><span>Jump: over a garden wall or a bonnet, onto a wall, a car roof or a shed, and run along it</span>
+            <b>Z</b><span>Roll: left with A, right with D, else forward (or tap A or D twice)</span>
+            <b>1 – 4 at a board</b><span>Take work &nbsp;·&nbsp; boards are the blue squares on the map, the wagon is gold</span>
+            <b>X twice</b><span>Jack the current job in</span>
+            <b>R &nbsp;·&nbsp; N</b><span>In a motor: the radio off and on &nbsp;·&nbsp; the next track</span>
+            <b>T</b><span>Throw a bolt where you look, to draw someone off</span>
+            <b>Fists</b><span>Left click jab, Shift + left click hook &nbsp;·&nbsp; right click cross, Shift + right click body shot</span>
+            <b>Q / Space / C / V</b><span>Square up to a man (Q again stands down) &nbsp;·&nbsp; hold Space for a guard &nbsp;·&nbsp; C slips (with A or D) or ducks &nbsp;·&nbsp; V shoves</span>
+            <b>F at a ring</b><span>Take a fair fight for the purse: the Fair Field and behind the pubs</span>
+            <b>1 – 4 / Wheel</b><span>A gun, if you have found one (pistol, SMG, shotgun, launcher) &nbsp;·&nbsp; left click fires &nbsp;·&nbsp; G puts it away</span>
+          </div>
+        </details>
+        <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
+        <p class="credits">Story, voices and music by the author &nbsp;·&nbsp; some models from Blend Swap (CC BY), textures from Poly Haven and ambientCG (CC0) &nbsp;·&nbsp; <a href="assets/CREDITS.txt" target="_blank" rel="noopener">Credits</a></p>
+        <button id="reset" type="button">Reset saved progress</button>
       </div>
-      <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
-      <div id="reset">Reset saved progress</div>
     </div>
   </body>
 </html>

@@ -84,7 +84,14 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
 `--continuous` plays from the first scene asked for and lets each next scene begin by itself
 when the last is done, with Ladjo where it left him; if it does not begin within 30 s the run
 jumps with `story start` and the report says so. `--no-travel` keeps the scenarios' jumps (to
-compare).
+compare). The week before the fair (`core/src/story/director/days.rs`), lived with no scene
+playing, is played as chapters of its own where the run covers it: `days-1` after 04 (Monday
+evening to Wednesday's lesson, which 05 follows) and `days-2` after 05 (Wednesday night to the
+last night, which 06 follows), the parts of `scenarios/days.hw` marked `#@ part 1` and
+`#@ part 2`. A part is finished once the scene after it has begun. There, `story want <spot>` and
+`story goto` are a walk to an errand's start, the bed or the board (`story_want_x/z`), and the
+scenario's `tap f` is the player's F: `node playthrough.mjs --continuous --scene 03 --until
+06-the-horse-fair --batch days` plays 03 to 06 with the days between.
 
 ## Output (`out/playthrough/<batch>/`)
 

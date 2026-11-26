@@ -1,0 +1,26 @@
+# The regulars at the job boards (harness/tasks/gameplay.md G8): the neighbours who post the
+# work. Maureen has the wagon's board on The Green; Auld Tommy, Mrs Akhtar and Geordie Bill share
+# the town's (jobs.rs `REGULARS`, `regular`). Each greets him once a day as he steps up to their
+# board, a line said in passing (subtitles, and the take once it is recorded). A `barks` scene:
+# never played; one dialogue per speaker, named after them; the first line whose `if` holds.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene days-neighbours
+title "The regulars"
+act 1
+beat 3
+draft
+barks
+
+dialogue maureen
+  say g-maureen maureen "There's work on the board if you want it, love. Hay, mostly. Same as ever." note "over the fence, pegging washing" face warm
+
+dialogue tommy
+  say g-tommy tommy "Now then, young Ladjo. I've a job wants a strong back and no fuss." note "an old man who has outlived most of his opinions" face warm
+
+dialogue akhtar
+  say g-akhtar akhtar "Ladjo. Folk say you work. Let's see, then." note "brisk; fair, and she'll check" face neutral
+
+dialogue bill
+  say g-bill bill "Howay, there's graft going. Pays the same whoever does it." note "a dig at the ones who pay him short, not at him" face amused

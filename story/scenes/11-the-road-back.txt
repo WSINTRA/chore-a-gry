@@ -49,6 +49,11 @@ mark ginnel    maureens front    2.7 29.0
 mark backcam   maureens front    2.7 19.6
 # the south end of the viaduct's deck, on the northbound side (as in 11-the-viaduct)
 mark approach  viaduct  centre  -2.6 120
+# the viaduct's deck is kept clear from the start (as 11-the-viaduct keeps it): the traffic on it
+# goes while it is out of sight, so that when he drives up the deck is already empty for the
+# set piece
+mark deck      viaduct  centre   0     0
+clear deck 170
 
 vehicle panda police at roadblock face bearing 90
 cast constable at copmark face garth gesture fold face wary

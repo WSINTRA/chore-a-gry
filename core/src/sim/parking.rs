@@ -301,13 +301,13 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
         return out;
     }
     // where the tile puts its zebra and its bus stops (`town::graph::edge_surface`)
-    let he = hash(e as i32, 9, 501);
+    let he = hash(n.ekey(e), 9, 501);
     let zebra = (matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0).then_some(ed.ta + run * 0.5);
     let mut stops: Vec<f32> = crate::bus::stops().filter(|b| b.spot.e == e).map(|b| b.spot.s).collect();
     if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
         stops.push(ed.ta + run * 0.28);
     }
-    let one_side = if (hash(e as i32, 3, 77) & 1) == 0 { 1.0 } else { -1.0 };
+    let one_side = if (hash(n.ekey(e), 3, 77) & 1) == 0 { 1.0 } else { -1.0 };
     let sides: &[f32] = if both_sides(c, off) { &[1.0, -1.0] } else if one_side > 0.0 { &[1.0] } else { &[-1.0] };
     let dropped = if c == Class::Terrace { 14 } else { 9 };
     // the street lamp columns the tile stands along the edge (`town::graph::lamp_spots`), at
@@ -321,9 +321,9 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
         // centre line, so they are spaced by where they stand)
         let mut prev: Option<(P, f32)> = None;
         let mut k = 0u32;
-        let mut s = lo + (hash(e as i32, side as i32, 78) % 300) as f32 / 100.0;
+        let mut s = lo + (hash(n.ekey(e), side as i32, 78) % 300) as f32 / 100.0;
         loop {
-            let h = hash(e as i32, (k * 2 + (side > 0.0) as u32) as i32, 79);
+            let h = hash(n.ekey(e), (k * 2 + (side > 0.0) as u32) as i32, 79);
             k += 1;
             let kind = parked_kind(h);
             let sp = kind.spec();
@@ -376,7 +376,7 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
                 continue;
             }
             prev = Some((q, sp.len));
-            let r2 = hash(e as i32, k as i32, 80);
+            let r2 = hash(n.ekey(e), k as i32, 80);
             let color = TIRED_COLORS[(r2 % TIRED_COLORS.len() as u32) as usize];
             let panel = if (r2 >> 8) % 9 == 0 { PANEL_COLORS[((r2 >> 12) % PANEL_COLORS.len() as u32) as usize] } else { 0 };
             let panel = if panel == color { 0x7c7e7a } else { panel };
@@ -385,8 +385,8 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
         }
     }
     // about one terraced street in four has a burnt-out shell left on it
-    if c == Class::Terrace && pattern == Some(Pattern::Terraces) && hash(e as i32, 0, 81) % 4 == 0 && !out.is_empty() {
-        let pick = (hash(e as i32, 1, 81) % out.len() as u32) as usize;
+    if c == Class::Terrace && pattern == Some(Pattern::Terraces) && hash(n.ekey(e), 0, 81) % 4 == 0 && !out.is_empty() {
+        let pick = (hash(n.ekey(e), 1, 81) % out.len() as u32) as usize;
         let sp = &mut out[pick];
         // a car, not a van: it stands where a car of its size stands
         let line = if matches!(sp.kind, CarKind::Hatch | CarKind::Mini | CarKind::Sedan) { Some(lines[pick].2) } else { fit_line(c, kerb_line(c, off, CarKind::Hatch), CarKind::Hatch) };

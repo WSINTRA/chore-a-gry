@@ -214,7 +214,19 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
                 },
                 Land::Country => {
                     let r = crate::world::ruggedness(p[0], p[1]);
-                    if p[0] > lay.shore(p[1]) - 62.0 {
+                    // a hill's cover (`hill::Hill::cover`)
+                    let hill = lay.hills.iter().find_map(|h| h.cover(p, super::ground::base_under_hills(p[0], p[1])));
+                    if let Some(c) = hill.filter(|c| *c != super::hill::Cover::Field) {
+                        use super::hill::Cover::*;
+                        match c {
+                            Wood => 0x6f9a5c,
+                            Bracken => 0xb7c27e,
+                            Heather => 0xb59aa6,
+                            Bare => 0xd9c7a0,
+                            Rock => 0xa49a8c,
+                            Field => 0,
+                        }
+                    } else if p[0] > lay.shore(p[1]) - 62.0 {
                         0xf0e2b0
                     } else if r > 0.5 {
                         0xd8cfa8

@@ -319,18 +319,23 @@ pub(crate) struct SheepWhole {
 /// The parts of a rig put together in one mesh, each part turned by `pose` about its pivot (and
 /// its children with it), leaving out the parts `skip` names.
 fn whole(models: &[Model], pose: &dyn Fn(&str) -> UnitQuaternion<f32>, skip: &[&str]) -> crate::gfx::Mesh {
+    whole_at(models, pose, skip, Matrix4::identity())
+}
+
+/// `whole`, the root part (and so everything) moved by `root` first.
+fn whole_at(models: &[Model], pose: &dyn Fn(&str) -> UnitQuaternion<f32>, skip: &[&str], root: Matrix4<f32>) -> crate::gfx::Mesh {
     let pivot_of = |name: &str| models.iter().find(|m| m.name == name).map_or(v3(0.0, 0.0, 0.0), |m| m.pivot);
-    fn at(models: &[Model], name: &str, pose: &dyn Fn(&str) -> UnitQuaternion<f32>, pivot_of: &dyn Fn(&str) -> V3) -> Matrix4<f32> {
+    fn at(models: &[Model], name: &str, pose: &dyn Fn(&str) -> UnitQuaternion<f32>, pivot_of: &dyn Fn(&str) -> V3, root: &Matrix4<f32>) -> Matrix4<f32> {
         let here = pivot_of(name);
         let (up, from) = match quadruped_parent(name) {
-            Some(p) if models.iter().any(|m| m.name == p) => (at(models, p, pose, pivot_of), pivot_of(p)),
-            _ => (Matrix4::identity(), v3(0.0, 0.0, 0.0)),
+            Some(p) if models.iter().any(|m| m.name == p) => (at(models, p, pose, pivot_of, root), pivot_of(p)),
+            _ => (*root, v3(0.0, 0.0, 0.0)),
         };
         up * Matrix4::new_translation(&(here - from)) * pose(name).to_homogeneous()
     }
     let mut g = crate::meshgen::Geo::default();
     for m in models.iter().filter(|m| !skip.contains(&m.name.as_str())) {
-        let t = at(models, &m.name, pose, &pivot_of);
+        let t = at(models, &m.name, pose, &pivot_of, &root);
         let b = g.v.len() as u32;
         for v in &m.geo.v {
             let mut v = *v;
@@ -498,7 +503,18 @@ pub(crate) enum DogMood {
 /// Double-suspension gallop: the hind legs come forward together under the body while the fore
 /// legs are back (all four gathered and off the ground), then fling back as the fore legs reach
 /// (stretched out and off the ground again). Slower than that it trots on diagonals.
-pub(crate) fn animate_dog(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading: f32, speed: f32, stride: f32, mood: DogMood, t: f32) {
+/// A running dog's legs at a place in its stride and a speed: each leg's (upper, lower) swing
+/// (near fore, off fore, near hind, off hind), and how far the lowest foot is off the ground.
+struct DogLegs {
+    legs: [(f32, f32); 4],
+    low: f32,
+    ph: f32,
+    gal: f32,
+    trot: f32,
+    still: f32,
+}
+
+fn dog_legs(speed: f32, stride: f32, mood: DogMood) -> DogLegs {
     let ph = stride.rem_euclid(1.0) * TAU;
     let gal = smooth(speed, 5.0, 9.0);
     let trot = smooth(speed, 0.3, 1.5) * (1.0 - gal);
@@ -519,6 +535,11 @@ pub(crate) fn animate_dog(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading:
         let y = if *fore { foot_y(0.52, (0.0, -0.25), (0.045, -0.262), th, fl) } else { foot_y(0.60, (-0.10, -0.35), (0.075, -0.24), th, fl) };
         low = low.min(y);
     }
+    DogLegs { legs, low, ph, gal, trot, still }
+}
+
+pub(crate) fn animate_dog(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading: f32, speed: f32, stride: f32, mood: DogMood, t: f32) {
+    let DogLegs { legs, low, ph, gal, trot, still } = dog_legs(speed, stride, mood);
     let dy = -low.min(0.12) * (1.0 - 0.45 * gal) + gal * 0.03;
     // the back cannot bend, so the whole dog pitches: nose down as the forelegs reach and land
     let strain = if mood == DogMood::Straining { 1.0 } else { 0.0 } * still;
@@ -566,4 +587,192 @@ pub(crate) fn animate_hare(scene: &mut Scene, rig: &Rig, x: f32, z: f32, heading
         rig.turn(scene, name, rot_z(go * (-0.1 - 0.8 * ph.sin())));
     }
     rig.turn(scene, "head", rot_z(-0.28 * go - go * 0.2 * (ph + 0.4).cos()));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The stray dogs (`strays.rs`): the running dog's mesh in other coats
+// ---------------------------------------------------------------------------------------------
+
+/// What a stray is doing, for its pose.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StrayPose {
+    /// standing, trotting, running: by its speed
+    Go,
+    /// nose down
+    Sniff,
+    Sit,
+    /// sat, a hind foot going at an ear
+    Scratch,
+    /// sat up watching
+    Alert,
+    /// flat out on its side
+    Lie,
+    Bark,
+}
+
+/// Where the hip and the middle of the trunk are (assets/hound.py), for sitting and lying.
+const DOG_HIP: (f32, f32) = (-0.33, 0.60);
+const DOG_MID: f32 = 0.62;
+/// Sat: the trunk pitched up this much about the hip, the hip this high; the legs (upper, lower).
+const SIT_PITCH: f32 = 0.62;
+const SIT_HIP: f32 = 0.20;
+const SIT_FORE: (f32, f32) = (-0.62, 0.0);
+const SIT_HIND: (f32, f32) = (-1.32, 2.06);
+/// Lying on its side: rolled this far, the middle of the trunk this high; the legs out loose.
+const LIE_ROLL: f32 = 1.2;
+const LIE_MID: f32 = 0.17;
+const LIE_FORE: (f32, f32) = (0.45, -0.25);
+const LIE_HIND: (f32, f32) = (0.3, -0.15);
+
+/// A stray's nodes: far off one mesh standing, mid-stride or lying (`DogWhole`), and the rig for
+/// near by, made the first time it is.
+pub(crate) struct StrayGfx {
+    pub(crate) rig: Option<Rig>,
+    pub(crate) far: [H; 3],
+    mat: Mat,
+    scale: V3,
+    seed: f32,
+    sp: f32,
+    /// eased weights: sat, lying, sniffing, scratching, barking
+    w: [f32; 5],
+}
+
+/// The whole dog as single meshes: standing, at the trot with a diagonal pair forward, and
+/// lying on its side.
+pub(crate) struct DogWhole {
+    pub(crate) mesh: [Mesh; 3],
+}
+
+fn leg_pose(name: &str, legs: &[(f32, f32); 4]) -> Option<UnitQuaternion<f32>> {
+    let i = ["fl", "fr", "hl", "hr"].iter().position(|l| name.starts_with(l))?;
+    Some(rot_z(if name.ends_with("_u") { legs[i].0 } else { legs[i].1 }))
+}
+
+pub(crate) fn dog_whole(models: &[Model]) -> DogWhole {
+    let stand = whole(models, &|_| UnitQuaternion::identity(), &[]);
+    let trot = dog_legs(2.0, 0.25, DogMood::Loose).legs;
+    let stride = whole(models, &|n| leg_pose(n, &trot).unwrap_or_else(|| if n == "tail" { rot_z(-0.25) } else { UnitQuaternion::identity() }), &[]);
+    let lie_legs = [LIE_FORE, LIE_FORE, LIE_HIND, LIE_HIND];
+    let root = Matrix4::new_translation(&v3(0.0, LIE_MID, 0.0)) * rot_x(LIE_ROLL).to_homogeneous() * Matrix4::new_translation(&v3(0.0, -DOG_MID, 0.0));
+    let lie = whole_at(models, &|n| leg_pose(n, &lie_legs).unwrap_or_else(|| if n == "tail" { rot_z(-0.6) } else { UnitQuaternion::identity() }), &[], root);
+    DogWhole { mesh: [stand, stride, lie] }
+}
+
+/// A stray's nodes; `scale` (x along it, y up, z across) makes the terrier short and stocky.
+pub(crate) fn build_stray(scene: &mut Scene, mat: &Mat, whole: &DogWhole, scale: V3, seed: f32) -> StrayGfx {
+    let far = [0, 1, 2].map(|k| mesh_node(scene, vec![(whole.mesh[k].clone(), mat.clone())], true));
+    StrayGfx { rig: None, far, mat: mat.clone(), scale, seed: seed.rem_euclid(40.0), sp: 0.0, w: [0.0; 5] }
+}
+
+/// What a stray is doing this frame.
+pub(crate) struct StrayAnim {
+    pub(crate) x: f32,
+    pub(crate) z: f32,
+    pub(crate) heading: f32,
+    pub(crate) speed: f32,
+    pub(crate) stride: f32,
+    pub(crate) pose: StrayPose,
+    /// the bearing (world) of what it is looking at
+    pub(crate) look: Option<f32>,
+    /// seconds since it last barked
+    pub(crate) since_bark: f32,
+    pub(crate) t: f32,
+    /// near enough to be posed part by part
+    pub(crate) near: bool,
+}
+
+/// Trotting on diagonals (galloping when it runs), sniffing with its nose down and its head
+/// swinging, sitting on its haunches, scratching an ear with a hind foot, flat out on its side
+/// in the sun, barking with its head up and its tail stiff, head turned to what it watches.
+pub(crate) fn animate_stray(scene: &mut Scene, g: &mut StrayGfx, surf: &RigSurf, a: &StrayAnim, dt: f32) {
+    let t = a.t + g.seed;
+    g.sp += (a.speed - g.sp) * (dt * 8.0).min(1.0);
+    let k = (dt * 5.0).min(1.0);
+    let want = [
+        matches!(a.pose, StrayPose::Sit | StrayPose::Scratch | StrayPose::Alert) as u8 as f32,
+        (a.pose == StrayPose::Lie) as u8 as f32,
+        (a.pose == StrayPose::Sniff) as u8 as f32,
+        (a.pose == StrayPose::Scratch) as u8 as f32,
+        (a.pose == StrayPose::Bark) as u8 as f32,
+    ];
+    for i in 0..5 {
+        g.w[i] += (want[i] - g.w[i]) * k;
+    }
+    let DogLegs { legs, low, ph, gal, trot, still } = dog_legs(g.sp, a.stride, DogMood::Loose);
+    // sitting and lying only once it has stopped
+    let ws = g.w[0] * still;
+    let wl = (g.w[1] * still).min(1.0 - ws);
+    let w0 = 1.0 - ws - wl;
+    let root_q = rot_y(a.heading - PI / 2.0);
+    let base = v3(a.x, ground_y(a.x, a.z), a.z);
+    let far = !a.near;
+    if let Some(r) = &g.rig {
+        scene.node(r.root).set_visibility(!far);
+    }
+    let pick = if wl > 0.5 { 2 } else if g.sp > 0.3 && ph > PI { 1 } else { 0 };
+    for (i, h) in g.far.iter().enumerate() {
+        scene.node(*h).set_visibility(far && i == pick);
+    }
+    if far {
+        let h = g.far[pick];
+        set(scene, h, base, root_q);
+        scene.node(h).set_scale(g.scale);
+        return;
+    }
+    if g.rig.is_none() {
+        g.rig = Some(build_rig(scene, &g.mat, surf, true));
+    }
+    let rig = g.rig.as_ref().unwrap();
+    set(scene, rig.root, base, root_q);
+    scene.node(rig.root).set_scale(g.scale);
+
+    // ---- the trunk: pitching with the stride, sat up about the hip, or rolled on its side
+    let bark = g.w[4] * (-a.since_bark * 9.0).exp();
+    let dy = -low.min(0.12) * (1.0 - 0.45 * gal) + gal * 0.03;
+    let pitch = gal * 0.13 * (ph + 0.5).cos() - 0.12 * g.w[2] * still - 0.06 * bark;
+    let mid = v3(0.0, DOG_MID, 0.0);
+    let q0 = rot_z(pitch);
+    let p0 = v3(0.0, dy, 0.0) + mid - q0 * mid;
+    let hip = v3(DOG_HIP.0, DOG_HIP.1, 0.0);
+    let qs = rot_z(SIT_PITCH);
+    let ps = v3(0.0, SIT_HIP - DOG_HIP.1, 0.0) + hip - qs * hip;
+    let ql = rot_x(LIE_ROLL);
+    let pl = v3(0.0, LIE_MID, 0.0) - ql * mid;
+    let breath = 1.0 + (0.01 + 0.02 * wl) * (t * if wl > 0.5 { 1.4 } else { 2.6 }).sin();
+    if let Some(h) = rig.parts.get("body") {
+        let q = blend(blend(q0, qs, if w0 + ws > 1e-3 { ws / (w0 + ws) } else { 1.0 }), ql, wl);
+        scene.node(*h).set_position(p0 * w0 + ps * ws + pl * wl).set_rotation(q).set_scale(v3(1.0, breath, breath));
+    }
+    // ---- legs
+    let scratch = g.w[3] * still;
+    for (i, name) in ["fl", "fr", "hl", "hr"].iter().enumerate() {
+        let fore = i < 2;
+        let (sit, lie) = if fore { (SIT_FORE, LIE_FORE) } else { (SIT_HIND, LIE_HIND) };
+        // lying, a paw paddles now and then as it dreams
+        let dream = if i == 0 { 0.15 * ((t * 0.37).sin().max(0.0)).powi(6) * (t * 11.0).sin() } else { 0.0 };
+        let mut th = legs[i].0 * w0 + sit.0 * ws + (lie.0 + dream) * wl;
+        let mut fl = legs[i].1 * w0 + sit.1 * ws + lie.1 * wl;
+        if i == 3 && scratch > 0.0 {
+            // the off hind foot up at the ear, going like the clappers
+            th += (0.95 + 0.22 * (t * 21.0).sin() - SIT_HIND.0) * scratch;
+            fl += (-0.8 - SIT_HIND.1) * scratch;
+        }
+        rig.turn(scene, &format!("{name}_u"), rot_z(th));
+        rig.turn(scene, &format!("{name}_l"), rot_z(fl));
+    }
+    // ---- neck and head: low at the run, nose down sniffing, up barking, turned to what it watches
+    let sniff = g.w[2];
+    let look = a.look.map_or(0.0, |b| wrap_angle(b - a.heading).clamp(-1.1, 1.1));
+    let neck = (-0.55 * gal - 0.15 * trot + 0.12 * still) * (1.0 - sniff) - 1.1 * sniff + 0.05 * sniff * (t * 7.0).sin()
+        - SIT_PITCH * 0.75 * ws
+        + 0.15 * wl
+        + (0.04 + 0.12 * bark) * g.w[4]
+        - 0.35 * scratch;
+    let yaw = look * 0.75 * (1.0 - sniff) + sniff * 0.45 * (t * 1.3).sin() - 0.5 * scratch;
+    rig.turn(scene, "neck", rot_y(yaw) * rot_z(neck - pitch * 0.5));
+    rig.turn(scene, "head", rot_y(look * 0.35) * rot_z(0.32 * gal + 0.1 * trot + 0.35 * sniff - 0.18 * bark - 0.1 * wl + 0.25 * scratch));
+    // ---- tail: wagging at the trot, stiff up barking, down sat or lying
+    let wag = (t * 8.5).sin();
+    let tail = rot_y(0.3 * wag * (1.0 - gal) * (1.0 - ws - wl) + 0.25 * g.w[4] * (t * 14.0).sin()) * rot_z(-0.75 * gal - 0.2 * trot + 0.1 * still + 0.55 * g.w[4] - 0.8 * ws - 0.5 * wl);
+    rig.turn(scene, "tail", tail);
 }
