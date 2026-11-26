@@ -15,6 +15,7 @@
 | `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
 | `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the whole map, so the place need not be loaded yet |
 | `goto sheep` | stand sixteen metres off the nearest flock of sheep, on grass, facing it. Searches the map round the player, so the field need not be loaded yet |
+| `goto hedge\|hedgecorner\|fieldgate` | stand seven metres off the nearest field hedge, twelve metres into a field from the nearest corner where two hedges meet, or nine metres off the nearest field gate, facing it, on grass, within 900 m (`town::hedge_view`; scenario `hedges`) |
 | `watch sheep [deg dist height k]` | camera circles the `k`th nearest sheep to the player (0, the nearest) and follows her: 0 = ahead of her, 90 = her left side, 180 = behind (defaults 60, 3.5, 1.2). `watch off` to stop |
 | `sheep walk` | the sheep being watched (else the nearest) walks off a few metres on to fresh grass now |
 | `goto strays` | stand on the street of the nearest stray dogs' haunt, eighteen metres along from its middle, looking along it (the pack comes on at once: a jump is a new picture) |

@@ -39,7 +39,9 @@ dawn, noon, dusk and night. For the light, weather and vegetation: `night` (an e
 street, the High Street, the Front and the pier at 22:00, police lights), `headlamps` (a car on
 a dark lane), `wet` (the High Street after rain at dusk, at night with rain falling, and dry,
 damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and dusk) and `veg`
-(Hagg Wood, a hedgerow lane and the grass of The Green at boot height, with bursts for the wind). `fire` sets cars alight on The Green
+(Hagg Wood, a hedgerow lane and the grass of The Green at boot height, with bursts for the wind);
+`hedges` (the field hedges, `core/src/town/hedge.rs`: Cob Close's from Garth Road in the low sun,
+a field hedge of Whinney Ings, a lane, a field corner, a gateway, sheep by a hedge, from the air). `fire` sets cars alight on The Green
 and films them through the burn: the engine catching, the explosion, the wreck ablaze near, at 30 m
 and 80 m, toward and away from the low sun, smouldering a minute later, at noon, at dusk, and three
 at once at night (it checks the frame rate with three burning in view). `small-faults` goes back to

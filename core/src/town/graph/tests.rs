@@ -310,19 +310,35 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration F, the decals over the pop watcher): the heights and howe bank estate
 /// near take both changes (the agents' boards and tags placed by where they are; the lattice
 /// ground, and for howe bank the lettering and rail clearance); every other line as it was.
+/// Re-blessed: the field hedges (`town/hedge.rs`, `tex/hedge.rs`): start, high street, howe bank
+/// estate near (their garden hedges' leaf sprays moved from the trees' atlas to the hedges',
+/// `Parts::veg`, matt; the sheep put down a little further from hedges and walls, `graze_ok`)
+/// and bypass bridge near (its field hedges as hedgerows on the new atlas at three levels, field
+/// gates, ditches, hedgerow oaks and ashes, footprint colliders); the far stand-ins of high
+/// street, howe bank estate and bypass bridge, which hold a few field boundaries' far ridges
+/// (`far_hedges`) where there were none. The green, staithe bank terraces, the heights, hare
+/// ings, howe top and blea rigg mine as they were.
+/// Re-blessed (integration F, the hedgerows over the rest): start, high street, howe bank estate
+/// and bypass bridge near, and high street, howe bank estate and bypass bridge far, take both
+/// changes (the shaped hedgerows near, the far map's hedge ridges; over the lattice ground, the
+/// lettering, signals and rail clearance before); the soft hour and raven gill lane deer track,
+/// near and far, likewise (the hedges round the pines' fields). The merge keeps the far ridges,
+/// as the tile's hedges, off the railway and out of the farmsteads (`far_hedges`): without that,
+/// howe bank estate far is 0x259b687607040f04, a ridge across the Beckfoot Branch. Every other
+/// line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xfe88bfe4851e54c2, 0xa88d215d2742d813),
+    ("start", 0x0d80376f619653ab, 0xa88d215d2742d813),
     ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
-    ("high street", 0x3b63e8f85e49903b, 0x528d2905e1055dc3),
+    ("high street", 0xd73f16f21ee162fc, 0xac7d156488723ec9),
     ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
     ("the heights", 0x496a7f33f1b9c1b1, 0xca97f32f223de009),
-    ("howe bank estate", 0x5edf5ec70a4a7e37, 0x25ffbbe639286c07),
-    ("bypass bridge", 0x90abdd944b1d48c7, 0x4027385f6d2e88a0),
+    ("howe bank estate", 0xae8f9d92936dd7df, 0xf55882629c5bbbe3),
+    ("bypass bridge", 0xcfbebb31b6a5e5a9, 0x74276293fc31419d),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x82f9bba8e6adfb81, 0x51522236395725a5),
     ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
-    ("the soft hour", 0x153f755fbf563066, 0xb52f357cb85180d6),
-    ("raven gill lane deer track", 0x4dcbd3b9bd9f6357, 0xd4e7d5322f67710e),
+    ("the soft hour", 0xd6590184fd3d50a2, 0x39cb43bd39ff4abc),
+    ("raven gill lane deer track", 0x1076a33f4c9deb49, 0x775fe7f65b8dc666),
     ("the quarry crag", 0x89fd312256861726, 0x12b4ab6065aa820a),
     ("the quarry crag east", 0xa9dd38bf092a72d5, 0xa0d9e48b9dc778d0),
     ("the quarry summit", 0x35f378ead8f1a886, 0x51522236395725a5),
@@ -1123,4 +1139,157 @@ fn every_turning_head_and_road_end_is_kerbed() {
     println!("{heads} turning heads, {stops} road ends");
     assert!(heads > 30 && stops > 10, "{heads} heads, {stops} ends");
     assert!(bad.is_empty(), "with no kerb: {bad:?}");
+}
+
+/// The field hedges stay cheap (`town/hedge.rs`): over a square of farmland tiles, the triangles
+/// of their planting near to, from 85 m and from 200 m, a metre of hedge at each, and the far
+/// map's ridges. Near is the leaf cards and a body nine points round; the middle distance must be
+/// under a third of that, and far under a quarter of the middle.
+#[test]
+fn field_hedges_are_cheap() {
+    let mut tris = [0usize; 3];
+    let (mut far, mut solid) = (0usize, 0usize);
+    let (ci0, cj0) = crate::grid::cell_of(-1300.0, 380.0);
+    for cj in cj0..cj0 + 3 {
+        for ci in ci0..ci0 + 3 {
+            let (cell, parts) = gen_cell(ci, cj);
+            for (l, v) in parts.veg.iter().enumerate() {
+                tris[l] += v.iter().filter(|(t, _)| *t == crate::tex::T_HEDGEROW).map(|(_, g)| g.t.len()).sum::<usize>();
+            }
+            solid += cell.obbs.len();
+            far += far_cell(ci, cj).soft.t.len();
+        }
+    }
+    println!("field hedges over nine farmland tiles: triangles near / from 85 m / from 200 m {tris:?}, far map {far}, solid boxes {solid}");
+    assert!(tris[0] > 0, "no hedges in the fields");
+    assert!(tris[0] < 9 * 9000, "{tris:?}");
+    assert!(tris[1] * 3 < tris[0] && tris[2] * 4 < tris[1], "{tris:?}");
+}
+
+/// No sheep is put down in a hedge or a wall, or so close to one that her body is in it: every
+/// sheep of every tile over Whinney Ings (Cob Close's hedge and the fields round it, where one
+/// stood in a hedge's face) and two stretches of farmland to the west, her nose, middle and rump
+/// (0.6 m before and behind), 0.7 m round each (her body, and the sprays and brambles that
+/// stand out of a hedge's face), clear of the solid boxes of her own tile and
+/// the tiles round it (a hedge's are as wide as its body, `Gen::hedge_solid`).
+#[test]
+fn no_sheep_is_put_down_in_a_hedge() {
+    let mut cells = std::collections::HashMap::new();
+    let mut tiles = vec![];
+    for (x, z) in [(-300.0f32, 300.0f32), (-1300.0, 380.0), (-1700.0, -700.0)] {
+        let (ci, cj) = crate::grid::cell_of(x, z);
+        for dj in -3..=3 {
+            for di in -3..=3 {
+                tiles.push((ci + di, cj + dj));
+            }
+        }
+    }
+    for t in &tiles {
+        cells.entry(*t).or_insert_with(|| gen_cell(t.0, t.1).0);
+    }
+    let mut n = 0;
+    for t in &tiles {
+        for s in &cells[t].sheep {
+            n += 1;
+            for off in [0.6f32, 0.0, -0.6] {
+                let (px, pz) = (s.x + s.yaw.sin() * off, s.z + s.yaw.cos() * off);
+                for dj in -1..=1 {
+                    for di in -1..=1 {
+                        let Some(c) = cells.get(&(t.0 + di, t.1 + dj)) else { continue };
+                        for o in &c.obbs {
+                            let (dx, dz) = (px - o.cx, pz - o.cz);
+                            let (lx, lz) = (dx * o.ax + dz * o.az, -dx * o.az + dz * o.ax);
+                            assert!(!(lx.abs() < o.hx + 0.7 && lz.abs() < o.hz + 0.7), "a sheep in something solid at {px:.1}, {pz:.1}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(n > 40, "only {n} sheep looked at");
+}
+
+/// No field hedge or wall runs on the railway or through a farmstead (integration F: the
+/// hedgerows' builder, `field_boundaries`, keeps both the map leftovers' rail clearance and the
+/// farms' exclusion). Every boundary run in the tiles along both lines stays `RAIL_HEDGE_CLEAR`
+/// off the nearest line's middle, and every one round each farm stays out of its farmstead (and
+/// the metre round it); the runs are found to a quarter of a metre, so they are asked every half
+/// metre with 0.3 m to spare. And what is drawn: no vertex of a hedge's planting (`T_HEDGEROW`,
+/// near) in those tiles comes nearer the line, or further into a farmstead, than the hedge's own
+/// reach and its brambles and rounded ends allow.
+#[test]
+fn no_field_hedge_on_the_railway_or_in_a_farmstead() {
+    use super::field_boundaries;
+    use crate::town::RAIL_HEDGE_CLEAR;
+    use crate::grid::cell_of;
+    use crate::town::farm::in_farmstead;
+    use crate::town::hedge::REACH;
+    let (n, gr) = (crate::roads::net(), crate::roads::ground::ground());
+    let lay = &n.layout;
+    let runs_in = |x0: f32, z0: f32, x1: f32, z1: f32| {
+        let mut pts = vec![];
+        field_boundaries(n, gr, x0, z0, x1, z1, |b| {
+            let (len, d) = (crate::roads::dist(b.p, b.q), crate::roads::unit(crate::roads::sub(b.q, b.p)));
+            for &(a, e) in &b.runs {
+                let k = ((e - a) / 0.5).ceil() as usize;
+                pts.extend((0..=k).map(|i| crate::roads::add(b.p, crate::roads::mul(d, (a + (e - a) * i as f32 / k as f32).min(len)))));
+            }
+        });
+        pts
+    };
+    let hedge_verts = |tiles: &[(i32, i32)]| -> Vec<[f32; 2]> {
+        tiles.iter().flat_map(|&(ci, cj)| {
+            let parts = gen_cell(ci, cj).1;
+            parts.veg.first().map(|lod| lod.iter().filter(|(t, _)| *t == crate::tex::T_HEDGEROW).flat_map(|(_, g)| g.v.iter().map(|v| [v.position.x, v.position.z])).collect::<Vec<_>>()).unwrap_or_default()
+        }).collect()
+    };
+    // along the railway
+    let mut tiles = vec![];
+    for r in &lay.rail {
+        for p in &r.pts {
+            for (dx, dz) in [(-12.0, -12.0), (12.0, -12.0), (-12.0, 12.0), (12.0, 12.0)] {
+                tiles.push(cell_of(p[0] + dx, p[1] + dz));
+            }
+        }
+    }
+    tiles.sort_unstable();
+    tiles.dedup();
+    let cell = crate::grid::CELL;
+    let mut on_rail = vec![];
+    let mut asked = 0;
+    for &(ci, cj) in &tiles {
+        let (x0, z0) = (ci as f32 * cell, cj as f32 * cell);
+        for c in runs_in(x0, z0, x0 + cell, z0 + cell) {
+            asked += 1;
+            if lay.rail_dist(c, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR - 0.3 {
+                on_rail.push((c[0] as i32, c[1] as i32));
+            }
+        }
+    }
+    let near_rail: Vec<_> = hedge_verts(&tiles).into_iter().filter(|v| lay.rail_dist(*v, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR - REACH - 0.8).map(|v| (v[0] as i32, v[1] as i32)).collect();
+    // round the farms
+    let farms: Vec<_> = lay.places.iter().filter(|p| p.kind == "farm").map(|p| (p.x, p.z)).collect();
+    let mut in_farm = vec![];
+    let mut ftiles = vec![];
+    for &(x, z) in &farms {
+        for c in runs_in(x - 80.0, z - 80.0, x + 80.0, z + 80.0) {
+            asked += 1;
+            if in_farmstead(c, 1.0 - 0.3) {
+                in_farm.push((c[0] as i32, c[1] as i32));
+            }
+        }
+        let (ci, cj) = cell_of(x, z);
+        ftiles.extend((-1..=1).flat_map(|dj| (-1..=1).map(move |di| (ci + di, cj + dj))));
+    }
+    ftiles.sort_unstable();
+    ftiles.dedup();
+    let in_farm_drawn: Vec<_> = hedge_verts(&ftiles).into_iter().filter(|v| in_farmstead(*v, 1.0 - REACH - 0.8)).map(|v| (v[0] as i32, v[1] as i32)).collect();
+    println!("{} tiles along the railway, {} farms, {asked} points of boundary asked", tiles.len(), farms.len());
+    assert!(farms.len() >= 4 && asked > 1000, "{} farms, {asked} points", farms.len());
+    on_rail.dedup();
+    in_farm.dedup();
+    assert!(on_rail.is_empty(), "field boundaries on the railway at {on_rail:?}");
+    assert!(near_rail.is_empty(), "hedge drawn on the railway at {:?}", &near_rail[..near_rail.len().min(20)]);
+    assert!(in_farm.is_empty(), "field boundaries in a farmstead at {in_farm:?}");
+    assert!(in_farm_drawn.is_empty(), "hedge drawn in a farmstead at {:?}", &in_farm_drawn[..in_farm_drawn.len().min(20)]);
 }

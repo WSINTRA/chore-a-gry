@@ -58,6 +58,7 @@ mod far;
 mod farm;
 mod furniture;
 mod gatehouse;
+pub(crate) mod hedge;
 pub(crate) mod graph;
 mod places;
 mod pubs;
@@ -76,7 +77,7 @@ pub use far::{far_cell, skyline_cells, FarCell};
 #[cfg(test)]
 pub(crate) use far::skyline_of;
 pub use graph::{district_graph, district_name_graph, drawn_road_y, far_ground_graph, map_json, surface_y_graph, verge_horses};
-pub(crate) use graph::{flocks_near, graze_ok, hard_ground, GRAZE_CLEAR, GRAZE_HARD};
+pub(crate) use graph::{flocks_near, graze_ok, hard_ground, hedge_view, GRAZE_CLEAR, GRAZE_HARD};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
 pub(crate) use station::station_spots;
@@ -828,14 +829,14 @@ impl Gen {
     }
 
     /// Boundary that follows the ground: 0 low brick wall, 1 hedge, 2 low fence, 3 tall fence,
-    /// 4 field hedge, 5 dry-stone wall.
+    /// 5 dry-stone wall, 6 a yard's high brick wall. (A field hedge is a hedgerow:
+    /// `town/hedge.rs`.)
     fn boundary(&mut self, f: &F, kind: usize, x0: f32, z0: f32, x1: f32, z1: f32, solid: bool) {
         let (t, h, w, cap) = match kind {
             0 => (T_BRICK, 0.95, 0.11, 0x6f6a61),
             1 => (T_HEDGE, 1.35, 0.3, 0x2c4420),
             2 => (T_FENCE, 1.1, 0.04, 0x6b5236),
             3 => (T_FENCE, 1.9, 0.04, 0x6b5236),
-            4 => (T_HEDGE, 1.9, 0.6, 0x2a4020),
             // the high brick wall of a back yard
             6 => (T_BRICK, 1.9, 0.11, 0x6f6a61),
             _ => (T_STONE, 1.25, 0.28, 0x6e6a60),

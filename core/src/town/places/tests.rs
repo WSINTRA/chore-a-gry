@@ -176,9 +176,19 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// lettering, kerbs and lattice ground); gas works near the rebuilt works with the decals
 /// branch's tag on its shed's brick (`shed(.., true)`, as that branch gave the old gas works'
 /// shed); every other line as it was.
+/// Re-blessed: the field hedges (`town/hedge.rs`, `tex/hedge.rs`): near and far, pigeon bank
+/// allotments (Cob Close's hedge beside it and the hedges of the fields round Whinney Ings as
+/// hedgerows on the new atlas, their gates and colliders), viaduct, station, coble landing,
+/// cemetery and savemore supermarket (field hedges, or garden hedges' sprays, in or near them,
+/// the sheep put down further off; the far map's hedge ridges where field boundaries cross
+/// their tiles). Every other tile as it was.
+/// Re-blessed (integration F, the hedgerows over the rest): pigeon bank allotments, viaduct,
+/// station, coble landing, cemetery and savemore supermarket, near and far, take both changes
+/// (the hedgerows and the pastures' tidy hedges near, the hedge ridges far; over the lattice
+/// ground, lettering and the rest before). Every other line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0xfdff703f6a8d9ff0, 0xf1b31008f230d542),
-    ("pigeon bank allotments", 0x3dd72cf1288e95e3, 0x81c7bcf94f34144e),
+    ("pigeon bank allotments", 0x17863902c0138507, 0x3e99e86ae0c9b94c),
     ("market place", 0x6fc6038f85ad6fcd, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x05806ae938c815a4, 0x4d7f987f8d637920),
     ("bus station", 0x04b07ed3da76939b, 0x573bf759e5556992),
@@ -186,17 +196,17 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("power station", 0x28a01d69e588880c, 0x8ce9d446b6b2fe35),
     ("gas works", 0x57e76a61e0ef2292, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x18b4191b968c8d38, 0x9ef79ba7ca1832c7),
-    ("viaduct", 0xd708bbeaab063aaa, 0x38029809b5fb524d),
-    ("station", 0xb0d21336b0b0cbb0, 0x205c757a2e5c2e5d),
+    ("viaduct", 0x39a3434bd5ca23cc, 0xa3ebb94066eed084),
+    ("station", 0x3d16883dc288924b, 0xcc379e97849fda53),
     ("pier", 0x32173019606989ee, 0x51522236395725a5),
-    ("coble landing", 0xebaae83b5c039742, 0xe41d5b2acfe66974),
+    ("coble landing", 0xaa252fdb1fad0762, 0xb04e0686be69116c),
     ("mallone's warehouse", 0x2252807f3decfd12, 0x3feba9b90be94513),
     ("fair field", 0xb3f39119c041e5ac, 0x51522236395725a5),
-    ("cemetery", 0x137e975263dab877, 0x51522236395725a5),
+    ("cemetery", 0xb86ee3823ac9782c, 0x1273e9ed5a9a7069),
     ("hmp north sands north wing", 0x34b3c6476032eda7, 0x51522236395725a5),
     ("hmp north sands south wing", 0x62ec0914ecb45974, 0x51522236395725a5),
     ("kwik valu", 0x2c46fc8e380b16c3, 0x51522236395725a5),
-    ("savemore supermarket", 0xeb0fbaa6b2d50a12, 0x51522236395725a5),
+    ("savemore supermarket", 0x7b82e1b6cd5e8e55, 0x597cd92585489f07),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.
@@ -300,7 +310,8 @@ fn allotments_planting_is_cheap() {
     let c = allotments_frame();
     let (ci, cj) = crate::grid::cell_of(c.ox, c.oz);
     let (_, parts) = crate::town::gen_cell(ci, cj);
-    let tris: Vec<usize> = parts.veg.iter().map(|l| l.iter().map(|(_, g)| g.t.len()).sum()).collect();
+    // (the allotments' own atlas: the tile's field hedges are planting too, `town/hedge.rs`)
+    let tris: Vec<usize> = parts.veg.iter().map(|l| l.iter().filter(|(t, _)| *t == crate::tex::T_ALLOT).map(|(_, g)| g.t.len()).sum()).collect();
     let plots = super::allot::plan(&c).len();
     println!("allotments planting, triangles near / from 85 m / from 200 m: {tris:?} ({} a plot near)", tris[0] / plots);
     assert!(tris[0] < plots * 3500, "{tris:?}");

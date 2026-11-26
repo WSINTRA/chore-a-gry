@@ -76,13 +76,12 @@ pub(super) fn tree_lods(p: &mut Parts, i: usize, m: &Matrix4<f32>) {
 /// Oak, ash, thorn, pine.
 const TREE_KINDS: usize = 4;
 
-/// The thorn's leaf spray in the tree atlas (`assets/trees.py`: the top row of tiles is the
-/// sprays, one per species).
-const SPRAY: (f32, f32, f32, f32) = (0.5, 0.0, 0.75, 0.5);
-
-/// A two-sided leaf card with one soft normal, so both faces take the light alike.
+/// A two-sided leaf card with one soft normal, so both faces take the light alike: the
+/// hawthorn spray of the hedges' atlas (`tex/hedge.rs`), matt. (It was the thorn's spray in the
+/// trees' atlas, whose glossy leaves lit with a normal straight up mirrored the sky: the bluish
+/// grey tufts along a hedge's top.)
 fn card(g: &mut Geo, c: V3, right: V3, up: V3, n: V3, flip: bool) {
-    let (u0, v0, u1, v1) = SPRAY;
+    let (u0, v0, u1, v1) = crate::tex::hedge::cell_uv(crate::tex::hedge::HAWTHORN);
     let (ua, ub) = if flip { (u1, u0) } else { (u0, u1) };
     let p = [c - right - up, c + right - up, c + right + up, c - right + up];
     let uv = [(ua, v1), (ub, v1), (ub, v0), (ua, v0)];
@@ -118,11 +117,12 @@ impl Gen {
             let yaw = (r(4) - 0.5) * 1.2;
             let across = side * yaw.cos() + along * yaw.sin();
             let lean = (up + along * (r(5) - 0.5) * 0.7 + side * (r(6) - 0.5) * 0.7).normalize();
-            card(&mut self.p.trees[0], top, across * size, lean * size, up, r(7) > 0.5);
+            let n = (up + side * (r(3) - 0.5)).normalize();
+            card(self.p.veg(0, T_HEDGEROW), top, across * size, lean * size, n, r(7) > 0.5);
             if k % 2 == 0 {
-                card(&mut self.p.trees[0], top + along * step * 0.5, (along * yaw.cos() - side * yaw.sin()) * size, lean * size * 0.9, up, r(8) > 0.5);
+                card(self.p.veg(0, T_HEDGEROW), top + along * step * 0.5, (along * yaw.cos() - side * yaw.sin()) * size, lean * size * 0.9, n, r(8) > 0.5);
                 // the middle distance keeps every other top spray, larger, for the outline
-                card(&mut self.p.trees[1], top, across * size * 1.5, lean * size * 1.2, up, r(7) > 0.5);
+                card(self.p.veg(1, T_HEDGEROW), top, across * size * 1.5, lean * size * 1.2, n, r(7) > 0.5);
             }
             // on each face: a spray hanging out of it, its foot inside the hedge
             for (sgn, salt) in [(-1.0f32, 20u32), (1.0, 40)] {
@@ -133,7 +133,7 @@ impl Gen {
                 let tilt = 0.35 + 0.6 * r(salt + 1);
                 let rise = (up * tilt.cos() + out * tilt.sin()).normalize();
                 let c = v3(x, y + h * (0.3 + 0.6 * r(salt + 2)), z) + out * (w + size * 0.3 * tilt.sin()) + along * (r(salt + 3) - 0.5) * step;
-                card(&mut self.p.trees[0], c, along * size * 1.1, rise * size * 0.8, (out + up * 0.6).normalize(), r(salt + 4) > 0.5);
+                card(self.p.veg(0, T_HEDGEROW), c, along * size * 1.1, rise * size * 0.8, (out + up * 0.6).normalize(), r(salt + 4) > 0.5);
             }
         }
     }

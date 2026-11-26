@@ -1719,11 +1719,16 @@ mod tests {
     /// renumbered so, that tree gives howe, gill head and ings near here exactly); (3) cold keld
     /// near also has its lane-end name board lettered by `Gen::sign`, now in the sign font (the
     /// sign font on top gives it exactly).
+    /// Re-blessed (integration F, the hedgerows over the farms): every farm tile near and far: the
+    /// shaped hedgerows round the farmsteads' fields (still out of the farmsteads) and the far
+    /// map's hedge ridges, which the merge keeps out of the farmsteads as the tile's hedges are
+    /// kept (without that, cold keld far is 0x7e523b101c4f21e6 and gill head far
+    /// 0xab6edad6893e12e1, ridges across their yards).
     const GOLDEN: &[(&str, u64, u64)] = &[
-        ("howe farm", 0x481870c86a5cfab2, 0x7525ec3154e537e8),
-        ("gill head farm", 0xe71cf62808c97e6e, 0x219c30b578664fbc),
-        ("cold keld farm", 0xbdde6d9ae9a5ac02, 0x7b5d9b1d24b0dc54),
-        ("ings farm", 0x0c1a725a5c83fbb6, 0xf2ce24f364d9dce3),
+        ("howe farm", 0x1a5572f2e6a3f3d6, 0xf3d0abe92b1215ed),
+        ("gill head farm", 0x6682264b8c36d64d, 0xb999fe35fb3e45a4),
+        ("cold keld farm", 0x04a95994d632390a, 0xfabf6cd954ee71c1),
+        ("ings farm", 0x225a701e24637a9d, 0x0a6c40468b4e308f),
     ];
 
     /// Characterisation: every farm tile of `TILES` is built as it was.

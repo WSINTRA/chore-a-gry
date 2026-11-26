@@ -39,22 +39,24 @@ fn field_seed(i: i32, j: i32) -> P {
 /// the same shape) and how far the point is from its nearest boundary.
 pub(crate) fn field_at(p: P) -> ((i32, i32), f32) {
     let (ci, cj) = ((p[0] / FIELD).floor() as i32, (p[1] / FIELD).floor() as i32);
-    let mut best = ((0, 0), f32::MAX, [0.0, 0.0]);
-    let mut second = (f32::MAX, [0.0, 0.0]);
+    let mut seeds = [((0, 0), 0.0f32, [0.0f32, 0.0]); 25];
+    let mut best = 0;
     for j in cj - 2..=cj + 2 {
         for i in ci - 2..=ci + 2 {
+            let k = ((j - cj + 2) * 5 + i - ci + 2) as usize;
             let s = field_seed(i, j);
-            let d = dist(s, p);
-            if d < best.1 {
-                second = (best.1, best.2);
-                best = ((i, j), d, s);
-            } else if d < second.0 {
-                second = (d, s);
+            seeds[k] = ((i, j), dist(s, p), s);
+            if seeds[k].1 < seeds[best].1 {
+                best = k;
             }
         }
     }
-    let edge = (second.0 * second.0 - best.1 * best.1) / (2.0 * dist(best.2, second.1)).max(1.0);
-    (best.0, edge)
+    // the distance to the nearest boundary: the bisector with whichever neighbour is nearest
+    // across it (not always the second-nearest seed's, which put sheep inside the hedges in the
+    // corners of a field)
+    let b = seeds[best];
+    let edge = seeds.iter().enumerate().filter(|(k, _)| *k != best).map(|(_, o)| (o.1 * o.1 - b.1 * b.1) / (2.0 * dist(b.2, o.2)).max(1.0)).fold(f32::MAX, f32::min);
+    (b.0, edge)
 }
 
 pub(crate) fn field_land(id: (i32, i32)) -> Land {
@@ -318,7 +320,8 @@ pub(crate) const GRAZE_HARD: f32 = 1.5;
 
 /// May a sheep of `field` (a pasture's, or the moor's when `moor`) stand here? Only on its own
 /// grass: in the open country, inside its field and `m` metres clear of the hedge or wall round
-/// it (on the moor, of any wall to land that is not moor), `m` metres clear of every road beyond
+/// it, besides the hedge's own reach either side of its line (on the moor, `m` of any wall to
+/// land that is not moor), `m` metres clear of every road beyond
 /// its verge and of any paving, out of the water, and where the ground is grass or moor. She is
 /// put down, and chooses where to walk, three metres clear (`GRAZE_CLEAR`); turning on the way she
 /// may come a little nearer, never nearer than `GRAZE_HARD`.
@@ -333,7 +336,14 @@ pub(crate) fn graze_ok(p: P, field: (i32, i32), moor: bool, m: f32) -> bool {
         if field_land(id) != Land::Moor || (edge < m && [[m, 0.0], [-m, 0.0], [0.0, m], [0.0, -m]].iter().any(|d| field_land(field_at(add(p, *d)).0) != Land::Moor)) {
             return false;
         }
-    } else if id != field || edge < m {
+    } else if id != field || edge < m + super::hedge::REACH {
+        // (clear of the hedge's foot and bulge, `hedge::REACH` either side of its line)
+        return false;
+    }
+    // nor up against the hedge, wall or railings round an open space from outside it (Cob Close's
+    // hedge has country on its other side)
+    let clear = m + super::hedge::REACH;
+    if lay.areas.iter().any(|a| p[0] > a.bb.0 - clear && p[0] < a.bb.2 + clear && p[1] > a.bb.1 - clear && p[1] < a.bb.3 + clear && roads::poly_dist(&a.poly, p) < clear) {
         return false;
     }
     // (and not on a hillside too steep to stand on: The Quarry's face and its upper slopes)
@@ -630,13 +640,14 @@ fn off_road(n: &Net, p: P, m: f32) -> bool {
     })
 }
 
-/// The lengths of a field boundary `len` metres long that a hedge or wall stands along, as pieces
-/// (start, end) of at most 8 m: everywhere `keep` allows (asked every 2 m, and where it changes its
-/// mind found to a quarter of a metre), so that a boundary cut back for a lane runs right up to the
-/// verge, less a gate 4 m wide where the boundary is long enough to keep 6 m either side of it
-/// (`h` chooses where). A length left standing alone between a lane and a gap, shorter than 6 m
-/// and joined to neither corner, is no hedge at all and is left out.
-fn boundary_runs(len: f32, h: u32, keep: impl Fn(f32) -> bool) -> Vec<(f32, f32)> {
+/// The lengths of a field boundary `len` metres long that a hedge or wall stands along, as runs
+/// (start, end): everywhere `keep` allows (asked every 2 m, and where it changes its mind found to
+/// a quarter of a metre), so that a boundary cut back for a lane runs right up to the verge, less
+/// a gateway 4 m wide where the boundary is long enough to keep 6 m either side of it (`h`
+/// chooses where), which is the second thing returned. A length left standing alone between a
+/// lane and a gap, shorter than 6 m and joined to neither corner, is no hedge at all and is left
+/// out. Each run is drawn in pieces of at most 8 m (`pieces`).
+fn boundary_runs(len: f32, h: u32, keep: impl Fn(f32) -> bool) -> (Vec<(f32, f32)>, Option<(f32, f32)>) {
     const STEP: f32 = 2.0;
     const SHORT: f32 = 6.0;
     const GATE: f32 = 4.0;
@@ -669,6 +680,7 @@ fn boundary_runs(len: f32, h: u32, keep: impl Fn(f32) -> bool) -> Vec<(f32, f32)
     let corner = |r: &(f32, f32)| r.0 <= 0.0 || r.1 >= len - 1e-3;
     runs.retain(|r| r.1 - r.0 >= SHORT || corner(r));
     // the gate, in the longest length, clear of both its ends
+    let mut gate = None;
     if let Some(k) = (0..runs.len()).max_by(|a, b| (runs[*a].1 - runs[*a].0).total_cmp(&(runs[*b].1 - runs[*b].0))) {
         let (a, b) = runs[k];
         let room = b - a - GATE - 2.0 * SHORT;
@@ -676,14 +688,26 @@ fn boundary_runs(len: f32, h: u32, keep: impl Fn(f32) -> bool) -> Vec<(f32, f32)
             let g0 = a + SHORT + room * ((h % 1000) as f32 / 999.0);
             runs[k] = (a, g0);
             runs.insert(k + 1, (g0 + GATE, b));
+            gate = Some((g0, g0 + GATE));
         }
     }
-    let mut out = Vec::new();
-    for (a, b) in runs {
-        let pieces = ((b - a) / 8.0).ceil().max(1.0) as usize;
-        out.extend((0..pieces).map(|i| (a + (b - a) * i as f32 / pieces as f32, a + (b - a) * (i + 1) as f32 / pieces as f32)));
-    }
-    out
+    (runs, gate)
+}
+
+/// A run of a boundary cut into pieces of at most 8 m, each with whether it is the first and
+/// the last of the run.
+fn pieces(a: f32, b: f32) -> impl Iterator<Item = (f32, f32, bool, bool)> {
+    let n = ((b - a) / 8.0).ceil().max(1.0) as usize;
+    (0..n).map(move |i| (a + (b - a) * i as f32 / n as f32, a + (b - a) * (i + 1) as f32 / n as f32, i == 0, i + 1 == n))
+}
+
+/// Inside a coursing field (and a few metres round it): no field hedge runs across the course
+/// (the field is laid out from the place's point, `build_spot`).
+fn in_coursing(c: P) -> bool {
+    roads::net().layout.places.iter().any(|p| {
+        let (along, right) = (p.z + 24.0 - c[1], c[0] - p.x);
+        p.kind == "coursing" && (-4.0..60.0).contains(&along) && right.abs() < 24.0 + super::hedge::REACH + 1.0
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2512,15 +2536,19 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
             let len = dist(p, q);
             let d = unit(sub(q, p));
             let pieces = (len / 8.0).ceil().max(1.0) as usize;
+            let span = |i: usize| (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
+            // a gap in the middle of each side (the docks' fence has only its gates, where
+            // the roads go through, and none along the quay's edge)
+            // (and none across a road or a path: the whole piece is looked along, not only
+            // its middle, or a footpath crossing a park meets the railings)
+            let gap = |i: usize| {
+                let (s0, s1) = span(i);
+                (pieces > 2 && i == pieces / 2 && kind != "docks") || (0..=8).any(|k| !off_road(n, add(p, mul(d, s0 + (s1 - s0) * k as f32 / 8.0)), 0.4))
+            };
             for i in 0..pieces {
-                let (s0, s1) = (len * i as f32 / pieces as f32, len * (i + 1) as f32 / pieces as f32);
+                let (s0, s1) = span(i);
                 let mid = add(p, mul(d, (s0 + s1) * 0.5));
-                // a gap in the middle of each side (the docks' fence has only its gates, where
-                // the roads go through, and none along the quay's edge)
-                // (and none across a road or a path: the whole piece is looked along, not only
-                // its middle, or a footpath crossing a park meets the railings)
-                let crosses = (0..=8).any(|k| !off_road(n, add(p, mul(d, s0 + (s1 - s0) * k as f32 / 8.0)), 0.4));
-                if !inside(x0, z0, mid) || (pieces > 2 && i == pieces / 2 && kind != "docks") || crosses {
+                if !inside(x0, z0, mid) || gap(i) {
                     continue;
                 }
                 if kind == "docks" && [-3.0f32, 3.0].iter().any(|s| lay.area_at(add(mid, mul([-d[1], d[0]], *s))).is_some_and(|k| lay.areas[k].kind == "basin")) {
@@ -2535,7 +2563,8 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                         g.gwall(&f, T_PRISON_STONE, (s1 - s0, 0.3), (0.0, 0.3), 0.0, 5.5);
                         g.gcoll(&f, 0.0, 0.0, s1 - s0, 0.3, 5.5, true);
                     }
-                    "pasture" | "fair" => g.boundary(&f, 4, 0.0, 0.0, s1 - s0, 0.0, true),
+                    // a tidy hedge, rounded off where it stops for a gap (its corners overlap)
+                    "pasture" | "fair" => g.hedgerow(&hedge::Line::tidy(p, q), s0, s1, (i == 0 || gap(i - 1), i + 1 == pieces || gap(i + 1))),
                     "paddock" => super::camp::post_and_rail(g, &f, s1 - s0),
                     "docks" => docks::chain_fence(g, &f, (0.0, 0.0), (s1 - s0, 0.0), 2.2, true),
                     _ => {}
@@ -2602,12 +2631,31 @@ fn in_allotments(c: P) -> bool {
     })
 }
 
-/// Hedges and walls between the fields, trees in the woods and hedgerows, sheep, bales, boulders.
-fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+/// A field boundary as `field_boundaries` hands it out: its ends, the lands either side, where
+/// along it a hedge or wall stands and its gateway (`boundary_runs`).
+struct Boundary {
+    p: P,
+    q: P,
+    me: Land,
+    other: Land,
+    runs: Vec<(f32, f32)>,
+    gate: Option<(f32, f32)>,
+}
+
+impl Boundary {
+    /// A wall rather than a hedge at `c`: up on the rough ground and round the moor.
+    fn walled(&self, c: P) -> bool {
+        ruggedness(c[0], c[1]) > 0.4 || self.me == Land::Moor || self.other == Land::Moor
+    }
+}
+
+/// Every field boundary with anything along it that comes within 4 m of the box `x0, z0` to
+/// `x1, z1`, each once (it belongs to the field with the lower id).
+fn field_boundaries(n: &Net, gr: &ground::Ground, x0: f32, z0: f32, x1: f32, z1: f32, mut f: impl FnMut(Boundary)) {
     let lay = &n.layout;
     let open = |p: P| lay.land(p) == Use2::Country && p[0] < lay.shore(p[1]) - 70.0;
     let (fi0, fj0) = (((x0 - FIELD) / FIELD).floor() as i32, ((z0 - FIELD) / FIELD).floor() as i32);
-    let (fi1, fj1) = (((x0 + CELL + FIELD) / FIELD).floor() as i32, ((z0 + CELL + FIELD) / FIELD).floor() as i32);
+    let (fi1, fj1) = (((x1 + FIELD) / FIELD).floor() as i32, ((z1 + FIELD) / FIELD).floor() as i32);
     for fj in fj0..=fj1 {
         for fi in fi0..=fi1 {
             let id = (fi, fj);
@@ -2629,33 +2677,128 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
                     continue;
                 }
                 let len = dist(p, q);
-                // (a piece belongs to the tile its middle is in, and none is longer than 8 m)
-                let near = p[0].max(q[0]) > x0 - 4.0 && p[0].min(q[0]) < x0 + CELL + 4.0 && p[1].max(q[1]) > z0 - 4.0 && p[1].min(q[1]) < z0 + CELL + 4.0;
+                let near = p[0].max(q[0]) > x0 - 4.0 && p[0].min(q[0]) < x1 + 4.0 && p[1].max(q[1]) > z0 - 4.0 && p[1].min(q[1]) < z1 + 4.0;
                 if len < 6.0 || !near {
                     continue;
                 }
                 let d = unit(sub(q, p));
                 let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
-                for (s0, s1) in boundary_runs(len, gh, |s| {
+                let (runs, gate) = boundary_runs(len, gh, |s| {
                     let c = add(p, mul(d, s));
-                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
-                }) {
-                    let mid = add(p, mul(d, (s0 + s1) * 0.5));
-                    if !inside(x0, z0, mid) {
-                        continue;
-                    }
-                    let rug = ruggedness(mid[0], mid[1]);
-                    let kind = if rug > 0.4 || me == Land::Moor || other == Land::Moor { 5 } else { 4 };
-                    let o = add(p, mul(d, s0));
-                    g.boundary(&F::free(o[0], o[1], d[0], d[1]), kind, 0.0, 0.0, s1 - s0, 0.0, true);
-                    let h = hash(mid[0] as i32, mid[1] as i32, 413);
-                    if kind == 4 && h % 100 < 22 {
-                        g.tree(mid[0], mid[1], 8.0 + (h >> 8) as f32 % 5.0);
-                    }
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && !in_coursing(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
+                });
+                if !runs.is_empty() {
+                    f(Boundary { p, q, me, other, runs, gate });
                 }
             }
         }
     }
+}
+
+/// The hedge's line of a boundary: trimmed where it runs along a road.
+fn hedge_line(n: &Net, p: P, q: P) -> hedge::Line {
+    let (len, d) = (dist(p, q), unit(sub(q, p)));
+    let k = (len / 5.0).ceil() as usize;
+    let roadside = (0..=k).any(|i| !off_road(n, add(p, mul(d, len * i as f32 / k as f32)), 9.0));
+    hedge::Line::new(p, q, roadside)
+}
+
+/// Harness (`goto hedge`, `goto hedgecorner`, `goto fieldgate`): where to stand, and the
+/// heading, to look at the nearest field hedge from 7 m off it, at the nearest corner where two
+/// hedges meet from 12 m into the field, or at the nearest field gate from 9 m off, within `r`
+/// metres of a point; on open ground.
+pub(crate) fn hedge_view(x: f32, z: f32, r: f32, what: &str) -> Option<(f32, f32, f32)> {
+    let (n, gr) = (roads::net(), ground::ground());
+    let mut best: Option<(f32, (f32, f32, f32))> = None;
+    let mut offer = |at: P, look: P| {
+        let dd = dist(at, [x, z]);
+        if dd < r && !hard_ground(at[0], at[1]) && best.is_none_or(|b| dd < b.0) {
+            best = Some((dd, (at[0], at[1], (look[0] - at[0]).atan2(look[1] - at[1]))));
+        }
+    };
+    field_boundaries(n, gr, x - r, z - r, x + r, z + r, |b| {
+        let d = unit(sub(b.q, b.p));
+        let lf = left(d);
+        match what {
+            "fieldgate" => {
+                if let Some((g0, g1)) = b.gate {
+                    let g = add(b.p, mul(d, (g0 + g1) * 0.5));
+                    for sgn in [1.0, -1.0] {
+                        offer(add(g, mul(lf, 9.0 * sgn)), g);
+                    }
+                }
+            }
+            "hedgecorner" => {
+                for (c, s) in [(b.p, 0.0), (b.q, dist(b.p, b.q))] {
+                    if b.walled(c) || !b.runs.iter().any(|r| (r.0 - s).abs() < 0.1 || (r.1 - s).abs() < 0.1) {
+                        continue;
+                    }
+                    // into the field on either side, across the corner
+                    for sgn in [1.0, -1.0] {
+                        let into = unit(add(mul(lf, sgn), mul(d, if s == 0.0 { 0.7 } else { -0.7 })));
+                        offer(add(c, mul(into, 12.0)), c);
+                    }
+                }
+            }
+            _ => {
+                for r in &b.runs {
+                    let m = add(b.p, mul(d, (r.0 + r.1) * 0.5));
+                    if !b.walled(m) {
+                        for sgn in [1.0, -1.0] {
+                            offer(add(m, mul(lf, 7.0 * sgn)), m);
+                        }
+                    }
+                }
+            }
+        }
+    });
+    best.map(|b| b.1)
+}
+
+/// Hedges and walls between the fields, trees in the woods and hedgerows, sheep, bales, boulders.
+fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
+    let lay = &n.layout;
+    let open = |p: P| lay.land(p) == Use2::Country && p[0] < lay.shore(p[1]) - 70.0;
+    // (a piece belongs to the tile its middle is in, and none is longer than 8 m)
+    field_boundaries(n, gr, x0, z0, x0 + CELL, z0 + CELL, |b| {
+        let (p, q) = (b.p, b.q);
+        let d = unit(sub(q, p));
+        // the hedge's line, asked only if a piece of it is drawn in this tile
+        let mut line = None;
+        let mut line_of = || *line.get_or_insert_with(|| hedge_line(n, p, q));
+        for &(a, e) in &b.runs {
+            // a hedge stops a little short of the gatepost
+            let (at_gate0, at_gate1) = (b.gate.is_some_and(|g| (g.1 - a).abs() < 1e-3), b.gate.is_some_and(|g| (g.0 - e).abs() < 1e-3));
+            for (s0, s1, first, last) in pieces(a, e) {
+                let mid = add(p, mul(d, (s0 + s1) * 0.5));
+                if !inside(x0, z0, mid) {
+                    continue;
+                }
+                if b.walled(mid) {
+                    let o = add(p, mul(d, s0));
+                    g.boundary(&F::free(o[0], o[1], d[0], d[1]), 5, 0.0, 0.0, s1 - s0, 0.0, true);
+                    continue;
+                }
+                let l = line_of();
+                let (h0, h1) = (if first && at_gate0 { s0 + 0.5 } else { s0 }, if last && at_gate1 { s1 - 0.5 } else { s1 });
+                g.hedgerow(&l, h0, h1, (first, last));
+                // a hedgerow tree now and then, oak or ash, where the hedge is thick
+                let h = hash(mid[0] as i32, mid[1] as i32, 413);
+                let share = match l.kind {
+                    hedge::Kind::Trimmed => 7,
+                    hedge::Kind::Overgrown => 24,
+                    hedge::Kind::Laid => 5,
+                    hedge::Kind::Gappy => 15,
+                };
+                if h % 100 < share && l.stands((s0 + s1) * 0.5) {
+                    g.tree_kind(mid[0], mid[1], 9.0 + ((h >> 8) % 6) as f32, if (h >> 12) % 10 < 6 { 0 } else { 1 });
+                }
+            }
+        }
+        if let Some((g0, g1)) = b.gate.filter(|g| inside(x0, z0, add(p, mul(d, (g.0 + g.1) * 0.5)))) {
+            g.field_gate(&line_of(), g0, g1);
+        }
+    });
     // woods: a tree in every ten-metre square of a wooded field
     scatter(x0, z0, 10.0, 414, |p, h| {
         if !open(p) {
@@ -3528,7 +3671,60 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             far::blob(&mut out.soft, p[0], p[1], 10.0 + (h % 5) as f32, land == Land::Pines, h % 3);
         }
     });
+    far_hedges(&mut out.soft, n, x0, z0);
     out
+}
+
+/// The field hedges from afar, where the real tile is not drawn: every 8 m piece of a boundary
+/// that is a hedge as a low dark ridge of two faces, as high as the hedge is at its middle and
+/// a little wider than its body, in one of a few greens by its line. (Asked of each piece's middle,
+/// not every two metres as the tile asks, so a ridge may run a few metres further at a lane.)
+fn far_hedges(g: &mut crate::meshgen::Geo, n: &Net, x0: f32, z0: f32) {
+    let lay = &n.layout;
+    let open = |p: P| lay.land(p) == Use2::Country && p[0] < lay.shore(p[1]) - 70.0;
+    let (fi0, fj0) = (((x0 - FIELD) / FIELD).floor() as i32, ((z0 - FIELD) / FIELD).floor() as i32);
+    let (fi1, fj1) = (((x0 + CELL + FIELD) / FIELD).floor() as i32, ((z0 + CELL + FIELD) / FIELD).floor() as i32);
+    for fj in fj0..=fj1 {
+        for fi in fi0..=fi1 {
+            let id = (fi, fj);
+            let poly = field_poly(id);
+            let me = field_land(id);
+            let m = poly.len();
+            for k in 0..m {
+                let ((p, nb), (q, _)) = (poly[k], poly[(k + 1) % m]);
+                let other = field_land(nb);
+                if nb <= id || me == Land::Moor || other == Land::Moor {
+                    continue;
+                }
+                let len = dist(p, q);
+                let near = p[0].max(q[0]) > x0 && p[0].min(q[0]) < x0 + CELL && p[1].max(q[1]) > z0 && p[1].min(q[1]) < z0 + CELL;
+                if len < 6.0 || !near {
+                    continue;
+                }
+                let d = unit(sub(q, p));
+                let l = hedge::Line::new(p, q, false);
+                let lf = left(d);
+                let hex = [0x2c4224, 0x31482a, 0x283c20][(l.key % 3) as usize];
+                for (s0, s1, _, _) in pieces(0.0, len) {
+                    let mid = add(p, mul(d, (s0 + s1) * 0.5));
+                    // (nor on the railway or in a farmstead, as the tile's own hedges, `field_boundaries`)
+                    if !inside(x0, z0, mid) || !open(mid) || ruggedness(mid[0], mid[1]) > 0.4 || !off_road(n, mid, 1.5) || in_allotments(mid) || in_coursing(mid) || lay.rail_dist(mid, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR || super::farm::in_farmstead(mid, 1.0) {
+                        continue;
+                    }
+                    let (h, w) = l.far_shape((s0 + s1) * 0.5);
+                    let at = |s: f32, x: f32, y: f32| {
+                        let c = add(add(p, mul(d, s)), mul(lf, x));
+                        v3(c[0], ground_y(c[0], c[1]) + y, c[1])
+                    };
+                    let (a0, b0) = (at(s0, w, -0.2), at(s1, w, -0.2));
+                    let (a1, b1) = (at(s0, 0.0, h), at(s1, 0.0, h));
+                    let (a2, b2) = (at(s0, -w, -0.2), at(s1, -w, -0.2));
+                    far::col(g, hex).quad([a0, b0, b1, a1], [(0.0, 0.0); 4]);
+                    far::col(g, hex).quad([a1, b1, b2, a2], [(0.0, 0.0); 4]);
+                }
+            }
+        }
+    }
 }
 
 /// The illuminations along the Front: coloured bulbs on a line strung from post to post on the

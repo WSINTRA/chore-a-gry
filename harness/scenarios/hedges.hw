@@ -1,0 +1,68 @@
+# Field hedges (core/src/town/hedge.rs, the atlas tex/hedge.rs): Cob Close's hedge from Garth Road by Pigeon Bank Allotments in the low sun, as the author saw it, morning and evening; a field hedge of Whinney Ings; a hedgerow lane under Hagg Wood; a field corner; a gateway with its gate; sheep beside a hedge; the fields from the air and from a height
+hud off
+time 6.5
+tp -192 440 1.571
+wait 5
+photo -186 1.7 428 -160 1.0 462
+wait 1.5
+shot whinney-ings-garth-road
+photo -165 1.6 440 -159 1.1 452
+wait 1.5
+shot whinney-ings-close
+time 19.2
+photo -186 1.7 428 -160 1.0 462
+wait 1.5
+shot whinney-ings-evening
+photo off
+time 6.5
+goto hedge
+wait 4
+orbit 200 9 1.8 1.1
+wait 1.5
+shot whinney-ings-field-hedge
+orbit off
+aerial 45 35 270
+wait 3
+shot whinney-ings-from-above
+aerial off
+tp -1782 -760 3.14
+wait 5
+orbit 180 8 1.8 1.3
+wait 1.5
+shot lane
+orbit 120 4 1.4 1.1
+wait 1.5
+shot lane-close
+burst lane-wind 3 0.3
+orbit off
+goto hedgecorner
+wait 4
+orbit 180 10 2.2 1.0
+wait 1.5
+shot field-corner
+orbit off
+goto fieldgate
+wait 4
+orbit 180 9 1.9 1.0
+wait 1.5
+shot gateway
+orbit 130 5 1.5 1.0
+wait 1.5
+shot gateway-close
+orbit off
+goto sheep
+wait 4
+orbit 160 8 2.0 0.8
+wait 1.5
+shot sheep-by-hedge
+orbit off
+tp -900 600 0
+wait 5
+aerial 120 90 315
+wait 4
+shot farmland-from-the-air
+aerial 300 300 315
+wait 4
+shot farmland-far
+aerial off
+expect fps > 20

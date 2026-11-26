@@ -16,6 +16,7 @@ pub(crate) mod decals;
 mod fronts;
 pub(crate) mod garage;
 mod limestone;
+pub(crate) mod hedge;
 mod superstore;
 mod works;
 pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
@@ -1354,7 +1355,11 @@ pub(crate) const T_COLLIE: usize = T_LIMESTONE_TOP + 1;
 pub const T_DECALS: usize = T_COLLIE + 1;
 /// A burnt-out car's finish: soot, rust, primer (`tex/decals.rs` `burnt_tile`; generated), drawn by the client's `Mat::Burnt` over a wreck's own relief.
 pub const T_BURNT: usize = T_COLLIE + 2;
-pub const T_COUNT: usize = T_BURNT + 1;
+/// The field hedges' atlas (`tex/hedge.rs`, generated; after the burnt finish): the species'
+/// leaf sprays, the hedges' bodies, the verge's tall plants, a laid hedge's stems, and flat
+/// colours for gates, posts and wire. Drawn by `town/hedge.rs` in the cells' planting.
+pub const T_HEDGEROW: usize = T_BURNT + 1;
+pub const T_COUNT: usize = T_HEDGEROW + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -2118,6 +2123,7 @@ pub fn generate(t: usize) -> TexOut {
         T_LIMESTONE_TOP => limestone::limestone_top_tile(),
         T_DECALS => decals::atlas(),
         T_BURNT => decals::burnt_tile(),
+        T_HEDGEROW => hedge::hedge_atlas(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -2177,7 +2183,7 @@ mod tests {
     /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil, then the decals
     /// and the burnt finish.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL, T_RUBBLE, T_HOLDER, T_TOWER, T_LIMESTONE, T_LIMESTONE_TOP, T_DECALS, T_BURNT]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL, T_RUBBLE, T_HOLDER, T_TOWER, T_LIMESTONE, T_LIMESTONE_TOP, T_DECALS, T_BURNT, T_HEDGEROW]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2217,7 +2223,11 @@ mod tests {
     /// `tex/decals.rs`) and `T_BURNT` (a burnt-out car's finish). Every other slot as it was.
     /// Grown (integration F, the decals over the farms): T_DECALS and T_BURNT after
     /// T_LIMESTONE_TOP; atlas 1 and 2 the decals branch's values; every other line as it was.
-    const GOLDEN: [u64; 45] = [
+    /// Grown: the field hedges' atlas (`T_HEDGEROW`, `tex/hedge.rs`) at the end of the slots and
+    /// of the table; every other line as it was.
+    /// Grown (integration F, the hedgerows over the rest): T_HEDGEROW after T_BURNT; every other
+    /// line as it was.
+    const GOLDEN: [u64; 46] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0x044efecd7deffd0c, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots; V33: soft relief)
@@ -2263,6 +2273,7 @@ mod tests {
         0x49e74ebd4bd476f6, // T_LIMESTONE_TOP: generated, the limestone's weathered tops (tex/limestone.rs)
         0xea7babd2eab41c83, // T_DECALS: generated, agents' boards and graffiti (tex/decals.rs)
         0x2c80a2b020ce6cc3, // T_BURNT: generated, a burnt-out car's finish (tex/decals.rs)
+        0xe8772287af090794, // T_HEDGEROW: generated, the field hedges' atlas (tex/hedge.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,
@@ -2282,7 +2293,8 @@ mod tests {
             "dial" => T_DIAL,
             "decals" => T_DECALS,
             "burnt" => T_BURNT,
-            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage, allot, soil, dial, decals, burnt"),
+            "hedge" => T_HEDGEROW,
+            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage, allot, soil, dial, decals, burnt, hedge"),
         };
         let o = generate(id);
         let ppm = |b: &[u8]| {
