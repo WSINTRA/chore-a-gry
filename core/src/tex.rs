@@ -1316,7 +1316,10 @@ pub const T_SOIL: usize = T_ALLOT + 1;
 pub const T_CLAD: usize = T_SOIL + 1;
 pub const T_SEATS: usize = T_SOIL + 2;
 pub const T_PITCH: usize = T_SOIL + 3;
-pub const T_COUNT: usize = T_PITCH + 1;
+/// A farm's collie (`town/farm.rs`): the stray dogs' running dog in a black-and-white working
+/// coat (assets/hound.py's `collie` variant, `hound_collie.png`), after every other slot.
+pub(crate) const T_COLLIE: usize = T_PITCH + 1;
+pub const T_COUNT: usize = T_COLLIE + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///

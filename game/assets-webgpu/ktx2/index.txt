@@ -20,6 +20,7 @@ horse_skewbald
 hound
 hound_blacktan
 hound_brindle
+hound_collie
 hound_grey
 person_abraham
 person_armed

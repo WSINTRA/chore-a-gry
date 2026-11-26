@@ -60,6 +60,11 @@ impl Hash {
                 self.geo(g);
             }
         }
+        // (nothing for a tile without near-only things: `Parts::near`)
+        if !p.near.is_empty() {
+            self.bytes(b"near");
+            self.geo(&p.near);
+        }
         // (nothing for a tile without glass, so those hash as they did before there was any)
         for (t, g) in &p.glass {
             self.bytes(b"glass");

@@ -51,8 +51,13 @@ pub(crate) fn mesh_node(scene: &mut Scene, surfaces: Surfs, shadows: bool) -> H 
     scene.mesh(surfaces, shadows)
 }
 
-pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
+pub(crate) fn parts_surfaces(mats: &Mats, mut p: Parts) -> Surfs {
     let mut s = vec![];
+    // (the near-only things with the rest, where they are not drawn by distance: `sync_cells`)
+    if !p.near.is_empty() {
+        let near = std::mem::take(&mut p.near);
+        p.solid.append(&near, &Matrix4::identity());
+    }
     if !p.solid.is_empty() {
         s.push((p.solid.build(), mats.solid.clone()));
     }
@@ -88,6 +93,9 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
 /// Out to here a map cell's trees are drawn in full, and from here in their far form (metres
 /// from the middle of the cell's trees; a cell is 80 m across).
 const TREE_LOD: [f32; 2] = [85.0, 200.0];
+/// Out to here a map cell's small near-only things are drawn (`Parts::near`: a farmyard's kit and
+/// clutter), metres from their middle.
+pub(crate) const NEAR_LOD: f32 = 170.0;
 /// Width of the cross-fade between two levels.
 const TREE_FADE: f32 = 10.0;
 /// A job marker whose middle the camera is this near (metres, on the ground) is not drawn: its
@@ -589,6 +597,7 @@ impl Render {
             // over its own range of distances; the other gets the middle form with the rest
             let trees = if self.caps.lod { std::mem::take(&mut parts.trees) } else { Default::default() };
             let veg = if self.caps.lod { std::mem::take(&mut parts.veg) } else { Default::default() };
+            let near = if self.caps.lod { std::mem::take(&mut parts.near) } else { Default::default() };
             let sliders = std::mem::take(&mut parts.sliders);
             let h = parts_node(scene, &self.mats, parts, true);
             self.doors.add(scene, &self.mats, k, h, sliders);
@@ -606,6 +615,12 @@ impl Render {
                     scene.node(c).range = Some(range);
                     scene.link(c, h);
                 }
+            }
+            // the small things only near by (`Parts::near`)
+            if !near.is_empty() {
+                let c = mesh_node(scene, vec![(near.build(), self.mats.solid.clone())], true);
+                scene.node(c).range = Some((0.0, NEAR_LOD));
+                scene.link(c, h);
             }
             if let Some(old) = self.cells.insert(k, h) {
                 scene.remove(old);
