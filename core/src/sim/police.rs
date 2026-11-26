@@ -64,6 +64,8 @@ impl Sim {
         }
         lvl = lvl.max(min_level).max(self.heat.level).min(5);
         if lvl > self.heat.level {
+            // RECORD HOOK: a police chase begins (or gets worse)
+            self.record.heat(self.heat.level, lvl);
             if self.heat.level == 0 {
                 self.heat.unseen = 0.0;
                 for c in self.cars.iter_mut() {
@@ -281,6 +283,8 @@ impl Sim {
                 cand.push(k);
             }
         });
+        // (by their keys, not their numbers, `Net::nkey`)
+        cand.sort_by_key(|k| (n.nkey(*k), *k));
         let mut pick = None;
         for attempt in 0..14 {
             if cand.is_empty() {

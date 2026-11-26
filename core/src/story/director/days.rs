@@ -1,0 +1,404 @@
+//! "Till the fair": the days between Garbo's offer (03, "You've got till the fair") and the horse
+//! fair (06), lived one at a time. A calendar (Monday, the day of the offer, to Thursday, the
+//! fair on Friday) shown on the HUD ("Tuesday, three days till the fair"); each day offers three
+//! things in any order or none: the morning's chores at the varder, a day's graft from the boards
+//! (the game's own jobs), and an evening with Abraham (a lesson). It moves on when he sleeps at
+//! the varder: F at the back of the wagon, a dip to black, the next morning.
+//!
+//! The days are scenes and flags, no more:
+//! - `days.on` (set when 04 is done) starts the calendar; `today.<day>` says which day it is (one
+//!   at a time), `evening.<day>` that its evening has come (the hour has reached 17, or he has
+//!   gone to bed), `days.out` that the days have run out (he has slept the last of them). Scenes
+//!   wait on them with `needs`: 05 on Wednesday's evening, 06 for the days to run out.
+//! - The things a day offers are `errand` scenes (`story/scenes/days-*.txt`): never begun on
+//!   their own, offered while their `needs` hold (once a day: an errand done today is offered
+//!   again tomorrow), within their `hours`, and begun with F on their `start` mark. One at a later
+//!   hour (the evening with Abraham) begins under a dip to that hour.
+//! - Hooks for what other scenes add: a scene that `needs` a flag the days set follows on as soon
+//!   as it is set, with no scene playing (an evening's errand sets `hook.<...>` as it ends: a
+//!   telling written as its own scene slots in after it with `needs flag:hook.<...>`).
+//!
+//! The regulars at the boards (G8): the board's neighbour greets him once a day with a line of
+//! the `barks` scene (`days-neighbours`), said in passing as narration is (subtitles, the take
+//! if it is recorded).
+use super::*;
+
+/// The days before the fair: (flag word, name, what the HUD says after the name).
+pub(crate) const DAYS: [(&str, &str, &str); 4] = [
+    ("mon", "Monday", "four days till the fair"),
+    ("tue", "Tuesday", "three days till the fair"),
+    ("wed", "Wednesday", "two days till the fair"),
+    ("thu", "Thursday", "the fair's tomorrow"),
+];
+
+/// The day of the fair, once the days have run out.
+const FAIR_DAY: &str = "Friday, the day of the fair";
+
+/// The calendar has begun (04 sets it) and has run out (he slept the last day).
+const ON: &str = "days.on";
+const OUT: &str = "days.out";
+
+/// The hour he wakes at; the hour the evening begins.
+const WAKE: f32 = 7.0;
+const EVENING: f32 = 17.0;
+
+/// How near, in metres, he stands to an errand's start, or to the bed, for F to begin it.
+const REACH: f32 = 2.4;
+
+/// Where he sleeps: a mark of the chores' scene (the back of the varder, clear of the wagon's
+/// board at its door).
+const BED: (&str, &str) = ("days-chores", "bed");
+
+/// The flags the calendar sets (the checker counts them as set: `check::flags_set`).
+pub(crate) fn calendar_flags() -> Vec<String> {
+    let mut v = vec![OUT.to_string()];
+    for (d, _, _) in DAYS {
+        v.push(format!("today.{d}"));
+        v.push(format!("evening.{d}"));
+    }
+    v
+}
+
+/// What F does where he stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Offer {
+    /// Begin the errand (a scene index).
+    Errand(usize),
+    Bed,
+}
+
+/// The days' own state from frame to frame (what persists is in the story flags).
+#[derive(Default)]
+pub(super) struct Days {
+    /// What F would do this frame.
+    pub(super) at: Option<Offer>,
+    /// F was pressed (taken from the input before the simulation saw it).
+    press: bool,
+    /// Harness `story want <errand|bed|board>`: where `story goto` takes him with no scene on.
+    pub(super) want: Option<String>,
+    /// ... and where that is.
+    pub(super) want_at: Option<(f32, f32)>,
+    /// A regular's greeting being said: (scene, line key, seconds left).
+    bark: Option<(usize, String, f32)>,
+    /// The regulars who have greeted him today.
+    greeted: BTreeSet<String>,
+    /// The board he stood at last frame.
+    board: Option<usize>,
+    /// Start marks worked out once: (scene, mark) to (x, z, heading).
+    marks: BTreeMap<(usize, String), Option<(f32, f32, f32)>>,
+}
+
+impl Director {
+    /// The days are being lived: after 04, before the days run out.
+    pub(super) fn days_on(&self) -> bool {
+        self.st.flags.contains(ON) && !self.st.flags.contains(OUT)
+    }
+
+    /// Which day it is (an index into `DAYS`).
+    pub(super) fn today(&self) -> Option<usize> {
+        DAYS.iter().position(|d| self.st.flags.contains(&format!("today.{}", d.0)))
+    }
+
+    /// The HUD's line: "Tuesday, three days till the fair" (none outside the days and once the
+    /// fair is over).
+    pub(crate) fn day_text(&self) -> Option<String> {
+        if !self.st.flags.contains(ON) || self.st.done.contains("06-the-horse-fair") {
+            return None;
+        }
+        if self.st.flags.contains(OUT) {
+            return Some(FAIR_DAY.to_string());
+        }
+        self.today().map(|d| format!("{}, {}", DAYS[d].1, DAYS[d].2))
+    }
+
+    /// Whether a scene's `needs` all hold.
+    pub(super) fn needs_met(&self, s: &Scene) -> bool {
+        s.needs.iter().all(|(n, _)| match n {
+            Need::Scene(id) => self.st.done.contains(id),
+            Need::Flag(f) => self.st.flags.contains(f),
+        })
+    }
+
+    /// An errand is offered now: its needs hold, not done today, within its hours.
+    pub(super) fn offered(&self, si: usize) -> bool {
+        let sc = &story().scenes[si];
+        let hours = sc.hours.map_or(true, |(a, b)| self.hour < 0.0 || (self.hour >= a && self.hour < b));
+        sc.errand && !self.st.done.contains(&sc.id) && hours && self.needs_met(sc)
+    }
+
+    /// A mark of a scene, in the world (worked out once).
+    fn days_mark(&mut self, si: usize, mark: &str) -> Option<(f32, f32, f32)> {
+        let key = (si, mark.to_string());
+        if let Some(m) = self.days.marks.get(&key) {
+            return *m;
+        }
+        let sc = &story().scenes[si];
+        let m = sc.mark(mark).and_then(|m| {
+            let p = sc.place(&m.place)?;
+            let spot = places::find(&p.name).or_else(|| p.fallback.as_deref().and_then(places::find))?;
+            let (x, z) = match m.frame {
+                Frame::Front => spot.front(m.a, m.b),
+                Frame::Centre => (spot.cx + m.a, spot.cz + m.b),
+            };
+            Some((x, z, spot.heading()))
+        });
+        self.days.marks.insert(key, m);
+        m
+    }
+
+    fn errand_start(&mut self, si: usize) -> Option<(f32, f32, f32)> {
+        let m = match &story().scenes[si].start {
+            Some(Start::At(m) | Start::Teleport(m)) => m.clone(),
+            None => return None,
+        };
+        self.days_mark(si, &m)
+    }
+
+    fn bed(&mut self) -> Option<(f32, f32, f32)> {
+        let si = story().scene_index(BED.0)?;
+        self.days_mark(si, BED.1)
+    }
+
+    /// Before the simulation: F at an errand's place or the bed is theirs, not the board's or
+    /// the trap's.
+    pub(super) fn days_input(&mut self, inp: &mut Input) {
+        self.days.press = false;
+        if !self.control && self.run.is_none() && self.days.at.is_some() && inp.use_pressed {
+            self.days.press = true;
+            inp.use_pressed = false;
+        }
+    }
+
+    /// Each frame with no scene playing: the calendar, what is offered where he stands, F, a
+    /// scene the day has made ready, the regulars' greetings.
+    pub(super) fn days_tick(&mut self, sim: &mut Sim, dt: f32) {
+        self.bark_tick(sim, dt);
+        let press = std::mem::take(&mut self.days.press);
+        self.days.at = None;
+        if !self.days_on() || self.dip.is_some() || self.run.is_some() {
+            return;
+        }
+        // the first day is the day of the offer
+        if self.today().is_none() {
+            self.st.flags.insert(format!("today.{}", DAYS[0].0));
+            sim.jobs.dirty = true;
+        }
+        let d = self.today().unwrap_or(0);
+        if self.hour >= EVENING || (0.0..4.0).contains(&self.hour) {
+            if self.st.flags.insert(format!("evening.{}", DAYS[d].0)) {
+                sim.jobs.dirty = true;
+            }
+        }
+        // a scene the day has made ready (05 on its evening; a telling after a lesson)
+        if let Some(s) = self.next_scene() {
+            let id = s.id.clone();
+            self.follow_on(sim, &id);
+            return;
+        }
+        // F where he stands: an errand's start, or the bed
+        let p = &sim.player;
+        if p.car.is_some() || p.dead || p.rag.is_some() || sim.jobs.active.is_some() {
+            return;
+        }
+        let (px, pz) = (p.x, p.z);
+        let near = |m: Option<(f32, f32, f32)>| m.is_some_and(|m| (m.0 - px).hypot(m.1 - pz) < REACH);
+        for si in 0..story().scenes.len() {
+            if self.offered(si) && near(self.errand_start(si)) {
+                self.days.at = Some(Offer::Errand(si));
+                break;
+            }
+        }
+        if self.days.at.is_none() && near(self.bed()) {
+            self.days.at = Some(Offer::Bed);
+        }
+        match self.days.at {
+            Some(Offer::Errand(si)) => sim.prompt = story().scenes[si].title.as_str(),
+            Some(Offer::Bed) => sim.prompt = if self.hour >= EVENING || self.hour < 4.0 { "Turn in for the night" } else { "Turn in early: on to tomorrow" },
+            None => {}
+        }
+        if press {
+            match self.days.at {
+                Some(Offer::Errand(si)) => self.begin_errand(sim, si),
+                Some(Offer::Bed) => self.sleep(),
+                None => {}
+            }
+        }
+    }
+
+    /// Begins an errand where he stands: at once, or under a dip when it is at a later hour
+    /// (the evening with Abraham). Never back to an earlier hour.
+    pub(crate) fn begin_errand(&mut self, sim: &mut Sim, si: usize) {
+        let sc = &story().scenes[si];
+        let later = sc.hour.is_some_and(|h| self.hour >= 0.0 && h - self.hour > 0.25);
+        if later {
+            self.dip_to(Some(sc.id.clone()), false);
+        } else {
+            let id = sc.id.clone();
+            self.start(sim, &id, false);
+        }
+    }
+
+    /// He goes to bed: a dip to black, and the night passes under it (`night`).
+    pub(crate) fn sleep(&mut self) {
+        if self.days_on() && self.dip.is_none() && self.run.is_none() {
+            self.dip_to(None, true);
+        }
+    }
+
+    /// At black, asleep: the evening comes first if a scene waits on it (05 on Wednesday);
+    /// otherwise it is the next morning, at the varder, with the day's errands offered again,
+    /// or, the days run out, the fair (06).
+    pub(super) fn night(&mut self, sim: &mut Sim) {
+        let Some(d) = self.today() else { return };
+        self.st.flags.insert(format!("evening.{}", DAYS[d].0));
+        if let Some(s) = self.next_scene() {
+            let id = s.id.clone();
+            self.start_at(sim, &id, false, true);
+            return;
+        }
+        self.st.flags.remove(&format!("today.{}", DAYS[d].0));
+        match DAYS.get(d + 1) {
+            Some(next) => {
+                self.st.flags.insert(format!("today.{}", next.0));
+            }
+            None => {
+                self.st.flags.insert(OUT.to_string());
+            }
+        }
+        let errands: Vec<String> = story().scenes.iter().filter(|s| s.errand).map(|s| s.id.clone()).collect();
+        for id in errands {
+            self.st.done.remove(&id);
+        }
+        self.days.greeted.clear();
+        self.out.push(Out::Hour(WAKE));
+        self.hour = WAKE;
+        if let Some((x, z, _)) = self.bed() {
+            // out of the varder, facing the green
+            let h = sim.player.heading;
+            teleport(sim, x, z, h);
+        }
+        sim.jobs.dirty = true;
+        if let Some(s) = self.next_scene() {
+            let id = s.id.clone();
+            self.start_at(sim, &id, false, true);
+        }
+    }
+
+    /// `story days <day>` (harness): the calendar on that day, in the morning at the varder,
+    /// with 01 to 04 done as if played.
+    pub(crate) fn set_day(&mut self, sim: &mut Sim, day: &str) {
+        let Some(d) = DAYS.iter().position(|x| x.0 == day) else {
+            self.errors.push(format!("no day {day}"));
+            return;
+        };
+        self.stop(sim);
+        for id in ["01-out", "02-the-green", "03-graft", "04-the-old-man"] {
+            if let Some(sc) = story().scene(id) {
+                if self.st.done.insert(id.to_string()) {
+                    for e in sc.done.clone() {
+                        self.apply(sim, &e);
+                    }
+                }
+            }
+        }
+        self.st.flags.retain(|f| !f.starts_with("today.") && f != OUT);
+        self.st.flags.insert(ON.to_string());
+        self.st.flags.insert(format!("today.{day}"));
+        for (k, x) in DAYS.iter().enumerate() {
+            if k < d {
+                self.st.flags.insert(format!("evening.{}", x.0));
+            } else {
+                self.st.flags.remove(&format!("evening.{}", x.0));
+            }
+        }
+        self.out.push(Out::Hour(WAKE));
+        self.hour = WAKE;
+        if let Some((x, z, h)) = self.bed() {
+            teleport(sim, x, z, h);
+        }
+        self.settle = true;
+        sim.jobs.dirty = true;
+    }
+
+    /// `story want <errand|bed|board>` (the harness): where `story goto` takes him with no
+    /// scene on (the playthrough walks there and presses F, as a player would).
+    pub(crate) fn set_want(&mut self, sim: &Sim, w: &str) {
+        let at = match w {
+            "" | "none" => None,
+            "bed" => self.bed().map(|m| (m.0, m.1)),
+            "board" => Some(sim.nearest_board()),
+            id => story().scene_index(id).and_then(|si| self.errand_start(si)).map(|m| (m.0, m.1)),
+        };
+        if at.is_none() && !matches!(w, "" | "none") {
+            self.errors.push(format!("story want: nowhere called {w}"));
+        }
+        self.days.want = at.map(|_| w.to_string());
+        self.days.want_at = at;
+    }
+
+    // ------------------------------------------------------------------ the regulars
+
+    /// A board he has just stepped up to: its regular greets him, once a day.
+    fn bark_tick(&mut self, sim: &mut Sim, dt: f32) {
+        if let Some(b) = self.days.bark.as_mut() {
+            b.2 -= dt;
+            if b.2 <= 0.0 {
+                self.days.bark = None;
+            }
+        }
+        let at = sim.jobs.at_board;
+        if at == self.days.board {
+            return;
+        }
+        self.days.board = at;
+        let Some(k) = at else { return };
+        if self.run.is_some() || self.dip.is_some() || self.days.bark.is_some() {
+            return;
+        }
+        let Some(who) = crate::jobs::regular(k) else { return };
+        if !self.days.greeted.insert(who.to_string()) {
+            return;
+        }
+        let Some(si) = story().scenes.iter().position(|s| s.barks) else { return };
+        let sc = &story().scenes[si];
+        let Some(dl) = sc.dialogue(who) else { return };
+        let line = dl.items.iter().find_map(|it| match it {
+            DItem::Line(l) if self.st.holds(&l.cond) => Some(l),
+            _ => None,
+        });
+        let Some(l) = line else { return };
+        let take = sc.take_id(&l.key);
+        let secs = self.takes.get(&take).copied().unwrap_or_else(|| line_secs(&l.text));
+        self.out.push(Out::Voice(take));
+        self.days.bark = Some((si, l.key.clone(), secs));
+    }
+
+    /// The greeting being said, for the page: (speaker, text).
+    pub(super) fn bark_line(&self) -> Option<&'static Line> {
+        let (si, key, _) = self.days.bark.as_ref()?;
+        story().scenes[*si].line_by_key(key)
+    }
+
+    /// The days' snapshot fields (a JSON fragment starting with a comma).
+    pub(super) fn days_snapshot(&self) -> String {
+        let esc = |s: &str| s.replace('\\', "").replace('"', "'");
+        let day = if self.st.flags.contains(OUT) { "fair".to_string() } else { self.today().filter(|_| self.st.flags.contains(ON)).map(|d| DAYS[d].0.to_string()).unwrap_or_default() };
+        let offer = match self.days.at {
+            Some(Offer::Errand(si)) => story().scenes[si].id.clone(),
+            Some(Offer::Bed) => "bed".into(),
+            None => String::new(),
+        };
+        let offers: Vec<&str> = if self.days_on() { (0..story().scenes.len()).filter(|si| self.offered(*si)).map(|si| story().scenes[si].id.as_str()).collect() } else { vec![] };
+        format!(
+            ",\"story_day\":\"{}\",\"story_daytext\":\"{}\",\"story_offer\":\"{}\",\"story_offers\":\"{}\",\"story_want\":\"{}\",\"story_want_x\":{:.1},\"story_want_z\":{:.1},\"story_bark\":\"{}\"",
+            day,
+            esc(&self.day_text().unwrap_or_default()),
+            offer,
+            offers.join(","),
+            self.days.want.clone().unwrap_or_default(),
+            self.days.want_at.map_or(0.0, |w| w.0),
+            self.days.want_at.map_or(0.0, |w| w.1),
+            self.days.bark.as_ref().map(|b| b.1.clone()).unwrap_or_default()
+        )
+    }
+}

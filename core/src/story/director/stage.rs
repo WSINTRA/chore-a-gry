@@ -56,8 +56,10 @@ impl Director {
     pub fn update(&mut self, sim: &mut Sim, dt: f32) {
         self.time += dt;
         self.veil = (self.veil - dt).max(0.0);
-        // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does)
+        // the flag `cob.gone` keeps the cob off his tether on The Green (as the gry job does),
+        // and `mare.gone` Maureen's mare off hers
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
         self.unseen(sim);
         self.dip_tick(sim, dt);
         if self.run.is_none() {
@@ -77,11 +79,14 @@ impl Director {
             }
             self.camera = None;
             self.control = false;
+            self.mouth_px = 0.0;
             self.labels.retain_mut(|l| {
                 l.t -= dt;
                 l.t > 0.0
             });
             self.score_clock(dt);
+            // the week before the fair: the calendar, what is offered, the regulars (`days.rs`)
+            self.days_tick(sim, dt);
             self.hold(sim);
             return;
         }
@@ -98,6 +103,9 @@ impl Director {
                 if let Some(s) = self.next_scene() {
                     let id = s.id.clone();
                     self.follow_on(sim, &id);
+                } else {
+                    // (PLAY-AS HOOK: with no scene to follow, the player is Ladjo again)
+                    sim.play_as(None);
                 }
                 break;
             }
@@ -105,6 +113,7 @@ impl Director {
         // (a flag set by a stage that has just begun counts from this frame; and on a jump or a
         // cut, when the picture changes anyway, the cob is put where the story says at once)
         sim.jobs.cob_away = self.st.flags.contains("cob.gone");
+        sim.jobs.mare_away = self.st.flags.contains("mare.gone");
         if std::mem::take(&mut self.settle) {
             sim.settle_cob();
         }
@@ -115,6 +124,7 @@ impl Director {
             self.gesture_clock(dt);
         }
         self.perform(sim);
+        self.note_mouth(sim);
         self.labels.retain_mut(|l| {
             l.t -= dt;
             l.t > 0.0
@@ -222,7 +232,7 @@ impl Director {
     }
 
     pub(super) fn actor_pos(&self, sim: &Sim, cast: &str) -> Option<(f32, f32, f32)> {
-        if cast == "ladjo" {
+        if cast == self.me() {
             return Some((sim.player.x, sim.player.z, sim.player.heading));
         }
         let a = self.run.as_ref()?.actors.iter().find(|a| a.cast == cast)?;
@@ -379,7 +389,8 @@ impl Director {
                     Some(ci) => {
                         // a cut scene that walks him somewhere has him on foot: if he came on a
                         // trap or in a motor he is stood down beside it (the cut frames it)
-                        let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == "ladjo"));
+                        let me = self.me();
+                        let walks = sc.cuts[ci].events.iter().any(|e| matches!(&e.ev, Ev::Move { cast, .. } if cast == me));
                         if let Some(i) = sim.player_car().filter(|_| walks) {
                             let c = &sim.cars[i];
                             let d = crate::sim::door_local(c.kind, 1.0);
@@ -418,6 +429,9 @@ impl Director {
                 }
                 sim.boxing.me.downs = 0;
                 sim.boxing.fists = true;
+                // (the scene's set piece: the fight camera looks towards its backdrop)
+                let backdrop = story().scenes[self.run.as_ref().unwrap().sc].backdrop.as_ref().map(|b| b.0.clone());
+                sim.boxing.backdrop = backdrop.and_then(|m| self.mark(&m)).map(|(x, z, _)| (x, z));
                 Phase::Fight { men, lost: 0.0 }
             }
             Verb::Bout { cast, style, mark } => match (self.mark(mark), self.take_actor(cast)) {
@@ -691,10 +705,7 @@ impl Director {
                 if at_end {
                     c.held += dt;
                 }
-                let take_left = c.line.as_ref().and_then(|(_, key, _)| {
-                    let from = cut.events.iter().find(|e| matches!(&e.ev, Ev::Line { key: k } if k == key)).map_or(0.0, |e| e.t);
-                    self.takes.get(&sc.take_id(key)).map(|d| from + d - c.t.max(cut.end) - c.held)
-                });
+                let take_left = c.line.as_ref().and_then(|(_, key, _, from)| self.takes.get(&sc.take_id(key)).map(|d| from + d - c.t.max(cut.end) - c.held));
                 let held = take_left.is_some_and(|l| l > 0.0) && c.held < TAKE_HOLD;
                 let done = at_end && !held;
                 (Phase::Cut(c), done)

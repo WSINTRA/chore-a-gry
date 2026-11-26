@@ -1,0 +1,30 @@
+{
+ "parts": [
+  "case",
+  "guitar",
+  "pram",
+  "shoptrolley"
+ ],
+ "pivots": {
+  "case": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "guitar": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "pram": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "shoptrolley": [
+   0.0,
+   0.0,
+   -0.0
+  ]
+ }
+}

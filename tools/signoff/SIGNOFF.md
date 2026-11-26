@@ -494,5 +494,94 @@ No line in 07–12 has a slur, and none breaks rule 2 outright. The only one tha
 | 18 | Lane end and patrin stand-ins | 07, 12-home | The lane end is at the Raven Howe mast, and the patrin are labels over marks (S5, S6, S10). The scenes are to move to `The Moor Lane` / `The Camp, Raven Gill`. | ☐ approve ☐ change ☐ cut | |
 | 19 | HUD "entirely in Romanes" at the end | 12-home stage `drive` | Only the objective text is in Romanes so far (S15). | ☐ approve ☐ change ☐ cut | |
 | 20 | Word-learning inconsistencies | 08 header, 07, 10, 11-the-viaduct | The header of 08 lists "kek (heard)", but no 08 line has it. chikni is heard but never learned. wooder and praster appear only in HUD text and are never spoken. jal avree is learned on a narrator line (11-the-viaduct.n2) that does not contain it. | ☐ approve ☐ change ☐ cut | |
-| 21 | Missing tellings | 04 (end), 06 | 04.t1 sets up "where we come from", but the road-out-of-India story is not written. The Puro's second story (the war, section 9) is in no scene. | ☐ approve ☐ change ☐ cut | |
+| 21 | Missing tellings | 04 (end), 06 | 04.t1 sets up "where we come from", but the road-out-of-India story is not written. The Puro's second story (the war, section 9) is in no scene. Both are now drafted: see section 6. | ☐ approve ☐ change ☐ cut | |
 | 22 | Open questions still open in the drafts | throughout | Ladjo's name at the end (12-home.n4 leaves it). Names for Mallone's lads. The decent sergeant. The fall of the old world. | ☐ approve ☐ change ☐ cut | |
+
+---
+
+## 6. Abraham's two tellings (DRAFT, added 2026-11-25)
+
+**DRAFT, NOT SIGNED OFF.** These are new: the two histories STORY.md sections 4, 8 and 9 promise
+(item 21 of section 5 above). They need **the author's approval and Romani/Traveller review**
+(STORY.md rule 6) before anyone records them. None is recorded; until then they play with
+subtitles only. Every factual claim is listed with its sources in `docs/TELLINGS_SOURCES.md`,
+with the points a reviewer should check marked **Flag**. The family in the second telling is
+invented; the history is not.
+
+Videos of both cuts as staged: `harness/out/cutscenes/04-the-old-man.mp4` and
+`07-the-approach.mp4` (made by `node harness/cutscenes.mjs <scene>`).
+
+### 6.1 Where they go
+
+| # | Item | Where | Detail | Decision | Notes |
+|---|---|---|---|---|---|
+| 1 | **The road out of India at the allotment brazier** | `04-the-old-man`, stage `road` (cut `road`), after "I'll tell you where we come from" | STORY.md section 4 puts it "over tea" in beat 4, and section 8 says "Fireside". The kettle on the brazier is the fire. The hour moves on two behind a fade (about half past seven), and the telling ends the scene. About 2½ minutes spoken, 3½ on screen with subtitles only. | ☐ approve ☐ change ☐ cut | |
+| 2 | **The war at the camp fire, not the Fair Field** | `07-the-approach`, stage `war` (cut `war`), after the fire talk | STORY.md section 8 says "Fair Field, dusk" (beat 6). The drafter put it at the atching-place on the evening Ladjo finds it, because the fire talk leads straight into it ("every field we ever stopped on...") and the place is why it is told. Old Abraham bridges it: he told Ladjo to go (h7), "He didn't. Not that night." The hour moves to dusk behind a fade. About 2¼ minutes spoken, with a long silence after. | ☐ approve ☐ change ☐ cut | |
+| 3 | **Staging** | both cuts | Face, hands (a low shot from in front), the kettle or fire, Ladjo listening, and slow push-ins. No cutaways and no flashback imagery (STORY.md section 8). Ladjo stands at the brazier in 04 and sits on the ground at the fire in 07. | ☐ approve ☐ change ☐ cut | |
+| 4 | **His mother's family** | 07 m2–m11 | Abraham's mother was a German Sinti woman who married into an English family before the war. Her mother Rosa, her sisters Lena and Kathi, Kathi's three children, her brother Anton and his wife, and her father (taken in 1938) did not come back. They are invented: a family like many, with no real names used. | ☐ approve ☐ change ☐ cut | |
+| 5 | **No name for it** | 07 | Abraham never says *Porajmos* or *Samudaripen*. A Romanichal of his age in the 1990s would most likely say "the war", and the terms are debated among Roma. Should he, or old Abraham the narrator, name it? | ☐ approve ☐ change ☐ cut | |
+| 6 | **No numbers but "hundreds of thousands"** | 07 m14 | This follows STORY.md section 9's decision: no percentage, the names instead, and "in some places, nobody did" (m11). | ☐ approve ☐ change ☐ cut | |
+| 7 | **New Romanes words** | `story/words.txt` | *yeck, dui, trin, stor, pansh, shoav, efta, oito, inneon* (one to nine), *bok* (luck), *kavvi* (kettle), *dai* (mother). All come from the Lav wordbook and are heard only, never learned. The respellings are guesses. Two need reviewers: *bok* versus the *bak* of *kushti bak*, and *kavvi* versus *kaba* / *kharvi*. | ☐ approve ☐ change ☐ cut | |
+| 8 | **Hindi in Abraham's mouth** | 04 o4, o5 | "Ek, do, teen, char, panch, chhe" and "dekh" are said to compare with the Romanes. They are not marked as Romanes. | ☐ approve ☐ change ☐ cut | |
+
+### 6.2 The road out of India (04-the-old-man, cut `road`)
+
+| Take | Speaker | Line | Delivery note | Decision | Notes |
+|---|---|---|---|---|---|
+| 04-the-old-man.n2 | Narrator (old Abraham) | "I told him the way my *dadus* told me: over a kettle, leaving out the bits nobody can prove." | old Abraham; fond of the memory, and of the kettle | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o1 | Abraham | "Count to six for me. In the old words." | settling in; he has told this before and likes telling it | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o2 | Ladjo | "I can't." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o3 | Abraham | "*yeck*, *dui*, *trin*, *stor*, *pansh*, *shoav*." | slowly, counting them off on his fingers | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o4 | Abraham | "Ask a man from Delhi. Ek, do, teen, char, panch, chhe. Near enough ours." | the Hindi numbers, said plainly: AYK, DOH, TEEN, CHAAR, PAANCH, CHHEH | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o5 | Abraham | "*pani*'s water there an' all. *dik*'s dekh, to look. And a *chor*'s a thief." | dekh = DAYKH | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o6 | Ladjo | "We're from India?" | not sure whether he is being had | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o7 | Abraham | "The north of it. A thousand year ago, give or take. Nobody wrote down why we left." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o8 | Abraham | "But the words tell you the road. Everywhere we stopped, some stuck to us, like burrs on a coat." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o9 | Abraham | "Persia gave us *bok*. Luck. The same as in *kushti bak*." | a nod back to the day they met | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o10 | Abraham | "We were long enough in Armenia to pick up a few words there an' all." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o11 | Abraham | "Then the Greek lands. Byzantium. We could count to six when we got there." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o12 | Abraham | "They taught us seven, eight and nine. *efta*, *oito*, *inneon*." | delighted with it, every time | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o13 | Abraham | "And the *kavvi* on that fire. The kettle. That's Greek an' all." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o14 | Ladjo | "So we're Greek." | dry | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o15 | Abraham | "We're us. We just don't travel light." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o16 | Abraham | "Up through the Balkans into Europe, the best part of seven hundred year ago." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o17 | Abraham | "Out west, our lot said they'd come from Little Egypt. So: Egyptians. Gyptians. Gypsies." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o18 | Abraham | "We were in Scotland by fifteen-oh-five. The king gave us money. Last time anybody in charge was glad to see us." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o19 | Abraham | "In fifteen-thirty King Henry passed a law: Egyptians out of England in sixteen days." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o20 | Abraham | "We didn't go. Where would we go?" |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o21 | Abraham | "In fifteen-fifty-four Queen Mary made it a hanging matter. Stop here, and stay one of us, and they could hang you for it." | plain | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o22 | Abraham | "Up the road at Durham, in fifteen-ninety-two, they hanged five of ours. For being Egyptians. That was the whole charge." | a man stating the weather | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o23 | Ladjo | "For being us." | quiet | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o24 | Abraham | "Aye." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o25 | Abraham | "So the old people kept their heads down, and kept the words. Hid them in the English, where nobody'd think to look." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o26 | Abraham | "That's what you've got. *pani*, *yog*, *gry*. Angloromani, the professors call it. To us it's just how we *rokker*." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o27 | Abraham | "They passed laws to hang it out of us. And here's you, after more of it." | pleased with him; this is the point of the whole lesson | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o28 | Ladjo | "Is that the *kavvi* boiling?" |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.o29 | Abraham | "It is. You pour. I've done all the work." |  | ☐ approve ☐ change ☐ cut | |
+| 04-the-old-man.n3 | Narrator (old Abraham) | "The hanging laws stayed in the books till seventeen-eighty-three. I looked it up, after. The words are still going." | a small, satisfied full stop | ☐ approve ☐ change ☐ cut | |
+
+### 6.3 The war, through his mother's family (07-the-approach, cut `war`)
+
+| Take | Speaker | Line | Delivery note | Decision | Notes |
+|---|---|---|---|---|---|
+| 07-the-approach.n4 | Narrator (old Abraham) | "I told him to go and fetch the rest of them. He didn't. Not that night." | old Abraham; fond | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.n5 | Narrator (old Abraham) | "He sat on by the fire till the light went, and I told him about my mother's people." | and now he is careful | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m1 | Ladjo | "You said every field. Somebody always wanted you off it." | he has been turning it over all afternoon | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m2 | Abraham | "My *dai* wasn't from here. My mother. Her people were Sinti, from Germany. Horse people, same as us." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m3 | Abraham | "She came over to marry my *dadus*. Her sisters wrote every Christmas. She'd read us the bits about the horses." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m4 | Abraham | "In the thirties men came round their camps with notebooks. Writing down who was whose. Measuring their heads." | plain | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m5 | Abraham | "In thirty-eight they took her father away for being work-shy. He'd never been idle a day in his life." | the old dry humour, with nothing behind it | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m6 | Abraham | "Then the war came, and the letters stopped." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m7 | Abraham | "After, she went looking. The Red Cross. Lists. It took her years." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m8 | Abraham | "In forty-three they'd put them on trains to Auschwitz. There was a part of the camp just for us. Families kept together." | the weather; no more in the voice than that | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m9 | Abraham | "Her mother, Rosa. Her sisters, Lena and Kathi. Kathi's three little ones. Her brother Anton, and his wife." | each name its own weight; slow | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m10 | Abraham | "One night in the August of forty-four, they killed everybody left in that part of the camp." | plain | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m11 | Abraham | "Her father never came out of the first camp. None of them came back. In some places, nobody did." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m12 | Abraham | "And it wasn't only Germany. Them that were on their side did it an' all. Out east they didn't bother with trains." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m13 | Ladjo | "How many?" | barely | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m14 | Abraham | "Nobody knows right. Hundreds of thousands. I don't do numbers. I give you their names, because she gave them me." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m15 | Abraham | "After, the Germans paid something to them that came out of the camps. Not to us. Not for years." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m16 | Abraham | "Their judges said we'd been locked up as criminals, not for what we were." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m17 | Abraham | "They didn't call it what it was till nineteen-eighty-two. My mother didn't live to hear it." |  | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.m18 | Abraham | "You asked why we keep this place quiet. Somebody's always got a notebook." | and that is all he will say | ☐ approve ☐ change ☐ cut | |
+| 07-the-approach.n6 | Narrator (old Abraham) | "He didn't say anything after. That was right. There's nothing to say to it. You sit with it, and you put the *kavvi* on." | old Abraham, years on; quiet | ☐ approve ☐ change ☐ cut | |

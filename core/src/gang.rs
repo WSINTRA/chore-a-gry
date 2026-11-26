@@ -84,7 +84,7 @@ pub(crate) fn turfs() -> &'static Vec<Turf> {
                 for pass in 0..2 {
                 for &k in &nodes {
                     let nd = &n.nodes[k as usize];
-                    if nd.out.len() < 3 - pass || !t.contains(nd.x, nd.z) || (pass == 0 && hash(k as i32, 3, 911) % 3 != 0) {
+                    if nd.out.len() < 3 - pass || !t.contains(nd.x, nd.z) || (pass == 0 && hash(n.nkey(k), 3, 911) % 3 != 0) {
                         continue;
                     }
                     let Some(&(e, at_b)) = nd.out.iter().find(|o| n.edges[o.0 as usize].class.pavement() > 0.0 || pass == 1) else { continue };
@@ -93,7 +93,7 @@ pub(crate) fn turfs() -> &'static Vec<Turf> {
                         continue;
                     }
                     let s = if at_b { ed.len - ed.tb - 2.5 } else { ed.ta + 2.5 };
-                    let p = n.pave(crate::roads::spots::Spot { e, s, side: if hash(k as i32, 4, 911) % 2 == 0 { 1.0 } else { -1.0 } });
+                    let p = n.pave(crate::roads::spots::Spot { e, s, side: if hash(n.nkey(k), 4, 911) % 2 == 0 { 1.0 } else { -1.0 } });
                     if t.corners.iter().any(|c| (c.0 - p[0]).hypot(c.1 - p[1]) < 60.0) {
                         continue;
                     }
@@ -921,9 +921,11 @@ impl Sim {
         }
     }
 
-    /// What a save keeps of all this: the ground he knows, his fair-fight record.
+    /// What a save keeps of all this: the ground he knows, his fair-fight record, the fights he
+    /// has been shown the key strip in and how long since his last fight (`fight.rs`); and the run
+    /// record (`record.rs`, RECORD HOOK).
     pub fn extra_save(&self) -> String {
-        format!("gk={};bw={};bl={};pm={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem)
+        format!("gk={};bw={};bl={};pm={};bk={};bg={:.0};rr={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem, self.boxing.keys_shown, self.boxing.gap, self.record.save())
     }
 
     pub fn extra_load(&mut self, s: &str) {
@@ -934,6 +936,9 @@ impl Sim {
                 "bw" => self.boxing.wins = v.parse().unwrap_or(0),
                 "bl" => self.boxing.losses = v.parse().unwrap_or(0),
                 "pm" => self.prej.mayhem = v.parse().unwrap_or(0),
+                "bk" => self.boxing.keys_shown = v.parse().unwrap_or(0),
+                "bg" => self.boxing.gap = v.parse().unwrap_or(0.0),
+                "rr" => self.record = crate::record::RunRecord::load(v),
                 _ => {}
             }
         }

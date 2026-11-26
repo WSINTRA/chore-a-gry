@@ -70,6 +70,10 @@ pub(super) struct HumanGfx {
     /// How much of `HUNCH` this one carries: 1 for the player, each townsperson their own
     /// (`look_hunch`).
     pub(super) hunch: f32,
+    /// What one of the townsfolk carries (`folk.rs`), and the busker's nod: the seconds since he
+    /// last nodded, and until he may again.
+    pub(super) carry: Option<super::folk::Carry>,
+    pub(super) nod: (f32, f32),
 }
 
 impl HumanGfx {
@@ -192,9 +196,17 @@ pub(super) fn person_surf(models: &[Model], bones: &[Bone], tex: Mat, guns: Vec<
 /// Which model a pedestrian look is, and how tall they stand. There are ten models; the look
 /// also picks one of eight heights so that two of the same do not match.
 pub(super) fn ped_model(look: u32) -> (usize, f32) {
+    // one of the townsfolk (`sim::folk_look`), at one of eight heights; the pensioner a little
+    // smaller than the other women
+    if let Some(k) = crate::sim::folk_of(look) {
+        let m = meshgen::PERSON_FOLK + k;
+        let vary = 0.965 + 0.01 * ((look >> 8) % 8) as f32;
+        let base = if k == meshgen::FOLK_PENSIONER { 0.90 } else if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 };
+        return (m, base * vary);
+    }
     // one of the story's named people (`sim::NAMED_LOOK`): their own model, their own height
     if look & crate::sim::NAMED_LOOK != 0 {
-        let m = meshgen::PERSON_CAST + (look & 0xff) as usize % meshgen::CAST_MODELS.len();
+        let m = meshgen::cast_person((look & 0xff) as usize % meshgen::CAST_MODELS.len());
         return (m, if meshgen::PERSON_WOMEN.contains(&m) { 0.93 } else { 1.0 });
     }
     let m = (look % 10) as usize;
@@ -279,7 +291,7 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
         scene.link(node, root);
         SkinRig { node, helpers }
     });
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0 }
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0) }
 }
 
 /// Finds skeleton v2's bones among a skinned figure's, and hangs the head from the chest (at the
@@ -848,7 +860,9 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
             _ => ((p.look.0.clamp(-1.6, 1.6) * 0.85 - g.look.0) * 0.5, 0.0),
         };
         // the chest already leans and twists; the head stays level and steady over it
-        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8) * rot_z(-0.10 * aim + act.head.2) * rot_y(-0.10 * aim);
+        // (and nods with what he says: `face::Rig::nod`, a stressed syllable)
+        let nod = if p.near { g.face.as_ref().map_or(0.0, |f| f.nod()) } else { 0.0 };
+        let q = rot_y(g.look.0 - twist * 0.8) * rot_x(-g.look.1 - lean * 0.8 + nod) * rot_z(-0.10 * aim + act.head.2) * rot_y(-0.10 * aim);
         // (that is the turn on a trunk of one piece; the head hangs from whatever the chest is)
         scene.node(h).set_rotation(chest_f.1.inverse() * head_ref * q);
     }
@@ -964,7 +978,7 @@ impl Render {
             .entry(model)
             .or_insert_with(|| {
                 // the bobbies carry a pistol, armed response an SMG
-                let held = if model == meshgen::PERSON_ARMED { vec![1] } else if model >= meshgen::PERSON_BOBBY { vec![0] } else { vec![] };
+                let held = if model == meshgen::PERSON_ARMED { vec![1] } else if (meshgen::PERSON_BOBBY..meshgen::PERSON_COUNT).contains(&model) { vec![0] } else { vec![] };
                 person_surf(meshgen::person_models(model), meshgen::person_bones(model), mats.tex[meshgen::person_tex(model)], held.into_iter().map(|w| (w, (guns[w].clone(), mats.solid))).collect())
             })
             .clone()
@@ -996,12 +1010,21 @@ impl Render {
             seen.insert(h.id);
             if !self.humans.contains_key(&h.id) {
                 let (hs, size) = self.human_surf(h.kind, h.look);
-                let g = build_human(scene, &hs, size).with_hunch(look_hunch(h.look));
+                // (the busker stands up straight to play)
+                let hunch = if crate::sim::folk_of(h.look) == Some(meshgen::FOLK_BUSKER) { 0.2 } else { look_hunch(h.look) };
+                let mut g = build_human(scene, &hs, size).with_hunch(hunch);
+                if h.kind == HKind::Ped {
+                    self.dress_folk(scene, &mut g, h.look);
+                }
                 self.humans.insert(h.id, g);
             }
             let g = self.humans.get_mut(&h.id).unwrap();
             match h.rag.as_ref() {
-                Some(rd) => pose_ragdoll(scene, g, rd, false),
+                Some(rd) => {
+                    pose_ragdoll(scene, g, rd, false);
+                    // (whatever they carried is not drawn while they fall)
+                    super::folk::hold_folk(scene, g, &mut Gait::on_foot(h.x, h.y, h.z, h.heading, 0.0, 0.0), h, (sim.player.x, sim.player.z), dt);
+                }
                 None => {
                     let mut gait = Gait::on_foot(h.x, h.y.max(surface_y(h.x, h.z)), h.z, h.heading, h.phase, h.speed);
                     gait.aiming = h.aiming;
@@ -1022,6 +1045,8 @@ impl Render {
                             gait.perf.look = Some([sim.player.x, sim.player.y + 1.62, sim.player.z]);
                         }
                     }
+                    // the townsfolk's things in their hands, the busker's guitar and nod
+                    super::folk::hold_folk(scene, g, &mut gait, h, (sim.player.x, sim.player.z), dt);
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -1082,8 +1107,39 @@ impl Render {
         }
     }
 
+    /// PLAY-AS HOOK: the player drawn as whom he is now (`Player::look`): Ladjo's model, or a
+    /// story character's own on the same rig, with the same things to hold. The one he was is
+    /// hidden and kept for when he is that one again.
+    fn play_look(&mut self, scene: &mut Scene, look: Option<u32>) {
+        if look == self.player_look {
+            return;
+        }
+        let g = match self.player_others.iter().position(|o| o.0 == look) {
+            Some(i) => self.player_others.remove(i).1,
+            None => {
+                let held: Vec<(usize, Surf)> = self.gun_surf.iter().enumerate().map(|(w, m)| (w, (m.clone(), self.mats.solid))).chain(std::iter::once((crate::models::RECEIVER, (crate::models::receiver_geo().build(), self.mats.solid)))).collect();
+                let (models, bones, tex, scale) = match look {
+                    Some(l) => {
+                        let (m, scale) = ped_model(l);
+                        (meshgen::person_models(m), meshgen::person_bones(m), self.mats.tex[meshgen::person_tex(m)], scale)
+                    }
+                    None => (meshgen::player_models(), meshgen::player_bones(), self.mats.tex[crate::tex::T_PLAYER], 1.0),
+                };
+                build_human(scene, &person_surf(models, bones, tex, held), scale)
+            }
+        };
+        let old = std::mem::replace(&mut self.player, g);
+        scene.node(old.root).set_visibility(false);
+        scene.node(self.player.root).set_visibility(true);
+        // (the bale he carries goes with him)
+        scene.link(self.bale, self.player.body);
+        self.player_others.push((self.player_look, old));
+        self.player_look = look;
+    }
+
     /// The player, wherever he is (`seats`: where the cars step found him sitting).
     pub(super) fn sync_player(&mut self, scene: &mut Scene, sim: &Sim, seats: Seats, board: Option<BoardView>, load: &LoadView, dt: f32) {
+        self.play_look(scene, sim.player.look);
         let Seats { seat, in_car, passenger } = seats;
         // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
         let p = &sim.player;

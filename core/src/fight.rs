@@ -27,6 +27,12 @@ pub struct Venue {
 /// Radius of the ring the onlookers make.
 pub const RING: f32 = 4.4;
 
+/// One frame of the hit-pause (at 60 a second, the fixed step's).
+pub(crate) const HITSTOP_FRAME: f32 = 1.0 / 60.0;
+
+/// Seconds of play without a fight after which the key strip is shown again (twenty minutes).
+pub(crate) const KEYS_GAP: f32 = 1200.0;
+
 /// The fair-fight venues: the Fair Field and the back of every pub, from the road network's
 /// named places (nominal points: `Sim::venue_spot` finds clear ground near each when it is
 /// loaded).
@@ -116,6 +122,25 @@ pub struct Boxing {
     /// The player's nudge of the fight camera round the pair, radians.
     pub(crate) orbit: f32,
     cam_k: f32,
+    /// The fight camera's own heading (eased, so that it never jumps when the men change
+    /// places), and the nudge a heavy blow gives it (metres, dying away).
+    cam_yaw: f32,
+    nudge: V3,
+    /// A story fight's set piece (`backdrop <mark>` in a scene): where the camera looks, so
+    /// that what is there (the viaduct's lit town) is behind the far man.
+    pub(crate) backdrop: Option<(f32, f32)>,
+    /// The hit-pause: seconds the picture holds on a blow that landed clean (2 to 4 frames;
+    /// `App::frame` does not step the world while it lasts, in fixed-step mode a frame each).
+    pub(crate) hitstop: f32,
+    /// The key strip: the fights it has been shown in (saved), the seconds since his last
+    /// fight (saved), whether this fight shows it, and the fight itself (squared up or in a
+    /// fair fight) with how long since it ended.
+    pub(crate) keys_shown: u32,
+    pub(crate) gap: f32,
+    keys_now: bool,
+    fighting: bool,
+    off_t: f32,
+    bout_was: bool,
     /// Harness and tests: the player fights by himself (advances, jabs and crosses, blocks).
     pub(crate) auto: bool,
     auto_n: u32,
@@ -270,6 +295,52 @@ impl Boxing {
         self.bout = Some(b);
     }
 
+    /// A blow landed clean, going along (`dx`, `dz`): the picture holds on it for a frame or
+    /// two (a jab two, a heavy three, one that puts a man down four), and a heavy one, or one
+    /// that puts him down, knocks the fight camera a few centimetres along its way.
+    fn impact(&mut self, mv: Move, down: bool, dx: f32, dz: f32) {
+        let frames = if down { 4.0 } else if mv.heavy() { 3.0 } else { 2.0 };
+        self.hitstop = self.hitstop.max(frames * HITSTOP_FRAME);
+        if mv.heavy() || down {
+            let k = if down { 0.12 } else { 0.07 };
+            self.nudge = v3(dx * k, -0.02, dz * k);
+        }
+    }
+
+    /// The key strip: shown through his first fight, and again after a long gap
+    /// (`KEYS_GAP` of play without one), not every bout. A fight is from squaring up (or a
+    /// fair fight's start) until six seconds after. Says whether a new fight showing it began
+    /// (the save then has it).
+    fn keys_clock(&mut self, dt: f32) -> bool {
+        let now = self.lock || self.bout.is_some();
+        // (a fair fight is a fight of its own, however soon after the last)
+        let new_bout = self.bout.is_some() && !self.bout_was;
+        self.bout_was = self.bout.is_some();
+        let mut news = false;
+        if now {
+            if !self.fighting || new_bout {
+                self.fighting = true;
+                if self.off_t > 6.0 || new_bout {
+                    self.keys_now = self.keys_shown == 0 || self.gap > KEYS_GAP;
+                    if self.keys_now {
+                        self.keys_shown += 1;
+                        news = true;
+                    }
+                }
+            }
+            self.off_t = 0.0;
+            self.gap = 0.0;
+        } else {
+            self.fighting = false;
+            self.off_t += dt;
+            self.gap = (self.gap + dt).min(1.0e7);
+            if self.off_t > 6.0 {
+                self.keys_now = false;
+            }
+        }
+        news
+    }
+
     /// Takes person `id`'s fighting state away, to be put back with `set_fighter`.
     pub(crate) fn take_fighter(&mut self, id: u32) -> Option<Box<Fighter>> {
         self.fighters.remove(&id)
@@ -300,6 +371,16 @@ impl Default for Boxing {
             up_t: 0.0,
             orbit: 0.0,
             cam_k: 0.0,
+            cam_yaw: 0.0,
+            nudge: v3(0.0, 0.0, 0.0),
+            backdrop: None,
+            hitstop: 0.0,
+            keys_shown: 0,
+            gap: 0.0,
+            keys_now: false,
+            fighting: false,
+            off_t: 9.0,
+            bout_was: false,
             auto: false,
             auto_n: 0,
             auto_t: 0.0,
@@ -669,7 +750,8 @@ impl Sim {
         match out {
             Outcome::Slipped => self.box_say(mv, "slipped"),
             Outcome::Blocked { broke } => {
-                self.snd("step", hx, hz, 0.9);
+                // (duller: knuckles on forearms, no crack, nothing held, the camera left alone)
+                self.snd("block", hx, hz, if broke { 1.0 } else { 0.75 });
                 self.box_say(mv, if broke { "guard-broken" } else { "blocked" });
                 self.humans[i].kx += dx * 0.8;
                 self.humans[i].kz += dz * 0.8;
@@ -681,12 +763,17 @@ impl Sim {
                 self.humans[i].kz += dz * 4.2;
             }
             Outcome::Clean { counter, down: d, daze } => {
+                // the crack of the knuckles over the thud of it going in
+                self.snd("punch", hx, hz, (0.45 + daze * 2.0).min(1.0));
                 self.snd("thud", hx, hz, 0.5 + daze * 2.5);
                 self.box_say(mv, if d { "down" } else if counter { "counter" } else { "clean" });
                 self.boxing.landed += 1;
                 self.humans[i].kx += dx * (0.6 + daze * 9.0);
                 self.humans[i].kz += dz * (0.6 + daze * 9.0);
-                self.cam.shake = self.cam.shake.max(daze * 0.5);
+                self.boxing.impact(mv, d, dx, dz);
+                if mv.heavy() || d {
+                    self.cam.shake = self.cam.shake.max(0.1 + daze * 0.5);
+                }
                 down = d;
                 // a coward has had enough the first time he is properly hit; anybody who was
                 // never in it runs
@@ -704,6 +791,9 @@ impl Sim {
                 _ => self.crime(18.0, 2),
             }
             self.prej.mayhem += 1;
+            // RECORD HOOK: somebody who had done nothing to him, hurt with his fists
+            let hid = self.humans[i].id;
+            self.record.harm(hid, kind != HKind::Ped, crate::record::Harm::Fists, false);
             self.scare(px, pz, 9.0);
         }
         self.boxing.set_fighter(self.humans[i].id, Some(vf));
@@ -734,7 +824,7 @@ impl Sim {
         match out {
             Outcome::Slipped => self.box_say(mv, "you-slipped"),
             Outcome::Blocked { broke } => {
-                self.fx.push(Fx::Sound { name: "step", vol: 0.9 });
+                self.fx.push(Fx::Sound { name: "block", vol: if broke { 1.0 } else { 0.8 } });
                 self.box_say(mv, if broke { "your-guard-broken" } else { "you-blocked" });
                 self.player.kx += dx * 0.8;
                 self.player.kz += dz * 0.8;
@@ -749,13 +839,17 @@ impl Sim {
                 self.player.kz += dz * 4.2;
             }
             Outcome::Clean { down, daze, .. } => {
+                self.fx.push(Fx::Sound { name: "punch", vol: (0.5 + daze * 2.0).min(1.0) });
                 self.fx.push(Fx::Sound { name: "thud", vol: (0.5 + daze * 2.5).min(1.0) });
                 self.fx.push(Fx::Hurt);
                 self.box_say(mv, if down { "you-down" } else { "you-hit" });
                 self.boxing.taken += 1;
                 self.player.kx += dx * (0.6 + daze * 9.0);
                 self.player.kz += dz * (0.6 + daze * 9.0);
-                self.cam.shake = self.cam.shake.max(0.1 + daze * 0.9);
+                self.boxing.impact(mv, down, dx, dz);
+                if mv.heavy() || down {
+                    self.cam.shake = self.cam.shake.max(0.15 + daze * 0.8);
+                }
                 if down {
                     self.player_down(dx, dz);
                 }
@@ -1092,6 +1186,10 @@ impl Sim {
         self.update_bout(dt);
         let b = &mut self.boxing;
         b.me.up = on_foot && b.fists && (b.lock || b.up_t > 0.0 || b.me.mv.is_some());
+        if b.keys_clock(dt) {
+            // (the save remembers that he has been shown the keys)
+            self.jobs.dirty = true;
+        }
     }
 
     /// Keeps the lock on a man who is still there to be fought, moves it to the next when he
@@ -1556,36 +1654,86 @@ impl Sim {
     // ------------------------------------------------------------------ camera, prompt, page
 
     /// BOXING HOOK (`step`, after the usual camera): squared up, the camera stands off the
-    /// player's right shoulder and holds both men; the mouse swings it round them.
+    /// player's right shoulder, close, and holds both men; the mouse swings it round them. In
+    /// a story fight with a backdrop (the viaduct) it is the set piece: lower and tighter,
+    /// looking towards the backdrop past the nearer man, so that what is there (the lit town)
+    /// stands behind the far one, whichever of them that is. Either way it keeps out of walls
+    /// and posts as the follow camera does (a ball the size of its near reach sent back from
+    /// what it looks at), never jumps when the men change places, and a heavy blow knocks it a
+    /// few centimetres and shakes it a little.
     pub(crate) fn box_camera(&mut self, inp: &Input, dt: f32) {
         let target = self.box_target().filter(|_| self.on_foot());
+        let was = self.boxing.cam_k;
         let k = &mut self.boxing.cam_k;
         *k = (*k + if target.is_some() { 3.5 } else { -3.5 } * dt).clamp(0.0, 1.0);
-        let Some((_, tx, tz)) = target else { return };
+        self.boxing.nudge *= (-12.0 * dt).exp();
+        let Some((ti, tx, tz)) = target else { return };
         let k = *k;
         self.boxing.orbit = (self.boxing.orbit - inp.mdx * 0.0024).clamp(-1.5, 1.5);
         let (px, pz) = (self.player.x, self.player.z);
         let sep = (tx - px).hypot(tz - pz);
         let base = (tx - px).atan2(tz - pz);
         let crowd = self.humans.iter().filter(|h| self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave) && (h.x - px).hypot(h.z - pz) < 8.0).count();
-        let yaw = base + 0.62 + self.boxing.orbit;
-        let (mx, mz) = (px + (tx - px) * 0.45, pz + (tz - pz) * 0.45);
+        let story = self.boxing.fighter(self.humans[ti].id).is_some_and(|f| f.story);
+        let (mx, mz) = (px + (tx - px) * 0.5, pz + (tz - pz) * 0.5);
+        let set = self.boxing.backdrop.filter(|_| story && crowd <= 1);
+        let (want, dist, high) = match set {
+            Some((bx, bz)) => {
+                // along the line from the man further from the backdrop to the nearer, a little
+                // off it so that the near man does not hide the far one, kept within 0.6 rad of
+                // looking straight at the backdrop
+                let toward = (bx - mx).atan2(bz - mz);
+                let p_far = (px - bx).hypot(pz - bz) > (tx - bx).hypot(tz - bz);
+                let line = if p_far { base } else { base + PI };
+                let off = wrap_angle(line + 0.4 - toward).clamp(-0.6, 0.6);
+                (toward + off + self.boxing.orbit * 0.5, 2.0 + sep.min(4.0) * 0.5, 1.52)
+            }
+            None => (base + 0.75 + self.boxing.orbit, 2.45 + sep.min(4.0) * 0.55 + if crowd > 1 { 1.3 } else { 0.0 }, 1.62 + if crowd > 1 { 0.6 } else { 0.0 }),
+        };
         let gy = ground_y(mx, mz);
         let look = v3(mx, gy + 1.22, mz);
-        let dist = 3.1 + sep.min(4.0) * 0.55 + if crowd > 1 { 1.3 } else { 0.0 };
-        let dir = v3(-yaw.sin(), 0.0, -yaw.cos());
-        let mut d = dist;
-        if let Some(t) = self.world.ray_boxes(look, dir, dist + 0.4) {
-            d = (t - 0.4).max(1.0);
-        }
+        // nobody standing in the lens (a fair fight's ring of onlookers): of the headings round
+        // the one wanted, the clear one nearest where the camera already is; if none is clear,
+        // the wanted one, come in short of whoever is in the way
+        let tid = self.humans[ti].id;
+        let blocker = |yaw: f32| -> Option<f32> {
+            let (dx, dz) = (-yaw.sin(), -yaw.cos());
+            self.humans
+                .iter()
+                .filter(|h| h.id != tid && !h.dead && h.rag.is_none())
+                .filter_map(|h| {
+                    let (rx, rz) = (h.x - mx, h.z - mz);
+                    let along = rx * dx + rz * dz;
+                    let across = (rx * dz - rz * dx).abs();
+                    (along > 0.4 && along < dist + 0.5 && across < 0.5).then_some(along)
+                })
+                .min_by(|a, b| a.total_cmp(b))
+        };
+        let cur = if was <= 0.0 { want } else { self.boxing.cam_yaw };
+        let pick = [0.0f32, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35].iter().map(|o| want + o * if set.is_some() { 0.6 } else { 1.0 }).filter(|y| blocker(*y).is_none()).min_by(|a, b| (wrap_angle(a - cur).abs() + 0.3 * wrap_angle(a - want).abs()).total_cmp(&(wrap_angle(b - cur).abs() + 0.3 * wrap_angle(b - want).abs())));
+        let short = if pick.is_none() { blocker(want).map(|a| (a - 0.45).max(1.1)) } else { None };
+        let want = pick.unwrap_or(want);
+        // (eased, from where it is when the fight begins)
+        let b = &mut self.boxing;
+        b.cam_yaw = if was <= 0.0 { want } else { lerp_angle(b.cam_yaw, want, (5.0 * dt).min(1.0)) };
+        let yaw = b.cam_yaw;
+        let dist = short.map_or(dist, |s| s.min(dist));
+        let off = v3(-yaw.sin() * dist, high - 1.22, -yaw.cos() * dist);
+        let len = off.norm();
+        let dir = off / len;
+        let d = self.world.cast_sphere(look, dir, len, 0.3).map_or(len, |t| (t - 0.05).max(0.7));
         let mut pos = look + dir * d;
-        pos.y = ground_y(pos.x, pos.z).max(gy) + 1.72 + if crowd > 1 { 0.7 } else { 0.0 };
+        pos.y = pos.y.max(ground_y(pos.x, pos.z) + 0.35);
+        // the blow: the nudge, and a small shake
+        let shake = self.cam.shake * 0.12;
+        let t = self.time * 47.0;
+        pos += self.boxing.nudge + v3(t.sin(), (t * 1.7).cos(), (t * 1.3).sin()) * shake;
         let cam = &mut self.cam;
         cam.yaw = lerp_angle(cam.yaw, yaw, (6.0 * dt).min(1.0));
         cam.pitch += (0.2 - cam.pitch) * (4.0 * dt).min(1.0);
         let e = k * k * (3.0 - 2.0 * k);
         cam.pos += (pos - cam.pos) * e;
-        cam.target += (look - cam.target) * e;
+        cam.target += (look + self.boxing.nudge * 0.5 - cam.target) * e;
     }
 
     /// BOXING HOOK (`step`): the prompt at a venue.
@@ -1616,14 +1764,24 @@ impl Sim {
         Some((name, f.stamina, f.guard, f.daze, (h.x - self.player.x).hypot(h.z - self.player.z), h.rag.is_some(), f.style.spec().name))
     }
 
-    /// What the page shows of the fight (its `fight` panel, `hw.panel`): the player's wind, guard and head, the
-    /// man in front of him, the fair fight's stage and count, and the controls while his hands
-    /// are up. A JSON fragment (no braces).
+    /// A story's fight is on: a man a story scene set on him is still in it and near, or the
+    /// fair fight is a story's (the page leaves the map and the rest of the HUD out of it).
+    pub(crate) fn story_fight(&self) -> bool {
+        let (px, pz) = (self.player.x, self.player.z);
+        self.boxing.bout.as_ref().is_some_and(|b| b.story) || self.humans.iter().any(|h| !h.dead && (h.x - px).hypot(h.z - pz) < 20.0 && self.boxing.fighter(h.id).is_some_and(|f| f.story && f.hostile && !f.out && !f.leave))
+    }
+
+    /// What the page shows of the fight (its `fight` panel, `hw.panel`): the player's wind (and
+    /// guard and head, which the page leaves to the bodies), the man in front of him, the fair
+    /// fight's stage and count, whether to show the key strip (`keys`: his first fight, or
+    /// after a long gap), and whether it is a story's fight (`story`: no map, the HUD cut to
+    /// the bars) and its set piece (`set`). A JSON fragment (no braces).
     pub fn fight_json(&mut self) -> String {
         let mut o = String::new();
+        let story = self.story_fight();
         let b = &self.boxing;
         let on = b.me.up || b.bout.is_some() || b.me.daze > 0.02;
-        let _ = write!(o, "\"on\":{},\"lock\":{},\"fists\":{},\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"block\":{}", on, b.lock, b.fists, b.me.stamina, b.me.guard, b.me.daze.min(1.0), b.me.block);
+        let _ = write!(o, "\"on\":{},\"lock\":{},\"fists\":{},\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"block\":{},\"keys\":{},\"story\":{},\"set\":{}", on, b.lock, b.fists, b.me.stamina, b.me.guard, b.me.daze.min(1.0), b.me.block, b.keys_now, story, story && b.backdrop.is_some());
         if let Some((name, st, gd, dz, _, down, _)) = self.foe_view() {
             let _ = write!(o, ",\"foe\":{{\"name\":\"{}\",\"st\":{:.2},\"gd\":{:.2},\"dz\":{:.2},\"down\":{}}}", name, st, gd, dz.min(1.0), down);
         }
@@ -1645,7 +1803,17 @@ impl Sim {
         let turns = self.humans.iter().filter(|h| h.rag.is_none() && self.boxing.fighter(h.id).is_some_and(|f| f.hostile && !f.out && !f.leave && f.token)).count();
         let foe = self.foe_view();
         let (fs, fg, fd, fdist, fdown, fstyle) = foe.as_ref().map_or((0.0, 0.0, 0.0, -1.0, false, ""), |f| (f.1, f.2, f.3, f.4, f.5, f.6));
+        let ff = self.boxing.fighter(self.boxing.target).filter(|_| b.lock);
         format!(
+            ",\"box_foe_move\":\"{}\",\"box_foe_wind\":{:.2},\"box_hitstop\":{},\"box_keys\":{},\"box_keys_shown\":{},\"box_story\":{},\"box_set\":{}",
+            ff.and_then(|f| f.mv).map_or("", |m| m.spec().name),
+            ff.map_or(0.0, |f| f.winding()),
+            (b.hitstop / HITSTOP_FRAME - 0.01).ceil().max(0.0) as i32,
+            b.keys_now,
+            b.keys_shown,
+            self.story_fight(),
+            self.story_fight() && b.backdrop.is_some(),
+        ) + &format!(
             ",\"fists\":{},\"box_lock\":{},\"box_stance\":{:.2},\"box_stamina\":{:.2},\"box_guard\":{:.2},\"box_daze\":{:.2},\"box_move\":\"{}\",\"box_block\":{},\"box_last\":\"{}\",\"box_foes\":{},\"box_turns\":{},\"box_foe\":\"{}\",\"box_foe_stamina\":{:.2},\"box_foe_guard\":{:.2},\"box_foe_daze\":{:.2},\"box_foe_dist\":{:.1},\"box_foe_down\":{},\"box_kos\":{},\"box_landed\":{},\"box_taken\":{},\"box_wins\":{},\"box_losses\":{},\"box_street\":{:.1},\"bout\":\"{}\",\"bout_count\":{},\"bout_result\":\"{}\",\"onlookers\":{}",
             b.fists,
             b.lock,
@@ -1881,6 +2049,7 @@ pub(crate) struct Fists;
 /// The snapshot fields of `Sim::boxing_snapshot` (harness/docs/fight.md).
 const SNAPSHOT_KEYS: &[&str] = &[
     "fists", "box_lock", "box_stance", "box_stamina", "box_guard", "box_daze", "box_move", "box_block", "box_last", "box_foes", "box_turns", "box_foe", "box_foe_stamina", "box_foe_guard", "box_foe_daze", "box_foe_dist", "box_foe_down", "box_kos", "box_landed", "box_taken", "box_wins", "box_losses", "box_street", "bout", "bout_count", "bout_result", "onlookers",
+    "box_foe_move", "box_foe_wind", "box_hitstop", "box_keys", "box_keys_shown", "box_story", "box_set",
 ];
 
 impl crate::feature::Feature for Fists {
@@ -1938,6 +2107,45 @@ mod tests {
             // (people at places are let go: only a fair fight's ring of onlookers stays)
             s.humans.retain(|h| s.boxing.fighter(h.id).is_some() || h.actor || s.crowd.stay(h.id).as_ref().is_some_and(|st| st.idx == u16::MAX));
         }
+    }
+
+    /// The key strip: through his first fight; not the next, nor a fair fight soon after, nor
+    /// when he squares up again a moment after standing down; again after a long gap; and the
+    /// save keeps it.
+    #[test]
+    fn the_key_strip_shows_in_his_first_fight_and_after_a_long_gap() {
+        let mut b = Boxing::default();
+        let fight = |b: &mut Boxing, secs: f32, lock: bool| -> bool {
+            b.lock = lock;
+            let mut seen = false;
+            for _ in 0..(secs * 10.0) as u32 {
+                b.keys_clock(0.1);
+                seen |= b.keys_now;
+            }
+            seen
+        };
+        assert!(fight(&mut b, 5.0, true), "his first fight shows the keys");
+        assert!(b.keys_now);
+        // standing down a moment and squaring up again is the same fight
+        fight(&mut b, 2.0, false);
+        assert!(fight(&mut b, 3.0, true));
+        fight(&mut b, 10.0, false);
+        assert!(!b.keys_now);
+        assert!(!fight(&mut b, 5.0, true), "the second fight does not");
+        fight(&mut b, 2.0, false);
+        b.bout = Some(Bout { x: 0.0, z: 0.0, place: String::new(), stage: BoutStage::Round, t: 0.0, opp: 0, referee: 0, purse: 0, style: Style::Brawler, name: "", count: 0.0, player_down: false, away: 0.0, story: false });
+        assert!(!fight(&mut b, 5.0, false), "nor a fair fight straight after");
+        b.bout = None;
+        fight(&mut b, KEYS_GAP + 10.0, false);
+        assert!(fight(&mut b, 3.0, true), "twenty minutes on, the keys again");
+        assert_eq!(b.keys_shown, 2);
+        let mut s = Sim::new(3);
+        s.boxing.keys_shown = 2;
+        s.boxing.gap = 300.0;
+        let saved = s.extra_save();
+        let mut t = Sim::new(3);
+        t.extra_load(&saved);
+        assert_eq!((t.boxing.keys_shown, t.boxing.gap), (2, 300.0));
     }
 
     #[test]

@@ -33,7 +33,7 @@ fn network_picture() {
     save("overview.png", picture::render(n, b.0, b.1, b.2.min(700.0), b.3, 0.25, 1));
     save("town.png", picture::render(n, -1700.0, -1600.0, 400.0, 800.0, 0.7, 1));
     save("town-2px.png", picture::render(n, -1700.0, -1600.0, 400.0, 800.0, 2.0, 2));
-    for (name, x, z) in [("centre", -620.0, -620.0), ("staithe", -150.0, -620.0), ("home", -150.0, -40.0), ("langrigg", -1060.0, -150.0), ("carr", -640.0, 60.0), ("works", -350.0, -1100.0), ("howe", -720.0, -1340.0), ("junction", -900.0, 520.0), ("docks", 60.0, -950.0), ("south", -450.0, 430.0), ("gillhead", -2390.0, -610.0)] {
+    for (name, x, z) in [("centre", -620.0, -620.0), ("staithe", -150.0, -620.0), ("home", -150.0, -40.0), ("langrigg", -1060.0, -150.0), ("carr", -640.0, 60.0), ("works", -350.0, -1100.0), ("howe", -720.0, -1340.0), ("junction", -900.0, 520.0), ("docks", 60.0, -950.0), ("south", -450.0, 430.0), ("gillhead", -2390.0, -610.0), ("quarry", -1950.0, 250.0)] {
         save(&format!("close-{name}.png"), picture::render(n, x - 380.0, z - 380.0, x + 380.0, z + 380.0, 2.0, 2));
     }
 }

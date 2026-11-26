@@ -52,6 +52,88 @@ fn sample(t: &[u8], secs: f32) -> f32 {
     v(i) * (1.0 - f) + v(i + 1) * f
 }
 
+/// Viseme tracks (`harness/tasks/mouth.md` M3): the mouth shapes Rhubarb Lip Sync hears in each
+/// take, made offline by `harness/remote.sh lipsync` into `story/mouth/visemes.txt`, one line a
+/// take: `<take> <hash of the recording> <time in 1/100 s><shape letter>...`.
+const VISEMES: &str = include_str!("../../../story/mouth/visemes.txt");
+
+/// How long the mouth takes to go from one shape to the next, centred on the change (M8: 60 to
+/// 80 ms; the rig's own low-pass softens it a little more).
+pub const BLEND: f32 = 0.07;
+
+fn visemes() -> &'static HashMap<&'static str, Vec<(f32, char)>> {
+    static V: OnceLock<HashMap<&'static str, Vec<(f32, char)>>> = OnceLock::new();
+    V.get_or_init(|| parse_visemes(VISEMES))
+}
+
+fn parse_visemes(text: &str) -> HashMap<&str, Vec<(f32, char)>> {
+    let mut out = HashMap::new();
+    for l in text.lines().filter(|l| !l.starts_with('#')) {
+        let mut it = l.split_whitespace();
+        let (Some(id), Some(_hash), Some(t)) = (it.next(), it.next(), it.next()) else { continue };
+        let mut keys = Vec::new();
+        let mut num = 0u32;
+        for c in t.chars() {
+            match c {
+                '0'..='9' => num = num * 10 + c.to_digit(10).unwrap_or(0),
+                c if crate::face::Viseme::from_rhubarb(c).is_some() => {
+                    keys.push((num as f32 / RATE, c));
+                    num = 0;
+                }
+                _ => num = 0,
+            }
+        }
+        out.insert(id, keys);
+    }
+    out
+}
+
+/// Is there a viseme track for this take?
+pub fn has_visemes(take: &str) -> bool {
+    visemes().contains_key(take)
+}
+
+/// The mouth's shape `secs` into the take, from its viseme track (None with no track): each
+/// Rhubarb letter's `face::Viseme` (as far as `Viseme::amount` says), blended into the next over
+/// `BLEND` about the change; at rest before the take and after its last shape.
+pub fn viseme(take: &str, secs: f32) -> Option<crate::face::Shape> {
+    visemes().get(take).map(|k| shape_at(k, secs))
+}
+
+fn shape_at(keys: &[(f32, char)], secs: f32) -> crate::face::Shape {
+    use crate::face::{Shape, Viseme};
+    let of = |i: usize| keys.get(i).map_or(Shape::default(), |&(_, c)| Shape::mix(Shape::default(), Viseme::from_rhubarb(c).unwrap_or_default().shape(), Viseme::amount(c)));
+    let ease = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let of_at = |i: isize| if i < 0 { Shape::default() } else { of(i as usize) };
+    // the shape in force: the last that began at or before `secs` (rest before the first)
+    let n = keys.partition_point(|k| k.0 <= secs) as isize;
+    // each change, from shape i-1 to i at keys[i], blends over BLEND about it; but the lips are
+    // together for the whole of an A (m, b, p: a closure is short and must be seen), so the
+    // blend into one ends as it begins and the blend out of one starts as it ends
+    let window = |i: isize| {
+        let t = keys[i as usize].0;
+        let (from, to) = (if i > 0 { keys[i as usize - 1].1 } else { 'X' }, keys[i as usize].1);
+        match (from.to_ascii_uppercase(), to.to_ascii_uppercase()) {
+            (_, 'A') => (t - BLEND, t),
+            ('A', _) => (t, t + BLEND),
+            _ => (t - BLEND * 0.5, t + BLEND * 0.5),
+        }
+    };
+    for i in [n + 1, n, n - 1] {
+        if i < 0 || i as usize >= keys.len() {
+            continue;
+        }
+        let (lo, hi) = window(i);
+        if (lo..hi).contains(&secs) {
+            return Shape::mix(of_at(i - 1), of_at(i), ease((secs - lo) / (hi - lo)));
+        }
+    }
+    of_at(n - 1)
+}
+
 /// A take's track from its samples (mono, `sr` a second): the RMS over 20 ms about every 10 ms
 /// in dBFS, scaled to the take's own range and quantised.
 pub fn encode(pcm: &[f32], sr: u32) -> String {
@@ -134,6 +216,58 @@ mod tests {
             assert_eq!(sample(b, -0.1), 0.0);
             assert_eq!(sample(b, 1.2), 0.0);
         }
+    }
+
+    #[test]
+    fn a_viseme_track_reads_and_blends_about_each_change() {
+        use crate::face::{Shape, Viseme};
+        let v = parse_visemes("# x\n01-out.l1 3fa2c1d0 0X10A20D40E60X\n");
+        let k = &v["01-out.l1"];
+        assert_eq!(k, &vec![(0.0, 'X'), (0.1, 'A'), (0.2, 'D'), (0.4, 'E'), (0.6, 'X')]);
+        let mbp = Viseme::Closed.shape();
+        let ah = Viseme::Open.shape();
+        // held in the middle of a shape; at rest before the take and after its last shape
+        assert_eq!(shape_at(k, 0.15), mbp);
+        assert_eq!(shape_at(k, -0.5), Shape::default());
+        assert_eq!(shape_at(k, 0.9), Shape::default());
+        // an A (lips together) is held for the whole of its time: the blend into it ends as it
+        // begins, the blend out of it starts as it ends
+        assert_eq!(shape_at(k, 0.1), mbp);
+        assert_eq!(shape_at(k, 0.1999), mbp);
+        assert!((shape_at(k, 0.1 - BLEND / 2.0).press - 0.5).abs() < 1e-4);
+        assert_eq!(shape_at(k, 0.1 - BLEND - 0.001), Shape::default());
+        assert_eq!(shape_at(k, 0.2 + BLEND + 0.001), ah);
+        // any other change: half way at it, all the way BLEND/2 either side
+        let mid = shape_at(k, 0.4);
+        assert!((mid.jaw - (ah.jaw + Shape::mix(Shape::default(), Viseme::Round.shape(), Viseme::amount('E')).jaw) / 2.0).abs() < 1e-4, "{mid:?}");
+        assert_eq!(shape_at(k, 0.4 - BLEND / 2.0 - 0.001), ah);
+        // and smoothly: no step bigger than a 10 ms frame's share of the change
+        let mut last = shape_at(k, 0.0);
+        for i in 1..700 {
+            let s = shape_at(k, i as f32 * 0.001);
+            assert!((s.press - last.press).abs() < 0.04 && (s.jaw - last.jaw).abs() < 0.04, "at {} ms", i);
+            last = s;
+        }
+    }
+
+    #[test]
+    fn every_take_has_a_viseme_track() {
+        let manifest = include_str!("../../../voice/manifest.json");
+        let start = manifest.find("\"takes\"").unwrap();
+        let end = start + manifest[start..].find('}').unwrap();
+        let mut n = 0;
+        for l in manifest[start..end].lines().skip(1) {
+            if let Some(id) = l.trim().strip_prefix('"').and_then(|s| s.split_once('"')).map(|s| s.0) {
+                assert!(has_visemes(id), "no viseme track for {id}: run harness/remote.sh lipsync");
+                assert!(viseme(id, 0.5).is_some());
+                n += 1;
+            }
+        }
+        assert!(n > 100, "{n} takes read from the manifest");
+        // and every track reads, from the take's start (07-the-approach.d1's recording is a
+        // 0.28 s blip, so its track is rest alone)
+        assert!(visemes().values().all(|k| k.first().is_some_and(|f| f.0 == 0.0)), "a viseme track that does not start with the take");
+        assert!(visemes().values().filter(|k| k.len() >= 2).count() + 1 >= visemes().len());
     }
 
     #[test]
