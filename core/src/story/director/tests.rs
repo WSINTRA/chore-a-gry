@@ -508,6 +508,56 @@ fn his_lines_in_a_talk_are_shot_over_the_shoulder_of_whom_he_talks_to() {
     assert!(shot, "never got to his line: {}", d.snapshot());
 }
 
+/// M12, "closer on lines": a conversation opens on its wider shot, then each line is a medium
+/// close-up of the speaker over the other's shoulder, long enough a lens for the mouth to read
+/// (a full speech opening 20 px or more of a 720-line picture), and a choice goes wide again.
+#[test]
+fn a_talk_goes_in_close_on_whoever_speaks() {
+    let id = "11-the-road-back";
+    let mut sim = Sim::new(20265);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_stage_id") == "hide" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    d.goto(&mut sim);
+    let (mut opening, mut close, mut lines) = (false, 0, std::collections::BTreeSet::new());
+    let (mut since, mut last, mut first) = (0.0, String::new(), None::<String>);
+    for _ in 0..900 {
+        d.update(&mut sim, DT);
+        if field(&d, "story_mode") != "talk" {
+            continue;
+        }
+        let line = field(&d, "story_line");
+        if line.is_empty() {
+            continue;
+        }
+        since = if line == last { since + DT } else { 0.0 };
+        last = line.clone();
+        let first = first.get_or_insert_with(|| line.clone()).clone();
+        let Some((_, _, fov)) = d.camera else { continue };
+        let px: f32 = field(&d, "story_mouth_px").parse().unwrap();
+        if line == first && since < 1.0 {
+            assert!((fov - lens_fov(40.0)).abs() < 1e-3, "the talk opens wide");
+            opening = true;
+        }
+        if line != first && since > 0.3 {
+            assert!(fov < lens_fov(40.0) - 1e-3, "line {line} is not shot closer");
+            assert!(px >= 20.0, "line {line}: the mouth is {px:.0} px");
+            close += 1;
+            lines.insert(line);
+        }
+        if since > 1.5 {
+            d.next();
+        }
+    }
+    assert!(opening && close > 30 && lines.len() >= 3, "opening {opening}, {close} close frames over {} lines", lines.len());
+}
+
 /// A scene that keeps a road clear (`clear`, the viaduct's deck in 11, P47): no traffic is sent
 /// onto it while it runs, what is on it goes when a cut scene begins, and it is open again after.
 #[test]
@@ -1019,10 +1069,17 @@ fn the_homecoming_has_its_bale_its_fire_and_the_cobs_out_in_the_intake() {
     run(&mut d, &mut sim, 40.0);
     let (fx, fz, _) = d.mark("fire").unwrap();
     let (hx, hz, _) = d.mark("horses").unwrap();
-    let near: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - hx).hypot(h.z - hz) < 120.0).map(|h| (h.x, h.z)).collect();
-    assert!(near.len() >= 2, "no cobs about the camp: {near:?}");
-    for (x, z) in near {
-        assert!((x - hx).hypot(z - hz) < 25.0, "a cob {:.0} m from the intake, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
+    // the loose cobs stay up on the ridge by their mark; the tethered ones graze the pitch's
+    // edges, clear of the fire
+    let loose: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam > 0.0).map(|h| (h.x, h.z)).collect();
+    assert!(loose.len() >= 2, "no cobs out on the ridge: {loose:?}");
+    for (x, z) in loose {
+        assert!((x - hx).hypot(z - hz) < 25.0, "a loose cob {:.0} m from its mark, {:.0} m from the fire", (x - hx).hypot(z - hz), (x - fx).hypot(z - fz));
+    }
+    let tethered: Vec<(f32, f32)> = sim.horses.iter().filter(|h| (h.x - fx).hypot(h.z - fz) < 120.0 && h.spot.roam == 0.0).map(|h| (h.x, h.z)).collect();
+    assert!(!tethered.is_empty(), "no cobs on their tethers at the camp");
+    for (x, z) in tethered {
+        assert!((x - fx).hypot(z - fz) > 4.0, "a tethered cob {:.1} m from the fire", (x - fx).hypot(z - fz));
     }
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
@@ -1064,19 +1121,32 @@ fn a_recorded_line_moves_the_mouth_only_while_its_take_plays() {
     assert_eq!(take, "06-market-day.s1");
     assert!(crate::story::mouth::has(&take), "no track for {take}");
     let sophi = d.run.as_ref().unwrap().actors.iter().find(|a| a.cast == "sophi").unwrap().id;
-    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| {
+    let perf = |d: &mut Director, sim: &mut Sim, pos: f32| {
         d.voice = (take.clone(), pos);
         d.update(sim, DT);
         assert_eq!(field(d, "story_line"), "s1");
-        sim.acting.perf(sophi).talk
+        sim.acting.perf(sophi)
     };
+    let talk = |d: &mut Director, sim: &mut Sim, pos: f32| opening(&perf(d, sim, pos));
     assert_eq!(talk(&mut d, &mut sim, -1.0), 0.0, "shut before the take plays");
-    assert!(talk(&mut d, &mut sim, loudest(&take)) > 0.6, "open where the take is loudest");
+    assert!((0..80).any(|i| talk(&mut d, &mut sim, i as f32 * 0.05) > 0.35), "open (5 degrees or more) in the take");
+    // the take's shapes (M8): where Rhubarb heard an m, b or p the lips are pressed together
+    use crate::story::mouth;
+    assert!(mouth::has_visemes(&take));
+    let a = (0..600).map(|i| i as f32 / 100.0).find(|t| mouth::viseme(&take, t + mouth::LEAD).unwrap().press == 1.0).expect("an m, b or p in the take");
+    let p = perf(&mut d, &mut sim, a);
+    assert!(p.mouth.press == 1.0 && p.talk == 0.0, "{:?}", p.mouth);
     assert_eq!(talk(&mut d, &mut sim, 30.0), 0.0, "shut after it has ended");
+    assert_eq!(perf(&mut d, &mut sim, 30.0).mouth, Default::default());
     // the page playing some other take says nothing of this one
     d.voice = ("06-market-day.l1".into(), loudest(&take));
     d.update(&mut sim, DT);
-    assert_eq!(sim.acting.perf(sophi).talk, 0.0);
+    assert_eq!(opening(&sim.acting.perf(sophi)), 0.0);
+}
+
+/// How far speech has a mouth open: by loudness or by the shape of a viseme.
+fn opening(p: &crate::gesture::Perform) -> f32 {
+    p.talk.max(p.mouth.jaw)
 }
 
 /// The lines of a conversation over a ride move the mouths too: hers at the wheel, his in the
@@ -1092,10 +1162,13 @@ fn whoever_speaks_on_a_ride_moves_their_mouth() {
     for _ in 0..3000 {
         let line = field(&d, "story_line");
         if let Some(take) = d.speaking_take().filter(|_| !seen.contains(&line)) {
-            d.voice = (take.clone(), loudest(&take));
-            d.update(&mut sim, DT);
-            let talk = if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf.talk } else { sim.driven.as_ref().expect("she is driving").perf.talk };
-            assert!(talk > 0.6, "{take}: the mouth at {talk} where the take is loudest");
+            let mut talk = 0.0f32;
+            for i in 0..30 {
+                d.voice = (take.clone(), i as f32 * 0.05);
+                d.update(&mut sim, DT);
+                talk = talk.max(opening(&if line.starts_with("r2") || line.starts_with("r5") { sim.player.perf } else { sim.driven.as_ref().expect("she is driving").perf }));
+            }
+            assert!(talk > 0.25, "{take}: the mouth no more than {talk} open in its first 1.5 s");
             seen.push(line);
         }
         d.voice = (String::new(), -1.0);
@@ -1135,4 +1208,258 @@ fn a_cut_held_for_its_last_take_ends_when_the_take_does() {
     assert_ne!(field(&d, "story_stage_id"), "lesson", "the lesson is still held after {t:.0} s: {}", d.snapshot());
     // (it ran its 46 s and held about half a second more for k9: at most TAKE_HOLD)
     assert!((46.3..50.5).contains(&t), "the lesson took {t:.1} s");
+}
+
+/// PLAY-AS: the horsebox is played as Sophi, on her own model with his controls; Ladjo is kept
+/// (his money, his guns, where he was) and is himself again, as he was, when it is over.
+#[test]
+fn the_horsebox_is_played_as_sophi_and_ladjo_comes_back_as_he_was() {
+    let mut sim = Sim::new(20261);
+    let (x0, z0) = (sim.player.x, sim.player.z);
+    sim.player.cash = 55;
+    sim.player.weapon = 2;
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "09-the-horsebox", true), "{:?}", d.errors);
+    assert_eq!(d.me(), "sophi");
+    let sophi = look_of("sophi");
+    assert!(sophi.is_some());
+    assert_eq!(sim.player.look, sophi, "not played as Sophi");
+    assert_eq!((sim.player.cash, sim.player.weapon), (0, 0), "she has his money or his gun");
+    assert!((sim.player.x - x0).hypot(sim.player.z - z0) > 500.0, "not at Gill Head");
+    // stopped, he is Ladjo where he was
+    d.stop(&mut sim);
+    assert_eq!(sim.player.look, None);
+    assert_eq!((sim.player.cash, sim.player.weapon), (55, 2));
+    assert!((sim.player.x - x0).hypot(sim.player.z - z0) < 0.01, "not back where he was");
+    // played through, the horses are off The Green and the next scene has him back under its dip
+    // (what comes before it taken as done, as `story start` does)
+    for sc in story().scenes.iter().take_while(|s| s.id != "09-the-horsebox") {
+        d.st.done.insert(sc.id.clone());
+    }
+    assert!(d.start(&mut sim, "09-the-horsebox", true));
+    for _ in 0..80 {
+        if d.st.done.contains("09-the-horsebox") {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    assert!(d.st.done.contains("09-the-horsebox"), "{}", d.snapshot());
+    assert_eq!(sim.player.look, sophi, "Ladjo came back before the dip");
+    for _ in 0..200 {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        if d.scene_id() == Some("10-the-warehouse") {
+            break;
+        }
+    }
+    assert_eq!(d.scene_id(), Some("10-the-warehouse"));
+    assert_eq!(sim.player.look, None, "still Sophi in the store room");
+    assert_eq!(d.me(), "ladjo");
+    assert_eq!((sim.player.cash, sim.player.weapon), (55, 2));
+    assert!(d.st.flags.contains("cob.gone") && d.st.flags.contains("mare.gone"));
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// `lead`: the cob walks off his tether up to the horsebox at a walk and is shut in, and stays
+/// away with `cob.gone`.
+#[test]
+fn a_led_horse_walks_up_into_the_box_and_stays_away() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "09-the-horsebox", true), "{:?}", d.errors);
+    for _ in 0..40 {
+        if field(&d, "story_stage_id") == "cob" {
+            break;
+        }
+        d.skip(&mut sim);
+        d.update(&mut sim, DT);
+    }
+    // (on The Green, by his tether)
+    d.goto(&mut sim);
+    for _ in 0..90 {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        if field(&d, "story_stage_id") == "loadcob" {
+            break;
+        }
+    }
+    assert_eq!(field(&d, "story_stage_id"), "loadcob");
+    let cob = |sim: &Sim| sim.horses.iter().find(|h| h.spot.home).map(|h| (h.x, h.z, h.away, h.speed)).unwrap();
+    let (x0, z0, away0, _) = cob(&sim);
+    assert!(!away0, "the cob is not on his tether to begin with");
+    let (bx, bz, _) = d.mark("boxin").unwrap();
+    let mut top = 0.0f32;
+    for _ in 0..(30.0 / DT) as usize {
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        let (_, _, away, speed) = cob(&sim);
+        top = top.max(speed);
+        if away {
+            break;
+        }
+    }
+    let (x, z, away, _) = cob(&sim);
+    assert!(away, "the cob never got into the box");
+    assert!((x - bx).hypot(z - bz) < 0.6 && (x - x0).hypot(z - z0) > 10.0, "he was shut in at {x:.1},{z:.1}, not at the box");
+    assert!(top > 0.8 && top < 2.0, "not a walk: {top}");
+    run(&mut d, &mut sim, 3.0);
+    assert!(cob(&sim).2, "the cob came back out");
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
+}
+
+/// A recorded take that runs on past the end of its cut scene holds the last picture for a few
+/// seconds at most: the timeline's clock stops at its end, and the hold has its own (09's last
+/// line, the narrator's, outlasted the cut and held it for ever in a playthrough).
+#[test]
+fn a_take_longer_than_its_cut_holds_it_a_few_seconds_only() {
+    let mut sim = Sim::new(20261);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, "09-the-exchange", true), "{:?}", d.errors);
+    for _ in 0..20 {
+        if field(&d, "story_mode") == "cut" {
+            break;
+        }
+        d.goto(&mut sim);
+        run(&mut d, &mut sim, 1.0);
+        if field(&d, "story_mode") != "cut" {
+            d.skip(&mut sim);
+            d.update(&mut sim, DT);
+        }
+    }
+    assert_eq!(field(&d, "story_mode"), "cut", "{}", d.snapshot());
+    d.take_length("09-the-exchange.n3", 30.0);
+    d.seek(&mut sim, 80.0);
+    d.play();
+    run(&mut d, &mut sim, 8.0 + 4.0 + 1.0);
+    assert!(d.st.done.contains("09-the-exchange"), "the cut is still held: {}", d.snapshot());
+}
+
+/// The game's hour as the shell keeps it: what the director asks for (`Out::Hour`, `Out::Clock`)
+/// told back to it, as `story::Scenes::after_story` does.
+fn shell_hour(d: &mut Director) {
+    for o in std::mem::take(&mut d.out) {
+        match o {
+            Out::Hour(h) => d.hour = h.rem_euclid(24.0),
+            Out::Clock(h) => d.hour = (d.hour + h).rem_euclid(24.0),
+            _ => {}
+        }
+    }
+}
+
+/// Runs the director and the game, the hour kept as the shell keeps it.
+fn live(d: &mut Director, sim: &mut Sim, secs: f32) {
+    for _ in 0..(secs / DT).round() as usize {
+        sim.step(&Input::default(), DT);
+        d.update(sim, DT);
+        shell_hour(d);
+    }
+}
+
+/// Skips the scene under way to its end.
+fn skip_out(d: &mut Director, sim: &mut Sim, id: &str) {
+    for _ in 0..120 {
+        if d.st.done.contains(id) {
+            return;
+        }
+        d.skip(sim);
+        d.update(sim, DT);
+        shell_hour(d);
+    }
+    panic!("{id} not done: {}", d.snapshot());
+}
+
+/// "Till the fair" (days.rs): the calendar from the day of the offer to the fair, a day moved on
+/// only by sleeping at the varder; each day's errands offered (chores of a morning, the evening
+/// with Abraham on its day) and begun with F where they start; 05 on Wednesday's evening (after
+/// the lesson, or when he turns in without it); 06 once the days have run out; the wagon's
+/// regular greets him at her board once a day.
+#[test]
+fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days() {
+    let mut sim = Sim::new(20269);
+    let mut d = Director::default();
+    d.hour = 12.0;
+    d.set_day(&mut sim, "mon");
+    shell_hour(&mut d);
+    live(&mut d, &mut sim, 0.2);
+    assert_eq!(d.day_text().as_deref(), Some("Monday, four days till the fair"));
+    assert_eq!(field(&d, "story_day"), "mon");
+    assert!(d.ui(&sim).unwrap_or_else(|| d.ui_last.clone()).contains("\"day\":\"Monday, four days till the fair\""));
+    // no scene waits on a Monday: 05 and 06 hold to their days
+    assert_eq!(d.scene_id(), None);
+    assert!(field(&d, "story_offers").contains("days-chores") && !field(&d, "story_offers").contains("days-tue"));
+    // Maureen greets him at the wagon's board, once a day
+    teleport(&mut sim, crate::jobs::CAMP_BOARD.0, crate::jobs::CAMP_BOARD.1 - 1.0, 0.0);
+    d.out.clear();
+    live(&mut d, &mut sim, 0.3);
+    assert_eq!(field(&d, "story_bark"), "g-maureen", "{}", d.snapshot());
+    assert!(d.ui(&sim).unwrap_or_else(|| d.ui_last.clone()).contains("Maureen"));
+    // F at the hearth begins the morning's chores; done, they are not offered again today
+    d.set_want(&sim, "days-chores");
+    d.goto(&mut sim);
+    live(&mut d, &mut sim, 0.2);
+    assert_eq!(field(&d, "story_offer"), "days-chores", "{}", d.snapshot());
+    assert_eq!(sim.prompt, "Morning chores");
+    let mut f = Input { use_pressed: true, ..Default::default() };
+    d.input(&mut f, 0);
+    assert!(!f.use_pressed, "F went to the game as well");
+    sim.step(&f, DT);
+    d.update(&mut sim, DT);
+    assert_eq!(d.scene_id(), Some("days-chores"));
+    let standing = d.st.standing.get("estate").copied().unwrap_or(0);
+    skip_out(&mut d, &mut sim, "days-chores");
+    assert_eq!(d.st.standing.get("estate").copied().unwrap_or(0), standing + 1);
+    live(&mut d, &mut sim, 0.2);
+    assert!(!field(&d, "story_offers").contains("days-chores"));
+    // the bed: F at the back of the varder; the night passes under a dip, and it is Tuesday
+    // morning at the varder, the chores offered again and Tuesday's evening with Abraham
+    d.set_want(&sim, "bed");
+    d.goto(&mut sim);
+    live(&mut d, &mut sim, 0.2);
+    assert_eq!(field(&d, "story_offer"), "bed");
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.day_text().as_deref(), Some("Tuesday, three days till the fair"));
+    assert!((d.hour - 7.0).abs() < 1e-3, "woke at {}", d.hour);
+    assert!(d.st.flags.contains("evening.mon"));
+    let offers = field(&d, "story_offers");
+    assert!(offers.contains("days-chores") && offers.contains("days-tue"), "{offers}");
+    // the evening with Abraham begins under a dip to its hour, and teaches its word
+    d.begin_errand(&mut sim, story().scene_index("days-tue").unwrap());
+    assert_eq!(d.scene_id(), None, "the evening began in front of him");
+    live(&mut d, &mut sim, 1.5);
+    assert_eq!(d.scene_id(), Some("days-tue"));
+    assert!((d.hour - 18.5).abs() < 1e-3);
+    // (played, not skipped: the word is learned on a line)
+    for _ in 0..400 {
+        if d.st.done.contains("days-tue") {
+            break;
+        }
+        d.goto(&mut sim);
+        d.next();
+        live(&mut d, &mut sim, 0.1);
+    }
+    assert!(d.st.known("diklo") && d.st.flags.contains("hook.evening-tue"));
+    live(&mut d, &mut sim, 0.2);
+    assert!(!field(&d, "story_offers").contains("days-chores"), "chores offered in the evening");
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(field(&d, "story_day"), "wed");
+    // Wednesday: turning in early brings the evening, and with it 05, under the same dip
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.scene_id(), Some("05-crossing-over"), "{}", d.snapshot());
+    assert_eq!(field(&d, "story_day"), "wed");
+    skip_out(&mut d, &mut sim, "05-crossing-over");
+    live(&mut d, &mut sim, 0.5);
+    assert_eq!(d.scene_id(), None, "something followed 05 before the fair");
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.day_text().as_deref(), Some("Thursday, the fair's tomorrow"));
+    // Thursday night: the days run out, and the fair's day begins with 06
+    d.sleep();
+    live(&mut d, &mut sim, 3.5);
+    assert_eq!(d.scene_id(), Some("06-market-day"), "{}", d.snapshot());
+    assert_eq!(d.day_text().as_deref(), Some("Friday, the day of the fair"));
+    assert!(d.errors.is_empty(), "{:?}", d.errors);
 }

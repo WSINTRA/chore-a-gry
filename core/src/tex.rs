@@ -8,6 +8,8 @@
 use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
+mod fronts;
+
 pub(crate) type C3 = [f32; 3];
 
 pub fn hx(hex: u32) -> C3 {
@@ -335,6 +337,7 @@ fn glyph(ch: char) -> Option<&'static [u8; 7]> {
         ',' => Some(&FONT_MARKS[3]),
         '/' => Some(&FONT_MARKS[4]),
         ':' => Some(&FONT_MARKS[5]),
+        '\u{a3}' => Some(&FONT_MARKS[6]),
         _ => None,
     }
 }
@@ -381,14 +384,15 @@ const FONT_DIGITS: [[u8; 7]; 10] = [
     [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
     [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
 ];
-/// Apostrophe, hyphen, full stop, comma, stroke, colon.
-const FONT_MARKS: [[u8; 7]; 6] = [
+/// Apostrophe, hyphen, full stop, comma, stroke, colon, pound sign.
+const FONT_MARKS: [[u8; 7]; 7] = [
     [0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00],
     [0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00],
     [0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C],
     [0x00, 0x00, 0x00, 0x00, 0x0C, 0x04, 0x08],
     [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
     [0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00],
+    [0x06, 0x09, 0x08, 0x1E, 0x08, 0x08, 0x1F],
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -671,6 +675,19 @@ pub(crate) const F_TAXI: usize = 28;
 pub(crate) const F_BINGO: usize = 29;
 pub(crate) const F_BILLBOARD: usize = 30;
 pub(crate) const F_TOWER_BASE: usize = 31;
+/// Atlas 3 (`T_ATLAS3`, `fronts.rs`): 3 x 5 slots of 682.7 x 409.6, one shop front of 6 x 3.6 m
+/// each at 114 px to the metre both ways, so that lettering is square.
+pub(crate) const F_BARBER: usize = 32;
+pub(crate) const F_BOOKIES_B: usize = 33;
+pub(crate) const F_BOOKIES_C: usize = 34;
+pub(crate) const F_CRYSTALS: usize = 35;
+pub(crate) const F_BOOKS: usize = 36;
+pub(crate) const F_LAUNDERETTE: usize = 37;
+pub(crate) const F_VIDEO: usize = 38;
+pub(crate) const F_CHARITY: usize = 39;
+pub(crate) const F_PARMOS: usize = 40;
+pub(crate) const F_SHAWARMA: usize = 41;
+pub(crate) const F_CHEGGS: usize = 42;
 
 /// (texture id, u0, v0, u1, v1) of a facade slot.
 pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
@@ -678,6 +695,10 @@ pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
     if slot < 16 {
         let (c, r) = ((slot % 4) as f32, (slot / 4) as f32);
         (T_ATLAS1, c * 0.25 + e, r * 0.25 + e, c * 0.25 + 0.25 - e, r * 0.25 + 0.25 - e)
+    } else if slot >= F_BARBER {
+        let s = slot - F_BARBER;
+        let (c, r) = ((s % 3) as f32 / 3.0, (s / 3) as f32 / 5.0);
+        (T_ATLAS3, c + e, r + e, c + 1.0 / 3.0 - e, r + 0.2 - e)
     } else {
         let s = slot - 16;
         let (c, r) = ((s % 4) as f32, (s / 4) as f32);
@@ -688,6 +709,10 @@ pub fn slot_uv(slot: usize) -> (usize, f32, f32, f32, f32) {
 fn painter<'a>(im: &'a mut Img, slot: usize, wm: f32, hm: f32) -> P<'a> {
     let (ox, oy, pw, ph) = if slot < 16 {
         ((slot % 4) as f32 * 512.0, (slot / 4) as f32 * 512.0, 512.0, 512.0)
+    } else if slot >= F_BARBER {
+        let s = slot - F_BARBER;
+        let (pw, ph) = (2048.0 / 3.0, 2048.0 / 5.0);
+        ((s % 3) as f32 * pw, (s / 3) as f32 * ph, pw, ph)
     } else {
         let s = slot - 16;
         ((s % 4) as f32 * 512.0, (s / 4) as f32 * 256.0, 512.0, 256.0)
@@ -1236,7 +1261,29 @@ pub(crate) const T_SHEEP_DARK: usize = T_SHEEP + 2;
 pub(crate) const T_SHEEP_LAMB: usize = T_SHEEP + 3;
 /// The town bus's atlas (assets/bus.py, `meshgen::car_tex`), after every other slot.
 pub const T_BUS: usize = T_SHEEP + 4;
-pub const T_COUNT: usize = T_BUS + 1;
+/// The atlases of the named cast who have models after the townspeople's (`meshgen::cast_person`:
+/// the lads, the dealer, Brenda), after every other slot.
+pub const T_CAST_MORE: usize = T_BUS + 1;
+/// The third facade atlas: the shop fronts that came after the first two were full (`fronts.rs`),
+/// after every other slot so that adding it renumbered nothing.
+pub const T_ATLAS3: usize = T_CAST_MORE + crate::meshgen::CAST_MORE;
+/// The townsfolk's atlases (`meshgen::FOLK`, assets/people.py) and what they carry
+/// (`meshgen::folk_props`), after every other slot.
+pub const T_FOLK: usize = T_ATLAS3 + 1;
+pub const T_FOLK_PROP: usize = T_FOLK + crate::meshgen::FOLK_COUNT;
+/// The stray dogs' coats (assets/hound.py's variants, on the running dog's mesh and unwrap): a
+/// brindle mongrel, a black-and-tan terrier cross, a scruffy grey (`STRAY_COATS`), after every
+/// other slot.
+pub(crate) const T_STRAY_BRINDLE: usize = T_FOLK_PROP + 1;
+pub(crate) const T_STRAY_TERRIER: usize = T_FOLK_PROP + 2;
+pub(crate) const T_STRAY_GREY: usize = T_FOLK_PROP + 3;
+/// The Quarry's cover (`roads::hill::Cover`, generated; after every other slot): bracken, high and
+/// green in August; bare trampled sandstone grit and peat (the top, the worn paths); the crag's
+/// jointed sandstone and its scree.
+pub const T_BRACKEN: usize = T_STRAY_GREY + 1;
+pub const T_SCAR: usize = T_STRAY_GREY + 2;
+pub const T_CRAG: usize = T_STRAY_GREY + 3;
+pub const T_COUNT: usize = T_CRAG + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1289,6 +1336,8 @@ pub fn is_car(t: usize) -> bool {
 pub const HORSE_COATS: [usize; 4] = [T_HORSE, T_HORSE_BAY, T_HORSE_SKEW, T_HORSE_GREY];
 /// Sheep colours, indexed by `world::SheepSpot::coat`: Mule, Swaledale, muddy, lamb.
 pub const SHEEP_COATS: [usize; 4] = [T_SHEEP, T_SHEEP_SWALE, T_SHEEP_DARK, T_SHEEP_LAMB];
+/// The stray dogs' coats, indexed by `strays::Stray::coat`.
+pub const STRAY_COATS: [usize; 3] = [T_STRAY_BRINDLE, T_STRAY_TERRIER, T_STRAY_GREY];
 
 /// Metres covered by one repeat of each tiling texture (u, v).
 pub fn tile_m(t: usize) -> (f32, f32) {
@@ -1317,6 +1366,9 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_STONE => (2.4, 1.2),
         T_BANK => (5.0, 5.0),
         T_WETSAND => (8.0, 8.0),
+        T_BRACKEN => (5.0, 5.0),
+        T_SCAR => (4.0, 4.0),
+        T_CRAG => (4.0, 4.0),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -1673,6 +1725,81 @@ fn moor_tile() -> TexOut {
     out(&im, 3.5, true, 0.95)
 }
 
+fn bracken_tile() -> TexOut {
+    // bracken in August: a deep tangle of green fronds, a few going rusty, dark gaps between
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 251);
+        let a = fbm(u, v, 6, 4, 252);
+        let b = fbm(u + 0.37, v, 14, 3, 253);
+        // fronds: little diagonal strokes
+        let frond = (((u * 64.0 + v * 40.0).fract() - 0.5).abs() * 2.0).powf(3.0) * h2((u * 32.0) as i32, (v * 48.0) as i32, 254);
+        let mut c = mix3(hx(0x2a3e12), hx(0x5c7826), 0.25 + 0.6 * a + 0.3 * frond);
+        if b > 0.66 {
+            c = mix3(c, hx(0x9a6a2e), ((b - 0.66) * 3.0).min(0.7));
+        }
+        if a < 0.28 {
+            c = mix3(c, hx(0x1e2a12), ((0.28 - a) * 4.0).min(0.8));
+        }
+        (mul(c, 0.78 + 0.35 * g), 0.25 + 0.55 * a + 0.2 * frond)
+    });
+    out(&im, 3.5, true, 0.9)
+}
+
+fn scar_tile() -> TexOut {
+    // a worn path or the trampled top: pale sandstone grit and broken flags, black peat between,
+    // tufts of grass hanging on
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 261);
+        let a = fbm(u, v, 5, 4, 262);
+        let grit = h2((x / 2.0) as i32, (y / 2.0) as i32, 263);
+        let flag = fbm(u + 0.5, v + 0.2, 9, 2, 264);
+        let mut c = mix3(hx(0x9a8a6c), hx(0xc8b896), a);
+        let mut h = 0.4 + 0.2 * a;
+        if a < 0.36 {
+            c = mix3(c, hx(0x2c241c), ((0.36 - a) * 5.0).min(0.9));
+            h = 0.25;
+        }
+        if flag > 0.62 {
+            c = mix3(c, hx(0xb8a888), 0.6);
+            h = 0.7 + 0.2 * (flag - 0.62);
+        }
+        if fbm(u, v + 0.6, 7, 3, 265) > 0.7 {
+            c = mix3(c, hx(0x6a7a3a), 0.7);
+        }
+        (mul(c, 0.8 + 0.25 * g + 0.1 * grit), h + 0.1 * grit)
+    });
+    out(&im, 3.0, true, 0.95)
+}
+
+fn crag_tile() -> TexOut {
+    // the crag's sandstone: buff and honey beds split by joints, weathered darker and greened at
+    // the edges, rusty iron staining down the faces
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 271);
+        let beds = 5.0;
+        let row = (v * beds).floor();
+        let fy = (v * beds).fract();
+        let wob = fbm(u, v, 4, 3, 272);
+        let n = 2.0 + (h2(row as i32, 1, 273) * 3.0).floor();
+        let bx = u * n + h2(row as i32, 2, 273) + wob * 0.2;
+        let fx = bx.fract();
+        let r = h2(bx.floor() as i32, row as i32, 274);
+        let mut c = mul(mix3(hx(0x9c8462), hx(0xc4aa80), r), 0.82 + 0.3 * wob);
+        let stain = fbm(u * 0.5, v * 3.0, 6, 3, 275);
+        if stain > 0.6 {
+            c = mix3(c, hx(0x8a5a32), ((stain - 0.6) * 2.5).min(0.6));
+        }
+        let lichen = fbm(u, v, 11, 2, 276);
+        if lichen > 0.68 {
+            c = mix3(c, hx(0x8a9070), 0.5);
+        }
+        let joint = fx < 0.035 || fy < 0.06;
+        let e = (fx - 0.035).min(1.0 - fx).min(fy - 0.06).min(1.0 - fy).max(0.0);
+        (mul(c, if joint { 0.35 } else { 0.85 + 0.25 * g }), if joint { 0.1 } else { 0.45 + 0.4 * (e * 5.0).min(1.0) + 0.1 * r })
+    });
+    out(&im, 5.0, true, 0.95)
+}
+
 fn wet_sand_tile() -> TexOut {
     // the same sand, darkened and smoothed by the water standing in it
     let mut o = sand_tile();
@@ -1799,12 +1926,16 @@ pub fn generate(t: usize) -> TexOut {
         T_PIEBALD => piebald_tile(),
         T_ATLAS1 => atlas1(),
         T_ATLAS2 => atlas2(),
+        T_ATLAS3 => fronts::atlas3(),
         T_FIELD => field_tile(),
         T_CROP => crop_tile(),
         T_MOOR => moor_tile(),
         T_STONE => stone_tile(),
         T_BANK => bank_tile(),
         T_WETSAND => wet_sand_tile(),
+        T_BRACKEN => bracken_tile(),
+        T_SCAR => scar_tile(),
+        T_CRAG => crag_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -1860,9 +1991,10 @@ mod tests {
     }
 
     /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
-    /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`).
+    /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
+    /// facade atlas.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -1870,7 +2002,11 @@ mod tests {
     /// added, replaced or re-graded, updates its line: run
     /// `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
     /// and copy the table it prints.
-    const GOLDEN: [u64; 33] = [
+    /// Grown: the third facade atlas was added (`T_ATLAS3`, `tex/fronts.rs`), after the newer
+    /// surface slots; every other line as it was (the first two atlases are drawn as before).
+    /// Re-blessed: T_ATLAS3's line as takeaways join its free slots (Parmos, Cedar Grill,
+    /// Cheggs), nothing else.
+    const GOLDEN: [u64; 34] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
@@ -1904,7 +2040,32 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
+        0xd6f173f2488fac87, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; Parmos reads "Skelby's famous parmo")
     ];
+
+    /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look
+    /// at: `TEX_DUMP=<id or atlasN> TEX_DUMP_TO=<file.ppm> cargo test -p chore_core --release dump_texture -- --ignored`.
+    #[test]
+    #[ignore]
+    fn dump_texture() {
+        let (Ok(id), Ok(to)) = (std::env::var("TEX_DUMP"), std::env::var("TEX_DUMP_TO")) else { return };
+        let id = match id.as_str() {
+            "atlas1" => T_ATLAS1,
+            "atlas2" => T_ATLAS2,
+            "atlas3" => T_ATLAS3,
+            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3"),
+        };
+        let o = generate(id);
+        let ppm = |b: &[u8]| {
+            let mut v = format!("P6 {} {} 255\n", o.w, o.h).into_bytes();
+            v.extend(b.chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
+            v
+        };
+        std::fs::write(&to, ppm(&o.rgba)).unwrap();
+        if let Some(e) = &o.emission {
+            std::fs::write(format!("{to}.em.ppm"), ppm(e)).unwrap();
+        }
+    }
 
     /// Characterisation: every texture slot is drawn with what it was (the files of the
     /// photographic sets, or what `generate` makes).

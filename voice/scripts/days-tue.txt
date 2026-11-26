@@ -1,0 +1,41 @@
+VOICE SCRIPT: days-tue "An evening with Abraham" (act 1, beat 4)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/days-tue.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+6 takes, 0 recorded.
+
+take     days-tue.e1
+speaker  Abraham (abraham)
+line     You came back, then. Sit down, the kettle's on.
+file     voice/takes/days-tue.e1.wav  (not recorded yet)
+
+take     days-tue.e2
+speaker  Abraham (abraham)
+line     That red thing round your neck. That's a diklo.
+romanes  diklo = DIK-lo (neckerchief)
+note     pointing with his mug
+file     voice/takes/days-tue.e2.wav  (not recorded yet)
+
+take     days-tue.e3
+speaker  Ladjo (ladjo)
+line     My dad's. They gave it me back with my bootlaces.
+note     dry
+file     voice/takes/days-tue.e3.wav  (not recorded yet)
+
+take     days-tue.e4
+speaker  Abraham (abraham)
+line     Then wear it like he did. Knot to the side, not under your chin like a cowboy.
+note     amused, and meaning it
+file     voice/takes/days-tue.e4.wav  (not recorded yet)
+
+take     days-tue.e5
+speaker  Ladjo (ladjo)
+line     diklo.
+romanes  diklo = DIK-lo (neckerchief)
+note     trying it
+file     voice/takes/days-tue.e5.wav  (not recorded yet)
+
+take     days-tue.e6
+speaker  Abraham (abraham)
+line     One word a night, mind. Same as the tea: too much and you'll not sleep.
+file     voice/takes/days-tue.e6.wav  (not recorded yet)
+

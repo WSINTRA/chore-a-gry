@@ -1,0 +1,48 @@
+# The week before the fair (director/days.rs): Tuesday's evening with Abraham at the allotments.
+# One lesson, one word: diklo, the red neckerchief he wears. An errand: offered on Tuesday only,
+# begun with F at the allotment gate (at a later hour, under a dip to the evening).
+# Hook: as it ends it sets `hook.evening-tue`; a telling written as its own scene slots in after
+# this evening with `needs flag:hook.evening-tue`.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene days-tue
+title "An evening with Abraham"
+act 1
+beat 4
+draft
+errand
+needs 04-the-old-man flag:today.tue
+time 18.5
+start gate
+
+place allot "Pigeon Bank Allotments"
+
+# as in 04-the-old-man: front <right> <forward> from the allotment gate, looking in
+mark gate    allot front  0    3
+mark seat    allot front  3.4 12.2
+mark stand   allot front  1.5 10.3
+mark butt    allot front  6.5 14.5
+mark brazier allot front  4.6 10.4
+
+prop bale bale at seat
+prop brazier brazier at brazier
+prop butt butt at butt
+cast abraham at seat face stand pose sit-bale gesture mug face warm
+
+# ------------------------------------------------------------------ stages
+
+stage lesson talk abraham lesson
+  text "Abraham, at the allotments"
+
+done flag hook.evening-tue
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue lesson
+  say e1 abraham "You came back, then. Sit down, the kettle's on." face warm gesture mug
+  say e2 abraham "That red thing round your neck. That's a {diklo}." note "pointing with his mug" gesture point then learn diklo
+  say e3 ladjo "My dad's. They gave it me back with my bootlaces." note "dry" face wary gesture pockets
+  say e4 abraham "Then wear it like he did. Knot to the side, not under your chin like a cowboy." note "amused, and meaning it" face amused gesture explain
+  say e5 ladjo "{diklo}." note "trying it" gesture nod
+  say e6 abraham "One word a night, mind. Same as the tea: too much and you'll not sleep." face warm gesture mug

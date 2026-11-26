@@ -54,3 +54,27 @@
   back cannot flex, so the gallop is all legs and pitch; the hare is small and grey against the
   grass from any distance; the dog and hare pass through sheep-free grass only because coursing
   fields are kept empty.
+- [x] **H5 Stray dogs on the terraces** (the author: "a couple of wild dogs that run around the
+  terraces like we have sheep in the fields"). `core/src/strays.rs`: 23 haunts (a terraced
+  street, an estate road or a back alley each, in Staithe Bank, Kiln Garth, Langrigg Rows and the
+  estates; never the town centre, the front, the docks or the fields) each with a pack of one to
+  three: a brindle lurcher-ish mongrel, a black-and-tan terrier cross (drawn short and stocky), a
+  scruffy grey (`assets/hound.py` coats on the running dog's mesh, `hound_brindle.png`,
+  `hound_blacktan.png`, `hound_grey.png`, at the end of the texture list). They trot the back half
+  of the pavement or the middle of the alley, the others loosely on the leader's trail; sniff at
+  bins and lamp posts, scratch, sit, lie out flat in a sunny spot; cross only when nothing is coming
+  (sat at the kerb till it is), straight over and never back and forth; bark at Ladjo within 7 m
+  (positional `bark`/`yap`, `Fx::SoundAt`) and keep 4.6 m off; scatter when he sprints at them and
+  come back; run beside a passing horse and trap on the pavement, barking, and give it up (nothing
+  is done to the horse). Traffic brakes for them, they hop out of the way and never go under a
+  wheel. Own ids and dice: the told stream changed only by the new snapshot fields (TOLD_DUMP
+  diff). Come on and go only out of sight (`stray_pops` 0); cut sets and roads kept clear by a
+  scene lose them (`Sim::strays_clear`); one mesh each beyond 55 m. Scenario `strays`
+  (`trotting-*`, `close-sniffing`, `close-sitting`, `close-scratching`, `close-lying`,
+  `crossing-car-coming`, `crossing-car-by`, `crossing-over*`, `far`, `chasing-*`, `barking*`,
+  `scattering*`); `strays_off`, `strays_hit`, `stray_pops` stay 0. Core tests in
+  `core/src/strays/tests.rs` (and `soak_every_haunt`, `--ignored`: every haunt two minutes, the
+  longest on a road 1.6 s). Still wrong: the pose is the rigid running dog's, so the terrier is a
+  small lurcher rather than a real terrier and lying on its side reads as a log from a distance;
+  on estate roads they often walk the grass verge rather than the flags; nobody else (the
+  townspeople, other dogs) reacts to them.

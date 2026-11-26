@@ -1,0 +1,63 @@
+# The week before the fair ("You've got till the fair", 03; director/days.rs): the morning's
+# chores at the varder, the camp put right as in 02 (the fire, water, hay for the cob). An errand:
+# offered each morning of the week (before five in the afternoon), begun with F by the hearth,
+# never forced. Its reward is small: a little standing on the estate, and "kushti".
+# Its `bed` mark is where he sleeps (F at the back of the varder, clear of the wagon's board at
+# its door): the calendar's own.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene days-chores
+title "Morning chores"
+act 1
+beat 4
+draft
+errand
+hours 5 17
+needs 04-the-old-man flag:days.on
+start fireside
+
+place green "The Green"
+
+# laid out from the green's middle as in 02-the-green: centre <east> <south> in metres
+mark hearth   green centre -13.4 -17.8
+# where F begins them: a step off the hearth (and clear of the wagon's board at its door)
+mark fireside green centre -12.4 -14.8
+mark butt     green centre -18.5 -19.6
+mark hay      green centre -22.6 -12.4
+mark tether   green centre -11.2  -9.4
+mark bed      green centre -21.6 -16.0
+
+prop haybale bale at hay
+prop butt butt at butt
+
+# ------------------------------------------------------------------ stages
+
+stage fire go hearth 1.5
+  text "Get the {yog|fire} going in the hearth"
+  then burn hearth 300 low
+
+stage water fetch water butt
+  text "{pani|Water} from the butt"
+  then item water 1
+
+stage hay fetch hay hay
+  text "A bale from behind the {varder|wagon}"
+  then item hay 1
+
+stage feed deliver hay tether
+  text "Hay and {pani|water} for the {gry|cob}"
+  then item hay -1; item water -1
+
+stage kushti narrate kushti
+
+done standing estate 1; toast "{kushti}: the camp's right for the day"
+
+# ------------------------------------------------------------------ dialogue
+
+# every morning his word for it, then the line of the day (the calendar's flags, director/days.rs)
+dialogue kushti
+  say k0 ladjo "{kushti}." note "to himself, the camp right; every morning" face warm
+  say k-tue narrator "Every morning that week he did the camp before the Garth was up. Fire, water, hay. A man's yard tells you about him." note "fond; this is how he knew him" if today.tue
+  say k-wed ladjo "There. {kushti}, lad." note "to the cob, a hand on his neck" face warm gesture horse if today.wed
+  say k-thu narrator "The morning after, he fed the cob and kept his back to where the trap had stood." note "quiet; let it sit" if today.thu

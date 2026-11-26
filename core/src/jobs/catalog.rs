@@ -611,7 +611,8 @@ pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usiz
     let o = cell_of(origin.0, origin.1);
     let n = net();
     let mut j = Job::new(kind, seed, origin);
-    j.giver = NAMES[(hash(o.0, o.1, 88 + seed) % 12) as usize].to_string();
+    // a board's work comes from its regular (G8); elsewhere, a neighbour
+    j.giver = super::regular_at(origin).unwrap_or(NAMES[(hash(o.0, o.1, 88 + seed) % 12) as usize]).to_string();
     let bonus = 1.0 + 0.1 * tier as f32;
     match kind {
         JobKind::Chippy => {
@@ -873,7 +874,7 @@ pub(crate) fn build_job(kind: JobKind, seed: u32, origin: (f32, f32), tier: usiz
             let (x, z) = pull_up(k, seed)?;
             j.place = n.layout.places[k].name.clone();
             j.dist = road_dist(origin, (x, z));
-            j.stages.push(Stage::new(format!("Pull up in a motor for {}: he has a ticket for the match", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
+            j.stages.push(Stage::new(format!("Pull up in a motor for {}: there's a ticket for the match", j.giver), vec![Target::at(origin.0, origin.1, 11.0, Mode::Drive).dwell(1.2)]));
             let mut st = Stage::new(format!("Get {} to {} for kick-off, and mind the bumps", j.giver, j.place), vec![Target::at(x, z, 10.0, Mode::Drive).dwell(1.0)]);
             st.timer = Some(30.0 + j.dist / 8.0);
             j.stages.push(st);

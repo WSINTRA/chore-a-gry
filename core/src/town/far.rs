@@ -44,6 +44,42 @@ pub(super) fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) 
     }
 }
 
+/// Kinds of named place that stand on the skyline: the tile each stands in is drawn by the
+/// distant map from anywhere, beyond the far map's square (`skyline_cells`). None yet besides the
+/// hills; a tall landmark seen from across the town (the power station's cooling towers, the
+/// mast on Raven Howe) is one line here, its stand-in being `graph::place_far`'s as ever.
+pub(crate) const SKYLINE_KINDS: &[&str] = &[];
+
+/// The skyline: the tiles the distant map draws wherever the camera is (`render::far`, its own
+/// layer of nodes beside the square of tiles round the camera, so that the client culls it as a
+/// whole when it is out of view): every tile a `hill` covers, and the tiles of the named places
+/// of `SKYLINE_KINDS`. Their stand-ins are the ordinary far tiles (`far_cell`), which lie inside
+/// or under the real things, so nothing pops or shows through when the real tiles load. Not the
+/// camera's far plane: on WebGPU that only ever bounded the culling frustum, which Bevy tests
+/// without its far plane, and the projection has none (`webgpu/src/sky.rs`).
+pub fn skyline_cells() -> &'static Vec<(i32, i32)> {
+    static C: std::sync::OnceLock<Vec<(i32, i32)>> = std::sync::OnceLock::new();
+    C.get_or_init(|| skyline_of(crate::roads::net(), SKYLINE_KINDS))
+}
+
+/// The skyline of a network with these kinds of place on it (`skyline_cells`).
+pub(crate) fn skyline_of(n: &crate::roads::Net, kinds: &[&str]) -> Vec<(i32, i32)> {
+    let mut v = super::quarry::hill_cells(n);
+    for pl in n.layout.places.iter().filter(|p| kinds.contains(&p.kind.as_str())) {
+        // (a site reaches `half` either way from its point, and may lie across tiles)
+        let r = pl.half.max(1.0);
+        let (c0, c1) = (crate::grid::cell_of(pl.x - r, pl.z - r), crate::grid::cell_of(pl.x + r, pl.z + r));
+        for cj in c0.1..=c1.1 {
+            for ci in c0.0..=c1.0 {
+                if !v.contains(&(ci, cj)) {
+                    v.push((ci, cj));
+                }
+            }
+        }
+    }
+    v
+}
+
 /// The stand-in for a cell. Cheap: a few height samples and a handful of boxes.
 pub fn far_cell(ci: i32, cj: i32) -> FarCell {
     super::graph::far_tile(ci, cj)

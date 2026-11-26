@@ -131,7 +131,7 @@ class Sfx {
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q
     f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.2), t + dur)
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * 0.5, dur + 0.05)
+    s.connect(f); f.connect(g); g.connect(this.dest || this.master); s.start(t, Math.random() * 0.5, dur + 0.05)
   }
   tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
     if (!this.ctx) return
@@ -139,7 +139,14 @@ class Sfx {
     const o = c.createOscillator(); o.type = type
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur)
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02)
+    o.connect(g); g.connect(this.dest || this.master); o.start(t); o.stop(t + dur + 0.02)
+  }
+  // a sound from one side of the camera (pan -1 left .. 1 right): the strays' barks
+  playAt(name, v, pan) {
+    if (!this.ctx) return
+    const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(this.master)
+    this.dest = p
+    try { this.play(name, v) } finally { this.dest = null }
   }
   // gunshot = sharp crack + body thump + a short slap-back off the buildings
   gun(v, crack, body, tail) {
@@ -187,6 +194,10 @@ class Sfx {
       case 'crash': this.burst(0.3, 1700, 0.7 * v, 'bandpass', 0.7); this.tone(130, 45, 0.18, 0.4 * v, 'square'); for (const f of [830, 1310, 2140]) this.tone(f, f * 0.96, 0.22, 0.07 * v, 'square'); this.burst(0.5, 4500, 0.2 * v, 'highpass', 1, 0.05); break
       case 'clank': for (const f of [640, 1010, 1730, 2480]) this.tone(f * (0.9 + Math.random() * 0.2), f * 0.9, 0.2, 0.09 * v, 'square'); this.burst(0.08, 2500, 0.3 * v, 'bandpass', 2); this.burst(0.12, 1800, 0.12 * v, 'bandpass', 2, 0.35); break
       case 'thud': this.tone(105, 40, 0.18, 0.6 * v); this.burst(0.12, 500, 0.35 * v); break
+      // the fists (core/src/fight.rs): a punch that lands is a short smack of knuckles on a man,
+      // over the thud; a blocked one only a dull knock on forearms, no crack
+      case 'punch': this.burst(0.035, 2600, 0.42 * v, 'bandpass', 1.1); this.burst(0.06, 1100, 0.3 * v, 'bandpass', 1.4, 0.005); break
+      case 'block': this.burst(0.07, 380, 0.42 * v, 'lowpass', 1.6); this.tone(150, 95, 0.07, 0.22 * v, 'sine'); break
       case 'scream': this.scream(v); break
       case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
       // the moves: a push off the ground, boots coming down, a shoulder going over on the flags
@@ -201,6 +212,8 @@ class Sfx {
       case 'click': this.tone(1200, 900, 0.03, 0.2, 'square'); break
       case 'door': this.burst(0.07, 420, 0.5, 'lowpass', 2); this.tone(140, 80, 0.07, 0.3); break
       case 'latch': this.tone(1500, 900, 0.025, 0.18 * v, 'square'); this.burst(0.04, 1800, 0.25 * v, 'bandpass', 3); this.burst(0.05, 600, 0.2 * v, 'lowpass', 1, 0.05); break
+      // a small dog's yap: higher, shorter, three to the bark's two
+      case 'yap': for (let k = 0; k < 3; k++) { this.tone(780 + Math.random() * 140, 480, 0.055, 0.24 * v, 'sawtooth', k * 0.12); this.burst(0.05, 1700, 0.18 * v, 'bandpass', 2, k * 0.12) } break
       case 'bark': for (let k = 0; k < 2; k++) { this.tone(420 + Math.random() * 80, 230, 0.09, 0.32 * v, 'sawtooth', k * 0.16); this.burst(0.08, 900, 0.25 * v, 'bandpass', 1.5, k * 0.16) } break
       case 'splash': this.burst(0.6, 1400, 0.7 * v, 'lowpass', 0.7); this.burst(0.35, 3500, 0.25 * v, 'highpass', 1, 0.05); break
       case 'creak': this.tone(210, 150, 0.16, 0.12 * v, 'sawtooth'); this.tone(320, 260, 0.1, 0.07 * v, 'sawtooth', 0.09); this.burst(0.05, 500, 0.2 * v, 'lowpass', 2, 0.14); break
@@ -387,7 +400,7 @@ let cashShown = 0
 let places = { lm: [] }
 const mapView = { scale: 1.15, big: false }
 const LM_COLORS = { church: '#fff', market: '#ffd23f', busstation: '#4aa3ff', scrapyard: '#c8661e', football: '#fff', pub: '#ffb45a', postoffice: '#ff5a4a', chippy: '#ffd23f', shops: '#ffd23f',
-  pier: '#f3b0c6', amusements: '#f3b0c6', viaduct: '#d79c80', mast: '#ff5a4a', trig: '#fff', enginehouse: '#c7b5a3', fair: '#ffd23f', coursing: '#cfe8a0', horses: '#cfe8a0', farm: '#e8cf9a' }
+  pier: '#f3b0c6', amusements: '#f3b0c6', viaduct: '#d79c80', mast: '#ff5a4a', trig: '#fff', enginehouse: '#c7b5a3', folly: '#e8d8b0', fair: '#ffd23f', coursing: '#cfe8a0', horses: '#cfe8a0', farm: '#e8cf9a' }
 
 function setMap(big, scale) {
   mapView.big = big; mapView.scale = scale
@@ -560,7 +573,7 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -659,6 +672,7 @@ window.hw = {
   },
   hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160) },
   sfx: (name, vol) => sfx.play(name, vol),
+  sfxAt: (name, vol, pan) => sfx.playAt(name, vol, pan),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
   // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
@@ -678,6 +692,7 @@ const PANELS = {
   story: (j) => drawStory(j),
   radioList: (files) => radio.setFiles(files),
   radio: (j) => radio.frame(j.motor, j.near),
+  busker: (j) => busker.frame(j.vol, j.pan),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -685,20 +700,31 @@ const PANELS = {
 // him while his hands are up; a fair fight's stage and count; Mallone's threat (a level of its own,
 // red, under the police heat), whose ground this is, a lookout on the phone; the ground he knows
 // and Mallone's fronts for the map; the stop and search.
-const fx = { root: $('fight'), bout: $('fbout'), me: $('fme'), foe: $('ffoe'), gang: $('gang'), search: $('search') }
-const fbars = (n) => [...n.querySelectorAll('.bar div')]
+const fx = { root: $('fight'), bout: $('fbout'), me: $('fme'), foe: $('ffoe'), keys: $('fkeys'), gang: $('gang'), search: $('search') }
 let fightState = { turfs: [], fronts: [], threat: 0 }
+// One bar each, the wind (red and blinking when he is blown); the guard, the hurt and the
+// breathing are on the bodies. The key strip only when the game says (his first fight, or after a
+// long gap). A story's fight leaves the map and the rest of the HUD out (`sfight`), its set piece
+// the stage's line too (`fset`).
 function drawFight(j) {
-  fx.root.style.display = j.on && !el.hud.classList.contains('cine') ? 'block' : 'none'
+  const cine = el.hud.classList.contains('cine')
+  fx.root.style.display = j.on && !cine ? 'block' : 'none'
+  const sfight = !!(j.on && j.story)
+  if (el.hud.classList.contains('sfight') !== sfight) el.hud.classList.toggle('sfight', sfight)
+  document.body.classList.toggle('fset', !!(sfight && j.set))
   if (j.on) {
-    const [w, g, d] = fbars(fx.me)
-    w.style.width = (j.st * 100) + '%'; g.style.width = (j.gd * 100) + '%'; d.style.width = (j.dz * 100) + '%'
-    fx.foe.style.display = j.foe ? 'inline-grid' : 'none'
+    // his bar beside the map block, or in the corner when there is none
+    const bl = !sfight && visible($('bl')) ? rectOf($('bl')).r + 18 : 22
+    fx.root.style.setProperty('--fl', Math.round(bl) + 'px')
+    fx.me.querySelector('.bar div').style.width = (j.st * 100) + '%'
+    fx.me.classList.toggle('blown', j.st < 0.22)
+    fx.foe.style.display = j.foe ? 'block' : 'none'
     if (j.foe) {
       fx.foe.firstElementChild.textContent = j.foe.down ? j.foe.name.toUpperCase() + ' (DOWN)' : j.foe.name.toUpperCase()
-      const [fw, fg, fd] = fbars(fx.foe)
-      fw.style.width = (j.foe.st * 100) + '%'; fg.style.width = (j.foe.gd * 100) + '%'; fd.style.width = (j.foe.dz * 100) + '%'
+      fx.foe.querySelector('.bar div').style.width = (j.foe.st * 100) + '%'
+      fx.foe.classList.toggle('blown', j.foe.st < 0.22)
     }
+    fx.keys.style.display = j.keys ? 'block' : 'none'
   }
   let bout = ''
   if (j.bout) {
@@ -772,7 +798,7 @@ function drawSneak(j) {
 // objective of a stage that has no job panel, words floated over things, the wordbook.
 const st = {
   root: $('story'), fade: $('sfade'), title: $('stitle'), paper: $('spaper'), pageNow: '', sub: $('sub'), choices: $('choices'), hint: $('shint'),
-  obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'),
+  obj: $('sobj'), labels: $('labels'), sbook: $('sbook'), book: $('book'), day: $('day'),
 }
 const romHtml = (t) => escHtml(t).replace(/\[\[([^|\]]*)\|([^\]]*)\]\]/g, (m, w, g) => `<span class="rom">${w}${g ? `<small>(${g})</small>` : ''}</span>`)
 function bookHtml(words) {
@@ -801,6 +827,7 @@ function drawStory(j) {
   }
   st.sub.style.display = j.sub ? 'block' : 'none'
   radio.duck = !!j.sub && !j.sub.narr
+  radio.staged = !!(j.staged || j.sub || j.ch || j.lb)
   if (j.sub) {
     st.sub.classList.toggle('narr', !!j.sub.narr)
     const b = st.sub.firstElementChild
@@ -812,6 +839,8 @@ function drawStory(j) {
   st.hint.textContent = j.hint || ''
   st.obj.style.display = j.obj ? 'block' : 'none'
   st.obj.textContent = j.obj || ''
+  // the calendar of the week before the fair, under the money (days.rs)
+  if (st.day && st.day.textContent !== (j.day || '')) { st.day.textContent = j.day || ''; st.day.classList.toggle('on', !!j.day) }
   // words over the things they name: camera-space points, projected as the job marker is
   const W = innerWidth, H = innerHeight, tv = Math.tan((j.fov || (58 * Math.PI) / 180) / 2)
   st.labels.innerHTML = (j.lab || []).filter((l) => l[4] > 0.5).map((l) => {
@@ -976,7 +1005,7 @@ function hudOverlap() {
 // author's music (assets/music, served as music/). Only what the manifest lists is asked for.
 const media = {
   manifest: { takes: {}, music: [] },
-  cur: null, curTake: '', track: null,
+  cur: null, curTake: '', track: null, cue: '',
   async init() { try { const r = await fetch('voice/manifest.json'); if (r.ok) this.manifest = await r.json() } catch (e) { /* no manifest: subtitles only */ } },
   voice(take) {
     const f = this.manifest.takes && this.manifest.takes[take]
@@ -998,6 +1027,7 @@ const media = {
     return a && this.curTake === take && !a.paused && !a.ended && a.readyState > 2 ? a.currentTime : -1
   },
   music(file) {
+    this.cue = file || ''
     if (this.track) { const t = this.track; this.track = null; let v = t.volume; const iv = setInterval(() => { v -= 0.05; if (v <= 0) { t.pause(); clearInterval(iv) } else t.volume = v }, 80) }
     if (!file || !(this.manifest.music || []).includes(file)) return
     const a = new Audio('music/' + file.split('/').map(encodeURIComponent).join('/'))
@@ -1005,6 +1035,11 @@ const media = {
     a.play().catch(() => {})
     this.track = a
   },
+  // a take is playing now (`cur` is the last one asked for, kept when it ends)
+  speaking() { const a = this.cur; return !!a && !a.paused && !a.ended },
+  // for the harness's snapshot: the score cue the game last asked for ('' once it is stopped,
+  // whether or not this machine has the file) and whether a track is playing
+  state() { return { score_cue: this.cue, score_on: !!this.cue, score_playing: !!this.track && !this.track.paused } },
 }
 media.init()
 
@@ -1019,7 +1054,7 @@ media.init()
 const RADIO = { name: 'SKEL FM', freq: '96.4', line: 'the sound of the Skel coast', gap: 5, car: 0.5, pub: 0.2 }
 const radio = {
   files: [], list: [], ready: false, probing: false, tone: false,
-  on: true, skip: 0, motor: false, near: 0, duck: false,
+  on: true, skip: 0, motor: false, near: 0, duck: false, staged: false, quiet: false,
   a: null, node: null, cur: -1, vol: 0, last: 0, osc: null, seek: false,
   shownTrack: -1, hud: '', hudT: 0, was: 0,
   // the game's list of files (story/music.txt), in the order they are written there
@@ -1084,7 +1119,7 @@ const radio = {
   next() { const w = this.now(); if (w) { this.skip += w.left; this.shownTrack = -1; this.hudT = Math.min(this.hudT, 0.01) } },
   toggle() { this.on = !this.on; this.show(this.on ? `${RADIO.freq} ${RADIO.name}` : 'RADIO OFF', this.on ? RADIO.line : '', 2.5); if (this.on) this.shownTrack = -1 },
   show(a, b, secs) {
-    const e = $('radio'); if (!e) return
+    const e = $('radio'); if (!e || this.quiet) return
     e.firstElementChild.textContent = a; e.lastElementChild.textContent = b
     e.classList.add('on'); this.hud = b ? a + ' | ' + b : a; this.hudT = secs
   },
@@ -1111,15 +1146,20 @@ const radio = {
     if (!this.probing && input.started) this.probe()
     if (this.hudT > 0) { this.hudT -= dt; if (this.hudT <= 0) this.hide() }
     const w = this.ready ? this.now() : null
-    const heard = !w ? 0 : this.motor && this.on ? 1 : !this.motor && near > 0.02 ? 2 : 0
+    // while the story has the floor (a cut, a conversation, narration: `staged`) or its score is
+    // on, the radio is silent and its caption stays down; as play comes back it fades up again,
+    // with the ident in a motor
+    const storyMusic = media.track && !media.track.paused
+    this.quiet = this.staged || !!storyMusic
+    if (this.quiet && this.hud) this.hide()
+    const heard = !w || this.quiet ? 0 : this.motor && this.on ? 1 : !this.motor && near > 0.02 ? 2 : 0
     // getting into a motor: the ident, then what is on
     if (heard === 1 && this.was !== 1) { this.show(`${RADIO.freq} ${RADIO.name}`, RADIO.line, 3.5); this.shownTrack = -1 }
     if (heard === 1 && w.pos >= 0 && this.shownTrack !== w.i && this.hudT <= 0) { this.shownTrack = w.i; this.show(this.list[w.i].title, `${RADIO.freq} ${RADIO.name}`, 6) }
     if (heard !== 1 && this.was === 1 && this.on) this.hide()
     this.was = heard
-    // under talk it drops; under the story's own music it is off
-    const storyMusic = media.track && !media.track.paused
-    const target = !heard || w.pos < 0 || storyMusic ? 0 : (heard === 1 ? RADIO.car : RADIO.pub * near) * (this.duck || media.cur ? 0.3 : 1)
+    // under a voice take or a line it drops (`duck`); under the story or its music it is off (`quiet`, above)
+    const target = !heard || w.pos < 0 ? 0 : (heard === 1 ? RADIO.car : RADIO.pub * near) * (this.duck || media.speaking() ? 0.3 : 1)
     this.vol += (target - this.vol) * Math.min(1, dt * 5)
     if (Math.abs(target - this.vol) < 0.002) this.vol = target
     if (!heard || w.pos < 0) { if (this.vol <= 0.004) { this.silence(); this.cur = -1 } }
@@ -1145,7 +1185,7 @@ const radio = {
   // for the harness's snapshot
   state() {
     const w = this.ready ? this.now() : null
-    return { radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was, radio_track: w && w.pos >= 0 ? this.list[w.i].title : '', radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1, radio_vol: +this.vol.toFixed(3), radio_hud: this.hud, radio_duck: this.duck || !!media.cur, radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused }
+    return { radio_ready: this.ready, radio_tracks: this.list.length, radio_on: this.on, radio_heard: this.was, radio_track: w && w.pos >= 0 ? this.list[w.i].title : '', radio_idx: w ? w.i : -1, radio_pos: w ? +w.pos.toFixed(1) : -1, radio_vol: +this.vol.toFixed(3), radio_hud: this.hud, radio_duck: this.duck || media.speaking(), radio_quiet: this.quiet, radio_caption: !!$('radio') && $('radio').classList.contains('on'), radio_playing: this.tone ? this.was > 0 && !!w && w.pos >= 0 : !!this.a && !this.a.paused }
   },
 }
 addEventListener('keydown', (e) => {
@@ -1153,6 +1193,136 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') radio.toggle()
   else if (e.code === 'KeyN' && radio.on) radio.next()
 }, true)
+
+// ---------------------------------------------------------------- the busker
+// The busker in the market place (core/src/busker.rs tells us every frame how loud he is from where
+// the player stands, 0..1, and his side in the camera's view, -1..1). What he plays is the author's
+// own recording, "Acoustic In Kitchen" (Will R. Simpson; assets/music/busker, CREDITS.md): one
+// continuous set of about 33 minutes, looped, and joined where the day has got to (a start of its
+// own each day, then running on with the clock, so walking away and back finds him further on and
+// it is not always the same song). It is not one of the radio's tracks (story/music.txt). Quiet,
+// fading in as he starts and out as he packs up, down under dialogue as the radio is.
+// If the file is not there, a stand-in is made here once: eight bars of a strummed guitar at 96 to
+// the minute (G, E minor, C, D, twice), each string a plucked string (Karplus-Strong: a burst of
+// noise round a delay line one period long, averaged as it goes round), through a soft body.
+const BUSKER = { bpm: 96, gain: 0.32, file: 'music/busker/acoustic-in-kitchen.opus', fade: 1.2 }
+const busker = {
+  buf: null, src: null, out: null, pan: null, vol: 0, want: 0, idle: 0, last: 0, rec: null, missing: false,
+  // where in the set he is now: a start of the day's own, then on with the clock
+  at(dur) {
+    const day = Math.floor(Date.now() / 86400000)
+    const start = ((Math.imul(day, 2654435761) >>> 0) % 100000) / 100000 * dur
+    return (start + Date.now() / 1000) % dur
+  },
+  // the loop, as a buffer: about 20 seconds
+  make(c) {
+    const sr = c.sampleRate, beat = 60 / BUSKER.bpm, bar = beat * 4, bars = 8
+    const len = Math.ceil(bar * bars * sr), out = new Float32Array(len)
+    const midi = (n) => 440 * Math.pow(2, (n - 69) / 12)
+    const CH = { G: [43, 47, 50, 55, 59, 67], Em: [40, 47, 52, 55, 59, 64], C: [48, 52, 55, 60, 64], D: [50, 57, 62, 66] }
+    const seq = ['G', 'Em', 'C', 'D', 'G', 'Em', 'C', 'D']
+    // (eighths of the bar, down or up, how hard)
+    const pattern = [[0, 1, 1.0], [2, 1, 0.75], [3, -1, 0.5], [5, -1, 0.55], [6, 1, 0.7], [7, -1, 0.45]]
+    let seed = 12345
+    const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296 * 2 - 1 }
+    const pluck = (t0, f, amp, dur) => {
+      const n = Math.max(2, Math.round(sr / f)), ring = new Float32Array(n)
+      // a pick's noise, softened (a thumb, not a plectrum)
+      let p = 0
+      for (let i = 0; i < n; i++) { p = p * 0.55 + rnd() * 0.45; ring[i] = p }
+      const s0 = Math.floor(t0 * sr), m = Math.min(len - s0, Math.floor(dur * sr))
+      const loss = 0.4991 - Math.min(0.0012, f / 600000)
+      let k = 0, prev = ring[n - 1]
+      for (let i = 0; i < m; i++) {
+        const y = ring[k]
+        const next = loss * (y + prev)
+        prev = y; ring[k] = next; k = (k + 1) % n
+        // let go of at the end of its time, as the next strum stops it
+        const env = i > m - 400 ? (m - i) / 400 : 1
+        out[s0 + i] += y * amp * env
+      }
+    }
+    for (let b = 0; b < bars; b++) {
+      const notes = CH[seq[b]]
+      for (let s = 0; s < pattern.length; s++) {
+        const [e, dir, hard] = pattern[s]
+        const t = b * bar + e * beat / 2
+        const tNext = s + 1 < pattern.length ? b * bar + pattern[s + 1][0] * beat / 2 : (b + 1) * bar
+        const dur = tNext - t + 0.05
+        // a down strum from the bass up, an up strum on the top strings only, a hair apart
+        const strings = dir > 0 ? notes : notes.slice(-3).reverse()
+        strings.forEach((n, i) => pluck(t + i * 0.011 + Math.abs(rnd()) * 0.004, midi(n), hard * (dir > 0 && i === 0 && e === 0 ? 0.42 : 0.24), dur))
+      }
+    }
+    // fade the ends into each other so the loop does not click
+    const fade = Math.floor(0.02 * sr)
+    for (let i = 0; i < fade; i++) { const k = i / fade; out[i] *= k; out[len - 1 - i] *= k }
+    let peak = 0
+    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]))
+    const buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = out[i] / (peak || 1) * 0.9
+    return buf
+  },
+  start() {
+    // (the harness never clicks to play: its page makes the sound graph, silent, for the snapshot)
+    if (!sfx.ctx && TEST) sfx.init()
+    const c = sfx.ctx
+    if (!c || this.src) return
+    if (!this.out) {
+      // panned to where he is; the stand-in through a soft lift round 110 Hz (the guitar's body)
+      // with the top rolled off
+      this.pan = c.createStereoPanner ? c.createStereoPanner() : null
+      this.out = c.createGain(); this.out.gain.value = 0
+      if (this.pan) this.pan.connect(this.out)
+      this.out.connect(sfx.master)
+      this.in = this.pan || this.out
+      const body = c.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 110; body.Q.value = 1.2; body.gain.value = 4
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200
+      body.connect(lp); lp.connect(this.in)
+      this.body = body
+    }
+    if (BUSKER.file && !this.missing) {
+      if (!this.rec) {
+        const a = (this.rec = new Audio(BUSKER.file)); a.loop = true; a.preload = 'auto'
+        a.addEventListener('error', () => { this.missing = true; if (this.src === a) this.src = null })
+        a.addEventListener('loadedmetadata', () => { try { a.currentTime = this.at(a.duration) } catch (e) { /* not seekable yet */ } })
+        try { c.createMediaElementSource(a).connect(this.in) } catch (e) { this.missing = true; return }
+      } else if (isFinite(this.rec.duration) && this.rec.duration > 0) {
+        // back after a while: where the set has got to
+        try { this.rec.currentTime = this.at(this.rec.duration) } catch (e) { /* not seekable */ }
+      }
+      this.rec.play().catch(() => {}); this.src = this.rec; return
+    }
+    if (!this.buf) this.buf = this.make(c)
+    const s = c.createBufferSource(); s.buffer = this.buf; s.loop = true
+    s.connect(this.body)
+    s.start(0, this.at(this.buf.duration))
+    this.src = s
+  },
+  stop() {
+    if (!this.src) return
+    if (this.src === this.rec) this.rec.pause(); else try { this.src.stop() } catch (e) { /* stopped */ }
+    this.src = null
+  },
+  // every frame, from the game
+  frame(vol, pan) {
+    const t = performance.now() / 1000, dt = Math.min(0.2, Math.max(0, t - this.last)); this.last = t
+    // under a line of dialogue or the story's music, as the radio
+    const talk = radio.duck || !!media.cur || (media.track && !media.track.paused)
+    this.want = vol > 0 ? vol * BUSKER.gain * (talk ? 0.3 : 1) : 0
+    // (a fade of BUSKER.fade seconds in as he starts, and out as he packs up or is left behind)
+    const step = BUSKER.gain / BUSKER.fade * dt
+    this.vol += Math.max(-step, Math.min(step, this.want - this.vol))
+    if (this.want > 0) { this.idle = 0; this.start() } else if ((this.idle += dt) > 3 && this.vol < 0.001) this.stop()
+    if (this.out && sfx.ctx) {
+      this.out.gain.setTargetAtTime(this.vol, sfx.ctx.currentTime, 0.05)
+      if (this.pan) this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan * 0.8)), sfx.ctx.currentTime, 0.1)
+    }
+  },
+  // for the harness's snapshot: the level the page plays him at (after the ducking), whether he is
+  // playing, and whether it is the recording (not the stand-in)
+  state() { return { busker_gain: +this.vol.toFixed(3), busker_playing: !!this.src, busker_rec: !!this.src && this.src === this.rec } },
+}
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()
@@ -1200,7 +1370,7 @@ const moduleGame = !navigator.gpu
       $('go').classList.remove('loading')
       return main
     })
-moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY' }, (e) => { $('go').textContent = e && e.message === NO_WEBGPU ? NO_WEBGPU : 'FAILED TO LOAD'; console.error(e) })
+moduleGame.then(() => { $('go').textContent = 'CLICK TO PLAY'; if (!input.started) $('go').focus() }, (e) => { $('go').textContent = e && e.message === NO_WEBGPU ? NO_WEBGPU : 'FAILED TO LOAD'; console.error(e) })
 
 async function start() {
   sfx.init()
@@ -1208,11 +1378,18 @@ async function start() {
     input.started = true
     const main = await moduleGame
     $('menu').style.display = 'none'
+    // (Enter or Space on PLAY are the game's keys too: they are not carried into it)
+    input.keys = 0; input.pressed = 0
     main()
   }
   if (!AUTO) document.body.requestPointerLock()
 }
 $('menu').addEventListener('click', start)
+// The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),
+// but not one on "More controls", the credits link or the reset
+;(function titleScreen() {
+  for (const e of [$('more'), ...document.querySelectorAll('#menu .credits a')]) if (e) e.addEventListener('click', (ev) => ev.stopPropagation())
+})()
 $('reset').addEventListener('click', (e) => {
   e.stopPropagation()
   if (!confirm('Wipe your money, name and motors and start again?')) return

@@ -1,0 +1,46 @@
+# The week before the fair (director/days.rs): Wednesday's evening with Abraham. The lesson is a
+# thing done together: mending the cob's harness with a knife and waxed thread. One word: churi.
+# This is the evening Mallone stops waiting: once it is over (or once he goes to bed without it),
+# 05-crossing-over begins (it needs `evening.wed`).
+# Hook: as it ends it sets `hook.evening-wed`.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene days-wed
+title "An evening with Abraham"
+act 1
+beat 4
+draft
+errand
+needs 04-the-old-man flag:today.wed
+time 18.5
+start gate
+
+place allot "Pigeon Bank Allotments"
+
+mark gate    allot front  0    3
+mark seat    allot front  3.4 12.2
+mark stand   allot front  1.5 10.3
+mark butt    allot front  6.5 14.5
+mark brazier allot front  4.6 10.4
+
+prop bale bale at seat
+prop brazier brazier at brazier
+prop butt butt at butt
+cast abraham at seat face stand pose sit-bale gesture mug face warm
+
+# ------------------------------------------------------------------ stages
+
+stage lesson talk abraham lesson
+  text "Abraham, at the allotments"
+
+done flag hook.evening-wed
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue lesson
+  say w1 abraham "Give us that harness. The trace is going. Pass us the {churi}." note "holding his hand out without looking up" gesture reach then learn churi
+  say w2 ladjo "The knife?" face wary
+  say w3 abraham "The {churi}. A man with a {churi} and some waxed thread can mend anything but a marriage." note "pleased with that one" face amused gesture explain
+  say w4 ladjo "Who taught you that?" face warm
+  say w5 abraham "My mother. In the same words, near enough. She'd have had that trace off and on again by now." face warm gesture mug

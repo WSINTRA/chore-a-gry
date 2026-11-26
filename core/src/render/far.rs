@@ -5,7 +5,8 @@ use super::*;
 /// The distant map is rebuilt when the player crosses into another tile of this many cells...
 pub(super) const FAR_TILE: i32 = 4;
 
-/// ...and reaches this many cells each way from the middle of the tile (the camera sees 2.4 km).
+/// ...and reaches this many cells each way from the middle of the tile (1.9 km; beyond it only
+/// the skyline, `town::skyline_cells`).
 pub(super) const FAR_R: i32 = 24;
 
 /// Cells this near the middle of the tile have their trees and hedges in a mesh of their own,
@@ -21,8 +22,9 @@ pub(super) const FAR_SINK: f32 = 1.6;
 pub(super) struct Far {
     pub(super) tile: Option<(i32, i32)>,
     /// Ground; buildings; distant trees and hedges; near trees and hedges; after dark, the lit
-    /// windows, the distant lamps and the near lamps of cells that are not loaded.
-    pub(super) nodes: [Option<H>; 7],
+    /// windows, the distant lamps and the near lamps of cells that are not loaded; the skyline
+    /// beyond the square (its ground, and its buildings, rock and woods).
+    pub(super) nodes: [Option<H>; 9],
     /// Are the night's specks shown?
     pub(super) lit: bool,
     pub(super) cells: HashMap<(i32, i32), crate::town::FarCell>,
@@ -48,7 +50,8 @@ impl Far {
         let fresh = self.tile != Some(tile);
         if fresh {
             self.tile = Some(tile);
-            self.cells.retain(|k, _| (k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE);
+            let sky = crate::town::skyline_cells();
+            self.cells.retain(|k, _| ((k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE) || sky.contains(k));
             let mut ground = Parts::default();
             let (mut hard, mut soft, mut lit, mut lit_soft) = (Geo::default(), Geo::default(), Geo::default(), Geo::default());
             let id = Matrix4::identity();
@@ -62,6 +65,25 @@ impl Far {
                         soft.append(&c.soft, &id);
                         lit_soft.append(&c.lit_soft, &id);
                     }
+                }
+            }
+            // the skyline beyond the square (`town::skyline_cells`: The Quarry, 2.3 km off from
+            // the pier, and whatever else is listed there), a layer of its own: its ground and
+            // what stands on it, by day (it is too far off for its lamps to count)
+            let (mut sky_ground, mut sky_geo) = (Parts::default(), Geo::default());
+            for &(ci, cj) in sky {
+                if (ci - mid.0).abs() < FAR_R && (cj - mid.1).abs() < FAR_R {
+                    continue;
+                }
+                let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
+                far_ground(&mut sky_ground, ci, cj, c.inner);
+                sky_geo.append(&c.hard, &id);
+                sky_geo.append(&c.soft, &id);
+            }
+            sky_geo.uv_fix = None;
+            for (k, node) in [(7, (!sky_ground.is_empty()).then(|| parts_node(scene, mats, sky_ground, false))), (8, (!sky_geo.is_empty()).then(|| mesh_node(scene, vec![(sky_geo.build(), mats.solid.clone())], false)))] {
+                if let Some(old) = std::mem::replace(&mut self.nodes[k], node) {
+                    scene.remove(old);
                 }
             }
             for g in [&mut hard, &mut soft, &mut lit, &mut lit_soft] {

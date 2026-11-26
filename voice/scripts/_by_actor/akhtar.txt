@@ -1,0 +1,11 @@
+VOICE: akhtar (parts: Mrs Akhtar)
+Made by the story pipeline. Do not edit.
+1 takes, 0 recorded.
+
+take     days-neighbours.g-akhtar
+scene    days-neighbours "The regulars"
+speaker  Mrs Akhtar (akhtar)
+line     Ladjo. Folk say you work. Let's see, then.
+note     brisk; fair, and she'll check
+file     voice/takes/days-neighbours.g-akhtar.wav  (not recorded yet)
+

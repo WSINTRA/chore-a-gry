@@ -2,7 +2,8 @@
 
 This folder is the game's web page (`index.html`, `main.js`, `styles.css`). The client (Bevy on
 WebGPU, `../webgpu`) is built into `pkg-webgpu/` here. `assets` is a link to `../game/assets`,
-which the client downloads its models and atlases from. (The folder's name is left from the retired
+which the client downloads its models and atlases from. `title/` is the picture behind the title
+screen (a shot from scenario `harness/scenarios/title-still.hw`). (The folder's name is left from the retired
 Fyrox client, whose wasm crate it also was.)
 
     rustup target add wasm32-unknown-unknown      # once

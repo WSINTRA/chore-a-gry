@@ -1,0 +1,222 @@
+# "Till the fair": the week between Garbo's offer (03) and the horse fair (06), lived a day at a time (core/src/story/director/days.rs). The calendar on the HUD; Monday's evening turned in at the back of the varder; Tuesday's morning chores at the hearth (fire, water, hay for the cob), a day's graft from Maureen's board at the wagon (the hay job), the evening with Abraham (diklo) under a dip to its hour; Wednesday's evening (churi), after which Mallone stops waiting: 05 on its day; Thursday's evening (kushti bak); the days run out and 06 begins.
+# `node playthrough.mjs --continuous` plays the parts marked `#@ part 1` (after 04) and `#@ part 2` (after 05) as chapters of their own, between the scenes; lines under `#@ standalone` are this scenario's own setting up and short cuts.
+#@ standalone
+story reset
+story days mon
+time 19
+wait 2.5
+expect story_day == mon
+expect story_daytext == Monday, four days till the fair
+shot 01-monday-evening
+#@ part 1
+# --- Monday evening: to bed at the back of the varder
+# stage bed (go 0)
+story want bed
+story goto
+until story_offer == bed 20
+shot 02-turn-in
+tap f
+until story_day == tue 20
+wait 3
+expect story_daytext == Tuesday, three days till the fair
+shot 03-tuesday-morning
+# --- Tuesday: the morning's chores at the hearth
+# stage chores (go 0)
+story want days-chores
+story goto
+until story_offer == days-chores 20
+shot 04-chores-offered
+tap f
+until story_scene == days-chores 6
+# stage fire (go 1)
+story goto
+until story_stage_id == water 20
+# stage water (fetch 2)
+story goto
+until story_stage_id == hay 20
+# stage hay (fetch 3)
+story goto
+until story_stage_id == feed 20
+shot 05-hay-for-the-cob
+# stage feed (deliver 4)
+story goto
+until story_done ~ days-chores 30
+wait 1.5
+shot 06-chores-done
+# --- a day's graft: the hay job off Maureen's board at the wagon
+# stage board (go 0)
+story want board
+story goto
+until at_board == true 10
+until story_bark == g-maureen 4
+shot 07-maureens-board
+tap 1
+until job == hay 6
+tp -71.6 16 0
+tap f
+until in_car == true 6
+job goto
+until job_stage == 1 60
+tap f
+until in_car == false 6
+job goto
+wait 0.6
+job goto
+until job_items == 1 20
+job goto
+wait 0.5
+job goto
+until job_items == 2 20
+job goto
+wait 0.5
+job goto
+until job_items == 3 20
+tap f
+until in_car == true 6
+job goto
+until job_stage == 3 90
+tap f
+until in_car == false 6
+job goto
+until job_last == done:hay 30
+shot 08-graft-done
+# --- the evening with Abraham: F at the allotment gate, a dip to the evening
+# stage evening (go 0)
+story want days-tue
+story goto
+until story_offer == days-tue 20
+tap f
+until story_scene == days-tue 10
+wait 2
+expect hour > 18
+# stage lesson (talk 1)
+story goto
+until story_control == true 30
+wait 0.9
+shot 09-lesson-diklo
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_done ~ days-tue 30
+expect story_known ~ diklo
+expect story_flags ~ hook.evening-tue
+# --- to bed, and Wednesday
+# stage bed (go 0)
+story want bed
+story goto
+until story_offer == bed 20
+tap f
+until story_day == wed 20
+wait 3
+expect story_daytext == Wednesday, two days till the fair
+shot 10-wednesday-morning
+# --- Wednesday's evening with Abraham (no chores, no graft: nothing is forced); after it, 05
+# stage evening (go 0)
+story want days-wed
+story goto
+until story_offer == days-wed 20
+tap f
+until story_scene == days-wed 10
+# stage lesson (talk 1)
+story goto
+until story_control == true 30
+wait 0.9
+shot 11-lesson-churi
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_done ~ days-wed 30
+expect story_known ~ churi
+# Mallone stops waiting: 05 on Wednesday's evening
+until story_scene == 05-crossing-over 20
+expect story_day == wed
+shot 12-05-on-its-day
+#@ standalone
+# (05 is its own scene and scenario: skipped through here)
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+wait 0.5
+story skip
+until story_done ~ 05-crossing-over 15
+expect story_flags ~ trap.burnt
+#@ part 2
+# --- Wednesday night, after 05: to bed
+# stage bed (go 0)
+story want bed
+story goto
+until story_offer == bed 30
+tap f
+until story_day == thu 20
+wait 3
+expect story_daytext == Thursday, the fair's tomorrow
+shot 13-thursday-morning
+# --- Thursday's evening with Abraham: kushti bak, to a man who is going
+# stage evening (go 0)
+story want days-thu
+story goto
+until story_offer == days-thu 20
+tap f
+until story_scene == days-thu 10
+# stage lesson (talk 1)
+story goto
+until story_control == true 30
+wait 0.9
+shot 14-lesson-kushti-bak
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_done ~ days-thu 30
+expect story_known ~ kushti-bak
+# --- the last night: the days run out, and the fair's day begins with 06
+# stage bed (go 0)
+story want bed
+story goto
+until story_offer == bed 30
+tap f
+until story_scene == 06-market-day 20
+expect story_day == fair
+expect story_daytext == Friday, the day of the fair
+wait 2
+shot 15-the-fair-day
+#@ standalone
+expect story_errors == 0

@@ -1,0 +1,29 @@
+# Story scene days-tue "An evening with Abraham": played start to finish (made by the story pipeline from story/scenes/days-tue.txt; do not edit)
+story reset
+story start days-tue
+until story_scene == days-tue 10
+wait 1.5
+# stage lesson (talk 1)
+story goto
+until story_control == true 10
+wait 0.9
+shot 01-lesson-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+# the scene is done and has left its mark
+until story_done ~ days-tue 20
+wait 1.0
+shot 02-end
+expect story_flags ~ hook.evening-tue
+expect story_known ~ diklo
+expect story_errors == 0

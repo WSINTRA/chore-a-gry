@@ -342,6 +342,10 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
     ));
     let camera = commands.spawn((
         Camera3d::default(),
+        // (the far plane bounds only the culling frustum, and Bevy 0.20 culls without it, on the
+        // CPU and the GPU alike, under a projection with no far plane: nothing beyond 2.4 km is
+        // cut off or costs more for it. What is drawn far off is the core's to say: the far map's
+        // square, 1.9 km, and the skyline beyond it, `town::skyline_cells`, The Quarry from the pier)
         Projection::Perspective(PerspectiveProjection { fov: 58.0f32.to_radians(), near: 0.3, far: 2400.0, ..default() }),
         Transform::from_xyz(0.0, 30.0, 0.0),
         // the far distance matters more than the first metres: spend the froxels on 6 km

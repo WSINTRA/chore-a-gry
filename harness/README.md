@@ -11,6 +11,7 @@ It exists so that changes can be judged by looking at the game, not by reading t
     node hw.mjs run player walkcycle # run scenarios -> out/webgpu/<name>/
     node hw.mjs do "tp -40 -30 0; orbit 0 2 1.6 1.5; shot face" --name face
     node hw.mjs serve 4173           # play by hand at http://127.0.0.1:4173
+    node title.mjs --name after      # the title screen through tools/serve (compressed), loading and ready, at 1280x720, 1920x1080, 390x844 -> out/title/<name>/
 
 `run`/`do` start their own web server on a free port, so nothing else needs to be running. Exit code
 is 1 if an `expect`/`until` fails, a step fails, or the page logs an error.
@@ -83,7 +84,10 @@ doing two stops), `boards` (every work board), `estate` (a dense council estate,
 and the frame rate), `signs` (a name plate, a fingerpost, a town sign, a bus stop close up), `backyards` (shop yards and coal houses on Coble Row, sculleries and yard doors along a back alley, nobody inside a wall). `parked`: the cars at the kerb (`core/src/sim/parking.rs`) on terraced streets, Garth Road, an estate and the centre, day and night, a burnt-out wreck, and one got into and driven off.
 Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit taken, a
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
-behind a pub and on the Fair Field, the bill, the count, the purse), `gang` (a lookout ringing
+behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
+bar each and the key strip in his first fight only, a heavy punch's wind-up, the hit-pause, a
+blocked one), `viaduct-fight` (11-the-viaduct's fight as a set piece: its camera, the town behind
+the far man, no map), `gang` (a lookout ringing
 ahead, Mallone's ground on the map, his lads, his fronts, his motors boxing a car in, backing off).
 The docks and the warehouse escape (`core/src/docks.rs`, `core/src/stealth.rs`): `docks` (Mallone's
 warehouse on the staithe from the road and the air, the gate, the north yard, the quay and cranes,
@@ -129,6 +133,27 @@ the command, and brings the results back (`harness/out/`, the built clients, `ga
     CAG_SLOT=<yours> harness/remote.sh test                                # core unit tests
     CAG_SLOT=<yours> harness/remote.sh blender run assets/vardo.py         # bake there, assets come back
 
+Viseme tracks (`harness/tasks/mouth.md` M3) come from Rhubarb Lip Sync (MIT), which runs only
+through its own subcommand, always in slot `lipsync` (no `CAG_SLOT`):
+
+    harness/remote.sh lipsync                 # the takes with no track, or one made from another recording
+    harness/remote.sh lipsync --take 01-out.l1  # only that take (repeatable)
+    harness/remote.sh lipsync --all           # every take again
+    harness/remote.sh lipsync --check         # every take in voice/manifest.json has a track (exit 1 if not)
+
+On the build machine it fetches the 1.13.0 macOS release from the project's GitHub release once
+into `~/eggbox/cag-cache/rhubarb-1.13.0/` (outside every work folder), checks the zip's SHA-256
+against the value pinned in `remote.sh` on every run (the release publishes none: it was taken at
+the first download, the size matching the release's), unpacks it and takes the quarantine
+attribute off that folder only. Then `harness/lipsync.mjs` decodes each take to 16 kHz WAV with
+ffmpeg, writes its line (from `voice/scripts/`, each Romanes word by its respelling) to a
+dialogue file, runs `rhubarb -q -f tsv --extendedShapes GHX -d <txt> <wav>`, 8 takes at a time,
+and writes `story/mouth/visemes.txt`, which comes back here: one line a take, `<take> <first 8
+hex of the take file's SHA-1> <time in 1/100 s><shape>...` (`0X14B19C31A...`). The hash says
+which recording a track was made from, so a re-recorded take is done again on the next run. Commit
+the file; the game compiles it in (`core/src/story/mouth.rs`). All 231 takes take about twelve
+minutes.
+
 Each slot is its own folder and build output on the remote machine, so agents working at the same
 time should each pick a slot name and keep to it: their builds then run in parallel and never see
 each other's half-built output. Always run scenarios through `remote.sh run` after a remote build
@@ -162,7 +187,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `release` | release every held key |
 | `reload` | reload the page in the same browser context: saved progress (localStorage) survives, everything else restarts |
 | `hud on\|off` | show or hide the HUD overlay in screenshots |
-| `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_playing`; scenario `radio` |
+| `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_quiet` (the story has the floor or its score is on: the radio is silent and shows no caption, `radio_heard` is 0) `radio_caption` (the caption is up) `radio_playing`, and the story's score: `score_cue` (the file the game last asked for, `""` once stopped) `score_on score_playing`; scenarios `radio`, `radio-story` |
 | `layout play\|talk\|cut\|off` | the HUD's layout (`executor-wasm/main.js` `layoutHud`): every panel that can be up at once in that kind of moment shown together with long text (`play`: a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; `talk`: a line and its choices over the HUD; `cut`: a letterboxed line under a title with SPACE SKIPS); `off` gives the HUD back to the game. The page's snapshot field `hud_overlap` names the pairs of HUD boxes that sit on each other (`none`); scenario `hud-layout` |
 | `size <w> <h>` | resize the window (the page's viewport) to `w` by `h` pixels |
 | `map big\|small\|<px per m>` | the page's map: `big` is the whole-town map in the middle of the screen (the `M` key), `small` the round one, a number its scale (1.15 is the game's) |
@@ -194,6 +219,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [gang.md](docs/gang.md) | `gang` | the `gang_*` fields |
 | [stealth.md](docs/stealth.md) | `stealth` | the guards (`g0_*` ..), noise, the door, the ways out |
 | [prejudice.md](docs/prejudice.md) | `prej` | the search, the shops, the Gazette |
+| [record.md](docs/record.md) | `record` | the run record and the Gazette's front pages made from it |
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |

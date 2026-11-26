@@ -131,7 +131,47 @@ area quay "Fish Quay" : 70,-900 215,-895 262,-895 262,-850 160,-850 70,-868
 area prison "HMP North Sands" : 128,-2230 215,-2230 218,-2030 126,-2030
 # the camp at Raven Gill: a level stopping place at the end of the moor lane, the grazing beside it
 area pitch "Raven Gill" : -2585,-1590 -2532,-1592 -2526,-1548 -2580,-1540
-area paddock "Raven Gill Intake" : -2652,-1602 -2593,-1600 -2591,-1536 -2650,-1530
+area paddock "Raven Gill Intake" : -2662,-1604 -2601,-1602 -2599,-1534 -2660,-1528
+# the fold it lies in (scenario ending-camp): the moor dished round the pitch, a ridge behind it
+# to the west that the intake climbs (the cobs stand on its top against the sky at first light),
+# and a bank to the north where the land would otherwise fall away
+rise -3 70 : -2560,-1568
+rise 13 40 : -2624,-1660 -2620,-1600 -2620,-1560 -2624,-1520 -2634,-1470
+rise 5 22 : -2576,-1614 -2540,-1616 -2500,-1608
+
+# ---------------------------------------------------------------- the hill
+# The Quarry on the west fields (scenario quarry): Roseberry Topping at 0.55 scale, turned +70
+# degrees (docs/ROSEBERRY.md), its summit at 146 m, the collapsed face looking north at Moor Road,
+# a saddle at about 100 m joining it to the raised north end of Blea Rigg. Its shape is the table
+# of rays in core/map/quarry.txt; no generated lane or farm track crosses it
+hill "The Quarry" -1950,250 quarry
+# the old quarry pit on the summit ridge, 22 m out at bearing 115 (town/quarry.rs PIT)
+rise -5 13 : -1930,259
+# the way up: the walled lane from the car park on Keld Lane to the gate into Keld Wood, the
+# worn path on through the wood and up round the east end of the face to the top; the old steps
+# up the summit ridge from the col; the path down the south shoulder past the shooting box
+road track "Quarry Lane" : -2080,-300 -2045,-290 -2000,-240 -1960,-150 -1925,-40 -1902,58
+road path "Keld Wood Path" : -1902,58 -1880,95 -1852,111 -1838,150 -1843,175 -1856,205 -1863,227 -1884,240 -1900,246 -1922,251 -1941,252
+road path "Quarry Steps" : -1856,508 -1872,462 -1888,420 -1903,379 -1916,335 -1928,300 -1937,276 -1941,252
+# on from the col over Blea Rigg's north end, past the jet pits and the old mine, to Mine Road
+road path "Rigg Path" : -1856,508 -1810,580 -1760,660 -1700,760 -1630,850
+# the old workings (R14): Blea Rigg Mine plays the hill's ironstone mine. Its spoil heap, the bank
+# its blocked drift mouth is cut into (town/quarry.rs MINE), the trackbed of its tramway running
+# down towards the line, and the hummocky jet pits below the col
+rise 5 24 : -1598,902
+rise 4 16 : -1688,890
+rise 1.1 7 : -1612,812 -1540,775 -1440,705 -1350,640 -1306,612
+rise -1.6 6 : -1705,455
+rise -1.4 5 : -1690,470
+rise -1.8 6 : -1714,476
+rise -1.3 5 : -1682,447
+rise 1.0 5 : -1697,446
+rise 0.9 4 : -1721,462
+rise 1.1 5 : -1678,462
+road path "Folly Path" : -1937,276 -1960,288 -2000,282 -2045,268 -2090,246 -2120,232 -2150,200 -2190,120 -2240,0
+# the shooting box on its terrace below the path down the south-west shoulder
+area pitch "The Shooting Box" : -2152,216 -2136,216 -2136,232 -2152,232
+area pitch "Quarry Car Park" : -2068,-322 -2034,-318 -2036,-299 -2066,-304
 
 # ---------------------------------------------------------------- districts
 district centre "Skelby Town Centre" angle=4 : -655,-560 -400,-562 -395,-640 -412,-722 -470,-762 -560,-772 -650,-742 -662,-650
@@ -202,12 +242,16 @@ place mast "Raven Howe Mast" -1880,-1320
 place trig "Howe Top" -1560,-1240
 place enginehouse "Blea Rigg Mine" -1640,840
 place trig "Blea Rigg Top" -1500,780
+place trig "The Quarry" -1950,250
+place place "Quarry Car Park" -2051,-310
+place gate "Keld Wood Gate" -1902,58
+place folly "The Shooting Box" -2144,224
 place farm "Howe Farm" -1090,-1500
 place farm "Gill Head Farm" -2200,-880
 place farm "Low Carr Farm" -1650,-500
-place farm "High Rigg Farm" -1960,40
+place farm "High Rigg Farm" -1720,-180
 place farm "Cold Keld Farm" -2440,700
-place farm "Rigg Foot Farm" -1800,440
+place farm "Rigg Foot Farm" -2440,170
 place farm "Carr House Farm" -1050,720
 place farm "Nab Farm" -120,590
 place farm "Ings Farm" -680,700
