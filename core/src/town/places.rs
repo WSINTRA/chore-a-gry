@@ -1553,4 +1553,4 @@ pub(super) fn folly(g: &mut Gen, cx: f32, cz: f32, face: [f32; 2]) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

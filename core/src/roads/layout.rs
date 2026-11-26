@@ -532,7 +532,7 @@ fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
 
 /// A track from each farm (and the like) to the nearest road.
 fn tracks(ctx: &mut Ctx, layout: &Layout) {
-    for (k, pl) in layout.places.iter().enumerate() {
+    for pl in layout.places.iter() {
         if !matches!(pl.kind.as_str(), "farm" | "enginehouse" | "mast") {
             continue;
         }
@@ -541,7 +541,7 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
         if d < 26.0 || d > 900.0 {
             continue;
         }
-        let h = hash(k as i32, 7, 303);
+        let h = hash(name_key(&pl.name), 7, 303);
         let perp = left(unit(sub(q, p)));
         // a farm's from the gate in front of its yard (it ran out through the barn when the
         // road was behind it)
@@ -552,6 +552,13 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
 }
 
 /// Builds the whole network from the text of `network.txt`.
+/// A key for a name (a named place's), not hanging on where it comes in `network.txt`
+/// (`Net::place_key`).
+pub(crate) fn name_key(name: &str) -> i32 {
+    let h = name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
+    hash(h as i32, 0, 0x0e06_e5a4) as i32
+}
+
 pub fn build(text: &str) -> Result<Net, String> {
     let mut ctx = Ctx::new();
     let Parsed { mut layout, roads, tags } = parse(text, &mut ctx)?;
@@ -952,7 +959,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
         }
     }
     let mut order: Vec<u32> = (0..net.edges.len() as u32).collect();
-    order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), *e));
+    order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), net.ekey(*e), *e));
     for e in order {
         let ed = &net.edges[e as usize];
         if matches!(ed.class, Class::Alley | Class::Track | Class::Dual) {
@@ -982,7 +989,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                 if kind == PlotKind::Semi {
                     // on a council estate a short terrace about every other time, and here and
                     // there a garage court (not on the main roads)
-                    let h = hash(e as i32, (s * 0.25) as i32 + if side > 0.0 { 0 } else { 5000 }, 79);
+                    let h = hash(net.ekey(e), (s * 0.25) as i32 + if side > 0.0 { 0 } else { 5000 }, 79);
                     if h % 100 < 55 && s != no_row {
                         kind = PlotKind::Row;
                     } else if h % 100 > 95 && ed.class == Class::Estate {
@@ -991,7 +998,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                 }
                 // a corner shop at the end of a terraced street where it meets another, one
                 // corner in three
-                if kind == PlotKind::Terrace && ed.class != Class::Path && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(e as i32, side as i32, 87) % 3 == 0 {
+                if kind == PlotKind::Terrace && ed.class != Class::Path && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(net.ekey(e), side as i32, 87) % 3 == 0 {
                     kind = PlotKind::Shop;
                 }
                 let (mut w, _, mut gap) = kind.size();
@@ -1002,7 +1009,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                     _ => gap,
                 };
                 // and every other short terrace is of six
-                if kind == PlotKind::Row && hash(e as i32, (s * 0.25) as i32, 83) % 2 == 0 {
+                if kind == PlotKind::Row && hash(net.ekey(e), (s * 0.25) as i32, 83) % 2 == 0 {
                     w = 36.0;
                 }
                 if s + w > end {

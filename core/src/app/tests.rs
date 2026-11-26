@@ -338,7 +338,18 @@ fn what_the_page_is_told_is_as_it_was() {
     // `bus_dist`, `parked_seen`, HUD `blips`, audio, `hooves`, radio), the spar (`box_*`, the
     // fight panel, `sfx` thud and step) and one call more (3884). The branch's TOLD_DUMP against
     // its base differs in those kinds of field
-    const GOLDEN: u64 = 0xe80f28f66ffb1b5c;
+    // + stable placement keys (harness/tasks/map.md M16: what is placed along a road, at a
+    // junction, on a plot or at a place draws on where it is, not its number; traffic and the
+    // police choose among the roads and junctions about by their keys): frame 1's `places`
+    // (the map's `net` bounds, its squares now on a lattice of their own), and from frame 0
+    // the kerb cars (`parked`, `parked_seen`), the props, the traffic's draws (`cars`,
+    // `traps`, `trap_dist`, `horses`, `horse_dist`, `hooves`, `nodes`), so the run after:
+    // the gang's lookouts, the spar (`box_*`, the fight panel, `hurt` 3 calls not 1, `sfx` one
+    // more), his position and the camera by hundredths, the job's place, the people about
+    // (`humans`, `g*_dist`, `sheep_dist`, `bus_dist`, `light`, `onlookers`), HUD `blips`,
+    // audio, radio (3887 calls). (The Quarry's own value above did not match its own tree:
+    // 0x878992ee1dc6a72f at 30ff12e; this is against that)
+    const GOLDEN: u64 = 0xc7d3ebbe146128ae;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

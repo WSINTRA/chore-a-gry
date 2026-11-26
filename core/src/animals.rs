@@ -722,7 +722,7 @@ impl Sim {
                 // looking up the field at the loose cobs
                 ("loose", "horses") => v.push((p.x + 3.0, p.z + 23.0, PI)),
                 // beside the tethered cob on a green
-                ("green", "green") if hash(k as i32, 4, 93) % 2 == 0 => v.push((p.x + 8.0, p.z + 4.0, (-2.0f32).atan2(-8.0))),
+                ("green", "green") if hash(n.place_key(k), 4, 93) % 2 == 0 => v.push((p.x + 8.0, p.z + 4.0, (-2.0f32).atan2(-8.0))),
                 _ => {}
             }
         }
@@ -772,7 +772,7 @@ mod tests {
         assert!(s.horses.iter().any(|h| h.spot.home));
         assert!(s.horses.iter().filter(|h| (h.x + 40.0).hypot(h.z + 40.0) < 45.0).count() >= 2);
         // (and a cob tethered on one of the town's greens)
-        assert!(crate::roads::net().layout.places.iter().enumerate().any(|(k, p)| p.kind == "green" && crate::math::hash(k as i32, 4, 93) % 2 == 0));
+        assert!({ let n = crate::roads::net(); n.layout.places.iter().enumerate().any(|(k, p)| p.kind == "green" && crate::math::hash(n.place_key(k), 4, 93) % 2 == 0) });
         // more than one coat about
         let s = at("loose");
         let mut coats: Vec<u8> = s.horses.iter().map(|h| h.spot.coat).collect();

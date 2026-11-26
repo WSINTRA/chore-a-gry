@@ -22,6 +22,11 @@ use std::sync::OnceLock;
 /// A point on the map: `[x, z]` in metres (x east, z south).
 pub type P = [f32; 2];
 
+/// A key for a point of the map, to the decimetre (`Net::ekey`).
+fn pkey(p: P) -> i32 {
+    crate::math::hash((p[0] * 10.0).round() as i32, (p[1] * 10.0).round() as i32, 0x0e06_e5a2) as i32
+}
+
 /// The points of the curve of a kerb round a junction's corner, less its two ends.
 pub(crate) const KERB_ARC: usize = 14;
 
@@ -460,7 +465,9 @@ impl Net {
             let q = bbox(&e.pts);
             b = (b.0.min(q.0), b.1.min(q.1), b.2.max(q.2), b.3.max(q.3));
         }
-        let (gx0, gz0) = (b.0 - 2.0 * GRID, b.1 - 2.0 * GRID);
+        // (the squares on a lattice of their own, not from the network's corner: a road added
+        // far off moves no square here, nor what a query of them finds)
+        let (gx0, gz0) = ((b.0 / GRID).floor() * GRID - 2.0 * GRID, (b.1 / GRID).floor() * GRID - 2.0 * GRID);
         let (gw, gh) = (((b.2 - gx0) / GRID) as usize + 3, ((b.3 - gz0) / GRID) as usize + 3);
         let mut net = Net { nodes, edges, names, layout, plots: vec![], blocks: vec![], gx0, gz0, gw, gh, seg: vec![vec![]; gw * gh], nod: vec![vec![]; gw * gh], plot: vec![vec![]; gw * gh] };
         for (i, e) in net.edges.iter().enumerate() {
@@ -480,6 +487,35 @@ impl Net {
             net.nod[cj * gw + ci].push(i as u32);
         }
         net
+    }
+
+    /// A key for edge `e` that does not hang on its number: from where its ends and its middle
+    /// are, to the decimetre. Whatever is placed along an edge by chance (the side a lamp stands,
+    /// bins and postboxes, the cars at the kerb, the houses' kinds) draws on this, so that a road
+    /// added or taken away elsewhere, which numbers the edges afresh, moves nothing here
+    /// (`town::graph::tests`, `placement_is_stable_under_a_far_road`).
+    pub(crate) fn ekey(&self, e: u32) -> i32 {
+        // (a plot of a named place's site stands on no edge: `u32::MAX`)
+        let Some(ed) = self.edges.get(e as usize) else { return e as i32 };
+        let (a, m, b) = (pkey(ed.pts[0]), pkey(ed.pts[ed.pts.len() / 2]), pkey(ed.pts[ed.pts.len() - 1]));
+        crate::math::hash(a ^ m.rotate_left(13), b, 0x0e06_e5a1) as i32
+    }
+
+    /// The same for a junction: from where it is.
+    pub(crate) fn nkey(&self, n: u32) -> i32 {
+        let nd = &self.nodes[n as usize];
+        pkey([nd.x, nd.z])
+    }
+
+    /// The same for a plot: from where its front is and which way it looks.
+    pub(crate) fn plot_key(&self, i: u32) -> i32 {
+        let p = &self.plots[i as usize];
+        crate::math::hash(pkey([p.x, p.z]), pkey([p.nx * 10.0, p.nz * 10.0]), 0x0e06_e5a3) as i32
+    }
+
+    /// The same for a named place: from its name, not where it comes in the file.
+    pub(crate) fn place_key(&self, k: usize) -> i32 {
+        layout::name_key(&self.layout.places[k].name)
     }
 
     fn cell(&self, x: f32, z: f32) -> (usize, usize) {
@@ -941,7 +977,17 @@ pub fn angle_between(a: P, b: P) -> f32 {
 /// The network of this build: `core/map/network.txt` and what the generators add to it.
 pub fn net() -> &'static Net {
     static N: OnceLock<Net> = OnceLock::new();
-    N.get_or_init(|| layout::build(include_str!("../map/network.txt")).unwrap_or_else(|e| panic!("the road network in core/map/network.txt does not load: {e}")))
+    N.get_or_init(|| {
+        let text = include_str!("../map/network.txt");
+        // (a test may put a line before the network, in a process of its own:
+        // `town::graph::tests::placement_is_stable_under_a_far_road`)
+        #[cfg(test)]
+        let text = &match std::env::var("CAG_TEST_NETWORK_BEFORE") {
+            Ok(line) => format!("{line}\n{text}"),
+            Err(_) => text.to_string(),
+        };
+        layout::build(text).unwrap_or_else(|e| panic!("the road network in core/map/network.txt does not load: {e}"))
+    })
 }
 
 #[cfg(test)]

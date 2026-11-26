@@ -159,7 +159,7 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
     let c = ed.class;
     let (half, verge, pave) = (c.half(), c.verge(), c.pavement());
     let (lo, hi) = (ed.ta, ed.len - ed.tb);
-    let he = hash(e as i32, 17, 503);
+    let he = hash(n.ekey(e), 17, 503);
     // guard railings along the kerbs either side of a zebra, leaving the crossing open
     if let (true, Some(zs)) = (FURN_RAILINGS, zebra) {
         if inside(x0, z0, sec(n, gr, e, zs - 1.5).0) {
@@ -231,7 +231,7 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
                 // drop wires to the fronts of the houses across the street and either side
                 let from = v3(p[0], ground_y(p[0], p[1]) + POLE_DP_Y, p[1]);
                 for (k, (ds, far)) in [(-5.0f32, true), (4.0, true), (7.0, false)].into_iter().enumerate() {
-                    if (hash(e as i32, k as i32, 504 + s as u32) % 3) == 0 {
+                    if (hash(n.ekey(e), k as i32, 504 + s as u32) % 3) == 0 {
                         continue;
                     }
                     let t = (s + ds).clamp(lo, hi);
@@ -398,7 +398,7 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for (e, ed) in n.edges.iter().enumerate() {
             let run = ed.len - ed.ta - ed.tb;
-            let he = hash(e as i32, 9, 501);
+            let he = hash(n.ekey(e as u32), 9, 501);
             let zebra = matches!(ed.class, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0;
             if zebra && seen.insert("zebra") {
                 let (p, d) = ed.at(ed.ta + run * 0.5);

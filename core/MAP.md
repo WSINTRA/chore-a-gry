@@ -90,6 +90,16 @@ district's own land (less open spaces and named sites), and fails if a council e
 24: they are at 25 to 27 (they were 19 to 22), the closes at 7 to 9, the terraces at 43 to 60.
 Estate loops are 52 m in from the edge and 60 m apart by default (`first`, `spacing`).
 
+Whatever is decided by chance along a road, at a junction, on a plot or at a named place (the
+houses' kinds, corner shops, the side a lamp or a telephone pole stands, bins, postboxes,
+cabinets, zebras, the cars at the kerb, a shop's front) draws on a key from where it is, never
+on its number: `Net::ekey` (an edge's ends and middle, to the decimetre), `nkey`, `plot_key`,
+`place_key` (its name). Adding or removing a road numbers every edge afresh, and so used to move
+lamps, bins and kerb cars all over the town; now it changes only what is near it
+(`placement_is_stable_under_a_far_road` adds a road 2.6 km off before everything else in the
+file and checks the tiles elsewhere are built the same, near and far, with the same kerb cars).
+Do the same in anything new: `hash(n.ekey(e), ..)`, not `hash(e as i32, ..)`.
+
 ### Named places
 
     place <kind> "<name>" x,z

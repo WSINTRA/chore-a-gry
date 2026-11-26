@@ -204,7 +204,7 @@ pub fn fingerpost_arms(ni: u32) -> Vec<(P, String)> {
     let ways: Vec<&Arm> = a.iter().filter(|a| a.class.traffic() && !(n.edges[a.e as usize].oneway)).collect();
     let main = a.iter().any(|a| matches!(a.class, Class::Main | Class::A | Class::Dual));
     let country = n.layout.district_at([nd.x, nd.z]).is_none();
-    let lanes = country && ways.iter().all(|a| matches!(a.class, Class::Lane | Class::A | Class::Main)) && hash(ni as i32, 1, 91) % 2 == 0;
+    let lanes = country && ways.iter().all(|a| matches!(a.class, Class::Lane | Class::A | Class::Main)) && hash(n.nkey(ni), 1, 91) % 2 == 0;
     if a.iter().filter(|a| a.class.traffic()).count() < 3 || !(main || lanes) {
         return out;
     }

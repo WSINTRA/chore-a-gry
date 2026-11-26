@@ -320,7 +320,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
         }
         let c = n.edges[b.spot.e as usize].class;
         let d = n.lane_dir(b.spot);
-        let k0 = hash(b.spot.e as i32, 1, 820);
+        let k0 = hash(n.ekey(b.spot.e), 1, 820);
         for k in 0..1 + k0 % 3 {
             let sp = crate::roads::spots::Spot { s: b.spot.s + b.spot.side * (5.0 + k as f32 * 0.9), ..b.spot };
             let p = n.out(sp, c.half() + c.verge() + 0.9);
@@ -331,7 +331,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
     // kids playing out on some estate pavements, somebody at a terrace door of an evening
     for i in n.plots_in(x0, z0, x0 + CELL, z0 + CELL) {
         let p = &n.plots[i as usize];
-        let h = hash(i as i32, 5, 830);
+        let h = hash(n.plot_key(i), 5, 830);
         let (tx, tz) = (-p.nz, p.nx);
         let out = (-p.nx).atan2(-p.nz);
         match p.kind {
