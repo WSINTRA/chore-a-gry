@@ -25,7 +25,6 @@ use ctt::encoders::Encoder;
 use ctt::{AlphaMode, ColorSpace, Container, ConvertSettings, Format, FormatDesc, ImageRef, PipelineOutput, SurfaceRef, TargetFormat, TextureKind};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 fn srgb_to_linear(c: u8) -> f32 {
     let c = c as f32 / 255.0;
@@ -172,14 +171,9 @@ fn encode(levels: &Levels, srgb: bool, alpha: bool, format: Format) -> Vec<u8> {
     }
 }
 
-fn newer(src: &[&Path], dst: &Path) -> bool {
-    let t = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
-    !dst.exists() || src.iter().any(|s| t(s) > t(dst))
-}
-
 /// Writes what is out of date (or everything, `all`). Returns the bytes of PNG it stands in for
 /// and of the KTX2 files (each family), for the summary.
-pub fn run(root: &Path, all: bool) -> [u64; 3] {
+pub fn run(root: &Path, all: bool, made_from: &mut crate::fresh::Sources) -> [u64; 3] {
     let (assets, web) = (root.join("game/assets"), root.join("game/assets-webgpu"));
     let out = web.join("ktx2");
     fs::create_dir_all(&out).expect("ktx2 folder");
@@ -218,7 +212,8 @@ pub fn run(root: &Path, all: bool) -> [u64; 3] {
     for (stem, kind, src, normal) in &jobs {
         let (bc, astc) = (out.join(format!("{stem}.bc.ktx2")), out.join(format!("{stem}.astc.ktx2")));
         let deps: Vec<&Path> = std::iter::once(src.as_path()).chain(normal.as_deref()).collect();
-        if all || newer(&deps, &bc) || newer(&deps, &astc) {
+        let stale = made_from.stale(&format!("ktx2/{stem}.bc.ktx2"), &deps) | made_from.stale(&format!("ktx2/{stem}.astc.ktx2"), &deps);
+        if all || stale {
             let t0 = std::time::Instant::now();
             let (levels, alpha, srgb) = match kind {
                 Kind::Colour => {

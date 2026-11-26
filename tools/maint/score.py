@@ -84,9 +84,9 @@ def main():
         (f'busiest file in {top_hub:.0%} of commits', lin(top_hub, 0.08, 0.4)),
         (f'top code merge hotspot in {merge_top_code:.0%} of merges', lin(merge_top_code, 0.1, 0.8)),
         (f'median files per commit {hi["width_median"]}', lin(hi['width_median'], 3, 12))])
-    dim('5 Two-client contract', 10, [
+    dim('5 Client contract', 10, [
         (f'core commits touching WebGPU client {hist_with.get("webgpu", 0) / cc:.0%}', lin(hist_with.get('webgpu', 0) / cc, 0.05, 0.4)),
-        (f'core items imported by clients {client_items}', lin(client_items, 20, 150)),
+        (f'core items imported by the client and tools {client_items}', lin(client_items, 20, 150)),
         (f'contract tests in gfx.rs {gfx_tests}', lin(gfx_tests, 6, 0))])
     dim('6 Complexity', 8, [
         (f'p90 function length {cx["summary"]["p90"]}', lin(cx['summary']['p90'], 30, 100)),

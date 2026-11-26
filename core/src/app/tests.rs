@@ -30,7 +30,7 @@ fn without_fps(s: &str) -> String {
 #[test]
 fn fixed_step_runs_the_same_whatever_the_frame_rate() {
     let run = |dts: &[f32]| {
-        let mut a = App::new(Caps::FULL);
+        let mut a = App::new();
         a.fixed_step = true;
         for k in 0..240 {
             // he walks for two seconds, then sprints
@@ -50,7 +50,7 @@ fn fixed_step_runs_the_same_whatever_the_frame_rate() {
 /// `speed` it holds as much longer; and a real fight's clean blows set it (2 to 4 frames).
 #[test]
 fn the_hit_pause_holds_the_world_for_its_frames() {
-    let mut a = App::new(Caps::FULL);
+    let mut a = App::new();
     a.fixed_step = true;
     for _ in 0..3 {
         a.frame(1.0 / 60.0);
@@ -138,7 +138,7 @@ fn docs_sections(head: &str) -> String {
 #[test]
 fn the_command_list_agrees_with_its_readme() {
     use std::collections::BTreeSet;
-    let all = App::new(Caps::FULL).commands();
+    let all = App::new().commands();
     let ours: BTreeSet<&str> = all.iter().copied().collect();
     assert_eq!(ours.len(), all.len(), "a command is in COMMANDS, or a feature's, twice");
     for (name, src) in RUNNERS {
@@ -198,7 +198,7 @@ fn snapshot_fields(json: &str) -> Vec<String> {
 #[test]
 fn every_snapshot_field_is_listed_and_documented() {
     use std::collections::BTreeSet;
-    let mut a = App::new(Caps::FULL);
+    let mut a = App::new();
     let all: Vec<&str> = SNAPSHOT_KEYS.iter().copied().chain(a.features.iter().flat_map(|f| f.snapshot_keys().iter().copied())).collect();
     let listed: BTreeSet<&str> = all.iter().copied().collect();
     assert_eq!(listed.len(), all.len(), "a field is in SNAPSHOT_KEYS, or a feature's, twice");
@@ -255,7 +255,7 @@ fn the_page_reads_the_hud_by_names_it_has() {
         .map(|t| &t[..t.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(t.len())])
         .collect();
     assert!(read.len() > 10, "found only {read:?}");
-    let mut a = App::new(Caps::FULL);
+    let mut a = App::new();
     for k in 0..2 {
         let json = a.hud_json();
         let fields = snapshot_fields(&json);
@@ -591,9 +591,9 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration F, the hedgerows over the fight fix: TOLD_DUMP against that merge's differs in
     // the snapshot's `sheep` (640, two fewer: kept clear of the hedges' reach) and `nodes` (639)
     // only, the same fields and lines as the branch's own TOLD_DUMP against its base
-    const GOLDEN: u64 = 0x94a392756fdbcc22;
+    const GOLDEN: u64 = 0xfd65fb88e24f296e;
     js::record(true);
-    let mut a = App::new(Caps::FULL);
+    let mut a = App::new();
     a.fixed_step = true;
     // (frame, command): a pub door at night for the radio, a job, a fight squared up, the
     // gang and the constable, a motor, the warehouse, the moves, a scene of the story
@@ -657,7 +657,7 @@ fn what_the_page_is_told_is_as_it_was() {
 #[test]
 fn the_same_seed_gives_the_same_game() {
     let run = |seed: u32| {
-        let mut a = App::new(Caps::FULL);
+        let mut a = App::new();
         a.fixed_step = true;
         a.command(&format!("seed {seed}"));
         a.command("heat 2");
@@ -684,7 +684,7 @@ fn police_come_to_a_reported_crime_whatever_the_town_state() {
     let mut slow = vec![];
     let mut worst = 0usize;
     for pre in (0..600).step_by(7) {
-        let mut a = App::new(Caps::FULL);
+        let mut a = App::new();
         a.fixed_step = true;
         for _ in 0..pre {
             a.frame(FIXED_DT);
@@ -718,7 +718,7 @@ fn police_come_to_a_reported_crime_whatever_the_town_state() {
 fn replay_fight(scen: &str, run: u32) -> Result<f32, String> {
     let src = std::fs::read_to_string(format!("{}/../harness/scenarios/{scen}.hw", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let mut rng = crate::math::Rng(0x9e37_79b9 ^ run.wrapping_mul(2_654_435_761));
-    let mut a = App::new(Caps::FULL);
+    let mut a = App::new();
     a.fixed_step = true;
     let field = |a: &App, k: &str| -> String {
         let s = a.snapshot_json();

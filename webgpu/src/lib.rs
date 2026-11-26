@@ -1,8 +1,8 @@
 //! Chore-A-Gry, the WebGPU client: Bevy draws the scene description that `chore_core` poses.
 //! The simulation, animation, harness commands and the bridge to the page are all in the core
-//! (`chore_core::app::App`), shared with the Fyrox client; this crate is only what is specific to
-//! Bevy: downloading assets (`assets`), materials (`mats`), mirroring the scene (`mirror`) and the
-//! sky, light and post-processing (`sky`).
+//! (`chore_core::app::App`); this crate is only what is specific to Bevy: downloading assets
+//! (`assets`), materials (`mats`), mirroring the scene (`mirror`) and the sky, light and
+//! post-processing (`sky`).
 #![cfg(target_arch = "wasm32")]
 mod assets;
 mod character;
@@ -133,8 +133,8 @@ fn request(l: &mut Loading, family: mats::TexFamily) {
                     l.waiting += 2;
                 }
             }
-            // the painted sky is for the client without an atmosphere
-            None if t == tex::T_SKY => {}
+            // a reserved slot: nothing draws it
+            None if t == tex::T_RESERVED_21 => {}
             None => l.generate.push(t),
         }
     }
@@ -274,7 +274,7 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         }
         // this client draws everything: its own sky, levels of detail, the light by the hour,
         // sprites and lights
-        c.game = Some(Game::new(chore_core::gfx::Caps::FULL));
+        c.game = Some(Game::new());
         mats.loaded = true;
         let t2 = js_sys::Date::now();
         info!("loaded in {:.0} ms: atlases {:.0}, generated textures {:.0}, maps {:.0}, unpacking {:.0}, world {:.0}", t2 - l.t_start, l.ms[0], l.ms[1], l.ms[2], l.ms[3], t2 - t1);

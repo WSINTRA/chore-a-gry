@@ -610,7 +610,7 @@ value per effort; dependencies are noted.
   - Size M. Risk low (mechanical; own commit per move).
   - Unlocks: parallel town work without one file.
   - Verify: tile goldens unchanged.
-- [ ] **M14 Retire the WebGL residue and refresh the metrics.** *QW*
+- [x] **M14 Retire the WebGL residue and refresh the metrics.** *QW*
   - Problem: dead fallback paths and stale tooling.
   - Change: drop the `Caps` fields other than those the WebGPU client varies, `pose_diamonds`,
     stand-ins, the sky dome and `T_SKY` (if unused), `fx_stand_ins` and `--client`. Fix the
@@ -619,6 +619,10 @@ value per effort; dependencies are noted.
   - Size S. Risk low: the told golden changes only if `fx_stand_ins` is dropped from the
     snapshot (re-bless in its own commit).
   - Verify: core tests; `smoke`, `fire`, `small-faults`.
+  - Done 2026-11-26: `Caps` removed outright (the client varied none of its fields); `T_SKY`
+    kept as the unused slot `T_RESERVED_21` so no later slot renumbers; told golden re-blessed
+    in its own commit (only `fx_stand_ins` left the stream). `tools/metrics/` was already
+    committed. Score 5.9.
 - [ ] **M15 Tests for the untested new modules.**
   - Problem: 25% of code in modules with no tests.
   - Change, cheapest first:
@@ -665,12 +669,15 @@ value per effort; dependencies are noted.
   - Unlocks: compiler-enforced layering; parallel compilation; the per-crate test runs agents
     need.
   - Verify: everything unchanged; build times measured with `tools/metrics/studio_times.sh`.
-- [ ] **M20 Asset freshness check.** *QW*
+- [x] **M20 Asset freshness check.** *QW*
   - Problem: `tools/maps` must be re-run after a bake, by hand.
   - Change: a core test (or `hw.mjs build` step) that fails when a `game/assets/*.png` or
     `.hwm` is newer than its `game/assets-webgpu/` derivative, naming the command to run.
   - Size S. Risk none.
   - Verify: touch a PNG, see the failure.
+  - Done 2026-11-26: by content, not time. `tools/maps` keeps `game/assets-webgpu/sources.txt`
+    (a hash per source of each derived file) and remakes by it; the core test
+    `meshgen::tests::the_webgpu_assets_are_made_from_the_delivered_ones` fails naming the command.
 
 **Suggested order:**
 

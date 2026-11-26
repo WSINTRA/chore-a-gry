@@ -1,7 +1,5 @@
-//! Fire, smoke, sparks and the rest of what is thrown into the air: simulated here, the same on
-//! both clients, and handed over as sprites (`gfx::Scene::sprites`) for a client that draws them
-//! (WebGPU: `webgpu/src/fire.rs`, `fire.wesl`), or as plain spinning nodes for one that does not
-//! (WebGL, the fallback).
+//! Fire, smoke, sparks and the rest of what is thrown into the air: simulated here and handed over
+//! as sprites (`gfx::Scene::sprites`), which the client draws (`webgpu/src/fire.rs`, `fire.wesl`).
 //!
 //! A burning car is not a stream of events from the simulation but a state (`Car::burn`,
 //! `Car::wreck_t`, `Car::hp`) that this file reads every frame and turns into fires at the places
@@ -20,15 +18,13 @@
 //!
 //! Costs: a car well alight is about 40 flame sprites, 150-250 puffs and 30 embers near the
 //! camera (fewer, larger puffs beyond `Tune::lod`); the whole list is capped at `Tune::max`.
-use crate::gfx::{Light, LightKind, Mat, Scene, Sprite, SpriteKind, H};
+use crate::gfx::{Light, LightKind, Scene, Sprite, SpriteKind};
 use crate::math::{hash_n, smooth};
-use crate::meshgen::Geo;
 use crate::math::{V3, v3};
 use crate::sim::{Car, Fx};
 #[cfg(test)]
 use crate::sim::CarKind;
 use crate::world::ground_y;
-use nalgebra::{Matrix4, UnitQuaternion, Vector3};
 use std::collections::HashMap;
 
 /// Seconds a car burns before it goes up (the simulation's fuse, `Sim::hurt_car`).
@@ -154,24 +150,6 @@ struct Scar {
     rot: f32,
 }
 
-/// The plain nodes standing in for sprites on a client that cannot draw them.
-struct Diamonds {
-    /// per group: the nodes, and how many were showing last frame
-    groups: Vec<(Vec<H>, usize)>,
-}
-
-/// The stand-ins' groups: colour, lit, how many at most. Smoke has none: an opaque diamond
-/// cannot thin out as a puff does, and the steam and smoke of every damaged engine in the street
-/// stood over the cars as rows of white and black octahedra metres across (P33).
-const GROUPS: [(u32, bool, usize); 6] = [
-    (0xff7a1a, true, 90),  // 0 flame
-    (0xffc83d, true, 50),  // 1 fireball
-    (0xffe9a8, true, 80),  // 2 ember, spark
-    (0x332a22, false, 40), // 3 debris
-    (0xb01020, false, 30), // 4 blood
-    (0xbfe6ff, false, 60), // 5 water
-];
-
 pub struct Effects {
     pub(crate) tune: Tune,
     parts: Vec<P>,
@@ -180,11 +158,6 @@ pub struct Effects {
     scars: Vec<Scar>,
     rng: u32,
     time: f32,
-    /// the client draws `Scene::sprites` itself
-    native: bool,
-    /// it lights the scene by the hour, so fires go into `Scene::lights`
-    lights: bool,
-    diamonds: Option<Diamonds>,
     fires: Vec<Fire>,
     /// light sources this frame, for the glow on the smoke: where, how strong
     glows: Vec<(V3, f32)>,
@@ -267,23 +240,9 @@ fn car_fires(c: &Car, out: &mut Vec<Fire>) {
     }
 }
 
-/// Which group of `GROUPS` stands in for a sprite on a client that cannot draw sprites, if any.
-/// Every kind is decided here (the match has no catch-all): smoke, soot and shimmer are left out.
-fn stand_in_group(s: &Sprite) -> Option<usize> {
-    Some(match s.kind {
-        SpriteKind::Flame => 0,
-        SpriteKind::Fireball => 1,
-        SpriteKind::Ember | SpriteKind::Spark => 2,
-        SpriteKind::Debris => 3,
-        SpriteKind::Drop if s.color[0] > s.color[1] * 2.0 => 4,
-        SpriteKind::Drop => 5,
-        SpriteKind::Smoke | SpriteKind::Scorch | SpriteKind::Heat => return None,
-    })
-}
-
 impl Effects {
-    pub fn new(native: bool, lights: bool) -> Self {
-        Effects { tune: Tune::default(), parts: Vec::with_capacity(4096), burning: HashMap::new(), flashes: vec![], scars: vec![], rng: 0x1234_5679, time: 0.0, native, lights, diamonds: None, fires: vec![], glows: vec![], hearths: vec![] }
+    pub fn new() -> Self {
+        Effects { tune: Tune::default(), parts: Vec::with_capacity(4096), burning: HashMap::new(), flashes: vec![], scars: vec![], rng: 0x1234_5679, time: 0.0, fires: vec![], glows: vec![], hearths: vec![] }
     }
 
     /// Starts the effects' random numbers again from a seed (the harness's `seed` command).
@@ -488,7 +447,7 @@ impl Effects {
     }
 
     /// Advances everything by `dt`, makes the fires of the cars, and lists this frame's sprites
-    /// (or poses the stand-in nodes) and fire lights.
+    /// and fire lights.
     pub fn update(&mut self, scene: &mut Scene, cars: &[Car], cam: V3, dt: f32) {
         self.time += dt;
         let t = self.time;
@@ -525,13 +484,11 @@ impl Effects {
                 let at = at / sum;
                 let power = (sum / 2.5).min(1.8) * flicker(t, c.id as f32 * 0.37) * self.tune.light;
                 self.glows.push((at, power));
-                if self.lights {
-                    scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff8a3c, power });
-                }
+                scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff8a3c, power });
             }
             // soot under it once it has burnt a while
             let burnt = if c.wreck { 1.0 + c.wreck_t } else if c.burn >= 0.0 { (FUSE - c.burn) * 0.3 } else { 0.0 };
-            if burnt > 0.0 && self.native && d < 400.0 {
+            if burnt > 0.0 && d < 400.0 {
                 let sp = c.kind.spec();
                 let size = sp.len * 0.85 * (0.55 + 0.45 * smooth(burnt, 0.0, 15.0));
                 sprites.push(Sprite { kind: SpriteKind::Scorch, pos: v3(c.x, crate::world::surface_y(c.x, c.z) + 0.03, c.z), axis: V3::zeros(), size, rot: c.h + hash_n(c.id) * 0.6, age: 0.0, seed: hash_n(c.id + 7), color: [0.0, 0.0, 0.0, 0.92], glow: [0.0; 4] });
@@ -578,7 +535,7 @@ impl Effects {
                     self.ember(f.at + o + v3(0.0, f.h * f.i * 0.5, 0.0), v, life, f.i);
                 }
                 // the standing sheets of flame: the body of the fire, licking and swaying
-                if f.h > 0.0 && self.native {
+                if f.h > 0.0 {
                     let n = (1.5 + f.spread * 3.2).round().clamp(2.0, 5.0) as u32;
                     for j in 0..n {
                         let h1 = hash_n(seed * 8 + j);
@@ -612,9 +569,7 @@ impl Effects {
             let power = HEARTH_LIGHT * flicker(t * 1.3, 11.0 + k as f32 * 0.71) * self.tune.light;
             let at = v3(p.x, p.y + HEARTH_LIGHT_Y, p.z);
             self.glows.push((at, power));
-            if self.lights {
-                scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff9a48, power });
-            }
+            scene.lights.push(Light { kind: LightKind::Fire, pos: at, dir: v3(0.0, -1.0, 0.0), color: 0xff9a48, power });
         }
 
         // explosions' flashes and soot
@@ -627,19 +582,15 @@ impl Effects {
             let power = 7.0 * s * k * k * self.tune.light;
             // (the smoke catches only some of the flash: most of it is the ground lighting up)
             self.glows.push((p, power * 0.3));
-            if self.lights {
-                scene.lights.push(Light { kind: LightKind::Fire, pos: p, dir: v3(0.0, -1.0, 0.0), color: 0xffcf96, power });
-            }
+            scene.lights.push(Light { kind: LightKind::Fire, pos: p, dir: v3(0.0, -1.0, 0.0), color: 0xffcf96, power });
         }
         for s in self.scars.iter_mut() {
             s.age += dt;
         }
         self.scars.retain(|s| s.age < 90.0);
-        if self.native {
-            for s in &self.scars {
-                let a = 0.85 * (1.0 - smooth(s.age, 60.0, 90.0));
-                sprites.push(Sprite { kind: SpriteKind::Scorch, pos: s.p + v3(0.0, 0.03, 0.0), axis: V3::zeros(), size: s.size, rot: s.rot, age: 0.0, seed: s.rot / 6.28, color: [0.0, 0.0, 0.0, a], glow: [0.0; 4] });
-            }
+        for s in &self.scars {
+            let a = 0.85 * (1.0 - smooth(s.age, 60.0, 90.0));
+            sprites.push(Sprite { kind: SpriteKind::Scorch, pos: s.p + v3(0.0, 0.03, 0.0), axis: V3::zeros(), size: s.size, rot: s.rot, age: 0.0, seed: s.rot / 6.28, color: [0.0, 0.0, 0.0, a], glow: [0.0; 4] });
         }
 
         // move the particles
@@ -744,68 +695,7 @@ impl Effects {
             sprites.push(Sprite { kind: p.kind, pos: p.p, axis, size, rot: p.rot, age: k, seed: p.seed, color, glow });
         }
 
-        if self.native {
-            scene.sprites = sprites;
-        } else {
-            self.pose_diamonds(scene, &sprites);
-            sprites.clear();
-            scene.sprites = sprites;
-        }
-    }
-
-    /// The fallback: each sprite as a small spinning diamond in a flat colour, as the effects
-    /// always used to be drawn (WebGL).
-    fn pose_diamonds(&mut self, scene: &mut Scene, sprites: &[Sprite]) {
-        let ds = self.diamonds.get_or_insert_with(|| Diamonds {
-            groups: GROUPS
-                .iter()
-                .map(|&(color, glow, n)| {
-                    let mut g = Geo::default();
-                    g.uv_fix = Some(crate::meshgen::pal_uv(color));
-                    g.prism(&Matrix4::new_translation(&v3(0.0, -0.5, 0.0)), 0.0, 0.5, 0.5, 6, false);
-                    g.prism(&Matrix4::identity(), 0.5, 0.0, 0.5, 6, false);
-                    let m = g.build();
-                    let mat = if glow { Mat::Glow } else { Mat::Solid };
-                    let nodes = (0..n)
-                        .map(|_| {
-                            let h = scene.mesh(vec![(m.clone(), mat)], false);
-                            scene.node(h).set_visibility(false);
-                            h
-                        })
-                        .collect();
-                    (nodes, 0)
-                })
-                .collect(),
-        });
-        let mut used = [0usize; GROUPS.len()];
-        for s in sprites {
-            let Some(g) = stand_in_group(s) else { continue };
-            let (nodes, _) = &ds.groups[g];
-            if used[g] >= nodes.len() {
-                continue;
-            }
-            let h = nodes[used[g]];
-            used[g] += 1;
-            let (w, l) = match s.kind {
-                // (a flat ball of fire would cover everything: shrink it as it cools)
-                SpriteKind::Fireball => (s.size * 0.9 * (1.0 - s.age), s.size * 0.9 * (1.0 - s.age)),
-                SpriteKind::Ember | SpriteKind::Spark => (0.12, 0.12 + s.axis.norm() * 2.0),
-                _ => (s.size * 2.0, (s.size * 2.0).max(s.axis.norm() * 2.0)),
-            };
-            let spin = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), s.rot + s.seed * 6.0);
-            scene.node(h).set_visibility(true).set_position(s.pos).set_scale(v3(w, l, w)).set_rotation(spin);
-        }
-        for (g, (nodes, shown)) in ds.groups.iter_mut().enumerate() {
-            for h in nodes.iter().take(*shown).skip(used[g]) {
-                scene.node(*h).set_visibility(false);
-            }
-            *shown = used[g];
-        }
-    }
-
-    /// How many stand-in diamonds are showing (on a client without sprites).
-    pub fn stand_ins(&self) -> usize {
-        self.diamonds.as_ref().map_or(0, |d| d.groups.iter().map(|g| g.1).sum())
+        scene.sprites = sprites;
     }
 
     /// How many particles are alive (for tests and the frame-rate budget).
@@ -824,7 +714,7 @@ mod tests {
 
     #[test]
     fn a_burning_car_smokes_flames_and_lights_up_then_smoulders_and_goes_quiet() {
-        let mut fx = Effects::new(true, true);
+        let mut fx = Effects::new();
         let mut scene = Scene::new();
         let cam = v3(10.0, 2.0, 40.0);
         let mut c = car(3);
@@ -867,7 +757,7 @@ mod tests {
 
     #[test]
     fn smoke_rises_and_drifts_downwind() {
-        let mut fx = Effects::new(true, false);
+        let mut fx = Effects::new();
         let mut scene = Scene::new();
         let mut c = car(5);
         c.wreck = true;
@@ -885,45 +775,5 @@ mod tests {
         }
         let n = old.len() as f32;
         assert!(up / n > 6.0 && down / n > 3.0, "old smoke {} m up and {} m downwind", up / n, down / n);
-    }
-
-    #[test]
-    fn a_client_without_sprites_gets_nodes_instead() {
-        let mut fx = Effects::new(false, false);
-        let mut scene = Scene::new();
-        let mut c = car(8);
-        c.wreck = true;
-        c.wreck_t = 5.0;
-        for _ in 0..30 {
-            fx.update(&mut scene, std::slice::from_ref(&c), v3(0.0, 2.0, 0.0), 1.0 / 30.0);
-        }
-        assert!(scene.sprites.is_empty());
-        let ch = scene.take_changes();
-        assert!(ch.created.len() > 100);
-        assert!(fx.stand_ins() > 0, "the burning wreck's flames stand in as diamonds");
-    }
-
-    /// P33: on WebGL every damaged car in the street stood under a column of white (steam) or
-    /// black (smoke) octahedra metres across, the stand-ins for its puffs. Smoke has no stand-in.
-    #[test]
-    fn a_damaged_engine_shows_no_stand_ins_on_a_client_without_sprites() {
-        for hp in [40.0, 20.0, 12.0] {
-            let mut fx = Effects::new(false, false);
-            let mut scene = Scene::new();
-            let mut c = car(9);
-            c.hp = hp;
-            for _ in 0..(10 * 30) {
-                fx.update(&mut scene, std::slice::from_ref(&c), v3(0.0, 2.0, 0.0), 1.0 / 30.0);
-            }
-            assert!(fx.count() > 4, "hp {hp}: the engine smokes ({} puffs)", fx.count());
-            assert_eq!(fx.stand_ins(), 0, "hp {hp}: no diamonds stand in for its smoke");
-        }
-        // a sprite of every kind is either drawn by a group or left out on purpose
-        for kind in [SpriteKind::Smoke, SpriteKind::Flame, SpriteKind::Spark, SpriteKind::Ember, SpriteKind::Fireball, SpriteKind::Debris, SpriteKind::Drop, SpriteKind::Scorch, SpriteKind::Heat] {
-            let s = Sprite { kind, pos: V3::zeros(), axis: V3::zeros(), size: 1.0, rot: 0.0, age: 0.0, seed: 0.0, color: [1.0; 4], glow: [0.0; 4] };
-            let g = stand_in_group(&s);
-            assert_eq!(g.is_none(), matches!(kind, SpriteKind::Smoke | SpriteKind::Scorch | SpriteKind::Heat), "{kind:?}");
-            assert!(g.is_none_or(|g| g < GROUPS.len()));
-        }
     }
 }

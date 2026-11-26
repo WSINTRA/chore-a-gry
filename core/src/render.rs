@@ -9,9 +9,9 @@ use crate::math::{V3, v3};
 use crate::models::{weapon_fore_hand, weapon_geo, windbreak_parts, ELBOW, FOOT, HAND, HIP_X, HIP_Y, KNEE, NECK, SHOULDER_X, SHOULDER_Y, WEAPON_SHAPES};
 use crate::ragdoll::{self, Ragdoll};
 use crate::sim::*;
-use crate::tex::{sun_dir, tile_m, T_SKY, T_WATER};
+use crate::tex::{tile_m, T_WATER};
 use crate::world::{ground_y, surface_y, PropKind};
-use crate::gfx::{Caps, Mesh, Scene};
+use crate::gfx::{Mesh, Scene};
 use crate::gesture::Perform;
 pub(crate) use crate::gfx::{Surf, Surfs, H};
 use nalgebra::{Matrix3, Matrix4, Rotation3, UnitQuaternion, Vector3};
@@ -175,8 +175,6 @@ pub struct Render {
     markers: HashMap<u32, (H, H)>,
     beacon_surf: Mesh,
     beam_surf: Mesh,
-    /// what the client draws (`gfx::Caps`)
-    caps: Caps,
     /// Hour of the day, 0-24: set by the app before `sync`.
     pub(crate) hour: f32,
     /// Harness: hold every parked car's doors this far open (0..1) and its wheels at this lock
@@ -200,8 +198,6 @@ pub struct Render {
     stealth: stealthgfx::StealthGfx,
     /// The stray dogs of the terraces (`render/strays.rs`).
     strays: strays::StraysGfx,
-    /// The painted sky dome, for clients that have no sky of their own.
-    sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -265,28 +261,8 @@ fn glow_surface(color: u32, f: impl FnOnce(&mut Geo)) -> Mesh {
 }
 
 impl Render {
-    /// `caps`: what the client draws (`gfx::Caps`); with `sky_dome` the painted sky (texture
-    /// `T_SKY`) is built on a dome that follows the camera.
-    pub fn new(scene: &mut Scene, caps: Caps) -> Self {
+    pub fn new(scene: &mut Scene) -> Self {
         let mats = Mats::new();
-        let sd = sun_dir();
-        let dir = -v3(sd[0], sd[1], sd[2]);
-
-        // sky dome: follows the camera
-        let mut sg = Geo::default();
-        let (seg, stacks, rad) = (40usize, 12usize, 2000.0f32);
-        let pt = |az: f32, el: f32| v3(az.sin() * el.cos(), el.sin(), az.cos() * el.cos()) * rad;
-        for j in 0..stacks {
-            let (v0, v1) = (j as f32 / stacks as f32, (j + 1) as f32 / stacks as f32);
-            let (e0, e1) = ((1.0 - v0 * 1.08) * PI / 2.0, (1.0 - v1 * 1.08) * PI / 2.0);
-            for i in 0..seg {
-                let (u0, u1) = (i as f32 / seg as f32, (i + 1) as f32 / seg as f32);
-                let (a0, a1) = (u0 * 2.0 * PI, u1 * 2.0 * PI);
-                // wound to face inwards; normals point away from the sun so the dome takes no direct light
-                sg.quad_n([pt(a1, e1), pt(a0, e1), pt(a0, e0), pt(a1, e0)], [(u1, v1), (u0, v1), (u0, v0), (u1, v0)], [dir; 4]);
-            }
-        }
-        let sky = caps.sky_dome.then(|| mesh_node(scene, vec![(sg.build(), mats.tex[T_SKY].clone())], false));
 
         // endless ground beyond the generated cells: bare tarmac inland, sand and the North Sea.
         // Tiled so no triangle is huge.
@@ -432,7 +408,6 @@ impl Render {
             markers: HashMap::new(),
             beacon_surf,
             beam_surf,
-            caps,
             hour: crate::sun::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
@@ -445,7 +420,6 @@ impl Render {
             moves_gfx: Default::default(),
             stealth: Default::default(),
             strays: Default::default(),
-            sky,
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,
@@ -461,7 +435,7 @@ impl Render {
             heli,
             heli_rotor,
             heli_tail,
-            fx: crate::fx::Effects::new(caps.sprites, caps.lights),
+            fx: crate::fx::Effects::new(),
             tracers,
             tracers_cop,
             tr_next: 0,
@@ -570,14 +544,8 @@ impl Render {
         self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
         self.strays.sync(scene, sim, &self.mats, &self.hound_surf, sim.cam.pos, self.time, dt);
 
-        // the sky follows the camera (the client places its own camera from `App::camera`,
-        // which is `sim.cam`)
-        let cam = &sim.cam;
-        if let Some(sky) = self.sky {
-            scene.node(sky).set_position(v3(cam.pos.x, cam.pos.y - 25.0, cam.pos.z));
-        }
-        // lamps are on from dusk to dawn (the sun under 3 degrees), on a client that has a dusk
-        let lamps_on = self.caps.time_of_day && crate::sun::sun_at(self.hour)[1] < 0.052;
+        // lamps are on from dusk to dawn (the sun under 3 degrees)
+        let lamps_on = crate::sun::sun_at(self.hour)[1] < 0.052;
         self.far.sync(scene, &self.mats, sim, moved, lamps_on);
         // BOXING HOOK, GANG HOOK, PREJUDICE HOOK
         self.extra.sync(scene, &self.mats, sim);
@@ -610,11 +578,10 @@ impl Render {
                 continue;
             }
             self.cell_lights.insert(k, std::mem::take(&mut parts.lights));
-            // a client with levels of detail gets the cell's trees three times over, each drawn
-            // over its own range of distances; the other gets the middle form with the rest
-            let trees = if self.caps.lod { std::mem::take(&mut parts.trees) } else { Default::default() };
-            let veg = if self.caps.lod { std::mem::take(&mut parts.veg) } else { Default::default() };
-            let near = if self.caps.lod { std::mem::take(&mut parts.near) } else { Default::default() };
+            // the cell's trees come three times over, each drawn over its own range of distances
+            let trees = std::mem::take(&mut parts.trees);
+            let veg = std::mem::take(&mut parts.veg);
+            let near = std::mem::take(&mut parts.near);
             let sliders = std::mem::take(&mut parts.sliders);
             let h = parts_node(scene, &self.mats, parts, true);
             self.doors.add(scene, &self.mats, k, h, sliders);
@@ -1246,7 +1213,7 @@ mod tests {
     fn the_distant_map_agrees_with_the_cells() {
         let mut s = Sim::new(27);
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut r = Render::new(&mut scene);
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.nodes[..3].iter().all(|n| n.is_some()), "ground, buildings and far trees are there from the first frame");
         assert!(r.far.cells.len() > 1000);
@@ -1275,14 +1242,14 @@ mod tests {
         let summit = crate::grid::cell_of(-1950.0, 250.0);
         assert!(sky.contains(&summit), "The Quarry's summit is on the skyline");
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut r = Render::new(&mut scene);
         let mut s = Sim::new(27);
         s.player.x = 176.0;
         s.player.z = -440.0;
         r.sync(&mut scene, &mut s, 1.0 / 60.0);
         assert!(r.far.nodes[7].is_some() && r.far.nodes[8].is_some(), "from the pier the hill's ground and rock are drawn");
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut r = Render::new(&mut scene);
         let mut s = Sim::new(27);
         s.player.x = -1900.0;
         s.player.z = 200.0;
@@ -1305,7 +1272,7 @@ mod tests {
     fn the_scene_can_be_posed_through_cars_wrecks_people_and_jobs() {
         let mut s = Sim::new(26);
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut r = Render::new(&mut scene);
         r.hour = 22.0;
         r.show = Some((1.0, 0.7));
         let (x, z) = (s.player.x, s.player.z);
@@ -1350,8 +1317,8 @@ mod tests {
 
     /// V9 (harness/tasks/visual.md): from under a vehicle its underside is closed: rays straight up
     /// from the ground between and just beyond the wheels first meet a face turned down (the
-    /// WebGL client culls faces turned away; the WebGPU one draws the vehicles' atlases from both
-    /// sides). What the patrol's low view (0.4 m up) saw in a van was the cab from inside: the
+    /// client draws the vehicles' atlases from both sides, but a face turned away would show the
+    /// inside). What the patrol's low view (0.4 m up) saw in a van was the cab from inside: the
     /// van's floor is 0.35 m up, under the camera.
     #[test]
     fn every_car_is_closed_from_below() {

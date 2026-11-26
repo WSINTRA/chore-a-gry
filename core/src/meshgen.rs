@@ -1374,19 +1374,19 @@ mod tests {
     use super::*;
 
     /// A client binds, for every texture id, the PNG `shipped_png` names, or else what
-    /// `tex::generate` makes, which for an id it does not know is the sky. Every id must have one
-    /// or the other, every shipped file must be in `game/assets/`, and every model file must
+    /// `tex::generate` makes, which for an id it does not know is the sky. Every id but the
+    /// reserved one must have one or the other, every shipped file must be in `game/assets/`, and every model file must
     /// have its atlas.
     #[test]
     fn every_model_and_texture_the_core_draws_has_a_source() {
         let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../game/assets");
-        let sky = crate::tex::generate(crate::tex::T_SKY).rgba;
+        let sky = crate::tex::generate(crate::tex::T_RESERVED_21).rgba;
         let mut missing = vec![];
         for t in 0..crate::tex::T_COUNT {
             match shipped_png(t) {
                 Some(f) if !assets.join(f).is_file() => missing.push(format!("{t}: {f} not in game/assets")),
                 Some(_) => {}
-                None if t != crate::tex::T_SKY && crate::tex::generate(t).rgba == sky => {
+                None if t != crate::tex::T_RESERVED_21 && crate::tex::generate(t).rgba == sky => {
                     missing.push(format!("{t}: neither shipped nor generated (it would be drawn in the sky texture)"))
                 }
                 None => {}
@@ -1400,6 +1400,46 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    /// What the WebGPU client downloads from `game/assets-webgpu/` (normal and roughness maps,
+    /// compressed meshes, KTX2 copies) is made by `tools/maps` from `game/assets/`, which a bake
+    /// rewrites. `game/assets-webgpu/sources.txt` (`tools/maps/src/fresh.rs`) holds a hash of
+    /// what each file there was made from: every source must still hash to it, and every
+    /// delivered `.png` and `.hwm` must be the source of something. By content, since a checkout
+    /// gives files the time they were checked out.
+    #[test]
+    fn the_webgpu_assets_are_made_from_the_delivered_ones() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let run = "run `cargo run --release --manifest-path tools/maps/Cargo.toml` and commit game/assets-webgpu \
+                   (on the build machine: CAG_SLOT=<slot> harness/remote.sh sh '<that command>', then fetch \
+                   game/assets-webgpu/ back as harness/README.md says)";
+        let list = std::fs::read_to_string(root.join("game/assets-webgpu/sources.txt")).unwrap_or_else(|e| panic!("game/assets-webgpu/sources.txt: {e}; {run}"));
+        let fnv = |p: &std::path::Path| {
+            let b = std::fs::read(p).unwrap_or_default();
+            format!("{:016x}", b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, x| (h ^ *x as u64).wrapping_mul(0x0100_0000_01b3)))
+        };
+        let mut hashes: std::collections::HashMap<&str, String> = Default::default();
+        let mut stale = vec![];
+        for (derived, sources) in list.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once(' ')) {
+            if !root.join("game/assets-webgpu").join(derived).is_file() {
+                stale.push(format!("{derived}: missing"));
+            }
+            for (src, h) in sources.split(' ').filter_map(|s| s.rsplit_once('=')) {
+                let now = hashes.entry(src).or_insert_with(|| fnv(&root.join(src)));
+                if now != h {
+                    stale.push(format!("{derived}: {src} has changed since it was made"));
+                }
+            }
+        }
+        let mut names: Vec<String> = std::fs::read_dir(root.join("game/assets")).unwrap().filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+        names.sort();
+        for f in names.iter().filter(|f| f.ends_with(".png") || f.ends_with(".hwm")) {
+            if !hashes.contains_key(format!("game/assets/{f}").as_str()) {
+                stale.push(format!("game/assets/{f}: nothing in game/assets-webgpu is made from it"));
+            }
+        }
+        assert!(stale.is_empty(), "game/assets-webgpu is out of date with game/assets: {run}\n{}", stale.join("\n"));
     }
 
     #[test]

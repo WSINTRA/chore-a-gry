@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn the_townsfolk_carry_their_things() {
         let mut scene = Scene::new();
-        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut r = Render::new(&mut scene);
         for (k, thing) in [(meshgen::FOLK_MUM, Some(Thing::Pram)), (meshgen::FOLK_PENSIONER, Some(Thing::Trolley)), (meshgen::FOLK_BUSKER, Some(Thing::Guitar)), (meshgen::FOLK_GOTH, None)] {
             let look = crate::sim::folk(k, 0x1234_5600);
             let (m, size) = ped_model(look);

@@ -46,7 +46,7 @@ and films them through the burn: the engine catching, the explosion, the wreck a
 and 80 m, toward and away from the low sun, smouldering a minute later, at noon, at dusk, and three
 at once at night (it checks the frame rate with three burning in view). `small-faults` goes back to
 the small model and texture faults of the playthrough, each where it was seen (a damaged engine's
-smoke with no stand-in diamonds on WebGL, `fx_stand_ins == 0`; Abraham's hat; the shops' backs and
+smoke; Abraham's hat; the shops' backs and
 fronts; a knockdown; puddles; a moor track).
 
 The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
@@ -138,9 +138,9 @@ screenshots still read, in this checkout. `harness/remote.sh` syncs the working 
 the command, and brings the results back (`harness/out/`, the built clients, `game/assets/`):
 
     harness/remote.sh status
-    CAG_SLOT=<yours> harness/remote.sh build --client webgpu --no-test    # about 3 min first time, much less after
-    CAG_SLOT=<yours> harness/remote.sh run smoke districts --client webgpu
-    CAG_SLOT=<yours> harness/remote.sh do "tp -40 -30 0; shot x" --name x --client webgpu
+    CAG_SLOT=<yours> harness/remote.sh build --no-test    # about 3 min first time, much less after
+    CAG_SLOT=<yours> harness/remote.sh run smoke districts
+    CAG_SLOT=<yours> harness/remote.sh do "tp -40 -30 0; shot x" --name x
     CAG_SLOT=<yours> harness/remote.sh test                                # core unit tests
     CAG_SLOT=<yours> harness/remote.sh blender run assets/vardo.py         # bake there, assets come back
 
@@ -277,14 +277,16 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
 - Loop: edit the script, run it, **look at `assets/out/<name>_*.png`**, repeat; only then rebuild the
   game and check it in a scenario (`home` shows the wagon and horse).
 - After a bake, run `cargo run --release --manifest-path tools/maps/Cargo.toml` (seconds; only
-  what changed is redone, `--all` forces). It writes `game/assets-webgpu/`, the files the WebGPU
-  client downloads besides the colour atlases: `<name>_n.png` (normal map, x and y only, at the
+  what changed is redone, `--all` forces). What changed is told by content, not by file times:
+  `game/assets-webgpu/sources.txt` keeps a hash of what each file there was made from, and the
+  core test `the_webgpu_assets_are_made_from_the_delivered_ones` fails, naming the command, when
+  `game/assets/` no longer matches it: commit `sources.txt` with the files. It writes
+  `game/assets-webgpu/`, the files the WebGPU client downloads besides the colour atlases: `<name>_n.png` (normal map, x and y only, at the
   size shipped: 1024 for the player, wagon, horse and trees, 512 for cars, as delivered for the
   rest), `<name>_r.png` (roughness and metallic, occlusion channel blanked, 512 or 256) and
   `<name>.hwm.z` (the mesh, zlib). Sizes are in `normal_size` / `orm_size` in `tools/maps/src/main.rs`.
   A model whose files are missing there fails the WebGPU client's loading with its name; a model
-  without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`. The WebGL
-  client compiles in the colour atlas and mesh only and never sees the maps.
+  without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`.
 - Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list that becomes `MODEL_FILES`,
   `*_models()`, `shipped_png`, `car_info`, `split_glass`), a texture id in `core/src/tex.rs`
   (`T_VARDO`, `T_HORSE` and the other coats, `T_CART`, `T_HOUND`, `T_HARE`, `T_TREES`, `T_PLAYER`,

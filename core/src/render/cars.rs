@@ -662,7 +662,7 @@ impl Render {
                         }
                     }
                 }
-                if !g.lights.is_empty() && self.caps.lights && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
+                if !g.lights.is_empty() && (c.driver == Driver::Ai || (c.driver == Driver::Player && sim.heat.level > 0)) {
                     roof_light(scene, frame, g.roof, flash);
                 }
                 if let Some(h) = g.lamps {

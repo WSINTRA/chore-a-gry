@@ -1,7 +1,6 @@
-# The WebGPU client (Bevy). Its own workspace on purpose: Bevy and Fyrox pull in different
-# versions of much of the same stack (winit, wgpu, glam/nalgebra, web-sys), so sharing a lock file
-# and a target directory would only make each client's build slower and couple their upgrades.
-# Build with `node harness/hw.mjs build --client webgpu` (wasm-pack, into executor-wasm/pkg-webgpu).
+# The WebGPU client (Bevy), the game's only client. Its own workspace, so that Bevy's large
+# dependency tree has its own lock file and target directory apart from the core's tests.
+# Build with `node harness/hw.mjs build` (wasm-pack, into executor-wasm/pkg-webgpu).
 [workspace]
 
 [package]

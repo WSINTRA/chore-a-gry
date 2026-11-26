@@ -4,8 +4,8 @@
 #
 #   harness/remote.sh status
 #   harness/remote.sh build [--no-test]                                 sync, build there, fetch the built clients back
-#   harness/remote.sh run <scenario...> [--client webgpu]             sync, run there, fetch out/ back
-#   harness/remote.sh do "<steps>" [--name x] [--client webgpu]       same, for inline steps
+#   harness/remote.sh run <scenario...>                               sync, run there, fetch out/ back
+#   harness/remote.sh do "<steps>" [--name x]                         same, for inline steps
 #   harness/remote.sh blender run assets/<script>.py [k=v ...]        sync, bake there, fetch game/assets and assets/out back
 #   harness/remote.sh test                                            cargo test for the core, there
 #   harness/remote.sh sh '<command>'                                  run a shell command in the remote work folder
@@ -13,7 +13,7 @@
 #
 # Each "slot" is a separate folder on the remote machine with its own build output, so agents that
 # use different slots can build at the same time without waiting for, or breaking, each other:
-#   CAG_SLOT=materials harness/remote.sh build --client webgpu
+#   CAG_SLOT=materials harness/remote.sh build
 # Results always come back into this checkout (harness/out, executor-wasm/pkg*, game/assets).
 #
 # Commands run in a window of the remote tmux session "chore-a-gry" (CAG_TMUX) when it exists.

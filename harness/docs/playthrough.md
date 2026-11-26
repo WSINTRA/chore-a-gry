@@ -8,7 +8,7 @@ tasks in `harness/tasks/playthrough.md`.
 
     cd harness
     node playthrough.mjs --batch gpu-1                       # every scene, a fresh page each -> out/playthrough/gpu-1/
-    node playthrough.mjs --scene 01,02,08 --client webgl --batch gl-1
+    node playthrough.mjs --scene 01,02,08 --batch some
     node playthrough.mjs --continuous --batch gpu-1          # 01 straight into 02, 03 ... as far as it goes -> gpu-1/continuous/
     node playthrough.mjs --continuous --scene 05 --until 08  # a stretch of the story
     node playthrough.mjs --analyse gpu-1                     # re-run the checks on the logs, rebuild the report
@@ -18,7 +18,7 @@ tasks in `harness/tasks/playthrough.md`.
 On the build machine (build first; the whole batch on WebGPU takes about two hours, the
 continuous run about as long again):
 
-    CAG_SLOT=playthrough harness/remote.sh build --client all
+    CAG_SLOT=playthrough harness/remote.sh build
     CAG_SLOT=playthrough harness/remote.sh sh 'cd harness && node playthrough.mjs --batch gpu-1'
     CAG_SLOT=playthrough harness/remote.sh sh 'cd harness && node playthrough.mjs --continuous --batch gpu-1'
     rsync -az -e "ssh -p 2323 -o BatchMode=yes" --exclude video.mp4 --exclude .work \

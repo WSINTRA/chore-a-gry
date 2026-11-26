@@ -45,7 +45,7 @@ while the picture is read back: about a tenth of a second of the clock for a cli
 its bursts are clipped to the face and slow the world with `speed` (0.15 for Ladjo, about 60
 pictures a second of face time over the first second or so of each line; 0.3 for the others).
 
-`node mouth.mjs [scene...] [--cam close|game] [--client webgpu|webgl]` plays story scenes with
+`node mouth.mjs [scene...] [--cam close|game]` plays story scenes with
 their recorded takes (cut scenes from a moment before their first recorded line, conversations at
 their own pace, stopping after the last stage with lines), logs every frame the mouths, where
 the page told the game it was in the take (`hw.voicePos`, wrapped) and where the take is (its
