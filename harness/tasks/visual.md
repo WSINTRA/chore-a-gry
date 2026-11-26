@@ -447,3 +447,15 @@ are not listed here.
   where trains run. Fixed when: no tree trunk within ~3 m of a running line's centre (a test over
   all tiles), and a shot down the line at Langby Moor shows a clear cutting, or the line is
   deliberately dressed as disused.
+- [x] **V32 Kwik Valu's doors are two black slabs, its windows a house's.** The author: "Better
+  doors on Kwik Valu." Done: `town/superstore.rs` (the supermarket builder, moved out of
+  `town.rs`) builds the entrance as automatic sliding doors: two glass leaves in brushed
+  aluminium with stop strips and "AUTOMATIC DOOR" stickers, fixed panes either side ("MIND THE
+  DOORS"), the transom and its sensor with a red light, a coir mat outside and in, and a lit
+  lobby behind (trolleys, the newspaper stand, the notice board, the store through the inner
+  doorway). The leaves are `meshgen::Slider`s that `render/doors.rs` slides open when the
+  player or anybody on foot is within 3.2 m. The windows are two new slots
+  (`tex/superstore.rs`: the store behind the glass, strip lights, aisle signs, shelving runs end
+  on, a chiller; "2 FOR £1", "BREAD 39p", "LAGER 4 PACK £3.49", a made-up "STAR DRAW" lottery
+  card) in place of `F_SUPER`'s curtained house windows; lit after dark. Savemore is built by the
+  same builder. After: `harness/out/webgpu/supermarket-doors/` (all).

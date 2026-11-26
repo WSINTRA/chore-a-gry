@@ -39,6 +39,8 @@ mod far;
 use far::*;
 mod lights;
 use lights::*;
+/// The automatic sliding doors (the supermarkets'), opened as people come up to them.
+mod doors;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -141,6 +143,8 @@ pub struct Render {
     cells: HashMap<(i32, i32), H>,
     /// the light sources of the loaded cells (street lamps, shop fronts, windows)
     cell_lights: HashMap<(i32, i32), Vec<Light>>,
+    /// the sliding door leaves of the loaded cells
+    doors: doors::Doors,
     cars: HashMap<u32, CarGfx>,
     car_surf: HashMap<CarKind, Rc<CarSurf>>,
     /// by character model: 0.. the townspeople and police (`meshgen::person_models`)
@@ -393,6 +397,7 @@ impl Render {
             line_surf,
             cells: HashMap::new(),
             cell_lights: HashMap::new(),
+            doors: Default::default(),
             cars: HashMap::new(),
             car_surf: HashMap::new(),
             human_surf: HashMap::new(),
@@ -527,6 +532,7 @@ impl Render {
         self.time += dt;
         self.cam = sim.cam.pos;
         let moved = self.sync_cells(scene, sim);
+        self.doors.sync(scene, sim, dt);
         self.sync_lights(scene, sim);
         // how far indoors the camera is: a client takes the sky's light down under a roof
         scene.indoor = crate::docks::indoor(sim.cam.pos.x, sim.cam.pos.z);
@@ -575,7 +581,9 @@ impl Render {
             // a client with levels of detail gets the cell's trees three times over, each drawn
             // over its own range of distances; the other gets the middle form with the rest
             let trees = if self.caps.lod { std::mem::take(&mut parts.trees) } else { Default::default() };
+            let sliders = std::mem::take(&mut parts.sliders);
             let h = parts_node(scene, &self.mats, parts, true);
+            self.doors.add(scene, &self.mats, k, h, sliders);
             let ranges = [(0.0, TREE_LOD[0]), (TREE_LOD[0], TREE_LOD[1]), (TREE_LOD[1], f32::MAX)];
             for (g, range) in trees.into_iter().zip(ranges).filter(|(g, _)| !g.is_empty()) {
                 let c = mesh_node(scene, vec![(g.build(), self.mats.tex[crate::tex::T_TREES])], true);
@@ -588,6 +596,7 @@ impl Render {
         }
         for k in std::mem::take(&mut sim.world.dropped) {
             self.cell_lights.remove(&k);
+            self.doors.drop_cell(k);
             if let Some(h) = self.cells.remove(&k) {
                 scene.remove(h);
             }
