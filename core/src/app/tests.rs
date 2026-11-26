@@ -541,7 +541,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration F, the mph speedo over the soft clocks: TOLD_DUMP against the clocks merge's
     // differs in the HUD's `kmh` -> `mph` and the snapshot's new `car_mph` only, as the branch's own
     // does against its base
-    const GOLDEN: u64 = 0x6d6e33a4fbac7a75;
+    // + V31 (no wood on the railway): TOLD_DUMP against the base differs only in the snapshots'
+    // `nodes` (3 fewer: far stand-ins along the line whose only content was the wood over it,
+    // now empty and not made)
+    // + integration F, the map leftovers over the mph speedo: TOLD_DUMP against the mph merge's
+    // differs in the snapshot's `nodes` only, 109 snapshots from #531, 3 fewer, exactly as the
+    // branch's own TOLD_DUMP against its base (175c09a -> 82c78c2)
+    const GOLDEN: u64 = 0xfa9ede3abe7f1fcb;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

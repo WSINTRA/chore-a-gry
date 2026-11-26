@@ -37,7 +37,7 @@ comment. Points are `x,z`.
 | `bridge x,z` | the roads that cross here do not meet: the more important goes over the other on a bridge (see "Bridges") |
 | `viaduct x,z x,z` | the road between these two points (one stretch: no junction between) runs on a viaduct, level from the land at one end to the land at the other (see "Bridges") |
 | `water <width> "<name>" : points` | a beck; 6 m and wider stops generated streets |
-| `rail "<name>" : points` | railway: nothing generated crosses it; a dual carriageway or an A-road crosses it on a bridge, the lesser authored roads on the level |
+| `rail "<name>" : points` | railway: nothing generated crosses it; a dual carriageway or an A-road crosses it on a bridge, the lesser authored roads on the level; no tree within 8 m of the line, no field hedge or wall within 4.5 m (`town::RAIL_TREE_CLEAR`) |
 | `coast : points` | the shore, north to south |
 | `district <pattern> "<name>" [key=value ...] : outline` | local streets are generated inside the outline. Draw it along the roads that bound it |
 | `area <kind> "<name>" : outline` | open space or one big site, no streets or plots: `park green field pasture fair docks quay prison basin`; `carpark` (tarmac, its bays, coach bays, lamps and the burger vans laid out square to the football ground's site: Beck Lane's, `stadium::car_park`); `pitch` (a stopping place: the ground inside is levelled at the mean of the land and eased onto over 12 m round it), `paddock` (grazing in a post-and-rail fence) |
@@ -174,7 +174,7 @@ the greens (`crowd::spots`).
 - **Tiles** (`town/graph.rs`): 80 m tiles are the unit of streaming, but only as buckets. A
   tile draws the ground in it, the stretches of road and the junctions whose middle is in it
   (carriageway, kerbs, pavements, verges, centre lines, give-way lines, zebras, bus stops,
-  roundabout islands, turning heads, lamps every 30 m, parked cars), the bridges whose crossing
+  roundabout islands, turning heads kerbed round with a pavement that joins the street's and the end of a town road that simply stops kerbed across with the pavement round it, `graph::head_kerb`, `end_kerb`; lamps every 30 m, parked cars), the bridges whose crossing
   is in it, the signs of its junctions, the buildings of the plots and sites whose middle is in
   it, the open spaces' railings and trees, and the fields: fields are the cells of a jittered
   lattice of seeds (no two the same shape) with hedges or walls between them, taking their crop

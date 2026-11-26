@@ -73,6 +73,11 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// atlas and T-handles in place of the painted facade slot; its far stand-in as it was.
 /// Re-blessed (integration E, the garage doors over stable placement keys): whinney garth shops
 /// near only, the branch's own change (the lock-ups behind the parade) on the keyed fronts.
+/// Re-blessed: turning heads and road ends kerbed (`graph::head_kerb`, `end_kerb`): whinney
+/// garth shops near (the turning heads in it, Chapel Road's by the shops among them: a kerb face round each, its pavement joined to the
+/// street's, the street's own strips stopped at the head, and the site paved only to the back of
+/// the head's pavement, `Net::clearance`) and kwik valu near (the end of Lamp Street: a kerb
+/// across it and the pavement round it); far stand-ins and every other tile as they were.
 /// Re-blessed: the scrapyard's stacks (`scrap_stacks`): hartwell's yard near tile only. Its
 /// scrapped cars are whole shells now (panels and doors in faded colours, no wheels or glass), each
 /// lying on the roof of the one below by the shells' bounds and the bottom one on the concrete,
@@ -123,8 +128,12 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// hartwell's yard, beck lane ground, station, mallone's warehouse, kwik valu, savemore
 /// supermarket). Boards and plates keep their size; far stand-ins and the tiles with no lettering
 /// (power station, gas works, viaduct, pier, coble landing, fair field, the prison) as they were.
+/// Re-blessed (integration F, the map leftovers over the sign font): whinney garth shops near
+/// (its lettering in the sign font; its turning heads kerbed) and kwik valu near (its fascia and
+/// plates in the sign font; the end of Lamp Street kerbed), both branches' changes together;
+/// every other line one branch's own value.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0xb19dfa0f95eb8019, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0x069b34eabd96dbaf, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x18ae11be378b32f5, 0x7a351a776a49365a),
     ("market place", 0xc71b1d319d0062e9, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x17205b738b8def6c, 0x355b10d72237b614),
@@ -142,7 +151,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("cemetery", 0x8e219cf51e82eb7e, 0x51522236395725a5),
     ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
     ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
-    ("kwik valu", 0x0d8841638c199590, 0x51522236395725a5),
+    ("kwik valu", 0x26bd43f895e90617, 0x51522236395725a5),
     ("savemore supermarket", 0x4bc63b4bc4fc9476, 0x51522236395725a5),
 ];
 
