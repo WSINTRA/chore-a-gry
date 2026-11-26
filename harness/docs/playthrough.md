@@ -72,26 +72,63 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
   (`remount`), and goes after the new target when a stage's job fails and is set up again
   (`stage_retry`).
 - A `passenger` stage is ridden to the end at real speed (the scenario jumps).
+- As a sensible player would, it stands for a stop and search (the snapshot's `search` is
+  `approach` or `search`: hands off until it is over, `search_stood`; walking on is "failing to
+  stop", heat and the police after him), gets out of a car on fire (`car_hp` gone: `ap_bail`,
+  `bail`, and on from there on foot) and, in the days before the fair, drives carefully (10 m/s
+  at most instead of 12.5: errands about the estate, people on the pavements, and a knock calls
+  the police).
 - Whatever it does that a player could not, it logs as `tool_fallback` (`what`: `jump`, a
   `story goto`; `mount`, a `story mount`; `spawn`, a car spawned for a drive or chase stage;
-  `start`, a `story start` when a scene did not follow on; `why`, `cmd`, the stage and
-  `story_n`), so that the checks can tell the tool's findings from the game's.
+  `start`, a `story start` when a scene did not follow on; in the days, `home`, `skip-day`,
+  `skip-errand`, `cancel-job` (below); `why`, `cmd`, the stage and `story_n`), so that the checks
+  can tell the tool's findings from the game's.
 - `expect` and `until` that fail are logged and the run goes on; `until` waits up to four times
-  as long (cut scenes up to 900 s).
+  as long (cut scenes up to 900 s). Waiting for a job to be done (`until job_last == done:<job>`)
+  with the job still on and its next target away from him, it goes on with the job (a scenario
+  has as many `job goto` as its own seed needed: a stall's sales are three to five). A scenario
+  step it does not play (`record demo`, the scenario's made-up record) is logged as
+  `step_skipped`.
 - Kept as the scenarios have them: `box auto on` for fights, `spawn hatch; mount` for the
   chases. `story mount <vehicle>` is a walk to the vehicle and F (above).
 
 `--continuous` plays from the first scene asked for and lets each next scene begin by itself
 when the last is done, with Ladjo where it left him; if it does not begin within 30 s the run
-jumps with `story start` and the report says so. `--no-travel` keeps the scenarios' jumps (to
+jumps with `story start` and the report says so. A scene that does not finish is the game's
+finding and the run carries on into the next (started by that fallback); `--stop-on-fail` stops
+there instead. `--no-travel` keeps the scenarios' jumps (to
 compare). The week before the fair (`core/src/story/director/days.rs`), lived with no scene
 playing, is played as chapters of its own where the run covers it: `days-1` after 04 (Monday
 evening to Wednesday's lesson, which 05 follows) and `days-2` after 05 (Wednesday night to the
 last night, which 06 follows), the parts of `scenarios/days.hw` marked `#@ part 1` and
 `#@ part 2`. A part is finished once the scene after it has begun. There, `story want <spot>` and
-`story goto` are a walk to an errand's start, the bed or the board (`story_want_x/z`), and the
-scenario's `tap f` is the player's F: `node playthrough.mjs --continuous --scene 03 --until
-06-the-horse-fair --batch days` plays 03 to 06 with the days between.
+`story goto` are a walk to an errand's start, the bed or the board (`story_want_x/z`; never driven
+up to: from a car it parks at the kerb, or gets out where it is, and walks), the scenario's `tap f`
+is the player's F, and its `tp` to his own motor by the estate (for the hay job) is a walk there
+and F (a `point` journey; the `tp` if that does not get him in, a tool fallback):
+`node playthrough.mjs --continuous --scene 03 --until 06-the-horse-fair --batch days` plays 03 to
+06 with the days between.
+
+A part is played a block at a time, the scenario's `# --- ` sections: a night (to the bed at the
+back of the varder, F: the next morning), the morning's chores, a day's graft (the hay job off the
+wagon's board), an evening with Abraham. Each block's goal is its last `until` (the day after, the
+errand done, `job_last == done:hay`, the next scene begun); a wait inside a block that runs out
+ends the block there (`days_wait`, not a `timeout` finding). When the goal is not met the block is
+diagnosed (`days_diag`) and played again (`days_retry`, up to three tries) after he is on his feet,
+out of any vehicle, with no job in the bed's way, and back at the varder (`home`) when he woke far
+from it (the General, the station) and the block is there. A block that still fails is given up
+(`days_finding`, then a fallback): a night is slept where he stands (`skip-day`, `story sleep`),
+an errand or the job is left (`skip-errand`, with `story stop` or `job cancel` if it is still on).
+When a part's blocks are done and the scene after it has not begun, he goes to bed (Wednesday's
+night brings 05; the last night, 06).
+
+The diagnosis says whose fault it was. The game's: the game's own way round what is solid finds no
+way to the target (a path blocked); he stands on the bed's or an errand's mark, on foot, with no job
+and no scene on, and F is not offered (a prompt never shown), or the errand is not offered on its
+day; he stands on a job's item and it is not picked up; an errand began and did not finish with
+none of the tool's troubles; the board's regular never greets him (low). The tool's: he went down on
+the way (flogged or nicked), its journey failed with a way to be had, its driver hit things again
+and again, it did not reach the mark, or anything it cannot tell.
 
 ## Output (`out/playthrough/<batch>/`)
 
@@ -112,14 +149,19 @@ Per run (`<scene>/`, or `continuous/`):
   change), `console.error`, `console.warn`, `pageerror`, `http` (a 404 or a failed request),
   `cmd`, `stage_step`, `travel_start` (`leg`: `kerb` or `goal`), `dismount`, `remount`, `park_walk`, `stage_retry`, `travel_end`, `travel_replan`,
   `travel_fallback`, `tool_fallback`, `down`, `woke`, `ap_hit`, `ap_stuck`, `ap_cal`,
-  `ap_way` (a way round asked for: why, found), `timeout`, `check`, `scene`, `followed_on`, `continuity_jump`.
+  `ap_way` (a way round asked for: why, found), `ap_bail` and `bail` (out of a car on fire),
+  `search_stood` (stood for a stop and search), `timeout`, `check`, `scene`, `followed_on`,
+  `continuity_jump`; the days: `days_block` (a block begun, its try and goal), `days_wait` (a
+  wait in it that ran out, with the state then), `days_diag` (why its goal was not met: `source`
+  `game` or `tool`, `title`, `detail`), `days_retry`, `days_done`, `days_finding` (a block given up).
 - `frames/tNNNNN.jpg`: a frame a second (640 wide; `t00042.jpg` is 0:42).
 - `ev/eNNNNNN.jpg`: a full-size frame just after every line and every cut-scene shot begins
   (tenths of a second).
 - `sheets/play-NNN.jpg` (a frame every 2 s, a minute a sheet, captioned with the time, stage,
   mode, shot, speed, place and line) and `sheets/lines-NNN.jpg` (the line and shot frames, 12 a
   sheet, with the line): look at these first.
-- `meta.json` (times, sizes, chapters, the run's notes, `toolFallbacks`) and `findings.json`
+- `meta.json` (times, sizes, chapters, the run's notes, `toolFallbacks` and
+  `toolFallbackKinds`, `daysRetries`, `searchesStood`) and `findings.json`
   (each finding has `source`, `game` or `tool`, and for the tool's `sourceWhy`).
 
 Per batch: `report.html`, `findings.json` (every finding; `counts` and `byCategory` are the
@@ -153,16 +195,19 @@ frames; merged into the report as findings marked *seen*):
 | `music` | a cue still playing 15 s after control came back (the score is for staged moments only) |
 | `voice` | a take cut off by the next; more than 3 s of silence between lines of one conversation or cut |
 | `police` | heat 2 or more for 3 s |
-
+| `days` | a block of the days before the fair given up after its tries, with the diagnosis's source (above) |
 | `tool` | each `tool_fallback` (a journey's jump is the `travel` finding) |
 
 Repeats of the same finding (same category and subject) are grouped, with every time listed.
 
-Each finding is the game's or the tool's (`source`). The tool's: every `tool` finding; `travel`
+Each finding is the game's or the tool's (`source`). A `days` finding is what its diagnosis
+said. The tool's: every `tool` finding; `travel`
 findings (a journey that failed, the driver blocked at one spot: look at the frames, it may be
 a game obstacle), except a journey that arrived without the stage finishing and a scene vehicle
 missing for a ride, which are the game's; a `teleport`, `camera` or `popin` within 5 s of a
-fallback; a `timeout`, `check`, `stuck` or `objective` finding in a stage the tool jumped; a
+fallback; a `timeout`, `check`, `stuck` or `objective` finding in a stage the tool jumped, or
+after a scenario step it did not play (`step_skipped`), or (with `joblost`) in a stage where it
+stood idle for 20 s with a job on and its target away from him; a
 `death`, `joblost`, `car` or `geometry` finding after the driver hit things twice in the 45 s
 before. The report lists the tool's apart under each run, keeps them out of the worst five and
 out of `tasks-draft.md`, and counts them apart. A batch should be judged on the game's.

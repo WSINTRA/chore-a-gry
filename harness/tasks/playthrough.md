@@ -457,6 +457,11 @@ from `report.html` and from the frames.
   3:38 a saloon in the middle of the Market Place, which the stall job's "stock from the van"
   marker points at (`frames/t00218.jpg`); Sophi's van with wheels on the pavement (0:32, 4:04).
   Re-check after the parked-cars merge. Fixed when: none of these in a re-run.
+  Seen again in batch `ptE` (2026-11-26, main `175c09a`): `continuous` 2:16-2:56 Forge Street
+  (-764, -475), two cars nose-on across the pavement and a wheelie bin close it; the walk home in
+  01 is blocked 40 s (the game's `way` goes round walls, not cars) and jumps
+  (`frames/t00150.jpg`); `06-market-day` 0:32 Sophi's van drives along the pavement at 11 km/h
+  (`frames/t00032.jpg`).
 - [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
   `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
@@ -877,6 +882,34 @@ Paths under `harness/out/` (`webgpu/story-*`, `cutscenes/`, `playthrough/polish/
   (`t03813.jpg`, `t03818.jpg`). Not changed: 08's van is 08's own ("Her van's still here"); the
   camera in the phone box at 08 into 09 is the follow camera inside a prop (P29); 10 opening on
   him standing is 10's staging.
+
+## Continuous run with the days played (batch `ptE`, 2026-11-26)
+
+`node playthrough.mjs --continuous --batch ptE` on main `175c09a` (the author's voice in), WebGPU,
+on the build machine: 01 to 12-the-papers in one run (2 h 14 min of play), with the week before
+the fair played a block at a time (`days-1`: Monday's night, Tuesday's chores, the hay job, the
+evening with Abraham, Tuesday's night, Wednesday's evening into 05; `days-2`: Wednesday's night,
+Thursday's evening, the last night into 06). Every block of the days reached its goal on its first
+try: no day skipped, no errand left, no game fault found in the days. `ptE/06-market-day` is 06
+played again alone after the tool learned to go on with a job (the stall's fourth sale). Report,
+videos and sheets on the build machine (`eggbox/cag-work/pt/harness/out/playthrough/ptE/`).
+
+- [ ] **P60 A new subtitle's first frame lies over the minimap and the district.** `ptE/continuous`
+  92:34 (08's `call`, narration over play) and `ptE/06-market-day` 0:32 (Sophi's line on the
+  drive in): the `overlap` check finds the subtitle box at x 190-1090 over `#map` and `#district`
+  for 0.25 s, then it is narrowed (`06-market-day/frames/t00032.jpg`). P38's `layoutHud` places a
+  subtitle the frame after it appears, not the frame it does. Low. Likely `executor-wasm/main.js`
+  (`layoutHud` / `drawStory`: lay out before the box is shown). Fixed when: no `overlap` finding in
+  a re-run of 06-market-day and 08.
+- [ ] **P61 Somebody stands inside a wall on the Market Place for eight minutes (08), and on the
+  Green (07).** `ptE/continuous` 85:41-93:38, 08's `saturday` stage about Skelby Market Place
+  ((-595, -581)): `humans_in_walls` 1 the whole time; 67:57-69:08, 07's `decide` on The Green
+  ((-64, -48)), 71 s. The frames do not show who (`frames/t05141.jpg` is the fade; the count has no
+  position). Med. Likely a market trader or a scene's cast put on a spot inside a stall or a
+  wall (`core/src/crowd.rs` `place_spots`, `world::inside_solid`; the cast's marks in
+  `story/scenes/08-the-ordeal.txt`, `07-the-approach.txt`). Fixed when: `humans_in_walls` stays 0
+  through 07 and 08 (and a snapshot field saying where the one inside is would make it findable).
+
 ## Notes on the tool's own limits (not game bugs)
 
 - The driver follows the road graph and can be blocked where a player would steer round; a
@@ -896,3 +929,14 @@ Paths under `harness/out/` (`webgpu/story-*`, `cutscenes/`, `playthrough/polish/
   junctions and backs up and steers past what it hits, parks at the kerb and walks to a target
   off the road or a talk, and logs `tool_fallback`; the report counts the tool's findings apart
   from the game's (`harness/docs/playthrough.md`).
+- Fixed in the tool (batch `ptE`): the days before the fair stopped the continuous run after
+  `days-2` in `intD` (the hay job failed, the bed was never offered, 06 never began). The causes
+  were the tool's: it walked on through stop and searches (heat, then flogged or nicked), drove
+  up to the bed in a car (no offer from a vehicle) and kept driving a burning car, the
+  scenario's `tp` to his motor and its exact `job_items == 1` waits did not fit real play, and
+  nothing tried a failed block again. The days are now played a block at a time with goals,
+  retries, a diagnosis of the game's fault or the tool's, and fallbacks (`docs/playthrough.md`).
+  The same run found two more of the tool's: a stall's fourth sale had no `job goto` in 06's
+  scenario (the tool now goes on with a job while its end is waited for), and 12-the-papers'
+  `gz6` and `gzend` waits time out because the tool does not play the scenario's `record demo
+  chaotic` (the player's own record decides the sixth page): neither is a game bug.
