@@ -101,6 +101,18 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// slots), hartwell's yard (the scrap stacks), kwik valu and savemore supermarket (the doors and
 /// windows) are new near hashes for each branch's change with the site paving's; every far
 /// stand-in as it was.
+/// Re-blessed: Beck Lane Ground rebuilt as a 90s all-seater (`town/stadium.rs`,
+/// docs/STADIUM.md): its site 104 m square instead of 64 (`layout::site_half`), so it stands
+/// further back from Beckfoot Road and the tile holds the stands, roofs, pitch and frontage in
+/// place of the walled pitch and its pylons (near); its far stand-in is new (the stands, roofs and
+/// pitch as blocks and the floodlights as specks, where there was none: far). Every other tile
+/// as it was, the car park beside it (`area carpark`) included, which lies in the tiles east.
+/// Re-blessed (integration E, the stadium over the rest): beck lane ground near 0x8d20a01ed6cbc129
+/// (the branch's) -> new: the stadium's three texture slots moved after the allotments' (T_CLAD,
+/// T_SEATS, T_PITCH = T_SOIL + 1 to + 3; with the branch's numbers it hashes 0xb9ffb8eb45654715)
+/// and the site paving's rule (paved only round the builder's own surfaces, cut along the road)
+/// now applied to the new ground's site. Its far stand-in is the branch's; every other tile as
+/// it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x9578586229fd3d15, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
@@ -110,7 +122,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
     ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),
     ("gas works", 0xea67c253ac4bbc49, 0xbdc249c2eb5da3a5),
-    ("beck lane ground", 0xace935f8a7858ee0, 0x51522236395725a5),
+    ("beck lane ground", 0x257700b36d941ad6, 0x93179a1eedcffb0b),
     ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
     ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),

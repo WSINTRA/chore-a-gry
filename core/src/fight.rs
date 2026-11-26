@@ -1419,7 +1419,7 @@ impl Sim {
             let (x, z, face) = place(k, total);
             let h = &mut self.humans[i];
             let old = self.crowd.take_stay(h.id);
-            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old });
             k += 1;
         }
@@ -1430,7 +1430,7 @@ impl Sim {
             let i = self.spawn_human(HKind::Ped, sx, sz);
             let h = &mut self.humans[i];
             h.y = ground_y(sx, sz);
-            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15 }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
+            self.crowd.set_stay(h.id, Some(Stay { cell, idx: u16::MAX, spot: Spot { x, z, face, act: Act::Stand, r: 1.5, when: 15, kit: crate::crowd::Kit::Plain }, to: (x, z), t: 3.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
             self.boxing.watchers.push(Watcher { id: h.id, old: None });
             k += 1;
         }

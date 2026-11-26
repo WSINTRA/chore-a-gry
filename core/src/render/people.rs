@@ -1198,6 +1198,9 @@ impl Render {
                 let mut g = build_human(scene, &hs, size).with_hunch(hunch);
                 if h.kind == HKind::Ped {
                     self.dress_folk(scene, &mut g, h.look);
+                    if h.scarf {
+                        self.dress_fan(scene, &g);
+                    }
                 }
                 self.humans.insert(h.id, g);
             }

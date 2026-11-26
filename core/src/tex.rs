@@ -1305,7 +1305,15 @@ pub const T_GARAGE_DOOR: usize = T_CRAG + 1;
 pub const T_ALLOT: usize = T_GARAGE_DOOR + 1;
 /// Dug allotment soil (generated, `tex/allot.rs`; after every other slot): the plots' beds.
 pub const T_SOIL: usize = T_ALLOT + 1;
-pub const T_COUNT: usize = T_SOIL + 1;
+/// Beck Lane Ground (`town/stadium.rs`, generated; after every other slot): the stands' silver
+/// profiled steel cladding, the rows of red seats on a rake (a row a repeat of `tile_m`'s v,
+/// four seats its u), and the pitch mown in stripes (two stripes a repeat of u). (The branch
+/// took T_CRAG + 1 to + 3, as the garage doors and the allotments had; merged after them, they
+/// move to the end, integration E.)
+pub const T_CLAD: usize = T_SOIL + 1;
+pub const T_SEATS: usize = T_SOIL + 2;
+pub const T_PITCH: usize = T_SOIL + 3;
+pub const T_COUNT: usize = T_PITCH + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1392,6 +1400,9 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_SCAR => (4.0, 4.0),
         T_CRAG => (4.0, 4.0),
         T_SOIL => (2.5, 2.5),
+        T_CLAD => (2.0, 2.0),
+        T_SEATS => (2.0, 0.8),
+        T_PITCH => (12.0, 12.0),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -1768,6 +1779,69 @@ fn bracken_tile() -> TexOut {
     out(&im, 3.5, true, 0.9)
 }
 
+fn clad_tile() -> TexOut {
+    // new profiled steel sheeting, silver-grey: a trapezoidal rib every third of a metre (six
+    // to the 2 m repeat), the flats between a shade darker, a faint sheen across the sheets and
+    // a lap every 2 m where one sheet meets the next
+    let im = tile(256, |x, y, u, v| {
+        let r = (u * 6.0).fract();
+        // (the rib's crown, its two sloping webs, the flat pan)
+        let (k, h) = if r < 0.12 {
+            (1.06, 1.0)
+        } else if r < 0.2 {
+            (0.86, 1.0 - (r - 0.12) / 0.08)
+        } else if r > 0.92 {
+            (0.93, (r - 0.92) / 0.08)
+        } else {
+            (0.97, 0.0)
+        };
+        let n = fbm(u, v, 3, 3, 281);
+        let mut c = mul(hx(0xb4b9bd), k * (0.94 + 0.08 * n + 0.02 * h2(x as i32, y as i32, 282)));
+        if v < 0.012 {
+            c = mul(c, 0.7);
+        }
+        (c, 0.3 + 0.5 * h)
+    });
+    out(&im, 3.0, true, 0.45)
+}
+
+fn seats_tile() -> TexOut {
+    // a row of tip-up seats on the rake (v from the back of the tread at 0 down to its riser at
+    // 1), four to the repeat: the red backs standing up, the seats in shadow under them, the
+    // grey concrete tread in front and the riser's dark edge
+    let im = tile(256, |x, y, u, v| {
+        let s = (u * 4.0).fract();
+        let gap = !(0.06..0.94).contains(&s);
+        let red = hx(0xb0141c);
+        let (c, h) = if v < 0.42 {
+            // the seat back, its top rounded
+            if gap { (hx(0x3a3c40), 0.2) } else { (mul(red, 0.82 + 0.3 * (1.0 - v / 0.42)), 0.9) }
+        } else if v < 0.6 {
+            if gap { (hx(0x3a3c40), 0.2) } else { (mul(red, 0.55), 0.6) }
+        } else if v < 0.93 {
+            (mul(hx(0x8c8a84), 0.9 + 0.1 * fbm(u, v, 6, 2, 291)), 0.3)
+        } else {
+            (hx(0x3a3a38), 0.1)
+        };
+        (mul(c, 0.94 + 0.08 * h2(x as i32, y as i32, 292)), h)
+    });
+    out(&im, 2.0, true, 0.7)
+}
+
+fn pitch_tile() -> TexOut {
+    // a football pitch's turf, cut short and mown in stripes: the first half of the repeat
+    // (along u) mown one way, the second the other
+    let im = tile(256, |x, y, u, v| {
+        let g = h2(x as i32, y as i32, 301);
+        let blade = h2(x as i32, (y / 2.0) as i32, 302);
+        let big = fbm(u, v, 3, 3, 303);
+        let light = u < 0.5;
+        let c = mix3(hx(if light { 0x4f8a34 } else { 0x386e28 }), hx(if light { 0x67a040 } else { 0x4c8434 }), 0.35 + 0.2 * big + 0.35 * blade);
+        (mul(c, 0.9 + 0.15 * g), 0.4 + 0.3 * blade)
+    });
+    out(&im, 1.5, true, 0.9)
+}
+
 fn scar_tile() -> TexOut {
     // a worn path or the trampled top: pale sandstone grit and broken flags, black peat between,
     // tufts of grass hanging on
@@ -1962,6 +2036,9 @@ pub fn generate(t: usize) -> TexOut {
         T_GARAGE_DOOR => garage::atlas(),
         T_ALLOT => allot::allot_atlas(),
         T_SOIL => allot::soil_tile(),
+        T_CLAD => clad_tile(),
+        T_SEATS => seats_tile(),
+        T_PITCH => pitch_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),

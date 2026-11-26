@@ -1,7 +1,7 @@
 //! The townsfolk's things (`meshgen::folk_props`, assets/props.py `folk`): the pram and the
 //! shopping trolley in their hands, the busker's guitar (played across him in the market place,
 //! slung on his back when he goes) and his case open on the pavement, and his nod to somebody who
-//! comes close.
+//! comes close; and the club's scarf on whoever is going to the match at Beck Lane.
 use super::*;
 
 /// The townsfolk's things, made once (by part name), and the busker's case on the pavement (by
@@ -47,7 +47,46 @@ const TROLLEY_HAND: [f32; 3] = [-0.23, 0.84, -0.11];
 const NOD_R: f32 = 4.0;
 const NOD_AGAIN: f32 = 25.0;
 
+/// Skelby Town's scarf, in the figure's space (feet at the origin, +z ahead): wound once round
+/// the neck under the head (its pivot at 1.545 m, `assets/PEOPLE.md`), its two ends hanging down
+/// the chest, knitted in red and white bars.
+fn scarf_geo() -> Geo {
+    const RED: u32 = 0xb0141c;
+    const WHITE: u32 = 0xf0eee6;
+    let mut g = Geo::default();
+    let m = |x: f32, y: f32, z: f32, q: UnitQuaternion<f32>| Matrix4::new_translation(&v3(x, y, z)) * q.to_homogeneous();
+    // the turn round the neck: twelve pieces, bar by bar
+    for k in 0..12 {
+        let a = k as f32 / 12.0 * std::f32::consts::TAU;
+        g.uv_fix = Some(meshgen::pal_uv(if k % 2 == 0 { RED } else { WHITE }));
+        g.cuboid_m(&m(a.sin() * 0.082, 1.455, -0.012 + a.cos() * 0.074, UnitQuaternion::from_axis_angle(&Vector3::y_axis(), a)), v3(0.046, 0.07, 0.034), (1.0, 1.0, 1.0));
+    }
+    // the ends, a little apart and one longer, lying forward down the chest
+    for (x, len) in [(-0.045f32, 0.34f32), (0.035, 0.27)] {
+        let n = (len / 0.06).round() as usize;
+        for b in 0..n {
+            let t = (b as f32 + 0.5) / n as f32;
+            let (y, z) = (1.44 - t * len, 0.08 + t * 0.055);
+            g.uv_fix = Some(meshgen::pal_uv(if b % 2 == 0 { WHITE } else { RED }));
+            g.cuboid_m(&m(x, y, z, UnitQuaternion::from_axis_angle(&Vector3::x_axis(), -0.17)), v3(0.085, len / n as f32 + 0.004, 0.018), (1.0, 1.0, 1.0));
+        }
+    }
+    g.uv_fix = None;
+    g
+}
+
 impl Render {
+    /// Puts the club's scarf on a figure (`Human::scarf`), on the top of the back so that it
+    /// moves with the chest.
+    pub(super) fn dress_fan(&mut self, scene: &mut Scene, g: &HumanGfx) {
+        let solid = self.mats.solid.clone();
+        let surf = self.folk.surf.entry("scarf").or_insert_with(|| vec![(scarf_geo().build(), solid)]).clone();
+        let node = mesh_node(scene, surf, true);
+        let (parent, at) = g.trunk.as_ref().map_or((g.body, V3::zeros()), |t| (t.back[3], t.at_back[3]));
+        scene.link(node, parent);
+        scene.node(node).set_position(-at);
+    }
+
     fn folk_part(&mut self, name: &'static str) -> Surfs {
         let tex = self.mats.tex[crate::tex::T_FOLK_PROP];
         self.folk.surf.entry(name).or_insert_with(|| meshgen::folk_props().iter().filter(|m| m.name == name).map(|m| (m.geo.clone().build(), tex)).collect()).clone()

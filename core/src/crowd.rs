@@ -72,6 +72,18 @@ pub fn band(hour: f32) -> u8 {
     }
 }
 
+/// What somebody at a spot is dressed for, over whatever they would wear anyway.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Kit {
+    #[default]
+    Plain,
+    /// Going to the match at Beck Lane: a red-and-white scarf (`render::folk`), now and then the
+    /// club's striped shirt (or the away side's black and white).
+    Fan,
+    /// A steward at the ground: the hi-vis jacket.
+    Steward,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
     pub(crate) x: f32,
@@ -83,6 +95,7 @@ pub struct Spot {
     /// the leash they come back on.
     pub(crate) r: f32,
     pub(crate) when: u8,
+    pub(crate) kit: Kit,
 }
 
 /// The people at places: which blocks are filled, and who stays where.
@@ -154,11 +167,14 @@ pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
 /// `cz`), the way its front looks (`face`, a unit vector on the map) and a key that fixes its
 /// random choices. Nothing here knows about the roads, so it holds for a place put anywhere.
 pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i32, i32), screen: bool) -> Vec<Spot> {
+    if kind == Kind::Football {
+        return ground_spots(cx, cz, face, key);
+    }
     let mut v: Vec<Spot> = vec![];
     let (ci, cj) = key;
     let rot = face;
     let o = out(rot);
-    let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
+    let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when, kit: Kit::Plain });
     // in the place's own frame
     let mut loc = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| {
         let (wx, wz) = at(cx, cz, rot, x, z);
@@ -235,20 +251,6 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
                 loc(x, -29.2, o, Act::Lean, 0.7, if k == 0 { DAY | EVENING | NIGHT } else { EVENING | NIGHT });
             }
             loc(-20.8, -29.8, o + PI - 0.5, Act::Stand, 1.0, EVENING);
-        }
-        Some(Kind::Football) => {
-            // match day is the afternoon: a queue through the turnstiles and a crowd inside
-            for k in 0..10u32 {
-                loc(-2.4 + (k % 4) as f32 * 1.6, -29.4 + (k / 4) as f32 * 1.3, o + PI, Act::Queue, 0.9, DAY);
-            }
-            for k in 0..8u32 {
-                loc(-17.0 + k as f32 * 5.0 + (h(k) % 20) as f32 / 10.0, -15.6, o + PI, Act::Stand, 1.0, DAY);
-            }
-            // lads having a kick-about on the pitch when there is no match
-            for k in 0..4u32 {
-                loc(-6.0 + k as f32 * 4.0, 3.0, o, Act::Kick, 11.0, EVENING);
-            }
-            loc(1.0, -29.0, o, Act::Lean, 0.7, MORNING);
         }
         Some(Kind::Allotments) => {
             for (k, (x, z)) in [(-15.0f32, -12.0f32), (12.0, -8.0), (-10.0, 12.0), (16.0, 15.0), (2.0, 2.0)].into_iter().enumerate() {
@@ -336,6 +338,51 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
     v
 }
 
+/// Beck Lane Ground (`town::stadium`): match day is the afternoon, or an evening under the
+/// floodlights. Queues at the turnstiles along the main stand's front (gates 1 to 10 west of the
+/// entrance, 11 to 16 east) and at the away end's, fans about the programme huts, all in the
+/// club's scarves; the stewards in their hi-vis at the gates and the doors; of a morning the
+/// steward on the door. The fans walking up Beckfoot Road are `spots`'. (Nobody on the pitch: it
+/// is inside the stands.)
+fn ground_spots(cx: f32, cz: f32, face: [f32; 2], key: (i32, i32)) -> Vec<Spot> {
+    let (ci, cj) = key;
+    let o = out(face);
+    let h = |s: u32| hash(ci, cj, 800 + s);
+    let half = crate::town::STADIUM_HALF;
+    let mut v2: Vec<Spot> = vec![];
+    let mut put = |x: f32, z: f32, hd: f32, act: Act, r: f32, when: u8, kit: Kit| {
+        let (wx, wz) = at(cx, cz, face, x, z);
+        v2.push(Spot { x: wx, z: wz, face: hd, act, r, when, kit })
+    };
+    let zq = -half + 4.0;
+    for g in 0..16u32 {
+        let x = if g < 10 { -38.5 + (g as f32 + 0.5) * 1.4 } else { 29.5 + (g as f32 - 9.5) * 1.4 };
+        for k in 0..1 + h(g) % 4 {
+            put(x + (h(20 + g * 4 + k) % 10) as f32 * 0.03, zq - 0.8 - k as f32 * 0.85, o + PI, Act::Queue, 0.7, if k < 2 { DAY | EVENING } else { DAY }, Kit::Fan);
+        }
+    }
+    for k in 0..6u32 {
+        let x = -46.5 + (k % 2) as f32 * 93.0 + (h(60 + k) % 30) as f32 / 10.0 - 1.5;
+        put(x, -half + 4.6 + (k / 2) as f32 * 0.9, o + PI + (k as f32 - 2.5) * 0.4, Act::Browse, 4.0, DAY, Kit::Fan);
+    }
+    // fans walking along the forecourt to their gates
+    for k in 0..8u32 {
+        let x = -44.0 + k as f32 * 11.5 + (h(70 + k) % 40) as f32 / 10.0;
+        // (in front of the entrance block and the turnstiles, along the edge of the forecourt)
+        put(x, -half + 0.8 + (k % 2) as f32 * 0.4, o + if k % 2 == 0 { PI / 2.0 } else { -PI / 2.0 }, Act::Walk, 9.0, if k < 5 { DAY | EVENING } else { DAY }, Kit::Fan);
+    }
+    // (the away end's turnstiles, on the east end's outer face)
+    for k in 0..5u32 {
+        put(half - 0.2 - (k % 2) as f32 * 0.9, -1.0 - 5.6 + (k as f32 + 0.5) * 2.2, o + PI / 2.0, Act::Queue, 0.7, DAY, Kit::Fan);
+    }
+    for (x, z, when) in [(-40.0f32, -half + 1.4, DAY | EVENING), (-24.0, -half + 1.4, DAY), (-6.0, -half + 1.0, DAY | EVENING), (6.0, -half + 1.0, DAY), (28.0, -half + 1.4, DAY | EVENING), (39.0, -half + 1.4, DAY)] {
+        put(x, z, o, Act::Stand, 1.2, when, Kit::Steward);
+    }
+    put(half - 0.4, 6.0, o - PI / 2.0, Act::Stand, 1.0, DAY | EVENING, Kit::Steward);
+    put(-5.4, -half + 1.2, o, Act::Lean, 0.7, MORNING, Kit::Steward);
+    v2
+}
+
 /// The spots of an 80 m tile: the people of the named places that stand in it
 /// (`place_spots`), the queue at its bus stops, kids playing out on the estate pavements,
 /// somebody stood at a terrace door, bench-sitters and walkers on the greens and in the parks.
@@ -351,7 +398,27 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
             v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj), crate::garden::has_screen(&p.name)));
         }
     }
-    let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
+    // the fans walking to the match along the road in front of the football ground, on both
+    // pavements, to and fro up to 70 m either way of its front, in the club's scarves
+    for p in n.layout.places.iter().filter(|p| p.kind == "football" && inside(p.x, p.z)) {
+        let front = [p.x + p.face[0] * p.half, p.z + p.face[1] * p.half];
+        let Some(hit) = n.nearest(front[0], front[1], 40.0) else { continue };
+        let ed = &n.edges[hit.edge as usize];
+        let c = ed.class;
+        let key = hash(n.ekey(hit.edge), 3, 840);
+        for k in 0..20i32 {
+            let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+            let ds = (k / 2 - 5) as f32 * 13.0 + (hash(key as i32, k, 841) % 9) as f32;
+            let sp = n.slide(crate::roads::spots::Spot { e: hit.edge, s: hit.s, side }, ds);
+            let q = n.out(sp, c.half() + c.verge() + c.pavement() * 0.5);
+            let d = ed.at(sp.s).1;
+            // (walking towards the ground's front, whichever way that is along the road)
+            let to = (front[0] - q[0]) * d[0] + (front[1] - q[1]) * d[1];
+            let face = if to >= 0.0 { d[0].atan2(d[1]) } else { (-d[0]).atan2(-d[1]) };
+            v.push(Spot { x: q[0], z: q[1], face, act: Act::Walk, r: 16.0, when: if k < 10 { DAY | EVENING } else { DAY }, kit: Kit::Fan });
+        }
+    }
+    let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when, kit: Kit::Plain });
     // the queue at a bus stop: along the pavement behind the flag, facing the way the bus comes
     for b in crate::bus::stops() {
         let q = n.out(b.spot, 0.0);
@@ -492,6 +559,7 @@ impl Sim {
                         // the busker is himself; anybody else is somebody of this part of the
                         // town (nobody with a pram or a trolley sits on a bench, stands in a
                         // queue, where there is no room for it, or plays football)
+                        let raw = h.look;
                         h.look = match s.act {
                             Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
                             Act::Kick => h.look,
@@ -504,6 +572,22 @@ impl Sim {
                                 if carts && (matches!(s.act, Act::Sit | Act::Queue) || !room) { h.look } else { l }
                             }
                         };
+                        // going to the match: a plain townsperson's look (no prams), the scarf,
+                        // one in three in the striped shirt, home or away; the stewards in hi-vis
+                        match s.kit {
+                            Kit::Fan => {
+                                h.look = match raw % 9 {
+                                    0 | 1 => raw - raw % 10 + 3,
+                                    2 => raw - raw % 10 + 2,
+                                    // (not in a workman's hi-vis: that is the stewards')
+                                    _ if raw % 10 == 7 => raw - 1,
+                                    _ => raw,
+                                };
+                                h.scarf = true;
+                            }
+                            Kit::Steward => h.look = raw - raw % 10 + 7,
+                            Kit::Plain => {}
+                        }
                         h.heading = s.face;
                         h.y = ground_y(s.x, s.z);
                         self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
@@ -850,7 +934,7 @@ mod tests {
         // somebody stood in the middle of Garth Road with a car coming at them
         let (x, z) = (-80.0, 60.0);
         let i = s.spawn_human(HKind::Ped, x, z);
-        let spot = Spot { x, z, face: 0.0, act: Act::Stand, r: 1.0, when: 255 };
+        let spot = Spot { x, z, face: 0.0, act: Act::Stand, r: 1.0, when: 255, kit: Kit::Plain };
         let id = s.humans[i].id;
         s.crowd.set_stay(id, Some(Stay { cell: cell_of(x, z), idx: 999, spot, to: (x, z), t: 1.0, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
         let id = s.spawn_car(crate::sim::CarKind::Sedan, x, z - 22.0, 0.0, 0);

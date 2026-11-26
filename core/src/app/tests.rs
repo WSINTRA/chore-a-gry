@@ -520,7 +520,18 @@ fn what_the_page_is_told_is_as_it_was() {
     // with no room for it, or in a queue: `crowd.rs`), so the thing carried is not drawn. With
     // that rule as before the stream is the site paving merge's plus `gear_*` exactly. The wall
     // push-out of `separate_humans` (site paving), now in `carry.rs`'s `separate`, tells nothing
-    const GOLDEN: u64 = 0xaea29f441d9a9b74;
+    // + Beck Lane Ground rebuilt (docs/STADIUM.md): frame 1's `places` only, its `areas` with the
+    // car park (`area carpark`) and its `lm` with the ground's point where its larger site stands
+    // (-770, -1013, was -774, -1036). The car park takes works plots, which renumbered the plots
+    // after them, and the hot-load job's cones (`catalog::lot_spot`) and the jobs' choice among
+    // plots (`find_plots`) were drawn on the plot's number: now on `plot_key`, so this run is
+    // otherwise as it was (checked against the base with TOLD_DUMP: the base with that change
+    // alone tells the same as before, and adding the car park changes only `places`)
+    // (the branch's value was 0xbde2f96396b65a7d)
+    // + integration E, the stadium over the prams: TOLD_DUMP against the prams merge's differs in
+    // frame 1's `places` `areas` and `lm` only, exactly as the branch's own TOLD_DUMP against its
+    // base (2de5d66 -> 173e6eb)
+    const GOLDEN: u64 = 0xe42393a1813990a6;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -40,7 +40,7 @@ comment. Points are `x,z`.
 | `rail "<name>" : points` | railway: nothing generated crosses it; a dual carriageway or an A-road crosses it on a bridge, the lesser authored roads on the level |
 | `coast : points` | the shore, north to south |
 | `district <pattern> "<name>" [key=value ...] : outline` | local streets are generated inside the outline. Draw it along the roads that bound it |
-| `area <kind> "<name>" : outline` | open space or one big site, no streets or plots: `park green field pasture fair docks quay prison basin`; `pitch` (a stopping place: the ground inside is levelled at the mean of the land and eased onto over 12 m round it), `paddock` (grazing in a post-and-rail fence) |
+| `area <kind> "<name>" : outline` | open space or one big site, no streets or plots: `park green field pasture fair docks quay prison basin`; `carpark` (tarmac, its bays, coach bays, lamps and the burger vans laid out square to the football ground's site: Beck Lane's, `stadium::car_park`); `pitch` (a stopping place: the ground inside is levelled at the mean of the land and eased onto over 12 m round it), `paddock` (grazing in a post-and-rail fence) |
 | `place <kind> "<name>" x,z` | a named place (see "Named places") |
 | `rise <metres> <reach> : points` | a shape put on the lie of the land (`layout::Rise`, added in `ground::base`, so roads, becks, pitches and everything else are built on it): the ground raised by the metres along the line through the points (lowered where negative), easing to nothing `reach` metres either side with a rounded crest (steepest about 1.5 x metres / reach); one point makes a knoll or a dip. The fold at Raven Gill is three of these |
 | `hill "<name>" x,z <profile>` | an authored hill on the land (`roads::hill::Hill`, put on in `ground::base` before the rises): its shape is the table of heights along evenly spaced rays from the summit in `core/map/<profile>.txt` (monotone along each ray, smooth round), with a collapsed face (a crag over a fan of scree) in one sector, eased onto the land by a smooth maximum; the file also says what grows where (`Hill::cover`: the intake height, the top, the wood). No generated lane or farm track goes within `free` less 30 m of its summit. The Quarry is the one there is |
@@ -129,7 +129,7 @@ tall works also have a stand-in for the distant map (`graph::place_far`).
 
 | Kind | What is built |
 | --- | --- |
-| `church` `market` `busstation` `scrapyard` `football` `allotments` `cemetery` `school` `field` `pub` `postoffice` `chippy` `shops` | the landmark on its site (the allotments: `places/allot.rs`, twelve plots whose beds, sheds and clutter `allot::plan` picks by hash of where they are; runner beans and crops are alpha-cut cards on `T_ALLOT` in `Parts::veg`, drawn at three levels of detail like the trees; the two plots inside the gate keep scene 04's grass and only low crops between it and the gate, a test checks; no field hedge runs through the site) |
+| `church` `market` `busstation` `scrapyard` `football` `allotments` `cemetery` `school` `field` `pub` `postoffice` `chippy` `shops` | the landmark on its site (the allotments: `places/allot.rs`, twelve plots whose beds, sheds and clutter `allot::plan` picks by hash of where they are; runner beans and crops are alpha-cut cards on `T_ALLOT` in `Parts::veg`, drawn at three levels of detail like the trees; the two plots inside the gate keep scene 04's grass and only low crops between it and the gate, a test checks; no field hedge runs through the site; the football ground's is 104 m square, not 64: Beck Lane Ground, `town/stadium.rs`, `docs/STADIUM.md`; on the skyline) |
 | `supermarket` `power` `gasworks` `warehouse` | the same, square to the map; a supermarket's car park is on the road side of its site and the shop at the back faces it and the road, under its name board |
 | `station` | built from the end of the nearest `rail` line (`town/station.rs`), not from the site: the track runs on past the line's drawn end to buffer stops 10 m short of the road, a platform along it on the site's side with a canopy, the station building at the road end, running-in boards, lamps, palisade fencing, a ramp off the country end to a boarded foot crossing, and a forecourt off the road; the rest of the site is left as grass, unpaved and walked at ground level (`graph::site_unpaved`) |
 | `amusements` | the guest houses within 70 m of it on the front are arcades and bingo |
@@ -158,8 +158,9 @@ on the `market`, a match-day fare goes to the `football` ground, a cob is driven
 the near lane of the road its front looks at (`Net::place_spot`, `spots.rs`).
 
 A place also has its people (`core/src/crowd.rs`, `place_spots`): traders and browsers at the
-`market`'s stalls, queues at the `busstation`, drinkers at a `pub`, the crowd (afternoons) and a
-kick-about (evenings) at the `football` ground, dealers at the `fair`, holders on the
+`market`'s stalls, queues at the `busstation`, drinkers at a `pub`, queues at the turnstiles,
+stewards, and fans in scarves along the road in front (match days: afternoons and evenings) at
+the `football` ground, dealers at the `fair`, holders on the
 `allotments`, anglers on the `pier`, and so on, by the part of the day; and every tile has the
 queue at its bus stops, kids playing out on the estates, somebody at a terrace door, walkers on
 the greens (`crowd::spots`).
@@ -280,8 +281,9 @@ Front and the red lights on the power station. The renderer draws these out to 1
 (`render.rs`, `Far`); and wherever the camera is, the skyline (`town::skyline_cells`, a layer of
 nodes of its own): the tiles a `hill` covers, so The Quarry stands on the skyline from the pier,
 2.3 km off, with its crag's blocks as stand-ins always drawn a little inside the real ones
-(`quarry::far`), and the tiles of any kind of place listed in `far::SKYLINE_KINDS` (none yet: a
-tall landmark seen across the town, the cooling towers or Raven Howe's mast, is one line there).
+(`quarry::far`), and the tiles of any kind of place listed in `far::SKYLINE_KINDS` (Beck Lane
+Ground, its stands, roofs and floodlights; another tall landmark seen across the town, the
+cooling towers or Raven Howe's mast, is one line there).
 The client's camera does not cut these off: its far plane (2.4 km) only bounds a culling frustum
 that Bevy tests without it, under a projection with no far plane (`webgpu/src/sky.rs`). A new kind of place wants a line in `place_far` as well as its builder, or
 it will pop in at 320 m: `far_tile` asks it for the sites in a tile and for the places without a
