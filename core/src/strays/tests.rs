@@ -219,6 +219,14 @@ fn traffic_brakes_for_a_dog_in_the_road_and_never_runs_one_over() {
     }
     let mut slowest = 99.0f32;
     for _ in 0..(6.0 / DT) as usize {
+        // (they stay sat in the lane: a pack whose haunt is near gets up and trots to the kerb
+        // before the car is near, and then there is nothing to brake for; which pack comes first
+        // here moves with the network's edge numbers)
+        for d in s.strays.packs[i].dogs.iter_mut() {
+            (d.x, d.z) = (p[0], p[1]);
+            d.act = Act::Sit;
+            d.t = 30.0;
+        }
         s.step(&Input::default(), DT);
         for d in s.strays.dogs() {
             assert_eq!(d.hit, 0, "a dog under the car");

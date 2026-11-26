@@ -179,17 +179,25 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration D): the third facade atlas's slot number moved from T_BUS + 1 to after
 /// the named cast's atlases (T_CAST_MORE, merged first); with T_ATLAS3 put back at T_BUS + 1 this
 /// near tile hashes to the shop branch's values exactly. Nothing else differs.
+/// Re-blessed: The Quarry (roseberry.md R2-R19): start, the green, high street, staithe bank
+/// terraces, the heights (near and far): five authored roads more renumber the edges, and the
+/// lamps' sides, bins and postboxes hang on edge numbers; the fingerposts' new arm for The Quarry;
+/// a lamp whose side stands in another road takes the other side (`lamp_spots`). blea rigg mine
+/// (near): the mine's spoil heap, bank and trackbed (`rise`s) and Rigg Path to Mine Road.
+/// Re-blessed (integration D, The Quarry over the rest): start, the green, high street, staithe
+/// bank terraces, the heights and blea rigg mine hash to the Quarry branch's own values; howe bank
+/// estate keeps the shop fronts' (the Quarry left it as it was).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xcdc17c150e125a35, 0x8ffbad1a8d41385b),
-    ("the green", 0x0d066cf4bb95400a, 0xeace11f6d7ca22c8),
-    ("high street", 0x4a59e174652ed617, 0xc3c28b2dd2b0144a),
-    ("staithe bank terraces", 0xc563175694ea612f, 0xf69fa5444eee50f2),
-    ("the heights", 0xf460c48921b78a08, 0x7860c082e07728d8),
+    ("start", 0xd1b0cefc092876a4, 0x578fa8dcda504d13),
+    ("the green", 0x030c234d1591cd10, 0xea7fba6c3c9caa4c),
+    ("high street", 0x0a5547deb1392174, 0x6be9c5547863f193),
+    ("staithe bank terraces", 0x12e18a57a6a1a253, 0xe18d1efdfac83cf7),
+    ("the heights", 0x2c364b539b8d81ac, 0x5349cbfef387cf19),
     ("howe bank estate", 0x870e57be9effb147, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
-    ("blea rigg mine", 0xcf7dd1539b85ff82, 0x51522236395725a5),
+    ("blea rigg mine", 0x5ed3bb6875abc463, 0x51522236395725a5),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

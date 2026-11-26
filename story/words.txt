@@ -26,7 +26,8 @@ kin          "kin"          "to buy"                   "KIN"                    
 # bar: the author's word for the cash Ladjo picks up off somebody downed ("A FEW BAR +£N", in
 # `sim/hazards.rs`). Not in the Lav wordbook. The kratylos dictionary has it only inside
 # "posh-bar" ['pʰɒʃ ba:] (listed under "penny", from paš 'half' and bar 'stone'), with no entry of
-# its own for a pound (its "one pound" is "ballans"). TO CHECK with the Romani reviewers.
+# its own for a pound (its "one pound" is "ballans"). The author has confirmed it for the loot
+# toast; it stays open for Romani review with the rest.
 bar          "bar"          "a pound (money)"          "BAR"                           money     "-"           kratylos
 chor         "chor"         "to steal"                 "CHOR, as in chore"             doing     "-"           docs
 puro         "puro"         "old; the old man"         "POO-ro"                        people    "-"           docs

@@ -36,7 +36,10 @@ Green and the wagon; Carr Lane; Langrigg with its school; Howe Bank) and The Hei
 blocks; allotments, the cemetery, the Fair Field and Cob Close on the southern edge; farms,
 woods and lanes all round; Skelby Moor to the north-west with the Raven Howe mast and a trig
 point, Blea Rigg to the south-west with the ruined engine house; the brick Skelby Viaduct over
-the beck's gill west of town. Three main roads (Langrigg Road, Moor Road - High Street - Staithe
+the beck's gill west of town; The Quarry on the west fields between them (a hill modelled on
+Roseberry Topping, `network.txt` `hill`, `docs/ROSEBERRY.md`, scenario `quarry`), its collapsed
+face to Moor Road, Keld Wood below it, the shooting box on its shoulder, a car park on Keld Lane
+and a saddle to Blea Rigg's raised north end. Three main roads (Langrigg Road, Moor Road - High Street - Staithe
 Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landmarks`, `border`,
 `far`.
 

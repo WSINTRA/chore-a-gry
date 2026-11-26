@@ -52,6 +52,8 @@ pub struct App {
     /// of game time, whatever `real_dt` is, so that a run does not depend on the frame rate.
     /// Only `fps` still follows the wall clock. Off in normal play.
     pub(crate) fixed_step: bool,
+    /// The cloud on The Quarry's top and the rain after it (`weather::Cap`; harness `cap`).
+    pub(crate) cap: crate::weather::Cap,
     /// The game clock: seconds of frames the game has run while it was active, not slowed or
     /// stopped by `speed`. The harness's `wait`, `until` and the other timed steps count it
     /// (snapshot field `clock`), so that with `fixed_step` a scenario does not depend on the
@@ -326,7 +328,7 @@ impl App {
             f.start(&mut Cx { sim: &mut sim, story: &mut story, hour: &mut hour, camera: None });
         }
         js::key_table(&js::keys_json());
-        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features }
+        App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features }
     }
 
     /// Runs `f` on every feature with what they may reach.
@@ -460,6 +462,14 @@ impl App {
         self.render.hour = self.hour;
         self.sim.hour = self.hour;
         self.render.sync(&mut self.scene, &mut self.sim, dt_world);
+        // the cap on The Quarry, and the rain that follows it
+        if let Some(rain) = self.cap.step(dt_world, self.hour, self.clock, !self.fixed_step) {
+            self.gfx.push(("rain".to_string(), rain));
+        }
+        for h in &crate::roads::net().layout.hills {
+            let top = [h.c[0], crate::world::ground_y(h.c[0], h.c[1]), h.c[1]];
+            self.cap.sprites(top, self.clock as f32, &mut self.scene.sprites);
+        }
         for f in std::mem::take(&mut self.sim.fx) {
             match f {
                 Fx::Sound { name, vol } => js::sfx(name, vol),

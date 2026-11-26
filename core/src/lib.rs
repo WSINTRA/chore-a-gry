@@ -39,6 +39,7 @@ pub mod story;
 pub mod strays;
 pub mod sun;
 pub mod tex;
+pub mod weather;
 pub mod town;
 pub mod world;
 

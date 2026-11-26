@@ -458,7 +458,23 @@ fn what_the_page_is_told_is_as_it_was() {
     // in the fields the branch's own differs in against its base (the snapshot's `story_day
     // story_daytext story_offer story_offers story_want story_want_x story_want_z story_bark kit`,
     // the story panel's `day`, the saves' `kit=`, the lent van's toast) and nothing else
-    const GOLDEN: u64 = 0xc2d3b30cedf92bf1;
+    // + The Quarry (harness/tasks/roseberry.md): frame 1's `places` (the hill's places, paths,
+    // car park and terrace; the farms moved; the lanes kept off the hill), and five authored
+    // roads more renumber the network's edges, on whose numbers the kerb cars, the traffic's
+    // routes and the lamps hang, so the run's draws differ from the first frames: the traffic
+    // and people about (`cars`, `nodes`, `humans`, `g*_dist`, `horse_dist`, `sheep_dist`,
+    // `bus_dist`, `parked_seen`, HUD `blips`, audio, `hooves`, radio), the spar (`box_*`, the
+    // fight panel, `sfx` thud and step) and one call more (3884). The branch's TOLD_DUMP against
+    // its base differs in those kinds of field
+    // + integration D, The Quarry over the rest: five authored roads more renumber the network's
+    // edges, as the branch says, and with them frame 1's `places` (lm, areas, net, names) and the
+    // draws hung on edge numbers (`props`, `parked`, `cars`, `humans`, `nodes`, blips, traffic and
+    // people after). On the merged line the same renumbering also moves the stray packs' haunts
+    // (one now near the Drovers: the `stray*` fields from frame 1) and, through the people and the
+    // spar, the hit-pause clock `t`, `box_*`, the gang's call and a constable later on: features
+    // the branch's base did not have. Every other field differs as in the branch's own TOLD_DUMP
+    // against its base (the ending's 97b4005)
+    const GOLDEN: u64 = 0x71bcc91ff33c81f4;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
