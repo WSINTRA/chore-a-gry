@@ -223,6 +223,22 @@ impl Sim {
         if node.out.len() < 3 {
             return false;
         }
+        // at signals the lights say who goes (`stop_line` holds the others at their lines): a
+        // car on green gives way only to one let go with it, or still in the junction, and never
+        // to one waiting at a red
+        let signals = node.kind == NodeKind::Signals;
+        let held = |o: &Car| {
+            signals
+                && o.ai.as_ref().is_some_and(|b| {
+                    let Some(e) = n.edge_between(b.fi as u32, b.ti as u32).filter(|_| b.ti == ai.ti) else { return false };
+                    let oe = &n.edges[e as usize];
+                    let trim = if oe.b == ai.ti as u32 { oe.tb } else { oe.ta };
+                    // (on its own arm still, short of the junction's mouth: one that went in on
+                    // the amber is in the junction, and is given way to)
+                    let behind = (o.x - node.x).hypot(o.z - node.z) > trim + 0.5;
+                    behind && crate::signals::arm_aspect(ai.ti as u32, e, self.time).is_some_and(|a| !matches!(a, crate::signals::Aspect::Green | crate::signals::Aspect::Amber))
+                })
+        };
         let Some(hit) = n.nearest_where(c.x, c.z, 30.0, |k, _| k == lg.e) else { return false };
         let s = if lg.fwd { hit.s } else { ed.len - hit.s };
         if s < lg.mouth - 9.0 || s > lg.mouth + 0.5 {
@@ -260,15 +276,62 @@ impl Sim {
                 let leaving = b.fi == ai.ti && b.ti != ai.fi && b.ti != ai.ni && d < box_r && o.speed() >= 1.0;
                 coming || leaving
             };
-            if self.cars.iter().enumerate().any(|(k, o)| k != i && first(k, o)) {
+            if self.cars.iter().enumerate().any(|(k, o)| k != i && first(k, o) && !held(o)) {
                 return true;
             }
+        }
+        if signals {
+            return false;
         }
         let best = node.out.iter().map(|o| n.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
         if node.kind != NodeKind::Roundabout && ed.class.rank() <= best {
             return false;
         }
         self.cars.iter().enumerate().any(|(k, o)| k != i && through(o))
+    }
+
+    /// Where car `ai` (going `vf` m/s, `s` metres along its edge as `lane_steer` counts) must
+    /// stop, if it must: the stop line of a signal that is not showing green, or of a level
+    /// crossing that is closing or closed (`signals.rs`); as metres along the edge the same way.
+    /// On amber, red and amber, or a crossing's amber, a car too near the line to stop goes on;
+    /// past the line, it goes on whatever.
+    pub(super) fn stop_line(&self, ai: &Ai, s: f32, vf: f32) -> Option<f32> {
+        use crate::signals::{arm_aspect, crossing_on, Aspect};
+        let n = roads::net();
+        let lg = leg(ai)?;
+        let ed = &n.edges[lg.e as usize];
+        // could it stop before `line` braking at about 4 m/s/s?
+        let can_stop = |line: f32| line - s > vf.max(0.0).powi(2) / 8.0 + 1.0;
+        let mut out: Option<f32> = None;
+        let mut take = |line: f32| {
+            if s < line + 0.3 {
+                out = Some(out.map_or(line, |o: f32| o.min(line)));
+            }
+        };
+        if let Some(a) = arm_aspect(ai.ti as u32, lg.e, self.time) {
+            let line = lg.mouth - 1.2;
+            if a == Aspect::Red || (a != Aspect::Green && can_stop(line)) {
+                take(line);
+            }
+        }
+        // a level crossing ahead on this edge
+        let here = if lg.fwd { s } else { ed.len - s };
+        if let Some((k, c)) = crossing_on(lg.e, here, 80.0) {
+            let ph = self.closings.phase(k, self.time);
+            if ph.closed {
+                for a in c.approaches() {
+                    // the approach this car comes in on: the one behind it, the way it goes
+                    if (a.side < 0.0) != lg.fwd {
+                        continue;
+                    }
+                    let line = if lg.fwd { a.stop_s } else { ed.len - a.stop_s };
+                    if ph.reds.is_some() || can_stop(line) {
+                        take(line);
+                    }
+                }
+            }
+        }
+        out
     }
 
     pub(super) fn spawn_traffic_graph(&mut self, initial: bool) -> bool {

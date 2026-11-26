@@ -112,6 +112,8 @@ pub struct Sim {
     pub(crate) courses: Vec<crate::animals::Course>,
     /// The stray dogs of the terraces (see strays.rs).
     pub(crate) strays: crate::strays::Strays,
+    /// The level crossings closed for a train (`signals.rs`); the signals run on `time` alone.
+    pub(crate) closings: crate::signals::Closings,
     next_id: u32,
     /// STORY HOOK: stretches of road a story scene keeps clear (x, z, radius, traps only): no
     /// traffic is sent onto a road through one, nor passers-by, while it runs; with `traps only`,
@@ -230,6 +232,7 @@ impl Sim {
             sheep: vec![],
             courses: vec![],
             strays: Default::default(),
+            closings: Default::default(),
             next_id: 1,
             closed: vec![],
             keep_clear: vec![],
@@ -488,6 +491,7 @@ impl Sim {
         self.watch_traps();
         let dt = dt.clamp(0.0005, 0.05);
         self.time += dt;
+        self.closings.tidy(self.time);
         // (while a reported crime is fresh the police know where he is: `heat` harness command)
         self.heat.told = (self.heat.told - dt).max(0.0);
         self.heat.seen = self.heat.told > 0.0;

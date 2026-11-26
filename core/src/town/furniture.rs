@@ -41,9 +41,10 @@ const POLE_WIRE_X: f32 = 0.55;
 const POLE_WIRE_Y: f32 = 8.33;
 const POLE_ARM_Y: f32 = -0.13;
 const POLE_DP_Y: f32 = 7.9;
-/// The signal head's lenses (`SIGNAL`): heights, and how far in front of the pole.
-const SIGNAL_LENS: [f32; 3] = [3.25, 2.95, 2.65];
-const SIGNAL_LENS_OUT: f32 = 0.175;
+/// The signal head's lenses (`SIGNAL`): heights, and how far in front of the pole (where the
+/// renderer lights them, `render/signals.rs`).
+pub(crate) const SIGNAL_LENS: [f32; 3] = [3.25, 2.95, 2.65];
+pub(crate) const SIGNAL_LENS_OUT: f32 = 0.175;
 const RAIL_PANEL: f32 = 2.0;
 const ARMCO_LEN: f32 = 4.0;
 
@@ -90,16 +91,12 @@ impl Gen {
     }
 
     /// A signal head on its pole at `q`, facing the traffic that comes along `-d` towards it (so
-    /// it looks along `d`), its aspects lit as the stand-in's were.
+    /// it looks along `d`). Its lenses are the model's, dark: the lit aspect is put in front of
+    /// one of them by the renderer as the junction's cycle goes round (`signals.rs`,
+    /// `render/signals.rs`).
     pub(super) fn signal_head(&mut self, q: P, d: P) {
         on_ground(self, q[0], q[1], |g| {
-            let yaw = yaw_to(d);
-            g.model0_part(PropModel::Signal, "body", q[0], q[1], yaw);
-            let rot = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), yaw).to_homogeneous();
-            for (k, hex) in [0xd03020u32, 0xe0a020, 0x30b050].into_iter().enumerate() {
-                let c = add(q, mul(d, SIGNAL_LENS_OUT));
-                g.p.glow(hex).cuboid_m(&(tr(c[0], SIGNAL_LENS[k], c[1]) * rot), v3(0.19, 0.19, 0.012), (1.0, 1.0, 1.0));
-            }
+            g.model0_part(PropModel::Signal, "body", q[0], q[1], yaw_to(d));
             g.c.colliders.push(Collider { min_x: q[0] - 0.1, max_x: q[0] + 0.1, min_z: q[1] - 0.1, max_z: q[1] + 0.1, h: 3.6, los: false });
         });
     }
@@ -199,23 +196,7 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
     // side of the road, about 42 m apart, wires from pole to pole and on a terrace drop wires
     // across to the houses
     if FURN_POLES && matches!(c, Class::Lane | Class::Terrace) && hi - lo > 30.0 {
-        let side = if he % 2 == 0 { 1.0f32 } else { -1.0 };
-        let off = if c == Class::Lane { half + verge * 0.6 + 0.3 } else { half + 0.45 };
-        // the lamps on a terrace stand every 30 m from 29 m in, sides in turn (`edge_surface`)
-        let lamp_near = |s: f32| c == Class::Terrace && (0..).map(|j| (lo + 29.0 + 30.0 * j as f32, if j % 2 == 0 { -1.0 } else { 1.0 })).take_while(|l| l.0 < hi).any(|l| l.1 == side && (l.0 - s).abs() < 2.5);
-        let mut poles: Vec<(f32, P, P)> = vec![];
-        let mut s = lo + 12.0;
-        while s < hi - 6.0 {
-            let s1 = if lamp_near(s) { s + 3.0 } else { s };
-            let (p, l, _) = sec(n, gr, e, s1);
-            let q = add(p, mul(l, side * off));
-            // (none in another road: Leazes Gate runs beside Moor Road, and its poles stood in
-            // the A-road's carriageway, `nothing_stands_in_a_carriageway`)
-            if n.clearance(q, |ed| ed.class.traffic(), |c| c.half()) >= 0.4 {
-                poles.push((s1, q, [-l[1], l[0]]));
-            }
-            s += 42.0;
-        }
+        let (side, poles) = pole_spots(n, gr, e);
         for (i, &(s, p, d)) in poles.iter().enumerate() {
             if !inside(x0, z0, p) {
                 continue;
@@ -272,6 +253,35 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
     }
 }
 
+/// Where the telephone poles of an edge stand (a lane's or a terraced street's, longer than
+/// 30 m): the side of the road, and (metres along, where, the way the wires run) for each pole.
+pub(super) fn pole_spots(n: &Net, gr: &ground::Ground, e: u32) -> (f32, Vec<(f32, P, P)>) {
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let (half, verge) = (c.half(), c.verge());
+    let (lo, hi) = (ed.ta, ed.len - ed.tb);
+    let he = hash(n.ekey(e), 17, 503);
+    let side = if he % 2 == 0 { 1.0f32 } else { -1.0 };
+    let off = if c == Class::Lane { half + verge * 0.6 + 0.3 } else { half + 0.45 };
+    // the lamps on a terrace stand every 30 m from 29 m in, sides in turn (`edge_surface`)
+    let lamp_near = |s: f32| c == Class::Terrace && (0..).map(|j| (lo + 29.0 + 30.0 * j as f32, if j % 2 == 0 { -1.0 } else { 1.0 })).take_while(|l| l.0 < hi).any(|l| l.1 == side && (l.0 - s).abs() < 2.5);
+    let mut poles: Vec<(f32, P, P)> = vec![];
+    let mut s = lo + 12.0;
+    while s < hi - 6.0 {
+        let s1 = if lamp_near(s) { s + 3.0 } else { s };
+        let (p, l, _) = sec(n, gr, e, s1);
+        let q = add(p, mul(l, side * off));
+        // (none in another road: Leazes Gate runs beside Moor Road, and its poles stood in
+        // the A-road's carriageway, `nothing_stands_in_a_carriageway`)
+        // (and none on the railway: `signals::off_railway`)
+        if n.clearance(q, |ed| ed.class.traffic(), |c| c.half()) >= 0.4 && crate::signals::off_railway(n, q) {
+            poles.push((s1, q, [-l[1], l[0]]));
+        }
+        s += 42.0;
+    }
+    (side, poles)
+}
+
 fn in_town(n: &Net, p: P) -> bool {
     n.layout.district_at(p).is_some()
 }
@@ -319,7 +329,10 @@ fn approach_spots(n: &Net, e: u32) -> Vec<(&'static str, P, P)> {
             // on its left and looks back at it
             let travel = if at_b { d } else { mul(d, -1.0) };
             let o = if c.pavement() > 0.0 && c.verge() == 0.0 { c.half() + c.pavement() - 0.5 } else { c.half() + c.verge().max(1.2) * 0.5 + clear };
-            out.push((part, add(p, mul(left(travel), o)), mul(travel, -1.0)));
+            let q = add(p, mul(left(travel), o));
+            if crate::signals::off_railway(n, q) {
+                out.push((part, q, mul(travel, -1.0)));
+            }
         }
     }
     out
@@ -330,7 +343,7 @@ fn approach_spots(n: &Net, e: u32) -> Vec<(&'static str, P, P)> {
 /// controller cabinet on one corner. `arms` are (the arm's end, the way it leaves, its class).
 pub(super) fn signals(g: &mut Gen, arms: &[(P, P, Class)]) {
     for (p, d, cl) in arms {
-        let q = add(*p, mul(left(*d), -(cl.half() + 0.6)));
+        let q = crate::signals::pole(*p, *d, *cl);
         if FURN_SIGNALS {
             g.signal_head(q, *d);
         }
@@ -393,6 +406,67 @@ pub(super) fn limit_sign(g: &mut Gen, p: P, face: P) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// V40: nothing put up beside the roads (a lamp, a telephone pole, a warning sign, a name
+    /// plate, a fingerpost) stands on the railway or in the way kept clear under a bridge: a
+    /// bypass lamp column stood in the cutting under the bypass's bridge over the Skelby and
+    /// Moors Line, its head in the deck's soffit.
+    #[test]
+    fn nothing_beside_the_roads_stands_on_the_railway_or_under_a_bridge() {
+        use crate::town::graph::{lamp_off, lamp_spots};
+        let n = roads::net();
+        let gr = ground::ground();
+        let rail_decks = gr.decks.iter().filter(|d| !d.viaduct && crate::signals::rail_dist(n, d.at, 5.0) < 1.0).count();
+        assert!(rail_decks >= 2, "the bridges over the railway: {rail_decks}");
+        let mut bad: Vec<String> = vec![];
+        let mut seen = 0;
+        let mut check = |what: &str, p: P| {
+            seen += 1;
+            if !crate::signals::off_railway(n, p) {
+                bad.push(format!("{what} at {:.1}, {:.1} ({:.1} m from the rails) {:?}", p[0], p[1], crate::signals::rail_dist(n, p, 30.0), crate::world::street_at(p[0], p[1])));
+            }
+        };
+        for e in 0..n.edges.len() as u32 {
+            let ed = &n.edges[e as usize];
+            for (at, side) in lamp_spots(n, e) {
+                let (p, d) = ed.at(at);
+                check("a lamp", add(p, mul(left(d), side * lamp_off(ed.class))));
+            }
+            for (part, q, _) in approach_spots(n, e) {
+                check(part, q);
+            }
+            if matches!(ed.class, Class::Lane | Class::Terrace) && ed.len - ed.ta - ed.tb > 30.0 {
+                for (_, q, _) in pole_spots(n, gr, e).1 {
+                    check("a telephone pole", q);
+                }
+            }
+        }
+        for ni in 0..n.nodes.len() as u32 {
+            for (p, _, _) in crate::town::plates_at(ni) {
+                check("a name plate", p);
+            }
+            if let Some((p, _)) = crate::town::fingerpost_at(ni) {
+                check("a fingerpost", p);
+            }
+        }
+        for b in &bad {
+            println!("{b}");
+        }
+        assert!(bad.is_empty(), "{} of {seen} things beside the roads on the railway or under a bridge", bad.len());
+        // and the bypass's lamps go on either side of its bridge over the line, not under it
+        let near: Vec<P> = (0..n.edges.len() as u32)
+            .filter(|&e| n.edges[e as usize].class == Class::Dual)
+            .flat_map(|e| {
+                let ed = &n.edges[e as usize];
+                lamp_spots(n, e).into_iter().map(move |(at, side)| {
+                    let (p, d) = ed.at(at);
+                    add(p, mul(left(d), side * lamp_off(Class::Dual)))
+                })
+            })
+            .filter(|p| dist(*p, [-1310.0, 251.0]) < 40.0)
+            .collect();
+        assert!(near.iter().all(|p| crate::signals::rail_dist(n, *p, 30.0) > 6.5), "{near:?}");
+    }
 
     /// Prints where to stand to see each kind of furniture (for the `furniture` scenario):
     /// `cargo test -p chore_core --release furniture_spots -- --ignored --nocapture`.

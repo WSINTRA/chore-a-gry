@@ -229,14 +229,20 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
 /// two branches' changes together (its garage courts' doors, its sites paved round their own
 /// surfaces); high street and every far stand-in the site paving branch's own values.
+/// Re-blessed: V36 and V40 (`signals.rs`). high street near: its signalled junction's heads
+/// without the three glowing lenses baked in (the renderer lights one aspect, `render/signals.rs`)
+/// and a solid stop line across each approach in place of the give-way lines. bypass bridge, near
+/// and far: the dual's lamp that stood in the railway cutting under the bridge is gone (lamps,
+/// poles and signs keep off the railway and out from under its bridges, `signals::off_railway`),
+/// so its column and its pool of light on the far stand-in with it. The rest as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
     ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
-    ("high street", 0xc773c9ece531d7eb, 0x6be9c5547863f193),
+    ("high street", 0x03c0cfeba5314fc7, 0x6be9c5547863f193),
     ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
     ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
     ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
-    ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
+    ("bypass bridge", 0x8e102256cc09cff2, 0x044bc2a5587c0cb4),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
     ("blea rigg mine", 0x816548319cdff06e, 0x51522236395725a5),

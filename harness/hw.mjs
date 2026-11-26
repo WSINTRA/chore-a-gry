@@ -78,7 +78,7 @@ function build(withTests) {
 }
 
 // ------------------------------------------------------------------ scenario parsing
-const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'sheep', 'watch', 'time', 'cap', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'way', 'ignite', 'box', 'gang', 'prej', 'record', 'stealth', 'seed', 'busker', 'garden', 'strays', 'folkwalk'])
+const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'sheep', 'watch', 'time', 'cap', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'way', 'ignite', 'box', 'gang', 'prej', 'record', 'stealth', 'seed', 'busker', 'garden', 'strays', 'folkwalk', 'crossing'])
 
 function parseSteps(text) {
   return text

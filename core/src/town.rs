@@ -75,6 +75,8 @@ pub(crate) use graph::{flocks_near, graze_ok, hard_ground, GRAZE_CLEAR, GRAZE_HA
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
 pub(crate) use station::station_spots;
+/// Where a signal head's lenses are (`render/signals.rs` lights them).
+pub(crate) use furniture::{SIGNAL_LENS, SIGNAL_LENS_OUT};
 use superstore::supermarket;
 /// Half the side of Beck Lane Ground's site (`stadium.rs`; `roads::layout::site_half`).
 pub(crate) use stadium::HALF as STADIUM_HALF;

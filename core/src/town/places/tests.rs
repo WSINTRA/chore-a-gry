@@ -117,12 +117,16 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Shif Launch"): whinney garth shops near (its name board, "Shops") and st hilda's church near
 /// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
 /// tile as they were.
+/// Re-blessed: V36 (`signals.rs`): bus station near, whose tile holds two heads of the signals at
+/// High Street x Carr Lane x Church Street: their lenses no longer glow in the tile (the renderer
+/// lights one aspect) and that junction's approaches have solid stop lines. Every other tile as it
+/// was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
     ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x7941c6b4cfde2cfa, 0x355b10d72237b614),
-    ("bus station", 0x383b0f1379db7dde, 0x573bf759e5556992),
+    ("bus station", 0xe15eaf222f9c0716, 0x573bf759e5556992),
     ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
     ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),
     ("gas works", 0xea67c253ac4bbc49, 0xbdc249c2eb5da3a5),

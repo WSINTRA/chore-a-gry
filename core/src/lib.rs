@@ -36,6 +36,7 @@ pub mod record;
 pub mod render;
 pub mod roads;
 pub mod sim;
+pub mod signals;
 pub mod stealth;
 pub mod story;
 pub mod strays;

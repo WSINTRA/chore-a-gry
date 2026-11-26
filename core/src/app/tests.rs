@@ -531,7 +531,10 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration E, the stadium over the prams: TOLD_DUMP against the prams merge's differs in
     // frame 1's `places` `areas` and `lm` only, exactly as the branch's own TOLD_DUMP against its
     // base (2de5d66 -> 173e6eb)
-    const GOLDEN: u64 = 0xe42393a1813990a6;
+    // + the signals and level crossings' snapshot fields (`signals::Lights`: `signal`,
+    // `signal_dist`, `crossing`, `crossing_dist`, `crossing_boom`, `crossings_closed_cars`):
+    // TOLD_DUMP against the base differs in those fields only
+    const GOLDEN: u64 = 0x42b3230f6e4e7e8a;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

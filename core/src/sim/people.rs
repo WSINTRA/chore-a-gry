@@ -778,6 +778,7 @@ impl Sim {
     }
 
     pub(crate) fn move_human(world: &World, h: &mut Human, vx: f32, vz: f32, dt: f32) {
+        let was = (h.x, h.z, h.heading);
         h.x += (vx + h.kx) * dt;
         h.z += (vz + h.kz) * dt;
         let k = (-3.0 * dt).exp();
@@ -792,6 +793,12 @@ impl Sim {
         world.collide_circle(&mut h.x, &mut h.z, 0.35);
         // CARRY HOOK: the pram (or the trolley, or the shopping) is kept out of walls too
         Self::gear_vs_world(world, h);
+        // (and where she cannot be put with it clear, in a corner, turning, she stays where she
+        // was: a mum frightened by a car brushing past ran with the pram into a wall at 6.6 m/s,
+        // her turn swinging it in where the push out of one wall put it into the other)
+        if crate::sim::gear_at(h.look, h.x, h.z, h.heading).is_some_and(|c| c.discs().iter().any(|d| world.inside_solid(d.0, d.1, 0.05))) {
+            (h.x, h.z, h.heading) = was;
+        }
         h.x = h.x.min(MAX_X - 16.0);
         let gy = ground_y(h.x, h.z);
         h.vy -= 18.0 * dt;
