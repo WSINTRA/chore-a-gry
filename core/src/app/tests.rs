@@ -692,3 +692,132 @@ fn police_come_to_a_reported_crime_whatever_the_town_state() {
     println!("the first officer on foot after {:.1} s at worst", worst as f32 * FIXED_DT);
     assert!(slow.is_empty(), "no officer within 45 s (frames run before, heat left): {slow:?}");
 }
+
+/// A story scene's generated scenario (`harness/scenarios/<scen>.hw`) played headless as the
+/// harness plays it under `?auto=test`, one fixed step a frame, up to the end of its fight
+/// (`box auto off`). The frames between its steps vary as they do in the browser (the page's
+/// latency between calls, a screenshot taking a while), drawn from `run`: so many runs are many
+/// different fights. Returns how long the fight ran on after the first man went down (its
+/// `until story_n >= <n> 120`), or the step that timed out and what the fighters were doing.
+fn replay_fight(scen: &str, run: u32) -> Result<f32, String> {
+    let src = std::fs::read_to_string(format!("{}/../harness/scenarios/{scen}.hw", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let mut rng = crate::math::Rng(0x9e37_79b9 ^ run.wrapping_mul(2_654_435_761));
+    let mut a = App::new(Caps::FULL);
+    a.fixed_step = true;
+    let field = |a: &App, k: &str| -> String {
+        let s = a.snapshot_json();
+        let Some(r) = s.split(&format!("\"{k}\":")).nth(1) else { return String::new() };
+        r[..r.find(",\"").unwrap_or(r.len())].trim_matches(|c| c == '"' || c == '}').to_string()
+    };
+    let frames = |a: &mut App, n: usize| {
+        for _ in 0..n {
+            a.frame(FIXED_DT);
+        }
+    };
+    let jit = |rng: &mut crate::math::Rng, k: f32| (rng.f() * k) as usize;
+    frames(&mut a, 36);
+    let mut fight = 0usize;
+    for line in src.lines() {
+        let l = line.trim();
+        if l.is_empty() || l.starts_with('#') {
+            continue;
+        }
+        let w: Vec<&str> = l.split_whitespace().collect();
+        match w[0] {
+            "wait" => {
+                let n = (w[1].parse::<f32>().unwrap() * 60.0).round() as usize + jit(&mut rng, 3.0);
+                frames(&mut a, n);
+            }
+            "shot" => {
+                let n = jit(&mut rng, 40.0);
+                frames(&mut a, n);
+            }
+            "tap" => {
+                a.pressed |= js::K_SPACE;
+                frames(&mut a, 8 + jit(&mut rng, 3.0));
+            }
+            "until" => {
+                let limit = (w[4].parse::<f32>().unwrap() * 60.0) as usize;
+                let ok = |a: &App| {
+                    let v = field(a, w[1]);
+                    match w[2] {
+                        "==" => v == w[3],
+                        "!=" => v != w[3],
+                        ">=" => v.parse::<f64>().is_ok_and(|x| x >= w[3].parse::<f64>().unwrap()),
+                        "~" => v.contains(w[3]),
+                        op => panic!("{op} in {l}"),
+                    }
+                };
+                let mut k = 0;
+                while !ok(&a) && k < limit {
+                    a.frame(FIXED_DT);
+                    k += 1;
+                }
+                if l.starts_with("until story_n") && l.ends_with(" 120") {
+                    fight = k;
+                }
+                if !ok(&a) {
+                    let s = &a.sim;
+                    let (px, pz) = (s.player.x, s.player.z);
+                    let men: Vec<String> = s
+                        .humans
+                        .iter()
+                        .filter_map(|h| s.boxing.fighter(h.id).filter(|f| f.story).map(|f| (h, f)))
+                        .map(|(h, f)| format!("{:?} out {} leave {} downs {} daze {:.2} wind {:.2} {} m off{}", f.style, f.out, f.leave, f.downs, f.daze, f.stamina, (h.x - px).hypot(h.z - pz) as i32, if h.rag.is_some() { ", down" } else { "" }))
+                        .collect();
+                    return Err(format!("{l}: landed {} taken {} kos {}, his wind {:.2}; {}", s.boxing.landed, s.boxing.taken, s.boxing.kos, s.boxing.me.stamina, men.join("; ")));
+                }
+                let n = jit(&mut rng, 4.0);
+                frames(&mut a, n);
+            }
+            "expect" => {}
+            "box" if w[1] == "auto" && w[2] == "off" => break,
+            _ => {
+                a.command(l);
+                let n = 5 + jit(&mut rng, 3.0);
+                frames(&mut a, n);
+            }
+        }
+    }
+    Ok(fight as f32 * FIXED_DT)
+}
+
+/// story-05's street fight (`fight lad-one:brawler lad-two:coward`) comes to its end however
+/// the harness's frames fall, and in good time: it is over within a minute of the first man
+/// going down. These runs (of `replay_fight`'s endless variations) are ones where it did not
+/// end in the scenario's two minutes, or ever: the brawler, up again after his first knockdown,
+/// stood one side of a bench on The Green with Ladjo the other, each walking into it at the
+/// other (now a man coming in goes round what is in his way: `steer_clear`); and the harness's
+/// fighter, throwing whenever he had a breath left, fought on tired, every blow at six tenths,
+/// and never put the brawler down again (now he gets his wind back first, `box_auto`).
+#[test]
+fn story_05s_fight_ends_however_the_frames_fall() {
+    let mut long = vec![];
+    for run in [35, 61, 62, 66, 77] {
+        match replay_fight("story-05-crossing-over", run) {
+            Ok(t) if t <= 60.0 => {}
+            Ok(t) => long.push(format!("run {run}: {t:.0} s")),
+            Err(e) => long.push(format!("run {run}: {e}")),
+        }
+    }
+    assert!(long.is_empty(), "{long:#?}");
+}
+
+/// Many more of them, for any story fight's scenario: `SCEN=<scenario> FROM=0 RUNS=120 cargo
+/// test -p chore_core --release --lib story_fights_end -- --ignored --nocapture`. Prints each
+/// run's time after the first man went down, and fails on any that did not end.
+#[test]
+#[ignore]
+fn story_fights_end_however_the_frames_fall() {
+    let var = |k: &str, d: u32| std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d);
+    let scen = std::env::var("SCEN").unwrap_or("story-05-crossing-over".into());
+    let mut stuck = vec![];
+    for run in var("FROM", 0)..var("RUNS", 40) {
+        let r = replay_fight(&scen, run);
+        eprintln!("run {run}: {}", r.as_ref().map_or_else(|e| format!("STUCK {e}"), |t| format!("ok {t:.1} s")));
+        if r.is_err() {
+            stuck.push(run);
+        }
+    }
+    assert!(stuck.is_empty(), "{scen}: the fight did not end in runs {stuck:?}");
+}

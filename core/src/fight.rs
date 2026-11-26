@@ -149,6 +149,9 @@ pub struct Boxing {
     pub(crate) auto: bool,
     auto_n: u32,
     auto_t: f32,
+    /// The harness's fighter has punched himself out: he stands off with his guard up until he
+    /// has his wind back.
+    auto_rest: bool,
     /// Harness: what the player's punches are worth, as a factor.
     pub(crate) edge: f32,
     /// Opponents' punches whose moment came this step: (who, what).
@@ -388,6 +391,7 @@ impl Default for Boxing {
             auto: false,
             auto_n: 0,
             auto_t: 0.0,
+            auto_rest: false,
             edge: 1.0,
             pending: vec![],
             bout: None,
@@ -588,7 +592,7 @@ impl Sim {
 
     /// BOXING HOOK: tests and the harness let the player fight by himself. He walks in on the
     /// nearest man who is after him, throws jab, cross, jab, hook, body, and gets his guard up
-    /// for most of what he sees coming.
+    /// for most of what he sees coming; punched out, he stands off until he has his wind back.
     pub(crate) fn box_auto(&mut self, inp: &Input) -> Input {
         let mut o = *inp;
         if !self.boxing.auto || !self.on_foot() {
@@ -603,7 +607,25 @@ impl Sim {
             self.boxing.lock_on(id);
         }
         let hold = self.boxing.bout.as_ref().is_some_and(|b| b.stage != BoutStage::Round);
-        o.fwd = if d > 1.18 { 1.0 } else if d < 0.9 { -1.0 } else { 0.0 };
+        // punched out, he gets his wind back before he goes in again, as a man would: throwing
+        // whenever he had a breath left kept him tired, every blow at six tenths, and a brawler
+        // who had been down once was never put down again (story-05's fight running on for good)
+        let wind = self.boxing.me.stamina;
+        if wind < crate::boxing::TIRED {
+            self.boxing.auto_rest = true;
+        } else if wind > 0.6 {
+            self.boxing.auto_rest = false;
+        }
+        let rest = self.boxing.auto_rest;
+        o.fwd = if rest {
+            if d < 2.2 { -1.0 } else if d > 3.0 { 1.0 } else { 0.0 }
+        } else if d > 1.18 {
+            1.0
+        } else if d < 0.9 {
+            -1.0
+        } else {
+            0.0
+        };
         o.strafe = 0.0;
         o.sprint = false;
         o.jump = false;
@@ -617,7 +639,7 @@ impl Sim {
         let guard = coming && d < 1.5 && (self.time * 7.0) as i32 % 4 != 0;
         if guard {
             o.jump = true;
-        } else if d < 1.3 && self.boxing.me.free() && self.boxing.me.stamina > 0.18 {
+        } else if d < 1.3 && !rest && self.boxing.me.free() {
             // a press is an edge: the latch in `box_input` sees it come and go
             match self.boxing.auto_n % 5 {
                 0 | 2 => o.fire = true,
@@ -1070,7 +1092,8 @@ impl Sim {
                 (vx, vz) = (-ux * 1.4, -uz * 1.4);
             } else if d > want + 1.2 && bout.is_none() && (self.player.car.is_none() || f.gang) {
                 // (Mallone's lads walk up to the car he is sat in: they mean to have him out)
-                (vx, vz) = (ux * 1.6, uz * 1.6);
+                let (wx, wz) = Sim::steer_clear(&self.world, h, ux, uz, dt);
+                (vx, vz) = (wx * 1.6, wz * 1.6);
             }
         } else if !f.token {
             // not his turn: he keeps his place in the circle, guard up when the player is near
@@ -1082,7 +1105,9 @@ impl Sim {
             let e = ex.hypot(ez);
             if e > 0.3 {
                 let sp = if e > 5.0 { 3.7 } else { (st.speed * 0.85).min(e * 2.0) };
-                (vx, vz) = (ex / e * sp, ez / e * sp);
+                // (round whatever stands between him and his place, not into it)
+                let (wx, wz) = if e > 1.0 { Sim::steer_clear(&self.world, h, ex / e, ez / e, dt) } else { (ex / e, ez / e) };
+                (vx, vz) = (wx * sp, wz * sp);
             }
         } else {
             f.turn_t += dt;
@@ -1105,7 +1130,11 @@ impl Sim {
                 0.0
             };
             let lat = if d < 2.3 && f.mv.is_none() { f.strafe * 0.7 } else { 0.0 };
-            (vx, vz) = (ux * fwd + uz * lat, uz * fwd - ux * lat);
+            // coming in on him, he goes round what stands between them (a bench, a wall's end):
+            // straight at him, the two of them stood either side of it for good, neither able to
+            // reach the other, and the fight never ended (story-05)
+            let (ax, az) = if fwd > 0.0 && d > 1.6 { Sim::steer_clear(&self.world, h, ux, uz, dt) } else { (ux, uz) };
+            (vx, vz) = (ax * fwd + uz * lat, az * fwd - ux * lat);
             if f.mv.is_some() {
                 vx *= 0.35;
                 vz *= 0.35;
