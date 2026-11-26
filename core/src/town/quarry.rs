@@ -237,26 +237,23 @@ pub(super) fn far(out: &mut crate::meshgen::Geo, n: &Net, x0: f32, z0: f32) {
     }
 }
 
-/// The tiles a hill covers (within its reach): the distant map draws these whatever the
-/// camera's distance (`render::far`), so that The Quarry stands on the skyline from the pier and
-/// the far side of the town, beyond the far map's square.
-pub fn hill_cells() -> &'static Vec<(i32, i32)> {
-    static C: std::sync::OnceLock<Vec<(i32, i32)>> = std::sync::OnceLock::new();
-    C.get_or_init(|| {
-        let mut v = vec![];
-        for h in &crate::roads::net().layout.hills {
-            let (c0, c1) = (crate::grid::cell_of(h.c[0] - h.reach, h.c[1] - h.reach), crate::grid::cell_of(h.c[0] + h.reach, h.c[1] + h.reach));
-            for cj in c0.1..=c1.1 {
-                for ci in c0.0..=c1.0 {
-                    let (x, z) = (crate::grid::road_x(ci) + CELL * 0.5, crate::grid::road_z(cj) + CELL * 0.5);
-                    if h.polar([x, z]).0 < h.reach + CELL * 0.71 && !v.contains(&(ci, cj)) {
-                        v.push((ci, cj));
-                    }
+/// The tiles a hill covers (within its reach): the skyline the distant map draws whatever the
+/// camera's distance (`far::skyline_cells`, `render::far`), so that The Quarry stands on the
+/// skyline from the pier and the far side of the town, beyond the far map's square.
+pub(super) fn hill_cells(n: &crate::roads::Net) -> Vec<(i32, i32)> {
+    let mut v = vec![];
+    for h in &n.layout.hills {
+        let (c0, c1) = (crate::grid::cell_of(h.c[0] - h.reach, h.c[1] - h.reach), crate::grid::cell_of(h.c[0] + h.reach, h.c[1] + h.reach));
+        for cj in c0.1..=c1.1 {
+            for ci in c0.0..=c1.0 {
+                let (x, z) = (crate::grid::road_x(ci) + CELL * 0.5, crate::grid::road_z(cj) + CELL * 0.5);
+                if h.polar([x, z]).0 < h.reach + CELL * 0.71 && !v.contains(&(ci, cj)) {
+                    v.push((ci, cj));
                 }
             }
         }
-        v
-    })
+    }
+    v
 }
 
 /// Where a wall stands between two fields (`graph::country` draws one wherever pasture meets

@@ -474,7 +474,21 @@ fn what_the_page_is_told_is_as_it_was() {
     // spar, the hit-pause clock `t`, `box_*`, the gang's call and a constable later on: features
     // the branch's base did not have. Every other field differs as in the branch's own TOLD_DUMP
     // against its base (the ending's 97b4005)
-    const GOLDEN: u64 = 0x71bcc91ff33c81f4;
+    // + stable placement keys (harness/tasks/map.md M16: what is placed along a road, at a
+    // junction, on a plot or at a place draws on where it is, not its number; traffic and the
+    // police choose among the roads and junctions about by their keys): frame 1's `places`
+    // (the map's `net` bounds, its squares now on a lattice of their own), and from frame 0
+    // the kerb cars (`parked`, `parked_seen`), the props, the traffic's draws (`cars`,
+    // `traps`, `trap_dist`, `horses`, `horse_dist`, `hooves`, `nodes`), so the run after:
+    // the gang's lookouts, the spar (`box_*`, the fight panel, `hurt` 3 calls not 1, `sfx` one
+    // more), his position and the camera by hundredths, the job's place, the people about
+    // (`humans`, `g*_dist`, `sheep_dist`, `bus_dist`, `light`, `onlookers`), HUD `blips`,
+    // audio, radio (3887 calls). (The Quarry's own value above did not match its own tree:
+    // 0x878992ee1dc6a72f at 30ff12e; this is against that)
+    // + integration D, stable placement keys over the rest (the shop fronts' row pick and the
+    // strays' haunts keyed by place too, `plot_key` and `ekey`): the hash its author computed in a
+    // scratch merge, 0x817cc2714ddf67a3 over 4529 calls, regenerated here and the same
+    const GOLDEN: u64 = 0x817cc2714ddf67a3;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -274,7 +274,10 @@ impl Sim {
     pub(super) fn spawn_traffic_graph(&mut self, initial: bool) -> bool {
         let n = roads::net();
         let (px, pz) = (self.player.x, self.player.z);
-        let near = n.edges_in(px - 230.0, pz - 230.0, px + 230.0, pz + 230.0);
+        // (in the order of their keys, not their numbers: a road added across the map, which
+        // numbers the edges afresh, changes nothing of what this seed draws here)
+        let mut near = n.edges_in(px - 230.0, pz - 230.0, px + 230.0, pz + 230.0);
+        near.sort_by_key(|e| (n.ekey(*e), *e));
         if near.is_empty() {
             return false;
         }
@@ -367,7 +370,8 @@ impl Sim {
                 return true;
             }
         }
-        let near = n.edges_in(px - 190.0, pz - 190.0, px + 190.0, pz + 190.0);
+        let mut near = n.edges_in(px - 190.0, pz - 190.0, px + 190.0, pz + 190.0);
+        near.sort_by_key(|e| (n.ekey(*e), *e));
         if near.is_empty() {
             return false;
         }

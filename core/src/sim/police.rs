@@ -283,6 +283,8 @@ impl Sim {
                 cand.push(k);
             }
         });
+        // (by their keys, not their numbers, `Net::nkey`)
+        cand.sort_by_key(|k| (n.nkey(*k), *k));
         let mut pick = None;
         for attempt in 0..14 {
             if cand.is_empty() {

@@ -79,7 +79,7 @@ pub fn haunts() -> &'static [Haunt] {
                     continue;
                 }
             }
-            cands.push((hash(i as i32, 77, 9431), i as u32, p));
+            cands.push((hash(n.ekey(i as u32), 77, 9431), i as u32, p));
         }
         cands.sort_by_key(|c| c.0);
         let mut out: Vec<Haunt> = vec![];

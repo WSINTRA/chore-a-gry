@@ -6,7 +6,7 @@ use crate::town::graph::tests::{check, tile_hashes};
 /// works, the football ground, the viaduct, the pier, the quay and the warehouse, the fair
 /// field, the cemetery, the allotments, a parade of shops, and HMP North Sands' two cell blocks
 /// either side of its gate.
-const TILES: &[(&str, f32, f32)] = &[
+pub(crate) const TILES: &[(&str, f32, f32)] = &[
     ("whinney garth shops", -125.0, 41.0),
     ("pigeon bank allotments", -110.0, 343.0),
     ("market place", -595.0, -606.0),
@@ -58,13 +58,21 @@ const TILES: &[(&str, f32, f32)] = &[
 /// and st hilda's church, changed by both the Quarry (edge numbers, the fingerposts' arm) and the
 /// shop fronts (the town's list, the third atlas), are new near hashes for the two together, their
 /// far stand-ins the Quarry's.
+/// Re-blessed: stable placement keys (see `graph::tests::GOLDEN`): whinney garth shops, pigeon
+/// bank allotments, market place, bus station, hartwell's yard, fair field, cemetery (near), st
+/// hilda's church (near and far): the street furniture, kerb cars, houses' kinds and shops round
+/// them, drawn from where things are instead of their numbers; the rest as they were.
+/// Re-blessed (integration D, stable placement keys over the rest): every tile the branch's own
+/// value but whinney garth shops, market place and st hilda's church near, whose shops take their
+/// fronts from the shop fronts' lists keyed by `plot_key` (the values its author computed in a
+/// scratch merge, regenerated here).
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x005f9593afd39308, 0x958ffacbaec5e30e),
-    ("pigeon bank allotments", 0xf62931756960de07, 0x51522236395725a5),
-    ("market place", 0x19ccccca043a161d, 0xfbd33c210d2a0cc3),
-    ("st hilda's church", 0x143b43f891d99aa5, 0x75fd22d0e6b13e64),
-    ("bus station", 0x5d8f7a8230226f7c, 0x573bf759e5556992),
-    ("hartwell's yard", 0x7dfe20915d35bf03, 0x51522236395725a5),
+    ("whinney garth shops", 0xfcba601eb20fe8b8, 0x958ffacbaec5e30e),
+    ("pigeon bank allotments", 0x1d7770584b1976cf, 0x51522236395725a5),
+    ("market place", 0xf2d4819c8c91df6f, 0xfbd33c210d2a0cc3),
+    ("st hilda's church", 0x06b276d7689a3b0a, 0x355b10d72237b614),
+    ("bus station", 0xd489bf913c6f0abd, 0x573bf759e5556992),
+    ("hartwell's yard", 0xe5cdd38a877e1c85, 0x51522236395725a5),
     ("power station", 0xa6d95bb2714b30e0, 0x8ce9d446b6b2fe35),
     ("gas works", 0x6891d8dee41c5e8b, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),
@@ -73,8 +81,8 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),
     ("coble landing", 0x1690547375e03956, 0xd860dbe58cf1e6ec),
     ("mallone's warehouse", 0xfd39cf616b635c52, 0x3feba9b90be94513),
-    ("fair field", 0xb55c282d802c5fed, 0x51522236395725a5),
-    ("cemetery", 0x02afb4e2ddb03a9e, 0x51522236395725a5),
+    ("fair field", 0x7df7c025a18c2807, 0x51522236395725a5),
+    ("cemetery", 0x56dc09b9826bdb86, 0x51522236395725a5),
     ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
     ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
 ];

@@ -818,7 +818,7 @@ pub(crate) fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
     if lit <= 0.0 {
         return vec![];
     }
-    let he = hash(e as i32, 9, 501);
+    let he = hash(n.ekey(e), 9, 501);
     let reach = lamp_off(c) + c.pavement() + 10.0;
     let count = ((lit + 10.0) / 30.0).round().max(1.0) as u32;
     (0..count)
@@ -846,7 +846,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     let secs = sections(n, gr, e, x0, z0);
     let c = ed.class;
     let (half, verge, pave, med) = (c.half(), c.verge(), c.pavement(), c.median());
-    let he = hash(e as i32, 9, 501);
+    let he = hash(n.ekey(e), 9, 501);
     for w in secs.windows(2) {
         let (a, b) = (&w[0], &w[1]);
         let mid = lerp(a.p, b.p, 0.5);
@@ -1067,7 +1067,7 @@ fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: 
     let mut s = ed.ta + 5.0;
     while s < ed.len - ed.tb - 5.0 {
         let m = sec_at(s);
-        let h = hash(e as i32, k, 502);
+        let h = hash(n.ekey(e), k, 502);
         k += 1;
         s += 6.0;
         if !inside(x0, z0, m.p) {
@@ -1954,16 +1954,16 @@ fn row_shop(n: &Net, i: u32) -> usize {
     let p = &n.plots[first as usize];
     let road = n.names.get(n.edges[p.edge as usize].name as usize).map_or("", |s| s.as_str());
     let list = super::shopfronts::shop_list(road, n.layout.districts.get(p.district as usize));
-    list[(along + hash(first as i32, 41, 6) as usize) % list.len()]
+    list[(along + hash(n.plot_key(first), 41, 6) as usize) % list.len()]
 }
 
 fn build_plot(g: &mut Gen, n: &Net, i: u32) {
     let p = &n.plots[i as usize];
-    g.rng = Rng(hash(i as i32, 77, 5));
+    g.rng = Rng(hash(n.plot_key(i), 77, 5));
     let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
     // the frame's origin at the left end of the frontage, `inset` metres back from the pavement
     let frame = |inset: f32| F::free(p.x - ex.0 * p.w * 0.5 + ez.0 * inset, p.z - ex.1 * p.w * 0.5 + ez.1 * inset, ex.0, ex.1);
-    let he = hash(p.edge as i32, 3, 78);
+    let he = hash(n.ekey(p.edge), 3, 78);
     match p.kind {
         PlotKind::Terrace | PlotKind::Cottage => {
             let garden = terrace_garden(n, i);
@@ -1971,7 +1971,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
                 // a little front garden to the path: a low wall with a gap for the gate, the
                 // wall between it and the next, grass and a flagged path to the door
                 let f = frame(0.0);
-                let gate = if i % 2 == 0 { (3.3, 4.3) } else { (0.5, 1.5) };
+                let gate = if n.plot_key(i) % 2 == 0 { (3.3, 4.3) } else { (0.5, 1.5) };
                 g.boundary(&f, 0, 0.0, 0.15, gate.0, 0.15, true);
                 g.boundary(&f, 0, gate.1, 0.15, 4.8, 0.15, true);
                 g.boundary(&f, 0, 0.11, 0.15, 0.11, garden, true);
@@ -2000,7 +2000,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             // in the town centre two or three floors of flats over the shop, elsewhere one or
             // two; behind it a yard walled in brick with a coal house at the bottom
             let centre = n.layout.districts.get(p.district as usize).is_some_and(|d| d.pattern == Pattern::Centre);
-            let uppers = if centre { 2 + (hash(i as i32, 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
+            let uppers = if centre { 2 + (hash(n.plot_key(i), 5, 88) % 3 == 0) as usize } else { 1 + (he % 2) as usize };
             let f = frame(0.0);
             g.parade(&f, 1, uppers, Some(row_shop(n, i)), &super::shopfronts::ESTATE_SHOPS);
             if let Some(zb) = yard_back(p) {
@@ -2030,7 +2030,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             }
         }
         PlotKind::Guest => {
-            let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| (i % 4) as usize);
+            let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| n.plot_key(i).rem_euclid(4) as usize);
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
         }
         PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0),
@@ -2063,9 +2063,9 @@ const FLATS_DECK: (f32, f32) = (10.0, 1.0);
 
 /// Which flats a plot of flats has (by hash, so the tile and its far stand-in agree).
 fn flats_on(n: &Net, i: u32) -> Flats {
-    let he = hash(n.plots[i as usize].edge as i32, 3, 78);
+    let he = hash(n.ekey(n.plots[i as usize].edge), 3, 78);
     if he % 5 < 3 {
-        Flats::Tower(9 + (hash(i as i32, 1, 79) % 8) as usize)
+        Flats::Tower(9 + (hash(n.plot_key(i), 1, 79) % 8) as usize)
     } else {
         Flats::Deck(3 + (he % 2) as usize)
     }
@@ -2082,7 +2082,7 @@ impl F {
 /// The landmark on a named place's site: the lattice town's builders, on a square of its own.
 fn build_site(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
-    g.rng = Rng(hash(k as i32, 91, 6));
+    g.rng = Rng(hash(n.place_key(k), 91, 6));
     let (cx, cz) = (pl.x, pl.z);
     // the site's frame: its front, at local z = -32, looks along `face` (square to the map for
     // the kinds whose builders want that, at any angle for the rest: `layout::free_site`)
@@ -2205,7 +2205,7 @@ fn site_unpaved(kind: &str) -> bool {
 /// the fair, horses, the coursing.
 fn build_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
-    g.rng = Rng(hash(k as i32, 92, 6));
+    g.rng = Rng(hash(n.place_key(k), 92, 6));
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
         "camp" => {
@@ -2230,7 +2230,7 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
             }
         }
         "green" => {
-            if hash(k as i32, 4, 93) % 2 == 0 {
+            if hash(n.place_key(k), 4, 93) % 2 == 0 {
                 g.tethered(x + 6.0, z - 4.0);
             }
         }
@@ -2322,7 +2322,7 @@ pub fn verge_horses() -> &'static Vec<(P, P)> {
         let n = roads::net();
         let mut v = vec![];
         for (e, ed) in n.edges.iter().enumerate() {
-            let h = hash(e as i32, 7, 65);
+            let h = hash(n.ekey(e as u32), 7, 65);
             if ed.class != Class::Lane || ed.len < 120.0 || h % 6 != 0 {
                 continue;
             }
@@ -2386,6 +2386,11 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
         let salt = 600 + ai as u32;
         match kind {
             "park" | "green" => scatter(x0, z0, 15.0, salt, |p, h| {
+                // (not on a road a district's streets run across the open space: a bench stood
+                // in Burnhope Grove's carriageway, `nothing_stands_in_a_carriageway`)
+                if n.clearance(p, |_| true, |c| c.corridor()) < 1.0 {
+                    return;
+                }
                 if lay.area_at(p) == Some(ai) && h % 100 < 34 && crate::roads::poly_dist(&a.poly, p) > 3.0 && !lay.places.iter().any(|pl| pl.kind == "camp" && (pl.x - p[0]).abs() < 34.0 && (pl.z - p[1]).abs() < 30.0) {
                     g.tree(p[0], p[1], 7.0 + (h % 5) as f32);
                 } else if lay.area_at(p) == Some(ai) && h % 100 > 95 {
@@ -3230,7 +3235,7 @@ pub(super) fn far_tile(ci: i32, cj: i32) -> FarCell {
             let k = ((w / per).round() as usize).max(1);
             for (r, y) in rows.iter().enumerate() {
                 for b in 0..k {
-                    let hsh = hash(i as i32, (r * 16 + b) as i32, 611);
+                    let hsh = hash(n.plot_key(i), (r * 16 + b) as i32, 611);
                     if hsh % 100 >= if p.kind == PlotKind::Shed { 90 } else { 38 } {
                         continue;
                     }

@@ -1478,4 +1478,72 @@ mod tests {
         let hits = all.iter().filter(|c| c.near && !c.kerb).count();
         assert!(hits == 0, "{hits} cars of the traffic hurt by the Post Office");
     }
+
+    /// Do two cars' outlines overlap (each its length and width about its middle, turned by
+    /// its heading), less `slack` metres off every side?
+    fn cars_touch(a: &Car, b: &Car, slack: f32) -> bool {
+        let (sa, sb) = (a.kind.spec(), b.kind.spec());
+        let axes = |c: &Car| [(c.h.sin(), c.h.cos()), (c.h.cos(), -c.h.sin())];
+        let half = |s: &cars::Spec| [s.len * 0.5 - slack, s.w * 0.5 - slack];
+        let (ha, hb) = (half(&sa), half(&sb));
+        let (d0, d1) = (b.x - a.x, b.z - a.z);
+        for (x, z) in axes(a).into_iter().chain(axes(b)) {
+            let reach = |c: &Car, h: [f32; 2]| axes(c).iter().zip(h).map(|(q, e)| (q.0 * x + q.1 * z).abs() * e).sum::<f32>();
+            if (d0 * x + d1 * z).abs() > reach(a, ha) + reach(b, hb) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Pushing on never drives into a car left at the kerb: a car held up long enough to push
+    /// past what holds it (`Ai::ignore`) still stops for a kerb car in its way. Eight seeds of two
+    /// minutes each where the traffic jams among kerb cars: by the Post Office, on Garnet Street
+    /// (where a Mini pushed on round a jam straight into two of them once the Quarry's roads
+    /// renumbered the edges) and in Back Staithe Street's dead end (V29). Every moment a car
+    /// pushing on overlaps a kerb car by more than a few centimetres is told and fails it.
+    #[test]
+    fn pushing_on_never_drives_into_a_kerb_car() {
+        let n = crate::roads::net();
+        let on = |name: &'static str| {
+            let e = (0..n.edges.len() as u32).find(|e| n.name(*e) == name).unwrap_or_else(|| panic!("no {name}"));
+            let ed = &n.edges[e as usize];
+            (name, ed.at(ed.len * 0.5).0)
+        };
+        let spots = [("by the Post Office", [-496.0f32, -573.0f32]), on("Garnet Street"), on("Back Staithe Street")];
+        let runs: Vec<(u32, &str, [f32; 2])> = [8u32, 24, 3, 11, 17, 29, 40, 57].iter().flat_map(|s| spots.iter().map(move |(w, p)| (*s, *w, *p))).collect();
+        let found: Vec<String> = std::thread::scope(|sc| {
+            let hs: Vec<_> = runs
+                .iter()
+                .map(|&(seed, where_, p)| {
+                    sc.spawn(move || {
+                        let mut s = Sim::new(seed);
+                        s.stand(p[0], p[1], 0.0);
+                        let inp = Input::default();
+                        let mut out: Vec<String> = vec![];
+                        let mut pushes = 0u32;
+                        for step in 0..120 * 60 {
+                            s.step(&inp, 1.0 / 60.0);
+                            for c in s.cars.iter().filter(|c| c.driver == Driver::Ai && c.ai.as_ref().is_some_and(|a| a.ignore > 0.0)) {
+                                pushes += 1;
+                                for o in s.cars.iter().filter(|o| o.asleep && o.id != c.id) {
+                                    if cars_touch(c, o, 0.05) && !out.iter().any(|l| l.starts_with(&format!("seed {seed} #{} ", c.id))) {
+                                        out.push(format!("seed {seed} #{} {:?} pushing on at {:.1}, {:.1} ({where_}, {:?}, {:.1}s) into kerb car #{} {:?}", c.id, c.kind, c.x, c.z, crate::world::street_at(c.x, c.z), step as f32 / 60.0, o.id, o.kind));
+                                    }
+                                }
+                            }
+                        }
+                        (out, pushes)
+                    })
+                })
+                .collect();
+            let all: Vec<(Vec<String>, u32)> = hs.into_iter().map(|h| h.join().unwrap()).collect();
+            println!("{} car-steps of pushing on over {} runs", all.iter().map(|a| a.1).sum::<u32>(), all.len());
+            all.into_iter().flat_map(|a| a.0).collect()
+        });
+        for l in &found {
+            println!("{l}");
+        }
+        assert!(found.is_empty(), "{} cars pushing on drove into a car at the kerb", found.len());
+    }
 }
