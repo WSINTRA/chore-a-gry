@@ -190,7 +190,7 @@ cut road
   24.8 shot 13.5 close on abraham angle 15 lens 85 push 0.3
   25   hand abraham auto
   25   line o4
-  31.4 line o5
+  32.0 line o5
   38.3 shot 3.4 medium on ladjo angle 20 lens 60
   38.5 line o6
   41.7 shot 16.6 close on abraham angle 0 lens 75 push 0.4

@@ -1,21 +1,21 @@
 VOICE SCRIPT: days-chores "Morning chores" (act 1, beat 4)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/days-chores.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-4 takes, 0 recorded.
+4 takes, 4 recorded.
 
 take     days-chores.k0
 speaker  Ladjo (ladjo)
 line     kushti.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     to himself, the camp right; every morning
-file     voice/takes/days-chores.k0.wav  (not recorded yet)
+file     voice/takes/days-chores.k0.opus  (recorded)
 
 take     days-chores.k-tue
 speaker  The Puro, years on (narrator)
 line     Every morning that week he did the camp before the Garth was up. Fire, water, hay. A man's yard tells you about him.
 note     fond; this is how he knew him
 only     on one branch of a choice
-file     voice/takes/days-chores.k-tue.wav  (not recorded yet)
+file     voice/takes/days-chores.k-tue.opus  (recorded)
 
 take     days-chores.k-wed
 speaker  Ladjo (ladjo)
@@ -23,12 +23,12 @@ line     There. kushti, lad.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     to the cob, a hand on his neck
 only     on one branch of a choice
-file     voice/takes/days-chores.k-wed.wav  (not recorded yet)
+file     voice/takes/days-chores.k-wed.opus  (recorded)
 
 take     days-chores.k-thu
 speaker  The Puro, years on (narrator)
 line     The morning after, he fed the cob and kept his back to where the trap had stood.
 note     quiet; let it sit
 only     on one branch of a choice
-file     voice/takes/days-chores.k-thu.wav  (not recorded yet)
+file     voice/takes/days-chores.k-thu.opus  (recorded)
 

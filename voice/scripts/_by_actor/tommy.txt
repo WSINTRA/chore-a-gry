@@ -1,11 +1,11 @@
 VOICE: tommy (parts: Auld Tommy)
 Made by the story pipeline. Do not edit.
-1 takes, 0 recorded.
+1 takes, 1 recorded.
 
 take     days-neighbours.g-tommy
 scene    days-neighbours "The regulars"
 speaker  Auld Tommy (tommy)
 line     Now then, young Ladjo. I've a job wants a strong back and no fuss.
 note     an old man who has outlived most of his opinions
-file     voice/takes/days-neighbours.g-tommy.wav  (not recorded yet)
+file     voice/takes/days-neighbours.g-tommy.opus  (recorded)
 

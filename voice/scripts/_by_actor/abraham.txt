@@ -1,6 +1,6 @@
 VOICE: abraham (parts: Abraham)
 Made by the story pipeline. Do not edit.
-88 takes, 34 recorded.
+88 takes, 88 recorded.
 
 take     04-the-old-man.k1
 scene    04-the-old-man "The old man"
@@ -97,7 +97,7 @@ scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Count to six for me. In the old words.
 note     settling in; he has told this before and likes telling it
-file     voice/takes/04-the-old-man.o1.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o1.opus  (recorded)
 
 take     04-the-old-man.o3
 scene    04-the-old-man "The old man"
@@ -110,14 +110,14 @@ romanes  stor = STOR (four)
 romanes  pansh = PANSH (five)
 romanes  shoav = SHOH-av (six)
 note     slowly, counting them off on his fingers
-file     voice/takes/04-the-old-man.o3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o3.opus  (recorded)
 
 take     04-the-old-man.o4
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Ask a man from Delhi. Ek, do, teen, char, panch, chhe. Near enough ours.
 note     the Hindi numbers, said plainly: AYK, DOH, TEEN, CHAAR, PAANCH, CHHEH
-file     voice/takes/04-the-old-man.o4.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o4.opus  (recorded)
 
 take     04-the-old-man.o5
 scene    04-the-old-man "The old man"
@@ -127,19 +127,19 @@ romanes  pani = PAH-nee (water)
 romanes  dik = DIK (to look, to see)
 romanes  chor = CHOR, as in chore (to steal)
 note     dekh = DAYKH
-file     voice/takes/04-the-old-man.o5.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o5.opus  (recorded)
 
 take     04-the-old-man.o7
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     The north of it. A thousand year ago, give or take. Nobody wrote down why we left.
-file     voice/takes/04-the-old-man.o7.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o7.opus  (recorded)
 
 take     04-the-old-man.o8
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     But the words tell you the road. Everywhere we stopped, some stuck to us, like burrs on a coat.
-file     voice/takes/04-the-old-man.o8.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o8.opus  (recorded)
 
 take     04-the-old-man.o9
 scene    04-the-old-man "The old man"
@@ -148,19 +148,19 @@ line     Persia gave us bok. Luck. The same as in kushti bak.
 romanes  bok = BOCK (luck)
 romanes  kushti bak = KUSH-tee BAK (good luck)
 note     a nod back to the day they met
-file     voice/takes/04-the-old-man.o9.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o9.opus  (recorded)
 
 take     04-the-old-man.o10
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     We were long enough in Armenia to pick up a few words there an' all.
-file     voice/takes/04-the-old-man.o10.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o10.opus  (recorded)
 
 take     04-the-old-man.o11
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Then the Greek lands. Byzantium. We could count to six when we got there.
-file     voice/takes/04-the-old-man.o11.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o11.opus  (recorded)
 
 take     04-the-old-man.o12
 scene    04-the-old-man "The old man"
@@ -170,76 +170,76 @@ romanes  efta = EF-ta (seven)
 romanes  oito = OY-toe (eight)
 romanes  inneon = IN-ee-on (nine)
 note     delighted with it, every time
-file     voice/takes/04-the-old-man.o12.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o12.opus  (recorded)
 
 take     04-the-old-man.o13
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     And the kavvi on that fire. The kettle. That's Greek an' all.
 romanes  kavvi = KAV-ee (kettle)
-file     voice/takes/04-the-old-man.o13.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o13.opus  (recorded)
 
 take     04-the-old-man.o15
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     We're us. We just don't travel light.
-file     voice/takes/04-the-old-man.o15.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o15.opus  (recorded)
 
 take     04-the-old-man.o16
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Up through the Balkans into Europe, the best part of seven hundred year ago.
-file     voice/takes/04-the-old-man.o16.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o16.opus  (recorded)
 
 take     04-the-old-man.o17
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Out west, our lot said they'd come from Little Egypt. So: Egyptians. Gyptians. Gypsies.
-file     voice/takes/04-the-old-man.o17.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o17.opus  (recorded)
 
 take     04-the-old-man.o18
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     We were in Scotland by fifteen-oh-five. The king gave us money. Last time anybody in charge was glad to see us.
-file     voice/takes/04-the-old-man.o18.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o18.opus  (recorded)
 
 take     04-the-old-man.o19
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     In fifteen-thirty King Henry passed a law: Egyptians out of England in sixteen days.
-file     voice/takes/04-the-old-man.o19.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o19.opus  (recorded)
 
 take     04-the-old-man.o20
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     We didn't go. Where would we go?
-file     voice/takes/04-the-old-man.o20.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o20.opus  (recorded)
 
 take     04-the-old-man.o21
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     In fifteen-fifty-four Queen Mary made it a hanging matter. Stop here, and stay one of us, and they could hang you for it.
 note     plain
-file     voice/takes/04-the-old-man.o21.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o21.opus  (recorded)
 
 take     04-the-old-man.o22
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Up the road at Durham, in fifteen-ninety-two, they hanged five of ours. For being Egyptians. That was the whole charge.
 note     a man stating the weather
-file     voice/takes/04-the-old-man.o22.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o22.opus  (recorded)
 
 take     04-the-old-man.o24
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     Aye.
-file     voice/takes/04-the-old-man.o24.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o24.opus  (recorded)
 
 take     04-the-old-man.o25
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     So the old people kept their heads down, and kept the words. Hid them in the English, where nobody'd think to look.
-file     voice/takes/04-the-old-man.o25.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o25.opus  (recorded)
 
 take     04-the-old-man.o26
 scene    04-the-old-man "The old man"
@@ -249,20 +249,20 @@ romanes  pani = PAH-nee (water)
 romanes  yog = YOG, to rhyme with dog (fire; gun)
 romanes  gry = GRY, to rhyme with dry (horse)
 romanes  rokker = ROCK-er (to talk)
-file     voice/takes/04-the-old-man.o26.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o26.opus  (recorded)
 
 take     04-the-old-man.o27
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     They passed laws to hang it out of us. And here's you, after more of it.
 note     pleased with him; this is the point of the whole lesson
-file     voice/takes/04-the-old-man.o27.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o27.opus  (recorded)
 
 take     04-the-old-man.o29
 scene    04-the-old-man "The old man"
 speaker  Abraham (abraham)
 line     It is. You pour. I've done all the work.
-file     voice/takes/04-the-old-man.o29.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o29.opus  (recorded)
 
 take     06-the-horse-fair.f1
 scene    06-the-horse-fair "The horse fair"
@@ -402,124 +402,124 @@ scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     My dai wasn't from here. My mother. Her people were Sinti, from Germany. Horse people, same as us.
 romanes  dai = DYE (mother)
-file     voice/takes/07-the-approach.m2.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m2.opus  (recorded)
 
 take     07-the-approach.m3
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     She came over to marry my dadus. Her sisters wrote every Christmas. She'd read us the bits about the horses.
 romanes  dadus = DAD-us (father)
-file     voice/takes/07-the-approach.m3.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m3.opus  (recorded)
 
 take     07-the-approach.m4
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     In the thirties men came round their camps with notebooks. Writing down who was whose. Measuring their heads.
 note     plain
-file     voice/takes/07-the-approach.m4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m4.opus  (recorded)
 
 take     07-the-approach.m5
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     In thirty-eight they took her father away for being work-shy. He'd never been idle a day in his life.
 note     the old dry humour, with nothing behind it
-file     voice/takes/07-the-approach.m5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m5.opus  (recorded)
 
 take     07-the-approach.m6
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Then the war came, and the letters stopped.
-file     voice/takes/07-the-approach.m6.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m6.opus  (recorded)
 
 take     07-the-approach.m7
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     After, she went looking. The Red Cross. Lists. It took her years.
-file     voice/takes/07-the-approach.m7.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m7.opus  (recorded)
 
 take     07-the-approach.m8
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     In forty-three they'd put them on trains to Auschwitz. There was a part of the camp just for us. Families kept together.
 note     the weather; no more in the voice than that
-file     voice/takes/07-the-approach.m8.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m8.opus  (recorded)
 
 take     07-the-approach.m9
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Her mother, Rosa. Her sisters, Lena and Kathi. Kathi's three little ones. Her brother Anton, and his wife.
 note     each name its own weight; slow
-file     voice/takes/07-the-approach.m9.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m9.opus  (recorded)
 
 take     07-the-approach.m10
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     One night in the August of forty-four, they killed everybody left in that part of the camp.
 note     plain
-file     voice/takes/07-the-approach.m10.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m10.opus  (recorded)
 
 take     07-the-approach.m11
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Her father never came out of the first camp. None of them came back. In some places, nobody did.
-file     voice/takes/07-the-approach.m11.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m11.opus  (recorded)
 
 take     07-the-approach.m12
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     And it wasn't only Germany. Them that were on their side did it an' all. Out east they didn't bother with trains.
-file     voice/takes/07-the-approach.m12.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m12.opus  (recorded)
 
 take     07-the-approach.m14
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Nobody knows right. Hundreds of thousands. I don't do numbers. I give you their names, because she gave them me.
-file     voice/takes/07-the-approach.m14.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m14.opus  (recorded)
 
 take     07-the-approach.m15
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     After, the Germans paid something to them that came out of the camps. Not to us. Not for years.
-file     voice/takes/07-the-approach.m15.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m15.opus  (recorded)
 
 take     07-the-approach.m16
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     Their judges said we'd been locked up as criminals, not for what we were.
-file     voice/takes/07-the-approach.m16.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m16.opus  (recorded)
 
 take     07-the-approach.m17
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     They didn't call it what it was till nineteen-eighty-two. My mother didn't live to hear it.
-file     voice/takes/07-the-approach.m17.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m17.opus  (recorded)
 
 take     07-the-approach.m18
 scene    07-the-approach "The approach"
 speaker  Abraham (abraham)
 line     You asked why we keep this place quiet. Somebody's always got a notebook.
 note     and that is all he will say
-file     voice/takes/07-the-approach.m18.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m18.opus  (recorded)
 
 take     09-the-horsebox.a1
 scene    09-the-horsebox "The horsebox"
 speaker  Abraham (abraham)
 line     You were to come straight here.
 note     up off the bale the moment the lights come down the lane
-file     voice/takes/09-the-horsebox.a1.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.a1.opus  (recorded)
 
 take     09-the-horsebox.a3
 scene    09-the-horsebox "The horsebox"
 speaker  Abraham (abraham)
 line     And him?
-file     voice/takes/09-the-horsebox.a3.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.a3.opus  (recorded)
 
 take     09-the-horsebox.a5
 scene    09-the-horsebox "The horsebox"
 speaker  Abraham (abraham)
 line     Then put the kettle on. We'll wait up.
 note     he sits back down; his hands are not quite steady
-file     voice/takes/09-the-horsebox.a5.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.a5.opus  (recorded)
 
 take     12-home.h1
 scene    12-home "Home"
@@ -550,14 +550,14 @@ take     days-thu.f1
 scene    days-thu "An evening with Abraham"
 speaker  Abraham (abraham)
 line     Tomorrow's the fair. You'll want your wits about you.
-file     voice/takes/days-thu.f1.wav  (not recorded yet)
+file     voice/takes/days-thu.f1.opus  (recorded)
 
 take     days-thu.f3
 scene    days-thu "An evening with Abraham"
 speaker  Abraham (abraham)
 line     There'll be traps at the fair. And grys. And men who chored both.
 romanes  gry = GRY, to rhyme with dry (horse)
-file     voice/takes/days-thu.f3.wav  (not recorded yet)
+file     voice/takes/days-thu.f3.opus  (recorded)
 
 take     days-thu.f4
 scene    days-thu "An evening with Abraham"
@@ -565,19 +565,19 @@ speaker  Abraham (abraham)
 line     Go on, then. kushti bak.
 romanes  kushti bak = KUSH-tee BAK (good luck)
 note     the phrase from the first night, said right
-file     voice/takes/days-thu.f4.wav  (not recorded yet)
+file     voice/takes/days-thu.f4.opus  (recorded)
 
 take     days-thu.f6
 scene    days-thu "An evening with Abraham"
 speaker  Abraham (abraham)
 line     I do.
-file     voice/takes/days-thu.f6.wav  (not recorded yet)
+file     voice/takes/days-thu.f6.opus  (recorded)
 
 take     days-tue.e1
 scene    days-tue "An evening with Abraham"
 speaker  Abraham (abraham)
 line     You came back, then. Sit down, the kettle's on.
-file     voice/takes/days-tue.e1.wav  (not recorded yet)
+file     voice/takes/days-tue.e1.opus  (recorded)
 
 take     days-tue.e2
 scene    days-tue "An evening with Abraham"
@@ -585,20 +585,20 @@ speaker  Abraham (abraham)
 line     That red thing round your neck. That's a diklo.
 romanes  diklo = DIK-lo (neckerchief)
 note     pointing with his mug
-file     voice/takes/days-tue.e2.wav  (not recorded yet)
+file     voice/takes/days-tue.e2.opus  (recorded)
 
 take     days-tue.e4
 scene    days-tue "An evening with Abraham"
 speaker  Abraham (abraham)
 line     Then wear it like he did. Knot to the side, not under your chin like a cowboy.
 note     amused, and meaning it
-file     voice/takes/days-tue.e4.wav  (not recorded yet)
+file     voice/takes/days-tue.e4.opus  (recorded)
 
 take     days-tue.e6
 scene    days-tue "An evening with Abraham"
 speaker  Abraham (abraham)
 line     One word a night, mind. Same as the tea: too much and you'll not sleep.
-file     voice/takes/days-tue.e6.wav  (not recorded yet)
+file     voice/takes/days-tue.e6.opus  (recorded)
 
 take     days-wed.w1
 scene    days-wed "An evening with Abraham"
@@ -606,7 +606,7 @@ speaker  Abraham (abraham)
 line     Give us that harness. The trace is going. Pass us the churi.
 romanes  churi = CHOO-ree (knife)
 note     holding his hand out without looking up
-file     voice/takes/days-wed.w1.wav  (not recorded yet)
+file     voice/takes/days-wed.w1.opus  (recorded)
 
 take     days-wed.w3
 scene    days-wed "An evening with Abraham"
@@ -614,11 +614,11 @@ speaker  Abraham (abraham)
 line     The churi. A man with a churi and some waxed thread can mend anything but a marriage.
 romanes  churi = CHOO-ree (knife)
 note     pleased with that one
-file     voice/takes/days-wed.w3.wav  (not recorded yet)
+file     voice/takes/days-wed.w3.opus  (recorded)
 
 take     days-wed.w5
 scene    days-wed "An evening with Abraham"
 speaker  Abraham (abraham)
 line     My mother. In the same words, near enough. She'd have had that trace off and on again by now.
-file     voice/takes/days-wed.w5.wav  (not recorded yet)
+file     voice/takes/days-wed.w5.opus  (recorded)
 

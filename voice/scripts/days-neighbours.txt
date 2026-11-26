@@ -1,29 +1,29 @@
 VOICE SCRIPT: days-neighbours "The regulars" (act 1, beat 3)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/days-neighbours.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-4 takes, 0 recorded.
+4 takes, 4 recorded.
 
 take     days-neighbours.g-maureen
 speaker  Maureen (maureen)
 line     There's work on the board if you want it, love. Hay, mostly. Same as ever.
 note     over the fence, pegging washing
-file     voice/takes/days-neighbours.g-maureen.wav  (not recorded yet)
+file     voice/takes/days-neighbours.g-maureen.opus  (recorded)
 
 take     days-neighbours.g-tommy
 speaker  Auld Tommy (tommy)
 line     Now then, young Ladjo. I've a job wants a strong back and no fuss.
 note     an old man who has outlived most of his opinions
-file     voice/takes/days-neighbours.g-tommy.wav  (not recorded yet)
+file     voice/takes/days-neighbours.g-tommy.opus  (recorded)
 
 take     days-neighbours.g-akhtar
 speaker  Mrs Akhtar (akhtar)
 line     Ladjo. Folk say you work. Let's see, then.
 note     brisk; fair, and she'll check
-file     voice/takes/days-neighbours.g-akhtar.wav  (not recorded yet)
+file     voice/takes/days-neighbours.g-akhtar.opus  (recorded)
 
 take     days-neighbours.g-bill
 speaker  Geordie Bill (bill)
 line     Howay, there's graft going. Pays the same whoever does it.
 note     a dig at the ones who pay him short, not at him
-file     voice/takes/days-neighbours.g-bill.wav  (not recorded yet)
+file     voice/takes/days-neighbours.g-bill.opus  (recorded)
 

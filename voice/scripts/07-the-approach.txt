@@ -1,7 +1,7 @@
 VOICE SCRIPT: 07-the-approach "The approach" (act 2, beat 7)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/07-the-approach.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-46 takes, 25 recorded.
+46 takes, 46 recorded.
 
 take     07-the-approach.d1
 speaker  Ladjo (ladjo)
@@ -154,118 +154,118 @@ take     07-the-approach.n4
 speaker  The Puro, years on (narrator)
 line     I told him to go and fetch the rest of them. He didn't. Not that night.
 note     old Abraham; fond
-file     voice/takes/07-the-approach.n4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.n4.opus  (recorded)
 
 take     07-the-approach.n5
 speaker  The Puro, years on (narrator)
 line     He sat on by the fire till the light went, and I told him about my mother's people.
 note     and now he is careful
-file     voice/takes/07-the-approach.n5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.n5.opus  (recorded)
 
 take     07-the-approach.m1
 speaker  Ladjo (ladjo)
 line     You said every field. Somebody always wanted you off it.
 note     he has been turning it over all afternoon
-file     voice/takes/07-the-approach.m1.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m1.opus  (recorded)
 
 take     07-the-approach.m2
 speaker  Abraham (abraham)
 line     My dai wasn't from here. My mother. Her people were Sinti, from Germany. Horse people, same as us.
 romanes  dai = DYE (mother)
-file     voice/takes/07-the-approach.m2.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m2.opus  (recorded)
 
 take     07-the-approach.m3
 speaker  Abraham (abraham)
 line     She came over to marry my dadus. Her sisters wrote every Christmas. She'd read us the bits about the horses.
 romanes  dadus = DAD-us (father)
-file     voice/takes/07-the-approach.m3.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m3.opus  (recorded)
 
 take     07-the-approach.m4
 speaker  Abraham (abraham)
 line     In the thirties men came round their camps with notebooks. Writing down who was whose. Measuring their heads.
 note     plain
-file     voice/takes/07-the-approach.m4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m4.opus  (recorded)
 
 take     07-the-approach.m5
 speaker  Abraham (abraham)
 line     In thirty-eight they took her father away for being work-shy. He'd never been idle a day in his life.
 note     the old dry humour, with nothing behind it
-file     voice/takes/07-the-approach.m5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m5.opus  (recorded)
 
 take     07-the-approach.m6
 speaker  Abraham (abraham)
 line     Then the war came, and the letters stopped.
-file     voice/takes/07-the-approach.m6.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m6.opus  (recorded)
 
 take     07-the-approach.m7
 speaker  Abraham (abraham)
 line     After, she went looking. The Red Cross. Lists. It took her years.
-file     voice/takes/07-the-approach.m7.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m7.opus  (recorded)
 
 take     07-the-approach.m8
 speaker  Abraham (abraham)
 line     In forty-three they'd put them on trains to Auschwitz. There was a part of the camp just for us. Families kept together.
 note     the weather; no more in the voice than that
-file     voice/takes/07-the-approach.m8.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m8.opus  (recorded)
 
 take     07-the-approach.m9
 speaker  Abraham (abraham)
 line     Her mother, Rosa. Her sisters, Lena and Kathi. Kathi's three little ones. Her brother Anton, and his wife.
 note     each name its own weight; slow
-file     voice/takes/07-the-approach.m9.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m9.opus  (recorded)
 
 take     07-the-approach.m10
 speaker  Abraham (abraham)
 line     One night in the August of forty-four, they killed everybody left in that part of the camp.
 note     plain
-file     voice/takes/07-the-approach.m10.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m10.opus  (recorded)
 
 take     07-the-approach.m11
 speaker  Abraham (abraham)
 line     Her father never came out of the first camp. None of them came back. In some places, nobody did.
-file     voice/takes/07-the-approach.m11.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m11.opus  (recorded)
 
 take     07-the-approach.m12
 speaker  Abraham (abraham)
 line     And it wasn't only Germany. Them that were on their side did it an' all. Out east they didn't bother with trains.
-file     voice/takes/07-the-approach.m12.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m12.opus  (recorded)
 
 take     07-the-approach.m13
 speaker  Ladjo (ladjo)
 line     How many?
 note     barely
-file     voice/takes/07-the-approach.m13.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m13.opus  (recorded)
 
 take     07-the-approach.m14
 speaker  Abraham (abraham)
 line     Nobody knows right. Hundreds of thousands. I don't do numbers. I give you their names, because she gave them me.
-file     voice/takes/07-the-approach.m14.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m14.opus  (recorded)
 
 take     07-the-approach.m15
 speaker  Abraham (abraham)
 line     After, the Germans paid something to them that came out of the camps. Not to us. Not for years.
-file     voice/takes/07-the-approach.m15.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m15.opus  (recorded)
 
 take     07-the-approach.m16
 speaker  Abraham (abraham)
 line     Their judges said we'd been locked up as criminals, not for what we were.
-file     voice/takes/07-the-approach.m16.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m16.opus  (recorded)
 
 take     07-the-approach.m17
 speaker  Abraham (abraham)
 line     They didn't call it what it was till nineteen-eighty-two. My mother didn't live to hear it.
-file     voice/takes/07-the-approach.m17.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m17.opus  (recorded)
 
 take     07-the-approach.m18
 speaker  Abraham (abraham)
 line     You asked why we keep this place quiet. Somebody's always got a notebook.
 note     and that is all he will say
-file     voice/takes/07-the-approach.m18.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m18.opus  (recorded)
 
 take     07-the-approach.n6
 speaker  The Puro, years on (narrator)
 line     He didn't say anything after. That was right. There's nothing to say to it. You sit with it, and you put the kavvi on.
 romanes  kavvi = KAV-ee (kettle)
 note     old Abraham, years on; quiet
-file     voice/takes/07-the-approach.n6.wav  (not recorded yet)
+file     voice/takes/07-the-approach.n6.opus  (recorded)
 

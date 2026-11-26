@@ -1,6 +1,6 @@
 VOICE: constable (parts: The constable)
 Made by the story pipeline. Do not edit.
-10 takes, 6 recorded.
+10 takes, 10 recorded.
 
 take     01-out.c1
 scene    01-out "Out"
@@ -46,26 +46,26 @@ scene    09-the-horsebox "The horsebox"
 speaker  The constable (constable)
 line     Evening. Bit late to be shifting horses, isn't it, love?
 note     a torch in her face, then lowered; more bored than suspicious
-file     voice/takes/09-the-horsebox.c1.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.c1.opus  (recorded)
 
 take     09-the-horsebox.c4
 scene    09-the-horsebox "The horsebox"
 speaker  The constable (constable)
 line     Less of the lip.
 only     on one branch of a choice
-file     voice/takes/09-the-horsebox.c4.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.c4.opus  (recorded)
 
 take     09-the-horsebox.c5
 scene    09-the-horsebox "The horsebox"
 speaker  The constable (constable)
 line     Only we get them Gypsies' horses loose up and down Garth Road all night. These aren't off the Garth, are they?
 note     he looks at the box, not at her
-file     voice/takes/09-the-horsebox.c5.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.c5.opus  (recorded)
 
 take     09-the-horsebox.c7
 scene    09-the-horsebox "The horsebox"
 speaker  The constable (constable)
 line     No. No, you don't. Go on, then. Mind how you go.
 note     he has already stopped looking at her
-file     voice/takes/09-the-horsebox.c7.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.c7.opus  (recorded)
 

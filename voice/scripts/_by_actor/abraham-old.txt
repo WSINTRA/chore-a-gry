@@ -1,6 +1,6 @@
 VOICE: abraham-old (parts: The Puro, years on)
 Made by the story pipeline. Do not edit.
-79 takes, 68 recorded.
+79 takes, 79 recorded.
 
 take     01-out.n0
 scene    01-out "Out"
@@ -64,14 +64,14 @@ speaker  The Puro, years on (narrator)
 line     I told him the way my dadus told me: over a kettle, leaving out the bits nobody can prove.
 romanes  dadus = DAD-us (father)
 note     old Abraham; fond of the memory, and of the kettle
-file     voice/takes/04-the-old-man.n2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.n2.opus  (recorded)
 
 take     04-the-old-man.n3
 scene    04-the-old-man "The old man"
 speaker  The Puro, years on (narrator)
 line     The hanging laws stayed in the books till seventeen-eighty-three. I looked it up, after. The words are still going.
 note     a small, satisfied full stop
-file     voice/takes/04-the-old-man.n3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.n3.opus  (recorded)
 
 take     05-crossing-over.n1
 scene    05-crossing-over "Crossing over"
@@ -120,14 +120,14 @@ scene    07-the-approach "The approach"
 speaker  The Puro, years on (narrator)
 line     I told him to go and fetch the rest of them. He didn't. Not that night.
 note     old Abraham; fond
-file     voice/takes/07-the-approach.n4.wav  (not recorded yet)
+file     voice/takes/07-the-approach.n4.opus  (recorded)
 
 take     07-the-approach.n5
 scene    07-the-approach "The approach"
 speaker  The Puro, years on (narrator)
 line     He sat on by the fire till the light went, and I told him about my mother's people.
 note     and now he is careful
-file     voice/takes/07-the-approach.n5.wav  (not recorded yet)
+file     voice/takes/07-the-approach.n5.opus  (recorded)
 
 take     07-the-approach.n6
 scene    07-the-approach "The approach"
@@ -135,7 +135,7 @@ speaker  The Puro, years on (narrator)
 line     He didn't say anything after. That was right. There's nothing to say to it. You sit with it, and you put the kavvi on.
 romanes  kavvi = KAV-ee (kettle)
 note     old Abraham, years on; quiet
-file     voice/takes/07-the-approach.n6.wav  (not recorded yet)
+file     voice/takes/07-the-approach.n6.opus  (recorded)
 
 take     08-the-ordeal.n1
 scene    08-the-ordeal "The ordeal"
@@ -212,28 +212,28 @@ scene    09-the-horsebox "The horsebox"
 speaker  The Puro, years on (narrator)
 line     Mallone let her go at the bottom of the staithe with her bus fare, like a gentleman. She was to come straight up to the camp and wait with me.
 note     dry
-file     voice/takes/09-the-horsebox.n1.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.n1.opus  (recorded)
 
 take     09-the-horsebox.n2
 scene    09-the-horsebox "The horsebox"
 speaker  The Puro, years on (narrator)
 line     There's a farmer at Gill Head owed me a favour from nineteen seventy-one. She called it in on her way. I never asked her how.
 note     proud, and not saying so
-file     voice/takes/09-the-horsebox.n2.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.n2.opus  (recorded)
 
 take     09-the-horsebox.n3
 scene    09-the-horsebox "The horsebox"
 speaker  The Puro, years on (narrator)
 line     If it had been Ladjo in that cab, they'd have had the horses out on the road and him face down beside them. She knew it. So did the constable, if he'd stopped to think, which he didn't.
 note     flat
-file     voice/takes/09-the-horsebox.n3.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.n3.opus  (recorded)
 
 take     09-the-horsebox.n4
 scene    09-the-horsebox "The horsebox"
 speaker  The Puro, years on (narrator)
 line     She told me that was the worst of the night. Not Mallone. Four words to a policeman, and her own people in the back listening.
 note     quiet; let it sit
-file     voice/takes/09-the-horsebox.n4.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.n4.opus  (recorded)
 
 take     10-the-warehouse.n1
 scene    10-the-warehouse "The warehouse"
@@ -552,7 +552,7 @@ speaker  The Puro, years on (narrator)
 line     Every morning that week he did the camp before the Garth was up. Fire, water, hay. A man's yard tells you about him.
 note     fond; this is how he knew him
 only     on one branch of a choice
-file     voice/takes/days-chores.k-tue.wav  (not recorded yet)
+file     voice/takes/days-chores.k-tue.opus  (recorded)
 
 take     days-chores.k-thu
 scene    days-chores "Morning chores"
@@ -560,5 +560,5 @@ speaker  The Puro, years on (narrator)
 line     The morning after, he fed the cob and kept his back to where the trap had stood.
 note     quiet; let it sit
 only     on one branch of a choice
-file     voice/takes/days-chores.k-thu.wav  (not recorded yet)
+file     voice/takes/days-chores.k-thu.opus  (recorded)
 

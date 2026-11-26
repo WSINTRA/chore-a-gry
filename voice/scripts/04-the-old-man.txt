@@ -1,7 +1,7 @@
 VOICE SCRIPT: 04-the-old-man "The old man" (act 1, beat 4)  [DRAFT: lines not final]
 Made by the story pipeline from story/scenes/04-the-old-man.txt. Do not edit: edit the scene and run the pipeline.
 Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
-50 takes, 19 recorded.
+50 takes, 50 recorded.
 
 take     04-the-old-man.n1
 speaker  The Puro, years on (narrator)
@@ -129,18 +129,18 @@ speaker  The Puro, years on (narrator)
 line     I told him the way my dadus told me: over a kettle, leaving out the bits nobody can prove.
 romanes  dadus = DAD-us (father)
 note     old Abraham; fond of the memory, and of the kettle
-file     voice/takes/04-the-old-man.n2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.n2.opus  (recorded)
 
 take     04-the-old-man.o1
 speaker  Abraham (abraham)
 line     Count to six for me. In the old words.
 note     settling in; he has told this before and likes telling it
-file     voice/takes/04-the-old-man.o1.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o1.opus  (recorded)
 
 take     04-the-old-man.o2
 speaker  Ladjo (ladjo)
 line     I can't.
-file     voice/takes/04-the-old-man.o2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o2.opus  (recorded)
 
 take     04-the-old-man.o3
 speaker  Abraham (abraham)
@@ -152,13 +152,13 @@ romanes  stor = STOR (four)
 romanes  pansh = PANSH (five)
 romanes  shoav = SHOH-av (six)
 note     slowly, counting them off on his fingers
-file     voice/takes/04-the-old-man.o3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o3.opus  (recorded)
 
 take     04-the-old-man.o4
 speaker  Abraham (abraham)
 line     Ask a man from Delhi. Ek, do, teen, char, panch, chhe. Near enough ours.
 note     the Hindi numbers, said plainly: AYK, DOH, TEEN, CHAAR, PAANCH, CHHEH
-file     voice/takes/04-the-old-man.o4.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o4.opus  (recorded)
 
 take     04-the-old-man.o5
 speaker  Abraham (abraham)
@@ -167,23 +167,23 @@ romanes  pani = PAH-nee (water)
 romanes  dik = DIK (to look, to see)
 romanes  chor = CHOR, as in chore (to steal)
 note     dekh = DAYKH
-file     voice/takes/04-the-old-man.o5.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o5.opus  (recorded)
 
 take     04-the-old-man.o6
 speaker  Ladjo (ladjo)
 line     We're from India?
 note     not sure whether he is being had
-file     voice/takes/04-the-old-man.o6.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o6.opus  (recorded)
 
 take     04-the-old-man.o7
 speaker  Abraham (abraham)
 line     The north of it. A thousand year ago, give or take. Nobody wrote down why we left.
-file     voice/takes/04-the-old-man.o7.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o7.opus  (recorded)
 
 take     04-the-old-man.o8
 speaker  Abraham (abraham)
 line     But the words tell you the road. Everywhere we stopped, some stuck to us, like burrs on a coat.
-file     voice/takes/04-the-old-man.o8.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o8.opus  (recorded)
 
 take     04-the-old-man.o9
 speaker  Abraham (abraham)
@@ -191,17 +191,17 @@ line     Persia gave us bok. Luck. The same as in kushti bak.
 romanes  bok = BOCK (luck)
 romanes  kushti bak = KUSH-tee BAK (good luck)
 note     a nod back to the day they met
-file     voice/takes/04-the-old-man.o9.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o9.opus  (recorded)
 
 take     04-the-old-man.o10
 speaker  Abraham (abraham)
 line     We were long enough in Armenia to pick up a few words there an' all.
-file     voice/takes/04-the-old-man.o10.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o10.opus  (recorded)
 
 take     04-the-old-man.o11
 speaker  Abraham (abraham)
 line     Then the Greek lands. Byzantium. We could count to six when we got there.
-file     voice/takes/04-the-old-man.o11.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o11.opus  (recorded)
 
 take     04-the-old-man.o12
 speaker  Abraham (abraham)
@@ -210,77 +210,77 @@ romanes  efta = EF-ta (seven)
 romanes  oito = OY-toe (eight)
 romanes  inneon = IN-ee-on (nine)
 note     delighted with it, every time
-file     voice/takes/04-the-old-man.o12.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o12.opus  (recorded)
 
 take     04-the-old-man.o13
 speaker  Abraham (abraham)
 line     And the kavvi on that fire. The kettle. That's Greek an' all.
 romanes  kavvi = KAV-ee (kettle)
-file     voice/takes/04-the-old-man.o13.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o13.opus  (recorded)
 
 take     04-the-old-man.o14
 speaker  Ladjo (ladjo)
 line     So we're Greek.
 note     dry
-file     voice/takes/04-the-old-man.o14.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o14.opus  (recorded)
 
 take     04-the-old-man.o15
 speaker  Abraham (abraham)
 line     We're us. We just don't travel light.
-file     voice/takes/04-the-old-man.o15.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o15.opus  (recorded)
 
 take     04-the-old-man.o16
 speaker  Abraham (abraham)
 line     Up through the Balkans into Europe, the best part of seven hundred year ago.
-file     voice/takes/04-the-old-man.o16.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o16.opus  (recorded)
 
 take     04-the-old-man.o17
 speaker  Abraham (abraham)
 line     Out west, our lot said they'd come from Little Egypt. So: Egyptians. Gyptians. Gypsies.
-file     voice/takes/04-the-old-man.o17.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o17.opus  (recorded)
 
 take     04-the-old-man.o18
 speaker  Abraham (abraham)
 line     We were in Scotland by fifteen-oh-five. The king gave us money. Last time anybody in charge was glad to see us.
-file     voice/takes/04-the-old-man.o18.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o18.opus  (recorded)
 
 take     04-the-old-man.o19
 speaker  Abraham (abraham)
 line     In fifteen-thirty King Henry passed a law: Egyptians out of England in sixteen days.
-file     voice/takes/04-the-old-man.o19.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o19.opus  (recorded)
 
 take     04-the-old-man.o20
 speaker  Abraham (abraham)
 line     We didn't go. Where would we go?
-file     voice/takes/04-the-old-man.o20.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o20.opus  (recorded)
 
 take     04-the-old-man.o21
 speaker  Abraham (abraham)
 line     In fifteen-fifty-four Queen Mary made it a hanging matter. Stop here, and stay one of us, and they could hang you for it.
 note     plain
-file     voice/takes/04-the-old-man.o21.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o21.opus  (recorded)
 
 take     04-the-old-man.o22
 speaker  Abraham (abraham)
 line     Up the road at Durham, in fifteen-ninety-two, they hanged five of ours. For being Egyptians. That was the whole charge.
 note     a man stating the weather
-file     voice/takes/04-the-old-man.o22.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o22.opus  (recorded)
 
 take     04-the-old-man.o23
 speaker  Ladjo (ladjo)
 line     For being us.
 note     quiet
-file     voice/takes/04-the-old-man.o23.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o23.opus  (recorded)
 
 take     04-the-old-man.o24
 speaker  Abraham (abraham)
 line     Aye.
-file     voice/takes/04-the-old-man.o24.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o24.opus  (recorded)
 
 take     04-the-old-man.o25
 speaker  Abraham (abraham)
 line     So the old people kept their heads down, and kept the words. Hid them in the English, where nobody'd think to look.
-file     voice/takes/04-the-old-man.o25.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o25.opus  (recorded)
 
 take     04-the-old-man.o26
 speaker  Abraham (abraham)
@@ -289,28 +289,28 @@ romanes  pani = PAH-nee (water)
 romanes  yog = YOG, to rhyme with dog (fire; gun)
 romanes  gry = GRY, to rhyme with dry (horse)
 romanes  rokker = ROCK-er (to talk)
-file     voice/takes/04-the-old-man.o26.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o26.opus  (recorded)
 
 take     04-the-old-man.o27
 speaker  Abraham (abraham)
 line     They passed laws to hang it out of us. And here's you, after more of it.
 note     pleased with him; this is the point of the whole lesson
-file     voice/takes/04-the-old-man.o27.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o27.opus  (recorded)
 
 take     04-the-old-man.o28
 speaker  Ladjo (ladjo)
 line     Is that the kavvi boiling?
 romanes  kavvi = KAV-ee (kettle)
-file     voice/takes/04-the-old-man.o28.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o28.opus  (recorded)
 
 take     04-the-old-man.o29
 speaker  Abraham (abraham)
 line     It is. You pour. I've done all the work.
-file     voice/takes/04-the-old-man.o29.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o29.opus  (recorded)
 
 take     04-the-old-man.n3
 speaker  The Puro, years on (narrator)
 line     The hanging laws stayed in the books till seventeen-eighty-three. I looked it up, after. The words are still going.
 note     a small, satisfied full stop
-file     voice/takes/04-the-old-man.n3.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.n3.opus  (recorded)
 

@@ -1,6 +1,6 @@
 VOICE: ladjo (parts: Ladjo)
 Made by the story pipeline. Do not edit.
-76 takes, 61 recorded.
+76 takes, 76 recorded.
 
 take     01-out.l1
 scene    01-out "Out"
@@ -162,35 +162,35 @@ take     04-the-old-man.o2
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     I can't.
-file     voice/takes/04-the-old-man.o2.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o2.opus  (recorded)
 
 take     04-the-old-man.o6
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     We're from India?
 note     not sure whether he is being had
-file     voice/takes/04-the-old-man.o6.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o6.opus  (recorded)
 
 take     04-the-old-man.o14
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     So we're Greek.
 note     dry
-file     voice/takes/04-the-old-man.o14.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o14.opus  (recorded)
 
 take     04-the-old-man.o23
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     For being us.
 note     quiet
-file     voice/takes/04-the-old-man.o23.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o23.opus  (recorded)
 
 take     04-the-old-man.o28
 scene    04-the-old-man "The old man"
 speaker  Ladjo (ladjo)
 line     Is that the kavvi boiling?
 romanes  kavvi = KAV-ee (kettle)
-file     voice/takes/04-the-old-man.o28.wav  (not recorded yet)
+file     voice/takes/04-the-old-man.o28.opus  (recorded)
 
 take     05-crossing-over.b3
 scene    05-crossing-over "Crossing over"
@@ -329,14 +329,14 @@ scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     You said every field. Somebody always wanted you off it.
 note     he has been turning it over all afternoon
-file     voice/takes/07-the-approach.m1.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m1.opus  (recorded)
 
 take     07-the-approach.m13
 scene    07-the-approach "The approach"
 speaker  Ladjo (ladjo)
 line     How many?
 note     barely
-file     voice/takes/07-the-approach.m13.wav  (not recorded yet)
+file     voice/takes/07-the-approach.m13.opus  (recorded)
 
 take     08-the-ordeal.b2
 scene    08-the-ordeal "The ordeal"
@@ -484,7 +484,7 @@ speaker  Ladjo (ladjo)
 line     kushti.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     to himself, the camp right; every morning
-file     voice/takes/days-chores.k0.wav  (not recorded yet)
+file     voice/takes/days-chores.k0.opus  (recorded)
 
 take     days-chores.k-wed
 scene    days-chores "Morning chores"
@@ -493,7 +493,7 @@ line     There. kushti, lad.
 romanes  kushti = KUSH-tee, the u as in push (good)
 note     to the cob, a hand on his neck
 only     on one branch of a choice
-file     voice/takes/days-chores.k-wed.wav  (not recorded yet)
+file     voice/takes/days-chores.k-wed.opus  (recorded)
 
 take     days-thu.f2
 scene    days-thu "An evening with Abraham"
@@ -501,21 +501,21 @@ speaker  Ladjo (ladjo)
 line     And the gry shod, and the trap...
 romanes  gry = GRY, to rhyme with dry (horse)
 note     the trap is burnt; he stops
-file     voice/takes/days-thu.f2.wav  (not recorded yet)
+file     voice/takes/days-thu.f2.opus  (recorded)
 
 take     days-thu.f5
 scene    days-thu "An evening with Abraham"
 speaker  Ladjo (ladjo)
 line     You say that to a man who's going.
 note     his own words given back to him
-file     voice/takes/days-thu.f5.wav  (not recorded yet)
+file     voice/takes/days-thu.f5.opus  (recorded)
 
 take     days-tue.e3
 scene    days-tue "An evening with Abraham"
 speaker  Ladjo (ladjo)
 line     My dad's. They gave it me back with my bootlaces.
 note     dry
-file     voice/takes/days-tue.e3.wav  (not recorded yet)
+file     voice/takes/days-tue.e3.opus  (recorded)
 
 take     days-tue.e5
 scene    days-tue "An evening with Abraham"
@@ -523,17 +523,17 @@ speaker  Ladjo (ladjo)
 line     diklo.
 romanes  diklo = DIK-lo (neckerchief)
 note     trying it
-file     voice/takes/days-tue.e5.wav  (not recorded yet)
+file     voice/takes/days-tue.e5.opus  (recorded)
 
 take     days-wed.w2
 scene    days-wed "An evening with Abraham"
 speaker  Ladjo (ladjo)
 line     The knife?
-file     voice/takes/days-wed.w2.wav  (not recorded yet)
+file     voice/takes/days-wed.w2.opus  (recorded)
 
 take     days-wed.w4
 scene    days-wed "An evening with Abraham"
 speaker  Ladjo (ladjo)
 line     Who taught you that?
-file     voice/takes/days-wed.w4.wav  (not recorded yet)
+file     voice/takes/days-wed.w4.opus  (recorded)
 

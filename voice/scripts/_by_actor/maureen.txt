@@ -1,6 +1,6 @@
 VOICE: maureen (parts: Maureen)
 Made by the story pipeline. Do not edit.
-25 takes, 19 recorded.
+25 takes, 25 recorded.
 
 take     02-the-green.m1
 scene    02-the-green "The Green"
@@ -85,33 +85,33 @@ scene    09-the-horsebox "The horsebox"
 speaker  Maureen (maureen)
 line     Is that you, Sophi? Coming on the green with your lights off. I nearly had the police on you.
 note     a whisper; dressing gown, wellies, a torch
-file     voice/takes/09-the-horsebox.t1.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.t1.opus  (recorded)
 
 take     09-the-horsebox.t3
 scene    09-the-horsebox "The horsebox"
 speaker  Maureen (maureen)
 line     Where's Ladjo?
-file     voice/takes/09-the-horsebox.t3.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.t3.opus  (recorded)
 
 take     09-the-horsebox.t6
 scene    09-the-horsebox "The horsebox"
 speaker  Maureen (maureen)
 line     Take her, then. She's had her tea, which is more than I have.
-file     voice/takes/09-the-horsebox.t6.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.t6.opus  (recorded)
 
 take     09-the-horsebox.t8
 scene    09-the-horsebox "The horsebox"
 speaker  Maureen (maureen)
 line     You'd better.
 note     fierce; then she turns the torch on the mare for her
-file     voice/takes/09-the-horsebox.t8.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.t8.opus  (recorded)
 
 take     09-the-horsebox.l4
 scene    09-the-horsebox "The horsebox"
 speaker  Maureen (maureen)
 line     Mind her near hind. She's soft on it.
 note     from the dark behind the torch
-file     voice/takes/09-the-horsebox.l4.wav  (not recorded yet)
+file     voice/takes/09-the-horsebox.l4.opus  (recorded)
 
 take     11-the-road-back.m1
 scene    11-the-road-back "The road back"
@@ -163,5 +163,5 @@ scene    days-neighbours "The regulars"
 speaker  Maureen (maureen)
 line     There's work on the board if you want it, love. Hay, mostly. Same as ever.
 note     over the fence, pegging washing
-file     voice/takes/days-neighbours.g-maureen.wav  (not recorded yet)
+file     voice/takes/days-neighbours.g-maureen.opus  (recorded)
 
