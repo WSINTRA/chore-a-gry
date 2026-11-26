@@ -165,15 +165,26 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration F, the moor pass over the light bar): power station, gas works and
 /// pigeon bank allotments near take both changes (the rebuilt works and the ribbed water butts;
 /// the lattice ground, and for the allotments the sign font's board); every other line as it was.
+/// Re-blessed: V43 (the copy-paste on facades): whinney garth shops, market place and st hilda's
+/// church near (their parades' flats' brick picked by where each is instead of every third bay,
+/// at most one agent's board a parade from `tex/decals.rs`, an empty shop's board on its fascia
+/// and tags on its shutter, a single shop's left-hand neighbour found across a short gap), and gas
+/// works near (its shed's units lose the painted "DAZ", a tag on one by where it is); far
+/// stand-ins and every other tile as they were.
+/// Re-blessed (integration F, the decals over the pop watcher): whinney garth shops, market place
+/// and st hilda's church near take both changes (boards, tags and empty-shop fronts; the
+/// lettering, kerbs and lattice ground); gas works near the rebuilt works with the decals
+/// branch's tag on its shed's brick (`shed(.., true)`, as that branch gave the old gas works'
+/// shed); every other line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0xa8f2cb07f25d6534, 0xf1b31008f230d542),
+    ("whinney garth shops", 0xfdff703f6a8d9ff0, 0xf1b31008f230d542),
     ("pigeon bank allotments", 0x3dd72cf1288e95e3, 0x81c7bcf94f34144e),
-    ("market place", 0x448431dae09c082c, 0xfbd33c210d2a0cc3),
-    ("st hilda's church", 0x19f395b6e22ebf84, 0x4d7f987f8d637920),
+    ("market place", 0x6fc6038f85ad6fcd, 0xfbd33c210d2a0cc3),
+    ("st hilda's church", 0x05806ae938c815a4, 0x4d7f987f8d637920),
     ("bus station", 0x04b07ed3da76939b, 0x573bf759e5556992),
     ("hartwell's yard", 0x2a5c93adbbd3e9a5, 0x51522236395725a5),
     ("power station", 0x28a01d69e588880c, 0x8ce9d446b6b2fe35),
-    ("gas works", 0x4431d40db726a0fb, 0xbdc249c2eb5da3a5),
+    ("gas works", 0x57e76a61e0ef2292, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x18b4191b968c8d38, 0x9ef79ba7ca1832c7),
     ("viaduct", 0xd708bbeaab063aaa, 0x38029809b5fb524d),
     ("station", 0xb0d21336b0b0cbb0, 0x205c757a2e5c2e5d),

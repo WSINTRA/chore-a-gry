@@ -101,7 +101,7 @@ pub(super) fn gas_works(g: &mut Gen, cx: f32, cz: f32, face: P) {
     let (hx, hz) = (cx - 6.0, cz - 4.0);
     on_ground(g, hx, hz, |g| holder(g, hx, hz));
     mains(g, cx, cz);
-    g.shed(&F::new(cx + 4.0, cz + 12.0, 0), 2, 12.0);
+    g.shed(&F::new(cx + 4.0, cz + 12.0, 0), 2, 12.0, true);
     compound(g, cx, cz, 30.0, face);
 }
 

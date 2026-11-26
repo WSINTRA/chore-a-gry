@@ -16,8 +16,9 @@ pub(super) fn neighbours_ok(a: usize, b: usize) -> bool {
     a != b && !(takeaway(a) && takeaway(b))
 }
 
-/// Estate parades and the shops on the main roads out of the centre.
-pub(super) const ESTATE_SHOPS: [usize; 15] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_PARMOS, F_SHOP_NEWS, F_LAUNDERETTE, F_SHOP_BOOKIES, F_KEBAB, F_VIDEO, F_SHOP_SHUT, F_SHAWARMA, F_TAXI, F_BOOKIES_B, F_SHOP_SHUT];
+/// Estate parades and the shops on the main roads out of the centre. (One empty shop in the
+/// round, not two: the second is the charity shop now, V43.)
+pub(super) const ESTATE_SHOPS: [usize; 15] = [F_SHOP_CHIPPY, F_BOOKIES_C, F_SHOP_OFFY, F_BARBER, F_PARMOS, F_SHOP_NEWS, F_LAUNDERETTE, F_SHOP_BOOKIES, F_KEBAB, F_VIDEO, F_SHOP_SHUT, F_SHAWARMA, F_TAXI, F_BOOKIES_B, F_CHARITY];
 
 /// The High Street.
 pub(super) const HIGH_STREET_SHOPS: [usize; 18] = [F_SHOP_BOOKIES, F_BARBER, F_PARMOS, F_CHARITY, F_SHOP_NEWS, F_BOOKIES_B, F_BOOKS, F_SHAWARMA, F_SHOP_OFFY, F_CRYSTALS, F_KEBAB, F_BOOKIES_C, F_VIDEO, F_SHOP_CHIPPY, F_LAUNDERETTE, F_TAXI, F_CHEGGS, F_SHOP_SHUT];

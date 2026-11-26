@@ -8,7 +8,8 @@
 //! hundreds of cars. A kerb car is asleep (`Car::asleep`): no AI, no physics, no pairs in
 //! `collide_cars`, and the renderer poses it once. Anything that moves it, hurts it, sets it alight
 //! or gets in wakes it, and from then on it is an ordinary car (its spot is spent until the cell
-//! is loaded again). A wreck is a cold one: burnt black, no glass, on its rims, no fire or smoke,
+//! is loaded again). A wreck is a cold one: burnt out (soot and rust), no glass, on its rims or, one
+//! in three, its wheels gone and up on bricks, no fire or smoke,
 //! and it is never cleared away while it stands.
 //!
 //! Rules (`kerb_spots`):
@@ -61,6 +62,8 @@ pub(crate) struct KerbSpot {
     /// A door of another colour (0: none).
     pub(crate) panel: u32,
     pub(crate) wreck: bool,
+    /// A wreck with its wheels gone, left up on bricks (`Car::bricks`).
+    pub(crate) bricks: bool,
 }
 
 /// One wheel of a kind of car, from its model: where the middle of its tread touches the ground
@@ -380,7 +383,7 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             let color = TIRED_COLORS[(r2 % TIRED_COLORS.len() as u32) as usize];
             let panel = if (r2 >> 8) % 9 == 0 { PANEL_COLORS[((r2 >> 12) % PANEL_COLORS.len() as u32) as usize] } else { 0 };
             let panel = if panel == color { 0x7c7e7a } else { panel };
-            out.push(KerbSpot { x: q[0], z: q[1], h: f[0].atan2(f[1]), kind, color, panel, wreck: false });
+            out.push(KerbSpot { x: q[0], z: q[1], h: f[0].atan2(f[1]), kind, color, panel, wreck: false, bricks: false });
             lines.push((p, mul(left(d), side), line));
         }
     }
@@ -398,6 +401,8 @@ pub(crate) fn edge_spots(e: u32) -> Vec<KerbSpot> {
             }
             sp.wreck = true;
             sp.panel = 0;
+            // one in three has had its wheels taken as well, and is up on bricks (by where it is)
+            sp.bricks = hash((q[0] * 2.0).round() as i32, (q[1] * 2.0).round() as i32, 82) % 3 == 0;
         }
     }
     out
@@ -556,13 +561,15 @@ impl Sim {
         c.panel = sp.panel;
         if sp.wreck {
             c.wreck = true;
+            c.bricks = sp.bricks;
             c.hp = 0.0;
             // long burnt out and cold: no flames, no smoke
             c.wreck_t = crate::fx::WRECK_SMOULDER;
         }
         // on the road under its wheels: two up on the flags where it stands that far over, and
         // a wreck down on its rims
-        c.rest = Some(rest_pose(sp.kind, sp.x, sp.z, sp.h, |i, w| if sp.wreck { wreck_sink(id, i, w.r) } else { 0.0 }));
+        // a wreck down on its rims (one on bricks stands at its height on them)
+        c.rest = Some(rest_pose(sp.kind, sp.x, sp.z, sp.h, |i, w| if sp.wreck && !sp.bricks { wreck_sink(id, i, w.r) } else { 0.0 }));
         id
     }
 

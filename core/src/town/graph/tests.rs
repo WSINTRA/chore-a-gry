@@ -301,13 +301,22 @@ const TILES: &[(&str, f32, f32)] = &[
 /// tile's hash takes in its texture ids (that tree with the two slots renumbered so gives the
 /// crag, crag east and scree near values here exactly); (3) the summit's trig point has the moor
 /// pass's cairn and the shelter wall of its `crowded` case in place of the old windbreak.
+/// Re-blessed: V43 (the copy-paste on facades): the heights near (each tower's foot tagged on a
+/// few bays from `tex/decals.rs`, picked by where the bay is, the bays' "NE" gone from the
+/// texture) and howe bank estate near (Howe Bank Parade: its flats' buff or red brick picked by
+/// where each is instead of every third bay, an agent's board on one flat over it at most, the
+/// estates' list's second empty shop now the charity shop); far stand-ins and every other tile as
+/// they were.
+/// Re-blessed (integration F, the decals over the pop watcher): the heights and howe bank estate
+/// near take both changes (the agents' boards and tags placed by where they are; the lattice
+/// ground, and for howe bank the lettering and rail clearance); every other line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xfe88bfe4851e54c2, 0xa88d215d2742d813),
     ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
     ("high street", 0x3b63e8f85e49903b, 0x528d2905e1055dc3),
     ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
-    ("the heights", 0x933330a90406c088, 0xca97f32f223de009),
-    ("howe bank estate", 0x36a2c211b25cb3bc, 0x25ffbbe639286c07),
+    ("the heights", 0x496a7f33f1b9c1b1, 0xca97f32f223de009),
+    ("howe bank estate", 0x5edf5ec70a4a7e37, 0x25ffbbe639286c07),
     ("bypass bridge", 0x90abdd944b1d48c7, 0x4027385f6d2e88a0),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x82f9bba8e6adfb81, 0x51522236395725a5),
@@ -530,6 +539,31 @@ pub(crate) fn build_tiles(tiles: &[(i32, i32)]) -> Vec<((i32, i32), Cell)> {
         let hs: Vec<_> = tiles.chunks(chunk).map(|ch| s.spawn(move || ch.iter().map(|&(i, j)| ((i, j), gen_cell(i, j).0)).collect::<Vec<_>>())).collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
     })
+}
+
+/// No shop front stands beside the same front (V43): next to each other along a row, facing the
+/// same way, wherever the row's parades and single shops meet. (The lists in `shopfronts.rs`
+/// keep a parade's own fronts apart; this is the town as built.) Also counts the empty shops.
+#[test]
+fn no_shop_front_twice_side_by_side() {
+    let tiles = roadside_tiles();
+    let _ = build_tiles(&tiles);
+    let mut v = crate::town::FRONTS.lock().unwrap().clone();
+    // (other tests build the same tiles: the same bay is one front)
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    v.dedup_by(|a, b| (a.0 - b.0).hypot(a.1 - b.1) < 0.1);
+    let mut bad = vec![];
+    for (i, a) in v.iter().enumerate() {
+        for b in &v[i + 1..] {
+            let d = (a.0 - b.0).hypot(a.1 - b.1);
+            if a.4 == b.4 && d < 7.0 && a.2 * b.2 + a.3 * b.3 > 0.9 {
+                bad.push(format!("front {} twice side by side at {:.1}, {:.1} and {:.1}, {:.1}", a.4, a.0, a.1, b.0, b.1));
+            }
+        }
+    }
+    let empty = v.iter().filter(|f| f.4 == crate::tex::F_SHOP_SHUT).count();
+    println!("{} shop fronts, {empty} of them empty; {} the same as the one beside them", v.len(), bad.len());
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// No named place's site is paved over a road or its pavement: each landmark's square is moved

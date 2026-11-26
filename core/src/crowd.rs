@@ -493,7 +493,34 @@ const SIT_DOWN: f32 = 1.4;
 pub(crate) const CROWD_MAX: usize = 84;
 const FILL_R: i32 = 2;
 
+/// The ten passers-by's models (`render::ped_model`, `look % 10`) a fan may be in their own
+/// clothes: not the two football shirts (2 the away side's, 3 the club's), not the workman's
+/// hi-vis (7: that is the stewards').
+const FAN_OWN: [u32; 7] = [0, 1, 4, 5, 6, 8, 9];
+
 impl Sim {
+    /// The look of a fan going to the match at (`x`, `z`), `me` just put there: by where they
+    /// are, not by the game's random numbers, so a spot keeps its fan. About one in four in the
+    /// club's striped shirt and one in ten in the away side's; the rest in their own clothes, each
+    /// at a height of their own. Nobody is dressed as a fan within a few metres of them already is
+    /// (it was one in three in the same shirt and shorts, and a queue of them side by side: V43).
+    fn fan_look(&self, me: usize, x: f32, z: f32) -> u32 {
+        let key = hash((x * 4.0).round() as i32, (z * 4.0).round() as i32, 8411);
+        let near: Vec<u32> = self.humans.iter().enumerate().filter(|(k, o)| *k != me && o.scarf && (o.x - x).hypot(o.z - z) < 4.5).map(|(_, o)| o.look % 10).collect();
+        // (height and the rest of the look from the key; never one of the townsfolk or the cast)
+        let base = (key >> 4) & !crate::sim::NAMED_LOOK;
+        let base = base - base % 10;
+        let first = match key % 100 {
+            0..=24 => 3,
+            25..=34 => 2,
+            r => FAN_OWN[(r as usize + (key >> 12) as usize) % FAN_OWN.len()],
+        };
+        // the first choice, or the next of the own-clothes models nobody near is in
+        let start = FAN_OWN.iter().position(|m| *m == first).unwrap_or((key >> 20) as usize % FAN_OWN.len());
+        let pick = std::iter::once(first).chain((1..=FAN_OWN.len()).map(|k| FAN_OWN[(start + k) % FAN_OWN.len()])).find(|m| !near.contains(m)).unwrap_or(first);
+        base + pick
+    }
+
     /// Fills the spots of the blocks round the player and empties those left behind. Blocks two
     /// away get every other spot, so the cost falls with distance.
     pub(crate) fn crowd_manage(&mut self, dt: f32) {
@@ -596,6 +623,7 @@ impl Sim {
     /// Somebody put down on spot `idx` of block `k` (`crowd_manage`).
     fn crowd_put(&mut self, k: (i32, i32), idx: usize, s: &Spot) {
         let i = self.spawn_human(HKind::Ped, s.x, s.z);
+        let fan = (s.kit == Kit::Fan).then(|| self.fan_look(i, s.x, s.z));
         let t = self.rng.range(1.0, 8.0);
         let h = &mut self.humans[i];
         // the busker is himself; anybody else is somebody of this part of the
@@ -614,21 +642,11 @@ impl Sim {
                 if carts && (matches!(s.act, Act::Sit | Act::Queue) || !room) { h.look } else { l }
             }
         };
-        // going to the match: a plain townsperson's look (no prams), the scarf,
-        // about one in six in the club's striped shirt and one in twelve in the
-        // away side's, by where the fan stands (one in three, by the look, put
-        // rows of fans walking up the road in the same shirt and shorts, V55);
-        // the rest in their own clothes, in neither shirt; the stewards in hi-vis
+        // going to the match: the scarf, and who they are by where they are
+        // (`fan_look`); the stewards in hi-vis
         match s.kit {
             Kit::Fan => {
-                let base = raw - raw % 10;
-                h.look = match crate::math::hash((s.x * 4.0).round() as i32, (s.z * 4.0).round() as i32, 731) % 12 {
-                    0 | 1 => base + 3,
-                    2 => base + 2,
-                    // (no shirt without the draw, nor a workman's hi-vis: that
-                    // is the stewards')
-                    _ => base + [0, 1, 8, 9, 4, 5, 6, 1, 8, 9][(raw % 10) as usize],
-                };
+                h.look = fan.unwrap_or(raw);
                 h.scarf = true;
             }
             Kit::Steward => h.look = raw - raw % 10 + 7,

@@ -399,14 +399,21 @@ impl Mats {
                 self.burnt
                     .entry(t)
                     .or_insert_with(|| {
-                        let mut m = materials.get(&tex[t]).cloned().unwrap_or_default();
-                        // soot: the relief stays, the finish does not (FIRE: charred near black, a
-                        // little warm where the paint has burnt to rust)
-                        m.base_color = Color::linear_rgb(0.011, 0.009, 0.008);
-                        m.metallic_roughness_texture = None;
+                        // the burnt finish (`tex::T_BURNT`: soot, rust in patches and runs, grey
+                        // primer where the paint went) on the model's own unwrap, over its own
+                        // relief and occlusion, so that its panels, arches and lamps' holes still
+                        // read. (It was the atlas times near black: a black silhouette, V41.)
+                        let own = materials.get(&tex[t]).cloned().unwrap_or_default();
+                        let mut m = materials.get(&tex[tex::T_BURNT]).cloned().unwrap_or_default();
+                        m.base_color = Color::WHITE;
+                        m.normal_map_texture = own.normal_map_texture.clone().or(m.normal_map_texture);
+                        m.flip_normal_map_y = own.flip_normal_map_y;
+                        m.occlusion_texture = own.occlusion_texture.clone();
+                        m.double_sided = own.double_sided;
+                        m.cull_mode = own.cull_mode;
+                        m.alpha_mode = AlphaMode::Opaque;
                         m.metallic = 0.0;
-                        m.perceptual_roughness = 0.96;
-                        m.reflectance = 0.2;
+                        m.reflectance = 0.25;
                         materials.add(m)
                     })
                     .clone()

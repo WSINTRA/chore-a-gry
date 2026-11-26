@@ -2144,12 +2144,26 @@ fn yard_ends(n: &Net, i: u32, back: f32) -> (f32, bool) {
 /// at a point of the row's own, so that a High Street of single shops never puts the same front
 /// twice side by side (each drew its own at random, and the bus station parade read KEBAB KING,
 /// KEBAB KING).
+/// (A shop's left-hand neighbour is any shop plot facing the same way whose front's right-hand
+/// end is within a couple of metres of this one's left-hand end: rows where the plots' corners
+/// do not quite meet, at a bend or a short gap, were counted as two rows, each started at a
+/// point of its own, and could put the same front twice side by side, V43.)
 fn row_shop(n: &Net, i: u32) -> usize {
+    let left_shop = |i: u32| -> Option<u32> {
+        let p = &n.plots[i as usize];
+        let l = p.corners()[1];
+        n.plots_in(p.x - 50.0, p.z - 50.0, p.x + 50.0, p.z + 50.0)
+            .into_iter()
+            .filter(|&k| k != i && n.plots[k as usize].kind == PlotKind::Shop && n.plots[k as usize].nx * p.nx + n.plots[k as usize].nz * p.nz > 0.95)
+            .map(|k| (k, dist(n.plots[k as usize].corners()[0], l)))
+            .filter(|(_, d)| *d < 2.5)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k)
+    };
     let (mut first, mut along) = (i, 0usize);
     while along < 64 {
-        let Some(l) = row_neighbours(n, first).0.filter(|l| l.kind == PlotKind::Shop) else { break };
-        // (the neighbour's index: where it lies in `plots`)
-        first = ((l as *const roads::Plot as usize - n.plots.as_ptr() as usize) / std::mem::size_of::<roads::Plot>()) as u32;
+        let Some(l) = left_shop(first) else { break };
+        first = l;
         along += 1;
     }
     let p = &n.plots[first as usize];
@@ -2234,7 +2248,7 @@ fn build_plot(g: &mut Gen, n: &Net, i: u32) {
             let arcade = n.layout.place("Amusements").filter(|a| (a.x - p.x).hypot(a.z - p.z) < 70.0).map(|_| n.plot_key(i).rem_euclid(4) as usize);
             guest_house(g, &frame(0.0), p.run % 2 == 0, arcade);
         }
-        PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0),
+        PlotKind::Shed => g.shed(&frame(6.0), 2, 20.0, true),
         PlotKind::Flats => match flats_on(n, i) {
             Flats::Tower(floors) => g.tower(&frame(FLATS_TOWER.0).shift(FLATS_TOWER.1), floors),
             Flats::Deck(floors) => g.deck_flats(&frame(FLATS_DECK.0).shift(FLATS_DECK.1), 4, floors),
@@ -2315,7 +2329,7 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         }
         ("warehouse", _) => {
             g.top(&WORLD, T_CONCRETE, cx - 30.0, cz - 30.0, cx + 30.0, cz + 30.0, 0.115);
-            g.shed(&F::new(cx - 24.0, cz - 20.0, rot), 4, 26.0);
+            g.shed(&F::new(cx - 24.0, cz - 20.0, rot), 4, 26.0, true);
             for (a, b) in [((-30.0, -30.0), (30.0, -30.0)), ((30.0, -30.0), (30.0, 30.0)), ((-30.0, 30.0), (-30.0, -30.0))] {
                 g.railing(&F::new(cx, cz, 0), a, b, 2.2, true);
             }
