@@ -151,6 +151,9 @@ function playSteps(text, scene, opts) {
       // (`mountwalk`, which presses F itself), with `job goto` (beside it) if that fails
       if (opts.days && !noTravel && op === 'tp') { steps.push({ op: 'walkf', args, raw: l }); dropTapF = true; continue }
       if (dropTapF && op === 'tap' && args[0] === 'f') { dropTapF = false; continue }
+      // (the days: `tap f` to get in again, after the bales, is a walk back to where he left his
+      // motor and F; the scenario's `job goto` had put him beside it)
+      if (opts.days && !noTravel && op === 'tap' && args[0] === 'f' && /^\s*until\s+in_car\s+==\s+true/.test(lines[i + 1] || '')) { steps.push({ op: 'boardcar', args: [], raw: l }); continue }
       // (the generator writes `story seek X; wait 0.3; story seek X; wait 0.9` for each held shot)
       if (op === 'story' && args[0] === 'seek') { afterSeek = true; continue }
       if (op === 'wait' && afterSeek) { afterSeek = false; continue }
@@ -835,7 +838,7 @@ async function play(browser, base, todo, dir, label) {
   // ---- a journey to where the stage wants him (what `story goto` / `job goto` would jump to)
   let outOfSeat = 0, drainedAt = 0
   // (a `point` journey: to a place the script names, his own motor by the estate)
-  let pointGoal = null
+  let pointGoal = null, lastCar = null
   const travel = async (kind, verb, raw, again = false, depth = 0) => {
     let s = await awaitUp('before a journey')
     // no scene on, in the week before the fair: where `story want` points (an errand's start,
@@ -843,6 +846,7 @@ async function play(browser, base, todo, dir, label) {
     if (kind === 'story' && s.story_mode === 'none' && s.story_want) kind = 'want'
     const n0 = s.story_n, st0 = s.job_stage, jl0 = s.job_last, job0 = s.job, sc0 = s.story_scene, mode0 = s.story_mode
     if (depth > 12) { await toolFallback('jump', 'the journey was planned again 12 times', raw); return }
+    const careful0 = !!(curScene && curScene.days)
     // (a stage failed and is being set up again: its target comes back after a moment)
     if ((s.job_tx === undefined || !s.job) && kind === 'story' && ['job', 'approach', 'play'].includes(s.story_mode)) {
       const lim = (await call('clock')) + 6
@@ -877,6 +881,9 @@ async function play(browser, base, todo, dir, label) {
       const lim = (await call('clock')) + 8
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
+    // (the days: a job's target far off with him on foot is a stage to drive: the scenario's next
+    // step gets him in his motor first; a player would not walk it)
+    if (kind === 'job' && careful0 && !s.in_car && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) > 150) { await ev('travel_skip', { kind, verb, why: `on foot, ${Math.round(Math.hypot(s.job_tx - s.x, s.job_tz - s.z))} m from a target to drive to` }); return }
     let goal = kind === 'want' ? [s.story_want_x, s.story_want_z] : kind === 'point' ? pointGoal : [s.job_tx, s.job_tz]
     let mode = s.in_car ? 'drive' : 'foot'
     let vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
@@ -1060,12 +1067,26 @@ async function play(browser, base, todo, dir, label) {
         case 'wait': await wait(Number(a[0])); break
         case 'key': await call(a[1] === 'up' ? 'up' : 'down', a[0]); break
         case 'hold': { const keys = a[0].split('+'); for (const k of keys) await call('down', k); await wait(Number(a[1] ?? 1)); for (const k of keys) await call('up', k); break }
-        case 'tap': await call('tap', a[0]); await wait(0.12); break
+        case 'tap': {
+          // (the days: where he leaves his motor, to walk back to it)
+          if (opts.days && a[0] === 'f') { const s = await snap(); if (s.in_car) lastCar = [s.x, s.z] }
+          await call('tap', a[0]); await wait(0.12); break
+        }
         case 'fire': await call('down', 'fire'); await wait(Number(a[0] ?? 0.15)); await call('up', 'fire'); break
         case 'click': await call('down', 'fire'); await wait(0.12); await call('up', 'fire'); break
         case 'mouse': { const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]; const k = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) } break }
         case 'release': await call('releaseAll'); break
         case 'travel': await travel(a[0], a[1], st.raw); break
+        case 'boardcar': {
+          let s = await snap()
+          if (s.in_car) break
+          if (lastCar && Math.hypot(lastCar[0] - s.x, lastCar[1] - s.z) > 3.2) { pointGoal = lastCar; await travel('point', 'go', 'tap f') }
+          await call('tap', 'f')
+          const lim = (await call('clock')) + 5
+          do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+          if (!s.in_car) { await toolFallback('spawn', `no motor where he left it${lastCar ? ' (' + lastCar.map(Math.round) + ')' : ''}`, 'spawn hatch; mount'); await wait(1.0) }
+          break
+        }
         case 'walkf': {
           // the days: the scenario's `tp` to his own motor by the estate (and its `tap f`): a walk
           // there and F, as a player would; the `tp` and F if that does not get him in
