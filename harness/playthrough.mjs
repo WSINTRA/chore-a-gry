@@ -270,7 +270,7 @@ function initScript(every) {
     w('places', (f) => (s) => { P.places = s; return f(s) })
     w('toast', (f) => (s) => { ev('toast', String(s)); return f(s) })
     w('big', (f) => (a, b) => { const k = (a || '') + '|' + (b || ''); if (k !== P.st.big) { P.st.big = k; if (a) ev('big', [String(a), String(b || '')]) } return f(a, b) })
-    w('voice', (f) => (t) => { ev('voice', String(t)); return f(t) })
+    w('voice', (f) => (t) => { ev('voice', String(t)); if (/^days-neighbours\./.test(String(t))) P.barkAt = P.clock; return f(t) })
     w('music', (f) => (s) => { ev('music', s ? String(s) : ''); return f(s) })
     w('sfx', (f) => (n, v) => { const now = P.clock; if (!(P.sfx[n] > now - 1)) { P.sfx[n] = now; ev('sfx', String(n)) } return f(n, v) })
     w('panel', (f) => (name, s) => { if (name === 'story') story(s); return f(name, s) })
@@ -1326,7 +1326,9 @@ async function play(browser, base, todo, dir, label) {
         if (r === 'stop') return 'stop'
         if (r === 'timeout' && bark) {
           const n = notes[notes.length - 1]
-          if (n && n.s && n.s.at_board && !n.s.search) await ev('days_finding', { block: b.title, source: 'game', severity: 'low', title: 'the board\'s regular does not greet him', detail: `at the board (offers "${n.s.offers}") on ${n.s.story_day}, no stop and search on: story_bark stayed "${n.actual}" (director/days.rs bark_tick)` })
+          // (the greeting may have been said already, as he passed the board: its take was heard)
+          const heard = await page.evaluate(() => window.__pt.barkAt ?? -1e9)
+          if (n && n.s && n.s.at_board && !n.s.search && (await call('clock')) - heard > 300) await ev('days_finding', { block: b.title, source: 'game', severity: 'low', title: 'the board\'s regular does not greet him', detail: `at the board (offers "${n.s.offers}") on ${n.s.story_day}, no stop and search on: story_bark stayed "${n.actual}" (director/days.rs bark_tick)` })
           continue
         }
         if (r === 'timeout') break
@@ -1626,6 +1628,11 @@ function tagSources(F, events, snaps) {
   // a scenario step the tool does not play (`record demo`: the scenario's own made-up record):
   // what the scenario waits for after it, until the next scene, may hang on it
   const scenes = events.filter((e) => e.type === 'scene').map((e) => e.vt)
+  // the stages in which the tool stood idle for 20 s with a job on and its target away from him
+  // (before it learned to go on with a job while its end was waited for): what failed there is
+  // the tool's
+  const idle = new Map()
+  { let a = null; for (const s of snaps) { const on = s.job && s.job !== '' && (s.job_dist ?? 0) > 3 && !s.ap && (s.speed || 0) < 0.3 && !(s.car_kmh > 1) && !['cut', 'talk', 'choose'].includes(s.story_mode); if (on) { a ??= s; if (s.vt - a.vt > 20 && !idle.has(a.story_n)) idle.set(a.story_n, a.vt) } else a = null } }
   const skipped = events.filter((e) => e.type === 'step_skipped').map((e) => [e.vt, scenes.find((t) => t > e.vt) ?? Infinity, e.data.step])
   for (const f of F) {
     let why = null
@@ -1638,7 +1645,10 @@ function tagSources(F, events, snaps) {
       if (j) why = `the tool jumped in this stage (${j[1]})`
       else if (sk && f.category !== 'stuck') why = `the tool did not play the scenario's \`${sk[2]}\` before it`
       else if (f.category === 'objective' && /did not go down/.test(f.title) && knocks.some((t) => t >= f.vt - 5 && t <= f.vt + 65)) why = 'the driver was blocked'
-    } else if (['death', 'joblost', 'car', 'geometry'].includes(f.category)) {
+    }
+    if (!why && ['timeout', 'check', 'stuck', 'objective', 'joblost'].includes(f.category) && idle.has(f.n) && (f.category === 'stuck' || f.vt >= idle.get(f.n) - 25)) why = 'the tool stood idle with a job on and its target away from him'
+    if (why) { f.source = 'tool'; f.sourceWhy = why; continue }
+    if (['death', 'joblost', 'car', 'geometry'].includes(f.category)) {
       if (knocks.filter((t) => t <= f.vt + 1 && t >= f.vt - 45).length >= 2) why = 'the driver hit things again and again just before'
     }
     f.source = why ? 'tool' : 'game'
@@ -1869,6 +1879,8 @@ function analyse(dir, sceneLabel) {
   // failed); the source is the diagnosis's, not guessed again here
   for (const e of events) if (e.type === 'days_finding') {
     const d = e.data || {}
+    // (a regular's greeting heard in the 5 minutes before: said as he passed the board)
+    if (/does not greet/.test(d.title || '') && events.some((v) => v.type === 'voice' && /^days-neighbours\./.test(v.data) && v.vt <= e.vt && v.vt > e.vt - 300)) continue
     add({ t: e.vt, severity: d.severity || (d.source === 'game' ? 'high' : 'med'), category: 'days', title: d.title, detail: `${d.block ? d.block + '. ' : ''}${d.detail || ''}${d.goal ? ` (goal: ${d.goal})` : ''}`, key: `days ${d.title}`, presetSource: d.source === 'game' ? 'game' : 'tool', presetWhy: d.source === 'game' ? null : `the days: ${d.title}`, code: d.source === 'game' ? 'core/src/story/director/days.rs, story/scenes/days-*.txt, core/src/jobs.rs (see the detail)' : 'harness/playthrough.mjs (the days)' })
   }
   const tools = events.filter((e) => e.type === 'tool_fallback')
