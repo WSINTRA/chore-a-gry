@@ -433,3 +433,13 @@ are not listed here.
   is there both before and after the GPU quick wins (GP2-GP6, GP18), so it does not come from the
   colour grade. Fixed when: the light bar glows and flashes without a wedge or shaft on nearby
   walls.
+
+- [ ] **V31 Trees stand on the railway line across Langby Moor.** Seen by the author in play
+  (2026-11-25), driving off the Coast Road west of HMP North Sands: a mature tree's trunk stands
+  between the rails, with more trees overhanging the track. The tree scatter (`town/dress.rs` /
+  the countryside's woods) doesn't keep clear of the rail corridor (`town/rail.rs`). Not urgent:
+  if the line is meant to be disused it could stay overgrown, but then it should read as abandoned
+  (rust, weeds between the sleepers, no trains), and no trunk should stand between the rails
+  where trains run. Fixed when: no tree trunk within ~3 m of a running line's centre (a test over
+  all tiles), and a shot down the line at Langby Moor shows a clear cutting, or the line is
+  deliberately dressed as disused.
