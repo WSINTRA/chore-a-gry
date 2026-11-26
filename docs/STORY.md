@@ -102,6 +102,14 @@ makes Abraham go quiet. Story scenes never require killing and Ladjo never kills
 are the default, guns are rare and ruinous. A player who rampages can still finish the story,
 with a harder road back and a colder welcome.
 
+**Two narrators** (built 2026-11-25, DRAFT lines): the game keeps a record of the player's run
+(`core/src/record.rs`), and before Mallone's epilogue (`12-the-papers`) the Gazette's own
+write-up of it comes out, four to six front pages, slanted and often wrong (the fight on The
+Green a "feud", Mallone a "respected businessman", the honest work never mentioned), and old
+Abraham answers each at the fire with what happened. Where the player did real harm the page is
+near enough right and the answer is rueful, not a whitewash: what he answers is only the reason
+the paper gives (his people).
+
 ## 3. People
 
 | Who | What they are | How they are played |
@@ -109,7 +117,7 @@ with a harder road back and a colder welcome.
 | **Ladjo** | Protagonist. Romanichal, thirties, flat cap, waistcoat, red diklo. Horseman, bare-knuckle fighter, just out of prison. Dry, guarded, gentle with animals and old people. | The player. Speaks little at first, more as the game goes on; his Romanes starts at a handful of words. |
 | **Abraham**, the Puro | An old Romani man living quietly in town: a horse-dealer in his day (a groiéngro), a widower. Teacher, conscience, the mentor of the journey. | Found at the allotments or Fair Field. Lessons are walks and jobs done together. |
 | **Sophi**, his daughter | Works in town, passes as gorjer when she has to, tired of both worlds. Sharp, practical, not waiting to be rescued. | Ally before she is hostage: gives jobs, drives, argues with Ladjo. During the exchange and after it she acts (see 4, beat 9). |
-| **Skin and Bone Mallone** | Runs Skelby's drugs from Beckfoot. Heavy-set (decided 2026-11-23: a big, soft-handed man who has never missed a dinner), soft-spoken, respectable front (scrap, skips, a boxing club). The nickname is ironic and kept: it is for what he leaves of you, not for him (Abraham says so, beat 9). Framed Ladjo because Ladjo would not sell for him and beat one of his lads. | Rarely seen until the third act; present through his men, his vans, his name on skips. The model (`person_mallone`) is heavy-set: a full face with small eyes and a thin mouth, a deep gut and thick neck, a camel overcoat over a charcoal suit, gold at the throat and wrists. |
+| **Skin and Bone Mallone** | Runs Skelby's drugs from Beckfoot. Heavy-set (decided 2026-11-23: a big, soft-handed man who has never missed a dinner), soft-spoken, respectable front (scrap, skips, a boxing club). The nickname is ironic and kept: it is for what he leaves of you, not for him (Abraham says so, beat 9). Framed Ladjo because Ladjo would not sell for him and beat one of his lads. | Rarely seen until the third act; present through his men, his vans, his name on skips. The model (`person_mallone`) is a big man in his fifties, broad and soft: a full, fleshy face with small eyes and a thin mouth, short greying hair, a thick neck, a belly under a good pale blue shirt, a charcoal suit whose jacket no longer meets over it and a camel overcoat open over all of it; a gold chain at the throat, a heavy gold watch and a gold signet ring. |
 | **Garbo** (Steve Garbit) | Mallone's lieutenant (decided 2026-11-23). Grew up on the Garth with Ladjo; friendly, soft, leans on other people's property. Mallone calls him Steven. At the viaduct he will not fight for him. | The offer (beat 3), the exchange (beat 9), the viaduct (beat 11). Cast id `garbo`, the `lieutenant` model. |
 | **Mallone's lads** | A pool of henchmen; the two who burn the trap and grab Ladjo at the exchange are not named yet. | Territory, pursuit cars, the warehouse. |
 | **The muskra's** | The police: mostly indifferent, some hostile, one decent sergeant (**Decide** whether he matters). | The existing heat system, plus stop-and-search and being moved on. |
@@ -190,6 +198,12 @@ spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
    - Scene: the exchange itself; Mallone in person; the door shutting.
    - Where: Mallone's warehouse at the docks on Skel Beck staithe (**Build**: docks, warehouse
      interior).
+   - Interlude, played as Sophi (`09-the-horsebox`, draft; added 2026-11-25 from the creative
+     review): while he is in the store room she takes a horsebox off a farmer at Gill Head,
+     loads his cob and Maureen's mare on The Green, gets past a constable on Garth Road because
+     she passes ("Do I look like I'd know?"), and drives up to the camp. It goes between 9 and
+     10, not after 10: Maureen's "not two hours since" in 11 puts it near midnight, and the
+     police are only the estate's weather until Mallone's tip-off.
 
 **Act three: out**
 

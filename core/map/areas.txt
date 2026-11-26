@@ -19,14 +19,14 @@
 ..aaaaaaaaaaaaaaaaaLLLLLuuooooooooooFF
 ..dddddddddddddddddLLLLLllllllggggggFF
 ..dddddddddddddddddLLLLLllllllggggggFF
-..dddkkkdddddddddddLLLLLllllllggggggff
-..dddkkkdddddddddddaaaaallllllggggggff
-..dddkkkdddddddddddaaaaallllllggggggff
-..dddddddddddddddddaaaaallllllggggggff
-..dddddddddddddddddaaaaazzzzzzggggggff
-..dddddddddddddddddcccccccccIIIIIIIIff
-..dddddddddddddddddcccccccccIIIIIIIIff
-..ccccccccRcccccRRRcccccccccccccccccff
+..dddkkkdWWWWddddddLLLLLllllllggggggff
+..dddkkQWWWWWWdddddaaaaallllllggggggff
+..dddkkQQQQQQQdddddaaaaallllllggggggff
+..dddddQQQQQQQQddddaaaaallllllggggggff
+..dddddQQQQQQQQddddaaaaazzzzzzggggggff
+..dddddQQQQQQQQddddcccccccccIIIIIIIIff
+..dddddQQQQQQQdddddcccccccccIIIIIIIIff
+..ccccccQQQQQcccRRRcccccccccccccccccff
 ..ccccccccRRRRRRRRRcccccccccccccccccff
 ..ccccRRRRRRRRRRRRRRRcccccccccccccccff
 ..ccccRRRRRRRRRRRRRRRRccccccccccccccff
@@ -61,3 +61,5 @@ f Skelby Sands
 F The Front
 G North Sands
 I Whinney Ings
+Q The Quarry
+W Keld Wood

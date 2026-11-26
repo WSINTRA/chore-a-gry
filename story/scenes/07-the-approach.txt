@@ -9,6 +9,16 @@
 # Words: grigatem, chikni (heard), patrin, tem, atch.
 #
 # DRAFT: every line here is a first draft for the author to revise.
+#
+# The second telling, "The war" (docs/STORY.md sections 4, 8 and 9: the genocide of the Roma and
+# Sinti, told through his mother's family), is the cut `war` at the end: at the camp fire the
+# evening he finds the place. STORY.md section 8 sets it on the Fair Field at dusk; it is here
+# instead because the fire scene leads into it ("every field we ever stopped on") and the
+# atching-place is why it is told. The author to say which.
+# DRAFT, NOT SIGNED OFF: the author's approval AND Romani/Traveller review (STORY.md rule 6) are
+# needed before it is recorded. Every fact in it is sourced in docs/TELLINGS_SOURCES.md; the
+# family (Rosa, Lena, Kathi, Anton) is invented, the history is not. Sign-off:
+# tools/signoff/SIGNOFF.md section 6.
 # The patrin are props (sticks laid on the ground pointing the way, and a stick with a red rag),
 # with their word floated over them.
 
@@ -46,6 +56,9 @@ mark abseat    camp  centre  -5.6  -5.8
 mark stand     camp  centre  -6.9  -2.3
 mark campedge  camp  centre  16     6
 mark campwide  camp  centre  10     5
+# the telling: low in front of Abraham for his hands, and past the fire to him
+mark handcam   camp  centre  -5.2  -3.4
+mark firecam   camp  centre  -9.5  -3.3
 
 vehicle mare trap at trapspot face bearing 200 coat 1
 cast abraham at step face bearing 90 pose sit-step gesture mug face warm
@@ -83,6 +96,9 @@ stage arrive cut arrive
 
 stage fire talk abraham fire
   text "Abraham, at the {yog|fire}"
+
+# DRAFT for the author and for Romani/Traveller review: the second telling
+stage war cut war
 
 done flag approach.camp; standing abraham 1
 
@@ -142,3 +158,86 @@ cut arrive
   27.1 look ladjo auto
   27.2 line a5
   31   end
+
+# ------------------------------------------------------------------ the second telling: the war
+#
+# DRAFT, for the author's approval and for Romani/Traveller review (docs/STORY.md rule 6). Not to
+# be recorded until both have read it. Sources for every fact: docs/TELLINGS_SOURCES.md.
+# Told plainly, as a man stating the weather: no graphic detail, no flashback imagery. The fire,
+# his face and hands, and Ladjo listening carry it; slow shots that push in, no cutaways, and a
+# long silence after (STORY.md section 8). The hour moves on to dusk behind a fade.
+
+dialogue war
+  say n4 narrator "I told him to go and fetch the rest of them. He didn't. Not that night." note "old Abraham; fond"
+  say n5 narrator "He sat on by the fire till the light went, and I told him about my mother's people." note "and now he is careful"
+  say m1 ladjo "You said every field. Somebody always wanted you off it." note "he has been turning it over all afternoon" face wary
+  say m2 abraham "My {dai} wasn't from here. My mother. Her people were Sinti, from Germany. Horse people, same as us." face neutral gesture mug
+  say m3 abraham "She came over to marry my {dadus}. Her sisters wrote every Christmas. She'd read us the bits about the horses." face warm
+  say m4 abraham "In the thirties men came round their camps with notebooks. Writing down who was whose. Measuring their heads." note "plain" face neutral
+  say m5 abraham "In thirty-eight they took her father away for being work-shy. He'd never been idle a day in his life." note "the old dry humour, with nothing behind it"
+  say m6 abraham "Then the war came, and the letters stopped."
+  say m7 abraham "After, she went looking. The Red Cross. Lists. It took her years."
+  say m8 abraham "In forty-three they'd put them on trains to Auschwitz. There was a part of the camp just for us. Families kept together." note "the weather; no more in the voice than that"
+  say m9 abraham "Her mother, Rosa. Her sisters, Lena and Kathi. Kathi's three little ones. Her brother Anton, and his wife." note "each name its own weight; slow" face grief
+  say m10 abraham "One night in the August of forty-four, they killed everybody left in that part of the camp." note "plain"
+  say m11 abraham "Her father never came out of the first camp. None of them came back. In some places, nobody did."
+  say m12 abraham "And it wasn't only Germany. Them that were on their side did it an' all. Out east they didn't bother with trains." face neutral
+  say m13 ladjo "How many?" note "barely" face grief
+  say m14 abraham "Nobody knows right. Hundreds of thousands. I don't do numbers. I give you their names, because she gave them me." face grief gesture mug
+  say m15 abraham "After, the Germans paid something to them that came out of the camps. Not to us. Not for years." face neutral
+  say m16 abraham "Their judges said we'd been locked up as criminals, not for what we were."
+  say m17 abraham "They didn't call it what it was till nineteen-eighty-two. My mother didn't live to hear it." face grief
+  say m18 abraham "You asked why we keep this place quiet. Somebody's always got a notebook." note "and that is all he will say" face neutral
+  say n6 narrator "He didn't say anything after. That was right. There's nothing to say to it. You sit with it, and you put the {kavvi} on." note "old Abraham, years on; quiet"
+
+cut war
+  0    shot 6 xwide on fire from campwide lens 38 height 4
+  0.3  line n4
+  4.6  fade out 1.4
+  6    do clock 12.8; teleport stand
+  6    face ladjo abraham
+  6    face abraham ladjo
+  6    pose abraham sit-bale
+  6    pose ladjo sit-ground
+  6    gesture abraham mug
+  6    fade in 2.5
+  6    shot 9.2 wide on ladjo+abraham angle 20 lens 35 height 1.6 push 1.2
+  6.2  line n5
+  15.2 shot 6 full on ladjo angle 55 lens 50
+  15.4 line m1
+  21.2 shot 17.5 close on abraham angle 10 lens 85 push 0.3
+  21.4 line m2
+  29.5 line m3
+  38.7 shot 18 close on abraham angle -15 lens 85 push 0.3
+  38.9 line m4
+  47.6 line m5
+  56.7 shot 6.6 full on fire from firecam lens 50 height 0.9 push 0.4
+  56.9 line m6
+  63.3 shot 2.7 full on ladjo angle 55 lens 60
+  66   shot 16.4 close on abraham angle 0 lens 100 push 0.25
+  66.2 line m7
+  72.2 line m8
+  82.4 shot 10.7 medium on abraham from handcam lens 40 height 1.0 push 0.3
+  82.6 line m9
+  93.1 shot 18.3 close on abraham angle 0 lens 100 push 0.2
+  93.3 line m10
+  101  line m11
+  111.4 shot 11.5 full on fire from firecam lens 50 height 0.9 push 0.3
+  112.6 line m12
+  122.9 shot 3.5 full on ladjo angle 55 lens 60
+  123.1 line m13
+  126.4 shot 10.1 close on abraham angle 10 lens 85 push 0.3
+  126.6 line m14
+  136.5 shot 23.5 medium on ladjo+abraham angle 0 lens 40 push 0.4
+  136.7 line m15
+  145.1 line m16
+  151.6 line m17
+  160  shot 7.7 close on abraham angle -10 lens 85 push 0.2
+  160.2 line m18
+  167.7 shot 5.2 medium on abraham from handcam lens 40 height 1.0 push 0.25
+  172.9 shot 4.7 full on ladjo angle 55 lens 60
+  177.6 shot 5.2 full on fire from firecam lens 50 height 0.9 push 0.4
+  182.8 shot 14.2 xwide on fire from campwide lens 32 height 5 rise 2
+  183  line n6
+  194  fade out 3
+  197  end

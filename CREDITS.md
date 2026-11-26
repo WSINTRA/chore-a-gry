@@ -13,6 +13,9 @@ them:
 
 The music in `assets/music/` (two EPs, the radio's and the story's tracks) is the author's own
 work. Its licence is not stated here yet: until it is, it is not covered by the MIT licence.
+That includes the busker's set in the market place, "Acoustic In Kitchen" by Will R. Simpson
+(`assets/music/busker/acoustic-in-kitchen.opus`), the author's own acoustic recording, cleaned to
+his approval; it is played by the busker only, not by the radio (`executor-wasm/main.js` `busker`).
 
 A new file from outside the project goes in one of the records above, with its author, page and
 exact licence, in the commit that adds it.

@@ -36,7 +36,10 @@ Green and the wagon; Carr Lane; Langrigg with its school; Howe Bank) and The Hei
 blocks; allotments, the cemetery, the Fair Field and Cob Close on the southern edge; farms,
 woods and lanes all round; Skelby Moor to the north-west with the Raven Howe mast and a trig
 point, Blea Rigg to the south-west with the ruined engine house; the brick Skelby Viaduct over
-the beck's gill west of town. Three main roads (Langrigg Road, Moor Road - High Street - Staithe
+the beck's gill west of town; The Quarry on the west fields between them (a hill modelled on
+Roseberry Topping, `network.txt` `hill`, `docs/ROSEBERRY.md`, scenario `quarry`), its collapsed
+face to Moor Road, Keld Wood below it, the shooting box on its shoulder, a car park on Keld Lane
+and a saddle to Blea Rigg's raised north end. Three main roads (Langrigg Road, Moor Road - High Street - Staithe
 Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landmarks`, `border`,
 `far`.
 
@@ -205,3 +208,39 @@ Still wrong, roughly by how much it shows:
 - [ ] **M11 The map files are edited as text.** A painter for `network.txt` (roads, districts,
   places over the heights) would make design faster than editing points and redrawing the
   picture.
+- [x] **M15 Far landmarks without a longer draw distance.** The Quarry raised the camera's far
+  plane from 2.4 to 3.2 km for every view to show the hill from the pier. Done: back to 2.4 km
+  (`webgpu/src/sky.rs`). In Bevy 0.20 the far plane only bounds the culling frustum, and neither
+  the CPU nor the GPU culling tests it (`intersect_far: false`; five planes in
+  `mesh_preprocess`) under a projection with no far plane, so it never cut anything off nor
+  cost anything. What is drawn far off is the core's: the skyline, `town::skyline_cells` (every
+  `hill`'s tiles and the tiles of any kind in `far::SKYLINE_KINDS`: the cooling towers, Raven
+  Howe's mast or The Heights would each be one line), drawn from anywhere as a layer of nodes of
+  its own (`render::far` nodes 7 and 8), culled as a whole when out of view. Measured with
+  `harness/gpu/gpuprobe.mjs` at the report's eight spots (1280x720, Studio, A/B/C/A): mean frame
+  6.57 ms for the Quarry as it was (3.2 km; the two runs 6.54 and 6.60), 6.75 with only the
+  plane at 2.4 km, 6.68 with the plane and the skyline layer: all within the run-to-run spread
+  (up to 0.7 ms a spot); draws and triangles the same. The `quarry` shots from Carr Lane Rec,
+  the bypass, Moor Road and Howe Top are the same before and after. Test
+  `the_skyline_is_drawn_beyond_the_square_as_a_layer_of_its_own`.
+- [x] **M16 Placement that does not hang on road numbering.** Five new roads numbered the
+  edges afresh and lamps' sides, bins, postboxes, kerb cars, the houses' kinds and the traffic's
+  draws moved all over the town. Done: every chance choice draws on a key from where the thing
+  is (`Net::ekey`, `nkey`, `plot_key`, `place_key`), plots are laid out in key order, the
+  network's spatial squares sit on a fixed lattice, and traffic, people and the police pick
+  among the roads about in key order. Test `placement_is_stable_under_a_far_road` (a lane 2.6
+  km off put first in `network.txt`, in a process of its own: every street and landmark golden
+  tile the same near and far, the same kerb cars). Goldens re-blessed once, "stable placement
+  keys". MAP.md "Plots" says to key anything new the same way.
+- [x] **M17 Nothing stands in a carriageway.** The renumbering showed a lamp 0.1 m into Seam
+  Row and a Mini pushing on through a jam into kerb cars. Done, in general:
+  `nothing_stands_in_a_carriageway` (every bin, postbox, noticeboard, bench and car-park car off
+  every carriageway, every kerb car out of every road but its own and on its own side of it,
+  over every tile beside a road with pavements, lamps or kerb cars: 824 tiles) and
+  `every_sign_and_post_keeps_off_the_carriageway` now over the same tiles. They found a bench in
+  Burnhope Grove (a street across a park: trees and benches now keep 1 m off every road) and two
+  telephone poles of Leazes Gate in Moor Road (a pole that would stand in another road is left
+  out). Pushing on never ignores a kerb car in its way (`sim/cars.rs`; Back Staithe Street's dead
+  end still caught two cars a little over a metre off their line):
+  `pushing_on_never_drives_into_a_kerb_car`, 8 seeds x 3 spots (by the Post Office, Garnet
+  Street, Back Staithe Street) x 2 minutes.

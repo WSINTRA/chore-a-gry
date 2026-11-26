@@ -144,8 +144,28 @@ impl C<'_> {
                 }
                 Effect::Burn(on, ..) => self.subject(sc, line, on),
                 Effect::Board(v) => self.vehicle(sc, line, v),
+                Effect::Play(who) => self.playable(f, line, who),
+                Effect::Lead(horse, m) => {
+                    if !["cob", "mare"].contains(&horse.as_str()) {
+                        self.err(f, line, format!("lead: a horse of The Green is `cob` or `mare`, not \"{}\"", horse));
+                    }
+                    if sc.mark(m).is_none() {
+                        self.err(f, line, format!("unknown mark \"{}\"", m));
+                    }
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// PLAY-AS HOOK: someone the player can be: Ladjo, or a cast member with a model of their own
+    /// (`person:<name>`), who is on the shared rig and moves as he does.
+    fn playable(&mut self, file: &str, line: usize, id: &str) {
+        match self.story.cast(id).map(|k| &k.look) {
+            Some(Look::Player) => {}
+            Some(Look::Ped(l)) if l & crate::sim::NAMED_LOOK != 0 => {}
+            Some(_) => self.err(file, line, format!("play: \"{}\" has no model of their own to play as (a `person:<name>` look in story/cast.txt)", id)),
+            None => self.err(file, line, format!("play: unknown character \"{}\" (story/cast.txt)", id)),
         }
     }
 
@@ -156,21 +176,22 @@ impl C<'_> {
         }
     }
 
-    /// A cast member who must be in the scene (placed on a mark); Ladjo always is.
+    /// A cast member who must be in the scene (placed on a mark); Ladjo always is, and so is
+    /// whoever the scene is played as (`play`).
     fn placed(&mut self, sc: &Scene, line: usize, id: &str) {
-        if id == "ladjo" {
+        if id == "ladjo" || id == sc.me() {
             return;
         }
         if self.story.cast(id).is_none() {
             self.err(&sc.file, line, format!("unknown character \"{}\" (story/cast.txt)", id));
-        } else if !sc.cast.iter().any(|p| p.cast == id) {
+        } else if !sc.barks && !sc.cast.iter().any(|p| p.cast == id) {
             self.err(&sc.file, line, format!("\"{}\" is not in this scene: add a `cast {} at <mark>` line", id, id));
         }
     }
 
     /// Something a shot or a label can be on: a character in the scene, a mark or a vehicle.
     fn subject(&mut self, sc: &Scene, line: usize, id: &str) {
-        let ok = id == "ladjo" || sc.cast.iter().any(|p| p.cast == id) || sc.mark(id).is_some() || sc.vehicles.iter().any(|v| v.id == id);
+        let ok = id == "ladjo" || id == sc.me() || sc.cast.iter().any(|p| p.cast == id) || sc.mark(id).is_some() || sc.vehicles.iter().any(|v| v.id == id);
         if !ok {
             self.err(&sc.file, line, format!("\"{}\" is not a character in the scene, a mark or a vehicle", id));
         }
@@ -191,8 +212,13 @@ pub(crate) fn flags_set(story: &Story) -> BTreeSet<String> {
     let mut v = BTreeSet::new();
     let mut add = |fx: &[Effect]| {
         for e in fx {
-            if let Effect::Flag(f) = e {
-                v.insert(f.clone());
+            match e {
+                Effect::Flag(f) => {
+                    v.insert(f.clone());
+                }
+                // (as many as the run has front pages: any of them)
+                Effect::Gazette => v.extend((1..=crate::record::MAX_PAGES).map(|k| format!("gazette.{k}"))),
+                _ => {}
             }
         }
     };
@@ -222,6 +248,8 @@ pub(crate) fn flags_set(story: &Story) -> BTreeSet<String> {
             }
         }
     }
+    // (and the calendar of the week before the fair sets its own: `director/days.rs`)
+    v.extend(super::director::calendar_flags());
     for sc in &story.scenes {
         for d in &sc.dialogues {
             for it in &d.items {
@@ -348,9 +376,12 @@ pub fn check(story: &Story) -> Report {
                 c.err(f, sc.line, format!("unknown music cue \"{}\"", m));
             }
         }
+        if let Some((who, line)) = &sc.play {
+            c.playable(f, *line, who);
+        }
         match &sc.start {
             Some(Start::At(m) | Start::Teleport(m)) if sc.mark(m).is_none() => c.err(f, sc.line, format!("start: unknown mark \"{}\"", m)),
-            None => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
+            None if !sc.barks => c.err(f, sc.line, "the scene needs a `start <mark>` line"),
             _ => {}
         }
 
@@ -397,6 +428,14 @@ pub fn check(story: &Story) -> Report {
             }
             c.face(sc, pr.line, &pr.face);
         }
+        if let Some((m, line)) = &sc.backdrop {
+            if sc.mark(m).is_none() {
+                c.err(f, *line, format!("unknown mark \"{}\"", m));
+            }
+            if !sc.stages.iter().any(|st| matches!(st.verb, Verb::Fight { .. } | Verb::Bout { .. })) {
+                c.warn(f, *line, "`backdrop` is for a scene's fight, and this scene has none".to_string());
+            }
+        }
         for (m, r, _, line) in &sc.clear {
             if sc.mark(m).is_none() {
                 c.err(f, *line, format!("unknown mark \"{}\"", m));
@@ -425,8 +464,8 @@ pub fn check(story: &Story) -> Report {
             }
             c.face(sc, p.line, &p.face);
             if let Some(v) = &p.on {
-                if p.cast != "ladjo" {
-                    c.err(f, p.line, "only Ladjo can be sat on a vehicle (`on`)");
+                if p.cast != "ladjo" && p.cast != sc.me() {
+                    c.err(f, p.line, "only the player (Ladjo, or whom the scene is played as) can be sat on a vehicle (`on`)");
                 }
                 if !sc.vehicles.iter().any(|x| &x.id == v) {
                     c.err(f, p.line, format!("unknown vehicle \"{}\"", v));
@@ -563,6 +602,25 @@ pub fn check(story: &Story) -> Report {
                         c.text(f, e.line, a, true);
                         c.text(f, e.line, b, true);
                     }
+                    // RECORD HOOK: the run's front pages and Abraham's answers (`record.rs`):
+                    // every answer a page may call for must be a line of the scene
+                    Ev::Gazette { n, secs } if !(1..=crate::record::MAX_PAGES).contains(n) || *secs <= 0.0 => {
+                        c.err(f, e.line, format!("gazette <n> <secs>: n is a page from 1 to {}, secs more than 0", crate::record::MAX_PAGES))
+                    }
+                    Ev::Answer { n } if !(1..=crate::record::MAX_PAGES).contains(n) => c.err(f, e.line, format!("answer <n>: n is a page from 1 to {}", crate::record::MAX_PAGES)),
+                    Ev::Answer { .. } => {
+                        for key in crate::record::ANSWER_KEYS {
+                            match sc.line_by_key(key) {
+                                None => c.err(f, e.line, format!("answer: the Gazette's pages may call for the line \"{}\", which this scene does not have (record::ANSWER_KEYS)", key)),
+                                Some(l) => {
+                                    if !l.then.is_empty() || l.cond.is_some() {
+                                        c.err(f, l.line, format!("the answer \"{}\" has an `if` or `then`: an answer is chosen by the run, not the story", key));
+                                    }
+                                    used_lines.insert(key.to_string());
+                                }
+                            }
+                        }
+                    }
                     Ev::Drive { vehicle, from, to, .. } => {
                         c.vehicle(sc, e.line, vehicle);
                         for m in from.iter().chain(std::iter::once(to)) {
@@ -598,7 +656,7 @@ pub fn check(story: &Story) -> Report {
         let mut sids = BTreeSet::new();
         let mut used_d = BTreeSet::new();
         let mut used_c = BTreeSet::new();
-        if sc.stages.is_empty() {
+        if sc.stages.is_empty() && !sc.barks {
             c.err(f, sc.line, "the scene has no stages");
         }
         for st in &sc.stages {
@@ -689,7 +747,12 @@ pub fn check(story: &Story) -> Report {
         }
         for d in &sc.dialogues {
             let in_cut = d.items.iter().all(|it| matches!(it, DItem::Line(l) if used_lines.contains(&l.key)));
-            if !used_d.contains(&d.id) && !in_cut {
+            if sc.barks {
+                // (a bark is said by the one it is named after: `director/days.rs`)
+                if story.cast(&d.id).is_none() {
+                    c.err(f, d.line, format!("barks: the dialogue \"{}\" must be named after who says it (story/cast.txt)", d.id));
+                }
+            } else if !used_d.contains(&d.id) && !in_cut {
                 c.warn(f, d.line, format!("the dialogue \"{}\" is not played by any stage or cut", d.id));
             }
         }

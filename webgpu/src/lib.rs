@@ -284,7 +284,11 @@ fn load_step(c: &mut Client, mats: &mut mats::Mats, materials: &mut Assets<Stand
         break;
     }
     }
-    js::loading((l.done as f32 / l.total as f32).min(0.99));
+    // (nothing is counted until the texture index is in and the downloads are asked for: 0/0
+    // would show as 99% and then fall back)
+    if l.total > 0 {
+        js::loading((l.done as f32 / l.total as f32).min(0.99));
+    }
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]

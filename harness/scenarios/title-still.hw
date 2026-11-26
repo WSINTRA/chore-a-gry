@@ -1,0 +1,9 @@
+# The still behind the title screen (executor-wasm/title/varder-at-dawn.jpg): the wagon and the cob on the green, among the Garth's houses, at first light; 1920x1080, no HUD. Made from shot `varder-at-dawn` with `sips -s format jpeg -s formatOptions 74`. (The trap on Raven Gill Lane with a car behind it was tried too: the heather goes to mush close up.)
+size 1920 1080
+hud off
+tp -44 -44 0
+time 5.3
+wait 2
+photo -49 1.5 -64 -55 2.4 -53
+wait 1.5
+shot varder-at-dawn

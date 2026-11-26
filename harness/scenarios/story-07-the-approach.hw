@@ -121,10 +121,112 @@ wait 0.7
 story next
 wait 0.7
 story next
+until story_n >= 8 60
+# stage war (cut 9)
+until story_mode == cut 10
+story seek 3.60
+wait 0.3
+story seek 3.60
+wait 0.9
+shot 09-war-war-01-xwide-fire
+story seek 11.52
+wait 0.3
+story seek 11.52
+wait 0.9
+shot 09-war-war-02-wide-ladjo-abraham
+story seek 18.80
+wait 0.3
+story seek 18.80
+wait 0.9
+shot 09-war-war-03-full-ladjo
+story seek 31.70
+wait 0.3
+story seek 31.70
+wait 0.9
+shot 09-war-war-04-close-abraham
+story seek 49.50
+wait 0.3
+story seek 49.50
+wait 0.9
+shot 09-war-war-05-close-abraham
+story seek 60.66
+wait 0.3
+story seek 60.66
+wait 0.9
+shot 09-war-war-06-full-fire
+story seek 64.92
+wait 0.3
+story seek 64.92
+wait 0.9
+shot 09-war-war-07-full-ladjo
+story seek 75.84
+wait 0.3
+story seek 75.84
+wait 0.9
+shot 09-war-war-08-close-abraham
+story seek 88.82
+wait 0.3
+story seek 88.82
+wait 0.9
+shot 09-war-war-09-medium-abraham
+story seek 104.08
+wait 0.3
+story seek 104.08
+wait 0.9
+shot 09-war-war-10-close-abraham
+story seek 118.30
+wait 0.3
+story seek 118.30
+wait 0.9
+shot 09-war-war-11-full-fire
+story seek 125.00
+wait 0.3
+story seek 125.00
+wait 0.9
+shot 09-war-war-12-full-ladjo
+story seek 132.46
+wait 0.3
+story seek 132.46
+wait 0.9
+shot 09-war-war-13-close-abraham
+story seek 150.60
+wait 0.3
+story seek 150.60
+wait 0.9
+shot 09-war-war-14-medium-ladjo-abraham
+story seek 164.62
+wait 0.3
+story seek 164.62
+wait 0.9
+shot 09-war-war-15-close-abraham
+story seek 170.82
+wait 0.3
+story seek 170.82
+wait 0.9
+shot 09-war-war-16-medium-abraham
+story seek 175.72
+wait 0.3
+story seek 175.72
+wait 0.9
+shot 09-war-war-17-full-ladjo
+story seek 180.72
+wait 0.3
+story seek 180.72
+wait 0.9
+shot 09-war-war-18-full-fire
+story seek 191.32
+wait 0.3
+story seek 191.32
+wait 0.9
+shot 09-war-war-19-xwide-fire
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
 # the scene is done and has left its mark
 until story_done ~ 07-the-approach 20
 wait 1.0
-shot 09-end
+shot 10-end
 expect story_flags ~ approach.camp
 expect story_known ~ grigatem
 expect story_known ~ patrin

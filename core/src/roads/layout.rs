@@ -59,6 +59,33 @@ pub struct Area {
     pub(crate) bb: (f32, f32, f32, f32),
 }
 
+/// A shape put on the lie of the land (`rise <metres> <reach> : points`): the ground raised by
+/// `h` metres along the line through the points (lowered where `h` is negative), easing to
+/// nothing `reach` metres either side, with a rounded crest; one point makes a knoll or a dip.
+/// The fold in the moor at Raven Gill is made of these.
+#[derive(Clone, Debug)]
+pub struct Rise {
+    pub(crate) h: f32,
+    pub(crate) reach: f32,
+    pub(crate) pts: Vec<P>,
+    pub(crate) bb: (f32, f32, f32, f32),
+}
+
+impl Rise {
+    /// How much it raises the land at a point.
+    pub(crate) fn at(&self, p: P) -> f32 {
+        let r = self.reach;
+        if p[0] < self.bb.0 - r || p[0] > self.bb.2 + r || p[1] < self.bb.1 - r || p[1] > self.bb.3 + r {
+            return 0.0;
+        }
+        let d = if self.pts.len() == 1 { dist(p, self.pts[0]) } else { self.pts.windows(2).map(|w| seg_dist(p, w[0], w[1]).0).fold(f32::MAX, f32::min) };
+        if d >= r {
+            return 0.0;
+        }
+        self.h * (1.0 - crate::math::smooth01(d / r))
+    }
+}
+
 /// A named place: a landmark on a site of its own beside a road, or just a name on the map.
 pub struct Place {
     /// A `plan::Kind` key (`church`, `pub`, `farm` ...) or one of the new ones: `prison`,
@@ -97,6 +124,10 @@ pub struct Layout {
     pub(crate) bridges: Vec<P>,
     /// The two ends of each viaduct: the road between them is carried level over the land.
     pub(crate) viaducts: Vec<(P, P)>,
+    /// Shapes put on the land (`Rise`).
+    pub(crate) rises: Vec<Rise>,
+    /// Authored hills on the land (`hill::Hill`): The Quarry.
+    pub(crate) hills: Vec<super::hill::Hill>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -247,7 +278,7 @@ pub(crate) fn free_site(kind: &str) -> bool {
 /// The site sizes of the kinds of place that take one (half the side of the square).
 fn site_half(kind: &str) -> f32 {
     match kind {
-        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" | "phonebox" | "door" | "gate" => 0.0,
+        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" | "phonebox" | "door" | "gate" | "folly" => 0.0,
         _ => 32.0,
     }
 }
@@ -339,6 +370,18 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
                 let seed = name.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619));
                 out.layout.districts.push(District { pattern, bb: bbox(&pts), name, poly: pts, params, seed });
             }
+            "rise" => {
+                need(1)?;
+                let h: f32 = w.get(1).and_then(|t| t.parse().ok()).ok_or_else(|| err("rise needs a height in metres"))?;
+                let reach: f32 = w.get(2).and_then(|t| t.parse().ok()).filter(|r: &f32| *r > 0.0).ok_or_else(|| err("rise needs a reach in metres"))?;
+                out.layout.rises.push(Rise { h, reach, bb: bbox(&pts), pts });
+            }
+            "hill" => {
+                let name = w.get(1).ok_or_else(|| err("a hill needs a name"))?;
+                let p = w.get(2).and_then(|t| pt(t)).ok_or_else(|| err("a hill needs its summit's point"))?;
+                let profile = w.get(3).ok_or_else(|| err("a hill needs a profile (core/map/<profile>.txt)"))?;
+                out.layout.hills.push(super::hill::Hill::new(name, p, profile).map_err(|e| err(&e))?);
+            }
             "area" => {
                 need(3)?;
                 out.layout.areas.push(Area { kind: w.get(1).ok_or_else(|| err("an area needs a kind"))?.clone(), name: w.get(2).cloned().unwrap_or_default(), bb: bbox(&pts), poly: pts });
@@ -379,6 +422,10 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
         if layout.districts.iter().any(|d| d.contains(p) || (p[0] > d.bb.0 - 60.0 && p[0] < d.bb.2 + 60.0 && p[1] > d.bb.1 - 60.0 && p[1] < d.bb.3 + 60.0 && poly_dist(&d.poly, p) < 60.0)) || layout.area_at(p).is_some() {
             return None;
         }
+        // (no lane over a hill: its point is moved off, or dropped)
+        if layout.hills.iter().any(|hl| hl.keeps(p, 160.0)) {
+            return None;
+        }
         if crate::world::ruggedness(p[0], p[1]) > 0.5 && (h >> 20) % 3 != 0 {
             return None;
         }
@@ -407,7 +454,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
                 let mut run: Vec<P> = vec![];
                 let n = line.len();
                 for (i, pp) in line.iter().enumerate() {
-                    let inside = layout.district_at(*pp).is_some();
+                    let inside = layout.district_at(*pp).is_some() || layout.hills.iter().any(|hl| hl.keeps(*pp, 0.0));
                     if !inside {
                         run.push(*pp);
                     }
@@ -485,7 +532,7 @@ fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
 
 /// A track from each farm (and the like) to the nearest road.
 fn tracks(ctx: &mut Ctx, layout: &Layout) {
-    for (k, pl) in layout.places.iter().enumerate() {
+    for pl in layout.places.iter() {
         if !matches!(pl.kind.as_str(), "farm" | "enginehouse" | "mast") {
             continue;
         }
@@ -494,7 +541,7 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
         if d < 26.0 || d > 900.0 {
             continue;
         }
-        let h = hash(k as i32, 7, 303);
+        let h = hash(name_key(&pl.name), 7, 303);
         let perp = left(unit(sub(q, p)));
         // a farm's from the gate in front of its yard (it ran out through the barn when the
         // road was behind it)
@@ -505,6 +552,13 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
 }
 
 /// Builds the whole network from the text of `network.txt`.
+/// A key for a name (a named place's), not hanging on where it comes in `network.txt`
+/// (`Net::place_key`).
+pub(crate) fn name_key(name: &str) -> i32 {
+    let h = name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
+    hash(h as i32, 0, 0x0e06_e5a4) as i32
+}
+
 pub fn build(text: &str) -> Result<Net, String> {
     let mut ctx = Ctx::new();
     let Parsed { mut layout, roads, tags } = parse(text, &mut ctx)?;
@@ -905,7 +959,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
         }
     }
     let mut order: Vec<u32> = (0..net.edges.len() as u32).collect();
-    order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), *e));
+    order.sort_by_key(|e| (net.edges[*e as usize].class.rank(), net.ekey(*e), *e));
     for e in order {
         let ed = &net.edges[e as usize];
         if matches!(ed.class, Class::Alley | Class::Track | Class::Dual) {
@@ -935,7 +989,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                 if kind == PlotKind::Semi {
                     // on a council estate a short terrace about every other time, and here and
                     // there a garage court (not on the main roads)
-                    let h = hash(e as i32, (s * 0.25) as i32 + if side > 0.0 { 0 } else { 5000 }, 79);
+                    let h = hash(net.ekey(e), (s * 0.25) as i32 + if side > 0.0 { 0 } else { 5000 }, 79);
                     if h % 100 < 55 && s != no_row {
                         kind = PlotKind::Row;
                     } else if h % 100 > 95 && ed.class == Class::Estate {
@@ -944,7 +998,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                 }
                 // a corner shop at the end of a terraced street where it meets another, one
                 // corner in three
-                if kind == PlotKind::Terrace && ed.class != Class::Path && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(e as i32, side as i32, 87) % 3 == 0 {
+                if kind == PlotKind::Terrace && ed.class != Class::Path && run == 0 && s < ed.ta + 1.5 && net.nodes[ed.a as usize].out.len() >= 3 && hash(net.ekey(e), side as i32, 87) % 3 == 0 {
                     kind = PlotKind::Shop;
                 }
                 let (mut w, _, mut gap) = kind.size();
@@ -955,7 +1009,7 @@ fn plots(net: &mut Net, ctx: &Ctx) {
                     _ => gap,
                 };
                 // and every other short terrace is of six
-                if kind == PlotKind::Row && hash(e as i32, (s * 0.25) as i32, 83) % 2 == 0 {
+                if kind == PlotKind::Row && hash(net.ekey(e), (s * 0.25) as i32, 83) % 2 == 0 {
                     w = 36.0;
                 }
                 if s + w > end {

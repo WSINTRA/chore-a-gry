@@ -15,7 +15,7 @@ title "The warehouse"
 act 3
 beat 10
 draft
-needs 09-the-exchange
+needs 09-the-horsebox
 time 1.5
 start captive teleport
 
