@@ -1539,13 +1539,26 @@ def write_png(path, a, alpha=False):
 
 
 # ---- the baked look: what the game gets
-def baked_material(name, col_img, nrm_img=None, orm_img=None, rough=0.8):
+def baked_material(name, col_img, nrm_img=None, orm_img=None, rough=0.8, cull=False):
     """Principled material from the shipped maps. Without the normal and roughness maps it is the
-    old look: colour only, one roughness everywhere, no metal."""
+    old look: colour only, one roughness everywhere, no metal. `cull` leaves the back of every
+    face out, as the game draws people (only vehicles are drawn from both sides): a gap in the
+    clothes then shows what is behind the figure, as it will in the game, instead of the inside
+    of the cloth."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
+    if cull:
+        m.use_backface_culling = True
+        out = nt.nodes["Material Output"]
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(geo.outputs["Backfacing"], mix.inputs[0])
+        nt.links.new(bsdf.outputs[0], mix.inputs[1])
+        nt.links.new(clear.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
     t = nt.nodes.new("ShaderNodeTexImage")
     t.image = col_img
     nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
@@ -2227,7 +2240,7 @@ def skin_preview(name, poses=("rest", "walk", "run", "sit", "aim", "crouch", "fl
         if data:
             img.colorspace_settings.name = "Non-Color"
         return img
-    mat = baked_material(name + "_skinmat", load("", False), load("_n", True), load("_r", True))
+    mat = baked_material(name + "_skinmat", load("", False), load("_n", True), load("_r", True), cull=True)
     n = len(poses)
     for k, pose in enumerate(poses):
         pose = SKIN_POSES[pose] if isinstance(pose, str) else pose

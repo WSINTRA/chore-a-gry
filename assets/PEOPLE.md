@@ -114,6 +114,34 @@ Notes for wiring:
   (ragged stripe edges), 512 supersampled (what ships) and 1024: the supersampled 512 is clean and
   1024 adds very little. `tex=1024` rebuilds any of them larger (see "Rebuilding").
 
+Nothing see-through: the game draws people with the backs of their faces culled (only vehicles
+are drawn from both sides), so wherever no face is turned towards the camera, what is behind the
+figure shows through. The clothes are open shells over a trunk that is not modelled under them,
+so:
+
+- the layer next to the body (`Body.under`, the shirt) must reach below the foot of any opening
+  over it. Its `keep(a, z)` is asked at the middle of each band of the under-layer (bands at
+  0.975, 1.06, 1.14, 1.24, 1.33, ...), so a waistcoat whose V opens from 1.27 needs the shirt kept
+  down to the band 1.24-1.33 (`z > 1.18` keeps it). Abraham's was trimmed at `z > 1.30` and the
+  allotment showed through his chest at the foot of the V; the lieutenant's polo under his zip and
+  Maureen's blouse between her cardigan's buttons were the same;
+- an open top (`Body.garment` without `closed`) has a facing inside each front edge
+  (`person_kit.FACING` of the way round) and every collar (`stand_collar`, `fold_collar`) is lined
+  (`surface(lining=)`), facing in: past the edge of an open jacket or a collar its inside is
+  seen, not the street;
+- a hat's brim (`person_kit.brim`: the trilby, the custodian helmet) has an underside, and the
+  trilby's crown a lining across it at the band; a flat top (`dome(cap=True)`: the shell suit's
+  flat-top hair) is closed.
+
+`cargo test -p chore_core --release shipped_people_are_not_see_through` looks at every shipped
+skinned figure from all round, level, from a little below and from above, and fails on more than
+a few pixels of 4 mm inside the outline from the hips up with no face turned to the viewer (16
+level or from below; 48 from above, where the gap round the neck inside a collar still shows). To see
+where, render the figure close up in a few poses with the backs culled, on a flat sky (gaps show
+as sky): `node harness/blender.mjs run assets/people.py --port 9879 chest=1 only=abraham
+[poses=rest,sit,flex,aim]` (`assets/out/person_<name>_chest_{front,3q,3qr,back,above}.png`). The
+skinned previews every bake ends with cull the backs too.
+
 ## People: who is who
 
 Every head, the player's included, is one sculpt (`person_kit.head_mass`, `head_detail`,
@@ -167,35 +195,35 @@ dark; the first set were all one pink that burnt out to white in the sun.
 <!-- people -->
 | model | tris | head | skin and hair | hat / hair geometry | build | clothes |
 |---|---|---|---|---|---|---|
-| `person_trackie` | 14044 | `lad` | pale, freckled; mousy crop | white baseball cap; short locks at the sides and nape under it | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
-| `person_shell` | 12347 | `wiry` | black; black flat-top fade | flat top with a sharp edge-up (shaped mesh), sides a painted fade | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
-| `person_stripes` | 13721 | `bloke` | ruddy; dark crop, stubble | `crop`: locks from the crown whorl | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
-| `person_redwhite` | 14506 | `lad` | fair, freckled; ginger crop | dark baseball cap; locks under it | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
-| `person_oldlad` | 15002 | `old` | ruddy, weathered, lined; grey, receding | tweed flat cap; grey locks under it; grey brows with volume | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
-| `person_puffer` | 14628 | `lass` | fair; blonde, scraped back | `pony`: locks drawn to a high ponytail of hanging locks, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
-| `person_coat` | 17732 | `woman` | pale; brown bob with a fringe | `bob`: locks to the jaw, cut square, fringe | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
-| `person_workman` | 14834 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff; locks under it | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
-| `person_hoodie` | 12520 | `lad` | sallow, stubble; dark | hood up (part of the head), a fringe of locks under it | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
-| `person_denim` | 16232 | `wiry` | brown (South Asian); black curtains | `curtains`: locks parted in the middle, falling forward and aside | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
-| `person_bobby_hivis` | 15799 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss; locks under it | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
-| `person_bobby_jumper` | 15735 | `wiry` | pale; ginger crop | custodian helmet; locks under it | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
-| `person_armed` | 18410 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip; locks under it | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
-| `person_abraham` | 17730 | `abraham` | olive, weathered (forehead, nose, cheekbones), deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front, sat down to a finger over the brows; white locks over the ears and to the collar; white brows with volume | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
-| `person_sophi` | 16110 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | `bun`: locks swept from the parting to a bun of wound locks, a strand loose at the temple | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
-| `person_maureen` | 16806 | `maureen` | pale, rosy, lined; grey hair set in soft curls | `curls`: curled locks over a close layer | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
-| `person_lieutenant` | 14354 | `lieutenant` | sallow, high colour, stubbled; brown number-two crop | `number2`: a close layer with short flat tufts | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
-| `person_mallone` | 23070 | `mallone` | pale with high colour, a full fleshy face, jowls, a soft double chin; short greying hair going back at the temples; brows with volume | `crop`: short back and sides, a little more on top | big and soft all through (waist 1.16, hips 1.12, depth 1.42, a 16.5 cm belly, chest, seat): the width in the flanks, against which the arms hang on the shared skeleton, and the rest forward; thick neck and limbs, soft hands | long camel cashmere overcoat (skirt halves on the thighs) open over a charcoal suit whose jacket no longer meets over the belly, and a pale blue shirt with a fine stripe and buttons, open at the neck; gold chain at the throat, heavy gold watch (left wrist), gold signet ring (right hand, third finger, on its bone); polished black shoes |
-| `person_constable` | 15783 | `constable` | ruddy; brown crop | custodian helmet; locks under it | solid | as `person_bobby_hivis` |
-| `person_lad_one` | 13476 | `lad_one` | fair, freckled; bleached number-two crop | `number2` | slim | bottle-green and navy two-tone cagoule zipped to a stand collar; grey joggers; black trainers |
-| `person_lad_two` | 14821 | `lad_two` | ruddy-fair, stubbled; dark brown crop | `crop` | average, a little chest | black leather jacket open over a burgundy polo shirt; stonewashed jeans; white trainers |
-| `person_dealer` | 15960 | `dealer` | ruddy, weathered, lined; grey, receding | brown check flat cap; grey locks under it; grey brows with volume | solid, a little belly | olive-brown waxed cotton jacket with bellows pockets, buttons and a corduroy collar over a green-check shirt; fawn cords; brown boots |
-| `person_brenda` | 19240 | `brenda` | fair, rosy, lined; dyed auburn bob | `bob` | female, fuller | navy quilted body-warmer over a raspberry fleece with a stand collar; canvas money pouch at the waist; dark slacks; black flat shoes |
-| `person_pensioner` | 17298 | `woman` | pale, rosy, deeply lined; white hair set in soft curls | `curls`; thin-rimmed glasses | female, fuller, small (drawn 0.90) | pale blue belted raincoat to below the knee (skirt halves on the thighs) over a print blouse; tan tights; brown flat shoes; pulls the tartan shopping trolley (`prop_folk` `shoptrolley`) |
-| `person_mum` | 15204 | `lass` | light brown; dark curly hair in a ponytail, gold hoops | `pony` with a black scrunchie | female | teal zip fleece with a purple yoke over a white T-shirt; black leggings; white trainers; pushes the pram (`prop_folk` `pram`) |
-| `person_postie` | 13574 | `bloke` | dark brown, lined; grizzled number-two crop | `number2` | solid, a little belly | pale blue short-sleeved shirt; navy shorts, dark socks, black shoes; a big red canvas bag on his left hip, its strap over his right shoulder (no badge or lettering) |
-| `person_headscarf` | 15784 | `woman` | brown (South Asian), lined; black hair under the scarf | a dark red print headscarf (`hood`) tied under the chin, its ends wrapped round the neck | female, fuller | long oatmeal cardigan open over a long print kameez (skirt halves) and loose cream trousers; flat shoes; a carrier bag of shopping in each hand (rigid on the forearms) |
-| `person_goth` | 19304 | `lass` | very pale; long black hair with a heavy fringe; kohl, plum lips | `bob` to the shoulders; Walkman headphones over it | female, slight | black jumper with long sleeves over her hands; short dark tartan skirt (skirt halves); purple and black striped tights; tall black boots; the Walkman at her waist and its lead |
-| `person_busker` | 16728 | `wiry` | fair and ruddy, weathered; brown hair to the collar, a week's stubble | `curtains` | average | dark red and black check shirt open over a grey T-shirt; faded jeans; brown boots; plays the guitar (`prop_folk` `guitar`), its case open on the pavement (`case`) |
+| `person_trackie` | 14844 | `lad` | pale, freckled; mousy crop | white baseball cap; short locks at the sides and nape under it | slim | navy tracksuit, two white stripes down arms and legs, zip, funnel collar; white T-shirt; white trainers |
+| `person_shell` | 13189 | `wiry` | black; black flat-top fade | flat top with a sharp edge-up (shaped mesh), sides a painted fade | average | purple and teal shell suit with a white diagonal flash; white trainers with teal flashes |
+| `person_stripes` | 14015 | `bloke` | ruddy; dark crop, stubble | `crop`: locks from the crown whorl | heavy, belly | black-and-white striped football shirt worn loose, short sleeves; faded jeans; white trainers |
+| `person_redwhite` | 14796 | `lad` | fair, freckled; ginger crop | dark baseball cap; locks under it | average | red-and-white striped football shirt; black shorts over bare legs; white socks with a red band; white trainers |
+| `person_oldlad` | 15863 | `old` | ruddy, weathered, lined; grey, receding | tweed flat cap; grey locks under it; grey brows with volume | heavy: belly, wide waist | beige zip anorak with pocket flaps over a check shirt; grey creased trousers; brown shoes |
+| `person_puffer` | 15412 | `lass` | fair; blonde, scraped back | `pony`: locks drawn to a high ponytail of hanging locks, scrunchie, gold hoops | female | pink quilted puffer jacket with a deep collar; black leggings; white trainers, white socks |
+| `person_coat` | 18628 | `woman` | pale; brown bob with a fringe | `bob`: locks to the jaw, cut square, fringe | female, fuller | camel long coat (belt, buttons, back vent; skirt halves on the thighs) over a striped scarf; dark tights; black court shoes; shoulder bag |
+| `person_workman` | 15664 | `bloke` | tanned, stubbled; dark | dark ribbed beanie with a turned cuff; locks under it | broad | orange hi-vis jacket with two reflective bands, braces and sleeve bands, grimy; dark fleece collar; navy work trousers, dusty knees; tan boots |
+| `person_hoodie` | 12786 | `lad` | sallow, stubble; dark | hood up (part of the head), a fringe of locks under it | slim | grey marl hoodie with pouch pocket and drawstrings; faded jeans; grey trainers |
+| `person_denim` | 17046 | `wiry` | brown (South Asian); black curtains | `curtains`: locks parted in the middle, falling forward and aside | average | denim jacket open over a white T-shirt, brass studs, pocket flaps; black jeans; black boots |
+| `person_bobby_hivis` | 16879 | `bloke` | fair; brown crop | custodian helmet, plain star plate, boss; locks under it | solid | hi-vis yellow jacket with reflective bands over white shirt and black tie; epaulettes with numerals; lapel radio and lead; black trousers; boots |
+| `person_bobby_jumper` | 16657 | `wiry` | pale; ginger crop | custodian helmet; locks under it | average | dark ribbed NATO jumper with shoulder and elbow patches over white shirt and black tie; epaulettes; radio; duty belt with pouches and baton; black trousers; boots |
+| `person_armed` | 18696 | `bloke` | tanned, stubble; dark | dark ballistic helmet with a short lip; locks under it | big: chest, thick neck | navy overalls, knee and elbow patches; black body armour with pouches and POLICE patches front and back; radio; duty belt; thigh holster (right); gloves, right hand a grip fist; tall boots |
+| `person_abraham` | 19714 | `abraham` | olive, weathered (forehead, nose, cheekbones), deeply lined; white hair, white stubble | soft dark felt hat with a band, brim down at the front, sat down to a finger over the brows; white locks over the ears and to the collar; white brows with volume | spare, slight belly | brown tweed jacket over a dark waistcoat with buttons and a striped collared shirt; dark green neckerchief knotted at the throat; dark trousers; brown boots |
+| `person_sophi` | 17024 | `sophi` | olive; dark hair drawn back from a side parting into a low bun | `bun`: locks swept from the parting to a bun of wound locks, a strand loose at the temple | female | navy cotton work jacket open over a grey jumper; jeans; short brown boots |
+| `person_maureen` | 18071 | `maureen` | pale, rosy, lined; grey hair set in soft curls | `curls`: curled locks over a close layer | female, fuller | lilac cardigan with buttons over a print blouse; slate slacks; brown flat shoes |
+| `person_lieutenant` | 15610 | `lieutenant` | sallow, high colour, stubbled; brown number-two crop | `number2`: a close layer with short flat tufts | broad, thick neck | olive flight jacket with ribbed hem and collar, half zipped over a black polo shirt; black jeans; black boots |
+| `person_mallone` | 24540 | `mallone` | pale with high colour, a full fleshy face, jowls, a soft double chin; short greying hair going back at the temples; brows with volume | `crop`: short back and sides, a little more on top | big and soft all through (waist 1.16, hips 1.12, depth 1.42, a 16.5 cm belly, chest, seat): the width in the flanks, against which the arms hang on the shared skeleton, and the rest forward; thick neck and limbs, soft hands | long camel cashmere overcoat (skirt halves on the thighs) open over a charcoal suit whose jacket no longer meets over the belly, and a pale blue shirt with a fine stripe and buttons, open at the neck; gold chain at the throat, heavy gold watch (left wrist), gold signet ring (right hand, third finger, on its bone); polished black shoes |
+| `person_constable` | 16857 | `constable` | ruddy; brown crop | custodian helmet; locks under it | solid | as `person_bobby_hivis` |
+| `person_lad_one` | 14102 | `lad_one` | fair, freckled; bleached number-two crop | `number2` | slim | bottle-green and navy two-tone cagoule zipped to a stand collar; grey joggers; black trainers |
+| `person_lad_two` | 15563 | `lad_two` | ruddy-fair, stubbled; dark brown crop | `crop` | average, a little chest | black leather jacket open over a burgundy polo shirt; stonewashed jeans; white trainers |
+| `person_dealer` | 16762 | `dealer` | ruddy, weathered, lined; grey, receding | brown check flat cap; grey locks under it; grey brows with volume | solid, a little belly | olive-brown waxed cotton jacket with bellows pockets, buttons and a corduroy collar over a green-check shirt; fawn cords; brown boots |
+| `person_brenda` | 19798 | `brenda` | fair, rosy, lined; dyed auburn bob | `bob` | female, fuller | navy quilted body-warmer over a raspberry fleece with a stand collar; canvas money pouch at the waist; dark slacks; black flat shoes |
+| `person_pensioner` | 18104 | `woman` | pale, rosy, deeply lined; white hair set in soft curls | `curls`; thin-rimmed glasses | female, fuller, small (drawn 0.90) | pale blue belted raincoat to below the knee (skirt halves on the thighs) over a print blouse; tan tights; brown flat shoes; pulls the tartan shopping trolley (`prop_folk` `shoptrolley`) |
+| `person_mum` | 15806 | `lass` | light brown; dark curly hair in a ponytail, gold hoops | `pony` with a black scrunchie | female | teal zip fleece with a purple yoke over a white T-shirt; black leggings; white trainers; pushes the pram (`prop_folk` `pram`) |
+| `person_postie` | 13670 | `bloke` | dark brown, lined; grizzled number-two crop | `number2` | solid, a little belly | pale blue short-sleeved shirt; navy shorts, dark socks, black shoes; a big red canvas bag on his left hip, its strap over his right shoulder (no badge or lettering) |
+| `person_headscarf` | 16450 | `woman` | brown (South Asian), lined; black hair under the scarf | a dark red print headscarf (`hood`) tied under the chin, its ends wrapped round the neck | female, fuller | long oatmeal cardigan open over a long print kameez (skirt halves) and loose cream trousers; flat shoes; a carrier bag of shopping in each hand (rigid on the forearms) |
+| `person_goth` | 19388 | `lass` | very pale; long black hair with a heavy fringe; kohl, plum lips | `bob` to the shoulders; Walkman headphones over it | female, slight | black jumper with long sleeves over her hands; short dark tartan skirt (skirt halves); purple and black striped tights; tall black boots; the Walkman at her waist and its lead |
+| `person_busker` | 17390 | `wiry` | fair and ruddy, weathered; brown hair to the collar, a week's stubble | `curtains` | average | dark red and black check shirt open over a grey T-shirt; faded jeans; brown boots; plays the guitar (`prop_folk` `guitar`), its case open on the pavement (`case`) |
 <!-- /people -->
 
 The last six are the townsfolk (`meshgen::FOLK`, after every other file, the later cast's included, so nothing renumbers):
