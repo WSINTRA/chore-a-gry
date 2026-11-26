@@ -1039,7 +1039,7 @@ mod tests {
             let name = n.name(e as u32);
             assert!(!name.is_empty(), "the {} at {:.0}, {:.0} has no name", ed.class.key(), mid[0], mid[1]);
             assert!(name.len() >= 4 && name.chars().next().unwrap().is_uppercase(), "{name:?}");
-            assert!(name.chars().all(|c| crate::tex::glyph_rows(c).is_some() || c == ' '), "{name:?} cannot be written on a sign");
+            assert!(name.to_uppercase().chars().all(|c| crate::signfont::has(c) || c == ' '), "{name:?} cannot be written on a sign");
         }
         assert!(count > 300, "{count} named stretches in town");
         // the names the rest of the game shows: the HUD's street, and the ones the docs promise

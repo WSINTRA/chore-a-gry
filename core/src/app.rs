@@ -83,9 +83,12 @@ pub(crate) fn place_at(x: f32, z: f32) -> Option<&'static str> {
 /// features list their own (`Feature::snapshot_keys`). The page adds the `radio_*` fields
 /// itself. harness/docs/*.md document each (`gN_*` as `g0_*`); the test
 /// `every_snapshot_field_is_listed_and_documented` checks both.
+/// Metres a second to miles an hour: what the player is shown (the sim stays metric).
+pub const MPH: f32 = 3600.0 / 1609.344;
+
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
-    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "fx_stand_ins", "place", "street",
+    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_mph", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "fx_stand_ins", "place", "street",
     // the cars left at the kerb (`sim/parking.rs`)
     "parked", "parked_wrecks", "car_parked", "parked_seen", "cars_gone_in_sight",
     // faces (`face.rs`, read through `Render::mouths`): the player's jaw, and the widest other;
@@ -120,7 +123,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -138,6 +141,7 @@ impl App {
             p.rag.is_some(),
             car.is_some(),
             car.map_or(0.0, |c| c.speed() * 3.6),
+            car.map_or(0.0, |c| c.speed() * MPH),
             car.map_or(0.0, |c| c.hp),
             car.is_some_and(|c| c.upper),
             car.map_or(0.0, |c| world::road_y(c.x, c.z, c.upper)),
@@ -198,7 +202,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"level\":{},\"cool\":{},\"cash\":{},\"weapon\":{},\"ammo\":{},\"hp\":{:.0},\"armor\":{:.0},\"in_car\":{},\"kmh\":{:.0},\"car_hp\":{:.0},\"prompt\":{},\"district\":{},\"x\":{:.1},\"z\":{:.1},\"heading\":{:.3},\"blips\":[",
+            "{{\"level\":{},\"cool\":{},\"cash\":{},\"weapon\":{},\"ammo\":{},\"hp\":{:.0},\"armor\":{:.0},\"in_car\":{},\"mph\":{:.0},\"car_hp\":{:.0},\"prompt\":{},\"district\":{},\"x\":{:.1},\"z\":{:.1},\"heading\":{:.3},\"blips\":[",
             s.heat.level,
             s.heat.level > 0 && s.heat.unseen > 1.5,
             p.cash,
@@ -207,7 +211,8 @@ impl App {
             p.hp,
             p.armor,
             car.is_some(),
-            car.map_or(0.0, |c| c.speed() * 3.6),
+            // the speedo, in mph as a 1998 British car's was (the sim runs in m/s)
+            car.map_or(0.0, |c| c.speed() * MPH),
             car.map_or(0.0, |c| (c.hp / c.kind.spec().hp * 100.0).max(0.0)),
             // (no F prompt while a cut scene or a conversation has him: F moves the talk on)
             crate::json::string(&if self.story.control { String::new() } else { self.story.swap_hud(s.prompt) }),

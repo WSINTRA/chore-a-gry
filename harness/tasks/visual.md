@@ -597,7 +597,15 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   `tower_base` (board-less and tag-less variants) and `core/src/town.rs` `parade0`, `deck_flats0`,
   `tower0` (pick by hash: at most one board a row, one tag a block). Fixed when: no two
   neighbouring bays carry the same board or tag. Size S. Priority Med.
-- [ ] **V44 Place-name boards and street plates are in a dot-matrix bitmap font.** The green
+- [x] **V44 Place-name boards and street plates are in a dot-matrix bitmap font.** Done: every
+  sign lettered in geometry (`Gen::sign`: street plates, fingerposts, the town sign, bus flags, name
+  boards, the landmarks' fascias, the Gazette bills) is now drawn in a stroke font of its own,
+  `core/src/signfont.rs`: a road-sign sans (Transport-like) built as smooth flat ink, mitred corners,
+  bevelled points, square ends, curves in 12-degree steps, in place of a quad per 5 x 7 pixel; the
+  name boards in the same face with slab serifs (`Face::Serif`), as a signwriter paints them.
+  Plates and boards keep their size (and so who walks round them). The painted shop fronts keep the
+  5 x 7 face in their textures, its lowercase `q` redrawn (`p` turned over). Scenarios `signs`,
+  `landmarks`, `shopfronts`. The green
   boards naming places ("Whinney Garth Shops", "Howe Bank Parade", "Staithe Fisheries", "Howe Hill
   Cemetery", "Pigeon Bank Allotments", "St Hilda's Church") and the street plates ("OPAL ROW")
   are lettered in a blocky pixel face that reads as an LED display or a debug label, not a 1998
@@ -646,7 +654,11 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   wreck's tint) and `webgpu/src/mats.rs` (a burnt finish: rust, grey primer, scorched edges, high
   roughness). Fixed when: the wreck shows its body lines and a burnt finish in that shot. Size S.
   Priority Med.
-- [ ] **V48 The speedometer reads km/h.** A 1998 British car's speedo is in mph. Repro: scenario
+- [x] **V48 The speedometer reads km/h.** Done: the HUD's speedo shows mph (`hud_json` `mph`,
+  `app::MPH`; `index.html` `#spd`), the page gives job and marker distances in yards and miles
+  (`fmtDist`), and the snapshot keeps `car_kmh` for the scenarios with a new `car_mph` beside it.
+  The fingerposts were already in miles and the limit roundels read 30 (mph); there is no
+  speeding or speed-camera logic. The sim stays in metres and m/s. A 1998 British car's speedo is in mph. Repro: scenario
   `driving` `01-chase-cam` ("158 km/h"). `executor-wasm/main.js` (`h.kmh`), `index.html` `#spd`;
   the snapshot can keep `car_kmh`. Fixed when: the HUD shows mph. Size S. Priority Med.
 

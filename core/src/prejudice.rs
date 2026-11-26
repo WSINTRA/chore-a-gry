@@ -699,7 +699,7 @@ mod tests {
         assert!(HEADLINES[p.headline()].contains("THUG"));
         assert!(billboards().len() >= 4);
         for h in HEADLINES {
-            assert!(h.chars().all(|c| c == ' ' || crate::tex::glyph_rows(c).is_some()), "{h:?} can be lettered");
+            assert!(h.chars().all(|c| c == ' ' || crate::signfont::has(c)), "{h:?} can be lettered");
         }
         // nothing the HUD says here uses a word the story's rules ban from narration and HUD
         let src = include_str!("prejudice.rs").to_lowercase();
