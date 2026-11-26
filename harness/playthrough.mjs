@@ -1078,7 +1078,9 @@ async function play(browser, base, todo, dir, label) {
             const lim = (await call('clock')) + 5
             do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
           }
-          if (!s.in_car) { await toolFallback('mount', 'walking to his motor and F did not get him in', st.raw); await wait(0.4); await call('tap', 'f'); await wait(1.5) }
+          if (!s.in_car) { await toolFallback('mount', 'walking to his motor and F did not get him in', st.raw); await wait(0.4); await call('tap', 'f'); await wait(1.5); s = await snap() }
+          // (his motor is not there: left at a farm gate on a try before)
+          if (!s.in_car) { await toolFallback('spawn', 'no motor where his motor is kept', 'spawn hatch; mount'); await wait(1.0) }
           break
         }
         case 'mountwalk': {
@@ -1138,8 +1140,11 @@ async function play(browser, base, todo, dir, label) {
           const limit = (await call('clock')) + Number(a[3] ?? 15)
           let ok = false, s
           const s0 = await snap(), n0 = s0.story_n, jl0 = s0.job_last
+          // (the days: a count the scenario waits for one at a time, `job_items == 1`, may be
+          // past it already: each walk to a bale picks one up)
+          const op = opts.days && a[1] === '==' && /^job_(items|stage)$/.test(a[0]) ? '>=' : a[1]
           for (;;) {
-            s = await snap(); ok = compare(s[a[0]], a[1], a[2])
+            s = await snap(); ok = compare(s[a[0]], op, a[2])
             // (the days: the job failed under it, nothing more to wait for)
             if (!ok && opts.days && a[0].startsWith('job') && !s.job && s.job_last !== jl0 && /^(failed|cancelled)/.test(s.job_last || '')) break
             const over = String(s.story_done || '').split(',').includes(sc.id)
@@ -1243,7 +1248,9 @@ async function play(browser, base, todo, dir, label) {
     let s = await awaitUp('before trying again')
     for (let k = 0; k < 120 && (s.search === 'approach' || s.search === 'search'); k++) { await wait(0.25); s = await snap() }
     if (s.in_car) s = await getOut('the days are on foot')
-    if (s.job && s.job !== 'story' && b.kind !== 'job') { await toolFallback('cancel-job', `a ${s.job} job still on keeps the bed and the errands from being offered`, 'job cancel'); s = await snap() }
+    // (a job still on: in the way of the bed and the errands; and the job's block starts again
+    // from the board)
+    if (s.job && s.job !== 'story') { await toolFallback('cancel-job', b.kind === 'job' ? `the ${s.job} job is taken again from the board` : `a ${s.job} job still on keeps the bed and the errands from being offered`, 'job cancel'); s = await snap() }
     // the varder: where the bed is
     await call('cmd', 'story want bed'); await wait(0.3); s = await snap()
     const home = [s.story_want_x, s.story_want_z], far = Math.hypot(home[0] - s.x, home[1] - s.z)
