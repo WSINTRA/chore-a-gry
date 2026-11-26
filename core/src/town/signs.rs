@@ -158,6 +158,12 @@ fn destinations() -> &'static Vec<(String, f32, f32)> {
                     let c = roads::poly_centroid(&a.poly);
                     v.push(("Coble Landing".to_string(), c[0], c[1]));
                 }
+                // the hills: The Quarry, by its car park where it has one
+                for h in &lay.hills {
+                    let park = lay.areas.iter().find(|a| a.name.starts_with("Quarry Car Park")).map(|a| roads::poly_centroid(&a.poly));
+                    let at = park.unwrap_or(h.c);
+                    v.push((h.name.clone(), at[0], at[1]));
+                }
             }
         }
         v
@@ -198,7 +204,7 @@ pub fn fingerpost_arms(ni: u32) -> Vec<(P, String)> {
     let ways: Vec<&Arm> = a.iter().filter(|a| a.class.traffic() && !(n.edges[a.e as usize].oneway)).collect();
     let main = a.iter().any(|a| matches!(a.class, Class::Main | Class::A | Class::Dual));
     let country = n.layout.district_at([nd.x, nd.z]).is_none();
-    let lanes = country && ways.iter().all(|a| matches!(a.class, Class::Lane | Class::A | Class::Main)) && hash(ni as i32, 1, 91) % 2 == 0;
+    let lanes = country && ways.iter().all(|a| matches!(a.class, Class::Lane | Class::A | Class::Main)) && hash(n.nkey(ni), 1, 91) % 2 == 0;
     if a.iter().filter(|a| a.class.traffic()).count() < 3 || !(main || lanes) {
         return out;
     }

@@ -1,0 +1,196 @@
+# Story scene 09-the-horsebox "The horsebox": played start to finish (made by the story pipeline from story/scenes/09-the-horsebox.txt; do not edit)
+story reset
+story start 09-the-horsebox
+until story_scene == 09-the-horsebox 10
+expect story_me == sophi
+wait 1.5
+# stage gillhead (narrate 1)
+wait 1.0
+shot 01-gillhead-narration
+until story_n >= 1 60
+# stage green (ride 2)
+story mount box
+until in_car == true 4
+wait 0.6
+shot 02-green-on-the-box
+story goto
+wait 1.5
+shot 02-green-there
+until story_n >= 2 60
+# stage maureen (talk 3)
+story goto
+until story_control == true 10
+wait 0.9
+shot 03-maureen-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 3 60
+# stage cob (go 4)
+wait 0.5
+shot 04-cob-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 04-cob-there
+until story_n >= 4 60
+# stage loadcob (cut 5)
+until story_mode == cut 10
+story seek 3.00
+wait 0.3
+story seek 3.00
+wait 0.9
+shot 05-loadcob-loadcob-01-medium-sophi
+story seek 12.20
+wait 0.3
+story seek 12.20
+wait 0.9
+shot 05-loadcob-loadcob-02-wide-box
+story seek 19.40
+wait 0.3
+story seek 19.40
+wait 0.9
+shot 05-loadcob-loadcob-03-mclose-sophi
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 5 60
+# stage mare (go 6)
+wait 0.5
+shot 06-mare-objective
+story goto
+until story_mode == cut 10
+story seek 0
+wait 0.3
+story seek 0
+wait 0.9
+shot 06-mare-there
+until story_n >= 6 60
+# stage loadmare (cut 7)
+until story_mode == cut 10
+story seek 2.70
+wait 0.3
+story seek 2.70
+wait 0.9
+shot 07-loadmare-loadmare-01-medium-sophi
+story seek 11.10
+wait 0.3
+story seek 11.10
+wait 0.9
+shot 07-loadmare-loadmare-02-wide-box
+story seek 18.80
+wait 0.3
+story seek 18.80
+wait 0.9
+shot 07-loadmare-loadmare-03-full-sophi
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+until story_n >= 7 60
+# stage garth (ride 8)
+story mount box
+until in_car == true 4
+wait 0.6
+shot 08-garth-on-the-box
+story goto
+wait 1.5
+shot 08-garth-there
+until story_n >= 8 60
+# stage stopped (talk 9)
+story goto
+until story_control == true 10
+wait 0.9
+shot 09-stopped-talk
+wait 0.7
+story next
+until story_mode == choose 60
+wait 0.5
+shot 09-stopped-choice1
+tap 1
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 9 60
+# stage after (narrate 10)
+wait 1.0
+shot 10-after-narration
+until story_n >= 10 60
+# stage moor (ride 11)
+story mount box
+until in_car == true 4
+wait 0.6
+shot 11-moor-on-the-box
+story goto
+wait 1.5
+shot 11-moor-there
+until story_n >= 11 60
+# stage camp (talk 12)
+story goto
+until story_control == true 10
+wait 0.9
+shot 12-camp-talk
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+wait 0.7
+story next
+until story_n >= 12 60
+# stage unload (cut 13)
+until story_mode == cut 10
+story seek 3.60
+wait 0.3
+story seek 3.60
+wait 0.9
+shot 13-unload-unload-01-wide-box
+story seek 7.20
+wait 0.3
+story seek 7.20
+wait 0.9
+shot 13-unload-unload-02-xwide-fire
+story play
+wait 0.4
+tap space
+until story_mode != cut 5
+# the scene is done and has left its mark
+until story_done ~ 09-the-horsebox 20
+wait 1.0
+shot 14-end
+expect story_flags ~ cob.gone
+expect story_flags ~ mare.gone
+expect story_flags ~ stopped.calm
+expect story_flags ~ horsebox.moor
+expect story_errors == 0
+# and he is Ladjo again as the next scene begins, under its dip, where he was
+until story_me == ladjo 20

@@ -1,0 +1,48 @@
+# The ending's camp at Raven Gill (beat 12, the last image of the game): the fold in the moor,
+# the wagons and the trailer, the fire, the cobs on the ridge, at first light and at night. The
+# fire is the epilogue's (12-the-papers, held part way through), the cameras fixed.
+hud off
+story reset
+story start 12-the-papers
+until story_scene == 12-the-papers 10
+until story_mode == cut 10
+story seek 23.5
+wait 0.3
+story seek 23.5
+time 5
+wait 2
+# the establishing shot: from the lane's end, down into the fold, the ridge behind
+photo -2522 7 -1548 -2590 3 -1570
+wait 2
+shot dawn-01-wide
+# low beside the fire, towards the old man and the wagons
+photo -2558.5 1.3 -1566.5 -2565 0.7 -1571.5
+wait 1.5
+shot dawn-02-fire
+# from the far side of the fire, back over it towards the lane
+photo -2570 1.5 -1574 -2560 1.0 -1567
+wait 1.5
+shot dawn-03-fire-reverse
+# from the far side of the ridge, up over its top: the cobs against the dawn
+photo -2638 0.7 -1554 -2620 1.6 -1568
+wait 1.5
+shot dawn-04-ridge
+photo -2560 1.6 -1572 -2620 2 -1567
+wait 1.5
+shot dawn-05-ridge-from-the-fire
+photo off
+aerial 70 60 270
+wait 2
+shot dawn-06-air
+aerial off
+time 22
+photo -2522 7 -1548 -2590 3 -1570
+wait 2
+shot night-01-wide
+photo -2558.5 1.3 -1566.5 -2565 0.7 -1571.5
+wait 1.5
+shot night-02-fire
+photo -2638 0.7 -1554 -2620 1.6 -1568
+wait 1.5
+shot night-04-ridge
+photo off

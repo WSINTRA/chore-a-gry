@@ -23,6 +23,8 @@ pub const TALK_JAW: f32 = 0.24;
 // How far the lips go at 1 of each `Shape` channel (metres, the figure's own space).
 /// each lip towards the other when the mouth is shut (the bake parts them by 0.8 mm)
 const SEAL: f32 = 0.00048;
+/// how far apart the bake leaves the middles of the lips at rest (`assets/person_kit.py` `mouth`)
+const PARTING: f32 = 0.0008;
 const LIP_UP: f32 = 0.0018;
 const LIP_DOWN: f32 = 0.0022;
 const ROUND: f32 = 0.0028;
@@ -207,7 +209,65 @@ pub struct Rig {
     resting: bool,
     /// the jaw's turn this frame in radians (0 at rest): read by the harness (`mouth`)
     pub(crate) jaw_now: f32,
+    /// Acting with the voice (`Beat`): the stress of the syllable now, the head's nod and the
+    /// brows' lift that follow it, and the phrase being spoken.
+    beat: Beat,
+    /// how far apart the middles of the lips are this frame, metres (0 when they meet): read by
+    /// the harness (`lips`)
+    pub(crate) gap_now: f32,
+    /// seconds since speech last moved this mouth (a talk or a shape asked for), for the
+    /// harness to know the speaker (`lips_other`)
+    pub(crate) quiet_for: f32,
 }
+
+/// The small acting that goes with speech (harness/tasks/mouth.md M11): on a stressed syllable
+/// (the mouth opening well past where it has been running) a nod of the head and a lift of the
+/// brows, each a few hundredths of a radian or a couple of millimetres and gone in a third of a
+/// second; at the end of a phrase (speech for a while, then a pause) a blink.
+#[derive(Clone, Copy, Default)]
+struct Beat {
+    /// the opening, followed slowly: what the speech has been running at
+    slow: f32,
+    /// the stress now, 0..1
+    stress: f32,
+    /// the nod (radians, head down) and the brows' lift (0..1), eased
+    nod: f32,
+    lift: f32,
+    /// seconds of the phrase spoken so far, and of quiet since
+    said: f32,
+    quiet: f32,
+}
+
+impl Beat {
+    /// One frame, from how far speech has the mouth open (`say`): returns whether a phrase has
+    /// just ended (time for a blink).
+    fn step(&mut self, say: f32, dt: f32) -> bool {
+        self.slow += (say - self.slow) * (dt * 2.5).min(1.0);
+        let want = smooth(say - self.slow, 0.10, 0.32) * smooth(say, 0.35, 0.6);
+        // (the stress comes on fast and goes slowly: a beat, not a twitch)
+        let k = if want > self.stress { 14.0 } else { 3.5 };
+        self.stress += (want - self.stress) * (dt * k).min(1.0);
+        self.nod += (NOD * self.stress - self.nod) * (dt * 9.0).min(1.0);
+        self.lift += (self.stress - self.lift) * (dt * 7.0).min(1.0);
+        if say > 0.12 {
+            self.said += dt;
+            self.quiet = 0.0;
+            false
+        } else {
+            self.quiet += dt;
+            let end = self.said > 0.9 && self.quiet > 0.16;
+            if end || self.quiet > 0.6 {
+                self.said = 0.0;
+            }
+            end
+        }
+    }
+}
+
+/// The nod on a stressed syllable, radians of the head down (about 2.6 degrees).
+const NOD: f32 = 0.045;
+/// The brows' lift on one, metres.
+const BROW_BEAT: f32 = 0.0026;
 
 /// The middle of the upper lip (on the head) and of the lower (on the jaw), and the tongue (on
 /// the jaw), with where each sits at rest under its parent.
@@ -250,7 +310,7 @@ pub fn rig(scene: &Scene, bones: &[Bone], nodes: &[H], seed: u32) -> Option<Rig>
         _ => None,
     };
     let rng = seed.wrapping_mul(747796405).wrapping_add(2891336453) | 1;
-    Some(Rig { eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(), gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0 })
+    Some(Rig { eye, lidu, lidd, brow, lip, jaw, mid, brow0, lip0, from_jaw, cur: [0.0; N], shape: Shape::default(), gaze: (0.0, 0.0), want: (0.0, 0.0), dart: (0.0, 0.0), dart_t: 0.5, blink_t: 1.0 + (rng % 400) as f32 / 100.0, blink: 0.0, open: 0.0, wide: 0.0, rng, resting: true, jaw_now: 0.0, gap_now: 0.0, quiet_for: 99.0, beat: Beat::default() })
 }
 
 impl Rig {
@@ -288,6 +348,15 @@ impl Rig {
         self.blink = 0.0;
         self.open = 0.0;
         self.jaw_now = 0.0;
+        self.gap_now = 0.0;
+        self.quiet_for = 99.0;
+        self.beat = Beat::default();
+    }
+
+    /// How far the head nods with the speech now (radians, down): `render/people.rs` adds it
+    /// to the head's tip.
+    pub fn nod(&self) -> f32 {
+        self.beat.nod
     }
 
     /// One frame of the face.
@@ -341,14 +410,28 @@ impl Rig {
         let ks = (dt * 22.0).min(1.0);
         self.open += (w.talk.clamp(0.0, 1.0) - self.open) * ks;
         self.wide += (w.wide.clamp(-1.0, 1.0) - self.wide) * (dt * 10.0).min(1.0);
+        let press = self.shape.press;
         self.shape = Shape::mix(self.shape, w.shape, ks);
+        // the lips press together quickly (an m, b or p is over in 60-100 ms) and part as the rest
+        if w.shape.press > press {
+            self.shape.press = press + (w.shape.press - press) * (dt * 45.0).min(1.0);
+        }
         let sp = self.shape;
         let say = self.open.max(sp.jaw.clamp(0.0, 1.0));
-        let jaw = (c[JAW] * 0.30).max(say * TALK_JAW + c[JAW] * 0.08);
-        // speaking takes the corners from a tight-lipped expression (wary, angry), which would
-        // otherwise squeeze the open mouth into a small round hole
+        // a pressed-lip expression (wary, angry) talks through its teeth: it narrows the jaw,
+        // not the corners
+        let jaw = (c[JAW] * 0.30).max(say * TALK_JAW * (1.0 - 0.35 * c[TIGHT]) + c[JAW] * 0.08);
+        // speaking takes the corners' in and out from the expression (a tight-lipped one would
+        // squeeze the open mouth into a small round hole, a smile pull it into a grin); the
+        // expression keeps their up and down, the brows and the lids
         let speak = smooth(say, 0.04, 0.3);
         let tight = c[TIGHT] * (1.0 - 0.85 * speak);
+        // the acting with the voice: a nod and a lift of the brows on a stressed syllable, a
+        // blink at the end of a phrase
+        if self.beat.step(say, dt) && self.blink == 0.0 && self.blink_t > 0.35 {
+            self.blink_t = 0.0;
+        }
+        let lift = self.beat.lift;
 
         let (yaw, pitch) = self.gaze;
         // the upper lid rides the eye: up with a look up, well down with a look down
@@ -362,20 +445,33 @@ impl Rig {
             scene.node(self.lidu[k]).set_rotation(rot_x(up));
             scene.node(self.lidd[k]).set_rotation(rot_x(-lo));
             let frown = c[BROW_IN];
-            let b = v3(-s * 0.0032 * frown.abs(), 0.0105 * c[BROW_UP] - 0.0060 * frown.max(0.0) + 0.0030 * (-frown).max(0.0), 0.0);
+            let b = v3(-s * 0.0032 * frown.abs(), 0.0105 * c[BROW_UP] - 0.0060 * frown.max(0.0) + 0.0030 * (-frown).max(0.0) + BROW_BEAT * lift, 0.0);
             scene.node(self.brow[k]).set_position(self.brow0[k] + b).set_rotation(rot_z(s * 0.36 * frown));
             // a corner of the mouth goes half way with the jaw, so the mouth opens as a mouth
             // and not as a hinge; a smile takes it up and out, speech spreads or purses it
             let drop = half * self.from_jaw[k] - self.from_jaw[k];
             let spread = self.wide * self.open.min(0.6) / 0.6 + sp.wide;
             // (rounded lips draw the corners well in: an oo is about two thirds the width of rest)
-            let out = (0.0060 * c[SMILE] - 0.0035 * tight + 0.0030 * spread - 0.0050 * sp.round).clamp(-0.0085, 0.0075);
-            let m = v3(s * out, 0.0065 * c[SMILE] - 0.0055 * c[DOWN], -0.0030 * c[SMILE] - 0.002 * out.max(0.0) / 0.0060 + 0.0015 * sp.round);
+            let mood_out = 0.0060 * c[SMILE] * (1.0 - 0.55 * speak) - 0.0035 * tight;
+            let out = (mood_out + 0.0030 * spread - 0.0050 * sp.round).clamp(-0.0085, 0.0075);
+            // (the corners' up and down hold against the jaw's pull while talking: a warm line
+            // still smiles, a grieving one still turns down)
+            let up_down = 0.0065 * c[SMILE] * (1.0 + 0.35 * speak) - 0.0055 * c[DOWN] * (1.0 + 0.45 * speak);
+            let m = v3(s * out, up_down, -0.0030 * c[SMILE] - 0.002 * out.max(0.0) / 0.0060 + 0.0015 * sp.round);
             scene.node(self.lip[k]).set_position(self.lip0[k] + drop + m).set_rotation(half * rot_z(s * (0.22 * c[SMILE] - 0.2 * c[DOWN])));
         }
         scene.node(self.jaw).set_rotation(rot_x(jaw));
+        self.quiet_for = if w.talk > 0.0 || w.shape != Shape::default() { 0.0 } else { self.quiet_for + dt };
+        self.gap_now = 0.0;
         if let Some(m) = &self.mid {
-            let (l_up, l_down) = lips(&sp, jaw, self.open, tight * (1.0 - speak), m.down0);
+            // (talking angry lifts the upper lip off the teeth; a smile shows them; grief draws
+            // the lower lip down)
+            let mut sp2 = sp;
+            sp2.lip_u += speak * (0.6 * c[TIGHT] * c[BROW_IN].max(0.0) + 0.35 * c[SMILE]);
+            sp2.lip_d -= speak * 0.35 * c[DOWN] * (-c[BROW_IN]).max(0.0);
+            let (l_up, l_down) = lips(&sp2, jaw, self.open, tight * (1.0 - speak), m.down0);
+            // (the bake parts the middles by `PARTING`; the lower lip also drops with the jaw)
+            self.gap_now = (PARTING + l_up.y - (rot_x(jaw) * m.down0 - m.down0).y - l_down.y).max(0.0);
             scene.node(m.up).set_position(m.up0 + l_up);
             // (the lower lip's bone hangs from the jaw: its move, in the jaw's frame)
             scene.node(m.down).set_position(m.down0 + rot_x(jaw).inverse() * l_down).set_rotation(rot_x(-0.35 * sp.tuck));
@@ -497,6 +593,16 @@ pub fn rhythm(text: &str, t: f32, dur: f32) -> (f32, f32) {
 pub fn track(level: f32, clock: f32) -> (f32, f32) {
     let x = ((level - 0.3) / 0.7).clamp(0.0, 1.0);
     (x * x, 0.6 * (clock * 5.3).sin() * (clock * 2.1 + 1.0).cos())
+}
+
+/// A viseme's jaw (`Shape::jaw`) for the take's loudness there (`story/mouth.rs`, 0..1 of the
+/// take's own range): the shape's own opening for ordinary talk (about 0.6), a little less for
+/// the quiet syllables and a third more for the loudest, so a shout opens wider than a mutter;
+/// and, unless the lips are pressed (`press`, an m, b or p), a little more on each loud
+/// syllable, as `track` would open it, so a long shape still moves with the syllables in it.
+pub fn loud_jaw(jaw: f32, press: f32, level: f32) -> f32 {
+    let l = level.clamp(0.0, 1.0);
+    jaw * (0.55 + 0.75 * l) + 0.35 * (1.0 - press.clamp(0.0, 1.0)) * track(l, 0.0).0
 }
 
 #[cfg(test)]

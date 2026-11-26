@@ -1,0 +1,38 @@
+# The viaduct fight as a set piece (11-the-viaduct, harness/tasks/story.md S23): the deck clear, the cut skipped, then the fight with its own camera, low and close, the town's lights behind the far man, no map and only the two bars; Mallone's heavy punch showing its wind-up, a clean hit held by the hit-pause; and him down. Up to the first shot it reads only fields an older build has, for a before and after
+story reset
+story start 11-the-viaduct
+until story_scene == 11-the-viaduct 10
+wait 1.5
+story goto
+until story_mode == cut 10
+wait 0.5
+tap space
+until story_mode != cut 5
+until story_n >= 2 60
+box auto on
+until box_lock == true 10
+wait 1.5
+shot squared-up
+# (an older build stops here: these are fields it does not have)
+expect box_story == true
+expect box_set == true
+# Mallone's heavy one wound up, and a clean blow held, in slow motion
+speed 0.15
+until box_foe_wind >= 0.6 60
+shot telegraph
+state telegraph
+until box_hitstop >= 2 60
+shot hit-pause
+state hit-pause
+speed 1
+box edge 2
+until box_landed >= 4 30
+shot fight
+until box_kos >= 1 60
+wait 0.6
+shot down
+until story_n >= 3 120
+box auto off
+box edge 1
+expect dead == false
+expect story_flags ~ viaduct.won

@@ -69,8 +69,19 @@ saved in localStorage; the title screen has a reset.
 - [ ] **G7 More to spend on and a reason to go home.** Only four purchases. Ideas that fit: paint and
   brass for the wagon, a second cob, a trap, a pitch at the horse fair, feeding the cob as a daily
   need that boosts pay. Fixed when: there is always something to save for past the 4x4.
+  Done in part (2026-11-25, "Till the fair"): the wagon's yard sells no motors now, only Ladjo's
+  dream (`jobs.rs` `KIT_*`, `kit` in the save and snapshot): feed £20 (the cob's wind lasts
+  longer), harness £90 (it comes back quicker), a better trap wheel £60 (mends the trap; knocked,
+  it does not go lame), paint and brass for the varder £240 (a flag only: the wagon is baked into
+  the town), a second cob £900 (last, on a tether beside his own, put there out of sight). Still
+  to do: the varder's paint seen, a pitch at the horse fair, feeding as a daily need.
 - [ ] **G8 Givers are names only.** Each board invents a neighbour's name per job. Fixed when: a few
   recurring people stand at their boards, remember jobs done for them and offer follow-ons.
+  Done in part (2026-11-25): four regulars (`jobs.rs` `REGULARS`): Maureen at the wagon's board,
+  Auld Tommy, Mrs Akhtar and Geordie Bill sharing the town's; the board's title and its jobs carry
+  their name, and each greets him once a day with a DRAFT line (`story/scenes/days-neighbours.txt`,
+  a `barks` scene, voiced through the pipeline). Still to do: stood at their boards, remembering
+  jobs done, follow-ons.
 - [ ] **G9 The first minute.** A toast points at the wagon after six seconds; the starter car is a
   block south of the green. Fixed when: a new game starts at the wagon with the list open and the
   first job explained in one line.
