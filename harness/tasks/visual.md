@@ -430,13 +430,26 @@ are not listed here.
   a Mini pushing on (`Ai::ignore`) in the dead end into a Hatch at -93, -673. A car pushing past
   what holds it up now still stops for a kerb car square ahead of it (`sim/cars.rs`); the test
   passes again. The 16-seed sweep has not been re-run.)
-- [ ] **V30 The police car's light bar throws a white wedge of light up the house wall at night.**
+- [x] **V30 The police car's light bar throws a white wedge of light up the house wall at night.**
   The GPU probe's estate-night shot (Keld Road at 22:00, a police car beside his hatchback:
   `node gpu/gpuprobe.mjs`, spot `estate-night`), `harness/out/gpu/base720/shots/estate-night.png`:
   a hard-edged white wedge or shaft rises from the light bar up the wall of the house behind. It
   is there both before and after the GPU quick wins (GP2-GP6, GP18), so it does not come from the
   colour grade. Fixed when: the light bar glows and flashes without a wedge or shaft on nearby
   walls.
+  Done (2026-11-26). The wedge was not the light bar: with `gfx head_lm 0` it went and with
+  `gfx blue_lm 0` it stayed. It was the police car's own headlamps, nosed up to the garden fence
+  2-3 m from the house: a spot light is a round cone with no cut-off along its top, so aimed along
+  the road (0.07 down, 0.55 rad to its edge) it lit the wall as high above the lamps as below,
+  to the eaves. `webgpu/src/lights.rs` now aims a pair of headlamps 0.09 lower and narrower
+  (0.16 / 0.40 rad), so the top of the cone is about 15 degrees over the level: on the wall a
+  soft pool under the sills; along the road the beam still reaches (`chase-night`). The bar
+  itself was rebuilt as a late-90s British one (`assets/cars.py` `x_cop`, `assets/CARS.md`):
+  long, low and straight, a black base 15 mm clear of the roof on rubber feet that stand on the
+  crowned roof with straps to the door frames, a blue lens over each half, a white box with
+  POLICE ahead and behind, rounded end caps; police car and carrier both rebaked. Seen in the
+  probe's steps (`estate-night`), in day and night close-ups of both with the lights flashing,
+  and in a pursuit after dark.
 
 - [ ] **V31 Trees stand on the railway line across Langby Moor.** Seen by the author in play
   (2026-11-25), driving off the Coast Road west of HMP North Sands: a mature tree's trunk stands

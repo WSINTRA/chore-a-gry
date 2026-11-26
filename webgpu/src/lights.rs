@@ -143,6 +143,11 @@ pub fn apply(
             }
             let pos = crate::mirror::v3(&l.pos);
             let dir = crate::mirror::v3(&l.dir);
+            // a pair of dipped headlamps: a spot is a round cone, with no cut-off along its top,
+            // so aimed along the road it lit as high above the lamps as below them; a car nosed up
+            // to a house threw a hard-edged wedge up its wall to the eaves (V30). Aimed a little
+            // lower and narrower, the top of the cone is about 15 degrees over the level
+            let dir = if kind == LightKind::Head { (dir - Vec3::Y * 0.09).normalize() } else { dir };
             let up = if dir.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
             match kind {
                 LightKind::Lamp | LightKind::Spill | LightKind::Head | LightKind::Strip => {
@@ -157,6 +162,8 @@ pub fn apply(
                         LightKind::Spill => (0.6, 1.45),
                         // a fluorescent tube throws its light wide
                         LightKind::Strip => (0.9, 1.5),
+                        // dipped headlamps (above)
+                        LightKind::Head => (0.16, 0.40),
                         _ => (0.2, 0.55),
                     };
                     let shadow = kind == LightKind::Head && q.high && tune.head_shadow > 0.5 && !shadow_given;

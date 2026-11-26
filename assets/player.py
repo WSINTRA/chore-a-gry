@@ -548,7 +548,15 @@ def cap():
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     orient(bm, Vector((0, 0, 1.72)))
+    # its lining, a millimetre and a half inside and facing in: under the rim at the sides the
+    # inside of the crown at the back was seen past the head, and only its back faces were there
+    lin = bm.copy()
+    lin.normal_update()
+    for v in lin.verts:
+        v.co -= v.normal * 0.0015
+    bmesh.ops.reverse_faces(lin, faces=list(lin.faces))
     k._add("cap_crown", bm, tweed)
+    k._add("cap_lining", lin, tweed)
 
     for top in (True, False):
         bm = bmesh.new()
@@ -736,8 +744,16 @@ if want("torso"):
 
     # neckerchief: a band round the neck inside the collar, knotted at the throat, two tails
     KER = Curve([(1.47, 0.063, 0.060, 0.064, 0.018), (1.53, 0.061, 0.058, 0.062, 0.014)])
-    form("kerchief_band", KER, kerchief, 1.488, 1.522, nz=4, nseg=20, off=0.0070, caps=(False, False),
-         wr=lambda a, z: 0.004 * math.sin((z - 1.484) / 0.036 * PI) + 0.0018 * math.sin(a * 5 + z * 170) + 0.001 * math.sin(a * 11))
+    def ker_wr(a, z):
+        return 0.004 * math.sin((z - 1.484) / 0.036 * PI) + 0.0018 * math.sin(a * 5 + z * 170) + 0.001 * math.sin(a * 11)
+    form("kerchief_band", KER, kerchief, 1.488, 1.522, nz=4, nseg=20, off=0.0070, caps=(False, False), wr=ker_wr)
+
+    # the band's top edge turned in to the neck, facing up: looking down past it, the gap round
+    # the neck inside the band and the collar showed the inside of the far side and nothing else
+    def ker_top(a, b, inset):
+        ang = a * 2 * PI
+        return fpt(KER, 1.522, ang, lerp(0.0064 + ker_wr(ang, 1.522), -0.010, b))
+    surface("kerchief_top", ker_top, 20, 2, kerchief, (0, 0.014, 1.0))
 
     def knot(bm):
         # a bulky square knot: the wrap, and the two loops either side of it

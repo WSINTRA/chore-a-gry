@@ -14,7 +14,7 @@ badges, logos or model names anywhere.
 | `sports` | hot hatch: flared arches, body-coloured bumpers, fog lamps, bonnet vents, whale-tail spoiler, five-spoke alloys |
 | `jeep` | big square luxury 4x4: split tailgate, roof rails, bonnet castellations, three-spoke alloys |
 | `van` | panel van: ribbed sides, sliding-door outline, twin rear doors, optional roof rack and ladder (`rack`) |
-| `police` | the saloon as a white panda car: orange stripe, POLICE on the doors, roof light bar |
+| `police` | the saloon as a white panda car: orange stripe, POLICE on the doors, roof light bar (below) |
 | `swat` | the van as a police carrier: stripe, POLICE on the sides, windscreen mesh guard, light bar |
 
 Sizes, triangle counts and pivots per kind are in the table at the end (generated from the `.json`).
@@ -97,6 +97,12 @@ Every vertex position is relative to its part's pivot; a part is placed at
 | `door_fl`, `door_fl_paint` | front hinge line of the nearside front door (same pivot for both) | swing about +y. **`door_fl` opens with a negative angle** (right-hand rule about +y), up to about -62 degrees |
 | `door_fr`, `door_fr_paint` | front hinge line of the driver's door | swing about +y. **`door_fr` opens with a positive angle**, up to about +62 degrees (70 starts to bury the front edge in the wing) |
 | `light_l`, `light_r` | centre of each blue lens | police kinds only: the two lenses of the roof bar, separate so they can flash (swap material / scale / hide). The bar itself is in `body` |
+
+The roof bar (`x_cop`) is a late-90s British one: long, low and straight across the roof, 0.25 m
+fore and aft and 0.095 m from its base to the top of the lenses; a black base 15 mm clear of the
+highest point of the roof under it, on two rubber feet that stand on the roof (taller towards its
+crowned edges) with a strap from each down to the door frame; a blue lens over each half, a white
+box in the middle with POLICE in dark blue ahead and behind, and rounded black end caps.
 | `rack` | on the roof, at the origin in x and z | van only, optional: roof rack and ladder. Simply leave it out to get a bare van |
 
 The door parts carry: the outer skin (paint), window glass, rubber seal, handle, mirror, rubbing
@@ -185,8 +191,8 @@ the mirrors stick out about 0.13 more each side. Heights are `shape()`'s roof he
 | `sports` | 19090 | 4.06 x 1.84 x 1.37 | 0.31 | 0.765 | 1.300, -1.220 | 0.890, 0.60, 0.848 | N908 JDC |
 | `jeep` | 19544 | 4.46 x 1.92 x 1.83 | 0.39 | 0.765 | 1.320, -1.250 | 0.800, 0.60, 0.896 | M64 RFT |
 | `van` | 19370 | 4.82 x 2.04 x 1.96 | 0.33 | 0.865 | 1.500, -1.450 | 1.080, 0.60, 0.968 | K731 WAJ |
-| `police` | 20066 | 4.22 x 1.77 x 1.39 | 0.30 | 0.741 | 1.260, -1.241 | 0.888, 0.60, 0.838 | R552 GNL |
-| `swat` | 19988 | 5.22 x 2.15 x 1.96 | 0.36 | 0.909 | 1.625, -1.571 | 1.170, 0.60, 1.021 | N193 UBB |
+| `police` | 20658 | 4.22 x 1.77 x 1.39 | 0.30 | 0.741 | 1.260, -1.241 | 0.888, 0.60, 0.838 | R552 GNL |
+| `swat` | 20580 | 5.22 x 2.15 x 1.96 | 0.36 | 0.909 | 1.625, -1.571 | 1.170, 0.60, 1.021 | N193 UBB |
 
 Triangles per part, and lamp positions (file coordinates):
 
@@ -202,9 +208,9 @@ Triangles per part, and lamp positions (file coordinates):
   - headlamps [[2.166, 0.895, -0.65], [2.166, 0.895, 0.65]], tail lamps [[-2.164, 0.88, -0.757], [-2.164, 0.88, 0.757]]
 - `van`: body 9330, body_paint 4880, door_fl 1236, door_fl_paint 194, door_fr 1236, door_fr_paint 194, rack 444, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
   - headlamps [[2.299, 0.785, -0.62], [2.299, 0.785, 0.62]], tail lamps [[-2.36, 0.8, -0.842], [-2.36, 0.8, 0.842]]
-- `police`: body 14914, door_fl 1540, door_fr 1540, light_l 108, light_r 108, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
-  - light bar lenses: `light_l` at [0.0477, 1.4919, -0.3195], `light_r` at [0.0477, 1.4919, 0.3195]
+- `police`: body 15346, door_fl 1540, door_fr 1540, light_l 188, light_r 188, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - light bar lenses: `light_l` at [0.0477, 1.4535, -0.299], `light_r` at [0.0477, 1.4535, 0.299]
   - headlamps [[2.01, 0.632, -0.502], [2.01, 0.632, 0.502]], tail lamps [[-2.036, 0.723, -0.494], [-2.036, 0.723, 0.494]]
-- `swat`: body 15056, door_fl 1430, door_fr 1430, light_l 108, light_r 108, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
-  - light bar lenses: `light_l` at [1.0292, 2.0416, -0.4167], `light_r` at [1.0292, 2.0416, 0.4167]
+- `swat`: body 15488, door_fl 1430, door_fr 1430, light_l 188, light_r 188, wheel_fl 464, wheel_fr 464, wheel_rl 464, wheel_rr 464
+  - light bar lenses: `light_l` at [1.0292, 2.0109, -0.381], `light_r` at [1.0292, 2.0109, 0.381]
   - headlamps [[2.49, 0.785, -0.652], [2.49, 0.785, 0.652]], tail lamps [[-2.557, 0.8, -0.885], [-2.557, 0.8, 0.885]]

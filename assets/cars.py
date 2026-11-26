@@ -793,21 +793,72 @@ def details(k, S, B, E):
 # ---------------------------------------------------------------------------------------------
 # things only some vehicles have
 def x_cop(k, S, B, E, run):
-    """Roof light bar (lenses are the parts light_l, light_r) and POLICE lettering."""
+    """Roof light bar (lenses are the parts light_l, light_r) and POLICE lettering.
+
+    A late-90s British bar: long, low and straight across the roof, a black base on two rubber feet
+    that stand on the roof (the roof is crowned, so they are taller towards its edges) and a strap
+    from each down to the door frame, a blue lens over each half, a white box in the middle with
+    POLICE ahead and behind, and rounded black end caps. It sits 15 mm clear of the roof's highest
+    point under it."""
     black = k.mats["black"]
     xb, W = S["bar_x"], S.get("bar_w", 1.04)
-    zr = B.P(xb, 0).z
-    blue = k.mat_grad("blue_lens", (0.01, 0.05, 0.50), (0.03, 0.12, 0.80), zr + 0.05, zr + 0.16, rough=0.15, bands=(0.012, 0.2, "Y"))
+    D = S.get("bar_d", 0.25)               # fore and aft
+    L = W / 2
+
+    def roof_at(x, y):
+        """Height of the roof at (x, y) (the body's top surface, found along its u)."""
+        y = abs(y)
+        lo, hi = 0.0, 1.2
+        if B.pos(x, hi).y <= y:
+            return B.pos(x, hi).z
+        for _ in range(28):
+            m = (lo + hi) / 2
+            if B.pos(x, m).y < y:
+                lo = m
+            else:
+                hi = m
+        return B.pos(x, lo).z
+    xs = (xb - D / 2, xb, xb + D / 2)
+    z0 = max(roof_at(x, y) for x in xs for y in (0.0, 0.2 * L, 0.5 * L, 0.8 * L, L)) + 0.015
+    H = 0.095                              # base to the top of the lenses
+    zl = z0 + 0.012                        # foot of the lenses and the sign box
+    blue = k.mat_grad("blue_lens", (0.012, 0.05, 0.42), (0.03, 0.14, 0.78), zl, z0 + H, rough=0.12, bands=(0.010, 0.25, "Y"))
+    white = k.mat("bar_white", (0.72, 0.72, 0.70), rough=0.35)
+    rubber = k.mat("bar_rubber", (0.02, 0.02, 0.02), rough=0.9)
     k.set_part("body")
-    k.rbox("bar_base", (0.20, W, 0.035), (xb, 0, zr + 0.05), black, r=0.012, seg=1)
+    # the base: a black extrusion the full length, under the lenses, the box and the end caps
+    k.rbox("bar_base", (D, W - 0.02, 0.020), (xb, 0, z0 + 0.010), black, r=0.008, seg=1)
+    # feet: rubber pads on the roof under the base, and the strap that holds each to the
+    # door frame down the roof's edge
     for sy in (-1, 1):
-        k.box("bar_foot", (0.07, 0.05, 0.07), (xb, sy * W * 0.40, zr + 0.01), black)
-    k.rbox("bar_mid", (0.17, W * 0.22, 0.085), (xb, 0, zr + 0.108), k.mat("bar_white", (0.70, 0.70, 0.68), rough=0.4), r=0.015, seg=1)
+        yf = sy * (L - 0.14)
+        zf = min(roof_at(x, yf) for x in xs) - 0.004
+        k.box("bar_foot", (D * 0.55, 0.07, z0 - zf), (xb, yf, (z0 + zf) / 2), rubber)
+        e0 = B.P(xb, 0.86, 0.004)
+        e1 = B.P(xb, 1.02, 0.004)
+        k.tube("bar_strap", [Vector((xb, yf, z0 + 0.004)), Vector((xb, sy * (abs(yf) + 0.06), roof_at(xb, abs(yf) + 0.06) + 0.004)),
+                             Vector((e0.x, sy * e0.y, e0.z)), Vector((e1.x, sy * e1.y, e1.z))], 0.004, black, segs=4)
+    # the sign box in the middle: white, with POLICE on its front and back faces
+    ys = 0.15
+    k.dens = 4.0                           # (finer in the atlas, so the lettering is legible)
+    k.rbox("bar_sign", (D - 0.03, 2 * ys - 0.01, H - 0.014), (xb, 0, zl + (H - 0.014) / 2), white, r=0.012, seg=1)
+    sign = carkit.text_image("POLICE", 400, 80, (0.03, 0.05, 0.30), (1, 1, 1), char_h=0.78, stroke=0.15, alpha_bg=0.0)
+    xf = xb + (D - 0.03) / 2
+    sw, sh = 2 * ys - 0.07, (H - 0.014) * 0.55
+    zs = zl + (H - 0.014) / 2 - sh / 2
+    k.decal(sign, (xf, -sw / 2, zs), (0, sw, 0), (0, 0, sh), tol=0.012)            # read from ahead
+    k.decal(sign, (2 * xb - xf, sw / 2, zs), (0, -sw, 0), (0, 0, sh), tol=0.012)   # and from behind
+    k.dens = 1.0
+    # end caps, rounded off
+    for sy in (-1, 1):
+        k.rbox("bar_end", (D - 0.008, 0.07, H - 0.006), (xb, sy * (L - 0.045), zl + (H - 0.006) / 2 - 0.003), black, r=0.03, seg=3)
+    # the lenses, one over each half, rounded at every edge
+    ly0, ly1 = ys, L - 0.075
     for sy, part in ((1, "light_l"), (-1, "light_r")):
-        c = Vector((xb, sy * W * 0.305, zr + 0.112))
+        c = Vector((xb, sy * (ly0 + ly1) / 2, zl + H / 2 - 0.006))
         k.set_part(part, c)
         k.dens = 1.5
-        k.rbox("lens", (0.19, W * 0.385, 0.10), c, blue, r=0.03, seg=2)
+        k.rbox("lens", (D - 0.012, ly1 - ly0, H - 0.012), c, blue, r=0.032, seg=3)
     k.set_part("body")
     k.dens = 1.0
     img = carkit.text_image("POLICE", 400, 80, (0.04, 0.07, 0.38), (1, 1, 1), char_h=0.82, stroke=0.16, alpha_bg=0.0)
