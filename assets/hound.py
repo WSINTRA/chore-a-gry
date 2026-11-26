@@ -1,6 +1,7 @@
 # A greyhound-type running dog (a lurcher, near enough), in rigid parts for a gallop:
 # body, neck, head, {fl,fr,hl,hr}_{u,l}, tail. About 0.7 m at the shoulder. Recoloured (`variants`)
-# for the stray dogs of the terraces: hound_brindle.png, hound_blacktan.png, hound_grey.png.
+# for the stray dogs of the terraces: hound_brindle.png, hound_blacktan.png, hound_grey.png; and
+# for the farms' collies: hound_collie.png.
 #
 #   node harness/blender.mjs run assets/hound.py --port 9877
 import sys, os, importlib, math
@@ -108,7 +109,15 @@ def coat_grey():
     _plain(white, (0.27, 0.26, 0.24))
     _plain(collar, (0.20, 0.13, 0.07))
 
-result = k.finish("hound", tex=512, ao_strength=0.6, variants={"brindle": coat_brindle, "blacktan": coat_blacktan, "grey": coat_grey}, variant_tex=512, previews=(
+def coat_collie():
+    # a farm's collie (core/src/town/farm.rs): black over the back with white breaking through at
+    # the chest, neck and flanks, a black head, white legs and feet and muzzle, a red collar
+    _patches(coat, (0.018, 0.017, 0.016), (0.62, 0.60, 0.56), threshold=0.56, scale=2.2, stretch=(1.0, 1.0, 1.6))
+    _plain(fawn, (0.025, 0.022, 0.02))
+    _plain(white, (0.64, 0.62, 0.58))
+    _plain(collar, (0.45, 0.06, 0.05))
+
+result = k.finish("hound", tex=512, ao_strength=0.6, variants={"brindle": coat_brindle, "blacktan": coat_blacktan, "grey": coat_grey, "collie": coat_collie}, variant_tex=512, previews=(
     ("side", (0.05, -2.4, 0.65), (0.05, 0, 0.5), 45),
     ("front", (1.9, 1.1, 0.9), (0.2, 0, 0.55), 45),
 ))

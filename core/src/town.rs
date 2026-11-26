@@ -55,6 +55,7 @@ mod clocks;
 mod docks;
 mod drystone;
 mod far;
+mod farm;
 mod furniture;
 mod gatehouse;
 pub(crate) mod graph;
@@ -226,7 +227,7 @@ impl Gen {
         let n = (self.p.solid.v.len(), self.p.glow.v.len(), self.p.gloss.v.len(), self.p.lamp.v.len());
         let nt: Vec<(usize, usize)> = self.p.tex.iter().map(|t| (t.0, t.1.v.len())).collect();
         let ng: Vec<(usize, usize)> = self.p.glass.iter().map(|t| (t.0, t.1.v.len())).collect();
-        let (nc, no) = (self.c.colliders.len(), self.c.obbs.len());
+        let (nc, no, nn) = (self.c.colliders.len(), self.c.obbs.len(), self.p.near.v.len());
         let (nl, ntr) = (self.p.lights.len(), [0, 1, 2].map(|k| self.p.trees[k].v.len()));
         let nv: Vec<Vec<(usize, usize)>> = self.p.veg.iter().map(|l| l.iter().map(|t| (t.0, t.1.v.len())).collect()).collect();
         f(self);
@@ -251,6 +252,9 @@ impl Gen {
             }
         }
         for v in &mut self.p.solid.v[n.0..] {
+            v.position.y += delta;
+        }
+        for v in &mut self.p.near.v[nn..] {
             v.position.y += delta;
         }
         for v in &mut self.p.glow.v[n.1..] {

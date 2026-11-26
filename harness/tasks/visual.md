@@ -651,7 +651,7 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
 
 ### Buildings and places
 
-- [ ] **V38 Every farm is the same blank barn and a town terrace pair on a concrete square.** All
+- [x] **V38 Every farm is the same blank barn and a town terrace pair on a concrete square.** All
   eight farms (Howe Farm -1090, -1500; Ings Farm -680, 700; High Rigg -1720, -180; Carr House
   -1050, 720; Nab Farm -120, 590; Gill Head -2200, -880; Low Carr -1650, -500; Cold Keld -2440,
   700) are the same three things: a long corrugated shed with no door, opening or window (its
@@ -662,6 +662,22 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   `core/src/town/graph.rs` `build_site` `"farm"` arm (`g.terrace_row`, `g.shed`); `town.rs`
   `shed`. Fixed when: a detached farmhouse, a barn with a big opening (or a Dutch barn with bales)
   and a door, yard clutter, and no two farms alike (hash on the place). Size M. Priority **High**.
+  Done: `core/src/town/farm.rs` builds a farmstead round each of the nine yards from a plan drawn
+  on the farm's name (`farm::plan`): one of four detached farmhouses (double-fronted stone under
+  slate; rendered under pantiles with a glazed lean-to porch; stone with a lower kitchen wing;
+  a longhouse with its byre in line), porch, chimneys, sash or casement windows with dressed
+  sills and lintels, a walled garden, the washing out; a steel portal barn of bales or a stone
+  cart shed of arches; a silage clamp under black sheeting and tyres; by kind a dairy's parlour
+  and bulk tank on stands (and a churn stand at the lane end), a sheep farm's hurdle pens and
+  stock trailer, or an arable farm's grain store and auger; a Dutch barn of hay; a slurry tank
+  or feed silos; mud, puddles, an open gate at the mouth and a field gate in the side wall; an
+  old tractor, a trailer, a quad, a Land Rover-style pickup, wrapped bales, a muck heap, rusting
+  machinery in nettles, a collie (the stray dogs' running dog standing, in a new black-and-white coat,
+  `T_COLLIE`, assets/hound.py) and hens' houses where eggs are sold; the farm's name board at the
+  lane end, some with a second board (eggs, logs, hay). Anything outside the yard stands only
+  clear of the roads and water (`farm::blocks`); no hedge, wood or flock runs into a farmstead
+  (`farm::in_farmstead`); stand-ins in `place_far`; small things near by only (`Parts::near`,
+  out to `render::NEAR_LOD`). Scenario `farms` (every farm front, eye level, back, its board).
 - [ ] **V39 The stadium car park's cars are coloured boxes.** In Beck Lane Ground's car park the
   parked cars are two stacked cuboids with box wheels in six flat colours, next to the real car
   models on Beckfoot Road. Repro: scenario `stadium` `05-away-end-and-car-park`; patrol `--repro

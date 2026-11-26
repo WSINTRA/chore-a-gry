@@ -1,0 +1,159 @@
+# V38: every farm (town/farm.rs): from the front high, at eye level, from behind high, and its name board at the lane end
+hud off
+time 11
+seed 7222
+placecam 15 58 24 1 howe farm
+wait 3
+shot howe-front
+placecam -40 26 2.2 1.6 howe farm
+wait 1
+shot howe-eye
+placecam 165 58 28 1 howe farm
+wait 1
+shot howe-back
+photo off
+tp -1025.0 -1542.5 0
+wait 2
+photo -1025.0 1.6 -1542.5 -1028.4 1.2 -1540.2
+wait 1
+shot howe-board
+photo off
+placecam 15 58 24 1 gill head farm
+wait 3
+shot gill-head-front
+placecam -40 26 2.2 1.6 gill head farm
+wait 1
+shot gill-head-eye
+placecam 165 58 28 1 gill head farm
+wait 1
+shot gill-head-back
+photo off
+tp -2298.8 -865.9 0
+wait 2
+photo -2298.8 1.6 -865.9 -2294.7 1.2 -866.2
+wait 1
+shot gill-head-board
+photo off
+placecam 15 58 24 1 low carr farm
+wait 3
+shot low-carr-front
+placecam -40 26 2.2 1.6 low carr farm
+wait 1
+shot low-carr-eye
+placecam 165 58 28 1 low carr farm
+wait 1
+shot low-carr-back
+photo off
+tp -1641.4 -556.9 0
+wait 2
+photo -1641.4 1.6 -556.9 -1641.9 1.2 -552.8
+wait 1
+shot low-carr-board
+photo off
+placecam 15 58 24 1 high rigg farm
+wait 3
+shot high-rigg-front
+placecam -40 26 2.2 1.6 high rigg farm
+wait 1
+shot high-rigg-eye
+placecam 165 58 28 1 high rigg farm
+wait 1
+shot high-rigg-back
+photo off
+tp -1943.0 -113.5 0
+wait 2
+photo -1943.0 1.6 -113.5 -1938.9 1.2 -112.9
+wait 1
+shot high-rigg-board
+photo off
+placecam 15 58 24 1 cold keld farm
+wait 3
+shot cold-keld-front
+placecam -40 26 2.2 1.6 cold keld farm
+wait 1
+shot cold-keld-eye
+placecam 165 58 28 1 cold keld farm
+wait 1
+shot cold-keld-back
+photo off
+tp -2434.4 706.2 0
+wait 2
+photo -2434.4 1.6 706.2 -2438.5 1.2 705.8
+wait 1
+shot cold-keld-board
+photo off
+placecam 15 58 24 1 rigg foot farm
+wait 3
+shot rigg-foot-front
+placecam -40 26 2.2 1.6 rigg foot farm
+wait 1
+shot rigg-foot-eye
+placecam 165 58 28 1 rigg foot farm
+wait 1
+shot rigg-foot-back
+photo off
+tp -2366.1 217.9 0
+wait 2
+photo -2366.1 1.6 217.9 -2368.8 1.2 214.8
+wait 1
+shot rigg-foot-board
+photo off
+placecam 15 58 24 1 carr house farm
+wait 3
+shot carr-house-front
+placecam -40 26 2.2 1.6 carr house farm
+wait 1
+shot carr-house-eye
+placecam 165 58 28 1 carr house farm
+wait 1
+shot carr-house-back
+photo off
+tp -1059.6 727.7 0
+wait 2
+photo -1059.6 1.6 727.7 -1062.8 1.2 725.2
+wait 1
+shot carr-house-board
+photo off
+placecam 15 58 24 1 nab farm
+wait 3
+shot nab-front
+placecam -40 26 2.2 1.6 nab farm
+wait 1
+shot nab-eye
+placecam 165 58 28 1 nab farm
+wait 1
+shot nab-back
+photo off
+tp -207.9 580.2 0
+wait 2
+photo -207.9 1.6 580.2 -204.4 1.2 582.5
+wait 1
+shot nab-board
+photo off
+placecam 15 58 24 1 ings farm
+wait 3
+shot ings-front
+placecam -40 26 2.2 1.6 ings farm
+wait 1
+shot ings-eye
+placecam 165 58 28 1 ings farm
+wait 1
+shot ings-back
+photo off
+tp -694.1 634.0 0
+wait 2
+photo -694.1 1.6 634.0 -694.8 1.2 638.1
+wait 1
+shot ings-board
+photo off
+# close: Ings Farm's house front, and its collie asleep by the gate
+tp -655.5 681.6 0
+wait 2
+photo -655.5 2 681.6 -652.2 3.5 693.1
+wait 1
+shot ings-house-close
+photo -662.9 1.2 688.9 -662.1 0.2 691.8
+wait 1
+shot ings-collie
+photo off
+hud on

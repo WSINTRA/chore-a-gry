@@ -1066,6 +1066,7 @@ pub fn shipped_png(t: usize) -> Option<&'static str> {
         T_STRAY_TERRIER => "hound_blacktan.png",
         T_STRAY_GREY => "hound_grey.png",
         _ if (T_HORSE_MORE..T_HORSE_MORE + HORSE_MORE).contains(&t) => HORSE_MORE_PNG[t - T_HORSE_MORE],
+        T_COLLIE => "hound_collie.png",
         _ => match atlas_file(t) {
             Some(i) => PNG_FILES[i],
             // a tiling surface backed by a photographic set (`tex::PHOTO`)
@@ -1154,6 +1155,10 @@ pub struct Parts {
     /// the leaves of a map cell's automatic sliding doors (`town/superstore.rs`), each drawn as
     /// a node of its own that the renderer slides open when someone comes near (`render/doors.rs`)
     pub(crate) sliders: Vec<Slider>,
+    /// small things in the palette's colours that are drawn only near by (a farmyard's kit and
+    /// clutter, its window bars, its nettles: `town/farm.rs`), out to `render::NEAR_LOD`; a client
+    /// without levels of detail draws them with `solid`
+    pub(crate) near: Geo,
 }
 
 /// One leaf of an automatic sliding door: its geometry is written about `at` (where the leaf
@@ -1175,6 +1180,11 @@ impl Parts {
     pub fn glow(&mut self, hex: u32) -> &mut Geo {
         self.glow.uv_fix = Some(pal_uv(hex));
         &mut self.glow
+    }
+    /// The near-only palette geometry (`near`) in a colour.
+    pub fn near(&mut self, hex: u32) -> &mut Geo {
+        self.near.uv_fix = Some(pal_uv(hex));
+        &mut self.near
     }
     pub fn gloss(&mut self, hex: u32) -> &mut Geo {
         self.gloss.uv_fix = Some(pal_uv(hex));
@@ -1215,7 +1225,7 @@ impl Parts {
         &mut self.water.last_mut().unwrap().1
     }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty()) && self.sliders.is_empty()
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty()) && self.sliders.is_empty() && self.near.is_empty()
     }
 }
 

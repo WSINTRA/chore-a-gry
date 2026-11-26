@@ -341,7 +341,7 @@ pub(crate) fn graze_ok(p: P, field: (i32, i32), moor: bool, m: f32) -> bool {
         let d = [[2.0, 0.0], [0.0, 2.0], [-2.0, 0.0], [0.0, -2.0]][k];
         (ground::height(p[0] + d[0], p[1] + d[1]) - ground::height(p[0], p[1])).abs() > 0.7
     });
-    !steep && off_road(n, p, m) && !paved(p, m) && gr.water(n, p[0], p[1]) <= 0.1 && matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR | T_BRACKEN)
+    !steep && off_road(n, p, m) && !paved(p, m) && !super::farm::in_farmstead(p, m) && gr.water(n, p[0], p[1]) <= 0.1 && matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR | T_BRACKEN)
 }
 
 /// A little flock put down round `p` in a pasture (`field`) or on the moor: two to five ewes and,
@@ -2388,18 +2388,9 @@ fn build_spot(g: &mut Gen, n: &Net, k: usize) {
                 g.tethered(x + 6.0, z - 4.0);
             }
         }
-        "farm" => {
-            // the house, a barn and the yard between, as the lattice's farm block has them,
-            // turned so that the yard's open side looks at the farm's road (`layout::farm_yard`;
-            // a farm whose road is to the south is as it always was)
-            let f = F::facing(x, z, pl.face);
-            let y = roads::layout::FARM_YARD;
-            g.top(&f, T_CONCRETE, y.0, y.1, y.2, y.3, 0.06);
-            g.terrace_row(&super::places::sub(&f, 18.0, 20.0), 2, 0.0, (0.0, true));
-            g.shed(&super::places::sub(&f, 2.0, 20.0).turned(), 2, 14.0);
-            let (px, pz) = f.p(-6.0, -2.0);
-            g.c.parked.push((px, pz, PI / 2.0 + f.heading()));
-        }
+        // the farmstead round the yard, whose open side looks at the farm's road
+        // (`layout::farm_yard`): `town/farm.rs`
+        "farm" => super::farm::farm(g, n, k),
         "harbour" => {
             // the cobles drawn up on the quay, keels on the setts, with their pots stacked by
             for k in 0..3 {
@@ -2633,7 +2624,7 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
                 let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
                 for (s0, s1) in boundary_runs(len, gh, |s| {
                     let c = add(p, mul(d, s));
-                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
                 }) {
                     let mid = add(p, mul(d, (s0 + s1) * 0.5));
                     if !inside(x0, z0, mid) {
@@ -2661,7 +2652,7 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
         // on a hill the wood is where its cover says (a ragged edge), not the field's
         let on_hill = hill_cover(p).is_some();
         let wooded = if on_hill { hill_wood(p, land) } else { matches!(land, Land::Wood | Land::Pines) };
-        if !wooded || (edge < 3.0 && !(on_hill && land == Land::Wood)) || !off_road(n, p, 3.0) || gr.water(n, p[0], p[1]) > 0.2 || h % 100 < 12 {
+        if !wooded || (edge < 3.0 && !(on_hill && land == Land::Wood)) || !off_road(n, p, 3.0) || gr.water(n, p[0], p[1]) > 0.2 || h % 100 < 12 || super::farm::in_farmstead(p, 3.0) {
             return;
         }
         // (none in the soft clocks' clearing, nor on the deer track to it)
@@ -2679,7 +2670,7 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
     });
     // what is in the open fields
     scatter(x0, z0, 26.0, 415, |p, h| {
-        if !open(p) || !off_road(n, p, 4.0) || gr.water(n, p[0], p[1]) > 0.1 {
+        if !open(p) || !off_road(n, p, 4.0) || gr.water(n, p[0], p[1]) > 0.1 || super::farm::in_farmstead(p, 2.0) {
             return;
         }
         let (id, edge) = field_at(p);
@@ -2990,6 +2981,7 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     beck_bridges(&mut g, n, gr, x0, z0);
     viaducts(&mut g, n, gr, x0, z0);
     signs::tile_signs(&mut g, x0, z0);
+    super::farm::boards(&mut g, n, x0, z0);
     // the old seafront along the Front: promenade, railings, sands, huts, the pier
     if ci == 5 && promenade(cj) {
         gen_beach(&mut g, ci, cj, cz);
@@ -3031,6 +3023,13 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         }
         build_plot(&mut scratch, n, i);
         scratch.p = Parts::default();
+    }
+    // (and a farm next door, whose farmstead reaches over: `town/farm.rs`)
+    for (k, pl) in n.layout.places.iter().enumerate() {
+        if pl.kind == "farm" && !inside(x0, z0, [pl.x, pl.z]) && pl.x > x0 - 60.0 && pl.x < x0 + CELL + 60.0 && pl.z > z0 - 60.0 && pl.z < z0 + CELL + 60.0 {
+            build_spot(&mut scratch, n, k);
+            scratch.p = Parts::default();
+        }
     }
     keep_own(&mut scratch.c, x0, z0);
     g.c.colliders.append(&mut scratch.c.colliders);
@@ -3354,6 +3353,8 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
                 far::col(&mut out.soft, 0x77736a).cuboid(v3(pl.x, l.y + 2.2, pl.z), v3(0.5, 4.4, 0.5));
             }
         }
+        // the farmhouse and the barns (`town/farm.rs`)
+        "farm" => super::farm::far(out, pl),
         // a door is the house's, which has its own box
         _ => {}
     }

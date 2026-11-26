@@ -1343,7 +1343,10 @@ pub const T_LIMESTONE: usize = T_TOWER + 1;
 /// The same stone's tops (what looks up: the clints of the pavement, the tops of blocks and
 /// ledges), weathered flat with no beds to show.
 pub const T_LIMESTONE_TOP: usize = T_TOWER + 2;
-pub const T_COUNT: usize = T_LIMESTONE_TOP + 1;
+/// A farm's collie (`town/farm.rs`): the stray dogs' running dog in a black-and-white working
+/// coat (assets/hound.py's `collie` variant, `hound_collie.png`), after the limestone.
+pub(crate) const T_COLLIE: usize = T_LIMESTONE_TOP + 1;
+pub const T_COUNT: usize = T_COLLIE + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
