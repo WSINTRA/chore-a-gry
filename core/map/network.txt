@@ -268,3 +268,7 @@ place phonebox "The Phone Box, Kiln Garth" -667,-645
 place door "Maureen's door" -96,-75
 place door "Number 14 Garth Road" -96,-140
 place door "Number 31 Garth Road" -66,30
+# nobody's business: a clearing in the pines south of Raven Gill Lane, a dead oak in it with
+# clocks gone soft over its branches (`clocks.rs`, `town/clocks.rs`); a deer track off the lane
+# leads to it, and it is not on the map
+place clocks "The Soft Hour" -2452,-1410

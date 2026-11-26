@@ -922,10 +922,12 @@ impl Sim {
     }
 
     /// What a save keeps of all this: the ground he knows, his fair-fight record, the fights he
-    /// has been shown the key strip in and how long since his last fight (`fight.rs`); and the run
-    /// record (`record.rs`, RECORD HOOK).
+    /// has been shown the key strip in and how long since his last fight (`fight.rs`); the run
+    /// record (`record.rs`, RECORD HOOK); and the secrets he has found (`clocks.rs`).
     pub fn extra_save(&self) -> String {
-        format!("gk={};bw={};bl={};pm={};bk={};bg={:.0};rr={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem, self.boxing.keys_shown, self.boxing.gap, self.record.save())
+        let s = format!("gk={};bw={};bl={};pm={};bk={};bg={:.0};rr={}", self.gang.known, self.boxing.wins, self.boxing.losses, self.prej.mayhem, self.boxing.keys_shown, self.boxing.gap, self.record.save());
+        // (the secrets he has found, only once he has: a game without saves as it always did)
+        if self.finds == 0 { s } else { format!("{s};fd={}", self.finds) }
     }
 
     pub fn extra_load(&mut self, s: &str) {
@@ -939,6 +941,7 @@ impl Sim {
                 "bk" => self.boxing.keys_shown = v.parse().unwrap_or(0),
                 "bg" => self.boxing.gap = v.parse().unwrap_or(0.0),
                 "rr" => self.record = crate::record::RunRecord::load(v),
+                "fd" => self.finds = v.parse().unwrap_or(0),
                 _ => {}
             }
         }

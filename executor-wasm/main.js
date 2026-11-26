@@ -255,9 +255,11 @@ class Sfx {
     this.sir2.g.gain.setTargetAtTime(level >= 2 ? Math.max(0, siren - 0.25) * 0.06 : 0, t, 0.3)
     this.heliGain.gain.setTargetAtTime(heli * 0.55, t, 0.3)
     this.surfGain.gain.setTargetAtTime(surf * 0.13, t, 0.5)
-    this.cityGain.gain.setTargetAtTime((1 - surf) * 0.1 + 0.03, t, 0.5)
+    // (in the soft clocks' clearing the world goes quiet: `clocks`)
+    const hush = 1 - 0.9 * (this.hush || 0)
+    this.cityGain.gain.setTargetAtTime(((1 - surf) * 0.1 + 0.03) * hush, t, 0.5)
     if (level > 0) { this.radioT -= dt; if (this.radioT <= 0) { this.radioT = 5 + Math.random() * 7; this.radio() } }
-    if (surf > 0.35) { this.gullT -= dt; if (this.gullT <= 0) { this.gullT = 5 + Math.random() * 9; this.gull() } }
+    if (surf > 0.35 && hush > 0.5) { this.gullT -= dt; if (this.gullT <= 0) { this.gullT = 5 + Math.random() * 9; this.gull() } }
   }
 }
 const sfx = new Sfx()
@@ -575,7 +577,7 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -696,6 +698,7 @@ const PANELS = {
   radio: (j) => radio.frame(j.motor, j.near),
   busker: (j) => busker.frame(j.vol, j.pan),
   garden: (j) => garden.frame(j.vol, j.pan, j.goals, j.since),
+  clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -1398,6 +1401,38 @@ const garden = {
     this.goals = goals
   },
   state() { return { garden_gain: +this.vol.toFixed(3), garden_playing: this.on && this.vol > 0.0005 } },
+}
+
+// ---------------------------------------------------------------- the soft clocks
+// The dead oak in the pines with the watches gone soft over it (core/src/clocks.rs tells us every
+// frame near it how loud the ticking is from here, 0..1, from which side of the camera, -1..1, how
+// many ticks there have been, and how far the world's other sounds have gone down, 0..1). A tick
+// each time the count goes up (the hands step with it; the core's tick limps, so this does), a
+// tick and a tock pitched apart, small and dry: a short ring of noise through a tight band and a
+// faint knock under it.
+const clocks = {
+  last: -1, vol: 0, hush: 0, tock: false, played: 0,
+  frame(vol, pan, tick, hush) {
+    this.vol = vol; this.hush = hush; sfx.hush = hush
+    if (tick !== this.last) {
+      if (this.last >= 0 && tick > this.last && vol > 0.01) this.tick(vol, pan)
+      this.last = tick
+    }
+  },
+  tick(v, pan) {
+    if (!sfx.ctx && TEST) sfx.init()
+    const c = sfx.ctx
+    if (!c || !sfx.noise) return
+    const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfx.master)
+    sfx.dest = p
+    try {
+      const f = (this.tock = !this.tock) ? 2700 : 3500
+      sfx.burst(0.016, f, 0.3 * v, 'bandpass', 7)
+      sfx.tone(f * 0.31, f * 0.27, 0.025, 0.05 * v, 'triangle')
+    } finally { sfx.dest = null }
+    this.played++
+  },
+  state() { return { clocks_gain: +this.vol.toFixed(3), clocks_hush: +this.hush.toFixed(3), clocks_played: this.played } },
 }
 
 // ---------------------------------------------------------------- scripted input for automated checks

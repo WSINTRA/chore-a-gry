@@ -1,0 +1,78 @@
+# The soft clocks (core/src/clocks.rs, town/clocks.rs, render/clocks.rs): a secret, not on the
+# map. A dead oak in a clearing in the pines south of Raven Gill Lane, watches gone soft over its
+# limbs, over a stump and over a fallen limb; a deer track up from the lane. Coming up the track,
+# the clearing, each watch close; then at dusk and at night. The ticking within 8 m, the hush, and
+# the toast the first time he comes up to the tree.
+hud off
+time 13
+clocks 40
+wait 5
+expect clocks_found == false
+expect clocks_vol == 0
+# up the deer track from the lane
+placecam 0 21 1.7 2.2 soft hour
+clocks 45
+wait 3
+shot approach-on-the-track
+placecam 0 13 1.7 2.6 soft hour
+clocks 45
+wait 2
+shot the-clearing
+placecam 35 7 1.6 2.6 soft hour
+clocks 45
+wait 2
+shot the-oak-from-the-side
+# each watch close
+clocks dial 0 1.8
+wait 2
+shot dial-left-limb
+clocks dial 1 1.8
+wait 2
+shot dial-right-limb
+clocks dial 2 1.4
+wait 2
+shot dial-low-limb
+clocks dial 3 1.0
+wait 2
+shot dial-stump-and-ants
+clocks dial 4 1.2
+wait 2
+shot dial-fallen-limb
+photo off
+# the ticking, the hush and the toast, walking up to it
+clocks 12
+wait 2
+expect clocks_vol == 0
+clocks 3
+wait 3
+expect clocks_found == true
+expect clocks_vol > 0.3
+expect clocks_played > 0
+expect clocks_hush > 0.8
+# dusk
+time 20.7
+clocks 20
+wait 3
+placecam 0 13 1.7 2.6 soft hour
+clocks 45
+wait 2
+shot clearing-at-dusk
+clocks dial 2 1.4
+wait 2
+shot dial-low-limb-at-dusk
+photo off
+# night: the still light over the tree, the lume on the hands
+time 23.5
+clocks 20
+wait 3
+placecam 0 13 1.7 2.6 soft hour
+clocks 45
+wait 2
+shot clearing-at-night
+clocks dial 0 1.8
+wait 2
+shot dial-left-limb-at-night
+clocks dial 2 1.4
+wait 2
+shot dial-low-limb-at-night
+photo off

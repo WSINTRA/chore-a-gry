@@ -278,7 +278,7 @@ pub(crate) fn free_site(kind: &str) -> bool {
 /// The site sizes of the kinds of place that take one (half the side of the square).
 fn site_half(kind: &str) -> f32 {
     match kind {
-        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" | "phonebox" | "door" | "gate" | "folly" => 0.0,
+        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" | "phonebox" | "door" | "gate" | "folly" | "clocks" => 0.0,
         // Beck Lane Ground's stands round its pitch (`town::stadium`)
         "football" => crate::town::STADIUM_HALF,
         _ => 32.0,

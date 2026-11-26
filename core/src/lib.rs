@@ -31,6 +31,7 @@ pub mod prejudice;
 mod radio;
 /// The busker's tune, heard near him in the market place.
 mod busker;
+mod clocks;
 pub mod ragdoll;
 pub mod record;
 pub mod render;

@@ -2470,6 +2470,10 @@ fn country(g: &mut Gen, n: &Net, gr: &ground::Ground, x0: f32, z0: f32) {
         if !wooded || (edge < 3.0 && !(on_hill && land == Land::Wood)) || !off_road(n, p, 3.0) || gr.water(n, p[0], p[1]) > 0.2 || h % 100 < 12 {
             return;
         }
+        // (none in the soft clocks' clearing, nor on the deer track to it)
+        if crate::clocks::keeps_clear(p) {
+            return;
+        }
         let land = if on_hill { Land::Wood } else { land };
         if land == Land::Pines {
             g.tree_kind(p[0], p[1], 11.0 + (h % 6) as f32, 3);
@@ -2788,6 +2792,8 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     areas(&mut g, n, x0, z0);
     country(&mut g, n, gr, x0, z0);
     super::quarry::build(&mut g, n, x0, z0);
+    // the soft clocks in their clearing, and the deer track to it (`town/clocks.rs`)
+    super::clocks::build(&mut g, x0, z0);
     // buildings: this tile's plots and places; solid things are kept by the tile they stand in,
     // so those of the neighbours' plots that reach over the edge are worked out here too
     let own: Vec<u32> = n.plots_in(x0, z0, x0 + CELL, z0 + CELL);
@@ -3133,6 +3139,13 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
             let quarter = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous();
             far::col(&mut out.hard, 0xa8987a).prism(&(f.mat(0.0, gy + 3.5, 0.0) * quarter), 2.8, 0.2, 2.1, 4, true);
         }
+        // the soft clocks' dead oak: a grey pole inside its trunk, where the real tile is not (in
+        // the pines' blobs it is hardly seen; the clocks themselves are too small to stand in)
+        "clocks" => {
+            if let Some(l) = crate::clocks::layout() {
+                far::col(&mut out.soft, 0x77736a).cuboid(v3(pl.x, l.y + 2.2, pl.z), v3(0.5, 4.4, 0.5));
+            }
+        }
         // a door is the house's, which has its own box
         _ => {}
     }
@@ -3363,7 +3376,8 @@ pub fn map_json() -> String {
         o.push(']');
     };
     let mut o = String::from("{\"lm\":[");
-    for (k, p) in n.layout.places.iter().enumerate() {
+    // (not the soft clocks: they are for finding, `clocks.rs`)
+    for (k, p) in n.layout.places.iter().filter(|p| p.kind != crate::clocks::KIND).enumerate() {
         let _ = write!(o, "{}[{:.0},{:.0},\"{}\",\"{}\"]", if k == 0 { "" } else { "," }, p.x, p.z, esc(&p.kind), esc(&p.name));
     }
     o.push_str("],\"roads\":[],\"net\":[");
