@@ -14,7 +14,11 @@
 // Options: --client webgpu (webgpu), --batch <name> (<client>-<date>), --every N (log every
 //          N frames, 3), --max-minutes M (wall-clock limit per scene, 45; continuous 300),
 //          --no-travel (jump with `story goto` as the scenarios do, for comparison),
-//          --keep-frames (leave the captured frames), --size 1280x720
+//          --keep-frames (leave the captured frames), --size 1280x720, --stop-on-fail (continuous:
+//          stop at a scene that did not finish instead of carrying on into the next)
+// The days before the fair (between 04 and 05, 05 and 06) are played a block at a time with a
+// goal each, tried again and diagnosed (the game's fault or the tool's) when it is not met, and
+// given up with a fallback after three tries (`playDays`).
 // Output: out/playthrough/<batch>/<scene>/ video.mp4 (+ video-small.mp4), log.jsonl, meta.json,
 //         findings.json, frames/ (one a second), ev/ (each line and cut), sheets/; and
 //         out/playthrough/<batch>/report.html, findings.json, tasks-draft.md.
@@ -58,6 +62,7 @@ const untilArg = flag('until', '')
 const EVERY = Number(flag('every', '3'))
 const keepFrames = has('keep-frames')
 const noTravel = has('no-travel')
+const stopOnFail = has('stop-on-fail')
 const analyseBatch = flag('analyse', null) || flag('analyze', null)
 const reportBatch = flag('report', null)
 const sheetsBatch = flag('sheets', null)
@@ -99,6 +104,32 @@ function daysPart(n) {
   }
   return out.join('\n')
 }
+// A part of the days cut into its blocks (`# --- <what>` lines: a night's sleep, the chores, a
+// day's graft, an evening), each with its goal: the condition of its last `until` (the day after,
+// the errand done, the job paid, the next scene begun). The playthrough plays a block, checks
+// its goal, and tries it again, or falls back, when it is not met.
+function daysBlocks(n) {
+  const blocks = []
+  let cur = null
+  for (const l of daysPart(n).split('\n')) {
+    const m = /^#\s*---\s*(.*)$/.exec(l.trim())
+    if (m) { cur = { name: m[1].replace(/[:,].*$/, '').trim() || `block ${blocks.length + 1}`, title: m[1].trim(), text: [] }; blocks.push(cur); continue }
+    if (!cur) { cur = { name: 'start', title: 'start', text: [] }; blocks.push(cur) }
+    cur.text.push(l)
+  }
+  for (const b of blocks) {
+    b.text = b.text.join('\n')
+    const untils = [...b.text.matchAll(/^\s*until\s+(\S+)\s+(\S+)\s+(\S+)/gm)]
+    const last = untils[untils.length - 1]
+    b.goal = last ? [last[1], last[2], last[3]] : null
+    // what kind of block: a night (the day after, or the next scene, after F at the bed), the
+    // board's job, an errand
+    b.kind = /story want bed/.test(b.text) ? 'bed' : /story want board/.test(b.text) ? 'job' : 'errand'
+    const w = /story want (\S+)/.exec(b.text)
+    b.want = w ? w[1] : ''
+  }
+  return blocks.filter((b) => b.text.trim())
+}
 function manifest() { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'voice', 'manifest.json'), 'utf8')) } catch (e) { return { takes: {}, music: [] } } }
 
 // ------------------------------------------------------------------ the scenario, changed for playing through
@@ -106,7 +137,7 @@ function manifest() { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'v
 // what kind of stage it is in.
 function playSteps(text, scene, opts) {
   const steps = []
-  let verb = '', afterSeek = false
+  let verb = '', afterSeek = false, dropTapF = false
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {
     const full = lines[i]
@@ -116,6 +147,10 @@ function playSteps(text, scene, opts) {
       const l = part.trim()
       if (!l) continue
       const [op, ...args] = l.split(/\s+/)
+      // the days: the scenario's `tp` beside the job's vehicle and `tap f` are a walk to it and F
+      // (`mountwalk`, which presses F itself), with `job goto` (beside it) if that fails
+      if (opts.days && !noTravel && op === 'tp') { steps.push({ op: 'walkf', args, raw: l }); dropTapF = true; continue }
+      if (dropTapF && op === 'tap' && args[0] === 'f') { dropTapF = false; continue }
       // (the generator writes `story seek X; wait 0.3; story seek X; wait 0.9` for each held shot)
       if (op === 'story' && args[0] === 'seek') { afterSeek = true; continue }
       if (op === 'wait' && afterSeek) { afterSeek = false; continue }
@@ -288,7 +323,7 @@ function initScript(every) {
     const to = ap.pts[j]
     return askWay(s, [x, z], to, r, (w) => {
       if (P.ap !== ap) return
-      if (!w || w.length < 2) { ev('ap_way', { why, found: false }); return }
+      if (!w || w.length < 2) { P.wayNone = (P.wayNone || 0) + 1; ev('ap_way', { why, found: false, at: [Math.round(x), Math.round(z)], to: to.map(Math.round) }); return }
       ap.pts = [...w, ...ap.pts.slice(j + 1)]
       ap.slow = w.length
       ap.i = 0
@@ -309,6 +344,16 @@ function initScript(every) {
     if (ap.held) { if (P.clock - ap.held < 0.6) return; ap.held = 0; ap.prog = P.clock }
     wayAnswer(s)
     const now = P.clock, x = s.x, z = s.z
+    // a stop and search (core/src/prejudice.rs): he stands for it, as a sensible player does
+    // (walking on 14 m is "failing to stop": heat, the police after him, nicked or flogged)
+    if (!s.in_car && (s.search === 'approach' || s.search === 'search')) {
+      setKeys(new Set()); ap.rec = null; ap.trail = []; ap.dodge = null; ap.prog = now; ap.crawl = 0
+      if (!P.searchStood) { P.searchStood = true; P.searchesStood = (P.searchesStood || 0) + 1; ev('search_stood', { at: [Math.round(x), Math.round(z)] }) }
+      return
+    }
+    P.searchStood = false
+    // the car on fire (its health gone: it goes up 3 s later): out of it at once
+    if (s.in_car && ap.vehicle === 'car' && (s.car_hp ?? 100) <= 2) { setKeys(new Set()); ap.status = 'bail'; ev('ap_bail', { at: [Math.round(x), Math.round(z)], hp: s.car_hp }); return }
     // the last stretch, off the road (a mark behind racking, a door): the way round, once the
     // ground there is built
     { const e = ap.pts[ap.pts.length - 1], n = ap.pts.length
@@ -382,6 +427,7 @@ function initScript(every) {
     if (why && now - (ap.started || 0) > 3) {
       ap.tries = (ap.tries || 0) + 1
       ap.trail = []; ap.crawl = 0; ap.vh = []
+      if (why === 'hit') P.hits = (P.hits || 0) + 1
       P.evf(why === 'hit' ? 'ap_hit' : 'ap_stuck', { x: Math.round(x), z: Math.round(z), tries: ap.tries, mode: ap.mode, why, hp: s.car_hp })
       if (ap.tries > (s.in_car ? 9 : 8)) { setKeys(new Set()); ap.status = 'stuck'; return }
       // a way round what is in the way, to a point of the route 25 m or more on (further each try)
@@ -431,7 +477,9 @@ function initScript(every) {
         a0 = a; d0 += Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1])
       }
       const horse = ap.vehicle === 'horse'
-      const top = horse ? 9 : (ap.fast ? 16 : 12.5)
+      // (careful: the days before the fair, errands about the estate with people on the
+      // pavements, where a knock calls the police)
+      const top = horse ? 9 : ap.fast ? 16 : ap.careful ? 10 : 12.5
       let vt = top
       if (turn > 1.0) vt = horse ? 4 : 5.5; else if (turn > 0.6) vt = horse ? 5.5 : 7.5; else if (turn > 0.3) vt = horse ? 7 : 10
       // (a bend further off allows a little more now: there is room to brake for it)
@@ -721,13 +769,16 @@ async function play(browser, base, todo, dir, label) {
   // wakes where the stage began (its retry point). Hands off while he is down: no keys, no
   // commands; then the journey is planned again from where he wakes.
   const isDown = (s) => !!s && (s.dead || (s._fade || 0) > 0.3)
+  // (what happened, for the days' diagnosis of a block that did not reach its goal)
+  const downs = [], travelLog = []
   const awaitUp = async (why) => {
     let s = await snap()
     if (!isDown(s)) return s
     await page.evaluate(() => window.__pt.stopDriving())
     await call('releaseAll')
     const from = [Math.round(s.x), Math.round(s.z)], t0 = await call('clock')
-    await ev('down', { why, dead: !!s.dead, fade: +(s._fade || 0).toFixed(2), at: from, stage: s.story_stage_id })
+    downs.push({ dead: !!s.dead, heat: s.heat || 0, in_car: !!s.in_car, at: from, scene: s.story_scene || '' })
+    await ev('down', { why, dead: !!s.dead, fade: +(s._fade || 0).toFixed(2), at: from, stage: s.story_stage_id, heat: s.heat || 0 })
     console.log(`     down (${why}${s.dead ? ', dead' : ', faded'}) at ${from}: waiting for him to come to`)
     while (isDown(s) && (await call('clock')) - t0 < 30) { await wait(0.25); s = await snap() }
     await wait(0.3); s = await snap()
@@ -740,9 +791,11 @@ async function play(browser, base, todo, dir, label) {
   // started): logged as `tool_fallback`, so that the checks can tell the tool's findings from the
   // game's; never sent while he is down
   let toolFallbacks = 0
+  const toolFallbackKinds = {}
   const toolFallback = async (what, why, cmds, extra = {}) => {
     const s = await awaitUp('before a fallback')
     toolFallbacks++
+    toolFallbackKinds[what] = (toolFallbackKinds[what] || 0) + 1
     await ev('tool_fallback', { what, why, cmd: cmds || '', stage: s.story_stage_id, n: s.story_n, at: [Math.round(s.x), Math.round(s.z)], ...extra })
     console.log(`     tool fallback (${what}): ${why}${cmds ? ' -> ' + cmds : ''}`)
     for (const c of (cmds || '').split(';').map((x) => x.trim()).filter(Boolean)) { await call('cmd', c); await wait(0.3) }
@@ -781,6 +834,8 @@ async function play(browser, base, todo, dir, label) {
 
   // ---- a journey to where the stage wants him (what `story goto` / `job goto` would jump to)
   let outOfSeat = 0, drainedAt = 0
+  // (a `point` journey: to a place the script names, his own motor by the estate)
+  let pointGoal = null
   const travel = async (kind, verb, raw, again = false, depth = 0) => {
     let s = await awaitUp('before a journey')
     // no scene on, in the week before the fair: where `story want` points (an errand's start,
@@ -794,7 +849,7 @@ async function play(browser, base, todo, dir, label) {
       while ((s.job_tx === undefined || !s.job) && s.story_n === n0 && (await call('clock')) < lim) { await wait(0.5); s = await snap() }
       if (s.story_n !== n0) return
     }
-    if (kind !== 'want' && (s.job_tx === undefined || !s.job)) {
+    if (kind !== 'want' && kind !== 'point' && (s.job_tx === undefined || !s.job)) {
       // a talk that began at once (he was close enough), a cut, a line: nothing to go to
       if (kind === 'story' && !['job', 'approach', 'play'].includes(s.story_mode)) { await ev('travel_skip', { kind, verb, why: `no target: the stage is under way (${s.story_mode})` }); return }
       // (the scenarios send a `job goto` for each stage a job might have: once it is done there
@@ -822,7 +877,7 @@ async function play(browser, base, todo, dir, label) {
       const lim = (await call('clock')) + 8
       do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
     }
-    let goal = kind === 'want' ? [s.story_want_x, s.story_want_z] : [s.job_tx, s.job_tz]
+    let goal = kind === 'want' ? [s.story_want_x, s.story_want_z] : kind === 'point' ? pointGoal : [s.job_tx, s.job_tz]
     let mode = s.in_car ? 'drive' : 'foot'
     let vehicle = s.in_car ? ((s.gait ?? -1) >= 0 || s.on_trap ? 'horse' : 'car') : ''
     // a stage he finishes on foot (a door, a talk, a fetch) with the target off the road, or a
@@ -830,21 +885,25 @@ async function play(browser, base, todo, dir, label) {
     // get out and walk the rest (talks are never through a windscreen)
     let leg = 'goal', aim = goal
     const sv = stg ? stg.verb : verb
-    if (kind === 'story' && mode === 'drive' && vehicle === 'car' && FOOT_VERBS.has(sv)) {
-      const k = kerbFor(goal), nx = nextStage(s.story_stage_id)
-      if (sv === 'talk' || (nx && nx.verb === 'talk') || !k || k.off) {
+    // (the days: an errand's start, the bed, the board are all on foot, in the camp or at a
+    // gate: never driven up to)
+    if (((kind === 'story' && FOOT_VERBS.has(sv)) || kind === 'want') && mode === 'drive' && vehicle === 'car') {
+      const k = kerbFor(goal), nx = kind === 'want' ? null : nextStage(s.story_stage_id)
+      if (kind === 'want' || sv === 'talk' || (nx && nx.verb === 'talk') || !k || k.off) {
         if (!k || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 70 || Math.hypot(k.kerb[0] - s.x, k.kerb[1] - s.z) < 25) {
-          s = await getOut(sv === 'talk' ? 'a talk' : nx && nx.verb === 'talk' ? 'a talk next' : 'the target is off the road')
+          s = await getOut(kind === 'want' ? 'on foot from here' : sv === 'talk' ? 'a talk' : nx && nx.verb === 'talk' ? 'a talk next' : 'the target is off the road')
           if (!s.in_car) { mode = 'foot'; vehicle = '' }
         } else { leg = 'kerb'; aim = k.kerb }
       }
     }
     if (mode === 'foot' && radPerPx === null) await calibrate()
     s = await snap()
-    const rFor = () => leg === 'kerb' ? 3.5 : kind === 'mount' ? 2.6 : kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
+    const rFor = () => leg === 'kerb' ? 3.5 : (kind === 'mount' || kind === 'point') ? 2.6 : kind === 'job' ? (mode === 'foot' ? 1.3 : 6) : (mode === 'foot' ? 1.5 : 5)
     let r = rFor()
     let route = await plan([s.x, s.z], aim, mode === 'foot' ? 'foot' : vehicle)
-    const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r, slow, junc]) => { window.__pt.ap = { pts, mode, vehicle, r, slow, junc, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r, rt.slow || 0, rt.junc || []])
+    const careful = !!(curScene && curScene.days)
+    const setAp = (rt) => page.evaluate(([pts, mode, vehicle, r, slow, junc, careful]) => { window.__pt.ap = { pts, mode, vehicle, r, slow, junc, careful, i: 0, status: 'go', started: window.__pt.clock, prog: window.__pt.clock } }, [rt.pts, mode === 'foot' ? 'foot' : 'drive', vehicle, r, rt.slow || 0, rt.junc || [], careful])
+    const wayNone0 = await page.evaluate(() => window.__pt.wayNone || 0)
     await setAp(route)
     const start = await call('clock')
     const legBudget = (len) => 45 + len / (mode === 'foot' ? 3.2 : vehicle === 'horse' ? 4 : 6) * 2.2
@@ -886,7 +945,7 @@ async function play(browser, base, todo, dir, label) {
           if (!s.job || s.job_tx === undefined) { outcome = 'the stage was not set up again'; break }
           outcome = 'replan'; replanWhy = 'the stage was set up again'; break
         }
-        if (s.job_tx !== undefined && Math.hypot(s.job_tx - goal[0], s.job_tz - goal[1]) > 6) {
+        if (kind !== 'want' && kind !== 'point' && s.job_tx !== undefined && Math.hypot(s.job_tx - goal[0], s.job_tz - goal[1]) > 6) {
           // the target moved: someone walking (a talk stage) or the next one of a job
           if (kind === 'job' && Math.hypot(s.job_tx - goal[0], s.job_tz - goal[1]) > 25) { outcome = 'done'; break }
           goal = [s.job_tx, s.job_tz]
@@ -897,8 +956,20 @@ async function play(browser, base, todo, dir, label) {
           arrivedAt = null
         }
         const st = await page.evaluate(() => window.__pt.ap ? window.__pt.ap.status : 'none')
-        if (kind === 'mount' && (s.in_car || st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 3.2)) { outcome = 'arrived'; break }
-        if (kind === 'want' && (st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 1.6)) { outcome = 'arrived'; break }
+        if ((kind === 'mount' || kind === 'point') && (s.in_car || st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 3.2)) { outcome = 'arrived'; break }
+        if (kind === 'want' && leg === 'goal' && (st === 'arrived' || Math.hypot(goal[0] - s.x, goal[1] - s.z) < 1.6)) { outcome = 'arrived'; break }
+        // standing for a stop and search: the time it takes is not the journey's
+        if (s.search === 'approach' || s.search === 'search') budget += 0.3
+        // the car on fire: out, and on from there on foot
+        if (st === 'bail') {
+          await call('releaseAll')
+          for (let k = 0; k < 3 && s.in_car; k++) { await call('tap', 'f'); await wait(0.4); s = await snap() }
+          // (a few steps clear of it before it goes up)
+          await call('down', 'w'); await call('down', 'shift'); await wait(2.5); await call('up', 'w'); await call('up', 'shift')
+          s = await snap()
+          await ev('bail', { at: [Math.round(s.x), Math.round(s.z)], out: !s.in_car })
+          outcome = 'replan'; replanWhy = 'the car caught fire: got out'; break
+        }
         if (st === 'arrived' && leg === 'kerb') {
           // at the kerb: out, and walk the rest
           s = await getOut('at the kerb')
@@ -942,7 +1013,9 @@ async function play(browser, base, todo, dir, label) {
     }
     s = await snap()
     const left = s.job_tx !== undefined ? Math.round(Math.hypot(s.job_tx - s.x, s.job_tz - s.z)) : null
-    await ev('travel_end', { kind, verb, outcome, why: replanWhy || undefined, secs: Math.round(s.clock - start), at: [Math.round(s.x), Math.round(s.z)], left, leg })
+    const wayNone = (await page.evaluate(() => window.__pt.wayNone || 0)) - wayNone0
+    travelLog.push({ kind, outcome, wayNone, at: [Math.round(s.x), Math.round(s.z)], to: goal.map(Math.round), left: left ?? Math.round(Math.hypot(goal[0] - s.x, goal[1] - s.z)), mode })
+    await ev('travel_end', { kind, verb, outcome, why: replanWhy || undefined, secs: Math.round(s.clock - start), at: [Math.round(s.x), Math.round(s.z)], left, leg, wayNone: wayNone || undefined })
     console.log(`     -> ${outcome}${replanWhy ? ' (' + replanWhy + ')' : ''} after ${Math.round(s.clock - start)} s${left !== null ? `, ${left} m left` : ''}`)
     if (outcome === 'replan') {
       await ev('travel_replan', { why: replanWhy, stage: s.story_stage_id, at: [Math.round(s.x), Math.round(s.z)], depth: depth + 1 })
@@ -973,117 +1046,289 @@ async function play(browser, base, todo, dir, label) {
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: W, maxHeight: H, everyNthFrame: 1 })
   clock0 = await call('clock')
   await ev('start', { label, client, scenes: todo.map((t) => t.id) })
+  // ---- one step of a scene's script: 'ok', 'timeout' (an `until` ran out) or 'stop'
   let pollAt = 0
+  const runStep = async (st, sc, chapter, opts = {}) => {
+    if (Date.now() - wallStart > MAX_MIN * 60000) { chapter.warnings.push(`stopped: past ${MAX_MIN} minutes of real time`); return 'stop' }
+    if (Date.now() - pollAt > 1500) { pollAt = Date.now(); await drain() }
+    const a = st.args
+    let res = 'ok'
+    try {
+      switch (st.op) {
+        case 'stage': await ev('stage_step', { id: a[0], verb: a[1], n: Number(a[2]) }); break
+        case 'note': await ev('note', a[0]); break
+        case 'wait': await wait(Number(a[0])); break
+        case 'key': await call(a[1] === 'up' ? 'up' : 'down', a[0]); break
+        case 'hold': { const keys = a[0].split('+'); for (const k of keys) await call('down', k); await wait(Number(a[1] ?? 1)); for (const k of keys) await call('up', k); break }
+        case 'tap': await call('tap', a[0]); await wait(0.12); break
+        case 'fire': await call('down', 'fire'); await wait(Number(a[0] ?? 0.15)); await call('up', 'fire'); break
+        case 'click': await call('down', 'fire'); await wait(0.12); await call('up', 'fire'); break
+        case 'mouse': { const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]; const k = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) } break }
+        case 'release': await call('releaseAll'); break
+        case 'travel': await travel(a[0], a[1], st.raw); break
+        case 'walkf': {
+          // the days: the scenario's `tp` to his own motor by the estate (and its `tap f`): a walk
+          // there and F, as a player would; the `tp` and F if that does not get him in
+          let s = await snap()
+          pointGoal = [Number(a[0]), Number(a[1])]
+          if (!s.in_car && Math.hypot(pointGoal[0] - s.x, pointGoal[1] - s.z) > 3.2) await travel('point', 'go', st.raw)
+          s = await snap()
+          if (!s.in_car) {
+            await call('tap', 'f')
+            const lim = (await call('clock')) + 5
+            do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+          }
+          if (!s.in_car) { await toolFallback('mount', 'walking to his motor and F did not get him in', st.raw); await wait(0.4); await call('tap', 'f'); await wait(1.5) }
+          break
+        }
+        case 'mountwalk': {
+          // the stage's job asks him to get up on its vehicle (its target is the vehicle): walk there, F to get up
+          let s = await snap()
+          const lim0 = (await call('clock')) + 4
+          while (!s.in_car && (!s.job || s.job_tx === undefined) && (await call('clock')) < lim0) { await wait(0.25); s = await snap() }
+          if (!s.in_car && s.job && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) > 3.2) await travel('mount', 'mount', st.raw)
+          s = await snap()
+          if (!s.in_car && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) < 5) {
+            await call('tap', 'f')
+            const lim = (await call('clock')) + 5
+            do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
+          }
+          if (!s.in_car) {
+            await toolFallback('mount', 'walking to the vehicle and F did not get him up', st.raw)
+            // (the days: `job goto` stands him beside it; F gets in)
+            if (st.raw === 'job goto') { await wait(0.4); await call('tap', 'f'); await wait(1.5) }
+          }
+          break
+        }
+        case 'ridealong': {
+          // somebody else drives: let them, at real speed (the scenario jumps to the end of the ride)
+          const start = await call('clock')
+          let s = await snap(), still = 0
+          await ev('ride_start', { at: [Math.round(s.x), Math.round(s.z)] })
+          while (s.in_car && (await call('clock')) - start < 600) {
+            await wait(0.5); s = await snap()
+            still = (s.car_kmh || 0) < 1 ? still + 0.5 : 0
+            if (still > 40) { await ev('travel_fallback', { kind: 'passenger', why: 'the ride stood still for 40 s', at: [Math.round(s.x), Math.round(s.z)], cmd: st.raw }); await toolFallback('jump', 'the ride stood still for 40 s', st.raw); break }
+          }
+          await ev('ride_end', { secs: Math.round((await call('clock')) - start), in_car: s.in_car })
+          break
+        }
+        case 'await-scene': {
+          // continuous: the scene should begin by itself once the last one is done
+          const limit = (await call('clock')) + 30
+          let s = await snap()
+          while (s.story_scene !== a[0] && (await call('clock')) < limit) { await wait(0.25); s = await snap() }
+          if (s.story_scene !== a[0]) {
+            await ev('continuity_jump', { want: a[0], was: s.story_scene, done: s.story_done })
+            chapter.warnings.push(`${a[0]} did not follow on by itself (story_scene "${s.story_scene}"): jumped with story start`)
+            await toolFallback('start', `${a[0]} did not follow on by itself`, `story start ${a[0]}`)
+          } else await ev('followed_on', { scene: a[0], at: [Math.round(s.x), Math.round(s.z)] })
+          break
+        }
+        case 'check': {
+          await wait(0.3)
+          const s = await snap()
+          if (st.kind === 'state') break
+          const ok = compare(s[a[0]], a[1], a.slice(2).join(' '))
+          await ev('check', { check: st.raw, ok, actual: s[a[0]] === undefined ? null : String(s[a[0]]).slice(0, 200) })
+          if (!ok) { chapter.warnings.push(`check failed: ${st.raw} (actual ${JSON.stringify(s[a[0]])})`); console.log(`   ! FAIL ${st.raw} (actual ${JSON.stringify(s[a[0]])})`) }
+          break
+        }
+        case 'until': {
+          const limit = (await call('clock')) + Number(a[3] ?? 15)
+          let ok = false, s
+          const s0 = await snap(), n0 = s0.story_n, jl0 = s0.job_last
+          for (;;) {
+            s = await snap(); ok = compare(s[a[0]], a[1], a[2])
+            // (the days: the job failed under it, nothing more to wait for)
+            if (!ok && opts.days && a[0].startsWith('job') && !s.job && s.job_last !== jl0 && /^(failed|cancelled)/.test(s.job_last || '')) break
+            const over = String(s.story_done || '').split(',').includes(sc.id)
+            if (!ok && a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode') && s.story_n > n0))) ok = true
+            if (ok || (await call('clock')) >= limit) break
+            if (Date.now() - wallStart > MAX_MIN * 60000) break
+            if (Date.now() - pollAt > 1500) { pollAt = Date.now(); await drain() }
+            await wait(1 / 15)
+          }
+          if (!ok && opts.days) {
+            res = 'timeout'
+            const pick = (s) => s && { x: Math.round(s.x), z: Math.round(s.z), in_car: !!s.in_car, job: s.job || '', job_last: s.job_last || '', job_stage: s.job_stage, job_items: s.job_items, job_dist: s.job_dist, at_board: s.at_board, offers: s.offers, story_scene: s.story_scene || '', story_offer: s.story_offer || '', story_offers: s.story_offers || '', story_day: s.story_day, hour: s.hour, search: s.search || '', heat: s.heat || 0, want: s.story_want || '', want_d: s.story_want_x !== undefined && s.story_want ? Math.round(Math.hypot(s.story_want_x - s.x, s.story_want_z - s.z) * 10) / 10 : null }
+            const note = { step: st.raw, actual: s && s[a[0]] !== undefined ? String(s[a[0]]).slice(0, 200) : null, s: pick(s) }
+            opts.notes && opts.notes.push(note)
+            await ev('days_wait', note)
+            console.log(`   . waited in vain: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])})`)
+          } else if (!ok) {
+            res = 'timeout'
+            await ev('timeout', { step: st.raw, actual: s && s[a[0]] !== undefined ? String(s[a[0]]).slice(0, 200) : null, stage: s && s.story_stage_id, mode: s && s.story_mode })
+            chapter.warnings.push(`timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])}; stage ${s && s.story_stage_id}, mode ${s && s.story_mode})`)
+            console.log(`   ! timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])}; stage ${s && s.story_stage_id}, mode ${s && s.story_mode})`)
+          }
+          break
+        }
+        default:
+          if (PASS_THROUGH.has(st.op)) {
+            // (never while he is down: a `spawn` or a `mount` then lands at the wreck, and he
+            // wakes somewhere else)
+            if ((await snap()).dead) await awaitUp(`before "${st.raw}"`)
+            await ev('cmd', st.raw); await call('cmd', st.raw); await wait(0.08)
+          }
+          else chapter.warnings.push(`step not understood: ${st.raw}`)
+      }
+    } catch (e) {
+      chapter.warnings.push(`step failed "${st.raw}": ${String(e).slice(0, 200)}`)
+      return 'stop'
+    }
+    return res
+  }
+
+  // ---- the week before the fair, a block at a time (`daysBlocks`): each block played, its goal
+  // checked, and when it is not met, why (`diagnose`: the game's fault or the tool's), and tried
+  // again from where he is, after getting back on his feet, out of a car, and home to the varder
+  // when he woke far from it; after DAYS_TRIES the block is given up: a night is slept where he
+  // stands (`story sleep`, the day skipped), an errand is left (`story stop` if it is still on).
+  // Each of these is a `tool_fallback`; why the block failed is a `days_finding`, the game's or
+  // the tool's.
+  const DAYS_TRIES = 3
+  let daysRetries = 0
+  const partOver = (s, sc) => s.story_scene === sc.until || String(s.story_done || '').split(',').includes(sc.until)
+  const goalMet = (g, s, sc) => !g || partOver(s, sc) || compare(s[g[0]], g[1], g[2])
+  const counters = async () => ({ downs: downs.length, travels: travelLog.length, hits: await page.evaluate(() => window.__pt.hits || 0), clock: await call('clock') })
+  // Why a block did not reach its goal: the game's (a path the game's own way cannot find, the
+  // F prompt never shown where he stands, an errand not offered when its day says it is, a bale
+  // he stands on that is never picked up) or the tool's (it went down on the way, its journey
+  // failed, its driver kept hitting things).
+  const diagnose = async (b, s, c0, notes) => {
+    const dn = downs.slice(c0.downs), tr = travelLog.slice(c0.travels), hits = (await page.evaluate(() => window.__pt.hits || 0)) - c0.hits
+    const goal = b.goal ? b.goal.join(' ') : ''
+    const where = `(${Math.round(s.x)}, ${Math.round(s.z)}) ${s.place || s.street || ''}`.trim()
+    const base = { block: b.title, goal, day: s.story_day, hour: s.hour, at: [Math.round(s.x), Math.round(s.z)] }
+    if (dn.length) {
+      const what = dn.map((d) => `${d.dead ? 'flogged' : 'nicked or faded'} at (${d.at})${d.in_car ? ' at the wheel' : ' on foot'}${d.heat ? ', heat ' + d.heat : ''}`).join('; ')
+      return { ...base, source: 'tool', title: `${b.title}: he went down on the way (${dn.length})`, detail: `${what}; the driver ${hits} knocks. A sensible player stays out of trouble: the tool's driving or walking, unless the frames show the game at fault` }
+    }
+    const failed = tr.find((t) => !['done', 'arrived', 'replan'].includes(t.outcome))
+    if (failed) {
+      if (failed.wayNone) return { ...base, source: 'game', title: `path blocked: the game's way finds no way to (${failed.to}) from (${failed.at})`, detail: `${b.title}: the ${failed.kind} journey ${failed.outcome}, ${failed.left} m short, and the game's own \`way\` round what is solid found none (${failed.wayNone} times). Look at the frames there` }
+      return { ...base, source: 'tool', title: `${b.title}: its journey ${failed.outcome}`, detail: `at (${failed.at}), ${failed.left} m from (${failed.to}); the game's way found one each time: the driver` }
+    }
+    if (hits >= 3) return { ...base, source: 'tool', title: `${b.title}: the driver hit things ${hits} times`, detail: `goal ${goal} not met at ${where}` }
+    const last = notes[notes.length - 1]
+    // the bed or an errand: he stands on its mark, on foot, nothing on, and F is not offered
+    if (b.kind !== 'job' && b.want && b.want !== 'board') {
+      const d = s.story_want === b.want ? Math.hypot(s.story_want_x - s.x, s.story_want_z - s.z) : null
+      const offers = String(s.story_offers || '').split(',').filter(Boolean)
+      if (d !== null && d <= 2.4 && !s.in_car && !s.job && !s.story_scene && s.story_offer !== b.want) {
+        if (b.want !== 'bed' && !offers.includes(b.want)) return { ...base, source: 'game', title: `errand ${b.want} is not offered on ${s.story_day} at ${Number(s.hour).toFixed(1)} h`, detail: `he stood ${d.toFixed(1)} m from its start on foot with nothing on; offered: ${offers.join(', ') || 'nothing'}` }
+        return { ...base, source: 'game', title: `the F prompt for ${b.want} never showed on its mark`, detail: `he stood ${d.toFixed(1)} m from it (reach 2.4 m) on foot, no job, no scene; story_offer "${s.story_offer}", offered: ${offers.join(', ') || 'nothing'}; ${s.story_day}, ${Number(s.hour).toFixed(1)} h` }
+      }
+      if (s.story_scene === b.want) return { ...base, source: 'game', title: `errand ${b.want} began and did not finish`, detail: `stage ${s.story_stage_id} (${s.story_mode}), ${s.job_dist ?? '?'} m to its target at ${where}; last wait: ${last ? last.step : 'none'}` }
+      if (d !== null && d > 2.4) return { ...base, source: 'tool', title: `${b.title}: did not reach ${b.want}`, detail: `${d.toFixed(1)} m from it at ${where}${s.in_car ? ', in a vehicle' : ''}` }
+      if (s.in_car || s.job) return { ...base, source: 'tool', title: `${b.title}: ${s.in_car ? 'still in a vehicle' : 'a ' + s.job + ' job still on'} at ${b.want}`, detail: `F is not offered from a vehicle or with a job on (director/days.rs)` }
+    }
+    if (b.kind === 'job') {
+      const n = notes.find((x) => /job_items/.test(x.step) && x.s && x.s.job && (x.s.job_dist ?? 99) <= 2.5)
+      if (n) return { ...base, source: 'game', title: `${n.s.job} job: he stands on the item and it is not picked up`, detail: `${n.s.job_dist} m from the target, job_items ${n.s.job_items}, stage ${n.s.job_stage}, at (${n.s.x}, ${n.s.z})` }
+      const nb = notes.find((x) => /at_board|job ==/.test(x.step))
+      if (nb && nb.s && nb.s.at_board && !/hay/.test(nb.s.offers || '')) return { ...base, source: 'game', title: 'the hay job is not on the wagon\'s board', detail: `offers "${nb.s.offers}"` }
+      if (nb && nb.s && !nb.s.at_board && nb.s.want_d !== null && nb.s.want_d <= 2) return { ...base, source: 'game', title: 'at the board and `at_board` is false', detail: `${nb.s.want_d} m from the nearest board` }
+      if (/^failed/.test(s.job_last || '')) return { ...base, source: 'tool', title: `${b.title}: the job failed (${s.job_last})`, detail: `nothing the game did wrong was seen; ${hits} knocks; last wait: ${last ? last.step : 'none'}` }
+    }
+    return { ...base, source: 'tool', title: `${b.title}: its goal (${goal}) was not met`, detail: `at ${where}; last wait: ${last ? `${last.step} (it was ${last.actual})` : 'none'}` }
+  }
+  // before another try: on his feet, the search stood for, out of any vehicle, no job in the
+  // way of the bed, and home to the varder when he is far from it and the block is there
+  const daysRecover = async (b, attempt, diag) => {
+    daysRetries++
+    await ev('days_retry', { block: b.title, attempt: attempt + 1, why: diag && diag.title, source: diag && diag.source })
+    console.log(`   days: ${b.title} again (${diag ? diag.source + ': ' + diag.title : ''})`)
+    let s = await awaitUp('before trying again')
+    for (let k = 0; k < 120 && (s.search === 'approach' || s.search === 'search'); k++) { await wait(0.25); s = await snap() }
+    if (s.in_car) s = await getOut('the days are on foot')
+    if (s.job && s.job !== 'story' && b.kind !== 'job') { await toolFallback('cancel-job', `a ${s.job} job still on keeps the bed and the errands from being offered`, 'job cancel'); s = await snap() }
+    // the varder: where the bed is
+    await call('cmd', 'story want bed'); await wait(0.3); s = await snap()
+    const home = [s.story_want_x, s.story_want_z], far = Math.hypot(home[0] - s.x, home[1] - s.z)
+    // (`story want board` is the board nearest him: from the General, a town board, so the
+    // wagon's job is always tried again from home)
+    const near = async (w) => { if (w === 'bed' || w === 'board') return true; await call('cmd', `story want ${w}`); await wait(0.3); const q = await snap(); return q.story_want === w && Math.hypot(q.story_want_x - home[0], q.story_want_z - home[1]) < 200 }
+    if (far > 150 && (await near(b.want || 'bed'))) {
+      await call('cmd', 'story want bed'); await wait(0.3)
+      await toolFallback('home', `${b.title} did not reach its goal and he is ${Math.round(far)} m from the varder (${s.place || s.street || ''}): back there first`, '')
+      await travel('story', 'go', 'story goto')
+    }
+    return 'ok'
+  }
+  // a block given up: a night slept where he stands, an errand left
+  const daysGiveUp = async (b, diag, sc, chapter) => {
+    await ev('days_finding', diag)
+    chapter.warnings.push(`${b.title}: gave up after ${DAYS_TRIES} tries (${diag.source}: ${diag.title})`)
+    let s = await awaitUp('before giving up a block')
+    if (b.kind === 'bed') {
+      const cmds = (s.story_scene ? 'story stop; ' : '') + (s.job && s.job !== 'story' ? 'job cancel; ' : '') + 'story sleep'
+      await toolFallback('skip-day', diag.title, cmds)
+      const lim = (await call('clock')) + 40
+      while (!goalMet(b.goal, s, sc) && (await call('clock')) < lim) { await wait(0.5); s = await snap() }
+      if (!goalMet(b.goal, s, sc)) chapter.warnings.push(`${b.title}: still not met after story sleep`)
+    } else {
+      const cmds = [s.story_scene && s.story_scene === b.want ? 'story stop' : '', s.job && s.job !== 'story' ? 'job cancel' : ''].filter(Boolean).join('; ')
+      await toolFallback('skip-errand', diag.title, cmds)
+    }
+  }
+  const runBlock = async (b, sc, chapter, followOn) => {
+    const steps = playSteps(b.text, sc, { followOn, days: true })
+    let s = await snap()
+    if (goalMet(b.goal, s, sc)) { await ev('days_block', { block: b.title, skip: 'its goal holds already' }); return 'ok' }
+    let diag = null
+    for (let attempt = 0; attempt < DAYS_TRIES; attempt++) {
+      if (attempt > 0) await daysRecover(b, attempt, diag)
+      const c0 = await counters(), notes = []
+      await ev('days_block', { block: b.title, attempt: attempt + 1, goal: b.goal ? b.goal.join(' ') : '' })
+      console.log(`   days: ${b.title}${attempt ? ` (try ${attempt + 1})` : ''}`)
+      for (const st of steps) {
+        // (a regular greets him once a day: not looked for again)
+        const bark = st.op === 'until' && st.args[0] === 'story_bark'
+        if (attempt > 0 && bark) continue
+        const r = await runStep(st, sc, chapter, { days: true, notes })
+        if (r === 'stop') return 'stop'
+        if (r === 'timeout' && bark) {
+          const n = notes[notes.length - 1]
+          if (n && n.s && n.s.at_board && !n.s.search) await ev('days_finding', { block: b.title, source: 'game', severity: 'low', title: 'the board\'s regular does not greet him', detail: `at the board (offers "${n.s.offers}") on ${n.s.story_day}, no stop and search on: story_bark stayed "${n.actual}" (director/days.rs bark_tick)` })
+          continue
+        }
+        if (r === 'timeout') break
+      }
+      s = await snap()
+      if (goalMet(b.goal, s, sc)) { await ev('days_done', { block: b.title, attempt: attempt + 1 }); return 'ok' }
+      diag = await diagnose(b, s, c0, notes)
+      await ev('days_diag', diag)
+    }
+    await daysGiveUp(b, diag, sc, chapter)
+    return 'ok'
+  }
+  const playDays = async (sc, chapter, followOn) => {
+    for (const b of daysBlocks(sc.days)) if ((await runBlock(b, sc, chapter, followOn)) === 'stop') return 'stop'
+    // the part ends when the scene after it begins, which it does once he sleeps (Wednesday's
+    // night brings 05, the last night 06): if it has not, to bed
+    const s = await snap()
+    if (!partOver(s, sc)) {
+      const b = { title: `to bed (${sc.until} had not begun)`, name: 'bed', kind: 'bed', want: 'bed', goal: ['story_scene', '==', sc.until], text: `story want bed\nstory goto\nuntil story_offer == bed 20\ntap f\nuntil story_scene == ${sc.until} 20` }
+      if ((await runBlock(b, sc, chapter, followOn)) === 'stop') return 'stop'
+    }
+    return 'ok'
+  }
+
   for (let si = 0; si < todo.length; si++) {
     const sc = todo[si]
     const followOn = continuous && si > 0
-    const steps = playSteps(sc.days ? daysPart(sc.days) : fs.readFileSync(path.join(HERE, 'scenarios', `story-${sc.id}.hw`), 'utf8'), sc, { followOn })
     curScene = sc
     const chapter = { scene: sc.id, title: sc.title, start: (await call('clock')) - clock0, warnings: [] }
     chapters.push(chapter)
     await ev('scene', { id: sc.id, title: sc.title, followOn })
     console.log(`== ${sc.id} "${sc.title}"${followOn ? ' (follows on)' : ''}`)
     let stopped = false
-    for (const st of steps) {
-      if (Date.now() - wallStart > MAX_MIN * 60000) { chapter.warnings.push(`stopped: past ${MAX_MIN} minutes of real time`); stopped = true; break }
-      if (Date.now() - pollAt > 1500) { pollAt = Date.now(); await drain() }
-      const a = st.args
-      try {
-        switch (st.op) {
-          case 'stage': await ev('stage_step', { id: a[0], verb: a[1], n: Number(a[2]) }); break
-          case 'note': await ev('note', a[0]); break
-          case 'wait': await wait(Number(a[0])); break
-          case 'key': await call(a[1] === 'up' ? 'up' : 'down', a[0]); break
-          case 'hold': { const keys = a[0].split('+'); for (const k of keys) await call('down', k); await wait(Number(a[1] ?? 1)); for (const k of keys) await call('up', k); break }
-          case 'tap': await call('tap', a[0]); await wait(0.12); break
-          case 'fire': await call('down', 'fire'); await wait(Number(a[0] ?? 0.15)); await call('up', 'fire'); break
-          case 'click': await call('down', 'fire'); await wait(0.12); await call('up', 'fire'); break
-          case 'mouse': { const [dx, dy, secs] = [Number(a[0]), Number(a[1] ?? 0), Number(a[2] ?? 0.4)]; const k = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < k; i++) { await call('mouse', dx / k, dy / k); await wait(1 / 30) } break }
-          case 'release': await call('releaseAll'); break
-          case 'travel': await travel(a[0], a[1], st.raw); break
-          case 'mountwalk': {
-            // the stage's job asks him to get up on its vehicle (its target is the vehicle): walk there, F to get up
-            let s = await snap()
-            const lim0 = (await call('clock')) + 4
-            while (!s.in_car && (!s.job || s.job_tx === undefined) && (await call('clock')) < lim0) { await wait(0.25); s = await snap() }
-            if (!s.in_car && s.job && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) > 3.2) await travel('mount', 'mount', st.raw)
-            s = await snap()
-            if (!s.in_car && s.job_tx !== undefined && Math.hypot(s.job_tx - s.x, s.job_tz - s.z) < 5) {
-              await call('tap', 'f')
-              const lim = (await call('clock')) + 5
-              do { await wait(0.25); s = await snap() } while (!s.in_car && (await call('clock')) < lim)
-            }
-            if (!s.in_car) await toolFallback('mount', 'walking to the vehicle and F did not get him up', st.raw)
-            break
-          }
-          case 'ridealong': {
-            // somebody else drives: let them, at real speed (the scenario jumps to the end of the ride)
-            const start = await call('clock')
-            let s = await snap(), still = 0
-            await ev('ride_start', { at: [Math.round(s.x), Math.round(s.z)] })
-            while (s.in_car && (await call('clock')) - start < 600) {
-              await wait(0.5); s = await snap()
-              still = (s.car_kmh || 0) < 1 ? still + 0.5 : 0
-              if (still > 40) { await ev('travel_fallback', { kind: 'passenger', why: 'the ride stood still for 40 s', at: [Math.round(s.x), Math.round(s.z)], cmd: st.raw }); await toolFallback('jump', 'the ride stood still for 40 s', st.raw); break }
-            }
-            await ev('ride_end', { secs: Math.round((await call('clock')) - start), in_car: s.in_car })
-            break
-          }
-          case 'await-scene': {
-            // continuous: the scene should begin by itself once the last one is done
-            const limit = (await call('clock')) + 30
-            let s = await snap()
-            while (s.story_scene !== a[0] && (await call('clock')) < limit) { await wait(0.25); s = await snap() }
-            if (s.story_scene !== a[0]) {
-              await ev('continuity_jump', { want: a[0], was: s.story_scene, done: s.story_done })
-              chapter.warnings.push(`${a[0]} did not follow on by itself (story_scene "${s.story_scene}"): jumped with story start`)
-              await toolFallback('start', `${a[0]} did not follow on by itself`, `story start ${a[0]}`)
-            } else await ev('followed_on', { scene: a[0], at: [Math.round(s.x), Math.round(s.z)] })
-            break
-          }
-          case 'check': {
-            await wait(0.3)
-            const s = await snap()
-            if (st.kind === 'state') break
-            const ok = compare(s[a[0]], a[1], a.slice(2).join(' '))
-            await ev('check', { check: st.raw, ok, actual: s[a[0]] === undefined ? null : String(s[a[0]]).slice(0, 200) })
-            if (!ok) { chapter.warnings.push(`check failed: ${st.raw} (actual ${JSON.stringify(s[a[0]])})`); console.log(`   ! FAIL ${st.raw} (actual ${JSON.stringify(s[a[0]])})`) }
-            break
-          }
-          case 'until': {
-            const limit = (await call('clock')) + Number(a[3] ?? 15)
-            let ok = false, s
-            const n0 = (await snap()).story_n
-            for (;;) {
-              s = await snap(); ok = compare(s[a[0]], a[1], a[2])
-              const over = String(s.story_done || '').split(',').includes(sc.id)
-              if (!ok && a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode') && s.story_n > n0))) ok = true
-              if (ok || (await call('clock')) >= limit) break
-              if (Date.now() - wallStart > MAX_MIN * 60000) break
-              if (Date.now() - pollAt > 1500) { pollAt = Date.now(); await drain() }
-              await wait(1 / 15)
-            }
-            if (!ok) {
-              await ev('timeout', { step: st.raw, actual: s && s[a[0]] !== undefined ? String(s[a[0]]).slice(0, 200) : null, stage: s && s.story_stage_id, mode: s && s.story_mode })
-              chapter.warnings.push(`timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])}; stage ${s && s.story_stage_id}, mode ${s && s.story_mode})`)
-              console.log(`   ! timed out: ${st.raw} (it was ${JSON.stringify(s && s[a[0]])}; stage ${s && s.story_stage_id}, mode ${s && s.story_mode})`)
-            }
-            break
-          }
-          default:
-            if (PASS_THROUGH.has(st.op)) {
-              // (never while he is down: a `spawn` or a `mount` then lands at the wreck, and he
-              // wakes somewhere else)
-              if ((await snap()).dead) await awaitUp(`before "${st.raw}"`)
-              await ev('cmd', st.raw); await call('cmd', st.raw); await wait(0.08)
-            }
-            else chapter.warnings.push(`step not understood: ${st.raw}`)
-        }
-      } catch (e) {
-        chapter.warnings.push(`step failed "${st.raw}": ${String(e).slice(0, 200)}`)
-        stopped = true
-        break
-      }
+    if (sc.days) stopped = (await playDays(sc, chapter, followOn)) === 'stop'
+    else {
+      const steps = playSteps(fs.readFileSync(path.join(HERE, 'scenarios', `story-${sc.id}.hw`), 'utf8'), sc, { followOn })
+      for (const st of steps) if ((await runStep(st, sc, chapter)) === 'stop') { stopped = true; break }
     }
     const fin = await snap().catch(() => null)
     chapter.end = (fin ? fin.clock : lastClock) - clock0
@@ -1092,8 +1337,12 @@ async function play(browser, base, todo, dir, label) {
     if (!chapter.finished) chapter.warnings.push(`the scene did not finish (story_done "${fin && fin.story_done}", stage "${fin && fin.story_stage_id}")`)
     for (const w of chapter.warnings) warnings.push(`${sc.id}: ${w}`)
     console.log(`   ${chapter.finished ? 'finished' : 'NOT finished'} in ${Math.round(chapter.end - chapter.start)} s of game time`)
-    if (stopped || (continuous && !chapter.finished)) break
+    // (continuous: a scene that did not finish is the game's finding; the run carries on, the
+    // next scene started by `story start` if it does not follow on, a tool fallback; `--stop-on-fail`
+    // stops there instead)
+    if (stopped || (continuous && !chapter.finished && stopOnFail)) break
   }
+  const searchesStood = await page.evaluate(() => window.__pt.searchesStood || 0).catch(() => 0)
   await wait(1.0).catch(() => {})
   const endClock = await call('clock').catch(() => lastClock)
   await cdp.send('Page.stopScreencast').catch(() => {})
@@ -1101,7 +1350,7 @@ async function play(browser, base, todo, dir, label) {
   await page.close()
   await Promise.all(writes)
   fs.closeSync(logFile)
-  return { frames, clk, clock0, endClock, warnings, chapters, loadSeconds, realSeconds: Math.round((Date.now() - t0) / 1000), toolFallbacks }
+  return { frames, clk, clock0, endClock, warnings, chapters, loadSeconds, realSeconds: Math.round((Date.now() - t0) / 1000), toolFallbacks, toolFallbackKinds, daysRetries, searchesStood }
 }
 
 // ------------------------------------------------------------------ the log
@@ -1331,14 +1580,17 @@ const CODE = {
 function tagSources(F, events, snaps) {
   const tools = events.filter((e) => e.type === 'tool_fallback')
   if (!tools.length) for (const e of events) if (e.type === 'travel_fallback') tools.push({ vt: e.vt, data: { what: 'jump', why: 'journey ' + e.data.why, n: stateAt(snaps, e.vt).story_n ?? null } })
-  const jumpSpans = tools.filter((e) => e.data.what !== 'spawn').map((e) => [e.vt - 1, e.vt + 5, e.data.why])
+  // (walking home is no jump; nor is an errand left with no command)
+  const moved = (e) => e.data.what !== 'spawn' && e.data.what !== 'home' && !(e.data.what === 'skip-errand' && !e.data.cmd)
+  const jumpSpans = tools.filter(moved).map((e) => [e.vt - 1, e.vt + 5, e.data.why])
   const notGame = (why) => !/did not complete/.test(why || '')
   // the stages (by story_n) that had a tool jump, and the time of the first in each
   const jumpedStage = new Map()
-  for (const e of tools) if (e.data.what !== 'spawn' && notGame(e.data.why) && e.data.n !== null && !jumpedStage.has(e.data.n)) jumpedStage.set(e.data.n, [e.vt, e.data.why])
+  for (const e of tools) if (moved(e) && notGame(e.data.why) && e.data.n !== null && !jumpedStage.has(e.data.n)) jumpedStage.set(e.data.n, [e.vt, e.data.why])
   const knocks = events.filter((e) => (e.type === 'ap_hit' || e.type === 'ap_stuck') && e.data.mode === 'drive').map((e) => e.vt)
   for (const f of F) {
     let why = null
+    if (f.presetSource) { f.source = f.presetSource; if (f.presetWhy) f.sourceWhy = f.presetWhy; delete f.presetSource; delete f.presetWhy; continue }
     if (f.category === 'tool') why = 'a tool fallback'
     else if (f.category === 'travel' && !/did not complete|when ride stage/.test(f.title)) why = /^blocked/.test(f.title) ? 'the driver was blocked (look at the frames for a game obstacle)' : 'a journey of the tool failed'
     else if (['teleport', 'camera', 'popin'].includes(f.category)) { const j = jumpSpans.find(([a, b]) => f.vt >= a && f.vt <= b); if (j) why = `the tool's jump (${j[2]})` }
@@ -1571,6 +1823,14 @@ function analyse(dir, sceneLabel) {
   }
   // -- what the tool did that a player could not (a jump, a mount, a spawned car, a scene
   // started): each is a finding of its own, and marks what followed from it as the tool's
+  // -- the days before the fair: a block (a night, the chores, the board's job, an evening) that
+  // did not reach its goal after its tries, and why: the game's (a path its own way cannot find,
+  // a prompt never shown, an item never picked up) or the tool's (it went down, its journey
+  // failed); the source is the diagnosis's, not guessed again here
+  for (const e of events) if (e.type === 'days_finding') {
+    const d = e.data || {}
+    add({ t: e.vt, severity: d.severity || (d.source === 'game' ? 'high' : 'med'), category: 'days', title: d.title, detail: `${d.block ? d.block + '. ' : ''}${d.detail || ''}${d.goal ? ` (goal: ${d.goal})` : ''}`, key: `days ${d.title}`, presetSource: d.source === 'game' ? 'game' : 'tool', presetWhy: d.source === 'game' ? null : `the days: ${d.title}`, code: d.source === 'game' ? 'core/src/story/director/days.rs, story/scenes/days-*.txt, core/src/jobs.rs (see the detail)' : 'harness/playthrough.mjs (the days)' })
+  }
   const tools = events.filter((e) => e.type === 'tool_fallback')
   for (const e of tools) {
     if (e.data.what === 'jump' && /^journey /.test(e.data.why)) continue // (the travel finding says it)
@@ -1636,6 +1896,14 @@ function timeline(dir) {
       case 'dismount': T.push([e.vt, 'travel', `got down from the vehicle to finish ${d.stage}`]); break
       case 'continuity_jump': T.push([e.vt, 'jump', `${d.want} did not follow on`]); break
       case 'followed_on': T.push([e.vt, 'follow-on', d.scene]); break
+      case 'days_block': T.push([e.vt, 'days', d.skip ? `${d.block}: skipped, ${d.skip}` : `${d.block}${d.attempt > 1 ? ' (try ' + d.attempt + ')' : ''}: until ${d.goal}`]); break
+      case 'days_done': T.push([e.vt, 'days', `${d.block}: done`]); break
+      case 'days_wait': T.push([e.vt, 'days', `waited in vain: ${d.step} (it was ${d.actual})`]); break
+      case 'days_diag': T.push([e.vt, 'days', `not done (${d.source}): ${d.title}`]); break
+      case 'days_retry': T.push([e.vt, 'days', `again, try ${d.attempt}`]); break
+      case 'days_finding': T.push([e.vt, 'FAILED', `${d.source}: ${d.title}`]); break
+      case 'search_stood': T.push([e.vt, 'travel', `stood for a stop and search at ${d.at}`]); break
+      case 'bail': T.push([e.vt, 'travel', `out of the burning car at ${d.at}`]); break
     }
   }
   return T.sort((a, b) => a[0] - b[0])
@@ -1668,7 +1936,7 @@ function writeReport(bdir) {
     for (const f of gameF) counts[f.severity]++
     const sheetsList = fs.existsSync(path.join(bdir, d, 'sheets')) ? fs.readdirSync(path.join(bdir, d, 'sheets')).filter((f) => f.endsWith('.jpg')).sort() : []
     sections.push(`<section id="${esc(d)}"><h2>${esc(d)} <span class="muted">${esc(meta.title || '')}</span></h2>
-<p class="meta">${meta.continuous ? 'continuous: ' + esc((meta.chapters || []).map((c) => c.scene + (c.finished ? '' : ' (not finished)')).join(' → ')) + ' · ' : ''}${mmss(meta.seconds)} played · ${meta.realSeconds} s to film · ${meta.client} · ${esc(meta.audio || '')} · ${meta.finished ? 'finished' : '<b>not finished</b>'} · <span class="sev high">${counts.high}</span> <span class="sev med">${counts.med}</span> <span class="sev low">${counts.low}</span> game · ${toolF.length} the tool's${meta.toolFallbacks ? ` · ${meta.toolFallbacks} tool fallbacks` : ''}</p>
+<p class="meta">${meta.continuous ? 'continuous: ' + esc((meta.chapters || []).map((c) => c.scene + (c.finished ? '' : ' (not finished)')).join(' → ')) + ' · ' : ''}${mmss(meta.seconds)} played · ${meta.realSeconds} s to film · ${meta.client} · ${esc(meta.audio || '')} · ${meta.finished ? 'finished' : '<b>not finished</b>'} · <span class="sev high">${counts.high}</span> <span class="sev med">${counts.med}</span> <span class="sev low">${counts.low}</span> game · ${toolF.length} the tool's${meta.toolFallbacks ? ` · ${meta.toolFallbacks} tool fallbacks${meta.toolFallbackKinds ? ' (' + Object.entries(meta.toolFallbackKinds).map(([k, v]) => `${esc(k)} ${v}`).join(', ') + ')' : ''}` : ''}${meta.daysRetries ? ` · ${meta.daysRetries} days blocks tried again` : ''}${meta.searchesStood ? ` · stood for ${meta.searchesStood} stop and searches` : ''}</p>
 <video id="${vid}" controls preload="metadata"><source src="${esc(d)}/video.mp4" type="video/mp4"><source src="${esc(d)}/video-small.mp4" type="video/mp4"></video>
 ${(meta.chapters || []).length > 1 ? `<p>Chapters: ${meta.chapters.map((c) => seek(c.start, esc(c.scene))).join(' · ')}</p>` : ''}
 ${meta.warnings && meta.warnings.length ? `<details class="warn" open><summary>${meta.warnings.length} notes from the run</summary><ul>${meta.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
@@ -1753,7 +2021,7 @@ async function launch() {
 async function finish(browser, base, bdir, d, label, shot, extra) {
   const dir = path.join(bdir, d)
   const enc = encode(dir, shot)
-  const meta = { label, client, size: `${W}x${H}`, made: new Date().toISOString(), seconds: Math.round(enc.total * 10) / 10, realSeconds: shot.realSeconds, loadSeconds: shot.loadSeconds, frames: enc.frames, audio: enc.audioNote, warnings: shot.warnings, chapters: shot.chapters, finished: shot.chapters.length > 0 && shot.chapters.every((c) => c.finished), travel: !noTravel, every: EVERY, toolFallbacks: shot.toolFallbacks, ...extra }
+  const meta = { label, client, size: `${W}x${H}`, made: new Date().toISOString(), seconds: Math.round(enc.total * 10) / 10, realSeconds: shot.realSeconds, loadSeconds: shot.loadSeconds, frames: enc.frames, audio: enc.audioNote, warnings: shot.warnings, chapters: shot.chapters, finished: shot.chapters.length > 0 && shot.chapters.every((c) => c.finished), travel: !noTravel, every: EVERY, toolFallbacks: shot.toolFallbacks, toolFallbackKinds: shot.toolFallbackKinds, daysRetries: shot.daysRetries, searchesStood: shot.searchesStood, ...extra }
   meta.mb = Math.round((fs.statSync(path.join(dir, 'video.mp4')).size / 1048576) * 10) / 10
   meta.mbSmall = fs.existsSync(path.join(dir, 'video-small.mp4')) ? Math.round((fs.statSync(path.join(dir, 'video-small.mp4')).size / 1048576) * 10) / 10 : 0
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta, null, 1))
