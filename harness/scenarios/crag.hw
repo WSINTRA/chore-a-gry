@@ -1,0 +1,62 @@
+# The Quarry's crag close to (town/quarry.rs: the limestone face, its fallen blocks and scree, the
+# broken pavement and boulders of the cap). The author's spot first: Keld Wood Path below the
+# summit, looking across at the face; then the face from below, the summit, the skyline from the
+# town, and the face at dusk.
+hud off
+time 13
+# --- Keld Wood Path, below the summit, looking west across the face
+tp -1888 168 0
+wait 4
+photo -1888 1.7 168 -1946 6 214
+wait 3
+shot crag-keld-wood-path
+photo -1852 1.7 190 -1946 4 222
+wait 2
+shot crag-keld-wood-path-upper
+photo -1880 1.7 150 -1950 8 228
+wait 2
+shot crag-keld-wood-path-lower
+# --- the face from below, from the scree and from its west end
+tp -1940 150 0
+wait 4
+photo -1940 1.7 150 -1950 10 224
+wait 3
+shot crag-from-below
+photo -1990 1.7 175 -1950 6 226
+wait 2
+shot crag-from-the-west-end
+# --- the face side on along its foot (the colliders: stand at the foot)
+photo -1925 1.7 195 -1975 4 212
+wait 2
+shot crag-foot-side-on
+# --- the top: the pavement and boulders round the trig, the brink of the face
+tp -1950 250 0
+wait 4
+photo -1938 1.7 258 -1950 0.5 226
+wait 3
+shot crag-summit-brink
+photo -1962 1.7 244 -1930 0.3 259
+wait 2
+shot crag-summit-pit
+photo -1935 1.7 290 -1910 0.3 340
+wait 2
+shot crag-summit-ridge
+# --- the skyline from the town
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -1950 0 250
+wait 3
+shot crag-from-market-place
+tp -1430 80 0
+wait 4
+photo -1430 2 80 -1950 0 250
+wait 3
+shot crag-from-the-bypass
+# --- dusk on the face, from the path
+time 20.6
+tp -1888 168 0
+wait 4
+photo -1888 1.7 168 -1946 6 214
+wait 3
+shot crag-dusk-keld-wood-path
+photo off

@@ -5,9 +5,9 @@
 //! land with the `rise` shapes, so roads, paths, sites and everything else are built on it.
 //!
 //! The Quarry on the west fields is the one there is: Roseberry Topping at 0.55 scale, turned +70
-//! degrees (`docs/ROSEBERRY.md`, `harness/tasks/roseberry.md`). Its rock meshes (the near-vertical
-//! band of the crag, which the 4 m ground lattice cannot make) are `crag_blocks`, built by
-//! `town::quarry`; what grows where is `cover`.
+//! degrees (`docs/ROSEBERRY.md`, `harness/tasks/roseberry.md`). Its rock (the near-vertical
+//! band of the crag, which the 4 m ground lattice cannot make) is built by `town::rock` on
+//! `crag_lines`; what grows where is `cover`.
 use super::*;
 
 /// The collapsed face: the sector it is in and its section.
@@ -215,6 +215,13 @@ impl Hill {
         1.0 - crate::math::smooth01(out / 14.0)
     }
 
+    /// How far out from the summit the shape's distance `de` is drawn: `shape` reads the rays at
+    /// `de` = sqrt(d^2 + 64) - 8 (the summit a little rounded, not a point), so the lines of
+    /// `crag_lines` stand this far out on the ground.
+    pub fn drawn_at(de: f32) -> f32 {
+        ((de + 8.0).powi(2) - 64.0).max(0.0).sqrt()
+    }
+
     /// The face's own section along bearing `b` (`d` out): the cap falling to the top of the crag,
     /// the face, the scree. Its edge wanders a few metres with the bearing.
     pub fn crag_lines(&self, b: f32) -> (f32, f32, f32) {
@@ -307,56 +314,6 @@ impl Hill {
 pub fn smax(a: f32, b: f32, k: f32) -> f32 {
     let h = (0.5 + 0.5 * (b - a) / k).clamp(0.0, 1.0);
     a + (b - a) * h + k * h * (1.0 - h) * 0.5
-}
-
-/// The crag's rock: solid blocks standing along the face, from the scree up to the cap, each a
-/// box (centre x, z; bottom and top heights; half width along the face and half depth into the
-/// hill; the way its face looks, a unit vector). Jointed: each a few metres wide, stepping back
-/// as they climb, so nothing overhangs.
-pub fn crag_blocks(h: &Hill) -> Vec<([f32; 2], f32, f32, f32, f32, P)> {
-    let c = &h.crag;
-    let mut out = vec![];
-    let span = cw(c.b0, c.b1);
-    let mut b = c.b0 - 4.0;
-    let mut k = 0u32;
-    while cw(c.b0 - 4.0, b) <= span + 8.0 {
-        let (rt, rf, ht) = h.crag_lines(b);
-        let r = crate::math::hash(k as i32, 7, 941);
-        let wgt = h.crag_weight(b).min(1.0);
-        // the face's outward direction and how high it stands here
-        let face = {
-            let a = b.to_radians();
-            [a.sin(), -a.cos()]
-        };
-        let hf = c.h_foot + (ht - c.h_foot) * wgt;
-        // the bottom course stands on the scree just out from the foot; the top one reaches the
-        // cap's edge; two to three courses between, each set back
-        let courses = 2 + (r % 2) as usize;
-        let rr = (rf - rt).max(4.0);
-        for q in 0..courses {
-            let f0 = q as f32 / courses as f32;
-            let f1 = (q + 1) as f32 / courses as f32;
-            // each course set back from the one under it by half a metre or so, and reaching
-            // back into the hill to the top of the crag, so the face stands near sheer
-            let out_r = rf + 1.5 - f0 * (0.9 + ((r >> (4 + q)) % 3) as f32 * 0.3);
-            let depth = ((out_r - (rt - 1.0)) * 0.5).max(1.5);
-            let _ = rr;
-            let mid_r = out_r - depth;
-            let y0 = c.h_foot - 4.0 + (hf - c.h_foot) * f0 - 1.0;
-            let y1 = c.h_foot + (hf - c.h_foot) * f1 + ((r >> (8 + q)) % 3) as f32 * 0.6 - 0.6;
-            if y1 - y0 < 1.0 || wgt < 0.25 {
-                continue;
-            }
-            let p = h.at(b, mid_r);
-            let half_w = 2.0 + ((r >> (12 + q)) % 4) as f32 * 0.5;
-            out.push((p, y0, y1, half_w, depth, face));
-        }
-        // the next block along: about its width further round
-        let step = (4.0 + (r % 3) as f32) / (rf.max(10.0) * std::f32::consts::PI / 180.0);
-        b += step;
-        k += 1;
-    }
-    out
 }
 
 #[cfg(test)]

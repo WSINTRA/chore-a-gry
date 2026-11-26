@@ -11,6 +11,7 @@ use std::f32::consts::{PI, TAU};
 pub(crate) mod allot;
 mod fronts;
 pub(crate) mod garage;
+mod limestone;
 mod superstore;
 pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
 
@@ -1316,7 +1317,14 @@ pub const T_SOIL: usize = T_ALLOT + 1;
 pub const T_CLAD: usize = T_SOIL + 1;
 pub const T_SEATS: usize = T_SOIL + 2;
 pub const T_PITCH: usize = T_SOIL + 3;
-pub const T_COUNT: usize = T_PITCH + 1;
+/// The Quarry's crag, its fallen blocks and the cap's pavement and boulders (`town/rock.rs`,
+/// generated, `tex/limestone.rs`; after every other slot): pale cream-grey weathered limestone,
+/// laid on in world metres.
+pub const T_LIMESTONE: usize = T_PITCH + 1;
+/// The same stone's tops (what looks up: the clints of the pavement, the tops of blocks and
+/// ledges), weathered flat with no beds to show.
+pub const T_LIMESTONE_TOP: usize = T_PITCH + 2;
+pub const T_COUNT: usize = T_LIMESTONE_TOP + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1406,6 +1414,7 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_CLAD => (2.0, 2.0),
         T_SEATS => (2.0, 0.8),
         T_PITCH => (12.0, 12.0),
+        T_LIMESTONE | T_LIMESTONE_TOP => (4.0, 4.0),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -2042,6 +2051,8 @@ pub fn generate(t: usize) -> TexOut {
         T_CLAD => clad_tile(),
         T_SEATS => seats_tile(),
         T_PITCH => pitch_tile(),
+        T_LIMESTONE => limestone::limestone_tile(),
+        T_LIMESTONE_TOP => limestone::limestone_top_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),

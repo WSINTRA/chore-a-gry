@@ -59,6 +59,7 @@ pub(crate) mod graph;
 mod places;
 mod pubs;
 mod quarry;
+mod rock;
 mod dress;
 mod shopfronts;
 mod signs;

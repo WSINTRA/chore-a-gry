@@ -1,15 +1,16 @@
 //! The Quarry's rock (`roads::hill`, `network.txt` `hill`): what the 4 m ground lattice cannot
-//! make. The near-vertical band of the collapsed face as jointed sandstone blocks standing on the
-//! scree (`hill::crag_blocks`: solid, each course set back from the one under it, so nothing
-//! overhangs), the scree strewn with fallen blocks, and the sandstone cap: slabs and outcrops
-//! along the summit ridge and round the top, and the rock faces of the old quarry pit by the
-//! summit (the pit itself is a `rise` in `network.txt`). And the furniture of walking it: a
+//! make, all of it rugged limestone (`rock.rs`, `T_LIMESTONE`). The near-vertical band of the
+//! collapsed face as one broken, bedded and jointed mass standing out from the slope, scree
+//! banked at its foot (`rock::Crag`, solid); the scree strewn with fallen blocks; and the cap:
+//! broken pavement and huddles of boulders along the summit ridge and round the top, and the
+//! rough walls of the old quarry pit by the summit (the pit itself is a `rise` in `network.txt`). And the furniture of walking it: a
 //! kissing gate wherever a path goes through a wall, the moor wall across the col with its gate,
 //! a fence down the south shoulder, the car park on Keld Lane with its estate board (the
 //! author's parody trust, "National Trust Me Bro", with an emblem of our own: a hill with one
 //! sheer side) and another at the wood gate. Each tile builds what stands in it.
 use super::*;
-use crate::roads::hill::{crag_blocks, Hill};
+use crate::roads::hill::Hill;
+use super::rock::{boulder, Crag, Rock};
 use crate::roads::{add, dist, lerp, mul, sub, unit, Class, Net, P};
 use super::graph::{field_at, field_land, hill_cover};
 
@@ -19,19 +20,6 @@ pub(crate) const PIT: (f32, f32, f32) = (115.0, 22.0, 9.0);
 
 fn mine(x0: f32, z0: f32, p: P) -> bool {
     p[0] >= x0 && p[0] < x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL
-}
-
-/// A block of sandstone: centre on the map, absolute bottom and top, half its length along
-/// `along` (a unit vector) and half its depth across, solid if `solid`.
-fn block(g: &mut Gen, c: P, y0: f32, y1: f32, half_w: f32, half_d: f32, along: P, solid: bool) {
-    let f = F::free(c[0], c[1], along[0], along[1]);
-    let m = f.mat(0.0, (y0 + y1) * 0.5, 0.0);
-    let (tu, tv) = tile_m(T_CRAG);
-    let s = v3(half_w * 2.0, y1 - y0, half_d * 2.0);
-    g.p.tex(T_CRAG).cuboid_m(&m, s, (s.x / tu, s.z / tu, s.y / tv));
-    if solid {
-        g.c.obbs.push(Obb { cx: c[0], cz: c[1], ax: along[0], az: along[1], hx: half_w, hz: half_d, h: y1, los: true });
-    }
 }
 
 /// Everything of The Quarry's rock that stands in the tile at (x0, z0).
@@ -91,114 +79,109 @@ fn mine_traces(g: &mut Gen, x0: f32, z0: f32) {
     }
 }
 
-/// The crag: its blocks (`hill::crag_blocks`), each standing on the scree with its face looking
-/// out from the summit.
+/// The crag: the face as one broken mass of bedded limestone (`rock::Crag`), the scree banked
+/// against its foot, and the boxes that keep walkers out of it.
 fn face(g: &mut Gen, h: &Hill, x0: f32, z0: f32) {
-    for (c, y0, y1, hw, hd, out) in crag_blocks(h) {
-        if !mine(x0, z0, c) {
-            continue;
-        }
-        // (a few degrees off square to the face, so the joints do not line up)
-        let k = hash(c[0] as i32, c[1] as i32, 951);
-        let a = ((k % 100) as f32 / 100.0 - 0.5) * 0.25;
-        let t = [-out[1], out[0]];
-        let along = [t[0] * a.cos() - t[1] * a.sin(), t[1] * a.cos() + t[0] * a.sin()];
-        // the block's foot is sunk well into the scree, wherever the ground under it is lowest
-        let low = [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].iter().map(|q| ground_y(c[0] + along[0] * q[0] - along[1] * q[1], c[1] + along[1] * q[0] + along[0] * q[1])).fold(f32::MAX, f32::min);
-        // and its top no higher than the cap's ground just behind it (else it stood up along the
-        // top of the face like a wall)
-        let back = h.at(h.polar(c).1, h.polar(c).0 - hd - 1.0);
-        let y1 = y1.min(ground_y(back[0], back[1]) + 0.15);
-        if y1 - y0.min(low - 1.0) > 0.5 {
-            block(g, c, y0.min(low - 1.0), y1, hw, hd, along, true);
-        }
+    let c = Crag::new(h);
+    c.build(g, x0, z0);
+    c.colliders(g, x0, z0);
+}
+
+/// A rock's frame on the map: local x along `yaw` as `rock::boulder` turns it.
+fn yaw_axis(yaw: f32) -> P {
+    [yaw.cos(), -yaw.sin()]
+}
+
+/// A boulder of the limestone lying at `p`, `half` its half sizes, sunk so that its top stands
+/// `up` over the ground; solid (a box a little inside it) if `solid`.
+fn lying(g: &mut Gen, p: P, half: V3, up: f32, yaw: f32, key: u32, detail: usize, solid: bool) {
+    let gy = ground_y(p[0], p[1]);
+    let cy = gy + up - half.y;
+    let mut rock = Rock::default();
+    boulder(&mut rock, v3(p[0], cy, p[1]), half, yaw, key, detail);
+    rock.emit(&mut g.p);
+    if solid {
+        let a = yaw_axis(yaw);
+        g.c.obbs.push(Obb { cx: p[0], cz: p[1], ax: a[0], az: a[1], hx: half.x * 0.8, hz: half.z * 0.8, h: gy + up * 0.9, los: false });
     }
 }
 
-/// Fallen blocks strewn over the scree fan below the face: big ones near the foot, smaller and
-/// fewer further out.
+/// Fallen blocks strewn over the scree fan below the face: thick and big at the foot, smaller
+/// and fewer further out, each where a jittered 3 m grid puts it.
 fn scree(g: &mut Gen, h: &Hill, x0: f32, z0: f32) {
     let cr = &h.crag;
-    let mut k = 0u32;
     let mut z = z0 + 1.5;
     while z < z0 + CELL {
         let mut x = x0 + 1.5;
         while x < x0 + CELL {
-            k += 1;
             let r = hash(x as i32, z as i32, 952);
             let p = [x + (r % 7) as f32 * 0.3, z + ((r >> 3) % 7) as f32 * 0.3];
             x += 3.0;
             let (d, b) = h.polar(p);
-            let (_, rf, _) = h.crag_lines(b);
-            if h.crag_weight(b) < 0.6 || d < rf + 1.0 || d > cr.r_scree + 8.0 {
+            let rf = Hill::drawn_at(h.crag_lines(b).1);
+            let r_scree = Hill::drawn_at(cr.r_scree);
+            if h.crag_weight(b) < 0.6 || d < rf + 3.5 || d > r_scree + 8.0 {
                 continue;
             }
-            let t = ((d - rf) / (cr.r_scree - rf)).clamp(0.0, 1.0);
-            if (r >> 8) % 100 > (55.0 - 45.0 * t) as u32 {
+            let t = ((d - rf) / (r_scree - rf)).clamp(0.0, 1.0);
+            if (r >> 8) % 100 > (64.0 - 54.0 * t.sqrt()) as u32 {
                 continue;
             }
-            let s = 0.3 + ((r >> 16) % 100) as f32 / 100.0 * (1.6 - 0.9 * t);
-            let gy = ground_y(p[0], p[1]);
-            if s > 0.9 {
-                let a = ((r >> 20) % 360) as f32 * std::f32::consts::PI / 180.0;
-                block(g, p, gy - s * 0.5, gy + s * 0.55, s * 0.8, s * 0.6, [a.cos(), a.sin()], true);
-            } else {
-                let tone = [0xa08a68, 0xb8a07a, 0x8a7658, 0xc2ae88][(r >> 24) as usize % 4];
-                g.p.solid.ball(v3(p[0], gy + s * 0.15, p[1]), v3(s, s * 0.55, s * 0.8), 6, 4, pal_uv(tone));
-            }
+            let s = 0.3 + ((r >> 16) % 100) as f32 / 100.0 * (2.1 - 1.5 * t);
+            let a = ((r >> 20) % 360) as f32 * PI / 180.0;
+            let flat = 0.35 + 0.25 * ((r >> 12) % 4) as f32 / 3.0;
+            let half = v3(s * 0.7, s * flat, s * 0.52);
+            lying(g, p, half, half.y * 1.45, a, r, if s > 0.8 { 3 } else { 1 }, s > 1.0);
         }
         z += 3.0;
     }
-    let _ = k;
 }
 
-/// The sandstone cap: slabs and outcrops along the summit ridge (bearing 160, out to the top of
-/// the steps) and round the top, kept off the trig and the paths' line up the middle; the rock
-/// faces round the quarry pit.
+/// The limestone cap: broken pavement (clints split by grikes) and huddles of weathered
+/// boulders along the summit ridge (bearing 160, out to the top of the steps) and round the top,
+/// each where a jittered 4 m grid puts it, kept off the trig, the paths and the brink of the
+/// face; and the old quarry pit's rough walls.
 fn cap(g: &mut Gen, h: &Hill, x0: f32, z0: f32) {
     let n = crate::roads::net();
-    for k in 0..70u32 {
-        let r = hash(k as i32, 3, 953);
-        // along the ridge, or scattered round the top
-        let (b, d) = if k < 44 {
-            (160.0 + ((r % 60) as f32 - 30.0) * (0.6 + (k as f32 / 44.0)), 6.0 + (k as f32 / 44.0) * 120.0)
-        } else {
-            ((r % 360) as f32, 8.0 + ((r >> 9) % 18) as f32)
-        };
-        let p = h.at(b, d);
-        if !mine(x0, z0, p) || h.crag_weight(b) > 0.3 && d > 14.0 {
-            continue;
-        }
-        // not on the trig's ground, nor on a path
-        if d < 11.0 || n.nearest(p[0], p[1], 3.5).is_some() {
-            continue;
-        }
-        let gy = ground_y(p[0], p[1]);
-        let a = ((r >> 12) % 360) as f32 * std::f32::consts::PI / 180.0;
-        let (hw, hd) = (0.6 + ((r >> 4) % 5) as f32 * 0.3, 0.5 + ((r >> 7) % 4) as f32 * 0.3);
-        if (r >> 20) % 3 != 0 {
-            // an outcrop of the cap: a few weathered, faceted lumps of the sandstone huddled
-            // together, the biggest first (low and broad: nothing overhangs to walk under)
-            let lumps = 2 + (r >> 24) % 3;
-            for b in 0..lumps {
-                let rb = hash(k as i32, b as i32, 954);
-                let s = (1.0 - b as f32 * 0.22) * (0.7 + (rb % 5) as f32 * 0.15);
-                let ab = a + b as f32 * 2.1;
-                let c = add(p, [ab.cos() * s * 0.9 * b as f32, ab.sin() * s * 0.9 * b as f32]);
-                let ht = s * (0.45 + ((rb >> 4) % 4) as f32 * 0.12);
-                let tone = [0xa89270, 0x9a8464, 0xb8a27c, 0x8c785a][(rb >> 8) as usize % 4];
-                let cy = ground_y(c[0], c[1]);
-                g.p.solid.ball(v3(c[0], cy + ht * 0.25, c[1]), v3(s * hw, ht, s * hd * 1.2), 5, 3, pal_uv(tone));
-                if b == 0 && ht > 0.6 {
-                    g.c.obbs.push(Obb { cx: c[0], cz: c[1], ax: 1.0, az: 0.0, hx: s * hw * 0.7, hz: s * hd * 0.8, h: cy + ht, los: false });
+    let mut z = z0 + 2.0;
+    while z < z0 + CELL {
+        let mut x = x0 + 2.0;
+        while x < x0 + CELL {
+            let r = hash(x as i32, z as i32, 953);
+            let p = [x + (r % 9) as f32 * 0.3 - 1.2, z + ((r >> 4) % 9) as f32 * 0.3 - 1.2];
+            x += 4.0;
+            let (d, b) = h.polar(p);
+            let off = ((b - 160.0 + 540.0).rem_euclid(360.0) - 180.0).abs();
+            let ridge = d < 128.0 && off < 18.0 + 30.0 * d / 126.0;
+            let top = (8.0..27.0).contains(&d);
+            if !(ridge || top) || (r >> 8) % 100 >= if top { 30 } else { 20 } {
+                continue;
+            }
+            // not on the trig's ground, nor on a path, nor at the brink (the crag's own top)
+            if d < 11.0 || h.crag_weight(b) > 0.3 && d > 14.0 || n.nearest(p[0], p[1], 3.5).is_some() {
+                continue;
+            }
+            let a = ((r >> 12) % 360) as f32 * PI / 180.0;
+            if (r >> 20) % 3 == 0 {
+                pavement(g, p, a, r);
+            } else {
+                // a huddle of weathered boulders, the biggest first, low and broad
+                let (hw, hd) = (0.6 + ((r >> 4) % 5) as f32 * 0.3, 0.5 + ((r >> 7) % 4) as f32 * 0.3);
+                let lumps = 2 + (r >> 24) % 3;
+                for k in 0..lumps {
+                    let rb = hash(p[0] as i32 * 7 + k as i32, p[1] as i32, 954);
+                    let s = (1.0 - k as f32 * 0.22) * (0.7 + (rb % 5) as f32 * 0.15);
+                    let ab = a + k as f32 * 2.1;
+                    let c = add(p, [ab.cos() * s * 0.9 * k as f32, ab.sin() * s * 0.9 * k as f32]);
+                    let ht = s * (0.45 + ((rb >> 4) % 4) as f32 * 0.12);
+                    let half = v3(s * hw, ht * 0.75, s * hd * 1.1);
+                    lying(g, c, half, ht * 1.1, ab + 0.7, rb, if k == 0 { 3 } else { 2 }, k == 0 && ht > 0.6);
                 }
             }
-        } else {
-            // a bed of the sandstone just breaking the turf
-            block(g, p, gy - 0.6, gy + 0.1 + ((r >> 22) % 3) as f32 * 0.05, hw * 0.7, hd * 0.5, [a.cos(), a.sin()], false);
         }
+        z += 4.0;
     }
-    // the quarry pit's faces, looking into it
+    // the quarry pit's walls, looking into it: rough rock from its floor to over its rim
     let pc = h.at(PIT.0, PIT.1);
     for k in 0..7 {
         let a = k as f32 / 7.0 * std::f32::consts::TAU + 0.4;
@@ -209,31 +192,47 @@ fn cap(g: &mut Gen, h: &Hill, x0: f32, z0: f32) {
         }
         let top = ground_y(pc[0] + out[0] * (PIT.2 + 3.0), pc[1] + out[1] * (PIT.2 + 3.0));
         let low = ground_y(pc[0] + out[0] * (PIT.2 - 2.0), pc[1] + out[1] * (PIT.2 - 2.0));
-        block(g, c, low - 0.8, top + 0.2, 2.6, 1.2, [-out[1], out[0]], true);
+        let along = [-out[1], out[0]];
+        let yaw = (-along[1]).atan2(along[0]);
+        let (y0, y1) = (low - 0.8, top + 0.2);
+        let key = hash(c[0] as i32, c[1] as i32, 955);
+        let mut rock = Rock::default();
+        boulder(&mut rock, v3(c[0], (y0 + y1) * 0.5, c[1]), v3(2.9, (y1 - y0) * 0.5 + 0.3, 1.5), yaw, key, 3);
+        rock.emit(&mut g.p);
+        g.c.obbs.push(Obb { cx: c[0], cz: c[1], ax: along[0], az: along[1], hx: 2.6, hz: 1.2, h: y1, los: true });
     }
 }
 
-/// The stand-ins for the distant map (`graph::far_tile`, always drawn): the crag's blocks whose
-/// middle is in the tile at (x0, z0), each a box a little inside the real one, in the crag's
-/// colour, so that the face reads as a pale notch in the outline from the town.
+/// A patch of limestone pavement at `p`: clints in a broken grid along `a`, split by grikes,
+/// standing a hand or two out of the turf, some missing.
+fn pavement(g: &mut Gen, p: P, a: f32, key: u32) {
+    let (ax, az) = ([a.cos(), a.sin()], [-a.sin(), a.cos()]);
+    for i in -1..=1 {
+        for j in -1..=1 {
+            let r = hash(key as i32 + i * 13, j, 956);
+            if r % 5 == 0 {
+                continue;
+            }
+            let (w, d) = (1.05, 0.8);
+            let jit = (((r >> 8) % 7) as f32 - 3.0) * 0.05;
+            let c = add(p, add(mul(ax, i as f32 * 1.25 + jit), mul(az, j as f32 * 0.95)));
+            let half = v3(w * 0.5 * (0.85 + ((r >> 12) % 5) as f32 * 0.05), 0.24, d * 0.5 * (0.85 + ((r >> 16) % 5) as f32 * 0.05));
+            let up = 0.1 + ((r >> 20) % 4) as f32 * 0.05;
+            let yaw = (-ax[1]).atan2(ax[0]) + (((r >> 24) % 9) as f32 - 4.0) * 0.03;
+            lying(g, c, half, up, yaw, r, 2, false);
+        }
+    }
+}
+
+/// The stand-ins for the distant map (`graph::far_tile`, always drawn): the crag's face, coarse
+/// and in the stone's colour (`rock::Crag::far`), so that it reads as a pale notch in the outline
+/// from the town.
 pub(super) fn far(out: &mut crate::meshgen::Geo, n: &Net, x0: f32, z0: f32) {
     for h in &n.layout.hills {
         if h.polar([x0 + CELL * 0.5, z0 + CELL * 0.5]).0 > h.crag.r_scree + CELL {
             continue;
         }
-        for (c, y0, y1, hw, hd, out_d) in crag_blocks(h) {
-            if !mine(x0, z0, c) || hw < 0.6 || hd < 0.6 {
-                continue;
-            }
-            let back = h.at(h.polar(c).1, h.polar(c).0 - hd - 1.0);
-            let y1 = y1.min(ground_y(back[0], back[1]) + 0.15) - 0.3;
-            if y1 - y0 < 1.0 {
-                continue;
-            }
-            let along = [-out_d[1], out_d[0]];
-            let m = F::free(c[0], c[1], along[0], along[1]).mat(0.0, (y0 + y1) * 0.5, 0.0);
-            super::far::col(out, 0xb09c78).cuboid_m(&m, v3(hw * 2.0 - 0.5, y1 - y0, hd * 2.0 - 0.5), (1.0, 1.0, 1.0));
-        }
+        Crag::new(h).far(out, x0, z0);
     }
 }
 
