@@ -259,34 +259,6 @@ pub struct Changes {
     pub dirty: Vec<H>,
 }
 
-/// What a client draws, declared when it makes the game (`App::new`), so that the core hands it
-/// only what it will use and the rest is a choice it made, not something it silently ignores.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Caps {
-    /// The client has no sky of its own: the core paints one (texture `T_SKY`) on a dome that
-    /// follows the camera.
-    pub sky_dome: bool,
-    /// It draws a node only between the distances of `Node::range` (levels of detail): the
-    /// trees come three times over, near, middle and far. Without it a cell's trees are its
-    /// middle form, drawn at every distance.
-    pub lod: bool,
-    /// It lights the world by the hour (`App::hour`): the lamps of the far stand-ins and the
-    /// vehicles' head and tail lamps come on after dark. Without it the hour still decides who
-    /// is about (`crowd.rs`), and the lamps stay off.
-    pub time_of_day: bool,
-    /// It draws `Scene::sprites` (fire, smoke, sparks, soot) itself. Without it `fx.rs` poses
-    /// them as plain spinning nodes and the list stays empty.
-    pub sprites: bool,
-    /// It lights the scene with `Scene::lights` (street lamps, shop fronts, police roof lights,
-    /// the warehouse's strips, fires). Without it the list stays empty.
-    pub lights: bool,
-}
-
-impl Caps {
-    /// A client that draws everything the core describes and has a sky of its own.
-    pub const FULL: Caps = Caps { sky_dome: false, lod: true, time_of_day: true, sprites: true, lights: true };
-}
-
 /// Where a client puts its camera this frame (`App::camera`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
@@ -636,7 +608,7 @@ mod tests {
     /// a sprint, getting into a car and driving it, a fight, the police.
     #[test]
     fn a_reference_client_keeps_up_with_300_frames_of_the_game() {
-        let mut a = App::new(Caps::FULL);
+        let mut a = App::new();
         a.fixed_step = true;
         let mut m = Mirror::default();
         m.follow(&mut a, 1, 0);
@@ -653,12 +625,11 @@ mod tests {
         m.follow(&mut a, 59, js::K_D);
     }
 
-    /// The same for the other set of capabilities, while the map moves under the client: cells
-    /// dropped and made as he crosses the town, figures and fire coming and going, and then the
-    /// warehouse with its guards and dogs.
+    /// The same while the map moves under the client: cells dropped and made as he crosses the
+    /// town, figures and fire coming and going, and then the warehouse with its guards and dogs.
     #[test]
     fn a_reference_client_keeps_up_when_the_map_moves_under_it() {
-        let mut a = App::new(Caps { sky_dome: true, lod: false, time_of_day: false, sprites: false, lights: false });
+        let mut a = App::new();
         a.fixed_step = true;
         let mut m = Mirror::default();
         m.follow(&mut a, 1, 0);
@@ -676,25 +647,19 @@ mod tests {
         assert!(start > 0 && a.sim.world.cells.len() > 0);
     }
 
-    /// A client gets what its capabilities ask for and nothing else: lights after dark, fire
-    /// as sprites, trees by distance, the painted sky.
+    /// A client gets everything it draws: lights after dark, fire as sprites, trees by distance.
     #[test]
-    fn a_client_gets_only_what_it_says_it_draws() {
-        let none = Caps { sky_dome: true, lod: false, time_of_day: false, sprites: false, lights: false };
-        let look = |caps: Caps| {
-            let mut a = App::new(caps);
-            a.fixed_step = true;
-            a.command("time 22");
-            a.command("spawn sedan");
-            a.command("ignite");
-            for _ in 0..240 {
-                a.frame(1.0 / 60.0);
-            }
-            let ranged = a.scene.nodes.iter().filter(|n| n.live && n.range.is_some()).count();
-            (a.scene.lights.len(), a.scene.sprites.len(), ranged)
-        };
-        let (lights, sprites, ranged) = look(Caps::FULL);
+    fn a_client_gets_lights_sprites_and_trees_by_distance() {
+        let mut a = App::new();
+        a.fixed_step = true;
+        a.command("time 22");
+        a.command("spawn sedan");
+        a.command("ignite");
+        for _ in 0..240 {
+            a.frame(1.0 / 60.0);
+        }
+        let ranged = a.scene.nodes.iter().filter(|n| n.live && n.range.is_some()).count();
+        let (lights, sprites) = (a.scene.lights.len(), a.scene.sprites.len());
         assert!(lights > 0 && sprites > 0 && ranged > 0, "lights {lights}, sprites {sprites}, ranged nodes {ranged}");
-        assert_eq!(look(none), (0, 0, 0));
     }
 }

@@ -17,8 +17,8 @@ const SUMMER_TIME: f32 = 1.0;
 /// mid-August day at Skelby's latitude: 03:00 is astronomical night (16 degrees down), first light
 /// is about 05:00, the sun rises about 05:30, stands about 4 degrees up at 06:00, is highest (50
 /// degrees) at 13:00 and sets about 20:30. The map's compass is turned a little so that at
-/// `DEFAULT_HOUR` the sun stands on the bearing the painted sky and the Fyrox client have always
-/// used. Below the horizon at night (y < 0).
+/// `DEFAULT_HOUR` the sun stands on the bearing `tex::sun_dir` has always given. Below the
+/// horizon at night (y < 0).
 pub fn sun_at(hour: f32) -> [f32; 3] {
     let (lat, decl) = (54.6f32.to_radians(), DECLINATION.to_radians());
     let a = (hour - SUMMER_TIME - 12.0) / 24.0 * std::f32::consts::TAU;

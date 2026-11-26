@@ -1235,7 +1235,10 @@ pub(crate) const T_RAIL: usize = 17;
 pub(crate) const T_PIEBALD: usize = 18;
 pub const T_ATLAS1: usize = 19;
 pub const T_ATLAS2: usize = 20;
-pub const T_SKY: usize = 21;
+/// Reserved, unused: the painted sky of the retired WebGL client's dome. Nothing draws it and
+/// the client loads nothing for it; the slot stays so that the slots after it keep their
+/// numbers. `generate` gives it (as any id it does not know) the old sky.
+pub const T_RESERVED_21: usize = 21;
 pub const T_FIELD: usize = 22;
 pub const T_CROP: usize = 23;
 pub const T_MOOR: usize = 24;
@@ -2038,7 +2041,8 @@ pub fn sun_dir() -> [f32; 3] {
     [v[0] / l, v[1] / l, v[2] / l]
 }
 
-/// Equirectangular sky: u = azimuth, v = 0 at the zenith to 1 just below the horizon.
+/// Equirectangular sky: u = azimuth, v = 0 at the zenith to 1 just below the horizon. What
+/// `generate` makes for an id it does not know (and the reserved `T_RESERVED_21`).
 fn sky() -> TexOut {
     let (w, h) = (2048usize, 512usize);
     let mut im = Img::new(w, h).with_em();
@@ -2178,8 +2182,8 @@ mod tests {
         h
     }
 
-    /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
-    /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
+    /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`;
+    /// `T_RESERVED_21` among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
     /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil, then the decals
     /// and the burnt finish.
     fn golden_ids() -> Vec<usize> {

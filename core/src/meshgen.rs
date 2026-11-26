@@ -1312,19 +1312,19 @@ mod tests {
     use super::*;
 
     /// A client binds, for every texture id, the PNG `shipped_png` names, or else what
-    /// `tex::generate` makes, which for an id it does not know is the sky. Every id must have one
-    /// or the other, every shipped file must be in `game/assets/`, and every model file must
+    /// `tex::generate` makes, which for an id it does not know is the sky. Every id but the
+    /// reserved one must have one or the other, every shipped file must be in `game/assets/`, and every model file must
     /// have its atlas.
     #[test]
     fn every_model_and_texture_the_core_draws_has_a_source() {
         let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../game/assets");
-        let sky = crate::tex::generate(crate::tex::T_SKY).rgba;
+        let sky = crate::tex::generate(crate::tex::T_RESERVED_21).rgba;
         let mut missing = vec![];
         for t in 0..crate::tex::T_COUNT {
             match shipped_png(t) {
                 Some(f) if !assets.join(f).is_file() => missing.push(format!("{t}: {f} not in game/assets")),
                 Some(_) => {}
-                None if t != crate::tex::T_SKY && crate::tex::generate(t).rgba == sky => {
+                None if t != crate::tex::T_RESERVED_21 && crate::tex::generate(t).rgba == sky => {
                     missing.push(format!("{t}: neither shipped nor generated (it would be drawn in the sky texture)"))
                 }
                 None => {}

@@ -27,18 +27,16 @@ impl Render {
     /// warehouse's.
     pub(super) fn sync_lights(&mut self, scene: &mut Scene, sim: &Sim) {
         scene.lights.clear();
-        if self.caps.lights {
-            let cam = sim.cam.pos;
-            // (STEALTH HOOK: the warehouse floor's strips go out with the fuse; the office lamp,
-            // a strip of power under 1, does not)
-            let off = sim.stealth.lights_off;
-            for l in self.cell_lights.values().flatten().filter(|l| (l.pos.x - cam.x).abs() < LIGHT_VIEW && (l.pos.z - cam.z).abs() < LIGHT_VIEW) {
-                if off && l.kind == LightKind::Strip && l.power >= 0.9 {
-                    continue;
-                }
-                scene.lights.push(*l);
+        let cam = sim.cam.pos;
+        // (STEALTH HOOK: the warehouse floor's strips go out with the fuse; the office lamp,
+        // a strip of power under 1, does not)
+        let off = sim.stealth.lights_off;
+        for l in self.cell_lights.values().flatten().filter(|l| (l.pos.x - cam.x).abs() < LIGHT_VIEW && (l.pos.z - cam.z).abs() < LIGHT_VIEW) {
+            if off && l.kind == LightKind::Strip && l.power >= 0.9 {
+                continue;
             }
-            stealthgfx::StealthGfx::lights(sim, scene, self.time);
+            scene.lights.push(*l);
         }
+        stealthgfx::StealthGfx::lights(sim, scene, self.time);
     }
 }

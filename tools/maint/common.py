@@ -58,7 +58,7 @@ def core_files():
 
 
 def client_files():
-    return [f for f in tracked(r'^(game|webgpu|executor|executor-wasm|tools/maps)/src/.*\.rs$')]
+    return [f for f in tracked(r'^(webgpu|tools/maps)/src/.*\.rs$')]
 
 
 def component(mod):
@@ -66,12 +66,8 @@ def component(mod):
 
 
 def client_of(rel):
-    if rel.startswith('game/'):
-        return 'fyrox'
     if rel.startswith('webgpu/'):
         return 'webgpu'
-    if rel.startswith('executor'):
-        return 'executor'
     return 'tools'
 
 

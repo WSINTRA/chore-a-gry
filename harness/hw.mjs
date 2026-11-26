@@ -112,18 +112,18 @@ function compare(actual, op, wanted) {
 }
 
 // ------------------------------------------------------------------ runner
-async function runScenario(browser, base, name, steps, size, client) {
-  const rel = client === 'webgpu' ? `webgpu/${name}` : name
+async function runScenario(browser, base, name, steps, size) {
+  const rel = `webgpu/${name}`
   const dir = path.join(OUT, rel)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const page = await browser.newPage({ viewport: size })
-  const report = { scenario: name, client, started: new Date().toISOString(), size, shots: [], states: [], checks: [], console: [], failed: false }
+  const report = { scenario: name, client: 'webgpu', started: new Date().toISOString(), size, shots: [], states: [], checks: [], console: [], failed: false }
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /panicked|RuntimeError/.test(t)) if (!/AudioContext|resources\.registry/.test(t)) report.console.push(t.slice(0, 400)) })
   page.on('pageerror', (e) => report.console.push('PAGEERROR ' + String(e).slice(0, 600)))
 
   const t0 = Date.now()
-  await page.goto(`${base}/?auto=test&client=${client}${quality ? '&quality=' + quality : ''}`)
+  await page.goto(`${base}/?auto=test${quality ? '&quality=' + quality : ''}`)
   await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 120000 })
   report.loadSeconds = (Date.now() - t0) / 1000
 
@@ -241,12 +241,12 @@ async function runScenario(browser, base, name, steps, size, client) {
     } catch (e) { report.console.push('contact sheet failed: ' + String(e).slice(0, 200)) }
     report.contact = 'contact.png'
   }
-  // frame rate over the run, for comparing the clients
+  // frame rate over the run
   const fps = report.shots.map((s) => s.state && s.state.fps).filter((f) => typeof f === 'number')
   if (fps.length) report.fps = { mean: Math.round(fps.reduce((a, b) => a + b, 0) / fps.length), min: Math.min(...fps) }
   fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2))
   await page.close()
-  console.log(`${report.failed ? 'FAILED' : 'ok'}  ${name} [${client}${report.fps ? ` ${report.fps.mean} fps mean, ${report.fps.min} min` : ''}]: ${report.shots.length} shots, ${report.checks.filter((c) => c.ok).length}/${report.checks.length} checks, ${report.console.length} errors -> ${dir}`)
+  console.log(`${report.failed ? 'FAILED' : 'ok'}  ${name} [webgpu${report.fps ? ` ${report.fps.mean} fps mean, ${report.fps.min} min` : ''}]: ${report.shots.length} shots, ${report.checks.filter((c) => c.ok).length}/${report.checks.length} checks, ${report.console.length} errors -> ${dir}`)
   for (const c of report.console) console.log('  ! ' + c)
   return report
 }
@@ -255,6 +255,7 @@ async function runScenario(browser, base, name, steps, size, client) {
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
+// --client: only `webgpu`, still taken so that old command lines work
 const client = flag('client', process.env.HW_CLIENT || 'webgpu')
 if (client !== 'webgpu') { console.error(`--client ${client}: the WebGL (Fyrox) client is retired; the game is the WebGPU client`); process.exit(2) }
 // --quality low|high: the WebGPU client's quality setting (the page's ?quality=)
@@ -286,7 +287,7 @@ if (command === 'build') {
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)
-    const r = await runScenario(browser, `http://127.0.0.1:${port}`, j.name, j.steps, { width: w, height: h }, client)
+    const r = await runScenario(browser, `http://127.0.0.1:${port}`, j.name, j.steps, { width: w, height: h })
     failed ||= r.failed
   }
   await browser.close()

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The story pipeline in one command (docs/STORY_PIPELINE.md). Run from the repository root:
 //
-//   node harness/story.mjs [all|<scene>...] [--client webgpu] [--no-build] [--no-run] [--local]
+//   node harness/story.mjs [all|<scene>...] [--no-build] [--no-run] [--local]
 //       (a) check every story file, (b) build the game with the story compiled in, (c) write the
 //       voice scripts, (d) write a harness scenario per scene, (e) run the scenes' scenarios and
 //       gather their contact sheets, (f) write the status table harness/out/story/status.md.
@@ -23,7 +23,8 @@ const OUT = path.join(HERE, 'out', 'story')
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const has = (name) => { const i = argv.indexOf('--' + name); if (i < 0) return false; argv.splice(i, 1); return true }
-const client = flag('client', 'webgpu')
+// (`--client webgpu` is still taken for old command lines; it is the only client)
+const client = flag('client', 'webgpu') && 'webgpu'
 const local = has('local'), noBuild = has('no-build'), noRun = has('no-run')
 const env = { ...process.env, CAG_SLOT: process.env.CAG_SLOT || 'story' }
 
@@ -131,7 +132,7 @@ if (cmd === 'status') {
   const want = !rest.length || rest.includes('all') ? all : all.filter((id) => rest.some((r) => id === r || id.startsWith(r)))
   // (b) compile the story into the game
   if (!noBuild) {
-    const ok = local ? sh('node', ['hw.mjs', 'build', '--client', client, '--no-test'], { cwd: HERE }) : sh('harness/remote.sh', ['build', '--client', client, '--no-test'])
+    const ok = local ? sh('node', ['hw.mjs', 'build', '--no-test'], { cwd: HERE }) : sh('harness/remote.sh', ['build', '--no-test'])
     if (!ok) { console.error('the build failed'); process.exit(1) }
     const b = readJson(path.join(OUT, 'build.json')) || {}
     b[client] = storyHash()
@@ -142,7 +143,7 @@ if (cmd === 'status') {
   if (!noRun && want.length) {
     const runClient = client
     const names = want.map((id) => 'story-' + id)
-    const ok = local ? sh('node', ['hw.mjs', 'run', ...names, '--client', runClient], { cwd: HERE }) : sh('harness/remote.sh', ['run', ...names, '--client', runClient])
+    const ok = local ? sh('node', ['hw.mjs', 'run', ...names], { cwd: HERE }) : sh('harness/remote.sh', ['run', ...names])
     failed = !ok
     for (const id of want) {
       const sheet = path.join(scenarioDir(runClient, id), 'contact.png')

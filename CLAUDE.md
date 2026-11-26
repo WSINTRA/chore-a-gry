@@ -26,8 +26,8 @@ Where things live:
   commands; `feature.rs`: the features wired into it, each from its own file; `js.rs`: the page bridge).
   All unit tests are here: `cargo test -p chore_core --release`.
 - `game/assets/`, `game/assets-webgpu/`: the baked models and textures only. The Fyrox (WebGL2)
-  client that lived in `game/`, `executor/` and `executor-wasm/src` is retired: do not bring it back
-  or keep fallbacks for it.
+  client that lived in `game/` and `executor/` (and the Rust sources of `executor-wasm/`) is
+  retired and deleted: do not bring it back or keep fallbacks for it.
 - `webgpu/` (`chore_client`, its own cargo workspace and `target/`): the client, Bevy on WebGPU,
   the only one and the reference.
   `mirror.rs` mirrors the core scene into entities, `mats.rs` builds PBR materials, `sky.rs` is the

@@ -3,7 +3,7 @@
 //! harness's commands and snapshot. A client makes an `App`, calls `frame` once per displayed
 //! frame, then draws `scene` from `camera()`.
 use crate::feature::{Cx, Feature, Page};
-use crate::gfx::{Camera, Caps, Scene};
+use crate::gfx::{Camera, Scene};
 use crate::sim::{self, Driver, Fx, HKind, Input, Sim};
 use crate::{jobs, js, render, world};
 use nalgebra::Vector3;
@@ -320,11 +320,12 @@ impl App {
 
 
 impl App {
-    /// Builds the world round the player's start, for a client that draws what `caps` says
-    /// (`gfx::Caps`). On the web, reads saved progress and the `?tp=` start override from the page.
-    pub fn new(caps: Caps) -> Self {
+    /// Builds the world round the player's start. On the web, reads saved progress and the
+    /// `?tp=` start override from the page.
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
         let mut scene = Scene::new();
-        let render = render::Render::new(&mut scene, caps);
+        let render = render::Render::new(&mut scene);
         let mut sim = Sim::new(SEED);
         let saved = js::load();
         sim.load_progress(&saved);

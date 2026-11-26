@@ -10,8 +10,8 @@ command line shoots the same frames.
 
     cd harness
     node patrol.mjs --list                                   # the locations, without running
-    node patrol.mjs --client webgpu --batch gpu-1            # the full sweep -> out/patrol/gpu-1/
-    node patrol.mjs --client webgl --limit 30 --batch gl-1   # 30 locations spread over the list
+    node patrol.mjs --batch gpu-1                            # the full sweep -> out/patrol/gpu-1/
+    node patrol.mjs --limit 30 --batch gpu-30                # 30 locations spread over the list
     node patrol.mjs --only viaduct --batch viaduct           # only what matches (see below)
     node patrol.mjs --report gpu-1                           # findings.json -> report.html
     node patrol.mjs --repro gpu-1 place-skelby-bus-station front > scenarios/patrol-bus-station.hw
@@ -23,17 +23,17 @@ scenario; save it under `scenarios/` and run it with `hw.mjs` (the `patrol-*.hw`
 `tasks/visual.md` were made this way). `--only <slug>` re-runs one location with all its views.
 
 On the build machine (build first; the full WebGPU sweep, 252 locations and ~1200 shots, takes
-about 35 minutes and ~160 MB; 30 locations on WebGL about 4 minutes):
+about 35 minutes and ~160 MB):
 
-    CAG_SLOT=patrol harness/remote.sh build --client all --no-test
-    CAG_SLOT=patrol harness/remote.sh sh 'cd harness && node patrol.mjs --client webgpu --batch gpu-1'
+    CAG_SLOT=patrol harness/remote.sh build --no-test
+    CAG_SLOT=patrol harness/remote.sh sh 'cd harness && node patrol.mjs --batch gpu-1'
     rsync -az -e "ssh -p 2323 -o BatchMode=yes" ws@192.168.1.120:eggbox/cag-work/patrol/harness/out/patrol/ harness/out/patrol/
 
 ## Options
 
 | Option | Meaning |
 | --- | --- |
-| `--client webgpu\|webgl` | which build (default webgpu; `HW_CLIENT` works too). Night and rain shots are taken on WebGPU only (the WebGL client has one light and no weather) |
+| `--client webgpu` | still taken for old command lines; the WebGPU client is the only one |
 | `--batch <name>` | the output folder under `out/patrol/` (default `<client>-<date>`); it is cleared first |
 | `--only <text>` | only locations whose slug, name, kind or district contains the text: `--only bus-station`, `--only "kiln garth"`, `--only roundabout`, `--only viaduct` |
 | `--limit N` | N locations spread evenly over the (filtered) list |

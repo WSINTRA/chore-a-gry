@@ -138,9 +138,9 @@ screenshots still read, in this checkout. `harness/remote.sh` syncs the working 
 the command, and brings the results back (`harness/out/`, the built clients, `game/assets/`):
 
     harness/remote.sh status
-    CAG_SLOT=<yours> harness/remote.sh build --client webgpu --no-test    # about 3 min first time, much less after
-    CAG_SLOT=<yours> harness/remote.sh run smoke districts --client webgpu
-    CAG_SLOT=<yours> harness/remote.sh do "tp -40 -30 0; shot x" --name x --client webgpu
+    CAG_SLOT=<yours> harness/remote.sh build --no-test    # about 3 min first time, much less after
+    CAG_SLOT=<yours> harness/remote.sh run smoke districts
+    CAG_SLOT=<yours> harness/remote.sh do "tp -40 -30 0; shot x" --name x
     CAG_SLOT=<yours> harness/remote.sh test                                # core unit tests
     CAG_SLOT=<yours> harness/remote.sh blender run assets/vardo.py         # bake there, assets come back
 
