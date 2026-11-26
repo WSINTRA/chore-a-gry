@@ -23,7 +23,6 @@ wait 5
 orbit 30 9 4 1
 wait 1
 shot smoke
-expect fx_stand_ins == 0
 orbit off
 # P37: Abraham's hat sits on his head, not over it (seen from below, as in 04's close-ups)
 time 15

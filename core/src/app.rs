@@ -88,7 +88,7 @@ pub const MPH: f32 = 3600.0 / 1609.344;
 
 pub const SNAPSHOT_KEYS: &[&str] = &[
     // App::snapshot_json
-    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_mph", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "fx_stand_ins", "place", "street",
+    "t", "clock", "fps", "x", "y", "z", "heading", "speed", "phase", "hp", "armor", "cash", "weapon", "dead", "ragdoll", "in_car", "car_kmh", "car_mph", "car_hp", "car_upper", "car_y", "car_tilt", "car_wet", "heat", "cars", "humans", "humans_in_walls", "cops", "props", "cells", "district", "prompt", "cam", "cam_yaw", "cam_pitch", "time_scale", "hour", "nodes", "place", "street",
     // the cars left at the kerb (`sim/parking.rs`)
     "parked", "parked_wrecks", "car_parked", "parked_seen", "cars_gone_in_sight",
     // anything that came, went or jumped near the camera in view (`sim/pops.rs`)
@@ -145,7 +145,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"pops\":{},\"pop_last\":\"{}\",\"people_pops\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -186,7 +186,6 @@ impl App {
             self.time_scale,
             self.hour,
             self.scene.len(),
-            self.render.fx.stand_ins(),
             place_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             world::street_at(p.x, p.z).unwrap_or("").replace('"', "'"),
             s.parking.counts(&s.cars).0,

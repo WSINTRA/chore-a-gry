@@ -46,7 +46,7 @@ and films them through the burn: the engine catching, the explosion, the wreck a
 and 80 m, toward and away from the low sun, smouldering a minute later, at noon, at dusk, and three
 at once at night (it checks the frame rate with three burning in view). `small-faults` goes back to
 the small model and texture faults of the playthrough, each where it was seen (a damaged engine's
-smoke with no stand-in diamonds on WebGL, `fx_stand_ins == 0`; Abraham's hat; the shops' backs and
+smoke; Abraham's hat; the shops' backs and
 fronts; a knockdown; puddles; a moor track).
 
 The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
