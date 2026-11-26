@@ -5,6 +5,8 @@ use crate::math::{V3, v3};
 use crate::world::{ground_y, World};
 use crate::math::Rng;
 
+pub mod fall;
+
 pub const S_L: usize = 0;
 pub(crate) const S_R: usize = 1;
 pub(crate) const H_L: usize = 2;
@@ -54,6 +56,10 @@ pub struct Ragdoll {
     pub(crate) rest: f32,
     pub(crate) frozen: bool,
     ldt: f32,
+    /// A knockdown by fists, played as a pose (`fall.rs`): while it is set the points are put
+    /// where the pose has him, not left to the physics. A car, or a blow to him lying there
+    /// (`impulse`), hands him back to the physics.
+    pub(crate) script: Option<fall::Fall>,
 }
 
 impl Ragdoll {
@@ -90,7 +96,7 @@ impl Ragdoll {
             let jitter = v3(rng.range(-1.0, 1.0), rng.range(-0.3, 1.0), rng.range(-1.0, 1.0)) * (0.9 + sp * 0.12);
             prev[i] = p[i] - (vel * k + jitter) * dt;
         }
-        Self { p, prev, len, t: 0.0, rest: 0.0, frozen: false, ldt: dt }
+        Self { p, prev, len, t: 0.0, rest: 0.0, frozen: false, ldt: dt, script: None }
     }
 
     pub fn hips(&self) -> V3 {
@@ -113,7 +119,41 @@ impl Ragdoll {
         f.x.atan2(f.z)
     }
 
+    /// One step of a knockdown played as a pose: the points go where the pose has him, his hips
+    /// kept out of walls. Says false (and lets the physics have him from where he is) when a
+    /// car comes into him.
+    fn scripted(&mut self, world: &World, cars: &[CarSnap], dt: f32) -> bool {
+        let Some(mut f) = self.script else { return false };
+        f.age += dt;
+        let body = f.body(self.t);
+        let (mut x, mut z) = f.hips_at(&body);
+        let (x0, z0) = (x, z);
+        if world.collide_circle(&mut x, &mut z, 0.3).is_some() {
+            f.push.0 += x - x0;
+            f.push.1 += z - z0;
+        }
+        let gy = ground_y(x, z);
+        let pts = f.points(&body, gy);
+        let hit = cars.iter().any(|c| {
+            c.vx.hypot(c.vz) > 1.0
+                && pts.iter().any(|p| p.y < c.top && [1.0f32, 0.0, -1.0].iter().any(|s| (p.x - c.x - c.sh * c.off * s).hypot(p.z - c.z - c.ch * c.off * s) < c.rad + POINT_R))
+        });
+        self.ldt = dt;
+        if hit {
+            self.script = None;
+            self.prev = self.p;
+            return false;
+        }
+        self.p = pts;
+        self.prev = pts;
+        // (he gets up when his time is up, not when he has stopped moving)
+        self.rest = 1.0;
+        self.script = Some(f);
+        true
+    }
+
     pub fn impulse(&mut self, v: V3) {
+        self.script = None;
         for i in 0..8 {
             self.prev[i] -= v * self.ldt;
         }
@@ -122,6 +162,9 @@ impl Ragdoll {
     }
 
     pub fn step(&mut self, world: &World, cars: &[CarSnap], dt: f32) {
+        if self.script.is_some() && self.scripted(world, cars, dt) {
+            return;
+        }
         let ratio = (dt / self.ldt).clamp(0.4, 2.5);
         self.ldt = dt;
         let g = v3(0.0, -19.0, 0.0) * dt * dt;
