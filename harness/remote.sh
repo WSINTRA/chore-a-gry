@@ -3,7 +3,8 @@
 # SSH, while files are still edited and screenshots still read on this one.
 #
 #   harness/remote.sh status
-#   harness/remote.sh build [--no-test]                                 sync, build there, fetch the built clients back
+#   harness/remote.sh build [--no-test] [--iterate]                     sync, build there, fetch the built clients back
+#                                                                     (--iterate or CAG_ITERATE=1: the quicker profile, to look, not to time)
 #   harness/remote.sh run <scenario...>                               sync, run there, fetch out/ back
 #   harness/remote.sh do "<steps>" [--name x]                         same, for inline steps
 #   harness/remote.sh blender run assets/<script>.py [k=v ...]        sync, bake there, fetch game/assets and assets/out back
@@ -85,7 +86,8 @@ case "$cmd" in
   sync) sync_up ;;
   build)
     sync_up
-    remote "cd harness && node hw.mjs build $*"
+    iter=; [ "${CAG_ITERATE:-}" = 1 ] && iter=--iterate
+    remote "cd harness && node hw.mjs build $* $iter"
     fetch_pkg
     ;;
   run|do)
@@ -170,5 +172,5 @@ case "$cmd" in
     exit $code
     ;;
   sh) sync_up; remote "$*" ;;
-  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

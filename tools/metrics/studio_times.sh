@@ -22,6 +22,13 @@ echo "== client: incremental wasm build (one line added to sim.rs)"
 echo '// metrics' >> core/src/sim.rs
 t sh -c "cd harness && node hw.mjs build --no-test 2>&1 | tail -2"
 sed -i '' -e '$ d' core/src/sim.rs
+echo "== client, iterate profile: first build (hw.mjs build --no-test --iterate)"
+t sh -c "cd harness && node hw.mjs build --no-test --iterate 2>&1 | tail -2"
+ls -l executor-wasm/pkg-webgpu/*.wasm 2>/dev/null
+echo "== client, iterate profile: incremental (one line added to sim.rs)"
+echo '// metrics' >> core/src/sim.rs
+t sh -c "cd harness && node hw.mjs build --no-test --iterate 2>&1 | tail -2"
+sed -i '' -e '$ d' core/src/sim.rs
 echo "== shipped assets"
 du -sh game/assets game/assets-webgpu 2>/dev/null
 echo "== code metrics (tokei, rust-code-analysis-cli if installed)"
