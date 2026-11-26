@@ -7,6 +7,26 @@ pub(crate) fn lens_fov(mm: f32) -> f32 {
     2.0 * (12.0 / mm.clamp(8.0, 400.0)).atan()
 }
 
+/// Where a point is in the picture of a camera at `eye` looking at `at` with vertical field of
+/// view `fov`, on a 16:9 frame: (across, up), each -1 to 1 from edge to edge; None behind it.
+pub(crate) fn in_picture((eye, at, fov): ([f32; 3], [f32; 3], f32), p: [f32; 3]) -> Option<(f32, f32)> {
+    let v3 = |a: [f32; 3]| crate::math::v3(a[0], a[1], a[2]);
+    let f = (v3(at) - v3(eye)).try_normalize(1e-6)?;
+    let r = f.cross(&crate::math::v3(0.0, 1.0, 0.0)).try_normalize(1e-6)?;
+    let u = r.cross(&f);
+    let v = v3(p) - v3(eye);
+    let z = v.dot(&f);
+    if z < 0.05 {
+        return None;
+    }
+    let t = (fov / 2.0).tan();
+    Some((v.dot(&r) / z / (t * 16.0 / 9.0), v.dot(&u) / z / t))
+}
+
+/// How much of the picture's height the letterbox leaves, as the `in_picture` range (-PIC_Y to
+/// PIC_Y): the bars take a little over a tenth of it each.
+pub(crate) const PIC_Y: f32 = 0.78;
+
 /// The game's own camera: 58 degrees.
 pub const GAME_FOV: f32 = 58.0 * PI / 180.0;
 
@@ -236,7 +256,13 @@ impl Director {
             }
             v
         } else {
-            [0.0f32, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 125.0, -125.0].iter().flat_map(|d| [0.0f32, 0.9].map(|lift| Aim { t0, turn: d.to_radians(), side: 0.0, lift })).collect()
+            // round the subject at the height the shot wants first, then a little higher, and
+            // only then well above: lifted 0.9 m at the 2.2 m of an 85 mm close-up it looked 22
+            // degrees down, over the face at the ground behind (03's offer, the author's report)
+            const ROUND: [f32; 7] = [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0];
+            const FAR: [f32; 4] = [90.0, -90.0, 125.0, -125.0];
+            let ways = ROUND.iter().map(|d| (*d, 0.0)).chain(ROUND.iter().map(|d| (*d, 0.35))).chain(FAR.iter().map(|d| (*d, 0.0))).chain(FAR.iter().map(|d| (*d, 0.35))).chain(ROUND.iter().chain(FAR.iter()).map(|d| (*d, 0.9)));
+            ways.map(|(d, lift)| Aim { t0, turn: d.to_radians(), side: 0.0, lift }).collect()
         };
         tries.into_iter().find(|a| sees(*a)).unwrap_or(Aim { t0, ..Aim::default() })
     }
@@ -327,7 +353,7 @@ impl Director {
     }
 
     /// One of the scene's people as `Human::id` (0 for him).
-    fn person_id(&self, cast: &str) -> Option<u32> {
+    pub(super) fn person_id(&self, cast: &str) -> Option<u32> {
         if cast == self.me() {
             return Some(0);
         }

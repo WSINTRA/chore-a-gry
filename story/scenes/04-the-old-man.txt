@@ -31,9 +31,11 @@ mark stand   allot front  1.5 10.3
 mark butt    allot front  6.5 14.5
 mark brazier allot front  4.6 10.4
 mark view    allot front -3.0  6.0
-# the telling: low in front of him for his hands, and past the kettle to him
+# the telling: low in front of him for his hands, and past the kettle to him (a three-quarter
+# view of him sat facing Ladjo, the brazier and its kettle near the side of the picture in front
+# of him; Ladjo, stood at `stand`, is out of that side of it)
 mark handcam   allot front  2.8  9.9
-mark kettlecam allot front  6.4 11.4
+mark kettlecam allot front  3.85 7.2
 
 prop bale bale at seat
 # the brazier with the kettle on, and the water butt the water comes from (the lines are about them)
@@ -194,7 +196,7 @@ cut road
   41.7 shot 16.6 close on abraham angle 0 lens 75 push 0.4
   41.9 line o7
   49.6 line o8
-  58.3 shot 12.8 full on brazier from kettlecam lens 50 height 1.1 push 0.4
+  58.3 shot 12.8 full on abraham from kettlecam lens 50 height 1.15 push 0.4
   58.5 line o9
   63.9 line o10
   71.1 shot 18.6 close on abraham angle 20 lens 85 push 0.3
@@ -223,7 +225,7 @@ cut road
   154.9 line o23
   158.7 shot 4.5 close on abraham angle 0 lens 100
   158.9 line o24
-  163.2 shot 11.7 full on brazier from kettlecam lens 50 height 1.1 push 0.3
+  163.2 shot 11.7 full on abraham from kettlecam lens 50 height 1.15 push 0.3
   164.9 line o25
   174.9 shot 16.8 close on abraham angle 15 lens 85 push 0.3
   175.1 line o26

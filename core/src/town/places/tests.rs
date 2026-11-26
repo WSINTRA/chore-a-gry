@@ -168,7 +168,7 @@ fn allotments_keep_scene_04_staged() {
     let c = allotments_frame();
     let spot = crate::story::places::find("Pigeon Bank Allotments").unwrap();
     let plots = plan(&c);
-    let marks = [("seat", 3.4, 12.2), ("stand", 1.5, 10.3), ("butt", 6.5, 14.5), ("brazier", 4.6, 10.4), ("handcam", 2.8, 9.9), ("kettlecam", 6.4, 11.4)];
+    let marks = [("seat", 3.4, 12.2), ("stand", 1.5, 10.3), ("butt", 6.5, 14.5), ("brazier", 4.6, 10.4), ("handcam", 2.8, 9.9), ("kettlecam", 3.85, 7.2)];
     for (name, right, fwd) in marks {
         let (wx, wz) = spot.front(right, fwd);
         // back into the site's frame (a free frame: x along (ex, ez))

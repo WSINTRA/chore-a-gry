@@ -1463,3 +1463,115 @@ fn the_days_before_the_fair_pass_by_sleeping_and_hold_the_scenes_to_their_days()
     assert_eq!(d.day_text().as_deref(), Some("Friday, the day of the fair"));
     assert!(d.errors.is_empty(), "{:?}", d.errors);
 }
+
+/// Plays a scene through as a player would (its rides ridden there, its other stages gone to and
+/// skipped when they do not end of themselves, its cut scenes and conversations at their own
+/// pace, the first answer to each choice) and looks through the story's camera at every frame of
+/// its cut scenes and conversations: whoever a cut's shot is on has their head in the picture
+/// (inside the letterbox), as has whoever is speaking while the shot is on no one in particular
+/// (a fire, a kettle, a vehicle); a conversation's camera, on the speaker, has the speaker's.
+/// Returns how many heads it looked for, and each shot or line where a head was out of the
+/// picture for more than a tenth of it.
+fn heads_in_picture(id: &str, seed: u32) -> (usize, Vec<String>) {
+    let mut sim = Sim::new(seed);
+    let mut d = Director::default();
+    assert!(d.start(&mut sim, id, true), "{:?}", d.errors);
+    let verbose = std::env::var("HEADS").is_ok_and(|v| id.contains(v.as_str()));
+    let (mut looked, mut stuck, mut held) = (0usize, (usize::MAX, 0.0f32), (String::new(), 0.0f32));
+    // (what, frames, frames out, the worst seen)
+    let mut tally: Vec<(String, usize, usize, String)> = vec![];
+    for _ in 0..(30 * 1200) {
+        let Some(run) = d.run.as_ref() else { break };
+        if story().scenes[run.sc].id != id {
+            break;
+        }
+        let stage = run.stage;
+        let Some(st) = story().scenes[run.sc].stages.get(stage) else { break };
+        stuck = if stuck.0 == stage { (stage, stuck.1 + DT) } else { (stage, 0.0) };
+        let mode = field(&d, "story_mode");
+        let line = field(&d, "story_line");
+        held = if held.0 == line { (line.clone(), held.1 + DT) } else { (line.clone(), 0.0) };
+        match mode.as_str() {
+            "cut" => {}
+            "talk" | "narrate" => {
+                if held.1 > line_secs(story().scenes[run.sc].line_by_key(&line).map_or("", |l| l.text.as_str())).max(1.5) + 0.5 {
+                    d.next();
+                }
+            }
+            "choose" => d.choose(1),
+            "ride" if !line.is_empty() => {}
+            _ => {
+                if stuck.1 == 0.0 || (stuck.1 - 1.0).abs() < DT * 0.5 {
+                    if let Verb::Ride { vehicle, .. } = &st.verb {
+                        if sim.player.car.is_none() {
+                            d.mount(&mut sim, vehicle);
+                        }
+                    }
+                    d.goto(&mut sim);
+                } else if stuck.1 > 4.0 {
+                    d.skip(&mut sim);
+                    stuck.1 = 0.0;
+                }
+            }
+        }
+        sim.step(&Input::default(), DT);
+        d.update(&mut sim, DT);
+        let (Some(cam), Some(run)) = (d.camera, d.run.as_ref()) else { continue };
+        let speaker = d.speaking().map(|(l, _)| l.speaker.clone()).filter(|s| s != "narrator");
+        // (a close shot at the height the framing gives it looks at the face, near level: not
+        // down over it at the ground behind)
+        let (what, want, level): (String, Vec<String>, bool) = match &run.phase {
+            Phase::Cut(c) => {
+                let Some((t0, s)) = &c.shot else { continue };
+                let people: Vec<String> = s.on.iter().filter(|o| d.person_id(o).is_some()).cloned().collect();
+                let level = people.len() == 1 && s.height < 0.0 && s.from.is_none() && matches!(s.framing.as_str(), "xclose" | "close" | "mclose");
+                let want = if people.is_empty() { speaker.into_iter().collect() } else { people };
+                (format!("{id} cut {} shot at {t0} {} on {}", story().scenes[run.sc].cuts[c.cut].id, s.framing, s.on.join("+")), want, level)
+            }
+            Phase::Talk(t) if t.control => (format!("{id} talk line {line}"), speaker.into_iter().collect(), false),
+            _ => continue,
+        };
+        for who in want {
+            let Some(e) = d.eyes(&sim, &who) else { continue };
+            looked += 1;
+            let crown = [e[0], e[1] + 0.13, e[2]];
+            let (pe, pc) = (in_picture(cam, e), in_picture(cam, crown));
+            let down = (cam.0[1] - e[1]).atan2((cam.0[0] - e[0]).hypot(cam.0[2] - e[2])).to_degrees();
+            let inside = matches!((pe, pc), (Some((x, y)), Some((_, yc))) if x.abs() < 0.97 && y.abs() < PIC_Y && yc < PIC_Y + 0.12) && (!level || down < 15.0);
+            let key = format!("{what}: {who}");
+            let seen = format!("{who}'s eyes at {pe:?}, crown {pc:?}, looked down on at {down:.0} degrees, camera {:?} at {:?}", cam.0, cam.1);
+            if verbose {
+                eprintln!("{key} {seen}");
+            }
+            match tally.iter_mut().find(|q| q.0 == key) {
+                Some(q) => {
+                    q.1 += 1;
+                    if !inside {
+                        q.2 += 1;
+                        q.3 = seen;
+                    }
+                }
+                None => tally.push((key, 1, usize::from(!inside), if inside { String::new() } else { seen })),
+            }
+        }
+    }
+    let bad = tally.into_iter().filter(|q| q.2 * 10 > q.1).map(|q| format!("{} out of the picture (or looked down on) {}/{} frames ({})", q.0, q.2, q.1, q.3)).collect();
+    (looked, bad)
+}
+
+/// The story's cameras show the people they are on (the author's report from 03, Garbo's offer
+/// shot on the paving; 04's telling on a brazier with Abraham out of it): from 02 to 08, every
+/// shot of a cut scene has the heads of those it is on in the picture, a shot on a thing has the
+/// speaker's, and a conversation's camera has the speaker's.
+#[test]
+fn the_story_cameras_have_their_peoples_heads_in_the_picture() {
+    let mut bad = vec![];
+    for id in ["02-the-green", "03-graft", "04-the-old-man", "05-crossing-over", "06-the-horse-fair", "07-the-approach", "08-the-ordeal"] {
+        let (looked, b) = heads_in_picture(id, 20265);
+        eprintln!("{id}: looked for {looked} heads, {} shots or lines out", b.len());
+        assert!(looked > 100, "{id}: hardly a head looked for ({looked})");
+        bad.extend(b);
+    }
+    assert!(bad.is_empty(), "heads out of the picture:\n{}", bad.join("\n"));
+}
+

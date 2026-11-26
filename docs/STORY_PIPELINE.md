@@ -209,8 +209,16 @@ four seconds), so the next stage does not talk over it.
 A shot's camera must see its subject: where the shot puts it is checked when the shot begins
 (a wall or anything built, a vehicle, somebody else or a horse between it and the faces of the
 subjects, or the middle of a vehicle or mark), and if it cannot it goes further round the
-subject (20, 40, 60, 90, 125 degrees either way, and higher), or from a mark steps aside and
-up, to the first place that can, and keeps there for the shot (`camera.rs`, `clear_view`).
+subject at the shot's own height (20, 40, 60 degrees either way), then a little higher (0.35 m),
+then further round (90, 125), and only last well above (0.9 m: at the 2 m of a long-lens
+close-up that looks down over the face at the ground behind it), or from a mark steps aside and
+up, to the first place that can, and keeps there for the shot (`camera.rs`, `clear_view`). A
+shot `on` a thing (a fire, a brazier) with somebody speaking over it should still have the
+speaker in the picture: stand its `from` mark so the thing is in front of them. The test
+`the_story_cameras_have_their_peoples_heads_in_the_picture` plays 02 to 08 and fails on any shot
+or line where the head of whoever a shot is on (or of the speaker, for a shot on a thing or a
+conversation's camera) is out of the letterboxed picture, or where a close shot at its framing's
+own height looks down on the face by 15 degrees or more.
 When a cut scene begins its set is the scene's: the roads within 14 m of where he and the
 scene's people stand and of the marks it uses are closed while it plays (as `clear` does), and
 the traffic, traps and passers-by on them and anybody else stood about there go. Nobody stands
