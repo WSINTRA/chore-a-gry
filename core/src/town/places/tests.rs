@@ -66,6 +66,12 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// value but whinney garth shops, market place and st hilda's church near, whose shops take their
 /// fronts from the shop fronts' lists keyed by `plot_key` (the values its author computed in a
 /// scratch merge, regenerated here).
+/// Re-blessed: Beck Lane Ground rebuilt as a 90s all-seater (`town/stadium.rs`,
+/// docs/STADIUM.md): its site 104 m square instead of 64 (`layout::site_half`), so it stands
+/// further back from Beckfoot Road and the tile holds the stands, roofs, pitch and frontage in
+/// place of the walled pitch and its pylons (near); its far stand-in is new (the stands, roofs and
+/// pitch as blocks and the floodlights as specks, where there was none: far). Every other tile
+/// as it was, the car park beside it (`area carpark`) included, which lies in the tiles east.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0xfcba601eb20fe8b8, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x1d7770584b1976cf, 0x51522236395725a5),
@@ -75,7 +81,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("hartwell's yard", 0xe5cdd38a877e1c85, 0x51522236395725a5),
     ("power station", 0xa6d95bb2714b30e0, 0x8ce9d446b6b2fe35),
     ("gas works", 0x6891d8dee41c5e8b, 0xbdc249c2eb5da3a5),
-    ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),
+    ("beck lane ground", 0x8d20a01ed6cbc129, 0x93179a1eedcffb0b),
     ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
     ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),

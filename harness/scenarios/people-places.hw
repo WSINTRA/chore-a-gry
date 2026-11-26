@@ -22,7 +22,7 @@ shot fair-morning
 placecam 30 18 2.2 1.2 fair field
 wait 1
 shot fair-dealers-close
-placecam 15 40 7 1 beck lane
+placecam 15 74 4 3 beck lane
 wait 4
 shot football-morning
 placecam 15 34 8 1 allotments
@@ -54,10 +54,10 @@ shot pub-front-afternoon
 placecam 60 30 5 1 wagon and horses
 wait 1
 shot pub-garden-afternoon
-placecam 15 40 7 1 beck lane
+placecam 15 74 4 3 beck lane
 wait 4
 shot football-match-day
-placecam 5 20 2.4 1.3 beck lane
+placecam 34 63 1.7 1.8 beck lane
 wait 1
 shot football-turnstiles
 expect fps > 25
@@ -84,9 +84,9 @@ placecam 60 30 5 1 wagon and horses
 wait 1
 shot pub-garden-evening
 expect humans > 10
-placecam 15 40 7 1 beck lane
+placecam 15 74 4 3 beck lane
 wait 4
-shot football-evening-kick-about
+shot football-evening-match
 tp 250 -520 1.571
 wait 4
 photo 258 5 -520 284 2.5 -527

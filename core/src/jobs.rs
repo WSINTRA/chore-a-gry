@@ -1099,7 +1099,8 @@ mod tests {
         let j = build_job(JobKind::Match, 2, (-565.0, -150.0), 0).unwrap();
         let t = &j.stages[1].targets[0];
         assert_eq!(j.place, ground.name);
-        assert!((t.x - ground.x).hypot(t.z - ground.z) < 60.0, "{} {}", t.x, t.z);
+        // (in the road in front of the ground's site, whose middle is the stands' middle)
+        assert!((t.x - ground.x).hypot(t.z - ground.z) < ground.half + 20.0, "{} {}", t.x, t.z);
         assert!(j.stages[1].timer.unwrap() > j.dist / 11.0 + 15.0, "{} s for {} m", j.stages[1].timer.unwrap(), j.dist);
         assert!(j.rider.is_some());
         // the fair: a trap from where the cobs are turned out to the Fair Field

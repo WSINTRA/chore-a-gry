@@ -61,6 +61,7 @@ mod quarry;
 mod dress;
 mod shopfronts;
 mod signs;
+mod stadium;
 mod station;
 mod water;
 pub use far::{far_cell, skyline_cells, FarCell};
@@ -71,6 +72,8 @@ pub(crate) use graph::{flocks_near, graze_ok, hard_ground, GRAZE_CLEAR, GRAZE_HA
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;
 pub(crate) use station::station_spots;
+/// Half the side of Beck Lane Ground's site (`stadium.rs`; `roads::layout::site_half`).
+pub(crate) use stadium::HALF as STADIUM_HALF;
 
 impl F {
     /// rot 0 faces north (-z), 1 south (+z), 2 west (-x), 3 east (+x).

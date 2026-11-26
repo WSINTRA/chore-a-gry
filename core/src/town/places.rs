@@ -1,5 +1,5 @@
 //! Builders for the landmarks the plan places (`core/map/landmarks.txt`): the church, the market
-//! place, the bus station, Hartwell's scrapyard, the football ground, allotments, the cemetery,
+//! place, the bus station, Hartwell's scrapyard, the football ground (`stadium.rs`), allotments, the cemetery,
 //! the school and its field, pubs and parades, the beck with its bridges, the pier,
 //! the mast, trig points and the ruined engine house on the moors, and the horse-fair field.
 //!
@@ -165,27 +165,12 @@ impl Gen {
             self.p.tex(tex).append(&part.geo, &(m * tr(part.pivot.x, part.pivot.y, part.pivot.z)));
         }
     }
-
-    /// A tall steel column with a rack of floodlights, on the ground at a world point.
-    fn floodlight(&mut self, x: f32, z: f32, h: f32, aim: f32) {
-        on_ground(self, x, z, |g| {
-            g.p.col(0x6a6f74).prism(&tr(x, 0.0, z), 0.32, 0.16, h, 8, false);
-            let m = tr(x, h, z) * UnitQuaternion::from_axis_angle(&Vector3::y_axis(), aim).to_homogeneous();
-            g.p.lights.push(crate::gfx::Light { kind: crate::gfx::LightKind::Lamp, pos: v3(x, h, z), dir: m.transform_vector(&v3(0.0, -1.0, 0.7)).normalize(), color: 0xf4f6ff, power: 2.5 });
-            g.p.col(0x3c4044).cuboid_m(&(m * tr(0.0, 0.2, 0.0)), v3(3.4, 2.2, 0.25), (1.0, 1.0, 1.0));
-            for r in 0..2 {
-                for k in 0..4 {
-                    g.p.lamp(0xfff2d0).cuboid_m(&(m * tr(-1.2 + k as f32 * 0.8, -0.3 + r as f32 * 0.95, 0.16)), v3(0.6, 0.6, 0.1), (1.0, 1.0, 1.0));
-                }
-            }
-            g.c.colliders.push(Collider { min_x: x - 0.35, max_x: x + 0.35, min_z: z - 0.35, max_z: z + 0.35, h, los: false });
-        });
-    }
 }
 
 /// Builds the landmark that has taken a town block.
 /// Builds a landmark in its frame `c`: origin at the middle of its 64 m site, its front at local
-/// z = -32 (a lattice-square frame or one at any angle).
+/// z = -32 (a lattice-square frame or one at any angle; the football ground's site is larger,
+/// `stadium::HALF`).
 pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     let c = *c;
     match lm.kind {
@@ -193,7 +178,7 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
         Kind::Market => market(g, &c),
         Kind::BusStation => bus_station(g, &c),
         Kind::Scrapyard => scrapyard(g, &c),
-        Kind::Football => football(g, &c),
+        Kind::Football => super::stadium::build(g, &c),
         Kind::Allotments => allotments(g, &c),
         Kind::Cemetery => cemetery(g, &c),
         Kind::School => school(g, &c),
@@ -716,82 +701,6 @@ pub(super) fn pitch(g: &mut Gen, f: &F, zc: f32, hl: f32, hw: f32) {
         g.gline(f, line, (s * hl, zc + 4.6), (s * (hl - 2.8), zc + 4.6), w, y);
         g.gline(f, line, (s * (hl - 2.8), zc - 4.6), (s * (hl - 2.8), zc + 4.6), w, y);
         goal_f(g, f, s * hl, zc, s * 1.4);
-    }
-}
-
-fn football(g: &mut Gen, c: &F) {
-    g.top(c, T_GRASS, -30.5, -30.5, 30.5, 30.5, 0.12);
-    // the ground's wall, with the turnstiles on the front
-    for (a, b) in [((-31.0, -31.0), (-4.0, -31.0)), ((4.0, -31.0), (31.0, -31.0)), ((31.0, -31.0), (31.0, 31.0)), ((31.0, 31.0), (-31.0, 31.0)), ((-31.0, 31.0), (-31.0, -31.0))] {
-        g.fence_run(c, T_BRICK, a, b, 2.8);
-    }
-    let zc = 3.0;
-    pitch(g, c, zc, 25.0, 15.5);
-    // advertising boards round the pitch
-    let ads = [0xc8281e, 0xf2efe2, 0x2f5fa8, 0xf2d23c, 0x2a6a44, 0xf2efe2, 0x1c1c1e];
-    let base = g.level(c, -28.0, -14.0, 28.0, 20.0);
-    g.lifted(base, |g| {
-        for k in 0..12 {
-            let x = -27.0 + k as f32 * 4.5;
-            g.cbox(c, ads[k % 7], x, zc + 17.0, x + 4.4, zc + 17.1, 0.1, 1.0);
-            g.cbox(c, ads[(k + 3) % 7], x, zc - 17.1, x + 4.4, zc - 17.0, 0.1, 1.0);
-        }
-        for s in [-1.0f32, 1.0] {
-            for k in 0..7 {
-                let z = zc - 15.5 + k as f32 * 4.5;
-                g.cbox(c, ads[(k + 1) % 7], s * 27.4 - 0.05, z, s * 27.4 + 0.05, z + 4.4, 0.1, 1.0);
-            }
-        }
-        g.coll(c, -27.0, zc + 16.9, 27.0, zc + 17.2, 1.0, false);
-        g.coll(c, -27.0, zc - 17.2, 27.0, zc - 16.9, 1.0, false);
-        // the main stand on the front side: steps of terracing under a cantilever roof
-        for k in 0..6 {
-            let (z0, z1) = (-16.2 - (k + 1) as f32 * 1.6, -16.2 - k as f32 * 1.6);
-            g.cbox(c, if k % 2 == 0 { 0x8d8b84 } else { 0x9a988f }, -22.0, z0, 22.0, z1, 0.0, 0.5 + k as f32 * 0.5);
-        }
-        g.coll(c, -22.0, -25.8, 22.0, -16.2, 3.0, false);
-        g.wall(c, T_BRICK, (22.0, -25.8), (-22.0, -25.8), 0.0, 7.0);
-        g.wall(c, T_BRICK, (-22.0, -25.8), (22.0, -25.8), 0.0, 7.0);
-        for x in [-22.0f32, 22.0] {
-            g.wall(c, T_CORRUG, (x, -25.8), (x, -19.0), 3.0, 7.0);
-            g.wall(c, T_CORRUG, (x, -19.0), (x, -25.8), 3.0, 7.0);
-        }
-        g.p.tex(T_CORRUG).quad2([c.v(-22.4, 7.3, -26.2), c.v(22.4, 7.3, -26.2), c.v(22.4, 6.5, -15.6), c.v(-22.4, 6.5, -15.6)], [(0.0, 0.0), (15.0, 0.0), (15.0, 3.6), (0.0, 3.6)]);
-        g.cbox(c, 0x1d3a8a, -22.4, -15.75, 22.4, -15.6, 6.1, 6.6);
-        g.sign(c, "SKELBY TOWN AFC", 0.0, 6.2, -15.58, 0.05, 0xf2efe2);
-        for k in 0..5 {
-            let x = -20.0 + k as f32 * 10.0;
-            g.cbox(c, 0x1d3a8a, x - 0.1, -25.6, x + 0.1, -25.4, 0.0, 7.0);
-        }
-        // open terracing with crush barriers on the far side, and a low bank behind each goal
-        for k in 0..5 {
-            let (z0, z1) = (zc + 17.6 + k as f32 * 1.5, zc + 17.6 + (k + 1) as f32 * 1.5);
-            g.cbox(c, if k % 2 == 0 { 0x8d8b84 } else { 0x9a988f }, -26.0, z0, 26.0, z1, 0.0, 0.4 + k as f32 * 0.42);
-        }
-        for k in 0..6 {
-            let x = -22.0 + k as f32 * 8.8;
-            g.cbox(c, 0x1d3a8a, x, zc + 20.9, x + 4.0, zc + 20.96, 1.75, 1.85);
-            g.cbox(c, 0x1d3a8a, x, zc + 20.9, x + 0.06, zc + 20.96, 0.8, 1.8);
-            g.cbox(c, 0x1d3a8a, x + 3.94, zc + 20.9, x + 4.0, zc + 20.96, 0.8, 1.8);
-        }
-        g.coll(c, -26.0, zc + 17.6, 26.0, zc + 25.1, 2.2, false);
-        // dugouts
-        for s in [-1.0f32, 1.0] {
-            g.cbox(c, 0x1d3a8a, s * 7.0 - 2.2, zc - 18.6, s * 7.0 + 2.2, zc - 17.3, 0.0, 1.9);
-            g.cbox(c, 0x15161a, s * 7.0 - 2.0, zc - 17.34, s * 7.0 + 2.0, zc - 17.28, 0.2, 1.7);
-        }
-        // turnstile block by the gate
-        g.cbox(c, 0x1d3a8a, -4.0, -31.1, 4.0, -30.9, 2.8, 3.6);
-        g.sign(c, "BECK LANE", 0.0, 2.98, -31.12, 0.07, 0xf2efe2);
-        for x in [-2.6f32, 0.0, 2.6] {
-            g.cbox(c, 0x7a2a22, x - 0.5, -31.0, x + 0.5, -29.6, 0.0, 2.6);
-            g.coll(c, x - 0.5, -31.0, x + 0.5, -29.6, 2.6, false);
-        }
-    });
-    for (x, z) in [(-28.5f32, -28.0f32), (28.5, -28.0), (-28.5, 28.5), (28.5, 28.5)] {
-        let (wx, wz) = c.p(x, z);
-        let (tx, tz) = c.p(0.0, zc);
-        g.floodlight(wx, wz, 22.0, (tx - wx).atan2(tz - wz));
     }
 }
 

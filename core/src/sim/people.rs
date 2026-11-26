@@ -200,6 +200,8 @@ pub struct Human {
     pub(crate) id: u32,
     pub(crate) kind: HKind,
     pub(crate) look: u32,
+    /// Wears the club's red-and-white scarf: on the way to the match (`crowd::Kit::Fan`).
+    pub(crate) scarf: bool,
     pub(crate) x: f32,
     pub(crate) z: f32,
     pub(crate) y: f32,

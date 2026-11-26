@@ -129,6 +129,8 @@ area basin "Skelby Harbour" : 60,-940 120,-962 150,-977 275,-977 275,-900 215,-9
 area docks "The Staithe" : 62,-1044 250,-1046 262,-1040 262,-977 150,-977 120,-962 62,-948
 area quay "Fish Quay" : 70,-900 215,-895 262,-895 262,-850 160,-850 70,-868
 area prison "HMP North Sands" : 128,-2230 215,-2230 218,-2030 126,-2030
+# Beck Lane Ground's car park and coach park, east of the ground between Beckfoot Road and the beck
+area carpark "Beck Lane Car Park" : -706,-1068 -662,-1064 -622,-1070 -622,-962 -706,-962
 # the camp at Raven Gill: a level stopping place at the end of the moor lane, the grazing beside it
 area pitch "Raven Gill" : -2585,-1590 -2532,-1592 -2526,-1548 -2580,-1540
 area paddock "Raven Gill Intake" : -2662,-1604 -2601,-1602 -2599,-1534 -2660,-1528

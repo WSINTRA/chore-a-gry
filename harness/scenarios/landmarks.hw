@@ -46,7 +46,7 @@ wait 2.5
 orbit 180 16 6 3
 wait 1
 shot football-gate
-placecam 160 40 12 1 beck lane
+placecam 160 30 30 1 beck lane
 wait 1
 shot football-pitch
 photo off

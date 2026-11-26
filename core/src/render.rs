@@ -1034,7 +1034,8 @@ mod tests {
 
     /// The skyline (`town::skyline_cells`): The Quarry's tiles are drawn as a layer of their own
     /// from the pier, 2.3 km off and beyond the far map's square, and not twice from the start,
-    /// where they are in the square; a kind of place listed for the skyline adds its tiles.
+    /// where they are in the square; a kind of place listed for the skyline adds its tiles (Beck
+    /// Lane Ground's are there).
     #[test]
     fn the_skyline_is_drawn_beyond_the_square_as_a_layer_of_its_own() {
         let sky = crate::town::skyline_cells();
@@ -1056,8 +1057,13 @@ mod tests {
         assert!(r.far.nodes[7].is_none() && r.far.nodes[8].is_none(), "on the hill its tiles are the square's, not drawn again");
         let n = crate::roads::net();
         let power = n.layout.places.iter().find(|p| p.kind == "power").expect("a power station");
-        let with = crate::town::skyline_of(n, &["power"]);
+        let with = crate::town::skyline_of(n, &["football", "power"]);
         assert!(with.contains(&crate::grid::cell_of(power.x, power.z)) && sky.iter().all(|c| with.contains(c)));
+        // Beck Lane Ground is on it: every tile its site covers
+        let ground = n.layout.places.iter().find(|p| p.kind == "football").expect("a football ground");
+        for (dx, dz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0), (0.0, 0.0)] {
+            assert!(sky.contains(&crate::grid::cell_of(ground.x + dx * ground.half, ground.z + dz * ground.half)));
+        }
     }
 
     /// Everything the renderer builds from the Blender models can be built and posed: every kind

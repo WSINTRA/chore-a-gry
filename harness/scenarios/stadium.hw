@@ -1,0 +1,62 @@
+# Beck Lane Ground (core/src/town/stadium.rs, docs/STADIUM.md): from Beckfoot Road as the author saw it, the main entrance, the turnstiles, the away end and the car park, from the air, from across the beck, from the far side of town, at dusk with the floodlights on, and the crowd going in on match day
+hud off
+time 11
+place beck lane
+wait 3
+placecam 28 74 1.7 7 beck lane
+wait 2
+shot from-beckfoot-road
+placecam -30 78 1.7 7 beck lane
+wait 1
+shot from-beckfoot-road-east
+placecam 0 64 1.8 6 beck lane
+wait 1
+shot main-entrance
+placecam 34 63 1.7 1.8 beck lane
+wait 1
+shot turnstiles
+placecam -78 86 2 5 beck lane
+wait 1
+shot away-end-and-car-park
+photo off
+tp -771 -1016 0
+wait 3
+aerial 150 170 180
+wait 2
+shot aerial-from-the-north
+aerial 120 140 330
+wait 2
+shot aerial-from-the-beck-side
+aerial off
+placecam 180 98 3 9 beck lane
+wait 2
+shot from-across-the-beck
+tp -700 -1430 0
+wait 3
+photo -700 30 -1420 -771 8 -1016
+wait 3
+shot from-howe-bank
+expect fps > 20
+time 21.0
+photo off
+place beck lane
+wait 3
+placecam 25 170 30 12 beck lane
+wait 3
+shot dusk-floodlights
+tp -771 -1016 0
+wait 2
+aerial 130 150 200
+wait 2
+shot dusk-aerial
+aerial off
+time 14.5
+place beck lane
+wait 5
+placecam 12 80 2.2 3 beck lane
+wait 2
+shot match-day-crowd
+placecam 36 60 1.6 1.4 beck lane
+wait 1
+shot match-day-turnstiles
+expect fps > 20

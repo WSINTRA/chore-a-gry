@@ -139,6 +139,7 @@ fn ground_tex(n: &Net, p: P) -> usize {
         Use2::Area(a) => match lay.areas[a as usize].kind.as_str() {
             "basin" => T_SAND,
             "docks" | "quay" | "prison" | "works" | "lot" | "market" | "station" => T_CONCRETE,
+            "carpark" => T_TARMAC,
             "pitch" => T_GRASS,
             _ => T_GRASS,
         },
@@ -2413,6 +2414,7 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
                     g.deck_flats(&F::new(p[0] - 14.0, p[1] - 4.0, (h % 2) as u8 * 2), 4, 4);
                 }
             }),
+            "carpark" => super::stadium::car_park(g, n, &a.poly, x0, z0),
             "docks" => scatter(x0, z0, 22.0, salt, |p, h| {
                 // (none round Mallone's warehouse, which has its own: `town/docks.rs`)
                 let near_shed = crate::docks::local(p[0], p[1]).is_some_and(|(lx, lz)| lx.abs() < 70.0 && lz.abs() < 50.0);
@@ -2843,7 +2845,8 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
     for i in n.plots_in(x0 - 48.0, z0 - 48.0, x0 + CELL + 48.0, z0 + CELL + 48.0) {
         let p = &n.plots[i as usize];
         let c = p.centre();
-        let reach = if p.kind == PlotKind::Place { 47.0 } else { 20.0 };
+        // (a site reaches its half side from its middle, and a little more: the stadium's)
+        let reach = if p.kind == PlotKind::Place { n.layout.places[p.place as usize].half + 15.0 } else { 20.0 };
         if own.contains(&i) || c[0] < x0 - reach || c[0] > x0 + CELL + reach || c[1] < z0 - reach || c[1] > z0 + CELL + reach {
             continue;
         }
@@ -2939,7 +2942,7 @@ pub fn district_graph(ci: i32, cj: i32) -> District {
         },
         Use2::Area(a) => match n.layout.areas[a as usize].kind.as_str() {
             "pasture" | "fair" | "wood" | "paddock" | "pitch" => District::Country,
-            "docks" | "quay" | "prison" => District::Industrial,
+            "docks" | "quay" | "prison" | "carpark" => District::Industrial,
             _ => District::Suburb,
         },
         Use2::Country => District::Country,
@@ -3091,6 +3094,7 @@ fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
             site_box(&mut out.soft, &f, (-14.6, -28.4, 14.6, -21.4), 6.0, STONE);
         }
         "station" => station::station_far(out, pl.x, pl.z),
+        "football" => super::stadium::far(out, pl),
         // the places without a site of their own (`far_tile` asks for those in its tile)
         "viaduct" => {
             // the deck as a slab and the piers as posts, inside the real ones; its lamps

@@ -45,10 +45,11 @@ pub(super) fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) 
 }
 
 /// Kinds of named place that stand on the skyline: the tile each stands in is drawn by the
-/// distant map from anywhere, beyond the far map's square (`skyline_cells`). None yet besides the
-/// hills; a tall landmark seen from across the town (the power station's cooling towers, the
-/// mast on Raven Howe) is one line here, its stand-in being `graph::place_far`'s as ever.
-pub(crate) const SKYLINE_KINDS: &[&str] = &[];
+/// distant map from anywhere, beyond the far map's square (`skyline_cells`). Besides the hills,
+/// Beck Lane Ground, whose stands and floodlit roofs are seen from across the town; a tall
+/// landmark (the power station's cooling towers, the mast on Raven Howe) is one line here, its
+/// stand-in being `graph::place_far`'s as ever.
+pub(crate) const SKYLINE_KINDS: &[&str] = &["football"];
 
 /// The skyline: the tiles the distant map draws wherever the camera is (`render::far`, its own
 /// layer of nodes beside the square of tiles round the camera, so that the client culls it as a

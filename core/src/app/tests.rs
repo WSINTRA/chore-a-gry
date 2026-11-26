@@ -488,7 +488,14 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration D, stable placement keys over the rest (the shop fronts' row pick and the
     // strays' haunts keyed by place too, `plot_key` and `ekey`): the hash its author computed in a
     // scratch merge, 0x817cc2714ddf67a3 over 4529 calls, regenerated here and the same
-    const GOLDEN: u64 = 0x817cc2714ddf67a3;
+    // + Beck Lane Ground rebuilt (docs/STADIUM.md): frame 1's `places` only, its `areas` with the
+    // car park (`area carpark`) and its `lm` with the ground's point where its larger site stands
+    // (-770, -1013, was -774, -1036). The car park takes works plots, which renumbered the plots
+    // after them, and the hot-load job's cones (`catalog::lot_spot`) and the jobs' choice among
+    // plots (`find_plots`) were drawn on the plot's number: now on `plot_key`, so this run is
+    // otherwise as it was (checked against the base with TOLD_DUMP: the base with that change
+    // alone tells the same as before, and adding the car park changes only `places`)
+    const GOLDEN: u64 = 0xbde2f96396b65a7d;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

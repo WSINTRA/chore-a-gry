@@ -448,7 +448,8 @@ pub(super) fn find_plots(o: (f32, f32), r0: f32, r1: f32, seed: u32, count: usiz
             let d = (p.x - o.0).hypot(p.z - o.1);
             d >= r0 && d <= r1 && lot_ok(n, *i, want)
         })
-        .map(|i| (hash(i as i32, 17, seed), i))
+        // (by where the plot is, not its number: plots elsewhere come and go)
+        .map(|i| (hash(n.plot_key(i as u32), 17, seed), i))
         .collect();
     c.sort();
     let mut out: Vec<usize> = vec![];
@@ -484,7 +485,7 @@ pub(super) fn find_plot(o: (f32, f32), r0: f32, r1: f32, seed: u32, want: Lot, n
 pub(super) fn lot_spot(i: usize, salt: u32) -> (Spot, (f32, f32), (f32, f32), (f32, f32)) {
     let n = net();
     let sp = n.plot_spot(&n.plots[i]);
-    let sp = n.slide(sp, ((hash(i as i32, 3, salt) % 5) as f32 - 2.0) * 0.8);
+    let sp = n.slide(sp, ((hash(n.plot_key(i as u32), 3, salt) % 5) as f32 - 2.0) * 0.8);
     let (k, a, d) = (n.kerb(sp), n.pave(sp), n.door(sp));
     (sp, (k[0], k[1]), (a[0], a[1]), (d[0], d[1]))
 }
