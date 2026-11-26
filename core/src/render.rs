@@ -62,7 +62,8 @@ pub(crate) fn parts_surfaces(mats: &Mats, p: Parts) -> Surfs {
         s.push((p.lamp.build(), mats.lamp.clone()));
     }
     let [_, mid, _] = p.trees;
-    for (id, g) in p.tex.into_iter().chain((!mid.is_empty()).then(|| (crate::tex::T_TREES, mid))) {
+    let [_, veg, _] = p.veg;
+    for (id, g) in p.tex.into_iter().chain((!mid.is_empty()).then(|| (crate::tex::T_TREES, mid))).chain(veg) {
         if !g.is_empty() {
             s.push((g.build(), mats.tex[id].clone()));
         }
@@ -575,12 +576,22 @@ impl Render {
             // a client with levels of detail gets the cell's trees three times over, each drawn
             // over its own range of distances; the other gets the middle form with the rest
             let trees = if self.caps.lod { std::mem::take(&mut parts.trees) } else { Default::default() };
+            let veg = if self.caps.lod { std::mem::take(&mut parts.veg) } else { Default::default() };
             let h = parts_node(scene, &self.mats, parts, true);
             let ranges = [(0.0, TREE_LOD[0]), (TREE_LOD[0], TREE_LOD[1]), (TREE_LOD[1], f32::MAX)];
             for (g, range) in trees.into_iter().zip(ranges).filter(|(g, _)| !g.is_empty()) {
                 let c = mesh_node(scene, vec![(g.build(), self.mats.tex[crate::tex::T_TREES])], true);
                 scene.node(c).range = Some(range);
                 scene.link(c, h);
+            }
+            // the planting the same way, each level one node of its atlases
+            for (l, range) in veg.into_iter().zip(ranges) {
+                let s: Surfs = l.into_iter().filter(|(_, g)| !g.is_empty()).map(|(id, g)| (g.build(), self.mats.tex[id])).collect();
+                if !s.is_empty() {
+                    let c = mesh_node(scene, s, true);
+                    scene.node(c).range = Some(range);
+                    scene.link(c, h);
+                }
             }
             if let Some(old) = self.cells.insert(k, h) {
                 scene.remove(old);

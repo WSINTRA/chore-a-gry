@@ -207,6 +207,7 @@ impl Gen {
         let ng: Vec<(usize, usize)> = self.p.glass.iter().map(|t| (t.0, t.1.v.len())).collect();
         let (nc, no) = (self.c.colliders.len(), self.c.obbs.len());
         let (nl, ntr) = (self.p.lights.len(), [0, 1, 2].map(|k| self.p.trees[k].v.len()));
+        let nv: Vec<Vec<(usize, usize)>> = self.p.veg.iter().map(|l| l.iter().map(|t| (t.0, t.1.v.len())).collect()).collect();
         f(self);
         self.lift = old;
         if delta == 0.0 {
@@ -218,6 +219,14 @@ impl Gen {
         for k in 0..3 {
             for v in &mut self.p.trees[k].v[ntr[k]..] {
                 v.position.y += delta;
+            }
+        }
+        for (l, before) in self.p.veg.iter_mut().zip(&nv) {
+            for (id, g) in l.iter_mut() {
+                let start = before.iter().find(|t| t.0 == *id).map_or(0, |t| t.1);
+                for v in &mut g.v[start..] {
+                    v.position.y += delta;
+                }
             }
         }
         for v in &mut self.p.solid.v[n.0..] {

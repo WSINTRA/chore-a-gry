@@ -8,6 +8,7 @@
 use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
+pub(crate) mod allot;
 mod fronts;
 
 pub(crate) type C3 = [f32; 3];
@@ -1283,7 +1284,12 @@ pub(crate) const T_STRAY_GREY: usize = T_FOLK_PROP + 3;
 pub const T_BRACKEN: usize = T_STRAY_GREY + 1;
 pub const T_SCAR: usize = T_STRAY_GREY + 2;
 pub const T_CRAG: usize = T_STRAY_GREY + 3;
-pub const T_COUNT: usize = T_CRAG + 1;
+/// The allotments' atlas of alpha-cut cards (`tex/allot.rs`: bean, pea and crop leaves, netting,
+/// carpet, and the canes' flat colours), after every other slot.
+pub const T_ALLOT: usize = T_CRAG + 1;
+/// Dug allotment soil (generated, `tex/allot.rs`; after every other slot): the plots' beds.
+pub const T_SOIL: usize = T_ALLOT + 1;
+pub const T_COUNT: usize = T_SOIL + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1369,6 +1375,7 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_BRACKEN => (5.0, 5.0),
         T_SCAR => (4.0, 4.0),
         T_CRAG => (4.0, 4.0),
+        T_SOIL => (2.5, 2.5),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -1936,6 +1943,8 @@ pub fn generate(t: usize) -> TexOut {
         T_BRACKEN => bracken_tile(),
         T_SCAR => scar_tile(),
         T_CRAG => crag_tile(),
+        T_ALLOT => allot::allot_atlas(),
+        T_SOIL => allot::soil_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -1992,9 +2001,9 @@ mod tests {
 
     /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
-    /// facade atlas.
+    /// facade atlas, then the allotments' atlas.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_ALLOT, T_SOIL]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2006,7 +2015,9 @@ mod tests {
     /// surface slots; every other line as it was (the first two atlases are drawn as before).
     /// Re-blessed: T_ATLAS3's line as takeaways join its free slots (Parmos, Cedar Grill,
     /// Cheggs), nothing else.
-    const GOLDEN: [u64; 34] = [
+    /// Grown: the allotments' atlas and soil (`T_ALLOT`, `T_SOIL`, `tex/allot.rs`) added at the
+    /// end of the slots and of the table; every other line as it was.
+    const GOLDEN: [u64; 36] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
@@ -2041,6 +2052,8 @@ mod tests {
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
         0xd6f173f2488fac87, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; Parmos reads "Skelby's famous parmo")
+        0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
+        0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look
@@ -2053,12 +2066,15 @@ mod tests {
             "atlas1" => T_ATLAS1,
             "atlas2" => T_ATLAS2,
             "atlas3" => T_ATLAS3,
-            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3"),
+            "allot" => T_ALLOT,
+            "soil" => T_SOIL,
+            n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, allot, soil"),
         };
         let o = generate(id);
         let ppm = |b: &[u8]| {
             let mut v = format!("P6 {} {} 255\n", o.w, o.h).into_bytes();
-            v.extend(b.chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
+            // (what is cut away shows magenta)
+            v.extend(b.chunks(4).flat_map(|p| if o.alpha && p[3] < 128 { [255, 0, 255] } else { [p[0], p[1], p[2]] }));
             v
         };
         std::fs::write(&to, ppm(&o.rgba)).unwrap();

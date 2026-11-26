@@ -51,6 +51,15 @@ impl Hash {
             self.n(*t as i64);
             self.geo(g);
         }
+        // (nothing for a tile without planting, so those hash as they did before there was any)
+        for (l, lod) in p.veg.iter().enumerate() {
+            for (t, g) in lod {
+                self.bytes(b"veg");
+                self.n(l as i64);
+                self.n(*t as i64);
+                self.geo(g);
+            }
+        }
         // (nothing for a tile without glass, so those hash as they did before there was any)
         for (t, g) in &p.glass {
             self.bytes(b"glass");

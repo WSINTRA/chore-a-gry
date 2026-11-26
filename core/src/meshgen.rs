@@ -1137,6 +1137,10 @@ pub struct Parts {
     /// Kept apart from `tex` so that the renderer can draw one of them by distance, or just
     /// the middle one on a client without levels of detail.
     pub(crate) trees: [Geo; 3],
+    /// small planting drawn by distance like the trees (the allotments' beans and crops, on the
+    /// atlases they name): three levels of detail, nearest first, over the trees' ranges; a
+    /// client without levels of detail draws the middle one
+    pub(crate) veg: [Vec<(usize, Geo)>; 3],
     /// open water (`gfx::Mat::Water`), by kind
     pub(crate) water: Vec<(crate::gfx::WaterKind, Geo)>,
 }
@@ -1172,6 +1176,15 @@ impl Parts {
         self.glass.push((id, Geo::default()));
         &mut self.glass.last_mut().unwrap().1
     }
+    /// The geometry of level of detail `lod` (0 nearest) of the planting on texture `id`.
+    pub fn veg(&mut self, lod: usize, id: usize) -> &mut Geo {
+        let l = &mut self.veg[lod];
+        if let Some(i) = l.iter().position(|w| w.0 == id) {
+            return &mut l[i].1;
+        }
+        l.push((id, Geo::default()));
+        &mut l.last_mut().unwrap().1
+    }
     pub fn water(&mut self, k: crate::gfx::WaterKind) -> &mut Geo {
         if let Some(i) = self.water.iter().position(|w| w.0 == k) {
             return &mut self.water[i].1;
@@ -1180,7 +1193,7 @@ impl Parts {
         &mut self.water.last_mut().unwrap().1
     }
     pub fn is_empty(&self) -> bool {
-        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty())
+        self.solid.is_empty() && self.glow.is_empty() && self.gloss.is_empty() && self.lamp.is_empty() && self.tex.iter().all(|t| t.1.is_empty()) && self.glass.iter().all(|t| t.1.is_empty()) && self.water.iter().all(|t| t.1.is_empty()) && self.veg.iter().flatten().all(|t| t.1.is_empty())
     }
 }
 
