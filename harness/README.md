@@ -88,7 +88,9 @@ Fighting and the town's answer to him: `boxing` (the moves in slow motion, a hit
 knockdown and getting up, three men taking turns, onlookers, the police), `fair-fight` (the ring
 behind a pub and on the Fair Field, the bill, the count, the purse), `fight-feel` (the HUD's one
 bar each and the key strip in his first fight only, a heavy punch's wind-up, the hit-pause, a
-blocked one), `viaduct-fight` (11-the-viaduct's fight as a set piece: its camera, the town behind
+blocked one), `hit-reactions` (how a man takes each punch, from in front and the side in slow
+motion: jab, cross, hook, body shot, blocked, a stumble, a knockdown each way and getting up, a
+passer-by hit covering up), `viaduct-fight` (11-the-viaduct's fight as a set piece: its camera, the town behind
 the far man, no map), `gang` (a lookout ringing
 ahead, Mallone's ground on the map, his lads, his fronts, his motors boxing a car in, backing off).
 The docks and the warehouse escape (`core/src/docks.rs`, `core/src/stealth.rs`): `docks` (Mallone's

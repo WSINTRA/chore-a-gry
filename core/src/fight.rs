@@ -5,7 +5,8 @@
 //! fights that draw a crowd and then the police, and fair fights for a purse in a ring of
 //! onlookers with a referee's count. `boxing.rs` has the fighter's state, the moves and the
 //! poses. Hooks in `sim.rs` are marked `BOXING HOOK`.
-use crate::boxing::{Fighter, Move, Style, REACT, RISE};
+use crate::boxing::{Fighter, Hit, Move, Style, RISE};
+use crate::ragdoll::fall::{self, Fall};
 use crate::crowd::{Act, Spot, Stay};
 use crate::math::{V3, v3};
 use crate::sim::{Fx, HKind, Human, Input, Sim};
@@ -26,6 +27,9 @@ pub struct Venue {
 
 /// Radius of the ring the onlookers make.
 pub const RING: f32 = 4.4;
+
+/// How far from the man who put him down a man's hips end up at the least, metres.
+const FALL_CLEAR: f32 = 1.45;
 
 /// One frame of the hit-pause (at 60 a second, the fixed step's).
 pub(crate) const HITSTOP_FRAME: f32 = 1.0 / 60.0;
@@ -435,15 +439,19 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
         vic.queue = None;
         vic.follow = None;
         vic.stagger = vic.stagger.max(if hard { 0.7 } else { 0.3 });
-        vic.react = REACT * 0.7;
-        vic.react_body = true;
-        vic.react_side = 0.0;
+        vic.take(Hit::Shove, if hard { 1.3 } else { 0.8 });
+        if hard {
+            vic.stumble = vic.stumble.max(0.5);
+            vic.stumble_len = vic.stumble;
+        }
+        att.landed = 1;
         return Outcome::Shoved;
     }
     if vic.slipping() {
         let evades = matches!((mv, vic.slip), (Move::Jab, _) | (Move::Cross, 1 | 2) | (Move::Hook, 3));
         if evades {
             att.whiff = 0.42;
+            att.landed = 0;
             return Outcome::Slipped;
         }
     }
@@ -451,14 +459,16 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
     if vic.block && vic.guard > 0.0 && vic.stagger <= 0.0 && sp.high {
         vic.guard -= sp.guard * power;
         vic.daze = (vic.daze + sp.daze * power * hurt * 0.1).min(0.95);
-        vic.react = REACT * 0.4;
-        vic.react_body = false;
-        vic.react_side = 0.0;
+        vic.take(Hit::Block, sp.guard * power / 0.24);
+        att.landed = 2;
         if vic.guard <= 0.0 {
             vic.guard = 0.0;
             vic.broken = 1.5;
             vic.stagger = 0.9;
             vic.block = false;
+            // (the guard gone: he is knocked about by it, arms out)
+            vic.stumble = 0.55;
+            vic.stumble_len = 0.55;
             return Outcome::Blocked { broke: true };
         }
         return Outcome::Blocked { broke: false };
@@ -478,18 +488,24 @@ pub(crate) fn resolve(att: &mut Fighter, vic: &mut Fighter, mv: Move, extra: f32
         d *= 1.2;
     }
     vic.daze += d;
+    // two clean ones close together take his feet from under him as one heavy one does
+    let quick = vic.since_hit < 0.55 && d >= 0.06;
     vic.since_hit = 0.0;
     if !sp.high {
         vic.stamina = (vic.stamina - 0.12 * power).max(0.0);
     }
-    vic.react = REACT;
-    vic.react_body = !sp.high;
-    vic.react_side = match mv {
-        Move::Hook => -1.0,
-        Move::Cross => 0.4,
-        Move::Jab => -0.15,
-        _ => 0.0,
-    };
+    vic.take_punch(mv, d);
+    att.landed = 1;
+    if d >= 0.18 || quick {
+        // a stumble (a hook, a counter, the big lad's cross, or two quick ones): he is off
+        // balance for a moment and can do nothing about it (`free`), the harder the blow the
+        // longer; it counts for nothing else in the fight
+        let len = (0.42 + (d - 0.1).max(0.0) * 1.2).min(0.65);
+        if vic.stumble < len * 0.5 {
+            vic.stumble = len;
+            vic.stumble_len = len;
+        }
+    }
     if d >= 0.09 || counter {
         if vic.mv.is_some() && !vic.mv_done {
             vic.mv = None;
@@ -543,7 +559,7 @@ impl Sim {
     /// BOXING HOOK: how fast he moves with his hands up (rocked or getting up: not at all).
     pub(crate) fn box_speed(&self, sp: f32, sprint: bool) -> f32 {
         let me = &self.boxing.me;
-        if me.stagger > 0.0 || me.rise > 0.3 {
+        if me.stagger > 0.0 || me.stumble > 0.0 || me.rise > 0.3 {
             return 0.0;
         }
         if me.mv.is_some() {
@@ -647,7 +663,7 @@ impl Sim {
             return false;
         }
         let me = &mut self.boxing.me;
-        me.block = inp.jump && self.boxing.lock && me.mv.is_none() && me.stagger <= 0.0 && me.broken <= 0.0;
+        me.block = inp.jump && self.boxing.lock && me.mv.is_none() && me.stagger <= 0.0 && me.stumble <= 0.0 && me.broken <= 0.0;
         let mut want = None;
         if fire {
             want = Some(if inp.sprint { Move::Hook } else { Move::Jab });
@@ -747,29 +763,32 @@ impl Sim {
         let (dx, dz) = ((hx - px) / (hx - px).hypot(hz - pz).max(0.01), (hz - pz) / (hx - px).hypot(hz - pz).max(0.01));
         self.boxing.action = 0.0;
         let mut down = false;
+        // how hard he is knocked along the blow's way (the simulation carries him a third of it)
+        let mut knock = 0.0;
         match out {
             Outcome::Slipped => self.box_say(mv, "slipped"),
             Outcome::Blocked { broke } => {
                 // (duller: knuckles on forearms, no crack, nothing held, the camera left alone)
                 self.snd("block", hx, hz, if broke { 1.0 } else { 0.75 });
                 self.box_say(mv, if broke { "guard-broken" } else { "blocked" });
-                self.humans[i].kx += dx * 0.8;
-                self.humans[i].kz += dz * 0.8;
+                knock = 0.8;
             }
             Outcome::Shoved => {
                 self.snd("step", hx, hz, 1.0);
                 self.box_say(mv, "shoved");
-                self.humans[i].kx += dx * 4.2;
-                self.humans[i].kz += dz * 4.2;
+                knock = 4.2;
             }
             Outcome::Clean { counter, down: d, daze } => {
-                // the crack of the knuckles over the thud of it going in
+                // the crack of the knuckles over the thud of it going in (to the body, the
+                // breath knocked out of him with it)
                 self.snd("punch", hx, hz, (0.45 + daze * 2.0).min(1.0));
                 self.snd("thud", hx, hz, 0.5 + daze * 2.5);
+                if mv == Move::Body {
+                    self.snd("oof", hx, hz, (0.5 + daze * 3.0).min(1.0));
+                }
                 self.box_say(mv, if d { "down" } else if counter { "counter" } else { "clean" });
                 self.boxing.landed += 1;
-                self.humans[i].kx += dx * (0.6 + daze * 9.0);
-                self.humans[i].kz += dz * (0.6 + daze * 9.0);
+                knock = 0.6 + daze * 9.0;
                 self.boxing.impact(mv, d, dx, dz);
                 if mv.heavy() || d {
                     self.cam.shake = self.cam.shake.max(0.1 + daze * 0.5);
@@ -782,7 +801,21 @@ impl Sim {
                     self.humans[i].panic = 9.0;
                     self.humans[i].threat = (px, pz);
                 }
+                if vf.style == Style::Bystander {
+                    // somebody who was never in it covers up where he stands a moment before
+                    // he runs, or runs with an arm up over his head (one in three)
+                    vf.cower_run = id % 3 == 0;
+                    vf.cower_len = if vf.cower_run { 0.9 } else { 0.8 + 0.12 * (id % 4) as f32 };
+                    vf.cower = vf.cower_len;
+                }
             }
+        }
+        if knock > 0.0 {
+            self.humans[i].kx += dx * knock;
+            self.humans[i].kz += dz * knock;
+            let dir = local_dir(dx, dz, self.humans[i].heading);
+            vf.react_dir = dir;
+            vf.shuffle(knock / 3.0, dir, if vf.stumble > 0.0 { 3 } else { 2 });
         }
         if innocent {
             // hitting somebody who was doing nothing to him is a crime, and the town hears of it
@@ -800,7 +833,6 @@ impl Sim {
         if down {
             self.knock_down(i, dx, dz);
         }
-        let _ = id;
     }
 
     /// An opponent's punch has reached its moment: it lands on the player if he is there.
@@ -821,13 +853,13 @@ impl Sim {
         self.boxing.set_fighter(self.humans[i].id, Some(af));
         let (dx, dz) = ((px - hx) / d.max(0.01), (pz - hz) / d.max(0.01));
         self.boxing.action = 0.0;
+        let mut knock = 0.0;
         match out {
             Outcome::Slipped => self.box_say(mv, "you-slipped"),
             Outcome::Blocked { broke } => {
                 self.fx.push(Fx::Sound { name: "block", vol: if broke { 1.0 } else { 0.8 } });
                 self.box_say(mv, if broke { "your-guard-broken" } else { "you-blocked" });
-                self.player.kx += dx * 0.8;
-                self.player.kz += dz * 0.8;
+                knock = 0.8;
                 if broke {
                     self.fx.push(Fx::Toast("GUARD BROKEN".into()));
                 }
@@ -835,25 +867,35 @@ impl Sim {
             Outcome::Shoved => {
                 self.fx.push(Fx::Sound { name: "step", vol: 1.0 });
                 self.box_say(mv, "you-shoved");
-                self.player.kx += dx * 4.2;
-                self.player.kz += dz * 4.2;
+                knock = 4.2;
             }
             Outcome::Clean { down, daze, .. } => {
                 self.fx.push(Fx::Sound { name: "punch", vol: (0.5 + daze * 2.0).min(1.0) });
                 self.fx.push(Fx::Sound { name: "thud", vol: (0.5 + daze * 2.5).min(1.0) });
+                if mv == Move::Body {
+                    self.fx.push(Fx::Sound { name: "oof", vol: (0.5 + daze * 3.0).min(1.0) });
+                }
                 self.fx.push(Fx::Hurt);
                 self.box_say(mv, if down { "you-down" } else { "you-hit" });
                 self.boxing.taken += 1;
-                self.player.kx += dx * (0.6 + daze * 9.0);
-                self.player.kz += dz * (0.6 + daze * 9.0);
+                knock = 0.6 + daze * 9.0;
                 self.boxing.impact(mv, down, dx, dz);
                 if mv.heavy() || down {
                     self.cam.shake = self.cam.shake.max(0.15 + daze * 0.8);
                 }
                 if down {
-                    self.player_down(dx, dz);
+                    self.player_down(dx, dz, d);
+                    knock = 0.0;
                 }
             }
+        }
+        if knock > 0.0 {
+            self.player.kx += dx * knock;
+            self.player.kz += dz * knock;
+            let me = &mut self.boxing.me;
+            let dir = local_dir(dx, dz, self.player.heading);
+            me.react_dir = dir;
+            me.shuffle(knock / 3.0, dir, if me.stumble > 0.0 { 3 } else { 2 });
         }
     }
 
@@ -873,6 +915,11 @@ impl Sim {
         f.token = false;
         f.block = false;
         f.stagger = 0.0;
+        f.stumble = 0.0;
+        f.cower = 0.0;
+        f.step_t = 9.0;
+        let fell = fall_kind(&f);
+        f.fell = Some(fell);
         let stays = f.downs > ups;
         let secs = if stays { self.rng.range(14.0, 22.0) } else { self.rng.range(5.2, 7.2) };
         if stays {
@@ -885,8 +932,13 @@ impl Sim {
         h.kx = dx * 2.2;
         h.kz = dz * 2.2;
         h.vy = 0.35;
-        let (x, z) = (h.x, h.z);
+        let (x, z, heading) = (h.x, h.z, h.heading);
+        let (px, pz) = (self.player.x, self.player.z);
         self.knock_human(i, secs);
+        // (down the way the blow sent him, as a pose: `ragdoll/fall.rs`)
+        if let Some(rd) = self.humans[i].rag.as_mut() {
+            rd.script = Some(Fall::new(fell, x, z, heading, dx, dz, FALL_CLEAR - (x - px).hypot(z - pz)));
+        }
         self.snd("thud", x, z, 1.0);
         self.boxing.ko(hostile);
         if gang && stays {
@@ -903,7 +955,7 @@ impl Sim {
 
     /// The player goes down. In a fair fight he is counted over; in the street the lads have
     /// their say and, the second time, leave him there and go through his pockets. He gets up.
-    fn player_down(&mut self, dx: f32, dz: f32) {
+    fn player_down(&mut self, dx: f32, dz: f32, from: f32) {
         let b = &mut self.boxing;
         b.me.downs += 1;
         b.me.daze = 0.45;
@@ -911,6 +963,11 @@ impl Sim {
         b.me.queue = None;
         b.me.block = false;
         b.me.stagger = 0.0;
+        b.me.stumble = 0.0;
+        b.me.step_t = 9.0;
+        b.me.react_dir = local_dir(dx, dz, self.player.heading);
+        let fell = fall_kind(&b.me);
+        b.me.fell = Some(fell);
         let downs = b.me.downs;
         let mut secs = 3.8;
         let mut robbed = false;
@@ -926,7 +983,11 @@ impl Sim {
         self.player.kx = dx * 2.2;
         self.player.kz = dz * 2.2;
         self.player.vy = 0.35;
+        let (x, z, heading) = (self.player.x, self.player.z, self.player.heading);
         self.knock_player(secs);
+        if let Some(rd) = self.player.rag.as_mut() {
+            rd.script = Some(Fall::new(fell, x, z, heading, dx, dz, FALL_CLEAR - from));
+        }
         self.fx.push(Fx::Sound { name: "thud", vol: 1.0 });
         if robbed {
             let took = (self.player.cash / 10).clamp(0, 60);
@@ -961,6 +1022,12 @@ impl Sim {
             f.up = false;
             f.block = false;
             f.token = false;
+            if f.cower > 0.0 && !f.cower_run && h.rag.is_none() {
+                // covering up where he stands (the blow still carries him), then he runs
+                Sim::move_human(&self.world, h, 0.0, 0.0, dt);
+                self.boxing.set_fighter(h.id, Some(f));
+                return true;
+            }
             f.calm += dt;
             let walk_off = f.leave && !f.out && f.hostile;
             if walk_off {
@@ -992,7 +1059,7 @@ impl Sim {
         f.block_t = (f.block_t - dt).max(0.0);
         let (mut vx, mut vz) = (0.0f32, 0.0f32);
         let (ux, uz) = (dx / d, dz / d);
-        if f.stagger > 0.0 || f.rise > 0.25 {
+        if f.stagger > 0.0 || f.stumble > 0.0 || f.rise > 0.25 {
             f.block = false;
         } else if hold {
             // he waits: a step back from a man on the floor
@@ -1949,10 +2016,31 @@ impl Sim {
                     self.start_bout(x, z, &v.name.clone(), style, name, purse, false);
                 }
             }
+            // a passer-by a step in front of him, facing him, and him squared up to them (for
+            // looking at somebody hit who was never in it)
+            "ped" => {
+                // (in front of him, or if that is in a wall behind him or to a side; he turns to them)
+                let (x, z) = (self.player.x, self.player.z);
+                let h = [0.0, PI, PI / 2.0, -PI / 2.0].iter().map(|o| self.player.heading + o).find(|h| {
+                    let (mut cx, mut cz) = (x + h.sin() * 1.1, z + h.cos() * 1.1);
+                    self.world.collide_circle(&mut cx, &mut cz, 0.45).is_none()
+                }).unwrap_or(self.player.heading);
+                self.player.heading = h;
+                let i = self.spawn_human(HKind::Ped, x + h.sin() * 1.1, z + h.cos() * 1.1);
+                self.humans[i].look = num(1, 4.0) as u32;
+                self.humans[i].heading = h + PI;
+                let id = self.humans[i].id;
+                self.boxing.lock_on(id);
+                self.boxing.fists = true;
+            }
             "auto" => self.boxing.auto = a(1) != "off",
             "edge" => self.boxing.edge = num(1, 1.0),
             "lock" => {
-                if let Some(id) = self.box_pick(12.0) {
+                // (the man in front, or else the nearest on his feet: the harness's `ped` puts
+                // people down to the side as well)
+                let (px, pz) = (self.player.x, self.player.z);
+                let near = || self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && !h.actor).min_by(|a, b| (a.x - px).hypot(a.z - pz).total_cmp(&(b.x - px).hypot(b.z - pz))).filter(|h| (h.x - px).hypot(h.z - pz) < 12.0).map(|h| h.id);
+                if let Some(id) = self.box_pick(12.0).or_else(near) {
                     self.boxing.lock = true;
                     self.boxing.target = id;
                     self.boxing.fists = true;
@@ -1962,6 +2050,17 @@ impl Sim {
                 if let Some(i) = self.human_index(self.boxing.target) {
                     if self.boxing.fighter(self.humans[i].id).is_none() {
                         self.boxing.set_fighter(self.humans[i].id, Some(Box::new(Fighter::new(Style::Bystander))));
+                    }
+                    // (which way he goes: as the blow that would send him so)
+                    if let Some(f) = self.boxing.fighter_mut(self.humans[i].id) {
+                        let (kind, dir) = match a(1) {
+                            "front" => (Hit::Body, (0.0, -1.0)),
+                            "left" => (Hit::Hook, (1.0, -0.3)),
+                            "right" => (Hit::Cross, (-1.0, -0.3)),
+                            _ => (Hit::Cross, (0.0, -1.0)),
+                        };
+                        f.react_kind = kind;
+                        f.react_dir = dir;
                     }
                     let (dx, dz) = (self.humans[i].x - self.player.x, self.humans[i].z - self.player.z);
                     let d = dx.hypot(dz).max(0.01);
@@ -1983,8 +2082,25 @@ impl Sim {
                         "daze" => f.daze = num(2, 0.0),
                         "guard" => f.guard = num(2, 1.0),
                         // he waits a moment, a step in front of the player (for looking at the moves)
-                        "near" => f.think = num(2, 2.0),
+                        "near" => {
+                            f.think = num(2, 2.0);
+                            // (and nothing already on its way)
+                            f.mv = None;
+                            f.queue = None;
+                            f.follow = None;
+                        }
+                        // his guard held up for a while (for looking at a blocked punch)
+                        "block" => {
+                            f.block_t = num(2, 2.0);
+                            f.block = true;
+                        }
                         _ => {}
+                    }
+                }
+                // he gets up off the floor in this many seconds (for looking at it)
+                if a(1) == "up" {
+                    if let Some(rd) = self.human_index(self.boxing.target).and_then(|i| self.humans[i].rag.as_mut()) {
+                        rd.t = num(2, 1.5);
                     }
                 }
                 if a(1) == "near" {
@@ -2025,6 +2141,25 @@ impl Sim {
 
 fn e_half(e: u32) -> f32 {
     crate::roads::net().edges[e as usize].class.half()
+}
+
+/// A direction on the ground (`dx`, `dz`) in the frame of somebody facing `heading`: x his
+/// left, z ahead.
+pub(crate) fn local_dir(dx: f32, dz: f32, heading: f32) -> (f32, f32) {
+    let (s, c) = (heading.sin(), heading.cos());
+    (dx * c - dz * s, dx * s + dz * c)
+}
+
+/// How a man goes down from the blow he took last (`Fighter::react_kind`, `react_dir`).
+fn fall_kind(f: &Fighter) -> fall::FallKind {
+    let (lx, lz) = f.react_dir;
+    // (a cross lands on his left and a hook on his right: each carries him a little across)
+    let lx = lx + match f.react_kind {
+        Hit::Hook => 0.5,
+        Hit::Cross => -0.3,
+        _ => 0.0,
+    };
+    fall::kind_for(lx, lz, f.react_kind == Hit::Body, f.react_kind == Hit::Hook)
 }
 
 /// What the renderer needs to pose somebody who is fighting, or a lookout on his phone:
@@ -2414,6 +2549,42 @@ mod tests {
             s.step(&Input::default(), 1.0 / 60.0);
         }
         assert!(s.humans.iter().filter(|h| s.boxing.fighter(h.id).is_some()).all(|h| s.boxing.fighter(h.id).unwrap().leave || s.boxing.fighter(h.id).unwrap().out || h.rag.is_some()), "the lads back off when the police arrive");
+    }
+
+    /// Somebody in the street who was never in it, hit: he takes it (the reaction, the steps),
+    /// covers up where he stands a moment, and then runs.
+    #[test]
+    fn a_passer_by_hit_covers_up_and_then_runs() {
+        let mut s = sim();
+        s.box_command(&["ped", "4"]);
+        let id = s.boxing.target;
+        let at = |s: &Sim| s.humans.iter().find(|h| h.id == id).map(|h| (h.x, h.z)).expect("he is there");
+        let (px, pz) = (s.player.x, s.player.z);
+        let d0 = (at(&s).0 - px).hypot(at(&s).1 - pz);
+        assert!((d0 - 1.1).abs() < 0.05, "a step in front of him: {d0:.2}");
+        let mut held = false;
+        let mut landed = None;
+        for k in 0..60 {
+            let mut i = Input::default();
+            i.fire = k < 2;
+            s.step(&i, 1.0 / 60.0);
+            if landed.is_none() && s.boxing.landed > 0 {
+                landed = Some(at(&s));
+                let f = s.boxing.fighter(id).unwrap();
+                assert!(f.react > 0.0 && f.cower > 0.0, "it shows and he covers up");
+            }
+            held |= s.boxing.fighter(id).is_some_and(|f| f.cower > 0.0 && !f.cower_run);
+        }
+        let hit = landed.unwrap_or_else(|| panic!("the jab missed him: {}", s.boxing.last));
+        let (x, z) = at(&s);
+        if held {
+            assert!((x - hit.0).hypot(z - hit.1) < 0.9, "he stands covering up (moved {:.2})", (x - hit.0).hypot(z - hit.1));
+        }
+        for _ in 0..240 {
+            s.step(&Input::default(), 1.0 / 60.0);
+        }
+        let (x, z) = at(&s);
+        assert!((x - px).hypot(z - pz) > d0 + 3.0, "and then he runs");
     }
 
     #[test]

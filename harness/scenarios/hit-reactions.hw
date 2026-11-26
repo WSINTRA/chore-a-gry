@@ -1,0 +1,206 @@
+# How a man takes a punch (core/src/boxing.rs `pose`, core/src/ragdoll/fall.rs), in slow motion from in front of him (over Ladjo's shoulder) and from the side, in a fair fight on the Fair Field: a jab (the head snaps back, a step back), a cross (head and shoulders turned with it, the right arm out, a half-step), a hook (the same the other way), a body shot (folded, hands to the belly), a blocked punch (the guard jolted, Ladjo's fist knocked back off it), a jab and a cross close together (a stumble, arms out); a knockdown each way (back onto his seat and his back off a straight punch, sideways to a knee off a hook, forward onto his hands and knees off a body shot) and getting up (to a knee, a hand on it, up); then somebody in the street who was never in it, hit, covering up and running
+time 14
+box venue fair
+cash 0
+wait 2.5
+hud off
+box bout brawler
+until bout == round 10
+wait 1.5
+state squared-up
+# --- from in front of him, over Ladjo's shoulder
+orbit 128 3.1 1.8 1.35
+box foe near 9
+wait 0.5
+speed 0.1
+hold fire 0.3
+until box_last == jab:clean 20
+burst jab-front 14 0.0
+speed 1
+wait 1.2
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold alt 0.3
+until box_last == cross:clean 20
+burst cross-front 16 0.0
+speed 1
+wait 1.2
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+fire 0.3
+until box_last == hook:clean 20
+burst hook-front 16 0.0
+speed 1
+wait 1.5
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+alt 0.3
+until box_last == body:clean 20
+burst body-front 16 0.0
+speed 1
+wait 1.5
+box foe daze 0
+box foe guard 1
+box foe near 9
+box foe block 9
+wait 0.4
+speed 0.1
+hold alt 0.3
+until box_last ~ blocked 20
+burst blocked-front 14 0.0
+speed 1
+wait 1.2
+# two quick ones, a jab and a cross: a stumble
+box foe daze 0
+box foe block 0
+box foe near 9
+wait 0.4
+speed 0.15
+hold fire 0.3
+wait 1.4
+hold alt 0.3
+until box_last == cross:clean 30
+burst stumble-front 18 0.0
+state stumble
+speed 1
+wait 1.5
+# --- from the side
+orbit 90 2.8 1.5 1.25
+box foe daze 0
+box foe near 9
+wait 0.6
+speed 0.1
+hold fire 0.3
+until box_last == jab:clean 20
+burst jab-side 14 0.0
+speed 1
+wait 1.2
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold alt 0.3
+until box_last == cross:clean 20
+burst cross-side 16 0.0
+speed 1
+wait 1.2
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+fire 0.3
+until box_last == hook:clean 20
+burst hook-side 16 0.0
+speed 1
+wait 1.5
+box foe daze 0
+box foe near 9
+wait 0.4
+speed 0.1
+hold shift+alt 0.3
+until box_last == body:clean 20
+burst body-side 16 0.0
+speed 1
+wait 1.5
+box foe daze 0
+box foe guard 1
+box foe near 9
+box foe block 9
+wait 0.4
+speed 0.1
+hold fire 0.3
+until box_last ~ blocked 20
+burst blocked-side 12 0.0
+speed 1
+wait 1.2
+box foe daze 0
+box foe block 0
+box foe near 9
+wait 0.4
+speed 0.15
+hold fire 0.3
+wait 1.4
+hold alt 0.3
+until box_last == cross:clean 30
+burst stumble-side 18 0.0
+speed 1
+wait 1.5
+# --- knockdowns: back off a straight punch (from the side), and getting up
+box foe near 9
+box foe daze 0.95
+wait 0.4
+speed 0.25
+hold alt 0.3
+until box_foe_down == true 20
+burst down-back-side 16 0.0
+speed 1
+wait 1.5
+state down-back
+box foe up 1.6
+speed 0.3
+burst getup-back-side 30 0.0
+speed 1
+until box_foe_down == false 10
+wait 1.5
+until bout == round 20
+wait 1.0
+# sideways off a hook (from in front), and getting up
+orbit 128 3.2 1.8 1.1
+box foe near 9
+box foe daze 0.95
+wait 0.4
+speed 0.25
+hold shift+fire 0.3
+until box_foe_down == true 20
+burst down-side-front 16 0.0
+speed 1
+wait 1.5
+box foe up 1.6
+speed 0.3
+burst getup-side-front 30 0.0
+speed 1
+until box_foe_down == false 10
+wait 1.5
+until bout == round 20
+wait 1.0
+# forward off a body shot (from the side): he has been down twice, so he stays there, and
+# then (made to) gets up all the same
+orbit 90 2.9 1.4 1.0
+box foe near 9
+box foe daze 0.95
+wait 0.4
+speed 0.25
+hold shift+alt 0.3
+until box_foe_down == true 20
+burst down-front-side 16 0.0
+speed 1
+wait 2.0
+state down-front
+box foe up 1.6
+speed 0.3
+burst getup-front-side 30 0.0
+speed 1
+wait 2.0
+expect box_kos >= 3
+# --- somebody in the street, never in it, hit: he covers up (or runs with an arm up)
+orbit off
+box clear
+place drovers
+wait 2.0
+orbit 150 3.0 1.7 1.3
+speed 0.15
+box ped 4
+hold fire 0.3
+until box_last == jab:clean 20
+burst street-hit 24 0.0
+speed 1
+wait 0.6
+shot street-after
+state street
+expect dead == false

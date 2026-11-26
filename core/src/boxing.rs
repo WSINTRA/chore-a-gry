@@ -9,6 +9,7 @@
 //! daze reaches 1 goes down (the ragdoll), stays down a while, and gets up later.
 use crate::math::{mix, smooth01};
 use crate::math::{V3, v3};
+use crate::ragdoll::fall;
 use std::f32::consts::PI;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -61,6 +62,36 @@ impl Move {
             Move::Hook => MoveSpec { name: "hook", hit: 0.30, total: 0.72, reach: 1.14, daze: 0.21, stamina: 0.13, guard: 0.34, high: true },
             Move::Body => MoveSpec { name: "body", hit: 0.28, total: 0.64, reach: 1.2, daze: 0.10, stamina: 0.09, guard: 0.0, high: false },
             Move::Shove => MoveSpec { name: "shove", hit: 0.18, total: 0.50, reach: 1.25, daze: 0.0, stamina: 0.06, guard: 0.10, high: false },
+        }
+    }
+}
+
+/// What a blow that reaches a man shows in his body (`Fighter::take`, `pose`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Hit {
+    /// The lead hand to the head: the head snaps back, a small step back.
+    Jab,
+    /// The rear hand across, from his left: head and shoulders turn with it, the right arm
+    /// flails, a half-step to keep his feet.
+    Cross,
+    /// Round the side, from his right: the same the other way, harder.
+    Hook,
+    /// To the body: he folds at the waist, the hands drop to the belly, the knees go.
+    Body,
+    /// Taken on the guard: the arms jolted back into the face, the chest nudged back.
+    Block,
+    /// Pushed: back on his heels, arms out.
+    Shove,
+}
+
+impl Hit {
+    fn of(mv: Move) -> Hit {
+        match mv {
+            Move::Jab => Hit::Jab,
+            Move::Cross => Hit::Cross,
+            Move::Hook => Hit::Hook,
+            Move::Body => Hit::Body,
+            Move::Shove => Hit::Shove,
         }
     }
 }
@@ -132,10 +163,22 @@ impl Style {
 /// How long a slip or a duck lasts, and the part of it in which a punch misses.
 pub(crate) const SLIP: f32 = 0.44;
 pub(crate) const SLIP_SAFE: (f32, f32) = (0.04, 0.36);
-/// How long a hit shows in the body.
-pub const REACT: f32 = 0.42;
+/// How long a hit shows in the body at most: 50 ms in, then 250 to 450 ms out (`Fighter::take`).
+pub const REACT: f32 = 0.5;
+/// How long a hit takes to show in full.
+const REACT_IN: f32 = 0.05;
 /// How long getting up off the floor shows.
 pub const RISE: f32 = 0.9;
+/// A step of a shuffle: how long it takes, and the time from one to the next.
+fn step_beat(n: u8) -> (f32, f32) {
+    if n > 2 {
+        (0.19, 0.17)
+    } else {
+        (0.17, 0.15)
+    }
+}
+/// The last of a shuffle, the feet settling back under him.
+const STEP_SETTLE: f32 = 0.15;
 /// Below this a man is tired: his punches are slower and softer, his hands drop.
 pub(crate) const TIRED: f32 = 0.22;
 
@@ -177,11 +220,35 @@ pub struct Fighter {
     /// Seconds he cannot act: rocked, or his guard broken.
     pub(crate) stagger: f32,
     pub(crate) broken: f32,
-    /// A hit showing in his body: seconds left, which side it came from (-1 his right, 1 his
-    /// left, 0 straight on), and whether it was to the body.
+    /// A hit showing in his body (`take`): seconds left of it and its whole length, what it
+    /// was, how hard (with how tired, worn and rocked he was: 0.3 .. 1.9), and which way it
+    /// was going in his own frame (x his left, z ahead: a blow from in front is `(0, -1)`).
     pub(crate) react: f32,
-    pub(crate) react_side: f32,
-    pub(crate) react_body: bool,
+    pub(crate) react_len: f32,
+    pub(crate) react_kind: Hit,
+    pub(crate) react_pow: f32,
+    pub(crate) react_dir: (f32, f32),
+    /// Rocked off his feet's footing by a heavy blow or two quick ones: seconds left, and the
+    /// whole of it. A stumble in the blow's way, arms out, before the guard comes back; he can
+    /// do nothing else meanwhile (it carries no more weight in the fight than that).
+    pub(crate) stumble: f32,
+    pub(crate) stumble_len: f32,
+    /// The steps the blow knocks him back by (`shuffle`): seconds since, how long they take,
+    /// how far he is carried (metres), which way in his own frame, and how many.
+    pub(crate) step_t: f32,
+    pub(crate) step_len: f32,
+    pub(crate) step_d: f32,
+    pub(crate) step_dir: (f32, f32),
+    pub(crate) step_n: u8,
+    /// What became of his own punch, for the follow-through: 0 nothing yet (or it missed),
+    /// 1 it landed (the shoulder rolls through and the fist stays a moment), 2 blocked (the
+    /// hand knocked back off the guard).
+    pub(crate) landed: u8,
+    /// Somebody who was never in it, hit: covering up (seconds left, and of how long), and
+    /// whether he does it on the run.
+    pub(crate) cower: f32,
+    pub(crate) cower_len: f32,
+    pub(crate) cower_run: bool,
     /// He has just missed: open to a counter for this long.
     pub(crate) whiff: f32,
     pub(crate) downs: u8,
@@ -189,8 +256,9 @@ pub struct Fighter {
     pub(crate) out: bool,
     /// Walking away from it (the police, the edge of the gang's ground).
     pub(crate) leave: bool,
-    /// Getting up: seconds left of it.
+    /// Getting up: seconds left of it, and how he went down (which knee he gets up from).
     pub(crate) rise: f32,
+    pub(crate) fell: Option<fall::FallKind>,
     pub(crate) since_hit: f32,
     // --- an opponent's head ---
     pub(crate) think: f32,
@@ -247,13 +315,27 @@ impl Fighter {
             stagger: 0.0,
             broken: 0.0,
             react: 0.0,
-            react_side: 0.0,
-            react_body: false,
+            react_len: REACT,
+            react_kind: Hit::Jab,
+            react_pow: 1.0,
+            react_dir: (0.0, -1.0),
+            stumble: 0.0,
+            stumble_len: 0.5,
+            step_t: 9.0,
+            step_len: 0.0,
+            step_d: 0.0,
+            step_dir: (0.0, -1.0),
+            step_n: 2,
+            landed: 0,
+            cower: 0.0,
+            cower_len: 1.0,
+            cower_run: false,
             whiff: 0.0,
             downs: 0,
             out: false,
             leave: false,
             rise: 0.0,
+            fell: None,
             since_hit: 9.0,
             think: 0.0,
             token: false,
@@ -286,7 +368,7 @@ impl Fighter {
 
     /// Can he start something (a punch, a slip)?
     pub fn free(&self) -> bool {
-        self.mv.is_none() && self.stagger <= 0.0 && self.rise <= 0.0 && self.slip == 0 && self.whiff <= 0.0
+        self.mv.is_none() && self.stagger <= 0.0 && self.stumble <= 0.0 && self.rise <= 0.0 && self.slip == 0 && self.whiff <= 0.0
     }
 
     /// In the part of a slip or duck where a punch goes by.
@@ -306,6 +388,7 @@ impl Fighter {
         self.mv_t = 0.0;
         self.mv_done = false;
         self.mv_slow = st.pace * if self.tired() { 1.4 } else { 1.0 };
+        self.landed = 0;
         self.block = false;
         self.up = true;
         true
@@ -330,6 +413,98 @@ impl Fighter {
             Some(mv) if mv.heavy() && !self.mv_done => (self.mv_t / (mv.spec().hit * WIND_UP)).min(1.0),
             _ => 0.0,
         }
+    }
+
+    /// A blow reaches him (`fight::resolve`): it shows in his body, as much as `pow` (1 a clean
+    /// cross) and more the more tired, worn and rocked he is, blended in over 50 ms and out
+    /// over 250 to 450 ms. Which way it was going is set after (`react_dir`); straight on
+    /// until then.
+    pub(crate) fn take(&mut self, kind: Hit, pow: f32) {
+        let tired = (1.0 - self.stamina / 0.5).clamp(0.0, 1.0);
+        let worn = (1.0 - self.guard).clamp(0.0, 1.0);
+        let dazed = smooth01((self.daze - 0.3) / 0.6);
+        let pow = (pow * (1.0 + 0.4 * tired + 0.25 * worn + 0.3 * dazed)).clamp(0.3, 1.9);
+        let out = match kind {
+            Hit::Jab => 0.25,
+            Hit::Block => 0.25,
+            Hit::Cross => 0.33,
+            Hit::Shove => 0.35,
+            Hit::Hook => 0.36,
+            Hit::Body => 0.38,
+        } * (0.85 + 0.15 * pow);
+        self.react_len = REACT_IN + out.clamp(0.25, 0.45);
+        self.react = self.react_len;
+        self.react_kind = kind;
+        self.react_pow = pow;
+        self.react_dir = (0.0, -1.0);
+    }
+
+    /// The reaction of a punch landing clean, as hard as the daze it added (`d`).
+    pub(crate) fn take_punch(&mut self, mv: Move, d: f32) {
+        self.take(Hit::of(mv), (d / 0.15).clamp(0.35, 1.6));
+    }
+
+    /// How much of the hit shows just now, 0..1.
+    fn react_env(&self) -> f32 {
+        if self.react <= 0.0 {
+            return 0.0;
+        }
+        let a = self.react_len - self.react;
+        smooth01(a / REACT_IN) * (1.0 - smooth01((a - REACT_IN) / (self.react_len - REACT_IN).max(0.01)))
+    }
+
+    /// Knocked `d` metres along `dir` (his own frame), on `n` steps: his feet go with it (`pose`
+    /// draws them; the simulation's knock moves him). Three steps make a stumble.
+    pub(crate) fn shuffle(&mut self, d: f32, dir: (f32, f32), n: u8) {
+        let n = n.clamp(1, 3);
+        let (dur, gap) = step_beat(n);
+        self.step_t = 0.0;
+        self.step_n = n;
+        self.step_d = d.clamp(0.0, 1.4);
+        self.step_dir = dir;
+        self.step_len = gap * (n - 1) as f32 + dur + STEP_SETTLE;
+    }
+
+    /// Where each foot (left, right) is off its place in his stance as he is knocked back:
+    /// (to his left, ahead, metres; the knee lifted, radians). The simulation carries the body
+    /// off at a speed that dies away (`Sim::move_human`, a third of the knock every 1/3 s), so a
+    /// planted foot falls behind it and a stepping one goes out ahead to where it will be.
+    fn feet(&self) -> [(f32, f32, f32); 2] {
+        let mut out = [(0.0, 0.0, 0.0); 2];
+        let tau = self.step_t;
+        if tau >= self.step_len || self.step_d < 0.02 {
+            return out;
+        }
+        let n = self.step_n.max(1) as usize;
+        let (dur, gap) = step_beat(self.step_n);
+        let (dx, dz) = self.step_dir;
+        let travel = |t: f32| self.step_d * (1.0 - (-3.0 * t).exp());
+        // the foot nearer where he is going goes first (in the stance the left leads)
+        let first = if dx + dz >= 0.0 { 0 } else { 1 };
+        let mut at = [0.0f32; 2];
+        let mut lift = [0.0f32; 2];
+        for k in 0..n {
+            let j = if k % 2 == 0 { first } else { 1 - first };
+            let (t0, t1) = (k as f32 * gap, k as f32 * gap + dur);
+            if tau <= t0 {
+                continue;
+            }
+            let target = travel(t1 + if k + 1 == n { 0.2 } else { 0.08 });
+            if tau >= t1 {
+                at[j] = target;
+            } else {
+                let u = (tau - t0) / (t1 - t0);
+                at[j] += (target - at[j]) * smooth01(u);
+                lift[j] = (u * PI).sin();
+            }
+        }
+        let body = travel(tau);
+        let fade = 1.0 - smooth01((tau - (self.step_len - STEP_SETTLE)) / STEP_SETTLE);
+        for j in 0..2 {
+            let o = (at[j] - body) * fade;
+            out[j] = (o * dx, o * dz, 0.32 * lift[j] * self.step_d.min(0.5) / 0.5);
+        }
+        out
     }
 
     /// What his punches are worth just now, as a factor.
@@ -361,6 +536,9 @@ impl Fighter {
         self.stagger = (self.stagger - dt).max(0.0);
         self.broken = (self.broken - dt).max(0.0);
         self.react = (self.react - dt).max(0.0);
+        self.stumble = (self.stumble - dt).max(0.0);
+        self.cower = (self.cower - dt).max(0.0);
+        self.step_t = (self.step_t + dt).min(9.0);
         self.whiff = (self.whiff - dt).max(0.0);
         self.rise = (self.rise - dt).max(0.0);
         self.saw_block = (self.saw_block - dt).max(0.0);
@@ -406,13 +584,25 @@ pub struct BoxPose {
     pub(crate) stance: f32,
     /// Head turned (left positive) and tipped (up positive) on top of where he looks.
     pub(crate) head: (f32, f32),
+    /// The head snapped by a blow: turned (left positive), tipped (up positive), rolled (to his
+    /// right positive). Drawn as it is, not eased as where he looks is: a snap is quick.
+    pub(crate) snap: (f32, f32, f32),
+    /// Each foot (left, right) off its place, knocked back a step or two (`Fighter::feet`): to
+    /// his left and ahead, metres; the knee lifted, radians.
+    pub(crate) feet: [(f32, f32, f32); 2],
+    /// The legs as a pose of their own (thigh forward, knee bend, thigh out, for left and right)
+    /// and how much of them, over what the stance makes of them: on the floor, getting up.
+    pub(crate) legs: Option<([(f32, f32, f32); 2], f32)>,
 }
+
+const NO_FEET: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0); 2];
 
 /// The pose of a fighter, or None when his hands are down and nothing is happening to him.
 /// `t` is a clock for the small movements of a man on his toes.
 pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
     let s = f.stance;
-    if s < 0.02 && f.react <= 0.0 && f.rise <= 0.0 && f.stagger <= 0.0 {
+    let stepping = f.step_t < f.step_len;
+    if s < 0.02 && f.react <= 0.0 && f.rise <= 0.0 && f.stagger <= 0.0 && f.stumble <= 0.0 && f.cower <= 0.0 && !stepping {
         return None;
     }
     // the guard: orthodox, the left hand leading and a little lower, the right by the chin;
@@ -426,7 +616,6 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
     let mut r = v3(-0.11, 1.41 - drop - bob * 0.5, 0.24);
     let (mut lean, mut twist, mut side, mut crouch) = (0.07 + 0.06 * tired + 0.05 * tired * (0.5 + 0.5 * breath), -0.26, 0.0, 0.035 + 0.02 * tired);
     let mut head = (0.2, -0.04 - 0.05 * tired);
-    let mut w = [1.0f32, 1.0];
     // a worn guard: the hands sit lower and wider, and lower still held up tight
     let worn = (1.0 - f.guard).clamp(0.0, 1.0);
     if f.block {
@@ -459,9 +648,19 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
         let u = f.mv_t / sp.hit;
         // a heavy punch: the wind-up first (`WIND_UP` of the way, the shoulder back, the weight
         // shifted, so that it can be read), then the hand goes out fast; the jab and the shove
-        // only a short draw back. Each comes back slower than it went.
-        let (ext, pre) = if f.mv_t >= sp.hit {
-            (1.0 - smooth01((f.mv_t - sp.hit) / (sp.total - sp.hit)), 0.0)
+        // only a short draw back. Each comes back slower than it went: a punch that landed
+        // stays on him a moment first, the shoulder rolling on through (and while the hit-pause
+        // holds the picture, it holds the fist on him), and one that met a guard is knocked
+        // back off it
+        let after = f.mv_t - sp.hit;
+        let back = sp.total - sp.hit;
+        let (ext, pre) = if after >= 0.0 {
+            let k = match f.landed {
+                1 => (after - 0.06) / (back - 0.06),
+                2 => after / (back * 0.7),
+                _ => after / back,
+            };
+            (1.0 - smooth01(k), 0.0)
         } else if mv.heavy() {
             let ext = smooth01((u - WIND_UP) / (1.0 - WIND_UP));
             (ext, smooth01(u / WIND_UP) * (1.0 - ext))
@@ -509,6 +708,27 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
                 lean += 0.2 * ext - 0.06 * pre;
             }
         }
+        if after >= 0.0 && f.landed != 0 {
+            // which hand, and which way the punch turns him
+            let (hand, turn) = match mv {
+                Move::Jab | Move::Hook => (Some(0), -1.0),
+                Move::Cross | Move::Body => (Some(1), 1.0),
+                Move::Shove => (None, 0.0),
+            };
+            let through = if f.landed == 1 { 1.0 - smooth01(after / 0.16) } else { 0.0 };
+            let bounce = if f.landed == 2 && after < 0.2 { (after / 0.2 * PI).sin() } else { 0.0 };
+            twist += turn * (0.12 * through - 0.1 * bounce);
+            lean += 0.05 * through - 0.06 * bounce;
+            let nudge = v3(0.0, 0.0, 0.05) * through + v3(0.0, 0.04, -0.12) * bounce;
+            match hand {
+                Some(0) => l += nudge,
+                Some(_) => r += nudge,
+                None => {
+                    l += nudge;
+                    r += nudge;
+                }
+            }
+        }
     }
     if f.slip != 0 {
         let k = (f.slip_t / SLIP * PI).sin().max(0.0);
@@ -536,7 +756,7 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
         l = mix(l, v3(0.44, 1.2, 0.2), k);
         r = mix(r, v3(-0.44, 1.16, 0.18), k);
     }
-    if f.stagger > 0.0 {
+    if f.stagger > 0.0 && f.stumble <= 0.0 {
         let k = smooth01(f.stagger / 0.4);
         lean += 0.1 * (t * 9.0).sin() * k - 0.05 * k;
         side += 0.13 * (t * 6.3).sin() * k;
@@ -545,47 +765,157 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
         r.y -= 0.14 * k;
         head.1 -= 0.12 * k;
     }
-    if f.react > 0.0 {
-        let e = (f.react / REACT).powf(1.6);
-        if f.react_body {
-            // folds over it, the hands come down to cover
-            lean += 0.4 * e;
-            crouch += 0.09 * e;
-            l.y -= 0.22 * e;
-            r.y -= 0.26 * e;
-            head.1 -= 0.3 * e;
+    // so far the guard and what he does with it, as much of it as his hands are up (a man
+    // rocked has them half up); what is done to him goes on top of whatever he was doing
+    let g = s.max(if f.stagger > 0.0 { 0.55 } else { 0.0 });
+    let mut hands = [mix(v3(0.2, 0.9, 0.06), l, g), mix(v3(-0.2, 0.9, 0.06), r, g)];
+    let mut w = [g, g];
+    let (mut lean, mut twist, mut side, mut crouch) = (lean * g, twist * g, side * g, crouch * g);
+    let mut head = (head.0 * g, head.1 * g);
+    let mut snap = (0.0f32, 0.0f32, 0.0f32);
+    // a blow taken: blended in over 50 ms and out over a quarter to nearly half a second, as
+    // hard as it was and he is tired, worn and rocked, and the way it was going
+    let e = f.react_env();
+    if e > 0.0 {
+        let a = e * f.react_pow;
+        let (dx, dz) = f.react_dir;
+        // (each blow is drawn as it lands from in front; from the side or behind he is pushed
+        // the way it went, the head going with it)
+        let k = a * (0.35 + 0.65 * (-dz).clamp(0.0, 1.0));
+        let mut dh = [V3::zeros(); 2];
+        match f.react_kind {
+            Hit::Jab => {
+                // the head snaps back and a little aside, away from the fist on his right
+                snap = (0.12 * k, 0.30 * k, -0.04 * k);
+                lean -= 0.08 * k;
+                dh = [v3(0.0, 0.02, -0.06) * k, v3(0.0, 0.02, -0.05) * k];
+            }
+            Hit::Cross => {
+                // from his left: the head and the shoulders turn to his right with it, the right
+                // arm flails out, he sits back on it
+                snap = (-0.42 * k, 0.16 * k, 0.12 * k);
+                twist += 0.26 * k;
+                side -= 0.08 * k;
+                lean -= 0.07 * k;
+                dh = [v3(0.03, 0.03, -0.06) * k, v3(-0.17, -0.1, -0.09) * k];
+            }
+            Hit::Hook => {
+                // from his right, round the side: the same, to his left, the left arm out
+                snap = (0.4 * k, 0.06 * k, -0.16 * k);
+                twist -= 0.32 * k;
+                side += 0.12 * k;
+                lean -= 0.03 * k;
+                dh = [v3(0.18, -0.12, -0.1) * k, v3(0.04, 0.02, -0.04) * k];
+            }
+            Hit::Body => {
+                // folds at the waist round it, the hands drop to the belly, the knees go, the
+                // breath driven out of him (the head down)
+                let c = (e * 1.2).min(1.0);
+                hands = [mix(hands[0], v3(0.08, 1.02, 0.26), c), mix(hands[1], v3(-0.06, 0.98, 0.24), c)];
+                // (even a light one shows: the fold is how a man takes it there)
+                lean += 0.22 * e + 0.38 * k;
+                crouch += 0.05 * e + 0.08 * k;
+                twist += 0.12 * k;
+                snap = (0.0, -0.12 * e - 0.2 * k, 0.0);
+                w = [w[0].max(c), w[1].max(c)];
+            }
+            Hit::Block => {
+                // on the guard: the arms jolted back towards his face, the chest nudged back; the
+                // head stays behind the fists
+                dh = [v3(0.0, 0.03, -0.08) * k, v3(0.0, 0.03, -0.08) * k];
+                lean -= 0.07 * k;
+                snap = (0.0, -0.02 * k, 0.0);
+            }
+            Hit::Shove => {
+                lean -= 0.15 * k;
+                snap = (0.0, 0.1 * k, 0.0);
+                dh = [v3(0.08, -0.05, -0.05) * k, v3(-0.08, -0.05, -0.05) * k];
+            }
+        }
+        // pushed sideways or from behind: the chest goes with it, the head the most
+        side += 0.12 * dx * a;
+        snap.0 += 0.3 * dx * a;
+        lean += 0.2 * dz.max(0.0) * a;
+        snap.1 -= 0.25 * dz.max(0.0) * a;
+        for j in 0..2 {
+            hands[j] += dh[j];
+            w[j] = w[j].max(0.8 * e);
+        }
+    }
+    // a stumble: a couple of steps the way he was knocked, arms out to keep his feet, then the
+    // guard back
+    if f.stumble > 0.0 {
+        let a = f.stumble_len - f.stumble;
+        let k = smooth01(a / 0.08) * (1.0 - smooth01((a - (f.stumble_len - 0.25)) / 0.25));
+        let (dx, dz) = f.step_dir;
+        let wave = (t * 11.0).sin();
+        hands = [mix(hands[0], v3(0.42, 1.16 + 0.06 * wave, 0.14), 0.85 * k), mix(hands[1], v3(-0.42, 1.1 - 0.06 * wave, 0.1), 0.85 * k)];
+        w = [w[0].max(k), w[1].max(k)];
+        lean += k * (-0.16 * (-dz).max(0.0) + 0.16 * dz.max(0.0));
+        side += k * (0.14 * dx + 0.05 * (t * 8.0).sin());
+        twist += 0.08 * k * (t * 6.5).sin();
+        crouch += 0.07 * k;
+        snap.1 += 0.08 * k * (-dz).max(0.0);
+    }
+    // somebody who was never in it covers up: forearms up over the face, turned away, bent
+    // over (or one arm over his head as he runs)
+    if f.cower > 0.0 {
+        let a = f.cower_len - f.cower;
+        let k = smooth01(a / 0.12) * (1.0 - smooth01((a - (f.cower_len - 0.3)) / 0.3));
+        if f.cower_run {
+            hands[1] = mix(hands[1], v3(-0.06, 1.66, 0.14), k);
+            w[1] = w[1].max(k);
+            lean += 0.15 * k;
+            snap.1 -= 0.2 * k;
         } else {
-            // the head goes with the punch, the shoulders after it
-            head.0 -= f.react_side * 0.7 * e;
-            head.1 += 0.42 * e * (1.0 - f.react_side.abs() * 0.5);
-            lean -= 0.17 * e;
-            twist -= f.react_side * 0.34 * e;
-            side -= f.react_side * 0.12 * e;
+            hands = [mix(hands[0], v3(0.09, 1.52, 0.2), k), mix(hands[1], v3(-0.07, 1.58, 0.17), k)];
+            w = [w[0].max(k), w[1].max(k)];
+            lean += 0.32 * k;
+            crouch += 0.1 * k;
+            twist += 0.22 * k;
+            snap.0 += 0.35 * k;
+            snap.1 -= 0.3 * k;
         }
     }
     let mut stance = s;
+    let mut legs = None;
     if f.rise > 0.0 {
-        // off the floor: up from a crouch, hands to the knees first
-        let k = smooth01(f.rise / RISE);
-        crouch += 0.42 * k;
-        lean += 0.62 * k;
-        l = mix(l, v3(0.18, 0.78, 0.3), k);
-        r = mix(r, v3(-0.18, 0.78, 0.3), k);
-        w = [w[0].max(k), w[1].max(k)];
-        stance = stance.max(k * 0.6);
-        head.1 -= 0.3 * k;
+        // off the floor: from one knee, a hand on it, pushing up to his feet (`fall::rise_body`:
+        // it starts where the floor left him)
+        let r = 1.0 - f.rise / RISE;
+        let b = fall::rise_body(f.fell, r);
+        let p = body_pose(&b);
+        let k = 1.0 - smooth01((r - 0.7) / 0.3);
+        for j in 0..2 {
+            hands[j] = mix(hands[j], p.hands[j], k);
+            w[j] += (p.w[j] - w[j]) * k;
+        }
+        lean += (p.lean - lean) * k;
+        twist += (p.twist - twist) * k;
+        side += (p.side - side) * k;
+        crouch *= 1.0 - k;
+        head = (head.0 + (p.head.0 - head.0) * k, head.1 + (p.head.1 - head.1) * k);
+        snap = (snap.0 * (1.0 - k), snap.1 * (1.0 - k), snap.2 * (1.0 - k));
+        stance *= 1.0 - k;
+        legs = Some((b.legs, k));
     }
-    let live = s.max(if f.react > 0.0 || f.stagger > 0.0 { 0.55 } else { 0.0 });
-    let k = live.max(smooth01(f.rise / RISE));
-    w = [w[0] * k, w[1] * k];
-    Some(BoxPose { hands: [l, r], w, lean: lean * k, twist: twist * k, side: side * k, crouch: crouch * k, stance, head: (head.0 * k, head.1 * k) })
+    // (however hard and from wherever, within what a neck does)
+    let snap = (snap.0.clamp(-0.9, 0.9), snap.1.clamp(-0.6, 0.6), snap.2.clamp(-0.35, 0.35));
+    Some(BoxPose { hands, w, lean, twist, side, crouch, stance, head, snap, feet: f.feet(), legs })
+}
+
+/// The figure of a man on the floor or getting up (`ragdoll::fall::Body`) as a pose
+/// (`render::pose_human` tips the whole of him as the body says, `Gait::floor`).
+pub fn body_pose(b: &fall::Body) -> BoxPose {
+    let hip = b.hip_height();
+    BoxPose { hands: [b.hand_local(0, hip), b.hand_local(1, hip)], w: [b.hw; 2], lean: b.lean, twist: b.twist, side: b.side, crouch: 0.0, stance: 0.0, head: b.head, snap: (0.0, 0.0, 0.0), feet: NO_FEET, legs: Some((b.legs, 1.0)) }
 }
 
 /// A lookout with a phone to his ear (`gang.rs`): the right hand up by the head, the other in
 /// a pocket, turned a little away.
 pub fn phone_pose(t: f32) -> BoxPose {
     let nod = 0.02 * (t * 2.3).sin();
-    BoxPose { hands: [v3(0.2, 0.86, 0.06), v3(-0.19, 1.58 + nod, 0.08)], w: [0.8, 1.0], lean: 0.03, twist: 0.12, side: 0.0, crouch: 0.0, stance: 0.0, head: (-0.25, -0.05) }
+    BoxPose { hands: [v3(0.2, 0.86, 0.06), v3(-0.19, 1.58 + nod, 0.08)], w: [0.8, 1.0], lean: 0.03, twist: 0.12, side: 0.0, crouch: 0.0, stance: 0.0, head: (-0.25, -0.05), snap: (0.0, 0.0, 0.0), feet: NO_FEET, legs: None }
 }
 
 #[cfg(test)]
@@ -686,16 +1016,44 @@ mod tests {
             f.slip_t = SLIP * 0.5;
             states.push(f);
         }
-        let mut f = Fighter::hostile(Style::Boxer);
-        f.stance = 1.0;
-        f.react = REACT;
-        f.react_side = 1.0;
-        states.push(f.clone());
-        f.react_body = true;
-        f.stagger = 0.5;
-        f.broken = 0.5;
-        f.rise = RISE;
-        states.push(f);
+        // every blow at its hardest, at its height, from in front and from the side, on a man
+        // with his hands up and one with them down; a stumble, covering up, getting up
+        for stance in [1.0, 0.0] {
+            for kind in [Hit::Jab, Hit::Cross, Hit::Hook, Hit::Body, Hit::Block, Hit::Shove] {
+                for dir in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0)] {
+                    let mut f = Fighter::hostile(Style::Boxer);
+                    f.stance = stance;
+                    f.stamina = 0.0;
+                    f.guard = 0.0;
+                    f.daze = 0.9;
+                    f.take(kind, 9.0);
+                    f.react_dir = dir;
+                    f.react -= REACT_IN;
+                    f.shuffle(1.4, dir, 3);
+                    f.step_t = 0.2;
+                    f.stumble = 0.4;
+                    f.stumble_len = 0.6;
+                    f.step_dir = dir;
+                    states.push(f);
+                }
+            }
+            let mut f = Fighter::hostile(Style::Boxer);
+            f.stance = stance;
+            f.cower = 0.6;
+            states.push(f.clone());
+            f.cower_run = true;
+            states.push(f.clone());
+            f.cower = 0.0;
+            f.stagger = 0.5;
+            f.broken = 0.5;
+            for fell in [None, Some(fall::FallKind::Back), Some(fall::FallKind::Side(true))] {
+                for k in 0..5 {
+                    f.fell = fell;
+                    f.rise = RISE * (1.0 - k as f32 / 5.0);
+                    states.push(f.clone());
+                }
+            }
+        }
         // winded, rocked, a guard worn through and held up
         let mut f = Fighter::hostile(Style::Boxer);
         f.stance = 1.0;
@@ -711,8 +1069,111 @@ mod tests {
             for h in p.hands {
                 assert!(h.x.is_finite() && h.y > 0.5 && h.y < 1.8 && h.z > -0.2 && h.z < 1.2, "hand at {h:?} in {f:?}");
             }
-            assert!(p.lean.abs() < 1.2 && p.twist.abs() < 1.2 && p.side.abs() < 0.6 && (0.0..0.8).contains(&p.crouch));
+            assert!(p.lean.abs() < 1.2 && p.twist.abs() < 1.2 && p.side.abs() < 0.6 && (0.0..0.8).contains(&p.crouch), "{p:?}");
+            assert!(p.snap.0.abs() < 1.0 && p.snap.1.abs() < 0.7 && p.snap.2.abs() < 0.4, "the head snapped too far: {:?}", p.snap);
+            for (x, z, lift) in p.feet {
+                assert!(x.abs() < 0.6 && z.abs() < 0.6 && (0.0..0.6).contains(&lift), "a foot off by {x:.2}, {z:.2}");
+            }
         }
         assert!(pose(&Fighter::new(Style::Boxer), 0.0).is_none(), "hands down, nothing happening: no pose");
+    }
+
+    fn peak(kind: Hit, pow: f32) -> BoxPose {
+        let mut f = Fighter::hostile(Style::Boxer);
+        f.stance = 1.0;
+        f.take(kind, pow);
+        f.react -= REACT_IN;
+        pose(&f, 0.0).unwrap()
+    }
+
+    /// A blow shows at once (50 ms) and goes over 250 to 450 ms; each its own way: the jab
+    /// snaps the head back, the cross turns head and shoulders to his right and flails the
+    /// right arm, the hook the same to his left, the body shot folds him with his hands down,
+    /// a blocked one leaves the head where it was; and the harder it was, and the more tired
+    /// and worn he is, the more it shows.
+    #[test]
+    fn a_blow_shows_its_way_quickly_and_goes() {
+        for kind in [Hit::Jab, Hit::Cross, Hit::Hook, Hit::Body, Hit::Block, Hit::Shove] {
+            for pow in [0.3, 1.0, 1.9] {
+                let mut f = Fighter::hostile(Style::Boxer);
+                f.take(kind, pow);
+                let out = f.react_len - REACT_IN;
+                assert!((0.249..=0.451).contains(&out), "{kind:?}: out over {out:.2} s");
+                assert_eq!(f.react_env(), 0.0, "{kind:?}: nothing the instant it lands (the hit-pause holds that)");
+                f.tick(REACT_IN);
+                assert!(f.react_env() > 0.99, "{kind:?}: all of it 50 ms on");
+                f.tick(out - 0.01);
+                assert!(f.react_env() < 0.02, "{kind:?}: gone by the end");
+            }
+        }
+        let rest = {
+            let mut f = Fighter::hostile(Style::Boxer);
+            f.stance = 1.0;
+            pose(&f, 0.0).unwrap()
+        };
+        let jab = peak(Hit::Jab, 1.0);
+        assert!(jab.snap.1 > 0.2 && jab.lean < rest.lean, "the jab: the chin up, back");
+        let cross = peak(Hit::Cross, 1.0);
+        assert!(cross.snap.0 < -0.3 && cross.twist > rest.twist + 0.2 && cross.hands[1].x < rest.hands[1].x - 0.1, "the cross: to his right, the right arm out");
+        let hook = peak(Hit::Hook, 1.0);
+        assert!(hook.snap.0 > 0.3 && hook.twist < rest.twist - 0.2 && hook.hands[0].x > rest.hands[0].x + 0.1, "the hook: to his left, the left arm out");
+        let body = peak(Hit::Body, 1.0);
+        assert!(body.lean > rest.lean + 0.3 && body.crouch > rest.crouch + 0.05 && body.hands[0].y < rest.hands[0].y - 0.2 && body.hands[1].y < rest.hands[1].y - 0.3, "the body shot: folded, hands down");
+        let block = peak(Hit::Block, 1.0);
+        assert!(block.snap.0.abs() < 0.01 && block.snap.1 <= 0.0 && block.hands[0].z < rest.hands[0].z - 0.05, "blocked: the arms jolted, no head snap");
+        // harder, and on a tired man with a worn guard, shows more
+        assert!(peak(Hit::Cross, 1.4).snap.0 < cross.snap.0 - 0.1);
+        let mut f = Fighter::hostile(Style::Boxer);
+        f.stance = 1.0;
+        f.stamina = 0.0;
+        f.guard = 0.1;
+        f.take(Hit::Cross, 1.0);
+        f.react -= REACT_IN;
+        assert!(pose(&f, 0.0).unwrap().snap.0 < cross.snap.0 - 0.15, "a tired man takes it worse");
+    }
+
+    /// Knocked back, his feet go with him a step at a time, the one nearer where he goes
+    /// first, and come back under him; a stumble takes three.
+    #[test]
+    fn the_feet_step_with_a_blow_and_come_back_under_him() {
+        for (dir, n) in [((0.0, -1.0), 2), ((1.0, 0.0), 2), ((0.0, -1.0), 3)] {
+            let mut f = Fighter::hostile(Style::Boxer);
+            f.shuffle(0.6, dir, n);
+            let first = if dir.0 + dir.1 >= 0.0 { 0 } else { 1 };
+            let mut lifted = [false; 2];
+            let mut led = false;
+            for i in 0..60 {
+                let p = f.feet();
+                for j in 0..2 {
+                    if p[j].2 > 0.1 {
+                        lifted[j] = true;
+                    }
+                }
+                if i == 9 {
+                    // the leading foot is out ahead the way he goes
+                    led = p[first].0 * dir.0 + p[first].1 * dir.1 > 0.05;
+                }
+                f.tick(1.0 / 60.0);
+            }
+            assert!(led && lifted[0] && lifted[1], "{dir:?}: both feet step, the near one first");
+            assert_eq!(f.feet(), [(0.0, 0.0, 0.0); 2], "and are back under him");
+        }
+    }
+
+    /// His own punch: one that lands stays on the man a moment, the shoulder rolling through;
+    /// one blocked is knocked back off the guard sooner than one that missed comes back.
+    #[test]
+    fn a_punch_that_lands_follows_through_and_one_blocked_recoils() {
+        let reach = |landed: u8, after: f32| {
+            let mut f = Fighter::hostile(Style::Ladjo);
+            f.stance = 1.0;
+            f.throw(Move::Cross);
+            f.landed = landed;
+            f.mv_t = Move::Cross.spec().hit + after;
+            pose(&f, 0.0).unwrap().hands[1].z
+        };
+        assert!(reach(1, 0.0) > reach(0, 0.0) + 0.03, "landed: rolled through");
+        assert!(reach(1, 0.08) > reach(0, 0.08) + 0.02, "landed: the fist stays");
+        assert!(reach(2, 0.08) < reach(0, 0.08) - 0.05, "blocked: knocked back");
     }
 }

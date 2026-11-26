@@ -198,6 +198,8 @@ class Sfx {
       // over the thud; a blocked one only a dull knock on forearms, no crack
       case 'punch': this.burst(0.035, 2600, 0.42 * v, 'bandpass', 1.1); this.burst(0.06, 1100, 0.3 * v, 'bandpass', 1.4, 0.005); break
       case 'block': this.burst(0.07, 380, 0.42 * v, 'lowpass', 1.6); this.tone(150, 95, 0.07, 0.22 * v, 'sine'); break
+      // a body shot: the breath knocked out of him, a short low exhale under the thud
+      case 'oof': this.burst(0.16, 620, 0.16 * v, 'bandpass', 0.8, 0.03); this.tone(150, 92, 0.13, 0.07 * v, 'triangle', 0.03); break
       case 'scream': this.scream(v); break
       case 'step': this.burst(0.045, 900 + Math.random() * 500, 0.16 * v, 'lowpass', 1.5); break
       // the moves: a push off the ground, boots coming down, a shoulder going over on the flags

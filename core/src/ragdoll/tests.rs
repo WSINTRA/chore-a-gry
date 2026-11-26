@@ -181,7 +181,7 @@ fn a_body_thrown_at_a_wall_stops_at_it() {
 
 impl Ragdoll {
     fn clone_for_test(&self) -> Ragdoll {
-        Ragdoll { p: self.p, prev: self.prev, len: self.len, t: self.t, rest: self.rest, frozen: self.frozen, ldt: self.ldt }
+        Ragdoll { p: self.p, prev: self.prev, len: self.len, t: self.t, rest: self.rest, frozen: self.frozen, ldt: self.ldt, script: self.script }
     }
 }
 
