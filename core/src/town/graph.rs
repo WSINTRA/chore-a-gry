@@ -2382,6 +2382,11 @@ fn areas(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
         let salt = 600 + ai as u32;
         match kind {
             "park" | "green" => scatter(x0, z0, 15.0, salt, |p, h| {
+                // (not on a road a district's streets run across the open space: a bench stood
+                // in Burnhope Grove's carriageway, `nothing_stands_in_a_carriageway`)
+                if n.clearance(p, |_| true, |c| c.corridor()) < 1.0 {
+                    return;
+                }
                 if lay.area_at(p) == Some(ai) && h % 100 < 34 && crate::roads::poly_dist(&a.poly, p) > 3.0 && !lay.places.iter().any(|pl| pl.kind == "camp" && (pl.x - p[0]).abs() < 34.0 && (pl.z - p[1]).abs() < 30.0) {
                     g.tree(p[0], p[1], 7.0 + (h % 5) as f32);
                 } else if lay.area_at(p) == Some(ai) && h % 100 > 95 {

@@ -455,8 +455,8 @@ fn no_building_stands_on_a_road_or_its_pavement() {
     assert!(bad.is_empty(), "{} buildings stand in a road or on its pavement", bad.len());
 }
 
-/// Every sign and post keeps off the carriageway and out of the junctions: each solid thing of
-/// the town no more than 3 m long that is not a building (a fingerpost, a name plate, a lamp, a
+/// Every sign and post keeps off the carriageway and out of the junctions: over every tile
+/// anything is stood beside a road in (`roadside_tiles`), each solid thing no more than 3 m long that is not a building (a fingerpost, a name plate, a lamp, a
 /// signal, a telephone pole, a road sign, a cabinet, a railing panel), standing 1 m or more, is
 /// 0.25 m or more from every kerb of a road that traffic uses and outside every junction
 /// (`Net::clearance`: a roundabout's ring, the rim of a plain junction). A fingerpost stood in the middle of the junction at the
@@ -465,7 +465,7 @@ fn no_building_stands_on_a_road_or_its_pavement() {
 fn every_sign_and_post_keeps_off_the_carriageway() {
     use super::*;
     let n = roads::net();
-    let cells = build_tiles(&town_tiles());
+    let cells = build_tiles(&roadside_tiles());
     let mut bad = vec![];
     let mut count = 0;
     for (t, c) in &cells {
@@ -500,10 +500,117 @@ fn every_sign_and_post_keeps_off_the_carriageway() {
     bad.sort_by(|a, b| a.0.total_cmp(&b.0));
     for b in &bad {
         let hit = n.nearest(b.1[0], b.1[1], 30.0).map(|h| (n.name(h.edge).to_string(), n.edges[h.edge as usize].class));
-        println!("{:.2} m from the kerb at {:.1}, {:.1} (tile {:?}, box {:.2} x {:.2}, {:.1} tall) road {:?}", b.0, b.1[0], b.1[1], b.2, b.3 * 2.0, b.4 * 2.0, b.5, hit);
+        // (and the roads it stands beside, the one it was put along among them)
+        let mut beside: Vec<String> = vec![];
+        n.segs_near(b.1[0], b.1[1], 16.0, |e, _| {
+            let ed = &n.edges[e as usize];
+            let s = format!("{} ({:?}{})", n.name(e), ed.class, if ed.gen { ", generated" } else { "" });
+            if !beside.contains(&s) {
+                beside.push(s);
+            }
+        });
+        println!("{:.2} m from the kerb at {:.1}, {:.1} (tile {:?}, box {:.2} x {:.2}, {:.1} tall) road {:?}, beside {beside:?}", b.0, b.1[0], b.1[1], b.2, b.3 * 2.0, b.4 * 2.0, b.5, hit);
     }
     println!("{} tiles, {count} posts and signs, {} in a road", cells.len(), bad.len());
     assert!(bad.is_empty(), "{} signs and posts stand in a road", bad.len());
+}
+
+/// Every tile anything is stood beside a road in: the town's (`town_tiles`), and every tile
+/// that a road with pavements, street lamps or cars at its kerbs runs through or beside (the
+/// bypass, the A-roads into town, the villages' streets, the lanes past the farms).
+pub(crate) fn roadside_tiles() -> Vec<(i32, i32)> {
+    use super::*;
+    let n = roads::net();
+    let mut v = town_tiles();
+    for (e, ed) in n.edges.iter().enumerate() {
+        let e = e as u32;
+        if ed.class.pavement() <= 0.0 && lamp_spots(n, e).is_empty() && crate::sim::parking::edge_spots(e).is_empty() {
+            continue;
+        }
+        for p in &ed.pts {
+            let l = 9.0 + ed.class.corridor();
+            for (x, z) in [(p[0] - l, p[1] - l), (p[0] + l, p[1] - l), (p[0] - l, p[1] + l), (p[0] + l, p[1] + l)] {
+                v.push(crate::grid::cell_of(x, z));
+            }
+        }
+    }
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+/// Nothing stands in a carriageway, over every tile anything is stood beside a road in
+/// (`roadside_tiles`): no bin, postbox, noticeboard or bench (each its own reach off every kerb of
+/// a road traffic uses and out of every junction, `Net::clearance`), no car left in a car park
+/// or a yard (its whole outline), and no car left at the kerb anywhere but at its own road's
+/// kerb: its outline out of every other road's carriageway and every junction, and on its own
+/// road between the kerb and the middle (a lamp, a sign, a post: `every_sign_and_post_keeps_off_the_carriageway`).
+/// The Quarry's roads renumbered the edges and a lamp of a terrace stood 0.1 m into Seam Row by
+/// its junction (`lamp_spots` now takes the other side, or none).
+#[test]
+fn nothing_stands_in_a_carriageway() {
+    use super::*;
+    use crate::world::PropKind;
+    let n = roads::net();
+    let tiles = roadside_tiles();
+    let cells = build_tiles(&tiles);
+    let traffic = |e: &roads::Edge| e.class.traffic();
+    let mut bad: Vec<String> = vec![];
+    let (mut props, mut parked, mut kerb) = (0, 0, 0);
+    let outline = |x: f32, z: f32, h: f32, len: f32, w: f32| {
+        let (f, s) = ([h.sin(), h.cos()], [h.cos(), -h.sin()]);
+        let mut v = vec![];
+        for i in -2..=2 {
+            for j in [-1.0f32, 0.0, 1.0] {
+                v.push(add([x, z], add(mul(f, len * 0.5 * i as f32 / 2.0), mul(s, w * 0.5 * j))));
+            }
+        }
+        v
+    };
+    for (t, c) in &cells {
+        for p in &c.props {
+            if !matches!(p.kind, PropKind::Bin | PropKind::Postbox | PropKind::Board | PropKind::Bench) {
+                continue;
+            }
+            props += 1;
+            let r = p.kind.size().0;
+            let cl = n.clearance([p.x, p.z], traffic, |c| c.half());
+            if cl < r {
+                bad.push(format!("{:?} {:.2} m into the road at {:.1}, {:.1} (tile {t:?}) {:?}", p.kind, r - cl, p.x, p.z, crate::world::street_at(p.x, p.z)));
+            }
+        }
+        for &(x, z, h) in &c.parked {
+            parked += 1;
+            let worst = outline(x, z, h, 4.2, 1.7).into_iter().map(|q| n.clearance(q, traffic, |c| c.half())).fold(f32::MAX, f32::min);
+            if worst < 0.0 {
+                bad.push(format!("a parked car {:.2} m into the road at {x:.1}, {z:.1} (tile {t:?}) {:?}", -worst, crate::world::street_at(x, z)));
+            }
+        }
+    }
+    for e in 0..n.edges.len() as u32 {
+        let own = &n.edges[e as usize];
+        for sp in crate::sim::parking::edge_spots(e) {
+            kerb += 1;
+            let spec = sp.kind.spec();
+            let pts = outline(sp.x, sp.z, sp.h, spec.len - 0.1, spec.w - 0.1);
+            let others = pts.iter().map(|q| n.clearance(*q, |ed| traffic(ed) && !std::ptr::eq(ed, own), |c| c.half())).fold(f32::MAX, f32::min);
+            if others < 0.0 {
+                bad.push(format!("a {:?} at the kerb of {} {:.2} m into another road or a junction at {:.1}, {:.1}", sp.kind, n.name(e), -others, sp.x, sp.z));
+            }
+            // on its own road: on its own side, clear of the middle (out at the kerb, or with two
+            // wheels up on the flags)
+            let hit = n.nearest_where(sp.x, sp.z, 20.0, |k, _| k == e).expect("a kerb car by its road");
+            let near = hit.off.abs() - spec.w * 0.5;
+            if near < 0.2 {
+                bad.push(format!("a {:?} at the kerb of {} comes within {near:.2} m of its middle at {:.1}, {:.1}", sp.kind, n.name(e), sp.x, sp.z));
+            }
+        }
+    }
+    for b in &bad {
+        println!("{b}");
+    }
+    println!("{} tiles: {props} bins, postboxes, boards and benches, {parked} cars parked off the road, {kerb} at the kerb; {} in a road", cells.len(), bad.len());
+    assert!(bad.is_empty(), "{} things stand in a carriageway", bad.len());
 }
 
 /// A road drawn far off, put before everything else in `network.txt` so that every edge and

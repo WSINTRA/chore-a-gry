@@ -208,7 +208,12 @@ pub(super) fn edge(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z
         while s < hi - 6.0 {
             let s1 = if lamp_near(s) { s + 3.0 } else { s };
             let (p, l, _) = sec(n, gr, e, s1);
-            poles.push((s1, add(p, mul(l, side * off)), [-l[1], l[0]]));
+            let q = add(p, mul(l, side * off));
+            // (none in another road: Leazes Gate runs beside Moor Road, and its poles stood in
+            // the A-road's carriageway, `nothing_stands_in_a_carriageway`)
+            if n.clearance(q, |ed| ed.class.traffic(), |c| c.half()) >= 0.4 {
+                poles.push((s1, q, [-l[1], l[0]]));
+            }
             s += 42.0;
         }
         for (i, &(s, p, d)) in poles.iter().enumerate() {

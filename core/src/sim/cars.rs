@@ -653,10 +653,11 @@ impl Sim {
                 };
                 for (k, o) in self.cars.iter().enumerate() {
                     let standing = o.driver != Driver::Ai && o.speed() < 1.0 && !o.asleep;
-                    // (nor, pushing on, into a car left at the kerb squarely across its way: on
-                    // Garnet Street a Mini pushed on round a jam straight into two of them)
-                    let kerb_ahead = o.asleep && (-(o.x - cx) * fz + (o.z - cz) * fx).abs() < 1.2;
-                    if pushy && !standing && !kerb_ahead {
+                    // (nor, pushing on, into a car left at the kerb anywhere in its way, as every
+                    // car stops for one: on Garnet Street a Mini pushed on round a jam into two of
+                    // them, and in Back Staithe Street's dead end cars pushing on clipped the ones
+                    // a little more than a metre off their line, `pushing_on_never_drives_into_a_kerb_car`)
+                    if pushy && !standing && !o.asleep {
                         continue;
                     }
                     if k != i && in_way(o) {
