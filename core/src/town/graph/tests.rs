@@ -178,6 +178,11 @@ const TILES: &[(&str, f32, f32)] = &[
     ("blea rigg mine", -1640.0, 840.0),
     ("the soft hour", -2452.0, -1410.0),
     ("raven gill lane deer track", -2430.0, -1470.0),
+    // The Quarry's rock (`town/rock.rs`): the crag's west and east halves, the summit, the scree
+    ("the quarry crag", -1960.0, 205.0),
+    ("the quarry crag east", -1915.0, 215.0),
+    ("the quarry summit", -1950.0, 255.0),
+    ("the quarry scree", -1940.0, 140.0),
 ];
 
 /// What each tile hashed to when this was written (see `check` to update it).
@@ -275,6 +280,22 @@ const TILES: &[(&str, f32, f32)] = &[
 /// stand-in and every other tile as they were.
 /// Re-blessed (integration F, the moor pass over the light bar): howe top near, both changes (the
 /// dry-stone windbreak and cairn; the lattice ground); every other line as it was.
+/// Grown: The Quarry's tiles (the crag's west and east halves, the summit, the scree) added at
+/// the end, as rebuilt in rugged limestone (`town/rock.rs`, roseberry.md R20); every other line
+/// as it was. Against main before the rebuild they hashed: crag 0x22cc62be0574d5f3 /
+/// 0xa20c45aaf4e1b7d1 (near, far: the blocks, beds and slabs for the broken face, its scree
+/// skirt and colliders, the fallen blocks, pavement and boulders; the far stand-in the coarse
+/// face for the boxes), crag east 0x4f3785ff114d34d2 / empty (near as the crag; far: the face's
+/// stand-in now reaches into it), summit 0x7dee2b8e278e8e86 (near: the cap's pavement, boulders
+/// and the pit's walls; far as it was), scree 0xbecde3f269fa3f27 (near: the fallen blocks; far
+/// as it was).
+/// Re-blessed (integration F, The Quarry's crag over the moor pass): the four quarry tiles are not
+/// the crag branch's values, for three causes, each checked by a build: (1) the lattice ground
+/// (main with the ground and crag branches alone gives every far value here exactly); (2)
+/// T_LIMESTONE and T_LIMESTONE_TOP are slots 14 and 15 after T_PITCH here, not 1 and 2, and a
+/// tile's hash takes in its texture ids (that tree with the two slots renumbered so gives the
+/// crag, crag east and scree near values here exactly); (3) the summit's trig point has the moor
+/// pass's cairn and the shelter wall of its `crowded` case in place of the old windbreak.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xfe88bfe4851e54c2, 0xa88d215d2742d813),
     ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
@@ -288,6 +309,10 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
     ("the soft hour", 0x153f755fbf563066, 0xb52f357cb85180d6),
     ("raven gill lane deer track", 0x4dcbd3b9bd9f6357, 0xd4e7d5322f67710e),
+    ("the quarry crag", 0x89fd312256861726, 0x12b4ab6065aa820a),
+    ("the quarry crag east", 0xa9dd38bf092a72d5, 0xa0d9e48b9dc778d0),
+    ("the quarry summit", 0x35f378ead8f1a886, 0x51522236395725a5),
+    ("the quarry scree", 0xea5a2137d5118901, 0xa15948993fa4b83a),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

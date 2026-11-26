@@ -14,6 +14,7 @@ mod dial;
 pub(crate) use dial::SUB as DIAL_SUB;
 mod fronts;
 pub(crate) mod garage;
+mod limestone;
 mod superstore;
 mod works;
 pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
@@ -1335,7 +1336,14 @@ pub const HORSE_MORE: usize = 9;
 pub const T_RUBBLE: usize = T_HORSE_MORE + HORSE_MORE;
 pub const T_HOLDER: usize = T_RUBBLE + 1;
 pub const T_TOWER: usize = T_RUBBLE + 2;
-pub const T_COUNT: usize = T_TOWER + 1;
+/// The Quarry's crag, its fallen blocks and the cap's pavement and boulders (`town/rock.rs`,
+/// generated, `tex/limestone.rs`; after the works): pale cream-grey weathered limestone,
+/// laid on in world metres.
+pub const T_LIMESTONE: usize = T_TOWER + 1;
+/// The same stone's tops (what looks up: the clints of the pavement, the tops of blocks and
+/// ledges), weathered flat with no beds to show.
+pub const T_LIMESTONE_TOP: usize = T_TOWER + 2;
+pub const T_COUNT: usize = T_LIMESTONE_TOP + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1436,6 +1444,7 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_RUBBLE => (2.0, 1.2),
         T_HOLDER => (3.0, 1.5),
         T_TOWER => (8.0, 8.0),
+        T_LIMESTONE | T_LIMESTONE_TOP => (4.0, 4.0),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -2094,6 +2103,8 @@ pub fn generate(t: usize) -> TexOut {
         T_RUBBLE => works::rubble_tile(),
         T_HOLDER => works::holder_tile(),
         T_TOWER => works::tower_tile(),
+        T_LIMESTONE => limestone::limestone_tile(),
+        T_LIMESTONE_TOP => limestone::limestone_top_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -2152,7 +2163,7 @@ mod tests {
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
     /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL, T_RUBBLE, T_HOLDER, T_TOWER]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL, T_RUBBLE, T_HOLDER, T_TOWER, T_LIMESTONE, T_LIMESTONE_TOP]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2183,7 +2194,9 @@ mod tests {
     /// Grown (integration F, the moor pass over the clocks and the cobs): T_RUBBLE, T_HOLDER and
     /// T_TOWER after T_DIAL (the coats between are shipped, not in the table); every value is one
     /// branch's own.
-    const GOLDEN: [u64; 41] = [
+    /// Grown (integration F): The Quarry's T_LIMESTONE and T_LIMESTONE_TOP, which its branch left
+    /// out of the table, after T_TOWER; every other line as it was.
+    const GOLDEN: [u64; 43] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0x044efecd7deffd0c, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots; V33: soft relief)
@@ -2225,6 +2238,8 @@ mod tests {
         0x969c4ae4d51e9d23, // T_RUBBLE: generated, dry-stone gritstone rubble (tex/works.rs)
         0x39afe6bef16eeb42, // T_HOLDER: generated, a gas holder's riveted lifts (tex/works.rs)
         0xed558d873acd0c0d, // T_TOWER: generated, a cooling tower's weathered shell (tex/works.rs)
+        0x47b0730df9e262ec, // T_LIMESTONE: generated, The Quarry's limestone (tex/limestone.rs)
+        0x49e74ebd4bd476f6, // T_LIMESTONE_TOP: generated, the limestone's weathered tops (tex/limestone.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,

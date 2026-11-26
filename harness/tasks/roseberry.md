@@ -86,7 +86,7 @@ side for each task.
   - `cargo test -p chore_core --release` passes, including the plan's height tests and
     `town_streets_are_gentle_and_the_front_is_flat`.
 
-- [x] **R4 The collapsed face.** Done (`hill::crag_blocks`, `town/quarry.rs`): shots `quarry-face-from-the-scree`, `quarry-face-close`.
+- [x] **R4 The collapsed face.** Done (`town/quarry.rs`; rebuilt as limestone in R20): shots `quarry-face-from-the-scree`, `quarry-face-close`.
   - The crag runs from game bearing 330° to 40°, 15 to 35 m from the summit, falling from about
     140 to 125 m. Below it is a scree apron at about 35° down to about 80 m, 140 m out.
   - Limit the heightfield to about 50° (5 m per 4 m cell) and stand rock meshes along the line for
@@ -290,3 +290,25 @@ side for each task.
 
   Fixed when `M` shows the name over the hill, and `map_overview` prints it with where
   `place <name>` stands you.
+
+- [x] **R20 Rugged limestone, not brickwork.** The author: "Make the rock less like brickwork.
+  It's limestone rugged rock." The crag was a row of boxes with straight edges in a texture of
+  bevelled blocks; boxes stood down the scree and slabs on the summit. Done (`town/rock.rs`,
+  `tex/limestone.rs`, `T_LIMESTONE`):
+  - the face is one sheet of rock standing out from the ground lattice's steep slope, its shape
+    built of beds between partings at uneven heights (each set out or back, a soft one well back
+    under an overhang), joints across each pair of beds at uneven spacing (each block leaning its
+    own way), fissures every 6 to 12 m notching the skyline, the lip broken back, noise over all;
+    over the lip it runs back as the rock's top with grikes and dives under the cap; scree
+    (`T_SCAR`, laid on as the ground is) is banked against its foot;
+  - fallen blocks, the cap's pavement (clints and grikes) and boulders, and the pit's walls are
+    broken limestone blocks (`rock::boulder`), placed on jittered grids keyed by position;
+  - the texture: thin wandering beds, joints, rain-wash streaks down from the partings, yellow
+    and grey-green lichen and white crusts, damp staining in the cracks, pits; a normal map with
+    the beds bulging and a roughness map; laid on in world metres along the way each facet looks;
+  - colliders: a box every 0.9 m of the face from where the rock stands furthest out at a
+    walker's height, back under the cap (`the_crag_is_solid_where_it_stands`); the far stand-in
+    is the same face, coarse.
+
+  Shots: `crag.hw` (the author's spot on Keld Wood Path, the face from below and its west end,
+  the foot side on, the summit's brink and ridge, the town's skyline, dusk), and `quarry.hw`.

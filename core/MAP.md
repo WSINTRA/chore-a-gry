@@ -280,8 +280,8 @@ fronts, every street lamp with its pool of orange on the road, the illuminations
 Front and the red lights on the power station. The renderer draws these out to 1.9 km
 (`render.rs`, `Far`); and wherever the camera is, the skyline (`town::skyline_cells`, a layer of
 nodes of its own): the tiles a `hill` covers, so The Quarry stands on the skyline from the pier,
-2.3 km off, with its crag's blocks as stand-ins always drawn a little inside the real ones
-(`quarry::far`), and the tiles of any kind of place listed in `far::SKYLINE_KINDS` (Beck Lane
+2.3 km off, with its crag's face as a stand-in (the same rock, coarse, in one colour) always
+drawn a little inside the real one (`quarry::far`, `rock::Crag::far`), and the tiles of any kind of place listed in `far::SKYLINE_KINDS` (Beck Lane
 Ground, its stands, roofs and floodlights; another tall landmark seen across the town, the
 cooling towers or Raven Howe's mast, is one line there).
 The client's camera does not cut these off: its far plane (2.4 km) only bounds a culling frustum
