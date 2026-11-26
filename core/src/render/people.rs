@@ -74,6 +74,94 @@ pub(super) struct HumanGfx {
     /// last nodded, and until he may again.
     pub(super) carry: Option<super::folk::Carry>,
     pub(super) nod: (f32, f32),
+    /// How far the gesture is taken up, eased (a gesture comes on and goes off, it never snaps:
+    /// one asked for on the move waits until he is still, unless it `gesture::walks`); -1 before
+    /// the first pose. And the last gesture asked for, and its clock: what lets go meanwhile.
+    pub(super) act: f32,
+    pub(super) was: (u8, f32),
+    /// The tab, the lighter and its flame of the gesture `tab` (`gesture::tab`): Ladjo has them.
+    pub(super) tab: Option<TabGfx>,
+}
+
+/// The things of the gesture `tab` (`models::tab_geo` and the rest): the tab in his right hand
+/// (between the first two fingers) and in his lips, each with its lit end, and the lighter in his
+/// left hand with its flame.
+pub(super) struct TabGfx {
+    pub(super) in_hand: H,
+    pub(super) in_lips: H,
+    pub(super) ember: [H; 2],
+    pub(super) lighter: H,
+    pub(super) flame: H,
+}
+
+/// Where the tab sits in his right hand (the hand's node: `hand_r`, the middle of the palm), so
+/// that it is exactly where the one in his lips is (`TAB_LIPS`) when the hand is at his mouth
+/// (`gesture::tab` at 1.2 s and 4.05 s): across the fingers between the first two, its filter on
+/// the palm side.
+const TAB_HAND: ([f32; 3], [f32; 4]) = ([0.0456, -0.0509, -0.0289], [0.3172, 0.5112, -0.1089, -0.7913]);
+/// The tab in his lips, from the head's pivot (the lips' middle is 4.3 cm above it and 12 cm
+/// ahead): its filter just in them, tipped a little down.
+const TAB_LIPS: ([f32; 3], f32) = ([0.0, 0.043, 0.112], 0.12);
+/// The lighter in his left hand's fingers (the hand's node, `hand_l`), standing up along them.
+const LIGHTER_HAND: [f32; 3] = [-0.015, -0.04, 0.012];
+
+/// Builds the tab's things on a skinned figure with both hands and a head; `None` otherwise.
+fn tab_gfx(scene: &mut Scene, head: Option<H>, hand_r: Option<H>, hand_l: Option<H>) -> Option<TabGfx> {
+    let (head, hand_r, hand_l) = (head?, hand_r?, hand_l?);
+    let solid = |scene: &mut Scene, g: Geo, parent: H| {
+        let h = mesh_node(scene, vec![(g.build(), Mat::Solid)], true);
+        scene.link(h, parent);
+        scene.node(h).set_visibility(false);
+        h
+    };
+    let glow = |scene: &mut Scene, g: Geo, parent: H| {
+        let h = mesh_node(scene, vec![(g.build(), Mat::Glow)], false);
+        scene.link(h, parent);
+        scene.node(h).set_visibility(false);
+        h
+    };
+    let in_hand = solid(scene, crate::models::tab_geo(), hand_r);
+    let (p, q) = TAB_HAND;
+    scene.node(in_hand).set_position(v3(p[0], p[1], p[2])).set_rotation(UnitQuaternion::from_quaternion(nalgebra::Quaternion::new(q[0], q[1], q[2], q[3])));
+    let in_lips = solid(scene, crate::models::tab_geo(), head);
+    scene.node(in_lips).set_position(v3(TAB_LIPS.0[0], TAB_LIPS.0[1], TAB_LIPS.0[2])).set_rotation(rot_x(TAB_LIPS.1));
+    let ember = [in_hand, in_lips].map(|t| {
+        let e = glow(scene, crate::models::ember_geo(), t);
+        scene.node(e).set_position(v3(0.0, 0.0, crate::models::TAB_LONG));
+        e
+    });
+    let lighter = solid(scene, crate::models::lighter_geo(), hand_l);
+    scene.node(lighter).set_position(v3(LIGHTER_HAND[0], LIGHTER_HAND[1], LIGHTER_HAND[2])).set_rotation(rot_z(PI));
+    let flame = glow(scene, crate::models::flame_geo(), lighter);
+    scene.node(flame).set_position(v3(0.0, crate::models::LIGHTER_TOP, 0.0));
+    Some(TabGfx { in_hand, in_lips, ember, lighter, flame })
+}
+
+/// Shows the tab's things as the gesture has them now (`None`: none of them). `t` flickers the
+/// flame.
+fn pose_tab(scene: &mut Scene, g: &TabGfx, tab: Option<crate::gesture::Tab>, t: f32) {
+    let tab = tab.unwrap_or_default();
+    let show = |scene: &mut Scene, h: H, on: bool| {
+        if scene.get(h).is_some_and(|n| n.visible != on) {
+            scene.node(h).set_visibility(on);
+        }
+    };
+    show(scene, g.in_hand, tab.cig == 1);
+    show(scene, g.in_lips, tab.cig == 2);
+    let lit = tab.ember > 0.0;
+    for (k, e) in g.ember.iter().enumerate() {
+        show(scene, *e, lit && tab.cig == k as u8 + 1);
+        if lit {
+            let s = 0.75 + 0.45 * tab.ember;
+            scene.node(*e).set_scale(v3(s, s, 1.0));
+        }
+    }
+    show(scene, g.lighter, tab.lighter);
+    show(scene, g.flame, tab.lighter && tab.flame > 0.01);
+    if tab.flame > 0.01 {
+        let f = 0.9 + 0.08 * (t * 31.0).sin() + 0.05 * (t * 53.0 + 1.0).sin();
+        scene.node(g.flame).set_scale(v3(tab.flame.sqrt(), tab.flame * f, tab.flame.sqrt()));
+    }
 }
 
 impl HumanGfx {
@@ -291,7 +379,9 @@ pub(super) fn build_human(scene: &mut Scene, hs: &HumanSurf, scale: f32) -> Huma
         scene.link(node, root);
         SkinRig { node, helpers }
     });
-    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0) }
+    // (the tab is Ladjo's, as the telephone receiver is: whoever has that has this)
+    let tab = if hs.guns.iter().any(|(w, _)| *w == crate::models::RECEIVER) { tab_gfx(scene, head, hand, fingers[0].as_ref().and_then(|f| f.hand)) } else { None };
+    HumanGfx { root, body, leg, shin, arm, fore, gun, guns, head, hand, skin, scale, speed: 0.0, aim: 0.0, look: (0.0, 0.0), face, fingers, trunk, hunch: 1.0, carry: None, nod: (99.0, 0.0), act: -1.0, was: (0, 0.0), tab }
 }
 
 /// Finds skeleton v2's bones among a skinned figure's, and hangs the head from the chest (at the
@@ -592,11 +682,29 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     // acting (`gesture.rs`): what a gesture asks of the hands, head and shoulders, and the small
     // movement of somebody stood or sat still: breath, and the weight going from foot to foot
     let sat = p.sit[0].min(p.sit[1]);
-    let still = (1.0 - walk) * (1.0 - aim) * if p.dead || p.frame.is_some() { 0.0 } else { 1.0 };
-    let act = (p.perf.gesture > 0 && still > 0.5).then(|| crate::gesture::body(p.perf.gesture, p.perf.gesture_t, p.t, sat > 0.5)).unwrap_or_default();
+    let free = (1.0 - aim) * if p.dead || p.frame.is_some() { 0.0 } else { 1.0 };
+    let still = (1.0 - walk) * free;
+    // the gesture is taken up and let go over a third of a second or so, never all at once: one
+    // asked for on the move waits for him to be still unless it is one done walking; one let go
+    // goes on as it was while it goes
+    if p.perf.gesture > 0 {
+        g.was = (p.perf.gesture, p.perf.gesture_t);
+    } else {
+        g.was.1 += dt;
+    }
+    let want = if p.perf.gesture == 0 {
+        0.0
+    } else if crate::gesture::walks(p.perf.gesture) {
+        free
+    } else {
+        still
+    };
+    g.act = if g.act < 0.0 { want } else { g.act + (want - g.act) * (dt * 7.0).min(1.0) };
+    let act = (g.was.0 > 0 && g.act > 1e-3).then(|| crate::gesture::body(g.was.0, g.was.1, p.t, sat > 0.5).scaled(g.act)).unwrap_or_default();
+    // the tab's things (and the hands it wants) go with the gesture itself
+    let tab = act.tab.filter(|_| p.perf.gesture == crate::gesture::TAB && !p.dead);
     let (roll, breath, chest) = if p.near { crate::gesture::idle(p.t) } else { (0.0, 0.0, 0.0) };
     let roll = roll * still * (1.0 - sat);
-    let hands_want = p.hands.or(act.hands);
 
     // torso: leans into the run, shoulders counter-rotate against the hips
     let lean = 0.035 * walk + 0.20 * run + 0.03 * aim + p.duck + act.lean + chest * still + p.boxing.map_or(0.0, |b| b.lean) + p.sneak * 0.42;
@@ -715,6 +823,10 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
     // what turns the head is worked out against the trunk as one piece (`qb`); the head then
     // hangs from the chest, so it stays as steady as that and keeps level when the pelvis tips
     let head_ref = if v2 { rot_x(lean) * rot_y(twist) * rot_z(-side) } else { qb };
+    // (a gesture's hands that go with the chest: where they are on him as he leans and hunches)
+    let act_hands = act.hands.map(|(t, w)| (if act.chest { t.map(|x| chest_f.0 + chest_f.1 * (x - chest_at)) } else { t }, w));
+    let hands_want = p.hands.or(act_hands);
+    let elbows = act.elbows.filter(|_| p.hands.is_none()).map(|e| if act.chest { e.map(|v| chest_f.1 * v) } else { e });
 
     // aim: both hands meet on the pistol, pushed out along the line of fire
     let dir = v3(0.0, p.elev.sin(), p.elev.cos());
@@ -785,7 +897,7 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
         };
         if let Some((targets, w)) = hands_want.as_ref() {
             if w[kx] > 0.001 {
-                let pole = v3(sx * 0.7, -1.0, -0.25);
+                let pole = elbows.map_or(v3(sx * 0.7, -1.0, -0.25), |e| e[kx]);
                 let (qu, qf) = reach(sh, targets[kx], ELBOW, HAND, pole, v3(0.0, 0.3, 1.0));
                 ua = blend(ua, qu, w[kx]);
                 fa = blend(fa, qu.inverse() * qf, w[kx]);
@@ -841,12 +953,15 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
                 (yaw.clamp(-1.05, 1.05) * (1.0 - smooth(yaw.abs(), 1.9, 2.7)) * 0.85, (pitch * (0.4 + 0.5 * aim)).clamp(-0.45, 0.5))
             }
         };
+        // (something done at his mouth: he keeps his head to it)
+        yaw *= 1.0 - act.steady;
+        pitch *= 1.0 - act.steady;
         if let Some(b) = p.boxing {
             // BOXING HOOK: chin down behind the guard, the head going with a punch taken
             yaw += b.head.0;
             pitch += b.head.1;
         }
-        let rest = (1.0 - walk) * (1.0 - aim) * if target.is_some() { 0.3 } else { 1.0 };
+        let rest = (1.0 - walk) * (1.0 - aim) * if target.is_some() { 0.3 } else { 1.0 } * (1.0 - act.steady);
         yaw += rest * (0.10 * (p.t * 0.37).sin() + 0.05 * (p.t * 0.83 + 1.0).sin()) + act.head.0;
         pitch += rest * 0.03 * (p.t * 0.51 + 2.0).sin() - 0.05 * run + act.head.1;
         if p.dead {
@@ -867,6 +982,9 @@ pub(super) fn pose_human(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, dt: f32)
         scene.node(h).set_rotation(chest_f.1.inverse() * head_ref * q);
     }
     pose_face(scene, g, p, gaze, &act, &wrist_q, dt);
+    if let Some(t) = &g.tab {
+        pose_tab(scene, t, tab, p.t);
+    }
     if let Some(rig) = &g.skin {
         // the skinned mesh's bounds are about the root (a ragdoll leaves it elsewhere)
         if scene.get(rig.node).is_some_and(|n| n.pos != V3::zeros() || n.rot != id) {
@@ -893,7 +1011,9 @@ pub(super) fn pose_face(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, gaze: (f3
         let node = if k == 1 { g.hand } else { None };
         match g.fingers[k].as_mut() {
             Some(r) if p.near => {
-                let gestured = p.perf.gesture > 0 && act.hands.is_some_and(|h| h.1[k] > 0.05);
+                let gestured = act.hands.is_some_and(|h| h.1[k] > 0.05);
+                // (a tab in his right hand is held between two fingers however the arm goes)
+                let holds_tab = k == 1 && g.tab.is_some() && p.perf.gesture == TAB && act.tab.is_some_and(|t| t.cig == 1);
                 let pose = if p.perf.hands[k] > 0 {
                     p.perf.hands[k]
                 } else if k == 1 && p.armed && !p.dead {
@@ -902,11 +1022,13 @@ pub(super) fn pose_face(scene: &mut Scene, g: &mut HumanGfx, p: &Gait, gaze: (f3
                     H_MUG
                 } else if gestured {
                     act.hand[k]
+                } else if holds_tab {
+                    H_TAB
                 } else {
                     p.grip[k]
                 };
-                let turn = if gestured { act.wrist[k] } else { 0.0 };
-                pose_hand(scene, r, k, pose, turn, node, wrist[k], dt);
+                let (turn, flex) = if gestured { (act.wrist[k], act.flex[k]) } else { (0.0, 0.0) };
+                pose_hand(scene, r, k, pose, turn, flex, node, wrist[k], dt);
             }
             _ => {
                 if let Some(h) = node {
@@ -1201,10 +1323,12 @@ impl Render {
                     gait.t = self.time;
                     gait.near = self.cam_near(v3(p.x, p.y, p.z));
                     // STORY HOOK: how a scene has Ladjo act (`gesture.rs`)
+                    // (on the move a gesture waits until he is still, unless it is one done
+                    // walking: `pose_human`)
                     gait.perf = p.perf;
                     if board.is_none() && p.speed < 0.1 {
                         seat_pose(&mut gait, p.perf.pose);
-                    } else {
+                    } else if board.is_some() {
                         gait.perf.gesture = 0;
                     }
                     if let Some(b) = board {

@@ -1,0 +1,35 @@
+# Ladjo lights a tab in the release cut of 01-out (story/scenes/01-out.txt, 27.5 s the stroll to
+# the kerb, 29.4 s "Nobody, then.", 30.5 s `gesture ladjo tab`, 31.8 s before 2026-11-25): played (not held at a time, so
+# the walk and the gesture blend as they do in the cut), slowed (about 15 pictures a second of cut time), from 29 s to about 37 s, in the
+# cut's own shots (`cut*`), then again close from a three-quarter orbit (`orb*`) and from his
+# left side (`side*`) (core/src/gesture.rs, gesture 14; render/people.rs `pose_human`)
+hud off
+story reset
+story start 01-out
+until story_scene == 01-out 10
+until story_mode == cut 10
+story seek 29
+wait 0.3
+story seek 29
+wait 0.3
+story play
+speed 0.25
+burst cut 125 0.06
+speed 1
+story seek 29
+wait 0.3
+story seek 29
+wait 0.3
+story play
+orbit 30 2.0 1.55 1.35
+speed 0.25
+burst orb 190 0.06 320 0 640 720
+speed 1
+story seek 29
+wait 0.3
+story seek 29
+wait 0.3
+story play
+orbit 95 1.6 1.55 1.4
+speed 0.25
+burst side 190 0.06 320 0 640 720

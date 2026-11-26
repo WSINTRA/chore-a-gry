@@ -986,6 +986,181 @@ mod tests {
         }
     }
 
+    /// Every gesture of the story syntax, held or at its moments, on Ladjo and on each of the cast
+    /// (their own models on the shared rig, `meshgen::CAST_MODELS`): the forearms (elbow to the
+    /// curled fingers) stay out of the chest and out of each other, and the fingers out of the
+    /// head. Measured in the chest's rest frame (the trunk hunches and leans; the head stays
+    /// level), against the shipped player's chest (0.145 m deep at the middle, 0.09 m at 0.15 m
+    /// out, from 1.0 to 1.35 m up) less 2.5 cm. (`fold` crossed the forearms at one depth, 2.4 cm
+    /// apart and 5 cm into his chest; `cap` put his fingers in his eye.)
+    #[test]
+    fn every_gesture_keeps_the_hands_out_of_the_body() {
+        use crate::gesture::{body, once, GESTURES};
+        let mut figures: Vec<(&str, &[Model], &[Bone])> = vec![("ladjo", meshgen::player_models(), meshgen::player_bones())];
+        for (i, name) in meshgen::CAST_MODELS.iter().enumerate() {
+            let m = meshgen::cast_person(i);
+            figures.push((name, meshgen::person_models(m), meshgen::person_bones(m)));
+        }
+        let dt = 1.0 / 60.0;
+        let mut checked = 0;
+        for (who, models, bones) in figures {
+            let hs = person_surf(models, bones, Mat::Solid, vec![]);
+            let mut scene = Scene::new();
+            let mut g = build_human(&mut scene, &hs, 1.0);
+            let Some(trunk) = g.trunk.as_ref() else { continue };
+            let (chest, chest_at) = (trunk.back[3], trunk.at_back[3]);
+            let head = g.head.unwrap();
+            let neck = bones.iter().find(|b| b.name == "head").unwrap().pivot;
+            let hand_nodes = [g.fingers[0].as_ref().and_then(|f| f.hand).unwrap(), g.hand.unwrap()];
+            for gi in 1..GESTURES.len() as u8 {
+                // a held one once taken up; one that plays once at a few moments through it
+                let times: Vec<f32> = match once(gi) {
+                    Some(len) => (1..8).map(|k| len * k as f32 / 8.0).collect(),
+                    None => vec![1.5],
+                };
+                for t in times {
+                    // (stood a moment, then the gesture played from its start to `t`)
+                    g.act = -1.0;
+                    let frames = (t / dt) as usize + 30;
+                    for i in 0..frames {
+                        let mut gait = Gait::on_foot(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+                        gait.near = true;
+                        gait.t = i as f32 * dt;
+                        gait.perf.gesture = gi;
+                        gait.perf.gesture_t = (i as f32 - 30.0).max(0.0) * dt;
+                        pose_human(&mut scene, &mut g, &gait, dt);
+                    }
+                    let b = body(gi, t, 0.0, false);
+                    let Some((_, w)) = b.hands else { continue };
+                    let name = GESTURES[gi as usize];
+                    let to_chest = world(&scene, chest).try_inverse().unwrap();
+                    let in_chest = |p: V3| to_chest.transform_point(&nalgebra::Point3::from(p)).coords + chest_at;
+                    let to_head = world(&scene, head).try_inverse().unwrap();
+                    let in_head = |p: V3| to_head.transform_point(&nalgebra::Point3::from(p)).coords + neck;
+                    let pt = |h: H, p: V3| world(&scene, h).transform_point(&nalgebra::Point3::from(p)).coords;
+                    // each arm, elbow to the middle of the fingers, in the chest's frame
+                    let arm = |k: usize| {
+                        let s = if k == 0 { 1.0 } else { -1.0 };
+                        [pt(g.fore[k], V3::zeros()), pt(hand_nodes[k], V3::zeros()), pt(hand_nodes[k], v3(s * 0.0, -0.06, 0.01))].map(&in_chest)
+                    };
+                    let arms = [arm(0), arm(1)];
+                    let along = |a: &[V3; 3]| -> Vec<V3> { (0..=20).map(|j| { let f = j as f32 / 10.0; if f <= 1.0 { a[0] + (a[1] - a[0]) * f } else { a[1] + (a[2] - a[1]) * (f - 1.0) } }).collect() };
+                    for k in 0..2 {
+                        if w[k] < 0.5 {
+                            continue;
+                        }
+                        // (only where the chest is: the middle 0.26 m, 1.0 to 1.35 m up)
+                        for p in along(&arms[k]) {
+                            if p.x.abs() < 0.13 && (1.0..1.35).contains(&p.y) && p.z > -0.05 {
+                                let skin = 0.145 - 2.4 * p.x * p.x;
+                                assert!(p.z > skin + 0.025, "{who} {name} at {t:.2}s: the {} forearm is in the chest at {p:?} (its front {skin:.3})", ["left", "right"][k]);
+                            }
+                        }
+                        // the fingers' ends out of the head (an ellipsoid round the skull and face)
+                        let s = if k == 0 { 1.0 } else { -1.0 };
+                        for f in [v3(s * 0.0, -0.1, 0.01), v3(s * 0.0, -0.08, 0.03), v3(0.0, -0.08, -0.01)] {
+                            let q = in_head(pt(hand_nodes[k], f)) - v3(0.0, 1.67, 0.02);
+                            let e = (q.x / 0.075).powi(2) + (q.y / 0.11).powi(2) + (q.z / 0.095).powi(2);
+                            assert!(e > 1.0, "{who} {name} at {t:.2}s: the {} fingers are in his head ({q:?} from its middle)", ["left", "right"][k]);
+                        }
+                    }
+                    if w[0] > 0.5 && w[1] > 0.5 {
+                        // (elbow to palm: hands may meet, as they cup a flame)
+                        let (a, b2) = (along(&arms[0])[..11].to_vec(), along(&arms[1])[..11].to_vec());
+                        let d = a.iter().flat_map(|p| b2.iter().map(move |q| (p - q).norm())).fold(f32::MAX, f32::min);
+                        assert!(d > 0.06, "{who} {name} at {t:.2}s: the forearms are {d:.3} m apart (through each other)");
+                    }
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 100, "{checked} poses checked");
+    }
+
+    /// The gesture `tab` on the shipped player, as 01-out's release cut has it (story/scenes/
+    /// 01-out.txt): asked for while he strolls to his mark, and he gets there 2.2 s into it. His
+    /// hands never jump (they used to wait for him to stop and then snap to his face, fingers over
+    /// his eyes); the tab in his hand is where the one in his lips is when it changes hands; the
+    /// flame is at the tab's end while it is lit; and the tab, the lighter and the flame are there
+    /// when the gesture has them, and only then.
+    #[test]
+    fn ladjo_lights_a_tab_on_the_move_and_his_hands_never_jump() {
+        use crate::gesture::{TAB, TAB_LEN};
+        let held = vec![(crate::models::RECEIVER, (crate::models::receiver_geo().build(), Mat::Solid))];
+        let hs = person_surf(meshgen::player_models(), meshgen::player_bones(), Mat::Solid, held);
+        let mut scene = Scene::new();
+        let mut g = build_human(&mut scene, &hs, 1.0);
+        let (in_hand, in_lips, lighter, flame) = {
+            let t = g.tab.as_ref().expect("Ladjo has the tab's things");
+            (t.in_hand, t.in_lips, t.lighter, t.flame)
+        };
+        let (hand_r, hand_l) = (g.hand.unwrap(), g.fingers[0].as_ref().unwrap().hand.unwrap());
+        let dt = 1.0 / 60.0;
+        let (mut x, mut phase) = (0.0f32, 0.0f32);
+        let mut last: Option<[V3; 2]> = None;
+        let (mut handed, mut lit) = (0, 0);
+        let pt = |scene: &Scene, h: H, p: V3| world(scene, h).transform_point(&nalgebra::Point3::from(p)).coords;
+        // a second of strolling first, then the gesture from 0 to two seconds after it is done
+        for i in 0..((1.0 + TAB_LEN + 2.0) / dt) as usize {
+            let t = i as f32 * dt - 1.0;
+            let speed = if t < 2.2 { 1.0 } else { 0.0 };
+            x += speed * dt;
+            phase += speed * dt * 5.5;
+            let mut gait = Gait::on_foot(x, 0.0, 0.0, PI / 2.0, phase, speed);
+            gait.near = true;
+            gait.t = t + 1.0;
+            if t >= 0.0 {
+                gait.perf.gesture = TAB;
+                gait.perf.gesture_t = t;
+            }
+            pose_human(&mut scene, &mut g, &gait, dt);
+            // the hands in the figure's own frame (he walks on under them)
+            let inv = world(&scene, g.root).try_inverse().unwrap();
+            let own = |h: H| inv.transform_point(&nalgebra::Point3::from(pt(&scene, h, V3::zeros()))).coords;
+            let hands = [own(hand_l), own(hand_r)];
+            if let Some(was) = last {
+                for k in 0..2 {
+                    let d = (hands[k] - was[k]).norm();
+                    assert!(d < 0.06, "{t:.2}s: the {} hand jumps {d:.3} m in a frame", ["left", "right"][k]);
+                }
+            }
+            last = Some(hands);
+            let vis = |h: H| scene.get(h).unwrap().visible;
+            let tab = (t >= 0.0).then(|| crate::gesture::body(TAB, t, 0.0, false).tab.unwrap());
+            assert_eq!((vis(in_hand), vis(in_lips), vis(lighter)), tab.map_or((false, false, false), |b| (b.cig == 1, b.cig == 2, b.lighter)), "{t:.2}s: the tab and the lighter");
+            // where it changes hands, the one in his hand is the one in his lips
+            if [1.2, 4.05].iter().any(|h| (t - h).abs() < dt * 0.6) {
+                let (a, b) = (pt(&scene, in_hand, V3::zeros()), pt(&scene, in_lips, V3::zeros()));
+                let (da, db) = (pt(&scene, in_hand, v3(0.0, 0.0, 0.05)) - a, pt(&scene, in_lips, v3(0.0, 0.0, 0.05)) - b);
+                let ang = da.angle(&db);
+                assert!((a - b).norm() < 0.015 && ang < 0.3, "{t:.2}s: the tab in his hand is {:.3} m and {ang:.2} rad off the one in his lips", (a - b).norm());
+                handed += 1;
+            }
+            // lit: the flame is at its end
+            if (1.5..2.1).contains(&t) {
+                assert!(vis(flame));
+                let end = pt(&scene, in_lips, v3(0.0, 0.0, crate::models::TAB_LONG));
+                let fl = pt(&scene, flame, v3(0.0, 0.012, 0.0));
+                assert!((end - fl).norm() < 0.015, "{t:.2}s: the flame is {:.3} m from the tab's end", (end - fl).norm());
+                // his right hand cupped round it
+                let cup = (pt(&scene, hand_r, V3::zeros()) - end).norm();
+                assert!(cup < 0.07, "{t:.2}s: his right palm is {cup:.3} m from the flame");
+                lit += 1;
+            } else if !(1.4..2.2).contains(&t) {
+                assert!(!vis(flame), "{t:.2}s: a flame");
+            }
+        }
+        assert!(handed == 2 && lit > 30);
+        // done: the arm is his own again, the tab between his fingers, lit
+        assert!(scene.get(in_hand).unwrap().visible && !scene.get(lighter).unwrap().visible);
+        let t = g.tab.as_ref().unwrap();
+        assert!(scene.get(t.ember[0]).unwrap().visible);
+        // and when the scene lets him go, it goes
+        let gait = Gait::on_foot(x, 0.0, 0.0, PI / 2.0, phase, 0.0);
+        pose_human(&mut scene, &mut g, &gait, dt);
+        assert!(!scene.get(in_hand).unwrap().visible);
+    }
+
     /// A cell is a pure function of its coordinates: made twice, it is the same to the last vertex.
     #[test]
     fn a_cell_generated_twice_is_identical() {

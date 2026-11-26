@@ -488,7 +488,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration D, stable placement keys over the rest (the shop fronts' row pick and the
     // strays' haunts keyed by place too, `plot_key` and `ekey`): the hash its author computed in a
     // scratch merge, 0x817cc2714ddf67a3 over 4529 calls, regenerated here and the same
-    const GOLDEN: u64 = 0x817cc2714ddf67a3;
+    // + Ladjo's tab (gesture `tab`: the tab in his hand and in his lips, their lit ends, the
+    // lighter and its flame are six nodes more on his figure): `nodes` is the only field that
+    // differs from the last golden's TOLD_DUMP
+    // + integration E, the tab over stable placement keys: TOLD_DUMP against the scrap yard
+    // merge's differs in `nodes` only, six more in every one of the 640 snapshots, exactly as the
+    // branch's own TOLD_DUMP against its base (ffcc81b -> 4138b38)
+    const GOLDEN: u64 = 0x2dc25e536f882916;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
