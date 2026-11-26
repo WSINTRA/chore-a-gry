@@ -11,7 +11,10 @@
 //                                            the scenes instead to put the takes on the sound track)
 //
 // Options: --client webgpu (webgpu), --size 1280x720, --hud (keep the game's HUD),
-//          --keep-frames (leave the captured frames in out/cutscenes/.work/)
+//          --keep-frames (leave the captured frames in out/cutscenes/.work/),
+//          --setup "<steps>" (game commands, `;`-separated, run just before the scene starts: a
+//          run record for 12-the-papers, `record demo peaceful`), --as <name> (write the video
+//          as <scene>-<name>.* instead, so two runs of one scene sit side by side)
 // Output: out/cutscenes/<scene>.mp4, <scene>.vtt, <scene>.json (timings) and index.html.
 // Run it on the build machine after a build:
 //   CAG_SLOT=cutscenes harness/remote.sh build --client webgpu --no-test
@@ -50,6 +53,8 @@ const [W, H] = flag('size', '1280x720').split('x').map(Number)
 const pageOnly = has('page')
 const keepHud = has('hud')
 const keepFrames = has('keep-frames')
+const setup = flag('setup', '')
+const asName = flag('as', '')
 const wanted = argv.filter((a) => !a.startsWith('--'))
 
 // ------------------------------------------------------------------ the story's text files
@@ -142,12 +147,16 @@ function filmSteps(text) {
     }
     if (op === 'tap' && /^[1-4]$/.test(args[0])) steps.push({ op: 'wait', args: ['3.0'], raw: 'wait 3.0 (the choice on screen)' })
     if ((op === 'story' && args[0] === 'goto') || (op === 'job' && args[0] === 'goto')) steps.push({ op: 'quiet', args: [], raw: 'quiet' })
+    // --setup: its commands just before the scene starts (after the scenario's own)
+    if (op === 'story' && args[0] === 'start' && setup) {
+      for (const s of setup.split(';').map((x) => x.trim()).filter(Boolean)) { const [o, ...a] = s.split(/\s+/); steps.push({ op: o, args: a, raw: s }) }
+    }
     steps.push({ op, args, raw: l })
   }
   return steps
 }
 
-const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'ignite', 'box', 'gang', 'prej', 'stealth', 'seed'])
+const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'ignite', 'box', 'gang', 'prej', 'record', 'stealth', 'seed'])
 
 function compare(actual, op, wanted) {
   if (actual === undefined) return false
@@ -275,7 +284,7 @@ async function film(browser, base, scene, work) {
             // the scene may run ahead of the scenario now that nothing is skipped: waiting for a
             // stage to begin is over once it has been and gone, and every wait once the scene is done
             const over = String(s.story_done || '').split(',').includes(scene.id)
-            if (!ok && a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode') && s.story_n > n0))) ok = true
+            if (!ok && a[0].startsWith('story_') && a[0] !== 'story_done' && (over || ((a[0] === 'story_control' || a[0] === 'story_mode' || a[0] === 'story_cut') && s.story_n > n0))) ok = true
             if (ok || (await call('clock')) >= limit) break
             await wait(1 / 60)
           }
@@ -602,7 +611,10 @@ if (!pageOnly) {
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--enable-features=WebGPU'] })
   let failed = 0
   for (const sc of todo) {
-    console.log(`== ${sc.id} "${sc.title}"`)
+    console.log(`== ${sc.id} "${sc.title}"${asName ? ` as ${sc.id}-${asName}` : ''}`)
+    // --as: the scene's own video is kept as it was, this one written beside it
+    const outs = ['mp4', 'vtt', 'json'].map((x) => [path.join(OUT, `${sc.id}.${x}`), path.join(OUT, `${sc.id}-${asName}.${x}`)])
+    if (asName) for (const [f] of outs) if (fs.existsSync(f)) fs.renameSync(f, f + '.keep')
     try {
       const r = await render(browser, `http://127.0.0.1:${port}`, sc)
       console.log(`   ${r.seconds} s of video (${r.gameSeconds} s played), ${r.mb} MB, ${r.lines.length} lines shown, ${r.frames} frames, ${r.realSeconds} s to make`)
@@ -610,6 +622,13 @@ if (!pageOnly) {
     } catch (e) {
       failed++
       console.log(`   FAILED: ${String(e.stack || e).slice(0, 800)}`)
+    }
+    if (asName) {
+      for (const [f, to] of outs) {
+        if (fs.existsSync(f)) fs.renameSync(f, to)
+        if (fs.existsSync(f + '.keep')) fs.renameSync(f + '.keep', f)
+      }
+      console.log(`   written as ${path.join(OUT, `${sc.id}-${asName}.mp4`)}`)
     }
     writePage()
   }

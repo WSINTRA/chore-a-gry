@@ -1,0 +1,172 @@
+# The Quarry: the hill on the west fields modelled on Roseberry Topping (harness/tasks/roseberry.md,
+# docs/ROSEBERRY.md). Summit (-1950, 250); the collapsed face looks north at Moor Road. Every shot
+# the tasks name, at noon unless a time is given; the player is stood at each viewpoint first so
+# that it is loaded.
+hud off
+time 13
+# --- from the town
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -1950 0 250
+wait 3
+shot quarry-from-market-place
+tp -40 -40 0
+wait 4
+photo -40 2 -40 -1950 0 250
+wait 3
+shot quarry-from-the-green
+tp 140 -520 0
+wait 4
+photo 230 3 -520 -1950 0 250
+wait 3
+shot quarry-from-the-pier
+# (R12) the town's open places with a clear view west: Carr Lane Rec, Bank Top Gardens at the
+# top of Staithe Bank, the market itself
+tp -695 -27 0
+wait 4
+photo -695 2 -27 -1950 0 250
+wait 3
+shot quarry-from-carr-lane-rec
+tp -280 -645 0
+wait 4
+photo -280 2 -645 -1950 0 250
+wait 3
+shot quarry-from-bank-top-gardens
+tp -1430 80 0
+wait 4
+photo -1430 2 80 -1950 0 250
+wait 3
+shot quarry-from-the-bypass
+# --- the face
+tp -1800 -585 0
+wait 4
+photo -1800 2 -585 -1950 -10 228
+wait 3
+shot quarry-face-from-moor-road
+tp -1905 -110 0
+wait 4
+photo -1905 2 -110 -1950 -8 228
+wait 3
+shot quarry-face-close
+# --- the top
+tp -1950 250 0
+wait 4
+photo -1950 2 250 -600 0 -600
+wait 3
+shot quarry-summit-to-town
+photo -1950 2 250 -40 30 -1090
+wait 2
+shot quarry-summit-to-works
+photo off
+tp -1950 262 0
+wait 2
+orbit 200 8 2 1.2
+wait 2
+shot quarry-summit-trig
+orbit off
+# the trig pillar from the ridge, the drop of the face beyond it
+photo -1944 1.7 266 -1951 0.9 246
+wait 2
+shot quarry-trig-close
+# the face from the foot of the scree, looking up
+tp -1926 110 0
+wait 4
+photo -1926 1.7 110 -1950 6 232
+wait 3
+shot quarry-face-from-the-scree
+# the whole hill from the air, from the north (the face towards us) and the south-east
+tp -1950 250 0
+wait 4
+aerial 420 520 180
+wait 3
+shot quarry-aerial-north
+aerial 380 480 315
+wait 3
+shot quarry-aerial-south-east
+aerial off
+# --- the paths and places on it
+tp -1856 508 0
+wait 4
+photo -1856 2 508 -1903 0 379
+wait 3
+shot quarry-steps-from-col
+tp -2080 -290 0
+wait 4
+photo -2090 2.2 -320 -1950 0 250
+wait 3
+shot quarry-car-park
+photo -2072 1.6 -296 -2040 1.3 -312
+wait 2
+shot quarry-car-park-board
+photo off
+# the fingerpost on Moor Road at Keld Lane, with its arm for The Quarry
+tp -2000 -590 0
+wait 3
+goto fingerpost
+wait 3
+orbit 145 5 2.4 2.2
+wait 1
+shot quarry-fingerpost
+orbit off
+tp -2150 230 0
+wait 4
+placecam 25 14 2.2 2.6 shooting box
+wait 3
+shot quarry-shooting-box
+photo off
+# --- the old workings (R14): the mine's drift mouth and magazine, the jet pits below the col
+tp -1670 860 0
+wait 4
+photo -1660 2 858 -1680 1.5 880
+wait 3
+shot quarry-mine-drift-mouth
+photo -1645 2 925 -1658 1 912
+wait 2
+shot quarry-mine-magazine
+tp -1697 462 0
+wait 4
+photo -1730 4 430 -1697 0 462
+wait 3
+shot quarry-jet-pits
+photo off
+# --- the cap (R16): the cloud gathers on the top, the slopes below clear; then rain in town
+tp -695 -27 0
+wait 3
+cap on
+wait 22
+photo -695 2 -27 -1950 0 250
+wait 2
+shot quarry-cap-cloud
+cap rain
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -700 2 -600
+wait 3
+shot quarry-cap-rain-in-town
+cap off
+photo off
+# --- the view from the top after dark (R17)
+time 22
+tp -1950 250 0
+wait 4
+photo -1950 2 250 -600 0 -600
+wait 3
+shot quarry-summit-to-town-night
+photo -1950 2 250 -40 30 -1090
+wait 2
+shot quarry-summit-to-works-night
+photo off
+# --- dawn and dusk
+time 6.25
+tp -1560 -1240 0
+wait 4
+photo -1560 5 -1240 -1950 0 250
+wait 3
+shot quarry-dawn-from-howe-top
+time 21.3
+tp -600 -560 0
+wait 4
+photo -600 2 -560 -1950 0 250
+wait 3
+shot quarry-dusk-from-market-place
+photo off

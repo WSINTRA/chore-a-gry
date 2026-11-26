@@ -1,0 +1,34 @@
+VOICE SCRIPT: days-wed "An evening with Abraham" (act 1, beat 4)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/days-wed.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+5 takes, 0 recorded.
+
+take     days-wed.w1
+speaker  Abraham (abraham)
+line     Give us that harness. The trace is going. Pass us the churi.
+romanes  churi = CHOO-ree (knife)
+note     holding his hand out without looking up
+file     voice/takes/days-wed.w1.wav  (not recorded yet)
+
+take     days-wed.w2
+speaker  Ladjo (ladjo)
+line     The knife?
+file     voice/takes/days-wed.w2.wav  (not recorded yet)
+
+take     days-wed.w3
+speaker  Abraham (abraham)
+line     The churi. A man with a churi and some waxed thread can mend anything but a marriage.
+romanes  churi = CHOO-ree (knife)
+note     pleased with that one
+file     voice/takes/days-wed.w3.wav  (not recorded yet)
+
+take     days-wed.w4
+speaker  Ladjo (ladjo)
+line     Who taught you that?
+file     voice/takes/days-wed.w4.wav  (not recorded yet)
+
+take     days-wed.w5
+speaker  Abraham (abraham)
+line     My mother. In the same words, near enough. She'd have had that trace off and on again by now.
+file     voice/takes/days-wed.w5.wav  (not recorded yet)
+

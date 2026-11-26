@@ -1,0 +1,46 @@
+# The week before the fair (director/days.rs): Thursday's evening with Abraham, the night before
+# the fair, the day after the trap was burnt. One word, the phrase Ladjo got wrong the first night
+# (04): kushti bak, said now the right way, to a man who is going.
+# Hook: as it ends it sets `hook.evening-thu`.
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene days-thu
+title "An evening with Abraham"
+act 1
+beat 4
+draft
+errand
+needs 04-the-old-man flag:today.thu
+time 18.5
+start gate
+
+place allot "Pigeon Bank Allotments"
+
+mark gate    allot front  0    3
+mark seat    allot front  3.4 12.2
+mark stand   allot front  1.5 10.3
+mark butt    allot front  6.5 14.5
+mark brazier allot front  4.6 10.4
+
+prop bale bale at seat
+prop brazier brazier at brazier
+prop butt butt at butt
+cast abraham at seat face stand pose sit-bale gesture mug face warm
+
+# ------------------------------------------------------------------ stages
+
+stage lesson talk abraham lesson
+  text "Abraham, at the allotments"
+
+done flag hook.evening-thu
+
+# ------------------------------------------------------------------ dialogue
+
+dialogue lesson
+  say f1 abraham "Tomorrow's the fair. You'll want your wits about you." face warm gesture mug
+  say f2 ladjo "And the {gry} shod, and the trap..." note "the trap is burnt; he stops" face grief
+  say f3 abraham "There'll be traps at the fair. And {gry}s. And men who chored both." face wary gesture explain
+  say f4 abraham "Go on, then. {kushti-bak}." note "the phrase from the first night, said right" face warm then learn kushti-bak
+  say f5 ladjo "You say that to a man who's going." note "his own words given back to him" face amused gesture cap
+  say f6 abraham "I do." face amused gesture nod

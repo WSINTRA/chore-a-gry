@@ -35,6 +35,9 @@ pub struct Horse {
     pub(crate) alert: bool,
     /// Not there at the moment (the player's cob while it has been chored).
     pub(crate) away: bool,
+    /// STORY HOOK: being led off its tether to here at a walk (`lead` in a scene: into a
+    /// horsebox), where it is shut in: away from then on (`Sim::lead_horse`).
+    pub(crate) led: Option<(f32, f32)>,
     /// Seconds left grazing where it stands.
     t: f32,
     tx: f32,
@@ -339,6 +342,18 @@ impl Course {
     }
 }
 
+/// Whether one of The Green's own horses is to be away (`Some`), by the story's (cob, mare);
+/// `None` for any other horse.
+fn green_gone(h: &Horse, (cob, mare): (bool, bool)) -> Option<bool> {
+    if h.spot.home {
+        Some(cob)
+    } else if h.spot.mare {
+        Some(mare)
+    } else {
+        None
+    }
+}
+
 impl Sim {
     /// Brings the animals of freshly generated cells to life (and lets go of those whose cells
     /// have been dropped).
@@ -358,7 +373,7 @@ impl Sim {
         for spot in horses {
             let id = self.id();
             let t = 3.0 + (id % 11) as f32;
-            self.horses.push(Horse { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, t, tx: spot.x, tz: spot.z, going: false, hurry: false });
+            self.horses.push(Horse { id, cell: k, spot, x: spot.x, z: spot.z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t, tx: spot.x, tz: spot.z, going: false, hurry: false });
         }
         for spot in courses {
             let id = self.id();
@@ -375,15 +390,53 @@ impl Sim {
         let on_foot = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
         // the player's cob is not on its tether while somebody has made off with it; he goes, or
         // comes back, only while nobody can see the tether (never in front of the player)
+        // (and Maureen's mare likewise, while the story has her away: `mare.gone`)
         let chored = self.gry_chored();
-        let unseen: Vec<bool> = self.horses.iter().map(|h| h.spot.home && h.away != chored && !self.in_sight(h.x, h.z, 1.5)).collect();
+        // the second cob bought at the wagon's yard (G7, `jobs::KIT_COB`): tethered beside his
+        // own, put there while nobody can see the spot
+        if self.jobs.kit & crate::jobs::KIT_COB != 0 {
+            if let Some((cell, home)) = self.horses.iter().find(|h| h.spot.home).map(|h| (h.cell, h.spot)) {
+                let (x, z) = (home.x - 2.6, home.z + 1.6);
+                if !self.horses.iter().any(|h| (h.spot.x - x).abs() < 0.1 && (h.spot.z - z).abs() < 0.1) && !self.in_sight(x, z, 1.5) {
+                    let spot = crate::world::HorseSpot { x, z, yaw: home.yaw + 0.5, coat: 1, scale: 0.92, roam: 0.0, home: false, mare: false };
+                    let id = self.id();
+                    self.horses.push(Horse { id, cell, spot, x, z, h: spot.yaw, speed: 0.0, stride: 0.0, alert: false, away: false, led: None, t: 5.0, tx: x, tz: z, going: false, hurry: false });
+                }
+            }
+        }
+        let gone = (chored, self.jobs.mare_away);
+        let unseen: Vec<bool> = self.horses.iter().map(|h| h.led.is_none() && green_gone(h, gone).is_some_and(|g| h.away != g) && !self.in_sight(h.x, h.z, 1.5)).collect();
         let rng = &mut self.rng;
         for (h, unseen) in self.horses.iter_mut().zip(unseen) {
             if unseen {
-                h.away = chored;
+                let g = green_gone(h, gone).unwrap_or(false);
+                if !g {
+                    // (back on the tether, where it was put)
+                    (h.x, h.z, h.h) = (h.spot.x, h.spot.z, h.spot.yaw);
+                }
+                h.away = g;
             }
             let dp = (h.x - px).hypot(h.z - pz);
             h.alert = dp < 7.0;
+            if let Some((tx, tz)) = h.led {
+                // STORY HOOK: led off at a walk, and shut in when it gets there
+                let (dx, dz) = (tx - h.x, tz - h.z);
+                let d = dx.hypot(dz);
+                if d < 0.4 {
+                    h.led = None;
+                    h.away = true;
+                    h.speed = 0.0;
+                    continue;
+                }
+                let err = wrap_angle(dx.atan2(dz) - h.h);
+                h.h += err.clamp(-1.6 * dt, 1.6 * dt);
+                let top: f32 = if err.abs() > 0.6 { 0.45 } else { 1.25 };
+                h.speed += (top.min(0.3 + d * 1.2) - h.speed).clamp(-3.0 * dt, 1.5 * dt);
+                h.x += h.h.sin() * h.speed * dt;
+                h.z += h.h.cos() * h.speed * dt;
+                h.stride += h.speed * dt / horse_stride(h.speed);
+                continue;
+            }
             if h.spot.roam <= 0.0 || h.away {
                 continue;
             }
@@ -392,10 +445,11 @@ impl Sim {
                 continue;
             }
             // kept to the middle of its block (a field fills one), or, for a horse put out by a
-            // place in the next block (the cobs in Raven Gill Intake, put out with the camp 65 m
-            // off), to its own ground round where it was put: else it walks off to the camp
+            // place in the next block or put to stand somewhere (the cobs in Raven Gill Intake,
+            // put out with the camp 65 m off on the top of the ridge, roaming a few metres), to
+            // its own ground round where it was put: else it walks off to the camp
             let (bx, bz) = block_center(h.cell.0, h.cell.1);
-            let ((cx, cz), half) = if (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
+            let ((cx, cz), half) = if h.spot.roam > 6.0 && (h.spot.x - bx).abs() <= 27.5 && (h.spot.z - bz).abs() <= 27.5 { ((bx, bz), 27.5) } else { ((h.spot.x, h.spot.z), h.spot.roam + 1.0) };
             let keep = |v: f32, c: f32| v.clamp(c - half, c + half);
             // a motor coming close sends it trotting off
             let near = self.cars.iter().filter(|c| c.speed() > 2.0 && !c.is_trap()).map(|c| (c.x, c.z, (c.x - h.x).hypot(c.z - h.z))).filter(|c| c.2 < 9.0).min_by(|a, b| a.2.total_cmp(&b.2));
@@ -507,6 +561,7 @@ impl Sim {
                 c.step(rng, dt);
             }
         }
+        self.update_strays(dt);
     }
 
     fn update_sheep(&mut self, dt: f32) {
@@ -631,10 +686,25 @@ impl Sim {
     /// Puts the cob where the story or the job says at once, seen or not: for a cut, a jump
     /// or a fresh start, when the picture changes anyway (`story::Director`).
     pub(crate) fn settle_cob(&mut self) {
-        let chored = self.gry_chored();
-        for h in self.horses.iter_mut().filter(|h| h.spot.home) {
-            h.away = chored;
+        let gone = (self.gry_chored(), self.jobs.mare_away);
+        for h in self.horses.iter_mut().filter(|h| h.led.is_none()) {
+            if let Some(g) = green_gone(h, gone) {
+                if !g {
+                    (h.x, h.z, h.h) = (h.spot.x, h.spot.z, h.spot.yaw);
+                }
+                h.away = g;
+            }
         }
+    }
+
+    /// STORY HOOK: the cob or Maureen's mare is led off its tether to (`x`, `z`) at a walk and
+    /// shut in there (`lead` in a scene). Whether it stays away after is the story's flag
+    /// (`cob.gone`, `mare.gone`). False if that horse is not about.
+    pub(crate) fn lead_horse(&mut self, which: &str, x: f32, z: f32) -> bool {
+        let Some(h) = self.horses.iter_mut().find(|h| if which == "mare" { h.spot.mare } else { h.spot.home }) else { return false };
+        h.away = false;
+        h.led = Some((x, z));
+        true
     }
 
     /// Whether something at (`x`, `z`), `r` metres about, may be in the picture: within drawing

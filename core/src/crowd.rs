@@ -33,6 +33,21 @@ pub enum Act {
     Walk,
     /// Runs about within reach: a kick-about.
     Kick,
+    /// Plays the guitar for coins, the case open in front (the busker in the market place, by day
+    /// until dusk: `busking`).
+    Busk,
+}
+
+/// Is it the busker's time to play: from eight in the morning until dusk (the sun under four
+/// degrees, about eight in the evening in August)? He packs up then and goes.
+pub fn busking(hour: f32) -> bool {
+    hour >= 8.0 && (hour < 13.0 || crate::sun::sun_at(hour)[1] > 0.07)
+}
+
+/// Where the busker's case lies open: a metre in front of where he stands (`Spot`), its length
+/// across his front, the lid's hinge on his side (x, z, and the heading the case is turned to).
+pub fn busk_case(s: &Spot) -> (f32, f32, f32) {
+    (s.x + s.face.sin() * 0.95, s.z + s.face.cos() * 0.95, s.face)
 }
 
 /// Parts of the day, as bits of `Spot::when`.
@@ -169,6 +184,8 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             for x in [-6.0f32, 6.0] {
                 loc(x, -4.6, o, Act::Sit, 0.8, LIGHT);
             }
+            // the busker, in the open middle of the square, playing to the benches
+            loc(-1.5, -10.2, o + PI, Act::Busk, 0.6, LIGHT);
             loc(0.0, -9.5, o + PI, Act::Stand, 1.5, EVENING | NIGHT);
         }
         Some(Kind::BusStation) => {
@@ -373,6 +390,12 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
     v
 }
 
+/// How far from a bench a `Act::Sit` spot may be and still be sat on it (metres).
+const BENCH_REACH: f32 = 1.6;
+/// How near its seat somebody walking to sit on a bench sits down onto it (metres: people on
+/// their feet are kept 1 m off a standing bench, `Sim` props).
+const SIT_DOWN: f32 = 1.4;
+
 /// How many people at places there may be at once, and how near a block must be to be filled.
 pub(crate) const CROWD_MAX: usize = 84;
 const FILL_R: i32 = 2;
@@ -430,7 +453,7 @@ impl Sim {
                     for (idx, s) in list.iter().enumerate() {
                         // (STORY HOOK: nobody is put to stand about where a story scene keeps
                         // the place its own: a `clear`, or a cut scene's set)
-                        if s.when & now == 0 || (!near && idx % 2 == 1) || count >= CROWD_MAX || self.in_closed(s.x, s.z) {
+                        if s.when & now == 0 || (!near && idx % 2 == 1) || count >= CROWD_MAX || self.in_closed(s.x, s.z) || (s.act == Act::Busk && !busking(self.hour)) {
                             continue;
                         }
                         // filled already when the block came into range or the day last turned
@@ -440,6 +463,17 @@ impl Sim {
                         let i = self.spawn_human(HKind::Ped, s.x, s.z);
                         let t = self.rng.range(1.0, 8.0);
                         let h = &mut self.humans[i];
+                        // the busker is himself; anybody else is somebody of this part of the
+                        // town (nobody with a pram or a trolley sits on a bench or plays football)
+                        h.look = match s.act {
+                            Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
+                            Act::Kick => h.look,
+                            _ => {
+                                let l = crate::sim::folk_look(h.look, s.x, s.z);
+                                let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
+                                if s.act == Act::Sit && carts { h.look } else { l }
+                            }
+                        };
                         h.heading = s.face;
                         h.y = ground_y(s.x, s.z);
                         self.crowd.set_stay(h.id, Some(Stay { cell: k, idx: idx as u16, spot: *s, to: (s.x, s.z), t, dodge: 0.0, dodge_dir: (0.0, 0.0) }));
@@ -448,6 +482,26 @@ impl Sim {
                 }
             }
         }
+    }
+
+    /// Where somebody sat at a spot near (`x`, `z`) sits on the bench there: on its seat (its
+    /// middle a little back towards the backrest, along it as far as the spot is, so that two
+    /// can share it), facing out of it. None when no standing bench is within `BENCH_REACH`.
+    /// (`assets/props.py` `bench`: the seat faces the model's front, +z under the prop's yaw.)
+    pub(crate) fn bench_seat(&self, x: f32, z: f32) -> Option<(f32, f32, f32)> {
+        let b = self
+            .props
+            .iter()
+            .filter(|p| p.kind == PropKind::Bench && p.state == 0)
+            .map(|p| ((p.x - x).hypot(p.z - z), p))
+            .filter(|(d, _)| *d < BENCH_REACH)
+            .min_by(|a, b| a.0.total_cmp(&b.0))?
+            .1;
+        // the bench's front (where a sitter faces) and its length
+        let (fx, fz) = (b.yaw.sin(), b.yaw.cos());
+        let (ax, az) = (fz, -fx);
+        let along = ((x - b.x) * ax + (z - b.z) * az).clamp(-0.45, 0.45);
+        Some((b.x + ax * along - fx * 0.06, b.z + az * along - fz * 0.06, b.yaw))
     }
 
     /// One step of somebody at a place. Returns the velocity they want.
@@ -482,19 +536,49 @@ impl Sim {
         };
         let home_d = (h.x - s.x).hypot(h.z - s.z);
         let idle = |h: &mut Human, face: f32, dt: f32| h.heading = crate::math::lerp_angle(h.heading, face, (4.0 * dt).min(1.0));
+        let pace = crate::sim::walk_pace(h.look);
+        // the busker at dusk: he packs up and goes, a passer-by from now on
+        if s.act == Act::Busk && !busking(self.hour) {
+            h.gesture = 0;
+            h.node = None;
+            self.crowd.set_stay(h.id, None);
+            return;
+        }
         if st.dodge > 0.0 {
             st.dodge -= dt;
             (vx, vz) = (st.dodge_dir.0 * 3.4, st.dodge_dir.1 * 3.4);
         } else {
             match s.act {
+                Act::Busk => {
+                    if home_d > 0.35 {
+                        h.gesture = 0;
+                        let w = walk_to(h, (s.x, s.z), 1.5);
+                        (vx, vz) = (w.0, w.1);
+                    } else {
+                        idle(h, s.face, dt);
+                        h.gesture = crate::gesture::STRUM;
+                    }
+                }
                 Act::Stand | Act::Queue | Act::Sit | Act::Lean => {
-                    if home_d > 0.5 {
+                    // sat: on the seat of the bench there, facing out of it (the spot is only
+                    // near it, and people walking are kept off a standing bench's footprint, so
+                    // whoever is nearly there sits down onto it)
+                    let seat = if s.act == Act::Sit { self.bench_seat(s.x, s.z) } else { None };
+                    let at_seat = seat.is_some_and(|(bx, bz, _)| (h.x - bx).hypot(h.z - bz) < SIT_DOWN);
+                    if home_d > 0.5 && !at_seat {
                         let w = walk_to(h, (s.x, s.z), 1.7);
                         (vx, vz) = (w.0, w.1);
                     } else {
                         // now and then somebody stood about looks round
                         let turn = if s.act == Act::Stand { ((self.time * 0.23 + h.id as f32).sin() * 0.5).round() * 0.5 } else { 0.0 };
-                        idle(h, s.face + turn, dt);
+                        if let Some((bx, bz, bh)) = seat {
+                            h.x = bx;
+                            h.z = bz;
+                            h.heading = bh;
+                            (st.spot.x, st.spot.z, st.spot.face) = (bx, bz, bh);
+                        } else {
+                            idle(h, s.face + turn, dt);
+                        }
                         h.pose = match s.act {
                             Act::Sit => 1,
                             Act::Lean => 2,
@@ -522,7 +606,7 @@ impl Sim {
                     }
                 }
                 Act::Walk => {
-                    let w = walk_to(h, st.to, 1.35 + (h.id % 4) as f32 * 0.1);
+                    let w = walk_to(h, st.to, (1.35 + (h.id % 4) as f32 * 0.1) * pace);
                     if w.2 < 0.35 || st.t < -40.0 {
                         // the other end of the line
                         let (ux, uz) = (s.face.sin(), s.face.cos());
@@ -647,6 +731,35 @@ mod tests {
         }
         let back = people_at(&s, (m.ci, m.cj)).iter().filter(|h| !h.dead && (h.x - s.crowd.stay(h.id).unwrap().spot.x).hypot(h.z - s.crowd.stay(h.id).unwrap().spot.z) <= s.crowd.stay(h.id).unwrap().spot.r + 2.5).count();
         assert!(back * 10 >= n0 * 7, "{back} of {n0} are back at their spots");
+    }
+
+    #[test]
+    fn whoever_sits_at_a_place_sits_on_the_bench_and_faces_out_of_it() {
+        // the market's two benches and the pub's beer garden, by day
+        let mut sat = 0;
+        for (name, seed) in [("Market Place", 45), ("The Wagon and Horses", 46)] {
+            let Some(m) = crate::roads::net().layout.place(name) else { continue };
+            let (cx, cz) = (m.x, m.z);
+            let mut s = Sim::new(seed);
+            s.hour = 13.0;
+            s.player.x = cx + 30.0;
+            s.player.z = cz - 30.0;
+            let inp = Input::default();
+            for _ in 0..(8 * 30) {
+                s.step(&inp, 1.0 / 30.0);
+            }
+            for h in s.humans.iter().filter(|h| s.crowd.stay(h.id).is_some_and(|q| q.spot.act == Act::Sit) && h.pose == 1) {
+                let b = s.props.iter().filter(|p| p.kind == PropKind::Bench).min_by(|a, b| (a.x - h.x).hypot(a.z - h.z).total_cmp(&(b.x - h.x).hypot(b.z - h.z))).expect("a bench");
+                let (fx, fz) = (b.yaw.sin(), b.yaw.cos());
+                let (dx, dz) = (h.x - b.x, h.z - b.z);
+                // on the seat: within its length, and not in front of it
+                assert!((dx * fx + dz * fz).abs() < 0.15, "{name}: sat {:.2} m in front of the bench", dx * fx + dz * fz);
+                assert!((dx * fz - dz * fx).abs() < 0.5, "{name}: sat off the end of the bench");
+                assert!(crate::math::wrap_angle(h.heading - b.yaw).abs() < 0.2, "{name}: sat facing away from the bench's front");
+                sat += 1;
+            }
+        }
+        assert!(sat >= 2, "{sat} sat on benches");
     }
 
     #[test]

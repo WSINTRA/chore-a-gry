@@ -1,4 +1,4 @@
-# Progression: a failed job, buying the van at the wagon's yard, a better name unlocking work, and the save surviving a reload
+# Progression: a failed job, buying feed for the cob at the wagon's yard (it sells no motors: G7), a better name unlocking work, and the save surviving a reload (a van given, kept by the green)
 job start chippy 1
 until job == chippy 4
 job timer 1.5
@@ -15,8 +15,9 @@ tap 4
 wait 0.5
 shot yard
 tap 1
-until owned == 3 4
-expect cash == 50
+until kit == 1 4
+expect cash == 780
+own van
 rep 50
 wait 0.6
 expect tier == 2
@@ -25,9 +26,10 @@ shot grafter
 progress save
 wait 0.5
 reload
-expect cash == 50
+expect cash == 780
 expect rep == 50
 expect owned == 3
+expect kit == 1
 tp -66 -34 -1.571
 look -1.571 0.3
 wait 1

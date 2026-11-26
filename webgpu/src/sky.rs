@@ -342,7 +342,8 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
     ));
     let camera = commands.spawn((
         Camera3d::default(),
-        Projection::Perspective(PerspectiveProjection { fov: 58.0f32.to_radians(), near: 0.3, far: 2400.0, ..default() }),
+        // (3.2 km: The Quarry's far side is 2.6 to 2.9 km from the pier, and its summit 2.3)
+        Projection::Perspective(PerspectiveProjection { fov: 58.0f32.to_radians(), near: 0.3, far: 3200.0, ..default() }),
         Transform::from_xyz(0.0, 30.0, 0.0),
         // the far distance matters more than the first metres: spend the froxels on 6 km
         AtmosphereSettings { aerial_view_lut_max_distance: 6000.0, ..default() },

@@ -41,7 +41,7 @@ fn lattice(x: i32, z: i32, s: u32) -> f32 {
 }
 
 /// Smooth value noise in 0..1 with one lattice cell every `scale` metres.
-fn vnoise(x: f32, z: f32, scale: f32, s: u32) -> f32 {
+pub(crate) fn vnoise(x: f32, z: f32, scale: f32, s: u32) -> f32 {
     let (u, v) = (x / scale, z / scale);
     let (xi, zi) = (u.floor(), v.floor());
     let (fx, fz) = (u - xi, v - zi);
@@ -437,6 +437,8 @@ pub struct HorseSpot {
     pub(crate) roam: f32,
     /// The player's own cob, on the green by the wagon.
     pub(crate) home: bool,
+    /// Maureen's mare, on the green by the wagon (the story's `mare`).
+    pub(crate) mare: bool,
 }
 
 /// A sheep that lives in a cell, one of a little flock grazing a pasture or the moor (the

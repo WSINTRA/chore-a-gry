@@ -129,7 +129,7 @@ even if visemes (M3, M8) wait.
   (or 30 dB under its peak) to 2 dB under its peak, one printable character a frame (`'0'`..`'o'`),
   about 300 bytes a take (91 KB for 231 takes). `remote.sh story` fetches it back; the test
   `the_compiled_tracks_read` fails if a take in the manifest has no track.
-- [ ] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
+- [x] **M3 Viseme tracks from the takes (Rhubarb Lip Sync).** Loudness cannot close the lips on
   m, b, p (an m is as loud as a vowel) or round them on oo and w. Rhubarb Lip Sync is MIT-licensed
   (its dependencies MIT, BSD or alike; the macOS release is 87 MB with its English models). It reads
   a WAV or Ogg Vorbis file (convert the opus with ffmpeg) and, given the line's text (`-d`, with the
@@ -140,6 +140,18 @@ even if visemes (M3, M8) wait.
   permitted, so its speed and quality on these takes are still to be seen. Try it first on
   `01-out.l1`, `03-graft.a1` and `04-the-old-man.k5`, and check the shapes against the words.
   Fixed when: every take has a track and the pipeline makes it on its own.
+  **Done** (2026-11-25): `harness/remote.sh lipsync` (`harness/README.md`) fetches Rhubarb
+  1.13.0 for macOS once on the build machine, checks the zip's pinned SHA-256, and runs
+  `harness/lipsync.mjs`: each take to 16 kHz WAV, its line from the voice script (Romanes words by
+  their respelling) as the dialogue, `rhubarb -q -f tsv --extendedShapes GHX`, into
+  `story/mouth/visemes.txt` (231 of 231 takes, 26 KB; each line keeps the hash of the recording it
+  was made from, so a new take is done again on the next run and `--check` finds a stale one).
+  About 12 minutes for all, 8 at a time. Compiled in beside `tracks.txt`, in the story hash;
+  the story pipeline's step (c) names any take without one; test `every_take_has_a_viseme_track`.
+  The three named takes read right: `01-out.l1` "Nobody, then." has its A (lips together) at
+  0.41 s on the b; `04-the-old-man.k5` has five A (Nobody, me, kept, them, himself; it misses the
+  m of "My"), G on the f of "few" and "himself", F on its w; `03-graft.a1` "Take your hand off my trap, Garbo." G on the f of "off", then A
+  on the m of "my", the p of "trap" and the b of "Garbo".
 
 ### Rig
 
@@ -212,7 +224,7 @@ even if visemes (M3, M8) wait.
   of the take's range, then the square of the rest: ordinary talk 4-8 degrees, the loudest
   syllables about 13), through the rig's own low-pass only. A take recorded since the tracks were
   made follows its text over its length by the same clock. Measured numbers: under M9.
-- [ ] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
+- [x] **M8 Shapes from the viseme track.** With M3 and M4-M6, each Rhubarb shape becomes a target
   for the jaw, the lips' press and tuck, and the width (A: lips pressed for m, b, p; B: teeth just
   apart; C, D: open; E: rounded; F: oo, pursed; G: f, v; H: l; X: rest), blended over about 60 ms
   and read at the take's clock (M7). The loudness track (M2) can still scale how far, so that a
@@ -220,6 +232,30 @@ even if visemes (M3, M8) wait.
   target beside `Want::talk`) and `story/director/cut.rs`. Fixed when: in the `mouth.mjs` clips the
   lips meet on the b of "Nobody" (`01-out.l1`) and on the m and p of "My dad" and "papers"
   (`04-the-old-man.k5`, `01-out.l4`), and the strips show more than two different shapes a line.
+  **Done** (2026-11-25): while a take with a viseme track plays, `perform` reads
+  `story::mouth::viseme` at the take's clock plus `LEAD` (50 ms): each Rhubarb letter's
+  `face::Viseme` (`from_rhubarb`, as far as `Viseme::amount`), blended into the next over 70 ms
+  centred on the change, except that an A (m, b, p) is held whole: the blend into it ends as it
+  begins and the blend out starts as it ends, and the rig presses the lips at 45 a second (the
+  rest of the shape follows at 22). The loudness track scales the shape's jaw (`face::loud_jaw`:
+  0.55 to 1.3 times, and a little more on each loud syllable unless the lips are pressed) so a
+  loud syllable opens wider. A take without a viseme track keeps the loudness path; a line with
+  no take, the text rhythm. Snapshot `lips` / `lips_other` (the gap between the middles of the
+  lips, mm) and `mouth.mjs`'s `closures`, `mbp`, `aHit` and `--compare` measure it.
+  Measured (`harness/out/mouth/visemes.html`, `mouth.mjs --cam close` on 01, 02, 04 and
+  06-market-day on WebGPU, before and after line by line; Ladjo's 13 lines; the others' 24 after
+  the semicolon): the lips meet on 19 of his 21 A shapes (1 before) and 44 of their 45 (2), a
+  median 4 ms (10 ms) after the A begins, the latest 25 ms; the lips close 21 (48) times in
+  speech against 22 (55) runs of m, b and p in the words: 4 (11) before. "Nobody" (`01-out.l1`) closes on its b,
+  `04-the-old-man.k5` on Nobody, me, kept, them and himself (Rhubarb missed the m of "My"),
+  `01-out.l4` on 2 of its 3 A (the third, 40 ms long, comes to 0.27 mm). The jaw's lag behind
+  the loudness is unchanged (median -10 ms; every line -30 to +40), nothing moves after a take
+  that did not before (Ladjo 0 s; the others' held expressions as before), and the strips show
+  closed, spread, open and rounded mouths in one line. The cost: fewer openings (his jaw 39 for
+  84 syllables against 58, his lips 56 against 71; the others' lips 188 for 300 against 250), as
+  Rhubarb's shapes run longer than a syllable, and the widest jaw a median 11.7 degrees (13.2).
+  In 04 the lesson cut never ended in either run (held on k9 for 13 minutes with its take over:
+  `until story_mode != cut` timed out), not a mouth matter.
 - [x] **M9 Nobody's mouth moves in passenger conversations.** `Director::speaking` knows only
   `Phase::Talk` and `Phase::Cut`. The lines of a `passenger` stage's dialogue (a `Phase::Ride` with
   a talk: Sophi driving Ladjo in `06-market-day`) show their subtitles and play their takes with
@@ -258,7 +294,7 @@ syllables together; visemes (M3, M8) are the next step.
 
 ### Polish
 
-- [ ] **M10 Expressions and speech fight over the corners.** Talking under `wary` or `angry` (the
+- [x] **M10 Expressions and speech fight over the corners.** Talking under `wary` or `angry` (the
   expression's `TIGHT`) pulls the corners in while the jaw drops, so the mouth becomes a small
   round hole and the two read alike; `warm` and `grief` barely change the talking mouth
   (`mouth/img/ladjo-expressions-open60.jpg`: wary, angry, warm and grief at 0.6 open, then amused
@@ -266,7 +302,16 @@ syllables together; visemes (M3, M8) are the next step.
   and lids, and let a pressed-lip expression narrow the jaw rather than the corners. Likely
   `face.rs` `Rig::pose`. Fixed when: the `lips` shots `ladjo-*-open60` read as five different
   moods while talking.
-- [ ] **M11 The head and eyes do not speak with him.** Blinks (every 2-6 s, sometimes a double),
+  **Done** (2026-11-25, `face.rs` `Rig::pose`): while talking, speech owns the corners' in and
+  out (a smile's pull out eases by half, a tight expression's pull in by 85 %), the expression
+  keeps their up and down (a smile's lift and a grief's droop each hold a third more against the
+  jaw's pull), its brows and its lids; a pressed-lip expression narrows the jaw instead (by up to
+  a third: `wary` and `angry` talk through their teeth); talking angry lifts the upper lip off the
+  teeth, a smile shows them, grief draws the lower lip down. `webgpu/lips` 160-165
+  (`ladjo-{wary,angry,warm,grief,afraid}-open60`, `ladjo-amused-shut`): wary narrow-eyed with a
+  part-open mouth, angry a narrow jaw and bared teeth under the frown, warm a broad open smile,
+  grief the corners down under raised inner brows, afraid wide-eyed and open. All subtle.
+- [x] **M11 The head and eyes do not speak with him.** Blinks (every 2-6 s, sometimes a double),
   eye darts and the eyes turning to the speaker are there (`face.rs`; blinks show in the
   `mouth.mjs` strips).
   But the head holds still through a line and the brows never move with stress, which, with a jaw
@@ -275,7 +320,14 @@ syllables together; visemes (M3, M8) are the next step.
   (a slight lift of the chest and a parting of the lips). Likely `face.rs`, `gesture.rs` (`Body`)
   and `story/director/cut.rs`. Fixed when: a close-up line in `mouth.mjs` shows the head moving with
   the phrase and a blink at its end.
-- [ ] **M12 How close the cameras get.** Through the game's cameras his whole speaking range is
+  **Done** (2026-11-25, `face.rs` `Beat`, read by `render/people.rs`): the stress of the syllable
+  now is the opening run well past what the speech has been running at (a slow follower over
+  0.4 s); on it the head nods down up to 2.6 degrees (`Rig::nod`, added to the head's tip) and
+  the brows lift 2.6 mm, coming on in about 0.1 s and going in a third of a second; at the end
+  of a phrase (0.9 s of speech or more, then 0.16 s of quiet) the eyes blink, unless a blink has
+  just been. Works from either mouth driver (track or text rhythm), so for every speaker near the
+  camera. The breath before a line is not done (no chest bone of the face to lift; left).
+- [x] **M12 How close the cameras get.** Through the game's cameras his whole speaking range is
   about 21 px tall in 01's `mclose` cut shot (`mouth/img/game-cameras-l1-l3.jpg`, left) and 9 px in
   a conversation (right: a 40 mm lens 3.75 m off, over the constable's shoulder). In conversations
   nobody can see lips, only an open or a shut mouth, so M4-M8 matter for the cut scenes' `close`
@@ -284,3 +336,15 @@ syllables together; visemes (M3, M8) are the next step.
   (`core/src/story/director/camera.rs`) would double it. Decide first; no code until then. (The
   orbit camera at 0.5 m in `mouth.mjs` also cuts into his cap at the near plane, as in
   `close-01-out.l3_0.5.jpg`: a harness framing, not a game bug.)
+  **Done** (2026-11-25; the author chose "closer on lines"): `talk_camera` keeps its places (both
+  shoulders, closer, higher, side-on; the choice kept while the same one speaks to the same one;
+  the line-of-sight checks), and while a line is being said it frames a medium close-up of the
+  speaker: the lens is chosen for 0.92 m of picture at their face (`TALK_FRAME`, `talk_lens`,
+  40-110 mm; about 85-95 mm from over a shoulder), the face a little above the middle. Between
+  the exchanges it is the wider 40 mm from the same place: the first 1.6 s of a talk (all of a
+  short first line), the quiet after a take that has ended when the line holds on 1.2 s or more
+  after it, and a choice; a sat speaker's wider shot takes in the seat (P17). New snapshot field
+  `story_mouth_px` (the speaker's full opening on a 720-line picture through the story's camera)
+  and `mouth.mjs` reports it for every speaker in `--cam game` runs. Test
+  `a_talk_goes_in_close_on_whoever_speaks` (11's hide talk: opens wide, every later line closer
+  than 40 mm with the mouth 20 px or more). The mouth.mjs numbers through the game camera on 02 and 04 are still to be measured (the Studio disk was full).

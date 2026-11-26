@@ -444,6 +444,8 @@ pub(super) fn clear_set(run: &Run, sim: &mut Sim, all: bool) {
         .map(|h| h.id)
         .collect();
     sim.humans.retain(|h| !people.contains(&h.id));
+    // and the stray dogs on it
+    sim.strays_clear(&[], 0.0, all);
 }
 
 fn put_waiting(run: &mut Run, sim: &mut Sim, w: Waiting) {
@@ -499,6 +501,7 @@ impl Director {
         clear_set(run, sim, true);
         let gone: Vec<u32> = sim.humans.iter().filter(|h| !h.actor && sim.boxing.fighter(h.id).is_none() && !run.actors.iter().any(|a| a.id == h.id) && pts.iter().any(|p| (h.x - p.0).hypot(h.z - p.1) < SET_R)).map(|h| h.id).collect();
         sim.humans.retain(|h| !gone.contains(&h.id));
+        sim.strays_clear(&pts, SET_R, true);
     }
 
     /// The cut scene is over: the roads through its set are open again (those the scene keeps
@@ -517,7 +520,7 @@ impl Director {
     pub(super) fn restore_cast(&mut self, sim: &mut Sim, all: bool) {
         let Some(run) = self.run.as_mut() else { return };
         let sc = &story().scenes[run.sc];
-        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && a.cast != "ladjo" && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
+        let lost: Vec<usize> = run.actors.iter().enumerate().filter(|(_, a)| a.id != 0 && !sim.humans.iter().any(|h| h.id == a.id && !h.dead)).filter(|(_, a)| all || !sim.in_sight(a.to.0, a.to.1, 1.0)).map(|(i, _)| i).collect();
         for i in lost.into_iter().rev() {
             let old = run.actors.remove(i);
             sim.humans.retain(|h| h.id != old.id);

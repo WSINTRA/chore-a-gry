@@ -42,13 +42,24 @@ pub(crate) struct MoveSpec {
     pub(crate) high: bool,
 }
 
+/// The part of a heavy punch's way to its moment that is the wind-up (the shoulder going back,
+/// the weight shifting), before the hand goes out: what the other man reads it by.
+pub(crate) const WIND_UP: f32 = 0.66;
+
 impl Move {
+    /// The heavy punches (the cross, the hook, the body shot): each shows its wind-up for about
+    /// 0.25 to 0.35 s before it lands (the book's `hit` by a man's `pace`), against the jab's
+    /// flick. They are the ones the camera feels and that hold the picture a frame longer.
+    pub fn heavy(self) -> bool {
+        matches!(self, Move::Cross | Move::Hook | Move::Body)
+    }
+
     pub(crate) fn spec(self) -> MoveSpec {
         match self {
             Move::Jab => MoveSpec { name: "jab", hit: 0.15, total: 0.38, reach: 1.32, daze: 0.07, stamina: 0.045, guard: 0.12, high: true },
-            Move::Cross => MoveSpec { name: "cross", hit: 0.24, total: 0.60, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
+            Move::Cross => MoveSpec { name: "cross", hit: 0.27, total: 0.63, reach: 1.38, daze: 0.15, stamina: 0.09, guard: 0.24, high: true },
             Move::Hook => MoveSpec { name: "hook", hit: 0.30, total: 0.72, reach: 1.14, daze: 0.21, stamina: 0.13, guard: 0.34, high: true },
-            Move::Body => MoveSpec { name: "body", hit: 0.26, total: 0.62, reach: 1.2, daze: 0.10, stamina: 0.09, guard: 0.0, high: false },
+            Move::Body => MoveSpec { name: "body", hit: 0.28, total: 0.64, reach: 1.2, daze: 0.10, stamina: 0.09, guard: 0.0, high: false },
             Move::Shove => MoveSpec { name: "shove", hit: 0.18, total: 0.50, reach: 1.25, daze: 0.0, stamina: 0.06, guard: 0.10, high: false },
         }
     }
@@ -312,6 +323,15 @@ impl Fighter {
         true
     }
 
+    /// How far into the wind-up of a heavy punch he is, 0..1 (0 when he is not winding one up):
+    /// the telegraph the other man reads (snapshot `box_foe_wind`).
+    pub fn winding(&self) -> f32 {
+        match self.mv {
+            Some(mv) if mv.heavy() && !self.mv_done => (self.mv_t / (mv.spec().hit * WIND_UP)).min(1.0),
+            _ => 0.0,
+        }
+    }
+
     /// What his punches are worth just now, as a factor.
     pub fn power(&self) -> f32 {
         self.style.spec().power * if self.tired() { 0.6 } else { 1.0 }
@@ -396,28 +416,59 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
         return None;
     }
     // the guard: orthodox, the left hand leading and a little lower, the right by the chin;
-    // a tired man's hands drop and he breathes with his whole body
-    let tired = (1.0 - f.stamina / (TIRED * 2.0)).clamp(0.0, 1.0);
-    let bob = 0.012 * (t * 5.2).sin() + tired * 0.02 * (t * 3.1).sin();
+    // a winded man's hands drop and he breathes with his whole body, slow and deep, the
+    // shoulders heaving (the wind the HUD no longer spells out for the other man)
+    let tired = (1.0 - f.stamina / 0.5).clamp(0.0, 1.0);
+    let breath = (t * 3.0).sin();
+    let bob = 0.012 * (t * 5.2).sin() + tired * 0.035 * breath;
     let drop = 0.13 * tired;
     let mut l = v3(0.13, 1.34 - drop + bob, 0.40);
     let mut r = v3(-0.11, 1.41 - drop - bob * 0.5, 0.24);
-    let (mut lean, mut twist, mut side, mut crouch) = (0.07 + 0.06 * tired, -0.26, 0.0, 0.035 + 0.02 * tired);
-    let mut head = (0.2, -0.04);
+    let (mut lean, mut twist, mut side, mut crouch) = (0.07 + 0.06 * tired + 0.05 * tired * (0.5 + 0.5 * breath), -0.26, 0.0, 0.035 + 0.02 * tired);
+    let mut head = (0.2, -0.04 - 0.05 * tired);
     let mut w = [1.0f32, 1.0];
+    // a worn guard: the hands sit lower and wider, and lower still held up tight
+    let worn = (1.0 - f.guard).clamp(0.0, 1.0);
     if f.block {
-        // tight: both fists at the brow, elbows in, chin down
-        l = v3(0.075, 1.50, 0.25);
-        r = v3(-0.075, 1.50, 0.23);
+        // tight: both fists at the brow, elbows in, chin down; as the guard wears the arms
+        // tire, the fists come down off the brow and open out, and they shake
+        let shake = 0.012 * worn * (t * 13.0).sin();
+        l = v3(0.075 + 0.06 * worn, 1.50 - 0.16 * worn + shake, 0.25 - 0.04 * worn);
+        r = v3(-0.075 - 0.06 * worn, 1.50 - 0.16 * worn - shake, 0.23 - 0.04 * worn);
         lean += 0.07;
         crouch += 0.03;
         head.1 -= 0.14;
+    } else if worn > 0.6 {
+        let k = (worn - 0.6) / 0.4;
+        l.y -= 0.08 * k;
+        r.y -= 0.08 * k;
+    }
+    // rocked: a dazed man's head does not sit still, the hands sag and he sways on his legs
+    let dazed = smooth01((f.daze - 0.3) / 0.6);
+    if dazed > 0.0 {
+        side += 0.07 * dazed * (t * 2.1).sin();
+        twist += 0.06 * dazed * (t * 1.7).sin();
+        head.0 += 0.15 * dazed * (t * 1.9).sin();
+        head.1 -= 0.1 * dazed;
+        l.y -= 0.08 * dazed;
+        r.y -= 0.08 * dazed;
+        crouch += 0.03 * dazed;
     }
     if let Some(mv) = f.mv {
         let sp = mv.spec();
-        // a short draw back, the hand goes out fast, and comes back slower
-        let ext = if f.mv_t < sp.hit { smooth01((f.mv_t / sp.hit - 0.2) / 0.8) } else { 1.0 - smooth01((f.mv_t - sp.hit) / (sp.total - sp.hit)) };
-        let pre = if f.mv_t < sp.hit { (f.mv_t / sp.hit * PI).sin() * (1.0 - ext) } else { 0.0 };
+        let u = f.mv_t / sp.hit;
+        // a heavy punch: the wind-up first (`WIND_UP` of the way, the shoulder back, the weight
+        // shifted, so that it can be read), then the hand goes out fast; the jab and the shove
+        // only a short draw back. Each comes back slower than it went.
+        let (ext, pre) = if f.mv_t >= sp.hit {
+            (1.0 - smooth01((f.mv_t - sp.hit) / (sp.total - sp.hit)), 0.0)
+        } else if mv.heavy() {
+            let ext = smooth01((u - WIND_UP) / (1.0 - WIND_UP));
+            (ext, smooth01(u / WIND_UP) * (1.0 - ext))
+        } else {
+            let ext = smooth01((u - 0.2) / 0.8);
+            (ext, (u * PI).sin() * (1.0 - ext))
+        };
         match mv {
             Move::Jab => {
                 l = mix(l, v3(0.03, 1.46, 0.98), ext) + v3(0.0, 0.0, -0.05) * pre;
@@ -425,26 +476,31 @@ pub fn pose(f: &Fighter, t: f32) -> Option<BoxPose> {
                 lean += 0.05 * ext;
             }
             Move::Cross => {
-                r = mix(r, v3(0.0, 1.45, 1.02), ext) + v3(-0.03, 0.0, -0.08) * pre;
+                // the rear hand cocked back by the ear, the shoulder turned away, sat down on it
+                r = mix(r, v3(0.0, 1.45, 1.02), ext) + v3(-0.05, 0.03, -0.17) * pre;
                 l = mix(l, v3(0.1, 1.45, 0.24), ext);
-                twist += 0.62 * ext - 0.1 * pre;
-                lean += 0.14 * ext;
+                twist += 0.62 * ext - 0.3 * pre;
+                lean += 0.14 * ext - 0.06 * pre;
+                crouch += 0.04 * pre;
             }
             Move::Hook => {
-                // out to the side with the elbow up, then round and through
+                // out to the side with the elbow up and the weight on the lead leg, then round
+                // and through
                 let wind = v3(0.44, 1.42, 0.30);
                 let end = v3(-0.12, 1.46, 0.62);
                 l = if ext < 0.5 { mix(l, wind, smooth01(ext * 2.0).max(pre)) } else { mix(wind, end, smooth01(ext * 2.0 - 1.0)) };
-                twist += 0.22 * pre - 0.55 * ext;
+                twist += 0.32 * pre - 0.55 * ext;
                 lean += 0.05 * ext;
-                side -= 0.08 * ext;
+                side += 0.07 * pre - 0.08 * ext;
+                crouch += 0.04 * pre;
             }
             Move::Body => {
-                r = mix(r, v3(-0.02, 1.02, 0.92), ext) + v3(-0.04, -0.05, -0.08) * pre;
+                // dips and draws the rear hand down and back before he digs it in
+                r = mix(r, v3(-0.02, 1.02, 0.92), ext) + v3(-0.05, -0.12, -0.12) * pre;
                 l = mix(l, v3(0.1, 1.46, 0.26), ext);
                 crouch += 0.17 * ext.max(pre);
-                lean += 0.26 * ext;
-                twist += 0.45 * ext;
+                lean += 0.26 * ext + 0.08 * pre;
+                twist += 0.45 * ext - 0.2 * pre;
             }
             Move::Shove => {
                 l = mix(l, v3(0.15, 1.30, 0.84), ext) + v3(0.0, 0.0, -0.08) * pre;
@@ -576,6 +632,40 @@ mod tests {
         assert!(f.stamina > 0.9, "eight seconds with his hands down: {}", f.stamina);
     }
 
+    /// The heavy punches can be read: from the first of the wind-up to the moment it lands is
+    /// about a quarter to a third of a second for every man who throws them (the book's `hit`
+    /// by his `pace`), the jab is quicker than any of them, and through the wind-up the hand
+    /// that will land is drawn back, not yet on its way.
+    #[test]
+    fn a_heavy_punch_shows_its_wind_up_before_it_lands() {
+        for style in [Style::Boxer, Style::Ladjo, Style::Brawler, Style::BigLad] {
+            let pace = style.spec().pace;
+            for mv in [Move::Cross, Move::Hook, Move::Body] {
+                let secs = mv.spec().hit * pace;
+                assert!((0.245..=0.39).contains(&secs), "{} {}: {secs:.3} s from wind-up to landing", style.spec().name, mv.spec().name);
+                assert!(Move::Jab.spec().hit * pace < secs * 0.7);
+            }
+        }
+        let mut f = Fighter::hostile(Style::Boxer);
+        f.stance = 1.0;
+        let rest = pose(&f, 0.0).unwrap();
+        for (mv, hand) in [(Move::Cross, 1), (Move::Body, 1)] {
+            let mut g = f.clone();
+            g.throw(mv);
+            g.mv_t = mv.spec().hit * WIND_UP * 0.95;
+            assert!(g.winding() > 0.9);
+            let p = pose(&g, 0.0).unwrap();
+            assert!(p.hands[hand].z < rest.hands[hand].z - 0.05, "{}: the hand is drawn back in the wind-up ({:.2} against {:.2})", mv.spec().name, p.hands[hand].z, rest.hands[hand].z);
+        }
+        let mut g = f.clone();
+        g.throw(Move::Hook);
+        g.mv_t = Move::Hook.spec().hit * WIND_UP * 0.95;
+        assert!(pose(&g, 0.0).unwrap().hands[0].x > rest.hands[0].x + 0.2, "the hook's elbow goes out first");
+        let mut j = f.clone();
+        j.throw(Move::Jab);
+        assert_eq!(j.winding(), 0.0, "a jab has no wind-up to read");
+    }
+
     #[test]
     fn every_state_poses_within_an_arms_reach_and_without_nonsense() {
         let mut states = vec![];
@@ -605,6 +695,16 @@ mod tests {
         f.stagger = 0.5;
         f.broken = 0.5;
         f.rise = RISE;
+        states.push(f);
+        // winded, rocked, a guard worn through and held up
+        let mut f = Fighter::hostile(Style::Boxer);
+        f.stance = 1.0;
+        f.stamina = 0.0;
+        f.daze = 0.95;
+        f.guard = 0.05;
+        f.block = true;
+        states.push(f.clone());
+        f.block = false;
         states.push(f);
         for f in &states {
             let p = pose(f, 1.3).expect("a fighter with his hands up has a pose");

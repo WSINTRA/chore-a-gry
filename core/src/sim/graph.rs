@@ -134,6 +134,38 @@ pub(crate) fn leave(from: u32, to: u32, d: f32) -> (P, f32) {
     }
 }
 
+/// Is the way from junction `f` through `t` on to `k` a hairpin: back round by more than 120
+/// degrees, between two roads that leave the junction close together? (From Seam Row on to Bank
+/// Top north at their fork the way through ran over the wedge of houses between them, and the
+/// traffic that took it hit the end wall: `sim::traffic_tests`.)
+pub(crate) fn hairpin(f: i32, t: i32, k: i32) -> bool {
+    let n = roads::net();
+    let ok = |q: i32| q >= 0 && (q as usize) < n.nodes.len();
+    if !ok(f) || !ok(t) || !ok(k) || k == f {
+        return false;
+    }
+    let (Some(e1), Some(e2)) = (n.edge_between(f as u32, t as u32), n.edge_between(t as u32, k as u32)) else { return false };
+    let (a, b) = (&n.edges[e1 as usize], &n.edges[e2 as usize]);
+    let (fwd1, fwd2) = (a.a == f as u32, b.a == t as u32);
+    // the headings in at the junction's mouth and out of the next road's
+    let h_in = n.lane(e1, if fwd1 { a.len - a.tb } else { a.ta }, fwd1).1;
+    let h_out = n.lane(e2, if fwd2 { b.ta } else { b.len - b.tb }, fwd2).1;
+    wrap_angle(h_out - h_in).abs() > 120f32.to_radians()
+}
+
+/// Is car `b` right in front of car `a`, nose, middle or tail, close enough to stop it?
+pub(super) fn in_front_of(a: &Car, b: &Car) -> bool {
+    let (fx, fz) = (a.h.sin(), a.h.cos());
+    let reach = a.kind.spec().len * 0.5 + 4.0;
+    let half = b.kind.spec().len * 0.5 - 0.3;
+    [0.0, half, -half].iter().any(|f| {
+        let (x, z) = b.local(0.0, *f);
+        let (rx, rz) = (x - a.x, z - a.z);
+        let (ahead, lat) = (rx * fx + rz * fz, -rx * fz + rz * fx);
+        ahead > 0.5 && ahead < reach && lat.abs() < 1.9
+    })
+}
+
 /// What an untroubled driver does on the road the car is on, m/s.
 pub(super) fn cruise(ai: &Ai) -> f32 {
     let n = roads::net();
@@ -205,6 +237,33 @@ impl Sim {
         if self.cars.iter().enumerate().any(|(k, o)| k != i && through(o) && o.ai.as_ref().is_some_and(|b| b.ti == ai.ti && b.ni == ai.ni && b.fi != ai.fi)) {
             return true;
         }
+        // and whatever the roads, first come first served. It waits for a car from another arm
+        // that is on the move and nearer the junction than it is (in it, or at its own mouth);
+        // for one stood at or in the junction that got there first (the lower number: with no
+        // order among those stood, they all set off together and met in the middle, from four
+        // arms at once at a crossroads of the High Street, and locked it solid); and
+        // for one still in it on its way out, unless that one is going out down this car's arm
+        // or ahead of it down the same road. Never for one that this car is itself in the way
+        // of: that one cannot go first. On roads of a rank, two that came to a crossroads
+        // together went into it together and into each other (`sim::traffic_tests`).
+        if node.kind != NodeKind::Roundabout {
+            let box_r = (ed.len - lg.mouth) + 3.0;
+            let first = |k: usize, o: &Car| {
+                let Some(b) = o.ai.as_ref() else { return false };
+                if o.driver != Driver::Ai || in_front_of(o, c) {
+                    return false;
+                }
+                let d = (o.x - node.x).hypot(o.z - node.z);
+                let coming = b.ti == ai.ti
+                    && b.fi != ai.fi
+                    && if o.speed() >= 1.0 { d < mine - 0.5 || d < mine + 0.5 && k < i } else { d < mine + 4.0 && o.id < c.id };
+                let leaving = b.fi == ai.ti && b.ti != ai.fi && b.ti != ai.ni && d < box_r && o.speed() >= 1.0;
+                coming || leaving
+            };
+            if self.cars.iter().enumerate().any(|(k, o)| k != i && first(k, o)) {
+                return true;
+            }
+        }
         let best = node.out.iter().map(|o| n.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
         if node.kind != NodeKind::Roundabout && ed.class.rank() <= best {
             return false;
@@ -257,10 +316,23 @@ impl Sim {
             let col = if trap { [0, 0, 1, 2, 3, 1][self.rng.idx(6)] } else { CAR_COLORS[self.rng.idx(12)] };
             let id = self.spawn_car(kind, p[0], p[1], hd, col);
             let (from, to) = if fwd { (ed.a, ed.b) } else { (ed.b, ed.a) };
-            let (nn, nc) = neighbors(to as i32, 0);
+            // (on to a road that goes somewhere, as `Sim::pick_next` chooses: given any way on,
+            // cars were set off into dead ends and turned round at their ends into the walls
+            // and each other, `sim::traffic_tests`; where the only road that goes somewhere is
+            // the way back, any other way on, as there)
+            let (mut nn, mut nc) = crate::world::through_neighbors(to as i32, 0);
+            if nn[..nc].iter().all(|k| k.0 == from as i32) {
+                (nn, nc) = neighbors(to as i32, 0);
+            }
             let mut next = nn[self.rng.idx(nc)];
             if next.0 == from as i32 {
                 next = nn[(nn.iter().position(|k| *k == next).unwrap() + 1) % nc];
+            }
+            // (and not round a hairpin when there is another way: `hairpin`)
+            if hairpin(from as i32, to as i32, next.0) {
+                if let Some(k) = nn[..nc].iter().find(|k| k.0 != from as i32 && !hairpin(from as i32, to as i32, k.0)) {
+                    next = *k;
+                }
             }
             // (not on to a road a story scene keeps clear, when there is another way)
             if self.closed_between_to(to as i32, next.0, trap) {
@@ -320,6 +392,8 @@ impl Sim {
             let (mut x, mut z) = (p[0], p[1]);
             self.world.collide_circle(&mut x, &mut z, 0.45);
             let i = self.spawn_human(HKind::Ped, x, z);
+            // (who walks here: the townsfolk of this part of the town)
+            self.humans[i].look = super::folk_look(self.humans[i].look, x, z);
             let toward_b = self.rng.chance(0.5) as i32;
             self.humans[i].node = Some((e as i32, side, toward_b, s as i32));
             self.humans[i].beach = false;
