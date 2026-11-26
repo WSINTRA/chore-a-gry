@@ -186,6 +186,29 @@ fn tr(x: f32, y: f32, z: f32) -> Matrix4<f32> {
     Matrix4::new_translation(&v3(x, y, z))
 }
 
+/// Tests: every shop front a parade has built, (x, z of its middle, the way it faces, the front),
+/// for `graph::tests::no_shop_front_twice_side_by_side`.
+#[cfg(test)]
+pub(crate) static FRONTS: std::sync::Mutex<Vec<(f32, f32, f32, f32, usize)>> = std::sync::Mutex::new(Vec::new());
+
+/// A key for something at (`x`, `z`) in frame `f`: the same wherever the town is built from,
+/// whatever order things are built in (by where it is, to half a metre).
+fn spot_key(f: &F, x: f32, z: f32, salt: u32) -> u32 {
+    let (wx, wz) = f.p(x, z);
+    hash((wx * 2.0).round() as i32, (wz * 2.0).round() as i32, salt)
+}
+
+/// One of the agents' boards (`tex/decals.rs`) from `key`: for an empty shop mostly one that
+/// says SHOP or OFFICES TO LET, otherwise one for a flat or a house.
+fn pick_board(key: u32, shop: bool) -> usize {
+    let fits = |i: usize| if shop { decals::board_for_shop(i) || key % 5 < 2 } else { !decals::board_for_shop(i) };
+    let mut i = (key % decals::BOARDS as u32) as usize;
+    while !fits(i) {
+        i = (i + 1) % decals::BOARDS;
+    }
+    i
+}
+
 impl Gen {
     // ----- primitives -----
 
@@ -348,6 +371,50 @@ impl Gen {
         self.p.tex(t).quad([f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), f.v(b.0, y1, b.1), f.v(a.0, y1, a.1)], [(ua, v1), (ub, v1), (ub, v0), (ua, v0)]);
         dress::front_light(&mut self.p, slot, f.v(a.0, y0, a.1), f.v(b.0, y0, b.1), y1 - y0);
         self.plinth(f, a, b, y0);
+    }
+
+    /// A picture from the decals' atlas (`tex/decals.rs`) laid on the wall from `a` to `b` (its
+    /// ends as `fac` takes them: left to right as the wall is seen), `w` x `h` metres, its middle
+    /// `along` metres from `a`, its foot `y` up, `out` metres proud of the wall.
+    #[allow(clippy::too_many_arguments)]
+    fn decal(&mut self, f: &F, uv: (f32, f32, f32, f32), a: (f32, f32), b: (f32, f32), along: f32, y: f32, w: f32, h: f32, out: f32) {
+        let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+        let l = dx.hypot(dz).max(1e-3);
+        let (ux, uz) = (dx / l, dz / l);
+        // (the wall's face looks out to the right of the way from `a` to `b`, seen from above)
+        let (nx, nz) = (-uz, ux);
+        let c = (a.0 + ux * along + nx * out, a.1 + uz * along + nz * out);
+        let (p0, p1) = ((c.0 - ux * w * 0.5, c.1 - uz * w * 0.5), (c.0 + ux * w * 0.5, c.1 + uz * w * 0.5));
+        let (u0, v0, u1, v1) = uv;
+        self.p.tex(T_DECALS).quad([f.v(p0.0, y, p0.1), f.v(p1.0, y, p1.1), f.v(p1.0, y + h, p1.1), f.v(p0.0, y + h, p0.1)], [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]);
+    }
+
+    /// An estate agent's board (`decals::board_uv`, board `i`) screwed to the wall from `a` to
+    /// `b`, on a backing two centimetres thick: its middle `along` metres from `a`, its foot `y` up.
+    fn agent_board(&mut self, f: &F, a: (f32, f32), b: (f32, f32), along: f32, y: f32, i: usize) {
+        let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+        let l = dx.hypot(dz).max(1e-3);
+        let (ux, uz) = (dx / l, dz / l);
+        let (nx, nz) = (-uz, ux);
+        let hw = decals::BOARD_W * 0.5;
+        let c = (a.0 + ux * along, a.1 + uz * along);
+        let ends = [(c.0 - ux * hw, c.1 - uz * hw), (c.0 + ux * hw, c.1 + uz * hw)];
+        let (mut x0, mut z0, mut x1, mut z1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for e in ends {
+            for o in [0.0, 0.022] {
+                let (x, z) = (e.0 + nx * o, e.1 + nz * o);
+                (x0, z0, x1, z1) = (x0.min(x), z0.min(z), x1.max(x), z1.max(z));
+            }
+        }
+        self.cbox(f, 0x6e6c66, x0, z0, x1, z1, y, y + decals::BOARD_H);
+        self.decal(f, decals::board_uv(i), a, b, along, y, decals::BOARD_W, decals::BOARD_H, 0.025);
+    }
+
+    /// Piece of graffiti `i` (`decals::tag_uv`) sprayed on the wall from `a` to `b`, at `scale`
+    /// of its cell: its middle `along` metres from `a`, its foot `y` up.
+    #[allow(clippy::too_many_arguments)]
+    fn graffiti(&mut self, f: &F, a: (f32, f32), b: (f32, f32), along: f32, y: f32, i: usize, scale: f32) {
+        self.decal(f, decals::tag_uv(i), a, b, along, y, decals::TAG_W * scale, decals::TAG_H * scale, 0.012);
     }
 
     /// Wall whose foot follows the ground from a to b, standing from `h0` to `h1` above it.
@@ -1098,6 +1165,7 @@ impl Gen {
         let (w, d) = (bx as f32 * 6.0, bz as f32 * 6.0);
         let base = 3.2;
         let cols: Vec<usize> = (0..2 * (bx + bz)).map(|_| if self.rng.chance(0.4) { F_TOWER_B } else { F_TOWER_A }).collect();
+        self.tower_tags(f, w, d);
         for fl in 0..=floors {
             let (y0, y1) = if fl == 0 { (0.0, base) } else { (base + (fl - 1) as f32 * 2.8, base + fl as f32 * 2.8) };
             for b in 0..bx {
@@ -1126,6 +1194,41 @@ impl Gen {
         // entrance canopy
         self.cbox(f, 0x8d8b84, w / 2.0 - 3.0, -2.2, w / 2.0 + 3.0, 0.0, 2.9, 3.1);
         self.coll(f, 0.0, 0.0, w, d, h + 3.2, true);
+    }
+
+    /// The tags round the foot of a tower block `w` x `d`: on a few of the ground floor's bays,
+    /// picked by where each bay is, never two bays side by side (round the corners too) and never
+    /// the same tag twice on one block. (The bays' own texture, `F_TOWER_BASE`, painted the same
+    /// "NE" on every one.)
+    fn tower_tags(&mut self, f: &F, w: f32, d: f32) {
+        // the bays round the block from the front's left end as it is seen, each left to right
+        let mut ring: Vec<((f32, f32), (f32, f32))> = vec![];
+        let (nx, nz) = ((w / 6.0).round() as usize, (d / 6.0).round() as usize);
+        ring.extend((0..nx).rev().map(|b| ((b as f32 * 6.0 + 6.0, 0.0), (b as f32 * 6.0, 0.0))));
+        ring.extend((0..nz).map(|b| ((0.0, b as f32 * 6.0), (0.0, b as f32 * 6.0 + 6.0))));
+        ring.extend((0..nx).map(|b| ((b as f32 * 6.0, d), (b as f32 * 6.0 + 6.0, d))));
+        ring.extend((0..nz).rev().map(|b| ((w, b as f32 * 6.0 + 6.0), (w, b as f32 * 6.0))));
+        let key = |&(a, b): &((f32, f32), (f32, f32))| spot_key(f, (a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5, 4105);
+        let tagged = |h: u32| h % 100 < 32;
+        let first = ring.first().map_or(false, |r| tagged(key(r)));
+        let (mut was, mut used) = (false, vec![]);
+        for (k, bay) in ring.iter().enumerate() {
+            let h = key(bay);
+            if was || !tagged(h) || (k + 1 == ring.len() && first) {
+                was = false;
+                continue;
+            }
+            let mut i = ((h / 100) % decals::TAGS as u32) as usize;
+            while used.contains(&i) {
+                i = (i + 1) % decals::TAGS;
+            }
+            used.push(i);
+            was = true;
+            let scale = 0.75 + ((h >> 12) % 30) as f32 / 100.0;
+            let half = 0.95 * scale + 0.15;
+            let along = half + ((h >> 16) % 100) as f32 / 100.0 * (6.0 - 2.0 * half);
+            self.graffiti(f, bay.0, bay.1, along, 0.3 + ((h >> 24) % 50) as f32 / 100.0, i, scale);
+        }
     }
 
     /// Deck-access maisonette slab.
@@ -1208,12 +1311,30 @@ impl Gen {
             };
             slots.push(s);
             self.fac(f, s, (x1, 0.0), (x0, 0.0), 0.0, 3.6, false);
+            #[cfg(test)]
+            {
+                let (c, o) = (f.p((x0 + x1) * 0.5, 0.0), f.p((x0 + x1) * 0.5, -1.0));
+                FRONTS.lock().unwrap().push((c.0, c.1, o.0 - c.0, o.1 - c.1, s));
+            }
             for u in 0..uppers {
                 let (y0, y1) = (3.6 + u as f32 * 3.0, 3.6 + (u + 1) as f32 * 3.0);
-                let up = if (b + u) % 3 == 0 { F_SHOP_UP_B } else { F_SHOP_UP_A };
+                // (which flats have the buff brick and a light on, by where they are)
+                let up = if spot_key(f, x0 + 3.0, y0, 4101) % 3 == 0 { F_SHOP_UP_B } else { F_SHOP_UP_A };
                 self.fac(f, up, (x1, 0.0), (x0, 0.0), y0, y1, b % 2 == 1);
                 self.fac(f, F_SHOP_UP_B, (x0, d), (x1, d), y0, y1, b % 2 == 0);
             }
+            if s == F_SHOP_SHUT {
+                self.empty_shop(f, x0, x1);
+            }
+        }
+        // a flat to let over the shops now and then, never more than one a parade, and none over
+        // a parade that has an empty shop to let already
+        let key = spot_key(f, 0.0, 0.0, 4102);
+        if uppers > 0 && !slots.contains(&F_SHOP_SHUT) && (key % 100) < (bays as u32 * 12).min(50) {
+            let b = (key / 100) as usize % bays;
+            let (x0, x1) = (b as f32 * 6.0, (b + 1) as f32 * 6.0);
+            let i = pick_board(key / 997, false);
+            self.agent_board(f, (x1, 0.0), (x0, 0.0), 3.0, 3.6 + 3.0 - 1.72, i);
         }
         self.wall(f, T_BRICK, (0.0, d), (w, d), 0.0, 3.6);
         self.wall(f, T_BRICK, (0.0, 0.0), (0.0, d), 0.0, h);
@@ -1229,6 +1350,28 @@ impl Gen {
         self.cbox(f, 0x9a978f, -0.2, -2.2, w + 0.2, 0.0, 3.5, 3.68);
         self.coll(f, 0.0, 0.0, w, d, h + 0.3, true);
         slots
+    }
+
+    /// An empty shop (`F_SHOP_SHUT`) in the bay from `x0` to `x1` of a parade's front: an
+    /// agent's board on its blank fascia, and as often as not a tag or two on the shutter, each
+    /// picked by where the shop is.
+    fn empty_shop(&mut self, f: &F, x0: f32, x1: f32) {
+        let key = spot_key(f, (x0 + x1) * 0.5, 0.0, 4103);
+        let (a, b) = ((x1, 0.0), (x0, 0.0));
+        self.agent_board(f, a, b, 2.2 + (key % 5) as f32 * 0.4, 2.9, pick_board(key / 5, true));
+        let n = (key / 600) % 3;
+        let mut last = usize::MAX;
+        for k in 0..n {
+            let h = hash(key as i32, k as i32, 4104);
+            let mut i = (h % decals::TAGS as u32) as usize;
+            if i == last {
+                i = (i + 1) % decals::TAGS;
+            }
+            last = i;
+            let scale = 0.6 + ((h >> 8) % 30) as f32 / 100.0;
+            let along = 0.4 + 0.95 * scale + k as f32 * 2.4 + ((h >> 16) % 100) as f32 / 100.0 * 1.2;
+            self.graffiti(f, a, b, along.min(5.7 - 0.95 * scale), 0.3 + ((h >> 24) % 60) as f32 / 100.0, i, scale);
+        }
     }
 
     /// The yard doors and bins behind a parade, each on the ground where it stands: the parade
@@ -1263,14 +1406,37 @@ impl Gen {
         });
     }
 
-    fn shed(&mut self, f: &F, bays: usize, d: f32) {
+    /// An industrial shed of `bays` 12 m units, `d` deep; `tags`: a tag now and then on the
+    /// brick under the cladding (not on a farm's).
+    fn shed(&mut self, f: &F, bays: usize, d: f32, tags: bool) {
         let base = self.level(f, 0.0, 0.0, bays as f32 * 12.0, d);
-        self.lifted(base, |g| g.shed0(f, bays, d));
+        self.lifted(base, |g| g.shed0(f, bays, d, tags));
     }
-    fn shed0(&mut self, f: &F, bays: usize, d: f32) {
+    fn shed0(&mut self, f: &F, bays: usize, d: f32, tags: bool) {
         let w = bays as f32 * 12.0;
+        let mut last = usize::MAX;
         for b in 0..bays {
-            self.fac(f, F_IND, ((b + 1) as f32 * 12.0, 0.0), (b as f32 * 12.0, 0.0), 0.0, 6.0, b % 2 == 1);
+            let (a, e) = (((b + 1) as f32 * 12.0, 0.0), (b as f32 * 12.0, 0.0));
+            self.fac(f, F_IND, a, e, 0.0, 6.0, b % 2 == 1);
+            // (the unit's texture painted the same "DAZ" on every one: V43) a tag on the brick
+            // left of the roller door on about one unit in three, by where it is, never the same
+            // as the unit's beside it
+            let h = spot_key(f, b as f32 * 12.0 + 6.0, 0.0, 4106);
+            if tags && h % 100 < 35 {
+                let mut i = ((h / 100) % decals::TAGS as u32) as usize;
+                if i == last {
+                    i = (i + 1) % decals::TAGS;
+                }
+                last = i;
+                let scale = 0.55 + ((h >> 12) % 20) as f32 / 100.0;
+                // the space left of the door as the texture is painted (`industrial`), mirrored on
+                // the flipped units
+                let x = 0.3 + 0.95 * scale + ((h >> 16) % 100) as f32 / 100.0 * (3.4 - 0.6 - 1.9 * scale);
+                let along = if b % 2 == 1 { 12.0 - x } else { x };
+                self.graffiti(f, a, e, along, 0.2 + ((h >> 24) % 30) as f32 / 100.0, i, scale);
+            } else {
+                last = usize::MAX;
+            }
         }
         // one shed in three has gone to rust (by where it stands: no draw from the generator)
         let (sx, sz) = f.p(0.0, 0.0);

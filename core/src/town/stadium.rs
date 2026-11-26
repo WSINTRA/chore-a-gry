@@ -686,22 +686,15 @@ pub(super) fn car_park(g: &mut Gen, n: &crate::roads::Net, poly: &[[f32; 2]], x0
                 if inside(mid.0, mid.1, 3.0) && inside_tile(f.p(mid.0, mid.1)) {
                     g.gline(&f, line, (x, zr), (x, zr + 5.0), 0.1, 0.13);
                     g.gline(&f, line, (x + 2.5, zr), (x + 2.5, zr + 5.0), 0.1, 0.13);
-                    // now and then a car left in it, keyed by where the bay is
+                    // now and then a car left in it, keyed by where the bay is: one of the
+                    // town's own parked cars (`Cell::parked`, made a real car by the
+                    // simulation, as the supermarkets' are), nose in to the line it shares with
+                    // the row behind
                     let (wx, wz) = f.p(mid.0, mid.1);
                     let h = hash((wx * 10.0) as i32, (wz * 10.0) as i32, 1901);
-                    if h % 100 < 22 {
-                        let col = [0x8a1a1a, 0x1d3a6a, 0xc8c8c0, 0x2a2a2a, 0x3a5a3a, 0x9a8a6a][(h >> 8) as usize % 6];
-                        on_ground(g, wx, wz, |g| {
-                            let m = f.mat(mid.0, 0.0, mid.1);
-                            g.p.col(col).cuboid_m(&(m * tr(0.0, 0.62, 0.0)), v3(1.7, 0.75, 4.1), (1.0, 1.0, 1.0));
-                            g.p.col(col).cuboid_m(&(m * tr(0.0, 1.22, 0.2)), v3(1.55, 0.5, 2.2), (1.0, 1.0, 1.0));
-                            g.p.gloss(0x2a3440).cuboid_m(&(m * tr(0.0, 1.22, 0.2)), v3(1.57, 0.38, 2.0), (1.0, 1.0, 1.0));
-                            for (ox, oz) in [(-0.8f32, -1.3f32), (0.8, -1.3), (-0.8, 1.3), (0.8, 1.3)] {
-                                g.p.col(DARK).cuboid_m(&(m * tr(ox, 0.32, oz)), v3(0.22, 0.64, 0.64), (1.0, 1.0, 1.0));
-                            }
-                        });
-                        let (cx, cz) = (wx, wz);
-                        g.c.colliders.push(Collider { min_x: cx - 1.6, max_x: cx + 1.6, min_z: cz - 1.6, max_z: cz + 1.6, h: ground_y(cx, cz) + 1.5, los: false });
+                    if h % 100 < 16 {
+                        let heading = if side == 0.0 { f.heading() } else { f.heading() + std::f32::consts::PI };
+                        g.c.parked.push((wx, wz, heading));
                     }
                 }
                 x += 2.5;

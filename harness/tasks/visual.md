@@ -580,12 +580,18 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   `core/src/town/graph.rs` `build_site` `"farm"` arm (`g.terrace_row`, `g.shed`); `town.rs`
   `shed`. Fixed when: a detached farmhouse, a barn with a big opening (or a Dutch barn with bales)
   and a door, yard clutter, and no two farms alike (hash on the place). Size M. Priority **High**.
-- [ ] **V39 The stadium car park's cars are coloured boxes.** In Beck Lane Ground's car park the
+- [x] **V39 The stadium car park's cars are coloured boxes.** In Beck Lane Ground's car park the
   parked cars are two stacked cuboids with box wheels in six flat colours, next to the real car
   models on Beckfoot Road. Repro: scenario `stadium` `05-away-end-and-car-park`; patrol `--repro
   sweep1 road-beckfoot-road-27-607-1089 aerial` (`030`, `031` aerial). Likely
   `core/src/town/stadium.rs` `car_park` (the `cuboid_m` cars). Fixed when: the bays use the
   parked-car models (`parking`, as the supermarkets' do) or are left empty. Size S. Priority Med.
+  Done: `stadium::car_park` no longer builds the box cars or their colliders; a bay picked by the
+  hash of where it is (16 in 100, was 22: the cars are real now, and two side by side are thinned
+  by the simulation's 5 m rule) puts a spot in `Cell::parked`, nose in to the line it shares with
+  the row behind, which the simulation makes one of the town's own parked cars, as the
+  supermarkets' and the quarry's are: the Blender models in their paint, solid to drive into, and
+  stealable.
 - [ ] **V43 Copy-paste on facades: TO LET bay after bay, the same "NE" tag on every tower base.**
   `F_SHOP_UP_B` carries a red TO LET board and is the back of every parade bay and every
   deck-flat bay and one front bay in three, so a parade shows a row of identical red boards
@@ -596,7 +602,40 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   `214`); scenario `shopfronts` `12-parade-wide`. Likely `core/src/tex.rs` `shop_upper`,
   `tower_base` (board-less and tag-less variants) and `core/src/town.rs` `parade0`, `deck_flats0`,
   `tower0` (pick by hash: at most one board a row, one tag a block). Fixed when: no two
-  neighbouring bays carry the same board or tag. Size S. Priority Med.
+  neighbouring bays carry the same board or tag. Size S. Priority Med. Done: the boards and the
+  tags are no longer painted into facade slots but are pictures of their own in a new generated
+  atlas at the end of the slots, `T_DECALS` (`core/src/tex/decals.rs`, cut out): sixteen agents'
+  boards (TO LET, FOR SALE, SHOP TO LET, OFFICES TO LET, FLAT TO LET, LET, SOLD, UNDER OFFER in
+  three layouts and a dozen colours, for made-up agents named after Skelby's own places or
+  invented partnerships: Skelby Lettings, Staithe Estates, Howe Bank Lets, Beckfoot Homes,
+  Braithwaite & Coe, Gowland Hepple, Kirkup Dobson, Carr & Moorey, Beecroft & Son) and
+  thirty-two pieces of graffiti (throw-ups, chrome pieces, joined-up tags with drips, block
+  letters with drop shadows, felt-tip messages like "TEZ WOZ ERE" and "KEV 4 SHAZ"; short
+  made-up names, no real writer or crew, nothing offensive), some fresh, some faded and wearing
+  through. `F_SHOP_UP_B` lost its board (it keeps the buff brick and the lit window),
+  `F_TOWER_BASE` its tag, `F_IND` its "DAZ", the empty shop (`F_SHOP_SHUT`) its fascia's TO LET (a ghost of the old
+  name now) and its two shutter tags. `town.rs`: `Gen::decal`, `agent_board` (a board on a 2 cm
+  backing), `graffiti`; everything picked by `spot_key`, a hash of where it is, never by an
+  index: a parade gets at most one board over its flats (more likely the longer it is, none when
+  it has an empty shop), an empty shop a SHOP or OFFICES board on its fascia and up to two
+  different tags on its shutter, and a tower block tags on about a third of its ground-floor bays
+  round all four sides, never two bays side by side (round the corner too), never the same tag
+  twice on a block (`tower_tags`). The industrial unit (`F_IND`) painted the same "DAZ" on every
+  unit of every shed (and the farms' barns): gone from the texture, and a tag on the brick of
+  about one unit in three instead, never the same as its neighbour's, none on a farm's barn
+  (`shed0`). The flats over a parade take the buff brick by where each is,
+  not every third bay. Fewer empty shops: the estates' list had two in fifteen, the second is the
+  charity shop now (44 empty of 685 fronts in the town). The same front twice side by side: a
+  single shop's left-hand neighbour is now found across a short gap or a bend (`graph::row_shop`),
+  where rows had been counted as two and four pairs stood side by side (two kebab shops, two
+  Cheggs, two Cedar Grills, two empty shops); test `no_shop_front_twice_side_by_side` builds the
+  town and finds none. The match-day fans (V55's "identical kit"): each fan's look is picked by
+  where their spot is (`Sim::fan_look`), one in four in the club's shirt and one in ten in the
+  away side's, the rest in their own clothes over the ten passers-by's models (and so their faces
+  and skin), at heights of their own, and nobody dressed as a fan within 4.5 m already is (it was
+  one in three in the same shirt and shorts, from the game's random numbers). Goldens: atlas 1
+  and 2 re-blessed, `T_DECALS` and `T_BURNT` added at the end; tiles the heights, howe bank
+  estate, whinney garth shops, market place and st hilda's church near (far as they were).
 - [ ] **V44 Place-name boards and street plates are in a dot-matrix bitmap font.** The green
   boards naming places ("Whinney Garth Shops", "Howe Bank Parade", "Staithe Fisheries", "Howe Hill
   Cemetery", "Pigeon Bank Allotments", "St Hilda's Church") and the street plates ("OPAL ROW")
@@ -619,13 +658,21 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   (`056`). Likely `core/src/town/graph.rs` `"gasworks"` (`Gen::gas_holder`) and the power
   station's builder in `town/places.rs`. Fixed when: the holder has its guide frame and rusty
   panels, the towers weathered concrete with streaks, the stack banded. Size M. Priority Med.
-- [ ] **V42 "Cheggs family bakers" is one letter off a real bakery chain.** The takeaway front
+- [x] **V42 "Cheggs family bakers" is one letter off a real bakery chain.** The takeaway front
   (`F_CHEGGS`: brown board, cream script edged in gold, wheatsheaves) reads as the North East's
   best-known high-street bakery with one letter changed; CLAUDE.md asks for no borrowed names or
   logos. Flagged for the author to decide (the parody may be meant). On the High Street, town
   centre and Kiln Garth parades. Repro: scenario `shopfronts` `11-cheggs`, `15-cheggs-board`.
   `core/src/tex/fronts.rs` `cheggs`, `town/shopfronts.rs`. Fixed when: kept on purpose, or given
-  a name of its own. Size S. Priority **High** (a decision).
+  a name of its own. Size S. Priority **High** (a decision). **Decided (the author, 2026-11-26):
+  the name stays, "Cheggs" is a deliberate parody.** The look was checked against the real
+  chain's trade dress so that only the name winks at it: theirs is a navy fascia with a white and
+  orange lowercase wordmark (and before that a traditional face beside a block of small squares);
+  Cheggs is a chocolate-brown board, its capitalised name hand-lettered in cream edged in gold,
+  wheatsheaves at the ends, a brown and cream blind: none of their colours, no lowercase
+  wordmark, no square device. Nothing changed. (Note for whoever comes next: the window's "steak
+  bake" ticket is a generic bakery word, not their product's styling; keep the board off navy
+  and orange.)
 
 ### Ground
 
@@ -640,12 +687,22 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
 
 ### Vehicles and HUD
 
-- [ ] **V41 Wrecks are featureless black silhouettes.** A wrecked kerb car is solid black: no
+- [x] **V41 Wrecks are featureless black silhouettes.** A wrecked kerb car is solid black: no
   panels, glass holes, rust or burnt paint, so it reads as a missing material (Milbank Street,
   Staithe Bank). Repro: scenario `parked` `12-wreck-close`. Likely `core/src/render.rs` (the
   wreck's tint) and `webgpu/src/mats.rs` (a burnt finish: rust, grey primer, scorched edges, high
   roughness). Fixed when: the wreck shows its body lines and a burnt finish in that shot. Size S.
-  Priority Med.
+  Priority Med. Done: a generated burnt finish at the end of the slots, `T_BURNT`
+  (`core/src/tex/decals.rs` `burnt_tile`: soot near black, rust from dark brown to orange in
+  patches and runs, the paint burnt back to grey primer and zinc in places with scorched brown
+  round it, a roughness of its own per texel). The client's `Mat::Burnt` (`webgpu/src/mats.rs`)
+  was the car's atlas times near black; it is now that finish on the model's own unwrap, over the
+  model's own normal map and occlusion, so the panels, arches, lamp holes and door shuts read
+  (no glass, no lamps, on its rims as before). And one kerb wreck in three, picked by where it
+  stands (`parking::KerbSpot::bricks`, `Car::bricks`), has had its wheels taken too: it stands
+  at its height on stacks of house bricks laid crosswise under each hub (`render/cars.rs`
+  `brick_stacks`); shoved off them it is down on its sills. `kerb_wheels_stand_on_what_is_under_them`
+  lets a car on bricks stand at its own height.
 - [ ] **V48 The speedometer reads km/h.** A 1998 British car's speedo is in mph. Repro: scenario
   `driving` `01-chase-cam` ("158 km/h"). `executor-wasm/main.js` (`h.kmh`), `index.html` `#spd`;
   the snapshot can keep `car_kmh`. Fixed when: the HUD shows mph. Size S. Priority Med.

@@ -459,14 +459,19 @@ impl App {
             }
             // hold parked cars' doors open and their wheels on lock, to look at them: `show 1 0.8`, `show off`
             "show" => self.render.show = if word == "off" { None } else { Some((g(0, 1.0), g(1, 0.0))) },
-            // burn out the nearest vehicle that nobody is in
+            // burn out the nearest vehicle that nobody is in (`burn bricks`: and take its wheels,
+            // leaving it on bricks as a kerb wreck can be, `Car::bricks`; one still standing as it
+            // was left at the kerb shows the bricks)
             "burn" => {
+                let bricks = word == "bricks";
                 let (x, z) = (s.player.x, s.player.z);
                 if let Some(c) = s.cars.iter_mut().filter(|c| c.driver == Driver::None && !c.is_trap()).min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z))) {
                     c.wreck = true;
+                    c.bricks = bricks;
                     c.hp = 0.0;
-                    // burnt out a good while ago: a last thread of smoke
-                    c.wreck_t = crate::fx::COLD_WRECK;
+                    // burnt out a good while ago: a last thread of smoke (on bricks, as cold as a
+                    // kerb wreck, so that one asleep at the kerb stays as it was left)
+                    c.wreck_t = if bricks { crate::fx::WRECK_SMOULDER } else { crate::fx::COLD_WRECK };
                 }
             }
             // FIRE: set the nearest vehicle that nobody is in alight (it burns, goes up, burns out

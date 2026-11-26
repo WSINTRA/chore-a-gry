@@ -39,7 +39,8 @@ pub enum Mat {
     /// Window glass that carries a texture of what is behind it. A client that can blend draws it
     /// see-through; one that cannot draws it as `Tex`.
     Glass(usize),
-    /// A texture burnt black: wrecks.
+    /// A texture burnt out: wrecks. A client draws its burnt finish (`tex::T_BURNT`) on the
+    /// texture's unwrap, keeping the texture's relief.
     Burnt(usize),
     /// Palette colour that emits light only after dark: headlamps and tail lamps. The core shows
     /// these nodes only when the lamps are on.

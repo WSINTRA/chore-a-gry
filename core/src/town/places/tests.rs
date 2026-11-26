@@ -117,15 +117,21 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Shif Launch"): whinney garth shops near (its name board, "Shops") and st hilda's church near
 /// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
 /// tile as they were.
+/// Re-blessed: V43 (the copy-paste on facades): whinney garth shops, market place and st hilda's
+/// church near (their parades' flats' brick picked by where each is instead of every third bay,
+/// at most one agent's board a parade from `tex/decals.rs`, an empty shop's board on its fascia
+/// and tags on its shutter, a single shop's left-hand neighbour found across a short gap), and gas
+/// works near (its shed's units lose the painted "DAZ", a tag on one by where it is); far
+/// stand-ins and every other tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0x8e7396d8f0ec772d, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
-    ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
-    ("st hilda's church", 0x7941c6b4cfde2cfa, 0x355b10d72237b614),
+    ("market place", 0x5c7811a0a379fa83, 0xfbd33c210d2a0cc3),
+    ("st hilda's church", 0x0218ee6370e4794a, 0x355b10d72237b614),
     ("bus station", 0x383b0f1379db7dde, 0x573bf759e5556992),
     ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
     ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),
-    ("gas works", 0xea67c253ac4bbc49, 0xbdc249c2eb5da3a5),
+    ("gas works", 0x9f09df08aef5764c, 0xbdc249c2eb5da3a5),
     ("beck lane ground", 0x257700b36d941ad6, 0x93179a1eedcffb0b),
     ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
     ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),

@@ -9,6 +9,7 @@ use crate::math::{hash, mix3};
 use std::f32::consts::{PI, TAU};
 
 pub(crate) mod allot;
+pub(crate) mod decals;
 mod fronts;
 pub(crate) mod garage;
 mod superstore;
@@ -903,13 +904,14 @@ fn shutter_shop(im: &mut Img) {
     let mut p = painter(im, F_SHOP_SHUT, 6.0, 3.6);
     p.brick(0.0, 0.0, 6.0, 3.6, &BRICK_LBC);
     p.rect(0.0, 0.0, 6.0, 0.8, 0xd8d4c6, 0.68);
-    p.text("TO LET", 3.0, 0.4, 3.2, 0.42, 0x8a8a84, 0.0);
+    // the old name's ghost where its letters kept the sun off the board (the board saying what
+    // it is to let, and the tags on the shutter, are each shop's own: `Gen::agent_board`,
+    // `Gen::graffiti`)
+    p.text("NEWSAGENT", 3.0, 0.4, 3.6, 0.36, 0xcdc8b8, 0.0);
     p.rect(0.0, 0.8, 0.22, 2.8, 0x55514a, 0.64);
     p.rect(5.78, 0.8, 0.22, 2.8, 0x55514a, 0.64);
     p.corrug(0.3, 0.9, 5.4, 2.6, 0x8e9499, true);
     p.rect(0.3, 3.45, 5.4, 0.15, 0x4a4c50, 0.7);
-    p.tag("GAZ", 0.7, 1.5, 1.2, 0xe23a3a, 0xf4f4f4);
-    p.tag("KEL", 3.4, 1.9, 0.9, 0x4fd0c8, 0x141414);
     p.weather(1.2);
 }
 
@@ -1012,16 +1014,15 @@ fn flats(im: &mut Img) {
     p.weather(1.3);
 }
 
-fn shop_upper(im: &mut Img, slot: usize, pal: &BrickPal, board: bool) {
+/// The flats over a shop. (B carried a red TO LET board between its windows, and was every
+/// parade's back and one front bay in three: a row of the same board. The boards are their own
+/// now, one a parade at most and each its own: `Gen::agent_board`.)
+fn shop_upper(im: &mut Img, slot: usize, pal: &BrickPal, lit: bool) {
     let mut p = painter(im, slot, 6.0, 3.0);
     p.brick(0.0, 0.0, 6.0, 3.0, pal);
     p.rect(0.0, 0.0, 6.0, 0.2, 0xb5b0a2, 0.66);
-    p.window(0.7, 0.75, 1.7, 1.35, &Win { lit: board, ..UPVC }, 1);
+    p.window(0.7, 0.75, 1.7, 1.35, &Win { lit, ..UPVC }, 1);
     p.window(3.6, 0.75, 1.7, 1.35, &Win { net: true, lintel: 0xb5b0a2, ..UPVC }, 2);
-    if board {
-        p.rect(2.55, 1.0, 0.9, 0.7, 0xd23a2e, 0.62);
-        p.text("TO LET", 3.0, 1.35, 0.8, 0.2, 0xffffff, 0.0);
-    }
     p.weather(1.1);
 }
 
@@ -1035,7 +1036,8 @@ fn industrial(im: &mut Img) {
     p.door(9.6, 3.9, 1.0, 2.0, 0x8c2f28, 0.0, 0x3a3d42, false);
     p.rect(0.8, 1.0, 2.2, 0.9, 0xe8e6de, 0.62);
     p.text("UNIT", 1.9, 1.45, 1.8, 0.5, 0x23405c, 0.0);
-    p.tag("DAZ", 0.6, 4.6, 1.0, 0x58c94a, 0x111111);
+    // (it painted "DAZ" on the brick here, on every unit of every shed: the tags are each its
+    // own now, `Gen::shed0`, V43)
     p.weather(1.4);
 }
 
@@ -1152,8 +1154,9 @@ fn tower_base(im: &mut Img) {
     p.brick(0.0, 0.0, 6.0, 3.2, &BRICK_SOOT);
     p.rect(0.0, 0.0, 6.0, 0.3, 0x8b8981, 0.66);
     p.window(0.5, 0.8, 2.0, 2.2, &Win { frame: 0x3a4a5a, vb: &[0.5], hb: &[0.7], lit: true, net: false, sill: 0, lintel: 0, blind: 0 }, 1);
+    // a panel over the old bin store's opening (the tags on a tower's foot are each its own:
+    // `Gen::graffiti`; this one painted "NE" on every bay of every tower)
     p.rect(3.2, 0.9, 2.3, 2.3, 0x4e5358, 0.56);
-    p.tag("NE", 3.5, 1.5, 0.9, 0xf2f2f2, 0x1a1a1a);
     p.weather(1.4);
 }
 
@@ -1316,7 +1319,14 @@ pub const T_SOIL: usize = T_ALLOT + 1;
 pub const T_CLAD: usize = T_SOIL + 1;
 pub const T_SEATS: usize = T_SOIL + 2;
 pub const T_PITCH: usize = T_SOIL + 3;
-pub const T_COUNT: usize = T_PITCH + 1;
+/// Estate agents' boards and graffiti, each its own picture, put on walls by where they stand
+/// (`tex/decals.rs`, `Gen::agent_board`, `Gen::graffiti`; generated, cut out; after every other
+/// slot).
+pub const T_DECALS: usize = T_PITCH + 1;
+/// A burnt-out car's finish: soot, rust, primer (`tex/decals.rs` `burnt_tile`; generated, after
+/// every other slot), drawn by the client's `Mat::Burnt` over a wreck's own relief.
+pub const T_BURNT: usize = T_PITCH + 2;
+pub const T_COUNT: usize = T_BURNT + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -2042,6 +2052,8 @@ pub fn generate(t: usize) -> TexOut {
         T_CLAD => clad_tile(),
         T_SEATS => seats_tile(),
         T_PITCH => pitch_tile(),
+        T_DECALS => decals::atlas(),
+        T_BURNT => decals::burnt_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -2098,9 +2110,10 @@ mod tests {
 
     /// The slots the table covers: the first generated set (`T_TARMAC` .. `T_STONE`; `T_SKY`
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
-    /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil.
+    /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil, then the decals
+    /// and the burnt finish.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DECALS, T_BURNT]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2122,7 +2135,12 @@ mod tests {
     /// kit sheet; every other slot as it was.
     /// Re-blessed: T_ATLAS3 only, for the lowercase `p` redrawn (Parmos' "Skelby's famous parmo" is
     /// painted there); every other slot hashes as before.
-    const GOLDEN: [u64; 37] = [
+    /// Re-blessed and grown: V43, V41. Atlas 1: the empty shop's fascia loses its TO LET (a ghost
+    /// of the old name instead) and its shutter its two tags; atlas 2: `F_SHOP_UP_B` loses its red
+    /// TO LET board, `F_TOWER_BASE` its "NE" tag and `F_IND` its "DAZ" (the boards and the tags are their own now,
+    /// each picked by where it goes). Added at the end: `T_DECALS` (the boards and the graffiti,
+    /// `tex/decals.rs`) and `T_BURNT` (a burnt-out car's finish). Every other slot as it was.
+    const GOLDEN: [u64; 39] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0xba64e63603de2367, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots)
@@ -2142,8 +2160,8 @@ mod tests {
         0x4c19fef9ae3a91f6, // 16 foliage
         0xc16b963defcfc7f6, // 17 rail
         0xb01608d025397d1a, // 18 piebald
-        0x2630b1ed6fb9faf7, // 19 atlas 1
-        0x1752f6286fae1acd, // 20 atlas 2 (the supermarket bay: brick under its fascia, no house windows)
+        0x4542a4e69e237746, // 19 atlas 1 (V43: the empty shop's fascia and shutter bare)
+        0x69f1187253f32f0e, // 20 atlas 2 (the supermarket bay: brick under its fascia, no house windows; V43: no TO LET on the flats, no "NE" on the tower's foot, no "DAZ" on the industrial unit)
         0x703dfbf1203bf632, // 21 sky
         0xa8160e433cd767a8, // 22 field
         0xa8770b431339ccd4, // 23 crop
@@ -2160,6 +2178,8 @@ mod tests {
         0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
         0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
         0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
+        0xea7babd2eab41c83, // T_DECALS: generated, agents' boards and graffiti (tex/decals.rs)
+        0x2c80a2b020ce6cc3, // T_BURNT: generated, a burnt-out car's finish (tex/decals.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,
@@ -2176,6 +2196,8 @@ mod tests {
             "garage" => T_GARAGE_DOOR,
             "allot" => T_ALLOT,
             "soil" => T_SOIL,
+            "decals" => T_DECALS,
+            "burnt" => T_BURNT,
             n => n.parse().expect("TEX_DUMP: a texture id or atlas1, atlas2, atlas3, garage, allot, soil"),
         };
         let o = generate(id);

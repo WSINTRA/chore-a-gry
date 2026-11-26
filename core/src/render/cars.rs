@@ -247,11 +247,39 @@ pub(super) fn prop_bounds(m: PropModel) -> (V3, V3) {
     (lo, hi)
 }
 
+/// The bricks a wreck with its wheels taken stands on (`Car::bricks`): under each hub of
+/// `wheels` (the model's frame, its origin on the ground), a stack of house bricks laid
+/// crosswise course on course up to the hub, each a little askew, in two reds.
+fn brick_stacks(wheels: &[(Mesh, V3, bool)], seed: u32) -> Surfs {
+    let (mut a, mut b) = (Geo::default(), Geo::default());
+    a.uv_fix = Some(crate::meshgen::pal_uv(0x8a3e2a));
+    b.uv_fix = Some(crate::meshgen::pal_uv(0xa0563a));
+    for (k, (_, hub, _)) in wheels.iter().enumerate() {
+        // in from the wheel's middle a little, under the drum
+        let (x, z) = (hub.x, hub.z - hub.z.signum() * 0.1);
+        let courses = ((hub.y - 0.04) / 0.068).floor().max(1.0) as usize;
+        for c in 0..courses {
+            let r = |n: u32| (crate::math::hash(seed as i32, (k * 16 + c) as i32, 90 + n) % 1000) as f32 / 1000.0 - 0.5;
+            let y = c as f32 * 0.068 + 0.033;
+            let along = c % 2 == 0;
+            let g = if (k + c) % 3 == 0 { &mut b } else { &mut a };
+            // two bricks side by side in a course, at right angles to the course under
+            for s in [-1.0f32, 1.0] {
+                let (ox, oz) = if along { (0.0, s * 0.054) } else { (s * 0.054, 0.0) };
+                let size = if along { v3(0.215, 0.065, 0.1025) } else { v3(0.1025, 0.065, 0.215) };
+                g.cuboid(v3(x + ox + r(1) * 0.03, y, z + oz + r(2) * 0.03), size);
+            }
+        }
+    }
+    vec![(a.build(), Mat::Solid), (b.build(), Mat::Solid)]
+}
+
 impl Render {
     pub(super) fn build_car(&mut self, scene: &mut Scene, c: &Car, detail: bool) -> CarGfx {
         let s = self.car_surf.entry(c.kind).or_insert_with(|| Rc::new(car_surf(c.kind))).clone();
         let t = s.tex;
-        // a wreck is burnt black all over, with no glass or lamps left in it
+        // a wreck is burnt out all over (soot, rust, primer: `Mat::Burnt`), with no glass or
+        // lamps left in it
         let (plain, paint) = if c.wreck { (Mat::Burnt(t), Mat::Burnt(t)) } else { (Mat::Tex(t), Mat::Tint(t, c.color)) };
         let root = pivot(scene);
         let frame = pivot(scene);
@@ -279,7 +307,19 @@ impl Render {
             scene.link(h, frame);
             h
         };
-        let wheels = if detail { s.wheels.iter().map(|(m, p, front)| (child(scene, vec![(m.clone(), plain)], *p), *front)).collect() } else { vec![] };
+        let wheels = if !detail {
+            vec![]
+        } else if c.wreck && c.bricks {
+            // the wheels taken, and the hubs left on stacks of bricks (once it has been shoved off
+            // them, down on its sills: the bricks stay where they were, which nobody will look for)
+            if c.rest.is_some() {
+                let h = mesh_node(scene, brick_stacks(&s.wheels, crate::math::hash((c.x * 2.0).round() as i32, (c.z * 2.0).round() as i32, 91)), true);
+                scene.link(h, frame);
+            }
+            vec![]
+        } else {
+            s.wheels.iter().map(|(m, p, front)| (child(scene, vec![(m.clone(), plain)], *p), *front)).collect()
+        };
         let mut doors = [None, None];
         for (k, d) in s.doors.iter().enumerate() {
             let (Some(d), true) = (d, detail) else { continue };

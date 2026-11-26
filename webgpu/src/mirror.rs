@@ -31,7 +31,7 @@ pub struct ShadowCulled;
 /// reach (harness/tasks/gpu.md, GP3: the four cascades were ~60% of the town centre's draws):
 /// - the flat ground of a map cell (roads, pavements, setts, verges, fields, sand, the beck's
 ///   banks, the allotments' beds, water): it lies on the terrain, which casts none itself, and a kerb's shadow is a
-///   few centimetres;
+///   few centimetres; the boards and graffiti on walls (`T_DECALS`), flat on them, likewise;
 /// - things that glow (lamp lanterns, police lights, a job's column of light): small, and lit;
 /// - the middle and far forms of a cell's trees (drawn from 85 m out, where a tree's shadow is a
 ///   blur at the cascade's resolution; the near form, within 85 m, still casts).
@@ -42,7 +42,7 @@ fn shadow_free(mat: &gfx::Mat, range: Option<(f32, f32)>) -> bool {
     }
     match mat {
         gfx::Mat::Glow | gfx::Mat::Lamp | gfx::Mat::CarLamp | gfx::Mat::Beam => true,
-        gfx::Mat::Tex(t) => matches!(*t, tex::T_TARMAC | tex::T_PAVE | tex::T_GRASS | tex::T_SAND | tex::T_COBBLE | tex::T_WATER | tex::T_FIELD | tex::T_BANK | tex::T_WETSAND | tex::T_BRACKEN | tex::T_SCAR | tex::T_SOIL),
+        gfx::Mat::Tex(t) => matches!(*t, tex::T_TARMAC | tex::T_PAVE | tex::T_GRASS | tex::T_SAND | tex::T_COBBLE | tex::T_WATER | tex::T_FIELD | tex::T_BANK | tex::T_WETSAND | tex::T_BRACKEN | tex::T_SCAR | tex::T_SOIL | tex::T_DECALS),
         _ => false,
     }
 }

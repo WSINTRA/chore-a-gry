@@ -332,8 +332,9 @@ fn measure(c: &Car, d: &Drawn) -> Vec<Foot> {
     let d = d.near(c.x, c.z, 4.0);
     let mut out = vec![];
     for (i, (w, hw, r)) in feet.into_iter().enumerate() {
-        // (a wreck still at the kerb is let down on its rims by `Car::rest`; a moved one by `model_set`)
-        let lift = if !c.wreck { 0.0 } else if c.rest.is_some() { wreck_sink(c.id, i, r) } else { 0.3 * r };
+        // (a wreck still at the kerb is let down on its rims by `Car::rest`, unless it is up on
+        // bricks where its wheels were; a moved one by `model_set`)
+        let lift = if !c.wreck || c.bricks { 0.0 } else if c.rest.is_some() { wreck_sink(c.id, i, r) } else { 0.3 * r };
         let mut ys = vec![];
         let mut bottom = f32::MAX;
         let mut mid = V3::zeros();

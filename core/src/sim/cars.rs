@@ -174,6 +174,8 @@ pub struct Car {
     pub(crate) ai: Option<Ai>,
     pub(crate) officers: u8,
     pub(crate) wreck: bool,
+    /// A burnt-out wreck with its wheels gone, up on bricks (`parking::KerbSpot::bricks`).
+    pub(crate) bricks: bool,
     pub(crate) burn: f32,
     pub(crate) wreck_t: f32,
     pub(crate) stuck: f32,

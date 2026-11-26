@@ -1,4 +1,4 @@
-# Cars at the kerb (core/src/sim/parking.rs): terraced streets lined nose to tail (Staithe Bank, Kiln Garth, Langrigg Rows), Garth Road, an estate and the town centre by day and at 22:30, a burnt-out wreck, and a parked car got into and driven off
+# Cars at the kerb (core/src/sim/parking.rs): terraced streets lined nose to tail (Staithe Bank, Kiln Garth, Langrigg Rows), Garth Road, an estate and the town centre by day and at 22:30, a burnt-out wreck, a parked car got into and driven off, and one burnt out and left on bricks
 hud off
 time 13
 # --- Staithe Bank: Milbank Street, and Limpet Terrace up the bank
@@ -112,3 +112,15 @@ hold space 1.5
 state driven-off
 # nothing parked or driving was taken away in view all run
 expect cars_gone_in_sight == 0
+# --- a kerb car burnt out and left on bricks, its wheels taken (`burn bricks`; one kerb wreck in
+# three is left so: `Car::bricks`, `render/cars.rs` `brick_stacks`), on Langrigg Rows
+tp -380 -812 0
+wait 1.5
+goto parked
+wait 0.3
+burn bricks
+wait 0.5
+orbit 120 4.5 1.3 0.4
+wait 0.6
+shot wreck-on-bricks
+orbit off
