@@ -12,7 +12,7 @@
 //! town streaming in and out never shows here: `pops` (the things and the animals) should stay
 //! 0 (test `nothing_pops_in_near_the_camera_across_the_tiles`). People are counted apart
 //! (`people_pops`): passers-by still come on 55 m from him wherever the camera looks
-//! (`sim/graph.rs` `spawn_ped_graph`; harness/tasks/playthrough.md P59).
+//! (`sim/graph.rs` `spawn_ped_graph`; harness/tasks/playthrough/popping.md P59).
 
 use super::Sim;
 use crate::math::V3;

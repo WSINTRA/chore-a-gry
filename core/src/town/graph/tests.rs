@@ -190,142 +190,9 @@ const TILES: &[(&str, f32, f32)] = &[
     ("the quarry scree", -1940.0, 140.0),
 ];
 
-/// What each tile hashed to when this was written (see `check` to update it).
-/// Re-blessed: P37 (`Gen::parade_backs`): howe bank estate's near tile, its parade's yard doors
-/// and bins stood on the ground; its far stand-in as it was.
-/// Re-blessed: P24/P26 (sites cleared of the streets, `layout::resite`, `site_paving`): start
-/// (Whinney Garth Shops paved off Chapel Road; edge numbers after Langrigg Rows shift with The
-/// Miners Arms, and lamps' sides with them; near and far), high street (the Wagon and Horses
-/// paved off Chapel Street, the Post Office moved 4 m), staithe bank terraces (The Ship Launch
-/// moved 8 m; near and far), the heights (edge numbers; near and far): each the town branch's
-/// own hash.
-/// Re-blessed: the new shop fronts (`town/shopfronts.rs`, `tex/fronts.rs`): howe bank estate's
-/// near tile (Howe Bank Parade's fronts drawn from the estates' list, and what they put out:
-/// the barber's pole, the bookies' swing boards); its far stand-in as it was.
-/// Re-blessed: the takeaways (`shopfronts::takeaway`: Parmos and Cedar Grill joining the lists, no two takeaways
-/// side by side): howe bank estate's near tile (Howe Bank Parade's fronts); far as it was.
-/// Re-blessed (integration D): the third facade atlas's slot number moved from T_BUS + 1 to after
-/// the named cast's atlases (T_CAST_MORE, merged first); with T_ATLAS3 put back at T_BUS + 1 this
-/// near tile hashes to the shop branch's values exactly. Nothing else differs.
-/// Re-blessed: The Quarry (roseberry.md R2-R19): start, the green, high street, staithe bank
-/// terraces, the heights (near and far): five authored roads more renumber the edges, and the
-/// lamps' sides, bins and postboxes hang on edge numbers; the fingerposts' new arm for The Quarry;
-/// a lamp whose side stands in another road takes the other side (`lamp_spots`). blea rigg mine
-/// (near): the mine's spoil heap, bank and trackbed (`rise`s) and Rigg Path to Mine Road.
-/// Re-blessed (integration D, The Quarry over the rest): start, the green, high street, staithe
-/// bank terraces, the heights and blea rigg mine hash to the Quarry branch's own values; howe bank
-/// estate keeps the shop fronts' (the Quarry left it as it was).
-/// Re-blessed: stable placement keys (`Net::ekey`, `nkey`, `plot_key`, `place_key`; harness/tasks/
-/// map.md M16): what is placed by chance along a road, at a junction, on a plot or at a named
-/// place draws on where it is instead of its number (the lamps' sides, bins and postboxes,
-/// cabinets and telephone poles' side, zebras and bus stops, the kerb cars, the houses' kinds
-/// along the estates (semis, rows of four or six, garage courts) and the terraces' corner shops,
-/// the shops' fronts and floors, the flats' kind, the garden gates' side, the sites' and spots'
-/// own draws, the country fingerposts), and plots are laid out edge by edge in the order of the
-/// keys: start, the green, staithe bank terraces, the heights (near and far), high street, howe
-/// bank estate, blea rigg mine (near). From here a road added elsewhere changes none of them
-/// (`placement_is_stable_under_a_far_road`).
-/// Re-blessed (integration D, stable placement keys over the rest): every tile the branch's own
-/// value but howe bank estate near, whose parade takes its fronts from the shop fronts' estate
-/// list keyed by `plot_key` (the value its author computed in a scratch merge, regenerated here).
-/// Re-blessed: the garage doors (`Gen::garage_front`, `tex/garage.rs`): howe bank estate's near
-/// tile, whose garage courts now have openings with brick reveals, doors from the doors' atlas and
-/// T-handles in place of flat coloured boxes; its far stand-in as it was. Nothing else differs
-/// (the random draws the old door colours took are still made).
-/// Re-blessed (integration E, the garage doors over stable placement keys): howe bank estate near
-/// only, the branch's own change (its lock-ups' openings and doors) on the keyed houses and fronts.
-/// Re-blessed: V35 (`town/sitepave.rs`, a site paved only round its builder's own surfaces):
-/// high street and howe bank estate near tiles (the sites built on them, the Post Office's and
-/// Howe Bank Parade's, no longer paved under their yards, car parks and grass); the rest as they
-/// were.
-/// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
-/// two branches' changes together (its garage courts' doors, its sites paved round their own
-/// surfaces); high street and every far stand-in the site paving branch's own values.
-/// Grown: the soft clocks (`clocks.rs`, `town/clocks.rs`): the soft hour (the clearing, its dead
-/// oak, watches, stump and fallen limb, its trees taken out; far: the oak's grey pole) and raven
-/// gill lane deer track (the tile north of it, where the deer track leaves the lane: the track's
-/// pieces and the trees kept off it; far as before). Every other line as it was; hashing the 143
-/// tiles from (-34, -20) to (-22, -10) before and after, only these two differ.
-/// Re-blessed: V44, the signs lettered in the sign font (`signfont.rs`, smooth strokes in place
-/// of a quad per 5 x 7 pixel): start, the green, high street and howe bank estate near, for the
-/// street name plates, fingerposts and bus flags in them; their size and posts as before; far
-/// stand-ins and every other tile as they were.
-/// Re-blessed: V31 (no tree, hedge or wall on the railway, `Gen::tree_kind`, `RAIL_TREE_CLEAR`):
-/// howe bank estate near only: the Beckfoot Branch runs through the tile, and a hedgerow tree
-/// that stood 0.6 m off the track's middle and the field walls that ran across the line are gone
-/// (the wall stops at `RAIL_HEDGE_CLEAR`); its turning heads and road ends lie in other tiles.
-/// The rest as they were.
-/// Re-blessed (integration F, the map leftovers over the sign font): howe bank estate near, both
-/// branches' changes together (its plates and fingerposts in the sign font; no tree or field
-/// wall on the Beckfoot Branch); every other line one branch's own value.
-/// Re-blessed: the ground stood on is the ground drawn (`roads/tests_height.rs`): every near
-/// tile, its ground's mixed squares now cut along the lattice square's diagonal and lying on its
-/// two flat triangles, and whatever stands on `ground_y` moved by up to a few centimetres with it
-/// (the smooth surface through the corners it was); the far stand-ins that stand on the ground
-/// (their boxes, drums and walls) likewise.
-/// Re-blessed (integration F, one ground height over the sign font, the clocks and the map
-/// leftovers): start, the green, high street and howe bank estate near take both changes (the
-/// lettering, and for howe bank the rail clearance, over the ground's two flat triangles a
-/// square); the soft hour and raven gill lane deer track, near and far, are new on the ground
-/// branch's lattice ground (their clearing, track and pole now stand on `lattice_y`); every other
-/// line is the ground branch's own value.
-/// Re-blessed: V36 and V40 (`signals.rs`). high street near: its signalled junction's heads
-/// without the three glowing lenses baked in (the renderer lights one aspect, `render/signals.rs`)
-/// and a solid stop line across each approach in place of the give-way lines. bypass bridge, near
-/// and far: the dual's lamp that stood in the railway cutting under the bridge is gone (lamps,
-/// poles and signs keep off the railway and out from under its bridges, `signals::off_railway`),
-/// so its column and its pool of light on the far stand-in with it. The rest as they were.
-/// Re-blessed (integration F, the signals over the cobs): high street near (the signals' unlit
-/// heads and stop lines with the lettering and the lattice ground before) and bypass bridge near
-/// and far (the lamp out of the railway cutting, on the lattice ground) take both changes; every
-/// other line as it was.
-/// Re-blessed: V45/V54 (`town/drystone.rs`, `places::cairn`): howe top near, its trig point's
-/// windbreak (two ashlar blocks on a brick footing) now a battered dry-stone wall with coping on
-/// edge, a tumbled length and a shelter off it, and the cairn a heap of loose stones; its far
-/// stand-in and every other tile as they were.
-/// Re-blessed (integration F, the moor pass over the light bar): howe top near, both changes (the
-/// dry-stone windbreak and cairn; the lattice ground); every other line as it was.
-/// Grown: The Quarry's tiles (the crag's west and east halves, the summit, the scree) added at
-/// the end, as rebuilt in rugged limestone (`town/rock.rs`, roseberry.md R20); every other line
-/// as it was. Against main before the rebuild they hashed: crag 0x22cc62be0574d5f3 /
-/// 0xa20c45aaf4e1b7d1 (near, far: the blocks, beds and slabs for the broken face, its scree
-/// skirt and colliders, the fallen blocks, pavement and boulders; the far stand-in the coarse
-/// face for the boxes), crag east 0x4f3785ff114d34d2 / empty (near as the crag; far: the face's
-/// stand-in now reaches into it), summit 0x7dee2b8e278e8e86 (near: the cap's pavement, boulders
-/// and the pit's walls; far as it was), scree 0xbecde3f269fa3f27 (near: the fallen blocks; far
-/// as it was).
-/// Re-blessed (integration F, The Quarry's crag over the moor pass): the four quarry tiles are not
-/// the crag branch's values, for three causes, each checked by a build: (1) the lattice ground
-/// (main with the ground and crag branches alone gives every far value here exactly); (2)
-/// T_LIMESTONE and T_LIMESTONE_TOP are slots 14 and 15 after T_PITCH here, not 1 and 2, and a
-/// tile's hash takes in its texture ids (that tree with the two slots renumbered so gives the
-/// crag, crag east and scree near values here exactly); (3) the summit's trig point has the moor
-/// pass's cairn and the shelter wall of its `crowded` case in place of the old windbreak.
-/// Re-blessed: V43 (the copy-paste on facades): the heights near (each tower's foot tagged on a
-/// few bays from `tex/decals.rs`, picked by where the bay is, the bays' "NE" gone from the
-/// texture) and howe bank estate near (Howe Bank Parade: its flats' buff or red brick picked by
-/// where each is instead of every third bay, an agent's board on one flat over it at most, the
-/// estates' list's second empty shop now the charity shop); far stand-ins and every other tile as
-/// they were.
-/// Re-blessed (integration F, the decals over the pop watcher): the heights and howe bank estate
-/// near take both changes (the agents' boards and tags placed by where they are; the lattice
-/// ground, and for howe bank the lettering and rail clearance); every other line as it was.
-/// Re-blessed: the field hedges (`town/hedge.rs`, `tex/hedge.rs`): start, high street, howe bank
-/// estate near (their garden hedges' leaf sprays moved from the trees' atlas to the hedges',
-/// `Parts::veg`, matt; the sheep put down a little further from hedges and walls, `graze_ok`)
-/// and bypass bridge near (its field hedges as hedgerows on the new atlas at three levels, field
-/// gates, ditches, hedgerow oaks and ashes, footprint colliders); the far stand-ins of high
-/// street, howe bank estate and bypass bridge, which hold a few field boundaries' far ridges
-/// (`far_hedges`) where there were none. The green, staithe bank terraces, the heights, hare
-/// ings, howe top and blea rigg mine as they were.
-/// Re-blessed (integration F, the hedgerows over the rest): start, high street, howe bank estate
-/// and bypass bridge near, and high street, howe bank estate and bypass bridge far, take both
-/// changes (the shaped hedgerows near, the far map's hedge ridges; over the lattice ground, the
-/// lettering, signals and rail clearance before); the soft hour and raven gill lane deer track,
-/// near and far, likewise (the hedges round the pines' fields). The merge keeps the far ridges,
-/// as the tile's hedges, off the railway and out of the farmsteads (`far_hedges`): without that,
-/// howe bank estate far is 0x259b687607040f04, a ridge across the Beckfoot Branch. Every other
-/// line as it was.
+/// What each tile hashed to (near, far) when this was written. A change meant to alter a tile
+/// updates its line: run `TILE_GOLDEN=1 cargo test -p chore_core --release golden_tile -- --nocapture`,
+/// paste the table it prints, and say which tiles changed and why in the commit message, not here.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0x0d80376f619653ab, 0xa88d215d2742d813),
     ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
@@ -354,7 +221,7 @@ fn every_golden_tile_of_the_streets_is_built_as_it_was() {
 
 /// Where a road's own strip begins at a roundabout or a turning head, which are drawn level, its
 /// surface is at their height (to a centimetre): no step and no dark band across the road (V1 in
-/// `harness/tasks/visual.md`; a plain junction is drawn through the heights of its roads' ends).
+/// `harness/tasks/visual/patrol-gpu1.md`; a plain junction is drawn through the heights of its roads' ends).
 #[test]
 fn every_road_meets_its_junction_level() {
     use crate::roads::{ground, net};

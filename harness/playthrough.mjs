@@ -2070,7 +2070,7 @@ function repro(f, meta) {
 }
 
 function writeTasksDraft(bdir, all) {
-  const out = [`# Draft tasks from playthrough batch ${path.basename(bdir)} (high and med; edit before copying to harness/tasks/playthrough.md)`, '']
+  const out = [`# Draft tasks from playthrough batch ${path.basename(bdir)} (high and med; edit before copying to its section in harness/tasks/playthrough/)`, '']
   for (const f of all.filter((f) => f.severity !== 'low')) {
     out.push(`- [ ] **${f.title}** (${f.severity}, ${f.category}). ${f.dir} at ${f.at}${f.repeats && f.repeats.length ? ` (+${f.repeats.length} more: ${f.repeats.slice(0, 5).map((r) => r.at).join(', ')})` : ''}, stage \`${f.stage}\`${f.place ? ', ' + f.place : ''}. Frame \`${f.dir}/${f.frame}\`. ${f.detail || ''} Code: ${f.code}. Fixed when: a re-run of \`node playthrough.mjs --scene ${f.storyScene || f.dir}\` shows no such finding.`)
   }

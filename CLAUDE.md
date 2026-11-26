@@ -24,7 +24,8 @@ Where things live:
   of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
   shell the client runs (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness
   commands; `feature.rs`: the features wired into it, each from its own file; `js.rs`: the page bridge).
-  All unit tests are here: `cargo test -p chore_core --release`.
+  All unit tests are here: `cargo test -p chore_core --release`. Explain a golden re-bless in the
+  commit message, not in the test (the test's doc comment says only what it pins and how to re-bless).
 - `game/assets/`, `game/assets-webgpu/`: the baked models and textures only. The Fyrox (WebGL2)
   client that lived in `game/` and `executor/` (and the Rust sources of `executor-wasm/`) is
   retired and deleted: do not bring it back or keep fallbacks for it.
@@ -47,7 +48,8 @@ Judge visual and gameplay changes with the play-test harness, not by reading cod
 
 `harness/README.md` documents the scenario steps, game commands, snapshot fields and where things
 live (the commands and fields one subsystem to a file in `harness/docs/`). `harness/tasks/` is the
-backlog, one file per area (`harness/tasks/README.md` lists them); each task names the scenario and shot that shows the problem
+backlog, one file per area (a folder of sub-area files for the busy ones, `visual/` and `playthrough/`;
+`harness/tasks/README.md` lists them); each task names the scenario and shot that shows the problem
 and how to tell it is fixed. Only one build at a time, and not while a scenario run is being timed.
 
 Do not copy any existing game's characters, vehicles, art, names or maps; real car models may inspire
@@ -56,4 +58,5 @@ shapes but carry no badges.
 `docs/STORY.md` is the story and the plan for turning it into play (missions, dialogue, cut scenes,
 Romanes learning, sound). Read it before writing any character, mission or line of dialogue, and
 follow its representation rules. Scenes are text files in `story/`, checked, compiled in, voiced and
-tested by the story pipeline (`node harness/story.mjs`; `docs/STORY_PIPELINE.md`).
+tested by the story pipeline (`node harness/story.mjs`; `docs/STORY_PIPELINE.md`, with a page per scene
+feature in `docs/story/`).
