@@ -40,7 +40,7 @@ AUDIO_EXT = (".opus", ".wav", ".ogg", ".mp3", ".m4a", ".flac")
 sys.path.insert(0, str(HERE))
 import fx  # noqa: E402  (tools/voicebooth/fx.py: the presets)
 DEFAULT_PRESET = "C-eq-comp"   # chosen by the author 2026-11-23 after the A/B
-TAKE_RE = re.compile(r"^[0-9]{2}-[a-z0-9-]+\.[a-z0-9_-]+$")
+TAKE_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.[a-z0-9_-]+$")
 
 
 def parse_script(path: Path):
@@ -131,7 +131,7 @@ def list_scenes():
 @app.get("/api/scenes/{scene_id}")
 def get_scene(scene_id: str):
     path = SCRIPTS / f"{scene_id}.txt"
-    if not re.match(r"^[0-9]{2}-[a-z0-9-]+$", scene_id) or not path.exists():
+    if not re.match(r"^[a-z0-9][a-z0-9-]*$", scene_id) or not path.exists():
         raise HTTPException(404, "no such scene")
     s = parse_script(path)
     tm = timings(scene_id)
