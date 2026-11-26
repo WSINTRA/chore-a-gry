@@ -8,6 +8,11 @@
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf  # only the photographic surface sets
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --grade # only the colour grades
 //!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --ktx   # only the KTX2 copies (ktx.rs)
+//!     cargo run --release --manifest-path tools/maps/Cargo.toml -- --record # write down what every file is made from, make nothing
+//!
+//! "Out of date" is by content, not by time: `game/assets-webgpu/sources.txt` (`fresh.rs`) keeps a
+//! hash of what each file was made from, and the core's tests fail when a delivered file no
+//! longer matches it. Re-run this after every bake.
 //!
 //! What it writes, per model `<name>`:
 //!
@@ -37,13 +42,14 @@
 //! It also makes the files of the photographic surface sets in `assets/textures/<set>/`
 //! (`surf.rs`; assets/MAPS.md, "Photographic surfaces"): `game/assets/surf_<set>.png` and
 //! `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
+mod fresh;
 mod grade;
 mod ids;
 mod ktx;
 mod surf;
 
 use image::{codecs::png::{CompressionType, FilterType, PngEncoder}, ExtendedColorType, ImageEncoder};
-use std::{fs, io::Write, path::{Path, PathBuf}, time::SystemTime};
+use std::{fs, io::Write, path::{Path, PathBuf}};
 
 /// Longest side of the shipped normal map for a model, given the delivered one.
 fn normal_size(name: &str, delivered: u32) -> u32 {
@@ -66,11 +72,6 @@ fn orm_size(name: &str, delivered: u32) -> u32 {
         _ if name.starts_with("car_") => delivered.min(512),
         _ => delivered.min(256),
     }
-}
-
-fn newer(src: &Path, dst: &Path) -> bool {
-    let t = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
-    !dst.exists() || t(src) > t(dst)
 }
 
 fn load(p: &Path) -> (u32, u32, Vec<u8>) {
@@ -127,9 +128,12 @@ fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (src, dst) = (root.join("game/assets"), root.join("game/assets-webgpu"));
     fs::create_dir_all(&dst).expect("output folder");
+    let record = args.iter().any(|a| a == "--record");
+    let mut made_from = fresh::Sources::load(&root, record);
     let ktx_only = args.iter().any(|a| a == "--ktx");
     if ktx_only {
-        let k = ktx::run(&root, all);
+        let k = ktx::run(&root, all, &mut made_from);
+        made_from.save();
         println!("KTX2             PNG {:6.2} MB -> BC {:6.2} MB, ASTC {:6.2} MB", k[0] as f64 / 1e6, k[1] as f64 / 1e6, k[2] as f64 / 1e6);
         return;
     }
@@ -145,7 +149,8 @@ fn main() {
     for file in names.iter().filter(|_| !surf_only) {
         let (from, size) = (src.join(file), fs::metadata(src.join(file)).map(|m| m.len()).unwrap_or(0));
         let kind = if file.ends_with("_n.png") { 0 } else if file.ends_with("_r.png") { 1 } else if file.ends_with(".hwm") { 2 } else { continue };
-        let to = dst.join(if kind == 2 { format!("{file}.z") } else { file.clone() });
+        let derived = if kind == 2 { format!("{file}.z") } else { file.clone() };
+        let to = dst.join(&derived);
         before[kind] += size;
         // the ID pass that goes into a roughness map (`ids.rs`)
         let id_src = src.join(file.replace("_r.png", "_id.png"));
@@ -153,8 +158,13 @@ fn main() {
         // the markings mask that goes into a roughness map's red
         let mk_src = src.join(file.replace("_r.png", "_mk.png"));
         let mk = kind == 1 && !full && !ids && mk_src.exists();
-        if all || newer(&from, &to) || (ids && newer(&id_src, &to)) || (mk && newer(&mk_src, &to)) {
+        let deps: Vec<&Path> = std::iter::once(from.as_path()).chain(ids.then_some(id_src.as_path())).chain(mk.then_some(mk_src.as_path())).collect();
+        let stale = made_from.stale(&derived, &deps);
+        if (all && !record) || stale {
             made += 1;
+            if full {
+                made_from.forget(&derived);
+            }
             if kind == 2 {
                 let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
                 z.write_all(&fs::read(&from).expect("read")).expect("zlib");
@@ -214,6 +224,7 @@ fn main() {
     let s = surf::run(&root, all);
     println!("surfaces         colour {:5.2} MB, normal {:5.2} MB, roughness {:5.2} MB", mb(s[0]), mb(s[1]), mb(s[2]));
     // (after the maps and surfaces, which it compresses)
-    let k = ktx::run(&root, all);
+    let k = ktx::run(&root, all && !record, &mut made_from);
+    made_from.save();
     println!("KTX2             PNG {:6.2} MB -> BC {:6.2} MB, ASTC {:6.2} MB", mb(k[0]), mb(k[1]), mb(k[2]));
 }

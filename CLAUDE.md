@@ -33,7 +33,7 @@ Where things live:
   `mirror.rs` mirrors the core scene into entities, `mats.rs` builds PBR materials, `sky.rs` is the
   atmosphere, sun by time of day, mist, shadows and post-processing, `paint.wesl` is car paint and glass, `assets.rs` downloads
   `game/assets/*` (colour atlases) and `game/assets-webgpu/*` (normal and roughness maps,
-  compressed meshes: made by `tools/maps` from the delivered files, re-run it after a bake) at start-up. Bevy 0.20 is newer than you remember: read
+  compressed meshes: made by `tools/maps` from the delivered files, re-run it after a bake; a core test fails until you do) at start-up. Bevy 0.20 is newer than you remember: read
   `~/.cargo/registry/src/*/bevy-0.20.1/examples/` before using an API.
 - `executor-wasm/` is the web page (`index.html`, `main.js`, `styles.css`); the client is built
   into `pkg-webgpu/` there.

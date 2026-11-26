@@ -1,0 +1,770 @@
+# What each file here was made from (tools/maps/src/fresh.rs): <file> <source>=<FNV-1a 64 of its bytes> ...
+bs_busstop.hwm.z game/assets/bs_busstop.hwm=f72d3cb16e8cebdd
+bs_busstop_n.png game/assets/bs_busstop_n.png=f28c8f3657cc9fd5
+bs_busstop_r.png game/assets/bs_busstop_r.png=a4c74b43f365c1da
+bs_dockcrane.hwm.z game/assets/bs_dockcrane.hwm=f062a0dd60cf839b
+bs_dockcrane_n.png game/assets/bs_dockcrane_n.png=6ada65b967cb0684
+bs_dockcrane_r.png game/assets/bs_dockcrane_r.png=e05c963d986dde6c
+bs_prison.hwm.z game/assets/bs_prison.hwm=0292fe04b7ad3e9e
+bs_prison_n.png game/assets/bs_prison_n.png=55e54cb0deb82796
+bs_prison_r.png game/assets/bs_prison_r.png=064cf7d3b4e2ed91
+bs_shelter.hwm.z game/assets/bs_shelter.hwm=f365af13ff0f342b
+bs_shelter_n.png game/assets/bs_shelter_n.png=59f5141714f2debf
+bs_shelter_r.png game/assets/bs_shelter_r.png=dd7ba9bb0b44205e
+car_bus.hwm.z game/assets/car_bus.hwm=4d0c52fb4acb3c52
+car_bus_n.png game/assets/car_bus_n.png=7b5750e3b809a96d
+car_bus_r.png game/assets/car_bus_r.png=97680f8d84361b50
+car_hatch.hwm.z game/assets/car_hatch.hwm=7373a279070193d2
+car_hatch_n.png game/assets/car_hatch_n.png=a123f6d445aa3ec6
+car_hatch_r.png game/assets/car_hatch_r.png=5a555d1c78191414
+car_jeep.hwm.z game/assets/car_jeep.hwm=2aaba160b5dd0f3f
+car_jeep_n.png game/assets/car_jeep_n.png=f177c40631b89ad8
+car_jeep_r.png game/assets/car_jeep_r.png=bbae8e94668203b4
+car_mini.hwm.z game/assets/car_mini.hwm=d366709d35c99bc4
+car_mini_n.png game/assets/car_mini_n.png=c33fa1aed8de7366
+car_mini_r.png game/assets/car_mini_r.png=7584f1c2962ed6b3
+car_police.hwm.z game/assets/car_police.hwm=bd7d3b948015543f
+car_police_n.png game/assets/car_police_n.png=40b95b63aabb93f9
+car_police_r.png game/assets/car_police_r.png=0366638813dfcb23
+car_sedan.hwm.z game/assets/car_sedan.hwm=7dc35f0a09f641cc
+car_sedan_n.png game/assets/car_sedan_n.png=477d3bcd73d3c0b8
+car_sedan_r.png game/assets/car_sedan_r.png=5007eb08506665b1
+car_sports.hwm.z game/assets/car_sports.hwm=e84b7aae08aeadab
+car_sports_n.png game/assets/car_sports_n.png=73e782267454bf0b
+car_sports_r.png game/assets/car_sports_r.png=239d693606fc9363
+car_swat.hwm.z game/assets/car_swat.hwm=e30e34b9f3107f49
+car_swat_n.png game/assets/car_swat_n.png=57d10cf49f05c87e
+car_swat_r.png game/assets/car_swat_r.png=8dc45ffe28f83ea9
+car_van.hwm.z game/assets/car_van.hwm=385d0c2cb93ecc7a
+car_van_n.png game/assets/car_van_n.png=a23adaf22cb6cbbf
+car_van_r.png game/assets/car_van_r.png=d3c9819767bb1a4e
+cart.hwm.z game/assets/cart.hwm=8cd06fdcb4fba018
+cart_n.png game/assets/cart_n.png=7716a65c57f8c261
+cart_r.png game/assets/cart_r.png=6c1d6f0f8c7dd3c0
+hare.hwm.z game/assets/hare.hwm=14ee7ba3087260e7
+hare_n.png game/assets/hare_n.png=2093c3bacc3a3194
+hare_r.png game/assets/hare_r.png=4ba7790254da13bd
+horse.hwm.z game/assets/horse.hwm=b9e8df546ba54bdb
+horse_n.png game/assets/horse_n.png=26a86dc574928fdc
+horse_r.png game/assets/horse_r.png=4a28e07bb7300b34 game/assets/horse_mk.png=f00dab5dbed3beb8
+hound.hwm.z game/assets/hound.hwm=a2bdf2efbe5e4d21
+hound_n.png game/assets/hound_n.png=479ebb51a0ebc27e
+hound_r.png game/assets/hound_r.png=2e67130e766b4f3f
+ktx2/bs_busstop.astc.ktx2 game/assets/bs_busstop.png=98c823d6109b7fb8
+ktx2/bs_busstop.bc.ktx2 game/assets/bs_busstop.png=98c823d6109b7fb8
+ktx2/bs_busstop_n.astc.ktx2 game/assets-webgpu/bs_busstop_n.png=cfaafe50ee5f2f0b
+ktx2/bs_busstop_n.bc.ktx2 game/assets-webgpu/bs_busstop_n.png=cfaafe50ee5f2f0b
+ktx2/bs_busstop_r.astc.ktx2 game/assets-webgpu/bs_busstop_r.png=15ced48e9af308d6 game/assets-webgpu/bs_busstop_n.png=cfaafe50ee5f2f0b
+ktx2/bs_busstop_r.bc.ktx2 game/assets-webgpu/bs_busstop_r.png=15ced48e9af308d6 game/assets-webgpu/bs_busstop_n.png=cfaafe50ee5f2f0b
+ktx2/bs_dockcrane.astc.ktx2 game/assets/bs_dockcrane.png=48b8f2abf7b1145d
+ktx2/bs_dockcrane.bc.ktx2 game/assets/bs_dockcrane.png=48b8f2abf7b1145d
+ktx2/bs_dockcrane_n.astc.ktx2 game/assets-webgpu/bs_dockcrane_n.png=88ced0c9856dd871
+ktx2/bs_dockcrane_n.bc.ktx2 game/assets-webgpu/bs_dockcrane_n.png=88ced0c9856dd871
+ktx2/bs_dockcrane_r.astc.ktx2 game/assets-webgpu/bs_dockcrane_r.png=f2721535960b0e2f game/assets-webgpu/bs_dockcrane_n.png=88ced0c9856dd871
+ktx2/bs_dockcrane_r.bc.ktx2 game/assets-webgpu/bs_dockcrane_r.png=f2721535960b0e2f game/assets-webgpu/bs_dockcrane_n.png=88ced0c9856dd871
+ktx2/bs_prison.astc.ktx2 game/assets/bs_prison.png=642acf54dbe2feca
+ktx2/bs_prison.bc.ktx2 game/assets/bs_prison.png=642acf54dbe2feca
+ktx2/bs_prison_n.astc.ktx2 game/assets-webgpu/bs_prison_n.png=8a72fdf3ada52dfa
+ktx2/bs_prison_n.bc.ktx2 game/assets-webgpu/bs_prison_n.png=8a72fdf3ada52dfa
+ktx2/bs_prison_r.astc.ktx2 game/assets-webgpu/bs_prison_r.png=1bf322dd4c51688b game/assets-webgpu/bs_prison_n.png=8a72fdf3ada52dfa
+ktx2/bs_prison_r.bc.ktx2 game/assets-webgpu/bs_prison_r.png=1bf322dd4c51688b game/assets-webgpu/bs_prison_n.png=8a72fdf3ada52dfa
+ktx2/bs_shelter.astc.ktx2 game/assets/bs_shelter.png=e3e4bbd6377ac75b
+ktx2/bs_shelter.bc.ktx2 game/assets/bs_shelter.png=e3e4bbd6377ac75b
+ktx2/bs_shelter_n.astc.ktx2 game/assets-webgpu/bs_shelter_n.png=4add61a538ecfa2d
+ktx2/bs_shelter_n.bc.ktx2 game/assets-webgpu/bs_shelter_n.png=4add61a538ecfa2d
+ktx2/bs_shelter_r.astc.ktx2 game/assets-webgpu/bs_shelter_r.png=177418ad897fc54f game/assets-webgpu/bs_shelter_n.png=4add61a538ecfa2d
+ktx2/bs_shelter_r.bc.ktx2 game/assets-webgpu/bs_shelter_r.png=177418ad897fc54f game/assets-webgpu/bs_shelter_n.png=4add61a538ecfa2d
+ktx2/car_bus.astc.ktx2 game/assets/car_bus.png=5f8d3967b91abc20
+ktx2/car_bus.bc.ktx2 game/assets/car_bus.png=5f8d3967b91abc20
+ktx2/car_bus_n.astc.ktx2 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
+ktx2/car_bus_n.bc.ktx2 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
+ktx2/car_bus_r.astc.ktx2 game/assets-webgpu/car_bus_r.png=d74876a64987ab76 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
+ktx2/car_bus_r.bc.ktx2 game/assets-webgpu/car_bus_r.png=d74876a64987ab76 game/assets-webgpu/car_bus_n.png=d712a4135218f1cd
+ktx2/car_hatch.astc.ktx2 game/assets/car_hatch.png=ef8315c2ce762044
+ktx2/car_hatch.bc.ktx2 game/assets/car_hatch.png=ef8315c2ce762044
+ktx2/car_hatch_n.astc.ktx2 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
+ktx2/car_hatch_n.bc.ktx2 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
+ktx2/car_hatch_r.astc.ktx2 game/assets-webgpu/car_hatch_r.png=d66065f07ed15db9 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
+ktx2/car_hatch_r.bc.ktx2 game/assets-webgpu/car_hatch_r.png=d66065f07ed15db9 game/assets-webgpu/car_hatch_n.png=0ef5f27024ddd83c
+ktx2/car_jeep.astc.ktx2 game/assets/car_jeep.png=6e84d8dd9606f53f
+ktx2/car_jeep.bc.ktx2 game/assets/car_jeep.png=6e84d8dd9606f53f
+ktx2/car_jeep_n.astc.ktx2 game/assets-webgpu/car_jeep_n.png=1308f6125c93a188
+ktx2/car_jeep_n.bc.ktx2 game/assets-webgpu/car_jeep_n.png=1308f6125c93a188
+ktx2/car_jeep_r.astc.ktx2 game/assets-webgpu/car_jeep_r.png=e81a1caccb77366b game/assets-webgpu/car_jeep_n.png=1308f6125c93a188
+ktx2/car_jeep_r.bc.ktx2 game/assets-webgpu/car_jeep_r.png=e81a1caccb77366b game/assets-webgpu/car_jeep_n.png=1308f6125c93a188
+ktx2/car_mini.astc.ktx2 game/assets/car_mini.png=02062dbc36125121
+ktx2/car_mini.bc.ktx2 game/assets/car_mini.png=02062dbc36125121
+ktx2/car_mini_n.astc.ktx2 game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
+ktx2/car_mini_n.bc.ktx2 game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
+ktx2/car_mini_r.astc.ktx2 game/assets-webgpu/car_mini_r.png=f0398c9cf76b5eca game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
+ktx2/car_mini_r.bc.ktx2 game/assets-webgpu/car_mini_r.png=f0398c9cf76b5eca game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
+ktx2/car_police.astc.ktx2 game/assets/car_police.png=0d26541fd685d434
+ktx2/car_police.bc.ktx2 game/assets/car_police.png=0d26541fd685d434
+ktx2/car_police_n.astc.ktx2 game/assets-webgpu/car_police_n.png=82c89ee89285af79
+ktx2/car_police_n.bc.ktx2 game/assets-webgpu/car_police_n.png=82c89ee89285af79
+ktx2/car_police_r.astc.ktx2 game/assets-webgpu/car_police_r.png=80ed7f086b41d560 game/assets-webgpu/car_police_n.png=82c89ee89285af79
+ktx2/car_police_r.bc.ktx2 game/assets-webgpu/car_police_r.png=80ed7f086b41d560 game/assets-webgpu/car_police_n.png=82c89ee89285af79
+ktx2/car_sedan.astc.ktx2 game/assets/car_sedan.png=9e4b5e66552b1fcb
+ktx2/car_sedan.bc.ktx2 game/assets/car_sedan.png=9e4b5e66552b1fcb
+ktx2/car_sedan_n.astc.ktx2 game/assets-webgpu/car_sedan_n.png=85720c4658fbe7db
+ktx2/car_sedan_n.bc.ktx2 game/assets-webgpu/car_sedan_n.png=85720c4658fbe7db
+ktx2/car_sedan_r.astc.ktx2 game/assets-webgpu/car_sedan_r.png=71b26d8668169e2c game/assets-webgpu/car_sedan_n.png=85720c4658fbe7db
+ktx2/car_sedan_r.bc.ktx2 game/assets-webgpu/car_sedan_r.png=71b26d8668169e2c game/assets-webgpu/car_sedan_n.png=85720c4658fbe7db
+ktx2/car_sports.astc.ktx2 game/assets/car_sports.png=f5d202b353033cf0
+ktx2/car_sports.bc.ktx2 game/assets/car_sports.png=f5d202b353033cf0
+ktx2/car_sports_n.astc.ktx2 game/assets-webgpu/car_sports_n.png=57748776321d1d4b
+ktx2/car_sports_n.bc.ktx2 game/assets-webgpu/car_sports_n.png=57748776321d1d4b
+ktx2/car_sports_r.astc.ktx2 game/assets-webgpu/car_sports_r.png=a0b4943a791bd89e game/assets-webgpu/car_sports_n.png=57748776321d1d4b
+ktx2/car_sports_r.bc.ktx2 game/assets-webgpu/car_sports_r.png=a0b4943a791bd89e game/assets-webgpu/car_sports_n.png=57748776321d1d4b
+ktx2/car_swat.astc.ktx2 game/assets/car_swat.png=f290d3c71200a75e
+ktx2/car_swat.bc.ktx2 game/assets/car_swat.png=f290d3c71200a75e
+ktx2/car_swat_n.astc.ktx2 game/assets-webgpu/car_swat_n.png=d6263b72244f0222
+ktx2/car_swat_n.bc.ktx2 game/assets-webgpu/car_swat_n.png=d6263b72244f0222
+ktx2/car_swat_r.astc.ktx2 game/assets-webgpu/car_swat_r.png=d6628af1cd9fe61e game/assets-webgpu/car_swat_n.png=d6263b72244f0222
+ktx2/car_swat_r.bc.ktx2 game/assets-webgpu/car_swat_r.png=d6628af1cd9fe61e game/assets-webgpu/car_swat_n.png=d6263b72244f0222
+ktx2/car_van.astc.ktx2 game/assets/car_van.png=26f621fd6f9489e4
+ktx2/car_van.bc.ktx2 game/assets/car_van.png=26f621fd6f9489e4
+ktx2/car_van_n.astc.ktx2 game/assets-webgpu/car_van_n.png=6c78f1f674826adb
+ktx2/car_van_n.bc.ktx2 game/assets-webgpu/car_van_n.png=6c78f1f674826adb
+ktx2/car_van_r.astc.ktx2 game/assets-webgpu/car_van_r.png=25f099d239b10ac1 game/assets-webgpu/car_van_n.png=6c78f1f674826adb
+ktx2/car_van_r.bc.ktx2 game/assets-webgpu/car_van_r.png=25f099d239b10ac1 game/assets-webgpu/car_van_n.png=6c78f1f674826adb
+ktx2/cart.astc.ktx2 game/assets/cart.png=06160f0fec006328
+ktx2/cart.bc.ktx2 game/assets/cart.png=06160f0fec006328
+ktx2/cart_n.astc.ktx2 game/assets-webgpu/cart_n.png=17c315a736aa2f03
+ktx2/cart_n.bc.ktx2 game/assets-webgpu/cart_n.png=17c315a736aa2f03
+ktx2/cart_r.astc.ktx2 game/assets-webgpu/cart_r.png=a5df414e59a7bcf9 game/assets-webgpu/cart_n.png=17c315a736aa2f03
+ktx2/cart_r.bc.ktx2 game/assets-webgpu/cart_r.png=a5df414e59a7bcf9 game/assets-webgpu/cart_n.png=17c315a736aa2f03
+ktx2/hare.astc.ktx2 game/assets/hare.png=6ea5dd4a77f95a16
+ktx2/hare.bc.ktx2 game/assets/hare.png=6ea5dd4a77f95a16
+ktx2/hare_n.astc.ktx2 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
+ktx2/hare_n.bc.ktx2 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
+ktx2/hare_r.astc.ktx2 game/assets-webgpu/hare_r.png=9ffb25d474a6ecc6 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
+ktx2/hare_r.bc.ktx2 game/assets-webgpu/hare_r.png=9ffb25d474a6ecc6 game/assets-webgpu/hare_n.png=082d3fcbab0aff6a
+ktx2/horse.astc.ktx2 game/assets/horse.png=bb8ce62b497f6af8
+ktx2/horse.bc.ktx2 game/assets/horse.png=bb8ce62b497f6af8
+ktx2/horse_bay.astc.ktx2 game/assets/horse_bay.png=67c10e57a46cf851
+ktx2/horse_bay.bc.ktx2 game/assets/horse_bay.png=67c10e57a46cf851
+ktx2/horse_black.astc.ktx2 game/assets/horse_black.png=531f2118f753271e
+ktx2/horse_black.bc.ktx2 game/assets/horse_black.png=531f2118f753271e
+ktx2/horse_blueroan.astc.ktx2 game/assets/horse_blueroan.png=6449140611da9fe5
+ktx2/horse_blueroan.bc.ktx2 game/assets/horse_blueroan.png=6449140611da9fe5
+ktx2/horse_chestnut.astc.ktx2 game/assets/horse_chestnut.png=fb56df1b53c7c5ea
+ktx2/horse_chestnut.bc.ktx2 game/assets/horse_chestnut.png=fb56df1b53c7c5ea
+ktx2/horse_chestnut_flaxen.astc.ktx2 game/assets/horse_chestnut_flaxen.png=32e350fc2d989069
+ktx2/horse_chestnut_flaxen.bc.ktx2 game/assets/horse_chestnut_flaxen.png=32e350fc2d989069
+ktx2/horse_dapple.astc.ktx2 game/assets/horse_dapple.png=a9ceb668a902483c
+ktx2/horse_dapple.bc.ktx2 game/assets/horse_dapple.png=a9ceb668a902483c
+ktx2/horse_dun.astc.ktx2 game/assets/horse_dun.png=d46e085185c2a17c
+ktx2/horse_dun.bc.ktx2 game/assets/horse_dun.png=d46e085185c2a17c
+ktx2/horse_grey.astc.ktx2 game/assets/horse_grey.png=f39b00cecc41829e
+ktx2/horse_grey.bc.ktx2 game/assets/horse_grey.png=f39b00cecc41829e
+ktx2/horse_n.astc.ktx2 game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
+ktx2/horse_n.bc.ktx2 game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
+ktx2/horse_palomino.astc.ktx2 game/assets/horse_palomino.png=114d1f8038f6e672
+ktx2/horse_palomino.bc.ktx2 game/assets/horse_palomino.png=114d1f8038f6e672
+ktx2/horse_r.astc.ktx2 game/assets-webgpu/horse_r.png=d7e4fe1e10b2affb game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
+ktx2/horse_r.bc.ktx2 game/assets-webgpu/horse_r.png=d7e4fe1e10b2affb game/assets-webgpu/horse_n.png=4ff1d5b2c226c1b9
+ktx2/horse_skewbald.astc.ktx2 game/assets/horse_skewbald.png=429d260c2930dbb9
+ktx2/horse_skewbald.bc.ktx2 game/assets/horse_skewbald.png=429d260c2930dbb9
+ktx2/horse_spotted.astc.ktx2 game/assets/horse_spotted.png=bc58e818cb1b725b
+ktx2/horse_spotted.bc.ktx2 game/assets/horse_spotted.png=bc58e818cb1b725b
+ktx2/horse_tricolour.astc.ktx2 game/assets/horse_tricolour.png=30a6ab1d6a2d7d0b
+ktx2/horse_tricolour.bc.ktx2 game/assets/horse_tricolour.png=30a6ab1d6a2d7d0b
+ktx2/hound.astc.ktx2 game/assets/hound.png=797d87c3aee70814
+ktx2/hound.bc.ktx2 game/assets/hound.png=797d87c3aee70814
+ktx2/hound_blacktan.astc.ktx2 game/assets/hound_blacktan.png=f34ade1e477a1696
+ktx2/hound_blacktan.bc.ktx2 game/assets/hound_blacktan.png=f34ade1e477a1696
+ktx2/hound_brindle.astc.ktx2 game/assets/hound_brindle.png=40854f062c153ce5
+ktx2/hound_brindle.bc.ktx2 game/assets/hound_brindle.png=40854f062c153ce5
+ktx2/hound_collie.astc.ktx2 game/assets/hound_collie.png=4cdf2cc0b3e03f01
+ktx2/hound_collie.bc.ktx2 game/assets/hound_collie.png=4cdf2cc0b3e03f01
+ktx2/hound_grey.astc.ktx2 game/assets/hound_grey.png=f316ff21c0dfe802
+ktx2/hound_grey.bc.ktx2 game/assets/hound_grey.png=f316ff21c0dfe802
+ktx2/hound_n.astc.ktx2 game/assets-webgpu/hound_n.png=31a6097b665a5123
+ktx2/hound_n.bc.ktx2 game/assets-webgpu/hound_n.png=31a6097b665a5123
+ktx2/hound_r.astc.ktx2 game/assets-webgpu/hound_r.png=59739cdc63e33961 game/assets-webgpu/hound_n.png=31a6097b665a5123
+ktx2/hound_r.bc.ktx2 game/assets-webgpu/hound_r.png=59739cdc63e33961 game/assets-webgpu/hound_n.png=31a6097b665a5123
+ktx2/person_abraham.astc.ktx2 game/assets/person_abraham.png=4d773d17fd694157
+ktx2/person_abraham.bc.ktx2 game/assets/person_abraham.png=4d773d17fd694157
+ktx2/person_abraham_n.astc.ktx2 game/assets-webgpu/person_abraham_n.png=8c485d57cd6f89ea
+ktx2/person_abraham_n.bc.ktx2 game/assets-webgpu/person_abraham_n.png=8c485d57cd6f89ea
+ktx2/person_abraham_r.astc.ktx2 game/assets-webgpu/person_abraham_r.png=75034e78a1f71449 game/assets-webgpu/person_abraham_n.png=8c485d57cd6f89ea
+ktx2/person_abraham_r.bc.ktx2 game/assets-webgpu/person_abraham_r.png=75034e78a1f71449 game/assets-webgpu/person_abraham_n.png=8c485d57cd6f89ea
+ktx2/person_armed.astc.ktx2 game/assets/person_armed.png=7559d8a66dcd28ae
+ktx2/person_armed.bc.ktx2 game/assets/person_armed.png=7559d8a66dcd28ae
+ktx2/person_armed_n.astc.ktx2 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
+ktx2/person_armed_n.bc.ktx2 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
+ktx2/person_armed_r.astc.ktx2 game/assets-webgpu/person_armed_r.png=1b85395a5d9131d7 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
+ktx2/person_armed_r.bc.ktx2 game/assets-webgpu/person_armed_r.png=1b85395a5d9131d7 game/assets-webgpu/person_armed_n.png=27ab8b30cd4c6b43
+ktx2/person_bobby_hivis.astc.ktx2 game/assets/person_bobby_hivis.png=d1d4ffc2706f8e03
+ktx2/person_bobby_hivis.bc.ktx2 game/assets/person_bobby_hivis.png=d1d4ffc2706f8e03
+ktx2/person_bobby_hivis_n.astc.ktx2 game/assets-webgpu/person_bobby_hivis_n.png=f92b6079da73a24b
+ktx2/person_bobby_hivis_n.bc.ktx2 game/assets-webgpu/person_bobby_hivis_n.png=f92b6079da73a24b
+ktx2/person_bobby_hivis_r.astc.ktx2 game/assets-webgpu/person_bobby_hivis_r.png=7fc25d9abb388c64 game/assets-webgpu/person_bobby_hivis_n.png=f92b6079da73a24b
+ktx2/person_bobby_hivis_r.bc.ktx2 game/assets-webgpu/person_bobby_hivis_r.png=7fc25d9abb388c64 game/assets-webgpu/person_bobby_hivis_n.png=f92b6079da73a24b
+ktx2/person_bobby_jumper.astc.ktx2 game/assets/person_bobby_jumper.png=ad9c31c072c24f63
+ktx2/person_bobby_jumper.bc.ktx2 game/assets/person_bobby_jumper.png=ad9c31c072c24f63
+ktx2/person_bobby_jumper_n.astc.ktx2 game/assets-webgpu/person_bobby_jumper_n.png=c9de947f4418e9c6
+ktx2/person_bobby_jumper_n.bc.ktx2 game/assets-webgpu/person_bobby_jumper_n.png=c9de947f4418e9c6
+ktx2/person_bobby_jumper_r.astc.ktx2 game/assets-webgpu/person_bobby_jumper_r.png=5137abaa1bb4f820 game/assets-webgpu/person_bobby_jumper_n.png=c9de947f4418e9c6
+ktx2/person_bobby_jumper_r.bc.ktx2 game/assets-webgpu/person_bobby_jumper_r.png=5137abaa1bb4f820 game/assets-webgpu/person_bobby_jumper_n.png=c9de947f4418e9c6
+ktx2/person_brenda.astc.ktx2 game/assets/person_brenda.png=7925e647e4f96483
+ktx2/person_brenda.bc.ktx2 game/assets/person_brenda.png=7925e647e4f96483
+ktx2/person_brenda_n.astc.ktx2 game/assets-webgpu/person_brenda_n.png=6da95da776d2bc5b
+ktx2/person_brenda_n.bc.ktx2 game/assets-webgpu/person_brenda_n.png=6da95da776d2bc5b
+ktx2/person_brenda_r.astc.ktx2 game/assets-webgpu/person_brenda_r.png=bf11634c4271e8a1 game/assets-webgpu/person_brenda_n.png=6da95da776d2bc5b
+ktx2/person_brenda_r.bc.ktx2 game/assets-webgpu/person_brenda_r.png=bf11634c4271e8a1 game/assets-webgpu/person_brenda_n.png=6da95da776d2bc5b
+ktx2/person_busker.astc.ktx2 game/assets/person_busker.png=397d44b0c3e0ad68
+ktx2/person_busker.bc.ktx2 game/assets/person_busker.png=397d44b0c3e0ad68
+ktx2/person_busker_n.astc.ktx2 game/assets-webgpu/person_busker_n.png=fd4dbfc5b4c5cff0
+ktx2/person_busker_n.bc.ktx2 game/assets-webgpu/person_busker_n.png=fd4dbfc5b4c5cff0
+ktx2/person_busker_r.astc.ktx2 game/assets-webgpu/person_busker_r.png=633bd7dc6bed954d game/assets-webgpu/person_busker_n.png=fd4dbfc5b4c5cff0
+ktx2/person_busker_r.bc.ktx2 game/assets-webgpu/person_busker_r.png=633bd7dc6bed954d game/assets-webgpu/person_busker_n.png=fd4dbfc5b4c5cff0
+ktx2/person_coat.astc.ktx2 game/assets/person_coat.png=c4084420b4b7a970
+ktx2/person_coat.bc.ktx2 game/assets/person_coat.png=c4084420b4b7a970
+ktx2/person_coat_n.astc.ktx2 game/assets-webgpu/person_coat_n.png=7ce399fe1dedbd64
+ktx2/person_coat_n.bc.ktx2 game/assets-webgpu/person_coat_n.png=7ce399fe1dedbd64
+ktx2/person_coat_r.astc.ktx2 game/assets-webgpu/person_coat_r.png=a7d1c90246a4e969 game/assets-webgpu/person_coat_n.png=7ce399fe1dedbd64
+ktx2/person_coat_r.bc.ktx2 game/assets-webgpu/person_coat_r.png=a7d1c90246a4e969 game/assets-webgpu/person_coat_n.png=7ce399fe1dedbd64
+ktx2/person_constable.astc.ktx2 game/assets/person_constable.png=ed090e25a472b1dc
+ktx2/person_constable.bc.ktx2 game/assets/person_constable.png=ed090e25a472b1dc
+ktx2/person_constable_n.astc.ktx2 game/assets-webgpu/person_constable_n.png=450c4dea3ea483f5
+ktx2/person_constable_n.bc.ktx2 game/assets-webgpu/person_constable_n.png=450c4dea3ea483f5
+ktx2/person_constable_r.astc.ktx2 game/assets-webgpu/person_constable_r.png=3ba92009e08f8663 game/assets-webgpu/person_constable_n.png=450c4dea3ea483f5
+ktx2/person_constable_r.bc.ktx2 game/assets-webgpu/person_constable_r.png=3ba92009e08f8663 game/assets-webgpu/person_constable_n.png=450c4dea3ea483f5
+ktx2/person_dealer.astc.ktx2 game/assets/person_dealer.png=4a9bef61fed6d28c
+ktx2/person_dealer.bc.ktx2 game/assets/person_dealer.png=4a9bef61fed6d28c
+ktx2/person_dealer_n.astc.ktx2 game/assets-webgpu/person_dealer_n.png=d2e4870778786207
+ktx2/person_dealer_n.bc.ktx2 game/assets-webgpu/person_dealer_n.png=d2e4870778786207
+ktx2/person_dealer_r.astc.ktx2 game/assets-webgpu/person_dealer_r.png=b068c499e35ec265 game/assets-webgpu/person_dealer_n.png=d2e4870778786207
+ktx2/person_dealer_r.bc.ktx2 game/assets-webgpu/person_dealer_r.png=b068c499e35ec265 game/assets-webgpu/person_dealer_n.png=d2e4870778786207
+ktx2/person_denim.astc.ktx2 game/assets/person_denim.png=fdb3785f759a9602
+ktx2/person_denim.bc.ktx2 game/assets/person_denim.png=fdb3785f759a9602
+ktx2/person_denim_n.astc.ktx2 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
+ktx2/person_denim_n.bc.ktx2 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
+ktx2/person_denim_r.astc.ktx2 game/assets-webgpu/person_denim_r.png=5b22f8b3c8d6a209 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
+ktx2/person_denim_r.bc.ktx2 game/assets-webgpu/person_denim_r.png=5b22f8b3c8d6a209 game/assets-webgpu/person_denim_n.png=d2b320c624684ba2
+ktx2/person_goth.astc.ktx2 game/assets/person_goth.png=08d5f6131c6a9b05
+ktx2/person_goth.bc.ktx2 game/assets/person_goth.png=08d5f6131c6a9b05
+ktx2/person_goth_n.astc.ktx2 game/assets-webgpu/person_goth_n.png=cacc0a064eca4434
+ktx2/person_goth_n.bc.ktx2 game/assets-webgpu/person_goth_n.png=cacc0a064eca4434
+ktx2/person_goth_r.astc.ktx2 game/assets-webgpu/person_goth_r.png=bdc0db3cb74911f4 game/assets-webgpu/person_goth_n.png=cacc0a064eca4434
+ktx2/person_goth_r.bc.ktx2 game/assets-webgpu/person_goth_r.png=bdc0db3cb74911f4 game/assets-webgpu/person_goth_n.png=cacc0a064eca4434
+ktx2/person_headscarf.astc.ktx2 game/assets/person_headscarf.png=ddddb9ac8f903bde
+ktx2/person_headscarf.bc.ktx2 game/assets/person_headscarf.png=ddddb9ac8f903bde
+ktx2/person_headscarf_n.astc.ktx2 game/assets-webgpu/person_headscarf_n.png=3464c6999df5a10e
+ktx2/person_headscarf_n.bc.ktx2 game/assets-webgpu/person_headscarf_n.png=3464c6999df5a10e
+ktx2/person_headscarf_r.astc.ktx2 game/assets-webgpu/person_headscarf_r.png=3892ea1c6e8d958e game/assets-webgpu/person_headscarf_n.png=3464c6999df5a10e
+ktx2/person_headscarf_r.bc.ktx2 game/assets-webgpu/person_headscarf_r.png=3892ea1c6e8d958e game/assets-webgpu/person_headscarf_n.png=3464c6999df5a10e
+ktx2/person_hoodie.astc.ktx2 game/assets/person_hoodie.png=fe3e1e00ed3246a7
+ktx2/person_hoodie.bc.ktx2 game/assets/person_hoodie.png=fe3e1e00ed3246a7
+ktx2/person_hoodie_n.astc.ktx2 game/assets-webgpu/person_hoodie_n.png=4f0c73baa8587bec
+ktx2/person_hoodie_n.bc.ktx2 game/assets-webgpu/person_hoodie_n.png=4f0c73baa8587bec
+ktx2/person_hoodie_r.astc.ktx2 game/assets-webgpu/person_hoodie_r.png=10f19646eb91b737 game/assets-webgpu/person_hoodie_n.png=4f0c73baa8587bec
+ktx2/person_hoodie_r.bc.ktx2 game/assets-webgpu/person_hoodie_r.png=10f19646eb91b737 game/assets-webgpu/person_hoodie_n.png=4f0c73baa8587bec
+ktx2/person_lad_one.astc.ktx2 game/assets/person_lad_one.png=27477c6998b50735
+ktx2/person_lad_one.bc.ktx2 game/assets/person_lad_one.png=27477c6998b50735
+ktx2/person_lad_one_n.astc.ktx2 game/assets-webgpu/person_lad_one_n.png=2e94ba873351fd73
+ktx2/person_lad_one_n.bc.ktx2 game/assets-webgpu/person_lad_one_n.png=2e94ba873351fd73
+ktx2/person_lad_one_r.astc.ktx2 game/assets-webgpu/person_lad_one_r.png=ec4d226e0f5ede16 game/assets-webgpu/person_lad_one_n.png=2e94ba873351fd73
+ktx2/person_lad_one_r.bc.ktx2 game/assets-webgpu/person_lad_one_r.png=ec4d226e0f5ede16 game/assets-webgpu/person_lad_one_n.png=2e94ba873351fd73
+ktx2/person_lad_two.astc.ktx2 game/assets/person_lad_two.png=d7e53dd17b2b92e0
+ktx2/person_lad_two.bc.ktx2 game/assets/person_lad_two.png=d7e53dd17b2b92e0
+ktx2/person_lad_two_n.astc.ktx2 game/assets-webgpu/person_lad_two_n.png=5f666879abc3c54b
+ktx2/person_lad_two_n.bc.ktx2 game/assets-webgpu/person_lad_two_n.png=5f666879abc3c54b
+ktx2/person_lad_two_r.astc.ktx2 game/assets-webgpu/person_lad_two_r.png=c1fc6cc0e633f353 game/assets-webgpu/person_lad_two_n.png=5f666879abc3c54b
+ktx2/person_lad_two_r.bc.ktx2 game/assets-webgpu/person_lad_two_r.png=c1fc6cc0e633f353 game/assets-webgpu/person_lad_two_n.png=5f666879abc3c54b
+ktx2/person_lieutenant.astc.ktx2 game/assets/person_lieutenant.png=9984315e68009050
+ktx2/person_lieutenant.bc.ktx2 game/assets/person_lieutenant.png=9984315e68009050
+ktx2/person_lieutenant_n.astc.ktx2 game/assets-webgpu/person_lieutenant_n.png=c269f383be476385
+ktx2/person_lieutenant_n.bc.ktx2 game/assets-webgpu/person_lieutenant_n.png=c269f383be476385
+ktx2/person_lieutenant_r.astc.ktx2 game/assets-webgpu/person_lieutenant_r.png=d904cabc0ee7e201 game/assets-webgpu/person_lieutenant_n.png=c269f383be476385
+ktx2/person_lieutenant_r.bc.ktx2 game/assets-webgpu/person_lieutenant_r.png=d904cabc0ee7e201 game/assets-webgpu/person_lieutenant_n.png=c269f383be476385
+ktx2/person_mallone.astc.ktx2 game/assets/person_mallone.png=bbac097aea63e90a
+ktx2/person_mallone.bc.ktx2 game/assets/person_mallone.png=bbac097aea63e90a
+ktx2/person_mallone_n.astc.ktx2 game/assets-webgpu/person_mallone_n.png=ca3e83fb0e09f4e7
+ktx2/person_mallone_n.bc.ktx2 game/assets-webgpu/person_mallone_n.png=ca3e83fb0e09f4e7
+ktx2/person_mallone_r.astc.ktx2 game/assets-webgpu/person_mallone_r.png=2fc0d3a43fee3f4c game/assets-webgpu/person_mallone_n.png=ca3e83fb0e09f4e7
+ktx2/person_mallone_r.bc.ktx2 game/assets-webgpu/person_mallone_r.png=2fc0d3a43fee3f4c game/assets-webgpu/person_mallone_n.png=ca3e83fb0e09f4e7
+ktx2/person_maureen.astc.ktx2 game/assets/person_maureen.png=6e751b7c5455594d
+ktx2/person_maureen.bc.ktx2 game/assets/person_maureen.png=6e751b7c5455594d
+ktx2/person_maureen_n.astc.ktx2 game/assets-webgpu/person_maureen_n.png=ea6cd89846b3cff8
+ktx2/person_maureen_n.bc.ktx2 game/assets-webgpu/person_maureen_n.png=ea6cd89846b3cff8
+ktx2/person_maureen_r.astc.ktx2 game/assets-webgpu/person_maureen_r.png=fe64deb27a703f29 game/assets-webgpu/person_maureen_n.png=ea6cd89846b3cff8
+ktx2/person_maureen_r.bc.ktx2 game/assets-webgpu/person_maureen_r.png=fe64deb27a703f29 game/assets-webgpu/person_maureen_n.png=ea6cd89846b3cff8
+ktx2/person_mum.astc.ktx2 game/assets/person_mum.png=04b3daac6f11ef06
+ktx2/person_mum.bc.ktx2 game/assets/person_mum.png=04b3daac6f11ef06
+ktx2/person_mum_n.astc.ktx2 game/assets-webgpu/person_mum_n.png=29817558bfd4575e
+ktx2/person_mum_n.bc.ktx2 game/assets-webgpu/person_mum_n.png=29817558bfd4575e
+ktx2/person_mum_r.astc.ktx2 game/assets-webgpu/person_mum_r.png=d6038be351baf3d2 game/assets-webgpu/person_mum_n.png=29817558bfd4575e
+ktx2/person_mum_r.bc.ktx2 game/assets-webgpu/person_mum_r.png=d6038be351baf3d2 game/assets-webgpu/person_mum_n.png=29817558bfd4575e
+ktx2/person_oldlad.astc.ktx2 game/assets/person_oldlad.png=4f632b7f1e716e11
+ktx2/person_oldlad.bc.ktx2 game/assets/person_oldlad.png=4f632b7f1e716e11
+ktx2/person_oldlad_n.astc.ktx2 game/assets-webgpu/person_oldlad_n.png=39d1ee994ad09315
+ktx2/person_oldlad_n.bc.ktx2 game/assets-webgpu/person_oldlad_n.png=39d1ee994ad09315
+ktx2/person_oldlad_r.astc.ktx2 game/assets-webgpu/person_oldlad_r.png=ed9ca9f78948c6cf game/assets-webgpu/person_oldlad_n.png=39d1ee994ad09315
+ktx2/person_oldlad_r.bc.ktx2 game/assets-webgpu/person_oldlad_r.png=ed9ca9f78948c6cf game/assets-webgpu/person_oldlad_n.png=39d1ee994ad09315
+ktx2/person_pensioner.astc.ktx2 game/assets/person_pensioner.png=5e20b41e0b095ae7
+ktx2/person_pensioner.bc.ktx2 game/assets/person_pensioner.png=5e20b41e0b095ae7
+ktx2/person_pensioner_n.astc.ktx2 game/assets-webgpu/person_pensioner_n.png=b9406af8a01bd10c
+ktx2/person_pensioner_n.bc.ktx2 game/assets-webgpu/person_pensioner_n.png=b9406af8a01bd10c
+ktx2/person_pensioner_r.astc.ktx2 game/assets-webgpu/person_pensioner_r.png=371691e51c37e304 game/assets-webgpu/person_pensioner_n.png=b9406af8a01bd10c
+ktx2/person_pensioner_r.bc.ktx2 game/assets-webgpu/person_pensioner_r.png=371691e51c37e304 game/assets-webgpu/person_pensioner_n.png=b9406af8a01bd10c
+ktx2/person_postie.astc.ktx2 game/assets/person_postie.png=70f2b6a0d2f17e29
+ktx2/person_postie.bc.ktx2 game/assets/person_postie.png=70f2b6a0d2f17e29
+ktx2/person_postie_n.astc.ktx2 game/assets-webgpu/person_postie_n.png=8711dab727d86396
+ktx2/person_postie_n.bc.ktx2 game/assets-webgpu/person_postie_n.png=8711dab727d86396
+ktx2/person_postie_r.astc.ktx2 game/assets-webgpu/person_postie_r.png=8be9a9cdd78bf152 game/assets-webgpu/person_postie_n.png=8711dab727d86396
+ktx2/person_postie_r.bc.ktx2 game/assets-webgpu/person_postie_r.png=8be9a9cdd78bf152 game/assets-webgpu/person_postie_n.png=8711dab727d86396
+ktx2/person_puffer.astc.ktx2 game/assets/person_puffer.png=b1838ee872e8beed
+ktx2/person_puffer.bc.ktx2 game/assets/person_puffer.png=b1838ee872e8beed
+ktx2/person_puffer_n.astc.ktx2 game/assets-webgpu/person_puffer_n.png=53b4b9f66111dc15
+ktx2/person_puffer_n.bc.ktx2 game/assets-webgpu/person_puffer_n.png=53b4b9f66111dc15
+ktx2/person_puffer_r.astc.ktx2 game/assets-webgpu/person_puffer_r.png=3b472e86a74d5ae1 game/assets-webgpu/person_puffer_n.png=53b4b9f66111dc15
+ktx2/person_puffer_r.bc.ktx2 game/assets-webgpu/person_puffer_r.png=3b472e86a74d5ae1 game/assets-webgpu/person_puffer_n.png=53b4b9f66111dc15
+ktx2/person_redwhite.astc.ktx2 game/assets/person_redwhite.png=4da809920a9196f1
+ktx2/person_redwhite.bc.ktx2 game/assets/person_redwhite.png=4da809920a9196f1
+ktx2/person_redwhite_n.astc.ktx2 game/assets-webgpu/person_redwhite_n.png=dc13af915ea61c6a
+ktx2/person_redwhite_n.bc.ktx2 game/assets-webgpu/person_redwhite_n.png=dc13af915ea61c6a
+ktx2/person_redwhite_r.astc.ktx2 game/assets-webgpu/person_redwhite_r.png=19fe7948d6e9cab2 game/assets-webgpu/person_redwhite_n.png=dc13af915ea61c6a
+ktx2/person_redwhite_r.bc.ktx2 game/assets-webgpu/person_redwhite_r.png=19fe7948d6e9cab2 game/assets-webgpu/person_redwhite_n.png=dc13af915ea61c6a
+ktx2/person_shell.astc.ktx2 game/assets/person_shell.png=481183b4092c2e5c
+ktx2/person_shell.bc.ktx2 game/assets/person_shell.png=481183b4092c2e5c
+ktx2/person_shell_n.astc.ktx2 game/assets-webgpu/person_shell_n.png=2f825a4cfc0e278e
+ktx2/person_shell_n.bc.ktx2 game/assets-webgpu/person_shell_n.png=2f825a4cfc0e278e
+ktx2/person_shell_r.astc.ktx2 game/assets-webgpu/person_shell_r.png=672aa453f6c6a638 game/assets-webgpu/person_shell_n.png=2f825a4cfc0e278e
+ktx2/person_shell_r.bc.ktx2 game/assets-webgpu/person_shell_r.png=672aa453f6c6a638 game/assets-webgpu/person_shell_n.png=2f825a4cfc0e278e
+ktx2/person_sophi.astc.ktx2 game/assets/person_sophi.png=c40a4d5b918207fd
+ktx2/person_sophi.bc.ktx2 game/assets/person_sophi.png=c40a4d5b918207fd
+ktx2/person_sophi_n.astc.ktx2 game/assets-webgpu/person_sophi_n.png=c1f566f7559fab59
+ktx2/person_sophi_n.bc.ktx2 game/assets-webgpu/person_sophi_n.png=c1f566f7559fab59
+ktx2/person_sophi_r.astc.ktx2 game/assets-webgpu/person_sophi_r.png=5e6ed805e8a9980e game/assets-webgpu/person_sophi_n.png=c1f566f7559fab59
+ktx2/person_sophi_r.bc.ktx2 game/assets-webgpu/person_sophi_r.png=5e6ed805e8a9980e game/assets-webgpu/person_sophi_n.png=c1f566f7559fab59
+ktx2/person_stripes.astc.ktx2 game/assets/person_stripes.png=198a5ea91d59ab46
+ktx2/person_stripes.bc.ktx2 game/assets/person_stripes.png=198a5ea91d59ab46
+ktx2/person_stripes_n.astc.ktx2 game/assets-webgpu/person_stripes_n.png=5efff2738e6861ed
+ktx2/person_stripes_n.bc.ktx2 game/assets-webgpu/person_stripes_n.png=5efff2738e6861ed
+ktx2/person_stripes_r.astc.ktx2 game/assets-webgpu/person_stripes_r.png=2d778846ddd81b6b game/assets-webgpu/person_stripes_n.png=5efff2738e6861ed
+ktx2/person_stripes_r.bc.ktx2 game/assets-webgpu/person_stripes_r.png=2d778846ddd81b6b game/assets-webgpu/person_stripes_n.png=5efff2738e6861ed
+ktx2/person_trackie.astc.ktx2 game/assets/person_trackie.png=78631071001a3e81
+ktx2/person_trackie.bc.ktx2 game/assets/person_trackie.png=78631071001a3e81
+ktx2/person_trackie_n.astc.ktx2 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
+ktx2/person_trackie_n.bc.ktx2 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
+ktx2/person_trackie_r.astc.ktx2 game/assets-webgpu/person_trackie_r.png=5083de9edc7b9599 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
+ktx2/person_trackie_r.bc.ktx2 game/assets-webgpu/person_trackie_r.png=5083de9edc7b9599 game/assets-webgpu/person_trackie_n.png=10e97b356ebf964a
+ktx2/person_workman.astc.ktx2 game/assets/person_workman.png=c1d9d9089557e788
+ktx2/person_workman.bc.ktx2 game/assets/person_workman.png=c1d9d9089557e788
+ktx2/person_workman_n.astc.ktx2 game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
+ktx2/person_workman_n.bc.ktx2 game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
+ktx2/person_workman_r.astc.ktx2 game/assets-webgpu/person_workman_r.png=3549c4926688ed9b game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
+ktx2/person_workman_r.bc.ktx2 game/assets-webgpu/person_workman_r.png=3549c4926688ed9b game/assets-webgpu/person_workman_n.png=a326fd724f99cf54
+ktx2/player.astc.ktx2 game/assets/player.png=83d3939dc10c64ec
+ktx2/player.bc.ktx2 game/assets/player.png=83d3939dc10c64ec
+ktx2/prop_armco.astc.ktx2 game/assets/prop_armco.png=cde4fdb70b614e09
+ktx2/prop_armco.bc.ktx2 game/assets/prop_armco.png=cde4fdb70b614e09
+ktx2/prop_armco_n.astc.ktx2 game/assets-webgpu/prop_armco_n.png=d08a9bb727371d0b
+ktx2/prop_armco_n.bc.ktx2 game/assets-webgpu/prop_armco_n.png=d08a9bb727371d0b
+ktx2/prop_armco_r.astc.ktx2 game/assets-webgpu/prop_armco_r.png=d443ff2e4d23df2a game/assets-webgpu/prop_armco_n.png=d08a9bb727371d0b
+ktx2/prop_armco_r.bc.ktx2 game/assets-webgpu/prop_armco_r.png=d443ff2e4d23df2a game/assets-webgpu/prop_armco_n.png=d08a9bb727371d0b
+ktx2/prop_bale.astc.ktx2 game/assets/prop_bale.png=1f49212fa8f0a4b3
+ktx2/prop_bale.bc.ktx2 game/assets/prop_bale.png=1f49212fa8f0a4b3
+ktx2/prop_bale_n.astc.ktx2 game/assets-webgpu/prop_bale_n.png=e0d21df7f33a287d
+ktx2/prop_bale_n.bc.ktx2 game/assets-webgpu/prop_bale_n.png=e0d21df7f33a287d
+ktx2/prop_bale_r.astc.ktx2 game/assets-webgpu/prop_bale_r.png=f014b6c8a01cb62a game/assets-webgpu/prop_bale_n.png=e0d21df7f33a287d
+ktx2/prop_bale_r.bc.ktx2 game/assets-webgpu/prop_bale_r.png=f014b6c8a01cb62a game/assets-webgpu/prop_bale_n.png=e0d21df7f33a287d
+ktx2/prop_beacon.astc.ktx2 game/assets/prop_beacon.png=9eb4844e76c4f86e
+ktx2/prop_beacon.bc.ktx2 game/assets/prop_beacon.png=9eb4844e76c4f86e
+ktx2/prop_bench.astc.ktx2 game/assets/prop_bench.png=4b97531b526591a9
+ktx2/prop_bench.bc.ktx2 game/assets/prop_bench.png=4b97531b526591a9
+ktx2/prop_bench_n.astc.ktx2 game/assets-webgpu/prop_bench_n.png=6c71cdfdffbf5b8a
+ktx2/prop_bench_n.bc.ktx2 game/assets-webgpu/prop_bench_n.png=6c71cdfdffbf5b8a
+ktx2/prop_bench_r.astc.ktx2 game/assets-webgpu/prop_bench_r.png=aeb5da0f32a76dea game/assets-webgpu/prop_bench_n.png=6c71cdfdffbf5b8a
+ktx2/prop_bench_r.bc.ktx2 game/assets-webgpu/prop_bench_r.png=aeb5da0f32a76dea game/assets-webgpu/prop_bench_n.png=6c71cdfdffbf5b8a
+ktx2/prop_board.astc.ktx2 game/assets/prop_board.png=3e15f09e1ba06f4e
+ktx2/prop_board.bc.ktx2 game/assets/prop_board.png=3e15f09e1ba06f4e
+ktx2/prop_board_n.astc.ktx2 game/assets-webgpu/prop_board_n.png=4b9ad30be1c6cffb
+ktx2/prop_board_n.bc.ktx2 game/assets-webgpu/prop_board_n.png=4b9ad30be1c6cffb
+ktx2/prop_board_r.astc.ktx2 game/assets-webgpu/prop_board_r.png=22f194393554c6e7 game/assets-webgpu/prop_board_n.png=4b9ad30be1c6cffb
+ktx2/prop_board_r.bc.ktx2 game/assets-webgpu/prop_board_r.png=22f194393554c6e7 game/assets-webgpu/prop_board_n.png=4b9ad30be1c6cffb
+ktx2/prop_cabinet.astc.ktx2 game/assets/prop_cabinet.png=63ee176ce2f833b4
+ktx2/prop_cabinet.bc.ktx2 game/assets/prop_cabinet.png=63ee176ce2f833b4
+ktx2/prop_cabinet_n.astc.ktx2 game/assets-webgpu/prop_cabinet_n.png=646e07d9204c576d
+ktx2/prop_cabinet_n.bc.ktx2 game/assets-webgpu/prop_cabinet_n.png=646e07d9204c576d
+ktx2/prop_cabinet_r.astc.ktx2 game/assets-webgpu/prop_cabinet_r.png=11bb9c7ed2aabd8c game/assets-webgpu/prop_cabinet_n.png=646e07d9204c576d
+ktx2/prop_cabinet_r.bc.ktx2 game/assets-webgpu/prop_cabinet_r.png=11bb9c7ed2aabd8c game/assets-webgpu/prop_cabinet_n.png=646e07d9204c576d
+ktx2/prop_cone.astc.ktx2 game/assets/prop_cone.png=4954ff4925d071d8
+ktx2/prop_cone.bc.ktx2 game/assets/prop_cone.png=4954ff4925d071d8
+ktx2/prop_cone_n.astc.ktx2 game/assets-webgpu/prop_cone_n.png=fa6fe2d0d47c82f9
+ktx2/prop_cone_n.bc.ktx2 game/assets-webgpu/prop_cone_n.png=fa6fe2d0d47c82f9
+ktx2/prop_cone_r.astc.ktx2 game/assets-webgpu/prop_cone_r.png=5a6c9d891bc7516d game/assets-webgpu/prop_cone_n.png=fa6fe2d0d47c82f9
+ktx2/prop_cone_r.bc.ktx2 game/assets-webgpu/prop_cone_r.png=5a6c9d891bc7516d game/assets-webgpu/prop_cone_n.png=fa6fe2d0d47c82f9
+ktx2/prop_cooker.astc.ktx2 game/assets/prop_cooker.png=5fefa75dbf524649
+ktx2/prop_cooker.bc.ktx2 game/assets/prop_cooker.png=5fefa75dbf524649
+ktx2/prop_cooker_n.astc.ktx2 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
+ktx2/prop_cooker_n.bc.ktx2 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
+ktx2/prop_cooker_r.astc.ktx2 game/assets-webgpu/prop_cooker_r.png=68e0c7c13eee7c85 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
+ktx2/prop_cooker_r.bc.ktx2 game/assets-webgpu/prop_cooker_r.png=68e0c7c13eee7c85 game/assets-webgpu/prop_cooker_n.png=e41d1f503f1a86c3
+ktx2/prop_folk.astc.ktx2 game/assets/prop_folk.png=d8de9896c14800cd
+ktx2/prop_folk.bc.ktx2 game/assets/prop_folk.png=d8de9896c14800cd
+ktx2/prop_folk_n.astc.ktx2 game/assets-webgpu/prop_folk_n.png=4190e60219265814
+ktx2/prop_folk_n.bc.ktx2 game/assets-webgpu/prop_folk_n.png=4190e60219265814
+ktx2/prop_folk_r.astc.ktx2 game/assets-webgpu/prop_folk_r.png=1aba4613b22c656b game/assets-webgpu/prop_folk_n.png=4190e60219265814
+ktx2/prop_folk_r.bc.ktx2 game/assets-webgpu/prop_folk_r.png=1aba4613b22c656b game/assets-webgpu/prop_folk_n.png=4190e60219265814
+ktx2/prop_fridge.astc.ktx2 game/assets/prop_fridge.png=52de2d7214422737
+ktx2/prop_fridge.bc.ktx2 game/assets/prop_fridge.png=52de2d7214422737
+ktx2/prop_fridge_n.astc.ktx2 game/assets-webgpu/prop_fridge_n.png=b2c9c8207abf9d4c
+ktx2/prop_fridge_n.bc.ktx2 game/assets-webgpu/prop_fridge_n.png=b2c9c8207abf9d4c
+ktx2/prop_fridge_r.astc.ktx2 game/assets-webgpu/prop_fridge_r.png=0f31bcf33344f42b game/assets-webgpu/prop_fridge_n.png=b2c9c8207abf9d4c
+ktx2/prop_fridge_r.bc.ktx2 game/assets-webgpu/prop_fridge_r.png=0f31bcf33344f42b game/assets-webgpu/prop_fridge_n.png=b2c9c8207abf9d4c
+ktx2/prop_lamp.astc.ktx2 game/assets/prop_lamp.png=bcc06c07f1d0406f
+ktx2/prop_lamp.bc.ktx2 game/assets/prop_lamp.png=bcc06c07f1d0406f
+ktx2/prop_lamp_n.astc.ktx2 game/assets-webgpu/prop_lamp_n.png=cada4f4945345b51
+ktx2/prop_lamp_n.bc.ktx2 game/assets-webgpu/prop_lamp_n.png=cada4f4945345b51
+ktx2/prop_lamp_r.astc.ktx2 game/assets-webgpu/prop_lamp_r.png=d7327495e4607439 game/assets-webgpu/prop_lamp_n.png=cada4f4945345b51
+ktx2/prop_lamp_r.bc.ktx2 game/assets-webgpu/prop_lamp_r.png=d7327495e4607439 game/assets-webgpu/prop_lamp_n.png=cada4f4945345b51
+ktx2/prop_phonebox.astc.ktx2 game/assets/prop_phonebox.png=8933feeb0f90baef
+ktx2/prop_phonebox.bc.ktx2 game/assets/prop_phonebox.png=8933feeb0f90baef
+ktx2/prop_phonebox_n.astc.ktx2 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
+ktx2/prop_phonebox_n.bc.ktx2 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
+ktx2/prop_phonebox_r.astc.ktx2 game/assets-webgpu/prop_phonebox_r.png=9e97916d30dbd210 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
+ktx2/prop_phonebox_r.bc.ktx2 game/assets-webgpu/prop_phonebox_r.png=9e97916d30dbd210 game/assets-webgpu/prop_phonebox_n.png=861eb09e767278c6
+ktx2/prop_pole.astc.ktx2 game/assets/prop_pole.png=83c9a3602f2ca796
+ktx2/prop_pole.bc.ktx2 game/assets/prop_pole.png=83c9a3602f2ca796
+ktx2/prop_pole_n.astc.ktx2 game/assets-webgpu/prop_pole_n.png=c14e9ae8262d2285
+ktx2/prop_pole_n.bc.ktx2 game/assets-webgpu/prop_pole_n.png=c14e9ae8262d2285
+ktx2/prop_pole_r.astc.ktx2 game/assets-webgpu/prop_pole_r.png=9c411b4c6a23ab6a game/assets-webgpu/prop_pole_n.png=c14e9ae8262d2285
+ktx2/prop_pole_r.bc.ktx2 game/assets-webgpu/prop_pole_r.png=9c411b4c6a23ab6a game/assets-webgpu/prop_pole_n.png=c14e9ae8262d2285
+ktx2/prop_postbox.astc.ktx2 game/assets/prop_postbox.png=bf3cac52439fad11
+ktx2/prop_postbox.bc.ktx2 game/assets/prop_postbox.png=bf3cac52439fad11
+ktx2/prop_postbox_n.astc.ktx2 game/assets-webgpu/prop_postbox_n.png=12fae184a4c4ff45
+ktx2/prop_postbox_n.bc.ktx2 game/assets-webgpu/prop_postbox_n.png=12fae184a4c4ff45
+ktx2/prop_postbox_r.astc.ktx2 game/assets-webgpu/prop_postbox_r.png=af2bb7141c44a498 game/assets-webgpu/prop_postbox_n.png=12fae184a4c4ff45
+ktx2/prop_postbox_r.bc.ktx2 game/assets-webgpu/prop_postbox_r.png=af2bb7141c44a498 game/assets-webgpu/prop_postbox_n.png=12fae184a4c4ff45
+ktx2/prop_prisongate.astc.ktx2 game/assets/prop_prisongate.png=e8af375375555c2e
+ktx2/prop_prisongate.bc.ktx2 game/assets/prop_prisongate.png=e8af375375555c2e
+ktx2/prop_prisongate_n.astc.ktx2 game/assets-webgpu/prop_prisongate_n.png=c85c7ec625f0fb26
+ktx2/prop_prisongate_n.bc.ktx2 game/assets-webgpu/prop_prisongate_n.png=c85c7ec625f0fb26
+ktx2/prop_prisongate_r.astc.ktx2 game/assets-webgpu/prop_prisongate_r.png=6dacffff87a59ee8 game/assets-webgpu/prop_prisongate_n.png=c85c7ec625f0fb26
+ktx2/prop_prisongate_r.bc.ktx2 game/assets-webgpu/prop_prisongate_r.png=6dacffff87a59ee8 game/assets-webgpu/prop_prisongate_n.png=c85c7ec625f0fb26
+ktx2/prop_railing.astc.ktx2 game/assets/prop_railing.png=dc1d7d63daf6e7e6
+ktx2/prop_railing.bc.ktx2 game/assets/prop_railing.png=dc1d7d63daf6e7e6
+ktx2/prop_railing_n.astc.ktx2 game/assets-webgpu/prop_railing_n.png=6ef2d4f6bf1ec26b
+ktx2/prop_railing_n.bc.ktx2 game/assets-webgpu/prop_railing_n.png=6ef2d4f6bf1ec26b
+ktx2/prop_railing_r.astc.ktx2 game/assets-webgpu/prop_railing_r.png=30b229e55624eeb0 game/assets-webgpu/prop_railing_n.png=6ef2d4f6bf1ec26b
+ktx2/prop_railing_r.bc.ktx2 game/assets-webgpu/prop_railing_r.png=30b229e55624eeb0 game/assets-webgpu/prop_railing_n.png=6ef2d4f6bf1ec26b
+ktx2/prop_roundbale.astc.ktx2 game/assets/prop_roundbale.png=e371af242e56acf6
+ktx2/prop_roundbale.bc.ktx2 game/assets/prop_roundbale.png=e371af242e56acf6
+ktx2/prop_roundbale_hay.astc.ktx2 game/assets/prop_roundbale_hay.png=89e5282f586035bb
+ktx2/prop_roundbale_hay.bc.ktx2 game/assets/prop_roundbale_hay.png=89e5282f586035bb
+ktx2/prop_roundbale_hay_n.astc.ktx2 game/assets-webgpu/prop_roundbale_hay_n.png=5819d30e1ba0c85f
+ktx2/prop_roundbale_hay_n.bc.ktx2 game/assets-webgpu/prop_roundbale_hay_n.png=5819d30e1ba0c85f
+ktx2/prop_roundbale_hay_r.astc.ktx2 game/assets-webgpu/prop_roundbale_hay_r.png=36fced379a1d736b game/assets-webgpu/prop_roundbale_hay_n.png=5819d30e1ba0c85f
+ktx2/prop_roundbale_hay_r.bc.ktx2 game/assets-webgpu/prop_roundbale_hay_r.png=36fced379a1d736b game/assets-webgpu/prop_roundbale_hay_n.png=5819d30e1ba0c85f
+ktx2/prop_roundbale_n.astc.ktx2 game/assets-webgpu/prop_roundbale_n.png=0821af7b718f4465
+ktx2/prop_roundbale_n.bc.ktx2 game/assets-webgpu/prop_roundbale_n.png=0821af7b718f4465
+ktx2/prop_roundbale_r.astc.ktx2 game/assets-webgpu/prop_roundbale_r.png=c7f895ab26c4acc8 game/assets-webgpu/prop_roundbale_n.png=0821af7b718f4465
+ktx2/prop_roundbale_r.bc.ktx2 game/assets-webgpu/prop_roundbale_r.png=c7f895ab26c4acc8 game/assets-webgpu/prop_roundbale_n.png=0821af7b718f4465
+ktx2/prop_signal.astc.ktx2 game/assets/prop_signal.png=d2f0612ad654a163
+ktx2/prop_signal.bc.ktx2 game/assets/prop_signal.png=d2f0612ad654a163
+ktx2/prop_signal_n.astc.ktx2 game/assets-webgpu/prop_signal_n.png=ad5361af29823526
+ktx2/prop_signal_n.bc.ktx2 game/assets-webgpu/prop_signal_n.png=ad5361af29823526
+ktx2/prop_signal_r.astc.ktx2 game/assets-webgpu/prop_signal_r.png=366b93eac2e2f29f game/assets-webgpu/prop_signal_n.png=ad5361af29823526
+ktx2/prop_signal_r.bc.ktx2 game/assets-webgpu/prop_signal_r.png=366b93eac2e2f29f game/assets-webgpu/prop_signal_n.png=ad5361af29823526
+ktx2/prop_signs.astc.ktx2 game/assets/prop_signs.png=330d03adf80a8e29
+ktx2/prop_signs.bc.ktx2 game/assets/prop_signs.png=330d03adf80a8e29
+ktx2/prop_signs_n.astc.ktx2 game/assets-webgpu/prop_signs_n.png=c6e737dd689803ca
+ktx2/prop_signs_n.bc.ktx2 game/assets-webgpu/prop_signs_n.png=c6e737dd689803ca
+ktx2/prop_signs_r.astc.ktx2 game/assets-webgpu/prop_signs_r.png=b6e21a2fca2a3057 game/assets-webgpu/prop_signs_n.png=c6e737dd689803ca
+ktx2/prop_signs_r.bc.ktx2 game/assets-webgpu/prop_signs_r.png=b6e21a2fca2a3057 game/assets-webgpu/prop_signs_n.png=c6e737dd689803ca
+ktx2/prop_skip.astc.ktx2 game/assets/prop_skip.png=b8fe7f51d1433980
+ktx2/prop_skip.bc.ktx2 game/assets/prop_skip.png=b8fe7f51d1433980
+ktx2/prop_skip_n.astc.ktx2 game/assets-webgpu/prop_skip_n.png=4589b0e2e5643de4
+ktx2/prop_skip_n.bc.ktx2 game/assets-webgpu/prop_skip_n.png=4589b0e2e5643de4
+ktx2/prop_skip_r.astc.ktx2 game/assets-webgpu/prop_skip_r.png=6fbe0e4922c3309a game/assets-webgpu/prop_skip_n.png=4589b0e2e5643de4
+ktx2/prop_skip_r.bc.ktx2 game/assets-webgpu/prop_skip_r.png=6fbe0e4922c3309a game/assets-webgpu/prop_skip_n.png=4589b0e2e5643de4
+ktx2/prop_stall.astc.ktx2 game/assets/prop_stall.png=e5766239636688ae
+ktx2/prop_stall.bc.ktx2 game/assets/prop_stall.png=e5766239636688ae
+ktx2/prop_stall_n.astc.ktx2 game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
+ktx2/prop_stall_n.bc.ktx2 game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
+ktx2/prop_stall_r.astc.ktx2 game/assets-webgpu/prop_stall_r.png=b21935fc540a925a game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
+ktx2/prop_stall_r.bc.ktx2 game/assets-webgpu/prop_stall_r.png=b21935fc540a925a game/assets-webgpu/prop_stall_n.png=24a20eb5c199699c
+ktx2/prop_trolley.astc.ktx2 game/assets/prop_trolley.png=c8048dbddde77f6e
+ktx2/prop_trolley.bc.ktx2 game/assets/prop_trolley.png=c8048dbddde77f6e
+ktx2/prop_trolley_n.astc.ktx2 game/assets-webgpu/prop_trolley_n.png=ddabf5c83bbcbf48
+ktx2/prop_trolley_n.bc.ktx2 game/assets-webgpu/prop_trolley_n.png=ddabf5c83bbcbf48
+ktx2/prop_trolley_r.astc.ktx2 game/assets-webgpu/prop_trolley_r.png=fbcdee73f39da30a game/assets-webgpu/prop_trolley_n.png=ddabf5c83bbcbf48
+ktx2/prop_trolley_r.bc.ktx2 game/assets-webgpu/prop_trolley_r.png=fbcdee73f39da30a game/assets-webgpu/prop_trolley_n.png=ddabf5c83bbcbf48
+ktx2/prop_washer.astc.ktx2 game/assets/prop_washer.png=bba4bfb77d45e48d
+ktx2/prop_washer.bc.ktx2 game/assets/prop_washer.png=bba4bfb77d45e48d
+ktx2/prop_washer_n.astc.ktx2 game/assets-webgpu/prop_washer_n.png=338866f754337a95
+ktx2/prop_washer_n.bc.ktx2 game/assets-webgpu/prop_washer_n.png=338866f754337a95
+ktx2/prop_washer_r.astc.ktx2 game/assets-webgpu/prop_washer_r.png=d23eb6bbd49cbd41 game/assets-webgpu/prop_washer_n.png=338866f754337a95
+ktx2/prop_washer_r.bc.ktx2 game/assets-webgpu/prop_washer_r.png=d23eb6bbd49cbd41 game/assets-webgpu/prop_washer_n.png=338866f754337a95
+ktx2/prop_wheelie.astc.ktx2 game/assets/prop_wheelie.png=b8c45bfea7d4e3dd
+ktx2/prop_wheelie.bc.ktx2 game/assets/prop_wheelie.png=b8c45bfea7d4e3dd
+ktx2/prop_wheelie_n.astc.ktx2 game/assets-webgpu/prop_wheelie_n.png=070d929504984a20
+ktx2/prop_wheelie_n.bc.ktx2 game/assets-webgpu/prop_wheelie_n.png=070d929504984a20
+ktx2/prop_wheelie_r.astc.ktx2 game/assets-webgpu/prop_wheelie_r.png=34adda3fe316ac0e game/assets-webgpu/prop_wheelie_n.png=070d929504984a20
+ktx2/prop_wheelie_r.bc.ktx2 game/assets-webgpu/prop_wheelie_r.png=34adda3fe316ac0e game/assets-webgpu/prop_wheelie_n.png=070d929504984a20
+ktx2/sheep.astc.ktx2 game/assets/sheep.png=4e119c0d06fa4c05
+ktx2/sheep.bc.ktx2 game/assets/sheep.png=4e119c0d06fa4c05
+ktx2/sheep_dark.astc.ktx2 game/assets/sheep_dark.png=2b54f00775c479d0
+ktx2/sheep_dark.bc.ktx2 game/assets/sheep_dark.png=2b54f00775c479d0
+ktx2/sheep_lamb.astc.ktx2 game/assets/sheep_lamb.png=b78e60b9b3311752
+ktx2/sheep_lamb.bc.ktx2 game/assets/sheep_lamb.png=b78e60b9b3311752
+ktx2/sheep_n.astc.ktx2 game/assets-webgpu/sheep_n.png=b08f9e38d8ec1b6f
+ktx2/sheep_n.bc.ktx2 game/assets-webgpu/sheep_n.png=b08f9e38d8ec1b6f
+ktx2/sheep_r.astc.ktx2 game/assets-webgpu/sheep_r.png=6a66d7348147f4db game/assets-webgpu/sheep_n.png=b08f9e38d8ec1b6f
+ktx2/sheep_r.bc.ktx2 game/assets-webgpu/sheep_r.png=6a66d7348147f4db game/assets-webgpu/sheep_n.png=b08f9e38d8ec1b6f
+ktx2/sheep_swale.astc.ktx2 game/assets/sheep_swale.png=dd4608d47f7c358a
+ktx2/sheep_swale.bc.ktx2 game/assets/sheep_swale.png=dd4608d47f7c358a
+ktx2/surf_brick_english.astc.ktx2 game/assets/surf_brick_english.png=4153c513c948ef10
+ktx2/surf_brick_english.bc.ktx2 game/assets/surf_brick_english.png=4153c513c948ef10
+ktx2/surf_brick_english_n.astc.ktx2 game/assets-webgpu/surf_brick_english_n.png=58dfc7f775c51bce
+ktx2/surf_brick_english_n.bc.ktx2 game/assets-webgpu/surf_brick_english_n.png=58dfc7f775c51bce
+ktx2/surf_brick_english_r.astc.ktx2 game/assets-webgpu/surf_brick_english_r.png=f74aeb013d4509ad game/assets-webgpu/surf_brick_english_n.png=58dfc7f775c51bce
+ktx2/surf_brick_english_r.bc.ktx2 game/assets-webgpu/surf_brick_english_r.png=f74aeb013d4509ad game/assets-webgpu/surf_brick_english_n.png=58dfc7f775c51bce
+ktx2/surf_brick_estate.astc.ktx2 game/assets/surf_brick_estate.png=be01e575f11d5026
+ktx2/surf_brick_estate.bc.ktx2 game/assets/surf_brick_estate.png=be01e575f11d5026
+ktx2/surf_brick_estate_n.astc.ktx2 game/assets-webgpu/surf_brick_estate_n.png=7b4f5065feb6a4d8
+ktx2/surf_brick_estate_n.bc.ktx2 game/assets-webgpu/surf_brick_estate_n.png=7b4f5065feb6a4d8
+ktx2/surf_brick_estate_r.astc.ktx2 game/assets-webgpu/surf_brick_estate_r.png=281973d17aa1aab1 game/assets-webgpu/surf_brick_estate_n.png=7b4f5065feb6a4d8
+ktx2/surf_brick_estate_r.bc.ktx2 game/assets-webgpu/surf_brick_estate_r.png=281973d17aa1aab1 game/assets-webgpu/surf_brick_estate_n.png=7b4f5065feb6a4d8
+ktx2/surf_concrete_blocks.astc.ktx2 game/assets/surf_concrete_blocks.png=1b44dd5743d0dc12
+ktx2/surf_concrete_blocks.bc.ktx2 game/assets/surf_concrete_blocks.png=1b44dd5743d0dc12
+ktx2/surf_concrete_blocks_n.astc.ktx2 game/assets-webgpu/surf_concrete_blocks_n.png=587f9f741bf3c507
+ktx2/surf_concrete_blocks_n.bc.ktx2 game/assets-webgpu/surf_concrete_blocks_n.png=587f9f741bf3c507
+ktx2/surf_concrete_blocks_r.astc.ktx2 game/assets-webgpu/surf_concrete_blocks_r.png=2dda9bf569d1623b game/assets-webgpu/surf_concrete_blocks_n.png=587f9f741bf3c507
+ktx2/surf_concrete_blocks_r.bc.ktx2 game/assets-webgpu/surf_concrete_blocks_r.png=2dda9bf569d1623b game/assets-webgpu/surf_concrete_blocks_n.png=587f9f741bf3c507
+ktx2/surf_concrete_panels.astc.ktx2 game/assets/surf_concrete_panels.png=b6e0eb04571d06eb
+ktx2/surf_concrete_panels.bc.ktx2 game/assets/surf_concrete_panels.png=b6e0eb04571d06eb
+ktx2/surf_concrete_panels_n.astc.ktx2 game/assets-webgpu/surf_concrete_panels_n.png=d6f3ee327a2640c6
+ktx2/surf_concrete_panels_n.bc.ktx2 game/assets-webgpu/surf_concrete_panels_n.png=d6f3ee327a2640c6
+ktx2/surf_concrete_panels_r.astc.ktx2 game/assets-webgpu/surf_concrete_panels_r.png=4598515103609be7 game/assets-webgpu/surf_concrete_panels_n.png=d6f3ee327a2640c6
+ktx2/surf_concrete_panels_r.bc.ktx2 game/assets-webgpu/surf_concrete_panels_r.png=4598515103609be7 game/assets-webgpu/surf_concrete_panels_n.png=d6f3ee327a2640c6
+ktx2/surf_corrugated_painted.astc.ktx2 game/assets/surf_corrugated_painted.png=67df8a88d9d34c90
+ktx2/surf_corrugated_painted.bc.ktx2 game/assets/surf_corrugated_painted.png=67df8a88d9d34c90
+ktx2/surf_corrugated_painted_n.astc.ktx2 game/assets-webgpu/surf_corrugated_painted_n.png=cb7ab8a788c4384b
+ktx2/surf_corrugated_painted_n.bc.ktx2 game/assets-webgpu/surf_corrugated_painted_n.png=cb7ab8a788c4384b
+ktx2/surf_corrugated_painted_r.astc.ktx2 game/assets-webgpu/surf_corrugated_painted_r.png=5bdd44198f1c2386 game/assets-webgpu/surf_corrugated_painted_n.png=cb7ab8a788c4384b
+ktx2/surf_corrugated_painted_r.bc.ktx2 game/assets-webgpu/surf_corrugated_painted_r.png=5bdd44198f1c2386 game/assets-webgpu/surf_corrugated_painted_n.png=cb7ab8a788c4384b
+ktx2/surf_corrugated_rusty.astc.ktx2 game/assets/surf_corrugated_rusty.png=13d35d1bb6b33805
+ktx2/surf_corrugated_rusty.bc.ktx2 game/assets/surf_corrugated_rusty.png=13d35d1bb6b33805
+ktx2/surf_corrugated_rusty_n.astc.ktx2 game/assets-webgpu/surf_corrugated_rusty_n.png=196704abb5555859
+ktx2/surf_corrugated_rusty_n.bc.ktx2 game/assets-webgpu/surf_corrugated_rusty_n.png=196704abb5555859
+ktx2/surf_corrugated_rusty_r.astc.ktx2 game/assets-webgpu/surf_corrugated_rusty_r.png=62c78ef8b71c7041 game/assets-webgpu/surf_corrugated_rusty_n.png=196704abb5555859
+ktx2/surf_corrugated_rusty_r.bc.ktx2 game/assets-webgpu/surf_corrugated_rusty_r.png=62c78ef8b71c7041 game/assets-webgpu/surf_corrugated_rusty_n.png=196704abb5555859
+ktx2/surf_pantile.astc.ktx2 game/assets/surf_pantile.png=107c4a2fb2eae5b2
+ktx2/surf_pantile.bc.ktx2 game/assets/surf_pantile.png=107c4a2fb2eae5b2
+ktx2/surf_pantile_n.astc.ktx2 game/assets-webgpu/surf_pantile_n.png=472ed9b247fa2dea
+ktx2/surf_pantile_n.bc.ktx2 game/assets-webgpu/surf_pantile_n.png=472ed9b247fa2dea
+ktx2/surf_pantile_r.astc.ktx2 game/assets-webgpu/surf_pantile_r.png=616cff9a809820f6 game/assets-webgpu/surf_pantile_n.png=472ed9b247fa2dea
+ktx2/surf_pantile_r.bc.ktx2 game/assets-webgpu/surf_pantile_r.png=616cff9a809820f6 game/assets-webgpu/surf_pantile_n.png=472ed9b247fa2dea
+ktx2/surf_prison_stone.astc.ktx2 game/assets/surf_prison_stone.png=7893287ad46e7750
+ktx2/surf_prison_stone.bc.ktx2 game/assets/surf_prison_stone.png=7893287ad46e7750
+ktx2/surf_prison_stone_n.astc.ktx2 game/assets-webgpu/surf_prison_stone_n.png=bc734279bbd78995
+ktx2/surf_prison_stone_n.bc.ktx2 game/assets-webgpu/surf_prison_stone_n.png=bc734279bbd78995
+ktx2/surf_prison_stone_r.astc.ktx2 game/assets-webgpu/surf_prison_stone_r.png=ef6707e152fc38a0 game/assets-webgpu/surf_prison_stone_n.png=bc734279bbd78995
+ktx2/surf_prison_stone_r.bc.ktx2 game/assets-webgpu/surf_prison_stone_r.png=ef6707e152fc38a0 game/assets-webgpu/surf_prison_stone_n.png=bc734279bbd78995
+ktx2/surf_quay_granite.astc.ktx2 game/assets/surf_quay_granite.png=132428d7778ca29d
+ktx2/surf_quay_granite.bc.ktx2 game/assets/surf_quay_granite.png=132428d7778ca29d
+ktx2/surf_quay_granite_n.astc.ktx2 game/assets-webgpu/surf_quay_granite_n.png=092477fd05035f53
+ktx2/surf_quay_granite_n.bc.ktx2 game/assets-webgpu/surf_quay_granite_n.png=092477fd05035f53
+ktx2/surf_quay_granite_r.astc.ktx2 game/assets-webgpu/surf_quay_granite_r.png=e2b40823f16c2f68 game/assets-webgpu/surf_quay_granite_n.png=092477fd05035f53
+ktx2/surf_quay_granite_r.bc.ktx2 game/assets-webgpu/surf_quay_granite_r.png=e2b40823f16c2f68 game/assets-webgpu/surf_quay_granite_n.png=092477fd05035f53
+ktx2/surf_render.astc.ktx2 game/assets/surf_render.png=b7a0cd1abba5d96f
+ktx2/surf_render.bc.ktx2 game/assets/surf_render.png=b7a0cd1abba5d96f
+ktx2/surf_render_n.astc.ktx2 game/assets-webgpu/surf_render_n.png=6fb1d3c34f459ce4
+ktx2/surf_render_n.bc.ktx2 game/assets-webgpu/surf_render_n.png=6fb1d3c34f459ce4
+ktx2/surf_render_r.astc.ktx2 game/assets-webgpu/surf_render_r.png=b6ca80d49c7de980 game/assets-webgpu/surf_render_n.png=6fb1d3c34f459ce4
+ktx2/surf_render_r.bc.ktx2 game/assets-webgpu/surf_render_r.png=b6ca80d49c7de980 game/assets-webgpu/surf_render_n.png=6fb1d3c34f459ce4
+ktx2/surf_setts.astc.ktx2 game/assets/surf_setts.png=6e8242cce3232468
+ktx2/surf_setts.bc.ktx2 game/assets/surf_setts.png=6e8242cce3232468
+ktx2/surf_setts_n.astc.ktx2 game/assets-webgpu/surf_setts_n.png=d454036b34207680
+ktx2/surf_setts_n.bc.ktx2 game/assets-webgpu/surf_setts_n.png=d454036b34207680
+ktx2/surf_setts_r.astc.ktx2 game/assets-webgpu/surf_setts_r.png=4adc16981e5006d3 game/assets-webgpu/surf_setts_n.png=d454036b34207680
+ktx2/surf_setts_r.bc.ktx2 game/assets-webgpu/surf_setts_r.png=4adc16981e5006d3 game/assets-webgpu/surf_setts_n.png=d454036b34207680
+ktx2/trees.astc.ktx2 game/assets/trees.png=bba3cf210613d93c
+ktx2/trees.bc.ktx2 game/assets/trees.png=bba3cf210613d93c
+ktx2/trees_n.astc.ktx2 game/assets-webgpu/trees_n.png=0d0c0557e569233b
+ktx2/trees_n.bc.ktx2 game/assets-webgpu/trees_n.png=0d0c0557e569233b
+ktx2/trees_r.astc.ktx2 game/assets-webgpu/trees_r.png=5fe71a11d78c522c game/assets-webgpu/trees_n.png=0d0c0557e569233b
+ktx2/trees_r.bc.ktx2 game/assets-webgpu/trees_r.png=5fe71a11d78c522c game/assets-webgpu/trees_n.png=0d0c0557e569233b
+ktx2/vardo.astc.ktx2 game/assets/vardo.png=53ca7367d31b4eca
+ktx2/vardo.bc.ktx2 game/assets/vardo.png=53ca7367d31b4eca
+ktx2/vardo_n.astc.ktx2 game/assets-webgpu/vardo_n.png=a7185e03bed0aec5
+ktx2/vardo_n.bc.ktx2 game/assets-webgpu/vardo_n.png=a7185e03bed0aec5
+ktx2/vardo_r.astc.ktx2 game/assets-webgpu/vardo_r.png=e8b86fbe2795a8f3 game/assets-webgpu/vardo_n.png=a7185e03bed0aec5
+ktx2/vardo_r.bc.ktx2 game/assets-webgpu/vardo_r.png=e8b86fbe2795a8f3 game/assets-webgpu/vardo_n.png=a7185e03bed0aec5
+person_abraham.hwm.z game/assets/person_abraham.hwm=6d0ceb5be6edd1a2
+person_abraham_n.png game/assets/person_abraham_n.png=23c228eaaf00f1f4
+person_abraham_r.png game/assets/person_abraham_r.png=cc4564e47e432275
+person_armed.hwm.z game/assets/person_armed.hwm=26a050bf84363f57
+person_armed_n.png game/assets/person_armed_n.png=214aa2dd67a366a4
+person_armed_r.png game/assets/person_armed_r.png=609c17da65f73097
+person_bobby_hivis.hwm.z game/assets/person_bobby_hivis.hwm=16c2f10c44692f05
+person_bobby_hivis_n.png game/assets/person_bobby_hivis_n.png=0e428c4a88933cff
+person_bobby_hivis_r.png game/assets/person_bobby_hivis_r.png=09a6c3a7dc71042f
+person_bobby_jumper.hwm.z game/assets/person_bobby_jumper.hwm=815274af84746b11
+person_bobby_jumper_n.png game/assets/person_bobby_jumper_n.png=4016c75e3655c3f0
+person_bobby_jumper_r.png game/assets/person_bobby_jumper_r.png=f16c9613af732940
+person_brenda.hwm.z game/assets/person_brenda.hwm=473065f362b9284d
+person_brenda_n.png game/assets/person_brenda_n.png=301c6a45626a4cad
+person_brenda_r.png game/assets/person_brenda_r.png=5b8ec7fd79b83694
+person_busker.hwm.z game/assets/person_busker.hwm=f385ec6692cef97b
+person_busker_n.png game/assets/person_busker_n.png=7361621eb5debeca
+person_busker_r.png game/assets/person_busker_r.png=c5ce70adc6f38487
+person_coat.hwm.z game/assets/person_coat.hwm=8542d0a4693718ba
+person_coat_n.png game/assets/person_coat_n.png=7bb324dae274a647
+person_coat_r.png game/assets/person_coat_r.png=7962309836e3bcec
+person_constable.hwm.z game/assets/person_constable.hwm=c765742e0814645e
+person_constable_n.png game/assets/person_constable_n.png=6e82b54722a637ae
+person_constable_r.png game/assets/person_constable_r.png=ee512b2cfc633358
+person_dealer.hwm.z game/assets/person_dealer.hwm=d010b2515493456e
+person_dealer_n.png game/assets/person_dealer_n.png=036e43ba9f704f8a
+person_dealer_r.png game/assets/person_dealer_r.png=33863774db857189
+person_denim.hwm.z game/assets/person_denim.hwm=d15a345ee63c87bb
+person_denim_n.png game/assets/person_denim_n.png=dc504769d9cd0651
+person_denim_r.png game/assets/person_denim_r.png=1aaede0cecf12131
+person_goth.hwm.z game/assets/person_goth.hwm=5c96220205928f04
+person_goth_n.png game/assets/person_goth_n.png=8273eb21d44c8415
+person_goth_r.png game/assets/person_goth_r.png=1c1df76611df3d9d
+person_headscarf.hwm.z game/assets/person_headscarf.hwm=422e50a62175eaf2
+person_headscarf_n.png game/assets/person_headscarf_n.png=5eb5d0dbca5e01cd
+person_headscarf_r.png game/assets/person_headscarf_r.png=4b8f0c1d65666266
+person_hoodie.hwm.z game/assets/person_hoodie.hwm=0004266092b06de4
+person_hoodie_n.png game/assets/person_hoodie_n.png=82102e401ab83bb5
+person_hoodie_r.png game/assets/person_hoodie_r.png=f805a8fd11a3c692
+person_lad_one.hwm.z game/assets/person_lad_one.hwm=9419f6c50251fe11
+person_lad_one_n.png game/assets/person_lad_one_n.png=c0433ade4b0371f4
+person_lad_one_r.png game/assets/person_lad_one_r.png=5e274061b87d5d81
+person_lad_two.hwm.z game/assets/person_lad_two.hwm=f9f408e602c2ef0e
+person_lad_two_n.png game/assets/person_lad_two_n.png=b245b3bd9835cf71
+person_lad_two_r.png game/assets/person_lad_two_r.png=2b8e78fb69e680f7
+person_lieutenant.hwm.z game/assets/person_lieutenant.hwm=fd8b9f9f69351b2d
+person_lieutenant_n.png game/assets/person_lieutenant_n.png=7064982d1a98f2bc
+person_lieutenant_r.png game/assets/person_lieutenant_r.png=c4e8d08082c78753
+person_mallone.hwm.z game/assets/person_mallone.hwm=fe32ed82a6db04b7
+person_mallone_n.png game/assets/person_mallone_n.png=9a1dd259cfb79da1
+person_mallone_r.png game/assets/person_mallone_r.png=d3a285ec2d29b657
+person_maureen.hwm.z game/assets/person_maureen.hwm=a51c4b1a50928de6
+person_maureen_n.png game/assets/person_maureen_n.png=9af9b62190dae37d
+person_maureen_r.png game/assets/person_maureen_r.png=997fe2c5120d6c4a
+person_mum.hwm.z game/assets/person_mum.hwm=53d96e5a622033b4
+person_mum_n.png game/assets/person_mum_n.png=b89e67954ab2e5bb
+person_mum_r.png game/assets/person_mum_r.png=c218182ac55f5401
+person_oldlad.hwm.z game/assets/person_oldlad.hwm=88a63a0f150580ff
+person_oldlad_n.png game/assets/person_oldlad_n.png=80d09913d9f11daf
+person_oldlad_r.png game/assets/person_oldlad_r.png=6fc8de444121fd14
+person_pensioner.hwm.z game/assets/person_pensioner.hwm=c6898eb0aed79e69
+person_pensioner_n.png game/assets/person_pensioner_n.png=98a665963b03fd10
+person_pensioner_r.png game/assets/person_pensioner_r.png=28950cf9de02ab8e
+person_postie.hwm.z game/assets/person_postie.hwm=79eea5188a896e44
+person_postie_n.png game/assets/person_postie_n.png=239bb888c86a5737
+person_postie_r.png game/assets/person_postie_r.png=57e1236b6f74f02d
+person_puffer.hwm.z game/assets/person_puffer.hwm=64a53a09f0f84e54
+person_puffer_n.png game/assets/person_puffer_n.png=bb303d4dd28012e8
+person_puffer_r.png game/assets/person_puffer_r.png=e395de0b4871c8ae
+person_redwhite.hwm.z game/assets/person_redwhite.hwm=37892cf85436a066
+person_redwhite_n.png game/assets/person_redwhite_n.png=e535e8853edaa6c7
+person_redwhite_r.png game/assets/person_redwhite_r.png=e2706ecda1f40084
+person_shell.hwm.z game/assets/person_shell.hwm=0fa7d39765021836
+person_shell_n.png game/assets/person_shell_n.png=2ded4b7ec4439125
+person_shell_r.png game/assets/person_shell_r.png=2fda3b63bb846424
+person_sophi.hwm.z game/assets/person_sophi.hwm=2457de30df550799
+person_sophi_n.png game/assets/person_sophi_n.png=042b468bacae10f6
+person_sophi_r.png game/assets/person_sophi_r.png=7e73301d53f23878
+person_stripes.hwm.z game/assets/person_stripes.hwm=f035756a3ea59412
+person_stripes_n.png game/assets/person_stripes_n.png=a8c4a8f23038196b
+person_stripes_r.png game/assets/person_stripes_r.png=8eaac864ce10faa4
+person_trackie.hwm.z game/assets/person_trackie.hwm=d4d7e3b1a5ce67d2
+person_trackie_n.png game/assets/person_trackie_n.png=0e354babc1f6d343
+person_trackie_r.png game/assets/person_trackie_r.png=f89321a20d3492c5
+person_workman.hwm.z game/assets/person_workman.hwm=41c67154a3d90ace
+person_workman_n.png game/assets/person_workman_n.png=69f7f2fd0597a1ce
+person_workman_r.png game/assets/person_workman_r.png=2de0c4114855ec90
+player.hwm.z game/assets/player.hwm=f82f858e52b55035
+player_n.png game/assets/player_n.png=e47b37a29fd84d3e
+player_r.png game/assets/player_r.png=0540bed60666caf7 game/assets/player_id.png=6e65f0e25314e98e
+prop_armco.hwm.z game/assets/prop_armco.hwm=e3d82f81c7836de7
+prop_armco_n.png game/assets/prop_armco_n.png=60057f3657680c74
+prop_armco_r.png game/assets/prop_armco_r.png=bdf0ab514594ca57
+prop_bale.hwm.z game/assets/prop_bale.hwm=0ac499b88a9de263
+prop_bale_n.png game/assets/prop_bale_n.png=f7e6f6e57a10b594
+prop_bale_r.png game/assets/prop_bale_r.png=5442f15ca5902fb5
+prop_beacon.hwm.z game/assets/prop_beacon.hwm=52e5a7f48c3576bc
+prop_bench.hwm.z game/assets/prop_bench.hwm=771e10d222a44c66
+prop_bench_n.png game/assets/prop_bench_n.png=6621140ee4f1c487
+prop_bench_r.png game/assets/prop_bench_r.png=5a0bd6a1d9364a1a
+prop_board.hwm.z game/assets/prop_board.hwm=3988d23a12b0de1b
+prop_board_n.png game/assets/prop_board_n.png=07a1502b0d3fe68a
+prop_board_r.png game/assets/prop_board_r.png=5065bd22146a12e8
+prop_cabinet.hwm.z game/assets/prop_cabinet.hwm=351d7161cf61fb32
+prop_cabinet_n.png game/assets/prop_cabinet_n.png=f2ce1e0234b01f5f
+prop_cabinet_r.png game/assets/prop_cabinet_r.png=a190d0691be550ac
+prop_cone.hwm.z game/assets/prop_cone.hwm=ccb4f515fb74f517
+prop_cone_n.png game/assets/prop_cone_n.png=b59784f93194b6f0
+prop_cone_r.png game/assets/prop_cone_r.png=ef68794fcc2c17a5
+prop_cooker.hwm.z game/assets/prop_cooker.hwm=9fb0e1e74d2bdf90
+prop_cooker_n.png game/assets/prop_cooker_n.png=96d09e38c1c28cb6
+prop_cooker_r.png game/assets/prop_cooker_r.png=60c3eceab2df17c9
+prop_folk.hwm.z game/assets/prop_folk.hwm=f4661e251b075514
+prop_folk_n.png game/assets/prop_folk_n.png=ff27219576840c1a
+prop_folk_r.png game/assets/prop_folk_r.png=f45c76115e837c83
+prop_fridge.hwm.z game/assets/prop_fridge.hwm=61acf4c9a11c622a
+prop_fridge_n.png game/assets/prop_fridge_n.png=33f7c048b33d792d
+prop_fridge_r.png game/assets/prop_fridge_r.png=6e84ebc824bc7ba3
+prop_lamp.hwm.z game/assets/prop_lamp.hwm=4e48dcb278c8b443
+prop_lamp_n.png game/assets/prop_lamp_n.png=836c7548dd2670c9
+prop_lamp_r.png game/assets/prop_lamp_r.png=ef4144c2488884d4
+prop_phonebox.hwm.z game/assets/prop_phonebox.hwm=80edbcbbea81bf71
+prop_phonebox_n.png game/assets/prop_phonebox_n.png=0f26c69578050887
+prop_phonebox_r.png game/assets/prop_phonebox_r.png=8611335dcc0f8cdb
+prop_pole.hwm.z game/assets/prop_pole.hwm=ded32ca731c35669
+prop_pole_n.png game/assets/prop_pole_n.png=c8ba6d93332e155f
+prop_pole_r.png game/assets/prop_pole_r.png=a0361dbedb3a9641
+prop_postbox.hwm.z game/assets/prop_postbox.hwm=b509996c12f5845e
+prop_postbox_n.png game/assets/prop_postbox_n.png=b88fa9b403d80590
+prop_postbox_r.png game/assets/prop_postbox_r.png=a8de986d2fc6bfe5
+prop_prisongate.hwm.z game/assets/prop_prisongate.hwm=070192b769bcae0e
+prop_prisongate_n.png game/assets/prop_prisongate_n.png=63a379a4d38d6c75
+prop_prisongate_r.png game/assets/prop_prisongate_r.png=11c9334655502717
+prop_railing.hwm.z game/assets/prop_railing.hwm=b909e77134137e27
+prop_railing_n.png game/assets/prop_railing_n.png=8c9efec8b11137db
+prop_railing_r.png game/assets/prop_railing_r.png=b621124702978231
+prop_roundbale.hwm.z game/assets/prop_roundbale.hwm=9b9ab602087b1515
+prop_roundbale_hay.hwm.z game/assets/prop_roundbale_hay.hwm=371a974e604355ee
+prop_roundbale_hay_n.png game/assets/prop_roundbale_hay_n.png=79fcbbed9abd9bb3
+prop_roundbale_hay_r.png game/assets/prop_roundbale_hay_r.png=82c83aaf6ca2c63e
+prop_roundbale_n.png game/assets/prop_roundbale_n.png=2a292f103085c70a
+prop_roundbale_r.png game/assets/prop_roundbale_r.png=bd0c6c702ce23664
+prop_signal.hwm.z game/assets/prop_signal.hwm=c8cf852c09582c89
+prop_signal_n.png game/assets/prop_signal_n.png=162b8abb19c54067
+prop_signal_r.png game/assets/prop_signal_r.png=65d3709b8bbfaf2d
+prop_signs.hwm.z game/assets/prop_signs.hwm=a86f1b7832ff88e6
+prop_signs_n.png game/assets/prop_signs_n.png=39f452cd58bcb77b
+prop_signs_r.png game/assets/prop_signs_r.png=6b52aad293a27fbe
+prop_skip.hwm.z game/assets/prop_skip.hwm=9b9d3fdc5cfc832c
+prop_skip_n.png game/assets/prop_skip_n.png=f8392cc7fe3127de
+prop_skip_r.png game/assets/prop_skip_r.png=b02cc2eb43614d41
+prop_stall.hwm.z game/assets/prop_stall.hwm=25874cfdc9c7a6fd
+prop_stall_n.png game/assets/prop_stall_n.png=a1910493188c2625
+prop_stall_r.png game/assets/prop_stall_r.png=ed95a99bb0bb5704
+prop_trolley.hwm.z game/assets/prop_trolley.hwm=2b27033d9730c106
+prop_trolley_n.png game/assets/prop_trolley_n.png=28e5b7f5f3dd38f6
+prop_trolley_r.png game/assets/prop_trolley_r.png=891962cde5bdcf23
+prop_washer.hwm.z game/assets/prop_washer.hwm=0a2dd625e67f4ec3
+prop_washer_n.png game/assets/prop_washer_n.png=26bcfd5bd323d2b3
+prop_washer_r.png game/assets/prop_washer_r.png=de79c74db3213b3b
+prop_wheelie.hwm.z game/assets/prop_wheelie.hwm=4fb48f02c3ef2395
+prop_wheelie_n.png game/assets/prop_wheelie_n.png=7793db532d5e021b
+prop_wheelie_r.png game/assets/prop_wheelie_r.png=cd29d4d9fdb4edd7
+sheep.hwm.z game/assets/sheep.hwm=5d0992df74420663
+sheep_n.png game/assets/sheep_n.png=e8d02073e80a8d1e
+sheep_r.png game/assets/sheep_r.png=d5bfa3ddc8257b30
+trees.hwm.z game/assets/trees.hwm=3b2b54157e07a5c8
+trees_n.png game/assets/trees_n.png=53fbae861ea7947d
+trees_r.png game/assets/trees_r.png=fef220b76a9fe028
+vardo.hwm.z game/assets/vardo.hwm=1a3c6b9653d7cc2c
+vardo_n.png game/assets/vardo_n.png=33f2331e5fe3ce64
+vardo_r.png game/assets/vardo_r.png=10c86dd521f46de3
