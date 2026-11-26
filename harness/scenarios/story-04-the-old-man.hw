@@ -156,7 +156,7 @@ story seek 65.98
 wait 0.3
 story seek 65.98
 wait 0.9
-shot 08-road-road-09-full-brazier
+shot 08-road-road-09-full-abraham
 story seek 82.26
 wait 0.3
 story seek 82.26
@@ -206,7 +206,7 @@ story seek 170.22
 wait 0.3
 story seek 170.22
 wait 0.9
-shot 08-road-road-19-full-brazier
+shot 08-road-road-19-full-abraham
 story seek 184.98
 wait 0.3
 story seek 184.98

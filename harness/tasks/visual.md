@@ -447,3 +447,20 @@ are not listed here.
   where trains run. Fixed when: no tree trunk within ~3 m of a running line's centre (a test over
   all tiles), and a shot down the line at Langby Moor shows a clear cutting, or the line is
   deliberately dressed as disused.
+
+- [ ] **V32 Grass meets paving in a saw-tooth edge, seen from above at an angle.** From the author
+  (2026-11-25), 03's offer by Whinney Garth Shops (Garbo's "Hay and scrap" close-up): where the
+  grass strip between Garth Road's pavement and the shops' paved site meets the paving, the edge
+  reads as a jagged saw-tooth, not a straight kerb line. Investigated (talkcam): the ground is cut
+  straight there. The cover sampled every 0.25 m changes on one straight line (the site's east
+  side, 1.3 degrees off the 4 m lattice, `mixed_ground` cuts it), a shot straight down
+  (`photo -88.5 9 39 -89.5 0 43` after `tp -86 45`) shows both edges of the strip straight, and so
+  does a low shot along it (`photo -84 1.2 44 -92 0 44`). Only from above at an angle
+  (`photo -86.56 2.6 39.96 -88.5 1.0 42.6`, or the cut's own close-up) does the edge turn to
+  teeth: the grass texture's relief (its normal map has hard-edged raised patches, lit as little
+  terraces with dark pits) and the tufts (`webgpu/src/grass.rs`, cards up to ~0.4 m wide placed
+  anywhere in a grass triangle, so those near its edge hang over the paving) make the edge
+  ragged. Likely `core/src/tex.rs` `grass()` (softer, smaller relief) or the normal map
+  `tools/maps` makes from it, and `grass.rs` (keep a tuft's card inside the grass: narrow it to
+  its distance from an edge the grass shares with no other grass triangle). Fixed when: the same
+  angled shot shows the grass meeting the paving along a straight line, the tufts stopping at it.
