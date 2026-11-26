@@ -515,3 +515,177 @@ are not listed here.
   who cheer or groan at a goal (`gesture::PINT`, `CHEER`, `GROAN`), the crowd and commentary and
   a cheer on the page, afternoons and evenings. Tests `no_site_paving_lies_in_a_carriageway`,
   `garden::tests`; shots `sitepave` (WebGPU).
+
+## Sweep 1 (2026-11-26)
+
+Found by a full WebGPU patrol (batch `sweep1`: 262 locations, 1243 shots, at `175c09a`) and the
+close-in scenarios (`landmarks districts shopfronts stadium sitepave supermarket-doors veg night
+townsfolk strays parked driving quarry map-aerial docks`; `story-01-out story-04-the-old-man
+story-06-market-day story-09-the-exchange story-12-home days`), on the build machine in slot
+`patrol`. Shots and the report are in `eggbox/cag-work/patrol/harness/out/patrol/sweep1/` there
+(`report.html`, `sheets/`, `evidence/`); the summary is `harness/tasks/sweep1.md`. A patrol
+repro: `node patrol.mjs --repro sweep1 <location> <view> > scenarios/patrol-<name>.hw`. Each task
+has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish).
+
+### Roads, rail and street furniture
+
+- [ ] **V36 Traffic signals show red, amber and green all at once.** Every signal head has its
+  three lenses glowing together, by day and at night: there is no phase. Every signalled junction
+  in the town centre (High Street x Carr Lane x Church Street, -640, -556; Moor Road x High Street,
+  -880, -560; High Street x Staithe Bank, -320, -552). Repro: `--repro sweep1
+  signals-high-street-x-carr-lane-x-church-street night` (`sweep1/shots/065-...-night.jpg`, also
+  `065-...-eye-a`, `083-...-eye-a`). Likely `core/src/town/furniture.rs` `signal_head` (three
+  static `glow` lenses baked into the tile); the phase would come from the junction's control in
+  the sim and be posed in `render.rs` (or the lenses become nodes the client lights). Fixed when:
+  one aspect lit per head, the crossing roads' heads opposite, and the night shot shows one colour
+  per head. Size M. Priority **High**.
+- [ ] **V37 Level crossings have no barriers, signs or lights; the track lies on a slab over the
+  road.** Where a road crosses the Beckfoot Branch or the Skelby and Moors Line the track runs
+  across the carriageway on its raised ballast bed, sleepers standing proud of the tarmac, and the
+  lane lines and hatching run straight through; no half barriers or gates, no flashing lights, no
+  warning signs on the approaches, no crossing panels (Beck Lane, -900, -1200; Howe Lane, -1064,
+  -1630; Mine Road, -1253, 914). Repro, closer than the patrol's:
+  `node hw.mjs do "hud off; time 11; seed 4390; tp -884.5 -1176.9 -2.92; wait 3; photo -897 1.6
+  -1190 -900 0.5 -1200; wait 0.8; shot close; photo -905 6 -1192 -900 0 -1200; wait 0.6; shot above"`
+  (`sweep1/evidence/verify1-01-crossing-close.jpg`, `-02-crossing-above.jpg`; patrol `037`, `041`,
+  `158` aerial). Likely `core/src/town/graph.rs` `rails` (flush panels where the line is in a
+  carriageway, the ballast stopped at the kerb lines) and `town/furniture.rs` (barriers, lights,
+  warning signs; the road markings stopped short). Fixed when: the road is level across the
+  rails with panels between them, barriers and lights each side and signs on the approaches, at
+  all three. Size M. Priority **High**.
+- [ ] **V40 A lamp column stands in the railway cutting under the bypass.** Under the Skelby
+  Bypass bridge over the Skelby and Moors Line (-1310, 251) a bypass lamp column rises from the
+  ballast beside the rails into the soffit. Repro: `--repro sweep1 railbridge-under-skelby-bypass
+  eye-a` (`sweep1/shots/143-...-eye-a.jpg`, `-low.jpg`). Likely `core/src/town/graph.rs`
+  `lamp_spots` / `lamp_to` (a dual's lamp stood on the ground where the road is on a deck; skip
+  spots on a deck span or stand them on the deck). Fixed when: no lamp, post or sign foot under any
+  deck (a test over the bridges), and the shot shows a clear cutting. Size S. Priority Med.
+- [ ] **V53 The roundabout advance sign is blank.** On the Skelby Bypass approaching the Coast Road
+  x South Road roundabout (30, 640) the green map-type sign shows the junction symbol but no
+  destinations. Repro: `--repro sweep1 roundabout-coast-road-x-south-road-x-skelby-bypass eye-b`
+  (`sweep1/shots/176-...-eye-b.jpg`). Likely `core/src/town/furniture.rs` `road_sign("primary")`
+  and the Signs atlas (paint the arms' destinations, as the fingerposts have them). Fixed when:
+  each arm names where it goes. Size S. Priority Low.
+
+### Buildings and places
+
+- [ ] **V38 Every farm is the same blank barn and a town terrace pair on a concrete square.** All
+  eight farms (Howe Farm -1090, -1500; Ings Farm -680, 700; High Rigg -1720, -180; Carr House
+  -1050, 720; Nab Farm -120, 590; Gill Head -2200, -880; Low Carr -1650, -500; Cold Keld -2440,
+  700) are the same three things: a long corrugated shed with no door, opening or window (its
+  long side a blank wall to the road), a pair of terraced town houses as the farmhouse, and one
+  car on a bare concrete square; no muck heap, bales, tractor, trailer, gate, dog or hens. The
+  copy-paste reads straight away across the map. Repro: `--repro sweep1 place-howe-farm front`
+  (`sweep1/shots/040-...-front.jpg`, `-aerial.jpg`; `132`, `147`, `243` front). Likely
+  `core/src/town/graph.rs` `build_site` `"farm"` arm (`g.terrace_row`, `g.shed`); `town.rs`
+  `shed`. Fixed when: a detached farmhouse, a barn with a big opening (or a Dutch barn with bales)
+  and a door, yard clutter, and no two farms alike (hash on the place). Size M. Priority **High**.
+- [ ] **V39 The stadium car park's cars are coloured boxes.** In Beck Lane Ground's car park the
+  parked cars are two stacked cuboids with box wheels in six flat colours, next to the real car
+  models on Beckfoot Road. Repro: scenario `stadium` `05-away-end-and-car-park`; patrol `--repro
+  sweep1 road-beckfoot-road-27-607-1089 aerial` (`030`, `031` aerial). Likely
+  `core/src/town/stadium.rs` `car_park` (the `cuboid_m` cars). Fixed when: the bays use the
+  parked-car models (`parking`, as the supermarkets' do) or are left empty. Size S. Priority Med.
+- [ ] **V43 Copy-paste on facades: TO LET bay after bay, the same "NE" tag on every tower base.**
+  `F_SHOP_UP_B` carries a red TO LET board and is the back of every parade bay and every
+  deck-flat bay and one front bay in three, so a parade shows a row of identical red boards
+  (Whinney Garth Shops, -125, 40; Howe Bank Parade, -760, -1285; the High Street);
+  `F_TOWER_BASE` paints the same "NE" tag on every ground-floor bay of a tower, so each tower
+  shows "NE NE" side by side (The Heights, -990, -795). Repro: `--repro sweep1
+  place-whinney-garth-shops front` (`105`), `--repro sweep1 edge-the-heights-9-3 eye-a` (`212`,
+  `214`); scenario `shopfronts` `12-parade-wide`. Likely `core/src/tex.rs` `shop_upper`,
+  `tower_base` (board-less and tag-less variants) and `core/src/town.rs` `parade0`, `deck_flats0`,
+  `tower0` (pick by hash: at most one board a row, one tag a block). Fixed when: no two
+  neighbouring bays carry the same board or tag. Size S. Priority Med.
+- [ ] **V44 Place-name boards and street plates are in a dot-matrix bitmap font.** The green
+  boards naming places ("Whinney Garth Shops", "Howe Bank Parade", "Staithe Fisheries", "Howe Hill
+  Cemetery", "Pigeon Bank Allotments", "St Hilda's Church") and the street plates ("OPAL ROW")
+  are lettered in a blocky pixel face that reads as an LED display or a debug label, not a 1998
+  sign (the Gazette A-board uses it too). Repro: `--repro sweep1 place-whinney-garth-shops front`
+  (`105`), `place-howe-bank-parade front` (`211`), `place-bank-top-gardens eye-a` (`093`). Likely
+  `core/src/town/signs.rs` (boards, plates) and the text painter in `core/src/tex.rs`. Fixed
+  when: plates in a road-sign sans, boards in a painted face, smooth at 3 m. Size M. Priority Med.
+- [ ] **V45 The walls on the moor tops are oversized ashlar over a bare brick footing.** At Blea
+  Rigg Top (-1500, 780) and Howe Top (-1560, -1240) the wall is dressed blocks about half a metre
+  long in neat courses, and where the ground falls away a red brick face shows under it. Repro:
+  `--repro sweep1 place-blea-rigg-top eye-a` (`157`), `place-howe-top low` (`224`). Likely
+  `core/src/town/places.rs` `moor_top` (the wall's texture and footing) or `town.rs` `plinth`
+  (the 5 m brick face under a facade on falling ground). Fixed when: rough dry-stone at the scale
+  of the field walls, its footing stone and in the ground. Size S. Priority Med.
+- [ ] **V47 The gas works and the power station are plain untextured volumes.** Beckfoot Gas Works
+  (-520, -1160): a flat sage-green gasholder drum and a plain red shed; Skelby Power Station (-40,
+  -1090): flat pale cooling towers and a plain brown chimney tube, close up from the road. Repro:
+  `--repro sweep1 place-beckfoot-gas-works front` (`028`), `place-skelby-power-station front`
+  (`056`). Likely `core/src/town/graph.rs` `"gasworks"` (`Gen::gas_holder`) and the power
+  station's builder in `town/places.rs`. Fixed when: the holder has its guide frame and rusty
+  panels, the towers weathered concrete with streaks, the stack banded. Size M. Priority Med.
+- [ ] **V42 "Cheggs family bakers" is one letter off a real bakery chain.** The takeaway front
+  (`F_CHEGGS`: brown board, cream script edged in gold, wheatsheaves) reads as the North East's
+  best-known high-street bakery with one letter changed; CLAUDE.md asks for no borrowed names or
+  logos. Flagged for the author to decide (the parody may be meant). On the High Street, town
+  centre and Kiln Garth parades. Repro: scenario `shopfronts` `11-cheggs`, `15-cheggs-board`.
+  `core/src/tex/fronts.rs` `cheggs`, `town/shopfronts.rs`. Fixed when: kept on purpose, or given
+  a name of its own. Size S. Priority **High** (a decision).
+
+### Ground
+
+- [ ] **V46 Moor and crop textures tile in a visible grid.** From the aerial view the heather moor
+  is a regular chequer of the same blotches (Howe Bank's edge, -845, -1550; Ings Lane, -848,
+  1547) and the crop fields are hard corduroy stripes at eye level (Langrigg's edge, -1290, -265).
+  The pasture had the same fault (V18). Repro: `--repro sweep1 edge-howe-bank-estate-19-4 aerial`
+  (`042`), `road-ings-lane-43-848-1547 aerial` (`162`), `edge-langrigg-estate-16-4 eye-b` (`246`).
+  Likely `core/src/tex.rs` (moor and crop tiles: a second, larger noise to break the repeat, softer
+  rows) and `town/graph.rs` `ground_cover`. Fixed when: no repeat visible from the 30 m aerial.
+  Size M. Priority Med.
+
+### Vehicles and HUD
+
+- [ ] **V41 Wrecks are featureless black silhouettes.** A wrecked kerb car is solid black: no
+  panels, glass holes, rust or burnt paint, so it reads as a missing material (Milbank Street,
+  Staithe Bank). Repro: scenario `parked` `12-wreck-close`. Likely `core/src/render.rs` (the
+  wreck's tint) and `webgpu/src/mats.rs` (a burnt finish: rust, grey primer, scorched edges, high
+  roughness). Fixed when: the wreck shows its body lines and a burnt finish in that shot. Size S.
+  Priority Med.
+- [ ] **V48 The speedometer reads km/h.** A 1998 British car's speedo is in mph. Repro: scenario
+  `driving` `01-chase-cam` ("158 km/h"). `executor-wasm/main.js` (`h.kmh`), `index.html` `#spd`;
+  the snapshot can keep `car_kmh`. Fixed when: the HUD shows mph. Size S. Priority Med.
+
+### Characters and animals
+
+- [ ] **V49 The stray dog reads as an anteater.** Close up the dog is a capsule body on peg legs
+  with pale feet and a long thin tube of a snout. Repro: scenario `strays` `04-close-sniffing`.
+  `assets/hound.py` (a shorter, deeper muzzle, ears off the head, a chest deeper than the waist,
+  paws), re-bake. Fixed when: it reads as a lurcher or mongrel in that shot. Size M. Priority Med.
+- [ ] **V50 A leather jacket reads as wet black rubber.** In 09's exchange Mallone's lad's jacket
+  is mirror-glossy under the warehouse lights. Repro: scenario `story-09-the-exchange`
+  `17-04-exchange-exchange-12-mclose-ladjo-sophi`. Likely `webgpu/src/mats.rs` (people's
+  roughness for leather, about 0.55) or the people atlas's roughness. Fixed when: a soft sheen,
+  no mirror highlight. Size S. Priority Low.
+- [ ] **V55 Match-day fans walk in identical kit.** By Beck Lane Ground a row of fans wear the
+  same striped shirt and the same shorts. Repro: `--repro sweep1 place-beck-lane-ground eye-b`
+  (`035`). Likely the crowd's kit choice (`core/src/sim/people.rs`): vary shorts, jeans, a jacket
+  over the shirt, scarves. Fixed when: no two neighbouring fans dressed alike. Size S. Priority Low.
+
+### Polish
+
+- [ ] **V51 Blocky leaves and an untextured bin in the allotment cut.** In 04's road talk the wide
+  shot past the brazier has runner-bean leaves in the foreground with stair-stepped alpha edges,
+  and a plain black cylinder (a water butt) by the shed. Repro: scenario `story-04-the-old-man`
+  `18-08-road-road-01-wide-brazier`. Likely the allotment plants' leaf texture and alpha
+  (`webgpu/src/mats.rs`) and the butt in `town/places.rs` allotments. Fixed when: soft leaf
+  edges and a ribbed plastic butt. Size S. Priority Low.
+- [ ] **V54 Cairns are smooth stacked grey discs.** The walkers' cairns at The Quarry and Howe Top
+  are five smooth turned discs, untextured, like a toy. Repro: `--repro sweep1 place-the-quarry
+  eye-b` (`151`), `place-howe-top front` (`224`). `core/src/town/places.rs` (the walkers' cairn).
+  Fixed when: a rough heap of stones. Size S. Priority Low.
+
+### Harness
+
+- [ ] **V52 `landmarks` "station" shoots the bus station, from inside a wall.** `placecam 0 55 10 3
+  station` matches Skelby Bus Station, and the camera lands in a building
+  (`sweep1/evidence/verify1-03-station-placecam.jpg`). `harness/scenarios/landmarks.hw`: name
+  `skelby station`. Fixed when: `25-station` shows the railway station. Size S. Priority Low.
+
+Not re-checked in sweep 1: V29 (a traffic test, not a picture), V30, V31 (the patrol has no shot
+at Langby Moor), V33. The playthrough items named for this pass (horses at The Green, Seam Row
+pop-in) are not open in `playthrough.md` (P16 and P23 are done) and were not looked for.
