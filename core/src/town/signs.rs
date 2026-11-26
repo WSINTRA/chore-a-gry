@@ -1,6 +1,6 @@
 //! Names in the world: street name plates at junctions, fingerposts where the main roads meet
 //! other roads, the town sign on each main road in, bus stop flags, and name boards for the
-//! places that have none of their own. All lettering is `Gen::sign` (the 5 x 7 font of `tex.rs`).
+//! places that have none of their own. All lettering is `Gen::sign` (the road-sign sans of `signfont.rs`).
 use super::*;
 use crate::roads::{self, add, cross, dist, dot, left, mul, spots::Spot, sub, unit, Class, Net, P};
 use crate::grid::CELL;
@@ -38,6 +38,8 @@ impl Gen {
     pub(super) fn name_plate(&mut self, f: &F, text: &str) {
         let px = 0.03;
         let (a, b) = two_lines(&text.to_uppercase(), 13);
+        // (the plate keeps the 5 x 7 font's measure, six of its pixels a letter, which leaves the
+        // sign font a margin each side; its posts, and so who walks round them, as they were)
         let n = a.chars().count().max(b.chars().count()) as f32;
         let w = n * 6.0 * px + 0.22;
         let hgt = if b.is_empty() { 0.34 } else { 0.62 };
@@ -68,7 +70,7 @@ impl Gen {
             g.p.solid.ball(v3(x, 3.18, z), v3(0.12, 0.12, 0.12), 6, 4, pal_uv(0x1c1c1e));
             for (k, (u, text)) in arms.iter().enumerate() {
                 let px = 0.027;
-                let len = text.chars().count() as f32 * 6.0 * px + 0.3;
+                let len = super::places::sign_w(text, px) + 0.3;
                 let level = arms[..k].iter().filter(|a| dot(a.0, *u) > 0.8).count();
                 let y = 2.72 - level as f32 * 0.3;
                 // the arm runs out from the post along its direction; its two faces look

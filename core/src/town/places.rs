@@ -7,16 +7,12 @@
 //! (`F::new(cx, cz, rot)`), inside the pavement the block already has (`frame_town`).
 use super::*;
 use crate::plan::Landmark;
+use crate::signfont::{self, Face};
 
 /// A frame at a point of another frame, facing the same way.
 pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
     let (a, b) = c.p(x, z);
     F { ox: a, oz: b, ..*c }
-}
-
-/// 5 x 7 letters, digits and marks for sign-writing (the same letters `tex.rs` paints on shop fronts).
-fn glyph(ch: char) -> Option<[u8; 7]> {
-    crate::tex::glyph_rows(ch)
 }
 
 impl Gen {
@@ -112,39 +108,32 @@ impl Gen {
         self.gcoll(f, a.0.min(b.0) - w, a.1.min(b.1) - w, a.0.max(b.0) + w, a.1.max(b.1) + w, h, h > 1.6);
     }
 
-    /// Sign-writing: capitals `px` metres to the pixel, centred on local x = `xc`, on a plane at
-    /// local z facing the front (-z), in the lifted frame.
+    /// Sign-writing in the sign font (`signfont`, a road-sign sans), centred on local x = `xc`
+    /// on a plane at local z facing the front (-z), in the lifted frame. `px` keeps the measure
+    /// of the old 5 x 7 lettering: the capitals stand `7 * px` high on the baseline `y`, and a
+    /// line with tails (g, p, y) is drawn a little smaller and raised so that it keeps to the
+    /// same seven.
     pub(super) fn sign(&mut self, f: &F, text: &str, xc: f32, y: f32, z: f32, px: f32, hex: u32) {
-        let n = text.chars().count() as f32;
-        let w = n * 6.0 * px - px;
-        // a viewer in front reads from local +x to -x
-        let mut x = xc + w / 2.0;
-        for ch in text.chars() {
-            if let Some(rows) = glyph(ch) {
-                for (r, bits) in rows.iter().enumerate() {
-                    let mut col = 0;
-                    while col < 5 {
-                        if bits & (0x10 >> col) == 0 {
-                            col += 1;
-                            continue;
-                        }
-                        let start = col;
-                        while col < 5 && bits & (0x10 >> col) != 0 {
-                            col += 1;
-                        }
-                        let (xa, xb) = (x - start as f32 * px, x - col as f32 * px);
-                        let (ya, yb) = (y + (6 - r) as f32 * px, y + (7 - r) as f32 * px);
-                        self.p.col(hex).quad2([f.v(xa, ya, z), f.v(xb, ya, z), f.v(xb, yb, z), f.v(xa, yb, z)], [(0.0, 0.0); 4]);
-                    }
-                }
-            }
-            x -= 6.0 * px;
+        self.sign_face(f, text, xc, y, z, px, hex, Face::Sans);
+    }
+
+    /// `sign` in a given face (`Face::Serif` for a signwriter's name board).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn sign_face(&mut self, f: &F, text: &str, xc: f32, y: f32, z: f32, px: f32, hex: u32, face: Face) {
+        let (s, base) = sign_scale(text, px);
+        let x0 = xc + signfont::width(text) * s / 2.0;
+        let geo = self.p.col(hex);
+        // a viewer in front reads from local +x to -x; the quads come counter-clockwise as he
+        // sees them, so they face him
+        for q in signfont::outline(text, face) {
+            geo.quad(q.map(|(u, v)| f.v(x0 - u * s, y + base + v * s, z)), [(0.0, 0.0); 4]);
         }
     }
 
     /// A board with a name on it on two posts, standing on the ground at local (x, z) facing the front.
     pub(super) fn name_board(&mut self, f: &F, text: &str, x: f32, z: f32, back: u32, ink: u32) {
         let px = 0.075;
+        // (the board keeps the 5 x 7 font's measure, which holds the sign font with room over)
         let w = (text.chars().count() as f32 * 6.0 * px + 0.5).max(1.6);
         let (wx, wz) = f.p(x, z);
         on_ground(self, wx, wz, |g| {
@@ -152,7 +141,7 @@ impl Gen {
                 g.cbox(f, 0x3a3d40, x + s * (w / 2.0 - 0.1) - 0.05, z - 0.05, x + s * (w / 2.0 - 0.1) + 0.05, z + 0.05, 0.0, 2.2);
             }
             g.cbox(f, back, x - w / 2.0, z - 0.04, x + w / 2.0, z + 0.04, 1.3, 2.3);
-            g.sign(f, text, x, 1.55, z - 0.05, px, ink);
+            g.sign_face(f, text, x, 1.55, z - 0.05, px, ink, Face::Serif);
         });
         self.gcoll(f, x - w / 2.0, z - 0.1, x + w / 2.0, z + 0.1, 2.3, false);
     }
@@ -165,6 +154,22 @@ impl Gen {
             self.p.tex(tex).append(&part.geo, &(m * tr(part.pivot.x, part.pivot.y, part.pivot.z)));
         }
     }
+}
+
+/// Metres to the sign font's unit (its capital height) for lettering `px` metres to the old 5 x 7
+/// font's pixel, and how far its baseline stands above the line's foot.
+fn sign_scale(text: &str, px: f32) -> (f32, f32) {
+    if signfont::descends(text) {
+        let s = 7.0 * px / (1.0 + signfont::DESCENT);
+        (s, signfont::DESCENT * s)
+    } else {
+        (7.0 * px, 0.0)
+    }
+}
+
+/// How wide `Gen::sign` letters the text, in metres.
+pub(super) fn sign_w(text: &str, px: f32) -> f32 {
+    signfont::width(text) * sign_scale(text, px).0
 }
 
 /// Builds the landmark that has taken a town block.

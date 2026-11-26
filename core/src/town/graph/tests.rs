@@ -236,13 +236,17 @@ const TILES: &[(&str, f32, f32)] = &[
 /// gill lane deer track (the tile north of it, where the deer track leaves the lane: the track's
 /// pieces and the trees kept off it; far as before). Every other line as it was; hashing the 143
 /// tiles from (-34, -20) to (-22, -10) before and after, only these two differ.
+/// Re-blessed: V44, the signs lettered in the sign font (`signfont.rs`, smooth strokes in place
+/// of a quad per 5 x 7 pixel): start, the green, high street and howe bank estate near, for the
+/// street name plates, fingerposts and bus flags in them; their size and posts as before; far
+/// stand-ins and every other tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
-    ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
-    ("high street", 0xc773c9ece531d7eb, 0x6be9c5547863f193),
+    ("start", 0x1acf62b32a69301d, 0x983b9fe192520ceb),
+    ("the green", 0x7d17de21a43f747f, 0x6a22427e66cb412c),
+    ("high street", 0x03d1650439288bdf, 0x6be9c5547863f193),
     ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
     ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
-    ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
+    ("howe bank estate", 0x35365db91a9270f6, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),

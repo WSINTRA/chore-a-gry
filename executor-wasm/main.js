@@ -327,7 +327,8 @@ const el = {
 let jobState = { boards: [] }
 const SAVE_KEY = 'chore-a-gry-save-v1'
 let noSave = false
-const fmtDist = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m')
+// a distance as a British road would give it: yards near, miles (to a tenth) from half a mile
+const fmtDist = (d) => (d >= 800 ? (d / 1609.344).toFixed(1) + ' mi' : Math.max(10, Math.round(d * 1.0936 / 10) * 10) + ' yd')
 const fmtTime = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 
@@ -642,7 +643,7 @@ window.hw = {
     const inCar = h.in_car
     if (last.inCar !== inCar) { last.inCar = inCar; el.br.style.display = inCar ? 'block' : 'none' }
     if (inCar) {
-      const sp = String(h.kmh)
+      const sp = String(h.mph)
       if (last.sp !== sp) { last.sp = sp; el.spd.firstChild.nodeValue = sp }
       el.carhp.style.width = h.car_hp + '%'
     }

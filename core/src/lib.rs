@@ -36,6 +36,7 @@ pub mod ragdoll;
 pub mod record;
 pub mod render;
 pub mod roads;
+pub mod signfont;
 pub mod sim;
 pub mod stealth;
 pub mod story;

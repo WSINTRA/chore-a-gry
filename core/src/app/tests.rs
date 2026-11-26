@@ -535,7 +535,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // `clocks_tick`, `clocks_found`) and nothing else: TOLD_DUMP with those fields taken out of
     // every snapshot hashes to the value before (0xe42393a1813990a6); the run never comes near
     // the clearing, and the map's `lm` leaves the clocks out
-    const GOLDEN: u64 = 0x90c4a4f0e9e4e873;
+    // + V48, the speedo in mph: the HUD's `kmh` is now `mph` and the snapshot carries `car_mph`
+    //   beside `car_kmh`; TOLD_DUMP against the base, with those three fields taken out, is the
+    //   same in all 5167 calls
+    // + integration F, the mph speedo over the soft clocks: TOLD_DUMP against the clocks merge's
+    // differs in the HUD's `kmh` -> `mph` and the snapshot's new `car_mph` only, as the branch's own
+    // does against its base
+    const GOLDEN: u64 = 0x6d6e33a4fbac7a75;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

@@ -29,24 +29,14 @@ fn rect(g: &mut Geo, c: V3, r: V3, w: f32, h: f32) {
     g.quad2([c - a - b, c + a - b, c + a + b, c - a + b], [(0.0, 0.0); 4]);
 }
 
-/// Capitals in 5 x 7 pixels, `px` metres to the pixel, centred on `c`, reading along `r`,
-/// standing `lift` out from the face along `n`.
+/// A line of the bill in the sign font (`signfont`), its capitals `7 * px` metres high, centred
+/// on `c`, reading along `r`, standing `lift` out from the face along `n`.
 fn letters(g: &mut Geo, text: &str, c: V3, r: V3, n: V3, px: f32) {
-    let count = text.chars().count() as f32;
-    let w = count * 6.0 * px - px;
+    let s = 7.0 * px;
     let up = v3(0.0, 1.0, 0.0);
-    let start = c - r * (w * 0.5) + up * (3.5 * px) + n * 0.012;
-    for (k, ch) in text.chars().enumerate() {
-        let Some(rows) = crate::tex::glyph_rows(ch) else { continue };
-        for (row, bits) in rows.iter().enumerate() {
-            for col in 0..5 {
-                if bits & (0x10 >> col) != 0 {
-                    let p = start + r * ((k as f32 * 6.0 + col as f32 + 0.5) * px) - up * ((row as f32 + 0.5) * px);
-                    let (a, b) = (r * (px * 0.5), up * (px * 0.5));
-                    g.quad2([p - a - b, p + a - b, p + a + b, p - a + b], [(0.0, 0.0); 4]);
-                }
-            }
-        }
+    let start = c - r * (crate::signfont::width(text) * s * 0.5) - up * (3.5 * px) + n * 0.012;
+    for q in crate::signfont::outline(text, crate::signfont::Face::Sans) {
+        g.quad2(q.map(|(u, v)| start + r * (u * s) + up * (v * s)), [(0.0, 0.0); 4]);
     }
 }
 
