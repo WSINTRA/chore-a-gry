@@ -1,0 +1,65 @@
+# Prams and trolleys take room (core/src/sim/carry.rs): on the High Street's pavement Ladjo walks into a mum's pram as she comes at him, from the front and then from the side, and cannot go through it (she stops, the pram rocks, nobody is hurt or frightened, and she goes on round him); then he stands in her way on Forge Street's narrow terraced pavement, in the middle and then by the houses, and she waits, gets by on the kerb side or turns back, never taking the pram into the road or through him; the pensioner's trolley the same
+hud off
+time 11.5
+# -- the High Street, from the front: she comes along the pavement at him and he walks into her
+tp -744.9 -560.0 1.572
+look 1.572
+wait 1
+folkwalk mum 10 0 -6 0
+wait 1.2
+key w down
+until gear_rock > 0 4
+key w up
+orbit 70 4.5 1.9 0.9
+shot front-bumped
+expect gear_overlap < 0.02
+expect gear_gap > -0.02
+# she stands a moment, then goes on round him to where she was going
+until gear_speed > 0.3 6
+until gear_to < 1.5 30
+expect gear_overlap < 0.02
+expect gear_road == false
+orbit off
+# -- from the side: he steps off the kerb side of the pavement into her way as she passes
+tp -744.9 -558.8 3.1416
+look 3.1416
+wait 1
+folkwalk mum 1.4 6 1.4 -8
+until gear_to < 9.1 10
+key w down
+until gear_rock > 0 3
+key w up
+orbit 120 4 1.8 0.9
+shot side-bumped
+expect gear_overlap < 0.02
+until gear_to < 1.5 30
+expect gear_overlap < 0.02
+expect gear_road == false
+orbit off
+# -- Forge Street's narrow pavement (2.4 m, at the kerb, a car parked half on the flags beside
+# him): stood in the middle of it, in her way. No room to get by without the road: she waits
+# behind him, then turns back
+tp -775.62 -476.07 1.466
+look 1.466
+wait 1
+folkwalk mum 9 0 -10 0
+until gear_wait > 0.5 15
+orbit 150 5 2.2 0.9
+shot narrow-waiting
+expect gear_overlap < 0.02
+until gear_speed > 0.3 12
+wait 4
+state narrow-mum
+expect gear_overlap < 0.02
+expect gear_road == false
+# the pensioner and her trolley the same, with him by the houses
+tp -775.56 -476.67 1.466
+look 1.466
+wait 1
+folkwalk pensioner 9 0.6 -10 0.6
+wait 25
+state narrow-pensioner
+expect gear_overlap < 0.02
+expect gear_road == false
+orbit off
+expect fps > 20

@@ -509,7 +509,18 @@ fn what_the_page_is_told_is_as_it_was() {
     // (9b3952e -> f843d76: the `garden` panel, 640 calls more, 5167 in all, the `garden_*`
     // fields, `props`, `nodes`, the drinkers in `humans` and the draws after), the same set
     // field for field; the tab's six nodes are carried in `nodes` as before
-    const GOLDEN: u64 = 0x1700fc3f756b90d8;
+    // + the snapshot's `gear_*` fields (sim/carry.rs: prams take room): only those are new; with
+    // them taken out of the dump (TOLD_DUMP) the lines hash to 0x817cc2714ddf67a3 as before
+    // (the branch's value was 0x6ee9272de78a7e83)
+    // + integration E, the prams over the site paving: TOLD_DUMP against the site paving merge's
+    // differs in the branch's seven new `gear_*` fields (as its own TOLD_DUMP against its base,
+    // 50bf108 -> 0a51520) and in `nodes`, one fewer in 182 snapshots (frames 369 to 550): one of
+    // the people at the Drovers Arms, a townsperson with a trolley or a pram on the site paving
+    // branch, is given a plain look under the prams branch's rule (no pram or trolley at a place
+    // with no room for it, or in a queue: `crowd.rs`), so the thing carried is not drawn. With
+    // that rule as before the stream is the site paving merge's plus `gear_*` exactly. The wall
+    // push-out of `separate_humans` (site paving), now in `carry.rs`'s `separate`, tells nothing
+    const GOLDEN: u64 = 0xaea29f441d9a9b74;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

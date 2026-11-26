@@ -95,6 +95,12 @@ pub(super) fn hold_folk(scene: &mut Scene, g: &mut HumanGfx, gait: &mut Gait, h:
     }
     let free = gait.hands.is_none() && gait.boxing.is_none() && gait.sit == [0.0; 2];
     let p = |a: [f32; 3]| v3(a[0], a[1], a[2]);
+    // walked into: the pram (or the trolley) rocks a little on its wheels about where it stands
+    if matches!(thing, Thing::Pram | Thing::Trolley) {
+        let at = if thing == Thing::Pram { PRAM_AT } else { TROLLEY_AT };
+        let roll = h.give.roll() * if thing == Thing::Pram { 1.0 } else { 0.6 };
+        set(scene, node, v3(at[0], at[1], at[2]), rot_z(roll));
+    }
     match thing {
         Thing::Pram if free => {
             gait.hands = Some(([p(PRAM_HANDS[0]), p(PRAM_HANDS[1])], [1.0, 1.0]));
@@ -228,6 +234,18 @@ mod tests {
             if thing == Some(Thing::Guitar) {
                 assert_eq!(scene.get(g.carry.as_ref().unwrap().node).unwrap().parent, Some(g.trunk.as_ref().unwrap().back[3]));
             }
+        }
+        // the room they take on the ground (`sim/carry.rs`) covers the pram and the trolley
+        // where they are drawn: the pram from its bar to its front wheels, the trolley from her
+        // hand to its wheels behind
+        let inside = |look: u32, p: (f32, f32)| crate::sim::gear_at(look, 0.0, 0.0, 0.0).is_some_and(|c| c.gap(&crate::sim::Capsule::disc(p.0, p.1, 0.0)) <= 0.0);
+        let mum = crate::sim::folk(meshgen::FOLK_MUM, 0);
+        for (x, z) in [(0.0, PRAM_AT[2] + 0.05), (0.0, PRAM_AT[2] + 0.9), (0.25, PRAM_AT[2] + 0.5), (-0.25, PRAM_AT[2] + 0.5)] {
+            assert!(inside(mum, (x, z)), "the pram at {x}, {z} is outside its room");
+        }
+        let gran = crate::sim::folk(meshgen::FOLK_PENSIONER, 0);
+        for (x, z) in [(TROLLEY_AT[0], TROLLEY_AT[2] - 0.3), (TROLLEY_AT[0], TROLLEY_AT[2] - 0.7), (TROLLEY_AT[0] + 0.18, TROLLEY_AT[2] - 0.5)] {
+            assert!(inside(gran, (x, z)), "the trolley at {x}, {z} is outside its room");
         }
         // no random look is one of them
         for look in [0u32, 7, 0xffff_ffff & !NAMED_LOOK, 0x2000_0000, 0xdead_beef & !NAMED_LOOK] {
