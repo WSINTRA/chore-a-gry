@@ -9,7 +9,9 @@
 | `box spar <brawler\|boxer\|big\|coward\|mixed> [n]` | put `n` men 4 m in front of the player who are after him (fists; `core/src/fight.rs`) |
 | `box venue [name]` / `box bout [style] [name]` | stand in the ring of a fair-fight venue (the Fair Field, `behind <pub>`; the nearest without a name) / and start the fight on the bill there (or with a style) |
 | `box auto on\|off` / `box edge <f>` | the player fights by himself (walks in, jab, cross, hook, body, guard up for what he sees coming) / what his punches are worth, as a factor |
-| `box lock` / `box ko` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
+| `box lock` / `box ko [back\|front\|left\|right]` / `box gun 0\|1` / `box wind <f>` / `box daze <f>` / `box foe wind\|daze\|guard <f>` | square up to the nearest / put the man he is squared up to on the floor (the way a blow would: back off a straight punch, front off a body shot, to his left or right off a hook) / give or take a gun / set his own or his man's wind, head (0 clear .. 1 down) or guard |
+| `box foe near [s]` / `box foe block [s]` / `box foe up [s]` | (for looking at the moves) the man he is squared up to stood a step in front of him, facing him, throwing nothing and reading nothing for `s` seconds / holding his guard up for `s` seconds / getting up off the floor in `s` seconds |
+| `box ped [look]` | a passer-by (`ped`'s looks) a step in front of him, facing him, and him squared up to them: somebody who was never in it, to be hit |
 
 ## Snapshot fields
 
@@ -31,3 +33,25 @@ does not step the world while it lasts, so under `speed` it lasts as much longer
 without one) and `box_keys_shown` (fights it has been shown in; the save keeps it, with the time
 since his last fight), `box_story` (a story scene's fight: the page shows no map and only the
 fight's bars) and `box_set` (its set piece: a scene's `backdrop`, the viaduct's lit town).
+
+## How a man takes a punch
+
+`boxing.rs` (`Fighter::take`, `shuffle`, `pose`), `ragdoll/fall.rs`; scenario `hit-reactions`.
+Every blow that reaches a man shows in his body on top of whatever he is doing, blended in over
+50 ms and out over 250 to 450 ms, as hard as it was (the daze it added) and harder the more tired,
+worn and rocked he is, the way it was going in his own frame: a jab snaps the head back; a cross
+(from his left) turns head and shoulders to his right and flails the right arm; a hook (from his
+right) the same to his left; a body shot folds him with his hands to the belly (and an `oof`); one
+on the guard jolts the arms back into his face, the head left where it was. The knock the
+simulation gives him (a third of it carried off as it dies away) is walked off on two steps, the
+foot nearer where he goes first. A hook, a counter, or two clean ones within 0.55 s make a
+stumble: three steps with arms out, 0.42 to 0.65 s in which he can do nothing (`free`), then
+the guard back. The thrower's own fist stays on a man it landed on a moment, the shoulder rolling
+through (the hit-pause holds it there), and is knocked back off a guard. Somebody who was never in
+it covers up where he stands before he runs, or one in three runs with an arm over his head.
+A knockdown by fists is a pose and not the ragdoll's physics (`Ragdoll::script`): back onto his
+seat and his back off a straight punch, sideways to a knee and onto his hip off a hook, forward
+onto his hands and knees off a body shot, carried at least 1.45 m off the man who hit him; the
+ragdoll's points follow the pose, so the fight and the count see where he is drawn. In the last
+1.2 s of his time down he gets onto a knee with a hand on it, and his `rise` (0.9 s) takes him
+from there to his feet. A car or another blow hands him back to the physics.
