@@ -2040,7 +2040,7 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0xe7f7d91ddf005a2e, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs)
+        0xd6f173f2488fac87, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; Parmos reads "Skelby's famous parmo")
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`) as PPM files to look

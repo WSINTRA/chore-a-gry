@@ -655,7 +655,7 @@ fn parmos(im: &mut Img) {
     }
     let board = |p: &mut P| {
         p.text_edged("PARMOS", 3.0, 0.4, 3.6, 0.45, 0xd0201a, 0x5a0a08, 0.9);
-        p.text("TEESSIDE'S FAMOUS PARMO", 3.0, 0.69, 3.0, 0.14, 0x5a0a08, 0.9);
+        p.text("SKELBY'S FAMOUS PARMO", 3.0, 0.69, 3.0, 0.14, 0x5a0a08, 0.9);
     };
     board(&mut p);
     p.glow(0.0, 0.11, 6.0, 0.72, 0.28);
