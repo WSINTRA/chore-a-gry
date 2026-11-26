@@ -257,9 +257,13 @@ not loaded, so they neither pop in at 320 m nor show through the real building; 
 (`FarCell::lit`, `lit_soft`, shown only when the lamps are on) the lit windows on the houses'
 fronts, every street lamp with its pool of orange on the road, the illuminations along the
 Front and the red lights on the power station. The renderer draws these out to 1.9 km
-(`render.rs`, `Far`); and wherever the camera is, the tiles a `hill` covers (`town::hill_cells`,
-so The Quarry stands on the skyline from the pier, 2.3 km off) with its crag's blocks as stand-ins
-always drawn a little inside the real ones (`quarry::far`). A new kind of place wants a line in `place_far` as well as its builder, or
+(`render.rs`, `Far`); and wherever the camera is, the skyline (`town::skyline_cells`, a layer of
+nodes of its own): the tiles a `hill` covers, so The Quarry stands on the skyline from the pier,
+2.3 km off, with its crag's blocks as stand-ins always drawn a little inside the real ones
+(`quarry::far`), and the tiles of any kind of place listed in `far::SKYLINE_KINDS` (none yet: a
+tall landmark seen across the town, the cooling towers or Raven Howe's mast, is one line there).
+The client's camera does not cut these off: its far plane (2.4 km) only bounds a culling frustum
+that Bevy tests without it, under a projection with no far plane (`webgpu/src/sky.rs`). A new kind of place wants a line in `place_far` as well as its builder, or
 it will pop in at 320 m: `far_tile` asks it for the sites in a tile and for the places without a
 site whose point is in it (the viaduct's deck and piers and its lamps, the kiosk and its light,
 the gateposts, the camp's paddock fence).

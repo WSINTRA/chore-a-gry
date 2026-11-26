@@ -1012,6 +1012,34 @@ mod tests {
         }
     }
 
+    /// The skyline (`town::skyline_cells`): The Quarry's tiles are drawn as a layer of their own
+    /// from the pier, 2.3 km off and beyond the far map's square, and not twice from the start,
+    /// where they are in the square; a kind of place listed for the skyline adds its tiles.
+    #[test]
+    fn the_skyline_is_drawn_beyond_the_square_as_a_layer_of_its_own() {
+        let sky = crate::town::skyline_cells();
+        let summit = crate::grid::cell_of(-1950.0, 250.0);
+        assert!(sky.contains(&summit), "The Quarry's summit is on the skyline");
+        let mut scene = Scene::new();
+        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut s = Sim::new(27);
+        s.player.x = 176.0;
+        s.player.z = -440.0;
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert!(r.far.nodes[7].is_some() && r.far.nodes[8].is_some(), "from the pier the hill's ground and rock are drawn");
+        let mut scene = Scene::new();
+        let mut r = Render::new(&mut scene, Caps::FULL);
+        let mut s = Sim::new(27);
+        s.player.x = -1900.0;
+        s.player.z = 200.0;
+        r.sync(&mut scene, &mut s, 1.0 / 60.0);
+        assert!(r.far.nodes[7].is_none() && r.far.nodes[8].is_none(), "on the hill its tiles are the square's, not drawn again");
+        let n = crate::roads::net();
+        let power = n.layout.places.iter().find(|p| p.kind == "power").expect("a power station");
+        let with = crate::town::skyline_of(n, &["power"]);
+        assert!(with.contains(&crate::grid::cell_of(power.x, power.z)) && sky.iter().all(|c| with.contains(c)));
+    }
+
     /// Everything the renderer builds from the Blender models can be built and posed: every kind
     /// of car whole and burnt out, the people, the props, a lift with its passenger, loads.
     #[test]
