@@ -65,7 +65,7 @@ used. What regressed is size, coupling to the same central files, cycles, and te
 | Duplication and dead code | B | ↔ | clones 2.5% exact (3.2%); WebGL residue in `gfx::Caps`, `fx.rs`, the sky dome; tooling scores a retired client |
 | Docs | B | ↔ | code references resolve 95.3% (93.2%); harness README in 15 of 78 merges, `tasks/visual.md` in 21 |
 | Data vs code | C | ↔ | 20,072 float literals in function bodies against 949 named consts (21:1); place, texture, model and person catalogues in Rust literals |
-| Build and assets | C | ↓ | one 52.8k-code-line crate (35.5k); wasm 33.2 MB, `wasm-opt` off; clean test build 30 s |
+| Build and assets | C | ↓ | one 52.8k-code-line crate (35.5k); wasm 33.2 MB, `wasm-opt` off (M17: 31.6 MB, `wasm-opt -O2`); clean test build 30 s |
 
 ## Top 10 risks, ranked by cost to future work
 
@@ -457,8 +457,8 @@ at baseline). The ratio improved only because files grew faster than literals.
 | test run | 58 s (59 s wall) | |
 | incremental test build after a one-line change to `sim.rs` | 22 s | |
 | clean client build (`hw.mjs build --no-test`) | 180 s | Bevy dominates the clean build |
-| incremental client build after a one-line change to `sim.rs` | **118 s** | `codegen-units = 1` and one core crate: any core edit re-codegens everything |
-| wasm | 33.2 MB | `opt-level = 3`, `codegen-units = 1`, `strip`, no LTO, `wasm-opt = false` (bulk memory) |
+| incremental client build after a one-line change to `sim.rs` | **118 s** | `codegen-units = 1` and one core crate: any core edit re-codegens everything (M17: 112 s; 13 s in the `iterate` profile) |
+| wasm | 33.2 MB | `opt-level = 3`, `codegen-units = 1`, `strip`, no LTO, `wasm-opt = false` (bulk memory); M17: 31.6 MB with `wasm-opt -O2` |
 | shipped assets | game/assets 156 MB, game/assets-webgpu 183 MB | |
 | `include_bytes!`/`include_str!` | 63 (12 into `game/assets`, 27 into `story/`) | story text compiled in; models only natively (`embed-models`) |
 
@@ -640,7 +640,27 @@ value per effort; dependencies are noted.
     `place`, `cartp`, `spawn` stay).
   - Size M. Risk low.
   - Verify: told golden unchanged; `contracts.py` command count unchanged.
-- [ ] **M17 Shrink and speed up the client build.** *QW (measure first)*
+- [x] **M17 Shrink and speed up the client build.** *QW (measure first)*
+  - Done 2026-11-26 (Studio slot `m17`, load average 3-20 from other agents, so the build before,
+    `wasm-opt` and core `"s"` were measured twice, an hour apart). Kept: `wasm-opt -O2` (it needs the features rustc
+    enables by default named, not only `--enable-bulk-memory`, which fails to validate) and a
+    `[profile.iterate]` (`hw.mjs build --iterate`, `CAG_ITERATE=1 remote.sh build`). Not kept:
+    LTO (no gain) and `opt-level = "s"` for the core (start-up 1.3-1.7 s slower).
+
+    | build | wasm (gzip) | start-up, `load.mjs` median of 3 | `estate` / `stadium` fps (uncapped) | `gpuprobe` 11 spots: frame / wasm ms | client build, clean / after a one-line core change |
+    |---|---|---|---|---|---|
+    | before (release, no `wasm-opt`) | 34.0 MB (8.58) | 10.17 s, 9.63 s | 55, 58 / 57, 56 | 17.0-17.4 / 2.98-3.09 | 216 s at load 19-44 / 118 s (this review) |
+    | `wasm-opt -O2` (**kept**) | 31.6 MB (8.48) | 9.72 s, 9.08 s | 58, 52 / 54, 57 | 17.2-17.5 / 3.02-3.08 | 175 s at load 4 / 111-112 s (three runs; `wasm-opt` itself is 11-24 s of each) |
+    | `lto = "thin"` | 34.0 MB (8.58) | 10.05 s | 57 / 55 | 17.35 / 2.88 | 188 s / - |
+    | `lto = "fat"` | 34.0 MB (8.58) | 10.14 s | 55 / 56 | 17.47 / 3.10 | 185 s / - |
+    | core `opt-level = "s"` | 32.8 MB (8.24) | 11.46 s, 11.33 s | 53, 55 / 54, 57 | 17.35-17.68 / 3.19-3.20 | 88 s (core only) |
+    | core `"s"` + `wasm-opt` | 30.4 MB (8.19) | 11.36 s | 57 / 55 | 17.31 / 3.19 | - |
+    | `iterate` profile | 42.5 MB (9.74) | 10.21 s | 57 / 57 | 17.37 / 3.15 | 77 s / **13 s** (5-11 s for a comment) |
+
+    Headless Chromium on the Studio holds frames near 17 ms at every spot whatever the build, so
+    fps cannot tell these apart; the wasm ms per frame is the CPU-side measure. A one-line core
+    change still costs 112 s in release (`codegen-units = 1`): that is what `iterate` is for.
+    `tools/metrics/studio_times.sh` now times the iterate profile too.
   - Problem: 33.2 MB wasm, `wasm-opt` off; 118 s to rebuild the client after a one-line core
     change.
   - Change: try `wasm-opt -O2 --enable-bulk-memory` (as the Cargo.toml note asks), `lto =

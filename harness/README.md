@@ -144,6 +144,14 @@ the command, and brings the results back (`harness/out/`, the built clients, `ga
     CAG_SLOT=<yours> harness/remote.sh test                                # core unit tests
     CAG_SLOT=<yours> harness/remote.sh blender run assets/vardo.py         # bake there, assets come back
 
+For looking at a change (not timing it), build in the `iterate` profile (`webgpu/Cargo.toml`:
+release split into 16 codegen units and incremental): a one-line core change then rebuilds in
+about 13 s instead of 112 s (77 s for its first build in a slot). Its wasm is 42.5 MB rather than
+31.6 MB and starts about a second later; frame rates and `gpuprobe` numbers are not the shipped
+game's, so take them, and `load.mjs` times, from a plain (release) build.
+
+    CAG_SLOT=<yours> harness/remote.sh build --no-test --iterate          # or CAG_ITERATE=1 harness/remote.sh build --no-test
+
 Viseme tracks (`harness/tasks/mouth.md` M3) come from Rhubarb Lip Sync (MIT), which runs only
 through its own subcommand, always in slot `lipsync` (no `CAG_SLOT`):
 

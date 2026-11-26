@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Skelby play-test harness. See README.md in this folder.
 //
-//   node hw.mjs build [--no-test]
-//                                          rebuild the WebAssembly (and run the core's tests)
+//   node hw.mjs build [--no-test] [--iterate]
+//                                          rebuild the WebAssembly (and run the core's tests);
+//                                          --iterate (or CAG_ITERATE=1): the quicker `iterate` profile
 //   node hw.mjs list                       list scenarios
 //   node hw.mjs run <scenario...>          run scenario files from ./scenarios (or a path)
 //   node hw.mjs do "<step>; <step>; ..."   run steps given on the command line
@@ -61,7 +62,9 @@ function serve(port = 0) {
 }
 
 // ------------------------------------------------------------------ build
-function build(withTests) {
+// iterate: the client in cargo profile `iterate` (webgpu/Cargo.toml): quicker to rebuild after a
+// core change, for looking at a change; frame rates and the shipped build come from `release`
+function build(withTests, iterate) {
   const run = (cmd, args, cwd) => {
     console.log(`$ ${cmd} ${args.join(' ')}`)
     const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' })
@@ -73,7 +76,7 @@ function build(withTests) {
   }
   if (withTests && !run('cargo', ['test', '-p', 'chore_core', '--release'], ROOT)) return false
   // the client is its own cargo workspace (see README.md)
-  if (!run('wasm-pack', ['build', '--target', 'web', '--release', '--out-dir', path.join(WEB, 'pkg-webgpu')], path.join(ROOT, 'webgpu'))) return false
+  if (!run('wasm-pack', ['build', '--target', 'web', ...(iterate ? ['--profile', 'iterate'] : ['--release']), '--out-dir', path.join(WEB, 'pkg-webgpu')], path.join(ROOT, 'webgpu'))) return false
   return true
 }
 
@@ -264,7 +267,7 @@ const uncapped = has('uncapped')
 const [command, ...rest] = argv
 
 if (command === 'build') {
-  process.exit(build(!has('no-test')) ? 0 : 1)
+  process.exit(build(!has('no-test'), has('iterate') || process.env.CAG_ITERATE === '1') ? 0 : 1)
 } else if (command === 'list') {
   for (const f of fs.readdirSync(path.join(HERE, 'scenarios')).filter((f) => f.endsWith('.hw'))) {
     const first = fs.readFileSync(path.join(HERE, 'scenarios', f), 'utf8').split('\n')[0].replace(/^#\s*/, '')
