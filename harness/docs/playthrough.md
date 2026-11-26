@@ -84,7 +84,11 @@ through `window.hwTest` as `hw.mjs` plays it, with these changes:
   `skip-errand`, `cancel-job` (below); `why`, `cmd`, the stage and `story_n`), so that the checks
   can tell the tool's findings from the game's.
 - `expect` and `until` that fail are logged and the run goes on; `until` waits up to four times
-  as long (cut scenes up to 900 s).
+  as long (cut scenes up to 900 s). Waiting for a job to be done (`until job_last == done:<job>`)
+  with the job still on and its next target away from him, it goes on with the job (a scenario
+  has as many `job goto` as its own seed needed: a stall's sales are three to five). A scenario
+  step it does not play (`record demo`, the scenario's made-up record) is logged as
+  `step_skipped`.
 - Kept as the scenarios have them: `box auto on` for fights, `spawn hatch; mount` for the
   chases. `story mount <vehicle>` is a walk to the vehicle and F (above).
 
@@ -201,7 +205,9 @@ said. The tool's: every `tool` finding; `travel`
 findings (a journey that failed, the driver blocked at one spot: look at the frames, it may be
 a game obstacle), except a journey that arrived without the stage finishing and a scene vehicle
 missing for a ride, which are the game's; a `teleport`, `camera` or `popin` within 5 s of a
-fallback; a `timeout`, `check`, `stuck` or `objective` finding in a stage the tool jumped; a
+fallback; a `timeout`, `check`, `stuck` or `objective` finding in a stage the tool jumped, or
+after a scenario step it did not play (`step_skipped`), or (with `joblost`) in a stage where it
+stood idle for 20 s with a job on and its target away from him; a
 `death`, `joblost`, `car` or `geometry` finding after the driver hit things twice in the 45 s
 before. The report lists the tool's apart under each run, keeps them out of the worst five and
 out of `tasks-draft.md`, and counts them apart. A batch should be judged on the game's.
