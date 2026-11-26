@@ -651,6 +651,19 @@ impl Sim {
                     }
                 }
             }
+            // a red light or a level crossing closing: it slows to stop at the line, and stands
+            // there (with the handbrake, as `halt` does: it is not held up by anything, so it
+            // never loses patience and pushes on past the lights)
+            if !panic {
+                if let Some(line) = self.stop_line(&ai, s, vf) {
+                    let room = line - s;
+                    if room < 1.0 {
+                        halt = true;
+                    } else if room < 60.0 {
+                        tgt = tgt.min((6.0 * (room - 0.8)).max(0.0).sqrt());
+                    }
+                }
+            }
             let mut blocked = false;
             // (held up by a car right in front of it rather than by a person or the give-way:
             // one that nobody is driving, or one that it is in the way of in turn, and that one

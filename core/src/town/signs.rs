@@ -313,9 +313,11 @@ const PLATE_REACH: f32 = 0.8;
 const POST_REACH: f32 = 0.15;
 
 /// Does something standing at `p`, reaching `r` metres from it, keep half a metre off every
-/// carriageway that traffic uses, out of every junction and roundabout (`Net::clearance`)?
+/// carriageway that traffic uses, out of every junction and roundabout (`Net::clearance`), and
+/// off the railway and out from under its bridges (`signals::off_railway`: a bypass lamp stood
+/// in the cutting under the bypass's bridge over the line, V40)?
 pub(crate) fn off_carriageway(n: &Net, p: P, r: f32) -> bool {
-    n.clearance(p, |e| e.class.traffic(), |c| c.half()) >= r + 0.5
+    n.clearance(p, |e| e.class.traffic(), |c| c.half()) >= r + 0.5 && crate::signals::off_railway(n, p)
 }
 
 /// The fingerpost at a junction, if it has one: where it stands (on the pavement or verge of

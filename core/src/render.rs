@@ -46,6 +46,8 @@ mod doors;
 mod telly;
 /// The soft clocks' hands and ants (`clocks.rs`).
 mod clocks;
+/// The traffic signals' and the level crossings' lamps, and the crossings' booms.
+mod signals;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -182,6 +184,8 @@ pub struct Render {
     telly: telly::TellyGfx,
     /// the soft clocks' hands and ants (`render/clocks.rs`)
     clocks: clocks::ClocksGfx,
+    /// the lit lamps of the signals and level crossings, the crossings' booms (`render/signals.rs`)
+    signals: signals::SignalsGfx,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
@@ -429,6 +433,7 @@ impl Render {
             folk: Default::default(),
             telly: Default::default(),
             clocks: Default::default(),
+            signals: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
             strays: Default::default(),
@@ -577,6 +582,7 @@ impl Render {
         self.sync_cases(scene, sim);
         self.telly.sync(scene, &self.mats, sim, sim.cam.pos);
         self.clocks.sync(scene, &self.mats, sim);
+        self.signals.sync(scene, &self.mats, sim, sim.cam.pos);
         self.sync_rider(scene, sim, rider, dt);
         self.sync_player(scene, sim, seats, board, &load, dt);
         self.sync_props(scene, sim);

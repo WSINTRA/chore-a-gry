@@ -558,7 +558,13 @@ fn what_the_page_is_told_is_as_it_was() {
     // height `mk` (7 calls, a centimetre: it stands on the ground); nothing else)
     // + integration F, the ground over the map leftovers: TOLD_DUMP against that merge's differs
     // in exactly the same fields and lines as the branch's own against its base
-    const GOLDEN: u64 = 0xb4510597c7393ccc;
+    // + the signals and level crossings' snapshot fields (`signals::Lights`: `signal`,
+    // `signal_dist`, `crossing`, `crossing_dist`, `crossing_boom`, `crossings_closed_cars`):
+    // TOLD_DUMP against the base differs in those fields only
+    // + integration F, the signals over the cobs: TOLD_DUMP against the cobs merge's differs in
+    // the six new snapshot fields only (`signal signal_dist crossing crossing_dist crossing_boom
+    // crossings_closed_cars`), exactly as the branch's own TOLD_DUMP against its base
+    const GOLDEN: u64 = 0xbb0557e12d2e1706;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

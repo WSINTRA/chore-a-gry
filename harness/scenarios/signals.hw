@@ -1,0 +1,110 @@
+# Traffic signals and level crossings (harness/tasks/visual.md V36, V37, V40): the town centre's signals by
+# day and night, one aspect lit per head and the crossing roads taking turns; Beck Lane's level crossing open, then
+# closed as for a train (amber, the reds flashing, the booms down, the traffic held at the stop lines), by day and
+# night; Howe Lane's and Mine Road's crossings; the cutting under the bypass's bridge over the line, clear
+hud off
+time 11
+seed 4390
+tp -600 -548 1.57
+wait 3
+expect signal_dist > 0
+# High Street x Carr Lane x Church Street from the east, three moments of its cycle
+photo -612 2.2 -551.5 -625.8 2.9 -549.9
+wait 1
+shot carr-lane-east-1
+wait 11
+shot carr-lane-east-2
+wait 11
+shot carr-lane-east-3
+photo -646.5 2.2 -528 -645.9 2.9 -541.7
+wait 1
+shot carr-lane-south
+# the junction from above with its traffic, held at the lines in turn
+photo -610 30 -530 -640 0 -556
+wait 6
+shot carr-lane-above
+# Moor Road x High Street from the east
+tp -850 -548 1.57
+wait 2
+photo -845 1.7 -553 -880 2.4 -560
+wait 1
+shot moor-road-east
+# by night
+time 22
+tp -600 -548 1.57
+wait 2
+photo -612 2.2 -551.5 -625.8 2.9 -549.9
+wait 1
+shot carr-lane-night-1
+wait 12
+shot carr-lane-night-2
+photo -646.5 2.2 -528 -645.9 2.9 -541.7
+wait 1
+shot carr-lane-night-south
+photo -598 1.7 -553 -640 2.4 -556
+wait 0.6
+shot carr-lane-night-wide
+# Beck Lane's level crossing, open, then closed
+time 11
+tp -884.5 -1176.9 -2.92
+wait 3
+photo -897 1.6 -1190 -900 0.5 -1200
+wait 1
+expect crossing == open
+shot crossing-open
+photo -905 6 -1192 -900 0 -1200
+wait 0.6
+shot crossing-open-above
+photo -888 1.7 -1165 -900 1.5 -1200
+wait 0.6
+shot crossing-approach
+photo -883 1.6 -1115 -889 2 -1137
+wait 0.6
+shot crossing-warning-sign
+photo -894 1.5 -1180 -899 2.4 -1197
+crossing 30
+wait 1.2
+expect crossing == amber
+shot crossing-amber
+wait 4
+expect crossing == lights
+shot crossing-lights
+wait 8
+expect crossing == down
+shot crossing-down
+photo -905 6 -1192 -900 0 -1200
+wait 0.6
+shot crossing-down-above
+photo -870 25 -1160 -900 0 -1200
+wait 8
+shot crossing-traffic-held
+until crossing == open 40
+shot crossing-open-again
+# by night, closed
+time 22
+crossing 30
+wait 15
+photo -894 1.5 -1180 -899 2.4 -1197
+wait 0.6
+shot crossing-night
+crossing open
+time 11
+# Howe Lane's and Mine Road's crossings
+tp -1060 -1600 3.0
+wait 3
+photo -1050 8 -1600 -1064 0 -1630
+wait 1
+expect crossing == open
+shot howe-lane-crossing
+tp -1240 900 -1.6
+wait 3
+photo -1235 8 890 -1253 0 914
+wait 1
+shot mine-road-crossing
+# the cutting under the bypass's bridge over the Skelby and Moors Line (V40)
+tp -1300 280 3.1
+wait 3
+photo -1311 1.8 270 -1310 3 230
+wait 1
+shot rail-under-bypass
+expect fps > 10

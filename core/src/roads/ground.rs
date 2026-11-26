@@ -988,7 +988,7 @@ fn along_y(e: &Edge, v: &[f32], s: f32) -> f32 {
 
 /// Where one edge's centre line crosses a polyline: (metres along the edge, the point, the
 /// polyline's direction there).
-fn crossing(e: &Edge, pts: &[P]) -> Vec<(f32, P, P)> {
+pub(crate) fn crossing(e: &Edge, pts: &[P]) -> Vec<(f32, P, P)> {
     let mut out = vec![];
     for k in 0..e.pts.len() - 1 {
         for w in pts.windows(2) {

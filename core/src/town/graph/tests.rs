@@ -259,14 +259,24 @@ const TILES: &[(&str, f32, f32)] = &[
 /// square); the soft hour and raven gill lane deer track, near and far, are new on the ground
 /// branch's lattice ground (their clearing, track and pole now stand on `lattice_y`); every other
 /// line is the ground branch's own value.
+/// Re-blessed: V36 and V40 (`signals.rs`). high street near: its signalled junction's heads
+/// without the three glowing lenses baked in (the renderer lights one aspect, `render/signals.rs`)
+/// and a solid stop line across each approach in place of the give-way lines. bypass bridge, near
+/// and far: the dual's lamp that stood in the railway cutting under the bridge is gone (lamps,
+/// poles and signs keep off the railway and out from under its bridges, `signals::off_railway`),
+/// so its column and its pool of light on the far stand-in with it. The rest as they were.
+/// Re-blessed (integration F, the signals over the cobs): high street near (the signals' unlit
+/// heads and stop lines with the lettering and the lattice ground before) and bypass bridge near
+/// and far (the lamp out of the railway cutting, on the lattice ground) take both changes; every
+/// other line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xfe88bfe4851e54c2, 0xa88d215d2742d813),
     ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
-    ("high street", 0x437585c80144492f, 0x528d2905e1055dc3),
+    ("high street", 0x3b63e8f85e49903b, 0x528d2905e1055dc3),
     ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
     ("the heights", 0x933330a90406c088, 0xca97f32f223de009),
     ("howe bank estate", 0x36a2c211b25cb3bc, 0x25ffbbe639286c07),
-    ("bypass bridge", 0x92cb77de0b49a05d, 0x521746757955cde4),
+    ("bypass bridge", 0x90abdd944b1d48c7, 0x4027385f6d2e88a0),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x00bbeee16b6238b0, 0x51522236395725a5),
     ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),

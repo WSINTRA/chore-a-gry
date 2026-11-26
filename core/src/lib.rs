@@ -39,6 +39,7 @@ pub mod render;
 pub mod roads;
 pub mod signfont;
 pub mod sim;
+pub mod signals;
 pub mod stealth;
 pub mod story;
 pub mod strays;

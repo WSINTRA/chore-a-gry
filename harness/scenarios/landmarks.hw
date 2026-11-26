@@ -160,4 +160,10 @@ orbit 180 26 8 4
 wait 1
 shot warehouse
 orbit off
+tp -884.5 -1176.9 -2.92
+wait 3
+photo -888 1.7 -1165 -900 1.5 -1200
+wait 1
+shot beck-lane-level-crossing
+photo off
 expect fps > 15

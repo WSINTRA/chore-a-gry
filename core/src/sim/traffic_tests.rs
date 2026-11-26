@@ -266,3 +266,58 @@ fn traffic_sweep() {
     };
     println!("SWEEP {seeds} seeds x {secs}s: {} hurt ({near} near not kerb, {kerb} kerb, {wall} wall); seeds with a near crash: {bad_seeds:?}", all.len());
 }
+
+/// The traffic keeps to the signals (V36): at High Street x Carr Lane x Church Street, over two
+/// minutes from three seeds, no car goes over its stop line into the junction on a red that has
+/// been showing a second or more (amber and the first moment of red are let go, as a driver too
+/// near to stop goes on), cars do go through on the greens, and some stand at the line on a red.
+#[test]
+fn the_traffic_stops_at_red_and_goes_on_green() {
+    use crate::signals::{arm_aspect, Aspect};
+    let n = crate::roads::net();
+    let j = (0..n.nodes.len() as u32).find(|&k| n.nodes[k as usize].kind == crate::roads::NodeKind::Signals && (n.nodes[k as usize].x + 640.0).hypot(n.nodes[k as usize].z + 556.0) < 10.0).expect("the signals at High Street x Carr Lane");
+    let (jx, jz) = (n.nodes[j as usize].x, n.nodes[j as usize].z);
+    let (mut through, mut stood, mut ran) = (0, 0, vec![]);
+    for seed in [3u32, 11, 29] {
+        let mut s = Sim::new(seed);
+        s.stand(jx + 30.0, jz + 6.0, 0.0);
+        let inp = Input::default();
+        // each car's way into the junction: (its arm, metres short of its stop line)
+        let mut last: std::collections::HashMap<u32, (u32, f32)> = Default::default();
+        let mut stood_ids = std::collections::HashSet::new();
+        for step in 0..120 * 60 {
+            s.step(&inp, 1.0 / 60.0);
+            for c in s.cars.iter().filter(|c| c.driver == Driver::Ai) {
+                let Some(ai) = c.ai.as_ref().filter(|a| a.ti as u32 == j && !a.chase && a.panic <= 0.0) else { continue };
+                let Some(e) = n.edge_between(ai.fi as u32, j) else { continue };
+                let ed = &n.edges[e as usize];
+                let fwd = ed.b == j;
+                let mouth = if fwd { ed.len - ed.tb } else { ed.len - ed.ta };
+                let Some(hit) = n.nearest_where(c.x, c.z, 30.0, |k, _| k == e) else { continue };
+                let short = mouth - 1.2 - if fwd { hit.s } else { ed.len - hit.s };
+                let a = arm_aspect(j, e, s.time).unwrap();
+                let a1 = arm_aspect(j, e, s.time - 1.0).unwrap();
+                if let Some(&(pe, ps)) = last.get(&c.id) {
+                    if pe == e && ps > 0.0 && short <= 0.0 {
+                        if a == Aspect::Green || a == Aspect::Amber {
+                            through += 1;
+                        } else if a == Aspect::Red && a1 == Aspect::Red {
+                            ran.push(format!("seed {seed} t {:.1}: car {} over the line on red at {:.1}, {:.1}", step as f32 / 60.0, c.id, c.x, c.z));
+                        }
+                    }
+                }
+                if a == Aspect::Red && short > 0.0 && short < 8.0 && c.speed() < 0.3 && stood_ids.insert(c.id) {
+                    stood += 1;
+                }
+                last.insert(c.id, (e, short));
+            }
+        }
+    }
+    for r in &ran {
+        println!("{r}");
+    }
+    println!("{through} cars through on green or amber, {stood} stood at a red, {} ran a red", ran.len());
+    assert!(ran.is_empty(), "{} cars ran a red", ran.len());
+    assert!(through >= 3, "cars go through on the greens ({through})");
+    assert!(stood >= 2, "cars stand at the line on red ({stood})");
+}

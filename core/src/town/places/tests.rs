@@ -149,12 +149,19 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration F, more cobs over one ground height): fair field near, both changes
 /// together (the second tether line and the markings; the lattice ground they stand on); every
 /// other line as it was.
+/// Re-blessed: V36 (`signals.rs`): bus station near, whose tile holds two heads of the signals at
+/// High Street x Carr Lane x Church Street: their lenses no longer glow in the tile (the renderer
+/// lights one aspect) and that junction's approaches have solid stop lines. Every other tile as it
+/// was.
+/// Re-blessed (integration F, the signals over the cobs): bus station near, both changes (the
+/// signals' unlit heads and stop lines; the lettering and lattice ground before); every other
+/// line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("whinney garth shops", 0xa8f2cb07f25d6534, 0xf1b31008f230d542),
     ("pigeon bank allotments", 0x2b8f2507c7f112b3, 0x81c7bcf94f34144e),
     ("market place", 0x448431dae09c082c, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x19f395b6e22ebf84, 0x4d7f987f8d637920),
-    ("bus station", 0xe1aee1f4e69df8df, 0x573bf759e5556992),
+    ("bus station", 0x04b07ed3da76939b, 0x573bf759e5556992),
     ("hartwell's yard", 0x2a5c93adbbd3e9a5, 0x51522236395725a5),
     ("power station", 0x3bea6f8d2370a35b, 0x8ce9d446b6b2fe35),
     ("gas works", 0xbf389e5a560d5c82, 0xbdc249c2eb5da3a5),

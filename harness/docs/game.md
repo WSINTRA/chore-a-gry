@@ -44,6 +44,7 @@ The player, the camera, the hour, vehicles and people, fire (`core/src/app/comma
 | `cartp <x> <z> [heading]` | move the vehicle the player is in (and stop it) |
 | `cartp lane <x> <z> <heading>` | the same, onto the middle of the nearest lane going the heading's way |
 | `carhp <n>` | set the health of the vehicle the player is in |
+| `crossing [seconds]` | the level crossing nearest the player (within 2 km) closes as for a train: amber 3 s, the reds flashing in turn, the booms down from 7 s to 13 s, held down `seconds` (25), up again, the lights out (`core/src/signals.rs`); the traffic stops at the lines. `crossing open` opens it at once |
 
 ## Snapshot fields
 
@@ -67,6 +68,8 @@ What the townsfolk carry takes room on the ground (`core/src/sim/carry.rs`: the 
 Cars at the kerb (`core/src/sim/parking.rs`): `parked` (how many cars stand at the kerbs as they were left: they are made within 150 m of the player and taken away past 185 m, so this is what is about him, not the town's), `parked_wrecks` (how many of those are burnt-out shells), `car_parked` (the vehicle he is in came off a kerb), `parked_seen` (how many of those cars may be in the picture: `Sim::in_sight`), `cars_gone_in_sight` (how many parked cars and traffic have been taken away while in view since the start: an untouched kerb car is taken away only once the camera is off it, so this should stay 0). Scenario `parked`.
 
 Bridges: `car_upper` (the vehicle the player is in is on a bridge's deck, not the road under it).
+
+Traffic signals and level crossings (`core/src/signals.rs`; the lit lamps and the booms `core/src/render/signals.rs`): `signal` (what the signal head nearest the player within 80 m shows: `red`, `red_amber`, `green`, `amber`; `""` if none) and `signal_dist`; `crossing` (the nearest level crossing within 400 m: `open`, `amber`, `lights` (the reds flashing, the booms up), `moving`, `down`; `""` if none), `crossing_dist`, `crossing_boom` (0 up .. 1 down) and `crossings_closed_cars` (traffic stood still within 40 m of it while it is closed). Each signalled junction runs red, red and amber, green, amber on its two groups of arms in a 44 s cycle, offset by where it is; the traffic stops at the line on red (and on amber when it can). There are no trains: a crossing closes only for the `crossing` command. Scenario `signals`.
 
 The vehicle the player is in (0 when he is on foot): `car_y` (the height it stands at, `world::road_y`), `car_tilt` (degrees its body leans from upright, from the surface's normal, `world::road_normal`: a slope, never a step such as the harbour's edge) and `car_wet` (metres of water over what it stands on: 0 on land; over 1 it is in the harbour or the sea). Scenario `quay-edge`.
 
