@@ -269,6 +269,12 @@ const TILES: &[(&str, f32, f32)] = &[
 /// heads and stop lines with the lettering and the lattice ground before) and bypass bridge near
 /// and far (the lamp out of the railway cutting, on the lattice ground) take both changes; every
 /// other line as it was.
+/// Re-blessed: V45/V54 (`town/drystone.rs`, `places::cairn`): howe top near, its trig point's
+/// windbreak (two ashlar blocks on a brick footing) now a battered dry-stone wall with coping on
+/// edge, a tumbled length and a shelter off it, and the cairn a heap of loose stones; its far
+/// stand-in and every other tile as they were.
+/// Re-blessed (integration F, the moor pass over the light bar): howe top near, both changes (the
+/// dry-stone windbreak and cairn; the lattice ground); every other line as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xfe88bfe4851e54c2, 0xa88d215d2742d813),
     ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
@@ -278,7 +284,7 @@ const GOLDEN: &[(&str, u64, u64)] = &[
     ("howe bank estate", 0x36a2c211b25cb3bc, 0x25ffbbe639286c07),
     ("bypass bridge", 0x90abdd944b1d48c7, 0x4027385f6d2e88a0),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0x00bbeee16b6238b0, 0x51522236395725a5),
+    ("howe top", 0x82f9bba8e6adfb81, 0x51522236395725a5),
     ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
     ("the soft hour", 0x153f755fbf563066, 0xb52f357cb85180d6),
     ("raven gill lane deer track", 0x4dcbd3b9bd9f6357, 0xd4e7d5322f67710e),

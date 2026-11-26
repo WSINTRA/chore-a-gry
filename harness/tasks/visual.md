@@ -645,6 +645,9 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   (`sweep1/shots/176-...-eye-b.jpg`). Likely `core/src/town/furniture.rs` `road_sign("primary")`
   and the Signs atlas (paint the arms' destinations, as the fingerposts have them). Fixed when:
   each arm names where it goes. Size S. Priority Low.
+  Left open (sweep 1 moor pass): the sign is one Blender-built part (`assets/furniture.py`
+  `sign_primary`) shared by every advance sign; naming each arm means painting per-junction text
+  into an atlas cell and mapping it onto the face, as the fingerposts do: size M.
 
 ### Buildings and places
 
@@ -692,20 +695,43 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   (`105`), `place-howe-bank-parade front` (`211`), `place-bank-top-gardens eye-a` (`093`). Likely
   `core/src/town/signs.rs` (boards, plates) and the text painter in `core/src/tex.rs`. Fixed
   when: plates in a road-sign sans, boards in a painted face, smooth at 3 m. Size M. Priority Med.
-- [ ] **V45 The walls on the moor tops are oversized ashlar over a bare brick footing.** At Blea
+- [x] **V45 The walls on the moor tops are oversized ashlar over a bare brick footing.** At Blea
   Rigg Top (-1500, 780) and Howe Top (-1560, -1240) the wall is dressed blocks about half a metre
   long in neat courses, and where the ground falls away a red brick face shows under it. Repro:
   `--repro sweep1 place-blea-rigg-top eye-a` (`157`), `place-howe-top low` (`224`). Likely
   `core/src/town/places.rs` `moor_top` (the wall's texture and footing) or `town.rs` `plinth`
   (the 5 m brick face under a facade on falling ground). Fixed when: rough dry-stone at the scale
   of the field walls, its footing stone and in the ground. Size S. Priority Med.
-- [ ] **V47 The gas works and the power station are plain untextured volumes.** Beckfoot Gas Works
+  Done: `town/drystone.rs`, a dry-stone wall built on the ground metre by metre (no `lifted`
+  block, so no brick `plinth`): gritstone rubble in rough courses of every depth (`T_RUBBLE`,
+  `tex/works.rs`, 2 m by 1.2 m, moss low down and in the joints, lichen on the faces), battered
+  from 0.68 m at the foot to 0.4 m at the top and sunk 35 cm, coping stones on edge each its own
+  thickness, height and lean (some mossy), and a tumbled length (by where the wall is) down to a
+  ragged stub with its stones spilled on the heather. `places::trig` builds a 14.5 m wall with a
+  shelter off it (on The Quarry's summit only the old windbreak's 6 m and its leg). After:
+  `harness/out/webgpu/landmarks/27-trig-point.png`.
+- [x] **V47 The gas works and the power station are plain untextured volumes.** Beckfoot Gas Works
   (-520, -1160): a flat sage-green gasholder drum and a plain red shed; Skelby Power Station (-40,
   -1090): flat pale cooling towers and a plain brown chimney tube, close up from the road. Repro:
   `--repro sweep1 place-beckfoot-gas-works front` (`028`), `place-skelby-power-station front`
   (`056`). Likely `core/src/town/graph.rs` `"gasworks"` (`Gen::gas_holder`) and the power
   station's builder in `town/places.rs`. Fixed when: the holder has its guide frame and rusty
   panels, the towers weathered concrete with streaks, the stack banded. Size M. Priority Med.
+  Done: `town/works.rs` (fictional, no names on either). Gas works: a column-guided holder, the
+  outer lift up to its cup and the bell above it in riveted plate (`T_HOLDER`: faded green, rust
+  bleeding from the seams), a domed crown with handrail and vent, sixteen laced lattice standards
+  on the tank wall with three tiers of girders, X-bracing in every bay and rollers on each lift;
+  two mains on sleepers with valves (body, spindle, red handwheel) to a brick governor house, the
+  outlet into the ground, a vent stack; the palisade with its gate on the road side. Power
+  station: the towers on 30 pairs of raked legs over the pond kerb, the shell in weathered
+  concrete (`T_TOWER`: lift lines, rain streaks, algae) with 28 rings (fewer showed the low sun's
+  terminator as a sawtooth), a lip, red lights; the chimney tapering with red/white bands under a
+  sooty top, a gallery and lights at 30 m and the top; a brick turbine hall with tall mullioned
+  windows in stone surrounds and a roller door, the clad boiler house with a glazing band, the
+  flue to the chimney; the coal stock, transfer tower and conveyor gallery on trestles; the
+  switchyard: three transformers, four gantries with insulators and isolators, busbars, a pylon
+  with the lines up to its arms; the palisade. Towers and chimney where the far stand-ins are.
+  After: `landmarks/31-power-station.png`, `32-gas-works.png`.
 - [ ] **V42 "Cheggs family bakers" is one letter off a real bakery chain.** The takeaway front
   (`F_CHEGGS`: brown board, cream script edged in gold, wheatsheaves) reads as the North East's
   best-known high-street bakery with one letter changed; CLAUDE.md asks for no borrowed names or
@@ -716,7 +742,7 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
 
 ### Ground
 
-- [ ] **V46 Moor and crop textures tile in a visible grid.** From the aerial view the heather moor
+- [x] **V46 Moor and crop textures tile in a visible grid.** From the aerial view the heather moor
   is a regular chequer of the same blotches (Howe Bank's edge, -845, -1550; Ings Lane, -848,
   1547) and the crop fields are hard corduroy stripes at eye level (Langrigg's edge, -1290, -265).
   The pasture had the same fault (V18). Repro: `--repro sweep1 edge-howe-bank-estate-19-4 aerial`
@@ -724,6 +750,15 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   Likely `core/src/tex.rs` (moor and crop tiles: a second, larger noise to break the repeat, softer
   rows) and `town/graph.rs` `ground_cover`. Fixed when: no repeat visible from the 30 m aerial.
   Size M. Priority Med.
+  Done the way V18 was (nothing in the repeat to stand out), and more: `tex.rs` `moor_tile`
+  mottled finely (the 1-2 m blotches were the chequer) and `crop_tile` with soft rows under a
+  closing canopy (no hard green/brown stripes); and on WebGPU the moor, crop and meadow take the
+  ground material's new `country` path (`ground.wesl`; `surfaces::country_mode`): the texture
+  sampled twice, each copy drifted by its own slow warp of the map (the second turned 53 deg on
+  moor and meadow; on a crop both drift only along the rows), blended by a 30 m noise, so the
+  repeat never sits on a lattice and no seam shows; then variation over tens of metres
+  (heather/grass/peat on the moor, ripening on crops, greener hollows on meadow). Ground texture
+  only, nothing of The Quarry's rock touched. After: `map-aerial`, `terrain`.
 
 ### Vehicles and HUD
 
@@ -747,15 +782,27 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   with pale feet and a long thin tube of a snout. Repro: scenario `strays` `04-close-sniffing`.
   `assets/hound.py` (a shorter, deeper muzzle, ears off the head, a chest deeper than the waist,
   paws), re-bake. Fixed when: it reads as a lurcher or mongrel in that shot. Size M. Priority Med.
-- [ ] **V50 A leather jacket reads as wet black rubber.** In 09's exchange Mallone's lad's jacket
+  Half done without a re-bake (`beasts::animate_stray`, `render/strays.rs`): near by, a stray's neck is
+  scaled 0.78 evenly and its head 0.62 along the muzzle, 1.3 deeper and broader (the neck evenly,
+  so the head is not sheared as it turns); the mongrels 8% shorter in the back and 8% broader.
+  Beyond 55 m the one-mesh dog is as it was. After: `strays/04-close-sniffing.png`: sat, it
+  reads as a dog; nose down sniffing the change is small and the capsule body and peg legs are
+  the mesh's. Left open: `assets/hound.py` re-baked as a mongrel (shorter, deeper muzzle, ears
+  off the head, a deeper chest, paws), a headless Blender bake (size M).
+- [x] **V50 A leather jacket reads as wet black rubber.** In 09's exchange Mallone's lad's jacket
   is mirror-glossy under the warehouse lights. Repro: scenario `story-09-the-exchange`
   `17-04-exchange-exchange-12-mclose-ladjo-sophi`. Likely `webgpu/src/mats.rs` (people's
   roughness for leather, about 0.55) or the people atlas's roughness. Fixed when: a soft sheen,
   no mirror highlight. Size S. Priority Low.
-- [ ] **V55 Match-day fans walk in identical kit.** By Beck Lane Ground a row of fans wear the
+  Done: `webgpu/src/sky.rs` `leather_rough` 0.9 -> 1.6 (the jacket's baked 0.35 now 0.56),
+  `leather_coat` 0.1 -> 0.06; `character.wesl` leather floor 0.4 and coat roughness 0.55. (Not
+  re-shot: the story scenario was not run in this pass.)
+- [x] **V55 Match-day fans walk in identical kit.** By Beck Lane Ground a row of fans wear the
   same striped shirt and the same shorts. Repro: `--repro sweep1 place-beck-lane-ground eye-b`
   (`035`). Likely the crowd's kit choice (`core/src/sim/people.rs`): vary shorts, jeans, a jacket
   over the shirt, scarves. Fixed when: no two neighbouring fans dressed alike. Size S. Priority Low.
+  Done: `crowd.rs` picks a fan's shirt by where they stand (hash of the spot), one in six home,
+  one in twelve away; the rest keep their own clothes and never a shirt or the hi-vis.
 
 ### Polish
 
@@ -765,17 +812,25 @@ has a size (S/M/L) and a priority (High: every player sees it; Med; Low: polish)
   `18-08-road-road-01-wide-brazier`. Likely the allotment plants' leaf texture and alpha
   (`webgpu/src/mats.rs`) and the butt in `town/places.rs` allotments. Fixed when: soft leaf
   edges and a ribbed plastic butt. Size S. Priority Low.
-- [ ] **V54 Cairns are smooth stacked grey discs.** The walkers' cairns at The Quarry and Howe Top
+  Half done: the shed's water butt (`places/allot.rs`) is now a moulded butt, tapered, ribbed
+  every 15 cm, lid and tap. Left open: the bean leaves' stair-stepped edges are the alpha mask on
+  128 px cells magnified close up; `tex/allot.rs` paints in pixel units, so a finer atlas means
+  rescaling every painter (or alpha-to-coverage in `mats.rs`, which TAA without MSAA does not
+  give): size M, not done in this pass.
+- [x] **V54 Cairns are smooth stacked grey discs.** The walkers' cairns at The Quarry and Howe Top
   are five smooth turned discs, untextured, like a toy. Repro: `--repro sweep1 place-the-quarry
   eye-b` (`151`), `place-howe-top front` (`224`). `core/src/town/places.rs` (the walkers' cairn).
   Fixed when: a rough heap of stones. Size S. Priority Low.
+  Done: `places::cairn`: about forty rough stones of every size in rings narrowing to one on
+  end at the top, a few fallen into the grass. (The Quarry's cairn is the same trig builder.)
 
 ### Harness
 
-- [ ] **V52 `landmarks` "station" shoots the bus station, from inside a wall.** `placecam 0 55 10 3
+- [x] **V52 `landmarks` "station" shoots the bus station, from inside a wall.** `placecam 0 55 10 3
   station` matches Skelby Bus Station, and the camera lands in a building
   (`sweep1/evidence/verify1-03-station-placecam.jpg`). `harness/scenarios/landmarks.hw`: name
   `skelby station`. Fixed when: `25-station` shows the railway station. Size S. Priority Low.
+  Done: `landmarks.hw` names `skelby station`; `25-station` shows the railway station.
 
 Not re-checked in sweep 1: V29 (a traffic test, not a picture), V30, V31 (the patrol has no shot
 at Langby Moor), V33. The playthrough items named for this pass (horses at The Green, Seam Row

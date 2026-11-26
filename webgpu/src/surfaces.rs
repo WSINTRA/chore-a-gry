@@ -71,6 +71,18 @@ pub fn is_ground(t: usize) -> bool {
     matches!(t, tex::T_TARMAC | tex::T_PAVE | tex::T_COBBLE | tex::T_CONCRETE)
 }
 
+/// The open country drawn by the same shader (`ground.wesl`, `country`): its small repeat laid
+/// twice, drifted and turned, and varied over tens of metres (V46). Its mode (`Wet::more.w`):
+/// 1 the heather moor, 2 a crop in rows, 3 meadow; 0 for anything else.
+pub fn country_mode(t: usize) -> f32 {
+    match t {
+        tex::T_MOOR => 1.0,
+        tex::T_CROP => 2.0,
+        tex::T_FIELD => 3.0,
+        _ => 0.0,
+    }
+}
+
 /// The extended materials, by the texture id they stand in for.
 #[derive(Resource, Default)]
 pub struct Surfaces {
@@ -99,8 +111,8 @@ pub const GRASS_FADE: (f32, f32) = (26.0, 40.0);
 /// a kerb, a car or a lamp column is not taken to meet it (the dark smears along the kerbs).
 const GROUND_THICK: f32 = 0.33;
 
-fn wet_of(tune: &Tune) -> Wet {
-    Wet { params: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.puddles, if tune.ssr > 0.5 { 1.0 } else { 0.0 }, tune.rain.clamp(0.0, 1.0)), more: Vec4::new(tune.ssr_steps.clamp(4.0, 64.0), tune.ssr_thick * GROUND_THICK, tune.ssr_reach, 0.0) }
+fn wet_of(tune: &Tune, t: usize) -> Wet {
+    Wet { params: Vec4::new(tune.wet.clamp(0.0, 1.0), tune.puddles, if tune.ssr > 0.5 { 1.0 } else { 0.0 }, tune.rain.clamp(0.0, 1.0)), more: Vec4::new(tune.ssr_steps.clamp(4.0, 64.0), tune.ssr_thick * GROUND_THICK, tune.ssr_reach, country_mode(t)) }
 }
 
 fn leaf_of(tune: &Tune, time: f32, before: f32) -> Leaf {
@@ -167,9 +179,9 @@ pub fn update(
     let s = &mut *s;
     if !s.made {
         s.made = true;
-        for t in (0..tex::T_COUNT).filter(|t| is_ground(*t)) {
+        for t in (0..tex::T_COUNT).filter(|t| is_ground(*t) || country_mode(*t) > 0.0) {
             if let Some(base) = materials.get(&mats.tex[t]) {
-                s.ground.insert(t, grounds.add(Ground { base: base.clone(), extension: wet_of(&tune) }));
+                s.ground.insert(t, grounds.add(Ground { base: base.clone(), extension: wet_of(&tune, t) }));
             }
         }
         if let Some(base) = materials.get(&mats.tex[tex::T_TREES]) {
@@ -199,7 +211,7 @@ pub fn update(
         for (t, h) in &s.ground {
             if let (Some(mut g), Some(base)) = (grounds.get_mut(h), materials.get(&mats.tex[*t])) {
                 g.base = base.clone();
-                g.extension = wet_of(&tune);
+                g.extension = wet_of(&tune, *t);
             }
         }
         if let (Some(mut l), Some(base)) = (s.trees.as_ref().and_then(|h| leaves.get_mut(h)), materials.get(&mats.tex[tex::T_TREES])) {

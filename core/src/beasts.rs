@@ -667,6 +667,11 @@ const LIE_MID: f32 = 0.17;
 const LIE_FORE: (f32, f32) = (0.45, -0.25);
 const LIE_HIND: (f32, f32) = (0.3, -0.15);
 
+/// A stray's neck (evenly) and head (x along the muzzle, y up, z across) against the running
+/// dog's, near by (`animate_stray`).
+const STRAY_NECK: f32 = 0.78;
+const STRAY_HEAD: [f32; 3] = [0.62, 1.3, 1.3];
+
 /// A stray's nodes: far off one mesh standing, mid-stride or lying (`DogWhole`), and the rig for
 /// near by, made the first time it is.
 pub(crate) struct StrayGfx {
@@ -763,7 +768,18 @@ pub(crate) fn animate_stray(scene: &mut Scene, g: &mut StrayGfx, surf: &RigSurf,
         return;
     }
     if g.rig.is_none() {
-        g.rig = Some(build_rig(scene, &g.mat, surf, true));
+        let rig = build_rig(scene, &g.mat, surf, true);
+        // a mongrel's head, not the running dog's: the neck shorter and the head shorter in the
+        // muzzle, deeper and broader in the skull (V49: nose down sniffing, the greyhound's long
+        // thin snout on its long neck read as an anteater). The neck is scaled evenly, so the
+        // head under it is not sheared as the neck turns
+        if let Some(h) = rig.parts.get("neck") {
+            scene.node(*h).set_scale(v3(STRAY_NECK, STRAY_NECK, STRAY_NECK));
+        }
+        if let Some(h) = rig.parts.get("head") {
+            scene.node(*h).set_scale(v3(STRAY_HEAD[0], STRAY_HEAD[1], STRAY_HEAD[2]) / STRAY_NECK);
+        }
+        g.rig = Some(rig);
     }
     let rig = g.rig.as_ref().unwrap();
     set(scene, rig.root, base, root_q);

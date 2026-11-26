@@ -733,8 +733,19 @@ fn shed_end(g: &mut Gen, l: &Lay) {
     let col = [0x2a4a36, 0x23384a, 0x1c1c1e][(rh(butt, 150) * 2.999) as usize];
     on_ground(g, butt.x, butt.z, |g| {
         g.p.col(0x8a5a48).cuboid(v3(butt.x, 0.06, butt.z), v3(0.5, 0.12, 0.5));
-        g.p.col(col).prism(&tr(butt.x, 0.12, butt.z), 0.3, 0.27, 0.95, 10, true);
-        g.p.col(col).prism(&tr(butt.x, 1.07, butt.z), 0.29, 0.29, 0.03, 10, true);
+        // a moulded plastic butt (V51: it was a plain ten-sided drum): tapering to its foot,
+        // ribbed round every fifteen centimetres, the lid's rim proud of the top, a brass tap
+        // low down on the plot's side
+        g.p.col(col).prism(&tr(butt.x, 0.12, butt.z), 0.27, 0.3, 0.95, 18, true);
+        for k in 0..6 {
+            let y = 0.2 + k as f32 * 0.15;
+            let r = 0.272 + 0.03 * (y - 0.12) / 0.95;
+            g.p.col(col).prism(&tr(butt.x, y, butt.z), r + 0.018, r + 0.018, 0.045, 18, false);
+        }
+        g.p.col(col).prism(&tr(butt.x, 1.05, butt.z), 0.325, 0.325, 0.05, 18, true);
+        g.p.col(col).prism(&tr(butt.x, 1.1, butt.z), 0.29, 0.05, 0.05, 18, false);
+        let tap = l.pt(7.2 - sw - 0.45, SHED_END - 0.6 - 0.29, 0.0);
+        g.p.col(0xb08a3a).cuboid(v3(tap.x, 0.3, tap.z), v3(0.05, 0.05, 0.05));
     });
     if p.greenhouse {
         let (hx0, hz0, hx1, hz1) = p.rect(0.6, 2.6, SHED_END - 3.0, SHED_END);

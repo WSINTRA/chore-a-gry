@@ -15,6 +15,7 @@ pub(crate) use dial::SUB as DIAL_SUB;
 mod fronts;
 pub(crate) mod garage;
 mod superstore;
+mod works;
 pub(crate) use superstore::{KIT_ALU, KIT_AUTO, KIT_M, KIT_MAT, KIT_MIND, KIT_SENSOR, KIT_STRIP, KIT_TRANSOM, LOBBY_M};
 
 pub(crate) type C3 = [f32; 3];
@@ -1231,8 +1232,8 @@ pub const T_ATLAS1: usize = 19;
 pub const T_ATLAS2: usize = 20;
 pub const T_SKY: usize = 21;
 pub const T_FIELD: usize = 22;
-pub(crate) const T_CROP: usize = 23;
-pub(crate) const T_MOOR: usize = 24;
+pub const T_CROP: usize = 23;
+pub const T_MOOR: usize = 24;
 pub(crate) const T_STONE: usize = 25;
 /// Leaf and bark atlas rendered in Blender (game/assets/trees.png); not generated here.
 pub const T_TREES: usize = 26;
@@ -1329,7 +1330,12 @@ pub const T_DIAL: usize = T_PITCH + 1;
 /// `coats::CHESTNUT` (`meshgen::HORSE_MORE_PNG` names their files).
 pub const T_HORSE_MORE: usize = T_DIAL + 1;
 pub const HORSE_MORE: usize = 9;
-pub const T_COUNT: usize = T_HORSE_MORE + HORSE_MORE;
+/// The moor's dry-stone walls (gritstone rubble, `tex/works.rs`), a gas holder's riveted lifts
+/// and a cooling tower's weathered shell (`town/works.rs`), generated, after the coats.
+pub const T_RUBBLE: usize = T_HORSE_MORE + HORSE_MORE;
+pub const T_HOLDER: usize = T_RUBBLE + 1;
+pub const T_TOWER: usize = T_RUBBLE + 2;
+pub const T_COUNT: usize = T_TOWER + 1;
 
 /// Texture slots backed by a photographic texture set instead of a generated texture.
 ///
@@ -1427,6 +1433,9 @@ pub fn tile_m(t: usize) -> (f32, f32) {
         T_CLAD => (2.0, 2.0),
         T_SEATS => (2.0, 0.8),
         T_PITCH => (12.0, 12.0),
+        T_RUBBLE => (2.0, 1.2),
+        T_HOLDER => (3.0, 1.5),
+        T_TOWER => (8.0, 8.0),
         // (the generated stand-ins of the newer slots, when their sets are taken out)
         T_BRICK_EB => (1.8, 1.8),
         T_PRISON_STONE | T_QUAY_GRANITE => (2.4, 1.2),
@@ -1762,31 +1771,39 @@ fn field_tile() -> TexOut {
 }
 
 fn crop_tile() -> TexOut {
+    // a cereal crop in drilled rows, filling in and turning from green to gold: the canopy closes
+    // over the drills, so the rows show as a soft ripple of shade with the earth only glimpsed
+    // between them (hard stripes of green and brown were corduroy at eye level, V46); nothing in
+    // the repeat stands out from above (the field's larger variation is the ground shader's)
     let im = tile(256, |x, y, u, v| {
-        // drilled rows of young corn in brown earth
         let row = ((u * 24.0).fract() - 0.5).abs() * 2.0;
         let g = h2(x as i32, y as i32, 211);
         let n = fbm(u, v, 5, 3, 212);
+        let ear = h2(x as i32, (y / 3.0) as i32, 213);
+        // how thick the crop stands: full over the drill, thinner between, never bare in a line
+        let fill = (1.0 - row * row * (0.55 + 0.25 * ear)).clamp(0.0, 1.0);
         let soil = mul(hx(0x5a4630), 0.75 + 0.35 * n + 0.15 * g);
-        let green = mul(hx(0x7a9a3a), 0.8 + 0.3 * g);
-        let t = ((0.62 - row) * 4.0).clamp(0.0, 1.0) * (0.6 + 0.4 * h2(x as i32, (y / 5.0) as i32, 213));
-        (mix3(soil, green, t), 0.35 + 0.4 * t + 0.1 * g)
+        let crop = mul(mix3(hx(0x76903c), hx(0x9c9a52), 0.35 + 0.4 * n + 0.25 * ear), 0.8 + 0.3 * g);
+        let t = (fill * 1.25 - 0.1 + 0.15 * (ear - 0.5)).clamp(0.0, 1.0);
+        (mul(mix3(soil, crop, t), 0.88 + 0.12 * fill), 0.3 + 0.45 * t + 0.15 * ear)
     });
-    out(&im, 3.5, true, 0.95)
+    out(&im, 2.5, true, 0.95)
 }
 
 fn moor_tile() -> TexOut {
+    // heather in flower through bleached moor grass, mottled finely: nothing in one 7 m repeat
+    // stands out (its blotches of heather and peat, a metre or two across, were a chequer of the
+    // same marks across the moor from above, V46); the larger patches of heather, grass and peat
+    // are laid over the map by the WebGPU client's ground shader (`ground.wesl`)
     let im = tile(256, |x, y, u, v| {
         let g = h2(x as i32, y as i32, 221);
-        let a = fbm(u, v, 4, 4, 222);
-        let b = fbm(u, v, 9, 3, 223);
-        // heather, bleached moor grass and peat
-        let mut c = mix3(hx(0x5a4a3a), hx(0x8a8050), a);
-        if b > 0.55 {
-            c = mix3(c, hx(0x6a4660), ((b - 0.55) * 5.0).min(0.8));
-        }
-        if a < 0.3 {
-            c = mix3(c, hx(0x2e2620), ((0.3 - a) * 5.0).min(0.8));
+        let a = fbm(u, v, 12, 4, 222);
+        let b = fbm(u, v, 20, 3, 223);
+        let tuft = h2((x / 2.0) as i32, (y / 2.0) as i32, 224);
+        let mut c = mix3(hx(0x625238), hx(0x8a8050), 0.25 + 0.45 * a + 0.3 * tuft);
+        c = mix3(c, hx(0x6a4660), ((b - 0.45) * 2.5).clamp(0.0, 0.55));
+        if a < 0.34 {
+            c = mix3(c, hx(0x3a2e24), ((0.34 - a) * 4.0).min(0.45));
         }
         (mul(c, 0.8 + 0.35 * g), 0.3 + 0.5 * b + 0.2 * g)
     });
@@ -2074,6 +2091,9 @@ pub fn generate(t: usize) -> TexOut {
         T_SEATS => seats_tile(),
         T_PITCH => pitch_tile(),
         T_DIAL => dial::dial_tile(),
+        T_RUBBLE => works::rubble_tile(),
+        T_HOLDER => works::holder_tile(),
+        T_TOWER => works::tower_tile(),
         // the newer slots are drawn from photographs (`PHOTO`); these stand in without them
         T_BRICK_EB => brick_tile(&BRICK_SOOT, 47),
         T_PRISON_STONE | T_QUAY_GRANITE => stone_tile(),
@@ -2132,7 +2152,7 @@ mod tests {
     /// among them), then the newer surface slots (`T_BRICK_EB` .. `T_PANEL`), then the third
     /// facade atlas, the garage doors' atlas, then the allotments' atlas and soil.
     fn golden_ids() -> Vec<usize> {
-        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL]).collect()
+        (0..26).chain(T_BRICK_EB..T_BLENDSWAP).chain([T_ATLAS3, T_GARAGE_DOOR, T_ALLOT, T_SOIL, T_DIAL, T_RUBBLE, T_HOLDER, T_TOWER]).collect()
     }
 
     /// What every texture slot hashed to when this was written (`slot_hash`: the photographic
@@ -2156,7 +2176,14 @@ mod tests {
     /// painted there); every other slot hashes as before.
     /// Grown: the soft clocks' dial (`T_DIAL`, `tex/dial.rs`) at the end of the slots and of the
     /// table; every other line as it was.
-    const GOLDEN: [u64; 38] = [
+    /// Re-blessed and grown (V46, V45, V47): the crop and the moor (23, 24) mottled finely, with
+    /// nothing in a repeat to stand out from above (the crop's rows soft, its canopy closed), and
+    /// three slots at the end: T_RUBBLE, T_HOLDER, T_TOWER (`tex/works.rs`); every other line as
+    /// it was.
+    /// Grown (integration F, the moor pass over the clocks and the cobs): T_RUBBLE, T_HOLDER and
+    /// T_TOWER after T_DIAL (the coats between are shipped, not in the table); every value is one
+    /// branch's own.
+    const GOLDEN: [u64; 41] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
         0x044efecd7deffd0c, // 2 grass (V18: its worn brown patches taken out, they made a 5 m grid of spots; V33: soft relief)
@@ -2180,8 +2207,8 @@ mod tests {
         0x1752f6286fae1acd, // 20 atlas 2 (the supermarket bay: brick under its fascia, no house windows)
         0x703dfbf1203bf632, // 21 sky
         0xbde1b73dd4b0249c, // 22 field (V33: soft relief)
-        0xa8770b431339ccd4, // 23 crop
-        0xe8bf1847119959d0, // 24 moor
+        0x9a3ee8ea57245729, // 23 crop (V46: rows soft under a closing canopy, fine mottle)
+        0x494cb17c5b236593, // 24 moor (V46: heather and grass mottled finely, no blotches to repeat)
         0xb7f96c2a551c56ca, // 25 stone
         0x25a6187bd6a8ae5b, // T_BRICK_EB: photo, brick_english
         0x7e3758040ab63335, // T_PRISON_STONE: photo, prison_stone
@@ -2195,6 +2222,9 @@ mod tests {
         0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
         0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
         0x8f9b5e7da9b2f305, // T_DIAL: generated, the soft clocks' face (tex/dial.rs)
+        0x969c4ae4d51e9d23, // T_RUBBLE: generated, dry-stone gritstone rubble (tex/works.rs)
+        0x39afe6bef16eeb42, // T_HOLDER: generated, a gas holder's riveted lifts (tex/works.rs)
+        0xed558d873acd0c0d, // T_TOWER: generated, a cooling tower's weathered shell (tex/works.rs)
     ];
 
     /// Writes a generated texture's colour (and emission, `<file>.em.ppm`; normal map,

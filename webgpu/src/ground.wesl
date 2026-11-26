@@ -34,11 +34,76 @@ struct Wet {
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wet: Wet;
 
+// The open country (`wet.more.w`: 1 heather moor, 2 a crop in rows, 3 meadow; never wet here):
+// the texture is a few metres' repeat, and from above the same marks stood in a grid over the
+// whole moor or field (V46, as the pasture's had, V18). Two copies of it are laid over each
+// other, each drifted by its own slow warp of the map (so neither sits on a lattice: their
+// repeats wander and never line up), the second turned as well on the moor and the meadow; a
+// slow noise picks between them, patches of some thirty metres. The warps change smoothly, so
+// no seam shows where one patch gives way to the next. A crop's rows run one way: there both
+// copies drift only along them, and the rows go on unbroken. Then the larger variation the
+// small repeat cannot hold: a moor's patches of heather in flower, bleached grass and dark peat,
+// a field ripening unevenly, a meadow greener in its hollows, each tens of metres across.
+fn warp(p: vec2<f32>, s: f32) -> vec2<f32> {
+    return vec2<f32>(noise2(p * 0.013 + s), noise2(p * 0.013 + s + 41.7)) * 2.0;
+}
+
+fn country(in: VertexOutput, is_front: bool) -> FragmentOutput {
+    let mode = wet.more.w;
+    let p = in.world_position.xz;
+    var a = in;
+    var b = in;
+@if(VERTEX_UVS_A) {
+    let wa = warp(p, 0.0);
+    let wb = warp(p, 13.1);
+    if mode > 1.5 && mode < 2.5 {
+        a.uv = in.uv + vec2<f32>(0.0, wa.x);
+        b.uv = in.uv + vec2<f32>(0.0, 0.37 + wb.y);
+    } else {
+        a.uv = in.uv + wa;
+        let r = mat2x2<f32>(0.6, 0.8, -0.8, 0.6);
+        b.uv = r * in.uv + wb + vec2<f32>(0.29, 0.61);
+    }
+}
+    var pa = pbr_input_from_standard_material(a, is_front);
+    let pb = pbr_input_from_standard_material(b, is_front);
+    let w = smoothstep(0.3, 0.7, noise2(p * 0.034 + 5.0));
+    var color = mix(pa.material.base_color.rgb, pb.material.base_color.rgb, w);
+    pa.N = normalize(mix(pa.N, pb.N, w));
+    pa.material.perceptual_roughness = mix(pa.material.perceptual_roughness, pb.material.perceptual_roughness, w);
+    // the larger variation
+    let m1 = noise2(p * 0.011 + 17.0);
+    let m2 = noise2(p * 0.045 + 3.0) * 0.6 + noise2(p * 0.13 + 8.0) * 0.4;
+    let m3 = noise2(p * 0.07 + 29.0);
+    if mode < 1.5 {
+        // heather in flower, darker and purpler; bleached moor grass; the odd black peat hag
+        color = mix(color, color * vec3<f32>(0.82, 0.66, 0.86), smoothstep(0.5, 0.78, m2) * 0.8);
+        color = mix(color, color * vec3<f32>(1.12, 1.08, 0.86), smoothstep(0.55, 0.85, m1) * (1.0 - smoothstep(0.5, 0.78, m2)) * 0.7);
+        color = color * (1.0 - smoothstep(0.72, 0.92, m3) * 0.25);
+    } else if mode < 2.5 {
+        // ripening unevenly: greener in some parts of the field, golder in others
+        color = mix(color * vec3<f32>(0.9, 1.03, 0.88), color * vec3<f32>(1.04, 1.0, 0.86), smoothstep(0.25, 0.75, m1));
+        color = color * (0.92 + 0.12 * m2);
+    } else {
+        color = mix(color * vec3<f32>(0.9, 1.04, 0.88), color * vec3<f32>(1.08, 1.03, 0.86), smoothstep(0.3, 0.7, m1));
+        color = color * (0.9 + 0.14 * m2);
+    }
+    color = color * (0.92 + 0.16 * m1);
+    pa.material.base_color = vec4<f32>(color, pa.material.base_color.a);
+    var out: FragmentOutput;
+    out.color = apply_pbr_lighting(pa);
+    out.color = main_pass_post_lighting_processing(pa, out.color);
+    return out;
+}
+
 @fragment
 fn fragment(
     in: VertexOutput,
     @builtin(front_facing) is_front: bool,
 ) -> FragmentOutput {
+    if wet.more.w > 0.5 {
+        return country(in, is_front);
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
