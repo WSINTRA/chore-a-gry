@@ -11,7 +11,8 @@ title "Market day"
 act 2
 beat 6
 draft
-needs 05-crossing-over
+# the morning of the fair, once the days before it have run out (director/days.rs)
+needs 05-crossing-over flag:days.out
 time 8.0
 start pave
 

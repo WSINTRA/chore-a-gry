@@ -1,60 +1,180 @@
 # Story scene 12-the-papers "The papers": played start to finish (made by the story pipeline from story/scenes/12-the-papers.txt; do not edit)
 story reset
+record demo chaotic
 story start 12-the-papers
 until story_scene == 12-the-papers 10
 wait 1.5
-# stage papers (cut 1)
+# stage gz1 (cut 1)
+until story_mode == cut 10
+story seek 4.56
+wait 0.3
+story seek 4.56
+wait 0.9
+shot 01-gz1-gz1-01-wide-ladjo-abraham
+story seek 11.50
+wait 0.3
+story seek 11.50
+wait 0.9
+shot 01-gz1-gz1-02-full-fire
+story seek 19.98
+wait 0.3
+story seek 19.98
+wait 0.9
+shot 01-gz1-gz1-03-mclose-abraham
+story play
+wait 0.4
+tap space
+until story_cut == gz2 5
+until story_n >= 1 60
+# stage gz2 (cut 2)
+until story_mode == cut 10
+story seek 3.90
+wait 0.3
+story seek 3.90
+wait 0.9
+shot 02-gz2-gz2-01-full-fire
+story seek 12.38
+wait 0.3
+story seek 12.38
+wait 0.9
+shot 02-gz2-gz2-02-medium-sophi-abraham
+story play
+wait 0.4
+tap space
+until story_cut == gz3 5
+until story_n >= 2 60
+# stage gz3 (cut 3)
+until story_mode == cut 10
+story seek 3.90
+wait 0.3
+story seek 3.90
+wait 0.9
+shot 03-gz3-gz3-01-xwide-horses
+story seek 12.38
+wait 0.3
+story seek 12.38
+wait 0.9
+shot 03-gz3-gz3-02-close-abraham
+story play
+wait 0.4
+tap space
+until story_cut == gz4 5
+until story_n >= 3 60
+# stage gz4 (cut 4)
+until story_mode == cut 10
+story seek 3.90
+wait 0.3
+story seek 3.90
+wait 0.9
+shot 04-gz4-gz4-01-xwide-fire
+story seek 12.38
+wait 0.3
+story seek 12.38
+wait 0.9
+shot 04-gz4-gz4-02-mclose-ladjo
+story play
+wait 0.4
+tap space
+until story_cut == gz5 5
+until story_n >= 4 60
+# stage gz5 (cut 5)
+until story_mode == cut 10
+story seek 3.90
+wait 0.3
+story seek 3.90
+wait 0.9
+shot 05-gz5-gz5-01-full-fire
+story seek 12.38
+wait 0.3
+story seek 12.38
+wait 0.9
+shot 05-gz5-gz5-02-medium-abraham
+story play
+wait 0.4
+tap space
+until story_cut == gz6 5
+until story_n >= 5 60
+# stage gz6 (cut 6)
+until story_mode == cut 10
+story seek 3.90
+wait 0.3
+story seek 3.90
+wait 0.9
+shot 06-gz6-gz6-01-wide-ladjo-abraham
+story seek 12.38
+wait 0.3
+story seek 12.38
+wait 0.9
+shot 06-gz6-gz6-02-close-abraham
+story play
+wait 0.4
+tap space
+until story_cut == gzend 5
+until story_n >= 6 60
+# stage gzend (cut 7)
 until story_mode == cut 10
 story seek 3.60
 wait 0.3
 story seek 3.60
 wait 0.9
-shot 01-papers-papers-01-xwide-fire
+shot 07-gzend-gzend-01-full-fire
+story play
+wait 0.4
+tap space
+until story_cut == papers 5
+until story_n >= 7 60
+# stage papers (cut 8)
+until story_mode == cut 10
+story seek 3.60
+wait 0.3
+story seek 3.60
+wait 0.9
+shot 08-papers-papers-01-xwide-fire
 story seek 11.40
 wait 0.3
 story seek 11.40
 wait 0.9
-shot 01-papers-papers-02-full-fire
+shot 08-papers-papers-02-full-fire
 story seek 19.80
 wait 0.3
 story seek 19.80
 wait 0.9
-shot 01-papers-papers-03-medium-abraham
+shot 08-papers-papers-03-medium-abraham
 story seek 26.90
 wait 0.3
 story seek 26.90
 wait 0.9
-shot 01-papers-papers-04-mclose-ladjo
+shot 08-papers-papers-04-mclose-ladjo
 story seek 35.20
 wait 0.3
 story seek 35.20
 wait 0.9
-shot 01-papers-papers-05-xwide-horses
+shot 08-papers-papers-05-xwide-horses
 story seek 43.80
 wait 0.3
 story seek 43.80
 wait 0.9
-shot 01-papers-papers-06-close-abraham
+shot 08-papers-papers-06-close-abraham
 story seek 52.70
 wait 0.3
 story seek 52.70
 wait 0.9
-shot 01-papers-papers-07-medium-sophi-abraham
+shot 08-papers-papers-07-medium-sophi-abraham
 story seek 61.90
 wait 0.3
 story seek 61.90
 wait 0.9
-shot 01-papers-papers-08-full-fire
+shot 08-papers-papers-08-full-fire
 story seek 71.20
 wait 0.3
 story seek 71.20
 wait 0.9
-shot 01-papers-papers-09-wide-ladjo-abraham
+shot 08-papers-papers-09-wide-ladjo-abraham
 story seek 79.50
 wait 0.3
 story seek 79.50
 wait 0.9
-shot 01-papers-papers-10-xwide-fire
+shot 08-papers-papers-10-xwide-fire
 story play
 wait 0.4
 tap space
@@ -62,7 +182,13 @@ until story_mode != cut 5
 # the scene is done and has left its mark
 until story_done ~ 12-the-papers 20
 wait 1.0
-shot 02-end
+shot 09-end
+expect story_flags ~ gazette.1
+expect story_flags ~ gazette.2
+expect story_flags ~ gazette.3
+expect story_flags ~ gazette.4
+expect story_flags ~ gazette.5
+expect story_flags ~ gazette.6
 expect story_flags ~ story.epilogue
 expect story_known ~ rashai
 expect story_known ~ luller

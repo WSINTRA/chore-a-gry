@@ -14,9 +14,15 @@ use std::f32::consts::PI;
 
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
 /// long as they are set; of the rest `nod shake shrug tab cap` play once and let go.
-pub const GESTURES: [&str; 18] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone"];
+pub const GESTURES: [&str; 19] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum"];
 /// A telephone receiver held to his right ear (Ladjo's hand has the receiver in it then).
 pub const PHONE: u8 = 17;
+/// Playing the guitar (the busker's, `meshgen::folk_props` part `guitar`): the left hand on the
+/// neck, the right strumming over the sound hole, the head going with the beat. Its `t` (the
+/// seconds since it was asked for) is used for a nod: under 1.3 s he nods to somebody.
+pub const STRUM: u8 = 18;
+/// The busker's tune goes at this many beats a minute (the page's loop is written to it).
+pub const STRUM_BPM: f32 = 96.0;
 /// Hand poses of the story syntax (`hand <cast> <pose>`); `auto` is whatever the gesture wants.
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
@@ -219,6 +225,20 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
             let give = 0.012 * (clock * 2.1).sin();
             b.hands = Some(([p(0.085, HIP_Y + 0.30 + give, 0.33), p(-0.085, HIP_Y + 0.31 - give, 0.34)], [on, on]));
             b.hand = [H_REINS; 2];
+        }
+        // playing the guitar held across him (the hands where the guitar's neck and sound hole
+        // are, `meshgen::folk_props`): the left hand under the neck, the right strumming down and
+        // up over the hole on the beat, the head going with it; and a nod to somebody
+        18 => {
+            let beat = clock * STRUM_BPM / 60.0 * 2.0 * PI;
+            // down on the beat, up on the half (a little lighter)
+            let strum = 0.045 * beat.cos() + 0.012 * (2.0 * beat).cos();
+            b.hands = Some(([p(0.40, 1.20 + 0.004 * (beat * 0.25).sin(), 0.22), p(-0.03, 1.10 + strum, 0.26)], [1.0, 1.0]));
+            b.hand = [H_REINS, H_MUG];
+            b.wrist = [-0.9, 0.3];
+            let nod = pulse(t, 1.3, 0.25) * (t * 2.0 * PI * 1.55).sin().max(-0.25);
+            b.head = (0.06, -0.045 * (0.5 + 0.5 * beat.cos()) - 0.08 - 0.20 * nod, 0.03 * (beat * 0.5).sin());
+            b.lean = 0.05;
         }
         // a telephone receiver to the right ear, the head leaning a little into it
         17 => {

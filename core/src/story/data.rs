@@ -243,6 +243,17 @@ pub enum Effect {
     /// wheel off, a car a burnt-out wreck), a mark or a cast member's place. With `low` (the
     /// third word), a camp fire: low flames in a hearth and pale wood smoke.
     Burn(String, f32, bool),
+    /// RECORD HOOK: the Gazette's front pages are made up from the run record (`record.rs`):
+    /// sets the flags `gazette.1` to `gazette.<n>` for the n pages there are (and lets the rest
+    /// go), for stages that show the fifth and sixth only when there are that many.
+    Gazette,
+    /// PLAY-AS HOOK: the player is now this cast member (`ladjo` to come back to him): the scene
+    /// header `play <cast>` does it as the scene begins, under its dip.
+    Play(String),
+    /// A horse of The Green (`cob`, his; `mare`, Maureen's) walks off its tether to a mark at a
+    /// walk and is shut in there (a horsebox: it is away from then on, until the flag that keeps
+    /// it away, `cob.gone` / `mare.gone`, is unset and nobody is looking).
+    Lead(String, String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -402,6 +413,12 @@ pub enum Ev {
     /// newspaper's front page held up over the picture (the page draws it: a masthead, the
     /// headline and the columns under it).
     Title { a: String, b: String, secs: f32, paper: bool },
+    /// `gazette <n> <secs>`: the Gazette's n-th front page for this run (`record::RunRecord::pages`,
+    /// 1 the first), up as a `paper` is; nothing if the run has fewer pages.
+    Gazette { n: usize, secs: f32 },
+    /// `answer <n>`: Abraham's answer to the n-th page, the line of the scene its template chose
+    /// (`record::Page::answer`), played as `line` plays one.
+    Answer { n: usize },
     /// `drive <vehicle> [from <mark>] to <mark> <secs> [on]`: one of the scene's vehicles is
     /// driven in a straight line to a mark, there in `secs`: slowing to a stop on it, or (`on`)
     /// at a steady speed through it. `from`: put on that mark first, facing the way it goes.
@@ -453,10 +470,22 @@ pub struct Scene {
     pub(crate) act: u32,
     pub(crate) beat: u32,
     pub(crate) draft: bool,
+    /// `errand`: something the player may do on a day of the week before the fair (the days,
+    /// `director/days.rs`): it never begins on its own; it is offered while its `needs` hold,
+    /// once a day, and begins when he presses F on its `start` mark.
+    pub(crate) errand: bool,
+    /// `barks`: never played as a scene; its dialogues are lines said in passing (a regular at a
+    /// job board greets him: `director/days.rs`), one dialogue per speaker, named after them.
+    pub(crate) barks: bool,
+    /// `hours <from> <to>`: an errand is offered only between these hours.
+    pub(crate) hours: Option<(f32, f32)>,
     pub(crate) needs: Vec<(Need, usize)>,
     pub(crate) hour: Option<f32>,
     pub(crate) music: Option<String>,
     pub(crate) start: Option<Start>,
+    /// PLAY-AS HOOK: `play <cast>`: the scene is played as this cast member (its line), not as
+    /// Ladjo.
+    pub(crate) play: Option<(String, usize)>,
     pub(crate) places: Vec<PlaceRef>,
     pub(crate) marks: Vec<Mark>,
     pub(crate) cast: Vec<Placement>,
@@ -466,6 +495,9 @@ pub struct Scene {
     /// passers-by while the scene runs, or with `traps` of horses and traps only: (mark, radius,
     /// traps only, line).
     pub(crate) clear: Vec<(String, f32, bool, usize)>,
+    /// `backdrop <mark>`: the scene's fights are a set piece, the fight camera looking towards
+    /// the mark so that what is there stands behind the far man: (mark, line).
+    pub(crate) backdrop: Option<(String, usize)>,
     pub(crate) stages: Vec<StageDef>,
     pub(crate) dialogues: Vec<Dialogue>,
     pub(crate) cuts: Vec<Cut>,
@@ -474,6 +506,10 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// Whom the player plays in this scene (`play`): Ladjo unless it says.
+    pub(crate) fn me(&self) -> &str {
+        self.play.as_ref().map_or("ladjo", |p| p.0.as_str())
+    }
     pub(crate) fn mark(&self, id: &str) -> Option<&Mark> {
         self.marks.iter().find(|m| m.id == id)
     }
@@ -824,9 +860,12 @@ pub(crate) fn parse_effects(t: &[String], p: &mut P, n: usize) -> Vec<Effect> {
             "label" if g.len() == 4 => Effect::Label(a(1), a(2), num(g.get(3)).unwrap_or(4.0)),
             "park" if g.len() == 4 => Effect::Park(a(1), a(2), num(g.get(3)).unwrap_or(0.0)),
             "board" if g.len() == 2 => Effect::Board(a(1)),
+            "play" if g.len() == 2 => Effect::Play(a(1)),
+            "lead" if g.len() == 3 => Effect::Lead(a(1), a(2)),
             "burn" if (2..=4).contains(&g.len()) && (g.len() < 4 || g[3] == "low") => Effect::Burn(a(1), num(g.get(2)).unwrap_or(40.0), g.len() == 4),
+            "gazette" if g.len() == 1 => Effect::Gazette,
             _ => {
-                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn: see docs/STORY_PIPELINE.md)", g.join(" ")));
+                p.err(n, format!("cannot read the effect \"{}\" (flag, unflag, learn, hear, standing, item, unlock, cash, rep, music, goto, toast, clock, teleport, put, label, park, board, burn, gazette, play, lead: see docs/STORY_PIPELINE.md)", g.join(" ")));
                 continue;
             }
         };
@@ -997,6 +1036,8 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
             let (b, secs) = if t.len() >= 5 { (a(3), num(t.get(4)).unwrap_or(3.0)) } else { (String::new(), num(t.get(3)).unwrap_or(3.0)) };
             Ev::Title { a: a(2), b, secs, paper: t[1] == "paper" }
         }
+        "gazette" if t.len() == 4 => Ev::Gazette { n: t[2].parse().unwrap_or(0), secs: num(t.get(3)).unwrap_or(0.0) },
+        "answer" if t.len() == 3 => Ev::Answer { n: t[2].parse().unwrap_or(0) },
         "drive" if t.len() >= 6 => {
             let from = (t[3] == "from").then(|| a(4));
             let k = if from.is_some() { 5 } else { 3 };
@@ -1011,7 +1052,7 @@ fn parse_event(t: &[String], p: &mut P, n: usize) -> Option<CutEv> {
         "do" => Ev::Do(parse_effects(&t[2..], p, n)),
         "end" => Ev::End,
         _ => {
-            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title drive door do end)", t[1..].join(" ")));
+            p.err(n, format!("cannot read the timeline line \"{}\" (shot move face pose gesture hand look line sound music fade title paper gazette answer drive door do end)", t[1..].join(" ")));
             return None;
         }
     };
@@ -1092,6 +1133,9 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
             "act" => s.act = num(t.get(1)).unwrap_or(0),
             "beat" => s.beat = num(t.get(1)).unwrap_or(0),
             "draft" => s.draft = true,
+            "errand" => s.errand = true,
+            "barks" => s.barks = true,
+            "hours" => s.hours = num(t.get(1)).zip(num(t.get(2))),
             "needs" => {
                 for w in &t[1..] {
                     let need = match w.strip_prefix("flag:") {
@@ -1102,6 +1146,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 }
             }
             "time" => s.hour = num(t.get(1)),
+            "play" if t.len() == 2 => s.play = Some((a(1), n)),
             "music" => s.music = Some(if t.get(2).is_some_and(|h| h == "hold") { format!("{} hold", a(1)) } else { a(1) }),
             "start" => {
                 s.start = Some(match t.get(2).map(|s| s.as_str()) {
@@ -1196,6 +1241,7 @@ pub(crate) fn parse_scene(file: &str, text: &str, issues: &mut Vec<Issue>) -> Sc
                 };
                 s.clear.push((a(1), num(t.get(2)).unwrap_or(0.0), traps, n))
             }
+            "backdrop" if t.len() == 2 => s.backdrop = Some((a(1), n)),
             "prop" if t.len() >= 5 && t[3] == "at" => {
                 let face = if a(5) == "face" { parse_face(&t, 6).unwrap_or(Face::Place) } else { Face::Place };
                 s.props.push(PropDef { id: a(1), kind: a(2), mark: a(4), face, line: n });
@@ -1237,12 +1283,19 @@ pub mod embedded {
         ("story/scenes/02-the-green.txt", include_str!("../../../story/scenes/02-the-green.txt")),
         ("story/scenes/03-graft.txt", include_str!("../../../story/scenes/03-graft.txt")),
         ("story/scenes/04-the-old-man.txt", include_str!("../../../story/scenes/04-the-old-man.txt")),
+        // the week before the fair (director/days.rs): the errands of its days, and the regulars at the boards
+        ("story/scenes/days-chores.txt", include_str!("../../../story/scenes/days-chores.txt")),
+        ("story/scenes/days-tue.txt", include_str!("../../../story/scenes/days-tue.txt")),
+        ("story/scenes/days-wed.txt", include_str!("../../../story/scenes/days-wed.txt")),
+        ("story/scenes/days-thu.txt", include_str!("../../../story/scenes/days-thu.txt")),
+        ("story/scenes/days-neighbours.txt", include_str!("../../../story/scenes/days-neighbours.txt")),
         ("story/scenes/05-crossing-over.txt", include_str!("../../../story/scenes/05-crossing-over.txt")),
         ("story/scenes/06-market-day.txt", include_str!("../../../story/scenes/06-market-day.txt")),
         ("story/scenes/06-the-horse-fair.txt", include_str!("../../../story/scenes/06-the-horse-fair.txt")),
         ("story/scenes/07-the-approach.txt", include_str!("../../../story/scenes/07-the-approach.txt")),
         ("story/scenes/08-the-ordeal.txt", include_str!("../../../story/scenes/08-the-ordeal.txt")),
         ("story/scenes/09-the-exchange.txt", include_str!("../../../story/scenes/09-the-exchange.txt")),
+        ("story/scenes/09-the-horsebox.txt", include_str!("../../../story/scenes/09-the-horsebox.txt")),
         ("story/scenes/10-the-warehouse.txt", include_str!("../../../story/scenes/10-the-warehouse.txt")),
         ("story/scenes/11-the-road-back.txt", include_str!("../../../story/scenes/11-the-road-back.txt")),
         ("story/scenes/11-the-viaduct.txt", include_str!("../../../story/scenes/11-the-viaduct.txt")),

@@ -1,0 +1,110 @@
+# The two narrators, a chaotic run (core/src/record.rs, story/scenes/12-the-papers.txt): the story
+# played through, but no honest work, six police chases, two arrests, five cars wrecked, people
+# hurt and three killed (two at the wheel, one shot). Six front pages: the paper is near enough
+# right about the harm ("GYPSY THUG TERRORISES TOWN") and Abraham's answer is rueful, answering
+# only the reason it gives; the viaduct's answer is the late one. A shot of every page and answer.
+story reset
+record demo chaotic
+expect gazette_n == 6
+expect gazette_answers == g-release-none g-green-more g-fair g-harm-motor g-van g-viaduct-late
+expect gazette_pages ~ GYPSY THUG TERRORISES TOWN
+story start 12-the-papers
+until story_scene == 12-the-papers 10
+wait 1.5
+# page 1, with the intro
+until story_cut == gz1 10
+story seek 3.8
+wait 0.3
+story seek 3.8
+wait 0.9
+shot 01-intro
+story seek 11
+wait 0.3
+story seek 11
+wait 0.9
+shot 02-page1
+story seek 19
+wait 0.3
+story seek 19
+wait 0.9
+shot 03-answer1
+expect story_line == g-release-none
+tap space
+until story_cut == gz2 5
+story seek 3.5
+wait 0.3
+story seek 3.5
+wait 0.9
+shot 04-page2
+story seek 11
+wait 0.3
+story seek 11
+wait 0.9
+shot 05-answer2
+expect story_line == g-green-more
+tap space
+until story_cut == gz3 5
+story seek 3.5
+wait 0.3
+story seek 3.5
+wait 0.9
+shot 06-page3
+story seek 11
+wait 0.3
+story seek 11
+wait 0.9
+shot 07-answer3
+expect story_line == g-fair
+tap space
+until story_cut == gz4 5
+story seek 3.5
+wait 0.3
+story seek 3.5
+wait 0.9
+shot 08-page4
+story seek 11
+wait 0.3
+story seek 11
+wait 0.9
+shot 09-answer4
+expect story_line == g-harm-motor
+tap space
+until story_cut == gz5 5
+story seek 3.5
+wait 0.3
+story seek 3.5
+wait 0.9
+shot 10-page5
+story seek 11
+wait 0.3
+story seek 11
+wait 0.9
+shot 11-answer5
+expect story_line == g-van
+tap space
+until story_cut == gz6 5
+story seek 3.5
+wait 0.3
+story seek 3.5
+wait 0.9
+shot 12-page6
+story seek 11
+wait 0.3
+story seek 11
+wait 0.9
+shot 13-answer6
+expect story_line == g-viaduct-late
+tap space
+until story_cut == gzend 5
+story seek 3
+wait 0.3
+story seek 3
+wait 0.9
+shot 14-close
+expect story_line == g9
+expect story_flags ~ gazette.6
+tap space
+until story_cut == papers 5
+tap space
+until story_done ~ 12-the-papers 20
+expect story_errors == 0

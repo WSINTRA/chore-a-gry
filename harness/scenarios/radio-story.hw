@@ -1,0 +1,36 @@
+# The car radio under the story (P39, the review's #4): in a motor as scene 11's tip-off narration starts, the radio is silent and shows no caption while the narration has the floor and its score plays; the score goes 2 s after play comes back (the chase), and then the radio comes up with its ident (test tones stand in for the author's tracks)
+radio tone 40
+story reset
+story start 11-the-road-back
+until story_scene == 11-the-road-back 10
+spawn hatch
+wait 0.3
+mount
+until in_car == true 4
+until story_stage_id == tipoff 4
+wait 1.5
+expect story_n == 0
+expect score_on == true
+expect score_cue ~ Boot
+expect radio_quiet == true
+expect radio_caption == false
+expect radio_heard == 0
+expect radio_vol == 0
+shot tipoff-narration-in-a-motor
+wait 3
+expect story_n == 0
+expect radio_caption == false
+expect radio_vol == 0
+# the narration done: play (the chase) is back; the score fades 2 s into it
+until story_n >= 1 60
+state play-back
+wait 1
+expect score_on == true
+wait 1.6
+expect score_on == false
+expect score_playing == false
+# and the radio is the music again, with its ident
+until radio_caption == true 3
+expect radio_hud ~ SKEL FM
+until radio_vol > 0.3 4
+shot ident-after-the-narration

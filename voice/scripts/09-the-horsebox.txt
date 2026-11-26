@@ -1,0 +1,169 @@
+VOICE SCRIPT: 09-the-horsebox "The horsebox" (act 2, beat 9)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/09-the-horsebox.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+28 takes, 0 recorded.
+
+take     09-the-horsebox.n1
+speaker  The Puro, years on (narrator)
+line     Mallone let her go at the bottom of the staithe with her bus fare, like a gentleman. She was to come straight up to the camp and wait with me.
+note     dry
+file     voice/takes/09-the-horsebox.n1.wav  (not recorded yet)
+
+take     09-the-horsebox.n2
+speaker  The Puro, years on (narrator)
+line     There's a farmer at Gill Head owed me a favour from nineteen seventy-one. She called it in on her way. I never asked her how.
+note     proud, and not saying so
+file     voice/takes/09-the-horsebox.n2.wav  (not recorded yet)
+
+take     09-the-horsebox.t1
+speaker  Maureen (maureen)
+line     Is that you, Sophi? Coming on the green with your lights off. I nearly had the police on you.
+note     a whisper; dressing gown, wellies, a torch
+file     voice/takes/09-the-horsebox.t1.wav  (not recorded yet)
+
+take     09-the-horsebox.t2
+speaker  Sophi (sophi)
+line     There's police enough on the Garth tonight, Maureen. I've come for the grys.
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/09-the-horsebox.t2.wav  (not recorded yet)
+
+take     09-the-horsebox.t3
+speaker  Maureen (maureen)
+line     Where's Ladjo?
+file     voice/takes/09-the-horsebox.t3.wav  (not recorded yet)
+
+take     09-the-horsebox.t4
+speaker  Sophi (sophi)
+line     Where he put himself. He'll be out.
+note     she believes it because she has to
+file     voice/takes/09-the-horsebox.t4.wav  (not recorded yet)
+
+take     09-the-horsebox.t5
+speaker  Sophi (sophi)
+line     I'm taking yours an' all. Whatever Mallone can't have, he burns.
+file     voice/takes/09-the-horsebox.t5.wav  (not recorded yet)
+
+take     09-the-horsebox.t6
+speaker  Maureen (maureen)
+line     Take her, then. She's had her tea, which is more than I have.
+file     voice/takes/09-the-horsebox.t6.wav  (not recorded yet)
+
+take     09-the-horsebox.t7
+speaker  Sophi (sophi)
+line     I'll bring her back fat, Maureen.
+file     voice/takes/09-the-horsebox.t7.wav  (not recorded yet)
+
+take     09-the-horsebox.t8
+speaker  Maureen (maureen)
+line     You'd better.
+note     fierce; then she turns the torch on the mare for her
+file     voice/takes/09-the-horsebox.t8.wav  (not recorded yet)
+
+take     09-the-horsebox.l1
+speaker  Sophi (sophi)
+line     av akai, then. Come on, lad. Nobody's burning you.
+romanes  av akai = AV a-KYE (come here)
+note     low, to the cob, a hand on his neck
+file     voice/takes/09-the-horsebox.l1.wav  (not recorded yet)
+
+take     09-the-horsebox.l2
+speaker  Sophi (sophi)
+line     Good lad.
+note     to herself as much as the horse
+file     voice/takes/09-the-horsebox.l2.wav  (not recorded yet)
+
+take     09-the-horsebox.l3
+speaker  Sophi (sophi)
+line     And you, missus. Up you go.
+note     the mare is thin and willing
+file     voice/takes/09-the-horsebox.l3.wav  (not recorded yet)
+
+take     09-the-horsebox.l4
+speaker  Maureen (maureen)
+line     Mind her near hind. She's soft on it.
+note     from the dark behind the torch
+file     voice/takes/09-the-horsebox.l4.wav  (not recorded yet)
+
+take     09-the-horsebox.c1
+speaker  The constable (constable)
+line     Evening. Bit late to be shifting horses, isn't it, love?
+note     a torch in her face, then lowered; more bored than suspicious
+file     voice/takes/09-the-horsebox.c1.wav  (not recorded yet)
+
+take     09-the-horsebox.c2
+speaker  Sophi (sophi)
+line     They're the farmer's at Gill Head. I'm running them up for him, and I've work in the morning.
+only     on one branch of a choice
+file     voice/takes/09-the-horsebox.c2.wav  (not recorded yet)
+
+take     09-the-horsebox.c3
+speaker  Sophi (sophi)
+line     Is there a time on it?
+only     on one branch of a choice
+file     voice/takes/09-the-horsebox.c3.wav  (not recorded yet)
+
+take     09-the-horsebox.c4
+speaker  The constable (constable)
+line     Less of the lip.
+only     on one branch of a choice
+file     voice/takes/09-the-horsebox.c4.wav  (not recorded yet)
+
+take     09-the-horsebox.c5
+speaker  The constable (constable)
+line     Only we get them Gypsies' horses loose up and down Garth Road all night. These aren't off the Garth, are they?
+note     he looks at the box, not at her
+file     voice/takes/09-the-horsebox.c5.wav  (not recorded yet)
+
+take     09-the-horsebox.c6
+speaker  Sophi (sophi)
+line     Do I look like I'd know?
+note     light; it costs her more than anything Mallone did
+file     voice/takes/09-the-horsebox.c6.wav  (not recorded yet)
+
+take     09-the-horsebox.c7
+speaker  The constable (constable)
+line     No. No, you don't. Go on, then. Mind how you go.
+note     he has already stopped looking at her
+file     voice/takes/09-the-horsebox.c7.wav  (not recorded yet)
+
+take     09-the-horsebox.n3
+speaker  The Puro, years on (narrator)
+line     If it had been Ladjo in that cab, they'd have had the horses out on the road and him face down beside them. She knew it. So did the constable, if he'd stopped to think, which he didn't.
+note     flat
+file     voice/takes/09-the-horsebox.n3.wav  (not recorded yet)
+
+take     09-the-horsebox.n4
+speaker  The Puro, years on (narrator)
+line     She told me that was the worst of the night. Not Mallone. Four words to a policeman, and her own people in the back listening.
+note     quiet; let it sit
+file     voice/takes/09-the-horsebox.n4.wav  (not recorded yet)
+
+take     09-the-horsebox.a1
+speaker  Abraham (abraham)
+line     You were to come straight here.
+note     up off the bale the moment the lights come down the lane
+file     voice/takes/09-the-horsebox.a1.wav  (not recorded yet)
+
+take     09-the-horsebox.a2
+speaker  Sophi (sophi)
+line     I went for the grys, dadus.
+romanes  gry = GRY, to rhyme with dry (horse)
+romanes  dadus = DAD-us (father)
+file     voice/takes/09-the-horsebox.a2.wav  (not recorded yet)
+
+take     09-the-horsebox.a3
+speaker  Abraham (abraham)
+line     And him?
+file     voice/takes/09-the-horsebox.a3.wav  (not recorded yet)
+
+take     09-the-horsebox.a4
+speaker  Sophi (sophi)
+line     In Mallone's back room, with a key in his coat. He'll be out by morning.
+file     voice/takes/09-the-horsebox.a4.wav  (not recorded yet)
+
+take     09-the-horsebox.a5
+speaker  Abraham (abraham)
+line     Then put the kettle on. We'll wait up.
+note     he sits back down; his hands are not quite steady
+file     voice/takes/09-the-horsebox.a5.wav  (not recorded yet)
+
