@@ -2083,7 +2083,8 @@ if (analyseBatch || reportBatch || sheetsBatch) {
     const from = wantList.length ? ids.findIndex((id) => id.startsWith(wantList[0])) : 0
     const to = untilArg ? ids.findIndex((id) => id.startsWith(untilArg)) : ids.length - 1
     if (from < 0 || to < 0) { console.error('no such scene'); process.exit(2) }
-    todo = ids.slice(from, to + 1).map(sceneInfo)
+    // (the days' errands, `days-*`, are played inside the days parts, not as scenes of their own)
+    todo = ids.slice(from, to + 1).filter((id) => !id.startsWith('days-')).map(sceneInfo)
     // the days before the fair, between the scenes they come between
     for (const p of DAYS_PARTS) {
       const i = todo.findIndex((s) => s.id === p.after)
