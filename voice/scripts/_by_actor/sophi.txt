@@ -1,6 +1,6 @@
 VOICE: sophi (parts: Sophi)
 Made by the story pipeline. Do not edit.
-21 takes, 21 recorded.
+33 takes, 21 recorded.
 
 take     06-market-day.s1
 scene    06-market-day "Market day"
@@ -106,6 +106,89 @@ speaker  Sophi (sophi)
 line     That lad's dropped his keys. They're in your coat.
 note     a whisper into his collar; only Ladjo hears it
 file     voice/takes/09-the-exchange.x14.opus  (recorded)
+
+take     09-the-horsebox.t2
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     There's police enough on the Garth tonight, Maureen. I've come for the grys.
+romanes  gry = GRY, to rhyme with dry (horse)
+file     voice/takes/09-the-horsebox.t2.wav  (not recorded yet)
+
+take     09-the-horsebox.t4
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     Where he put himself. He'll be out.
+note     she believes it because she has to
+file     voice/takes/09-the-horsebox.t4.wav  (not recorded yet)
+
+take     09-the-horsebox.t5
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     I'm taking yours an' all. Whatever Mallone can't have, he burns.
+file     voice/takes/09-the-horsebox.t5.wav  (not recorded yet)
+
+take     09-the-horsebox.t7
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     I'll bring her back fat, Maureen.
+file     voice/takes/09-the-horsebox.t7.wav  (not recorded yet)
+
+take     09-the-horsebox.l1
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     av akai, then. Come on, lad. Nobody's burning you.
+romanes  av akai = AV a-KYE (come here)
+note     low, to the cob, a hand on his neck
+file     voice/takes/09-the-horsebox.l1.wav  (not recorded yet)
+
+take     09-the-horsebox.l2
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     Good lad.
+note     to herself as much as the horse
+file     voice/takes/09-the-horsebox.l2.wav  (not recorded yet)
+
+take     09-the-horsebox.l3
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     And you, missus. Up you go.
+note     the mare is thin and willing
+file     voice/takes/09-the-horsebox.l3.wav  (not recorded yet)
+
+take     09-the-horsebox.c2
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     They're the farmer's at Gill Head. I'm running them up for him, and I've work in the morning.
+only     on one branch of a choice
+file     voice/takes/09-the-horsebox.c2.wav  (not recorded yet)
+
+take     09-the-horsebox.c3
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     Is there a time on it?
+only     on one branch of a choice
+file     voice/takes/09-the-horsebox.c3.wav  (not recorded yet)
+
+take     09-the-horsebox.c6
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     Do I look like I'd know?
+note     light; it costs her more than anything Mallone did
+file     voice/takes/09-the-horsebox.c6.wav  (not recorded yet)
+
+take     09-the-horsebox.a2
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     I went for the grys, dadus.
+romanes  gry = GRY, to rhyme with dry (horse)
+romanes  dadus = DAD-us (father)
+file     voice/takes/09-the-horsebox.a2.wav  (not recorded yet)
+
+take     09-the-horsebox.a4
+scene    09-the-horsebox "The horsebox"
+speaker  Sophi (sophi)
+line     In Mallone's back room, with a key in his coat. He'll be out by morning.
+file     voice/takes/09-the-horsebox.a4.wav  (not recorded yet)
 
 take     12-home.d1
 scene    12-home "Home"

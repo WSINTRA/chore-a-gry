@@ -25,8 +25,11 @@ pub mod fightgfx;
 /// MOVES: the player's body for the sprint, jumps and rolls (`render/moves.rs`).
 mod moves;
 mod stealthgfx;
+mod strays;
 mod people;
 pub(crate) use people::*;
+/// The townsfolk's things: the pram, the trolley, the busker's guitar and case.
+mod folk;
 mod cars;
 use cars::*;
 pub(crate) use cars::{car_frame, model_set};
@@ -163,14 +166,22 @@ pub struct Render {
     pub(crate) story_unarmed: bool,
     /// BOXING HOOK: the ring, Mallone's boards, the Gazette's billboards (`render/fightgfx.rs`).
     pub(crate) extra: fightgfx::Extra,
+    /// what the townsfolk carry (`render/folk.rs`)
+    folk: folk::FolkGfx,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
     stealth: stealthgfx::StealthGfx,
+    /// The stray dogs of the terraces (`render/strays.rs`).
+    strays: strays::StraysGfx,
     /// The painted sky dome, for clients that have no sky of their own.
     sky: Option<H>,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
+    /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
+    /// hidden, by look (`render/people.rs`, `play_look`).
+    player_look: Option<u32>,
+    player_others: Vec<(Option<u32>, HumanGfx)>,
     props: HashMap<u32, H>,
     prop_surf: HashMap<(PropKind, u32), Surfs>,
     load_surf: HashMap<PropKind, Surfs>,
@@ -192,13 +203,16 @@ pub struct Render {
 
 impl Render {
     /// Harness: how far open the player's mouth is (his jaw's turn, degrees) and the widest open
-    /// of anybody else's whose face is being animated (snapshot fields `mouth`, `mouth_other`).
-    /// Read only.
-    pub(crate) fn mouths(&self) -> (f32, f32) {
+    /// of anybody else's whose face is being animated (snapshot fields `mouth`, `mouth_other`);
+    /// how far apart the middles of his lips are (mm) and those of whoever else spoke last, in
+    /// the last half second (`lips`, `lips_other`; -1 for nobody). Read only.
+    pub(crate) fn mouths(&self) -> (f32, f32, f32, f32) {
         let jaw = |g: &HumanGfx| g.face.as_ref().map_or(0.0, |f| f.jaw_now.to_degrees());
         // (the drivers too: the story's driver speaks at the wheel)
-        let drivers = self.cars.values().filter_map(|c| c.driver.as_ref());
-        (jaw(&self.player), self.humans.values().chain(drivers).map(jaw).fold(0.0, f32::max))
+        let others = || self.humans.values().chain(self.cars.values().filter_map(|c| c.driver.as_ref()));
+        let speaker = others().filter_map(|g| g.face.as_ref()).filter(|f| f.quiet_for < 0.5).min_by(|a, b| a.quiet_for.total_cmp(&b.quiet_for));
+        let gap = self.player.face.as_ref().map_or(0.0, |f| f.gap_now * 1000.0);
+        (jaw(&self.player), others().map(jaw).fold(0.0, f32::max), gap, speaker.map_or(-1.0, |f| f.gap_now * 1000.0))
     }
 }
 
@@ -393,12 +407,16 @@ impl Render {
             show: None,
             story_unarmed: false,
             extra: Default::default(),
+            folk: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
+            strays: Default::default(),
             sky,
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,
+            player_look: None,
+            player_others: vec![],
             props: HashMap::new(),
             prop_surf: HashMap::new(),
             load_surf: HashMap::new(),
@@ -515,6 +533,7 @@ impl Render {
         self.sync_animals(scene, sim, dt);
         let hound_mat = self.mats.tex[crate::tex::T_HOUND].clone();
         self.stealth.sync(scene, sim, &self.mats, &self.hound_surf, &hound_mat, self.time, dt);
+        self.strays.sync(scene, sim, &self.mats, &self.hound_surf, sim.cam.pos, self.time, dt);
 
         // the sky follows the camera (the client places its own camera from `App::camera`,
         // which is `sim.cam`)
@@ -533,6 +552,7 @@ impl Render {
         let load = sim.load_view();
         let seats = self.sync_cars(scene, sim, lamps_on, board, &rider, &load, dt);
         self.sync_humans(scene, sim, dt);
+        self.sync_cases(scene, sim);
         self.sync_rider(scene, sim, rider, dt);
         self.sync_player(scene, sim, seats, board, &load, dt);
         self.sync_props(scene, sim);
@@ -848,7 +868,7 @@ mod tests {
     #[test]
     fn every_shipped_character_builds_and_a_skinned_one_starts_on_its_bind_pose() {
         let mut all: Vec<(&[Model], &[Bone])> = vec![(meshgen::player_models(), meshgen::player_bones())];
-        all.extend((0..meshgen::PERSON_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
+        all.extend((0..meshgen::PERSON_FOLK + meshgen::FOLK_COUNT).map(|i| (meshgen::person_models(i), meshgen::person_bones(i))));
         for (i, (models, bones)) in all.into_iter().enumerate() {
             let hs = person_surf(models, bones, Mat::Solid, vec![]);
             let mut scene = Scene::new();

@@ -1,0 +1,61 @@
+# How a fight reads and feels (fair-fight ring on the Fair Field): the HUD cut to one bar each in the bottom corners, the key strip in his first fight only; in slow motion a clean hit taken and one landed held by the hit-pause (box_hitstop) with the camera knocked along the blow, the other man's heavy punch showing its wind-up before it lands (box_foe_wind), a blocked one; a second bout without the key strip. The first half reads only fields the game has long had, so it can be run on an older build for a before and after
+time 15
+box venue fair
+cash 0
+wait 2.5
+hud on
+box bout brawler
+until bout == round 10
+wait 1.5
+shot hud-first-bout
+state first-bout
+# a hit taken, in slow motion: the picture holds on it
+speed 0.1
+box foe wind 1
+until box_taken >= 1 40
+burst hit-taken 3 0.02
+speed 1
+# his own: a few landed, then one in slow motion
+box auto on
+box edge 2.5
+until box_landed >= 2 30
+speed 0.1
+until box_landed >= 3 40
+burst hit-landed 3 0.02
+speed 1
+until bout_result == won 90
+wait 7
+box auto off
+box edge 1
+# --- from here, what the new fight shows (fields an older build does not have)
+# a second bout: the key strip is not shown again
+box bout boxer
+until bout == round 10
+wait 1.5
+shot hud-second-bout
+expect box_keys == false
+expect box_keys_shown == 1
+# his heavy punch, wound up: the elbow out, the shoulder back, before it lands
+speed 0.15
+until box_foe_wind >= 0.6 40
+shot telegraph
+state telegraph
+expect box_foe_move ~ o
+# a clean one landed: the picture held two to four frames
+box auto on
+until box_hitstop >= 2 40
+shot hit-pause
+state hit-pause
+expect box_hitstop <= 4
+until box_hitstop == 0 5
+shot after-the-pause
+# a blocked one: no hold, a duller knock
+until box_last ~ blocked 60
+shot blocked
+expect box_hitstop == 0
+speed 1
+box edge 2.5
+until bout_result != "" 90
+box auto off
+box edge 1
+expect dead == false

@@ -158,6 +158,12 @@ fn destinations() -> &'static Vec<(String, f32, f32)> {
                     let c = roads::poly_centroid(&a.poly);
                     v.push(("Coble Landing".to_string(), c[0], c[1]));
                 }
+                // the hills: The Quarry, by its car park where it has one
+                for h in &lay.hills {
+                    let park = lay.areas.iter().find(|a| a.name.starts_with("Quarry Car Park")).map(|a| roads::poly_centroid(&a.poly));
+                    let at = park.unwrap_or(h.c);
+                    v.push((h.name.clone(), at[0], at[1]));
+                }
             }
         }
         v

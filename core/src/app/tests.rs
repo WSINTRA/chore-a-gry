@@ -45,6 +45,58 @@ fn fixed_step_runs_the_same_whatever_the_frame_rate() {
     assert!(steady.starts_with("{\"t\":4.00,"), "four seconds of game time in 240 frames: {steady}");
 }
 
+/// The hit-pause in fixed-step mode (`?auto=test`): a heavy blow's three frames hold the world
+/// exactly three frames, whatever the frames really took, and the fourth steps it again; under
+/// `speed` it holds as much longer; and a real fight's clean blows set it (2 to 4 frames).
+#[test]
+fn the_hit_pause_holds_the_world_for_its_frames() {
+    let mut a = App::new(Caps::FULL);
+    a.fixed_step = true;
+    for _ in 0..3 {
+        a.frame(1.0 / 60.0);
+    }
+    let held = |a: &mut App, frames: usize, dt: f32| {
+        a.sim.boxing.hitstop = 3.0 * crate::fight::HITSTOP_FRAME;
+        let t0 = a.sim.time;
+        let mut still = 0;
+        for _ in 0..frames {
+            let t = a.sim.time;
+            a.frame(dt);
+            if a.sim.time == t {
+                still += 1;
+            }
+        }
+        assert!(a.sim.time > t0);
+        still
+    };
+    assert_eq!(held(&mut a, 6, 1.0 / 60.0), 3);
+    assert_eq!(held(&mut a, 6, 0.1), 3, "fixed step: the frame's real length does not matter");
+    a.time_scale = 0.25;
+    assert_eq!(held(&mut a, 20, 1.0 / 60.0), 12, "a quarter speed holds it four times as many frames");
+    a.time_scale = 1.0;
+    // a fight: every clean blow landed or taken holds it, none longer than four frames
+    a.command("box spar brawler 1");
+    a.command("box auto on");
+    a.command("box edge 2");
+    let (mut most, mut held_frames, mut blows) = (0.0f32, 0, 0);
+    let mut last = (0, 0);
+    for _ in 0..(60 * 25) {
+        a.frame(1.0 / 60.0);
+        most = most.max(a.sim.boxing.hitstop);
+        let now = (a.sim.boxing.landed, a.sim.boxing.taken);
+        if now != last {
+            blows += 1;
+            last = now;
+        }
+        if a.sim.boxing.hitstop > 0.0 {
+            held_frames += 1;
+        }
+    }
+    assert!(blows >= 3, "{blows} clean blows in 25 s");
+    assert!(held_frames >= blows, "{held_frames} frames held for {blows} blows");
+    assert!(most <= 4.0 * crate::fight::HITSTOP_FRAME + 1e-6 && most >= 2.0 * crate::fight::HITSTOP_FRAME - 1e-6, "the longest pause {} frames", most / crate::fight::HITSTOP_FRAME);
+}
+
 const HW_MJS: &str = include_str!("../../../harness/hw.mjs");
 
 /// The harness's reference, one file per subsystem (`harness/docs/*.md`): (file, text).
@@ -327,7 +379,102 @@ fn what_the_page_is_told_is_as_it_was() {
     // + the mouth rig M4-M6 (skeleton v3: `lip_u`, `lip_d`, `tongue`): `nodes` only, 3 more for
     // every skinned figure in every frame (the diff is 3 x (`humans` + him) throughout);
     // nothing else told changes
-    const GOLDEN: u64 = 0xf65fda438a5dd64c;
+    // + the story panel's `"staged":1` through a cut, a conversation or narration (the radio is
+    // silent under it, P53): 3 story panels in 01-out's opening cut carry it; with the field
+    // taken out of the dump the hash is the one before (0xf65fda438a5dd64c)
+    // + the run record (`record.rs`, the two narrators): the snapshot's new `record`,
+    // `gazette_n`, `gazette_pages`, `gazette_answers`, and the save's new `;rr=` (the record);
+    // and one save more, at frame 262, when his heat first rises from nothing (a police chase is
+    // recorded, and a change to the record is saved). With those four fields and `;rr=` taken out
+    // and that save not made, the stream hashes to the last golden (0xf65fda438a5dd64c) exactly;
+    // nothing else told changes
+    // + integration D, the two merged: with P53's `staged` the stream is the run record's plus
+    // that field (diffing TOLD_DUMP against P53's: the four snapshot fields, `;rr=` and the save
+    // at 262, nothing else)
+    // + fight readability (harness/tasks: the creative review's #15): the 530 frames up to the
+    // spar at frame 90 are told as they were; from frame 91 the fight camera is the new, closer
+    // one (`cam`, `cam_yaw`), the snapshot's new `box_foe_move box_foe_wind box_hitstop box_keys
+    // box_keys_shown box_story box_set` and the fight panel's `keys story set` are there all run,
+    // the cross and body shot wind up longer and a clean blow holds the world for 2-4 frames (so
+    // the snapshot's `t` runs that much behind the clock from the first one landed), the spar goes
+    // otherwise (`box_*`, the fight panel's `foe` and `gd`, `sfx` gains `punch` and `block`), the
+    // first fight's key strip marks the save dirty once more (`save` 5 -> 6, each with the new
+    // `bk=` and `bg=`), and the random draws after differ (`humans`, `cars`, `nodes`, `traps`,
+    // `trap_dist`, `parked_seen`, `bus_dist`, HUD `blips`, audio, radio, hooves). Compared
+    // field by field against the base's TOLD_DUMP: nothing differs before frame 91
+    // + integration D, fights over P53 and the run record: TOLD_DUMP against the run record
+    // merge's differs in exactly the fields the fights branch's own dump differs in against its
+    // base (from frame 91; the saves carry `bk=`, `bg=` and `rr=`, 6 -> 7 with the record's)
+    // + the ending's camp (the Raven Gill fold, the intake moved 8 m west up the ridge): the
+    // map's `places` outline of "Raven Gill Intake" only. The branch's own TOLD_DUMP against
+    // its base differs in that one line, frame 1's `places`; nothing else told changes
+    // + integration D, the camp over the fights: TOLD_DUMP against the fights merge's differs in
+    // that one `places` outline only
+    // + re-blessed on the polish branch (M10-M12, bench sitting): the merged base it starts from
+    // (integration B and the GPU quick wins) already told this; the branch's own TOLD_DUMP is
+    // byte for byte its base's (3,884 calls), so nothing here changes what is told
+    // (that note is wrong: the branch's TOLD_DUMP against its base 164e4be differs in the
+    // snapshot's new `story_mouth_px`, 0.0 all run, and in nothing else)
+    // + integration D, polish over the camp: TOLD_DUMP against the camp merge's differs in that
+    // `story_mouth_px` field only
+    // + townsfolk and the busker: the page is told a new `busker` panel every frame (`vol` 0,
+    // `pan` 0: nobody is busking where this run goes) and the snapshot carries `busker_d` (-1),
+    // `busker_vol`, `busker_pan`; passers-by and people at places are now and then one of the
+    // townsfolk of their district (`sim::folk_look`: their look, no random draw), so `nodes`
+    // differs (a pram, a trolley or a guitar on some), and the pensioners and mums walk slower
+    // (`sim::walk_pace`), so from the first such walker the people's places, the traffic that
+    // waits for them and the draws after differ (`humans`, `cars`, `traps`, the HUD's `blips`,
+    // the audio). The V29 fix (a pushing car stops for a kerb car square ahead) tells nothing new
+    // here: the hash is the same with and without it
+    // + integration D, the townsfolk over the shop fronts and Mallone's cast (the townsfolk's
+    // person models offset past the cast's, `PERSON_FOLK`; the V29 kerb-car rule kept as the
+    // traffic fix's own, every car right ahead stopping a pushing car): TOLD_DUMP against the shop
+    // merge's differs in the fields the branch's own differs in against its base (`busker` panel,
+    // `busker_*`, `nodes`, `cars`, `humans`, `blips`) and, as its note says, the audio: the siren's
+    // loudness for 14 frames from 316, the chasing police car held otherwise by the slower walkers
+    // + the stray dogs (`strays.rs`): the snapshot's twelve new fields (`strays`, `stray_dist`,
+    // `strays_off`, `strays_hit`, `stray_pops`, `stray_act`, `strays_barking`, `strays_chasing`,
+    // `strays_moving`, `stray_barks`, `stray_scatters`, `stray_chases`); no pack's haunt is near
+    // where this run goes, so they read 0 (-1, "") all run. TOLD_DUMP against its base (164e4be),
+    // line by line and field by field, differs in exactly these fields: `nodes`, the traffic and
+    // the people are byte-identical (the strays' own ids and dice draw nothing from theirs)
+    // + integration D, the strays over the townsfolk: TOLD_DUMP against the townsfolk merge's
+    // differs in the twelve new stray fields only, as the branch's own does against its base
+    // + visemes M3/M8: the snapshot's new read-only `lips` and `lips_other` (the gap between the
+    // middles of the lips, mm); with those two taken out of the snapshot the stream hashes to
+    // the last golden (0xf65fda438a5dd64c), so nothing else told changes (no take plays here)
+    // + integration D, the visemes over the tellings: TOLD_DUMP against the tellings merge's
+    // differs in the two new fields `lips` and `lips_other` only, as the branch's own does
+    // + play-as (09-the-horsebox, Sophi): the snapshot's new `story_me` ("ladjo" all run); the
+    // TOLD_DUMP against its base differs in that field only, in each of the 640 snapshots
+    // + integration D, the horsebox over the visemes: TOLD_DUMP against the visemes merge's
+    // differs in the new `story_me` ("ladjo" all run) only, as the branch's own does
+    // + "Till the fair" (story/director/days.rs, G7, G8): the snapshot's new `story_day
+    // story_daytext story_offer story_offers story_want story_want_x story_want_z story_bark`
+    // (empty or 0 all run) and `kit` (0); the save's new `kit=0`; the story panel's new `day`
+    // (""); the lent van's toast no longer names a giver ("HOT LOAD: A VAN LENT FOR 30% OF THE
+    // TAKE"). TOLD_DUMP against its base differs in exactly these and nothing else
+    // + integration D, the days over the horsebox: TOLD_DUMP against the horsebox merge's differs
+    // in the fields the branch's own differs in against its base (the snapshot's `story_day
+    // story_daytext story_offer story_offers story_want story_want_x story_want_z story_bark kit`,
+    // the story panel's `day`, the saves' `kit=`, the lent van's toast) and nothing else
+    // + The Quarry (harness/tasks/roseberry.md): frame 1's `places` (the hill's places, paths,
+    // car park and terrace; the farms moved; the lanes kept off the hill), and five authored
+    // roads more renumber the network's edges, on whose numbers the kerb cars, the traffic's
+    // routes and the lamps hang, so the run's draws differ from the first frames: the traffic
+    // and people about (`cars`, `nodes`, `humans`, `g*_dist`, `horse_dist`, `sheep_dist`,
+    // `bus_dist`, `parked_seen`, HUD `blips`, audio, `hooves`, radio), the spar (`box_*`, the
+    // fight panel, `sfx` thud and step) and one call more (3884). The branch's TOLD_DUMP against
+    // its base differs in those kinds of field
+    // + integration D, The Quarry over the rest: five authored roads more renumber the network's
+    // edges, as the branch says, and with them frame 1's `places` (lm, areas, net, names) and the
+    // draws hung on edge numbers (`props`, `parked`, `cars`, `humans`, `nodes`, blips, traffic and
+    // people after). On the merged line the same renumbering also moves the stray packs' haunts
+    // (one now near the Drovers: the `stray*` fields from frame 1) and, through the people and the
+    // spar, the hit-pause clock `t`, `box_*`, the gang's call and a constable later on: features
+    // the branch's base did not have. Every other field differs as in the branch's own TOLD_DUMP
+    // against its base (the ending's 97b4005)
+    const GOLDEN: u64 = 0x71bcc91ff33c81f4;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

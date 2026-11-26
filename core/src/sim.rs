@@ -21,6 +21,8 @@ pub(crate) mod parking;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
 mod way;
+#[cfg(test)]
+mod traffic_tests;
 
 // ---------------------------------------------------------------------------------------------
 // Data
@@ -64,6 +66,8 @@ pub enum Fx {
     Blood { p: V3 },
     Tracer { a: V3, b: V3, cop: bool },
     Sound { name: &'static str, vol: f32 },
+    /// A sound from somewhere about: how loud, and from which side of the camera (-1 left, 1 right).
+    SoundAt { name: &'static str, vol: f32, pan: f32 },
     Toast(String),
     Big(String, String),
     ClearBig,
@@ -88,6 +92,8 @@ pub struct Sim {
     pub(crate) heat: Heat,
     /// STORY HOOK: the police stood down, him shielded, and where he goes back to (police.rs).
     pub(crate) story: StoryHold,
+    /// PLAY-AS HOOK: Ladjo, put by while the player is somebody else (`Sim::play_as`).
+    pub(crate) kept: Option<Box<people::Kept>>,
     /// Seconds of the fade back in after going down (`down_fade`).
     wake_t: f32,
     pub(crate) cam: Cam,
@@ -101,6 +107,8 @@ pub struct Sim {
     pub(crate) horses: Vec<crate::animals::Horse>,
     pub(crate) sheep: Vec<crate::animals::Sheep>,
     pub(crate) courses: Vec<crate::animals::Course>,
+    /// The stray dogs of the terraces (see strays.rs).
+    pub(crate) strays: crate::strays::Strays,
     next_id: u32,
     /// STORY HOOK: stretches of road a story scene keeps clear (x, z, radius, traps only): no
     /// traffic is sent onto a road through one, nor passers-by, while it runs; with `traps only`,
@@ -137,6 +145,8 @@ pub struct Sim {
     pub(crate) gang: crate::gang::Gang,
     /// PREJUDICE HOOK: stop and search, shopkeepers, the Gazette (`prejudice.rs`).
     pub(crate) prej: crate::prejudice::Prejudice,
+    /// RECORD HOOK: what he did with his summer, for the Gazette and Abraham (`record.rs`).
+    pub(crate) record: crate::record::RunRecord,
     /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
     pub(crate) driven: Option<crate::driven::Driven>,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
@@ -190,6 +200,7 @@ impl Sim {
                 board: None,
                 perf: Default::default(),
                 moves: Default::default(),
+                look: None,
             },
             cars: vec![],
             humans: vec![],
@@ -202,6 +213,7 @@ impl Sim {
             heli: Heli::default(),
             heat: Heat::default(),
             story: StoryHold::default(),
+            kept: None,
             wake_t: 0.0,
             cam: Cam { yaw: -PI / 2.0, pitch: 0.28, pos: v3(-65.0, 3.0, 14.5), target: v3(-70.4, 1.6, 14.5), dist: 5.2, idle: 9.0, shake: 0.0, fov: 58f32.to_radians(), lift: 0.0 },
             fx: vec![],
@@ -212,6 +224,7 @@ impl Sim {
             horses: vec![],
             sheep: vec![],
             courses: vec![],
+            strays: Default::default(),
             next_id: 1,
             closed: vec![],
             keep_clear: vec![],
@@ -232,6 +245,7 @@ impl Sim {
             boxing: Default::default(),
             gang: Default::default(),
             prej: Default::default(),
+            record: Default::default(),
             driven: None,
             stealth: Default::default(),
             parking: Default::default(),
@@ -1431,7 +1445,7 @@ mod tests {
     }
 
     /// The traffic runs past the Post Office and round the streets behind it without crashing:
-    /// three minutes of it, from two seeds, watched from where he walks by in 08's search, and
+    /// three minutes of it, from eight seeds, watched from where he walks by in 08's search, and
     /// none of it hurt by a wall or by another car on the move. A pile-up burned there over the
     /// search (P24) with heat and cops at 0. The Post Office's two parades were square to the
     /// map, not to its site (`town::centre_block`): the back one stood across Dorman Street's
@@ -1440,37 +1454,28 @@ mod tests {
     /// (`world::through_neighbors` let any car into a dead end) turned round and round at its
     /// end into each other, and at the right-angled bend from Dorman Street into Lowther Street
     /// the way through was a quarter circle under three metres across that no car could hold
-    /// (`Net::bend_back`): they ran wide into the other lane and into each other, and a car
-    /// that is hit panics and races off at 24 m/s into the next. (A brush with a car left at
-    /// the kerb is `sim/parking.rs`'s, and is told apart.)
+    /// (`Net::bend_back`): they ran wide into the other lane and into each other.
+    ///
+    /// It ran clean from two seeds and then failed on changes that had nothing to do with it (a
+    /// board outside a shop, one more front in a list) because the traffic was chaotic: a car
+    /// held up six seconds pushed on at full speed into whatever it had waited behind, two cars
+    /// that reached a crossroads together went into it together, cars set off into dead ends
+    /// and round a hairpin over a wedge of houses, backed out at 8 m/s into walls, and a car that
+    /// was hit raced off at 24 m/s past everything into the next. `sim/traffic_tests.rs` tells
+    /// every crash in many seeds (`traffic_sweep`); this holds eight of them. (A brush with a car
+    /// left at the kerb is `sim/parking.rs`'s, and is told apart.)
     #[test]
     fn the_traffic_runs_by_the_post_office_without_crashing() {
-        let (x, z) = (-496.0f32, -573.0f32);
-        let mut hits: Vec<(u32, f32, f32)> = vec![];
-        let mut kerb: Vec<(u32, f32, f32)> = vec![];
-        for seed in [8u32, 24] {
-            let mut s = Sim::new(seed);
-            s.stand(x, z, 0.0);
-            let inp = Input::default();
-            for _ in 0..180 * 60 {
-                s.step(&inp, 1.0 / 60.0);
-                // (hurt: knocked below what it was built with, burning or burnt out)
-                for c in s.cars.iter().filter(|c| c.driver == Driver::Ai && (c.hp < c.kind.spec().hp - 0.5 || c.burn >= 0.0 || c.wreck) && (c.x - x).hypot(c.z - z) < 90.0) {
-                    let id = c.id + seed * 100_000;
-                    if hits.iter().chain(&kerb).any(|h| h.0 == id) {
-                        continue;
-                    }
-                    let at_kerb = s.cars.iter().any(|o| o.asleep && o.id != c.id && (o.x - c.x).hypot(o.z - c.z) < 4.0);
-                    if at_kerb { kerb.push((id, c.x, c.z)) } else { hits.push((id, c.x, c.z)) }
-                }
-            }
+        use traffic_tests::{traffic_run, POST_OFFICE};
+        let seeds = [8u32, 24, 1, 22, 29, 85, 134, 211];
+        let all: Vec<traffic_tests::Crash> = std::thread::scope(|sc| {
+            let hs: Vec<_> = seeds.iter().map(|&k| sc.spawn(move || traffic_run(k, POST_OFFICE.0, POST_OFFICE.1, 180))).collect();
+            hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        for c in &all {
+            println!("{c}");
         }
-        for h in &kerb {
-            println!("brushed a car at the kerb at {:.1}, {:.1} ({:?})", h.1, h.2, crate::world::street_at(h.1, h.2));
-        }
-        for h in &hits {
-            println!("a car hurt at {:.1}, {:.1} ({:?})", h.1, h.2, crate::world::street_at(h.1, h.2));
-        }
-        assert!(hits.is_empty(), "{} cars of the traffic hurt by the Post Office", hits.len());
+        let hits = all.iter().filter(|c| c.near && !c.kerb).count();
+        assert!(hits == 0, "{hits} cars of the traffic hurt by the Post Office");
     }
 }

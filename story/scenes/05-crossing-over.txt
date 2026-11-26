@@ -12,7 +12,8 @@ title "Crossing over"
 act 2
 beat 5
 draft
-needs 04-the-old-man
+# the week before the fair (director/days.rs): on Wednesday's evening, after days of the trap's use
+needs 04-the-old-man flag:evening.wed
 time 19.5
 start edge
 

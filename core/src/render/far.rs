@@ -48,7 +48,7 @@ impl Far {
         let fresh = self.tile != Some(tile);
         if fresh {
             self.tile = Some(tile);
-            self.cells.retain(|k, _| (k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE);
+            self.cells.retain(|k, _| ((k.0 - mid.0).abs() <= FAR_R + FAR_TILE && (k.1 - mid.1).abs() <= FAR_R + FAR_TILE) || crate::town::hill_cells().contains(k));
             let mut ground = Parts::default();
             let (mut hard, mut soft, mut lit, mut lit_soft) = (Geo::default(), Geo::default(), Geo::default(), Geo::default());
             let id = Matrix4::identity();
@@ -63,6 +63,18 @@ impl Far {
                         lit_soft.append(&c.lit_soft, &id);
                     }
                 }
+            }
+            // the hills beyond the square (`town::hill_cells`): their ground and their rock, so
+            // that The Quarry stands on the skyline from anywhere in town (from the pier it is
+            // 2.3 km off)
+            for &(ci, cj) in crate::town::hill_cells() {
+                if (ci - mid.0).abs() < FAR_R && (cj - mid.1).abs() < FAR_R {
+                    continue;
+                }
+                let c = self.cells.entry((ci, cj)).or_insert_with(|| crate::town::far_cell(ci, cj));
+                far_ground(&mut ground, ci, cj, c.inner);
+                hard.append(&c.hard, &id);
+                soft.append(&c.soft, &id);
             }
             for g in [&mut hard, &mut soft, &mut lit, &mut lit_soft] {
                 g.uv_fix = None;

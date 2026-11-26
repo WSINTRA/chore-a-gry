@@ -123,6 +123,78 @@ pub enum HKind {
 /// `meshgen::CAST_MODELS` (`render::ped_model`).
 pub const NAMED_LOOK: u32 = 1 << 30;
 
+/// A `Human::look` with both these bits set is one of the townsfolk (`meshgen::FOLK`), by the
+/// index in its low byte; the next byte picks the height (`render::ped_model`). (The named-cast
+/// bit is one of them, so no random look is one: `spawn_human` leaves it out.)
+pub const FOLK_LOOK: u32 = NAMED_LOOK | 1 << 29;
+
+/// The look of townsfolk `k` (`meshgen::FOLK`), its height from `look`.
+pub fn folk(k: usize, look: u32) -> u32 {
+    FOLK_LOOK | ((look >> 8) & 0xff) << 8 | k as u32
+}
+
+/// Which of the townsfolk a look is, if it is one.
+pub fn folk_of(look: u32) -> Option<usize> {
+    (look & FOLK_LOOK == FOLK_LOOK).then(|| (look & 0xff) as usize % crate::meshgen::FOLK_COUNT)
+}
+
+/// Who walks the pavements where: a passer-by's random look (`spawn_human`) turned, now and then,
+/// into one of the townsfolk who belong to that part of the town, or into a working man where the
+/// works and the docks are. Pensioners and women with their shopping about the shops, mums with
+/// prams on the estates and terraces, the postman everywhere houses are, teenagers on the estates
+/// and in town. Decided by the look itself (no draw from the game's random numbers), so a place
+/// keeps its mix whoever comes.
+pub fn folk_look(look: u32, x: f32, z: f32) -> u32 {
+    use crate::meshgen::*;
+    use crate::roads::layout::Pattern;
+    let n = crate::roads::net();
+    let lay = &n.layout;
+    // (the docks are an area of their own, not a district)
+    let docks = lay.areas.iter().any(|a| matches!(a.kind.as_str(), "docks" | "quay" | "works") && (crate::roads::poly_contains(&a.poly, [x, z]) || crate::roads::poly_dist(&a.poly, [x, z]) < 60.0));
+    let pattern = lay.district_at([x, z]).map(|d| lay.districts[d].pattern);
+    // (what of the look is left after the model and the height: the same person, the same choice)
+    let roll = look.wrapping_mul(0x9e37_79b9) >> 24;
+    let pick = |w: &[(usize, u32)]| {
+        let total: u32 = w.iter().map(|q| q.1).sum();
+        let mut r = (look >> 16) % total.max(1);
+        for (k, n) in w {
+            if r < *n {
+                return Some(*k);
+            }
+            r -= n;
+        }
+        None
+    };
+    // (chance out of 256 that a passer-by here is one of the townsfolk, and which)
+    let (chance, mix): (u32, &[(usize, u32)]) = match pattern {
+        _ if docks => return if roll < 110 { look - look % 10 + 7 } else if roll < 140 { folk(FOLK_POSTIE, look) } else { look },
+        Some(Pattern::Works) => return if roll < 90 { look - look % 10 + 7 } else { look },
+        Some(Pattern::Centre) => (110, &[(FOLK_PENSIONER, 4), (FOLK_HEADSCARF, 3), (FOLK_MUM, 2), (FOLK_GOTH, 2), (FOLK_POSTIE, 1)]),
+        Some(Pattern::Terraces) => (95, &[(FOLK_PENSIONER, 3), (FOLK_HEADSCARF, 3), (FOLK_MUM, 3), (FOLK_POSTIE, 2), (FOLK_GOTH, 1)]),
+        Some(Pattern::Estate | Pattern::Avenues | Pattern::Towers) => (95, &[(FOLK_MUM, 4), (FOLK_GOTH, 2), (FOLK_PENSIONER, 2), (FOLK_POSTIE, 2), (FOLK_HEADSCARF, 1)]),
+        Some(Pattern::Front) => (70, &[(FOLK_PENSIONER, 4), (FOLK_MUM, 2), (FOLK_GOTH, 1)]),
+        Some(Pattern::Closes | Pattern::Village) => (70, &[(FOLK_PENSIONER, 3), (FOLK_POSTIE, 2), (FOLK_MUM, 1)]),
+        None => (40, &[(FOLK_PENSIONER, 1), (FOLK_POSTIE, 1)]),
+    };
+    match pick(mix) {
+        Some(k) if roll < chance => folk(k, look),
+        _ => look,
+    }
+}
+
+/// How fast somebody of this look walks, as a share of the usual: a pram or a trolley to push or
+/// pull, or the years, slow them down.
+pub fn walk_pace(look: u32) -> f32 {
+    use crate::meshgen::*;
+    match folk_of(look) {
+        Some(FOLK_PENSIONER) => 0.62,
+        Some(FOLK_MUM) => 0.78,
+        Some(FOLK_HEADSCARF) => 0.85,
+        Some(FOLK_POSTIE) => 1.08,
+        _ => 1.0,
+    }
+}
+
 #[derive(Default)]
 pub struct Human {
     pub(crate) id: u32,
@@ -202,6 +274,22 @@ pub struct Player {
     pub(crate) perf: crate::gesture::Perform,
     /// MOVES: sprint, jump and roll state (`sim/moves.rs`).
     pub(crate) moves: moves::Moves,
+    /// PLAY-AS HOOK: whom the player is: `None` Ladjo, else a story character's own look
+    /// (`NAMED_LOOK | model`), drawn on the shared rig with the same controls (`Sim::play_as`).
+    pub(crate) look: Option<u32>,
+}
+
+/// PLAY-AS HOOK: what is kept of Ladjo while the player is somebody else, and given back to him
+/// when he is Ladjo again: where he was, his health, his money, his guns, the police's
+/// interest in him. (Whoever he plays begins with none of it: no money, no guns, no heat.)
+pub(crate) struct Kept {
+    at: (f32, f32, f32, f32),
+    hp: f32,
+    armor: f32,
+    pub(crate) cash: i64,
+    weapon: usize,
+    ammo: [i32; 4],
+    heat: Heat,
 }
 
 /// Walk-cycle phase advance in radians per metre: short quick steps at a stroll, long strides at a
@@ -217,6 +305,61 @@ pub fn gait_rate(speed: f32) -> f32 {
 }
 
 impl Sim {
+    /// PLAY-AS HOOK: the player becomes somebody else (`Some(look)`, a story character's own
+    /// look) or Ladjo again (`None`), with the same controls, HUD and camera. Ladjo's own state
+    /// is kept (`Kept`) the first time he is left and given back, where he was, when he is
+    /// played again. Out of any vehicle either way. (The story's director does this under a dip
+    /// to black: `play` in a scene.)
+    pub fn play_as(&mut self, look: Option<u32>) {
+        if look == self.player.look {
+            return;
+        }
+        if let Some(i) = self.player_car() {
+            if self.cars[i].driver == Driver::Player {
+                self.cars[i].driver = Driver::None;
+            }
+            self.cars[i].hb = true;
+        }
+        let p = &mut self.player;
+        p.car = None;
+        p.rag = None;
+        p.board = None;
+        p.dead = false;
+        p.speed = 0.0;
+        p.aim_t = 0.0;
+        p.perf = Default::default();
+        match (p.look.is_none(), look) {
+            // Ladjo leaves: his things are put by
+            (true, Some(_)) => {
+                self.kept = Some(Box::new(Kept { at: (p.x, p.z, p.y, p.heading), hp: p.hp, armor: p.armor, cash: p.cash, weapon: p.weapon, ammo: p.ammo, heat: std::mem::take(&mut self.heat) }));
+                p.hp = 100.0;
+                p.armor = 0.0;
+                p.cash = 0;
+                p.weapon = 0;
+                p.ammo = [-1, 0, 0, 0];
+            }
+            // back to him: as he was, where he was
+            (false, None) => {
+                if let Some(k) = self.kept.take() {
+                    (p.x, p.z, p.y, p.heading) = k.at;
+                    p.hp = k.hp;
+                    p.armor = k.armor;
+                    p.cash = k.cash;
+                    p.weapon = k.weapon;
+                    p.ammo = k.ammo;
+                    self.heat = k.heat;
+                    self.world.ensure(p.x, p.z, 10_000);
+                    self.absorb_fresh_cells();
+                } else {
+                    self.heat = Heat::default();
+                }
+            }
+            // one somebody else to another: only the look changes
+            _ => {}
+        }
+        self.player.look = look;
+    }
+
     pub fn spawn_human(&mut self, kind: HKind, x: f32, z: f32) -> usize {
         let id = self.id();
         // (never with the named-cast bit: half the town walked about as the story's people, a
@@ -702,7 +845,7 @@ impl Sim {
                 Self::next_target(&mut self.rng, h);
                 Self::move_human(&self.world, h, 0.0, 0.0, dt);
             } else {
-                let sp = 1.5 + (h.id % 5) as f32 * 0.12;
+                let sp = (1.5 + (h.id % 5) as f32 * 0.12) * walk_pace(h.look);
                 let (ux, uz) = Self::steer_clear(&self.world, h, dx / d, dz / d, dt);
                 Self::move_human(&self.world, h, ux * sp, uz * sp, dt);
             }
@@ -818,7 +961,7 @@ impl Sim {
                             self.cars[ci].vx *= 0.96;
                             self.cars[ci].vz *= 0.96;
                             self.snd("thud", hx, hz, 1.0);
-                            self.hurt_human(hi, (relv - 3.0) * 7.0, by_player, vx * 0.9 + nx * 3.0, vz * 0.9 + nz * 3.0);
+                            self.hurt_human(hi, (relv - 3.0) * 7.0, by_player, vx * 0.9 + nx * 3.0, vz * 0.9 + nz * 3.0, crate::record::Harm::Motor);
                             self.knock_human(hi, 1.6 + relv * 0.08);
                         } else if relv <= 5.0 && self.humans[hi].kind == HKind::Ped && self.humans[hi].panic <= 0.0 && relv > 1.0 {
                             self.humans[hi].panic = 3.0;

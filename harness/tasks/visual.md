@@ -426,6 +426,10 @@ are not listed here.
   seeds 14 and 15 of 16: a car turning round in the dead end of Back Staithe Street hits kerb cars.
   The town branch alone failed 6 of 16; the parked branch alone none. Fixed when: all 16 seeds pass
   and no kerb car is hit by traffic turning in a dead end.
+  (2026-11-25, townsfolk: with the slower pram and trolley walkers the test's own seed hit it too,
+  a Mini pushing on (`Ai::ignore`) in the dead end into a Hatch at -93, -673. A car pushing past
+  what holds it up now still stops for a kerb car square ahead of it (`sim/cars.rs`); the test
+  passes again. The 16-seed sweep has not been re-run.)
 - [ ] **V30 The police car's light bar throws a white wedge of light up the house wall at night.**
   The GPU probe's estate-night shot (Keld Road at 22:00, a police car beside his hatchback:
   `node gpu/gpuprobe.mjs`, spot `estate-night`), `harness/out/gpu/base720/shots/estate-night.png`:

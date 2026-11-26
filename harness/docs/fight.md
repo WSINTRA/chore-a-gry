@@ -21,3 +21,13 @@ still in it), `box_turns` (of them, those whose turn it is), `box_foe box_foe_st
 box_foe_daze box_foe_dist box_foe_down` (the man he is squared up to: style and state), `box_kos
 box_landed box_taken`, `box_wins box_losses` (fair fights), `box_street` (seconds of street fight),
 `bout` (`gather round count won lost`, `""` for none), `bout_count`, `bout_result`, `onlookers`.
+
+Readability (`fight.rs`, `boxing.rs`): `box_foe_move` (the punch the man he is squared up to is
+throwing) and `box_foe_wind` (how far into the wind-up of a heavy one he is, 0..1: the cross, hook
+and body shot each show one for about 0.25 to 0.35 s before they land), `box_hitstop` (frames of
+the hit-pause left: a clean jab holds the picture 2 frames, a heavy 3, a knockdown 4; `App::frame`
+does not step the world while it lasts, so under `speed` it lasts as much longer),
+`box_keys` (this fight shows the key strip: his first, or the first after twenty minutes of play
+without one) and `box_keys_shown` (fights it has been shown in; the save keeps it, with the time
+since his last fight), `box_story` (a story scene's fight: the page shows no map and only the
+fight's bars) and `box_set` (its set piece: a scene's `backdrop`, the viaduct's lit town).

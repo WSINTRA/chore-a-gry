@@ -60,6 +60,15 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
         "mount" => d.mount(sim, a(1)),
         "book" => d.book = a(1) != "off",
         "linedur" => d.take_length(a(1), a(2).parse().unwrap_or(0.0)),
+        // the week before the fair (director/days.rs): the calendar on a day, an errand begun or
+        // the night slept where he stands (as F at its place does), where `story goto` goes
+        "days" => d.set_day(sim, a(1)),
+        "errand" => match data::story().scene_index(a(1)).filter(|i| data::story().scenes[*i].errand) {
+            Some(i) => d.begin_errand(sim, i),
+            None => d.errors.push(format!("story errand: no errand {}", a(1))),
+        },
+        "sleep" => d.sleep(),
+        "want" => d.set_want(sim, a(1)),
         _ => return false,
     }
     true
@@ -72,7 +81,7 @@ pub fn command(d: &mut Director, sim: &mut Sim, args: &[&str]) -> bool {
 pub(crate) struct Scenes;
 
 /// The snapshot fields of `Director::snapshot` (harness/docs/story.md).
-const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors"];
+const SNAPSHOT_KEYS: &[&str] = &["story_scene", "story_stage", "story_stage_id", "story_n", "story_mode", "story_cut", "story_shot", "story_line", "story_text", "story_flags", "story_known", "story_words", "story_done", "story_control", "story_errors", "story_mouth_px", "story_me", "story_day", "story_daytext", "story_offer", "story_offers", "story_want", "story_want_x", "story_want_z", "story_bark"];
 
 impl crate::feature::Feature for Scenes {
     fn name(&self) -> &'static str {
@@ -91,8 +100,10 @@ impl crate::feature::Feature for Scenes {
         SNAPSHOT_KEYS
     }
 
-    fn snapshot(&self, _sim: &Sim, story: &Director) -> String {
-        story.snapshot()
+    fn snapshot(&self, sim: &Sim, story: &Director) -> String {
+        // (PLAY-AS HOOK: whom the player is: the cast member with his look, Ladjo by default)
+        let me = sim.player.look.and_then(|l| data::story().cast.iter().find(|c| c.look == data::Look::Ped(l))).map_or("ladjo", |c| c.id.as_str());
+        format!("{},\"story_me\":\"{}\"", story.snapshot(), me)
     }
 
     /// What the director asked for this frame: the hour, a take, music, a sound.
@@ -485,6 +496,10 @@ cut look
             Ok(n) => println!("mouth tracks: {n} takes -> story/mouth/tracks.txt"),
             Err(e) => println!("mouth tracks not made ({e}): story/mouth/tracks.txt left as it was"),
         }
+        // the viseme tracks are made by Rhubarb (harness/remote.sh lipsync), not here: say which takes lack one
+        let ids: Vec<&str> = takes.iter().filter_map(|f| f.rsplit_once('.')).filter(|(id, ext)| !id.contains('/') && ["wav", "ogg", "opus", "mp3", "m4a", "flac"].contains(ext)).map(|p| p.0).collect();
+        let missing: Vec<&&str> = ids.iter().filter(|id| !mouth::has_visemes(id)).collect();
+        println!("viseme tracks: {} of {} takes{}", ids.len() - missing.len(), ids.len(), if missing.is_empty() { String::new() } else { format!(" (run harness/remote.sh lipsync for {})", missing.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(" ")) });
         println!("story: {} scenes, {} lines, {} takes recorded, {} files written, {} warnings", story.scenes.len(), story.scenes.iter().map(|s| s.lines().len()).sum::<usize>(), takes.len(), outputs.len(), report.issues.len());
     }
 }

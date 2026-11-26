@@ -735,8 +735,159 @@ def beacon():
     return (3.0, 3.0, 0.7), 256
 
 
+def fig8(u):
+    """Half the width of a guitar's body `u` metres along it (the lower bout at -0.10, the waist
+    near 0.065, the upper bout at 0.17)."""
+    c = lambda c0, r: math.sqrt(max(r * r - (u - c0) ** 2, 0.0))
+    return max(c(-0.10, 0.20), c(0.17, 0.145), 0.004)
+
+
+def fig8_slab(name, mat, frame, w0, w1, grow=0.0, n=26, scale=1.0, caps=(True, True), mat_cap=None):
+    """A guitar-shaped slab: `frame` (origin, along, across, out) places the body's plane; it runs
+    from `w0` to `w1` out of it. Built as strips across the outline (the shape is one bout after
+    another along its length), so the faces of the caps are never concave."""
+    o, L, V, N = (Vector(v) for v in frame)
+    us = [lerp(-0.30, 0.315, (1 - math.cos(PI * i / n)) / 2) for i in range(n + 1)]
+    at = lambda u, s, w: o + L * (u * scale) + V * (s * (fig8(u) * scale + grow)) + N * w
+    bm = bmesh.new()
+    rings = []
+    for w in (w0, w1):
+        rings.append([bm.verts.new(at(u, 1, w)) for u in us] + [bm.verts.new(at(u, -1, w)) for u in us[::-1]])
+    m = len(rings[0])
+    for j in range(m):
+        bm.faces.new((rings[0][j], rings[0][(j + 1) % m], rings[1][(j + 1) % m], rings[1][j]))
+    for k_, ring in enumerate(rings):
+        if not caps[k_]:
+            continue
+        for i in range(n):
+            a, b = ring[i], ring[i + 1]
+            c, d = ring[m - 2 - i], ring[m - 1 - i]
+            try:
+                bm.faces.new((a, b, c, d) if k_ else (d, c, b, a))
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    pk.orient(bm, o + N * (w0 + w1) / 2)
+    ob = k._add(name, bm, mat, smooth=True)
+    k.sharp(ob, 50)
+    return ob
+
+
+def folk():
+    """What the townsfolk of assets/people.py carry that the game holds for them, each a part
+    about its own origin (`meshgen::folk_props`): `pram` (a navy pram pushed by its handle: the
+    origin on the ground under the middle of the bar, the pram ahead of it, -y), `shoptrolley` (a
+    tartan shopping trolley pulled along tilted back on its wheels: the origin on the ground under
+    the grip, the wheels behind, +y), `guitar` (an acoustic guitar where a man of the skeleton
+    holds it to play, in his own space: the origin is his feet) and `case` (its case lying open on
+    the pavement, coins in it: the origin under its middle, the length along x)."""
+    chrome = paint("chrome", (0.55, 0.56, 0.58), [rust((0, 0, 0.2), (0.6, 0.6, 0.25), a=0.3, scale=30.0)], mottle=0.1, rough=0.25, surf="metal")
+    rubber = paint("rubber", (0.025, 0.025, 0.025), grime(0.1, 0.5), mottle=0.2, rough=0.8)
+    # -- the pram
+    k.set_part("pram", (0, 0, 0))
+    navy = (0.02, 0.03, 0.09)
+    hoodm = paint("pramhood", navy, [zband(0.80, 0.83, (0.45, 0.45, 0.48), soft=0.2)], weave=0.15, period=0.003, mottle=0.08, wear=0.1, rough=0.7)
+    bodym = paint("prambody", navy, [zband(0.76, 0.79, (0.45, 0.45, 0.48), soft=0.2)] + grime(0.5, 0.25), weave=0.15, period=0.003, mottle=0.08, wear=0.1, rough=0.7)
+    k.tube("pram_bar", [(-0.22, 0.0, 1.00), (0.22, 0.0, 1.00)], 0.014, paint("foam", (0.03, 0.03, 0.03), rough=0.9), segs=6, side=(0, 1, 0))
+    for s in (1, -1):
+        k.tube("pram_frame", [(s * 0.22, 0.0, 1.00), (s * 0.22, -0.16, 0.66), (s * 0.23, -0.30, 0.20)], 0.010, chrome, segs=5, side=(1, 0, 0))
+        k.tube("pram_frame", [(s * 0.22, -0.16, 0.66), (s * 0.21, -0.55, 0.40), (s * 0.20, -0.86, 0.16)], 0.009, chrome, segs=5, side=(1, 0, 0))
+        k.tube("pram_frame", [(s * 0.23, -0.30, 0.20), (s * 0.21, -0.55, 0.40)], 0.008, chrome, segs=4, side=(1, 0, 0))
+        k.cyl("pram_wheel", 0.17, 0.035, (s * 0.255, -0.30, 0.17), rubber, rot=(0, PI / 2, 0), segs=18)
+        k.cyl("pram_hub", 0.11, 0.038, (s * 0.255, -0.30, 0.17), chrome, rot=(0, PI / 2, 0), segs=10)
+        k.cyl("pram_wheel", 0.12, 0.03, (s * 0.225, -0.86, 0.12), rubber, rot=(0, PI / 2, 0), segs=14)
+        k.cyl("pram_hub", 0.075, 0.032, (s * 0.225, -0.86, 0.12), chrome, rot=(0, PI / 2, 0), segs=8)
+    k.tube("pram_axle", [(-0.25, -0.30, 0.17), (0.25, -0.30, 0.17)], 0.008, chrome, segs=4, side=(0, 1, 0))
+    k.tube("pram_axle", [(-0.22, -0.86, 0.12), (0.22, -0.86, 0.12)], 0.008, chrome, segs=4, side=(0, 1, 0))
+    # the body: a deep boat of navy cloth on the frame, a blanket in it, the hood up at the back
+    rings = []
+    for y, hz, f in ((-0.22, 0.30, 0.82), (-0.30, 0.34, 0.97), (-0.50, 0.35, 1.0), (-0.72, 0.33, 0.97), (-0.84, 0.25, 0.80), (-0.88, 0.18, 0.55)):
+        ring = []
+        for j in range(12):
+            th = j / 12 * 2 * PI
+            c, s_ = math.cos(th), math.sin(th)
+            ring.append((0.205 * f * pk.sgn(c) * abs(c) ** 0.6, y, 0.62 + hz * 0.5 * pk.sgn(s_) * abs(s_) ** 0.7))
+        rings.append(ring)
+    loft("pram_body", rings, bodym, centre=(0, -0.55, 0.62))
+    k.box("pram_blanket", (0.30, 0.30, 0.025), (0, -0.66, 0.785), paint("blanket", (0.62, 0.58, 0.40), weave=0.3, period=0.004, rough=0.95), bevel=0.012)
+    rows = []
+    for i in range(6):
+        y = lerp(-0.24, -0.56, i / 5)
+        sc = lerp(1.0, 0.92, i / 5)
+        rows.append([(0.205 * sc * math.cos(t), y, 0.78 + 0.30 * sc * math.sin(t)) for t in [PI * j / 10 for j in range(11)]])
+    k.grid("pram_hood", rows, hoodm, thickness=0.008)
+    # -- the shopping trolley, tilted back on its wheels as it is pulled
+    k.set_part("shoptrolley", (0, 0, 0))
+    axle = Vector((0.0, 0.67, 0.10))
+    grip = Vector((0.0, 0.0, 0.77))
+    along = (grip - axle).normalized()
+    up = Vector((0.0, -along.z, along.y)) * -1      # out of the frame, upwards
+    tilt = math.atan2(-along.y, along.z)
+    tart = paint("tartan", (0.30, 0.02, 0.025), stripes=[dict(axis="x", period=0.08, duty=0.30, col=(0.02, 0.05, 0.03), a=0.85), dict(axis="z", period=0.08, duty=0.30, col=(0.02, 0.05, 0.03), a=0.85),
+                                                        dict(axis="x", period=0.08, duty=0.06, phase=0.5, col=(0.55, 0.45, 0.10), a=0.7), dict(axis="z", period=0.08, duty=0.06, phase=0.5, col=(0.55, 0.45, 0.10), a=0.7),
+                                                        dict(axis="z", period=0.08, duty=0.10, phase=0.25, col=(0.02, 0.03, 0.10), a=0.6)],
+                 weave=0.25, period=0.003, wear=0.15, rough=0.85)
+    bag_c = axle + along * 0.40 + up * 0.13
+    k.box("trolley_bag", (0.32, 0.22, 0.54), tuple(bag_c), tart, rot=(tilt, 0, 0), bevel=0.03)
+    k.box("trolley_lid", (0.30, 0.20, 0.04), tuple(axle + along * 0.68 + up * 0.13), paint("tlid", (0.02, 0.02, 0.02), rough=0.6), rot=(tilt, 0, 0), bevel=0.012)
+    for s in (1, -1):
+        k.tube("trolley_rail", [tuple(axle + Vector((s * 0.15, 0, 0))), tuple(grip + Vector((s * 0.12, 0, 0)) - along * 0.02)], 0.009, chrome, segs=5, side=(1, 0, 0))
+        k.cyl("trolley_wheel", 0.10, 0.04, tuple(axle + Vector((s * 0.19, 0, 0))), rubber, rot=(0, PI / 2, 0), segs=14)
+        k.cyl("trolley_hub", 0.05, 0.044, tuple(axle + Vector((s * 0.19, 0, 0))), paint("thub", (0.5, 0.5, 0.5), rough=0.4), rot=(0, PI / 2, 0), segs=8)
+    k.tube("trolley_axle", [tuple(axle + Vector((-0.19, 0, 0))), tuple(axle + Vector((0.19, 0, 0)))], 0.008, chrome, segs=4, side=(0, 1, 0))
+    k.tube("trolley_grip", [tuple(grip + Vector((-0.13, 0, 0))), tuple(grip + Vector((0.13, 0, 0)))], 0.015, paint("tgrip", (0.02, 0.02, 0.02), rough=0.7), segs=6, side=(0, 1, 0))
+    k.box("trolley_foot", (0.26, 0.10, 0.012), tuple(axle + along * 0.05 + up * 0.03 - Vector((0, 0.05, 0))), chrome, rot=(tilt, 0, 0))
+    # -- the guitar, where the busker holds it (his space: x his left, -y his front, up z)
+    k.set_part("guitar", (0, 0, 0))
+    a = math.radians(24.0)
+    C = Vector((-0.05, -0.215, 1.03))
+    L = Vector((math.cos(a), 0.0, math.sin(a)))
+    V = Vector((-math.sin(a), 0.0, math.cos(a)))
+    N = Vector((0.0, -1.0, 0.0))
+    top = paint("gtop", (0.45, 0.28, 0.10), [{"c": tuple(C + L * 0.085), "r": (0.040, 0.06, 0.040), "col": (0.01, 0.008, 0.006), "a": 1.0, "soft": 0.08},     # the sound hole
+                                              {"c": tuple(C + L * 0.085), "r": (0.049, 0.06, 0.056), "col": (0.06, 0.03, 0.01), "a": 0.9, "soft": 0.15},
+                                              {"c": tuple(C + L * -0.11), "r": (0.02, 0.06, 0.045), "col": (0.04, 0.02, 0.01), "a": 0.95, "soft": 0.2},        # the bridge
+                                              {"c": tuple(C + L * 0.02 + V * -0.10), "r": (0.07, 0.06, 0.05), "col": (0.20, 0.10, 0.03), "a": 0.5, "soft": 1.0}],  # worn by the strumming
+               mottle=0.06, mottle_scale=40.0, rough=0.35, streak=0.25, streak_scale=60.0)
+    sides = paint("gside", (0.12, 0.055, 0.02), mottle=0.1, rough=0.35)
+    G = 0.82        # (a dreadnought's body is half a metre long)
+    fig8_slab("guitar_body", sides, (C, L, V, N), -0.050, 0.050, caps=(True, False), scale=G)
+    fig8_slab("guitar_top", top, (C, L, V, N), 0.050, 0.054, grow=-0.002, scale=G)
+    neck_c = C + L * 0.47 + N * 0.035
+    k.box("guitar_neck", (0.44, 0.026, 0.05), tuple(neck_c), paint("gneck", (0.05, 0.025, 0.012), stripes=[dict(axis="x", period=0.035, duty=0.06, col=(0.45, 0.45, 0.42), a=0.7)], rough=0.5), rot=(0, -a, 0))
+    k.box("guitar_head", (0.17, 0.02, 0.085), tuple(C + L * 0.75 + N * 0.030), paint("ghead", (0.03, 0.015, 0.01), rough=0.4), rot=(0, -a, 0), bevel=0.006)
+    for i in range(6):
+        k.tube("guitar_string", [tuple(C + L * -0.11 + V * (i - 2.5) * 0.009 + N * 0.058), tuple(C + L * 0.68 + V * (i - 2.5) * 0.007 + N * 0.051)], 0.0010, chrome, segs=3)
+    strap = [tuple(C + L * -0.26), (-0.24, 0.03, 0.98), (-0.08, 0.15, 1.18), (0.10, 0.11, 1.42), (0.12, 0.02, 1.505), (0.14, -0.10, 1.47), tuple(C + L * 0.27 + N * 0.02)]
+    k.sweep("guitar_strap", strap, [(-0.022, -0.002), (0.022, -0.002), (0.022, 0.002), (-0.022, 0.002)], paint("gstrap", (0.04, 0.03, 0.025), weave=0.3, period=0.003, rough=0.8), side=(0, 1, 0))
+    # -- the open case on the pavement, a few coins in it
+    k.set_part("case", (0, 0, 0))
+    shell = paint("case", (0.03, 0.03, 0.032), [{"c": (0, 0, 0.05), "r": (2, 2, 2), "col": (0.12, 0.11, 0.10), "a": 0.4, "soft": 0.1, "noise": 18.0, "thresh": 0.62, "width": 0.05}], mottle=0.12, rough=0.55)
+    plush = paint("plush", (0.26, 0.03, 0.05), weave=0.5, period=0.0015, mottle=0.15, mottle_scale=50.0, rough=0.98)
+    flat = (Vector((0, 0, 0)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
+    fig8_slab("case_base", shell, flat, 0.0, 0.10, scale=1.18, grow=0.015)
+    fig8_slab("case_lining", plush, flat, 0.10, 0.103, scale=1.18, grow=0.0)
+    # the lid, open and leant back on its hinge along the far edge
+    hinge_y = fig8(-0.10) * 1.18 + 0.015
+    la = math.radians(128.0)
+    d = Vector((0, -math.cos(la), math.sin(la)))
+    lidf = (Vector((0, hinge_y, 0.10)) + d * hinge_y, Vector((1, 0, 0)), d, Vector((0, -math.sin(la), -math.cos(la))))
+    fig8_slab("case_lid", shell, lidf, -0.045, 0.0, scale=1.18, grow=0.015)
+    fig8_slab("case_lidlining", plush, lidf, 0.0, 0.003, scale=1.18, grow=0.0)
+    coins = [((0.55, 0.55, 0.56), 0.0122), ((0.55, 0.55, 0.56), 0.0142), ((0.38, 0.17, 0.08), 0.0102), ((0.38, 0.17, 0.08), 0.0128), ((0.62, 0.48, 0.16), 0.0112)]
+    rnd = random.Random(11)
+    for i in range(14):
+        col, r = coins[i % len(coins)]
+        x, y = rnd.uniform(-0.28, 0.22), rnd.uniform(-0.10, 0.10)
+        k.cyl("coin", r, 0.0025, (x, y, 0.1045 + 0.001 * (i % 3)), paint("coin%d" % (i % len(coins)), col, mottle=0.1, rough=0.3, surf="metal"), rot=(rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), 0), segs=10)
+    return (1.0, 1.0, 1.2), 512
+
+
 PROPS = {"fridge": fridge, "washer": washer, "cooker": cooker, "bale": bale, "roundbale": roundbale, "roundbale_hay": roundbale_hay, "stall": stall, "board": board,
-         "phonebox": phonebox, "postbox": postbox, "wheelie": wheelie, "trolley": trolley, "cone": cone, "bench": bench, "skip": skip, "beacon": beacon}
+         "phonebox": phonebox, "postbox": postbox, "wheelie": wheelie, "trolley": trolley, "cone": cone, "bench": bench, "skip": skip, "beacon": beacon,
+         # what the townsfolk carry (assets/people.py FOLK): after the rest, its own file at the end of the game's list
+         "folk": folk}
 GREY = (0.22, 0.22, 0.23)
 # see-through materials, by prop: the opacity written into the atlas's alpha (assets/MAPS.md,
 # "Glass"). Under a half: the WebGL client cuts the pane out, the WebGPU client draws it as glass.
