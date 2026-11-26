@@ -113,11 +113,15 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// and the site paving's rule (paved only round the builder's own surfaces, cut along the road)
 /// now applied to the new ground's site. Its far stand-in is the branch's; every other tile as
 /// it was.
+/// Re-blessed: the sign font's lowercase `p` redrawn (`tex::FONT_LOWER`; it read as an `f`, "The
+/// Shif Launch"): whinney garth shops near (its name board, "Shops") and st hilda's church near
+/// (the "ALL 50p" cards in a shop window there, `shopfronts.rs`); far stand-ins and every other
+/// tile as they were.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x9578586229fd3d15, 0x958ffacbaec5e30e),
+    ("whinney garth shops", 0x868055e1783571e9, 0x958ffacbaec5e30e),
     ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
     ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
-    ("st hilda's church", 0x06b276d7689a3b0a, 0x355b10d72237b614),
+    ("st hilda's church", 0x7941c6b4cfde2cfa, 0x355b10d72237b614),
     ("bus station", 0x383b0f1379db7dde, 0x573bf759e5556992),
     ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
     ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),

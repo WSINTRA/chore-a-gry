@@ -364,7 +364,10 @@ const FONT_LOWER: [[u8; 7]; 26] = [
     [0x00, 0x00, 0x1A, 0x15, 0x15, 0x11, 0x11],
     [0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11],
     [0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E],
-    [0x00, 0x00, 0x1E, 0x11, 0x1E, 0x10, 0x10],
+    // p: the shoulder and bowl over four rows (as `b`'s, turned over) and the stem on below it
+    // (it was two full-width bars round a one-pixel bowl over a two-row stem, which read as an
+    // `f`: "The Shif Launch")
+    [0x00, 0x00, 0x16, 0x19, 0x11, 0x1E, 0x10],
     [0x00, 0x00, 0x0D, 0x13, 0x0F, 0x01, 0x01],
     [0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10],
     [0x00, 0x00, 0x0E, 0x10, 0x0E, 0x01, 0x1E],
@@ -2117,6 +2120,8 @@ mod tests {
     /// four house-style windows (curtains, a door-shaped shadow) for plain brick under the fascia,
     /// and T_ATLAS3's four free slots take the two shop windows, the lobby's wall and the doors'
     /// kit sheet; every other slot as it was.
+    /// Re-blessed: T_ATLAS3 only, for the lowercase `p` redrawn (Parmos' "Skelby's famous parmo" is
+    /// painted there); every other slot hashes as before.
     const GOLDEN: [u64; 37] = [
         0xfcb55505d9d49d6e, // 0 tarmac
         0x930d13be411bf70a, // 1 paving
@@ -2151,7 +2156,7 @@ mod tests {
         0x9e7f38df93b8b2a5, // T_CORRUG_RUST: photo, corrugated_rusty
         0xed57756a669d0ef4, // T_BLOCK: photo, concrete_blocks
         0xf95c74ef0ec5dcfe, // T_PANEL: photo, concrete_panels
-        0xe8bb6ab6b9920435, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; tex/superstore.rs in its last four slots)
+        0xc8e2f583ded575b6, // T_ATLAS3: generated, the third facade atlas (tex/fronts.rs; tex/superstore.rs in its last four slots; the lowercase p redrawn)
         0xa879f8e3f65681b9, // T_GARAGE_DOOR: generated, the garage doors (tex/garage.rs)
         0xe85dc9ebd5aced5b, // T_ALLOT: generated, the allotments' cards (tex/allot.rs)
         0xb3932a6c6e0a7db6, // T_SOIL: generated, the allotments' dug soil (tex/allot.rs)
