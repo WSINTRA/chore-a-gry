@@ -486,7 +486,7 @@ Name-keyed catalogues (M8) remove step 2.
 Style as in `harness/tasks/`. **QW** = quick win (S, low risk, no golden change). Order is by
 value per effort; dependencies are noted.
 
-- [ ] **M1 One command list for every runner.** *QW*
+- [x] **M1 One command list for every runner.** *QW*
   - Problem: `PASS_THROUGH` is in three files and two have drifted (missing `busker garden
     strays folkwalk sheep cap way`).
   - Evidence: `harness/hw.mjs:81`, `cutscenes.mjs:159`, `playthrough.mjs:147`.
@@ -507,7 +507,7 @@ value per effort; dependencies are noted.
   - Unlocks: fixes land once; scripts shrink by about 30%.
   - Verify: the same scenarios produce the same `report.json` checks; a `playthrough` of 01-out
     gives the same findings.
-- [ ] **M3 Registries one entry per line, sorted.** *QW*
+- [x] **M3 Registries one entry per line, sorted.** *QW*
   - Problem: `feature::all()` is one 468-character line; `PASS_THROUGH` one line; `shipped!`
     groups by era.
   - Change: one entry per line, sorted where order does not matter (`feature::all` order is

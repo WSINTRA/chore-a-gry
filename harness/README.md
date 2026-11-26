@@ -208,6 +208,10 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `expect <field> <op> <value>` | assert on the snapshot. Ops: `== != > < >= <= ~` (`~` = contains). A field the snapshot does not carry fails, whatever the op (`app::SNAPSHOT_KEYS` lists them all; some, like the `job_*` fields, are only there at times) |
 | `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
 
+Any game command (below) is a step too. The game hands its list to the page at start-up
+(`App::commands`, `hwTest.commands()`), and `hw.mjs`, `cutscenes.mjs` and `playthrough.mjs` pass
+a step named by one to the game, so a new command works in all three at once.
+
 ## Game commands and snapshot fields
 
 Game commands are executed inside the game (`App::command`, `core/src/app/commands.rs`, which lists them
@@ -215,8 +219,8 @@ in `app::COMMANDS`); the snapshot fields are what `expect` and `until` read (`ap
 Both are documented one subsystem to a file in `harness/docs/`, each with a `## Commands` table
 and a `## Snapshot fields` section. A command the game does not know, or one without the numbers
 it needs, logs an error and so fails the run. The core tests
-`the_command_list_agrees_with_the_harness_and_its_readme` (the files' command rows, `COMMANDS`
-and hw.mjs's `PASS_THROUGH` name the same commands) and
+`the_command_list_agrees_with_its_readme` (the files' command rows and the game's commands,
+`App::commands`, name the same ones) and
 `every_snapshot_field_is_listed_and_documented` (every key is in one of the files) keep them in
 step. A new subsystem adds a file there and a line here, rather than editing the others.
 

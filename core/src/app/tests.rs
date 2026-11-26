@@ -97,7 +97,13 @@ fn the_hit_pause_holds_the_world_for_its_frames() {
     assert!(most <= 4.0 * crate::fight::HITSTOP_FRAME + 1e-6 && most >= 2.0 * crate::fight::HITSTOP_FRAME - 1e-6, "the longest pause {} frames", most / crate::fight::HITSTOP_FRAME);
 }
 
-const HW_MJS: &str = include_str!("../../../harness/hw.mjs");
+/// The harness's runners: each passes a step to the game when the game names it a command
+/// (`hw.commands`), unless it is one of the runner's own steps (a `case '...'` of its own).
+const RUNNERS: &[(&str, &str)] = &[
+    ("hw.mjs", include_str!("../../../harness/hw.mjs")),
+    ("cutscenes.mjs", include_str!("../../../harness/cutscenes.mjs")),
+    ("playthrough.mjs", include_str!("../../../harness/playthrough.mjs")),
+];
 
 /// The harness's reference, one file per subsystem (`harness/docs/*.md`): (file, text).
 fn harness_docs() -> Vec<(String, String)> {
@@ -126,17 +132,20 @@ fn docs_sections(head: &str) -> String {
     all
 }
 
-/// The command list, hw.mjs's `PASS_THROUGH` and the tables of game commands in
-/// harness/docs name the same commands, and every one of them has an arm in `App::command`.
+/// The command list (`App::commands`, which the page hands the runners) and the tables of game
+/// commands in harness/docs name the same commands, every one of them has an arm in
+/// `App::command`, and no runner's own step hides one.
 #[test]
-fn the_command_list_agrees_with_the_harness_and_its_readme() {
+fn the_command_list_agrees_with_its_readme() {
     use std::collections::BTreeSet;
     let all = App::new(Caps::FULL).commands();
     let ours: BTreeSet<&str> = all.iter().copied().collect();
     assert_eq!(ours.len(), all.len(), "a command is in COMMANDS, or a feature's, twice");
-    let pt = HW_MJS.split("PASS_THROUGH = new Set([").nth(1).expect("PASS_THROUGH in hw.mjs");
-    let pt: BTreeSet<&str> = pt[..pt.find("])").unwrap()].split(',').map(|w| w.trim().trim_matches('\'')).filter(|w| !w.is_empty()).collect();
-    assert_eq!(ours, pt, "the commands (COMMANDS in core/src/app.rs and the features') and PASS_THROUGH (harness/hw.mjs) differ");
+    for (name, src) in RUNNERS {
+        for step in src.split("case '").skip(1).map(|c| &c[..c.find('\'').unwrap()]) {
+            assert!(!ours.contains(step), "harness/{name} runs `{step}` itself, so the game's command `{step}` never reaches the game");
+        }
+    }
     let table = docs_sections("## Commands");
     let doc: BTreeSet<&str> = table
         .lines()

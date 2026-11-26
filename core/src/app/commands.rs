@@ -120,11 +120,48 @@ pub(super) fn cobs(sim: &mut Sim, word: &str, coat: u8) {
     }
 }
 
-/// Every harness command `App::command` knows, by its first word. The harness passes these
-/// through to the game (`PASS_THROUGH` in harness/hw.mjs) and harness/docs/*.md document each;
-/// the test `the_command_list_agrees_with_the_harness_and_its_readme` keeps the three the same.
+/// Every harness command `App::command` knows, by its first word. With the features' these are
+/// handed to the page at start-up (`App::commands`, `js::commands`), and the harness's runners pass
+/// any step named by one to the game; harness/docs/*.md document each, and the test
+/// `the_command_list_agrees_with_its_readme` keeps the list and the docs the same.
 pub(crate) const COMMANDS: &[&str] = &[
-    "tp", "face", "look", "speed", "seed", "time", "cap", "gfx", "orbit", "photo", "placecam", "aerial", "place", "street", "lineup", "cobs", "spawn", "mount", "traffic", "bolt", "goto", "watch", "course", "sheep", "ped", "heat", "knock", "hp", "cash", "weapon", "cartp", "show", "burn", "ignite", "carhp", "act",
+    // (sorted: the order means nothing, every use looks a command up by name)
+    "act",
+    "aerial",
+    "bolt",
+    "burn",
+    "cap",
+    "carhp",
+    "cartp",
+    "cash",
+    "cobs",
+    "course",
+    "face",
+    "gfx",
+    "goto",
+    "heat",
+    "hp",
+    "ignite",
+    "knock",
+    "lineup",
+    "look",
+    "mount",
+    "orbit",
+    "ped",
+    "photo",
+    "place",
+    "placecam",
+    "seed",
+    "sheep",
+    "show",
+    "spawn",
+    "speed",
+    "street",
+    "time",
+    "tp",
+    "traffic",
+    "watch",
+    "weapon",
 ];
 
 impl App {

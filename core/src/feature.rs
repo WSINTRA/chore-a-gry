@@ -86,6 +86,28 @@ impl Page {
 pub(crate) type Features = Vec<Box<dyn Feature>>;
 
 /// Every feature, in the order the shell asks them.
+///
+/// The order matters: the shell runs them one after another in this order (`start`, each
+/// frame's `frame` and `after_story`, the HUD's panels, the snapshot's fields), so a later one
+/// sees what an earlier one did, and the told golden (`app/tests.rs`) pins it. Do not sort or
+/// reorder; add a new feature at the end unless it must come before another, and say why
+/// beside it.
 pub(crate) fn all() -> Features {
-    vec![Box::new(crate::radio::Radio), Box::new(crate::busker::Busker), Box::new(crate::garden::Garden), Box::new(crate::jobs::Work), Box::new(crate::fight::Fists), Box::new(crate::gang::Mallone), Box::new(crate::prejudice::Prej), Box::new(crate::record::Record), Box::new(crate::stealth::Warehouse), Box::new(crate::sim::moves::Moveset::default()), Box::new(crate::sim::carry::Carrying::default()), Box::new(crate::story::Scenes), Box::new(crate::strays::StrayDogs), Box::new(crate::clocks::Clocks), Box::new(crate::signals::Lights)]
+    vec![
+        Box::new(crate::radio::Radio),
+        Box::new(crate::busker::Busker),
+        Box::new(crate::garden::Garden),
+        Box::new(crate::jobs::Work),
+        Box::new(crate::fight::Fists),
+        Box::new(crate::gang::Mallone),
+        Box::new(crate::prejudice::Prej),
+        Box::new(crate::record::Record),
+        Box::new(crate::stealth::Warehouse),
+        Box::new(crate::sim::moves::Moveset::default()),
+        Box::new(crate::sim::carry::Carrying::default()),
+        Box::new(crate::story::Scenes),
+        Box::new(crate::strays::StrayDogs),
+        Box::new(crate::clocks::Clocks),
+        Box::new(crate::signals::Lights),
+    ]
 }

@@ -89,6 +89,11 @@ mod imp {
         /// The key table (`KEYS` as JSON, name to bit), once at start-up.
         #[wasm_bindgen(js_namespace = hw, js_name = keyTable)]
         pub fn key_table(json: &str);
+        /// Every harness command the game knows (`App::commands`) as a JSON array of names, once
+        /// at start-up. The runners pass any scenario step named in it to the game
+        /// (`hwTest.commands`), so they keep no list of their own.
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn commands(json: &str);
     }
 }
 
@@ -214,6 +219,8 @@ mod imp {
     pub fn key_table(json: &str) {
         tell(|| format!("keyTable {json}"));
     }
+    /// (not told: a fixed list, which the told golden need not pin)
+    pub fn commands(_json: &str) {}
 }
 
 pub use imp::*;
