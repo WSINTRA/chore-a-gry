@@ -564,6 +564,8 @@ function drawMap(x, z, heading, blips) {
 // ---------------------------------------------------------------- harness hooks (see harness/README.md)
 // Scripted input and commands that bypass pointer lock, so the game can be driven headlessly.
 const test = { keys: 0, pressed: 0, mdx: 0, mdy: 0, wheel: 0, cmds: [] }
+// every harness command the game knows (`App::commands`), from `hw.commands` at start-up
+let COMMANDS = []
 window.hwTest = {
   // the game's keys by name (`js::KEYS`); filled in at start-up by `hw.keyTable`
   bits: BITS,
@@ -575,6 +577,8 @@ window.hwTest = {
   mouse(dx, dy) { test.mdx += dx; test.mdy += dy },
   wheel(n) { test.wheel += n },
   cmd(s) { test.cmds.push(String(s)) },
+  // the game's commands by name: a runner passes any scenario step named here to the game
+  commands() { return COMMANDS },
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
@@ -616,6 +620,7 @@ window.hw = {
   active: () => input.locked || (TEST ? !!window.__hwReady : !!AUTO),
   fixedStep: () => TEST,
   clock: (t) => { gameClock = t },
+  commands: (json) => { COMMANDS = JSON.parse(json) },
   keyTable: (json) => { Object.assign(BITS, JSON.parse(json)); for (const [code, name] of Object.entries(KEYNAMES)) KEYBITS[code] = BITS[name] },
   ready: () => { el.hud.style.display = 'block'; window.__hwReady = true },
   // the HUD by name (`App::hud`, core/src/app.rs)

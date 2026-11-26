@@ -78,8 +78,6 @@ function build(withTests) {
 }
 
 // ------------------------------------------------------------------ scenario parsing
-const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'cobs', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'sheep', 'watch', 'time', 'cap', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'way', 'ignite', 'box', 'gang', 'prej', 'record', 'stealth', 'seed', 'busker', 'garden', 'strays', 'folkwalk', 'clocks', 'crossing'])
-
 function parseSteps(text) {
   return text
     .split('\n')
@@ -129,6 +127,8 @@ async function runScenario(browser, base, name, steps, size, client) {
 
   const snap = () => page.evaluate(() => window.hwTest.snapshot())
   const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
+  // every command the game knows (`App::commands`): a step named by one goes to the game
+  const commands = new Set(await call('commands'))
   // timed steps count the game's clock (`App::clock`: 1/60 s a frame under ?auto=test, not
   // slowed by `speed`), so that a run does not depend on the frame rate; a game that has
   // stopped running fails the step after a while of real time
@@ -215,7 +215,7 @@ async function runScenario(browser, base, name, steps, size, client) {
           break
         }
         default:
-          if (PASS_THROUGH.has(st.op)) { await call('cmd', st.raw); await wait(0.08) }
+          if (commands.has(st.op)) { await call('cmd', st.raw); await wait(0.08) }
           else throw new Error(`unknown step "${st.op}"`)
       }
     } catch (e) {

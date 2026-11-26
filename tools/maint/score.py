@@ -37,7 +37,7 @@ def main():
     # key list and the page bridge
     app_rs, js_rs = read('core/src/app.rs') + read('core/src/app/commands.rs'), read('core/src/js.rs')
     schema = ' const COMMANDS: ' in app_rs and ' const SNAPSHOT_KEYS: ' in app_rs and 'fn the_page_bridge_agrees_with_main_js' in js_rs
-    mismatches = len(ct['ignored']) + len(ct['undoc_arms']) + len(ct['asserted_missing']) + len(ct['bridge_missing']) + len(ct['bridge_extra'])
+    mismatches = len(ct['undoc_rows']) + len(ct['undoc_arms']) + len(ct['asserted_missing']) + len(ct['bridge_missing']) + len(ct['bridge_extra'])
     code_lines = cx['summary']['code_lines']
     big_share = sum(v['code_lines'] for v in cx['files'].values() if v['code_lines'] > 1000) / code_lines
     biggest = max(v['code_lines'] for v in cx['files'].values())

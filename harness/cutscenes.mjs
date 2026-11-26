@@ -156,8 +156,6 @@ function filmSteps(text) {
   return steps
 }
 
-const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'ignite', 'box', 'gang', 'prej', 'record', 'stealth', 'seed'])
-
 function compare(actual, op, wanted) {
   if (actual === undefined) return false
   const w = wanted === 'true' ? true : wanted === 'false' ? false : isNaN(Number(wanted)) ? wanted : Number(wanted)
@@ -217,6 +215,8 @@ async function film(browser, base, scene, work) {
 
   const snap = () => page.evaluate(() => window.hwTest.snapshot())
   const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
+  // every command the game knows (`App::commands`): a step named by one goes to the game
+  const commands = new Set(await call('commands'))
   const wait = async (secs) => { if (!(await call('after', secs, 60))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
   await wait(0.6)
   if (!keepHud) await page.evaluate(() => { document.getElementById('hud').style.visibility = 'hidden' })
@@ -292,7 +292,7 @@ async function film(browser, base, scene, work) {
           break
         }
         default:
-          if (PASS_THROUGH.has(st.op)) {
+          if (commands.has(st.op)) {
             if (st.op === 'story' && a[0] === 'start') startClock = await call('clock')
             await call('cmd', st.raw); await wait(0.08)
           } else warnings.push(`step not understood: ${st.raw}`)

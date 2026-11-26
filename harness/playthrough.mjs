@@ -160,6 +160,8 @@ function playSteps(text, scene, opts) {
       afterSeek = false
       if (op === 'story' && (args[0] === 'play' || args[0] === 'next')) continue
       if (op === 'tap' && args[0] === 'space') continue
+      // (the scenario's made-up record is not the player's: not played, logged as `step_skipped`)
+      if (op === 'record' && args[0] === 'demo') { steps.push({ op: 'unplayed', args, raw: l }); continue }
       if (op === 'shot' || op === 'burst') { steps.push({ op: 'note', args: [args[0] || 'shot'], raw: l }); continue }
       if (op === 'expect' || op === 'state') { steps.push({ op: 'check', args, raw: l, kind: op }); continue }
       if (opts.followOn && op === 'story' && args[0] === 'reset') continue
@@ -181,8 +183,6 @@ function playSteps(text, scene, opts) {
   }
   return steps
 }
-
-const PASS_THROUGH = new Set(['tp', 'face', 'look', 'speed', 'orbit', 'photo', 'lineup', 'spawn', 'ped', 'heat', 'knock', 'hp', 'cash', 'weapon', 'job', 'rep', 'own', 'progress', 'cartp', 'carhp', 'mount', 'traffic', 'bolt', 'goto', 'course', 'watch', 'time', 'gfx', 'show', 'burn', 'aerial', 'place', 'story', 'street', 'placecam', 'act', 'rush', 'ignite', 'box', 'gang', 'prej', 'stealth', 'seed'])
 
 function compare(actual, op, wanted) {
   if (actual === undefined) return false
@@ -698,6 +698,8 @@ async function play(browser, base, todo, dir, label) {
   // set up again, a cut's fade)
   const snap = () => page.evaluate(() => { const s = window.hwTest.snapshot(); if (s && typeof s === 'object') s._fade = (window.__pt && window.__pt.st.fadeV) || 0; return s })
   const call = (fn, ...a) => page.evaluate(([fn, a]) => window.hwTest[fn](...a), [fn, a])
+  // every command the game knows (`App::commands`): a step named by one goes to the game
+  const commands = new Set(await call('commands'))
   const wait = async (secs) => { if (!(await call('after', secs, 90))) throw new Error(`the game clock stopped (waiting ${secs} s)`) }
   const ev = (type, data) => page.evaluate(([t, d]) => window.__pt.evf(t, d), [type, data])
   await wait(0.6)
@@ -1198,7 +1200,7 @@ async function play(browser, base, todo, dir, label) {
           break
         }
         default:
-          if (PASS_THROUGH.has(st.op)) {
+          if (commands.has(st.op)) {
             // (never while he is down: a `spawn` or a `mount` then lands at the wreck, and he
             // wakes somewhere else)
             if ((await snap()).dead) await awaitUp(`before "${st.raw}"`)
