@@ -110,13 +110,21 @@ Kinds with a builder take a 64 m site beside the nearest authored road, stood ba
 along it) until none of it is on any authored road's pavement. Once the districts' streets are
 laid out round it, a site one of them still comes over is moved again, a little, if there is
 somewhere clear (`layout::resite`; it moves nothing else), and otherwise is paved and kerbed
-only where it is off the roads (`graph::site_paving`); a railing that would cross a carriageway
-is left open there. Tests: no site paved over a road, no building on a road or its pavement
-(`town::graph::tests`). The church, market, bus station, scrapyard, football ground,
+only where it is off the roads (`graph::site_paving`, `town/sitepave.rs`: cut along the back of
+the pavement square by square of a 2 m lattice, as the ground is, not in a staircase; every
+surface the builder lays with `top`, a car park, a garden, a playground, is cut the same way);
+a railing that would cross a carriageway is left open there. A site is paved only where its
+builder has laid nothing of its own (the paving under a car park's tarmac crossed it where the
+ground bent: blobs of paving through the Drovers Arms' car park). Tests: no site paved over a
+road, none of a site's surfaces in a carriageway or paved under its own tarmac or grass, no
+building on a road or its pavement (`town::graph::tests`). The church, market, bus station, scrapyard, football ground,
 allotments, cemetery, school, playing field, pubs, post office, chippy and shops
 (`layout::free_site`) face their road square on at whatever angle it runs; the supermarkets,
 the power station, the gas works, the warehouse and the station are square to the map. Their
-builders are in `core/src/town/places.rs` (and `town.rs`, `town/graph.rs` `build_site`); the
+builders are in `core/src/town/places.rs` (the pubs in `town/pubs.rs`: a front with the name on
+the fascia to the road, to the car park and to the beer garden, a sign painted from the name; the
+beer garden's drinkers and, where `garden::SCREENS` says, its outdoor screen with the match on
+are `core/src/garden.rs`) (and `town.rs`, `town/graph.rs` `build_site`); the
 tall works also have a stand-in for the distant map (`graph::place_far`).
 
 | Kind | What is built |

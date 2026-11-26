@@ -494,7 +494,22 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration E, the tab over stable placement keys: TOLD_DUMP against the scrap yard
     // merge's differs in `nodes` only, six more in every one of the 640 snapshots, exactly as the
     // branch's own TOLD_DUMP against its base (ffcc81b -> 4138b38)
-    const GOLDEN: u64 = 0x2dc25e536f882916;
+    // + the site paving and the pubs (visual.md V35): the run is at the Drovers Arms. The page is
+    // told the beer garden's new `garden` panel every frame (640 calls more, 5167 in all) and the
+    // snapshot's `garden_*` fields; the pubs' garden benches are no longer props (`props` 128 ->
+    // 122, two pubs loaded) and the match on the screen and the drinkers' pints are nodes
+    // (`nodes`); from frame 37 the evening's drinkers come into the Drovers Arms' garden (`humans`
+    // 22 -> 30), and the random draws after differ: the traffic (`traps`, `trap_dist`, `hooves`,
+    // `cars`), the spar (`box_*`, the fight panel, `hurt` 1 call not 2, `sfx` one fewer), his
+    // position and the camera by hundredths, the kerb cars (`parked`, `parked_seen`), the car he
+    // mounts (`car_*`), HUD `blips`, audio, radio. Every other line is told as it was (TOLD_DUMP
+    // against the merge's own, field by field)
+    // + integration E, the site paving over the tab: TOLD_DUMP against the supermarkets merge's
+    // differs in exactly the fields the branch's own TOLD_DUMP differs in against its base
+    // (9b3952e -> f843d76: the `garden` panel, 640 calls more, 5167 in all, the `garden_*`
+    // fields, `props`, `nodes`, the drinkers in `humans` and the draws after), the same set
+    // field for field; the tab's six nodes are carried in `nodes` as before
+    const GOLDEN: u64 = 0x1700fc3f756b90d8;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

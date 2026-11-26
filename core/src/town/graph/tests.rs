@@ -222,13 +222,20 @@ const TILES: &[(&str, f32, f32)] = &[
 /// (the random draws the old door colours took are still made).
 /// Re-blessed (integration E, the garage doors over stable placement keys): howe bank estate near
 /// only, the branch's own change (its lock-ups' openings and doors) on the keyed houses and fronts.
+/// Re-blessed: V35 (`town/sitepave.rs`, a site paved only round its builder's own surfaces):
+/// high street and howe bank estate near tiles (the sites built on them, the Post Office's and
+/// Howe Bank Parade's, no longer paved under their yards, car parks and grass); the rest as they
+/// were.
+/// Re-blessed (integration E, the site paving over the garage doors): howe bank estate near, the
+/// two branches' changes together (its garage courts' doors, its sites paved round their own
+/// surfaces); high street and every far stand-in the site paving branch's own values.
 const GOLDEN: &[(&str, u64, u64)] = &[
     ("start", 0xb74169b274dbd596, 0x983b9fe192520ceb),
     ("the green", 0x64c7c6582255c21c, 0x6a22427e66cb412c),
-    ("high street", 0xb6be700bac25e1b3, 0x6be9c5547863f193),
+    ("high street", 0xc773c9ece531d7eb, 0x6be9c5547863f193),
     ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
     ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
-    ("howe bank estate", 0x834189b3317ae5c5, 0x25ffbbe639286c07),
+    ("howe bank estate", 0xe3a35f05cefe58c2, 0x25ffbbe639286c07),
     ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
     ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
@@ -289,6 +296,16 @@ fn no_grass_grows_under_paving() {
     let grassy = |p: P| matches!(ground_cover(n, gr, p), T_GRASS | T_FIELD | T_MOOR | T_CROP);
     let mut over_land = 0;
     for a in paved_list() {
+        if a.q.len() != 4 || dist(a.q[0], a.q[1]) < 2.5 || dist(a.q[0], a.q[3]) < 2.5 {
+            // a piece of a site cut along a road's pavement (`sitepave`): its middle and round
+            // it, part way to each corner
+            let m = a.q.iter().fold([0.0f32; 2], |s, q| add(s, mul(*q, 1.0 / a.q.len() as f32)));
+            for q in &a.q {
+                let p = lerp(m, *q, 0.6);
+                assert!(!grassy(p), "grass under paving at {:.1}, {:.1}", p[0], p[1]);
+            }
+            continue;
+        }
         // a grid over it, a metre in from its sides
         let (c, u, v) = (a.q[0], sub(a.q[1], a.q[0]), sub(a.q[3], a.q[0]));
         let (lu, lv) = (u[0].hypot(u[1]), v[0].hypot(v[1]));
@@ -456,7 +473,7 @@ fn every_named_site_is_paved_off_the_roads() {
             clipped.push(pl.name.clone());
         }
         let mut worst = (f32::MAX, [0.0; 2]);
-        let pts = paving.iter().flat_map(|r| [(r.0, r.1), (r.2, r.1), (r.2, r.3), (r.0, r.3)]).chain(kerbs.iter().flat_map(|k| [k.0, k.1]));
+        let pts = paving.iter().flat_map(|r| r.iter().copied()).chain(kerbs.iter().flat_map(|k| [k.0, k.1]));
         for (u, v) in pts {
             let (x, z) = f.p(u, v);
             let c = n.clearance([x, z], |_| true, |c| c.corridor());
@@ -475,6 +492,129 @@ fn every_named_site_is_paved_off_the_roads() {
     // the Post Office is clear of Dorman Street and the High Street, and paved whole
     let po = n.layout.places.iter().find(|p| p.kind == "postoffice").unwrap();
     assert_eq!(site_paving(n, po).0.len(), 1, "the Post Office's site is not clear");
+}
+
+/// No site's paving lies in a carriageway, and none lies under the builder's own surfaces: each
+/// named place's site built alone (`build_site`), every triangle of its surfaces (paving, kerb,
+/// a car park's tarmac, a garden's grass, a bowling green) whose middle is within a road's
+/// carriageway by more than a hand's breadth (`Net::clearance` to the kerb line `Class::half`)
+/// is a shard of the site over the road; and a triangle of its paving whose middle is under the
+/// tarmac or grass the builder laid a centimetre or two above it crosses that where the ground
+/// bends (the Drovers Arms by Carr Lane: lobes and loose triangles of paving through the car
+/// park, its bay lines cut off; `town/sitepave.rs`). Every site is looked at; those a road comes
+/// near are named (P26's: St Hilda's, the Wagon and Horses, Savemore, Whinney Garth Shops, the
+/// Drovers Arms, Langrigg School, The Miners Arms, and those beside a road's pavement).
+#[test]
+fn no_site_paving_lies_in_a_carriageway() {
+    use super::*;
+    let n = roads::net();
+    let mut bad = vec![];
+    let mut seen = vec![];
+    for (k, pl) in n.layout.places.iter().enumerate().filter(|(_, p)| p.half > 0.0 && !site_unpaved(&p.kind)) {
+        let f = F::facing(pl.x, pl.z, pl.face);
+        let h = pl.half;
+        let near = (0..=16).any(|i| {
+            (0..=16).any(|j| {
+                let (x, z) = f.p(h * (i as f32 / 8.0 - 1.0), h * (j as f32 / 8.0 - 1.0));
+                n.clearance([x, z], |_| true, |c| c.corridor()) < 2.0
+            })
+        });
+        if near {
+            seen.push(pl.name.clone());
+        }
+        let (ci, cj) = cell_of(pl.x, pl.z);
+        let mut g = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
+        build_site(&mut g, n, k);
+        let (mut road, mut worst) = (0usize, (0.0f32, [0.0f32; 2]));
+        let (mut paving, mut tops): (Vec<V3>, Vec<[V3; 3]>) = (vec![], vec![]);
+        for (t, geo) in &g.p.tex {
+            if ![T_PAVE, T_CONCRETE, T_TARMAC, T_GRASS, T_FIELD].contains(t) {
+                continue;
+            }
+            for tri in &geo.t {
+                let v = tri.0.map(|k| geo.v[k as usize].position);
+                let c = (v[0] + v[1] + v[2]) / 3.0;
+                if (v[1] - v[0]).cross(&(v[2] - v[0])).norm() < 1e-6 {
+                    continue;
+                }
+                let d = n.clearance([c.x, c.z], |_| true, |c| c.half());
+                if d < -0.25 {
+                    road += 1;
+                    if d < worst.0 {
+                        worst = (d, [c.x, c.z]);
+                    }
+                }
+                let up = c.y - ground_y(c.x, c.z);
+                if *t == T_PAVE && (PAVE_Y - 0.05..PAVE_Y + 0.025).contains(&up) {
+                    paving.push(c);
+                } else if matches!(*t, T_TARMAC | T_GRASS | T_FIELD) && (PAVE_Y + 0.005..PAVE_Y + 0.2).contains(&up) {
+                    tops.push(v);
+                }
+            }
+        }
+        let under = |p: &V3, t: &[V3; 3]| {
+            let s = |a: V3, b: V3| (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+            let k = [s(t[0], t[1]), s(t[1], t[2]), s(t[2], t[0])];
+            k.iter().all(|x| *x > 0.0) || k.iter().all(|x| *x < 0.0)
+        };
+        let lapped: Vec<&V3> = paving.iter().filter(|p| tops.iter().any(|t| under(p, t))).collect();
+        if road > 0 {
+            println!("{}: {road} triangles of the site in the carriageway, the worst {:.2} m in at {:.1}, {:.1}", pl.name, -worst.0, worst.1[0], worst.1[1]);
+            bad.push(format!("{} (road)", pl.name));
+        }
+        if !lapped.is_empty() {
+            println!("{}: {} of {} triangles of paving under its own tarmac or grass, one at {:.1}, {:.1}", pl.name, lapped.len(), paving.len(), lapped[0].x, lapped[0].z);
+            bad.push(format!("{} (under)", pl.name));
+        }
+    }
+    println!("sites a road comes near: {seen:?}");
+    assert!(seen.iter().any(|s| s == "The Drovers Arms"), "the Drovers Arms is not among the sites by a road");
+    assert!(bad.is_empty(), "{} sites paved into a carriageway or under themselves: {bad:?}", bad.len());
+}
+
+/// The sites a road comes onto, drawn in letters (`cargo test ... site_paving_map -- --ignored
+/// --nocapture`): `#` paved, `C` carriageway, `p` pavement or verge, `.` the rest; the front is
+/// the top row.
+#[test]
+#[ignore]
+fn site_paving_map() {
+    use super::*;
+    let n = roads::net();
+    for pl in n.layout.places.iter().filter(|p| p.half > 0.0 && !site_unpaved(&p.kind)) {
+        let f = F::facing(pl.x, pl.z, pl.face);
+        let (paving, _) = site_paving(n, pl);
+        if paving.len() <= 1 {
+            continue;
+        }
+        println!("{} ({}) at {:.1}, {:.1} face {:.2}, {:.2}", pl.name, pl.kind, pl.x, pl.z, pl.face[0], pl.face[1]);
+        let h = pl.half;
+        for j in 0..32 {
+            let mut s = String::new();
+            for i in 0..32 {
+                let (u, v) = (-h + (i as f32 + 0.5) * h / 16.0, -h + (j as f32 + 0.5) * h / 16.0);
+                let (x, z) = f.p(u, v);
+                let inside = |r: &Vec<(f32, f32)>| {
+                    let m = r.len();
+                    let s: Vec<f32> = (0..m).map(|k| {
+                        let (a, b) = (r[k], r[(k + 1) % m]);
+                        (b.0 - a.0) * (v - a.1) - (b.1 - a.1) * (u - a.0)
+                    }).collect();
+                    s.iter().all(|x| *x >= 0.0) || s.iter().all(|x| *x <= 0.0)
+                };
+                let ch = if paving.iter().any(inside) {
+                    '#'
+                } else if n.clearance([x, z], |_| true, |c| c.half()) < 0.0 {
+                    'C'
+                } else if n.clearance([x, z], |_| true, |c| c.corridor()) < 0.0 {
+                    'p'
+                } else {
+                    '.'
+                };
+                s.push(ch);
+            }
+            println!("  {s}");
+        }
+    }
 }
 
 /// No building stands in a road or on its pavement: every solid box of the town at least

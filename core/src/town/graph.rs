@@ -224,7 +224,7 @@ fn ground_cover(n: &Net, gr: &ground::Ground, p: P) -> usize {
 /// A paved footprint that a builder lays over the land a little above the ground (`Gen::top`):
 /// its corners in order round it, and its box.
 struct Paved {
-    q: [P; 4],
+    q: Vec<P>,
     bb: (f32, f32, f32, f32),
 }
 
@@ -240,27 +240,28 @@ fn paved_list() -> &'static Vec<Paved> {
     L.get_or_init(|| {
         let n = roads::net();
         let mut v = vec![];
-        let mut push = |f: &F, x0: f32, z0: f32, x1: f32, z1: f32| {
-            let q = [f.p(x0, z0), f.p(x1, z0), f.p(x1, z1), f.p(x0, z1)].map(|(x, z)| [x, z]);
+        let mut poly = |f: &F, q: &[(f32, f32)]| {
+            let q: Vec<P> = q.iter().map(|k| f.p(k.0, k.1)).map(|(x, z)| [x, z]).collect();
             let bb = q.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, p| (b.0.min(p[0]), b.1.min(p[1]), b.2.max(p[0]), b.3.max(p[1])));
             v.push(Paved { q, bb });
         };
+        let rect = |x0: f32, z0: f32, x1: f32, z1: f32| [(x0, z0), (x1, z0), (x1, z1), (x0, z1)];
         for pl in &n.layout.places {
             if pl.half > 0.0 && !site_unpaved(&pl.kind) {
                 let f = F::facing(pl.x, pl.z, pl.face);
-                for (x0, z0, x1, z1) in site_paving(n, pl).0 {
-                    push(&f, x0, z0, x1, z1);
+                for q in site_paving(n, pl).0 {
+                    poly(&f, &q);
                 }
             }
             match pl.kind.as_str() {
                 "farm" => {
                     let y = roads::layout::FARM_YARD;
-                    push(&F::facing(pl.x, pl.z, pl.face), y.0, y.1, y.2, y.3)
+                    poly(&F::facing(pl.x, pl.z, pl.face), &rect(y.0, y.1, y.2, y.3))
                 }
                 "station" => {
                     if let Some((f, rects)) = station::forecourt(n, pl.x, pl.z) {
                         for (x0, z0, x1, z1) in rects {
-                            push(&f, x0, z0, x1, z1);
+                            poly(&f, &rect(x0, z0, x1, z1));
                         }
                     }
                 }
@@ -271,7 +272,7 @@ fn paved_list() -> &'static Vec<Paved> {
             // (as `build_plot` frames it, `garages` lays its apron)
             let (ez, ex) = ((p.nx, p.nz), (p.nz, -p.nx));
             let f = F::free(p.x - ex.0 * p.w * 0.5 + ez.0 * 0.5, p.z - ex.1 * p.w * 0.5 + ez.1 * 0.5, ex.0, ex.1);
-            push(&f, -0.5, 0.0, 18.5, 8.0);
+            poly(&f, &rect(-0.5, 0.0, 18.5, 8.0));
         }
         v
     })
@@ -284,13 +285,14 @@ fn paved(p: P, m: f32) -> bool {
             return false;
         }
         // inside every side, or no further out than `m` (the corners squared off)
-        let turn = |k: usize| {
-            let (a0, a1) = (a.q[k], a.q[(k + 1) % 4]);
-            (a1[0] - a0[0]) * (a.q[(k + 2) % 4][1] - a0[1]) - (a1[1] - a0[1]) * (a.q[(k + 2) % 4][0] - a0[0])
-        };
-        let s = turn(0).signum();
-        (0..4).all(|k| {
-            let (a0, a1) = (a.q[k], a.q[(k + 1) % 4]);
+        let m4 = a.q.len();
+        let turn = (0..m4).map(|k| {
+            let (a0, a1) = (a.q[k], a.q[(k + 1) % m4]);
+            a0[0] * a1[1] - a1[0] * a0[1]
+        }).sum::<f32>();
+        let s = turn.signum();
+        (0..m4).all(|k| {
+            let (a0, a1) = (a.q[k], a.q[(k + 1) % m4]);
             let d = sub(a1, a0);
             let len = d[0].hypot(d[1]).max(1e-6);
             // distance in from this side (positive inside)
@@ -2096,16 +2098,11 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
     } else {
         3
     };
-    // the paved square the builders expect a block to be, with its kerb (not the station's: its
-    // site is railway land, grass but for the forecourt it lays itself)
+    // the paved square the builders expect a block to be, with its kerb, laid once the builder
+    // has put down its own surfaces and round them (not the station's: its site is railway
+    // land, grass but for the forecourt it lays itself)
     if !site_unpaved(&pl.kind) {
-        let (paving, kerbs) = site_paving(n, pl);
-        for (x0, z0, x1, z1) in paving {
-            g.top(&f, T_PAVE, x0, z0, x1, z1, PAVE_Y);
-        }
-        for (a, b) in kerbs {
-            g.gwall(&f, T_CONCRETE, a, b, -0.4, PAVE_Y);
-        }
+        g.site = Some(super::sitepave::SiteClip::new(roads::net(), pl));
     }
     match (pl.kind.as_str(), crate::plan::kind_of(&pl.kind)) {
         ("supermarket", _) => supermarket(g, &f, &pl.name),
@@ -2139,58 +2136,20 @@ fn build_site(g: &mut Gen, n: &Net, k: usize) {
         let (gx, gz) = f.p(-18.0, -31.0);
         super::furniture::school(g, n, [gx, gz]);
     }
+    if let Some(sc) = g.site.take() {
+        g.pave_site(sc);
+    }
 }
 
 /// The paving of a named place's site, in its frame (`F::facing` its point and face, the front
-/// at local z = -half): the rectangles it is paved in and the kerbs round them. The whole square
-/// and its four sides where it is clear of every road; where a street laid out round it still
-/// crosses its edge (it could be moved nowhere clear, `layout::resite`), only the 2 m squares
-/// of it that are off every road and its pavement, in strips, kerbed only where they meet the
-/// land, so that it is not paved over the carriageway and kerbed across it.
-pub(crate) fn site_paving(n: &Net, pl: &roads::layout::Place) -> (Vec<(f32, f32, f32, f32)>, Vec<((f32, f32), (f32, f32))>) {
-    let h = pl.half;
-    let f = F::facing(pl.x, pl.z, pl.face);
-    const CELLS: usize = 32;
-    let step = 2.0 * h / CELLS as f32;
-    let clear = |x: f32, z: f32| {
-        let (a, b) = f.p(x, z);
-        n.clearance([a, b], |_| true, |c| c.corridor())
-    };
-    let at = |k: usize| -h + k as f32 * step;
-    // corners of the lattice that are off the roads (the whole square when none is more than a
-    // hand's breadth onto a pavement)
-    let c: Vec<f32> = (0..(CELLS + 1) * (CELLS + 1)).map(|k| clear(at(k % (CELLS + 1)), at(k / (CELLS + 1)))).collect();
-    let ok: Vec<bool> = c.iter().map(|c| *c >= 0.0).collect();
-    if c.iter().all(|c| *c >= -SITE_SLACK) {
-        return (vec![(-h, -h, h, h)], vec![((-h, -h), (-h, h)), ((-h, h), (h, h)), ((h, h), (h, -h)), ((h, -h), (-h, -h))]);
-    }
-    let cell = |i: usize, j: usize| ok[j * (CELLS + 1) + i] && ok[j * (CELLS + 1) + i + 1] && ok[(j + 1) * (CELLS + 1) + i] && ok[(j + 1) * (CELLS + 1) + i + 1];
-    let mut rects = vec![];
-    for j in 0..CELLS {
-        let mut i = 0;
-        while i < CELLS {
-            if !cell(i, j) {
-                i += 1;
-                continue;
-            }
-            let i0 = i;
-            while i < CELLS && cell(i, j) {
-                i += 1;
-            }
-            rects.push((at(i0), at(j), at(i), at(j + 1)));
-        }
-    }
-    // the kerb along each side of the square, where the squares inside it are paved
-    let mut kerbs = vec![];
-    for k in 0..CELLS {
-        let (a, b) = (at(k), at(k + 1));
-        for (paved, e) in [(cell(k, 0), ((a, -h), (b, -h))), (cell(k, CELLS - 1), ((b, h), (a, h))), (cell(0, k), ((-h, b), (-h, a))), (cell(CELLS - 1, k), ((h, a), (h, b)))] {
-            if paved {
-                kerbs.push(e);
-            }
-        }
-    }
-    (rects, kerbs)
+/// at local z = -half), before its builder lays anything on it: the convex pieces it is paved
+/// in and the kerbs round them. The whole square and its four sides where it is clear of every
+/// road; where a street laid out round it still crosses its edge (it could be moved nowhere
+/// clear, `layout::resite`), the part of it off every road and its pavement, cut along the back
+/// of the pavement (`sitepave`), kerbed only where it meets the land.
+pub(crate) fn site_paving(n: &'static Net, pl: &roads::layout::Place) -> (Vec<Vec<(f32, f32)>>, Vec<((f32, f32), (f32, f32))>) {
+    let sc = super::sitepave::SiteClip::new(n, pl);
+    (sc.paving(), sc.kerbs())
 }
 
 /// How far a site's paving may come onto the back of a pavement (`site_paving`).

@@ -10,6 +10,11 @@ use super::*;
 pub(super) struct FolkGfx {
     surf: HashMap<&'static str, Surfs>,
     cases: HashMap<u32, H>,
+    /// A drinker's pint (`gesture::holds_pint`), by their id: its node, the gesture it was last
+    /// held in and the seconds since that began.
+    pub(super) pints: HashMap<u32, (H, u8, f32)>,
+    /// The glass, of bitter and of lager.
+    pint_surf: Vec<Surfs>,
 }
 
 /// What one of the townsfolk carries (`HumanGfx::carry`).
@@ -118,6 +123,62 @@ pub(super) fn hold_folk(scene: &mut Scene, g: &mut HumanGfx, gait: &mut Gait, h:
             }
         }
         _ => {}
+    }
+}
+
+/// A pint glass, its foot at the origin: the beer (bitter or lager) up to a head of froth, the
+/// glass a little wider at the top.
+fn pint_geo(lager: bool) -> Geo {
+    let mut g = Geo::default();
+    g.uv_fix = Some(crate::meshgen::pal_uv(if lager { 0xd8a530 } else { 0x8a4a1a }));
+    g.prism(&Matrix4::identity(), 0.032, 0.038, 0.125, 10, true);
+    g.uv_fix = Some(crate::meshgen::pal_uv(0xf2ead6));
+    g.prism(&Matrix4::new_translation(&v3(0.0, 0.125, 0.0)), 0.038, 0.039, 0.022, 10, true);
+    g
+}
+
+impl FolkGfx {
+    /// A drinker's pint in the right hand while they hold it (`gesture::holds_pint`): put where
+    /// the gesture wants the hand (`gesture::pint_hold`), upright, tipped to the mouth for a
+    /// drink; the seconds since the gesture began go to it as its `t` (the cheer and the groan
+    /// are taken up over a moment).
+    pub(super) fn hold_pint(&mut self, scene: &mut Scene, mats: &Mats, g: &HumanGfx, gait: &mut Gait, h: &Human, dt: f32) {
+        let want = crate::gesture::holds_pint(h.gesture) && !h.dead && h.speed < 0.1;
+        if !want {
+            self.hide_pint(scene, h.id);
+            return;
+        }
+        if self.pint_surf.is_empty() {
+            self.pint_surf = [false, true].map(|l| vec![(pint_geo(l).build(), mats.solid.clone())]).to_vec();
+        }
+        let surf = self.pint_surf[(crate::math::hash(h.id as i32, 9, 962) % 2) as usize].clone();
+        let e = self.pints.entry(h.id).or_insert_with(|| {
+            let n = mesh_node(scene, surf, false);
+            scene.link(n, g.root);
+            (n, h.gesture, 0.0)
+        });
+        if e.1 != h.gesture {
+            (e.1, e.2) = (h.gesture, 0.0);
+        } else {
+            e.2 += dt;
+        }
+        if gait.perf.gesture == h.gesture {
+            gait.perf.gesture_t = e.2;
+        }
+        let (at, tip) = crate::gesture::pint_hold(h.gesture, e.2, gait.t, gait.sit[0] > 0.0);
+        // (the glass in the palm: its foot a little under the hand's middle)
+        set(scene, e.0, at + v3(0.0, -0.075, 0.02), rot_x(-1.1 * tip));
+        if scene.get(e.0).is_some_and(|n| !n.visible) {
+            scene.node(e.0).set_visibility(true);
+        }
+    }
+
+    pub(super) fn hide_pint(&mut self, scene: &mut Scene, id: u32) {
+        if let Some(e) = self.pints.get(&id) {
+            if scene.get(e.0).is_some_and(|n| n.visible) {
+                scene.node(e.0).set_visibility(false);
+            }
+        }
     }
 }
 

@@ -579,7 +579,8 @@ pub(super) fn seat_pose(g: &mut Gait, pose: u8) {
         g.seat = hip;
         g.sit_legs = legs;
         g.duck += lean;
-        if g.hands.is_none() {
+        // (a drinker sat at a table keeps the pint in hand, `gesture::PINT`)
+        if g.hands.is_none() && !crate::gesture::holds_pint(g.perf.gesture) {
             g.hands = Some((hands, [0.75, 0.75]));
         }
     }
@@ -1203,6 +1204,7 @@ impl Render {
             let g = self.humans.get_mut(&h.id).unwrap();
             match h.rag.as_ref() {
                 Some(rd) => {
+                    self.folk.hide_pint(scene, h.id);
                     // (whatever they carried is not drawn while they fall)
                     super::folk::hold_folk(scene, g, &mut Gait::on_foot(h.x, h.y, h.z, h.heading, 0.0, 0.0), h, (sim.player.x, sim.player.z), dt);
                     match rd.script.as_ref().filter(|_| !h.dead) {
@@ -1235,8 +1237,9 @@ impl Render {
                             gait.perf.look = Some([sim.player.x, sim.player.y + 1.62, sim.player.z]);
                         }
                     }
-                    // the townsfolk's things in their hands, the busker's guitar and nod
+                    // the townsfolk's things in their hands, the busker's guitar and nod, a drinker's pint
                     super::folk::hold_folk(scene, g, &mut gait, h, (sim.player.x, sim.player.z), dt);
+                    self.folk.hold_pint(scene, &self.mats, g, &mut gait, h, dt);
                     pose_human(scene, g, &gait, dt)
                 }
             }
@@ -1246,6 +1249,7 @@ impl Render {
             if let Some(g) = self.humans.remove(&k) {
                 scene.remove(g.root);
             }
+            self.folk.pints.remove(&k);
         }
     }
 

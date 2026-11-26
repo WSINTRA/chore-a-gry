@@ -36,6 +36,11 @@ pub enum Act {
     /// Plays the guitar for coins, the case open in front (the busker in the market place, by day
     /// until dusk: `busking`).
     Busk,
+    /// Stands with a pint in a beer garden, facing the way the spot does (the screen, where there
+    /// is one: then a cheer or a groan when a goal goes in, `garden::gesture_for`).
+    Drink,
+    /// Sat at a picnic bench with a pint (on the spot, which is the seat: `garden::TABLES`).
+    DrinkSat,
 }
 
 /// Is it the busker's time to play: from eight in the morning until dusk (the sun under four
@@ -148,7 +153,7 @@ pub fn market_stall(ci: i32, cj: i32, r: usize, k: usize) -> bool {
 /// Who is to be found at a place of a given kind, and when: the place is its middle (`cx`,
 /// `cz`), the way its front looks (`face`, a unit vector on the map) and a key that fixes its
 /// random choices. Nothing here knows about the roads, so it holds for a place put anywhere.
-pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i32, i32)) -> Vec<Spot> {
+pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i32, i32), screen: bool) -> Vec<Spot> {
     let mut v: Vec<Spot> = vec![];
     let (ci, cj) = key;
     let rot = face;
@@ -201,12 +206,30 @@ pub(crate) fn place_spots(kind: Kind, cx: f32, cz: f32, face: [f32; 2], key: (i3
             loc(22.0, 4.5, o, Act::Walk, 5.0, DAY | EVENING);
         }
         Some(Kind::Pub) => {
-            // the benches of the beer garden, and the door
-            for (k, (x, z)) in [(-26.0f32, -13.0f32), (-20.0, -12.0), (-23.0, -7.0)].into_iter().enumerate() {
-                loc(x - 0.2, z + 0.1, o + if x < -22.0 { 0.3 } else { PI / 2.0 } - PI / 2.0, Act::Sit, 0.8, DAY | EVENING);
-                if k != 1 {
-                    loc(x + 1.5, z + 1.1, o + 2.4, Act::Stand, 1.2, EVENING);
+            // the drinkers in the beer garden (`garden.rs`, `town/pubs.rs`), afternoons and
+            // evenings, none in the morning: on the benches of the picnic tables, and where the
+            // pub has its screen, a crowd watching the match, all of them facing it
+            use crate::garden::{BENCH_OFF, SCREEN, TABLES};
+            for (k, (x, z)) in TABLES.into_iter().enumerate() {
+                for (j, dx) in [-0.45f32, 0.45].into_iter().enumerate() {
+                    // (the bench on the house side faces the far fence and the screen; without a
+                    // screen somebody sits across the table too)
+                    let when = if j == 0 || k == 2 { DAY | EVENING } else { EVENING };
+                    loc(x + dx, z - BENCH_OFF, o + PI, Act::DrinkSat, 0.5, when);
+                    if !screen && j == 1 && k != 2 {
+                        loc(x - dx, z + BENCH_OFF, o, Act::DrinkSat, 0.5, EVENING);
+                    }
                 }
+            }
+            if screen {
+                // stood about round the tables, looking at the screen
+                for (k, (x, z)) in [(-28.4f32, -8.6f32), (-28.0, -6.8), (-15.2, -8.0), (-15.6, -6.2), (-24.6, -16.6), (-19.2, -16.7), (-26.9, -7.6)].into_iter().enumerate() {
+                    let (wx, wz) = at(cx, cz, rot, x, z);
+                    let (sx, sz) = at(cx, cz, rot, SCREEN.0, SCREEN.1);
+                    loc(x, z, (sx - wx).atan2(sz - wz), Act::Drink, 0.6, if k < 4 { DAY | EVENING } else { EVENING });
+                }
+            } else {
+                loc(-28.6, -8.0, o + PI - 0.6, Act::Drink, 0.6, EVENING);
             }
             for (k, x) in [-25.0f32, -23.6, -18.5].into_iter().enumerate() {
                 loc(x, -29.2, o, Act::Lean, 0.7, if k == 0 { DAY | EVENING | NIGHT } else { EVENING | NIGHT });
@@ -325,7 +348,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
     let mut v = vec![];
     for p in n.layout.places.iter().filter(|p| inside(p.x, p.z)) {
         if let Some(kind) = crate::plan::kind_of(&p.kind) {
-            v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj)));
+            v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj), crate::garden::has_screen(&p.name)));
         }
     }
     let mut put = |x: f32, z: f32, face: f32, act: Act, r: f32, when: u8| v.push(Spot { x, z, face, act, r, when });
@@ -447,6 +470,9 @@ impl Sim {
                                 self.crowd.set_stay(h.id, None);
                                 h.pose = 0;
                                 h.node = None;
+                                if crate::gesture::holds_pint(h.gesture) {
+                                    h.gesture = 0;
+                                }
                             }
                         }
                     }
@@ -468,6 +494,8 @@ impl Sim {
                         h.look = match s.act {
                             Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
                             Act::Kick => h.look,
+                            // the drinkers: ordinary townspeople, mostly men
+                            Act::Drink | Act::DrinkSat => crate::garden::drinker_look(h.look, s.x, s.z),
                             _ => {
                                 let l = crate::sim::folk_look(h.look, s.x, s.z);
                                 let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
@@ -557,6 +585,26 @@ impl Sim {
                     } else {
                         idle(h, s.face, dt);
                         h.gesture = crate::gesture::STRUM;
+                    }
+                }
+                Act::Drink | Act::DrinkSat => {
+                    if home_d > 0.4 {
+                        h.gesture = 0;
+                        let w = walk_to(h, (s.x, s.z), 1.5);
+                        (vx, vz) = (w.0, w.1);
+                    } else {
+                        if s.act == Act::DrinkSat {
+                            // on the bench's seat, square to the table
+                            h.x = s.x;
+                            h.z = s.z;
+                            h.heading = s.face;
+                            h.pose = 1;
+                        } else {
+                            idle(h, s.face, dt);
+                        }
+                        // the match on the screen they are watching, if it is on
+                        let watching = crate::garden::on(self.hour) && crate::garden::screens().iter().any(|sc| (sc.x - s.x).hypot(sc.z - s.z) < crate::garden::RANGE);
+                        h.gesture = if watching { crate::garden::gesture_for(&self.telly(), h.id) } else { crate::gesture::PINT };
                     }
                 }
                 Act::Stand | Act::Queue | Act::Sit | Act::Lean => {

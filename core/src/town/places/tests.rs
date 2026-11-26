@@ -87,27 +87,41 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
 /// kept it). With the branch's slot numbers the tile hashes to its own 0xac364dbb95ca9e0b.
 /// Grown: the two supermarkets' tiles (`town/superstore.rs`: the shop windows, the lobby and the
 /// automatic doors, whose leaves are hashed with the tile); every other tile as it was.
+/// Re-blessed: V35 (`town/sitepave.rs`): a site is paved only round what its builder lays with
+/// `top`, and where a street comes onto it its paving and surfaces are cut along the back of the
+/// pavement instead of in whole 2 m squares: whinney garth shops (its car park and grass not over
+/// paving, the turning head at Chapel Road's end cut along its pavement), pigeon bank allotments,
+/// market place, bus station, hartwell's yard, power
+/// station, gas works, beck lane ground, cemetery: their paving no longer laid under their own
+/// tarmac, grass and concrete, near tiles only; far stand-ins as they were. St hilda's (whose
+/// tile holds none of its surfaces) and the rest as they were.
+/// Re-blessed (integration E, the site paving over the rest): market place, bus station, power
+/// station, gas works, beck lane ground and cemetery near hash to the site paving branch's own
+/// values; whinney garth shops (garage doors), pigeon bank allotments (the allotments, their
+/// slots), hartwell's yard (the scrap stacks), kwik valu and savemore supermarket (the doors and
+/// windows) are new near hashes for each branch's change with the site paving's; every far
+/// stand-in as it was.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0x26b928d0c18a707e, 0x958ffacbaec5e30e),
-    ("pigeon bank allotments", 0xd32161afe5947ff4, 0x7a351a776a49365a),
-    ("market place", 0xf2d4819c8c91df6f, 0xfbd33c210d2a0cc3),
+    ("whinney garth shops", 0x9578586229fd3d15, 0x958ffacbaec5e30e),
+    ("pigeon bank allotments", 0x63b174d7e48f74b6, 0x7a351a776a49365a),
+    ("market place", 0xf478f02293ab179c, 0xfbd33c210d2a0cc3),
     ("st hilda's church", 0x06b276d7689a3b0a, 0x355b10d72237b614),
-    ("bus station", 0xd489bf913c6f0abd, 0x573bf759e5556992),
-    ("hartwell's yard", 0x0057543dc009cda2, 0x51522236395725a5),
-    ("power station", 0xa6d95bb2714b30e0, 0x8ce9d446b6b2fe35),
-    ("gas works", 0x6891d8dee41c5e8b, 0xbdc249c2eb5da3a5),
-    ("beck lane ground", 0x2de0074a5e9ddabd, 0x51522236395725a5),
+    ("bus station", 0x383b0f1379db7dde, 0x573bf759e5556992),
+    ("hartwell's yard", 0xbf90047086ff3a25, 0x51522236395725a5),
+    ("power station", 0x92fada88273ae719, 0x8ce9d446b6b2fe35),
+    ("gas works", 0xea67c253ac4bbc49, 0xbdc249c2eb5da3a5),
+    ("beck lane ground", 0xace935f8a7858ee0, 0x51522236395725a5),
     ("viaduct", 0x9aa05beeaf9edca7, 0x09060cd0e443dad1),
     ("station", 0xfe01ce8a8ad82967, 0x205c757a2e5c2e5d),
     ("pier", 0x9ce5d14f12243641, 0x51522236395725a5),
     ("coble landing", 0x1690547375e03956, 0xd860dbe58cf1e6ec),
     ("mallone's warehouse", 0xfd39cf616b635c52, 0x3feba9b90be94513),
     ("fair field", 0x7df7c025a18c2807, 0x51522236395725a5),
-    ("cemetery", 0x56dc09b9826bdb86, 0x51522236395725a5),
+    ("cemetery", 0xb894ae501e75aaba, 0x51522236395725a5),
     ("hmp north sands north wing", 0x55007a699c49181e, 0x51522236395725a5),
     ("hmp north sands south wing", 0x3beda9e04f7a954e, 0x51522236395725a5),
-    ("kwik valu", 0xa7c5a492cf18bb4e, 0x51522236395725a5),
-    ("savemore supermarket", 0x33a5a1bd35385a90, 0x51522236395725a5),
+    ("kwik valu", 0xe6e9cfb5d749bcb6, 0x51522236395725a5),
+    ("savemore supermarket", 0xd226cf542cf53f7e, 0x51522236395725a5),
 ];
 
 /// Characterisation: every landmark's tile is built as it was.
