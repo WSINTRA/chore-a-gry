@@ -573,7 +573,7 @@ window.hwTest = {
   // the map: `scale` px per metre (1.15 is the game's own), or 'big' for the whole-town map in the middle of the screen
   map(scale) { setMap(scale === 'big' ? true : scale === 'small' ? false : mapView.big, Number(scale) || (scale === 'big' ? 0.115 : scale === 'small' ? 1.15 : mapView.scale)) },
   hud() { return window.__hwState || null },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -693,6 +693,7 @@ const PANELS = {
   radioList: (files) => radio.setFiles(files),
   radio: (j) => radio.frame(j.motor, j.near),
   busker: (j) => busker.frame(j.vol, j.pan),
+  garden: (j) => garden.frame(j.vol, j.pan, j.goals, j.since),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -1322,6 +1323,79 @@ const busker = {
   // for the harness's snapshot: the level the page plays him at (after the ducking), whether he is
   // playing, and whether it is the recording (not the stand-in)
   state() { return { busker_gain: +this.vol.toFixed(3), busker_playing: !!this.src, busker_rec: !!this.src && this.src === this.rec } },
+}
+
+// ---------------------------------------------------------------- the match in the beer garden
+// The outdoor screen in a pub's beer garden (core/src/garden.rs tells us every frame how loud it is
+// from where the player stands, 0..1, its side in the camera's view, -1..1, a number that goes up
+// with every goal and the seconds since the last). Made here, no recording: the crowd at the ground,
+// a wash of noise through a low band that swells and settles on its own; the commentary, a voice's
+// worth of noise through two moving formants, in phrases with pauses, words not made out; and a
+// cheer when a goal goes in, the crowd's noise up and bright for three seconds. Quiet, under the
+// busker's level, and down under dialogue as the radio and the busker are.
+const GARDEN = { gain: 0.16, fade: 1.0 }
+const garden = {
+  out: null, pan: null, crowd: null, voice: null, f1: null, f2: null, cheer: null, vol: 0, want: 0, last: 0, goals: -1, idle: 0, on: false,
+  start() {
+    if (!sfx.ctx && TEST) sfx.init()
+    const c = sfx.ctx
+    if (!c || this.on || !sfx.noise) return
+    if (!this.out) {
+      this.pan = c.createStereoPanner ? c.createStereoPanner() : null
+      this.out = c.createGain(); this.out.gain.value = 0
+      if (this.pan) { this.pan.connect(this.out) }
+      this.out.connect(sfx.master)
+      const into = this.pan || this.out
+      const loop = () => { const n = c.createBufferSource(); n.buffer = sfx.noise; n.loop = true; n.start(); return n }
+      // the crowd: low and wide, its level wandering
+      const cb = c.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = 520; cb.Q.value = 0.5
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400
+      this.crowd = c.createGain(); this.crowd.gain.value = 0.5
+      loop().connect(cb); cb.connect(lp); lp.connect(this.crowd); this.crowd.connect(into)
+      // the commentator: two formants that move, gated into phrases
+      this.f1 = c.createBiquadFilter(); this.f1.type = 'bandpass'; this.f1.frequency.value = 600; this.f1.Q.value = 6
+      this.f2 = c.createBiquadFilter(); this.f2.type = 'bandpass'; this.f2.frequency.value = 1500; this.f2.Q.value = 8
+      this.voice = c.createGain(); this.voice.gain.value = 0
+      const v = loop(); v.connect(this.f1); v.connect(this.f2); this.f1.connect(this.voice); this.f2.connect(this.voice)
+      const tin = c.createBiquadFilter(); tin.type = 'highpass'; tin.frequency.value = 300
+      this.voice.connect(tin); tin.connect(into)
+      // the cheer: the crowd, brighter and much louder, for a moment
+      const ch = c.createBiquadFilter(); ch.type = 'bandpass'; ch.frequency.value = 900; ch.Q.value = 0.4
+      this.cheer = c.createGain(); this.cheer.gain.value = 0
+      loop().connect(ch); ch.connect(this.cheer); this.cheer.connect(into)
+    }
+    this.on = true
+  },
+  // every frame, from the game
+  frame(vol, pan, goals, since) {
+    const t = performance.now() / 1000, dt = Math.min(0.2, Math.max(0, t - this.last)); this.last = t
+    const talk = radio.duck || !!media.cur || (media.track && !media.track.paused)
+    this.want = vol > 0 ? vol * GARDEN.gain * (talk ? 0.3 : 1) : 0
+    const step = GARDEN.gain / GARDEN.fade * dt
+    this.vol += Math.max(-step, Math.min(step, this.want - this.vol))
+    if (this.want > 0) { this.idle = 0; this.start() } else this.idle += dt
+    const c = sfx.ctx
+    if (!this.out || !c) { this.goals = goals; return }
+    const now = c.currentTime
+    this.out.gain.setTargetAtTime(this.vol, now, 0.05)
+    if (this.pan) this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan * 0.8)), now, 0.1)
+    // the crowd's own swell, the commentator's phrases (about three seconds of words, a pause)
+    this.crowd.gain.setTargetAtTime(0.4 + 0.15 * Math.sin(t * 0.37) + 0.1 * Math.sin(t * 1.3), now, 0.3)
+    const phrase = (t * 0.31) % 1 < 0.72
+    const syl = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI * 4.3 + Math.sin(t * 1.7) * 2)
+    this.voice.gain.setTargetAtTime(phrase ? 0.9 * syl : 0, now, 0.03)
+    this.f1.frequency.setTargetAtTime(500 + 250 * Math.sin(t * 5.1), now, 0.05)
+    this.f2.frequency.setTargetAtTime(1300 + 500 * Math.sin(t * 3.7 + 1), now, 0.05)
+    // a goal just gone in: the cheer, up fast and dying away
+    if (this.goals >= 0 && goals > this.goals && since < 2) {
+      this.cheer.gain.cancelScheduledValues(now)
+      this.cheer.gain.setValueAtTime(0, now)
+      this.cheer.gain.linearRampToValueAtTime(2.2, now + 0.4)
+      this.cheer.gain.setTargetAtTime(0, now + 1.6, 0.8)
+    }
+    this.goals = goals
+  },
+  state() { return { garden_gain: +this.vol.toFixed(3), garden_playing: this.on && this.vol > 0.0005 } },
 }
 
 // ---------------------------------------------------------------- scripted input for automated checks

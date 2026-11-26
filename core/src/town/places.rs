@@ -198,7 +198,7 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
         Kind::Cemetery => cemetery(g, &c),
         Kind::School => school(g, &c),
         Kind::Field => field(g, &c),
-        Kind::Pub => pub_cell(g, &c),
+        Kind::Pub => super::pubs::pub_cell(g, &c, &lm.name),
         Kind::PostOffice => {
             centre_block(g, &c, Some(F_SHOP_NEWS));
             // the pillar box and a red board over the door
@@ -218,18 +218,6 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     }
     // its name, where the builder has not written it up itself
     match lm.kind {
-        Kind::Pub => {
-            // the fascia over the door and windows of the house
-            let p = sub(&c, -27.0, -28.0);
-            let base = g.level(&p, 0.0, 0.0, 12.0, 10.0);
-            g.lifted(base, |g| {
-                g.cbox(&p, 0x14201a, 0.4, -0.07, 11.6, 0.0, 3.02, 3.56);
-                g.cbox(&p, 0xd9b55a, 0.4, -0.08, 11.6, -0.07, 3.02, 3.05);
-                g.cbox(&p, 0xd9b55a, 0.4, -0.08, 11.6, -0.07, 3.53, 3.56);
-                let px = (10.6 / (lm.name.chars().count() as f32 * 6.0)).min(0.062);
-                g.sign(&p, &lm.name, 6.0, 3.29 - 3.5 * px, -0.09, px, 0xd9b55a);
-            });
-        }
         Kind::Market | Kind::Chippy | Kind::Shops => {
             let x = if lm.kind == Kind::Market { 16.0 } else { -6.0 };
             g.name_board(&c, &lm.name, x, -30.7, 0x1f3a2c, 0xe8d9a0);
@@ -1050,66 +1038,6 @@ fn field(g: &mut Gen, c: &F) {
         g.tree(wx, wz, h);
     }
     let (x, z) = c.p(20.0, -14.0);
-    g.c.pickups.push((x, z));
-}
-
-fn pub_cell(g: &mut Gen, c: &F) {
-    // the house on the front corner, its car park beside it
-    g.pub_house(&sub(c, -27.0, -28.0));
-    g.top(c, T_TARMAC, -12.0, -30.0, 30.0, -6.0, 0.115);
-    for k in 0..6 {
-        let x = -9.0 + k as f32 * 6.4;
-        g.gline(c, 0xdcdcd4, (x + 3.2, -13.5), (x + 3.2, -7.5), 0.12, 0.14);
-        if g.rng.chance(0.55) {
-            let (wx, wz) = c.p(x, -10.5);
-            g.c.parked.push((wx, wz, c.heading()));
-        }
-    }
-    // beer garden behind the house
-    g.top(c, T_GRASS, -30.0, -17.0, -13.0, -3.0, 0.13);
-    g.boundary(c, 2, -30.0, -3.0, -13.0, -3.0, true);
-    g.boundary(c, 2, -13.0, -17.0, -13.0, -3.0, true);
-    for (x, z) in [(-26.0f32, -13.0f32), (-20.0, -12.0), (-23.0, -7.0)] {
-        let (wx, wz) = c.p(x, z);
-        g.prop(PropKind::Bench, wx, wz, c.heading() + if x < -22.0 { 0.3 } else { PI / 2.0 }, 0x6b5236);
-        // parasol
-        on_ground(g, wx + 0.9, wz + 0.2, |g| {
-            g.p.col(0x8a8f94).prism(&tr(wx + 0.9, 0.0, wz + 0.2), 0.03, 0.03, 2.3, 5, false);
-            g.p.col([0x2a6a44, 0xb8322a, 0x1d3a8a][(x.abs() as usize) % 3]).prism(&tr(wx + 0.9, 2.05, wz + 0.2), 1.5, 0.05, 0.5, 8, false);
-        });
-    }
-    // the bowling green and its pavilion: a square of mown turf in a low hedge
-    g.top(c, T_GRASS, -30.0, 2.0, 30.0, 30.0, 0.12);
-    g.top(c, T_FIELD, -25.0, 6.0, 7.0, 27.0, 0.17);
-    g.gbox_lines(c, 0x3b2f22, -25.6, 5.4, 7.6, 27.6, 0.5, 0.15);
-    for (a, b) in [((-28.0, 3.0), (10.0, 3.0)), ((-28.0, 29.6), (10.0, 29.6))] {
-        g.boundary(c, 1, a.0, a.1, b.0, a.1, true);
-    }
-    g.boundary(c, 1, -28.0, 3.0, -28.0, 29.6, true);
-    let p = sub(c, 13.0, 9.0);
-    let pb = g.level(&p, 0.0, 0.0, 14.0, 6.0);
-    g.lifted(pb, |g| {
-        g.boxw(&p, T_FENCE, 0.0, 0.0, 14.0, 6.0, 0.0, 2.7);
-        // faces the green (local -x of the block): veranda posts along that side
-        g.gable_roof(&p, T_FELT, T_FENCE, 0.0, -1.6, 14.0, 6.0, 2.7, 1.5, 0.3);
-        for k in 0..5 {
-            g.cbox(&p, 0xe9e7df, k as f32 * 3.45, -1.6, k as f32 * 3.45 + 0.12, -1.48, 0.0, 2.5);
-        }
-        g.glass(&p, 0x2c3a44, 1.5, -0.05, 6.0, 0.0, 1.0, 2.1);
-        g.cbox(&p, 0x2f4f3a, 8.0, -0.05, 9.0, 0.0, 0.0, 2.1);
-        g.coll(&p, 0.0, 0.0, 14.0, 6.0, 3.5, true);
-    });
-    let (x, z) = c.p(-11.0, -29.0);
-    on_ground(g, x, z, |g| {
-        // the sign on its post by the road
-        g.p.col(0x1a1a1c).prism(&tr(x, 0.0, z), 0.07, 0.07, 4.2, 6, false);
-        g.p.col(0x14201a).cuboid_m(&c.mat(-11.0, 3.6, -29.0), v3(1.0, 1.2, 0.08), (1.0, 1.0, 1.0));
-        g.p.col(0xd9b55a).cuboid_m(&c.mat(-11.0, 3.6, -29.0), v3(0.7, 0.8, 0.1), (1.0, 1.0, 1.0));
-        g.c.colliders.push(Collider { min_x: x - 0.12, max_x: x + 0.12, min_z: z - 0.12, max_z: z + 0.12, h: 4.0, los: false });
-    });
-    let (x, z) = c.p(-29.0, -29.5);
-    g.phone_box(x, z);
-    let (x, z) = c.p(22.0, -20.0);
     g.c.pickups.push((x, z));
 }
 

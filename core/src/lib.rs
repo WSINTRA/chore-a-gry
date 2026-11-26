@@ -14,6 +14,8 @@ mod feature;
 pub mod face;
 pub mod fight;
 pub mod gang;
+/// A pub's beer garden and the match on its outdoor screen.
+mod garden;
 pub mod gesture;
 pub mod fx;
 pub mod gfx;

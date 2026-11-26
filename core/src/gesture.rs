@@ -14,7 +14,7 @@ use std::f32::consts::PI;
 
 /// The gestures of the story syntax, by index (`Human::gesture`). The first nine are held as
 /// long as they are set; of the rest `nod shake shrug tab cap` play once and let go.
-pub const GESTURES: [&str; 19] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum"];
+pub const GESTURES: [&str; 22] = ["none", "pockets", "fold", "point", "mug", "reach", "wave", "explain", "search", "nod", "shake", "shrug", "horse", "gate", "tab", "cap", "reins", "phone", "strum", "pint", "cheer", "groan"];
 /// A telephone receiver held to his right ear (Ladjo's hand has the receiver in it then).
 pub const PHONE: u8 = 17;
 /// Playing the guitar (the busker's, `meshgen::folk_props` part `guitar`): the left hand on the
@@ -23,6 +23,29 @@ pub const PHONE: u8 = 17;
 pub const STRUM: u8 = 18;
 /// The busker's tune goes at this many beats a minute (the page's loop is written to it).
 pub const STRUM_BPM: f32 = 96.0;
+/// A pint in the right hand at the chest, brought up to the mouth for a drink now and then (the
+/// drinkers in a beer garden, `garden.rs`; the glass is `render/folk.rs`'s).
+pub const PINT: u8 = 19;
+/// Both arms up, the pint held high, bouncing: a goal for his side on the screen.
+pub const CHEER: u8 = 20;
+/// A hand to the head, the pint dropped to his side, the head down: a goal for the other side.
+pub const GROAN: u8 = 21;
+/// The gestures that have the pint in the hand.
+pub fn holds_pint(g: u8) -> bool {
+    matches!(g, PINT | CHEER | GROAN)
+}
+/// Where the pint is held (the right hand's target, in the figure's space) and how far it is
+/// tipped to the mouth (0..1), for a gesture `t` seconds after it was asked for and `clock`.
+pub fn pint_hold(gesture: u8, t: f32, clock: f32, sat: bool) -> (V3, f32) {
+    let b = body(gesture, t, clock, sat);
+    let at = b.hands.map_or(v3(-0.2, 0.86, 0.05), |h| h.0[1]);
+    (at, if gesture == PINT { sip(clock) } else { 0.0 })
+}
+/// A drink from the pint: 0 -> 1 -> 0 over three seconds, every twenty or so.
+fn sip(clock: f32) -> f32 {
+    let p = (clock * 0.05).fract() * 20.0;
+    pulse(p, 3.0, 0.8)
+}
 /// Hand poses of the story syntax (`hand <cast> <pose>`); `auto` is whatever the gesture wants.
 pub const HANDS: [&str; 8] = ["auto", "relaxed", "fist", "point", "open", "reins", "mug", "pockets"];
 /// How somebody holds themselves (`Human::pose`): standing; sat on a bench; leaning; sat on a
@@ -239,6 +262,31 @@ pub fn body(gesture: u8, t: f32, clock: f32, sat: bool) -> Body {
             let nod = pulse(t, 1.3, 0.25) * (t * 2.0 * PI * 1.55).sin().max(-0.25);
             b.head = (0.06, -0.045 * (0.5 + 0.5 * beat.cos()) - 0.08 - 0.20 * nod, 0.03 * (beat * 0.5).sin());
             b.lean = 0.05;
+        }
+        // a pint held at the chest, and now and then a drink from it, the head going back
+        PINT => {
+            let k = sip(clock);
+            let rest = p(-0.17, 1.06 + 0.01 * (clock * 0.7).sin(), 0.24);
+            let mouth = p(-0.07, 1.5, 0.17);
+            b.hands = Some(([side[0], rest + (mouth - rest) * k], [0.0, 1.0]));
+            b.hand = [H_RELAXED, H_MUG];
+            b.head.1 = 0.16 * k;
+        }
+        // a goal: both arms up, the pint held high, bouncing on his toes
+        CHEER => {
+            let k = smooth(t, 0.0, 0.25);
+            let up = 0.05 * (clock * 9.0).sin().abs();
+            b.hands = Some(([p(0.3, 1.86 + up, 0.12), p(-0.3, 1.9 + up, 0.12)], [k, 1.0]));
+            b.hand = [H_FIST, H_MUG];
+            b.head.1 = 0.22 * k;
+        }
+        // a goal for the other lot: a hand to the head, the pint down at his side
+        GROAN => {
+            let k = smooth(t, 0.0, 0.3);
+            b.hands = Some(([p(0.1, 1.74, 0.06), p(-0.21, 0.92, 0.1)], [k, 1.0]));
+            b.hand = [H_OPEN, H_MUG];
+            b.head.1 = -0.25 * k;
+            b.shrug = 0.02 * k;
         }
         // a telephone receiver to the right ear, the head leaning a little into it
         17 => {

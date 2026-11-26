@@ -974,9 +974,11 @@ impl Sim {
         }
     }
 
-    /// People never overlap each other.
+    /// People never overlap each other, nor are shouldered into a wall doing it (a passer-by
+    /// pushed aside by another into a telephone cabinet on the pavement stood in it).
     pub(super) fn separate_humans(&mut self) {
         let n = self.humans.len();
+        let mut pushed = vec![false; n];
         let player_solid = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
         for a in 0..n {
             if self.humans[a].rag.is_some() {
@@ -998,6 +1000,7 @@ impl Sim {
                     self.humans[a].z -= nz * push;
                     self.humans[b].x += nx * push;
                     self.humans[b].z += nz * push;
+                    (pushed[a], pushed[b]) = (true, true);
                 }
             }
             if player_solid {
@@ -1009,8 +1012,12 @@ impl Sim {
                     self.humans[a].z -= dz / d * push;
                     self.player.x += dx / d * push;
                     self.player.z += dz / d * push;
+                    pushed[a] = true;
                 }
             }
+        }
+        for (h, _) in self.humans.iter_mut().zip(&pushed).filter(|(_, p)| **p) {
+            self.world.collide_circle(&mut h.x, &mut h.z, 0.35);
         }
     }
 }

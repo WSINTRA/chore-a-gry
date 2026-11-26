@@ -447,3 +447,28 @@ are not listed here.
   where trains run. Fixed when: no tree trunk within ~3 m of a running line's centre (a test over
   all tiles), and a shot down the line at Langby Moor shows a clear cutting, or the line is
   deliberately dressed as disused.
+- [x] **V32 Jagged paving over the road by the Drovers Arms, and the pub a blank brick box.** The
+  author's screenshot from a trap at Carr Lane's junction (Carr Lane Estate): the pub's paved site
+  met the tarmac in a ragged outline, lobes and loose grey triangles of paving lying in what read
+  as the road, its markings cut off; and the pub a big gable with chimneys and nothing else.
+  **Done.** The "road" was the pub's car park: `graph::site_paving` paved the whole site at 0.10 m
+  over the ground and the builder laid the car park's tarmac at 0.115 m on a grid of its own over
+  it, so on bending ground the two crossed and the paving came up through the tarmac in blobs
+  and shards over the bay lines (the same under every site's car park, garden, green and
+  playground). Now (`town/sitepave.rs`) what a site's builder lays with `top` is kept and the
+  site is paved only round it; where a street comes onto a site (St Hilda's, the Wagon and Horses,
+  Savemore, Whinney Garth Shops, the Drovers Arms, Langrigg School, The Miners Arms) the paving
+  and every surface of the builder's are cut along the back of the pavement square by square (the
+  true line, as the ground's cover is), not left in a staircase of whole 2 m squares, and the kerb
+  round the square stops where the road comes on. The gable was the side of the house to the car
+  park, which faced it with bare brick: the pubs (`town/pubs.rs`) now have the bar's windows and a
+  door under a fascia with the name to the road, to the car park and to the beer garden, a window
+  on each floor of the far gable with a faded painted sign and some soot, a sign hung from a
+  bracket over the pavement and another on the post by the road, each painted from the name (a
+  drover and his beast, a wagon, a miner's lamp and pick, a ship), lit windows and a lamp on the
+  sign at night. The Drovers Arms' beer garden (`garden.rs`, `render/telly.rs`) has picnic benches
+  with the empties and an ashtray, an outdoor screen under a lean-to with an original match on
+  it (made-up sides of the town's villages, the score bug, GOAL), drinkers with pints watching it
+  who cheer or groan at a goal (`gesture::PINT`, `CHEER`, `GROAN`), the crowd and commentary and
+  a cheer on the page, afternoons and evenings. Tests `no_site_paving_lies_in_a_carriageway`,
+  `garden::tests`; shots `sitepave` (WebGPU).

@@ -137,6 +137,8 @@ pub struct Sim {
     pub(crate) hour: f32,
     /// The people at places: the blocks filled, and who stays where (`crowd.rs`).
     pub(crate) crowd: crate::crowd::Crowd,
+    /// The match on the pubs' outdoor screens: a goal the harness asked for (`garden.rs`).
+    pub(crate) garden: crate::garden::State,
     /// STORY HOOK: how a story scene has the townspeople act (`gesture.rs`).
     pub(crate) acting: crate::gesture::Acting,
     /// BOXING HOOK: fists, fair fights, street fights (`fight.rs`).
@@ -241,6 +243,7 @@ impl Sim {
             force_trap: false,
             hour: 6.25,
             crowd: Default::default(),
+            garden: Default::default(),
             acting: Default::default(),
             boxing: Default::default(),
             gang: Default::default(),

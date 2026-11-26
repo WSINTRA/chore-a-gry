@@ -39,6 +39,8 @@ mod far;
 use far::*;
 mod lights;
 use lights::*;
+/// The match on a pub's outdoor screen (`garden.rs`).
+mod telly;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -168,6 +170,8 @@ pub struct Render {
     pub(crate) extra: fightgfx::Extra,
     /// what the townsfolk carry (`render/folk.rs`)
     folk: folk::FolkGfx,
+    /// the match on the pubs' outdoor screens (`render/telly.rs`)
+    telly: telly::TellyGfx,
     /// MOVES: what the moves' posing carries from frame to frame.
     moves_gfx: moves::MovesGfx,
     /// STEALTH: the warehouse's door, the kennel's gate, the guard dogs (`render/stealthgfx.rs`).
@@ -408,6 +412,7 @@ impl Render {
             story_unarmed: false,
             extra: Default::default(),
             folk: Default::default(),
+            telly: Default::default(),
             moves_gfx: Default::default(),
             stealth: Default::default(),
             strays: Default::default(),
@@ -553,6 +558,7 @@ impl Render {
         let seats = self.sync_cars(scene, sim, lamps_on, board, &rider, &load, dt);
         self.sync_humans(scene, sim, dt);
         self.sync_cases(scene, sim);
+        self.telly.sync(scene, &self.mats, sim, sim.cam.pos);
         self.sync_rider(scene, sim, rider, dt);
         self.sync_player(scene, sim, seats, board, &load, dt);
         self.sync_props(scene, sim);

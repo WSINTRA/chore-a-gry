@@ -488,7 +488,17 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration D, stable placement keys over the rest (the shop fronts' row pick and the
     // strays' haunts keyed by place too, `plot_key` and `ekey`): the hash its author computed in a
     // scratch merge, 0x817cc2714ddf67a3 over 4529 calls, regenerated here and the same
-    const GOLDEN: u64 = 0x817cc2714ddf67a3;
+    // + the site paving and the pubs (visual.md V32): the run is at the Drovers Arms. The page is
+    // told the beer garden's new `garden` panel every frame (640 calls more, 5167 in all) and the
+    // snapshot's `garden_*` fields; the pubs' garden benches are no longer props (`props` 128 ->
+    // 122, two pubs loaded) and the match on the screen and the drinkers' pints are nodes
+    // (`nodes`); from frame 37 the evening's drinkers come into the Drovers Arms' garden (`humans`
+    // 22 -> 30), and the random draws after differ: the traffic (`traps`, `trap_dist`, `hooves`,
+    // `cars`), the spar (`box_*`, the fight panel, `hurt` 1 call not 2, `sfx` one fewer), his
+    // position and the camera by hundredths, the kerb cars (`parked`, `parked_seen`), the car he
+    // mounts (`car_*`), HUD `blips`, audio, radio. Every other line is told as it was (TOLD_DUMP
+    // against the merge's own, field by field)
+    const GOLDEN: u64 = 0x8219565306a1956a;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

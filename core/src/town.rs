@@ -57,10 +57,12 @@ mod furniture;
 mod gatehouse;
 pub(crate) mod graph;
 mod places;
+mod pubs;
 mod quarry;
 mod dress;
 mod shopfronts;
 mod signs;
+mod sitepave;
 mod station;
 mod water;
 pub use far::{far_cell, skyline_cells, FarCell};
@@ -154,6 +156,9 @@ struct Gen {
     lift: f32,
     /// Where this cell's trees stand, so animals are not put inside one.
     trees: Vec<(f32, f32)>,
+    /// The named place's site being built (`graph::build_site`): what its builder lays with
+    /// `top` is kept off the roads and kept, so that the site is paved only round it.
+    site: Option<sitepave::SiteClip>,
 }
 
 /// Trees and standing horses keep at least this far apart (metres, trunk to horse's middle).
@@ -374,6 +379,26 @@ impl Gen {
     /// Ground surface draped over the terrain, `y` above it, with world-space UVs so it tiles
     /// across cells. Split on a fixed 8 m lattice so stacked layers never cut through each other.
     fn top(&mut self, f: &F, t: usize, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
+        // on a named place's site: kept (the site is paved round it), and where a road comes
+        // onto the site, laid only off it (`sitepave`)
+        if let Some(mut sc) = self.site.take() {
+            let r = sc.local_rect(f, x0, z0, x1, z1);
+            if let Some(r) = r {
+                sc.tops.push(r);
+            }
+            if let Some(polys) = r.filter(|_| !sc.whole).map(|r| sc.region(r)) {
+                // (the whole squares in runs, draped as any `top`; the cut ones as polygons)
+                for p in polys {
+                    match sitepave::as_rect(&p) {
+                        Some(q) => self.top(&sc.f, t, q.0, q.1, q.2, q.3, y),
+                        None => self.poly_top(&sc.f, t, &p, y),
+                    }
+                }
+                self.site = Some(sc);
+                return;
+            }
+            self.site = Some(sc);
+        }
         let (tu, tv) = tile_m(t);
         let l = self.lift;
         if f.is_free() {
@@ -1153,29 +1178,6 @@ impl Gen {
         }
     }
 
-    fn pub_house(&mut self, f: &F) {
-        let base = self.level(f, 0.0, 0.0, 12.0, 10.0);
-        self.lifted(base, |g| g.pub_house0(f));
-    }
-    fn pub_house0(&mut self, f: &F) {
-        let (w, d, h) = (12.0, 10.0, 6.6);
-        self.fac(f, F_PUB, (6.0, 0.0), (0.0, 0.0), 0.0, 3.6, false);
-        self.fac(f, F_PUB, (12.0, 0.0), (6.0, 0.0), 0.0, 3.6, true);
-        self.fac(f, F_SHOP_UP_A, (6.0, 0.0), (0.0, 0.0), 3.6, h, false);
-        self.fac(f, F_SHOP_UP_A, (12.0, 0.0), (6.0, 0.0), 3.6, h, true);
-        self.wall(f, T_BRICK, (0.0, 0.0), (0.0, d), 0.0, h);
-        self.wall(f, T_BRICK, (0.0, d), (w, d), 0.0, h);
-        self.wall(f, T_BRICK, (w, d), (w, 0.0), 0.0, h);
-        self.gable_roof(f, T_SLATE, T_BRICK, 0.0, 0.0, w, d, h, 2.8, 0.3);
-        self.chimney(f, 0.7, d / 2.0, h + 1.6, h + 4.0, T_BRICK);
-        self.chimney(f, w - 0.7, d / 2.0, h + 1.6, h + 4.0, T_BRICK);
-        // hanging sign
-        self.cbox(f, 0x1a1a1c, 5.95, -1.0, 6.05, 0.0, 4.9, 4.98);
-        self.cbox(f, 0x14201a, 5.97, -0.95, 6.03, -0.15, 3.9, 4.85);
-        self.cbox(f, 0xd9b55a, 5.96, -0.8, 6.04, -0.3, 4.1, 4.65);
-        self.coll(f, 0.0, 0.0, w, d, h + 2.8, true);
-    }
-
     /// A cell block of `BLENDSWAP_PRISON` (47 m by 45 m, its entrance tower 15.8 m high, the wing
     /// behind it 9.4 m) centred on (`cx`, `cz`), its front, with the tower and the barred cell
     /// windows, facing as a frame of `rot` does (`F::new`).
@@ -1391,7 +1393,7 @@ fn centre_block(g: &mut Gen, c: &F, first: Option<usize>) {
         g.parade(&sub(24.0, 28.5, true), 8, up2, None, &shopfronts::TOWN_SHOPS);
     } else {
         g.parade(&sub(24.0, 28.5, true), 5, 1, None, &shopfronts::TOWN_SHOPS);
-        g.pub_house(&sub(-14.0, 28.5, true));
+        g.pub_house(&sub(-14.0, 28.5, true), None);
     }
     // service yard between the parades
     g.top(c, T_TARMAC, -32.0, -17.5, 32.0, 17.5, 0.115);
@@ -1607,7 +1609,7 @@ pub fn hedge_trees(ci: i32, cj: i32) -> Vec<(usize, f32, f32)> {
 }
 
 fn new_gen(ci: i32, cj: i32, kind: CellKind) -> Gen {
-    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], screens: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![] }
+    Gen { p: Parts::default(), c: Cell { horses: vec![], sheep: vec![], coursing: vec![], props: vec![], colliders: vec![], parked: vec![], pickups: vec![], kind, obbs: vec![], screens: vec![], spill: 0.0 }, rng: Rng(hash(ci, cj, 1)), ci, cj, lift: 0.0, trees: vec![], site: None }
 }
 
 pub fn gen_cell(ci: i32, cj: i32) -> (Cell, Parts) {
