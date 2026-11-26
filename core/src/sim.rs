@@ -20,6 +20,9 @@ pub(crate) mod graph;
 pub(crate) mod parking;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
+/// CARRY: room for the pram, the trolley, the shopping and the busker's case.
+pub mod carry;
+pub use carry::{case_at, gear_at, Capsule, Give};
 mod way;
 #[cfg(test)]
 mod traffic_tests;
@@ -627,8 +630,12 @@ impl Sim {
         // STEALTH HOOK: guards, dogs, noises, the store room's door (stealth.rs)
         self.update_stealth(inp, dt);
         self.humans_vs_cars();
-        self.separate_humans();
+        // CARRY HOOK: prams and trolleys against vehicles and the street furniture
+        self.gear_vs_things();
+        self.separate_humans(dt);
         self.update_props(dt);
+        // CARRY HOOK: prams and trolleys set apart again after the furniture has moved people
+        self.separate_gear();
         self.update_heli(dt);
         self.update_rockets(dt);
         self.update_pickups(dt);

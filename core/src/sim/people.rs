@@ -240,6 +240,8 @@ pub struct Human {
     pub(crate) actor: bool,
     /// STORY HOOK: what their hands are doing, an index into `story::data::GESTURES` (0 none).
     pub(crate) gesture: u8,
+    /// CARRY HOOK: giving way with a pram, and the pram rocking (`sim/carry.rs`).
+    pub(crate) give: carry::Give,
 }
 
 pub struct Player {
@@ -779,7 +781,15 @@ impl Sim {
         let k = (-3.0 * dt).exp();
         h.kx *= k;
         h.kz *= k;
+        let sp = vx.hypot(vz);
+        if sp > 0.2 {
+            h.heading = lerp_angle(h.heading, vx.atan2(vz), 12.0 * dt);
+            h.phase += sp * dt * gait_rate(sp);
+        }
+        h.speed = sp;
         world.collide_circle(&mut h.x, &mut h.z, 0.35);
+        // CARRY HOOK: the pram (or the trolley, or the shopping) is kept out of walls too
+        Self::gear_vs_world(world, h);
         h.x = h.x.min(MAX_X - 16.0);
         let gy = ground_y(h.x, h.z);
         h.vy -= 18.0 * dt;
@@ -788,12 +798,6 @@ impl Sim {
             h.y = gy;
             h.vy = 0.0;
         }
-        let sp = vx.hypot(vz);
-        if sp > 0.2 {
-            h.heading = lerp_angle(h.heading, vx.atan2(vz), 12.0 * dt);
-            h.phase += sp * dt * gait_rate(sp);
-        }
-        h.speed = sp;
     }
 
     pub(super) fn next_target(rng: &mut Rng, h: &mut Human) {
@@ -847,7 +851,9 @@ impl Sim {
             } else {
                 let sp = (1.5 + (h.id % 5) as f32 * 0.12) * walk_pace(h.look);
                 let (ux, uz) = Self::steer_clear(&self.world, h, dx / d, dz / d, dt);
-                Self::move_human(&self.world, h, ux * sp, uz * sp, dt);
+                // CARRY HOOK: with a pram, slow for whoever is in its way, stop, steer round
+                let (ux, uz, k) = self.give_way(h, ux, uz, dt, true);
+                Self::move_human(&self.world, h, ux * sp * k, uz * sp * k, dt);
             }
         }
     }
@@ -864,7 +870,9 @@ impl Sim {
         let free = |a: f32| {
             let (s, c) = a.sin_cos();
             let (vx, vz) = (ux * c - uz * s, ux * s + uz * c);
-            (!world.blocked(h.x + vx * AHEAD, h.z + vz * AHEAD, R) && !world.blocked(h.x + vx * AHEAD * 0.5, h.z + vz * AHEAD * 0.5, R)).then_some((vx, vz))
+            // CARRY HOOK: and room for the pram (or the trolley) that way, half a stride on
+            let gear = carry::gear_at(h.look, h.x + vx * AHEAD * 0.5, h.z + vz * AHEAD * 0.5, vx.atan2(vz)).map_or(true, |g| g.discs().iter().all(|d| !world.blocked(d.0, d.1, g.r * 0.9)));
+            (gear && !world.blocked(h.x + vx * AHEAD, h.z + vz * AHEAD, R) && !world.blocked(h.x + vx * AHEAD * 0.5, h.z + vz * AHEAD * 0.5, R)).then_some((vx, vz))
         };
         if let Some(v) = free(0.0) {
             return v;
@@ -969,46 +977,6 @@ impl Sim {
                         }
                     }
                     break;
-                }
-            }
-        }
-    }
-
-    /// People never overlap each other.
-    pub(super) fn separate_humans(&mut self) {
-        let n = self.humans.len();
-        let player_solid = self.player.car.is_none() && self.player.rag.is_none() && !self.player.dead;
-        for a in 0..n {
-            if self.humans[a].rag.is_some() {
-                continue;
-            }
-            for b in (a + 1)..n {
-                if self.humans[b].rag.is_some() {
-                    continue;
-                }
-                let (dx, dz) = (self.humans[b].x - self.humans[a].x, self.humans[b].z - self.humans[a].z);
-                if dx.abs() > 0.7 || dz.abs() > 0.7 {
-                    continue;
-                }
-                let d = dx.hypot(dz);
-                if d < 0.68 && d > 1e-4 {
-                    let push = (0.68 - d) * 0.5;
-                    let (nx, nz) = (dx / d, dz / d);
-                    self.humans[a].x -= nx * push;
-                    self.humans[a].z -= nz * push;
-                    self.humans[b].x += nx * push;
-                    self.humans[b].z += nz * push;
-                }
-            }
-            if player_solid {
-                let (dx, dz) = (self.player.x - self.humans[a].x, self.player.z - self.humans[a].z);
-                let d = dx.hypot(dz);
-                if d < 0.72 && d > 1e-4 {
-                    let push = (0.72 - d) * 0.5;
-                    self.humans[a].x -= dx / d * push;
-                    self.humans[a].z -= dz / d * push;
-                    self.player.x += dx / d * push;
-                    self.player.z += dz / d * push;
                 }
             }
         }

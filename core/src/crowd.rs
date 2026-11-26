@@ -464,14 +464,16 @@ impl Sim {
                         let t = self.rng.range(1.0, 8.0);
                         let h = &mut self.humans[i];
                         // the busker is himself; anybody else is somebody of this part of the
-                        // town (nobody with a pram or a trolley sits on a bench or plays football)
+                        // town (nobody with a pram or a trolley sits on a bench, stands in a
+                        // queue, where there is no room for it, or plays football)
                         h.look = match s.act {
                             Act::Busk => crate::sim::folk(crate::meshgen::FOLK_BUSKER, h.look),
                             Act::Kick => h.look,
                             _ => {
                                 let l = crate::sim::folk_look(h.look, s.x, s.z);
                                 let carts = matches!(crate::sim::folk_of(l), Some(crate::meshgen::FOLK_MUM | crate::meshgen::FOLK_PENSIONER));
-                                if s.act == Act::Sit && carts { h.look } else { l }
+                                let room = crate::sim::gear_at(l, s.x, s.z, s.face).map_or(true, |c| c.discs().iter().all(|d| !self.world.blocked(d.0, d.1, c.r)));
+                                if carts && (matches!(s.act, Act::Sit | Act::Queue) || !room) { h.look } else { l }
                             }
                         };
                         h.heading = s.face;
@@ -637,6 +639,12 @@ impl Sim {
             let w = walk_to(h, (s.x, s.z), 1.8);
             (vx, vz) = (w.0, w.1);
             st.to = (s.x, s.z);
+        }
+        // CARRY HOOK (sim/carry.rs): with a pram, wait for whoever is in its way
+        let v = vx.hypot(vz);
+        if st.dodge <= 0.0 && v > 0.01 {
+            let (_, _, k) = self.give_way(h, vx / v, vz / v, dt, false);
+            (vx, vz) = (vx * k, vz * k);
         }
         Sim::move_human(&self.world, h, vx, vz, dt);
         self.crowd.set_stay(h.id, Some(st));

@@ -488,7 +488,9 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration D, stable placement keys over the rest (the shop fronts' row pick and the
     // strays' haunts keyed by place too, `plot_key` and `ekey`): the hash its author computed in a
     // scratch merge, 0x817cc2714ddf67a3 over 4529 calls, regenerated here and the same
-    const GOLDEN: u64 = 0x817cc2714ddf67a3;
+    // + the snapshot's `gear_*` fields (sim/carry.rs: prams take room): only those are new; with
+    // them taken out of the dump (TOLD_DUMP) the lines hash to 0x817cc2714ddf67a3 as before
+    const GOLDEN: u64 = 0x6ee9272de78a7e83;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;
