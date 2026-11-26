@@ -94,6 +94,8 @@ pub const SNAPSHOT_KEYS: &[&str] = &[
     // faces (`face.rs`, read through `Render::mouths`): the player's jaw, and the widest other;
     // the gap between the middles of his lips, and of whoever else is speaking (mm, -1 nobody)
     "mouth", "mouth_other", "lips", "lips_other",
+    // App::ground_snapshot: the ground everything stands on is the ground drawn
+    "ground_rescues", "ground_rescue", "far_gap", "cam_ground", "hoof_sink",
     // Sim::animals_snapshot
     "bus_dist", "bus_wait", "bus_stop", "on_trap", "gait", "wind", "bolting", "car_broken", "boarding", "traps", "trap_dist", "horses", "horses_loose", "horse_dist", "trap_pops", "course", "course_runs", "course_gap", "hare_out", "dog_kmh", "sheep", "sheep_dist", "sheep_walking", "sheep_alert", "sheep_off",
 ];
@@ -115,6 +117,24 @@ impl App {
         js::snapshot(&self.snapshot_json());
     }
 
+    /// The ground (harness/docs/game.md): how often the safety net under it caught something and
+    /// the last it did (`sim/rescue.rs`); how far the far map's ground under the player or his
+    /// vehicle stands above the ground drawn close to (under 0: it lies beneath it; `render::far`,
+    /// `ground::far_drop`); how far the follow camera is above the ground where it is; the
+    /// deepest a hoof in the shafts has been under it.
+    fn ground_snapshot(&self) -> String {
+        let s = &self.sim;
+        let (x, z) = (s.player.x, s.player.z);
+        format!(
+            ",\"ground_rescues\":{},\"ground_rescue\":\"{}\",\"far_gap\":{:.2},\"cam_ground\":{:.2},\"hoof_sink\":{:.2}",
+            s.rescues.count,
+            s.rescues.last,
+            crate::roads::ground::far_y(x, z, crate::render::FAR_SINK) - crate::roads::ground::land(x, z),
+            s.cam.pos.y - world::ground_y(s.cam.pos.x, s.cam.pos.z),
+            self.render.hoof_sink,
+        )
+    }
+
     /// The snapshot the harness asserts on, as JSON (harness/docs/*.md, "Snapshot fields").
     pub(crate) fn snapshot_json(&self) -> String {
         let s = &self.sim;
@@ -123,7 +143,7 @@ impl App {
         let mut o = String::with_capacity(512);
         let _ = write!(
             o,
-            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}}}",
+            "{{\"t\":{:.2},\"clock\":{:.3},\"fps\":{:.0},\"x\":{:.2},\"y\":{:.2},\"z\":{:.2},\"heading\":{:.3},\"speed\":{:.2},\"phase\":{:.2},\"hp\":{:.0},\"armor\":{:.0},\"cash\":{},\"weapon\":{},\"dead\":{},\"ragdoll\":{},\"in_car\":{},\"car_kmh\":{:.0},\"car_mph\":{:.0},\"car_hp\":{:.0},\"car_upper\":{},\"car_y\":{:.2},\"car_tilt\":{:.1},\"car_wet\":{:.2},\"heat\":{},\"cars\":{},\"humans\":{},\"humans_in_walls\":{},\"cops\":{},\"props\":{},\"cells\":{},\"district\":\"{}\",\"prompt\":\"{}\",\"cam\":[{:.2},{:.2},{:.2}],\"cam_yaw\":{:.3},\"cam_pitch\":{:.3},\"time_scale\":{},\"hour\":{:.2},\"nodes\":{},\"fx_stand_ins\":{},\"place\":\"{}\",\"street\":\"{}\",\"parked\":{},\"parked_wrecks\":{},\"car_parked\":{},\"parked_seen\":{},\"cars_gone_in_sight\":{},\"mouth\":{:.2},\"mouth_other\":{:.2},\"lips\":{:.2},\"lips_other\":{:.2}{}{}{}}}",
             s.time,
             self.clock,
             self.fps,
@@ -176,6 +196,7 @@ impl App {
             self.render.mouths().1,
             self.render.mouths().2,
             self.render.mouths().3,
+            self.ground_snapshot(),
             s.animals_snapshot(),
             // the features' fields
             self.features.iter().map(|f| f.snapshot(s, &self.story)).collect::<String>(),

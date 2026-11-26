@@ -248,19 +248,30 @@ const TILES: &[(&str, f32, f32)] = &[
 /// Re-blessed (integration F, the map leftovers over the sign font): howe bank estate near, both
 /// branches' changes together (its plates and fingerposts in the sign font; no tree or field
 /// wall on the Beckfoot Branch); every other line one branch's own value.
+/// Re-blessed: the ground stood on is the ground drawn (`roads/tests_height.rs`): every near
+/// tile, its ground's mixed squares now cut along the lattice square's diagonal and lying on its
+/// two flat triangles, and whatever stands on `ground_y` moved by up to a few centimetres with it
+/// (the smooth surface through the corners it was); the far stand-ins that stand on the ground
+/// (their boxes, drums and walls) likewise.
+/// Re-blessed (integration F, one ground height over the sign font, the clocks and the map
+/// leftovers): start, the green, high street and howe bank estate near take both changes (the
+/// lettering, and for howe bank the rail clearance, over the ground's two flat triangles a
+/// square); the soft hour and raven gill lane deer track, near and far, are new on the ground
+/// branch's lattice ground (their clearing, track and pole now stand on `lattice_y`); every other
+/// line is the ground branch's own value.
 const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0x1acf62b32a69301d, 0x983b9fe192520ceb),
-    ("the green", 0x7d17de21a43f747f, 0x6a22427e66cb412c),
-    ("high street", 0x03d1650439288bdf, 0x6be9c5547863f193),
-    ("staithe bank terraces", 0xdeed3e9b98fbb357, 0x28a7a5322a50eb25),
-    ("the heights", 0xaf5c1ab280c49613, 0xe3164115c6ec9efd),
-    ("howe bank estate", 0xdfc5cf9ff70b435e, 0x25ffbbe639286c07),
-    ("bypass bridge", 0x8fa354deaac8dd31, 0xc215d28b9fb05968),
+    ("start", 0xfe88bfe4851e54c2, 0xa88d215d2742d813),
+    ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
+    ("high street", 0x437585c80144492f, 0x528d2905e1055dc3),
+    ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
+    ("the heights", 0x933330a90406c088, 0xca97f32f223de009),
+    ("howe bank estate", 0x36a2c211b25cb3bc, 0x25ffbbe639286c07),
+    ("bypass bridge", 0x92cb77de0b49a05d, 0x521746757955cde4),
     ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0x7105f78b452513c1, 0x51522236395725a5),
-    ("blea rigg mine", 0x816548319cdff06e, 0x51522236395725a5),
-    ("the soft hour", 0x5489c8deed5a39bc, 0x754301d8969697ca),
-    ("raven gill lane deer track", 0xe5a9162372a180b6, 0x28513ad3a7e5141a),
+    ("howe top", 0x00bbeee16b6238b0, 0x51522236395725a5),
+    ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
+    ("the soft hour", 0x153f755fbf563066, 0xb52f357cb85180d6),
+    ("raven gill lane deer track", 0x4dcbd3b9bd9f6357, 0xd4e7d5322f67710e),
 ];
 
 /// Characterisation: every ordinary tile of `TILES` is built as it was.

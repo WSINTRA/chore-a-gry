@@ -547,7 +547,18 @@ fn what_the_page_is_told_is_as_it_was() {
     // + integration F, the map leftovers over the mph speedo: TOLD_DUMP against the mph merge's
     // differs in the snapshot's `nodes` only, 109 snapshots from #531, 3 fewer, exactly as the
     // branch's own TOLD_DUMP against its base (175c09a -> 82c78c2)
-    const GOLDEN: u64 = 0xfa9ede3abe7f1fcb;
+    // + the ground stood on is the ground drawn (`roads/tests_height.rs`): every snapshot gains
+    // `ground_rescues ground_rescue far_gap cam_ground hoof_sink`, and the heights it tells
+    // (`y`, `car_y`, `car_tilt`, `cam`) move by up to a few centimetres in town, the ground now
+    // being the lattice's two flat triangles a square and not the smooth surface through them
+    // (the base's value was 0xe42393a1813990a6)
+    // (checked in integration F: the branch's TOLD_DUMP against its base 175c09a, field by field,
+    // differs in those five new fields, `y` in 4 snapshots, `cam` in 3, `car_y` and `car_tilt` in
+    // 1 each, all by a centimetre or a tenth of a degree, and also in the job panel's marker
+    // height `mk` (7 calls, a centimetre: it stands on the ground); nothing else)
+    // + integration F, the ground over the map leftovers: TOLD_DUMP against that merge's differs
+    // in exactly the same fields and lines as the branch's own against its base
+    const GOLDEN: u64 = 0xb4510597c7393ccc;
     js::record(true);
     let mut a = App::new(Caps::FULL);
     a.fixed_step = true;

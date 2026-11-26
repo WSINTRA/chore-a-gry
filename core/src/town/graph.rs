@@ -471,13 +471,17 @@ fn under_road(n: &Net, gr: &ground::Ground, p: P) -> bool {
 /// One square of the ground whose corners are covered with different things (`kq`, in the order
 /// of the corners `v`): halved `depth` times, and then each small square is cut along the line
 /// where the cover changes, found by bisection along its sides. Every new corner lies on the
-/// square's own surface (heights and normals are interpolated across it as `ground::height`
-/// does), so nothing opens up between it and its neighbours.
+/// square's own surface (the two triangles of `ground::lattice_y`, what `ground::height`
+/// answers; normals are interpolated across it), and every piece is cut again along the
+/// square's diagonal, so that it lies on one triangle and is flat: nothing opens up between it
+/// and its neighbours, and nothing stands proud of the ground that things stand on.
 fn mixed_ground(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], nq: [V3; 4], kq: [usize; 4], depth: u32) {
     // v is (x0, z1), (x1, z1), (x1, z0), (x0, z0): a point at (a, b), each 0..1 from v[3]
     let at = |a: f32, b: f32| -> (V3, V3) {
         let lerp3 = |q: &[V3; 4]| (q[3] * (1.0 - a) + q[2] * a) * (1.0 - b) + (q[0] * (1.0 - a) + q[1] * a) * b;
-        (lerp3(&v), lerp3(&nq).normalize())
+        let mut q = lerp3(&v);
+        q.y = ground::lattice_y([v[3].y, v[2].y, v[0].y, v[1].y], a, b);
+        (q, lerp3(&nq).normalize())
     };
     let pos = |a: f32, b: f32| -> P {
         let q = at(a, b).0;
@@ -501,11 +505,30 @@ fn mixed_ground(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], nq: [V3; 
     }
     let emit = |p: &mut Parts, t: usize, poly: &[(f32, f32)]| {
         let (tu, tv) = tile_m(t);
-        let pts: Vec<(V3, V3)> = poly.iter().map(|q| at(q.0, q.1)).collect();
         let g = p.tex(t);
-        for i in 1..pts.len() - 1 {
-            let (a, b, c) = (pts[0], pts[i], pts[i + 1]);
-            g.quad_n([a.0, b.0, c.0, c.0], [a.0, b.0, c.0, c.0].map(|q| (q.x / tu, q.z / tv)), [a.1, b.1, c.1, c.1]);
+        // each side of the diagonal (a + b = 1) on its own
+        for side in [-1.0f32, 1.0] {
+            let inside = |q: (f32, f32)| (q.0 + q.1 - 1.0) * side >= 0.0;
+            let mut half: Vec<(f32, f32)> = vec![];
+            for k in 0..poly.len() {
+                let (q0, q1) = (poly[k], poly[(k + 1) % poly.len()]);
+                if inside(q0) {
+                    half.push(q0);
+                }
+                if inside(q0) != inside(q1) {
+                    let (d0, d1) = (q0.0 + q0.1 - 1.0, q1.0 + q1.1 - 1.0);
+                    let s = d0 / (d0 - d1);
+                    half.push((q0.0 + (q1.0 - q0.0) * s, q0.1 + (q1.1 - q0.1) * s));
+                }
+            }
+            if half.len() < 3 || half.iter().all(|q| (q.0 + q.1 - 1.0).abs() < 1e-5) {
+                continue;
+            }
+            let pts: Vec<(V3, V3)> = half.iter().map(|q| at(q.0, q.1)).collect();
+            for i in 1..pts.len() - 1 {
+                let (a, b, c) = (pts[0], pts[i], pts[i + 1]);
+                g.quad_n([a.0, b.0, c.0, c.0], [a.0, b.0, c.0, c.0].map(|q| (q.x / tu, q.z / tv)), [a.1, b.1, c.1, c.1]);
+            }
         }
     };
     for j in 0..cells {
@@ -563,21 +586,11 @@ fn mixed_ground(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], nq: [V3; 
 /// (`ground::land_as`) and cover, so that the ground steps down from the embankment to the way
 /// under the deck exactly at the abutment and its wing walls, rather than sloping out in front
 /// of them across the four-metre square. `sink`: how far under the true ground (the far map's).
-fn abutment_square(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], (o, nrm): (P, P), sink: f32) {
-    let sd = |q: P| dot(sub(q, o), nrm);
+fn abutment_square(p: &mut Parts, cover: &dyn Fn(P) -> usize, v: [V3; 4], line: (P, P), sink: f32) {
     let corners = v.map(|c| [c.x, c.z]);
     for side in [-1.0f32, 1.0] {
-        let mut poly: Vec<P> = vec![];
-        for k in 0..4 {
-            let (a, b) = (corners[k], corners[(k + 1) % 4]);
-            let (da, db) = (sd(a) * side, sd(b) * side);
-            if da >= 0.0 {
-                poly.push(a);
-            }
-            if (da >= 0.0) != (db >= 0.0) {
-                poly.push(lerp(a, b, da / (da - db)));
-            }
-        }
+        // (`ground::land` answers from the same pieces)
+        let poly = ground::abutment_piece(corners, line, side);
         if poly.len() < 3 {
             continue;
         }
@@ -2663,7 +2676,7 @@ fn keep_own(c: &mut Cell, x0: f32, z0: f32) {
 /// beyond it, so that the ground steps down at the edge where its wall stands (`quay_walls`)
 /// and does not slope out into the water. `ground::land` gives the same heights.
 fn quay_square(p: &mut Parts, n: &Net, gr: &ground::Ground, v: [V3; 4]) {
-    const M: usize = 8;
+    const M: usize = ground::QUAY_CUTS;
     let lay = &n.layout;
     let basin = |q: P| lay.area_at(q).is_some_and(|a| lay.areas[a].kind == "basin");
     // v is (x0, z1), (x1, z1), (x1, z0), (x0, z0); the quay's level at each corner
@@ -2825,16 +2838,13 @@ fn water_flowing(geo: &mut crate::meshgen::Geo, v: [V3; 4]) {
     geo.quad_t(v, uv, [Vector3::y(); 4], tan);
 }
 
-pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
+/// The ground of a tile, on the four-metre lattice the heights are defined on, and the becks'
+/// and the harbour's water over it: exactly the surface `ground::land` answers (the height-match
+/// tests in `roads/tests_height.rs` draw it alone to check that).
+pub(crate) fn ground_squares(p: &mut Parts, ci: i32, cj: i32) {
     let n = roads::net();
     let gr = ground::ground();
     let (x0, z0) = (road_x(ci), road_z(cj));
-    let (cx, cz) = block_center(ci, cj);
-    let kind = cell_kind(ci, cj);
-    let mut g = new_gen(ci, cj, kind);
-    if kind == CellKind::Sea {
-        return (g.c, g.p);
-    }
     // the ground, on the four-metre lattice the heights are defined on
     const Q: usize = (CELL / ground::STEP) as usize;
     // (the land itself: a viaduct's deck is ground to whoever is on it, but not to the terrain)
@@ -2862,14 +2872,14 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
             let nq = q.map(|k| nm(k.0, k.1));
             let kq = q.map(|k| k_at(k.0, k.1));
             if let Some(line) = ground::abutment_line(&v.map(|p| [p.x, p.z])) {
-                abutment_square(&mut g.p, &|p| ground_cover(n, gr, p), v, line, 0.0);
+                abutment_square(p, &|p| ground_cover(n, gr, p), v, line, 0.0);
             } else if v.iter().any(|p| p.y == ground::BASIN_Y) && !v.iter().all(|p| p.y == ground::BASIN_Y) {
-                quay_square(&mut g.p, n, gr, v);
+                quay_square(p, n, gr, v);
             } else if kq.iter().all(|k| *k == kq[0]) && ground_cover(n, gr, c) == kq[0] {
                 let (tu, tv) = tile_m(kq[0]);
-                g.p.tex(kq[0]).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), nq);
+                p.tex(kq[0]).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), nq);
             } else {
-                mixed_ground(&mut g.p, &|p| ground_cover(n, gr, p), v, nq, kq, 2);
+                mixed_ground(p, &|p| ground_cover(n, gr, p), v, nq, kq, 2);
             }
             // the sea itself is the renderer's (east of the shore); becks and the harbour are
             // ours: a square of water wherever the ground at one of its corners is under the
@@ -2880,14 +2890,27 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
                     let (wu, wv) = tile_m(T_WATER);
                     let v = std::array::from_fn::<_, 4, _>(|m| v3(x0 + q[m].0 as f32 * ground::STEP, wy[m], z0 + q[m].1 as f32 * ground::STEP));
                     if body == ground::Body::Beck {
-                        water_flowing(g.p.water(crate::gfx::WaterKind::Beck), v);
+                        water_flowing(p.water(crate::gfx::WaterKind::Beck), v);
                     } else {
-                        g.p.water(water_kind(body)).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
+                        p.water(water_kind(body)).quad_n(v, v.map(|p| (p.x / wu, p.z / wv)), [Vector3::y(); 4]);
                     }
                 }
             }
         }
     }
+}
+
+pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
+    let n = roads::net();
+    let gr = ground::ground();
+    let (x0, z0) = (road_x(ci), road_z(cj));
+    let (cx, cz) = block_center(ci, cj);
+    let kind = cell_kind(ci, cj);
+    let mut g = new_gen(ci, cj, kind);
+    if kind == CellKind::Sea {
+        return (g.c, g.p);
+    }
+    ground_squares(&mut g.p, ci, cj);
     // roads, junctions, railway
     for e in n.edges_in(x0 - 14.0, z0 - 14.0, x0 + CELL + 14.0, z0 + CELL + 14.0) {
         edge_surface(&mut g, n, gr, e, x0, z0);
@@ -3052,7 +3075,10 @@ pub fn district_name_graph(ci: i32, cj: i32) -> Option<String> {
 }
 
 /// The low-detail ground of a tile for the far map: the land in four squares, and the roads
-/// across it as plain strips. `sink`: how far below the true height it is drawn.
+/// across it as plain strips. `sink`: how far below the true height it is drawn, and further
+/// wherever a flat forty-metre square would stand proud of the ground (`ground::far_drop`: the
+/// far map is drawn under the loaded tiles too, and stood up through them on the moor's hollows
+/// and The Quarry's foot, over a car, a horse and trap and the camera).
 pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
     let n = roads::net();
     let (x0, z0) = (road_x(ci), road_z(cj));
@@ -3079,9 +3105,9 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
                     let c = [xa + (a as f32 + 0.5) * s, za + (b as f32 + 0.5) * s];
                     let t = ground_tex(n, c);
                     let (tu, tv) = tile_m(t);
-                    let v = q.map(|k| { let (x, z) = at(k.0, k.1); v3(x, ys[k.1 * (m + 1) + k.0] - sink, z) });
+                    let v = q.map(|k| { let (x, z) = at(k.0, k.1); v3(x, ys[k.1 * (m + 1) + k.0] - sink - ground::far_drop(x, z), z) });
                     match ground::abutment_line(&v.map(|q| [q.x, q.z])).filter(|_| m > 1) {
-                        Some(line) => abutment_square(p, &|q| ground_tex(n, q), v, line, sink),
+                        Some(line) => abutment_square(p, &|q| ground_tex(n, q), v, line, sink + ground::far_drop(c[0], c[1])),
                         None => p.tex(t).quad(v, v.map(|q| (q.x / tu, q.z / tv))),
                     }
                     // the harbour's water and the becks' (the sea is the renderer's, from the
@@ -3090,7 +3116,7 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
                         let corners = q.map(|k| { let (x, z) = at(k.0, k.1); (ground::water_level(x, z), ys[k.1 * (m + 1) + k.0]) });
                         if let Some((wy, body)) = water_square(c, corners) {
                             let (wu, wv) = tile_m(T_WATER);
-                            let v = std::array::from_fn::<_, 4, _>(|k| v3(v[k].x, wy[k] - sink, v[k].z));
+                            let v = std::array::from_fn::<_, 4, _>(|k| v3(v[k].x, wy[k] - sink - ground::far_drop(v[k].x, v[k].z), v[k].z));
                             p.water(water_kind(body)).quad(v, v.map(|q| (q.x / wu, q.z / wv)));
                         }
                     }
@@ -3112,7 +3138,7 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
             let (a, b) = (ed.pts[k], ed.pts[k2]);
             if inside(x0, z0, lerp(a, b, 0.5)) {
                 let l = mul(left(unit(sub(b, a))), half);
-                let (ya, yb) = (gr.ys[e as usize][k] - sink + 0.25, gr.ys[e as usize][k2] - sink + 0.25);
+                let (ya, yb) = (gr.ys[e as usize][k] - sink - ground::far_drop(a[0], a[1]) + 0.25, gr.ys[e as usize][k2] - sink - ground::far_drop(b[0], b[1]) + 0.25);
                 let v = [v3(a[0] + l[0], ya, a[1] + l[1]), v3(a[0] - l[0], ya, a[1] - l[1]), v3(b[0] - l[0], yb, b[1] - l[1]), v3(b[0] + l[0], yb, b[1] + l[1])];
                 p.tex(T_TARMAC).quad(v, v.map(|q| (q.x / tu, q.z / tv)));
             }

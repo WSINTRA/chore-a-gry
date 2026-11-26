@@ -37,6 +37,7 @@ mod traps;
 use traps::*;
 mod far;
 use far::*;
+pub(crate) use far::FAR_SINK;
 mod lights;
 use lights::*;
 /// The automatic sliding doors (the supermarkets'), opened as people come up to them.
@@ -212,6 +213,9 @@ pub struct Render {
     tr_next: usize,
     trc_next: usize,
     time: f32,
+    /// Harness: the deepest any hoof of a horse in the shafts near the camera has been under the
+    /// ground since the start, metres (snapshot `hoof_sink`).
+    pub(crate) hoof_sink: f32,
 }
 
 impl Render {
@@ -420,6 +424,7 @@ impl Render {
             hour: crate::sun::DEFAULT_HOUR,
             show: None,
             story_unarmed: false,
+            hoof_sink: 0.0,
             extra: Default::default(),
             folk: Default::default(),
             telly: Default::default(),

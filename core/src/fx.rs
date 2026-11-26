@@ -674,8 +674,19 @@ impl Effects {
                 p.v.x *= 0.5;
                 p.v.z *= 0.5;
             }
-            if p.kind == SpriteKind::Smoke && p.p.y < p.gy + p.s0 * 0.5 {
-                p.p.y = p.gy + p.s0 * 0.5;
+            // smoke and steam drift over the ground under them as it is where they are now (it
+            // was the ground where they were made: a puff carried up a hillside went into it),
+            // and grow: each is kept a third of its size above it, so the cloud rides over a
+            // slope and only its soft edge meets the ground (the client fades it there, `fire.wesl`)
+            if p.kind == SpriteKind::Smoke {
+                p.gy = ground_y(p.p.x, p.p.z);
+                let k = p.age / p.life;
+                let size = p.s0 + (p.s1 - p.s0) * (1.0 - (1.0 - k) * (1.0 - k));
+                let floor = p.gy + p.s0 * 0.5 + (size - p.s0) * 0.33;
+                if p.p.y < floor {
+                    p.p.y = floor;
+                    p.v.y = p.v.y.max(0.0);
+                }
             }
             p.rot += p.spin * dt;
         }

@@ -69,7 +69,10 @@ impl Sim {
         // in at once and goes back out gently, so that a post passing behind him does not make
         // it jump in and out.
         let at = |pitch: f32| v3(-cam.yaw.sin() * pitch.cos(), pitch.sin(), -cam.yaw.cos() * pitch.cos());
-        let cast = |d: V3| self.world.cast_sphere(target, d, want, CAM_R).unwrap_or(want);
+        // (and of the ground: on the moor's steep sides the hillside behind or beside him rose
+        // between the camera and him, and the camera, kept above the ground where it stood,
+        // looked at him through the slope)
+        let cast = |d: V3| self.world.cast_sphere(target, d, want, CAM_R).unwrap_or(want).min(ground_cast(target, d, want));
         let need = [0.0f32, 0.3, 0.6, 0.9, 1.2].into_iter().find(|lift| cast(at((cam.pitch + lift).min(1.45))) >= CAM_MIN).unwrap_or(0.0);
         cam.lift = if need >= cam.lift { need } else { cam.lift + (need - cam.lift) * (1.5 * dt).min(1.0) };
         let dir = at((cam.pitch + cam.lift).min(1.45));
@@ -108,6 +111,22 @@ impl Sim {
         cam.pos = pos;
         cam.target = target;
     }
+}
+
+/// How far a ray from `from` along `d` goes, up to `max`, before it comes within the lens's
+/// reach of the ground (`world::ground_y`, the ground that is drawn).
+fn ground_cast(from: V3, d: V3, max: f32) -> f32 {
+    const STEP: f32 = 0.4;
+    let clear = 0.35;
+    let mut t = STEP;
+    while t <= max {
+        let q = from + d * t;
+        if q.y < ground_y(q.x, q.z) + clear {
+            return (t - STEP).max(0.0);
+        }
+        t += STEP;
+    }
+    max
 }
 
 #[cfg(test)]

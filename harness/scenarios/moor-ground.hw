@@ -1,0 +1,103 @@
+# The ground round The Quarry is the ground things stand on (core/src/roads/tests_height.rs).
+# The author's report: at Cold Keld the car vanished into the heather, under a cloud of steam with
+# a straight edge; by Rigg Foot Farm a horse and trap sank to the horse's chest. The far map's
+# flat 40 m squares stood up to 5 m up through the near ground in the hollows of the moor and
+# round the hill's foot (`far_gap` was +5.4 at Cold Keld). Driven off the lane onto the moor at
+# Cold Keld, up and down The Quarry's slopes, and a trap across the slopes by Rigg Foot Farm and
+# Low Ings: the far ground stays under (`far_gap` < 0), the camera above the ground, no hoof in it,
+# and the safety net under the ground never needed.
+time 13
+hud on
+# --- Cold Keld: off Keld Lane east onto the moor, where the far ground stood 5 m up
+tp -2405 440 1.571
+spawn jeep
+mount
+until in_car == true 4
+carhp 40
+wait 2
+expect far_gap < 0
+shot cold-keld-on-the-lane
+hold w 4
+shot cold-keld-off-the-lane
+expect far_gap < 0
+expect cam_ground > 0.3
+hold w+d 2
+hold w 3
+expect far_gap < 0
+release
+wait 2
+# standing, the engine steaming, as in the author's picture
+shot cold-keld-standing-steaming
+orbit 200 7 1.2 0.8
+wait 1
+shot cold-keld-steam-low
+orbit off
+cartp -2338 458 0.5
+wait 2
+expect far_gap < 0
+shot cold-keld-worst-hollow
+cartp -2304 504 2.4
+wait 2
+expect far_gap < 0
+hold w 3
+shot low-ings-hollow
+release
+# --- The Quarry: a fresh jeep up its east slope towards the summit, and down its west slope
+tp -1835 228 -1.22
+spawn jeep
+mount
+until in_car == true 4
+cartp -1840 230 -1.22
+wait 2
+expect far_gap < 0
+hold w 2.5
+shot quarry-east-slope-climbing
+expect far_gap < 0
+expect cam_ground > 0.3
+hold w+a 1.5
+hold w 1.5
+release
+wait 1
+shot quarry-east-slope-across
+expect far_gap < 0
+expect in_car == true
+cartp -2040 140 3.83
+wait 2
+expect far_gap < 0
+hold w 3
+shot quarry-west-slope
+expect far_gap < 0
+expect cam_ground > 0.3
+release
+# stood facing down the steep west slope: the follow camera behind is up the hill, and stays
+# above it with the car in sight
+cartp -2012 148 3.83
+wait 3
+shot quarry-camera-uphill
+expect cam_ground > 0.3
+expect in_car == true
+# --- a horse and trap by Rigg Foot Farm and on to Low Ings
+tp -1790 470 1.571
+spawn trap 1
+mount
+until on_trap == true 6
+wait 1
+expect far_gap < 0
+shot trap-rigg-foot
+hold w 5
+shot trap-rigg-foot-going
+hold w+d 2
+hold w 5
+expect far_gap < 0
+shot trap-across-the-slope
+hold w+shift 4
+release
+wait 2
+orbit 90 6 1.6 0.8
+wait 1
+shot trap-side-on
+orbit off
+expect hoof_sink < 0.12
+expect far_gap < 0
+expect ground_rescues == 0
+state end

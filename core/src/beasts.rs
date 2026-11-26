@@ -75,6 +75,25 @@ pub(crate) fn build_rig(scene: &mut Scene, mat: &Mat, surf: &RigSurf, shadows: b
 /// Height of a hoof or paw above the model's ground for a two-piece leg: `py` is the height of the
 /// top pivot, `knee` the offset from it to the middle joint and `foot` from there to the sole
 /// (x forward, y up), `th` the swing of the upper piece and `fl` the bend of the lower against it.
+/// Where a beast on four legs stands, and how it is turned: on the ground under its middle,
+/// pitched to the lie of the land between its fore and hind feet (`fore`, `hind` metres ahead
+/// of and behind its middle), so that on a hillside its hooves are on the ground and not half
+/// under it at one end and in the air at the other (it was stood level on the point under its
+/// middle).
+pub(crate) fn stance(x: f32, z: f32, heading: f32, fore: f32, hind: f32) -> (V3, UnitQuaternion<f32>) {
+    let (sh, ch) = heading.sin_cos();
+    let yf = ground_y(x + sh * fore, z + ch * fore);
+    let yh = ground_y(x - sh * hind, z - ch * hind);
+    let pitch = ((yf - yh) / (fore + hind)).atan();
+    (v3(x, yh + (yf - yh) * hind / (fore + hind), z), rot_y(heading - PI / 2.0) * rot_z(pitch))
+}
+
+/// How far the cob's fore and hind hooves stand ahead of and behind its middle, and a ewe's.
+const HORSE_FORE: f32 = 0.56;
+const HORSE_HIND: f32 = 0.64;
+const SHEEP_FORE: f32 = 0.32;
+const SHEEP_HIND: f32 = 0.34;
+
 fn foot_y(py: f32, knee: (f32, f32), foot: (f32, f32), th: f32, fl: f32) -> f32 {
     let (s1, c1) = th.sin_cos();
     let (s2, c2) = (th + fl).sin_cos();
@@ -114,6 +133,8 @@ pub(crate) struct HorseAnim {
 pub(crate) struct HorsePoints {
     pub(crate) bit: [V3; 2],
     pub(crate) terret: [V3; 2],
+    /// the soles of the hooves: near hind, near fore, off hind, off fore
+    pub(crate) hooves: [V3; 4],
 }
 
 /// Collar, hames and driving pad for a horse in the shafts, in the horse model's space.
@@ -277,15 +298,26 @@ pub(crate) fn animate_horse(scene: &mut Scene, g: &mut HorseGfx, a: &HorseAnim, 
     g.rig.turn(scene, "tail", blend(tail_idle, tail_go, mv));
 
     let s = g.scale;
-    let root_q = rot_y(a.heading - PI / 2.0);
-    let base = v3(a.x, ground_y(a.x, a.z), a.z);
+    let (base, root_q) = stance(a.x, a.z, a.heading, HORSE_FORE * s, HORSE_HIND * s);
     set(scene, g.rig.root, base, root_q);
     // where the bit rings and the pad terrets are, for the reins
     let world = |p: V3| base + root_q * ((v3(0.0, dy, 0.0) + body_q * p) * s);
     let neck_p = v3(NECK_P.0, NECK_P.1, 0.0);
     let to_poll = v3(POLL_P.0 - NECK_P.0, POLL_P.1 - NECK_P.1, 0.0);
     let bit = |sz: f32| world(neck_p + qn * (to_poll + qh * v3(0.38, -0.27, sz * 0.085)));
-    HorsePoints { bit: [bit(-1.0), bit(1.0)], terret: [world(v3(0.30, 1.63, -0.13)), world(v3(0.30, 1.63, 0.13))] }
+    // and the hooves (`foot_y`, worked forward as well as up)
+    let hooves = std::array::from_fn(|i| {
+        let (name, fore) = legs[i];
+        let (th, fl, sx) = pose[i];
+        let (px, py, pz) = if fore { (0.56, 0.90, 0.18) } else { (-0.64, 0.88, 0.20) };
+        let (knee, foot) = if fore { ((0.0, -0.40), (0.035, -0.50)) } else { ((-0.12, -0.33), (0.085, -0.55)) };
+        let (s1, c1) = th.sin_cos();
+        let (s2, c2) = (th + fl).sin_cos();
+        let x = px + sx + knee.0 * c1 - knee.1 * s1 + foot.0 * c2 - foot.1 * s2;
+        let side = if name.ends_with('l') { -1.0 } else { 1.0 };
+        world(v3(x, foot_y(py, knee, foot, th, fl), side * pz))
+    });
+    HorsePoints { bit: [bit(-1.0), bit(1.0)], terret: [world(v3(0.30, 1.63, -0.13)), world(v3(0.30, 1.63, 0.13))], hooves }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -403,8 +435,7 @@ pub(crate) fn animate_sheep(scene: &mut Scene, g: &mut SheepGfx, surf: &RigSurf,
     let want = (1.0 - up) * (1.0 - mv);
     g.graze += (want - g.graze) * (dt * 2.5).min(1.0);
     let gz = g.graze;
-    let root_q = rot_y(a.heading - PI / 2.0);
-    let base = v3(a.x, ground_y(a.x, a.z), a.z);
+    let (base, root_q) = stance(a.x, a.z, a.heading, SHEEP_FORE * g.scale, SHEEP_HIND * g.scale);
     // far off: the one mesh, standing or grazing, whichever she is nearer
     let far = !a.near;
     if let Some(r) = &g.rig {
