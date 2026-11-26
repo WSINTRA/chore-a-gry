@@ -918,15 +918,15 @@
   }
  ],
  "skin": {
-  "verts": 10053,
-  "tris": 12786,
+  "verts": 10154,
+  "tris": 12926,
   "bones": 65,
   "influences": [
-   2829,
-   3506,
+   2884,
+   3552,
    285,
    96
   ],
-  "joint_cuts": 2371
+  "joint_cuts": 2385
  }
 }

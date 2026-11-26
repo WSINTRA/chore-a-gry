@@ -28,13 +28,13 @@
   ],
   "light_l": [
    0.0477,
-   1.4919,
-   -0.3195
+   1.4535,
+   -0.299
   ],
   "light_r": [
    0.0477,
-   1.4919,
-   0.3195
+   1.4535,
+   0.299
   ],
   "wheel_fl": [
    1.26,
@@ -58,17 +58,17 @@
   ]
  },
  "tris": {
-  "body": 14914,
+  "body": 15346,
   "door_fl": 1540,
   "door_fr": 1540,
-  "light_l": 108,
-  "light_r": 108,
+  "light_l": 188,
+  "light_r": 188,
   "wheel_fl": 464,
   "wheel_fr": 464,
   "wheel_rl": 464,
   "wheel_rr": 464
  },
- "total_tris": 20066,
+ "total_tris": 20658,
  "atlas": 1024,
  "marks": {
   "headlamps": [

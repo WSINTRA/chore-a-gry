@@ -1933,6 +1933,22 @@ class Body:
             return p
         surface("collar", f, ns, 3, mat, (0, 0.012, 1.47), rim=0.004, lining=[(0.0, 1.0)])
 
+    def neck_fill(self, mat, z, off, yoke=0.0, gap=0.0, ns=28, inner=-0.014):
+        """The floor of the gap round the neck, under a collar: a ring at height `z` from inside
+        the neck out to just inside the outermost top (its `off` and `yoke`), facing up, round the
+        back from `gap` radians either side of the front (0: all round, under a closed top). The
+        clothes are open shells over a trunk that is not there, so looking down past a collar or
+        the top of a jacket, into the gap between it and the neck or the layer under it, showed the
+        inside of the back of the top and nothing in front of it: what was behind the figure."""
+        k.set_part("body")
+
+        def f(a, b, inset):
+            ang = lerp(gap, 2 * PI - gap, a)
+            lo = fpt(self.NK, z, ang, inner)
+            hi = self.pt(z, ang, off - 0.003 + yoke * bump(z, 1.405, 0.05) * math.sin(ang) ** 2)
+            return lo.lerp(hi, b)
+        return surface("neck_fill", f, ns, 2, mat, (0, 0.012, z - 0.5))
+
     # -- legs
     def leg(self, s, mat, kind="trouser", lw=1.0, shin_mat=None, short_mat=None, short_len=0.22, nseg=12, hem_z=0.078, crease=0.0):
         """kind: 'trouser' (cloth to a hem over the shoe), 'slim' (leggings, tights or bare legs down

@@ -231,6 +231,7 @@ def shell():
     B.garment("top", top, 0.89, off=0.016, a0=v, flare=0.004,
               wr=lambda a, z: 0.004 * math.sin(z * 48 + 2.5 * math.sin(a * 3)) * bump(z, 1.02, 0.10) - 0.010 * bump(z, 0.895, 0.02) + 0.006 * bump(z, 0.95, 0.03))
     B.stand_collar(paint("collar", teal, [zband(1.515, 1.54, purple, soft=0.2)], **kw), top=1.532, gap=0.30, off=0.016)
+    B.neck_fill(top, 1.458, 0.016, yoke=0.03, gap=0.40)
     for s in (1, -1):
         sl = paint("sleeve%d" % s, teal, [zband(1.19, 1.27, purple, soft=0.05), zband(1.18, 1.19, WHITE, soft=0.3), zband(0.82, 0.855, mulc(purple, 0.6), a=0.9)], **kw)
         B.arm(s, sl, off=0.010, wr_amt=1.4)
@@ -366,6 +367,7 @@ def puffer():
     zs = [0.93 + per * i / 2 for i in range(1, 12)] + [1.425, 1.445]
     B.garment("puffer", pm, 0.93, off=0.016, a0=lambda z: 0.0, wr=puff, zs=zs, yoke=0.016, rim=0.012)
     B.stand_collar(paint("pcollar", pink, mottle=0.08, mottle_scale=40.0, rough=0.4), top=1.55, off=0.030, gap=0.12, base_off=0.018, rim=0.016)
+    B.neck_fill(pm, 1.450, 0.016, yoke=0.016)
     for s in (1, -1):
         sl = paint("sleeve%d" % s, pink, [zband(0.822, 0.845, mulc(pink, 0.4), a=0.9)], stripes=[dict(axis="z", period=0.08, duty=0.12, phase=0.3, col=mulc(pink, 0.45), a=0.85)], mottle=0.08, mottle_scale=40.0, rough=0.4)
         B.arm(s, sl, off=0.022, puff=lambda a, z: 0.008 * abs(math.sin(PI * (z / 0.08 + 0.3 - 0.06))) ** 0.6, wr_amt=0.3)
@@ -493,6 +495,7 @@ def hoodie():
     k.set_part("body")
     NK = pk.Curve([(1.44, 0.105, 0.085, 0.10, 0.012), (1.50, 0.088, 0.082, 0.098, 0.014), (1.57, 0.080, 0.080, 0.10, 0.016)])
     pk.form("hood_neck", NK, paint("hoodn", grey, **kw), [1.455, 1.50, 1.545, 1.575], nseg=14, caps=(False, False), lip=(0, 0.02))
+    B.neck_fill(hm, 1.468, 0.016, yoke=0.03)
     cord = paint("cord", (0.5, 0.5, 0.48), rough=0.8)
     for s in (1, -1):
         p0 = B.pt(1.44, s * 0.25, 0.02)
@@ -667,6 +670,7 @@ def bobby_jumper():
     B.garment("jumper", jm, 0.93, off=0.012, a0=v, flare=0.0, yoke=0.026,
               wr=lambda a, z: 0.003 * math.sin(z * 50 + 2.0 * math.sin(a * 3)) * bump(z, 1.02, 0.08) - 0.004 * bump(z, 0.94, 0.02))
     epaulettes(B, paint("ep", POLICE_BLACK, weave=0.2), z=1.462)
+    B.neck_fill(jm, 1.458, 0.012, yoke=0.026, gap=0.47)
     radio(B, 0.012)
     kit_belt(B, 0.016)
     for s in (1, -1):
@@ -1022,6 +1026,7 @@ def lad_one():
     B.garment("cagoule", top, 0.90, off=0.018, a0=lambda z: 0.0, flare=0.006,
               wr=lambda a, z: 0.005 * math.sin(z * 42 + 2.2 * math.sin(a * 3)) * bump(z, 1.02, 0.10) - 0.008 * bump(z, 0.905, 0.02))
     B.stand_collar(paint("ccollar", navy, **kw), top=1.556, gap=0.10, off=0.020, base_off=0.018)
+    B.neck_fill(top, 1.450, 0.018, yoke=0.03)
     for s in (1, -1):
         sl = paint("sleeve%d" % s, green, [zband(1.24, 1.60, navy, soft=0.02), zband(0.82, 0.85, mulc(green, 0.5), a=0.8)], **kw)
         B.arm(s, sl, off=0.014, wr_amt=1.3)
@@ -1122,6 +1127,7 @@ def brenda():
     puff = lambda a, z: 0.010 * abs(math.sin(PI * (z - 0.90) / per)) ** 0.6
     B.garment("gilet", gm, 0.90, off=0.022, a0=lambda z: 0.0 if z < 1.30 else 0.30 * ((z - 1.30) / 0.14), wr=puff, yoke=0.03, rim=0.010,
               zs=[0.90 + per * i / 2 for i in range(1, 16) if 0.90 + per * i / 2 < 1.45])
+    B.neck_fill(gm, 1.458, 0.022, yoke=0.03, gap=0.36)
     # her float: a canvas money pouch on a belt at the front
     k.set_part("body")
     canvas = paint("bagpouch", (0.20, 0.17, 0.11), [zband(0.96, 0.965, (0.05, 0.04, 0.03), a=0.8)], weave=0.4, period=0.004, wear=0.3, rough=0.9)
@@ -1353,6 +1359,7 @@ def headscarf():
     v = lambda z: 0.30 + 0.06 * bump(z, 1.1, 0.2) + (0.20 * ((z - 1.30) / 0.15) ** 1.1 if z > 1.30 else 0.0)
     B.garment("cardigan", card, 0.80, off=0.020, a0=v, flare=0.016, yoke=0.026, hang=0.90,
               wr=lambda a, z: 0.003 * math.sin(z * 45 + 2.0 * math.sin(a * 3)) * bump(z, 1.0, 0.12))
+    B.neck_fill(card, 1.458, 0.020, yoke=0.026, gap=0.55)
     B.skirts(paint("cardskirt", oat, [zband(0.60, 0.64, mulc(oat, 0.7), a=0.7, soft=0.1)], **ck), z0=0.60, z1=0.84, off=0.022, flare=0.035, hang=0.90)
     for s in (1, -1):
         sl = paint("sleeve%d" % s, oat, [zband(0.822, 0.86, mulc(oat, 0.7), a=0.7, soft=0.1)], **ck)

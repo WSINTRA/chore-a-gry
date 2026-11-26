@@ -1497,15 +1497,16 @@ mod tests {
     /// through his chest at the foot of his waistcoat's V, 152 pixels from in front, where his
     /// shirt had been trimmed away too high; the inside of an open jacket past its front edge,
     /// the inside of a collar and the underside of a hat's brim were missing the same way.) From
-    /// above more is allowed: looking down past a collar or the top of a jacket into the gap
-    /// round the neck, which no shot in the game does from close.
+    /// above it is a little less strict: looking down past a collar or the top of a jacket into
+    /// the gap round the neck showed up to 41 pixels until the tops that stand off the neck had
+    /// that gap floored (`person_kit.Body.neck_fill`, Ladjo's `kerchief_top`).
     #[test]
     fn shipped_people_are_not_see_through() {
         const CELL: f32 = 0.004;
         let mut bad = vec![];
         for (name, f) in shipped_skinned() {
             let Some(skin) = f.models.iter().find(|m| m.name == "skin") else { continue };
-            for (pitches, most, label) in [([-0.15f32, 0.0], 16, "level or below"), ([0.3, 0.3], 48, "from above")] {
+            for (pitches, most, label) in [([-0.15f32, 0.0], 16, "level or below"), ([0.3, 0.3], 8, "from above")] {
                 let mut worst = (0, 0.0);
                 for yaw in [0.0f32, 0.7, -0.7, 1.57, -1.57, 2.4, -2.4, std::f32::consts::PI] {
                     for pitch in pitches {
