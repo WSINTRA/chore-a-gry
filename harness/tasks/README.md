@@ -14,6 +14,7 @@ ids (V1, P31, ...) never change when a file is split or a task moves.
 | --- | --- |
 | [webgpu.md](webgpu.md) | WebGPU |
 | [gpu.md](gpu.md) | GPU headroom: the WebGPU frame budget, quick wins to long-term bets (`harness/gpu/`, report in `harness/out/gpu/report.html`) |
+| [performance.md](performance.md) | Performance: stutter at speed (the far map and tiles built on the main thread), the frame budget, memory, load and the build loop; tasks PF1–PF18 (`harness/gpu/drive.mjs`) |
 | [player.md](player.md) | Player character |
 | [characters.md](characters.md) | Other characters |
 | [vehicles.md](vehicles.md) | Vehicles |

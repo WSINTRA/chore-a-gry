@@ -7,6 +7,9 @@ const AUTO = params.get('auto') // test hook: drive | walk | rampage | test (the
 // the harness (?auto=test): the game steps 1/60 s a frame and its clock is what `wait` counts;
 // it starts once the game is ready
 const TEST = AUTO === 'test'
+// `&step=real` (harness/gpu/drive.mjs): under the harness, but the game steps by the wall clock
+// as in play, so a slow frame is followed by a longer step, as the player gets
+const REAL_STEP = params.get('step') === 'real'
 let gameClock = 0
 
 // ---------------------------------------------------------------- audio
@@ -670,7 +673,7 @@ window.hw = {
   wheel: () => { const v = input.wheel + test.wheel; input.wheel = 0; test.wheel = 0; return v },
   // (under the harness the game starts once it is ready, so that every run starts alike)
   active: () => input.locked || (TEST ? !!window.__hwReady : !!AUTO),
-  fixedStep: () => TEST,
+  fixedStep: () => TEST && !REAL_STEP,
   clock: (t) => { gameClock = t },
   commands: (json) => { COMMANDS = JSON.parse(json) },
   keyTable: (json) => { Object.assign(BITS, JSON.parse(json)); for (const [code, name] of Object.entries(KEYNAMES)) KEYBITS[code] = BITS[name] },
