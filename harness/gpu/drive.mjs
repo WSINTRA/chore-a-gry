@@ -3,22 +3,35 @@
 // time, what the GPU was asked for in it (pipelines, buffers, uploads) and, with --profile, what
 // the main thread did in the slow ones (harness/tasks/performance.md, "Stutter at speed").
 //
-//   node gpu/drive.mjs [--route garth|centre|south|west|moto] [--kmh 120] [--laps 1] [--secs 300]
-//                      [--fixed] [--capped] [--profile] [--pkg <dir>] [--size 1280x720]
+//   node gpu/drive.mjs [--route garth|centre|south|west|moto[,..]] [--kmh 120] [--laps 1] [--secs 300]
+//                      [--fixed] [--capped] [--profile] [--pkg <dir>] [--size 1280x720|window]
 //                      [--quality low] [--query k=v&..] [--pre "gfx ..."] [--tag name]
-//                      [--headed] [--channel chrome] [--dpr 2]
+//                      [--headed] [--channel chrome] [--dpr 2] [--base http://..] [--overlay]
+//   node gpu/drive.mjs --air               the author's MacBook Air (below)
 //   node gpu/drive.mjs --analyse <tag>     the slow frames of a saved run attributed again
 //
 // A route is driven "on rails": before each frame the player's car is put the next stretch of
 // the way along it (`cartp lane`), so every run passes the same tiles at the same speed; `moto`
-// instead rides the scrambler down Garth Road with the throttle held (the game's own physics).
+// instead rides the scrambler down Garth Road with the throttle held (the game's own physics),
+// steered along the road from the page as a rider would. Several routes (`--route garth,centre`)
+// are driven one after another, each in a page of its own.
 // Out and back is one lap: the second lap shows what is left once every material has been seen.
 // The game steps by the wall clock as in play (`step=real`); --fixed keeps the harness's 1/60 s
 // a frame (no catch-up after a slow frame, and a snapshot built every frame).
-// Writes out/gpu/drive/<tag>.json (every frame, the summary, the profile of the slow frames) and
-// <tag>.svg (frame times along the drive). Run it on the build machine:
+// Writes out/gpu/drive/<tag>.json (every frame, the summary, the profile of the slow frames and,
+// with --overlay, the frame-time overlay's hitches and their causes) and <tag>.svg (frame times
+// along the drive). Run it on the build machine:
 //   CAG_SLOT=perf harness/remote.sh sh 'cd harness && node gpu/drive.mjs --route garth --profile --pkg ../webgpu/target/prof-pkg'
+//
+// --air: on the author's MacBook Air, against the game it is already serving
+// (`node tools/serve/serve.mjs`: http://127.0.0.1:4173, --base for another), in a window on its
+// own screen (Google Chrome if it is installed, else Playwright's Chromium; the window's own size
+// and pixel ratio, --size WxH for a set one), at the display's frame rate, on high, with the
+// frame-time overlay up (`?perf=1`), Garth Road then the town centre at 120 km/h. The same as
+// `--base http://127.0.0.1:4173 --headed --capped --channel chrome --size window --overlay
+// --route garth,centre`, with tags ending `-air`. harness/README.md, "A drive on the Air".
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HARNESS, ROOT, serve } from '../lib/serve.mjs'
@@ -28,23 +41,36 @@ import { analyseProfile, sampleTimes } from './profile.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const { flag, has } = options()
-const ROUTE = flag('route', 'garth')
+const AIR = has('air')
+const ROUTE_LIST = flag('route', AIR ? 'garth,centre' : 'garth').split(',').filter(Boolean)
 const KMH = Number(flag('kmh', '120'))
 const LAPS = Number(flag('laps', '1'))
 const SECS = Number(flag('secs', '300'))
 const FIXED = has('fixed')
-const [W, H] = flag('size', '1280x720').split('x').map(Number)
+// `window`: no set viewport: the page is the window, at the screen's own pixel ratio
+const SIZE = flag('size', AIR ? 'window' : '1280x720')
+const WINDOW = SIZE === 'window'
+const [W, H] = WINDOW ? [1470, 920] : SIZE.split('x').map(Number)
 const QUALITY = flag('quality', '')
 const QUERY = flag('query', '')
 const PRE = flag('pre', '')
 const PKG = flag('pkg', '')
+// a server already serving the game (tools/serve/serve.mjs); else one is started here
+const BASE = flag('base', AIR ? 'http://127.0.0.1:4173' : '')
 const PROFILE = has('profile')
-const CAPPED = has('capped')
-// (on the author's MacBook Air: `--headed --capped --channel chrome --dpr 2` is closest to play)
-const HEADED = has('headed')
-const CHANNEL = flag('channel', '')
+const CAPPED = has('capped') || AIR
+const HEADED = has('headed') || AIR
+const OVERLAY = has('overlay') || AIR
+// Google Chrome where it is installed; without it, Playwright's Chromium
+let CHANNEL = flag('channel', AIR ? 'chrome' : '')
+const CHROME_APP = '/Applications/Google Chrome.app'
+if (CHANNEL === 'chrome' && process.platform === 'darwin' && !fs.existsSync(CHROME_APP)) {
+  console.log(`(no ${CHROME_APP}: driving in Playwright's Chromium instead)`)
+  CHANNEL = ''
+}
 const DPR = Number(flag('dpr', '1'))
-const TAG = flag('tag', `${ROUTE}-${KMH}${FIXED ? '-fixed' : ''}${QUALITY ? '-' + QUALITY : ''}`)
+const TAG_FLAG = flag('tag', '')
+const tagOf = (route) => (TAG_FLAG && ROUTE_LIST.length === 1 ? TAG_FLAG : `${TAG_FLAG ? TAG_FLAG + '-' : ''}${route}-${KMH}${FIXED ? '-fixed' : ''}${QUALITY ? '-' + QUALITY : ''}${AIR ? '-air' : ''}`)
 const OUT = path.join(HARNESS, 'out/gpu/drive')
 
 // The roads, by their points in map/data/network.txt (x east, z south); a route is one or more
@@ -64,8 +90,9 @@ const ROUTES = {
   south: { what: 'Garth Road, the bypass and South Road out into the country, and back', pts: () => [...road('Garth Road'), ...road('Skelby Bypass', 1).slice(1), ...road('South Road').slice(1)] },
   // out of town the other way: High Street west onto Moor Road and the moor
   west: { what: 'High Street west onto Moor Road and over the moor, and back', pts: () => [...road('High Street').slice().reverse(), ...road('Moor Road', 1).slice().reverse().slice(1), ...road('Moor Road', 0).slice().reverse().slice(1)] },
-  // the scrambler with the throttle open, the game's own physics (as `moto-ride`)
-  moto: { what: 'The scrambler flat out down Garth Road from Number 14, throttle held', free: true },
+  // the scrambler with the throttle open, the game's own physics (as `moto-ride`), steered
+  // down Garth Road from the page
+  moto: { what: 'The scrambler flat out down Garth Road, throttle held, steered along the road', free: true, pts: () => road('Garth Road') },
 }
 
 const r2 = (x) => Math.round(x * 100) / 100
@@ -167,6 +194,113 @@ function report(result) {
   for (const w of result.worst || []) console.log(`  worst ${w.next} ms at ${w.s} m (${w.x}, ${w.z}), busy ${w.busy}, pipes ${w.pipes}, new buffers ${w.bufKB} KB, upload ${w.upKB} KB: ${w.stages.map(([n, ms]) => `${n.trim()} ${ms}`).join(', ')} | ${w.game.slice(0, 5).map(([f, ms]) => `${f.slice(0, 70)} ${ms}`).join('; ')}`)
 }
 
+
+// Against the author's decisions (performance.md: a steady frame rate on the Air, no hitch over
+// 50 ms): a line for the eye, and a row for the tables in performance.md
+function verdict(result) {
+  const s = result.summary
+  const ok = s.over['50ms'] === 0
+  console.log(`  target, no frame over 50 ms: ${ok ? 'met' : `MISSED: ${s.over['50ms']} frames over 50 ms (${s.over['100ms']} over 100), the worst ${s.ms.max} ms`}; steady: p50 ${s.ms.p50} ms, p99 ${s.ms.p99} ms, 1% low ${s.lowFps1pc} fps, ${s.stutterPc}% of the time in frames over 33 ms`)
+  if (result.moto) console.log(`  the ride: ${result.moto.rode} m of ${result.moto.of} m down the road, thrown off ${result.moto.thrown} times, ${result.moto.kmh} km/h at the end`)
+  if (result.overlay) {
+    const by = {}
+    for (const h of result.overlay) for (const w of h.why.split(' + ')) { const k = w.replace(/[\d.]+/g, '#'); by[k] = (by[k] || 0) + 1 }
+    console.log(`  the overlay's causes of the ${result.overlay.length} frames over 50 ms: ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}x ${k}`).join('; ') || 'none'}`)
+  }
+  console.log(`  row: | ${result.route}${result.machine ? `, ${result.machine.short}` : ''} | ${result.view ? `${result.view.w}x${result.view.h} @${result.view.dpr}` : ''} | ${s.frames} | ${s.ms.p50} | ${s.ms.p99} | ${s.ms.max} | ${s.lowFps1pc} | ${s.over['50ms']} | ${s.over['100ms']} | ${s.stutterPc}% |`)
+}
+
+// the game, served here or already served at `BASE`
+async function server() {
+  if (!BASE) return serve({ mounts: PKG ? { '/pkg-webgpu/': path.resolve(PKG) } : {}, music: 'none' })
+  try {
+    const r = await fetch(`${BASE}/index.html`)
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  } catch (e) {
+    console.error(`nothing serving the game at ${BASE} (${e.message || e}): start it first, from the repository: node tools/serve/serve.mjs`)
+    process.exit(2)
+  }
+  return { server: null, base: BASE }
+}
+
+async function drive(browser, base, name) {
+  const route = ROUTES[name]
+  const tag = tagOf(name)
+  const page = await browser.newPage(WINDOW ? { viewport: null } : { viewport: { width: W, height: H }, deviceScaleFactor: DPR })
+  const errors = []
+  page.on('console', (m) => { if (m.type() === 'error' || /panicked|RuntimeError|lost/i.test(m.text())) errors.push(`[${m.type()}] ${m.text().slice(0, 300)}`) })
+  page.on('pageerror', (e) => errors.push('PAGEERROR ' + String(e).slice(0, 300)))
+  await page.addInitScript({ path: path.join(HERE, 'trace-page.js') })
+  console.log(`${tag}: loading ${base} ...`)
+  const loadSecs = await openGame(page, base, { query: [FIXED ? '' : 'step=real', QUALITY ? 'quality=' + QUALITY : '', OVERLAY ? 'perf=1' : '', QUERY].filter(Boolean).join('&') })
+  await page.evaluate(() => document.getElementById('hud') && (document.getElementById('hud').style.visibility = 'hidden'))
+  const steps = async (text) => {
+    for (const st of text.split(';').map((s) => s.trim()).filter(Boolean)) {
+      const key = st.match(/^key (\S+) (down|up)$/)
+      if (key) await page.evaluate(([k, d]) => window.hwTest[d](k), [key[1], key[2]])
+      else if (!st.startsWith('wait ')) await page.evaluate((c) => window.hwTest.cmd(c), st)
+      if (!(await page.evaluate((s) => window.hwTest.after(s, 30), st.startsWith('wait ') ? Number(st.slice(5)) : 0.08))) throw new Error(`the game stopped at "${st}"`)
+    }
+  }
+  const pts = route.pts()
+  // there and back, `--laps` times (the bike: there, once)
+  const lap = route.free ? null : [...pts, ...pts.slice().reverse().slice(1)]
+  const all = lap ? Array.from({ length: LAPS }, (_, i) => (i ? lap.slice(1) : lap)).flat() : pts
+  const [a, b] = all
+  const heading = Math.atan2(b[0] - a[0], b[1] - a[1]).toFixed(3)
+  if (PRE) await steps(PRE)
+  if (route.free) await steps(`time 12; tp ${a[0]} ${a[1]} ${heading}; wait 2; moto ride 0; wait 0.5; cartp lane ${a[0]} ${a[1]} ${heading}; wait 3`)
+  else await steps(`time 12; tp ${a[0]} ${a[1]} 0; wait 2; spawn sports; wait 0.5; mount; wait 1.5; cartp lane ${a[0]} ${a[1]} ${heading}; wait 3`)
+  const cdp = PROFILE ? await page.context().newCDPSession(page) : null
+  if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start') }
+  const markAt = cdp ? await page.evaluate(() => window.__trace.mark()) : 0
+  const thrown0 = route.free ? (await page.evaluate(() => window.hwTest.snapshot())).moto_thrown || 0 : 0
+  if (OVERLAY) await page.evaluate(() => window.hwTest.perf('reset'))
+  if (route.free) await page.evaluate((p) => { window.__trace.setSteer(p); window.__trace.start(); window.hwTest.down('w') }, pts)
+  else await page.evaluate(([p, mps]) => { window.__trace.setRoute(p, mps); window.__trace.start() }, [all, KMH / 3.6])
+  const t0 = Date.now()
+  while (Date.now() - t0 < SECS * 1000) {
+    await page.waitForTimeout(500)
+    if (await page.evaluate(() => window.__trace.done)) break
+    // (the bike: stop at a fall)
+    if (route.free && !(await page.evaluate(() => (window.hwTest.snapshot() || {}).moto_on))) break
+  }
+  // (the overlay as the drive ends: <tag>-overlay.png)
+  if (OVERLAY) await page.screenshot({ path: path.join(OUT, `${tag}-overlay.png`) })
+  const frames = await page.evaluate(() => { window.__trace.stop(); return window.__trace.take() })
+  const end = await page.evaluate(() => window.hwTest.snapshot())
+  const steered = route.free ? await page.evaluate(() => window.__trace.steer.s) : 0
+  const overlay = OVERLAY ? await page.evaluate(() => window.hwTest.perfLog()) : null
+  await page.evaluate(() => window.hwTest.releaseAll())
+  const view = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio }))
+  const cpu = os.cpus()[0]?.model || os.arch()
+  const machine = { cpu, memGB: Math.round(os.totalmem() / 2 ** 30), os: `${os.type()} ${os.release()}`, browser: `${CHANNEL || 'chromium'} ${browser.version()}`, short: `${cpu.replace(/^Apple /, '')} ${Math.round(os.totalmem() / 2 ** 30)} GB` }
+  const result = { tag, route: name, what: route.what, kmh: route.free ? null : KMH, laps: LAPS, fixed: FIXED, quality: QUALITY || 'high', size: { w: W, h: H }, view, machine, headed: HEADED, capped: CAPPED, loadSecs, when: new Date().toISOString(), errors }
+  if (route.free) {
+    const len = pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0)
+    result.moto = { rode: Math.round(steered), of: Math.round(len), thrown: (end.moto_thrown || 0) - thrown0, on: end.moto_on, kmh: end.moto_kmh, x: end.x, z: end.z }
+  }
+  if (overlay) result.overlay = overlay
+  // each lap on its own (the frames' distance along the route says which lap they are in)
+  const lapLen = lap ? lap.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - lap[i - 1][0], p[1] - lap[i - 1][1]) : 0), 0) : 0
+  result.summary = summarise(frames)
+  result.laps = lap ? Array.from({ length: LAPS }, (_, i) => summarise(frames.filter((f) => f.s !== null && Math.floor(f.s / lapLen) === i))) : null
+  result.correlate = [33.3, 50].map((t) => correlate(frames, t))
+  if (cdp) {
+    const { profile } = await cdp.send('Profiler.stop')
+    fs.writeFileSync(path.join(OUT, `${tag}.cpuprofile`), JSON.stringify(profile))
+    result.markAt = markAt
+    attribute(result, frames, profile)
+  }
+  result.frames = frames
+  fs.writeFileSync(path.join(OUT, `${tag}.json`), JSON.stringify(result))
+  fs.writeFileSync(path.join(OUT, `${tag}.svg`), svg(frames, `${route.what}${route.free ? '' : `, ${KMH} km/h`}${FIXED ? ', fixed step' : ''}${result.machine ? `; ${result.machine.short}, ${view.w}x${view.h} @${view.dpr}` : ''}: ms per frame`))
+  report(result)
+  verdict(result)
+  console.log(`-> ${path.join(OUT, tag + '.json')} and .svg (${errors.length} page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''})`)
+  await page.close()
+}
+
 async function main() {
   // --analyse <tag>: attribute a run's frames again from its saved profile (after a change to profile.mjs)
   const again = flag('analyse', '')
@@ -177,66 +311,15 @@ async function main() {
     report(result)
     return
   }
-  const route = ROUTES[ROUTE]
-  if (!route) throw new Error(`no route ${ROUTE}: ${Object.keys(ROUTES).join(', ')}`)
+  for (const name of ROUTE_LIST) if (!ROUTES[name]) throw new Error(`no route ${name}: ${Object.keys(ROUTES).join(', ')}`)
   fs.mkdirSync(OUT, { recursive: true })
-  const { server, base } = await serve({ mounts: PKG ? { '/pkg-webgpu/': path.resolve(PKG) } : {}, music: 'none' })
-  const browser = await launch({ headed: HEADED, channel: CHANNEL || undefined, swiftshader: false, uncapped: !CAPPED, args: ['--enable-webgpu-developer-features'] })
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR })
-  const errors = []
-  page.on('console', (m) => { if (m.type() === 'error' || /panicked|RuntimeError|lost/i.test(m.text())) errors.push(`[${m.type()}] ${m.text().slice(0, 300)}`) })
-  page.on('pageerror', (e) => errors.push('PAGEERROR ' + String(e).slice(0, 300)))
-  await page.addInitScript({ path: path.join(HERE, 'trace-page.js') })
-  const loadSecs = await openGame(page, base, { query: [FIXED ? '' : 'step=real', QUALITY ? 'quality=' + QUALITY : '', QUERY].filter(Boolean).join('&') })
-  await page.evaluate(() => document.getElementById('hud') && (document.getElementById('hud').style.visibility = 'hidden'))
-  const steps = async (text) => {
-    for (const st of text.split(';').map((s) => s.trim()).filter(Boolean)) {
-      const key = st.match(/^key (\S+) (down|up)$/)
-      if (key) await page.evaluate(([k, d]) => window.hwTest[d](k), [key[1], key[2]])
-      else if (!st.startsWith('wait ')) await page.evaluate((c) => window.hwTest.cmd(c), st)
-      if (!(await page.evaluate((s) => window.hwTest.after(s, 30), st.startsWith('wait ') ? Number(st.slice(5)) : 0.08))) throw new Error(`the game stopped at "${st}"`)
-    }
+  const { server: srv, base } = await server()
+  const browser = await launch({ headed: HEADED, channel: CHANNEL || undefined, swiftshader: false, uncapped: !CAPPED, args: ['--enable-webgpu-developer-features', ...(WINDOW ? [`--window-size=${W},${H}`, '--window-position=0,0'] : [])] })
+  try {
+    for (const name of ROUTE_LIST) await drive(browser, base, name)
+  } finally {
+    await browser.close()
+    if (srv) srv.close()
   }
-  const pts = route.free ? null : route.pts()
-  // there and back, `--laps` times
-  const lap = pts ? [...pts, ...pts.slice().reverse().slice(1)] : null
-  const all = lap ? Array.from({ length: LAPS }, (_, i) => (i ? lap.slice(1) : lap)).flat() : null
-  if (PRE) await steps(PRE)
-  if (route.free) await steps('time 12; tp -695 25 3.1416; moto ride 0; wait 0.5; cartp lane -80 -150 0; wait 3')
-  else {
-    const [a, b] = all
-    await steps(`time 12; tp ${a[0]} ${a[1]} 0; wait 2; spawn sports; wait 0.5; mount; wait 1.5; cartp lane ${a[0]} ${a[1]} ${Math.atan2(b[0] - a[0], b[1] - a[1]).toFixed(3)}; wait 3`)
-  }
-  const cdp = PROFILE ? await page.context().newCDPSession(page) : null
-  if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start') }
-  const markAt = cdp ? await page.evaluate(() => window.__trace.mark()) : 0
-  if (all) await page.evaluate(([p, mps]) => { window.__trace.setRoute(p, mps); window.__trace.start() }, [all, KMH / 3.6])
-  else { await page.evaluate(() => window.__trace.start()); await page.evaluate(() => window.hwTest.down('w')) }
-  const t0 = Date.now()
-  while (Date.now() - t0 < SECS * 1000) {
-    await page.waitForTimeout(500)
-    if (await page.evaluate(() => window.__trace.done)) break
-  }
-  const frames = await page.evaluate(() => { window.__trace.stop(); return window.__trace.take() })
-  await page.evaluate(() => window.hwTest.releaseAll())
-  const result = { tag: TAG, route: ROUTE, what: route.what, kmh: route.free ? null : KMH, laps: LAPS, fixed: FIXED, quality: QUALITY || 'high', size: { w: W, h: H }, loadSecs, when: new Date().toISOString(), errors }
-  // each lap on its own (the frames' distance along the route says which lap they are in)
-  const lapLen = lap ? lap.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - lap[i - 1][0], p[1] - lap[i - 1][1]) : 0), 0) : 0
-  result.summary = summarise(frames)
-  result.laps = lap ? Array.from({ length: LAPS }, (_, i) => summarise(frames.filter((f) => f.s !== null && Math.floor(f.s / lapLen) === i))) : null
-  result.correlate = [33.3, 50].map((t) => correlate(frames, t))
-  if (cdp) {
-    const { profile } = await cdp.send('Profiler.stop')
-    fs.writeFileSync(path.join(OUT, `${TAG}.cpuprofile`), JSON.stringify(profile))
-    result.markAt = markAt
-    attribute(result, frames, profile)
-  }
-  result.frames = frames
-  fs.writeFileSync(path.join(OUT, `${TAG}.json`), JSON.stringify(result))
-  fs.writeFileSync(path.join(OUT, `${TAG}.svg`), svg(frames, `${route.what}${route.free ? '' : `, ${KMH} km/h`}${FIXED ? ', fixed step' : ''}: ms per frame`))
-  report(result)
-  console.log(`-> ${path.join(OUT, TAG + '.json')} (${errors.length} page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''})`)
-  await browser.close()
-  server.close()
 }
 main().catch((e) => { console.error(e); process.exit(1) })
