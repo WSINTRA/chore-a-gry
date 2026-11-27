@@ -12,7 +12,7 @@ import sys
 BASE = sys.argv[1] if len(sys.argv) > 1 else "2cd20de"
 HEAD = sys.argv[2] if len(sys.argv) > 2 else "HEAD"
 EXT = (".rs", ".mjs", ".js", ".wgsl", ".wesl", ".py", ".txt", ".md")
-ROOTS = ("core/", "webgpu/src", "harness/", "executor-wasm/", "story/", "tools/", "assets/", "docs/")
+ROOTS = ("core/", "map/", "webgpu/src", "harness/", "executor-wasm/", "story/", "tools/", "assets/", "docs/")
 SPLIT = ("town", "sim", "story", "render", "roads", "app", "jobs", "tex", "ragdoll")
 
 
@@ -32,11 +32,15 @@ def sizes(rev):
 
 def module(f):
     p = f.split("/")
-    if f.startswith("core/src/"):
+    # (the core is chore_core in core/src and, since M19, chore_map in map/src: one tree here,
+    # so that a module counts the same on either side of the split)
+    if f.startswith(("core/src/", "map/src/")):
         top = p[2].removesuffix(".rs")
-        return "core/src/" + (top if top in SPLIT else "(other)")
-    if f.startswith("core/"):
-        return "core/" + p[1]
+        return "core+map src/" + (top if top in SPLIT else "(other)")
+    if f.startswith(("core/map/", "map/data/")):
+        return "map data"
+    if f.startswith(("core/", "map/")):
+        return p[0] + "/" + p[1]
     if f.startswith("harness/"):
         if len(p) == 2:
             return "harness/*.mjs" if f.endswith(".mjs") else "harness/(top docs)"
@@ -66,10 +70,10 @@ def main():
         if x or y:
             pct = f"{(y - x) / x * 100:+.0f}%" if x else "new"
             print(f"| {name} | {x} | {y} | {y - x:+} | {pct} | {new} | {n} |")
-    for pre in ("core/src/", "webgpu/src/"):
+    for pre in (("core/src/", "map/src/"), ("webgpu/src/",)):
         ta = sum(v for k, v in a.items() if k.startswith(pre) and k.endswith(".rs"))
         tb = sum(v for k, v in b.items() if k.startswith(pre) and k.endswith(".rs"))
-        print(f"\n{pre} .rs lines: {ta} -> {tb} ({(tb - ta) / ta * 100:+.0f}%)")
+        print(f"\n{' + '.join(pre)} .rs lines: {ta} -> {tb} ({(tb - ta) / ta * 100:+.0f}%)")
 
 
 if __name__ == "__main__":

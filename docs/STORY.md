@@ -135,7 +135,7 @@ The title is the charge sheet.
 
 The shape follows the hero's journey. Each beat lists **Play** (what the player does with systems
 that exist or are planned), **Scene** (cut scene or staged moment), **Words** (Romanes introduced,
-spelled as in the project's Lav wordbook) and **Where** (places in `core/map/`).
+spelled as in the project's Lav wordbook) and **Where** (places in `map/data/`).
 
 **Act one: the estate**
 
@@ -292,7 +292,7 @@ police heat, vehicles including the horse and trap, pedestrians, horses, coursin
 8. **Stealth and escape** for the warehouse: sight cones, noise, hiding places, distractions.
 9. **Horses as the long game.** Stock that can be won, bought, bred and sold at the fair;
    grazing to find and keep; the camp growing as the reward.
-10. **Places** to add to `core/map/`: the prison gate, the docks and warehouse (with an interior),
+10. **Places** to add to `map/data/`: the prison gate, the docks and warehouse (with an interior),
     the Puro's plot, the phone box of beat 8, safe houses, the hidden camp.
 
 ## 7. Sound and voice

@@ -7,30 +7,39 @@ An original Rust WebAssembly open-world game set in a fictional late-90s North E
 Textures and buildings are generated in code; the cars, the people, the street props and job
 things, the trees, wagon, horse, trap, dog, hare, sheep and player are built by Blender scripts in
 `assets/` and shipped as baked meshes and textures in `game/assets/` (`assets/CARS.md` and
-`assets/PEOPLE.md` describe the parts; `core/src/meshgen.rs` lists the files, `render.rs` puts them
+`assets/PEOPLE.md` describe the parts; `map/src/meshgen.rs` lists the files, `render.rs` puts them
 together and moves them).
 
 Where things live:
 
-- `core/` (`chore_core`): everything that is not drawing, with no engine types (vectors are
-  `nalgebra`). The simulation (`sim.rs`, `jobs.rs`, `animals.rs`, `ragdoll.rs`), the map
-  (`world.rs`, `town.rs`, `town/graph.rs`, `town/places.rs`; the town is a road network drawn in
-  `core/map/network.txt` and turned into a graph by `roads.rs`, `roads/*.rs`, built tile by tile on
-  it by `town/graph.rs`, driven and walked by `sim/graph.rs`, on the heights and fields of the other
-  `core/map/` files read by `plan.rs`; it is judged by the picture `harness/roads-picture.sh` draws:
-  see `core/MAP.md` before changing either; a new kind of place is a new file
-  `town/places/<kind>.rs`, with a stand-in for the far map as well as a builder, one line in
-  the table `places::KINDS` and one in the layout's `roads::sites::SITES`), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
-  data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
-  of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
-  shell the client runs (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness
-  commands; `feature.rs`: the features wired into it, each from its own file, and the declared
-  order of the step's systems: a new system registers `(Phase, fn)` in a `STEPS` (or
-  `PROMPTS`) list in its own file and adds that list in `feature.rs`, and its posing a
-  `(Pass, fn)` in a `POSES` list in its `render/` file, added to `render::POSING`; neither edits
-  `Sim::step` nor `Render::sync`; `js.rs`: the page bridge).
-  All unit tests are here: `cargo test -p chore_core --release`. Explain a golden re-bless in the
-  commit message, not in the test (the test's doc comment says only what it pins and how to re-bless).
+- The core: everything that is not drawing, with no engine types (vectors are `nalgebra`), in two
+  crates of the root workspace.
+- `map/` (`chore_map`): the map, below the simulation and unable to use it (the compiler holds the
+  line): `world.rs`, `town.rs`, `town/graph.rs`, `town/places.rs`; the town is a road network drawn
+  in `map/data/network.txt` and turned into a graph by `roads.rs`, `roads/*.rs`, built tile by tile
+  on it by `town/graph.rs`, driven and walked by `core/src/sim/graph.rs`, on the heights and fields
+  of the other `map/data/` files read by `plan.rs`; it is judged by the picture
+  `harness/roads-picture.sh` draws: see `map/MAP.md` before changing either; a new kind of place is
+  a new file `town/places/<kind>.rs`, with a stand-in for the far map as well as a builder, one line
+  in the table `places::KINDS` and one in the layout's `roads::sites::SITES`. Also procedural
+  textures as pixel buffers (`tex.rs`), meshes as plain vertex data (`meshgen.rs`; `models.rs` is
+  only the shared skeleton and the weapons) and the description of what must be drawn (`gfx.rs`: a
+  small scene of nodes). What `chore_core`'s tests need of the map's test helpers is behind its
+  feature `testkit`.
+- `core/` (`chore_core`): the rest, over `chore_map`, whose modules it re-exports at the same
+  paths (`crate::town::...`, `chore_core::tex::...` in the client; not `plan` and `signfont`,
+  used as `chore_map::plan`). The simulation (`sim.rs`, `jobs.rs`, `animals.rs`, `ragdoll.rs`),
+  the features and the story, the code that poses the scene every
+  frame (`render.rs`, `beasts.rs`: all animation), and the shell the client runs (`app.rs`: the
+  frame, snapshot, HUD, audio; `app/commands.rs`: its harness commands; `feature.rs`: the features
+  wired into it, each from its own file, and the declared order of the step's systems: a new
+  system registers `(Phase, fn)` in a `STEPS` (or `PROMPTS`) list in its own file and adds that
+  list in `feature.rs`, and its posing a `(Pass, fn)` in a `POSES` list in its `render/` file,
+  added to `render::POSING`; neither edits `Sim::step` nor `Render::sync`; `js.rs`: the page
+  bridge).
+  All unit tests are in the two crates: `cargo test --workspace --release` (one crate's:
+  `-p chore_map` or `-p chore_core`). Explain a golden re-bless in the commit message, not in the
+  test (the test's doc comment says only what it pins and how to re-bless).
 - `game/assets/`, `game/assets-webgpu/`: the baked models and textures only. The Fyrox (WebGL2)
   client that lived in `game/` and `executor/` (and the Rust sources of `executor-wasm/`) is
   retired and deleted: do not bring it back or keep fallbacks for it.
@@ -44,7 +53,7 @@ Where things live:
 - `executor-wasm/` is the web page (`index.html`, `main.js`, `styles.css`); the client is built
   into `pkg-webgpu/` there.
 
-A change to how something moves or what exists goes in `core/`; a change to how it is lit or shaded
+A change to how something moves or what exists goes in `core/` (or `map/`); a change to how it is lit or shaded
 goes in `webgpu/`.
 
 Judge visual and gameplay changes with the play-test harness, not by reading code:

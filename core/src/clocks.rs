@@ -1,5 +1,5 @@
 //! The soft clocks: a secret, not on the map. In a clearing deep in the pines on Skelby Moor,
-//! south of Raven Gill Lane (`place clocks "The Soft Hour"`, core/map/network.txt), an old oak
+//! south of Raven Gill Lane (`place clocks "The Soft Hour"`, map/data/network.txt), an old oak
 //! long dead stands bare among the plantation, and pocket watches the size of dinner plates hang
 //! over its branches gone soft as wet cloth: three over its limbs, one slumped over the edge of a
 //! stump at its foot (with ants on it), one over a fallen limb on the ground. Their hands turn,

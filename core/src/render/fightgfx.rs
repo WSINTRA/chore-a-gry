@@ -34,8 +34,8 @@ fn rect(g: &mut Geo, c: V3, r: V3, w: f32, h: f32) {
 fn letters(g: &mut Geo, text: &str, c: V3, r: V3, n: V3, px: f32) {
     let s = 7.0 * px;
     let up = v3(0.0, 1.0, 0.0);
-    let start = c - r * (crate::signfont::width(text) * s * 0.5) - up * (3.5 * px) + n * 0.012;
-    for q in crate::signfont::outline(text, crate::signfont::Face::Sans) {
+    let start = c - r * (chore_map::signfont::width(text) * s * 0.5) - up * (3.5 * px) + n * 0.012;
+    for q in chore_map::signfont::outline(text, chore_map::signfont::Face::Sans) {
         g.quad2(q.map(|(u, v)| start + r * (u * s) + up * (v * s)), [(0.0, 0.0); 4]);
     }
 }

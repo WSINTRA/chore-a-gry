@@ -1,0 +1,558 @@
+//! The roads between the junctions: each edge's carriageway, verges, pavements, kerbs and
+//! paint, its street lamps, and the kerbed ends of roads that stop.
+use super::*;
+
+/// One cross-section of a road: where its centre line is, which way is left, how high.
+#[derive(Clone, Copy)]
+pub(super) struct Sec {
+    pub(super) p: P,
+    pub(super) l: P,
+    pub(super) y: f32,
+    pub(super) s: f32,
+}
+
+impl Gen {
+    pub(super) fn at(&self, s: &Sec, off: f32, dy: f32) -> V3 {
+        v3(s.p[0] + s.l[0] * off, s.y + dy - self.lift, s.p[1] + s.l[1] * off)
+    }
+
+    /// A strip of road surface between two cross-sections, from offset `o0` to `o1` left of the
+    /// centre line, `dy` above the road's profile.
+    pub(super) fn ribbon(&mut self, t: usize, a: &Sec, b: &Sec, o0: f32, o1: f32, dy: f32) {
+        let (tu, tv) = tile_m(t);
+        let q = [self.at(a, o1, dy), self.at(a, o0, dy), self.at(b, o0, dy), self.at(b, o1, dy)];
+        self.p.tex(t).quad(q, q.map(|v| (v.x / tu, v.z / tv)));
+    }
+
+    /// The same in a flat colour (paint).
+    pub(super) fn stripe(&mut self, hex: u32, a: &Sec, b: &Sec, o0: f32, o1: f32) {
+        let q = [self.at(a, o1, PAINT), self.at(a, o0, PAINT), self.at(b, o0, PAINT), self.at(b, o1, PAINT)];
+        self.p.col(hex).quad(q, [(0.0, 0.0); 4]);
+    }
+
+    /// Kerb face at offset `o`, from the carriageway's skin up to `top`.
+    pub(super) fn kerb(&mut self, a: &Sec, b: &Sec, o: f32, top: f32) {
+        let q = [self.at(a, o, -0.05), self.at(b, o, -0.05), self.at(b, o, top), self.at(a, o, top)];
+        self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+    }
+
+    /// The back edge of a pavement at offset `o`: a face from its top down under the ground
+    /// beside it, so that where that ground lies lower no gap shows under the pavement's edge.
+    pub(super) fn skirt(&mut self, a: &Sec, b: &Sec, o: f32, top: f32) {
+        let q = [self.at(a, o, -0.6), self.at(b, o, -0.6), self.at(b, o, top), self.at(a, o, top)];
+        self.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+    }
+
+    /// A flat fan of triangles round `c` through `rim` (in clockwise order on the map).
+    pub(super) fn fan(&mut self, t: usize, c: P, rim: &[P], y: f32, closed: bool) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = |p: P| v3(p[0], y - l, p[1]);
+        let m = rim.len();
+        let g = self.p.tex(t);
+        for k in 0..if closed { m } else { m - 1 } {
+            let (a, b) = (rim[k], rim[(k + 1) % m]);
+            let q = [v(c), v(b), v(a), v(a)];
+            g.quad_n(q, q.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+        }
+    }
+
+    /// A flat four-sided patch (corners clockwise on the map).
+    pub(super) fn patch(&mut self, t: usize, q: [P; 4], y: f32) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = [q[3], q[2], q[1], q[0]].map(|p| v3(p[0], y - l, p[1]));
+        self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+    }
+
+    /// A triangle of surface whose corners (clockwise on the map) are each at its own height.
+    pub(super) fn tri_y(&mut self, t: usize, q: [(P, f32); 3]) {
+        let (tu, tv) = tile_m(t);
+        let l = self.lift;
+        let v = [q[2], q[1], q[0], q[0]].map(|(p, y)| v3(p[0], y - l, p[1]));
+        self.p.tex(t).quad_n(v, v.map(|p| (p.x / tu, p.z / tv)), [Vector3::y(); 4]);
+    }
+
+    /// An upright face from `a` to `b` on the map, its foot and head at the heights given at
+    /// each end; seen from both sides.
+    pub(super) fn upright(&mut self, t: usize, a: P, b: P, foot: (f32, f32), head: (f32, f32)) {
+        let l = self.lift;
+        let (tu, tv) = tile_m(t);
+        let len = dist(a, b);
+        let q = [v3(a[0], foot.0 - l, a[1]), v3(b[0], foot.1 - l, b[1]), v3(b[0], head.1 - l, b[1]), v3(a[0], head.0 - l, a[1])];
+        let uv = [(0.0, (head.0 - foot.0) / tv), (len / tu, (head.1 - foot.1) / tv), (len / tu, 0.0), (0.0, 0.0)];
+        self.p.tex(t).quad2(q, uv);
+        self.p.tex(t).quad2([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+    }
+
+    pub(super) fn disc_paint(&mut self, hex: u32, c: P, r: f32, y: f32) {
+        let l = self.lift;
+        let g = self.p.col(hex);
+        for k in 0..10 {
+            let (a, b) = (k as f32 * TAU / 10.0, (k + 1) as f32 * TAU / 10.0);
+            let q = [v3(c[0], y - l, c[1]), v3(c[0] + b.cos() * r, y - l, c[1] + b.sin() * r), v3(c[0] + a.cos() * r, y - l, c[1] + a.sin() * r), v3(c[0] + a.cos() * r, y - l, c[1] + a.sin() * r)];
+            g.quad_n(q, [(0.0, 0.0); 4], [Vector3::y(); 4]);
+        }
+    }
+}
+
+/// The cross-sections of an edge near a tile: its points from `ta` to `len - tb` that are within
+/// reach of the tile, with the two trimmed ends exact.
+pub(super) fn sections(n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) -> Vec<Sec> {
+    let ed = &n.edges[e as usize];
+    let m = ed.pts.len();
+    let near = |p: P| p[0] > x0 - 12.0 && p[0] < x0 + CELL + 12.0 && p[1] > z0 - 12.0 && p[1] < z0 + CELL + 12.0;
+    let (Some(k0), Some(k1)) = ((0..m).find(|k| near(ed.pts[*k])), (0..m).rev().find(|k| near(ed.pts[*k]))) else { return vec![] };
+    // (into a turning head, only to where its kerbs meet the head's: `head_kerb` goes on)
+    let cut = |ni: u32| {
+        let nd = &n.nodes[ni as usize];
+        if nd.kind == NodeKind::Head { head_cut(nd.r, ed.class).min(ed.len * 0.45) } else { 0.0 }
+    };
+    let (lo, hi) = (ed.ta.max(cut(ed.a)), ed.len - ed.tb.max(cut(ed.b)));
+    let sec = |s: f32| {
+        let (p, d) = ed.at(s);
+        Sec { p, l: left(d), y: gr.profile(n, e, s), s }
+    };
+    let mut out = vec![];
+    for k in k0.saturating_sub(1)..=(k1 + 1).min(m - 1) {
+        let s = ed.cum[k];
+        if s <= lo + 0.05 || s >= hi - 0.05 {
+            continue;
+        }
+        if out.is_empty() && k > 0 && ed.cum[k - 1] <= lo + 0.05 {
+            out.push(sec(lo));
+        }
+        // the normal at a point is square to the line through its neighbours, so strips mitre
+        let d = unit(sub(ed.pts[(k + 1).min(m - 1)], ed.pts[k.saturating_sub(1)]));
+        out.push(Sec { p: ed.pts[k], l: left(d), y: gr.ys[e as usize][k], s });
+        if k + 1 < m && ed.cum[k + 1] >= hi - 0.05 {
+            out.push(sec(hi));
+        }
+    }
+    if out.is_empty() && hi > lo && k0 > 0 && ed.cum[k0 - 1] <= lo + 0.05 && ed.cum[(k0).min(m - 1)] >= hi - 0.05 {
+        out.push(sec(lo));
+        out.push(sec(hi));
+    }
+    out
+}
+
+pub(super) fn in_town(n: &Net, p: P) -> bool {
+    n.layout.district_at(p).is_some()
+}
+
+/// How far from the middle of a road its street lamps stand.
+pub fn lamp_off(c: Class) -> f32 {
+    if c == Class::Dual { c.half() + 1.2 } else { c.half() + c.verge() + 0.5 }
+}
+
+/// Where the street lamps of an edge stand: how far along it, and on which side. About every
+/// 30 m, on alternate sides, and at least one on every stretch between junctions (they used to
+/// be every fifth place of the parked cars' 6 m, counted afresh from each junction, so a terrace
+/// grid's 40-odd-metre stretches, and the main roads through it, the Coast Road among them, had
+/// none at all and lay dark between the lamps of the side streets); lit where the road runs
+/// through the town or houses stand along it on either hand, and all along a dual carriageway.
+/// The near tile (`edge_surface`) and the far stand-in (`far_tile`) both put them here.
+pub fn lamp_spots(n: &Net, e: u32) -> Vec<(f32, f32)> {
+    let ed = &n.edges[e as usize];
+    let c = ed.class;
+    let lit = ed.len - ed.ta - ed.tb - 10.0;
+    if lit <= 0.0 {
+        return vec![];
+    }
+    let he = hash(n.ekey(e), 9, 501);
+    let reach = lamp_off(c) + c.pavement() + 10.0;
+    let count = ((lit + 10.0) / 30.0).round().max(1.0) as u32;
+    (0..count)
+        .filter_map(|i| {
+            let at = ed.ta + 5.0 + lit * (i as f32 + 0.5) / count as f32;
+            let (p, d) = ed.at(at);
+            let l = left(d);
+            let built = |k: f32| in_town(n, add(p, mul(l, k * reach)));
+            if !(c == Class::Dual || in_town(n, p) || built(1.0) || built(-1.0)) {
+                return None;
+            }
+            // on the side the count gives it, or the other if that one stands in another road
+            // by a junction (the sides hung on the edge's number, and a road added anywhere in
+            // the network moved one onto Seam Row's kerb); neither, none
+            let side = if (i + he) % 2 == 0 { 1.0 } else { -1.0 };
+            [side, -side].into_iter().find(|s| super::signs::off_carriageway(n, add(p, mul(l, s * lamp_off(c))), 0.2)).map(|s| (at, s))
+        })
+        .collect()
+}
+
+/// The surface, kerbs, markings, lamps and bins of the stretches of one edge whose
+/// middle is in the tile.
+pub(super) fn edge_surface(g: &mut Gen, n: &Net, gr: &ground::Ground, e: u32, x0: f32, z0: f32) {
+    let ed = &n.edges[e as usize];
+    let secs = sections(n, gr, e, x0, z0);
+    let c = ed.class;
+    let (half, verge, pave, med) = (c.half(), c.verge(), c.pavement(), c.median());
+    let he = hash(n.ekey(e), 9, 501);
+    // the level crossings on it: the lines along the road stop short of the stop lines and start
+    // again beyond them (`town/lxing.rs` paints the stop lines and lays the panels)
+    let lx: Vec<(f32, f32)> = crate::roads::signals::crossings().iter().filter(|c| c.e == e).map(|c| (c.s, c.barrier_back() + 1.8)).collect();
+    let unmarked = |s: f32| lx.iter().any(|&(cs, r)| (s - cs).abs() < r);
+    for w in secs.windows(2) {
+        let (a, b) = (&w[0], &w[1]);
+        let mid = lerp(a.p, b.p, 0.5);
+        if !inside(x0, z0, mid) {
+            continue;
+        }
+        let town = in_town(n, mid);
+        let bare = unmarked(a.s) || unmarked(b.s);
+        let dash = |period: f32, on: f32| !bare && ((a.s + b.s) * 0.5).rem_euclid(period) < on;
+        layers::mark(g, Layer::Carriageway);
+        match c {
+            Class::Dual => {
+                // (on a bridge the reservation and the verges are concrete)
+                let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                g.ribbon(green, a, b, -med, med, 0.16);
+                for s in [-1.0f32, 1.0] {
+                    g.ribbon(T_TARMAC, a, b, (s * med).min(s * half), (s * med).max(s * half), SKIN);
+                    g.kerb(a, b, s * med, 0.16);
+                    layers::mark(g, Layer::Pavements);
+                    g.ribbon(green, a, b, (s * half).min(s * (half + verge)), (s * half).max(s * (half + verge)), 0.03);
+                    layers::mark(g, Layer::Carriageway);
+                    // edge lines and lane dashes
+                    for o in [med + 0.35, half - 0.35] {
+                        g.stripe(WHITE, a, b, s * o - 0.07, s * o + 0.07);
+                    }
+                    if dash(12.0, 4.0) {
+                        let o = s * (med + half) * 0.5;
+                        g.stripe(WHITE, a, b, o - 0.07, o + 0.07);
+                    }
+                }
+            }
+            Class::Alley => g.ribbon(T_COBBLE, a, b, -half, half, SKIN),
+            // an unmade track: peaty mud, shingle and a tussock or two (in pasture's meadow grass
+            // it read as a glowing lime ribbon across the moor, and grew the grass of a field)
+            Class::Track => g.ribbon(T_BANK, a, b, -half, half, SKIN),
+            // on a hill (The Quarry): a worn 1990s scar, and rough steps up one called `... Steps`
+            Class::Path if hill_cover(lerp(a.p, b.p, 0.5)).is_some() => hill_path_surface(g, a, b, half, n.name(e).ends_with("Steps")),
+            Class::Path => path_surface(g, a, b, half),
+            _ => {
+                g.ribbon(T_TARMAC, a, b, -half, half, SKIN);
+                let paved = pave > 0.0 && (town || !matches!(c, Class::A));
+                layers::mark(g, Layer::Pavements);
+                for s in [-1.0f32, 1.0] {
+                    let (k0, k1, k2) = (s * half, s * (half + verge), s * (half + verge + pave));
+                    if verge > 0.0 {
+                        // an estate's verge is kerbed; a lane's or an A-road's is just the bank
+                        let up = if c == Class::Estate { PAVE_Y + SKIN } else { 0.03 };
+                        let green = if gr.on_span(e, (a.s + b.s) * 0.5) || gr.over_beck(e, (a.s + b.s) * 0.5) { T_CONCRETE } else { T_GRASS };
+                        g.ribbon(green, a, b, k0.min(k1), k0.max(k1), up);
+                        if c == Class::Estate {
+                            g.kerb(a, b, k0, PAVE_Y + SKIN);
+                        }
+                    }
+                    if paved {
+                        g.ribbon(T_PAVE, a, b, k1.min(k2), k1.max(k2), PAVE_Y + SKIN);
+                        if verge == 0.0 {
+                            g.kerb(a, b, k0, PAVE_Y + SKIN);
+                        }
+                        g.skirt(a, b, k2, PAVE_Y + SKIN);
+                    }
+                }
+                layers::mark(g, Layer::Carriageway);
+                match c {
+                    Class::A => {
+                        if dash(9.0, 6.0) {
+                            g.stripe(WHITE, a, b, -0.07, 0.07);
+                        }
+                        for o in [-(half - 0.25), half - 0.25] {
+                            g.stripe(WHITE, a, b, o - 0.05, o + 0.05);
+                        }
+                    }
+                    _ if bare => {}
+                    Class::Main => {
+                        // a hatched strip down the middle: two edge lines with thin diagonal bars
+                        // between them every three metres (they were solid blocks 1.5 m wide and
+                        // 4 m long, which read as oversized give-way bars at every junction)
+                        for o in [-0.8f32, 0.8] {
+                            g.stripe(WHITE, a, b, o - 0.06, o + 0.06);
+                        }
+                        let len = b.s - a.s;
+                        let mut s0 = (a.s / 3.0).ceil() * 3.0;
+                        while len > 0.1 && s0 + 1.45 <= b.s {
+                            let at = |s: f32| lerp_sec(a, b, (s - a.s) / len);
+                            let (p0, p1, p2, p3) = (at(s0), at(s0 + 0.2), at(s0 + 1.25), at(s0 + 1.45));
+                            let q = [g.at(&p2, 0.74, PAINT), g.at(&p0, -0.74, PAINT), g.at(&p1, -0.74, PAINT), g.at(&p3, 0.74, PAINT)];
+                            g.p.col(WHITE).quad(q, [(0.0, 0.0); 4]);
+                            s0 += 3.0;
+                        }
+                    }
+                    Class::Street | Class::Estate => {
+                        if dash(9.0, 3.0) {
+                            g.stripe(WHITE, a, b, -0.07, 0.07);
+                        }
+                    }
+                    _ => {}
+                }
+                // double yellows up to a junction on the streets that have a kerb to paint
+                if matches!(c, Class::Main | Class::Street) && (a.s - ed.ta < 14.0 || ed.len - ed.tb - b.s < 14.0) && ed.ta + ed.tb > 0.0 {
+                    for s in [-1.0f32, 1.0] {
+                        for o in [half - 0.7, half - 0.45] {
+                            g.stripe(YELLOW, a, b, s * o - 0.05, s * o + 0.05);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if secs.len() < 2 {
+        return;
+    }
+    layers::mark(g, Layer::Carriageway);
+    let sec_at = |s: f32| {
+        let (p, d) = ed.at(s);
+        Sec { p, l: left(d), y: gr.profile(n, e, s), s }
+    };
+    // give-way lines where this road is the lesser one at a junction (or meets a roundabout)
+    for (at_b, node) in [(false, ed.a), (true, ed.b)] {
+        let nd = &n.nodes[node as usize];
+        let trim = if at_b { ed.tb } else { ed.ta };
+        if trim <= 0.0 || !c.traffic() || (ed.oneway && !at_b) {
+            continue;
+        }
+        // at signals, a solid stop line across the approach lane just short of the mouth, where
+        // the traffic waits for the green (`sim/graph.rs` `stop_line`)
+        if nd.kind == NodeKind::Signals {
+            let s = if at_b { ed.len - ed.tb - 1.2 } else { ed.ta + 1.2 };
+            let (sa, sb) = (sec_at(s - 0.15), sec_at(s + 0.15));
+            if inside(x0, z0, sa.p) {
+                let side: f32 = if at_b { 1.0 } else { -1.0 };
+                g.stripe(WHITE, &sa, &sb, (side * 0.15).min(side * (half - 0.3)), (side * 0.15).max(side * (half - 0.3)));
+            }
+            continue;
+        }
+        let best = nd.out.iter().map(|o| n.edges[o.0 as usize].class.rank()).min().unwrap_or(0);
+        if nd.kind != NodeKind::Roundabout && c.rank() <= best {
+            continue;
+        }
+        // across the mouth: a little back from the kerb line of the road it meets (the kerbs
+        // curve away either side of it; at a roundabout it is where the lane ends)
+        let s = if nd.kind == NodeKind::Roundabout { if at_b { ed.len - ed.tb - 0.6 } else { ed.ta + 0.6 } } else if at_b { ed.len - ed.mb - 0.9 } else { ed.ma + 0.9 };
+        let (sa, sb) = (sec_at(s - 0.12), sec_at(s + 0.12));
+        if !inside(x0, z0, sa.p) {
+            continue;
+        }
+        // the approach lane is on the left of traffic arriving
+        let side = if at_b { 1.0 } else { -1.0 };
+        let mut o = 0.3;
+        while o < half - 0.5 {
+            g.stripe(WHITE, &sa, &sb, (side * o).min(side * (o + 0.6)), (side * o).max(side * (o + 0.6)));
+            o += 0.9;
+        }
+    }
+    let town_class = matches!(c, Class::Main | Class::Street | Class::Estate | Class::Terrace) || c == Class::Dual;
+    let run = ed.len - ed.ta - ed.tb;
+    // a zebra crossing with its beacons on the longer streets, here and there
+    let zs = ed.ta + run * 0.5;
+    let zebra = matches!(c, Class::Main | Class::Street) && run > 70.0 && he % 3 == 0 && !gr.on_span(e, zs) && !gr.over_beck(e, zs) && !lx.iter().any(|&(cs, r)| (zs - cs).abs() < r + 15.0);
+    if zebra {
+        let (sa, sb) = (sec_at(zs - 1.5), sec_at(zs + 1.5));
+        if inside(x0, z0, sa.p) {
+            let mut o = -(half - 0.7);
+            while o < half - 0.9 {
+                g.stripe(0xeeeeea, &sa, &sb, o, o + 0.6);
+                o += 1.2;
+            }
+            layers::mark(g, Layer::Furniture);
+            for s in [-1.0f32, 1.0] {
+                let p = add(sa.p, mul(sa.l, s * (half + 0.7)));
+                g.belisha(p[0], p[1]);
+            }
+        }
+    }
+    // bus stops: the 12 Circular's where its route puts them, and on the other main roads one
+    // here and there for the routes out of town; the cage at the kerb, the shelter behind it, the
+    // flag a little on, the way the bus goes
+    let mut stops: Vec<(f32, f32, &str)> = crate::roads::bus::stops().filter(|b| b.spot.e == e).map(|b| (b.spot.s, b.spot.side, "12 Circular")).collect();
+    // (and the 12's stops off its route: the one outside HMP North Sands)
+    stops.extend(crate::roads::bus::out_stops().iter().filter(|b| b.0 == e).map(|b| (b.1, b.2, b.3)));
+    if stops.is_empty() && c == Class::Main && run > 110.0 && (he >> 4) % 2 == 0 {
+        stops.push((ed.ta + run * 0.28, 1.0, if (he >> 6) % 2 == 0 { "7 Moor Road - The Front" } else { "9 Langrigg - Howe Bank" }));
+    }
+    let bus = !stops.is_empty();
+    let bs = stops.first().map_or(0.0, |b| b.0);
+    for &(s0, side, routes) in &stops {
+        let (sa, sb) = (sec_at(s0 - 8.0), sec_at(s0 + 8.0));
+        let m = sec_at(s0);
+        if !inside(x0, z0, m.p) {
+            continue;
+        }
+        layers::mark(g, Layer::Carriageway);
+        for o in [half - 2.7, half - 0.3] {
+            g.stripe(YELLOW, &sa, &sb, side * o - 0.06, side * o + 0.06);
+        }
+        layers::mark(g, Layer::Furniture);
+        let pave = c.verge() + c.pavement();
+        let p = add(m.p, mul(m.l, side * (half + c.verge() + (pave - c.verge()).max(2.6) * 0.65)));
+        // the shelter's open front (local -z) looks at the road
+        let f = mul(m.l, -side);
+        // (the glass shelter in the town centre and on the Front, the open one out on the estates
+        // and the terraces, by the works and in the country)
+        let outer = !n.layout.district_at(p).is_some_and(|d| matches!(n.layout.districts[d].pattern, Pattern::Centre | Pattern::Front));
+        g.bus_shelter(&F::free(p[0], p[1], -f[1], f[0]), 0.0, 0.0, outer);
+        let q = sec_at(s0 + 3.6 * side);
+        let q = add(q.p, mul(q.l, side * (half + c.verge() + 0.5)));
+        g.bus_flag(&F::free(q[0], q[1], -f[1], f[0]), routes);
+    }
+    // the street furniture of the edge: railings at the zebra, poles, cabinets, the bypass's
+    // barrier, the signs before junctions (`town/furniture.rs`)
+    let mut keep: Vec<(f32, f32)> = stops.iter().map(|b| (b.0 - 10.0, b.0 + 10.0)).collect();
+    if zebra {
+        keep.push((zs - 12.0, zs + 12.0));
+    }
+    layers::mark(g, Layer::Furniture);
+    super::furniture::edge(g, n, gr, e, x0, z0, zebra.then_some(zs), &keep);
+    if !town_class && c != Class::A {
+        return;
+    }
+    // the illuminations along the Front: a post every 24 m on the sea side and a line of
+    // coloured bulbs sagging between them (they glow a little by day, as the lamps do)
+    if n.name(e) == "The Front" {
+        for q in front_posts(n, e, x0, z0) {
+            let y = ground_y(q[0], q[1]);
+            g.p.col(0x2e4a3a).prism(&tr(q[0], y, q[1]), 0.08, 0.06, 6.9, 6, false);
+        }
+        for (q, y, hex) in front_bulbs(n, e, x0, z0) {
+            g.p.col(0x202020).cuboid(v3(q[0], y + 0.2, q[1]), v3(0.03, 0.3, 0.03));
+            g.p.lamp(hex).cuboid(v3(q[0], y, q[1]), v3(0.15, 0.2, 0.15));
+        }
+    }
+    // the street lamps (`lamp_spots`)
+    for (at, side) in lamp_spots(n, e) {
+        let m = sec_at(at);
+        if inside(x0, z0, m.p) {
+            let p = add(m.p, mul(m.l, side * lamp_off(c)));
+            // the lantern reaches back over the road; concrete columns on estates and terraces
+            g.lamp_to(p[0], p[1], mul(m.l, -side), matches!(c, Class::Estate | Class::Terrace));
+        }
+    }
+    // bins and postboxes: one place every few metres along, decided by hash
+    let mut k = 0;
+    let mut s = ed.ta + 5.0;
+    while s < ed.len - ed.tb - 5.0 {
+        let m = sec_at(s);
+        let h = hash(n.ekey(e), k, 502);
+        k += 1;
+        s += 6.0;
+        if !inside(x0, z0, m.p) {
+            continue;
+        }
+        let town = in_town(n, m.p);
+        if !town || (zebra && (s - zs).abs() < 16.0) || (bus && (s - bs).abs() < 18.0) {
+            continue;
+        }
+        // (the cars at the kerb are the simulation's: `sim/parking.rs`)
+        if pave > 0.0 && (h >> 12) % 100 < 5 {
+            let side = if (h >> 20) % 2 == 0 { 1.0 } else { -1.0 };
+            let p = add(m.p, mul(m.l, side * (half + verge + pave - 0.5)));
+            let bins = [0x2f5a3a, 0x33363a, 0x5a4630, 0x2a4a7a];
+            if (h >> 24) % 9 == 0 {
+                g.prop(PropKind::Postbox, p[0], p[1], 0.0, 0xc01c1c);
+            } else {
+                g.prop(PropKind::Bin, p[0], p[1], 0.0, bins[((h >> 26) % 4) as usize]);
+            }
+        }
+    }
+}
+
+/// A triangle of surface given in either order: put clockwise on the map (as `Gen::tri_y` wants
+/// it, facing up).
+pub(super) fn tri_up(g: &mut Gen, t: usize, q: [(P, f32); 3]) {
+    let ((a, _), (b, _), (c, _)) = (q[0], q[1], q[2]);
+    let cw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0.0;
+    g.tri_y(t, if cw { q } else { [q[0], q[2], q[1]] });
+}
+
+/// Where the street running into a turning head stops drawing its own strips: where its kerb
+/// lines meet the head's kerb (`head_kerb` goes on round from there).
+pub(crate) fn head_cut(r: f32, c: Class) -> f32 {
+    (r * r - c.half() * c.half()).max(0.0).sqrt()
+}
+
+/// The kerb and the pavement round a cul-de-sac's turning head, as a street has them: from where
+/// the street's left kerb meets the head's circle, round the far side, to where its right kerb
+/// does; a kerb face from the tarmac up to the pavement, the pavement (`roads::HEAD_PAVE` wide)
+/// and the back edge down under the ground. At the mouth the pavement runs into the street's
+/// own: the first and last of its outer points are the corners of the street's strips, which stop
+/// there (`sections`). (It had no kerb at all: a ring of flags a step up from the tarmac with a
+/// gap under it, and the street's pavements and verges ran on to the middle of the head.)
+pub(super) fn head_kerb(g: &mut Gen, c: P, d: P, cl: Class, r: f32, y: f32, ys: (f32, f32)) {
+    let l = left(d);
+    let half = cl.half();
+    let w = cl.corridor();
+    let s = head_cut(r, cl);
+    let phi = (half / r).clamp(-1.0, 1.0).asin();
+    const STEPS: usize = 18;
+    let at = |a: f32, rad: f32| add(c, add(mul(d, a.cos() * rad), mul(l, a.sin() * rad)));
+    // the street's own height where its strips stop, either side, eased into the head's over the
+    // first and last stretches (it met the street's pavement a step up or down)
+    let y_at = |k: usize| match k {
+        0 => ys.0,
+        1 => (ys.0 + y) * 0.5,
+        k if k == STEPS => ys.1,
+        k if k + 1 == STEPS => (ys.1 + y) * 0.5,
+        _ => y,
+    };
+    let lift = g.lift;
+    let mut prev: Option<(P, P, f32)> = None;
+    for k in 0..=STEPS {
+        let a = phi + (TAU - 2.0 * phi) * k as f32 / STEPS as f32;
+        let inner = at(a, r);
+        let outer = match k {
+            0 => add(c, add(mul(d, s), mul(l, w))),
+            STEPS => add(c, add(mul(d, s), mul(l, -w))),
+            _ => at(a, r + roads::HEAD_PAVE),
+        };
+        let yk = y_at(k);
+        if let Some((pi, po, yp)) = prev {
+            let (ta, tb) = (yp + PAVE_Y + SKIN, yk + PAVE_Y + SKIN);
+            tri_up(g, T_PAVE, [(pi, ta), (po, ta), (outer, tb)]);
+            tri_up(g, T_PAVE, [(pi, ta), (outer, tb), (inner, tb)]);
+            let q = [v3(pi[0], yp - 0.05 - lift, pi[1]), v3(inner[0], yk - 0.05 - lift, inner[1]), v3(inner[0], tb - lift, inner[1]), v3(pi[0], ta - lift, pi[1])];
+            g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+            let q = [v3(po[0], ta - 0.7 - lift, po[1]), v3(outer[0], tb - 0.7 - lift, outer[1]), v3(outer[0], tb - lift, outer[1]), v3(po[0], ta - lift, po[1])];
+            g.p.tex(T_CONCRETE).quad2(q, [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+        }
+        prev = Some((inner, outer, yk));
+    }
+}
+
+/// Does a road that simply stops here (`NodeKind::End`) end in a kerb and a pavement across its
+/// end? Where it is a town road with pavements (as `edge_surface` draws them).
+pub(crate) fn road_end_paved(n: &Net, ed: &roads::Edge, at: P) -> bool {
+    let c = ed.class;
+    c.pavement() > 0.0 && c.traffic() && (in_town(n, at) || !matches!(c, Class::A))
+}
+
+/// The end of a road that simply stops (a terrace street or an estate road that runs up to a
+/// site, a works yard or the edge of the town): a kerb across the end of the carriageway and the
+/// pavement across it, joining the two sides' pavements, as wide as theirs, with its back edge
+/// down under the ground. `p` is the end of the road's middle and `d` the way on past it. (It
+/// stopped square in a raw edge of tarmac, its pavements cut off.)
+pub(super) fn end_kerb(g: &mut Gen, p: P, d: P, cl: Class, y: f32) {
+    let l = left(d);
+    let (half, w, deep) = (cl.half(), cl.corridor(), end_pave(cl));
+    let (top, foot) = (y + PAVE_Y + SKIN, y - 0.05);
+    let lift = g.lift;
+    let pt = |a: f32, o: f32| add(p, add(mul(d, a), mul(l, o)));
+    let (a0, a1, b0, b1) = (pt(0.0, w), pt(0.0, -w), pt(deep, -w), pt(deep, w));
+    tri_up(g, T_PAVE, [(a0, top), (a1, top), (b0, top)]);
+    tri_up(g, T_PAVE, [(a0, top), (b0, top), (b1, top)]);
+    let v = |q: P, y: f32| v3(q[0], y - lift, q[1]);
+    // the kerb across the carriageway
+    let (k0, k1) = (pt(0.0, half), pt(0.0, -half));
+    g.p.tex(T_CONCRETE).quad2([v(k0, foot), v(k1, foot), v(k1, top), v(k0, top)], [(0.0, 0.3), (1.0, 0.3), (1.0, 0.0), (0.0, 0.0)]);
+    // the back edge, round the three open sides
+    for (q0, q1) in [(a0, b1), (b1, b0), (b0, a1)] {
+        g.p.tex(T_CONCRETE).quad2([v(q0, top - 0.7), v(q1, top - 0.7), v(q1, top), v(q0, top)], [(0.0, 0.7), (1.0, 0.7), (1.0, 0.0), (0.0, 0.0)]);
+    }
+}
+
+/// How deep the pavement across a road's end is.
+pub(crate) fn end_pave(c: Class) -> f32 {
+    c.pavement().max(1.8)
+}

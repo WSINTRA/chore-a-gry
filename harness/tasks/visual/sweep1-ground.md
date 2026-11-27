@@ -8,7 +8,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   1547) and the crop fields are hard corduroy stripes at eye level (Langrigg's edge, -1290, -265).
   The pasture had the same fault (V18). Repro: `--repro sweep1 edge-howe-bank-estate-19-4 aerial`
   (`042`), `road-ings-lane-43-848-1547 aerial` (`162`), `edge-langrigg-estate-16-4 eye-b` (`246`).
-  Likely `core/src/tex.rs` (moor and crop tiles: a second, larger noise to break the repeat, softer
+  Likely `map/src/tex.rs` (moor and crop tiles: a second, larger noise to break the repeat, softer
   rows) and `town/graph.rs` `ground_cover`. Fixed when: no repeat visible from the 30 m aerial.
   Size M. Priority Med.
   Done the way V18 was (nothing in the repeat to stand out), and more: `tex.rs` `moor_tile`

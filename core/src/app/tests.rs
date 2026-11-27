@@ -3,6 +3,7 @@
 use crate::sun::sun_at;
 use super::*;
 
+mod mirror;
 mod told;
 
 #[test]
@@ -594,4 +595,31 @@ fn story_fights_end_however_the_frames_fall() {
         }
     }
     assert!(stuck.is_empty(), "{scen}: the fight did not end in runs {stuck:?}");
+}
+
+/// Prints the named places of the town with where they are, where `place <name>` stands you,
+/// and the named roads with their lengths. Run with:
+/// `cargo test -p chore_core --release map_overview -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn map_overview() {
+    let n = crate::roads::net();
+    println!("named places (kind, x, z, height, where `place` stands you):");
+    for p in &n.layout.places {
+        let s = super::commands::place_stand(&p.name).map_or(String::from("-"), |q| format!("{:.0}, {:.0}", q.0, q.1));
+        println!("  {:12} {:7.0} {:7.0} {:6.1}  {:30} stand {}", p.kind, p.x, p.z, crate::world::ground_y(p.x, p.z), p.name, s);
+    }
+    println!("\nnamed roads (class, total length, from, to):");
+    let mut seen: Vec<&str> = vec![];
+    for e in 0..n.edges.len() as u32 {
+        let name = n.name(e);
+        if name.is_empty() || seen.contains(&name) {
+            continue;
+        }
+        seen.push(name);
+        let edges = n.named_edges(name);
+        let len: f32 = edges.iter().map(|k| n.edges[*k as usize].len).sum();
+        let (a, b) = (n.edges[edges[0] as usize].pts[0], *n.edges[edges[0] as usize].pts.last().unwrap());
+        println!("  {:7} {:6.0} m  {:6.0},{:6.0} .. {:6.0},{:6.0}  {}", n.edges[e as usize].class.key(), len, a[0], a[1], b[0], b[1], name);
+    }
 }

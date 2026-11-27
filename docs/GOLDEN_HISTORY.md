@@ -1,8 +1,8 @@
 # Golden history (frozen)
 
 The goldens (the told stream in `core/src/app/tests.rs`, the tile hashes in
-`core/src/town/graph/tests.rs` and `core/src/town/places/tests.rs`, the texture slots in
-`core/src/tex.rs`) used to carry a paragraph in the test for every re-bless. Those chronicles
+`map/src/town/graph/tests.rs` and `map/src/town/places/tests.rs`, the texture slots in
+`map/src/tex.rs`) used to carry a paragraph in the test for every re-bless. Those chronicles
 were taken out of the code (docs/MAINTENANCE_REVIEW.md, M4): a re-bless is explained in its
 commit message, not in the test, and not here. Do not add to this file.
 
@@ -242,7 +242,7 @@ the commit whose message comes nearest. The full chronicles as they last stood a
   two flat triangles, and whatever stands on `ground_y` moved by up to a few centimetres with it
   (the smooth surface through the corners it was); the far stand-ins that stand on the ground
   (their boxes, drums and walls) likewise. (nearest commit message: `f7ab44f`)
-- Re-blessed: more cobs (`core/src/coats.rs`): the fair field near 0x7df7c025a18c2807 -> new: a
+- Re-blessed: more cobs (`map/src/coats.rs`): the fair field near 0x7df7c025a18c2807 -> new: a
   second tether line of nine cobs behind the first, one in each coat that line did not have, and
   every cob there with markings of its own (the tile hash now takes in each horse's markings);
   its far stand-in and every other tile as they were. (nearest commit message: `e79609c`)

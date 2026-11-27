@@ -14,7 +14,7 @@ import json
 import os
 import re
 
-from common import OUT, REPO, md_table, read
+from common import OUT, REPO, core_files, md_table, read
 from cohesion import functions
 from rustlex import match_brace, strip
 
@@ -39,7 +39,7 @@ def command_arms():
         depth += sum(sline.count(x) for x in '{([') - sum(sline.count(x) for x in '})]')
         pos += len(sline) + 1
     # and the commands the features answer (`fn commands` of an `impl Feature for`)
-    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+    for rel in [os.path.join(REPO, f) for f in core_files()]:
         t = open(rel, encoding='utf-8').read()
         for m3 in re.finditer(r'impl (?:[\w:]+::)?Feature for \w+ \{', t):
             body = t[m3.end():match_brace(t, m3.end() - 1)]
@@ -86,7 +86,7 @@ def scenario_steps():
 
 def snapshot_keys():
     keys = {}
-    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+    for rel in [os.path.join(REPO, f) for f in core_files()]:
         rel = os.path.relpath(rel, REPO)
         raw = read(rel)
         s = strip(raw)
@@ -96,7 +96,7 @@ def snapshot_keys():
                     keys.setdefault(k, set()).add(f'{rel}:{name}')
     # the lists (app::SNAPSHOT_KEYS, the shell's, and each feature's own SNAPSHOT_KEYS) also name
     # keys made by format (the guards' g0_ .. g3_)
-    for rel in glob.glob(os.path.join(REPO, 'core/src/**/*.rs'), recursive=True):
+    for rel in [os.path.join(REPO, f) for f in core_files()]:
         rel = os.path.relpath(rel, REPO)
         for m in re.finditer(r'(?:pub(?:\(crate\))?\s+)?const SNAPSHOT_KEYS: &\[&str\] = &\[(.*?)\];', read(rel), re.S):
             for k in re.findall(r'"(\w+)"', m.group(1)):

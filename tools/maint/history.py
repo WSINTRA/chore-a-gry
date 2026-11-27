@@ -27,13 +27,13 @@ def git(*a):
 
 
 def area(f):
-    if f.startswith('core/src/'):
+    if f.startswith(('core/src/', 'map/src/')):
         return 'core'
-    if f.startswith('core/map/'):
+    if f.startswith(('core/map/', 'map/data/')):
         return 'map-data'
     for p, a in (('game/', 'baked-assets'), ('webgpu/', 'webgpu'), ('executor-wasm/main.js', 'page'), ('executor-wasm/index.html', 'page'), ('executor-wasm/styles', 'page'),
                  ('harness/scenarios/', 'scenarios'), ('harness/TASKS.md', 'tasks'), ('harness/tasks/', 'tasks'), ('harness/README.md', 'docs'), ('harness/', 'harness-code'), ('assets/', 'blender'),
-                 ('story/', 'story'), ('docs/', 'docs'), ('CLAUDE.md', 'docs'), ('core/MAP.md', 'docs'), ('README.md', 'docs'), ('tools/', 'tools'), ('executor', 'executor')):
+                 ('story/', 'story'), ('docs/', 'docs'), ('CLAUDE.md', 'docs'), ('core/MAP.md', 'docs'), ('map/MAP.md', 'docs'), ('README.md', 'docs'), ('tools/', 'tools'), ('executor', 'executor')):
         if f.startswith(p):
             return a
     return 'other'

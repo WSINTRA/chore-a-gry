@@ -47,7 +47,7 @@ Quick wins (days):
   shadows in to 40 m saved ~1.9 ms of CPU a frame (`gpuprobe --toggles`, "sun shadows to 40 m"):
   each draw costs the main thread ~2 µs.
   Spots `centre-street`, `fair-crowd`, `wide-aerial`; scenarios `new-aerial`, `views`, `estate`.
-  Code: `core/src/render.rs` and `core/src/town/dress.rs` (the per-node `shadows` flag for far
+  Code: `core/src/render.rs` and `map/src/town/dress.rs` (the per-node `shadows` flag for far
   stand-ins, middle and far tree LODs, small street furniture beyond ~60 m), `webgpu/src/sky.rs`
   (cascades). Fixed when: the `shadow_directional_light_1_cascade_3` draws at `centre-street` are
   halved and its wasm ms falls by at least 1 ms, with no shadow missing within 60 m in the
@@ -121,7 +121,7 @@ Medium (weeks):
   and 17:00 is judged against the concept, and `fair-crowd` costs no more than 0.5 ms extra.
 - [ ] **GP12 Grime, oil and damp on the streets (forward decals).** Bevy's `ForwardDecal` runs on
   WebGPU here (depth prepass on, MSAA off). Scenarios `new-streets`, `backyards`, `wet`. Code: a
-  `webgpu/src/decals.rs` placing decals the core lists per cell (`core/src/town/dress.rs`). Fixed
+  `webgpu/src/decals.rs` placing decals the core lists per cell (`map/src/town/dress.rs`). Fixed
   when: kerbs, yards and pub fronts carry stains in the shots, at under 0.5 ms at `centre-street`.
 - [ ] **GP13 Indoors lit like indoors.** Reflection probes and irradiance volumes do not run on
   the web. Scenario `warehouse`. Code: `webgpu/src/sky.rs` (swap the camera's environment map for a
@@ -132,7 +132,7 @@ Long term (months):
 
 - [ ] **GP14 Lighting baked into the procedural town.** Per-vertex sky visibility and one bounce,
   computed when a cell is built, and coarse per-cell probes for moving things. Scenarios `estate`,
-  `backyards`, `night`. Code: `core/src/town.rs`, `core/src/meshgen.rs` (a vertex colour channel),
+  `backyards`, `night`. Code: `map/src/town.rs`, `map/src/meshgen.rs` (a vertex colour channel),
   both clients' materials. Fixed when: closes, yards and alleys show shade and bounce in both
   clients, at no extra per-frame cost.
 - [ ] **GP15 The simulation in a worker.** Bevy is single-threaded in the browser. Code:

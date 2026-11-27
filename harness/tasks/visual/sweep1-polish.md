@@ -16,7 +16,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   give): size M, not done in this pass.
 - [x] **V54 Cairns are smooth stacked grey discs.** The walkers' cairns at The Quarry and Howe Top
   are five smooth turned discs, untextured, like a toy. Repro: `--repro sweep1 place-the-quarry
-  eye-b` (`151`), `place-howe-top front` (`224`). `core/src/town/places.rs` (the walkers' cairn).
+  eye-b` (`151`), `place-howe-top front` (`224`). `map/src/town/places.rs` (the walkers' cairn).
   Fixed when: a rough heap of stones. Size S. Priority Low.
   Done: `places::cairn`: about forty rough stones of every size in rings narrowing to one on
   end at the top, a few fallen into the grass. (The Quarry's cairn is the same trig builder.)

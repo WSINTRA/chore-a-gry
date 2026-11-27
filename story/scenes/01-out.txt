@@ -17,7 +17,7 @@ music north-wind-saviour hold
 start gate teleport
 
 # the prison gate: HMP North Sands on the north shore (its gatehouse faces the coast road:
-# core/src/town/gatehouse.rs; the gates stand 2.4 m back in its arch, the wicket in the right leaf)
+# map/src/town/gatehouse.rs; the gates stand 2.4 m back in its arch, the wicket in the right leaf)
 place prison  "HMP North Sands"
 place station "Skelby Bus Station"
 place green   "The Green"

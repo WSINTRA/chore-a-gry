@@ -4,7 +4,12 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+# the map, its textures and meshes and the scene description (map/); re-exported from lib.rs
+chore_map = { path = "../map", default-features = false }
 nalgebra = "0.34"
+
+[dev-dependencies]
+chore_map = { path = "../map", default-features = false, features = ["testkit"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
@@ -13,4 +18,4 @@ wasm-bindgen = "0.2"
 default = ["embed-models"]
 # Compile the shipped .hwm models into the binary (native tests). Without it
 # they must be handed over with `meshgen::provide_model` before the simulation is made.
-embed-models = []
+embed-models = ["chore_map/embed-models"]

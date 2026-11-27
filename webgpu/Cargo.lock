@@ -2024,8 +2024,16 @@ dependencies = [
 name = "chore_core"
 version = "0.1.0"
 dependencies = [
+ "chore_map",
  "nalgebra",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "chore_map"
+version = "0.1.0"
+dependencies = [
+ "nalgebra",
 ]
 
 [[package]]

@@ -7,12 +7,13 @@ component edge that points from a lower layer to a higher one (the items: REPORT
     python3 -B tools/metrics/layers.py
 
 The layers are a proposal (docs/MAINTENANCE_REVIEW.md), lowest first: a module may use its own
-layer and those below."""
+layer and those below. Since M19 the modules in map/src are the crate chore_map, which cannot use
+chore_core: the compiler holds that line; the script prints the edges across it (none)."""
 import json
 import os
 
 LAYERS = [
-    ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)"}),
+    ("0 leaf", {"math", "grid", "sun", "json", "js", "(root)", "(map)"}),
     ("1 data and geometry", {"plan", "terrain", "roads", "world", "tex", "meshgen", "models", "gfx", "weather", "face"}),
     ("2 town builders", {"town", "docks"}),
     ("3 simulation", {"sim", "animals", "bus", "crowd", "driven", "fight", "boxing", "gang", "prejudice",
@@ -23,6 +24,9 @@ LAYERS = [
     ("7 app", {"app"}),
 ]
 LEVEL = {m: i for i, (_, ms) in enumerate(LAYERS) for m in ms}
+# the crate chore_map (map/src); everything else of the core is chore_core (core/src)
+_MAP_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "map", "src")
+MAP_CRATE = {"(map)"} | {f[:-3] for f in (os.listdir(_MAP_SRC) if os.path.isdir(_MAP_SRC) else []) if f.endswith(".rs") and f != "lib.rs"}
 
 
 def main():
@@ -41,6 +45,8 @@ def main():
     print("|---|---|")
     for la, a, b in up:
         print(f"| {a} ({LAYERS[la][0]}) | {b} ({LAYERS[LEVEL[b]][0]}) |")
+    across = sorted((a, b) for a, deps in edges.items() if a in MAP_CRATE for b in deps if b not in MAP_CRATE)
+    print(f"\nchore_map -> chore_core edges: {len(across)} {across if across else ''}")
     unknown = sorted(set(edges) - set(LEVEL))
     if unknown:
         print(f"\nnot placed in a layer: {unknown}")

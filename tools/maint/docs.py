@@ -13,9 +13,9 @@ import os
 import re
 from collections import Counter
 
-from common import OUT, REPO, md_table, read, tracked
+from common import OUT, REPO, md_table, read, short, tracked
 
-DOCS = ['CLAUDE.md', 'core/MAP.md', 'harness/README.md', 'docs/STORY_PIPELINE.md', 'README.md', 'assets/CARS.md', 'assets/PEOPLE.md'] + \
+DOCS = ['CLAUDE.md', 'map/MAP.md', 'harness/README.md', 'docs/STORY_PIPELINE.md', 'README.md', 'assets/CARS.md', 'assets/PEOPLE.md'] + \
     sorted(os.path.relpath(f, REPO) for f in glob.glob(os.path.join(REPO, 'harness/docs/*.md'))) + \
     sorted(os.path.relpath(f, REPO) for f in glob.glob(os.path.join(REPO, 'docs/story/*.md')))
 
@@ -50,7 +50,7 @@ def main():
         bad = []
         for r in refs:
             r = r.strip()
-            m = re.fullmatch(r'((?:core|game|webgpu|harness|executor-wasm|executor|assets|story|docs|tools|voice)/[\w./*-]+)', r)
+            m = re.fullmatch(r'((?:core|map|game|webgpu|harness|executor-wasm|executor|assets|story|docs|tools|voice)/[\w./*-]+)', r)
             if m:
                 p = m.group(1).rstrip('/')
                 paths += 1
@@ -114,7 +114,7 @@ def main():
     ts = sum(r[3] for r in rows)
     tso = sum(r[4] for r in rows)
     md += ['', f'Overall: {tpo}/{tp} path refs and {tso}/{ts} symbol refs resolve ({(tpo + tso) / max(tp + ts, 1):.1%}). Symbol checks are by name only (an item of that name exists somewhere), so this is an upper bound on accuracy.', '']
-    hook_s = ', '.join('%s %d' % (k.replace('core/src/', ''), v) for k, v in hooks.most_common(10))
+    hook_s = ', '.join('%s %d' % (short(k), v) for k, v in hooks.most_common(10))
     md += ['### Markers', '', f'TODO/FIXME/XXX/HACK in {len(code)} code files ({loc} lines): {sum(todo.values())}. `#[allow(dead_code|unused)]`: {sum(allow.values())} ({", ".join(f"{k} {v}" for k, v in allow.most_common(8) if v)}).',
            f'"<NAME> HOOK" comments marking where a feature is wired into shared files: {sum(hooks.values())} in {len(hooks)} files ({hook_s}).', '']
     md += ['### include_bytes!/include_str! (compile-time coupling to data files)', '',

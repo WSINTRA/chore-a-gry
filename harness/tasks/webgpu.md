@@ -213,7 +213,7 @@ Done since:
   reflection probe is static. Fixed when: a wet road shows the houses and a car's flank the kerb.
   The stand-in skyline is a ragged line, which on a large flat panel (the van's side, close up)
   can read as a tide mark: `gfx skyline 0` turns it off.
-- [x] **G20 done: light after dark** (`webgpu/src/lights.rs`, `core/src/town/dress.rs`; scenarios
+- [x] **G20 done: light after dark** (`webgpu/src/lights.rs`, `map/src/town/dress.rs`; scenarios
   `night`, `headlamps`, `dusk`; before-shots in `out/before-light/`).
   - The core lists light sources (`gfx::Scene::lights`, from `Parts::lights` per cell and the
     cars in `render.rs`): every street lamp, pier lamp and floodlight, lit shop fronts (a colour
@@ -265,7 +265,7 @@ Done since:
     the moor tops stand clear of it. The table's steps are 39 m, so the fog cannot be a thin
     sheet in the beck valley alone: it covers the town too.
 - [x] **G23 done: trees, hedges and grass** (`assets/trees.py`, `webgpu/src/leaf.wesl`,
-  `grass.rs`, `core/src/town/dress.rs`; scenario `veg`).
+  `grass.rs`, `map/src/town/dress.rs`; scenario `veg`).
   - Trees rebuilt in Blender at three levels of detail (3500 / 780 / 72 triangles for an oak),
     drawn by distance from the middle of each cell's trees (to 85 m, to 200 m, beyond) with
     Bevy's visibility ranges; the WebGL client draws the middle level. Wind in the vertex shader

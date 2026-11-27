@@ -14,7 +14,8 @@ pub mod data;
 pub mod director;
 pub mod gen;
 pub mod mouth;
-pub mod places;
+/// Places by name (`roads::named`, in the map crate: it reads only the road network).
+pub use crate::roads::named as places;
 
 pub use director::Director;
 

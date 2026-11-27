@@ -4,7 +4,7 @@ Every set here is **CC0 1.0** (public domain dedication): no attribution is requ
 given anyway. The files are the libraries' 1K JPEG downloads, re-encoded at quality 88 (the
 normal maps without chroma subsampling); the 2K-8K originals are not kept. Each folder's
 `source.json` records the same. How the sets become game textures: `assets/MAPS.md`,
-"Photographic surfaces"; which slot each backs: `photo!` in `core/src/tex.rs`.
+"Photographic surfaces"; which slot each backs: `photo!` in `map/src/tex.rs`.
 
 | folder | slot | library | asset | author(s) | licence |
 |---|---|---|---|---|---|

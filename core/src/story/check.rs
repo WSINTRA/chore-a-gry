@@ -3,7 +3,7 @@
 use super::data::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Names of every place the town knows: the road network's places (`core/map/network.txt`).
+/// Names of every place the town knows: the road network's places (`map/data/network.txt`).
 pub(crate) fn known_places() -> Vec<String> {
     let mut v: Vec<String> = network_places();
     v.sort();
@@ -14,7 +14,7 @@ pub(crate) fn known_places() -> Vec<String> {
 /// The `place <kind> "<name>" x,z` lines of the road network file.
 pub(crate) fn network_places() -> Vec<String> {
     let mut v = vec![];
-    for l in include_str!("../../map/network.txt").lines() {
+    for l in include_str!("../../../map/data/network.txt").lines() {
         if let Some(rest) = l.trim_start().strip_prefix("place ") {
             if let Some(a) = rest.find('"') {
                 if let Some(b) = rest[a + 1..].find('"') {
@@ -430,7 +430,7 @@ fn check_places(c: &mut C, sc: &Scene, known: &[String], net: &[String], needed:
             match &p.fallback {
                 Some(fb) if place_known(fb, known) => needed.push(Needed { scene: sc.id.clone(), name: p.name.clone(), fallback: fb.clone(), missing_in: "network".into() }),
                 Some(fb) => c.err(f, p.line, format!("the fallback place \"{}\" is not on the map either", fb)),
-                None => c.err(f, p.line, format!("unknown place \"{}\": use a place name from core/map/network.txt or give it a `fallback \"<place>\"`", p.name)),
+                None => c.err(f, p.line, format!("unknown place \"{}\": use a place name from map/data/network.txt or give it a `fallback \"<place>\"`", p.name)),
             }
         }
     }

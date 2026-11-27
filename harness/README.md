@@ -6,7 +6,8 @@ It exists so that changes can be judged by looking at the game, not by reading t
 
     cd harness
     npm install                      # once (Playwright)
-    node hw.mjs build                # cargo test (core) + wasm-pack build of the client, about 4 minutes (--no-test to skip the tests)
+    node hw.mjs build                # cargo test (both core crates) + wasm-pack build of the client, about 4 minutes (--no-test to skip the tests)
+    node hw.mjs test                 # the core's tests alone (both crates' test binaries at once)
     node hw.mjs list                 # scenarios
     node hw.mjs run player walkcycle # run scenarios -> out/webgpu/<name>/
     node hw.mjs do "tp -40 -30 0; orbit 0 2 1.6 1.5; shot face" --name face
@@ -31,16 +32,16 @@ under raking light of the wagon, horse, player, townspeople, car paint, glass, r
 slate at morning, noon and dusk; `photo-mats` shows the surfaces backed by photographic texture sets
 (`assets/MAPS.md`, "Photographic surfaces": the prison, Mallone's warehouse outside and in, the quays, an
 estate street, a shed yard, a terrace) at morning, noon and dusk; `garages` shows the council's
-lock-up garages (the doors' atlas `core/src/tex/garage.rs`) on Beck Drive, Larch Walk and behind
+lock-up garages (the doors' atlas `map/src/tex/garage.rs`) on Beck Drive, Larch Walk and behind
 Whinney Garth Shops, wide, close and after dark; `prison-gate` is HMP North Sands'
-gatehouse, where the story opens (`core/src/town/gatehouse.rs`, `assets/prison_gate.py`), from
+gatehouse, where the story opens (`map/src/town/gatehouse.rs`, `assets/prison_gate.py`), from
 across the road, close on the gates, at the visitors' door, down the wall and from the air at
 dawn, noon, dusk and night. For the light, weather and vegetation: `night` (an estate
 street, the High Street, the Front and the pier at 22:00, police lights), `headlamps` (a car on
 a dark lane), `wet` (the High Street after rain at dusk, at night with rain falling, and dry,
 damp and wet at noon), `views` (Howe Top and Blea Rigg at first light, noon and dusk) and `veg`
 (Hagg Wood, a hedgerow lane and the grass of The Green at boot height, with bursts for the wind);
-`hedges` (the field hedges, `core/src/town/hedge.rs`: Cob Close's from Garth Road in the low sun,
+`hedges` (the field hedges, `map/src/town/hedge.rs`: Cob Close's from Garth Road in the low sun,
 a field hedge of Whinney Ings, a lane, a field corner, a gateway, sheep by a hedge, from the air). `fire` sets cars alight on The Green
 and films them through the burn: the engine catching, the explosion, the wreck ablaze near, at 30 m
 and 80 m, toward and away from the low sun, smouldering a minute later, at noon, at dusk, and three
@@ -74,7 +75,7 @@ turn; `node gpu/report.mjs --import out/gpu/data` builds `out/gpu/report.html` f
 
 ## The town and where to stand in it
 
-The town is built on the road network of `core/map/network.txt` (`core/MAP.md`), which moves
+The town is built on the road network of `map/data/network.txt` (`map/MAP.md`), which moves
 when it is edited, so scenarios stand the player by name rather than by coordinates wherever
 they can: `place <name>` (in front of a named place), `street <name>` (on a named road),
 `placecam` (a camera on a place), `goto plate|fingerpost|stop|townsign|board` (the nearest such
@@ -96,7 +97,7 @@ motion: jab, cross, hook, body shot, blocked, a stumble, a knockdown each way an
 passer-by hit covering up), `viaduct-fight` (11-the-viaduct's fight as a set piece: its camera, the town behind
 the far man, no map), `gang` (a lookout ringing
 ahead, Mallone's ground on the map, his lads, his fronts, his motors boxing a car in, backing off).
-The docks and the warehouse escape (`core/src/docks.rs`, `core/src/stealth.rs`): `docks` (Mallone's
+The docks and the warehouse escape (`map/src/docks.rs`, `core/src/stealth.rs`): `docks` (Mallone's
 warehouse on the staithe from the road and the air, the gate, the north yard, the quay and cranes,
 the kennel, a walk along the quay, the same at night under the sodium lamps), `warehouse` (in at
 the door and through every room: loading floor, lit and dark aisles, the back, office, store room;
@@ -112,7 +113,7 @@ drawn close to, the camera above it, no hoof in it (`far_gap`, `cam_ground`, `ho
 `ground_rescues`).
 
     CAG_SLOT=<yours> harness/roads-picture.sh       # the network as map pictures -> out/roads/ (look at town.png first)
-    CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_core --release graph_ -- --nocapture'
+    CAG_SLOT=<yours> harness/remote.sh sh 'cargo test -p chore_map --release graph_ -- --nocapture'
 ## Output (`out/<scenario>/`, or `out/webgpu/<scenario>/`)
 
 - `NN-label.png` - one file per `shot`
@@ -123,7 +124,7 @@ drawn close to, the camera above it, no hoof in it (`far_gap`, `cam_ground`, `ho
 
 1. Pick a task from `tasks/` (one file per area, or a folder per sub-area for the busy ones such as `tasks/visual/`; `tasks/README.md` lists them) (or write one: what is wrong, which shot shows it, how to tell it is fixed).
 2. Run the scenario named in the task and look at `contact.png`, then individual shots.
-3. Change the code (`core/src/*.rs` for what happens and how things move, `webgpu/src/*.rs` or
+3. Change the code (`core/src/*.rs` and `map/src/*.rs` for what happens and how things move, `webgpu/src/*.rs` or
    `webgpu/src/mirror.rs` and `mats.rs` for how the client draws it, `executor-wasm/main.js` for the page).
 4. `node hw.mjs build`, re-run the same scenario, compare the shots with what the task describes.
 5. Run `node hw.mjs run smoke` before finishing; it must pass.
@@ -277,7 +278,7 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   doors, roof-light lenses, the van's rack. `assets/people.py`, `assets/props.py`
   (`assets/PEOPLE.md`) - the townspeople and police on the player's parts and pivots, and the
   street and job props. `assets/prison_gate.py` - the details of HMP North Sands' gatehouse
-  (the masonry is the town's, `core/src/town/gatehouse.rs`), the gate leaves and wicket as parts
+  (the masonry is the town's, `map/src/town/gatehouse.rs`), the gate leaves and wicket as parts
   of their own. The game takes its part lists from the `.hwm` files and the seat, lamp and
   wheel numbers from `car_<kind>.json`, so a re-export with the same part names needs no code change.
 - `assets/player.py` - the player, as 11 rigid parts on the game's skeleton (pivots must agree with
@@ -296,10 +297,10 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   `<name>.hwm.z` (the mesh, zlib). Sizes are in `normal_size` / `orm_size` in `tools/maps/src/main.rs`.
   A model whose files are missing there fails the WebGPU client's loading with its name; a model
   without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`.
-- Game side: `core/src/meshgen.rs` (`parse_hwm`, the `shipped!` list, sorted by name, that becomes
+- Game side: `map/src/meshgen.rs` (`parse_hwm`, the `shipped!` list, sorted by name, that becomes
   `MODEL_FILES` and gives each model its atlas, the texture of the same name; `*_models()`,
-  `car_info`, `split_glass`; the prop files by kind, `PROP_FILES`; the person models are the rows of `core/src/look.rs` `PEOPLE`),
-  `core/src/tex.rs` (`tex::shipped_png`; a coat that shares a model's mesh is a line of its own in
+  `car_info`, `split_glass`; the prop files by kind, `PROP_FILES`; the person models are the rows of `map/src/look.rs` `PEOPLE`),
+  `map/src/tex.rs` (`tex::shipped_png`; a coat that shares a model's mesh is a line of its own in
   the texture table, `textures!`), placement in `town.rs` (`Gen::model0` for fixed
   scenery), moving parts in `render.rs`. The WebGL client compiles the files in (core features
   `embed-models` and `embed-textures`, `meshgen::embedded_png`); the WebGPU client downloads
@@ -332,10 +333,10 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
 The land has height: use `ground_y(x, z)` in code; `tp` and `photo` already follow the ground.
 `cargo test -p chore_core --release map_overview -- --ignored --nocapture` prints every named
 place with its coordinates and where `place` stands you, and the named roads with their ends.
-`core/MAP.md` describes the map files.
+`map/MAP.md` describes the map files.
 
 x runs east (the sea is east of x = 262 or so; the coast curves), z south. Roads go where
-`core/map/network.txt` draws them, so a scenario that drives by key should put the car on a lane
+`map/data/network.txt` draws them, so a scenario that drives by key should put the car on a lane
 first (`cartp lane <x> <z> <heading>` snaps to the nearest one going that way) and keep to main
 roads: Moor Road and the High Street (west to east along z = -560 or so), Staithe Bank, the Coast
 Road (north to south along x = 50..100), Langrigg Road (north to south along x = -900), Garth
@@ -345,7 +346,7 @@ at (-75, 16). The Green, with the wagon and horse, is round (-40, -40). Horses: 
 (-52.5, -51.5) and a neighbour's skewbald mare (-21, -60) on The Green, a tethered cob on some
 greens and lane verges, loose cobs on Cob Close (-110, 456) and Lonnen Field (-1480, -440), five
 tethered at the Fair Field (-290, 432) and nine more in a line behind them, so that every coat
-(`core/src/coats.rs`) is there; coursing on Hare Ings (-1000, 205) (`goto loose`, `goto green`,
+(`map/src/coats.rs`) is there; coursing on Hare Ings (-1000, 205) (`goto loose`, `goto green`,
 `goto verge`, `goto course`).
 
 | Place | x, z | | Place | x, z |
@@ -377,14 +378,16 @@ In a plain `tp x z heading` shot the follow camera may not end up looking along 
 
 ## Where things live
 
-The core (`core/src/`):
+The core, two crates: `chore_map` in `map/src/` (`models.rs`, `roads.rs`, `plan.rs`, `town.rs`, `tex.rs`, `docks.rs`, and
+`world.rs`, `meshgen.rs`, `gfx.rs`: the map, its textures and meshes and the scene description) and
+`chore_core` in `core/src/` (the rest), which re-exports the map's modules (but `plan` and `signfont`) at the same paths:
 
 - `models.rs` - the joints every character shares, the four weapon shapes (`weapon_geo`), the windbreak
 - `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `look_surf` (the model and size of a `look::Look`), `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
 - `beasts.rs` - the animals' nodes and gaits: `animate_horse` (graze, walk, trot, canter), `animate_dog`, `animate_hare`, the harness
 - `animals.rs` - simulation of horses on greens and in fields and of the coursing, `find_place`, and their tests
-- `roads.rs`, `roads/*.rs` + `core/map/network.txt` (`core/MAP.md`) - the road network: the graph, its district generators and plots (`layout.rs`, `patterns.rs`), the ground graded to it and its bridges (`ground.rs`), points beside the roads for whatever needs somewhere to be (`spots.rs`), the map pictures (`picture.rs`)
-- `plan.rs` + the other `core/map/*.txt` - what lies under the network: heights, what grows in the fields, the country's names, where the viaduct and pier stand, the street names
+- `roads.rs`, `roads/*.rs` + `map/data/network.txt` (`map/MAP.md`) - the road network: the graph, its district generators and plots (`layout.rs`, `patterns.rs`), the ground graded to it and its bridges (`ground.rs`), points beside the roads for whatever needs somewhere to be (`spots.rs`), the map pictures (`picture.rs`)
+- `plan.rs` + the other `map/data/*.txt` - what lies under the network: heights, what grows in the fields, the country's names, where the viaduct and pier stand, the street names
 - `crowd.rs` - people at places: who stands, browses, queues, sits or kicks a ball where, by the part of the day (`place_spots`), and how they behave (`Sim::stay_update`); `bus.rs` - the 12 Circular
 - `town.rs` - the builders: houses, shops, flats, sheds, gardens, street furniture; `town/graph.rs` - each 80 m tile of the town on the road graph (ground, roads, junctions, bridges, plots, places, fields, the far stand-ins, the page's map); `town/places.rs` and `town/places/<kind>.rs` - the kinds of named place, a file each, and their table (`places::KINDS`); `town/water.rs` - cobles and the outfall; `town/rail.rs` - rails on the viaduct; `town/signs.rs` - name plates, fingerposts, town signs, bus stop flags; `town/far.rs` - shared bits of the low-detail stand-ins; `town/dress.rs` - where light comes from after dark (`Parts::lights`), trees at three levels of detail, hedge sprays
 - `fx.rs` - fire, smoke, embers, sparks, debris, drops and soot: simulated particles and the fires of burning cars by the stage of the burn (`car_fires`), handed to a client as `gfx::Scene::sprites` (WebGPU) or posed as plain spinning nodes (WebGL); fire lights go into `Scene::lights` (`LightKind::Fire`)

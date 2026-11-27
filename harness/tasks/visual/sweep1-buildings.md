@@ -11,10 +11,10 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   car on a bare concrete square; no muck heap, bales, tractor, trailer, gate, dog or hens. The
   copy-paste reads straight away across the map. Repro: `--repro sweep1 place-howe-farm front`
   (`sweep1/shots/040-...-front.jpg`, `-aerial.jpg`; `132`, `147`, `243` front). Likely
-  `core/src/town/graph.rs` `build_site` `"farm"` arm (`g.terrace_row`, `g.shed`); `town.rs`
+  `map/src/town/graph.rs` `build_site` `"farm"` arm (`g.terrace_row`, `g.shed`); `town.rs`
   `shed`. Fixed when: a detached farmhouse, a barn with a big opening (or a Dutch barn with bales)
   and a door, yard clutter, and no two farms alike (hash on the place). Size M. Priority **High**.
-  Done: `core/src/town/farm.rs` builds a farmstead round each of the nine yards from a plan drawn
+  Done: `map/src/town/farm.rs` builds a farmstead round each of the nine yards from a plan drawn
   on the farm's name (`farm::plan`): one of four detached farmhouses (double-fronted stone under
   slate; rendered under pantiles with a glazed lean-to porch; stone with a lower kitchen wing;
   a longhouse with its byre in line), porch, chimneys, sash or casement windows with dressed
@@ -34,7 +34,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   parked cars are two stacked cuboids with box wheels in six flat colours, next to the real car
   models on Beckfoot Road. Repro: scenario `stadium` `05-away-end-and-car-park`; patrol `--repro
   sweep1 road-beckfoot-road-27-607-1089 aerial` (`030`, `031` aerial). Likely
-  `core/src/town/stadium.rs` `car_park` (the `cuboid_m` cars). Fixed when: the bays use the
+  `map/src/town/stadium.rs` `car_park` (the `cuboid_m` cars). Fixed when: the bays use the
   parked-car models (`parking`, as the supermarkets' do) or are left empty. Size S. Priority Med.
   Done: `stadium::car_park` no longer builds the box cars or their colliders; a bay picked by the
   hash of where it is (16 in 100, was 22: the cars are real now, and two side by side are thinned
@@ -49,12 +49,12 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   `F_TOWER_BASE` paints the same "NE" tag on every ground-floor bay of a tower, so each tower
   shows "NE NE" side by side (The Heights, -990, -795). Repro: `--repro sweep1
   place-whinney-garth-shops front` (`105`), `--repro sweep1 edge-the-heights-9-3 eye-a` (`212`,
-  `214`); scenario `shopfronts` `12-parade-wide`. Likely `core/src/tex.rs` `shop_upper`,
-  `tower_base` (board-less and tag-less variants) and `core/src/town.rs` `parade0`, `deck_flats0`,
+  `214`); scenario `shopfronts` `12-parade-wide`. Likely `map/src/tex.rs` `shop_upper`,
+  `tower_base` (board-less and tag-less variants) and `map/src/town.rs` `parade0`, `deck_flats0`,
   `tower0` (pick by hash: at most one board a row, one tag a block). Fixed when: no two
   neighbouring bays carry the same board or tag. Size S. Priority Med. Done: the boards and the
   tags are no longer painted into facade slots but are pictures of their own in a new generated
-  atlas at the end of the slots, `T_DECALS` (`core/src/tex/decals.rs`, cut out): sixteen agents'
+  atlas at the end of the slots, `T_DECALS` (`map/src/tex/decals.rs`, cut out): sixteen agents'
   boards (TO LET, FOR SALE, SHOP TO LET, OFFICES TO LET, FLAT TO LET, LET, SOLD, UNDER OFFER in
   three layouts and a dozen colours, for made-up agents named after Skelby's own places or
   invented partnerships: Skelby Lettings, Staithe Estates, Howe Bank Lets, Beckfoot Homes,
@@ -89,7 +89,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
 - [x] **V44 Place-name boards and street plates are in a dot-matrix bitmap font.** Done: every
   sign lettered in geometry (`Gen::sign`: street plates, fingerposts, the town sign, bus flags, name
   boards, the landmarks' fascias, the Gazette bills) is now drawn in a stroke font of its own,
-  `core/src/signfont.rs`: a road-sign sans (Transport-like) built as smooth flat ink, mitred corners,
+  `map/src/signfont.rs`: a road-sign sans (Transport-like) built as smooth flat ink, mitred corners,
   bevelled points, square ends, curves in 12-degree steps, in place of a quad per 5 x 7 pixel; the
   name boards in the same face with slab serifs (`Face::Serif`), as a signwriter paints them.
   Plates and boards keep their size (and so who walks round them). The painted shop fronts keep the
@@ -100,13 +100,13 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   are lettered in a blocky pixel face that reads as an LED display or a debug label, not a 1998
   sign (the Gazette A-board uses it too). Repro: `--repro sweep1 place-whinney-garth-shops front`
   (`105`), `place-howe-bank-parade front` (`211`), `place-bank-top-gardens eye-a` (`093`). Likely
-  `core/src/town/signs.rs` (boards, plates) and the text painter in `core/src/tex.rs`. Fixed
+  `map/src/town/signs.rs` (boards, plates) and the text painter in `map/src/tex.rs`. Fixed
   when: plates in a road-sign sans, boards in a painted face, smooth at 3 m. Size M. Priority Med.
 - [x] **V45 The walls on the moor tops are oversized ashlar over a bare brick footing.** At Blea
   Rigg Top (-1500, 780) and Howe Top (-1560, -1240) the wall is dressed blocks about half a metre
   long in neat courses, and where the ground falls away a red brick face shows under it. Repro:
   `--repro sweep1 place-blea-rigg-top eye-a` (`157`), `place-howe-top low` (`224`). Likely
-  `core/src/town/places.rs` `moor_top` (the wall's texture and footing) or `town.rs` `plinth`
+  `map/src/town/places.rs` `moor_top` (the wall's texture and footing) or `town.rs` `plinth`
   (the 5 m brick face under a facade on falling ground). Fixed when: rough dry-stone at the scale
   of the field walls, its footing stone and in the ground. Size S. Priority Med.
   Done: `town/drystone.rs`, a dry-stone wall built on the ground metre by metre (no `lifted`
@@ -121,7 +121,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   (-520, -1160): a flat sage-green gasholder drum and a plain red shed; Skelby Power Station (-40,
   -1090): flat pale cooling towers and a plain brown chimney tube, close up from the road. Repro:
   `--repro sweep1 place-beckfoot-gas-works front` (`028`), `place-skelby-power-station front`
-  (`056`). Likely `core/src/town/graph.rs` `"gasworks"` (`Gen::gas_holder`) and the power
+  (`056`). Likely `map/src/town/graph.rs` `"gasworks"` (`Gen::gas_holder`) and the power
   station's builder in `town/places.rs`. Fixed when: the holder has its guide frame and rusty
   panels, the towers weathered concrete with streaks, the stack banded. Size M. Priority Med.
   Done: `town/works.rs` (fictional, no names on either). Gas works: a column-guided holder, the
@@ -144,7 +144,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   best-known high-street bakery with one letter changed; CLAUDE.md asks for no borrowed names or
   logos. Flagged for the author to decide (the parody may be meant). On the High Street, town
   centre and Kiln Garth parades. Repro: scenario `shopfronts` `11-cheggs`, `15-cheggs-board`.
-  `core/src/tex/fronts.rs` `cheggs`, `town/shopfronts.rs`. Fixed when: kept on purpose, or given
+  `map/src/tex/fronts.rs` `cheggs`, `town/shopfronts.rs`. Fixed when: kept on purpose, or given
   a name of its own. Size S. Priority **High** (a decision). **Decided (the author, 2026-11-26):
   the name stays, "Cheggs" is a deliberate parody.** The look was checked against the real
   chain's trade dress so that only the name winks at it: theirs is a navy fascia with a white and

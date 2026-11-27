@@ -1,4 +1,4 @@
-# The third-party models behind the BLENDSWAP_* switches (core/src/town.rs, assets/blendswap/README.md): the open bus stop on Staithe Bank and at Carr Lane, the glass shelter on the High Street, the gantry crane on the staithe and the cell blocks of HMP North Sands (bs_prison) over its wall, at morning, dusk and night. Run it with the switches on and off to compare.
+# The third-party models behind the BLENDSWAP_* switches (map/src/town.rs, assets/blendswap/README.md): the open bus stop on Staithe Bank and at Carr Lane, the glass shelter on the High Street, the gantry crane on the staithe and the cell blocks of HMP North Sands (bs_prison) over its wall, at morning, dusk and night. Run it with the switches on and off to compare.
 time 8
 # the open shelter (bs_busstop) on Staithe Bank
 tp -190 -566 0

@@ -74,7 +74,7 @@ def resolve(segs, here):
     head = segs[0]
     if here == '__client__' and head != 'chore_core':
         return None, []
-    if head in ('crate', 'chore_core'):
+    if head in ('crate', 'chore_core', 'chore_map'):
         base, rest = [], segs[1:]
     elif head == 'super':
         base = here.split('::')[:-1] if here else []
@@ -109,7 +109,7 @@ def deps_of(rel, here, is_client=False):
     aliases = {}                  # local name -> module
     # use statements
     use_spans = []
-    for m in re.finditer(r'\b(?:pub(?:\([^)]*\))?\s+)?use\s+((?:crate|super|self|chore_core)\b[^;]*);', s):
+    for m in re.finditer(r'\b(?:pub(?:\([^)]*\))?\s+)?use\s+((?:crate|super|self|chore_core|chore_map)\b[^;]*);', s):
         use_spans.append((m.start(), m.end()))
         for p in parse_use_tree(m.group(1)):
             alias = next((x[1:] for x in p if x.startswith('@')), None)
@@ -133,7 +133,7 @@ def deps_of(rel, here, is_client=False):
         body[a:b] = ' ' * (b - a)
     body = ''.join(body)
     # inline qualified paths
-    for m in re.finditer(r'\b(crate|super|chore_core)((?:::\w+)+)', body):
+    for m in re.finditer(r'\b(crate|super|chore_core|chore_map)((?:::\w+)+)', body):
         segs = [m.group(1)] + m.group(2).split('::')[1:]
         mod, rest = resolve(segs, here)
         if mod is None:

@@ -8,7 +8,7 @@
 #   harness/remote.sh run <scenario...>                               sync, run there, fetch out/ back
 #   harness/remote.sh do "<steps>" [--name x]                         same, for inline steps
 #   harness/remote.sh blender run assets/<script>.py [k=v ...]        sync, bake there, fetch game/assets and assets/out back
-#   harness/remote.sh test                                            cargo test for the core, there
+#   harness/remote.sh test                                            cargo test for the core (both crates), there
 #   harness/remote.sh sh '<command>'                                  run a shell command in the remote work folder
 #   harness/remote.sh lipsync [--take <id>] [--all] [--check]         viseme tracks with Rhubarb Lip Sync, slot "lipsync" (below)
 #
@@ -101,7 +101,7 @@ case "$cmd" in
     ;;
   test)
     sync_up
-    remote "cargo test -p chore_core --release 2>&1 | grep -E '^test |test result|panicked|^error' | tail -60"
+    remote "cd harness && node hw.mjs test 2>&1 | tail -60"
     ;;
   blender)
     sync_up

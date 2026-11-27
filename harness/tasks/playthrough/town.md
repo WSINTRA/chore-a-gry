@@ -6,7 +6,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
 - [x] **P26 A building stands across the High Street pavement by the Post Office.** `gpu-1/01-out`
   1:43-1:58 (`frames/t00104.jpg`), `08-the-ordeal` 1:59 and both WebGL runs: the gable reaches the
   kerb at (-496, -573) and he walks into it for 12-24 s (the report's `blocked on the way` finding).
-  Likely `core/src/town/graph.rs` (a plot or building over the pavement). Fixed when: `blocked`
+  Likely `map/src/town/graph.rs` (a plot or building over the pavement). Fixed when: `blocked`
   findings there are gone.
   **Done.** The gable was the Post Office's front parade, square to the map instead of to its
   site (P24's fix turns it). Checking every site and building against the roads found more: the
@@ -48,7 +48,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   32, 40 and 49 also put a pram in a house wall on the High Street (-742, -612), where a parked
   van leaves 0.86 m; fixed by `Sim::out_of_walls`.) The kerb ratio is the open fault.
 - [x] **P28 A fingerpost stands in the middle of a junction; Sophi's van drives through it.**
-  `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `core/src/town/signs.rs`. Fixed when:
+  `gpu-1/06-market-day` 1:36 (`frames/t00096.jpg`). Likely `map/src/town/signs.rs`. Fixed when:
   every fingerpost stands on a pavement or verge.
   **Done.** The post went 6 m along the first road out from the junction, on its right; where
   that road's corner is still the junction's (Garth Road coming up to Staithe Bank, five arms) it

@@ -1,4 +1,4 @@
-# The shop fronts of the third facade atlas (core/src/tex/fronts.rs, town/shopfronts.rs): each new front
+# The shop fronts of the third facade atlas (map/src/tex/fronts.rs, town/shopfronts.rs): each new front
 # front-on at eye height from the kerb, on the north side of the High Street in Kiln Garth (where
 # `shop_fronts_where` finds them), by day and after dark with the windows lit; the parade along there
 # wide (Parmos on both sides of it); the barber's pole and the bookshop's box of paperbacks close to;

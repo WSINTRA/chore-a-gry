@@ -9,7 +9,7 @@
 //! (`Sim::crowd_manage`); a pedestrian with a `Stay` does its act instead of wandering the
 //! pavements (`Sim::stay_update`), steps out of the way of a moving vehicle, and runs from
 //! gunfire like anyone else and then goes back.
-use crate::plan::Kind;
+use chore_map::plan::Kind;
 use crate::sim::{FolkId, HKind, Human, Look, Sim};
 use crate::world::*;
 use std::f32::consts::PI;
@@ -394,7 +394,7 @@ pub fn spots(ci: i32, cj: i32) -> Vec<Spot> {
     let inside = |x: f32, z: f32| x >= x0 && x < x0 + CELL && z >= z0 && z < z0 + CELL;
     let mut v = vec![];
     for p in n.layout.places.iter().filter(|p| inside(p.x, p.z)) {
-        if let Some(kind) = crate::plan::kind_of(&p.kind) {
+        if let Some(kind) = chore_map::plan::kind_of(&p.kind) {
             v.extend(place_spots(kind, p.x, p.z, p.face, (ci, cj), crate::garden::has_screen(&p.name)));
         }
     }

@@ -27,17 +27,39 @@ def read(rel):
         return fh.read()
 
 
+# The core is two crates since M19: chore_map (map/src) under chore_core (core/src), which
+# re-exports every map module at the same path. The analyses treat them as one module tree.
+CORE_SRC = ('core/src/', 'map/src/')
+CRATES = {'core/src/': 'chore_core', 'map/src/': 'chore_map'}
+
+
+def is_core(rel):
+    return rel.startswith(CORE_SRC)
+
+
+def crate_of(rel):
+    return next(c for p, c in CRATES.items() if rel.startswith(p))
+
+
+def short(rel):
+    """core/src/sim.rs -> 'sim.rs', map/src/town/graph.rs -> 'town/graph.rs'"""
+    for p in CORE_SRC:
+        if rel.startswith(p):
+            return rel[len(p):]
+    return rel
+
+
 def core_module(rel):
-    """core/src/town/graph.rs -> 'town::graph'; core/src/lib.rs -> ''"""
-    p = rel[len('core/src/'):-3]
+    """map/src/town/graph.rs -> 'town::graph'; core/src/lib.rs -> ''; map/src/lib.rs -> '(map)'"""
+    p = short(rel)[:-3]
     if p == 'lib':
-        return ''
+        return '' if rel.startswith('core/') else '(map)'
     return p.replace('/', '::')
 
 
 class _TestFiles:
     """Core files that hold only tests: roads' three, and any `<module>::tests` (a module's
-    tests in a file of their own, `core/src/<module>/tests.rs`) or file under it
+    tests in a file of their own, `<crate>/src/<module>/tests.rs`) or file under it
     (`app::tests::told`, a helper of app's tests). Their tests count for the module they
     belong to (`test_owner`)."""
     NAMED = {'roads::tests', 'roads::tests_graph', 'roads::tests_height'}
@@ -57,7 +79,7 @@ def test_owner(mod):
 
 
 def core_files():
-    return [f for f in tracked(r'^core/src/.*\.rs$')]
+    return [f for f in tracked(r'^(core|map)/src/.*\.rs$')]
 
 
 def client_files():

@@ -1,5 +1,5 @@
 # HMP North Sands' gatehouse: everything on it that is not plain walling. Exported to
-# game/assets/prop_prisongate.{hwm,png} (and the maps), placed by `core/src/town/gatehouse.rs`,
+# game/assets/prop_prisongate.{hwm,png} (and the maps), placed by `map/src/town/gatehouse.rs`,
 # which builds the masonry itself in the photographic prison stone (`T_PRISON_STONE`): the
 # gatehouse block with its arch opening, soffit and reveals, the corner turrets, the lodge wings,
 # the cornice, string course, plinth and castellation, and the window and door openings. This
@@ -19,7 +19,7 @@
 #
 # Coordinates (Blender, z up): the origin is on the ground in the middle of the gatehouse's front
 # face; the front looks to -y (the game's model +z; the town turns it to face the road). The
-# numbers below are the town builder's (core/src/town/gatehouse.rs): x here is minus its local x,
+# numbers below are the town builder's (map/src/town/gatehouse.rs): x here is minus its local x,
 # y here is its local z minus GF. Keep the two in step.
 #
 #   node harness/blender.mjs run assets/prison_gate.py --port 9879            bake and export
@@ -40,7 +40,7 @@ ARGS = globals().get("ARGS", {})
 QUICK = bool(ARGS.get("quick", 0))
 NAME = "prop_prisongate"
 
-# ---- the plan (core/src/town/gatehouse.rs)
+# ---- the plan (map/src/town/gatehouse.rs)
 AR = 2.2            # half the arch's span (the opening is 4.4 m)
 YS = 3.6            # the springing line; the crown is at YS + AR
 GD = 2.4            # the gates stand this far back in the arch

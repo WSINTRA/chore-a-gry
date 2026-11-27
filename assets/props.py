@@ -409,7 +409,7 @@ def phonebox():
     glass = paint("glass", (0.05, 0.065, 0.065), [{"c": (0, 0, 0.45), "r": (9, 9, 0.35), "col": GRIME, "a": 0.35, "soft": 1.0}], mottle=0.05, rough=0.08, surf="glass")
     pull = paint("pull", (0.35, 0.36, 0.37), mottle=0.15, rough=0.3)
     # each glazed side: a kick panel, slim glazing bars (two columns of four panes, the bars where
-    # the town lays the night-time glow of the panes: core/src/town/graph.rs phone_kiosk), the glass
+    # the town lays the night-time glow of the panes: map/src/town/graph.rs phone_kiosk), the glass
     BARS = (0.53, 0.89, 1.25, 1.61, 1.99)
     for i, rz in enumerate((0.0, PI / 2, -PI / 2, PI)):
         R = Matrix.Rotation(rz, 3, "Z")

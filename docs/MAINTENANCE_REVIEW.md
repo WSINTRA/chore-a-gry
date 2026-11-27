@@ -861,13 +861,58 @@ value per effort; dependencies are noted.
     they were. `docs/STORY_PIPELINE.md` keeps the pipeline and the syntax and links
     `docs/story/{cuts,performance,narrators,sight,days,runtime}.md`; `docs.py` reads those too.
     References updated; `docs.py` resolves every reference but untracked output paths.
-- [ ] **M19 Split the core into crates** (after M12).
+- [x] **M19 Split the core into crates** (after M12).
   - `chore_map` (plan, roads, world, town, tex, meshgen, gfx), `chore_sim` (sim and features),
     `chore_story`, `chore_core` (render, app).
   - Size L. Risk medium.
   - Unlocks: compiler-enforced layering; parallel compilation; the per-crate test runs agents
     need.
   - Verify: everything unchanged; build times measured with `tools/metrics/studio_times.sh`.
+  - Done 2026-11-27, the map only: `sim`, `feature` and `story` are still one cycle (M12's
+    "Left"), so `chore_sim`/`chore_story` wait for that redesign. `chore_map` (`map/`, a member
+    of the root workspace) is what `modgraph.py` finds below the simulation: plan, terrain,
+    roads, world, town, docks, the 5-cycle tex/look/meshgen/models/gfx, and the leaves they need
+    (math, grid, sun, coats, signfont); 29.6k code lines, against 32.3k left in `chore_core`.
+    The map's data moved with it (`core/map/` to `map/data/`, `core/MAP.md` to `map/MAP.md`;
+    paths in docs, comments and scripts rewritten). `chore_core` re-exports the map's modules at
+    their old paths (`crate::town::...`, the client's `chore_core::tex::...`); `plan` and
+    `signfont`, four uses each and none in the client, are used as `chore_map::...` instead.
+    `story::places` (it reads only the network) moved down as `roads::named` (`story::places`
+    is an alias). What core reads across the line had to become `pub`: pub(crate) in the map
+    781 to 475, pub struct fields 162 to 364 (6% to 14%). Tests moved with their modules except
+    those that reached up: the reference client's run of the real game (`gfx` tests) to
+    `app::tests::mirror` (the `Mirror` itself is `gfx::mirror`), the skinned-skeleton check to
+    `gesture`, `map_overview` to `app::tests`, the kerb cars' part of
+    `nothing_stands_in_a_carriageway` and of the far-road stability test to
+    `sim::parking::tests` (`roadside_tiles` takes kerb-car roads by class, which a one-off
+    check showed gives the same tiles). Test-only helpers chore_core needs (`gfx::mirror`,
+    `synthetic_hwm3`, `shipped_skinned`, `skyline_of`, `World::solids_*`, `roads::FAR_ROAD` and
+    the far-road hook) are behind the map's feature `testkit`, on in chore_core's
+    dev-dependencies. Tests: `cargo test --workspace --release` (CLAUDE.md, READMEs);
+    `hw.mjs build` and the new `hw.mjs test` (`remote.sh test`) build both and run the two test
+    binaries at once. Told channels, tile layers and textures unchanged; 414 tests pass (135
+    map, 279 core; was 412 plus the two new kerb-car tests), 18 ignored; WebGPU `people`,
+    `districts`, `stadium`, `days`, `story-01-out` pass on the release build. `tools/maint`
+    reads both `src/` trees as one module tree; `layers.py` prints the edges across the crate
+    line (0). Times (Mac Studio, `studio_times.sh`, load 7-8 both times):
+
+    | | one crate | two crates |
+    |---|---|---|
+    | clean test build (release) | 34 s | 38 s |
+    | test run, `cargo test --workspace` | 74 s | 116 s (binaries one after the other) |
+    | test run, `hw.mjs test` (binaries at once) | | 78 s |
+    | test build after a line in `sim.rs` | 28 s | 13 s |
+    | test build after a line in `town.rs` | 28 s | 31 s |
+    | clean client build (release) | 173 s | 170 s |
+    | client release build after a line in `sim.rs` | 110 s | 68 s |
+    | client iterate build, first | 74 s | 73 s |
+    | client iterate build after a line in `sim.rs` | 5 s | 3 s |
+    | client iterate build after a line in `town.rs` | 4 s | 5 s |
+    | wasm (release / iterate) | 31.63 / 42.59 MB | 31.50 / 42.51 MB |
+
+    A change in the map is a little slower to rebuild (both crates compile, one after the
+    other); one in the simulation, much quicker. The one-line changes are comments, so the
+    iterate builds (incremental) mostly measure the link.
 - [x] **M20 Asset freshness check.** *QW*
   - Problem: `tools/maps` must be re-run after a bake, by hand.
   - Change: a core test (or `hw.mjs build` step) that fails when a `game/assets/*.png` or

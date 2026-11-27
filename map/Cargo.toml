@@ -1,0 +1,16 @@
+[package]
+name = "chore_map"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+nalgebra = "0.34"
+
+[features]
+default = ["embed-models"]
+# Compile the shipped .hwm models into the binary (native tests). Without it
+# they must be handed over with `meshgen::provide_model` before the simulation is made.
+embed-models = []
+# What chore_core's tests use of the map's own test helpers (a reference client, a made-up
+# skinned figure, a road put before the network): on only in chore_core's dev-dependencies.
+testkit = []

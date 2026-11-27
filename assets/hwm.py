@@ -1797,7 +1797,7 @@ def _chain(s):
 
 
 class HumanSkeleton:
-    """The joints every character shares (core/src/models.rs) as bones, the derived half-turn
+    """The joints every character shares (map/src/models.rs) as bones, the derived half-turn
     helpers at hips, knees, shoulders, elbows, neck and wrists, the bones of the face and the
     fingers, and the rule that weights a vertex from where it is in the rest pose and which limb
     its piece was built for (the piece's part name):

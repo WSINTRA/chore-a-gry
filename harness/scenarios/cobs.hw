@@ -1,4 +1,4 @@
-# The cobs' coats and markings (core/src/coats.rs, assets/horse.py, webgpu/src/marks.wesl): every
+# The cobs' coats and markings (map/src/coats.rs, assets/horse.py, webgpu/src/marks.wesl): every
 # coat in a row, one coat in eight markings, the Fair Field's two tether lines (every coat), the
 # grazing mix in a pasture, and a trap's cob.
 time 11

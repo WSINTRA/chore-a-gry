@@ -8,7 +8,7 @@
 # DRAFT: every line here is a first draft for the author to revise.
 # Mallone is "only a voice": a cast member has to be somewhere, so he stands in his own office at
 # the warehouse, on the phone, a mile from any camera (harness/tasks/story.md S25). The call is the one
-# shot "through the glass": the kiosk is solid and its glass painted (core/MAP.md, S11), so he
+# shot "through the glass": the kiosk is solid and its glass painted (map/MAP.md, S11), so he
 # stands in its doorway and the camera looks past its lit north panes at him; once he can stand
 # inside and the glass is clear, put `box` at its middle and `glass` outside a side pane.
 

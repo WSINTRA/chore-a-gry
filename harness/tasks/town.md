@@ -5,7 +5,7 @@
   rather than appearing against the sky. `far` (`town-from-above-the-viaduct`,
   `town-from-a-kilometre-nearer`, `town-on-arriving`).
 - [ ] **T2 Streets are too wide and bare.** Partly done: roads have classes (`world::Road`,
-  `core/MAP.md`): terraced streets are 10.4 m with wide flags and cars half on the pavement,
+  `map/MAP.md`): terraced streets are 10.4 m with wide flags and cars half on the pavement,
   estate roads 12.8 m with grass verges and the odd young tree, lanes 7.2 m with no markings,
   main roads keep 16 m with a hatched middle, bus-stop cages and shelters, and A-roads in the
   country have centre and edge lines; traffic keeps to a lane that suits each (`Road::lane`).

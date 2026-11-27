@@ -57,7 +57,7 @@ operator). A late-90s British step-entrance midibus of no real make: 9.16 m over
 
 ## File format
 
-`HWM2`, exactly as written by `hwm.Kit.finish()` and read by `core/src/meshgen.rs` `parse_hwm`: u32 mesh
+`HWM2`, exactly as written by `hwm.Kit.finish()` and read by `map/src/meshgen.rs` `parse_hwm`: u32 mesh
 count, then per mesh a 16-byte name, u32 vertex count, u32 triangle count, 3 f32 pivot, vertices as
 8 f32 (position relative to the pivot, normal, uv), u32 indices. All parts of a vehicle share its
 one atlas (1024 x 1024). The three textures share the one unwrap:
@@ -76,7 +76,7 @@ The exporter turns Blender's (x, y, z) into (x, z, -y), so in the `.hwm` and `.j
 - **+x is forward**, **+y is up**, **+z is the car's right-hand side** (the driver's side; -z is the
   nearside / passenger side / kerb side).
 - The origin is on the ground under the middle of the car; the wheels touch y = 0.
-- Note that `core/src/models.rs` `car_parts` builds the old cars with z forward and x across; the
+- Note that `map/src/models.rs` `car_parts` builds the old cars with z forward and x across; the
   Blender cars have x forward, so they need a quarter turn about y when placed.
 - Surfaces are single-sided with outward normals; the model is built to be drawn with back-face
   culling (the insides of the cabin, doors and glass have their own inward-facing faces).

@@ -97,7 +97,7 @@ Found in play by the author and by the scenarios after the first patrol; shot pa
 - [x] **V32 The garage doors are flat untextured panels.** Seen by the author in play
   (2026-11-25) on the gry job's garage court on Beck Drive, Whinney Garth Estate: "Need some
   material on those garage doors": grey, green and blue boxes stood on the brick. Done: a
-  generated atlas of sixteen doors (`T_GARAGE_DOOR`, `core/src/tex/garage.rs`): steel up-and-over
+  generated atlas of sixteen doors (`T_GARAGE_DOOR`, `map/src/tex/garage.rs`): steel up-and-over
   doors pressed with horizontal ribs, vertical ribs or vertical grooves in faded council greens,
   greys, blues, a red and browns, chipped, rusting up from the bottom edge and down from the
   handle, dented and kicked, three numbered by hand and two tagged; a bare rusted one and two
@@ -120,7 +120,7 @@ Found in play by the author and by the scenarios after the first patrol; shot pa
   teeth: the grass texture's relief (its normal map has hard-edged raised patches, lit as little
   terraces with dark pits) and the tufts (`webgpu/src/grass.rs`, cards up to ~0.4 m wide placed
   anywhere in a grass triangle, so those near its edge hang over the paving) make the edge
-  ragged. Likely `core/src/tex.rs` `grass()` (softer, smaller relief) or the normal map
+  ragged. Likely `map/src/tex.rs` `grass()` (softer, smaller relief) or the normal map
   `tools/maps` makes from it, and `grass.rs` (keep a tuft's card inside the grass: narrow it to
   its distance from an edge the grass shares with no other grass triangle). Fixed when: the same
   angled shot shows the grass meeting the paving along a straight line, the tufts stopping at it.

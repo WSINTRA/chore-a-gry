@@ -7,7 +7,7 @@ import json
 import re
 from collections import defaultdict
 
-from common import OUT, TEST_FILES, client_files, core_files, core_module, md_table, stripped
+from common import OUT, TEST_FILES, client_files, core_files, core_module, is_core, md_table, short, stripped
 from cohesion import functions
 from rustlex import match_brace
 
@@ -80,7 +80,7 @@ def main():
                         'long_lines': sum(1 for l in lines if len(l) > 160)})
         files[rel] = {'code_lines': code_lines, 'consts': consts, 'magic_in_fns': floats_in_fns,
                       'long_lines': sum(1 for l in raw_lines if len(l) > 160), 'max_line': max((len(l) for l in raw_lines), default=0)}
-    core = [f for f in fns if f['file'].startswith('core/')]
+    core = [f for f in fns if is_core(f['file'])]
     locs = sorted(f['loc'] for f in core)
 
     def pct(p):
@@ -91,11 +91,11 @@ def main():
           '', md_table([(f'{a}-{b if b < 10 ** 6 else "..."}', sum(1 for x in locs if a <= x <= b), f'{sum(x for x in locs if a <= x <= b) / sum(locs):.0%}') for a, b in buckets],
                        ['fn length (non-blank lines)', 'functions', 'share of fn code']), '']
     md += ['### Longest / most complex functions (all crates)', '']
-    rows = [(f['file'].replace('core/src/', ''), f['fn'], f['line'], f['loc'], f['dec'], f['nest'], f['match_arms'], f['magic'])
+    rows = [(short(f['file']), f['fn'], f['line'], f['loc'], f['dec'], f['nest'], f['match_arms'], f['magic'])
             for f in sorted(fns, key=lambda f: -f['loc'])[:30]]
     md.append(md_table(rows, ['file', 'fn', 'line', 'LOC', 'decision pts', 'max nesting', 'biggest match arms', 'magic numbers']))
     md += ['', '### Biggest match statements', '']
-    rows = [(f['file'].replace('core/src/', ''), f['fn'], f['match_arms']) for f in sorted(fns, key=lambda f: -f['match_arms'])[:12]]
+    rows = [(short(f['file']), f['fn'], f['match_arms']) for f in sorted(fns, key=lambda f: -f['match_arms'])[:12]]
     md.append(md_table(rows, ['file', 'fn', 'arms']))
     deep = [f for f in fns if f['nest'] >= 7]
     md += ['', f'Functions nested 7+ braces deep: {len(deep)}; with > 100 decision points: {sum(1 for f in fns if f["dec"] > 100)}; > 50: {sum(1 for f in fns if f["dec"] > 50)}', '']
@@ -103,14 +103,14 @@ def main():
     tot_consts = sum(v['consts'] for v in files.values())
     md += ['### Tuning numbers: literals in function bodies vs named constants', '',
            f'Non-trivial float literals inside function bodies: {tot_magic}; named `const` items: {tot_consts} (ratio {tot_magic / max(tot_consts, 1):.0f}:1).', '']
-    rows = [(r.replace('core/src/', ''), v['code_lines'], v['magic_in_fns'], f"{v['magic_in_fns'] / max(v['code_lines'], 1) * 100:.0f}", v['consts'], v['long_lines'], v['max_line'])
+    rows = [(short(r), v['code_lines'], v['magic_in_fns'], f"{v['magic_in_fns'] / max(v['code_lines'], 1) * 100:.0f}", v['consts'], v['long_lines'], v['max_line'])
             for r, v in sorted(files.items(), key=lambda kv: -kv[1]['magic_in_fns'])[:25]]
     md.append(md_table(rows, ['file', 'code lines', 'magic literals', 'per 100 lines', 'consts', 'lines >160 chars', 'longest line']))
     tl = sum(v['long_lines'] for v in files.values())
     tc = sum(v['code_lines'] for v in files.values())
     md += ['', f'Lines over 160 characters: {tl} of {tc} code lines ({tl / tc:.1%}).']
     big = [(r, v['code_lines']) for r, v in files.items() if v['code_lines'] > 1000]
-    bigs = ', '.join('%s %d' % (r.replace('core/src/', ''), n) for r, n in sorted(big, key=lambda x: -x[1]))
+    bigs = ', '.join('%s %d' % (short(r), n) for r, n in sorted(big, key=lambda x: -x[1]))
     md += [f'Files over 1000 code lines: {len(big)} ({bigs}); they hold {sum(n for _, n in big) / tc:.0%} of all Rust code lines.']
     json.dump({'fns': fns, 'files': files, 'summary': {'median': pct(0.5), 'p90': pct(0.9), 'p99': pct(0.99), 'max': locs[-1], 'fns_over_100': sum(1 for x in locs if x > 100),
                                                          'magic': tot_magic, 'consts': tot_consts, 'long_lines': tl, 'code_lines': tc, 'files_over_1000': len(big)}},

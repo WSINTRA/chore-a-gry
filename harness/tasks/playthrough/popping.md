@@ -60,7 +60,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `08` 4:44, `09` 0:39 x4, `10` 2:11 x7); the frames show most leave the frame edge first, so
   check each with the video. Trees pop in at mid distance on Viaduct Road in 07 (8:33,
   `frames/t00513.jpg` vs `t00514.jpg`), and stand in the lake. Likely `core/src/animals.rs`
-  (ambient traps despawning near), `core/src/town/dress.rs` (tree LOD). Fixed when: `popin`
+  (ambient traps despawning near), `map/src/town/dress.rs` (tree LOD). Fixed when: `popin`
   findings for traps are gone from the report.
 
   Done: traffic (and its horses and traps) comes on only out of sight; the snapshot's

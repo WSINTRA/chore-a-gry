@@ -174,7 +174,7 @@ colour textures about 8% smaller than before.
 
   In the usual `tangent.xyzw` form, `B = cross(N, T) * w`, that is **`w = -1` where
   `cross(N, T) . (dP/dv) > 0`, else `+1`**: the opposite sign to the one `Geo::quad_n` in
-  `core/src/meshgen.rs` computes for the game's own quads (those follow v downwards).
+  `map/src/meshgen.rs` computes for the game's own quads (those follow v downwards).
 - With Bevy: `Mesh::generate_tangents()` (mikktspace) on the `.hwm` positions, normals and UVs gives
   exactly this frame (Bevy negates mikktspace's sign for the same reason), and `StandardMaterial`
   needs **no** `flip_normal_map_y`. If instead the tangents are computed with `quad_n`'s sign, set
@@ -243,7 +243,7 @@ and whether it is on one of those materials, and writes what `fn` makes of that 
 `<name>_mk.png`, at twice the size of `_r.png`. The horse's (`marks_mask`) is one number a texel
 that the game compares with a level for each part, so white can be laid over any coat:
 
-| where | value | levels (`core/src/coats.rs`) |
+| where | value | levels (`map/src/coats.rs`) |
 |---|---|---|
 | the legs, both pieces (on the coat and the lower legs' material) | height above the ground, metres, a little uneven round the leg | 0.13 coronet (and the feather over the hoof), 0.21 pastern, 0.31 sock, 0.42 half stocking, 0.6 stocking |
 | the face (coat and blaze strip on the head) | 0.1 in a star, 0.2 in a stripe, 0.3 in a blaze, 0.4 in a bald face, each a little bigger inside the next | the same numbers: a level of 0.2 is a star and stripe |
@@ -330,7 +330,7 @@ bark tiles). It now also writes:
 
 `trees.hwm` holds 24 meshes: the eight trees (two each of oak, ash, thorn, pine) in full, then the
 same eight at a middle level of detail (`oak0_l1` ...), then as a few large cards (`oak0_l2` ...).
-The game indexes them `i`, `i + 8`, `i + 16` (`core/src/town/dress.rs` `tree_lods`): the WebGPU
+The game indexes them `i`, `i + 8`, `i + 16` (`map/src/town/dress.rs` `tree_lods`): the WebGPU
 client cross-fades the three by distance, the WebGL client draws the middle one. Leaf UVs lie
 in the top half of the atlas (v < 0.5 as the game reads it) and bark in the bottom half, which is
 how the WebGPU foliage shader (`webgpu/src/leaf.wesl`) tells what moves in the wind; the thorn's
@@ -353,7 +353,7 @@ mapped normal is used as it is on either side.
 
 ## Photographic surfaces
 
-The town's tiling surfaces (`T_BRICK`, `T_SLATE`, `T_CORRUG` ...: `core/src/tex.rs`) are generated
+The town's tiling surfaces (`T_BRICK`, `T_SLATE`, `T_CORRUG` ...: `map/src/tex.rs`) are generated
 in code, but any of them can instead be backed by a photographic PBR set: colour, normal,
 roughness, and optionally ambient occlusion and metallic. The starter sets are CC0, from
 ambientCG and Poly Haven (`assets/textures/CREDITS.md` lists each one's source and author).
@@ -365,11 +365,11 @@ ambientCG and Poly Haven (`assets/textures/CREDITS.md` lists each one's source a
    `nor_gl`), `rough`, and if the set has them `ao` and `metal` (`.jpg` or `.png`; greyscale or
    RGB). Commit them at 1K (1024 px); the 2K-8K originals are not needed. Add a line to
    `assets/textures/CREDITS.md`.
-2. In the texture table of `core/src/tex.rs` (`textures!`), give the surface's line the source
+2. In the texture table of `map/src/tex.rs` (`textures!`), give the surface's line the source
    `photo!("<set>", u, v, <stand-in>)`: the set, the metres one repeat covers across and down
    (measure it: a brick course is 75 mm, a concrete block course 225 mm, a pantile about 0.27 m
    across; Poly Haven gives each set's size) and the generator that stands in for it. A new kind
-   of surface is a new line, in order of name, and a builder that uses it (`core/src/town*.rs`,
+   of surface is a new line, in order of name, and a builder that uses it (`map/src/town*.rs`,
    `g.wall(f, T_<NAME>, ...)`).
 3. `cargo run --release --manifest-path tools/maps/Cargo.toml -- --surf` (seconds). It writes
    `game/assets/surf_<set>.png` and `game/assets-webgpu/surf_<set>_n.png`, `_r.png`.
@@ -408,5 +408,5 @@ older than their folder; `--all` forces).
 
 `tex.rs`'s `every_texture_slot_is_as_it_was` hashes, for each slot, either what `generate` makes
 or, for a photographic slot, the bytes of its three files. Replacing or re-grading a set changes
-its line: `TEX_GOLDEN=1 cargo test -p chore_core --release every_texture_slot -- --nocapture`
+its line: `TEX_GOLDEN=1 cargo test -p chore_map --release every_texture_slot -- --nocapture`
 prints the table to paste.

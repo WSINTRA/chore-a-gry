@@ -40,13 +40,13 @@ export function stateAt(snaps, vt) {
 // ------------------------------------------------------------------ the checks
 const CODE = {
   stuck: 'core/src/story/director.rs (the stage), core/src/sim/moves.rs + world::collide_circle_at (what blocked him)',
-  travel: 'core/src/world.rs collision, core/src/town/graph.rs (what stands on the route); or harness/playthrough/page.mjs (the driver)',
+  travel: 'map/src/world.rs collision, map/src/town/graph.rs (what stands on the route); or harness/playthrough/page.mjs (the driver)',
   timeout: 'core/src/story/director.rs, story/scenes/<scene>.txt',
   check: 'story/scenes/<scene>.txt, core/src/story/director.rs',
   story_errors: 'core/src/story/director.rs',
   console: 'see the message; executor-wasm/main.js, core/src/js.rs',
   http: 'executor-wasm/ (a file the page asks for), game/assets/, voice/manifest.json',
-  fps: 'webgpu/src/ (the frame), core/src/town/dress.rs (LOD), core/src/crowd.rs (people)',
+  fps: 'webgpu/src/ (the frame), map/src/town/dress.rs (LOD), core/src/crowd.rs (people)',
   teleport: 'core/src/story/director.rs (put/teleport), core/src/sim.rs, core/src/driven.rs',
   camera: 'core/src/sim/camera.rs, core/src/story/director.rs (the cut-scene camera)',
   popin: 'core/src/story/director/sight.rs, core/src/crowd.rs, core/src/animals.rs',

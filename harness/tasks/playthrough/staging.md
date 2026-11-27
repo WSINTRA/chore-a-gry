@@ -11,7 +11,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `release`, and `core/src/story/director.rs` (no check that the subject is visible). Fixed when:
   Ladjo is in every release shot on the lines sheet.
   Done: the release cut is re-staged from the road side (STORY.md section 8): he starts at the
-  wicket of HMP North Sands' new gatehouse (`core/src/town/gatehouse.rs`, `assets/prison_gate.py`)
+  wicket of HMP North Sands' new gatehouse (`map/src/town/gatehouse.rs`, `assets/prison_gate.py`)
   and steps out into a long lens down the wall (`from wallend`), the gatehouse square on from over
   the road under the title (`from road`), him full length with the gates behind, the close-up,
   and "Nobody came" rising from across the road (`from across`). Ladjo is in all five shots of

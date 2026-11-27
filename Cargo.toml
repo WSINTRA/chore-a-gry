@@ -1,6 +1,9 @@
 
-# The core (the game without drawing). The WebGPU client in `webgpu/` is its own workspace.
+# The core (the game without drawing), two crates: `chore_map` (map/: the plan, roads, terrain,
+# world, town, textures, meshes and the scene description) under `chore_core` (core/: the
+# simulation, the features, the story, the posing and the app shell). The WebGPU client in
+# `webgpu/` is its own workspace. Tests: `cargo test --workspace --release`.
 [workspace]
-members = ["core"]
+members = ["core", "map"]
 exclude = ["webgpu"]
 resolver = "2"

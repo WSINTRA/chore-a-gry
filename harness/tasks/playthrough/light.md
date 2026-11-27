@@ -6,7 +6,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
 - [x] **P33 WebGL: white octahedra float over the Savemore car park and the High Street; cars
   unpainted.** `gl-1/08-the-ordeal` 2:02-4:44 (`frames/t00282.jpg`, `t00122.jpg`); a pale one also on
   WebGPU by the market (`gpu-1/08-the-ordeal/ev/e000007.jpg`). Looks like a fallback mesh where a
-  model failed. Likely `game/src/backend.rs`, `core/src/meshgen.rs` (a newly shipped model).
+  model failed. Likely `game/src/backend.rs`, `map/src/meshgen.rs` (a newly shipped model).
   Fixed when: none in `gl-1` 08.
   (Done. Not a model: the WebGL client draws no sprites, and `fx.rs` stood a plain diamond in for
   each one; a damaged engine's steam (white) and smoke (black) puffs were octahedra metres across
@@ -27,7 +27,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   shop windows flat white at night (`08` 4:16); his face white then black under a passing light at
   the warehouse (`09` 8:02, `frames/t00482.jpg`). The warehouse floor at 1:30 am lit evenly like
   day, nowhere to keep out of the light (`10` 0:44, `frames/t00050.jpg`). Likely
-  `webgpu/src/sky.rs`, `lights.rs`, `mats.rs`, `core/src/docks.rs` lights. Fixed when: he can be
+  `webgpu/src/sky.rs`, `lights.rs`, `mats.rs`, `map/src/docks.rs` lights. Fixed when: he can be
   seen at night and the warehouse has dark lanes.
   **Done (the street at night; the warehouse's lanes are left to the stealth work).** Causes on
   WebGPU: emission ignores the exposure, so lit windows at 6x white and lamp-lit far windows at 20x

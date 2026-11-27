@@ -2,7 +2,7 @@
 # sleeves rolled to the elbow, a brown herringbone tweed waistcoat with a watch chain and fob, a red
 # neckerchief, dark trousers and tan boots. Exported as one skinned mesh
 # (hwm.HumanSkeleton, "HWM3") whose bones are the parts of the game's skeleton
-# (core/src/models.rs: HIP_Y, KNEE, FOOT, SHOULDER_X, SHOULDER_Y, ELBOW, HAND); a piece's part
+# (map/src/models.rs: HIP_Y, KNEE, FOOT, SHOULDER_X, SHOULDER_Y, ELBOW, HAND); a piece's part
 # name says which limb it belongs to, and so how it is weighted:
 #
 #   body (torso, pelvis)   head (pivot at the top of the neck; cap, eyes, ears, and the neck itself)

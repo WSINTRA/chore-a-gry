@@ -264,7 +264,7 @@ story_text story_flags story_known story_words story_done story_control story_er
 - `core/src/story.rs` the module and its tests (parser, checker errors with lines, stable take
   ids, the same output every time, the director playing scenes through their stages, HUD words,
   saves); `core/src/story/data.rs` the files read; `core/src/story/check.rs` step (a);
-  `core/src/story/gen.rs` steps (c) and (d); `core/src/story/places.rs` places by name;
+  `core/src/story/gen.rs` steps (c) and (d); `map/src/roads/named.rs` places by name;
   `core/src/story/mouth.rs` the takes' mouth tracks (loudness made in
   step (c), visemes by `harness/remote.sh lipsync`; read while a take plays); `core/src/story/director.rs` the runtime.
 - Hooks, each marked `STORY HOOK`: `app.rs` (the director in the frame, the HUD

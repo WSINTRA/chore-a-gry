@@ -50,7 +50,7 @@ spot, use `--repro` (below) and run that with `hw.mjs`.
 
 ## Locations
 
-Read from `core/map/network.txt` (and `height.txt` for slopes), in a tour that goes to the
+Read from `map/data/network.txt` (and `height.txt` for slopes), in a tour that goes to the
 nearest next one so that little streams in between:
 
 | Kind | Where |
@@ -111,7 +111,7 @@ The day is 11:00.
 { "id": "V3", "title": "Kerb floats over the verge", "category": "kerb-pavement", "severity": "med",
   "location": "edge-carr-lane-estate-15-2", "view": "low", "shot": "shots/091-...-low.jpg",
   "where": [ { "location": "...", "view": "...", "shot": "..." } ],
-  "description": "one line", "code": "core/src/town/graph.rs kerbs()", "task": "harness/tasks/visual/patrol-gpu1.md V3",
+  "description": "one line", "code": "map/src/town/graph.rs kerbs()", "task": "harness/tasks/visual/patrol-gpu1.md V3",
   "scenario": "patrol-kerb-float" }
 ```
 

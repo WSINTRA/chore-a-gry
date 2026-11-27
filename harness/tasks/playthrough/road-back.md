@@ -61,7 +61,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
 - [x] **P46 11's marks: no way out the back, Number 31's door on a fence.** The `ginnel` target is
   25 m away across a garden fence with no gap (`11-the-road-back-try1` 21:02, `frames/t01262.jpg`;
   the run jumped in both runs); `door31` puts the beam on the party fence between two gardens
-  (10:36, `t00636.jpg`). Likely `story/scenes/11-the-road-back.txt` marks, `core/src/town` back
+  (10:36, `t00636.jpg`). Likely `story/scenes/11-the-road-back.txt` marks, `map/src/town` back
   gardens. Fixed when: he can walk both.
 - [x] **P47 The viaduct: he cannot walk onto the deck, and the deck is not cleared for the scene.**
   `11-the-viaduct` 0:25-1:10: the walk from `approach` drops him onto the field under the arches
@@ -77,7 +77,7 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `11-the-road-back-try1` 24:32 and `11-the-viaduct` throughout (`frames/t00155.jpg`): no "town lights
   below, moor dark behind him"; `12-home` 3:06 the camp milky white and bleached (`ev/e001867.jpg`).
   Likely `webgpu/src/sky.rs` (hours 3 and 5). Fixed when: 03:00 is night and 05:00 a warm low light.
-  **Done.** Cause: the sun was midsummer's at 54.6 N on solar time (`core/src/sun.rs`), which never
+  **Done.** Cause: the sun was midsummer's at 54.6 N on solar time (`map/src/sun.rs`), which never
   goes more than 12 degrees down: 03:00 was 3 degrees down (twilight) and 06:00 nineteen degrees
   up. Fix: mid-August (declination 15) on summer time: 03:00 16 degrees down (night, stars), 05:00
   4 down (first light), sunrise about 05:30, 06:00 4 up, noon 50 up at 13:00, sunset about 20:30;
@@ -130,13 +130,13 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   drive to the viaduct in `int5/11-the-road-back` and `int5b/11-the-road-back` (7:07 and 7:27):
   at 47 km/h westbound on the middle of School Lane the car stops dead at x = -1018.5 (z -340 to
   -347) every time, slides along it, and backing up and driving at it again burns the car out
-  until he goes down. The road graph (`core/map/network.txt` School Lane `-898,-240 -1000,-335
+  until he goes down. The road graph (`map/data/network.txt` School Lane `-898,-240 -1000,-335
   -1120,-380`) runs straight through there, but the game's own `way -1004 -336 -1040 -350 1.2`
   goes round it by (-1022, -335), and a hatch put in the lane there (`cartp lane -1005 -337
   -1.93`, W for 4 s) ends against it at (-1018.4, -350) with 27 damage, on a pavement by a
   hedged green (scenario steps below, shots `sl-aerial`, `sl-drove`). From the air the bend is
   laid as the pub's car park (bays and lamp posts on the road's line), with a hedge and a
-  green beyond it where the lane should carry on. Likely `core/src/town/graph.rs` /
+  green beyond it where the lane should carry on. Likely `map/src/town/graph.rs` /
   `town/places.rs` (the pub's lot over the road) or the road's tile at the bend. Repro:
   `harness/remote.sh do "tp -1006 -337 -1.93; wait 4; aerial 30 20 250; wait 1.5; shot sl-aerial; aerial off; spawn hatch; wait 0.4; mount; wait 2; cartp lane -1005 -337 -1.93; wait 1; key w down; wait 4; key w up; state drove; shot sl-drove"`.
   Fixed when: a car driven west along School Lane's middle from the bend passes x -1030 with

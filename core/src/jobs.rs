@@ -12,7 +12,7 @@ use crate::sim::{door_local, gait_rate, seat_local, CarKind, Driver, Fx, Input, 
 use crate::math::lerp_angle;
 use std::f32::consts::PI;
 use crate::world::*;
-use crate::plan;
+use chore_map::plan;
 use crate::roads::{self, layout::PlotKind, spots, spots::Spot, Net};
 use std::fmt::Write as _;
 use crate::grid::cell_of;

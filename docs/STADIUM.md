@@ -1,7 +1,7 @@
 # Beck Lane Ground
 
-Skelby's football ground (`core/src/town/stadium.rs`, the `football` place "Beck Lane Ground" in
-`core/map/network.txt`) is a new all-seater ground of the mid-nineties on the works land between
+Skelby's football ground (`map/src/town/stadium.rs`, the `football` place "Beck Lane Ground" in
+`map/data/network.txt`) is a new all-seater ground of the mid-nineties on the works land between
 Beckfoot Road and Skel Beck. It is modelled on the new grounds of that time built on old dock and
 works land by a river, and the Riverside Stadium in Middlesbrough above all, without copying it.
 Nothing of that club appears: no crest, name, lettering, sponsor or mascot.

@@ -665,8 +665,9 @@ on frame rate.
   `world → town` inversion and the land in `terrain.rs` were done in M12).
 - Turn gameplay tuning numbers into named consts or `Tune` structs (sim, fight, fx, jobs, crowd),
   aiming for fewer than 10 literals per named const.
-- Once the graph is acyclic, split the core into crates, and move the baked assets out of
-  `game/assets`.
+- Split the rest of the core into crates once its cycle is broken (the map went first:
+  `chore_map`, M19; `sim`, `feature` and `story` need the redesign M12 left), and move the
+  baked assets out of `game/assets`.
 
 ---
 
@@ -917,3 +918,4 @@ roads. The merge (`git merge --no-ff`) conflicted only on `harness/TASKS.md`.
 | 2026-11-26 | (this) | MAINTENANCE_REVIEW M5 (told golden by channel, first-difference report) and M7 (per-subsystem random streams, entity-keyed draws) | 5.9 | 28/44 | 755 | 6% | 0 |
 | 2026-11-27 | (this) | MAINTENANCE_REVIEW M11 (step and pose order declared: `sim::Phase`, `render::Pass`, `feature::STEPS`/`PROMPTS`, `render::POSING`) | 6.2 | 28/44 | 755 | 6% | 0 |
 | 2026-11-27 | (this) | MAINTENANCE_REVIEW M12 (upward edges cut by moves: `roads::sites`, `World::new(tile source)`, town data below it, `terrain.rs`, `feature::StoryView`; upward edges 30 -> 14) | 6.4 | 21/45 | 755 | 6% | 0 |
+| 2026-11-27 | (this) | MAINTENANCE_REVIEW M19 (the map crate `chore_map` under `chore_core`: plan, terrain, roads, world, town, docks, tex, meshgen, models, gfx and their leaves; 0 edges up across it; pub fields 162 -> 364; largest crate 62k -> 32k code lines) | 6.7 | 21/47 | 755 | 14% | 0 |

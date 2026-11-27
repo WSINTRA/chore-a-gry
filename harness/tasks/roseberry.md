@@ -15,9 +15,9 @@ and the must-have, nice-to-have and skip lists.
 author's go-ahead. Also ask the author to settle the in-game name: keep "Roseberry Topping" or
 use a Skelby name (`docs/ROSEBERRY.md` section 8). These tasks say "the Topping".
 
-**Checks for every task** (`core/MAP.md`):
+**Checks for every task** (`map/MAP.md`):
 
-    cargo test -p chore_core --release roads:: plan
+    cargo test -p chore_map --release roads:: plan
     CAG_SLOT=<yours> harness/roads-picture.sh      # harness/out/roads/town.png, overview.png, close-*.png
     cd harness && node hw.mjs build && node hw.mjs run topping
 
@@ -64,10 +64,10 @@ side for each task.
   - `cargo test roads:: plan` passes;
   - the two farms' jobs (hay, horses) still work (`job-hay`).
 
-- [x] **R3 The shape of the hill.** Done: `hill "The Quarry" -1950,250 quarry` (`roads/hill.rs`, `core/map/quarry.txt`), the south and south-west shoulders cut short so they come down before Cold Keld; Blea Rigg's north end 118-124 m; tests `the_quarry_stands_where_the_research_puts_it` (146 +- 3, col 100 +- 5, plain 22-42).
+- [x] **R3 The shape of the hill.** Done: `hill "The Quarry" -1950,250 quarry` (`roads/hill.rs`, `map/data/quarry.txt`), the south and south-west shoulders cut short so they come down before Cold Keld; Blea Rigg's north end 118-124 m; tests `the_quarry_stands_where_the_research_puts_it` (146 +- 3, col 100 +- 5, plain 22-42).
   - Add an authored hill on top of `world::terrain_base` (`roads/ground.rs`). Use the `rise` line
     if that work has landed on main. Otherwise add a new `network.txt` line, something like
-    `hill "<name>" -1950,250 bearing=70 scale=0.55`, documented in `core/MAP.md`, that reads the
+    `hill "<name>" -1950,250 bearing=70 scale=0.55`, documented in `map/MAP.md`, that reads the
     ray table from `docs/ROSEBERRY.md` section 6.4.
   - Interpolate smoothly between the rays in angle and distance, and take `max(land, hill)` faded
     out at the foot.
@@ -83,7 +83,7 @@ side for each task.
   - in `topping-from-market-place` and `topping-from-the-green` a crooked cone stands on the
     skyline above the roofs, with the long slope on the left and the steep side on the right;
   - `topping-dawn-from-howe-top` shows it rising out of the low fog;
-  - `cargo test -p chore_core --release` passes, including the plan's height tests and
+  - `cargo test --workspace --release` passes, including the plan's height tests and
     `town_streets_are_gentle_and_the_front_is_flat`.
 
 - [x] **R4 The collapsed face.** Done (`town/quarry.rs`; rebuilt as limestone in R20): shots `quarry-face-from-the-scree`, `quarry-face-close`.
@@ -285,7 +285,7 @@ side for each task.
   - The hill's name on the `M` map and in `map_overview`.
   - The area name shows when you stand on it (`world::street_at`).
   - The car park on the page's map.
-  - Update `core/MAP.md` (the new line or kind, the `topping` scenario) and the M2 note in
+  - Update `map/MAP.md` (the new line or kind, the `topping` scenario) and the M2 note in
     `map.md`.
 
   Fixed when `M` shows the name over the hill, and `map_overview` prints it with where

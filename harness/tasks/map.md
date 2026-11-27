@@ -25,7 +25,7 @@
   loaded. Rebuilt every 320 m of travel (about as much work as the old plain mesh). Both
   clients. Scenarios `far`, `map-aerial` (`whole-town-from-very-high` is nearly all stand-ins).
 
-**What was built for M2** (the plan is `core/map/*.txt`, the format `core/MAP.md`):
+**What was built for M2** (the plan is `map/data/*.txt`, the format `map/MAP.md`):
 Skelby, 38 x 38 blocks. The Front with Coronation Amusements and Skelby Pier; Staithe Bank's
 terraces climbing 20 m to the town centre (High Street, Skelby Market Place, the Post Office,
 St Hilda's, the bus station, The Wagon and Horses, Savemore); Skel Beck running down a valley
@@ -46,7 +46,7 @@ Bank, Coast Road). `M` in the game shows the map. Scenarios `map-aerial`, `landm
 Still wrong, roughly by how much it shows:
 
 - [x] **M4 The grid shows.** Superseded by M14: the town is built on the road network of
-  `core/map/network.txt` and the lattice, `roads.txt` and `tools/townplan.py` are gone. What
+  `map/data/network.txt` and the lattice, `roads.txt` and `tools/townplan.py` are gone. What
   follows is the history. What was done on the lattice: `roads.txt` can leave a road out
   (`none`), make it a `track` or a `path`, or `merge` a rectangle of blocks into one holding;
   about 840 stretches are left out, 260 are tracks and 210 paths (`tools/townplan.py` drafts
@@ -98,7 +98,7 @@ Still wrong, roughly by how much it shows:
   heather except to the west. Not a seam, but not chosen either. Fixed when: the procedural
   ruggedness is turned down near the plan as its height is, or the plan grows.
 - [x] **M10 No street names or signposts.** Every road in town has a name (the authored ones in
-  `network.txt`, the generated ones from `core/map/streets.txt`, a list of about 900, then word
+  `network.txt`, the generated ones from `map/data/streets.txt`, a list of about 900, then word
   lists; test `every_street_has_a_name_that_can_be_written`). On the road graph
   (`town/signs.rs`): a name plate at the back of the pavement round each corner of a town
   junction of three or more, facing across the street it names, and where a lane leaves a

@@ -4,6 +4,7 @@
 //   node hw.mjs build [--no-test] [--iterate]
 //                                          rebuild the WebAssembly (and run the core's tests);
 //                                          --iterate (or CAG_ITERATE=1): the quicker `iterate` profile
+//   node hw.mjs test                       the core's tests (both crates, their binaries at once)
 //   node hw.mjs list                       list scenarios
 //   node hw.mjs run <scenario...>          run scenario files from ./scenarios (or a path)
 //   node hw.mjs do "<step>; <step>; ..."   run steps given on the command line
@@ -16,7 +17,7 @@
 // and snap.mjs, shared with the other runners.
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { HARNESS, ROOT, WEB as PAGE, needBuild, serve } from './lib/serve.mjs'
 import { launch, onErrors, openGame, waitReady } from './lib/browser.mjs'
@@ -31,17 +32,45 @@ const OUT = path.join(HARNESS, 'out')
 // ------------------------------------------------------------------ build
 // iterate: the client in cargo profile `iterate` (webgpu/Cargo.toml): quicker to rebuild after a
 // core change, for looking at a change; frame rates and the shipped build come from `release`
-function build(withTests, iterate) {
-  const run = (cmd, args, cwd) => {
-    console.log(`$ ${cmd} ${args.join(' ')}`)
-    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' })
-    const text = (r.stdout || '') + (r.stderr || '')
-    const errors = text.split('\n').filter((l) => /^error|^test .* FAILED|panicked|test result: FAILED/.test(l))
-    if (r.status !== 0) { console.log(text.split('\n').slice(-60).join('\n')); return false }
-    if (errors.length) console.log(errors.join('\n'))
-    return true
+const errorLines = (text) => text.split('\n').filter((l) => /^error|^test .* FAILED|panicked|test result: FAILED/.test(l))
+const run = (cmd, args, cwd) => {
+  console.log(`$ ${cmd} ${args.join(' ')}`)
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 })
+  const text = (r.stdout || '') + (r.stderr || '')
+  if (r.status !== 0) { console.log(text.split('\n').slice(-60).join('\n')); return false }
+  const errors = errorLines(text)
+  if (errors.length) console.log(errors.join('\n'))
+  return true
+}
+
+// The core's tests: both crates (chore_map, chore_core) built by one cargo run, then their two
+// test binaries run at the same time (`cargo test --workspace` runs them one after the other:
+// 116 s against 74 s when the core was one crate).
+async function coreTests() {
+  console.log('$ cargo test --workspace --release (the two test binaries at once)')
+  const b = spawnSync('cargo', ['test', '--workspace', '--release', '--no-run', '--message-format=json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 })
+  if (b.status !== 0) { console.log(((b.stderr || '') + (b.stdout || '')).split('\n').slice(-60).join('\n')); return false }
+  const bins = b.stdout.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l))
+    .filter((m) => m.reason === 'compiler-artifact' && m.executable && m.profile.test)
+  // (each in its crate's folder, as cargo runs it)
+  const results = await Promise.all(bins.map(({ executable: bin, manifest_path: manifest }) => new Promise((resolve) => {
+    const p = spawn(bin, [], { cwd: path.dirname(manifest) })
+    let text = ''
+    p.stdout.on('data', (d) => { text += d })
+    p.stderr.on('data', (d) => { text += d })
+    p.on('close', (code) => resolve({ bin, code, text }))
+  })))
+  let ok = true
+  for (const r of results) {
+    const summary = r.text.split('\n').filter((l) => l.startsWith('test result:'))
+    console.log(`${path.basename(r.bin)}: ${summary.join(' ') || 'no result'}`)
+    if (r.code !== 0) { ok = false; console.log(errorLines(r.text).join('\n') || r.text.split('\n').slice(-60).join('\n')) }
   }
-  if (withTests && !run('cargo', ['test', '-p', 'chore_core', '--release'], ROOT)) return false
+  return ok
+}
+
+async function build(withTests, iterate) {
+  if (withTests && !(await coreTests())) return false
   // the client is its own cargo workspace (see README.md)
   if (!run('wasm-pack', ['build', '--target', 'web', ...(iterate ? ['--profile', 'iterate'] : ['--release']), '--out-dir', path.join(WEB, 'pkg-webgpu')], path.join(ROOT, 'webgpu'))) return false
   return true
@@ -161,7 +190,9 @@ const [command, ...rest] = argv
 const server = (port) => serve({ port, web: WEB, mounts: { '/__out/': OUT } })
 
 if (command === 'build') {
-  process.exit(build(!has('no-test'), has('iterate') || process.env.CAG_ITERATE === '1') ? 0 : 1)
+  process.exit((await build(!has('no-test'), has('iterate') || process.env.CAG_ITERATE === '1')) ? 0 : 1)
+} else if (command === 'test') {
+  process.exit((await coreTests()) ? 0 : 1)
 } else if (command === 'list') {
   for (const f of fs.readdirSync(path.join(HARNESS, 'scenarios')).filter((f) => f.endsWith('.hw'))) {
     const first = fs.readFileSync(path.join(HARNESS, 'scenarios', f), 'utf8').split('\n')[0].replace(/^#\s*/, '')

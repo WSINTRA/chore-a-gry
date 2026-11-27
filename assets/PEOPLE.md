@@ -141,7 +141,7 @@ so:
   and the headscarf's cardigan have one; Ladjo's neckerchief band is turned in to his neck at its
   top (`kerchief_top`) and his cap's crown is lined (`cap_lining`).
 
-`cargo test -p chore_core --release shipped_people_are_not_see_through` looks at every shipped
+`cargo test -p chore_map --release shipped_people_are_not_see_through` looks at every shipped
 skinned figure from all round, level, from a little below and from above, and fails on more than
 a few pixels of 4 mm inside the outline from the hips up with no face turned to the viewer (16
 level or from below; 8 from above). To see
@@ -234,7 +234,7 @@ dark; the first set were all one pink that burnt out to white in the sun.
 | `person_busker` | 17390 | `wiry` | fair and ruddy, weathered; brown hair to the collar, a week's stubble | `curtains` | average | dark red and black check shirt open over a grey T-shirt; faded jeans; brown boots; plays the guitar (`prop_folk` `guitar`), its case open on the pavement (`case`) |
 <!-- /people -->
 
-The last six are the townsfolk (`look::FolkId`; each person model is one row of `core/src/look.rs`'s `PEOPLE`: its file, size, stoop, pace and gun):
+The last six are the townsfolk (`look::FolkId`; each person model is one row of `map/src/look.rs`'s `PEOPLE`: its file, size, stoop, pace and gun):
 the game makes passers-by and people at places into the five who walk the town by district
 (`sim::folk_look`: pensioners and women with their shopping about the shops, mums with prams on
 the estates and terraces, the postman where houses are, teenagers on the estates and in town; at
@@ -277,8 +277,8 @@ depth z, game space).
 | `prop_folk` | 3188 (four parts) | 512 | pram 0.55, 1.10, 1.0; trolley 0.40, 0.95, 0.85; guitar 1.0 long; case 1.2, 0.5, 0.4 | what the townsfolk carry, each a part about its own origin (`meshgen::folk_props`, placed by `core/src/render/folk.rs`): `pram` (navy, chrome frame, hood up, a blanket; the origin under its bar, the pram ahead), `shoptrolley` (a tartan shopping trolley tilted back on its wheels as it is pulled: the origin under the grip), `guitar` (an acoustic guitar and strap where the busker holds it, in his own space), `case` (its case lying open, red plush, a few coins in it) |
 <!-- /props -->
 
-Street furniture of our own (`assets/furniture.py`, placed by `core/src/town/furniture.rs`, each
-family behind a `FURN_*` switch in `core/src/town.rs`). A family with several kinds keeps each as a
+Street furniture of our own (`assets/furniture.py`, placed by `map/src/town/furniture.rs`, each
+family behind a `FURN_*` switch in `map/src/town.rs`). A family with several kinds keeps each as a
 part about its own foot; the game places one part at a time (`Gen::model0_part`). Front (+z game)
 as above: the lantern's reach, the signal's lenses, the sign faces, the cabinet doors.
 
@@ -292,7 +292,7 @@ as above: the lantern's reach, the signal's lenses, the sign faces, the cabinet 
 | `prop_armco` | 160 | 256 | 4.05, 0.79, 0.36 | 4 m of double-sided corrugated steel beam on two posts, galvanised and road-dirtied (central reservation) |
 | `prop_signs` | roundabout 105, school 153, limit30 213, mini 209, primary 603 | 512 | 0.75, 2.30, 0.09 ... 2.60, 2.85, 0.11 | road signs on grey posts with aluminium backs: roundabout ahead (red triangle), school with its plate, 30 limit roundel, blue mini-roundabout roundel, a green primary-route map-type direction sign ("Skelby / Town Centre", "Howe Bank", "Langrigg", a yellow "(A1099)"); lettering in Blender's built-in font, an approximation of the road-sign alphabet in mixed case |
 Third-party models, made game-ready by `assets/blendswap.py` (each behind its `BLENDSWAP_*`
-switch in `core/src/town.rs`; authors and licences in `assets/blendswap/CREDITS.md`). Same
+switch in `map/src/town.rs`; authors and licences in `assets/blendswap/CREDITS.md`). Same
 conventions as the props:
 
 | model | tris | atlas | size x, y, z (m) | what |

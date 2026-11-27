@@ -19,7 +19,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   in the town centre (High Street x Carr Lane x Church Street, -640, -556; Moor Road x High Street,
   -880, -560; High Street x Staithe Bank, -320, -552). Repro: `--repro sweep1
   signals-high-street-x-carr-lane-x-church-street night` (`sweep1/shots/065-...-night.jpg`, also
-  `065-...-eye-a`, `083-...-eye-a`). Likely `core/src/town/furniture.rs` `signal_head` (three
+  `065-...-eye-a`, `083-...-eye-a`). Likely `map/src/town/furniture.rs` `signal_head` (three
   static `glow` lenses baked into the tile); the phase would come from the junction's control in
   the sim and be posed in `render.rs` (or the lenses become nodes the client lights). Fixed when:
   one aspect lit per head, the crossing roads' heads opposite, and the night shot shows one colour
@@ -49,7 +49,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   `node hw.mjs do "hud off; time 11; seed 4390; tp -884.5 -1176.9 -2.92; wait 3; photo -897 1.6
   -1190 -900 0.5 -1200; wait 0.8; shot close; photo -905 6 -1192 -900 0 -1200; wait 0.6; shot above"`
   (`sweep1/evidence/verify1-01-crossing-close.jpg`, `-02-crossing-above.jpg`; patrol `037`, `041`,
-  `158` aerial). Likely `core/src/town/graph.rs` `rails` (flush panels where the line is in a
+  `158` aerial). Likely `map/src/town/graph.rs` `rails` (flush panels where the line is in a
   carriageway, the ballast stopped at the kerb lines) and `town/furniture.rs` (barriers, lights,
   warning signs; the road markings stopped short). Fixed when: the road is level across the
   rails with panels between them, barriers and lights each side and signs on the approaches, at
@@ -63,14 +63,14 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   shot is a field boundary, not street furniture: left for its own task.) Was: Under the Skelby
   Bypass bridge over the Skelby and Moors Line (-1310, 251) a bypass lamp column rises from the
   ballast beside the rails into the soffit. Repro: `--repro sweep1 railbridge-under-skelby-bypass
-  eye-a` (`sweep1/shots/143-...-eye-a.jpg`, `-low.jpg`). Likely `core/src/town/graph.rs`
+  eye-a` (`sweep1/shots/143-...-eye-a.jpg`, `-low.jpg`). Likely `map/src/town/graph.rs`
   `lamp_spots` / `lamp_to` (a dual's lamp stood on the ground where the road is on a deck; skip
   spots on a deck span or stand them on the deck). Fixed when: no lamp, post or sign foot under any
   deck (a test over the bridges), and the shot shows a clear cutting. Size S. Priority Med.
 - [ ] **V53 The roundabout advance sign is blank.** On the Skelby Bypass approaching the Coast Road
   x South Road roundabout (30, 640) the green map-type sign shows the junction symbol but no
   destinations. Repro: `--repro sweep1 roundabout-coast-road-x-south-road-x-skelby-bypass eye-b`
-  (`sweep1/shots/176-...-eye-b.jpg`). Likely `core/src/town/furniture.rs` `road_sign("primary")`
+  (`sweep1/shots/176-...-eye-b.jpg`). Likely `map/src/town/furniture.rs` `road_sign("primary")`
   and the Signs atlas (paint the arms' destinations, as the fingerposts have them). Fixed when:
   each arm names where it goes. Size S. Priority Low.
   Left open (sweep 1 moor pass): the sign is one Blender-built part (`assets/furniture.py`

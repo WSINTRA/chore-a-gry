@@ -263,7 +263,7 @@ people name, picked out by the sheer side on its crooked cone. Sailors used it a
 
 ## 6. Where it goes in Skelby
 
-### 6.1 The game's map, in brief (from `core/MAP.md` and `core/map/*`)
+### 6.1 The game's map, in brief (from `map/MAP.md` and `map/data/*`)
 
 - **Coordinates.** Metres, x east (towards the sea), z south, north is −z.
 - **The plan.**
@@ -292,7 +292,7 @@ people name, picked out by the sheer side on its crooked cone. Sailors used it a
   (`webgpu/src/sky.rs`). The far ground is sampled every 40 m (`far::far_ground_graph`): a cone
   shows up at that spacing, a 25 m crag does not. A new kind of place needs a line in
   `far::place_far`.
-- **No `rise` lines yet.** There are no `rise` lines in `core/map/network.txt` or `core/MAP.md` on
+- **No `rise` lines yet.** There are no `rise` lines in `map/data/network.txt` or `map/MAP.md` on
   this branch or on `main`. A hill has to be made either by adding a new terrain feature or through
   `height.txt`, and `height.txt` cannot make it (see 6.4).
 

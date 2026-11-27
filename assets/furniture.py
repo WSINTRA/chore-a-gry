@@ -6,7 +6,7 @@
 # A family with several kinds keeps each kind as its own part (built side by side, each with its
 # pivot at its own foot, so the occlusion bake of one does not shade another); the game places one
 # part at a time (`Gen::model0_part`). The numbers the game must agree with (where the lantern, the
-# signal lenses and the wire insulators are) are listed at each model and in core/src/town.rs
+# signal lenses and the wire insulators are) are listed at each model and in map/src/town.rs
 # (`furniture` consts).
 #
 #   lamp     parts steel (8 m galvanised column, upswept bracket, 90s sodium lantern) and

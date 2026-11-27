@@ -817,6 +817,66 @@ impl Puppets {
 mod tests {
     use super::*;
 
+    /// Converts nothing: checks each shipped character file that is skinned ("HWM3") against what
+    /// the game assumes of it (here, beside the bones the game drives: `gesture`'s and `face`'s).
+    /// With no such file yet it passes without looking at anything.
+    #[test]
+    fn shipped_skinned_characters_fit_the_games_skeleton() {
+        let joints = crate::models::rest_joints();
+        for (name, f) in crate::meshgen::shipped_skinned() {
+            let skins: Vec<&crate::meshgen::Model> = f.models.iter().filter(|m| !m.geo.w.is_empty()).collect();
+            assert!(skins.len() == 1 && skins[0].name == "skin" && skins[0].pivot.norm() < 1e-6, "{name}: one skinned mesh called skin with no pivot");
+            // (Bevy skins with up to 256 bone matrices: room to spare)
+            assert!(f.bones.len() <= 96, "{name}: {} bones", f.bones.len());
+            for (j, p) in joints {
+                let b = f.bones.iter().find(|b| b.name == j).unwrap_or_else(|| panic!("{name} has no bone {j}"));
+                assert!(b.kind == 0 && (b.pivot - crate::math::v3(p[0], p[1], p[2])).norm() < 1e-3, "{name}: bone {j} at {:?}, the game's joint is at {p:?}", b.pivot);
+            }
+            for b in &f.bones {
+                assert!(b.kind <= 1, "{name}: bone {} of kind {}", b.name, b.kind);
+                // (the face's and the fingers' bones are driven by `face.rs` and `gesture.rs`)
+                // (skeleton v2's trunk and feet, `assets/hwm.py` `HumanSkeleton`: until the game
+                // drives them each hangs from its parent, and the figure moves as before)
+                const V2: [&str; 7] = ["spine", "spine2", "chest", "chest2", "clav", "foot", "toe"];
+                let acted = crate::face::BONES.iter().chain(BONES.iter()).chain(V2.iter()).any(|n| b.name == *n || b.name.strip_suffix("_l").or(b.name.strip_suffix("_r")) == Some(*n));
+                assert!(b.kind == 1 || acted || joints.iter().any(|j| j.0 == b.name), "{name}: the game drives no part called {}", b.name);
+                if b.kind == 1 {
+                    let part = |i: i32| usize::try_from(i).ok().and_then(|i| f.bones.get(i)).filter(|p| p.kind == 0);
+                    let (Some(_), Some(at)) = (part(b.a), part(b.b)) else { panic!("{name}: helper {} must go between two of the game's parts", b.name) };
+                    assert!((b.pivot - at.pivot).norm() < 1e-3, "{name}: helper {} is not at the joint of {}", b.name, at.name);
+                    assert!(b.bulge.norm() < 0.2, "{name}: helper {} bulges {:?} m", b.name, b.bulge);
+                }
+            }
+            let g = &skins[0].geo;
+            assert_eq!(g.w.len(), g.v.len());
+            // which side of the figure each limb's own vertices are on
+            let mut side = vec![(0.0f32, 0.0f32); f.bones.len()];
+            for (k, (v, w)) in g.v.iter().zip(&g.w).enumerate() {
+                assert_eq!(w.weight.iter().map(|x| *x as u32).sum::<u32>(), 255, "{name}: weights of vertex {k}");
+                for (b, wt) in w.bone.iter().zip(w.weight) {
+                    assert!((*b as usize) < f.bones.len() && (wt > 0 || *b == 0), "{name}: vertex {k} bone {b} weight {wt}");
+                    if wt > 200 {
+                        side[*b as usize].0 += v.position.x;
+                        side[*b as usize].1 += 1.0;
+                    }
+                }
+                let t = crate::math::v3(v.tangent.x, v.tangent.y, v.tangent.z);
+                assert!((v.normal.norm() - 1.0).abs() < 1e-2, "{name}: normal of vertex {k}");
+                assert!((t.norm() - 1.0).abs() < 1e-3 && t.dot(&v.normal).abs() < 2e-2 && v.tangent.w.abs() == 1.0, "{name}: tangent of vertex {k}");
+            }
+            for (b, (x, n)) in f.bones.iter().zip(side) {
+                let want = if b.name.ends_with("_l") { 1.0 } else if b.name.ends_with("_r") { -1.0 } else { continue };
+                // (a face bone may own no vertex outright: the corner of a mouth is shared with the head)
+                let game = joints.iter().any(|j| j.0 == b.name);
+                assert!(b.kind != 0 || (!game && n == 0.0) || (n > 0.0 && x / n * want > 0.015), "{name}: the vertices of {} are at x {} (+x is the figure's left)", b.name, x / n.max(1.0));
+            }
+            for t in &g.t {
+                assert!(t.0.iter().all(|i| (*i as usize) < g.v.len()), "{name}: triangle index");
+            }
+            println!("{name}: {} bones, {} vertices, {} triangles", f.bones.len(), g.v.len(), g.t.len());
+        }
+    }
+
     #[test]
     fn a_seat_puts_the_feet_on_the_ground() {
         for (hip, fwd) in [(0.30, 0.50), (0.52, 0.44), (0.47, 0.40)] {

@@ -1,4 +1,4 @@
-# The council's lock-up garages (`town::Gen::garage_front`, the doors' atlas `core/src/tex/garage.rs`): the three courts on Beck Drive, Whinney Garth Estate (the first, `beck-a`, is the gry job's), from the road and close to the doors, by day and after dark, and one on Larch Walk, Langrigg Estate
+# The council's lock-up garages (`town::Gen::garage_front`, the doors' atlas `map/src/tex/garage.rs`): the three courts on Beck Drive, Whinney Garth Estate (the first, `beck-a`, is the gry job's), from the road and close to the doors, by day and after dark, and one on Larch Walk, Langrigg Estate
 hud off
 time 11
 tp -268.9 -185.2

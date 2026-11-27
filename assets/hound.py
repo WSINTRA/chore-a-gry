@@ -110,7 +110,7 @@ def coat_grey():
     _plain(collar, (0.20, 0.13, 0.07))
 
 def coat_collie():
-    # a farm's collie (core/src/town/farm.rs): black over the back with white breaking through at
+    # a farm's collie (map/src/town/farm.rs): black over the back with white breaking through at
     # the chest, neck and flanks, a black head, white legs and feet and muzzle, a red collar
     _patches(coat, (0.018, 0.017, 0.016), (0.62, 0.60, 0.56), threshold=0.56, scale=2.2, stretch=(1.0, 1.0, 1.6))
     _plain(fawn, (0.025, 0.022, 0.02))

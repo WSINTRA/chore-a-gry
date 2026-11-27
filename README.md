@@ -4,7 +4,7 @@
 games, set in Skelby, a fictional North East English town, where the prize ride is a cob and a trap.
 
 An original open-world sandbox set in a fictional North East English coastal town in the late 1990s,
-written in Rust and compiled to WebAssembly. One engine-free core (`core/`) holds the game; the
+written in Rust and compiled to WebAssembly. One engine-free core (`core/` over the map crate in `map/`) holds the game; the
 client draws it with [Bevy](https://bevyengine.org) on WebGPU (physically based sky, sun by time of day, mist, sharp
 shadows; see "The client" below). You play a Romanichal lad in a flat cap, waistcoat and red neckerchief whose wagon and
 piebald cob are on the green by the estate. (The crate and folder are still called `heatwave`.)
@@ -14,11 +14,11 @@ it, with its Front, amusements and pier, terraces at their own angles climbing S
 High Street, market place, church and bus station, Skel Beck and the works, scrapyard and football
 ground on the flat beyond it, the harbour and its quay, council estates of loops and closes and
 tower blocks on the edges, a bypass on its embankment and bridge, and farms, woods, a viaduct and
-two moors round it. Its roads are drawn as curves in `core/map/network.txt` (A-roads and
+two moors round it. Its roads are drawn as curves in `map/data/network.txt` (A-roads and
 roundabouts, the bypass with its slip roads, old main roads that bend and meet at angles, estates
 and terraces laid out by generators inside drawn outlines) and the houses follow their streets;
 the lie of the land, the fields and the names of the country come from the other text files of
-`core/map/` (the format is in `core/MAP.md`). Edit a file, rebuild, and the map changes. `M`
+`map/data/` (the format is in `map/MAP.md`). Edit a file, rebuild, and the map changes. `M`
 shows the map. Skel Beck winds down to the harbour; a branch line comes over the viaduct to a
 small station; every street, lane and path has a name, on a plate at its corner, on the
 fingerposts and under the district on the screen. The places have their people: traders and
@@ -131,19 +131,20 @@ the client converts to `glam` in one file (`webgpu/src/mirror.rs`).
 
 ## Layout
 
-- `core/` - `chore_core`, everything that is not drawing (no engine types):
-  - `roads.rs`, `roads/*.rs`, `map/network.txt`, `MAP.md` - the road network: the graph, its generators and plots, the ground graded to it and its bridges, points beside the roads (`spots.rs`); `town/graph.rs` builds the tiles on it, `sim/graph.rs` drives and walks it
-  - `plan.rs`, the other `map/*.txt` - what lies under the network: heights, fields, the country's names, the street names
-  - `crowd.rs` - the people at places and what they do there; `bus.rs` - the town bus and its route
+- `map/` - `chore_map`, the map under the simulation (no engine types, and nothing of `core/`; `core/` re-exports its modules but `plan` and `signfont` at the same paths):
+  - `roads.rs`, `roads/*.rs`, `data/network.txt`, `MAP.md` - the road network: the graph, its generators and plots, the ground graded to it and its bridges, points beside the roads (`spots.rs`); `town/graph.rs` builds the tiles on it, `sim/graph.rs` drives and walks it
+  - `plan.rs`, the other `data/*.txt` - what lies under the network: heights, fields, the country's names, the street names
   - `world.rs` - the map's queries: districts, heights, the level of a bridge's deck, cell bookkeeping, collision
   - `town.rs` - the builders: houses, council blocks, flats, shops, works, garages, seafront; `town/graph.rs` each tile on the road graph; `town/places.rs` the landmarks; `town/water.rs` cobles; `town/rail.rs` the viaduct's rails; `town/signs.rs` name plates, fingerposts and signs; `town/far.rs` bits of the low-detail stand-ins
   - `tex.rs` - procedural textures: tiling surfaces, facade atlases, sign lettering, sky
   - `meshgen.rs` - mesh building, the HWM model loader and the list of shipped models (cars, people, props), the palette; `models.rs` - the skeleton the characters share and the weapons
+  - `gfx.rs` - the description of what must be drawn: a scene of nodes with meshes and material ids
+- `core/` - `chore_core`, the rest of what is not drawing (no engine types):
+  - `crowd.rs` - the people at places and what they do there; `bus.rs` - the town bus and its route
   - `sim.rs` - the simulation (vehicles, people, police heat, weapons, props) and its tests
   - `jobs.rs` - the work: job framework and twelve job types (three tied to places: market day, match day, to the fair), boards, reputation, owned vehicles, saved progress
   - `animals.rs` - horses on greens and in fields, the coursing; `ragdoll.rs` - Verlet ragdoll
-  - `gfx.rs` - the description of what must be drawn: a scene of nodes with meshes and material ids
-  - `render.rs`, `beasts.rs` - pose that scene from the simulation every frame (all animation)
+  - `render.rs`, `beasts.rs` - pose the scene of `map/src/gfx.rs` from the simulation every frame (all animation)
   - `app.rs`, `js.rs` - the frame loop, harness commands and snapshot, and the bridge to the page
 - `game/assets/` - shipped models and atlases (the folder's name is left from the retired Fyrox client)
 - `executor-wasm/` - the web page: HUD, minimap, synthesized audio (`main.js`); the client is built into `pkg-webgpu/` there
@@ -153,7 +154,7 @@ the client converts to `glam` in one file (`webgpu/src/mirror.rs`).
 
 ## Tests
 
-    cargo test -p chore_core --release
+    cargo test --workspace --release
 
 `executor-wasm/index.html?auto=drive` (or `walk`, `rampage`) runs scripted input without pointer lock,
 for automated checks. `?tp=x,z,yaw` starts the player somewhere else, and `?tp=x,z,yaw,1` also parks

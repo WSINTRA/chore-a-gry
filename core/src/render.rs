@@ -1252,7 +1252,7 @@ mod tests {
             geos.map(|g| (g.v.len(), g.t.len(), g.v.iter().map(|v| (v.position.x as f64 + 3.0 * v.position.y as f64 + 7.0 * v.position.z as f64 + 11.0 * v.tex_coord.x as f64).to_bits()).fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b)))).collect::<Vec<_>>()
         };
         // the whole planned heartland, and a few blocks of the procedural land round it
-        use crate::plan::{H as PH, I0, J0, W as PW};
+        use chore_map::plan::{H as PH, I0, J0, W as PW};
         for ci in I0 - 3..I0 + PW + 1 {
             for cj in J0 - 3..J0 + PH + 3 {
                 let (a, b) = (crate::town::gen_cell(ci, cj), crate::town::gen_cell(ci, cj));

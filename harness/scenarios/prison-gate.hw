@@ -1,4 +1,4 @@
-# HMP North Sands' gatehouse on the Coast Road (core/src/town/gatehouse.rs, assets/prison_gate.py), where scene 01 opens: from across the road, close on the arch and gates, the visitors' door and sign, down the wall, and from the air, at dawn (the release hour), noon, dusk and night (the WebGL client keeps its one light)
+# HMP North Sands' gatehouse on the Coast Road (map/src/town/gatehouse.rs, assets/prison_gate.py), where scene 01 opens: from across the road, close on the arch and gates, the visitors' door and sign, down the wall, and from the air, at dawn (the release hour), noon, dusk and night (the WebGL client keeps its one light)
 seed 7
 hud off
 tp 116 -2135 1.57

@@ -126,7 +126,7 @@ const SPOTS = {
   'fair-crowd': { what: 'The Fair Field at 12:00 with the dealers and 40 more people, 3 traps', steps: 'time 12; place fair field; wait 4; lineup; ' + Array.from({ length: 40 }, (_, i) => `ped ${i * 7}`).join('; ') + '; traffic trap 3; wait 1; orbit 160 16 5 1.5; wait 2' },
   'harbour-dusk': { what: 'The harbour and the docks at golden hour (19:30): water, reflections, cranes', steps: 'time 19.5; tp 120 -880 3.14; wait 5; photo 100 4 -895 180 0 -945; wait 2' },
   'sea-front-fret': { what: 'The Front and the pier, 6:30, thick sea fret', steps: 'time 6.5; gfx fog 4; tp 176 -440 3.142; wait 4; orbit 180 9 2.6 1.8; wait 2' },
-  // the farmland, for the field hedges (core/src/town/hedge.rs): along them close to, and over them
+  // the farmland, for the field hedges (map/src/town/hedge.rs): along them close to, and over them
   'farm-hedges': { what: 'Cob Close\'s hedge from Garth Road, and the fields of Whinney Ings behind, 6:30', steps: 'time 6.5; tp -176 452 1.571; wait 4; orbit 200 9 1.7 1.2; wait 2' },
   'farm-lane': { what: 'A hedgerow lane under Hagg Wood at 15:30, looking along the hedges', steps: 'time 15.5; tp -1782 -760 3.14; wait 4; orbit 180 8 1.8 1.3; wait 2' },
   'farm-aerial': { what: 'The fields west of the bypass from 120 m, 13:00', steps: 'time 13; tp -900 600 0; wait 4; aerial 120 90 315; wait 3' },

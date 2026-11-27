@@ -9,7 +9,7 @@ in [README.md](README.md); the summary is `harness/tasks/sweep1.md`.
   wreck's tint) and `webgpu/src/mats.rs` (a burnt finish: rust, grey primer, scorched edges, high
   roughness). Fixed when: the wreck shows its body lines and a burnt finish in that shot. Size S.
   Priority Med. Done: a generated burnt finish at the end of the slots, `T_BURNT`
-  (`core/src/tex/decals.rs` `burnt_tile`: soot near black, rust from dark brown to orange in
+  (`map/src/tex/decals.rs` `burnt_tile`: soot near black, rust from dark brown to orange in
   patches and runs, the paint burnt back to grey primer and zinc in places with scorched brown
   round it, a roughness of its own per texel). The client's `Mat::Burnt` (`webgpu/src/mats.rs`)
   was the car's atlas times near black; it is now that finish on the model's own unwrap, over the

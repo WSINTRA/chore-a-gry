@@ -129,7 +129,7 @@ saved in localStorage; the title screen has a reset.
   the skip hire and the boxing club, have boards. `gang threat`. Scenario `gang`. Still wanted:
   the lieutenants as people in the story, the boxing club as a venue with its own bill, the
   lookouts' phone as a prop, the threat spilling into what the estate's doors do (S14).
-- [x] **G15 The docks, Mallone's warehouse and stealth** (`core/src/docks.rs`, `stealth.rs`,
+- [x] **G15 The docks, Mallone's warehouse and stealth** (`map/src/docks.rs`, `stealth.rs`,
   `town/docks.rs`, `render/stealthgfx.rs`; `docs/STORY.md` 6.8, beats 9-10). The staithe redrawn
   in `network.txt` (Dock Road moved north, a `Staithe Road` lane down to the quay through the
   dock gate, the basin's edge a straight quay), `place docks "Mallone's Warehouse"` and `place

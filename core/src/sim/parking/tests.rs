@@ -490,3 +490,97 @@ fn a_car_up_on_the_pavement_leaves_room_to_walk_by() {
     assert!(looked > 40, "only {looked} cars up on the flags");
     assert!(bad.is_empty(), "{} of {looked} cars shut the pavement:\n{}", bad.len(), bad.join("\n"));
 }
+
+/// No car left at the kerb stands anywhere but at its own road's kerb: its outline out of every
+/// other road's carriageway and every junction (`Net::clearance`), and on its own road on its own
+/// side, clear of the middle (out at the kerb, or with two wheels up on the flags). (What else
+/// stands beside the roads: `town::graph::tests::nothing_stands_in_a_carriageway`, in
+/// `chore_map`.)
+#[test]
+fn kerb_cars_keep_to_their_own_kerb() {
+    let n = roads::net();
+    let traffic = |e: &roads::Edge| e.class.traffic();
+    let outline = |x: f32, z: f32, h: f32, len: f32, w: f32| {
+        let (f, s) = ([h.sin(), h.cos()], [h.cos(), -h.sin()]);
+        let mut v = vec![];
+        for i in -2..=2 {
+            for j in [-1.0f32, 0.0, 1.0] {
+                v.push(add([x, z], add(mul(f, len * 0.5 * i as f32 / 2.0), mul(s, w * 0.5 * j))));
+            }
+        }
+        v
+    };
+    let mut bad: Vec<String> = vec![];
+    let mut kerb = 0;
+    for e in 0..n.edges.len() as u32 {
+        let own = &n.edges[e as usize];
+        for sp in edge_spots(e) {
+            kerb += 1;
+            let spec = sp.kind.spec();
+            let pts = outline(sp.x, sp.z, sp.h, spec.len - 0.1, spec.w - 0.1);
+            let others = pts.iter().map(|q| n.clearance(*q, |ed| traffic(ed) && !std::ptr::eq(ed, own), |c| c.half())).fold(f32::MAX, f32::min);
+            if others < 0.0 {
+                bad.push(format!("a {:?} at the kerb of {} {:.2} m into another road or a junction at {:.1}, {:.1}", sp.kind, n.name(e), -others, sp.x, sp.z));
+            }
+            let hit = n.nearest_where(sp.x, sp.z, 20.0, |k, _| k == e).expect("a kerb car by its road");
+            let near = hit.off.abs() - spec.w * 0.5;
+            if near < 0.2 {
+                bad.push(format!("a {:?} at the kerb of {} comes within {near:.2} m of its middle at {:.1}, {:.1}", sp.kind, n.name(e), sp.x, sp.z));
+            }
+        }
+    }
+    for b in &bad {
+        println!("{b}");
+    }
+    println!("{kerb} cars at the kerb; {} in a road", bad.len());
+    assert!(bad.is_empty(), "{} cars at the kerb stand in a carriageway", bad.len());
+}
+
+/// Every car left at the kerb of the whole network, by where it stands (so that the numbering of
+/// the edges does not come into it), hashed: where, which way, what, its colour, panel and wreck.
+fn kerb_hash() -> u64 {
+    let n = roads::net();
+    let mut v: Vec<KerbSpot> = (0..n.edges.len() as u32).flat_map(edge_spots).filter(|k| k.z < 2400.0).collect();
+    v.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.z.total_cmp(&b.z)));
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut put = |x: u64| h = (h ^ x).wrapping_mul(0x100_0000_01b3);
+    for k in &v {
+        [k.x, k.z, k.h].into_iter().for_each(|x| put(x.to_bits() as u64));
+        format!("{:?}", k.kind).bytes().for_each(|b| put(b as u64));
+        put(k.color as u64 ^ (k.panel as u64) << 24 ^ (k.wreck as u64) << 48);
+    }
+    put(v.len() as u64);
+    h
+}
+
+/// Run by `kerb_cars_are_stable_under_a_far_road` in a process of its own, with `roads::FAR_ROAD`
+/// put before the network: prints the number of edges and the kerb cars' hash.
+#[test]
+#[ignore]
+fn far_road_kerb_hash() {
+    println!("EDGES {} KERB {:016x}", roads::net().edges.len(), kerb_hash());
+}
+
+/// The cars left at the kerb do not hang on how the network's edges are numbered: with a road
+/// added 2.6 km off before everything else in `network.txt` (`roads::FAR_ROAD`, in a process of
+/// its own, as `town::graph::tests::placement_is_stable_under_a_far_road` does for the tiles),
+/// the same cars stand at the same kerbs (south of the far road).
+#[test]
+fn kerb_cars_are_stable_under_a_far_road() {
+    if std::env::var("CAG_TEST_NETWORK_BEFORE").is_ok() {
+        return;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "sim::parking::tests::far_road_kerb_hash", "--ignored", "--nocapture", "--test-threads", "1"])
+        .env("CAG_TEST_NETWORK_BEFORE", roads::FAR_ROAD)
+        .output()
+        .expect("the test binary runs again");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "the run with the far road failed: {text} {}", String::from_utf8_lossy(&out.stderr));
+    // (libtest prints the test's name before what it prints, on the same line)
+    let line = text.lines().find_map(|l| l.split("EDGES ").nth(1)).unwrap_or_else(|| panic!("the far road's run said nothing: {text}"));
+    let (edges, kerb) = line.split_once(" KERB ").unwrap();
+    let n = roads::net();
+    assert!(edges.parse::<usize>().unwrap() > n.edges.len(), "the far road numbered the edges afresh");
+    assert_eq!(kerb.trim(), format!("{:016x}", kerb_hash()), "a road 2.6 km off changed the cars at the kerbs");
+}

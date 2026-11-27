@@ -29,7 +29,7 @@ const client = 'webgpu'
 const PATROL = path.resolve(process.env.PATROL_OUT || path.join(HERE, 'out', 'patrol'))
 const OUT = path.dirname(PATROL)
 
-// ------------------------------------------------------------------ the map, read from core/map
+// ------------------------------------------------------------------ the map, read from map/data
 const r1 = (v) => Math.round(v * 10) / 10
 const r3 = (v) => Math.round(v * 1000) / 1000
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -40,7 +40,7 @@ const RANK = { dual: 9, a: 8, main: 7, street: 6, estate: 5, terrace: 4, alley: 
 const HALF = { dual: 3.6, a: 3.6, main: 4.2, street: 3.2, estate: 3.0, terrace: 2.6, alley: 1.6, lane: 2.0, track: 1.4, path: 1.0 }
 
 function readNetwork() {
-  const raw = fs.readFileSync(path.join(ROOT, 'core/map/network.txt'), 'utf8').split('\n')
+  const raw = fs.readFileSync(path.join(ROOT, 'map/data/network.txt'), 'utf8').split('\n')
   const lines = []
   for (const l of raw) {
     const t = l.replace(/#.*/, '')
@@ -65,9 +65,9 @@ function readNetwork() {
   return net
 }
 
-// the plan's heights (core/map/height.txt: 80 m blocks from x -2800, z -1680), for steep roads
+// the plan's heights (map/data/height.txt: 80 m blocks from x -2800, z -1680), for steep roads
 function readHeights() {
-  const rows = fs.readFileSync(path.join(ROOT, 'core/map/height.txt'), 'utf8').split('\n').filter((l) => /^\s*-?\d/.test(l)).map((l) => l.trim().split(/\s+/).map(Number))
+  const rows = fs.readFileSync(path.join(ROOT, 'map/data/height.txt'), 'utf8').split('\n').filter((l) => /^\s*-?\d/.test(l)).map((l) => l.trim().split(/\s+/).map(Number))
   return (x, z) => {
     const fx = (x + 2800) / 80 - 0.5, fz = (z + 1680) / 80 - 0.5
     const i = Math.max(0, Math.min(rows[0].length - 2, Math.floor(fx))), j = Math.max(0, Math.min(rows.length - 2, Math.floor(fz)))
