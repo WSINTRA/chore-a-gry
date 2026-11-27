@@ -1647,7 +1647,8 @@ cut look
         );
         assert!(s.issues.is_empty(), "{:?}", s.issues);
         let looks: Vec<&Look> = s.cast.iter().map(|c| &c.look).collect();
-        assert_eq!(looks, vec![&Look::Player, &Look::Ped(crate::sim::NAMED_LOOK | 1), &Look::Cop(1), &Look::Ped(24), &Look::None]);
+        use crate::look::{CastId, Look as L};
+        assert_eq!(looks, vec![&Look::Player, &Look::Wears(L::Cast(CastId::Sophi)), &Look::Wears(L::Bobby(1)), &Look::Wears(L::from_u32(24)), &Look::None]);
         let k = s.cast("sophi").unwrap();
         assert_eq!((k.name.as_str(), k.voice.as_str(), k.colour.as_str(), k.line), ("Sophi", "me", "#ff0000", 2));
         let w = s.word("gry").unwrap();
