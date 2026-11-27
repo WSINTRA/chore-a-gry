@@ -17,6 +17,7 @@ pub(in crate::town) use kit::{Bays, SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
 
 mod busstation;
 mod cemetery;
+mod chippy;
 mod church;
 mod field;
 mod football;
@@ -40,7 +41,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &field::KIND,
     &PlaceKind { name: "pub", ..PlaceKind::FREE_SITE },
     &postoffice::KIND,
-    &PlaceKind { name: "chippy", ..PlaceKind::FREE_SITE },
+    &chippy::KIND,
     &shops::KIND,
     &PlaceKind { name: "supermarket", ..PlaceKind::SITE },
     &PlaceKind { name: "power", sign: Some((3, Some("Beckfoot Works"))), ..PlaceKind::SITE },
@@ -243,14 +244,6 @@ pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     let c = *c;
     match lm.kind {
         Kind::Pub => super::pubs::pub_cell(g, &c, &lm.name),
-        Kind::Chippy => centre_block(g, &c, Some(F_SHOP_CHIPPY)),
-        _ => {}
-    }
-    // its name, where the builder has not written it up itself
-    match lm.kind {
-        Kind::Chippy => {
-            g.name_board(&c, &lm.name, -6.0, -30.7, 0x1f3a2c, 0xe8d9a0);
-        }
         _ => {}
     }
 }
