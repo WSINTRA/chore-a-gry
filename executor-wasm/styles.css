@@ -79,7 +79,9 @@ canvas:not(#map):not(#perfg) { position:fixed !important; inset:0; width:100vw !
 #work.yard { border-left-color:#4fd27f; background:rgba(10,30,20,.78); }
 #work.yard h3 { color:#6fe398; }
 #work.yard #worknote { color:#fff; opacity:.9; }
-#workhint { margin-top:6px; font-size:13px; opacity:.7; letter-spacing:.5px; }
+/* (it stays in sight at the foot of the list when the list is cut short and scrolls: on a solid
+   strip, the text dimmed rather than the strip) */
+#workhint { position:sticky; bottom:-12px; margin:6px -16px -12px; padding:6px 16px 10px; background:rgb(22,24,38); font-size:13px; color:rgba(255,255,255,.7); letter-spacing:.5px; }
 #banner { position:absolute; left:50%; top:23%; transform:translateX(-50%); text-align:center; display:none; background:rgba(13,16,32,.72); padding:10px 28px 12px; border-radius:12px; text-shadow:none; max-width:80vw; }
 #banner h2 { margin:0; font-size:40px; font-style:italic; font-weight:900; letter-spacing:1px; color:#8dffb0; }
 #banner.bad h2 { color:#ff5d6d; }
@@ -234,6 +236,39 @@ body.fset #sobj { visibility:hidden; }
   #more summary { margin:0 auto; }
   #go { min-width:0; width:100%; max-width:320px; }
 }
+
+/* the controller (executor-wasm/gamepad.js). While the pad is the device last used (body.pad) the
+   keys' prompts give way to the pad's: `.k-only` is the keyboard's, `.p-only` the pad's, and a key
+   cap with a `data-pad` draws that button in its place: A B X Y as letters in coloured circles,
+   the shoulders, triggers, sticks and View / Menu as grey pills, the d-pad as an arrow in a square.
+   (Plain letters and shapes, no maker's button art.) */
+body.pad .k-only { display:none !important; }
+body:not(.pad) .p-only { display:none !important; }
+body.pad kbd[data-pad] { font-size:0 !important; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; vertical-align:middle; }
+body.pad kbd[data-pad]::before { content:attr(data-pad); display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:1.6em; height:1.6em; padding:0 .3em;
+  font:800 15px/1 system-ui,-apple-system,"Segoe UI",sans-serif; letter-spacing:0; color:#fff; text-shadow:none; background:#3b3f4a; border:1.5px solid rgba(255,255,255,.75); border-radius:7px; }
+body.pad kbd[data-pad=""]::before { content:none; }
+body.pad kbd[data-pad="A"]::before, body.pad kbd[data-pad="B"]::before, body.pad kbd[data-pad="X"]::before, body.pad kbd[data-pad="Y"]::before { border-radius:50%; padding:0; width:1.6em; border-color:rgba(0,0,0,.35); }
+body.pad kbd[data-pad="A"]::before { background:#3f9d3b; }
+body.pad kbd[data-pad="B"]::before { background:#c93a2e; }
+body.pad kbd[data-pad="X"]::before { background:#2f6fd0; }
+body.pad kbd[data-pad="Y"]::before { background:#e0ac17; color:#1a1400; }
+body.pad kbd[data-pad="↑"]::before, body.pad kbd[data-pad="↓"]::before, body.pad kbd[data-pad="←"]::before, body.pad kbd[data-pad="→"]::before, body.pad kbd[data-pad="↕"]::before { background:#22252c; border-radius:4px; font-size:14px; }
+#prompt kbd[data-pad], #work li kbd[data-pad], #choices li kbd[data-pad], #fkeys kbd[data-pad] { margin-right:8px; }
+body.pad #fkeys kbd[data-pad]::before { font-size:11px; }
+/* the game's own words that name a key ("SPACE SKIPS"): on the keyboard just the word */
+kbd.kw { font:inherit; background:none; color:inherit; padding:0; margin:0; border:0; }
+/* a list chosen from on the pad: the focused row, which shows A in place of its number */
+body.pad #work li.pfocus, body.pad #choices li.pfocus { outline:2px solid #f3c13a; outline-offset:2px; background:rgba(243,193,58,.16); border-radius:6px; }
+/* the menu: the item the pad is on, and its glyph on PLAY / RESUME */
+body.pad #menu .pfocus { outline:3px solid var(--cream); outline-offset:4px; }
+body.pad #go[data-pad]::before { content:attr(data-pad); display:inline-flex; align-items:center; justify-content:center; width:1.3em; height:1.3em; margin-right:.45em; border-radius:50%; background:#3f9d3b; color:#fff; font-size:.85em; vertical-align:.08em; }
+#padset { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:10px 0 0; font-size:15px; }
+#padset label { display:flex; align-items:center; gap:8px; }
+#padset input { accent-color:var(--sign); width:140px; }
+#padset button { font:inherit; font-size:15px; color:var(--cream); background:rgba(var(--dusk),.62); border:1px solid rgba(244,234,210,.45); border-radius:4px; padding:3px 10px; cursor:pointer; }
+#menu #padset .pfocus { outline:3px solid var(--cream); outline-offset:3px; }
+
 /* the frame-time overlay (?perf=1, the key left of 1: main.js, `perf`) */
 #perf { position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:7; pointer-events:none; display:none; background:rgba(8,10,20,.72); border-radius:6px; padding:6px 8px 8px; color:#e8e8e8; }
 #perf pre { margin:0 0 5px; font:11px/1.35 ui-monospace,Menlo,monospace; white-space:pre-wrap; width:300px; }

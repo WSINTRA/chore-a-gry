@@ -416,8 +416,9 @@ impl App {
         let pressed = std::mem::take(&mut self.pressed) | js::pressed();
         let has = |b: u32| keys & b != 0;
         let mut inp = Input {
-            fwd: has(js::K_W) as i32 as f32 - has(js::K_S) as i32 as f32,
-            strafe: has(js::K_D) as i32 as f32 - has(js::K_A) as i32 as f32,
+            // the keys' -1/0/1 and a controller's analogue stick or triggers (js::axis), together
+            fwd: (has(js::K_W) as i32 as f32 - has(js::K_S) as i32 as f32 + js::axis(js::AXIS_FWD)).clamp(-1.0, 1.0),
+            strafe: (has(js::K_D) as i32 as f32 - has(js::K_A) as i32 as f32 + js::axis(js::AXIS_STRAFE)).clamp(-1.0, 1.0),
             sprint: has(js::K_SHIFT),
             jump: has(js::K_SPACE),
             fire: has(js::K_FIRE),

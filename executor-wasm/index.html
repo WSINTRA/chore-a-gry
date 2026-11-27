@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Chore-A-Gry</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="beta.css" />
     <script type="module" defer src="main.js"></script>
   </head>
   <body>
@@ -26,7 +27,7 @@
         <div class="fside" id="fme"><b>LADJO</b><div class="bar"><div></div></div></div>
         <div class="fside" id="ffoe"><b></b><div class="bar"><div></div></div></div>
         <div id="fmid">
-          <div id="fkeys"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</div>
+          <div id="fkeys"><span class="k-only"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</span><span class="p-only"><kbd data-pad="RT">RT</kbd>jab <kbd data-pad="RB">RB</kbd>+<kbd data-pad="RT">RT</kbd>hook <kbd data-pad="LT">LT</kbd>cross <kbd data-pad="RB">RB</kbd>+<kbd data-pad="LT">LT</kbd>body <kbd data-pad="A">A</kbd>guard <kbd data-pad="B">B</kbd>slip (stick a side, alone a duck) <kbd data-pad="Y">Y</kbd>shove <kbd data-pad="R3">R3</kbd>square up / stand down</span></div>
           <div id="fbout"></div>
         </div>
       </div>
@@ -85,32 +86,25 @@
         <h1 class="logo"><span class="mast">Chore-A-Gry</span><span class="strap">Skelby &middot; the late nineties</span></h1>
         <p class="gloss">Angloromani for &ldquo;steal a horse&rdquo;</p>
         <button id="go" type="button">LOADING…</button>
-        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse, on a browser with WebGPU.</p>
-        <div id="keys" class="keys">
-          <b>W A S D, mouse</b><span>Walk, and look round</span>
-          <b>F</b><span>Up on the horse and trap, or into a motor &nbsp;·&nbsp; F again gets down</span>
-          <b>On the trap</b><span>W trots &nbsp;·&nbsp; Shift canters while his wind lasts &nbsp;·&nbsp; Space pulls him up</span>
-          <b>Talking</b><span>Walk up to someone &nbsp;·&nbsp; 1 – 4 answers &nbsp;·&nbsp; Space skips a scene</span>
-          <b>M &nbsp;·&nbsp; Esc</b><span>The map of Skelby &nbsp;·&nbsp; pause</span>
+        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse or a controller, on a browser with WebGPU.</p>
+        <!-- the controls, the keyboard's (.k-only) and the controller's (.p-only, shown in their place
+             while the pad is in use: gamepad.js), drawn from the one table in controls.js -->
+        <div id="padkeys" class="keys p-only"></div>
+        <div id="padset" class="p-only">
+          <label for="padlook">Look speed <input id="padlook" type="range" min="0.3" max="2.5" step="0.1" value="1" /> <output id="padlookv">1.0×</output></label>
+          <button id="padinvert" type="button">Invert look: off</button>
+          <button id="padrumble" type="button">Rumble: on</button>
         </div>
+        <div id="keys" class="keys k-only"></div>
         <details id="more">
           <summary>More controls</summary>
-          <div class="keys">
-            <b>Shift</b><span>Run while your breath lasts (the white bar) &nbsp;·&nbsp; in a car, Space is the handbrake</span>
-            <b>Space</b><span>Jump: over a garden wall or a bonnet, onto a wall, a car roof or a shed, and run along it</span>
-            <b>Z</b><span>Roll: left with A, right with D, else forward (or tap A or D twice)</span>
-            <b>1 – 4 at a board</b><span>Take work &nbsp;·&nbsp; boards are the blue squares on the map, the wagon is gold</span>
-            <b>X twice</b><span>Jack the current job in</span>
-            <b>R &nbsp;·&nbsp; N</b><span>In a motor: the radio off and on &nbsp;·&nbsp; the next track</span>
-            <b>T</b><span>Throw a bolt where you look, to draw someone off</span>
-            <b>Fists</b><span>Left click jab, Shift + left click hook &nbsp;·&nbsp; right click cross, Shift + right click body shot</span>
-            <b>Q / Space / C / V</b><span>Square up to a man (Q again stands down) &nbsp;·&nbsp; hold Space for a guard &nbsp;·&nbsp; C slips (with A or D) or ducks &nbsp;·&nbsp; V shoves</span>
-            <b>F at a ring</b><span>Take a fair fight for the purse: the Fair Field and behind the pubs</span>
-            <b>1 – 4 / Wheel</b><span>A gun, if you have found one (pistol, SMG, shotgun, launcher) &nbsp;·&nbsp; left click fires &nbsp;·&nbsp; G puts it away</span>
-          </div>
+          <div class="keys p-only"></div>
+          <div class="keys k-only"></div>
         </details>
         <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
         <p class="credits">Story, voices and music by the author &nbsp;·&nbsp; some models from Blend Swap (CC BY), textures from Poly Haven and ambientCG (CC0) &nbsp;·&nbsp; <a href="assets/CREDITS.txt" target="_blank" rel="noopener">Credits</a></p>
+        <!-- the beta's row: feedback, debug info, credits, the save to a file and back, the version (beta.js) -->
+        <div id="beta"></div>
         <button id="reset" type="button">Reset saved progress</button>
       </div>
     </div>

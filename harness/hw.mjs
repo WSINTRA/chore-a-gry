@@ -10,7 +10,7 @@
 //   node hw.mjs do "<step>; <step>; ..."   run steps given on the command line
 //   node hw.mjs serve [port]               serve the game for playing by hand
 //
-// Options for run/do: --size 1280x720  --name <out folder>  --headed
+// Options for run/do: --size 1280x720  --name <out folder>  --headed  --browser firefox|webkit
 // (the game is the WebGPU client; runs write to out/webgpu/<scenario>/. `--client webgpu` is still
 // taken, for old command lines; the WebGL client is retired)
 // The server, the browser, the steps and the snapshot are lib/serve.mjs, browser.mjs, steps.mjs
@@ -73,17 +73,34 @@ async function build(withTests, iterate) {
   if (withTests && !(await coreTests())) return false
   // the client is its own cargo workspace (see README.md)
   if (!run('wasm-pack', ['build', '--target', 'web', ...(iterate ? ['--profile', 'iterate'] : ['--release']), '--out-dir', path.join(WEB, 'pkg-webgpu')], path.join(ROOT, 'webgpu'))) return false
+  stampVersion()
   return true
+}
+
+// The build's version, which the page shows (executor-wasm/beta.js): pkg-webgpu/version.json with
+// the beta's number from executor-wasm/config.js and the commit and its date from git, or, where
+// there is no git (the build machine's copy), from CAG_GIT ("<hash> <date> [dirty]", which
+// harness/remote.sh passes). `dirty`: built with changes not yet committed.
+function stampVersion() {
+  const beta = Number((/export const BETA = (\d+)/.exec(fs.readFileSync(path.join(PAGE, 'config.js'), 'utf8')) || [])[1] || 0)
+  const git = (...args) => { const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null }
+  let [hash, date, dirty] = ['unknown', '', false]
+  const head = git('rev-parse', '--short', 'HEAD')
+  if (head) [hash, date, dirty] = [head, git('log', '-1', '--format=%cs'), !!git('status', '--porcelain', '--untracked-files=no')]
+  else if (process.env.CAG_GIT) { const [h, d, x] = process.env.CAG_GIT.split(' '); [hash, date, dirty] = [h || 'unknown', d || '', x === 'dirty'] }
+  const v = { beta, hash, date, dirty, built: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC' }
+  fs.writeFileSync(path.join(WEB, 'pkg-webgpu', 'version.json'), JSON.stringify(v) + '\n')
+  console.log(`version: Beta ${beta} · ${hash}${dirty ? '+' : ''} · ${date}`)
 }
 
 // ------------------------------------------------------------------ runner
 async function runScenario(browser, base, name, steps, size) {
-  const rel = `webgpu/${name}`
+  const rel = browserName === 'chromium' ? `webgpu/${name}` : `webgpu-${browserName}/${name}`
   const dir = path.join(OUT, rel)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const page = await browser.newPage({ viewport: size })
-  const report = { scenario: name, client: 'webgpu', started: new Date().toISOString(), size, shots: [], states: [], checks: [], console: [], failed: false }
+  const report = { scenario: name, client: 'webgpu', browser: browserName, started: new Date().toISOString(), size, shots: [], states: [], checks: [], console: [], failed: false }
   onErrors(page, (t) => report.console.push(t.slice(0, 400)), (e) => report.console.push('PAGEERROR ' + e.slice(0, 600)))
 
   report.loadSeconds = await openGame(page, base, { query: quality ? 'quality=' + quality : '', timeout: 120000 })
@@ -175,7 +192,7 @@ async function runScenario(browser, base, name, steps, size) {
   if (fps.length) report.fps = { mean: Math.round(fps.reduce((a, b) => a + b, 0) / fps.length), min: Math.min(...fps) }
   fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2))
   await page.close()
-  console.log(`${report.failed ? 'FAILED' : 'ok'}  ${name} [webgpu${report.fps ? ` ${report.fps.mean} fps mean, ${report.fps.min} min` : ''}]: ${report.shots.length} shots, ${report.checks.filter((c) => c.ok).length}/${report.checks.length} checks, ${report.console.length} errors -> ${dir}`)
+  console.log(`${report.failed ? 'FAILED' : 'ok'}  ${name} [webgpu${browserName === 'chromium' ? '' : ' ' + browserName}${report.fps ? ` ${report.fps.mean} fps mean, ${report.fps.min} min` : ''}]: ${report.shots.length} shots, ${report.checks.filter((c) => c.ok).length}/${report.checks.length} checks, ${report.console.length} errors -> ${dir}`)
   for (const c of report.console) console.log('  ! ' + c)
   return report
 }
@@ -186,6 +203,13 @@ const { argv, flag, has } = options()
 const quality = flag('quality', process.env.HW_QUALITY || '')
 // --uncapped: let the browser draw as fast as it can, to measure what a frame costs
 const uncapped = has('uncapped')
+// --browser chromium|firefox|webkit (or HW_BROWSER): which browser runs it; not Chromium's runs
+// write to out/webgpu-<browser>/
+const browserName = flag('browser', process.env.HW_BROWSER || 'chromium')
+// (read before the rest of the words are taken as scenarios)
+const headed = has('headed')
+const [w, h] = flag('size', '1280x720').split('x').map(Number)
+const outName = flag('name', null)
 const [command, ...rest] = argv
 const server = (port) => serve({ port, web: WEB, mounts: { '/__out/': OUT } })
 
@@ -202,14 +226,11 @@ if (command === 'build') {
   const { port } = await server(Number(rest[0] || 4173))
   console.log(`http://127.0.0.1:${port}  (ctrl-c to stop)`)
 } else if (command === 'run' || command === 'do') {
-  const headed = has('headed')
-  const [w, h] = flag('size', '1280x720').split('x').map(Number)
-  const outName = flag('name', null)
   const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')) }] : rest.map((s) => ({ name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(fs.readFileSync(findScenario(s), 'utf8')) }))
   if (!jobs.length) { console.error('nothing to run'); process.exit(2) }
   needBuild(WEB)
   const { server: srv, base } = await server()
-  const browser = await launch({ headed, uncapped })
+  const browser = await launch({ headed, uncapped, browser: browserName })
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)
