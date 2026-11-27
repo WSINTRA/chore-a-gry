@@ -15,6 +15,7 @@ pub(in crate::town) use kind::At;
 pub(in crate::town) use kit::{Bays, SiteKit, FAR_BRICK, FAR_SLATE, FAR_STONE};
 
 mod busstation;
+mod camp;
 mod cemetery;
 mod chippy;
 mod church;
@@ -57,7 +58,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &station::KIND,
     &PlaceKind { name: "farm", track: Track::Yard, sign: Some((6, None)), reach: 60.0, ..PlaceKind::NAME },
     &PlaceKind { name: "green", ..PlaceKind::NAME },
-    &PlaceKind { name: "camp", ..PlaceKind::NAME },
+    &camp::KIND,
     &PlaceKind { name: "bridge", ..PlaceKind::NAME },
     &PlaceKind { name: "place", ..PlaceKind::NAME },
     &PlaceKind { name: "hide", ..PlaceKind::NAME },
