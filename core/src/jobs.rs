@@ -26,8 +26,17 @@ mod run;
 pub const CAMP_BOARD: (f32, f32) = (-57.5, -51.5);
 /// Where a vehicle pulls up beside the green.
 pub(crate) const CAMP_KERB: (f32, f32) = (-75.0, -44.0);
-/// Kerb slots beside the green for the vehicles you own: hot hatch, van, 4x4.
+/// Kerb slots beside the green for the vehicles you own: scrambler, van, 4x4 (the middle of a
+/// car parked there; the bike stands `BIKE_IN` nearer the kerb).
 const CAMP_SLOTS: [(f32, f32); 3] = [(-75.0, -22.0), (-75.0, -34.0), (-75.0, -52.0)];
+/// How much nearer the kerb than a car's middle his bike stands, on its stand, leaning toward
+/// the pavement: it is 0.8 m wide, not 1.7.
+const BIKE_IN: f32 = 1.0;
+/// Where his own scrambler stands at the start: at the kerb of Garth Road beside him (a car's
+/// place there is x = -75), facing south.
+pub(crate) const START_BIKE: (f32, f32) = (-75.0 + BIKE_IN, 16.0);
+/// His bike's plastics: the scramblers' loud red (`scramblers::MOTO_COLORS`).
+pub(crate) const OWN_BIKE_COLOR: u32 = crate::scramblers::MOTO_COLORS[1];
 
 pub(crate) const TIERS: [(&str, i32); 5] = [("New face", 0), ("Known face", 15), ("Grafter", 45), ("Trusted hand", 100), ("Good name", 200)];
 
@@ -35,7 +44,7 @@ pub(crate) fn tier_of(rep: i32) -> usize {
     TIERS.iter().rposition(|t| rep >= t.1).unwrap_or(0)
 }
 
-pub(crate) const OWN_HATCH: u8 = 1;
+pub(crate) const OWN_BIKE: u8 = 1;
 pub(crate) const OWN_VAN: u8 = 2;
 pub(crate) const OWN_JEEP: u8 = 4;
 pub(crate) const UP_SPRINGS: u8 = 1;
@@ -190,7 +199,7 @@ pub struct Jobs {
     /// the fair): each stands where it was left until nobody can see it, then goes
     /// (`Sim::job_leave`). `true`: it is the player's cob, who is not on his tether meanwhile.
     pub(crate) left: Vec<(u32, bool)>,
-    /// The player's own vehicles, by car id: the slot each fills (1 hot hatch, 2 van, 3 4x4).
+    /// The player's own vehicles, by car id: the slot each fills (1 scrambler, 2 van, 3 4x4).
     /// They are never tidied away. Asked by car (`own_of`), never walked.
     own: std::collections::BTreeMap<u32, u8>,
 }
@@ -201,7 +210,7 @@ impl Default for Jobs {
             active: None,
             rep: 0,
             done: 0,
-            owned: OWN_HATCH,
+            owned: OWN_BIKE,
             upgrades: 0,
             kit: 0,
             at_board: None,
@@ -398,15 +407,18 @@ impl Sim {
 
     fn own_kind(slot: u8) -> CarKind {
         match slot {
-            1 => CarKind::Sports,
+            1 => CarKind::Moto,
             2 => CarKind::Van,
             _ => CarKind::Jeep,
         }
     }
 
-    /// Parks an owned vehicle in its slot beside the green (replacing a lost or wrecked one).
+    /// Parks an owned vehicle in its slot beside the green (replacing a lost or wrecked one);
+    /// the bike nearer the kerb, on its stand.
     fn park_owned(&mut self, slot: u8) {
+        let kind = Self::own_kind(slot);
         let (x, z) = CAMP_SLOTS[slot as usize - 1];
+        let x = if kind == CarKind::Moto { x + BIKE_IN } else { x };
         let pid = self.player.car;
         if let Some(c) = self.cars.iter_mut().find(|c| self.jobs.own_of(c.id) == slot && !c.wreck && c.burn < 0.0) {
             if Some(c.id) == pid {
@@ -420,8 +432,8 @@ impl Sim {
             }
         }
         self.cars.retain(|c| !c.dead);
-        let color = [0xb01c1c, 0xe8e6de, 0x1f4a34][slot as usize - 1];
-        let id = self.spawn_car(Self::own_kind(slot), x, z, 0.0, color);
+        let color = [OWN_BIKE_COLOR, 0xe8e6de, 0x1f4a34][slot as usize - 1];
+        let id = self.spawn_car(kind, x, z, 0.0, color);
         let tune = self.jobs.upgrades & UP_TUNE != 0;
         let c = self.cars.iter_mut().find(|c| c.id == id).unwrap();
         self.jobs.set_own(c.id, slot);
@@ -457,7 +469,7 @@ impl Sim {
                 "cash" => self.player.cash = v.parse().unwrap_or(0),
                 "rep" => self.jobs.rep = v.parse().unwrap_or(0),
                 "done" => self.jobs.done = v.parse().unwrap_or(0),
-                "own" => self.jobs.owned = v.parse::<u8>().unwrap_or(0) | OWN_HATCH,
+                "own" => self.jobs.owned = v.parse::<u8>().unwrap_or(0) | OWN_BIKE,
                 "up" => self.jobs.upgrades = v.parse().unwrap_or(0),
                 "kit" => self.jobs.kit = v.parse().unwrap_or(0),
                 "disc" => {
@@ -484,7 +496,7 @@ impl Sim {
         let j = &mut self.jobs;
         j.rep = 0;
         j.done = 0;
-        j.owned = OWN_HATCH;
+        j.owned = OWN_BIKE;
         j.upgrades = 0;
         j.kit = 0;
         j.offers_key.0 = i32::MAX;
@@ -1541,14 +1553,14 @@ mod tests {
         let saved = s.save_string();
         let mut t = Sim::new(32);
         t.load_progress(&saved);
-        assert_eq!((t.player.cash, t.jobs.rep, t.jobs.done, t.jobs.owned, t.jobs.upgrades), (1234, 50, 9, OWN_HATCH | OWN_VAN, UP_TUNE));
+        assert_eq!((t.player.cash, t.jobs.rep, t.jobs.done, t.jobs.owned, t.jobs.upgrades), (1234, 50, 9, OWN_BIKE | OWN_VAN, UP_TUNE));
         assert!(t.cars.iter().any(|c| t.jobs.own_of(c.id) == 2 && c.boost > 0.0));
         assert_eq!(t.jobs.kit, KIT_PAINT);
         assert_eq!(t.tier(), 2);
         t.load_progress("rubbish");
         assert_eq!(t.player.cash, 1234);
         t.reset_progress();
-        assert_eq!((t.player.cash, t.jobs.rep, t.jobs.owned), (0, 0, OWN_HATCH));
+        assert_eq!((t.player.cash, t.jobs.rep, t.jobs.owned), (0, 0, OWN_BIKE));
     }
 
     #[test]
@@ -1562,8 +1574,35 @@ mod tests {
         s.cars[i].z = 600.0;
         run(&mut s, 3.0);
         assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 2), "own van was removed");
-        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 1), "own hatch was removed");
+        assert!(s.cars.iter().any(|c| s.jobs.own_of(c.id) == 1), "own bike was removed");
         assert!(s.jobs.active.is_some(), "job van was removed");
+    }
+
+    /// His own vehicle at the start is a scrambler at the kerb of Garth Road; left far off, the
+    /// yard brings it round to the green as a bike, at the kerb on its stand, and it is his.
+    #[test]
+    fn his_own_bike_starts_at_the_kerb_and_is_brought_round_as_a_bike() {
+        let mut s = Sim::new(34);
+        let own = |s: &Sim| s.cars.iter().filter(|c| s.jobs.own_of(c.id) == 1).map(|c| (c.id, c.kind, c.x, c.z)).collect::<Vec<_>>();
+        let v = own(&s);
+        assert_eq!(v.len(), 1, "one own vehicle at the start");
+        assert_eq!(v[0].1, CarKind::Moto);
+        assert!((v[0].2 - START_BIKE.0).abs() < 0.01 && (v[0].3 - START_BIKE.1).abs() < 0.01, "start bike at {:.1},{:.1}", v[0].2, v[0].3);
+        let i = s.car_index(v[0].0).unwrap();
+        (s.cars[i].x, s.cars[i].z) = (-900.0, 600.0);
+        assert!(s.yard_items().contains(&Yard::Recall), "the yard does not offer to bring it round");
+        s.player.cash = 100;
+        s.yard_buy(Yard::Recall);
+        assert_eq!(s.player.cash, 100 - yard_price(Yard::Recall));
+        run(&mut s, 1.0);
+        let v = own(&s);
+        assert_eq!(v.len(), 1, "one own vehicle after bringing it round");
+        assert_eq!(v[0].1, CarKind::Moto);
+        let (x, z) = CAMP_SLOTS[0];
+        assert!((v[0].2 - (x + BIKE_IN)).abs() < 0.05 && (v[0].3 - z).abs() < 0.05, "brought round to {:.1},{:.1}", v[0].2, v[0].3);
+        let c = &s.cars[s.car_index(v[0].0).unwrap()];
+        assert!((c.lean - crate::sim::moto::STAND_LEAN).abs() < 0.02, "not on its stand: lean {:.2}", c.lean);
+        assert!(!s.yard_items().contains(&Yard::Recall));
     }
 }
 

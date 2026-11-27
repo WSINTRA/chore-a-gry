@@ -1,7 +1,8 @@
 # Car boot run: your own money buys the stock, a market pitch elsewhere buys it for more
 rep 20
 cash 100
-tp -71.6 16 0
+spawn sports at -75 24 0
+tp -71.6 24 0
 tap f
 until in_car == true 4
 job start boot 1

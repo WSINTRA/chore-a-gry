@@ -1,5 +1,6 @@
 # Giving a lift in your own motor: the passenger gets in, a knock costs patience, a smooth arrival pays
-tp -71.6 16 0
+spawn sports at -75 24 0
+tp -71.6 24 0
 tap f
 until in_car == true 4
 job start lift 2

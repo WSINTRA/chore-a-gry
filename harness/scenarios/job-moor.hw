@@ -3,7 +3,8 @@ rep 60
 job board camp
 job start moor 1
 until job == moor 4
-tp -71.6 16 0
+spawn sports at -75 24 0
+tp -71.6 24 0
 tap f
 until in_car == true 4
 job goto

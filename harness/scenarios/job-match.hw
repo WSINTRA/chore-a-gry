@@ -1,6 +1,7 @@
 # Match day: a fare from the Drovers Arms who has to be at Beck Lane for kick-off; he gets in, the clock runs, and he is put down at the ground among the crowd
 time 14
-tp -71.6 16 0
+spawn sports at -75 24 0
+tp -71.6 24 0
 tap f
 until in_car == true 4
 cartp lane -600 -116 3.1416

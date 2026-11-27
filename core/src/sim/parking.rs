@@ -474,7 +474,7 @@ impl Sim {
         cells.retain(|k, _| self.world.cells.contains_key(k));
         let (px, pz) = (self.player.x, self.player.z);
         let index: HashMap<u32, usize> = self.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
-        // the other cars standing about (a story's motor, the starter car, a spawned one; not the
+        // the other cars standing about (a story's motor, the start bike, a spawned one; not the
         // traffic): a kerb car never shares a place with one
         let others: Vec<[f32; 5]> = self.cars.iter().filter(|c| !c.kerb && !c.dead && c.driver != Driver::Ai && c.speed() < 0.5).map(|c| [c.x, c.z, c.h, c.off, c.rad]).collect();
         // a job's or a scene's vehicle (the chored gry's trap, a motor to fetch) gets room round
@@ -541,11 +541,11 @@ impl Sim {
     }
 
     /// Nothing solid (a lamp column, a wall), no bin or postbox, and not the kerb in front of the
-    /// starter car; and a car up on the pavement leaves somebody room to walk by it (P27: a
+    /// start bike; and a car up on the pavement leaves somebody room to walk by it (P27: a
     /// terrace's car two wheels up beside a meter cabinet at the back of the flags shut Forge
     /// Street's pavement).
     fn kerb_free(&self, sp: &KerbSpot) -> bool {
-        // keep the kerb ahead of the starter car clear so the first drive is not a crash
+        // keep the kerb ahead of the start bike clear so the first ride is not a crash
         if (sp.x + 74.0).abs() < 3.8 && (10.0..80.0).contains(&sp.z) {
             return false;
         }

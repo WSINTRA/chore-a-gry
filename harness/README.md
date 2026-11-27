@@ -342,8 +342,9 @@ first (`cartp lane <x> <z> <heading>` snaps to the nearest one going that way) a
 roads: Moor Road and the High Street (west to east along z = -560 or so), Staithe Bank, the Coast
 Road (north to south along x = 50..100), Langrigg Road (north to south along x = -900), Garth
 Road (x = -80, the start), the Skelby Bypass (south-west of the town, over Langrigg Road on a
-bridge at (-905, 548)). The player starts at (-72.7, 16) on Garth Road beside a parked hot hatch
-at (-75, 16). The Green, with the wagon and horse, is round (-40, -40). Horses: the player's cob
+bridge at (-905, 548)). The player starts at (-72.7, 16) on Garth Road beside his own scrambler (a red motocross bike,
+`CarKind::Moto`) on its stand at the kerb at (-74, 16); a scenario that wants a car there
+stands one ahead of it with `spawn sports at -75 24 0`. The Green, with the wagon and horse, is round (-40, -40). Horses: the player's cob
 (-52.5, -51.5) and a neighbour's skewbald mare (-21, -60) on The Green, a tethered cob on some
 greens and lane verges, loose cobs on Cob Close (-110, 456) and Lonnen Field (-1480, -440), five
 tethered at the Fair Field (-290, 432) and nine more in a line behind them, so that every coat
