@@ -164,7 +164,7 @@ pub fn far_ground_graph(p: &mut Parts, ci: i32, cj: i32, sink: f32) {
 }
 
 /// A speck of light for the far map's night: a small box at a point, `w` wide.
-fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
+pub(super) fn speck(g: &mut crate::meshgen::Geo, hex: u32, c: V3, w: f32) {
     far::col(g, hex).cuboid(c, v3(w, w, w));
 }
 
@@ -196,20 +196,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
     const BRICK: u32 = 0x8a5a48;
     const SLATE: u32 = 0x4a4e55;
     match pl.kind.as_str() {
-        "power" => {
-            for (x, z) in [(pl.x - 13.0, pl.z - 8.0), (pl.x + 12.0, pl.z - 12.0)] {
-                let gy = ground_y(x, z);
-                far::col(&mut out.hard, 0xb8b4aa).prism(&tr(x, gy, z), 9.0, 7.0, 34.0, 10, false);
-                for a in [0.0f32, 2.1, 4.2] {
-                    speck(&mut out.lit, 0xff2a10, v3(x + 11.2 * a.cos(), gy + 38.3, z + 11.2 * a.sin()), 0.7);
-                }
-            }
-            let (x, z) = (pl.x + 18.0, pl.z + 16.0);
-            let gy = ground_y(x, z);
-            for y in [30.0, 55.4] {
-                speck(&mut out.lit, 0xff2a10, v3(x, gy + y, z), if y > 50.0 { 1.2 } else { 0.9 });
-            }
-        }
         "gasworks" => {
             let (x, z) = (pl.x - 6.0, pl.z - 4.0);
             far::col(&mut out.hard, 0x6a7a6a).prism(&tr(x, ground_y(x, z), z), 12.0, 12.0, 12.0, 12, false);
