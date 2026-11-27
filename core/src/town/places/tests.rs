@@ -1,6 +1,6 @@
 //! Characterisation of the landmarks' builders: golden hashes of the tiles that hold the named
 //! places of `town/places.rs` (the hashing is `town/graph/tests.rs`'s).
-use crate::town::graph::tests::{check, tile_hashes};
+use crate::town::graph::tests::{check_layers, tile_layers};
 
 /// The landmarks: the market, the church, the bus and railway stations, the scrapyard, the
 /// works, the football ground, the viaduct, the pier, the quay and the warehouse, the fair
@@ -29,42 +29,10 @@ pub(crate) const TILES: &[(&str, f32, f32)] = &[
     ("savemore supermarket", -433.2, -510.3),
 ];
 
-/// What each tile hashed to (near, far) when this was written. To re-bless, as
-/// `graph::tests::GOLDEN` says: `TILE_GOLDEN=1`, paste the printed table, and explain the change
-/// in the commit message, not here.
-const GOLDEN: &[(&str, u64, u64)] = &[
-    ("whinney garth shops", 0xfdff703f6a8d9ff0, 0xf1b31008f230d542),
-    ("pigeon bank allotments", 0x17863902c0138507, 0x3e99e86ae0c9b94c),
-    ("market place", 0x6fc6038f85ad6fcd, 0xfbd33c210d2a0cc3),
-    ("st hilda's church", 0x05806ae938c815a4, 0x4d7f987f8d637920),
-    ("bus station", 0x04b07ed3da76939b, 0x573bf759e5556992),
-    ("hartwell's yard", 0x2a5c93adbbd3e9a5, 0x51522236395725a5),
-    ("power station", 0x28a01d69e588880c, 0x8ce9d446b6b2fe35),
-    ("gas works", 0x57e76a61e0ef2292, 0xbdc249c2eb5da3a5),
-    ("beck lane ground", 0x18b4191b968c8d38, 0x9ef79ba7ca1832c7),
-    ("viaduct", 0x39a3434bd5ca23cc, 0xa3ebb94066eed084),
-    ("station", 0x3d16883dc288924b, 0xcc379e97849fda53),
-    ("pier", 0x32173019606989ee, 0x51522236395725a5),
-    ("coble landing", 0xaa252fdb1fad0762, 0xb04e0686be69116c),
-    ("mallone's warehouse", 0x2252807f3decfd12, 0x3feba9b90be94513),
-    ("fair field", 0xb3f39119c041e5ac, 0x51522236395725a5),
-    ("cemetery", 0xb86ee3823ac9782c, 0x1273e9ed5a9a7069),
-    ("hmp north sands north wing", 0x34b3c6476032eda7, 0x51522236395725a5),
-    ("hmp north sands south wing", 0x62ec0914ecb45974, 0x51522236395725a5),
-    ("kwik valu", 0x2c46fc8e380b16c3, 0x51522236395725a5),
-    ("savemore supermarket", 0x7b82e1b6cd5e8e55, 0x597cd92585489f07),
-];
-
-/// Characterisation: every landmark's tile is built as it was.
-#[test]
-fn every_golden_tile_of_the_landmarks_is_built_as_it_was() {
-    check(&tile_hashes(TILES), GOLDEN);
-}
-
 /// What each layer of each landmark's tile hashed to when this was written. To re-bless, as
 /// `graph::tests::GOLDEN` says: `TILE_GOLDEN=1`, paste the printed lines, and explain the change
 /// in the commit message, not here.
-const GOLDEN_LAYERS: &[(&str, &str, u64)] = &[
+const GOLDEN: &[(&str, &str, u64)] = &[
     ("whinney garth shops", "ground",
         0x68a975e58bc20eef),
     ("whinney garth shops", "carriageway",
@@ -263,14 +231,10 @@ const GOLDEN_LAYERS: &[(&str, &str, u64)] = &[
         0x597cd92585489f07),
 ];
 
-/// Characterisation: every layer of every landmark's tile is built as it was; and (once, as the
-/// layers came in) the whole tiles hash as they did.
+/// Characterisation: every layer of every landmark's tile is built as it was.
 #[test]
-fn every_golden_tile_layer_of_the_landmarks_is_built_as_it_was() {
-    let (rows, whole) = crate::town::graph::tests::tile_layers(TILES);
-    let old: Vec<(&str, u64)> = GOLDEN.iter().map(|g| (g.0, g.1)).collect();
-    assert_eq!(whole, old, "the tiles are not built as they were before the layers");
-    crate::town::graph::tests::check_layers(&rows, GOLDEN_LAYERS);
+fn every_golden_tile_of_the_landmarks_is_built_as_it_was() {
+    check_layers(&tile_layers(TILES).0, GOLDEN);
 }
 
 /// Hartwell's Yard: every scrapped car in a stack lies on the one below it, by the shells' own

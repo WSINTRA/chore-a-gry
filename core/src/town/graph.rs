@@ -3882,6 +3882,8 @@ pub fn map_json() -> String {
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod invariants;
 
 /// The level crossings: panels, barriers, lights, signs (`signals.rs` says where and when).
 mod lxing;

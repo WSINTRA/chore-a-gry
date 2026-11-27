@@ -1,5 +1,5 @@
 //! Characterisation of the town's builders: golden hashes of the tiles `gen_cell` builds over
-//! a fixed set of cells. Here the ordinary tiles (`town/graph.rs`: streets, estates, terraces,
+//! a fixed set of cells, one for each layer of each tile (`town/layers.rs`). Here the ordinary tiles (`town/graph.rs`: streets, estates, terraces,
 //! the country); the landmarks of `town/places.rs` are in its own tests. Lengths are hashed to
 //! the millimetre and directions and texture coordinates to a thousandth, so the hashes do not
 //! hang on the last bit of a float.
@@ -100,11 +100,11 @@ impl Hash {
         self.n(t.len() as i64);
         for v in &g.v[v.clone()] {
             let (p, t, n) = (v.position, v.tex_coord, v.normal);
-            [p.x, p.y, p.z].map(|x| self.m(x));
-            [t.x, t.y, n.x, n.y, n.z].map(|x| self.k(x));
+            [p.x, p.y, p.z].into_iter().for_each(|x| self.m(x));
+            [t.x, t.y, n.x, n.y, n.z].into_iter().for_each(|x| self.k(x));
         }
         for t in &g.t[t] {
-            t.0.map(|i| self.n(i as i64 - v.start as i64));
+            t.0.into_iter().for_each(|i| self.n(i as i64 - v.start as i64));
         }
     }
     fn light(&mut self, l: &crate::gfx::Light) {
@@ -352,46 +352,10 @@ pub(crate) fn check_layers(got: &[(&str, String, u64)], golden: &[(&str, &str, u
     assert!(moved.is_empty(), "tiles built differently, by layer:{report}\n(update GOLDEN, when that is meant, from `TILE_GOLDEN=1 cargo test -p chore_core --release golden_ -- --nocapture`)");
 }
 
-/// Builds each tile (the cell a point is in, `grid::cell_of`, so that a tile follows the map
-/// when the network is edited) and hashes it: the cell's contents and geometry, then its
-/// stand-in from afar.
-pub(crate) fn tile_hashes(tiles: &[(&'static str, f32, f32)]) -> Vec<(&'static str, u64, u64)> {
-    std::thread::scope(|sc| {
-        let hs: Vec<_> = tiles
-            .iter()
-            .map(|&(name, x, z)| {
-                sc.spawn(move || {
-                    let (ci, cj) = crate::grid::cell_of(x, z);
-                    let (cell, parts) = gen_cell(ci, cj);
-                    let mut h = Hash(0xcbf2_9ce4_8422_2325);
-                    h.cell(&cell);
-                    h.parts(&parts);
-                    let far = far_cell(ci, cj);
-                    let mut f = Hash(0xcbf2_9ce4_8422_2325);
-                    for g in [&far.hard, &far.soft, &far.lit, &far.lit_soft] {
-                        f.geo(g);
-                    }
-                    f.n(far.inner as i64);
-                    f.n(far.verge as i64);
-                    (name, h.0, f.0)
-                })
-            })
-            .collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    })
-}
-
-/// Compares the hashes with the golden ones; with `TILE_GOLDEN` set, prints the table to paste.
-pub(crate) fn check(got: &[(&str, u64, u64)], golden: &[(&str, u64, u64)]) {
-    if std::env::var("TILE_GOLDEN").is_ok() {
-        println!("const GOLDEN: &[(&str, u64, u64)] = &[");
-        for (name, a, b) in got {
-            println!("    ({name:?}, 0x{a:016x}, 0x{b:016x}),");
-        }
-        println!("];");
-    }
-    let changed: Vec<&str> = got.iter().filter(|g| !golden.contains(g)).map(|g| g.0).collect();
-    assert!(changed.is_empty() && got.len() == golden.len(), "tiles built differently: {changed:?} (update GOLDEN, when that is meant, from `TILE_GOLDEN=1 cargo test -p chore_core --release golden_tile -- --nocapture`)");
+/// Each tile's whole near hash and its far one (`layer_hashes`).
+fn tile_hashes(tiles: &[(&'static str, f32, f32)]) -> Vec<(&'static str, u64, u64)> {
+    let (rows, whole) = tile_layers(tiles);
+    whole.into_iter().map(|(name, w)| (name, w, rows.iter().find(|r| r.0 == name && r.1 == "far").map_or(0, |r| r.2))).collect()
 }
 
 /// The ordinary tiles: where the player starts, The Green, the High Street, terraces, estates,
@@ -416,39 +380,11 @@ const TILES: &[(&str, f32, f32)] = &[
     ("the quarry scree", -1940.0, 140.0),
 ];
 
-/// What each tile hashed to (near, far) when this was written. A change meant to alter a tile
-/// updates its line: run `TILE_GOLDEN=1 cargo test -p chore_core --release golden_tile -- --nocapture`,
-/// paste the table it prints, and say which tiles changed and why in the commit message, not here.
-const GOLDEN: &[(&str, u64, u64)] = &[
-    ("start", 0x0d80376f619653ab, 0xa88d215d2742d813),
-    ("the green", 0x884b65ab6e1bd0a4, 0x6a22427e66cb412c),
-    ("high street", 0xd73f16f21ee162fc, 0xac7d156488723ec9),
-    ("staithe bank terraces", 0x72779d5cea299b82, 0xf97986198e3886c5),
-    ("the heights", 0x496a7f33f1b9c1b1, 0xca97f32f223de009),
-    ("howe bank estate", 0xae8f9d92936dd7df, 0xf55882629c5bbbe3),
-    ("bypass bridge", 0xcfbebb31b6a5e5a9, 0x74276293fc31419d),
-    ("hare ings", 0x3aed54e7022d2e80, 0x51522236395725a5),
-    ("howe top", 0x82f9bba8e6adfb81, 0x51522236395725a5),
-    ("blea rigg mine", 0x6926485b9dca033b, 0x51522236395725a5),
-    ("the soft hour", 0xd6590184fd3d50a2, 0x39cb43bd39ff4abc),
-    ("raven gill lane deer track", 0x1076a33f4c9deb49, 0x775fe7f65b8dc666),
-    ("the quarry crag", 0x89fd312256861726, 0x12b4ab6065aa820a),
-    ("the quarry crag east", 0xa9dd38bf092a72d5, 0xa0d9e48b9dc778d0),
-    ("the quarry summit", 0x35f378ead8f1a886, 0x51522236395725a5),
-    ("the quarry scree", 0xea5a2137d5118901, 0xa15948993fa4b83a),
-];
-
-/// Characterisation: every ordinary tile of `TILES` is built as it was.
-#[test]
-fn every_golden_tile_of_the_streets_is_built_as_it_was() {
-    check(&tile_hashes(TILES), GOLDEN);
-}
-
 /// What each layer of each tile hashed to when this was written (`layer_hashes`). A change meant
 /// to alter a layer updates its line: run `TILE_GOLDEN=1 cargo test -p chore_core --release
 /// golden_tile -- --nocapture`, paste the table it prints (or only the lines that moved), and say
 /// which layers changed and why in the commit message, not here.
-const GOLDEN_LAYERS: &[(&str, &str, u64)] = &[
+const GOLDEN: &[(&str, &str, u64)] = &[
     ("start", "ground",
         0xce0374843399ba83),
     ("start", "carriageway",
@@ -609,14 +545,10 @@ const GOLDEN_LAYERS: &[(&str, &str, u64)] = &[
         0xa15948993fa4b83a),
 ];
 
-/// Characterisation: every layer of every ordinary tile of `TILES` is built as it was; and
-/// (once, as the layers came in) the whole tiles hash as they did.
+/// Characterisation: every layer of every ordinary tile of `TILES` is built as it was.
 #[test]
-fn every_golden_tile_layer_of_the_streets_is_built_as_it_was() {
-    let (rows, whole) = tile_layers(TILES);
-    let old: Vec<(&str, u64)> = GOLDEN.iter().map(|g| (g.0, g.1)).collect();
-    assert_eq!(whole, old, "the tiles are not built as they were before the layers");
-    check_layers(&rows, GOLDEN_LAYERS);
+fn every_golden_tile_of_the_streets_is_built_as_it_was() {
+    check_layers(&tile_layers(TILES).0, GOLDEN);
 }
 
 

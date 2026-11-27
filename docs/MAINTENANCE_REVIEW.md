@@ -538,7 +538,7 @@ value per effort; dependencies are noted.
   - Size M. Risk low (a re-bless once, when introduced).
   - Unlocks: a garden change re-blesses only the garden's line; reviews see what moved.
   - Verify: the old single hash still computable and unchanged at introduction.
-- [ ] **M6 Tile goldens by layer, plus invariants for new builders.**
+- [x] **M6 Tile goldens by layer, plus invariants for new builders.**
   - Problem: one hash per tile; 49 commits edited hashes.
   - Change: hash ground, carriageway, pavements, plots, sites (per kind), furniture and far
     separately. Report changed layers. Add invariant tests for stadium, allotments, superstore,
@@ -546,6 +546,15 @@ value per effort; dependencies are noted.
   - Size M. Risk low.
   - Unlocks: a site change no longer re-blesses the whole tile.
   - Verify: the old per-tile hash unchanged at introduction.
+  - Done: `gen_tile` and the road builders mark the layer they draw in (`town/layers.rs`: also
+    structures, front, areas, country); the tests record the marks and hash each layer's share
+    of every buffer (`graph::tests::layer_hashes`). One golden entry per (tile, layer), on two
+    lines so neighbouring edits merge; a mismatch names the changed layers by tile. The first
+    commit asserted the instrumented build still hashed to every old near and far value; the
+    old tables are retired. Texture slots enter by number until M8 gives them names
+    (`Hash::buf`). Invariants in `town/graph/invariants.rs`, each checked to fail on a broken
+    builder. They found one real gap: Beck Lane Ground's stair cores stand 1.2 m out of the
+    back-wall collider (the football test allows 1.3 m for now).
 - [ ] **M7 Per-subsystem random streams.**
   - Problem: one `Sim::rng` (115 call sites); one extra draw shifts every later system.
   - Change: `Rngs { traffic, peds, police, crowd, strays, gang, jobs, fx }`, each seeded from
