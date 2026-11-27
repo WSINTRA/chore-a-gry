@@ -9,6 +9,7 @@ mod beasts;
 pub mod boxing;
 pub mod bus;
 pub mod crowd;
+mod dev;
 pub mod driven;
 mod feature;
 pub mod face;

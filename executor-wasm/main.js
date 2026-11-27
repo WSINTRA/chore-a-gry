@@ -7,6 +7,8 @@ import { gp } from './gamepad.js'
 // saves to a file, credits) and the controls the menu lists: their own files
 import * as beta from './beta.js'
 import './controls.js'
+// the developer's menu (`?dev=1`): nothing at all without it
+import * as dev from './dev.js'
 
 const $ = (id) => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -386,7 +388,8 @@ const el = {
   banner: $('banner'), mark: $('mark'),
 }
 let jobState = { boards: [] }
-const SAVE_KEY = 'chore-a-gry-save-v1'
+// (with `?dev=1` the game plays on a dev save of its own: dev.js)
+const SAVE_KEY = dev.saveKey('chore-a-gry-save-v1')
 let noSave = false
 // a distance as a British road would give it: yards near, miles (to a tenth) from half a mile
 const fmtDist = (d) => (d >= 800 ? (d / 1609.344).toFixed(1) + ' mi' : Math.max(10, Math.round(d * 1.0936 / 10) * 10) + ' yd')
@@ -651,7 +654,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), ...dev.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -744,7 +747,7 @@ window.hw = {
     if (!draw) return console.error('no panel ' + name)
     try { draw(JSON.parse(s)) } catch (e) { console.error(name + ' json', e, s) }
   },
-  save: (s) => { if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
+  save: (s) => { dev.saved(s); if (!noSave) try { localStorage.setItem(SAVE_KEY, s) } catch (e) { /* private mode: play on without saving */ } },
   // (a save that is not one is put aside and the game starts fresh: beta.js `loadSave`)
   load: () => beta.loadSave(SAVE_KEY),
   toast: (s) => {
@@ -781,6 +784,8 @@ const PANELS = {
   busker: (j) => busker.frame(j.vol, j.pan),
   garden: (j) => garden.frame(j.vol, j.pan, j.goals, j.since),
   clocks: (j) => clocks.frame(j.vol, j.pan, j.tick, j.hush),
+  // the dev menu's list of scenes (`story list`; dev.js)
+  dev: (j) => dev.panel(j),
 }
 
 // ---------------------------------------------------------------- the fight, Mallone, the constable
@@ -1663,6 +1668,8 @@ addEventListener('keydown', (e) => {
   else perf.show(!perf.on)
 }, true)
 if (params.get('perf') === '1') perf.show(true)
+// the dev menu (dev.js): its commands go through the harness's queue
+dev.attach({ cmd: (c) => test.cmds.push(c), perf: (on) => perf.show(on), perfOn: () => !!perf.on, started: () => input.started, byPad: () => gp.byPad(), toast: (t) => window.hw.toast(t) })
 
 // ---------------------------------------------------------------- scripted input for automated checks
 const t0 = performance.now()

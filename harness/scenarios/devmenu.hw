@@ -1,0 +1,125 @@
+# The dev menu (executor-wasm/dev.js, harness/docs/dev.md): F9 opens it, a jump to 02-the-green, 07-the-approach and 12-the-papers from their beginnings and to stages in the middle of 02 and 07, each with what the scenes before set, the switches, a dev save slot saved and loaded back, and the pad's way in
+#@ query dev=1
+time 12
+hud on
+wait 1
+expect dev_on == true
+expect dev_badge == true
+expect dev_open == false
+expect dev_save ~ -dev
+shot badge
+# F9 opens it, with every scene in the list
+page key F9
+expect dev_open == true
+until dev_scenes >= 20 5
+shot menu
+# an early scene from its beginning: 01-out done as if played (its flags), on 02's start mark at its hour
+page click .djump[data-jump="02-the-green"]
+until story_scene == 02-the-green 10
+wait 1
+expect dev_open == false
+expect story_n == 0
+expect story_stage_id == door
+expect story_done ~ 01-out
+expect story_flags ~ out.home
+expect hour > 9.4
+expect hour < 9.8
+until dev_list_scene == 02-the-green 5
+expect dev_near == edge
+expect dev_near_d < 2
+expect story_errors == 0
+shot 02-start
+# a stage in the middle of it (the stages of the scene under way are shown): door, tether, neighbour and fire played out (their words learned), he by the hearth
+page key F9
+shot 02-stages
+page click [data-jump="02-the-green"][data-stage="hay"]
+until story_stage_id == hay 10
+wait 1
+expect story_scene == 02-the-green
+expect story_n == 4
+expect story_known ~ varder
+expect story_known ~ yog
+expect story_flags ~ out.home
+until dev_list_scene == 02-the-green 5
+expect dev_near == hearth
+expect dev_near_d < 4
+expect story_errors == 0
+shot 02-hay
+# a scene in the middle of the story: 01 to 06 and the days before the fair done
+page key F9
+page click .djump[data-jump="07-the-approach"]
+until story_scene == 07-the-approach 10
+wait 1
+expect story_n == 0
+expect story_stage_id == decide
+expect story_done ~ 06-the-horse-fair
+expect story_done ~ 05-crossing-over
+expect story_flags ~ days.out
+expect story_flags ~ trap.burnt
+expect story_errors == 0
+until dev_list_scene == 07-the-approach 5
+expect dev_near_d < 3
+shot 07-start
+# and a stage of it: the talk, the ride over the moor and the first sign behind him
+page key F9
+page click [data-jump="07-the-approach"][data-stage="sign2"]
+until story_stage_id == sign2 10
+wait 1
+expect story_n == 4
+expect story_known ~ grigatem
+expect story_errors == 0
+until dev_list_scene == 07-the-approach 5
+expect dev_near_d < 5
+shot 07-sign2
+# the switches: invulnerable and no police; money
+page key F9
+page click [data-do="god"]
+until dev_god == true 3
+page click [data-do="noheat"]
+until dev_noheat == true 3
+heat 3
+wait 0.5
+expect heat == 0
+wait 1
+page click [data-cash="10000"]
+until cash > 9000 3
+shot switches
+# a dev save slot: saved here, a jump elsewhere, loaded back onto 07's sign2 (the page reloads)
+page click [data-do="slotsave"]
+until dev_slots ~ 07-the-approach 5
+page key Escape
+expect dev_open == false
+# the last scene: every story scene before it done
+page key F9
+page click .djump[data-jump="12-the-papers"]
+until story_scene == 12-the-papers 10
+wait 1
+expect story_n == 0
+expect story_stage_id == gz1
+expect story_done ~ 12-home
+expect story_done ~ 11-the-viaduct
+expect story_flags ~ mallone.beaten
+expect story_flags ~ story.home
+expect story_errors == 0
+shot 12-start
+page key F9
+page click [data-load="07-the-approach sign2"]
+page ready
+until story_stage_id == sign2 20
+wait 1
+expect story_scene == 07-the-approach
+expect story_known ~ grigatem
+expect dev_on == true
+shot loaded
+# the pad: both sticks clicked in open it, down to Restart scene, A
+pad connect
+pad hold l3+r3 0.3
+expect dev_open == true
+pad tap down
+expect dev_focus == restart
+shot pad-focus
+pad tap a
+until story_n == 0 10
+expect story_stage_id == decide
+expect dev_open == false
+expect story_errors == 0

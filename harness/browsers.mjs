@@ -202,6 +202,12 @@ if (command === 'probe') {
     const dbg = await page.evaluate(() => window.__beta.debugText())
     fs.writeFileSync(path.join(dir, 'debug-playing.txt'), dbg)
     check('debug info while playing has the place and the frame counts', /Where: .*\(-?\d+, -?\d+\)/.test(dbg) && /Frames \(the overlay/.test(dbg), (dbg.match(/Where: .*/) || [''])[0])
+    // the developer's menu (executor-wasm/dev.js) is not a player's: no key, no badge, nothing
+    // in the snapshot, and the debug info says only that it is off
+    await page.keyboard.press('F9')
+    await page.waitForTimeout(400)
+    const devSeen = await page.evaluate(() => [!!document.getElementById('devmenu'), !!document.getElementById('devbadge'), !!window.__devMenu, window.hwTest.snapshot().dev_on])
+    check('no dev menu for a player: F9 does nothing, no badge', devSeen.every((v) => !v) && /\nDev: off\n/.test(dbg), JSON.stringify(devSeen))
     await ctx.close()
   }
   // a browser that cannot run it: no navigator.gpu, no adapter, an adapter that fails, a short one

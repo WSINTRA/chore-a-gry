@@ -185,5 +185,8 @@ pub(crate) fn all() -> Features {
         Box::new(crate::clocks::Clocks),
         Box::new(crate::signals::Lights),
         Box::new(crate::scramblers::Scramblers),
+        // the dev menu's switches (`?dev=1`, executor-wasm/dev.js): last, so that its
+        // invulnerability tops him up after everything else this frame
+        Box::new(crate::dev::Dev),
     ]
 }
