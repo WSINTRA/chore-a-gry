@@ -544,3 +544,94 @@ pub(super) fn next_target(rng: &mut Rng, h: &mut Human) {
     h.tx = p[0] + h.jx * 0.3;
     h.tz = p[1] + h.jz * 0.3;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Along a path: its length, the point some way along it (held at its ends), and how far
+    /// along it the point nearest another is.
+    #[test]
+    fn a_path_is_measured_and_walked() {
+        let p = [[0.0, 0.0], [3.0, 0.0], [3.0, 4.0]];
+        assert_eq!(path_len(&p), 7.0);
+        assert_eq!(path_at(&p, 1.5), [1.5, 0.0]);
+        assert_eq!(path_at(&p, 5.0), [3.0, 2.0]);
+        assert_eq!((path_at(&p, -2.0), path_at(&p, 99.0)), ([0.0, 0.0], [3.0, 4.0]));
+        assert!((path_progress(&p, [4.0, 3.0]) - 6.0).abs() < 1e-5);
+        assert!((path_progress(&p, [1.0, -2.0]) - 1.0).abs() < 1e-5);
+    }
+
+    /// A car sets off from a junction in the left-hand lane of the road to the next, out of the
+    /// junction's mouth, facing along it; steering for its lane it has nothing to correct when
+    /// it faces along it and a half turn when it faces back; it cruises at its road's speed.
+    #[test]
+    fn a_car_leaves_a_junction_in_its_lane_and_steers_along_it() {
+        let n = roads::net();
+        let mut checked = 0;
+        for (e, ed) in n.edges.iter().enumerate().filter(|(_, ed)| ed.len - ed.ta - ed.tb > 40.0 && ed.class.lane() > 1.0 && ed.class.traffic()).step_by(7).take(60) {
+            let e = e as u32;
+            for (from, to, fwd) in [(ed.a, ed.b, true), (ed.b, ed.a, false)] {
+                let (p, h) = leave(from, to, 5.0);
+                let s = if fwd { ed.ta + 5.0 } else { ed.len - ed.tb - 5.0 };
+                let (c, d) = ed.at(s);
+                let d = if fwd { d } else { mul(d, -1.0) };
+                assert!((dist(p, c) - ed.class.lane()).abs() < 0.05, "edge {e}: {} m off the centre", dist(p, c));
+                assert!(roads::cross(d, roads::sub(p, c)) < 0.0, "edge {e}: not in the left-hand lane");
+                assert!(wrap_angle(h - d[0].atan2(d[1])).abs() < 0.01, "edge {e}: heading {h}");
+                let ai = Ai { fi: from as i32, ti: to as i32, ni: -1, ..Default::default() };
+                let (err, s_at, _) = lane_steer(p[0], p[1], h, 8.0, &ai);
+                assert!(err.abs() < 0.2, "edge {e}: steers {err} on its own lane");
+                let s_from = if fwd { s } else { ed.len - s };
+                assert!((s_at - s_from).abs() < 1.5, "edge {e}: {s_at} along, not {s_from}");
+                let (back, _, _) = lane_steer(p[0], p[1], h + std::f32::consts::PI, 8.0, &ai);
+                assert!(back.abs() > 2.5, "edge {e}: facing back steers only {back}");
+                assert_eq!(cruise(&ai), ed.class.speed().min(17.0));
+                checked += 1;
+            }
+        }
+        assert!(checked > 40, "{checked} edges");
+        // no road between them: straight at the other, from where it is
+        let (a, b) = (n.nodes.iter().position(|x| x.out.len() >= 3).unwrap() as u32, n.nodes.len() as u32 - 1);
+        if n.edge_between(a, b).is_none() {
+            let (p, h) = leave(a, b, 5.0);
+            let (na, nb) = (&n.nodes[a as usize], &n.nodes[b as usize]);
+            assert_eq!(p, [na.x, na.z]);
+            assert!((h - (nb.x - na.x).atan2(nb.z - na.z)).abs() < 1e-5);
+        }
+        assert_eq!(cruise(&Ai { fi: -1, ti: -1, ..Default::default() }), 9.0);
+    }
+
+    /// A hairpin is a way back round by more than 120 degrees: straight on through a bend of
+    /// two roads end to end never is, nor a way back the way it came or off the map.
+    #[test]
+    fn straight_on_is_never_a_hairpin() {
+        let n = roads::net();
+        let mut seen = 0;
+        for (t, node) in n.nodes.iter().enumerate().filter(|(_, x)| x.out.len() == 2) {
+            let (e1, e2) = (&n.edges[node.out[0].0 as usize], &n.edges[node.out[1].0 as usize]);
+            let (f, k) = (e1.other(t as u32), e2.other(t as u32));
+            if f == k {
+                continue;
+            }
+            let d1 = leaving(e1, t as u32);
+            let d2 = leaving(e2, t as u32);
+            // a gentle bend: the roads leave it nearly opposite ways
+            if roads::dot(d1, d2) < -0.9 {
+                assert!(!hairpin(f as i32, t as i32, k as i32), "through node {t} is a hairpin");
+                seen += 1;
+            } else if roads::dot(d1, d2) > 0.6 {
+                assert!(hairpin(f as i32, t as i32, k as i32), "back round node {t} (sharper than 50 degrees) is not a hairpin");
+            }
+        }
+        assert!(seen > 20, "{seen} bends");
+        assert!(!hairpin(0, 1, 0) && !hairpin(-1, 0, 1) && !hairpin(0, 0, n.nodes.len() as i32));
+    }
+
+    /// Which way an edge leaves node `t`, over its first ten metres.
+    fn leaving(e: &roads::Edge, t: u32) -> P {
+        let s = e.len.min(10.0);
+        let (p, q) = if e.a == t { (e.at(0.0).0, e.at(s).0) } else { (e.at(e.len).0, e.at(e.len - s).0) };
+        roads::unit(roads::sub(q, p))
+    }
+}
