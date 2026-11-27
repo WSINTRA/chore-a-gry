@@ -1,4 +1,22 @@
-Chore-A-Gry: third-party models
+Chore-A-Gry: credits
+
+Made by the author: the story, the code, the voices and the music, and most of the models and
+textures (the town, its people, motors and animals are built by the game's own scripts).
+The game's code is free software under the MIT licence.
+
+Music
+
+The radio's two EPs, "Tapes from the Trailer" and "The Darkest Night", the story's music, and the
+busker's set, "Acoustic In Kitchen": the author's own recordings, (c) the author. The music is
+not covered by the MIT licence.
+
+Romanes
+
+The Romanes words and their spellings follow the Lav wordbook (angloromani.com), checked where
+it lacks a word against the Angloromani dictionary at kratylos.org. Spellings vary between
+families and regions.
+
+Third-party models
 
 These models were made by other people and shared on Blend Swap. We decimated, re-scaled and
 re-baked them for the game. Our changed versions keep the original licences.
@@ -7,11 +25,14 @@ Bus Shelter (bs_shelter)
   by oparaskos (Jok3r098)
   https://blendswap.com/blend/11310
   Creative Commons Attribution 3.0 (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
+  Changed: decimated, re-scaled, re-painted and re-baked; its seat and photos left out.
 
 Prison (bs_prison)
   by nathanblanchard12
   https://blendswap.com/blend/6093
   Creative Commons Attribution 3.0 (CC-BY 3.0): https://creativecommons.org/licenses/by/3.0/
+  Changed: decimated, re-scaled, re-painted and re-baked; its fences, street, plants and
+  lettering left out.
 
 Russian Bus Stop (bs_busstop)
   by singroff
@@ -22,3 +43,22 @@ Crane (bs_dockcrane)
   by yazjack
   https://blendswap.com/blend/9893
   CC0 (public domain): credited with thanks, no credit required
+
+Photographic textures
+
+From Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com), CC0 (public
+domain), credited with thanks:
+  Red Brick, Concrete, Sandstone Blocks 05, Medieval Blocks 03: Rob Tuytel (Poly Haven)
+  Concrete Wall 004: Dario Barresi and Charlotte Baglioni (Poly Haven)
+  Corrugated Iron 03, Rusty Corrugated Iron: Charlotte Baglioni (Poly Haven)
+  Bricks 085, Plaster 005, Roofing Tiles 007, Paving Stones 119: Lennart Demes (ambientCG)
+
+Software
+
+Drawn with the Bevy game engine (https://bevy.org) on wgpu, both MIT or Apache-2.0, with about
+330 more open-source Rust libraries, each under its own licence (MIT, Apache-2.0, BSD, Zlib and
+others); their names, copyright notices and licences are in THIRD-PARTY.txt beside this file.
+
+Made with Blender (https://www.blender.org); the mouths' shapes for the recorded lines were made
+with Rhubarb Lip Sync by Daniel S. Wolf (MIT, https://github.com/DanielSWolf/rhubarb-lip-sync).
+Neither is part of the game.

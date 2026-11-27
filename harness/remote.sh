@@ -87,7 +87,9 @@ case "$cmd" in
   build)
     sync_up
     iter=; [ "${CAG_ITERATE:-}" = 1 ] && iter=--iterate
-    remote "cd harness && node hw.mjs build $* $iter"
+    # the commit the build is made from, for its version (hw.mjs stampVersion; no git there)
+    stamp=$(cd "$HERE" && git rev-parse --short HEAD 2>/dev/null && git log -1 --format=%cs && { [ -n "$(git status --porcelain --untracked-files=no)" ] && echo dirty; } ) || true
+    remote "cd harness && CAG_GIT='$(echo $stamp)' node hw.mjs build $* $iter"
     fetch_pkg
     ;;
   run|do)

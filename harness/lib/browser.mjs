@@ -6,7 +6,15 @@ import path from 'node:path'
 // headed: a window; uncapped: draw as fast as it can (to measure a frame); autoplay: sound
 // without a click (filming with the takes); swiftshader: allow the software fallback.
 // (Playwright is loaded here, not before: a runner's report-only modes work without it.)
-export async function launch({ headed = false, uncapped = false, autoplay = false, swiftshader = true, args = [], channel } = {}) {
+// `browser`: 'chromium' (the default), or Playwright's own 'firefox' (WebGPU switched on by its
+// prefs; `npx playwright install firefox` once) or 'webkit', to see the game in them (HW_BROWSER).
+export async function launch({ headed = false, uncapped = false, autoplay = false, swiftshader = true, args = [], channel, browser = process.env.HW_BROWSER || 'chromium' } = {}) {
+  if (browser === 'firefox') {
+    const { firefox } = await import('playwright')
+    return firefox.launch({ headless: !headed, firefoxUserPrefs: { 'dom.webgpu.enabled': true, 'gfx.webgpu.ignore-blocklist': true, ...(autoplay ? { 'media.autoplay.default': 0 } : {}) } })
+  }
+  if (browser === 'webkit') { const { webkit } = await import('playwright'); return webkit.launch({ headless: !headed }) }
+  if (browser !== 'chromium') throw new Error(`--browser ${browser}: chromium, firefox or webkit`)
   const { chromium } = await import('playwright')
   return chromium.launch({
     headless: !headed,

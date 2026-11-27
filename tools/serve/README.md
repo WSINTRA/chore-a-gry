@@ -11,7 +11,8 @@ copies made ahead of time. Use it when someone plays over Tailscale Funnel. The 
 
 What it does:
 
-- **Serves only what the page fetches.** That is `index.html`, `main.js`, `styles.css`, `pkg/`,
+- **Serves only what the page fetches.** That is `index.html`, the page's scripts and style sheets beside it (`main.js`, `beta.js`,
+  `styles.css` ...), `pkg/`,
   `pkg-webgpu/`, `assets/`, `assets-webgpu/`, `data/`, `music/`, `title/` (the title screen's picture), `voice/manifest.json` and
   `voice/takes/`. It follows the links in `executor-wasm/`. It refuses `..`, dotfiles, directory
   listings and anything else in the folder or the repository. It generates `music/index.json` the

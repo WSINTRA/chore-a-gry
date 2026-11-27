@@ -1,0 +1,225 @@
+# The public beta
+
+Everything to do before the first public beta, each with its state: **done** (here, with what was
+done), **done elsewhere** (another task's), **author** (only the author can do it), **open**
+(work still to do). The beta is a set of static files on a small VPS (Nginx); about ten players a
+month would be a good start. Ids B1, B2, ... never change.
+
+The page's beta pieces are `executor-wasm/beta.js` (+ `beta.css`), the controls `controls.js`,
+the two settings to fill in `executor-wasm/config.js`. Their checks:
+`node harness/browsers.mjs pages` (shots and `report.json` in `harness/out/browsers/pages-<browser>/`);
+what a browser gives the game and what the game uses of it: `node harness/browsers.mjs probe
+[--browser firefox]`.
+
+## Before the first tester
+
+- [ ] **B1 The music's licence (author; blocker).** The two EPs, the story's music and the
+  busker's set ship with the game, and `CREDITS.md` has no terms for them. Say on what terms they
+  go out (for instance "all rights reserved; free to listen to in the game", or CC BY-NC-ND) in
+  `CREDITS.md` and `game/assets/CREDITS.txt` (which for now says "(c) the author, not covered by
+  the MIT licence"). The same for the voices (`voice/takes/`): with the code under MIT, or kept
+  like the music. Nothing else in the audit (below) blocks a free release.
+- [ ] **B2 Fill in `executor-wasm/config.js` (author).** `FEEDBACK`: where "Send feedback" goes,
+  a form's address or `mailto:` (empty, the link is greyed out with "not set yet"). `BETA`: the
+  beta's number (1). The build stamps the commit and its date beside it.
+- [ ] **B3 The representation read-through (author, then a Romani reader).** `docs/STORY.md` rule
+  6: "Before release, have Romani readers and speakers review the script, the voices and the
+  history." For a beta: the author reads every scene a tester can reach against rules 1-5, and, ideally, someone from the Romani community reads the script and
+  the Romanes (story/words.txt, the Lav wordbook's spellings). Open question 5 in STORY.md (who
+  reviews, and when) is still open. If a Romani reader cannot be found before the beta, say in the
+  testers' note that the review is still to come and ask for comments on it.
+- [ ] **B4 The unrecorded lines (author).** 18 takes are not recorded, all in scenes whose lines
+  are still drafts: `scramblers` (12: Dazza, Kev, Shaun) and `ride-along` (6: the trap's driver
+  and his wife). Scripts: `voice/scripts/scramblers.txt`, `ride-along.txt` (and by actor in
+  `voice/scripts/_by_actor/`). Either record them (then `harness/remote.sh lipsync`) or ship the
+  beta with those scenes silent and subtitled, and say so in the known issues.
+- [x] **B5 A browser that cannot run it is told so (done here).** Before the big download the
+  page asks for an adapter and checks what the game needs of it (`beta.js` `preflight`, `NEEDS`);
+  if WebGPU is missing, no adapter is offered (or asking fails), or the adapter falls short, a
+  page in the title's colours says what is wrong, what to try in this browser (by browser and
+  system), which browsers run it, with Copy debug info and Send feedback, and no stack trace. The
+  same page comes up if the game panics, fails to download or loses the GPU while playing
+  ("The game has stopped": reload). `?unsupported=nogpu|noadapter|short|panic` shows each.
+  Checked by `browsers.mjs pages`: no `navigator.gpu`, `requestAdapter` giving null and failing,
+  a short adapter, a panic; the wasm is not downloaded in the first four.
+- [x] **B6 The version (done here).** "Beta 1 · <commit> · <date>" small at the foot of the title
+  screen and the pause menu, in the debug info, on the "cannot run" page and in the credits;
+  `node harness/hw.mjs build` writes it to `executor-wasm/pkg-webgpu/version.json` (from git, or
+  from `CAG_GIT`, which `remote.sh build` passes: the build machine has no `.git`); `+` after the
+  commit means built with uncommitted changes. `BETA` is in `config.js`.
+- [x] **B7 Feedback and debug info (done here).** "Send feedback" and "Copy debug info" on the
+  title screen, the pause menu and the "cannot run" page. The debug info goes to the clipboard
+  only (or a box to copy by hand where the browser will not allow it, e.g. plain http): version,
+  time, browser and system, user agent, WebGPU, the adapter (vendor, architecture, device,
+  description), the backend (Metal / Direct3D 12 / Vulkan, from the system), its features and
+  the limits the game needs, quality and the page's settings, window, screen and pixel ratio, the
+  frame-time overlay's counts if it has been up (PF5: mean, 1% low, worst, frames over 50 and
+  100 ms, the last hitches and their causes), where he is (district, street, position, in a
+  vehicle), the story (scene, scenes done, the line on screen, the job), the save's size, the last
+  eight errors (console errors, uncaught errors, WebGPU validation errors). Feedback must be on
+  https for the clipboard (B13).
+- [x] **B8 Saves to a file and back (done here).** "Export save" downloads
+  `chore-a-gry-save-<date>.txt` (three header lines and the save); "Import save" takes such a file
+  (or a bare save), checks it (`beta.js` `checkSave`), says what it would replace with what
+  (money, jobs, scenes), asks, keeps the old one aside (`<key>-before-import`) and reloads on it.
+  A save that is not one (at start-up) is put aside (`<key>-unreadable`) and the game starts fresh,
+  with a note on the title screen; old saves (v1 from before the story and the gang) still load.
+  Checked by `browsers.mjs pages`.
+- [x] **B9 Credits in the game (done here).** "Credits" on the title screen and the pause menu
+  (and the old "Credits" link) opens a screen with `game/assets/CREDITS.txt`, which now names
+  the music, the Romanes sources, the Blend Swap models (with what was changed), the Poly Haven and
+  ambientCG textures, the software, Blender and Rhubarb, and links `THIRD-PARTY.txt` (the
+  notices of the ~330 Rust libraries in the wasm, made by `tools/notices/notices.mjs`).
+- [x] **B10 The controls for a new player (done here; G9 still open).** The title screen and the
+  pause menu list the keyboard and mouse controls (five lines, and 12 more under "More controls";
+  crouch added), now from one table, `executor-wasm/controls.js`, with a `pad` field on each row
+  for the controller support to fill (`showControls('pad')` draws them). A new game shows one
+  line of keys (WASD, mouse, F, Esc) at the foot of the screen the first time he is in play after
+  the opening scene, until he moves or 15 s (not under the harness). The fight's keys show at his
+  first fight (as before). Still open: G9 (`gameplay.md`), the first job explained in one line.
+- [ ] **B11 Known issues for testers (author to edit; draft below).**
+- [ ] **B12 Browsers: test on the author's machines (author).** The harness runs Chromium;
+  the author has only played on Firefox. Before the beta: play ten minutes in Chrome (or Edge) on
+  the Air, and, if one can be borrowed, a Windows PC with Chrome and with Firefox. Copy the debug
+  info from each into this file. See "Browsers" below for what was measured here.
+- [ ] **B13 Deployment (later, its own task).** Static files on the VPS: https (the clipboard and
+  WebGPU's secure context need it: WebGPU is only offered to https pages and localhost), brotli or
+  gzip for the wasm (31.6 MB raw), `application/wasm`, cache rules as `tools/serve/serve.mjs`
+  sets them (no-cache for the page and the build, five minutes for assets), the files
+  `tools/serve` serves and nothing else (not `voice/raw`, the scripts or `.git`), no access logs
+  kept longer than needed (B14).
+- [ ] **B14 Privacy (done in the game; author for the server).** The game sends nothing: no
+  analytics, no tracking, no fonts or scripts from other sites, no cookies; the save is in the
+  browser's localStorage; debug info and saves leave only by the player's hand. The page fetches
+  only its own files. Left for the server: whether Nginx keeps access logs (IP addresses), and a
+  one-line privacy note on the page or in the testers' note ("nothing is collected; the server
+  keeps ordinary access logs for N days"). If feedback is a form on another site, that site's
+  terms apply to what testers send.
+- [ ] **B15 Performance (done elsewhere: PF tasks).** The target: a steady frame rate on the
+  Air with no frame over 50 ms (`performance.md`). PF1-PF4 are in progress (far map, mesh
+  allocator, one tile a frame); PF5 (overlay, `drive.mjs --air`) is done. Before the beta: a
+  `drive.mjs --air` run after PF1-PF4 are merged, on Chrome and (by hand, B12) Firefox, and the
+  quality the Air should default to (PF11).
+- [ ] **B16 Bugs a tester would meet early (open).** From the backlog, the ones in the first
+  half hour: G9 (the first minute: the starter car a block away, the first job not explained),
+  P27 (cars parked on pavements in `01-out`), P59 (passers-by appearing 55 m away), P37 (small
+  model faults: Abraham's bowler), P53-P56 (staging of the first scenes); and the stutter at
+  speed (PF1-PF4) on the first drive. None stops play.
+
+## Browsers
+
+Sources read on 2026-11-27 (the gpuweb wiki's Implementation Status, last edited 2026-10-02, is
+the most current summary; caniuse lumps Firefox in as "disabled" and is out of date per system):
+
+| Browser | System | WebGPU | Since | Source |
+| --- | --- | --- | --- | --- |
+| Firefox | Windows | on | 141 (July 2025) | mozillagfx.wordpress.com, 2025-07-15; gpuweb wiki |
+| Firefox | macOS, Apple silicon | on | 145 on macOS 26 Tahoe; 147 (2026-01-13) on every supported macOS | Firefox 147 release notes; bugzilla 1992212, 1993341 |
+| Firefox | macOS, Intel | off (Nightly only; `dom.webgpu.enabled` opts in) | - | bugzilla 2004105 (no milestone); MDN BCD |
+| Firefox | Linux | off (Nightly only; "expected in 2026") | - | gpuweb wiki; bugzilla 2006676 (no milestone) |
+| Firefox | Android | off | - | gpuweb wiki; MDN BCD |
+| Chrome, Edge | Windows (x64), macOS, ChromeOS | on | 113 (2023) | gpuweb wiki; MDN BCD (Edge mirrors Chrome) |
+| Chrome | Windows on ARM | behind a flag | - | gpuweb wiki |
+| Chrome | Linux | on for Intel Gen12+ (144, 2026-01) and NVIDIA on Wayland (147, 2026-04); else flags | 144 / 147 | developer.chrome.com "New in WebGPU 144" and "147-148" |
+| Chrome | Android 12+ | on (Qualcomm, ARM; Imagination from 139 on Android 16) | 121 | gpuweb wiki |
+| Safari | macOS 26, iOS 26, iPadOS 26 | on | 26 (Sept 2025) | web.dev 2025-11-25; gpuweb wiki |
+| Safari 26 | macOS 15 Sequoia | off | - | WebKit bug 299237 |
+
+So a tester on a Mac with Apple silicon can use Firefox 147+, Chrome, Edge or Safari 26 (on
+Tahoe); on Windows, Chrome, Edge or Firefox 141+; on Linux, Chrome with newer Intel or NVIDIA
+(Wayland) graphics, else nothing without flags; on an Intel Mac, Chrome or Edge (or Safari 26 on
+Tahoe), not Firefox. Phones and tablets are out anyway (keyboard and mouse). The "cannot run"
+page says this, by the visitor's browser (`beta.js` `BROWSERS` and `advice`: keep them up to date).
+
+Measured on the Studio (M2 Ultra, macOS), 2026-11-27, same build:
+
+| Browser | How | Loads in | smoke | Standing frames | Differences |
+| --- | --- | --- | --- | --- | --- |
+| Chromium 159 (Playwright) | headless, `hw.mjs run smoke`, `browsers.mjs probe` | 10.5 s | 8/8, 58 fps mean, 48 min | 52-60 | the reference |
+| Firefox 159 (Playwright's build) | headless | - | - | - | `navigator.gpu` is there but `requestAdapter` gives nothing: the "No graphics card" page. Headless Firefox has no GPU |
+| Firefox 159 (Playwright's build) | `--headed` (a window on the Studio's screen) | 29.7 s | 8/8, 60 fps mean, 58 min | 59-60 | none seen: shots match Chromium's (day and night); no errors, no WebGPU validation errors; same features requested, same limits used |
+| Firefox 161 (the installed, branded one) | puppeteer-core over WebDriver BiDi, a throwaway profile, headed | 29.3 s | (four spots, 10 s each, the overlay on) | mean 60, 1% low 41-54, worst 19-34 ms, none over 50 ms | as above; it does not say the adapter's vendor or architecture (Chrome says "apple, metal-3"), so the debug info says "the browser does not say" |
+
+So Firefox draws the game the same and as fast standing still, but takes three times as long to
+start (wasm compilation and the GPU process; worth a `load.mjs`-style look, and on the Air). Not
+measured: driving at speed in Firefox (`drive.mjs` uses Chromium's DevTools protocol), and Chrome
+on the Air. Ways to test Firefox: `hw.mjs run <scenario> --browser firefox --headed` and
+`browsers.mjs probe|pages --browser firefox --headed` (Playwright's Firefox; `npx playwright
+install firefox` once, 108 MB); the branded Firefox can be driven by puppeteer-core
+(`browser: 'firefox', executablePath: '/Applications/Firefox.app/Contents/MacOS/firefox'`), which
+is how the 161 row was made (a one-off script, not in the repository: Playwright cannot drive a
+branded Firefox); or by hand with `?perf=1` and Copy debug info.
+
+Firefox's WebGPU (wgpu, like the game's own renderer) compared with Chrome's: MDN's data marks
+`texture-compression-bc`/`-astc`, `float32-filterable` and `timestamp-query` unsupported, but
+Firefox's own source exposes them whenever the adapter has them (`dom/webgpu/Adapter.cpp`), and
+Playwright's Firefox 159 on the Studio does offer all four (measured below); the game needs none
+of them (B5). Known Firefox issues: frame-rate decay over long sessions (bugzilla
+2029256), system stutter on Apple silicon with 147 (2011082, unconfirmed), writeBuffer failing
+with a wasm heap over 2 GB (2022805), and extra latency from its GPU process (1870699).
+
+What the game needs of WebGPU: it asks for everything the adapter has (Bevy's default
+`WgpuSettingsPriority::Functionality`: the adapter's own features and limits) and requires
+nothing, so a browser is refused only by what it uses. Measured by `browsers.mjs probe` at the
+start, the Market Place, the docks, an estate and at night (Chromium 159 and Firefox 159, the
+Studio, 2026-11-27; identical in both): one buffer of 459 MB (the far map's mesh slab, PF3;
+WebGPU promises every adapter 256 MB), 18 sampled textures and 6 storage textures bound to one
+shader stage (16 and 4 promised), 13 samplers, 7 storage and 7 uniform buffers per stage, 4 bind
+groups, 4 colour attachments, textures up to 2048 (3D 64), and 16 optional features requested
+(BC, ASTC, ETC2, `float32-filterable`, `timestamp-query`, `shader-f16` ... each used only if
+there). So an adapter that offers only WebGPU's minimum limits cannot run it: `beta.js` `NEEDS`
+asks for 512 MB buffers, 18 sampled and 6 storage textures per stage, and refuses an adapter short
+of them with the "a little short" page. Apple silicon (Chrome: 4 GB buffers, 48 sampled, 8
+storage; Firefox: 2 GB, 64, 32) is well above; Windows and Linux desktop GPUs normally are;
+phones may not be. Re-measure after PF3 (the slab's size) and any renderer change.
+
+## Licences and credits
+
+Every file from outside the project, as of 2026-11-27. "OK" means fine to give away free, in
+public, as it is now.
+
+| What | Where | Licence | Free public release | What it asks |
+| --- | --- | --- | --- | --- |
+| The code, scripts, story, the project's own models and textures | everywhere | MIT (`LICENSE`) | OK | the MIT notice with copies of the code |
+| The music: two EPs, the story's cues, the busker's set | `assets/music/` (served as `music/`) | **not stated** | **blocker until stated (B1)** | the author's decision |
+| The voices | `voice/takes/` | not stated (the author's recordings) | the author to say (B1) | - |
+| Bus Shelter (oparaskos / Jok3r098) | `bs_shelter` | CC BY 3.0 | OK | credit, licence link, say it was changed: in `CREDITS.txt` (done) |
+| Prison (nathanblanchard12) | `bs_prison` | CC BY 3.0 | OK | as above (done) |
+| Russian Bus Stop (singroff) | `bs_busstop` | CC0 | OK | none (credited); its packed pictures (a pharmacy advert, Moscow maps) are left out |
+| Crane (yazjack) | `bs_dockcrane` | CC0 | OK | none (credited) |
+| 11 photographic texture sets (Poly Haven, ambientCG) | `surf_*` | CC0 | OK | none (credited) |
+| Bevy, wgpu and ~330 Rust libraries in the wasm | `pkg-webgpu/` | MIT, Apache-2.0, BSD-2/3, Zlib, MIT-0, Unicode-3.0, Unlicense, 0BSD, CC0 (permissive; no copyleft) | OK | their notices with the binary: `THIRD-PARTY.txt` (done; re-make it when the lock file changes) |
+| Bevy's tonemapping tables (AgX, Tony McMapface, Blender Filmic) | inside the wasm | as Bevy (MIT/Apache) | OK | covered by Bevy's notice |
+| Rhubarb Lip Sync | the build machine only | MIT | OK: not shipped; its output (`story/mouth/visemes.txt`) is ours | credited as a courtesy |
+| Blender | tool only | GPL | OK: output is not covered | credited as a courtesy |
+| Playwright, ffmpeg (the harness) | not shipped | Apache-2.0 / LGPL | OK: not shipped | none |
+| Fonts | none shipped (system fonts by name) | - | OK | - |
+| Sounds | synthesised in `main.js` | MIT (ours) | OK | - |
+| The title picture | `executor-wasm/title/varder-at-dawn.jpg` | ours (a frame of the game) | OK | - |
+| The Lav wordbook's spellings | `story/lav-wordbook.txt` (repository only; the game uses ~30 words) | the site's (not stated) | OK for the game (words and spellings are facts, credited) | if the repository is made public, ask angloromani.com before publishing the copied list, or drop it from the repository |
+
+No asset is NC or SA: the four Blend Swap models in the game are CC0 or CC BY. The NC and SA
+models on the shortlist in `assets/blendswap/CREDITS.md` are not in the game; if one is ever
+added, the game must stay free (NC) and the changed model be shared under the same licence (SA).
+
+## Known issues for testers (draft, B11)
+
+    Chore-A-Gry, beta 1: known issues
+
+    - Browsers: it needs WebGPU. Chrome or Edge on Windows, macOS or ChromeOS; Firefox 141+ on
+      Windows or 147+ on a Mac with Apple silicon; Safari 26 on macOS 26. Not Firefox on Linux or
+      on Intel Macs yet. If it won't start, the page says why: use "Copy debug info" and send it.
+    - It is a big download the first time (up to about 150 MB; kept after). Allow a few minutes
+      on a slow line. In Firefox it takes longer to start than in Chrome.
+    - Keyboard and mouse only (a controller is coming). No phones or tablets.
+    - Driving fast can stutter as the town is built ahead of you; we're on it.
+    - Some lines have no voice yet (the lads on the scramblers, riding along on a trap); they
+      are subtitled. Some lines are still drafts.
+    - Things to look out for: cars parked on pavements, people appearing near you, a few hats
+      and props floating.
+    - Your progress saves in this browser as you go. "Export save" in the pause menu keeps a
+      copy; clearing the browser's site data wipes it.
+    - Nothing is collected or sent: no tracking, no analytics. Debug info leaves only if you
+      paste it.
+    - The Romani characters, the Romanes words and the history are still to be read by Romani
+      readers; if anything reads wrong to you, please say.
