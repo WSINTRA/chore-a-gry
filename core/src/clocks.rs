@@ -16,7 +16,6 @@ use crate::feature::{Cx, Feature};
 use crate::math::{smooth01, v3, V3};
 use crate::roads;
 use crate::sim::{Fx, Sim};
-use crate::story::Director;
 
 /// Where the clocks stand and how they lie (`town::softclocks`).
 pub(crate) use crate::town::softclocks::{keeps_clear, layout, Dial, Support, CLEAR};
@@ -116,7 +115,7 @@ impl Feature for Clocks {
         &["clocks_d", "clocks_vol", "clocks_tick", "clocks_found"]
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let d = dist_to(sim).unwrap_or(-1.0);
         let v = if d >= 0.0 { loudness(d) } else { 0.0 };
         format!(",\"clocks_d\":{d:.1},\"clocks_vol\":{v:.3},\"clocks_tick\":{},\"clocks_found\":{}", ticks(sim.time), sim.finds & FOUND_CLOCKS != 0)
@@ -148,6 +147,7 @@ impl Feature for Clocks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::story::Director;
 
     /// The clearing is on the map, deep in the wood and well off every road, its trees kept out
     /// of it and off the deer track, and the track runs from the lane's verge to it.
@@ -229,7 +229,7 @@ mod tests {
         let mut hour = 12.0;
         s.stand(l.c[0] + l.face[0] * 20.0, l.c[1] + l.face[1] * 20.0, 0.0);
         let mut run = |s: &mut Sim, f: &mut Clocks| {
-            let mut cx = Cx { sim: s, story: &mut story, hour: &mut hour, camera: None };
+            let mut cx = Cx::new(s, &mut story, &mut hour);
             f.after_story(&mut cx);
         };
         run(&mut s, &mut f);

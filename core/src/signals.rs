@@ -41,7 +41,7 @@ impl crate::feature::Feature for Lights {
     /// is; `crossing`: the nearest level crossing's phase within 400 m (`open`, `amber`,
     /// `lights`, `moving`, `down`; "" if none), how far, how far down its booms are; and
     /// `crossings_closed_cars`: the cars stood still within 40 m of it while it is closed.
-    fn snapshot(&self, sim: &crate::sim::Sim, _story: &crate::story::Director) -> String {
+    fn snapshot(&self, sim: &crate::sim::Sim, _story: &dyn crate::feature::StoryView) -> String {
         let p = [sim.player.x, sim.player.z];
         let n = roads::net();
         let (sig, sd) = nearest_head(p, 80.0).map_or(("", -1.0), |h| (aspect(n, h.node, h.group, sim.time).key(), dist(h.q, p)));

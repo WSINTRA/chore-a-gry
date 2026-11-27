@@ -717,7 +717,7 @@ impl Puppets {
                 "pose" => p.perf.pose = index(&POSES, w(3)).unwrap_or(0),
                 "look" => p.look = if w(3) == "off" { String::new() } else { w(3).to_string() },
                 "say" => {
-                    let secs = w(4).parse().unwrap_or_else(|_| crate::story::director::line_secs(w(3)));
+                    let secs = w(4).parse().unwrap_or_else(|_| crate::face::line_secs(w(3)));
                     p.say = Some((w(3).to_string(), 0.0, secs));
                     p.open = None;
                     p.viseme = None;

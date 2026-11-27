@@ -359,7 +359,7 @@ impl App {
             "two features of one name, or a feature's command or snapshot field the shell's too"
         );
         for f in &mut features {
-            f.start(&mut Cx { sim: &mut sim, story: &mut story, hour: &mut hour, camera: None });
+            f.start(&mut Cx::new(&mut sim, &mut story, &mut hour));
         }
         js::key_table(&js::keys_json());
         let app = App { sim, render, scene, keys: 0, pressed: 0, mdx: 0.0, mdy: 0.0, wheel: 0, hud_t: 0.0, time_scale: 1.0, hour, gfx: vec![], photo: Photo::Off, snap_t: 0.0, wall_t: 0.0, frames: 0, fps: 0.0, fixed_step: js::fixed_step(), cap: Default::default(), clock: 0.0, story, puppets: Default::default(), last_ped: None, features };
@@ -370,7 +370,7 @@ impl App {
 
     /// Runs `f` on every feature with what they may reach.
     fn each_feature(&mut self, mut f: impl FnMut(&mut dyn Feature, &mut Cx)) {
-        let mut cx = Cx { sim: &mut self.sim, story: &mut self.story, hour: &mut self.hour, camera: None };
+        let mut cx = Cx::new(&mut self.sim, &mut self.story, &mut self.hour);
         for feat in &mut self.features {
             f(feat.as_mut(), &mut cx);
         }

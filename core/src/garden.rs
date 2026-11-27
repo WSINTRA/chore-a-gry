@@ -13,7 +13,6 @@
 use crate::feature::{Cx, Feature};
 use crate::math::hash;
 use crate::sim::Sim;
-use crate::story::Director;
 
 /// The beer garden's plan: where the tables and the screen stand on a pub's site, and which pubs
 /// have the screen (`town/pubs.rs`, which builds them).
@@ -284,7 +283,7 @@ impl Feature for Garden {
         &["garden_d", "garden_vol", "garden_pan", "garden_on", "garden_score", "garden_goals", "garden_drinkers", "garden_cheer"]
     }
 
-    fn snapshot(&self, sim: &Sim, _story: &Director) -> String {
+    fn snapshot(&self, sim: &Sim, _story: &dyn crate::feature::StoryView) -> String {
         let (d, v, p) = heard(sim).unwrap_or((-1.0, 0.0, 0.0));
         let tv = sim.telly();
         let drink = |h: &&crate::sim::Human| sim.crowd.stay(h.id).is_some_and(|s| matches!(s.spot.act, crate::crowd::Act::Drink | crate::crowd::Act::DrinkSat));
