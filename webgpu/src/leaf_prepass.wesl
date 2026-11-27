@@ -1,6 +1,7 @@
 // The depth, motion-vector and shadow passes of foliage: the same wind as `leaf.wesl`, so that
 // what is drawn lands exactly on the depth laid down for it, shadows sway with their trees, and
 // temporal anti-aliasing is told where each leaf was a frame ago.
+import bevy_render::globals::Globals;
 import bevy_pbr::{
     prepass::io::{Vertex, VertexOutput, decompress_vertex},
     render::{
@@ -16,6 +17,11 @@ struct Leaf {
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> leaf: Leaf;
+
+// Bevy's time, which the wind follows (`leaf.wesl`): in the prepass's and the shadow passes'
+// view bind group it is binding 1 (bevy_pbr `prepass/mod.rs`, the view layouts), not 11 as in
+// the main pass. It wraps to 0 after an hour (a one-frame jump of the leaves, once an hour).
+@group(0) @binding(1) var<uniform> globals: Globals;
 
 // (keep in step with `wind_push` in leaf.wesl)
 fn wind_push(p: vec3<f32>, t: f32, hold: f32, quick: f32) -> vec3<f32> {
@@ -64,7 +70,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 }
 
     let rest = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
-    out.world_position = blown(rest, leaf.params.x, uv_y, color, grass);
+    out.world_position = blown(rest, globals.time, uv_y, color, grass);
     out.position = position_world_to_clip(out.world_position.xyz);
 @if(UNCLIPPED_DEPTH_ORTHO_EMULATION) {
     out.unclipped_depth = out.position.z;
@@ -89,7 +95,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 @if(MOTION_VECTOR_PREPASS) {
     let prev_model = mesh_functions::get_previous_world_from_local(vertex_no_morph.instance_index);
     let prev_rest = mesh_functions::mesh_position_local_to_world(prev_model, vec4<f32>(vertex.position, 1.0));
-    out.previous_world_position = blown(prev_rest, leaf.params.y, uv_y, color, grass);
+    out.previous_world_position = blown(prev_rest, globals.time - globals.delta_time, uv_y, color, grass);
 }
 
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)

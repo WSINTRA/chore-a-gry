@@ -97,7 +97,12 @@ in it; the 1% lows, frames over 33/50/100 ms, and with `--profile` (a build with
 own. The game steps by the wall clock as in play (`&step=real` in the page's address; `--fixed`
 keeps the harness's 1/60 s a frame). `--overlay` puts the frame-time overlay up (below) and keeps
 its hitches and their causes. Writes `out/gpu/drive/<tag>.json`, `.svg` (frame times along the
-drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again.
+drive) and `.cpuprofile`; `--analyse <tag>` attributes a saved run again. Every run also takes a
+census of GPU buffers (PF19): buffers made a second and a frame's upload (`churn`), the buffers
+made and the writes grouped by the buffer's label, size and usage (rates a second, the top
+fifteen printed, sixty in the JSON's `census`), and how many were `destroy`ed; with `--stacks` (on
+a build with symbols, `--pkg`) the JSON keeps the call stacks of the first two of each group,
+which name the Bevy system or material that made them.
 
 The frame-time overlay: `?perf=1` in the page's address, or the key left of 1 (` or §; with
 Shift, the counts start again), in play or under the harness (`hwTest.perf(true)`; it is never up
