@@ -376,3 +376,101 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
     }
     im
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rgb(im: &Image, x: usize, y: usize) -> u32 {
+        let i = (y * im.w + x) * 3;
+        (im.px[i] as u32) << 16 | (im.px[i + 1] as u32) << 8 | im.px[i + 2] as u32
+    }
+
+    /// Drawing in map metres: a line is as wide as asked where it runs and nowhere else, a
+    /// polygon filled inside and not out, lettering drawn round its point with its halo; nothing
+    /// is drawn off the picture.
+    #[test]
+    fn lines_fills_and_letters_land_where_the_map_says() {
+        let mut im = Image::new(100.0, 200.0, 150.0, 240.0, 2.0);
+        assert_eq!((im.w, im.h), (100, 80));
+        im.line(&[[105.0, 210.0], [145.0, 210.0]], 4.0, 0xff0000);
+        assert_eq!(rgb(&im, 50, 20), 0xff0000);
+        assert_eq!(rgb(&im, 50, 23), 0xff0000);
+        assert_eq!(rgb(&im, 50, 26), 0, "the line is wider than 4 m");
+        assert_eq!(rgb(&im, 2, 20), 0, "the line runs past its end");
+        im.fill(&[[110.0, 220.0], [130.0, 220.0], [130.0, 235.0], [110.0, 235.0]], 0x00ff00);
+        assert_eq!((rgb(&im, 40, 50), rgb(&im, 21, 41), rgb(&im, 59, 69)), (0x00ff00, 0x00ff00, 0x00ff00));
+        assert_eq!((rgb(&im, 18, 50), rgb(&im, 62, 50), rgb(&im, 40, 72)), (0, 0, 0));
+        im.text([140.0, 230.0], "AB", 1, 0x0000ff, 0xffffff);
+        let around = |c: u32| (70..96).flat_map(|x| (54..66).map(move |y| (x, y))).filter(|(x, y)| rgb(&im, *x, *y) == c).count();
+        assert!(around(0x0000ff) > 10 && around(0xffffff) > 10, "no letters at their point");
+        // off the picture: nothing, and no panic
+        im.line(&[[-500.0, -500.0], [-400.0, -400.0]], 3.0, 0xffff00);
+        im.text([1000.0, 1000.0], "X", 2, 0xffff00, 0xffff00);
+        assert!(!im.px.chunks(3).any(|p| p == [255, 255, 0]));
+    }
+
+    /// The PNG is a PNG of this picture: its signature, a header of its size, every chunk's
+    /// CRC right, and the stored zlib stream giving back each row of pixels after its filter byte.
+    #[test]
+    fn the_png_holds_the_picture_byte_for_byte() {
+        let mut im = Image::new(0.0, 0.0, 130.0, 300.0, 2.0);
+        for (k, p) in im.px.iter_mut().enumerate() {
+            *p = (k * 7 % 251) as u8;
+        }
+        let png = im.png();
+        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        let crc = |d: &[u8]| {
+            let table: Vec<u32> = (0..256u32).map(|n| (0..8).fold(n, |c, _| if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 })).collect();
+            !d.iter().fold(0xffff_ffffu32, |c, b| table[((c ^ *b as u32) & 0xff) as usize] ^ (c >> 8))
+        };
+        let mut at = 8;
+        let mut chunks = vec![];
+        while at < png.len() {
+            let n = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
+            let body = &png[at + 4..at + 8 + n];
+            assert_eq!(u32::from_be_bytes(png[at + 8 + n..at + 12 + n].try_into().unwrap()), crc(body), "a bad CRC");
+            chunks.push((String::from_utf8(body[..4].to_vec()).unwrap(), body[4..].to_vec()));
+            at += 12 + n;
+        }
+        assert_eq!(chunks.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), vec!["IHDR", "IDAT", "IEND"]);
+        assert_eq!(chunks[0].1, [&260u32.to_be_bytes()[..], &600u32.to_be_bytes(), &[8, 2, 0, 0, 0]].concat());
+        // inflate the stored blocks
+        let z = &chunks[1].1;
+        let (mut i, mut raw) = (2, vec![]);
+        loop {
+            let last = z[i] & 1 == 1;
+            let n = u16::from_le_bytes([z[i + 1], z[i + 2]]) as usize;
+            assert_eq!(!u16::from_le_bytes([z[i + 3], z[i + 4]]) as usize, n);
+            raw.extend_from_slice(&z[i + 5..i + 5 + n]);
+            i += 5 + n;
+            if last {
+                break;
+            }
+        }
+        assert!(raw.len() > 65535, "one block only: the test does not cover the split");
+        let (mut a, mut b) = (1u32, 0u32);
+        for v in &raw {
+            a = (a + *v as u32) % 65521;
+            b = (b + a) % 65521;
+        }
+        assert_eq!(&z[i..], &((b << 16) | a).to_be_bytes());
+        for y in 0..im.h {
+            let row = &raw[y * (im.w * 3 + 1)..(y + 1) * (im.w * 3 + 1)];
+            assert_eq!(row[0], 0);
+            assert_eq!(&row[1..], &im.px[y * im.w * 3..(y + 1) * im.w * 3], "row {y}");
+        }
+    }
+
+    /// The town's map: a long main road is drawn in its colour along its middle.
+    #[test]
+    fn the_map_draws_a_road_in_its_class_colour() {
+        let net = net();
+        let e = net.edges.iter().filter(|e| e.class == Class::Main).max_by(|a, b| a.len.total_cmp(&b.len)).unwrap();
+        let m = e.at(e.len * 0.5).0;
+        let im = render(net, m[0] - 40.0, m[1] - 40.0, m[0] + 40.0, m[1] + 40.0, 2.0, 0);
+        assert_eq!(rgb(&im, 80, 80), fill_of(Class::Main));
+        assert_eq!(fill_of(Class::Street), 0xffffff);
+        assert_ne!(casing(Class::Main), fill_of(Class::Main));
+    }
+}
