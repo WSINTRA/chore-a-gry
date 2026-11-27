@@ -39,17 +39,10 @@ pub(super) fn supermarket(g: &mut Gen, f: &F, name: &str) {
     g.top(f, T_TARMAC, -31.0, -31.0, 31.0, -2.0, PAVE_Y + 0.012);
     let (sx0, sx1, sz0, sz1) = (SX0, SX1, SZ0, SZ1);
     // two rows of bays back to back and one along the walk, cars nose in
+    // (21 bays 2.5 m wide from x = -27 to 25.5, a line on the left of each and one closing the row)
     for (z0, z1, toward) in [(-27.0f32, -22.0f32, -1.0f32), (-22.0, -17.0, 1.0), (-8.0, -3.0, 1.0)] {
-        let mut x = -27.0;
-        while x <= 27.0 {
-            g.gline(f, 0xdcdcd4, (x, z0 + 0.3), (x, z1 - 0.1), 0.1, PAVE_Y + 0.03);
-            if x + 2.5 <= 27.0 && g.rng.chance(0.45) {
-                let (px, pz) = f.p(x + 1.25, (z0 + z1) * 0.5);
-                let h = if toward > 0.0 { f.heading() + PI } else { f.heading() };
-                g.c.parked.push((px, pz, h));
-            }
-            x += 2.5;
-        }
+        let heading = if toward > 0.0 { f.heading() + PI } else { f.heading() };
+        SiteKit::bays(g, f, &Bays { x0: -25.75, w: 2.5, n: 21, z: (z0 + 0.3, z1 - 0.1), y: PAVE_Y + 0.03, line: 0.1, car_z: (z0 + z1) * 0.5, chance: 0.45, heading, edge: -1.0 });
     }
     // arrows and the way in off the road
     g.gline(f, 0xdcdcd4, (-1.6, -31.0), (-1.6, -13.0), 0.1, PAVE_Y + 0.03);
