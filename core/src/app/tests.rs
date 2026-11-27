@@ -327,7 +327,6 @@ fn sorted_fields(line: &str) -> String {
 /// rewrites the files, check only the channels meant to change did, and say why in the commit.
 #[test]
 fn what_the_page_is_told_is_as_it_was() {
-    const OLD_SINGLE_HASH: u64 = 0xfd65fb88e24f296e;
     js::record(true);
     let mut a = App::new();
     a.fixed_step = true;
@@ -378,11 +377,6 @@ fn what_the_page_is_told_is_as_it_was() {
     for want in ["panel radioList ", "panel radio {\"motor\":0,\"near\":0.", "panel job {", "panel fight {", "panel story {", "keyTable "] {
         assert!(lines.iter().any(|l| l.starts_with(want)), "nothing told as `{want}`");
     }
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for b in lines.iter().flat_map(|l| l.bytes().chain([b'\n'])) {
-        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
-    }
-    assert_eq!(h, OLD_SINGLE_HASH, "the single hash the channels replace");
     let tracks = told::tracks(&frames);
     let bless = std::env::var("TOLD_BLESS").is_ok();
     let mut wrong = vec![];
