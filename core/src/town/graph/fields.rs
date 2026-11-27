@@ -101,7 +101,6 @@ pub(in crate::town) fn hill_wood(p: P, land: Land) -> bool {
 /// How far clear of a sheep's hedge or wall, the roads and paving she is put down and walks to,
 /// and how near she may come all the same (`graze_ok`).
 pub(crate) const GRAZE_CLEAR: f32 = 3.0;
-
 pub(crate) const GRAZE_HARD: f32 = 1.5;
 
 /// May a sheep of `field` (a pasture's, or the moor's when `moor`) stand here? Only on its own
