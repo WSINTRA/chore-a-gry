@@ -25,7 +25,7 @@
 //! (`blocks`, `clear`), so that a farm hard by a lane loses a building rather than standing in
 //! it. The small things (window bars, the kit, gates, hurdles, tyres, nettles) are drawn near by
 //! only (`Parts::near`); the buildings have stand-ins on the distant map (`far`, from
-//! `graph::place_far`).
+//! `far::place_far`).
 use super::*;
 use crate::roads::layout::{name_key, Place, FARM_YARD};
 use crate::roads::{self, add, dist, ground, mul, sub, unit, Class, Net, P};
@@ -1679,7 +1679,7 @@ pub(super) fn boards(g: &mut Gen, n: &Net, x0: f32, z0: f32) {
 // From afar
 // ---------------------------------------------------------------------------------------------
 
-/// The stand-ins for the distant map (`graph::place_far`): each building that stands as a box a
+/// The stand-ins for the distant map (`far::place_far`): each building that stands as a box a
 /// little inside it, drawn where the farm's tile is not.
 pub(super) fn far(out: &mut FarCell, pl: &Place) {
     let n = roads::net();

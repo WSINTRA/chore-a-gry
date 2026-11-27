@@ -7,7 +7,7 @@
 //!
 //! The leaves are alpha-cut cards on one atlas (`tex/allot.rs`, `T_ALLOT`), drawn by distance
 //! like the trees (`Parts::veg`): every leaf near to, a few big cards from 85 m, a card a row
-//! from 200 m, and the far map's boxes (`graph::place_far`) past the loaded tiles.
+//! from 200 m, and the far map's boxes (`far::place_far`) past the loaded tiles.
 //!
 //! What a plot grows is decided by `plan` from where it is (`hash_xz` of its middle and of each
 //! bed's), never from its number or the cell's random stream, so the plan, the builder and the
@@ -827,7 +827,7 @@ pub(super) fn allotments(g: &mut Gen, c: &F) {
     g.name_board(c, "Pigeon Bank Allotments", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
 }
 
-/// The far map's stand-in: each plot's shed and its tall rows as boxes (`graph::place_far`).
+/// The far map's stand-in: each plot's shed and its tall rows as boxes (`far::place_far`).
 pub(crate) fn far_boxes(c: &F) -> Vec<((f32, f32, f32, f32), f32, u32)> {
     let mut out = vec![];
     for p in plan(c) {

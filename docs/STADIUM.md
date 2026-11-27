@@ -100,7 +100,7 @@ doors out onto the walk. The turnstiles and the huts stand on the land where the
 - **Car park.** The car park and coach park (`area carpark "Beck Lane Car Park"`) are beside the
   away end. They have marked bays, a few parked cars (keyed by the bay's position), yellow coach
   bays at the back, lamp columns, and the burger and hot-dog vans.
-- **From a distance.** `graph::place_far` draws the stands, roofs and pitch as blocks, and the
+- **From a distance.** `far::place_far` draws the stands, roofs and pitch as blocks, and the
   floodlights as specks after dark. The ground is on the skyline (`far::SKYLINE_KINDS`).
 
 ## Match day

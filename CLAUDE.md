@@ -19,7 +19,7 @@ Where things live:
   it by `town/graph.rs`, driven and walked by `sim/graph.rs`, on the heights and fields of the other
   `core/map/` files read by `plan.rs`; it is judged by the picture `harness/roads-picture.sh` draws:
   see `core/MAP.md` before changing either, and give a new kind of place a stand-in in
-  `graph::place_far` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
+  `far::place_far` as well as a builder), procedural textures as pixel buffers (`tex.rs`), meshes as plain vertex
   data (`meshgen.rs`; `models.rs` is only the shared skeleton and the weapons), the description of what must be drawn (`gfx.rs`: a small scene
   of nodes), the code that poses it every frame (`render.rs`, `beasts.rs`: all animation), and the
   shell the client runs (`app.rs`: the frame, snapshot, HUD, audio; `app/commands.rs`: its harness

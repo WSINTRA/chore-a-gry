@@ -289,9 +289,9 @@ people name, picked out by the sheer side on its crooked cone. Sailors used it a
     - High Rigg Farm (−1960, 40) and Rigg Foot Farm (−1800, 440).
 - **How far you can see.** The far map (`render/far.rs`, `FAR_R` = 24 cells) is drawn about
   1.9 km out from the middle of the player's 320 m tile, and the camera's far plane is 2.4 km
-  (`webgpu/src/sky.rs`). The far ground is sampled every 40 m (`graph::far_ground_graph`): a cone
+  (`webgpu/src/sky.rs`). The far ground is sampled every 40 m (`far::far_ground_graph`): a cone
   shows up at that spacing, a 25 m crag does not. A new kind of place needs a line in
-  `graph::place_far`.
+  `far::place_far`.
 - **No `rise` lines yet.** There are no `rise` lines in `core/map/network.txt` or `core/MAP.md` on
   this branch or on `main`. A hill has to be made either by adding a new terrain feature or through
   `height.txt`, and `height.txt` cannot make it (see 6.4).

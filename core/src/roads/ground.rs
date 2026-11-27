@@ -1254,7 +1254,7 @@ pub fn lattice_y(c: [f32; 4], a: f32, b: f32) -> f32 {
     }
 }
 
-/// The side of a square of the far map's ground (`town::graph::far_ground_graph`), on the lines
+/// The side of a square of the far map's ground (`town::far::far_ground_graph`), on the lines
 /// of the 80 m grid and halfway between them.
 pub const FAR_SQUARE: f32 = 40.0;
 

@@ -176,7 +176,7 @@ impl Line {
         }
     }
 
-    /// The hedge from afar at `s` (`graph::far_hedges`): its height and half-width at the foot, a
+    /// The hedge from afar at `s` (`far::far_hedges`): its height and half-width at the foot, a
     /// little wider than the body (drawn only where the real tile is not, it must show from
     /// afar), whatever its holes.
     pub(crate) fn far_shape(&self, s: f32) -> (f32, f32) {

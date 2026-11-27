@@ -28,7 +28,7 @@ fn frame(x: f32, z: f32, face: P) -> (F, impl Fn(f32) -> (f32, f32)) {
     })
 }
 
-/// The stand-ins for the distant map (`graph::place_far`): the wagons and the caravan as boxes.
+/// The stand-ins for the distant map (`far::place_far`): the wagons and the caravan as boxes.
 pub(super) fn far(out: &mut FarCell, x: f32, z: f32, face: P) {
     let (cf, dir) = frame(x, z, face);
     let mut put = |lx: f32, lz: f32, a: f32, hex: u32, size: V3, up: f32| {
