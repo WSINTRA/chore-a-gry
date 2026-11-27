@@ -1,6 +1,7 @@
 //! The bus station: its stands under the canopy, on a site that faces its road at any angle.
 use super::*;
 use crate::roads::layout::Place;
+use crate::roads::sites::CONCOURSE;
 use crate::roads::Net;
 
 pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "busstation", sign: Some((2, Some("Bus Station"))), build: Some(build), far: Some(far), ..PlaceKind::PLAIN };
@@ -21,11 +22,13 @@ fn bus_station(g: &mut Gen, c: &F) {
     // follows the ground, which falls a metre along it: its paving 0.2 above the ground, and a
     // kerb round it from the apron up to that (a level slab at the height of its highest corner
     // stood waist-high off the apron at the low end, over people walking at ground level)
-    g.top(c, T_PAVE, -26.0, 1.0, 26.0, 9.0, 0.2);
-    g.gwall(c, T_CONCRETE, (26.0, 1.0), (-26.0, 1.0), 0.0, 0.2);
-    g.gwall(c, T_CONCRETE, (-26.0, 1.0), (-26.0, 9.0), 0.0, 0.2);
-    g.gwall(c, T_CONCRETE, (-26.0, 9.0), (26.0, 9.0), 0.0, 0.2);
-    g.gwall(c, T_CONCRETE, (26.0, 9.0), (26.0, 1.0), 0.0, 0.2);
+    // (people stand on it at that height: `world::surface_y`, from the same `CONCOURSE`)
+    let ((x0, z0, x1, z1), y) = (CONCOURSE.rect, CONCOURSE.y);
+    g.top(c, T_PAVE, x0, z0, x1, z1, y);
+    g.gwall(c, T_CONCRETE, (x1, z0), (x0, z0), 0.0, y);
+    g.gwall(c, T_CONCRETE, (x0, z0), (x0, z1), 0.0, y);
+    g.gwall(c, T_CONCRETE, (x0, z1), (x1, z1), 0.0, y);
+    g.gwall(c, T_CONCRETE, (x1, z1), (x1, z0), 0.0, y);
     // the canopy is level, at the height of the highest end; its posts stand on the paving
     let base = g.level(c, -26.0, 1.0, 26.0, 9.0);
     for k in 0..7 {

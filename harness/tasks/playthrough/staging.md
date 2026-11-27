@@ -36,6 +36,14 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   now (`assets/bus.py`, `CarKind::Bus`: a 9 m Arrayva midibus with big windows, a folding
   entrance, the 12 on its blind, its driver in the cab and seats behind the glass), the 12
   Circular's buses too; the marks moved for its length, so he gets on and off at its entrance.
+- [x] **P62 At the bus station his feet and everyone's go into the platform.** From the author,
+  after P12. The concourse's paving is laid 0.2 above the ground; people are drawn at
+  `world::surface_y`, which knew only the site's paving (0.1), so feet were 0.1 m in it.
+  Done: a site's raised levels are data (`roads::sites::Site::raised`: the concourse, a pub's
+  bowling green), laid by the builders from it and stood on by `surface_y`; the test
+  `every_raised_surface_a_site_lays_is_stood_on` fails for any surface a site's builder lays
+  more than 5 cm over the paving that is not stood on. Shown by `do "tp -690 -504.3 1.571; ped
+  4; orbit 50 4.5 0.3 0.4; shot"` and 01-out's arrive stage from a low camera.
 - [x] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
   6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
   (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both
