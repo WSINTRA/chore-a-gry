@@ -409,59 +409,59 @@ const TILES: &[(&str, f32, f32)] = &[
 /// which layers changed and why in the commit message, not here.
 const GOLDEN: &[(&str, &str, u64)] = &[
     ("start", "ground",
-        0xbfc2f46ecdf01ba1),
+        0xc64f51f50b3f31cd),
     ("start", "carriageway",
-        0xa55329b9a0af7ad6),
+        0x330d7959467764f0),
     ("start", "pavements",
-        0xf57e2caddbee3b27),
+        0x75c2b1176561831b),
     ("start", "furniture",
-        0xff19e75c98946c96),
+        0x91f4ccc54ab2468e),
     ("start", "plots",
-        0x9d395920135cc72b),
+        0xc8dbc6a098838355),
     ("start", "far",
         0xa3f99aad639f962b),
     ("the green", "ground",
-        0xcbdedaea50c7686e),
+        0x1320cf3376d4becc),
     ("the green", "carriageway",
-        0x5d088e3ef7798ecc),
+        0x46da9a60930dd214),
     ("the green", "pavements",
-        0x8712b807bdd158ab),
+        0xd46aa9ad66eba727),
     ("the green", "furniture",
-        0x1d4f508a4295c494),
+        0xc358985f0f77eedb),
     ("the green", "areas",
-        0x53080fe8df2a16d7),
+        0x8545e8f8e40ee569),
     ("the green", "site camp",
         0xb60a06026b7b0bae),
     ("the green", "far",
         0x7ad83b1494af0d34),
     ("high street", "ground",
-        0x5c126fb55797f7a0),
+        0x68769fe2eea9bd42),
     ("high street", "carriageway",
-        0xe1ff3ec782886c88),
+        0x6795fbf6c859a2fb),
     ("high street", "pavements",
-        0x0faf3d79f6103a8e),
+        0xdffe2d26a7f8826e),
     ("high street", "furniture",
-        0x793f9c8ec22c7a28),
+        0xb055c60a72bae7ba),
     ("high street", "site pub",
         0xb6bb962d6595307c),
     ("high street", "far",
         0x01ae456d858948e9),
     ("staithe bank terraces", "ground",
-        0x5006692e2653e55e),
+        0x9729cd73092e1e9a),
     ("staithe bank terraces", "carriageway",
         0x7a761fe258fa538e),
     ("staithe bank terraces", "pavements",
         0x7d0911642260ebe3),
     ("staithe bank terraces", "furniture",
-        0x6bd5f636926f1318),
+        0xeeb43383c2d4aa14),
     ("staithe bank terraces", "plots",
-        0x7c1a7b520390b29b),
+        0x0c142ef1646434e7),
     ("staithe bank terraces", "site pub",
         0x17e4abf499444e27),
     ("staithe bank terraces", "far",
-        0xba5ff4044cdc0665),
+        0x5819195340976159),
     ("the heights", "ground",
-        0xb582d62f0d7963af),
+        0x1e741da870ac9547),
     ("the heights", "carriageway",
         0x92729683007fd7ec),
     ("the heights", "pavements",
@@ -481,19 +481,19 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("howe bank estate", "far",
         0xe6625a3f1e86a67b),
     ("bypass bridge", "ground",
-        0x8e39ce1494bd5818),
+        0xf4b524c3ea159a79),
     ("bypass bridge", "carriageway",
         0xdeaea9a2b5ac7f8b),
     ("bypass bridge", "pavements",
         0xe2347a11791e3311),
     ("bypass bridge", "furniture",
-        0xd2f16ac374c67a0f),
+        0xe9e184c6de950376),
     ("bypass bridge", "structures",
-        0xaa17a4cf80a244a3),
+        0xc3c6508a2e832262),
     ("bypass bridge", "country",
-        0x436f7692bc352fea),
+        0xe0f98012f503de18),
     ("bypass bridge", "far",
-        0xf6fadbeeb7433fbd),
+        0xa120d329fd947315),
     ("hare ings", "ground",
         0xd6edf64d549e7270),
     ("hare ings", "site coursing",
@@ -509,17 +509,17 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("howe top", "far",
         0x5441a958f1a17445),
     ("blea rigg mine", "ground",
-        0xc206e561b6365393),
+        0x40694a7bac4d2fba),
     ("blea rigg mine", "carriageway",
         0xdca7ca5d39243938),
     ("blea rigg mine", "pavements",
         0x7eb4efd402feff49),
     ("blea rigg mine", "furniture",
-        0x0a558f52637c6a46),
+        0xc03da1a485fb482b),
     ("blea rigg mine", "country",
         0x360bdc29f06c245d),
     ("blea rigg mine", "site enginehouse",
-        0x158b120c1db0238d),
+        0x545dc4a4098ed8a1),
     ("blea rigg mine", "far",
         0x5441a958f1a17445),
     ("the soft hour", "ground",
@@ -543,7 +543,7 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("the quarry crag", "far",
         0x253520ae0aefd0c2),
     ("the quarry crag east", "ground",
-        0xbe083fffcf55654b),
+        0xc1f64910fe1683a1),
     ("the quarry crag east", "carriageway",
         0x521cf43bca2a2842),
     ("the quarry crag east", "country",
@@ -551,13 +551,13 @@ const GOLDEN: &[(&str, &str, u64)] = &[
     ("the quarry crag east", "far",
         0x8651435c970d5878),
     ("the quarry summit", "ground",
-        0x543299ba734d7042),
+        0xa7743865a2b73523),
     ("the quarry summit", "carriageway",
-        0xf5d7417f47f794c0),
+        0x907d1f6a2cd70db4),
     ("the quarry summit", "pavements",
-        0x551358f3282edb11),
+        0x2cd04aca4bc0158d),
     ("the quarry summit", "country",
-        0x1f67d422dcba1fcc),
+        0x23264ae0151ed841),
     ("the quarry summit", "site trig",
         0x3937da05e3f928f4),
     ("the quarry summit", "far",
@@ -1708,3 +1708,284 @@ fn an_unadopted_road_is_built_bare_with_its_ironwork_proud() {
     // (and the street it leaves keeps its lines)
     assert!(garth.iter().any(|&e| painted(&lay(e).p) > 0), "Garth Road has lost its lines");
 }
+
+/// The ground never comes up through a carriageway: over every tile of the map, at points
+/// inside every triangle of tarmac or cobbles the roads and junctions lay (`edge_surface`,
+/// `node_surface`), the ground as drawn there (`world::ground_y`, the lattice's triangles) is no
+/// higher than the highest the roads lay there, to a centimetre. (Where two roads meet on a slope, the one
+/// climbing as the other falls, the ground graded to both came up through the tarmac at the
+/// kerbs in jagged wedges round every corner: Jet Street, Langrigg Rows.)
+#[test]
+fn the_ground_never_comes_up_through_a_carriageway() {
+    use crate::grid::{cell_of, road_x, road_z, CELL};
+    use crate::math::V3;
+    use crate::tex::{T_COBBLE, T_CONCRETE, T_TARMAC};
+    use crate::world::ground_y;
+    use std::collections::{BTreeMap, HashMap};
+    use std::rc::Rc;
+    let n = crate::roads::net();
+    let gr = crate::roads::ground::ground();
+    let (x0, z0, x1, z1) = n.nodes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, nd| (b.0.min(nd.x), b.1.min(nd.z), b.2.max(nd.x), b.3.max(nd.z)));
+    let (c0, c1) = (cell_of(x0, z0), cell_of(x1, z1));
+    // what a tile's roads and junctions lay, flat side up: (carriageway?, the triangle), and the
+    // triangles by the two-metre square they are over
+    struct Laid {
+        tris: Vec<(bool, [V3; 3])>,
+        at: HashMap<(i32, i32), Vec<usize>>,
+    }
+    let lay = |ci: i32, cj: i32| -> Rc<Laid> {
+        let (tx, tz) = (road_x(ci), road_z(cj));
+        let mut g = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
+        for e in n.edges_in(tx - 14.0, tz - 14.0, tx + CELL + 14.0, tz + CELL + 14.0) {
+            super::edges::edge_surface(&mut g, n, gr, e, tx, tz);
+        }
+        for ni in n.nodes_in(tx, tz, tx + CELL, tz + CELL) {
+            if super::inside(tx, tz, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) {
+                super::nodes::node_surface(&mut g, n, gr, ni);
+            }
+        }
+        let mut l = Laid { tris: vec![], at: HashMap::new() };
+        for (t, geo) in g.p.tex.iter().filter(|(t, _)| *t != T_CONCRETE) {
+            for tri in &geo.t {
+                let q = tri.0.map(|i| geo.v[i as usize].position);
+                if ((q[1].x - q[0].x) * (q[2].z - q[0].z) - (q[2].x - q[0].x) * (q[1].z - q[0].z)).abs() < 1e-6 {
+                    continue;
+                }
+                let k = l.tris.len();
+                l.tris.push(([T_TARMAC, T_COBBLE].contains(t), q));
+                let (lx, hx) = (q.iter().map(|v| v.x).fold(f32::MAX, f32::min), q.iter().map(|v| v.x).fold(f32::MIN, f32::max));
+                let (lz, hz) = (q.iter().map(|v| v.z).fold(f32::MAX, f32::min), q.iter().map(|v| v.z).fold(f32::MIN, f32::max));
+                for j in (lz / 2.0).floor() as i32..=(hz / 2.0).floor() as i32 {
+                    for i in (lx / 2.0).floor() as i32..=(hx / 2.0).floor() as i32 {
+                        l.at.entry((i, j)).or_default().push(k);
+                    }
+                }
+            }
+        }
+        Rc::new(l)
+    };
+    // the height of a triangle over a point, if it is over it
+    let over_at = |q: &[V3; 3], x: f32, z: f32| -> Option<f32> {
+        let (ax, az, bx, bz, cx, cz) = (q[1].x - q[0].x, q[1].z - q[0].z, q[2].x - q[0].x, q[2].z - q[0].z, x - q[0].x, z - q[0].z);
+        let den = ax * bz - az * bx;
+        let (u, v) = ((cx * bz - cz * bx) / den, (ax * cz - az * cx) / den);
+        (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0 + 1e-4).then(|| q[0].y + (q[1].y - q[0].y) * u + (q[2].y - q[0].y) * v)
+    };
+    // within two squares of the lattice of the ways of two roads whose lines there are more than
+    // the ground is let down for them apart (`ground::SINK_MAX`), as a track along an A-road a
+    // bank above it, or a slip road over the dual carriageway it leaves; or of the end of a
+    // small bridge over a beck, whose channel the ground is not graded across
+    let apart = |x: f32, z: f32| -> bool {
+        let mut ys: Vec<(u32, f32, f32)> = vec![];
+        let mut beck = false;
+        n.segs_near(x, z, 16.0, |e, k| {
+            let ed = &n.edges[e as usize];
+            let (d, t) = crate::roads::seg_dist([x, z], ed.pts[k as usize], ed.pts[k as usize + 1]);
+            if d < ed.class.corridor() + 2.0 * crate::roads::ground::STEP {
+                let s = ed.cum[k as usize] + (ed.cum[k as usize + 1] - ed.cum[k as usize]) * t;
+                beck |= [-1.0f32, 0.0, 1.0].iter().any(|k| gr.over_beck(e, s + k * crate::roads::ground::STEP * 1.5));
+                match ys.iter_mut().find(|v| v.0 == e) {
+                    Some(v) if d < v.1 => *v = (e, d, gr.profile(n, e, s)),
+                    Some(_) => {}
+                    None => ys.push((e, d, gr.profile(n, e, s))),
+                }
+            }
+        });
+        let (lo, hi) = ys.iter().fold((f32::MAX, f32::MIN), |a, v| (a.0.min(v.2), a.1.max(v.2)));
+        beck || hi - lo > crate::roads::ground::SINK_MAX
+    };
+    let mut built: HashMap<(i32, i32), Rc<Laid>> = HashMap::new();
+    // by the junction nearest: (points through, the worst, where)
+    let mut through: BTreeMap<u32, (usize, f32, [f32; 2])> = BTreeMap::new();
+    let (mut checked, mut stacked) = (0usize, 0usize);
+    for cj in c0.1..=c1.1 {
+        built.retain(|k, _| k.1 >= cj - 1);
+        for ci in c0.0..=c1.0 {
+            for dj in -1..=1 {
+                for di in -1..=1 {
+                    built.entry((ci + di, cj + dj)).or_insert_with(|| lay(ci + di, cj + dj));
+                }
+            }
+            let near: Vec<Rc<Laid>> = (-1..=1).flat_map(|dj| (-1..=1).map(move |di| (ci + di, cj + dj))).map(|k| built[&k].clone()).collect();
+            let own = built[&(ci, cj)].clone();
+            for (_, q) in own.tris.iter().filter(|t| t.0) {
+                // (a bridge's deck stands over the ground under it)
+                if q.iter().any(|v| ground_y(v.x, v.z) < v.y - 1.0) {
+                    continue;
+                }
+                // (in from each corner and along each side, where the ground came through at the
+                // kerbs, and across the middle)
+                const W: [[f32; 3]; 10] = [[0.96, 0.02, 0.02], [0.02, 0.96, 0.02], [0.02, 0.02, 0.96], [0.49, 0.49, 0.02], [0.02, 0.49, 0.49], [0.49, 0.02, 0.49], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [1.0 / 3.0; 3]];
+                for w in W {
+                    let (x, z) = (0..3).fold((0.0, 0.0), |a, k| (a.0 + q[k].x * w[k], a.1 + q[k].z * w[k]));
+                    // the highest laid there
+                    let cell = ((x / 2.0).floor() as i32, (z / 2.0).floor() as i32);
+                    let y = near.iter().flat_map(|l| l.at.get(&cell).into_iter().flatten().filter_map(|&k| over_at(&l.tris[k].1, x, z))).fold(f32::MIN, f32::max);
+                    // (where two roads are laid over each other more than a kerb apart, as where
+                    // the bypass's slip roads leave it, no ground lies under both: that is the
+                    // roads' fault, not the ground's, and is counted apart)
+                    let lo = near.iter().flat_map(|l| l.at.get(&cell).into_iter().flatten().filter_map(|&k| over_at(&l.tris[k].1, x, z))).fold(f32::MAX, f32::min);
+                    if y - lo > 0.25 || apart(x, z) {
+                        stacked += 1;
+                        continue;
+                    }
+                    {
+                        checked += 1;
+                        let over = ground_y(x, z) - y;
+                        if over > 0.01 {
+                            let near = n.nearest_node(x, z, 60.0).unwrap_or(u32::MAX);
+                            let v = through.entry(near).or_insert((0, 0.0, [x, z]));
+                            v.0 += 1;
+                            if over > v.1 {
+                                (v.1, v.2) = (over, [x, z]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut worst: Vec<_> = through.iter().collect();
+    worst.sort_by(|a, b| b.1 .1.partial_cmp(&a.1 .1).unwrap());
+    let list: Vec<String> = worst.iter().map(|(ni, (k, o, p))| format!("node {ni}: {k} points, {o:.3} m at ({:.1}, {:.1})", p[0], p[1])).collect();
+    println!("{checked} points of carriageway ({stacked} more left out, roads over or beside each other too far apart, or a beck's bridge); the ground through it near {} junctions\n{}", through.len(), list.join("\n"));
+    let list = &list[..list.len().min(25)];
+    assert!(checked > 100_000, "{checked} points");
+    assert!(through.is_empty(), "the ground comes up through the carriageway near {} junctions:\n{}", through.len(), list.join("\n"));
+}
+
+/// Pictures of junctions as the tiles draw them, from above at 8 px to the metre: what the roads
+/// and junctions lay (`edge_surface`, `node_surface`) by texture, the highest on top, the kerbs'
+/// faces as dark lines, magenta where nothing is laid. `harness/roads-picture.sh` writes them to
+/// `harness/out/roads/junction-*.png`, for the places in `JUNCTION_PICTURES` and any
+/// `x,z[;x,z..]` in the environment's `JUNCTIONS`.
+#[test]
+#[ignore]
+fn junction_pictures() {
+    use crate::grid::{cell_of, road_x, road_z, CELL};
+    use crate::roads::picture::Image;
+    use crate::roads::{cross, dist, sub, P};
+    use crate::tex::{T_BANK, T_COBBLE, T_CONCRETE, T_GRASS, T_PAVE, T_SCAR, T_TARMAC};
+    let n = crate::roads::net();
+    let gr = crate::roads::ground::ground();
+    let mut spots: Vec<(String, P)> = JUNCTION_PICTURES.iter().map(|(s, x, z)| (s.to_string(), [*x, *z])).collect();
+    for p in std::env::var("JUNCTIONS").unwrap_or_default().split(';').filter(|s| !s.is_empty()) {
+        let v: Vec<f32> = p.split(',').filter_map(|v| v.trim().parse().ok()).collect();
+        if let [x, z] = v[..] {
+            spots.push((format!("{x:.0}_{z:.0}"), [x, z]));
+        }
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../harness/out/roads");
+    std::fs::create_dir_all(&dir).unwrap();
+    const R: f32 = 30.0;
+    for (name, c) in spots {
+        let (lo, hi) = (cell_of(c[0] - R - 20.0, c[1] - R - 20.0), cell_of(c[0] + R + 20.0, c[1] + R + 20.0));
+        const S: f32 = 8.0;
+        let mut im = Image::new(c[0] - R, c[1] - R, c[0] + R, c[1] + R, S);
+        let mut top = vec![f32::MIN; im.w * im.h];
+        let mut laid_top = vec![f32::MIN; im.w * im.h];
+        let mut kerbs: Vec<[P; 2]> = vec![];
+        // every triangle laid, each pixel the colour of the highest over it
+        let mut draw = |im: &mut Image, q: [crate::math::V3; 3], col: u32, laid: bool| {
+            let f = q.map(|v| [(v.x - (c[0] - R)) * S, (v.z - (c[1] - R)) * S]);
+            let den = cross(sub(f[1], f[0]), sub(f[2], f[0]));
+            if den.abs() < 1e-4 {
+                return;
+            }
+            let (x0, x1) = (f.iter().map(|p| p[0]).fold(f32::MAX, f32::min).floor().max(0.0) as usize, (f.iter().map(|p| p[0]).fold(f32::MIN, f32::max).ceil().max(0.0) as usize).min(im.w));
+            let (y0, y1) = (f.iter().map(|p| p[1]).fold(f32::MAX, f32::min).floor().max(0.0) as usize, (f.iter().map(|p| p[1]).fold(f32::MIN, f32::max).ceil().max(0.0) as usize).min(im.h));
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let p = [x as f32 + 0.5, y as f32 + 0.5];
+                    let (b1, b2) = (cross(sub(p, f[0]), sub(f[2], f[0])) / den, cross(sub(f[1], f[0]), sub(p, f[0])) / den);
+                    let b0 = 1.0 - b1 - b2;
+                    if b0 < -1e-4 || b1 < -1e-4 || b2 < -1e-4 {
+                        continue;
+                    }
+                    let h = q[0].y * b0 + q[1].y * b1 + q[2].y * b2;
+                    let k = y * im.w + x;
+                    if laid {
+                        laid_top[k] = laid_top[k].max(h);
+                    }
+                    if h > top[k] {
+                        top[k] = h;
+                        im.px[k * 3..k * 3 + 3].copy_from_slice(&[(col >> 16) as u8, (col >> 8) as u8, col as u8]);
+                    }
+                }
+            }
+        };
+        for cj in lo.1..=hi.1 {
+            for ci in lo.0..=hi.0 {
+                let (tx, tz) = (road_x(ci), road_z(cj));
+                let mut g = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
+                for e in n.edges_in(tx - 14.0, tz - 14.0, tx + CELL + 14.0, tz + CELL + 14.0) {
+                    super::edges::edge_surface(&mut g, n, gr, e, tx, tz);
+                }
+                for ni in n.nodes_in(tx, tz, tx + CELL, tz + CELL) {
+                    if super::inside(tx, tz, [n.nodes[ni as usize].x, n.nodes[ni as usize].z]) {
+                        super::nodes::node_surface(&mut g, n, gr, ni);
+                    }
+                }
+                let mut ground = crate::town::new_gen(ci, cj, crate::world::cell_kind(ci, cj));
+                super::terrain::ground_squares(&mut ground.p, ci, cj);
+                let l = g.lift;
+                for (laid, p) in [(false, &ground.p), (true, &g.p)] {
+                    for (t, geo) in &p.tex {
+                        // (the ground: red where it is tarmac, so that any of it that comes up
+                        // through a pavement shows)
+                        let col = match *t {
+                            t if !laid && t == T_TARMAC => 0xc02020,
+                            _ if !laid => 0xc8d8b0,
+                            t if t == T_TARMAC => 0x55585c,
+                            t if t == T_PAVE => 0xd8d2c4,
+                            t if t == T_COBBLE => 0x9a7a5a,
+                            t if t == T_GRASS => 0x7fae5a,
+                            t if t == T_SCAR || t == T_BANK => 0xb09a70,
+                            t if t == T_CONCRETE => 0xa0a0a0,
+                            _ => 0x6a8aa8,
+                        };
+                        for tri in &geo.t {
+                            let q = tri.0.map(|i| geo.v[i as usize].position).map(|v| if laid { crate::math::V3::new(v.x, v.y + l, v.z) } else { v });
+                            let flat = q.map(|v| [v.x, v.z]);
+                            if laid && *t == T_CONCRETE && cross(sub(flat[1], flat[0]), sub(flat[2], flat[0])).abs() < 1e-5 {
+                                // a kerb's face: its foot along the ground
+                                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                                    if dist(flat[a], flat[b]) > 0.05 && (q[a].y - q[b].y).abs() < 0.02 {
+                                        kerbs.push([flat[a], flat[b]]);
+                                    }
+                                }
+                            } else {
+                                draw(&mut im, q, col, laid);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for k in &kerbs {
+            im.line(k, 0.12, 0x202020);
+        }
+        std::fs::write(dir.join(format!("junction-{name}.png")), im.png()).unwrap();
+        // (how much of what the roads lay the ground comes up through, and by how much)
+        let through: Vec<f32> = (0..top.len()).filter(|&k| laid_top[k] > f32::MIN && top[k] > laid_top[k]).map(|k| top[k] - laid_top[k]).collect();
+        for k in (0..top.len()).filter(|&k| laid_top[k] > f32::MIN && top[k] > laid_top[k]) {
+            im.px[k * 3..k * 3 + 3].copy_from_slice(&[0xff, 0x00, 0x00]);
+            if std::env::var("JUNCTION_DEBUG").is_ok() && top[k] - laid_top[k] > 0.01 {
+                let (px, pz) = (c[0] - R + ((k % im.w) as f32 + 0.5) / S, c[1] - R + ((k / im.w) as f32 + 0.5) / S);
+                println!("  through at ({px:.2}, {pz:.2}) by {:.3}: laid {:.3} ground {:.3} exact {:.3}", top[k] - laid_top[k], laid_top[k], top[k], crate::world::ground_y(px, pz));
+            }
+        }
+        std::fs::write(dir.join(format!("junction-{name}.png")), im.png()).unwrap();
+        println!(
+            "junction-{name}.png at ({:.1}, {:.1}): the ground through the road over {:.1} m2, by up to {:.3} m",
+            c[0],
+            c[1],
+            through.len() as f32 / (S * S),
+            through.iter().fold(0.0f32, |a, b| a.max(*b))
+        );
+    }
+}
+
+/// The junctions `junction_pictures` always draws.
+#[cfg(test)]
+const JUNCTION_PICTURES: &[(&str, f32, f32)] = &[("jet-alley", -1005.0, -453.3), ("jet-lamp", -999.3, -476.1), ("jet-alley-south", -993.6, -498.9)];

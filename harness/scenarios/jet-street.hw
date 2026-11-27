@@ -1,0 +1,27 @@
+# Jet Street, Langrigg Rows: the crossroads with the back alleys (-993.6,-498.9) and (-1005,-453.3),
+# seen from a driver's seat stopped at Lamp Street (-999.3,-476.1), and from above.
+hud off
+time 11
+seed 3015
+photo off
+tp -998.8 -478.5 3.39
+wait 3
+photo -998.6 1.3 -479.5 -993.6 0.2 -498.9
+wait 0.8
+shot 01-north-from-lamp
+photo -1000.2 1.3 -473.0 -1005.0 0.2 -453.3
+wait 0.8
+shot 02-south-from-lamp
+tp -993.6 -498.9
+wait 2
+photo -985.6 9 -506.9 -993.6 0 -498.9
+wait 0.8
+shot 03-alley-north-above
+tp -1005 -453.3
+wait 2
+photo -997 9 -461.3 -1005 0 -453.3
+wait 0.8
+shot 04-alley-south-above
+photo -1001 1.6 -451 -1005 0 -453.3
+wait 0.8
+shot 05-alley-south-corner
