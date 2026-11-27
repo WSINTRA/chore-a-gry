@@ -267,8 +267,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
                 far::col(&mut out.soft, 0x77736a).cuboid(v3(pl.x, l.y + 2.2, pl.z), v3(0.5, 4.4, 0.5));
             }
         }
-        // the farmhouse and the barns (`town/farm.rs`)
-        "farm" => super::farm::far(out, pl),
         // a door is the house's, which has its own box
         _ => {}
     }

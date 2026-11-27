@@ -22,6 +22,7 @@ mod church;
 mod coursing;
 mod enginehouse;
 mod fair;
+mod farm;
 mod field;
 mod football;
 mod gasworks;
@@ -64,7 +65,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &warehouse::KIND,
     &prison::KIND,
     &station::KIND,
-    &PlaceKind { name: "farm", track: Track::Yard, sign: Some((6, None)), reach: 60.0, ..PlaceKind::NAME },
+    &farm::KIND,
     &green::KIND,
     &camp::KIND,
     &PlaceKind { name: "bridge", ..PlaceKind::NAME },

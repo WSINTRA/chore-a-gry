@@ -54,9 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        // the farmstead round the yard, whose open side looks at the farm's road
-        // (`layout::farm_yard`): `town/farm.rs`
-        "farm" => super::farm::farm(g, n, k),
         "hide" => super::camp::camp(g, n, k),
         "phonebox" => phone_kiosk(g, x, z, pl.face),
         "gate" => gateposts(g, n, x, z, pl.face),

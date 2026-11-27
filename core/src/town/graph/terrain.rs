@@ -129,16 +129,9 @@ pub(super) fn paved_list() -> &'static Vec<Paved> {
                     poly(&f, &q);
                 }
             }
+            // and what the kind lays besides (`PlaceKind::paved`: a farm's yard, the station's forecourt)
             if let Some(paved) = place_kind(&pl.kind).paved {
                 paved(n, pl, &mut poly);
-                continue;
-            }
-            match pl.kind.as_str() {
-                "farm" => {
-                    let y = roads::layout::FARM_YARD;
-                    poly(&F::facing(pl.x, pl.z, pl.face), &rect(y.0, y.1, y.2, y.3))
-                }
-                _ => {}
             }
         }
         for p in n.plots.iter().filter(|p| p.kind == PlotKind::Garages) {
