@@ -561,17 +561,25 @@ impl Sim {
                 }
             }
             // and round whatever stands on the rec (a goal, a lamp, a bench): feel ahead for it
+            // (the way out of whatever it touched there, if anything)
             let feel = |a: f32, d: f32| {
                 let h = ch + a;
                 let (mut x, mut z) = (cx + h.sin() * d, cz + h.cos() * d);
-                self.world.collide_circle(&mut x, &mut z, 0.8).is_some()
+                self.world.collide_circle(&mut x, &mut z, 0.8)
             };
-            for d in [2.5, 5.0, 4.0 + v.max(0.0) * 0.5] {
-                if feel(0.0, d) {
+            // (along the line it is turning on, as well as straight ahead: leaned round a loop at
+            // speed, a post on the curve is not dead ahead)
+            let turn = self.cars[i].yaw_rate;
+            for d in [2.5, 5.0, 4.0 + v.max(0.0) * 0.5, 4.0 + v.max(0.0) * 0.9] {
+                let arc = turn * d / (2.0 * v.max(1.0));
+                let on = feel(arc, d).map(|n| (arc, n)).or_else(|| feel(0.0, d).map(|n| (0.0, n)));
+                if let Some((a, (nx, nz))) = on {
                     close = true;
                     tgt = tgt.min(if d < 3.0 { 0.0 } else { 4.0 });
-                    let (l, r) = (feel(0.5, d), feel(-0.5, d));
-                    steer = if l && !r { -1.0 } else if r && !l { 1.0 } else if err >= 0.0 { 1.0 } else { -1.0 };
+                    let (l, r) = (feel(a + 0.5, d).is_some(), feel(a - 0.5, d).is_some());
+                    // (neither side, or both: away from it, the side the way out of it points)
+                    let away = -nx * fz + nz * fx;
+                    steer = if l && !r { -1.0 } else if r && !l { 1.0 } else if away.abs() > 0.2 { -away.signum() } else if err >= 0.0 { 1.0 } else { -1.0 };
                     break;
                 }
             }

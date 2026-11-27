@@ -36,9 +36,9 @@ const TURN_R: f32 = 1.8;
 const GRIP: f32 = 10.5;
 /// The lean: how briskly it goes over (its natural frequency, rad/s, and damping: a little give
 /// as it settles) and the fastest it rolls, rad/s.
-const LEAN_W: f32 = 13.0;
+const LEAN_W: f32 = 16.0;
 const LEAN_Z: f32 = 0.72;
-const ROLL_RATE: f32 = 4.2;
+const ROLL_RATE: f32 = 6.0;
 /// The bars at full lock, radians (about 33 degrees), and the wheelbase, metres.
 pub const LOCK_MAX: f32 = 0.58;
 const WHEELBASE: f32 = 1.476;
@@ -112,10 +112,11 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
     let most = (v / TURN_R).min(GRIP * grip / v.max(0.1));
     let up = 1.0 - (c.pitch / WHEELIE_MAX).clamp(0.0, 1.0) * 0.7;
     let want = c.steer * most * dir * up;
-    // the back stepping out: round a turn on the rear brake, or opened up on loose ground
+    // the back stepping out: round a turn on the rear brake, or (the player) opened up on loose
+    // ground
     let slide = if c.hb && v > 4.0 {
         1.4
-    } else if (c.soft || sand) && th > 0.7 && v > 4.0 {
+    } else if (c.soft || sand) && th > 0.7 && v > 4.0 && c.driver == Driver::Player {
         1.15
     } else {
         1.0
@@ -136,7 +137,9 @@ pub(crate) fn ride(c: &mut Car, th: f32, mut vf: f32, mut vl: f32, sand: bool, d
     // carries it round at g tan a / v)
     let w = if vf > 0.0 { smooth01((v - 3.0) / 8.0) } else { 0.0 };
     let yaw = (want * (1.0 - w) + 9.81 * c.lean.tan() / v.max(0.5) * w) * slide;
-    c.yaw_rate += (yaw - c.yaw_rate) * (20.0 * dt).min(1.0);
+    // (a lad's steering is all or nothing, `scramblers.rs`: his turn follows a little softer, or
+    // he weaves into the goalposts)
+    c.yaw_rate += (yaw - c.yaw_rate) * (if c.driver == Driver::Ai { 7.0 } else { 20.0 } * dt).min(1.0);
     c.h += c.yaw_rate * dt;
     // it holds its line across unless the back is locked or the ground is loose
     vl *= (-(if c.hb { 2.4 } else if sand { 4.0 } else if slide > 1.0 { 5.0 } else if c.soft { 7.0 } else { 14.0 }) * dt).exp();

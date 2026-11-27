@@ -73,18 +73,20 @@ The stick (or A and D) turns the bars at 9 of full lock a second (a car's wheel:
 stick is proportional, with its own dead zone and curve (`executor-wasm/gamepad.js`). The turn
 asked for is the bars' at walking pace (1.8 m radius at most) and the tyres' at speed (10.5 m/s^2
 across on tarmac, 0.8 of it on grass); the lean goes to what that turn needs at the speed
-(a second-order follow, 13 rad/s, damping 0.72, at most 4.2 rad/s: quick with a little give), and
-at speed the turn is the lean's (g tan lean / v). Rear brake (Space) round a turn, or the throttle
-open on grass, steps the back out. Stood or at walking pace with the bars well over, a foot goes
+(a second-order follow, 16 rad/s, damping 0.72, at most 6 rad/s: quick with a little give), and
+at speed the turn is the lean's (g tan lean / v). Rear brake (Space) round a turn, or his throttle
+open on grass, steps the back out. The lads ride the same bike; their turn follows a little softer
+(their steering is all or nothing), and they feel ahead along the curve they are on as well as
+straight ahead, turning away the side the obstacle's edge faces. Stood or at walking pace with the bars well over, a foot goes
 down. Measured (`cargo test -p chore_core --release handling_numbers -- --ignored --nocapture`):
 
 | | before | now |
 | --- | --- | --- |
-| 45 degrees of heading at 20 km/h | 0.73 s | 0.53 s |
-| 45 degrees of heading at 60 km/h | 1.75 s | 1.43 s |
+| 45 degrees of heading at 20 km/h | 0.73 s | 0.52 s |
+| 45 degrees of heading at 60 km/h | 1.75 s | 1.42 s |
 | tightest circle at 5 km/h | 3.6 m | 3.6 m |
 | tightest circle at 30 km/h | 16.1 m | 13.2 m |
-| lean to 90% at 60 km/h (from the key) | 0.63 s | 0.27 s |
+| lean to 90% at 60 km/h (from the key) | 0.63 s | 0.22 s |
 
 ## How they behave
 
