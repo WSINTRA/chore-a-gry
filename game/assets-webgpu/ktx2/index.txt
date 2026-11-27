@@ -6,6 +6,7 @@ car_bus
 car_hatch
 car_jeep
 car_mini
+car_moto
 car_police
 car_sedan
 car_sports
@@ -119,6 +120,8 @@ car_jeep_n
 car_jeep_r
 car_mini_n
 car_mini_r
+car_moto_n
+car_moto_r
 car_police_n
 car_police_r
 car_sedan_n

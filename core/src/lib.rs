@@ -29,6 +29,8 @@ mod clocks;
 pub mod ragdoll;
 pub mod record;
 pub mod render;
+/// The scramblers: motocross bikes left about, and the lads riding them on the estates' recs.
+pub mod scramblers;
 pub mod sim;
 pub mod signals;
 pub mod stealth;

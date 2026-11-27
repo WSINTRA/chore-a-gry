@@ -1,0 +1,114 @@
+{
+ "parts": [
+  "body",
+  "body_paint",
+  "fork",
+  "fork_paint",
+  "wheel_f",
+  "wheel_r"
+ ],
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "body_paint": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "fork": [
+   0.3874,
+   0.99,
+   -0.0
+  ],
+  "fork_paint": [
+   0.3874,
+   0.99,
+   -0.0
+  ],
+  "wheel_f": [
+   0.7376,
+   0.345,
+   -0.0
+  ],
+  "wheel_r": [
+   -0.7376,
+   0.335,
+   -0.0
+  ]
+ },
+ "tris": {
+  "body": 4070,
+  "body_paint": 410,
+  "fork": 1224,
+  "fork_paint": 188,
+  "wheel_f": 1972,
+  "wheel_r": 2116
+ },
+ "total_tris": 9980,
+ "atlas": 1024,
+ "marks": {
+  "driver_seat": [
+   [
+    -0.203,
+    1.035,
+    -0.0
+   ]
+  ],
+  "bars": [
+   [
+    0.285,
+    1.222,
+    -0.34
+   ],
+   [
+    0.285,
+    1.222,
+    0.34
+   ]
+  ],
+  "pegs": [
+   [
+    -0.048,
+    0.385,
+    -0.2
+   ],
+   [
+    -0.048,
+    0.385,
+    0.2
+   ]
+  ],
+  "exhaust": [
+   [
+    -0.843,
+    0.885,
+    0.145
+   ]
+  ],
+  "headlamps": [],
+  "taillamps": []
+ },
+ "kind": "moto",
+ "wheel_radius": 0.345,
+ "wheel_radius_rear": 0.335,
+ "tyre_width": 0.12,
+ "axle_front": 0.738,
+ "axle_rear": -0.738,
+ "steer_axis": [
+  0.4384,
+  -0.8988,
+  -0.0
+ ],
+ "rake_deg": 26.0,
+ "height": 1.18,
+ "tinted": true,
+ "number": "23",
+ "size": {
+  "length": 1.91,
+  "width": 0.84,
+  "seat": 0.93
+ }
+}

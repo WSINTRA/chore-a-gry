@@ -362,6 +362,16 @@ impl App {
                     None => Photo::Off,
                 }
             }
+            // `watch moto [deg dist height k]`: round the `k`th nearest bike with a lad on it
+            "moto" => {
+                let (px, pz) = (s.player.x, s.player.z);
+                let mut by: Vec<(f32, u32)> = s.cars.iter().filter(|c| c.is_moto() && c.rider.is_some()).map(|c| ((c.x - px).hypot(c.z - pz), c.id)).collect();
+                by.sort_by(|a, b| a.0.total_cmp(&b.0));
+                match by.get(g(3, 0.0) as usize) {
+                    Some(&(_, id)) => Photo::Car(id, g(0, 60.0).to_radians(), g(1, 4.0), g(2, 1.4)),
+                    None => Photo::Off,
+                }
+            }
             // `watch stray [deg dist height k]`: round the `k`th nearest stray dog
             "stray" => {
                 let (px, pz) = (s.player.x, s.player.z);
@@ -451,12 +461,19 @@ fn spawn(s: &mut Sim, word: &str, line: &str, a: &[f32]) {
         "police" => Police,
         "swat" => Swat,
         "trap" => Trap,
+        "moto" => Moto,
         _ => return js::error(&format!("unknown vehicle: \"{line}\"")),
     };
     let (h, x, z) = (s.player.heading, s.player.x, s.player.z);
     // a trap takes a coat (`coats`: 0 piebald, 1 bay, 2 skewbald, 3 grey, ...) and
     // stands square across
-    let (col, yaw) = if kind == Trap { (arg(a, 0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2) } else { (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2) };
+    let (col, yaw) = if kind == Trap {
+        (arg(a, 0, 0.0) as u32, h + std::f32::consts::FRAC_PI_2)
+    } else if kind == Moto {
+        (crate::scramblers::MOTO_COLORS[arg(a, 0, 0.0) as usize % crate::scramblers::MOTO_COLORS.len()], h + 1.2)
+    } else {
+        (sim::CAR_COLORS[(s.cars.len() * 5 + 3) % 12], h + 1.2)
+    };
     s.spawn_car(kind, x + h.sin() * 5.0, z + h.cos() * 5.0, yaw, col);
 }
 

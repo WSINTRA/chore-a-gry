@@ -23,6 +23,9 @@ car_jeep_r.png game/assets/car_jeep_r.png=bbae8e94668203b4
 car_mini.hwm.z game/assets/car_mini.hwm=d366709d35c99bc4
 car_mini_n.png game/assets/car_mini_n.png=c33fa1aed8de7366
 car_mini_r.png game/assets/car_mini_r.png=7584f1c2962ed6b3
+car_moto.hwm.z game/assets/car_moto.hwm=ae21da0468775957
+car_moto_n.png game/assets/car_moto_n.png=5c17fdb0d0bdfc1a
+car_moto_r.png game/assets/car_moto_r.png=baabb59968c07e44
 car_police.hwm.z game/assets/car_police.hwm=bd7d3b948015543f
 car_police_n.png game/assets/car_police_n.png=40b95b63aabb93f9
 car_police_r.png game/assets/car_police_r.png=0366638813dfcb23
@@ -98,6 +101,12 @@ ktx2/car_mini_n.astc.ktx2 game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
 ktx2/car_mini_n.bc.ktx2 game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
 ktx2/car_mini_r.astc.ktx2 game/assets-webgpu/car_mini_r.png=f0398c9cf76b5eca game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
 ktx2/car_mini_r.bc.ktx2 game/assets-webgpu/car_mini_r.png=f0398c9cf76b5eca game/assets-webgpu/car_mini_n.png=7c141f933bae3bc6
+ktx2/car_moto.astc.ktx2 game/assets/car_moto.png=022cf78c4daceca7
+ktx2/car_moto.bc.ktx2 game/assets/car_moto.png=022cf78c4daceca7
+ktx2/car_moto_n.astc.ktx2 game/assets-webgpu/car_moto_n.png=49cadbe18e913061
+ktx2/car_moto_n.bc.ktx2 game/assets-webgpu/car_moto_n.png=49cadbe18e913061
+ktx2/car_moto_r.astc.ktx2 game/assets-webgpu/car_moto_r.png=6b109bbe0bbd3eb4 game/assets-webgpu/car_moto_n.png=49cadbe18e913061
+ktx2/car_moto_r.bc.ktx2 game/assets-webgpu/car_moto_r.png=6b109bbe0bbd3eb4 game/assets-webgpu/car_moto_n.png=49cadbe18e913061
 ktx2/car_police.astc.ktx2 game/assets/car_police.png=0d26541fd685d434
 ktx2/car_police.bc.ktx2 game/assets/car_police.png=0d26541fd685d434
 ktx2/car_police_n.astc.ktx2 game/assets-webgpu/car_police_n.png=82c89ee89285af79

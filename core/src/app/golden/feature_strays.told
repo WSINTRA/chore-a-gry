@@ -1,4 +1,4 @@
-0x30d320a4ad555aa7
+0x2827907789d9beb4
 stray_act	0:""	1:"trot"	341:""
 stray_barks	0:0
 stray_chases	0:0
@@ -9,5 +9,5 @@ strays	0:0	1:2	331:1	341:0
 strays_barking	0:0
 strays_chasing	0:0
 strays_hit	0:0
-strays_moving	0:0	3:1	111:2	331:0	333:1	341:0
+strays_moving	0:0	3:1	55:2	70:1	111:2	331:0	333:1	341:0
 strays_off	0:0

@@ -149,6 +149,7 @@ pub(crate) const STEPS: &[&[(crate::sim::Phase, crate::sim::Step)]] = &[
     crate::sim::carry::STEPS,
     crate::animals::STEPS,
     crate::jobs::STEPS,
+    crate::scramblers::STEPS,
 ];
 
 /// The features' prompts for the use key (`Sim::prompt`), each file's own list: the first that
@@ -182,5 +183,6 @@ pub(crate) fn all() -> Features {
         Box::new(crate::strays::StrayDogs),
         Box::new(crate::clocks::Clocks),
         Box::new(crate::signals::Lights),
+        Box::new(crate::scramblers::Scramblers),
     ]
 }

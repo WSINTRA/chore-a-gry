@@ -472,7 +472,8 @@ impl Sim {
         c.throttle = 0.0;
         c.pristine = false;
         let (kind, id) = (c.kind, c.id);
-        let trap = kind == CarKind::Trap;
+        // (a bike is got on from either side, as a trap is climbed: `sim/moto.rs`)
+        let trap = matches!(kind, CarKind::Trap | CarKind::Moto);
         let sp = kind.spec();
         let (r0, f0) = c.to_local(px, pz);
         // The driver's door is on the right; the trap has a step either side. If the door is
@@ -523,12 +524,14 @@ impl Sim {
     }
 
     /// The player is in the seat: the vehicle is his.
-    pub(super) fn seat_player(&mut self, i: usize) {
+    pub(crate) fn seat_player(&mut self, i: usize) {
         let c = &mut self.cars[i];
         c.driver = Driver::Player;
         c.ai = None;
         c.hb = false;
         c.pristine = false;
+        // (a bike down on its side is picked up)
+        c.down = 0.0;
         self.player.car = Some(c.id);
         self.player.x = c.x;
         self.player.z = c.z;
@@ -586,7 +589,7 @@ impl Sim {
         let mut path = [(seat.0, seat.1); 4];
         path[1] = (door.0 + side * 0.12, door.1);
         let len = (path[1].0 - path[0].0).hypot(path[1].1 - path[0].1);
-        let trap = kind == CarKind::Trap;
+        let trap = matches!(kind, CarKind::Trap | CarKind::Moto);
         self.player.board = Some(Board { car: id, leaving: true, t: 0.0, total: 0.0, path, n: 2, len, side, trap, latch: false });
         let (x, z) = self.cars[i].local(seat.0, seat.1);
         self.player.x = x;

@@ -33,3 +33,16 @@
 - [x] **V3 Wheels turn and steer.** Hub-pivot wheel parts roll with `Car::odo` and the front pair
   steer with `Car::steer` (eased; 30 degrees at full lock); `show <door> <steer>` holds parked
   cars' doors open and wheels on lock for looking (`vehicles` `*-open`, `driver-steering`), `driving`.
+
+## Scramblers (`core/src/scramblers.rs`, `sim/moto.rs`, `render/motos.rs`, `assets/moto.py`)
+
+- [x] **MX1 A motocross bike, rare to find, and the lads on the recs.** A two-stroke scrambler
+  (`car_moto`, `CarKind::Moto`) left at five spots, ridden fast and light, barely slowed by grass
+  (cars now bog down off the road), leaning into turns, wheelies (Shift), thrown off by a hard
+  knock; lads doing laps on Carr Lane, Langrigg and Howe Bank Recs by day, heckling, coming for
+  him when knocked off. Scenarios `scramblers`, `moto-ride`.
+  Still wrong: the lads are in the townspeople's models (no gold chains, no open-face helmets);
+  a rider stopped keeps both feet on the pegs (no foot down); the bike has no suspension travel
+  and its pegs and bars sink a little into the ground when it lies down; a car on soft ground is
+  slowed by `moto::soft_car` only when the player drives it (the police in a chase across a rec
+  are not); a rider's bike that burns blows up as a car does.

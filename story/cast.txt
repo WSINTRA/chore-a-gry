@@ -48,3 +48,10 @@ akhtar        "Mrs Akhtar"             ped:16   akhtar      #b8d8c8
 bill          "Geordie Bill"           ped:37   bill        #c9b8e8
 # a stallholder on Skelby market, the pitch next to Sophi's; she saw Sophi taken (beat 8)
 stallholder   "Brenda"                 person:brenda     brenda      #f0b48a
+# The lads on the scramblers on the estates' recs (core/src/scramblers.rs; the `barks` scene
+# `scramblers`): bored, cheeky, loud, and they know him from the estate as everybody does. Heard
+# in passing, seen on their bikes in the townspeople's models (`scramblers::LADS`: Dazza in the
+# navy tracksuit and white cap, Kev in the shell suit, Shaun in the hoodie), as here.
+dazza         "Dazza"                  ped:0    dazza       #ffd84a
+kev           "Little Kev"             ped:1    kev         #7fd4ff
+shaun         "Shaun"                  ped:8    shaun       #ff9fce

@@ -1323,6 +1323,8 @@ pub mod embedded {
         ("story/scenes/11-the-viaduct.txt", include_str!("../../../story/scenes/11-the-viaduct.txt")),
         ("story/scenes/12-home.txt", include_str!("../../../story/scenes/12-home.txt")),
         ("story/scenes/12-the-papers.txt", include_str!("../../../story/scenes/12-the-papers.txt")),
+        // the lads on the recs (scramblers.rs): lines said in passing, never played as a scene
+        ("story/scenes/scramblers.txt", include_str!("../../../story/scenes/scramblers.txt")),
     ];
 }
 

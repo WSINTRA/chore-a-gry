@@ -486,6 +486,7 @@ shipped! {
     "car_hatch": S.car().rough(0.6),
     "car_jeep": S.car().rough(0.6),
     "car_mini": S.car().rough(0.6),
+    "car_moto": S.car().rough(0.6),
     "car_police": S.car().rough(0.6),
     "car_sedan": S.car().rough(0.6),
     "car_sports": S.car().rough(0.6),
@@ -589,14 +590,17 @@ const M_PLAYER: usize = model_id("player");
 const M_TREES: usize = model_id("trees");
 const M_SHEEP: usize = model_id("sheep");
 const M_BUS: usize = model_id("car_bus");
+const M_MOTO: usize = model_id("car_moto");
 const M_FOLK_PROP: usize = model_id("prop_folk");
 
 /// The vehicles, in the order of `sim::CarKind` (the trap is `cart_models`).
 pub(crate) const CAR_COUNT: usize = 8;
 /// `CarKind::Bus as usize`: the bus comes after the trap (`car_file`, `car_tex`).
 pub(crate) const CAR_BUS: usize = 9;
+/// `CarKind::Moto as usize`: the scrambler comes after the bus (`car_file`, `car_tex`).
+pub(crate) const CAR_MOTO: usize = 10;
 /// Slots of the vehicles' delivery notes, indexed by `CarKind as usize` (the trap's is empty).
-const CAR_SLOTS: usize = CAR_BUS + 1;
+const CAR_SLOTS: usize = CAR_MOTO + 1;
 /// The vehicles' models, in the order of `sim::CarKind`.
 const CAR_FILES: [&str; CAR_COUNT] = ["car_sedan", "car_sports", "car_van", "car_police", "car_swat", "car_hatch", "car_mini", "car_jeep"];
 const M_CARS: [usize; CAR_COUNT] = model_ids(CAR_FILES);
@@ -607,6 +611,7 @@ fn car_file(i: usize) -> Option<usize> {
     match i {
         _ if i < CAR_COUNT => Some(M_CARS[i]),
         CAR_BUS => Some(M_BUS),
+        CAR_MOTO => Some(M_MOTO),
         _ => None,
     }
 }
@@ -753,6 +758,9 @@ pub fn car_tex(i: usize) -> usize {
     if i == CAR_BUS {
         return crate::tex::T_BUS;
     }
+    if i == CAR_MOTO {
+        return crate::tex::T_MOTO;
+    }
     CAR_TEX[i]
 }
 pub fn person_tex(i: usize) -> usize {
@@ -781,6 +789,12 @@ pub struct CarInfo {
     pub door: Option<V3>,
     /// hip point of a passenger, when it is not beside the driver (the bus: a seat in the saloon)
     pub passenger: Option<V3>,
+    /// The scrambler (assets/moto.py): the steering axis, pointing down the forks (a direction;
+    /// the fork turns about it through its part's pivot), the middles of the grips and the foot
+    /// pegs, left first.
+    pub steer_axis: Option<V3>,
+    pub bars: Vec<V3>,
+    pub pegs: Vec<V3>,
 }
 
 /// Every number after `"key"` up to the bracket that closes its value.
@@ -824,7 +838,7 @@ fn parse_car_info(text: &str) -> Option<CarInfo> {
     let pts = |key: &str| -> Vec<V3> { json_numbers(text, key).chunks_exact(3).map(|c| v3(-c[2], c[1], c[0])).collect() };
     let seat = *pts("driver_seat").first()?;
     let one = |key: &str, or: f32| json_numbers(text, key).first().copied().unwrap_or(or);
-    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4), door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied() })
+    Some(CarInfo { seat, headlamps: pts("headlamps"), taillamps: pts("taillamps"), wheel_radius: one("wheel_radius", 0.3), door_open: one("door_open_deg", 62.0).to_radians(), height: one("height", 1.4), door: pts("door").first().copied(), passenger: pts("passenger_seat").first().copied(), steer_axis: pts("steer_axis").first().copied(), bars: pts("bars"), pegs: pts("pegs") })
 }
 
 static CAR_INFO: [std::sync::OnceLock<Option<CarInfo>>; CAR_SLOTS] = [const { std::sync::OnceLock::new() }; CAR_SLOTS];
@@ -849,6 +863,7 @@ static CAR_JSON: [&str; CAR_SLOTS] = [
     // (the trap has none)
     "",
     include_str!("../../game/assets/car_bus.json"),
+    include_str!("../../game/assets/car_moto.json"),
 ];
 
 /// The delivery notes of vehicle `i` (`CarKind as usize`), if its `.json` is to hand and sound.

@@ -307,7 +307,8 @@ impl App {
             }
         }
         let heli = if s.heli.active { (1.0 - (s.heli.x - p.x).hypot(s.heli.z - p.z) / 200.0).max(0.0) } else { 0.0 };
-        let motor = car.filter(|c| !c.is_trap());
+        // (a bike has a two-stroke of its own: `scramblers.rs`)
+        let motor = car.filter(|c| !c.is_trap() && !c.is_moto());
         js::audio(motor.is_some() as u8 as f32, motor.map_or(0.0, |c| c.fwd()), siren, heli, s.skid, s.heat.level as f32);
         // hooves and iron tyres: the trap being driven, or else the nearest one going by
         let trap = match car.filter(|c| c.is_trap()) {

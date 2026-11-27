@@ -1,0 +1,78 @@
+# A scrambler ridden (core/src/sim/moto.rs, render/motos.rs): across Carr Lane Rec at half seven in the morning (before the lads are out), flat out on the grass (soft, barely slowed), leaned into a left and a right, a wheelie; then on Garth Road (on the road, quicker still), braked to a stop and got off (it stands on its side stand); got on again and thrown off by a hard knock (in a heap, the bike down); and the bike left behind the lock-ups off Beck Drive.
+hud on
+time 7.5
+tp -695 25 3.1416
+moto ride 0
+wait 0.5
+expect moto_on == true
+shot on-the-bike
+key w down
+wait 1.4
+state grass
+expect moto_soft == true
+expect moto_kmh > 45
+shot grass-flat-out
+# (off the throttle into the turns, or the rec runs out)
+key w up
+key a down
+wait 0.9
+state lean-left
+expect moto_lean > 12
+shot lean-left
+key a up
+key d down
+wait 1.1
+state lean-right
+expect moto_lean < -12
+shot lean-right
+key d up
+key s down
+until moto_kmh < 12 4
+key s up
+key w down
+key shift down
+wait 0.5
+state wheelie
+expect moto_wheelie > 15
+shot wheelie
+key shift up
+key w up
+# on the road: Garth Road's southbound lane, straight and clear ahead
+cartp lane -75 20 0
+wait 0.3
+key w down
+wait 2.5
+state road
+expect moto_soft == false
+expect moto_kmh > 60
+shot on-the-road
+key w up
+key s down
+until moto_kmh < 2 6
+key s up
+wait 0.5
+tap f
+wait 2
+state off
+expect moto_on == false
+expect in_car == false
+expect moto_parked >= 1
+shot got-off
+tap f
+until moto_on == true 4
+wait 0.5
+moto throw 12
+wait 0.3
+expect moto_on == false
+expect moto_thrown == 1
+expect ragdoll == true
+shot thrown
+wait 2
+expect moto_down >= 1
+shot bike-down
+moto dump 0 6
+wait 1
+expect moto_near < 8
+photo -144 1.6 -127 -150.6 0.6 -133.2
+wait 0.5
+shot left-behind-the-lockups

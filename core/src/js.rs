@@ -40,6 +40,10 @@ mod imp {
         /// Hoof beats and iron tyres for a horse and trap: its speed (m/s) and how loud (0..1).
         #[wasm_bindgen(js_namespace = hw)]
         pub fn hooves(speed: f32, vol: f32);
+        /// Two-stroke engines (`scramblers.rs`): the bike he is on (speed m/s, throttle 0..1, 1 when
+        /// he is on one) and the loudest of the others (speed, throttle, how loud 0..1).
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn motos(speed: f32, throttle: f32, on: f32, their_speed: f32, their_throttle: f32, their_vol: f32);
         #[wasm_bindgen(js_namespace = hw)]
         pub fn ready();
         /// How far a client that downloads its assets has got, 0..1 (1 = play can start; below 0 = failed).
@@ -173,6 +177,9 @@ mod imp {
     }
     pub fn hooves(speed: f32, vol: f32) {
         tell(|| format!("hooves {speed} {vol}"));
+    }
+    pub fn motos(speed: f32, throttle: f32, on: f32, their_speed: f32, their_throttle: f32, their_vol: f32) {
+        tell(|| format!("motos {speed} {throttle} {on} {their_speed} {their_throttle} {their_vol}"));
     }
     pub fn ready() {
         tell(|| "ready".into());

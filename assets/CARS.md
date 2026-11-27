@@ -55,6 +55,28 @@ operator). A late-90s British step-entrance midibus of no real make: 9.16 m over
   and the texture slot `tex::T_BUS` after every other. The 12 Circular's buses (`core/src/bus.rs`)
   and a story scene's `bus` are this model.
 
+## The scrambler (`assets/moto.py`)
+
+`car_moto`, a late-90s two-stroke motocross bike of no real make, on the same kit and files
+(`carkit.CarKit.finish`): tall seat (0.93 m), conventional long-travel forks raked 26 degrees,
+knobbly tyres on spoked wheels (radius 0.345 front, 0.335 back, axles at x +-0.738), a high front
+mudguard, a fat expansion chamber down the right-hand side into an alloy silencer, a yellow front
+number board and white side boards with "23" painted on (`number=`), and the plastics (tank and
+shrouds, side covers, both mudguards) in `_paint` parts, tinted the bike's colour by the game
+(`scramblers::MOTO_COLORS`: yellow, red, blue, green, orange, white). No maker's name, logo or
+badge anywhere. 9980 triangles, a 1024 atlas, about a minute to bake (`harness/remote.sh blender
+run assets/moto.py`, or `quick=1`; views `side off near rear front steer top engine`).
+
+- Parts: `body` (frame, engine, pipe, seat, swing arm, boards), `body_paint`, `fork` and
+  `fork_paint` (stanchions, sliders, clamps, bars, the front board; the front mudguard tinted),
+  pivoted on the steering axis at the head stock, and `wheel_f`, `wheel_r` (spun about the file z
+  axis as the cars' wheels are). The game draws `wheel_f` under the fork, so it steers with it
+  (`core/src/render/motos.rs`).
+- `.json`: `steer_axis` (the steering axis in file coordinates, pointing down the forks), and
+  `marks`: `driver_seat` (the rider's hip point), `bars` (the middles of the grips, left first),
+  `pegs` (the tops of the foot pegs, left first), `exhaust`; no lamps.
+- In the game it is `CarKind::Moto` (after the bus, so nothing renumbers), `tex::T_MOTO`.
+
 ## File format
 
 `HWM2`, exactly as written by `hwm.Kit.finish()` and read by `map/src/meshgen.rs` `parse_hwm`: u32 mesh
