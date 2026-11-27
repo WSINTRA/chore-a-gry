@@ -54,11 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "green" => {
-            if hash(n.place_key(k), 4, 93) % 2 == 0 {
-                g.tethered(x + 6.0, z - 4.0);
-            }
-        }
         // the farmstead round the yard, whose open side looks at the farm's road
         // (`layout::farm_yard`): `town/farm.rs`
         "farm" => super::farm::farm(g, n, k),
