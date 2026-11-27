@@ -29,7 +29,7 @@ pub(in crate::town) const KINDS: &[&PlaceKind] = &[
     &busstation::KIND,
     &scrapyard::KIND,
     &football::KIND,
-    &PlaceKind { name: "allotments", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
+    &allot::KIND,
     &PlaceKind { name: "cemetery", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "school", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
     &PlaceKind { name: "field", ..PlaceKind::FREE_SITE },
@@ -237,7 +237,6 @@ pub(super) fn sign_w(text: &str, px: f32) -> f32 {
 pub(super) fn build(g: &mut Gen, lm: &Landmark, c: &F) {
     let c = *c;
     match lm.kind {
-        Kind::Allotments => allot::allotments(g, &c),
         Kind::Cemetery => cemetery(g, &c),
         Kind::School => school(g, &c),
         Kind::Field => field(g, &c),
@@ -358,38 +357,6 @@ pub(super) fn pitch(g: &mut Gen, f: &F, zc: f32, hl: f32, hw: f32) {
         g.gline(f, line, (s * (hl - 2.8), zc - 4.6), (s * (hl - 2.8), zc + 4.6), w, y);
         goal_f(g, f, s * hl, zc, s * 1.4);
     }
-}
-
-pub(super) fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pigeon: bool) {
-    let s = sub(f, x, z);
-    let base = g.level(&s, 0.0, 0.0, w, d);
-    g.lifted(base, |g| {
-        let y0 = if pigeon { 0.6 } else { 0.0 };
-        if pigeon {
-            for (px, pz) in [(0.1, 0.1), (w - 0.1, 0.1), (0.1, d - 0.1), (w - 0.1, d - 0.1)] {
-                g.cbox(&s, 0x4a3b2c, px - 0.06, pz - 0.06, px + 0.06, pz + 0.06, 0.0, 0.6);
-            }
-            g.cbox(&s, 0xe9e7df, 0.0, 0.0, w, d, y0, y0 + 2.0);
-            let n = (w / 0.5) as usize;
-            for k in 0..n {
-                if k % 2 == 0 {
-                    g.cbox(&s, [0x2a6a44, 0xb8322a, 0x2f5fa8][(s.ox.abs() as usize) % 3], k as f32 * 0.5, -0.02, k as f32 * 0.5 + 0.5, 0.0, y0 + 0.2, y0 + 1.1);
-                }
-            }
-            g.cbox(&s, 0x15161a, 0.3, -0.03, w - 0.3, 0.0, y0 + 1.25, y0 + 1.85);
-        } else {
-            g.boxw(&s, T_FENCE, 0.0, 0.0, w, d, 0.0, 2.0);
-            g.cbox(&s, 0x3a2f24, w * 0.3, -0.03, w * 0.3 + 0.7, 0.0, 0.0, 1.8);
-            // a hasp and staple on the door's edge, and a brass padlock through it
-            let lx = w * 0.3 + 0.62;
-            g.cbox(&s, 0x4a4c4e, lx - 0.12, -0.045, lx + 0.05, -0.03, 1.02, 1.07);
-            g.cbox(&s, 0xb08a2c, lx - 0.03, -0.075, lx + 0.03, -0.045, 0.93, 1.0);
-            g.cbox(&s, 0x9a9ca0, lx - 0.02, -0.068, lx + 0.02, -0.052, 1.0, 1.04);
-        }
-        g.lean_roof(&s, T_FELT, -0.15, -0.15, w + 0.15, d + 0.15, y0 + 2.35, y0 + 2.0);
-        g.cbox(&s, 0x33302c, -0.15, -0.15, w + 0.15, d + 0.15, y0 + 1.95, y0 + 2.02);
-        g.coll(&s, 0.0, 0.0, w, d, y0 + 2.2, false);
-    });
 }
 
 fn cemetery(g: &mut Gen, c: &F) {

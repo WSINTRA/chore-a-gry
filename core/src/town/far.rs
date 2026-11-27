@@ -220,12 +220,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
         }
         "shops" => site_box(&mut out.soft, &f, (-24.0, -14.0, 24.0, -4.0), 6.6, BRICK),
         "pub" => site_box(&mut out.soft, &f, (-27.0, -28.0, -15.0, -18.0), 8.0, BRICK),
-        // the plots' sheds and lofts, and their bean rows and sunflowers, as low boxes
-        "allotments" => {
-            for (r, h, hex) in super::places::allot::far_boxes(&f) {
-                site_box(&mut out.soft, &f, r, h, hex);
-            }
-        }
         // the gatehouse (`town/gatehouse.rs`) and its lodge wings
         "prison" => {
             site_box(&mut out.soft, &f, (-8.6, -29.6, 8.6, -19.4), 10.0, STONE);

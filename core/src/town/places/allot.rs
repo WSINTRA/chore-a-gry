@@ -7,7 +7,7 @@
 //!
 //! The leaves are alpha-cut cards on one atlas (`tex/allot.rs`, `T_ALLOT`), drawn by distance
 //! like the trees (`Parts::veg`): every leaf near to, a few big cards from 85 m, a card a row
-//! from 200 m, and the far map's boxes (`far::place_far`) past the loaded tiles.
+//! from 200 m, and the far map's boxes (`far`) past the loaded tiles.
 //!
 //! What a plot grows is decided by `plan` from where it is (`hash_xz` of its middle and of each
 //! bed's), never from its number or the cell's random stream, so the plan, the builder and the
@@ -20,7 +20,32 @@
 use super::*;
 use crate::math::hash_xz;
 use crate::meshgen::Geo;
+use crate::roads::layout::Place;
+use crate::roads::{Net, P};
 use crate::tex::allot::*;
+
+/// The allotments: on a site that faces its road at any angle, and no field hedge runs on
+/// through their plots.
+pub(in crate::town) const KIND: PlaceKind = PlaceKind { name: "allotments", sign: Some((5, None)), build: Some(build), far: Some(far), clear: Some(clear), ..PlaceKind::FREE_SITE };
+
+fn build(g: &mut Gen, _: &Net, at: &At) {
+    allotments(g, &at.f);
+}
+
+/// The plots' sheds and lofts, and their bean rows and sunflowers, as low boxes.
+fn far(out: &mut FarCell, pl: &Place) {
+    let f = F::facing(pl.x, pl.z, pl.face);
+    for (r, h, hex) in far_boxes(&f) {
+        SiteKit::far_box(&mut out.soft, &f, r, h, hex);
+    }
+}
+
+/// Within the site (and a metre round it): a field hedge does not run on through the plots (one
+/// ran up Pigeon Bank's middle path from the gate and across its plots).
+fn clear(p: &Place, c: P) -> bool {
+    let (dx, dz) = (c[0] - p.x, c[1] - p.z);
+    (dx * p.face[0] + dz * p.face[1]).abs() < p.half + 1.0 && (dz * p.face[0] - dx * p.face[1]).abs() < p.half + 1.0
+}
 
 /// The plots' beds run from this far along the plot (from the cross path) to `BEDS_END`.
 const BEDS_START: f32 = 0.8;
@@ -824,10 +849,10 @@ pub(super) fn allotments(g: &mut Gen, c: &F) {
     }
     let (x, z) = c.p(3.0, -27.5);
     g.c.parked.push((x, z, c.heading() + PI));
-    g.name_board(c, "Pigeon Bank Allotments", 9.0, -30.6, 0x1f3a2c, 0xe8d9a0);
+    SiteKit::fascia(g, c, "Pigeon Bank Allotments", 9.0, -30.6);
 }
 
-/// The far map's stand-in: each plot's shed and its tall rows as boxes (`far::place_far`).
+/// The far map's stand-in: each plot's shed and its tall rows as boxes (`far`).
 pub(crate) fn far_boxes(c: &F) -> Vec<((f32, f32, f32, f32), f32, u32)> {
     let mut out = vec![];
     for p in plan(c) {
@@ -838,4 +863,36 @@ pub(crate) fn far_boxes(c: &F) -> Vec<((f32, f32, f32, f32), f32, u32)> {
         }
     }
     out
+}
+
+fn shed_small(g: &mut Gen, f: &F, x: f32, z: f32, w: f32, d: f32, pigeon: bool) {
+    let s = sub(f, x, z);
+    let base = g.level(&s, 0.0, 0.0, w, d);
+    g.lifted(base, |g| {
+        let y0 = if pigeon { 0.6 } else { 0.0 };
+        if pigeon {
+            for (px, pz) in [(0.1, 0.1), (w - 0.1, 0.1), (0.1, d - 0.1), (w - 0.1, d - 0.1)] {
+                g.cbox(&s, 0x4a3b2c, px - 0.06, pz - 0.06, px + 0.06, pz + 0.06, 0.0, 0.6);
+            }
+            g.cbox(&s, 0xe9e7df, 0.0, 0.0, w, d, y0, y0 + 2.0);
+            let n = (w / 0.5) as usize;
+            for k in 0..n {
+                if k % 2 == 0 {
+                    g.cbox(&s, [0x2a6a44, 0xb8322a, 0x2f5fa8][(s.ox.abs() as usize) % 3], k as f32 * 0.5, -0.02, k as f32 * 0.5 + 0.5, 0.0, y0 + 0.2, y0 + 1.1);
+                }
+            }
+            g.cbox(&s, 0x15161a, 0.3, -0.03, w - 0.3, 0.0, y0 + 1.25, y0 + 1.85);
+        } else {
+            g.boxw(&s, T_FENCE, 0.0, 0.0, w, d, 0.0, 2.0);
+            g.cbox(&s, 0x3a2f24, w * 0.3, -0.03, w * 0.3 + 0.7, 0.0, 0.0, 1.8);
+            // a hasp and staple on the door's edge, and a brass padlock through it
+            let lx = w * 0.3 + 0.62;
+            g.cbox(&s, 0x4a4c4e, lx - 0.12, -0.045, lx + 0.05, -0.03, 1.02, 1.07);
+            g.cbox(&s, 0xb08a2c, lx - 0.03, -0.075, lx + 0.03, -0.045, 0.93, 1.0);
+            g.cbox(&s, 0x9a9ca0, lx - 0.02, -0.068, lx + 0.02, -0.052, 1.0, 1.04);
+        }
+        g.lean_roof(&s, T_FELT, -0.15, -0.15, w + 0.15, d + 0.15, y0 + 2.35, y0 + 2.0);
+        g.cbox(&s, 0x33302c, -0.15, -0.15, w + 0.15, d + 0.15, y0 + 1.95, y0 + 2.02);
+        g.coll(&s, 0.0, 0.0, w, d, y0 + 2.2, false);
+    });
 }
