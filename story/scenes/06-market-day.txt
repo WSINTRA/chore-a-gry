@@ -20,12 +20,14 @@ place shops  "Whinney Garth Shops"
 place market "Skelby Market Place"
 
 mark pave    shops front   3    1.5
-mark van     shops front -13   -6.5
+# her van at the kerb of Garth Road, along it, the way she drives off (north), clear of the
+# pavement (P27: nose-on across it, she pulled out over the flags)
+mark van     shops front -13   -7.7
 mark vanside shops front -11   -4.4
 # the road in front of the market place, where she pulls in
 mark drop    market front  0   -5
 
-vehicle van van at van face bearing 90 colour 4
+vehicle van van at van face bearing 0 colour 4
 cast sophi at vanside face pave gesture fold face wary
 
 # ------------------------------------------------------------------ stages

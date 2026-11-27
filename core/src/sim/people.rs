@@ -364,6 +364,35 @@ impl Sim {
         self.player.look = look;
     }
 
+    /// The people, living and on their feet, who stand inside a wall, a shed or a house
+    /// (`world::inside_solid`): the snapshot's `humans_in_walls` counts them, `in_wall` names
+    /// the first (`who`, where).
+    pub(crate) fn in_walls(&self) -> impl Iterator<Item = &Human> {
+        self.humans.iter().filter(|h| !h.dead && h.rag.is_none() && self.world.inside_solid(h.x, h.z, 0.05))
+    }
+
+    /// Who somebody is, for a diagnosis: a story actor by their cast name, one of the people at
+    /// a place by what they do there, else a passer-by, a cop or the armed police; with their id.
+    pub(crate) fn who(&self, h: &Human) -> String {
+        let what = if h.actor {
+            if h.look & FOLK_LOOK != FOLK_LOOK && h.look & NAMED_LOOK != 0 {
+                format!("cast:{}", crate::meshgen::CAST_MODELS[(h.look & 0xff) as usize % crate::meshgen::CAST_MODELS.len()])
+            } else {
+                "cast:extra".to_string()
+            }
+        } else if let Some(st) = self.crowd.stay(h.id) {
+            format!("stay:{:?}", st.spot.act)
+        } else {
+            match h.kind {
+                HKind::Ped => "ped",
+                HKind::Cop => "cop",
+                HKind::Swat => "swat",
+            }
+            .to_string()
+        };
+        format!("{what}#{}", h.id)
+    }
+
     pub fn spawn_human(&mut self, kind: HKind, x: f32, z: f32) -> usize {
         let id = self.id();
         // (never with the named-cast bit: half the town walked about as the story's people, a

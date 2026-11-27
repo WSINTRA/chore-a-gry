@@ -326,7 +326,7 @@ fn sorted_fields(line: &str) -> String {
 /// change differ, paste the new hash, and say what differs in the commit message, not here.
 #[test]
 fn what_the_page_is_told_is_as_it_was() {
-    const GOLDEN: u64 = 0xfd65fb88e24f296e;
+    const GOLDEN: u64 = 0xfb527b1f60bec804;
     js::record(true);
     let mut a = App::new();
     a.fixed_step = true;
