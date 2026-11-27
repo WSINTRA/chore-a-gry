@@ -1380,7 +1380,7 @@ impl Render {
     /// The player, wherever he is (`seats`: where the cars step found him sitting).
     pub(super) fn sync_player(&mut self, scene: &mut Scene, sim: &Sim, seats: Seats, board: Option<BoardView>, load: &LoadView, dt: f32) {
         self.play_look(scene, sim.player.look);
-        let Seats { seat, in_car, passenger } = seats;
+        let Seats { seat, in_car, passenger, ride } = seats;
         // player: on foot, getting in or out of something, sat on the trap, or at the wheel of a car
         let p = &sim.player;
         let mut player_hands: Option<(u32, [V3; 2])> = None;
@@ -1403,6 +1403,19 @@ impl Render {
             gait.near = self.cam_near(hip);
             pose_human(scene, &mut self.player, &gait, dt);
             player_hands = Some((id, hand_world(&gait, &hands.0)));
+        } else if let Some((hip, h)) = ride {
+            // RIDE HOOK: sat beside somebody else driving a trap: no reins, his hands in his lap,
+            // looking where the camera looks
+            let mut gait = Gait::on_foot(hip.x, hip.y, hip.z, h, 0.0, 0.0);
+            gait.sit = [1.0, 1.0];
+            gait.seat = seat_local(CarKind::Trap).2;
+            gait.duck = 0.04;
+            gait.t = self.time;
+            gait.look = (wrap_angle_euclid(sim.cam.yaw - h).clamp(-1.3, 1.3), 0.0);
+            gait.hands = Some(([v3(0.12, HIP_Y + 0.1, 0.24), v3(-0.12, HIP_Y + 0.1, 0.24)], [1.0, 1.0]));
+            gait.perf = Perform { gesture: 0, pose: 0, hands: [0; 2], ..sim.player.perf };
+            gait.near = self.cam_near(hip);
+            pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind)) = passenger {
             // DRIVEN HOOK: in the passenger seat, hands in his lap, looking where the camera looks
             let mut gait = seated_gait(passenger_local(kind), None, frame, self.time);

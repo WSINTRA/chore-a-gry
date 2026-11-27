@@ -1325,6 +1325,8 @@ pub mod embedded {
         ("story/scenes/12-the-papers.txt", include_str!("../../../story/scenes/12-the-papers.txt")),
         // the lads on the recs (scramblers.rs): lines said in passing, never played as a scene
         ("story/scenes/scramblers.txt", include_str!("../../../story/scenes/scramblers.txt")),
+        // riding along beside somebody else's driver (ride.rs): their greetings, never played as a scene
+        ("story/scenes/ride-along.txt", include_str!("../../../story/scenes/ride-along.txt")),
     ];
 }
 

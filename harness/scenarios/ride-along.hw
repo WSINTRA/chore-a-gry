@@ -1,0 +1,68 @@
+# Riding along (core/src/ride.rs): F at a trap somebody is driving gets him up beside the driver, who drives on along his own way; F gets him down; an empty trap is still his to drive
+hud on
+wait 1
+traffic trap 2
+until traps > 0 5
+# by the nearside step of the nearest one, as it comes on
+ride meet
+expect prompt ~ Get up beside
+tap f
+wait 0.4
+shot climbing-up
+until riding == true 8
+# up beside the driver: not driving, nothing taken, the driver still has the reins
+expect ride_ai == true
+expect heat == 0
+expect prompt == Get down
+expect cops == 0
+expect ride_bark ~ g
+state up
+# the two on the seat: the driver moved along, Ladjo's hands off the reins
+hud off
+watch trap 80 3.6 2.1
+wait 1.5
+shot seat-nearside
+watch trap 30 3.4 2.3
+wait 0.6
+shot seat-front
+watch trap 150 4 2.6
+wait 0.6
+shot seat-behind
+watch off
+hud on
+# and on it goes, its own way at its own pace, whatever his keys say
+hold w+a 3
+wait 4
+expect riding == true
+expect ride_ai == true
+expect ride_m > 25
+expect car_kmh > 8
+expect heat == 0
+state riding
+shot riding-on
+# F: the driver pulls up and he gets down
+tap f
+expect ride_hold == true
+until riding == false 10
+until in_car == false 4
+wait 1.2
+# (pulled up for him, or hopped down at a walk: never thrown, never a jump)
+expect ride_last != thrown
+expect ride_last != jump
+expect rides == 1
+expect heat == 0
+expect ragdoll == false
+shot got-down
+# an empty trap is still his to take and drive
+tp -120 9.5 3.1416
+spawn trap 2
+tp -120.4 7.0 3.1416
+wait 0.5
+expect prompt == Get on the trap
+tap f
+until on_trap == true 10
+expect riding == false
+hold w 3
+expect car_kmh > 8
+shot driving-the-empty-one
+state empty

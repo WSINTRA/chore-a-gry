@@ -138,7 +138,7 @@ pub struct Sim {
     respawn_t: f32,
     busted: bool,
     pub(crate) spawn_t: f32,
-    dispatch_t: f32,
+    pub(crate) dispatch_t: f32,
     clean_t: f32,
     force_trap: bool,
     /// Horses and traps in traffic the camera saw last step, the newest vehicle id then, and how
@@ -173,6 +173,8 @@ pub struct Sim {
     pub(crate) finds: u32,
     /// DRIVEN HOOK: somebody else at the wheel with the player beside them (`driven.rs`).
     pub(crate) driven: Option<crate::driven::Driven>,
+    /// RIDE HOOK: up beside somebody else driving a trap (`ride.rs`).
+    pub(crate) ride: crate::ride::Rides,
     /// STEALTH HOOK: the warehouse's guards, dogs, doors and distractions (`stealth.rs`).
     pub(crate) stealth: crate::stealth::Stealth,
     /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
@@ -281,6 +283,7 @@ impl Sim {
             record: Default::default(),
             finds: 0,
             driven: None,
+            ride: Default::default(),
             stealth: Default::default(),
             parking: Default::default(),
             scram: Default::default(),
@@ -443,7 +446,7 @@ impl Sim {
             c.map_or(0.0, |c| c.closest),
             c.map_or(false, |c| c.hare_out),
             c.map_or(0.0, |c| c.dog.speed * 3.6),
-        )
+        ) + &self.ride_snapshot()
     }
 
     // ---------------- population ----------------
@@ -715,6 +718,10 @@ impl Sim {
         if !self.player.dead {
             if self.driven.is_some() && self.player.car.is_some() {
                 // DRIVEN HOOK: a passenger: nothing to do with his hands
+            } else if self.riding() {
+                // RIDE HOOK: up beside somebody else's driver: F gets him down at any pace (the
+                // driver pulls up for him first)
+                self.prompt = "Get down";
             } else if let Some(i) = self.player_car() {
                 if self.player.speed < 2.0 {
                     self.prompt = match self.cars[i].kind {
@@ -725,9 +732,11 @@ impl Sim {
                 }
             } else if self.player.board.is_none() {
                 let (px, pz) = (self.player.x, self.player.z);
-                let near = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0).map(|c| ((c.x - px).hypot(c.z - pz), c.kind)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
-                if let Some((_, kind)) = near {
+                let near = self.cars.iter().enumerate().filter(|(_, c)| !c.wreck && c.burn < 0.0).map(|(i, c)| ((c.x - px).hypot(c.z - pz), c.kind, i)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, kind, i)) = near {
                     self.prompt = match kind {
+                        // RIDE HOOK: somebody else's trap, with them on it: a ride, not a theft
+                        CarKind::Trap if self.ride_offered(i) => self.ride_prompt(i),
                         CarKind::Trap => "Get on the trap",
                         CarKind::Moto => "Get on the bike",
                         _ => "Enter vehicle",

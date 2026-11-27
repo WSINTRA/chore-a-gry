@@ -12,6 +12,7 @@
 | `cobs [marks [coat]]` | stand cobs in a row 6 m to the player's right, along his heading, 3.2 m apart and side on: `cobs` one of every coat (`map/src/coats.rs`, in its order: piebald, bay, skewbald, grey, chestnut, chestnut with a flaxen mane, black, blue roan, dun, palomino, dapple grey, spotted, tri-coloured) with the markings each has always had; `cobs marks [coat]` eight of one coat (bay unless given) in eight markings: none; star and four coronets; stripe and white hind pasterns; blaze and four socks; bald face and four stockings; star and one stocking; blaze, an off-fore pastern and hind half stockings; bald face and four legs all different. Scenario `cobs` |
 | `watch trap [deg dist height]` | camera circles the nearest NPC trap: 0 = ahead of it, 90 = its left side, 180 = behind. `watch off` to stop |
 | `watch bus [deg dist height]` | the same round the bus |
+| `ride meet` | stand by the nearside step of the nearest trap that somebody is driving, a little ahead of it, facing it, so that `tap f` asks to get up beside them (`core/src/ride.rs`; scenario `ride-along`) |
 | `bolt [s]` | frighten the horse of the trap the player is driving for `s` seconds |
 | `goto loose\|green\|verge\|course\|trap` | stand at the nearest pasture with loose horses, green with a tethered cob, lane verge with one, coursing field (a few steps from the men, facing them), or NPC trap. Searches the whole map, so the place need not be loaded yet |
 | `goto sheep` | stand sixteen metres off the nearest flock of sheep, on grass, facing it. Searches the map round the player, so the field need not be loaded yet |
@@ -33,8 +34,8 @@ The bus (`core/src/bus.rs`): `bus_dist` (metres to the 12 Circular, -1 when it i
 `bus_wait` (seconds it has stood at the stop it is at, 0 when moving) and `bus_stop` (the name of
 the stop it is standing at, `""` when it is not).
 
-Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (driving a horse
-and trap), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
+Horses, traps and coursing (`Sim::animals_snapshot`, `core/src/sim.rs`): `on_trap` (on a horse
+and trap: driving it, or `riding` beside its driver), `gait` (0 standing, 1 walk, 2 trot, 3 canter; -1 when not on a trap), `wind` (0..1, what the
 horse has left for cantering), `bolting`, `car_broken` (the trap has shed a wheel), `boarding`
 (`approach reach in out clear`, empty when not getting in or out; test it with `~`, an empty string
 cannot be written in a step), `traps` and `trap_dist` (NPC traps about and metres to the nearest, -1
@@ -43,6 +44,23 @@ traffic comes on and is cleared away out of sight, so it stays 0), `horses` (eve
 `horse_dist`, `horses_near` (those within 100 m of him and not away: the ones he could be looking at; scenario `green-horses`), and for the nearest coursing field `course`
 (`wait law run check back`), `course_runs`, `course_gap` (closest the dog got to the hare in the
 last course, metres), `hare_out`, `dog_kmh`.
+
+Riding along (`core/src/ride.rs`, `Sim::ride_snapshot`). F at a trap that somebody else is driving
+does not take it: the driver pulls up and shifts along the seat, he climbs up at the nearside step
+and sits beside them (the prompt "Get up beside him", or "her"), and the trap goes on along its
+own lanes and turnings (the traffic's AI). His keys do nothing to it; the camera is his. F again:
+at a walk he hops down there and then, faster the driver pulls up first ("Get down"). No heat, no
+crime, nobody thrown off. Only his own trap or an empty one is his to drive. The driver greets him
+with a line in passing (`story/scenes/ride-along.txt`). A wheel shed in a crash or the driver
+getting down puts him off (thrown at a trot or more); a bolting horse he holds on to, and F then
+jumps him off; with the police after him nobody stops, and a driver he is beside pulls up and
+puts him down; anything else that takes him out of the seat leaves the driver driving on. Fields:
+`riding` (sat beside a driver), `ride_ai` (the trap he is on is still driven by its own driver,
+along its own way), `ride_m` (metres it has gone with him on it), `ride_hold` (a driver is pulled
+up, or pulling up, for him to climb up or down), `ride_last` (how the last ride ended: `down`
+the driver pulled up, `hop` at a walk, `jump` off at speed, `thrown` the trap crashed or its
+driver left it, `police`, `out` something else took him out of the seat; `""` before any),
+`ride_bark` (the key of the last greeting asked for) and `rides` (rides taken).
 
 Sheep (`Sim::animals_snapshot`): `sheep` (sheep loaded), `sheep_dist` (metres to the nearest, -1 =
 none), `sheep_walking` (walking or trotting now), `sheep_alert` (heads up watching somebody), and

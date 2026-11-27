@@ -203,7 +203,7 @@ pub(super) const FAR_CELL: f32 = 0.11;
 
 /// Which townsperson drives a vehicle.
 pub(super) fn driver_look(id: u32) -> Look {
-    Look::Town(id.wrapping_mul(2654435761) >> 8)
+    crate::sim::trap_driver_look(id)
 }
 
 /// The surfaces of one of the Blender-built props: its parts as they stand, the `_paint` part (the
@@ -539,6 +539,8 @@ pub(super) struct Seats {
     pub(super) seat: Option<(V3, f32, u32)>,
     pub(super) in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)>,
     pub(super) passenger: Option<((V3, UnitQuaternion<f32>), CarKind)>,
+    /// RIDE HOOK: his hip point and the cart's heading, sat beside the driver of a trap.
+    pub(super) ride: Option<(V3, f32)>,
 }
 
 impl Render {
@@ -552,6 +554,7 @@ impl Render {
         // the car the player is sat in: its place, attitude, kind and steering
         let mut in_car: Option<((V3, UnitQuaternion<f32>), CarKind, f32)> = None;
         let mut passenger: Option<((V3, UnitQuaternion<f32>), CarKind)> = None;
+        let mut ride: Option<(V3, f32)> = None;
         // doors that somebody is using: the player's, and a passenger's
         let mut open: Vec<(u32, usize, f32)> = vec![];
         if let Some(b) = board.as_ref().filter(|b| !b.trap) {
@@ -577,9 +580,12 @@ impl Render {
             }
             seen.insert(c.id);
             if c.kind == CarKind::Trap {
-                let (hip, h) = self.sync_trap(scene, c, self.time, dt);
+                let (hip, h, rider) = self.sync_trap(scene, c, self.time, dt, sim.ride_view(c.id));
                 if c.driver == Driver::Player {
                     seat = Some((hip, h, c.id));
+                } else if sim.player.car == Some(c.id) {
+                    // RIDE HOOK: sat beside somebody else driving it
+                    ride = Some((rider, h));
                 }
                 self.sync_load(scene, c, &load);
                 continue;
@@ -724,6 +730,6 @@ impl Render {
                 }
             }
         }
-        Seats { seat, in_car, passenger }
+        Seats { seat, in_car, passenger, ride }
     }
 }

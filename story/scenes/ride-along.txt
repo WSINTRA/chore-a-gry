@@ -1,0 +1,27 @@
+# Riding along (core/src/ride.rs): F at a horse and trap that somebody else is driving no longer
+# takes it from them. The driver pulls up and shifts along the seat, Ladjo climbs up beside them,
+# and they drive on their own road. The driver says hello as he sits down: a line said in passing
+# (subtitles, and the take once it is recorded), one of three, by the trap. A man or a woman by
+# the driver's look (`ride::speaker`): any of the town's horse folk, travellers or not, who know
+# him as everybody on the estates does.
+# A `barks` scene: never played; one dialogue per speaker, named after them; the game asks for a
+# line by its key (`ride::GREETINGS`).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene ride-along
+title "Getting up beside them"
+act 1
+beat 3
+draft
+barks
+
+dialogue trapman
+  say g1-trapman trapman "Now then, Ladjo. Shove up, there's room. I'm going my road, mind, not yours." note "a horseman of the town, sixties; already shifting along the seat" face warm
+  say g2-trapman trapman "Get yourself up. She doesn't mind two, this one, as long as nobody touches the reins." note "dry; proud of his mare" face amused
+  say g3-trapman trapman "Ladjo! Out and walking already? Hop up, man, before she sets off without you." note "pleased to see him; the cob shifting her feet" face warm
+
+dialogue trapwoman
+  say g1-trapwoman trapwoman "Up you come, pet. I'm not going out of me way, mind." note "fifties, a scarf over her hair; shuffling along to make room" face warm
+  say g2-trapwoman trapwoman "Mind me shopping. And keep your hands off them reins, she's particular." note "brisk, not unfriendly" face neutral
+  say g3-trapwoman trapwoman "Ladjo. Sit still and say nowt, and you can come as far as I'm going." note "dry; a nod for a hello" face amused

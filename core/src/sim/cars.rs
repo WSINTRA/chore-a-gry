@@ -301,6 +301,12 @@ impl Car {
     }
 }
 
+/// Who drives a trap (or any vehicle) in the traffic: a townsperson's look, by the vehicle's
+/// number (the renderer's driver, and the ride-along's greeting, `ride.rs`).
+pub fn trap_driver_look(id: u32) -> Look {
+    Look::Town(id.wrapping_mul(2654435761) >> 8)
+}
+
 /// Where the driver sits, in the vehicle's frame: (metres right of the centre line, metres ahead
 /// of the centre, height of the hips above the ground). Right-hand drive. For the cars it is the
 /// hip point the model was built round (`car_<kind>.json`).
@@ -782,8 +788,8 @@ impl Sim {
         if !trap {
             out.steer = (out.steer + self.kerb_nudge(i, me).clamp(-0.6, 0.6) * 1.5).clamp(-1.0, 1.0);
         }
-        // DRIVEN HOOK: there: it pulls up
-        if self.driven_halt(i) {
+        // DRIVEN HOOK: there: it pulls up (RIDE HOOK: and for him to climb up or down)
+        if self.driven_halt(i) || self.ride_halt(i) {
             halt = true;
         }
         if blocked {
