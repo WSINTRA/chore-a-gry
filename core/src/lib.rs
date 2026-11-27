@@ -10,6 +10,8 @@ mod beasts;
 pub mod boxing;
 pub mod bus;
 pub mod crowd;
+/// The time of day moving on by itself (`App::day`).
+pub mod daytime;
 mod dev;
 pub mod driven;
 mod feature;

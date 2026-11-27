@@ -15,3 +15,8 @@ export const FEEDBACK = ''
 // address, or set it true in a local copy only (`?dev=0` then turns it off). A public build must
 // never have it on: `node harness/hw.mjs build` warns when it is.
 export const DEV = false
+
+// How fast the day goes by: real minutes to one hour of the game's day (core/src/daytime.rs,
+// `MINUTES_PER_HOUR`, is the same default). 2 makes a waking day, 07:00 to 23:00, about 32
+// minutes; 4 makes it about an hour. The harness ignores it (its clock starts stopped).
+export const CLOCK_MINUTES = 2

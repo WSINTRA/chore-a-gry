@@ -1329,6 +1329,8 @@ pub mod embedded {
         ("story/scenes/days-wed.txt", include_str!("../../../story/scenes/days-wed.txt")),
         ("story/scenes/days-thu.txt", include_str!("../../../story/scenes/days-thu.txt")),
         ("story/scenes/days-neighbours.txt", include_str!("../../../story/scenes/days-neighbours.txt")),
+        // (the small hours: the narrator's line when he wakes after nodding off)
+        ("story/scenes/days-night.txt", include_str!("../../../story/scenes/days-night.txt")),
         ("story/scenes/05-crossing-over.txt", include_str!("../../../story/scenes/05-crossing-over.txt")),
         ("story/scenes/06-market-day.txt", include_str!("../../../story/scenes/06-market-day.txt")),
         ("story/scenes/06-the-horse-fair.txt", include_str!("../../../story/scenes/06-the-horse-fair.txt")),

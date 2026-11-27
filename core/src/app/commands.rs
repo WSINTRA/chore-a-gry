@@ -134,6 +134,7 @@ pub(crate) const COMMANDS: &[&str] = &[
     "carhp",
     "cartp",
     "cash",
+    "clock",
     "cobs",
     "course",
     "face",
@@ -209,6 +210,14 @@ impl App {
                 self.render.fx.reseed(n);
             }
             "time" => self.hour = g(0, DEFAULT_HOUR).rem_euclid(24.0),
+            // `clock run|stop`, `clock <speed>` (x1, x10, x60 ...), `clock rate <real minutes to
+            // the game hour>`: the time of day moving on by itself (`daytime.rs`)
+            "clock" => {
+                let args: Vec<&str> = line.split_whitespace().skip(1).collect();
+                if !self.day.command(&args) {
+                    js::error(&format!("clock: run, stop, <speed> or rate <minutes>, not \"{line}\""));
+                }
+            }
             // `cap on|rain|off`: the cloud on The Quarry's top, and the rain in town after it
             // (`weather::Cap`)
             "cap" => self.cap.command(word),

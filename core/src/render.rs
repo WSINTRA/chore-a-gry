@@ -683,8 +683,7 @@ impl Render {
     pub fn sync(&mut self, scene: &mut Scene, sim: &mut Sim, dt: f32) {
         self.time += dt;
         self.cam = sim.cam.pos;
-        // lamps are on from dusk to dawn (the sun under 3 degrees)
-        let lamps_on = crate::sun::sun_at(self.hour)[1] < 0.052;
+        let lamps_on = crate::daytime::lamps_on(self.hour);
         let mut cx = Posing { scene, sim, dt, lamps_on, moved: false, board: None, rider: None, load: LoadView::default(), seats: None };
         for pass in Pass::ALL {
             for poses in POSING {

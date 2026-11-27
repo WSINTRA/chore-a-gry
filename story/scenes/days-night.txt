@@ -1,0 +1,19 @@
+# The week before the fair (director/days.rs): the small hours. The day's clock runs on its own
+# (core/src/daytime.rs); if Ladjo is still up at five in the morning he nods off where he is, and
+# wakes at the varder the next morning with nothing lost. Once the picture is back the narrator
+# says this line, in passing (subtitles, and the take once it is recorded). It is the only cost
+# of staying up: no money, no standing.
+# A `barks` scene: never played; one dialogue per speaker, named after them; the game asks for a
+# line by its key (`days.rs`, `DOZED`).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene days-night
+title "The small hours"
+act 1
+beat 4
+draft
+barks
+
+dialogue narrator
+  say dozed narrator "He never did get to his bed that night. Woke at the {varder} all the same, with the cob looking at him like he'd something to answer for." note "old Abraham, fond; a man who knew where he'd been"
