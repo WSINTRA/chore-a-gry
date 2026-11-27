@@ -18,18 +18,15 @@
 // Run it on the build machine after a WebGPU build:
 //   CAG_SLOT=gpuperf harness/remote.sh sh 'cd harness && node gpu/gpuprobe.mjs --toggles'
 // The browser is Playwright's Chromium, headless, frame rate uncapped (as hw.mjs --uncapped).
-import { chromium } from 'playwright'
-import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { HARNESS, serve } from '../lib/serve.mjs'
+import { launch, openGame, waitReady } from '../lib/browser.mjs'
+import { options } from '../lib/args.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const HARNESS = path.resolve(HERE, '..')
-const WEB = path.resolve(HARNESS, '..', 'executor-wasm')
-const argv = process.argv.slice(2)
-const flag = (n, d) => { const i = argv.indexOf('--' + n); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v }
-const has = (n) => { const i = argv.indexOf('--' + n); if (i < 0) return false; argv.splice(i, 1); return true }
+const { argv, flag, has } = options()
 const SECS = Number(flag('secs', '4'))
 const [W, H] = flag('size', '1280x720').split('x').map(Number)
 const QUALITY = flag('quality', '')
@@ -179,21 +176,6 @@ const TOGGLE_SPOTS = flag('toggle-spots', '')
 // --toggle-list a,b: only these toggles (at every spot toggled), in place of TOGGLES_AT
 const TOGGLE_ONLY = flag('toggle-list', '')
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/json', '.ktx2': 'image/ktx2' }
-function serve() {
-  const server = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-    const file = PKG && p.startsWith('/pkg-webgpu/') ? path.join(path.resolve(PKG), p.slice(12)) : path.join(WEB, p === '/' ? 'index.html' : p)
-    if (!file.startsWith(WEB) && !(PKG && file.startsWith(path.resolve(PKG)))) { res.writeHead(403); return res.end() }
-    if (p === '/music/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('[]') }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); return res.end() }
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
-      res.end(data)
-    })
-  })
-  return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ server, port: server.address().port })))
-}
 
 const q = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))] }
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
@@ -236,12 +218,9 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true })
   const shotDir = path.join(OUT, '..', 'shots')
   if (SHOTS) fs.mkdirSync(shotDir, { recursive: true })
-  const { server, port } = URL_BASE ? { server: { close() {} }, port: 0 } : await serve()
-  const browser = await chromium.launch({
-    headless: !HEADED,
-    ...(CHANNEL ? { channel: CHANNEL } : {}),
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--enable-features=WebGPU', '--enable-webgpu-developer-features', ...(CAPPED ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync'])],
-  })
+  // (the radio silent; --pkg: another build in place of executor-wasm/pkg-webgpu)
+  const { server, base } = URL_BASE ? { server: { close() {} }, base: URL_BASE } : await serve({ mounts: PKG ? { '/pkg-webgpu/': PKG } : {}, music: 'none' })
+  const browser = await launch({ headed: HEADED, channel: CHANNEL || undefined, swiftshader: false, uncapped: !CAPPED, args: ['--enable-webgpu-developer-features'] })
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR })
   const errors = []
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || /panicked|RuntimeError|lost/i.test(m.text())) errors.push(`[${m.type()}] ${m.text().slice(0, 400)}`) })
@@ -257,10 +236,7 @@ async function main() {
       dl[k] = (dl[k] || 0) + b
     } catch (e) { /* redirects, aborted */ }
   })
-  const t0 = Date.now()
-  await page.goto(`${URL_BASE || 'http://127.0.0.1:' + port}/?auto=test&client=webgpu${QUALITY ? '&quality=' + QUALITY : ''}${QUERY ? '&' + QUERY : ''}`)
-  await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
-  const loadSecs = (Date.now() - t0) / 1000
+  const loadSecs = await openGame(page, base, { query: [QUALITY ? 'quality=' + QUALITY : '', QUERY].filter(Boolean).join('&') })
   await page.evaluate(() => document.getElementById('hud') && (document.getElementById('hud').style.visibility = 'hidden'))
   // a game whose clock has stopped (a panic, a lost device) fails the step after 20 s of real time
   const after = (s) => page.evaluate((s) => window.hwTest.after(s, 20), s)
@@ -302,7 +278,7 @@ async function main() {
       result.spots[name] = { what: spot.what, failed: String(e).slice(0, 300), errors: errors.slice(-6) }
       save()
       await page.reload()
-      await page.waitForFunction(() => window.__hwReady && window.__hwSnap, null, { timeout: 180000 })
+      await waitReady(page)
     }
   }
   async function runSpot(name, spot) {

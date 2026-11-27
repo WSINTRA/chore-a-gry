@@ -496,7 +496,7 @@ value per effort; dependencies are noted.
   - Size S. Risk low. Unlocks: new commands work in films and playthroughs at once; one fewer
     merge line.
   - Verify: `smoke`, `story.mjs` one scene, `cutscenes.mjs` one cut; goldens unchanged.
-- [ ] **M2 One harness runtime library.**
+- [x] **M2 One harness runtime library.**
   - Problem: 7 scripts each hand-roll the static server, Chromium launch, step parsing and
     snapshot polling.
   - Evidence: `http.createServer`/`chromium.launch` in hw, playthrough, cutscenes, mouth,
@@ -507,6 +507,26 @@ value per effort; dependencies are noted.
   - Unlocks: fixes land once; scripts shrink by about 30%.
   - Verify: the same scenarios produce the same `report.json` checks; a `playthrough` of 01-out
     gives the same findings.
+  - Done: `harness/lib/` has `serve.mjs`, `browser.mjs`, `steps.mjs`, `snap.mjs` and `args.mjs`
+    (options, with `--client webgpu` kept as a no-op; any other client stops the run). hw,
+    playthrough, cutscenes, mouth, patrol, load and gpuprobe all use it: there is now one
+    `http.createServer` and one `chromium.launch`. `playthrough.mjs` is the command line (151
+    lines). Its parts are in `harness/playthrough/`: `script.mjs`, `play.mjs`, `page.mjs`,
+    `route.mjs`, `film.mjs`, `analyse.mjs` and `report.mjs`. `--client` is no longer read by
+    playthrough, cutscenes, mouth, patrol or load. mouth.mjs's own 42-command list is gone; it
+    uses `hwTest.commands()` too. Line counts: the seven scripts had 4,750 lines (playthrough
+    2,158, hw 302, cutscenes 643, mouth 733, patrol 487, load 61, gpuprobe 366). Now they have
+    2,415 lines (playthrough 151, hw 194, cutscenes 556, mouth 664, patrol 465, load 43, gpuprobe
+    342), plus 1,994 in `playthrough/` and 244 in `lib/`, 4,653 in all. Most of playthrough is
+    its own logic, so the total shrank 2%, not 30%; the duplicated code is gone. Checked on the
+    Studio: `people`, `boxing`, `clocks`, `story-02-the-green` and `days` give the same checks,
+    pass or fail, as main. The only values that differ are `fps` and `onlookers`, and those vary
+    between runs on main too. A continuous playthrough from 01 to 02 gives the same four findings
+    as main. Re-analysing main's log with the new modules gives identical `findings.json`, apart
+    from the code pointers, which now name the new files. Every scene's steps and every days
+    block's steps parse the same as before (164 comparisons). `cutscenes.mjs 02-the-green`,
+    `patrol.mjs --limit 3`, `load.mjs --runs 1` (the same bytes as main's), `mouth.mjs
+    02-the-green`, a gpuprobe spot and `node harness/story.mjs run 02-the-green` all ran.
 - [x] **M3 Registries one entry per line, sorted.** *QW*
   - Problem: `feature::all()` is one 468-character line; `PASS_THROUGH` one line; `shipped!`
     groups by era.

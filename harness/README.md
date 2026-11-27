@@ -217,8 +217,9 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `until <field> <op> <value> [timeout s]` | wait until true, fail on timeout (default 15 s of the game clock); a field that never turns up fails |
 
 Any game command (below) is a step too. The game hands its list to the page at start-up
-(`App::commands`, `hwTest.commands()`), and `hw.mjs`, `cutscenes.mjs` and `playthrough.mjs` pass
-a step named by one to the game, so a new command works in all three at once.
+(`App::commands`, `hwTest.commands()`), and `hw.mjs`, `cutscenes.mjs`, `mouth.mjs` and
+`playthrough.mjs` pass a step named by one to the game, so a new command works in all of them at
+once.
 
 ## Game commands and snapshot fields
 
@@ -375,7 +376,7 @@ In a plain `tp x z heading` shot the follow camera may not end up looking along 
 
 ## Where things live
 
-Shared by both clients (`core/src/`):
+The core (`core/src/`):
 
 - `models.rs` - the joints every character shares, the four weapon shapes (`weapon_geo`), the windbreak
 - `render.rs` - poses the scene description (`gfx.rs`): cars (`car_surf`, `build_car`: tinted paint, wheels, doors, lamps, roof lights, wrecks, the simple far form), people (`person_surf`, `ped_model`, `build_human`: rigid parts or one skinned mesh on the same part nodes, `pose_human`: walk/aim/sit animation, `pose_helpers`: the skin's joint bones, `seated_gait`: at the wheel), `board_pose` (getting in and out), the passenger of a lift, loads on a roof (`sync_load`), job markers (`build_marker`), `sync_trap`, `pose_ragdoll`, particles, the far terrain
@@ -398,3 +399,16 @@ The client and the page:
 
 - `webgpu/src/lib.rs` (boot, loading, frame, the quality setting), `mirror.rs`, `mats.rs`, `sky.rs` (light, atmosphere, haze and fog, time of day, post-processing, every `gfx` setting), `lights.rs` (street lamps, shop fronts, headlamps as real lights), `surfaces.rs` + `ground.wesl` (wet ground that mirrors the scene) + `leaf.wesl` (foliage in the wind), `grass.rs` (tufts near the camera), `rain.rs`, `paint.wesl`, `fire.rs` + `fire.wesl` + `heat.wesl` (the sprites of `fx.rs`: flames, lit smoke, embers, soot, heat shimmer), `assets.rs`
 - `executor-wasm/main.js` - HUD, audio, input, loading the client, the `window.hwTest` hooks this harness calls
+
+The harness:
+
+- `harness/lib/` - what every runner shares: `serve.mjs` (the static server: the page, a folder
+  under a prefix, audio by ranges, the radio's track list), `browser.mjs` (Chromium with WebGPU,
+  opening the game, its errors, filming by the screencast), `steps.mjs` (scenario steps, `expect`
+  and `until`, the input and time steps), `snap.mjs` (the game on a page: snapshot, calls, waits on
+  the game clock, `until`, letting a line finish), `args.mjs` (options; `--client webgpu` kept as
+  a no-op)
+- `hw.mjs`, `cutscenes.mjs`, `mouth.mjs`, `patrol.mjs`, `load.mjs`, `gpu/gpuprobe.mjs` - the
+  runners, each on `lib/`; `playthrough.mjs` with its parts in `playthrough/` (`script.mjs` what is
+  played, `play.mjs` playing it, `page.mjs` the logger and driver in the page, `route.mjs` routes
+  on the road network, `film.mjs` the video, `analyse.mjs` the checks, `report.mjs` the report)
