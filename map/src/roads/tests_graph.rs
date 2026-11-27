@@ -74,12 +74,14 @@ fn graph_roads_are_level_across_and_not_too_steep() {
     let b = crate::world::ground_y(x, z);
     ground::uncache(1, 3);
     assert!((a - b).abs() < 1e-4);
-    // walking surfaces: the carriageway, the pavement a kerb above it
+    // walking surfaces: the carriageway's skin of tarmac, 4 cm over the road's line, and the
+    // pavement a kerb above it (as the tile lays them)
     let h = n.nearest(-80.0, 30.0, 10.0).unwrap();
     let (p, d) = n.edges[h.edge as usize].at(h.s);
     let q = add(p, mul(left(d), Class::Street.half() + 1.0));
-    assert!((crate::world::surface_y(q[0], q[1]) - crate::world::ground_y(q[0], q[1]) - crate::world::PAVE_Y).abs() < 1e-3);
-    assert_eq!(crate::world::surface_y(p[0], p[1]), crate::world::ground_y(p[0], p[1]));
+    let (road, pave) = (crate::world::surface_y(p[0], p[1]), crate::world::surface_y(q[0], q[1]));
+    assert!((road - g.profile(n, h.edge, h.s) - 0.04).abs() < 2e-3, "the carriageway stood on {:.3} over the road's line", road - g.profile(n, h.edge, h.s));
+    assert!((pave - road - crate::world::PAVE_Y).abs() < 2e-3, "the pavement stood on {:.3} over the carriageway", pave - road);
 }
 
 #[test]

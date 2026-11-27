@@ -512,7 +512,7 @@ pub(super) struct Floor {
 pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> Gait {
     let body = f.body(left);
     let (x, z) = f.hips_at(&body);
-    let mut g = Gait::on_foot(x, crate::world::ground_y(x, z), z, f.heading, 0.0, 0.0);
+    let mut g = Gait::on_foot(x, crate::world::surface_y(x, z), z, f.heading, 0.0, 0.0);
     g.t = t;
     let b = crate::boxing::body_pose(&body);
     g.boxing = Some(b);

@@ -44,6 +44,22 @@ How these were found, where the runs' videos and frames are and how to re-run a 
   `every_raised_surface_a_site_lays_is_stood_on` fails for any surface a site's builder lays
   more than 5 cm over the paving that is not stood on. Shown by `do "tp -690 -504.3 1.571; ped
   4; orbit 50 4.5 0.3 0.4; shot"` and 01-out's arrive stage from a low camera.
+- [x] **P63 Wheels and Ladjo still slightly in the kerb.** From the author, after P62: on Garth
+  Road by Pigeon Bank Allotments his shoes and a pram's wheels were a few cm into the pavement.
+  The roads lay a pavement 0.14 over the road's line (a 4 cm skin and a 10 cm kerb), and round
+  a junction's corner on heights of their own; `world::surface_y` stood people 0.1 over the land
+  there, and on the carriageway on the land, not its skin. Measured over every tile, people
+  stood a median 4 cm in pavements (5% of points 16 cm), 12-15 cm in corners' paving, 4 cm in the
+  carriageway. Done: `surface_y` stands them on the roads at `town::road_top`, the height the
+  road builders lay there: along a road its strips' own (`band_top`, `band_span`, the sections
+  `stretch` finds, `ribbon_y`; footpaths' treads and worn scars), at a junction, turning head,
+  road end or roundabout the triangles of its own `node_surface` (`junction_tops`, built once a
+  junction); the pram and trolley stand on what is under their wheels (off a kerb ahead of her
+  the pram's front goes down), dogs, a floored man and the busker's case on `surface_y`. The test
+  `feet_stand_on_the_roads_as_they_are_drawn` samples 600,000 points of the roads' surfaces over
+  the town and fails if any is stood 2 cm off what is drawn (or more than 1 in 10,000 by 1 cm).
+  Shown by `do "time 12; hud off; place pigeon; ped folk mum; wait 1.5; orbit 150 2.2 0.2 0.15;
+  shot; tp -445.6 -442.7 0; wait 1.5; orbit 90 3 0.3 0.25; shot"` (a corner's paving).
 - [x] **P13 Silent cut in 08 has no Abraham; strangers loiter at the phone box.** `gpu-1/08-the-ordeal`
   6:44-7:30 (`ev/e004097.jpg`, `e004160.jpg`, `e004280.jpg`) and `gl-1/08-the-ordeal` 6:44
   (`ev/e004037.jpg`): "full on ladjo+abraham" has Ladjo's back to camera and no Abraham; both

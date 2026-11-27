@@ -81,7 +81,7 @@ mod works;
 pub use far::{far_cell, far_ground_graph, skyline_cells, FarCell};
 #[cfg(any(test, feature = "testkit"))]
 pub use far::skyline_of;
-pub use graph::{drawn_road_y, map_json, verge_horses};
+pub use graph::{drawn_road_y, map_json, road_top, verge_horses};
 pub use graph::{flocks_near, graze_ok, hard_ground, hedge_view, GRAZE_CLEAR, GRAZE_HARD};
 pub use signs::{fingerpost_arms, fingerpost_at, miles, plates_at, town_signs};
 pub use water::outfall_at;

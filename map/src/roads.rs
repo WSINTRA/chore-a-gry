@@ -324,6 +324,21 @@ impl Class {
     pub fn rank(self) -> u8 {
         [0, 1, 2, 3, 5, 6, 8, 4, 7, 9][self as usize]
     }
+    /// The band across the road `off` metres either side of its centre line.
+    pub fn band(self, off: f32) -> Surface {
+        let o = off.abs();
+        if o < self.median() {
+            Surface::Median
+        } else if o <= self.half() {
+            Surface::Carriageway
+        } else if o <= self.half() + self.verge() {
+            Surface::Verge
+        } else if o <= self.corridor() {
+            Surface::Pavement
+        } else {
+            Surface::Off
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -786,20 +801,7 @@ impl Net {
             }
         }
         let Some(h) = self.nearest(x, z, 22.0) else { return (Surface::Off, None) };
-        let c = self.edges[h.edge as usize].class;
-        let o = h.off.abs();
-        let s = if o < c.median() {
-            Surface::Median
-        } else if o <= c.half() {
-            Surface::Carriageway
-        } else if o <= c.half() + c.verge() {
-            Surface::Verge
-        } else if o <= c.corridor() {
-            Surface::Pavement
-        } else {
-            Surface::Off
-        };
-        (s, Some(h))
+        (self.edges[h.edge as usize].class.band(h.off), Some(h))
     }
 
     /// The outline of the carriageway of a plain junction of three or more roads, or of a corner

@@ -41,6 +41,17 @@ const PRAM_AT: [f32; 3] = [0.0, 0.0, 0.42];
 const PRAM_HANDS: [[f32; 3]; 2] = [[0.19, 1.05, 0.37], [-0.19, 1.05, 0.37]];
 const TROLLEY_AT: [f32; 3] = [-0.23, 0.0, -0.13];
 const TROLLEY_HAND: [f32; 3] = [-0.23, 0.84, -0.11];
+/// How far ahead of her feet the pram's back and front wheels stand, and the trolley's behind.
+const PRAM_WHEELS: [f32; 2] = [PRAM_AT[2] + 0.1, PRAM_AT[2] + 0.85];
+const TROLLEY_WHEELS: f32 = TROLLEY_AT[2] - 0.6;
+
+/// How far what is laid under a point of a figure's space (`x` across, `z` ahead of her feet)
+/// stands above or below what she stands on (`world::surface_y`; a kerb's height or so at most).
+fn under(h: &Human, x: f32, z: f32) -> f32 {
+    let (s, c) = h.heading.sin_cos();
+    let feet = h.y.max(crate::world::surface_y(h.x, h.z));
+    (crate::world::surface_y(h.x + x * c + z * s, h.z - x * s + z * c) - feet).clamp(-0.2, 0.2)
+}
 
 /// How near he must come for the busker to give him a nod, metres, and how long before he nods
 /// again, seconds.
@@ -134,11 +145,16 @@ pub(super) fn hold_folk(scene: &mut Scene, g: &mut HumanGfx, gait: &mut Gait, h:
     }
     let free = gait.hands.is_none() && gait.boxing.is_none() && gait.sit == [0.0; 2];
     let p = |a: [f32; 3]| v3(a[0], a[1], a[2]);
-    // walked into: the pram (or the trolley) rocks a little on its wheels about where it stands
+    // walked into: the pram (or the trolley) rocks a little on its wheels about where it stands;
+    // and its wheels are on what is laid under them, not where her feet are: off the kerb ahead
+    // of her the pram's front wheels go down, the trolley behind her comes up it after her
     if matches!(thing, Thing::Pram | Thing::Trolley) {
         let at = if thing == Thing::Pram { PRAM_AT } else { TROLLEY_AT };
         let roll = h.give.roll() * if thing == Thing::Pram { 1.0 } else { 0.6 };
-        set(scene, node, v3(at[0], at[1], at[2]), rot_z(roll));
+        let (back, front) = if thing == Thing::Pram { (PRAM_WHEELS[0], PRAM_WHEELS[1]) } else { (TROLLEY_WHEELS, TROLLEY_WHEELS) };
+        let (yb, yf) = (under(h, at[0], back), under(h, at[0], front));
+        let pitch = if front > back { -((yf - yb) / (front - back)).atan() } else { 0.0 };
+        set(scene, node, v3(at[0], at[1] + yb, at[2]), rot_x(pitch) * rot_z(roll));
     }
     match thing {
         Thing::Pram if free => {
@@ -238,7 +254,7 @@ impl Render {
             if !self.folk.cases.contains_key(&h.id) {
                 let node = mesh_node(scene, self.folk_part("case"), true);
                 let (x, z, face) = crate::crowd::busk_case(&st.spot);
-                set(scene, node, v3(x, ground_y(x, z), z), rot_y(face));
+                set(scene, node, v3(x, crate::world::surface_y(x, z), z), rot_y(face));
                 self.folk.cases.insert(h.id, node);
             }
         }
