@@ -54,7 +54,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
-        "gate" => gateposts(g, n, x, z, pl.face),
         "folly" => places::folly(g, x, z, folly_face(n, x, z)),
         _ => {}
     }
@@ -63,31 +62,6 @@ fn old_spot(g: &mut Gen, n: &Net, k: usize) {
 /// Which way a folly's front (its doorway) looks: down its hill, away from the summit.
 pub(in crate::town) fn folly_face(n: &Net, x: f32, z: f32) -> P {
     n.layout.hills.iter().min_by(|a, b| a.polar([x, z]).0.total_cmp(&b.polar([x, z]).0)).map_or([-1.0, 0.0], |h| unit(sub([x, z], h.c)))
-}
-
-/// Half the distance between the gateposts of a lane: its carriageway and a little.
-pub(in crate::town) fn gate_half(n: &Net, x: f32, z: f32) -> f32 {
-    n.nearest(x, z, 6.0).map_or(2.0, |h| n.edges[h.edge as usize].class.half() + 0.9)
-}
-
-/// The gateposts where a lane leaves the road: two stone pillars either side of it and a few
-/// yards of dry-stone wall running off each along the road (the place's point is on the lane,
-/// `face` the way on).
-pub(super) fn gateposts(g: &mut Gen, n: &Net, x: f32, z: f32, face: P) {
-    let half = gate_half(n, x, z);
-    let l = left(face);
-    let turn = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), -face[1].atan2(face[0])).to_homogeneous();
-    for side in [-1.0f32, 1.0] {
-        let (px, pz) = (x + l[0] * side * half, z + l[1] * side * half);
-        let gy = ground_y(px, pz);
-        g.p.col(0x77736a).cuboid_m(&(tr(px, gy + 0.75, pz) * turn), v3(0.5, 1.5, 0.5), (1.0, 1.0, 1.0));
-        g.p.col(0x8a857a).cuboid_m(&(tr(px, gy + 1.55, pz) * turn), v3(0.62, 0.12, 0.62), (1.0, 1.0, 1.0));
-        g.c.obbs.push(Obb { cx: px, cz: pz, ax: face[0], az: face[1], hx: 0.26, hz: 0.26, h: gy + 1.6, los: false });
-        // the wall off it, along the road
-        let o = add([px, pz], mul(l, side * 0.3));
-        let f = F::free(o[0], o[1], l[0] * side, l[1] * side);
-        g.boundary(&f, 5, 0.0, 0.0, 7.0, 0.0, true);
-    }
 }
 
 /// Cobs tethered on the verges of the country lanes, here and there: where each stands and the

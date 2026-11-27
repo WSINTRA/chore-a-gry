@@ -5,7 +5,7 @@
 //! strips that the renderer leaves out wherever the real cell is drawn (`render.rs`,
 //! `far_terrain`).
 use super::*;
-use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, folly_face, front_bulbs, gate_half, ground_tex, hill_cover, hill_wood, inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
+use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, folly_face, front_bulbs, ground_tex, hill_cover, hill_wood, inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
 use crate::grid::{road_x, road_z, CELL};
 use crate::math::hash;
 use crate::meshgen::Geo;
@@ -223,13 +223,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
                     let q = add(m, mul(left(dir), side * (ed.class.corridor() - 0.35)));
                     speck(&mut out.lit_soft, 0xffb45a, v3(q[0], y + 7.93, q[1]), 1.1);
                 }
-            }
-        }
-        "gate" => {
-            let (l, half) = (left(pl.face), gate_half(roads::net(), pl.x, pl.z));
-            for side in [-1.0f32, 1.0] {
-                let (x, z) = (pl.x + l[0] * side * half, pl.z + l[1] * side * half);
-                far::col(&mut out.hard, 0x77736a).cuboid(v3(x, ground_y(x, z) + 0.7, z), v3(0.36, 1.4, 0.36));
             }
         }
         // the shooting box: its walls and dome, a little inside the real ones, always drawn
