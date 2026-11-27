@@ -993,44 +993,13 @@ impl Sim {
                 let h = &self.humans[hi];
                 (h.x, h.z, h.heading, h.y)
             };
-            // what he hears
-            for (kind, nx, nz) in &noises {
-                let d = (nx - gx).hypot(nz - gz);
-                // a wall (or the racking) between: something solid at head height, not a pallet
-                let walled = {
-                    let (a, b) = (v3(gx, gy + 2.0, gz), v3(*nx, ground_y(*nx, *nz) + 2.0, *nz));
-                    let t = b - a;
-                    let l = t.norm();
-                    l > 0.5 && self.world.ray_boxes(a, t / l, l).is_some_and(|hit| hit < l - 0.5)
-                };
-                if hears(*kind, d, walled) {
-                    g.sus = heard(g.sus, *kind);
-                    g.last = (*nx, *nz);
-                    g.cause = kind.name();
-                    g.path.clear();
-                    g.look = 0.0;
-                    g.unseen = 0.0;
-                    let e = heard_any.get_or_insert((kind.name(), 0));
-                    e.1 += 1;
-                }
-            }
+            self.guard_hears(&mut g, (gx, gy, gz), &noises, &mut heard_any);
             // what he sees
             let d = (px - gx).hypot(pz - gz);
             let to = (px - gx).atan2(pz - gz);
             let off = wrap_angle(to - gh).abs();
             let alert = g.state == Aware::Alert;
-            let mut clear = false;
-            if d < SIGHT * 1.7 && !hidden_car && !(locked && (store != (docks::room_at(gx, gz) == Some(docks::Room::Store)))) {
-                let eye = v3(gx, gy + 1.62, gz);
-                for y in [head, chest] {
-                    let t = v3(px, y, pz) - eye;
-                    let l = t.norm();
-                    if l < 0.01 || self.world.ray_boxes(eye, t / l, l).is_none_or(|hit| hit > l - 0.35) {
-                        clear = true;
-                        break;
-                    }
-                }
-            }
+            let clear = d < SIGHT * 1.7 && !hidden_car && !(locked && (store != (docks::room_at(gx, gz) == Some(docks::Room::Store)))) && self.guard_clear_sight((gx, gy, gz), (px, pz), [head, chest]);
             let rate = sight_rate(&Seen { dist: d, off, light, crouch, fast, clear }, alert);
             g.rate = rate;
             g.sees = rate > 0.0;
@@ -1066,93 +1035,7 @@ impl Sim {
                 }
             }
             detect = detect.max(g.sus);
-            // where he goes
-            let (target, speed) = match g.state {
-                Aware::Alert if g.sees && !in_car => (Some((px, pz)), CHASE_V),
-                Aware::Alert => (Some(g.last), CHASE_V * 0.8),
-                Aware::Investigating => (Some(g.last), LOOK_V),
-                Aware::Searching => {
-                    // round where he last had him
-                    let a = (g.id as f32 * 1.7 + self.time * 0.35).sin() * 3.0;
-                    (Some((g.last.0 + a.cos() * 4.0, g.last.1 + a.sin() * 4.0)), LOOK_V)
-                }
-                Aware::Suspicious => (None, 0.0),
-                _ => (None, PATROL_V),
-            };
-            let (mut vx, mut vz, mut face) = (0.0, 0.0, None);
-            match (g.state, target) {
-                (Aware::Suspicious, _) => face = Some((g.last.0 - gx).atan2(g.last.1 - gz)),
-                (_, Some(t)) => {
-                    let close = (t.0 - gx).hypot(t.1 - gz);
-                    let direct = !self.world.los_blocked(gx, gz, t.0, t.1) && !(locked && (docks::room_at(t.0, t.1) == Some(docks::Room::Store)) != (docks::room_at(gx, gz) == Some(docks::Room::Store)));
-                    if g.state == Aware::Alert && g.sees && direct {
-                        g.path = vec![t];
-                    } else if g.path.is_empty() || self.time - g.path_t > 1.5 {
-                        g.path_t = self.time;
-                        g.path = if direct { vec![t] } else { self.guard_route(gx, gz, t) };
-                    }
-                    if close < 1.2 && g.state != Aware::Alert {
-                        // got there: look round a while, then the meter drains back to his round
-                        g.look += dt;
-                        face = Some(gh + (g.look * 1.3).sin() * 0.03 * 60.0 * dt);
-                        if g.cause == "fire" {
-                            g.sus = g.sus.max(INVESTIGATE + 0.05).min(0.8);
-                            if g.look > 20.0 {
-                                g.cause = "";
-                            }
-                        }
-                    } else if let Some(&(wx, wz)) = g.path.first() {
-                        let (dx, dz) = (wx - gx, wz - gz);
-                        let l = dx.hypot(dz);
-                        if l < 0.6 && g.path.len() > 1 {
-                            g.path.remove(0);
-                        } else if l > 0.05 {
-                            vx = dx / l * speed;
-                            vz = dz / l * speed;
-                        }
-                    }
-                }
-                (_, None) => {
-                    // his round, or his post
-                    if g.round == usize::MAX {
-                        let (hx, hz, hh) = g.post;
-                        let l = (hx - gx).hypot(hz - gz);
-                        if l > 0.6 {
-                            if g.path.is_empty() || self.time - g.path_t > 3.0 {
-                                g.path_t = self.time;
-                                g.path = if self.world.los_blocked(gx, gz, hx, hz) { self.guard_route(gx, gz, (hx, hz)) } else { vec![(hx, hz)] };
-                            }
-                        } else {
-                            g.path.clear();
-                            face = Some(hh);
-                        }
-                    } else if g.path.is_empty() {
-                        g.wait -= dt;
-                        if g.wait <= 0.0 {
-                            let round = docks::ROUNDS[g.round];
-                            let next = (g.leg + 1) % round.len();
-                            let here = nearest_node(&self.world, gx, gz).unwrap_or(round[g.leg].0 as usize);
-                            let (to, wait) = round[next];
-                            g.path = docks::route(here, to as usize, !locked).map_or(vec![], |r| r.into_iter().map(docks::node).collect());
-                            if g.path.is_empty() {
-                                g.path = vec![docks::node(to as usize)];
-                            }
-                            g.leg = next;
-                            g.wait = wait;
-                        }
-                    }
-                    if let Some(&(wx, wz)) = g.path.first() {
-                        let (dx, dz) = (wx - gx, wz - gz);
-                        let l = dx.hypot(dz);
-                        if l < 0.5 {
-                            g.path.remove(0);
-                        } else {
-                            vx = dx / l * speed;
-                            vz = dz / l * speed;
-                        }
-                    }
-                }
-            }
+            let (mut vx, mut vz, face) = self.guard_steer(&mut g, (gx, gz, gh), (px, pz), in_car, locked, dt);
             // never into the water, never through the store room's locked door
             if deep(gx + vx * 0.5, gz + vz * 0.5) {
                 vx = 0.0;
@@ -1210,6 +1093,140 @@ impl Sim {
                 }
             }
         }
+    }
+
+    /// What a guard at `(gx, gy, gz)` hears of this step's noises (through a wall only the loud
+    /// ones): his suspicion goes up and he goes to look where it was. Counts each heard noise in
+    /// `heard_any`.
+    fn guard_hears(&self, g: &mut Guard, (gx, gy, gz): (f32, f32, f32), noises: &[(NoiseKind, f32, f32)], heard_any: &mut Option<(&'static str, u32)>) {
+        for (kind, nx, nz) in noises {
+            let d = (nx - gx).hypot(nz - gz);
+            // a wall (or the racking) between: something solid at head height, not a pallet
+            let walled = {
+                let (a, b) = (v3(gx, gy + 2.0, gz), v3(*nx, ground_y(*nx, *nz) + 2.0, *nz));
+                let t = b - a;
+                let l = t.norm();
+                l > 0.5 && self.world.ray_boxes(a, t / l, l).is_some_and(|hit| hit < l - 0.5)
+            };
+            if hears(*kind, d, walled) {
+                g.sus = heard(g.sus, *kind);
+                g.last = (*nx, *nz);
+                g.cause = kind.name();
+                g.path.clear();
+                g.look = 0.0;
+                g.unseen = 0.0;
+                let e = heard_any.get_or_insert((kind.name(), 0));
+                e.1 += 1;
+            }
+        }
+    }
+
+    /// Can a guard at `(gx, gy, gz)` see the player at `(px, pz)`: his head or his chest (the
+    /// heights `ys`) with nothing solid in the way from the guard's eyes.
+    fn guard_clear_sight(&self, (gx, gy, gz): (f32, f32, f32), (px, pz): (f32, f32), ys: [f32; 2]) -> bool {
+        let eye = v3(gx, gy + 1.62, gz);
+        for y in ys {
+            let t = v3(px, y, pz) - eye;
+            let l = t.norm();
+            if l < 0.01 || self.world.ray_boxes(eye, t / l, l).is_none_or(|hit| hit > l - 0.35) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Where a guard at `(gx, gz)` facing `gh` goes, by how aware he is: after the player at
+    /// `(px, pz)`, to where he last had him, round it, to look, or his round or his post. Returns
+    /// his velocity and the heading he turns to, if any.
+    #[allow(clippy::too_many_arguments)]
+    fn guard_steer(&self, g: &mut Guard, (gx, gz, gh): (f32, f32, f32), (px, pz): (f32, f32), in_car: bool, locked: bool, dt: f32) -> (f32, f32, Option<f32>) {
+        let (target, speed) = match g.state {
+            Aware::Alert if g.sees && !in_car => (Some((px, pz)), CHASE_V),
+            Aware::Alert => (Some(g.last), CHASE_V * 0.8),
+            Aware::Investigating => (Some(g.last), LOOK_V),
+            Aware::Searching => {
+                // round where he last had him
+                let a = (g.id as f32 * 1.7 + self.time * 0.35).sin() * 3.0;
+                (Some((g.last.0 + a.cos() * 4.0, g.last.1 + a.sin() * 4.0)), LOOK_V)
+            }
+            Aware::Suspicious => (None, 0.0),
+            _ => (None, PATROL_V),
+        };
+        let (mut vx, mut vz, mut face) = (0.0, 0.0, None);
+        match (g.state, target) {
+            (Aware::Suspicious, _) => face = Some((g.last.0 - gx).atan2(g.last.1 - gz)),
+            (_, Some(t)) => {
+                let close = (t.0 - gx).hypot(t.1 - gz);
+                let direct = !self.world.los_blocked(gx, gz, t.0, t.1) && !(locked && (docks::room_at(t.0, t.1) == Some(docks::Room::Store)) != (docks::room_at(gx, gz) == Some(docks::Room::Store)));
+                if g.state == Aware::Alert && g.sees && direct {
+                    g.path = vec![t];
+                } else if g.path.is_empty() || self.time - g.path_t > 1.5 {
+                    g.path_t = self.time;
+                    g.path = if direct { vec![t] } else { self.guard_route(gx, gz, t) };
+                }
+                if close < 1.2 && g.state != Aware::Alert {
+                    // got there: look round a while, then the meter drains back to his round
+                    g.look += dt;
+                    face = Some(gh + (g.look * 1.3).sin() * 0.03 * 60.0 * dt);
+                    if g.cause == "fire" {
+                        g.sus = g.sus.max(INVESTIGATE + 0.05).min(0.8);
+                        if g.look > 20.0 {
+                            g.cause = "";
+                        }
+                    }
+                } else if let Some(&(wx, wz)) = g.path.first() {
+                    let (dx, dz) = (wx - gx, wz - gz);
+                    let l = dx.hypot(dz);
+                    if l < 0.6 && g.path.len() > 1 {
+                        g.path.remove(0);
+                    } else if l > 0.05 {
+                        vx = dx / l * speed;
+                        vz = dz / l * speed;
+                    }
+                }
+            }
+            (_, None) => {
+                // his round, or his post
+                if g.round == usize::MAX {
+                    let (hx, hz, hh) = g.post;
+                    let l = (hx - gx).hypot(hz - gz);
+                    if l > 0.6 {
+                        if g.path.is_empty() || self.time - g.path_t > 3.0 {
+                            g.path_t = self.time;
+                            g.path = if self.world.los_blocked(gx, gz, hx, hz) { self.guard_route(gx, gz, (hx, hz)) } else { vec![(hx, hz)] };
+                        }
+                    } else {
+                        g.path.clear();
+                        face = Some(hh);
+                    }
+                } else if g.path.is_empty() {
+                    g.wait -= dt;
+                    if g.wait <= 0.0 {
+                        let round = docks::ROUNDS[g.round];
+                        let next = (g.leg + 1) % round.len();
+                        let here = nearest_node(&self.world, gx, gz).unwrap_or(round[g.leg].0 as usize);
+                        let (to, wait) = round[next];
+                        g.path = docks::route(here, to as usize, !locked).map_or(vec![], |r| r.into_iter().map(docks::node).collect());
+                        if g.path.is_empty() {
+                            g.path = vec![docks::node(to as usize)];
+                        }
+                        g.leg = next;
+                        g.wait = wait;
+                    }
+                }
+                if let Some(&(wx, wz)) = g.path.first() {
+                    let (dx, dz) = (wx - gx, wz - gz);
+                    let l = dx.hypot(dz);
+                    if l < 0.5 {
+                        g.path.remove(0);
+                    } else {
+                        vx = dx / l * speed;
+                        vz = dz / l * speed;
+                    }
+                }
+            }
+        }
+        (vx, vz, face)
     }
 
     /// The way along the guards' paths from a point to a point (the points of the map to walk to).
