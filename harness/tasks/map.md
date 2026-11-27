@@ -84,7 +84,7 @@ Still wrong, roughly by how much it shows:
   under it.
 - [ ] **M8 Stand-ins are guesses where the cell is random.** Partly done: park and hedgerow
   trees, the beck's trees and which market stalls are up are now chosen by hash and agree
-  (`park_trees`, `hedge_trees`, `beck_trees`, `crowd::market_stall`), and the stand-ins know
+  (`park_trees`, `hedge_trees`, `beck_trees`, `town::market_stall`), and the stand-ins know
   about missing roads, inner hedges, the station and the Landing. The rest stands. Original
   note: Park and hedgerow trees are at
   different places in the stand-in and the cell, a town-centre block's second parade is always
