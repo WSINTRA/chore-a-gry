@@ -644,3 +644,215 @@ pub fn closes(ctx: &mut Ctx, d: &District, theme: Theme) {
     }
     infill(ctx, d, Class::Estate, theme, 50.0, 40);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::layout::Pattern;
+    use super::*;
+
+    /// A district with this outline, and a town street all round it just outside (`ring`).
+    fn site(poly: &[P], ring: bool) -> (Ctx, District) {
+        let mut ctx = Ctx::new();
+        if ring {
+            let c = poly_centroid(poly);
+            let mut r: Vec<P> = poly.iter().map(|p| add(*p, mul(unit(sub(*p, c)), 8.0))).collect();
+            r.push(r[0]);
+            let name = ctx.name("Front Street");
+            ctx.add(Raw { pts: resample(&r, STEP), class: Class::Street, name, oneway: false, gen: false, head: false });
+        }
+        let d = District { pattern: Pattern::Terraces, name: "Test".into(), poly: poly.to_vec(), bb: bbox(poly), params: vec![], seed: 4242 };
+        (ctx, d)
+    }
+
+    fn rect(w: f32, h: f32) -> Vec<P> {
+        vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]]
+    }
+
+    /// The roads a pattern added (all but the street round the district).
+    fn made(ctx: &Ctx) -> &[Raw] {
+        &ctx.raws[1..]
+    }
+
+    fn pts(ctx: &Ctx) -> Vec<Vec<P>> {
+        ctx.raws.iter().map(|r| r.pts.clone()).collect()
+    }
+
+    /// Every point of every road the pattern made is inside the district or on the way out to
+    /// the street round it, and none is in the kept-out area.
+    fn inside(ctx: &Ctx, d: &District, what: &str) {
+        for r in made(ctx) {
+            for p in &r.pts {
+                assert!(poly_contains(&d.poly, *p) || poly_dist(&d.poly, *p) < 10.0, "{what}: {:?} is outside the district", p);
+                assert!(ctx.open(*p), "{what}: {:?} is in a kept-out area", p);
+            }
+        }
+    }
+
+    /// No point of the district (kept-out land aside) is further than `need` from a road, or
+    /// it is near its edge (closes are not run along the edge: `infill`'s EDGE).
+    fn served(ctx: &Ctx, d: &District, need: f32, what: &str) {
+        let mut worst = (0.0f32, [0.0, 0.0]);
+        for j in 0..=(d.bb.3 / 8.0) as usize {
+            for i in 0..=(d.bb.2 / 8.0) as usize {
+                let p = [i as f32 * 8.0, j as f32 * 8.0];
+                if poly_contains(&d.poly, p) && ctx.open(p) {
+                    let v = ctx.near(p, 400.0).min(poly_dist(&d.poly, p) + 18.0);
+                    if v > worst.0 {
+                        worst = (v, p);
+                    }
+                }
+            }
+        }
+        assert!(worst.0 < need + 12.0, "{what}: {:?} is {} m from a road", worst.1, worst.0);
+    }
+
+    /// Street names: new every time, each ending as its kind of street does.
+    #[test]
+    fn street_names_are_new_and_of_their_kind() {
+        let mut ctx = Ctx::new();
+        for (theme, ends) in [
+            (Theme::Victorian, &["Street", "Row", "Terrace"][..]),
+            (Theme::Council, &["Avenue", "Crescent", "Road", "Grove", "Walk", "Drive", "Gardens"]),
+            (Theme::Private, &["Close", "Drive", "Way", "Court", "Rise"]),
+            (Theme::Works, &["Road", "Way"]),
+            (Theme::Country, &["Lane", "Road", "Bank", "Lonnen", "Gate"]),
+        ] {
+            for k in 0..30 {
+                let before = ctx.names.len();
+                let i = street_name(&mut ctx, theme, 77 + k * 13) as usize;
+                assert_eq!((i, ctx.names.len()), (before, before + 1), "a name given twice: {}", ctx.names[i]);
+                assert!(ends.iter().any(|e| ctx.names[i].ends_with(e)), "{}", ctx.names[i]);
+            }
+        }
+    }
+
+    /// Terraces: long streets a row apart along the district's angle and cross streets across
+    /// them, an alley down the middle of each row, all inside the district and out of the park
+    /// in it, joined to the street round it; the same every time.
+    #[test]
+    fn grid_lays_terraces_a_row_apart_with_alleys_between() {
+        let opt = || GridOpt { angle: 0.3, row: 47.0, block: 110.0, alleys: true, long: Class::Terrace, cross: Class::Terrace, margin: 30.0, reach: 62.0, theme: Theme::Victorian };
+        let run = || {
+            let (mut ctx, d) = site(&rect(640.0, 420.0), true);
+            let park = vec![[280.0, 150.0], [380.0, 150.0], [380.0, 250.0], [280.0, 250.0]];
+            ctx.keep_out.push((park.clone(), bbox(&park)));
+            grid(&mut ctx, &d, opt());
+            (ctx, d)
+        };
+        let (ctx, d) = run();
+        inside(&ctx, &d, "grid");
+        let (u, v) = ([0.3f32.cos(), 0.3f32.sin()], [-0.3f32.sin(), 0.3f32.cos()]);
+        let (mut long, mut alleys, mut cross_n) = (vec![], vec![], 0);
+        for r in made(&ctx) {
+            let dir = unit(sub(*r.pts.last().unwrap(), r.pts[0]));
+            // every road straight along the grid, one way or the other
+            assert!(r.pts.iter().all(|p| cross(dir, unit(sub(*p, r.pts[0]))).abs() < 0.02 || dist(*p, r.pts[0]) < 1.0), "a bent grid line");
+            let off = dot(r.pts[0], v);
+            match (r.class, cross(dir, u).abs() < 0.02) {
+                (Class::Alley, true) => alleys.push(off),
+                (Class::Terrace, true) => long.push(off),
+                (Class::Terrace, false) => {
+                    assert!(dot(dir, u).abs() < 0.02, "a cross street off the grid");
+                    cross_n += 1;
+                }
+                (c, _) => panic!("a {:?} in a grid of terraces", c),
+            }
+            assert_eq!(r.class == Class::Alley, r.name == 0, "alleys have no name, streets have");
+            assert!(r.gen);
+        }
+        assert!(long.len() >= 5 && alleys.len() >= 4 && cross_n >= 3, "{} streets, {} alleys, {} cross", long.len(), alleys.len(), cross_n);
+        // a row apart, the alleys half way between
+        let rows = |o: f32| (o - long[0]) / 47.0;
+        for o in &long {
+            assert!((rows(*o) - rows(*o).round()).abs() < 0.02, "a street {} rows from the first", rows(*o));
+        }
+        for o in &alleys {
+            assert!((rows(*o) - rows(*o).floor() - 0.5).abs() < 0.02, "an alley {} rows from the first street", rows(*o));
+        }
+        // the streets run on to meet another road at their ends, most of them (not where the
+        // park cuts them, nor where the road is too far off along a slanting street)
+        let meets = |i: usize, p: P| ctx.raws.iter().enumerate().any(|(j, r)| j != i && r.pts.windows(2).any(|s| seg_dist(p, s[0], s[1]).0 < 3.0));
+        let ends: Vec<bool> = (1..ctx.raws.len()).filter(|i| ctx.raws[*i].class != Class::Alley).flat_map(|i| [ctx.raws[i].pts[0], *ctx.raws[i].pts.last().unwrap()].map(|p| meets(i, p))).collect();
+        let joined = ends.iter().filter(|b| **b).count();
+        assert!(joined * 10 >= ends.len() * 6,"only {} of {} street ends meet a road", joined, ends.len());
+        assert_eq!(pts(&ctx), pts(&run().0));
+    }
+
+    /// The council estate: closed loop roads following the outline, none bending tighter than
+    /// an estate road may, in from the edge, with ways out to the street round it; the same
+    /// every time.
+    #[test]
+    fn rings_follow_the_outline_in_smooth_loops_with_ways_out() {
+        let poly = vec![[0.0, 0.0], [520.0, -40.0], [600.0, 300.0], [260.0, 460.0], [-40.0, 330.0]];
+        let opt = || RingOpt { first: 52.0, spacing: 60.0, class: Class::Estate, theme: Theme::Council, max: 5, gates: 3, edge: 26.0, infill: 0.0 };
+        let run = || {
+            let (mut ctx, d) = site(&poly, true);
+            rings(&mut ctx, &d, opt());
+            (ctx, d)
+        };
+        let (ctx, d) = run();
+        inside(&ctx, &d, "rings");
+        let loops: Vec<&Raw> = made(&ctx).iter().filter(|r| dist(r.pts[0], *r.pts.last().unwrap()) < 1.0).collect();
+        assert!(loops.len() >= 2, "{} loops", loops.len());
+        for l in &loops {
+            assert_eq!(l.class, Class::Estate);
+            let open = &l.pts[..l.pts.len() - 1];
+            let tight = radii(open).into_iter().fold(f32::MAX, f32::min);
+            assert!(tight >= Class::Estate.min_radius(), "a loop bends at a radius of {} m", tight);
+            let edge = open.iter().map(|p| poly_dist(&d.poly, *p)).fold(f32::MAX, f32::min);
+            assert!(poly_contains(&d.poly, open[0]) && edge > 30.0, "a loop {} m from the edge", edge);
+        }
+        let ways_out = made(&ctx).iter().filter(|r| !loops.iter().any(|l| std::ptr::eq(*l, *r)) && [r.pts[0], *r.pts.last().unwrap()].iter().any(|p| ctx.near_upto(*p, 10.0, 1) < 4.0)).count();
+        assert!(ways_out >= 2, "{} ways out", ways_out);
+        let mut names: Vec<u16> = made(&ctx).iter().map(|r| r.name).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), made(&ctx).len(), "a street name used twice");
+        assert_eq!(pts(&ctx), pts(&run().0));
+    }
+
+    /// Culs-de-sac into the land left far from a road: afterwards nowhere in the district is
+    /// further than asked from one, each ends in a turning head, none runs through the park,
+    /// and no more are made than allowed.
+    #[test]
+    fn infill_runs_closes_until_every_plot_is_near_a_road() {
+        let (mut ctx, d) = site(&rect(420.0, 340.0), true);
+        let park = vec![[150.0, 120.0], [260.0, 120.0], [260.0, 220.0], [150.0, 220.0]];
+        ctx.keep_out.push((park.clone(), bbox(&park)));
+        infill(&mut ctx, &d, Class::Estate, Theme::Private, 50.0, 60);
+        inside(&ctx, &d, "infill");
+        assert!(made(&ctx).len() >= 3, "{} closes", made(&ctx).len());
+        assert!(made(&ctx).iter().all(|r| r.head && r.class == Class::Estate));
+        served(&ctx, &d, 50.0, "infill");
+        // the cap
+        let (mut ctx, d) = site(&rect(420.0, 340.0), true);
+        infill(&mut ctx, &d, Class::Estate, Theme::Private, 50.0, 2);
+        assert_eq!(made(&ctx).len(), 2);
+        // with no road to start from there is nothing to run a close from
+        let (mut ctx, d) = site(&rect(420.0, 340.0), false);
+        infill(&mut ctx, &d, Class::Estate, Theme::Private, 50.0, 60);
+        assert!(ctx.raws.is_empty());
+    }
+
+    /// A private estate: a spine in from the street round it, closes off it, all estate roads
+    /// with turning heads inside the district, everywhere served; the same every time.
+    #[test]
+    fn closes_branch_off_a_spine_from_one_way_in() {
+        let run = || {
+            let (mut ctx, d) = site(&rect(520.0, 380.0), true);
+            closes(&mut ctx, &d, Theme::Private);
+            (ctx, d)
+        };
+        let (ctx, d) = run();
+        inside(&ctx, &d, "closes");
+        let m = made(&ctx);
+        assert!(m.len() >= 4, "{} roads", m.len());
+        assert!(m.iter().all(|r| r.head && r.class == Class::Estate && r.name != 0));
+        // the spine starts on the street round the district and goes in
+        let spine = &m[0];
+        assert!(ctx.near_upto(spine.pts[0], 10.0, 1) < 3.0, "the spine starts {:?}", spine.pts[0]);
+        assert!(poly_dist(&d.poly, *spine.pts.last().unwrap()) > 24.0);
+        served(&ctx, &d, 50.0, "closes");
+        assert_eq!(pts(&ctx), pts(&run().0));
+    }
+}
