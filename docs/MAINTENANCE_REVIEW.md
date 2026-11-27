@@ -594,7 +594,7 @@ value per effort; dependencies are noted.
   - Size M. Risk medium (snapshot `look` fields; keep their numbers stable).
   - Depends on M8 for model names.
   - Verify: told golden unchanged; `people`, `townsfolk` and `story-01-out` scenarios.
-- [ ] **M10 Place kit: one file and one table row per place kind.**
+- [x] **M10 Place kit: one file and one table row per place kind.**
   - Problem: kind strings are matched in 8+ files; no shared site helpers; `town/graph.rs` is
     the hub (3,409 lines).
   - Change: `PlaceKind { name, half, square, unpaved, sign, colour, skyline, build, far, spots }`
@@ -605,6 +605,23 @@ value per effort; dependencies are noted.
     to a lookup.
   - Verify: tile goldens and `town::graph::tests` unchanged per migrated kind; `new-aerial`,
     `supermarket`, `garages` and `sitepave` by eye.
+  - Done 2026-11-27: `PlaceKind` (`places/kind.rs`: name, half, square, unpaved, resite, track,
+    snap, sign, skyline, reach, build, far, paved, clear) and the table `places::KINDS`, one line
+    a kind; 36 kinds have a file `places/<kind>.rs` (the big builders stay in `stadium.rs`,
+    `superstore.rs`, `works.rs`, `farm.rs`, `camp.rs` ... and the kind's file calls them); the
+    name-only kinds (`bridge`, `place`, `docks`, `amusements`, `door`) are a table line only.
+    `SiteKit` (`places/kit.rs`): paving round the builder, a works' yard, perimeter, wall, fascia,
+    parking bays, far boxes. `build_site`, `build_spot` and `place_far` are lookups; so are
+    `layout::site_half`/`free_site`, the farms' and moor tops' tracks, `resite`, `snap_spots`,
+    the fingerposts' destinations, the skyline, `gen_tile`'s reach, `paved_list` and the hedges'
+    `kept_clear`. One commit a kind; every tile, texture and told golden unchanged throughout.
+    `places.rs` 1,486 lines to 324, `graph/sites.rs` 206 to 73, `far.rs` 525 to 391. Not moved:
+    `colour` (the roads picture colours areas, not places) and `spots` (`crowd::place_spots`, in
+    `crowd.rs`, outside the town); the kind's own modules still find their places by name (a
+    farm's boards, the docks' warehouse, the school's warning signs, the harbour's landing, the
+    pier's z). The prison's gate lodge in `build_spot` was dead (a prison has a site) and is gone.
+    Then the stadium's stair cores got colliders of their own and the football invariant is back
+    to 0.3 m (only the stadium tile's `site football` layer re-blessed).
 - [ ] **M11 Step and pose order as a declared list.** (AGILE 10.6 step 1)
   - Problem: `Sim::step` (202 lines) and `Render::sync` are hand-ordered and edited by every
     feature.
