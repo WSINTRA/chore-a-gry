@@ -281,6 +281,11 @@ pub(in crate::town) fn in_allotments(c: P) -> bool {
     })
 }
 
+/// Is this point kept clear of field hedges and walls for a named place (`PlaceKind::clear`)?
+pub(in crate::town) fn kept_clear(c: P) -> bool {
+    in_allotments(c) || in_coursing(c) || roads::net().layout.places.iter().any(|p| place_kind(&p.kind).clear.is_some_and(|f| f(p, c)))
+}
+
 /// A field boundary as `field_boundaries` hands it out: its ends, the lands either side, where
 /// along it a hedge or wall stands and its gateway (`boundary_runs`).
 pub(super) struct Boundary {
@@ -335,7 +340,7 @@ pub(super) fn field_boundaries(n: &Net, gr: &ground::Ground, x0: f32, z0: f32, x
                 let gh = hash(fi * 7 + nb.0, fj * 7 + nb.1, 412);
                 let (runs, gate) = boundary_runs(len, gh, |s| {
                     let c = add(p, mul(d, s));
-                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !in_allotments(c) && !in_coursing(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
+                    open(c) && off_road(n, c, 1.0) && gr.water(n, c[0], c[1]) <= 0.2 && !kept_clear(c) && lay.rail_dist(c, RAIL_HEDGE_CLEAR) >= RAIL_HEDGE_CLEAR && !super::farm::in_farmstead(c, 1.0)
                 });
                 if !runs.is_empty() {
                     f(Boundary { p, q, me, other, runs, gate });

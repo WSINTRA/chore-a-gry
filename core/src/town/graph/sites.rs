@@ -6,25 +6,20 @@ use super::*;
 pub(super) fn build_site(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(n.place_key(k), 91, 6));
+    // the site's frame: its front, at local z = -half, looks along `face` (square to the map for
+    // the kinds whose builders want that, at any angle for the rest: `PlaceKind::square`)
+    let at = At::new(n, k);
+    let kind = place_kind(&pl.kind);
+    SiteKit::paved(g, pl, kind.unpaved, |g| match kind.build {
+        Some(build) => build(g, n, &at),
+        None => old_site(g, n, &at),
+    });
+}
+
+/// The builders not yet in the table of kinds (`places::KINDS`).
+fn old_site(g: &mut Gen, n: &Net, at: &At) {
+    let (pl, f, rot) = (at.pl, at.f, at.rot);
     let (cx, cz) = (pl.x, pl.z);
-    // the site's frame: its front, at local z = -32, looks along `face` (square to the map for
-    // the kinds whose builders want that, at any angle for the rest: `layout::free_site`)
-    let f = F::facing(cx, cz, pl.face);
-    let rot = if pl.face[1] < -0.5 {
-        0
-    } else if pl.face[1] > 0.5 {
-        1
-    } else if pl.face[0] < 0.0 {
-        2
-    } else {
-        3
-    };
-    // the paved square the builders expect a block to be, with its kerb, laid once the builder
-    // has put down its own surfaces and round them (not the station's: its site is railway
-    // land, grass but for the forecourt it lays itself)
-    if !site_unpaved(&pl.kind) {
-        g.site = Some(super::sitepave::SiteClip::new(roads::net(), pl));
-    }
     match (pl.kind.as_str(), crate::plan::kind_of(&pl.kind)) {
         ("supermarket", _) => supermarket(g, &f, &pl.name),
         ("power", _) => {
@@ -53,9 +48,6 @@ pub(super) fn build_site(g: &mut Gen, n: &Net, k: usize) {
         let (gx, gz) = f.p(-18.0, -31.0);
         super::furniture::school(g, n, [gx, gz]);
     }
-    if let Some(sc) = g.site.take() {
-        g.pave_site(sc);
-    }
 }
 
 /// The paving of a named place's site, in its frame (`F::facing` its point and face, the front
@@ -74,7 +66,7 @@ pub(crate) const SITE_SLACK: f32 = 0.3;
 
 /// Is a named place's site left as the land it is on (and walked at ground level), not paved?
 pub(super) fn site_unpaved(kind: &str) -> bool {
-    kind == "station"
+    place_kind(kind).unpaved
 }
 
 /// Things that stand at a named point without taking a site: the wagon on the green, the mast,
@@ -82,6 +74,15 @@ pub(super) fn site_unpaved(kind: &str) -> bool {
 pub(super) fn build_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(n.place_key(k), 92, 6));
+    match place_kind(&pl.kind).build {
+        Some(build) => build(g, n, &At::new(n, k)),
+        None => old_spot(g, n, k),
+    }
+}
+
+/// The builders not yet in the table of kinds (`places::KINDS`).
+fn old_spot(g: &mut Gen, n: &Net, k: usize) {
+    let pl = &n.layout.places[k];
     let (x, z) = (pl.x, pl.z);
     match pl.kind.as_str() {
         "camp" => {

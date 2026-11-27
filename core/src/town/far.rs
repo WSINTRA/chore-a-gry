@@ -5,7 +5,7 @@
 //! strips that the renderer leaves out wherever the real cell is drawn (`render.rs`,
 //! `far_terrain`).
 use super::*;
-use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, folly_face, front_bulbs, gate_half, ground_tex, hill_cover, hill_wood, in_allotments, in_coursing, inside, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
+use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, folly_face, front_bulbs, gate_half, ground_tex, hill_cover, hill_wood, inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
 use crate::grid::{road_x, road_z, CELL};
 use crate::math::hash;
 use crate::meshgen::Geo;
@@ -49,23 +49,22 @@ pub(super) fn blob(g: &mut Geo, x: f32, z: f32, h: f32, pine: bool, shade: u32) 
     }
 }
 
-/// Kinds of named place that stand on the skyline: the tile each stands in is drawn by the
-/// distant map from anywhere, beyond the far map's square (`skyline_cells`). Besides the hills,
-/// Beck Lane Ground, whose stands and floodlit roofs are seen from across the town; a tall
-/// landmark (the power station's cooling towers, the mast on Raven Howe) is one line here, its
-/// stand-in being `far::place_far`'s as ever.
-pub(crate) const SKYLINE_KINDS: &[&str] = &["football"];
-
 /// The skyline: the tiles the distant map draws wherever the camera is (`render::far`, its own
 /// layer of nodes beside the square of tiles round the camera, so that the client culls it as a
 /// whole when it is out of view): every tile a `hill` covers, and the tiles of the named places
-/// of `SKYLINE_KINDS`. Their stand-ins are the ordinary far tiles (`far_cell`), which lie inside
+/// whose kind stands on the skyline (`PlaceKind::skyline`: Beck Lane Ground, whose stands and
+/// floodlit roofs are seen from across the town; a tall landmark, the power station's cooling
+/// towers or the mast on Raven Howe, would be that flag on its kind, its stand-in being its
+/// kind's `far` as ever). Their stand-ins are the ordinary far tiles (`far_cell`), which lie inside
 /// or under the real things, so nothing pops or shows through when the real tiles load. Not the
 /// camera's far plane: on WebGPU that only ever bounded the culling frustum, which Bevy tests
 /// without its far plane, and the projection has none (`webgpu/src/sky.rs`).
 pub fn skyline_cells() -> &'static Vec<(i32, i32)> {
     static C: std::sync::OnceLock<Vec<(i32, i32)>> = std::sync::OnceLock::new();
-    C.get_or_init(|| skyline_of(crate::roads::net(), SKYLINE_KINDS))
+    C.get_or_init(|| {
+        let kinds: Vec<&str> = super::places::KINDS.iter().filter(|k| k.skyline).map(|k| k.name).collect();
+        skyline_of(crate::roads::net(), &kinds)
+    })
 }
 
 /// The skyline of a network with these kinds of place on it (`skyline_cells`).
@@ -184,6 +183,14 @@ fn site_box(g: &mut crate::meshgen::Geo, f: &F, (x0, z0, x1, z1): (f32, f32, f32
 /// they are there from a distance and never show through the real thing close to. After dark the
 /// stack and the towers carry red warning lights (`lit`).
 fn place_far(out: &mut FarCell, pl: &roads::layout::Place) {
+    match place_kind(&pl.kind).far {
+        Some(far) => far(out, pl),
+        None => old_far(out, pl),
+    }
+}
+
+/// The stand-ins not yet in the table of kinds (`places::KINDS`).
+fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
     let f = F::facing(pl.x, pl.z, pl.face);
     const STONE: u32 = 0x8a857a;
     const BRICK: u32 = 0x8a5a48;
@@ -505,7 +512,7 @@ fn far_hedges(g: &mut crate::meshgen::Geo, n: &Net, x0: f32, z0: f32) {
                 for (s0, s1, _, _) in pieces(0.0, len) {
                     let mid = add(p, mul(d, (s0 + s1) * 0.5));
                     // (nor on the railway or in a farmstead, as the tile's own hedges, `field_boundaries`)
-                    if !inside(x0, z0, mid) || !open(mid) || ruggedness(mid[0], mid[1]) > 0.4 || !off_road(n, mid, 1.5) || in_allotments(mid) || in_coursing(mid) || lay.rail_dist(mid, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR || super::farm::in_farmstead(mid, 1.0) {
+                    if !inside(x0, z0, mid) || !open(mid) || ruggedness(mid[0], mid[1]) > 0.4 || !off_road(n, mid, 1.5) || kept_clear(mid) || lay.rail_dist(mid, RAIL_HEDGE_CLEAR) < RAIL_HEDGE_CLEAR || super::farm::in_farmstead(mid, 1.0) {
                         continue;
                     }
                     let (h, w) = l.far_shape((s0 + s1) * 0.5);

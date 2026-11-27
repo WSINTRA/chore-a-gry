@@ -134,22 +134,11 @@ fn destinations() -> &'static Vec<(String, f32, f32)> {
     D.get_or_init(|| {
         let lay = &roads::net().layout;
         let mut v: Vec<(String, f32, f32)> = vec![];
-        let short = |kind: &str, name: &str| match kind {
-            "market" => "Town Centre".to_string(),
-            "pier" => "The Front".to_string(),
-            "busstation" => "Bus Station".to_string(),
-            "football" => "Football Ground".to_string(),
-            "power" => "Beckfoot Works".to_string(),
-            "mast" => "Skelby Moor".to_string(),
-            "enginehouse" => "Blea Rigg".to_string(),
-            "station" => "Station".to_string(),
-            "prison" => "HM Prison".to_string(),
-            _ => name.to_string(),
-        };
-        let groups: [&[&str]; 7] = [&["market"], &["pier"], &["station", "busstation"], &["power", "football"], &["mast", "enginehouse"], &["fair", "cemetery", "school", "scrapyard", "allotments"], &["farm"]];
-        for (k, kinds) in groups.iter().enumerate() {
-            for p in lay.places.iter().filter(|p| kinds.contains(&p.kind.as_str())) {
-                let s = short(&p.kind, &p.name);
+        // each kind's place in the order and the name on its arm (`PlaceKind::sign`)
+        let ranks = super::places::KINDS.iter().filter_map(|k| k.sign).map(|s| s.0).max().map_or(0, |m| m + 1);
+        for k in 0..ranks.max(4) {
+            for (p, short) in lay.places.iter().filter_map(|p| place_kind(&p.kind).sign.filter(|s| s.0 == k).map(|s| (p, s.1))) {
+                let s = short.map_or_else(|| p.name.clone(), str::to_string);
                 if !v.iter().any(|d| d.0 == s) {
                     v.push((s, p.x, p.z));
                 }

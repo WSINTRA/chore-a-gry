@@ -9,6 +9,58 @@ use super::*;
 use crate::plan::Landmark;
 use crate::signfont::{self, Face};
 
+mod kind;
+mod kit;
+pub(crate) use kind::{place_kind, PlaceKind, Snap, Track};
+pub(in crate::town) use kind::At;
+pub(in crate::town) use kit::SiteKit;
+
+/// Every kind of named place, a line each; what each is and how it is built is in its own file
+/// (`PlaceKind`). A new kind of place is a new file here and a line in this table.
+pub(in crate::town) const KINDS: &[&PlaceKind] = &[
+    &PlaceKind { name: "church", ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "market", sign: Some((0, Some("Town Centre"))), ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "busstation", sign: Some((2, Some("Bus Station"))), ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "scrapyard", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "football", half: super::STADIUM_HALF, sign: Some((3, Some("Football Ground"))), skyline: true, ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "allotments", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "cemetery", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "school", sign: Some((5, None)), ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "field", ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "pub", ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "postoffice", ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "chippy", ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "shops", ..PlaceKind::FREE_SITE },
+    &PlaceKind { name: "supermarket", ..PlaceKind::SITE },
+    &PlaceKind { name: "power", sign: Some((3, Some("Beckfoot Works"))), ..PlaceKind::SITE },
+    &PlaceKind { name: "gasworks", ..PlaceKind::SITE },
+    &PlaceKind { name: "warehouse", ..PlaceKind::SITE },
+    &PlaceKind { name: "prison", ..PlaceKind::SITE },
+    &PlaceKind { name: "station", unpaved: true, resite: false, sign: Some((2, Some("Station"))), ..PlaceKind::SITE },
+    &PlaceKind { name: "farm", track: Track::Yard, sign: Some((6, None)), reach: 60.0, ..PlaceKind::NAME },
+    &PlaceKind { name: "green", ..PlaceKind::NAME },
+    &PlaceKind { name: "camp", ..PlaceKind::NAME },
+    &PlaceKind { name: "bridge", ..PlaceKind::NAME },
+    &PlaceKind { name: "place", ..PlaceKind::NAME },
+    &PlaceKind { name: "hide", ..PlaceKind::NAME },
+    &PlaceKind { name: "docks", ..PlaceKind::NAME },
+    &PlaceKind { name: "mast", track: Track::Point, sign: Some((4, Some("Skelby Moor"))), ..PlaceKind::NAME },
+    &PlaceKind { name: "trig", ..PlaceKind::NAME },
+    &PlaceKind { name: "enginehouse", track: Track::Point, sign: Some((4, Some("Blea Rigg"))), ..PlaceKind::NAME },
+    &PlaceKind { name: "viaduct", ..PlaceKind::NAME },
+    &PlaceKind { name: "pier", sign: Some((1, Some("The Front"))), ..PlaceKind::NAME },
+    &PlaceKind { name: "fair", sign: Some((5, None)), ..PlaceKind::NAME },
+    &PlaceKind { name: "coursing", ..PlaceKind::NAME },
+    &PlaceKind { name: "horses", ..PlaceKind::NAME },
+    &PlaceKind { name: "amusements", ..PlaceKind::NAME },
+    &PlaceKind { name: "harbour", ..PlaceKind::NAME },
+    &PlaceKind { name: "phonebox", snap: Snap::Kerb, ..PlaceKind::NAME },
+    &PlaceKind { name: "door", snap: Snap::Door, ..PlaceKind::NAME },
+    &PlaceKind { name: "gate", snap: Snap::Lane, ..PlaceKind::NAME },
+    &PlaceKind { name: "folly", ..PlaceKind::NAME },
+    &PlaceKind { name: "clocks", ..PlaceKind::NAME },
+];
+
 /// A frame at a point of another frame, facing the same way.
 pub(super) fn sub(c: &F, x: f32, z: f32) -> F {
     let (a, b) = c.p(x, z);

@@ -129,6 +129,10 @@ pub(super) fn paved_list() -> &'static Vec<Paved> {
                     poly(&f, &q);
                 }
             }
+            if let Some(paved) = place_kind(&pl.kind).paved {
+                paved(n, pl, &mut poly);
+                continue;
+            }
             match pl.kind.as_str() {
                 "farm" => {
                     let y = roads::layout::FARM_YARD;

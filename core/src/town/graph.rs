@@ -164,10 +164,11 @@ pub(super) fn gen_tile(ci: i32, cj: i32) -> (Cell, Parts) {
         build_plot(&mut scratch, n, i);
         scratch.p = Parts::default();
     }
-    // (and a farm next door, whose farmstead reaches over: `town/farm.rs`)
+    // (and a place next door that reaches over, a farm's farmstead: `PlaceKind::reach`)
     for (k, pl) in n.layout.places.iter().enumerate() {
-        if pl.kind == "farm" && !inside(x0, z0, [pl.x, pl.z]) && pl.x > x0 - 60.0 && pl.x < x0 + CELL + 60.0 && pl.z > z0 - 60.0 && pl.z < z0 + CELL + 60.0 {
-            layers::reach(&scratch, Layer::Site("farm"));
+        let r = place_kind(&pl.kind).reach;
+        if r > 0.0 && !inside(x0, z0, [pl.x, pl.z]) && pl.x > x0 - r && pl.x < x0 + CELL + r && pl.z > z0 - r && pl.z < z0 + CELL + r {
+            layers::reach(&scratch, Layer::Site(&pl.kind));
             build_spot(&mut scratch, n, k);
             scratch.p = Parts::default();
         }

@@ -5,6 +5,7 @@ use super::build::{planarize, Ctx, Raw, STEP};
 use super::patterns::{self, GridOpt, RingOpt, Theme};
 use super::*;
 use crate::math::hash;
+use crate::town::Track;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -287,19 +288,27 @@ fn words(l: &str) -> Vec<String> {
 }
 
 /// Kinds of landmark whose builders work in any frame, so that their site can face its road at
-/// whatever angle the road runs.
+/// whatever angle the road runs (`town::PlaceKind::square`).
 pub(crate) fn free_site(kind: &str) -> bool {
-    matches!(kind, "church" | "market" | "busstation" | "scrapyard" | "football" | "allotments" | "cemetery" | "school" | "field" | "pub" | "postoffice" | "chippy" | "shops")
+    !crate::town::place_kind(kind).square
 }
 
-/// The site sizes of the kinds of place that take one (half the side of the square).
+/// The site size of a kind of place (half the side of the square; 0: it takes none:
+/// `town::PlaceKind::half`).
 fn site_half(kind: &str) -> f32 {
-    match kind {
-        "farm" | "green" | "camp" | "bridge" | "place" | "hide" | "docks" | "mast" | "trig" | "enginehouse" | "viaduct" | "pier" | "fair" | "coursing" | "horses" | "amusements" | "harbour" | "phonebox" | "door" | "gate" | "folly" | "clocks" => 0.0,
-        // Beck Lane Ground's stands round its pitch (`town::stadium`)
-        "football" => crate::town::STADIUM_HALF,
-        _ => 32.0,
-    }
+    crate::town::place_kind(kind).half
+}
+
+/// How a place stands on the road furniture by it, to which `snap_spots` moves it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Snap {
+    None,
+    /// On the front door of the nearest council house, facing its road.
+    Door,
+    /// At the back of the pavement of the nearest road with traffic, facing the road.
+    Kerb,
+    /// On the centre line of the nearest road, looking along it away from the road it leaves.
+    Lane,
 }
 
 struct Parsed {
@@ -533,7 +542,7 @@ fn nearest_for_track(ctx: &Ctx, p: P) -> Option<(f32, P)> {
 /// stands back from it, or aside, until none of the yard (`farm_yard`) is on a road or its verge:
 /// Cold Keld Farm's barn stood on Keld Lane, and a lane ran through Carr House Farm's house.
 fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
-    for pl in layout.places.iter_mut().filter(|p| p.kind == "farm") {
+    for pl in layout.places.iter_mut().filter(|p| crate::town::place_kind(&p.kind).track == Track::Yard) {
         let p = [pl.x, pl.z];
         let Some((d, q)) = nearest_for_track(ctx, p) else { continue };
         if d < 1.0 || d > 900.0 {
@@ -552,7 +561,8 @@ fn stand_farms_back(ctx: &Ctx, layout: &mut Layout) {
 /// A track from each farm (and the like) to the nearest road.
 fn tracks(ctx: &mut Ctx, layout: &Layout) {
     for pl in layout.places.iter() {
-        if !matches!(pl.kind.as_str(), "farm" | "enginehouse" | "mast") {
+        let track = crate::town::place_kind(&pl.kind).track;
+        if track == Track::None {
             continue;
         }
         let p = [pl.x, pl.z];
@@ -564,7 +574,7 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
         let perp = left(unit(sub(q, p)));
         // a farm's from the gate in front of its yard (it ran out through the barn when the
         // road was behind it)
-        let start = if pl.kind == "farm" { add(p, mul(pl.face, FARM_YARD.1.abs() + 4.0)) } else { add(p, mul(unit(sub(q, p)), 14.0)) };
+        let start = if track == Track::Yard { add(p, mul(pl.face, FARM_YARD.1.abs() + 4.0)) } else { add(p, mul(unit(sub(q, p)), 14.0)) };
         let ctrl = [start, add(lerp(start, q, 0.5), mul(perp, ((h % 200) as f32 / 100.0 - 1.0) * 0.12 * d)), q];
         ctx.add_gen(Raw { pts: spline(&ctrl, STEP), class: Class::Track, name: 0, oneway: false, gen: true, head: false }, 16.0, 0.0);
     }
@@ -642,7 +652,7 @@ pub fn build(text: &str) -> Result<Net, String> {
                     // where a site stands, and moving it first moves them too).
                     let hh = pl.half;
                     let clear = |c: P, m: f32| (0..=16).all(|i| (0..=16).all(|j| ctx.clear_of_roads(add(c, add(mul(ta, hh * (i as f32 / 8.0 - 1.0)), mul(fa, hh * (j as f32 / 8.0 - 1.0)))), 2.0) >= m));
-                    if pl.kind != "station" && !clear(c, -3.0) {
+                    if crate::town::place_kind(&pl.kind).resite && !clear(c, -3.0) {
                         let start = add(q, mul(fa, -(class.corridor() + 0.5 + pl.half)));
                         if let Some(t) = site_tries().into_iter().map(|t| add(start, add(mul(fa, -t.0), mul(ta, t.1)))).find(|c| clear(*c, 0.5)) {
                             c = t;
@@ -743,7 +753,7 @@ fn site_tries() -> Vec<(f32, f32)> {
 fn resite(net: &mut Net) {
     for k in 0..net.layout.places.len() {
         let pl = &net.layout.places[k];
-        if pl.half == 0.0 || pl.kind == "station" {
+        if pl.half == 0.0 || !crate::town::place_kind(&pl.kind).resite {
             continue;
         }
         let (fa, ta, h) = (pl.face, [-pl.face[1], pl.face[0]], pl.half);
@@ -776,8 +786,8 @@ fn resite(net: &mut Net) {
 fn snap_spots(net: &mut Net) {
     for k in 0..net.layout.places.len() {
         let (kind, p) = (net.layout.places[k].kind.clone(), [net.layout.places[k].x, net.layout.places[k].z]);
-        let found: Option<(P, P)> = match kind.as_str() {
-            "door" => {
+        let found: Option<(P, P)> = match crate::town::place_kind(&kind).snap {
+            Snap::Door => {
                 let mut best: Option<(f32, P, P)> = None;
                 for i in net.plots_in(p[0] - 60.0, p[1] - 60.0, p[0] + 60.0, p[1] + 60.0) {
                     let pl = &net.plots[i as usize];
@@ -798,20 +808,20 @@ fn snap_spots(net: &mut Net) {
                 }
                 best.map(|b| (b.1, b.2))
             }
-            "phonebox" => net.nearest_where(p[0], p[1], 40.0, |_, e| e.class.traffic()).map(|h| {
+            Snap::Kerb => net.nearest_where(p[0], p[1], 40.0, |_, e| e.class.traffic()).map(|h| {
                 let ed = &net.edges[h.edge as usize];
                 let (q, d) = ed.at(h.s);
                 let side = if h.off >= 0.0 { 1.0 } else { -1.0 };
                 let l = mul(left(d), side);
                 (add(q, mul(l, ed.class.corridor() - 0.7)), mul(l, -1.0))
             }),
-            "gate" => net.nearest_where(p[0], p[1], 40.0, |_, _| true).map(|h| {
+            Snap::Lane => net.nearest_where(p[0], p[1], 40.0, |_, _| true).map(|h| {
                 let ed = &net.edges[h.edge as usize];
                 let (q, d) = ed.at(h.s);
                 // the way on, from the end of the lane nearer its road
                 (q, if h.s < ed.len * 0.5 { d } else { mul(d, -1.0) })
             }),
-            _ => None,
+            Snap::None => None,
         };
         if let Some((q, f)) = found {
             let pl = &mut net.layout.places[k];
