@@ -15,30 +15,44 @@ use crate::grid::{CELL, cell_of, road_x, road_z};
 use crate::math::{Rng, hash, smooth01};
 use super::layers::{self, Layer};
 
-mod paths;
-use paths::*;
-mod nodes;
-use nodes::*;
-mod rails;
-use rails::*;
-mod bridges;
-use bridges::*;
-mod areas;
-use areas::*;
-mod sites;
-pub use sites::*;
-mod plots;
-pub(super) use plots::*;
-mod viaducts;
-pub(super) use viaducts::*;
-mod edges;
-pub(crate) use edges::*;
-mod shore;
-pub(super) use shore::*;
-mod fields;
-pub(crate) use fields::*;
+// The parts of a tile, each built by its own file; `gen_tile` (below) puts them together.
+
+// The ground: its cover, the paving laid over it, its squares and the water on them.
 mod terrain;
 pub(crate) use terrain::*;
+// The country: fields, hedges and walls, woods, flocks.
+mod fields;
+pub(crate) use fields::*;
+// The roads between the junctions: surfaces, kerbs, paint, lamps.
+mod edges;
+pub(crate) use edges::*;
+// The footpaths.
+mod paths;
+use paths::*;
+// The junctions.
+mod nodes;
+use nodes::*;
+// The railway's track.
+mod rails;
+use rails::*;
+// The bridges over roads, the railway and the becks.
+mod bridges;
+use bridges::*;
+// The viaducts.
+mod viaducts;
+pub(super) use viaducts::*;
+// The plots' buildings.
+mod plots;
+pub(super) use plots::*;
+// The named places' sites and spots.
+mod sites;
+pub use sites::*;
+// The open spaces.
+mod areas;
+use areas::*;
+// The Front and the quays.
+mod shore;
+pub(super) use shore::*;
 
 /// Height of a carriageway's skin above the graded ground under it, and of paint above that.
 const SKIN: f32 = 0.04;
@@ -49,22 +63,6 @@ const YELLOW: u32 = 0xd8b83a;
 pub(super) fn inside(x0: f32, z0: f32, p: P) -> bool {
     p[0] >= x0 && p[0] < x0 + CELL && p[1] >= z0 && p[1] < z0 + CELL
 }
-
-// ---------------------------------------------------------------------------------------------
-// The country: fields
-// ---------------------------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------------------------
-// Paving laid over the land
-// ---------------------------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------------------------
-// Roads
-// ---------------------------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------------------------
-// Buildings
-// ---------------------------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------------------------
 // The tile
