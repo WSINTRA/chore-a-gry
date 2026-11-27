@@ -19,7 +19,8 @@ impl Feature for Radio {
     fn frame(&mut self, cx: &mut Cx) {
         let s = &*cx.sim;
         let p = &s.player;
-        let motor = s.player_car().map(|i| &s.cars[i]).filter(|c| !c.is_trap());
+        // (no radio on a bike)
+        let motor = s.player_car().map(|i| &s.cars[i]).filter(|c| !c.is_trap() && !c.is_moto());
         // on in anything with an engine; on foot (or on the trap) it is only what comes out of a
         // pub's open door, from late morning to closing time
         let near = if motor.is_none() && *cx.hour >= 11.0 && *cx.hour < 23.3 {

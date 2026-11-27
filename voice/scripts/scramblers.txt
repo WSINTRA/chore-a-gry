@@ -1,0 +1,77 @@
+VOICE SCRIPT: scramblers "The lads on the recs" (act 1, beat 3)  [DRAFT: lines not final]
+Made by the story pipeline from story/scenes/scramblers.txt. Do not edit: edit the scene and run the pipeline.
+Record each take as one file named as its take (voice/takes/<take>.wav; .ogg .opus .mp3 .m4a .flac also do).
+12 takes, 0 recorded.
+
+take     scramblers.heckle-dazza
+speaker  Dazza (dazza)
+line     Ey up, it's Ladjo! Mind your feet, mister, we're not stopping.
+note     seventeen, the eldest; shouted over a revving engine, grinning
+file     voice/takes/scramblers.heckle-dazza.wav  (not recorded yet)
+
+take     scramblers.gizza-dazza
+speaker  Dazza (dazza)
+line     Gizza go on that, Ladjo! Go on, one lap. I'll bring it back, swear down.
+note     wheedling; he will not bring it back
+file     voice/takes/scramblers.gizza-dazza.wav  (not recorded yet)
+
+take     scramblers.angry-dazza
+speaker  Dazza (dazza)
+line     You've bent me forks, you! Me mam paid for them forks!
+note     winded, more hurt in his pride than anywhere
+file     voice/takes/scramblers.angry-dazza.wav  (not recorded yet)
+
+take     scramblers.nicked-dazza
+speaker  Dazza (dazza)
+line     Oi! Bring it back! That's Kev's, that!
+note     yelled after him across the rec
+file     voice/takes/scramblers.nicked-dazza.wav  (not recorded yet)
+
+take     scramblers.heckle-kev
+speaker  Little Kev (kev)
+line     Ladjo! Watch this! Watch! Are you watching?
+note     fourteen, the youngest, in a shell suit two sizes too big; about to try a wheelie
+file     voice/takes/scramblers.heckle-kev.wav  (not recorded yet)
+
+take     scramblers.gizza-kev
+speaker  Little Kev (kev)
+line     Gizza go! I'll give you a go on mine after. Honest.
+note     eager, meaning it
+file     voice/takes/scramblers.gizza-kev.wav  (not recorded yet)
+
+take     scramblers.angry-kev
+speaker  Little Kev (kev)
+line     I'm telling our Shaun about you!
+note     near tears, furious
+file     voice/takes/scramblers.angry-kev.wav  (not recorded yet)
+
+take     scramblers.nicked-kev
+speaker  Little Kev (kev)
+line     That's mine! I saved up for that off me paper round!
+note     outraged, running after it
+file     voice/takes/scramblers.nicked-kev.wav  (not recorded yet)
+
+take     scramblers.heckle-shaun
+speaker  Shaun (shaun)
+line     Race us, Ladjo! Oh no, you can't, you've got no wheels, have you.
+note     sixteen, cap pushed up; deadpan, pleased with himself
+file     voice/takes/scramblers.heckle-shaun.wav  (not recorded yet)
+
+take     scramblers.gizza-shaun
+speaker  Shaun (shaun)
+line     Gizza shot, man! Just to the goalposts and back!
+note     half joking
+file     voice/takes/scramblers.gizza-shaun.wav  (not recorded yet)
+
+take     scramblers.angry-shaun
+speaker  Shaun (shaun)
+line     What d'you do that for? We weren't doing nowt!
+note     genuinely aggrieved
+file     voice/takes/scramblers.angry-shaun.wav  (not recorded yet)
+
+take     scramblers.nicked-shaun
+speaker  Shaun (shaun)
+line     He's nicked it! He's only gone and nicked it!
+note     disbelief, half admiring
+file     voice/takes/scramblers.nicked-shaun.wav  (not recorded yet)
+

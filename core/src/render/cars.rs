@@ -571,6 +571,10 @@ impl Render {
         }
         let cam = sim.cam.pos;
         for c in &sim.cars {
+            // (the bikes are posed by `render/motos.rs`)
+            if c.kind == CarKind::Moto {
+                continue;
+            }
             seen.insert(c.id);
             if c.kind == CarKind::Trap {
                 let (hip, h) = self.sync_trap(scene, c, self.time, dt);

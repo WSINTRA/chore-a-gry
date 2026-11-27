@@ -21,6 +21,8 @@ pub(super) enum Photo {
     Ped(u32, f32, f32, f32),
     /// The same round a stray dog (by id).
     Stray(u32, f32, f32, f32),
+    /// The same round a vehicle (by id): one of the lads' bikes (`watch moto`).
+    Car(u32, f32, f32, f32),
     /// High over the player looking down at them: height, how far back, compass bearing looked along (degrees).
     Aerial(f32, f32, f32),
 }
@@ -74,6 +76,13 @@ impl App {
                     let (a, gy) = (d.h + ang, world::ground_y(d.x, d.z));
                     self.sim.cam.target = Vector3::new(d.x, gy + 0.45 * d.scale, d.z);
                     self.sim.cam.pos = Vector3::new(d.x + a.sin() * dist, gy + h, d.z + a.cos() * dist);
+                }
+            }
+            Photo::Car(id, ang, dist, h) => {
+                if let Some(c) = self.sim.cars.iter().find(|c| c.id == id) {
+                    let (a, gy) = (c.h + ang, world::ground_y(c.x, c.z));
+                    self.sim.cam.target = Vector3::new(c.x, gy + 1.0, c.z);
+                    self.sim.cam.pos = Vector3::new(c.x + a.sin() * dist, gy + h, c.z + a.cos() * dist);
                 }
             }
             Photo::Bus(ang, dist, h) => {

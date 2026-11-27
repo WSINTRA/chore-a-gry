@@ -24,8 +24,12 @@ pub enum CarKind {
     /// A cob in the shafts of a two-wheeled trap. `Car::color` is the horse's coat (0-3).
     Trap,
     /// The town's bus: a 9 m single-deck midibus in Arrayva's livery (assets/bus.py; baked in
-    /// its colours, `Car::color` is not used). Last, so nothing before it renumbers.
+    /// its colours, `Car::color` is not used). After the trap, so nothing before it renumbers.
     Bus,
+    /// A two-stroke scrambler (assets/moto.py, `sim/moto.rs`): never in the traffic, only left
+    /// about in a few places and ridden by the lads on the estates' recs (`scramblers.rs`).
+    /// `Car::color` is its plastics. Last, so nothing before it renumbers.
+    Moto,
 }
 
 /// The trap's axle sits this far behind the middle of the whole turnout (horse and cart).
@@ -88,6 +92,7 @@ impl CarKind {
             CarKind::Jeep => Spec { len: 4.45, w: 1.82, h: 0.94, max: 33.0, acc: 15.0, hp: 190.0, mass: 1.7 },
             CarKind::Trap => Spec { len: 4.5, w: 1.6, h: 0.9, max: TRAP_CANTER, acc: 3.2, hp: 80.0, mass: 0.75 },
             CarKind::Bus => Spec { len: 9.0, w: 2.4, h: 2.1, max: 22.0, acc: 6.5, hp: 600.0, mass: 5.0 },
+            CarKind::Moto => Spec { len: 2.0, w: 0.8, h: 0.75, max: super::moto::MOTO_MAX, acc: super::moto::MOTO_ACC, hp: 45.0, mass: 0.16 },
         }
     }
     pub fn is_cop(self) -> bool {
@@ -248,6 +253,22 @@ pub struct Car {
     /// How it stands while it is as it was left: on the drawn road under its four wheels, two of
     /// them up on the flags where it is that far over (`parking::rest_pose`). None once it moves.
     pub(crate) rest: Option<super::parking::Rest>,
+    // --- the scrambler only (`sim/moto.rs`) ---
+    /// Leaned over, radians, positive to its left (into a turn the way `yaw_rate` is positive).
+    pub(crate) lean: f32,
+    /// Its front up off the ground (a wheelie), radians.
+    pub(crate) pitch: f32,
+    /// Down on its side, 0..1 (dropped when its rider came off); picked up when somebody gets on.
+    pub(crate) down: f32,
+    /// On grass, a field or the moor this step (any vehicle that can be off the road:
+    /// `sim/moto.rs` `soft_ground`).
+    pub(crate) soft: bool,
+    /// The hardest knock it took this step, m/s into whatever it hit (walls and other vehicles):
+    /// what throws a rider off a bike (`scramblers.rs`). Any vehicle keeps it.
+    pub(crate) knock: f32,
+    /// Who is riding it, when it is one of the lads (`scramblers.rs`): drawn on it, and stood
+    /// down off it when he comes off.
+    pub(crate) rider: Option<Look>,
 }
 
 impl Car {
@@ -259,6 +280,9 @@ impl Car {
     }
     pub fn is_trap(&self) -> bool {
         self.kind == CarKind::Trap
+    }
+    pub fn is_moto(&self) -> bool {
+        self.kind == CarKind::Moto
     }
     /// A trap with no health left has shed a wheel: it stays where it is. The horse is unhurt.
     pub fn broken(&self) -> bool {
@@ -355,7 +379,12 @@ impl Sim {
         self.spawn_traffic_graph(initial)
     }
 
-    pub(super) fn hurt_car(&mut self, i: usize, dmg: f32, by_player: bool) {
+    pub(crate) fn hurt_car(&mut self, i: usize, dmg: f32, by_player: bool) {
+        // SCRAMBLERS HOOK: a lad on a bike that he hits (shot, rammed) comes off it (a knock off
+        // anything else throws him only when it is hard: `scramblers.rs`)
+        if self.cars[i].is_moto() && self.cars[i].driver == Driver::Ai && dmg > 1.0 && by_player {
+            self.rider_off(i, true, by_player);
+        }
         let bail;
         {
             let c = &mut self.cars[i];
@@ -405,6 +434,11 @@ impl Sim {
 
     /// AI occupants leave the car.
     pub(super) fn bail_out(&mut self, i: usize, panic: bool) {
+        // SCRAMBLERS HOOK: one of the lads gets off his bike as himself, and is not pleased
+        if self.cars[i].is_moto() && self.cars[i].rider.is_some() {
+            self.rider_off(i, false, false);
+            return;
+        }
         let (x, z, h, cop, swat, n) = {
             let c = &mut self.cars[i];
             let r = (c.x, c.z, c.h, c.kind.is_cop(), c.kind == CarKind::Swat, c.officers);
@@ -905,7 +939,14 @@ impl Sim {
             let max = sp.max * (1.0 + c.boost) * if c.hp < 35.0 { 0.6 } else { 1.0 } * if on_sand { 0.75 } else { 1.0 };
             let th = if c.burn >= 0.0 { 0.0 } else { c.throttle };
             let trap = c.kind == CarKind::Trap;
-            if trap {
+            let moto = c.kind == CarKind::Moto;
+            // (grass, fields and the moor: a bike barely notices, a car bogs down; only what can
+            // be off the road is asked, the traffic keeps to it)
+            c.soft = (moto || c.driver == Driver::Player) && super::moto::soft_ground(c.x, c.z);
+            let max = if c.soft && !moto { max * super::moto::soft_car(c.kind) } else { max };
+            if moto {
+                (vf, vl) = super::moto::ride(c, th, vf, vl, on_sand, dt);
+            } else if trap {
                 // A horse has paces, not a throttle: it walks off, settles into a road trot, and
                 // canters for as long as its wind lasts when pushed. Reins held in (the handbrake
                 // key) with forward asked gives a walk; a frightened horse runs for a few seconds
@@ -964,8 +1005,8 @@ impl Sim {
                     vf += th * sp.acc * 0.7 * dt;
                 }
             }
-            if !trap {
-                vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt;
+            if !trap && !moto {
+                vf -= vf * if th == 0.0 { 0.7 } else { 0.25 } * dt + if c.soft { vf * super::moto::SOFT_DRAG * dt } else { 0.0 };
                 if c.x > SHORE {
                     vf -= vf * 3.0 * dt;
                 }
@@ -984,7 +1025,7 @@ impl Sim {
             c.x += c.vx * dt;
             c.z += c.vz * dt;
             c.upper = level(c.x, c.z, c.upper, was);
-            c.roll += ((vl * 0.02).clamp(-0.12, 0.12) - c.roll) * (8.0 * dt).min(1.0);
+            c.roll += (if moto { 0.0 } else { (vl * 0.02).clamp(-0.12, 0.12) } - c.roll) * (8.0 * dt).min(1.0);
 
             let (sh, ch) = (c.h.sin(), c.h.cos());
             // (up on a bridge there is nothing to hit but its parapets)
@@ -1024,6 +1065,8 @@ impl Sim {
                 }
             }
         }
+        // (what throws a rider off a bike: `scramblers.rs`)
+        self.cars[i].knock = self.cars[i].knock.max(impact);
         if impact > 5.0 {
             if is_player {
                 self.fx.push(Fx::Sound { name: "crash", vol: (impact / 22.0).min(1.0) });
@@ -1121,6 +1164,8 @@ impl Sim {
                 cb.vx -= j / mb * nx;
                 cb.vz -= j / mb * nz;
                 let imp = -rel;
+                ca.knock = ca.knock.max(imp);
+                cb.knock = cb.knock.max(imp);
                 ca.h += s * (cha * nx - sa * nz) * imp.min(10.0) * 0.015;
                 cb.h += t * (chb * -nx - sb * -nz) * imp.min(10.0) * 0.015;
                 ca.pristine = false;

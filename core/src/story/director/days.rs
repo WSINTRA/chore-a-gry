@@ -346,6 +346,25 @@ impl Director {
                 self.days.bark = None;
             }
         }
+        // somebody in the world asking to say a line in passing (the lads on the recs,
+        // `scramblers.rs`): the line of that key in the `barks` scene with their dialogue
+        if let Some((who, key)) = sim.bark_ask.take() {
+            if self.run.is_none() && self.dip.is_none() && self.days.bark.is_none() {
+                let found = story().scenes.iter().enumerate().filter(|(_, s)| s.barks).find_map(|(si, s)| {
+                    let dl = s.dialogue(who)?;
+                    dl.items.iter().find_map(|it| match it {
+                        DItem::Line(l) if l.key == key => Some((si, l)),
+                        _ => None,
+                    })
+                });
+                if let Some((si, l)) = found {
+                    let take = story().scenes[si].take_id(&l.key);
+                    let secs = self.takes.get(&take).copied().unwrap_or_else(|| line_secs(&l.text));
+                    self.out.push(Out::Voice(take));
+                    self.days.bark = Some((si, l.key.clone(), secs));
+                }
+            }
+        }
         let at = sim.jobs.at_board;
         if at == self.days.board {
             return;
@@ -359,9 +378,9 @@ impl Director {
         if !self.days.greeted.insert(who.to_string()) {
             return;
         }
-        let Some(si) = story().scenes.iter().position(|s| s.barks) else { return };
+        // (the `barks` scene that has their dialogue: the regulars' is `days-neighbours`)
+        let Some((si, dl)) = story().scenes.iter().enumerate().filter(|(_, s)| s.barks).find_map(|(si, s)| s.dialogue(who).map(|d| (si, d))) else { return };
         let sc = &story().scenes[si];
-        let Some(dl) = sc.dialogue(who) else { return };
         let line = dl.items.iter().find_map(|it| match it {
             DItem::Line(l) if self.st.holds(&l.cond) => Some(l),
             _ => None,

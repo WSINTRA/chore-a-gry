@@ -185,11 +185,21 @@ fn flicker(t: f32, s: f32) -> f32 {
     0.8 + 0.1 * (t * 11.0 + s * 7.0).sin() + 0.06 * (t * 23.7 + s * 3.0).sin() + 0.04 * (t * 41.3 + s).sin()
 }
 
+/// Below this much health a vehicle's engine steams and smokes: a car's 45, a bike's (lighter all
+/// through, `sim/moto.rs`) 20.
+fn smoke_hp(c: &Car) -> f32 {
+    if c.is_moto() {
+        20.0
+    } else {
+        45.0
+    }
+}
+
 /// The fires of one car this frame, at the places a car burns, by the stage of the burn.
 fn car_fires(c: &Car, out: &mut Vec<Fire>) {
     // nothing burning, smoking or steaming (most cars: the ones at the kerb above all)
     let cold = c.wreck && c.wreck_t >= WRECK_SMOULDER;
-    if cold || (!c.wreck && c.burn < 0.0 && (c.hp >= 45.0 || c.is_trap())) {
+    if cold || (!c.wreck && c.burn < 0.0 && (c.hp >= smoke_hp(c) || c.is_trap())) {
         return;
     }
     let sp = c.kind.spec();
@@ -229,9 +239,9 @@ fn car_fires(c: &Car, out: &mut Vec<Fire>) {
         let t = FUSE - c.burn;
         push(0, at(engine, 0.0, 0.75), hw * 0.7, 1.2, 0.35 + 0.65 * smooth(t, 0.0, FUSE), 7.0, 0.9);
         push(1, at(0.35, 0.0, roof - 0.5), hw * 0.5, 0.9, 0.45 * smooth(t, 1.4, FUSE), 1.5, 1.0);
-    } else if c.hp < 45.0 && !c.is_trap() {
+    } else if c.hp < smoke_hp(c) && !c.is_trap() {
         // a damaged engine: steam, then dark smoke, then flames licking out of the grille
-        let bad = 1.0 - (c.hp / 45.0).clamp(0.0, 1.0);
+        let bad = 1.0 - (c.hp / smoke_hp(c)).clamp(0.0, 1.0);
         let dark = smooth(bad, 0.35, 0.8);
         if c.hp < 10.0 {
             push(0, at(engine + 0.3, 0.0, 0.7), hw * 0.4, 0.6, 0.4 * smooth(10.0 - c.hp, 0.0, 6.0), 0.0, 1.0);

@@ -19,6 +19,8 @@ mod camera;
 pub use camera::*;
 pub(crate) mod graph;
 pub(crate) mod parking;
+/// MOTO: how the scrambler goes (`CarKind::Moto`).
+pub mod moto;
 /// MOVES: sprint, high jump and dodge rolls on foot.
 pub mod moves;
 /// CARRY: room for the pram, the trolley, the shopping and the busker's case.
@@ -175,6 +177,11 @@ pub struct Sim {
     pub(crate) stealth: crate::stealth::Stealth,
     /// The cars left at the kerbs of the loaded cells (`sim/parking.rs`).
     pub(crate) parking: parking::Parking,
+    /// SCRAMBLERS HOOK: the bikes left about and the lads on the recs (`scramblers.rs`).
+    pub(crate) scram: crate::scramblers::Scram,
+    /// A line somebody in the world asks to say in passing: (who, the line's key in a `barks`
+    /// scene); the story's director says it when nothing else is being said (`days.rs`).
+    pub(crate) bark_ask: Option<(&'static str, &'static str)>,
 }
 
 use crate::math::lerp_angle;
@@ -276,6 +283,8 @@ impl Sim {
             driven: None,
             stealth: Default::default(),
             parking: Default::default(),
+            scram: Default::default(),
+            bark_ask: None,
         };
         s.reseed(seed);
         s.world.ensure(s.player.x, s.player.z, 10_000);
@@ -445,7 +454,8 @@ impl Sim {
         self.spawn_t -= dt;
         if self.spawn_t <= 0.0 {
             self.spawn_t = 0.35;
-            let traffic = self.cars.iter().filter(|c| c.driver == Driver::Ai && !c.kind.is_cop()).count();
+            // (the lads on their bikes are not the traffic: `scramblers.rs`)
+            let traffic = self.cars.iter().filter(|c| c.driver == Driver::Ai && !c.kind.is_cop() && !c.is_moto()).count();
             if traffic < 16 {
                 self.spawn_traffic(false);
             }
@@ -582,7 +592,7 @@ impl Sim {
             let c = &self.cars[i];
             let vl = (-c.vx * c.h.cos() + c.vz * c.h.sin()).abs();
             let braking = if c.hb && c.speed() > 6.0 { 0.7 } else { 0.0 };
-            self.skid = if c.is_trap() { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 { 0.3 } else { 1.0 } };
+            self.skid = if c.is_trap() || (c.is_moto() && c.soft) { 0.0 } else { ((vl - 2.5) / 8.0).clamp(0.0, 1.0).max(braking) * if c.x > BEACH0 { 0.3 } else { 1.0 } };
             let p = &mut self.player;
             p.x = c.x;
             p.z = c.z;
@@ -707,13 +717,21 @@ impl Sim {
                 // DRIVEN HOOK: a passenger: nothing to do with his hands
             } else if let Some(i) = self.player_car() {
                 if self.player.speed < 2.0 {
-                    self.prompt = if self.cars[i].is_trap() { "Get down" } else { "Exit vehicle" };
+                    self.prompt = match self.cars[i].kind {
+                        CarKind::Trap => "Get down",
+                        CarKind::Moto => "Get off the bike",
+                        _ => "Exit vehicle",
+                    };
                 }
             } else if self.player.board.is_none() {
                 let (px, pz) = (self.player.x, self.player.z);
-                let near = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0).map(|c| ((c.x - px).hypot(c.z - pz), c.is_trap())).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
-                if let Some((_, trap)) = near {
-                    self.prompt = if trap { "Get on the trap" } else { "Enter vehicle" };
+                let near = self.cars.iter().filter(|c| !c.wreck && c.burn < 0.0).map(|c| ((c.x - px).hypot(c.z - pz), c.kind)).filter(|c| c.0 < 4.4).min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, kind)) = near {
+                    self.prompt = match kind {
+                        CarKind::Trap => "Get on the trap",
+                        CarKind::Moto => "Get on the bike",
+                        _ => "Enter vehicle",
+                    };
                 }
                 // the features' (a fight to be had, a shop door ...): the first that has one
                 if let Some(p) = crate::feature::PROMPTS.iter().flat_map(|s| s.iter()).find_map(|f| f(self)) {

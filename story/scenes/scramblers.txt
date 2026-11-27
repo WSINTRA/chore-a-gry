@@ -1,0 +1,35 @@
+# The lads on the scramblers (core/src/scramblers.rs): three young lads off the estates who ride
+# motocross bikes round the recs (Carr Lane Rec, Langrigg Rec, Howe Bank Rec) by day. They know
+# Ladjo from the estate, as everybody does: cheeky, loud, bored, harmless until somebody knocks
+# one of them off his bike. A line each, said in passing (subtitles, and the take once it is
+# recorded): at him going by on foot (heckle), asking for a go when he has a bike himself (gizza),
+# knocked off and coming for him (angry), and seeing their mate's bike ridden off (nicked).
+# A `barks` scene: never played; one dialogue per speaker, named after them; the game asks for a
+# line by its key (`scramblers::Say::key`).
+#
+# DRAFT: every line here is a first draft for the author to revise.
+
+scene scramblers
+title "The lads on the recs"
+act 1
+beat 3
+draft
+barks
+
+dialogue dazza
+  say heckle-dazza dazza "Ey up, it's Ladjo! Mind your feet, mister, we're not stopping." note "seventeen, the eldest; shouted over a revving engine, grinning" face amused
+  say gizza-dazza dazza "Gizza go on that, Ladjo! Go on, one lap. I'll bring it back, swear down." note "wheedling; he will not bring it back" face amused
+  say angry-dazza dazza "You've bent me forks, you! Me mam paid for them forks!" note "winded, more hurt in his pride than anywhere" face angry
+  say nicked-dazza dazza "Oi! Bring it back! That's Kev's, that!" note "yelled after him across the rec" face angry
+
+dialogue kev
+  say heckle-kev kev "Ladjo! Watch this! Watch! Are you watching?" note "fourteen, the youngest, in a shell suit two sizes too big; about to try a wheelie" face warm
+  say gizza-kev kev "Gizza go! I'll give you a go on mine after. Honest." note "eager, meaning it" face warm
+  say angry-kev kev "I'm telling our Shaun about you!" note "near tears, furious" face angry
+  say nicked-kev kev "That's mine! I saved up for that off me paper round!" note "outraged, running after it" face angry
+
+dialogue shaun
+  say heckle-shaun shaun "Race us, Ladjo! Oh no, you can't, you've got no wheels, have you." note "sixteen, cap pushed up; deadpan, pleased with himself" face amused
+  say gizza-shaun shaun "Gizza shot, man! Just to the goalposts and back!" note "half joking" face amused
+  say angry-shaun shaun "What d'you do that for? We weren't doing nowt!" note "genuinely aggrieved" face angry
+  say nicked-shaun shaun "He's nicked it! He's only gone and nicked it!" note "disbelief, half admiring" face amused

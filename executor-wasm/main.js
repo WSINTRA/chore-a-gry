@@ -106,6 +106,57 @@ class Sfx {
     this.tone(f, f * 0.55, 0.05, 0.26 * v, 'triangle')
     this.tone(f * 0.42, f * 0.3, 0.06, 0.16 * v, 'sine')
   }
+  // A two-stroke single (the scramblers, core/src/scramblers.rs): a saw and a square an octave up at
+  // the firing rate, through the expansion chamber's bandpass (higher as it revs), chopped at half
+  // the firing rate for the "ring-ding" rasp; a little noise for the exhaust's crackle off the
+  // throttle. Revs climb through five short gears and drop on each change.
+  motoVoice() {
+    const c = this.ctx
+    const o = c.createOscillator(); o.type = 'sawtooth'
+    const o2 = c.createOscillator(); o2.type = 'square'
+    const g2 = c.createGain(); g2.gain.value = 0.45
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 2.2
+    const am = c.createGain(); am.gain.value = 0.7
+    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 30
+    const lg = c.createGain(); lg.gain.value = 0.3
+    lfo.connect(lg); lg.connect(am.gain)
+    const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true
+    const nf = c.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2400
+    const ng = c.createGain(); ng.gain.value = 0
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200
+    const out = c.createGain(); out.gain.value = 0
+    o.connect(bp); o2.connect(g2); g2.connect(bp); bp.connect(am); am.connect(lp)
+    n.connect(nf); nf.connect(ng); ng.connect(lp)
+    lp.connect(out); out.connect(this.master)
+    o.start(); o2.start(); lfo.start(); n.start()
+    return { o, o2, bp, lfo, ng, out, gear: 0, shiftT: 0 }
+  }
+  // called every frame: the bike he is on (speed m/s, throttle 0..1, on 0/1) and the loudest of the
+  // others (speed, throttle, how loud from here 0..1)
+  motos(speed, throttle, on, ts, tt, tv) {
+    if (!this.ctx) return
+    const c = this.ctx, t = c.currentTime
+    const dt = Math.min(0.1, Math.max(0, t - (this.motoLast || t))); this.motoLast = t
+    if (!this.mv) { if (on <= 0 && tv <= 0) return; this.mv = [this.motoVoice(), this.motoVoice()] }
+    const G = [0, 7, 12, 17, 23, 32]
+    const run = (m, s, th, vol) => {
+      const v = Math.abs(s)
+      let gear = 0
+      while (gear < 4 && v > G[gear + 1]) gear++
+      if (gear > m.gear) m.shiftT = 0.09
+      m.gear = gear
+      m.shiftT = Math.max(0, m.shiftT - dt)
+      const rpm = Math.min(1, 0.18 + 0.82 * (v - G[gear]) / (G[gear + 1] - G[gear]) * (0.75 + 0.25 * th) + (v < 1 ? th * 0.45 : 0))
+      const f = 38 + rpm * 160
+      m.o.frequency.setTargetAtTime(f, t, 0.03); m.o2.frequency.setTargetAtTime(f * 2.01, t, 0.03)
+      m.lfo.frequency.setTargetAtTime(f / 2, t, 0.03)
+      m.bp.frequency.setTargetAtTime(650 + rpm * 2300, t, 0.05)
+      m.ng.gain.setTargetAtTime(vol * (th < 0.2 && v > 4 ? 0.05 : 0.012), t, 0.05)
+      m.out.gain.setTargetAtTime(vol > 0 ? vol * (m.shiftT > 0 ? 0.03 : 0.05 + th * 0.07 + rpm * 0.04) : 0, t, 0.04)
+    }
+    run(this.mv[0], speed, throttle, on > 0 ? 1 : 0)
+    run(this.mv[1], ts, tt, tv * 0.8)
+  }
   // called every frame: speed of the trap in m/s and how loud it is from here (0 = none about).
   // The beat follows the gait exactly as the legs do (sim::horse_stride): four even beats at the
   // walk, two at the trot (each a diagonal pair landing a hair apart), three and a silence at the canter.
@@ -684,6 +735,7 @@ window.hw = {
   sfx: (name, vol) => sfx.play(name, vol),
   sfxAt: (name, vol, pan) => sfx.playAt(name, vol, pan),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
+  motos: (speed, throttle, on, ts, tt, tv) => sfx.motos(speed, throttle, on, ts, tt, tv),
   // the story (core/src/story): recorded takes, music
   voice: (take) => media.voice(take),
   voicePos: (take) => media.pos(take),

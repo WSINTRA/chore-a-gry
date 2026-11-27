@@ -48,6 +48,8 @@ mod telly;
 mod clocks;
 /// The traffic signals' and the level crossings' lamps, and the crossings' booms.
 mod signals;
+/// SCRAMBLERS: the bikes and the lads riding them (`scramblers.rs`).
+mod motos;
 
 use crate::math::{rot_x, rot_y, rot_z, smooth};
 use crate::math::wrap_angle_euclid;
@@ -181,7 +183,7 @@ pub(crate) type Pose = fn(&mut Render, &mut Posing<'_>);
 /// reorder; a new feature's posing adds its file's list at the end (here, not in `feature.rs`,
 /// as its state is a field of `Render` anyway; this keeps the renderer out of the features'
 /// dependency cycle).
-const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES];
+const POSING: &[&[(Pass, Pose)]] = &[POSES, doors::POSES, stealthgfx::POSES, strays::POSES, far::POSES, fightgfx::POSES, telly::POSES, clocks::POSES, signals::POSES, motos::POSES];
 
 /// The renderer's own posing.
 pub(crate) const POSES: &[(Pass, Pose)] = &[
@@ -274,6 +276,8 @@ pub struct Render {
     stealth: stealthgfx::StealthGfx,
     /// The stray dogs of the terraces (`render/strays.rs`).
     strays: strays::StraysGfx,
+    /// SCRAMBLERS: the bikes and their riders (`render/motos.rs`).
+    motos: motos::Motos,
     humans: HashMap<u32, HumanGfx>,
     player: HumanGfx,
     /// PLAY-AS HOOK: whom `player` is drawn as (`Player::look`), and the others built so far,
@@ -496,6 +500,7 @@ impl Render {
             moves_gfx: Default::default(),
             stealth: Default::default(),
             strays: Default::default(),
+            motos: Default::default(),
             humans: HashMap::new(),
             cam: V3::zeros(),
             player,

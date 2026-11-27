@@ -491,6 +491,8 @@ pub(super) struct Gait {
     /// BOXING HOOK: a man put down by fists (`ragdoll::fall`), tipped over as a whole about his
     /// hips: `x`, `z` are then where his hips are and `y` the ground under them.
     pub(super) floor: Option<Floor>,
+    /// Each thigh turned out to its side, radians (astride a bike: `render/motos.rs`).
+    pub(super) splay: f32,
 }
 
 /// How a man on the floor is turned and how high his hips are (`floor_gait`).
@@ -524,7 +526,7 @@ pub(super) fn floor_gait(f: &crate::ragdoll::fall::Fall, left: f32, t: f32) -> G
 impl Gait {
     /// Standing or walking on the ground.
     pub(super) fn on_foot(x: f32, y: f32, z: f32, heading: f32, phase: f32, speed: f32) -> Gait {
-        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None }
+        Gait { x, y, z, heading, phase, speed, aiming: false, elev: 0.0, armed: false, dead: false, look: (0.0, 0.0), t: 0.0, sit: [0.0; 2], seat: 0.0, rise: 0.0, duck: 0.0, hands: None, weapon: 0, drive: 0.0, shrink: 1.0, frame: None, sit_legs: (1.36, 1.28), perf: Default::default(), grip: [crate::gesture::H_RELAXED; 2], near: false, boxing: None, sneak: 0.0, floor: None, splay: 0.0 }
     }
 }
 
@@ -863,6 +865,8 @@ fn leg_angles(g: &HumanGfx, p: &Gait, m: &Motion) -> ([(f32, f32); 2], [(f32, f3
                 splay[kx] += (lg[kx].2 - splay[kx]) * w;
             }
         }
+        // (astride: the knees out)
+        splay[kx] += sx * p.splay;
         legs[kx] = (th, kn);
         let (a, b) = (-th, -th + kn);
         match &g.trunk {
@@ -1410,7 +1414,12 @@ impl Render {
             pose_human(scene, &mut self.player, &gait, dt);
         } else if let Some((frame, kind, steer)) = in_car {
             // at the wheel: in the seat, hands on the wheel, glancing where the camera looks
-            let mut gait = seated_gait(seat_local(kind), Some(steer), frame, self.time);
+            // (SCRAMBLERS HOOK: astride a bike, hands on the grips: `render/motos.rs`)
+            let pitch = sim.player_car().map_or(0.0, |i| sim.cars[i].pitch);
+            let mut gait = match kind {
+                CarKind::Moto => self.player_on_moto(frame, steer, pitch).unwrap_or_else(|| seated_gait(seat_local(kind), Some(steer), frame, self.time)),
+                _ => seated_gait(seat_local(kind), Some(steer), frame, self.time),
+            };
             let heading = sim.cars.iter().find(|c| Some(c.id) == p.car).map_or(p.heading, |c| c.h);
             gait.look = (wrap_angle_euclid(sim.cam.yaw - heading).clamp(-1.2, 1.2), 0.0);
             gait.grip = [crate::gesture::H_REINS; 2];

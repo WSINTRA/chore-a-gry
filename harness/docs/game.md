@@ -24,7 +24,7 @@ The player, the camera, the hour, vehicles and people, fire (`core/src/app/comma
 | `show <door 0-1> [steer -1..1]` | hold the doors of every parked car that far open and its front wheels on that lock, for looking at them; `show off` |
 | `burn [bricks]` | burn out the nearest vehicle that nobody is in (a wreck, long burnt out: a last thread of smoke); `bricks`: its wheels taken as well, and, if it still stands as it was left at the kerb, up on bricks (`Car::bricks`; one kerb wreck in three is left so) |
 | `ignite [x z]` | set alight the nearest vehicle that nobody is in (to the player, or to a point): it burns from the engine bay for 3.2 s, goes up, burns as a wreck for about a minute, smoulders, and is cleared away after about three (`core/src/fx.rs`) |
-| `spawn hatch\|mini\|sedan\|sports\|jeep\|van\|police\|swat` | put a vehicle 5 m in front of the player |
+| `spawn hatch\|mini\|sedan\|sports\|jeep\|van\|police\|swat\|moto` | put a vehicle 5 m in front of the player (`moto [colour]`: a scrambler, `moto.md`) |
 | `mount` | sit the player on the nearest vehicle at once (no getting-in sequence) |
 | `goto plate\|fingerpost\|stop\|townsign\|board` | stand 2.6 m in front of the nearest street name plate, fingerpost, 12 Circular bus stop flag, town sign or work board (within 2 km), facing it |
 | `goto parked\|wreck` | stand at the driver's door of the nearest car still at the kerb as it was left (`parked`), or of the nearest burnt-out one (`wreck`), facing it (`core/src/sim/parking.rs`) |
