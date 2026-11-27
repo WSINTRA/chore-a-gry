@@ -66,16 +66,15 @@ export function browser() {
 // ---------------------------------------------------------------- what the game needs of the GPU
 // The game asks WebGPU for everything the adapter has (Bevy's default), so nothing is refused at
 // the start, but it then uses more than WebGPU promises every adapter: measured (harness/browsers.mjs
-// `probe`, in Chromium and Firefox on the Studio, 2026-11-27; harness/tasks/beta.md) it made a
-// 459 MB buffer (the mesh slab, PF3; every adapter promises 256 MB), bound 18 sampled textures and
-// 6 storage textures to one stage (16 and 4 promised). The rest is within the promised minimums,
-// listed so that the debug info shows them. The texture families (BC, ASTC) are not needed:
+// `probe`, in Chromium and Firefox on the Studio, 2026-11-27; harness/tasks/beta.md) it binds 18
+// sampled textures and 6 storage textures to one stage (16 and 4 promised). Its biggest buffer is
+// 32 MB since PF3 capped the mesh slabs (it was 459 MB), well inside the 256 MB promised. The rest
+// is within the promised minimums, listed so that the debug info shows them. The texture families (BC, ASTC) are not needed:
 // without them it downloads PNG copies (`?tex=`). An adapter short of any of these is told so
-// before the big download, not after it. Re-measure after a renderer change (PF3 above all).
+// before the big download, not after it. Re-measure after a renderer change.
 export const NEEDS = {
   features: [],
   limits: {
-    maxBufferSize: 512 << 20,
     maxSampledTexturesPerShaderStage: 18,
     maxStorageTexturesPerShaderStage: 6,
     maxTextureDimension2D: 4096,
@@ -87,6 +86,7 @@ export const NEEDS = {
     maxUniformBuffersPerShaderStage: 12,
     maxUniformBufferBindingSize: 65536,
     maxStorageBufferBindingSize: 134217728,
+    maxBufferSize: 268435456,
     maxVertexBuffers: 8,
     maxColorAttachments: 4,
     maxComputeWorkgroupStorageSize: 16384,
@@ -387,6 +387,9 @@ async function credits() {
   try { const r = await fetch('assets/CREDITS.txt', { cache: 'no-cache' }); if (r.ok) text = await r.text() } catch (e) { /* offline */ }
   const pre = document.querySelector('#bpanel pre')
   if (!pre) return
+  // (the file's paragraphs are wrapped for a text editor: joined again here, so that the panel
+  // wraps them at its own width; indented lines stay lines)
+  if (text) text = text.replace(/\r\n/g, '\n').replace(/([^\n])\n(?!\n| )/g, '$1 ')
   pre.innerHTML = text ? esc(text).replace(/https?:\/\/[^\s)]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`) : 'The credits could not be loaded.'
 }
 
@@ -398,7 +401,7 @@ function drawMenu() {
   if (!box) return
   if (!box.dataset.made) {
     box.dataset.made = '1'
-    box.innerHTML = `<p class="brow"><a data-do="feedback">Send feedback</a> <button type="button" data-do="copy">Copy debug info</button> <button type="button" data-do="credits">Credits</button> <button type="button" data-do="export" title="Download your saved game as a small text file">Export save</button> <button type="button" data-do="import" title="Load a saved game from a file you exported">Import save</button></p><p class="bnote"></p><p class="bver"></p>`
+    box.innerHTML = `<p class="brow"><a id="bfeedback" data-do="feedback">Send feedback</a> <button id="bcopy" type="button" data-do="copy">Copy debug info</button> <button id="bcredits" type="button" data-do="credits">Credits</button> <button id="bexport" type="button" data-do="export" title="Download your saved game as a small text file">Export save</button> <button id="bimport" type="button" data-do="import" title="Load a saved game from a file you exported">Import save</button></p><p class="bnote"></p><p class="bver"></p>`
     box.addEventListener('click', (e) => {
       e.stopPropagation()
       const d = e.target.dataset && e.target.dataset.do
@@ -421,7 +424,7 @@ else drawMenu()
 
 // ---------------------------------------------------------------- the first steps
 // A new game (nothing saved) opens on a cut scene; the first time the player has him after it
-// (the HUD up and not in a scene's letterbox), one line of the keys is shown at the foot of the
+// (the HUD up and not in a scene's letterbox), one line of the keys (or the pad's) is shown at the foot of the
 // screen until he moves, or for 15 s. Not under the harness (?auto), where it would be in shots.
 let firstDone = false
 function firstSteps() {
@@ -430,11 +433,12 @@ function firstSteps() {
   if (!hud) return
   firstDone = true
   const look = setInterval(() => {
-    if (hud.style.display !== 'block' || hud.classList.contains('cine') || !document.pointerLockElement) return
+    if (hud.style.display !== 'block' || hud.classList.contains('cine') || !(document.pointerLockElement || document.body.classList.contains('pad'))) return
     clearInterval(look)
     const tip = document.createElement('div')
     tip.id = 'firsttip'
-    tip.innerHTML = '<kbd>W A S D</kbd> walk &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>F</kbd> get on, get in &nbsp; <kbd>Esc</kbd> pause and the controls'
+    tip.innerHTML = '<span class="k-only"><kbd>W A S D</kbd> walk &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>F</kbd> get on, get in &nbsp; <kbd>Esc</kbd> pause and the controls</span>' +
+      '<span class="p-only"><kbd>Left stick</kbd> walk &nbsp; <kbd>Right stick</kbd> look &nbsp; <kbd>X</kbd> get on, get in &nbsp; <kbd>Menu</kbd> pause and the controls</span>'
     document.body.append(tip)
     const t0 = performance.now()
     const done = () => { tip.classList.add('out'); setTimeout(() => tip.remove(), 800); removeEventListener('keydown', moved, true); clearTimeout(timer) }

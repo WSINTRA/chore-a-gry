@@ -17,18 +17,16 @@ shows `game/assets/CREDITS.txt`, which names everything above, and links `THIRD-
 credit goes in `CREDITS.txt` too. The audit for the public beta, file by file:
 `harness/tasks/beta.md`, "Licences and credits".
 
-The music in `assets/music/` (two EPs, the radio's and the story's tracks) is the author's own
-work. Its licence is not stated here yet: until it is, it is not covered by the MIT licence.
-That includes the busker's set in the market place, "Acoustic In Kitchen" by Will R. Simpson
+The music in `assets/music/` (the two EPs, "Tapes from the Trailer" and "The Darkest Night", the
+radio's and the story's cues) is the author's own original work. That
+includes the busker's set in the market place, "Acoustic In Kitchen" by Will R. Simpson
 (`assets/music/busker/acoustic-in-kitchen.opus`), the author's own acoustic recording, cleaned to
 his approval; it is played by the busker only, not by the radio (`executor-wasm/main.js` `busker`).
-**Open, and needed before the public beta:** the author to say on what terms the music goes out
-with the game (for instance "all rights reserved, free to listen to in the game", or a Creative
-Commons licence), here and in `game/assets/CREDITS.txt`, which for now says only "(c) the
-author, not covered by the MIT licence".
+The voice recordings (`voice/takes/`) are the author's own work too.
 
-The voices (`voice/takes/`) are the author's own recordings, under the same open question as the
-music: say whether they are under the MIT licence with the code or kept like the music.
+**The music and the voice recordings are dedicated to the public domain under CC0 1.0**
+(https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, with no
+credit needed. This covers only the music and the voices: the code, the story and the art keep their own terms (above).
 
 A new file from outside the project goes in one of the records above, with its author, page and
 exact licence, in the commit that adds it.

@@ -27,7 +27,7 @@
         <div class="fside" id="fme"><b>LADJO</b><div class="bar"><div></div></div></div>
         <div class="fside" id="ffoe"><b></b><div class="bar"><div></div></div></div>
         <div id="fmid">
-          <div id="fkeys"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</div>
+          <div id="fkeys"><span class="k-only"><kbd>LMB</kbd>jab <kbd>Shift</kbd>+<kbd>LMB</kbd>hook <kbd>RMB</kbd>cross <kbd>Shift</kbd>+<kbd>RMB</kbd>body <kbd>Space</kbd>guard <kbd>C</kbd>slip (<kbd>A</kbd>/<kbd>D</kbd> a side, alone a duck) <kbd>V</kbd>shove <kbd>Q</kbd>square up / stand down</span><span class="p-only"><kbd data-pad="RT">RT</kbd>jab <kbd data-pad="RB">RB</kbd>+<kbd data-pad="RT">RT</kbd>hook <kbd data-pad="LT">LT</kbd>cross <kbd data-pad="RB">RB</kbd>+<kbd data-pad="LT">LT</kbd>body <kbd data-pad="A">A</kbd>guard <kbd data-pad="B">B</kbd>slip (stick a side, alone a duck) <kbd data-pad="Y">Y</kbd>shove <kbd data-pad="R3">R3</kbd>square up / stand down</span></div>
           <div id="fbout"></div>
         </div>
       </div>
@@ -86,12 +86,20 @@
         <h1 class="logo"><span class="mast">Chore-A-Gry</span><span class="strap">Skelby &middot; the late nineties</span></h1>
         <p class="gloss">Angloromani for &ldquo;steal a horse&rdquo;</p>
         <button id="go" type="button">LOADING…</button>
-        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse, on a browser with WebGPU.</p>
-        <!-- the controls: drawn from the table in controls.js -->
-        <div id="keys" class="keys"></div>
+        <p class="free"><b>Free. In your browser.</b> Keyboard and mouse or a controller, on a browser with WebGPU.</p>
+        <!-- the controls, the keyboard's (.k-only) and the controller's (.p-only, shown in their place
+             while the pad is in use: gamepad.js), drawn from the one table in controls.js -->
+        <div id="padkeys" class="keys p-only"></div>
+        <div id="padset" class="p-only">
+          <label for="padlook">Look speed <input id="padlook" type="range" min="0.3" max="2.5" step="0.1" value="1" /> <output id="padlookv">1.0×</output></label>
+          <button id="padinvert" type="button">Invert look: off</button>
+          <button id="padrumble" type="button">Rumble: on</button>
+        </div>
+        <div id="keys" class="keys k-only"></div>
         <details id="more">
           <summary>More controls</summary>
-          <div class="keys"></div>
+          <div class="keys p-only"></div>
+          <div class="keys k-only"></div>
         </details>
         <div id="book"><h3>WORDS YOU KNOW</h3><ol></ol></div>
         <p class="credits">Story, voices and music by the author &nbsp;·&nbsp; some models from Blend Swap (CC BY), textures from Poly Haven and ambientCG (CC0) &nbsp;·&nbsp; <a href="assets/CREDITS.txt" target="_blank" rel="noopener">Credits</a></p>

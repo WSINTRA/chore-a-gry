@@ -20,6 +20,12 @@ mod imp {
         pub fn mdy() -> f32;
         #[wasm_bindgen(js_namespace = hw)]
         pub fn wheel() -> i32;
+        /// An analogue axis from a controller (executor-wasm/gamepad.js), -1..1, 0 with none:
+        /// `AXIS_FWD` (on foot the left stick up, in a vehicle the right trigger less the left)
+        /// or `AXIS_STRAFE` (the left stick across: walking sideways, steering). Added to the
+        /// keys' -1/0/1 and clamped, so the game does not know which it came from.
+        #[wasm_bindgen(js_namespace = hw)]
+        pub fn axis(i: u32) -> f32;
         #[wasm_bindgen(js_namespace = hw)]
         pub fn active() -> bool;
         #[wasm_bindgen(js_namespace = hw)]
@@ -159,6 +165,9 @@ mod imp {
     pub fn wheel() -> i32 {
         0
     }
+    pub fn axis(_i: u32) -> f32 {
+        0.0
+    }
     pub fn active() -> bool {
         true
     }
@@ -245,6 +254,10 @@ mod imp {
 }
 
 pub use imp::*;
+
+/// The analogue axes the page hands over (`axis`): forward and back, and across.
+pub const AXIS_FWD: u32 = 0;
+pub const AXIS_STRAFE: u32 = 1;
 
 pub const K_W: u32 = 1;
 pub const K_S: u32 = 2;

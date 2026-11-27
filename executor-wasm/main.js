@@ -1,5 +1,7 @@
 // Chore-A-Gry - page side: input, HUD, minimap and synthesized audio.
 // The game itself is a Rust WebAssembly module: the Bevy/WebGPU client in ./pkg-webgpu.
+// The controller is gamepad.js (`gp`): what it gives is added to the keyboard's and the mouse's.
+import { gp } from './gamepad.js'
 
 // the public beta's pieces (the browser check and its page, the version, feedback, debug info,
 // saves to a file, credits) and the controls the menu lists: their own files
@@ -445,7 +447,7 @@ function drawJobs(j) {
       el.workList.innerHTML = menu.rows.map((r, i) => r[0]
         ? `<li class="${r[3] ? 'lock' : ''}"><kbd>${i + 1}</kbd><b>${escHtml(r[0])}</b><em>${escHtml(r[3] || r[2])}</em><small>${escHtml(r[1])}</small></li>`
         : '<li class="gap"></li>').join('')
-      el.workHint.textContent = 'Number keys to choose \u00b7 walk away to leave it'
+      el.workHint.innerHTML = '<span class="k-only">Number keys to choose</span><span class="p-only"><kbd data-pad="\u2195">\u2191\u2193</kbd> pick \u00b7 <kbd data-pad="A">A</kbd> take it' + (menu.yard ? ' \u00b7 <kbd data-pad="B">B</kbd> back' : '') + '</span> \u00b7 walk away to leave it'
     }
   }
   const b = j.banner
@@ -649,7 +651,7 @@ window.hwTest = {
   perfLog() { return perf.log.map((h) => ({ ms: Math.round(h.ms * 10) / 10, at: Math.round(h.at), why: h.why })) },
   // its counts while it is up (null when down): for the debug info (beta.js)
   perfStats() { return perf.stats() },
-  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), hud_overlap: hudOverlap() } : null },
+  snapshot() { return window.__hwSnap ? { ...window.__hwSnap, ...radio.state(), ...media.state(), ...busker.state(), ...garden.state(), ...clocks.state(), ...gp.state(), hud_overlap: hudOverlap() } : null },
   // the HUD's layout: `fill` shows every panel at once with long text, `off` lets the game draw it again
   layout(what) {
     lay.fill = ['play', 'talk', 'cut'].includes(what) ? what : false
@@ -678,13 +680,16 @@ window.hw = {
   cmd: () => test.cmds.shift() || '',
   snapshot: (s) => { try { window.__hwSnap = JSON.parse(s) } catch (e) { window.__hwSnap = { error: String(e), raw: s } } },
   dbg: (i) => { if (i === 6) return !AUTO && params.get('story') !== '0' ? 1 : 0; const d = (params.get('tp') || '').split(',').map(Number); return d.length >= 3 ? [1, d[0], d[1], d[2] || 0, d[3] || 0][i] : 0 },
-  keys: () => input.keys | autoKeys() | test.keys,
-  pressed: () => { const p = input.pressed | autoPressed() | test.pressed; input.pressed = 0; test.pressed = 0; return p },
-  mdx: () => { const v = input.mdx + autoMouse() + test.mdx; input.mdx = 0; test.mdx = 0; return v },
-  mdy: () => { const v = input.mdy + test.mdy; input.mdy = 0; test.mdy = 0; return v },
-  wheel: () => { const v = input.wheel + test.wheel; input.wheel = 0; test.wheel = 0; return v },
-  // (under the harness the game starts once it is ready, so that every run starts alike)
-  active: () => input.locked || (TEST ? !!window.__hwReady : !!AUTO),
+  keys: () => input.keys | autoKeys() | test.keys | gp.keys(),
+  pressed: () => { const p = input.pressed | autoPressed() | test.pressed | gp.pressed(); input.pressed = 0; test.pressed = 0; return p },
+  mdx: () => { const v = input.mdx + autoMouse() + test.mdx + gp.mdx(); input.mdx = 0; test.mdx = 0; return v },
+  mdy: () => { const v = input.mdy + test.mdy + gp.mdy(); input.mdy = 0; test.mdy = 0; return v },
+  wheel: () => { const v = input.wheel + test.wheel + gp.wheel(); input.wheel = 0; test.wheel = 0; return v },
+  // the controller's analogue axes (0 forward, 1 across), added by the game to the keys'
+  axis: (i) => gp.axis(i),
+  // (under the harness the game starts once it is ready, so that every run starts alike; a game
+  // started or resumed from the pad runs without the pointer locked)
+  active: () => input.locked || gp.playing() || (TEST ? !!window.__hwReady : !!AUTO),
   fixedStep: () => TEST && !REAL_STEP,
   clock: (t) => { gameClock = t },
   commands: (json) => { COMMANDS = JSON.parse(json) },
@@ -724,7 +729,7 @@ window.hw = {
     if (last.prompt !== h.prompt) {
       last.prompt = h.prompt
       el.prompt.style.display = h.prompt ? 'block' : 'none'
-      el.prompt.innerHTML = '<kbd>F</kbd>' + h.prompt
+      el.prompt.innerHTML = '<kbd data-pad="X">F</kbd>' + h.prompt
     }
     setText(el.district, 'district', h.district)
     if (el.street) setText(el.street, 'street', h.street)
@@ -743,15 +748,15 @@ window.hw = {
   // (a save that is not one is put aside and the game starts fresh: beta.js `loadSave`)
   load: () => beta.loadSave(SAVE_KEY),
   toast: (s) => {
-    el.toast.textContent = s; el.toast.style.opacity = 1
+    el.toast.innerHTML = gp.words(s); el.toast.style.opacity = 1
     clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.toast.style.opacity = 0), 2600)
   },
   big: (a, b) => {
     el.big.style.display = a ? 'flex' : 'none'
     el.big.firstElementChild.textContent = a; el.big.lastElementChild.textContent = b
   },
-  hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160) },
-  sfx: (name, vol) => sfx.play(name, vol),
+  hurt: () => { el.vig.style.opacity = 0.75; setTimeout(() => (el.vig.style.opacity = 0), 160); gp.hurt() },
+  sfx: (name, vol) => { gp.sound(name, vol); sfx.play(name, vol) },
   sfxAt: (name, vol, pan) => sfx.playAt(name, vol, pan),
   hooves: (speed, vol) => sfx.hooves(speed, vol),
   motos: (speed, throttle, on, ts, tt, tv) => sfx.motos(speed, throttle, on, ts, tt, tv),
@@ -919,7 +924,8 @@ function drawStory(j) {
   }
   st.choices.style.display = j.ch ? 'block' : 'none'
   if (j.ch) st.choices.innerHTML = j.ch.map((c, i) => `<li><kbd>${i + 1}</kbd>${escHtml(c)}</li>`).join('')
-  st.hint.textContent = j.hint || ''
+  const hint = gp.words(j.hint || '')
+  if (st.hint.innerHTML !== hint) st.hint.innerHTML = hint
   st.obj.style.display = j.obj ? 'block' : 'none'
   st.obj.textContent = j.obj || ''
   // the calendar of the week before the fair, under the money (days.rs)
@@ -1060,7 +1066,7 @@ function fillHud() {
   show(st.choices, m === 'talk')
   set(st.choices, "<li><kbd>1</kbd>Yes, all right. I'll do it</li><li><kbd>2</kbd>Not for you, Garbo</li><li><kbd>3</kbd>Say nothing</li>")
   show(el.prompt, m === 'play')
-  set(el.prompt, '<kbd>F</kbd>Enter vehicle')
+  set(el.prompt, '<kbd data-pad="X">F</kbd>Enter vehicle')
   el.toast.style.opacity = m === 'cut' ? 0 : 1
   set(el.toast, 'A NEW WORD: KÓRAMÉNGRO, FIGHTER, BOXER')
   show(el.banner, m === 'play')
@@ -1676,6 +1682,9 @@ function autoPressed() {
 }
 function autoMouse() { return AUTO === 'rampage' ? 1.2 : 0 }
 
+// ---------------------------------------------------------------- the controller (gamepad.js)
+gp.attach({ BITS, TEST, fixed: () => TEST && !REAL_STEP, started: () => input.started, sfxInit: () => sfx.init(), audio: () => sfx.ctx, hwTest: window.hwTest })
+
 // ---------------------------------------------------------------- boot
 // The game is the Bevy/WebGPU build in ./pkg-webgpu (the WebGL client is retired; ?client= is
 // ignored). It downloads its models and textures before play can start and reports how far it
@@ -1725,7 +1734,7 @@ async function start() {
     // a new game: one line of the keys once he is in play (beta.js)
     beta.freshGame()
   }
-  if (!AUTO) document.body.requestPointerLock()
+  if (!AUTO && !gp.byPad()) document.body.requestPointerLock()
 }
 $('menu').addEventListener('click', () => start().catch(() => { /* cannot run: beta.js's page says why */ }))
 // The title screen: a click anywhere on it plays (PLAY is the button the keyboard reaches first),

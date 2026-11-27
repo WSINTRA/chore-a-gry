@@ -58,6 +58,25 @@ export async function inputStep(g, st) {
       return true
     }
     case 'release': await g.call('releaseAll'); return true
+    case 'pad': {
+      // the stand-in controller (executor-wasm/gamepad.js `hwTest.pad`, harness/docs/pad.md):
+      // connect | disconnect | release | <button> down|up | tap <button> | hold <b+b> <s> |
+      // stick left|right <x> <y> [s] | trigger lt|rt <0..1> [s] (with [s]: held that long, then let go)
+      const [op, ...r] = a
+      if (op === 'tap') { await g.call('pad', 'tap', r[0]); await g.wait(0.12) }
+      else if (op === 'hold') {
+        const bs = r[0].split('+')
+        for (const b of bs) await g.call('pad', 'down', b)
+        await g.wait(Number(r[1] ?? 1))
+        for (const b of bs) await g.call('pad', 'up', b)
+      } else if (op === 'stick' || op === 'trigger') {
+        const n = op === 'stick' ? 3 : 2
+        await g.call('pad', op, ...r.slice(0, n))
+        if (r[n] !== undefined) { await g.wait(Number(r[n])); await g.call('pad', op, r[0], 0, 0) }
+      } else if (r[0] === 'down' || r[0] === 'up') await g.call('pad', r[0], op)
+      else await g.call('pad', op)
+      return true
+    }
   }
   return false
 }

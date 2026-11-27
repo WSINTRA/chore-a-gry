@@ -1,0 +1,118 @@
+# The controller (executor-wasm/gamepad.js, harness/docs/pad.md) on the stand-in pad: walking on the stick part way and all the way, looking round, the prompt's X, into a car, driven on the right trigger and the stick and braked on the left, out, the keyboard taking the prompt back, a work board's list on the d-pad and A, the pause menu, rumble from a shot
+time 12
+hud on
+pad connect
+expect pad_connected == true
+expect pad_last == keys
+# walking: half over walks him at about half pace, all the way at the full walk (4.2 m/s)
+tp -80 0 0
+wait 0.6
+pad stick left 0 -0.55
+wait 1.2
+expect pad_last == pad
+expect speed > 1.2
+expect speed < 3.2
+pad stick left 0 -1
+wait 1.2
+expect speed > 3.8
+pad stick left 0 0
+wait 0.6
+expect speed < 0.5
+# looking round: the right stick all the way right for half a second turns the camera about 1.5 rad
+look 0 0.3
+wait 0.2
+pad stick right 1 0 0.5
+expect cam_yaw < -0.8
+shot looked
+# into the car at the start: the prompt shows the pad's X
+tp -71.6 16 0
+wait 1
+expect prompt ~ vehicle
+expect pad_prompt == X
+shot prompt-pad 440 440 400 120
+pad tap x
+until in_car == true 8
+# half throttle, then steering on the stick, then the left trigger brakes him to a stop
+pad trigger rt 0.5
+wait 2
+expect pad_fwd > 0.4
+expect car_kmh > 5
+pad stick left 0.7 0
+wait 0.8
+expect pad_strafe > 0.4
+shot driving
+pad stick left 0 0
+pad trigger rt 0
+pad trigger lt 1
+expect pad_fwd < -0.9
+until car_kmh < 6 3
+pad trigger lt 0
+pad tap x
+until in_car == false 6
+wait 1
+expect pad_prompt == X
+# a key pressed on the keyboard: the prompt is the keyboard's again
+tap 1
+expect pad_last == keys
+expect pad_prompt == F
+shot prompt-keys 440 440 400 120
+# the wagon's work board: up and down the list on the d-pad, A takes the focused job
+job board camp
+wait 2
+expect at_board == true
+pad tap down
+expect pad_last == pad
+expect pad_list == work
+expect pad_focus == 1
+expect pad_hint ~ take it
+shot board-pad
+pad tap up
+expect pad_focus == 0
+pad tap a
+until job_stages >= 1 4
+expect at_board == false
+shot job-taken
+# the pause menu: Menu brings it up; down to the look speed, right raises it; on down past invert
+# and rumble to More controls, A opens them, B shuts them; down to the beta's row (Copy debug
+# info, Credits: A opens the credits, B shuts them and the menu stays), down round to RESUME, A
+pad tap start
+expect menu_open == true
+expect pad_list == menu
+expect pad_focus == go
+pad tap down
+expect pad_focus == padlook
+pad tap right
+expect pad_look == 1.1
+shot pause-pad
+pad tap down
+pad tap down
+pad tap down
+expect pad_focus == more
+pad tap a
+expect more_open == true
+shot more-pad
+pad tap b
+expect more_open == false
+pad tap down
+expect pad_focus == bcopy
+pad tap down
+expect pad_focus == bcredits
+pad tap a
+shot credits-pad
+pad tap b
+expect menu_open == true
+expect pad_focus == bcredits
+pad tap down
+expect pad_focus == bexport
+pad tap down
+expect pad_focus == go
+pad tap a
+expect menu_open == false
+# rumble: a pistol fired on the right trigger
+weapon 0
+wait 0.3
+pad trigger rt 1 0.3
+expect pad_rumbles > 0
+pad disconnect
+expect pad_connected == false
+expect pad_last == keys

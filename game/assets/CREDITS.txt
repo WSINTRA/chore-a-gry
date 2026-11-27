@@ -4,11 +4,13 @@ Made by the author: the story, the code, the voices and the music, and most of t
 textures (the town, its people, motors and animals are built by the game's own scripts).
 The game's code is free software under the MIT licence.
 
-Music
+Music and voices
 
-The radio's two EPs, "Tapes from the Trailer" and "The Darkest Night", the story's music, and the
-busker's set, "Acoustic In Kitchen": the author's own recordings, (c) the author. The music is
-not covered by the MIT licence.
+The radio's two EPs, "Tapes from the Trailer" and "The Darkest Night", the story's music, the
+busker's set, "Acoustic In Kitchen", and every recorded voice: original work by the author.
+
+The music and the voice recordings are dedicated to the public domain under CC0 1.0: use them
+for anything, no credit needed. https://creativecommons.org/publicdomain/zero/1.0/
 
 Romanes
 

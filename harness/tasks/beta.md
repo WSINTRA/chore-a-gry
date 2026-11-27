@@ -13,12 +13,12 @@ what a browser gives the game and what the game uses of it: `node harness/browse
 
 ## Before the first tester
 
-- [ ] **B1 The music's licence (author; blocker).** The two EPs, the story's music and the
-  busker's set ship with the game, and `CREDITS.md` has no terms for them. Say on what terms they
-  go out (for instance "all rights reserved; free to listen to in the game", or CC BY-NC-ND) in
-  `CREDITS.md` and `game/assets/CREDITS.txt` (which for now says "(c) the author, not covered by
-  the MIT licence"). The same for the voices (`voice/takes/`): with the code under MIT, or kept
-  like the music. Nothing else in the audit (below) blocks a free release.
+- [x] **B1 The music's and the voices' licence (decided by the author, 2026-11-27).** The music
+  (both EPs, the story's cues, the busker's set) and the voice recordings are original work by the
+  author, dedicated to the public domain under CC0 1.0
+  (https://creativecommons.org/publicdomain/zero/1.0/). Recorded in `CREDITS.md` and `game/assets/CREDITS.txt` (the credits screen). The code, the story
+  and the art keep their terms. The blocker is cleared; the one item of the audit still open is
+  the copied angloromani.com word list, before the repository is made public (below).
 - [ ] **B2 Fill in `executor-wasm/config.js` (author).** `FEEDBACK`: where "Send feedback" goes,
   a form's address or `mailto:` (empty, the link is greyed out with "not set yet"). `BETA`: the
   beta's number (1). The build stamps the commit and its date beside it.
@@ -72,11 +72,14 @@ what a browser gives the game and what the game uses of it: `node harness/browse
   notices of the ~330 Rust libraries in the wasm, made by `tools/notices/notices.mjs`).
 - [x] **B10 The controls for a new player (done here; G9 still open).** The title screen and the
   pause menu list the keyboard and mouse controls (five lines, and 12 more under "More controls";
-  crouch added), now from one table, `executor-wasm/controls.js`, with a `pad` field on each row
-  for the controller support to fill (`showControls('pad')` draws them). A new game shows one
-  line of keys (WASD, mouse, F, Esc) at the foot of the screen the first time he is in play after
-  the opening scene, until he moves or 15 s (not under the harness). The fight's keys show at his
-  first fight (as before). Still open: G9 (`gameplay.md`), the first job explained in one line.
+  crouch added) and, while a controller is in use, the pad's (eight and six), all from one
+  table, `executor-wasm/controls.js` (a row's `keys` and its `pad`). With a pad the menu's d-pad
+  order takes in Copy debug info, Credits and Export save (B closes the credits); not Send
+  feedback (a new window) nor Import save, which asks by `confirm()` (as the reset). A new game
+  shows one line of keys (WASD, mouse, F, Esc; or the pad's) at the foot of the screen the first time he is in
+  play after the opening scene, until he moves or 15 s (not under the harness). The fight's keys
+  show at his first fight (as before). Still open: G9 (`gameplay.md`), the first job explained in
+  one line.
 - [ ] **B11 Known issues for testers (author to edit; draft below).**
 - [ ] **B12 Browsers: test on the author's machines (author).** The harness runs Chromium;
   the author has only played on Firefox. Before the beta: play ten minutes in Chrome (or Edge) on
@@ -162,16 +165,17 @@ What the game needs of WebGPU: it asks for everything the adapter has (Bevy's de
 `WgpuSettingsPriority::Functionality`: the adapter's own features and limits) and requires
 nothing, so a browser is refused only by what it uses. Measured by `browsers.mjs probe` at the
 start, the Market Place, the docks, an estate and at night (Chromium 159 and Firefox 159, the
-Studio, 2026-11-27; identical in both): one buffer of 459 MB (the far map's mesh slab, PF3;
-WebGPU promises every adapter 256 MB), 18 sampled textures and 6 storage textures bound to one
-shader stage (16 and 4 promised), 13 samplers, 7 storage and 7 uniform buffers per stage, 4 bind
-groups, 4 colour attachments, textures up to 2048 (3D 64), and 16 optional features requested
-(BC, ASTC, ETC2, `float32-filterable`, `timestamp-query`, `shader-f16` ... each used only if
-there). So an adapter that offers only WebGPU's minimum limits cannot run it: `beta.js` `NEEDS`
-asks for 512 MB buffers, 18 sampled and 6 storage textures per stage, and refuses an adapter short
-of them with the "a little short" page. Apple silicon (Chrome: 4 GB buffers, 48 sampled, 8
-storage; Firefox: 2 GB, 64, 32) is well above; Windows and Linux desktop GPUs normally are;
-phones may not be. Re-measure after PF3 (the slab's size) and any renderer change.
+Studio, 2026-11-27; identical in both; re-measured after PF3 was merged): 18 sampled textures
+and 6 storage textures bound to one shader stage (WebGPU promises every adapter 16 and 4), 13
+samplers, 7 storage and 7 uniform buffers per stage, 4 bind groups, 4 colour attachments,
+textures up to 2048 (3D 64), buffers up to 32 MB (before PF3 capped the mesh slabs at 32 MB, one
+of 459 MB, over the 256 MB promised), and 16 optional features requested (BC, ASTC, ETC2,
+`float32-filterable`, `timestamp-query`, `shader-f16` ... each used only if there). So an adapter
+that offers only WebGPU's minimum limits cannot run it: `beta.js` `NEEDS` asks for 18 sampled and
+6 storage textures per stage (the rest at WebGPU's minimums, so as not to refuse weaker GPUs),
+and refuses an adapter short of them with the "a little short" page. Apple silicon (Chrome: 48
+sampled, 8 storage; Firefox: 64, 32) is well above; Windows and Linux desktop GPUs normally are;
+phones may not be. Re-measure after any renderer change.
 
 ## Licences and credits
 
@@ -181,8 +185,8 @@ public, as it is now.
 | What | Where | Licence | Free public release | What it asks |
 | --- | --- | --- | --- | --- |
 | The code, scripts, story, the project's own models and textures | everywhere | MIT (`LICENSE`) | OK | the MIT notice with copies of the code |
-| The music: two EPs, the story's cues, the busker's set | `assets/music/` (served as `music/`) | **not stated** | **blocker until stated (B1)** | the author's decision |
-| The voices | `voice/takes/` | not stated (the author's recordings) | the author to say (B1) | - |
+| The music: two EPs, the story's cues, the busker's set (original work by the author) | `assets/music/` (served as `music/`) | CC0 1.0 (B1) | OK | none (credited) |
+| The voices (the author's recordings) | `voice/takes/` | CC0 1.0 (B1) | OK | none (credited) |
 | Bus Shelter (oparaskos / Jok3r098) | `bs_shelter` | CC BY 3.0 | OK | credit, licence link, say it was changed: in `CREDITS.txt` (done) |
 | Prison (nathanblanchard12) | `bs_prison` | CC BY 3.0 | OK | as above (done) |
 | Russian Bus Stop (singroff) | `bs_busstop` | CC0 | OK | none (credited); its packed pictures (a pharmacy advert, Moscow maps) are left out |
@@ -196,7 +200,7 @@ public, as it is now.
 | Fonts | none shipped (system fonts by name) | - | OK | - |
 | Sounds | synthesised in `main.js` | MIT (ours) | OK | - |
 | The title picture | `executor-wasm/title/varder-at-dawn.jpg` | ours (a frame of the game) | OK | - |
-| The Lav wordbook's spellings | `story/lav-wordbook.txt` (repository only; the game uses ~30 words) | the site's (not stated) | OK for the game (words and spellings are facts, credited) | if the repository is made public, ask angloromani.com before publishing the copied list, or drop it from the repository |
+| The Lav wordbook's spellings | `story/lav-wordbook.txt` (repository only; the game uses ~30 words) | the site's (not stated) | OK for the game (words and spellings are facts, credited) | **still open:** if the repository is made public, ask angloromani.com before publishing the copied list, or drop it from the repository |
 
 No asset is NC or SA: the four Blend Swap models in the game are CC0 or CC BY. The NC and SA
 models on the shortlist in `assets/blendswap/CREDITS.md` are not in the game; if one is ever
