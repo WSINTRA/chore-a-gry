@@ -5,7 +5,7 @@
 //! strips that the renderer leaves out wherever the real cell is drawn (`render.rs`,
 //! `far_terrain`).
 use super::*;
-use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, folly_face, front_bulbs, ground_tex, hill_cover, hill_wood, inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
+use super::graph::{abutment_square, field_at, field_land, field_poly, flats_on, front_bulbs, ground_tex, hill_cover, hill_wood, inside, kept_clear, lamp_off, lamp_spots, off_road, pieces, scatter, terrace_garden, viaduct_piers, water_kind, water_square, Flats, FIELD, FLATS_DECK, FLATS_TOWER, VIADUCT_PIER};
 use crate::grid::{road_x, road_z, CELL};
 use crate::math::hash;
 use crate::meshgen::Geo;
@@ -224,15 +224,6 @@ fn old_far(out: &mut FarCell, pl: &roads::layout::Place) {
                     speck(&mut out.lit_soft, 0xffb45a, v3(q[0], y + 7.93, q[1]), 1.1);
                 }
             }
-        }
-        // the shooting box: its walls and dome, a little inside the real ones, always drawn
-        // (a light box on the hillside from the town; it must not pop in at 320 m)
-        "folly" => {
-            let f = F::facing(pl.x, pl.z, folly_face(roads::net(), pl.x, pl.z));
-            let gy = places::folly_base(&f);
-            far::col(&mut out.hard, 0xb0a07e).cuboid_m(&f.mat(0.0, gy + 1.7, 0.0), v3(4.3, 3.6, 4.3), (1.0, 1.0, 1.0));
-            let quarter = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), PI / 4.0).to_homogeneous();
-            far::col(&mut out.hard, 0xa8987a).prism(&(f.mat(0.0, gy + 3.5, 0.0) * quarter), 2.8, 0.2, 2.1, 4, true);
         }
         // the soft clocks' dead oak: a grey pole inside its trunk, where the real tile is not (in
         // the pines' blobs it is hardly seen; the clocks themselves are too small to stand in)

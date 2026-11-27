@@ -38,30 +38,14 @@ pub(super) fn site_unpaved(kind: &str) -> bool {
     place_kind(kind).unpaved
 }
 
-/// Things that stand at a named point without taking a site: the wagon on the green, the mast,
-/// the fair, horses, the coursing.
+/// What stands at a named point without taking a site (the wagon on the green, the mast, the
+/// fair, a farm ...): its kind's builder (`PlaceKind::build`, in `places/<kind>.rs`).
 pub(super) fn build_spot(g: &mut Gen, n: &Net, k: usize) {
     let pl = &n.layout.places[k];
     g.rng = Rng(hash(n.place_key(k), 92, 6));
-    match place_kind(&pl.kind).build {
-        Some(build) => build(g, n, &At::new(n, k)),
-        None => old_spot(g, n, k),
+    if let Some(build) = place_kind(&pl.kind).build {
+        build(g, n, &At::new(n, k));
     }
-}
-
-/// The builders not yet in the table of kinds (`places::KINDS`).
-fn old_spot(g: &mut Gen, n: &Net, k: usize) {
-    let pl = &n.layout.places[k];
-    let (x, z) = (pl.x, pl.z);
-    match pl.kind.as_str() {
-        "folly" => places::folly(g, x, z, folly_face(n, x, z)),
-        _ => {}
-    }
-}
-
-/// Which way a folly's front (its doorway) looks: down its hill, away from the summit.
-pub(in crate::town) fn folly_face(n: &Net, x: f32, z: f32) -> P {
-    n.layout.hills.iter().min_by(|a, b| a.polar([x, z]).0.total_cmp(&b.polar([x, z]).0)).map_or([-1.0, 0.0], |h| unit(sub([x, z], h.c)))
 }
 
 /// Cobs tethered on the verges of the country lanes, here and there: where each stands and the
