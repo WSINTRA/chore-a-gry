@@ -19,7 +19,7 @@ const pkg = flag('pkg', null)
 let sent = {}
 const kindOf = (file) => {
   const ext = path.extname(file)
-  return ext === '.wasm' ? 'wasm' : ext === '.png' ? (/_[nr]\.png$/.test(file) ? 'maps' : 'colour') : ext === '.hwm' || ext === '.z' ? 'meshes' : 'page'
+  return ext === '.wasm' ? 'wasm' : ext === '.ktx2' ? 'ktx2' : ext === '.png' ? (/_[nr]\.png$/.test(file) ? 'maps' : 'colour') : ext === '.hwm' || ext === '.z' ? 'meshes' : 'page'
 }
 const { server, base } = await serve({ mounts: pkg ? { '/pkg-webgpu/': pkg } : {}, music: 'file', onSend: (file, data) => { const k = kindOf(file); sent[k] = (sent[k] || 0) + data.length } })
 const browser = await launch()
@@ -33,7 +33,7 @@ for (let i = 0; i < runs; i++) {
   times.push(s)
   const mb = (k) => ((sent[k] || 0) / 1e6).toFixed(1)
   const total = Object.values(sent).reduce((a, b) => a + b, 0) / 1e6
-  console.log(`${s.toFixed(2)} s   ${total.toFixed(1)} MB: wasm ${mb('wasm')}, colour ${mb('colour')}, maps ${mb('maps')}, meshes ${mb('meshes')}, page ${mb('page')}`)
+  console.log(`${s.toFixed(2)} s   ${total.toFixed(1)} MB: wasm ${mb('wasm')}, colour ${mb('colour')}, maps ${mb('maps')}, ktx2 ${mb('ktx2')}, meshes ${mb('meshes')}, page ${mb('page')}`)
   for (const n of notes) console.log('   ' + n)
   await page.close()
 }

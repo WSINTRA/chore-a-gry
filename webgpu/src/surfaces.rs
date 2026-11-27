@@ -5,11 +5,12 @@
 //! `mats.rs` builds, and kept in step with the renderer settings (`gfx wet`, `gfx wind`, ...)
 //! and, for the water's haze, the hour. Wet ground and water share `reflect.wesl`.
 //!
-//! At low quality (`?quality=low`) none exists: roads only darken and gloss with the wetness,
-//! trees stand still, and water is a plain material in its colour.
+//! When the page started on the low preset (`quality.rs`: `Quality::boot`, so a change in the
+//! menu shows here only after a reload) none exists: roads only darken and gloss with the
+//! wetness, trees and grass stand still, and water is a plain material in its colour.
 use crate::mats::Mats;
 use crate::sky::Tune;
-use crate::{Feed, Quality};
+use crate::{Feed, Level, Quality};
 use bevy::{
     asset::embedded_asset,
     camera::visibility::NoFrustumCulling,
@@ -148,9 +149,9 @@ pub struct Speck;
 
 #[allow(clippy::too_many_arguments)]
 pub fn setup(mut commands: Commands, q: Res<Quality>, mut mats: ResMut<Mats>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, cam: Query<Entity, With<Camera3d>>, assets: Res<AssetServer>, mut s: ResMut<Surfaces>) {
-    mats.plain_wet = !q.high;
+    mats.plain_wet = q.boot == Level::Low;
     s.reflect = Some(assets.load("embedded://chore_client/reflect.wesl"));
-    if !q.high {
+    if q.boot == Level::Low {
         return;
     }
     for e in &cam {
@@ -184,7 +185,7 @@ pub fn update(
     for mut t in &mut speck {
         *t = Transform::from_translation(feed.cam + feed.fwd * 2.0).looking_to(feed.fwd, Vec3::Y);
     }
-    if !q.high || !mats.loaded {
+    if q.boot == Level::Low || !mats.loaded {
         return;
     }
     let s = &mut *s;

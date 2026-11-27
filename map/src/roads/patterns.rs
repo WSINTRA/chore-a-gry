@@ -65,7 +65,7 @@ pub fn street_name(ctx: &mut Ctx, theme: Theme, seed: u32) -> u16 {
 }
 
 fn road(pts: Vec<P>, class: Class, name: u16, head: bool) -> Raw {
-    Raw { pts, class, name, oneway: false, gen: true, head }
+    Raw { pts, class, name, oneway: false, unadopted: false, gen: true, head }
 }
 
 /// Distance from `p` to the nearest road that was there before this district began (`base`),
@@ -658,7 +658,7 @@ mod tests {
             let mut r: Vec<P> = poly.iter().map(|p| add(*p, mul(unit(sub(*p, c)), 8.0))).collect();
             r.push(r[0]);
             let name = ctx.name("Front Street");
-            ctx.add(Raw { pts: resample(&r, STEP), class: Class::Street, name, oneway: false, gen: false, head: false });
+            ctx.add(Raw { pts: resample(&r, STEP), class: Class::Street, name, oneway: false, unadopted: false, gen: false, head: false });
         }
         let d = District { pattern: Pattern::Terraces, name: "Test".into(), poly: poly.to_vec(), bb: bbox(poly), params: vec![], seed: 4242 };
         (ctx, d)

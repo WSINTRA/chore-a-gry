@@ -347,7 +347,8 @@ impl Sim {
         for _ in 0..8 {
             let e = near[self.rngs.traffic.idx(near.len())];
             let ed = &n.edges[e as usize];
-            if !ed.class.traffic() || ed.len - ed.ta - ed.tb < 24.0 || self.closed_edge(e) {
+            // (nothing comes or goes on an unadopted estate road: it is a building site's)
+            if !ed.class.traffic() || ed.unadopted || ed.len - ed.ta - ed.tb < 24.0 || self.closed_edge(e) {
                 continue;
             }
             // more of the traffic on the bigger roads
@@ -581,7 +582,12 @@ mod tests {
                 assert!(wrap_angle(h - d[0].atan2(d[1])).abs() < 0.01, "edge {e}: heading {h}");
                 let ai = Ai { fi: from as i32, ti: to as i32, ni: -1, ..Default::default() };
                 let (err, s_at, _) = lane_steer(p[0], p[1], h, 8.0, &ai);
-                assert!(err.abs() < 0.2, "edge {e}: steers {err} on its own lane");
+                // (where the road bends within the look-ahead it steers for the bend: the loop of
+                // an estate road, Beck Drive's, came into the sample when roads were added)
+                let ahead = ed.at(if fwd { s + 10.0 } else { s - 10.0 }).1;
+                if roads::cross(ahead, ed.at(s).1).abs() < 0.1 {
+                    assert!(err.abs() < 0.2, "edge {e} ({}): steers {err} on its own lane", n.name(e));
+                }
                 let s_from = if fwd { s } else { ed.len - s };
                 assert!((s_at - s_from).abs() < 1.5, "edge {e}: {s_at} along, not {s_from}");
                 let (back, _, _) = lane_steer(p[0], p[1], h + std::f32::consts::PI, 8.0, &ai);

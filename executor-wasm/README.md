@@ -12,3 +12,7 @@ Fyrox client, whose wasm crate it also was.)
     python3 -m http.server 4173 --bind 127.0.0.1  # then open http://127.0.0.1:4173
 
 `node ../harness/hw.mjs build` and `node ../harness/hw.mjs serve` do the same.
+
+`?dev=1` in the address (or `DEV` in `config.js`, locally only) turns on the developer's menu,
+`dev.js`: F9 jumps to any story scene or stage, with the testing switches and dev saves
+(`harness/docs/dev.md`). Without it the page has none of it.

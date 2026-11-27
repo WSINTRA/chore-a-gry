@@ -26,6 +26,8 @@ mod dip;
 use dip::*;
 mod days;
 use days::*;
+// the developer's jumps to a scene or a stage (the page's dev menu)
+mod jump;
 pub(crate) use days::calendar_flags;
 
 /// How well a word is known: heard in someone's speech, met over the thing itself, known.

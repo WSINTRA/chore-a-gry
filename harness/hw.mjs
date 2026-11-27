@@ -11,6 +11,7 @@
 //   node hw.mjs serve [port]               serve the game for playing by hand
 //
 // Options for run/do: --size 1280x720  --name <out folder>  --headed  --browser firefox|webkit
+// --query <params> (more of the page's address, for `do`; a scenario says it with `#@ query`)
 // (the game is the WebGPU client; runs write to out/webgpu/<scenario>/. `--client webgpu` is still
 // taken, for old command lines; the WebGL client is retired)
 // The server, the browser, the steps and the snapshot are lib/serve.mjs, browser.mjs, steps.mjs
@@ -82,7 +83,10 @@ async function build(withTests, iterate) {
 // there is no git (the build machine's copy), from CAG_GIT ("<hash> <date> [dirty]", which
 // harness/remote.sh passes). `dirty`: built with changes not yet committed.
 function stampVersion() {
-  const beta = Number((/export const BETA = (\d+)/.exec(fs.readFileSync(path.join(PAGE, 'config.js'), 'utf8')) || [])[1] || 0)
+  const config = fs.readFileSync(path.join(PAGE, 'config.js'), 'utf8')
+  const beta = Number((/export const BETA = (\d+)/.exec(config) || [])[1] || 0)
+  // (the dev menu on for everyone: fine for a local build, never for one handed out)
+  if (/export const DEV = true/.test(config)) console.log('WARNING: DEV is on in executor-wasm/config.js: every player of this build gets the dev menu. Do not hand it out.')
   const git = (...args) => { const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null }
   let [hash, date, dirty] = ['unknown', '', false]
   const head = git('rev-parse', '--short', 'HEAD')
@@ -94,7 +98,8 @@ function stampVersion() {
 }
 
 // ------------------------------------------------------------------ runner
-async function runScenario(browser, base, name, steps, size) {
+// `query`: more of the page's address (a scenario's `#@ query dev=1` line, or --query)
+async function runScenario(browser, base, name, steps, size, query = '') {
   const rel = browserName === 'chromium' ? `webgpu/${name}` : `webgpu-${browserName}/${name}`
   const dir = path.join(OUT, rel)
   fs.rmSync(dir, { recursive: true, force: true })
@@ -103,7 +108,7 @@ async function runScenario(browser, base, name, steps, size) {
   const report = { scenario: name, client: 'webgpu', browser: browserName, started: new Date().toISOString(), size, shots: [], states: [], checks: [], console: [], failed: false }
   onErrors(page, (t) => report.console.push(t.slice(0, 400)), (e) => report.console.push('PAGEERROR ' + e.slice(0, 600)))
 
-  report.loadSeconds = await openGame(page, base, { query: quality ? 'quality=' + quality : '', timeout: 120000 })
+  report.loadSeconds = await openGame(page, base, { query: [quality ? 'quality=' + quality : '', query].filter(Boolean).join('&'), timeout: 120000 })
 
   const g = game(page)
   const { snap, call, wait } = g
@@ -140,6 +145,16 @@ async function runScenario(browser, base, name, steps, size) {
           break
         }
         case 'cmd': await g.cmd(a.join(' ')); break
+        // the page as a person uses it: a real key, a click on an element, the game up again
+        // after the page reloaded itself (the dev menu: `page key F9`)
+        case 'page': {
+          if (a[0] === 'key') { await page.keyboard.press(a[1]); await wait(0.15) }
+          // (a click may reload the page: no game clock is asked for until `page ready`)
+          else if (a[0] === 'click') { await page.click(st.raw.replace(/^page\s+click\s+/, ''), { timeout: 5000 }); await page.waitForTimeout(250) }
+          else if (a[0] === 'ready') { await page.waitForLoadState('load'); await waitReady(page, 120000); await wait(0.6) }
+          else throw new Error(`page ${a[0]}: key <code>, click <selector> or ready`)
+          break
+        }
         case 'radio': await call('radio', a[0], a[1]); await page.waitForTimeout(150); break
         case 'layout': await call('layout', a[0] ?? 'off'); await page.waitForTimeout(150); break
         case 'size': await page.setViewportSize({ width: Number(a[0]), height: Number(a[1]) }); await page.waitForTimeout(400); break
@@ -226,7 +241,9 @@ if (command === 'build') {
   const { port } = await server(Number(rest[0] || 4173))
   console.log(`http://127.0.0.1:${port}  (ctrl-c to stop)`)
 } else if (command === 'run' || command === 'do') {
-  const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')) }] : rest.map((s) => ({ name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(fs.readFileSync(findScenario(s), 'utf8')) }))
+  // (a scenario's `#@ query <params>` line opens the page with them)
+  const queryOf = (text) => text.split('\n').map((l) => /^#@ query (.+)$/.exec(l.trim())).filter(Boolean).map((m) => m[1].trim()).join('&')
+  const jobs = command === 'do' ? [{ name: outName || 'adhoc', steps: parseSteps(rest.join(' ')), query: flag('query', '') }] : rest.map((s) => { const text = fs.readFileSync(findScenario(s), 'utf8'); return { name: path.basename(s).replace(/\.hw$/, ''), steps: parseSteps(text), query: queryOf(text) } })
   if (!jobs.length) { console.error('nothing to run'); process.exit(2) }
   needBuild(WEB)
   const { server: srv, base } = await server()
@@ -234,7 +251,7 @@ if (command === 'build') {
   let failed = false
   for (const j of jobs) {
     console.log(`== ${j.name}`)
-    const r = await runScenario(browser, base, j.name, j.steps, { width: w, height: h })
+    const r = await runScenario(browser, base, j.name, j.steps, { width: w, height: h }, j.query)
     failed ||= r.failed
   }
   await browser.close()

@@ -58,11 +58,16 @@ the small model and texture faults of the playthrough, each where it was seen (a
 smoke; Abraham's hat; the shops' backs and
 fronts; a knockdown; puddles; a moor track).
 
-The WebGPU client has a quality setting, `?quality=low|high` in the page's address (high is the
-default); `--quality low` runs a scenario with it. Low turns off: reflections of the scene in wet
-ground and car paint (wet roads only darken and gloss), puddles, wind in trees, hedges and
-grass, grass tufts and flowers, headlamp shadows and contact shadows, and all but the nearest 21
-of the lights after dark (high: 86). `--uncapped` lifts the browser's 60 frames a second so that
+The WebGPU client has three quality presets, `low`, `medium` and `high` (`webgpu/src/quality.rs`
+says what each changes; `tasks/performance.md`, PF11): the player's choice on the menu's
+"Graphics" button (kept in the browser, `executor-wasm/quality.js`), or `?quality=` in the page's
+address, else `high`; `--quality low|medium` runs a scenario with it, and the snapshot's
+`quality`, `quality_boot` and `quality_reload` say what is in use. Medium drops SSAO and contact
+shadows, shortens the sun's shadows (3 cascades, 140 m) and the far map (1.6 km) and lights fewer
+lamps (51 of 86); low also draws at 0.75 of the pixels each way, has 2 cascades to 80 m, a 1.3 km
+far map, no headlamp or fire shadows, 21 lights, and, set at start-up only, no reflections of the
+scene in wet ground and car paint, no puddles and no wind in trees and hedges. The grass tufts
+stay at every preset. `--uncapped` lifts the browser's 60 frames a second so that
 a run shows what frames cost (`fps` in the report is then the real rate).
 
 `node load.mjs [--runs 3] [--pkg <folder>]` measures start-up: megabytes
@@ -262,6 +267,7 @@ own `radio` and `map` steps) follow the wall clock. Playing by hand stays on rea
 | `reload` | reload the page in the same browser context: saved progress (localStorage) survives, everything else restarts |
 | `hud on\|off` | show or hide the HUD overlay in screenshots |
 | `radio tone [s]\|next\|on\|off\|key KeyR\|KeyN\|duck 1\|0` | the car radio (`executor-wasm/main.js`): `tone` puts three test tones of `s` seconds in place of the author's tracks (the build machine has no `assets/music`), `key` presses the real key, `duck` is what a line of dialogue does. Snapshot fields `radio_ready radio_tracks radio_on radio_heard` (0 none, 1 in a motor, 2 from a pub door) `radio_track radio_idx radio_pos radio_vol radio_hud radio_duck radio_quiet` (the story has the floor or its score is on: the radio is silent and shows no caption, `radio_heard` is 0) `radio_caption` (the caption is up) `radio_playing`, and the story's score: `score_cue` (the file the game last asked for, `""` once stopped) `score_on score_playing`; scenarios `radio`, `radio-story` |
+| `page key <code>`, `page click <css selector>`, `page ready` | the page itself, as a person would use it: a real key (`page key F9`, the dev menu), a click on an element (`page click [data-jump="02-the-green"]`), and waiting for the game to be up again after the page reloaded itself (a dev save loaded). A scenario's line `#@ query <params>` opens the page with them (`#@ query dev=1`) |
 | `layout play\|talk\|cut\|off` | the HUD's layout (`executor-wasm/main.js` `layoutHud`): every panel that can be up at once in that kind of moment shown together with long text (`play`: a narration over play with the prompt, a toast, the result banner, the objective, the speedometer and the radio; `talk`: a line and its choices over the HUD; `cut`: a letterboxed line under a title with SPACE SKIPS); `off` gives the HUD back to the game. The page's snapshot field `hud_overlap` names the pairs of HUD boxes that sit on each other (`none`); scenario `hud-layout` |
 | `size <w> <h>` | resize the window (the page's viewport) to `w` by `h` pixels |
 | `map big\|small\|<px per m>` | the page's map: `big` is the whole-town map in the middle of the screen (the `M` key), `small` the round one, a number its scale (1.15 is the game's) |
@@ -301,6 +307,7 @@ step. A new subsystem adds a file there and a line here, rather than editing the
 | [record.md](docs/record.md) | `record` | the run record and the Gazette's front pages made from it |
 | [moves.md](docs/moves.md) | `goto wall`, `goto open`, `rush` | `move`, `stamina`, jumps, rolls |
 | [moto.md](docs/moto.md) | `moto` (the scramblers: a rec, a left bike, ride, aim, knock off, throw) | `moto_*` (the bike he is on, bikes about), `car_soft`, `scram_*` (the lads), `dumps_gone` |
+| [dev.md](docs/dev.md) | `dev` (invulnerable, no police, save now); the dev menu (`?dev=1`, F9) and `story jump`, `story tp`, `story list` | `dev_god dev_noheat`, the page's `dev_*` |
 | [pad.md](docs/pad.md) | none: the runners' step `pad` drives a stand-in controller (the layout, dead zones, prompts, rumble, checking a real pad) | the page's `pad_*`, `menu_open`, `more_open` |
 | [patrol.md](docs/patrol.md) | none: `node patrol.mjs` sweeps the map for visual bugs (every place, junction, bridge, district edge; shots, sheets, manifest, findings report, repro scenarios) | none |
 | [playthrough.md](docs/playthrough.md) | none: `node playthrough.mjs` plays every story scene through at real speed (walked, driven, ridden; one by one or `--continuous`), films it as MP4, logs the game, checks the log for bugs and writes a report with videos, timelines and findings | none |
@@ -351,6 +358,11 @@ builds and bakes; the user's own Blender (9876) only when they should see the re
   size shipped: 1024 for the player, wagon, horse and trees, 512 for cars, as delivered for the
   rest), `<name>_r.png` (roughness and metallic, occlusion channel blanked, 512 or 256) and
   `<name>.hwm.z` (the mesh, zlib). Sizes are in `normal_size` / `orm_size` in `tools/maps/src/main.rs`.
+  It also bakes the textures `map/src/tex.rs` generates into `game/assets-webgpu/ktx2/gen/`
+  (`tools/maps/src/gen.rs`; `-- --gen` does only that), which the client downloads instead of
+  generating them at start-up: after changing `tex.rs` (a new texture included) re-run it and
+  commit the folder; the core test `the_baked_textures_are_what_generate_makes` fails until you
+  do. Until then the client generates what is not baked, as it does all of them under `?tex=png`.
   A model whose files are missing there fails the WebGPU client's loading with its name; a model
   without maps at all (`prop_beacon`) is listed in `webgpu/src/mats.rs` `maps_name`.
 - Game side: `map/src/meshgen.rs` (`parse_hwm`, the `shipped!` list, sorted by name, that becomes

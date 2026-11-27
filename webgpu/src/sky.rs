@@ -80,9 +80,11 @@ tune! {
     /// emission of street lamps by day and after dark
     lamp_day: 0.5,
     lamp_night: 10.0,
-    /// how far shadows reach, and where the first (sharpest) cascade ends, metres
+    /// how far shadows reach, and where the first (sharpest) cascade ends, metres, and in how
+    /// many cascades (the quality presets set these, `quality.rs`)
     shadow_far: 240.0,
     shadow_near: 14.0,
+    shadow_n: 4.0,
     /// sky light on surfaces (1 = physical)
     env: 1.0,
     /// flat fill light, as a fraction of white after exposure, by day and added after dark
@@ -328,8 +330,14 @@ fn mist_at(hour: f32, tune: &Tune) -> (f32, f32) {
     (haze, tune.fog * 1e-3 * fog.max(0.0))
 }
 
+/// The sun's shadow cascades as `tune` asks.
+fn cascades(tune: &Tune) -> bevy::light::CascadeShadowConfig {
+    CascadeShadowConfigBuilder { num_cascades: (tune.shadow_n as usize).clamp(1, 4), minimum_distance: 0.3, first_cascade_far_bound: tune.shadow_near, maximum_distance: tune.shadow_far, overlap_proportion: 0.15 }.build()
+}
+
 pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium>>, quality: Res<crate::Quality>) {
-    let tune = Tune::default();
+    let mut tune = Tune::default();
+    quality.tune(&mut tune);
     let mist = mist_at(chore_core::sun::DEFAULT_HOUR, &tune);
     let handle = mediums.add(medium(mist.0, tune.mist_h, mist.1, tune.fog_h));
     commands.spawn(Atmosphere { inner_radius: GROUND, outer_radius: GROUND + AIR, ..Atmosphere::earth(handle.clone()) });
@@ -339,7 +347,7 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
     commands.spawn((
         // raw sunlight: the atmosphere filters it on the way down, so it reddens and fades by itself
         DirectionalLight { illuminance: lux::RAW_SUNLIGHT, shadow_maps_enabled: true, ..default() },
-        CascadeShadowConfigBuilder { num_cascades: 4, minimum_distance: 0.3, first_cascade_far_bound: tune.shadow_near, maximum_distance: tune.shadow_far, overlap_proportion: 0.15 }.build(),
+        cascades(&tune),
         SunDisk::EARTH,
         Transform::default(),
         Sun,
@@ -366,10 +374,12 @@ pub fn setup(mut commands: Commands, mut mediums: ResMut<Assets<ScatteringMedium
         Bloom { intensity: tune.bloom, ..Bloom::NATURAL },
         Msaa::Off,
         TemporalAntiAliasing::default(),
-        ScreenSpaceAmbientOcclusion::default(),
         ContrastAdaptiveSharpening { enabled: tune.cas > 0.0, sharpening_strength: tune.cas, denoise: false },
     )).id();
-    if quality.high {
+    if tune.ssao > 0.5 {
+        commands.entity(camera).insert(ScreenSpaceAmbientOcclusion::default());
+    }
+    if quality.high() {
         commands.entity(camera).insert(ContactShadows::default());
     }
     commands.insert_resource(tune);
@@ -414,7 +424,7 @@ pub fn apply(
         light.illuminance = lux::RAW_SUNLIGHT * up * up;
         light.shadow_maps_enabled = el > -1.0;
         if tune_changed && !fresh {
-            commands.entity(e).insert(CascadeShadowConfigBuilder { num_cascades: 4, minimum_distance: 0.3, first_cascade_far_bound: tune.shadow_near, maximum_distance: tune.shadow_far, overlap_proportion: 0.15 }.build());
+            commands.entity(e).insert(cascades(tune));
         }
     }
     // exposure follows the light the way an eye does: wide open at night, stopped down at noon

@@ -204,6 +204,7 @@ pub fn render(net: &Net, x0: f32, z0: f32, x1: f32, z1: f32, scale: f32, labels:
                     "cemetery" | "allotments" => 0xc4d8a8,
                     "works" | "docks" | "prison" | "lot" | "market" | "station" => 0xd6d0cc,
                     "carpark" => 0xc8c4c8,
+                    "newbuild" => 0xcdbb9c,
                     "sands" => 0xf0e2b0,
                     _ => 0xb9dba0,
                 },

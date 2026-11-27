@@ -17,7 +17,8 @@
 //! (a big window on a Retina screen is drawn nearer 1080p than 4K), but never fewer device pixels
 //! than CSS pixels (a 4K window on a screen without Retina is drawn at 4K; `?dpr=` below 1 asks
 //! for less). Set by `?dpr=<ratio>` and `?mpix=<millions>` in the page's address, and while the
-//! game runs by `gfx dpr <ratio>` and `gfx mpix <millions>` (0 = the default).
+//! game runs by `gfx dpr <ratio>` and `gfx mpix <millions>` (0 = the default), which is how the
+//! `low` preset draws at 0.75 of it (`quality.rs`).
 use wasm_bindgen::prelude::*;
 
 /// At most this many device pixels to a CSS pixel (1: a Retina window is drawn at its size on
@@ -32,12 +33,20 @@ fn param(search: &str, key: &str) -> Option<f32> {
     search.trim_start_matches('?').split('&').find_map(|kv| kv.strip_prefix(key)?.strip_prefix('=')?.parse().ok())
 }
 
+fn search() -> String {
+    web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default()
+}
+
+/// The cap on the ratio the page starts with: `?dpr=`, else `RATIO` (the `low` preset draws at
+/// three quarters of it, `quality.rs`).
+pub fn page_ratio() -> f32 {
+    param(&search(), "dpr").unwrap_or(RATIO)
+}
+
 /// Caps the page's device pixel ratio. Call before the engine makes its window.
-pub fn install(low_quality: bool) {
-    let search = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
-    // (at low quality, never more pixels than CSS pixels whatever the default)
-    let ratio = param(&search, "dpr").unwrap_or(if low_quality { RATIO.min(1.0) } else { RATIO });
-    let mpix = param(&search, "mpix").unwrap_or(MPIX);
+pub fn install() {
+    let ratio = page_ratio();
+    let mpix = param(&search(), "mpix").unwrap_or(MPIX);
     let code = format!(
         r#"
         const w = window;

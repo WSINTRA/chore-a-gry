@@ -351,8 +351,10 @@ fn parse(text: &str, ctx: &mut Ctx) -> Result<Parsed, String> {
                 let name = w.get(2).ok_or_else(|| err("a road needs a name (\"\" for none)"))?;
                 let oneway = w.iter().skip(3).any(|x| x == "oneway");
                 let straight = w.iter().skip(3).any(|x| x == "straight");
+                // (an unadopted estate road ends in a turning head, as the generated closes do)
+                let unadopted = w.iter().skip(3).any(|x| x == "unadopted");
                 let line = if straight { resample(&pts, STEP) } else { spline(&pts, STEP) };
-                out.roads.push(Raw { pts: line, class, name: ctx.name(name), oneway, gen: false, head: false });
+                out.roads.push(Raw { pts: line, class, name: ctx.name(name), oneway, unadopted, gen: false, head: unadopted });
             }
             "junction" => {
                 let kind = match w.get(1).map_or("", |s| s) {
@@ -488,7 +490,7 @@ fn lanes(ctx: &mut Ctx, layout: &Layout) {
                     }
                     if inside || i + 1 == n {
                         if run.len() > 12 {
-                            ctx.add_gen(Raw { pts: std::mem::take(&mut run), class, name, oneway: false, gen: true, head: false }, 70.0, 80.0);
+                            ctx.add_gen(Raw { pts: std::mem::take(&mut run), class, name, oneway: false, unadopted: false, gen: true, head: false }, 70.0, 80.0);
                         }
                         run.clear();
                     }
@@ -576,7 +578,7 @@ fn tracks(ctx: &mut Ctx, layout: &Layout) {
         // road was behind it)
         let start = if track == Track::Yard { add(p, mul(pl.face, FARM_YARD.1.abs() + 4.0)) } else { add(p, mul(unit(sub(q, p)), 14.0)) };
         let ctrl = [start, add(lerp(start, q, 0.5), mul(perp, ((h % 200) as f32 / 100.0 - 1.0) * 0.12 * d)), q];
-        ctx.add_gen(Raw { pts: spline(&ctrl, STEP), class: Class::Track, name: 0, oneway: false, gen: true, head: false }, 16.0, 0.0);
+        ctx.add_gen(Raw { pts: spline(&ctrl, STEP), class: Class::Track, name: 0, oneway: false, unadopted: false, gen: true, head: false }, 16.0, 0.0);
     }
 }
 

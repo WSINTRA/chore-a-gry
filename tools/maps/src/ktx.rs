@@ -13,8 +13,9 @@
 //! What is compressed: the colour atlases (`game/assets/<name>.png`, sRGB), and their normal and
 //! roughness maps as `tools/maps` made them (`game/assets-webgpu/<name>_n.png`, `_r.png`). Not a
 //! roughness map that carries a material ID in its red (`ids.rs`: the client reads the IDs with
-//! a nearest sampler and they must not be blended into blocks), and none of the textures the
-//! game generates in code. `ktx2/index.txt` lists the stems that have both files, a colour
+//! a nearest sampler and they must not be blended into blocks). The textures the game generates
+//! in code are baked by `gen.rs` with the same mips and encoder, into `ktx2/gen/`.
+//! `ktx2/index.txt` lists the stems that have both files, a colour
 //! atlas's followed by `cut` when it has cut-out texels (alpha under a half) and `glass` when
 //! those are window glass (the client's `make_shipped` decides the same from a PNG's pixels).
 //!
@@ -43,10 +44,10 @@ fn quad(x: usize, y: usize, w: usize, h: usize) -> [usize; 4] {
 }
 
 /// One RGBA8 level per mip, level 0 first.
-type Levels = Vec<(usize, usize, Vec<u8>)>;
+pub(crate) type Levels = Vec<(usize, usize, Vec<u8>)>;
 
 /// Box-filtered mips of RGBA8 (colour averaged as light when `srgb`).
-fn mips(w: usize, h: usize, px: Vec<u8>, srgb: bool) -> Levels {
+pub(crate) fn mips(w: usize, h: usize, px: Vec<u8>, srgb: bool) -> Levels {
     let mut out = vec![(w, h, px)];
     loop {
         let (w, h, src) = out.last().unwrap();
@@ -76,7 +77,7 @@ fn mips(w: usize, h: usize, px: Vec<u8>, srgb: bool) -> Levels {
 /// A normal map's mips as RGBA8 (x, y, z, 255), each the mean of the unit vectors it covers made
 /// unit again; and, per level from 1, the spread of those vectors (`(1 - L) / L` x 400, as the
 /// client's `normal_image`).
-fn normal_mips(w: usize, h: usize, rgb: &[u8]) -> (Levels, Vec<(usize, usize, Vec<u8>)>) {
+pub(crate) fn normal_mips(w: usize, h: usize, rgb: &[u8]) -> (Levels, Vec<(usize, usize, Vec<u8>)>) {
     let dec = |p: &[u8]| {
         let (x, y) = (p[0] as f32 / 127.5 - 1.0, p[1] as f32 / 127.5 - 1.0);
         [x, y, (1.0 - x * x - y * y).max(0.0).sqrt()]
@@ -114,7 +115,7 @@ fn normal_mips(w: usize, h: usize, rgb: &[u8]) -> (Levels, Vec<(usize, usize, Ve
 }
 
 /// Raises each mip's roughness (green) by the spread of the normals over the same texels.
-fn roughen(levels: &mut Levels, spread: &[(usize, usize, Vec<u8>)]) {
+pub(crate) fn roughen(levels: &mut Levels, spread: &[(usize, usize, Vec<u8>)]) {
     for (lw, lh, data) in levels.iter_mut() {
         let Some((_, _, var)) = spread.iter().find(|(sw, sh, _)| sw == lw && sh == lh) else { continue };
         for (i, v) in var.iter().enumerate() {
@@ -147,7 +148,7 @@ enum Kind {
 }
 
 /// Encodes the levels into a zstd-packed KTX2 of `format`.
-fn encode(levels: &Levels, srgb: bool, alpha: bool, format: Format) -> Vec<u8> {
+pub(crate) fn encode(levels: &Levels, srgb: bool, alpha: bool, format: Format) -> Vec<u8> {
     let surfaces: Vec<SurfaceRef> = levels.iter().map(|(w, h, d)| SurfaceRef { data: d, width: *w as u32, height: *h as u32, depth: 1, stride: *w as u32 * 4, slice_stride: 0 }).collect();
     let image = ImageRef {
         surfaces: vec![surfaces],
